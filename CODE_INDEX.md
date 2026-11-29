@@ -8,7 +8,7 @@ parallel implementation. It is intentionally organized by purpose.
 Credential storage, setup codes, recovery, login lockout, password policy,
 sessions and TOTP come from foundation (`pkg/credstore`, `pkg/setupcode`,
 `pkg/recovery`, `pkg/lockout`, `pkg/passwordpolicy`, `pkg/session`,
-`pkg/totp`, `pkg/authlog`; foundation ADR 0005). Do not add a niac copy.
+`pkg/totp`, `pkg/authlog`; foundation ADR 0005). Do not add a NIAC copy.
 
 ## Configuration loading and validation
 
