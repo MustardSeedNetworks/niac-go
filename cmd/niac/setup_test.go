@@ -46,67 +46,74 @@ func storedAccount(t *testing.T, dataDir string) credstore.Account {
 	return acct
 }
 
-func TestSetupCommand(t *testing.T) {
+const setupTestPassword = "correct horse battery staple 42"
+
+func TestSetupCommandGeneratesAndPrintsThePasswordOnce(t *testing.T) {
 	password.UseTestCost()
-	const good = "correct horse battery staple 42"
+	dir := t.TempDir()
+	out, err := runSetupCmd(t, "", "--generate-password", "--data-dir", dir)
+	if err != nil {
+		t.Fatalf("setup: %v (%s)", err, out)
+	}
+	_, printed, ok := strings.Cut(out, "store it now): ")
+	if !ok {
+		t.Fatalf("no password in output: %q", out)
+	}
+	acct := storedAccount(t, dir)
+	if acct.Username != account.DefaultUsername {
+		t.Errorf("username = %q", acct.Username)
+	}
+	matched, err := password.Verify(acct.PasswordHash, strings.TrimSpace(printed))
+	if err != nil || !matched {
+		t.Errorf("printed password does not match the stored hash: %v", err)
+	}
+}
+
+func TestSetupCommandReadsThePasswordFromStdin(t *testing.T) {
+	password.UseTestCost()
+	dir := t.TempDir()
+	out, err := runSetupCmd(t, setupTestPassword+"\n", "--password-stdin", "--username", "ops", "--data-dir", dir)
+	if err != nil {
+		t.Fatalf("setup: %v (%s)", err, out)
+	}
+	if strings.Contains(out, setupTestPassword) {
+		t.Error("a supplied password was echoed")
+	}
+	acct := storedAccount(t, dir)
+	matched, err := password.Verify(acct.PasswordHash, setupTestPassword)
+	if acct.Username != "ops" || err != nil || !matched {
+		t.Errorf("stored %q, match %v, %v", acct.Username, matched, err)
+	}
+}
+
+func TestSetupCommandRefusals(t *testing.T) {
+	password.UseTestCost()
 	tests := []struct {
 		name    string
 		stdin   string
 		args    []string
 		wantErr string
-		check   func(t *testing.T, dir, out string)
 	}{
-		{
-			name: "generated password is printed once and stored",
-			args: []string{"--generate-password"},
-			check: func(t *testing.T, dir, out string) {
-				_, printed, ok := strings.Cut(out, "store it now): ")
-				if !ok {
-					t.Fatalf("no password in output: %q", out)
-				}
-				acct := storedAccount(t, dir)
-				if acct.Username != account.DefaultUsername {
-					t.Errorf("username = %q", acct.Username)
-				}
-				if matched, err := password.Verify(acct.PasswordHash, strings.TrimSpace(printed)); err != nil || !matched {
-					t.Errorf("printed password does not match the stored hash: %v", err)
-				}
-			},
-		},
-		{
-			name:  "password from stdin with a username",
-			stdin: good + "\n",
-			args:  []string{"--password-stdin", "--username", "ops"},
-			check: func(t *testing.T, dir, out string) {
-				if strings.Contains(out, good) {
-					t.Error("a supplied password was echoed")
-				}
-				acct := storedAccount(t, dir)
-				if matched, err := password.Verify(acct.PasswordHash, good); acct.Username != "ops" || err != nil || !matched {
-					t.Errorf("stored %q, match %v, %v", acct.Username, matched, err)
-				}
-			},
-		},
 		{name: "weak password", stdin: "short\n", args: []string{"--password-stdin"}, wantErr: "too short"},
 		{name: "empty stdin", stdin: "", args: []string{"--password-stdin"}, wantErr: "no password"},
 		{name: "bad username", args: []string{"--generate-password", "--username", "a b"}, wantErr: "username"},
 		{name: "no source", args: nil, wantErr: "at least one of the flags"},
-		{name: "both sources", args: []string{"--generate-password", "--password-stdin"}, wantErr: "none of the others"},
+		{
+			name:    "both sources",
+			args:    []string{"--generate-password", "--password-stdin"},
+			wantErr: "none of the others",
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			dir := t.TempDir()
-			out, err := runSetupCmd(t, tt.stdin, append(tt.args, "--data-dir", dir)...)
-			if tt.wantErr != "" {
-				if err == nil || !strings.Contains(err.Error(), tt.wantErr) {
-					t.Fatalf("err = %v, want it to contain %q", err, tt.wantErr)
-				}
-				return
+			_, err := runSetupCmd(t, tt.stdin, append(tt.args, "--data-dir", dir)...)
+			if err == nil || !strings.Contains(err.Error(), tt.wantErr) {
+				t.Fatalf("err = %v, want it to contain %q", err, tt.wantErr)
 			}
-			if err != nil {
-				t.Fatalf("setup: %v (%s)", err, out)
+			if _, statErr := os.Stat(filepath.Join(dir, "auth", "credentials.sealed")); statErr == nil {
+				t.Error("a refused setup wrote an account")
 			}
-			tt.check(t, dir, out)
 		})
 	}
 }
