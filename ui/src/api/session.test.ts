@@ -251,3 +251,39 @@ describe('cookie session', () => {
     expect(authRequired).toHaveBeenCalledOnce();
   });
 });
+
+describe('refresh on the paths that do not go through request()', () => {
+  beforeEach(async () => {
+    mockFetch.mockReset();
+    const { resetSession } = await import('./requestCore');
+    resetSession();
+  });
+
+  it('refreshes before the first write when the CSRF token fetch answers 401', async () => {
+    mockFetch
+      .mockResolvedValueOnce(json({ error: 'unauthorized' }, 401)) // CSRF token
+      .mockResolvedValueOnce(json({ scope: 'admin' })) // refresh
+      .mockResolvedValueOnce(json({ token: 'fresh' })) // CSRF token again
+      .mockResolvedValueOnce(json({ saved: true }));
+    const { request } = await import('./requestCore');
+
+    await expect(request('/api/v1/alerts', { method: 'PUT' })).resolves.toEqual({ saved: true });
+    expect(urlOf(mockFetch.mock.calls[1])).toContain('/api/v1/auth/refresh');
+    expect((mockFetch.mock.calls[3]?.[1]?.headers as Headers).get('X-Csrf-Token')).toBe('fresh');
+  });
+
+  it.each(['requestText', 'requestBlob'] as const)(
+    '%s refreshes an expired session and retries once',
+    async (name) => {
+      mockFetch
+        .mockResolvedValueOnce(json({ error: 'unauthorized' }, 401))
+        .mockResolvedValueOnce(json({ scope: 'admin' }))
+        .mockResolvedValueOnce(new Response('digraph {}', { status: 200 }));
+      const core = await import('./requestCore');
+
+      const result = await core[name]('/api/v1/topology/export?format=dot');
+      expect(result instanceof Blob ? await result.text() : result).toBe('digraph {}');
+      expect(urlOf(mockFetch.mock.calls[1])).toContain('/api/v1/auth/refresh');
+    },
+  );
+});

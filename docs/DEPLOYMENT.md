@@ -85,21 +85,37 @@ shows it on the setup page. Read the code on the host, open the web UI, and
 enter it with a username and password. A code works once and for 15 minutes; a
 new one is written when the setup page is next opened.
 
-| Install | Setup code |
+The data directory is the parent of the content library, so it depends on
+the install:
+
+| Install | Data directory |
 | --- | --- |
-| Linux package (service user `niac`) | `sudo cat /var/lib/niac/auth-setup/setup-code` |
-| macOS package (launchd, `HOME=/usr/local/niac`) | `sudo cat /usr/local/niac/.niac/auth-setup/setup-code` |
-| Windows service | `%ProgramData%\NiAC\auth-setup\setup-code` (elevated shell) |
-| `niac daemon` in a terminal | `~/.niac/auth-setup/setup-code` |
+| Linux package or Docker image (service user `niac`) | `/var/lib/niac/.niac`, or `/var/lib/niac` once `/var/lib/niac/library` exists |
+| macOS package (launchd, `HOME=/usr/local/niac`) | `/usr/local/niac/.niac` |
+| Windows service | `%ProgramData%\NiAC` (read it from an elevated shell) |
+| `niac daemon` in a terminal | `~/.niac` |
+
+The setup code is `<data directory>/auth-setup/setup-code`; the setup page and
+the daemon log (`event=auth.setup.code_issued`) name the exact file. On a
+Linux package install:
+
+```bash
+sudo cat /var/lib/niac/.niac/auth-setup/setup-code
+```
 
 On a host nobody will open a browser on, stop the service and create the
 account with `niac setup` instead, as the account the daemon runs as:
 
 ```bash
 sudo systemctl stop niac
-sudo -u niac niac setup --generate-password      # prints the password once
+sudo -u niac niac setup --data-dir /var/lib/niac/.niac --generate-password   # prints the password once
 sudo systemctl start niac
 ```
+
+`--data-dir` must be the daemon's data directory from the table above. The
+setup page is the way to claim the Windows service: `niac setup` creates files
+owned by the account that ran it, which the service, running as SYSTEM,
+refuses to trust.
 
 `--password-stdin` reads the password from standard input for provisioning
 scripts. Passwords need at least 12 characters and must not be easy to guess.
@@ -118,7 +134,7 @@ Recovery needs the host. Create the trigger file in the recovery directory,
 then reload the sign-in page:
 
 ```bash
-sudo -u niac touch /var/lib/niac/auth-recovery/recover   # Linux package
+sudo -u niac touch /var/lib/niac/.niac/auth-recovery/recover   # Linux package
 ```
 
 The page then offers "Forgot password?" and names the token file
@@ -131,14 +147,15 @@ tokens are not affected.
 API tokens (`NIAC_API_TOKEN`, `--api-token` or `--token-file`, with their
 read-only, read-write and admin scopes) are for automation and work as before.
 `niac status`, `niac simulation` and the other commands that talk to a running
-daemon use `NIAC_API_TOKEN` when it is set, and otherwise the credential the
-daemon writes to `<data dir>/cli/token` at every start. Reading that file needs
-the daemon's account or root, so on a packaged install run them with `sudo` or
-`sudo -u niac`.
+daemon use `NIAC_API_TOKEN` when it is set, and otherwise, for a daemon on
+this host only, the credential the daemon writes to `<data dir>/cli/token` at
+every start. Reading that file needs the daemon's account or root, so on a
+packaged install run them with `sudo` or `sudo -u niac`. The credential is never
+sent to a daemon on another host.
 
-A daemon bound to loopback also refuses any request whose `Host` header is not
-`localhost`, `127.0.0.1`, `[::1]` or the bound address on the bound port, so a
-web page cannot reach it through DNS rebinding.
+A request that reaches the daemon on a loopback address is refused unless its
+`Host` header is `localhost`, `127.0.0.1`, `[::1]` or that address, on the port
+it reached, so a web page cannot drive the daemon through DNS rebinding.
 
 ### Upgrading from a release without sign-in
 

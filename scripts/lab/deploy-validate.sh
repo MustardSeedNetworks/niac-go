@@ -47,7 +47,8 @@
 # Requires: ssh access with passwordless sudo on the host, and `gh` locally
 # unless --package is given. API calls use NIAC_API_TOKEN when it is exported,
 # and otherwise the local credential the daemon publishes on the host
-# (/var/lib/niac/cli/token, read with sudo).
+# (<data dir>/cli/token, read with sudo; the packaged data directory is
+# /var/lib/niac/.niac, or /var/lib/niac once /var/lib/niac/library exists).
 set -euo pipefail
 
 PORT=8445
@@ -98,7 +99,7 @@ API_URL=""
 on_host_api() {
 	printf '%s\n' "${NIAC_API_TOKEN:-}" |
 		on_host "read -r NIAC_API_TOKEN; [ -n \"\$NIAC_API_TOKEN\" ] ||
-			NIAC_API_TOKEN=\$(sudo cat /var/lib/niac/cli/token 2>/dev/null); export NIAC_API_TOKEN NIAC_API_URL='$API_URL'; $1"
+			{ d=/var/lib/niac; [ -d \$d/library ] || d=\$d/.niac; NIAC_API_TOKEN=\$(sudo cat \$d/cli/token 2>/dev/null); }; export NIAC_API_TOKEN NIAC_API_URL='$API_URL'; $1"
 }
 
 # curl reads the header from stdin (-H @-), so the token stays out of argv here

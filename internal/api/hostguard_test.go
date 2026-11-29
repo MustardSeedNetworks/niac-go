@@ -13,45 +13,49 @@ import (
 	"os"
 	"testing"
 	"time"
-
-	"github.com/MustardSeedNetworks/niac-go/internal/api/tokenstore"
 )
 
 func TestLoopbackHostGuard(t *testing.T) {
+	loopback := &net.TCPAddr{IP: net.ParseIP("127.0.0.1"), Port: 8445}
 	tests := []struct {
 		name       string
 		host       string
-		bound      net.IP
+		local      *net.TCPAddr
 		wantStatus int
 	}{
-		{"127.0.0.1", "127.0.0.1:8445", net.ParseIP("127.0.0.1"), http.StatusOK},
-		{"localhost", "localhost:8445", net.ParseIP("127.0.0.1"), http.StatusOK},
-		{"localhost mixed case", "LocalHost:8445", net.ParseIP("127.0.0.1"), http.StatusOK},
-		{"ipv6 loopback", "[::1]:8445", net.ParseIP("::1"), http.StatusOK},
-		{"bound address", "127.0.0.2:8445", net.ParseIP("127.0.0.2"), http.StatusOK},
-		{"rebinding name", "attacker.example:8445", net.ParseIP("127.0.0.1"), http.StatusForbidden},
-		{"rebinding name no port", "attacker.example", net.ParseIP("127.0.0.1"), http.StatusForbidden},
-		{"loopback wrong port", "127.0.0.1:9999", net.ParseIP("127.0.0.1"), http.StatusForbidden},
-		{"loopback no port", "127.0.0.1", net.ParseIP("127.0.0.1"), http.StatusForbidden},
-		{"localhost trailing dot", "localhost.:8445", net.ParseIP("127.0.0.1"), http.StatusForbidden},
-		{"empty host", "", net.ParseIP("127.0.0.1"), http.StatusForbidden},
-		{"other loopback not bound", "127.0.0.3:8445", net.ParseIP("127.0.0.2"), http.StatusForbidden},
-		// A configured API token does not switch the guard off: the public
-		// setup and login routes answer without one.
-		{"unknown name with a token configured", "niac.example:8445", net.ParseIP("127.0.0.1"), http.StatusForbidden},
+		{"127.0.0.1", "127.0.0.1:8445", loopback, http.StatusOK},
+		{"localhost", "localhost:8445", loopback, http.StatusOK},
+		{"localhost mixed case", "LocalHost:8445", loopback, http.StatusOK},
+		{"ipv6 loopback", "[::1]:8445", &net.TCPAddr{IP: net.ParseIP("::1"), Port: 8445}, http.StatusOK},
+		{"reached address", "127.0.0.2:8445", &net.TCPAddr{IP: net.ParseIP("127.0.0.2"), Port: 8445}, http.StatusOK},
+		{"rebinding name", "attacker.example:8445", loopback, http.StatusForbidden},
+		{"rebinding name no port", "attacker.example", loopback, http.StatusForbidden},
+		{"loopback wrong port", "127.0.0.1:9999", loopback, http.StatusForbidden},
+		{"loopback no port", "127.0.0.1", loopback, http.StatusForbidden},
+		{"localhost trailing dot", "localhost.:8445", loopback, http.StatusForbidden},
+		{"empty host", "", loopback, http.StatusForbidden},
+		{
+			"other loopback not reached", "127.0.0.3:8445",
+			&net.TCPAddr{IP: net.ParseIP("127.0.0.2"), Port: 8445}, http.StatusForbidden,
+		},
+		// A routable address is reached by whatever name the operator uses.
+		{
+			"routable address any name",
+			"niac.example:8445",
+			&net.TCPAddr{IP: net.ParseIP("192.0.2.5"), Port: 8445},
+			http.StatusOK,
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			s := &Server{
-				logger: slog.New(slog.DiscardHandler),
-				tokens: tokenstore.NewTokenStore([]tokenstore.ScopedToken{{Value: "t", Scope: tokenstore.ScopeAdmin}}),
-			}
+			s := &Server{logger: slog.New(slog.DiscardHandler)}
 			h := s.loopbackHostGuard(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 				w.WriteHeader(http.StatusOK)
-			}), tt.bound, 8445)
+			}))
 
 			req := httptest.NewRequest(http.MethodGet, "/api/v1/devices", nil)
 			req.Host = tt.host
+			req = req.WithContext(context.WithValue(req.Context(), http.LocalAddrContextKey, tt.local))
 			rec := httptest.NewRecorder()
 			h.ServeHTTP(rec, req)
 

@@ -54,7 +54,9 @@ ctx = ssl.create_default_context()
 ctx.check_hostname = False
 ctx.verify_mode = ssl.CERT_NONE
 
-token = open("/var/lib/niac/cli/token").read().strip()
+import os
+data = "/var/lib/niac" if os.path.isdir("/var/lib/niac/library") else "/var/lib/niac/.niac"
+token = open(data + "/cli/token").read().strip()
 
 def get(path):
     req = urllib.request.Request("https://127.0.0.1:8445" + path, headers={"Authorization": "Bearer " + token})

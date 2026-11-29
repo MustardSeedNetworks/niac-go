@@ -26,7 +26,6 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"net"
 	"net/http"
 	"net/netip"
 	"sync"
@@ -745,11 +744,7 @@ func (s *Server) startAPIListener() error {
 	if err != nil {
 		return fmt.Errorf("API server listen: %w", err)
 	}
-	handler := s.apiHandler()
-	if tcp, ok := ln.Addr().(*net.TCPAddr); ok && tcp.IP.IsLoopback() {
-		handler = s.loopbackHostGuard(handler, tcp.IP, tcp.Port)
-	}
-	s.httpServer = newSecureHTTPServer(ln.Addr().String(), handler)
+	s.httpServer = newSecureHTTPServer(ln.Addr().String(), s.loopbackHostGuard(s.apiHandler()))
 	go func() {
 		if serveErr := s.httpServer.Serve(ln); serveErr != nil &&
 			!errors.Is(serveErr, http.ErrServerClosed) {

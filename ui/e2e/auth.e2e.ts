@@ -89,4 +89,24 @@ test('first-run setup, sign-out and sign-in with the administrator account', asy
 
   await signIn(page, TEST_CREDENTIALS.password);
   await expect(page.getByTestId('page-header-title')).toHaveText('Dashboard');
+
+  // A write after the 15-minute access cookie has gone refreshes the session
+  // from the refresh cookie instead of signing the operator out.
+  await page.goto('/alerts');
+  await expect(page.getByTestId('alert-packet-threshold')).toBeEditable();
+  await context.clearCookies({ name: 'niac_access' });
+  // The engines share the daemon, so each writes a value the other did not.
+  const threshold = test.info().project.name === 'webkit' ? '4343' : '4242';
+  await page.getByTestId('alert-packet-threshold').fill(threshold);
+  const saved = page.waitForResponse(
+    (response) =>
+      response.url().endsWith('/api/v1/alerts') &&
+      response.request().method() === 'PUT' &&
+      response.ok(),
+  );
+  await page.getByRole('button', { name: 'Save alerts' }).click();
+  await saved;
+  await expect(page.getByText('Alert configuration saved')).toBeVisible();
+  expect(await cookie(context, 'niac_access')).toBeDefined();
+  await expect(page.getByTestId('login-title')).toHaveCount(0);
 });

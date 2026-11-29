@@ -3063,7 +3063,7 @@ export const faq: FAQEntry[] = [
     id: 'faq-systemd',
     question: 'Is there a systemd service file?',
     answer:
-      'Yes. The .deb and .rpm packages install `/etc/systemd/system/niac.service`. Enable with `sudo systemctl enable --now niac`. The service runs `niac daemon` as the `niac` user with its data in `/var/lib/niac`; the first sign-in uses the setup code in `/var/lib/niac/auth-setup/setup-code`.',
+      'Yes. The .deb and .rpm packages install `/etc/systemd/system/niac.service`. Enable with `sudo systemctl enable --now niac`. The service runs `niac daemon` as the `niac` user; the first sign-in asks for the setup code in `/var/lib/niac/.niac/auth-setup/setup-code`, and the setup page names the file.',
     tags: ['systemd', 'packaging'],
   },
   {

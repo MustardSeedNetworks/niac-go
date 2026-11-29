@@ -84,6 +84,17 @@ describe('requestJsonWithProgress', () => {
   });
 
   it('raises the authentication event when an upload is unauthorized', async () => {
+    // A refused refresh: the session is over.
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url: string) =>
+        Promise.resolve(
+          url.includes('/api/v1/auth/refresh')
+            ? new Response('{}', { status: 401 })
+            : new Response(JSON.stringify({ token: 'csrf-token' }), { status: 200 }),
+        ),
+      ),
+    );
     const listener = vi.fn();
     window.addEventListener('niac:authentication-required', listener);
 
@@ -91,6 +102,39 @@ describe('requestJsonWithProgress', () => {
       'Unauthorized',
     );
     expect(listener).toHaveBeenCalledOnce();
+
+    window.removeEventListener('niac:authentication-required', listener);
+  });
+
+  it('refreshes an expired session and sends the upload once more', async () => {
+    const mockFetch = vi.fn((url: string) =>
+      Promise.resolve(
+        url.includes('/api/v1/auth/refresh')
+          ? new Response('{}', { status: 200 })
+          : new Response(JSON.stringify({ token: 'csrf-token' }), { status: 200 }),
+      ),
+    );
+    vi.stubGlobal('fetch', mockFetch);
+    let attempts = 0;
+    vi.spyOn(FakeXMLHttpRequest.prototype, 'send').mockImplementation(function (
+      this: FakeXMLHttpRequest,
+    ) {
+      attempts += 1;
+      if (attempts > 1) {
+        this.status = 201;
+        this.responseText = '{"saved":true}';
+      }
+      this.onload?.();
+    });
+    const listener = vi.fn();
+    window.addEventListener('niac:authentication-required', listener);
+
+    await expect(requestJsonWithProgress('/api/v1/uploads', {}, vi.fn())).resolves.toEqual({
+      saved: true,
+    });
+    expect(attempts).toBe(2);
+    expect(mockFetch.mock.calls.some(([url]) => url.includes('/api/v1/auth/refresh'))).toBe(true);
+    expect(listener).not.toHaveBeenCalled();
 
     window.removeEventListener('niac:authentication-required', listener);
   });

@@ -138,8 +138,8 @@ async function postLogout(withCSRF: boolean): Promise<Response | null> {
  * so the gate can say so instead of pretending.
  */
 export async function signOut(): Promise<boolean> {
+  // Fetching the CSRF token refreshes an expired session first.
   let response = await postLogout(true);
-  if (!response?.ok && (await refreshSession())) response = await postLogout(true);
   if (!response?.ok) response = await postLogout(false);
   const confirmed = response?.ok === true;
   resetSession();
@@ -183,14 +183,16 @@ function isStateChangingMethod(method: string | undefined) {
 async function fetchCSRFToken() {
   if (csrfTokenPromise) return csrfTokenPromise;
 
-  csrfTokenPromise = (async () => {
-    const headers = new Headers();
-    headers.set('Accept', 'application/json');
-
-    const response = await fetch(buildUrl(CSRF_TOKEN_PATH), {
-      headers,
-      credentials: 'same-origin',
-    });
+  const pending = (async () => {
+    const fetchToken = () =>
+      fetch(buildUrl(CSRF_TOKEN_PATH), {
+        headers: { Accept: 'application/json' },
+        credentials: 'same-origin',
+      });
+    let response = await fetchToken();
+    // The first write after the access cookie expired: refresh, then ask again
+    // for a token bound to the new access token.
+    if (response.status === 401 && (await refreshSession())) response = await fetchToken();
     if (!response.ok) {
       const text = await response.text();
       throw new ApiError(text || response.statusText, response.status);
@@ -203,9 +205,10 @@ async function fetchCSRFToken() {
 
     return data.token;
   })();
+  csrfTokenPromise = pending;
 
   try {
-    return await csrfTokenPromise;
+    return await pending;
   } catch (error) {
     csrfTokenPromise = null;
     throw error;
@@ -303,6 +306,23 @@ export async function fetchSession(): Promise<SessionInfo | null> {
 /** A 401 on these is the answer, not an expired session to refresh. */
 function refreshable(path: string) {
   return path !== REFRESH_PATH && path !== LOGOUT_PATH && !path.startsWith('/api/v1/auth/login');
+}
+
+/**
+ * fetchRefreshing sends one request with the shared headers and, when it
+ * answers 401 because the access cookie expired, refreshes the session and
+ * sends it once more. requestText and requestBlob go through it.
+ */
+async function fetchRefreshing(path: string, init: RequestInit, signal: AbortSignal) {
+  const send = async () =>
+    fetch(buildUrl(path), {
+      ...init,
+      headers: await buildRequestHeaders(path, init),
+      credentials: 'same-origin',
+      signal,
+    });
+  const response = await send();
+  return (await refreshedAfter(response.status, path)) ? send() : response;
 }
 
 /** refreshedAfter refreshes the session for a 401 and reports whether it worked. */
@@ -526,13 +546,7 @@ export async function requestText(path: string, init: RequestInit = {}): Promise
   const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
 
   try {
-    const headers = await buildRequestHeaders(path, init);
-    const response = await fetch(buildUrl(path), {
-      ...init,
-      headers,
-      credentials: 'same-origin',
-      signal: controller.signal,
-    });
+    const response = await fetchRefreshing(path, init, controller.signal);
 
     if (!response.ok) {
       if (response.status === 401) {
@@ -565,13 +579,7 @@ export async function requestBlob(path: string, init: RequestInit = {}): Promise
   const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
 
   try {
-    const headers = await buildRequestHeaders(path, init);
-    const response = await fetch(buildUrl(path), {
-      ...init,
-      headers,
-      credentials: 'same-origin',
-      signal: controller.signal,
-    });
+    const response = await fetchRefreshing(path, init, controller.signal);
 
     if (!response.ok) {
       if (response.status === 401) {

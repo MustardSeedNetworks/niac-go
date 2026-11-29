@@ -8,6 +8,7 @@ import (
 	"crypto/x509"
 	"errors"
 	"io/fs"
+	"net"
 	"net/http"
 	"os"
 	"runtime"
@@ -103,11 +104,37 @@ func TestLoopbackDaemonHasNoUnauthenticatedAccess(t *testing.T) {
 
 // A routable bind no longer needs an API token to start: the unclaimed daemon
 // is protected by the setup code, and every API route by a sign-in or a token.
-func TestNonLoopbackDaemonStartsWithoutAToken(t *testing.T) {
-	s, _, _ := startLoopbackDaemon(t, "0.0.0.0:0")
+// Its loopback side still refuses a rebinding Host: the guard keys on the
+// address the connection reached, not on the bind address.
+func TestWildcardDaemonGuardsItsLoopbackSide(t *testing.T) {
+	s, _, client := startLoopbackDaemon(t, "0.0.0.0:0")
+	_, port, err := net.SplitHostPort(s.BoundAddr())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for host, want := range map[string]int{
+		net.JoinHostPort("localhost", port):        http.StatusOK,
+		net.JoinHostPort("attacker.example", port): http.StatusForbidden,
+	} {
+		req, reqErr := http.NewRequestWithContext(t.Context(), http.MethodGet,
+			"https://"+net.JoinHostPort("127.0.0.1", port)+"/health/live", nil)
+		if reqErr != nil {
+			t.Fatal(reqErr)
+		}
+		req.Host = host
+		resp, doErr := client.Do(req)
+		if doErr != nil {
+			t.Fatal(doErr)
+		}
+		_ = resp.Body.Close()
+		if resp.StatusCode != want {
+			t.Errorf("Host %q on 127.0.0.1: got %d, want %d", host, resp.StatusCode, want)
+		}
+	}
+	client.CloseIdleConnections()
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()
-	if err := s.Shutdown(ctx); err != nil {
+	if err = s.Shutdown(ctx); err != nil {
 		t.Fatal(err)
 	}
 }
