@@ -62,7 +62,7 @@ sudo ./niac daemon --once eth0 my-lab.yaml
 
 # Or start the daemon + web UI (-H keeps the data directory root's own)
 sudo -H ./niac daemon
-# → open https://localhost:8445
+# → open https://localhost:8445 and complete first-run setup
 ```
 
 ## Commands
