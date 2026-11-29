@@ -6,6 +6,7 @@ import (
 	"context"
 	"crypto/tls"
 	"crypto/x509"
+	"log/slog"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -17,32 +18,34 @@ import (
 )
 
 func TestLoopbackHostGuard(t *testing.T) {
-	tokens := tokenstore.NewTokenStore([]tokenstore.ScopedToken{{Value: "t", Scope: tokenstore.ScopeAdmin}})
-
 	tests := []struct {
 		name       string
 		host       string
 		bound      net.IP
-		tokens     *tokenstore.TokenStore
 		wantStatus int
 	}{
-		{"127.0.0.1", "127.0.0.1:8445", net.ParseIP("127.0.0.1"), nil, http.StatusOK},
-		{"localhost", "localhost:8445", net.ParseIP("127.0.0.1"), nil, http.StatusOK},
-		{"localhost mixed case", "LocalHost:8445", net.ParseIP("127.0.0.1"), nil, http.StatusOK},
-		{"ipv6 loopback", "[::1]:8445", net.ParseIP("::1"), nil, http.StatusOK},
-		{"bound address", "127.0.0.2:8445", net.ParseIP("127.0.0.2"), nil, http.StatusOK},
-		{"rebinding name", "attacker.example:8445", net.ParseIP("127.0.0.1"), nil, http.StatusForbidden},
-		{"rebinding name no port", "attacker.example", net.ParseIP("127.0.0.1"), nil, http.StatusForbidden},
-		{"loopback wrong port", "127.0.0.1:9999", net.ParseIP("127.0.0.1"), nil, http.StatusForbidden},
-		{"loopback no port", "127.0.0.1", net.ParseIP("127.0.0.1"), nil, http.StatusForbidden},
-		{"localhost trailing dot", "localhost.:8445", net.ParseIP("127.0.0.1"), nil, http.StatusForbidden},
-		{"empty host", "", net.ParseIP("127.0.0.1"), nil, http.StatusForbidden},
-		{"other loopback not bound", "127.0.0.3:8445", net.ParseIP("127.0.0.2"), nil, http.StatusForbidden},
-		{"token configured steps aside", "niac.example:8445", net.ParseIP("127.0.0.1"), tokens, http.StatusOK},
+		{"127.0.0.1", "127.0.0.1:8445", net.ParseIP("127.0.0.1"), http.StatusOK},
+		{"localhost", "localhost:8445", net.ParseIP("127.0.0.1"), http.StatusOK},
+		{"localhost mixed case", "LocalHost:8445", net.ParseIP("127.0.0.1"), http.StatusOK},
+		{"ipv6 loopback", "[::1]:8445", net.ParseIP("::1"), http.StatusOK},
+		{"bound address", "127.0.0.2:8445", net.ParseIP("127.0.0.2"), http.StatusOK},
+		{"rebinding name", "attacker.example:8445", net.ParseIP("127.0.0.1"), http.StatusForbidden},
+		{"rebinding name no port", "attacker.example", net.ParseIP("127.0.0.1"), http.StatusForbidden},
+		{"loopback wrong port", "127.0.0.1:9999", net.ParseIP("127.0.0.1"), http.StatusForbidden},
+		{"loopback no port", "127.0.0.1", net.ParseIP("127.0.0.1"), http.StatusForbidden},
+		{"localhost trailing dot", "localhost.:8445", net.ParseIP("127.0.0.1"), http.StatusForbidden},
+		{"empty host", "", net.ParseIP("127.0.0.1"), http.StatusForbidden},
+		{"other loopback not bound", "127.0.0.3:8445", net.ParseIP("127.0.0.2"), http.StatusForbidden},
+		// A configured API token does not switch the guard off: the public
+		// setup and login routes answer without one.
+		{"unknown name with a token configured", "niac.example:8445", net.ParseIP("127.0.0.1"), http.StatusForbidden},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			s := &Server{tokens: tt.tokens}
+			s := &Server{
+				logger: slog.New(slog.DiscardHandler),
+				tokens: tokenstore.NewTokenStore([]tokenstore.ScopedToken{{Value: "t", Scope: tokenstore.ScopeAdmin}}),
+			}
 			h := s.loopbackHostGuard(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 				w.WriteHeader(http.StatusOK)
 			}), tt.bound, 8445)
@@ -59,15 +62,14 @@ func TestLoopbackHostGuard(t *testing.T) {
 	}
 }
 
-// A started tokenless daemon refuses a rebinding Host over the real listener,
+// A started loopback daemon refuses a rebinding Host over the real listener,
 // so the guard is wired into Start and not only correct in isolation.
-func TestStartTokenlessLoopbackRefusesForeignHost(t *testing.T) {
+func TestStartLoopbackRefusesForeignHost(t *testing.T) {
 	certDir := t.TempDir()
 	s := NewServer(ServerConfig{
-		Addr:                           "127.0.0.1:0",
-		CertDir:                        certDir,
-		DataDir:                        t.TempDir(),
-		SuppressUnauthenticatedWarning: true,
+		Addr:    "127.0.0.1:0",
+		CertDir: certDir,
+		DataDir: t.TempDir(),
 	})
 	s.SetDaemonController(&nilDaemonController{})
 	if err := s.Start(); err != nil {

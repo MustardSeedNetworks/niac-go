@@ -36,6 +36,7 @@
     "connectionFailed": "NIAC could not be reached. Check the daemon and try again.",
     "sessionExpired": "Your session has ended. Sign in again.",
     "signOut": "Sign out",
+    "signOutUnconfirmed": "Sign-out could not be confirmed with NIAC. Close the browser to end the session, or sign in and sign out again.",
     "username": "Username",
     "password": "Password",
     "confirmPassword": "Confirm password",

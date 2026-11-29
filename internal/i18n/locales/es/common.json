@@ -27,6 +27,7 @@
     "connectionFailed": "No se pudo acceder a NIAC. Compruebe el demonio e inténtelo de nuevo.",
     "sessionExpired": "Su sesión ha terminado. Vuelva a iniciar sesión.",
     "signOut": "Cerrar sesión",
+    "signOutUnconfirmed": "No se pudo confirmar el cierre de sesión con NIAC. Cierre el navegador para terminar la sesión, o inicie sesión y vuelva a cerrarla.",
     "username": "Usuario",
     "password": "Contraseña",
     "confirmPassword": "Confirmar contraseña",

@@ -1,10 +1,11 @@
 import { type ChildProcess, spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { resolve } from 'node:path';
 import { type APIRequestContext, expect } from '@playwright/test';
+import { E2E_ADMIN_TOKEN } from './helpers/auth';
 
 async function unusedPort(): Promise<number> {
   const server = createServer();
@@ -27,6 +28,13 @@ export async function withIsolatedDaemon(
   const root = await mkdtemp(resolve(tmpdir(), 'niac-browser-isolated-'));
   try {
     await seed?.(root);
+    // The admin token the request fixture and the browser already present.
+    const tokenFile = resolve(root, 'tokens.json');
+    await writeFile(
+      tokenFile,
+      JSON.stringify({ tokens: [{ value: E2E_ADMIN_TOKEN, scope: 'admin' }] }),
+      { mode: 0o600 },
+    );
     const baseURL = `https://127.0.0.1:${await unusedPort()}`;
     const daemon = spawn(
       resolve('../niac'),
@@ -40,6 +48,8 @@ export async function withIsolatedDaemon(
         resolve(root, 'certs'),
         '--attachment-policy',
         attachmentPolicy,
+        '--token-file',
+        tokenFile,
       ],
       {
         env: {

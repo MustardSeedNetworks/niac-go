@@ -1,11 +1,14 @@
 package main
 
 import (
+	"cmp"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/api"
 	"github.com/MustardSeedNetworks/niac-go/internal/cliclient"
+	"github.com/MustardSeedNetworks/niac-go/internal/daemon"
 )
 
 // newCLIClient builds the API client the read-only commands share.
@@ -22,10 +25,30 @@ func newCLIClient(apiURL, caCert string, insecure bool) (*cliclient.Client, erro
 
 	return cliclient.New(cliclient.Config{
 		BaseURL:  apiURL,
+		Token:    cmp.Or(os.Getenv("NIAC_API_TOKEN"), findLocalCredential()),
 		CertPath: caCert,
 		Insecure: insecure,
 	})
 }
+
+// findLocalCredential reads the credential a daemon on this host publishes for
+// its command line (api.CLITokenPath), from the places a daemon keeps its data:
+// this user's data directory, the packaged Linux service's and the macOS
+// package's. A file this user cannot read is skipped: the request then fails
+// with a hint to run as the daemon's account or set NIAC_API_TOKEN.
+func findLocalCredential() string {
+	for _, dir := range []string{daemon.DefaultDataDir(), packagedDataDir, macOSPackagedDataDir} {
+		b, err := os.ReadFile(api.CLITokenPath(dir))
+		if err == nil {
+			return strings.TrimSpace(string(b))
+		}
+	}
+	return ""
+}
+
+// macOSPackagedDataDir is the data directory of the macOS package's launchd
+// service, which runs with HOME=/usr/local/niac.
+const macOSPackagedDataDir = "/usr/local/niac/.niac"
 
 // findDaemonCert looks where a local daemon keeps its certificate. The daemon
 // resolves the same relative `certs/` directory against its own working

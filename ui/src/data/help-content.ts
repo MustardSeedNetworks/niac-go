@@ -1951,8 +1951,8 @@ const commandItems: HelpItem[] = [
         defaultValue: '',
         required: false,
         techDesc:
-          'Bearer token required for non-loopback listeners. Prefer the environment variable so the token is not exposed in the process list.',
-        laymanDesc: 'A shared secret that protects the API from random LAN visitors.',
+          'Bearer token for scripts and automation. The web UI signs in with the administrator account instead. Prefer the environment variable so the token is not exposed in the process list.',
+        laymanDesc: 'A shared secret that lets scripts use the API without signing in.',
         example: 'NIAC_API_TOKEN=$(openssl rand -hex 32) niac daemon',
       },
       {
@@ -1979,7 +1979,7 @@ const commandItems: HelpItem[] = [
       },
     ],
     tips: [
-      'Set NIAC_API_TOKEN before using a non-loopback listener; NIAC refuses an unauthenticated external bind.',
+      'A new daemon has no password: read the one-time setup code from <data dir>/auth-setup/setup-code on the host, or run `niac setup --generate-password` while it is stopped.',
       'Use `niac dump` to grab a pcap from a running daemon without restarting.',
     ],
     seeAlso: ['cmd-daemon-once', 'cmd-monitor', 'cmd-status'],
@@ -3063,7 +3063,7 @@ export const faq: FAQEntry[] = [
     id: 'faq-systemd',
     question: 'Is there a systemd service file?',
     answer:
-      'Yes. The .deb and .rpm packages install `/etc/systemd/system/niac.service`. Enable with `sudo systemctl enable --now niac`. The service runs `niac daemon` as root and reads `NIAC_API_TOKEN` from `/etc/default/niac` (Debian) or `/etc/sysconfig/niac` (RPM).',
+      'Yes. The .deb and .rpm packages install `/etc/systemd/system/niac.service`. Enable with `sudo systemctl enable --now niac`. The service runs `niac daemon` as the `niac` user with its data in `/var/lib/niac`; the first sign-in uses the setup code in `/var/lib/niac/auth-setup/setup-code`.',
     tags: ['systemd', 'packaging'],
   },
   {

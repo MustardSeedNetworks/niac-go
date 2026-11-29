@@ -367,3 +367,22 @@ func TestFailedLoginDoesNotLogAnUnknownUsername(t *testing.T) {
 		t.Errorf("the real account's failed login should name it: %s", logs.String())
 	}
 }
+
+// A logout whose access cookie has expired still ends the session: the
+// refresh cookie alone names it, and the refresh token is revoked.
+func TestLogoutWithOnlyTheRefreshCookieRevokesIt(t *testing.T) {
+	h := newAccountHarness(t)
+	refresh := []*http.Cookie{cookieNamed(h.setUp(), "niac_refresh")}
+	rec := h.do(http.MethodPost, "/api/v1/auth/logout", "", refresh, nil)
+	if rec.Code != http.StatusNoContent {
+		t.Fatalf("logout with only the refresh cookie = %d %s", rec.Code, rec.Body)
+	}
+	for _, name := range []string{"niac_access", "niac_refresh"} {
+		if c := cookieNamed(rec.Result().Cookies(), name); c == nil || c.MaxAge >= 0 {
+			t.Errorf("logout did not expire %s: %+v", name, c)
+		}
+	}
+	if rec = h.do(http.MethodPost, "/api/v1/auth/refresh", "", refresh, nil); rec.Code != http.StatusUnauthorized {
+		t.Fatalf("refresh after logout = %d, want 401", rec.Code)
+	}
+}

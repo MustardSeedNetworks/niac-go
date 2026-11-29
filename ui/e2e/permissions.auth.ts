@@ -1,9 +1,11 @@
 import { expect, type Page, test } from '@playwright/test';
 
+// Scoped API tokens are automation credentials, so the browser presents one the
+// way a script would: as a bearer on every request. A human session is always
+// admin; these specs pin what the narrower token scopes may do.
 async function connect(page: Page, scope: string) {
+  await page.setExtraHTTPHeaders({ Authorization: `Bearer niac-scope-test-${scope}` });
   await page.goto('/');
-  await page.getByTestId('api-token-input').fill(`niac-scope-test-${scope}`);
-  await page.getByTestId('auth-gate-connect').click();
   await expect(page.getByTestId('page-header-title')).toHaveText('Dashboard');
   const response = await page.request.get('/api/v1/auth/scope', {
     headers: { Authorization: `Bearer niac-scope-test-${scope}` },

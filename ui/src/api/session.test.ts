@@ -151,13 +151,54 @@ describe('cookie session', () => {
       .mockResolvedValueOnce(json({ token: 'csrf-1' }))
       .mockResolvedValueOnce(new Response(null, { status: 204 }));
     const { signOut } = await import('./requestCore');
-    await signOut();
+    await expect(signOut()).resolves.toBe(true);
 
     const [url, init] = mockFetch.mock.calls[1] as [string, RequestInit];
     expect(url).toContain('/api/v1/auth/logout');
     expect(init.method).toBe('POST');
     expect((init.headers as Headers).get('X-Csrf-Token')).toBe('csrf-1');
     expect(disconnected).toHaveBeenCalledOnce();
+    expect((disconnected.mock.calls.at(0)?.at(0) as CustomEvent | undefined)?.detail).toEqual({
+      confirmed: true,
+    });
+  });
+
+  it('refreshes an expired session and retries the logout once', async () => {
+    mockFetch
+      .mockResolvedValueOnce(json({ error: 'unauthorized' }, 401)) // CSRF token, access expired
+      .mockResolvedValueOnce(json({ scope: 'admin' })) // refresh
+      .mockResolvedValueOnce(json({ token: 'csrf-2' }))
+      .mockResolvedValueOnce(new Response(null, { status: 204 }));
+    const { signOut } = await import('./requestCore');
+    await expect(signOut()).resolves.toBe(true);
+
+    expect(urlOf(mockFetch.mock.calls[1])).toContain('/api/v1/auth/refresh');
+    const [url, init] = mockFetch.mock.calls[3] as [string, RequestInit];
+    expect(url).toContain('/api/v1/auth/logout');
+    expect((init.headers as Headers).get('X-Csrf-Token')).toBe('csrf-2');
+    expect(authRequired).not.toHaveBeenCalled();
+  });
+
+  it('falls back to the refresh cookie alone when the refresh is refused', async () => {
+    mockFetch
+      .mockResolvedValueOnce(json({ error: 'unauthorized' }, 401)) // CSRF token
+      .mockResolvedValueOnce(json({ error: 'unauthorized' }, 401)) // refresh
+      .mockResolvedValueOnce(new Response(null, { status: 204 })); // logout, no CSRF
+    const { signOut } = await import('./requestCore');
+    await expect(signOut()).resolves.toBe(true);
+
+    const [url, init] = mockFetch.mock.calls[2] as [string, RequestInit];
+    expect(url).toContain('/api/v1/auth/logout');
+    expect((init.headers as Headers).get('X-Csrf-Token')).toBeNull();
+  });
+
+  it('reports an unconfirmed sign-out instead of pretending', async () => {
+    mockFetch.mockRejectedValue(new TypeError('offline'));
+    const { signOut } = await import('./requestCore');
+    await expect(signOut()).resolves.toBe(false);
+    expect((disconnected.mock.calls.at(0)?.at(0) as CustomEvent | undefined)?.detail).toEqual({
+      confirmed: false,
+    });
   });
 
   it('refreshes one stale CSRF token when network retries are disabled', async () => {

@@ -96,6 +96,11 @@ cat <<'EOF'
 
 Web interface: https://localhost:8445
 
+First sign-in: the setup page asks for a one-time code. Read it with
+  sudo cat /var/lib/niac/auth-setup/setup-code
+or create the account without a browser (service stopped):
+  sudo -u niac niac setup --generate-password
+
 Commands:
   View logs:  journalctl -u niac -f
   Restart:    sudo systemctl restart niac

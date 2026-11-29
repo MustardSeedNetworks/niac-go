@@ -713,9 +713,13 @@ engine, allowing you to:
   - Replace the active simulation without restarting the daemon
   - Run several scenarios at once, one per physical VLAN, on a trunk attachment
 
-The daemon serves HTTPS on 127.0.0.1:8445 by default. Binding to a
-non-loopback address (e.g. --listen 0.0.0.0) requires an API token via
-NIAC_API_TOKEN or --api-token.
+The daemon serves HTTPS on 127.0.0.1:8445 by default. Every request needs
+authentication, on any address. The web UI signs in with the administrator
+account; a new daemon has none and writes a one-time setup code to
+<data dir>/auth-setup/setup-code for the setup page (or run 'niac setup').
+Automation uses API tokens (NIAC_API_TOKEN, --api-token or --token-file).
+Local CLI commands read the credential the daemon publishes in
+<data dir>/cli/token, so they need the daemon's account or root.
 
 Physical attachments a simulation may bind come from --attachment-policy flags
 and from the root-owned policy file 'niac attachment-policy' manages; the
@@ -728,7 +732,7 @@ Flags:
 
 ```text
       --access-vlan int                 With --once, the VLAN for access or trunk mode
-      --api-token string                Bearer token (preferred: NIAC_API_TOKEN). Required when --listen is non-loopback.
+      --api-token string                API bearer token for automation (preferred: NIAC_API_TOKEN).
       --attachment string               With --once, the logical attachment to bind
       --attachment-mode string          With --once, the physical binding mode: direct, access or trunk (default "direct")
       --attachment-policy stringArray   Operator-approved routed attachment (repeatable): INTERFACE=direct, INTERFACE=access:VLAN, or INTERFACE=trunk:VLAN,.... Merged with the policy file (see 'niac attachment-policy').
@@ -747,12 +751,15 @@ Flags:
 Examples:
 
 ```bash
-# Default: HTTPS on 127.0.0.1:8445 (loopback only, no token needed)
+# Default: HTTPS on 127.0.0.1:8445; open it and complete setup
 niac daemon
 
-# Listen on all interfaces — requires an API token
-export NIAC_API_TOKEN=$(openssl rand -base64 32)
+# Listen on all interfaces
 niac daemon --listen 0.0.0.0
+
+# Add an API token for scripts
+export NIAC_API_TOKEN=$(openssl rand -base64 32)
+niac daemon
 
 # Use a token file with scoped tokens (read-only / read-write)
 niac daemon --token-file /etc/niac/tokens.json

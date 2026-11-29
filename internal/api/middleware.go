@@ -2,6 +2,7 @@ package api
 
 import (
 	"net/http"
+	"strings"
 
 	"github.com/MustardSeedNetworks/foundation/pkg/csrf"
 
@@ -17,11 +18,10 @@ func (s *Server) authDeps() auth.Deps {
 		Tokens:          func() *tokenstore.TokenStore { return s.tokens },
 		RateLimiter:     s.rateLimiter,
 		Logger:          s.logger,
-		Addr:            s.cfg.Addr,
 		SecurityHeaders: addSecurityHeaders,
 		ClientIP:        s.clientIP,
 		WriteErr:        simpleErr,
-		NonLoopback:     addrIsNonLoopback,
+		LocalToken:      s.localToken,
 		Session:         s.sessionUser,
 	}
 }
@@ -45,16 +45,18 @@ func (s *Server) sessionUser(r *http.Request) (string, bool) {
 }
 
 // csrfKey is the CSRF session key for every route and for the token endpoint:
-// sha256 of the session's access token (cookie first, then bearer), or of the
-// bearer alone. Every request has a key, so a mutating request without one is
-// still checked against the empty bearer's token rather than waved through.
+// sha256 of the access token however it arrived — the session cookie first,
+// then any bearer (a session token, the local CLI credential or an API token).
+// A request carrying neither has no session a forged request could ride, so it
+// is not checked: an authenticated route has refused it already, and a logout
+// that presents only the refresh cookie may still end that session (a
+// cross-site page cannot send the SameSite=Strict cookie at all).
 func (s *Server) csrfKey(r *http.Request) (string, bool) {
 	if s.account != nil {
-		if key, ok := s.account.Sessions().CSRFKey(r); ok {
-			return key, true
-		}
+		return s.account.Sessions().CSRFKey(r)
 	}
-	return csrf.SessionKeyFromRequest(r), true
+	bearer, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
+	return csrf.SessionKeyFromRequest(r), ok && bearer != ""
 }
 
 // addSecurityHeaders adds security headers to all HTTP responses

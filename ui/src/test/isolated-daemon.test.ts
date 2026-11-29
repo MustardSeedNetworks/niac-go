@@ -3,10 +3,19 @@ import type { APIRequestContext } from '@playwright/test';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { withIsolatedDaemon } from '../../e2e/isolated-daemon';
 
-const mocks = vi.hoisted(() => ({ spawn: vi.fn(), rm: vi.fn(), check: vi.fn() }));
+const mocks = vi.hoisted(() => ({
+  spawn: vi.fn(),
+  rm: vi.fn(),
+  writeFile: vi.fn(),
+  check: vi.fn(),
+}));
 vi.mock('node:child_process', () => ({ spawn: mocks.spawn, default: { spawn: mocks.spawn } }));
 vi.mock('node:fs/promises', () => {
-  const methods = { mkdtemp: async () => '/tmp/niac-fixture-test', rm: mocks.rm };
+  const methods = {
+    mkdtemp: async () => '/tmp/niac-fixture-test',
+    rm: mocks.rm,
+    writeFile: mocks.writeFile,
+  };
   return { ...methods, default: methods };
 });
 vi.mock('@playwright/test', () => ({

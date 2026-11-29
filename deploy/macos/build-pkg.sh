@@ -137,6 +137,10 @@ launchctl load -w /Library/LaunchDaemons/com.niac.plist 2>/dev/null || true
 
 echo "NiAC installed successfully."
 echo "Web UI: https://localhost:8445"
+if [ ! -e /usr/local/niac/.niac/auth/credentials.sealed ]; then
+    echo "First sign-in: the setup page asks for a one-time code. Read it with:"
+    echo "  sudo cat /usr/local/niac/.niac/auth-setup/setup-code"
+fi
 SCRIPT
 chmod 755 "$BUILD_DIR/scripts/postinstall"
 

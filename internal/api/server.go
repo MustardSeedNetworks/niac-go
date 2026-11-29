@@ -29,8 +29,6 @@ import (
 	"net"
 	"net/http"
 	"net/netip"
-	"os"
-	"slices"
 	"sync"
 	"time"
 
@@ -202,23 +200,6 @@ var (
 	ErrPathOutsideRoot             = errors.New("path is outside allowed directory")
 )
 
-// errNonLoopbackRequiresToken refuses startup when --listen targets a
-// non-loopback address without an API token. The message must be helpful
-// because operators will hit this the first time they expose the API
-// beyond 127.0.0.1 — see task #88 part 1.
-var errNonLoopbackRequiresToken = errors.New(
-	"niac refuses to bind a non-loopback address without an API token.\n" +
-		"Set NIAC_API_TOKEN=<value> or pass --api-token=<value>.\n" +
-		"If you want loopback-only (no auth), set --listen=127.0.0.1")
-
-// errAuthDisabledNonLoopback refuses startup when NIAC_AUTH_DISABLED=true is
-// set on a non-loopback bind: the variable must never open a network-reachable
-// admin API. Loopback needs no opt-out, since a tokenless loopback daemon is
-// already the (temporary) local mode.
-var errAuthDisabledNonLoopback = errors.New(
-	"niac refuses NIAC_AUTH_DISABLED=true on a non-loopback address.\n" +
-		"Unset it and set NIAC_API_TOKEN=<value>, or bind loopback with --listen=127.0.0.1")
-
 // AlertConfig controls basic threshold-based alerting.
 type AlertConfig struct {
 	PacketsThreshold uint64 `json:"packetsThreshold"`
@@ -329,9 +310,6 @@ type ServerConfig struct {
 	WebhookAllowedHosts []string
 	ApplyConfig         func(*config.Config) error
 	Replay              ReplayManager
-	// SuppressUnauthenticatedWarning is reserved for controlled test
-	// harnesses that intentionally bind loopback with auth disabled.
-	SuppressUnauthenticatedWarning bool
 	// LibraryRoot is the root the unified library reads from; empty takes
 	// library.DefaultRoot(). InstallPack writes to it — see PackInstallFunc.
 	LibraryRoot string
@@ -509,6 +487,10 @@ type Server struct {
 	// account is the human login: the administrator, setup, recovery and
 	// browser sessions. Opened by Start; nil before it.
 	account *account.Account
+	// cliToken is the local command-line credential, published under the
+	// data directory at cliTokenPath by Start (cli_token.go).
+	cliToken     string
+	cliTokenPath string
 	// pcapCache holds recent PCAP analyses (capture leaf, ADR-0006). It
 	// replaces the former package-global cache so the store is owned by the
 	// Server and isolated per instance in tests.
@@ -584,9 +566,8 @@ func bootstrapLibraryContent(lib *library.Library) {
 //     we never start the server with a partially-applied token set.
 //  2. cfg.Token non-empty: treat as a single read-write token
 //     (Wave 1 back-compat).
-//  3. Neither: empty store. The auth middleware short-circuits to
-//     "no auth configured" and the non-loopback gate refuses to start
-//     unless the listen address is loopback-only.
+//  3. Neither: empty store. Browser sessions and the local CLI credential
+//     still authenticate; no request is let through without one.
 //
 // If both are set we honour the file and log INFO so the operator
 // knows NIAC_API_TOKEN was ignored.
@@ -650,16 +631,6 @@ func (s *Server) ReloadTokensFromFile() (int, error) {
 	return len(tokens), nil
 }
 
-// AuthConfigured reports whether the server has any bearer tokens
-// active. Used by the non-loopback gate (server.go) and the unauthed-
-// startup warning. Replaces the bare `s.cfg.Token == ""` check.
-func (s *Server) AuthConfigured() bool {
-	if s.tokens == nil {
-		return false
-	}
-	return s.tokens.Len() > 0
-}
-
 // TokenScopeCounts exposes the active token-store breakdown for the
 // SIGHUP audit log line. Returns zeros when no store is attached.
 // Third return is the admin-token count (#743).
@@ -688,13 +659,9 @@ func (s *Server) Start() error {
 	if err := s.checkStartupPreconditions(); err != nil {
 		return err
 	}
-	if err := s.enforceNonLoopbackAuthGate(); err != nil {
-		return err
-	}
 	if err := s.openAccount(); err != nil {
 		return err
 	}
-	s.warnIfUnauthenticated()
 	if s.cfg.Addr != "" {
 		if err := s.startAPIListener(); err != nil {
 			return err
@@ -716,6 +683,11 @@ func (s *Server) Shutdown(ctx context.Context) error {
 			s.logger.ErrorContext(ctx, "Error stopping API workers", "error", err)
 			errs = append(errs, err)
 		}
+	}
+
+	if err := s.removeCLIToken(); err != nil {
+		s.logger.ErrorContext(ctx, "Error removing the CLI credential", "error", err)
+		errs = append(errs, err)
 	}
 
 	// #1257: stop the CSRF manager's cleanup goroutine.
@@ -753,45 +725,6 @@ func (s *Server) checkStartupPreconditions() error {
 	return nil
 }
 
-// enforceNonLoopbackAuthGate is the task #88 part-1 gate: when the
-// API server is told to bind a non-loopback address it must have an
-// API token configured, otherwise it refuses to start. Loopback binds
-// fall through and Start continues unchanged.
-func (s *Server) enforceNonLoopbackAuthGate() error {
-	if s.cfg.Addr == "" {
-		return nil
-	}
-	nonLoopback, parseErr := addrIsNonLoopback(s.cfg.Addr)
-	if parseErr != nil {
-		return fmt.Errorf("parse listen address: %w", parseErr)
-	}
-	if nonLoopback && os.Getenv("NIAC_AUTH_DISABLED") == "true" {
-		return errAuthDisabledNonLoopback
-	}
-	if nonLoopback && !s.AuthConfigured() {
-		return errNonLoopbackRequiresToken
-	}
-	return nil
-}
-
-// warnIfUnauthenticated logs a prominent WARN+INFO chain when the API
-// is bound (Addr != "") without a token. Loopback-only binds are the
-// only path that reaches this branch (the gate above already refuses
-// non-loopback without a token), but we still surface the unauth state
-// so the operator sees it in the startup log.
-func (s *Server) warnIfUnauthenticated() {
-	if s.AuthConfigured() || s.cfg.Addr == "" || s.cfg.SuppressUnauthenticatedWarning {
-		return
-	}
-	s.logger.Warn(
-		"API server running WITHOUT authentication: loopback-only, every local request is admin. "+
-			"Temporary mode that ends when human login lands (#3165)",
-		"event", "auth.loopback_admin",
-	)
-	s.logger.Warn("Set NIAC_API_TOKEN environment variable to enable authentication")
-	s.logger.Info("Example: export NIAC_API_TOKEN=$(openssl rand -base64 32)")
-}
-
 // startAPIListener binds foundation's HTTPS listener (port fallback per #69,
 // TLS 1.3, the self-signed default and the same-port plaintext redirect) and
 // serves on it. The bind is synchronous so a fatal error (permission denied,
@@ -813,7 +746,7 @@ func (s *Server) startAPIListener() error {
 		return fmt.Errorf("API server listen: %w", err)
 	}
 	handler := s.apiHandler()
-	if tcp, ok := ln.Addr().(*net.TCPAddr); ok {
+	if tcp, ok := ln.Addr().(*net.TCPAddr); ok && tcp.IP.IsLoopback() {
 		handler = s.loopbackHostGuard(handler, tcp.IP, tcp.Port)
 	}
 	s.httpServer = newSecureHTTPServer(ln.Addr().String(), handler)
@@ -825,50 +758,6 @@ func (s *Server) startAPIListener() error {
 	}()
 	return nil
 }
-
-// addrIsNonLoopback reports whether the host portion of a "host:port"
-// listen address resolves to a non-loopback IP. An empty host, "0.0.0.0",
-// "::", or any host that resolves to a non-loopback IP returns true so the
-// caller can enforce the API-token requirement (task #88 part 1).
-func addrIsNonLoopback(addr string) (bool, error) {
-	host, _, err := net.SplitHostPort(addr)
-	if err != nil {
-		return false, fmt.Errorf("split host/port %q: %w", addr, err)
-	}
-	switch host {
-	case "", "0.0.0.0", "::", "[::]":
-		// Empty host means "bind all interfaces" — definitely non-loopback.
-		return true, nil
-	case "localhost":
-		return false, nil
-	}
-	// Literal IP fast path.
-	if ip := net.ParseIP(host); ip != nil {
-		return !ip.IsLoopback(), nil
-	}
-	// Hostname — resolve and treat as non-loopback if any returned IP
-	// is non-loopback. Unresolvable hosts surface the lookup error to the
-	// caller so the operator sees the DNS failure and fixes it; we no
-	// longer silently treat them as non-loopback.
-	//
-	// The lookup is bounded by a short context so a slow/broken resolver
-	// doesn't hang server startup. noctx rule requires the resolver form
-	// (net.LookupIP wraps the same call but elides the context.)
-	ctx, cancel := context.WithTimeout(context.Background(), addrLookupTimeout)
-	defer cancel()
-	ips, lookupErr := net.DefaultResolver.LookupIPAddr(ctx, host)
-	if lookupErr != nil {
-		return false, fmt.Errorf("lookup %q: %w", host, lookupErr)
-	}
-	return slices.ContainsFunc(ips, func(ipAddr net.IPAddr) bool {
-		return !ipAddr.IP.IsLoopback()
-	}), nil
-}
-
-// addrLookupTimeout bounds the DNS lookup inside addrIsNonLoopback so
-// startup cannot hang on a slow resolver. Two seconds is plenty for the
-// localhost-vs-real-hostname decision the gate makes.
-const addrLookupTimeout = 2 * time.Second
 
 // SetDaemonController sets the daemon controller (for daemon mode).
 func (s *Server) SetDaemonController(daemon DaemonController) {

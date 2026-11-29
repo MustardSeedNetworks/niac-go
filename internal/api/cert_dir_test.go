@@ -15,7 +15,7 @@ import (
 // the daemon from a checkout relies on.
 func TestStartDefaultsCertDirToCertsUnderWorkingDirectory(t *testing.T) {
 	t.Chdir(t.TempDir())
-	s := NewServer(ServerConfig{Addr: "127.0.0.1:0", SuppressUnauthenticatedWarning: true, DataDir: t.TempDir()})
+	s := NewServer(ServerConfig{Addr: "127.0.0.1:0", DataDir: t.TempDir()})
 	s.SetDaemonController(&nilDaemonController{})
 
 	if err := s.Start(); err != nil {

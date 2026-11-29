@@ -261,7 +261,9 @@ the CLI.
 
 ## Web UI
 
-Navigate to `https://localhost:8445/`. A non-loopback listener requires an API token. The interface displays:
+Navigate to `https://localhost:8445/` and sign in (a new daemon asks for its
+setup code first; see "Signing in" in [DEPLOYMENT.md](DEPLOYMENT.md)). The
+interface displays:
 
 - Live stats (packets, errors, device counts)
 - Device inventory table

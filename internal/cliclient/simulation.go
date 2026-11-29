@@ -182,7 +182,8 @@ func classifyMutationError(resp *http.Response, path string) (bool, error) {
 		return true, fmt.Errorf("%w: stale CSRF token", ErrRequestFailed)
 	}
 	if resp.StatusCode == http.StatusUnauthorized {
-		return false, fmt.Errorf("%w: set NIAC_API_TOKEN", ErrUnauthorized)
+		return false, fmt.Errorf("%w: run as the daemon's account or root to use its local credential, "+
+			"or set NIAC_API_TOKEN", ErrUnauthorized)
 	}
 	if resp.StatusCode == http.StatusForbidden {
 		return false, ErrForbidden

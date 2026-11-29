@@ -17,10 +17,14 @@ certificate unless the operator installs a trusted local certificate. A
 plain `http://` request to the daemon's port is answered with a redirect to
 `https://` on the same port and is served nothing else.
 
-When authentication is enabled, the UI asks for the bearer token in the active
-tab. The token is kept in memory, is never placed in a URL or persistent
-browser storage, and is cleared when the tab reloads or closes. Mutating
-requests also use the per-session CSRF token returned by the daemon.
+The UI signs in with the administrator account. A new daemon shows a setup
+page first, which asks for the one-time code the daemon wrote on its host (see
+"Signing in" in [DEPLOYMENT.md](DEPLOYMENT.md)). The session is a pair of
+HttpOnly, Secure, SameSite=Strict cookies that page script cannot read; the UI
+refreshes the short-lived access cookie on its own and stores nothing in
+browser storage. Mutating requests also use the per-session CSRF token
+returned by the daemon. Signing out ends the session on the daemon; if that
+cannot be confirmed, the sign-in page says so.
 
 ## Browser support
 

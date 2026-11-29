@@ -6,13 +6,12 @@ import { AUTH_STORAGE_STATE } from './helpers/auth';
  * Playwright globalSetup — runs ONCE per test process before any
  * test fixtures spawn.
  *
- * niac has no auth surface (loopback-only by default; no token
- * required, no login form), so there is no real "session" to mint.
- * What this file does is write an empty-but-well-formed storage state
- * to `AUTH_STORAGE_STATE` so that `playwright.config.ts`'s
- * `use.storageState` resolves without an EBUSY/ENOENT, AND so the
- * cross-repo specs that mirror the seed/stem shape (`test.use({
- * storageState: AUTH_STORAGE_STATE })`) keep working when ported.
+ * The suites this setup serves authenticate with the admin API token the
+ * daemon loads (see e2e/helpers/auth.ts), so there is no session to mint.
+ * It writes an empty-but-well-formed storage state to `AUTH_STORAGE_STATE`
+ * so `playwright.config.ts`'s `use.storageState` resolves, and so specs that
+ * mirror the seed/stem shape (`test.use({ storageState: AUTH_STORAGE_STATE })`)
+ * keep working.
  *
  * No login, no API calls — just a literal empty state file.
  */

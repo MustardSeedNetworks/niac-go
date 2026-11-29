@@ -7,20 +7,21 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+
+	"github.com/MustardSeedNetworks/foundation/pkg/authlog"
 )
 
-// loopbackHostGuard rejects requests whose Host header is not one of the
-// daemon's own loopback names on the port it bound, while no API token is
-// configured.
+// loopbackHostGuard rejects requests to a loopback-bound daemon whose Host
+// header is not one of the daemon's own loopback names on the port it bound.
 //
-// A tokenless daemon trusts loopback reachability alone. DNS rebinding
-// defeats that: a page on attacker.example re-resolves its name to 127.0.0.1
-// and drives the admin API with the browser's same-origin rights, but its
-// requests still carry the attacker's name in Host. Once a token is
-// configured the bearer check is the gate, so the guard steps aside; it
-// consults the token store per request so a SIGHUP rotation is honoured.
-//
-// This is a temporary mode: it ends when human login lands (#3165).
+// DNS rebinding turns a browser into a client of a loopback service: a page on
+// attacker.example re-resolves its name to 127.0.0.1 and talks to the daemon
+// with the browser's same-origin rights. Every API route needs a session or a
+// token, and the session cookie is bound to the daemon's own host name, but the
+// public setup, login and recovery routes would still answer. The rebound
+// requests carry the attacker's name in Host, so they are refused before any
+// route runs. A daemon bound to a routable address is reached by whatever name
+// the operator uses, so the guard applies to loopback binds only.
 func (s *Server) loopbackHostGuard(next http.Handler, bound net.IP, port int) http.Handler {
 	allowed := map[string]bool{
 		"localhost":               true,
@@ -31,12 +32,9 @@ func (s *Server) loopbackHostGuard(next http.Handler, bound net.IP, port int) ht
 	wantPort := strconv.Itoa(port)
 
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if s.AuthConfigured() {
-			next.ServeHTTP(w, r)
-			return
-		}
 		host, hostPort, err := net.SplitHostPort(r.Host)
 		if err != nil || hostPort != wantPort || !allowed[strings.ToLower(host)] {
+			authlog.Forbidden(r.Context(), s.logger, r, authlog.ReasonHost, s.clientIP(r), "")
 			http.Error(w, "invalid Host header", http.StatusForbidden)
 			return
 		}

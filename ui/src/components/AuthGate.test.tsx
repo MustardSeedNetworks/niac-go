@@ -211,11 +211,24 @@ describe('AuthGate', () => {
     await screen.findByText('protected content');
 
     act(() => {
-      window.dispatchEvent(new Event('niac:disconnect'));
+      window.dispatchEvent(new CustomEvent('niac:disconnect', { detail: { confirmed: true } }));
     });
 
     await screen.findByTestId('login-title');
     expect(screen.queryByTestId('login-notice')).toBeNull();
+  });
+
+  it('warns when the server could not confirm the sign-out', async () => {
+    mocks.fetchSession.mockResolvedValueOnce({ scope: 'admin' });
+    mocks.getSetupStatus.mockResolvedValue({ needsSetup: false });
+    renderGate();
+    await screen.findByText('protected content');
+
+    act(() => {
+      window.dispatchEvent(new CustomEvent('niac:disconnect', { detail: { confirmed: false } }));
+    });
+
+    expect(await screen.findByTestId('login-notice')).toHaveTextContent('auth.signOutUnconfirmed');
   });
 
   it('reports an unreachable daemon instead of a sign-in form', async () => {

@@ -9,6 +9,7 @@ import {
 import {
   AUTH_DISCONNECT_EVENT,
   AUTH_FAILURE_EVENT,
+  type DisconnectDetail,
   fetchSession,
   resetSession,
 } from '../api/requestCore';
@@ -74,8 +75,10 @@ export function AuthGate({ children }: AuthGateProps): ReactElement {
       setNotice(t('auth.sessionExpired'));
       void showSignIn();
     };
-    const signedOut = () => {
-      setNotice('');
+    const signedOut = (event: Event) => {
+      const confirmed =
+        (event as CustomEvent<DisconnectDetail | undefined>).detail?.confirmed ?? true;
+      setNotice(confirmed ? '' : t('auth.signOutUnconfirmed'));
       void showSignIn();
     };
     window.addEventListener(AUTH_FAILURE_EVENT, expired);

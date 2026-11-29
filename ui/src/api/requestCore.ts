@@ -109,22 +109,46 @@ export function refreshSession(): Promise<boolean> {
   return refreshPromise;
 }
 
-/**
- * Operator-initiated sign out: ends the session on the server and tells the
- * AuthGate to return to the sign-in screen. Distinct from
- * notifyAuthenticationRequired, which reports a rejected session.
- */
-export async function signOut() {
+/** The detail of AUTH_DISCONNECT_EVENT: whether the server ended the session. */
+export interface DisconnectDetail {
+  confirmed: boolean;
+}
+
+async function postLogout(withCSRF: boolean): Promise<Response | null> {
+  const headers = new Headers({ Accept: 'application/json' });
   try {
-    await request<void>(LOGOUT_PATH, { method: 'POST' }, { maxRetries: 0, baseDelay: 0 });
+    if (withCSRF) headers.set('X-Csrf-Token', await fetchCSRFToken());
+    return await fetch(buildUrl(LOGOUT_PATH), {
+      method: 'POST',
+      headers,
+      credentials: 'same-origin',
+    });
   } catch {
-    // The cookies are cleared by the response when it arrives; the screen
-    // returns to sign-in either way.
+    return null;
   }
+}
+
+/**
+ * Operator-initiated sign out: ends the session on the server, then tells the
+ * AuthGate to return to the sign-in screen. An expired access cookie cannot
+ * fetch a CSRF token, so the session is refreshed and the logout retried;
+ * failing that, the logout is sent with the refresh cookie alone, which the
+ * server accepts without a CSRF token and uses to revoke the session. Only
+ * when none of that reached the server is the sign-out reported unconfirmed,
+ * so the gate can say so instead of pretending.
+ */
+export async function signOut(): Promise<boolean> {
+  let response = await postLogout(true);
+  if (!response?.ok && (await refreshSession())) response = await postLogout(true);
+  if (!response?.ok) response = await postLogout(false);
+  const confirmed = response?.ok === true;
   resetSession();
   if (typeof window !== 'undefined') {
-    window.dispatchEvent(new Event(AUTH_DISCONNECT_EVENT));
+    window.dispatchEvent(
+      new CustomEvent<DisconnectDetail>(AUTH_DISCONNECT_EVENT, { detail: { confirmed } }),
+    );
   }
+  return confirmed;
 }
 
 export function notifyAuthenticationRequired() {
@@ -266,7 +290,8 @@ export async function fetchSession(): Promise<SessionInfo | null> {
       headers: { Accept: 'application/json' },
       credentials: 'same-origin',
     });
-    if (response.ok) return (await response.json()) as SessionInfo;
+    // A 200 is a session; an unreadable body does not undo that.
+    if (response.ok) return (await response.json().catch(() => ({ scope: '' }))) as SessionInfo;
     if (response.status !== 401) {
       throw parseApiError(await response.text(), response.status, response.statusText);
     }
