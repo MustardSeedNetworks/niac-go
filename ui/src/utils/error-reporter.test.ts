@@ -21,12 +21,11 @@ describe('client error reporter', () => {
     vi.resetModules();
     mockFetch.mockReset();
     vi.stubEnv('DEV', false);
-    const { clearRuntimeAPIToken, setRuntimeAPIToken } = await import('../api/requestCore');
-    clearRuntimeAPIToken();
-    setRuntimeAPIToken('operator-token');
+    const { resetSession } = await import('../api/requestCore');
+    resetSession();
   });
 
-  it('sends the report with the bearer token and the CSRF header', async () => {
+  it('sends the report with the session cookie and the CSRF header', async () => {
     mockFetch.mockImplementation(async (url: string) =>
       String(url).includes('/api/v1/csrf-token')
         ? new Response(JSON.stringify({ token: 'csrf-abc' }), { status: 200 })
@@ -40,7 +39,7 @@ describe('client error reporter', () => {
     const [, init] = callTo('/api/v1/client-errors') as [string, RequestInit];
     const headers = init.headers as Headers;
     expect(init.method).toBe('POST');
-    expect(headers.get('Authorization')).toBe('Bearer operator-token');
+    expect(init.credentials).toBe('same-origin');
     expect(headers.get('X-Csrf-Token')).toBe('csrf-abc');
     expect(JSON.parse(String(init.body)).errors).toHaveLength(MAX_BATCH_SIZE);
   });

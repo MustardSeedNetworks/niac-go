@@ -5,7 +5,8 @@ import { ApiError, type ApiErrorDetail, NetworkError, TimeoutError } from './err
  * is shared by every endpoint lives here:
  *
  *   - case conversion (toCamelCase in; nothing converts on the way out)
- *   - bearer token + CSRF header injection
+ *   - CSRF header injection (the session itself is an HttpOnly cookie)
+ *   - one session refresh and retry when a request answers 401
  *   - timeout + signal forwarding
  *   - retry-with-backoff for transient 5xx (not 503) and network errors
  *   - in-flight GET deduplication
@@ -15,12 +16,11 @@ import { ApiError, type ApiErrorDetail, NetworkError, TimeoutError } from './err
  */
 
 const API_BASE = import.meta.env.VITE_API_BASE ?? '';
-// API_TOKEN is only used in development mode to avoid embedding secrets in production bundles.
-const API_TOKEN = import.meta.env.DEV ? (import.meta.env.VITE_API_TOKEN ?? '') : '';
 export const AUTH_FAILURE_EVENT = 'niac:authentication-required';
 export const AUTH_DISCONNECT_EVENT = 'niac:disconnect';
+const REFRESH_PATH = '/api/v1/auth/refresh';
+const LOGOUT_PATH = '/api/v1/auth/logout';
 
-let runtimeAPIToken = '';
 let authenticationGeneration = 0;
 let readGeneration = 0;
 
@@ -71,33 +71,60 @@ const BASE_DELAY_MS = 1_000;
 const CSRF_TOKEN_PATH = '/api/v1/csrf-token';
 
 let csrfTokenPromise: Promise<string> | null = null;
+let refreshPromise: Promise<boolean> | null = null;
 
-export function setRuntimeAPIToken(token: string) {
+/**
+ * The signed-in identity changed (sign in, sign out, a rejected session): a
+ * cached CSRF token belongs to the old session and an in-flight read must not
+ * be handed to the new one.
+ */
+export function resetSession() {
   authenticationGeneration += 1;
-  runtimeAPIToken = token;
-  csrfTokenPromise = null;
-}
-
-export function clearRuntimeAPIToken() {
-  authenticationGeneration += 1;
-  runtimeAPIToken = '';
   csrfTokenPromise = null;
 }
 
 /**
- * Operator-initiated sign out: forgets this tab's token and tells the
- * AuthGate to return to the connect prompt. Distinct from
+ * Redeems the refresh cookie once for new session cookies. Concurrent callers
+ * share one attempt: a refresh token works once, and replaying a rotated one
+ * ends the session on the server.
+ */
+export function refreshSession(): Promise<boolean> {
+  if (refreshPromise) return refreshPromise;
+  refreshPromise = (async () => {
+    try {
+      const response = await fetch(buildUrl(REFRESH_PATH), {
+        method: 'POST',
+        headers: { Accept: 'application/json' },
+        credentials: 'same-origin',
+      });
+      // The CSRF token is keyed to the access token the refresh replaced.
+      csrfTokenPromise = null;
+      return response.ok;
+    } catch {
+      return false;
+    } finally {
+      refreshPromise = null;
+    }
+  })();
+  return refreshPromise;
+}
+
+/**
+ * Operator-initiated sign out: ends the session on the server and tells the
+ * AuthGate to return to the sign-in screen. Distinct from
  * notifyAuthenticationRequired, which reports a rejected session.
  */
-export function disconnectRuntimeAPI() {
-  clearRuntimeAPIToken();
+export async function signOut() {
+  try {
+    await request<void>(LOGOUT_PATH, { method: 'POST' }, { maxRetries: 0, baseDelay: 0 });
+  } catch {
+    // The cookies are cleared by the response when it arrives; the screen
+    // returns to sign-in either way.
+  }
+  resetSession();
   if (typeof window !== 'undefined') {
     window.dispatchEvent(new Event(AUTH_DISCONNECT_EVENT));
   }
-}
-
-function activeAPIToken() {
-  return runtimeAPIToken || API_TOKEN;
 }
 
 export function notifyAuthenticationRequired() {
@@ -135,10 +162,6 @@ async function fetchCSRFToken() {
   csrfTokenPromise = (async () => {
     const headers = new Headers();
     headers.set('Accept', 'application/json');
-    const token = activeAPIToken();
-    if (token) {
-      headers.set('Authorization', `Bearer ${token}`);
-    }
 
     const response = await fetch(buildUrl(CSRF_TOKEN_PATH), {
       headers,
@@ -178,10 +201,6 @@ function resetCSRFToken() {
 export async function buildRequestHeaders(path: string, init: RequestInit) {
   const headers = new Headers(init.headers);
   headers.set('Accept', 'application/json');
-  const token = activeAPIToken();
-  if (token) {
-    headers.set('Authorization', `Bearer ${token}`);
-  }
   if (isStateChangingMethod(init.method) && path !== CSRF_TOKEN_PATH) {
     // One cached promise serves every caller, so the 401 notification belongs to
     // the operator-initiated consumer rather than to the fetch: a write that
@@ -202,8 +221,8 @@ export async function buildRequestHeaders(path: string, init: RequestInit) {
 
 /**
  * sendBackgroundReport posts telemetry the operator did not ask for -- today
- * the ErrorBoundary's crash reports. It carries the same bearer token and CSRF
- * header as request(), because /api/v1/client-errors is an authenticated,
+ * the ErrorBoundary's crash reports. It carries the same session cookie and
+ * CSRF header as request(), because /api/v1/client-errors is an authenticated,
  * CSRF-protected route, but it deliberately drops the two behaviours that
  * belong to an operator-initiated call: a 401 here must not log the operator
  * out (the report may outlive the session that produced it) -- which is why the
@@ -216,10 +235,6 @@ export async function sendBackgroundReport(path: string, payload: unknown): Prom
       Accept: 'application/json',
       'Content-Type': 'application/json',
     });
-    const token = activeAPIToken();
-    if (token) {
-      headers.set('Authorization', `Bearer ${token}`);
-    }
     headers.set('X-Csrf-Token', await fetchCSRFToken());
 
     await fetch(buildUrl(path), {
@@ -233,16 +248,45 @@ export async function sendBackgroundReport(path: string, payload: unknown): Prom
   }
 }
 
-export async function validateRuntimeAuthentication() {
+export interface SessionInfo {
+  scope: string;
+  username?: string;
+}
+
+/**
+ * fetchSession reports who this tab is signed in as, refreshing an expired
+ * access cookie once, or null when there is no session. A missing session is
+ * the ordinary first state of the page, so it does not raise the
+ * authentication-required event the way a rejected request does.
+ */
+export async function fetchSession(): Promise<SessionInfo | null> {
   const path = '/api/v1/auth/scope';
-  const headers = await buildRequestHeaders(path, { method: 'GET' });
-  const response = await fetch(buildUrl(path), {
-    headers,
-    credentials: 'same-origin',
-  });
-  if (!response.ok) {
-    throw parseApiError(await response.text(), response.status, response.statusText);
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    const response = await fetch(buildUrl(path), {
+      headers: { Accept: 'application/json' },
+      credentials: 'same-origin',
+    });
+    if (response.ok) return (await response.json()) as SessionInfo;
+    if (response.status !== 401) {
+      throw parseApiError(await response.text(), response.status, response.statusText);
+    }
+    if (attempt === 0 && !(await refreshSession())) return null;
   }
+  return null;
+}
+
+/** A 401 on these is the answer, not an expired session to refresh. */
+function refreshable(path: string) {
+  return path !== REFRESH_PATH && path !== LOGOUT_PATH && !path.startsWith('/api/v1/auth/login');
+}
+
+/** refreshedAfter refreshes the session for a 401 and reports whether it worked. */
+async function refreshedAfter(status: number, path: string) {
+  return status === 401 && refreshable(path) && (await refreshSession());
+}
+
+function isStaleCSRFRejection(status: number, method: string | undefined, text: string) {
+  return status === 403 && isStateChangingMethod(method) && /csrf_token_invalid/i.test(text);
 }
 
 /**
@@ -295,6 +339,7 @@ export async function request<T>(
   const externalSignal = init.signal;
   let networkRetries = 0;
   let csrfRetries = 0;
+  let refreshed = false;
   let retryDelay = 0;
 
   while (true) {
@@ -334,6 +379,10 @@ export async function request<T>(
           networkRetries += 1;
           continue;
         }
+        if (!refreshed && (await refreshedAfter(response.status, path))) {
+          refreshed = true;
+          continue;
+        }
         const text = await response.text();
         notifyIfAuthenticationFailed(response.status);
         // If the server rejected a stale CSRF token (typically because the
@@ -341,12 +390,7 @@ export async function request<T>(
         // cached token and retry once. Without this the SPA would keep
         // sending the stale token on every state-changing request until a
         // full reload.
-        if (
-          response.status === 403 &&
-          isStateChangingMethod(init.method) &&
-          /csrf_token_invalid/i.test(text) &&
-          csrfRetries === 0
-        ) {
+        if (csrfRetries === 0 && isStaleCSRFRejection(response.status, init.method, text)) {
           resetCSRFToken();
           csrfRetries += 1;
           continue;
@@ -488,9 +532,8 @@ export async function requestText(path: string, init: RequestInit = {}): Promise
 
 /**
  * requestBlob is requestText's binary twin, for endpoints that answer with a
- * file rather than JSON. A plain <a href> cannot be used for these: the bearer
- * token lives in memory and never reaches the browser's request for a
- * navigation, so the download would 401.
+ * file rather than JSON, through the same headers and error handling as
+ * request(), so a rejected session signs the operator out here too.
  */
 export async function requestBlob(path: string, init: RequestInit = {}): Promise<Blob> {
   const controller = new AbortController();

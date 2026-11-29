@@ -4,6 +4,7 @@ import {
   buildUrl,
   notifyIfAuthenticationFailed,
   parseApiError,
+  refreshSession,
 } from '../api/requestCore';
 
 export interface UseEventSourceOptions {
@@ -56,13 +57,16 @@ export async function consumeEventStream(
   signal: AbortSignal,
   callbacks: StreamCallbacks,
 ): Promise<void> {
-  const headers = await buildRequestHeaders(url, { method: 'GET' });
-  headers.set('Accept', 'text/event-stream');
-  const response = await fetch(buildUrl(url), {
-    headers,
-    credentials: 'same-origin',
-    signal,
-  });
+  const open = async () => {
+    const headers = await buildRequestHeaders(url, { method: 'GET' });
+    headers.set('Accept', 'text/event-stream');
+    return fetch(buildUrl(url), { headers, credentials: 'same-origin', signal });
+  };
+  let response = await open();
+  // An access cookie that expired while the page was idle is refreshed once.
+  if (response.status === 401 && (await refreshSession())) {
+    response = await open();
+  }
   if (!response.ok) {
     notifyIfAuthenticationFailed(response.status);
     throw parseApiError(await response.text(), response.status, response.statusText);

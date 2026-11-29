@@ -33,15 +33,46 @@
   },
   "auth": {
     "checking": "Checking access...",
-    "connect": "Connect",
     "connectionFailed": "NIAC could not be reached. Check the daemon and try again.",
-    "description": "Enter the API token configured for this NIAC daemon.",
-    "disconnect": "Disconnect",
-    "invalidToken": "That API token was rejected.",
-    "memoryOnly": "The token is kept only in this tab's memory and is cleared when the page closes.",
-    "sessionExpired": "Your session is no longer authorized. Enter the API token again.",
-    "title": "Connect to NIAC",
-    "tokenLabel": "API token"
+    "sessionExpired": "Your session has ended. Sign in again.",
+    "signOut": "Sign out",
+    "username": "Username",
+    "password": "Password",
+    "confirmPassword": "Confirm password",
+    "passwordHint": "At least 12 characters. A passphrase of a few words works well.",
+    "passwordMismatch": "The passwords do not match.",
+    "busy": "Too many attempts at once. Try again in a moment.",
+    "login": {
+      "title": "Sign in",
+      "subtitle": "Sign in with the NIAC administrator account.",
+      "submit": "Sign in",
+      "submitting": "Signing in...",
+      "invalid": "Invalid username or password.",
+      "forgotPassword": "Forgot password?"
+    },
+    "setup": {
+      "title": "Set up NIAC",
+      "subtitle": "Create the administrator account. NIAC has no default password.",
+      "codeLabel": "Setup code",
+      "codeHint": "On the NIAC host, read the one-time code from {{file}}. It works until {{time}}.",
+      "headlessHint": "No browser on the host? Run niac setup --generate-password there instead.",
+      "submit": "Create account",
+      "submitting": "Creating account...",
+      "codeInvalid": "That setup code does not match or has expired. Read the file again.",
+      "alreadySetUp": "NIAC is already set up. Sign in instead."
+    },
+    "recovery": {
+      "title": "Reset password",
+      "subtitle": "Choose a new administrator password. Second factors and every open session are cleared.",
+      "howTo": "To reset a forgotten password, create the file {{file}} on the NIAC host, then reload this page.",
+      "tokenLabel": "Recovery token",
+      "tokenHint": "On the NIAC host, read the token from {{file}}.",
+      "submit": "Reset password",
+      "submitting": "Resetting...",
+      "tokenInvalid": "That recovery token does not match or has expired.",
+      "done": "Password reset. Sign in with the new password.",
+      "back": "Back to sign in"
+    }
   },
   "buttons": {
     "apply": "Apply",

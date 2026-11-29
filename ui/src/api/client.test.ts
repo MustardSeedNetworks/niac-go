@@ -6,7 +6,7 @@ const mockFetch = vi.fn();
 vi.stubGlobal('fetch', mockFetch);
 
 // Mock import.meta.env
-vi.stubGlobal('import', { meta: { env: { VITE_API_BASE: '', VITE_API_TOKEN: 'test-token' } } });
+vi.stubGlobal('import', { meta: { env: { VITE_API_BASE: '' } } });
 
 /**
  * Minimal fake XMLHttpRequest for exercising uploadPcapWithProgress, which
@@ -155,8 +155,8 @@ describe('API Client', () => {
     });
   });
 
-  describe('auth header', () => {
-    it('includes Authorization header when token is set', async () => {
+  describe('session cookie', () => {
+    it('sends the request with credentials and no bearer header', async () => {
       mockFetch.mockResolvedValueOnce({
         ok: true,
         json: () => Promise.resolve({}),
@@ -165,7 +165,9 @@ describe('API Client', () => {
       const { fetchVersion } = await import('./client');
       await fetchVersion();
 
-      expect(mockFetch.mock.calls[0]?.[1]?.headers).toBeDefined();
+      const init = mockFetch.mock.calls[0]?.[1] as RequestInit;
+      expect(init.credentials).toBe('same-origin');
+      expect((init.headers as Headers).get('Authorization')).toBeNull();
     });
   });
 

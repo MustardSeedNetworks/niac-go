@@ -1,6 +1,6 @@
 import { waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { clearRuntimeAPIToken, deduplicatedGet, setRuntimeAPIToken } from './requestCore';
+import { deduplicatedGet, resetSession } from './requestCore';
 import { requestJsonWithProgress } from './requestUpload';
 
 class FakeXMLHttpRequest {
@@ -33,7 +33,7 @@ class FakeXMLHttpRequest {
 
 describe('requestJsonWithProgress', () => {
   beforeEach(() => {
-    clearRuntimeAPIToken();
+    resetSession();
     vi.stubGlobal(
       'fetch',
       vi.fn().mockResolvedValue(
@@ -84,7 +84,6 @@ describe('requestJsonWithProgress', () => {
   });
 
   it('raises the authentication event when an upload is unauthorized', async () => {
-    setRuntimeAPIToken('revoked-token');
     const listener = vi.fn();
     window.addEventListener('niac:authentication-required', listener);
 
