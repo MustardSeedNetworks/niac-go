@@ -3,13 +3,12 @@
 This index records shared capabilities that must be checked before adding a
 parallel implementation. It is intentionally organized by purpose.
 
-## Authentication state publication
+## Authentication
 
-`internal/authstate.Publish` durably replaces `auth.json` in an explicit,
-existing absolute operator-controlled directory. It creates private files before
-writing credentials, preserves native Windows owner/SYSTEM access control and
-reports uncertain durability for a future caller to fence until reload. This
-primitive does not yet enable human authentication or define its stored schema.
+Credential storage, setup codes, recovery, login lockout, password policy,
+sessions and TOTP come from foundation (`pkg/credstore`, `pkg/setupcode`,
+`pkg/recovery`, `pkg/lockout`, `pkg/passwordpolicy`, `pkg/session`,
+`pkg/totp`, `pkg/authlog`; foundation ADR 0005). Do not add a niac copy.
 
 ## Configuration loading and validation
 
