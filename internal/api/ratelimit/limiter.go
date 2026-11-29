@@ -250,3 +250,26 @@ func File(
 		next(w, r)
 	}
 }
+
+// Auth limits the public account routes (login, setup, refresh, recovery) on
+// every method. They sit outside the auth middleware and its general limiter;
+// the login guard's lockout sits behind this one.
+func Auth(
+	rl *RateLimiter,
+	logger *slog.Logger,
+	clientIP ClientIPFunc,
+	writeErr ErrorFunc,
+	next http.HandlerFunc,
+) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		ip := clientIP(r)
+		if !rl.GetLimiter(ip).Allow() {
+			writeErr(w, r, http.StatusTooManyRequests, "auth_rate_limit_exceeded",
+				"Too many sign-in requests. Please wait before trying again.")
+			logger.WarnContext(r.Context(), "[API] Auth rate limit exceeded", "event", "api.rate_limited",
+				"clientIP", ip, "path", r.URL.Path)
+			return
+		}
+		next(w, r)
+	}
+}

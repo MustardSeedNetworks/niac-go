@@ -69,7 +69,10 @@ type Config struct {
 	// TokenFile is the Wave 2 multi-token JSON file path. Forwarded to
 	// api.ServerConfig.TokenFile. When non-empty, the daemon's SIGHUP
 	// handler re-reads this path on each signal.
-	TokenFile   string
+	TokenFile string
+	// DataDir is where the API keeps the human login's private files
+	// (api.ServerConfig.DataDir).
+	DataDir     string
 	StoragePath string
 	// StorageKeep bounds the run history; 0 keeps every run.
 	StorageKeep  int
@@ -245,6 +248,7 @@ func (d *Daemon) Start() error {
 		CertFile:                       d.cfg.CertFile,
 		KeyFile:                        d.cfg.KeyFile,
 		TrustedProxies:                 d.cfg.TrustedProxies,
+		DataDir:                        d.cfg.DataDir,
 		SuppressUnauthenticatedWarning: e2eDryRunSimulation(),
 		InstallPack:                    d.InstallPack,
 		// Stack, Config, etc. will be nil until simulation starts

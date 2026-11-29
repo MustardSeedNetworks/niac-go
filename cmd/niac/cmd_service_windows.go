@@ -118,6 +118,7 @@ func (p *niacProgram) run() {
 		ReleaseTrain: p.info.releaseTrain,
 		UIBuildHash:  p.info.uiBuildHash,
 		CertDir:      dirs.cert,
+		DataDir:      dirs.data,
 		DebugLevel:   daemon.DefaultDebugLevel,
 
 		AttachmentPolicies: policies,

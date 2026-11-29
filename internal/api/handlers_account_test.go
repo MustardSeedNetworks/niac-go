@@ -1,0 +1,297 @@
+// SPDX-License-Identifier: BUSL-1.1
+
+package api
+
+import (
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"strings"
+	"testing"
+
+	"github.com/MustardSeedNetworks/foundation/pkg/password"
+
+	"github.com/MustardSeedNetworks/niac-go/internal/api/ratelimit"
+)
+
+const accountTestPassword = "correct horse battery staple 42"
+
+func TestMain(m *testing.M) {
+	password.UseTestCost()
+	os.Exit(m.Run())
+}
+
+// accountHarness is a server with the human login open under a temporary
+// data directory and an API token configured, so the loopback no-token path
+// is off and every request has to authenticate.
+type accountHarness struct {
+	t      *testing.T
+	server *Server
+	mux    http.Handler
+	bearer string
+}
+
+func newAccountHarness(t *testing.T) *accountHarness {
+	t.Helper()
+	server, _, bearer := newTestServerWithAuth(t)
+	server.authLimiter = ratelimit.NewRateLimiter(DefaultRateLimit, DefaultBurst)
+	server.writeLimiter = ratelimit.NewRateLimiter(WriteRateLimit, WriteBurst)
+	server.cfg.DataDir = t.TempDir()
+	if err := server.openAccount(); err != nil {
+		t.Fatalf("openAccount: %v", err)
+	}
+	return &accountHarness{t: t, server: server, mux: server.apiHandler(), bearer: bearer}
+}
+
+func (h *accountHarness) do(method, path, body string, cookies []*http.Cookie, header map[string]string) *httptest.ResponseRecorder {
+	h.t.Helper()
+	req := httptest.NewRequest(method, path, strings.NewReader(body))
+	req.RemoteAddr = "192.0.2.10:40000"
+	if body != "" {
+		req.Header.Set("Content-Type", "application/json")
+	}
+	for _, c := range cookies {
+		req.AddCookie(c)
+	}
+	for k, v := range header {
+		req.Header.Set(k, v)
+	}
+	rec := httptest.NewRecorder()
+	h.mux.ServeHTTP(rec, req)
+	return rec
+}
+
+func (h *accountHarness) setupCode() string {
+	h.t.Helper()
+	status, err := h.server.account.SetupStatus()
+	if err != nil {
+		h.t.Fatal(err)
+	}
+	b, err := os.ReadFile(status.CodeFile)
+	if err != nil {
+		h.t.Fatal(err)
+	}
+	return strings.TrimSpace(string(b))
+}
+
+// setUp completes first-run setup and returns the session cookies.
+func (h *accountHarness) setUp() []*http.Cookie {
+	h.t.Helper()
+	rec := h.do(http.MethodPost, "/api/v1/setup/complete",
+		`{"code":"`+h.setupCode()+`","username":"admin","password":"`+accountTestPassword+`"}`, nil, nil)
+	if rec.Code != http.StatusOK {
+		h.t.Fatalf("setup: %d %s", rec.Code, rec.Body)
+	}
+	return rec.Result().Cookies()
+}
+
+func (h *accountHarness) csrfFor(cookies []*http.Cookie) string {
+	h.t.Helper()
+	rec := h.do(http.MethodGet, "/api/v1/csrf-token", "", cookies, nil)
+	if rec.Code != http.StatusOK {
+		h.t.Fatalf("csrf-token: %d %s", rec.Code, rec.Body)
+	}
+	var body struct{ Token string }
+	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+		h.t.Fatal(err)
+	}
+	return body.Token
+}
+
+func cookieNamed(cookies []*http.Cookie, name string) *http.Cookie {
+	for _, c := range cookies {
+		if c.Name == name {
+			return c
+		}
+	}
+	return nil
+}
+
+func TestSetupStatusNamesTheCodeFile(t *testing.T) {
+	h := newAccountHarness(t)
+	rec := h.do(http.MethodGet, "/api/v1/setup/status", "", nil, nil)
+	var body SetupStatusResponse
+	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil || rec.Code != http.StatusOK {
+		t.Fatalf("status: %d %s %v", rec.Code, rec.Body, err)
+	}
+	if !body.NeedsSetup || body.SetupCodeFile == "" || body.DefaultUsername != "admin" || body.ExpiresAt == nil {
+		t.Fatalf("status = %+v", body)
+	}
+	h.setUp()
+	rec = h.do(http.MethodGet, "/api/v1/setup/status", "", nil, nil)
+	if !strings.Contains(rec.Body.String(), `"needsSetup": false`) || strings.Contains(rec.Body.String(), "setupCodeFile") {
+		t.Fatalf("status after setup = %s", rec.Body)
+	}
+}
+
+func TestSetupComplete(t *testing.T) {
+	tests := []struct {
+		name     string
+		body     func(code string) string
+		wantCode int
+		wantErr  string
+	}{
+		{"wrong code", func(string) string {
+			return `{"code":"nope","username":"admin","password":"` + accountTestPassword + `"}`
+		}, http.StatusForbidden, "setup_code_invalid"},
+		{"weak password", func(c string) string {
+			return `{"code":"` + c + `","username":"admin","password":"short"}`
+		}, http.StatusBadRequest, "password_rejected"},
+		{"bad username", func(c string) string {
+			return `{"code":"` + c + `","username":"a b","password":"` + accountTestPassword + `"}`
+		}, http.StatusBadRequest, "invalid_username"},
+		{"unknown field", func(c string) string {
+			return `{"code":"` + c + `","username":"admin","password":"x","role":"root"}`
+		}, http.StatusBadRequest, ""},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			h := newAccountHarness(t)
+			rec := h.do(http.MethodPost, "/api/v1/setup/complete", tt.body(h.setupCode()), nil, nil)
+			if rec.Code != tt.wantCode || !strings.Contains(rec.Body.String(), tt.wantErr) {
+				t.Fatalf("setup = %d %s; want %d %q", rec.Code, rec.Body, tt.wantCode, tt.wantErr)
+			}
+		})
+	}
+}
+
+func TestSetupSetsSecureSessionCookies(t *testing.T) {
+	h := newAccountHarness(t)
+	cookies := h.setUp()
+	for _, name := range []string{"niac_access", "niac_refresh"} {
+		c := cookieNamed(cookies, name)
+		if c == nil || !c.Secure || !c.HttpOnly || c.SameSite != http.SameSiteStrictMode {
+			t.Fatalf("%s cookie = %+v; want Secure, HttpOnly, SameSite=Strict", name, c)
+		}
+	}
+	rec := h.do(http.MethodGet, "/api/v1/auth/scope", "", cookies, nil)
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"admin"`) ||
+		!strings.Contains(rec.Body.String(), `"username": "admin"`) {
+		t.Fatalf("scope with session = %d %s", rec.Code, rec.Body)
+	}
+	if rec = h.do(http.MethodPost, "/api/v1/setup/complete",
+		`{"code":"x","username":"admin","password":"`+accountTestPassword+`"}`, nil, nil); rec.Code != http.StatusConflict {
+		t.Fatalf("second setup = %d %s, want 409", rec.Code, rec.Body)
+	}
+}
+
+func TestLoginAndLogout(t *testing.T) {
+	h := newAccountHarness(t)
+	h.setUp()
+
+	rec := h.do(http.MethodPost, "/api/v1/auth/login", `{"username":"admin","password":"wrong password here"}`, nil, nil)
+	if rec.Code != http.StatusUnauthorized || !strings.Contains(rec.Body.String(), "invalid_credentials") {
+		t.Fatalf("bad login = %d %s", rec.Code, rec.Body)
+	}
+	rec = h.do(http.MethodPost, "/api/v1/auth/login", `{"username":"root","password":"`+accountTestPassword+`"}`, nil, nil)
+	if rec.Code != http.StatusUnauthorized || !strings.Contains(rec.Body.String(), "invalid_credentials") {
+		t.Fatalf("unknown user = %d %s; must read exactly like a wrong password", rec.Code, rec.Body)
+	}
+	rec = h.do(http.MethodPost, "/api/v1/auth/login", `{"username":"admin","password":"`+accountTestPassword+`"}`, nil, nil)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("login = %d %s", rec.Code, rec.Body)
+	}
+	cookies := rec.Result().Cookies()
+
+	// A session write needs the session's CSRF token.
+	if rec = h.do(http.MethodPost, "/api/v1/auth/logout", "", cookies, nil); rec.Code != http.StatusForbidden {
+		t.Fatalf("logout without CSRF = %d, want 403", rec.Code)
+	}
+	rec = h.do(http.MethodPost, "/api/v1/auth/logout", "", cookies, map[string]string{"X-Csrf-Token": h.csrfFor(cookies)})
+	if rec.Code != http.StatusNoContent {
+		t.Fatalf("logout = %d %s", rec.Code, rec.Body)
+	}
+	if c := cookieNamed(rec.Result().Cookies(), "niac_access"); c == nil || c.MaxAge >= 0 {
+		t.Fatalf("logout did not clear the access cookie: %+v", c)
+	}
+	if rec = h.do(http.MethodGet, "/api/v1/auth/scope", "", cookies, nil); rec.Code != http.StatusUnauthorized {
+		t.Fatalf("scope after logout = %d, want 401", rec.Code)
+	}
+}
+
+func TestBearerTokensStillWorkBesideSessions(t *testing.T) {
+	h := newAccountHarness(t)
+	h.setUp()
+	rec := h.do(http.MethodGet, "/api/v1/auth/scope", "", nil, map[string]string{"Authorization": "Bearer " + h.bearer})
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"read-write"`) ||
+		strings.Contains(rec.Body.String(), "username") {
+		t.Fatalf("bearer scope = %d %s", rec.Code, rec.Body)
+	}
+}
+
+func TestRefreshRotatesAndRefusesReplay(t *testing.T) {
+	h := newAccountHarness(t)
+	cookies := h.setUp()
+	refresh := []*http.Cookie{cookieNamed(cookies, "niac_refresh")}
+	rec := h.do(http.MethodPost, "/api/v1/auth/refresh", "", refresh, nil)
+	if rec.Code != http.StatusOK || cookieNamed(rec.Result().Cookies(), "niac_access") == nil {
+		t.Fatalf("refresh = %d %s", rec.Code, rec.Body)
+	}
+	// The rotated-away token is theft once replayed, and ends the session.
+	if rec = h.do(http.MethodPost, "/api/v1/auth/refresh", "", refresh, nil); rec.Code != http.StatusUnauthorized {
+		t.Fatalf("replayed refresh = %d, want 401", rec.Code)
+	}
+	if rec = h.do(http.MethodPost, "/api/v1/auth/refresh", "", nil, nil); rec.Code != http.StatusUnauthorized {
+		t.Fatalf("refresh without a cookie = %d, want 401", rec.Code)
+	}
+}
+
+func TestRecoveryResetsPasswordEndsSessionsKeepsAPITokens(t *testing.T) {
+	h := newAccountHarness(t)
+	cookies := h.setUp()
+
+	rec := h.do(http.MethodGet, "/api/v1/recovery/status", "", nil, nil)
+	var status RecoveryStatusResponse
+	if err := json.Unmarshal(rec.Body.Bytes(), &status); err != nil || status.Active || status.TriggerFile == "" {
+		t.Fatalf("recovery status = %d %s %v", rec.Code, rec.Body, err)
+	}
+	if err := os.WriteFile(status.TriggerFile, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	rec = h.do(http.MethodGet, "/api/v1/recovery/status", "", nil, nil)
+	if err := json.Unmarshal(rec.Body.Bytes(), &status); err != nil || !status.Active || status.TokenFile == "" {
+		t.Fatalf("recovery status after trigger = %s %v", rec.Body, err)
+	}
+	token, err := os.ReadFile(status.TokenFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	newPassword := "violet umbrella marching sideways 7"
+	if rec = h.do(http.MethodPost, "/api/v1/recovery/complete",
+		`{"token":"wrong","password":"short"}`, nil, nil); rec.Code != http.StatusForbidden {
+		t.Fatalf("wrong token = %d %s; the token is checked before the password", rec.Code, rec.Body)
+	}
+	if rec = h.do(http.MethodPost, "/api/v1/recovery/complete",
+		`{"token":"`+strings.TrimSpace(string(token))+`","password":"`+newPassword+`"}`, nil, nil); rec.Code != http.StatusNoContent {
+		t.Fatalf("recovery = %d %s", rec.Code, rec.Body)
+	}
+	if rec = h.do(http.MethodGet, "/api/v1/auth/scope", "", cookies, nil); rec.Code != http.StatusUnauthorized {
+		t.Fatalf("pre-recovery session = %d, want 401", rec.Code)
+	}
+	if rec = h.do(http.MethodGet, "/api/v1/auth/scope", "", nil,
+		map[string]string{"Authorization": "Bearer " + h.bearer}); rec.Code != http.StatusOK {
+		t.Fatalf("API token after recovery = %d, want 200: automation tokens are not the human account's", rec.Code)
+	}
+	if rec = h.do(http.MethodPost, "/api/v1/auth/login",
+		`{"username":"admin","password":"`+newPassword+`"}`, nil, nil); rec.Code != http.StatusOK {
+		t.Fatalf("login with the new password = %d %s", rec.Code, rec.Body)
+	}
+}
+
+func TestAuthRoutesAreRateLimited(t *testing.T) {
+	h := newAccountHarness(t)
+	h.server.authLimiter = ratelimit.NewRateLimiter(AuthRateLimit, AuthBurst)
+	h.mux = h.server.apiHandler()
+	limited := false
+	for range AuthBurst + 5 {
+		if h.do(http.MethodGet, "/api/v1/setup/status", "", nil, nil).Code == http.StatusTooManyRequests {
+			limited = true
+			break
+		}
+	}
+	if !limited {
+		t.Fatalf("no 429 within %d requests from one client", AuthBurst+5)
+	}
+}

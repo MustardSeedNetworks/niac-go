@@ -38,6 +38,10 @@ type Deps struct {
 	ClientIP        ClientIPFunc
 	WriteErr        ErrorFunc
 	NonLoopback     func(addr string) (bool, error)
+	// Session reports the administrator a request's browser session (cookie,
+	// or the same access token as a bearer) speaks for. A session is admin
+	// scope: it is the one human account.
+	Session func(*http.Request) (username string, ok bool)
 }
 
 // Middleware wraps a handler with security headers, per-IP rate limiting,
@@ -64,6 +68,12 @@ func Middleware(d Deps, next http.HandlerFunc) http.HandlerFunc {
 				"clientIP", clientIP,
 				"userAgent", r.UserAgent(),
 				"path", r.URL.Path)
+
+			return
+		}
+
+		if username, ok := d.Session(r); ok {
+			next(w, r.WithContext(WithUser(WithScope(r.Context(), tokenstore.ScopeAdmin), username)))
 
 			return
 		}

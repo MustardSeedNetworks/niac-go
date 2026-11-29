@@ -29,6 +29,7 @@ func TestDaemon_StartupShutdown(t *testing.T) {
 
 	cfg := Config{
 		ListenAddr:  "127.0.0.1:0", // Random port
+		DataDir:     t.TempDir(),
 		Token:       "test-token-123",
 		StoragePath: storagePath,
 		Version:     "test",
@@ -77,6 +78,7 @@ func TestDaemon_SimulationLifecycle(t *testing.T) {
 
 	cfg := Config{
 		ListenAddr:  "127.0.0.1:0",
+		DataDir:     t.TempDir(),
 		Token:       "test-token-123",
 		StoragePath: storagePath,
 		Version:     "test",
@@ -155,6 +157,7 @@ func TestDaemon_ErrorRecovery(t *testing.T) {
 
 	cfg := Config{
 		ListenAddr:  "127.0.0.1:0",
+		DataDir:     t.TempDir(),
 		Token:       "test-token-123",
 		StoragePath: storagePath,
 		Version:     "test",
@@ -227,6 +230,7 @@ func TestDaemon_ResourceCleanup(t *testing.T) {
 
 	cfg := Config{
 		ListenAddr:  "127.0.0.1:0",
+		DataDir:     t.TempDir(),
 		Token:       "test-token-123",
 		StoragePath: storagePath,
 		Version:     "test",
@@ -273,6 +277,7 @@ func TestDaemon_ConfigSizeValidation(t *testing.T) {
 
 	cfg := Config{
 		ListenAddr:  "127.0.0.1:0",
+		DataDir:     t.TempDir(),
 		Token:       "test-token-123",
 		StoragePath: storagePath,
 		Version:     "test",
@@ -318,6 +323,7 @@ func TestDaemon_ConfigSizeValidation(t *testing.T) {
 func TestDaemon_StorageDisabled(t *testing.T) {
 	cfg := Config{
 		ListenAddr:  "127.0.0.1:0",
+		DataDir:     t.TempDir(),
 		Token:       "test-token-123",
 		StoragePath: "disabled",
 		Version:     "test",
@@ -461,6 +467,7 @@ func TestReplayController_Stop(t *testing.T) {
 func TestGetStatus_NoSimulation(t *testing.T) {
 	cfg := Config{
 		ListenAddr:  "127.0.0.1:0",
+		DataDir:     t.TempDir(),
 		StoragePath: "disabled",
 		Version:     "test",
 	}
@@ -486,6 +493,7 @@ func TestGetStatus_NoSimulation(t *testing.T) {
 func TestStopSimulation_NoSimulation(t *testing.T) {
 	cfg := Config{
 		ListenAddr:  "127.0.0.1:0",
+		DataDir:     t.TempDir(),
 		StoragePath: "disabled",
 		Version:     "test",
 	}
@@ -508,6 +516,7 @@ func TestStopSimulation_NoSimulation(t *testing.T) {
 func TestNewDaemon_EmptyStoragePath(t *testing.T) {
 	cfg := Config{
 		ListenAddr:  "127.0.0.1:0",
+		DataDir:     t.TempDir(),
 		StoragePath: "",
 		Version:     "test",
 	}
@@ -533,6 +542,7 @@ func TestDaemon_MultipleStartStop(t *testing.T) {
 
 	cfg := Config{
 		ListenAddr:  "127.0.0.1:0",
+		DataDir:     t.TempDir(),
 		Token:       "test-token-123",
 		StoragePath: storagePath,
 		Version:     "test",

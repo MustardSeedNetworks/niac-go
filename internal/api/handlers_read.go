@@ -10,8 +10,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/MustardSeedNetworks/foundation/pkg/csrf"
-
 	"github.com/MustardSeedNetworks/niac-go/internal/capture"
 	"github.com/MustardSeedNetworks/niac-go/internal/config"
 	"github.com/MustardSeedNetworks/niac-go/internal/protocols"
@@ -607,10 +605,11 @@ func (s *Server) handleRuntime(w http.ResponseWriter, _ *http.Request) {
 func (s *Server) handleCSRFToken(w http.ResponseWriter, r *http.Request) {
 	// Method gating (GET-only) is enforced declaratively by the route registry.
 	// #1257: mint or retrieve a per-session CSRF token keyed by the
-	// caller's bearer (or the loopback bypass key on no-token paths).
+	// caller's session or bearer (csrfKey).
 	// Same caller fetching twice within the 24h expiry gets the same
 	// value, so the UI can cache it.
-	token, err := s.csrf.GetOrCreate(csrf.SessionKeyFromRequest(r))
+	key, _ := s.csrfKey(r)
+	token, err := s.csrf.GetOrCreate(key)
 	if err != nil {
 		s.logger.ErrorContext(r.Context(), "[API] CSRF token mint failed", "error", err)
 		http.Error(w, "csrf token unavailable", http.StatusInternalServerError)

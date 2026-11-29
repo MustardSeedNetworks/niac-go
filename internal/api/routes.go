@@ -37,6 +37,7 @@ func (s *Server) registerAPIRoutes(reg *route.Registrar) {
 		{Path: "/api/v1/history", Handler: s.handleHistory, Auth: true, Methods: []string{http.MethodGet}},
 	})
 
+	s.registerAccountRoutes(reg)
 	s.registerSessionRoutes(reg)
 	s.registerWriteProtectedRoutes(reg)
 	s.registerReadOnlyRoutes(reg)
@@ -111,6 +112,24 @@ func (s *Server) registerScenarioRoutes(reg *route.Registrar) {
 			Limiter: limitWrite,
 			CSRF:    true,
 		},
+	})
+}
+
+// registerAccountRoutes installs the human login. Setup, login, refresh and
+// recovery are public by nature — they are how a caller gets a session — so
+// they carry the auth limiter instead of Auth. Setup and recovery are proved
+// by a one-time code read from the host; logout needs the session's CSRF
+// token so a cross-site page cannot sign the operator out.
+func (s *Server) registerAccountRoutes(reg *route.Registrar) {
+	get, post := []string{http.MethodGet}, []string{http.MethodPost}
+	reg.RegisterAll([]route.Route{
+		{Path: "/api/v1/setup/status", Handler: s.handleSetupStatus, Methods: get, Limiter: limitAuth},
+		{Path: "/api/v1/setup/complete", Handler: s.handleSetupComplete, Methods: post, Limiter: limitAuth},
+		{Path: "/api/v1/auth/login", Handler: s.handleLogin, Methods: post, Limiter: limitAuth},
+		{Path: "/api/v1/auth/refresh", Handler: s.handleRefresh, Methods: post, Limiter: limitAuth},
+		{Path: "/api/v1/auth/logout", Handler: s.handleLogout, Methods: post, CSRF: true, Limiter: limitAuth},
+		{Path: "/api/v1/recovery/status", Handler: s.handleRecoveryStatus, Methods: get, Limiter: limitAuth},
+		{Path: "/api/v1/recovery/complete", Handler: s.handleRecoveryComplete, Methods: post, Limiter: limitAuth},
 	})
 }
 

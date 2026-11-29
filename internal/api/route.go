@@ -36,6 +36,7 @@ const (
 	limitWalk   = "walk"   // walkRateLimit (SNMP walk validation)
 	limitUpload = "upload" // uploadRateLimit (binary uploads)
 	limitFile   = "file"   // fileRateLimit (file listing)
+	limitAuth   = "auth"   // authLimiter (login, setup, refresh, recovery)
 )
 
 // scopeAdmin is the only route.Route.Scope niac declares: an admin-scoped
@@ -62,7 +63,8 @@ func (s *Server) newRegistrar() *route.Registrar {
 		Auth: func(next http.Handler) http.Handler {
 			return auth.Middleware(s.authDeps(), next.ServeHTTP)
 		},
-		CSRF: s.csrf,
+		CSRF:       s.csrf,
+		SessionKey: s.csrfKey,
 		Scope: func(scope string) route.Middleware {
 			if scope != tokenstore.ScopeAdmin.String() {
 				panic(fmt.Sprintf("api: unknown route scope %q", scope))
@@ -76,6 +78,7 @@ func (s *Server) newRegistrar() *route.Registrar {
 			limitWalk:   limiter(ratelimit.Walk, s.walkLimiter),
 			limitUpload: limiter(ratelimit.Upload, s.uploadLimiter),
 			limitFile:   limiter(ratelimit.File, s.fileLimiter),
+			limitAuth:   limiter(ratelimit.Auth, s.authLimiter),
 		},
 	})
 }

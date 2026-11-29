@@ -91,6 +91,7 @@ sudo ./niac daemon
 | `niac restore <archive.tar.gz>` | Restore a content library from a backup |
 | `niac sanitize <input-walk> <output-walk>` | Sanitize SNMP walk files with NIAC branding |
 | `niac scenario` | Manage built-in scenarios |
+| `niac setup` | Create the administrator account without the web setup page |
 | `niac simulation` | Control scenarios through the running NIAC daemon |
 | `niac status` | Query the status of a running NIAC simulation |
 | `niac support-bundle <bundle.tar.gz>` | Collect redacted diagnostics for support |

@@ -78,6 +78,7 @@ func newRotationDaemon(t *testing.T, tokenFile string) (*Daemon, string, *http.C
 	certDir := t.TempDir()
 	cfg := Config{
 		ListenAddr:  "127.0.0.1:0",
+		DataDir:     t.TempDir(),
 		TokenFile:   tokenFile,
 		StoragePath: filepath.Join(t.TempDir(), "rotation.db"),
 		Version:     "test",
