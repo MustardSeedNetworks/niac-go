@@ -24,8 +24,13 @@ if [ "$#" -ne 1 ]; then
 fi
 repo_dir=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
 cert_dir=$(mktemp -d)
+# A private data root for the same reason: the daemon keeps its credential
+# store under the data directory and refuses one whose ancestors belong to
+# another account, which a CI container's $HOME does.
+data_root=$(mktemp -d)
 
 NIAC_E2E_DRY_RUN_SIMULATION=1 \
+  NIAC_LIBRARY_ROOT="$data_root/library" NIAC_CONFIGS_DIR="$data_root/configs" \
   exec "$repo_dir/niac" daemon --listen "127.0.0.1:$1" \
   --cert-dir "$cert_dir" \
   --attachment-policy e2e-dry-run0=access:200

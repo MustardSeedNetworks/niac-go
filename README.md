@@ -60,8 +60,8 @@ make build
 # Run once on eth0 in the foreground (needs CAP_NET_RAW or sudo)
 sudo ./niac daemon --once eth0 my-lab.yaml
 
-# Or start the daemon + web UI
-sudo ./niac daemon
+# Or start the daemon + web UI (-H keeps the data directory root's own)
+sudo -H ./niac daemon
 # → open https://localhost:8445
 ```
 

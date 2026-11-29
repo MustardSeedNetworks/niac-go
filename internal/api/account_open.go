@@ -39,6 +39,10 @@ func (s *Server) openAccount() error {
 		return fmt.Errorf("resolve the process identity: %w", err)
 	}
 	dataDir, err := securedir.Canonical(s.cfg.DataDir, trust)
+	if errors.Is(err, securedir.ErrUntrustedOwner) || errors.Is(err, securedir.ErrUnsafeAccess) {
+		return fmt.Errorf("resolve the data directory %s: %w (run the daemon as the account that owns it, "+
+			"or point NIAC_LIBRARY_ROOT at a directory this account owns; with sudo, use sudo -H)", s.cfg.DataDir, err)
+	}
 	if err != nil {
 		return fmt.Errorf("resolve the data directory: %w", err)
 	}
