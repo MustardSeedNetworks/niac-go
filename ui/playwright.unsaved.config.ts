@@ -1,7 +1,10 @@
 import { defineConfig } from '@playwright/test';
+import { tokenFileShell } from './e2e/helpers/auth';
 import base from './playwright.config';
 
 const baseURL = 'https://127.0.0.1:20446';
+
+const tokens = tokenFileShell('unsaved_root');
 
 export default defineConfig({
   ...base,
@@ -19,9 +22,11 @@ export default defineConfig({
     command:
       `cd .. && unsaved_root=$(mktemp -d "\${TMPDIR:-/tmp}/niac-unsaved.XXXXXX") && ` +
       "trap 'rm -rf \"$unsaved_root\"' EXIT && trap 'exit 143' TERM && " +
+      tokens.setup +
       'NIAC_LIBRARY_ROOT="$unsaved_root/library" NIAC_CONFIGS_DIR="$unsaved_root/configs" ' +
       'NIAC_E2E_DRY_RUN_SIMULATION=1 ./niac daemon ' +
-      '--listen 127.0.0.1:20446 --storage disabled --attachment-policy e2e-dry-run0=access:200',
+      '--listen 127.0.0.1:20446 --storage disabled --attachment-policy e2e-dry-run0=access:200' +
+      tokens.flag,
     url: `${baseURL}/__version`,
     reuseExistingServer: false,
     gracefulShutdown: { signal: 'SIGTERM', timeout: 5000 },

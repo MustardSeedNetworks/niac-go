@@ -1,4 +1,5 @@
 import { defineConfig, devices } from '@playwright/test';
+import { E2E_AUTH_HEADERS, tokenFileShell } from './e2e/helpers/auth';
 
 if (process.env.FORCE_COLOR) {
   delete process.env.NO_COLOR;
@@ -14,6 +15,7 @@ const e2eHost = '127.0.0.1';
 // the attachment policy below and the interface they select cannot drift.
 export const e2eSimInterface = process.env.E2E_SIM_INTERFACE ?? 'e2e-dry-run0';
 const baseURL = process.env.E2E_BASE_URL ?? `https://${e2eHost}:${e2ePort}`;
+const e2eTokens = tokenFileShell('e2e_root');
 
 /**
  * Playwright E2E Test Configuration
@@ -67,6 +69,9 @@ export default defineConfig({
     // light and the persisted override explicitly.
     colorScheme: 'dark',
     storageState: 'playwright/.auth/user.json',
+    // Every daemon these suites start loads the admin API token; see
+    // e2e/helpers/auth.ts. Sign-in itself is auth.e2e.ts's job.
+    extraHTTPHeaders: E2E_AUTH_HEADERS,
     // Keep the failing attempt; a trace of a successful retry cannot explain a flake.
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
@@ -115,9 +120,10 @@ export default defineConfig({
           // authoring journeys could only be driven as far as review.
           `cd .. && e2e_root=$(mktemp -d "\${TMPDIR:-/tmp}/niac-browser.XXXXXX") && ` +
           "trap 'rm -rf \"$e2e_root\"' EXIT && trap 'exit 143' TERM && " +
+          e2eTokens.setup +
           'NIAC_LIBRARY_ROOT="$e2e_root/library" NIAC_CONFIGS_DIR="$e2e_root/configs" ' +
           `NIAC_E2E_DRY_RUN_SIMULATION=1 ./niac daemon --listen ${e2eHost}:${e2ePort} ` +
-          `--storage disabled --attachment-policy ${e2eSimInterface}=access:200`,
+          `--storage disabled --attachment-policy ${e2eSimInterface}=access:200${e2eTokens.flag}`,
         url: `${baseURL}/__version`,
         reuseExistingServer: false,
         gracefulShutdown: { signal: 'SIGTERM', timeout: 5000 },

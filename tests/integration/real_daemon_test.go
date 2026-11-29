@@ -71,7 +71,17 @@ func TestRealDaemon_GeneratedPackRunsOnLoopback(t *testing.T) {
 		t.Fatalf("simulation start did not report running:\n%s", started)
 	}
 
-	client, err := cliclient.New(cliclient.Config{BaseURL: api, CertPath: filepath.Join(certDir, "server.crt")})
+	// The CLI found the daemon's local credential on its own; this client reads
+	// the same file (api.CLITokenPath under the daemon's data directory).
+	credential, err := os.ReadFile(filepath.Join(home, "cli", "token"))
+	if err != nil {
+		t.Fatalf("read the daemon's local credential: %v", err)
+	}
+	client, err := cliclient.New(cliclient.Config{
+		BaseURL:  api,
+		Token:    strings.TrimSpace(string(credential)),
+		CertPath: filepath.Join(certDir, "server.crt"),
+	})
 	if err != nil {
 		t.Fatalf("api client: %v", err)
 	}

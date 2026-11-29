@@ -249,27 +249,6 @@ func TestAuth_MissingToken(t *testing.T) {
 	}
 }
 
-// TestAuth_NoAuthRequired verifies endpoints work without auth when token not set.
-func TestAuth_NoAuthRequired(t *testing.T) {
-	server, tmpDir := newTestServer(t)
-
-	defer func() { _ = os.RemoveAll(tmpDir) }()
-
-	// Initialize rate limiter but NOT auth token
-	server.rateLimiter = ratelimit.NewRateLimiter(DefaultRateLimit, DefaultBurst)
-
-	req := httptest.NewRequest(http.MethodGet, "/api/v1/stats", nil)
-	// No Authorization header
-	w := httptest.NewRecorder()
-
-	handler := auth.Middleware(server.authDeps(), server.handleStats)
-	handler(w, req)
-
-	if w.Code != http.StatusOK {
-		t.Errorf("Request should succeed when auth is disabled, got: %d", w.Code)
-	}
-}
-
 // TestPanicRecovery_NilPointerPanic verifies a handler panic is answered in
 // niac's JSON error envelope: the registrar recovers it, and the envelope is
 // the error function niac hands the registrar.

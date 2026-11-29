@@ -1565,7 +1565,9 @@ jobs:
     with:
       base-url: https://127.0.0.1:8445
       prepare-command: ./scripts/build-backend-e2e.sh
-      start-command: ./scripts/e2e-daemon.sh 8445
+      start-command: ./scripts/e2e-daemon.sh 8445 "$RUNNER_TEMP/niac-phone-width"
+      setup-command: NIAC_E2E_DATA_ROOT="$RUNNER_TEMP/niac-phone-width" node ui/e2e/phone-width-sign-in.ts
+      storage-state: phone-width-state.json
       routes: '["/", "/runtime", "/new-simulation", "/devices", "/segments", "/device-config", "/topology", "/alerts", "/traffic", "/debug", "/packets", "/config-diff", "/walk-validator", "/walk-analyzer", "/library/walks", "/library/pcaps"]'
       rail-testid: sidebar-desktop
 

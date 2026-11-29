@@ -29,20 +29,20 @@ preamble:
       capture/replay.
 
       ## Authentication
-      Every route below `/api/v1` and `/metrics` requires a bearer token
-      (`NIAC_API_TOKEN` or a token file). `/__version`, `/__capabilities`,
-      `/health/live` and `/health/ready` are deliberately unauthenticated
-      deployment introspection. The installed
-      loopback-only daemon additionally permits tokenless local access (admin,
-      and only for a loopback `Host` header on the bound port), which OpenAPI
-      3.0 cannot express per server and so is documented here rather than in a
-      security requirement. This mode is temporary and ends when human login
-      lands (#3165).
+      Every route below `/api/v1` and `/metrics` requires either a bearer
+      token (`NIAC_API_TOKEN`, a token file, or the local CLI credential in
+      `<data dir>/cli/token`) or a browser session from
+      `POST /api/v1/auth/login`, sent as the `niac_access` cookie. A session
+      is admin scope. The setup, login, refresh and recovery routes are
+      public by nature. `/__version`, `/__capabilities`, `/health/live` and
+      `/health/ready` are deliberately unauthenticated deployment
+      introspection. A loopback-bound daemon answers only a loopback `Host`
+      header on its port.
 
       ## CSRF protection
       Operations marked with the `CsrfToken` security scheme need a token from
       `GET /api/v1/csrf-token` in the `X-CSRF-Token` header. Tokens are
-      per-session, keyed by the bearer that fetched them.
+      per-session, keyed by the session or bearer that fetched them.
 
       ## Rate limiting
       Routes marked rate limited answer 429 once their per-IP budget is spent.

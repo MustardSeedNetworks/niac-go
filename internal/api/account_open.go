@@ -27,9 +27,10 @@ const (
 // directory, where the human login keeps its private files.
 var errDataDirRequired = errors.New("api: ServerConfig.DataDir is required")
 
-// openAccount opens the human login under the data directory. A credential
-// store that cannot be read stops the daemon: serving it as unclaimed would
-// hand the daemon to whoever reaches the setup page first.
+// openAccount opens the human login under the data directory and publishes
+// the local CLI credential beside it. A credential store that cannot be read
+// stops the daemon: serving it as unclaimed would hand the daemon to whoever
+// reaches the setup page first.
 func (s *Server) openAccount() error {
 	if s.cfg.DataDir == "" {
 		return errDataDirRequired
@@ -50,5 +51,5 @@ func (s *Server) openAccount() error {
 	if err != nil {
 		return fmt.Errorf("open the administrator account: %w", err)
 	}
-	return nil
+	return s.publishCLIToken(dataDir, trust)
 }

@@ -1,132 +1,135 @@
-import { type FormEvent, type ReactElement, type ReactNode, useEffect, useState } from 'react';
+import { type ReactElement, type ReactNode, useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ApiError } from '../api/errors';
 import {
-  AUTH_DISCONNECT_EVENT,
-  AUTH_FAILURE_EVENT,
-  clearRuntimeAPIToken,
-  setRuntimeAPIToken,
-  validateRuntimeAuthentication,
-} from '../api/requestCore';
-import { ProductMark } from '../ui/ProductMark';
+  getRecoveryStatus,
+  getSetupStatus,
+  type RecoveryStatus,
+  type SetupStatus,
+} from '../api/auth';
+import { AUTH_DISCONNECT_EVENT, AUTH_FAILURE_EVENT, resetSession } from '../api/requestCore';
+import { type DisconnectDetail, fetchSession } from '../api/session';
+import { LoginForm, RecoveryForm, SetupForm } from './auth/AuthForms';
 
 interface AuthGateProps {
   children: ReactNode;
 }
 
-type AuthState = 'checking' | 'prompt' | 'authenticated';
+type GateState =
+  | { step: 'checking' }
+  | { step: 'unreachable' }
+  | { step: 'setup'; setup: SetupStatus }
+  | { step: 'login'; recovery: RecoveryStatus | null }
+  | { step: 'recovery'; recovery: RecoveryStatus }
+  | { step: 'authenticated' };
 
+/**
+ * AuthGate shows the app only to a signed-in administrator. A daemon with no
+ * account yet shows first-run setup (proved by the setup code on the host);
+ * otherwise sign-in, with password recovery offered once the operator has
+ * asked for a token on the host. The session is an HttpOnly cookie, so the
+ * gate only ever learns whether one exists.
+ */
 export function AuthGate({ children }: AuthGateProps): ReactElement {
   const { t } = useTranslation('common');
-  const [state, setState] = useState<AuthState>('checking');
-  const [token, setToken] = useState('');
-  const [error, setError] = useState('');
+  const [state, setState] = useState<GateState>({ step: 'checking' });
+  const [notice, setNotice] = useState('');
 
-  useEffect(() => {
-    const requireAuthentication = () => {
-      clearRuntimeAPIToken();
-      setState('prompt');
-      setError(t('auth.sessionExpired'));
-    };
-    window.addEventListener(AUTH_FAILURE_EVENT, requireAuthentication);
-    return () => window.removeEventListener(AUTH_FAILURE_EVENT, requireAuthentication);
-  }, [t]);
-
-  useEffect(() => {
-    const returnToPrompt = () => {
-      setError('');
-      setState('prompt');
-    };
-    window.addEventListener(AUTH_DISCONNECT_EVENT, returnToPrompt);
-    return () => window.removeEventListener(AUTH_DISCONNECT_EVENT, returnToPrompt);
+  const showSignIn = useCallback(async () => {
+    try {
+      const setup = await getSetupStatus();
+      if (setup.needsSetup) {
+        setState({ step: 'setup', setup });
+        return;
+      }
+      const recovery = await getRecoveryStatus().catch(() => null);
+      setState({ step: 'login', recovery });
+    } catch {
+      setState({ step: 'unreachable' });
+    }
   }, []);
 
   useEffect(() => {
-    validateRuntimeAuthentication()
-      .then(() => setState('authenticated'))
-      .catch((err: unknown) => {
-        setState('prompt');
-        if (!(err instanceof ApiError && err.status === 401)) {
-          setError(t('auth.connectionFailed'));
-        }
+    let cancelled = false;
+    fetchSession()
+      .then((session) => {
+        if (cancelled) return;
+        if (session) setState({ step: 'authenticated' });
+        else void showSignIn();
+      })
+      .catch(() => {
+        if (!cancelled) setState({ step: 'unreachable' });
       });
-  }, [t]);
+    return () => {
+      cancelled = true;
+    };
+  }, [showSignIn]);
 
-  const connect = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    const candidate = token.trim();
-    if (!candidate) return;
+  useEffect(() => {
+    const expired = () => {
+      resetSession();
+      setNotice(t('auth.sessionExpired'));
+      void showSignIn();
+    };
+    const signedOut = (event: Event) => {
+      const confirmed =
+        (event as CustomEvent<DisconnectDetail | undefined>).detail?.confirmed ?? true;
+      setNotice(confirmed ? '' : t('auth.signOutUnconfirmed'));
+      void showSignIn();
+    };
+    window.addEventListener(AUTH_FAILURE_EVENT, expired);
+    window.addEventListener(AUTH_DISCONNECT_EVENT, signedOut);
+    return () => {
+      window.removeEventListener(AUTH_FAILURE_EVENT, expired);
+      window.removeEventListener(AUTH_DISCONNECT_EVENT, signedOut);
+    };
+  }, [showSignIn, t]);
 
-    setError('');
-    setRuntimeAPIToken(candidate);
-    try {
-      await validateRuntimeAuthentication();
-      setToken('');
-      setState('authenticated');
-    } catch (err: unknown) {
-      if (err instanceof ApiError && err.status === 401) {
-        clearRuntimeAPIToken();
-        setError(t('auth.invalidToken'));
-      } else {
-        setError(t('auth.connectionFailed'));
-      }
-      setState('prompt');
-    }
+  // Sign-in and setup answer with the session cookies; the app takes over.
+  const signedIn = () => {
+    setNotice('');
+    setState({ step: 'authenticated' });
   };
 
-  if (state === 'authenticated') {
-    return <>{children}</>;
-  }
-
-  if (state === 'checking') {
-    return (
-      <main className="grid min-h-screen place-items-center bg-surface-base text-text-primary">
-        <p role="status">{t('auth.checking')}</p>
-      </main>
-    );
-  }
-
-  return (
-    <main className="grid min-h-screen place-items-center bg-surface-base px-4 text-text-primary">
-      <form
-        onSubmit={connect}
-        className="w-full max-w-md rounded-xl border border-surface-border bg-surface-raised p-6 sm:p-8 shadow-xl"
-      >
-        <div className="flex flex-col items-center text-center">
-          <ProductMark size="lg" />
-          <h1 className="mt-3 font-display text-2xl font-bold tracking-tight">{t('app.title')}</h1>
-          <p className="mt-1 text-sm text-text-secondary">{t('app.tagline')}</p>
-        </div>
-        <h2 className="mt-6 font-display text-lg font-semibold">{t('auth.title')}</h2>
-        <p className="mt-1 text-sm text-text-secondary">{t('auth.description')}</p>
-        <label htmlFor="api-token" className="mt-5 block text-sm font-medium">
-          {t('auth.tokenLabel')}
-        </label>
-        <input
-          id="api-token"
-          data-testid="api-token-input"
-          type="password"
-          autoComplete="off"
-          spellCheck={false}
-          value={token}
-          onChange={(event) => setToken(event.target.value)}
-          className="mt-2 w-full rounded-lg border border-surface-border bg-surface-sunken px-3 py-2 font-mono text-sm outline-none focus:border-brand-primary"
-        />
-        {error && (
-          <p role="alert" data-testid="auth-gate-error" className="mt-3 text-sm text-status-error">
-            {error}
+  switch (state.step) {
+    case 'authenticated':
+      return <>{children}</>;
+    case 'checking':
+      return (
+        <main className="grid min-h-screen place-items-center bg-surface-base text-text-primary">
+          <p role="status">{t('auth.checking')}</p>
+        </main>
+      );
+    case 'unreachable':
+      return (
+        <main className="grid min-h-screen place-items-center bg-surface-base px-4 text-text-primary">
+          <p role="alert" data-testid="auth-unreachable" className="text-sm text-status-error">
+            {t('auth.connectionFailed')}
           </p>
-        )}
-        <button
-          type="submit"
-          data-testid="auth-gate-connect"
-          disabled={!token.trim()}
-          className="mt-6 w-full rounded-lg bg-brand-primary px-4 py-2 font-medium text-text-inverse disabled:opacity-50"
-        >
-          {t('auth.connect')}
-        </button>
-        <p className="mt-4 text-xs text-text-muted">{t('auth.memoryOnly')}</p>
-      </form>
-    </main>
-  );
+        </main>
+      );
+    case 'setup':
+      return <SetupForm status={state.setup} onSetUp={signedIn} />;
+    case 'recovery':
+      return (
+        <RecoveryForm
+          status={state.recovery}
+          onRecovered={() => {
+            setNotice(t('auth.recovery.done'));
+            setState({ step: 'login', recovery: null });
+          }}
+          onBack={() => setState({ step: 'login', recovery: state.recovery })}
+        />
+      );
+    case 'login':
+      return (
+        <LoginForm
+          notice={notice}
+          recovery={state.recovery}
+          onSignedIn={signedIn}
+          onRecover={() => {
+            if (state.recovery) setState({ step: 'recovery', recovery: state.recovery });
+          }}
+        />
+      );
+  }
 }

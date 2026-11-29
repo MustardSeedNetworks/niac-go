@@ -3,6 +3,7 @@
 package auth
 
 import (
+	"crypto/subtle"
 	"log/slog"
 	"net/http"
 	"strings"
@@ -23,8 +24,8 @@ type ErrorFunc func(w http.ResponseWriter, r *http.Request, status int, code, me
 // getClientIP, which encodes the proxy-header policy).
 type ClientIPFunc func(*http.Request) string
 
-// Deps are the dependencies Middleware needs. Data values (RateLimiter, Logger,
-// Addr) are captured at registration; Tokens is a getter so a SIGHUP token
+// Deps are the dependencies Middleware needs. Data values (RateLimiter, Logger)
+// are captured at registration; Tokens is a getter so a SIGHUP token
 // rotation that swaps the store is still seen on the next request. The function
 // values are the api-specific concerns the leaf must not own.
 type Deps struct {
@@ -33,11 +34,13 @@ type Deps struct {
 	Tokens          func() *tokenstore.TokenStore
 	RateLimiter     *ratelimit.RateLimiter
 	Logger          *slog.Logger
-	Addr            string
 	SecurityHeaders func(http.ResponseWriter, *http.Request)
 	ClientIP        ClientIPFunc
 	WriteErr        ErrorFunc
-	NonLoopback     func(addr string) (bool, error)
+	// LocalToken returns the daemon's local command-line credential, an admin
+	// bearer published in a private file on the host for `niac status` and
+	// friends. Empty before the daemon publishes it.
+	LocalToken func() string
 	// Session reports the administrator a request's browser session (cookie,
 	// or the same access token as a bearer) speaks for. A session is admin
 	// scope: it is the one human account.
@@ -78,49 +81,24 @@ func Middleware(d Deps, next http.HandlerFunc) http.HandlerFunc {
 			return
 		}
 
-		// Wave 2: auth is keyed off the token store. An empty/unset store means
-		// "no auth configured". The startup gate already refuses to bind a
-		// non-loopback address without a token; #739 hardens this at request
-		// time too, so a refactor that weakens the startup gate can never
-		// silently expose a non-loopback listener. The bypass is allowed only
-		// when the bind is loopback-only.
-		tokens := d.Tokens()
-		if tokens == nil || tokens.Len() == 0 {
-			nonLoopback, _ := d.NonLoopback(d.Addr)
-			if !nonLoopback {
-				// Loopback-only, no token: the documented local-dev path.
-				// #743: stash admin so local-dev keeps full access.
-				next(w, r.WithContext(WithScope(r.Context(), tokenstore.ScopeAdmin)))
-
-				return
-			}
-			// Non-loopback + no token. The startup gate
-			// should have prevented this; failing closed here is the
-			// defense-in-depth backstop.
-			d.Logger.ErrorContext(
-				r.Context(),
-				"[API] Refusing request: non-loopback bind has no tokens",
-				"event",
-				"auth.misconfigured",
-				"requestID",
-				requestID,
-				"addr",
-				d.Addr,
-				"path",
-				r.URL.Path,
-			)
-			d.WriteErr(w, r, http.StatusUnauthorized, "auth_not_configured",
-				"Server is bound to a non-loopback address without authentication tokens. "+
-					"Set NIAC_API_TOKEN or a token file.")
+		// Only accept the Authorization header (not query params, for security).
+		// There is no unauthenticated path: a request without a session, the
+		// local CLI credential or an API token is refused, on any bind.
+		token := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
+		if local := d.LocalToken(); local != "" && token != "" &&
+			subtle.ConstantTimeCompare([]byte(token), []byte(local)) == 1 {
+			next(w, r.WithContext(WithScope(r.Context(), tokenstore.ScopeAdmin)))
 
 			return
 		}
 
-		// Only accept the Authorization header (not query params, for security).
-		token := r.Header.Get("Authorization")
-		token = strings.TrimPrefix(token, "Bearer ")
-
-		scope, ok := tokens.Lookup(token)
+		var (
+			scope tokenstore.TokenScope
+			ok    bool
+		)
+		if tokens := d.Tokens(); tokens != nil {
+			scope, ok = tokens.Lookup(token)
+		}
 		if !ok {
 			d.WriteErr(w, r, http.StatusUnauthorized, "unauthorized",
 				"Invalid or missing authentication token")

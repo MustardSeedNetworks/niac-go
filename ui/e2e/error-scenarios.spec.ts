@@ -31,14 +31,13 @@ async function expectShellSurvives(page: import('@playwright/test').Page): Promi
 }
 
 /**
- * The AuthGate connect screen with its error line — what the app correctly
- * shows when it cannot reach or authenticate against the daemon. Asserted
- * per-scenario rather than as a shell-or-gate alternative, because an
- * either/or assertion is how these tests became unfalsifiable the first time.
+ * The AuthGate's unreachable notice — what the app correctly shows when it
+ * cannot reach the daemon or the daemon fails. Asserted per-scenario rather
+ * than as a shell-or-gate alternative, because an either/or assertion is how
+ * these tests became unfalsifiable the first time.
  */
 async function expectConnectGateWithError(page: import('@playwright/test').Page): Promise<void> {
-  await expect(page.getByTestId('api-token-input')).toBeVisible({ timeout: 15000 });
-  await expect(page.getByTestId('auth-gate-error')).toBeVisible();
+  await expect(page.getByTestId('auth-unreachable')).toBeVisible({ timeout: 15000 });
   await expect(page.getByTestId('error-boundary-fallback')).toHaveCount(0);
 }
 

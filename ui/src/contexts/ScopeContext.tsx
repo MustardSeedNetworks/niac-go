@@ -1,5 +1,5 @@
 /**
- * ScopeContext — current bearer-token scope and UI gating helpers.
+ * ScopeContext — the caller's scope and UI gating helpers.
  *
  * Fetches GET /api/v1/auth/scope once at app boot, caches the result,
  * and exposes it via `useScope()`. UI components use this to render
@@ -9,9 +9,9 @@
  * niac's tiers (from internal/api/token_store.go):
  *   read-only  < read-write  < admin
  * The auth() middleware stashes the resolved scope on the request
- * context; handleAuthScope echoes it. On the loopback no-token
- * path the backend returns "admin" so local sessions aren't locked out of
- * admin controls (temporary: ends when human login lands, #3165).
+ * context; handleAuthScope echoes it. A signed-in browser session is
+ * the administrator, so the browser always sees "admin"; the narrower scopes
+ * belong to API tokens.
  *
  * Fail-closed: on fetch error or while the initial request is in
  * flight, `canWrite` and `isAdmin` are false so write/admin controls

@@ -44,8 +44,9 @@ mkdir -p "$SOAK_OUT"
 samples=$SOAK_OUT/samples.jsonl
 report=$SOAK_OUT/report.txt
 
-# The daemon binds loopback only, so every API sample goes through the container.
-# curl is not installed there; python3 is.
+# The daemon binds loopback only, so every API sample goes through the container,
+# authenticated with the local credential the daemon publishes there (read as
+# root). curl is not installed there; python3 is.
 api_sample() {
 	pct exec "$CTID" -- python3 -c '
 import json, ssl, urllib.request
@@ -53,8 +54,13 @@ ctx = ssl.create_default_context()
 ctx.check_hostname = False
 ctx.verify_mode = ssl.CERT_NONE
 
+import os
+data = "/var/lib/niac" if os.path.isdir("/var/lib/niac/library") else "/var/lib/niac/.niac"
+token = open(data + "/cli/token").read().strip()
+
 def get(path):
-    return urllib.request.urlopen("https://127.0.0.1:8445" + path, context=ctx, timeout=10).read().decode()
+    req = urllib.request.Request("https://127.0.0.1:8445" + path, headers={"Authorization": "Bearer " + token})
+    return urllib.request.urlopen(req, context=ctx, timeout=10).read().decode()
 
 out = {}
 for line in get("/metrics").splitlines():

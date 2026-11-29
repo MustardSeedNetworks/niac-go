@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"net"
 	"net/netip"
@@ -51,13 +50,8 @@ type daemonOptions struct {
 	tokenFile string
 }
 
-func addDaemonCommand(root *cobra.Command, info versionInfo) {
-	options := new(daemonOptions)
-
-	daemonCmd := &cobra.Command{
-		Use:   "daemon",
-		Short: "Run NIAC in daemon mode with web UI control",
-		Long: `Start NIAC as a daemon process that serves the web UI and allows
+// daemonLongHelp is `niac daemon --help`'s description.
+const daemonLongHelp = `Start NIAC as a daemon process that serves the web UI and allows
 starting/stopping simulations dynamically without restarting the daemon.
 
 The daemon runs the API server and web UI independently from the simulation
@@ -68,21 +62,36 @@ engine, allowing you to:
   - Replace the active simulation without restarting the daemon
   - Run several scenarios at once, one per physical VLAN, on a trunk attachment
 
-The daemon serves HTTPS on 127.0.0.1:8445 by default. Binding to a
-non-loopback address (e.g. --listen 0.0.0.0) requires an API token via
-NIAC_API_TOKEN or --api-token.
+The daemon serves HTTPS on 127.0.0.1:8445 by default. Every request needs
+authentication, on any address. The web UI signs in with the administrator
+account; a new daemon has none and writes a one-time setup code to
+<data dir>/auth-setup/setup-code for the setup page (or run 'niac setup').
+Automation uses API tokens (NIAC_API_TOKEN, --api-token or --token-file).
+Local CLI commands read the credential the daemon publishes in
+<data dir>/cli/token, so they need the daemon's account or root.
 
 Physical attachments a simulation may bind come from --attachment-policy flags
 and from the root-owned policy file 'niac attachment-policy' manages; the
 daemon merges both at start and refuses to start if they contradict. A policy
 file that anyone but root could have written is ignored with an error in the
-log.`,
-		Example: `  # Default: HTTPS on 127.0.0.1:8445 (loopback only, no token needed)
+log.`
+
+func addDaemonCommand(root *cobra.Command, info versionInfo) {
+	options := new(daemonOptions)
+
+	daemonCmd := &cobra.Command{
+		Use:   "daemon",
+		Short: "Run NIAC in daemon mode with web UI control",
+		Long:  daemonLongHelp,
+		Example: `  # Default: HTTPS on 127.0.0.1:8445; open it and complete setup
   niac daemon
 
-  # Listen on all interfaces — requires an API token
-  export NIAC_API_TOKEN=$(openssl rand -base64 32)
+  # Listen on all interfaces
   niac daemon --listen 0.0.0.0
+
+  # Add an API token for scripts
+  export NIAC_API_TOKEN=$(openssl rand -base64 32)
+  niac daemon
 
   # Use a token file with scoped tokens (read-only / read-write)
   niac daemon --token-file /etc/niac/tokens.json
@@ -145,7 +154,7 @@ log.`,
 	daemonCmd.Flags().
 		StringVar(&options.certDir, "cert-dir", "", "Directory holding the self-signed cert and key (default: certs/ relative to CWD; override with NIAC_CERT_DIR)")
 	daemonCmd.Flags().
-		StringVar(&options.apiToken, "api-token", "", "Bearer token (preferred: NIAC_API_TOKEN). Required when --listen is non-loopback.")
+		StringVar(&options.apiToken, "api-token", "", "API bearer token for automation (preferred: NIAC_API_TOKEN).")
 	daemonCmd.Flags().
 		StringVar(&options.tokenFile, "token-file", "",
 			"Path to a 0600 JSON file with scoped tokens (overrides --api-token / NIAC_API_TOKEN). "+
@@ -242,27 +251,19 @@ func resolveDaemonAPIToken(o *daemonOptions) string {
 	return resolveAPIToken(o.apiToken)
 }
 
-// logDaemonAuthMode announces which token source is in force and reports
-// whether any is, so the non-loopback gate below reads one name instead of
-// re-deriving it.
-func logDaemonAuthMode(token, tokenFile string) bool {
+// logDaemonAuthMode announces which API token source is in force. The web UI
+// always needs a sign-in; tokens are for automation.
+func logDaemonAuthMode(token, tokenFile string) {
 	switch {
 	case tokenFile != "":
-		logging.Infof("API authentication enabled (token file: %s; SIGHUP rotates)", tokenFile)
+		logging.Infof("API tokens enabled (token file: %s; SIGHUP rotates)", tokenFile)
 	case token != "":
-		logging.Infof("API authentication enabled (single token via env/flag; SIGHUP rotates)")
+		logging.Infof("API token enabled (single token via env/flag; SIGHUP rotates)")
 	default:
-		logging.Warningf(
-			"SECURITY: No API token set. Loopback-only: every local request is admin, and requests " +
-				"whose Host header is not this daemon's loopback address are refused (DNS-rebinding guard).",
+		logging.Infof(
+			"No API token configured: the web UI needs a sign-in; local CLI commands use the daemon's local credential",
 		)
-		logging.Warningf(
-			"         Temporary mode: it ends when human login lands (#3165). " +
-				"Set NIAC_API_TOKEN to authenticate, and to bind a non-loopback address.",
-		)
-		return false
 	}
-	return true
 }
 
 func runDaemon(options *daemonOptions, info versionInfo) error {
@@ -293,7 +294,7 @@ func runDaemon(options *daemonOptions, info versionInfo) error {
 
 	logging.Infof("Starting NIAC Daemon %s", info.version)
 	logging.Infof("Web UI will be available at https://%s", listenAddr)
-	authEnabled := logDaemonAuthMode(token, tokenFile)
+	logDaemonAuthMode(token, tokenFile)
 
 	cfg := daemon.Config{
 		ListenAddr:          listenAddr,
@@ -313,19 +314,6 @@ func runDaemon(options *daemonOptions, info versionInfo) error {
 		AttachmentPolicies:  attachmentPolicies,
 		DebugLevel:          options.debugLevel,
 		TrustedProxies:      trustedProxies,
-	}
-
-	// Sanity-check the listen address up front so we fail with the helpful
-	// non-loopback-requires-token message before the API server starts and
-	// returns the same gate (the duplicate check is intentional defense in
-	// depth — the server will refuse too, but printing the friendly hint
-	// here surfaces it earlier in the log timeline).
-	if nonLoopback, parseErr := isNonLoopbackListen(listenAddr); parseErr == nil && nonLoopback &&
-		!authEnabled {
-		return errors.New(
-			"niac refuses to bind a non-loopback address without an API token.\n" +
-				"Set NIAC_API_TOKEN=<value>, --api-token=<value>, or --token-file=<path>.\n" +
-				"If you want loopback-only (no auth), set --listen=127.0.0.1")
 	}
 
 	d, newErr := daemon.NewDaemon(cfg)
@@ -409,30 +397,6 @@ func handleSIGHUP(hupChan <-chan os.Signal, done <-chan struct{}, d *daemon.Daem
 			)
 		}
 	}
-}
-
-// isNonLoopbackListen mirrors api.addrIsNonLoopback so cmd/niac can pre-
-// check the listen address without an import cycle. Kept tiny on purpose
-// — the canonical implementation is in internal/api.
-func isNonLoopbackListen(addr string) (bool, error) {
-	host, _, err := net.SplitHostPort(addr)
-	if err != nil {
-		return false, fmt.Errorf("split host/port %q: %w", addr, err)
-	}
-	switch host {
-	case "", "0.0.0.0", "::", "[::]":
-		return true, nil
-	case "localhost":
-		return false, nil
-	}
-	if ip := net.ParseIP(host); ip != nil {
-		return !ip.IsLoopback(), nil
-	}
-	// We don't do DNS resolution here; that path lives in
-	// internal/api.addrIsNonLoopback. If we couldn't determine via the
-	// fast checks above, assume non-loopback so the user sees the
-	// token-required hint.
-	return true, nil
 }
 
 // resolveAPIToken returns the API token, preferring the NIAC_API_TOKEN

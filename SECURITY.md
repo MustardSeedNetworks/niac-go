@@ -68,20 +68,17 @@ Out of scope:
   on the next release.
 - Denial of service requiring sustained external traffic.
 - Social engineering or physical access attacks.
-- Self-inflicted misconfigurations (e.g. exposing the daemon to a
-  public network without an API token — the daemon explicitly warns
-  against this).
+- Self-inflicted misconfigurations (e.g. publishing the setup-code or
+  CLI-credential files, or exposing the daemon to a public network).
 
 ## Hardening notes for operators
 
-- Always run `niac daemon --token <secret>` when exposed to the
-  network. The daemon explicitly warns when bound to a non-loopback
-  address without a token. `NIAC_AUTH_DISABLED=true` on a non-loopback
-  address is refused at startup.
-- Running with no token is a temporary, loopback-only mode: every local
-  request is admin, and requests whose `Host` header is not the daemon's
-  own loopback address are refused (DNS-rebinding guard). It ends when
-  human login lands (#3165).
+- There is no default credential and no unauthenticated mode. A new
+  daemon is claimed with a one-time setup code read from its data
+  directory; see "Signing in" in docs/DEPLOYMENT.md.
+- Give automation its own API token with the narrowest scope it needs.
+- A loopback daemon refuses requests whose `Host` header is not its own
+  loopback address (DNS-rebinding guard).
 - Set `--webhook-allowed-host` to lock the alert webhook destination
   to a known host (the default rejects raw private/loopback IPs but an
   explicit allowlist is the canonical SSRF defense).

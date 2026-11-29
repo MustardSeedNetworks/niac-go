@@ -1,4 +1,5 @@
 import { defineConfig, devices } from '@playwright/test';
+import { E2E_AUTH_HEADERS, tokenFileShell } from './e2e/helpers/auth';
 
 if (process.env.FORCE_COLOR) {
   delete process.env.NO_COLOR;
@@ -11,6 +12,7 @@ if (process.env.FORCE_COLOR) {
 const port = process.env.E2E_FULLSTACK_PORT ?? '18080';
 const host = '127.0.0.1';
 const baseURL = process.env.E2E_BASE_URL ?? `https://${host}:${port}`;
+const tokens = tokenFileShell('fullstack_root');
 
 export default defineConfig({
   testDir: './e2e/fullstack',
@@ -39,6 +41,7 @@ export default defineConfig({
     video: 'on-first-retry',
     // Self-signed cert from auto-generation; required even in CI for this tier.
     ignoreHTTPSErrors: true,
+    extraHTTPHeaders: E2E_AUTH_HEADERS,
   },
   projects: [
     {
@@ -49,7 +52,13 @@ export default defineConfig({
   webServer: process.env.E2E_BASE_URL
     ? undefined
     : {
-        command: `cd .. && CGO_LDFLAGS_ALLOW='-Wl,-no_warn_duplicate_libraries' CGO_LDFLAGS='-Wl,-no_warn_duplicate_libraries' NIAC_E2E_DRY_RUN_SIMULATION=1 go run ./cmd/niac daemon --listen ${host}:${port} --storage disabled`,
+        command:
+          `cd .. && fullstack_root=$(mktemp -d "\${TMPDIR:-/tmp}/niac-fullstack.XXXXXX") && ` +
+          tokens.setup +
+          'NIAC_LIBRARY_ROOT="$fullstack_root/library" NIAC_CONFIGS_DIR="$fullstack_root/configs" ' +
+          "CGO_LDFLAGS_ALLOW='-Wl,-no_warn_duplicate_libraries' CGO_LDFLAGS='-Wl,-no_warn_duplicate_libraries' " +
+          `NIAC_E2E_DRY_RUN_SIMULATION=1 go run ./cmd/niac daemon --listen ${host}:${port} --storage disabled` +
+          tokens.flag,
         url: `${baseURL}/__version`,
         reuseExistingServer: !process.env.CI,
         timeout: 120000,

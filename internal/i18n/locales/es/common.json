@@ -23,16 +23,48 @@
     "tagline": "Simulador de protocolos de red e inspector de paquetes"
   },
   "auth": {
-    "title": "Conectar a NIAC",
-    "description": "Introduzca el token de API configurado para este demonio NIAC.",
-    "tokenLabel": "Token de API",
-    "connect": "Conectar",
+    "busy": "Demasiados intentos a la vez. Inténtelo de nuevo en un momento.",
     "checking": "Comprobando el acceso...",
-    "invalidToken": "Ese token de API fue rechazado.",
+    "confirmPassword": "Confirmar contraseña",
     "connectionFailed": "No se pudo acceder a NIAC. Compruebe el demonio e inténtelo de nuevo.",
-    "sessionExpired": "Su sesión ya no está autorizada. Introduzca de nuevo el token de API.",
-    "memoryOnly": "El token se conserva solo en la memoria de esta pestaña y se borra al cerrar la página.",
-    "disconnect": "Desconectar"
+    "login": {
+      "forgotPassword": "¿Olvidó la contraseña?",
+      "invalid": "Usuario o contraseña no válidos.",
+      "submit": "Iniciar sesión",
+      "submitting": "Iniciando sesión...",
+      "subtitle": "Inicie sesión con la cuenta de administrador de NIAC.",
+      "title": "Iniciar sesión"
+    },
+    "password": "Contraseña",
+    "passwordHint": "Al menos 12 caracteres. Una frase de varias palabras funciona bien.",
+    "passwordMismatch": "Las contraseñas no coinciden.",
+    "recovery": {
+      "back": "Volver a iniciar sesión",
+      "done": "Contraseña restablecida. Inicie sesión con la nueva contraseña.",
+      "howTo": "Para restablecer una contraseña olvidada, cree el archivo {{file}} en el equipo de NIAC y vuelva a cargar esta página.",
+      "submit": "Restablecer la contraseña",
+      "submitting": "Restableciendo...",
+      "subtitle": "Elija una nueva contraseña de administrador. Se borran los segundos factores y todas las sesiones abiertas.",
+      "title": "Restablecer la contraseña",
+      "tokenHint": "En el equipo de NIAC, lea el token en {{file}}.",
+      "tokenInvalid": "Ese token de recuperación no coincide o ha caducado.",
+      "tokenLabel": "Token de recuperación"
+    },
+    "sessionExpired": "Su sesión ha terminado. Vuelva a iniciar sesión.",
+    "setup": {
+      "alreadySetUp": "NIAC ya está configurado. Inicie sesión.",
+      "codeHint": "En el equipo de NIAC, lea el código de un solo uso en {{file}}. Es válido hasta las {{time}}.",
+      "codeInvalid": "Ese código de configuración no coincide o ha caducado. Vuelva a leer el archivo.",
+      "codeLabel": "Código de configuración",
+      "headlessHint": "¿No hay navegador en el equipo? Ejecute allí niac setup --generate-password.",
+      "submit": "Crear cuenta",
+      "submitting": "Creando la cuenta...",
+      "subtitle": "Cree la cuenta de administrador. NIAC no tiene contraseña predeterminada.",
+      "title": "Configurar NIAC"
+    },
+    "signOut": "Cerrar sesión",
+    "signOutUnconfirmed": "No se pudo confirmar el cierre de sesión con NIAC. Cierre el navegador para terminar la sesión, o inicie sesión y vuelva a cerrarla.",
+    "username": "Usuario"
   },
   "buttons": {
     "save": "Guardar",

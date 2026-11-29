@@ -14,7 +14,8 @@
 #
 # Environment:
 #   NIAC_URL        daemon base URL           (default https://10.44.40.22:8445)
-#   NIAC_API_TOKEN  daemon API token          (required for a non-loopback bind)
+#   NIAC_API_TOKEN  daemon API token          (required; on the daemon's host the
+#                   local credential in <data dir>/cli/token works too)
 #   The CSRF token is fetched from the daemon; nothing to set.
 #   LAB_OUT         where configs/reports go  (default ./.lab)
 set -euo pipefail
@@ -25,8 +26,7 @@ CURL=(curl -sk --fail-with-body)
 [[ -n "${NIAC_API_TOKEN:-}" ]] && CURL+=(-H "Authorization: Bearer ${NIAC_API_TOKEN}")
 
 # Every state-changing route (generate, preflight, start, stop) requires the
-# per-session CSRF token minted for this bearer (or the loopback session when
-# there is none). One GET, reused for the run.
+# per-session CSRF token minted for this bearer. One GET, reused for the run.
 csrf_token() {
 	"${CURL[@]}" "${NIAC_URL}/api/v1/csrf-token" |
 		python3 -c 'import json,sys; print(json.load(sys.stdin)["token"])'

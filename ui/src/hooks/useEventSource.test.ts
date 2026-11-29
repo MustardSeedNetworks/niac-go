@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { clearRuntimeAPIToken, setRuntimeAPIToken } from '../api/requestCore';
+import { resetSession } from '../api/requestCore';
 import { consumeEventStream } from './useEventSource';
 
 const mockFetch = vi.fn();
@@ -8,10 +8,10 @@ vi.stubGlobal('fetch', mockFetch);
 describe('consumeEventStream', () => {
   beforeEach(() => {
     mockFetch.mockReset();
-    clearRuntimeAPIToken();
+    resetSession();
   });
 
-  it('authenticates the SSE fetch and parses records split across chunks', async () => {
+  it('sends the SSE fetch with the session cookie and parses records split across chunks', async () => {
     const encoder = new TextEncoder();
     const body = new ReadableStream<Uint8Array>({
       start(controller) {
@@ -25,7 +25,6 @@ describe('consumeEventStream', () => {
     mockFetch.mockResolvedValueOnce(
       new Response(body, { status: 200, headers: { 'Content-Type': 'text/event-stream' } }),
     );
-    setRuntimeAPIToken('stream-token');
     const messages: unknown[] = [];
 
     await consumeEventStream('/api/v1/stream/logs', new AbortController().signal, {
@@ -34,7 +33,8 @@ describe('consumeEventStream', () => {
     });
 
     const headers = mockFetch.mock.calls[0]?.[1]?.headers as Headers;
-    expect(headers.get('Authorization')).toBe('Bearer stream-token');
+    expect(headers.get('Authorization')).toBeNull();
+    expect(mockFetch.mock.calls[0]?.[1]?.credentials).toBe('same-origin');
     expect(headers.get('Accept')).toBe('text/event-stream');
     expect(messages).toEqual([{ type: 'log', message: 'ready' }, 'plain text']);
   });

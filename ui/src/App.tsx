@@ -2,7 +2,7 @@ import { Layers, Wrench } from 'lucide-react';
 import { memo, type ReactNode, type RefObject, Suspense, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Route, Routes, useLocation } from 'react-router';
-import { disconnectRuntimeAPI } from './api/requestCore';
+import { signOut } from './api/session';
 import { AppPageHeader } from './components/AppPageHeader';
 import { ErrorBoundary, PageErrorBoundary } from './components/ErrorBoundary';
 import { HelpDrawer } from './components/HelpDrawer';
@@ -100,7 +100,7 @@ function AppShell() {
       onClick: toggleTheme,
       isDark,
     },
-    signOut: { label: tCommon('auth.disconnect'), onClick: disconnectRuntimeAPI },
+    signOut: { label: tCommon('auth.signOut'), onClick: () => void signOut() },
     version: { value: version, label: tCommon('footer.version') },
   };
 

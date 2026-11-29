@@ -48,9 +48,9 @@ characters, not easily guessed). It is never checked against an online breach
 list. Once an account exists this command refuses; reset a forgotten password
 with the recovery file described in docs/DEPLOYMENT.md.`,
 		Args: cobra.NoArgs,
-		Example: `  # Packaged Linux service (data in /var/lib/niac, runs as niac)
+		Example: `  # Packaged Linux service (runs as niac; data in /var/lib/niac/.niac)
   sudo systemctl stop niac
-  sudo -u niac niac setup --generate-password
+  sudo -u niac niac setup --data-dir /var/lib/niac/.niac --generate-password
   sudo systemctl start niac
 
   # macOS package (data in /usr/local/niac/.niac, runs as root)

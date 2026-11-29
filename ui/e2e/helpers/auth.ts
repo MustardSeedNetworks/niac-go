@@ -3,31 +3,48 @@ import type { Page } from '@playwright/test';
 /**
  * Shared E2E helpers — niac flavor.
  *
- * niac is loopback-only by default and has NO auth surface (no token,
- * no login form), so the helpers here are a smaller subset of the seed
- * / stem siblings. The file shape (TEST_CREDENTIALS, AUTH_STORAGE_STATE,
- * disableAnimations) is kept parallel so spec patterns port across the
- * three repos verbatim per the cross-repo `feedback_harmonization_no_master`
- * convention.
+ * niac signs a human in with its one administrator account (setup code on
+ * first start, then username and password). auth.e2e.ts drives that journey
+ * end to end against a daemon of its own. Every other suite authenticates the
+ * way automation does: the daemons the configs start load an admin-scoped API
+ * token, and the browser presents it as a bearer on every request, so a spec
+ * about the topology page does not also test sign-in. The file shape
+ * (TEST_CREDENTIALS, AUTH_STORAGE_STATE, disableAnimations) is kept parallel
+ * to seed and stem.
  *
  * Each repo owns its own copy — do not import from seed/stem.
  */
 
-/**
- * Placeholder for shape parity with seed/stem. niac doesn't drive a
- * login form, but specs that want to mirror the sibling pattern can
- * still reference this constant rather than hard-coding a value.
- */
+/** The administrator auth.e2e.ts creates on a fresh daemon. */
 export const TEST_CREDENTIALS = {
   username: 'admin',
-  password: 'niac-loopback-no-auth-needed', // gitleaks:allow — placeholder fixture; niac has no login form, no real credential here
+  password: 'niac e2e violet umbrella marching 42', // gitleaks:allow — local test fixture
 } as const;
 
+/** The admin-scoped API token every E2E daemon except the sign-in one loads. */
+export const E2E_ADMIN_TOKEN = 'niac-e2e-admin-token'; // gitleaks:allow — local test fixture
+
+/** Presented by the browser and the request fixture on every call. */
+export const E2E_AUTH_HEADERS = { Authorization: `Bearer ${E2E_ADMIN_TOKEN}` } as const;
+
 /**
- * Path (relative to `ui/`) where global-setup persists the
- * (empty-but-disableAnimations-armed) storage state. Mirrors the
- * seed/stem path so per-spec storageState overrides use the same
- * literal.
+ * Shell that writes the token file into the directory named by the shell
+ * variable rootVar, and the daemon flag that loads it. The file is 0600, as
+ * the daemon requires.
+ */
+export function tokenFileShell(rootVar: string): { setup: string; flag: string } {
+  const file = `"$${rootVar}/tokens.json"`;
+  const json = JSON.stringify({ tokens: [{ value: E2E_ADMIN_TOKEN, scope: 'admin' }] });
+  return {
+    setup: `printf '%s' '${json}' > ${file} && chmod 600 ${file} && `,
+    flag: ` --token-file ${file}`,
+  };
+}
+
+/**
+ * Path (relative to `ui/`) where global-setup persists the (empty) storage
+ * state. Mirrors the seed/stem path so per-spec storageState overrides use
+ * the same literal.
  */
 export const AUTH_STORAGE_STATE = 'playwright/.auth/user.json';
 

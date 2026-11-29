@@ -3,111 +3,238 @@ import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../api/errors';
 
-const { mockValidate, mockSetRuntimeAPIToken, mockClearRuntimeAPIToken, mockT } = vi.hoisted(
-  () => ({
-    mockValidate: vi.fn(),
-    mockSetRuntimeAPIToken: vi.fn(),
-    mockClearRuntimeAPIToken: vi.fn(),
-    mockT: (key: string) => key,
-  }),
-);
+const mocks = vi.hoisted(() => ({
+  fetchSession: vi.fn(),
+  resetSession: vi.fn(),
+  getSetupStatus: vi.fn(),
+  getRecoveryStatus: vi.fn(),
+  completeSetup: vi.fn(),
+  login: vi.fn(),
+  completeRecovery: vi.fn(),
+}));
 
 vi.mock('../api/requestCore', () => ({
   AUTH_FAILURE_EVENT: 'niac:authentication-required',
   AUTH_DISCONNECT_EVENT: 'niac:disconnect',
-  clearRuntimeAPIToken: mockClearRuntimeAPIToken,
-  setRuntimeAPIToken: mockSetRuntimeAPIToken,
-  validateRuntimeAuthentication: mockValidate,
+  resetSession: mocks.resetSession,
+}));
+
+vi.mock('../api/session', () => ({ fetchSession: mocks.fetchSession }));
+
+vi.mock('../api/auth', () => ({
+  getSetupStatus: mocks.getSetupStatus,
+  getRecoveryStatus: mocks.getRecoveryStatus,
+  completeSetup: mocks.completeSetup,
+  login: mocks.login,
+  completeRecovery: mocks.completeRecovery,
 }));
 
 vi.mock('react-i18next', () => ({
-  useTranslation: () => ({ t: mockT }),
+  useTranslation: () => ({
+    t: (key: string, options?: Record<string, string>) =>
+      options ? `${key} ${JSON.stringify(options)}` : key,
+  }),
 }));
 
 import { AuthGate } from './AuthGate';
 
+const PASSWORD = 'correct horse battery staple 42';
+
 const renderGate = (children: ReactNode = <div>protected content</div>) =>
   render(<AuthGate>{children}</AuthGate>);
 
+const type = (testId: string, value: string) =>
+  fireEvent.change(screen.getByTestId(testId), { target: { value } });
+
 describe('AuthGate', () => {
   beforeEach(() => {
-    mockValidate.mockReset();
-    mockSetRuntimeAPIToken.mockReset();
-    mockClearRuntimeAPIToken.mockReset();
+    for (const mock of Object.values(mocks)) mock.mockReset();
+    mocks.getRecoveryStatus.mockResolvedValue({
+      active: false,
+      triggerFile: '/data/auth-recovery/recover',
+    });
   });
 
-  it('passes through when the daemon permits an unauthenticated loopback session', async () => {
-    mockValidate.mockResolvedValueOnce(undefined);
+  it('shows the app when the browser already has a session', async () => {
+    mocks.fetchSession.mockResolvedValueOnce({
+      scope: 'admin',
+      username: 'admin',
+    });
     renderGate();
     expect(await screen.findByText('protected content')).toBeVisible();
+    expect(mocks.getSetupStatus).not.toHaveBeenCalled();
   });
 
-  it('identifies the product on the sign-in screen', async () => {
-    mockValidate.mockRejectedValueOnce(new ApiError('Unauthorized', 401));
+  it('identifies the product on the sign-in card', async () => {
+    mocks.fetchSession.mockResolvedValueOnce(null);
+    mocks.getSetupStatus.mockResolvedValueOnce({ needsSetup: false });
     renderGate();
 
-    expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent('app.title');
+    expect(await screen.findByTestId('login-title')).toHaveTextContent('auth.login.title');
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('app.title');
     expect(screen.getByTestId('product-mark')).toBeVisible();
     expect(screen.getByText('app.tagline')).toBeVisible();
-    expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent('auth.title');
   });
 
-  it('prompts on 401 and validates a bearer token before rendering the app', async () => {
-    mockValidate
-      .mockRejectedValueOnce(new ApiError('Unauthorized', 401))
-      .mockResolvedValueOnce({ scope: 'read-write' });
+  it('signs in with username and password', async () => {
+    mocks.fetchSession.mockResolvedValueOnce(null);
+    mocks.getSetupStatus.mockResolvedValueOnce({ needsSetup: false });
+    mocks.login.mockResolvedValueOnce({ scope: 'admin', username: 'admin' });
     renderGate();
 
-    const input = await screen.findByLabelText('auth.tokenLabel');
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
-    fireEvent.change(input, { target: { value: 'entered-token' } });
-    fireEvent.click(screen.getByRole('button', { name: 'auth.connect' }));
+    await screen.findByTestId('login-title');
+    type('login-username', 'admin');
+    type('login-password', PASSWORD);
+    fireEvent.click(screen.getByTestId('login-submit'));
 
-    await waitFor(() => {
-      expect(mockSetRuntimeAPIToken).toHaveBeenCalledWith('entered-token');
+    expect(await screen.findByText('protected content')).toBeVisible();
+    expect(mocks.login).toHaveBeenCalledWith('admin', PASSWORD);
+  });
+
+  it('says only "invalid username or password" for a refused sign-in', async () => {
+    mocks.fetchSession.mockResolvedValueOnce(null);
+    mocks.getSetupStatus.mockResolvedValueOnce({ needsSetup: false });
+    mocks.login.mockRejectedValueOnce(
+      new ApiError('account locked after repeated failures', 401, 'invalid_credentials'),
+    );
+    renderGate();
+
+    await screen.findByTestId('login-title');
+    type('login-username', 'admin');
+    type('login-password', 'wrong');
+    fireEvent.click(screen.getByTestId('login-submit'));
+
+    expect(await screen.findByTestId('login-error')).toHaveTextContent('auth.login.invalid');
+    expect(screen.queryByText('protected content')).toBeNull();
+  });
+
+  it('runs first-run setup with the code from the host', async () => {
+    mocks.fetchSession.mockResolvedValueOnce(null);
+    mocks.getSetupStatus.mockResolvedValueOnce({
+      needsSetup: true,
+      setupCodeFile: '/var/lib/niac/auth-setup/setup-code',
+      defaultUsername: 'admin',
     });
+    mocks.completeSetup.mockResolvedValueOnce({
+      scope: 'admin',
+      username: 'admin',
+    });
+    renderGate();
+
+    expect(await screen.findByTestId('setup-title')).toBeVisible();
+    expect(screen.getByText(/\/var\/lib\/niac\/auth-setup\/setup-code/)).toBeVisible();
+    expect(screen.getByTestId('setup-username')).toHaveValue('admin');
+    type('setup-code', '  code-123 ');
+    type('new-password', PASSWORD);
+    type('confirm-password', `${PASSWORD}x`);
+    expect(screen.getByTestId('setup-submit')).toBeDisabled();
+    expect(screen.getByText('auth.passwordMismatch')).toBeVisible();
+    type('confirm-password', PASSWORD);
+    fireEvent.click(screen.getByTestId('setup-submit'));
+
     expect(await screen.findByText('protected content')).toBeVisible();
+    expect(mocks.completeSetup).toHaveBeenCalledWith('code-123', 'admin', PASSWORD);
   });
 
-  it('clears a rejected token and keeps the prompt visible', async () => {
-    mockValidate.mockRejectedValue(new ApiError('Unauthorized', 401));
+  it('shows the policy reason when setup rejects the password', async () => {
+    mocks.fetchSession.mockResolvedValueOnce(null);
+    mocks.getSetupStatus.mockResolvedValueOnce({
+      needsSetup: true,
+      setupCodeFile: '/f',
+    });
+    mocks.completeSetup.mockRejectedValueOnce(
+      new ApiError('Use at least 12 characters.', 400, 'password_rejected'),
+    );
     renderGate();
 
-    const input = await screen.findByLabelText('auth.tokenLabel');
-    fireEvent.change(input, { target: { value: 'bad-token' } });
-    fireEvent.click(screen.getByRole('button', { name: 'auth.connect' }));
+    await screen.findByTestId('setup-title');
+    type('setup-code', 'code');
+    type('new-password', 'short');
+    type('confirm-password', 'short');
+    fireEvent.click(screen.getByTestId('setup-submit'));
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('auth.invalidToken');
-    expect(mockClearRuntimeAPIToken).toHaveBeenCalled();
-    expect(screen.queryByText('protected content')).not.toBeInTheDocument();
+    expect(await screen.findByTestId('setup-error')).toHaveTextContent(
+      'Use at least 12 characters.',
+    );
   });
 
-  it('reports a connection failure without discarding the candidate token', async () => {
-    mockValidate
-      .mockRejectedValueOnce(new ApiError('Unauthorized', 401))
-      .mockRejectedValueOnce(new TypeError('Failed to fetch'));
+  it('offers recovery once a token is outstanding, then returns to sign-in', async () => {
+    mocks.fetchSession.mockResolvedValueOnce(null);
+    mocks.getSetupStatus.mockResolvedValueOnce({ needsSetup: false });
+    mocks.getRecoveryStatus.mockResolvedValueOnce({
+      active: true,
+      tokenFile: '/data/auth-recovery/recovery-token',
+    });
+    mocks.completeRecovery.mockResolvedValueOnce(undefined);
     renderGate();
 
-    const input = await screen.findByLabelText('auth.tokenLabel');
-    fireEvent.change(input, { target: { value: 'valid-token' } });
-    fireEvent.click(screen.getByRole('button', { name: 'auth.connect' }));
+    fireEvent.click(await screen.findByTestId('forgot-password'));
+    expect(await screen.findByTestId('recovery-title')).toBeVisible();
+    type('recovery-token', 'tok');
+    type('new-password', PASSWORD);
+    type('confirm-password', PASSWORD);
+    fireEvent.click(screen.getByTestId('recovery-submit'));
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('auth.connectionFailed');
-    expect(mockClearRuntimeAPIToken).not.toHaveBeenCalled();
-    expect(input).toHaveValue('valid-token');
+    expect(await screen.findByTestId('login-notice')).toHaveTextContent('auth.recovery.done');
+    expect(mocks.completeRecovery).toHaveBeenCalledWith('tok', PASSWORD);
   });
 
-  it('returns to the connect prompt, with no error, when the operator disconnects', async () => {
-    mockValidate.mockResolvedValueOnce(undefined);
+  it('tells the operator how to ask for recovery when none is outstanding', async () => {
+    mocks.fetchSession.mockResolvedValueOnce(null);
+    mocks.getSetupStatus.mockResolvedValueOnce({ needsSetup: false });
     renderGate();
-    expect(await screen.findByText('protected content')).toBeVisible();
+
+    expect(await screen.findByTestId('recovery-how-to')).toHaveTextContent(
+      '/data/auth-recovery/recover',
+    );
+    expect(screen.queryByTestId('forgot-password')).toBeNull();
+  });
+
+  it('returns to sign-in when the session ends while the app is open', async () => {
+    mocks.fetchSession.mockResolvedValueOnce({ scope: 'admin' });
+    mocks.getSetupStatus.mockResolvedValue({ needsSetup: false });
+    renderGate();
+    await screen.findByText('protected content');
 
     act(() => {
-      window.dispatchEvent(new Event('niac:disconnect'));
+      window.dispatchEvent(new Event('niac:authentication-required'));
     });
 
-    expect(await screen.findByLabelText('auth.tokenLabel')).toBeVisible();
-    expect(screen.queryByText('protected content')).not.toBeInTheDocument();
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(await screen.findByTestId('login-notice')).toHaveTextContent('auth.sessionExpired');
+    expect(mocks.resetSession).toHaveBeenCalled();
+    expect(screen.queryByText('protected content')).toBeNull();
+  });
+
+  it('returns to sign-in without a notice after signing out', async () => {
+    mocks.fetchSession.mockResolvedValueOnce({ scope: 'admin' });
+    mocks.getSetupStatus.mockResolvedValue({ needsSetup: false });
+    renderGate();
+    await screen.findByText('protected content');
+
+    act(() => {
+      window.dispatchEvent(new CustomEvent('niac:disconnect', { detail: { confirmed: true } }));
+    });
+
+    await screen.findByTestId('login-title');
+    expect(screen.queryByTestId('login-notice')).toBeNull();
+  });
+
+  it('warns when the server could not confirm the sign-out', async () => {
+    mocks.fetchSession.mockResolvedValueOnce({ scope: 'admin' });
+    mocks.getSetupStatus.mockResolvedValue({ needsSetup: false });
+    renderGate();
+    await screen.findByText('protected content');
+
+    act(() => {
+      window.dispatchEvent(new CustomEvent('niac:disconnect', { detail: { confirmed: false } }));
+    });
+
+    expect(await screen.findByTestId('login-notice')).toHaveTextContent('auth.signOutUnconfirmed');
+  });
+
+  it('reports an unreachable daemon instead of a sign-in form', async () => {
+    mocks.fetchSession.mockRejectedValueOnce(new TypeError('offline'));
+    renderGate();
+    await waitFor(() => expect(screen.getByTestId('auth-unreachable')).toBeVisible());
   });
 });

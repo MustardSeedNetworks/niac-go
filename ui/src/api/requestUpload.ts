@@ -5,6 +5,7 @@ import {
   invalidatePendingReads,
   notifyIfAuthenticationFailed,
   parseApiError,
+  refreshSession,
   toCamelCase,
 } from './requestCore';
 
@@ -30,6 +31,18 @@ export function requestJsonWithProgress<T>(
   payload: unknown,
   onProgress: (percent: number) => void,
   signal?: AbortSignal,
+): Promise<T> {
+  return upload<T>(path, payload, onProgress, signal, false);
+}
+
+// An upload refused 401 because the access cookie expired mid-session is sent
+// once more after a refresh; the progress bar restarts with it.
+function upload<T>(
+  path: string,
+  payload: unknown,
+  onProgress: (percent: number) => void,
+  signal: AbortSignal | undefined,
+  refreshed: boolean,
 ): Promise<T> {
   return new Promise<T>((resolve, reject) => {
     if (signal?.aborted) {
@@ -70,8 +83,20 @@ export function requestJsonWithProgress<T>(
             }
             return;
           }
+          const failure = parseApiError(xhr.responseText, xhr.status, xhr.statusText);
+          if (xhr.status === 401 && !refreshed) {
+            void refreshSession().then((ok) => {
+              if (ok) {
+                upload<T>(path, payload, onProgress, signal, true).then(resolve, reject);
+                return;
+              }
+              notifyIfAuthenticationFailed(401);
+              reject(failure);
+            });
+            return;
+          }
           notifyIfAuthenticationFailed(xhr.status);
-          reject(parseApiError(xhr.responseText, xhr.status, xhr.statusText));
+          reject(failure);
         };
 
         xhr.onerror = () => {

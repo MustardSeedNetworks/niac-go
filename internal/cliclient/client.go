@@ -33,9 +33,9 @@ var (
 	// ErrDaemonUnreachable reports that no daemon answered. It carries the
 	// address tried, because the usual cause is a daemon on another port.
 	ErrDaemonUnreachable = errors.New("no NIAC daemon is answering")
-	// ErrUnauthorized reports that the daemon wanted a token this client did
-	// not present.
-	ErrUnauthorized = errors.New("the daemon requires an API token")
+	// ErrUnauthorized reports that the daemon refused the credential this client
+	// presented, or that it presented none.
+	ErrUnauthorized = errors.New("the daemon refused the request's credentials")
 	// ErrForbidden reports that the supplied token cannot mutate daemon state.
 	ErrForbidden = errors.New("the daemon token lacks read-write scope")
 	// ErrRequestFailed reports a non-2xx answer that is not an auth failure.
@@ -46,9 +46,9 @@ var (
 type Config struct {
 	// BaseURL defaults to DefaultBaseURL, overridden by NIAC_API_URL.
 	BaseURL string
-	// Token authenticates against a daemon bound to a non-loopback address.
-	// Empty is correct for the default loopback bind. NIAC_API_TOKEN is read
-	// when this is empty.
+	// Token authenticates the request: an API token, or the local credential
+	// a daemon on this host publishes (cmd/niac reads it). NIAC_API_TOKEN is
+	// read when this is empty.
 	Token string
 	// CertPath is the daemon's self-signed certificate, trusted as a root so
 	// the connection is verified rather than waved through. Empty means the
@@ -171,7 +171,8 @@ func (c *Client) open(ctx context.Context, path string) (io.ReadCloser, error) {
 	if resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden {
 		_ = resp.Body.Close()
 
-		return nil, fmt.Errorf("%w: set NIAC_API_TOKEN", ErrUnauthorized)
+		return nil, fmt.Errorf("%w: run as the daemon's account or root to use its local credential, "+
+			"or set NIAC_API_TOKEN", ErrUnauthorized)
 	}
 	if resp.StatusCode < http.StatusOK || resp.StatusCode >= http.StatusMultipleChoices {
 		_ = resp.Body.Close()

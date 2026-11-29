@@ -71,6 +71,103 @@ plist's `ProgramArguments` works too, but it is lost when the plist is replaced
 and is not shown by `niac attachment-policy list`; prefer the file. See
 "Approving an interface" in [ATTACHMENTS.md](ATTACHMENTS.md).
 
+## Signing in
+
+NIAC has no default password. Every request needs authentication, on any
+listen address: the web UI signs in with the one administrator account, and
+scripts use API tokens.
+
+### First start
+
+A new daemon has no account. It writes a one-time setup code to a file only
+its service account (and root or Administrators) can read, logs the path, and
+shows it on the setup page. Read the code on the host, open the web UI, and
+enter it with a username and password. A code works once and for 15 minutes; a
+new one is written when the setup page is next opened.
+
+The data directory is the parent of the content library, so it depends on
+the install:
+
+| Install | Data directory |
+| --- | --- |
+| Linux package or Docker image (service user `niac`) | `/var/lib/niac/.niac`, or `/var/lib/niac` once `/var/lib/niac/library` exists |
+| macOS package (launchd, `HOME=/usr/local/niac`) | `/usr/local/niac/.niac` |
+| Windows service | `%ProgramData%\NiAC` (read it from an elevated shell) |
+| `niac daemon` in a terminal | `~/.niac` |
+
+The setup code is `<data directory>/auth-setup/setup-code`; the setup page and
+the daemon log (`event=auth.setup.code_issued`) name the exact file. On a
+Linux package install:
+
+```bash
+sudo cat /var/lib/niac/.niac/auth-setup/setup-code
+```
+
+On a host nobody will open a browser on, stop the service and create the
+account with `niac setup` instead, as the account the daemon runs as:
+
+```bash
+sudo systemctl stop niac
+sudo -u niac niac setup --data-dir /var/lib/niac/.niac --generate-password   # prints the password once
+sudo systemctl start niac
+```
+
+`--data-dir` must be the daemon's data directory from the table above. The
+setup page is the way to claim the Windows service: `niac setup` creates files
+owned by the account that ran it, which the service, running as SYSTEM,
+refuses to trust.
+
+`--password-stdin` reads the password from standard input for provisioning
+scripts. Passwords need at least 12 characters and must not be easy to guess.
+NIAC never sends them to an online breach service.
+
+### Sessions and lockout
+
+A sign-in sets HttpOnly, Secure, SameSite=Strict cookies. The browser refreshes
+the 15-minute access cookie on its own; a session lasts at most 12 hours, and a
+daemon restart ends every session. Five wrong passwords lock sign-in for 15
+minutes, and the per-address rate limit applies on top.
+
+### Forgotten password
+
+Recovery needs the host. Create the trigger file in the recovery directory,
+then reload the sign-in page:
+
+```bash
+sudo -u niac touch /var/lib/niac/.niac/auth-recovery/recover   # Linux package
+```
+
+The page then offers "Forgot password?" and names the token file
+(`auth-recovery/recovery-token`, valid for 15 minutes). Recovery sets the new
+password, removes any second factors and ends every browser session. API
+tokens are not affected.
+
+### API tokens and the local CLI
+
+API tokens (`NIAC_API_TOKEN`, `--api-token` or `--token-file`, with their
+read-only, read-write and admin scopes) are for automation and work as before.
+A configured token file that does not load (missing, malformed, or with
+permissions anyone else could change) stops the daemon at start, on any listen
+address, rather than running without the tokens.
+`niac status`, `niac simulation` and the other commands that talk to a running
+daemon use `NIAC_API_TOKEN` when it is set, and otherwise, for a daemon on
+this host only, the credential the daemon writes to `<data dir>/cli/token` at
+every start. Reading that file needs the daemon's account or root, so on a
+packaged install run them with `sudo` or `sudo -u niac`. The credential is never
+sent to a daemon on another host.
+
+A request that reaches the daemon on a loopback address is refused unless its
+`Host` header is `localhost`, `127.0.0.1`, `[::1]` or that address, on the port
+it reached, so a web page cannot drive the daemon through DNS rebinding.
+
+### Upgrading from a release without sign-in
+
+Earlier releases let any request on a loopback daemon act as admin without a
+token, and honoured `NIAC_AUTH_DISABLED`. Both are gone. After upgrading, open
+the web UI and complete setup (or run `niac setup`). Scripts that called the
+API on loopback without a token must now send `NIAC_API_TOKEN` or the local
+CLI credential. Existing API tokens and token files keep working unchanged.
+
 ## Daemon Simulation Recovery
 
 Daemon mode records the active simulation launch intent in
@@ -167,14 +264,8 @@ a rule left by an earlier install when it is.
 Never put the API token in a machine-level `NIAC_API_TOKEN` variable: machine
 environment variables live under `HKLM` and every local user can read them.
 Keep tokens in a token file under `%ProgramData%\NiAC` and set only its path,
-`NIAC_API_TOKEN_FILE`, for the service. The service refuses a non-loopback bind
-without a token, and refuses `NIAC_AUTH_DISABLED=true` on a non-loopback bind.
-
-With no token the loopback service treats every local request as admin and
-rejects any request whose `Host` header is not `127.0.0.1`, `localhost`,
-`[::1]` or the bound address on the bound port, which stops a web page from
-driving it through DNS rebinding. This is a temporary mode that ends when human
-login lands (#3165); set a token to leave it.
+`NIAC_API_TOKEN_FILE`, for the service. The web UI signs in with the
+administrator account either way (see "Signing in" above).
 
 The service loads the token file only if SYSTEM or Administrators own it and
 every directory above it, no other account can write, delete or re-ACL it, and

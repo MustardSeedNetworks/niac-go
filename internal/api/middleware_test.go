@@ -223,30 +223,6 @@ func TestAuthMiddlewareWithInvalidToken(t *testing.T) {
 	}
 }
 
-func TestAuthMiddlewareNoTokenConfigured(t *testing.T) {
-	server := createTestServerForMiddleware(t)
-	// Wave 2: empty tokenstore.TokenStore is the canonical "auth disabled" shape.
-	server.SetTokens(nil)
-	server.rateLimiter = ratelimit.NewRateLimiter(100, 200)
-
-	handler := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		w.WriteHeader(http.StatusOK)
-	})
-
-	wrapped := auth.Middleware(server.authDeps(), handler)
-
-	req := httptest.NewRequest(http.MethodGet, "/api/v1/test", nil)
-	req.RemoteAddr = "192.168.1.1:1234"
-	rec := httptest.NewRecorder()
-
-	wrapped(rec, req)
-
-	// When no API token is configured, auth should be skipped
-	if rec.Code != http.StatusOK {
-		t.Errorf("request with no token configured: status = %d, want %d", rec.Code, http.StatusOK)
-	}
-}
-
 // TestAuthMiddleware_ReadOnlyTokenOnGet_200 asserts a read-only token
 // is sufficient for GET requests (Wave 2 scope enforcement).
 func TestAuthMiddleware_ReadOnlyTokenOnGet_200(t *testing.T) {
@@ -357,7 +333,10 @@ func TestAuthMiddleware_UnknownToken_401(t *testing.T) {
 // token) yields a read-write token via initialTokenStore. Operators
 // who set just NIAC_API_TOKEN must see no behaviour change.
 func TestAuthMiddleware_BackCompat_SingleNIACAPIToken(t *testing.T) {
-	store := initialTokenStore(ServerConfig{Token: "legacy-token"})
+	store, err := initialTokenStore(ServerConfig{Token: "legacy-token"})
+	if err != nil {
+		t.Fatal(err)
+	}
 	if store.Len() != 1 {
 		t.Fatalf("Wave 1 single-token seed: store size = %d, want 1", store.Len())
 	}
@@ -370,75 +349,38 @@ func TestAuthMiddleware_BackCompat_SingleNIACAPIToken(t *testing.T) {
 	}
 }
 
-// TestAuth_EmptyStore_LoopbackBypasses confirms the documented local-dev
-// path: an empty token store on a loopback (or unbound) listener lets
-// requests through without auth (#739).
-func TestAuth_EmptyStore_LoopbackBypasses(t *testing.T) {
-	server := createTestServerForMiddleware(t)
-	server.tokens = tokenstore.NewTokenStore(nil) // empty store
-	server.cfg.Addr = "127.0.0.1:8445"
-
-	called := false
-	wrapped := auth.Middleware(server.authDeps(), func(w http.ResponseWriter, _ *http.Request) {
-		called = true
-		w.WriteHeader(http.StatusOK)
-	})
-
-	req := httptest.NewRequest(http.MethodGet, "/api/v1/devices", nil)
-	rec := httptest.NewRecorder()
-	wrapped(rec, req)
-
-	if !called || rec.Code != http.StatusOK {
-		t.Errorf("loopback + empty store should bypass auth: called=%v code=%d", called, rec.Code)
+// TestAuth_NoTokenRefusesEveryBind pins the end of the tokenless mode: with
+// no session, no local credential and an empty token store, every request is
+// refused, on a loopback bind as on any other, and NIAC_AUTH_DISABLED (which
+// once granted admin) has no effect.
+func TestAuth_NoTokenRefusesEveryBind(t *testing.T) {
+	tests := []struct {
+		name, addr, disabled string
+	}{
+		{"loopback", "127.0.0.1:8445", ""},
+		{"unbound", "", ""},
+		{"non-loopback", "0.0.0.0:8445", ""},
+		{"loopback with NIAC_AUTH_DISABLED", "127.0.0.1:8445", "true"},
+		{"non-loopback with NIAC_AUTH_DISABLED", "0.0.0.0:8445", "true"},
 	}
-}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Setenv("NIAC_AUTH_DISABLED", tt.disabled)
+			server := createTestServerForMiddleware(t)
+			server.tokens = tokenstore.NewTokenStore(nil)
+			server.cfg.Addr = tt.addr
 
-// TestAuth_EmptyStore_NonLoopbackFailsClosed is the #739 regression test:
-// an empty token store on a NON-loopback listener, without an explicit
-// opt-out, must fail closed (401) instead of silently bypassing auth —
-// even though the startup gate should have prevented this bind.
-func TestAuth_EmptyStore_NonLoopbackFailsClosed(t *testing.T) {
-	server := createTestServerForMiddleware(t)
-	server.tokens = tokenstore.NewTokenStore(nil) // empty store
-	server.cfg.Addr = "0.0.0.0:8445"              // non-loopback
+			called := false
+			wrapped := auth.Middleware(server.authDeps(), func(w http.ResponseWriter, _ *http.Request) {
+				called = true
+				w.WriteHeader(http.StatusOK)
+			})
+			rec := httptest.NewRecorder()
+			wrapped(rec, httptest.NewRequest(http.MethodGet, "/api/v1/devices", nil))
 
-	called := false
-	wrapped := auth.Middleware(server.authDeps(), func(w http.ResponseWriter, _ *http.Request) {
-		called = true
-		w.WriteHeader(http.StatusOK)
-	})
-
-	req := httptest.NewRequest(http.MethodGet, "/api/v1/devices", nil)
-	rec := httptest.NewRecorder()
-	wrapped(rec, req)
-
-	if called {
-		t.Error("non-loopback + empty store must NOT reach the handler (silent auth bypass)")
-	}
-	if rec.Code != http.StatusUnauthorized {
-		t.Errorf("expected 401 for non-loopback unauth bind, got %d", rec.Code)
-	}
-}
-
-// TestAuth_EmptyStore_NonLoopbackIgnoresAuthDisabled pins that
-// NIAC_AUTH_DISABLED=true no longer opens a non-loopback listener: the
-// middleware fails closed whatever the variable says.
-func TestAuth_EmptyStore_NonLoopbackIgnoresAuthDisabled(t *testing.T) {
-	t.Setenv("NIAC_AUTH_DISABLED", "true")
-	server := createTestServerForMiddleware(t)
-	server.tokens = tokenstore.NewTokenStore(nil)
-	server.cfg.Addr = "0.0.0.0:8445"
-
-	called := false
-	wrapped := auth.Middleware(server.authDeps(), func(w http.ResponseWriter, _ *http.Request) {
-		called = true
-		w.WriteHeader(http.StatusOK)
-	})
-
-	rec := httptest.NewRecorder()
-	wrapped(rec, httptest.NewRequest(http.MethodGet, "/api/v1/devices", nil))
-
-	if called || rec.Code != http.StatusUnauthorized {
-		t.Errorf("NIAC_AUTH_DISABLED must not bypass off-loopback: called=%v code=%d", called, rec.Code)
+			if called || rec.Code != http.StatusUnauthorized {
+				t.Errorf("called=%v code=%d; want the handler unreached and 401", called, rec.Code)
+			}
+		})
 	}
 }

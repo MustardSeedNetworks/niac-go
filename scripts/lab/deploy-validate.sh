@@ -45,8 +45,10 @@
 #               --version then names the version it is expected to report
 #
 # Requires: ssh access with passwordless sudo on the host, and `gh` locally
-# unless --package is given. A daemon bound off loopback refuses API calls
-# without a token: export NIAC_API_TOKEN (read-write scope) before running.
+# unless --package is given. API calls use NIAC_API_TOKEN when it is exported,
+# and otherwise the local credential the daemon publishes on the host
+# (<data dir>/cli/token, read with sudo; the packaged data directory is
+# /var/lib/niac/.niac, or /var/lib/niac once /var/lib/niac/library exists).
 set -euo pipefail
 
 PORT=8445
@@ -92,16 +94,18 @@ API_URL=""
 
 # Run a command on the host with NIAC_API_URL and NIAC_API_TOKEN set, for the
 # CLI and api_get. The token travels on ssh's stdin, never in a command line
-# the host's ps can read.
+# the host's ps can read; without one, the daemon's local credential is read
+# on the host.
 on_host_api() {
 	printf '%s\n' "${NIAC_API_TOKEN:-}" |
-		on_host "read -r NIAC_API_TOKEN; export NIAC_API_TOKEN NIAC_API_URL='$API_URL'; $1"
+		on_host "read -r NIAC_API_TOKEN; [ -n \"\$NIAC_API_TOKEN\" ] ||
+			{ d=/var/lib/niac; [ -d \$d/library ] || d=\$d/.niac; NIAC_API_TOKEN=\$(sudo cat \$d/cli/token 2>/dev/null); }; export NIAC_API_TOKEN NIAC_API_URL='$API_URL'; $1"
 }
 
 # curl reads the header from stdin (-H @-), so the token stays out of argv here
-# too; with no token the header list is empty, as loopback expects.
+# too.
 api_get() {
-	on_host_api "if [ -n \"\$NIAC_API_TOKEN\" ]; then printf 'Authorization: Bearer %s\\n' \"\$NIAC_API_TOKEN\"; fi |
+	on_host_api "printf 'Authorization: Bearer %s\\n' \"\$NIAC_API_TOKEN\" |
 		curl -sk --max-time 10 -H @- '${API_URL}$1'"
 }
 

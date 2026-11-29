@@ -1,6 +1,6 @@
 import { waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { clearRuntimeAPIToken, deduplicatedGet, request } from './requestCore';
+import { deduplicatedGet, request, resetSession } from './requestCore';
 
 const mockFetch = vi.fn<typeof fetch>();
 
@@ -14,7 +14,7 @@ function deferredResponse() {
 
 describe('read-after-write request isolation', () => {
   beforeEach(() => {
-    clearRuntimeAPIToken();
+    resetSession();
     mockFetch.mockReset();
     vi.stubGlobal('fetch', mockFetch);
   });

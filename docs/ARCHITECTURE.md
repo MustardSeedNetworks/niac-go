@@ -107,8 +107,9 @@ binary as the backend.
 - Authentication surfaces are rate-limited.
 - Whole-configuration replacement and other destructive operations require
   admin authorization.
-- Bearer credentials remain in browser memory and are never placed in URLs or
-  persistent browser storage.
+- The browser session lives in HttpOnly, Secure, SameSite=Strict cookies
+  (foundation `pkg/session`); no credential is placed in URLs or browser
+  storage. API tokens are for automation.
 - Managed file operations are root-contained and reject traversal or symlink
   escape.
 - CORS wildcard origins cannot be combined with credentials.

@@ -107,10 +107,12 @@ simulated forwarding path and is part of routed-lab acceptance.
 
 ## How is the API authenticated?
 
-Loopback-only development can run without a token. A non-loopback listener
-requires a bearer token or scoped token file. Mutating browser requests also
-require a per-session CSRF token. Destructive whole-configuration operations
-require admin authorization.
+Every request needs authentication. The web UI signs in with the
+administrator account, created at first start with a one-time setup code (or
+`niac setup`). Scripts use a bearer token or scoped token file. Mutating
+browser requests also require a per-session CSRF token. Destructive
+whole-configuration operations require admin authorization. See "Signing in"
+in [Deployment](DEPLOYMENT.md).
 
 See [REST API](REST_API.md) and [API Reference](API_REFERENCE.md).
 
