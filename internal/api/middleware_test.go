@@ -333,7 +333,10 @@ func TestAuthMiddleware_UnknownToken_401(t *testing.T) {
 // token) yields a read-write token via initialTokenStore. Operators
 // who set just NIAC_API_TOKEN must see no behaviour change.
 func TestAuthMiddleware_BackCompat_SingleNIACAPIToken(t *testing.T) {
-	store := initialTokenStore(ServerConfig{Token: "legacy-token"})
+	store, err := initialTokenStore(ServerConfig{Token: "legacy-token"})
+	if err != nil {
+		t.Fatal(err)
+	}
 	if store.Len() != 1 {
 		t.Fatalf("Wave 1 single-token seed: store size = %d, want 1", store.Len())
 	}

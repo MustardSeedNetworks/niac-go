@@ -483,6 +483,9 @@ type Server struct {
 	// Server.SetTokens (called from the SIGHUP handler in
 	// cmd/niac/cmd_daemon.go).
 	tokens *tokenstore.TokenStore
+	// tokenFileErr is why ServerConfig.TokenFile did not load; Start refuses
+	// to serve with it set.
+	tokenFileErr error
 	// account is the human login: the administrator, setup, recovery and
 	// browser sessions. Opened by Start; nil before it.
 	account *account.Account
@@ -528,10 +531,10 @@ func NewServer(cfg ServerConfig) *Server {
 		fileLimiter:   ratelimit.NewRateLimiter(FileRateLimit, FileBurst),
 		authLimiter:   ratelimit.NewRateLimiter(AuthRateLimit, AuthBurst),
 		library:       lib,
-		tokens:        initialTokenStore(cfg),
 		pcapCache:     capture.NewCache(),
 		simulations:   make(map[string]simulationAPIState),
 	}
+	srv.tokens, srv.tokenFileErr = initialTokenStore(cfg)
 	return srv
 }
 
@@ -559,42 +562,34 @@ func bootstrapLibraryContent(lib *library.Library) {
 }
 
 // initialTokenStore seeds the bearer-token store at construction time.
-// Precedence (matches the Wave 2 task brief and the daemon flag help):
-//  1. cfg.TokenFile non-empty: load the JSON file. On any load error we
-//     log loudly and fall through to a single-token / unauth store —
-//     we never start the server with a partially-applied token set.
-//  2. cfg.Token non-empty: treat as a single read-write token
-//     (Wave 1 back-compat).
+// Precedence (matches the daemon flag help):
+//  1. cfg.TokenFile non-empty: load the JSON file. A file that does not load
+//     is an error Start returns: an operator who configured tokens never gets
+//     a daemon running without them, on any bind.
+//  2. cfg.Token non-empty: a single read-write token.
 //  3. Neither: empty store. Browser sessions and the local CLI credential
 //     still authenticate; no request is let through without one.
 //
 // If both are set we honour the file and log INFO so the operator
 // knows NIAC_API_TOKEN was ignored.
-func initialTokenStore(cfg ServerConfig) *tokenstore.TokenStore {
+func initialTokenStore(cfg ServerConfig) (*tokenstore.TokenStore, error) {
 	if cfg.TokenFile != "" {
 		tokens, err := tokenstore.LoadTokenFile(cfg.TokenFile)
 		if err != nil {
-			slog.Error(
-				"[API] Failed to load token file at startup, falling back to NIAC_API_TOKEN (if set)",
-				"path",
-				cfg.TokenFile,
-				"error",
-				err,
-			)
-		} else {
-			if cfg.Token != "" {
-				slog.Info("[API] Token file overrides NIAC_API_TOKEN; the env var value will be ignored",
-					"path", cfg.TokenFile, "tokenCount", len(tokens))
-			}
-			return tokenstore.NewTokenStore(tokens)
+			return tokenstore.NewTokenStore(nil), fmt.Errorf("load the API token file %s: %w", cfg.TokenFile, err)
 		}
+		if cfg.Token != "" {
+			slog.Info("[API] Token file overrides NIAC_API_TOKEN; the env var value will be ignored",
+				"path", cfg.TokenFile, "tokenCount", len(tokens))
+		}
+		return tokenstore.NewTokenStore(tokens), nil
 	}
 	if cfg.Token != "" {
 		return tokenstore.NewTokenStore(
 			[]tokenstore.ScopedToken{{Value: cfg.Token, Scope: tokenstore.ScopeReadWrite}},
-		)
+		), nil
 	}
-	return tokenstore.NewTokenStore(nil)
+	return tokenstore.NewTokenStore(nil), nil
 }
 
 // SetTokens atomically rotates the active bearer-token set. Used by
@@ -657,6 +652,9 @@ func (s *Server) BoundAddr() string {
 func (s *Server) Start() error {
 	if err := s.checkStartupPreconditions(); err != nil {
 		return err
+	}
+	if s.tokenFileErr != nil {
+		return s.tokenFileErr
 	}
 	if err := s.openAccount(); err != nil {
 		return err

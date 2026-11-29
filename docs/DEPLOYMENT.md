@@ -146,6 +146,9 @@ tokens are not affected.
 
 API tokens (`NIAC_API_TOKEN`, `--api-token` or `--token-file`, with their
 read-only, read-write and admin scopes) are for automation and work as before.
+A configured token file that does not load (missing, malformed, or with
+permissions anyone else could change) stops the daemon at start, on any listen
+address, rather than running without the tokens.
 `niac status`, `niac simulation` and the other commands that talk to a running
 daemon use `NIAC_API_TOKEN` when it is set, and otherwise, for a daemon on
 this host only, the credential the daemon writes to `<data dir>/cli/token` at

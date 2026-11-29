@@ -11,6 +11,7 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"path/filepath"
 	"runtime"
 	"strings"
 	"testing"
@@ -136,5 +137,28 @@ func TestWildcardDaemonGuardsItsLoopbackSide(t *testing.T) {
 	defer cancel()
 	if err = s.Shutdown(ctx); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// A configured token file that does not load stops the daemon on any bind;
+// it never starts without the tokens the operator asked for.
+func TestStartRefusesAnUnloadableTokenFile(t *testing.T) {
+	for _, addr := range []string{"127.0.0.1:0", "0.0.0.0:0"} {
+		t.Run(addr, func(t *testing.T) {
+			s := NewServer(ServerConfig{
+				Addr:      addr,
+				CertDir:   t.TempDir(),
+				DataDir:   t.TempDir(),
+				TokenFile: filepath.Join(t.TempDir(), "missing-tokens.json"),
+			})
+			s.SetDaemonController(&nilDaemonController{})
+			err := s.Start()
+			if err == nil || !strings.Contains(err.Error(), "API token file") {
+				t.Fatalf("Start = %v, want the token file error", err)
+			}
+			if s.BoundAddr() != "" {
+				t.Fatalf("a listener was bound at %s despite the error", s.BoundAddr())
+			}
+		})
 	}
 }
