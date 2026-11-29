@@ -145,10 +145,13 @@ const (
 	// WalkBurst is the burst allowance paired with WalkRateLimit.
 	WalkBurst = 20
 	// AuthRateLimit bounds the public login, setup, refresh and recovery
-	// routes per client, in front of the login guard's lockout.
-	AuthRateLimit = 2 // 2 requests per second
+	// routes per client. It is a flood guard, sized so that loading the
+	// sign-in page a few times in a row (each load asks for the setup and
+	// recovery status) is never refused; password guessing is bounded by the
+	// login guard's lockout behind it.
+	AuthRateLimit = 5 // 5 requests per second
 	// AuthBurst is the burst allowance paired with AuthRateLimit.
-	AuthBurst = 10
+	AuthBurst = 30
 
 	// ErrMsgRequestBodyTooLarge is the error message when HTTP request body is too large.
 	ErrMsgRequestBodyTooLarge = "http: request body too large"
