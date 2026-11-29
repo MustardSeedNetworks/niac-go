@@ -5,6 +5,23 @@ All notable changes to NIAC will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.133.0](https://github.com/MustardSeedNetworks/niac-go/compare/v0.132.0...v0.133.0) (2026-11-29)
+
+
+### ⚠ BREAKING CHANGES
+
+* **auth:** every request now needs a browser session, an API token or the local CLI credential. The loopback no-token admin mode and NIAC_AUTH_DISABLED are removed; after upgrading, complete first-run setup in the web UI (or run niac setup). Scripts that called the loopback API without a token must send NIAC_API_TOKEN or the local credential in <data dir>/cli/token. An API token file that does not load stops the daemon.
+
+### Features
+
+* **auth:** require sign-in everywhere and replace the browser token prompt ([#3186](https://github.com/MustardSeedNetworks/niac-go/issues/3186)) ([178046a](https://github.com/MustardSeedNetworks/niac-go/commit/178046ad1e1ab46450c092392566940b23b4ac24))
+
+
+### Miscellaneous
+
+* **deps:** update dependency i18next-cli to v1.93.2 ([#3189](https://github.com/MustardSeedNetworks/niac-go/issues/3189)) ([8104d1a](https://github.com/MustardSeedNetworks/niac-go/commit/8104d1a89c5cb1bbcb05d46088c226c8517c8505))
+* **deps:** update dependency lint-staged to v17.6.2 ([#3188](https://github.com/MustardSeedNetworks/niac-go/issues/3188)) ([a3c2751](https://github.com/MustardSeedNetworks/niac-go/commit/a3c27515c19867a9bea5f27b5bd80fad225b5846))
+
 ## [0.132.0](https://github.com/MustardSeedNetworks/niac-go/compare/v0.131.5...v0.132.0) (2026-11-29)
 
 
