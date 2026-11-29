@@ -3,7 +3,7 @@ module github.com/MustardSeedNetworks/niac-go
 go 1.27.4
 
 require (
-	github.com/MustardSeedNetworks/foundation v0.24.0
+	github.com/MustardSeedNetworks/foundation v0.27.0
 	github.com/fatih/color v1.19.0
 	github.com/go-playground/validator/v10 v10.30.5
 	github.com/gopacket/gopacket v1.7.4
@@ -68,5 +68,3 @@ tool (
 )
 
 ignore ./ui/node_modules
-
-replace github.com/MustardSeedNetworks/foundation => ../foundation-rec
