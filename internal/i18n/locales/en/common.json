@@ -32,48 +32,48 @@
     "title": "NIAC"
   },
   "auth": {
-    "checking": "Checking access...",
-    "connectionFailed": "NIAC could not be reached. Check the daemon and try again.",
-    "sessionExpired": "Your session has ended. Sign in again.",
-    "signOut": "Sign out",
-    "signOutUnconfirmed": "Sign-out could not be confirmed with NIAC. Close the browser to end the session, or sign in and sign out again.",
-    "username": "Username",
-    "password": "Password",
-    "confirmPassword": "Confirm password",
-    "passwordHint": "At least 12 characters. A passphrase of a few words works well.",
-    "passwordMismatch": "The passwords do not match.",
     "busy": "Too many attempts at once. Try again in a moment.",
+    "checking": "Checking access...",
+    "confirmPassword": "Confirm password",
+    "connectionFailed": "NIAC could not be reached. Check the daemon and try again.",
     "login": {
-      "title": "Sign in",
-      "subtitle": "Sign in with the NIAC administrator account.",
+      "forgotPassword": "Forgot password?",
+      "invalid": "Invalid username or password.",
       "submit": "Sign in",
       "submitting": "Signing in...",
-      "invalid": "Invalid username or password.",
-      "forgotPassword": "Forgot password?"
+      "subtitle": "Sign in with the NIAC administrator account.",
+      "title": "Sign in"
     },
+    "password": "Password",
+    "passwordHint": "At least 12 characters. A passphrase of a few words works well.",
+    "passwordMismatch": "The passwords do not match.",
+    "recovery": {
+      "back": "Back to sign in",
+      "done": "Password reset. Sign in with the new password.",
+      "howTo": "To reset a forgotten password, create the file {{file}} on the NIAC host, then reload this page.",
+      "submit": "Reset password",
+      "submitting": "Resetting...",
+      "subtitle": "Choose a new administrator password. Second factors and every open session are cleared.",
+      "title": "Reset password",
+      "tokenHint": "On the NIAC host, read the token from {{file}}.",
+      "tokenInvalid": "That recovery token does not match or has expired.",
+      "tokenLabel": "Recovery token"
+    },
+    "sessionExpired": "Your session has ended. Sign in again.",
     "setup": {
-      "title": "Set up NIAC",
-      "subtitle": "Create the administrator account. NIAC has no default password.",
-      "codeLabel": "Setup code",
+      "alreadySetUp": "NIAC is already set up. Sign in instead.",
       "codeHint": "On the NIAC host, read the one-time code from {{file}}. It works until {{time}}.",
+      "codeInvalid": "That setup code does not match or has expired. Read the file again.",
+      "codeLabel": "Setup code",
       "headlessHint": "No browser on the host? Run niac setup --generate-password there instead.",
       "submit": "Create account",
       "submitting": "Creating account...",
-      "codeInvalid": "That setup code does not match or has expired. Read the file again.",
-      "alreadySetUp": "NIAC is already set up. Sign in instead."
+      "subtitle": "Create the administrator account. NIAC has no default password.",
+      "title": "Set up NIAC"
     },
-    "recovery": {
-      "title": "Reset password",
-      "subtitle": "Choose a new administrator password. Second factors and every open session are cleared.",
-      "howTo": "To reset a forgotten password, create the file {{file}} on the NIAC host, then reload this page.",
-      "tokenLabel": "Recovery token",
-      "tokenHint": "On the NIAC host, read the token from {{file}}.",
-      "submit": "Reset password",
-      "submitting": "Resetting...",
-      "tokenInvalid": "That recovery token does not match or has expired.",
-      "done": "Password reset. Sign in with the new password.",
-      "back": "Back to sign in"
-    }
+    "signOut": "Sign out",
+    "signOutUnconfirmed": "Sign-out could not be confirmed with NIAC. Close the browser to end the session, or sign in and sign out again.",
+    "username": "Username"
   },
   "buttons": {
     "apply": "Apply",

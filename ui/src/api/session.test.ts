@@ -127,7 +127,7 @@ describe('cookie session', () => {
     mockFetch
       .mockResolvedValueOnce(json({ error: 'unauthorized' }, 401))
       .mockResolvedValueOnce(json({ error: 'unauthorized' }, 401));
-    const { fetchSession } = await import('./requestCore');
+    const { fetchSession } = await import('./session');
 
     await expect(fetchSession()).resolves.toBeNull();
     expect(authRequired).not.toHaveBeenCalled();
@@ -138,7 +138,7 @@ describe('cookie session', () => {
       .mockResolvedValueOnce(json({ error: 'unauthorized' }, 401))
       .mockResolvedValueOnce(json({ scope: 'admin' }))
       .mockResolvedValueOnce(json({ scope: 'admin', username: 'admin' }));
-    const { fetchSession } = await import('./requestCore');
+    const { fetchSession } = await import('./session');
 
     await expect(fetchSession()).resolves.toEqual({
       scope: 'admin',
@@ -150,7 +150,7 @@ describe('cookie session', () => {
     mockFetch
       .mockResolvedValueOnce(json({ token: 'csrf-1' }))
       .mockResolvedValueOnce(new Response(null, { status: 204 }));
-    const { signOut } = await import('./requestCore');
+    const { signOut } = await import('./session');
     await expect(signOut()).resolves.toBe(true);
 
     const [url, init] = mockFetch.mock.calls[1] as [string, RequestInit];
@@ -169,7 +169,7 @@ describe('cookie session', () => {
       .mockResolvedValueOnce(json({ scope: 'admin' })) // refresh
       .mockResolvedValueOnce(json({ token: 'csrf-2' }))
       .mockResolvedValueOnce(new Response(null, { status: 204 }));
-    const { signOut } = await import('./requestCore');
+    const { signOut } = await import('./session');
     await expect(signOut()).resolves.toBe(true);
 
     expect(urlOf(mockFetch.mock.calls[1])).toContain('/api/v1/auth/refresh');
@@ -184,7 +184,7 @@ describe('cookie session', () => {
       .mockResolvedValueOnce(json({ error: 'unauthorized' }, 401)) // CSRF token
       .mockResolvedValueOnce(json({ error: 'unauthorized' }, 401)) // refresh
       .mockResolvedValueOnce(new Response(null, { status: 204 })); // logout, no CSRF
-    const { signOut } = await import('./requestCore');
+    const { signOut } = await import('./session');
     await expect(signOut()).resolves.toBe(true);
 
     const [url, init] = mockFetch.mock.calls[2] as [string, RequestInit];
@@ -194,7 +194,7 @@ describe('cookie session', () => {
 
   it('reports an unconfirmed sign-out instead of pretending', async () => {
     mockFetch.mockRejectedValue(new TypeError('offline'));
-    const { signOut } = await import('./requestCore');
+    const { signOut } = await import('./session');
     await expect(signOut()).resolves.toBe(false);
     expect((disconnected.mock.calls.at(0)?.at(0) as CustomEvent | undefined)?.detail).toEqual({
       confirmed: false,
@@ -269,7 +269,8 @@ describe('refresh on the paths that do not go through request()', () => {
 
     await expect(request('/api/v1/alerts', { method: 'PUT' })).resolves.toEqual({ saved: true });
     expect(urlOf(mockFetch.mock.calls[1])).toContain('/api/v1/auth/refresh');
-    expect((mockFetch.mock.calls[3]?.[1]?.headers as Headers).get('X-Csrf-Token')).toBe('fresh');
+    const [, retried] = mockFetch.mock.calls[3] as [string, RequestInit];
+    expect((retried.headers as Headers).get('X-Csrf-Token')).toBe('fresh');
   });
 
   it.each(['requestText', 'requestBlob'] as const)(

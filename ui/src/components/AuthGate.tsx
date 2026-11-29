@@ -6,13 +6,8 @@ import {
   type RecoveryStatus,
   type SetupStatus,
 } from '../api/auth';
-import {
-  AUTH_DISCONNECT_EVENT,
-  AUTH_FAILURE_EVENT,
-  type DisconnectDetail,
-  fetchSession,
-  resetSession,
-} from '../api/requestCore';
+import { AUTH_DISCONNECT_EVENT, AUTH_FAILURE_EVENT, resetSession } from '../api/requestCore';
+import { type DisconnectDetail, fetchSession } from '../api/session';
 import { LoginForm, RecoveryForm, SetupForm } from './auth/AuthForms';
 
 interface AuthGateProps {

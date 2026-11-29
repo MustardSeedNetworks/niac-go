@@ -16,9 +16,10 @@ const mocks = vi.hoisted(() => ({
 vi.mock('../api/requestCore', () => ({
   AUTH_FAILURE_EVENT: 'niac:authentication-required',
   AUTH_DISCONNECT_EVENT: 'niac:disconnect',
-  fetchSession: mocks.fetchSession,
   resetSession: mocks.resetSession,
 }));
+
+vi.mock('../api/session', () => ({ fetchSession: mocks.fetchSession }));
 
 vi.mock('../api/auth', () => ({
   getSetupStatus: mocks.getSetupStatus,

@@ -2,7 +2,7 @@ import { Layers, Wrench } from 'lucide-react';
 import { memo, type ReactNode, type RefObject, Suspense, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Route, Routes, useLocation } from 'react-router';
-import { signOut } from './api/requestCore';
+import { signOut } from './api/session';
 import { AppPageHeader } from './components/AppPageHeader';
 import { ErrorBoundary, PageErrorBoundary } from './components/ErrorBoundary';
 import { HelpDrawer } from './components/HelpDrawer';

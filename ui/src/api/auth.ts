@@ -1,4 +1,5 @@
-import { buildUrl, parseApiError, resetSession, type SessionInfo } from './requestCore';
+import { buildUrl, parseApiError, resetSession } from './requestCore';
+import type { SessionInfo } from './session';
 
 /**
  * The public account endpoints: first-run setup, sign-in and password

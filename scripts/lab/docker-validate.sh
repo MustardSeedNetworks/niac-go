@@ -109,8 +109,10 @@ run_container() {
 # Authenticated with the local credential the daemon publishes in its volume;
 # the header goes through stdin so the token is not in curl's argv.
 api() {
-	{ docker exec "$CONTAINER" sh -c 'd=/var/lib/niac; [ -d $d/library ] || d=$d/.niac; cat $d/cli/token' 2>/dev/null |
-		sed 's/^/Authorization: Bearer /'; } |
+	local token
+	# Absent until the daemon has started; /__version needs none.
+	token="$(docker exec "$CONTAINER" sh -c 'd=/var/lib/niac; [ -d $d/library ] || d=$d/.niac; cat $d/cli/token' 2>/dev/null || true)"
+	printf 'Authorization: Bearer %s\n' "$token" |
 		curl -sk --max-time 10 -H @- "https://127.0.0.1:${PORT}$1"
 }
 
