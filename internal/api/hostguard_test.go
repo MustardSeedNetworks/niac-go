@@ -66,6 +66,7 @@ func TestStartTokenlessLoopbackRefusesForeignHost(t *testing.T) {
 	s := NewServer(ServerConfig{
 		Addr:                           "127.0.0.1:0",
 		CertDir:                        certDir,
+		DataDir:                        t.TempDir(),
 		SuppressUnauthenticatedWarning: true,
 	})
 	s.SetDaemonController(&nilDaemonController{})
