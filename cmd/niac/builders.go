@@ -29,6 +29,7 @@ func commandBuilders(info versionInfo) []func(*cobra.Command, *serviceOptions) {
 		addRestoreCommand,
 		addSanitizeCommand,
 		addServiceCommand,
+		func(root *cobra.Command, _ *serviceOptions) { addSetupCommand(root) },
 		addSimulationCommand,
 		addStatusCommand,
 		addSupportBundleCommand,

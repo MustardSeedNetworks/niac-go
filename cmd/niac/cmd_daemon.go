@@ -302,6 +302,7 @@ func runDaemon(options *daemonOptions, info versionInfo) error {
 		StoragePath:         options.storagePath,
 		StorageKeep:         options.storageKeep,
 		RecoveryPath:        daemon.DefaultRecoveryPath(),
+		DataDir:             daemon.DefaultDataDir(),
 		Version:             info.version,
 		Commit:              info.commit,
 		BuildTime:           info.date,

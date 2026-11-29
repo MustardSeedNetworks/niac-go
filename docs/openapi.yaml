@@ -264,6 +264,113 @@ paths:
             summary: Physical attachments the operator approved
             tags:
                 - Simulation
+    /api/v1/auth/login:
+        post:
+            description: |
+                Body `{username, password}`. Sets HttpOnly, Secure, SameSite=Strict session cookies; a session is admin scope. Every refusal is `invalid_credentials`. Five failures lock the account for 15 minutes.
+            operationId: postApiV1AuthLogin
+            responses:
+                "405":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Method not allowed; the Allow header lists the accepted set.
+                "413":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Request body larger than 1048576 bytes.
+                "429":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Rate limit exceeded for this route class.
+                "500":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Internal error.
+            security: []
+            summary: Sign in with username and password
+            tags:
+                - Authentication
+    /api/v1/auth/logout:
+        post:
+            description: Ends the session and clears its cookies.
+            operationId: postApiV1AuthLogout
+            responses:
+                "403":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Missing or invalid CSRF token.
+                "405":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Method not allowed; the Allow header lists the accepted set.
+                "413":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Request body larger than 1048576 bytes.
+                "429":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Rate limit exceeded for this route class.
+                "500":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Internal error.
+            security: []
+            summary: Sign out
+            tags:
+                - Authentication
+    /api/v1/auth/refresh:
+        post:
+            description: |
+                Redeems the refresh cookie once for new cookies. Replaying a rotated refresh token ends the session.
+            operationId: postApiV1AuthRefresh
+            responses:
+                "405":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Method not allowed; the Allow header lists the accepted set.
+                "413":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Request body larger than 1048576 bytes.
+                "429":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Rate limit exceeded for this route class.
+                "500":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Internal error.
+            security: []
+            summary: Rotate the session cookies
+            tags:
+                - Authentication
     /api/v1/auth/scope:
         get:
             operationId: getApiV1AuthScope
@@ -2440,6 +2547,68 @@ paths:
             summary: Upload a capture for analysis
             tags:
                 - Capture
+    /api/v1/recovery/complete:
+        post:
+            description: |
+                Body `{token, password}`. Replaces the password, clears any second factors and ends every browser session. API tokens are unaffected.
+            operationId: postApiV1RecoveryComplete
+            responses:
+                "405":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Method not allowed; the Allow header lists the accepted set.
+                "413":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Request body larger than 1048576 bytes.
+                "429":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Rate limit exceeded for this route class.
+                "500":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Internal error.
+            security: []
+            summary: Reset the password with a recovery token
+            tags:
+                - Authentication
+    /api/v1/recovery/status:
+        get:
+            description: |
+                Names the trigger file an operator creates on the host to request a recovery token, and the token file while one is outstanding.
+            operationId: getApiV1RecoveryStatus
+            responses:
+                "405":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Method not allowed; the Allow header lists the accepted set.
+                "429":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Rate limit exceeded for this route class.
+                "500":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Internal error.
+            security: []
+            summary: Whether a password-recovery token is outstanding
+            tags:
+                - Authentication
     /api/v1/replay:
         delete:
             operationId: deleteApiV1Replay
@@ -2933,6 +3102,68 @@ paths:
             summary: Update one session
             tags:
                 - Sessions
+    /api/v1/setup/complete:
+        post:
+            description: |
+                Body `{code, username, password}`. The setup code is checked first; the password must pass the fleet policy (12+ characters, not easily guessed). Sets the session cookies. Public, rate limited.
+            operationId: postApiV1SetupComplete
+            responses:
+                "405":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Method not allowed; the Allow header lists the accepted set.
+                "413":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Request body larger than 1048576 bytes.
+                "429":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Rate limit exceeded for this route class.
+                "500":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Internal error.
+            security: []
+            summary: Create the administrator account
+            tags:
+                - Authentication
+    /api/v1/setup/status:
+        get:
+            description: |
+                Before the administrator account exists, names the file on the daemon's host that holds the one-time setup code. Public, rate limited.
+            operationId: getApiV1SetupStatus
+            responses:
+                "405":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Method not allowed; the Allow header lists the accepted set.
+                "429":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Rate limit exceeded for this route class.
+                "500":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Internal error.
+            security: []
+            summary: Whether first-run setup is pending
+            tags:
+                - Authentication
     /api/v1/simulation:
         delete:
             operationId: deleteApiV1Simulation

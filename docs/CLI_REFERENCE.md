@@ -67,6 +67,7 @@ Complete command-line reference for NIAC-Go.
 - [`niac scenario list`](#niac-scenario-list) — list available scenarios and scenario packs
 - [`niac scenario show`](#niac-scenario-show) — show scenario contents
 - [`niac scenario use`](#niac-scenario-use) — copy scenario to a new file
+- [`niac setup`](#niac-setup) — create the administrator account without the web setup page
 - [`niac simulation`](#niac-simulation) — control scenarios through the running NIAC daemon
 - [`niac simulation forget`](#niac-simulation-forget) — forget a saved scenario that failed to restart
 - [`niac simulation preflight`](#niac-simulation-preflight) — validate a scenario through the daemon
@@ -1712,6 +1713,58 @@ niac scenario use resource-pressure alerts.yaml
 
 # Quick workflow
 niac scenario use basic-network config.yaml && niac validate config.yaml
+```
+
+### `niac setup`
+
+Create the administrator account without the web setup page.
+
+```text
+niac setup [flags]
+```
+
+```text
+Create the administrator account for the web UI from the command line.
+
+A new daemon has no account and no default password. It writes a one-time
+setup code to a file only its service account can read and asks for it on the
+setup page. This command is the headless alternative: run it on the daemon's
+host, as the account the daemon runs as, while the daemon is stopped.
+
+Exactly one password source is required:
+  --generate-password  generate a strong password and print it once
+  --password-stdin     read the password from the first line of standard input
+
+The password must pass the same policy as the setup page (at least 12
+characters, not easily guessed). It is never checked against an online breach
+list. Once an account exists this command refuses; reset a forgotten password
+with the recovery file described in docs/DEPLOYMENT.md.
+```
+
+Flags:
+
+```text
+      --data-dir niac daemon   NIAC data directory (default: the one niac daemon uses when run by this user)
+      --generate-password      Generate a strong password and print it once
+      --password-stdin         Read the password from the first line of standard input
+      --username string        Administrator username (default "admin")
+```
+
+Examples:
+
+```bash
+# Packaged Linux service (data in /var/lib/niac, runs as niac)
+sudo systemctl stop niac
+sudo -u niac niac setup --generate-password
+sudo systemctl start niac
+
+# macOS package (data in /usr/local/niac/.niac, runs as root)
+sudo launchctl unload /Library/LaunchDaemons/com.niac.plist
+sudo /usr/local/niac/niac setup --data-dir /usr/local/niac/.niac --generate-password
+sudo launchctl load -w /Library/LaunchDaemons/com.niac.plist
+
+# From a secret store, with a chosen username
+printf '%s\n' "$NIAC_ADMIN_PASSWORD" | niac setup --username ops --password-stdin
 ```
 
 ### `niac simulation`

@@ -69,6 +69,7 @@ func TestExpandPath_NoTilde(t *testing.T) {
 func TestNewDaemon_PathTraversal(t *testing.T) {
 	cfg := Config{
 		ListenAddr:  "127.0.0.1:0",
+		DataDir:     t.TempDir(),
 		StoragePath: "/tmp/../tmp/niac-test-path-traversal.db",
 		Version:     "test",
 	}
@@ -89,6 +90,7 @@ func TestNewDaemon_ValidStoragePath(t *testing.T) {
 
 	cfg := Config{
 		ListenAddr:  "127.0.0.1:0",
+		DataDir:     t.TempDir(),
 		StoragePath: storagePath,
 		Version:     "test",
 	}
@@ -112,6 +114,7 @@ func TestNewDaemon_ValidStoragePath(t *testing.T) {
 func TestNewDaemon_InvalidStoragePath(t *testing.T) {
 	cfg := Config{
 		ListenAddr:  "127.0.0.1:0",
+		DataDir:     t.TempDir(),
 		StoragePath: "/nonexistent/dir/that/should/fail/test.db",
 		Version:     "test",
 	}
@@ -126,6 +129,7 @@ func TestNewDaemon_InvalidStoragePath(t *testing.T) {
 func TestGetStatus_WithSimulation(t *testing.T) {
 	cfg := Config{
 		ListenAddr:  "127.0.0.1:0",
+		DataDir:     t.TempDir(),
 		StoragePath: "disabled",
 		Version:     "test",
 	}
@@ -177,6 +181,7 @@ func TestGetStatus_WithSimulation(t *testing.T) {
 func TestGetStatus_WithSimulationAndConfig(t *testing.T) {
 	cfg := Config{
 		ListenAddr:  "127.0.0.1:0",
+		DataDir:     t.TempDir(),
 		StoragePath: "disabled",
 		Version:     "test",
 	}
@@ -243,6 +248,7 @@ func TestStopSimulationLocked_NilFields(t *testing.T) {
 
 	cfg := Config{
 		ListenAddr:  "127.0.0.1:0",
+		DataDir:     t.TempDir(),
 		StoragePath: storagePath,
 		Version:     "test",
 		CertDir:     filepath.Join(tmpDir, "certs"),
@@ -295,6 +301,7 @@ func TestStopSimulationLocked_NilFields(t *testing.T) {
 func TestStartSimulation_NonExistentConfigPath(t *testing.T) {
 	cfg := Config{
 		ListenAddr:  "127.0.0.1:0",
+		DataDir:     t.TempDir(),
 		StoragePath: "disabled",
 		Version:     "test",
 		CertDir:     t.TempDir(),
@@ -335,6 +342,7 @@ func TestStartSimulation_NonExistentConfigPath(t *testing.T) {
 func TestStartSimulation_ConfigDataExceedsSize(t *testing.T) {
 	cfg := Config{
 		ListenAddr:  "127.0.0.1:0",
+		DataDir:     t.TempDir(),
 		StoragePath: "disabled",
 		Version:     "test",
 		CertDir:     t.TempDir(),
@@ -376,6 +384,7 @@ func TestStartSimulation_ConfigDataExceedsSize(t *testing.T) {
 func TestStartSimulation_MissingConfigAndPath(t *testing.T) {
 	cfg := Config{
 		ListenAddr:  "127.0.0.1:0",
+		DataDir:     t.TempDir(),
 		StoragePath: "disabled",
 		Version:     "test",
 		CertDir:     t.TempDir(),
@@ -416,6 +425,7 @@ func TestStartSimulation_MissingConfigAndPath(t *testing.T) {
 func TestStartSimulation_InvalidInterface(t *testing.T) {
 	cfg := Config{
 		ListenAddr:  "127.0.0.1:0",
+		DataDir:     t.TempDir(),
 		StoragePath: "disabled",
 		Version:     "test",
 		CertDir:     t.TempDir(),
@@ -456,6 +466,7 @@ func TestStartSimulation_InvalidInterface(t *testing.T) {
 func TestStartSimulation_InvalidConfigData(t *testing.T) {
 	cfg := Config{
 		ListenAddr:  "127.0.0.1:0",
+		DataDir:     t.TempDir(),
 		StoragePath: "disabled",
 		Version:     "test",
 		CertDir:     t.TempDir(),
@@ -492,6 +503,7 @@ func TestStartSimulation_InvalidConfigData(t *testing.T) {
 func TestShutdown_NoAPIServer(t *testing.T) {
 	cfg := Config{
 		ListenAddr:  "127.0.0.1:0",
+		DataDir:     t.TempDir(),
 		StoragePath: "disabled",
 		Version:     "test",
 	}
@@ -518,6 +530,7 @@ func TestShutdown_WithStorage(t *testing.T) {
 
 	cfg := Config{
 		ListenAddr:  "127.0.0.1:0",
+		DataDir:     t.TempDir(),
 		StoragePath: storagePath,
 		Version:     "test",
 		CertDir:     filepath.Join(tmpDir, "certs"),

@@ -23,6 +23,9 @@ import (
 // dev sessions out of admin controls they'd previously had access to.
 type AuthScopeResponse struct {
 	Scope string `json:"scope"`
+	// Username is the signed-in administrator for a browser session, empty
+	// for a bearer token.
+	Username string `json:"username,omitempty"`
 }
 
 // handleAuthScope reports the caller's resolved bearer-token scope so
@@ -33,9 +36,9 @@ type AuthScopeResponse struct {
 func (s *Server) handleAuthScope(w http.ResponseWriter, r *http.Request) {
 	scope, ok := auth.ScopeFromContext(r.Context())
 	if !ok {
-		s.writeJSON(w, AuthScopeResponse{Scope: tokenstore.ScopeReadOnly.String()})
+		s.writeJSON(w, AuthScopeResponse{Scope: tokenstore.ScopeReadOnly.String(), Username: ""})
 
 		return
 	}
-	s.writeJSON(w, AuthScopeResponse{Scope: scope.String()})
+	s.writeJSON(w, AuthScopeResponse{Scope: scope.String(), Username: auth.UserFromContext(r.Context())})
 }

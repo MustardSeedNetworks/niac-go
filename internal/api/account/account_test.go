@@ -1,0 +1,433 @@
+// SPDX-License-Identifier: BUSL-1.1
+
+package account_test
+
+import (
+	"errors"
+	"log/slog"
+	"os"
+	"path/filepath"
+	"runtime"
+	"strings"
+	"testing"
+
+	"github.com/MustardSeedNetworks/foundation/pkg/credstore"
+	"github.com/MustardSeedNetworks/foundation/pkg/csrf"
+	"github.com/MustardSeedNetworks/foundation/pkg/lockout"
+	"github.com/MustardSeedNetworks/foundation/pkg/password"
+	"github.com/MustardSeedNetworks/foundation/pkg/passwordpolicy"
+	"github.com/MustardSeedNetworks/foundation/pkg/recovery"
+	"github.com/MustardSeedNetworks/foundation/pkg/securedir"
+	"github.com/MustardSeedNetworks/foundation/pkg/setupcode"
+
+	"github.com/MustardSeedNetworks/niac-go/internal/api/account"
+)
+
+const (
+	goodPassword  = "correct horse battery staple 42"
+	otherPassword = "violet umbrella marching sideways 7"
+)
+
+func TestMain(m *testing.M) {
+	password.UseTestCost()
+	os.Exit(m.Run())
+}
+
+func trust(t *testing.T) securedir.Options {
+	t.Helper()
+	opts, err := credstore.ProcessTrust()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return opts
+}
+
+// dataDir is a private, canonical directory, as the daemon resolves it.
+func dataDir(t *testing.T) string {
+	t.Helper()
+	dir, err := securedir.Canonical(t.TempDir(), trust(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return dir
+}
+
+func open(t *testing.T, dir string) *account.Account {
+	t.Helper()
+	mgr := csrf.NewManager()
+	t.Cleanup(mgr.Stop)
+	a, err := account.Open(account.Config{
+		DataDir: dir,
+		Trust:   trust(t),
+		CSRF:    mgr,
+		Logger:  slog.New(slog.DiscardHandler),
+	})
+	if err != nil {
+		t.Fatalf("Open: %v", err)
+	}
+	return a
+}
+
+func readFile(t *testing.T, path string) string {
+	t.Helper()
+	b, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return strings.TrimSpace(string(b))
+}
+
+// claimed opens an account and completes setup as admin.
+func claimed(t *testing.T) (*account.Account, string) {
+	t.Helper()
+	dir := dataDir(t)
+	a := open(t, dir)
+	status, err := a.SetupStatus()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = a.Setup(
+		t.Context(),
+		"192.0.2.1",
+		readFile(t, status.CodeFile),
+		account.DefaultUsername,
+		goodPassword,
+	); err != nil {
+		t.Fatalf("Setup: %v", err)
+	}
+	return a, dir
+}
+
+func TestOpenUnclaimedIssuesPrivateSetupCode(t *testing.T) {
+	t.Parallel()
+	dir := dataDir(t)
+	status, err := open(t, dir).SetupStatus()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !status.NeedsSetup {
+		t.Fatal("NeedsSetup = false on an empty data directory")
+	}
+	if want := filepath.Join(account.DirsUnder(dir).Setup, setupcode.DefaultFileName); status.CodeFile != want {
+		t.Errorf("CodeFile = %q, want %q", status.CodeFile, want)
+	}
+	if runtime.GOOS != "windows" {
+		fi, statErr := os.Stat(status.CodeFile)
+		if statErr != nil || fi.Mode().Perm() != 0o600 {
+			t.Errorf("setup code file mode = %v, %v; want 0600", fi, statErr)
+		}
+	}
+}
+
+func TestSetup(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name     string
+		code     func(issued string) string
+		username string
+		password string
+		want     error
+	}{
+		{
+			"wrong code",
+			func(string) string { return "not-the-code" },
+			account.DefaultUsername,
+			goodPassword,
+			setupcode.ErrMismatch,
+		},
+		{
+			// The code is checked before the policy and the hash, so a caller
+			// without it learns nothing about the password and costs no hash.
+			"wrong code with a weak password",
+			func(string) string { return "not-the-code" },
+			account.DefaultUsername,
+			"short",
+			setupcode.ErrMismatch,
+		},
+		{
+			"weak password",
+			func(c string) string { return c },
+			account.DefaultUsername,
+			"short",
+			passwordpolicy.ErrTooShort,
+		},
+		{
+			"guessable password",
+			func(c string) string { return c },
+			account.DefaultUsername,
+			"passwordpassword",
+			passwordpolicy.ErrTooWeak,
+		},
+		{"empty username", func(c string) string { return c }, "", goodPassword, account.ErrUsername},
+		{"username with a space", func(c string) string { return c }, "ad min", goodPassword, account.ErrUsername},
+		{
+			"username too long",
+			func(c string) string { return c },
+			strings.Repeat("a", 65),
+			goodPassword,
+			account.ErrUsername,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			a := open(t, dataDir(t))
+			status, err := a.SetupStatus()
+			if err != nil {
+				t.Fatal(err)
+			}
+			code := readFile(t, status.CodeFile)
+			if _, err = a.Setup(t.Context(), "192.0.2.1", tt.code(code), tt.username, tt.password); !errors.Is(
+				err,
+				tt.want,
+			) {
+				t.Fatalf("Setup = %v, want %v", err, tt.want)
+			}
+			// A refused setup leaves the code valid for another try.
+			if _, err = a.Setup(t.Context(), "192.0.2.1", code, account.DefaultUsername, goodPassword); err != nil {
+				t.Fatalf("retry with the same code: %v", err)
+			}
+		})
+	}
+}
+
+func TestSetupOpensSessionAndSpendsCode(t *testing.T) {
+	t.Parallel()
+	dir := dataDir(t)
+	a := open(t, dir)
+	status, err := a.SetupStatus()
+	if err != nil {
+		t.Fatal(err)
+	}
+	code := readFile(t, status.CodeFile)
+	tokens, err := a.Setup(t.Context(), "192.0.2.1", code, "operator", goodPassword)
+	if err != nil {
+		t.Fatal(err)
+	}
+	claims, err := a.Sessions().Authenticate(tokens.Access)
+	if err != nil || claims.Username != "operator" {
+		t.Fatalf("Authenticate = %+v, %v", claims, err)
+	}
+	if _, err = a.Setup(t.Context(), "192.0.2.1", code, "operator", goodPassword); !errors.Is(
+		err,
+		setupcode.ErrNoCode,
+	) {
+		t.Fatalf("second Setup = %v, want ErrNoCode", err)
+	}
+	if status, err = a.SetupStatus(); err != nil || status.NeedsSetup {
+		t.Fatalf("SetupStatus after setup = %+v, %v", status, err)
+	}
+	if _, err = os.Stat(filepath.Join(account.DirsUnder(dir).Setup, setupcode.DefaultFileName)); !errors.Is(
+		err,
+		os.ErrNotExist,
+	) {
+		t.Errorf("setup code file survived setup: %v", err)
+	}
+}
+
+func TestAccountSurvivesRestart(t *testing.T) {
+	t.Parallel()
+	_, dir := claimed(t)
+	restarted := open(t, dir)
+	if status, err := restarted.SetupStatus(); err != nil || status.NeedsSetup {
+		t.Fatalf("SetupStatus after restart = %+v, %v", status, err)
+	}
+	if _, err := restarted.Login(t.Context(), "192.0.2.1", account.DefaultUsername, goodPassword); err != nil {
+		t.Fatalf("Login after restart: %v", err)
+	}
+}
+
+func TestLogin(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name     string
+		username string
+		password string
+		want     error
+	}{
+		{"correct", account.DefaultUsername, goodPassword, nil},
+		{"wrong password", account.DefaultUsername, otherPassword, lockout.ErrInvalidCredentials},
+		{"unknown user", "root", goodPassword, lockout.ErrInvalidCredentials},
+		{"empty password", account.DefaultUsername, "", lockout.ErrInvalidCredentials},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			a, _ := claimed(t)
+			tokens, err := a.Login(t.Context(), "192.0.2.1", tt.username, tt.password)
+			if !errors.Is(err, tt.want) {
+				t.Fatalf("Login = %v, want %v", err, tt.want)
+			}
+			if tt.want == nil {
+				if _, err = a.Sessions().Authenticate(tokens.Access); err != nil {
+					t.Fatalf("Authenticate: %v", err)
+				}
+			}
+		})
+	}
+}
+
+func TestLoginBeforeSetupIsRefused(t *testing.T) {
+	t.Parallel()
+	a := open(t, dataDir(t))
+	if _, err := a.Login(t.Context(), "192.0.2.1", account.DefaultUsername, goodPassword); !errors.Is(
+		err,
+		lockout.ErrInvalidCredentials,
+	) {
+		t.Fatalf("Login = %v, want ErrInvalidCredentials", err)
+	}
+}
+
+func TestRepeatedFailuresLockTheAccount(t *testing.T) {
+	t.Parallel()
+	a, _ := claimed(t)
+	for range 5 {
+		if _, err := a.Login(t.Context(), "192.0.2.1", account.DefaultUsername, otherPassword); err == nil {
+			t.Fatal("wrong password accepted")
+		}
+	}
+	if _, err := a.Login(t.Context(), "192.0.2.1", account.DefaultUsername, goodPassword); !errors.Is(
+		err,
+		lockout.ErrLocked,
+	) {
+		t.Fatalf("Login while locked = %v, want ErrLocked", err)
+	}
+}
+
+func TestRecovery(t *testing.T) {
+	t.Parallel()
+	a, dir := claimed(t)
+	before, err := a.Login(t.Context(), "192.0.2.1", account.DefaultUsername, goodPassword)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	status, err := a.RecoveryStatus()
+	if err != nil || status.Active {
+		t.Fatalf("RecoveryStatus without trigger = %+v, %v", status, err)
+	}
+	if want := filepath.Join(account.DirsUnder(dir).Recovery, recovery.TriggerName); status.TriggerFile != want {
+		t.Errorf("TriggerFile = %q, want %q", status.TriggerFile, want)
+	}
+	if err = os.WriteFile(status.TriggerFile, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if status, err = a.RecoveryStatus(); err != nil || !status.Active {
+		t.Fatalf("RecoveryStatus after trigger = %+v, %v", status, err)
+	}
+	// A later poll keeps offering the same token.
+	again, err := a.RecoveryStatus()
+	if err != nil || again != status {
+		t.Fatalf("second RecoveryStatus = %+v, %v; want %+v", again, err, status)
+	}
+	token := readFile(t, status.TokenFile)
+
+	// The token is checked before the policy and the hash.
+	if err = a.Recover(t.Context(), "192.0.2.1", "wrong", "short"); !errors.Is(err, recovery.ErrMismatch) {
+		t.Fatalf("Recover with a wrong token and a weak password = %v, want ErrMismatch", err)
+	}
+	if err = a.Recover(t.Context(), "192.0.2.1", "wrong", otherPassword); !errors.Is(err, recovery.ErrMismatch) {
+		t.Fatalf("Recover with a wrong token = %v", err)
+	}
+	if err = a.Recover(t.Context(), "192.0.2.1", token, "short"); !errors.Is(err, passwordpolicy.ErrTooShort) {
+		t.Fatalf("Recover with a weak password = %v", err)
+	}
+	if err = a.Recover(t.Context(), "192.0.2.1", token, otherPassword); err != nil {
+		t.Fatalf("Recover: %v", err)
+	}
+	if _, err = a.Sessions().Authenticate(before.Access); err == nil {
+		t.Error("a session from before recovery is still honoured")
+	}
+	if _, err = a.Login(t.Context(), "192.0.2.1", account.DefaultUsername, goodPassword); err == nil {
+		t.Error("the old password still works after recovery")
+	}
+	if _, err = a.Login(t.Context(), "192.0.2.1", account.DefaultUsername, otherPassword); err != nil {
+		t.Errorf("the new password is refused: %v", err)
+	}
+	if status, err = a.RecoveryStatus(); err != nil || status.Active {
+		t.Fatalf("RecoveryStatus after recovery = %+v, %v", status, err)
+	}
+}
+
+func TestRecoveryClearsSecondFactors(t *testing.T) {
+	t.Parallel()
+	a, dir := claimed(t)
+	store, err := credstore.Open(account.DirsUnder(dir).Store, credstore.Options{Trust: trust(t)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = store.Update(func(acc *credstore.Account) error {
+		acc.TOTPSecret = "JBSWY3DPEHPK3PXP"
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	status, err := a.RecoveryStatus()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = os.WriteFile(status.TriggerFile, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if status, err = a.RecoveryStatus(); err != nil {
+		t.Fatal(err)
+	}
+	if err = a.Recover(t.Context(), "192.0.2.1", readFile(t, status.TokenFile), otherPassword); err != nil {
+		t.Fatal(err)
+	}
+	reopened, err := credstore.Open(account.DirsUnder(dir).Store, credstore.Options{Trust: trust(t)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	acc, err := reopened.Account()
+	if err != nil || acc.TOTPSecret != "" || len(acc.Passkeys) != 0 {
+		t.Fatalf("after recovery: TOTP %q, %d passkeys, %v", acc.TOTPSecret, len(acc.Passkeys), err)
+	}
+}
+
+func TestRecoveryBeforeSetup(t *testing.T) {
+	t.Parallel()
+	a := open(t, dataDir(t))
+	status, err := a.RecoveryStatus()
+	if err != nil || status.Active {
+		t.Fatalf("RecoveryStatus = %+v, %v", status, err)
+	}
+	if err = a.Recover(t.Context(), "192.0.2.1", "anything", goodPassword); !errors.Is(err, account.ErrUnclaimed) {
+		t.Fatalf("Recover = %v, want ErrUnclaimed", err)
+	}
+}
+
+func TestClaimRefusesAClaimedStore(t *testing.T) {
+	t.Parallel()
+	_, dir := claimed(t)
+	store, err := credstore.Open(account.DirsUnder(dir).Store, credstore.Options{Trust: trust(t)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	hash, err := password.Hash(otherPassword)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = account.Claim(store, "intruder", hash); !errors.Is(err, account.ErrClaimed) {
+		t.Fatalf("Claim = %v, want ErrClaimed", err)
+	}
+}
+
+func TestOpenRefusesCorruptStore(t *testing.T) {
+	t.Parallel()
+	_, dir := claimed(t)
+	sealed, err := filepath.Glob(filepath.Join(account.DirsUnder(dir).Store, "*.sealed"))
+	if err != nil || len(sealed) != 1 {
+		t.Fatalf("sealed files = %v, %v", sealed, err)
+	}
+	if err = os.WriteFile(sealed[0], []byte("tampered"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	mgr := csrf.NewManager()
+	t.Cleanup(mgr.Stop)
+	if _, err = account.Open(account.Config{
+		DataDir: dir, Trust: trust(t), CSRF: mgr, Logger: slog.New(slog.DiscardHandler),
+	}); err == nil {
+		t.Fatal("Open accepted a corrupt store; it must refuse rather than offer setup")
+	}
+}

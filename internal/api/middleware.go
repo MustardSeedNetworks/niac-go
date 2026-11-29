@@ -3,6 +3,8 @@ package api
 import (
 	"net/http"
 
+	"github.com/MustardSeedNetworks/foundation/pkg/csrf"
+
 	"github.com/MustardSeedNetworks/niac-go/internal/api/auth"
 	"github.com/MustardSeedNetworks/niac-go/internal/api/tokenstore"
 )
@@ -20,7 +22,39 @@ func (s *Server) authDeps() auth.Deps {
 		ClientIP:        s.clientIP,
 		WriteErr:        simpleErr,
 		NonLoopback:     addrIsNonLoopback,
+		Session:         s.sessionUser,
 	}
+}
+
+// sessionUser authenticates a request's browser session. The account is nil
+// until Start opens it (and in handler tests that never start a listener).
+func (s *Server) sessionUser(r *http.Request) (string, bool) {
+	if s.account == nil {
+		return "", false
+	}
+	sessions := s.account.Sessions()
+	token, ok := sessions.AccessToken(r)
+	if !ok {
+		return "", false
+	}
+	claims, err := sessions.Authenticate(token)
+	if err != nil {
+		return "", false
+	}
+	return claims.Username, true
+}
+
+// csrfKey is the CSRF session key for every route and for the token endpoint:
+// sha256 of the session's access token (cookie first, then bearer), or of the
+// bearer alone. Every request has a key, so a mutating request without one is
+// still checked against the empty bearer's token rather than waved through.
+func (s *Server) csrfKey(r *http.Request) (string, bool) {
+	if s.account != nil {
+		if key, ok := s.account.Sessions().CSRFKey(r); ok {
+			return key, true
+		}
+	}
+	return csrf.SessionKeyFromRequest(r), true
 }
 
 // addSecurityHeaders adds security headers to all HTTP responses

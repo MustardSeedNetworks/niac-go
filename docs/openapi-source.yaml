@@ -74,6 +74,48 @@ preamble:
         description: Per-session CSRF token from GET /api/v1/csrf-token.
 
 operations:
+  GET /api/v1/setup/status:
+    summary: Whether first-run setup is pending
+    description: >
+      Before the administrator account exists, names the file on the daemon's
+      host that holds the one-time setup code. Public, rate limited.
+    tags: [Authentication]
+  POST /api/v1/setup/complete:
+    summary: Create the administrator account
+    description: >
+      Body `{code, username, password}`. The setup code is checked first; the
+      password must pass the fleet policy (12+ characters, not easily
+      guessed). Sets the session cookies. Public, rate limited.
+    tags: [Authentication]
+  POST /api/v1/auth/login:
+    summary: Sign in with username and password
+    description: >
+      Body `{username, password}`. Sets HttpOnly, Secure, SameSite=Strict
+      session cookies; a session is admin scope. Every refusal is
+      `invalid_credentials`. Five failures lock the account for 15 minutes.
+    tags: [Authentication]
+  POST /api/v1/auth/refresh:
+    summary: Rotate the session cookies
+    description: >
+      Redeems the refresh cookie once for new cookies. Replaying a rotated
+      refresh token ends the session.
+    tags: [Authentication]
+  POST /api/v1/auth/logout:
+    summary: Sign out
+    description: Ends the session and clears its cookies.
+    tags: [Authentication]
+  GET /api/v1/recovery/status:
+    summary: Whether a password-recovery token is outstanding
+    description: >
+      Names the trigger file an operator creates on the host to request a
+      recovery token, and the token file while one is outstanding.
+    tags: [Authentication]
+  POST /api/v1/recovery/complete:
+    summary: Reset the password with a recovery token
+    description: >
+      Body `{token, password}`. Replaces the password, clears any second
+      factors and ends every browser session. API tokens are unaffected.
+    tags: [Authentication]
   GET /api/v1/csrf-token:
     summary: Issue a CSRF token
     description: >

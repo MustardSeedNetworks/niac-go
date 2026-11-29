@@ -20,6 +20,10 @@ import (
 // rather than re-doing token lookup.
 type scopeContextKey struct{}
 
+// userContextKey carries the username of a browser session. Bearer tokens
+// name no user, so it is absent for them.
+type userContextKey struct{}
+
 // WithScope returns a context carrying scope, for the auth middleware to stash
 // the resolved token scope (and for tests to simulate it).
 func WithScope(ctx context.Context, scope tokenstore.TokenScope) context.Context {
@@ -33,4 +37,16 @@ func WithScope(ctx context.Context, scope tokenstore.TokenScope) context.Context
 func ScopeFromContext(ctx context.Context) (tokenstore.TokenScope, bool) {
 	v, ok := ctx.Value(scopeContextKey{}).(tokenstore.TokenScope)
 	return v, ok
+}
+
+// WithUser returns a context carrying the signed-in username.
+func WithUser(ctx context.Context, username string) context.Context {
+	return context.WithValue(ctx, userContextKey{}, username)
+}
+
+// UserFromContext returns the username stashed by Middleware for a browser
+// session, or "" for a bearer token.
+func UserFromContext(ctx context.Context) string {
+	v, _ := ctx.Value(userContextKey{}).(string)
+	return v
 }

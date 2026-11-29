@@ -44,6 +44,7 @@ import (
 	"github.com/MustardSeedNetworks/foundation/pkg/httpserver"
 	"github.com/MustardSeedNetworks/foundation/pkg/supervise"
 
+	"github.com/MustardSeedNetworks/niac-go/internal/api/account"
 	"github.com/MustardSeedNetworks/niac-go/internal/api/ratelimit"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/api/tokenstore"
@@ -141,7 +142,6 @@ const (
 	WalkRateLimit = 10 // 10 requests per second
 	// WalkBurst is the burst allowance paired with WalkRateLimit.
 	WalkBurst = 20
-
 	// ErrMsgRequestBodyTooLarge is the error message when HTTP request body is too large.
 	ErrMsgRequestBodyTooLarge = "http: request body too large"
 
@@ -339,6 +339,10 @@ type ServerConfig struct {
 	// TrustedProxies are the CIDRs whose forwarding headers Server.clientIP
 	// may believe (#2174). Empty leaves loopback as the only trusted hop.
 	TrustedProxies []netip.Prefix
+	// DataDir is NIAC's data directory (daemon.DefaultDataDir). The human
+	// login keeps its credential store, setup code and recovery token in
+	// private directories under it. Start refuses to run without it.
+	DataDir string
 }
 
 // SimulationRequest represents a request to start a simulation.
@@ -491,6 +495,7 @@ type Server struct {
 	writeLimiter  *ratelimit.RateLimiter
 	walkLimiter   *ratelimit.RateLimiter
 	fileLimiter   *ratelimit.RateLimiter
+	authLimiter   *ratelimit.RateLimiter
 	// workers supervises the long-lived background loops (startWorkers).
 	workers        *supervise.Group
 	library        *library.Library
@@ -501,6 +506,9 @@ type Server struct {
 	// Server.SetTokens (called from the SIGHUP handler in
 	// cmd/niac/cmd_daemon.go).
 	tokens *tokenstore.TokenStore
+	// account is the human login: the administrator, setup, recovery and
+	// browser sessions. Opened by Start; nil before it.
+	account *account.Account
 	// pcapCache holds recent PCAP analyses (capture leaf, ADR-0006). It
 	// replaces the former package-global cache so the store is owned by the
 	// Server and isolated per instance in tests.
@@ -537,6 +545,7 @@ func NewServer(cfg ServerConfig) *Server {
 		writeLimiter:  ratelimit.NewRateLimiter(WriteRateLimit, WriteBurst),
 		walkLimiter:   ratelimit.NewRateLimiter(WalkRateLimit, WalkBurst),
 		fileLimiter:   ratelimit.NewRateLimiter(FileRateLimit, FileBurst),
+		authLimiter:   ratelimit.NewRateLimiter(AuthRateLimit, AuthBurst),
 		library:       lib,
 		tokens:        initialTokenStore(cfg),
 		pcapCache:     capture.NewCache(),
@@ -680,6 +689,9 @@ func (s *Server) Start() error {
 		return err
 	}
 	if err := s.enforceNonLoopbackAuthGate(); err != nil {
+		return err
+	}
+	if err := s.openAccount(); err != nil {
 		return err
 	}
 	s.warnIfUnauthenticated()
