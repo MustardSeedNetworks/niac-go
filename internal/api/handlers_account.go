@@ -114,10 +114,18 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 			"clientIP", s.clientIP(r))
 		s.startSession(w, req.Username, tokens)
 	case errors.Is(err, lockout.ErrLocked):
-		authlog.Forbidden(r.Context(), s.logger, r, authlog.ReasonLocked, s.clientIP(r), req.Username)
+		authlog.Forbidden(
+			r.Context(),
+			s.logger,
+			r,
+			authlog.ReasonLocked,
+			s.clientIP(r),
+			s.loggableUsername(req.Username),
+		)
 		writeInvalidCredentials(w, r)
 	case errors.Is(err, lockout.ErrInvalidCredentials):
-		authlog.Forbidden(r.Context(), s.logger, r, authlog.ReasonCredentials, s.clientIP(r), req.Username)
+		authlog.Forbidden(r.Context(), s.logger, r, authlog.ReasonCredentials, s.clientIP(r),
+			s.loggableUsername(req.Username))
 		writeInvalidCredentials(w, r)
 	default:
 		s.accountFailure(w, r, err)
@@ -196,6 +204,15 @@ func (s *Server) handleRecoveryComplete(w http.ResponseWriter, r *http.Request) 
 func (s *Server) startSession(w http.ResponseWriter, username string, tokens session.Tokens) {
 	s.account.Sessions().SetCookies(w, tokens)
 	s.writeJSON(w, AuthScopeResponse{Scope: tokenstore.ScopeAdmin.String(), Username: username})
+}
+
+// loggableUsername is the submitted username when it names the account, and
+// empty otherwise: an unknown "username" is often a mistyped password.
+func (s *Server) loggableUsername(submitted string) string {
+	if s.account.IsUsername(submitted) {
+		return submitted
+	}
+	return ""
 }
 
 func writeInvalidCredentials(w http.ResponseWriter, r *http.Request) {

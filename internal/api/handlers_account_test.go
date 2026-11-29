@@ -3,7 +3,9 @@
 package api
 
 import (
+	"bytes"
 	"encoding/json"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -44,7 +46,11 @@ func newAccountHarness(t *testing.T) *accountHarness {
 	return &accountHarness{t: t, server: server, mux: server.apiHandler(), bearer: bearer}
 }
 
-func (h *accountHarness) do(method, path, body string, cookies []*http.Cookie, header map[string]string) *httptest.ResponseRecorder {
+func (h *accountHarness) do(
+	method, path, body string,
+	cookies []*http.Cookie,
+	header map[string]string,
+) *httptest.ResponseRecorder {
 	h.t.Helper()
 	req := httptest.NewRequest(method, path, strings.NewReader(body))
 	req.RemoteAddr = "192.0.2.10:40000"
@@ -120,7 +126,8 @@ func TestSetupStatusNamesTheCodeFile(t *testing.T) {
 	}
 	h.setUp()
 	rec = h.do(http.MethodGet, "/api/v1/setup/status", "", nil, nil)
-	if !strings.Contains(rec.Body.String(), `"needsSetup": false`) || strings.Contains(rec.Body.String(), "setupCodeFile") {
+	if !strings.Contains(rec.Body.String(), `"needsSetup": false`) ||
+		strings.Contains(rec.Body.String(), "setupCodeFile") {
 		t.Fatalf("status after setup = %s", rec.Body)
 	}
 }
@@ -170,8 +177,13 @@ func TestSetupSetsSecureSessionCookies(t *testing.T) {
 		!strings.Contains(rec.Body.String(), `"username": "admin"`) {
 		t.Fatalf("scope with session = %d %s", rec.Code, rec.Body)
 	}
-	if rec = h.do(http.MethodPost, "/api/v1/setup/complete",
-		`{"code":"x","username":"admin","password":"`+accountTestPassword+`"}`, nil, nil); rec.Code != http.StatusConflict {
+	if rec = h.do(
+		http.MethodPost,
+		"/api/v1/setup/complete",
+		`{"code":"x","username":"admin","password":"`+accountTestPassword+`"}`,
+		nil,
+		nil,
+	); rec.Code != http.StatusConflict {
 		t.Fatalf("second setup = %d %s, want 409", rec.Code, rec.Body)
 	}
 }
@@ -180,15 +192,33 @@ func TestLoginAndLogout(t *testing.T) {
 	h := newAccountHarness(t)
 	h.setUp()
 
-	rec := h.do(http.MethodPost, "/api/v1/auth/login", `{"username":"admin","password":"wrong password here"}`, nil, nil)
+	rec := h.do(
+		http.MethodPost,
+		"/api/v1/auth/login",
+		`{"username":"admin","password":"wrong password here"}`,
+		nil,
+		nil,
+	)
 	if rec.Code != http.StatusUnauthorized || !strings.Contains(rec.Body.String(), "invalid_credentials") {
 		t.Fatalf("bad login = %d %s", rec.Code, rec.Body)
 	}
-	rec = h.do(http.MethodPost, "/api/v1/auth/login", `{"username":"root","password":"`+accountTestPassword+`"}`, nil, nil)
+	rec = h.do(
+		http.MethodPost,
+		"/api/v1/auth/login",
+		`{"username":"root","password":"`+accountTestPassword+`"}`,
+		nil,
+		nil,
+	)
 	if rec.Code != http.StatusUnauthorized || !strings.Contains(rec.Body.String(), "invalid_credentials") {
 		t.Fatalf("unknown user = %d %s; must read exactly like a wrong password", rec.Code, rec.Body)
 	}
-	rec = h.do(http.MethodPost, "/api/v1/auth/login", `{"username":"admin","password":"`+accountTestPassword+`"}`, nil, nil)
+	rec = h.do(
+		http.MethodPost,
+		"/api/v1/auth/login",
+		`{"username":"admin","password":"`+accountTestPassword+`"}`,
+		nil,
+		nil,
+	)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("login = %d %s", rec.Code, rec.Body)
 	}
@@ -198,7 +228,13 @@ func TestLoginAndLogout(t *testing.T) {
 	if rec = h.do(http.MethodPost, "/api/v1/auth/logout", "", cookies, nil); rec.Code != http.StatusForbidden {
 		t.Fatalf("logout without CSRF = %d, want 403", rec.Code)
 	}
-	rec = h.do(http.MethodPost, "/api/v1/auth/logout", "", cookies, map[string]string{"X-Csrf-Token": h.csrfFor(cookies)})
+	rec = h.do(
+		http.MethodPost,
+		"/api/v1/auth/logout",
+		"",
+		cookies,
+		map[string]string{"X-Csrf-Token": h.csrfFor(cookies)},
+	)
 	if rec.Code != http.StatusNoContent {
 		t.Fatalf("logout = %d %s", rec.Code, rec.Body)
 	}
@@ -263,8 +299,15 @@ func TestRecoveryResetsPasswordEndsSessionsKeepsAPITokens(t *testing.T) {
 		`{"token":"wrong","password":"short"}`, nil, nil); rec.Code != http.StatusForbidden {
 		t.Fatalf("wrong token = %d %s; the token is checked before the password", rec.Code, rec.Body)
 	}
-	if rec = h.do(http.MethodPost, "/api/v1/recovery/complete",
-		`{"token":"`+strings.TrimSpace(string(token))+`","password":"`+newPassword+`"}`, nil, nil); rec.Code != http.StatusNoContent {
+	if rec = h.do(
+		http.MethodPost,
+		"/api/v1/recovery/complete",
+		`{"token":"`+strings.TrimSpace(
+			string(token),
+		)+`","password":"`+newPassword+`"}`,
+		nil,
+		nil,
+	); rec.Code != http.StatusNoContent {
 		t.Fatalf("recovery = %d %s", rec.Code, rec.Body)
 	}
 	if rec = h.do(http.MethodGet, "/api/v1/auth/scope", "", cookies, nil); rec.Code != http.StatusUnauthorized {
@@ -293,5 +336,34 @@ func TestAuthRoutesAreRateLimited(t *testing.T) {
 	}
 	if !limited {
 		t.Fatalf("no 429 within %d requests from one client", AuthBurst+5)
+	}
+}
+
+// A failed login must not log an unverified username: it is often the
+// password typed into the wrong field.
+func TestFailedLoginDoesNotLogAnUnknownUsername(t *testing.T) {
+	h := newAccountHarness(t)
+	h.setUp()
+	var logs bytes.Buffer
+	h.server.logger = slog.New(slog.NewTextHandler(&logs, nil))
+	h.mux = h.server.apiHandler()
+
+	const typedPassword = "MyS3cretPassw0rdInTheWrongBox"
+	rec := h.do(http.MethodPost, "/api/v1/auth/login",
+		`{"username":"`+typedPassword+`","password":"whatever it was"}`, nil, nil)
+	if rec.Code != http.StatusUnauthorized {
+		t.Fatalf("login = %d", rec.Code)
+	}
+	if strings.Contains(logs.String(), typedPassword) {
+		t.Fatalf("an unknown username reached the log: %s", logs.String())
+	}
+	if !strings.Contains(logs.String(), "auth.forbidden") {
+		t.Fatalf("the denial was not logged: %s", logs.String())
+	}
+
+	logs.Reset()
+	h.do(http.MethodPost, "/api/v1/auth/login", `{"username":"admin","password":"wrong password here"}`, nil, nil)
+	if !strings.Contains(logs.String(), "admin") {
+		t.Errorf("the real account's failed login should name it: %s", logs.String())
 	}
 }

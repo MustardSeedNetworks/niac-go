@@ -251,6 +251,14 @@ func (a *Account) Login(ctx context.Context, client, username, plaintext string)
 	return a.sessions.Start(acct.Username)
 }
 
+// IsUsername reports, in constant time, whether name is the administrator's
+// username. A failed login logs the submitted name only when it is: people
+// type their password into the username field, and that must not reach a log.
+func (a *Account) IsUsername(name string) bool {
+	acct, err := a.store.Account()
+	return err == nil && subtle.ConstantTimeCompare([]byte(name), []byte(acct.Username)) == 1
+}
+
 // RecoveryStatus polls for the operator's trigger file and reports any
 // outstanding token. An unclaimed daemon has nothing to recover and names no
 // trigger file.
