@@ -5,6 +5,24 @@ All notable changes to NIAC will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.132.0](https://github.com/MustardSeedNetworks/niac-go/compare/v0.131.5...v0.132.0) (2026-11-29)
+
+
+### Features
+
+* **auth:** add the human login API and niac setup ([#3185](https://github.com/MustardSeedNetworks/niac-go/issues/3185)) ([09e7099](https://github.com/MustardSeedNetworks/niac-go/commit/09e7099246a40c4d40b29d7ad909a8848b0641eb))
+
+
+### Bug Fixes
+
+* **api:** guard tokenless loopback with a Host check and refuse NIAC_AUTH_DISABLED off-loopback ([#3167](https://github.com/MustardSeedNetworks/niac-go/issues/3167)) ([6d62f5e](https://github.com/MustardSeedNetworks/niac-go/commit/6d62f5e4fd467e954fcd453f0d0ce16a527ef186)), closes [#3166](https://github.com/MustardSeedNetworks/niac-go/issues/3166)
+
+
+### Miscellaneous
+
+* **auth:** bump foundation to v0.24.0 and delete the unwired authstate package ([#3184](https://github.com/MustardSeedNetworks/niac-go/issues/3184)) ([766717c](https://github.com/MustardSeedNetworks/niac-go/commit/766717c0e8ba443e3743dc73554ff5e8f23c9e7f))
+* **deps:** lock file maintenance ([#3182](https://github.com/MustardSeedNetworks/niac-go/issues/3182)) ([2e72b2d](https://github.com/MustardSeedNetworks/niac-go/commit/2e72b2d394c956b21b18994fd30ced03bdda33b1))
+
 ## [0.131.5](https://github.com/MustardSeedNetworks/niac-go/compare/v0.131.4...v0.131.5) (2026-11-28)
 
 
