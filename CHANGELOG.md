@@ -5,6 +5,18 @@ All notable changes to NIAC will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.133.1](https://github.com/MustardSeedNetworks/niac-go/compare/v0.133.0...v0.133.1) (2026-11-29)
+
+
+### Bug Fixes
+
+* **deps:** update dependency @tanstack/react-query to v5.108.3 ([#3192](https://github.com/MustardSeedNetworks/niac-go/issues/3192)) ([954d26c](https://github.com/MustardSeedNetworks/niac-go/commit/954d26c881c1d8349738873beb226b3cc1915ca8))
+
+
+### Miscellaneous
+
+* **deps:** update dependency i18next-cli to v1.93.3 ([#3190](https://github.com/MustardSeedNetworks/niac-go/issues/3190)) ([c18a06e](https://github.com/MustardSeedNetworks/niac-go/commit/c18a06e8689b99c8e00099fba54b4936a7fbf422))
+
 ## [0.133.0](https://github.com/MustardSeedNetworks/niac-go/compare/v0.132.0...v0.133.0) (2026-11-29)
 
 
