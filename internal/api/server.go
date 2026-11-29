@@ -40,10 +40,8 @@ import (
 
 	"github.com/MustardSeedNetworks/niac-go/internal/api/capture"
 
-	"github.com/MustardSeedNetworks/foundation/pkg/credstore"
 	"github.com/MustardSeedNetworks/foundation/pkg/csrf"
 	"github.com/MustardSeedNetworks/foundation/pkg/httpserver"
-	"github.com/MustardSeedNetworks/foundation/pkg/securedir"
 	"github.com/MustardSeedNetworks/foundation/pkg/supervise"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/api/account"
@@ -144,15 +142,6 @@ const (
 	WalkRateLimit = 10 // 10 requests per second
 	// WalkBurst is the burst allowance paired with WalkRateLimit.
 	WalkBurst = 20
-	// AuthRateLimit bounds the public login, setup, refresh and recovery
-	// routes per client. It is a flood guard, sized so that loading the
-	// sign-in page a few times in a row (each load asks for the setup and
-	// recovery status) is never refused; password guessing is bounded by the
-	// login guard's lockout behind it.
-	AuthRateLimit = 5 // 5 requests per second
-	// AuthBurst is the burst allowance paired with AuthRateLimit.
-	AuthBurst = 30
-
 	// ErrMsgRequestBodyTooLarge is the error message when HTTP request body is too large.
 	ErrMsgRequestBodyTooLarge = "http: request body too large"
 
@@ -212,10 +201,6 @@ var (
 	ErrNotADirectory               = errors.New("path is not a directory")
 	ErrPathOutsideRoot             = errors.New("path is outside allowed directory")
 )
-
-// errDataDirRequired is a wiring bug: the daemon always passes its data
-// directory, where the human login keeps its private files.
-var errDataDirRequired = errors.New("api: ServerConfig.DataDir is required")
 
 // errNonLoopbackRequiresToken refuses startup when --listen targets a
 // non-loopback address without an API token. The message must be helpful
@@ -749,28 +734,6 @@ func (s *Server) Shutdown(ctx context.Context) error {
 		return errs[0]
 	}
 
-	return nil
-}
-
-// openAccount opens the human login under the data directory. A credential
-// store that cannot be read stops the daemon: serving it as unclaimed would
-// hand the daemon to whoever reaches the setup page first.
-func (s *Server) openAccount() error {
-	if s.cfg.DataDir == "" {
-		return errDataDirRequired
-	}
-	trust, err := credstore.ProcessTrust()
-	if err != nil {
-		return fmt.Errorf("resolve the process identity: %w", err)
-	}
-	dataDir, err := securedir.Canonical(s.cfg.DataDir, trust)
-	if err != nil {
-		return fmt.Errorf("resolve the data directory: %w", err)
-	}
-	s.account, err = account.Open(account.Config{DataDir: dataDir, Trust: trust, CSRF: s.csrf, Logger: s.logger})
-	if err != nil {
-		return fmt.Errorf("open the administrator account: %w", err)
-	}
 	return nil
 }
 

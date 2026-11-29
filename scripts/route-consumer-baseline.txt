@@ -8,3 +8,10 @@
 /api/v1/segments
 /api/v1/stream/status
 /api/v1/walk/list
+/api/v1/auth/login # human login API; the sign-in UI that calls it lands in the next AUTHB-NIAC PR
+/api/v1/auth/logout # human login API; the sign-in UI that calls it lands in the next AUTHB-NIAC PR
+/api/v1/auth/refresh # human login API; the sign-in UI that calls it lands in the next AUTHB-NIAC PR
+/api/v1/recovery/complete # human login API; the sign-in UI that calls it lands in the next AUTHB-NIAC PR
+/api/v1/recovery/status # human login API; the sign-in UI that calls it lands in the next AUTHB-NIAC PR
+/api/v1/setup/complete # human login API; the sign-in UI that calls it lands in the next AUTHB-NIAC PR
+/api/v1/setup/status # human login API; the sign-in UI that calls it lands in the next AUTHB-NIAC PR
