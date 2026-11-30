@@ -615,7 +615,7 @@
         "text": "Captura en vivo"
       },
       "block1": {
-        "text": "Muestra los paquetes que ve el servicio desde `/api/v1/stream/packets`: hexadecimal, campos decodificados, filtro BPF, pausa y guardado PCAP. Si la página va lenta, limite el filtro BPF a un protocolo o a la IP de un dispositivo."
+        "text": "Organizada como Wireshark: lista de paquetes, detalles del paquete y bytes del paquete. Escriba un filtro de visualización con la sintaxis de Wireshark (p. ej. `udp.port == 161 || lldp`) y pulse Intro; haga clic derecho en una línea de detalle para aplicarla como filtro. Teclas: ↑/↓ cambian de paquete, →/← abren y cierran líneas de detalle, Ctrl+/ salta al filtro, Ctrl+↑/↓ o F7/F8 cambian de paquete desde cualquier lugar, Ctrl+. y Ctrl+, recorren la conversación. **Guardar .pcapng** se abre en Wireshark, con la decisión de la red simulada de cada trama como comentario del paquete."
       },
       "block2": {
         "text": "Archivos PCAP"

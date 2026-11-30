@@ -546,7 +546,7 @@
         "text": "Live capture"
       },
       "block1": {
-        "text": "Streams every packet the daemon sees from `/api/v1/stream/packets` — hex + decoded fields, BPF filter, freeze frame, save to PCAP. If the page lags, narrow the BPF filter (e.g. limit to a single protocol or device IP)."
+        "text": "Laid out like Wireshark: packet list, packet details, packet bytes. Type a display filter in Wireshark syntax (e.g. `udp.port == 161 || lldp`) and press Enter; right-click a detail line to apply it as a filter. Keys: ↑/↓ move between packets, →/← open and close detail lines, Ctrl+/ jumps to the filter, Ctrl+↑/↓ or F7/F8 step packets from anywhere, Ctrl+. and Ctrl+, step through the conversation. **Save .pcapng** opens in Wireshark, with each frame's fabric decision as a packet comment."
       },
       "block2": {
         "text": "PCAP files"
