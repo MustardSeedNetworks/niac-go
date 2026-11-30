@@ -6,6 +6,7 @@ import { parseFilter } from '../../hooks/useDisplayFilter';
 import { cx } from '../../shared/cx';
 import { Tooltip } from '../../shared/Tooltip';
 import { applySuggestion, getAutocompleteSuggestions } from '../../utils/filter/autocomplete';
+import { isMacPlatform, shortcutLabels } from './shortcuts';
 
 interface DisplayFilterBarProps {
   draft: string;
@@ -108,7 +109,9 @@ export function DisplayFilterBar({
             aria-activedescendant={highlighted >= 0 ? `${listId}-${highlighted}` : undefined}
             aria-invalid={state.status === 'invalid' || undefined}
             aria-describedby={state.status === 'invalid' ? errorId : undefined}
-            placeholder={t('capture.filter.placeholder')}
+            placeholder={t('capture.filter.placeholder', {
+              keys: shortcutLabels(isMacPlatform()).filter,
+            })}
             onChange={(event) => {
               onDraftChange(event.target.value);
               setCursor(event.target.selectionStart ?? event.target.value.length);

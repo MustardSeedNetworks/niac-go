@@ -546,7 +546,7 @@
         "text": "Live capture"
       },
       "block1": {
-        "text": "Laid out like Wireshark: packet list, packet details, packet bytes. Type a display filter in Wireshark syntax (e.g. `udp.port == 161 || lldp`) and press Enter; right-click a detail line to apply it as a filter. Keys: ↑/↓ move between packets, →/← open and close detail lines, Ctrl+/ jumps to the filter, Ctrl+↑/↓ or F7/F8 step packets from anywhere, Ctrl+. and Ctrl+, step through the conversation. **Save .pcapng** opens in Wireshark, with each frame's fabric decision as a packet comment."
+        "text": "Laid out like Wireshark: packet list, packet details, packet bytes. Type a display filter in Wireshark syntax (e.g. `udp.port == 161 || lldp`) and press Enter; right-click a detail line to apply it as a filter. Keys follow Wireshark, with ⌘ on macOS and Ctrl elsewhere: ↑/↓ move between packets, →/← open and close detail lines, ⌘/Ctrl+→/← expand or collapse everything, ⌘/Ctrl+↓/↑ step packets from anywhere, / or ⌘/Ctrl+/ jumps to the filter, Ctrl+. and Ctrl+, step through the conversation (Ctrl on macOS too, since the browser keeps ⌘, and ⌘.), and ⌥⇧⌘T or Ctrl+Alt+Shift+T follows the stream. **Save .pcapng** opens in Wireshark, with each frame's fabric decision as a packet comment."
       },
       "block2": {
         "text": "PCAP files"

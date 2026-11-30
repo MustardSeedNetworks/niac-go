@@ -615,7 +615,7 @@
         "text": "Captura en vivo"
       },
       "block1": {
-        "text": "Organizada como Wireshark: lista de paquetes, detalles del paquete y bytes del paquete. Escriba un filtro de visualización con la sintaxis de Wireshark (p. ej. `udp.port == 161 || lldp`) y pulse Intro; haga clic derecho en una línea de detalle para aplicarla como filtro. Teclas: ↑/↓ cambian de paquete, →/← abren y cierran líneas de detalle, Ctrl+/ salta al filtro, Ctrl+↑/↓ o F7/F8 cambian de paquete desde cualquier lugar, Ctrl+. y Ctrl+, recorren la conversación. **Guardar .pcapng** se abre en Wireshark, con la decisión de la red simulada de cada trama como comentario del paquete."
+        "text": "Organizada como Wireshark: lista de paquetes, detalles del paquete y bytes del paquete. Escriba un filtro de visualización con la sintaxis de Wireshark (p. ej. `udp.port == 161 || lldp`) y pulse Intro; haga clic derecho en una línea de detalle para aplicarla como filtro. Las teclas siguen a Wireshark, con ⌘ en macOS y Ctrl en el resto: ↑/↓ cambian de paquete, →/← abren y cierran líneas de detalle, ⌘/Ctrl+→/← expanden o contraen todo, ⌘/Ctrl+↓/↑ cambian de paquete desde cualquier lugar, / o ⌘/Ctrl+/ saltan al filtro, Ctrl+. y Ctrl+, recorren la conversación (también Ctrl en macOS, porque el navegador reserva ⌘, y ⌘.), y ⌥⇧⌘T o Ctrl+Alt+Shift+T siguen el flujo. **Guardar .pcapng** se abre en Wireshark, con la decisión de la red simulada de cada trama como comentario del paquete."
       },
       "block2": {
         "text": "Archivos PCAP"

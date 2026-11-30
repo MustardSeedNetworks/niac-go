@@ -15,6 +15,7 @@ import { Button } from '../../shared/Button';
 import { cx } from '../../shared/cx';
 import { Tooltip } from '../../shared/Tooltip';
 import { TIME_DISPLAY_MODES, type TimeDisplayMode } from '../../utils/time-display';
+import { isMacPlatform, shortcutLabels } from './shortcuts';
 
 interface CaptureToolbarProps {
   /** The page's own controls (pause, clear, save…), first as in Wireshark. */
@@ -55,6 +56,7 @@ export function CaptureToolbar({
 }: CaptureToolbarProps) {
   const { t } = useTranslation('pages');
   const none = displayedCount === 0;
+  const keys = shortcutLabels(isMacPlatform());
   const timeLabels: Record<TimeDisplayMode, string> = {
     relative: t('capture.time.relative'),
     previousCaptured: t('capture.time.previousCaptured'),
@@ -93,13 +95,13 @@ export function CaptureToolbar({
         none,
       )}
       {iconButton(
-        t('capture.toolbar.previous'),
+        t('capture.toolbar.previous', { keys: keys.previous }),
         <ChevronUp className={iconSizes.md} />,
         () => onMove(selectedIndex - 1),
         selectedIndex <= 0,
       )}
       {iconButton(
-        t('capture.toolbar.next'),
+        t('capture.toolbar.next', { keys: keys.next }),
         <ChevronDown className={iconSizes.md} />,
         () => onMove(selectedIndex + 1),
         none || selectedIndex >= displayedCount - 1,
@@ -112,13 +114,13 @@ export function CaptureToolbar({
       )}
       <Separator />
       {iconButton(
-        t('capture.toolbar.expandAll'),
+        t('capture.toolbar.expandAll', { keys: keys.expandAll }),
         <ChevronsUpDown className={iconSizes.md} />,
         onExpandAll,
         selectedIndex < 0,
       )}
       {iconButton(
-        t('capture.toolbar.collapseAll'),
+        t('capture.toolbar.collapseAll', { keys: keys.collapseAll }),
         <ChevronsDownUp className={iconSizes.md} />,
         onCollapseAll,
         selectedIndex < 0,
@@ -140,7 +142,7 @@ export function CaptureToolbar({
         <Palette className={iconSizes.md} />,
         onColoringRules,
       )}
-      <Tooltip text={t('capture.toolbar.followTitle')}>
+      <Tooltip text={t('capture.toolbar.followTitle', { keys: keys.follow })}>
         <Button variant="ghost" size="sm" onClick={onFollow} disabled={!followable}>
           {t('capture.toolbar.follow')}
         </Button>
