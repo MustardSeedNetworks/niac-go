@@ -193,3 +193,50 @@ func TestRefusalLogCarriesNoCause(t *testing.T) {
 		t.Fatalf("cause leaked; log=%s body=%s", logs.String(), rec.Body.String())
 	}
 }
+
+func TestSimulationStopRefusals(t *testing.T) {
+	tests := []struct {
+		name       string
+		err        error
+		wantStatus int
+		wantCode   string
+		wantHint   string
+	}{
+		{"nothing running", ErrNoSimulationRunning, http.StatusConflict, "no_active_simulation", "Nothing to stop"},
+		{
+			"unknown scenario",
+			ErrSimulationSessionNotFound,
+			http.StatusNotFound,
+			"simulation_session_not_found",
+			"list what is running",
+		},
+		{
+			"internal fault",
+			errors.New("persist sessions: disk full"),
+			http.StatusInternalServerError,
+			"simulation_stop_failed",
+			"request ID REQ-3",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			server := &Server{daemon: &preflightDaemon{stopErr: tt.err}}
+			req := httptest.NewRequest(http.MethodDelete, "/api/v1/simulation", nil)
+			req.Header.Set("X-Request-ID", "REQ-3")
+			rec := httptest.NewRecorder()
+
+			server.handleSimulationStop(rec, req)
+
+			var body ErrorResponse
+			if err := json.NewDecoder(rec.Body).Decode(&body); err != nil {
+				t.Fatalf("decode: %v", err)
+			}
+			if rec.Code != tt.wantStatus || body.Error != tt.wantCode || !strings.Contains(body.Hint, tt.wantHint) {
+				t.Fatalf("got %d %+v, want %d %s with hint %q", rec.Code, body, tt.wantStatus, tt.wantCode, tt.wantHint)
+			}
+			if strings.Contains(rec.Body.String(), "disk full") {
+				t.Fatalf("response carries the cause: %s", rec.Body.String())
+			}
+		})
+	}
+}

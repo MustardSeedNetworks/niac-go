@@ -246,7 +246,10 @@ func TestHandleSimulationStartLogsCauseNotResponse(t *testing.T) {
 	if strings.Contains(rec.Body.String(), cause) || strings.Contains(rec.Body.String(), secret) {
 		t.Fatalf("response carries the internal cause: %s", rec.Body.String())
 	}
-	if !strings.Contains(rec.Body.String(), `"hint":"The daemon log (niac.error.log) has the cause under request ID REQ123`) {
+	if !strings.Contains(
+		rec.Body.String(),
+		`"hint":"The daemon log (niac.error.log) has the cause under request ID REQ123`,
+	) {
 		t.Fatalf("response does not point at the log entry: %s", rec.Body.String())
 	}
 }

@@ -112,3 +112,22 @@ func mustJSON(t *testing.T, value string) string {
 	}
 	return string(encoded)
 }
+
+func TestScrubTextReplacesOverlappingSecretsWhole(t *testing.T) {
+	tests := []struct {
+		secrets []string
+		text    string
+	}{
+		{[]string{"pub", "public-ro"}, "communities public-ro and pub"},
+		{[]string{"public", "public-ro"}, "communities public-ro and public"},
+		{[]string{"public-ro", "pub"}, `community "public-ro" refused`},
+	}
+	for _, tt := range tests {
+		got := support.ScrubText(tt.text, tt.secrets)
+		for _, leak := range []string{"pub", "-ro", "lic"} {
+			if strings.Contains(got, leak) {
+				t.Errorf("ScrubText(%q, %q) = %q leaves %q", tt.text, tt.secrets, got, leak)
+			}
+		}
+	}
+}

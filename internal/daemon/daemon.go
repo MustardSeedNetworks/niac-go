@@ -36,7 +36,7 @@ var (
 	ErrConfigPathOrDataRequired = fmt.Errorf(
 		"%w: either config_path, config_data, or scenario_name must be provided", api.ErrSimulationConfigInvalid,
 	)
-	ErrNoSimulationRunning     = errors.New("no simulation running")
+	ErrNoSimulationRunning     = api.ErrNoSimulationRunning
 	ErrScenarioNotFound        = errors.New("built-in scenario not found")
 	ErrInvalidSimulationConfig = fmt.Errorf("%w: semantic validation failed", api.ErrSimulationConfigInvalid)
 
@@ -546,9 +546,6 @@ func (d *Daemon) startGenerationLocked(
 	}
 
 	dryRun := e2eDryRunSimulation()
-	if err = hostInterfaceRefusal(req.Interface, dryRun); err != nil {
-		return err
-	}
 
 	cfg, configPath, err := d.loadAuthorizedSimulationConfig(req)
 	if err != nil {
@@ -631,6 +628,9 @@ func (d *Daemon) prepareSessionStart(req api.SimulationRequest) (string, fabric.
 	}
 	binding := d.bindingFromRequest(req)
 	if err := d.sessions.validateReplacement(sessionID, binding); err != nil {
+		return "", fabric.Binding{}, err
+	}
+	if err := hostInterfaceRefusal(req.Interface, e2eDryRunSimulation()); err != nil {
 		return "", fabric.Binding{}, err
 	}
 	return sessionID, binding, nil

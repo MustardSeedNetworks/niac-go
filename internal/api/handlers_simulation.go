@@ -21,6 +21,8 @@ var (
 	)
 	// ErrSimulationSessionIDRequired means a session operation was called with an empty session ID.
 	ErrSimulationSessionIDRequired = errors.New("simulation session ID is required")
+	// ErrNoSimulationRunning means a stop named no session and none is running.
+	ErrNoSimulationRunning = errors.New("no simulation running")
 	// ErrSimulationSessionNotFound means the named session ID has no registered simulation state.
 	ErrSimulationSessionNotFound = errors.New("simulation session was not found")
 	// ErrSavedSessionNotFound means no saved session with that ID failed recovery.
@@ -390,9 +392,10 @@ func (s *Server) handleSimulationRecovery(w http.ResponseWriter, r *http.Request
 				"No saved session with that ID failed recovery", nil)
 			return
 		}
-		s.logger.ErrorContext(r.Context(), "[API] Failed to forget saved session", "error", err)
+		slog.Default().ErrorContext(r.Context(), "[API] Failed to forget saved session",
+			"requestID", r.Header.Get("X-Request-ID"), "error", redactedCause(err))
 		writeError(w, r, http.StatusInternalServerError, "forget_saved_session_failed",
-			"Failed to forget the saved session", nil)
+			"The daemon could not forget the saved session.", nil)
 		return
 	}
 	s.writeJSON(w, map[string]string{"status": "forgotten"})
@@ -428,14 +431,24 @@ func (s *Server) stopSessionByID(w http.ResponseWriter, r *http.Request, session
 	}
 	if err := s.daemon.StopSimulation(sessionID); err != nil {
 		if errors.Is(err, ErrSimulationSessionNotFound) {
-			writeError(w, r, http.StatusNotFound, "simulation_session_not_found",
-				"The selected scenario is not running", nil)
+			writeErrorResponse(w, r, http.StatusNotFound, ErrorResponse{
+				Error: "simulation_session_not_found", Message: "That scenario is not running.",
+				Hint: "Nothing to stop. The Simulation page and `niac status` list what is running.",
+			})
 			return
 		}
-		// SECURITY FIX MEDIUM-6: Don't expose internal error details
-		s.logger.ErrorContext(r.Context(), "[API] Failed to stop simulation", "error", err)
+		if errors.Is(err, ErrNoSimulationRunning) {
+			writeErrorResponse(w, r, http.StatusConflict, ErrorResponse{
+				Error: "no_active_simulation", Message: "No simulation is running.",
+				Hint: "Nothing to stop.",
+			})
+			return
+		}
+		// The cause stays in the log; the response points at it.
+		slog.Default().ErrorContext(r.Context(), "[API] Failed to stop simulation",
+			"requestID", r.Header.Get("X-Request-ID"), "error", redactedCause(err))
 		writeError(w, r, http.StatusInternalServerError, "simulation_stop_failed",
-			"Failed to stop simulation", nil)
+			"The daemon could not stop the simulation.", nil)
 		return
 	}
 	s.writeJSON(w, map[string]string{"status": "stopped"})

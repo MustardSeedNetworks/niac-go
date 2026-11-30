@@ -36,7 +36,10 @@ func TestCaptureOpenRefusal(t *testing.T) {
 		pcapErr  string
 		wantCode string
 	}{
-		{"en0: You don't have permission to capture on that device ((cannot open BPF device) /dev/bpf0: Permission denied)", api.CodePermissionDenied},
+		{
+			"en0: You don't have permission to capture on that device ((cannot open BPF device) /dev/bpf0: Permission denied)",
+			api.CodePermissionDenied,
+		},
 		{"eth0: socket: Operation not permitted", api.CodePermissionDenied},
 		{"feth0: No such device exists (BIOCSETIF failed: Device not configured)", api.CodeInterfaceNotFound},
 		{"eth1: SIOCGIFHWADDR: No such device", api.CodeInterfaceNotFound},
@@ -73,7 +76,8 @@ func TestSessionConflictNamesTheHolder(t *testing.T) {
 	if !errors.As(err, &refusal) || !errors.Is(err, api.ErrSimulationSessionConflict) {
 		t.Fatalf("validateReplacement() = %v, want a session conflict refusal", err)
 	}
-	if !strings.Contains(refusal.Message, `"clinic"`) || !strings.Contains(refusal.Hint, "niac simulation stop clinic") {
+	if !strings.Contains(refusal.Message, `"clinic"`) ||
+		!strings.Contains(refusal.Hint, "niac simulation stop clinic") {
 		t.Errorf("refusal = %q / %q, want it to name clinic and how to stop it", refusal.Message, refusal.Hint)
 	}
 }

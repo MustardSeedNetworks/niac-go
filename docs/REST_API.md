@@ -193,7 +193,7 @@ switch's forwarding table reports the MAC on the new port, the port it left
 returns to `notconnect` while the new one comes up, and its LLDP
 advertisement follows the move when the moved client is the one it names.
 A port outside the pool, or one another MAC is pinned to, answers
-`400 preflight_failed` with the compiler's diagnostic. A port another client
+`422 config_invalid` with the compiler's diagnostic. A port another client
 is plugged into answers `409 attachment_port_occupied`, an administratively
 shut port answers `409 attachment_port_shut`, and a network-scoped attachment
 answers `409 attachment_pool_required`. Either way
@@ -202,6 +202,27 @@ the scenario file and the running session are left as they were.
 Live streams take the session as a query parameter:
 `/api/v1/stream/packets?sessionId={id}`.
 A stream subscribed without `sessionId` receives the selected session only.
+
+### Starting a simulation: refusals
+
+`POST /api/v1/simulation` and `POST /api/v1/simulation/preflight` answer a
+start the operator can fix with a 4xx, a stable `error` code, a `message`
+saying what happened, a `hint` with the next step, per-field `details`, and the
+`requestId`:
+
+| Status | `error` | When |
+|---|---|---|
+| 422 | `interface_not_found` | The interface does not exist on the host; the hint lists the ones that do. |
+| 422 | `interface_not_approved` | A routed or trunk binding the attachment policy does not approve; the hint is the exact `niac attachment-policy add` command. |
+| 409 | `interface_down` | The interface is down or has no link. |
+| 409 | `permission_denied` | The OS refused packet capture to the daemon. |
+| 422 | `config_invalid` | The configuration does not load, validate or compile; `details` names each field. |
+| 409 | `session_conflict` | Another running scenario holds the interface or VLAN; the message names it. |
+
+Preflight reports a missing or down interface as a `host_interface_unavailable`
+diagnostic, with the same message and `hint`. `500 simulation_start_failed` is
+reserved for faults inside the daemon; its hint names the request ID under which
+`niac.error.log` records the cause, scrubbed of the configuration's secrets.
 
 ### Checkpointing a scenario
 

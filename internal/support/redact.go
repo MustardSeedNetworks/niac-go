@@ -120,17 +120,28 @@ var (
 // happens to look like a word is removed by value, not by pattern. The
 // patterns are the backstop for a secret this package was never told about.
 func ScrubText(text string, secrets []string) string {
+	// Every form of every secret, longest first: replacing a short secret
+	// first would cut a longer one that contains it and leave the rest.
+	type pattern struct {
+		form  string
+		short bool
+	}
+	var patterns []pattern
 	for _, secret := range secrets {
 		if secret == "" {
 			continue
 		}
 		for _, form := range secretForms(secret) {
-			if len(secret) < minSubstringSecretLen {
-				text = replaceWholeToken(text, form)
-				continue
-			}
-			text = strings.ReplaceAll(text, form, Placeholder)
+			patterns = append(patterns, pattern{form: form, short: len(secret) < minSubstringSecretLen})
 		}
+	}
+	slices.SortStableFunc(patterns, func(a, b pattern) int { return len(b.form) - len(a.form) })
+	for _, p := range patterns {
+		if p.short {
+			text = replaceWholeToken(text, p.form)
+			continue
+		}
+		text = strings.ReplaceAll(text, p.form, Placeholder)
 	}
 	text = bearerPattern.ReplaceAllString(text, "Bearer "+Placeholder)
 	return credentialAssignment.ReplaceAllString(text, "$1$2"+Placeholder)
@@ -157,8 +168,7 @@ func replaceWholeToken(text, form string) string {
 }
 
 // secretForms is a secret as error text and logs may quote it: verbatim,
-// Go-quoted (%q), JSON-escaped and URL-query-escaped, longest first so a
-// longer encoding is not half-replaced by a shorter one.
+// Go-quoted (%q), JSON-escaped and URL-query-escaped.
 func secretForms(secret string) []string {
 	forms := []string{secret}
 	quoted := strconv.Quote(secret)
@@ -166,7 +176,5 @@ func secretForms(secret string) []string {
 	if encoded, err := json.Marshal(secret); err == nil {
 		forms = append(forms, string(encoded[1:len(encoded)-1]))
 	}
-	forms = append(forms, url.QueryEscape(secret))
-	slices.SortFunc(forms, func(a, b string) int { return len(b) - len(a) })
-	return forms
+	return append(forms, url.QueryEscape(secret))
 }

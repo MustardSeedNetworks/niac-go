@@ -179,7 +179,7 @@
     "interfaceHint": {
       "down": "{{name}} está inactiva o sin enlace, así que nada llegaría a los dispositivos simulados. Actívela y conéctela antes de iniciar.",
       "missing": "{{name}} está aprobada pero no existe en este equipo. Conéctela o créela y vuelva a cargar esta página.",
-      "notApproved": "Ninguna política de conexión aprueba {{name}}. Un escenario plano se inicia igualmente; uno enrutado o troncal necesita `sudo niac attachment-policy add {{name}}=direct` y reiniciar el daemon."
+      "notApproved": "Ninguna política de conexión aprueba {{name}}. Un escenario plano se inicia igualmente; uno enrutado o trunk necesita `sudo niac attachment-policy add {{name}}=direct` y reiniciar el daemon."
     },
     "interfaceStatus": {
       "approved": "aprobada ({{approved}})",
