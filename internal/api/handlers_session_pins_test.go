@@ -89,7 +89,7 @@ func TestSessionPinRefusals(t *testing.T) {
 		{
 			name: "compile refuses the pin", method: http.MethodPost, path: "/api/v1/sessions/hospital/pins",
 			body: valid, daemonErr: outside,
-			wantCode: http.StatusBadRequest, wantError: "preflight_failed",
+			wantCode: http.StatusUnprocessableEntity, wantError: CodeConfigInvalid,
 		},
 		{
 			name: "unknown session", method: http.MethodPost, path: "/api/v1/sessions/warehouse/pins",

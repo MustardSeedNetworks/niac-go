@@ -188,5 +188,56 @@ func classifyMutationError(resp *http.Response, path string) (bool, error) {
 	if resp.StatusCode == http.StatusForbidden {
 		return false, ErrForbidden
 	}
+	var apiErr APIError
+	if json.Unmarshal(body, &apiErr) == nil && apiErr.Message != "" {
+		apiErr.Status = resp.StatusCode
+		return false, &apiErr
+	}
 	return false, fmt.Errorf("%w: %s returned %s: %s", ErrRequestFailed, path, resp.Status, body)
 }
+
+// APIError is the daemon's account of a refused request: a stable code, what
+// happened, the details per field, and the operator's next step.
+type APIError struct {
+	Status    int              `json:"-"`
+	Code      string           `json:"error"`
+	Message   string           `json:"message"`
+	Hint      string           `json:"hint"`
+	Details   []APIErrorDetail `json:"details"`
+	RequestID string           `json:"requestId"`
+}
+
+// APIErrorDetail is one finding behind an APIError.
+type APIErrorDetail struct {
+	Field string `json:"field"`
+	Issue string `json:"issue"`
+	Value string `json:"value"`
+	Line  int    `json:"line"`
+}
+
+// Error reads as the operator should see it: what happened, each finding,
+// then what to do.
+func (e *APIError) Error() string {
+	var text strings.Builder
+	text.WriteString(e.Message)
+	for _, detail := range e.Details {
+		text.WriteString("\n  - ")
+		if detail.Field != "" {
+			text.WriteString(detail.Field + ": ")
+		}
+		text.WriteString(detail.Issue)
+		if detail.Line > 0 {
+			fmt.Fprintf(&text, " (line %d)", detail.Line)
+		}
+	}
+	if e.Hint != "" {
+		text.WriteString("\nFix: " + e.Hint)
+	}
+	if e.RequestID != "" {
+		fmt.Fprintf(&text, "\n(daemon answered %d %s, request %s)", e.Status, e.Code, e.RequestID)
+	}
+	return text.String()
+}
+
+// Unwrap keeps errors.Is(err, ErrRequestFailed) true for every daemon refusal.
+func (e *APIError) Unwrap() error { return ErrRequestFailed }

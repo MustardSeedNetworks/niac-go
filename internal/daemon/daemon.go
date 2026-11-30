@@ -32,14 +32,13 @@ import (
 
 // Sentinel errors for daemon package.
 var (
-	ErrInterfaceNotExist        = errors.New("interface does not exist")
-	ErrConfigDataExceedsMaxSize = errors.New("config data exceeds maximum size")
-	ErrConfigPathOrDataRequired = errors.New(
-		"either config_path, config_data, or scenario_name must be provided",
+	ErrConfigDataExceedsMaxSize = fmt.Errorf("%w: config data exceeds maximum size", api.ErrSimulationConfigInvalid)
+	ErrConfigPathOrDataRequired = fmt.Errorf(
+		"%w: either config_path, config_data, or scenario_name must be provided", api.ErrSimulationConfigInvalid,
 	)
 	ErrNoSimulationRunning     = errors.New("no simulation running")
 	ErrScenarioNotFound        = errors.New("built-in scenario not found")
-	ErrInvalidSimulationConfig = errors.New("simulation configuration failed semantic validation")
+	ErrInvalidSimulationConfig = fmt.Errorf("%w: semantic validation failed", api.ErrSimulationConfigInvalid)
 
 	// errInvalidInlineSessionID rejects a session id that would be
 	// interpolated into the inline config filename. Unexported: callers reach
@@ -404,7 +403,7 @@ func loadSimulationConfig(req api.SimulationRequest) (*config.Config, string, er
 		}
 		configDir, err := inlineConfigDir()
 		if err != nil {
-			return nil, "", fmt.Errorf("load configuration: %w", err)
+			return nil, "", fmt.Errorf("%w: load configuration: %w", api.ErrSimulationConfigInvalid, err)
 		}
 		cfg, err := config.LoadYAMLBytesManaged(
 			[]byte(req.ConfigData),
@@ -412,14 +411,14 @@ func loadSimulationConfig(req api.SimulationRequest) (*config.Config, string, er
 			simulationConfigRoots(),
 		)
 		if err != nil {
-			return nil, "", fmt.Errorf("load configuration: %w", err)
+			return nil, "", fmt.Errorf("%w: load configuration: %w", api.ErrSimulationConfigInvalid, err)
 		}
 		return cfg, "", nil
 	case req.ConfigPath != "":
 		roots := simulationConfigRoots()
 		cfg, managedPath, err := config.LoadYAMLManaged(req.ConfigPath, roots)
 		if err != nil {
-			return nil, "", fmt.Errorf("load configuration: %w", err)
+			return nil, "", fmt.Errorf("%w: load configuration: %w", api.ErrSimulationConfigInvalid, err)
 		}
 		return cfg, managedPath, nil
 	default:
@@ -523,17 +522,6 @@ func e2eDryRunSimulation() bool {
 		strings.EqualFold(os.Getenv(e2eDryRunEnv), "true")
 }
 
-func simulationInterfaceDiagnostic(interfaceName string, dryRun bool) *fabric.Diagnostic {
-	if dryRun || capture.InterfaceExists(interfaceName) {
-		return nil
-	}
-	return &fabric.Diagnostic{
-		Code:    fabric.CodeHostInterfaceUnavailable,
-		Field:   "interface",
-		Message: "host interface does not exist",
-	}
-}
-
 // StartSimulation starts a new simulation.
 func (d *Daemon) StartSimulation(req api.SimulationRequest) error {
 	generation, err := newRuntimeGeneration()
@@ -556,8 +544,8 @@ func (d *Daemon) startGenerationLocked(req api.SimulationRequest, generation str
 	}
 
 	dryRun := e2eDryRunSimulation()
-	if simulationInterfaceDiagnostic(req.Interface, dryRun) != nil {
-		return fmt.Errorf("%w: %s", ErrInterfaceNotExist, req.Interface)
+	if err = hostInterfaceRefusal(req.Interface, dryRun); err != nil {
+		return err
 	}
 
 	cfg, configPath, err := d.loadAuthorizedSimulationConfig(req)

@@ -292,3 +292,44 @@ func TestForgetSavedSessionUsesTheRecoveryRoute(t *testing.T) {
 		t.Fatalf("request = %q, want %q", got, want)
 	}
 }
+
+// TestStartSimulationRefusalReadsAsTheFix: a refused start prints what
+// happened, each finding and the next step, not the raw JSON body.
+func TestStartSimulationRefusalReadsAsTheFix(t *testing.T) {
+	t.Parallel()
+
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/api/v1/csrf-token" {
+			_, _ = w.Write([]byte(`{"token":"csrf"}`))
+			return
+		}
+		w.WriteHeader(http.StatusUnprocessableEntity)
+		_, _ = w.Write([]byte(`{"error":"interface_not_found",` +
+			`"message":"Interface feth0 does not exist on this host.",` +
+			`"hint":"Pick one of this host's interfaces: en0, lo0.",` +
+			`"details":[{"field":"interface","issue":"does not exist","value":"feth0"}],` +
+			`"requestId":"REQ-9"}`))
+	}))
+	defer server.Close()
+
+	client, err := cliclient.New(cliclient.Config{BaseURL: server.URL})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = client.StartSimulation(context.Background(), cliclient.SimulationRequest{Interface: "feth0"})
+
+	var apiErr *cliclient.APIError
+	if !errors.As(err, &apiErr) || apiErr.Code != "interface_not_found" || apiErr.Status != 422 {
+		t.Fatalf("error = %#v, want the decoded interface_not_found refusal", err)
+	}
+	if !errors.Is(err, cliclient.ErrRequestFailed) {
+		t.Error("a refusal must still be ErrRequestFailed")
+	}
+	want := "Interface feth0 does not exist on this host.\n" +
+		"  - interface: does not exist\n" +
+		"Fix: Pick one of this host's interfaces: en0, lo0.\n" +
+		"(daemon answered 422 interface_not_found, request REQ-9)"
+	if err.Error() != want {
+		t.Errorf("error text =\n%s\nwant\n%s", err.Error(), want)
+	}
+}

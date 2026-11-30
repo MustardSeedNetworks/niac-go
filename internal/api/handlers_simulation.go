@@ -2,6 +2,7 @@ package api
 
 import (
 	"errors"
+	"log/slog"
 	"net/http"
 	"strings"
 
@@ -140,19 +141,19 @@ func (s *Server) handleSimulationPreflight(w http.ResponseWriter, r *http.Reques
 		if writeManagedConfigPathError(w, r, err) {
 			return
 		}
-		s.logger.ErrorContext(r.Context(), "[API] Simulation preflight failed", "error", err)
-		// Return what went wrong, not just that something did. The daemon
-		// already knows ("SNMPv1/v2c requires an explicit community"), and the
-		// CLI prints it; collapsing it to a fixed string left the one button
-		// whose whole job is diagnosis unable to diagnose anything (D5).
-		writeError(
-			w,
-			r,
-			http.StatusBadRequest,
-			"preflight_failed",
-			"Simulation preflight failed",
-			preflightErrorDetails(err),
-		)
+		// Return what went wrong, not just that something did. Preflight opens
+		// no capture, so whatever it cannot classify is still a finding about
+		// the configuration, and the daemon's text is that finding (D5).
+		refusal := simulationRefusal(err)
+		if refusal == nil {
+			refusal = &OperatorError{
+				Status: http.StatusUnprocessableEntity, Code: CodeConfigInvalid,
+				Message: "The configuration is invalid.",
+				Hint:    "Fix the problems listed below and run Preflight again.",
+				Details: preflightErrorDetails(err), Cause: err,
+			}
+		}
+		writeOperatorError(w, r, refusal)
 		return
 	}
 	s.writeJSON(w, report)
@@ -231,59 +232,122 @@ func (s *Server) handleSimulationStart(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleSimulationStartError(w http.ResponseWriter, r *http.Request, err error) {
+	if refusal := simulationRefusal(err); refusal != nil {
+		writeOperatorError(w, r, refusal)
+		return
+	}
+	if writeManagedConfigPathError(w, r, err) {
+		return
+	}
+	// Anything unclassified is the daemon's own fault. The cause goes to the
+	// daemon log under the request ID the response quotes, so the operator
+	// can hand over one ID instead of reproducing the failure.
+	requestID := r.Header.Get("X-Request-ID")
+	slog.Default().ErrorContext(r.Context(), "[API] Failed to start simulation",
+		"requestID", requestID, "error_code", "simulation_start_failed", "error", redactedCause(err))
+	writeErrorResponse(w, r, http.StatusInternalServerError, ErrorResponse{
+		Error:   "simulation_start_failed",
+		Message: "The daemon hit an internal error while starting the simulation.",
+		Hint: "The daemon log (niac.error.log) has the cause under request ID " + requestID +
+			". Include that line when reporting the problem.",
+	})
+}
+
+// simulationRefusal classifies a start or preflight failure the operator can
+// act on. It returns nil for a fault inside the daemon.
+func simulationRefusal(err error) *OperatorError {
 	var (
+		refusal     *OperatorError
 		listErr     *config.ListError
 		topologyErr *fabric.UnsafeTopologyError
 	)
 	switch {
-	case errors.Is(err, ErrSimulationDeviceLimitExceeded):
-		writeError(w, r, http.StatusBadRequest, "device_limit_reached",
-			"Simulation exceeds the maximum supported device count", nil)
-	case errors.Is(err, ErrSimulationSessionConflict):
-		writeError(
-			w,
-			r,
-			http.StatusConflict,
-			"simulation_session_conflict",
-			"The selected interface or physical VLAN is already assigned to another active scenario",
-			nil,
-		)
-	case errors.Is(err, ErrSimulationSessionIDRequired):
-		writeError(w, r, http.StatusBadRequest, "validation_failed",
-			"A scenario ID is required for a shared trunk", nil)
-	case errors.Is(err, ErrSimulationSessionCapacity):
-		writeError(w, r, http.StatusConflict, "session_capacity_reached",
-			"The daemon is already running its maximum number of scenarios", nil)
-	case errors.Is(err, ErrSimulationDeviceCapacity):
-		writeError(w, r, http.StatusConflict, "device_capacity_reached",
-			"Running this scenario would exceed the daemon's total device capacity", nil)
-	case errors.Is(err, config.ErrSSHPasswordUnavailable):
-		writeError(w, r, http.StatusBadRequest, "runtime_requirements_unmet",
-			"Configuration runtime requirements are not met",
-			[]ErrorDetail{{Field: "ssh.passwordEnv", Issue: err.Error()}})
-	case writeManagedConfigPathError(w, r, err):
-	case errors.As(err, &listErr):
-		// Semantic validation already carries a finding per field. Collapsing
-		// it to a 500 left the operator with nothing to fix.
-		writeError(w, r, http.StatusBadRequest, "validation_failed", "Validation failed",
-			validationErrorDetails(listErr))
+	case errors.As(err, &refusal):
+		return refusal
 	case errors.As(err, &topologyErr):
-		// Preflight answers this exact config with this exact list; start
-		// answered "Failed to start simulation" and a 500 (P1b-4).
-		writeError(w, r, http.StatusBadRequest, "preflight_failed",
-			"Simulation preflight failed", diagnosticDetails(topologyErr.Diagnostics))
-	default:
-		// The error may include configuration-derived secrets. Record a stable
-		// failure code without writing the error text to logs or the response.
-		s.logger.ErrorContext(
-			r.Context(),
-			"[API] Failed to start simulation",
-			"error_code",
-			"simulation_start_failed",
-		)
-		writeError(w, r, http.StatusInternalServerError, "simulation_start_failed",
-			"Failed to start simulation", nil)
+		return topologyRefusal(topologyErr)
+	case errors.As(err, &listErr):
+		return &OperatorError{
+			Status: http.StatusUnprocessableEntity, Code: CodeConfigInvalid,
+			Message: "The configuration is invalid.",
+			Hint:    "Fix the fields listed below and start again.",
+			Details: validationErrorDetails(listErr), Cause: err,
+		}
+	case errors.Is(err, config.ErrSSHPasswordUnavailable):
+		return &OperatorError{
+			Status: http.StatusUnprocessableEntity, Code: CodeConfigInvalid,
+			Message: "The configuration needs an SSH password the daemon does not have.",
+			Hint: "Set the environment variable named by ssh.passwordEnv in the daemon's " +
+				"environment and restart it, or remove ssh from the configuration.",
+			Details: []ErrorDetail{{Field: "ssh.passwordEnv", Issue: err.Error()}}, Cause: err,
+		}
+	case errors.Is(err, ErrSimulationConfigInvalid):
+		return &OperatorError{
+			Status: http.StatusUnprocessableEntity, Code: CodeConfigInvalid,
+			Message: "The configuration is invalid.",
+			Hint:    "Fix the problems listed below and start again.",
+			Details: preflightErrorDetails(err), Cause: err,
+		}
+	case errors.Is(err, ErrSimulationDeviceLimitExceeded):
+		return &OperatorError{
+			Status: http.StatusUnprocessableEntity, Code: "device_limit_reached",
+			Message: "The configuration has more devices than this host can simulate.",
+			Hint:    "Remove devices from the configuration, or run it on a host with more memory.",
+			Cause:   err,
+		}
+	case errors.Is(err, ErrSimulationSessionIDRequired):
+		return &OperatorError{
+			Status: http.StatusUnprocessableEntity, Code: CodeConfigInvalid,
+			Message: "A trunk binding needs a scenario ID.",
+			Hint:    "Name the scenario (--session on the CLI) and start again.",
+			Details: []ErrorDetail{{Field: "sessionId", Issue: "required for a trunk binding"}},
+			Cause:   err,
+		}
+	case errors.Is(err, ErrSimulationSessionConflict):
+		return &OperatorError{
+			Status: http.StatusConflict, Code: CodeSessionConflict,
+			Message: "The interface or VLAN is already used by another running scenario.",
+			Hint:    "Stop that scenario first, or pick another interface or VLAN.",
+			Cause:   err,
+		}
+	case errors.Is(err, ErrSimulationSessionCapacity):
+		return &OperatorError{
+			Status: http.StatusConflict, Code: "session_capacity_reached",
+			Message: "The daemon is already running its maximum number of scenarios.",
+			Hint:    "Stop a running scenario, then start this one.",
+			Cause:   err,
+		}
+	case errors.Is(err, ErrSimulationDeviceCapacity):
+		return &OperatorError{
+			Status: http.StatusConflict, Code: "device_capacity_reached",
+			Message: "Running this scenario would exceed the daemon's total device capacity.",
+			Hint:    "Stop a running scenario to free capacity, then start this one.",
+			Cause:   err,
+		}
 	}
+	return nil
+}
+
+// topologyRefusal turns compiler findings into one refusal. A binding the
+// operator has not approved is the headline when present; everything else is
+// a configuration problem.
+func topologyRefusal(topologyErr *fabric.UnsafeTopologyError) *OperatorError {
+	refusal := &OperatorError{
+		Status: http.StatusUnprocessableEntity, Code: CodeConfigInvalid,
+		Message: "The scenario cannot be compiled into a safe topology.",
+		Hint:    "Fix the problems listed below; Preflight reports the same list.",
+		Details: diagnosticDetails(topologyErr.Diagnostics),
+		Cause:   topologyErr,
+	}
+	for _, diagnostic := range topologyErr.Diagnostics {
+		if diagnostic.Code == fabric.CodeAttachmentPolicyDenied {
+			refusal.Code = CodeInterfaceNotApproved
+			refusal.Message = diagnostic.Message
+			refusal.Hint = diagnostic.Hint
+			return refusal
+		}
+	}
+	return refusal
 }
 
 func writeManagedConfigPathError(w http.ResponseWriter, r *http.Request, err error) bool {

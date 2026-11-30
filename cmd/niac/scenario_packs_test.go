@@ -248,18 +248,18 @@ func TestPolicyDeniedMessageNamesAnApprovingFlag(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			report := fabric.CompilePhysicalBinding(tt.binding)
-			var message string
+			var message, hint string
 			for _, diagnostic := range report.Diagnostics {
 				if diagnostic.Code == fabric.CodeAttachmentPolicyDenied {
-					message = diagnostic.Message
+					message, hint = diagnostic.Message, diagnostic.Hint
 				}
 			}
 			if !strings.Contains(message, `interface "`+tt.binding.Interface+`"`) {
 				t.Fatalf("message does not name the interface: %q", message)
 			}
-			_, after, found := strings.Cut(message, "niac attachment-policy add ")
+			_, after, found := strings.Cut(hint, "niac attachment-policy add ")
 			if !found {
-				t.Fatalf("message names no command: %q", message)
+				t.Fatalf("hint names no command: %q", hint)
 			}
 			value, _, _ := strings.Cut(after, "`")
 			policy, err := attachpolicy.Parse(value)

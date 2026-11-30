@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/MustardSeedNetworks/niac-go/internal/api"
 	"github.com/MustardSeedNetworks/niac-go/internal/capture"
 	"github.com/MustardSeedNetworks/niac-go/internal/config"
 	"github.com/MustardSeedNetworks/niac-go/internal/fabric"
@@ -33,11 +34,11 @@ func startSimulationStack(
 	restore restoreRuntimeState,
 ) (*capture.Engine, *protocols.Stack, context.CancelFunc, error) {
 	if err := protocols.ValidateConfiguredBehaviorTargets(cfg, topology); err != nil {
-		return nil, nil, nil, err
+		return nil, nil, nil, fmt.Errorf("%w: %w", api.ErrSimulationConfigInvalid, err)
 	}
 	engine, err := capture.New(iface, debugLevel)
 	if err != nil {
-		return nil, nil, nil, fmt.Errorf("create capture engine: %w", err)
+		return nil, nil, nil, captureOpenRefusal(iface, err)
 	}
 
 	stack := protocols.NewStack(engine, cfg, logging.NewDebugConfig(debugLevel))

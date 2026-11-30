@@ -44,25 +44,20 @@ func (r *sessionRegistry) validateReplacement(sessionID string, binding fabric.B
 			continue
 		}
 		if active.Binding.Mode == fabric.ModeDirect || binding.Mode == fabric.ModeDirect {
-			return fmt.Errorf("%w: %s", ErrInterfaceInUse, binding.Interface)
+			return sessionConflict(id, "Interface "+binding.Interface)
 		}
 		activeNative := active.Binding.Mode == fabric.ModeAccess
 		incomingNative := binding.Mode == fabric.ModeAccess
 
 		if activeNative && incomingNative {
-			return fmt.Errorf("%w: %s", ErrInterfaceInUse, binding.Interface)
+			return sessionConflict(id, "The untagged (access) slot on "+binding.Interface)
 		}
 		if activeNative != incomingNative {
 			// One native, one tagged — different demux slots, no conflict.
 			continue
 		}
 		if active.Binding.AccessVLAN == binding.AccessVLAN {
-			return fmt.Errorf(
-				"%w: VLAN %d on %s",
-				ErrPhysicalVLANInUse,
-				binding.AccessVLAN,
-				binding.Interface,
-			)
+			return sessionConflict(id, fmt.Sprintf("VLAN %d on %s", binding.AccessVLAN, binding.Interface))
 		}
 	}
 	return nil

@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"net/netip"
+	"runtime"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/config"
 	"github.com/MustardSeedNetworks/niac-go/internal/safeconv"
@@ -115,7 +116,7 @@ func (c *scenarioCompiler) validateBindingMode() {
 		return
 	}
 	if !c.binding.PolicyApproved {
-		c.add(CodeAttachmentPolicyDenied, "interface", policyDeniedMessage(c.binding))
+		c.report.Diagnostics = append(c.report.Diagnostics, policyDenied(c.binding))
 	}
 	switch c.binding.Mode {
 	case ModeDirect:
@@ -139,10 +140,15 @@ func (c *scenarioCompiler) validateBindingMode() {
 // approve the binding. The daemon takes its policy only from the operator, via
 // the root-owned policy file or its flags, so the remedy is the command that
 // edits the file; docs/ATTACHMENTS.md covers the rest.
-func policyDeniedMessage(binding Binding) string {
-	const base = "physical attachment is not approved by operator policy"
+// policyDenied names the interface and binding the operator has not approved
+// and the exact command that approves it.
+func policyDenied(binding Binding) Diagnostic {
+	denied := Diagnostic{
+		Code: CodeAttachmentPolicyDenied, Field: "interface",
+		Message: "physical attachment is not approved by operator policy",
+	}
 	if binding.Interface == "" {
-		return base
+		return denied
 	}
 	var value string
 	switch binding.Mode {
@@ -151,13 +157,23 @@ func policyDeniedMessage(binding Binding) string {
 	case ModeAccess, ModeTrunk:
 		value = fmt.Sprintf("%s:%d", binding.Mode, binding.AccessVLAN)
 	default:
-		return base
+		return denied
 	}
+	denied.Message = fmt.Sprintf("interface %q is not approved for a %s binding by the attachment policy",
+		binding.Interface, binding.Mode)
+	denied.Hint = fmt.Sprintf("Approve it with `%s niac attachment-policy add %s=%s`, then restart the daemon "+
+		"so it reads the policy file (docs/ATTACHMENTS.md, \"Approving an interface\").",
+		privilegePrefix(), binding.Interface, value)
+	return denied
+}
 
-	return fmt.Sprintf("%s: interface %q has no approved %s binding; as root run "+
-		"`niac attachment-policy add %s=%s`, then restart the daemon "+
-		"(see docs/ATTACHMENTS.md, \"Approving an interface\")",
-		base, binding.Interface, binding.Mode, binding.Interface, value)
+// privilegePrefix is how this host runs a command as root: the policy file is
+// root-owned. Windows has no sudo; the command needs an elevated shell there.
+func privilegePrefix() string {
+	if runtime.GOOS == "windows" {
+		return "(in an elevated shell)"
+	}
+	return "sudo"
 }
 
 func (c *scenarioCompiler) compileNetworks() {

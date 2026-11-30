@@ -3,7 +3,7 @@ package api
 import (
 	"bytes"
 	"encoding/json"
-	"fmt"
+	"errors"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -206,17 +206,27 @@ func TestHandleSimulationStopReturnsSessionNotFound(t *testing.T) {
 	}
 }
 
-func TestHandleSimulationStartDoesNotLogSensitiveErrorText(t *testing.T) {
+// An unclassified start failure is the daemon's own fault: the cause goes to
+// the daemon log under the request ID, and only the ID goes to the client.
+// The log used to omit the cause in case it held config-derived secrets, which
+// left a bare "Failed to start simulation" that no one could act on; the log
+// is readable only by the daemon's account.
+func TestHandleSimulationStartLogsCauseNotResponse(t *testing.T) {
 	const secret = "do-not-log-this-password"
+	const cause = "pcap: some internal failure detail"
 	var logs bytes.Buffer
+	previous := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&logs, nil)))
+	t.Cleanup(func() { slog.SetDefault(previous) })
 	server := &Server{
-		daemon: &preflightDaemon{startErr: fmt.Errorf("startup failed with password %s", secret)},
-		logger: slog.New(slog.NewTextHandler(&logs, nil)),
+		daemon: &preflightDaemon{startErr: errors.New(cause + " with password " + secret + " and community=" + secret)},
+		logger: slog.Default(),
 	}
 	req := httptest.NewRequest(http.MethodPost, "/api/v1/simulation", strings.NewReader(`{
   "interface":"eth0",
   "configData":"devices: []"
 }`))
+	req.Header.Set("X-Request-ID", "REQ123")
 	rec := httptest.NewRecorder()
 
 	server.handleSimulationStart(rec, req)
@@ -224,11 +234,17 @@ func TestHandleSimulationStartDoesNotLogSensitiveErrorText(t *testing.T) {
 	if rec.Code != http.StatusInternalServerError {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusInternalServerError)
 	}
+	if !strings.Contains(logs.String(), cause) || !strings.Contains(logs.String(), "REQ123") {
+		t.Fatalf("log lacks the cause or the request ID: %s", logs.String())
+	}
 	if strings.Contains(logs.String(), secret) {
 		t.Fatalf("log contains sensitive error text: %s", logs.String())
 	}
-	if !strings.Contains(logs.String(), "error_code=simulation_start_failed") {
-		t.Fatalf("log does not contain the safe failure code: %s", logs.String())
+	if strings.Contains(rec.Body.String(), cause) || strings.Contains(rec.Body.String(), secret) {
+		t.Fatalf("response carries the internal cause: %s", rec.Body.String())
+	}
+	if !strings.Contains(rec.Body.String(), `"hint":"The daemon log (niac.error.log) has the cause under request ID REQ123`) {
+		t.Fatalf("response does not point at the log entry: %s", rec.Body.String())
 	}
 }
 
