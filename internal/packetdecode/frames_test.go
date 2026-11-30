@@ -6,6 +6,8 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/gopacket/gopacket/layers"
+
 	"github.com/MustardSeedNetworks/niac-go/internal/packetdecode"
 )
 
@@ -77,7 +79,7 @@ func frameBytes(t testing.TB, name string) []byte {
 func decode(t testing.TB, frame []byte) map[string]any {
 	t.Helper()
 	out := map[string]any{"protocol": "Unknown", "summary": ""}
-	packetdecode.Enrich(out, frame)
+	packetdecode.Enrich(out, frame, layers.LinkTypeEthernet)
 
 	return out
 }

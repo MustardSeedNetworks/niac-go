@@ -42,7 +42,7 @@ func TestExportedCaptureReadsBackAsTheLiveViewShowedIt(t *testing.T) {
 	ring := make([]capturering.Frame, 0, len(frames))
 	for i, f := range frames {
 		wire := sse.GopacketToWire(
-			gopacket.NewPacket(f.bytes, layers.LayerTypeEthernet, gopacket.Default))
+			gopacket.NewPacket(f.bytes, layers.LayerTypeEthernet, gopacket.Default), layers.LinkTypeEthernet)
 		live[i], _ = wire["protocol"].(string)
 		liveSummary[i], _ = wire["summary"].(string)
 		liveTree[i], _ = wire["tree"].([]packetdecode.Node)

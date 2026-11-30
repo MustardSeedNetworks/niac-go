@@ -254,6 +254,12 @@ func (e *Engine) StartCaptureContext(ctx context.Context, handler func(gopacket.
 	}
 }
 
+// LinkType is the interface's link-layer header type, which a decoder needs:
+// not every interface frames its packets as Ethernet.
+func (e *Engine) LinkType() layers.LinkType {
+	return e.handle.LinkType()
+}
+
 // SetFilter sets a BPF filter on the capture.
 func (e *Engine) SetFilter(filter string) error {
 	if err := e.handle.SetBPFFilter(filter); err != nil {

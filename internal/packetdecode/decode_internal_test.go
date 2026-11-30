@@ -3,6 +3,8 @@ package packetdecode
 import (
 	"slices"
 	"testing"
+
+	"github.com/gopacket/gopacket/layers"
 )
 
 // A real 802.1Q-tagged RSTP BPDU captured from NIAC's own trunk on CT304.
@@ -31,7 +33,7 @@ func taggedBPDU() []byte {
 
 func TestEnrichWithLayersDecodesTaggedBPDU(t *testing.T) {
 	out := map[string]any{"protocol": "Unknown", "summary": ""}
-	Enrich(out, taggedBPDU())
+	Enrich(out, taggedBPDU(), layers.LinkTypeEthernet)
 
 	if got := out["protocol"]; got != "STP" {
 		t.Errorf("protocol = %v, want STP — a tagged BPDU is not Unknown", got)
@@ -51,7 +53,7 @@ func TestEnrichWithLayersDecodesTaggedBPDU(t *testing.T) {
 // its 802.1Q tag, the LLC header and the STP layer, in frame order.
 func TestEnrichEmitsTreeForTaggedBPDU(t *testing.T) {
 	out := map[string]any{"protocol": "Unknown", "summary": ""}
-	Enrich(out, taggedBPDU())
+	Enrich(out, taggedBPDU(), layers.LinkTypeEthernet)
 
 	tree, ok := out["tree"].([]Node)
 	if !ok {
@@ -86,7 +88,7 @@ func TestEnrichWithLayersStillClassifiesIPv4(t *testing.T) {
 		0x08, 0x00, 0xf7, 0xff, 0x00, 0x01, 0x00, 0x01,
 	}
 	out := map[string]any{"protocol": "Unknown", "summary": ""}
-	Enrich(out, frame)
+	Enrich(out, frame, layers.LinkTypeEthernet)
 
 	if got := out["protocol"]; got != "ICMP" {
 		t.Errorf("protocol = %v, want ICMP", got)

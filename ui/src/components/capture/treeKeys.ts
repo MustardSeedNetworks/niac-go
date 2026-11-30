@@ -15,7 +15,8 @@ interface KeyPress {
 
 /**
  * What a key does in the packet details tree, following Wireshark: arrows
- * move and open/close, Shift+→/← the whole subtree, Ctrl+→/← every subtree.
+ * move and open/close, Shift+→/← the whole subtree, ⌘/Ctrl+→/← every subtree
+ * (`ctrl` is the platform's primary modifier; see shortcuts.ts).
  */
 export function treeKeyAction(
   press: KeyPress,

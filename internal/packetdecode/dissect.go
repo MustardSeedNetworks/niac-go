@@ -4,6 +4,8 @@ import (
 	"strconv"
 	"strings"
 	"unicode/utf8"
+
+	"github.com/gopacket/gopacket/layers"
 )
 
 // Limits on what one frame may cost to dissect and to show. A capture is
@@ -64,9 +66,9 @@ type dissection struct {
 	truncated bool
 }
 
-func dissect(buf []byte) dissection {
+func dissect(buf []byte, link layers.LinkType) dissection {
 	d := dissection{buf: buf}
-	d.ethernet()
+	d.dissectLink(link)
 	d.enforceBudget()
 	d.info = capText(d.info, maxInfoBytes)
 

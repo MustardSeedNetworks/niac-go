@@ -30,6 +30,7 @@ import { DisplayFilterBar } from './DisplayFilterBar';
 import { HexPane } from './HexPane';
 import { PacketTable, ROW_HEIGHT } from './PacketTable';
 import { PaneSplitter } from './PaneSplitter';
+import { isMacPlatform, primary } from './shortcuts';
 import { treeKeyAction } from './treeKeys';
 import { useCaptureShortcuts } from './useCaptureShortcuts';
 
@@ -115,6 +116,7 @@ export function CaptureWorkspace({
 }: CaptureWorkspaceProps) {
   const { t } = useTranslation('pages');
   const phone = usePhoneLayout();
+  const mac = useMemo(isMacPlatform, []);
   const [draft, setDraft] = useState('');
   const [applied, setApplied] = useState('');
   const [selection, setSelection] = useState<Selection>({ packetId: null, path: null, key: null });
@@ -268,7 +270,7 @@ export function CaptureWorkspace({
   });
 
   const onListKey = (event: React.KeyboardEvent) => {
-    const ctrl = event.ctrlKey && !event.metaKey;
+    const ctrl = primary(event, mac);
     const page = Math.max(
       1,
       Math.floor((listScrollRef.current?.clientHeight ?? 0) / ROW_HEIGHT) - 1,
@@ -298,7 +300,7 @@ export function CaptureWorkspace({
 
   const onTreeKey = (event: React.KeyboardEvent) => {
     const action = treeKeyAction(
-      { key: event.key, ctrl: event.ctrlKey && !event.metaKey, shift: event.shiftKey },
+      { key: event.key, ctrl: primary(event, mac), shift: event.shiftKey },
       rows,
       selection.path,
     );

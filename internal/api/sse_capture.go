@@ -4,6 +4,7 @@ package api
 
 import (
 	"github.com/gopacket/gopacket"
+	"github.com/gopacket/gopacket/layers"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/api/sse"
 )
@@ -14,9 +15,9 @@ import (
 // observer's so the UI stream reader needs no branch for the two sources.
 //
 // Direction is always "rx" — standalone capture is read-only.
-func (s *Server) BroadcastCapturePacket(pkt gopacket.Packet) {
+func (s *Server) BroadcastCapturePacket(pkt gopacket.Packet, link layers.LinkType) {
 	if s == nil || s.sseHub == nil || pkt == nil {
 		return
 	}
-	s.sseHub.BroadcastPacket(sse.GopacketToWire(pkt))
+	s.sseHub.BroadcastPacket(sse.GopacketToWire(pkt, link))
 }

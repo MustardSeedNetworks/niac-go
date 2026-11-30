@@ -3,6 +3,8 @@ package capture
 import (
 	"testing"
 	"time"
+
+	"github.com/gopacket/gopacket/layers"
 )
 
 // Every row carries the same number of fraction digits, so the packet list's
@@ -22,7 +24,7 @@ func TestPacketTimestampsKeepMicrosecondPrecision(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			packet := buildTCPPacket(t, 50000, 80, true, nil)
 			packet.Metadata().Timestamp = base.Add(tc.offset)
-			if got := parsePacket(packet, 1).Timestamp; got != tc.want {
+			if got := parsePacket(packet, 1, layers.LinkTypeEthernet).Timestamp; got != tc.want {
 				t.Errorf("timestamp = %q, want %q", got, tc.want)
 			}
 		})

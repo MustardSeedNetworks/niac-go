@@ -177,7 +177,8 @@ func TestValidateGlobalHeaderEndianness(t *testing.T) {
 
 func TestValidLinkTypes(t *testing.T) {
 	// Verify some known link types are in the map
-	expectedTypes := []uint32{0, 1, 6, 101, 113, 127}
+	// 108 (OpenBSD loopback) and 276 (Linux cooked v2) are what lo0 and "any" write.
+	expectedTypes := []uint32{0, 1, 6, 101, 108, 113, 127, 276}
 
 	for _, lt := range expectedTypes {
 		if !validLinkTypes[lt] {

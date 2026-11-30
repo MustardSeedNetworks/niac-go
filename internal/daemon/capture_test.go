@@ -8,6 +8,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gopacket/gopacket/layers"
+
 	"github.com/gopacket/gopacket"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/api"
@@ -215,6 +217,8 @@ type fakeCaptureEngine struct {
 	stats    capture.Stats
 	statsErr error
 }
+
+func (*fakeCaptureEngine) LinkType() layers.LinkType { return layers.LinkTypeEthernet }
 
 // errFakeCaptureStats is the failure a fakeCaptureEngine reports when it is
 // configured to refuse its counters.

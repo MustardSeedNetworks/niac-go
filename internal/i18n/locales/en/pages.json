@@ -46,7 +46,7 @@
       "apply": "Apply display filter",
       "clear": "Clear display filter",
       "label": "Display filter",
-      "placeholder": "Apply a display filter … <Ctrl-/>",
+      "placeholder": "Apply a display filter … <{{keys}}>",
       "suggestions": "Field and protocol names"
     },
     "list": {
@@ -116,19 +116,19 @@
     },
     "toolbar": {
       "autoScroll": "Automatically scroll to the last packet",
-      "collapseAll": "Collapse all (Ctrl+←)",
+      "collapseAll": "Collapse all ({{keys}})",
       "coloringRules": "Coloring rules",
       "colorize": "Colorize packet list",
-      "expandAll": "Expand all (Ctrl+→)",
+      "expandAll": "Expand all ({{keys}})",
       "export": "Export dissections",
       "exportTitle": "Export the displayed packets and their details as JSON",
       "first": "Go to first packet",
       "follow": "Follow stream",
-      "followTitle": "Follow the selected packet's TCP or UDP stream (Ctrl+Alt+Shift+T)",
+      "followTitle": "Follow the selected packet's TCP or UDP stream ({{keys}})",
       "label": "Capture toolbar",
       "last": "Go to last packet",
-      "next": "Go to next packet (Ctrl+↓)",
-      "previous": "Go to previous packet (Ctrl+↑)",
+      "next": "Go to next packet ({{keys}})",
+      "previous": "Go to previous packet ({{keys}})",
       "savePcapng": "Save .pcapng",
       "timeFormat": "Time"
     },

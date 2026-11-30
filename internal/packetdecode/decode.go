@@ -32,18 +32,18 @@ const dot1qLLCMinPayload = 5
 // minEtherType is the first value that is an EtherType rather than a length.
 const minEtherType = 0x0600
 
-// Enrich does a best-effort gopacket decode of buf and writes the decoded
-// fields into out. Decode errors are swallowed: the caller still has the raw
+// Enrich does a best-effort gopacket decode of buf, a frame of the given link
+// type, and writes the decoded fields into out. Decode errors are swallowed: the caller still has the raw
 // bytes, and a frame NIAC cannot name is better shown unnamed than dropped.
 //
 // The flat keys (protocol, addresses, ports) come from gopacket; the "tree" and
 // the Wireshark-worded "summary" come from dissect, which owns the byte
 // offsets. Both read the same frame, so they cannot disagree about what it is.
-func Enrich(out map[string]any, buf []byte) {
+func Enrich(out map[string]any, buf []byte, link layers.LinkType) {
 	if len(buf) == 0 {
 		return
 	}
-	packet := gopacket.NewPacket(buf, layers.LayerTypeEthernet, gopacket.NoCopy)
+	packet := gopacket.NewPacket(buf, link, gopacket.NoCopy)
 
 	if ethLayer := packet.Layer(layers.LayerTypeEthernet); ethLayer != nil {
 		if eth, ok := ethLayer.(*layers.Ethernet); ok {
@@ -56,7 +56,7 @@ func Enrich(out map[string]any, buf []byte) {
 	enrichNetworkLayer(out, packet)
 	enrichTransportLayer(out, packet)
 
-	d := dissect(buf)
+	d := dissect(buf, link)
 	out["tree"] = d.tree
 	if d.info != "" {
 		out["summary"] = d.info
