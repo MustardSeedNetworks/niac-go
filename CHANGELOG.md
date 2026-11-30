@@ -5,6 +5,21 @@ All notable changes to NIAC will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.133.4](https://github.com/MustardSeedNetworks/niac-go/compare/v0.133.3...v0.133.4) (2026-11-30)
+
+
+### Bug Fixes
+
+* **cli:** fail closed when choosing the daemon certificate to trust ([#3205](https://github.com/MustardSeedNetworks/niac-go/issues/3205)) ([0179f27](https://github.com/MustardSeedNetworks/niac-go/commit/0179f27b3ec5bf999ebfbc41e72368d13018b3da)), closes [#3204](https://github.com/MustardSeedNetworks/niac-go/issues/3204)
+* **deps:** update dependency lucide-react to v1.78.0 ([#3202](https://github.com/MustardSeedNetworks/niac-go/issues/3202)) ([c25df5f](https://github.com/MustardSeedNetworks/niac-go/commit/c25df5fde362d179734ecd550ec78cf45f38331e))
+* **library:** list networks without reloading every file, and report a failed list ([#3210](https://github.com/MustardSeedNetworks/niac-go/issues/3210)) ([248646c](https://github.com/MustardSeedNetworks/niac-go/commit/248646c072e5640c19f9048977972f558f098e58)), closes [#3207](https://github.com/MustardSeedNetworks/niac-go/issues/3207)
+* **ui:** run history duration in min/sec; dashboard offers View, not Start, while running ([#3208](https://github.com/MustardSeedNetworks/niac-go/issues/3208)) ([39d0281](https://github.com/MustardSeedNetworks/niac-go/commit/39d0281375530b4517c6d0d399824791786313d8))
+
+
+### Code Refactoring
+
+* **ui:** Settings is Appearance, Daemon and About only ([#3206](https://github.com/MustardSeedNetworks/niac-go/issues/3206)) ([29b140f](https://github.com/MustardSeedNetworks/niac-go/commit/29b140fe7c17ee092be77c0925a7d98694396669))
+
 ## [0.133.3](https://github.com/MustardSeedNetworks/niac-go/compare/v0.133.2...v0.133.3) (2026-11-30)
 
 
