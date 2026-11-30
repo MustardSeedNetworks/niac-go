@@ -26,35 +26,42 @@ import (
 // remains for a daemon whose certificate this host cannot see, and has to be
 // asked for.
 func newCLIClient(apiURL, caCert string, insecure bool) (*cliclient.Client, error) {
-	var trustNote string
-	if caCert == "" && !insecure {
-		caCert, trustNote = localTrustAnchor(apiURL)
+	cfg := cliclient.Config{BaseURL: apiURL, Token: cliToken(apiURL), Insecure: insecure}
+	switch {
+	case insecure:
+	case caCert != "":
+		pem, err := os.ReadFile(caCert) // #nosec G304 -- the operator's own --cacert path
+		if err != nil {
+			return nil, fmt.Errorf("read daemon certificate %s: %w "+
+				"(check the path and that this user can read it, or run as the daemon's account)", caCert, err)
+		}
+		cfg.CertPEM, cfg.CertSource = pem, caCert
+	default:
+		var cert daemonCert
+		cert, cfg.TrustNote = localTrustAnchor(apiURL)
+		cfg.CertPEM, cfg.CertSource = cert.pem, cert.path
 	}
 
-	return cliclient.New(cliclient.Config{
-		BaseURL:   apiURL,
-		Token:     cliToken(apiURL),
-		CertPath:  caCert,
-		TrustNote: trustNote,
-		Insecure:  insecure,
-	})
+	return cliclient.New(cfg)
 }
 
 // localTrustAnchor is the certificate to pin for the daemon at apiURL (the
-// --api value, else NIAC_API_URL, else the default), or why there is none. A certificate found on this host vouches only for a daemon on
-// this host: pinning it for a remote address would trust whatever this host
-// happens to hold. Without a pin the system trust store decides, and the note
-// is quoted if it then refuses the daemon.
-func localTrustAnchor(apiURL string) (string, string) {
+// --api value, else NIAC_API_URL, else the default), or why there is none. A
+// certificate found on this host vouches only for a daemon on this host:
+// pinning it for a remote address would trust whatever this host happens to
+// hold. Without a pin the system trust store decides, and the note is quoted
+// if it then refuses the daemon.
+func localTrustAnchor(apiURL string) (daemonCert, string) {
 	if !isLoopbackURL(cmp.Or(apiURL, os.Getenv("NIAC_API_URL"), cliclient.DefaultBaseURL)) {
-		return "", "the daemon is not on this host, so no local certificate was pinned and the system trust store was used"
+		return daemonCert{}, "the daemon is not on this host, so no local certificate was pinned " +
+			"and the system trust store was used"
 	}
-	path, err := findDaemonCert()
+	cert, err := findDaemonCert()
 	if err != nil {
-		return "", err.Error() + ", so the system trust store was used"
+		return daemonCert{}, err.Error() + ", so the system trust store was used"
 	}
 
-	return path, ""
+	return cert, ""
 }
 
 // cliToken is NIAC_API_TOKEN, or else the local credential when the daemon
@@ -148,6 +155,18 @@ var (
 	errDaemonCertRefused = errors.New("refused the daemon certificate")
 )
 
+// maxCertBytes bounds what is read as a certificate; a daemon's self-signed
+// PEM is well under 4 KiB.
+const maxCertBytes = 1 << 20
+
+// daemonCert is the local daemon's certificate, read once from path. Callers
+// use pem, never path again: the bytes are what was vetted, and the file at
+// path could be different by the time it was reopened.
+type daemonCert struct {
+	path string
+	pem  []byte
+}
+
 // findDaemonCert is the one place the local daemon's certificate is looked
 // for: the CLI client pins what it returns and install-ca installs it.
 //
@@ -159,12 +178,12 @@ var (
 // see the certificate exists and still not read it; that is a refusal too.
 //
 // A certificate is accepted only from a location its trusted owners control,
-// see certTrust.
-func findDaemonCert() (string, error) {
+// see certTrust, and is read through the same open that was judged.
+func findDaemonCert() (daemonCert, error) {
 	return daemonCertSearch(defaultCertDir(), daemonCertRoots(), localCertTrust())
 }
 
-func daemonCertSearch(certDir string, roots []string, trust certTrust) (string, error) {
+func daemonCertSearch(certDir string, roots []string, trust certTrust) (daemonCert, error) {
 	certFile, _ := api.DefaultCertPaths(certDir)
 	candidates := []string{certFile}
 	if !filepath.IsAbs(certFile) {
@@ -175,15 +194,15 @@ func daemonCertSearch(certDir string, roots []string, trust certTrust) (string, 
 	}
 
 	for _, path := range candidates {
-		err := trust.check(path)
+		pem, err := trust.read(path)
 		if err == nil {
-			return path, nil
+			return daemonCert{path: path, pem: pem}, nil
 		}
 		if !errors.Is(err, fs.ErrNotExist) {
-			return "", fmt.Errorf("%w %s: %w; the search stopped there rather than "+
+			return daemonCert{}, fmt.Errorf("%w %s: %w; the search stopped there rather than "+
 				"trust a certificate from a less authoritative location", errDaemonCertRefused, path, err)
 		}
 	}
 
-	return "", fmt.Errorf("%w in %s", errNoDaemonCert, strings.Join(candidates, ", "))
+	return daemonCert{}, fmt.Errorf("%w in %s", errNoDaemonCert, strings.Join(candidates, ", "))
 }

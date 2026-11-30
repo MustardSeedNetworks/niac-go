@@ -111,3 +111,14 @@ func fetch(t *testing.T, baseURL string) *cliclient.Stats {
 
 	return stats
 }
+
+func TestNewRefusesCertPEMWithoutACertificate(t *testing.T) {
+	_, err := cliclient.New(cliclient.Config{
+		BaseURL:    "https://127.0.0.1:1",
+		CertPEM:    []byte("not a certificate"),
+		CertSource: "/var/lib/niac/certs/server.crt",
+	})
+	if !errors.Is(err, cliclient.ErrRequestFailed) || !strings.Contains(err.Error(), "/var/lib/niac/certs/server.crt") {
+		t.Fatalf("err = %v, want a refusal naming the certificate's source", err)
+	}
+}

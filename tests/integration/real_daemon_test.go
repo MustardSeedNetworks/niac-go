@@ -77,10 +77,16 @@ func TestRealDaemon_GeneratedPackRunsOnLoopback(t *testing.T) {
 	if err != nil {
 		t.Fatalf("read the daemon's local credential: %v", err)
 	}
+	certPath := filepath.Join(certDir, "server.crt")
+	certPEM, err := os.ReadFile(certPath)
+	if err != nil {
+		t.Fatalf("read the daemon's certificate: %v", err)
+	}
 	client, err := cliclient.New(cliclient.Config{
-		BaseURL:  api,
-		Token:    strings.TrimSpace(string(credential)),
-		CertPath: filepath.Join(certDir, "server.crt"),
+		BaseURL:    api,
+		Token:      strings.TrimSpace(string(credential)),
+		CertPEM:    certPEM,
+		CertSource: certPath,
 	})
 	if err != nil {
 		t.Fatalf("api client: %v", err)

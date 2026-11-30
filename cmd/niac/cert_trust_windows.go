@@ -3,6 +3,8 @@
 package main
 
 import (
+	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 
@@ -26,23 +28,32 @@ func localCertTrust() certTrust {
 	return trust
 }
 
-// check reports whether path is a certificate this trust accepts. A path that
-// does not exist is fs.ErrNotExist; anything else that stops it being accepted
-// is an error naming why.
-func (t certTrust) check(path string) error {
+// read returns the certificate at path if this trust accepts it, read through
+// the handle securedir judged, so the bytes returned are the bytes judged. A
+// path that does not exist is fs.ErrNotExist; anything else that stops it
+// being accepted is an error naming why.
+func (t certTrust) read(path string) ([]byte, error) {
 	// securedir reports a missing path as an NT status, which is not
 	// fs.ErrNotExist, so absence is established first.
 	if _, err := os.Lstat(path); err != nil {
-		return err
+		return nil, err
 	}
 	dir, err := securedir.Canonical(filepath.Dir(path), t.opts)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	file, err := securedir.OpenFile(filepath.Join(dir, filepath.Base(path)), os.O_RDONLY, t.opts)
 	if err != nil {
-		return err
+		return nil, err
+	}
+	defer file.Close()
+	pem, err := io.ReadAll(io.LimitReader(file, maxCertBytes+1))
+	if err != nil {
+		return nil, err
+	}
+	if len(pem) > maxCertBytes {
+		return nil, fmt.Errorf("%s is larger than a certificate", path)
 	}
 
-	return file.Close()
+	return pem, nil
 }

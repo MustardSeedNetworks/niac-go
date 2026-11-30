@@ -101,7 +101,7 @@ func TestDaemonCertSearch(t *testing.T) {
 			if tt.wantRel != "" {
 				want = filepath.Join(root, tt.wantRel)
 			}
-			assertCertSearch(t, got, err, want, tt.wantErr, roots)
+			assertCertSearch(t, got.path, err, want, tt.wantErr, roots)
 		})
 	}
 }
@@ -138,8 +138,8 @@ func TestDaemonCertSearchHonorsAbsoluteCertDir(t *testing.T) {
 	writeCert(t, filepath.Join(dir, "server.crt"), server)
 
 	got, err := daemonCertSearch(dir, []string{t.TempDir()}, localCertTrust())
-	if err != nil || got != filepath.Join(dir, "server.crt") {
-		t.Fatalf("path = %q, err = %v", got, err)
+	if err != nil || got.path != filepath.Join(dir, "server.crt") {
+		t.Fatalf("path = %q, err = %v", got.path, err)
 	}
 }
 
@@ -174,15 +174,15 @@ func TestLocalTrustAnchorPinsOnlyForLoopback(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Setenv("NIAC_API_URL", tt.env)
-			path, note := localTrustAnchor(tt.flag)
+			got, note := localTrustAnchor(tt.flag)
 			if tt.wantPin {
-				if path != cert || note != "" {
-					t.Fatalf("path = %q, note = %q, want %s pinned", path, note, cert)
+				if got.path != cert || len(got.pem) == 0 || note != "" {
+					t.Fatalf("path = %q, note = %q, want %s pinned", got.path, note, cert)
 				}
 				return
 			}
-			if path != "" {
-				t.Fatalf("pinned %q for a remote daemon", path)
+			if got.path != "" || got.pem != nil {
+				t.Fatalf("pinned %q for a remote daemon", got.path)
 			}
 			if !strings.Contains(note, tt.wantNote) {
 				t.Fatalf("note = %q, want it to contain %q", note, tt.wantNote)

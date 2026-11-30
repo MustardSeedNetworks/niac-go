@@ -50,11 +50,14 @@ type Config struct {
 	// a daemon on this host publishes (cmd/niac reads it). NIAC_API_TOKEN is
 	// read when this is empty.
 	Token string
-	// CertPath is the daemon's self-signed certificate, trusted as a root so
-	// the connection is verified rather than waved through. Empty means the
+	// CertPEM is the daemon's self-signed certificate, trusted as a root so
+	// the connection is verified rather than waved through. The caller reads
+	// it once, so the bytes it vetted are the bytes trusted. Empty means the
 	// system trust store.
-	CertPath string
-	// TrustNote explains why CertPath is empty - what the search for the
+	CertPEM []byte
+	// CertSource names where CertPEM came from, for error messages.
+	CertSource string
+	// TrustNote explains why CertPEM is empty - what the search for the
 	// daemon's certificate found - and is quoted when verification then fails.
 	TrustNote string
 	// Insecure skips verification. It exists for a daemon whose certificate
@@ -64,11 +67,11 @@ type Config struct {
 
 // Client provides typed access to a running daemon.
 type Client struct {
-	baseURL   string
-	token     string
-	certPath  string
-	trustNote string
-	http      *http.Client
+	baseURL    string
+	token      string
+	certSource string
+	trustNote  string
+	http       *http.Client
 }
 
 // New builds a client, resolving the address, token and trust settings.
@@ -93,11 +96,11 @@ func New(cfg Config) (*Client, error) {
 	}
 
 	return &Client{
-		baseURL:   strings.TrimSuffix(base, "/"),
-		token:     token,
-		certPath:  cfg.CertPath,
-		trustNote: cfg.TrustNote,
-		http:      &http.Client{Transport: transport},
+		baseURL:    strings.TrimSuffix(base, "/"),
+		token:      token,
+		certSource: cfg.CertSource,
+		trustNote:  cfg.TrustNote,
+		http:       &http.Client{Transport: transport},
 	}, nil
 }
 
@@ -112,32 +115,15 @@ func newTransport(cfg Config) (*http.Transport, error) {
 		// Explicitly asked for on the command line: the daemon's certificate is
 		// not visible from this host.
 		tlsConfig.InsecureSkipVerify = true
-	case cfg.CertPath != "":
-		pool, err := poolFromFile(cfg.CertPath)
-		if err != nil {
-			return nil, err
+	case len(cfg.CertPEM) > 0:
+		pool := x509.NewCertPool()
+		if !pool.AppendCertsFromPEM(cfg.CertPEM) {
+			return nil, fmt.Errorf("%w: %s holds no certificate", ErrRequestFailed, cfg.CertSource)
 		}
 		tlsConfig.RootCAs = pool
 	}
 
 	return &http.Transport{TLSClientConfig: tlsConfig}, nil
-}
-
-// poolFromFile trusts the daemon's own certificate. The daemon self-signs on
-// first start, so this is how a same-host CLI verifies the connection instead
-// of skipping the check.
-func poolFromFile(path string) (*x509.CertPool, error) {
-	pem, err := os.ReadFile(path)
-	if err != nil {
-		return nil, fmt.Errorf("read daemon certificate %s: %w "+
-			"(check the path and that this user can read it, or run as the daemon's account)", path, err)
-	}
-	pool := x509.NewCertPool()
-	if !pool.AppendCertsFromPEM(pem) {
-		return nil, fmt.Errorf("%w: %s holds no certificate", ErrRequestFailed, path)
-	}
-
-	return pool, nil
 }
 
 // get fetches one JSON document from the daemon into out.
@@ -205,10 +191,10 @@ func (c *Client) transportError(path string, err error) error {
 func (c *Client) trustError(err *tls.CertificateVerificationError) error {
 	const next = "run `sudo niac install-ca` to trust the daemon's certificate system-wide, " +
 		"or pass --cacert <path to the daemon's certs/server.crt>"
-	if c.certPath != "" {
+	if c.certSource != "" {
 		return fmt.Errorf("%w: trusted %s, which the daemon at %s does not match "+
 			"(was its certificate regenerated?); %s: %w",
-			ErrRequestFailed, c.certPath, c.baseURL, next, err)
+			ErrRequestFailed, c.certSource, c.baseURL, next, err)
 	}
 	why := c.trustNote
 	if why == "" {

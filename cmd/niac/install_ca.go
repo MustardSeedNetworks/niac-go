@@ -19,6 +19,7 @@ import (
 	"crypto/sha256"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"time"
@@ -40,19 +41,60 @@ const (
 	installCATimeoutSeconds = 30
 )
 
-// defaultInstallCAPath is the certificate install-ca uses without --cert: the
-// local daemon's, found by the same search the CLI client pins (findDaemonCert).
-// Nothing found, or a certificate refused where it was found, is an error. It
-// never falls back to a path relative to the current directory: under sudo
-// that would install whatever certificate sits where the command was run.
-func defaultInstallCAPath() (string, error) {
-	path, err := findDaemonCert()
+// installCACert is the certificate install-ca acts on, read once. Without
+// --cert it is the local daemon's, found by the same search the CLI client
+// pins (findDaemonCert); nothing found, or a certificate refused where it was
+// found, is an error. It never falls back to a path relative to the current
+// directory: under sudo that would install whatever certificate sits where the
+// command was run.
+func installCACert(certFlag string) (daemonCert, error) {
+	if certFlag == "" {
+		cert, err := findDaemonCert()
+		if err != nil {
+			return daemonCert{}, fmt.Errorf("%w; pass --cert <path to the daemon's certs/server.crt>, "+
+				"or run as root or the daemon's account so its certificate can be read", err)
+		}
+
+		return cert, nil
+	}
+	abs, err := resolveCertPath(certFlag)
 	if err != nil {
-		return "", fmt.Errorf("%w; pass --cert <path to the daemon's certs/server.crt>, "+
-			"or run as root or the daemon's account so its certificate can be read", err)
+		return daemonCert{}, err
+	}
+	file, err := pathconfine.Open(abs)
+	if err != nil {
+		return daemonCert{}, fmt.Errorf("open %s: %w", abs, err)
+	}
+	defer file.Close()
+	pem, err := io.ReadAll(io.LimitReader(file, maxCertBytes+1))
+	if err != nil {
+		return daemonCert{}, fmt.Errorf("read %s: %w", abs, err)
+	}
+	if len(pem) > maxCertBytes {
+		return daemonCert{}, fmt.Errorf("%s is larger than a certificate", abs)
 	}
 
-	return path, nil
+	return daemonCert{path: abs, pem: pem}, nil
+}
+
+// stageCert writes the certificate's bytes to a file in a new private
+// directory. The platform trust-store tools take a path, and handing them this
+// copy means they install the bytes that were checked, not whatever the
+// original path holds by the time they read it. The returned function removes
+// the copy.
+func stageCert(pem []byte) (string, func(), error) {
+	dir, err := os.MkdirTemp("", "niac-install-ca-")
+	if err != nil {
+		return "", nil, fmt.Errorf("stage certificate: %w", err)
+	}
+	cleanup := func() { _ = os.RemoveAll(dir) }
+	path := filepath.Join(dir, "server.crt")
+	if err = os.WriteFile(path, pem, 0o600); err != nil {
+		cleanup()
+		return "", nil, fmt.Errorf("stage certificate: %w", err)
+	}
+
+	return path, cleanup, nil
 }
 
 // installCAFlags holds the parsed command-line flags for install-ca.
@@ -187,20 +229,19 @@ func runInstallCA(cmd *cobra.Command, _ []string) error {
 		return err
 	}
 
-	certPath := flags.certPath
-	if certPath == "" {
-		if certPath, err = defaultInstallCAPath(); err != nil {
-			return err
-		}
-	}
-	abs, err := resolveCertPath(certPath)
+	cert, err := installCACert(flags.certPath)
 	if err != nil {
 		return err
 	}
+	staged, cleanup, err := stageCert(cert.pem)
+	if err != nil {
+		return err
+	}
+	defer cleanup()
 
-	fp, err := certFingerprint(abs)
+	fp, err := certFingerprint(staged)
 	if err != nil {
-		return err
+		return fmt.Errorf("%s: %w", cert.path, err)
 	}
 
 	if flags.printFingerprint {
@@ -213,14 +254,16 @@ func runInstallCA(cmd *cobra.Command, _ []string) error {
 	defer cancel()
 
 	if flags.uninstall {
-		return runUninstallCA(ctx, abs, fp)
+		return runUninstallCA(ctx, cert.path, staged, fp)
 	}
-	return runInstallCAInstall(ctx, abs, fp)
+	return runInstallCAInstall(ctx, cert.path, staged, fp)
 }
 
-func runInstallCAInstall(ctx context.Context, certPath, fingerprint string) error {
-	fmt.Fprintf(os.Stdout, "Installing %s into the OS trust store...\n", certPath)
-	res, err := truststore.Install(ctx, certPath)
+// runInstallCAInstall installs the staged copy of the certificate read from
+// source.
+func runInstallCAInstall(ctx context.Context, source, staged, fingerprint string) error {
+	fmt.Fprintf(os.Stdout, "Installing %s into the OS trust store...\n", source)
+	res, err := truststore.Install(ctx, staged)
 	if err != nil {
 		printInstallHints(err)
 		return err
@@ -233,9 +276,9 @@ func runInstallCAInstall(ctx context.Context, certPath, fingerprint string) erro
 	return nil
 }
 
-func runUninstallCA(ctx context.Context, certPath, fingerprint string) error {
-	fmt.Fprintf(os.Stdout, "Removing %s from the OS trust store...\n", certPath)
-	res, err := truststore.Uninstall(ctx, certPath)
+func runUninstallCA(ctx context.Context, source, staged, fingerprint string) error {
+	fmt.Fprintf(os.Stdout, "Removing %s from the OS trust store...\n", source)
+	res, err := truststore.Uninstall(ctx, staged)
 	if err != nil {
 		return err
 	}

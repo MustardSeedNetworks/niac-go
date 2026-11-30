@@ -4,6 +4,7 @@ package main
 
 import (
 	"fmt"
+	"io"
 	"io/fs"
 	"os"
 	"os/user"
@@ -24,7 +25,8 @@ const serviceAccount = "niac"
 // certTrust says whose files count as a daemon's certificate. A certificate
 // and every directory above it must be owned by one of owners, and nobody else
 // may be able to write to them, so whoever could have placed or replaced the
-// file is someone the caller already trusts.
+// file is someone the caller already trusts. The only links on the way that
+// are followed are root's.
 //
 // foundation's securedir makes the same judgement but trusts only root and the
 // effective user on unix, while the packaged Linux daemon runs as its own
@@ -52,51 +54,130 @@ func localCertTrust() certTrust {
 	return trust
 }
 
-// check reports whether path is a certificate this trust accepts. A path that
+// maxLinkHops bounds how many root-owned links read follows.
+const maxLinkHops = 40
+
+// read returns the certificate at path if this trust accepts it. A path that
 // does not exist is fs.ErrNotExist; anything else that stops it being accepted,
 // including this user being unable to reach it, is an error naming why.
-func (t certTrust) check(path string) error {
-	// Links are resolved first so the judgement is about where the file really
-	// is. A link an untrusted user planted points somewhere they control, and
-	// that location fails the ownership walk below.
-	resolved, err := filepath.EvalSymlinks(path)
-	if err != nil {
-		return err
+//
+// Every component is examined without following it, from / down: each
+// directory must pass judge, and a link is followed only when root owns it
+// (the macOS /var and /tmp links), in which case the walk starts again on the
+// target. A link anyone else made is refused rather than followed. The file is
+// then opened without following a link, judged through that open descriptor
+// and read from it, so the bytes returned are the bytes judged. Nothing on the
+// path can change in between: every directory on it was just shown to be
+// writable only by trusted owners.
+func (t certTrust) read(path string) ([]byte, error) {
+	for range maxLinkHops {
+		pem, next, err := t.readOnce(path)
+		if err != nil || next == "" {
+			return pem, err
+		}
+		path = next
 	}
-	file, err := os.OpenFile(resolved, os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
+
+	return nil, fmt.Errorf("too many links in %s", path)
+}
+
+// readOnce walks path. It returns the certificate, or the path to walk
+// instead when it meets a root-owned link.
+func (t certTrust) readOnce(path string) ([]byte, string, error) {
+	if !filepath.IsAbs(path) {
+		return nil, "", fmt.Errorf("%s is not an absolute path", path)
+	}
+	parts := strings.FieldsFunc(filepath.Clean(path), func(r rune) bool { return r == filepath.Separator })
+	if len(parts) == 0 {
+		return nil, "", fmt.Errorf("%s is not a file", path)
+	}
+	current := string(filepath.Separator)
+	info, err := os.Lstat(current)
+	if err == nil {
+		err = t.judge(current, info, true)
+	}
 	if err != nil {
-		return err
+		return nil, "", err
+	}
+
+	for i, name := range parts {
+		next := filepath.Join(current, name)
+		if info, err = os.Lstat(next); err != nil {
+			return nil, "", err
+		}
+		if info.Mode()&fs.ModeSymlink != 0 {
+			restart, linkErr := followLink(current, name, info, parts[i+1:])
+			return nil, restart, linkErr
+		}
+		if i == len(parts)-1 {
+			pem, readErr := t.readFile(next)
+			return pem, "", readErr
+		}
+		if !info.IsDir() {
+			return nil, "", fmt.Errorf("%s is not a directory", next)
+		}
+		// The directory holding the certificate gets the file's rule. Above it
+		// a sticky world-writable directory such as /tmp is allowed: nobody can
+		// remove or rename an entry there they do not own, and the next
+		// directory down is checked for its owner.
+		if err = t.judge(next, info, i < len(parts)-2); err != nil {
+			return nil, "", err
+		}
+		current = next
+	}
+
+	return nil, "", fmt.Errorf("%s is not a file", path)
+}
+
+// followLink returns the path to walk instead of dir/name/rest..., where name
+// is a link, or an error when someone other than root made the link.
+func followLink(dir, name string, info fs.FileInfo, rest []string) (string, error) {
+	path := filepath.Join(dir, name)
+	stat, ok := info.Sys().(*syscall.Stat_t)
+	if !ok || stat.Uid != 0 {
+		return "", fmt.Errorf("%s is a link not owned by root; links are followed only "+
+			"when root made them", path)
+	}
+	target, err := os.Readlink(path)
+	if err != nil {
+		return "", err
+	}
+	if !filepath.IsAbs(target) {
+		target = filepath.Join(dir, target)
+	}
+
+	return filepath.Join(append([]string{target}, rest...)...), nil
+}
+
+// readFile opens the certificate without following a link, judges it through
+// the descriptor and returns what that descriptor reads.
+func (t certTrust) readFile(path string) ([]byte, error) {
+	// O_NONBLOCK keeps a planted FIFO from blocking the open before the type
+	// check can refuse it; it does not affect reading a regular file.
+	file, err := os.OpenFile(path, os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
+	if err != nil {
+		return nil, err
 	}
 	defer file.Close()
 	info, err := file.Stat()
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if !info.Mode().IsRegular() {
-		return fmt.Errorf("%s is not a regular file", resolved)
+		return nil, fmt.Errorf("%s is not a regular file", path)
 	}
-	if err = t.judge(resolved, info, false); err != nil {
-		return err
+	if err = t.judge(path, info, false); err != nil {
+		return nil, err
+	}
+	pem, err := io.ReadAll(io.LimitReader(file, maxCertBytes+1))
+	if err != nil {
+		return nil, err
+	}
+	if len(pem) > maxCertBytes {
+		return nil, fmt.Errorf("%s is larger than a certificate", path)
 	}
 
-	// The directory holding the certificate gets the file's rule. Above it a
-	// sticky world-writable directory such as /tmp is allowed: nobody can
-	// remove or rename an entry there they do not own, and the next directory
-	// down is checked for its owner.
-	ancestor := false
-	for dir := filepath.Dir(resolved); ; dir = filepath.Dir(dir) {
-		dirInfo, statErr := os.Lstat(dir)
-		if statErr != nil {
-			return statErr
-		}
-		if err = t.judge(dir, dirInfo, ancestor); err != nil {
-			return err
-		}
-		if parent := filepath.Dir(dir); parent == dir {
-			return nil
-		}
-		ancestor = true
-	}
+	return pem, nil
 }
 
 func (t certTrust) judge(path string, info fs.FileInfo, allowSticky bool) error {
