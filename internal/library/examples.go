@@ -164,12 +164,13 @@ func withAbsoluteIncludePath(data []byte, walksDir string) ([]byte, error) {
 	return data, nil
 }
 
-// exampleEntries lists the examples that no file in the library shadows. A
-// file of the same name wins everywhere a bare name is resolved, so showing the
-// example beside it would list one name twice.
-func exampleEntries(onDisk map[string]bool) []NetworkEntry {
+// exampleEntries lists the examples of catalog that no file in the library
+// shadows. A file of the same name wins everywhere a bare name is resolved, so
+// showing the example beside it would list one name twice. It reads only the
+// catalog's metadata: no example's document is read or generated.
+func exampleEntries(catalog []example, onDisk map[string]bool) []NetworkEntry {
 	var out []NetworkEntry
-	for _, shipped := range exampleCatalog() {
+	for _, shipped := range catalog {
 		if onDisk[shipped.name] {
 			continue
 		}

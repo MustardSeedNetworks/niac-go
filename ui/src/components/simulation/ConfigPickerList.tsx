@@ -1,8 +1,11 @@
-import { Check, FolderOpen, HardDrive, Star } from 'lucide-react';
+import { Check, FolderOpen, HardDrive, RefreshCw, Star } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { ApiError, TimeoutError } from '../../api/errors';
 import { iconSizes } from '../../constants/sizes';
+import { Button } from '../../shared/Button';
 import { CategoryChip } from '../../shared/CategoryChip';
 import { Tooltip } from '../../shared/Tooltip';
+import { ApiErrorMessage } from '../../ui/ApiErrorMessage';
 import { SmallText } from '../../ui/Typography';
 import type { ConfigItem, ViewMode } from './ConfigPicker.types';
 
@@ -28,6 +31,52 @@ export interface ConfigSections {
 }
 
 /**
+ * NetworkListError says the network list did not load: what the daemon or
+ * the browser reported, the request id to find it in the daemon log, and a
+ * retry. It stands in for the list, so a failure is never mistaken for an
+ * empty library.
+ */
+function NetworkListError({ error, onRetry }: { error: unknown; onRetry: () => void }) {
+  const { t } = useTranslation('pages');
+  const { t: tCommon } = useTranslation('common');
+  const message =
+    error instanceof TimeoutError
+      ? t('configPicker.loadTimedOut')
+      : error instanceof Error
+        ? error.message
+        : String(error);
+  const apiError = error instanceof ApiError ? error : null;
+  return (
+    <div
+      className="stack-sm rounded-lg border border-status-error/30 bg-status-error/10 pad-sm"
+      data-testid="config-picker-load-error"
+    >
+      <SmallText className="font-semibold text-status-error-strong">
+        {t('configPicker.loadFailed')}
+      </SmallText>
+      <ApiErrorMessage message={message} details={apiError?.details} />
+      {apiError?.requestId && (
+        <SmallText className="font-mono text-text-muted" data-testid="config-picker-request-id">
+          {t('configPicker.requestId', { id: apiError.requestId })}
+        </SmallText>
+      )}
+      <SmallText className="text-text-muted">{t('configPicker.loadFailedNextStep')}</SmallText>
+      <div>
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={onRetry}
+          icon={<RefreshCw className={iconSizes.sm} />}
+          data-testid="config-picker-retry"
+        >
+          {tCommon('buttons.retry')}
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+/**
  * ConfigsList renders the network list as up to three zones:
  *   1. Local upload (only when the user has picked a file on this page)
  *   2. Favorites   (only when there are starred entries — hidden during search)
@@ -39,6 +88,8 @@ export interface ConfigSections {
 export function ConfigsList({
   sections,
   loading,
+  loadError,
+  onRetry,
   viewMode,
   isSelected,
   isFavorite,
@@ -52,6 +103,9 @@ export function ConfigsList({
 }: {
   sections: ConfigSections;
   loading: boolean;
+  /** Why the network list did not load, or null when it did. */
+  loadError: unknown;
+  onRetry: () => void;
   viewMode: ViewMode;
   isSelected: (item: ConfigItem) => boolean;
   isFavorite: (key: string) => boolean;
@@ -67,12 +121,21 @@ export function ConfigsList({
   const { t } = useTranslation('pages');
 
   if (loading) {
-    return <SmallText className="text-text-muted">{t('configPicker.loadingNetworks')}</SmallText>;
+    return (
+      <SmallText className="text-text-muted" data-testid="config-picker-loading">
+        {t('configPicker.loadingNetworks')}
+      </SmallText>
+    );
   }
 
+  const failed = loadError !== null;
   const total = sections.local.length + sections.favorites.length + sections.all.length;
-  if (total === 0) {
-    return <SmallText className="text-text-muted">{t('configPicker.noMatches')}</SmallText>;
+  if (total === 0 && !failed) {
+    return (
+      <SmallText className="text-text-muted" data-testid="config-picker-empty">
+        {searching ? t('configPicker.noMatches') : t('configPicker.noNetworks')}
+      </SmallText>
+    );
   }
 
   const renderSection = (label: string, items: ConfigItem[]) => {
@@ -124,8 +187,11 @@ export function ConfigsList({
     );
   };
 
+  // A local upload still renders beside a failed list: it does not come from
+  // the library, and it is the way to run something while the list is down.
   return (
     <div className="max-h-[480px] stack-lg overflow-y-auto pr-1">
+      {failed && <NetworkListError error={loadError} onRetry={onRetry} />}
       {renderSection(t('configPicker.localUploadSection'), sections.local)}
       {!searching && renderSection(t('configPicker.favoritesSection'), sections.favorites)}
       {renderSection(

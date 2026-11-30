@@ -10,25 +10,47 @@ import (
 	"github.com/MustardSeedNetworks/niac-go/internal/fabric"
 )
 
-// networkProblem loads path exactly as `niac validate` does and returns the
-// first reason it would refuse the file, on one line, or "" when it is valid.
+// networkCheck is what listing a network file learns by loading it.
+type networkCheck struct {
+	description string
+	useCase     string
+	devices     int
+	// problem is the first reason `niac validate` would refuse the file, on
+	// one line, or "" when it is valid.
+	problem string
+	// segments is set when the file declares segments, whose `config:` files
+	// are its siblings in networks/: its verdict can change when they do.
+	segments bool
+}
+
+// checkNetwork loads path exactly as `niac validate` does.
 //
 // The list used to decode only enough YAML to count devices, so a network the
-// strict loader rejected was listed as ok and failed on start (#2202).
-func networkProblem(path string) string {
+// strict loader rejected was listed as ok and failed on start (#2202). A file
+// that loads is counted from what the loader built, which has one device per
+// authored top-level entry; only a file the loader refuses is parsed a second
+// time to count, so a valid multi-megabyte pack is parsed once.
+func checkNetwork(path string, data []byte) networkCheck {
+	description, useCase := parseHeaderMetadata(data)
+	check := networkCheck{description: description, useCase: useCase}
 	cfg, err := config.Load(path)
 	if err != nil {
-		return firstLoadError(err)
+		check.devices = countDevices(data)
+		check.problem = firstLoadError(err)
+		return check
 	}
+	check.devices = len(cfg.Devices)
+	check.segments = len(cfg.Segments) > 0
 	result := fabric.Validate(cfg, path)
 	if !result.HasErrors() {
-		return ""
+		return check
 	}
 	first := result.Errors[0]
-	if first.Field == "" {
-		return first.Message
+	check.problem = first.Message
+	if first.Field != "" {
+		check.problem = first.Field + ": " + first.Message
 	}
-	return first.Field + ": " + first.Message
+	return check
 }
 
 // firstLoadError reduces a load failure to its first line. A strict decode

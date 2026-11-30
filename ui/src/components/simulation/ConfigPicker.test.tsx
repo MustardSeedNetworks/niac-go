@@ -2,6 +2,7 @@ import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { ApiError, NetworkError, TimeoutError } from '../../api/errors';
 import type { LibraryNetwork } from '../../api/types';
 import '../../i18n';
 import { ConfigPicker } from './ConfigPicker';
@@ -199,6 +200,100 @@ describe('ConfigPicker', () => {
 
       expect(screen.getByTestId('config-example-badge-basic-network')).toBeVisible();
       expect(screen.getByTestId('config-duplicate-basic-network')).toBeVisible();
+    });
+  });
+
+  // A list that failed used to fall through to "Nothing matches", which reads as an empty
+  // library: the operator had nothing to pick and no idea why (#3207).
+  describe('when the list does not load', () => {
+    it.each([
+      {
+        name: 'a daemon error',
+        error: new ApiError('Failed to list networks', 500, 'library_list_failed', [], 'REQ123'),
+        shows: 'Failed to list networks',
+        requestId: 'Request ID: REQ123',
+      },
+      {
+        name: 'a timeout',
+        error: new TimeoutError(),
+        shows: "The daemon didn't answer in time.",
+        requestId: null,
+      },
+      {
+        name: 'an unreachable daemon',
+        error: new NetworkError(),
+        shows: 'Network error: Unable to reach the server',
+        requestId: null,
+      },
+    ])('reports $name with a retry, not an empty list', async ({ error, shows, requestId }) => {
+      fetchLibraryNetworks.mockRejectedValue(error);
+      renderPicker();
+
+      const panel = await screen.findByTestId('config-picker-load-error');
+      expect(within(panel).getByText("Couldn't load the network list.")).toBeVisible();
+      expect(within(panel).getByRole('alert')).toHaveTextContent(shows);
+      if (requestId) {
+        expect(screen.getByTestId('config-picker-request-id')).toHaveTextContent(requestId);
+      } else {
+        expect(screen.queryByTestId('config-picker-request-id')).not.toBeInTheDocument();
+      }
+      expect(screen.getByTestId('config-picker-retry')).toBeVisible();
+      expect(screen.queryByTestId('config-picker-empty')).not.toBeInTheDocument();
+      expect(screen.queryByText(/Nothing matches/)).not.toBeInTheDocument();
+    });
+
+    it('loads the list on retry', async () => {
+      const user = userEvent.setup();
+      fetchLibraryNetworks
+        .mockRejectedValueOnce(new TimeoutError())
+        .mockResolvedValueOnce([network('small-office', 'Branch office')]);
+      renderPicker();
+
+      await user.click(await screen.findByTestId('config-picker-retry'));
+
+      expect(await screen.findByTestId('config-item-saved:small-office')).toBeVisible();
+      expect(screen.queryByTestId('config-picker-load-error')).not.toBeInTheDocument();
+      expect(fetchLibraryNetworks).toHaveBeenCalledTimes(2);
+    });
+
+    it('still shows a local upload, the one thing that can run without the list', async () => {
+      fetchLibraryNetworks.mockRejectedValue(new TimeoutError());
+      render(
+        <MemoryRouter>
+          <ConfigPicker
+            selection={{ source: 'upload', name: 'mine.yaml' }}
+            onSelectUserConfig={vi.fn()}
+            onUpload={vi.fn()}
+            uploadFile={new File(['devices: []'], 'mine.yaml')}
+          />
+        </MemoryRouter>,
+      );
+
+      expect(await screen.findByTestId('config-picker-load-error')).toBeVisible();
+      expect(screen.getByTestId('config-item-local:current')).toBeVisible();
+    });
+  });
+
+  describe('when the list loads', () => {
+    it('says the library is empty when it is', async () => {
+      fetchLibraryNetworks.mockResolvedValue([]);
+      renderPicker();
+
+      expect(await screen.findByTestId('config-picker-empty')).toHaveTextContent(
+        'The library has no networks yet.',
+      );
+      expect(screen.queryByTestId('config-picker-load-error')).not.toBeInTheDocument();
+    });
+
+    it('says nothing matches only for a search that filters everything out', async () => {
+      const user = userEvent.setup();
+      fetchLibraryNetworks.mockResolvedValue([network('small-office', 'Branch office')]);
+      renderPicker();
+      await screen.findByTestId('config-item-saved:small-office');
+
+      await user.type(screen.getByTestId('config-picker-search'), 'no-such-network');
+
+      expect(screen.getByTestId('config-picker-empty')).toHaveTextContent(/^Nothing matches/);
     });
   });
 });

@@ -1,5 +1,5 @@
 import { FileUp, LayoutGrid, List, Search } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { importConfig } from '../../api/client';
 import { duplicateLibraryNetwork, fetchLibraryNetworks } from '../../api/library-client';
@@ -42,6 +42,7 @@ export function ConfigPicker({
   const { t } = useTranslation('pages');
   const [userConfigs, setUserConfigs] = useState<LibraryNetwork[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<unknown>(null);
   const [duplicating, setDuplicating] = useState<string | null>(null);
   const [duplicateNotice, setDuplicateNotice] = useState<
     { kind: 'saved'; name: string } | { kind: 'failed'; reason: string } | null
@@ -51,22 +52,29 @@ export function ConfigPicker({
   const [viewMode, setViewMode] = useState<ViewMode>(() => readPref(VIEW_PREF_KEY, 'grid'));
   const { isFavorite, toggleFavorite } = useFavorites(FAVORITES_STORAGE_KEY);
 
+  // A failed list is reported as a failure, never as an empty library: the
+  // operator cannot pick anything until it loads, so they need to know it
+  // did not, and why (#3207).
+  const loadNetworks = useCallback(async (isCancelled: () => boolean) => {
+    setLoading(true);
+    setLoadError(null);
+    try {
+      const networks = await fetchLibraryNetworks();
+      if (!isCancelled()) setUserConfigs(networks);
+    } catch (err) {
+      if (!isCancelled()) setLoadError(err);
+    } finally {
+      if (!isCancelled()) setLoading(false);
+    }
+  }, []);
+
   useEffect(() => {
     let cancelled = false;
-    fetchLibraryNetworks()
-      .then((networks) => {
-        if (!cancelled) setUserConfigs(networks);
-      })
-      .catch(() => {
-        // Best-effort hydration; the empty state covers failure.
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
+    void loadNetworks(() => cancelled);
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [loadNetworks]);
 
   // Build the unified list — local upload first (most recent action), then
   // the library networks.
@@ -308,6 +316,8 @@ export function ConfigPicker({
       <ConfigsList
         sections={sections}
         loading={loading}
+        loadError={loadError}
+        onRetry={() => void loadNetworks(() => false)}
         viewMode={viewMode}
         isSelected={isItemSelected}
         isFavorite={isFavorite}

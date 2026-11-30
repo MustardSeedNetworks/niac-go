@@ -62,7 +62,12 @@ type FileEntry struct {
 // from each file's header comment block, adds the shipped examples no file
 // shadows, and returns the rows sorted by name. A file `niac validate` would
 // refuse gets Valid=false with its first error instead of crashing the whole
-// list.
+// list. Shipped examples are listed from metadata in the binary; no pack is
+// generated to list it.
+//
+// Loading a file is the expensive part, so a file is loaded only when it, the
+// walks/ tree or (for a file that can depend on them) its siblings changed
+// since the last list (see networkChecks).
 func (l *Library) ListNetworks() ([]NetworkEntry, error) {
 	dir := l.SubDir(KindNetworks)
 	entries, err := os.ReadDir(dir)
@@ -70,53 +75,70 @@ func (l *Library) ListNetworks() ([]NetworkEntry, error) {
 		return nil, fmt.Errorf("read %s: %w", dir, err)
 	}
 
-	out := make([]NetworkEntry, 0, len(entries))
+	names := make([]string, 0, len(entries))
+	infos := make(map[string]os.FileInfo, len(entries))
 	onDisk := make(map[string]bool, len(entries))
+	out := make([]NetworkEntry, 0, len(entries))
 	for _, entry := range entries {
 		if entry.IsDir() || !isYAMLFilename(entry.Name()) {
 			continue
 		}
 		onDisk[trimYAMLExt(entry.Name())] = true
-		row, rowErr := l.networkEntryFor(entry.Name())
-		if rowErr != nil {
+		info, statErr := os.Stat(filepath.Join(dir, entry.Name()))
+		if statErr != nil {
 			// Surface as a row-level error so the UI can show a badge
 			// rather than failing the entire list call.
-			row = NetworkEntry{Name: trimYAMLExt(entry.Name()), Valid: false, Error: rowErr.Error()}
+			out = append(out, NetworkEntry{Name: trimYAMLExt(entry.Name()), Valid: false, Error: statErr.Error()})
+			continue
+		}
+		names = append(names, entry.Name())
+		infos[entry.Name()] = info
+	}
+
+	l.checks.mu.Lock()
+	defer l.checks.mu.Unlock()
+	stamps := networkStamps{walks: walksStamp(l.SubDir(KindWalks)), siblings: siblingsStamp(infos, names)}
+	for _, filename := range names {
+		row, rowErr := l.networkEntryFor(filename, infos[filename], stamps)
+		if rowErr != nil {
+			row = NetworkEntry{Name: trimYAMLExt(filename), Valid: false, Error: rowErr.Error()}
 		}
 		out = append(out, row)
 	}
+	l.checks.forgetMissing(infos)
 
-	out = append(out, exampleEntries(onDisk)...)
+	out = append(out, exampleEntries(exampleCatalog(), onDisk)...)
 	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
 	return out, nil
 }
 
-func (l *Library) networkEntryFor(filename string) (NetworkEntry, error) {
+// networkEntryFor builds one file's row, loading the file only when there is
+// no current verdict for it. The caller holds l.checks.mu.
+func (l *Library) networkEntryFor(filename string, info os.FileInfo, stamps networkStamps) (NetworkEntry, error) {
 	path := filepath.Join(l.SubDir(KindNetworks), filename)
-	info, err := os.Stat(path)
-	if err != nil {
-		return NetworkEntry{}, err
+	check, cached := l.checks.lookup(filename, info, stamps)
+	if !cached {
+		// #nosec G304 -- filename comes from os.ReadDir of the library
+		// subdir we own + isYAMLFilename() filter; not user-supplied path.
+		data, err := os.ReadFile(path)
+		if err != nil {
+			return NetworkEntry{}, err
+		}
+		check = checkNetwork(path, data)
+		l.checks.loads++
+		l.checks.store(filename, info, stamps, check)
 	}
 
-	// #nosec G304 -- filename comes from os.ReadDir of the library
-	// subdir we own + isYAMLFilename() filter; not user-supplied path.
-	data, err := os.ReadFile(path)
-	if err != nil {
-		return NetworkEntry{}, err
-	}
-
-	desc, useCase := parseHeaderMetadata(data)
-	problem := networkProblem(path)
 	return NetworkEntry{
 		Name:        trimYAMLExt(filename),
-		Description: desc,
-		UseCase:     useCase,
-		DeviceCount: countDevices(data),
+		Description: check.description,
+		UseCase:     check.useCase,
+		DeviceCount: check.devices,
 		ModifiedAt:  info.ModTime().UTC(),
 		SizeBytes:   info.Size(),
 		Source:      l.detectSource(filename),
-		Valid:       problem == "",
-		Error:       problem,
+		Valid:       check.problem == "",
+		Error:       check.problem,
 	}, nil
 }
 
