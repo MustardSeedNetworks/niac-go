@@ -2,6 +2,7 @@ import { Activity } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { fetchDebugLevel, updateDebugLevel } from '../../api/client';
+import { isApiError } from '../../api/errors';
 import type { DebugLevel } from '../../api/types';
 import { iconSizes } from '../../constants/sizes';
 import { useActionPermission } from '../../contexts/ScopeContext';
@@ -50,6 +51,9 @@ export function DebugLevelControl() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // The daemon has no stack to hold a level until a scenario runs. That is the
+  // normal idle state, so it gets an explanation and a next step, not an alert.
+  const [idle, setIdle] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -62,9 +66,15 @@ export function DebugLevelControl() {
         setLevel(res.level);
         setDefaultLevel(res.defaultLevel);
         setError(null);
+        setIdle(false);
       })
       .catch((err) => {
-        if (!cancelled) {
+        if (cancelled) {
+          return;
+        }
+        if (isApiError(err) && err.code === 'no_active_simulation') {
+          setIdle(true);
+        } else {
           setError(getErrorMessage(err));
         }
       })
@@ -160,6 +170,11 @@ export function DebugLevelControl() {
       <SmallText className="text-text-muted">
         {t('debug.debugLevelDefault', { level: labelFor(defaultLevel) })}
       </SmallText>
+      {idle && (
+        <SmallText className="text-text-muted" role="status" data-testid="debug-level-idle">
+          {t('debug.debugLevelIdle')}
+        </SmallText>
+      )}
       {error && (
         <SmallText className="text-status-error" role="alert">
           {error}

@@ -77,6 +77,15 @@ describe('SimulationSection', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
+  it('says what the section does and that nothing runs from it', async () => {
+    renderWithResources(<SimulationSection />);
+    await interfacesLoaded();
+    const intro = screen.getByTestId('simulation-settings-intro');
+    expect(intro).toHaveTextContent(/preselected on the Simulation page/);
+    expect(intro).toHaveTextContent(/Nothing runs from here/);
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
   it('selects and clears the interface with the shared picker', async () => {
     renderWithResources(<SimulationSection />);
     await interfacesLoaded();

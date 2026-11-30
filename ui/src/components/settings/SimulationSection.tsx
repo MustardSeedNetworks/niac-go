@@ -122,6 +122,9 @@ export function SimulationSection(): ReactElement {
         <PlugZap className="w-5 h-5 text-brand-accent" aria-hidden="true" />
         <h3 className="text-sm font-semibold text-text-primary">{t('simulation.sectionTitle')}</h3>
       </div>
+      <p className="text-xs text-text-muted" data-testid="simulation-settings-intro">
+        {t('simulation.intro')}
+      </p>
 
       {/* Interface Selector */}
       <div className="stack-sm">

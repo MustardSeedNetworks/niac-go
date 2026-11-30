@@ -798,6 +798,7 @@
     "debugLevelTitle": "Nivel de depuración",
     "debugLevelDescription": "Define cuánto detalle registra cada protocolo en la Consola de depuración. Se aplica de inmediato.",
     "debugLevelDefault": "Predeterminado: {{level}}. Off silencia todo; Trace es el más detallado.",
+    "debugLevelIdle": "No hay ninguna simulación en ejecución, así que todavía no hay un nivel de depuración que cambiar. Inicie un escenario en la página Simulación y luego elija cuánto registra cada protocolo.",
     "levelOff": "Off",
     "levelOffHint": "Silencia todo el registro de protocolos",
     "levelBasic": "Basic",
