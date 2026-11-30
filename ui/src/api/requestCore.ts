@@ -278,10 +278,11 @@ export function parseApiError(text: string, status: number, fallback = ''): ApiE
         error?: string;
         message?: string;
         details?: ApiErrorDetail[];
+        requestId?: string;
       };
       const message = parsed.message || fallback || text;
       const code = parsed.error || 'API_ERROR';
-      return new ApiError(message, status, code, parsed.details ?? []);
+      return new ApiError(message, status, code, parsed.details ?? [], parsed.requestId);
     } catch {
       // Body wasn't JSON — fall through to raw text.
     }

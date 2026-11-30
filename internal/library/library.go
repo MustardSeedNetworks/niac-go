@@ -80,6 +80,9 @@ type Library struct {
 	// bundles records which entries a content bundle installed, so they are
 	// reported as bundle content instead of as the operator's own.
 	bundles bundleIndex
+	// checks caches what loading each networks/ file found (see
+	// networkChecks).
+	checks networkChecks
 }
 
 // DefaultRoot resolves the standard library root following:

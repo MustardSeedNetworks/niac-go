@@ -26,13 +26,23 @@ export class ApiError extends Error {
   /** Structured per-field detail, when the server included one (e.g. an
    * invalid BPF filter's libpcap compile error). */
   readonly details: readonly ApiErrorDetail[];
+  /** The X-Request-ID the daemon logged this failure under, when it sent one,
+   * so a report can be matched to the daemon log line. */
+  readonly requestId?: string;
 
-  constructor(message: string, status: number, code = 'API_ERROR', details: ApiErrorDetail[] = []) {
+  constructor(
+    message: string,
+    status: number,
+    code = 'API_ERROR',
+    details: ApiErrorDetail[] = [],
+    requestId?: string,
+  ) {
     super(message);
     this.name = 'ApiError';
     this.status = status;
     this.code = code;
     this.details = details;
+    this.requestId = requestId;
   }
 }
 

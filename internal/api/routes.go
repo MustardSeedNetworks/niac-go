@@ -664,7 +664,21 @@ func (s *Server) startWorkers(rateLimiterCleanupEvery, alertEvery time.Duration)
 	s.workers.Add("api-alerts", restart, func(ctx context.Context) error {
 		return s.alertLoop(ctx, alertEvery)
 	})
+	if s.libraryReady() {
+		s.workers.Add("api-library-warm", restart, s.warmLibraryList)
+	}
 	s.workers.Start(context.Background())
+}
+
+// warmLibraryList lists the networks once at startup, so the first operator
+// to open the Simulation page does not pay for loading every saved network
+// (a saved pack copy takes about a second). It runs once and finishes; a list
+// that arrives while it runs waits for it and is answered from what it found.
+func (s *Server) warmLibraryList(ctx context.Context) error {
+	if _, err := s.library.ListNetworks(); err != nil {
+		s.logger.WarnContext(ctx, "[API] library: warm network list", "error", err)
+	}
+	return nil
 }
 
 // runSSEHub runs the hub until the supervisor cancels ctx. The hub is stopped
