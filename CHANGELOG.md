@@ -5,6 +5,18 @@ All notable changes to NIAC will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.134.0](https://github.com/MustardSeedNetworks/niac-go/compare/v0.133.4...v0.134.0) (2026-11-30)
+
+
+### Features
+
+* **ui:** packet capture looks and works like Wireshark's main window ([#3211](https://github.com/MustardSeedNetworks/niac-go/issues/3211)) ([b0d0741](https://github.com/MustardSeedNetworks/niac-go/commit/b0d0741061353d98f5b1c3df184ba7ca804d61e2)), closes [#3195](https://github.com/MustardSeedNetworks/niac-go/issues/3195)
+
+
+### Bug Fixes
+
+* **cli:** trust the daemon certificate bytes that were checked ([#3213](https://github.com/MustardSeedNetworks/niac-go/issues/3213)) ([31f6d57](https://github.com/MustardSeedNetworks/niac-go/commit/31f6d57cb3288ff77d28afb7e7a86462b1a1fbc9)), closes [#3212](https://github.com/MustardSeedNetworks/niac-go/issues/3212)
+
 ## [0.133.4](https://github.com/MustardSeedNetworks/niac-go/compare/v0.133.3...v0.133.4) (2026-11-30)
 
 
