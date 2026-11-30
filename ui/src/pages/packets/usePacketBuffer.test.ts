@@ -17,22 +17,28 @@ describe('usePacketBuffer', () => {
     vi.useRealTimers();
   });
 
-  it('applies a burst in one batch, numbering from 1', async () => {
+  it('applies a burst in one batch, numbering from 1', () => {
+    vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame'] });
     const { result } = renderHook(() => usePacketBuffer());
     act(() => {
       for (let i = 0; i < 3; i++) result.current.appendPacket(frame);
     });
     expect(result.current.visible).toHaveLength(0);
-    await act(() => new Promise<void>((done) => requestAnimationFrame(() => done())));
+    act(() => {
+      vi.advanceTimersToNextFrame();
+    });
     expect(result.current.visible.map((p) => p.number)).toEqual([1, 2, 3]);
   });
 
-  it('caps the queue, counts what it drops, and keeps numbering', async () => {
+  it('caps the queue, counts what it drops, and keeps numbering', () => {
+    vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame'] });
     const { result } = renderHook(() => usePacketBuffer());
     act(() => {
       for (let i = 0; i < MAX_PACKETS + 7; i++) result.current.appendPacket(frame);
     });
-    await act(() => new Promise<void>((done) => requestAnimationFrame(() => done())));
+    act(() => {
+      vi.advanceTimersToNextFrame();
+    });
     expect(result.current.retained).toHaveLength(MAX_PACKETS);
     expect(result.current.evicted).toBe(7);
     expect(result.current.retained[0]?.number).toBe(8);

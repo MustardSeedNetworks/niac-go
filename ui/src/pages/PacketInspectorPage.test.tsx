@@ -66,7 +66,9 @@ async function deliver(events: unknown[]) {
   act(() => {
     for (const event of events) capturedOnMessage?.(event);
   });
-  await act(() => new Promise<void>((done) => requestAnimationFrame(() => done())));
+  // The buffer applies a burst on the next animation frame; wait for it.
+  await new Promise<void>((done) => requestAnimationFrame(() => done()));
+  await waitFor(() => undefined);
 }
 
 async function readBlobAsJson(blob: Blob): Promise<unknown> {
