@@ -863,8 +863,8 @@
     "inspector": {
       "connectedStatus": "Connected",
       "connectingStatus": "Connecting...",
-      "evictedCount_one": "{{count}} evicted · {{limit}} packet limit",
-      "evictedCount_other": "{{count}} evicted · {{limit}} packet limit",
+      "evictedCount_one": "Dropped: {{count}} (keeps the newest {{limit}})",
+      "evictedCount_other": "Dropped: {{count}} (keeps the newest {{limit}})",
       "exportPcapButton": "Export pcapng",
       "exportPcapButtonTitle": "Download what the daemon retained for this session as a pcapng capture, with the fabric decision on each frame",
       "exportPcapError": "Could not export the session capture",

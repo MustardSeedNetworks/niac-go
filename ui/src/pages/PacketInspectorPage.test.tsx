@@ -146,7 +146,7 @@ describe('PacketInspectorPage — live capture', () => {
     const [arp] = goldenEvents();
     await deliver(Array.from({ length: MAX_PACKETS + 3 }, () => arp));
     expect(screen.getByTestId('packet-buffer-evictions')).toHaveTextContent(
-      `3 evicted · ${MAX_PACKETS} packet limit`,
+      `Dropped: 3 (keeps the newest ${MAX_PACKETS})`,
     );
     fireEvent.click(screen.getByRole('button', { name: 'Clear' }));
     expect(screen.queryByTestId('packet-buffer-evictions')).not.toBeInTheDocument();
