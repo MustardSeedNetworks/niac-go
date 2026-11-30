@@ -11,12 +11,12 @@ import (
 )
 
 // PreflightSimulation compiles a routed request without opening capture or changing runtime state.
-func (d *Daemon) PreflightSimulation(req api.SimulationRequest) (fabric.Report, error) {
+func (d *Daemon) PreflightSimulation(req api.SimulationRequest) (_ fabric.Report, err error) {
 	req = resolveExampleRequest(d.withDefaultBinding(req))
-	if err := hostInterfaceRefusal(req.Interface, e2eDryRunSimulation()); err != nil {
+	if hostErr := hostInterfaceRefusal(req.Interface, e2eDryRunSimulation()); hostErr != nil {
 		var refusal *api.OperatorError
-		if !errors.As(err, &refusal) {
-			return fabric.NewReport(), err
+		if !errors.As(hostErr, &refusal) {
+			return fabric.NewReport(), hostErr
 		}
 		report := fabric.NewReport()
 		report.Diagnostics = []fabric.Diagnostic{hostInterfaceDiagnostic(refusal)}
@@ -26,6 +26,7 @@ func (d *Daemon) PreflightSimulation(req api.SimulationRequest) (fabric.Report, 
 	if err != nil {
 		return fabric.NewReport(), err
 	}
+	defer func() { err = scrubConfigSecrets(err, cfg) }()
 	if !fabric.IsRouted(cfg) {
 		if err = protocols.ValidateConfiguredBehaviorTargets(cfg, nil); err != nil {
 			return fabric.NewReport(), fmt.Errorf("%w: %w", api.ErrSimulationConfigInvalid, err)

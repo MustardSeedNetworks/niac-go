@@ -209,8 +209,9 @@ func TestHandleSimulationStopReturnsSessionNotFound(t *testing.T) {
 // An unclassified start failure is the daemon's own fault: the cause goes to
 // the daemon log under the request ID, and only the ID goes to the client.
 // The log used to omit the cause in case it held config-derived secrets, which
-// left a bare "Failed to start simulation" that no one could act on; the log
-// is readable only by the daemon's account.
+// left a bare "Failed to start simulation" that no one could act on. The cause
+// is now logged once the daemon has scrubbed the configuration's own secret
+// values from it.
 func TestHandleSimulationStartLogsCauseNotResponse(t *testing.T) {
 	const secret = "do-not-log-this-password"
 	const cause = "pcap: some internal failure detail"
@@ -219,7 +220,9 @@ func TestHandleSimulationStartLogsCauseNotResponse(t *testing.T) {
 	slog.SetDefault(slog.New(slog.NewTextHandler(&logs, nil)))
 	t.Cleanup(func() { slog.SetDefault(previous) })
 	server := &Server{
-		daemon: &preflightDaemon{startErr: errors.New(cause + " with password " + secret + " and community=" + secret)},
+		daemon: &preflightDaemon{startErr: NewScrubbedError(
+			errors.New(cause+" with password "+secret), cause+" with password [REDACTED]",
+		)},
 		logger: slog.Default(),
 	}
 	req := httptest.NewRequest(http.MethodPost, "/api/v1/simulation", strings.NewReader(`{

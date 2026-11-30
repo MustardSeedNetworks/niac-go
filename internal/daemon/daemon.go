@@ -537,7 +537,9 @@ func (d *Daemon) startGeneration(req api.SimulationRequest, generation string, r
 	return d.startGenerationLocked(req, generation, recovering)
 }
 
-func (d *Daemon) startGenerationLocked(req api.SimulationRequest, generation string, recovering bool) error {
+func (d *Daemon) startGenerationLocked(
+	req api.SimulationRequest, generation string, recovering bool,
+) (err error) {
 	sessionID, binding, err := d.prepareSessionStart(req)
 	if err != nil {
 		return err
@@ -552,6 +554,9 @@ func (d *Daemon) startGenerationLocked(req api.SimulationRequest, generation str
 	if err != nil {
 		return err
 	}
+	// From here a failure's text may quote the configuration: scrub its
+	// credentials so the API may log the cause.
+	defer func() { err = scrubConfigSecrets(err, cfg) }()
 	// Per-config limits are already applied above. This is the daemon-wide
 	// budget: without it the device ceiling would apply once per session and
 	// so bound nothing.

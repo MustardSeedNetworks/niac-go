@@ -3,6 +3,8 @@
     "deleteFailed": "Failed to delete item",
     "fetchFailed": "Failed to load data",
     "saveFailed": "Failed to save changes",
+    "sessionChanged": "Your sign-in session changed while this page was open, so the daemon refused the request.",
+    "sessionChangedHint": "Reload the page (sign in again if asked), then repeat the action.",
     "uploadFailed": "Failed to upload file"
   },
   "deviceAction": {

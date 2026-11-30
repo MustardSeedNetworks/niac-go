@@ -11,10 +11,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/MustardSeedNetworks/niac-go/internal/attachpolicy"
 	"github.com/MustardSeedNetworks/niac-go/internal/capture"
 	"github.com/MustardSeedNetworks/niac-go/internal/config"
-	"github.com/MustardSeedNetworks/niac-go/internal/fabric"
 	"github.com/MustardSeedNetworks/niac-go/internal/protocols"
 	"github.com/MustardSeedNetworks/niac-go/internal/storage"
 )
@@ -555,11 +553,7 @@ func (s *Server) handleInterfaces(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	var policies []fabric.PhysicalAttachmentPolicy
-	if s.daemon != nil {
-		policies = s.daemon.AttachmentPolicies()
-	}
-	s.writeJSON(w, map[string]any{"interfaces": hostInterfaces(ifaces, policies, filter == "usable")})
+	s.writeJSON(w, map[string]any{"interfaces": hostInterfaces(ifaces, s.attachmentPolicies(), filter == "usable")})
 }
 
 // HostInterface is one interface a simulation could bind, with what the
@@ -569,9 +563,9 @@ type HostInterface struct {
 	Name        string   `json:"name"`
 	Description string   `json:"description"`
 	Addresses   []string `json:"addresses"`
-	// Approved lists the attachment-policy bindings for this interface
-	// ("direct", "access:200"); empty means the policy approves none.
-	Approved []string `json:"approved"`
+	// Approved lists the attachment-policy bindings for this interface;
+	// empty means the policy approves none.
+	Approved []AttachmentPolicy `json:"approved"`
 	// Present is false for an approved interface this host does not have.
 	Present bool `json:"present"`
 	// Up and Link are the interface's state, when the host reports one.
@@ -583,11 +577,11 @@ type HostInterface struct {
 // keeps the ethernet/Wi-Fi/loopback names plus anything the operator
 // approved, whatever its name: approving it is the operator saying it is usable.
 func hostInterfaces(
-	devices []capture.PcapInterface, policies []fabric.PhysicalAttachmentPolicy, usableOnly bool,
+	devices []capture.PcapInterface, policies []AttachmentPolicy, usableOnly bool,
 ) []HostInterface {
-	approved := make(map[string][]string)
+	approved := make(map[string][]AttachmentPolicy)
 	for _, policy := range policies {
-		approved[policy.Interface] = append(approved[policy.Interface], policyBindingLabel(policy))
+		approved[policy.Interface] = append(approved[policy.Interface], policy)
 	}
 	result := make([]HostInterface, 0, len(devices)+len(approved))
 	seen := make(map[string]bool, len(devices))
@@ -605,7 +599,7 @@ func hostInterfaces(
 			Up: true, Link: true,
 		}
 		if entry.Approved == nil {
-			entry.Approved = []string{}
+			entry.Approved = []AttachmentPolicy{}
 		}
 		for _, addr := range device.Addresses {
 			entry.Addresses = append(entry.Addresses, addr.IP.String())
@@ -633,12 +627,6 @@ func hostInterfaces(
 		return strings.Compare(a.Name, b.Name)
 	})
 	return result
-}
-
-// policyBindingLabel is a policy's binding in the policy-file syntax, without
-// the interface: "direct", "access:200", "trunk:200,201".
-func policyBindingLabel(policy fabric.PhysicalAttachmentPolicy) string {
-	return strings.TrimPrefix(attachpolicy.Format(policy), policy.Interface+"=")
 }
 
 func (s *Server) handleRuntime(w http.ResponseWriter, _ *http.Request) {

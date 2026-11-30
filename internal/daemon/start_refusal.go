@@ -4,13 +4,16 @@ import (
 	"fmt"
 	"net"
 	"net/http"
+	"regexp"
 	"runtime"
 	"slices"
 	"strings"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/api"
 	"github.com/MustardSeedNetworks/niac-go/internal/capture"
+	"github.com/MustardSeedNetworks/niac-go/internal/config"
 	"github.com/MustardSeedNetworks/niac-go/internal/fabric"
+	"github.com/MustardSeedNetworks/niac-go/internal/support"
 )
 
 // The daemon is the only place that knows why a start failed in the
@@ -148,4 +151,20 @@ func hostInterfaceDiagnostic(refusal *api.OperatorError) fabric.Diagnostic {
 		Message: refusal.Message,
 		Hint:    refusal.Hint,
 	}
+}
+
+// spokenCredential catches a credential named in prose ("password hunter2"),
+// which support.ScrubText's key=value form does not. It backs up the
+// value-based scrub, which removes the configuration's actual secrets.
+var spokenCredential = regexp.MustCompile(
+	`(?i)\b(token|community|password|passphrase|secret|api[_-]?key)(\s+)[^\s,;:]+`)
+
+// scrubConfigSecrets wraps err so its text carries none of cfg's credentials
+// and the API may log it.
+func scrubConfigSecrets(err error, cfg *config.Config) error {
+	if err == nil {
+		return nil
+	}
+	text := support.ScrubText(err.Error(), support.Secrets(cfg))
+	return api.NewScrubbedError(err, spokenCredential.ReplaceAllString(text, "$1$2"+support.Placeholder))
 }

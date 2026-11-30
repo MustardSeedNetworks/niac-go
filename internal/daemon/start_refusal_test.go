@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/api"
+	"github.com/MustardSeedNetworks/niac-go/internal/config"
 	"github.com/MustardSeedNetworks/niac-go/internal/fabric"
 )
 
@@ -90,5 +91,23 @@ func TestPreflightReportsTheHostInterfaceFix(t *testing.T) {
 	if len(report.Diagnostics) != 1 || report.Diagnostics[0].Hint == "" ||
 		!strings.Contains(report.Diagnostics[0].Message, "feth-missing-niac0") {
 		t.Fatalf("diagnostics = %#v, want one naming the interface with a hint", report.Diagnostics)
+	}
+}
+
+// TestScrubConfigSecretsRemovesTheConfigsOwnValues: a community string the
+// configuration defines never reaches the log, however the error quotes it.
+func TestScrubConfigSecretsRemovesTheConfigsOwnValues(t *testing.T) {
+	const community = "Plain-Word-Community"
+	cfg := &config.Config{Devices: []config.Device{{SNMPConfig: config.SNMPConfig{Community: community}}}}
+	cause := errors.New("device core: walk refused (" + community + ") and password hunter2")
+
+	err := scrubConfigSecrets(&api.OperatorError{Code: api.CodeConfigInvalid, Cause: cause}, cfg)
+
+	if strings.Contains(err.Error(), community) || strings.Contains(err.Error(), "hunter2") {
+		t.Fatalf("scrubbed text still quotes a secret: %q", err.Error())
+	}
+	var refusal *api.OperatorError
+	if !errors.As(err, &refusal) || !errors.Is(err, cause) {
+		t.Fatal("scrubbing must keep the error chain intact")
 	}
 }

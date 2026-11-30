@@ -164,28 +164,46 @@ func TestSimulationPreflightRefusalsMatchStart(t *testing.T) {
 	}
 }
 
-// TestRefusalLogRedactsCause: the cause is logged for the operator's support
-// trail with anything shaped like a credential masked, and never answered.
+// TestRefusalLogRedactsCause: the log quotes only the text the daemon
+// scrubbed of the configuration's secrets, and the response never carries
+// the cause. A cause never scrubbed against a configuration logs as its type.
 func TestRefusalLogRedactsCause(t *testing.T) {
 	const secret = "s3cret-community"
-	var logs bytes.Buffer
-	previous := slog.Default()
-	slog.SetDefault(slog.New(slog.NewTextHandler(&logs, nil)))
-	t.Cleanup(func() { slog.SetDefault(previous) })
-	server := &Server{daemon: &preflightDaemon{startErr: &OperatorError{
+	refusal := &OperatorError{
 		Status: http.StatusUnprocessableEntity, Code: CodeConfigInvalid, Message: "The configuration is invalid.",
-		Cause: fmt.Errorf("load: snmp community %s rejected; token=%s", secret, secret),
-	}}}
-	req := httptest.NewRequest(http.MethodPost, "/api/v1/simulation",
-		strings.NewReader(`{"interface":"eth0","scenarioName":"basic-network"}`))
-	rec := httptest.NewRecorder()
-
-	server.handleSimulationStart(rec, req)
-
-	if !strings.Contains(logs.String(), "load: snmp community") {
-		t.Fatalf("log lacks the cause: %s", logs.String())
+		Cause: fmt.Errorf("load: device core rejected %s", secret),
 	}
-	if strings.Contains(logs.String(), secret) || strings.Contains(rec.Body.String(), secret) {
-		t.Fatalf("secret leaked; log=%s body=%s", logs.String(), rec.Body.String())
+	tests := []struct {
+		name    string
+		err     error
+		wantLog string
+	}{
+		{
+			"scrubbed against the configuration",
+			NewScrubbedError(refusal, "load: device core rejected [REDACTED]"),
+			"load: device core rejected [REDACTED]",
+		},
+		{"no configuration to scrub against", refusal, "text withheld"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var logs bytes.Buffer
+			previous := slog.Default()
+			slog.SetDefault(slog.New(slog.NewTextHandler(&logs, nil)))
+			t.Cleanup(func() { slog.SetDefault(previous) })
+			server := &Server{daemon: &preflightDaemon{startErr: tt.err}}
+			req := httptest.NewRequest(http.MethodPost, "/api/v1/simulation",
+				strings.NewReader(`{"interface":"eth0","scenarioName":"basic-network"}`))
+			rec := httptest.NewRecorder()
+
+			server.handleSimulationStart(rec, req)
+
+			if !strings.Contains(logs.String(), tt.wantLog) {
+				t.Fatalf("log lacks %q: %s", tt.wantLog, logs.String())
+			}
+			if strings.Contains(logs.String(), secret) || strings.Contains(rec.Body.String(), secret) {
+				t.Fatalf("secret leaked; log=%s body=%s", logs.String(), rec.Body.String())
+			}
+		})
 	}
 }

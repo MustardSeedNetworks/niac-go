@@ -522,6 +522,7 @@
     },
     "nextLabel": "Siguiente",
     "preflight": {
+      "diagnosticHint": "Qué hacer: {{hint}}",
       "title": "Revisar conexión física",
       "help": "El inicio requiere una política de conexión aprobada por un administrador para la interfaz, el modo y la VLAN de acceso seleccionados.",
       "attachmentLabel": "Conexión del escenario",

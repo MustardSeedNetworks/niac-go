@@ -17,7 +17,6 @@ import (
 
 	"github.com/MustardSeedNetworks/niac-go/internal/capture"
 	"github.com/MustardSeedNetworks/niac-go/internal/config"
-	"github.com/MustardSeedNetworks/niac-go/internal/fabric"
 	"github.com/MustardSeedNetworks/niac-go/internal/logging"
 	"github.com/MustardSeedNetworks/niac-go/internal/protocols"
 )
@@ -508,9 +507,9 @@ func TestCSRFProtection(t *testing.T) {
 // the operator sees why it cannot be used.
 func TestHostInterfacesPutsApprovedFirst(t *testing.T) {
 	devices := []capture.PcapInterface{{Name: "en0"}, {Name: "feth0"}, {Name: "utun3"}, {Name: "lo0"}}
-	policies := []fabric.PhysicalAttachmentPolicy{
-		{Interface: "feth0", Mode: fabric.ModeDirect},
-		{Interface: "en16", Mode: fabric.ModeAccess, AccessVLAN: 200},
+	policies := []AttachmentPolicy{
+		{Interface: "feth0", Mode: "direct"},
+		{Interface: "en16", Mode: "access", AccessVLAN: 200},
 	}
 
 	got := hostInterfaces(devices, policies, true)
@@ -522,10 +521,10 @@ func TestHostInterfacesPutsApprovedFirst(t *testing.T) {
 	if want := []string{"en16", "feth0", "en0", "lo0"}; !slices.Equal(names, want) {
 		t.Fatalf("names = %v, want %v", names, want)
 	}
-	if got[0].Present || !slices.Equal(got[0].Approved, []string{"access:200"}) {
+	if got[0].Present || len(got[0].Approved) != 1 || got[0].Approved[0].AccessVLAN != 200 {
 		t.Errorf("en16 = %+v, want approved access:200 and not present", got[0])
 	}
-	if !got[1].Present || !slices.Equal(got[1].Approved, []string{"direct"}) {
+	if !got[1].Present || len(got[1].Approved) != 1 || got[1].Approved[0].Mode != "direct" {
 		t.Errorf("feth0 = %+v, want present and approved direct", got[1])
 	}
 	if got[2].Approved == nil || len(got[2].Approved) != 0 {

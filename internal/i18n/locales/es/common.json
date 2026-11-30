@@ -1,4 +1,8 @@
 {
+  "apiError": {
+    "hint": "Qué hacer: {{hint}}",
+    "requestId": "ID de solicitud {{requestId}} (el registro del daemon tiene los detalles)"
+  },
   "rollup": {
     "idle": "Inactivo",
     "ok": "Sin problemas",

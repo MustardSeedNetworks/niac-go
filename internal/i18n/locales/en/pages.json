@@ -768,6 +768,7 @@
       "approvedVlanLabel": "Physical VLAN (operator-approved)",
       "attachmentLabel": "Scenario attachment",
       "checkLabel": "Run preflight",
+      "diagnosticHint": "What to do: {{hint}}",
       "directMode": "Direct cable (untagged)",
       "help": "Startup requires an administrator-approved attachment policy for the selected interface, mode, and physical VLAN.",
       "modeLabel": "Physical connection",

@@ -2,11 +2,9 @@ package api
 
 import (
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
-	"regexp"
-
-	"github.com/MustardSeedNetworks/niac-go/internal/support"
 )
 
 // Stable codes for a refused simulation start or preflight. Clients branch on
@@ -45,15 +43,16 @@ func (e *OperatorError) Error() string {
 
 func (e *OperatorError) Unwrap() error { return e.Cause }
 
-// writeOperatorError logs the refusal with its cause and request ID, then
-// answers it with the code, message, hint and details.
-func writeOperatorError(w http.ResponseWriter, r *http.Request, e *OperatorError) {
+// writeOperatorError logs the refusal with its (redacted) cause and request
+// ID, then answers it with the code, message, hint and details -- never the
+// cause itself.
+func writeOperatorError(w http.ResponseWriter, r *http.Request, e *OperatorError, cause error) {
 	slog.Default().WarnContext(r.Context(), "[API] Request refused",
 		"requestID", r.Header.Get("X-Request-ID"),
 		"path", r.URL.Path,
 		"errorCode", e.Code,
 		"message", e.Message,
-		"cause", redactedCause(e.Cause),
+		"cause", redactedCause(cause),
 	)
 	writeErrorResponse(w, r, e.Status, ErrorResponse{
 		Error:   e.Code,
@@ -63,17 +62,33 @@ func writeOperatorError(w http.ResponseWriter, r *http.Request, e *OperatorError
 	})
 }
 
-// spokenCredential catches a credential named in prose ("password hunter2"),
-// which support.ScrubText's key=value form does not.
-var spokenCredential = regexp.MustCompile(
-	`(?i)\b(token|community|password|passphrase|secret|api[_-]?key)(\s+)[^\s,;:]+`)
+// ScrubbedError is a failure whose text the daemon has scrubbed of the loaded
+// configuration's secret values, so the log may quote it. The daemon wraps
+// every failure that happens once a configuration is loaded.
+type ScrubbedError struct {
+	err  error
+	text string
+}
 
-// redactedCause is err's text with anything shaped like a credential masked.
-// A cause can quote configuration values, and the log outlives the request.
+// NewScrubbedError pairs err with its scrubbed text.
+func NewScrubbedError(err error, scrubbedText string) error {
+	return &ScrubbedError{err: err, text: scrubbedText}
+}
+
+func (e *ScrubbedError) Error() string { return e.text }
+
+func (e *ScrubbedError) Unwrap() error { return e.err }
+
+// redactedCause is what the log may say about err: its scrubbed text, or, for
+// a failure from before any configuration was loaded and so with no secret
+// list to scrub against, only its type.
 func redactedCause(err error) string {
 	if err == nil {
 		return ""
 	}
-	text := support.ScrubText(err.Error(), nil)
-	return spokenCredential.ReplaceAllString(text, "$1$2"+support.Placeholder)
+	var scrubbed *ScrubbedError
+	if !errors.As(err, &scrubbed) {
+		return fmt.Sprintf("%T (text withheld: no configuration to scrub it against)", err)
+	}
+	return scrubbed.Error()
 }

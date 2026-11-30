@@ -41,17 +41,26 @@ func (s *Server) handleAttachmentPolicies(w http.ResponseWriter, r *http.Request
 			"Daemon mode is required", nil)
 		return
 	}
+	s.writeJSON(w, AttachmentPoliciesResponse{Policies: s.attachmentPolicies()})
+}
+
+// attachmentPolicies is the daemon's approved bindings in wire form; none
+// without a daemon.
+func (s *Server) attachmentPolicies() []AttachmentPolicy {
+	if s.daemon == nil {
+		return []AttachmentPolicy{}
+	}
 	policies := s.daemon.AttachmentPolicies()
-	response := AttachmentPoliciesResponse{Policies: make([]AttachmentPolicy, 0, len(policies))}
+	out := make([]AttachmentPolicy, 0, len(policies))
 	for _, policy := range policies {
-		response.Policies = append(response.Policies, AttachmentPolicy{
+		out = append(out, AttachmentPolicy{
 			Interface:    policy.Interface,
 			Mode:         string(policy.Mode),
 			AccessVLAN:   policy.AccessVLAN,
 			AllowedVLANs: policy.AllowedVLANs,
 		})
 	}
-	s.writeJSON(w, response)
+	return out
 }
 
 // handleSimulationAttachments answers which logical attachments the prepared
