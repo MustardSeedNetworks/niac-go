@@ -145,12 +145,12 @@ func TestHandleSimulationStartReportsTopologyDiagnostics(t *testing.T) {
 
 	server.handleSimulationStart(rec, req)
 
-	if rec.Code != http.StatusBadRequest {
-		t.Fatalf("status = %d, want %d; body = %s", rec.Code, http.StatusBadRequest, rec.Body.String())
+	if rec.Code != http.StatusUnprocessableEntity {
+		t.Fatalf("status = %d, want %d; body = %s", rec.Code, http.StatusUnprocessableEntity, rec.Body.String())
 	}
 	code, details := errorResponse(t, rec)
-	if code != "preflight_failed" {
-		t.Fatalf("error = %q, want preflight_failed", code)
+	if code != CodeConfigInvalid {
+		t.Fatalf("error = %q, want %s", code, CodeConfigInvalid)
 	}
 	if len(details) != len(diagnostics) {
 		t.Fatalf("details = %#v, want %d entries", details, len(diagnostics))
@@ -266,12 +266,12 @@ func TestHandleSimulationStartReportsSemanticFindings(t *testing.T) {
 
 	server.handleSimulationStart(rec, req)
 
-	if rec.Code != http.StatusBadRequest {
-		t.Fatalf("status = %d, want %d; body = %s", rec.Code, http.StatusBadRequest, rec.Body.String())
+	if rec.Code != http.StatusUnprocessableEntity {
+		t.Fatalf("status = %d, want %d; body = %s", rec.Code, http.StatusUnprocessableEntity, rec.Body.String())
 	}
 	code, details := errorResponse(t, rec)
-	if code != "validation_failed" {
-		t.Fatalf("error = %q, want validation_failed", code)
+	if code != CodeConfigInvalid {
+		t.Fatalf("error = %q, want %s", code, CodeConfigInvalid)
 	}
 	if len(details) != 1 || details[0].Field != "devices[1].mac" || details[0].Line != 7 {
 		t.Fatalf("details = %#v, want the field and line the validator recorded", details)

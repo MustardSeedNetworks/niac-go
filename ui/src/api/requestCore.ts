@@ -1,3 +1,4 @@
+import i18n from '../i18n';
 import { ApiError, type ApiErrorDetail, NetworkError, TimeoutError } from './errors';
 
 /**
@@ -260,6 +261,30 @@ async function refreshedAfter(status: number, path: string) {
   return status === 401 && refreshable(path) && (await refreshSession());
 }
 
+/**
+ * A fresh CSRF token was refused too: the session it was minted for is gone.
+ * Saying so beats "Invalid CSRF token", which names a mechanism the operator
+ * cannot act on.
+ */
+function sessionChangedError(status: number) {
+  resetCSRFToken();
+  return new ApiError(
+    i18n.t('errors:api.sessionChanged'),
+    status,
+    'session_changed',
+    [],
+    undefined,
+    i18n.t('errors:api.sessionChangedHint'),
+  );
+}
+
+/** The error a failed response throws once retries are spent. */
+function failedResponseError(response: Response, method: string | undefined, text: string) {
+  return isStaleCSRFRejection(response.status, method, text)
+    ? sessionChangedError(response.status)
+    : parseApiError(text, response.status, response.statusText);
+}
+
 function isStaleCSRFRejection(status: number, method: string | undefined, text: string) {
   return status === 403 && isStateChangingMethod(method) && /csrf_token_invalid/i.test(text);
 }
@@ -279,10 +304,18 @@ export function parseApiError(text: string, status: number, fallback = ''): ApiE
         message?: string;
         details?: ApiErrorDetail[];
         requestId?: string;
+        hint?: string;
       };
       const message = parsed.message || fallback || text;
       const code = parsed.error || 'API_ERROR';
-      return new ApiError(message, status, code, parsed.details ?? [], parsed.requestId);
+      return new ApiError(
+        message,
+        status,
+        code,
+        parsed.details ?? [],
+        parsed.requestId,
+        parsed.hint,
+      );
     } catch {
       // Body wasn't JSON — fall through to raw text.
     }
@@ -371,7 +404,7 @@ export async function request<T>(
           csrfRetries += 1;
           continue;
         }
-        throw parseApiError(text, response.status, response.statusText);
+        throw failedResponseError(response, init.method, text);
       }
 
       // A committed write must not reuse a read that began before it.

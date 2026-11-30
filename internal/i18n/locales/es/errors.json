@@ -42,9 +42,11 @@
     "invalidYaml": "YAML inválido"
   },
   "api": {
+    "deleteFailed": "Error al eliminar el elemento",
     "fetchFailed": "Error al cargar los datos",
     "saveFailed": "Error al guardar los cambios",
-    "deleteFailed": "Error al eliminar el elemento",
+    "sessionChanged": "Su sesión cambió mientras esta página estaba abierta, por lo que el daemon rechazó la solicitud.",
+    "sessionChangedHint": "Vuelva a cargar la página (inicie sesión de nuevo si se le pide) y repita la acción.",
     "uploadFailed": "Error al subir el archivo"
   },
   "simulation": {

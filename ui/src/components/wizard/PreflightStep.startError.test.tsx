@@ -1,0 +1,89 @@
+import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it, vi } from 'vitest';
+import { ApiError } from '../../api/errors';
+import '../../i18n';
+import { PreflightStep } from './PreflightStep';
+
+const preflightSimulation = vi.fn();
+vi.mock('../../api/client', () => ({
+  preflightSimulation: (payload: unknown) => preflightSimulation(payload),
+  fetchAttachmentPolicies: () =>
+    Promise.resolve({ policies: [{ interface: 'eth0', mode: 'direct' }] }),
+  fetchSimulationAttachments: () => Promise.resolve({ routed: true, attachments: ['cyberscope'] }),
+}));
+vi.mock('../../contexts/ScopeContext', () => ({
+  useActionPermission: () => ({ disabled: false }),
+}));
+
+const request = { interface: 'eth0', configData: 'devices: []\n' } as never;
+
+/**
+ * The owner's Start "just flashed" and vanished: a refused start must stay
+ * beside Start, saying what happened and what to do, until the operator
+ * changes something it was about.
+ */
+describe('PreflightStep start refusal', () => {
+  it('shows the reason, the fix and the request ID beside Start', async () => {
+    const refusal = new ApiError(
+      'Interface feth0 does not exist on this host.',
+      422,
+      'interface_not_found',
+      [{ field: 'interface', issue: 'does not exist', value: 'feth0' }],
+      'REQ-42',
+      "Pick one of this host's interfaces: en0, lo0.",
+    );
+
+    render(<PreflightStep request={request} onStart={vi.fn()} startError={refusal} />);
+
+    const shown = await screen.findByTestId('start-error');
+    expect(within(shown).getByTestId('api-error-message')).toHaveTextContent(
+      'Interface feth0 does not exist on this host.',
+    );
+    expect(within(shown).getByTestId('api-error-hint')).toHaveTextContent(
+      "What to do: Pick one of this host's interfaces: en0, lo0.",
+    );
+    expect(within(shown).getByTestId('api-error-request-id')).toHaveTextContent('REQ-42');
+    expect(within(shown).getByText('interface: does not exist')).toBeInTheDocument();
+  });
+
+  it('tells the parent when the operator changes the binding, so the refusal can clear', async () => {
+    const user = userEvent.setup();
+    const onBindingChange = vi.fn();
+    render(
+      <PreflightStep
+        request={request}
+        onStart={vi.fn()}
+        startError={new ApiError('refused', 409, 'session_conflict')}
+        onBindingChange={onBindingChange}
+      />,
+    );
+
+    await user.selectOptions(await screen.findByTestId('wizard-attachment-name'), 'cyberscope');
+
+    expect(onBindingChange).toHaveBeenCalled();
+  });
+
+  it('shows the fix for each preflight finding', async () => {
+    const user = userEvent.setup();
+    preflightSimulation.mockResolvedValue({
+      safe: false,
+      topology: {},
+      diagnostics: [
+        {
+          code: 'attachment_policy_denied',
+          field: 'interface',
+          message: 'interface "en0" is not approved for a direct binding by the attachment policy',
+          hint: 'Approve it with `sudo niac attachment-policy add en0=direct`, then restart the daemon.',
+        },
+      ],
+    });
+
+    render(<PreflightStep request={request} onStart={vi.fn()} />);
+    await user.click(await screen.findByTestId('wizard-preflight-check'));
+
+    expect(await screen.findByTestId('preflight-diagnostic-hint')).toHaveTextContent(
+      'sudo niac attachment-policy add en0=direct',
+    );
+  });
+});

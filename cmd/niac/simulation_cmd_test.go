@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"errors"
+	"io"
 	"strings"
 	"testing"
 
@@ -81,5 +82,24 @@ func TestReportsUnsetModeFindsOnlyTheMissingBinding(t *testing.T) {
 	}
 	if reportsUnsetMode(&denied) {
 		t.Error("reportsUnsetMode(attachment_policy_denied) = true")
+	}
+}
+
+func TestUnsafePreflightNamesEachFix(t *testing.T) {
+	report := &fabric.Report{Diagnostics: []fabric.Diagnostic{{
+		Code:    fabric.CodeAttachmentPolicyDenied,
+		Message: `interface "feth0" is not approved for a direct binding by the attachment policy`,
+		Hint:    "Approve it with `sudo niac attachment-policy add feth0=direct`, then restart the daemon.",
+	}}}
+
+	err := writePreflightReport(io.Discard, report)
+
+	if !errors.Is(err, errUnsafePreflight) {
+		t.Fatalf("error = %v, want errUnsafePreflight", err)
+	}
+	for _, want := range []string{`interface "feth0" is not approved`, "Fix: Approve it with `sudo niac attachment-policy add feth0=direct`"} {
+		if !strings.Contains(err.Error(), want) {
+			t.Errorf("error = %q, want it to contain %q", err.Error(), want)
+		}
 	}
 }

@@ -1,6 +1,9 @@
 package support_test
 
 import (
+	"encoding/json"
+	"fmt"
+	"net/url"
 	"strings"
 	"testing"
 
@@ -58,5 +61,73 @@ func TestScrubTextRemovesKnownValues(t *testing.T) {
 	}
 	if !strings.Contains(scrubbed, support.Placeholder) {
 		t.Errorf("no placeholder written: %s", scrubbed)
+	}
+}
+
+func TestScrubTextRemovesEncodedForms(t *testing.T) {
+	const secret = `p@ss "w&rd"/<x>`
+	tests := []struct {
+		name string
+		text string
+	}{
+		{"verbatim", "community " + secret + " refused"},
+		{"go-quoted", fmt.Sprintf("community %q refused", secret)},
+		{"json-escaped", `{"community":` + mustJSON(t, secret) + `}`},
+		{"url-query-escaped", "https://host/walk?community=" + url.QueryEscape(secret)},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := support.ScrubText(tt.text, []string{secret})
+			for _, leak := range []string{secret, `p@ss \"w&rd\"`, `p@ss \"w&rd\"`, url.QueryEscape(secret)} {
+				if strings.Contains(got, leak) {
+					t.Fatalf("ScrubText(%q) = %q still holds %q", tt.text, got, leak)
+				}
+			}
+			if !strings.Contains(got, support.Placeholder) {
+				t.Fatalf("ScrubText(%q) = %q, want the placeholder", tt.text, got)
+			}
+		})
+	}
+}
+
+func TestScrubTextRemovesShortSecretsAsWholeTokens(t *testing.T) {
+	tests := []struct{ text, want string }{
+		{"community abc refused", "community [REDACTED] refused"},
+		{`community "abc" refused`, `community "[REDACTED]" refused`},
+		{"abc abc", "[REDACTED] [REDACTED]"},
+		{"fabric cabcd abcs", "fabric cabcd abcs"},
+	}
+	for _, tt := range tests {
+		if got := support.ScrubText(tt.text, []string{"abc"}); got != tt.want {
+			t.Errorf("ScrubText(%q) = %q, want %q", tt.text, got, tt.want)
+		}
+	}
+}
+
+func mustJSON(t *testing.T, value string) string {
+	t.Helper()
+	encoded, err := json.Marshal(value)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(encoded)
+}
+
+func TestScrubTextReplacesOverlappingSecretsWhole(t *testing.T) {
+	tests := []struct {
+		secrets []string
+		text    string
+	}{
+		{[]string{"pub", "public-ro"}, "communities public-ro and pub"},
+		{[]string{"public", "public-ro"}, "communities public-ro and public"},
+		{[]string{"public-ro", "pub"}, `community "public-ro" refused`},
+	}
+	for _, tt := range tests {
+		got := support.ScrubText(tt.text, tt.secrets)
+		for _, leak := range []string{"pub", "-ro", "lic"} {
+			if strings.Contains(got, leak) {
+				t.Errorf("ScrubText(%q, %q) = %q leaves %q", tt.text, tt.secrets, got, leak)
+			}
+		}
 	}
 }

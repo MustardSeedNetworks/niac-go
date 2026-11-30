@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"time"
 
@@ -541,18 +542,10 @@ func (s *Server) handleInterfaces(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Get available network interfaces from pcap
-	var ifaces []capture.PcapInterface
-	var err error
-
-	if filter == "usable" {
-		ifaces, err = capture.GetUsableInterfaces()
-	} else {
-		ifaces, err = capture.GetAllInterfaces()
-	}
-
+	// pcap is asked on every request, so an interface created after the
+	// daemon started (a feth or veth pair) is listed as soon as it exists.
+	ifaces, err := capture.GetAllInterfaces()
 	if err != nil {
-		// SECURITY FIX MEDIUM-6: Don't expose internal error details
 		s.logger.ErrorContext(r.Context(), "[API] Failed to list interfaces", "error", err)
 		writeError(w, r, http.StatusInternalServerError, "interface_list_failed",
 			"Failed to retrieve network interfaces", nil)
@@ -560,27 +553,80 @@ func (s *Server) handleInterfaces(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	type interfaceInfo struct {
-		Name        string   `json:"name"`
-		Description string   `json:"description"`
-		Addresses   []string `json:"addresses"`
-	}
+	s.writeJSON(w, map[string]any{"interfaces": hostInterfaces(ifaces, s.attachmentPolicies(), filter == "usable")})
+}
 
-	result := make([]interfaceInfo, 0, len(ifaces))
-	for _, iface := range ifaces {
-		addrs := make([]string, 0, len(iface.Addresses))
-		for _, addr := range iface.Addresses {
-			addrs = append(addrs, addr.IP.String())
+// HostInterface is one interface a simulation could bind, with what the
+// operator needs to choose it: whether policy approves it and whether it can
+// carry traffic right now.
+type HostInterface struct {
+	Name        string   `json:"name"`
+	Description string   `json:"description"`
+	Addresses   []string `json:"addresses"`
+	// Approved lists the attachment-policy bindings for this interface;
+	// empty means the policy approves none.
+	Approved []AttachmentPolicy `json:"approved"`
+	// Present is false for an approved interface this host does not have.
+	Present bool `json:"present"`
+	// Up and Link are the interface's state, when the host reports one.
+	Up   bool `json:"up"`
+	Link bool `json:"link"`
+}
+
+// hostInterfaces lists approved interfaces first, then the rest. usableOnly
+// keeps the ethernet/Wi-Fi/loopback names plus anything the operator
+// approved, whatever its name: approving it is the operator saying it is usable.
+func hostInterfaces(
+	devices []capture.PcapInterface, policies []AttachmentPolicy, usableOnly bool,
+) []HostInterface {
+	approved := make(map[string][]AttachmentPolicy)
+	for _, policy := range policies {
+		approved[policy.Interface] = append(approved[policy.Interface], policy)
+	}
+	result := make([]HostInterface, 0, len(devices)+len(approved))
+	seen := make(map[string]bool, len(devices))
+	for _, device := range devices {
+		seen[device.Name] = true
+		if usableOnly && !capture.IsUsableInterface(device.Name) && approved[device.Name] == nil {
+			continue
 		}
-
-		result = append(result, interfaceInfo{
-			Name:        iface.Name,
-			Description: iface.Description,
-			Addresses:   addrs,
-		})
+		entry := HostInterface{
+			Name: device.Name, Description: device.Description,
+			Addresses: make([]string, 0, len(device.Addresses)),
+			Approved:  slices.Clip(approved[device.Name]), Present: true,
+			// Windows capture names are not ones net knows; report them usable
+			// rather than guess.
+			Up: true, Link: true,
+		}
+		if entry.Approved == nil {
+			entry.Approved = []AttachmentPolicy{}
+		}
+		for _, addr := range device.Addresses {
+			entry.Addresses = append(entry.Addresses, addr.IP.String())
+		}
+		if iface, lookupErr := net.InterfaceByName(device.Name); lookupErr == nil {
+			entry.Up = iface.Flags&net.FlagUp != 0
+			entry.Link = iface.Flags&net.FlagRunning != 0
+		}
+		result = append(result, entry)
 	}
-
-	s.writeJSON(w, map[string]any{"interfaces": result})
+	for name, bindings := range approved {
+		if !seen[name] {
+			result = append(result, HostInterface{
+				Name: name, Addresses: []string{}, Approved: bindings,
+			})
+		}
+	}
+	slices.SortStableFunc(result, func(a, b HostInterface) int {
+		switch {
+		case len(a.Approved) > 0 && len(b.Approved) == 0:
+			return -1
+		case len(a.Approved) == 0 && len(b.Approved) > 0:
+			return 1
+		}
+		return strings.Compare(a.Name, b.Name)
+	})
+	return result
 }
 
 func (s *Server) handleRuntime(w http.ResponseWriter, _ *http.Request) {

@@ -77,13 +77,13 @@ func (d *Daemon) startTrunkSimulationResources(
 	}
 
 	if err := protocols.ValidateConfiguredBehaviorTargets(cfg, topology); err != nil {
-		return simulationResources{}, err
+		return simulationResources{}, fmt.Errorf("%w: %w", api.ErrSimulationConfigInvalid, err)
 	}
 	managed := d.trunks[iface]
 	if managed == nil {
 		engine, err := capture.New(iface, d.cfg.DebugLevel)
 		if err != nil {
-			return simulationResources{}, fmt.Errorf("create trunk capture engine: %w", err)
+			return simulationResources{}, captureOpenRefusal(iface, err)
 		}
 		managed = startManagedTrunkCapture(iface, engine)
 		d.trunks[iface] = managed

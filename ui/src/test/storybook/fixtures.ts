@@ -205,8 +205,24 @@ export const topology: TopologyGraph = {
 
 export const interfaces: InterfacesResponse = {
   interfaces: [
-    { name: 'eth0', description: 'primary lab NIC', addresses: ['10.0.0.9/24'] },
-    { name: 'eth1', description: 'trunk', addresses: [] },
+    {
+      name: 'eth0',
+      description: 'primary lab NIC',
+      addresses: ['10.0.0.9/24'],
+      approved: [{ interface: 'eth0', mode: 'direct' }],
+      present: true,
+      up: true,
+      link: true,
+    },
+    {
+      name: 'eth1',
+      description: 'trunk',
+      addresses: [],
+      approved: [],
+      present: true,
+      up: true,
+      link: false,
+    },
   ],
 };
 

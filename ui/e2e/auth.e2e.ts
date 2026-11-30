@@ -110,3 +110,37 @@ test('first-run setup, sign-out and sign-in with the administrator account', asy
   expect(await cookie(context, 'niac_access')).toBeDefined();
   await expect(page.getByTestId('login-title')).toHaveCount(0);
 });
+
+// Owner report 2026-11-30 (Safari, 0.131.1): every Start click was refused
+// with csrf_token_invalid and shown as a flash. Signed in the way an operator
+// is -- session cookies, no bearer -- each write of the start journey
+// (attachments, preflight, start, stop) must carry a CSRF token the daemon
+// accepts, on both engines.
+test('a signed-in operator starts and stops a simulation from the Simulation page', async ({
+  page,
+}) => {
+  await page.goto('/runtime');
+  await signIn(page, TEST_CREDENTIALS.password);
+  await expect(page.getByTestId('interface-e2e-dry-run0')).toContainText('approved (direct)');
+
+  await page.getByTestId('runtime-interface').selectOption('e2e-dry-run0');
+  await page
+    .getByTestId('config-item-saved:basic-network')
+    .getByRole('button', { name: 'Select', exact: true })
+    .click();
+  await page.getByTestId('runtime-prepare').click();
+  await page.getByTestId('wizard-preflight-check').click();
+  await page.getByTestId('wizard-preflight-start').click();
+
+  await expect(page.getByTestId('running-simulation-card')).toBeVisible();
+  await expect(page.getByTestId('start-error')).toHaveCount(0);
+  await expect(page.getByRole('alert')).toHaveCount(0);
+
+  // The engines share the daemon; leave it idle for the next one.
+  await page.getByTestId('runtime-stop').click();
+  await page
+    .getByTestId('confirm-dialog')
+    .getByRole('button', { name: 'Stop', exact: true })
+    .click();
+  await expect(page.getByTestId('running-simulation-card')).toHaveCount(0);
+});

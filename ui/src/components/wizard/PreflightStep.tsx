@@ -23,6 +23,11 @@ interface PreflightStepProps {
   request: SimulationRequest;
   onStart: (request: SimulationPreflightRequest) => void;
   starting?: boolean;
+  /** Why the last Start was refused. It stays beside Start until the operator
+   * changes the binding or starts again, rather than flashing past as a toast. */
+  startError?: unknown;
+  /** Called when the operator changes anything the refusal was about. */
+  onBindingChange?: () => void;
 }
 
 const ACCESS_VLAN_DEFAULT = 200;
@@ -30,7 +35,13 @@ const ACCESS_VLAN_DEFAULT = 200;
 const inputClass =
   'rounded border border-surface-border bg-bg-elevated px-3 py-row text-sm text-text-primary';
 
-export function PreflightStep({ request, onStart, starting = false }: PreflightStepProps) {
+export function PreflightStep({
+  request,
+  onStart,
+  starting = false,
+  startError,
+  onBindingChange,
+}: PreflightStepProps) {
   const { t } = useTranslation('pages');
   const [attachment, setAttachment] = useState('');
   const [mode, setMode] = useState<AttachmentMode>('access');
@@ -45,6 +56,7 @@ export function PreflightStep({ request, onStart, starting = false }: PreflightS
   // keeping only err.message threw that diagnosis away on the one screen whose
   // job is to show it (#1472).
   const [errorDetails, setErrorDetails] = useState<readonly ApiErrorDetail[]>([]);
+  const [errorHint, setErrorHint] = useState<string | undefined>(undefined);
   const [checking, setChecking] = useState(false);
   const requestSequence = useRef(0);
 
@@ -155,6 +167,7 @@ export function PreflightStep({ request, onStart, starting = false }: PreflightS
     setApprovedPayload(null);
     setError('');
     setChecking(false);
+    onBindingChange?.();
   };
 
   const selectMode = (next: AttachmentMode) => {
@@ -178,6 +191,7 @@ export function PreflightStep({ request, onStart, starting = false }: PreflightS
     setChecking(true);
     setError('');
     setErrorDetails([]);
+    setErrorHint(undefined);
     try {
       const result = await preflightSimulation(checkedPayload);
       if (requestSequence.current !== sequence) return;
@@ -189,6 +203,7 @@ export function PreflightStep({ request, onStart, starting = false }: PreflightS
       setApprovedPayload(null);
       setError(err instanceof Error ? err.message : t('newSimWizard.preflight.requestError'));
       setErrorDetails(isApiError(err) ? err.details : []);
+      setErrorHint(isApiError(err) ? err.hint : undefined);
     } finally {
       if (requestSequence.current === sequence) setChecking(false);
     }
@@ -332,11 +347,11 @@ export function PreflightStep({ request, onStart, starting = false }: PreflightS
                   ? discoveryFailure.cause.message
                   : t('newSimWizard.preflight.requestError')
               }
-              details={isApiError(discoveryFailure.cause) ? discoveryFailure.cause.details : []}
+              {...apiErrorExtras(discoveryFailure.cause)}
             />
           </div>
         )}
-        {error && <ApiErrorMessage message={error} details={errorDetails} />}
+        {error && <ApiErrorMessage message={error} details={errorDetails} hint={errorHint} />}
         {report?.safe && (
           <div
             className="rounded-lg border border-status-success/40 bg-status-success/10 pad-sm"
@@ -362,7 +377,17 @@ export function PreflightStep({ request, onStart, starting = false }: PreflightS
             </p>
             <ul className="mt-tight list-disc pl-5 text-sm text-status-error-strong">
               {(report.diagnostics ?? []).map((diagnostic) => (
-                <li key={`${diagnostic.code}-${diagnostic.field}`}>{diagnostic.message}</li>
+                <li key={`${diagnostic.code}-${diagnostic.field}`}>
+                  <span data-testid="preflight-diagnostic">{diagnostic.message}</span>
+                  {diagnostic.hint && (
+                    <span
+                      className="block text-text-primary"
+                      data-testid="preflight-diagnostic-hint"
+                    >
+                      {t('newSimWizard.preflight.diagnosticHint', { hint: diagnostic.hint })}
+                    </span>
+                  )}
+                </li>
               ))}
             </ul>
           </div>
@@ -395,7 +420,28 @@ export function PreflightStep({ request, onStart, starting = false }: PreflightS
             {t('newSimWizard.preflight.startLabel')}
           </ActionButton>
         </div>
+        {startError !== undefined && startError !== null && <StartRefusal error={startError} />}
       </div>
     </Card>
+  );
+}
+
+/** The server's details, next step and request ID, when err carries them. */
+function apiErrorExtras(err: unknown) {
+  return isApiError(err)
+    ? { details: err.details, hint: err.hint, requestId: err.requestId }
+    : { details: [] };
+}
+
+/** Why the last Start was refused, kept beside Start. */
+function StartRefusal({ error }: { error: unknown }) {
+  const { t } = useTranslation('pages');
+  return (
+    <div data-testid="start-error">
+      <ApiErrorMessage
+        message={error instanceof Error ? error.message : t('newSimWizard.preflight.requestError')}
+        {...apiErrorExtras(error)}
+      />
+    </div>
   );
 }

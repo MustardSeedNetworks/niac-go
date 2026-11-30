@@ -457,8 +457,9 @@ func TestStartSimulation_InvalidInterface(t *testing.T) {
 		t.Error("Expected error for nonexistent interface")
 	}
 
-	if !errors.Is(err, ErrInterfaceNotExist) {
-		t.Errorf("Expected ErrInterfaceNotExist, got: %v", err)
+	var refusal *api.OperatorError
+	if !errors.As(err, &refusal) || refusal.Code != api.CodeInterfaceNotFound {
+		t.Errorf("Expected an interface_not_found refusal, got: %v", err)
 	}
 }
 
@@ -598,9 +599,11 @@ func TestSentinelErrors(t *testing.T) {
 		err  error
 		want string
 	}{
-		{ErrInterfaceNotExist, "interface does not exist"},
-		{ErrConfigDataExceedsMaxSize, "config data exceeds maximum size"},
-		{ErrConfigPathOrDataRequired, "either config_path, config_data, or scenario_name must be provided"},
+		{ErrConfigDataExceedsMaxSize, "simulation configuration is invalid: config data exceeds maximum size"},
+		{
+			ErrConfigPathOrDataRequired,
+			"simulation configuration is invalid: either config_path, config_data, or scenario_name must be provided",
+		},
 		{ErrNoSimulationRunning, "no simulation running"},
 	}
 

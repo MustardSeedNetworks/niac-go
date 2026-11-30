@@ -176,6 +176,18 @@
     }
   },
   "runtime": {
+    "interfaceHint": {
+      "down": "{{name}} está inactiva o sin enlace, así que nada llegaría a los dispositivos simulados. Actívela y conéctela antes de iniciar.",
+      "missing": "{{name}} está aprobada pero no existe en este equipo. Conéctela o créela y vuelva a cargar esta página.",
+      "notApproved": "Ninguna política de conexión aprueba {{name}}. Un escenario plano se inicia igualmente; uno enrutado o trunk necesita `sudo niac attachment-policy add {{name}}=direct` y reiniciar el daemon."
+    },
+    "interfaceStatus": {
+      "approved": "aprobada ({{approved}})",
+      "down": "inactiva",
+      "missing": "aprobada ({{approved}}), no existe en este equipo",
+      "noLink": "sin enlace",
+      "notApproved": "no aprobada"
+    },
     "label": "Simulación",
     "recentRunsFailed": "No se pudo leer el historial de ejecuciones: {{error}}",
     "title": "Simulación",
@@ -522,6 +534,7 @@
     },
     "nextLabel": "Siguiente",
     "preflight": {
+      "diagnosticHint": "Qué hacer: {{hint}}",
       "title": "Revisar conexión física",
       "help": "El inicio requiere una política de conexión aprobada por un administrador para la interfaz, el modo y la VLAN de acceso seleccionados.",
       "attachmentLabel": "Conexión del escenario",

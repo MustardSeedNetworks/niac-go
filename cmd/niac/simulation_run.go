@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"strings"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/cliclient"
 	"github.com/MustardSeedNetworks/niac-go/internal/fabric"
@@ -116,7 +117,20 @@ func writePreflightReport(output io.Writer, report *fabric.Report) error {
 		return err
 	}
 	if !report.Safe {
-		return errUnsafePreflight
+		return fmt.Errorf("%w:%s", errUnsafePreflight, describeDiagnostics(report.Diagnostics))
 	}
 	return nil
+}
+
+// describeDiagnostics is the preflight findings as the operator reads them,
+// each with its fix when the daemon gave one.
+func describeDiagnostics(diagnostics []fabric.Diagnostic) string {
+	var text strings.Builder
+	for _, diagnostic := range diagnostics {
+		text.WriteString("\n  - " + diagnostic.Message)
+		if diagnostic.Hint != "" {
+			text.WriteString("\n    Fix: " + diagnostic.Hint)
+		}
+	}
+	return text.String()
 }

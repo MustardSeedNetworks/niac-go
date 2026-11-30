@@ -29,6 +29,8 @@ export class ApiError extends Error {
   /** The X-Request-ID the daemon logged this failure under, when it sent one,
    * so a report can be matched to the daemon log line. */
   readonly requestId?: string;
+  /** The operator's next step, when the daemon knows one. */
+  readonly hint?: string;
 
   constructor(
     message: string,
@@ -36,6 +38,7 @@ export class ApiError extends Error {
     code = 'API_ERROR',
     details: ApiErrorDetail[] = [],
     requestId?: string,
+    hint?: string,
   ) {
     super(message);
     this.name = 'ApiError';
@@ -43,6 +46,7 @@ export class ApiError extends Error {
     this.code = code;
     this.details = details;
     this.requestId = requestId;
+    this.hint = hint;
   }
 }
 

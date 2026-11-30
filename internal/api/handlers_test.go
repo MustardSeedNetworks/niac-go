@@ -15,6 +15,7 @@ import (
 
 	"github.com/MustardSeedNetworks/foundation/pkg/csrf"
 
+	"github.com/MustardSeedNetworks/niac-go/internal/capture"
 	"github.com/MustardSeedNetworks/niac-go/internal/config"
 	"github.com/MustardSeedNetworks/niac-go/internal/logging"
 	"github.com/MustardSeedNetworks/niac-go/internal/protocols"
@@ -498,4 +499,35 @@ func TestCSRFProtection(t *testing.T) {
 			t.Errorf("POST with invalid CSRF token status = %d, want %d", rec.Code, http.StatusForbidden)
 		}
 	})
+}
+
+// TestHostInterfacesPutsApprovedFirst: the picker leads with what the operator
+// approved, keeps an approved interface whatever its name (feth0 is not an
+// "en"/"eth" name), and still lists an approved interface the host lacks so
+// the operator sees why it cannot be used.
+func TestHostInterfacesPutsApprovedFirst(t *testing.T) {
+	devices := []capture.PcapInterface{{Name: "en0"}, {Name: "feth0"}, {Name: "utun3"}, {Name: "lo0"}}
+	policies := []AttachmentPolicy{
+		{Interface: "feth0", Mode: "direct"},
+		{Interface: "en16", Mode: "access", AccessVLAN: 200},
+	}
+
+	got := hostInterfaces(devices, policies, true)
+
+	names := make([]string, 0, len(got))
+	for _, entry := range got {
+		names = append(names, entry.Name)
+	}
+	if want := []string{"en16", "feth0", "en0", "lo0"}; !slices.Equal(names, want) {
+		t.Fatalf("names = %v, want %v", names, want)
+	}
+	if got[0].Present || len(got[0].Approved) != 1 || got[0].Approved[0].AccessVLAN != 200 {
+		t.Errorf("en16 = %+v, want approved access:200 and not present", got[0])
+	}
+	if !got[1].Present || len(got[1].Approved) != 1 || got[1].Approved[0].Mode != "direct" {
+		t.Errorf("feth0 = %+v, want present and approved direct", got[1])
+	}
+	if got[2].Approved == nil || len(got[2].Approved) != 0 {
+		t.Errorf("en0 approved = %#v, want an empty list", got[2].Approved)
+	}
 }

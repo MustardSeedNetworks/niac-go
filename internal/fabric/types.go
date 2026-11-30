@@ -242,6 +242,8 @@ type Diagnostic struct {
 	Code    DiagnosticCode `json:"code"`
 	Field   string         `json:"field"`
 	Message string         `json:"message"`
+	// Hint is the operator's next step, when the daemon knows one.
+	Hint string `json:"hint,omitempty"`
 }
 
 // Report is returned for both safe and unsafe compiler inputs.

@@ -110,6 +110,8 @@ export interface FabricDiagnostic {
   code: string;
   field: string;
   message: string;
+  /** The operator's next step, when the daemon knows one. */
+  hint?: string;
 }
 
 /**

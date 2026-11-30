@@ -12,6 +12,7 @@ import (
 type ErrorResponse struct {
 	Error     string        `json:"error"`               // Machine-readable error code
 	Message   string        `json:"message"`             // Human-readable error message
+	Hint      string        `json:"hint,omitempty"`      // The operator's next step, when there is one
 	Details   []ErrorDetail `json:"details,omitempty"`   // Optional detailed error information
 	RequestID string        `json:"requestId,omitempty"` // Optional request ID for tracing
 	Timestamp time.Time     `json:"timestamp"`           // When the error occurred
@@ -37,18 +38,25 @@ func writeError(
 	errorCode, message string,
 	details []ErrorDetail,
 ) {
+	writeErrorResponse(w, r, status, ErrorResponse{Error: errorCode, Message: message, Details: details})
+}
+
+// writeErrorResponse writes response with the request's ID, time, path and
+// method filled in.
+func writeErrorResponse(w http.ResponseWriter, r *http.Request, status int, response ErrorResponse) {
 	// The registrar assigns X-Request-ID; the body quotes it so a client
 	// report can be joined to the log line below.
 	requestID := r.Header.Get("X-Request-ID")
-	response := ErrorResponse{
-		Error:     errorCode,
-		Message:   message,
-		Details:   details,
-		RequestID: requestID,
-		Timestamp: time.Now(),
-		Path:      r.URL.Path,
-		Method:    r.Method,
+	response.RequestID = requestID
+	// Every internal fault gets the one next step there always is: the
+	// daemon log holds the cause under this request's ID.
+	if status >= http.StatusInternalServerError && response.Hint == "" && requestID != "" {
+		response.Hint = "The daemon log (niac.error.log) has the cause under request ID " + requestID +
+			". Include that line when reporting the problem."
 	}
+	response.Timestamp = time.Now()
+	response.Path = r.URL.Path
+	response.Method = r.Method
 
 	if requestID != "" {
 		logger := slog.Default()
@@ -59,9 +67,9 @@ func writeError(
 			"status",
 			status,
 			"errorCode",
-			errorCode,
+			response.Error,
 			"message",
-			message,
+			response.Message,
 		)
 	}
 

@@ -1,7 +1,11 @@
 package support
 
 import (
+	"encoding/json"
+	"net/url"
 	"regexp"
+	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/config"
@@ -116,12 +120,61 @@ var (
 // happens to look like a word is removed by value, not by pattern. The
 // patterns are the backstop for a secret this package was never told about.
 func ScrubText(text string, secrets []string) string {
+	// Every form of every secret, longest first: replacing a short secret
+	// first would cut a longer one that contains it and leave the rest.
+	type pattern struct {
+		form  string
+		short bool
+	}
+	var patterns []pattern
 	for _, secret := range secrets {
 		if secret == "" {
 			continue
 		}
-		text = strings.ReplaceAll(text, secret, Placeholder)
+		for _, form := range secretForms(secret) {
+			patterns = append(patterns, pattern{form: form, short: len(secret) < minSubstringSecretLen})
+		}
+	}
+	slices.SortStableFunc(patterns, func(a, b pattern) int { return len(b.form) - len(a.form) })
+	for _, p := range patterns {
+		if p.short {
+			text = replaceWholeToken(text, p.form)
+			continue
+		}
+		text = strings.ReplaceAll(text, p.form, Placeholder)
 	}
 	text = bearerPattern.ReplaceAllString(text, "Bearer "+Placeholder)
 	return credentialAssignment.ReplaceAllString(text, "$1$2"+Placeholder)
+}
+
+// minSubstringSecretLen is the shortest secret removed wherever it appears.
+// A shorter one ("abc") is removed only as a whole token, so it does not
+// shred every word that happens to contain it.
+const minSubstringSecretLen = 4
+
+// replaceWholeToken replaces form wherever it stands as a whole token, that
+// is, not flanked by a letter, digit or underscore.
+func replaceWholeToken(text, form string) string {
+	token := regexp.MustCompile(`(^|[^A-Za-z0-9_])` + regexp.QuoteMeta(form) + `($|[^A-Za-z0-9_])`)
+	// Adjacent occurrences share a boundary character, so one pass can
+	// leave every second one; repeat until nothing changes.
+	for {
+		replaced := token.ReplaceAllString(text, "${1}"+Placeholder+"${2}")
+		if replaced == text {
+			return text
+		}
+		text = replaced
+	}
+}
+
+// secretForms is a secret as error text and logs may quote it: verbatim,
+// Go-quoted (%q), JSON-escaped and URL-query-escaped.
+func secretForms(secret string) []string {
+	forms := []string{secret}
+	quoted := strconv.Quote(secret)
+	forms = append(forms, quoted[1:len(quoted)-1])
+	if encoded, err := json.Marshal(secret); err == nil {
+		forms = append(forms, string(encoded[1:len(encoded)-1]))
+	}
+	return append(forms, url.QueryEscape(secret))
 }

@@ -3,6 +3,8 @@
  * General API types for simulation control, history, topology, etc.
  */
 
+import type { AttachmentPolicy } from './fabric-types';
+
 export interface StackStatsResponse {
   timestamp: string;
   interface: string;
@@ -339,6 +341,12 @@ export interface NetworkInterface {
   name: string;
   description: string;
   addresses: string[];
+  /** Attachment-policy bindings approving this interface; empty when none do. */
+  approved: AttachmentPolicy[];
+  /** False for an approved interface this host does not have. */
+  present: boolean;
+  up: boolean;
+  link: boolean;
 }
 
 export interface InterfacesResponse {

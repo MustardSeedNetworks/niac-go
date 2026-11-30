@@ -1,6 +1,8 @@
 package daemon
 
 import (
+	"errors"
+	"fmt"
 	"slices"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/api"
@@ -9,20 +11,25 @@ import (
 )
 
 // PreflightSimulation compiles a routed request without opening capture or changing runtime state.
-func (d *Daemon) PreflightSimulation(req api.SimulationRequest) (fabric.Report, error) {
+func (d *Daemon) PreflightSimulation(req api.SimulationRequest) (_ fabric.Report, err error) {
 	req = resolveExampleRequest(d.withDefaultBinding(req))
-	if diagnostic := simulationInterfaceDiagnostic(req.Interface, e2eDryRunSimulation()); diagnostic != nil {
+	if hostErr := hostInterfaceRefusal(req.Interface, e2eDryRunSimulation()); hostErr != nil {
+		var refusal *api.OperatorError
+		if !errors.As(hostErr, &refusal) {
+			return fabric.NewReport(), hostErr
+		}
 		report := fabric.NewReport()
-		report.Diagnostics = []fabric.Diagnostic{*diagnostic}
+		report.Diagnostics = []fabric.Diagnostic{hostInterfaceDiagnostic(refusal)}
 		return report, nil
 	}
 	cfg, _, err := loadValidSimulationConfig(req)
 	if err != nil {
 		return fabric.NewReport(), err
 	}
+	defer func() { err = scrubConfigSecrets(err, cfg) }()
 	if !fabric.IsRouted(cfg) {
 		if err = protocols.ValidateConfiguredBehaviorTargets(cfg, nil); err != nil {
-			return fabric.NewReport(), err
+			return fabric.NewReport(), fmt.Errorf("%w: %w", api.ErrSimulationConfigInvalid, err)
 		}
 		if req.AttachmentMode == fabric.ModeTrunk {
 			return fabric.CompilePhysicalBinding(d.bindingFromRequest(req)), nil
@@ -34,7 +41,7 @@ func (d *Daemon) PreflightSimulation(req api.SimulationRequest) (fabric.Report, 
 	report := fabric.Compile(cfg, d.bindingFromRequest(req))
 	if report.Safe {
 		if err = protocols.ValidateConfiguredBehaviorTargets(cfg, &report.Topology); err != nil {
-			return fabric.NewReport(), err
+			return fabric.NewReport(), fmt.Errorf("%w: %w", api.ErrSimulationConfigInvalid, err)
 		}
 	}
 	return report, nil
