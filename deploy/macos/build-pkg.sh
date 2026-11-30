@@ -14,6 +14,11 @@
 #   - Xcode command line tools (pkgbuild, productbuild)
 #   - The NiAC binary built for macOS
 #
+# The package is a product archive with two choices: NiAC itself, and an
+# optional, pre-selected "Trust NiAC's certificate" choice (Customize in the
+# installer) that runs `niac install-ca` once the service has generated its
+# self-signed, name-constrained certificate.
+#
 
 set -e
 
@@ -65,6 +70,7 @@ fi
 # Architecture of the binary, not of the build host: the release builds the
 # arm64 package from the darwin archive on whatever runner it gets.
 ARCH=$(lipo -archs "$BINARY_PATH")
+HOST_ARCH="$ARCH"
 [[ "$ARCH" == "x86_64" ]] && ARCH="amd64"
 
 log_info "Building macOS .pkg installer for NiAC"
@@ -81,6 +87,8 @@ mkdir -p "$BUILD_DIR/payload$INSTALL_LOCATION/logs"
 mkdir -p "$BUILD_DIR/payload$INSTALL_LOCATION/data"
 mkdir -p "$BUILD_DIR/payload/Library/LaunchDaemons"
 mkdir -p "$BUILD_DIR/scripts"
+mkdir -p "$BUILD_DIR/trust-scripts"
+mkdir -p "$BUILD_DIR/components"
 
 # Copy binary
 log_step "2/5 Copying binary..."
@@ -152,14 +160,36 @@ exit 0
 SCRIPT
 chmod 755 "$BUILD_DIR/scripts/preinstall"
 
+# The optional trust choice. The service writes its certificate, or replaces
+# one from before name constraints, when it starts, so install-ca is retried
+# while it reports nothing to trust yet. It never fails the install.
+cat > "$BUILD_DIR/trust-scripts/postinstall" << 'SCRIPT'
+#!/bin/bash
+for _ in $(seq 1 30); do
+    if output=$(/usr/local/niac/niac install-ca 2>&1); then
+        echo "$output"
+        exit 0
+    fi
+    case "$output" in
+        *"no daemon certificate was found"* | *"without name constraints"*) sleep 1 ;;
+        *) break ;;
+    esac
+done
+echo "$output"
+echo "NiAC's certificate was not trusted. To trust it: sudo /usr/local/niac/niac install-ca"
+exit 0
+SCRIPT
+chmod 755 "$BUILD_DIR/trust-scripts/postinstall"
+
 # Build package
 log_step "5/5 Building package..."
 PKG_OUTPUT="$REPO_ROOT/dist/niac-${VERSION}-darwin-${ARCH}.pkg"
 mkdir -p "$(dirname "$PKG_OUTPUT")"
 
 # A Developer ID *Installer* certificate is a different certificate from the
-# Application one used on the binary. Signing here, rather than with a later
-# productsign, keeps the package signed from the moment it exists.
+# Application one used on the binary. Signing the product archive here, rather
+# than with a later productsign, keeps the package signed from the moment it
+# exists.
 SIGN_PKG=()
 if [[ -n "${NIAC_INSTALLER_IDENTITY:-}" ]]; then
     SIGN_PKG=(--sign "${NIAC_INSTALLER_IDENTITY}" --timestamp)
@@ -171,16 +201,49 @@ pkgbuild \
     --version "$VERSION" \
     --scripts "$BUILD_DIR/scripts" \
     --install-location "/" \
+    "$BUILD_DIR/components/niac.pkg"
+
+if pkgutil --payload-files "$BUILD_DIR/components/niac.pkg" | grep '/\._'; then
+    log_error "Payload contains AppleDouble ._ files (listed above)"
+    exit 1
+fi
+
+pkgbuild \
+    --nopayload \
+    --identifier "$PKG_ID.trust-cert" \
+    --version "$VERSION" \
+    --scripts "$BUILD_DIR/trust-scripts" \
+    "$BUILD_DIR/components/niac-trust-cert.pkg"
+
+cat > "$BUILD_DIR/distribution.xml" << XML
+<?xml version="1.0" encoding="utf-8"?>
+<installer-gui-script minSpecVersion="2">
+    <title>NiAC</title>
+    <options customize="allow" require-scripts="false" hostArchitectures="$HOST_ARCH"/>
+    <domains enable_anywhere="false" enable_currentUserHome="false" enable_localSystem="true"/>
+    <choices-outline>
+        <line choice="niac"/>
+        <line choice="trust-cert"/>
+    </choices-outline>
+    <choice id="niac" title="NiAC" description="The NiAC service and command line." start_selected="true" start_enabled="false">
+        <pkg-ref id="$PKG_ID.pkg"/>
+    </choice>
+    <choice id="trust-cert" title="Trust NiAC's certificate" description="Adds NiAC's self-signed certificate, limited to this host's names, to the System keychain so browsers open https://localhost:8445 without a warning." start_selected="true">
+        <pkg-ref id="$PKG_ID.trust-cert"/>
+    </choice>
+    <pkg-ref id="$PKG_ID.pkg" version="$VERSION">niac.pkg</pkg-ref>
+    <pkg-ref id="$PKG_ID.trust-cert" version="$VERSION">niac-trust-cert.pkg</pkg-ref>
+</installer-gui-script>
+XML
+
+productbuild \
+    --distribution "$BUILD_DIR/distribution.xml" \
+    --package-path "$BUILD_DIR/components" \
     "${SIGN_PKG[@]}" \
     "$PKG_OUTPUT"
 
 # Clean up intermediate files
 rm -rf "$BUILD_DIR"
-
-if pkgutil --payload-files "$PKG_OUTPUT" | grep '/\._'; then
-    log_error "Payload contains AppleDouble ._ files (listed above)"
-    exit 1
-fi
 
 echo
 log_info "Package built successfully!"

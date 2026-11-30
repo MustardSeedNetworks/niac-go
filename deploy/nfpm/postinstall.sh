@@ -103,6 +103,8 @@ where <data dir> is /var/lib/niac/.niac (or /var/lib/niac once
 account without a browser, with the service stopped:
   sudo -u niac niac setup --data-dir /var/lib/niac/.niac --generate-password
 
+To trust this host's NIAC certificate in the system store: sudo niac install-ca
+
 Commands:
   View logs:  journalctl -u niac -f
   Restart:    sudo systemctl restart niac

@@ -14,6 +14,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 
@@ -80,7 +81,7 @@ func computeCertFingerprint(path string) (string, error) {
 		return "", errEmptyCertPath
 	}
 	// #nosec G304 -- path is server-controlled (ServerConfig.CertFile or
-	// the self-signed default at certs/server.crt), not user input.
+	// the self-signed default under CertDir), not user input.
 	data, err := os.ReadFile(path)
 	if err != nil {
 		return "", fmt.Errorf("read certificate: %w", err)
@@ -129,18 +130,31 @@ func formatFingerprint(digest []byte) string {
 	return string(out)
 }
 
-// defaultCertDir holds the self-signed pair when --cert-dir is not set.
-// Relative to the working directory so a developer running `./niac daemon`
-// from the repo root sees the artifact; it is also httpserver.Listen's default.
-const defaultCertDir = "certs"
+// CertDirEnv names the environment variable that sets the certificate
+// directory when --cert-dir is not given.
+const CertDirEnv = "NIAC_CERT_DIR"
+
+// CertLocator is the one rule for where niac's certificate lives. The daemon
+// resolves its certificate directory with it and the CLI finds the
+// certificate to pin or trust with it, so they cannot name different files.
+// dir is --cert-dir; empty defers to NIAC_CERT_DIR, then the installed
+// service's directory. The Windows service starts in System32, so on Windows
+// a first run generates its pair in the service directory rather than the
+// working directory.
+func CertLocator(dir string) httpserver.Locator {
+	installed := httpserver.ServiceCertDirs(httpserver.ServiceDirNames{
+		Darwin: "niac", Linux: "niac", Windows: "NiAC",
+	})
+	locator := httpserver.Locator{Dir: dir, EnvVar: CertDirEnv, Candidates: installed}
+	if runtime.GOOS == "windows" && len(installed) > 0 {
+		locator.FirstRun = installed[0]
+	}
+	return locator
+}
 
 // DefaultCertPaths returns the self-signed cert+key paths httpserver.Listen
-// uses inside certDir. `niac install-ca` and the CLI client read the same
-// file. When certDir is empty, the package default (`certs/`) is used.
+// uses inside certDir.
 func DefaultCertPaths(certDir string) (string, string) {
-	if certDir == "" {
-		certDir = defaultCertDir
-	}
 	return filepath.Join(certDir, httpserver.DefaultCertFileName),
 		filepath.Join(certDir, httpserver.DefaultKeyFileName)
 }

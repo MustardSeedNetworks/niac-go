@@ -59,6 +59,23 @@ function Reset-DataDir {
     Remove-Item -LiteralPath $DataDir -Recurse -Force
 }
 
+# The installer trusts the service's certificate by default and says what it
+# trusted.
+function Assert-CertificateTrusted {
+    param([string]$Output)
+    $flat = $Output -replace '\s', ''
+    foreach ($fragment in @("Trusted", "SHA-256:", "Trust store:")) {
+        if (-not $flat.Contains($fragment)) { throw "the installer output does not report the trusted certificate ($fragment)" }
+    }
+    $trusted = @(Get-ChildItem Cert:\LocalMachine\Root | Where-Object { $_.Subject -eq "CN=NIAC Self-Signed" })
+    if ($trusted.Count -ne 1) { throw "LocalMachine\Root holds $($trusted.Count) NIAC certificates, want 1" }
+    Write-Host "ok: the installer trusted $($trusted[0].Thumbprint) in LocalMachine\Root"
+}
+
+function Remove-TrustedCertificate {
+    Get-ChildItem Cert:\LocalMachine\Root | Where-Object { $_.Subject -eq "CN=NIAC Self-Signed" } | Remove-Item
+}
+
 function Assert-InstallRefuses {
     param([string]$Case, [string[]]$Expect)
     $result = Invoke-Installer
@@ -221,6 +238,7 @@ try {
     Write-Host $first.Output
     if ($first.ExitCode -ne 0) { throw "install.ps1 exited $($first.ExitCode)" }
     Assert-Installed
+    Assert-CertificateTrusted -Output $first.Output
     Write-Host "::endgroup::"
 
     Write-Host "::group::reinstall over an existing install"
@@ -261,6 +279,7 @@ try {
     Write-Host "::endgroup::"
 } finally {
     Clear-OffLoopbackSetup
+    Remove-TrustedCertificate
     Write-Host "::group::uninstall"
     $ErrorActionPreference = "Continue"
     if (Test-Path -LiteralPath $InstalledBinary) {

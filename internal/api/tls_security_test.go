@@ -12,7 +12,7 @@ import (
 	"net"
 	"net/http"
 	"os"
-	"strings"
+	"path/filepath"
 	"testing"
 	"time"
 
@@ -128,19 +128,11 @@ func TestStartServesHTTP2AndRedirectsPlaintext(t *testing.T) {
 func TestDefaultCertPaths(t *testing.T) {
 	t.Parallel()
 
-	cert, key := DefaultCertPaths("")
-	if !strings.HasSuffix(cert, "server.crt") {
-		t.Errorf("default cert path should end in server.crt, got %q", cert)
+	cert, key := DefaultCertPaths("/custom/dir")
+	if want := filepath.Join("/custom/dir", "server.crt"); cert != want {
+		t.Errorf("cert = %q, want %q", cert, want)
 	}
-	if !strings.HasSuffix(key, "server.key") {
-		t.Errorf("default key path should end in server.key, got %q", key)
-	}
-
-	cert, key = DefaultCertPaths("/custom/dir")
-	if cert != "/custom/dir/server.crt" {
-		t.Errorf("cert = %q, want /custom/dir/server.crt", cert)
-	}
-	if key != "/custom/dir/server.key" {
-		t.Errorf("key = %q, want /custom/dir/server.key", key)
+	if want := filepath.Join("/custom/dir", "server.key"); key != want {
+		t.Errorf("key = %q, want %q", key, want)
 	}
 }

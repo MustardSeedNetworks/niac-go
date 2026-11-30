@@ -10,12 +10,12 @@ import (
 	"github.com/MustardSeedNetworks/foundation/pkg/securedir"
 )
 
-// serviceTree points the service's data and certificate directories at a
-// temporary ProgramData and returns its root.
+// serviceTree points the service's certificate directory at a temporary
+// ProgramData and returns its root; tests pass <root>/NiAC as the data
+// directory.
 func serviceTree(t *testing.T) string {
 	t.Helper()
 	programData := t.TempDir()
-	t.Setenv("ProgramData", programData)
 	t.Setenv("NIAC_CERT_DIR", filepath.Join(programData, "NiAC", "certs"))
 	return programData
 }
@@ -24,7 +24,7 @@ func TestPrepareServiceDirsCreatesPrivateDirs(t *testing.T) {
 	programData := serviceTree(t)
 	opts := testDirOptions(t)
 
-	dirs, err := prepareServiceDirs(opts)
+	dirs, err := prepareServiceDirs(filepath.Join(programData, "NiAC"), opts)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -40,7 +40,7 @@ func TestPrepareServiceDirsCreatesPrivateDirs(t *testing.T) {
 			t.Errorf("Verify(%s) = %v", dir, verifyErr)
 		}
 	}
-	if _, err = prepareServiceDirs(opts); err != nil {
+	if _, err = prepareServiceDirs(filepath.Join(programData, "NiAC"), opts); err != nil {
 		t.Fatalf("second start over the prepared directories: %v", err)
 	}
 }
@@ -55,7 +55,7 @@ func TestPrepareServiceDirsRefusesLinkedDataDir(t *testing.T) {
 		t.Skipf("cannot create symlinks here: %v", err)
 	}
 
-	_, err := prepareServiceDirs(testDirOptions(t))
+	_, err := prepareServiceDirs(filepath.Join(programData, "NiAC"), testDirOptions(t))
 	if !errors.Is(err, securedir.ErrReparsePoint) {
 		t.Fatalf("prepareServiceDirs over a linked data directory = %v, want ErrReparsePoint", err)
 	}
@@ -78,16 +78,8 @@ func TestPrepareServiceDirsRefusesWritableContent(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	_, err := prepareServiceDirs(testDirOptions(t))
+	_, err := prepareServiceDirs(filepath.Join(programData, "NiAC"), testDirOptions(t))
 	if !errors.Is(err, securedir.ErrUnsafeAccess) {
 		t.Fatalf("prepareServiceDirs with a world-writable file = %v, want ErrUnsafeAccess", err)
-	}
-}
-
-func TestResolveServiceDirsRefusesRelativeCertDir(t *testing.T) {
-	serviceTree(t)
-	t.Setenv("NIAC_CERT_DIR", "certs")
-	if _, err := resolveServiceDirs(testDirOptions(t)); err == nil {
-		t.Fatal("resolveServiceDirs accepted a relative certificate directory")
 	}
 }

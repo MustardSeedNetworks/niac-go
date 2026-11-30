@@ -736,7 +736,7 @@ Flags:
       --attachment string               With --once, the logical attachment to bind
       --attachment-mode string          With --once, the physical binding mode: direct, access or trunk (default "direct")
       --attachment-policy stringArray   Operator-approved routed attachment (repeatable): INTERFACE=direct, INTERFACE=access:VLAN, or INTERFACE=trunk:VLAN,.... Merged with the policy file (see 'niac attachment-policy').
-      --cert-dir string                 Directory holding the self-signed cert and key (default: certs/ relative to CWD; override with NIAC_CERT_DIR)
+      --cert-dir string                 Directory holding the self-signed cert and key (default: NIAC_CERT_DIR, else the installed service's certs directory, else certs/ in the working directory)
   -d, --debug int                       Simulation log verbosity: 0 quiet, 1 normal, 2 verbose, 3 trace (default 1)
       --duration duration               With --once, how long to run before stopping (0 runs until interrupted)
       --listen string                   Address to listen on for the HTTPS API and web UI (default: 127.0.0.1:8445)
@@ -892,17 +892,23 @@ Install NIAC's self-signed root certificate into the operating
 system's trust store so browsers stop showing the "not secure" warning when
 visiting the NIAC UI over HTTPS.
 
-The cert NIAC generates on first launch (certs/server.crt) is a single-
-tier self-signed root: it is both the leaf served on the TLS handshake and
-its own issuer. Installing it as a trusted root tells the OS to accept it
-for SSL.
+The certificate NIAC generates on first launch (certs/server.crt in the
+service's directory) is a self-signed root: it is both the leaf served on the
+TLS handshake and its own issuer. Its name constraints limit it to its own
+host names and the loopback addresses, so trusting it cannot vouch for any
+other site; install-ca refuses a CA certificate without them.
 
-Without --cert, install-ca uses the local daemon's certificate from where a
-packaged or per-user daemon keeps it, and only from a directory that root,
-this user or the packaged service account owns and nobody else can write.
-It never looks in the current directory; name any other certificate with
---cert. Run niac daemon at least once before install-ca so the certificate
-file exists.
+Without --cert, install-ca uses the certificate the local service uses, found
+the same way the daemon finds it: NIAC_CERT_DIR, else the installed service's
+directory (/var/lib/niac/certs on Linux, /usr/local/niac/certs on macOS,
+%ProgramData%\NiAC\certs on Windows). It accepts it only from a directory that
+root, this user or the packaged service account owns and nobody else can
+write. It never looks in the current directory; name any other certificate
+with --cert. If nothing is found, start the niac service once so it generates
+its certificate.
+
+It prints what it trusted: the path, subject, SANs, SHA-256 fingerprint and
+the trust store.
 
 Supported platforms:
   macOS    System Keychain (requires sudo)
@@ -911,7 +917,7 @@ Supported platforms:
 
 Verification:
   niac install-ca --print-fingerprint
-  curl -k https://localhost:8445/__version | jq -r .tlsFingerprint
+  curl -sk https://localhost:8445/__version | jq -r .tlsFingerprint
 The two values must match.
 ```
 
@@ -936,7 +942,7 @@ niac install-ca --print-fingerprint
 sudo niac install-ca --uninstall
 
 # Install a non-default certificate file
-sudo niac install-ca --cert /etc/niac/certs/server.crt
+sudo niac install-ca --cert /var/lib/niac/certs/server.crt
 ```
 
 ### `niac list`

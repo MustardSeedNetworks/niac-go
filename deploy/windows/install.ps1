@@ -1,5 +1,13 @@
 # NiAC - Windows Installation Script
 # Run as Administrator from an extracted NIAC Windows archive.
+#
+# By default the installer also trusts NiAC's self-signed, name-constrained
+# certificate in LocalMachine\Root so browsers open https://localhost:8445
+# without a warning. Pass -NoTrustCertificate to leave the trust store alone.
+
+param(
+    [switch]$NoTrustCertificate
+)
 
 $ErrorActionPreference = "Stop"
 
@@ -249,6 +257,25 @@ function Test-LoopbackListen {
     return $false
 }
 
+# Trusts the certificate the service generated. The service writes it (or
+# replaces one from before name constraints) when it starts, so install-ca is
+# retried while it reports nothing to trust yet. A failure here never fails
+# the install: the operator can run install-ca later.
+function Install-ServiceCertificate {
+    $ErrorActionPreference = "Continue"
+    for ($attempt = 0; $attempt -lt 30; $attempt++) {
+        $output = & $InstalledBinary install-ca 2>&1 | Out-String
+        if ($LASTEXITCODE -eq 0) {
+            Write-Host $output
+            return
+        }
+        if ($output -notmatch "no daemon certificate was found|without name constraints") { break }
+        Start-Sleep -Seconds 1
+    }
+    Write-Host $output
+    Write-Host "  NiAC's certificate was not trusted. Run 'niac install-ca' from an elevated prompt to trust it." -ForegroundColor Yellow
+}
+
 function Get-ListenPort {
     param([string]$Address)
     if ($Address -match ':(\d+)$') { return [int]$Matches[1] }
@@ -321,6 +348,13 @@ if ($LASTEXITCODE -ne 0) {
     $ExitCode = $LASTEXITCODE
     Write-Error "NiAC service startup failed with exit code $ExitCode."
     exit $ExitCode
+}
+
+if ($NoTrustCertificate) {
+    Write-Host "  Left NiAC's certificate untrusted (-NoTrustCertificate); trust it later with: niac install-ca"
+} else {
+    Write-Host "  Trusting NiAC's certificate so browsers open https://localhost:8445 without a warning (skip with -NoTrustCertificate)..."
+    Install-ServiceCertificate
 }
 
 Write-Host ""
