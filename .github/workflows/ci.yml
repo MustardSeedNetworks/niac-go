@@ -437,7 +437,7 @@ jobs:
         run: |
           go test -count=1 -v ./internal/attachpolicy
           go test -count=1 -v ./internal/api/tokenstore -run 'OnWindows$'
-          go test -count=1 -v ./cmd/niac -run '^(TestRequireWithin|TestPrepareServiceDirs.*|TestCertLocator|TestInstallCATrustsOnlyConstrainedCertificates)$'
+          go test -count=1 -v ./cmd/niac -run '^(TestRequireWithin|TestPrepareServiceDirs.*|TestResolveServiceDirs.*|TestCertLocator|TestInstallCATrustsOnlyConstrainedCertificates|TestInstallCAAcceptsTheGeneratedCertificate)$'
 
       - name: Build niac.exe and lay out the release archive
         id: archive
