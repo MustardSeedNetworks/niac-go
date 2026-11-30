@@ -3,6 +3,7 @@
 package main
 
 import (
+	"bytes"
 	"errors"
 	"net/http"
 	"net/http/httptest"
@@ -53,18 +54,18 @@ func TestDaemonCertSearchRefusesAndStops(t *testing.T) {
 			wantParts: []string{"writable by group or others"},
 		},
 		{
-			name: "link to a group-writable directory",
+			// Even to a directory that would pass on its own: only root's links
+			// are followed.
+			name: "directory component is a link",
 			spoil: func(t *testing.T, _, dir string) {
-				elsewhere := filepath.Join(t.TempDir(), "elsewhere")
-				if err := os.Rename(dir, elsewhere); err != nil {
-					t.Fatal(err)
-				}
-				chmod(t, elsewhere, 0o770)
-				if err := os.Symlink(elsewhere, dir); err != nil {
-					t.Fatal(err)
-				}
+				moveBehindLink(t, dir)
 			},
-			wantParts: []string{"writable by group or others", "elsewhere"},
+			wantParts: []string{"is a link not owned by root"},
+		},
+		{
+			name:      "certificate is a link",
+			spoil:     func(t *testing.T, cert, _ string) { moveBehindLink(t, cert) },
+			wantParts: []string{"is a link not owned by root"},
 		},
 		{
 			name:      "owner outside the trusted set",
@@ -84,8 +85,8 @@ func TestDaemonCertSearchRefusesAndStops(t *testing.T) {
 			}
 
 			got, err := daemonCertSearch("", []string{high, low}, trust)
-			if got != "" {
-				t.Fatalf("pinned %q, want the search to stop at %s", got, cert)
+			if got.path != "" || got.pem != nil {
+				t.Fatalf("pinned %q, want the search to stop at %s", got.path, cert)
 			}
 			if !errors.Is(err, errDaemonCertRefused) {
 				t.Fatalf("err = %v, want a refusal", err)
@@ -122,8 +123,8 @@ func TestCertTrustAllowsStickyAncestor(t *testing.T) {
 	cert := filepath.Join(shared, "mine", "certs", "server.crt")
 	writeCert(t, cert, server)
 
-	if err := localCertTrust().check(cert); err != nil {
-		t.Fatalf("check(%s) = %v, want accepted", cert, err)
+	if _, err := localCertTrust().read(cert); err != nil {
+		t.Fatalf("read(%s) = %v, want accepted", cert, err)
 	}
 }
 
@@ -162,4 +163,52 @@ func chmod(t *testing.T, path string, mode os.FileMode) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = os.Chmod(path, 0o700) })
+}
+
+// moveBehindLink moves path aside and leaves a link to it in its place, made by
+// this (non-root) user.
+func moveBehindLink(t *testing.T, path string) {
+	t.Helper()
+	elsewhere := filepath.Join(t.TempDir(), filepath.Base(path))
+	if err := os.Rename(path, elsewhere); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(elsewhere, path); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// The certificate is read through the descriptor that was judged: a link
+// swapped in at the file's name after the walk is refused by the open itself,
+// and the bytes returned are the file's, so a later change on disk does not
+// reach what the caller trusts.
+func TestCertTrustReadsTheJudgedFile(t *testing.T) {
+	server := httptest.NewTLSServer(http.NotFoundHandler())
+	defer server.Close()
+	dir := t.TempDir()
+	cert := filepath.Join(dir, "server.crt")
+	writeCert(t, cert, server)
+	trust := localCertTrust()
+
+	got, err := trust.read(cert)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(got, pemOf(server)) {
+		t.Fatal("read returned bytes other than the certificate's")
+	}
+
+	planted, _ := writeFixtureCert(t)
+	if err = os.Remove(cert); err != nil {
+		t.Fatal(err)
+	}
+	if err = os.Symlink(planted, cert); err != nil {
+		t.Fatal(err)
+	}
+	if pem, openErr := trust.readFile(cert); openErr == nil {
+		t.Fatalf("readFile followed a link swapped in at %s and read %d bytes", cert, len(pem))
+	}
+	if !bytes.Equal(got, pemOf(server)) {
+		t.Fatal("bytes already read changed with the file on disk")
+	}
 }

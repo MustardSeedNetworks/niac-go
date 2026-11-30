@@ -12,6 +12,7 @@ import (
 	"math/big"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -195,11 +196,11 @@ func TestInstallCADefaultUsesTheDaemonCertSearch(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Setenv("NIAC_CERT_DIR", tt.certDir)
-			wantPath, searchErr := findDaemonCert()
-			gotPath, defaultErr := defaultInstallCAPath()
-			if gotPath != wantPath || (searchErr == nil) != (defaultErr == nil) {
+			want, searchErr := findDaemonCert()
+			got, defaultErr := installCACert("")
+			if got.path != want.path || !bytes.Equal(got.pem, want.pem) || (searchErr == nil) != (defaultErr == nil) {
 				t.Fatalf("install-ca default %q (%v) differs from the client search %q (%v)",
-					gotPath, defaultErr, wantPath, searchErr)
+					got.path, defaultErr, want.path, searchErr)
 			}
 
 			out, runErr := runInstallCAFingerprint(t, tt.args)
@@ -236,5 +237,43 @@ func assertErrorParts(t *testing.T, err error, parts []string) {
 		if !strings.Contains(err.Error(), part) {
 			t.Fatalf("error %q missing %q", err, part)
 		}
+	}
+}
+
+// install-ca hands the trust store a private copy of the bytes it read, so a
+// certificate replaced on disk after the read is not the one installed.
+func TestInstallCAStagesTheBytesItRead(t *testing.T) {
+	path, want := writeFixtureCert(t)
+	cert, err := installCACert(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	other, _ := writeFixtureCert(t)
+	replacement, err := os.ReadFile(other)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = os.WriteFile(path, replacement, 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	staged, cleanup, err := stageCert(cert.pem)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer cleanup()
+	info, err := os.Stat(staged)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if runtime.GOOS != "windows" && info.Mode().Perm() != 0o600 {
+		t.Errorf("staged copy mode = %04o, want 0600", info.Mode().Perm())
+	}
+	got, err := certFingerprint(staged)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got != want {
+		t.Fatalf("staged fingerprint %s, want the certificate that was read (%s)", got, want)
 	}
 }
