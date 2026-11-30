@@ -240,3 +240,22 @@ func TestSimulationStopRefusals(t *testing.T) {
 		})
 	}
 }
+
+// TestStopFaultLogsTheScrubbedCause: an internal stop fault the daemon
+// scrubbed is logged with its text under the request ID.
+func TestStopFaultLogsTheScrubbedCause(t *testing.T) {
+	var logs bytes.Buffer
+	previous := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&logs, nil)))
+	t.Cleanup(func() { slog.SetDefault(previous) })
+	cause := errors.New("persist sessions: disk full")
+	server := &Server{daemon: &preflightDaemon{stopErr: NewScrubbedError(cause, cause.Error())}}
+	req := httptest.NewRequest(http.MethodDelete, "/api/v1/simulation", nil)
+	req.Header.Set("X-Request-ID", "REQ-5")
+
+	server.handleSimulationStop(httptest.NewRecorder(), req)
+
+	if !strings.Contains(logs.String(), "persist sessions: disk full") || !strings.Contains(logs.String(), "REQ-5") {
+		t.Fatalf("log lacks the cause or request ID: %s", logs.String())
+	}
+}

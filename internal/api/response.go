@@ -48,11 +48,11 @@ func writeErrorResponse(w http.ResponseWriter, r *http.Request, status int, resp
 	// report can be joined to the log line below.
 	requestID := r.Header.Get("X-Request-ID")
 	response.RequestID = requestID
-	// Every internal fault gets the one next step there always is: the
-	// daemon log holds the cause under this request's ID.
+	// Every internal fault gets the one next step there always is: retry,
+	// then report the request ID the daemon log records the failure under.
 	if status >= http.StatusInternalServerError && response.Hint == "" && requestID != "" {
-		response.Hint = "The daemon log (niac.error.log) has the cause under request ID " + requestID +
-			". Include that line when reporting the problem."
+		response.Hint = "Retry once. If it fails again, report request ID " + requestID +
+			"; the daemon log (niac.error.log) records the failure under it."
 	}
 	response.Timestamp = time.Now()
 	response.Path = r.URL.Path

@@ -272,6 +272,10 @@ func (d *Daemon) dropRecoveryFailureLocked(sessionID string) {
 // stopped, not forgotten, and the daemon never drops a record on its own, since
 // the interface may be a USB adapter that is simply unplugged.
 func (d *Daemon) ForgetSavedSession(sessionID string) error {
+	return scrubConfigSecrets(d.forgetSavedSession(sessionID), nil)
+}
+
+func (d *Daemon) forgetSavedSession(sessionID string) error {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	if d.recovery == nil || !slices.ContainsFunc(d.recovery.Failed, func(f api.FailedRecoverySession) bool {
