@@ -24,6 +24,9 @@ export async function withIsolatedDaemon(
   // Runs with the daemon's data root before it starts, to leave state behind
   // the way an earlier run would have (the recovery record lives in <root>/state).
   seed?: (root: string) => Promise<void>,
+  // Off only for a test of the host checks a dry run skips. Such a daemon
+  // really opens capture, so its starts must be refused before that happens.
+  dryRunSimulation = true,
 ) {
   const root = await mkdtemp(resolve(tmpdir(), 'niac-browser-isolated-'));
   try {
@@ -56,7 +59,7 @@ export async function withIsolatedDaemon(
           ...process.env,
           NIAC_CONFIGS_DIR: resolve(root, 'configs'),
           NIAC_LIBRARY_ROOT: resolve(root, 'library'),
-          NIAC_E2E_DRY_RUN_SIMULATION: '1',
+          NIAC_E2E_DRY_RUN_SIMULATION: dryRunSimulation ? '1' : '',
         },
         stdio: 'ignore',
       },

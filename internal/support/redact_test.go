@@ -90,9 +90,17 @@ func TestScrubTextRemovesEncodedForms(t *testing.T) {
 	}
 }
 
-func TestScrubTextLeavesShortSecretsToThePatterns(t *testing.T) {
-	if got := support.ScrubText("the abc of it", []string{"abc"}); got != "the abc of it" {
-		t.Fatalf("a three-character secret shredded the text: %q", got)
+func TestScrubTextRemovesShortSecretsAsWholeTokens(t *testing.T) {
+	tests := []struct{ text, want string }{
+		{"community abc refused", "community [REDACTED] refused"},
+		{`community "abc" refused`, `community "[REDACTED]" refused`},
+		{"abc abc", "[REDACTED] [REDACTED]"},
+		{"fabric cabcd abcs", "fabric cabcd abcs"},
+	}
+	for _, tt := range tests {
+		if got := support.ScrubText(tt.text, []string{"abc"}); got != tt.want {
+			t.Errorf("ScrubText(%q) = %q, want %q", tt.text, got, tt.want)
+		}
 	}
 }
 

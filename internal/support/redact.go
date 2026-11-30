@@ -121,12 +121,14 @@ var (
 // patterns are the backstop for a secret this package was never told about.
 func ScrubText(text string, secrets []string) string {
 	for _, secret := range secrets {
-		// A secret this short would shred unrelated text, and the
-		// credential patterns below still catch it in key=value form.
-		if len(secret) < minScrubbedSecretLen {
+		if secret == "" {
 			continue
 		}
 		for _, form := range secretForms(secret) {
+			if len(secret) < minSubstringSecretLen {
+				text = replaceWholeToken(text, form)
+				continue
+			}
 			text = strings.ReplaceAll(text, form, Placeholder)
 		}
 	}
@@ -134,8 +136,25 @@ func ScrubText(text string, secrets []string) string {
 	return credentialAssignment.ReplaceAllString(text, "$1$2"+Placeholder)
 }
 
-// minScrubbedSecretLen is the shortest secret removed by value.
-const minScrubbedSecretLen = 4
+// minSubstringSecretLen is the shortest secret removed wherever it appears.
+// A shorter one ("abc") is removed only as a whole token, so it does not
+// shred every word that happens to contain it.
+const minSubstringSecretLen = 4
+
+// replaceWholeToken replaces form wherever it stands as a whole token, that
+// is, not flanked by a letter, digit or underscore.
+func replaceWholeToken(text, form string) string {
+	token := regexp.MustCompile(`(^|[^A-Za-z0-9_])` + regexp.QuoteMeta(form) + `($|[^A-Za-z0-9_])`)
+	// Adjacent occurrences share a boundary character, so one pass can
+	// leave every second one; repeat until nothing changes.
+	for {
+		replaced := token.ReplaceAllString(text, "${1}"+Placeholder+"${2}")
+		if replaced == text {
+			return text
+		}
+		text = replaced
+	}
+}
 
 // secretForms is a secret as error text and logs may quote it: verbatim,
 // Go-quoted (%q), JSON-escaped and URL-query-escaped, longest first so a
