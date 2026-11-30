@@ -3,6 +3,7 @@ package main
 import (
 	"cmp"
 	"errors"
+	"fmt"
 	"io/fs"
 	"net"
 	"net/url"
@@ -20,14 +21,14 @@ import (
 //
 // The daemon self-signs its certificate on first start, so a CLI on the same
 // host verifies the connection by trusting that certificate rather than
-// skipping the check. --cacert names it outright; otherwise the usual places
-// are searched. --insecure remains for a daemon whose certificate this host
-// cannot see, and has to be asked for.
+// skipping the check. --cacert names it outright; otherwise, for a daemon on
+// this host only, the places a local daemon keeps it are searched. --insecure
+// remains for a daemon whose certificate this host cannot see, and has to be
+// asked for.
 func newCLIClient(apiURL, caCert string, insecure bool) (*cliclient.Client, error) {
 	var trustNote string
-	if caCert == "" {
-		found := findDaemonCert()
-		caCert, trustNote = found.path, found.note
+	if caCert == "" && !insecure {
+		caCert, trustNote = localTrustAnchor(apiURL)
 	}
 
 	return cliclient.New(cliclient.Config{
@@ -37,6 +38,23 @@ func newCLIClient(apiURL, caCert string, insecure bool) (*cliclient.Client, erro
 		TrustNote: trustNote,
 		Insecure:  insecure,
 	})
+}
+
+// localTrustAnchor is the certificate to pin for the daemon at apiURL (the
+// --api value, else NIAC_API_URL, else the default), or why there is none. A certificate found on this host vouches only for a daemon on
+// this host: pinning it for a remote address would trust whatever this host
+// happens to hold. Without a pin the system trust store decides, and the note
+// is quoted if it then refuses the daemon.
+func localTrustAnchor(apiURL string) (string, string) {
+	if !isLoopbackURL(cmp.Or(apiURL, os.Getenv("NIAC_API_URL"), cliclient.DefaultBaseURL)) {
+		return "", "the daemon is not on this host, so no local certificate was pinned and the system trust store was used"
+	}
+	path, err := findDaemonCert()
+	if err != nil {
+		return "", err.Error() + ", so the system trust store was used"
+	}
+
+	return path, ""
 }
 
 // cliToken is NIAC_API_TOKEN, or else the local credential when the daemon
@@ -100,10 +118,16 @@ const macOSPackagedDataDir = "/usr/local/niac/.niac"
 // directory can resolve against, most authoritative first: the packaged Linux
 // service's state directory, the macOS package's install root (the launchd
 // job's WorkingDirectory, so its certs/ lands there) and its data directory,
-// then this user's own. The current directory comes last, see daemonCertSearch.
+// then this user's own. The current directory is never one of them: anyone
+// who can write where the command happens to run could plant a certificate
+// there. A daemon started by hand in some directory is trusted with --cacert.
 func daemonCertRoots() []string {
-	home, _ := os.UserHomeDir()
-	return []string{packagedDataDir, macOSInstallDir, macOSPackagedDataDir, filepath.Join(home, ".niac")}
+	roots := []string{packagedDataDir, macOSInstallDir, macOSPackagedDataDir}
+	if home, err := os.UserHomeDir(); err == nil && filepath.IsAbs(home) {
+		roots = append(roots, filepath.Join(home, ".niac"))
+	}
+
+	return roots
 }
 
 // macOSInstallDir is the macOS package's install root and its launchd job's
@@ -114,68 +138,52 @@ const macOSInstallDir = "/usr/local/niac"
 // where it resolves its relative certs/ directory.
 const packagedDataDir = "/var/lib/niac"
 
-// daemonCert is the outcome of looking for the local daemon's certificate.
-type daemonCert struct {
-	// path is a certificate this user can read; empty when none was found.
-	path string
-	// note says what the search found when path is empty, for the error an
-	// operator gets if the connection then fails verification.
-	note string
+var (
+	// errNoDaemonCert reports that no candidate location holds a certificate.
+	errNoDaemonCert = errors.New("no daemon certificate was found")
+	// errDaemonCertRefused reports a certificate that exists where a daemon
+	// keeps it but cannot be trusted as one: this user cannot read it, or its
+	// owner or permissions mean someone other than the daemon could have put
+	// it there.
+	errDaemonCertRefused = errors.New("refused the daemon certificate")
+)
+
+// findDaemonCert is the one place the local daemon's certificate is looked
+// for: the CLI client pins what it returns and install-ca installs it.
+//
+// Candidates are tried most authoritative first, and the first one that exists
+// decides. One that exists but is refused ends the search with an error naming
+// it rather than falling through to a less authoritative location, which is
+// exactly where a planted certificate would sit. The daemon writes certs/
+// private to its own account, so on a packaged install an ordinary user can
+// see the certificate exists and still not read it; that is a refusal too.
+//
+// A certificate is accepted only from a location its trusted owners control,
+// see certTrust.
+func findDaemonCert() (string, error) {
+	return daemonCertSearch(defaultCertDir(), daemonCertRoots(), localCertTrust())
 }
 
-// findDaemonCert looks where a local daemon keeps its certificate. The daemon
-// resolves a relative `certs/` directory against its own working directory,
-// which for a packaged service is its install or data directory - so a CLI run
-// from elsewhere has to check those too.
-//
-// The daemon writes certs/ private to its own account, so on a packaged
-// install an ordinary user can see that the certificate exists and still not
-// read it. That is reported, not skipped: the caller is told which file was
-// refused, so the failure that follows names it instead of reading like a
-// missing certificate.
-//
-// No path falls back to the system trust store, which is right for a daemon
-// behind a certificate a real authority issued, or one `niac install-ca`
-// placed there.
-func findDaemonCert() daemonCert {
-	return daemonCertSearch(defaultCertDir(), daemonCertRoots())
-}
-
-func daemonCertSearch(certDir string, roots []string) daemonCert {
+func daemonCertSearch(certDir string, roots []string, trust certTrust) (string, error) {
 	certFile, _ := api.DefaultCertPaths(certDir)
-	if filepath.IsAbs(certFile) {
-		return probeDaemonCerts([]string{certFile})
+	candidates := []string{certFile}
+	if !filepath.IsAbs(certFile) {
+		candidates = candidates[:0]
+		for _, dir := range roots {
+			candidates = append(candidates, filepath.Join(dir, certFile))
+		}
 	}
 
-	// Order matters: an installed daemon's certificate beats one left in the
-	// working directory by an earlier run. A stale certificate with the same
-	// subject fails verification in a way that reads like a configuration
-	// error, so the current directory is consulted last.
-	candidates := make([]string, 0, len(roots)+1)
-	for _, dir := range append(roots, ".") {
-		candidates = append(candidates, filepath.Join(dir, certFile))
-	}
-
-	return probeDaemonCerts(candidates)
-}
-
-func probeDaemonCerts(candidates []string) daemonCert {
-	var refused []string
 	for _, path := range candidates {
-		f, err := os.Open(path)
+		err := trust.check(path)
 		if err == nil {
-			_ = f.Close()
-
-			return daemonCert{path: path}
+			return path, nil
 		}
 		if !errors.Is(err, fs.ErrNotExist) {
-			refused = append(refused, path)
+			return "", fmt.Errorf("%w %s: %w; the search stopped there rather than "+
+				"trust a certificate from a less authoritative location", errDaemonCertRefused, path, err)
 		}
 	}
-	if len(refused) > 0 {
-		return daemonCert{note: "the daemon's certificate exists but this user cannot read " +
-			strings.Join(refused, ", ")}
-	}
 
-	return daemonCert{note: "no daemon certificate was found in " + strings.Join(candidates, ", ")}
+	return "", fmt.Errorf("%w in %s", errNoDaemonCert, strings.Join(candidates, ", "))
 }

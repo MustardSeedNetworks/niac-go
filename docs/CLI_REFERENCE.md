@@ -892,13 +892,17 @@ Install NIAC's self-signed root certificate into the operating
 system's trust store so browsers stop showing the "not secure" warning when
 visiting the NIAC UI over HTTPS.
 
-The cert NIAC generates on first launch (at certs/server.crt) is a single-
+The cert NIAC generates on first launch (certs/server.crt) is a single-
 tier self-signed root: it is both the leaf served on the TLS handshake and
 its own issuer. Installing it as a trusted root tells the OS to accept it
 for SSL.
 
-Run niac daemon at least once before install-ca so the certificate file
-exists.
+Without --cert, install-ca uses the local daemon's certificate from where a
+packaged or per-user daemon keeps it, and only from a directory that root,
+this user or the packaged service account owns and nobody else can write.
+It never looks in the current directory; name any other certificate with
+--cert. Run niac daemon at least once before install-ca so the certificate
+file exists.
 
 Supported platforms:
   macOS    System Keychain (requires sudo)
@@ -914,7 +918,7 @@ The two values must match.
 Flags:
 
 ```text
-      --cert string         Path to the PEM-encoded certificate to install (default "certs/server.crt")
+      --cert string         Path to the PEM-encoded certificate to install (default: the local daemon's certificate)
       --print-fingerprint   Print the SHA-256 fingerprint of the certificate and exit without modifying the trust store
       --uninstall           Remove NIAC's certificate from the OS trust store
 ```

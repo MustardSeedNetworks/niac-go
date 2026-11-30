@@ -8,7 +8,6 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"testing"
 
@@ -36,10 +35,12 @@ func TestDaemonCertSearch(t *testing.T) {
 	tests := []struct {
 		name string
 		// layout lists cert locations relative to the temp root to create.
-		layout   []string
-		roots    []string
-		wantRel  string
-		wantNote string
+		layout []string
+		roots  []string
+		// cwdCert plants certs/server.crt in the working directory.
+		cwdCert bool
+		wantRel string
+		wantErr error
 	}{
 		{
 			name:   "macOS pkg install root",
@@ -73,7 +74,11 @@ func TestDaemonCertSearch(t *testing.T) {
 		},
 		{
 			name: "nothing found names every place tried", roots: []string{"a", "b"},
-			wantNote: "no daemon certificate was found in",
+			wantErr: errNoDaemonCert,
+		},
+		{
+			name: "current directory is never searched", roots: []string{"a", "b"},
+			cwdCert: true, wantErr: errNoDaemonCert,
 		},
 	}
 	for _, tt := range tests {
@@ -82,49 +87,47 @@ func TestDaemonCertSearch(t *testing.T) {
 			for _, rel := range tt.layout {
 				writeCert(t, filepath.Join(root, rel), server)
 			}
+			if tt.cwdCert {
+				cwd := t.TempDir()
+				writeCert(t, filepath.Join(cwd, "certs", "server.crt"), server)
+				t.Chdir(cwd)
+			}
 			roots := make([]string, len(tt.roots))
 			for i, r := range tt.roots {
 				roots[i] = filepath.Join(root, r)
 			}
-			got := daemonCertSearch("", roots)
+			got, err := daemonCertSearch("", roots, localCertTrust())
 			want := ""
 			if tt.wantRel != "" {
 				want = filepath.Join(root, tt.wantRel)
 			}
-			if got.path != want {
-				t.Fatalf("path = %q, want %q", got.path, want)
-			}
-			if !strings.Contains(got.note, tt.wantNote) {
-				t.Fatalf("note = %q, want it to contain %q", got.note, tt.wantNote)
-			}
-			if tt.wantNote != "" && !strings.Contains(got.note, filepath.Join(roots[0], "certs", "server.crt")) {
-				t.Fatalf("note %q does not name the paths tried", got.note)
-			}
+			assertCertSearch(t, got, err, want, tt.wantErr, roots)
 		})
 	}
 }
 
-func TestDaemonCertSearchReportsUnreadableCert(t *testing.T) {
-	if runtime.GOOS == "windows" || os.Getuid() == 0 {
-		t.Skip("file modes do not restrict this account")
+// assertCertSearch checks a search outcome. A failed search must name every
+// place it tried, and every one of them must be absolute: a relative candidate
+// would resolve against the working directory.
+func assertCertSearch(t *testing.T, got string, err error, want string, wantErr error, roots []string) {
+	t.Helper()
+	if got != want {
+		t.Fatalf("path = %q, want %q", got, want)
 	}
-	server := httptest.NewTLSServer(http.NotFoundHandler())
-	defer server.Close()
-
-	root := t.TempDir()
-	path := filepath.Join(root, "install", "certs", "server.crt")
-	writeCert(t, path, server)
-	if err := os.Chmod(filepath.Dir(path), 0o000); err != nil {
-		t.Fatal(err)
+	if !errors.Is(err, wantErr) {
+		t.Fatalf("err = %v, want %v", err, wantErr)
 	}
-	t.Cleanup(func() { _ = os.Chmod(filepath.Dir(path), 0o700) })
-
-	got := daemonCertSearch("", []string{filepath.Join(root, "install")})
-	if got.path != "" {
-		t.Fatalf("path = %q, want none", got.path)
+	if wantErr == nil {
+		return
 	}
-	if !strings.Contains(got.note, "cannot read") || !strings.Contains(got.note, path) {
-		t.Fatalf("note = %q, want it to name the unreadable %s", got.note, path)
+	if !strings.Contains(err.Error(), filepath.Join(roots[0], "certs", "server.crt")) {
+		t.Fatalf("error %q does not name the paths tried", err)
+	}
+	_, tried, _ := strings.Cut(err.Error(), " in ")
+	for path := range strings.SplitSeq(tried, ", ") {
+		if !filepath.IsAbs(path) {
+			t.Fatalf("searched %q, which resolves against the working directory", path)
+		}
 	}
 }
 
@@ -134,9 +137,57 @@ func TestDaemonCertSearchHonorsAbsoluteCertDir(t *testing.T) {
 	dir := t.TempDir()
 	writeCert(t, filepath.Join(dir, "server.crt"), server)
 
-	got := daemonCertSearch(dir, []string{t.TempDir()})
-	if got.path != filepath.Join(dir, "server.crt") {
-		t.Fatalf("path = %q", got.path)
+	got, err := daemonCertSearch(dir, []string{t.TempDir()}, localCertTrust())
+	if err != nil || got != filepath.Join(dir, "server.crt") {
+		t.Fatalf("path = %q, err = %v", got, err)
+	}
+}
+
+// A certificate found on this host is pinned only for a daemon on this host;
+// a remote address gets the system trust store, whatever this host holds.
+func TestLocalTrustAnchorPinsOnlyForLoopback(t *testing.T) {
+	server := httptest.NewTLSServer(http.NotFoundHandler())
+	defer server.Close()
+	dir := t.TempDir()
+	cert := filepath.Join(dir, "server.crt")
+	writeCert(t, cert, server)
+	t.Setenv("NIAC_CERT_DIR", dir)
+
+	tests := []struct {
+		name     string
+		flag     string
+		env      string
+		wantPin  bool
+		wantNote string
+	}{
+		{name: "default address", wantPin: true},
+		{name: "loopback flag", flag: "https://127.0.0.1:8445", wantPin: true},
+		{name: "localhost flag", flag: "https://localhost:8445", wantPin: true},
+		{name: "ipv6 loopback flag", flag: "https://[::1]:8445", wantPin: true},
+		{name: "remote flag", flag: "https://10.44.40.22:8445", wantNote: "not on this host"},
+		{name: "remote NIAC_API_URL", env: "https://niac.example.com:8445", wantNote: "not on this host"},
+		{
+			name: "flag overrides a remote NIAC_API_URL", flag: "https://127.0.0.1:8445",
+			env: "https://niac.example.com:8445", wantPin: true,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Setenv("NIAC_API_URL", tt.env)
+			path, note := localTrustAnchor(tt.flag)
+			if tt.wantPin {
+				if path != cert || note != "" {
+					t.Fatalf("path = %q, note = %q, want %s pinned", path, note, cert)
+				}
+				return
+			}
+			if path != "" {
+				t.Fatalf("pinned %q for a remote daemon", path)
+			}
+			if !strings.Contains(note, tt.wantNote) {
+				t.Fatalf("note = %q, want it to contain %q", note, tt.wantNote)
+			}
+		})
 	}
 }
 
@@ -156,6 +207,12 @@ func TestCLIClientTrustErrors(t *testing.T) {
 	defaultDir := filepath.Join(dir, "default")
 	writeCert(t, filepath.Join(defaultDir, "server.crt"), server)
 
+	// A certificate in the working directory is trusted only when --cacert
+	// names it.
+	cwd := t.TempDir()
+	writeCert(t, filepath.Join(cwd, "certs", "server.crt"), server)
+	t.Chdir(cwd)
+
 	tests := []struct {
 		name      string
 		caCert    string
@@ -165,6 +222,14 @@ func TestCLIClientTrustErrors(t *testing.T) {
 		wantParts []string
 	}{
 		{name: "explicit cacert verifies", caCert: trusted},
+		{
+			name: "working directory certificate needs --cacert", certDir: filepath.Join(dir, "absent"),
+			wantErr: true, wantParts: []string{"no daemon certificate was found", "--cacert"},
+		},
+		{
+			name: "working directory certificate via --cacert verifies", certDir: filepath.Join(dir, "absent"),
+			caCert: filepath.Join("certs", "server.crt"),
+		},
 		{name: "default certificate verifies", certDir: defaultDir},
 		{
 			name:    "no certificate found",

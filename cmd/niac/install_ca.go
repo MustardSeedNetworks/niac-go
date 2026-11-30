@@ -6,14 +6,13 @@ package main
 //
 // Usage:
 //
-//	sudo niac install-ca                  # install certs/server.crt
+//	sudo niac install-ca                  # install the local daemon's certificate
 //	sudo niac install-ca --uninstall      # remove it
 //	     niac install-ca --print-fingerprint
 //
-// The default cert path is where the daemon's listener generates its
-// self-signed pair (api.DefaultCertPaths), so a freshly
-// started `niac daemon` (TLS on) leaves a cert at certs/server.crt that
-// `install-ca` finds without an explicit --cert flag.
+// Without --cert the certificate is the one findDaemonCert locates, the same
+// one the CLI client pins, so a freshly started packaged or per-user daemon
+// needs no explicit --cert flag.
 
 import (
 	"context"
@@ -26,7 +25,6 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/MustardSeedNetworks/niac-go/internal/api"
 	"github.com/MustardSeedNetworks/niac-go/internal/pathconfine"
 	"github.com/MustardSeedNetworks/niac-go/internal/truststore"
 )
@@ -42,16 +40,19 @@ const (
 	installCATimeoutSeconds = 30
 )
 
-// defaultInstallCAPath returns the cert path install-ca defaults to when
-// --cert is not given: the local daemon's certificate wherever a packaged
-// install keeps it (the same search the CLI client trusts by), else the
-// relative certs/ path the daemon would create. NIAC_CERT_DIR is honored.
-func defaultInstallCAPath() string {
-	if found := findDaemonCert().path; found != "" {
-		return found
+// defaultInstallCAPath is the certificate install-ca uses without --cert: the
+// local daemon's, found by the same search the CLI client pins (findDaemonCert).
+// Nothing found, or a certificate refused where it was found, is an error. It
+// never falls back to a path relative to the current directory: under sudo
+// that would install whatever certificate sits where the command was run.
+func defaultInstallCAPath() (string, error) {
+	path, err := findDaemonCert()
+	if err != nil {
+		return "", fmt.Errorf("%w; pass --cert <path to the daemon's certs/server.crt>, "+
+			"or run as root or the daemon's account so its certificate can be read", err)
 	}
-	cert, _ := api.DefaultCertPaths(defaultCertDir())
-	return cert
+
+	return path, nil
 }
 
 // installCAFlags holds the parsed command-line flags for install-ca.
@@ -69,13 +70,17 @@ func addInstallCACommand(root *cobra.Command) {
 system's trust store so browsers stop showing the "not secure" warning when
 visiting the NIAC UI over HTTPS.
 
-The cert NIAC generates on first launch (at certs/server.crt) is a single-
+The cert NIAC generates on first launch (certs/server.crt) is a single-
 tier self-signed root: it is both the leaf served on the TLS handshake and
 its own issuer. Installing it as a trusted root tells the OS to accept it
 for SSL.
 
-Run niac daemon at least once before install-ca so the certificate file
-exists.
+Without --cert, install-ca uses the local daemon's certificate from where a
+packaged or per-user daemon keeps it, and only from a directory that root,
+this user or the packaged service account owns and nobody else can write.
+It never looks in the current directory; name any other certificate with
+--cert. Run niac daemon at least once before install-ca so the certificate
+file exists.
 
 Supported platforms:
   macOS    System Keychain (requires sudo)
@@ -99,8 +104,8 @@ The two values must match.`,
   sudo niac install-ca --cert /etc/niac/certs/server.crt`,
 		RunE: runInstallCA,
 	}
-	installCACmd.Flags().String("cert", defaultInstallCAPath(),
-		"Path to the PEM-encoded certificate to install")
+	installCACmd.Flags().String("cert", "",
+		"Path to the PEM-encoded certificate to install (default: the local daemon's certificate)")
 	installCACmd.Flags().Bool("uninstall", false,
 		"Remove NIAC's certificate from the OS trust store")
 	installCACmd.Flags().Bool("print-fingerprint", false,
@@ -182,7 +187,13 @@ func runInstallCA(cmd *cobra.Command, _ []string) error {
 		return err
 	}
 
-	abs, err := resolveCertPath(flags.certPath)
+	certPath := flags.certPath
+	if certPath == "" {
+		if certPath, err = defaultInstallCAPath(); err != nil {
+			return err
+		}
+	}
+	abs, err := resolveCertPath(certPath)
 	if err != nil {
 		return err
 	}
