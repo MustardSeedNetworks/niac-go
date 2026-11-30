@@ -55,6 +55,15 @@ export function CaptureToolbar({
 }: CaptureToolbarProps) {
   const { t } = useTranslation('pages');
   const none = displayedCount === 0;
+  const timeLabels: Record<TimeDisplayMode, string> = {
+    relative: t('capture.time.relative'),
+    previousCaptured: t('capture.time.previousCaptured'),
+    previousDisplayed: t('capture.time.previousDisplayed'),
+    timeOfDay: t('capture.time.timeOfDay'),
+    dateTime: t('capture.time.dateTime'),
+    utcDateTime: t('capture.time.utcDateTime'),
+    epoch: t('capture.time.epoch'),
+  };
   const iconButton = (label: string, icon: ReactNode, onClick: () => void, disabled = false) => (
     <Tooltip text={label}>
       <Button
@@ -151,7 +160,7 @@ export function CaptureToolbar({
         >
           {TIME_DISPLAY_MODES.map((mode) => (
             <option key={mode} value={mode}>
-              {t(`capture.time.${mode}`)}
+              {timeLabels[mode]}
             </option>
           ))}
         </select>

@@ -54,6 +54,15 @@ export function PacketTable({
 }: PacketTableProps) {
   const { t } = useTranslation('pages');
   const [viewportHeight, setViewportHeight] = useState(400);
+  const headings: Record<(typeof COLUMNS)[number], string> = {
+    no: t('capture.list.columns.no'),
+    time: t('capture.list.columns.time'),
+    source: t('capture.list.columns.source'),
+    destination: t('capture.list.columns.destination'),
+    protocol: t('capture.list.columns.protocol'),
+    length: t('capture.list.columns.length'),
+    info: t('capture.list.columns.info'),
+  };
 
   useLayoutEffect(() => {
     const element = scrollRef.current;
@@ -118,7 +127,7 @@ export function PacketTable({
                   RIGHT.has(column) && 'text-right',
                 )}
               >
-                {t(`capture.list.columns.${column}`)}
+                {headings[column]}
               </th>
             ))}
           </tr>
