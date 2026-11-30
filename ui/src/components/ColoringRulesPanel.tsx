@@ -5,10 +5,11 @@ import { iconSizes } from '../constants/sizes';
 import { Button } from '../shared/Button';
 import { Modal } from '../shared/Modal';
 import { Tooltip } from '../shared/Tooltip';
+import { NEW_RULE_COLORS } from '../theme/coloringRuleSwatches';
 import { useCloseLabel } from '../ui/dialogLabels';
 import { SmallText } from '../ui/Typography';
 import type { ColoringRule } from '../utils/coloring-rules';
-import { colorInputValue, generateRuleId, NEW_RULE_COLORS } from '../utils/coloring-rules';
+import { colorInputValue, generateRuleId } from '../utils/coloring-rules';
 import { validate } from '../utils/filter/parser';
 
 interface ColoringRulesPanelProps {

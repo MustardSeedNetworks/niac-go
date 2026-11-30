@@ -1,23 +1,9 @@
-import {
-  ChevronDown,
-  ChevronFirst,
-  ChevronLast,
-  ChevronsDownUp,
-  ChevronsUpDown,
-  ChevronUp,
-  Paintbrush,
-  Palette,
-} from 'lucide-react';
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { CapturePacket } from '../../api/packet-types';
-import { iconSizes } from '../../constants/sizes';
 import { useColoringRules } from '../../hooks/useColoringRules';
 import { useDisplayFilter } from '../../hooks/useDisplayFilter';
 import { useTimeDisplay } from '../../hooks/useTimeDisplay';
-import { Button } from '../../shared/Button';
-import { cx } from '../../shared/cx';
-import { Tooltip } from '../../shared/Tooltip';
 import { canFollowStream, getStreamFilter, sourceEndpoint } from '../../utils/conversations';
 import {
   ancestorPaths,
@@ -34,9 +20,9 @@ import { evaluate } from '../../utils/filter/evaluator';
 import { parse } from '../../utils/filter/parser';
 import { FILTER_FIELDS, PROTOCOLS } from '../../utils/filter/types';
 import { safeGetItem, safeSetItem } from '../../utils/storage';
-import { TIME_DISPLAY_MODES, type TimeDisplayMode } from '../../utils/time-display';
 import { ColoringRulesPanel } from '../ColoringRulesPanel';
 import { StreamView } from '../StreamView';
+import { CaptureToolbar } from './CaptureToolbar';
 import { ContextMenu, type MenuGroup } from './ContextMenu';
 import { packetMenu, treeMenu } from './captureMenus';
 import { DetailTree } from './DetailTree';
@@ -45,6 +31,7 @@ import { HexPane } from './HexPane';
 import { PacketTable, ROW_HEIGHT } from './PacketTable';
 import { PaneSplitter } from './PaneSplitter';
 import { treeKeyAction } from './treeKeys';
+import { useCaptureShortcuts } from './useCaptureShortcuts';
 
 interface CaptureWorkspaceProps {
   /** Every retained packet, in capture order. */
@@ -108,13 +95,6 @@ function usePhoneLayout(): boolean {
     return () => media.removeEventListener('change', update);
   }, []);
   return phone;
-}
-
-function isTyping(target: EventTarget | null): boolean {
-  return (
-    target instanceof HTMLElement &&
-    (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName))
-  );
 }
 
 /**
@@ -276,45 +256,16 @@ export function CaptureWorkspace({
     setStreamOpen(true);
   }, [selectedPacket]);
 
-  // Shortcuts that work anywhere on the page, as Wireshark's do in its window.
-  useEffect(() => {
-    // Ctrl, never Cmd: on macOS Cmd+arrows, Cmd+, and Cmd+. belong to the
-    // browser, and Wireshark's own bindings are Ctrl there too.
-    const onKey = (event: KeyboardEvent) => {
-      const ctrl = event.ctrlKey && !event.metaKey;
-      if (document.querySelector('[role="dialog"]')) return;
-      if (ctrl && event.key === '/') {
-        event.preventDefault();
-        filterRef.current?.focus();
-        filterRef.current?.select();
-        return;
-      }
-      if (isTyping(event.target) || menu) return;
-      if (
-        ctrl &&
-        event.altKey &&
-        event.shiftKey &&
-        (event.code === 'KeyT' || event.code === 'KeyU')
-      ) {
-        event.preventDefault();
-        followStream();
-      } else if ((ctrl && event.key === 'ArrowDown') || event.key === 'F8') {
-        event.preventDefault();
-        moveSelection(selectedIndex + 1);
-      } else if ((ctrl && event.key === 'ArrowUp') || event.key === 'F7') {
-        event.preventDefault();
-        moveSelection(selectedIndex < 0 ? 0 : selectedIndex - 1);
-      } else if (ctrl && event.key === '.') {
-        event.preventDefault();
-        conversationStep(1);
-      } else if (ctrl && event.key === ',') {
-        event.preventDefault();
-        conversationStep(-1);
-      }
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [conversationStep, followStream, menu, moveSelection, selectedIndex]);
+  useCaptureShortcuts({
+    suspended: menu !== null,
+    focusFilter: () => {
+      filterRef.current?.focus();
+      filterRef.current?.select();
+    },
+    followStream,
+    step: (by) => moveSelection(selectedIndex < 0 ? 0 : selectedIndex + by),
+    conversationStep,
+  });
 
   const onListKey = (event: React.KeyboardEvent) => {
     const ctrl = event.ctrlKey && !event.metaKey;
@@ -420,21 +371,6 @@ export function CaptureWorkspace({
 
   const percent =
     packets.length > 0 ? ((displayed.length / packets.length) * 100).toFixed(1) : '0.0';
-  const followable = canFollowStream(selectedPacket);
-  const toolButton = (label: string, icon: ReactNode, onClick: () => void, disabled = false) => (
-    <Tooltip text={label}>
-      <Button
-        variant="ghost"
-        size="sm"
-        iconOnly
-        icon={icon}
-        aria-label={label}
-        onClick={onClick}
-        disabled={disabled}
-      />
-    </Tooltip>
-  );
-
   const listPane = (
     <PacketTable
       packets={displayed}
@@ -484,99 +420,25 @@ export function CaptureWorkspace({
 
   return (
     <div className="flex flex-col gap-2" data-testid="capture-workspace">
-      <div
-        className="flex flex-wrap items-center gap-1 rounded border border-surface-border bg-surface-raised px-1 py-1"
-        role="toolbar"
-        aria-label={t('capture.toolbar.label')}
-      >
-        {toolbar}
-        {toolbar && <span className="mx-1 h-5 w-px bg-surface-border" aria-hidden="true" />}
-        {toolButton(
-          t('capture.toolbar.first'),
-          <ChevronFirst className={iconSizes.md} />,
-          () => moveSelection(0),
-          displayed.length === 0,
-        )}
-        {toolButton(
-          t('capture.toolbar.previous'),
-          <ChevronUp className={iconSizes.md} />,
-          () => moveSelection(selectedIndex - 1),
-          selectedIndex <= 0,
-        )}
-        {toolButton(
-          t('capture.toolbar.next'),
-          <ChevronDown className={iconSizes.md} />,
-          () => moveSelection(selectedIndex + 1),
-          displayed.length === 0 || selectedIndex >= displayed.length - 1,
-        )}
-        {toolButton(
-          t('capture.toolbar.last'),
-          <ChevronLast className={iconSizes.md} />,
-          () => moveSelection(displayed.length - 1),
-          displayed.length === 0,
-        )}
-        <span className="mx-1 h-5 w-px bg-surface-border" aria-hidden="true" />
-        {toolButton(
-          t('capture.toolbar.expandAll'),
-          <ChevronsUpDown className={iconSizes.md} />,
-          expandAll,
-          !selectedPacket,
-        )}
-        {toolButton(
-          t('capture.toolbar.collapseAll'),
-          <ChevronsDownUp className={iconSizes.md} />,
-          collapseAll,
-          !selectedPacket,
-        )}
-        <span className="mx-1 h-5 w-px bg-surface-border" aria-hidden="true" />
-        <Tooltip text={t('capture.toolbar.colorize')}>
-          <Button
-            variant="ghost"
-            size="sm"
-            iconOnly
-            icon={<Paintbrush className={cx(iconSizes.md, colorize && 'text-brand-primary')} />}
-            aria-label={t('capture.toolbar.colorize')}
-            aria-pressed={colorize}
-            onClick={() => {
-              setColorize(!colorize);
-              safeSetItem(COLORIZE_STORAGE_KEY, colorize ? 'off' : 'on');
-            }}
-          />
-        </Tooltip>
-        {toolButton(t('capture.toolbar.coloringRules'), <Palette className={iconSizes.md} />, () =>
-          setShowColoringRules(true),
-        )}
-        <Tooltip text={t('capture.toolbar.followTitle')}>
-          <Button variant="ghost" size="sm" onClick={followStream} disabled={!followable}>
-            {t('capture.toolbar.follow')}
-          </Button>
-        </Tooltip>
-        <Tooltip text={t('capture.toolbar.exportTitle')}>
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => exportDisplayed(displayed)}
-            disabled={displayed.length === 0}
-          >
-            {t('capture.toolbar.export')}
-          </Button>
-        </Tooltip>
-        <label className="ml-auto flex items-center gap-1 text-xs text-text-muted">
-          <span>{t('capture.toolbar.timeFormat')}</span>
-          <select
-            value={timeMode}
-            onChange={(event) => setTimeMode(event.target.value as TimeDisplayMode)}
-            className="rounded border border-surface-border bg-surface-raised px-1 py-0.5 text-xs text-text-primary"
-            data-testid="time-format"
-          >
-            {TIME_DISPLAY_MODES.map((mode) => (
-              <option key={mode} value={mode}>
-                {t(`capture.time.${mode}`)}
-              </option>
-            ))}
-          </select>
-        </label>
-      </div>
+      <CaptureToolbar
+        pageControls={toolbar}
+        displayedCount={displayed.length}
+        selectedIndex={selectedIndex}
+        followable={canFollowStream(selectedPacket)}
+        colorize={colorize}
+        timeMode={timeMode}
+        onMove={moveSelection}
+        onExpandAll={expandAll}
+        onCollapseAll={collapseAll}
+        onToggleColorize={() => {
+          setColorize(!colorize);
+          safeSetItem(COLORIZE_STORAGE_KEY, colorize ? 'off' : 'on');
+        }}
+        onColoringRules={() => setShowColoringRules(true)}
+        onFollow={followStream}
+        onExport={() => exportDisplayed(displayed)}
+        onTimeMode={setTimeMode}
+      />
 
       <DisplayFilterBar
         draft={draft}

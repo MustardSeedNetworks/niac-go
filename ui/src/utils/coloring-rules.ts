@@ -1,3 +1,4 @@
+import { COLOR_INPUT_FALLBACK } from '../theme/coloringRuleSwatches';
 import { safeGetItem, safeSetItem } from './storage';
 
 // Versioned because the field vocabulary moved to Wireshark's names: rules
@@ -69,9 +70,6 @@ const DEFAULT_RULES: ColoringRule[] = [
   wiresharkRule('broadcast', 'Broadcast', 'eth.dst.ig == 1', 'broadcast'),
 ];
 
-/** Colours a new rule starts with, before the operator picks. */
-export const NEW_RULE_COLORS = { foreground: '#12272e', background: '#e7e6ff' } as const;
-
 /** Load coloring rules from localStorage or return defaults. */
 export function loadColoringRules(): ColoringRule[] {
   const stored = safeGetItem(STORAGE_KEY);
@@ -108,5 +106,5 @@ export function colorInputValue(color: string): string {
   const token = /^var\((--[\w-]+)\)$/.exec(color)?.[1];
   if (!token) return color;
   const resolved = getComputedStyle(document.documentElement).getPropertyValue(token).trim();
-  return /^#[0-9a-fA-F]{6}$/.test(resolved) ? resolved : '#000000';
+  return /^#[0-9a-fA-F]{6}$/.test(resolved) ? resolved : COLOR_INPUT_FALLBACK;
 }

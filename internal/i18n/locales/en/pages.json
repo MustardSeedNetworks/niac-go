@@ -24,120 +24,120 @@
     "title": "Alerts"
   },
   "capture": {
-    "captureFilter": "Capture filter (BPF)",
-    "treesTruncated_one": "This capture is large: details and fields are kept for the first {{count}} packet only. Field filters cannot match the rest.",
-    "treesTruncated_other": "This capture is large: details and fields are kept for the first {{count}} packets only. Field filters cannot match the rest.",
-    "filter": {
-      "label": "Display filter",
-      "placeholder": "Apply a display filter … <Ctrl-/>",
-      "clear": "Clear display filter",
-      "apply": "Apply display filter",
-      "suggestions": "Field and protocol names"
-    },
-    "list": {
-      "label": "Packet list",
-      "noMatch": "No packets match the display filter.",
-      "columns": {
-        "no": "No.",
-        "time": "Time",
-        "source": "Source",
-        "destination": "Destination",
-        "protocol": "Protocol",
-        "length": "Length",
-        "info": "Info"
-      }
-    },
-    "tree": {
-      "label": "Packet details",
-      "empty": "Select a packet to see its details."
-    },
     "bytes": {
       "empty": "Select a packet to see its bytes.",
       "frame_one": "Frame ({{count}} byte)",
       "frame_other": "Frame ({{count}} bytes)",
       "truncated": "Frame ({{captured}} of {{total}} bytes captured)"
     },
-    "toolbar": {
-      "label": "Capture toolbar",
-      "first": "Go to first packet",
-      "previous": "Go to previous packet (Ctrl+↑)",
-      "next": "Go to next packet (Ctrl+↓)",
-      "last": "Go to last packet",
-      "expandAll": "Expand all (Ctrl+→)",
-      "collapseAll": "Collapse all (Ctrl+←)",
-      "colorize": "Colorize packet list",
-      "coloringRules": "Coloring rules",
-      "follow": "Follow stream",
-      "followTitle": "Follow the selected packet's TCP or UDP stream (Ctrl+Alt+Shift+T)",
-      "export": "Export dissections",
-      "exportTitle": "Export the displayed packets and their details as JSON",
-      "timeFormat": "Time",
-      "autoScroll": "Automatically scroll to the last packet",
-      "savePcapng": "Save .pcapng"
+    "captureFilter": "Capture filter (BPF)",
+    "empty": {
+      "fileHint": "The file was read, but it holds no frames to show.",
+      "fileTitle": "This capture has no packets",
+      "noSimulationHint": "Packets appear here while a simulation runs. Start one on Simulation, or capture from an interface below.",
+      "noSimulationTitle": "No simulation is running",
+      "openSimulation": "Go to Simulation",
+      "pausedHint": "New packets are held while paused. Resume to show them.",
+      "pausedTitle": "Paused",
+      "waitingHint": "The capture is running. Frames appear as soon as a device sends or receives one.",
+      "waitingTitle": "Waiting for packets on {{iface}}"
     },
-    "time": {
-      "relative": "Seconds since beginning of capture",
-      "previousCaptured": "Seconds since previous captured packet",
-      "previousDisplayed": "Seconds since previous displayed packet",
-      "timeOfDay": "Time of day",
-      "dateTime": "Date and time of day",
-      "utcDateTime": "UTC date and time of day",
-      "epoch": "Seconds since 1970-01-01"
+    "filter": {
+      "apply": "Apply display filter",
+      "clear": "Clear display filter",
+      "label": "Display filter",
+      "placeholder": "Apply a display filter … <Ctrl-/>",
+      "suggestions": "Field and protocol names"
     },
-    "panes": {
-      "list": "Packet list",
-      "details": "Packet details",
-      "bytes": "Packet bytes",
-      "resizeList": "Resize the packet list",
-      "resizeDetails": "Resize the packet details"
-    },
-    "status": {
-      "counts": "Packets: {{packets}} · Displayed: {{displayed}} ({{percent}}%)",
-      "bytes_one": "{{count}} byte",
-      "bytes_other": "{{count}} bytes",
-      "live": "Live on {{iface}}",
-      "standalone": "Standalone capture on {{iface}}",
-      "paused_one": "Paused · {{count}} new",
-      "paused_other": "Paused · {{count}} new"
+    "list": {
+      "columns": {
+        "destination": "Destination",
+        "info": "Info",
+        "length": "Length",
+        "no": "No.",
+        "protocol": "Protocol",
+        "source": "Source",
+        "time": "Time"
+      },
+      "label": "Packet list",
+      "noMatch": "No packets match the display filter."
     },
     "menu": {
-      "treeLabel": "Packet details actions",
-      "packetLabel": "Packet actions",
-      "applyAsFilter": "Apply as Filter",
-      "prepareAsFilter": "Prepare as Filter",
-      "selected": "Selected",
-      "notSelected": "Not Selected",
-      "andSelected": "…and Selected",
-      "orSelected": "…or Selected",
       "andNotSelected": "…and not Selected",
-      "orNotSelected": "…or not Selected",
+      "andSelected": "…and Selected",
+      "applyAsFilter": "Apply as Filter",
+      "collapseAll": "Collapse All",
+      "collapseSubtrees": "Collapse Subtrees",
+      "conversationFilter": "Conversation Filter",
       "copy": "Copy",
+      "copyAsFilter": "As Filter",
       "copyDescription": "Description",
       "copyFieldName": "Field Name",
-      "copyValue": "Value",
-      "copyAsFilter": "As Filter",
-      "copySummary": "Summary as Text",
       "copyHexStream": "Bytes as a Hex Stream",
-      "expandSubtrees": "Expand Subtrees",
-      "collapseSubtrees": "Collapse Subtrees",
+      "copySummary": "Summary as Text",
+      "copyValue": "Value",
       "expandAll": "Expand All",
-      "collapseAll": "Collapse All",
-      "conversationFilter": "Conversation Filter",
+      "expandSubtrees": "Expand Subtrees",
       "follow": "Follow",
+      "notSelected": "Not Selected",
+      "orNotSelected": "…or not Selected",
+      "orSelected": "…or Selected",
+      "packetLabel": "Packet actions",
+      "prepareAsFilter": "Prepare as Filter",
+      "selected": "Selected",
       "tcpStream": "TCP Stream",
+      "treeLabel": "Packet details actions",
       "udpStream": "UDP Stream"
     },
-    "empty": {
-      "noSimulationTitle": "No simulation is running",
-      "noSimulationHint": "Packets appear here while a simulation runs. Start one on Simulation, or capture from an interface below.",
-      "openSimulation": "Go to Simulation",
-      "waitingTitle": "Waiting for packets on {{iface}}",
-      "waitingHint": "The capture is running. Frames appear as soon as a device sends or receives one.",
-      "pausedTitle": "Paused",
-      "pausedHint": "New packets are held while paused. Resume to show them.",
-      "fileTitle": "This capture has no packets",
-      "fileHint": "The file was read, but it holds no frames to show."
-    }
+    "panes": {
+      "bytes": "Packet bytes",
+      "details": "Packet details",
+      "list": "Packet list",
+      "resizeDetails": "Resize the packet details",
+      "resizeList": "Resize the packet list"
+    },
+    "status": {
+      "bytes_one": "{{count}} byte",
+      "bytes_other": "{{count}} bytes",
+      "counts": "Packets: {{packets}} · Displayed: {{displayed}} ({{percent}}%)",
+      "live": "Live on {{iface}}",
+      "paused_one": "Paused · {{count}} new",
+      "paused_other": "Paused · {{count}} new",
+      "standalone": "Standalone capture on {{iface}}"
+    },
+    "time": {
+      "dateTime": "Date and time of day",
+      "epoch": "Seconds since 1970-01-01",
+      "previousCaptured": "Seconds since previous captured packet",
+      "previousDisplayed": "Seconds since previous displayed packet",
+      "relative": "Seconds since beginning of capture",
+      "timeOfDay": "Time of day",
+      "utcDateTime": "UTC date and time of day"
+    },
+    "toolbar": {
+      "autoScroll": "Automatically scroll to the last packet",
+      "collapseAll": "Collapse all (Ctrl+←)",
+      "coloringRules": "Coloring rules",
+      "colorize": "Colorize packet list",
+      "expandAll": "Expand all (Ctrl+→)",
+      "export": "Export dissections",
+      "exportTitle": "Export the displayed packets and their details as JSON",
+      "first": "Go to first packet",
+      "follow": "Follow stream",
+      "followTitle": "Follow the selected packet's TCP or UDP stream (Ctrl+Alt+Shift+T)",
+      "label": "Capture toolbar",
+      "last": "Go to last packet",
+      "next": "Go to next packet (Ctrl+↓)",
+      "previous": "Go to previous packet (Ctrl+↑)",
+      "savePcapng": "Save .pcapng",
+      "timeFormat": "Time"
+    },
+    "tree": {
+      "empty": "Select a packet to see its details.",
+      "label": "Packet details"
+    },
+    "treesTruncated_one": "This capture is large: details and fields are kept for the first {{count}} packet only. Field filters cannot match the rest.",
+    "treesTruncated_other": "This capture is large: details and fields are kept for the first {{count}} packets only. Field filters cannot match the rest."
   },
   "configDiff": {
     "acceptAllConfirmLabel": "Accept All",
@@ -865,7 +865,6 @@
       "connectingStatus": "Connecting...",
       "evictedCount_one": "Dropped: {{count}} (keeps the newest {{limit}})",
       "evictedCount_other": "Dropped: {{count}} (keeps the newest {{limit}})",
-      "exportPcapButton": "Export pcapng",
       "exportPcapButtonTitle": "Download what the daemon retained for this session as a pcapng capture, with the fabric decision on each frame",
       "exportPcapError": "Could not export the session capture",
       "followStreamTitle": "Follow Stream",

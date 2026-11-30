@@ -986,7 +986,6 @@
       "noInterfaces": "No se detectaron interfaces",
       "followStreamTitle": "Seguir flujo",
       "noPayload": "No hay datos de carga útil disponibles para este flujo",
-      "exportPcapButton": "Exportar pcapng",
       "exportPcapButtonTitle": "Descargar lo que el daemon conservó de esta sesión como captura pcapng, con la decisión de fabric en cada trama",
       "exportPcapError": "No se pudo exportar la captura de la sesión",
       "connectedStatus": "Conectado",

@@ -154,8 +154,7 @@
     "tryAgain": "Try Again"
   },
   "filters": {
-    "captureFilterCaption": "Capture filter — drops packets before they're buffered",
-    "displayFilterCaption": "Display filter — hides buffered packets from view"
+    "captureFilterCaption": "Capture filter — drops packets before they're buffered"
   },
   "footer": {
     "expandSidebar": "Expand sidebar",
