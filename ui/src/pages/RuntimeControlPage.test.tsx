@@ -228,7 +228,17 @@ describe('RuntimeControlPage — routed start preflight', () => {
     vi.mocked(client.fetchErrorTypes).mockResolvedValue({ availableTypes: [], info: '' });
     vi.mocked(client.fetchInterfaces).mockResolvedValue({ interfaces: [] });
     vi.mocked(client.fetchUsableInterfaces).mockResolvedValue({
-      interfaces: [{ name: 'eth0', description: 'Ethernet', addresses: [] }],
+      interfaces: [
+        {
+          name: 'eth0',
+          description: 'Ethernet',
+          addresses: [],
+          approved: [],
+          present: true,
+          up: true,
+          link: true,
+        },
+      ],
     });
     const library = await import('../api/library-client');
     vi.mocked(library.fetchLibraryNetworks).mockResolvedValue([

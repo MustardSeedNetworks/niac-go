@@ -1,6 +1,9 @@
 package support_test
 
 import (
+	"encoding/json"
+	"fmt"
+	"net/url"
 	"strings"
 	"testing"
 
@@ -59,4 +62,45 @@ func TestScrubTextRemovesKnownValues(t *testing.T) {
 	if !strings.Contains(scrubbed, support.Placeholder) {
 		t.Errorf("no placeholder written: %s", scrubbed)
 	}
+}
+
+func TestScrubTextRemovesEncodedForms(t *testing.T) {
+	const secret = `p@ss "w&rd"/<x>`
+	tests := []struct {
+		name string
+		text string
+	}{
+		{"verbatim", "community " + secret + " refused"},
+		{"go-quoted", fmt.Sprintf("community %q refused", secret)},
+		{"json-escaped", `{"community":` + mustJSON(t, secret) + `}`},
+		{"url-query-escaped", "https://host/walk?community=" + url.QueryEscape(secret)},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := support.ScrubText(tt.text, []string{secret})
+			for _, leak := range []string{secret, `p@ss \"w&rd\"`, `p@ss \"w&rd\"`, url.QueryEscape(secret)} {
+				if strings.Contains(got, leak) {
+					t.Fatalf("ScrubText(%q) = %q still holds %q", tt.text, got, leak)
+				}
+			}
+			if !strings.Contains(got, support.Placeholder) {
+				t.Fatalf("ScrubText(%q) = %q, want the placeholder", tt.text, got)
+			}
+		})
+	}
+}
+
+func TestScrubTextLeavesShortSecretsToThePatterns(t *testing.T) {
+	if got := support.ScrubText("the abc of it", []string{"abc"}); got != "the abc of it" {
+		t.Fatalf("a three-character secret shredded the text: %q", got)
+	}
+}
+
+func mustJSON(t *testing.T, value string) string {
+	t.Helper()
+	encoded, err := json.Marshal(value)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(encoded)
 }

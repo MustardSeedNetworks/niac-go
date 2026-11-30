@@ -176,7 +176,17 @@ beforeEach(() => {
     uptimeSeconds: 0,
   });
   fetchUsableInterfaces.mockResolvedValue({
-    interfaces: [{ name: 'lo0', addresses: ['127.0.0.1'], isUp: true, isLoopback: true }],
+    interfaces: [
+      {
+        name: 'lo0',
+        description: '',
+        addresses: ['127.0.0.1'],
+        approved: [],
+        present: true,
+        up: true,
+        link: true,
+      },
+    ],
   });
   fetchLibraryNetworks.mockResolvedValue([]);
   createScenarioDraft.mockResolvedValue({

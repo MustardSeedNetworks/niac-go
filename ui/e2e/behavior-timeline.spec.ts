@@ -23,7 +23,17 @@ test('authors and saves a deterministic behavior timeline', async ({ page }) => 
   await page.route('**/api/v1/interfaces?filter=usable', (route) =>
     route.fulfill({
       json: {
-        interfaces: [{ name: 'lo0', addresses: ['127.0.0.1'], isUp: true, isLoopback: true }],
+        interfaces: [
+          {
+            name: 'lo0',
+            description: '',
+            addresses: ['127.0.0.1'],
+            approved: [],
+            present: true,
+            up: true,
+            link: true,
+          },
+        ],
       },
     }),
   );

@@ -347,11 +347,7 @@ export function PreflightStep({
                   ? discoveryFailure.cause.message
                   : t('newSimWizard.preflight.requestError')
               }
-              details={isApiError(discoveryFailure.cause) ? discoveryFailure.cause.details : []}
-              hint={isApiError(discoveryFailure.cause) ? discoveryFailure.cause.hint : undefined}
-              requestId={
-                isApiError(discoveryFailure.cause) ? discoveryFailure.cause.requestId : undefined
-              }
+              {...apiErrorExtras(discoveryFailure.cause)}
             />
           </div>
         )}
@@ -384,7 +380,10 @@ export function PreflightStep({
                 <li key={`${diagnostic.code}-${diagnostic.field}`}>
                   <span data-testid="preflight-diagnostic">{diagnostic.message}</span>
                   {diagnostic.hint && (
-                    <span className="block text-text-primary" data-testid="preflight-diagnostic-hint">
+                    <span
+                      className="block text-text-primary"
+                      data-testid="preflight-diagnostic-hint"
+                    >
                       {t('newSimWizard.preflight.diagnosticHint', { hint: diagnostic.hint })}
                     </span>
                   )}
@@ -421,21 +420,28 @@ export function PreflightStep({
             {t('newSimWizard.preflight.startLabel')}
           </ActionButton>
         </div>
-        {startError !== undefined && startError !== null && (
-          <div data-testid="start-error">
-            <ApiErrorMessage
-              message={
-                startError instanceof Error
-                  ? startError.message
-                  : t('newSimWizard.preflight.requestError')
-              }
-              details={isApiError(startError) ? startError.details : []}
-              hint={isApiError(startError) ? startError.hint : undefined}
-              requestId={isApiError(startError) ? startError.requestId : undefined}
-            />
-          </div>
-        )}
+        {startError !== undefined && startError !== null && <StartRefusal error={startError} />}
       </div>
     </Card>
+  );
+}
+
+/** The server's details, next step and request ID, when err carries them. */
+function apiErrorExtras(err: unknown) {
+  return isApiError(err)
+    ? { details: err.details, hint: err.hint, requestId: err.requestId }
+    : { details: [] };
+}
+
+/** Why the last Start was refused, kept beside Start. */
+function StartRefusal({ error }: { error: unknown }) {
+  const { t } = useTranslation('pages');
+  return (
+    <div data-testid="start-error">
+      <ApiErrorMessage
+        message={error instanceof Error ? error.message : t('newSimWizard.preflight.requestError')}
+        {...apiErrorExtras(error)}
+      />
+    </div>
   );
 }

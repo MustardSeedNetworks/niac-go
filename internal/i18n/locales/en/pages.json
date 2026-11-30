@@ -978,9 +978,21 @@
       "virtualNetworks": "Virtual networks",
       "virtualVlan": "Virtual VLAN"
     },
+    "interfaceHint": {
+      "down": "{{name}} is down or has no link, so nothing could reach the simulated devices. Bring it up and connect it before starting.",
+      "missing": "{{name}} is approved but does not exist on this host. Plug it in or create it, then reload this page.",
+      "notApproved": "No attachment policy approves {{name}}. A flat scenario still starts on it; a routed or trunk scenario needs `sudo niac attachment-policy add {{name}}=direct` and a daemon restart."
+    },
     "interfaceLabel": "Network interface",
     "interfaceLoadingOption": "Loading…",
     "interfaceSelectPrompt": "Select interface…",
+    "interfaceStatus": {
+      "approved": "approved ({{approved}})",
+      "down": "down",
+      "missing": "approved ({{approved}}), not found on this host",
+      "noLink": "no link",
+      "notApproved": "not approved"
+    },
     "interfaceTitle": "Pick the host interface the daemon should bind to. Loopback (lo0/lo) is safest for local testing.",
     "label": "Simulation",
     "newerRuns": "Newer runs",

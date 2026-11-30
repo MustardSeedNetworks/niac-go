@@ -84,6 +84,8 @@ export function NewSimulationWizardPage() {
   const guard = useUnsavedChangesGuard(draftDirty);
   const [draftSourceKey, setDraftSourceKey] = useState<string | null>(null);
   const [startedSessionId, setStartedSessionId] = useState<string | null>(null);
+  // Why the last Start was refused, kept beside Start (not a toast).
+  const [startError, setStartError] = useState<unknown>(undefined);
 
   /**
    * Best-effort removal of a draft the wizard is done with.
@@ -186,20 +188,18 @@ export function NewSimulationWizardPage() {
     setState((s) => ({ ...s, step: Math.max(0, s.step - 1) }));
   }, [saveDraft, state.step]);
 
-  const startPreparedSimulation = useCallback(
-    async (request: SimulationRequest) => {
-      setState((s) => ({ ...s, starting: true }));
-      try {
-        const started = await startSimulation(request);
-        setStartedSessionId(started.sessionId ?? null);
-        setState((s) => ({ ...s, step: WIZARD_STEPS.indexOf('finish'), starting: false }));
-      } catch (err) {
-        showError(err);
-        setState((s) => ({ ...s, starting: false }));
-      }
-    },
-    [showError],
-  );
+  const startPreparedSimulation = useCallback(async (request: SimulationRequest) => {
+    setState((s) => ({ ...s, starting: true }));
+    setStartError(undefined);
+    try {
+      const started = await startSimulation(request);
+      setStartedSessionId(started.sessionId ?? null);
+      setState((s) => ({ ...s, step: WIZARD_STEPS.indexOf('finish'), starting: false }));
+    } catch (err) {
+      setStartError(err);
+      setState((s) => ({ ...s, starting: false }));
+    }
+  }, []);
 
   const goNext = useCallback(async () => {
     if (state.step === 0) {
@@ -374,6 +374,8 @@ export function NewSimulationWizardPage() {
             request={{ interface: state.selectedInterface, configData: draft.content }}
             onStart={(request) => void startPreparedSimulation(request)}
             starting={state.starting}
+            startError={startError}
+            onBindingChange={() => setStartError(undefined)}
           />
         )}
         {currentStep === 'finish' && draft && (

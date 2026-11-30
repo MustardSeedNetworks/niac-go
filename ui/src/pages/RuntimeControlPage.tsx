@@ -1,4 +1,4 @@
-import { Activity, BellRing, Network, PlugZap } from 'lucide-react';
+import { Activity, BellRing, PlugZap } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { fetchUsableInterfaces, startSimulation, stopSimulation } from '../api/client';
@@ -16,7 +16,6 @@ import { useSimulationStatus } from '../hooks/useSimulationStatus';
 import { useToast } from '../hooks/useToast';
 import { Card } from '../shared/Card';
 import { ConfirmDialog } from '../shared/ConfirmDialog';
-import { Tooltip } from '../shared/Tooltip';
 import { useUIStore } from '../stores/ui-store';
 import { ActionButton } from '../ui/ActionButton';
 import { useDialogLabels } from '../ui/dialogLabels';
@@ -25,6 +24,7 @@ import { fileToText } from '../utils/file';
 import { AdvancedSection } from './runtime/AdvancedSection';
 import { AttachedClientsCard } from './runtime/AttachedClientsCard';
 import { ConcurrentSessionsPanel } from './runtime/ConcurrentSessionsPanel';
+import { InterfacePicker } from './runtime/InterfacePicker';
 import { RunHistoryCard } from './runtime/RunHistoryCard';
 import { RunningSimulationCard } from './runtime/RunningSimulationCard';
 import { RuntimeRollup } from './runtime/RuntimeRollup';
@@ -58,11 +58,14 @@ export function RuntimeControlPage() {
   } | null>(null);
   const [preparing, setPreparing] = useState(false);
   const [starting, setStarting] = useState(false);
+  // Why the last Start was refused; shown beside Start until the operator
+  // changes something it was about.
+  const [startError, setStartError] = useState<unknown>(undefined);
   const [stopping, setStopping] = useState(false);
   const [showStopConfirm, setShowStopConfirm] = useState(false);
   const [stopTarget, setStopTarget] = useState<SimulationStatus | null>(null);
-  // Success-only: failures are surfaced as toasts (see showError below), not
-  // a page-level banner.
+  // Success-only: a refused Start is shown beside Start (startError); other
+  // failures are toasts.
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const { showError } = useToast();
   const { sessionId, setSessionId, selectedSession, sessions } = useAppContext();
@@ -81,6 +84,7 @@ export function RuntimeControlPage() {
     requestSequence.current += 1;
     setPreparedRequest(null);
     setPreparing(false);
+    setStartError(undefined);
   }, []);
 
   // Hydrate the interface dropdown so the user can pick an interface inline
@@ -199,6 +203,7 @@ export function RuntimeControlPage() {
     async (request: SimulationRequest) => {
       setStarting(true);
       setSuccessMessage(null);
+      setStartError(undefined);
       try {
         await startSimulation(request);
         setSuccessMessage(t('runtime.startSuccess'));
@@ -206,12 +211,12 @@ export function RuntimeControlPage() {
         setQuickUploadFile(null);
         invalidatePreparedRequest();
       } catch (err) {
-        showError(err);
+        setStartError(err);
       } finally {
         setStarting(false);
       }
     },
-    [invalidatePreparedRequest, refetchSimStatus, showError, t],
+    [invalidatePreparedRequest, refetchSimStatus, t],
   );
 
   const handleStopClick = useCallback(
@@ -293,42 +298,12 @@ export function RuntimeControlPage() {
                 <H2>{t('runtime.startSimulationTitle')}</H2>
               </div>
               <div className="ml-auto flex flex-wrap items-end gap-default">
-                <div className="min-w-[14rem]">
-                  <label htmlFor="rc-interface" className="block text-xs text-text-muted">
-                    {t('runtime.interfaceLabel')}
-                  </label>
-                  <div className="relative">
-                    <Network
-                      className={`absolute left-3 top-1/2 -translate-y-1/2 ${iconSizes.md} text-text-muted`}
-                    />
-                    <Tooltip text={t('runtime.interfaceTitle')}>
-                      <select
-                        id="rc-interface"
-                        data-testid="runtime-interface"
-                        value={simulationSettings.selectedInterface}
-                        onChange={handleInterfaceChange}
-                        disabled={interfacesLoading || interfaces.length === 0}
-                        className="w-full rounded border border-surface-border bg-bg-elevated py-row pl-10 pr-3 text-sm text-text-primary focus:border-brand-accent focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
-                      >
-                        {interfacesLoading && (
-                          <option value="">{t('runtime.interfaceLoadingOption')}</option>
-                        )}
-                        {!interfacesLoading && interfaces.length === 0 && (
-                          <option value="">{t('runtime.noUsableInterfaces')}</option>
-                        )}
-                        {!interfacesLoading && interfaces.length > 0 && (
-                          <option value="">{t('runtime.interfaceSelectPrompt')}</option>
-                        )}
-                        {interfaces.map((iface) => (
-                          <option key={iface.name} value={iface.name}>
-                            {iface.name}
-                            {iface.addresses.length > 0 ? ` (${iface.addresses[0]})` : ''}
-                          </option>
-                        ))}
-                      </select>
-                    </Tooltip>
-                  </div>
-                </div>
+                <InterfacePicker
+                  interfaces={interfaces}
+                  loading={interfacesLoading}
+                  value={simulationSettings.selectedInterface}
+                  onChange={handleInterfaceChange}
+                />
                 <ActionButton
                   variant="primary"
                   action="edit"
@@ -397,6 +372,8 @@ export function RuntimeControlPage() {
                 request={preparedRequest.payload}
                 onStart={(request) => void handleStart(request)}
                 starting={starting}
+                startError={startError}
+                onBindingChange={() => setStartError(undefined)}
               />
             )}
 

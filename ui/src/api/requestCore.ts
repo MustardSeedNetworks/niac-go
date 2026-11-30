@@ -261,6 +261,30 @@ async function refreshedAfter(status: number, path: string) {
   return status === 401 && refreshable(path) && (await refreshSession());
 }
 
+/**
+ * A fresh CSRF token was refused too: the session it was minted for is gone.
+ * Saying so beats "Invalid CSRF token", which names a mechanism the operator
+ * cannot act on.
+ */
+function sessionChangedError(status: number) {
+  resetCSRFToken();
+  return new ApiError(
+    i18n.t('errors:api.sessionChanged'),
+    status,
+    'session_changed',
+    [],
+    undefined,
+    i18n.t('errors:api.sessionChangedHint'),
+  );
+}
+
+/** The error a failed response throws once retries are spent. */
+function failedResponseError(response: Response, method: string | undefined, text: string) {
+  return isStaleCSRFRejection(response.status, method, text)
+    ? sessionChangedError(response.status)
+    : parseApiError(text, response.status, response.statusText);
+}
+
 function isStaleCSRFRejection(status: number, method: string | undefined, text: string) {
   return status === 403 && isStateChangingMethod(method) && /csrf_token_invalid/i.test(text);
 }
@@ -375,25 +399,12 @@ export async function request<T>(
         // cached token and retry once. Without this the SPA would keep
         // sending the stale token on every state-changing request until a
         // full reload.
-        if (isStaleCSRFRejection(response.status, init.method, text)) {
+        if (csrfRetries === 0 && isStaleCSRFRejection(response.status, init.method, text)) {
           resetCSRFToken();
-          if (csrfRetries === 0) {
-            csrfRetries += 1;
-            continue;
-          }
-          // A fresh token was refused too: the session it was minted for is
-          // gone. Saying so beats "Invalid CSRF token", which names a
-          // mechanism the operator cannot act on.
-          throw new ApiError(
-            i18n.t('errors:api.sessionChanged'),
-            response.status,
-            'session_changed',
-            [],
-            undefined,
-            i18n.t('errors:api.sessionChangedHint'),
-          );
+          csrfRetries += 1;
+          continue;
         }
-        throw parseApiError(text, response.status, response.statusText);
+        throw failedResponseError(response, init.method, text);
       }
 
       // A committed write must not reuse a read that began before it.

@@ -1,0 +1,51 @@
+import { render, screen } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
+import type { NetworkInterface } from '../../api/types';
+import '../../i18n';
+import { InterfacePicker } from './InterfacePicker';
+
+const base = { description: '', addresses: [], approved: [], present: true, up: true, link: true };
+const interfaces: NetworkInterface[] = [
+  { ...base, name: 'feth0', approved: [{ interface: 'feth0', mode: 'direct' }] },
+  {
+    ...base,
+    name: 'en16',
+    approved: [{ interface: 'en16', mode: 'access', accessVlan: 200 }],
+    present: false,
+  },
+  { ...base, name: 'en0' },
+  { ...base, name: 'en1', link: false },
+];
+
+describe('InterfacePicker', () => {
+  it('labels each interface with its approval and state', () => {
+    render(<InterfacePicker interfaces={interfaces} loading={false} value="" onChange={vi.fn()} />);
+
+    expect(screen.getByTestId('interface-feth0')).toHaveTextContent('feth0 — approved (direct)');
+    expect(screen.getByTestId('interface-en16')).toHaveTextContent(
+      'en16 — approved (access:200), not found on this host',
+    );
+    expect(screen.getByTestId('interface-en0')).toHaveTextContent('en0 — not approved');
+    expect(screen.getByTestId('interface-en1')).toHaveTextContent('en1 — no link');
+  });
+
+  it.each([
+    ['en0', 'sudo niac attachment-policy add en0=direct'],
+    ['en16', 'does not exist on this host'],
+    ['en1', 'Bring it up and connect it'],
+  ])('tells the operator what to do about %s', (name, want) => {
+    render(
+      <InterfacePicker interfaces={interfaces} loading={false} value={name} onChange={vi.fn()} />,
+    );
+
+    expect(screen.getByTestId('runtime-interface-hint')).toHaveTextContent(want);
+  });
+
+  it('has nothing to add for an approved interface that is up', () => {
+    render(
+      <InterfacePicker interfaces={interfaces} loading={false} value="feth0" onChange={vi.fn()} />,
+    );
+
+    expect(screen.queryByTestId('runtime-interface-hint')).toBeNull();
+  });
+});

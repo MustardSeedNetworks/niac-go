@@ -24,7 +24,7 @@ var ErrSimulationConfigInvalid = errors.New("simulation configuration is invalid
 
 // OperatorError is a refusal the operator can act on: a stable code, what
 // happened in their terms, and the next step. Cause is the underlying error,
-// which is logged with the request ID and never sent to the client.
+// kept for errors.Is/As; it is never sent to the client.
 type OperatorError struct {
 	Status  int
 	Code    string
@@ -43,16 +43,16 @@ func (e *OperatorError) Error() string {
 
 func (e *OperatorError) Unwrap() error { return e.Cause }
 
-// writeOperatorError logs the refusal with its (redacted) cause and request
-// ID, then answers it with the code, message, hint and details -- never the
-// cause itself.
-func writeOperatorError(w http.ResponseWriter, r *http.Request, e *OperatorError, cause error) {
+// writeOperatorError logs the refusal's code and message under the request
+// ID, then answers it with the code, message, hint and details. The cause is
+// neither logged nor answered: the classified message already says what
+// happened, and a cause can quote configuration values.
+func writeOperatorError(w http.ResponseWriter, r *http.Request, e *OperatorError) {
 	slog.Default().WarnContext(r.Context(), "[API] Request refused",
 		"requestID", r.Header.Get("X-Request-ID"),
 		"path", r.URL.Path,
 		"errorCode", e.Code,
 		"message", e.Message,
-		"cause", redactedCause(cause),
 	)
 	writeErrorResponse(w, r, e.Status, ErrorResponse{
 		Error:   e.Code,
@@ -63,8 +63,9 @@ func writeOperatorError(w http.ResponseWriter, r *http.Request, e *OperatorError
 }
 
 // ScrubbedError is a failure whose text the daemon has scrubbed of the loaded
-// configuration's secret values, so the log may quote it. The daemon wraps
-// every failure that happens once a configuration is loaded.
+// configuration's secret values, so the log may quote it when the failure is
+// unclassified. The daemon wraps every failure that happens once a
+// configuration is loaded.
 type ScrubbedError struct {
 	err  error
 	text string

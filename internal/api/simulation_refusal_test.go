@@ -164,46 +164,32 @@ func TestSimulationPreflightRefusalsMatchStart(t *testing.T) {
 	}
 }
 
-// TestRefusalLogRedactsCause: the log quotes only the text the daemon
-// scrubbed of the configuration's secrets, and the response never carries
-// the cause. A cause never scrubbed against a configuration logs as its type.
-func TestRefusalLogRedactsCause(t *testing.T) {
+// TestRefusalLogCarriesNoCause: a classified refusal logs its code, request
+// ID and operator message, never its cause, which can quote configuration
+// values; the response carries no cause either.
+func TestRefusalLogCarriesNoCause(t *testing.T) {
 	const secret = "s3cret-community"
-	refusal := &OperatorError{
+	var logs bytes.Buffer
+	previous := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&logs, nil)))
+	t.Cleanup(func() { slog.SetDefault(previous) })
+	server := &Server{daemon: &preflightDaemon{startErr: &OperatorError{
 		Status: http.StatusUnprocessableEntity, Code: CodeConfigInvalid, Message: "The configuration is invalid.",
 		Cause: fmt.Errorf("load: device core rejected %s", secret),
-	}
-	tests := []struct {
-		name    string
-		err     error
-		wantLog string
-	}{
-		{
-			"scrubbed against the configuration",
-			NewScrubbedError(refusal, "load: device core rejected [REDACTED]"),
-			"load: device core rejected [REDACTED]",
-		},
-		{"no configuration to scrub against", refusal, "text withheld"},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			var logs bytes.Buffer
-			previous := slog.Default()
-			slog.SetDefault(slog.New(slog.NewTextHandler(&logs, nil)))
-			t.Cleanup(func() { slog.SetDefault(previous) })
-			server := &Server{daemon: &preflightDaemon{startErr: tt.err}}
-			req := httptest.NewRequest(http.MethodPost, "/api/v1/simulation",
-				strings.NewReader(`{"interface":"eth0","scenarioName":"basic-network"}`))
-			rec := httptest.NewRecorder()
+	}}}
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/simulation",
+		strings.NewReader(`{"interface":"eth0","scenarioName":"basic-network"}`))
+	req.Header.Set("X-Request-ID", "REQ-7")
+	rec := httptest.NewRecorder()
 
-			server.handleSimulationStart(rec, req)
+	server.handleSimulationStart(rec, req)
 
-			if !strings.Contains(logs.String(), tt.wantLog) {
-				t.Fatalf("log lacks %q: %s", tt.wantLog, logs.String())
-			}
-			if strings.Contains(logs.String(), secret) || strings.Contains(rec.Body.String(), secret) {
-				t.Fatalf("secret leaked; log=%s body=%s", logs.String(), rec.Body.String())
-			}
-		})
+	for _, want := range []string{"errorCode=config_invalid", "requestID=REQ-7", "The configuration is invalid."} {
+		if !strings.Contains(logs.String(), want) {
+			t.Errorf("log lacks %q: %s", want, logs.String())
+		}
+	}
+	if strings.Contains(logs.String(), secret) || strings.Contains(rec.Body.String(), secret) {
+		t.Fatalf("cause leaked; log=%s body=%s", logs.String(), rec.Body.String())
 	}
 }

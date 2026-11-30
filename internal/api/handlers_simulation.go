@@ -153,7 +153,7 @@ func (s *Server) handleSimulationPreflight(w http.ResponseWriter, r *http.Reques
 				Details: preflightErrorDetails(err), Cause: err,
 			}
 		}
-		writeOperatorError(w, r, refusal, err)
+		writeOperatorError(w, r, refusal)
 		return
 	}
 	s.writeJSON(w, report)
@@ -233,7 +233,7 @@ func (s *Server) handleSimulationStart(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) handleSimulationStartError(w http.ResponseWriter, r *http.Request, err error) {
 	if refusal := simulationRefusal(err); refusal != nil {
-		writeOperatorError(w, r, refusal, err)
+		writeOperatorError(w, r, refusal)
 		return
 	}
 	if writeManagedConfigPathError(w, r, err) {

@@ -215,6 +215,32 @@ describe('cookie session', () => {
     expect(retriedHeaders.get('X-Csrf-Token')).toBe('fresh-csrf');
   });
 
+  it('says the session changed, not "Invalid CSRF token", when a fresh token is refused too', async () => {
+    mockFetch
+      .mockResolvedValueOnce(json({ token: 'stale-csrf' }))
+      .mockResolvedValueOnce(
+        json({ error: 'csrf_token_invalid', message: 'Invalid CSRF token' }, 403),
+      )
+      .mockResolvedValueOnce(json({ token: 'fresh-csrf' }))
+      .mockResolvedValueOnce(
+        json({ error: 'csrf_token_invalid', message: 'Invalid CSRF token' }, 403),
+      );
+    const { request } = await import('./requestCore');
+
+    const failure = request(
+      '/api/v1/simulation',
+      { method: 'POST' },
+      { maxRetries: 0, baseDelay: 0 },
+    );
+
+    await expect(failure).rejects.toMatchObject({
+      code: 'session_changed',
+      message: expect.stringContaining('session changed'),
+      hint: expect.stringContaining('Reload the page'),
+    });
+    expect(mockFetch).toHaveBeenCalledTimes(4);
+  });
+
   it('does not retry a network failure when retries are disabled', async () => {
     mockFetch.mockRejectedValueOnce(new TypeError('offline'));
     const { request } = await import('./requestCore');

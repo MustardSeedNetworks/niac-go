@@ -1,7 +1,11 @@
 package support
 
 import (
+	"encoding/json"
+	"net/url"
 	"regexp"
+	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/config"
@@ -117,11 +121,33 @@ var (
 // patterns are the backstop for a secret this package was never told about.
 func ScrubText(text string, secrets []string) string {
 	for _, secret := range secrets {
-		if secret == "" {
+		// A secret this short would shred unrelated text, and the
+		// credential patterns below still catch it in key=value form.
+		if len(secret) < minScrubbedSecretLen {
 			continue
 		}
-		text = strings.ReplaceAll(text, secret, Placeholder)
+		for _, form := range secretForms(secret) {
+			text = strings.ReplaceAll(text, form, Placeholder)
+		}
 	}
 	text = bearerPattern.ReplaceAllString(text, "Bearer "+Placeholder)
 	return credentialAssignment.ReplaceAllString(text, "$1$2"+Placeholder)
+}
+
+// minScrubbedSecretLen is the shortest secret removed by value.
+const minScrubbedSecretLen = 4
+
+// secretForms is a secret as error text and logs may quote it: verbatim,
+// Go-quoted (%q), JSON-escaped and URL-query-escaped, longest first so a
+// longer encoding is not half-replaced by a shorter one.
+func secretForms(secret string) []string {
+	forms := []string{secret}
+	quoted := strconv.Quote(secret)
+	forms = append(forms, quoted[1:len(quoted)-1])
+	if encoded, err := json.Marshal(secret); err == nil {
+		forms = append(forms, string(encoded[1:len(encoded)-1]))
+	}
+	forms = append(forms, url.QueryEscape(secret))
+	slices.SortFunc(forms, func(a, b string) int { return len(b) - len(a) })
+	return forms
 }
