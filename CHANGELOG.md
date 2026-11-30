@@ -5,6 +5,14 @@ All notable changes to NIAC will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.133.3](https://github.com/MustardSeedNetworks/niac-go/compare/v0.133.2...v0.133.3) (2026-11-30)
+
+
+### Bug Fixes
+
+* **cli:** trust the local daemon's certificate on the macOS package layout ([#3199](https://github.com/MustardSeedNetworks/niac-go/issues/3199)) ([c5cd8ee](https://github.com/MustardSeedNetworks/niac-go/commit/c5cd8ee84e85747033dfefa4e95bcd9bdcacab1b)), closes [#3198](https://github.com/MustardSeedNetworks/niac-go/issues/3198)
+* **ui:** explain idle debug level and what Settings simulation choice does ([#3197](https://github.com/MustardSeedNetworks/niac-go/issues/3197)) ([9409fe8](https://github.com/MustardSeedNetworks/niac-go/commit/9409fe80647aa60864e55da9bf0dbad2ecbaefa3)), closes [#3196](https://github.com/MustardSeedNetworks/niac-go/issues/3196)
+
 ## [0.133.2](https://github.com/MustardSeedNetworks/niac-go/compare/v0.133.1...v0.133.2) (2026-11-29)
 
 
