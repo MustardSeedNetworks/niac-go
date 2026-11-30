@@ -43,9 +43,13 @@ const (
 )
 
 // defaultInstallCAPath returns the cert path install-ca defaults to when
-// --cert is not given. The lookup honors NIAC_CERT_DIR so an operator can
-// keep certs outside the working directory.
+// --cert is not given: the local daemon's certificate wherever a packaged
+// install keeps it (the same search the CLI client trusts by), else the
+// relative certs/ path the daemon would create. NIAC_CERT_DIR is honored.
 func defaultInstallCAPath() string {
+	if found := findDaemonCert().path; found != "" {
+		return found
+	}
 	cert, _ := api.DefaultCertPaths(defaultCertDir())
 	return cert
 }

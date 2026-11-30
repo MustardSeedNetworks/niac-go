@@ -54,6 +54,9 @@ type Config struct {
 	// the connection is verified rather than waved through. Empty means the
 	// system trust store.
 	CertPath string
+	// TrustNote explains why CertPath is empty - what the search for the
+	// daemon's certificate found - and is quoted when verification then fails.
+	TrustNote string
 	// Insecure skips verification. It exists for a daemon whose certificate
 	// this host cannot see, and says so on the command line.
 	Insecure bool
@@ -61,10 +64,11 @@ type Config struct {
 
 // Client provides typed access to a running daemon.
 type Client struct {
-	baseURL  string
-	token    string
-	certPath string
-	http     *http.Client
+	baseURL   string
+	token     string
+	certPath  string
+	trustNote string
+	http      *http.Client
 }
 
 // New builds a client, resolving the address, token and trust settings.
@@ -89,10 +93,11 @@ func New(cfg Config) (*Client, error) {
 	}
 
 	return &Client{
-		baseURL:  strings.TrimSuffix(base, "/"),
-		token:    token,
-		certPath: cfg.CertPath,
-		http:     &http.Client{Transport: transport},
+		baseURL:   strings.TrimSuffix(base, "/"),
+		token:     token,
+		certPath:  cfg.CertPath,
+		trustNote: cfg.TrustNote,
+		http:      &http.Client{Transport: transport},
 	}, nil
 }
 
@@ -124,7 +129,8 @@ func newTransport(cfg Config) (*http.Transport, error) {
 func poolFromFile(path string) (*x509.CertPool, error) {
 	pem, err := os.ReadFile(path)
 	if err != nil {
-		return nil, fmt.Errorf("read daemon certificate: %w", err)
+		return nil, fmt.Errorf("read daemon certificate %s: %w "+
+			"(check the path and that this user can read it, or run as the daemon's account)", path, err)
 	}
 	pool := x509.NewCertPool()
 	if !pool.AppendCertsFromPEM(pem) {
@@ -187,11 +193,28 @@ func (c *Client) transportError(path string, err error) error {
 	if _, ok := errors.AsType[*net.OpError](err); ok {
 		return fmt.Errorf("%w at %s: is the daemon running?", ErrDaemonUnreachable, c.baseURL)
 	}
-	var certErr *tls.CertificateVerificationError
-	if errors.As(err, &certErr) && c.certPath != "" {
-		return fmt.Errorf("%w: trusted %s, which the daemon at %s does not match: %w",
-			ErrRequestFailed, c.certPath, c.baseURL, err)
+	if certErr, ok := errors.AsType[*tls.CertificateVerificationError](err); ok {
+		return c.trustError(certErr)
 	}
 
 	return fmt.Errorf("request %s: %w", path, err)
+}
+
+// trustError says what failed verification, why, and what to do next: the
+// client never falls back to skipping the check on its own.
+func (c *Client) trustError(err *tls.CertificateVerificationError) error {
+	const next = "run `sudo niac install-ca` to trust the daemon's certificate system-wide, " +
+		"or pass --cacert <path to the daemon's certs/server.crt>"
+	if c.certPath != "" {
+		return fmt.Errorf("%w: trusted %s, which the daemon at %s does not match "+
+			"(was its certificate regenerated?); %s: %w",
+			ErrRequestFailed, c.certPath, c.baseURL, next, err)
+	}
+	why := c.trustNote
+	if why == "" {
+		why = "no daemon certificate was supplied, so the system trust store was used"
+	}
+
+	return fmt.Errorf("%w: cannot verify the daemon at %s: %s; %s: %w",
+		ErrRequestFailed, c.baseURL, why, next, err)
 }
