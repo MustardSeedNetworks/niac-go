@@ -18,6 +18,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/MustardSeedNetworks/foundation/pkg/httpserver"
 	"github.com/MustardSeedNetworks/foundation/pkg/truststore"
 	"github.com/spf13/cobra"
 )
@@ -428,4 +429,23 @@ func TestInstallCANotFoundSaysWhatToDo(t *testing.T) {
 		filepath.Join(absent, "server.crt"), "working directory is never searched",
 		"Next: start the niac service once", "--cert",
 	})
+}
+
+// The certificate the daemon generates (server.go's options) is one install-ca
+// accepts: foundation constrains it to its own names.
+func TestInstallCAAcceptsTheGeneratedCertificate(t *testing.T) {
+	pair, err := httpserver.SelfSignedCertificate(httpserver.CertOptions{
+		CommonName: "NIAC Self-Signed",
+		DNSNames:   []string{"localhost", "niac.local"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	cert, err := x509.ParseCertificate(pair.Certificate[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = checkTrustable("generated", cert, time.Now()); err != nil {
+		t.Fatalf("install-ca refuses the daemon's own certificate: %v", err)
+	}
 }

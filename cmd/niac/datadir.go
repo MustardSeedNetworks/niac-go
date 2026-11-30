@@ -2,6 +2,8 @@ package main
 
 import (
 	"fmt"
+	"os"
+	"path/filepath"
 
 	"github.com/MustardSeedNetworks/foundation/pkg/securedir"
 
@@ -20,6 +22,11 @@ type serviceDirs struct {
 // resolveServiceDirs canonicalises the data directory and the certificate
 // directory api.CertLocator chooses, without touching them.
 func resolveServiceDirs(dataDir string, opts securedir.Options) (serviceDirs, error) {
+	// The Locator would resolve a relative value against the service's working
+	// directory, System32, which is never what the operator meant.
+	if dir := os.Getenv(api.CertDirEnv); dir != "" && !filepath.IsAbs(dir) {
+		return serviceDirs{}, fmt.Errorf("%s=%q is relative; set it to an absolute path", api.CertDirEnv, dir)
+	}
 	data, err := securedir.Canonical(dataDir, opts)
 	if err != nil {
 		return serviceDirs{}, fmt.Errorf("resolve data directory: %w", err)

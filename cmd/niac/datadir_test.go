@@ -83,3 +83,11 @@ func TestPrepareServiceDirsRefusesWritableContent(t *testing.T) {
 		t.Fatalf("prepareServiceDirs with a world-writable file = %v, want ErrUnsafeAccess", err)
 	}
 }
+
+func TestResolveServiceDirsRefusesRelativeCertDir(t *testing.T) {
+	programData := serviceTree(t)
+	t.Setenv("NIAC_CERT_DIR", "certs")
+	if _, err := resolveServiceDirs(filepath.Join(programData, "NiAC"), testDirOptions(t)); err == nil {
+		t.Fatal("resolveServiceDirs accepted a relative certificate directory")
+	}
+}
