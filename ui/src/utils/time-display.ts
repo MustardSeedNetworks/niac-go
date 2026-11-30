@@ -1,100 +1,74 @@
-export type TimeDisplayMode = 'absolute' | 'relative' | 'delta';
+import type { CapturePacket } from '../api/packet-types';
 
-/**
- * Milliseconds since the epoch, or null when the timestamp does not parse.
- *
- * A bad timestamp has to be tested for rather than caught: `new Date(bad)`
- * does not throw, and neither does arithmetic on the NaN it yields.
- */
-function epochMs(timestamp: string): number | null {
-  const ms = new Date(timestamp).getTime();
-  return Number.isNaN(ms) ? null : ms;
+/** Wireshark's View › Time Display Format choices, minus the GPS/year-day forms. */
+export const TIME_DISPLAY_MODES = [
+  'relative',
+  'previousCaptured',
+  'previousDisplayed',
+  'timeOfDay',
+  'dateTime',
+  'utcDateTime',
+  'epoch',
+] as const;
+
+export type TimeDisplayMode = (typeof TIME_DISPLAY_MODES)[number];
+
+export function isTimeDisplayMode(value: string): value is TimeDisplayMode {
+  return (TIME_DISPLAY_MODES as readonly string[]).includes(value);
 }
 
 /**
- * Format timestamp in absolute mode: HH:mm:ss.fff
+ * Digits after the decimal point the capture actually carries. Wireshark's
+ * "Automatic" precision: a millisecond timestamp is not shown to the
+ * microsecond.
  */
-export function formatAbsoluteTime(timestamp: string): string {
-  const date = new Date(timestamp);
-  if (Number.isNaN(date.getTime())) {
-    return timestamp;
-  }
-  return date.toLocaleTimeString('en-US', {
-    hour12: false,
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
-    fractionalSecondDigits: 3,
-  });
+export function timestampPrecision(timestamp: string): number {
+  const fraction = /\.(\d+)/.exec(timestamp)?.[1];
+  return Math.min(fraction?.length ?? 0, 9);
+}
+
+function pad(value: number, width = 2): string {
+  return String(value).padStart(width, '0');
+}
+
+function fractionOf(timestamp: string, precision: number): string {
+  if (precision === 0) return '';
+  const digits = (/\.(\d+)/.exec(timestamp)?.[1] ?? '').padEnd(precision, '0');
+  return `.${digits.slice(0, precision)}`;
 }
 
 /**
- * Format timestamp as relative offset from a reference time: +N.NNNs
+ * The Time column for one packet. `previousDisplayed` is the packet shown on
+ * the row above, which only the list knows once the filter has run.
  */
-export function formatRelativeTime(timestamp: string, referenceTimestamp: string): string {
-  const current = epochMs(timestamp);
-  const reference = epochMs(referenceTimestamp);
-  if (current === null || reference === null) {
-    return timestamp;
-  }
-  return `+${((current - reference) / 1000).toFixed(3)}s`;
-}
-
-/**
- * Format timestamp as delta from previous packet: \u0394N.NNNs
- */
-export function formatDeltaTime(timestamp: string, previousTimestamp: string | null): string {
-  if (!previousTimestamp) {
-    return '\u03940.000s';
-  }
-  const current = epochMs(timestamp);
-  const previous = epochMs(previousTimestamp);
-  if (current === null || previous === null) {
-    return timestamp;
-  }
-  return `\u0394${((current - previous) / 1000).toFixed(3)}s`;
-}
-
-/**
- * Format a packet timestamp based on the current display mode.
- */
-export function formatTimeByMode(
-  timestamp: string,
+export function formatPacketTime(
+  packet: CapturePacket,
   mode: TimeDisplayMode,
-  firstTimestamp: string | null,
-  previousTimestamp: string | null,
+  previousCaptured: CapturePacket | undefined,
+  previousDisplayed: CapturePacket | undefined,
 ): string {
+  const precision = timestampPrecision(packet.timestamp);
+  const date = new Date(packet.timestamp);
+  if (Number.isNaN(date.getTime())) return packet.timestamp;
+  const fraction = fractionOf(packet.timestamp, precision);
   switch (mode) {
-    case 'absolute':
-      return formatAbsoluteTime(timestamp);
     case 'relative':
-      return formatRelativeTime(timestamp, firstTimestamp ?? timestamp);
-    case 'delta':
-      return formatDeltaTime(timestamp, previousTimestamp);
-  }
-}
-
-/**
- * Cycle to the next time display mode.
- */
-export function nextTimeDisplayMode(current: TimeDisplayMode): TimeDisplayMode {
-  const modes: TimeDisplayMode[] = ['absolute', 'relative', 'delta'];
-  const idx = modes.indexOf(current);
-  // The modulo keeps this in range; the fallback is what says so to the type
-  // system, and returning the first mode is what wrapping already means.
-  return modes[(idx + 1) % modes.length] ?? 'absolute';
-}
-
-/**
- * Get a human-readable label for the time display mode.
- */
-export function getTimeDisplayLabel(mode: TimeDisplayMode): string {
-  switch (mode) {
-    case 'absolute':
-      return 'Time';
-    case 'relative':
-      return 'Relative';
-    case 'delta':
-      return 'Delta';
+      return packet.relativeTime.toFixed(precision);
+    case 'previousCaptured':
+      return (
+        packet.relativeTime - (previousCaptured?.relativeTime ?? packet.relativeTime)
+      ).toFixed(precision);
+    case 'previousDisplayed':
+      return (
+        packet.relativeTime - (previousDisplayed?.relativeTime ?? packet.relativeTime)
+      ).toFixed(precision);
+    case 'timeOfDay':
+      return `${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}${fraction}`;
+    case 'dateTime':
+      return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}${fraction}`;
+    case 'utcDateTime':
+      return `${date.getUTCFullYear()}-${pad(date.getUTCMonth() + 1)}-${pad(date.getUTCDate())} ${pad(date.getUTCHours())}:${pad(date.getUTCMinutes())}:${pad(date.getUTCSeconds())}${fraction}`;
+    case 'epoch':
+      return `${Math.floor(date.getTime() / 1000)}${fraction}`;
   }
 }

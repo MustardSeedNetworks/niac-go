@@ -61,6 +61,39 @@
   --color-syntax-comment: #64656c;
   --color-syntax-punctuation: #383a42;
   --color-syntax-meta: #285dd5;
+
+  /* ---- packet list colouring (Wireshark's default rules) -------------
+   * Light values are Wireshark's own colorfilters, so a capture reads the
+   * same here as in Wireshark. One exception: Broadcast text is darkened from
+   * Wireshark's #babdb6 (1.9:1 on white) to meet WCAG AA. Dark keeps each rule's hue on a dark ground
+   * with light text; the alert rules (RST, TTL, ICMP errors, STP topology
+   * change) keep Wireshark's high-contrast pair in both. */
+  --color-packet-arp-bg: #faf0d7;
+  --color-packet-arp-fg: #12272e;
+  --color-packet-icmp-bg: #fce0ff;
+  --color-packet-icmp-fg: #12272e;
+  --color-packet-icmp-error-bg: #12272e;
+  --color-packet-icmp-error-fg: #b7f774;
+  --color-packet-stp-change-bg: #12272e;
+  --color-packet-stp-change-fg: #fffc9c;
+  --color-packet-tcp-rst-bg: #a40000;
+  --color-packet-tcp-rst-fg: #fffc9c;
+  --color-packet-ttl-bg: #a40000;
+  --color-packet-ttl-fg: #ecf0eb;
+  --color-packet-smb-bg: #feffd0;
+  --color-packet-smb-fg: #12272e;
+  --color-packet-http-bg: #e4ffc7;
+  --color-packet-http-fg: #12272e;
+  --color-packet-routing-bg: #fff2d5;
+  --color-packet-routing-fg: #12272e;
+  --color-packet-tcp-synfin-bg: #a0a0a0;
+  --color-packet-tcp-synfin-fg: #12272e;
+  --color-packet-tcp-bg: #e7e6ff;
+  --color-packet-tcp-fg: #12272e;
+  --color-packet-udp-bg: #daeeff;
+  --color-packet-udp-fg: #12272e;
+  --color-packet-broadcast-bg: #ffffff;
+  --color-packet-broadcast-fg: #6b6e68;
 }
 
 .dark {
@@ -104,4 +137,32 @@
   --color-syntax-comment: #8e95a2;
   --color-syntax-punctuation: #abb2bf;
   --color-syntax-meta: #61afef;
+
+  /* ---- packet list colouring (dark) ---------------------------------- */
+  --color-packet-arp-bg: #3d3524;
+  --color-packet-arp-fg: #f1e7cf;
+  --color-packet-icmp-bg: #3f2a45;
+  --color-packet-icmp-fg: #f3d9fa;
+  --color-packet-icmp-error-bg: #0b181c;
+  --color-packet-icmp-error-fg: #b7f774;
+  --color-packet-stp-change-bg: #0b181c;
+  --color-packet-stp-change-fg: #fffc9c;
+  --color-packet-tcp-rst-bg: #a40000;
+  --color-packet-tcp-rst-fg: #fffc9c;
+  --color-packet-ttl-bg: #a40000;
+  --color-packet-ttl-fg: #ecf0eb;
+  --color-packet-smb-bg: #3d3d1e;
+  --color-packet-smb-fg: #f5f6c9;
+  --color-packet-http-bg: #2b3d20;
+  --color-packet-http-fg: #dcf7c2;
+  --color-packet-routing-bg: #44361b;
+  --color-packet-routing-fg: #fbe9c8;
+  --color-packet-tcp-synfin-bg: #4a4a4a;
+  --color-packet-tcp-synfin-fg: #ececec;
+  --color-packet-tcp-bg: #2d2b4a;
+  --color-packet-tcp-fg: #e2e0ff;
+  --color-packet-udp-bg: #1f3346;
+  --color-packet-udp-fg: #d3e8fb;
+  --color-packet-broadcast-bg: #23211c;
+  --color-packet-broadcast-fg: #a3a69e;
 }

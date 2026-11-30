@@ -17,9 +17,7 @@
 package packetdecode
 
 import (
-	"fmt"
 	"strconv"
-	"strings"
 
 	"github.com/gopacket/gopacket"
 	"github.com/gopacket/gopacket/layers"
@@ -34,59 +32,43 @@ const dot1qLLCMinPayload = 5
 // minEtherType is the first value that is an EtherType rather than a length.
 const minEtherType = 0x0600
 
-// arpOperationRequest / arpOperationReply are the two ARP opcodes.
-const (
-	arpOperationRequest = 1
-	arpOperationReply   = 2
-)
-
-// icmpTypeEchoReply / icmpTypeEchoRequest are the two ICMP types a tester
-// looks for by name.
-const (
-	icmpTypeEchoReply   = 0
-	icmpTypeEchoRequest = 8
-)
-
-// headerLayerHint pre-sizes the per-packet headers map: ethernet, dot1q and one
-// network layer covers almost every frame NIAC sees.
-const headerLayerHint = 4
-
 // Enrich does a best-effort gopacket decode of buf and writes the decoded
 // fields into out. Decode errors are swallowed: the caller still has the raw
 // bytes, and a frame NIAC cannot name is better shown unnamed than dropped.
+//
+// The flat keys (protocol, addresses, ports) come from gopacket; the "tree" and
+// the Wireshark-worded "summary" come from dissect, which owns the byte
+// offsets. Both read the same frame, so they cannot disagree about what it is.
 func Enrich(out map[string]any, buf []byte) {
 	if len(buf) == 0 {
 		return
 	}
 	packet := gopacket.NewPacket(buf, layers.LayerTypeEthernet, gopacket.NoCopy)
-	out["byte_ranges"] = decodedRanges(packet)
-
-	// The Packet Inspector builds its layer tree from a nested `headers` map.
-	// Emitting only flat keys meant it never found an ethernet layer and showed
-	// "(not parsed)" for the MACs of every packet, not just the odd ones (D16).
-	headers := make(map[string]any, headerLayerHint)
 
 	if ethLayer := packet.Layer(layers.LayerTypeEthernet); ethLayer != nil {
 		if eth, ok := ethLayer.(*layers.Ethernet); ok {
 			out["src_mac"] = eth.SrcMAC.String()
 			out["dst_mac"] = eth.DstMAC.String()
-			headers["ethernet"] = map[string]any{
-				"srcMac":    eth.SrcMAC.String(),
-				"dstMac":    eth.DstMAC.String(),
-				"etherType": eth.EthernetType.String(),
-			}
 		}
 	}
 
-	enrichVLAN(out, headers, packet)
-	enrichNetworkLayer(out, headers, packet)
-	enrichTransportLayer(out, headers, packet)
+	enrichVLAN(out, packet)
+	enrichNetworkLayer(out, packet)
+	enrichTransportLayer(out, packet)
+
+	d := dissect(buf)
+	out["tree"] = d.tree
+	if d.info != "" {
+		out["summary"] = d.info
+	}
+	// A real dissection of the payload beats the port guess: it only fires for
+	// a message that parsed, so a non-standard port still gets the right name.
+	if d.proto != "" {
+		out["protocol"] = d.proto
+	}
+
 	enrichApplicationLayer(out, packet)
 	enrichLinkLayer(out, packet)
-
-	if len(headers) > 0 {
-		out["headers"] = headers
-	}
 }
 
 // enrichApplicationLayer names the application protocol above TCP/UDP.
@@ -103,17 +85,6 @@ func enrichApplicationLayer(out map[string]any, packet gopacket.Packet) {
 	proto, _ := out["protocol"].(string)
 	if proto != "TCP" && proto != "UDP" {
 		return
-	}
-
-	// A real DNS decode beats the port guess: it names the query, and it is
-	// right about DNS on a non-standard port.
-	if l := packet.Layer(layers.LayerTypeDNS); l != nil {
-		if dns, ok := l.(*layers.DNS); ok {
-			out["protocol"] = "DNS"
-			out["summary"] = dnsSummary(dns)
-
-			return
-		}
 	}
 
 	// A port number alone does not make a TCP segment that protocol. The
@@ -133,7 +104,6 @@ func enrichApplicationLayer(out map[string]any, packet gopacket.Packet) {
 		return
 	}
 	out["protocol"] = named
-	out["summary"] = named + " " + strconv.Itoa(int(src)) + "\u2192" + strconv.Itoa(int(dst))
 }
 
 // tcpCarriesPayload reports whether the segment has application bytes.
@@ -147,18 +117,6 @@ func tcpCarriesPayload(packet gopacket.Packet) bool {
 	return ok && len(tcp.Payload) > 0
 }
 
-// dnsSummary describes a DNS message the way a packet list column wants it.
-func dnsSummary(dns *layers.DNS) string {
-	if dns.QR {
-		return "Response: " + strconv.Itoa(len(dns.Answers)) + " answers"
-	}
-	if len(dns.Questions) > 0 {
-		return "Query: " + string(dns.Questions[0].Name)
-	}
-
-	return "Query"
-}
-
 // wellKnownPorts names the protocols NIAC simulates or a tester is likely to
 // look for. Destination is checked first: for a request that is the service,
 // which is the name an operator scans the list for.
@@ -168,7 +126,7 @@ var wellKnownPorts = map[uint16]string{
 	20: "FTP-DATA", 21: "FTP", 22: "SSH", 23: "Telnet", 25: "SMTP",
 	53: "DNS", 67: "DHCP", 68: "DHCP", 80: "HTTP", 110: "POP3",
 	123: "NTP", 137: "NetBIOS", 138: "NetBIOS", 139: "NetBIOS", 143: "IMAP",
-	161: "SNMP", 162: "SNMP-Trap", 443: "HTTPS", 445: "SMB", 514: "Syslog",
+	161: "SNMP", 162: "SNMP", 443: "HTTPS", 445: "SMB", 514: "Syslog",
 	546: "DHCPv6", 547: "DHCPv6", 993: "IMAPS", 995: "POP3S", 3306: "MySQL",
 	3389: "RDP", 5353: "mDNS", 5432: "PostgreSQL", 6379: "Redis",
 	8080: "HTTP-Alt", 8443: "HTTPS-Alt",
@@ -187,7 +145,7 @@ func protocolByPort(src, dst uint16) string {
 }
 
 // enrichVLAN records an 802.1Q tag when the frame carries one.
-func enrichVLAN(out map[string]any, headers map[string]any, packet gopacket.Packet) {
+func enrichVLAN(out map[string]any, packet gopacket.Packet) {
 	l := packet.Layer(layers.LayerTypeDot1Q)
 	if l == nil {
 		return
@@ -197,10 +155,6 @@ func enrichVLAN(out map[string]any, headers map[string]any, packet gopacket.Pack
 		return
 	}
 	out["vlan_tag"] = dot1q.VLANIdentifier
-	headers["dot1q"] = map[string]any{
-		"vlanId":   dot1q.VLANIdentifier,
-		"priority": dot1q.Priority,
-	}
 }
 
 // enrichLinkLayer names the L2 control protocols NIAC itself emits.
@@ -225,9 +179,6 @@ func enrichLinkLayer(out map[string]any, packet gopacket.Packet) {
 	// lookup below misses. Re-decode the tag's payload as LLC by hand.
 	if inner := taggedLLCProtocol(packet); inner != "" {
 		out["protocol"] = inner
-		if inner == "STP" {
-			out["summary"] = "Spanning Tree BPDU"
-		}
 
 		return
 	}
@@ -235,7 +186,6 @@ func enrichLinkLayer(out map[string]any, packet gopacket.Packet) {
 	switch {
 	case packet.Layer(layers.LayerTypeSTP) != nil:
 		out["protocol"] = "STP"
-		out["summary"] = "Spanning Tree BPDU"
 	case packet.Layer(layers.LayerTypeCiscoDiscovery) != nil:
 		out["protocol"] = "CDP"
 	case packet.Layer(layers.LayerTypeLinkLayerDiscovery) != nil:
@@ -248,16 +198,12 @@ func enrichLinkLayer(out map[string]any, packet gopacket.Packet) {
 }
 
 // enrichNetworkLayer sets source/dest IP and the L3 protocol label.
-func enrichNetworkLayer(out map[string]any, headers map[string]any, packet gopacket.Packet) {
+func enrichNetworkLayer(out map[string]any, packet gopacket.Packet) {
 	if l := packet.Layer(layers.LayerTypeIPv4); l != nil {
 		if ip, ok := l.(*layers.IPv4); ok {
 			out["source_ip"] = ip.SrcIP.String()
 			out["dest_ip"] = ip.DstIP.String()
 			out["protocol"] = "IPv4"
-			headers["ipv4"] = map[string]any{
-				"src": ip.SrcIP.String(), "dst": ip.DstIP.String(),
-				"ttl": ip.TTL, "version": ip.Version, "id": ip.Id,
-			}
 		}
 		return
 	}
@@ -266,11 +212,6 @@ func enrichNetworkLayer(out map[string]any, headers map[string]any, packet gopac
 			out["source_ip"] = ip.SrcIP.String()
 			out["dest_ip"] = ip.DstIP.String()
 			out["protocol"] = "IPv6"
-			headers["ipv6"] = map[string]any{
-				"src": ip.SrcIP.String(), "dst": ip.DstIP.String(),
-				"version": ip.Version, "hopLimit": ip.HopLimit,
-				"nextHeader": ip.NextHeader.String(),
-			}
 		}
 		return
 	}
@@ -287,124 +228,41 @@ func enrichARP(out map[string]any, l gopacket.Layer) {
 	if !ok {
 		return
 	}
-	source, dest := "", ""
 	if len(arp.SourceProtAddress) == ipv4Len {
-		source = ipv4String(arp.SourceProtAddress)
-		out["source_ip"] = source
+		out["source_ip"] = ipv4String(arp.SourceProtAddress)
 	}
 	if len(arp.DstProtAddress) == ipv4Len {
-		dest = ipv4String(arp.DstProtAddress)
-		out["dest_ip"] = dest
-	}
-	out["summary"] = arpSummary(arp.Operation, source, dest)
-}
-
-// arpSummary reads the way tcpdump's ARP line does, which is what a tester
-// comparing the two expects to see.
-func arpSummary(operation uint16, source, dest string) string {
-	switch operation {
-	case arpOperationRequest:
-		return "ARP Request: Who has " + dest + "? Tell " + source
-	case arpOperationReply:
-		return "ARP Reply: " + source + " is at the sender hardware address"
-	default:
-		return "ARP operation " + strconv.Itoa(int(operation))
+		out["dest_ip"] = ipv4String(arp.DstProtAddress)
 	}
 }
 
-// enrichTransportLayer sets ports, the L4 protocol label, and the per-layer
-// header detail the packet-details pane renders.
-//
-// The flags/seq/ack/window detail came from the analyzer, which was the only
-// surface that had it; the live inspector showed a bare "TCP 44100->80". Both
-// read this now, so both show the same row.
-func enrichTransportLayer(out map[string]any, headers map[string]any, packet gopacket.Packet) {
+// enrichTransportLayer sets ports and the L4 protocol label.
+func enrichTransportLayer(out map[string]any, packet gopacket.Packet) {
 	if l := packet.Layer(layers.LayerTypeTCP); l != nil {
 		if tcp, ok := l.(*layers.TCP); ok {
-			enrichTCP(out, headers, tcp)
+			out["source_port"] = uint16(tcp.SrcPort)
+			out["dest_port"] = uint16(tcp.DstPort)
+			out["protocol"] = "TCP"
 		}
 
 		return
 	}
 	if l := packet.Layer(layers.LayerTypeUDP); l != nil {
 		if udp, ok := l.(*layers.UDP); ok {
-			enrichUDP(out, headers, udp)
+			out["source_port"] = uint16(udp.SrcPort)
+			out["dest_port"] = uint16(udp.DstPort)
+			out["protocol"] = "UDP"
 		}
 
 		return
 	}
-	if l := packet.Layer(layers.LayerTypeICMPv4); l != nil {
+	if packet.Layer(layers.LayerTypeICMPv4) != nil {
 		out["protocol"] = "ICMP"
-		if icmp, ok := l.(*layers.ICMPv4); ok {
-			out["summary"] = icmpSummary(icmp)
-		}
 
 		return
 	}
 	if packet.Layer(layers.LayerTypeICMPv6) != nil {
 		out["protocol"] = "ICMPv6"
-	}
-}
-
-func enrichTCP(out map[string]any, headers map[string]any, tcp *layers.TCP) {
-	src, dst := uint16(tcp.SrcPort), uint16(tcp.DstPort)
-	flags := tcpFlags(tcp)
-	out["source_port"] = src
-	out["dest_port"] = dst
-	out["protocol"] = "TCP"
-	out["summary"] = fmt.Sprintf("%d -> %d [%s] Seq=%d Ack=%d Win=%d",
-		src, dst, flags, tcp.Seq, tcp.Ack, tcp.Window)
-	headers["tcp"] = map[string]any{
-		"srcPort": src, "dstPort": dst,
-		"seq": tcp.Seq, "ack": tcp.Ack, "flags": flags, "window": tcp.Window,
-	}
-}
-
-func enrichUDP(out map[string]any, headers map[string]any, udp *layers.UDP) {
-	src, dst := uint16(udp.SrcPort), uint16(udp.DstPort)
-	out["source_port"] = src
-	out["dest_port"] = dst
-	out["protocol"] = "UDP"
-	out["summary"] = fmt.Sprintf("%d -> %d Len=%d", src, dst, udp.Length)
-	headers["udp"] = map[string]any{"srcPort": src, "dstPort": dst, "length": udp.Length}
-}
-
-// tcpFlags renders the set flags the way tcpdump does, so a NIAC row and a
-// tcpdump line can be compared without translation.
-func tcpFlags(tcp *layers.TCP) string {
-	var flags []string
-	for _, f := range []struct {
-		set  bool
-		name string
-	}{
-		{tcp.SYN, "SYN"},
-		{tcp.ACK, "ACK"},
-		{tcp.FIN, "FIN"},
-		{tcp.RST, "RST"},
-		{tcp.PSH, "PSH"},
-		{tcp.URG, "URG"},
-	} {
-		if f.set {
-			flags = append(flags, f.name)
-		}
-	}
-	if len(flags) == 0 {
-		return "none"
-	}
-
-	return strings.Join(flags, ",")
-}
-
-// icmpSummary names the two ICMP types anyone actually looks for and falls back
-// to the numbers for the rest.
-func icmpSummary(icmp *layers.ICMPv4) string {
-	switch icmp.TypeCode.Type() {
-	case icmpTypeEchoReply:
-		return "Echo Reply (pong)"
-	case icmpTypeEchoRequest:
-		return "Echo Request (ping)"
-	default:
-		return fmt.Sprintf("Type=%d Code=%d", icmp.TypeCode.Type(), icmp.TypeCode.Code())
 	}
 }
 

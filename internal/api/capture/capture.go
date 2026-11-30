@@ -13,19 +13,19 @@ import "github.com/MustardSeedNetworks/niac-go/internal/packetdecode"
 
 // Packet represents a single packet from a PCAP file.
 type Packet struct {
-	ID         string                   `json:"id"`
-	Number     int                      `json:"number"`
-	Timestamp  string                   `json:"timestamp"`
-	SourceIP   string                   `json:"sourceIp"`
-	DestIP     string                   `json:"destIp"`
-	SourcePort *int                     `json:"sourcePort,omitempty"`
-	DestPort   *int                     `json:"destPort,omitempty"`
-	Protocol   string                   `json:"protocol"`
-	Length     int                      `json:"length"`
-	Info       string                   `json:"info"`
-	RawData    string                   `json:"rawData,omitempty"`
-	Headers    map[string]any           `json:"headers,omitempty"`
-	ByteRanges []packetdecode.ByteRange `json:"byteRanges,omitempty"`
+	ID         string `json:"id"`
+	Number     int    `json:"number"`
+	Timestamp  string `json:"timestamp"`
+	SourceIP   string `json:"sourceIp"`
+	DestIP     string `json:"destIp"`
+	SourcePort *int   `json:"sourcePort,omitempty"`
+	DestPort   *int   `json:"destPort,omitempty"`
+	Protocol   string `json:"protocol"`
+	Length     int    `json:"length"`
+	Info       string `json:"info"`
+	RawData    string `json:"rawData,omitempty"`
+	// Tree is the packet-details dissection; see packetdecode.Node.
+	Tree []packetdecode.Node `json:"tree,omitempty"`
 }
 
 // TimeRange represents the time span of a capture.
@@ -61,7 +61,10 @@ type AnalysisResult struct {
 	// retains rows for. Stats still describe the whole file; the packet list
 	// does not. Surfacing it is the difference between a short list and a
 	// silently wrong one.
-	Truncated bool   `json:"truncated"`
-	Stats     Stats  `json:"stats"`
-	CreatedAt string `json:"createdAt"`
+	Truncated bool `json:"truncated"`
+	// TreesTruncated reports that rows past a point carry no dissection tree
+	// because the analysis hit its tree memory budget.
+	TreesTruncated bool   `json:"treesTruncated,omitempty"`
+	Stats          Stats  `json:"stats"`
+	CreatedAt      string `json:"createdAt"`
 }

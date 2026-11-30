@@ -1,7 +1,7 @@
 import { useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { exportSessionCapture } from '../../api/client';
-import type { Packet } from '../../components/PacketList';
+import type { CapturePacket } from '../../api/packet-types';
 import { useToast } from '../../hooks/useToast';
 
 /**
@@ -21,21 +21,17 @@ function downloadBlob(blob: Blob, filename: string) {
 }
 
 /**
- * useFilteredJsonExport serialises what is on screen — the page's own packet
- * list after its display filter — as JSON. The pcapng export below is the
- * other half: what the daemon retained, whole.
+ * Export Packet Dissections › As JSON: the packets the display filter shows,
+ * with their trees. The pcapng export below is the other half: what the
+ * daemon retained, whole.
  */
-export function useFilteredJsonExport(filteredPackets: Packet[]) {
-  return useCallback(() => {
-    if (filteredPackets.length === 0) {
-      return;
-    }
-    const stamp = new Date().toISOString().slice(0, 19).replace(/[:.]/g, '-');
-    downloadBlob(
-      new Blob([JSON.stringify(filteredPackets, null, 2)], { type: 'application/json' }),
-      `packets-${stamp}.json`,
-    );
-  }, [filteredPackets]);
+export function exportDissectionsJson(packets: CapturePacket[]) {
+  if (packets.length === 0) return;
+  const stamp = new Date().toISOString().slice(0, 19).replace(/[:.]/g, '-');
+  downloadBlob(
+    new Blob([JSON.stringify(packets, null, 2)], { type: 'application/json' }),
+    `packets-${stamp}.json`,
+  );
 }
 
 /**

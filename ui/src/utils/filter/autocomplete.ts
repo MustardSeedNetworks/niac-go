@@ -1,78 +1,55 @@
-import { BARE_PROTOCOLS, FILTER_FIELDS } from './types';
+import { FILTER_FIELDS, PORT_NAMED_PROTOCOLS, PROTOCOLS } from './types';
 
 export interface AutocompleteSuggestion {
   text: string;
   description: string;
-  insertText: string;
 }
+
+const MAX_SUGGESTIONS = 12;
+
+const NAMES: AutocompleteSuggestion[] = [
+  ...Object.entries(PROTOCOLS).map(([text, description]) => ({ text, description })),
+  ...PORT_NAMED_PROTOCOLS.map((text) => ({ text, description: text.toUpperCase() })),
+  ...Object.entries(FILTER_FIELDS).map(([text, description]) => ({ text, description })),
+];
 
 /**
- * Generate autocomplete suggestions based on cursor position in the filter expression.
+ * The name being typed at the cursor, if any. Values after an operator are
+ * not completed: they are addresses and numbers only the operator knows.
  */
+export function currentWord(input: string, cursor: number): { word: string; start: number } | null {
+  const before = input.slice(0, cursor);
+  const match = /([A-Za-z_][\w.]*)$/.exec(before);
+  if (!match?.[1]) return null;
+  const start = cursor - match[1].length;
+  const preceding = before.slice(0, start).trimEnd();
+  if (/(==|!=|>=|<=|>|<|~|\b(eq|ne|gt|lt|ge|le|contains|matches|in))$/.test(preceding)) {
+    return null;
+  }
+  return { word: match[1], start };
+}
+
+/** Field and protocol names completing the word at the cursor, as Wireshark's bar offers. */
 export function getAutocompleteSuggestions(
   input: string,
-  cursorPosition: number,
+  cursor: number,
 ): AutocompleteSuggestion[] {
-  const textBeforeCursor = input.substring(0, cursorPosition);
-  const currentWord = extractCurrentWord(textBeforeCursor);
-
-  if (!currentWord) {
-    // At start or after operator/logical - suggest fields and protocols
-    return [...getFieldSuggestions(''), ...getProtocolSuggestions('')];
-  }
-
-  // Check if we're after an operator - suggest values
-  const beforeWord = textBeforeCursor
-    .substring(0, textBeforeCursor.length - currentWord.length)
-    .trimEnd();
-  if (beforeWord.endsWith('==') || beforeWord.endsWith('!=') || beforeWord.endsWith('contains')) {
-    return getValueSuggestions(currentWord, beforeWord);
-  }
-
-  // Suggest matching fields and protocols
-  return [...getFieldSuggestions(currentWord), ...getProtocolSuggestions(currentWord)];
+  const current = currentWord(input, cursor);
+  if (!current) return [];
+  const prefix = current.word.toLowerCase();
+  return NAMES.filter((s) => s.text.toLowerCase().startsWith(prefix) && s.text !== current.word)
+    .sort((a, b) => a.text.length - b.text.length || a.text.localeCompare(b.text))
+    .slice(0, MAX_SUGGESTIONS);
 }
 
-function extractCurrentWord(text: string): string {
-  return text.match(/([a-zA-Z0-9_.]+)$/)?.[1] ?? '';
-}
-
-function getFieldSuggestions(prefix: string): AutocompleteSuggestion[] {
-  const lowPrefix = prefix.toLowerCase();
-  return Object.entries(FILTER_FIELDS)
-    .filter(([field]) => field.toLowerCase().startsWith(lowPrefix))
-    .map(([field, description]) => ({
-      text: field,
-      description,
-      insertText: field,
-    }));
-}
-
-function getProtocolSuggestions(prefix: string): AutocompleteSuggestion[] {
-  const lowPrefix = prefix.toLowerCase();
-  return BARE_PROTOCOLS.filter((p) => p.startsWith(lowPrefix)).map((protocol) => ({
-    text: protocol,
-    description: `Match ${protocol.toUpperCase()} packets`,
-    insertText: protocol,
-  }));
-}
-
-function getValueSuggestions(prefix: string, context: string): AutocompleteSuggestion[] {
-  // Extract the field name before the operator
-  const fieldMatch = context.match(/([a-zA-Z0-9_.]+)\s*(?:==|!=|contains|>=?|<=?)\s*$/);
-  if (!fieldMatch) return [];
-
-  const field = fieldMatch[1];
-
-  // Provide common value suggestions based on field
-  switch (field) {
-    case 'protocol':
-      return BARE_PROTOCOLS.filter((p) => p.startsWith(prefix.toLowerCase())).map((p) => ({
-        text: p.toUpperCase(),
-        description: `Protocol ${p.toUpperCase()}`,
-        insertText: p.toUpperCase(),
-      }));
-    default:
-      return [];
-  }
+/** Replace the word at the cursor with a suggestion; returns the new text and cursor. */
+export function applySuggestion(
+  input: string,
+  cursor: number,
+  suggestion: string,
+): { text: string; cursor: number } {
+  const current = currentWord(input, cursor);
+  const start = current?.start ?? cursor;
+  const text = input.slice(0, start) + suggestion + input.slice(cursor);
+  return { text, cursor: start + suggestion.length };
 }

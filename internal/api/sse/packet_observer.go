@@ -51,6 +51,12 @@ func (o *hubPacketObserver) OnPacket(direction string, pkt *protocols.Packet) {
 	if o == nil || o.hub == nil || pkt == nil {
 		return
 	}
+	// Dissecting a frame into its tree is the costly part of the live view,
+	// and it runs on the stack's send and receive paths. Nobody watching means
+	// nothing to dissect for: the capture ring records the frame regardless.
+	if o.hub.ClientCount(StreamPackets) == 0 {
+		return
+	}
 	if o.sessionID == "" {
 		o.hub.BroadcastPacket(packetToWire(direction, pkt))
 		return

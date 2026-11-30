@@ -1,31 +1,21 @@
 import { useCallback, useState } from 'react';
 import { safeGetItem, safeSetItem } from '../utils/storage';
-import { nextTimeDisplayMode, type TimeDisplayMode } from '../utils/time-display';
+import { isTimeDisplayMode, type TimeDisplayMode } from '../utils/time-display';
 
-const STORAGE_KEY = 'niac-time-display-mode';
+const STORAGE_KEY = 'niac-capture-time-format';
 
 function loadMode(): TimeDisplayMode {
   const stored = safeGetItem(STORAGE_KEY);
-  if (stored === 'absolute' || stored === 'relative' || stored === 'delta') {
-    return stored;
-  }
-  return 'absolute';
+  // Wireshark's default: seconds since the beginning of the capture.
+  return stored && isTimeDisplayMode(stored) ? stored : 'relative';
 }
 
-/**
- * Hook for managing time display mode with localStorage persistence.
- * Cycles through: absolute -> relative -> delta
- */
+/** The packet list's time format, remembered per browser as Wireshark remembers it. */
 export function useTimeDisplay() {
-  const [mode, setMode] = useState<TimeDisplayMode>(loadMode);
-
-  const cycleMode = useCallback(() => {
-    setMode((prev) => {
-      const next = nextTimeDisplayMode(prev);
-      safeSetItem(STORAGE_KEY, next);
-      return next;
-    });
+  const [mode, setModeState] = useState<TimeDisplayMode>(loadMode);
+  const setMode = useCallback((next: TimeDisplayMode) => {
+    setModeState(next);
+    safeSetItem(STORAGE_KEY, next);
   }, []);
-
-  return { mode, cycleMode } as const;
+  return { mode, setMode } as const;
 }

@@ -1,0 +1,2465 @@
+[
+  {
+    "type": "packet",
+    "data": {
+      "dest_ip": "192.0.2.10",
+      "direction": "rx",
+      "dst_mac": "ff:ff:ff:ff:ff:ff",
+      "protocol": "ARP",
+      "raw_data": "ffffffffffff02000000000108060001080006040001020000000001c0000201000000000000c000020a000000000000000000000000000000000000",
+      "size": 60,
+      "source_ip": "192.0.2.1",
+      "src_mac": "02:00:00:00:00:01",
+      "summary": "Who has 192.0.2.10? Tell 192.0.2.1",
+      "timestamp": "2026-11-30T12:00:00.000Z",
+      "tree": [
+        {
+          "label": "Ethernet II, Src: 02:00:00:00:00:01, Dst: ff:ff:ff:ff:ff:ff",
+          "field": "eth",
+          "start": 0,
+          "end": 14,
+          "children": [
+            {
+              "label": "Destination: ff:ff:ff:ff:ff:ff",
+              "field": "eth.dst",
+              "value": "ff:ff:ff:ff:ff:ff",
+              "start": 0,
+              "end": 6
+            },
+            {
+              "label": "Source: 02:00:00:00:00:01",
+              "field": "eth.src",
+              "value": "02:00:00:00:00:01",
+              "start": 6,
+              "end": 12
+            },
+            {
+              "label": "Type: ARP (0x0806)",
+              "field": "eth.type",
+              "value": "0x0806",
+              "start": 12,
+              "end": 14
+            }
+          ]
+        },
+        {
+          "label": "Address Resolution Protocol (request)",
+          "field": "arp",
+          "start": 14,
+          "end": 42,
+          "children": [
+            {
+              "label": "Hardware type: Ethernet (1)",
+              "field": "arp.hw.type",
+              "value": "1",
+              "start": 14,
+              "end": 16
+            },
+            {
+              "label": "Protocol type: IPv4 (0x0800)",
+              "field": "arp.proto.type",
+              "value": "0x0800",
+              "start": 16,
+              "end": 18
+            },
+            {
+              "label": "Hardware size: 6",
+              "field": "arp.hw.size",
+              "value": "6",
+              "start": 18,
+              "end": 19
+            },
+            {
+              "label": "Protocol size: 4",
+              "field": "arp.proto.size",
+              "value": "4",
+              "start": 19,
+              "end": 20
+            },
+            {
+              "label": "Opcode: request (1)",
+              "field": "arp.opcode",
+              "value": "1",
+              "start": 20,
+              "end": 22
+            },
+            {
+              "label": "Sender MAC address: 02:00:00:00:00:01",
+              "field": "arp.src.hw_mac",
+              "value": "02:00:00:00:00:01",
+              "start": 22,
+              "end": 28
+            },
+            {
+              "label": "Sender IP address: 192.0.2.1",
+              "field": "arp.src.proto_ipv4",
+              "value": "192.0.2.1",
+              "start": 28,
+              "end": 32
+            },
+            {
+              "label": "Target MAC address: 00:00:00:00:00:00",
+              "field": "arp.dst.hw_mac",
+              "value": "00:00:00:00:00:00",
+              "start": 32,
+              "end": 38
+            },
+            {
+              "label": "Target IP address: 192.0.2.10",
+              "field": "arp.dst.proto_ipv4",
+              "value": "192.0.2.10",
+              "start": 38,
+              "end": 42
+            }
+          ]
+        }
+      ],
+      "truncated": false
+    },
+    "timestamp": "2026-11-30T12:00:00Z"
+  },
+  {
+    "type": "packet",
+    "data": {
+      "dest_ip": "192.0.2.1",
+      "direction": "rx",
+      "dst_mac": "02:00:00:00:00:01",
+      "protocol": "ARP",
+      "raw_data": "02000000000102000000000a0806000108000604000202000000000ac000020a020000000001c0000201000000000000000000000000000000000000",
+      "size": 60,
+      "source_ip": "192.0.2.10",
+      "src_mac": "02:00:00:00:00:0a",
+      "summary": "192.0.2.10 is at 02:00:00:00:00:0a",
+      "timestamp": "2026-11-30T12:00:00.250Z",
+      "tree": [
+        {
+          "label": "Ethernet II, Src: 02:00:00:00:00:0a, Dst: 02:00:00:00:00:01",
+          "field": "eth",
+          "start": 0,
+          "end": 14,
+          "children": [
+            {
+              "label": "Destination: 02:00:00:00:00:01",
+              "field": "eth.dst",
+              "value": "02:00:00:00:00:01",
+              "start": 0,
+              "end": 6
+            },
+            {
+              "label": "Source: 02:00:00:00:00:0a",
+              "field": "eth.src",
+              "value": "02:00:00:00:00:0a",
+              "start": 6,
+              "end": 12
+            },
+            {
+              "label": "Type: ARP (0x0806)",
+              "field": "eth.type",
+              "value": "0x0806",
+              "start": 12,
+              "end": 14
+            }
+          ]
+        },
+        {
+          "label": "Address Resolution Protocol (reply)",
+          "field": "arp",
+          "start": 14,
+          "end": 42,
+          "children": [
+            {
+              "label": "Hardware type: Ethernet (1)",
+              "field": "arp.hw.type",
+              "value": "1",
+              "start": 14,
+              "end": 16
+            },
+            {
+              "label": "Protocol type: IPv4 (0x0800)",
+              "field": "arp.proto.type",
+              "value": "0x0800",
+              "start": 16,
+              "end": 18
+            },
+            {
+              "label": "Hardware size: 6",
+              "field": "arp.hw.size",
+              "value": "6",
+              "start": 18,
+              "end": 19
+            },
+            {
+              "label": "Protocol size: 4",
+              "field": "arp.proto.size",
+              "value": "4",
+              "start": 19,
+              "end": 20
+            },
+            {
+              "label": "Opcode: reply (2)",
+              "field": "arp.opcode",
+              "value": "2",
+              "start": 20,
+              "end": 22
+            },
+            {
+              "label": "Sender MAC address: 02:00:00:00:00:0a",
+              "field": "arp.src.hw_mac",
+              "value": "02:00:00:00:00:0a",
+              "start": 22,
+              "end": 28
+            },
+            {
+              "label": "Sender IP address: 192.0.2.10",
+              "field": "arp.src.proto_ipv4",
+              "value": "192.0.2.10",
+              "start": 28,
+              "end": 32
+            },
+            {
+              "label": "Target MAC address: 02:00:00:00:00:01",
+              "field": "arp.dst.hw_mac",
+              "value": "02:00:00:00:00:01",
+              "start": 32,
+              "end": 38
+            },
+            {
+              "label": "Target IP address: 192.0.2.1",
+              "field": "arp.dst.proto_ipv4",
+              "value": "192.0.2.1",
+              "start": 38,
+              "end": 42
+            }
+          ]
+        }
+      ],
+      "truncated": false
+    },
+    "timestamp": "2026-11-30T12:00:00.25Z"
+  },
+  {
+    "type": "packet",
+    "data": {
+      "dest_ip": "192.0.2.10",
+      "direction": "rx",
+      "dst_mac": "02:00:00:00:00:0a",
+      "protocol": "ICMP",
+      "raw_data": "02000000000a02000000000108004500003c000000004001f6b5c0000201c000020a08006884000100016e6961632d70696e672d6461746121216e6961632d70696e672d646174612121",
+      "size": 74,
+      "source_ip": "192.0.2.1",
+      "src_mac": "02:00:00:00:00:01",
+      "summary": "Echo (ping) request  id=0x0001, seq=1/256, ttl=64",
+      "timestamp": "2026-11-30T12:00:00.500Z",
+      "tree": [
+        {
+          "label": "Ethernet II, Src: 02:00:00:00:00:01, Dst: 02:00:00:00:00:0a",
+          "field": "eth",
+          "start": 0,
+          "end": 14,
+          "children": [
+            {
+              "label": "Destination: 02:00:00:00:00:0a",
+              "field": "eth.dst",
+              "value": "02:00:00:00:00:0a",
+              "start": 0,
+              "end": 6
+            },
+            {
+              "label": "Source: 02:00:00:00:00:01",
+              "field": "eth.src",
+              "value": "02:00:00:00:00:01",
+              "start": 6,
+              "end": 12
+            },
+            {
+              "label": "Type: IPv4 (0x0800)",
+              "field": "eth.type",
+              "value": "0x0800",
+              "start": 12,
+              "end": 14
+            }
+          ]
+        },
+        {
+          "label": "Internet Protocol Version 4, Src: 192.0.2.1, Dst: 192.0.2.10",
+          "field": "ip",
+          "start": 14,
+          "end": 34,
+          "children": [
+            {
+              "label": "0100 .... = Version: 4",
+              "field": "ip.version",
+              "value": "4",
+              "start": 14,
+              "end": 15
+            },
+            {
+              "label": ".... 0101 = Header Length: 20 bytes (5)",
+              "field": "ip.hdr_len",
+              "value": "20",
+              "start": 14,
+              "end": 15
+            },
+            {
+              "label": "Differentiated Services Field: 0x00",
+              "field": "ip.dsfield",
+              "value": "0x00",
+              "start": 15,
+              "end": 16
+            },
+            {
+              "label": "Total Length: 60",
+              "field": "ip.len",
+              "value": "60",
+              "start": 16,
+              "end": 18
+            },
+            {
+              "label": "Identification: 0x0000 (0)",
+              "field": "ip.id",
+              "value": "0",
+              "start": 18,
+              "end": 20
+            },
+            {
+              "label": "000. .... = Flags: 0x0",
+              "field": "ip.flags",
+              "value": "0x0",
+              "start": 20,
+              "end": 21
+            },
+            {
+              "label": "...0 0000 0000 0000 = Fragment Offset: 0",
+              "field": "ip.frag_offset",
+              "value": "0",
+              "start": 20,
+              "end": 22
+            },
+            {
+              "label": "Time to Live: 64",
+              "field": "ip.ttl",
+              "value": "64",
+              "start": 22,
+              "end": 23
+            },
+            {
+              "label": "Protocol: ICMP (1)",
+              "field": "ip.proto",
+              "value": "1",
+              "start": 23,
+              "end": 24
+            },
+            {
+              "label": "Header Checksum: 0xf6b5",
+              "field": "ip.checksum",
+              "value": "0xf6b5",
+              "start": 24,
+              "end": 26
+            },
+            {
+              "label": "Source Address: 192.0.2.1",
+              "field": "ip.src",
+              "value": "192.0.2.1",
+              "start": 26,
+              "end": 30
+            },
+            {
+              "label": "Destination Address: 192.0.2.10",
+              "field": "ip.dst",
+              "value": "192.0.2.10",
+              "start": 30,
+              "end": 34
+            }
+          ]
+        },
+        {
+          "label": "Internet Control Message Protocol",
+          "field": "icmp",
+          "start": 34,
+          "end": 74,
+          "children": [
+            {
+              "label": "Type: Echo (ping) request (8)",
+              "field": "icmp.type",
+              "value": "8",
+              "start": 34,
+              "end": 35
+            },
+            {
+              "label": "Code: 0",
+              "field": "icmp.code",
+              "value": "0",
+              "start": 35,
+              "end": 36
+            },
+            {
+              "label": "Checksum: 0x6884",
+              "field": "icmp.checksum",
+              "value": "0x6884",
+              "start": 36,
+              "end": 38
+            },
+            {
+              "label": "Identifier (BE): 1 (0x0001)",
+              "field": "icmp.ident",
+              "value": "1",
+              "start": 38,
+              "end": 40
+            },
+            {
+              "label": "Sequence Number (BE): 1 (0x0001)",
+              "field": "icmp.seq",
+              "value": "1",
+              "start": 40,
+              "end": 42
+            },
+            {
+              "label": "Data (32 bytes)",
+              "field": "data",
+              "start": 42,
+              "end": 74
+            }
+          ]
+        }
+      ],
+      "truncated": false
+    },
+    "timestamp": "2026-11-30T12:00:00.5Z"
+  },
+  {
+    "type": "packet",
+    "data": {
+      "dest_ip": "192.0.2.1",
+      "direction": "rx",
+      "dst_mac": "02:00:00:00:00:01",
+      "protocol": "ICMP",
+      "raw_data": "02000000000102000000000a08004500003c000000004001f6b5c000020ac000020100007084000100016e6961632d70696e672d6461746121216e6961632d70696e672d646174612121",
+      "size": 74,
+      "source_ip": "192.0.2.10",
+      "src_mac": "02:00:00:00:00:0a",
+      "summary": "Echo (ping) reply    id=0x0001, seq=1/256, ttl=64",
+      "timestamp": "2026-11-30T12:00:00.750Z",
+      "tree": [
+        {
+          "label": "Ethernet II, Src: 02:00:00:00:00:0a, Dst: 02:00:00:00:00:01",
+          "field": "eth",
+          "start": 0,
+          "end": 14,
+          "children": [
+            {
+              "label": "Destination: 02:00:00:00:00:01",
+              "field": "eth.dst",
+              "value": "02:00:00:00:00:01",
+              "start": 0,
+              "end": 6
+            },
+            {
+              "label": "Source: 02:00:00:00:00:0a",
+              "field": "eth.src",
+              "value": "02:00:00:00:00:0a",
+              "start": 6,
+              "end": 12
+            },
+            {
+              "label": "Type: IPv4 (0x0800)",
+              "field": "eth.type",
+              "value": "0x0800",
+              "start": 12,
+              "end": 14
+            }
+          ]
+        },
+        {
+          "label": "Internet Protocol Version 4, Src: 192.0.2.10, Dst: 192.0.2.1",
+          "field": "ip",
+          "start": 14,
+          "end": 34,
+          "children": [
+            {
+              "label": "0100 .... = Version: 4",
+              "field": "ip.version",
+              "value": "4",
+              "start": 14,
+              "end": 15
+            },
+            {
+              "label": ".... 0101 = Header Length: 20 bytes (5)",
+              "field": "ip.hdr_len",
+              "value": "20",
+              "start": 14,
+              "end": 15
+            },
+            {
+              "label": "Differentiated Services Field: 0x00",
+              "field": "ip.dsfield",
+              "value": "0x00",
+              "start": 15,
+              "end": 16
+            },
+            {
+              "label": "Total Length: 60",
+              "field": "ip.len",
+              "value": "60",
+              "start": 16,
+              "end": 18
+            },
+            {
+              "label": "Identification: 0x0000 (0)",
+              "field": "ip.id",
+              "value": "0",
+              "start": 18,
+              "end": 20
+            },
+            {
+              "label": "000. .... = Flags: 0x0",
+              "field": "ip.flags",
+              "value": "0x0",
+              "start": 20,
+              "end": 21
+            },
+            {
+              "label": "...0 0000 0000 0000 = Fragment Offset: 0",
+              "field": "ip.frag_offset",
+              "value": "0",
+              "start": 20,
+              "end": 22
+            },
+            {
+              "label": "Time to Live: 64",
+              "field": "ip.ttl",
+              "value": "64",
+              "start": 22,
+              "end": 23
+            },
+            {
+              "label": "Protocol: ICMP (1)",
+              "field": "ip.proto",
+              "value": "1",
+              "start": 23,
+              "end": 24
+            },
+            {
+              "label": "Header Checksum: 0xf6b5",
+              "field": "ip.checksum",
+              "value": "0xf6b5",
+              "start": 24,
+              "end": 26
+            },
+            {
+              "label": "Source Address: 192.0.2.10",
+              "field": "ip.src",
+              "value": "192.0.2.10",
+              "start": 26,
+              "end": 30
+            },
+            {
+              "label": "Destination Address: 192.0.2.1",
+              "field": "ip.dst",
+              "value": "192.0.2.1",
+              "start": 30,
+              "end": 34
+            }
+          ]
+        },
+        {
+          "label": "Internet Control Message Protocol",
+          "field": "icmp",
+          "start": 34,
+          "end": 74,
+          "children": [
+            {
+              "label": "Type: Echo (ping) reply (0)",
+              "field": "icmp.type",
+              "value": "0",
+              "start": 34,
+              "end": 35
+            },
+            {
+              "label": "Code: 0",
+              "field": "icmp.code",
+              "value": "0",
+              "start": 35,
+              "end": 36
+            },
+            {
+              "label": "Checksum: 0x7084",
+              "field": "icmp.checksum",
+              "value": "0x7084",
+              "start": 36,
+              "end": 38
+            },
+            {
+              "label": "Identifier (BE): 1 (0x0001)",
+              "field": "icmp.ident",
+              "value": "1",
+              "start": 38,
+              "end": 40
+            },
+            {
+              "label": "Sequence Number (BE): 1 (0x0001)",
+              "field": "icmp.seq",
+              "value": "1",
+              "start": 40,
+              "end": 42
+            },
+            {
+              "label": "Data (32 bytes)",
+              "field": "data",
+              "start": 42,
+              "end": 74
+            }
+          ]
+        }
+      ],
+      "truncated": false
+    },
+    "timestamp": "2026-11-30T12:00:00.75Z"
+  },
+  {
+    "type": "packet",
+    "data": {
+      "dest_ip": "192.0.2.10",
+      "dest_port": 161,
+      "direction": "rx",
+      "dst_mac": "02:00:00:00:00:0a",
+      "protocol": "SNMP",
+      "raw_data": "02000000000a020000000001080045000045000000004011f69cc0000201c000020ac35000a100311be3302702010104067075626c6963a01a020204d2020100020100300e300c06082b060102010101000500",
+      "size": 83,
+      "source_ip": "192.0.2.1",
+      "source_port": 50000,
+      "src_mac": "02:00:00:00:00:01",
+      "summary": "get-request 1.3.6.1.2.1.1.1.0",
+      "timestamp": "2026-11-30T12:00:01.000Z",
+      "tree": [
+        {
+          "label": "Ethernet II, Src: 02:00:00:00:00:01, Dst: 02:00:00:00:00:0a",
+          "field": "eth",
+          "start": 0,
+          "end": 14,
+          "children": [
+            {
+              "label": "Destination: 02:00:00:00:00:0a",
+              "field": "eth.dst",
+              "value": "02:00:00:00:00:0a",
+              "start": 0,
+              "end": 6
+            },
+            {
+              "label": "Source: 02:00:00:00:00:01",
+              "field": "eth.src",
+              "value": "02:00:00:00:00:01",
+              "start": 6,
+              "end": 12
+            },
+            {
+              "label": "Type: IPv4 (0x0800)",
+              "field": "eth.type",
+              "value": "0x0800",
+              "start": 12,
+              "end": 14
+            }
+          ]
+        },
+        {
+          "label": "Internet Protocol Version 4, Src: 192.0.2.1, Dst: 192.0.2.10",
+          "field": "ip",
+          "start": 14,
+          "end": 34,
+          "children": [
+            {
+              "label": "0100 .... = Version: 4",
+              "field": "ip.version",
+              "value": "4",
+              "start": 14,
+              "end": 15
+            },
+            {
+              "label": ".... 0101 = Header Length: 20 bytes (5)",
+              "field": "ip.hdr_len",
+              "value": "20",
+              "start": 14,
+              "end": 15
+            },
+            {
+              "label": "Differentiated Services Field: 0x00",
+              "field": "ip.dsfield",
+              "value": "0x00",
+              "start": 15,
+              "end": 16
+            },
+            {
+              "label": "Total Length: 69",
+              "field": "ip.len",
+              "value": "69",
+              "start": 16,
+              "end": 18
+            },
+            {
+              "label": "Identification: 0x0000 (0)",
+              "field": "ip.id",
+              "value": "0",
+              "start": 18,
+              "end": 20
+            },
+            {
+              "label": "000. .... = Flags: 0x0",
+              "field": "ip.flags",
+              "value": "0x0",
+              "start": 20,
+              "end": 21
+            },
+            {
+              "label": "...0 0000 0000 0000 = Fragment Offset: 0",
+              "field": "ip.frag_offset",
+              "value": "0",
+              "start": 20,
+              "end": 22
+            },
+            {
+              "label": "Time to Live: 64",
+              "field": "ip.ttl",
+              "value": "64",
+              "start": 22,
+              "end": 23
+            },
+            {
+              "label": "Protocol: UDP (17)",
+              "field": "ip.proto",
+              "value": "17",
+              "start": 23,
+              "end": 24
+            },
+            {
+              "label": "Header Checksum: 0xf69c",
+              "field": "ip.checksum",
+              "value": "0xf69c",
+              "start": 24,
+              "end": 26
+            },
+            {
+              "label": "Source Address: 192.0.2.1",
+              "field": "ip.src",
+              "value": "192.0.2.1",
+              "start": 26,
+              "end": 30
+            },
+            {
+              "label": "Destination Address: 192.0.2.10",
+              "field": "ip.dst",
+              "value": "192.0.2.10",
+              "start": 30,
+              "end": 34
+            }
+          ]
+        },
+        {
+          "label": "User Datagram Protocol, Src Port: 50000, Dst Port: 161",
+          "field": "udp",
+          "start": 34,
+          "end": 42,
+          "children": [
+            {
+              "label": "Source Port: 50000",
+              "field": "udp.srcport",
+              "value": "50000",
+              "start": 34,
+              "end": 36
+            },
+            {
+              "label": "Destination Port: 161",
+              "field": "udp.dstport",
+              "value": "161",
+              "start": 36,
+              "end": 38
+            },
+            {
+              "label": "Length: 49",
+              "field": "udp.length",
+              "value": "49",
+              "start": 38,
+              "end": 40
+            },
+            {
+              "label": "Checksum: 0x1be3",
+              "field": "udp.checksum",
+              "value": "0x1be3",
+              "start": 40,
+              "end": 42
+            }
+          ]
+        },
+        {
+          "label": "Simple Network Management Protocol",
+          "field": "snmp",
+          "start": 42,
+          "end": 83,
+          "children": [
+            {
+              "label": "version: v2c (1)",
+              "field": "snmp.version",
+              "value": "1",
+              "start": 46,
+              "end": 47
+            },
+            {
+              "label": "community: public",
+              "field": "snmp.community",
+              "value": "public",
+              "start": 49,
+              "end": 55
+            },
+            {
+              "label": "data: get-request (0)",
+              "field": "snmp.data",
+              "value": "0",
+              "start": 55,
+              "end": 83,
+              "children": [
+                {
+                  "label": "get-request",
+                  "start": 55,
+                  "end": 83,
+                  "children": [
+                    {
+                      "label": "request-id: 1234",
+                      "field": "snmp.request_id",
+                      "value": "1234",
+                      "start": 59,
+                      "end": 61
+                    },
+                    {
+                      "label": "error-status: noError (0)",
+                      "field": "snmp.error_status",
+                      "value": "0",
+                      "start": 63,
+                      "end": 64
+                    },
+                    {
+                      "label": "error-index: 0",
+                      "field": "snmp.error_index",
+                      "value": "0",
+                      "start": 66,
+                      "end": 67
+                    },
+                    {
+                      "label": "variable-bindings: 1 items",
+                      "start": 67,
+                      "end": 83,
+                      "children": [
+                        {
+                          "label": "1.3.6.1.2.1.1.1.0: Value (Null)",
+                          "start": 69,
+                          "end": 83,
+                          "children": [
+                            {
+                              "label": "Object Name: 1.3.6.1.2.1.1.1.0 (iso.3.6.1.2.1.1.1.0)",
+                              "field": "snmp.name",
+                              "value": "1.3.6.1.2.1.1.1.0",
+                              "start": 73,
+                              "end": 81
+                            },
+                            {
+                              "label": "Value (Null)",
+                              "field": "snmp.value.null",
+                              "start": 83,
+                              "end": 83
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "truncated": false
+    },
+    "timestamp": "2026-11-30T12:00:01Z"
+  },
+  {
+    "type": "packet",
+    "data": {
+      "dest_ip": "192.0.2.1",
+      "dest_port": 50000,
+      "direction": "rx",
+      "dst_mac": "02:00:00:00:00:01",
+      "protocol": "SNMP",
+      "raw_data": "02000000000102000000000a08004500005a000000004011f687c000020ac000020100a1c3500046c7d6303c02010104067075626c6963a22f020204d20201000201003023302106082b0601020101010004154e4941432073696d756c6174656420726f75746572",
+      "size": 104,
+      "source_ip": "192.0.2.10",
+      "source_port": 161,
+      "src_mac": "02:00:00:00:00:0a",
+      "summary": "get-response 1.3.6.1.2.1.1.1.0",
+      "timestamp": "2026-11-30T12:00:01.250Z",
+      "tree": [
+        {
+          "label": "Ethernet II, Src: 02:00:00:00:00:0a, Dst: 02:00:00:00:00:01",
+          "field": "eth",
+          "start": 0,
+          "end": 14,
+          "children": [
+            {
+              "label": "Destination: 02:00:00:00:00:01",
+              "field": "eth.dst",
+              "value": "02:00:00:00:00:01",
+              "start": 0,
+              "end": 6
+            },
+            {
+              "label": "Source: 02:00:00:00:00:0a",
+              "field": "eth.src",
+              "value": "02:00:00:00:00:0a",
+              "start": 6,
+              "end": 12
+            },
+            {
+              "label": "Type: IPv4 (0x0800)",
+              "field": "eth.type",
+              "value": "0x0800",
+              "start": 12,
+              "end": 14
+            }
+          ]
+        },
+        {
+          "label": "Internet Protocol Version 4, Src: 192.0.2.10, Dst: 192.0.2.1",
+          "field": "ip",
+          "start": 14,
+          "end": 34,
+          "children": [
+            {
+              "label": "0100 .... = Version: 4",
+              "field": "ip.version",
+              "value": "4",
+              "start": 14,
+              "end": 15
+            },
+            {
+              "label": ".... 0101 = Header Length: 20 bytes (5)",
+              "field": "ip.hdr_len",
+              "value": "20",
+              "start": 14,
+              "end": 15
+            },
+            {
+              "label": "Differentiated Services Field: 0x00",
+              "field": "ip.dsfield",
+              "value": "0x00",
+              "start": 15,
+              "end": 16
+            },
+            {
+              "label": "Total Length: 90",
+              "field": "ip.len",
+              "value": "90",
+              "start": 16,
+              "end": 18
+            },
+            {
+              "label": "Identification: 0x0000 (0)",
+              "field": "ip.id",
+              "value": "0",
+              "start": 18,
+              "end": 20
+            },
+            {
+              "label": "000. .... = Flags: 0x0",
+              "field": "ip.flags",
+              "value": "0x0",
+              "start": 20,
+              "end": 21
+            },
+            {
+              "label": "...0 0000 0000 0000 = Fragment Offset: 0",
+              "field": "ip.frag_offset",
+              "value": "0",
+              "start": 20,
+              "end": 22
+            },
+            {
+              "label": "Time to Live: 64",
+              "field": "ip.ttl",
+              "value": "64",
+              "start": 22,
+              "end": 23
+            },
+            {
+              "label": "Protocol: UDP (17)",
+              "field": "ip.proto",
+              "value": "17",
+              "start": 23,
+              "end": 24
+            },
+            {
+              "label": "Header Checksum: 0xf687",
+              "field": "ip.checksum",
+              "value": "0xf687",
+              "start": 24,
+              "end": 26
+            },
+            {
+              "label": "Source Address: 192.0.2.10",
+              "field": "ip.src",
+              "value": "192.0.2.10",
+              "start": 26,
+              "end": 30
+            },
+            {
+              "label": "Destination Address: 192.0.2.1",
+              "field": "ip.dst",
+              "value": "192.0.2.1",
+              "start": 30,
+              "end": 34
+            }
+          ]
+        },
+        {
+          "label": "User Datagram Protocol, Src Port: 161, Dst Port: 50000",
+          "field": "udp",
+          "start": 34,
+          "end": 42,
+          "children": [
+            {
+              "label": "Source Port: 161",
+              "field": "udp.srcport",
+              "value": "161",
+              "start": 34,
+              "end": 36
+            },
+            {
+              "label": "Destination Port: 50000",
+              "field": "udp.dstport",
+              "value": "50000",
+              "start": 36,
+              "end": 38
+            },
+            {
+              "label": "Length: 70",
+              "field": "udp.length",
+              "value": "70",
+              "start": 38,
+              "end": 40
+            },
+            {
+              "label": "Checksum: 0xc7d6",
+              "field": "udp.checksum",
+              "value": "0xc7d6",
+              "start": 40,
+              "end": 42
+            }
+          ]
+        },
+        {
+          "label": "Simple Network Management Protocol",
+          "field": "snmp",
+          "start": 42,
+          "end": 104,
+          "children": [
+            {
+              "label": "version: v2c (1)",
+              "field": "snmp.version",
+              "value": "1",
+              "start": 46,
+              "end": 47
+            },
+            {
+              "label": "community: public",
+              "field": "snmp.community",
+              "value": "public",
+              "start": 49,
+              "end": 55
+            },
+            {
+              "label": "data: get-response (2)",
+              "field": "snmp.data",
+              "value": "2",
+              "start": 55,
+              "end": 104,
+              "children": [
+                {
+                  "label": "get-response",
+                  "start": 55,
+                  "end": 104,
+                  "children": [
+                    {
+                      "label": "request-id: 1234",
+                      "field": "snmp.request_id",
+                      "value": "1234",
+                      "start": 59,
+                      "end": 61
+                    },
+                    {
+                      "label": "error-status: noError (0)",
+                      "field": "snmp.error_status",
+                      "value": "0",
+                      "start": 63,
+                      "end": 64
+                    },
+                    {
+                      "label": "error-index: 0",
+                      "field": "snmp.error_index",
+                      "value": "0",
+                      "start": 66,
+                      "end": 67
+                    },
+                    {
+                      "label": "variable-bindings: 1 items",
+                      "start": 67,
+                      "end": 104,
+                      "children": [
+                        {
+                          "label": "1.3.6.1.2.1.1.1.0: NIAC simulated router",
+                          "start": 69,
+                          "end": 104,
+                          "children": [
+                            {
+                              "label": "Object Name: 1.3.6.1.2.1.1.1.0 (iso.3.6.1.2.1.1.1.0)",
+                              "field": "snmp.name",
+                              "value": "1.3.6.1.2.1.1.1.0",
+                              "start": 73,
+                              "end": 81
+                            },
+                            {
+                              "label": "Value (OctetString): \"NIAC simulated router\"",
+                              "field": "snmp.value.octets",
+                              "value": "NIAC simulated router",
+                              "start": 83,
+                              "end": 104
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "truncated": false
+    },
+    "timestamp": "2026-11-30T12:00:01.25Z"
+  },
+  {
+    "type": "packet",
+    "data": {
+      "direction": "rx",
+      "dst_mac": "01:80:c2:00:00:0e",
+      "protocol": "LLDP",
+      "raw_data": "0180c200000e02000000000288cc0207040200000000020406054769302f31060200780a0d73696d2d7377697463682d30310c154e4941432073696d756c61746564207377697463680000",
+      "size": 75,
+      "src_mac": "02:00:00:00:00:02",
+      "summary": "MA/02:00:00:00:00:02 IN/Gi0/1 120 SysN=sim-switch-01 SysD=NIAC simulated switch ",
+      "timestamp": "2026-11-30T12:00:01.500Z",
+      "tree": [
+        {
+          "label": "Ethernet II, Src: 02:00:00:00:00:02, Dst: 01:80:c2:00:00:0e",
+          "field": "eth",
+          "start": 0,
+          "end": 14,
+          "children": [
+            {
+              "label": "Destination: 01:80:c2:00:00:0e",
+              "field": "eth.dst",
+              "value": "01:80:c2:00:00:0e",
+              "start": 0,
+              "end": 6
+            },
+            {
+              "label": "Source: 02:00:00:00:00:02",
+              "field": "eth.src",
+              "value": "02:00:00:00:00:02",
+              "start": 6,
+              "end": 12
+            },
+            {
+              "label": "Type: 802.1 Link Layer Discovery Protocol (LLDP) (0x88cc)",
+              "field": "eth.type",
+              "value": "0x88cc",
+              "start": 12,
+              "end": 14
+            }
+          ]
+        },
+        {
+          "label": "Link Layer Discovery Protocol",
+          "field": "lldp",
+          "start": 14,
+          "end": 75,
+          "children": [
+            {
+              "label": "Chassis Subtype = MAC address, Id: 02:00:00:00:00:02",
+              "start": 14,
+              "end": 23,
+              "children": [
+                {
+                  "label": "0000 001. .... .... = TLV Type: Chassis Id (1)",
+                  "field": "lldp.tlv.type",
+                  "value": "1",
+                  "start": 14,
+                  "end": 16
+                },
+                {
+                  "label": ".... ...0 0000 0111 = TLV Length: 7",
+                  "field": "lldp.tlv.len",
+                  "value": "7",
+                  "start": 14,
+                  "end": 16
+                },
+                {
+                  "label": "Chassis Id Subtype: MAC address (4)",
+                  "field": "lldp.chassis.subtype",
+                  "value": "4",
+                  "start": 16,
+                  "end": 17
+                },
+                {
+                  "label": "Chassis Id: 02:00:00:00:00:02",
+                  "field": "lldp.chassis.id.mac",
+                  "value": "02:00:00:00:00:02",
+                  "start": 17,
+                  "end": 23
+                }
+              ]
+            },
+            {
+              "label": "Port Subtype = Interface name, Id: Gi0/1",
+              "start": 23,
+              "end": 31,
+              "children": [
+                {
+                  "label": "0000 010. .... .... = TLV Type: Port Id (2)",
+                  "field": "lldp.tlv.type",
+                  "value": "2",
+                  "start": 23,
+                  "end": 25
+                },
+                {
+                  "label": ".... ...0 0000 0110 = TLV Length: 6",
+                  "field": "lldp.tlv.len",
+                  "value": "6",
+                  "start": 23,
+                  "end": 25
+                },
+                {
+                  "label": "Port Id Subtype: Interface name (5)",
+                  "field": "lldp.port.subtype",
+                  "value": "5",
+                  "start": 25,
+                  "end": 26
+                },
+                {
+                  "label": "Port Id: Gi0/1",
+                  "field": "lldp.port.id",
+                  "value": "Gi0/1",
+                  "start": 26,
+                  "end": 31
+                }
+              ]
+            },
+            {
+              "label": "Time To Live = 120 sec",
+              "start": 31,
+              "end": 35,
+              "children": [
+                {
+                  "label": "0000 011. .... .... = TLV Type: Time to Live (3)",
+                  "field": "lldp.tlv.type",
+                  "value": "3",
+                  "start": 31,
+                  "end": 33
+                },
+                {
+                  "label": ".... ...0 0000 0010 = TLV Length: 2",
+                  "field": "lldp.tlv.len",
+                  "value": "2",
+                  "start": 31,
+                  "end": 33
+                },
+                {
+                  "label": "Seconds: 120",
+                  "field": "lldp.time_to_live",
+                  "value": "120",
+                  "start": 33,
+                  "end": 35
+                }
+              ]
+            },
+            {
+              "label": "System Name = sim-switch-01",
+              "start": 35,
+              "end": 50,
+              "children": [
+                {
+                  "label": "0000 101. .... .... = TLV Type: System Name (5)",
+                  "field": "lldp.tlv.type",
+                  "value": "5",
+                  "start": 35,
+                  "end": 37
+                },
+                {
+                  "label": ".... ...0 0000 1101 = TLV Length: 13",
+                  "field": "lldp.tlv.len",
+                  "value": "13",
+                  "start": 35,
+                  "end": 37
+                },
+                {
+                  "label": "System Name: sim-switch-01",
+                  "field": "lldp.tlv.system.name",
+                  "value": "sim-switch-01",
+                  "start": 37,
+                  "end": 50
+                }
+              ]
+            },
+            {
+              "label": "System Description = NIAC simulated switch",
+              "start": 50,
+              "end": 73,
+              "children": [
+                {
+                  "label": "0000 110. .... .... = TLV Type: System Description (6)",
+                  "field": "lldp.tlv.type",
+                  "value": "6",
+                  "start": 50,
+                  "end": 52
+                },
+                {
+                  "label": ".... ...0 0001 0101 = TLV Length: 21",
+                  "field": "lldp.tlv.len",
+                  "value": "21",
+                  "start": 50,
+                  "end": 52
+                },
+                {
+                  "label": "System Description: NIAC simulated switch",
+                  "field": "lldp.tlv.system.desc",
+                  "value": "NIAC simulated switch",
+                  "start": 52,
+                  "end": 73
+                }
+              ]
+            },
+            {
+              "label": "End of LLDPDU",
+              "start": 73,
+              "end": 75,
+              "children": [
+                {
+                  "label": "0000 000. .... .... = TLV Type: End of LLDPDU (0)",
+                  "field": "lldp.tlv.type",
+                  "value": "0",
+                  "start": 73,
+                  "end": 75
+                },
+                {
+                  "label": ".... ...0 0000 0000 = TLV Length: 0",
+                  "field": "lldp.tlv.len",
+                  "value": "0",
+                  "start": 73,
+                  "end": 75
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "truncated": false
+    },
+    "timestamp": "2026-11-30T12:00:01.5Z"
+  },
+  {
+    "type": "packet",
+    "data": {
+      "direction": "rx",
+      "dst_mac": "01:00:0c:cc:cc:cc",
+      "protocol": "CDP",
+      "raw_data": "01000ccccccc02000000000a003baaaa0300000c200002b4a21b0001001173696d2d726f757465722d3031000300164769676162697445746865726e6574302f31000600084e494143",
+      "size": 73,
+      "src_mac": "02:00:00:00:00:0a",
+      "summary": "Device ID: sim-router-01  Port ID: GigabitEthernet0/1  ",
+      "timestamp": "2026-11-30T12:00:01.750Z",
+      "tree": [
+        {
+          "label": "IEEE 802.3 Ethernet",
+          "field": "eth",
+          "start": 0,
+          "end": 14,
+          "children": [
+            {
+              "label": "Destination: 01:00:0c:cc:cc:cc",
+              "field": "eth.dst",
+              "value": "01:00:0c:cc:cc:cc",
+              "start": 0,
+              "end": 6
+            },
+            {
+              "label": "Source: 02:00:00:00:00:0a",
+              "field": "eth.src",
+              "value": "02:00:00:00:00:0a",
+              "start": 6,
+              "end": 12
+            },
+            {
+              "label": "Length: 59",
+              "field": "eth.len",
+              "value": "59",
+              "start": 12,
+              "end": 14
+            }
+          ]
+        },
+        {
+          "label": "Logical-Link Control",
+          "field": "llc",
+          "start": 14,
+          "end": 22,
+          "children": [
+            {
+              "label": "DSAP: SNAP (0xaa)",
+              "field": "llc.dsap",
+              "value": "0xaa",
+              "start": 14,
+              "end": 15
+            },
+            {
+              "label": "SSAP: SNAP (0xaa)",
+              "field": "llc.ssap",
+              "value": "0xaa",
+              "start": 15,
+              "end": 16
+            },
+            {
+              "label": "Control field: U, func=UI (0x03)",
+              "field": "llc.control",
+              "value": "0x03",
+              "start": 16,
+              "end": 17
+            },
+            {
+              "label": "Organization Code: 0x00000c",
+              "field": "llc.oui",
+              "value": "0x00000c",
+              "start": 17,
+              "end": 20
+            },
+            {
+              "label": "PID: CDP (0x2000)",
+              "field": "llc.cisco_pid",
+              "value": "0x2000",
+              "start": 20,
+              "end": 22
+            }
+          ]
+        },
+        {
+          "label": "Cisco Discovery Protocol",
+          "field": "cdp",
+          "start": 22,
+          "end": 73,
+          "children": [
+            {
+              "label": "Version: 2",
+              "field": "cdp.version",
+              "value": "2",
+              "start": 22,
+              "end": 23
+            },
+            {
+              "label": "TTL: 180 seconds",
+              "field": "cdp.ttl",
+              "value": "180",
+              "start": 23,
+              "end": 24
+            },
+            {
+              "label": "Checksum: 0xa21b",
+              "field": "cdp.checksum",
+              "value": "0xa21b",
+              "start": 24,
+              "end": 26
+            },
+            {
+              "label": "Device ID: sim-router-01",
+              "start": 26,
+              "end": 43,
+              "children": [
+                {
+                  "label": "Type: Device ID (0x0001)",
+                  "field": "cdp.tlv.type",
+                  "value": "0x0001",
+                  "start": 26,
+                  "end": 28
+                },
+                {
+                  "label": "Length: 17",
+                  "field": "cdp.tlv.len",
+                  "value": "17",
+                  "start": 28,
+                  "end": 30
+                },
+                {
+                  "label": "Device ID: sim-router-01",
+                  "field": "cdp.deviceid",
+                  "value": "sim-router-01",
+                  "start": 30,
+                  "end": 43
+                }
+              ]
+            },
+            {
+              "label": "Port ID: GigabitEthernet0/1",
+              "start": 43,
+              "end": 65,
+              "children": [
+                {
+                  "label": "Type: Port ID (0x0003)",
+                  "field": "cdp.tlv.type",
+                  "value": "0x0003",
+                  "start": 43,
+                  "end": 45
+                },
+                {
+                  "label": "Length: 22",
+                  "field": "cdp.tlv.len",
+                  "value": "22",
+                  "start": 45,
+                  "end": 47
+                },
+                {
+                  "label": "Sent through Interface: GigabitEthernet0/1",
+                  "field": "cdp.portid",
+                  "value": "GigabitEthernet0/1",
+                  "start": 47,
+                  "end": 65
+                }
+              ]
+            },
+            {
+              "label": "Platform: NIAC",
+              "start": 65,
+              "end": 73,
+              "children": [
+                {
+                  "label": "Type: Platform (0x0006)",
+                  "field": "cdp.tlv.type",
+                  "value": "0x0006",
+                  "start": 65,
+                  "end": 67
+                },
+                {
+                  "label": "Length: 8",
+                  "field": "cdp.tlv.len",
+                  "value": "8",
+                  "start": 67,
+                  "end": 69
+                },
+                {
+                  "label": "Platform: NIAC",
+                  "field": "cdp.platform",
+                  "value": "NIAC",
+                  "start": 69,
+                  "end": 73
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "truncated": false
+    },
+    "timestamp": "2026-11-30T12:00:01.75Z"
+  },
+  {
+    "type": "packet",
+    "data": {
+      "dest_ip": "192.0.2.10",
+      "dest_port": 80,
+      "direction": "rx",
+      "dst_mac": "02:00:00:00:00:0a",
+      "protocol": "TCP",
+      "raw_data": "02000000000a020000000001810000c8080045000028000000004006f6c4c0000201c000020ac3510050000003e8000000005002faf0695c00000000",
+      "size": 60,
+      "source_ip": "192.0.2.1",
+      "source_port": 50001,
+      "src_mac": "02:00:00:00:00:01",
+      "summary": "50001 → 80 [SYN] Seq=1000 Win=64240 Len=0",
+      "timestamp": "2026-11-30T12:00:02.000Z",
+      "tree": [
+        {
+          "label": "Ethernet II, Src: 02:00:00:00:00:01, Dst: 02:00:00:00:00:0a",
+          "field": "eth",
+          "start": 0,
+          "end": 14,
+          "children": [
+            {
+              "label": "Destination: 02:00:00:00:00:0a",
+              "field": "eth.dst",
+              "value": "02:00:00:00:00:0a",
+              "start": 0,
+              "end": 6
+            },
+            {
+              "label": "Source: 02:00:00:00:00:01",
+              "field": "eth.src",
+              "value": "02:00:00:00:00:01",
+              "start": 6,
+              "end": 12
+            },
+            {
+              "label": "Type: 802.1Q Virtual LAN (0x8100)",
+              "field": "eth.type",
+              "value": "0x8100",
+              "start": 12,
+              "end": 14
+            }
+          ]
+        },
+        {
+          "label": "802.1Q Virtual LAN, PRI: 0, DEI: 0, ID: 200",
+          "field": "vlan",
+          "start": 14,
+          "end": 18,
+          "children": [
+            {
+              "label": "000. .... .... .... = Priority: Best Effort (default) (0)",
+              "field": "vlan.priority",
+              "value": "0",
+              "start": 14,
+              "end": 16
+            },
+            {
+              "label": "...0 .... .... .... = DEI: Ineligible",
+              "field": "vlan.dei",
+              "value": "0",
+              "start": 14,
+              "end": 16
+            },
+            {
+              "label": ".... 0000 1100 1000 = ID: 200",
+              "field": "vlan.id",
+              "value": "200",
+              "start": 14,
+              "end": 16
+            },
+            {
+              "label": "Type: IPv4 (0x0800)",
+              "field": "vlan.etype",
+              "value": "0x0800",
+              "start": 16,
+              "end": 18
+            }
+          ]
+        },
+        {
+          "label": "Internet Protocol Version 4, Src: 192.0.2.1, Dst: 192.0.2.10",
+          "field": "ip",
+          "start": 18,
+          "end": 38,
+          "children": [
+            {
+              "label": "0100 .... = Version: 4",
+              "field": "ip.version",
+              "value": "4",
+              "start": 18,
+              "end": 19
+            },
+            {
+              "label": ".... 0101 = Header Length: 20 bytes (5)",
+              "field": "ip.hdr_len",
+              "value": "20",
+              "start": 18,
+              "end": 19
+            },
+            {
+              "label": "Differentiated Services Field: 0x00",
+              "field": "ip.dsfield",
+              "value": "0x00",
+              "start": 19,
+              "end": 20
+            },
+            {
+              "label": "Total Length: 40",
+              "field": "ip.len",
+              "value": "40",
+              "start": 20,
+              "end": 22
+            },
+            {
+              "label": "Identification: 0x0000 (0)",
+              "field": "ip.id",
+              "value": "0",
+              "start": 22,
+              "end": 24
+            },
+            {
+              "label": "000. .... = Flags: 0x0",
+              "field": "ip.flags",
+              "value": "0x0",
+              "start": 24,
+              "end": 25
+            },
+            {
+              "label": "...0 0000 0000 0000 = Fragment Offset: 0",
+              "field": "ip.frag_offset",
+              "value": "0",
+              "start": 24,
+              "end": 26
+            },
+            {
+              "label": "Time to Live: 64",
+              "field": "ip.ttl",
+              "value": "64",
+              "start": 26,
+              "end": 27
+            },
+            {
+              "label": "Protocol: TCP (6)",
+              "field": "ip.proto",
+              "value": "6",
+              "start": 27,
+              "end": 28
+            },
+            {
+              "label": "Header Checksum: 0xf6c4",
+              "field": "ip.checksum",
+              "value": "0xf6c4",
+              "start": 28,
+              "end": 30
+            },
+            {
+              "label": "Source Address: 192.0.2.1",
+              "field": "ip.src",
+              "value": "192.0.2.1",
+              "start": 30,
+              "end": 34
+            },
+            {
+              "label": "Destination Address: 192.0.2.10",
+              "field": "ip.dst",
+              "value": "192.0.2.10",
+              "start": 34,
+              "end": 38
+            }
+          ]
+        },
+        {
+          "label": "Transmission Control Protocol, Src Port: 50001, Dst Port: 80, Seq: 1000, Len: 0",
+          "field": "tcp",
+          "start": 38,
+          "end": 58,
+          "children": [
+            {
+              "label": "Source Port: 50001",
+              "field": "tcp.srcport",
+              "value": "50001",
+              "start": 38,
+              "end": 40
+            },
+            {
+              "label": "Destination Port: 80",
+              "field": "tcp.dstport",
+              "value": "80",
+              "start": 40,
+              "end": 42
+            },
+            {
+              "label": "TCP Segment Len: 0",
+              "field": "tcp.len",
+              "value": "0",
+              "start": 58,
+              "end": 58
+            },
+            {
+              "label": "Sequence Number (raw): 1000",
+              "field": "tcp.seq_raw",
+              "value": "1000",
+              "start": 42,
+              "end": 46
+            },
+            {
+              "label": "Acknowledgment number (raw): 0",
+              "field": "tcp.ack_raw",
+              "value": "0",
+              "start": 46,
+              "end": 50
+            },
+            {
+              "label": "0101 .... = Header Length: 20 bytes (5)",
+              "field": "tcp.hdr_len",
+              "value": "20",
+              "start": 50,
+              "end": 51
+            },
+            {
+              "label": "Flags: 0x002 (SYN)",
+              "field": "tcp.flags",
+              "value": "0x002",
+              "start": 50,
+              "end": 52,
+              "children": [
+                {
+                  "label": ".... ..0. .... = Urgent: Not set",
+                  "field": "tcp.flags.urg",
+                  "value": "0",
+                  "start": 51,
+                  "end": 52
+                },
+                {
+                  "label": ".... ...0 .... = Acknowledgment: Not set",
+                  "field": "tcp.flags.ack",
+                  "value": "0",
+                  "start": 51,
+                  "end": 52
+                },
+                {
+                  "label": ".... .... 0... = Push: Not set",
+                  "field": "tcp.flags.push",
+                  "value": "0",
+                  "start": 51,
+                  "end": 52
+                },
+                {
+                  "label": ".... .... .0.. = Reset: Not set",
+                  "field": "tcp.flags.reset",
+                  "value": "0",
+                  "start": 51,
+                  "end": 52
+                },
+                {
+                  "label": ".... .... ..1. = Syn: Set",
+                  "field": "tcp.flags.syn",
+                  "value": "1",
+                  "start": 51,
+                  "end": 52
+                },
+                {
+                  "label": ".... .... ...0 = Fin: Not set",
+                  "field": "tcp.flags.fin",
+                  "value": "0",
+                  "start": 51,
+                  "end": 52
+                }
+              ]
+            },
+            {
+              "label": "Window: 64240",
+              "field": "tcp.window_size_value",
+              "value": "64240",
+              "start": 52,
+              "end": 54
+            },
+            {
+              "label": "Checksum: 0x695c",
+              "field": "tcp.checksum",
+              "value": "0x695c",
+              "start": 54,
+              "end": 56
+            },
+            {
+              "label": "Urgent Pointer: 0",
+              "field": "tcp.urgent_pointer",
+              "value": "0",
+              "start": 56,
+              "end": 58
+            }
+          ]
+        }
+      ],
+      "truncated": false,
+      "vlan_tag": 200
+    },
+    "timestamp": "2026-11-30T12:00:02Z"
+  },
+  {
+    "type": "packet",
+    "data": {
+      "dest_ip": "192.0.2.53",
+      "dest_port": 53,
+      "direction": "rx",
+      "dst_mac": "02:00:00:00:00:0a",
+      "protocol": "DNS",
+      "raw_data": "02000000000a020000000001080045000039000000004011f67dc0000201c0000235c35200350025d643123401000001000000000000076578616d706c6503636f6d0000010001",
+      "size": 71,
+      "source_ip": "192.0.2.1",
+      "source_port": 50002,
+      "src_mac": "02:00:00:00:00:01",
+      "summary": "Standard query 0x1234 A example.com",
+      "timestamp": "2026-11-30T12:00:02.250Z",
+      "tree": [
+        {
+          "label": "Ethernet II, Src: 02:00:00:00:00:01, Dst: 02:00:00:00:00:0a",
+          "field": "eth",
+          "start": 0,
+          "end": 14,
+          "children": [
+            {
+              "label": "Destination: 02:00:00:00:00:0a",
+              "field": "eth.dst",
+              "value": "02:00:00:00:00:0a",
+              "start": 0,
+              "end": 6
+            },
+            {
+              "label": "Source: 02:00:00:00:00:01",
+              "field": "eth.src",
+              "value": "02:00:00:00:00:01",
+              "start": 6,
+              "end": 12
+            },
+            {
+              "label": "Type: IPv4 (0x0800)",
+              "field": "eth.type",
+              "value": "0x0800",
+              "start": 12,
+              "end": 14
+            }
+          ]
+        },
+        {
+          "label": "Internet Protocol Version 4, Src: 192.0.2.1, Dst: 192.0.2.53",
+          "field": "ip",
+          "start": 14,
+          "end": 34,
+          "children": [
+            {
+              "label": "0100 .... = Version: 4",
+              "field": "ip.version",
+              "value": "4",
+              "start": 14,
+              "end": 15
+            },
+            {
+              "label": ".... 0101 = Header Length: 20 bytes (5)",
+              "field": "ip.hdr_len",
+              "value": "20",
+              "start": 14,
+              "end": 15
+            },
+            {
+              "label": "Differentiated Services Field: 0x00",
+              "field": "ip.dsfield",
+              "value": "0x00",
+              "start": 15,
+              "end": 16
+            },
+            {
+              "label": "Total Length: 57",
+              "field": "ip.len",
+              "value": "57",
+              "start": 16,
+              "end": 18
+            },
+            {
+              "label": "Identification: 0x0000 (0)",
+              "field": "ip.id",
+              "value": "0",
+              "start": 18,
+              "end": 20
+            },
+            {
+              "label": "000. .... = Flags: 0x0",
+              "field": "ip.flags",
+              "value": "0x0",
+              "start": 20,
+              "end": 21
+            },
+            {
+              "label": "...0 0000 0000 0000 = Fragment Offset: 0",
+              "field": "ip.frag_offset",
+              "value": "0",
+              "start": 20,
+              "end": 22
+            },
+            {
+              "label": "Time to Live: 64",
+              "field": "ip.ttl",
+              "value": "64",
+              "start": 22,
+              "end": 23
+            },
+            {
+              "label": "Protocol: UDP (17)",
+              "field": "ip.proto",
+              "value": "17",
+              "start": 23,
+              "end": 24
+            },
+            {
+              "label": "Header Checksum: 0xf67d",
+              "field": "ip.checksum",
+              "value": "0xf67d",
+              "start": 24,
+              "end": 26
+            },
+            {
+              "label": "Source Address: 192.0.2.1",
+              "field": "ip.src",
+              "value": "192.0.2.1",
+              "start": 26,
+              "end": 30
+            },
+            {
+              "label": "Destination Address: 192.0.2.53",
+              "field": "ip.dst",
+              "value": "192.0.2.53",
+              "start": 30,
+              "end": 34
+            }
+          ]
+        },
+        {
+          "label": "User Datagram Protocol, Src Port: 50002, Dst Port: 53",
+          "field": "udp",
+          "start": 34,
+          "end": 42,
+          "children": [
+            {
+              "label": "Source Port: 50002",
+              "field": "udp.srcport",
+              "value": "50002",
+              "start": 34,
+              "end": 36
+            },
+            {
+              "label": "Destination Port: 53",
+              "field": "udp.dstport",
+              "value": "53",
+              "start": 36,
+              "end": 38
+            },
+            {
+              "label": "Length: 37",
+              "field": "udp.length",
+              "value": "37",
+              "start": 38,
+              "end": 40
+            },
+            {
+              "label": "Checksum: 0xd643",
+              "field": "udp.checksum",
+              "value": "0xd643",
+              "start": 40,
+              "end": 42
+            }
+          ]
+        },
+        {
+          "label": "Domain Name System (query)",
+          "field": "dns",
+          "start": 42,
+          "end": 71,
+          "children": [
+            {
+              "label": "Transaction ID: 0x1234",
+              "field": "dns.id",
+              "value": "0x1234",
+              "start": 42,
+              "end": 44
+            },
+            {
+              "label": "Flags: 0x0100 Standard query",
+              "field": "dns.flags",
+              "value": "0x0100",
+              "start": 44,
+              "end": 46
+            },
+            {
+              "label": "Questions: 1",
+              "field": "dns.count.queries",
+              "value": "1",
+              "start": 46,
+              "end": 48
+            },
+            {
+              "label": "Answer RRs: 0",
+              "field": "dns.count.answers",
+              "value": "0",
+              "start": 48,
+              "end": 50
+            },
+            {
+              "label": "Authority RRs: 0",
+              "field": "dns.count.auth_rr",
+              "value": "0",
+              "start": 50,
+              "end": 52
+            },
+            {
+              "label": "Additional RRs: 0",
+              "field": "dns.count.add_rr",
+              "value": "0",
+              "start": 52,
+              "end": 54
+            },
+            {
+              "label": "Queries",
+              "start": 54,
+              "end": 71,
+              "children": [
+                {
+                  "label": "example.com: type A, class IN",
+                  "start": 54,
+                  "end": 71,
+                  "children": [
+                    {
+                      "label": "Name: example.com",
+                      "field": "dns.qry.name",
+                      "value": "example.com",
+                      "start": 54,
+                      "end": 67
+                    },
+                    {
+                      "label": "Type: A (1)",
+                      "field": "dns.qry.type",
+                      "value": "1",
+                      "start": 67,
+                      "end": 69
+                    },
+                    {
+                      "label": "Class: IN (0x0001)",
+                      "field": "dns.qry.class",
+                      "value": "1",
+                      "start": 69,
+                      "end": 71
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "truncated": false
+    },
+    "timestamp": "2026-11-30T12:00:02.25Z"
+  },
+  {
+    "type": "packet",
+    "data": {
+      "dest_ip": "2001:db8::a",
+      "dest_port": 40000,
+      "direction": "rx",
+      "dst_mac": "02:00:00:00:00:0a",
+      "protocol": "UDP",
+      "raw_data": "02000000000a02000000000186dd600000000010114020010db800000000000000000000000120010db800000000000000000000000ac3539c4000101dae6e69616336212121",
+      "size": 70,
+      "source_ip": "2001:db8::1",
+      "source_port": 50003,
+      "src_mac": "02:00:00:00:00:01",
+      "summary": "50003 → 40000 Len=8",
+      "timestamp": "2026-11-30T12:00:02.500Z",
+      "tree": [
+        {
+          "label": "Ethernet II, Src: 02:00:00:00:00:01, Dst: 02:00:00:00:00:0a",
+          "field": "eth",
+          "start": 0,
+          "end": 14,
+          "children": [
+            {
+              "label": "Destination: 02:00:00:00:00:0a",
+              "field": "eth.dst",
+              "value": "02:00:00:00:00:0a",
+              "start": 0,
+              "end": 6
+            },
+            {
+              "label": "Source: 02:00:00:00:00:01",
+              "field": "eth.src",
+              "value": "02:00:00:00:00:01",
+              "start": 6,
+              "end": 12
+            },
+            {
+              "label": "Type: IPv6 (0x86dd)",
+              "field": "eth.type",
+              "value": "0x86dd",
+              "start": 12,
+              "end": 14
+            }
+          ]
+        },
+        {
+          "label": "Internet Protocol Version 6, Src: 2001:db8::1, Dst: 2001:db8::a",
+          "field": "ipv6",
+          "start": 14,
+          "end": 54,
+          "children": [
+            {
+              "label": "0110 .... = Version: 6",
+              "field": "ipv6.version",
+              "value": "6",
+              "start": 14,
+              "end": 15
+            },
+            {
+              "label": ".... 0000 0000 .... .... .... .... .... = Traffic Class: 0x00",
+              "field": "ipv6.tclass",
+              "value": "0x00",
+              "start": 14,
+              "end": 18
+            },
+            {
+              "label": ".... 0000 0000 0000 0000 0000 = Flow Label: 0x00000",
+              "field": "ipv6.flow",
+              "value": "0x00000",
+              "start": 15,
+              "end": 18
+            },
+            {
+              "label": "Payload Length: 16",
+              "field": "ipv6.plen",
+              "value": "16",
+              "start": 18,
+              "end": 20
+            },
+            {
+              "label": "Next Header: UDP (17)",
+              "field": "ipv6.nxt",
+              "value": "17",
+              "start": 20,
+              "end": 21
+            },
+            {
+              "label": "Hop Limit: 64",
+              "field": "ipv6.hlim",
+              "value": "64",
+              "start": 21,
+              "end": 22
+            },
+            {
+              "label": "Source Address: 2001:db8::1",
+              "field": "ipv6.src",
+              "value": "2001:db8::1",
+              "start": 22,
+              "end": 38
+            },
+            {
+              "label": "Destination Address: 2001:db8::a",
+              "field": "ipv6.dst",
+              "value": "2001:db8::a",
+              "start": 38,
+              "end": 54
+            }
+          ]
+        },
+        {
+          "label": "User Datagram Protocol, Src Port: 50003, Dst Port: 40000",
+          "field": "udp",
+          "start": 54,
+          "end": 62,
+          "children": [
+            {
+              "label": "Source Port: 50003",
+              "field": "udp.srcport",
+              "value": "50003",
+              "start": 54,
+              "end": 56
+            },
+            {
+              "label": "Destination Port: 40000",
+              "field": "udp.dstport",
+              "value": "40000",
+              "start": 56,
+              "end": 58
+            },
+            {
+              "label": "Length: 16",
+              "field": "udp.length",
+              "value": "16",
+              "start": 58,
+              "end": 60
+            },
+            {
+              "label": "Checksum: 0x1dae",
+              "field": "udp.checksum",
+              "value": "0x1dae",
+              "start": 60,
+              "end": 62
+            }
+          ]
+        },
+        {
+          "label": "Data (8 bytes)",
+          "field": "data",
+          "start": 62,
+          "end": 70
+        }
+      ],
+      "truncated": false
+    },
+    "timestamp": "2026-11-30T12:00:02.5Z"
+  },
+  {
+    "type": "packet",
+    "data": {
+      "direction": "rx",
+      "dst_mac": "01:80:c2:00:00:00",
+      "protocol": "STP",
+      "raw_data": "0180c200000002000000000200264242030000000000800002000000000200000000800002000000000280010000140002000f000000000000000000",
+      "size": 60,
+      "src_mac": "02:00:00:00:00:02",
+      "summary": "Conf. Root = 32768/0/02:00:00:00:00:02  Cost = 0  Port = 0x8001",
+      "timestamp": "2026-11-30T12:00:02.750Z",
+      "tree": [
+        {
+          "label": "IEEE 802.3 Ethernet",
+          "field": "eth",
+          "start": 0,
+          "end": 14,
+          "children": [
+            {
+              "label": "Destination: 01:80:c2:00:00:00",
+              "field": "eth.dst",
+              "value": "01:80:c2:00:00:00",
+              "start": 0,
+              "end": 6
+            },
+            {
+              "label": "Source: 02:00:00:00:00:02",
+              "field": "eth.src",
+              "value": "02:00:00:00:00:02",
+              "start": 6,
+              "end": 12
+            },
+            {
+              "label": "Length: 38",
+              "field": "eth.len",
+              "value": "38",
+              "start": 12,
+              "end": 14
+            }
+          ]
+        },
+        {
+          "label": "Logical-Link Control",
+          "field": "llc",
+          "start": 14,
+          "end": 17,
+          "children": [
+            {
+              "label": "DSAP: Spanning Tree BPDU (0x42)",
+              "field": "llc.dsap",
+              "value": "0x42",
+              "start": 14,
+              "end": 15
+            },
+            {
+              "label": "SSAP: Spanning Tree BPDU (0x42)",
+              "field": "llc.ssap",
+              "value": "0x42",
+              "start": 15,
+              "end": 16
+            },
+            {
+              "label": "Control field: U, func=UI (0x03)",
+              "field": "llc.control",
+              "value": "0x03",
+              "start": 16,
+              "end": 17
+            }
+          ]
+        },
+        {
+          "label": "Spanning Tree Protocol",
+          "field": "stp",
+          "start": 17,
+          "end": 52,
+          "children": [
+            {
+              "label": "Protocol Identifier: Spanning Tree Protocol (0x0000)",
+              "field": "stp.protocol",
+              "value": "0x0000",
+              "start": 17,
+              "end": 19
+            },
+            {
+              "label": "Protocol Version Identifier: Spanning Tree (0)",
+              "field": "stp.version",
+              "value": "0",
+              "start": 19,
+              "end": 20
+            },
+            {
+              "label": "BPDU Type: Configuration (0x00)",
+              "field": "stp.type",
+              "value": "0x00",
+              "start": 20,
+              "end": 21
+            },
+            {
+              "label": "BPDU flags: 0x00",
+              "field": "stp.flags",
+              "value": "0x00",
+              "start": 21,
+              "end": 22
+            },
+            {
+              "label": "Root Identifier: 32768 / 0 / 02:00:00:00:00:02",
+              "field": "stp.root.hw",
+              "value": "02:00:00:00:00:02",
+              "start": 24,
+              "end": 30
+            },
+            {
+              "label": "Root Path Cost: 0",
+              "field": "stp.root.cost",
+              "value": "0",
+              "start": 30,
+              "end": 34
+            },
+            {
+              "label": "Bridge Identifier: 32768 / 0 / 02:00:00:00:00:02",
+              "field": "stp.bridge.hw",
+              "value": "02:00:00:00:00:02",
+              "start": 36,
+              "end": 42
+            },
+            {
+              "label": "Port identifier: 0x8001",
+              "field": "stp.port",
+              "value": "0x8001",
+              "start": 42,
+              "end": 44
+            },
+            {
+              "label": "Message Age: 0",
+              "field": "stp.msg_age",
+              "value": "0",
+              "start": 44,
+              "end": 46
+            },
+            {
+              "label": "Max Age: 20",
+              "field": "stp.max_age",
+              "value": "20",
+              "start": 46,
+              "end": 48
+            },
+            {
+              "label": "Hello Time: 2",
+              "field": "stp.hello",
+              "value": "2",
+              "start": 48,
+              "end": 50
+            },
+            {
+              "label": "Forward Delay: 15",
+              "field": "stp.forward",
+              "value": "15",
+              "start": 50,
+              "end": 52
+            }
+          ]
+        }
+      ],
+      "truncated": false
+    },
+    "timestamp": "2026-11-30T12:00:02.75Z"
+  }
+]

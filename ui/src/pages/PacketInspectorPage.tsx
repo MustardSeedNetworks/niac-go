@@ -1,95 +1,34 @@
-import {
-  Download,
-  FileBox,
-  FileDown,
-  Palette,
-  Pause,
-  Play,
-  Radio,
-  Share2,
-  Trash2,
-  Wifi,
-  WifiOff,
-} from 'lucide-react';
-import { useCallback, useMemo, useState } from 'react';
+import { ArrowDownToLine, FileBox, FileDown, Pause, Play, Radio, Trash2 } from 'lucide-react';
+import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useSearchParams } from 'react-router';
 import { stopStandaloneCapture } from '../api/client';
-import type { StandaloneCaptureStatus } from '../api/types';
 import { BpfFilterBar } from '../components/BpfFilterBar';
-import { ColoringRulesPanel } from '../components/ColoringRulesPanel';
-import { FilterBar } from '../components/FilterBar';
-import { HexDumpViewer } from '../components/HexDumpViewer';
-import { PacketDetails } from '../components/PacketDetails';
-import { type Packet, PacketList } from '../components/PacketList';
-import { StreamView } from '../components/StreamView';
+import { CaptureWorkspace } from '../components/capture/CaptureWorkspace';
 import { iconSizes } from '../constants/sizes';
 import { useAppContext } from '../contexts/AppContext';
-import { useColoringRules } from '../hooks/useColoringRules';
-import { useDisplayFilter } from '../hooks/useDisplayFilter';
 import { isPacketStreamEvent, usePacketStream } from '../hooks/useEventSource';
 import { useCaptureResource } from '../hooks/usePageResources';
 import { useResourceError } from '../hooks/useResourceError';
 import { useToast } from '../hooks/useToast';
 import { Button } from '../shared/Button';
-import { Card } from '../shared/Card';
-import { CategoryChip } from '../shared/CategoryChip';
-import { Checkbox } from '../shared/Checkbox';
+import { CollapsibleSection } from '../shared/CollapsibleSection';
 import { ConfirmDialog } from '../shared/ConfirmDialog';
-import { StatusPill } from '../shared/StatusPill';
+import { cx } from '../shared/cx';
+import { EmptyState } from '../shared/EmptyState';
+import { Tooltip } from '../shared/Tooltip';
 import { ActionButton } from '../ui/ActionButton';
 import { useDialogLabels } from '../ui/dialogLabels';
-import { Inspector, InspectorPane, InspectorPanes, InspectorRecords } from '../ui/Inspector';
-import { SmallText } from '../ui/Typography';
-import { canFollowStream, getStreamFilter } from '../utils/conversations';
-import { buildProtocolLayers, computeHeaderBoundary } from '../utils/protocol-layers';
 import { PcapAnalyzerPage } from './PcapAnalyzerPage';
 import { packetFromStreamEvent } from './packets/packet-from-stream';
 import { StandaloneCaptureStarter } from './packets/StandaloneCaptureStarter';
-import { useCaptureExport, useFilteredJsonExport } from './packets/useCaptureExport';
+import { exportDissectionsJson, useCaptureExport } from './packets/useCaptureExport';
 import { MAX_PACKETS, usePacketBuffer } from './packets/usePacketBuffer';
 
 /**
- * Generate unique packet ID
- */
-function generatePacketId(): string {
-  return `${Date.now()}-${Math.random().toString(36).substring(2, 9)}`;
-}
-
-/**
- * Connection Status Indicator Component
- * SSE auto-reconnects, so we just show connected/connecting states
- */
-function ConnectionStatus({ connected }: { connected: boolean }) {
-  const { t } = useTranslation('pages');
-  if (connected) {
-    return (
-      <div className="flex items-center gap-compact">
-        <Wifi className={`${iconSizes.md} text-status-success`} />
-        <StatusPill tone="success" label={t('packets.inspector.connectedStatus')} />
-      </div>
-    );
-  }
-
-  // SSE auto-reconnects, so disconnected state is brief
-  return (
-    <div className="flex items-center gap-compact">
-      <WifiOff className={`${iconSizes.md} text-status-warning animate-pulse`} />
-      <StatusPill tone="warning" label={t('packets.inspector.connectingStatus')} />
-    </div>
-  );
-}
-
-/**
- * Packet Inspector Page
- *
- * Real-time packet hex dump viewer with:
- * - SSE streaming of live packets (auto-reconnects)
- * - Packet list with filtering
- * - Hex dump display with color-coded headers/payload
- * - Parsed packet details panel
- * - Auto-scroll toggle
- * - Protocol and search filtering
+ * Packets: the live capture of the running simulation (or a standalone
+ * sniff), laid out as Wireshark's main window, and the PCAP files tab for
+ * captures read from disk.
  */
 export function PacketInspectorPage() {
   const dialogLabels = useDialogLabels();
@@ -98,10 +37,6 @@ export function PacketInspectorPage() {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const view = searchParams.get('view') === 'files' ? 'files' : 'live';
-  // The page streams from /api/v1/stream/packets, which the daemon
-  // populates from either a running simulation OR a standalone capture
-  // session. Polling both lets us pick whichever is producing traffic
-  // and show its interface in the header.
   // Scoped to the scenario this browser picked in the header, not to whichever
   // one the daemon reports at the top level: switching scenario has to move
   // the stream, the export and the interface readout with it.
@@ -122,34 +57,15 @@ export function PacketInspectorPage() {
       ? captureStatus?.interface
       : undefined;
 
-  // Packet buffer state
-  const {
-    visible: packets,
-    retained,
-    paused: isPaused,
-    pending,
-    evicted,
-    appendPacket,
-    clearPackets,
-    togglePause: handlePauseToggle,
-  } = usePacketBuffer();
-  const [selectedPacket, setSelectedPacket] = useState<Packet | null>(null);
-  const [highlightRange, setHighlightRange] = useState<[number, number] | undefined>(undefined);
-
-  // Filter state - single expression-based filter
-  const [filterExpression, setFilterExpression] = useState('');
-
-  // UI state
+  const buffer = usePacketBuffer();
   const [autoScroll, setAutoScroll] = useState(true);
-  const [showColoringRules, setShowColoringRules] = useState(false);
-  const [showStreamView, setShowStreamView] = useState(false);
-  // Stopping the standalone capture ends the only source of live frames on
-  // this page and cannot be undone without restarting on the interface, so
-  // it asks first.
   const [showStopCaptureConfirm, setShowStopCaptureConfirm] = useState(false);
   const [stoppingCapture, setStoppingCapture] = useState(false);
   const { showError } = useToast();
 
+  // Stopping the standalone capture ends the only source of live frames on
+  // this page and cannot be undone without restarting on the interface, so
+  // it asks first.
   const handleStopCaptureConfirmed = useCallback(async () => {
     setStoppingCapture(true);
     try {
@@ -163,362 +79,187 @@ export function PacketInspectorPage() {
     }
   }, [refetchCapture, showError]);
 
-  // Coloring rules
-  const {
-    rules: coloringRules,
-    setRules: setColoringRules,
-    getRowStyle,
-    resetRules: resetColoringRules,
-  } = useColoringRules();
-
-  // Apply display filter
-  const { filteredPackets } = useDisplayFilter(packets, filterExpression);
-
   // Gated the same way the packet stream is: a session listed but no longer
   // running has no ring, and the export would 404 into a toast.
   const exportSessionId = simRunning ? (sessionId ?? undefined) : undefined;
   const handleExportPcap = useCaptureExport(exportSessionId);
-  const handleExport = useFilteredJsonExport(filteredPackets);
 
-  // SSE connection (auto-reconnects)
+  const { appendPacket } = buffer;
   const { connected, reconnect } = usePacketStream({
-    sessionId: simRunning ? (sessionId ?? undefined) : undefined,
+    // Kept open on the PCAP files tab too, so switching tabs loses no frames.
+    enabled: streamActive,
+    sessionId: exportSessionId,
     onMessage: useCallback(
       (data: unknown) => {
-        if (!isPacketStreamEvent(data)) return;
-
-        const incoming = data.data;
-
-        const packet = packetFromStreamEvent(incoming, data.timestamp, generatePacketId());
-
-        appendPacket(packet);
+        if (isPacketStreamEvent(data))
+          appendPacket(packetFromStreamEvent(data.data, data.timestamp));
       },
       [appendPacket],
     ),
   });
 
-  // Clear all packets
-  const handleClear = useCallback(() => {
-    clearPackets();
-    setSelectedPacket(null);
-    setHighlightRange(undefined);
-  }, [clearPackets]);
+  const tab = (id: 'live' | 'files', label: string, icon: React.ReactNode) => (
+    <button
+      type="button"
+      role="tab"
+      aria-selected={view === id}
+      onClick={() => setSearchParams(id === 'files' ? { view: 'files' } : {}, { replace: true })}
+      className={cx(
+        'flex items-center gap-1.5 rounded px-3 py-compact-md text-xs font-medium transition-colors',
+        view === id
+          ? 'bg-brand-primary/20 text-brand-primary-strong'
+          : 'text-text-muted hover:bg-surface-hover hover:text-text-primary',
+      )}
+    >
+      {icon}
+      {label}
+    </button>
+  );
 
-  // Select packet handler
-  const handleSelectPacket = useCallback((packet: Packet) => {
-    setSelectedPacket(packet);
-    setHighlightRange(undefined);
-  }, []);
+  const toolbar = (
+    <>
+      <Button
+        variant="primary"
+        size="sm"
+        onClick={buffer.togglePause}
+        icon={
+          buffer.paused ? <Play className={iconSizes.md} /> : <Pause className={iconSizes.md} />
+        }
+      >
+        {buffer.paused ? tCommon('buttons.resume') : tCommon('buttons.pause')}
+      </Button>
+      <Button
+        variant="ghost"
+        size="sm"
+        onClick={buffer.clearPackets}
+        icon={<Trash2 className={iconSizes.md} />}
+        disabled={buffer.retained.length === 0}
+      >
+        {tCommon('buttons.clear')}
+      </Button>
+      <Tooltip text={t('capture.toolbar.autoScroll')}>
+        <Button
+          variant="ghost"
+          size="sm"
+          iconOnly
+          icon={
+            <ArrowDownToLine className={cx(iconSizes.md, autoScroll && 'text-brand-primary')} />
+          }
+          aria-label={t('capture.toolbar.autoScroll')}
+          aria-pressed={autoScroll}
+          onClick={() => setAutoScroll(!autoScroll)}
+        />
+      </Tooltip>
+      <ActionButton
+        variant="ghost"
+        size="sm"
+        onClick={handleExportPcap}
+        icon={<FileDown className={iconSizes.md} />}
+        disabled={!exportSessionId}
+        title={t('packets.inspector.exportPcapButtonTitle')}
+      >
+        {t('capture.toolbar.savePcapng')}
+      </ActionButton>
+      {captureRunning && !simRunning && (
+        <ActionButton
+          action="stop"
+          variant="destructive"
+          size="sm"
+          onClick={() => setShowStopCaptureConfirm(true)}
+        >
+          {t('packets.inspector.stopCaptureButton')}
+        </ActionButton>
+      )}
+      {!connected && (
+        <Button variant="secondary" size="sm" onClick={reconnect}>
+          {t('packets.inspector.reconnectButton')}
+        </Button>
+      )}
+    </>
+  );
 
-  // Follow Stream - filter to conversation and show stream view
-  const handleFollowStream = useCallback(() => {
-    if (!selectedPacket) return;
-    const filter = getStreamFilter(selectedPacket);
-    if (filter) {
-      setFilterExpression(filter);
-      setShowStreamView(true);
-    }
-  }, [selectedPacket]);
-
-  // Can the selected packet be followed as a stream?
-  const followable = useMemo(() => canFollowStream(selectedPacket), [selectedPacket]);
-
-  // Header/payload byte boundary for the hex dump, derived from the
-  // selected packet's dissected protocol layers rather than a hardcoded
-  // Ethernet-only constant, so IP/TCP/UDP header bytes are colored
-  // correctly instead of bleeding into "Payload".
-  const hexHeaderLength = useMemo(() => {
-    if (!selectedPacket) {
-      return undefined;
-    }
-    const layers = buildProtocolLayers(selectedPacket.headers, {
-      byteRanges: selectedPacket.byteRanges,
-      timestamp: selectedPacket.timestamp,
-      protocol: selectedPacket.protocol,
-      sourceIp: selectedPacket.sourceIp,
-      destIp: selectedPacket.destIp,
-      sourcePort: selectedPacket.sourcePort,
-      destPort: selectedPacket.destPort,
-      size: selectedPacket.size,
-    });
-    return computeHeaderBoundary(layers);
-  }, [selectedPacket]);
-
-  // Stream packets for StreamView (all packets in current conversation)
-  const streamPackets = useMemo(() => {
-    if (!selectedPacket || !showStreamView) return [];
-    return filteredPackets;
-  }, [selectedPacket, showStreamView, filteredPackets]);
-
-  // Client endpoint for StreamView
-  const clientEndpoint = useMemo(() => {
-    if (!selectedPacket) return '';
-    return `${selectedPacket.sourceIp}:${selectedPacket.sourcePort ?? 0}`;
-  }, [selectedPacket]);
+  const status = (
+    <>
+      <span data-testid="capture-interface">
+        {captureRunning && !simRunning
+          ? t('capture.status.standalone', { iface: activeInterface ?? '—' })
+          : t('capture.status.live', { iface: activeInterface ?? '—' })}
+        {' · '}
+        {connected
+          ? t('packets.inspector.connectedStatus')
+          : t('packets.inspector.connectingStatus')}
+      </span>
+      {buffer.paused && (
+        <span
+          className="font-semibold text-status-warning-strong"
+          data-testid="packet-buffer-pending"
+        >
+          {t('capture.status.paused', { count: buffer.pending })}
+        </span>
+      )}
+      {buffer.evicted > 0 && (
+        <span data-testid="packet-buffer-evictions">
+          {t('packets.inspector.evictedCount', { count: buffer.evicted, limit: MAX_PACKETS })}
+        </span>
+      )}
+    </>
+  );
 
   return (
-    <div className="stack-xl">
-      {/* Live / PCAP Files tab control */}
+    <div className="stack-lg">
       <div
         className="inline-flex rounded-lg border border-surface-border bg-bg-base/40 p-0.5"
         role="tablist"
         aria-label={t('packets.inspector.viewTabsAriaLabel')}
       >
-        <button
-          type="button"
-          role="tab"
-          aria-selected={view === 'live'}
-          onClick={() => setSearchParams({}, { replace: true })}
-          className={`flex items-center gap-1.5 rounded px-3 py-compact-md text-xs font-medium transition-colors ${
-            view === 'live'
-              ? 'bg-brand-primary/20 text-brand-primary-strong'
-              : 'text-text-muted hover:bg-surface-hover hover:text-text-primary'
-          }`}
-        >
-          <Radio className="w-3.5 h-3.5" />
-          {t('packets.inspector.liveCaptureTab')}
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={view === 'files'}
-          onClick={() => setSearchParams({ view: 'files' }, { replace: true })}
-          className={`flex items-center gap-1.5 rounded px-3 py-compact-md text-xs font-medium transition-colors ${
-            view === 'files'
-              ? 'bg-brand-primary/20 text-brand-primary-strong'
-              : 'text-text-muted hover:bg-surface-hover hover:text-text-primary'
-          }`}
-        >
-          <FileBox className="w-3.5 h-3.5" />
-          {t('packets.inspector.pcapFilesTab')}
-        </button>
+        {tab('live', t('packets.inspector.liveCaptureTab'), <Radio className="h-3.5 w-3.5" />)}
+        {tab('files', t('packets.inspector.pcapFilesTab'), <FileBox className="h-3.5 w-3.5" />)}
       </div>
 
-      {/* PCAP Files tab — renders the standalone analyzer */}
       {view === 'files' && <PcapAnalyzerPage />}
 
       {view === 'live' && !streamActive && (
-        <StandaloneCaptureStarter
-          onStarted={() => {
-            refetchCapture();
-          }}
-          navigateToSim={() => navigate('/runtime')}
-        />
+        <>
+          <EmptyState
+            title={t('capture.empty.noSimulationTitle')}
+            hint={t('capture.empty.noSimulationHint')}
+            action={
+              <Button variant="secondary" size="sm" onClick={() => navigate('/runtime')}>
+                {t('capture.empty.openSimulation')}
+              </Button>
+            }
+          />
+          <StandaloneCaptureStarter
+            onStarted={refetchCapture}
+            navigateToSim={() => navigate('/runtime')}
+          />
+        </>
       )}
 
-      {/* Live capture content (everything below is the original page) */}
       {view === 'live' && streamActive && (
         <>
-          {/* Header with controls */}
-          <Card>
-            <div>
-              <div className="flex flex-col gap-comfortable sm:flex-row sm:items-center sm:justify-between">
-                {/* Title and connection status */}
-                <div className="flex items-center gap-comfortable">
-                  <SmallText className="text-text-muted">
-                    {t('packets.inspector.onInterfacePrefix')}{' '}
-                    <span className="font-mono text-text-primary">{activeInterface ?? '—'}</span>
-                  </SmallText>
-                  {captureRunning && !simRunning && (
-                    <CategoryChip label={t('packets.inspector.standaloneTag')} />
-                  )}
-                  <ConnectionStatus connected={connected} />
-                </div>
-
-                {/* Control buttons */}
-                <div className="flex flex-wrap items-center gap-compact">
-                  <Button
-                    variant="primary"
-                    size="sm"
-                    onClick={handlePauseToggle}
-                    icon={
-                      isPaused ? (
-                        <Play className={iconSizes.md} />
-                      ) : (
-                        <Pause className={iconSizes.md} />
-                      )
-                    }
-                  >
-                    {isPaused ? tCommon('buttons.resume') : tCommon('buttons.pause')}
-                  </Button>
-
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={handleClear}
-                    icon={<Trash2 className={iconSizes.md} />}
-                    disabled={retained.length === 0 && packets.length === 0}
-                  >
-                    {tCommon('buttons.clear')}
-                  </Button>
-
-                  {captureRunning && !simRunning && (
-                    <ActionButton
-                      action="stop"
-                      variant="destructive"
-                      size="sm"
-                      onClick={() => setShowStopCaptureConfirm(true)}
-                    >
-                      {t('packets.inspector.stopCaptureButton')}
-                    </ActionButton>
-                  )}
-
-                  <ActionButton
-                    variant="ghost"
-                    size="sm"
-                    onClick={handleExport}
-                    icon={<Download className={iconSizes.md} />}
-                    disabled={filteredPackets.length === 0}
-                    title={t('packets.inspector.exportButtonTitle')}
-                  >
-                    {t('packets.inspector.exportButton')}
-                  </ActionButton>
-
-                  <ActionButton
-                    variant="ghost"
-                    size="sm"
-                    onClick={handleExportPcap}
-                    icon={<FileDown className={iconSizes.md} />}
-                    disabled={!exportSessionId}
-                    title={t('packets.inspector.exportPcapButtonTitle')}
-                  >
-                    {t('packets.inspector.exportPcapButton')}
-                  </ActionButton>
-
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => setShowColoringRules(true)}
-                    icon={<Palette className={iconSizes.md} />}
-                  >
-                    {t('packets.inspector.colorsButton')}
-                  </Button>
-
-                  <ActionButton
-                    variant="ghost"
-                    size="sm"
-                    onClick={handleFollowStream}
-                    icon={<Share2 className={iconSizes.md} />}
-                    disabled={!followable}
-                    title={
-                      followable ? undefined : t('packets.inspector.followStreamDisabledTitle')
-                    }
-                  >
-                    {t('packets.inspector.followStreamTitle')}
-                  </ActionButton>
-
-                  {/* SSE auto-reconnects, but manual reconnect is available */}
-                  {!connected && (
-                    <Button variant="secondary" size="sm" onClick={reconnect}>
-                      {t('packets.inspector.reconnectButton')}
-                    </Button>
-                  )}
-                </div>
-              </div>
-
-              {/* Filter row */}
-              <div className="mt-content flex flex-col gap-default sm:flex-row sm:items-center">
-                <div className="flex-1">
-                  <FilterBar value={filterExpression} onChange={setFilterExpression} />
-                </div>
-
-                {/* Auto-scroll toggle */}
-                <Checkbox
-                  checked={autoScroll}
-                  onChange={setAutoScroll}
-                  label={t('packets.inspector.autoScrollLabel')}
-                />
-
-                {/* Packet count */}
-                <SmallText className="text-text-muted">
-                  {t('packets.inspector.packetsCountLabel', {
-                    shown: filteredPackets.length,
-                    total: packets.length,
-                  })}
-                </SmallText>
-                <SmallText className="text-text-muted" data-testid="packet-buffer-evictions">
-                  {t('packets.inspector.evictedCount', { count: evicted, limit: MAX_PACKETS })}
-                </SmallText>
-                {isPaused && pending > 0 && (
-                  <span data-testid="packet-buffer-pending">
-                    <StatusPill
-                      tone="warning"
-                      label={t('packets.inspector.pendingCount', { count: pending })}
-                    />
-                  </span>
-                )}
-              </div>
-            </div>
-          </Card>
-
-          {/* BPF Capture Filter */}
-          <Card>
-            <div>
-              <BpfFilterBar />
-            </div>
-          </Card>
-
-          <Inspector>
-            <InspectorRecords>
-              <Card className="h-full">
-                <div className="h-full flex flex-col">
-                  <div className="flex-between mb-heading">
-                    <SmallText className="text-text-muted uppercase tracking-wide font-semibold">
-                      {t('packets.inspector.packetListLabel')}
-                    </SmallText>
-                    {isPaused && (
-                      <StatusPill tone="warning" label={t('packets.inspector.pausedTag')} />
-                    )}
-                  </div>
-                  <div className="flex-1 min-h-0">
-                    <PacketList
-                      packets={filteredPackets}
-                      selectedPacketId={selectedPacket?.id ?? null}
-                      onSelectPacket={handleSelectPacket}
-                      autoScroll={autoScroll}
-                      getRowStyle={getRowStyle}
-                    />
-                  </div>
-                </div>
-              </Card>
-            </InspectorRecords>
-
-            <InspectorPanes>
-              <InspectorPane label={t('packets.inspector.hexDumpLabel')}>
-                <HexDumpViewer
-                  rawData={selectedPacket?.rawData ?? ''}
-                  headerLength={hexHeaderLength}
-                  highlightRange={highlightRange}
-                />
-              </InspectorPane>
-
-              <InspectorPane label={t('packets.inspector.packetDetailsLabel')} scroll>
-                <PacketDetails
-                  packet={selectedPacket}
-                  onFieldSelect={(start, end) => setHighlightRange([start, end])}
-                />
-              </InspectorPane>
-            </InspectorPanes>
-          </Inspector>
-
-          {/* Coloring Rules Panel */}
-          {showColoringRules && (
-            <ColoringRulesPanel
-              rules={coloringRules}
-              onRulesChange={setColoringRules}
-              onReset={resetColoringRules}
-              onClose={() => setShowColoringRules(false)}
-            />
-          )}
-
-          {/* Stream View */}
-          {showStreamView && selectedPacket && (
-            <StreamView
-              packets={streamPackets}
-              clientEndpoint={clientEndpoint}
-              onClose={() => setShowStreamView(false)}
-            />
-          )}
+          <CaptureWorkspace
+            packets={buffer.visible}
+            toolbar={toolbar}
+            status={status}
+            autoScroll={autoScroll}
+            exportDisplayed={exportDissectionsJson}
+            empty={
+              <EmptyState
+                title={
+                  buffer.paused
+                    ? t('capture.empty.pausedTitle')
+                    : t('capture.empty.waitingTitle', { iface: activeInterface ?? '—' })
+                }
+                hint={
+                  buffer.paused ? t('capture.empty.pausedHint') : t('capture.empty.waitingHint')
+                }
+              />
+            }
+          />
+          <CollapsibleSection title={t('capture.captureFilter')}>
+            <BpfFilterBar />
+          </CollapsibleSection>
         </>
       )}
 
@@ -536,7 +277,3 @@ export function PacketInspectorPage() {
     </div>
   );
 }
-
-// Keep the import live even if the type is only used implicitly via
-// the API client return types.
-export type { StandaloneCaptureStatus };

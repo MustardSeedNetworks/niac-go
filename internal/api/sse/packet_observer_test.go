@@ -90,3 +90,26 @@ func TestPacketToWirePreservesARealTimestamp(t *testing.T) {
 		t.Errorf("timestamp = %q, want %q", got, want)
 	}
 }
+
+// The observer runs on the stack's send and receive paths, so with nobody on
+// the packet stream it must not dissect or broadcast at all; once someone
+// watches, every frame is queued for them.
+func TestPacketObserverOnlyWorksWhileSomeoneWatches(t *testing.T) {
+	hub := NewHub(Config{MaxMsgPerSec: 1000})
+	// Accept broadcasts without draining them, so the queue shows what was sent.
+	hub.running.Store(true)
+	observer := NewPacketObserver(hub)
+	frame := &protocols.Packet{Buffer: []byte{0x00, 0x11, 0x22, 0x33}, Length: 4, VLAN: -1}
+
+	hub.registerClient(&Client{hub: hub, send: make(chan []byte, 1), stream: StreamLogs})
+	observer.OnPacket("tx", frame)
+	if queued := len(hub.broadcast); queued != 0 {
+		t.Fatalf("queued %d packet events with no packet-stream client, want 0", queued)
+	}
+
+	hub.registerClient(&Client{hub: hub, send: make(chan []byte, 1), stream: StreamPackets})
+	observer.OnPacket("rx", frame)
+	if queued := len(hub.broadcast); queued != 1 {
+		t.Fatalf("queued %d packet events for a watching client, want 1", queued)
+	}
+}

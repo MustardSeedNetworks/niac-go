@@ -17,31 +17,21 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import '../i18n';
-import type { PcapPacket } from '../api/types';
+import { goldenPacket } from '../test/capturePackets';
 import { ColoringRulesPanel } from './ColoringRulesPanel';
 import { MergePreviewModal } from './config/MergeControls';
 import { CloneDeviceModal } from './device-list/CloneDeviceModal';
 import { StreamView } from './StreamView';
 
-const packet: PcapPacket = {
-  id: '1',
-  number: 1,
-  timestamp: new Date().toISOString(),
-  protocol: 'TCP',
-  sourceIp: '10.0.0.1',
-  destIp: '10.0.0.2',
-  sourcePort: 1234,
-  destPort: 80,
-  length: 64,
-  info: 'packet',
-  rawData: '68656c6c6f',
-};
+const packet = goldenPacket('SNMP');
 
 /** [name the dialog announces, how to render it with this close handler] */
 const dialogs: Array<[string, (onClose: () => void) => React.ReactElement]> = [
   [
     'Follow Stream',
-    (onClose) => <StreamView packets={[packet]} clientEndpoint="10.0.0.1:1234" onClose={onClose} />,
+    (onClose) => (
+      <StreamView packets={[packet]} clientEndpoint="192.0.2.1:50000" onClose={onClose} />
+    ),
   ],
   [
     'Coloring Rules',

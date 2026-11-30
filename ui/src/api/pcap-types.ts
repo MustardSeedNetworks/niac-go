@@ -3,10 +3,9 @@
  * Types for packet capture analysis
  */
 
-import type { PacketByteRange } from '../utils/protocol-byte-ranges';
+import type { DissectionNode } from './packet-types';
 
 export interface PcapPacket {
-  byteRanges?: PacketByteRange[];
   id: string;
   number: number;
   timestamp: string;
@@ -18,7 +17,8 @@ export interface PcapPacket {
   length: number;
   info: string;
   rawData?: string;
-  headers?: Record<string, unknown>;
+  /** Absent once the analysis passed its tree budget; see treesTruncated. */
+  tree?: DissectionNode[];
 }
 
 export interface PcapAnalysisResult {
@@ -32,6 +32,11 @@ export interface PcapAnalysisResult {
    * disagree with no explanation.
    */
   truncated?: boolean;
+  /**
+   * The daemon stopped attaching dissection trees part-way through a large
+   * capture; later packets keep their columns but have no details or fields.
+   */
+  treesTruncated?: boolean;
   stats: PcapStats;
 }
 

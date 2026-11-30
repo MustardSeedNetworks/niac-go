@@ -24,7 +24,7 @@ const dirPermSecure fs.FileMode = 0o700
 const (
 	topNCount       = 10     // top N count for sources/destinations
 	idUniqueMask    = 0xFFFF // mask for ID uniqueness
-	maxRawDataBytes = 128    // max raw data bytes to include
+	maxRawDataBytes = 256    // bytes of each frame the hex pane shows, as the live stream sends
 
 	// maxRetainedPackets bounds the per-packet rows one analysis keeps.
 	//
@@ -34,6 +34,17 @@ const (
 	// only evicts *after* one analysis has already been built. Statistics still
 	// count every packet in the file -- only the rendered rows stop here.
 	maxRetainedPackets = 50000
+
+	// maxTreeBytes bounds the dissection trees one analysis retains. The
+	// browser evaluates display filters against each packet's tree, so trees
+	// ship with the rows in one JSON response. A tree is at most packetdecode's
+	// node budget (512 nodes, ~100 bytes each), so 50000 rows could hold
+	// gigabytes of them on a hostile capture, defeating maxRetainedPackets.
+	// A typical frame's tree is 3-5 KB; 32 MiB keeps trees on roughly the
+	// first 8000 ordinary packets, which a browser parses and filters without
+	// stalling. Past it rows keep protocol, info and raw bytes and
+	// TreesTruncated is set.
+	maxTreeBytes = 32 * 1024 * 1024
 )
 
 // Protocol operation constants.
@@ -162,6 +173,7 @@ func Analyze(data []byte, filename string) (*AnalysisResult, error) {
 
 	collector := newPacketCollector()
 	packetNum := 0
+	var treeBytes int64
 
 	packetSource := gopacket.NewPacketSource(handle, handle.LinkType())
 	for packet := range packetSource.Packets() {
@@ -170,6 +182,9 @@ func Analyze(data []byte, filename string) (*AnalysisResult, error) {
 		ts := packet.Metadata().Timestamp
 		pkt := parsePacket(packet, packetNum)
 		if len(result.Packets) < maxRetainedPackets {
+			if !chargeTree(&pkt, &treeBytes, maxTreeBytes) {
+				result.TreesTruncated = true
+			}
 			result.Packets = append(result.Packets, pkt)
 		} else {
 			result.Truncated = true
@@ -185,6 +200,21 @@ func Analyze(data []byte, filename string) (*AnalysisResult, error) {
 	return result, nil
 }
 
+// chargeTree counts pkt's tree against the analysis budget and drops the tree
+// when it would not fit, reporting whether the tree was kept. A packet without
+// a tree always fits.
+func chargeTree(pkt *Packet, used *int64, budget int64) bool {
+	size := treeSize(pkt.Tree)
+	if *used+size > budget {
+		pkt.Tree = nil
+
+		return false
+	}
+	*used += size
+
+	return true
+}
+
 // parsePacket turns one frame into the row the packet list renders.
 //
 // The decode itself is internal/packetdecode, the same call the live inspector
@@ -196,12 +226,11 @@ func parsePacket(packet gopacket.Packet, num int) Packet {
 	pkt := Packet{
 		ID:        fmt.Sprintf("%d-%x", num, time.Now().UnixNano()&idUniqueMask),
 		Number:    num,
-		Timestamp: packet.Metadata().Timestamp.UTC().Format(time.RFC3339Nano),
+		Timestamp: packet.Metadata().Timestamp.UTC().Format(packetTimeLayout),
 		Length:    packet.Metadata().Length,
 		Protocol:  "Unknown",
 		SourceIP:  "N/A",
 		DestIP:    "N/A",
-		Headers:   make(map[string]any),
 	}
 
 	rawLen := min(len(packet.Data()), maxRawDataBytes)
@@ -218,11 +247,18 @@ func parsePacket(packet gopacket.Packet, num int) Packet {
 	return pkt
 }
 
+// packetTimeLayout writes every packet timestamp to the microsecond. RFC3339Nano
+// drops trailing zeros, so 12:00:00.250000 arrived as ".25" and 12:00:01 as
+// no fraction at all, and the packet list could not show one precision down
+// its Time column as Wireshark does. Microseconds are the resolution of a
+// classic pcap and of a pcapng interface that does not declare another.
+const packetTimeLayout = "2006-01-02T15:04:05.000000Z07:00"
+
 // applyDecoded copies the decoder's fields onto pkt. The decoder speaks the SSE
 // wire spelling because that is the shape a browser already parses; this is the
 // one place that translates.
 func applyDecoded(pkt *Packet, decoded map[string]any) {
-	pkt.ByteRanges, _ = decoded["byte_ranges"].([]packetdecode.ByteRange)
+	pkt.Tree, _ = decoded["tree"].([]packetdecode.Node)
 	if v, ok := decoded["protocol"].(string); ok && v != "" {
 		pkt.Protocol = v
 	}
@@ -242,9 +278,6 @@ func applyDecoded(pkt *Packet, decoded map[string]any) {
 	if v, ok := decoded["dest_port"].(uint16); ok {
 		port := int(v)
 		pkt.DestPort = &port
-	}
-	if v, ok := decoded["headers"].(map[string]any); ok {
-		pkt.Headers = v
 	}
 }
 
@@ -272,4 +305,20 @@ func topNFromMap(m map[string]int, n int) []IPCount {
 	}
 
 	return result
+}
+
+// nodeOverhead is a Node's fixed footprint: three string headers, two offsets
+// and a slice header.
+const nodeOverhead = 96
+
+// treeSize estimates the memory a dissection tree holds.
+func treeSize(nodes []packetdecode.Node) int64 {
+	var size int64
+	for i := range nodes {
+		n := &nodes[i]
+		size += int64(nodeOverhead + len(n.Label) + len(n.Field) + len(n.Value))
+		size += treeSize(n.Children)
+	}
+
+	return size
 }
