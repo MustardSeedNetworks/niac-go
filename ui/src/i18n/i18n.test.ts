@@ -79,7 +79,7 @@ describe('i18n key resolution', () => {
   });
 
   it('resolves nested namespace.section.key paths', () => {
-    expect(i18n.t('settings:tabs.simulation')).toBe('Simulation');
+    expect(i18n.t('settings:tabs.daemon')).toBe('Daemon');
   });
 
   it('resolves a key with interpolation', () => {

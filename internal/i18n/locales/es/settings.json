@@ -1,82 +1,43 @@
 {
-  "drawer": {
-    "title": "Configuración",
-    "closeAriaLabel": "Cerrar configuración",
-    "tabsLabel": "Secciones de configuración"
-  },
-  "tabs": {
-    "simulation": "Simulación",
-    "appearance": "Apariencia",
-    "network": "Red",
-    "debug": "Depuración",
-    "about": "Acerca de"
-  },
-  "simulation": {
-    "sectionTitle": "Simulación",
-    "interfaceLabel": "Interfaz de red",
-    "interfacePlaceholder": "Seleccione una interfaz...",
-    "intro": "Elija la interfaz y la configuración a simular. Su elección se guarda en este navegador y se preselecciona en la página Simulación, donde la inicia. Desde aquí no se ejecuta nada.",
-    "interfaceHelper": "Solo se muestran las interfaces ethernet, WiFi y loopback.",
-    "configurationLabel": "Configuración",
-    "loading": "Cargando...",
-    "loadFailedInterfaces": "No se pudieron cargar las interfaces de red: {{error}}",
-    "loadFailedUserConfigs": "No se pudieron cargar tus configuraciones guardadas: {{error}}",
-    "retry": "Reintentar",
-    "tabMyConfigs": "Mis configuraciones",
-    "tabUpload": "Subir",
-    "selectedConfigLabel": "Configuración seleccionada:",
-    "selectedConfigSourceUserConfig": "Configuración de usuario",
-    "deviceCount_one": "{{count}} dispositivo",
-    "deviceCount_other": "{{count}} dispositivos",
-    "noUserConfigs": "Aún no se han subido configuraciones de usuario",
-    "noUserConfigsHint": "Use la pestaña Subir para añadir sus propias configuraciones",
-    "uploadPrompt": "Haga clic para subir una configuración YAML",
-    "uploadFileTypes": "archivos .yaml o .yml, máx. 10 MB",
-    "uploadHelper": "Suba un archivo de configuración para esta sesión de simulación. El archivo se enviará al iniciar la simulación.",
-    "alertInvalidFile": "Seleccione un archivo YAML (.yaml o .yml)",
-    "alertFileTooLarge": "Archivo demasiado grande. Tamaño máximo: 10 MB"
-  },
-  "appearance": {
-    "sectionTitle": "Tema",
-    "sectionDescription": "Personalice la apariencia de NIAC",
-    "dark": "Oscuro",
-    "light": "Claro",
-    "system": "Sistema",
-    "persistenceNote": "Sigue el sistema de forma predeterminada. Su elección se guarda en este navegador.",
-    "language": "Idioma",
-    "languageDescription": "Idioma de la interfaz de NIAC. Se guarda en este navegador."
-  },
-  "network": {
-    "interfacesTitle": "Interfaces de red",
-    "interfacesDescription": "Interfaces de red disponibles para la inyección de tráfico",
-    "loadingInterfaces": "Cargando interfaces...",
-    "noInterfacesFound": "No se encontraron interfaces",
-    "interfaceManagedFrom": "La selección de interfaz se gestiona desde la página de Control de ejecución.",
-    "connectionTitle": "Configuración de conexión",
-    "connectionDescription": "Configure la conexión del backend",
-    "backendUrl": "URL del backend",
-    "backendUrlDescription": "Dirección del servidor backend de NIAC",
-    "websocketDescription": "Transmisión de eventos en tiempo real",
-    "disconnected": "Desconectado",
-    "connectionLabel": "Conexión"
-  },
-  "debug": {
-    "devToolsTitle": "Herramientas de desarrollador",
-    "devToolsDescription": "Funciones avanzadas de depuración",
-    "debugConsole": "Consola de depuración",
-    "debugConsoleDescription": "Ver registros en vivo y ajustar el nivel de depuración"
-  },
   "about": {
     "applicationTitle": "Aplicación",
-    "subtitle": "Network In A Can",
-    "legalTitle": "Legal",
-    "copyright": "© {{year}} Mustard Seed Networks. Todos los derechos reservados.",
-    "proprietaryNotice": "NIAC es software propietario. Se prohíbe la copia, modificación o distribución no autorizadas.",
-    "linksTitle": "Enlaces",
-    "github": "GitHub",
-    "website": "Sitio web",
-    "version": "Versión",
     "build": "Compilación",
-    "production": "Producción"
+    "copyright": "© {{year}} Mustard Seed Networks. Todos los derechos reservados.",
+    "github": "GitHub",
+    "legalTitle": "Legal",
+    "linksTitle": "Enlaces",
+    "production": "Producción",
+    "proprietaryNotice": "NIAC es software propietario. Se prohíbe la copia, modificación o distribución no autorizadas.",
+    "subtitle": "Network In A Can",
+    "version": "Versión",
+    "website": "Sitio web"
+  },
+  "appearance": {
+    "dark": "Oscuro",
+    "language": "Idioma",
+    "languageDescription": "Idioma de la interfaz de NIAC. Se guarda en este navegador.",
+    "light": "Claro",
+    "persistenceNote": "Sigue el sistema de forma predeterminada. Su elección se guarda en este navegador.",
+    "sectionDescription": "Personalice la apariencia de NIAC",
+    "sectionTitle": "Tema",
+    "system": "Sistema"
+  },
+  "daemon": {
+    "backendUrl": "URL del backend",
+    "backendUrlDescription": "Dirección del servidor backend de NIAC",
+    "connectionDescription": "Configure la conexión del backend",
+    "connectionLabel": "Conexión",
+    "connectionTitle": "Configuración de conexión",
+    "websocketDescription": "Transmisión de eventos en tiempo real"
+  },
+  "drawer": {
+    "closeAriaLabel": "Cerrar configuración",
+    "tabsLabel": "Secciones de configuración",
+    "title": "Configuración"
+  },
+  "tabs": {
+    "about": "Acerca de",
+    "appearance": "Apariencia",
+    "daemon": "Daemon"
   }
 }

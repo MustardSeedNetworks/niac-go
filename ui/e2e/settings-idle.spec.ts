@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { withIsolatedDaemon } from './isolated-daemon';
 
-test('settings with nothing running explains itself and raises no error', async ({
+test('settings with nothing running shows Appearance, Daemon and About and raises no error', async ({
   page,
   request,
 }) => {
@@ -9,16 +9,17 @@ test('settings with nothing running explains itself and raises no error', async 
     await page.goto(`${baseURL}/runtime`);
     await page.getByTestId('sidebar-desktop').getByTestId('rail-settings').click();
     const drawer = page.getByTestId('settings-drawer');
-    await expect(drawer.getByTestId('simulation-settings-intro')).toContainText(
-      'Nothing runs from here',
+    await expect(drawer.getByRole('tab')).toHaveText(['Appearance', 'Daemon', 'About']);
+    await expect(drawer.getByRole('tab', { name: 'Appearance' })).toHaveAttribute(
+      'aria-selected',
+      'true',
     );
     await expect(drawer.getByRole('alert')).toHaveCount(0);
 
-    // Picking a configuration here is what the Simulation page starts from.
-    await drawer.getByRole('button', { name: /basic-network/ }).click();
-    await expect(drawer.getByText('Selected configuration:')).toBeVisible();
+    await drawer.getByRole('tab', { name: 'Daemon' }).click();
+    await expect(drawer.getByTestId('connection-status')).toBeVisible();
+    await expect(drawer.getByRole('alert')).toHaveCount(0);
     await page.getByTestId('settings-drawer-close').click();
-    await expect(page.getByText(/basic-network \(/)).toBeVisible();
 
     // The debug level needs a running stack: an idle daemon says so and what to do next.
     await page.getByText('Advanced', { exact: true }).click();

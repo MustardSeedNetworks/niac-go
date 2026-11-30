@@ -5,20 +5,29 @@ import { request } from '../api/requestCore';
 import '../i18n';
 import { SettingsDrawer } from './SettingsDrawer';
 
-vi.mock('../api/client', () => ({
-  fetchInterfaces: () => Promise.resolve({ interfaces: [] }),
-}));
 vi.mock('../api/requestCore', () => ({ request: vi.fn().mockResolvedValue({}) }));
-vi.mock('./settings/SimulationSection', () => ({ SimulationSection: () => null }));
 
-it('uses the shell connection state without starting another health poll', async () => {
+it('offers exactly Appearance, Daemon and About, opening on Appearance', () => {
+  render(
+    <MemoryRouter>
+      <SettingsDrawer isOpen onClose={vi.fn()} connectionStatus="connected" />
+    </MemoryRouter>,
+  );
+  expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
+    'Appearance',
+    'Daemon',
+    'About',
+  ]);
+  expect(screen.getByRole('tab', { name: 'Appearance' })).toHaveAttribute('aria-selected', 'true');
+});
+
+it('uses the shell connection state without starting another health poll', () => {
   render(
     <MemoryRouter>
       <SettingsDrawer isOpen onClose={vi.fn()} connectionStatus="disconnected" />
     </MemoryRouter>,
   );
-  fireEvent.click(screen.getByRole('tab', { name: 'Network' }));
-  await screen.findByText('No interfaces found');
+  fireEvent.click(screen.getByRole('tab', { name: 'Daemon' }));
   expect(request).not.toHaveBeenCalled();
   expect(screen.getByTestId('connection-status')).toHaveAccessibleName(
     'Backend unreachable Offline',
