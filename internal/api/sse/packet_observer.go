@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/gopacket/gopacket"
+	"github.com/gopacket/gopacket/layers"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/packetdecode"
 	"github.com/MustardSeedNetworks/niac-go/internal/protocols"
@@ -66,10 +67,11 @@ func (o *hubPacketObserver) OnPacket(direction string, pkt *protocols.Packet) {
 
 // GopacketToWire is the standalone-capture cousin of packetToWire. It
 // takes a gopacket.Packet directly rather than the protocols.Packet
-// wrapper. Same JSON shape; the only loss is the serial / VLAN
+// wrapper, and the capture's link type, since a sniffed interface need not
+// be Ethernet (macOS loopback, Linux "any"). Same JSON shape; the only loss is the serial / VLAN
 // metadata that the protocols stack injects, which a sniff-only
 // session doesn't have anyway.
-func GopacketToWire(pkt gopacket.Packet) map[string]any {
+func GopacketToWire(pkt gopacket.Packet, link layers.LinkType) map[string]any {
 	md := pkt.Metadata()
 	raw := pkt.Data()
 	size := len(raw)
@@ -92,7 +94,7 @@ func GopacketToWire(pkt gopacket.Packet) map[string]any {
 		"protocol":  "Unknown",
 		"summary":   "",
 	}
-	packetdecode.Enrich(out, pkt.Data())
+	packetdecode.Enrich(out, pkt.Data(), link)
 	return out
 }
 
@@ -142,6 +144,7 @@ func packetToWire(direction string, pkt *protocols.Packet) map[string]any {
 		out["egress_network"] = trace.EgressNetwork
 		out["egress_rejection_reason"] = trace.RejectionReason
 	}
-	packetdecode.Enrich(out, pkt.Buffer)
+	// The simulation stack builds and receives Ethernet frames only.
+	packetdecode.Enrich(out, pkt.Buffer, layers.LinkTypeEthernet)
 	return out
 }

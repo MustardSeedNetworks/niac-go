@@ -130,7 +130,7 @@ func summarizePCAP(filename string, list bool) (*pcapSummary, error) {
 		summary.Packets++
 
 		decoded := map[string]any{"protocol": "Unknown", "summary": ""}
-		packetdecode.Enrich(decoded, packet.Data())
+		packetdecode.Enrich(decoded, packet.Data(), handle.LinkType())
 
 		protocol, _ := decoded["protocol"].(string)
 		summary.ProtocolMap[protocol]++

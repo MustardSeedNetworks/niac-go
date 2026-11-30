@@ -40,7 +40,7 @@ func buildTCPPacket(t *testing.T, srcPort, dstPort int, syn bool, payload []byte
 func labelFor(t *testing.T, packet gopacket.Packet) string {
 	t.Helper()
 
-	return parsePacket(packet, 1).Protocol
+	return parsePacket(packet, 1, layers.LinkTypeEthernet).Protocol
 }
 
 // TestBarePortsDoNotImplyAnApplicationProtocol guards the analyzer's PROTOCOL

@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/gopacket/gopacket"
+	"github.com/gopacket/gopacket/layers"
 
 	"github.com/MustardSeedNetworks/foundation/pkg/supervise"
 
@@ -40,6 +41,7 @@ type captureEngine interface {
 	SetFilter(string) error
 	StartCaptureContext(context.Context, func(gopacket.Packet)) error
 	Stats() (capture.Stats, error)
+	LinkType() layers.LinkType
 	Close()
 }
 
@@ -129,11 +131,12 @@ func (d *Daemon) StartCapture(req api.CaptureRequest) error {
 // error. A panic in the engine or handler ends the session as a failure
 // before the supervisor logs it, so status stops claiming it is running.
 func (d *Daemon) runStandaloneCapture(ctx context.Context, c *standaloneCapture) {
+	link := c.engine.LinkType()
 	handler := func(pkt gopacket.Packet) {
 		c.packets.Add(1)
 		// Broadcast non-blocking: the SSE hub drops on overflow.
 		if d.apiServer != nil {
-			d.apiServer.BroadcastCapturePacket(pkt)
+			d.apiServer.BroadcastCapturePacket(pkt, link)
 		}
 	}
 

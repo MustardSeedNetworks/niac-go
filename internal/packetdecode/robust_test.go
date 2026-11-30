@@ -2,8 +2,11 @@ package packetdecode_test
 
 import (
 	"math/rand/v2"
+	"slices"
 	"strings"
 	"testing"
+
+	"github.com/gopacket/gopacket/layers"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/packetdecode"
 )
@@ -59,7 +62,7 @@ func TestTruncatedFramesNeverPanic(t *testing.T) {
 		raw := frameBytes(t, name)
 		for n := range len(raw) + 1 {
 			out := map[string]any{"protocol": "Unknown", "summary": ""}
-			packetdecode.Enrich(out, raw[:n])
+			packetdecode.Enrich(out, raw[:n], layers.LinkTypeEthernet)
 			if tree, ok := out["tree"].([]packetdecode.Node); ok {
 				checkRanges(t, tree, n)
 			}
@@ -105,7 +108,7 @@ func TestMutatedFramesNeverPanic(t *testing.T) {
 				mutated = mutated[:rng.IntN(len(mutated)+1)]
 			}
 			out := map[string]any{"protocol": "Unknown", "summary": ""}
-			packetdecode.Enrich(out, mutated)
+			packetdecode.Enrich(out, mutated, layers.LinkTypeEthernet)
 			if tree, ok := out["tree"].([]packetdecode.Node); ok {
 				checkRanges(t, tree, len(mutated))
 			}
@@ -113,16 +116,36 @@ func TestMutatedFramesNeverPanic(t *testing.T) {
 	}
 }
 
+// fuzzLinks are the link types FuzzEnrich drives each input through: every
+// one the dissector reads, and one it does not, which must still be bounded.
+func fuzzLinks() []layers.LinkType {
+	return []layers.LinkType{
+		layers.LinkTypeEthernet,
+		layers.LinkTypeNull,
+		layers.LinkTypeLoop,
+		layers.LinkTypeLinuxSLL,
+		layers.LinkTypeLinuxSLL2,
+		layers.LinkTypeRaw,
+		layers.LinkTypeIPv4,
+		layers.LinkTypeIPv6,
+		layers.LinkTypeIEEE802_11,
+	}
+}
+
 func FuzzEnrich(f *testing.F) {
+	links := fuzzLinks()
 	for _, name := range fixtureNames() {
-		f.Add(frameBytes(f, name))
+		f.Add(uint8(0), frameBytes(f, name))
 	}
 	for _, frame := range craftedFrames() {
-		f.Add(frame)
+		f.Add(uint8(0), frame)
 	}
-	f.Fuzz(func(t *testing.T, frame []byte) {
+	for _, lf := range linkFrames() {
+		f.Add(uint8(slices.Index(links, lf.link)), lf.frame)
+	}
+	f.Fuzz(func(t *testing.T, link uint8, frame []byte) {
 		out := map[string]any{"protocol": "Unknown", "summary": ""}
-		packetdecode.Enrich(out, frame)
+		packetdecode.Enrich(out, frame, links[int(link)%len(links)])
 		assertBounded(t, out, len(frame))
 	})
 }

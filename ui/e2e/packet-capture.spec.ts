@@ -98,6 +98,16 @@ test('live capture reads like Wireshark: list, details, bytes, filter, save', as
     await page.keyboard.press('ArrowDown');
     await expect(page.getByTestId('packet-row-5')).toHaveAttribute('aria-selected', 'true');
 
+    // Wireshark's window shortcuts with the platform's primary modifier (⌘ on
+    // macOS, where ⌃+arrows never reach a page), and "/" to the filter.
+    await page.keyboard.press('ControlOrMeta+ArrowDown');
+    await expect(page.getByTestId('packet-row-6')).toHaveAttribute('aria-selected', 'true');
+    await page.keyboard.press('ControlOrMeta+ArrowUp');
+    await expect(page.getByTestId('packet-row-5')).toHaveAttribute('aria-selected', 'true');
+    await page.keyboard.press('/');
+    await expect(page.getByTestId('display-filter-input')).toBeFocused();
+    await page.getByTestId('packet-row-5').click();
+
     // Details tree → bytes: the selected field's bytes light up.
     const tree = page.getByTestId('packet-detail-tree');
     await tree.getByText('User Datagram Protocol, Src Port: 50000, Dst Port: 161').click();
@@ -221,4 +231,59 @@ test('a PCAP file opens in the same Wireshark layout, dissected by the daemon', 
   await filter.fill('cdp || stp');
   await filter.press('Enter');
   await expect(status).toHaveText('Packets: 12 · Displayed: 2 (16.7%)');
+});
+
+/** A classic pcap of `frames` with the given link type (DLT). */
+function pcapOf(dlt: number, frames: Buffer[]): Buffer {
+  const header = Buffer.alloc(24);
+  header.writeUInt32LE(0xa1b2c3d4, 0);
+  header.writeUInt16LE(2, 4);
+  header.writeUInt16LE(4, 6);
+  header.writeUInt32LE(65535, 16);
+  header.writeUInt32LE(dlt, 20);
+  return Buffer.concat([
+    header,
+    ...frames.map((frame, i) => {
+      const record = Buffer.alloc(16);
+      record.writeUInt32LE(1796040000 + i, 0);
+      record.writeUInt32LE(frame.length, 8);
+      record.writeUInt32LE(frame.length, 12);
+      return Buffer.concat([record, frame]);
+    }),
+  ]);
+}
+
+test('captures from loopback and Linux "any" are read by their link type', async ({ page }) => {
+  // The golden ICMP echo request, without its Ethernet header.
+  const icmp = Buffer.from(events[2]?.data.raw_data ?? '', 'hex').subarray(14);
+  const family = Buffer.alloc(4);
+  family.writeUInt32LE(2, 0); // AF_INET, host order, as macOS lo0 writes it
+  const sll2 = Buffer.from('08000000000000020001040602000000000100 00'.replace(/ /g, ''), 'hex');
+  for (const [name, dlt, frame, layer] of [
+    ['lo0.pcap', 0, Buffer.concat([family, icmp]), 'Null/Loopback'],
+    ['any.pcap', 276, Buffer.concat([sll2, icmp]), 'Linux cooked capture v2'],
+  ] as const) {
+    await page.goto('/packets?view=files');
+    const chooser = page.waitForEvent('filechooser');
+    await page.getByRole('button', { name: 'Drop PCAP file here or click to select' }).click();
+    await (await chooser).setFiles({
+      name,
+      mimeType: 'application/vnd.tcpdump.pcap',
+      buffer: pcapOf(dlt, [frame]),
+    });
+    await page.getByRole('button', { name: 'Analyze PCAP' }).click();
+    await expect(cells(page, 1)).toHaveText([
+      '1',
+      '0.000000',
+      '192.0.2.1',
+      '192.0.2.10',
+      'ICMP',
+      String(frame.length),
+      'Echo (ping) request  id=0x0001, seq=1/256, ttl=64',
+    ]);
+    await page.getByTestId('packet-row-1').click();
+    await expect(
+      page.getByTestId('packet-detail-tree').getByText(layer, { exact: true }),
+    ).toBeVisible();
+  }
 });

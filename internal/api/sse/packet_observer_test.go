@@ -44,7 +44,7 @@ func TestGopacketToWireUsesStandaloneCaptureShape(t *testing.T) {
 	}
 	packet := gopacket.NewPacket(raw, layers.LayerTypeEthernet, gopacket.Default)
 
-	wire := GopacketToWire(packet)
+	wire := GopacketToWire(packet, layers.LinkTypeEthernet)
 	if wire["direction"] != "rx" {
 		t.Errorf("direction = %v, want rx", wire["direction"])
 	}

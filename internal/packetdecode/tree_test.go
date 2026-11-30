@@ -5,6 +5,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/gopacket/gopacket/layers"
+
 	"github.com/MustardSeedNetworks/niac-go/internal/packetdecode"
 )
 
@@ -443,7 +445,7 @@ func TestTCPPayloadNamesTheApplication(t *testing.T) {
 
 func TestTreeIsNilSafeForEmptyAndTinyFrames(t *testing.T) {
 	out := map[string]any{"protocol": "Unknown", "summary": ""}
-	packetdecode.Enrich(out, nil)
+	packetdecode.Enrich(out, nil, layers.LinkTypeEthernet)
 	if _, has := out["tree"]; has {
 		t.Error("an empty frame has no tree")
 	}

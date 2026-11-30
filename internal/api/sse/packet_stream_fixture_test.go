@@ -286,7 +286,10 @@ func wireEnvelope(t *testing.T, frames [][]byte) []byte {
 		pkt.Metadata().CaptureInfo = gopacket.CaptureInfo{
 			Timestamp: ts, CaptureLength: len(frame), Length: len(frame),
 		}
-		events = append(events, PacketEvent{Type: "packet", Data: GopacketToWire(pkt), Timestamp: ts})
+		events = append(
+			events,
+			PacketEvent{Type: "packet", Data: GopacketToWire(pkt, layers.LinkTypeEthernet), Timestamp: ts},
+		)
 	}
 	out, err := json.MarshalIndent(events, "", "  ")
 	if err != nil {

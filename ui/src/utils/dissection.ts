@@ -204,7 +204,8 @@ export function endpoints(index: Map<string, string[]>): {
     return '';
   };
   return {
-    source: first('ip.src', 'ipv6.src', 'eth.src'),
+    // A cooked (SLL) capture records only the sender's link address.
+    source: first('ip.src', 'ipv6.src', 'eth.src', 'sll.src.eth'),
     destination: first('ip.dst', 'ipv6.dst', 'eth.dst'),
   };
 }

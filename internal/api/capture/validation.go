@@ -44,6 +44,7 @@ const (
 	dltPPP               uint32 = 9   // PPP
 	dltFDDI              uint32 = 12  // FDDI
 	dltRaw               uint32 = 101 // Raw IP
+	dltLoop              uint32 = 108 // OpenBSD loopback (family in network order)
 	dltIEEE80211         uint32 = 105 // IEEE 802.11 wireless
 	dltLinuxSLL          uint32 = 113 // Linux cooked capture
 	dltIEEE80211Radiotap uint32 = 127 // Radiotap link-layer information
@@ -58,6 +59,7 @@ const (
 	dltIPv4              uint32 = 228 // Raw IPv4
 	dltIPv6              uint32 = 229 // Raw IPv6
 	dltNFQUEUE           uint32 = 253 // NFQUEUE
+	dltLinuxSLL2         uint32 = 276 // Linux cooked capture v2 (tcpdump -i any)
 )
 
 var validLinkTypes = map[uint32]bool{ //nolint:gochecknoglobals // Static DLT lookup table.
@@ -68,6 +70,7 @@ var validLinkTypes = map[uint32]bool{ //nolint:gochecknoglobals // Static DLT lo
 	dltPPP:               true,
 	dltFDDI:              true,
 	dltRaw:               true,
+	dltLoop:              true,
 	dltIEEE80211:         true,
 	dltLinuxSLL:          true,
 	dltIEEE80211Radiotap: true,
@@ -82,6 +85,7 @@ var validLinkTypes = map[uint32]bool{ //nolint:gochecknoglobals // Static DLT lo
 	dltIPv4:              true,
 	dltIPv6:              true,
 	dltNFQUEUE:           true,
+	dltLinuxSLL2:         true,
 }
 
 // isValidLinkType checks if a link-layer type is recognized.

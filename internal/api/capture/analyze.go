@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/gopacket/gopacket"
+	"github.com/gopacket/gopacket/layers"
 	"github.com/gopacket/gopacket/pcap"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/packetdecode"
@@ -180,7 +181,7 @@ func Analyze(data []byte, filename string) (*AnalysisResult, error) {
 		packetNum++
 
 		ts := packet.Metadata().Timestamp
-		pkt := parsePacket(packet, packetNum)
+		pkt := parsePacket(packet, packetNum, handle.LinkType())
 		if len(result.Packets) < maxRetainedPackets {
 			if !chargeTree(&pkt, &treeBytes, maxTreeBytes) {
 				result.TreesTruncated = true
@@ -222,7 +223,7 @@ func chargeTree(pkt *Packet, used *int64, budget int64) bool {
 // shown. This function only projects that decoder's map onto the analyzer's
 // struct and adds what is specific to a file: a stable row number and a hex
 // preview.
-func parsePacket(packet gopacket.Packet, num int) Packet {
+func parsePacket(packet gopacket.Packet, num int, link layers.LinkType) Packet {
 	pkt := Packet{
 		ID:        fmt.Sprintf("%d-%x", num, time.Now().UnixNano()&idUniqueMask),
 		Number:    num,
@@ -237,7 +238,7 @@ func parsePacket(packet gopacket.Packet, num int) Packet {
 	pkt.RawData = hex.EncodeToString(packet.Data()[:rawLen])
 
 	decoded := map[string]any{"protocol": "Unknown", "summary": ""}
-	packetdecode.Enrich(decoded, packet.Data())
+	packetdecode.Enrich(decoded, packet.Data(), link)
 	applyDecoded(&pkt, decoded)
 
 	if pkt.Info == "" {
