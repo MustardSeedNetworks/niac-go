@@ -2,6 +2,7 @@ package packetdecode
 
 import (
 	"encoding/binary"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -133,7 +134,14 @@ func (p *dnsParser) step(cur int) (nameStep, int, string) {
 			return stepBad, 0, ""
 		}
 
-		return stepPointer, p.msg + ((l&dnsLabelMask)<<byteBits | int(buf[cur+1])), ""
+		// A pointer must point strictly backwards, which also makes a loop
+		// impossible: each jump lands before the last one.
+		target := p.msg + ((l&dnsLabelMask)<<byteBits | int(buf[cur+1]))
+		if target >= cur {
+			return stepBad, 0, ""
+		}
+
+		return stepPointer, target, ""
 	case l&dnsPointerMask != 0 || cur+1+l > p.r.limit:
 		return stepBad, 0, ""
 	default:
@@ -293,7 +301,12 @@ func (p *dnsParser) nameRData(rdata span, field, title, word string) (Node, stri
 func (p *dnsParser) section(label string, count uint64, item func() (Node, bool)) (Node, bool) {
 	start := p.r.pos
 	var kids []Node
-	for range count {
+	for i := range count {
+		if i >= maxRecords {
+			p.d.truncated = true
+
+			return group(label, "", start, p.r.pos, kids...), false
+		}
 		n, ok := item()
 		if !ok {
 			return group(label, "", start, p.r.pos, kids...), false
@@ -364,13 +377,12 @@ func (d *dissection) dns(pos, limit int) {
 		}
 	}
 
-	d.info = infoPrefix
-	for _, q := range p.questions {
-		d.info += " " + q
+	var info infoBuilder
+	info.add(infoPrefix)
+	for _, text := range slices.Concat(p.questions, p.answers) {
+		info.add(" " + text)
 	}
-	for _, a := range p.answers {
-		d.info += " " + a
-	}
+	d.info = info.String()
 	end := r.pos
 	if p.fail >= 0 {
 		end = p.fail

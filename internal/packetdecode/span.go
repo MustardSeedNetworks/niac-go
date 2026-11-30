@@ -131,7 +131,7 @@ func ip6Node(s span, field, name string) Node {
 }
 
 func textNode(s span, field, name string) Node {
-	v := string(s.b)
+	v := clip(s.b)
 
 	return s.node(field, name+": "+v, v)
 }

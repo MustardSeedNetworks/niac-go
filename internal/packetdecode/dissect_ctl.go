@@ -114,6 +114,11 @@ func (d *dissection) lldp(pos, limit int) {
 	var sum lldpSummary
 	fail := -1
 	for r.left() > 0 {
+		if len(tlvs) >= maxTLVs {
+			d.truncated = true
+
+			break
+		}
 		at := r.pos
 		hdr := r.u16()
 		typ := hdr.num() >> lldpTypeShift
@@ -162,15 +167,15 @@ func (d *dissection) lldpTLV(hdr span, typ uint64, val span, sum *lldpSummary) N
 		}
 	case lldpPortDesc:
 		kids = append(kids, textNode(val, "lldp.port.desc", "Port Description"))
-		label = "Port Description = " + string(val.b)
+		label = "Port Description = " + clip(val.b)
 	case lldpSysName:
 		kids = append(kids, textNode(val, "lldp.tlv.system.name", "System Name"))
-		label = "System Name = " + string(val.b)
-		sum.sysName = string(val.b)
+		label = "System Name = " + clip(val.b)
+		sum.sysName = clip(val.b)
 	case lldpSysDesc:
 		kids = append(kids, textNode(val, "lldp.tlv.system.desc", "System Description"))
-		label = "System Description = " + string(val.b)
-		sum.sysDesc = string(val.b)
+		label = "System Description = " + clip(val.b)
+		sum.sysDesc = clip(val.b)
 	case lldpSysCap:
 		if caps, enabled := vr.u16(), vr.u16(); !vr.short {
 			kids = append(kids,
@@ -316,7 +321,13 @@ func (d *dissection) cdp(pos, limit int) {
 	}
 	fail := -1
 	var info strings.Builder
+	tlvCount := 0
 	for r.left() > 0 {
+		if tlvCount++; tlvCount > maxTLVs {
+			d.truncated = true
+
+			break
+		}
 		at := r.pos
 		typ, ln := r.u16(), r.u16()
 		size := ln.size()
@@ -353,15 +364,15 @@ func (d *dissection) cdpTLV(at int, typ, ln, val span, info *strings.Builder) No
 
 	text := func(field, title string) {
 		kids = append(kids, textNode(val, field, title))
-		label = name + ": " + string(val.b)
+		label = name + ": " + clip(val.b)
 	}
 	switch t {
 	case cdpDeviceID:
 		text("cdp.deviceid", "Device ID")
-		info.WriteString("Device ID: " + string(val.b) + "  ")
+		info.WriteString("Device ID: " + clip(val.b) + "  ")
 	case cdpPortID:
 		text("cdp.portid", "Sent through Interface")
-		info.WriteString("Port ID: " + string(val.b) + "  ")
+		info.WriteString("Port ID: " + clip(val.b) + "  ")
 	case cdpPlatform:
 		text("cdp.platform", "Platform")
 	case cdpSoftware:

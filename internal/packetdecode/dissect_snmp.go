@@ -47,6 +47,9 @@ const (
 	snmpPDUGetBulk = 5
 	snmpPDUTrapV1  = 4
 
+	// maxOIDBytes bounds an encoded OID; RFC 3416 allows 128 sub-identifiers.
+	maxOIDBytes = 256
+
 	printableMin = 0x20
 	printableMax = 0x7e
 )
@@ -109,6 +112,9 @@ func oidString(b []byte) (string, bool) {
 	var sb strings.Builder
 	var sub uint64
 	first := true
+	if len(b) > maxOIDBytes {
+		return "", false
+	}
 	for i, c := range b {
 		if sub >= berSubIDMax {
 			return "", false
@@ -142,6 +148,9 @@ func oidString(b []byte) (string, bool) {
 
 // octetText shows an OCTET STRING as text when every byte prints, hex when not.
 func octetText(b []byte) string {
+	if len(b) > maxDisplayBytes {
+		return octetText(b[:maxDisplayBytes]) + ellipsis
+	}
 	for _, c := range b {
 		if c < printableMin || c > printableMax {
 			return hex.EncodeToString(b)
@@ -211,6 +220,8 @@ type snmpParser struct {
 	fail int
 	pdu  string
 	oids []string
+	// truncated is set when the varbind cap cut the list short.
+	truncated bool
 }
 
 // next reads one element from r, recording where it failed.
@@ -258,12 +269,18 @@ func (d *dissection) snmp(pos, limit int) {
 	if p.fail >= 0 {
 		end = p.fail
 	}
+	d.truncated = d.truncated || p.truncated
 	d.add(group("Simple Network Management Protocol", "snmp", pos, end, kids...))
 	switch {
 	case p.pdu == "SNMPv3":
 		d.info = p.pdu
 	case p.pdu != "":
-		d.info = strings.TrimSpace(p.pdu + " " + strings.Join(p.oids, " "))
+		var info infoBuilder
+		info.add(p.pdu)
+		for _, oid := range p.oids {
+			info.add(" " + oid)
+		}
+		d.info = info.String()
 	}
 	if p.fail >= 0 {
 		d.malformed(p.fail)
@@ -444,6 +461,11 @@ func (p *snmpParser) appendVarbinds(r *reader, kids []Node) []Node {
 	lr := p.body(list)
 	var items []Node
 	for lr.left() > 0 {
+		if len(items) >= maxRecords {
+			p.truncated = true
+
+			break
+		}
 		vb, found := p.expect(lr, berSequence)
 		if !found {
 			break

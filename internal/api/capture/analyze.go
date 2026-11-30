@@ -34,6 +34,16 @@ const (
 	// only evicts *after* one analysis has already been built. Statistics still
 	// count every packet in the file -- only the rendered rows stop here.
 	maxRetainedPackets = 50000
+
+	// maxTreeBytes bounds the dissection trees one analysis retains. The
+	// browser evaluates display filters against each packet's tree, so trees
+	// ship with the rows. A tree is at most packetdecode's node budget (512
+	// nodes, ~100 bytes each), so 50000 rows could hold gigabytes of them on a
+	// hostile capture, defeating maxRetainedPackets. A typical frame's tree is
+	// 3-5 KB, so 100 MiB (a fifth of the 500 MiB cache cap) keeps trees on
+	// roughly the first 25000 ordinary packets; past it rows keep protocol,
+	// info and raw bytes and TreesTruncated is set.
+	maxTreeBytes = 100 * 1024 * 1024
 )
 
 // Protocol operation constants.
@@ -162,6 +172,7 @@ func Analyze(data []byte, filename string) (*AnalysisResult, error) {
 
 	collector := newPacketCollector()
 	packetNum := 0
+	var treeBytes int64
 
 	packetSource := gopacket.NewPacketSource(handle, handle.LinkType())
 	for packet := range packetSource.Packets() {
@@ -170,6 +181,9 @@ func Analyze(data []byte, filename string) (*AnalysisResult, error) {
 		ts := packet.Metadata().Timestamp
 		pkt := parsePacket(packet, packetNum)
 		if len(result.Packets) < maxRetainedPackets {
+			if !chargeTree(&pkt, &treeBytes, maxTreeBytes) {
+				result.TreesTruncated = true
+			}
 			result.Packets = append(result.Packets, pkt)
 		} else {
 			result.Truncated = true
@@ -183,6 +197,21 @@ func Analyze(data []byte, filename string) (*AnalysisResult, error) {
 	collector.finalizeStats(result, packetNum)
 
 	return result, nil
+}
+
+// chargeTree counts pkt's tree against the analysis budget and drops the tree
+// when it would not fit, reporting whether the tree was kept. A packet without
+// a tree always fits.
+func chargeTree(pkt *Packet, used *int64, budget int64) bool {
+	size := treeSize(pkt.Tree)
+	if *used+size > budget {
+		pkt.Tree = nil
+
+		return false
+	}
+	*used += size
+
+	return true
 }
 
 // parsePacket turns one frame into the row the packet list renders.
