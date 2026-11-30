@@ -5,6 +5,18 @@ All notable changes to NIAC will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.134.1](https://github.com/MustardSeedNetworks/niac-go/compare/v0.134.0...v0.134.1) (2026-11-30)
+
+
+### Bug Fixes
+
+* **capture:** decode by link type; shortcuts that reach the page on macOS ([#3218](https://github.com/MustardSeedNetworks/niac-go/issues/3218)) ([510d253](https://github.com/MustardSeedNetworks/niac-go/commit/510d2530c9a57b37478020f251ed77f1bcef21e5)), closes [#3217](https://github.com/MustardSeedNetworks/niac-go/issues/3217)
+
+
+### Miscellaneous
+
+* **deps:** update dependency i18next-cli to v1.94.0 ([#3220](https://github.com/MustardSeedNetworks/niac-go/issues/3220)) ([392154f](https://github.com/MustardSeedNetworks/niac-go/commit/392154f4f3e9bedd3a03aa1456dbb4e8ad6e08aa))
+
 ## [0.134.0](https://github.com/MustardSeedNetworks/niac-go/compare/v0.133.4...v0.134.0) (2026-11-30)
 
 
