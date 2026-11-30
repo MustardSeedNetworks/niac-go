@@ -153,13 +153,13 @@ func (s *Server) handleHistory(w http.ResponseWriter, r *http.Request) {
 // wire, so the API states milliseconds explicitly instead.
 type historyRecord struct {
 	ID              uint64    `json:"id"`
-	StartedAt       time.Time `json:"started_at"`
-	DurationMS      int64     `json:"duration_ms"`
+	StartedAt       time.Time `json:"startedAt"`
+	DurationMS      int64     `json:"durationMs"`
 	Interface       string    `json:"interface"`
-	ConfigName      string    `json:"config_name"`
-	DeviceCount     int       `json:"device_count"`
-	PacketsSent     uint64    `json:"packets_sent"`
-	PacketsReceived uint64    `json:"packets_received"`
+	ConfigName      string    `json:"configName"`
+	DeviceCount     int       `json:"deviceCount"`
+	PacketsSent     uint64    `json:"packetsSent"`
+	PacketsReceived uint64    `json:"packetsReceived"`
 	Errors          uint64    `json:"errors"`
 }
 

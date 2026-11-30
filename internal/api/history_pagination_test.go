@@ -95,8 +95,8 @@ func TestHistoryDurationIsMilliseconds(t *testing.T) {
 	if err = json.Unmarshal(w.Body.Bytes(), &raw); err != nil {
 		t.Fatal(err)
 	}
-	if len(raw) != 1 || raw[0]["duration_ms"] != float64(762000) {
-		t.Fatalf("want duration_ms 762000, got %v", raw)
+	if len(raw) != 1 || raw[0]["durationMs"] != float64(762000) {
+		t.Fatalf("want durationMs 762000, got %v", raw)
 	}
 	if _, legacy := raw[0]["duration"]; legacy {
 		t.Fatalf("raw nanosecond duration still on the wire: %v", raw[0])
