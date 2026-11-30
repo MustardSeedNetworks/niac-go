@@ -3,6 +3,7 @@ import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLocation } from 'react-router';
 import { iconSizes } from '../../constants/sizes';
+import { useLocale } from '../../hooks/useLocale';
 import { useRunHistory } from '../../hooks/useRunHistory';
 import { Button } from '../../shared/Button';
 import { Card } from '../../shared/Card';
@@ -18,6 +19,7 @@ import { formatDuration, formatNumber, formatTime } from '../../utils/format';
 export function RunHistoryCard() {
   const { t } = useTranslation(['pages', 'common']);
   const { records: history, error, loading, hasOlder, hasNewer, older, newer } = useRunHistory();
+  const locale = useLocale();
   const location = useLocation();
 
   // The dashboard's "view all" link carries #recent-runs so it lands on the
@@ -51,7 +53,7 @@ export function RunHistoryCard() {
               <SmallText className="text-text-muted">
                 {t('runtime.recentRunStats', {
                   time: formatTime(item.startedAt),
-                  duration: formatDuration(item.duration),
+                  duration: formatDuration(item.durationMs, locale),
                   rx: formatNumber(item.packetsReceived),
                   tx: formatNumber(item.packetsSent),
                 })}

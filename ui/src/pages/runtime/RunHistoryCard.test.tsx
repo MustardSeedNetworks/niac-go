@@ -58,7 +58,7 @@ describe('RunHistoryCard', () => {
         id: 1,
         configName: 'clinic.yaml',
         startedAt: new Date('2026-09-04T12:00:00Z').toISOString(),
-        duration: '30s',
+        durationMs: 762000,
         interface: 'lo0',
         deviceCount: 12,
         packetsReceived: 4096,
@@ -74,6 +74,7 @@ describe('RunHistoryCard', () => {
     );
 
     expect(await screen.findByText('clinic.yaml')).toBeInTheDocument();
+    expect(screen.getByText(/duration 12 min 42 sec/)).toBeInTheDocument();
   });
 
   it('makes all forty runs reachable and returns to newly recorded runs', async () => {
@@ -83,7 +84,7 @@ describe('RunHistoryCard', () => {
         id: 40 - index,
         configName: `run-${40 - index}`,
         startedAt: '2026-09-04T12:00:00Z',
-        duration: '30s',
+        durationMs: 762000,
         interface: 'lo0',
         deviceCount: 1,
         packetsReceived: 1,
@@ -123,7 +124,7 @@ describe('RunHistoryCard', () => {
         id: 40 - index,
         configName: `run-${40 - index}`,
         startedAt: '2026-09-04T12:00:00Z',
-        duration: '30s',
+        durationMs: 762000,
         interface: 'lo0',
         deviceCount: 1,
         packetsReceived: 1,

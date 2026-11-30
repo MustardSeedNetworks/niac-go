@@ -125,7 +125,7 @@ func (s *Server) handleHistory(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if s.cfg.Storage == nil {
-		s.writeJSON(w, []storage.RunRecord{})
+		s.writeJSON(w, []historyRecord{})
 
 		return
 	}
@@ -140,7 +140,41 @@ func (s *Server) handleHistory(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	s.writeJSON(w, history)
+	records := make([]historyRecord, len(history))
+	for i, run := range history {
+		records[i] = newHistoryRecord(run)
+	}
+
+	s.writeJSON(w, records)
+}
+
+// historyRecord is the wire shape of a stored run. The stored record carries a
+// time.Duration, which encoding/json writes as nanoseconds with no unit on the
+// wire, so the API states milliseconds explicitly instead.
+type historyRecord struct {
+	ID              uint64    `json:"id"`
+	StartedAt       time.Time `json:"startedAt"`
+	DurationMS      int64     `json:"durationMs"`
+	Interface       string    `json:"interface"`
+	ConfigName      string    `json:"configName"`
+	DeviceCount     int       `json:"deviceCount"`
+	PacketsSent     uint64    `json:"packetsSent"`
+	PacketsReceived uint64    `json:"packetsReceived"`
+	Errors          uint64    `json:"errors"`
+}
+
+func newHistoryRecord(run storage.RunRecord) historyRecord {
+	return historyRecord{
+		ID:              run.ID,
+		StartedAt:       run.StartedAt,
+		DurationMS:      run.Duration.Milliseconds(),
+		Interface:       run.Interface,
+		ConfigName:      run.ConfigName,
+		DeviceCount:     run.DeviceCount,
+		PacketsSent:     run.PacketsSent,
+		PacketsReceived: run.PacketsReceived,
+		Errors:          run.Errors,
+	}
 }
 
 func (s *Server) handleConfig(w http.ResponseWriter, r *http.Request) {

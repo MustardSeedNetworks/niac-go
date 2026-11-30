@@ -28,7 +28,8 @@
       "title": "Acciones rápidas",
       "debugConsoleDescription": "Vea los registros en vivo",
       "viewTopologyDescription": "Gráfico de red",
-      "startSimulationLabel": "Iniciar una simulación"
+      "startSimulationLabel": "Iniciar una simulación",
+      "viewSimulationLabel": "Ver simulación"
     },
     "recentRuns": {
       "title": "Ejecuciones recientes",

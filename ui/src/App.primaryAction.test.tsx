@@ -109,7 +109,8 @@ const PRIMARY = '[data-variant="primary"], [data-variant="destructive"]';
  */
 const none = Symbol('no primary action');
 const primaries: Record<string, RegExp | typeof none> = {
-  '/': /start a simulation/i,
+  // The mocked daemon is running, so the overview's primary is View, not Start.
+  '/': /view simulation/i,
   '/runtime': /stop simulation/i,
   '/new-simulation': /next/i,
   '/devices': /edit in device library/i,

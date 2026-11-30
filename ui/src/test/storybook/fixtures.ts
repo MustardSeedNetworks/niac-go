@@ -131,7 +131,7 @@ export const history: HistoryRecord[] = [
   {
     id: 2,
     startedAt: '2026-09-07T09:00:00Z',
-    duration: '1h0m0s',
+    durationMs: 3600000,
     interface: 'eth0',
     configName: 'office',
     deviceCount: 3,
@@ -142,7 +142,7 @@ export const history: HistoryRecord[] = [
   {
     id: 1,
     startedAt: '2026-09-06T14:00:00Z',
-    duration: '22m14s',
+    durationMs: 1334000,
     interface: 'eth0',
     configName: 'hospital',
     deviceCount: 12,

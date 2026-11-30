@@ -37,6 +37,7 @@ test('all forty persisted runs are reachable through the shipped UI and API', as
   const rows = page.getByTestId('history-run');
   await expect(rows).toHaveCount(20);
   await expect(rows.first()).toHaveAttribute('data-run-id', '40');
+  await expect(rows.first()).toContainText('duration 1 sec');
   await expect(rows.last()).toHaveAttribute('data-run-id', '21');
   await recordRun(request);
   await page.getByTestId('history-older').click();

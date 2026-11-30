@@ -171,6 +171,7 @@
       "faultInjectionDescription": "Inject errors and replay PCAP files",
       "startSimulationLabel": "Start a Simulation",
       "title": "Quick Actions",
+      "viewSimulationLabel": "View Simulation",
       "viewTopologyDescription": "Network graph"
     },
     "recentRuns": {

@@ -10,7 +10,8 @@
  *     /runtime instead of the top of that page
  *   - the RX/TX and DNS/DHCP stat cards show both real counters as a
  *     labeled pair, not one smuggled into the other's helper text
- *   - a "Start a Simulation" quick action links to /runtime
+ *   - the primary action is "Start a Simulation" when idle and "View
+ *     Simulation" while one runs, both linking to /runtime
  */
 
 import enPages from '@locales/en/pages.json';
@@ -73,7 +74,7 @@ const history: HistoryRecord[] = [
     id: 1,
     configName: 'demo.yaml',
     startedAt: new Date().toISOString(),
-    duration: '30s',
+    durationMs: 762000,
     interface: 'eth0',
     deviceCount: 3,
     packetsReceived: 100,
@@ -150,10 +151,21 @@ describe('DashboardPage', () => {
     expect(link.closest('a')).toHaveAttribute('href', '/runtime#recent-runs');
   });
 
-  it('has a "Start a Simulation" primary action linking to /runtime', async () => {
+  it('offers "Start a Simulation" linking to /runtime while idle', async () => {
+    fetchSimulationStatus
+      .mockReset()
+      .mockResolvedValue({ running: false, deviceCount: 0, uptimeSeconds: 0 });
     renderDashboard();
     const link = await screen.findByText('Start a Simulation');
     expect(link.closest('a')).toHaveAttribute('href', '/runtime');
+    expect(screen.queryByText('View Simulation')).not.toBeInTheDocument();
+  });
+
+  it('offers "View Simulation" instead of Start while a simulation runs', async () => {
+    renderDashboard();
+    const link = await screen.findByText('View Simulation');
+    expect(link.closest('a')).toHaveAttribute('href', '/runtime');
+    expect(screen.queryByText('Start a Simulation')).not.toBeInTheDocument();
   });
 
   it('names the interface and device count while a simulation runs', async () => {

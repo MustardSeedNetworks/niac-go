@@ -62,7 +62,8 @@ export interface SegmentSummary {
 export interface HistoryRecord {
   id: number;
   startedAt: string;
-  duration: string;
+  /** Run length in milliseconds. */
+  durationMs: number;
   interface: string;
   configName: string;
   deviceCount: number;
