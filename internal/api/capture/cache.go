@@ -3,14 +3,15 @@ package capture
 import (
 	"sync"
 	"time"
+
+	"github.com/MustardSeedNetworks/niac-go/internal/packetdecode"
 )
 
 // Memory estimation constants for the analysis cache.
 const (
-	resultBaseOverhead  = 200 // approximate fixed overhead for result struct
-	packetBaseOverhead  = 100 // base packet struct overhead
-	headerValueEstimate = 50  // approximate value size for header map
-	statsOverhead       = 500 // approximate stats overhead
+	resultBaseOverhead = 200 // approximate fixed overhead for result struct
+	packetBaseOverhead = 100 // base packet struct overhead
+	statsOverhead      = 500 // approximate stats overhead
 )
 
 // Cache memory limits to prevent denial-of-service attacks (SECURITY FIX #155).
@@ -65,18 +66,7 @@ func estimateResultSize(result *AnalysisResult) int64 {
 		size += int64(len(pkt.ID) + len(pkt.Timestamp) + len(pkt.SourceIP))
 		size += int64(len(pkt.DestIP) + len(pkt.Protocol) + len(pkt.Info))
 		size += int64(len(pkt.RawData)) // RawData is the main contributor
-		// Two string headers and two offsets per range, plus their text.
-		const byteRangeOverhead = 48
-		for _, span := range pkt.ByteRanges {
-			size += int64(byteRangeOverhead + len(span.Layer) + len(span.Field))
-		}
-		// Headers map estimate
-		for k, v := range pkt.Headers {
-			size += int64(len(k) + headerValueEstimate) // key + approximate value size
-			if s, ok := v.(string); ok {
-				size += int64(len(s))
-			}
-		}
+		size += treeSize(pkt.Tree)
 	}
 
 	// Stats size (relatively small)
@@ -162,4 +152,20 @@ func (c *Cache) EntryCount() int {
 	c.mu.RLock()
 	defer c.mu.RUnlock()
 	return len(c.entries)
+}
+
+// nodeOverhead is a Node's fixed footprint: three string headers, two offsets
+// and a slice header.
+const nodeOverhead = 96
+
+// treeSize estimates the memory a dissection tree holds.
+func treeSize(nodes []packetdecode.Node) int64 {
+	var size int64
+	for i := range nodes {
+		n := &nodes[i]
+		size += int64(nodeOverhead + len(n.Label) + len(n.Field) + len(n.Value))
+		size += treeSize(n.Children)
+	}
+
+	return size
 }

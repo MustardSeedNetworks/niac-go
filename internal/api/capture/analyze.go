@@ -201,7 +201,6 @@ func parsePacket(packet gopacket.Packet, num int) Packet {
 		Protocol:  "Unknown",
 		SourceIP:  "N/A",
 		DestIP:    "N/A",
-		Headers:   make(map[string]any),
 	}
 
 	rawLen := min(len(packet.Data()), maxRawDataBytes)
@@ -222,7 +221,7 @@ func parsePacket(packet gopacket.Packet, num int) Packet {
 // wire spelling because that is the shape a browser already parses; this is the
 // one place that translates.
 func applyDecoded(pkt *Packet, decoded map[string]any) {
-	pkt.ByteRanges, _ = decoded["byte_ranges"].([]packetdecode.ByteRange)
+	pkt.Tree, _ = decoded["tree"].([]packetdecode.Node)
 	if v, ok := decoded["protocol"].(string); ok && v != "" {
 		pkt.Protocol = v
 	}
@@ -242,9 +241,6 @@ func applyDecoded(pkt *Packet, decoded map[string]any) {
 	if v, ok := decoded["dest_port"].(uint16); ok {
 		port := int(v)
 		pkt.DestPort = &port
-	}
-	if v, ok := decoded["headers"].(map[string]any); ok {
-		pkt.Headers = v
 	}
 }
 

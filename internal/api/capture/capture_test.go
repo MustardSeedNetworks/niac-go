@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"strings"
 	"testing"
+
+	"github.com/MustardSeedNetworks/niac-go/internal/packetdecode"
 )
 
 func newTestCache(maxEntries int) *Cache {
@@ -160,7 +162,7 @@ func TestEstimateResultSize(t *testing.T) {
 					DestIP:   "192.168.1.2",
 					Protocol: "TCP",
 					RawData:  strings.Repeat("ab", 64),
-					Headers:  map[string]any{"key": "value"},
+					Tree:     []packetdecode.Node{{Label: "Internet Protocol Version 4", Field: "ip"}},
 				},
 			},
 			Stats: Stats{Protocols: make(map[string]int)},

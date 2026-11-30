@@ -1,6 +1,9 @@
 package packetdecode
 
-import "testing"
+import (
+	"slices"
+	"testing"
+)
 
 // A real 802.1Q-tagged RSTP BPDU captured from NIAC's own trunk on CT304.
 // This is the exact frame shape the Packets page reported as
@@ -44,26 +47,29 @@ func TestEnrichWithLayersDecodesTaggedBPDU(t *testing.T) {
 	}
 }
 
-// The UI builds its layer tree from a nested `headers` map. Emitting only flat
-// keys meant it never found an ethernet layer and printed "(not parsed)" for
-// the MACs of every packet.
-func TestEnrichWithLayersEmitsNestedHeaders(t *testing.T) {
+// The Packets page renders the dissection tree; a BPDU on a trunk must show
+// its 802.1Q tag, the LLC header and the STP layer, in frame order.
+func TestEnrichEmitsTreeForTaggedBPDU(t *testing.T) {
 	out := map[string]any{"protocol": "Unknown", "summary": ""}
 	Enrich(out, taggedBPDU())
 
-	headers, ok := out["headers"].(map[string]any)
+	tree, ok := out["tree"].([]Node)
 	if !ok {
-		t.Fatal("no headers map emitted; the UI reads headers.ethernet")
+		t.Fatal("no tree emitted")
 	}
-	eth, ok := headers["ethernet"].(map[string]any)
-	if !ok {
-		t.Fatal("headers.ethernet missing")
+	var fields []string
+	for _, n := range tree {
+		fields = append(fields, n.Field)
 	}
-	if eth["srcMac"] != "d4:c1:9e:23:58:5e" {
-		t.Errorf("headers.ethernet.srcMac = %v", eth["srcMac"])
+	want := []string{"eth", "vlan", "llc", "stp"}
+	if !slices.Equal(fields, want) {
+		t.Errorf("layers = %v, want %v", fields, want)
 	}
-	if _, hasIP := headers["ipv4"]; hasIP {
-		t.Error("an STP BPDU must not report an IPv4 layer")
+	if _, has := out["headers"]; has {
+		t.Error("the headers map was replaced by the tree")
+	}
+	if _, has := out["byte_ranges"]; has {
+		t.Error("byte_ranges was replaced by the tree")
 	}
 }
 
@@ -88,9 +94,9 @@ func TestEnrichWithLayersStillClassifiesIPv4(t *testing.T) {
 	if got := out["source_ip"]; got != "10.0.0.1" {
 		t.Errorf("source_ip = %v, want 10.0.0.1", got)
 	}
-	headers, _ := out["headers"].(map[string]any)
-	if _, hasIP := headers["ipv4"]; !hasIP {
-		t.Error("headers.ipv4 missing for an IPv4 packet")
+	tree, _ := out["tree"].([]Node)
+	if len(tree) < 2 || tree[1].Field != "ip" {
+		t.Errorf("tree = %+v, want an ip layer after eth", tree)
 	}
 }
 

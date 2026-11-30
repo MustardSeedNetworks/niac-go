@@ -2,6 +2,7 @@ package integration
 
 import (
 	"bytes"
+	"reflect"
 	"testing"
 	"time"
 
@@ -11,6 +12,7 @@ import (
 	"github.com/MustardSeedNetworks/niac-go/internal/api/capture"
 	"github.com/MustardSeedNetworks/niac-go/internal/api/sse"
 	"github.com/MustardSeedNetworks/niac-go/internal/capturering"
+	"github.com/MustardSeedNetworks/niac-go/internal/packetdecode"
 )
 
 // The two packet surfaces must agree. A capture exported from the live
@@ -36,12 +38,17 @@ func TestExportedCaptureReadsBackAsTheLiveViewShowedIt(t *testing.T) {
 
 	live := make([]string, len(frames))
 	liveSummary := make([]string, len(frames))
+	liveTree := make([][]packetdecode.Node, len(frames))
 	ring := make([]capturering.Frame, 0, len(frames))
 	for i, f := range frames {
 		wire := sse.GopacketToWire(
 			gopacket.NewPacket(f.bytes, layers.LayerTypeEthernet, gopacket.Default))
 		live[i], _ = wire["protocol"].(string)
 		liveSummary[i], _ = wire["summary"].(string)
+		liveTree[i], _ = wire["tree"].([]packetdecode.Node)
+		if len(liveTree[i]) == 0 {
+			t.Errorf("live view built no dissection tree for the %s frame", f.name)
+		}
 
 		if live[i] != f.want {
 			t.Errorf("live view called the %s frame %q, want %q", f.name, live[i], f.want)
@@ -73,6 +80,10 @@ func TestExportedCaptureReadsBackAsTheLiveViewShowedIt(t *testing.T) {
 		}
 		if liveSummary[i] != "" && got.Info != liveSummary[i] {
 			t.Errorf("%s: analyzer summary %q, live view %q", f.name, got.Info, liveSummary[i])
+		}
+		if !reflect.DeepEqual(got.Tree, liveTree[i]) {
+			t.Errorf("%s: analyzer tree differs from the live view's:\n analyzer %+v\n live     %+v",
+				f.name, got.Tree, liveTree[i])
 		}
 	}
 }
