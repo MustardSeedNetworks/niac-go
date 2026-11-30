@@ -211,7 +211,7 @@ saying what happened, a `hint` with the next step, per-field `details`, and the
 `requestId`:
 
 | Status | `error` | When |
-|---|---|---|
+| --- | --- | --- |
 | 422 | `interface_not_found` | The interface does not exist on the host; the hint lists the ones that do. |
 | 422 | `interface_not_approved` | A routed or trunk binding the attachment policy does not approve; the hint is the exact `niac attachment-policy add` command. |
 | 409 | `interface_down` | The interface is down or has no link. |
