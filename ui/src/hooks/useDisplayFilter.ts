@@ -1,51 +1,36 @@
 import { useMemo } from 'react';
-import type { PcapPacket } from '../api/types';
-import type { Packet } from '../components/PacketList';
+import type { CapturePacket } from '../api/packet-types';
+import { ParseError } from '../utils/filter/errors';
 import { evaluate } from '../utils/filter/evaluator';
-import { parse, validate } from '../utils/filter/parser';
+import { parse } from '../utils/filter/parser';
 import type { ASTNode } from '../utils/filter/types';
 
-interface UseDisplayFilterResult<T> {
-  filteredPackets: T[];
-  isValid: boolean;
-  error: string | null;
+export type FilterState =
+  | { status: 'empty' }
+  | { status: 'valid'; ast: ASTNode }
+  | { status: 'invalid'; message: string; position: number };
+
+/** Parse a display filter for the bar's green/red state and the applied view. */
+export function parseFilter(expression: string): FilterState {
+  if (!expression.trim()) return { status: 'empty' };
+  try {
+    return { status: 'valid', ast: parse(expression) };
+  } catch (err) {
+    if (err instanceof ParseError) {
+      return { status: 'invalid', message: err.message, position: err.position };
+    }
+    throw err;
+  }
 }
 
 /**
- * Hook that parses a filter expression and evaluates it against a packet list.
- * Returns the filtered packets and validation state.
+ * The packets an applied display filter shows. An invalid filter is never
+ * applied (the bar refuses it), so this only ever sees empty or valid.
  */
-export function useDisplayFilter<T extends Packet | PcapPacket>(
-  packets: T[],
-  filterExpression: string,
-): UseDisplayFilterResult<T> {
-  const { ast, isValid, error } = useMemo(() => {
-    const trimmed = filterExpression.trim();
-    if (!trimmed) {
-      return { ast: null, isValid: true, error: null };
-    }
-    const validationError = validate(trimmed);
-    if (validationError) {
-      return { ast: null, isValid: false, error: validationError };
-    }
-    try {
-      const parsed = parse(trimmed);
-      return { ast: parsed, isValid: true, error: null };
-    } catch (err) {
-      return {
-        ast: null,
-        isValid: false,
-        error: err instanceof Error ? err.message : 'Parse error',
-      };
-    }
-  }, [filterExpression]);
-
-  const filteredPackets = useMemo(() => {
-    if (!ast) {
-      return packets;
-    }
-    return packets.filter((packet) => evaluate(ast as ASTNode, packet));
-  }, [packets, ast]);
-
-  return { filteredPackets, isValid, error };
+export function useDisplayFilter(packets: CapturePacket[], applied: string): CapturePacket[] {
+  const state = useMemo(() => parseFilter(applied), [applied]);
+  return useMemo(() => {
+    if (state.status !== 'valid') return packets;
+    return packets.filter((packet) => evaluate(state.ast, packet));
+  }, [packets, state]);
 }

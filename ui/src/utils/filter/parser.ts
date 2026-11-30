@@ -1,69 +1,52 @@
+import { ParseError } from './errors';
 import { tokenize } from './lexer';
-import type { ASTNode, ComparisonOperator, Token } from './types';
-import { BARE_PROTOCOLS } from './types';
-
-export class ParseError extends Error {
-  position: number;
-  constructor(message: string, position: number) {
-    super(message);
-    this.name = 'ParseError';
-    this.position = position;
-  }
-}
+import type { ASTNode, ComparisonOperator, SetMember, Token } from './types';
+import { isKnownName } from './types';
 
 /**
- * Parse a filter expression string into an AST.
- * Grammar (precedence low to high):
- *   expr     = or_expr
- *   or_expr  = and_expr ( '||' and_expr )*
- *   and_expr = not_expr ( '&&' not_expr )*
- *   not_expr = '!' not_expr | primary
- *   primary  = '(' expr ')' | comparison | field_exists
+ * Parse a Wireshark display filter into an AST.
+ *
+ *   expr       = and_expr ( '||' and_expr )*
+ *   and_expr   = not_expr ( '&&' not_expr )*
+ *   not_expr   = '!' not_expr | primary
+ *   primary    = '(' expr ')' | name [ operator value | 'in' set ]
+ *   set        = '{' member ( [','] member )* '}'
+ *
+ * Unknown names are an error, as in Wireshark: a typo must say so rather than
+ * quietly match nothing.
  */
 export function parse(input: string): ASTNode {
-  const tokens = tokenize(input);
-  const parser = new Parser(tokens);
-  const ast = parser.parseExpression();
+  const parser = new Parser(tokenize(input));
+  const ast = parser.parseOr();
   parser.expectEnd();
   return ast;
 }
 
-/**
- * Validate a filter expression. Returns null if valid, error message if invalid.
- */
+/** The error message for an invalid filter, or null when it is valid or empty. */
 export function validate(input: string): string | null {
-  if (!input.trim()) {
-    return null; // empty is valid (no filter)
-  }
+  if (!input.trim()) return null;
   try {
     parse(input);
     return null;
   } catch (err) {
-    if (err instanceof ParseError) {
-      return err.message;
-    }
-    return 'Invalid filter expression';
+    if (err instanceof ParseError) return err.message;
+    throw err;
   }
 }
 
 class Parser {
   private pos = 0;
-  private tokens: Token[];
+  private readonly tokens: Token[];
 
   constructor(tokens: Token[]) {
     this.tokens = tokens;
   }
 
-  parseExpression(): ASTNode {
-    return this.parseOr();
-  }
-
-  private parseOr(): ASTNode {
+  parseOr(): ASTNode {
     let left = this.parseAnd();
     while (this.peek().type === 'LOGICAL' && this.peek().value === '||') {
       this.advance();
-      const right = this.parseAnd();
-      left = { type: 'Logical', operator: '||', left, right };
+      left = { type: 'Logical', operator: '||', left, right: this.parseAnd() };
     }
     return left;
   }
@@ -72,8 +55,7 @@ class Parser {
     let left = this.parseNot();
     while (this.peek().type === 'LOGICAL' && this.peek().value === '&&') {
       this.advance();
-      const right = this.parseNot();
-      left = { type: 'Logical', operator: '&&', left, right };
+      left = { type: 'Logical', operator: '&&', left, right: this.parseNot() };
     }
     return left;
   }
@@ -81,57 +63,70 @@ class Parser {
   private parseNot(): ASTNode {
     if (this.peek().type === 'NOT') {
       this.advance();
-      const operand = this.parseNot();
-      return { type: 'Not', operand };
+      return { type: 'Not', operand: this.parseNot() };
     }
     return this.parsePrimary();
   }
 
   private parsePrimary(): ASTNode {
-    const token = this.peek();
-
-    // Grouped expression
+    const token = this.advance();
     if (token.type === 'LPAREN') {
-      this.advance();
-      const expr = this.parseExpression();
+      const inner = this.parseOr();
       if (this.peek().type !== 'RPAREN') {
-        throw new ParseError('Expected closing parenthesis', this.peek().position);
+        throw new ParseError('Missing closing parenthesis.', token.position);
       }
       this.advance();
-      return { type: 'Group', expression: expr };
+      return inner;
     }
-
-    // Field name or bare protocol
-    if (token.type === 'FIELD') {
-      this.advance();
-      const fieldName = token.value;
-
-      // Check if next is an operator -> comparison
-      if (this.peek().type === 'OPERATOR') {
-        const operator = this.advance().value as ComparisonOperator;
-        const valueToken = this.peek();
-
-        if (valueToken.type !== 'LITERAL' && valueToken.type !== 'FIELD') {
-          throw new ParseError(`Expected value after operator '${operator}'`, valueToken.position);
-        }
-        this.advance();
-
-        const value = parseValue(valueToken.value);
-        return { type: 'Comparison', field: fieldName, operator, value };
-      }
-
-      // Bare field name -> existence check or protocol match
-      if (BARE_PROTOCOLS.includes(fieldName.toLowerCase() as (typeof BARE_PROTOCOLS)[number])) {
-        return { type: 'FieldExists', field: fieldName.toLowerCase() };
-      }
-
-      return { type: 'FieldExists', field: fieldName };
+    if (token.type !== 'FIELD') {
+      throw new ParseError(unexpected(token), token.position);
     }
+    const field = token.value;
+    if (!isKnownName(field)) {
+      throw new ParseError(`"${field}" is neither a field nor a protocol name.`, token.position);
+    }
+    if (this.peek().type !== 'OPERATOR') {
+      return { type: 'FieldExists', field };
+    }
+    const operator = this.advance();
+    if (operator.value === 'in') {
+      return { type: 'Membership', field, members: this.parseSet(operator) };
+    }
+    const value = this.advance();
+    if (value.type !== 'LITERAL') {
+      throw new ParseError(`Missing value after "${operator.value}".`, operator.position);
+    }
+    if (operator.value === 'matches') {
+      checkRegex(value);
+    }
+    return {
+      type: 'Comparison',
+      field,
+      operator: operator.value as ComparisonOperator,
+      value: value.value,
+    };
+  }
 
-    throw new ParseError(
-      `Unexpected token '${token.value || token.type}' at position ${token.position}`,
-      token.position,
-    );
+  private parseSet(operator: Token): SetMember[] {
+    if (this.advance().type !== 'LBRACE') {
+      throw new ParseError(
+        '"in" needs a set of values in braces, e.g. {80 443}.',
+        operator.position,
+      );
+    }
+    const members: SetMember[] = [];
+    while (this.peek().type === 'LITERAL' || this.peek().type === 'COMMA') {
+      const token = this.advance();
+      if (token.type === 'COMMA') continue;
+      members.push(setMember(token));
+    }
+    if (this.advance().type !== 'RBRACE') {
+      throw new ParseError('The set is missing its closing brace.', operator.position);
+    }
+    if (members.length === 0) {
+      throw new ParseError('The set is empty.', operator.position);
+    }
+    return members;
   }
 
   private peek(): Token {
@@ -139,27 +134,35 @@ class Parser {
   }
 
   private advance(): Token {
-    // Past the end is EOF, the same answer peek() already gives — advancing
-    // off the end should not hand the caller undefined typed as a Token.
     const token = this.peek();
     this.pos++;
     return token;
   }
 
   expectEnd(): void {
-    if (this.peek().type !== 'EOF') {
-      throw new ParseError(
-        `Unexpected token '${this.peek().value}' at position ${this.peek().position}`,
-        this.peek().position,
-      );
-    }
+    const token = this.peek();
+    if (token.type !== 'EOF') throw new ParseError(unexpected(token), token.position);
   }
 }
 
-function parseValue(raw: string): string | number {
-  const num = Number(raw);
-  if (!Number.isNaN(num) && raw.trim() !== '') {
-    return num;
+function unexpected(token: Token): string {
+  return token.type === 'EOF'
+    ? 'The filter ends too soon.'
+    : `"${token.value}" was unexpected in this context.`;
+}
+
+function setMember(token: Token): SetMember {
+  const range = /^(-?\d+)\.\.(-?\d+)$/.exec(token.value);
+  if (range) {
+    return { low: Number(range[1]), high: Number(range[2]) };
   }
-  return raw;
+  return { value: token.value };
+}
+
+function checkRegex(token: Token): void {
+  try {
+    new RegExp(token.value);
+  } catch {
+    throw new ParseError(`"${token.value}" is not a valid regular expression.`, token.position);
+  }
 }

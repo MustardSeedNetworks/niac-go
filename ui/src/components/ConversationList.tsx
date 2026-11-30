@@ -1,6 +1,6 @@
 import { memo, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { PcapPacket } from '../api/types';
+import type { CapturePacket } from '../api/packet-types';
 import { Card } from '../shared/Card';
 import { CategoryChip } from '../shared/CategoryChip';
 import { DataTable, type DataTableColumn } from '../shared/DataTable';
@@ -14,10 +14,9 @@ import {
 } from '../utils/conversations';
 import { formatBytes, formatDurationSeconds } from '../utils/format';
 import { GlossaryPopover } from './GlossaryPopover';
-import type { Packet } from './PacketList';
 
 interface ConversationListProps {
-  packets: (Packet | PcapPacket)[];
+  packets: CapturePacket[];
   onSelectConversation: (filterExpression: string) => void;
 }
 

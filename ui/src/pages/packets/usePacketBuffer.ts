@@ -1,23 +1,39 @@
 import { useCallback, useReducer } from 'react';
-import type { Packet } from '../../components/PacketList';
+import type { CapturePacket } from '../../api/packet-types';
+import type { StreamedPacket } from './packet-from-stream';
 
-export const MAX_PACKETS = 100;
+/**
+ * Frames the browser keeps. Wireshark keeps everything because it writes to a
+ * temp file; a browser tab has only memory, so the oldest frames go and the
+ * status bar says how many. The daemon's ring still has them for the pcapng.
+ */
+export const MAX_PACKETS = 5000;
 
 interface BufferState {
-  retained: Packet[];
-  visible: Packet[];
+  retained: CapturePacket[];
+  visible: CapturePacket[];
   paused: boolean;
   pending: number;
   evicted: number;
+  /** No. of the next frame: Wireshark numbers from 1 and never renumbers. */
+  nextNumber: number;
+  /** Arrival of frame 1, the zero of frame.time_relative. */
+  firstEpochMs: number | null;
 }
 
-type BufferAction = { type: 'packet'; packet: Packet } | { type: 'toggle' } | { type: 'clear' };
+type BufferAction =
+  | { type: 'packet'; packet: StreamedPacket }
+  | { type: 'toggle' }
+  | { type: 'clear' };
+
 const emptyBuffer: BufferState = {
   retained: [],
   visible: [],
   paused: false,
   pending: 0,
   evicted: 0,
+  nextNumber: 1,
+  firstEpochMs: null,
 };
 
 function reduceBuffer(state: BufferState, action: BufferAction): BufferState {
@@ -25,19 +41,33 @@ function reduceBuffer(state: BufferState, action: BufferAction): BufferState {
   if (action.type === 'toggle') {
     return { ...state, paused: !state.paused, visible: state.retained, pending: 0 };
   }
-  const retained = [...state.retained, action.packet].slice(-MAX_PACKETS);
+  const arrival = Date.parse(action.packet.timestamp);
+  const firstEpochMs = state.firstEpochMs ?? (Number.isNaN(arrival) ? 0 : arrival);
+  const packet: CapturePacket = {
+    ...action.packet,
+    id: `live-${state.nextNumber}`,
+    number: state.nextNumber,
+    relativeTime: Number.isNaN(arrival) ? 0 : (arrival - firstEpochMs) / 1000,
+  };
+  const full = state.retained.length === MAX_PACKETS;
+  const retained = full ? [...state.retained.slice(1), packet] : [...state.retained, packet];
   return {
     ...state,
     retained,
     visible: state.paused ? state.visible : retained,
     pending: state.paused ? state.pending + 1 : 0,
-    evicted: state.evicted + Number(state.retained.length === MAX_PACKETS),
+    evicted: state.evicted + Number(full),
+    nextNumber: state.nextNumber + 1,
+    firstEpochMs,
   };
 }
 
 export function usePacketBuffer() {
   const [state, dispatch] = useReducer(reduceBuffer, emptyBuffer);
-  const appendPacket = useCallback((packet: Packet) => dispatch({ type: 'packet', packet }), []);
+  const appendPacket = useCallback(
+    (packet: StreamedPacket) => dispatch({ type: 'packet', packet }),
+    [],
+  );
   const clearPackets = useCallback(() => dispatch({ type: 'clear' }), []);
   const togglePause = useCallback(() => dispatch({ type: 'toggle' }), []);
   return { ...state, appendPacket, clearPackets, togglePause };

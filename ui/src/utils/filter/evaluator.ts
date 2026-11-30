@@ -1,237 +1,137 @@
-import type { PcapPacket } from '../../api/types';
-import type { Packet } from '../../components/PacketList';
-import type { ASTNode } from './types';
-import { BARE_PROTOCOLS } from './types';
+import type { CapturePacket } from '../../api/packet-types';
+import { fieldIndex } from '../dissection';
+import type { ASTNode, ComparisonOperator, SetMember } from './types';
+import { FIELD_ALIASES, PROTOCOLS } from './types';
 
-type PacketLike = Packet | PcapPacket;
+// Packets are immutable once captured, so each one's index is built once no
+// matter how many filters and colouring rules read it.
+const indexes = new WeakMap<CapturePacket, Map<string, string[]>>();
 
-/**
- * Evaluate a parsed filter AST against a packet.
- * Returns true if the packet matches the filter expression.
- */
-export function evaluate(node: ASTNode, packet: PacketLike): boolean {
+/** The packet's field index, built once per packet. */
+export function packetFields(packet: CapturePacket): Map<string, string[]> {
+  let index = indexes.get(packet);
+  if (!index) {
+    index = fieldIndex(packet);
+    indexes.set(packet, index);
+  }
+  return index;
+}
+
+/** Whether a packet matches a parsed display filter. */
+export function evaluate(node: ASTNode, packet: CapturePacket): boolean {
+  return evaluateIn(node, packetFields(packet));
+}
+
+function evaluateIn(node: ASTNode, index: Map<string, string[]>): boolean {
   switch (node.type) {
-    case 'Comparison':
-      return evaluateComparison(node.field, node.operator, node.value, packet);
-
-    case 'FieldExists':
-      return evaluateFieldExists(node.field, packet);
-
     case 'Logical':
-      if (node.operator === '&&') {
-        return evaluate(node.left, packet) && evaluate(node.right, packet);
-      }
-      return evaluate(node.left, packet) || evaluate(node.right, packet);
-
+      return node.operator === '&&'
+        ? evaluateIn(node.left, index) && evaluateIn(node.right, index)
+        : evaluateIn(node.left, index) || evaluateIn(node.right, index);
     case 'Not':
-      return !evaluate(node.operand, packet);
-
-    case 'Group':
-      return evaluate(node.expression, packet);
-
-    case 'FieldAccess':
-      return evaluateFieldExists(node.field, packet);
-
-    case 'Literal':
-      return Boolean(node.value);
-  }
-}
-
-/**
- * Resolve a field name to the actual packet value.
- */
-function resolveField(field: string, packet: PacketLike): string | number | boolean | null {
-  const protocol = getProtocol(packet);
-  const headers = getHeaders(packet);
-
-  switch (field) {
-    case 'ip.src':
-      return getSourceIp(packet);
-    case 'ip.dst':
-      return getDestIp(packet);
-    case 'tcp.port':
-    case 'udp.port': {
-      // Returns source or dest port for matching purposes
-      const src = getSourcePort(packet);
-      const dst = getDestPort(packet);
-      return src ?? dst ?? null;
+      return !evaluateIn(node.operand, index);
+    case 'FieldExists':
+      return valuesOf(node.field, index) !== null;
+    case 'Comparison': {
+      const values = valuesOf(node.field, index);
+      if (!values) return false;
+      // Wireshark: `a != b` is "no value of a equals b", not "some value
+      // differs" — so `ip.addr != x` excludes every packet that mentions x.
+      if (node.operator === '!=') return !values.some((v) => compare(v, '==', node.value));
+      return values.some((v) => compare(v, node.operator, node.value));
     }
-    case 'tcp.srcport':
-    case 'udp.srcport':
-      return getSourcePort(packet) ?? null;
-    case 'tcp.dstport':
-    case 'udp.dstport':
-      return getDestPort(packet) ?? null;
-    case 'tcp.flags.syn':
-      return hasTcpFlag(headers, 'SYN');
-    case 'tcp.flags.ack':
-      return hasTcpFlag(headers, 'ACK');
-    case 'tcp.flags.fin':
-      return hasTcpFlag(headers, 'FIN');
-    case 'tcp.flags.rst':
-      return hasTcpFlag(headers, 'RST');
-    case 'tcp.flags.psh':
-      return hasTcpFlag(headers, 'PSH');
-    case 'eth.src':
-      return getEthField(headers, 'src');
-    case 'eth.dst':
-      return getEthField(headers, 'dst');
-    case 'protocol':
-      return protocol;
-    case 'frame.len':
-      return getLength(packet);
-    default:
-      // Try to resolve from headers map
-      return resolveFromHeaders(field, headers);
-  }
-}
-
-function evaluateComparison(
-  field: string,
-  operator: string,
-  value: string | number,
-  packet: PacketLike,
-): boolean {
-  // Special case: tcp.port/udp.port should check both source and dest
-  if (field === 'tcp.port' || field === 'udp.port') {
-    const proto = (field.split('.')[0] ?? '').toUpperCase();
-    if (getProtocol(packet).toUpperCase() !== proto) {
-      return false;
+    case 'Membership': {
+      const values = valuesOf(node.field, index);
+      return values?.some((v) => node.members.some((m) => inMember(v, m))) ?? false;
     }
-    const srcPort = getSourcePort(packet);
-    const dstPort = getDestPort(packet);
-    const matchSrc = srcPort !== undefined && compareValues(srcPort, operator, value);
-    const matchDst = dstPort !== undefined && compareValues(dstPort, operator, value);
-    return matchSrc || matchDst;
   }
-
-  const fieldValue = resolveField(field, packet);
-  if (fieldValue === null || fieldValue === undefined) {
-    return false;
-  }
-
-  return compareValues(fieldValue, operator, value);
 }
 
-function compareValues(
-  fieldValue: string | number | boolean,
-  operator: string,
-  value: string | number,
-): boolean {
+/** All values of a field, or null when the packet does not carry it. */
+function valuesOf(field: string, index: Map<string, string[]>): string[] | null {
+  const aliased = FIELD_ALIASES[field];
+  if (aliased) {
+    const values = aliased.flatMap((target) => index.get(target) ?? []);
+    return values.length > 0 ? values : null;
+  }
+  const values = index.get(field);
+  if (values) return values;
+  if (!(field in PROTOCOLS) && index.has(`_proto.${field}`)) return [''];
+  return null;
+}
+
+function compare(actual: string, operator: ComparisonOperator, expected: string): boolean {
   switch (operator) {
     case '==':
-      return String(fieldValue).toLowerCase() === String(value).toLowerCase();
     case '!=':
-      return String(fieldValue).toLowerCase() !== String(value).toLowerCase();
+      return equal(actual, expected);
     case 'contains':
-      return String(fieldValue).toLowerCase().includes(String(value).toLowerCase());
-    case '>':
-      return Number(fieldValue) > Number(value);
-    case '<':
-      return Number(fieldValue) < Number(value);
-    case '>=':
-      return Number(fieldValue) >= Number(value);
-    case '<=':
-      return Number(fieldValue) <= Number(value);
-    default:
-      return false;
-  }
-}
-
-function evaluateFieldExists(field: string, packet: PacketLike): boolean {
-  // Bare protocol names check if the packet is that protocol
-  if (BARE_PROTOCOLS.includes(field.toLowerCase() as (typeof BARE_PROTOCOLS)[number])) {
-    const wanted = field.toLowerCase();
-    if (getProtocol(packet).toLowerCase() === wanted) {
-      return true;
+      return actual.includes(expected);
+    case 'matches':
+      // Wireshark's `matches` is case-insensitive by default.
+      return new RegExp(expected, 'i').test(actual);
+    default: {
+      const a = toNumber(actual);
+      const b = toNumber(expected);
+      if (a === null || b === null) return false;
+      if (operator === '>') return a > b;
+      if (operator === '<') return a < b;
+      if (operator === '>=') return a >= b;
+      return a <= b;
     }
-    // `protocol` holds the application protocol once one is recognised, so an
-    // HTTP packet is still a TCP packet and `tcp` must match it — as it does in
-    // Wireshark. The transport is in the headers the analyzer emits (#1497).
-    return Boolean(getHeaders(packet)?.[wanted]);
   }
-
-  // For dotted fields, check if the field resolves to a non-null value
-  const value = resolveField(field, packet);
-  if (typeof value === 'boolean') {
-    return value;
-  }
-  return value !== null && value !== undefined && value !== '';
 }
 
-// -- Packet field accessors (handle both Packet and PcapPacket types) --
-
-function getProtocol(packet: PacketLike): string {
-  return packet.protocol ?? '';
+function inMember(value: string, member: SetMember): boolean {
+  if ('value' in member) return equal(value, member.value);
+  const n = toNumber(value);
+  return n !== null && n >= member.low && n <= member.high;
 }
 
-function getSourceIp(packet: PacketLike): string {
-  return packet.sourceIp ?? '';
+function equal(actual: string, expected: string): boolean {
+  const a = toNumber(actual);
+  const b = toNumber(expected);
+  if (a !== null && b !== null) return a === b;
+  if (expected.includes('/')) return inCidr(actual, expected);
+  const macA = normaliseMac(actual);
+  const macB = normaliseMac(expected);
+  if (macA && macB) return macA === macB;
+  if (expected === 'True' || expected === 'TRUE' || expected === 'true') return actual === '1';
+  if (expected === 'False' || expected === 'FALSE' || expected === 'false') return actual === '0';
+  return actual === expected;
 }
 
-function getDestIp(packet: PacketLike): string {
-  return packet.destIp ?? '';
+/** Decimal or 0x-hex integers; anything else (addresses, names) is not a number. */
+function toNumber(text: string): number | null {
+  if (!/^(-?\d+(\.\d+)?|0x[0-9a-fA-F]+)$/.test(text)) return null;
+  return Number(text);
 }
 
-function getSourcePort(packet: PacketLike): number | undefined {
-  return packet.sourcePort;
+function normaliseMac(text: string): string | null {
+  const parts = text.split(/[:-]/);
+  if (parts.length !== 6 || !parts.every((p) => /^[0-9a-fA-F]{2}$/.test(p))) return null;
+  return parts.join(':').toLowerCase();
 }
 
-function getDestPort(packet: PacketLike): number | undefined {
-  return packet.destPort;
-}
-
-function getHeaders(packet: PacketLike): Record<string, unknown> {
-  return (packet.headers as Record<string, unknown>) ?? {};
-}
-
-function getLength(packet: PacketLike): number {
-  if ('length' in packet && typeof packet.length === 'number') {
-    return packet.length;
-  }
-  if ('size' in packet && typeof packet.size === 'number') {
-    return packet.size;
-  }
-  return 0;
-}
-
-function hasTcpFlag(headers: Record<string, unknown>, flag: string): boolean {
-  const tcp = headers.tcp as Record<string, unknown> | undefined;
-  if (!tcp) return false;
-
-  const flags = tcp.flags;
-  if (typeof flags === 'string') {
-    return flags.toUpperCase().includes(flag.toUpperCase());
-  }
-  if (Array.isArray(flags)) {
-    return flags.some((f) => String(f).toUpperCase() === flag.toUpperCase());
-  }
-  return false;
-}
-
-function getEthField(headers: Record<string, unknown>, field: 'src' | 'dst'): string | null {
-  const eth = headers.ethernet as Record<string, unknown> | undefined;
-  if (!eth) return null;
-
-  const key = field === 'src' ? 'srcMac' : 'dstMac';
-  const altKey = field === 'src' ? 'src' : 'dst';
-  const value = eth[key] ?? eth[altKey];
-  return typeof value === 'string' ? value : null;
-}
-
-function resolveFromHeaders(field: string, headers: Record<string, unknown>): string | null {
-  const parts = field.split('.');
-  let current: unknown = headers;
-
+function ipv4ToInt(text: string): number | null {
+  const parts = text.split('.');
+  if (parts.length !== 4) return null;
+  let n = 0;
   for (const part of parts) {
-    if (current === null || current === undefined || typeof current !== 'object') {
-      return null;
-    }
-    current = (current as Record<string, unknown>)[part];
+    if (!/^\d{1,3}$/.test(part) || Number(part) > 255) return null;
+    n = n * 256 + Number(part);
   }
+  return n;
+}
 
-  if (current === null || current === undefined) {
-    return null;
+function inCidr(address: string, cidr: string): boolean {
+  const [network = '', bitsText = ''] = cidr.split('/');
+  const addr = ipv4ToInt(address);
+  const net = ipv4ToInt(network);
+  const bits = Number(bitsText);
+  if (addr === null || net === null || !Number.isInteger(bits) || bits < 0 || bits > 32) {
+    return false;
   }
-  return String(current);
+  const block = 2 ** (32 - bits);
+  return Math.floor(addr / block) === Math.floor(net / block);
 }

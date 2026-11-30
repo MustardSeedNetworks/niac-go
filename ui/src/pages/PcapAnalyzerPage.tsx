@@ -1,53 +1,52 @@
-import { Download, FileSearch, Info, Palette, Share2, Trash2 } from 'lucide-react';
+import { Download, FileSearch, Info, Trash2 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { fetchPcapAnalysis, uploadPcapWithProgress } from '../api/client';
 import { isApiError } from '../api/errors';
+import type { CapturePacket } from '../api/packet-types';
 import type { PcapAnalysisResult, PcapPacket } from '../api/types';
-import { ColoringRulesPanel } from '../components/ColoringRulesPanel';
 import { ConversationList } from '../components/ConversationList';
-import { FilterBar } from '../components/FilterBar';
+import { CaptureWorkspace } from '../components/capture/CaptureWorkspace';
 import { GlossaryPopover } from '../components/GlossaryPopover';
-import { HexDumpViewer } from '../components/HexDumpViewer';
-import { PacketDetails } from '../components/PacketDetails';
-import type { Packet } from '../components/PacketList';
-import { PcapPacketList } from '../components/pcap/PcapPacketList';
 import { PcapStats } from '../components/pcap/PcapStats';
 import { PcapUploader } from '../components/pcap/PcapUploader';
-import { StreamView } from '../components/StreamView';
 import { iconSizes } from '../constants/sizes';
-import { useColoringRules } from '../hooks/useColoringRules';
-import { useDisplayFilter } from '../hooks/useDisplayFilter';
 import { useToast } from '../hooks/useToast';
+import { Alert } from '../shared/Alert';
 import { Button } from '../shared/Button';
 import { Card } from '../shared/Card';
 import { CategoryChip } from '../shared/CategoryChip';
+import { EmptyState } from '../shared/EmptyState';
 import { StatusPill } from '../shared/StatusPill';
 import { Tooltip } from '../shared/Tooltip';
-import { Inspector, InspectorPane, InspectorPanes, InspectorRecords } from '../ui/Inspector';
 import { H2, SmallText } from '../ui/Typography';
-import { canFollowStream, getStreamFilter } from '../utils/conversations';
 import { fileToBase64 } from '../utils/file';
-import { buildProtocolLayers, computeHeaderBoundary } from '../utils/protocol-layers';
+import { exportDissectionsJson } from './packets/useCaptureExport';
 
 /**
- * Convert PcapPacket to Packet for PacketDetails component
+ * The analyzer's rows as capture packets: Wireshark's No. is the file order
+ * and frame.time_relative counts from the first frame in the file.
  */
-function pcapPacketToPacket(pcapPacket: PcapPacket): Packet {
-  return {
-    id: pcapPacket.id,
-    timestamp: pcapPacket.timestamp,
-    protocol: pcapPacket.protocol,
-    sourceIp: pcapPacket.sourceIp,
-    destIp: pcapPacket.destIp,
-    sourcePort: pcapPacket.sourcePort,
-    destPort: pcapPacket.destPort,
-    size: pcapPacket.length,
-    summary: pcapPacket.info,
-    rawData: pcapPacket.rawData || '',
-    headers: pcapPacket.headers,
-    byteRanges: pcapPacket.byteRanges,
-  };
+function toCapturePackets(packets: PcapPacket[]): CapturePacket[] {
+  const first = Date.parse(packets[0]?.timestamp ?? '');
+  return packets.map((packet) => {
+    const arrival = Date.parse(packet.timestamp);
+    return {
+      id: packet.id,
+      number: packet.number,
+      timestamp: packet.timestamp,
+      relativeTime: Number.isNaN(arrival) || Number.isNaN(first) ? 0 : (arrival - first) / 1000,
+      protocol: packet.protocol,
+      length: packet.length,
+      info: packet.info,
+      rawData: packet.rawData ?? '',
+      tree: packet.tree ?? [],
+      sourceIp: packet.sourceIp,
+      destIp: packet.destIp,
+      sourcePort: packet.sourcePort,
+      destPort: packet.destPort,
+    };
+  });
 }
 
 /**
@@ -86,37 +85,18 @@ export function PcapAnalyzerPage() {
     uploadController.current?.abort();
   }, []);
 
-  // Selected packet state
-  const [selectedPacket, setSelectedPacket] = useState<PcapPacket | null>(null);
-  const [highlightRange, setHighlightRange] = useState<[number, number] | undefined>(undefined);
-
-  // Filter state - single expression replaces 4 separate filters
-  const [filterExpression, setFilterExpression] = useState('');
-
   // View mode state
   const [viewMode, setViewMode] = useState<'packets' | 'stats' | 'conversations'>('packets');
-  const [showColoringRules, setShowColoringRules] = useState(false);
-  const [showStreamView, setShowStreamView] = useState(false);
-
-  // Coloring rules
-  const {
-    rules: coloringRules,
-    setRules: setColoringRules,
-    getRowStyle,
-    resetRules: resetColoringRules,
-  } = useColoringRules();
-
-  // Apply display filter to packets
-  const { filteredPackets } = useDisplayFilter(analysisResult?.packets ?? [], filterExpression);
+  // Set when a conversation is chosen, so the packet list opens filtered to it.
+  const [conversationFilter, setConversationFilter] = useState<string | undefined>(undefined);
 
   // Handle file selection
   const handleFileSelect = useCallback((file: File | null) => {
     setSelectedFile(file);
     setAnalysisResult(null);
-    setSelectedPacket(null);
     setValidationError(null);
     setSuccess(null);
-    setFilterExpression('');
+    setConversationFilter(undefined);
   }, []);
 
   // Handle rejected file (invalid type/size) — surface the reason instead of failing silently
@@ -156,12 +136,6 @@ export function PcapAnalyzerPage() {
 
       setAnalysisResult(result);
       setSuccess(tPages('libraryPcaps.analyzer.analyzeSuccess', { count: result.packets.length }));
-
-      // Auto-select first packet
-      const firstPacket = result.packets[0];
-      if (firstPacket) {
-        setSelectedPacket(firstPacket);
-      }
     } catch (err) {
       // A cancel is the operator's own decision, not a failure: leave the
       // page exactly as it was, with the file still selected to retry.
@@ -185,20 +159,13 @@ export function PcapAnalyzerPage() {
     }
   }, [selectedFile, showError, tPages]);
 
-  // Handle packet selection
-  const handleSelectPacket = useCallback((packet: PcapPacket) => {
-    setSelectedPacket(packet);
-    setHighlightRange(undefined);
-  }, []);
-
   // Handle clear
   const handleClear = useCallback(() => {
     setSelectedFile(null);
     setAnalysisResult(null);
-    setSelectedPacket(null);
     setValidationError(null);
     setSuccess(null);
-    setFilterExpression('');
+    setConversationFilter(undefined);
   }, []);
 
   // Export packets as JSON
@@ -221,37 +188,11 @@ export function PcapAnalyzerPage() {
 
   // Handle conversation selection - switch to packets view with filter
   const handleSelectConversation = useCallback((filter: string) => {
-    setFilterExpression(filter);
+    setConversationFilter(filter);
     setViewMode('packets');
   }, []);
 
-  // Follow Stream
-  const handleFollowStream = useCallback(() => {
-    if (!selectedPacket) return;
-    const filter = getStreamFilter(selectedPacket);
-    if (filter) {
-      setFilterExpression(filter);
-      setShowStreamView(true);
-    }
-  }, [selectedPacket]);
-
-  const followable = useMemo(() => canFollowStream(selectedPacket), [selectedPacket]);
-
-  const streamPackets = useMemo(() => {
-    if (!selectedPacket || !showStreamView) return [];
-    return filteredPackets;
-  }, [selectedPacket, showStreamView, filteredPackets]);
-
-  const clientEndpoint = useMemo(() => {
-    if (!selectedPacket) return '';
-    return `${selectedPacket.sourceIp}:${selectedPacket.sourcePort ?? 0}`;
-  }, [selectedPacket]);
-
-  // Convert selected packet for PacketDetails component
-  const selectedPacketForDetails = useMemo(
-    () => (selectedPacket ? pcapPacketToPacket(selectedPacket) : null),
-    [selectedPacket],
-  );
+  const packets = useMemo(() => toCapturePackets(analysisResult?.packets ?? []), [analysisResult]);
 
   return (
     <div className="stack-xl">
@@ -357,25 +298,6 @@ export function PcapAnalyzerPage() {
                   <Button
                     variant="ghost"
                     size="sm"
-                    onClick={() => setShowColoringRules(true)}
-                    icon={<Palette className={iconSizes.md} />}
-                  >
-                    {tPages('libraryPcaps.analyzer.colorsButton')}
-                  </Button>
-
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={handleFollowStream}
-                    icon={<Share2 className={iconSizes.md} />}
-                    disabled={!followable}
-                  >
-                    {tPages('libraryPcaps.analyzer.followStreamButton')}
-                  </Button>
-
-                  <Button
-                    variant="ghost"
-                    size="sm"
                     onClick={handleClear}
                     icon={<Trash2 className={iconSizes.md} />}
                   >
@@ -388,38 +310,26 @@ export function PcapAnalyzerPage() {
 
           {/* Packets View */}
           {viewMode === 'packets' && (
-            <Inspector
-              filter={<FilterBar value={filterExpression} onChange={setFilterExpression} />}
-            >
-              <InspectorRecords>
-                <PcapPacketList
-                  packets={filteredPackets}
-                  totalPackets={analysisResult.packets.length}
-                  selectedPacketId={selectedPacket?.id ?? null}
-                  onSelectPacket={handleSelectPacket}
-                  getRowStyle={getRowStyle}
+            <CaptureWorkspace
+              packets={packets}
+              externalFilter={conversationFilter}
+              exportDisplayed={exportDissectionsJson}
+              notice={
+                analysisResult.treesTruncated ? (
+                  <Alert tone="warning">
+                    {tPages('capture.treesTruncated', {
+                      count: packets.filter((p) => p.tree.length > 0).length,
+                    })}
+                  </Alert>
+                ) : undefined
+              }
+              empty={
+                <EmptyState
+                  title={tPages('capture.empty.fileTitle')}
+                  hint={tPages('capture.empty.fileHint')}
                 />
-              </InspectorRecords>
-
-              <InspectorPanes>
-                <InspectorPane label={tPages('libraryPcaps.analyzer.hexDumpLabel')}>
-                  <HexDumpViewer
-                    rawData={selectedPacket?.rawData ?? ''}
-                    headerLength={computeHeaderBoundary(
-                      buildProtocolLayers(selectedPacket?.headers, selectedPacket ?? {}),
-                    )}
-                    highlightRange={highlightRange}
-                  />
-                </InspectorPane>
-
-                <InspectorPane label={tPages('libraryPcaps.analyzer.packetDetailsLabel')} scroll>
-                  <PacketDetails
-                    packet={selectedPacketForDetails}
-                    onFieldSelect={(start, end) => setHighlightRange([start, end])}
-                  />
-                </InspectorPane>
-              </InspectorPanes>
-            </Inspector>
+              }
+            />
           )}
 
           {/* Statistics View */}
@@ -433,10 +343,7 @@ export function PcapAnalyzerPage() {
 
           {/* Conversations View */}
           {viewMode === 'conversations' && (
-            <ConversationList
-              packets={analysisResult.packets}
-              onSelectConversation={handleSelectConversation}
-            />
+            <ConversationList packets={packets} onSelectConversation={handleSelectConversation} />
           )}
         </>
       )}
@@ -463,25 +370,6 @@ export function PcapAnalyzerPage() {
             </div>
           </div>
         </Card>
-      )}
-
-      {/* Coloring Rules Panel */}
-      {showColoringRules && (
-        <ColoringRulesPanel
-          rules={coloringRules}
-          onRulesChange={setColoringRules}
-          onReset={resetColoringRules}
-          onClose={() => setShowColoringRules(false)}
-        />
-      )}
-
-      {/* Stream View */}
-      {showStreamView && selectedPacket && (
-        <StreamView
-          packets={streamPackets}
-          clientEndpoint={clientEndpoint}
-          onClose={() => setShowStreamView(false)}
-        />
       )}
     </div>
   );

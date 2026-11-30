@@ -5,11 +5,10 @@ import { iconSizes } from '../constants/sizes';
 import { Button } from '../shared/Button';
 import { Modal } from '../shared/Modal';
 import { Tooltip } from '../shared/Tooltip';
-import { RULE_SWATCHES } from '../theme/coloringRuleSwatches';
 import { useCloseLabel } from '../ui/dialogLabels';
 import { SmallText } from '../ui/Typography';
 import type { ColoringRule } from '../utils/coloring-rules';
-import { generateRuleId } from '../utils/coloring-rules';
+import { colorInputValue, generateRuleId, NEW_RULE_COLORS } from '../utils/coloring-rules';
 import { validate } from '../utils/filter/parser';
 
 interface ColoringRulesPanelProps {
@@ -86,7 +85,7 @@ const RuleRow = memo(function RuleRow({
       <Tooltip text={t('coloringRules.textColor')}>
         <input
           type="color"
-          value={rule.foreground}
+          value={colorInputValue(rule.foreground)}
           onChange={(e) => onChange({ ...rule, foreground: e.target.value })}
           className="w-6 h-6 rounded cursor-pointer border-0 bg-transparent flex-shrink-0"
           aria-label={t('coloringRules.textColor')}
@@ -97,7 +96,7 @@ const RuleRow = memo(function RuleRow({
       <Tooltip text={t('coloringRules.backgroundColor')}>
         <input
           type="color"
-          value={rule.background}
+          value={colorInputValue(rule.background)}
           onChange={(e) => onChange({ ...rule, background: e.target.value })}
           className="w-6 h-6 rounded cursor-pointer border-0 bg-transparent flex-shrink-0"
           aria-label={t('coloringRules.backgroundColor')}
@@ -208,7 +207,7 @@ export const ColoringRulesPanel = memo(function ColoringRulesPanel({
         id: generateRuleId(),
         name: t('coloringRules.newRuleName'),
         filter: '',
-        ...RULE_SWATCHES.newRule,
+        ...NEW_RULE_COLORS,
         enabled: true,
       },
     ]);

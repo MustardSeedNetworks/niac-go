@@ -1,4 +1,120 @@
 {
+  "capture": {
+    "captureFilter": "Filtro de captura (BPF)",
+    "treesTruncated_one": "Esta captura es grande: los detalles y campos se conservan solo para el primer {{count}} paquete. Los filtros por campo no coinciden con el resto.",
+    "treesTruncated_other": "Esta captura es grande: los detalles y campos se conservan solo para los primeros {{count}} paquetes. Los filtros por campo no coinciden con el resto.",
+    "filter": {
+      "label": "Filtro de visualización",
+      "placeholder": "Aplicar un filtro de visualización … <Ctrl-/>",
+      "clear": "Borrar el filtro de visualización",
+      "apply": "Aplicar el filtro de visualización",
+      "suggestions": "Nombres de campos y protocolos"
+    },
+    "list": {
+      "label": "Lista de paquetes",
+      "noMatch": "Ningún paquete coincide con el filtro de visualización.",
+      "columns": {
+        "no": "N.º",
+        "time": "Tiempo",
+        "source": "Origen",
+        "destination": "Destino",
+        "protocol": "Protocolo",
+        "length": "Longitud",
+        "info": "Información"
+      }
+    },
+    "tree": {
+      "label": "Detalles del paquete",
+      "empty": "Seleccione un paquete para ver sus detalles."
+    },
+    "bytes": {
+      "empty": "Seleccione un paquete para ver sus bytes.",
+      "frame_one": "Trama ({{count}} byte)",
+      "frame_other": "Trama ({{count}} bytes)",
+      "truncated": "Trama ({{captured}} de {{total}} bytes capturados)"
+    },
+    "toolbar": {
+      "label": "Barra de captura",
+      "first": "Ir al primer paquete",
+      "previous": "Ir al paquete anterior (Ctrl+↑)",
+      "next": "Ir al paquete siguiente (Ctrl+↓)",
+      "last": "Ir al último paquete",
+      "expandAll": "Expandir todo (Ctrl+→)",
+      "collapseAll": "Contraer todo (Ctrl+←)",
+      "colorize": "Colorear la lista de paquetes",
+      "coloringRules": "Reglas de color",
+      "follow": "Seguir flujo",
+      "followTitle": "Seguir el flujo TCP o UDP del paquete seleccionado (Ctrl+Alt+Mayús+T)",
+      "export": "Exportar disecciones",
+      "exportTitle": "Exportar los paquetes mostrados y sus detalles como JSON",
+      "timeFormat": "Tiempo",
+      "autoScroll": "Desplazar automáticamente al último paquete",
+      "savePcapng": "Guardar .pcapng"
+    },
+    "time": {
+      "relative": "Segundos desde el inicio de la captura",
+      "previousCaptured": "Segundos desde el paquete capturado anterior",
+      "previousDisplayed": "Segundos desde el paquete mostrado anterior",
+      "timeOfDay": "Hora del día",
+      "dateTime": "Fecha y hora del día",
+      "utcDateTime": "Fecha y hora UTC",
+      "epoch": "Segundos desde 1970-01-01"
+    },
+    "panes": {
+      "list": "Lista de paquetes",
+      "details": "Detalles del paquete",
+      "bytes": "Bytes del paquete",
+      "resizeList": "Cambiar el tamaño de la lista de paquetes",
+      "resizeDetails": "Cambiar el tamaño de los detalles del paquete"
+    },
+    "status": {
+      "counts": "Paquetes: {{packets}} · Mostrados: {{displayed}} ({{percent}} %)",
+      "bytes_one": "{{count}} byte",
+      "bytes_other": "{{count}} bytes",
+      "live": "En vivo en {{iface}}",
+      "standalone": "Captura independiente en {{iface}}",
+      "paused_one": "En pausa · {{count}} nuevo",
+      "paused_other": "En pausa · {{count}} nuevos"
+    },
+    "menu": {
+      "treeLabel": "Acciones de los detalles del paquete",
+      "packetLabel": "Acciones del paquete",
+      "applyAsFilter": "Aplicar como filtro",
+      "prepareAsFilter": "Preparar como filtro",
+      "selected": "Seleccionado",
+      "notSelected": "No seleccionado",
+      "andSelected": "…y seleccionado",
+      "orSelected": "…o seleccionado",
+      "andNotSelected": "…y no seleccionado",
+      "orNotSelected": "…o no seleccionado",
+      "copy": "Copiar",
+      "copyDescription": "Descripción",
+      "copyFieldName": "Nombre del campo",
+      "copyValue": "Valor",
+      "copyAsFilter": "Como filtro",
+      "copySummary": "Resumen como texto",
+      "copyHexStream": "Bytes como flujo hexadecimal",
+      "expandSubtrees": "Expandir subárboles",
+      "collapseSubtrees": "Contraer subárboles",
+      "expandAll": "Expandir todo",
+      "collapseAll": "Contraer todo",
+      "conversationFilter": "Filtro de conversación",
+      "follow": "Seguir",
+      "tcpStream": "Flujo TCP",
+      "udpStream": "Flujo UDP"
+    },
+    "empty": {
+      "noSimulationTitle": "No hay ninguna simulación en ejecución",
+      "noSimulationHint": "Los paquetes aparecen aquí mientras se ejecuta una simulación. Inicie una en Simulación o capture desde una interfaz más abajo.",
+      "openSimulation": "Ir a Simulación",
+      "waitingTitle": "Esperando paquetes en {{iface}}",
+      "waitingHint": "La captura está en marcha. Las tramas aparecen en cuanto un dispositivo envía o recibe una.",
+      "pausedTitle": "En pausa",
+      "pausedHint": "Los paquetes nuevos se retienen durante la pausa. Reanude para mostrarlos.",
+      "fileTitle": "Esta captura no tiene paquetes",
+      "fileHint": "Se leyó el archivo, pero no contiene tramas que mostrar."
+    }
+  },
   "groups": {
     "overview": "Resumen",
     "library": "Biblioteca",
@@ -863,36 +979,13 @@
       "noDestinationData": "Sin datos de destino"
     },
     "list": {
-      "noPacketsTitle": "No hay paquetes para mostrar",
-      "noPacketsDescription": "Cargue un archivo PCAP para analizar",
-      "showingCount": "Mostrando {{shown}} de {{total}} paquetes",
-      "noMatchTitle": "Ningún paquete coincide con el filtro",
-      "noMatchDescription": "Pruebe a ajustar la expresión del filtro",
-      "cycleTimeModeTitle": "Haga clic para alternar: Absoluto / Relativo / Delta",
-      "headerSource": "Origen",
-      "headerDestination": "Destino",
-      "headerProtocol": "Protocolo",
-      "headerLength": "Longitud",
-      "headerInfo": "Información",
-      "waitingForStream": "Esperando flujo de paquetes...",
-      "modeLabel": "Modo:",
-      "headerPacket": "Paquetes",
-      "timeColumn": "Hora: {{mode}}"
+      "headerProtocol": "Protocolo"
     },
     "inspector": {
       "standaloneCapture": "Captura de paquetes independiente",
       "noInterfaces": "No se detectaron interfaces",
       "followStreamTitle": "Seguir flujo",
-      "followStreamDisabledTitle": "Seleccione un paquete TCP o UDP con puerto de origen y de destino para seguir su flujo",
       "noPayload": "No hay datos de carga útil disponibles para este flujo",
-      "selectPacketForProtocol": "Seleccione un paquete para ver las capas de protocolo",
-      "noProtocolLayers": "No hay capas de protocolo disponibles",
-      "expandAll": "Expandir todo",
-      "collapseAll": "Colapsar todo",
-      "protocolHeaders": "Encabezados de protocolo",
-      "selectPacketForDetails": "Seleccione un paquete para ver los detalles",
-      "exportButton": "Exportar filtrados (JSON)",
-      "exportButtonTitle": "Exportar los paquetes filtrados actuales como JSON",
       "exportPcapButton": "Exportar pcapng",
       "exportPcapButtonTitle": "Descargar lo que el daemon conservó de esta sesión como captura pcapng, con la decisión de fabric en cada trama",
       "exportPcapError": "No se pudo exportar la captura de la sesión",
@@ -901,28 +994,10 @@
       "viewTabsAriaLabel": "Vista de paquetes",
       "liveCaptureTab": "Captura en vivo",
       "pcapFilesTab": "Archivos PCAP",
-      "onInterfacePrefix": "en",
-      "standaloneTag": "Independiente",
       "stopCaptureButton": "Detener captura",
-      "colorsButton": "Colores",
       "reconnectButton": "Reconectar",
-      "autoScrollLabel": "Desplazamiento automático",
-      "packetsCountLabel": "{{shown}} / {{total}} paquetes",
-      "pendingCount_one": "{{count}} nuevo",
-      "pendingCount_other": "{{count}} nuevos",
       "evictedCount_one": "{{count}} descartado · límite de {{limit}} paquetes",
       "evictedCount_other": "{{count}} descartados · límite de {{limit}} paquetes",
-      "packetListLabel": "Lista de paquetes",
-      "pausedTag": "En pausa",
-      "hexDumpLabel": "Volcado hexadecimal",
-      "packetDetailsLabel": "Detalles del paquete",
-      "summaryLabel": "Resumen",
-      "ingressNetwork": "Red de entrada",
-      "routeDecision": "Decisión de ruta",
-      "hop": "Salto",
-      "egressNetwork": "Red de salida",
-      "physicalVlan": "VLAN física",
-      "egressRejectionReason": "Rechazo de salida",
       "standaloneDescriptionPart1": "Capture una interfaz sin iniciar una simulación. Las tramas se transmiten al visor a continuación en cuanto llegan al cable. O",
       "standaloneStartSimLink": "inicie una simulación",
       "standaloneDescriptionPart2": "si quiere que NIAC también responda en el cable.",
@@ -933,12 +1008,6 @@
       "startCaptureButton": "Iniciar captura",
       "stopCaptureConfirmTitle": "¿Detener la captura?",
       "stopCaptureConfirmMessage": "La captura se detiene de inmediato y esta interfaz vuelve a estar inactiva. Las tramas ya recibidas permanecen en el visor; expórtelas primero si las necesita."
-    },
-    "hexDump": {
-      "selectPacketPlaceholder": "Seleccione un paquete para ver el volcado hexadecimal",
-      "headerLegend": "Encabezado",
-      "payloadLegend": "Carga útil",
-      "selectedLegend": "Seleccionado"
     },
     "streamView": {
       "clientBytesLabel": "{{value}} B cliente",
@@ -968,9 +1037,6 @@
       "clearFilterError": "Error al borrar el filtro",
       "inputPlaceholder": "Filtro BPF (p. ej. tcp port 80)",
       "activeLabel": "Activo:"
-    },
-    "filterBar": {
-      "inputPlaceholder": "Filtro de visualización (p. ej., ip.src == 10.0.0.1 && tcp)"
     },
     "eyebrow": "Inspeccionar"
   },
@@ -1228,10 +1294,6 @@
       "tabPacketsTitle": "Muestra cada paquete decodificado con marca de tiempo, encabezados y carga útil",
       "tabStatsTitle": "Muestra estadísticas agregadas: totales de bytes/paquetes por protocolo y por host",
       "tabConversationsTitle": "Agrupa los paquetes por 5-tuple para ver flujos TCP/UDP y totales de bytes por conversación",
-      "colorsButton": "Colores",
-      "followStreamButton": "Seguir flujo",
-      "hexDumpLabel": "Volcado hexadecimal",
-      "packetDetailsLabel": "Detalles del paquete",
       "truncatedNotice": "Mostrando los primeros {{shown}} paquetes. Esta captura contiene más de los que el analizador lista; las estadísticas siguientes cubren todo el archivo.",
       "uploadFailed": "Error al cargar el archivo",
       "analyzeSuccess_one": "Se analizó correctamente {{count}} paquete",

@@ -1,6 +1,5 @@
 import { type CSSProperties, useCallback, useMemo, useState } from 'react';
-import type { PcapPacket } from '../api/types';
-import type { Packet } from '../components/PacketList';
+import type { CapturePacket } from '../api/packet-types';
 import {
   type ColoringRule,
   getDefaultRules,
@@ -61,7 +60,7 @@ export function useColoringRules() {
 
   // Evaluate packet against rules (first matching rule wins)
   const getRowStyle = useCallback(
-    (packet: Packet | PcapPacket): CSSProperties | undefined => {
+    (packet: CapturePacket): CSSProperties | undefined => {
       for (const { rule, ast } of compiledRules) {
         try {
           if (evaluate(ast, packet)) {

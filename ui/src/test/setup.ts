@@ -95,6 +95,9 @@ class MockResizeObserver implements ResizeObserver {
 }
 global.ResizeObserver = MockResizeObserver;
 
+// scrollIntoView: jsdom has no layout, so it does not implement scrolling.
+Element.prototype.scrollIntoView = () => undefined;
+
 // IntersectionObserver: used by lazy loading, infinite scroll, and
 // CodeMirror's DOMObserver (@codemirror/view). Must be a real class, not an
 // arrow-function mockImplementation — see the ResizeObserver comment above.

@@ -1,208 +1,127 @@
-import type { PcapPacket } from '../api/types';
-import type { Packet } from '../components/PacketList';
+import type { CapturePacket } from '../api/packet-types';
+import { packetFields } from './filter/evaluator';
 
 /**
- * A conversation is a bidirectional flow between two endpoints (IP:port pairs)
- * over a specific protocol (TCP or UDP).
+ * A conversation is a bidirectional flow between two endpoints (address:port)
+ * over TCP or UDP.
  */
 export interface Conversation {
   id: string;
-  endpointA: string; // ip:port
-  endpointB: string; // ip:port
-  protocol: string;
+  endpointA: string;
+  endpointB: string;
+  protocol: 'TCP' | 'UDP';
   packets: number;
   bytes: number;
   startTime: string;
   endTime: string;
-  /** Display filter expression to show only this conversation's packets */
+  /** Display filter showing only this conversation's packets. */
   filterExpression: string;
 }
 
-type PacketLike = Packet | PcapPacket;
-
-function getPacketSize(packet: PacketLike): number {
-  if ('size' in packet) return packet.size;
-  if ('length' in packet) return packet.length;
-  return 0;
+interface Flow {
+  transport: 'TCP' | 'UDP';
+  addressField: 'ip.addr' | 'ipv6.addr';
+  source: string;
+  destination: string;
+  sourcePort: string;
+  destPort: string;
 }
 
 /**
- * Generate a canonical conversation key from a packet.
- * The key is sorted so that A:portA <-> B:portB and B:portB <-> A:portA
- * produce the same key.
+ * The TCP/UDP flow a packet belongs to, read from its dissected layers. The
+ * Protocol column is not enough: it names the application (SNMP, DNS), and the
+ * transport underneath is what a stream follows (#1494).
  */
-function getConversationKey(packet: PacketLike): string | null {
-  const proto = packet.protocol.toUpperCase();
-  if (proto !== 'TCP' && proto !== 'UDP') {
-    return null;
-  }
-
-  if (!packet.sourcePort || !packet.destPort) {
-    return null;
-  }
-
-  const epA = `${packet.sourceIp}:${packet.sourcePort}`;
-  const epB = `${packet.destIp}:${packet.destPort}`;
-
-  // Sort endpoints for canonical key
-  const [first, second] = epA < epB ? [epA, epB] : [epB, epA];
-  return `${proto}|${first}|${second}`;
+function flowOf(packet: CapturePacket): Flow | null {
+  const fields = packetFields(packet);
+  const transport = fields.has('tcp') ? 'TCP' : fields.has('udp') ? 'UDP' : null;
+  if (!transport) return null;
+  const prefix = transport.toLowerCase();
+  const v4 = fields.has('ip');
+  const source = fields.get(v4 ? 'ip.src' : 'ipv6.src')?.[0];
+  const destination = fields.get(v4 ? 'ip.dst' : 'ipv6.dst')?.[0];
+  const sourcePort = fields.get(`${prefix}.srcport`)?.[0];
+  const destPort = fields.get(`${prefix}.dstport`)?.[0];
+  if (!source || !destination || !sourcePort || !destPort) return null;
+  return {
+    transport,
+    addressField: v4 ? 'ip.addr' : 'ipv6.addr',
+    source,
+    destination,
+    sourcePort,
+    destPort,
+  };
 }
 
-/**
- * Build a display filter expression for a specific conversation.
- */
-function buildFilterExpression(protocol: string, endpointA: string, endpointB: string): string {
-  const [ipA, portA] = splitEndpoint(endpointA);
-  const [ipB, portB] = splitEndpoint(endpointB);
-  const proto = protocol.toLowerCase();
+const endpoint = (address: string, port: string) =>
+  address.includes(':') ? `[${address}]:${port}` : `${address}:${port}`;
 
-  // Directional ports, not `${proto}.port` twice: that field resolves to a
-  // single value per packet, so comparing it to both ends inside one
-  // conjunction produced an expression no packet could satisfy and every
-  // conversation filter matched nothing (#1497).
+/**
+ * Wireshark's conversation filter for a flow: both addresses and both ports,
+ * either direction.
+ */
+function conversationFilter(flow: Flow): string {
+  const port = `${flow.transport.toLowerCase()}.port`;
   return (
-    `${proto} && ` +
-    `((ip.src == ${ipA} && ${proto}.srcport == ${portA} && ` +
-    `ip.dst == ${ipB} && ${proto}.dstport == ${portB}) || ` +
-    `(ip.src == ${ipB} && ${proto}.srcport == ${portB} && ` +
-    `ip.dst == ${ipA} && ${proto}.dstport == ${portA}))`
+    `${flow.addressField} == ${flow.source} && ${port} == ${flow.sourcePort} && ` +
+    `${flow.addressField} == ${flow.destination} && ${port} == ${flow.destPort}`
   );
 }
 
-function splitEndpoint(endpoint: string): [string, string] {
-  const lastColon = endpoint.lastIndexOf(':');
-  return [endpoint.substring(0, lastColon), endpoint.substring(lastColon + 1)];
+export function streamTransport(packet: CapturePacket): 'TCP' | 'UDP' | null {
+  return flowOf(packet)?.transport ?? null;
 }
 
-/**
- * Extract all TCP/UDP conversations from a list of packets.
- * Returns conversations sorted by packet count (descending).
- */
-export function extractConversations(packets: PacketLike[]): Conversation[] {
-  const convMap = new Map<
-    string,
-    {
-      endpointA: string;
-      endpointB: string;
-      protocol: string;
-      packets: number;
-      bytes: number;
-      startTime: string;
-      endTime: string;
-    }
-  >();
+export function canFollowStream(packet: CapturePacket | null | undefined): boolean {
+  return Boolean(packet && flowOf(packet));
+}
 
+/** The display filter for the packet's TCP/UDP conversation, or null when it has none. */
+export function getStreamFilter(packet: CapturePacket): string | null {
+  const flow = flowOf(packet);
+  return flow ? conversationFilter(flow) : null;
+}
+
+/** The packet's sending endpoint, as Follow Stream labels the client side. */
+export function sourceEndpoint(packet: CapturePacket): string | null {
+  const flow = flowOf(packet);
+  return flow ? endpoint(flow.source, flow.sourcePort) : null;
+}
+
+/** All TCP/UDP conversations, busiest first. */
+export function extractConversations(packets: CapturePacket[]): Conversation[] {
+  const byKey = new Map<string, Conversation>();
   for (const packet of packets) {
-    const key = getConversationKey(packet);
-    if (!key) continue;
-
-    const proto = packet.protocol.toUpperCase();
-    const epA = `${packet.sourceIp}:${packet.sourcePort}`;
-    const epB = `${packet.destIp}:${packet.destPort}`;
-    const [first, second] = epA < epB ? [epA, epB] : [epB, epA];
-
-    const existing = convMap.get(key);
+    const flow = flowOf(packet);
+    if (!flow) continue;
+    const a = endpoint(flow.source, flow.sourcePort);
+    const b = endpoint(flow.destination, flow.destPort);
+    const [first, second] = a < b ? [a, b] : [b, a];
+    const id = `${flow.transport}|${first}|${second}`;
+    const existing = byKey.get(id);
     if (existing) {
       existing.packets += 1;
-      existing.bytes += getPacketSize(packet);
-      if (packet.timestamp < existing.startTime) {
-        existing.startTime = packet.timestamp;
-      }
-      if (packet.timestamp > existing.endTime) {
-        existing.endTime = packet.timestamp;
-      }
+      existing.bytes += packet.length;
+      if (packet.timestamp < existing.startTime) existing.startTime = packet.timestamp;
+      if (packet.timestamp > existing.endTime) existing.endTime = packet.timestamp;
     } else {
-      convMap.set(key, {
+      byKey.set(id, {
+        id,
         endpointA: first,
         endpointB: second,
-        protocol: proto,
+        protocol: flow.transport,
         packets: 1,
-        bytes: getPacketSize(packet),
+        bytes: packet.length,
         startTime: packet.timestamp,
         endTime: packet.timestamp,
+        filterExpression: conversationFilter(flow),
       });
     }
   }
-
-  const conversations: Conversation[] = [];
-  for (const [id, conv] of convMap) {
-    conversations.push({
-      id,
-      endpointA: conv.endpointA,
-      endpointB: conv.endpointB,
-      protocol: conv.protocol,
-      packets: conv.packets,
-      bytes: conv.bytes,
-      startTime: conv.startTime,
-      endTime: conv.endTime,
-      filterExpression: buildFilterExpression(conv.protocol, conv.endpointA, conv.endpointB),
-    });
-  }
-
-  // Sort by packet count descending
-  conversations.sort((a, b) => b.packets - a.packets);
-  return conversations;
+  return [...byKey.values()].sort((x, y) => y.packets - x.packets);
 }
 
-/**
- * The transport a packet's stream rides on, or null when it has none.
- *
- * `protocol` carries the *application* protocol once one is recognised — HTTP,
- * DNS — so matching it against 'TCP'/'UDP' left Follow Stream permanently
- * disabled for exactly the conversations worth following (#1494). The transport
- * is still available in the headers the analyzer emits; fall back to the label
- * only when they are absent.
- */
-export function streamTransport(packet: PacketLike): 'TCP' | 'UDP' | null {
-  const headers = packet.headers as Record<string, unknown> | undefined;
-  if (headers?.tcp) {
-    return 'TCP';
-  }
-  if (headers?.udp) {
-    return 'UDP';
-  }
-  const proto = packet.protocol.toUpperCase();
-  return proto === 'TCP' || proto === 'UDP' ? proto : null;
-}
-
-/**
- * Whether a packet belongs to a followable conversation.
- *
- * Lived twice, once in PacketInspectorPage and once in PcapAnalyzerPage, which
- * is how the live-view fix for #1494 missed the PCAP view entirely. One
- * definition so a third copy cannot drift.
- */
-export function canFollowStream(packet: PacketLike | null | undefined): boolean {
-  if (!packet) {
-    return false;
-  }
-  return streamTransport(packet) !== null && !!packet.sourcePort && !!packet.destPort;
-}
-
-/**
- * Get the conversation filter expression for a specific packet.
- * Returns null if the packet doesn't belong to a TCP/UDP conversation.
- */
-export function getStreamFilter(packet: PacketLike): string | null {
-  const proto = streamTransport(packet);
-  if (!proto) {
-    return null;
-  }
-  if (!packet.sourcePort || !packet.destPort) {
-    return null;
-  }
-
-  const epA = `${packet.sourceIp}:${packet.sourcePort}`;
-  const epB = `${packet.destIp}:${packet.destPort}`;
-  const [first, second] = epA < epB ? [epA, epB] : [epB, epA];
-
-  return buildFilterExpression(proto, first, second);
-}
-
-/**
- * Calculate conversation duration in seconds.
- */
+/** Conversation duration in seconds. */
 export function getConversationDuration(conv: Conversation): number {
   const start = new Date(conv.startTime).getTime();
   const end = new Date(conv.endTime).getTime();

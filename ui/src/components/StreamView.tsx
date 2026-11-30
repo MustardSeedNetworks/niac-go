@@ -1,30 +1,20 @@
 import { memo, useId, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { PcapPacket } from '../api/types';
+import type { CapturePacket } from '../api/packet-types';
 import { Button } from '../shared/Button';
 import { Modal } from '../shared/Modal';
 import { useCloseLabel } from '../ui/dialogLabels';
 import { SmallText } from '../ui/Typography';
-import type { Packet } from './PacketList';
-
-type PacketLike = Packet | PcapPacket;
+import { sourceEndpoint } from '../utils/conversations';
+import { transportPayloadHex } from '../utils/dissection';
 
 type DisplayMode = 'ascii' | 'hex';
 
 interface StreamViewProps {
-  packets: PacketLike[];
+  packets: CapturePacket[];
   /** The source endpoint (ip:port) to mark as "client" direction */
   clientEndpoint: string;
   onClose: () => void;
-}
-
-function getPacketEndpoint(packet: PacketLike): string {
-  return `${packet.sourceIp}:${packet.sourcePort ?? 0}`;
-}
-
-function getRawData(packet: PacketLike): string {
-  if ('rawData' in packet && packet.rawData) return packet.rawData;
-  return '';
 }
 
 /**
@@ -80,13 +70,14 @@ export const StreamView = memo(function StreamView({
   const titleId = useId();
 
   const segments = useMemo<StreamSegment[]>(() => {
-    return packets
-      .filter((p) => getRawData(p).length > 0)
-      .map((p) => ({
-        isClient: getPacketEndpoint(p) === clientEndpoint,
-        data: getRawData(p),
-        timestamp: p.timestamp,
-      }));
+    // Wireshark follows the transport payload, not the frame: the headers
+    // repeat on every segment and say nothing about the conversation.
+    return packets.flatMap((p) => {
+      const data = transportPayloadHex(p);
+      return data
+        ? [{ isClient: sourceEndpoint(p) === clientEndpoint, data, timestamp: p.timestamp }]
+        : [];
+    });
   }, [packets, clientEndpoint]);
 
   const totalClientBytes = useMemo(
