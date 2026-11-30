@@ -26,6 +26,9 @@ func snmpTree(t *testing.T, payload []byte, dstPort uint16) (map[string]any, []p
 	return out, treeOf(t, out)
 }
 
+// berShortHeader is a short-form BER element's tag and length bytes.
+const berShortHeader = 2
+
 func TestSNMPVarbindValueTypes(t *testing.T) {
 	tests := []struct {
 		name, field, value string
@@ -56,8 +59,9 @@ func TestSNMPVarbindValueTypes(t *testing.T) {
 			if !ok || n.Value != tt.value {
 				t.Fatalf("%s = %+v (found %v), want value %q", tt.field, n, ok, tt.value)
 			}
-			if n.End-n.Start != len(tt.tlv) {
-				t.Errorf("value spans %d bytes, want the whole %d-byte element", n.End-n.Start, len(tt.tlv))
+			// Wireshark highlights a value's content, not its tag and length.
+			if want := len(tt.tlv) - berShortHeader; n.End-n.Start != want {
+				t.Errorf("value spans %d bytes, want its %d content bytes", n.End-n.Start, want)
 			}
 			if _, bad := find(tree, "_ws.malformed"); bad {
 				t.Error("a well-formed message was marked malformed")

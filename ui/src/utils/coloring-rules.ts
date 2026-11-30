@@ -30,18 +30,20 @@ function wiresharkRule(id: string, name: string, filter: string, token: string):
 }
 
 /**
- * Wireshark's default colouring rules, in its order (first match wins), for
- * every rule whose filter NIAC's dissector can evaluate. Left out: Bad TCP and
- * Checksum Errors (no TCP analysis or checksum validation), HSRP/OSPF state
- * changes, SCTP, DCERPC and System Event (protocols not dissected). Filters
- * that use slices or bitwise AND are rewritten with the equivalent fields.
+ * Wireshark's default colouring rules (its colorfilters file), in its order
+ * (first match wins), for every rule whose filter NIAC's dissector can
+ * evaluate. Left out: Bad TCP and Checksum Errors (no TCP analysis or checksum
+ * validation), HSRP/OSPF state changes, SCTP, DCERPC, System Event (protocols
+ * not dissected) and IPv6 hop limit (no IPv6 prefix matching). Where a filter
+ * names protocols NIAC does not dissect, those terms are dropped; filters that
+ * use slices or bitwise AND are rewritten with the equivalent fields.
  */
 const DEFAULT_RULES: ColoringRule[] = [
   wiresharkRule('stp-change', 'Spanning Tree Topology Change', 'stp.type == 0x80', 'stp-change'),
   wiresharkRule(
     'icmp-errors',
     'ICMP errors',
-    'icmp.type in {3..5 11} || icmpv6.type in {1..4}',
+    'icmp.type in { 3..5, 11 } || icmpv6.type in { 1..4 }',
     'icmp-error',
   ),
   wiresharkRule('arp', 'ARP', 'arp', 'arp'),
@@ -49,8 +51,8 @@ const DEFAULT_RULES: ColoringRule[] = [
   wiresharkRule('tcp-rst', 'TCP RST', 'tcp.flags.reset eq 1', 'tcp-rst'),
   wiresharkRule(
     'ttl',
-    'TTL low or unexpected',
-    '(!ip.dst == 224.0.0.0/4 && ip.ttl < 5) || (ip.dst == 224.0.0.0/24 && ip.dst != 224.0.0.251 && ip.ttl != 1)',
+    'IPv4 TTL low or unexpected',
+    '(ip.dst != 224.0.0.0/4 && ip.ttl < 5) || (ip.dst == 224.0.0.0/24 && ip.dst != 224.0.0.251 && ip.ttl != 1)',
     'ttl',
   ),
   wiresharkRule('smb', 'SMB', 'smb || netbios', 'smb'),

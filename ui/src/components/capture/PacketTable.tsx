@@ -72,10 +72,13 @@ export function PacketTable({
     overscan: 10,
   });
 
+  // Keyed on the newest frame, not the count: once the buffer is full the
+  // count stops changing while frames keep arriving.
+  const newest = packets.at(-1)?.number;
   useEffect(() => {
     const element = scrollRef.current;
-    if (autoScroll && element && packets.length > 0) element.scrollTop = element.scrollHeight;
-  }, [autoScroll, packets.length, scrollRef]);
+    if (autoScroll && element && newest !== undefined) element.scrollTop = element.scrollHeight;
+  }, [autoScroll, newest, scrollRef]);
 
   // Keep keyboard focus on the selected row as the selection moves.
   useEffect(() => {

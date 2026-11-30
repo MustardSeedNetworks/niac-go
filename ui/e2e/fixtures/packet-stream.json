@@ -287,14 +287,14 @@
           "end": 34,
           "children": [
             {
-              "label": "Version: 4",
+              "label": "0100 .... = Version: 4",
               "field": "ip.version",
               "value": "4",
               "start": 14,
               "end": 15
             },
             {
-              "label": "Header Length: 20 bytes (5)",
+              "label": ".... 0101 = Header Length: 20 bytes (5)",
               "field": "ip.hdr_len",
               "value": "20",
               "start": 14,
@@ -322,14 +322,14 @@
               "end": 20
             },
             {
-              "label": "Flags: 0x0",
+              "label": "000. .... = Flags: 0x0",
               "field": "ip.flags",
               "value": "0x0",
               "start": 20,
-              "end": 22
+              "end": 21
             },
             {
-              "label": "Fragment Offset: 0",
+              "label": "...0 0000 0000 0000 = Fragment Offset: 0",
               "field": "ip.frag_offset",
               "value": "0",
               "start": 20,
@@ -379,7 +379,7 @@
           "end": 74,
           "children": [
             {
-              "label": "Type: 8 (Echo (ping) request)",
+              "label": "Type: Echo (ping) request (8)",
               "field": "icmp.type",
               "value": "8",
               "start": 34,
@@ -437,7 +437,7 @@
       "size": 74,
       "source_ip": "192.0.2.10",
       "src_mac": "02:00:00:00:00:0a",
-      "summary": "Echo (ping) reply  id=0x0001, seq=1/256, ttl=64",
+      "summary": "Echo (ping) reply    id=0x0001, seq=1/256, ttl=64",
       "timestamp": "2026-11-30T12:00:00.750Z",
       "tree": [
         {
@@ -476,14 +476,14 @@
           "end": 34,
           "children": [
             {
-              "label": "Version: 4",
+              "label": "0100 .... = Version: 4",
               "field": "ip.version",
               "value": "4",
               "start": 14,
               "end": 15
             },
             {
-              "label": "Header Length: 20 bytes (5)",
+              "label": ".... 0101 = Header Length: 20 bytes (5)",
               "field": "ip.hdr_len",
               "value": "20",
               "start": 14,
@@ -511,14 +511,14 @@
               "end": 20
             },
             {
-              "label": "Flags: 0x0",
+              "label": "000. .... = Flags: 0x0",
               "field": "ip.flags",
               "value": "0x0",
               "start": 20,
-              "end": 22
+              "end": 21
             },
             {
-              "label": "Fragment Offset: 0",
+              "label": "...0 0000 0000 0000 = Fragment Offset: 0",
               "field": "ip.frag_offset",
               "value": "0",
               "start": 20,
@@ -568,7 +568,7 @@
           "end": 74,
           "children": [
             {
-              "label": "Type: 0 (Echo (ping) reply)",
+              "label": "Type: Echo (ping) reply (0)",
               "field": "icmp.type",
               "value": "0",
               "start": 34,
@@ -667,14 +667,14 @@
           "end": 34,
           "children": [
             {
-              "label": "Version: 4",
+              "label": "0100 .... = Version: 4",
               "field": "ip.version",
               "value": "4",
               "start": 14,
               "end": 15
             },
             {
-              "label": "Header Length: 20 bytes (5)",
+              "label": ".... 0101 = Header Length: 20 bytes (5)",
               "field": "ip.hdr_len",
               "value": "20",
               "start": 14,
@@ -702,14 +702,14 @@
               "end": 20
             },
             {
-              "label": "Flags: 0x0",
+              "label": "000. .... = Flags: 0x0",
               "field": "ip.flags",
               "value": "0x0",
               "start": 20,
-              "end": 22
+              "end": 21
             },
             {
-              "label": "Fragment Offset: 0",
+              "label": "...0 0000 0000 0000 = Fragment Offset: 0",
               "field": "ip.frag_offset",
               "value": "0",
               "start": 20,
@@ -798,14 +798,14 @@
               "label": "version: v2c (1)",
               "field": "snmp.version",
               "value": "1",
-              "start": 44,
+              "start": 46,
               "end": 47
             },
             {
               "label": "community: public",
               "field": "snmp.community",
               "value": "public",
-              "start": 47,
+              "start": 49,
               "end": 55
             },
             {
@@ -824,21 +824,21 @@
                       "label": "request-id: 1234",
                       "field": "snmp.request_id",
                       "value": "1234",
-                      "start": 57,
+                      "start": 59,
                       "end": 61
                     },
                     {
                       "label": "error-status: noError (0)",
                       "field": "snmp.error_status",
                       "value": "0",
-                      "start": 61,
+                      "start": 63,
                       "end": 64
                     },
                     {
                       "label": "error-index: 0",
                       "field": "snmp.error_index",
                       "value": "0",
-                      "start": 64,
+                      "start": 66,
                       "end": 67
                     },
                     {
@@ -852,16 +852,16 @@
                           "end": 83,
                           "children": [
                             {
-                              "label": "Object Name: 1.3.6.1.2.1.1.1.0",
+                              "label": "Object Name: 1.3.6.1.2.1.1.1.0 (iso.3.6.1.2.1.1.1.0)",
                               "field": "snmp.name",
                               "value": "1.3.6.1.2.1.1.1.0",
-                              "start": 71,
+                              "start": 73,
                               "end": 81
                             },
                             {
                               "label": "Value (Null)",
                               "field": "snmp.value.null",
-                              "start": 81,
+                              "start": 83,
                               "end": 83
                             }
                           ]
@@ -931,14 +931,14 @@
           "end": 34,
           "children": [
             {
-              "label": "Version: 4",
+              "label": "0100 .... = Version: 4",
               "field": "ip.version",
               "value": "4",
               "start": 14,
               "end": 15
             },
             {
-              "label": "Header Length: 20 bytes (5)",
+              "label": ".... 0101 = Header Length: 20 bytes (5)",
               "field": "ip.hdr_len",
               "value": "20",
               "start": 14,
@@ -966,14 +966,14 @@
               "end": 20
             },
             {
-              "label": "Flags: 0x0",
+              "label": "000. .... = Flags: 0x0",
               "field": "ip.flags",
               "value": "0x0",
               "start": 20,
-              "end": 22
+              "end": 21
             },
             {
-              "label": "Fragment Offset: 0",
+              "label": "...0 0000 0000 0000 = Fragment Offset: 0",
               "field": "ip.frag_offset",
               "value": "0",
               "start": 20,
@@ -1062,14 +1062,14 @@
               "label": "version: v2c (1)",
               "field": "snmp.version",
               "value": "1",
-              "start": 44,
+              "start": 46,
               "end": 47
             },
             {
               "label": "community: public",
               "field": "snmp.community",
               "value": "public",
-              "start": 47,
+              "start": 49,
               "end": 55
             },
             {
@@ -1088,21 +1088,21 @@
                       "label": "request-id: 1234",
                       "field": "snmp.request_id",
                       "value": "1234",
-                      "start": 57,
+                      "start": 59,
                       "end": 61
                     },
                     {
                       "label": "error-status: noError (0)",
                       "field": "snmp.error_status",
                       "value": "0",
-                      "start": 61,
+                      "start": 63,
                       "end": 64
                     },
                     {
                       "label": "error-index: 0",
                       "field": "snmp.error_index",
                       "value": "0",
-                      "start": 64,
+                      "start": 66,
                       "end": 67
                     },
                     {
@@ -1116,17 +1116,17 @@
                           "end": 104,
                           "children": [
                             {
-                              "label": "Object Name: 1.3.6.1.2.1.1.1.0",
+                              "label": "Object Name: 1.3.6.1.2.1.1.1.0 (iso.3.6.1.2.1.1.1.0)",
                               "field": "snmp.name",
                               "value": "1.3.6.1.2.1.1.1.0",
-                              "start": 71,
+                              "start": 73,
                               "end": 81
                             },
                             {
-                              "label": "Value (OctetString): NIAC simulated router",
+                              "label": "Value (OctetString): \"NIAC simulated router\"",
                               "field": "snmp.value.octets",
                               "value": "NIAC simulated router",
-                              "start": 81,
+                              "start": 83,
                               "end": 104
                             }
                           ]
@@ -1153,7 +1153,7 @@
       "raw_data": "0180c200000e02000000000288cc0207040200000000020406054769302f31060200780a0d73696d2d7377697463682d30310c154e4941432073696d756c61746564207377697463680000",
       "size": 75,
       "src_mac": "02:00:00:00:00:02",
-      "summary": "MA/02:00:00:00:00:02 IN/Gi0/1 120 SysN=sim-switch-01 SysD=NIAC simulated switch",
+      "summary": "MA/02:00:00:00:00:02 IN/Gi0/1 120 SysN=sim-switch-01 SysD=NIAC simulated switch ",
       "timestamp": "2026-11-30T12:00:01.500Z",
       "tree": [
         {
@@ -1177,7 +1177,7 @@
               "end": 12
             },
             {
-              "label": "Type: LLDP (0x88cc)",
+              "label": "Type: 802.1 Link Layer Discovery Protocol (LLDP) (0x88cc)",
               "field": "eth.type",
               "value": "0x88cc",
               "start": 12,
@@ -1197,14 +1197,14 @@
               "end": 23,
               "children": [
                 {
-                  "label": "TLV Type: Chassis Id (1)",
+                  "label": "0000 001. .... .... = TLV Type: Chassis Id (1)",
                   "field": "lldp.tlv.type",
                   "value": "1",
                   "start": 14,
                   "end": 16
                 },
                 {
-                  "label": "TLV Length: 7",
+                  "label": ".... ...0 0000 0111 = TLV Length: 7",
                   "field": "lldp.tlv.len",
                   "value": "7",
                   "start": 14,
@@ -1232,14 +1232,14 @@
               "end": 31,
               "children": [
                 {
-                  "label": "TLV Type: Port Id (2)",
+                  "label": "0000 010. .... .... = TLV Type: Port Id (2)",
                   "field": "lldp.tlv.type",
                   "value": "2",
                   "start": 23,
                   "end": 25
                 },
                 {
-                  "label": "TLV Length: 6",
+                  "label": ".... ...0 0000 0110 = TLV Length: 6",
                   "field": "lldp.tlv.len",
                   "value": "6",
                   "start": 23,
@@ -1267,14 +1267,14 @@
               "end": 35,
               "children": [
                 {
-                  "label": "TLV Type: Time to Live (3)",
+                  "label": "0000 011. .... .... = TLV Type: Time to Live (3)",
                   "field": "lldp.tlv.type",
                   "value": "3",
                   "start": 31,
                   "end": 33
                 },
                 {
-                  "label": "TLV Length: 2",
+                  "label": ".... ...0 0000 0010 = TLV Length: 2",
                   "field": "lldp.tlv.len",
                   "value": "2",
                   "start": 31,
@@ -1295,14 +1295,14 @@
               "end": 50,
               "children": [
                 {
-                  "label": "TLV Type: System Name (5)",
+                  "label": "0000 101. .... .... = TLV Type: System Name (5)",
                   "field": "lldp.tlv.type",
                   "value": "5",
                   "start": 35,
                   "end": 37
                 },
                 {
-                  "label": "TLV Length: 13",
+                  "label": ".... ...0 0000 1101 = TLV Length: 13",
                   "field": "lldp.tlv.len",
                   "value": "13",
                   "start": 35,
@@ -1323,14 +1323,14 @@
               "end": 73,
               "children": [
                 {
-                  "label": "TLV Type: System Description (6)",
+                  "label": "0000 110. .... .... = TLV Type: System Description (6)",
                   "field": "lldp.tlv.type",
                   "value": "6",
                   "start": 50,
                   "end": 52
                 },
                 {
-                  "label": "TLV Length: 21",
+                  "label": ".... ...0 0001 0101 = TLV Length: 21",
                   "field": "lldp.tlv.len",
                   "value": "21",
                   "start": 50,
@@ -1351,14 +1351,14 @@
               "end": 75,
               "children": [
                 {
-                  "label": "TLV Type: End of LLDPDU (0)",
+                  "label": "0000 000. .... .... = TLV Type: End of LLDPDU (0)",
                   "field": "lldp.tlv.type",
                   "value": "0",
                   "start": 73,
                   "end": 75
                 },
                 {
-                  "label": "TLV Length: 0",
+                  "label": ".... ...0 0000 0000 = TLV Length: 0",
                   "field": "lldp.tlv.len",
                   "value": "0",
                   "start": 73,
@@ -1421,21 +1421,21 @@
           "end": 22,
           "children": [
             {
-              "label": "DSAP: 0xaa",
+              "label": "DSAP: SNAP (0xaa)",
               "field": "llc.dsap",
               "value": "0xaa",
               "start": 14,
               "end": 15
             },
             {
-              "label": "SSAP: 0xaa",
+              "label": "SSAP: SNAP (0xaa)",
               "field": "llc.ssap",
               "value": "0xaa",
               "start": 15,
               "end": 16
             },
             {
-              "label": "Control field: 0x03",
+              "label": "Control field: U, func=UI (0x03)",
               "field": "llc.control",
               "value": "0x03",
               "start": 16,
@@ -1449,8 +1449,8 @@
               "end": 20
             },
             {
-              "label": "PID: 0x2000",
-              "field": "llc.pid",
+              "label": "PID: CDP (0x2000)",
+              "field": "llc.cisco_pid",
               "value": "0x2000",
               "start": 20,
               "end": 22
@@ -1663,14 +1663,14 @@
           "end": 38,
           "children": [
             {
-              "label": "Version: 4",
+              "label": "0100 .... = Version: 4",
               "field": "ip.version",
               "value": "4",
               "start": 18,
               "end": 19
             },
             {
-              "label": "Header Length: 20 bytes (5)",
+              "label": ".... 0101 = Header Length: 20 bytes (5)",
               "field": "ip.hdr_len",
               "value": "20",
               "start": 18,
@@ -1698,14 +1698,14 @@
               "end": 24
             },
             {
-              "label": "Flags: 0x0",
+              "label": "000. .... = Flags: 0x0",
               "field": "ip.flags",
               "value": "0x0",
               "start": 24,
-              "end": 26
+              "end": 25
             },
             {
-              "label": "Fragment Offset: 0",
+              "label": "...0 0000 0000 0000 = Fragment Offset: 0",
               "field": "ip.frag_offset",
               "value": "0",
               "start": 24,
@@ -1749,7 +1749,7 @@
           ]
         },
         {
-          "label": "Transmission Control Protocol, Src Port: 50001, Dst Port: 80, Seq: 1000, Ack: 0, Len: 0",
+          "label": "Transmission Control Protocol, Src Port: 50001, Dst Port: 80, Seq: 1000, Len: 0",
           "field": "tcp",
           "start": 38,
           "end": 58,
@@ -1769,7 +1769,7 @@
               "end": 42
             },
             {
-              "label": "[TCP Segment Len: 0]",
+              "label": "TCP Segment Len: 0",
               "field": "tcp.len",
               "value": "0",
               "start": 58,
@@ -1790,7 +1790,7 @@
               "end": 50
             },
             {
-              "label": "Header Length: 20 bytes (5)",
+              "label": "0101 .... = Header Length: 20 bytes (5)",
               "field": "tcp.hdr_len",
               "value": "20",
               "start": 50,
@@ -1807,42 +1807,42 @@
                   "label": ".... ..0. .... = Urgent: Not set",
                   "field": "tcp.flags.urg",
                   "value": "0",
-                  "start": 50,
+                  "start": 51,
                   "end": 52
                 },
                 {
                   "label": ".... ...0 .... = Acknowledgment: Not set",
                   "field": "tcp.flags.ack",
                   "value": "0",
-                  "start": 50,
+                  "start": 51,
                   "end": 52
                 },
                 {
                   "label": ".... .... 0... = Push: Not set",
                   "field": "tcp.flags.push",
                   "value": "0",
-                  "start": 50,
+                  "start": 51,
                   "end": 52
                 },
                 {
                   "label": ".... .... .0.. = Reset: Not set",
                   "field": "tcp.flags.reset",
                   "value": "0",
-                  "start": 50,
+                  "start": 51,
                   "end": 52
                 },
                 {
                   "label": ".... .... ..1. = Syn: Set",
                   "field": "tcp.flags.syn",
                   "value": "1",
-                  "start": 50,
+                  "start": 51,
                   "end": 52
                 },
                 {
                   "label": ".... .... ...0 = Fin: Not set",
                   "field": "tcp.flags.fin",
                   "value": "0",
-                  "start": 50,
+                  "start": 51,
                   "end": 52
                 }
               ]
@@ -1928,14 +1928,14 @@
           "end": 34,
           "children": [
             {
-              "label": "Version: 4",
+              "label": "0100 .... = Version: 4",
               "field": "ip.version",
               "value": "4",
               "start": 14,
               "end": 15
             },
             {
-              "label": "Header Length: 20 bytes (5)",
+              "label": ".... 0101 = Header Length: 20 bytes (5)",
               "field": "ip.hdr_len",
               "value": "20",
               "start": 14,
@@ -1963,14 +1963,14 @@
               "end": 20
             },
             {
-              "label": "Flags: 0x0",
+              "label": "000. .... = Flags: 0x0",
               "field": "ip.flags",
               "value": "0x0",
               "start": 20,
-              "end": 22
+              "end": 21
             },
             {
-              "label": "Fragment Offset: 0",
+              "label": "...0 0000 0000 0000 = Fragment Offset: 0",
               "field": "ip.frag_offset",
               "value": "0",
               "start": 20,
@@ -2191,21 +2191,21 @@
           "end": 54,
           "children": [
             {
-              "label": "Version: 6",
+              "label": "0110 .... = Version: 6",
               "field": "ipv6.version",
               "value": "6",
               "start": 14,
               "end": 15
             },
             {
-              "label": "Traffic Class: 0x00",
+              "label": ".... 0000 0000 .... .... .... .... .... = Traffic Class: 0x00",
               "field": "ipv6.tclass",
               "value": "0x00",
               "start": 14,
-              "end": 16
+              "end": 18
             },
             {
-              "label": "Flow Label: 0x00000",
+              "label": ".... 0000 0000 0000 0000 0000 = Flow Label: 0x00000",
               "field": "ipv6.flow",
               "value": "0x00000",
               "start": 15,
@@ -2343,21 +2343,21 @@
           "end": 17,
           "children": [
             {
-              "label": "DSAP: 0x42",
+              "label": "DSAP: Spanning Tree BPDU (0x42)",
               "field": "llc.dsap",
               "value": "0x42",
               "start": 14,
               "end": 15
             },
             {
-              "label": "SSAP: 0x42",
+              "label": "SSAP: Spanning Tree BPDU (0x42)",
               "field": "llc.ssap",
               "value": "0x42",
               "start": 15,
               "end": 16
             },
             {
-              "label": "Control field: 0x03",
+              "label": "Control field: U, func=UI (0x03)",
               "field": "llc.control",
               "value": "0x03",
               "start": 16,
@@ -2403,7 +2403,7 @@
               "label": "Root Identifier: 32768 / 0 / 02:00:00:00:00:02",
               "field": "stp.root.hw",
               "value": "02:00:00:00:00:02",
-              "start": 22,
+              "start": 24,
               "end": 30
             },
             {
@@ -2417,7 +2417,7 @@
               "label": "Bridge Identifier: 32768 / 0 / 02:00:00:00:00:02",
               "field": "stp.bridge.hw",
               "value": "02:00:00:00:00:02",
-              "start": 34,
+              "start": 36,
               "end": 42
             },
             {

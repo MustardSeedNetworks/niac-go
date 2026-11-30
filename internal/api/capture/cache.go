@@ -3,8 +3,6 @@ package capture
 import (
 	"sync"
 	"time"
-
-	"github.com/MustardSeedNetworks/niac-go/internal/packetdecode"
 )
 
 // Memory estimation constants for the analysis cache.
@@ -152,20 +150,4 @@ func (c *Cache) EntryCount() int {
 	c.mu.RLock()
 	defer c.mu.RUnlock()
 	return len(c.entries)
-}
-
-// nodeOverhead is a Node's fixed footprint: three string headers, two offsets
-// and a slice header.
-const nodeOverhead = 96
-
-// treeSize estimates the memory a dissection tree holds.
-func treeSize(nodes []packetdecode.Node) int64 {
-	var size int64
-	for i := range nodes {
-		n := &nodes[i]
-		size += int64(nodeOverhead + len(n.Label) + len(n.Field) + len(n.Value))
-		size += treeSize(n.Children)
-	}
-
-	return size
 }

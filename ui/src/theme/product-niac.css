@@ -64,7 +64,8 @@
 
   /* ---- packet list colouring (Wireshark's default rules) -------------
    * Light values are Wireshark's own colorfilters, so a capture reads the
-   * same here as in Wireshark. Dark keeps each rule's hue on a dark ground
+   * same here as in Wireshark. One exception: Broadcast text is darkened from
+   * Wireshark's #babdb6 (1.9:1 on white) to meet WCAG AA. Dark keeps each rule's hue on a dark ground
    * with light text; the alert rules (RST, TTL, ICMP errors, STP topology
    * change) keep Wireshark's high-contrast pair in both. */
   --color-packet-arp-bg: #faf0d7;
@@ -83,7 +84,7 @@
   --color-packet-smb-fg: #12272e;
   --color-packet-http-bg: #e4ffc7;
   --color-packet-http-fg: #12272e;
-  --color-packet-routing-bg: #fff3d6;
+  --color-packet-routing-bg: #fff2d5;
   --color-packet-routing-fg: #12272e;
   --color-packet-tcp-synfin-bg: #a0a0a0;
   --color-packet-tcp-synfin-fg: #12272e;

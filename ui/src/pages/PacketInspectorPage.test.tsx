@@ -61,6 +61,14 @@ vi.mock('../contexts/AppContext', () => ({
   }),
 }));
 
+/** Push SSE events through the stream and let the buffer's frame flush run. */
+async function deliver(events: unknown[]) {
+  act(() => {
+    for (const event of events) capturedOnMessage?.(event);
+  });
+  await act(() => new Promise<void>((done) => requestAnimationFrame(() => done())));
+}
+
 async function readBlobAsJson(blob: Blob): Promise<unknown> {
   const text = await blob.text();
   return JSON.parse(text);
@@ -85,9 +93,7 @@ describe('PacketInspectorPage — live capture', () => {
       </MemoryRouter>,
     );
     await waitFor(() => expect(capturedOnMessage).toBeTypeOf('function'));
-    act(() => {
-      for (const event of goldenEvents()) capturedOnMessage?.(event);
-    });
+    await deliver(goldenEvents());
   }
 
   const counts = () => screen.getByTestId('capture-status-counts');
@@ -122,9 +128,7 @@ describe('PacketInspectorPage — live capture', () => {
       </MemoryRouter>,
     );
     fireEvent.click(await screen.findByRole('button', { name: 'Pause' }));
-    act(() => {
-      for (const event of goldenEvents().slice(0, 5)) capturedOnMessage?.(event);
-    });
+    await deliver(goldenEvents().slice(0, 5));
     expect(screen.getByTestId('packet-buffer-pending')).toHaveTextContent('Paused · 5 new');
     expect(screen.getByText('Paused')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Resume' }));
@@ -140,9 +144,7 @@ describe('PacketInspectorPage — live capture', () => {
     );
     await waitFor(() => expect(capturedOnMessage).toBeTypeOf('function'));
     const [arp] = goldenEvents();
-    act(() => {
-      for (let index = 0; index < MAX_PACKETS + 3; index++) capturedOnMessage?.(arp);
-    });
+    await deliver(Array.from({ length: MAX_PACKETS + 3 }, () => arp));
     expect(screen.getByTestId('packet-buffer-evictions')).toHaveTextContent(
       `3 evicted · ${MAX_PACKETS} packet limit`,
     );
@@ -248,8 +250,8 @@ describe('PacketInspectorPage — live capture', () => {
     );
     await waitFor(() => expect(capturedOnMessage).toBeTypeOf('function'));
     const [, , icmp] = goldenEvents();
-    act(() => {
-      capturedOnMessage?.({
+    await deliver([
+      {
         ...icmp,
         data: {
           ...icmp?.data,
@@ -259,8 +261,8 @@ describe('PacketInspectorPage — live capture', () => {
           hop: 'edge:inside',
           egress_network: 'servers',
         },
-      });
-    });
+      },
+    ]);
     fireEvent.click(screen.getByTestId('packet-row-1'));
     const tree = screen.getByTestId('packet-detail-tree');
     fireEvent.click(within(tree).getByText('Packet comments'));

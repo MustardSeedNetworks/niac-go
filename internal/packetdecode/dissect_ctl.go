@@ -9,6 +9,7 @@ import (
 const (
 	lldpTypeShift = 9
 	lldpLenMask   = 0x1ff
+	lldpTypeMask  = 0xfe00
 
 	lldpEnd         = 0
 	lldpChassisID   = 1
@@ -105,7 +106,8 @@ func (s lldpSummary) String() string {
 		parts = append(parts, "SysD="+s.sysDesc)
 	}
 
-	return strings.Join(parts, " ")
+	// Wireshark ends every field, the last included, with a space.
+	return strings.Join(parts, " ") + " "
 }
 
 func (d *dissection) lldp(pos, limit int) {
@@ -149,8 +151,16 @@ func (d *dissection) lldp(pos, limit int) {
 func (d *dissection) lldpTLV(hdr span, typ uint64, val span, sum *lldpSummary) Node {
 	typText := strconv.FormatUint(typ, decimal)
 	kids := []Node{
-		hdr.node("lldp.tlv.type", "TLV Type: "+named(orUnknown(lldpTLVName(typ)), typText), typText),
-		hdr.node("lldp.tlv.len", "TLV Length: "+strconv.Itoa(len(val.b)), strconv.Itoa(len(val.b))),
+		hdr.node(
+			"lldp.tlv.type",
+			bitPattern(hdr.num(), lldpTypeMask, bitsPerU16)+" = TLV Type: "+named(orUnknown(lldpTLVName(typ)), typText),
+			typText,
+		),
+		hdr.node(
+			"lldp.tlv.len",
+			bitPattern(hdr.num(), lldpLenMask, bitsPerU16)+" = TLV Length: "+strconv.Itoa(len(val.b)),
+			strconv.Itoa(len(val.b)),
+		),
 	}
 	label := orUnknown(lldpTLVName(typ))
 	vr := newReader(d.buf, val.start, val.end)
@@ -514,9 +524,9 @@ func (d *dissection) stp(pos, limit int) {
 	brShown, _ := stpBridgeID(brPrio, brMAC)
 	kids = append(kids,
 		hexNode(flags, "stp.flags", "BPDU flags"),
-		join(rootPrio, rootMAC).node("stp.root.hw", "Root Identifier: "+rootShown, rootMAC.mac()),
+		rootMAC.node("stp.root.hw", "Root Identifier: "+rootShown, rootMAC.mac()),
 		numNode(cost, "stp.root.cost", "Root Path Cost"),
-		join(brPrio, brMAC).node("stp.bridge.hw", "Bridge Identifier: "+brShown, brMAC.mac()),
+		brMAC.node("stp.bridge.hw", "Bridge Identifier: "+brShown, brMAC.mac()),
 		hexNode(port, "stp.port", "Port identifier"),
 		age.node("stp.msg_age", "Message Age: "+stpTimer(age), stpTimer(age)),
 		maxAge.node("stp.max_age", "Max Age: "+stpTimer(maxAge), stpTimer(maxAge)),

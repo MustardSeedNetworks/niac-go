@@ -174,7 +174,7 @@ func etherName(et uint64) string {
 	case etherTypeVLAN, etherTypeQinQ:
 		return "802.1Q Virtual LAN"
 	case etherTypeLLDP:
-		return "LLDP"
+		return "802.1 Link Layer Discovery Protocol (LLDP)"
 	default:
 		return ""
 	}

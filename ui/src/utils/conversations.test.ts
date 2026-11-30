@@ -44,6 +44,10 @@ describe('conversations from the dissected transport', () => {
       endpointB: '192.0.2.1:50000',
       packets: 2,
     });
-    expect(rest.map((c) => c.protocol).sort()).toEqual(['TCP', 'UDP', 'UDP']);
+    expect(rest.map((c) => c.protocol).sort((a, b) => a.localeCompare(b))).toEqual([
+      'TCP',
+      'UDP',
+      'UDP',
+    ]);
   });
 });

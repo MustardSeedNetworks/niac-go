@@ -122,6 +122,7 @@ export const FILTER_FIELDS: Record<string, string> = {
   'llc.control': 'Control field',
   'llc.oui': 'SNAP organization code',
   'llc.pid': 'SNAP protocol ID',
+  'llc.cisco_pid': 'SNAP protocol ID (Cisco)',
   'vlan.priority': 'Priority (PCP)',
   'vlan.dei': 'Drop eligible indicator',
   'vlan.id': 'VLAN ID',

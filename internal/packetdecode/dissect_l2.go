@@ -16,6 +16,7 @@ const (
 const (
 	llcSAPSNAP   = 0xaa
 	llcSAPSTP    = 0x42
+	llcControlUI = 0x03
 	snapOUICisco = 0x00000c
 	snapPIDCDP   = 0x2000
 	snapOUILen   = 3
@@ -117,9 +118,9 @@ func (d *dissection) llc(pos, limit int) {
 		return
 	}
 	kids := []Node{
-		hexNode(dsap, "llc.dsap", "DSAP"),
-		hexNode(ssap, "llc.ssap", "SSAP"),
-		hexNode(ctrl, "llc.control", "Control field"),
+		sapNode(dsap, "llc.dsap", "DSAP"),
+		sapNode(ssap, "llc.ssap", "SSAP"),
+		ctrl.node("llc.control", "Control field: "+llcControlName(ctrl.num())+"("+ctrl.hex()+")", ctrl.hex()),
 	}
 	snap := dsap.num() == llcSAPSNAP && ssap.num() == llcSAPSNAP
 	var oui, pid span
@@ -130,7 +131,7 @@ func (d *dissection) llc(pos, limit int) {
 
 			return
 		}
-		kids = append(kids, hexNode(oui, "llc.oui", "Organization Code"), hexNode(pid, "llc.pid", "PID"))
+		kids = append(kids, hexNode(oui, "llc.oui", "Organization Code"), snapPIDNode(oui, pid))
 	}
 	d.add(group("Logical-Link Control", "llc", pos, r.pos, kids...))
 
@@ -220,4 +221,43 @@ func (d *dissection) arp(pos, limit int) {
 		label += " (" + kind + ")"
 	}
 	d.add(group(label, "arp", pos, r.pos, kids...))
+}
+
+// snapPIDNode names the SNAP protocol ID the way Wireshark does: under Cisco's
+// OUI the field is llc.cisco_pid and CDP is named, elsewhere it is llc.pid.
+func snapPIDNode(oui, pid span) Node {
+	if oui.num() != snapOUICisco {
+		return hexNode(pid, "llc.pid", "PID")
+	}
+	label := "PID: " + pid.hex()
+	if pid.num() == snapPIDCDP {
+		label = "PID: CDP (" + pid.hex() + ")"
+	}
+
+	return pid.node("llc.cisco_pid", label, pid.hex())
+}
+
+// sapNode names the service access points NIAC's LLC frames use, as Wireshark
+// labels them: "DSAP: SNAP (0xaa)".
+func sapNode(s span, field, name string) Node {
+	v := s.hex()
+	label := name + ": " + v
+	switch s.num() {
+	case llcSAPSNAP:
+		label = name + ": SNAP (" + v + ")"
+	case llcSAPSTP:
+		label = name + ": Spanning Tree BPDU (" + v + ")"
+	}
+
+	return s.node(field, label, v)
+}
+
+// llcControlName prefixes the one control value NIAC sends, unnumbered
+// information, with Wireshark's description of it.
+func llcControlName(c uint64) string {
+	if c == llcControlUI {
+		return "U, func=UI "
+	}
+
+	return ""
 }

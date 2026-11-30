@@ -1,5 +1,4 @@
 import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { type APIRequestContext, expect, type Page, test } from '@playwright/test';
 import { withIsolatedDaemon } from './isolated-daemon';
 
@@ -21,7 +20,7 @@ interface StreamEvent {
 }
 
 const events = JSON.parse(
-  readFileSync(resolve(__dirname, 'fixtures/packet-stream.json'), 'utf8'),
+  readFileSync(new URL('./fixtures/packet-stream.json', import.meta.url), 'utf8'),
 ) as StreamEvent[];
 
 async function startSimulation(request: APIRequestContext, baseURL: string) {

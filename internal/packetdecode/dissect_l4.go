@@ -151,17 +151,18 @@ func (d *dissection) tcp(pos, limit int) {
 	kids := []Node{
 		numNode(sp, "tcp.srcport", "Source Port"),
 		numNode(dp, "tcp.dstport", "Destination Port"),
-		derivedNode(r.pos, "tcp.len", "[TCP Segment Len: "+segText+"]", segText),
+		derivedNode(r.pos, "tcp.len", "TCP Segment Len: "+segText, segText),
 		seq.node("tcp.seq_raw", "Sequence Number (raw): "+seq.dec(), seq.dec()),
 		ack.node("tcp.ack_raw", "Acknowledgment number (raw): "+ack.dec(), ack.dec()),
 		offByte.node(
 			"tcp.hdr_len",
-			"Header Length: "+strconv.Itoa(hdrLen)+" bytes ("+strconv.Itoa(hdrLen/tcpWordBytes)+")",
+			bitPattern(offByte.num(), highNibble, byteBits)+" = Header Length: "+strconv.Itoa(hdrLen)+
+				" bytes ("+strconv.Itoa(hdrLen/tcpWordBytes)+")",
 			strconv.Itoa(hdrLen),
 		),
 		{
 			Label: "Flags: " + flagHex + " (" + flagNames + ")", Field: "tcp.flags", Value: flagHex,
-			Start: flagSpan.start, End: flagSpan.end, Children: tcpFlagNodes(flagSpan, flags),
+			Start: flagSpan.start, End: flagSpan.end, Children: tcpFlagNodes(flagSpan.last(1), flags),
 		},
 		numNode(win, "tcp.window_size_value", "Window"),
 		hexNode(sum, "tcp.checksum", "Checksum"),
@@ -170,8 +171,13 @@ func (d *dissection) tcp(pos, limit int) {
 	if len(options.b) > 0 {
 		kids = append(kids, options.node("tcp.options", "Options: ("+strconv.Itoa(len(options.b))+" bytes)", ""))
 	}
+	// Wireshark names the acknowledgment number only when ACK is set.
+	acked := ""
+	if flags&tcpFlagACK != 0 {
+		acked = ", Ack: " + ack.dec()
+	}
 	d.add(group("Transmission Control Protocol, Src Port: "+sp.dec()+", Dst Port: "+dp.dec()+
-		", Seq: "+seq.dec()+", Ack: "+ack.dec()+", Len: "+segText, "tcp", pos, r.pos, kids...))
+		", Seq: "+seq.dec()+acked+", Len: "+segText, "tcp", pos, r.pos, kids...))
 
 	d.info = sp.dec() + " → " + dp.dec() + " [" + tcpFlagNames(flags) + "] Seq=" + seq.dec()
 	if flags&tcpFlagACK != 0 {

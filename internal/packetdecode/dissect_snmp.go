@@ -55,7 +55,8 @@ const (
 )
 
 // berTLV is one decoded BER element. all covers tag, length and value, which is
-// what Wireshark highlights for a field; val is the content alone.
+// what a subtree line (a PDU, a varbind) spans; val is the content alone, which
+// is what Wireshark highlights for a leaf field (checked against tshark PDML).
 type berTLV struct {
 	tag byte
 	all span
@@ -151,13 +152,21 @@ func octetText(b []byte) string {
 	if len(b) > maxDisplayBytes {
 		return octetText(b[:maxDisplayBytes]) + ellipsis
 	}
-	for _, c := range b {
-		if c < printableMin || c > printableMax {
-			return hex.EncodeToString(b)
-		}
+	if !printableText(b) {
+		return hex.EncodeToString(b)
 	}
 
 	return string(b)
+}
+
+func printableText(b []byte) bool {
+	for _, c := range b {
+		if c < printableMin || c > printableMax {
+			return false
+		}
+	}
+
+	return true
 }
 
 func snmpVersionName(v int64) string {
@@ -295,7 +304,7 @@ func (p *snmpParser) message(msg berTLV) []Node {
 	}
 	v := berInt(ver.val.b)
 	vText := strconv.FormatInt(v, decimal)
-	kids := []Node{ver.all.node("snmp.version", "version: "+named(snmpVersionName(v), vText), vText)}
+	kids := []Node{ver.val.node("snmp.version", "version: "+named(snmpVersionName(v), vText), vText)}
 	if v == snmpVersion3 {
 		// Authentication and privacy parameters are not decoded, and with
 		// privacy on the scoped PDU is ciphertext, so there is nothing
@@ -312,7 +321,7 @@ func (p *snmpParser) message(msg berTLV) []Node {
 		return kids
 	}
 	text := octetText(comm.val.b)
-	kids = append(kids, comm.all.node("snmp.community", "community: "+text, text))
+	kids = append(kids, comm.val.node("snmp.community", "community: "+text, text))
 
 	pdu, ok := p.next(r)
 	if !ok {
@@ -364,7 +373,7 @@ func (p *snmpParser) intNode(r *reader, field, name string, names func(int64) st
 	v := berInt(t.val.b)
 	text := strconv.FormatInt(v, decimal)
 
-	return t.all.node(field, name+": "+named(names(v), text), text), true
+	return t.val.node(field, name+": "+named(names(v), text), text), true
 }
 
 func noNames(int64) string { return "" }
@@ -415,13 +424,13 @@ func (p *snmpParser) trapV1(t berTLV) []Node {
 
 		return kids
 	}
-	kids = append(kids, ent.all.node("snmp.enterprise", "enterprise: "+oid, oid))
+	kids = append(kids, ent.val.node("snmp.enterprise", "enterprise: "+oid, oid))
 
 	agent, ok := p.expect(r, berIPAddress)
 	if !ok {
 		return kids
 	}
-	kids = append(kids, ip4Node(agent.val, "snmp.agent_addr", "agent-addr").withSpan(agent.all))
+	kids = append(kids, ip4Node(agent.val, "snmp.agent_addr", "agent-addr"))
 
 	for _, f := range []struct {
 		field, name string
@@ -440,17 +449,9 @@ func (p *snmpParser) trapV1(t berTLV) []Node {
 	if !ok {
 		return kids
 	}
-	kids = append(kids, stamp.all.node("snmp.time_stamp", "time-stamp: "+stamp.val.dec(), stamp.val.dec()))
+	kids = append(kids, stamp.val.node("snmp.time_stamp", "time-stamp: "+stamp.val.dec(), stamp.val.dec()))
 
 	return p.appendVarbinds(r, kids)
-}
-
-// withSpan widens a node to a BER element's full extent: a value read from an
-// element's content should highlight its tag and length too.
-func (n Node) withSpan(s span) Node {
-	n.Start, n.End = s.start, s.end
-
-	return n
 }
 
 func (p *snmpParser) appendVarbinds(r *reader, kids []Node) []Node {
@@ -494,7 +495,7 @@ func (p *snmpParser) varbind(vb berTLV) (Node, bool) {
 		return Node{}, false
 	}
 	p.oids = append(p.oids, oid)
-	nameNode := nameTLV.all.node("snmp.name", "Object Name: "+oid, oid)
+	nameNode := nameTLV.val.node("snmp.name", "Object Name: "+oid+isoOID(oid), oid)
 
 	val, ok := p.next(r)
 	if !ok {
@@ -516,6 +517,12 @@ func valueNode(t berTLV) (Node, string) {
 		field, kind, value = "snmp.value.int", "Integer32", strconv.FormatInt(berInt(t.val.b), decimal)
 	case berOctetString:
 		field, kind, value = "snmp.value.octets", "OctetString", octetText(t.val.b)
+		if printableText(t.val.b) {
+			// Wireshark quotes a printable string value, not a hex one.
+			label := "Value (OctetString): \"" + value + "\""
+
+			return t.val.node(field, label, value), value
+		}
 	case berOID:
 		oid, ok := oidString(t.val.b)
 		if !ok {
@@ -551,5 +558,16 @@ func valueNode(t berTLV) (Node, string) {
 		text = label
 	}
 
-	return t.all.node(field, label, value), text
+	return t.val.node(field, label, value), text
+}
+
+// isoOID is the symbolic form Wireshark shows beside an OID, with its first
+// arc named: 1.3.6.1.2.1.1.1.0 (iso.3.6.1.2.1.1.1.0).
+func isoOID(oid string) string {
+	rest, ok := strings.CutPrefix(oid, "1.")
+	if !ok {
+		return ""
+	}
+
+	return " (iso." + rest + ")"
 }

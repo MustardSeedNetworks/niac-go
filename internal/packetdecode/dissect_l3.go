@@ -1,6 +1,9 @@
 package packetdecode
 
-import "strconv"
+import (
+	"strconv"
+	"strings"
+)
 
 // IP protocol numbers the dissector follows or names.
 const (
@@ -23,16 +26,19 @@ const (
 
 // IPv4 header geometry and flag bits.
 const (
-	ipv4Version     = 4
-	ipv4MinHeader   = 20
-	ipv4WordBytes   = 4
-	ipv4IHLMask     = 0x0f
-	ipv4FlagsShift  = 13
-	ipv4FragMask    = 0x1fff
-	ipv4FlagDF      = 0x2
-	ipv4FlagMF      = 0x1
-	ipv4FragUnit    = 8
-	ipv4IDHexDigits = 4
+	ipv4Version    = 4
+	ipv4MinHeader  = 20
+	ipv4WordBytes  = 4
+	ipv4IHLMask    = 0x0f
+	ipv4FlagsShift = 13
+	ipv4FragMask   = 0x1fff
+	// The three flag bits sit at the top of their byte; Wireshark shows them there.
+	ipv4FlagsInByte   = 5
+	ipv4FlagsByteMask = 0xe0
+	ipv4FlagDF        = 0x2
+	ipv4FlagMF        = 0x1
+	ipv4FragUnit      = 8
+	ipv4IDHexDigits   = 4
 )
 
 // IPv6 header geometry.
@@ -137,19 +143,25 @@ func (d *dissection) ipv4(pos, limit int) {
 	frag := (ffo.num() & ipv4FragMask) * ipv4FragUnit
 	idHex := "0x" + hexDigits(id.num(), ipv4IDHexDigits)
 	kids := []Node{
-		vihl.node("ip.version", "Version: "+strconv.Itoa(ipv4Version), strconv.Itoa(ipv4Version)),
+		vihl.node(
+			"ip.version",
+			bitPattern(vihl.num(), highNibble, byteBits)+" = Version: "+strconv.Itoa(ipv4Version),
+			strconv.Itoa(ipv4Version),
+		),
 		vihl.node(
 			"ip.hdr_len",
-			"Header Length: "+strconv.Itoa(hdrLen)+" bytes ("+strconv.Itoa(hdrLen/ipv4WordBytes)+")",
+			bitPattern(vihl.num(), lowNibble, byteBits)+" = Header Length: "+strconv.Itoa(hdrLen)+
+				" bytes ("+strconv.Itoa(hdrLen/ipv4WordBytes)+")",
 			strconv.Itoa(hdrLen),
 		),
 		hexNode(tos, "ip.dsfield", "Differentiated Services Field"),
 		numNode(tlen, "ip.len", "Total Length"),
 		id.node("ip.id", "Identification: "+idHex+" ("+id.dec()+")", id.dec()),
-		ffo.node("ip.flags", ipv4FlagsText(flags), "0x"+strconv.FormatUint(flags, hexBase)),
+		ffo.first(1).
+			node("ip.flags", bitPattern(flags<<ipv4FlagsInByte, ipv4FlagsByteMask, byteBits)+" = "+ipv4FlagsText(flags), "0x"+strconv.FormatUint(flags, hexBase)),
 		ffo.node(
 			"ip.frag_offset",
-			"Fragment Offset: "+strconv.FormatUint(frag, decimal),
+			bitPattern(ffo.num(), ipv4FragMask, bitsPerU16)+" = Fragment Offset: "+strconv.FormatUint(frag, decimal),
 			strconv.FormatUint(frag, decimal),
 		),
 		numNode(ttl, "ip.ttl", "Time to Live"),
@@ -189,14 +201,39 @@ func (d *dissection) ipv6(pos, limit int) {
 	}
 	d.ttl = hlim.dec()
 
-	class := join(b0, b1)
 	flow := join(b1, b23)
 	classVal := (vtc.num() >> ipv6ClassShift) & ipv6ClassMask
 	flowVal := vtc.num() & ipv6FlowMask
 	kids := []Node{
-		b0.node("ipv6.version", "Version: "+strconv.Itoa(ipv6Version), strconv.Itoa(ipv6Version)),
-		hexValueNode(class, "ipv6.tclass", "Traffic Class", hexDigits(classVal, ipv6ClassDigits)),
-		hexValueNode(flow, "ipv6.flow", "Flow Label", hexDigits(flowVal, ipv6FlowDigits)),
+		b0.node(
+			"ipv6.version",
+			bitPattern(b0.num(), highNibble, byteBits)+" = Version: "+strconv.Itoa(ipv6Version),
+			strconv.Itoa(ipv6Version),
+		),
+		vtc.node(
+			"ipv6.tclass",
+			bitPattern(
+				vtc.num(),
+				ipv6ClassMask<<ipv6ClassShift,
+				bitsPerU32,
+			)+" = Traffic Class: 0x"+hexDigits(
+				classVal,
+				ipv6ClassDigits,
+			),
+			"0x"+hexDigits(classVal, ipv6ClassDigits),
+		),
+		flow.node(
+			"ipv6.flow",
+			bitPattern(
+				flow.num(),
+				ipv6FlowMask,
+				len(flow.b)*byteBits,
+			)+" = Flow Label: 0x"+hexDigits(
+				flowVal,
+				ipv6FlowDigits,
+			),
+			"0x"+hexDigits(flowVal, ipv6FlowDigits),
+		),
 		numNode(plen, "ipv6.plen", "Payload Length"),
 		nxt.node("ipv6.nxt", "Next Header: "+named(ipProtoName(nxt.num()), nxt.dec()), nxt.dec()),
 		numNode(hlim, "ipv6.hlim", "Hop Limit"),
@@ -212,13 +249,6 @@ func (d *dissection) ipv6(pos, limit int) {
 	if next, at, ok := d.ipv6Extensions(nxt.num(), r.pos, end); ok {
 		d.byIPProto(next, at, end)
 	}
-}
-
-// hexValueNode is a hex-shown field whose digit width the protocol fixes.
-func hexValueNode(s span, field, name, digits string) Node {
-	v := "0x" + digits
-
-	return s.node(field, name+": "+v, v)
 }
 
 // ipv6Extensions steps over the extension headers between the fixed header and
@@ -352,6 +382,9 @@ func icmpv6TypeName(t uint64) string {
 	}
 }
 
+// icmpEchoInfoWidth is the column Wireshark pads an echo type name to.
+const icmpEchoInfoWidth = 21
+
 func swap16(v uint64) uint64 { return (v&byteMask)<<byteSwapShift | v>>byteSwapShift }
 
 // echoNodes are the identifier and sequence fields, which Wireshark shows with
@@ -374,7 +407,7 @@ func (d *dissection) icmp(pos, limit int) {
 	t, c := typ.num(), code.num()
 	typeName, codeName := icmpTypeName(t), icmpCodeName(t, c)
 	kids := []Node{
-		typ.node("icmp.type", "Type: "+typ.dec()+nameSuffix(typeName), typ.dec()),
+		typ.node("icmp.type", "Type: "+named(typeName, typ.dec()), typ.dec()),
 		code.node("icmp.code", "Code: "+code.dec()+nameSuffix(codeName), code.dec()),
 		hexNode(sum, "icmp.checksum", "Checksum"),
 	}
@@ -383,7 +416,10 @@ func (d *dissection) icmp(pos, limit int) {
 		id, seq := r.u16(), r.u16()
 		if !r.short {
 			kids = append(kids, echoNodes(id, seq, "icmp.ident", "icmp.seq")...)
-			d.info = typeName + "  id=0x" + hexDigits(id.num(), icmpEchoIDHexDigits) +
+			// Wireshark pads the type name to one width, so request and reply
+			// rows line up: "request  id=" and "reply    id=".
+			d.info = typeName + strings.Repeat(" ", max(1, icmpEchoInfoWidth-len(typeName))) +
+				"id=0x" + hexDigits(id.num(), icmpEchoIDHexDigits) +
 				", seq=" + seq.dec() + "/" + strconv.FormatUint(swap16(seq.num()), decimal) + ", ttl=" + d.ttl
 		}
 	}

@@ -24,7 +24,7 @@ const dirPermSecure fs.FileMode = 0o700
 const (
 	topNCount       = 10     // top N count for sources/destinations
 	idUniqueMask    = 0xFFFF // mask for ID uniqueness
-	maxRawDataBytes = 128    // max raw data bytes to include
+	maxRawDataBytes = 256    // bytes of each frame the hex pane shows, as the live stream sends
 
 	// maxRetainedPackets bounds the per-packet rows one analysis keeps.
 	//
@@ -37,13 +37,14 @@ const (
 
 	// maxTreeBytes bounds the dissection trees one analysis retains. The
 	// browser evaluates display filters against each packet's tree, so trees
-	// ship with the rows. A tree is at most packetdecode's node budget (512
-	// nodes, ~100 bytes each), so 50000 rows could hold gigabytes of them on a
-	// hostile capture, defeating maxRetainedPackets. A typical frame's tree is
-	// 3-5 KB, so 100 MiB (a fifth of the 500 MiB cache cap) keeps trees on
-	// roughly the first 25000 ordinary packets; past it rows keep protocol,
-	// info and raw bytes and TreesTruncated is set.
-	maxTreeBytes = 100 * 1024 * 1024
+	// ship with the rows in one JSON response. A tree is at most packetdecode's
+	// node budget (512 nodes, ~100 bytes each), so 50000 rows could hold
+	// gigabytes of them on a hostile capture, defeating maxRetainedPackets.
+	// A typical frame's tree is 3-5 KB; 32 MiB keeps trees on roughly the
+	// first 8000 ordinary packets, which a browser parses and filters without
+	// stalling. Past it rows keep protocol, info and raw bytes and
+	// TreesTruncated is set.
+	maxTreeBytes = 32 * 1024 * 1024
 )
 
 // Protocol operation constants.
@@ -304,4 +305,20 @@ func topNFromMap(m map[string]int, n int) []IPCount {
 	}
 
 	return result
+}
+
+// nodeOverhead is a Node's fixed footprint: three string headers, two offsets
+// and a slice header.
+const nodeOverhead = 96
+
+// treeSize estimates the memory a dissection tree holds.
+func treeSize(nodes []packetdecode.Node) int64 {
+	var size int64
+	for i := range nodes {
+		n := &nodes[i]
+		size += int64(nodeOverhead + len(n.Label) + len(n.Field) + len(n.Value))
+		size += treeSize(n.Children)
+	}
+
+	return size
 }

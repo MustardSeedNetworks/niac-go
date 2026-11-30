@@ -86,7 +86,8 @@ export function PacketInspectorPage() {
 
   const { appendPacket } = buffer;
   const { connected, reconnect } = usePacketStream({
-    enabled: view === 'live' && streamActive,
+    // Kept open on the PCAP files tab too, so switching tabs loses no frames.
+    enabled: streamActive,
     sessionId: exportSessionId,
     onMessage: useCallback(
       (data: unknown) => {

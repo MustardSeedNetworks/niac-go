@@ -19,6 +19,11 @@ const (
 	decimal    = 10
 	hexBase    = 16
 	nibbleBits = 4
+	bitsPerU32 = 32
+
+	// The halves of a byte that share one, as IP version and header length do.
+	highNibble = 0xf0
+	lowNibble  = 0x0f
 
 	maxFieldSize = 1<<31 - 1
 )
@@ -89,6 +94,25 @@ func (s span) ip6() string {
 
 func (s span) node(field, label, value string) Node {
 	return Node{Label: label, Field: field, Value: value, Start: s.start, End: s.end}
+}
+
+// last narrows a span to its final n bytes, for a field Wireshark places in
+// the low byte of a wider read (the TCP flag bits).
+func (s span) last(n int) span {
+	if n >= len(s.b) {
+		return s
+	}
+
+	return span{b: s.b[len(s.b)-n:], start: s.end - n, end: s.end}
+}
+
+// first narrows a span to its leading n bytes.
+func (s span) first(n int) span {
+	if n >= len(s.b) {
+		return s
+	}
+
+	return span{b: s.b[:n], start: s.start, end: s.start + n}
 }
 
 // join covers two adjacent spans, for bit fields that straddle byte reads.

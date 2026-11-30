@@ -278,8 +278,11 @@ export function CaptureWorkspace({
 
   // Shortcuts that work anywhere on the page, as Wireshark's do in its window.
   useEffect(() => {
+    // Ctrl, never Cmd: on macOS Cmd+arrows, Cmd+, and Cmd+. belong to the
+    // browser, and Wireshark's own bindings are Ctrl there too.
     const onKey = (event: KeyboardEvent) => {
-      const ctrl = event.ctrlKey || event.metaKey;
+      const ctrl = event.ctrlKey && !event.metaKey;
+      if (document.querySelector('[role="dialog"]')) return;
       if (ctrl && event.key === '/') {
         event.preventDefault();
         filterRef.current?.focus();
@@ -314,7 +317,7 @@ export function CaptureWorkspace({
   }, [conversationStep, followStream, menu, moveSelection, selectedIndex]);
 
   const onListKey = (event: React.KeyboardEvent) => {
-    const ctrl = event.ctrlKey || event.metaKey;
+    const ctrl = event.ctrlKey && !event.metaKey;
     const page = Math.max(
       1,
       Math.floor((listScrollRef.current?.clientHeight ?? 0) / ROW_HEIGHT) - 1,
@@ -344,7 +347,7 @@ export function CaptureWorkspace({
 
   const onTreeKey = (event: React.KeyboardEvent) => {
     const action = treeKeyAction(
-      { key: event.key, ctrl: event.ctrlKey || event.metaKey, shift: event.shiftKey },
+      { key: event.key, ctrl: event.ctrlKey && !event.metaKey, shift: event.shiftKey },
       rows,
       selection.path,
     );

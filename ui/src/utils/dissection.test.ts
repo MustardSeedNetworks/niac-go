@@ -41,7 +41,7 @@ describe('hex highlight mapping', () => {
     [30, 'Destination Address: 192.0.2.10'],
     [37, 'Destination Port: 161'],
     [50, 'community: public'],
-    [75, 'Object Name: 1.3.6.1.2.1.1.1.0'],
+    [75, 'Object Name: 1.3.6.1.2.1.1.1.0 (iso.3.6.1.2.1.1.1.0)'],
   ])('byte %i selects "%s"', (offset, label) => {
     const path = pathForByte(tree, offset);
     expect(path && nodeAt(tree, path)?.label).toBe(label);

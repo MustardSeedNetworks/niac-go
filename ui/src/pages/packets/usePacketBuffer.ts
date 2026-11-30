@@ -1,4 +1,4 @@
-import { useCallback, useReducer } from 'react';
+import { useCallback, useEffect, useReducer, useRef } from 'react';
 import type { CapturePacket } from '../../api/packet-types';
 import type { StreamedPacket } from './packet-from-stream';
 
@@ -22,7 +22,7 @@ interface BufferState {
 }
 
 type BufferAction =
-  | { type: 'packet'; packet: StreamedPacket }
+  | { type: 'packets'; packets: StreamedPacket[] }
   | { type: 'toggle' }
   | { type: 'clear' };
 
@@ -41,10 +41,14 @@ function reduceBuffer(state: BufferState, action: BufferAction): BufferState {
   if (action.type === 'toggle') {
     return { ...state, paused: !state.paused, visible: state.retained, pending: 0 };
   }
-  const arrival = Date.parse(action.packet.timestamp);
+  return action.packets.reduce(appendOne, state);
+}
+
+function appendOne(state: BufferState, streamed: StreamedPacket): BufferState {
+  const arrival = Date.parse(streamed.timestamp);
   const firstEpochMs = state.firstEpochMs ?? (Number.isNaN(arrival) ? 0 : arrival);
   const packet: CapturePacket = {
-    ...action.packet,
+    ...streamed,
     id: `live-${state.nextNumber}`,
     number: state.nextNumber,
     relativeTime: Number.isNaN(arrival) ? 0 : (arrival - firstEpochMs) / 1000,
@@ -62,13 +66,46 @@ function reduceBuffer(state: BufferState, action: BufferAction): BufferState {
   };
 }
 
+/**
+ * The live packet buffer. Frames arriving within one animation frame are
+ * applied together: a busy simulation sends hundreds a second, and filtering,
+ * colouring and re-rendering the list once per frame rather than once per
+ * packet is what keeps the page responsive.
+ */
 export function usePacketBuffer() {
   const [state, dispatch] = useReducer(reduceBuffer, emptyBuffer);
+  const queue = useRef<StreamedPacket[]>([]);
+  const frame = useRef<number | null>(null);
+
+  const flush = useCallback(() => {
+    frame.current = null;
+    const packets = queue.current;
+    queue.current = [];
+    if (packets.length > 0) dispatch({ type: 'packets', packets });
+  }, []);
+
   const appendPacket = useCallback(
-    (packet: StreamedPacket) => dispatch({ type: 'packet', packet }),
+    (packet: StreamedPacket) => {
+      queue.current.push(packet);
+      frame.current ??= requestAnimationFrame(flush);
+    },
+    [flush],
+  );
+  const clearPackets = useCallback(() => {
+    queue.current = [];
+    dispatch({ type: 'clear' });
+  }, []);
+  const togglePause = useCallback(() => {
+    flush();
+    dispatch({ type: 'toggle' });
+  }, [flush]);
+
+  useEffect(
+    () => () => {
+      if (frame.current !== null) cancelAnimationFrame(frame.current);
+    },
     [],
   );
-  const clearPackets = useCallback(() => dispatch({ type: 'clear' }), []);
-  const togglePause = useCallback(() => dispatch({ type: 'toggle' }), []);
+
   return { ...state, appendPacket, clearPackets, togglePause };
 }
