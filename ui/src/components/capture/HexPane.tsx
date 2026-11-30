@@ -76,6 +76,15 @@ export function HexPane({
     );
   };
 
+  // The space after a byte is lit when the selection runs on past it, so a
+  // multi-byte field reads as one band, as it does in Wireshark.
+  const gap = (index: number, width: string) => (
+    <span
+      key={`gap-${index}`}
+      className={cx(width, isLit(index) && isLit(index + 1) && 'bg-brand-primary')}
+    />
+  );
+
   return (
     <div className="flex h-full flex-col" data-testid="packet-bytes">
       <div className="flex-1 overflow-auto px-2 py-1">
@@ -89,19 +98,21 @@ export function HexPane({
                   {Array.from({ length: bytesPerRow }, (_, i) => {
                     const index = offset + i;
                     const byte = slice[i];
-                    const gap =
-                      i === half - 1 ? 'mr-[1.5ch]' : i < bytesPerRow - 1 ? 'mr-[1ch]' : '';
-                    return byte === undefined ? (
-                      <span key={index} className={cx('w-[2ch]', gap)} />
-                    ) : (
-                      cell(index, hex2(byte), cx('w-[2ch]', gap))
-                    );
+                    return [
+                      byte === undefined ? (
+                        <span key={index} className="w-[2ch]" />
+                      ) : (
+                        cell(index, hex2(byte), 'w-[2ch]')
+                      ),
+                      i < bytesPerRow - 1 && gap(index, i === half - 1 ? 'w-[2ch]' : 'w-[1ch]'),
+                    ];
                   })}
                 </span>
                 <span className="flex">
-                  {slice.map((byte, i) =>
-                    cell(offset + i, printable(byte), i === half - 1 ? 'mr-[1ch]' : undefined),
-                  )}
+                  {slice.map((byte, i) => [
+                    cell(offset + i, printable(byte)),
+                    i === half - 1 && i < slice.length - 1 && gap(offset + i, 'w-[1ch]'),
+                  ])}
                 </span>
               </div>
             );

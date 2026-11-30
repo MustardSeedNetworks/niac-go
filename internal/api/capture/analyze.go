@@ -225,7 +225,7 @@ func parsePacket(packet gopacket.Packet, num int) Packet {
 	pkt := Packet{
 		ID:        fmt.Sprintf("%d-%x", num, time.Now().UnixNano()&idUniqueMask),
 		Number:    num,
-		Timestamp: packet.Metadata().Timestamp.UTC().Format(time.RFC3339Nano),
+		Timestamp: packet.Metadata().Timestamp.UTC().Format(packetTimeLayout),
 		Length:    packet.Metadata().Length,
 		Protocol:  "Unknown",
 		SourceIP:  "N/A",
@@ -245,6 +245,13 @@ func parsePacket(packet gopacket.Packet, num int) Packet {
 
 	return pkt
 }
+
+// packetTimeLayout writes every packet timestamp to the microsecond. RFC3339Nano
+// drops trailing zeros, so 12:00:00.250000 arrived as ".25" and 12:00:01 as
+// no fraction at all, and the packet list could not show one precision down
+// its Time column as Wireshark does. Microseconds are the resolution of a
+// classic pcap and of a pcapng interface that does not declare another.
+const packetTimeLayout = "2006-01-02T15:04:05.000000Z07:00"
 
 // applyDecoded copies the decoder's fields onto pkt. The decoder speaks the SSE
 // wire spelling because that is the shape a browser already parses; this is the

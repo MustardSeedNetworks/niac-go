@@ -171,7 +171,7 @@ export function PacketTable({
                   <td
                     key={COLUMNS[column]}
                     className={cx(
-                      'overflow-hidden text-ellipsis px-1.5',
+                      'overflow-hidden text-ellipsis whitespace-pre px-1.5',
                       RIGHT.has(COLUMNS[column] ?? '') && 'text-right',
                     )}
                   >
