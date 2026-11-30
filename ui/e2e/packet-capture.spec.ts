@@ -143,7 +143,7 @@ test('live capture reads like Wireshark: list, details, bytes, filter, save', as
     const saved = await download;
     expect(saved.suggestedFilename()).toMatch(/\.pcapng$/);
     const bytes = readFileSync(await saved.path());
-    // Section Header Block type 0x0A0D0D0A, then the byte-order magic.
+    // Section Header Block type 0x0A0D0D0A, then its byte-order mark.
     expect(bytes.subarray(0, 4).toString('hex')).toBe('0a0d0d0a');
     expect(bytes.subarray(8, 12).toString('hex')).toBe('4d3c2b1a');
   });
