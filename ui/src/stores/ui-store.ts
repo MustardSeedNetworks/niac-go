@@ -43,7 +43,6 @@ export interface UIStoreState {
 
   // Simulation settings actions
   setSimulationSettings: (settings: Partial<SimulationSettings>) => void;
-  resetSimulationSettings: () => void;
 
   reset: () => void;
 }
@@ -153,11 +152,6 @@ export const useUIStore = create<UIStoreState>()(
         setSimulationSettings: (settings) =>
           set((state) => {
             state.simulationSettings = { ...state.simulationSettings, ...settings };
-          }),
-
-        resetSimulationSettings: () =>
-          set((state) => {
-            state.simulationSettings = DEFAULT_SIMULATION_SETTINGS;
           }),
 
         // Reset

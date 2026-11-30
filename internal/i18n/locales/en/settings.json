@@ -22,61 +22,22 @@
     "sectionTitle": "Theme",
     "system": "System"
   },
-  "debug": {
-    "debugConsole": "Debug Console",
-    "debugConsoleDescription": "View live logs and set debug verbosity",
-    "devToolsDescription": "Advanced debugging features",
-    "devToolsTitle": "Developer Tools"
+  "daemon": {
+    "backendUrl": "Backend URL",
+    "backendUrlDescription": "NIAC backend server address",
+    "connectionDescription": "Configure backend connection",
+    "connectionLabel": "Connection",
+    "connectionTitle": "Connection Settings",
+    "websocketDescription": "Real-time event streaming"
   },
   "drawer": {
     "closeAriaLabel": "Close settings",
     "tabsLabel": "Settings sections",
     "title": "Settings"
   },
-  "network": {
-    "backendUrl": "Backend URL",
-    "backendUrlDescription": "NIAC backend server address",
-    "connectionDescription": "Configure backend connection",
-    "connectionLabel": "Connection",
-    "connectionTitle": "Connection Settings",
-    "disconnected": "Disconnected",
-    "interfaceManagedFrom": "Interface selection is managed from the Runtime Control page.",
-    "interfacesDescription": "Available network interfaces for traffic injection",
-    "interfacesTitle": "Network Interfaces",
-    "loadingInterfaces": "Loading interfaces...",
-    "noInterfacesFound": "No interfaces found",
-    "websocketDescription": "Real-time event streaming"
-  },
-  "simulation": {
-    "alertFileTooLarge": "File too large. Maximum size is 10MB",
-    "alertInvalidFile": "Please select a YAML file (.yaml or .yml)",
-    "configurationLabel": "Configuration",
-    "deviceCount_one": "{{count}} device",
-    "deviceCount_other": "{{count}} devices",
-    "interfaceHelper": "Only ethernet, WiFi, and loopback interfaces are shown.",
-    "interfaceLabel": "Network Interface",
-    "interfacePlaceholder": "Select interface...",
-    "intro": "Choose the interface and configuration to simulate. Your choice is kept in this browser and preselected on the Simulation page, where you start it. Nothing runs from here.",
-    "loadFailedInterfaces": "Could not load network interfaces: {{error}}",
-    "loadFailedUserConfigs": "Could not load your saved configs: {{error}}",
-    "loading": "Loading...",
-    "noUserConfigs": "No user configs uploaded yet",
-    "noUserConfigsHint": "Use the Upload tab to add your own configs",
-    "retry": "Retry",
-    "sectionTitle": "Simulation",
-    "selectedConfigLabel": "Selected configuration:",
-    "selectedConfigSourceUserConfig": "User Config",
-    "tabMyConfigs": "My Configs",
-    "tabUpload": "Upload",
-    "uploadFileTypes": ".yaml or .yml files, max 10MB",
-    "uploadHelper": "Upload a config file to use for this simulation session. The file will be sent when you start the simulation.",
-    "uploadPrompt": "Click to upload a YAML config"
-  },
   "tabs": {
     "about": "About",
     "appearance": "Appearance",
-    "debug": "Debug",
-    "network": "Network",
-    "simulation": "Simulation"
+    "daemon": "Daemon"
   }
 }

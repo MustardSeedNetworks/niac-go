@@ -7,30 +7,16 @@
  *
  * Features:
  * - Appearance settings (theme, language)
- * - Network interface display
- * - Debug logging controls
+ * - Daemon connection (backend address and live connection state)
  * - About/version information
  *
  * The frame is the shared RightDrawer and the sections are SettingsTabs.
  */
 
-import {
-  Bug,
-  ChevronRight,
-  Info,
-  Monitor,
-  Moon,
-  Network,
-  Palette,
-  PlugZap,
-  Sun,
-} from 'lucide-react';
+import { ChevronRight, Info, Monitor, Moon, Palette, Server, Sun } from 'lucide-react';
 import type { ReactElement, ReactNode } from 'react';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useNavigate } from 'react-router';
-import { fetchInterfaces } from '../api/client';
-import type { NetworkInterface } from '../api/types';
 import type { ConnectionState } from '../hooks/useConnectionStatus';
 import { type Theme, useTheme } from '../hooks/useTheme';
 import { languages } from '../i18n';
@@ -39,11 +25,9 @@ import { RightDrawer } from '../shared/RightDrawer';
 import { SegmentedControl } from '../shared/SegmentedControl';
 import { Select } from '../shared/Select';
 import { SettingsTabs } from '../shared/SettingsTabs';
-import { Skeleton } from '../shared/Skeleton';
 import { layout } from '../styles/themeLayout';
 import { cn } from '../styles/themeUtils';
 import { ConnectionStatus } from '../ui/ConnectionStatus';
-import { SimulationSection } from './settings/SimulationSection';
 
 interface SettingsDrawerProps {
   connectionStatus: ConnectionState;
@@ -52,7 +36,7 @@ interface SettingsDrawerProps {
   version?: string;
 }
 
-type SettingsTab = 'simulation' | 'appearance' | 'network' | 'debug' | 'about';
+type SettingsTab = 'appearance' | 'daemon' | 'about';
 
 interface TabConfig {
   id: SettingsTab;
@@ -63,10 +47,8 @@ interface TabConfig {
 // the static config without `label` keeps the array immutable and lets
 // the i18n hook supply the locale-aware label.
 const TABS: TabConfig[] = [
-  { id: 'simulation', icon: <PlugZap className="w-4 h-4" /> },
   { id: 'appearance', icon: <Palette className="w-4 h-4" /> },
-  { id: 'network', icon: <Network className="w-4 h-4" /> },
-  { id: 'debug', icon: <Bug className="w-4 h-4" /> },
+  { id: 'daemon', icon: <Server className="w-4 h-4" /> },
   { id: 'about', icon: <Info className="w-4 h-4" /> },
 ];
 
@@ -77,7 +59,7 @@ export function SettingsDrawer({
   version = '0.0.0',
 }: SettingsDrawerProps): ReactElement {
   const { t } = useTranslation('settings');
-  const [activeTab, setActiveTab] = useState<SettingsTab>('simulation');
+  const [activeTab, setActiveTab] = useState<SettingsTab>('appearance');
 
   return (
     <RightDrawer
@@ -97,10 +79,8 @@ export function SettingsDrawer({
         label={t('drawer.tabsLabel')}
       >
         <div className="stack-xl">
-          {activeTab === 'simulation' && <SimulationSection />}
           {activeTab === 'appearance' && <AppearanceSection />}
-          {activeTab === 'network' && <NetworkSection status={connectionStatus} />}
-          {activeTab === 'debug' && <DebugSection onClose={onClose} />}
+          {activeTab === 'daemon' && <DaemonSection status={connectionStatus} />}
           {activeTab === 'about' && <AboutSection version={version} />}
         </div>
       </SettingsTabs>
@@ -193,153 +173,24 @@ function AppearanceSection(): ReactElement {
 }
 
 // =============================================================================
-// Network Section
+// Daemon Section
 // =============================================================================
 
-const virtualInterfacePatterns = /^(nflog|nfqueue|dbus-|bluetooth-monitor)/;
-
-function deriveInterfaceType(name: string): string {
-  if (/^(eth|enp|eno|ens)/.test(name)) return 'Ethernet';
-  if (/^(wl|wlan)/.test(name)) return 'WiFi';
-  if (name === 'lo' || name === 'lo0') return 'Loopback';
-  if (/^(br|bridge)/.test(name)) return 'Bridge';
-  if (/^(veth|docker|virbr)/.test(name)) return 'Virtual';
-  if (/^(tun|tap)/.test(name)) return 'Tunnel';
-  return 'Other';
-}
-
-function NetworkSection({ status }: { status: ConnectionState }): ReactElement {
+function DaemonSection({ status }: { status: ConnectionState }): ReactElement {
   const { t } = useTranslation('settings');
-  const [interfaces, setInterfaces] = useState<NetworkInterface[]>([]);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    fetchInterfaces()
-      .then((resp) => {
-        const filtered = resp.interfaces.filter(
-          (iface) => !virtualInterfacePatterns.test(iface.name),
-        );
-        setInterfaces(filtered);
-      })
-      .catch(() => setInterfaces([]))
-      .finally(() => setLoading(false));
-  }, []);
-
   return (
-    <>
-      <Section
-        title={t('network.interfacesTitle')}
-        description={t('network.interfacesDescription')}
+    <Section title={t('daemon.connectionTitle')} description={t('daemon.connectionDescription')}>
+      <SettingRow label={t('daemon.backendUrl')} description={t('daemon.backendUrlDescription')}>
+        <code className="text-xs text-brand-primary-strong bg-brand-primary/10 px-cell py-compact rounded">
+          {window.location.origin}
+        </code>
+      </SettingRow>
+      <SettingRow
+        label={t('daemon.connectionLabel')}
+        description={t('daemon.websocketDescription')}
       >
-        <div className="stack-sm">
-          {loading && (
-            <div role="status" aria-label={t('network.loadingInterfaces')} className="stack-sm">
-              <Skeleton className="h-12 w-full" />
-              <Skeleton className="h-12 w-full" />
-            </div>
-          )}
-          {!loading && interfaces.length === 0 && (
-            <p className="text-xs text-text-muted">{t('network.noInterfacesFound')}</p>
-          )}
-          {interfaces.map((iface) => (
-            <InterfaceItem
-              key={iface.name}
-              name={iface.name}
-              type={deriveInterfaceType(iface.name)}
-              status={(iface.addresses?.length ?? 0) > 0 ? 'active' : 'inactive'}
-              ip={iface.addresses?.[0] ?? '—'}
-            />
-          ))}
-        </div>
-        <p className="text-xs text-text-muted mt-inline">{t('network.interfaceManagedFrom')}</p>
-      </Section>
-
-      <Section
-        title={t('network.connectionTitle')}
-        description={t('network.connectionDescription')}
-      >
-        <SettingRow
-          label={t('network.backendUrl')}
-          description={t('network.backendUrlDescription')}
-        >
-          <code className="text-xs text-brand-primary-strong bg-brand-primary/10 px-cell py-compact rounded">
-            {window.location.origin}
-          </code>
-        </SettingRow>
-        <SettingRow
-          label={t('network.connectionLabel')}
-          description={t('network.websocketDescription')}
-        >
-          <ConnectionStatus status={status} />
-        </SettingRow>
-      </Section>
-    </>
-  );
-}
-
-interface InterfaceItemProps {
-  name: string;
-  type: string;
-  status: 'active' | 'inactive';
-  ip: string;
-}
-
-function InterfaceItem({ name, type, status, ip }: InterfaceItemProps): ReactElement {
-  return (
-    <div className="flex-between py-row px-3 bg-surface-hover rounded-lg">
-      <div className={layout.inline.default}>
-        <Network
-          className={cn('w-4 h-4', status === 'active' ? 'text-status-success' : 'text-text-muted')}
-        />
-        <div>
-          <div className="text-sm text-text-primary font-mono">{name}</div>
-          <div className="text-xs text-text-muted">{type}</div>
-        </div>
-      </div>
-      <div className="text-right">
-        <div className="text-sm text-text-secondary font-mono">{ip}</div>
-        <div
-          className={cn('text-xs', status === 'active' ? 'text-status-success' : 'text-text-muted')}
-        >
-          {status}
-        </div>
-      </div>
-    </div>
-  );
-}
-
-// =============================================================================
-// Debug Section
-// =============================================================================
-
-interface DebugSectionProps {
-  onClose: () => void;
-}
-
-function DebugSection({ onClose }: DebugSectionProps): ReactElement {
-  const { t } = useTranslation('settings');
-  const navigate = useNavigate();
-
-  return (
-    <Section title={t('debug.devToolsTitle')} description={t('debug.devToolsDescription')}>
-      <button
-        type="button"
-        onClick={() => {
-          onClose();
-          navigate('/debug');
-        }}
-        className={cn(
-          layout.flex.between,
-          'w-full py-row px-3 bg-surface-hover rounded-lg',
-          'hover:bg-surface-hover transition-colors text-left',
-        )}
-      >
-        <div>
-          <div className="text-sm text-text-primary">{t('debug.debugConsole')}</div>
-          <div className="text-xs text-text-muted">{t('debug.debugConsoleDescription')}</div>
-        </div>
-        <ChevronRight className="w-4 h-4 text-text-muted" />
-      </button>
+        <ConnectionStatus status={status} />
+      </SettingRow>
     </Section>
   );
 }

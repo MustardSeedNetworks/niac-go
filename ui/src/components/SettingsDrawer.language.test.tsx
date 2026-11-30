@@ -4,11 +4,6 @@ import { afterEach, expect, it, vi } from 'vitest';
 import i18n from '../i18n';
 import { SettingsDrawer } from './SettingsDrawer';
 
-vi.mock('../api/client', () => ({
-  fetchInterfaces: () => Promise.resolve({ interfaces: [] }),
-}));
-vi.mock('./settings/SimulationSection', () => ({ SimulationSection: () => null }));
-
 afterEach(async () => {
   await i18n.changeLanguage('en');
   window.localStorage.removeItem('niac-language');
