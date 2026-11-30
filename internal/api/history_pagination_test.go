@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/storage"
 )
@@ -27,14 +28,14 @@ func historyServer(t *testing.T) *Server {
 	return s
 }
 
-func historyPage(t *testing.T, s *Server, query string) []storage.RunRecord {
+func historyPage(t *testing.T, s *Server, query string) []historyRecord {
 	t.Helper()
 	w := httptest.NewRecorder()
 	s.handleHistory(w, httptest.NewRequest("GET", "/api/v1/history"+query, nil))
 	if w.Code != 200 {
 		t.Fatalf("status %d: %s", w.Code, w.Body.String())
 	}
-	var records []storage.RunRecord
+	var records []historyRecord
 	if err := json.Unmarshal(w.Body.Bytes(), &records); err != nil {
 		t.Fatal(err)
 	}
@@ -72,5 +73,32 @@ func TestHistoryRejectsInvalidCursor(t *testing.T) {
 				t.Fatalf("status = %d, want 400", w.Code)
 			}
 		})
+	}
+}
+
+func TestHistoryDurationIsMilliseconds(t *testing.T) {
+	s, dir := createTestServer(t)
+	store, err := storage.Open(filepath.Join(dir, "history.db"), storage.RetainAll)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = store.Close() })
+	s.cfg.Storage = store
+	run := storage.RunRecord{ConfigName: "long", Duration: 12*time.Minute + 42*time.Second}
+	if err = store.AddRun(run); err != nil {
+		t.Fatal(err)
+	}
+
+	w := httptest.NewRecorder()
+	s.handleHistory(w, httptest.NewRequest("GET", "/api/v1/history", nil))
+	var raw []map[string]any
+	if err = json.Unmarshal(w.Body.Bytes(), &raw); err != nil {
+		t.Fatal(err)
+	}
+	if len(raw) != 1 || raw[0]["duration_ms"] != float64(762000) {
+		t.Fatalf("want duration_ms 762000, got %v", raw)
+	}
+	if _, legacy := raw[0]["duration"]; legacy {
+		t.Fatalf("raw nanosecond duration still on the wire: %v", raw[0])
 	}
 }

@@ -2,6 +2,7 @@ import {
   Activity,
   ChevronDown,
   ChevronRight,
+  Eye,
   Network,
   Play,
   PlugZap,
@@ -134,16 +135,10 @@ export function DashboardPage() {
         /* The overview's one primary action. It sits on the rollup because
            that is where the page answers "is anything running". It replaces
            the quick-action tile of the same name: the same label twice on
-           one page, once as a shortcut among equals, is not a primary. */
-        actions={
-          <ButtonLink
-            variant="primary"
-            renderLink={linkTo('/runtime')}
-            icon={<Play className={iconSizes.md} />}
-          >
-            {t('dashboard.quickActions.startSimulationLabel')}
-          </ButtonLink>
-        }
+           one page, once as a shortcut among equals, is not a primary.
+           While a simulation runs, Start would contradict the headline, so
+           it becomes a link to the Runtime page, where Stop is confirmed. */
+        actions={<SimulationAction running={isRunning} />}
       />
 
       {/* Stat cards row */}
@@ -318,6 +313,24 @@ export function DashboardPage() {
         </Card>
       </div>
     </div>
+  );
+}
+
+function SimulationAction({ running }: { running: boolean }) {
+  const { t } = useTranslation('pages');
+  return (
+    <ButtonLink
+      variant="primary"
+      renderLink={linkTo(
+        '/runtime',
+        running ? 'dashboard-view-simulation' : 'dashboard-start-simulation',
+      )}
+      icon={running ? <Eye className={iconSizes.md} /> : <Play className={iconSizes.md} />}
+    >
+      {running
+        ? t('dashboard.quickActions.viewSimulationLabel')
+        : t('dashboard.quickActions.startSimulationLabel')}
+    </ButtonLink>
   );
 }
 

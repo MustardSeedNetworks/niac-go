@@ -39,8 +39,31 @@ export function formatTime(value: string, locale?: string): string {
   return new Date(value).toLocaleString(locale);
 }
 
-export function formatDuration(value: string): string {
-  return value || '—';
+/**
+ * Elapsed time as whole units, largest first ("12 min 42 s"), with the unit
+ * names and spacing coming from Intl so Spanish reads correctly. Sub-second
+ * runs show "0 s": the daemon records milliseconds, but a run history reads
+ * in seconds.
+ */
+export function formatDuration(ms: number, locale?: string): string {
+  if (!Number.isFinite(ms) || ms < 0) {
+    return '—';
+  }
+  const total = Math.floor(ms / 1000);
+  const parts: Array<{ value: number; unit: 'hour' | 'minute' | 'second' }> = [
+    { value: Math.floor(total / 3600), unit: 'hour' },
+    { value: Math.floor((total % 3600) / 60), unit: 'minute' },
+    { value: total % 60, unit: 'second' },
+  ];
+  const shown = parts.filter(({ value }) => value > 0);
+  if (shown.length === 0) {
+    shown.push({ value: 0, unit: 'second' });
+  }
+  return shown
+    .map(({ value, unit }) =>
+      new Intl.NumberFormat(locale, { style: 'unit', unit, unitDisplay: 'short' }).format(value),
+    )
+    .join(' ');
 }
 
 /**

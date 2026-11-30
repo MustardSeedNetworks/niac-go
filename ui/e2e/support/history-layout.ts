@@ -10,7 +10,7 @@ export async function checkLongHistoryLayout(page: Page) {
         {
           id: 1,
           started_at: '2026-09-10T07:37:13Z',
-          duration: 42861669,
+          duration_ms: 42861,
           interface: 'e2e-dry-run0',
           config_name: configName,
           device_count: 2,

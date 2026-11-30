@@ -25,12 +25,24 @@ describe('formatNumber', () => {
 });
 
 describe('formatDuration', () => {
-  it('returns value when non-empty', () => {
-    expect(formatDuration('5m 30s')).toBe('5m 30s');
+  it.each([
+    [762_887, '12 min 42 sec'],
+    [1_000, '1 sec'],
+    [60_000, '1 min'],
+    [3_725_000, '1 hr 2 min 5 sec'],
+    [400, '0 sec'],
+    [0, '0 sec'],
+  ])('formats %d ms as %s', (ms, expected) => {
+    expect(formatDuration(ms, 'en-US')).toBe(expected);
   });
 
-  it('returns dash for empty string', () => {
-    expect(formatDuration('')).toBe('\u2014');
+  it('reads in the requested locale', () => {
+    expect(formatDuration(762_887, 'es-ES')).toBe('12 min 42 s');
+  });
+
+  it('returns a dash for a value that is not a duration', () => {
+    expect(formatDuration(Number.NaN)).toBe('\u2014');
+    expect(formatDuration(-1)).toBe('\u2014');
   });
 });
 
