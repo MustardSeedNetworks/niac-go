@@ -221,6 +221,7 @@
     "debugLevelButton": "Debug Level",
     "debugLevelDefault": "Default: {{level}}. Off silences everything; Trace is the loudest.",
     "debugLevelDescription": "Sets how much detail every protocol logs to the Debug Console. Takes effect immediately.",
+    "debugLevelIdle": "No simulation is running, so there is no debug level to change yet. Start a scenario on the Simulation page, then choose how much each protocol logs.",
     "debugLevelTitle": "Debug level",
     "description": "Live log stream from the daemon, with debug-level controls.",
     "detailsLabel": "Details",

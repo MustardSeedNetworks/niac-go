@@ -7,6 +7,7 @@
  */
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { ApiError } from '../../api/errors';
 import { ScopeProvider } from '../../contexts/ScopeContext';
 import { DebugLevelControl } from './DebugLevelControl';
 
@@ -73,5 +74,40 @@ describe('DebugLevelControl', () => {
     await waitFor(() => expect(offButton).toBeDisabled());
     expect(screen.getByRole('alert')).toBeInTheDocument();
     expect(updateDebugLevel).not.toHaveBeenCalled();
+  });
+
+  it('explains the idle daemon with a next step instead of raising an alert', async () => {
+    fetchDebugLevel.mockRejectedValue(
+      new ApiError(
+        'Debug level is unavailable until a simulation is running',
+        503,
+        'no_active_simulation',
+      ),
+    );
+
+    render(
+      <ScopeProvider>
+        <DebugLevelControl />
+      </ScopeProvider>,
+    );
+
+    const idle = await screen.findByTestId('debug-level-idle');
+    expect(idle).toHaveTextContent(/No simulation is running/);
+    expect(idle).toHaveTextContent(/Start a scenario on the Simulation page/);
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.getByTestId('debug-level-off')).toBeDisabled();
+  });
+
+  it('still raises an alert for a real read failure', async () => {
+    fetchDebugLevel.mockRejectedValue(new ApiError('boom', 500, 'internal_error'));
+
+    render(
+      <ScopeProvider>
+        <DebugLevelControl />
+      </ScopeProvider>,
+    );
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('boom');
+    expect(screen.queryByTestId('debug-level-idle')).not.toBeInTheDocument();
   });
 });

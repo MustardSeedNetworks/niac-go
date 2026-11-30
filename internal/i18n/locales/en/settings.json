@@ -56,6 +56,7 @@
     "interfaceHelper": "Only ethernet, WiFi, and loopback interfaces are shown.",
     "interfaceLabel": "Network Interface",
     "interfacePlaceholder": "Select interface...",
+    "intro": "Choose the interface and configuration to simulate. Your choice is kept in this browser and preselected on the Simulation page, where you start it. Nothing runs from here.",
     "loadFailedInterfaces": "Could not load network interfaces: {{error}}",
     "loadFailedUserConfigs": "Could not load your saved configs: {{error}}",
     "loading": "Loading...",

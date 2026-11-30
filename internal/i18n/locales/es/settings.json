@@ -15,6 +15,7 @@
     "sectionTitle": "Simulación",
     "interfaceLabel": "Interfaz de red",
     "interfacePlaceholder": "Seleccione una interfaz...",
+    "intro": "Elija la interfaz y la configuración a simular. Su elección se guarda en este navegador y se preselecciona en la página Simulación, donde la inicia. Desde aquí no se ejecuta nada.",
     "interfaceHelper": "Solo se muestran las interfaces ethernet, WiFi y loopback.",
     "configurationLabel": "Configuración",
     "loading": "Cargando...",
