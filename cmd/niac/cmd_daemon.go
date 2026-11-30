@@ -152,7 +152,7 @@ func addDaemonCommand(root *cobra.Command, info versionInfo) {
 				". Merged with the policy file (see 'niac attachment-policy').")
 
 	daemonCmd.Flags().
-		StringVar(&options.certDir, "cert-dir", "", "Directory holding the self-signed cert and key (default: certs/ relative to CWD; override with NIAC_CERT_DIR)")
+		StringVar(&options.certDir, "cert-dir", "", "Directory holding the self-signed cert and key (default: NIAC_CERT_DIR, else the installed service's certs directory, else certs/ in the working directory)")
 	daemonCmd.Flags().
 		StringVar(&options.apiToken, "api-token", "", "API bearer token for automation (preferred: NIAC_API_TOKEN).")
 	daemonCmd.Flags().
@@ -237,13 +237,14 @@ func resolveDaemonListen(o *daemonOptions) string {
 	return listen
 }
 
-// resolveDaemonCertDir returns the cert-dir to use. Explicit --cert-dir
-// wins; otherwise NIAC_CERT_DIR; otherwise the platform default.
+// resolveDaemonCertDir returns the certificate directory api.CertLocator
+// chooses: --cert-dir, else NIAC_CERT_DIR, else the installed service's
+// directory if it holds a certificate, else certs/ under the working
+// directory (on Windows, the service directory).
 func resolveDaemonCertDir(o *daemonOptions) string {
-	if o.certDir != "" {
-		return o.certDir
-	}
-	return defaultCertDir()
+	loc := api.CertLocator(o.certDir).Resolve()
+	logging.Infof("TLS certificate directory: %s (from %s)", loc.Dir, loc.Source)
+	return loc.Dir
 }
 
 // resolveDaemonAPIToken layers NIAC_API_TOKEN over --api-token.

@@ -8,9 +8,10 @@ import (
 	"net"
 	"net/url"
 	"os"
-	"path/filepath"
-	"runtime"
+	"slices"
 	"strings"
+
+	"github.com/MustardSeedNetworks/foundation/pkg/httpserver"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/api"
 	"github.com/MustardSeedNetworks/niac-go/internal/cliclient"
@@ -111,8 +112,8 @@ func findLocalCredential() string {
 
 func localCredentialDirs() []string {
 	dirs := []string{daemon.DefaultDataDir(), packagedDataDir, packagedDataDir + "/.niac", macOSPackagedDataDir}
-	if runtime.GOOS == "windows" {
-		dirs = append(dirs, windowsDataDir())
+	if dir := windowsDataDir(); dir != "" {
+		dirs = append(dirs, dir)
 	}
 	return dirs
 }
@@ -121,28 +122,7 @@ func localCredentialDirs() []string {
 // service, which runs with HOME=/usr/local/niac.
 const macOSPackagedDataDir = "/usr/local/niac/.niac"
 
-// daemonCertRoots are the directories a local daemon's relative certs/
-// directory can resolve against, most authoritative first: the packaged Linux
-// service's state directory, the macOS package's install root (the launchd
-// job's WorkingDirectory, so its certs/ lands there) and its data directory,
-// then this user's own. The current directory is never one of them: anyone
-// who can write where the command happens to run could plant a certificate
-// there. A daemon started by hand in some directory is trusted with --cacert.
-func daemonCertRoots() []string {
-	roots := []string{packagedDataDir, macOSInstallDir, macOSPackagedDataDir}
-	if home, err := os.UserHomeDir(); err == nil && filepath.IsAbs(home) {
-		roots = append(roots, filepath.Join(home, ".niac"))
-	}
-
-	return roots
-}
-
-// macOSInstallDir is the macOS package's install root and its launchd job's
-// working directory.
-const macOSInstallDir = "/usr/local/niac"
-
-// packagedDataDir is where the packaged service keeps its state, and therefore
-// where it resolves its relative certs/ directory.
+// packagedDataDir is where the packaged Linux service keeps its state.
 const packagedDataDir = "/var/lib/niac"
 
 var (
@@ -168,41 +148,59 @@ type daemonCert struct {
 }
 
 // findDaemonCert is the one place the local daemon's certificate is looked
-// for: the CLI client pins what it returns and install-ca installs it.
-//
-// Candidates are tried most authoritative first, and the first one that exists
-// decides. One that exists but is refused ends the search with an error naming
-// it rather than falling through to a less authoritative location, which is
-// exactly where a planted certificate would sit. The daemon writes certs/
-// private to its own account, so on a packaged install an ordinary user can
-// see the certificate exists and still not read it; that is a refusal too.
-//
-// A certificate is accepted only from a location its trusted owners control,
-// see certTrust, and is read through the same open that was judged.
+// for: the CLI client pins what it returns and install-ca installs it. The
+// location comes from api.CertLocator, the rule the daemon resolves its own
+// certificate directory with, so the two cannot name different files, and it
+// never includes the working directory.
 func findDaemonCert() (daemonCert, error) {
-	return daemonCertSearch(defaultCertDir(), daemonCertRoots(), localCertTrust())
+	return daemonCertSearch(api.CertLocator(""), localCertTrust())
 }
 
-func daemonCertSearch(certDir string, roots []string, trust certTrust) (daemonCert, error) {
-	certFile, _ := api.DefaultCertPaths(certDir)
-	candidates := []string{certFile}
-	if !filepath.IsAbs(certFile) {
-		candidates = candidates[:0]
-		for _, dir := range roots {
-			candidates = append(candidates, filepath.Join(dir, certFile))
+// daemonCertSearch asks locator where the certificate is and accepts it only
+// if certTrust does too, reading it through the same open that certTrust
+// judged.
+//
+// The search fails closed. A location that exists but is refused ends it with
+// an error naming that location, rather than falling through to a less
+// authoritative one, which is exactly where a planted certificate would sit.
+// The Locator moves past a candidate it cannot stat, so a candidate tried
+// before the one it chose must be absent outright.
+//
+// foundation's securedir, which Locator.Find applies, trusts only root and the
+// effective user on unix. The packaged Linux daemon runs as its own account
+// and owns /var/lib/niac, so a refusal there is overruled when certTrust, which
+// knows that account and confines it to that directory, accepts the file.
+func daemonCertSearch(locator httpserver.Locator, trust certTrust) (daemonCert, error) {
+	loc, err := locator.Find()
+	if notFound, ok := errors.AsType[*httpserver.NotFoundError](err); ok {
+		return daemonCert{}, fmt.Errorf("%w in %s", errNoDaemonCert,
+			strings.Join(slices.Compact(slices.Clone(notFound.Tried)), ", "))
+	}
+	for _, earlier := range loc.Tried {
+		if earlier == loc.CertPath {
+			break
+		}
+		if _, statErr := os.Lstat(earlier); !errors.Is(statErr, fs.ErrNotExist) {
+			return daemonCert{}, refusedAt(earlier,
+				cmp.Or(statErr, errors.New("it exists but is not a certificate file")))
 		}
 	}
-
-	for _, path := range candidates {
-		pem, err := trust.read(path)
-		if err == nil {
-			return daemonCert{path: path, pem: pem}, nil
-		}
-		if !errors.Is(err, fs.ErrNotExist) {
-			return daemonCert{}, fmt.Errorf("%w %s: %w; the search stopped there rather than "+
-				"trust a certificate from a less authoritative location", errDaemonCertRefused, path, err)
-		}
+	untrusted, isUntrusted := errors.AsType[*httpserver.UntrustedError](err)
+	if err != nil && !isUntrusted {
+		return daemonCert{}, refusedAt(loc.CertPath, err)
+	}
+	pem, err := trust.read(loc.CertPath)
+	if err != nil {
+		return daemonCert{}, refusedAt(loc.CertPath, err)
+	}
+	if isUntrusted && !trust.vouchesFor(loc.CertPath) {
+		return daemonCert{}, refusedAt(loc.CertPath, untrusted.Err)
 	}
 
-	return daemonCert{}, fmt.Errorf("%w in %s", errNoDaemonCert, strings.Join(candidates, ", "))
+	return daemonCert{path: loc.CertPath, pem: pem}, nil
+}
+
+func refusedAt(path string, err error) error {
+	return fmt.Errorf("%w %s: %w; the search stopped there rather than "+
+		"trust a certificate from a less authoritative location", errDaemonCertRefused, path, err)
 }

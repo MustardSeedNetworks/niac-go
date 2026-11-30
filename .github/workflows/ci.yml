@@ -165,7 +165,7 @@ jobs:
   # ===========================================================================
   # One caller. The Linux job is the product gate: golangci-lint, the drift
   # and policy scripts, the windows cross-build, tests, and the coverage
-  # floor. macOS builds, vets, and race-tests truststore, native BPF compilation,
+  # floor. macOS builds, vets, and race-tests the install-ca certificate search, native BPF compilation,
   # the affected replay callers, and recording readers. Windows
   # builds with CGO_ENABLED=0 and runs listener, packet-decode, recording-reader,
   # and recovery tests that do not need Npcap. A full `go test` on that runner
@@ -201,7 +201,8 @@ jobs:
       timeout-minutes: 20
       vet-command: "true"
       darwin-test-command: |
-        go test -race ./internal/truststore/... ./internal/capture/...
+        go test -race ./internal/capture/...
+        go test -race ./cmd/niac -run '^(TestDaemonCertSearch.*|TestCertTrust.*|TestCertLocator|TestInstallCA.*|TestLocalTrustAnchorPinsOnlyForLoopback|TestCLIClientTrustErrors)$'
         go test -race ./internal/api ./internal/daemon -run '^(TestValidateReplayRequest_BPFFilter|TestReplayManagerMapsEveryField)$'
         go test -race ./internal/protocols/snmp -run '^TestRecording'
       windows-build-command: go build ./internal/api/...
@@ -436,7 +437,7 @@ jobs:
         run: |
           go test -count=1 -v ./internal/attachpolicy
           go test -count=1 -v ./internal/api/tokenstore -run 'OnWindows$'
-          go test -count=1 -v ./cmd/niac -run '^(TestRequireWithin|TestPrepareServiceDirs.*|TestResolveServiceDirs.*)$'
+          go test -count=1 -v ./cmd/niac -run '^(TestRequireWithin|TestPrepareServiceDirs.*|TestCertLocator|TestInstallCATrustsOnlyConstrainedCertificates)$'
 
       - name: Build niac.exe and lay out the release archive
         id: archive

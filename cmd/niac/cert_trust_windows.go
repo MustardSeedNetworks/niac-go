@@ -57,3 +57,7 @@ func (t certTrust) read(path string) ([]byte, error) {
 
 	return pem, nil
 }
+
+// vouchesFor is always false: certTrust here is securedir's own judgement, so
+// it has nothing to add to a securedir refusal.
+func (certTrust) vouchesFor(string) bool { return false }

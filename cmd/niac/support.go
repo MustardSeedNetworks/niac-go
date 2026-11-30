@@ -9,6 +9,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/MustardSeedNetworks/niac-go/internal/api"
 	"github.com/MustardSeedNetworks/niac-go/internal/capture"
 	"github.com/MustardSeedNetworks/niac-go/internal/library"
 	"github.com/MustardSeedNetworks/niac-go/internal/support"
@@ -209,7 +210,7 @@ func runSupportBundle(target string, options *supportOptions) error {
 	bundle := support.BundleOptions{
 		Configs:    configs,
 		LogPath:    options.logPath,
-		CertDir:    defaultCertDir(),
+		CertDir:    api.CertLocator("").Resolve().Dir,
 		Token:      os.Getenv("NIAC_TOKEN"),
 		Interfaces: interfaceInventory(),
 	}
