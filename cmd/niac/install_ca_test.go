@@ -157,12 +157,84 @@ func TestInstallCATimeoutPositive(t *testing.T) {
 	}
 }
 
-func TestDefaultInstallCAPathEndsInCrt(t *testing.T) {
-	got := defaultInstallCAPath()
-	if got == "" {
-		t.Error("defaultInstallCAPath returned empty string")
+// install-ca without --cert installs what the CLI client would pin: the same
+// search, the same refusals, and never a certificate from the working directory.
+func TestInstallCADefaultUsesTheDaemonCertSearch(t *testing.T) {
+	daemonCert, wantFingerprint := writeFixtureCert(t)
+	planted, plantedFingerprint := writeFixtureCert(t)
+	cwd := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(cwd, "certs"), 0o700); err != nil {
+		t.Fatal(err)
 	}
-	if !strings.HasSuffix(got, ".crt") {
-		t.Errorf("defaultInstallCAPath should end in .crt, got %q", got)
+	pem, err := os.ReadFile(planted)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = os.WriteFile(filepath.Join(cwd, "certs", "server.crt"), pem, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Chdir(cwd)
+
+	tests := []struct {
+		name      string
+		certDir   string
+		args      []string
+		want      string
+		wantParts []string
+	}{
+		{name: "the daemon's certificate", certDir: filepath.Dir(daemonCert), want: wantFingerprint},
+		{
+			name: "nothing found ignores the working directory", certDir: filepath.Join(cwd, "absent"),
+			wantParts: []string{"no daemon certificate was found", "--cert"},
+		},
+		{
+			name: "the working directory only via --cert", certDir: filepath.Join(cwd, "absent"),
+			args: []string{"--cert", filepath.Join("certs", "server.crt")}, want: plantedFingerprint,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Setenv("NIAC_CERT_DIR", tt.certDir)
+			wantPath, searchErr := findDaemonCert()
+			gotPath, defaultErr := defaultInstallCAPath()
+			if gotPath != wantPath || (searchErr == nil) != (defaultErr == nil) {
+				t.Fatalf("install-ca default %q (%v) differs from the client search %q (%v)",
+					gotPath, defaultErr, wantPath, searchErr)
+			}
+
+			out, runErr := runInstallCAFingerprint(t, tt.args)
+			if tt.want != "" {
+				if runErr != nil || out != tt.want {
+					t.Fatalf("fingerprint = %q (%v), want %s", out, runErr, tt.want)
+				}
+				return
+			}
+			assertErrorParts(t, runErr, tt.wantParts)
+		})
+	}
+}
+
+// runInstallCAFingerprint runs `niac install-ca --print-fingerprint` with args
+// and returns what it printed.
+func runInstallCAFingerprint(t *testing.T, args []string) (string, error) {
+	t.Helper()
+	root := &cobra.Command{Use: "niac", SilenceUsage: true, SilenceErrors: true}
+	addInstallCACommand(root)
+	root.SetArgs(append([]string{"install-ca", "--print-fingerprint"}, args...))
+	var err error
+	out := captureStdout(t, func() { err = root.Execute() })
+
+	return strings.TrimSpace(out), err
+}
+
+func assertErrorParts(t *testing.T, err error, parts []string) {
+	t.Helper()
+	if err == nil {
+		t.Fatal("succeeded, want a refusal")
+	}
+	for _, part := range parts {
+		if !strings.Contains(err.Error(), part) {
+			t.Fatalf("error %q missing %q", err, part)
+		}
 	}
 }
