@@ -5,6 +5,19 @@ All notable changes to NIAC will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.134.8](https://github.com/MustardSeedNetworks/niac-go/compare/v0.134.7...v0.134.8) (2026-12-03)
+
+
+### Bug Fixes
+
+* **deps:** update dependency lucide-react to v1.81.0 ([#3241](https://github.com/MustardSeedNetworks/niac-go/issues/3241)) ([4bf9d6b](https://github.com/MustardSeedNetworks/niac-go/commit/4bf9d6b585fc5b5491ceb169bda72d54b38cbb67))
+
+
+### Miscellaneous
+
+* **deps:** lock file maintenance ([#3242](https://github.com/MustardSeedNetworks/niac-go/issues/3242)) ([4b23566](https://github.com/MustardSeedNetworks/niac-go/commit/4b23566d9dba9a0cca2015edd7810ed3e8fa5c94))
+* **deps:** update dependency rollup-plugin-visualizer to v7.3.0 ([#3239](https://github.com/MustardSeedNetworks/niac-go/issues/3239)) ([8767af8](https://github.com/MustardSeedNetworks/niac-go/commit/8767af834c786ec9b6191404e2ab05dbe39ee345))
+
 ## [0.134.7](https://github.com/MustardSeedNetworks/niac-go/compare/v0.134.6...v0.134.7) (2026-12-03)
 
 
