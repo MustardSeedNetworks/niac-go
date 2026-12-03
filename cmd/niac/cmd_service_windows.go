@@ -93,7 +93,7 @@ func (p *niacProgram) run() {
 	}
 	defer func() { _ = lock.Release() }()
 
-	dirs, dirErr := prepareServiceDirs(securedir.Options{})
+	dirs, dirErr := prepareServiceDirs(windowsDataDir(), securedir.Options{})
 	if dirErr != nil {
 		logging.Errorf("Refusing to start: %v", dirErr)
 		return
@@ -329,7 +329,7 @@ func installWindowsService(out io.Writer) error {
 		return locationErr
 	}
 
-	dirs, err := resolveServiceDirs(securedir.Options{})
+	dirs, err := resolveServiceDirs(windowsDataDir(), securedir.Options{})
 	if err != nil {
 		return err
 	}

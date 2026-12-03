@@ -6,18 +6,9 @@ import (
 	"path/filepath"
 
 	"github.com/MustardSeedNetworks/foundation/pkg/securedir"
-)
 
-// windowsDataDir is where the Windows service keeps its certificates and the
-// operator's attachment policy. install.ps1 creates it with a protected DACL
-// that admits only SYSTEM and Administrators.
-func windowsDataDir() string {
-	programData := os.Getenv("ProgramData")
-	if programData == "" {
-		programData = `C:\ProgramData`
-	}
-	return filepath.Join(programData, "NiAC")
-}
+	"github.com/MustardSeedNetworks/niac-go/internal/api"
+)
 
 // serviceDirs are the service's data and certificate directories, resolved
 // once with every link in them followed by securedir.Canonical. securedir
@@ -28,13 +19,19 @@ type serviceDirs struct {
 	cert string
 }
 
-// resolveServiceDirs canonicalises the directories without touching them.
-func resolveServiceDirs(opts securedir.Options) (serviceDirs, error) {
-	data, err := securedir.Canonical(windowsDataDir(), opts)
+// resolveServiceDirs canonicalises the data directory and the certificate
+// directory api.CertLocator chooses, without touching them.
+func resolveServiceDirs(dataDir string, opts securedir.Options) (serviceDirs, error) {
+	// The Locator would resolve a relative value against the service's working
+	// directory, System32, which is never what the operator meant.
+	if dir := os.Getenv(api.CertDirEnv); dir != "" && !filepath.IsAbs(dir) {
+		return serviceDirs{}, fmt.Errorf("%s=%q is relative; set it to an absolute path", api.CertDirEnv, dir)
+	}
+	data, err := securedir.Canonical(dataDir, opts)
 	if err != nil {
 		return serviceDirs{}, fmt.Errorf("resolve data directory: %w", err)
 	}
-	cert, err := securedir.Canonical(defaultCertDir(), opts)
+	cert, err := securedir.Canonical(api.CertLocator("").Resolve().Dir, opts)
 	if err != nil {
 		return serviceDirs{}, fmt.Errorf("resolve certificate directory: %w", err)
 	}
@@ -67,8 +64,8 @@ func (d serviceDirs) verify(opts securedir.Options) error {
 }
 
 // prepareServiceDirs is the service's start-up check: resolve, ensure, verify.
-func prepareServiceDirs(opts securedir.Options) (serviceDirs, error) {
-	dirs, err := resolveServiceDirs(opts)
+func prepareServiceDirs(dataDir string, opts securedir.Options) (serviceDirs, error) {
+	dirs, err := resolveServiceDirs(dataDir, opts)
 	if err != nil {
 		return serviceDirs{}, err
 	}

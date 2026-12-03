@@ -2,14 +2,15 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
-	"crypto/sha256"
 	"crypto/x509"
 	"crypto/x509/pkix"
 	"encoding/pem"
 	"math/big"
+	"net"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -17,6 +18,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/MustardSeedNetworks/foundation/pkg/httpserver"
+	"github.com/MustardSeedNetworks/foundation/pkg/truststore"
 	"github.com/spf13/cobra"
 )
 
@@ -24,6 +27,13 @@ import (
 // returns the file path together with the expected SHA-256 fingerprint
 // (uppercase colon-separated).
 func writeFixtureCert(t *testing.T) (string, string) {
+	t.Helper()
+	return writeFixtureCertWith(t, nil)
+}
+
+// writeFixtureCertWith is writeFixtureCert with the template adjusted by
+// shape first.
+func writeFixtureCertWith(t *testing.T, shape func(*x509.Certificate)) (string, string) {
 	t.Helper()
 
 	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
@@ -39,6 +49,9 @@ func writeFixtureCert(t *testing.T) (string, string) {
 		BasicConstraintsValid: true,
 		IsCA:                  true,
 	}
+	if shape != nil {
+		shape(&template)
+	}
 	der, err := x509.CreateCertificate(rand.Reader, &template, &template, &key.PublicKey, key)
 	if err != nil {
 		t.Fatalf("create certificate: %v", err)
@@ -51,8 +64,35 @@ func writeFixtureCert(t *testing.T) (string, string) {
 	if writeErr := os.WriteFile(path, buf.Bytes(), 0o600); writeErr != nil {
 		t.Fatalf("write cert: %v", writeErr)
 	}
-	sum := sha256.Sum256(der)
-	return path, formatColonHex(sum[:])
+	cert, err := x509.ParseCertificate(der)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return path, truststore.Fingerprint(cert)
+}
+
+// constrained gives a fixture the shape niac's self-signed certificate has:
+// critical name constraints on its own names and loopback, path length zero.
+func constrained(c *x509.Certificate) {
+	c.DNSNames = []string{"localhost", "niac.local"}
+	c.IPAddresses = []net.IP{net.IPv4(127, 0, 0, 1), net.IPv6loopback}
+	c.PermittedDNSDomains = c.DNSNames
+	c.PermittedDNSDomainsCritical = true
+	c.PermittedIPRanges = []*net.IPNet{
+		{IP: net.IPv4(127, 0, 0, 1).To4(), Mask: net.CIDRMask(32, 32)},
+		{IP: net.IPv6loopback, Mask: net.CIDRMask(128, 128)},
+	}
+	c.MaxPathLenZero = true
+}
+
+// fingerprintOf is the fingerprint of the certificate in the file at path.
+func fingerprintOf(t *testing.T, path string) string {
+	t.Helper()
+	cert, err := truststore.ValidateCertFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return truststore.Fingerprint(cert)
 }
 
 func TestInstallCACmdRegistered(t *testing.T) {
@@ -115,27 +155,6 @@ func TestResolveCertPath_Empty(t *testing.T) {
 	_, err := resolveCertPath("")
 	if err == nil {
 		t.Fatal("expected error for empty path, got nil")
-	}
-}
-
-func TestCertFingerprintMatchesSha256(t *testing.T) {
-	t.Parallel()
-	path, want := writeFixtureCert(t)
-	got, err := certFingerprint(path)
-	if err != nil {
-		t.Fatalf("certFingerprint: %v", err)
-	}
-	if got != want {
-		t.Errorf("certFingerprint mismatch:\n  got  %s\n  want %s", got, want)
-	}
-}
-
-func TestFormatColonHexUppercase(t *testing.T) {
-	t.Parallel()
-	got := formatColonHex([]byte{0x00, 0x0f, 0xff, 0xab})
-	const want = "00:0F:FF:AB"
-	if got != want {
-		t.Errorf("formatColonHex = %q, want %q", got, want)
 	}
 }
 
@@ -269,11 +288,164 @@ func TestInstallCAStagesTheBytesItRead(t *testing.T) {
 	if runtime.GOOS != "windows" && info.Mode().Perm() != 0o600 {
 		t.Errorf("staged copy mode = %04o, want 0600", info.Mode().Perm())
 	}
-	got, err := certFingerprint(staged)
+	if got := fingerprintOf(t, staged); got != want {
+		t.Fatalf("staged fingerprint %s, want the certificate that was read (%s)", got, want)
+	}
+}
+
+// stubTrustStore stands in for the host trust store and records the staged
+// file each call was given.
+func stubTrustStore(t *testing.T) (trustStoreOps, *[]string) {
+	t.Helper()
+	var calls []string
+	record := func(_ context.Context, name, certPath string) (truststore.Result, error) {
+		if name != "niac" {
+			t.Errorf("trust store name = %q, want niac", name)
+		}
+		pem, err := os.ReadFile(certPath)
+		if err != nil {
+			t.Errorf("read staged copy: %v", err)
+		}
+		calls = append(calls, certPath+"\n"+string(pem))
+		return truststore.Result{Stores: []string{"test store"}}, nil
+	}
+	return trustStoreOps{install: record, uninstall: record}, &calls
+}
+
+func runInstallCAArgs(t *testing.T, store trustStoreOps, args ...string) (string, error) {
+	t.Helper()
+	root := &cobra.Command{Use: "niac", SilenceUsage: true, SilenceErrors: true}
+	root.AddCommand(newInstallCACommand(store))
+	root.SetArgs(append([]string{"install-ca"}, args...))
+	var out bytes.Buffer
+	root.SetOut(&out)
+	err := root.Execute()
+	return out.String(), err
+}
+
+// Run from an unrelated directory that holds a certificate of its own,
+// install-ca trusts the service's certificate, hands the store a private copy
+// of exactly those bytes, and prints what it trusted.
+func TestInstallCATrustsTheServiceCertificateFromAnyDirectory(t *testing.T) {
+	cert, fingerprint := writeFixtureCertWith(t, constrained)
+	t.Setenv("NIAC_CERT_DIR", filepath.Dir(cert))
+	cwd := t.TempDir()
+	planted, _ := writeFixtureCertWith(t, constrained)
+	plantedPEM, err := os.ReadFile(planted)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got != want {
-		t.Fatalf("staged fingerprint %s, want the certificate that was read (%s)", got, want)
+	if err = os.MkdirAll(filepath.Join(cwd, "certs"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err = os.WriteFile(filepath.Join(cwd, "certs", "server.crt"), plantedPEM, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Chdir(cwd)
+	store, calls := stubTrustStore(t)
+
+	out, err := runInstallCAArgs(t, store)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, part := range []string{
+		"Trusted " + cert, "Subject:     niac-install-ca-test", "SANs:        localhost, niac.local, 127.0.0.1, ::1",
+		"SHA-256:     " + fingerprint, "Trust store: test store", "https://localhost:8445/__version",
+	} {
+		if !strings.Contains(out, part) {
+			t.Errorf("output missing %q:\n%s", part, out)
+		}
+	}
+	want, err := os.ReadFile(cert)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(*calls) != 1 {
+		t.Fatalf("trust store called %d times, want once", len(*calls))
+	}
+	staged, pem, _ := strings.Cut((*calls)[0], "\n")
+	if staged == cert || pem != string(want) {
+		t.Fatalf("store was given %s holding other bytes, want a staged copy of %s", staged, cert)
+	}
+}
+
+// Only a leaf or a name-constrained root is trusted; an unconstrained root's
+// key could vouch for any site.
+func TestInstallCATrustsOnlyConstrainedCertificates(t *testing.T) {
+	tests := []struct {
+		name      string
+		shape     func(*x509.Certificate)
+		wantParts []string
+	}{
+		{name: "name-constrained root", shape: constrained},
+		{name: "leaf", shape: func(c *x509.Certificate) {
+			c.IsCA, c.KeyUsage = false, x509.KeyUsageDigitalSignature
+		}},
+		{name: "unconstrained root", wantParts: []string{"without name constraints", "restart the niac service"}},
+		{
+			name: "non-critical constraints",
+			shape: func(c *x509.Certificate) {
+				constrained(c)
+				c.PermittedDNSDomainsCritical = false
+			},
+			wantParts: []string{"without name constraints"},
+		},
+		{
+			name: "expired",
+			shape: func(c *x509.Certificate) {
+				constrained(c)
+				c.NotBefore, c.NotAfter = time.Now().Add(-2*time.Hour), time.Now().Add(-time.Hour)
+			},
+			wantParts: []string{"expired", "restart the niac service"},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			cert, _ := writeFixtureCertWith(t, tt.shape)
+			store, calls := stubTrustStore(t)
+			_, err := runInstallCAArgs(t, store, "--cert", cert)
+			if tt.wantParts == nil {
+				if err != nil || len(*calls) != 1 {
+					t.Fatalf("err = %v, store calls = %d; want it trusted", err, len(*calls))
+				}
+				return
+			}
+			assertErrorParts(t, err, tt.wantParts)
+			if len(*calls) != 0 {
+				t.Fatal("the trust store was changed for a refused certificate")
+			}
+		})
+	}
+}
+
+// With nothing installed, install-ca names every path it tried and the next
+// step.
+func TestInstallCANotFoundSaysWhatToDo(t *testing.T) {
+	absent := filepath.Join(t.TempDir(), "absent")
+	t.Setenv("NIAC_CERT_DIR", absent)
+	store, _ := stubTrustStore(t)
+	_, err := runInstallCAArgs(t, store)
+	assertErrorParts(t, err, []string{
+		filepath.Join(absent, "server.crt"), "working directory is never searched",
+		"Next: start the niac service once", "--cert",
+	})
+}
+
+// The certificate the daemon generates (server.go's options) is one install-ca
+// accepts: foundation constrains it to its own names.
+func TestInstallCAAcceptsTheGeneratedCertificate(t *testing.T) {
+	pair, err := httpserver.SelfSignedCertificate(httpserver.CertOptions{
+		CommonName: "NIAC Self-Signed",
+		DNSNames:   []string{"localhost", "niac.local"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	cert, err := x509.ParseCertificate(pair.Certificate[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = checkTrustable("generated", cert, time.Now()); err != nil {
+		t.Fatalf("install-ca refuses the daemon's own certificate: %v", err)
 	}
 }

@@ -8,9 +8,13 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
+	"github.com/MustardSeedNetworks/foundation/pkg/httpserver"
+
+	"github.com/MustardSeedNetworks/niac-go/internal/api"
 	"github.com/MustardSeedNetworks/niac-go/internal/cliclient"
 )
 
@@ -28,6 +32,14 @@ func pemOf(server *httptest.Server) []byte {
 	return pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: server.Certificate().Raw})
 }
 
+// installedLocator is api.CertLocator's shape with test candidates and no
+// environment.
+func installedLocator(candidates ...string) httpserver.Locator {
+	return httpserver.Locator{
+		EnvVar: api.CertDirEnv, Candidates: candidates, Getenv: func(string) string { return "" },
+	}
+}
+
 func TestDaemonCertSearch(t *testing.T) {
 	server := httptest.NewTLSServer(http.NotFoundHandler())
 	defer server.Close()
@@ -36,48 +48,36 @@ func TestDaemonCertSearch(t *testing.T) {
 		name string
 		// layout lists cert locations relative to the temp root to create.
 		layout []string
-		roots  []string
+		// candidates are installed certificate directories, relative to the
+		// temp root, most authoritative first.
+		candidates []string
 		// cwdCert plants certs/server.crt in the working directory.
 		cwdCert bool
 		wantRel string
 		wantErr error
 	}{
 		{
-			name:   "macOS pkg install root",
-			layout: []string{"usr/local/niac/certs/server.crt"},
-			roots: []string{
-				"var/lib/niac",
-				"usr/local/niac",
-				"usr/local/niac/.niac",
-			},
-			wantRel: "usr/local/niac/certs/server.crt",
+			name:       "installed service directory",
+			layout:     []string{"usr/local/niac/certs/server.crt"},
+			candidates: []string{"usr/local/niac/certs"},
+			wantRel:    "usr/local/niac/certs/server.crt",
 		},
 		{
-			name:   "macOS pkg data dir",
-			layout: []string{"usr/local/niac/.niac/certs/server.crt"},
-			roots: []string{
-				"var/lib/niac",
-				"usr/local/niac",
-				"usr/local/niac/.niac",
-			},
-			wantRel: "usr/local/niac/.niac/certs/server.crt",
+			name:       "first candidate wins",
+			layout:     []string{"var/lib/niac/certs/server.crt", "other/certs/server.crt"},
+			candidates: []string{"var/lib/niac/certs", "other/certs"},
+			wantRel:    "var/lib/niac/certs/server.crt",
 		},
 		{
-			name:    "linux service dir wins over user dir",
-			layout:  []string{"var/lib/niac/certs/server.crt", "home/.niac/certs/server.crt"},
-			roots:   []string{"var/lib/niac", "home/.niac"},
-			wantRel: "var/lib/niac/certs/server.crt",
+			name: "an absent candidate falls through", layout: []string{"other/certs/server.crt"},
+			candidates: []string{"var/lib/niac/certs", "other/certs"}, wantRel: "other/certs/server.crt",
 		},
 		{
-			name: "user dir", layout: []string{"home/.niac/certs/server.crt"},
-			roots: []string{"var/lib/niac", "home/.niac"}, wantRel: "home/.niac/certs/server.crt",
-		},
-		{
-			name: "nothing found names every place tried", roots: []string{"a", "b"},
+			name: "nothing found names every place tried", candidates: []string{"a/certs", "b/certs"},
 			wantErr: errNoDaemonCert,
 		},
 		{
-			name: "current directory is never searched", roots: []string{"a", "b"},
+			name: "current directory is never searched", candidates: []string{"a/certs", "b/certs"},
 			cwdCert: true, wantErr: errNoDaemonCert,
 		},
 	}
@@ -92,16 +92,16 @@ func TestDaemonCertSearch(t *testing.T) {
 				writeCert(t, filepath.Join(cwd, "certs", "server.crt"), server)
 				t.Chdir(cwd)
 			}
-			roots := make([]string, len(tt.roots))
-			for i, r := range tt.roots {
-				roots[i] = filepath.Join(root, r)
+			candidates := make([]string, len(tt.candidates))
+			for i, c := range tt.candidates {
+				candidates[i] = filepath.Join(root, c)
 			}
-			got, err := daemonCertSearch("", roots, localCertTrust())
+			got, err := daemonCertSearch(installedLocator(candidates...), localCertTrust())
 			want := ""
 			if tt.wantRel != "" {
 				want = filepath.Join(root, tt.wantRel)
 			}
-			assertCertSearch(t, got.path, err, want, tt.wantErr, roots)
+			assertCertSearch(t, got.path, err, want, tt.wantErr, candidates)
 		})
 	}
 }
@@ -109,7 +109,7 @@ func TestDaemonCertSearch(t *testing.T) {
 // assertCertSearch checks a search outcome. A failed search must name every
 // place it tried, and every one of them must be absolute: a relative candidate
 // would resolve against the working directory.
-func assertCertSearch(t *testing.T, got string, err error, want string, wantErr error, roots []string) {
+func assertCertSearch(t *testing.T, got string, err error, want string, wantErr error, candidates []string) {
 	t.Helper()
 	if got != want {
 		t.Fatalf("path = %q, want %q", got, want)
@@ -120,8 +120,10 @@ func assertCertSearch(t *testing.T, got string, err error, want string, wantErr 
 	if wantErr == nil {
 		return
 	}
-	if !strings.Contains(err.Error(), filepath.Join(roots[0], "certs", "server.crt")) {
-		t.Fatalf("error %q does not name the paths tried", err)
+	for _, dir := range candidates {
+		if !strings.Contains(err.Error(), filepath.Join(dir, "server.crt")) {
+			t.Fatalf("error %q does not name %s", err, dir)
+		}
 	}
 	_, tried, _ := strings.Cut(err.Error(), " in ")
 	for path := range strings.SplitSeq(tried, ", ") {
@@ -131,15 +133,44 @@ func assertCertSearch(t *testing.T, got string, err error, want string, wantErr 
 	}
 }
 
-func TestDaemonCertSearchHonorsAbsoluteCertDir(t *testing.T) {
+func TestDaemonCertSearchHonorsCertDir(t *testing.T) {
 	server := httptest.NewTLSServer(http.NotFoundHandler())
 	defer server.Close()
 	dir := t.TempDir()
 	writeCert(t, filepath.Join(dir, "server.crt"), server)
+	installed := t.TempDir()
+	writeCert(t, filepath.Join(installed, "server.crt"), server)
 
-	got, err := daemonCertSearch(dir, []string{t.TempDir()}, localCertTrust())
+	locator := installedLocator(installed)
+	locator.Dir = dir
+	got, err := daemonCertSearch(locator, localCertTrust())
 	if err != nil || got.path != filepath.Join(dir, "server.crt") {
 		t.Fatalf("path = %q, err = %v", got.path, err)
+	}
+}
+
+// The daemon and the CLI use one Locator: NIAC_CERT_DIR, then the installed
+// service's directory for this OS, and on Windows the service directory for a
+// first run.
+func TestCertLocator(t *testing.T) {
+	want := map[string]string{
+		"darwin": "/usr/local/niac/certs",
+		"linux":  "/var/lib/niac/certs",
+	}[runtime.GOOS]
+	locator := api.CertLocator("/flag")
+	if locator.Dir != "/flag" || locator.EnvVar != "NIAC_CERT_DIR" {
+		t.Fatalf("locator = %+v, want Dir /flag and EnvVar NIAC_CERT_DIR", locator)
+	}
+	switch runtime.GOOS {
+	case "windows":
+		if len(locator.Candidates) != 1 || !strings.HasSuffix(locator.Candidates[0], `\NiAC\certs`) ||
+			locator.FirstRun != locator.Candidates[0] {
+			t.Fatalf("locator = %+v, want the NiAC service directory as candidate and first run", locator)
+		}
+	default:
+		if len(locator.Candidates) != 1 || locator.Candidates[0] != want || locator.FirstRun != "" {
+			t.Fatalf("locator = %+v, want candidate %s and no first-run directory", locator, want)
+		}
 	}
 }
 
