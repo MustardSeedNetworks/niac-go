@@ -526,9 +526,12 @@ func e2eDryRunSimulation() bool {
 func (d *Daemon) StartSimulation(req api.SimulationRequest) error {
 	generation, err := newRuntimeGeneration()
 	if err != nil {
-		return err
+		return scrubConfigSecrets(err, nil)
 	}
-	return d.startGeneration(resolveExampleRequest(d.withDefaultBinding(req)), generation, false)
+	return scrubConfigSecrets(
+		d.startGeneration(resolveExampleRequest(d.withDefaultBinding(req)), generation, false),
+		nil,
+	)
 }
 
 func (d *Daemon) startGeneration(req api.SimulationRequest, generation string, recovering bool) error {
@@ -540,7 +543,7 @@ func (d *Daemon) startGeneration(req api.SimulationRequest, generation string, r
 func (d *Daemon) startGenerationLocked(
 	req api.SimulationRequest, generation string, recovering bool,
 ) (err error) {
-	sessionID, binding, err := d.prepareSessionStart(req)
+	sessionID, binding, err := d.prepareSessionStart(req, recovering)
 	if err != nil {
 		return err
 	}
@@ -615,7 +618,7 @@ func (d *Daemon) startGenerationLocked(
 	return nil
 }
 
-func (d *Daemon) prepareSessionStart(req api.SimulationRequest) (string, fabric.Binding, error) {
+func (d *Daemon) prepareSessionStart(req api.SimulationRequest, recovering bool) (string, fabric.Binding, error) {
 	if d.sessions == nil {
 		d.sessions = newSessionRegistry()
 	}
@@ -630,7 +633,7 @@ func (d *Daemon) prepareSessionStart(req api.SimulationRequest) (string, fabric.
 	if err := d.sessions.validateReplacement(sessionID, binding); err != nil {
 		return "", fabric.Binding{}, err
 	}
-	if err := hostInterfaceRefusal(req.Interface, e2eDryRunSimulation()); err != nil {
+	if err := hostInterfaceRefusal(req.Interface, e2eDryRunSimulation(), !recovering); err != nil {
 		return "", fabric.Binding{}, err
 	}
 	return sessionID, binding, nil
@@ -731,7 +734,11 @@ func (d *Daemon) StopSimulation(sessionID string) error {
 		d.simulation = d.sessions.get(sessionID)
 	}
 
-	return d.stopSimulationLocked(true)
+	var cfg *config.Config
+	if d.simulation != nil {
+		cfg = d.simulation.cfg
+	}
+	return scrubConfigSecrets(d.stopSimulationLocked(true), cfg)
 }
 
 func (d *Daemon) stopSimulationLocked(clearIntent bool) error {

@@ -1,6 +1,7 @@
 package daemon
 
 import (
+	"errors"
 	"fmt"
 	"net"
 	"net/http"
@@ -22,7 +23,10 @@ import (
 
 // hostInterfaceRefusal reports why name cannot carry a simulation on this
 // host, or nil when it can. A dry run has no host interface to check.
-func hostInterfaceRefusal(name string, dryRun bool) error {
+// requireLink also refuses an interface that is up with no link; recovery at
+// daemon start passes false, so a session whose cable is plugged in later
+// still comes back.
+func hostInterfaceRefusal(name string, dryRun, requireLink bool) error {
 	if dryRun {
 		return nil
 	}
@@ -43,7 +47,7 @@ func hostInterfaceRefusal(name string, dryRun bool) error {
 		switch {
 		case iface.Flags&net.FlagUp == 0:
 			return interfaceDown(name, "is down", nil)
-		case iface.Flags&net.FlagRunning == 0:
+		case requireLink && iface.Flags&net.FlagRunning == 0:
 			return interfaceDown(name, "has no link (no cable, or no peer at the other end)", nil)
 		}
 	}
@@ -160,10 +164,15 @@ var spokenCredential = regexp.MustCompile(
 	`(?i)\b(token|community|password|passphrase|secret|api[_-]?key)(\s+)[^\s,;:]+`)
 
 // scrubConfigSecrets wraps err so its text carries none of cfg's credentials
-// and the API may log it.
+// and the API may log it. With no configuration only the credential patterns
+// apply, which is enough for a failure that never read one. An error already
+// scrubbed (against its configuration) is returned as it is.
 func scrubConfigSecrets(err error, cfg *config.Config) error {
 	if err == nil {
 		return nil
+	}
+	if _, scrubbed := errors.AsType[*api.ScrubbedError](err); scrubbed {
+		return err
 	}
 	text := support.ScrubText(err.Error(), support.Secrets(cfg))
 	return api.NewScrubbedError(err, spokenCredential.ReplaceAllString(text, "$1$2"+support.Placeholder))
