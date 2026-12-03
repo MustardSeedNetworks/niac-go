@@ -5,6 +5,18 @@ All notable changes to NIAC will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.134.7](https://github.com/MustardSeedNetworks/niac-go/compare/v0.134.6...v0.134.7) (2026-12-03)
+
+
+### Bug Fixes
+
+* **deps:** update dependency react-router to v8.5.3 ([#3236](https://github.com/MustardSeedNetworks/niac-go/issues/3236)) ([8b87c52](https://github.com/MustardSeedNetworks/niac-go/commit/8b87c52555df814e40e87fef1e6c0a17f1c5b953))
+
+
+### Miscellaneous
+
+* **deps:** update dependency i18next-cli to v1.95.3 ([#3238](https://github.com/MustardSeedNetworks/niac-go/issues/3238)) ([9d2c6e0](https://github.com/MustardSeedNetworks/niac-go/commit/9d2c6e0d9e241156c2baa1bcaa3daabbd70610e2))
+
 ## [0.134.6](https://github.com/MustardSeedNetworks/niac-go/compare/v0.134.5...v0.134.6) (2026-12-03)
 
 
