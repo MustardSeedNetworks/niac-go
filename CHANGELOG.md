@@ -5,6 +5,14 @@ All notable changes to NIAC will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.134.9](https://github.com/MustardSeedNetworks/niac-go/compare/v0.134.8...v0.134.9) (2026-12-05)
+
+
+### Bug Fixes
+
+* **deps:** update dependency @codemirror/view to v6.44.2 ([#3243](https://github.com/MustardSeedNetworks/niac-go/issues/3243)) ([7940d38](https://github.com/MustardSeedNetworks/niac-go/commit/7940d38487fe1973c203354d5c30f4a88c81d2f7))
+* **deps:** update dependency immer to v11.2.13 ([#3245](https://github.com/MustardSeedNetworks/niac-go/issues/3245)) ([8e21078](https://github.com/MustardSeedNetworks/niac-go/commit/8e2107847541c4b4123a34036e1fe88569477d0b))
+
 ## [0.134.8](https://github.com/MustardSeedNetworks/niac-go/compare/v0.134.7...v0.134.8) (2026-12-03)
 
 
