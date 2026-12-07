@@ -8,7 +8,10 @@ GitHub release and checked against the signed checksum manifest** — not a loca
 build. A cell with no recorded output is not a cell that passed; it says
 `not taken` and why.
 
-**Release under test:** `v0.95.53`, commit `45bd8e14`.
+**Release under test:** each section names its own release. The macOS and
+Ubuntu cells were taken against `v0.95.53` (commit `45bd8e14`); the Fedora,
+Windows and Docker cells were taken later against the releases named in the
+summary table and in each transcript.
 
 ## Summary
 
@@ -47,7 +50,8 @@ $ curl -sk https://127.0.0.1:18448/__version
 ```
 
 This run installed the archive. The release pipeline also publishes a signed,
-notarized `.pkg` (see [DISTRIBUTION.md](DISTRIBUTION.md)); installing it is not
+notarized `.pkg`, built by the release workflow's `macos-pkg` job and attached
+to each release (see [DISTRIBUTION.md](DISTRIBUTION.md)); installing it is not
 recorded here. Capture was not exercised here.
 
 ## Ubuntu 24.04, x86_64 (`dev-srv-ubuntu`)
