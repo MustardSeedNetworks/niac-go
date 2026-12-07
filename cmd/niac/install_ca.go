@@ -28,6 +28,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/MustardSeedNetworks/foundation/pkg/httpserver"
 	"github.com/MustardSeedNetworks/foundation/pkg/truststore"
 	"github.com/spf13/cobra"
 
@@ -254,10 +255,10 @@ func resolveCertPath(p string) (string, error) {
 }
 
 // checkTrustable refuses a certificate that trusting would not help or that
-// would trust too much. A CA certificate without critical name constraints
-// would let its key vouch for any site once it is a trusted root; niac's
-// self-signed certificate carries them since foundation v0.29.2, and a daemon
-// replaces an older one when it next starts.
+// would trust too much: install-ca makes a root of nothing but exactly the
+// certificate the daemon generates for this host (foundation's
+// CheckTrustAnchor: its name, this host's names, loopback, and the
+// name-constrained CA shape), so its key cannot vouch for any other site.
 func checkTrustable(path string, cert *x509.Certificate, now time.Time) error {
 	if cert.NotAfter.Before(now) {
 		return &truststore.Error{
@@ -267,21 +268,15 @@ func checkTrustable(path string, cert *x509.Certificate, now time.Time) error {
 				"then run install-ca again", path),
 		}
 	}
-	if cert.IsCA && !nameConstrained(cert) {
+	if err := httpserver.CheckTrustAnchor(cert, api.ServerCertOptions()); err != nil {
 		return &truststore.Error{
 			What: "refusing to trust " + path,
-			Why:  "it is a CA certificate without name constraints, so once trusted its key could vouch for any site",
-			Next: "restart the niac service so it replaces the certificate with a name-constrained one, " +
-				"then run install-ca again",
+			Why:  err.Error() + "; install-ca trusts only the certificate the niac service generates for this host",
+			Next: "restart the niac service so it generates (or replaces) its certificate, then run install-ca again",
+			Err:  err,
 		}
 	}
 	return nil
-}
-
-// nameConstrained reports critical name constraints on cert's own names.
-func nameConstrained(cert *x509.Certificate) bool {
-	return cert.PermittedDNSDomainsCritical &&
-		(len(cert.PermittedDNSDomains) > 0 || len(cert.PermittedIPRanges) > 0)
 }
 
 // runInstallCA is the cobra RunE callback for install-ca.
@@ -318,7 +313,7 @@ func runInstallCA(cmd *cobra.Command, store trustStoreOps) error {
 
 	ctx, cancel := context.WithTimeout(context.Background(), installCATimeoutSeconds*time.Second)
 	defer cancel()
-	trusted := trustedRecord(store.recordDir, cert, parsed)
+	trusted := trustedRecord(store.recordDir, cert)
 	if flags.uninstall {
 		return uninstallCA(ctx, out, store, cert, staged, parsed, trusted)
 	}
@@ -354,30 +349,23 @@ func runInstallCA(cmd *cobra.Command, store trustStoreOps) error {
 // CA from before name constraints, and the old root would otherwise stay
 // trusted. Only the service's own certificate is recorded; one named with
 // --cert has no record.
-type trustRecord struct {
-	record  truststore.Record
-	subject string
-}
+type trustRecord struct{ record truststore.Record }
 
-func trustedRecord(dir string, cert daemonCert, parsed *x509.Certificate) trustRecord {
+func trustedRecord(dir string, cert daemonCert) trustRecord {
 	if !cert.private {
 		return trustRecord{}
 	}
-	return trustRecord{record: truststore.Record{Dir: dir}, subject: parsed.Subject.CommonName}
+	return trustRecord{record: truststore.Record{Dir: dir}}
 }
 
-// read returns the recorded certificate when it is niac's: the same subject
-// as the certificate served now and, if a CA, name-constrained. Anything else
-// is reported and left alone rather than removed from the store.
+// read returns the recorded certificate when it has the shape and subject of
+// the one niac generates. Anything else is reported and left alone rather
+// than removed from the store.
 func (r trustRecord) read(out io.Writer) ([]byte, bool) {
 	pem, _, found, err := r.record.Read(func(cert *x509.Certificate) error {
-		if cert.Subject.CommonName != r.subject {
-			return fmt.Errorf("its subject %q is not niac's %q", cert.Subject.CommonName, r.subject)
-		}
-		if cert.IsCA && !nameConstrained(cert) {
-			return errors.New("it is a CA certificate without name constraints")
-		}
-		return nil
+		// The shape, not this host's names: a certificate generated under an
+		// earlier hostname is still niac's own to remove.
+		return httpserver.CheckSelfSignedShape(cert, api.ServerCertOptions().CommonName)
 	})
 	if err != nil {
 		writeOutf(out, "Ignoring the trust record in %s: %v\n", r.record.Dir, err)

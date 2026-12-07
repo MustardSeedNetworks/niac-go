@@ -735,11 +735,8 @@ func (s *Server) startAPIListener() error {
 		CertFile: s.cfg.CertFile,
 		KeyFile:  s.cfg.KeyFile,
 		CertDir:  s.cfg.CertDir,
-		Cert: httpserver.CertOptions{
-			CommonName: "NIAC Self-Signed",
-			DNSNames:   []string{"localhost", "niac.local"},
-		},
-		Logger: s.logger,
+		Cert:     ServerCertOptions(),
+		Logger:   s.logger,
 	})
 	if err != nil {
 		return fmt.Errorf("API server listen: %w", err)

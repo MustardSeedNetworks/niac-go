@@ -134,6 +134,12 @@ func formatFingerprint(digest []byte) string {
 // directory when --cert-dir is not given.
 const CertDirEnv = "NIAC_CERT_DIR"
 
+// ServerCertOptions is how the daemon generates its self-signed certificate.
+// install-ca trusts only exactly that certificate.
+func ServerCertOptions() httpserver.CertOptions {
+	return httpserver.CertOptions{CommonName: "NIAC Self-Signed", DNSNames: []string{"localhost", "niac.local"}}
+}
+
 // ServiceDirNames are the installed service's directory names per OS, for
 // the certificate directory and install-ca's trust record.
 func ServiceDirNames() httpserver.ServiceDirNames {

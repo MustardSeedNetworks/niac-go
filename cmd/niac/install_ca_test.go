@@ -23,6 +23,8 @@ import (
 	"github.com/MustardSeedNetworks/foundation/pkg/httpserver"
 	"github.com/MustardSeedNetworks/foundation/pkg/truststore"
 	"github.com/spf13/cobra"
+
+	"github.com/MustardSeedNetworks/niac-go/internal/api"
 )
 
 // writeFixtureCert generates a self-signed PEM cert in a tempdir and
@@ -67,6 +69,30 @@ func writeFixtureCertWith(t *testing.T, shape func(*x509.Certificate)) (string, 
 		t.Fatalf("write cert: %v", writeErr)
 	}
 	cert, err := x509.ParseCertificate(der)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return path, truststore.Fingerprint(cert)
+}
+
+// writeGeneratedCert writes a certificate the way the daemon generates it
+// (api.ServerCertOptions through foundation), the only kind install-ca
+// trusts, and returns its path and fingerprint. Each call is a new pair.
+func writeGeneratedCert(t *testing.T) (string, string) {
+	t.Helper()
+	pair, err := httpserver.SelfSignedCertificate(api.ServerCertOptions())
+	if err != nil {
+		t.Fatal(err)
+	}
+	var buf bytes.Buffer
+	if err = pem.Encode(&buf, &pem.Block{Type: "CERTIFICATE", Bytes: pair.Certificate[0]}); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(t.TempDir(), "server.crt")
+	if err = os.WriteFile(path, buf.Bytes(), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	cert, err := x509.ParseCertificate(pair.Certificate[0])
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -329,10 +355,10 @@ func runInstallCAArgs(t *testing.T, store trustStoreOps, args ...string) (string
 // install-ca trusts the service's certificate, hands the store a private copy
 // of exactly those bytes, and prints what it trusted.
 func TestInstallCATrustsTheServiceCertificateFromAnyDirectory(t *testing.T) {
-	cert, fingerprint := writeFixtureCertWith(t, constrained)
+	cert, fingerprint := writeGeneratedCert(t)
 	t.Setenv("NIAC_CERT_DIR", filepath.Dir(cert))
 	cwd := t.TempDir()
-	planted, _ := writeFixtureCertWith(t, constrained)
+	planted, _ := writeGeneratedCert(t)
 	plantedPEM, err := os.ReadFile(planted)
 	if err != nil {
 		t.Fatal(err)
@@ -351,7 +377,7 @@ func TestInstallCATrustsTheServiceCertificateFromAnyDirectory(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, part := range []string{
-		"Trusted " + cert, "Subject:     niac-install-ca-test", "SANs:        localhost, niac.local, 127.0.0.1, ::1",
+		"Trusted " + cert, "Subject:     NIAC Self-Signed", "SANs:        localhost, niac.local",
 		"SHA-256:     " + fingerprint, "Trust store: test store", "https://localhost:8445/__version",
 	} {
 		if !strings.Contains(out, part) {
@@ -371,39 +397,44 @@ func TestInstallCATrustsTheServiceCertificateFromAnyDirectory(t *testing.T) {
 	}
 }
 
-// Only a leaf or a name-constrained root is trusted; an unconstrained root's
-// key could vouch for any site.
-func TestInstallCATrustsOnlyConstrainedCertificates(t *testing.T) {
+// Only the certificate the daemon generates for this host is trusted:
+// anything else (a leaf, an unconstrained or foreign root, another host's
+// names) could vouch for sites it was never meant to.
+func TestInstallCATrustsOnlyTheGeneratedCertificate(t *testing.T) {
 	tests := []struct {
 		name      string
-		shape     func(*x509.Certificate)
+		write     func(t *testing.T) string
 		wantParts []string
 	}{
-		{name: "name-constrained root", shape: constrained},
-		{name: "leaf", shape: func(c *x509.Certificate) {
-			c.IsCA, c.KeyUsage = false, x509.KeyUsageDigitalSignature
-		}},
-		{name: "unconstrained root", wantParts: []string{"without name constraints", "restart the niac service"}},
 		{
-			name: "non-critical constraints",
-			shape: func(c *x509.Certificate) {
-				constrained(c)
-				c.PermittedDNSDomainsCritical = false
-			},
-			wantParts: []string{"without name constraints"},
+			name:  "the generated certificate",
+			write: func(t *testing.T) string { p, _ := writeGeneratedCert(t); return p },
 		},
+		{name: "a leaf", write: func(t *testing.T) string {
+			p, _ := writeFixtureCertWith(t, func(c *x509.Certificate) {
+				c.IsCA, c.KeyUsage = false, x509.KeyUsageDigitalSignature
+			})
+			return p
+		}, wantParts: []string{"refusing to trust", "restart the niac service"}},
 		{
-			name: "expired",
-			shape: func(c *x509.Certificate) {
+			name: "an unconstrained root", write: func(t *testing.T) string { p, _ := writeFixtureCert(t); return p },
+			wantParts: []string{"refusing to trust", "is not safe to trust as a root"},
+		},
+		{name: "a constrained root that is not niac's", write: func(t *testing.T) string {
+			p, _ := writeFixtureCertWith(t, constrained)
+			return p
+		}, wantParts: []string{"refusing to trust", "only the certificate the niac service generates"}},
+		{name: "expired", write: func(t *testing.T) string {
+			p, _ := writeFixtureCertWith(t, func(c *x509.Certificate) {
 				constrained(c)
 				c.NotBefore, c.NotAfter = time.Now().Add(-2*time.Hour), time.Now().Add(-time.Hour)
-			},
-			wantParts: []string{"expired", "restart the niac service"},
-		},
+			})
+			return p
+		}, wantParts: []string{"expired", "restart the niac service"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			cert, _ := writeFixtureCertWith(t, tt.shape)
+			cert := tt.write(t)
 			store, calls := stubTrustStore(t)
 			_, err := runInstallCAArgs(t, store, "--cert", cert)
 			if tt.wantParts == nil {
@@ -436,10 +467,7 @@ func TestInstallCANotFoundSaysWhatToDo(t *testing.T) {
 // The certificate the daemon generates (server.go's options) is one install-ca
 // accepts: foundation constrains it to its own names.
 func TestInstallCAAcceptsTheGeneratedCertificate(t *testing.T) {
-	pair, err := httpserver.SelfSignedCertificate(httpserver.CertOptions{
-		CommonName: "NIAC Self-Signed",
-		DNSNames:   []string{"localhost", "niac.local"},
-	})
+	pair, err := httpserver.SelfSignedCertificate(api.ServerCertOptions())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -456,7 +484,7 @@ func TestInstallCAAcceptsTheGeneratedCertificate(t *testing.T) {
 // replaces its pair (expiry, or a CA from before name constraints), and the
 // old root must not stay trusted after a re-trust or an uninstall.
 func TestInstallCARemovesWhatItTrusted(t *testing.T) {
-	cert, _ := writeFixtureCertWith(t, constrained)
+	cert, _ := writeGeneratedCert(t)
 	dir := filepath.Dir(cert)
 	t.Setenv("NIAC_CERT_DIR", dir)
 	first, err := os.ReadFile(cert)
@@ -499,7 +527,7 @@ func TestInstallCARemovesWhatItTrusted(t *testing.T) {
 	}
 
 	// The daemon replaces its pair.
-	replacement, _ := writeFixtureCertWith(t, constrained)
+	replacement, _ := writeGeneratedCert(t)
 	second, err := os.ReadFile(replacement)
 	if err != nil {
 		t.Fatal(err)
@@ -513,7 +541,7 @@ func TestInstallCARemovesWhatItTrusted(t *testing.T) {
 
 	// Replaced again, then uninstalled: both the recorded and the served
 	// certificate go, and so does the record.
-	third, _ := writeFixtureCertWith(t, constrained)
+	third, _ := writeGeneratedCert(t)
 	thirdPEM, err := os.ReadFile(third)
 	if err != nil {
 		t.Fatal(err)
@@ -537,7 +565,7 @@ func TestInstallCARemovesWhatItTrusted(t *testing.T) {
 
 // A certificate named with --cert is not the service's, so it is not recorded.
 func TestInstallCARecordsNothingForAnExplicitCert(t *testing.T) {
-	cert, _ := writeFixtureCertWith(t, constrained)
+	cert, _ := writeGeneratedCert(t)
 	store, _ := stubTrustStore(t)
 
 	if _, err := runInstallCAArgs(t, store, "--cert", cert); err != nil {
@@ -553,7 +581,7 @@ func TestInstallCARecordsNothingForAnExplicitCert(t *testing.T) {
 // A record that is not niac's certificate is reported and never removed from
 // the store on its say-so.
 func TestInstallCAIgnoresARecordThatIsNotNiacs(t *testing.T) {
-	cert, _ := writeFixtureCertWith(t, constrained)
+	cert, _ := writeGeneratedCert(t)
 	t.Setenv("NIAC_CERT_DIR", filepath.Dir(cert))
 	store, calls := stubTrustStore(t)
 	other, _ := writeFixtureCertWith(t, func(c *x509.Certificate) {
