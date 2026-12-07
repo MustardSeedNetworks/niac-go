@@ -42,8 +42,12 @@ const (
 	// day, so an operator is not signed out in the middle of a simulation.
 	SessionLifetime = 12 * time.Hour
 
-	maxFailedLogins       = 5
-	lockDuration          = 15 * time.Minute
+	// MaxFailedLogins failed sign-ins in a row lock the account for
+	// LockDuration. The login answer states the rule without saying whether
+	// it applies (ADR 0006: a lockout answers exactly like a wrong password).
+	MaxFailedLogins = 5
+	// LockDuration is documented with MaxFailedLogins.
+	LockDuration          = 15 * time.Minute
 	maxVerifiesPerClient  = 2
 	maxConcurrentVerifies = 8
 	verifyWait            = 2 * time.Second
@@ -141,8 +145,8 @@ func Open(cfg Config) (*Account, error) {
 		return nil, fmt.Errorf("prepare the recovery directory: %w", err)
 	}
 	guard, err := lockout.New(lockout.Config{
-		MaxFailures:           maxFailedLogins,
-		LockDuration:          lockDuration,
+		MaxFailures:           MaxFailedLogins,
+		LockDuration:          LockDuration,
 		MaxVerifiesPerClient:  maxVerifiesPerClient,
 		MaxConcurrentVerifies: maxConcurrentVerifies,
 		VerifyWait:            verifyWait,
