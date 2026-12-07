@@ -15,7 +15,7 @@ fi
 
 # Remove the trust install-ca (or the installer) gave NiAC's certificate,
 # while the certificate and its trust record are still on disk.
-if [ -x "${INSTALL_DIR}/niac" ] && [ -f "${INSTALL_DIR}/certs/trusted-root.crt" ]; then
+if [ -x "${INSTALL_DIR}/niac" ] && [ -f "/Library/Application Support/niac/trust/trusted-root.crt" ]; then
     "${INSTALL_DIR}/niac" install-ca --uninstall ||
         echo "NiAC's certificate is still trusted; remove it in Keychain Access (System keychain)."
 fi

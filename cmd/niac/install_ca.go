@@ -31,6 +31,7 @@ import (
 	"github.com/MustardSeedNetworks/foundation/pkg/truststore"
 	"github.com/spf13/cobra"
 
+	"github.com/MustardSeedNetworks/niac-go/internal/api"
 	"github.com/MustardSeedNetworks/niac-go/internal/pathconfine"
 )
 
@@ -53,10 +54,15 @@ const (
 type trustStoreOps struct {
 	install   func(ctx context.Context, name, certPath string) (truststore.Result, error)
 	uninstall func(ctx context.Context, name, certPath string) (truststore.Result, error)
+	// recordDir is where install-ca records what it trusted.
+	recordDir string
 }
 
 func hostTrustStore() trustStoreOps {
-	return trustStoreOps{install: truststore.Install, uninstall: truststore.Uninstall}
+	return trustStoreOps{
+		install: truststore.Install, uninstall: truststore.Uninstall,
+		recordDir: truststore.RecordDir(api.ServiceDirNames()),
+	}
 }
 
 // installCACert is the certificate install-ca acts on, read once. Without
@@ -261,9 +267,7 @@ func checkTrustable(path string, cert *x509.Certificate, now time.Time) error {
 				"then run install-ca again", path),
 		}
 	}
-	constrained := cert.PermittedDNSDomainsCritical &&
-		(len(cert.PermittedDNSDomains) > 0 || len(cert.PermittedIPRanges) > 0)
-	if cert.IsCA && !constrained {
+	if cert.IsCA && !nameConstrained(cert) {
 		return &truststore.Error{
 			What: "refusing to trust " + path,
 			Why:  "it is a CA certificate without name constraints, so once trusted its key could vouch for any site",
@@ -272,6 +276,12 @@ func checkTrustable(path string, cert *x509.Certificate, now time.Time) error {
 		}
 	}
 	return nil
+}
+
+// nameConstrained reports critical name constraints on cert's own names.
+func nameConstrained(cert *x509.Certificate) bool {
+	return cert.PermittedDNSDomainsCritical &&
+		(len(cert.PermittedDNSDomains) > 0 || len(cert.PermittedIPRanges) > 0)
 }
 
 // runInstallCA is the cobra RunE callback for install-ca.
@@ -308,7 +318,7 @@ func runInstallCA(cmd *cobra.Command, store trustStoreOps) error {
 
 	ctx, cancel := context.WithTimeout(context.Background(), installCATimeoutSeconds*time.Second)
 	defer cancel()
-	trusted := trustedRecord(cert)
+	trusted := trustedRecord(store.recordDir, cert, parsed)
 	if flags.uninstall {
 		return uninstallCA(ctx, out, store, cert, staged, parsed, trusted)
 	}
@@ -318,7 +328,7 @@ func runInstallCA(cmd *cobra.Command, store trustStoreOps) error {
 	}
 	// A root trusted before the daemon replaced its pair is still in the
 	// store; remove it first, or it stays trusted after the new one goes in.
-	if previous, ok := trusted.read(); ok && !bytes.Equal(previous, cert.pem) {
+	if previous, ok := trusted.read(out); ok && !bytes.Equal(previous, cert.pem) {
 		if err = removeTrusted(ctx, out, store, previous, "the previously trusted certificate"); err != nil {
 			return err
 		}
@@ -327,7 +337,7 @@ func runInstallCA(cmd *cobra.Command, store trustStoreOps) error {
 	if err != nil {
 		return storeFailure("trusting the certificate failed", err)
 	}
-	if err = trusted.write(cert.pem); err != nil {
+	if err = trusted.record.Write(cert.pem); err != nil {
 		return storeFailure("recording the trusted certificate failed", err)
 	}
 	writeOutf(out, "Trusted %s\n", cert.path)
@@ -337,66 +347,43 @@ func runInstallCA(cmd *cobra.Command, store trustStoreOps) error {
 	return nil
 }
 
-// trustedRecordName is the copy of the certificate install-ca last trusted,
-// kept beside the certificate. Uninstall removes what was trusted, not what is
-// served now: the daemon replaces its pair on expiry, or to replace a CA from
-// before name constraints, and the old root would otherwise stay trusted.
-const (
-	trustedRecordName = "trusted-root.crt"
-	trustedRecordMode = 0o600
-)
+// trustRecord is install-ca's record of the certificate it trusted, kept by
+// foundation in a directory only root can write (never beside the
+// service-writable certificate). Uninstall removes what was trusted, not only
+// what is served now: the daemon replaces its pair on expiry, or to replace a
+// CA from before name constraints, and the old root would otherwise stay
+// trusted. Only the service's own certificate is recorded; one named with
+// --cert has no record.
+type trustRecord struct {
+	record  truststore.Record
+	subject string
+}
 
-// trustRecord is the record for one certificate. It is kept only for a
-// certificate found in the service's own directory, which findDaemonCert
-// accepted as private: root never writes a name an unprivileged user could have
-// created first. A certificate named with --cert has no record.
-type trustRecord struct{ dir string }
-
-func trustedRecord(cert daemonCert) trustRecord {
+func trustedRecord(dir string, cert daemonCert, parsed *x509.Certificate) trustRecord {
 	if !cert.private {
 		return trustRecord{}
 	}
-	return trustRecord{dir: filepath.Dir(cert.path)}
+	return trustRecord{record: truststore.Record{Dir: dir}, subject: parsed.Subject.CommonName}
 }
 
-func (r trustRecord) read() ([]byte, bool) {
-	if r.dir == "" {
+// read returns the recorded certificate when it is niac's: the same subject
+// as the certificate served now and, if a CA, name-constrained. Anything else
+// is reported and left alone rather than removed from the store.
+func (r trustRecord) read(out io.Writer) ([]byte, bool) {
+	pem, _, found, err := r.record.Read(func(cert *x509.Certificate) error {
+		if cert.Subject.CommonName != r.subject {
+			return fmt.Errorf("its subject %q is not niac's %q", cert.Subject.CommonName, r.subject)
+		}
+		if cert.IsCA && !nameConstrained(cert) {
+			return errors.New("it is a CA certificate without name constraints")
+		}
+		return nil
+	})
+	if err != nil {
+		writeOutf(out, "Ignoring the trust record in %s: %v\n", r.record.Dir, err)
 		return nil, false
 	}
-	root, err := os.OpenRoot(r.dir)
-	if err != nil {
-		return nil, false
-	}
-	defer root.Close()
-	pem, err := root.ReadFile(trustedRecordName)
-	return pem, err == nil && len(pem) > 0
-}
-
-func (r trustRecord) write(pem []byte) error {
-	if r.dir == "" {
-		return nil
-	}
-	root, err := os.OpenRoot(r.dir)
-	if err != nil {
-		return err
-	}
-	defer root.Close()
-	return root.WriteFile(trustedRecordName, pem, trustedRecordMode)
-}
-
-func (r trustRecord) remove() error {
-	if r.dir == "" {
-		return nil
-	}
-	root, err := os.OpenRoot(r.dir)
-	if err != nil {
-		return err
-	}
-	defer root.Close()
-	if err = root.Remove(trustedRecordName); errors.Is(err, os.ErrNotExist) {
-		return nil
-	}
-	return err
+	return pem, found
 }
 
 // removeTrusted removes the certificate with these bytes from the store.
@@ -427,7 +414,7 @@ func uninstallCA(
 	ctx context.Context, out io.Writer, store trustStoreOps,
 	cert daemonCert, staged string, parsed *x509.Certificate, trusted trustRecord,
 ) error {
-	if previous, ok := trusted.read(); ok && !bytes.Equal(previous, cert.pem) {
+	if previous, ok := trusted.read(out); ok && !bytes.Equal(previous, cert.pem) {
 		if err := removeTrusted(ctx, out, store, previous, "the previously trusted certificate"); err != nil {
 			return err
 		}
@@ -436,7 +423,7 @@ func uninstallCA(
 	if err != nil {
 		return storeFailure("removing the certificate from the trust store failed", err)
 	}
-	if err = trusted.remove(); err != nil {
+	if err = trusted.record.Remove(); err != nil {
 		return storeFailure("removing the trust record failed", err)
 	}
 	writeOutf(out, "Removed %s from the trust store\n", cert.path)

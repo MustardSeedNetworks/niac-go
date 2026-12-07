@@ -134,6 +134,12 @@ func formatFingerprint(digest []byte) string {
 // directory when --cert-dir is not given.
 const CertDirEnv = "NIAC_CERT_DIR"
 
+// ServiceDirNames are the installed service's directory names per OS, for
+// the certificate directory and install-ca's trust record.
+func ServiceDirNames() httpserver.ServiceDirNames {
+	return httpserver.ServiceDirNames{Darwin: "niac", Linux: "niac", Windows: "NiAC"}
+}
+
 // CertLocator is the one rule for where niac's certificate lives. The daemon
 // resolves its certificate directory with it and the CLI finds the
 // certificate to pin or trust with it, so they cannot name different files.
@@ -142,9 +148,7 @@ const CertDirEnv = "NIAC_CERT_DIR"
 // a first run generates its pair in the service directory rather than the
 // working directory.
 func CertLocator(dir string) httpserver.Locator {
-	installed := httpserver.ServiceCertDirs(httpserver.ServiceDirNames{
-		Darwin: "niac", Linux: "niac", Windows: "NiAC",
-	})
+	installed := httpserver.ServiceCertDirs(ServiceDirNames())
 	locator := httpserver.Locator{Dir: dir, EnvVar: CertDirEnv, Candidates: installed}
 	if runtime.GOOS == "windows" && len(installed) > 0 {
 		locator.FirstRun = installed[0]

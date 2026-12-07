@@ -311,7 +311,7 @@ func stubTrustStore(t *testing.T) (trustStoreOps, *[]string) {
 		calls = append(calls, certPath+"\n"+string(pem))
 		return truststore.Result{Stores: []string{"test store"}}, nil
 	}
-	return trustStoreOps{install: record, uninstall: record}, &calls
+	return trustStoreOps{install: record, uninstall: record, recordDir: realTempDir(t)}, &calls
 }
 
 func runInstallCAArgs(t *testing.T, store trustStoreOps, args ...string) (string, error) {
@@ -463,7 +463,6 @@ func TestInstallCARemovesWhatItTrusted(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	record := filepath.Join(dir, trustedRecordName)
 
 	calls := func(store trustStoreOps, args ...string) []string {
 		t.Helper()
@@ -480,18 +479,23 @@ func TestInstallCARemovesWhatItTrusted(t *testing.T) {
 		}
 		if _, runErr := runInstallCAArgs(t, trustStoreOps{
 			install: wrap("install", store.install), uninstall: wrap("uninstall", store.uninstall),
+			recordDir: store.recordDir,
 		}, args...); runErr != nil {
 			t.Fatal(runErr)
 		}
 		return got
 	}
 	store, _ := stubTrustStore(t)
+	record := filepath.Join(store.recordDir, "trusted-root.crt")
 
 	if got := calls(store); !slices.Equal(got, []string{"install:" + string(first)}) {
 		t.Fatalf("first trust = %q", got)
 	}
 	if kept, _ := os.ReadFile(record); !bytes.Equal(kept, first) {
 		t.Fatal("the trusted certificate was not recorded")
+	}
+	if _, err = os.Stat(filepath.Join(dir, "trusted-root.crt")); !errors.Is(err, os.ErrNotExist) {
+		t.Fatal("the record was written beside the service-writable certificate")
 	}
 
 	// The daemon replaces its pair.
@@ -531,16 +535,60 @@ func TestInstallCARemovesWhatItTrusted(t *testing.T) {
 	}
 }
 
-// A certificate named with --cert may sit in a directory anyone can write, so
-// root records nothing beside it.
-func TestInstallCARecordsNothingBesideAnExplicitCert(t *testing.T) {
+// A certificate named with --cert is not the service's, so it is not recorded.
+func TestInstallCARecordsNothingForAnExplicitCert(t *testing.T) {
 	cert, _ := writeFixtureCertWith(t, constrained)
 	store, _ := stubTrustStore(t)
 
 	if _, err := runInstallCAArgs(t, store, "--cert", cert); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := os.Stat(filepath.Join(filepath.Dir(cert), trustedRecordName)); !errors.Is(err, os.ErrNotExist) {
-		t.Fatalf("a record was written beside an explicit --cert: %v", err)
+	for _, dir := range []string{filepath.Dir(cert), store.recordDir} {
+		if _, err := os.Stat(filepath.Join(dir, "trusted-root.crt")); !errors.Is(err, os.ErrNotExist) {
+			t.Fatalf("a record was written for an explicit --cert in %s: %v", dir, err)
+		}
 	}
+}
+
+// A record that is not niac's certificate is reported and never removed from
+// the store on its say-so.
+func TestInstallCAIgnoresARecordThatIsNotNiacs(t *testing.T) {
+	cert, _ := writeFixtureCertWith(t, constrained)
+	t.Setenv("NIAC_CERT_DIR", filepath.Dir(cert))
+	store, calls := stubTrustStore(t)
+	other, _ := writeFixtureCertWith(t, func(c *x509.Certificate) {
+		constrained(c)
+		c.Subject.CommonName = "someone-else"
+	})
+	otherPEM, err := os.ReadFile(other)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = (truststore.Record{Dir: store.recordDir}).Write(otherPEM); err != nil {
+		t.Fatal(err)
+	}
+
+	out, err := runInstallCAArgs(t, store, "--uninstall")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, call := range *calls {
+		if strings.Contains(call, string(otherPEM)) {
+			t.Fatal("uninstall acted on a record that is not niac's certificate")
+		}
+	}
+	if !strings.Contains(out, "Ignoring the trust record") {
+		t.Errorf("the refused record was not reported:\n%s", out)
+	}
+}
+
+// realTempDir is a temp directory with its links resolved: foundation's
+// securedir refuses a link anywhere on a path, and macOS temp is under /var.
+func realTempDir(t *testing.T) string {
+	t.Helper()
+	dir, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	return filepath.Join(dir, "trust")
 }
