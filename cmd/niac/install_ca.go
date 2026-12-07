@@ -55,6 +55,9 @@ const (
 type trustStoreOps struct {
 	install   func(ctx context.Context, name, certPath string) (truststore.Result, error)
 	uninstall func(ctx context.Context, name, certPath string) (truststore.Result, error)
+	// removeUnrecorded untrusts every niac certificate an install-ca from
+	// before records existed may have trusted, except keep.
+	removeUnrecorded func(ctx context.Context, w io.Writer, product, commonName string, keep *x509.Certificate) (int, error)
 	// recordDir is where install-ca records what it trusted.
 	recordDir string
 }
@@ -62,7 +65,8 @@ type trustStoreOps struct {
 func hostTrustStore() trustStoreOps {
 	return trustStoreOps{
 		install: truststore.Install, uninstall: truststore.Uninstall,
-		recordDir: truststore.RecordDir(api.ServiceDirNames()),
+		removeUnrecorded: truststore.RemoveUnrecorded,
+		recordDir:        truststore.RecordDir(api.ServiceDirNames()),
 	}
 }
 
@@ -323,10 +327,8 @@ func runInstallCA(cmd *cobra.Command, store trustStoreOps) error {
 	}
 	// A root trusted before the daemon replaced its pair is still in the
 	// store; remove it first, or it stays trusted after the new one goes in.
-	if previous, ok := trusted.read(out); ok && !bytes.Equal(previous, cert.pem) {
-		if err = removeTrusted(ctx, out, store, previous, "the previously trusted certificate"); err != nil {
-			return err
-		}
+	if err = trusted.untrustPrevious(ctx, out, store, cert.pem, parsed); err != nil {
+		return err
 	}
 	res, err := store.install(ctx, trustStoreName, staged)
 	if err != nil {
@@ -374,6 +376,37 @@ func (r trustRecord) read(out io.Writer) ([]byte, bool) {
 	return pem, found
 }
 
+// untrustPrevious removes what an earlier install-ca trusted, other than the
+// certificate with bytes current: the recorded root when there is a record,
+// and otherwise every niac certificate an install-ca from before records
+// existed may have trusted (one from before name constraints, too), except
+// keep. Only the service's own certificate has this history; one named with
+// --cert has none.
+func (r trustRecord) untrustPrevious(
+	ctx context.Context, out io.Writer, store trustStoreOps, current []byte, keep *x509.Certificate,
+) error {
+	if r.record.Dir == "" {
+		return nil
+	}
+	previous, found := r.read(out)
+	if found {
+		if bytes.Equal(previous, current) {
+			return nil
+		}
+		return removeTrusted(ctx, out, store, previous, "the previously trusted certificate")
+	}
+	if _, err := store.removeUnrecorded(
+		ctx,
+		out,
+		trustStoreName,
+		api.ServerCertOptions().CommonName,
+		keep,
+	); err != nil {
+		return storeFailure("removing previously trusted niac certificates failed", err)
+	}
+	return nil
+}
+
 // removeTrusted removes the certificate with these bytes from the store.
 func removeTrusted(ctx context.Context, out io.Writer, store trustStoreOps, pem []byte, label string) error {
 	staged, cleanup, err := stageCert(pem)
@@ -402,10 +435,8 @@ func uninstallCA(
 	ctx context.Context, out io.Writer, store trustStoreOps,
 	cert daemonCert, staged string, parsed *x509.Certificate, trusted trustRecord,
 ) error {
-	if previous, ok := trusted.read(out); ok && !bytes.Equal(previous, cert.pem) {
-		if err := removeTrusted(ctx, out, store, previous, "the previously trusted certificate"); err != nil {
-			return err
-		}
+	if err := trusted.untrustPrevious(ctx, out, store, cert.pem, nil); err != nil {
+		return err
 	}
 	res, err := store.uninstall(ctx, trustStoreName, staged)
 	if err != nil {

@@ -10,6 +10,7 @@ import (
 	"crypto/x509/pkix"
 	"encoding/pem"
 	"errors"
+	"io"
 	"math/big"
 	"net"
 	"os"
@@ -337,7 +338,15 @@ func stubTrustStore(t *testing.T) (trustStoreOps, *[]string) {
 		calls = append(calls, certPath+"\n"+string(pem))
 		return truststore.Result{Stores: []string{"test store"}}, nil
 	}
-	return trustStoreOps{install: record, uninstall: record, recordDir: realTempDir(t)}, &calls
+	sweep := func(_ context.Context, _ io.Writer, product, commonName string, keep *x509.Certificate) (int, error) {
+		keepFP := ""
+		if keep != nil {
+			keepFP = truststore.Fingerprint(keep)
+		}
+		calls = append(calls, "sweep:"+product+"/"+commonName+"/keep="+keepFP)
+		return 0, nil
+	}
+	return trustStoreOps{install: record, uninstall: record, removeUnrecorded: sweep, recordDir: realTempDir(t)}, &calls
 }
 
 func runInstallCAArgs(t *testing.T, store trustStoreOps, args ...string) (string, error) {
@@ -388,10 +397,12 @@ func TestInstallCATrustsTheServiceCertificateFromAnyDirectory(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(*calls) != 1 {
-		t.Fatalf("trust store called %d times, want once", len(*calls))
+	// No record yet: first the sweep of roots an older install-ca trusted,
+	// keeping this one, then the one trust.
+	if len(*calls) != 2 || (*calls)[0] != "sweep:niac/NIAC Self-Signed/keep="+fingerprint {
+		t.Fatalf("trust store calls = %q, want the no-record sweep keeping %s, then one trust", *calls, fingerprint)
 	}
-	staged, pem, _ := strings.Cut((*calls)[0], "\n")
+	staged, pem, _ := strings.Cut((*calls)[1], "\n")
 	if staged == cert || pem != string(want) {
 		t.Fatalf("store was given %s holding other bytes, want a staged copy of %s", staged, cert)
 	}
@@ -484,7 +495,7 @@ func TestInstallCAAcceptsTheGeneratedCertificate(t *testing.T) {
 // replaces its pair (expiry, or a CA from before name constraints), and the
 // old root must not stay trusted after a re-trust or an uninstall.
 func TestInstallCARemovesWhatItTrusted(t *testing.T) {
-	cert, _ := writeGeneratedCert(t)
+	cert, firstFP := writeGeneratedCert(t)
 	dir := filepath.Dir(cert)
 	t.Setenv("NIAC_CERT_DIR", dir)
 	first, err := os.ReadFile(cert)
@@ -505,9 +516,17 @@ func TestInstallCARemovesWhatItTrusted(t *testing.T) {
 				return f(ctx, name, path)
 			}
 		}
+		sweep := func(_ context.Context, _ io.Writer, _, _ string, keep *x509.Certificate) (int, error) {
+			kept := ""
+			if keep != nil {
+				kept = truststore.Fingerprint(keep)
+			}
+			got = append(got, "sweep:keep="+kept)
+			return 0, nil
+		}
 		if _, runErr := runInstallCAArgs(t, trustStoreOps{
 			install: wrap("install", store.install), uninstall: wrap("uninstall", store.uninstall),
-			recordDir: store.recordDir,
+			removeUnrecorded: sweep, recordDir: store.recordDir,
 		}, args...); runErr != nil {
 			t.Fatal(runErr)
 		}
@@ -516,7 +535,9 @@ func TestInstallCARemovesWhatItTrusted(t *testing.T) {
 	store, _ := stubTrustStore(t)
 	record := filepath.Join(store.recordDir, "trusted-root.crt")
 
-	if got := calls(store); !slices.Equal(got, []string{"install:" + string(first)}) {
+	// With no record the first trust sweeps what an older install-ca trusted,
+	// keeping the certificate it is about to trust.
+	if got := calls(store); !slices.Equal(got, []string{"sweep:keep=" + firstFP, "install:" + string(first)}) {
 		t.Fatalf("first trust = %q", got)
 	}
 	if kept, _ := os.ReadFile(record); !bytes.Equal(kept, first) {
@@ -619,4 +640,20 @@ func realTempDir(t *testing.T) string {
 		t.Fatal(err)
 	}
 	return filepath.Join(dir, "trust")
+}
+
+// An uninstall with no record (a root trusted by an install-ca from before
+// records existed, as on hosts that ran it before this release) sweeps every
+// niac root that install-ca may have trusted, keeping none.
+func TestInstallCAUninstallWithoutARecordSweeps(t *testing.T) {
+	cert, _ := writeGeneratedCert(t)
+	t.Setenv("NIAC_CERT_DIR", filepath.Dir(cert))
+	store, calls := stubTrustStore(t)
+
+	if _, err := runInstallCAArgs(t, store, "--uninstall"); err != nil {
+		t.Fatal(err)
+	}
+	if len(*calls) == 0 || (*calls)[0] != "sweep:niac/NIAC Self-Signed/keep=" {
+		t.Fatalf("calls = %q, want the no-record sweep keeping nothing first", *calls)
+	}
 }
