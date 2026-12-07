@@ -9,6 +9,7 @@ package api
 
 import (
 	"errors"
+	"fmt"
 	"net/http"
 	"strconv"
 	"time"
@@ -215,8 +216,18 @@ func (s *Server) loggableUsername(submitted string) string {
 	return ""
 }
 
+// writeInvalidCredentials is the one answer to a refused sign-in: wrong
+// username, wrong password and a locked account read the same, so the answer
+// never tells a caller which username exists (ADR 0006). The hint states the
+// lockout rule instead.
 func writeInvalidCredentials(w http.ResponseWriter, r *http.Request) {
-	writeError(w, r, http.StatusUnauthorized, "invalid_credentials", "Invalid username or password", nil)
+	writeErrorResponse(w, r, http.StatusUnauthorized, ErrorResponse{
+		Error:   "invalid_credentials",
+		Message: "Invalid username or password",
+		Hint: fmt.Sprintf("Check the username and password and try again. After %d failed sign-ins in a row, "+
+			"sign-in is refused for %d minutes with this same answer.",
+			account.MaxFailedLogins, int(account.LockDuration.Minutes())),
+	})
 }
 
 // accountFailure answers the errors shared by every account handler: a

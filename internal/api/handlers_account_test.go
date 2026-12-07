@@ -14,6 +14,7 @@ import (
 
 	"github.com/MustardSeedNetworks/foundation/pkg/password"
 
+	"github.com/MustardSeedNetworks/niac-go/internal/api/account"
 	"github.com/MustardSeedNetworks/niac-go/internal/api/ratelimit"
 )
 
@@ -384,5 +385,45 @@ func TestLogoutWithOnlyTheRefreshCookieRevokesIt(t *testing.T) {
 	}
 	if rec = h.do(http.MethodPost, "/api/v1/auth/refresh", "", refresh, nil); rec.Code != http.StatusUnauthorized {
 		t.Fatalf("refresh after logout = %d, want 401", rec.Code)
+	}
+}
+
+// A locked account answers exactly like a wrong password: same status, same
+// code, message and hint, no Retry-After. Anything else would tell a caller
+// which username exists (ADR 0006 amendment).
+func TestLockedLoginReadsLikeAWrongPassword(t *testing.T) {
+	h := newAccountHarness(t)
+	h.setUp()
+	login := func(password string) *httptest.ResponseRecorder {
+		return h.do(http.MethodPost, "/api/v1/auth/login",
+			`{"username":"admin","password":"`+password+`"}`, nil, nil)
+	}
+	type refusal struct{ Error, Message, Hint string }
+	answer := func(rec *httptest.ResponseRecorder) refusal {
+		t.Helper()
+		var body ErrorResponse
+		if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+			t.Fatalf("decode %s: %v", rec.Body, err)
+		}
+		return refusal{body.Error, body.Message, body.Hint}
+	}
+
+	wrong := login("wrong password here")
+	for range account.MaxFailedLogins - 1 {
+		login("wrong password here")
+	}
+	locked := login(accountTestPassword)
+
+	if wrong.Code != http.StatusUnauthorized || locked.Code != wrong.Code {
+		t.Fatalf("status wrong=%d locked=%d, want both 401", wrong.Code, locked.Code)
+	}
+	if answer(locked) != answer(wrong) {
+		t.Fatalf("locked answer %+v differs from a wrong password's %+v", answer(locked), answer(wrong))
+	}
+	if locked.Header().Get("Retry-After") != "" {
+		t.Fatal("a locked answer carries Retry-After")
+	}
+	if !strings.Contains(answer(wrong).Hint, "15 minutes") {
+		t.Errorf("hint %q does not state the lockout rule", answer(wrong).Hint)
 	}
 }
