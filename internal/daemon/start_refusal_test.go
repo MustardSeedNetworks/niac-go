@@ -2,17 +2,19 @@ package daemon
 
 import (
 	"errors"
+	"net"
 	"net/http"
 	"strings"
 	"testing"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/api"
+	"github.com/MustardSeedNetworks/niac-go/internal/capture"
 	"github.com/MustardSeedNetworks/niac-go/internal/config"
 	"github.com/MustardSeedNetworks/niac-go/internal/fabric"
 )
 
 func TestHostInterfaceRefusalNamesTheAlternatives(t *testing.T) {
-	err := hostInterfaceRefusal("feth-missing-niac0", false)
+	err := hostInterfaceRefusal("feth-missing-niac0", false, true)
 	var refusal *api.OperatorError
 	if !errors.As(err, &refusal) {
 		t.Fatalf("hostInterfaceRefusal() = %v, want an operator refusal", err)
@@ -26,7 +28,7 @@ func TestHostInterfaceRefusalNamesTheAlternatives(t *testing.T) {
 	if name := availableInterface(t); !strings.Contains(refusal.Hint, name) {
 		t.Errorf("hint = %q, want it to list %s", refusal.Hint, name)
 	}
-	if hostInterfaceRefusal("feth-missing-niac0", true) != nil {
+	if hostInterfaceRefusal("feth-missing-niac0", true, true) != nil {
 		t.Error("a dry run has no host interface to check")
 	}
 }
@@ -114,4 +116,63 @@ func TestScrubConfigSecretsRemovesTheConfigsOwnValues(t *testing.T) {
 	if !errors.As(err, &refusal) || !errors.Is(err, cause) {
 		t.Fatal("scrubbing must keep the error chain intact")
 	}
+}
+
+// TestScrubConfigSecretsWithoutAConfig: a failure from before any
+// configuration was read (stop, forget, a start refused early) is still
+// scrubbed of credential-shaped words, so the API logs its text rather than
+// only its type; scrubbing twice keeps the first, config-aware result.
+func TestScrubConfigSecretsWithoutAConfig(t *testing.T) {
+	cause := errors.New("clear active simulation: write state: token=abc123 refused")
+
+	err := scrubConfigSecrets(cause, nil)
+
+	var scrubbed *api.ScrubbedError
+	if !errors.As(err, &scrubbed) || strings.Contains(err.Error(), "abc123") {
+		t.Fatalf("scrubConfigSecrets(nil cfg) = %q, want a scrubbed error without the token", err)
+	}
+	if !strings.Contains(err.Error(), "clear active simulation: write state") {
+		t.Errorf("the cause's text was lost: %q", err)
+	}
+	again := scrubConfigSecrets(err, nil)
+	if againScrubbed, ok := errors.AsType[*api.ScrubbedError](again); !ok || againScrubbed != scrubbed {
+		t.Error("an already scrubbed error must be returned as it is")
+	}
+}
+
+// TestNoLinkRefusesAStartButNotARecovery: an interface that is up with no
+// link refuses an operator's start, but a saved session on it is still
+// restored at daemon start, so it works once the cable is plugged in.
+func TestNoLinkRefusesAStartButNotARecovery(t *testing.T) {
+	t.Setenv(e2eDryRunEnv, "")
+	name := upInterfaceWithoutLink(t)
+
+	var refusal *api.OperatorError
+	if err := hostInterfaceRefusal(
+		name,
+		false,
+		true,
+	); !errors.As(err, &refusal) ||
+		refusal.Code != api.CodeInterfaceDown {
+		t.Fatalf("start on %s = %v, want interface_down", name, err)
+	}
+	if err := hostInterfaceRefusal(name, false, false); err != nil {
+		t.Fatalf("recovery on %s = %v, want no refusal", name, err)
+	}
+}
+
+func upInterfaceWithoutLink(t *testing.T) string {
+	t.Helper()
+	devices, err := capture.GetAllInterfaces()
+	if err != nil {
+		t.Skipf("pcap cannot list interfaces: %v", err)
+	}
+	for _, device := range devices {
+		iface, lookupErr := net.InterfaceByName(device.Name)
+		if lookupErr == nil && iface.Flags&net.FlagUp != 0 && iface.Flags&net.FlagRunning == 0 {
+			return device.Name
+		}
+	}
+	t.Skip("this host has no interface that is up without a link")
+	return ""
 }

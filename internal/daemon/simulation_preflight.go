@@ -13,7 +13,7 @@ import (
 // PreflightSimulation compiles a routed request without opening capture or changing runtime state.
 func (d *Daemon) PreflightSimulation(req api.SimulationRequest) (_ fabric.Report, err error) {
 	req = resolveExampleRequest(d.withDefaultBinding(req))
-	if hostErr := hostInterfaceRefusal(req.Interface, e2eDryRunSimulation()); hostErr != nil {
+	if hostErr := hostInterfaceRefusal(req.Interface, e2eDryRunSimulation(), true); hostErr != nil {
 		var refusal *api.OperatorError
 		if !errors.As(hostErr, &refusal) {
 			return fabric.NewReport(), hostErr

@@ -80,9 +80,9 @@ func (e *ScrubbedError) Error() string { return e.text }
 
 func (e *ScrubbedError) Unwrap() error { return e.err }
 
-// redactedCause is what the log may say about err: its scrubbed text, or, for
-// a failure from before any configuration was loaded and so with no secret
-// list to scrub against, only its type.
+// redactedCause is what the log may say about err: the text the daemon
+// scrubbed, or, for an error that never passed through the daemon's scrub,
+// only its type.
 func redactedCause(err error) string {
 	if err == nil {
 		return ""
