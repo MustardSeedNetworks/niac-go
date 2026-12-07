@@ -145,6 +145,9 @@ const maxCertBytes = 1 << 20
 type daemonCert struct {
 	path string
 	pem  []byte
+	// private is true when the certificate was found in the service's own
+	// directory under niac's trust rules, not named with --cert.
+	private bool
 }
 
 // findDaemonCert is the one place the local daemon's certificate is looked

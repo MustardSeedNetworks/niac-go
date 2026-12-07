@@ -13,6 +13,13 @@ if [ "$(id -u)" -ne 0 ]; then
     exit 1
 fi
 
+# Remove the trust install-ca (or the installer) gave NiAC's certificate,
+# while the certificate and its trust record are still on disk.
+if [ -x "${INSTALL_DIR}/niac" ] && [ -f "${INSTALL_DIR}/certs/trusted-root.crt" ]; then
+    "${INSTALL_DIR}/niac" install-ca --uninstall ||
+        echo "NiAC's certificate is still trusted; remove it in Keychain Access (System keychain)."
+fi
+
 # Unload the service
 if [ -f "${PLIST_DST}" ]; then
     echo "Unloading service..."

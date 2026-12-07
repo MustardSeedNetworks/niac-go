@@ -16,6 +16,7 @@ package main
 // command runs from.
 
 import (
+	"bytes"
 	"context"
 	"crypto/x509"
 	"errors"
@@ -70,6 +71,7 @@ func installCACert(certFlag string) (daemonCert, error) {
 		if err != nil {
 			return daemonCert{}, locateFailure(err)
 		}
+		cert.private = true
 
 		return cert, nil
 	}
@@ -306,27 +308,136 @@ func runInstallCA(cmd *cobra.Command, store trustStoreOps) error {
 
 	ctx, cancel := context.WithTimeout(context.Background(), installCATimeoutSeconds*time.Second)
 	defer cancel()
+	trusted := trustedRecord(cert)
 	if flags.uninstall {
-		res, uninstallErr := store.uninstall(ctx, trustStoreName, staged)
-		if uninstallErr != nil {
-			return storeFailure("removing the certificate from the trust store failed", uninstallErr)
-		}
-		writeOutf(out, "Removed %s from the trust store\n", cert.path)
-		describeCert(out, parsed, res)
-		return nil
+		return uninstallCA(ctx, out, store, cert, staged, parsed, trusted)
 	}
 
 	if err = checkTrustable(cert.path, parsed, time.Now()); err != nil {
 		return err
 	}
+	// A root trusted before the daemon replaced its pair is still in the
+	// store; remove it first, or it stays trusted after the new one goes in.
+	if previous, ok := trusted.read(); ok && !bytes.Equal(previous, cert.pem) {
+		if err = removeTrusted(ctx, out, store, previous, "the previously trusted certificate"); err != nil {
+			return err
+		}
+	}
 	res, err := store.install(ctx, trustStoreName, staged)
 	if err != nil {
 		return storeFailure("trusting the certificate failed", err)
+	}
+	if err = trusted.write(cert.pem); err != nil {
+		return storeFailure("recording the trusted certificate failed", err)
 	}
 	writeOutf(out, "Trusted %s\n", cert.path)
 	describeCert(out, parsed, res)
 	writeOutf(out, "\nVerify the running service serves this certificate (the fingerprints must match):\n")
 	writeOutf(out, "  curl -sk https://localhost:%d/__version | jq -r .tlsFingerprint\n", daemonTLSPort)
+	return nil
+}
+
+// trustedRecordName is the copy of the certificate install-ca last trusted,
+// kept beside the certificate. Uninstall removes what was trusted, not what is
+// served now: the daemon replaces its pair on expiry, or to replace a CA from
+// before name constraints, and the old root would otherwise stay trusted.
+const trustedRecordName = "trusted-root.crt"
+
+// trustRecord is the record for one certificate. It is kept only for a
+// certificate found in the service's own directory, which findDaemonCert
+// accepted as private: root never writes a name an unprivileged user could have
+// created first. A certificate named with --cert has no record.
+type trustRecord struct{ dir string }
+
+func trustedRecord(cert daemonCert) trustRecord {
+	if !cert.private {
+		return trustRecord{}
+	}
+	return trustRecord{dir: filepath.Dir(cert.path)}
+}
+
+func (r trustRecord) read() ([]byte, bool) {
+	if r.dir == "" {
+		return nil, false
+	}
+	root, err := os.OpenRoot(r.dir)
+	if err != nil {
+		return nil, false
+	}
+	defer root.Close()
+	pem, err := root.ReadFile(trustedRecordName)
+	return pem, err == nil && len(pem) > 0
+}
+
+func (r trustRecord) write(pem []byte) error {
+	if r.dir == "" {
+		return nil
+	}
+	root, err := os.OpenRoot(r.dir)
+	if err != nil {
+		return err
+	}
+	defer root.Close()
+	return root.WriteFile(trustedRecordName, pem, 0o600)
+}
+
+func (r trustRecord) remove() error {
+	if r.dir == "" {
+		return nil
+	}
+	root, err := os.OpenRoot(r.dir)
+	if err != nil {
+		return err
+	}
+	defer root.Close()
+	if err = root.Remove(trustedRecordName); errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	return err
+}
+
+// removeTrusted removes the certificate with these bytes from the store.
+func removeTrusted(ctx context.Context, out io.Writer, store trustStoreOps, pem []byte, label string) error {
+	staged, cleanup, err := stageCert(pem)
+	if err != nil {
+		return err
+	}
+	defer cleanup()
+	parsed, err := truststore.ValidateCertFile(staged)
+	if err != nil {
+		return storeFailure("reading "+label+" failed", err)
+	}
+	res, err := store.uninstall(ctx, trustStoreName, staged)
+	if err != nil {
+		return storeFailure("removing "+label+" from the trust store failed", err)
+	}
+	writeOutf(out, "Removed %s from the trust store\n", label)
+	describeCert(out, parsed, res)
+	return nil
+}
+
+// uninstallCA removes the certificate install-ca trusted, when it recorded
+// one, and the certificate served now. With no record (a root trusted by an
+// older niac, or one named with --cert) only the current certificate is
+// removed.
+func uninstallCA(
+	ctx context.Context, out io.Writer, store trustStoreOps,
+	cert daemonCert, staged string, parsed *x509.Certificate, trusted trustRecord,
+) error {
+	if previous, ok := trusted.read(); ok && !bytes.Equal(previous, cert.pem) {
+		if err := removeTrusted(ctx, out, store, previous, "the previously trusted certificate"); err != nil {
+			return err
+		}
+	}
+	res, err := store.uninstall(ctx, trustStoreName, staged)
+	if err != nil {
+		return storeFailure("removing the certificate from the trust store failed", err)
+	}
+	if err = trusted.remove(); err != nil {
+		return storeFailure("removing the trust record failed", err)
+	}
+	writeOutf(out, "Removed %s from the trust store\n", cert.path)
+	describeCert(out, parsed, res)
 	return nil
 }
 

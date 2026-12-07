@@ -17,6 +17,14 @@ case "${1:-}" in
     *) exit 0 ;;
 esac
 
+# Remove the system trust `sudo niac install-ca` added, while the certificate
+# and its trust record are still on disk. Only a recorded trust is removed, so
+# a host that never trusted the certificate is left alone.
+if [ -x /usr/bin/niac ] && [ -f /var/lib/niac/certs/trusted-root.crt ]; then
+    /usr/bin/niac install-ca --uninstall ||
+        echo "NIAC's certificate is still in the system trust store; remove /usr/local/share/ca-certificates/niac.crt (or the update-ca-trust anchor) by hand." >&2
+fi
+
 if command -v systemctl >/dev/null 2>&1; then
     if systemctl is-active --quiet niac.service 2>/dev/null; then
         systemctl stop niac.service || true

@@ -9,11 +9,13 @@ import (
 	"crypto/x509"
 	"crypto/x509/pkix"
 	"encoding/pem"
+	"errors"
 	"math/big"
 	"net"
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -447,5 +449,92 @@ func TestInstallCAAcceptsTheGeneratedCertificate(t *testing.T) {
 	}
 	if err = checkTrustable("generated", cert, time.Now()); err != nil {
 		t.Fatalf("install-ca refuses the daemon's own certificate: %v", err)
+	}
+}
+
+// install-ca removes what it trusted, not only what is served now. The daemon
+// replaces its pair (expiry, or a CA from before name constraints), and the
+// old root must not stay trusted after a re-trust or an uninstall.
+func TestInstallCARemovesWhatItTrusted(t *testing.T) {
+	cert, _ := writeFixtureCertWith(t, constrained)
+	dir := filepath.Dir(cert)
+	t.Setenv("NIAC_CERT_DIR", dir)
+	first, err := os.ReadFile(cert)
+	if err != nil {
+		t.Fatal(err)
+	}
+	record := filepath.Join(dir, trustedRecordName)
+
+	calls := func(store trustStoreOps, args ...string) []string {
+		t.Helper()
+		var got []string
+		wrap := func(kind string, f func(context.Context, string, string) (truststore.Result, error)) func(context.Context, string, string) (truststore.Result, error) {
+			return func(ctx context.Context, name, path string) (truststore.Result, error) {
+				pem, readErr := os.ReadFile(path)
+				if readErr != nil {
+					t.Fatal(readErr)
+				}
+				got = append(got, kind+":"+string(pem))
+				return f(ctx, name, path)
+			}
+		}
+		if _, runErr := runInstallCAArgs(t, trustStoreOps{
+			install: wrap("install", store.install), uninstall: wrap("uninstall", store.uninstall),
+		}, args...); runErr != nil {
+			t.Fatal(runErr)
+		}
+		return got
+	}
+	store, _ := stubTrustStore(t)
+
+	if got := calls(store); !slices.Equal(got, []string{"install:" + string(first)}) {
+		t.Fatalf("first trust = %q", got)
+	}
+	if kept, _ := os.ReadFile(record); !bytes.Equal(kept, first) {
+		t.Fatal("the trusted certificate was not recorded")
+	}
+
+	// The daemon replaces its pair.
+	replacement, _ := writeFixtureCertWith(t, constrained)
+	second, err := os.ReadFile(replacement)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = os.WriteFile(cert, second, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if got := calls(store); !slices.Equal(got, []string{"uninstall:" + string(first), "install:" + string(second)}) {
+		t.Fatalf("re-trust after a replaced pair = %q, want the old root removed first", got)
+	}
+
+	// Replaced again, then uninstalled: both the recorded and the served
+	// certificate go, and so does the record.
+	third, _ := writeFixtureCertWith(t, constrained)
+	thirdPEM, err := os.ReadFile(third)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = os.WriteFile(cert, thirdPEM, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if got := calls(store, "--uninstall"); !slices.Equal(got, []string{"uninstall:" + string(second), "uninstall:" + string(thirdPEM)}) {
+		t.Fatalf("uninstall = %q, want the trusted root then the served one", got)
+	}
+	if _, statErr := os.Stat(record); !errors.Is(statErr, os.ErrNotExist) {
+		t.Fatalf("the record survived uninstall: %v", statErr)
+	}
+}
+
+// A certificate named with --cert may sit in a directory anyone can write, so
+// root records nothing beside it.
+func TestInstallCARecordsNothingBesideAnExplicitCert(t *testing.T) {
+	cert, _ := writeFixtureCertWith(t, constrained)
+	store, _ := stubTrustStore(t)
+
+	if _, err := runInstallCAArgs(t, store, "--cert", cert); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(filepath.Dir(cert), trustedRecordName)); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("a record was written beside an explicit --cert: %v", err)
 	}
 }
