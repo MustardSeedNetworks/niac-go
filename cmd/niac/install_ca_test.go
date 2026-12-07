@@ -517,7 +517,13 @@ func TestInstallCARemovesWhatItTrusted(t *testing.T) {
 	if err = os.WriteFile(cert, thirdPEM, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if got := calls(store, "--uninstall"); !slices.Equal(got, []string{"uninstall:" + string(second), "uninstall:" + string(thirdPEM)}) {
+	if got := calls(
+		store,
+		"--uninstall",
+	); !slices.Equal(
+		got,
+		[]string{"uninstall:" + string(second), "uninstall:" + string(thirdPEM)},
+	) {
 		t.Fatalf("uninstall = %q, want the trusted root then the served one", got)
 	}
 	if _, statErr := os.Stat(record); !errors.Is(statErr, os.ErrNotExist) {

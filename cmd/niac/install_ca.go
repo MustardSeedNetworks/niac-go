@@ -341,7 +341,10 @@ func runInstallCA(cmd *cobra.Command, store trustStoreOps) error {
 // kept beside the certificate. Uninstall removes what was trusted, not what is
 // served now: the daemon replaces its pair on expiry, or to replace a CA from
 // before name constraints, and the old root would otherwise stay trusted.
-const trustedRecordName = "trusted-root.crt"
+const (
+	trustedRecordName = "trusted-root.crt"
+	trustedRecordMode = 0o600
+)
 
 // trustRecord is the record for one certificate. It is kept only for a
 // certificate found in the service's own directory, which findDaemonCert
@@ -378,7 +381,7 @@ func (r trustRecord) write(pem []byte) error {
 		return err
 	}
 	defer root.Close()
-	return root.WriteFile(trustedRecordName, pem, 0o600)
+	return root.WriteFile(trustedRecordName, pem, trustedRecordMode)
 }
 
 func (r trustRecord) remove() error {
