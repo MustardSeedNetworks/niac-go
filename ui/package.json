@@ -1,6 +1,6 @@
 {
   "name": "niac-ui",
-  "version": "0.134.11",
+  "version": "0.134.12",
   "private": true,
   "type": "module",
   "engines": {

@@ -5,6 +5,13 @@ All notable changes to NIAC will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.134.12](https://github.com/MustardSeedNetworks/niac-go/compare/v0.134.11...v0.134.12) (2026-12-07)
+
+
+### Bug Fixes
+
+* **install-ca:** one cert Locator for daemon and CLI; foundation truststore; installers offer trust ([#3223](https://github.com/MustardSeedNetworks/niac-go/issues/3223)) ([e709b7f](https://github.com/MustardSeedNetworks/niac-go/commit/e709b7f62c73ad38660ddce610f09345a263f8ae))
+
 ## [0.134.11](https://github.com/MustardSeedNetworks/niac-go/compare/v0.134.10...v0.134.11) (2026-12-07)
 
 
