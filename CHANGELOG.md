@@ -5,6 +5,18 @@ All notable changes to NIAC will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.134.10](https://github.com/MustardSeedNetworks/niac-go/compare/v0.134.9...v0.134.10) (2026-12-07)
+
+
+### Bug Fixes
+
+* **daemon:** log scrubbed stop and forget causes; restore no-link sessions at startup ([#3225](https://github.com/MustardSeedNetworks/niac-go/issues/3225)) ([e511130](https://github.com/MustardSeedNetworks/niac-go/commit/e511130195063019e64673aa2a4c0435b6533f11))
+
+
+### Documentation
+
+* **roadmap:** reconcile ROADMAP and PLATFORM_MATRIX with the v1 plan ([#3249](https://github.com/MustardSeedNetworks/niac-go/issues/3249)) ([40fd10d](https://github.com/MustardSeedNetworks/niac-go/commit/40fd10df9543cd74aa99737806f60c8d9b490bf1)), closes [#3248](https://github.com/MustardSeedNetworks/niac-go/issues/3248)
+
 ## [0.134.9](https://github.com/MustardSeedNetworks/niac-go/compare/v0.134.8...v0.134.9) (2026-12-05)
 
 
