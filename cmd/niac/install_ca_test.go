@@ -560,8 +560,9 @@ func TestInstallCARemovesWhatItTrusted(t *testing.T) {
 		t.Fatalf("re-trust after a replaced pair = %q, want the old root removed first", got)
 	}
 
-	// Replaced again, then uninstalled: both the recorded and the served
-	// certificate go, and so does the record.
+	// Replaced again, then uninstalled: the recorded root goes, and so does
+	// the record. The certificate served now was never trusted, and the
+	// platform tools fail on a certificate they do not hold.
 	third, _ := writeGeneratedCert(t)
 	thirdPEM, err := os.ReadFile(third)
 	if err != nil {
@@ -575,9 +576,9 @@ func TestInstallCARemovesWhatItTrusted(t *testing.T) {
 		"--uninstall",
 	); !slices.Equal(
 		got,
-		[]string{"uninstall:" + string(second), "uninstall:" + string(thirdPEM)},
+		[]string{"uninstall:" + string(second)},
 	) {
-		t.Fatalf("uninstall = %q, want the trusted root then the served one", got)
+		t.Fatalf("uninstall = %q, want only the trusted root (the served one was never trusted)", got)
 	}
 	if _, statErr := os.Stat(record); !errors.Is(statErr, os.ErrNotExist) {
 		t.Fatalf("the record survived uninstall: %v", statErr)
@@ -653,7 +654,7 @@ func TestInstallCAUninstallWithoutARecordSweeps(t *testing.T) {
 	if _, err := runInstallCAArgs(t, store, "--uninstall"); err != nil {
 		t.Fatal(err)
 	}
-	if len(*calls) == 0 || (*calls)[0] != "sweep:niac/NIAC Self-Signed/keep=" {
-		t.Fatalf("calls = %q, want the no-record sweep keeping nothing first", *calls)
+	if !slices.Equal(*calls, []string{"sweep:niac/NIAC Self-Signed/keep="}) {
+		t.Fatalf("calls = %q, want only the no-record sweep, keeping nothing", *calls)
 	}
 }
