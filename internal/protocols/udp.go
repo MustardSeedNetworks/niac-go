@@ -149,12 +149,7 @@ func (h *UDPHandler) HandlePacket(pkt *Packet, ipLayer *layers.IPv4, devices []*
 	case UDPPortSNMP:
 		h.handleSNMP(pkt, ipLayer, udp, devices)
 	case UDPPortSNMPTrap:
-		// The only thing NIAC expects on 162 is the acknowledgement of an
-		// inform it sent. Without somewhere to notice that reply, an inform is
-		// a trap that retries blindly.
-		if source, valid := netip.AddrFromSlice(ipLayer.SrcIP); valid {
-			h.handleInformResponse(udp.Payload, netip.AddrPortFrom(source.Unmap(), uint16(udp.SrcPort)))
-		}
+		h.handleTrapPort(ipLayer, udp)
 	case MDNSPort:
 		// Multicast DNS (Bonjour/Avahi)
 		h.stack.mdnsHandler.HandleQuery(pkt, ipLayer, udp, devices, packet)
@@ -168,8 +163,21 @@ func (h *UDPHandler) HandlePacket(pkt *Packet, ipLayer *layers.IPv4, devices []*
 		if !h.handleIdentityProbe(pkt, ipLayer, udp, devices) {
 			h.handleUnservedPort(pkt, ipLayer, udp, devices)
 		}
+	case layers.UDPPortEtherCAT, layers.UDPPortProfinetIO:
+		// NIAC simulates no EtherCAT or PROFINET IO device, so these are
+		// unserved like any other port no service claimed.
+		h.handleUnservedPort(pkt, ipLayer, udp, devices)
 	default:
 		h.handleUnservedPort(pkt, ipLayer, udp, devices)
+	}
+}
+
+// handleTrapPort handles a datagram on 162. The only thing NIAC expects there
+// is the acknowledgement of an inform it sent. Without somewhere to notice that
+// reply, an inform is a trap that retries blindly.
+func (h *UDPHandler) handleTrapPort(ipLayer *layers.IPv4, udp *layers.UDP) {
+	if source, valid := netip.AddrFromSlice(ipLayer.SrcIP); valid {
+		h.handleInformResponse(udp.Payload, netip.AddrPortFrom(source.Unmap(), uint16(udp.SrcPort)))
 	}
 }
 
@@ -186,6 +194,10 @@ func (h *UDPHandler) handleIdentityProbe(
 		return h.handleSIP(pkt, ipLayer, udp, devices)
 	case PortEtherNetIP:
 		return h.handleEtherNetIP(pkt, ipLayer, udp, devices)
+	case layers.UDPPortEtherCAT, layers.UDPPortProfinetIO:
+		// No EtherCAT or PROFINET IO device is simulated; probe it like any
+		// other port.
+		fallthrough
 	default:
 		return h.handleONVIF(pkt, ipLayer, udp, devices)
 	}
@@ -646,6 +658,10 @@ func (h *UDPHandler) HandlePacketV6(pkt *Packet, packet gopacket.Packet, ipv6 *l
 	case NetBIOSDatagramServicePort:
 		// NetBIOS Datagram Service over IPv6
 		h.stack.netbiosHandler.HandleDatagramService(pkt, packet, udp, devices)
+	case layers.UDPPortEtherCAT, layers.UDPPortProfinetIO:
+		// No EtherCAT or PROFINET IO device is simulated: unhandled like any
+		// other port.
+		fallthrough
 	default:
 		if debugLevel >= DebugLevelVerbose {
 			logging.Debugf("UDP/IPv6 packet to unhandled port %d sn=%d", udp.DstPort, pkt.SerialNumber)
