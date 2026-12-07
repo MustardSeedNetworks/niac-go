@@ -556,13 +556,15 @@ func TestInstallCARemovesWhatItTrusted(t *testing.T) {
 	if err = os.WriteFile(cert, second, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if got := calls(store); !slices.Equal(got, []string{"uninstall:" + string(first), "install:" + string(second)}) {
-		t.Fatalf("re-trust after a replaced pair = %q, want the old root removed first", got)
+	secondFP := fingerprintOf(t, cert)
+	if got := calls(store); !slices.Equal(got, []string{"sweep:keep=" + secondFP, "install:" + string(second)}) {
+		t.Fatalf("re-trust after a replaced pair = %q, want every other niac root swept first", got)
 	}
 
-	// Replaced again, then uninstalled: the recorded root goes, and so does
-	// the record. The certificate served now was never trusted, and the
-	// platform tools fail on a certificate they do not hold.
+	// Replaced again, then uninstalled: every niac root the store holds goes
+	// (the recorded one and any an older install-ca trusted), then the
+	// record. The certificate served now is not removed by name: it was never
+	// trusted, and the platform tools fail on a certificate they do not hold.
 	third, _ := writeGeneratedCert(t)
 	thirdPEM, err := os.ReadFile(third)
 	if err != nil {
@@ -576,9 +578,9 @@ func TestInstallCARemovesWhatItTrusted(t *testing.T) {
 		"--uninstall",
 	); !slices.Equal(
 		got,
-		[]string{"uninstall:" + string(second)},
+		[]string{"sweep:keep="},
 	) {
-		t.Fatalf("uninstall = %q, want only the trusted root (the served one was never trusted)", got)
+		t.Fatalf("uninstall = %q, want a sweep of every niac root the store holds, keeping none", got)
 	}
 	if _, statErr := os.Stat(record); !errors.Is(statErr, os.ErrNotExist) {
 		t.Fatalf("the record survived uninstall: %v", statErr)
@@ -656,5 +658,30 @@ func TestInstallCAUninstallWithoutARecordSweeps(t *testing.T) {
 	}
 	if !slices.Equal(*calls, []string{"sweep:niac/NIAC Self-Signed/keep="}) {
 		t.Fatalf("calls = %q, want only the no-record sweep, keeping nothing", *calls)
+	}
+}
+
+// A record is deleted only once every niac root is gone: when the sweep
+// fails, the record stays so a later uninstall can finish the job.
+func TestInstallCAKeepsTheRecordWhenTheSweepFails(t *testing.T) {
+	cert, _ := writeGeneratedCert(t)
+	t.Setenv("NIAC_CERT_DIR", filepath.Dir(cert))
+	store, _ := stubTrustStore(t)
+	if _, err := runInstallCAArgs(t, store); err != nil {
+		t.Fatal(err)
+	}
+	record := filepath.Join(store.recordDir, "trusted-root.crt")
+	if _, err := os.Stat(record); err != nil {
+		t.Fatalf("no record after install: %v", err)
+	}
+	store.removeUnrecorded = func(context.Context, io.Writer, string, string, *x509.Certificate) (int, error) {
+		return 1, errors.New("security: SecItemDelete failed")
+	}
+
+	_, err := runInstallCAArgs(t, store, "--uninstall")
+
+	assertErrorParts(t, err, []string{"removing trusted niac certificates failed"})
+	if _, statErr := os.Stat(record); statErr != nil {
+		t.Fatalf("the record was deleted although a niac root may still be trusted: %v", statErr)
 	}
 }
