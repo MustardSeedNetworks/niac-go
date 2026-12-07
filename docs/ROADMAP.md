@@ -47,6 +47,10 @@ The final v1.0 release remains gated by every exit criterion below.
 - [ ] The wire suite runs nightly against the merged tree and is green three
       consecutive times.
 
+The nightly wire suite runs from a systemd timer on `dev-srv-ubuntu`, not from
+a repository workflow, so no run output is recorded in this repository. The
+box stays open until three consecutive nightly results are quoted here.
+
 ### Faults
 
 Implementation checkpoint (2026-09-10): resource telemetry is merged in
@@ -124,11 +128,21 @@ preflight that starts nothing), and the full start/checkpoint/mutate/reset/stop
 sequence passes on the wire, asserting the reset on an SNMP value rather than
 on the API's own account of itself.
 
+Consumer verification (2026-10-08): seed's collectors, topology and alert
+consumers read zero findings on all six packs against the v0.107.1 release
+(recorded in the program execution ledger, milestone 5, PR #2485 `fea44a6b`).
+Seed's scheduled `NIAC Packs` workflow then ran green on three consecutive days:
+`37460860105` (2026-10-06), `37616964337` (2026-10-07) and `37774583320`
+(2026-10-08), read with `gh run list -R MustardSeedNetworks/seed -w
+niac-packs.yml --event schedule`. The scheduled run on 2026-10-05
+(`37309188707`) failed on a harness bug (#2505) and does not count toward the
+three. Every scheduled run from 2026-10-06 through 2026-10-16 is green.
+
 - [x] A network analyzer discovers all six scenario packs with zero findings,
       recorded with per-pack analysis identifiers.
 - [x] An authenticated harness drives start, reset, mutate, checkpoint and
       stop over the API against a release-built binary.
-- [ ] A second product's collectors, topology and alert consumers run against
+- [x] A second product's collectors, topology and alert consumers run against
       all six packs with zero findings, orchestrated from CI on three
       consecutive green scheduled runs.
 
