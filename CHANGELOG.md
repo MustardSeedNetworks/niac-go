@@ -5,6 +5,15 @@ All notable changes to NIAC will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.134.11](https://github.com/MustardSeedNetworks/niac-go/compare/v0.134.10...v0.134.11) (2026-12-07)
+
+
+### Bug Fixes
+
+* **auth:** the refused sign-in states the lockout rule; a lockout reads exactly like a wrong password ([#3255](https://github.com/MustardSeedNetworks/niac-go/issues/3255)) ([e27cf0f](https://github.com/MustardSeedNetworks/niac-go/commit/e27cf0f8413e4dc2ae4230d6e5023106fa16321a))
+* **ci:** run the merge-queue ejection guard on merge_group ([#3253](https://github.com/MustardSeedNetworks/niac-go/issues/3253)) ([f9df968](https://github.com/MustardSeedNetworks/niac-go/commit/f9df968dbd3ab92ae097f1d4eb87b261ea3b60ab)), closes [#3251](https://github.com/MustardSeedNetworks/niac-go/issues/3251)
+* **deps:** update frontend toolchain ([#3080](https://github.com/MustardSeedNetworks/niac-go/issues/3080)) ([b1ad0b4](https://github.com/MustardSeedNetworks/niac-go/commit/b1ad0b42616217b8b0e964abad820dd57434d436))
+
 ## [0.134.10](https://github.com/MustardSeedNetworks/niac-go/compare/v0.134.9...v0.134.10) (2026-12-07)
 
 
