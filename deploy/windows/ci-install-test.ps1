@@ -59,6 +59,25 @@ function Reset-DataDir {
     Remove-Item -LiteralPath $DataDir -Recurse -Force
 }
 
+# The installer trusts the service's certificate by default and says what it
+# trusted.
+function Assert-CertificateTrusted {
+    param([string]$Output)
+    # Output is compared with all whitespace removed (console wrapping splits
+    # lines anywhere), so the fragments are too.
+    $flat = $Output -replace '\s', ''
+    foreach ($fragment in @("Trusted", "SHA-256:", "Trust store:")) {
+        if (-not $flat.Contains(($fragment -replace '\s', ''))) { throw "the installer output does not report the trusted certificate ($fragment)" }
+    }
+    $trusted = @(Get-ChildItem Cert:\LocalMachine\Root | Where-Object { $_.Subject -eq "CN=NIAC Self-Signed" })
+    if ($trusted.Count -ne 1) { throw "LocalMachine\Root holds $($trusted.Count) NIAC certificates, want 1" }
+    Write-Host "ok: the installer trusted $($trusted[0].Thumbprint) in LocalMachine\Root"
+}
+
+function Remove-TrustedCertificate {
+    Get-ChildItem Cert:\LocalMachine\Root | Where-Object { $_.Subject -eq "CN=NIAC Self-Signed" } | Remove-Item
+}
+
 function Assert-InstallRefuses {
     param([string]$Case, [string[]]$Expect)
     $result = Invoke-Installer
@@ -221,6 +240,7 @@ try {
     Write-Host $first.Output
     if ($first.ExitCode -ne 0) { throw "install.ps1 exited $($first.ExitCode)" }
     Assert-Installed
+    Assert-CertificateTrusted -Output $first.Output
     Write-Host "::endgroup::"
 
     Write-Host "::group::reinstall over an existing install"
@@ -259,8 +279,13 @@ try {
     }
     Write-Host "ok: a token file Users can write is refused; nothing answers on $address"
     Write-Host "::endgroup::"
+} catch {
+    # The cleanup below can fail too; report the first failure before it runs.
+    Write-Host "::error::$($_.Exception.Message)"
+    throw
 } finally {
     Clear-OffLoopbackSetup
+    Remove-TrustedCertificate
     Write-Host "::group::uninstall"
     $ErrorActionPreference = "Continue"
     if (Test-Path -LiteralPath $InstalledBinary) {
@@ -272,5 +297,8 @@ try {
     if ($null -ne (Get-Service -Name $ServiceName -ErrorAction SilentlyContinue)) {
         throw "the $ServiceName service is still registered after uninstall"
     }
+    # "Service stopped" is reported before the process has exited; until it
+    # has, its open certificate and key cannot be deleted.
+    Get-Process -Name niac -ErrorAction SilentlyContinue | Wait-Process -Timeout 30 -ErrorAction SilentlyContinue
     Reset-DataDir
 }

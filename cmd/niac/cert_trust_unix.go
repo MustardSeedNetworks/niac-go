@@ -209,3 +209,11 @@ func (t certTrust) trusts(uid int, path string) bool {
 func withinDir(path, dir string) bool {
 	return path == dir || strings.HasPrefix(path, dir+string(filepath.Separator))
 }
+
+// vouchesFor reports whether certTrust may overrule securedir's refusal of
+// path: securedir does not know the packaged service account, so a file in
+// that account's directory, on a host where the account exists, is judged by
+// certTrust alone.
+func (t certTrust) vouchesFor(path string) bool {
+	return t.hasService && withinDir(path, t.serviceRoot)
+}

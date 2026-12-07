@@ -1,8 +1,9 @@
 package main
 
-// install_ca.go wires the `niac install-ca` cobra subcommand. The actual
-// trust-store mutation lives in internal/truststore (lifted from seed at
-// the time of writing — keep in sync there).
+// install_ca.go wires the `niac install-ca` cobra subcommand. The trust-store
+// mutation is foundation's pkg/truststore; niac keeps the part foundation
+// does not yet provide: finding the certificate under niac's own trust rules
+// (findDaemonCert) and handing the store exactly the bytes those rules read.
 //
 // Usage:
 //
@@ -11,23 +12,28 @@ package main
 //	     niac install-ca --print-fingerprint
 //
 // Without --cert the certificate is the one findDaemonCert locates, the same
-// one the CLI client pins, so a freshly started packaged or per-user daemon
-// needs no explicit --cert flag.
+// one the CLI client pins and the daemon serves, whatever directory the
+// command runs from.
 
 import (
+	"bytes"
 	"context"
-	"crypto/sha256"
+	"crypto/x509"
 	"errors"
 	"fmt"
 	"io"
 	"os"
 	"path/filepath"
+	"runtime"
+	"strings"
 	"time"
 
+	"github.com/MustardSeedNetworks/foundation/pkg/httpserver"
+	"github.com/MustardSeedNetworks/foundation/pkg/truststore"
 	"github.com/spf13/cobra"
 
+	"github.com/MustardSeedNetworks/niac-go/internal/api"
 	"github.com/MustardSeedNetworks/niac-go/internal/pathconfine"
-	"github.com/MustardSeedNetworks/niac-go/internal/truststore"
 )
 
 const (
@@ -39,7 +45,30 @@ const (
 	// installCATimeoutSeconds is the timeout for individual platform
 	// utility invocations (`security`, `update-ca-certificates`, etc.).
 	installCATimeoutSeconds = 30
+
+	// trustStoreName names niac's anchor in the Linux trust store.
+	trustStoreName = "niac"
 )
+
+// trustStoreOps is the part of install-ca that changes the host. Tests pass
+// their own: the real one modifies the machine's root store.
+type trustStoreOps struct {
+	install   func(ctx context.Context, name, certPath string) (truststore.Result, error)
+	uninstall func(ctx context.Context, name, certPath string) (truststore.Result, error)
+	// removeUnrecorded untrusts every niac certificate an install-ca from
+	// before records existed may have trusted, except keep.
+	removeUnrecorded func(ctx context.Context, w io.Writer, product, commonName string, keep *x509.Certificate) (int, error)
+	// recordDir is where install-ca records what it trusted.
+	recordDir string
+}
+
+func hostTrustStore() trustStoreOps {
+	return trustStoreOps{
+		install: truststore.Install, uninstall: truststore.Uninstall,
+		removeUnrecorded: truststore.RemoveUnrecorded,
+		recordDir:        truststore.RecordDir(api.ServiceDirNames()),
+	}
+}
 
 // installCACert is the certificate install-ca acts on, read once. Without
 // --cert it is the local daemon's, found by the same search the CLI client
@@ -51,9 +80,9 @@ func installCACert(certFlag string) (daemonCert, error) {
 	if certFlag == "" {
 		cert, err := findDaemonCert()
 		if err != nil {
-			return daemonCert{}, fmt.Errorf("%w; pass --cert <path to the daemon's certs/server.crt>, "+
-				"or run as root or the daemon's account so its certificate can be read", err)
+			return daemonCert{}, locateFailure(err)
 		}
+		cert.private = true
 
 		return cert, nil
 	}
@@ -75,6 +104,28 @@ func installCACert(certFlag string) (daemonCert, error) {
 	}
 
 	return daemonCert{path: abs, pem: pem}, nil
+}
+
+// locateFailure turns a failed search into what happened, why and the next
+// step.
+func locateFailure(err error) error {
+	if errors.Is(err, errNoDaemonCert) {
+		return &truststore.Error{
+			What: err.Error(),
+			Why:  "the niac service has not generated a certificate there (the working directory is never searched)",
+			Next: "start the niac service once so it generates its certificate, or pass --cert with the path to " +
+				"its server.crt (sudo drops environment variables, so a NIAC_CERT_DIR exported in your shell is not seen)",
+			Err: err,
+		}
+	}
+	return &truststore.Error{
+		What: err.Error(),
+		Why: "install-ca makes this file a trusted root, so it must sit where only root or the niac service " +
+			"could have written it",
+		Next: "run as root (sudo niac install-ca), fix the ownership or permissions named above, " +
+			"or inspect the file yourself and pass it with --cert",
+		Err: err,
+	}
 }
 
 // stageCert writes the certificate's bytes to a file in a new private
@@ -105,6 +156,10 @@ type installCAFlags struct {
 }
 
 func addInstallCACommand(root *cobra.Command) {
+	root.AddCommand(newInstallCACommand(hostTrustStore()))
+}
+
+func newInstallCACommand(store trustStoreOps) *cobra.Command {
 	installCACmd := &cobra.Command{
 		Use:   installCACommandName,
 		Short: "Install NIAC's self-signed root certificate into the OS trust store",
@@ -112,17 +167,23 @@ func addInstallCACommand(root *cobra.Command) {
 system's trust store so browsers stop showing the "not secure" warning when
 visiting the NIAC UI over HTTPS.
 
-The cert NIAC generates on first launch (certs/server.crt) is a single-
-tier self-signed root: it is both the leaf served on the TLS handshake and
-its own issuer. Installing it as a trusted root tells the OS to accept it
-for SSL.
+The certificate NIAC generates on first launch (certs/server.crt in the
+service's directory) is a self-signed root: it is both the leaf served on the
+TLS handshake and its own issuer. Its name constraints limit it to its own
+host names and the loopback addresses, so trusting it cannot vouch for any
+other site; install-ca refuses a CA certificate without them.
 
-Without --cert, install-ca uses the local daemon's certificate from where a
-packaged or per-user daemon keeps it, and only from a directory that root,
-this user or the packaged service account owns and nobody else can write.
-It never looks in the current directory; name any other certificate with
---cert. Run niac daemon at least once before install-ca so the certificate
-file exists.
+Without --cert, install-ca uses the certificate the local service uses, found
+the same way the daemon finds it: NIAC_CERT_DIR, else the installed service's
+directory (/var/lib/niac/certs on Linux, /usr/local/niac/certs on macOS,
+%ProgramData%\NiAC\certs on Windows). It accepts it only from a directory that
+root, this user or the packaged service account owns and nobody else can
+write. It never looks in the current directory; name any other certificate
+with --cert. If nothing is found, start the niac service once so it generates
+its certificate.
+
+It prints what it trusted: the path, subject, SANs, SHA-256 fingerprint and
+the trust store.
 
 Supported platforms:
   macOS    System Keychain (requires sudo)
@@ -131,7 +192,7 @@ Supported platforms:
 
 Verification:
   niac install-ca --print-fingerprint
-  curl -k https://localhost:8445/__version | jq -r .tlsFingerprint
+  curl -sk https://localhost:8445/__version | jq -r .tlsFingerprint
 The two values must match.`,
 		Example: `  # Install NIAC's self-signed root into the OS trust store
   sudo niac install-ca
@@ -143,8 +204,8 @@ The two values must match.`,
   sudo niac install-ca --uninstall
 
   # Install a non-default certificate file
-  sudo niac install-ca --cert /etc/niac/certs/server.crt`,
-		RunE: runInstallCA,
+  sudo niac install-ca --cert /var/lib/niac/certs/server.crt`,
+		RunE: func(cmd *cobra.Command, _ []string) error { return runInstallCA(cmd, store) },
 	}
 	installCACmd.Flags().String("cert", "",
 		"Path to the PEM-encoded certificate to install (default: the local daemon's certificate)")
@@ -152,7 +213,7 @@ The two values must match.`,
 		"Remove NIAC's certificate from the OS trust store")
 	installCACmd.Flags().Bool("print-fingerprint", false,
 		"Print the SHA-256 fingerprint of the certificate and exit without modifying the trust store")
-	root.AddCommand(installCACmd)
+	return installCACmd
 }
 
 // parseInstallCAFlags extracts the install-ca command flags.
@@ -197,33 +258,33 @@ func resolveCertPath(p string) (string, error) {
 	return abs, nil
 }
 
-// certFingerprint reads the cert at path and returns its SHA-256 fingerprint
-// formatted as 32 uppercase hex pairs separated by colons.
-func certFingerprint(path string) (string, error) {
-	cert, err := truststore.ValidateCertFile(path)
-	if err != nil {
-		return "", err
-	}
-	sum := sha256.Sum256(cert.Raw)
-	return formatColonHex(sum[:]), nil
-}
-
-// formatColonHex converts a byte slice into the standard browser-style
-// fingerprint format (uppercase hex pairs separated by colons).
-func formatColonHex(b []byte) string {
-	const hex = "0123456789ABCDEF"
-	out := make([]byte, 0, len(b)*3-1)
-	for i, x := range b {
-		if i > 0 {
-			out = append(out, ':')
+// checkTrustable refuses a certificate that trusting would not help or that
+// would trust too much: install-ca makes a root of nothing but exactly the
+// certificate the daemon generates for this host (foundation's
+// CheckTrustAnchor: its name, this host's names, loopback, and the
+// name-constrained CA shape), so its key cannot vouch for any other site.
+func checkTrustable(path string, cert *x509.Certificate, now time.Time) error {
+	if cert.NotAfter.Before(now) {
+		return &truststore.Error{
+			What: fmt.Sprintf("the certificate at %s expired on %s", path, cert.NotAfter.UTC().Format(time.DateOnly)),
+			Why:  "an expired root is refused by every browser, so trusting it would change nothing",
+			Next: fmt.Sprintf("delete %s and its key, restart the niac service so it generates a new pair, "+
+				"then run install-ca again", path),
 		}
-		out = append(out, hex[x>>4], hex[x&0x0f])
 	}
-	return string(out)
+	if err := httpserver.CheckTrustAnchor(cert, api.ServerCertOptions()); err != nil {
+		return &truststore.Error{
+			What: "refusing to trust " + path,
+			Why:  err.Error() + "; install-ca trusts only the certificate the niac service generates for this host",
+			Next: "restart the niac service so it generates (or replaces) its certificate, then run install-ca again",
+			Err:  err,
+		}
+	}
+	return nil
 }
 
 // runInstallCA is the cobra RunE callback for install-ca.
-func runInstallCA(cmd *cobra.Command, _ []string) error {
+func runInstallCA(cmd *cobra.Command, store trustStoreOps) error {
 	flags, err := parseInstallCAFlags(cmd)
 	if err != nil {
 		return err
@@ -238,79 +299,201 @@ func runInstallCA(cmd *cobra.Command, _ []string) error {
 		return err
 	}
 	defer cleanup()
-
-	fp, err := certFingerprint(staged)
+	parsed, err := truststore.ValidateCertFile(staged)
 	if err != nil {
-		return fmt.Errorf("%s: %w", cert.path, err)
+		return &truststore.Error{
+			What: fmt.Sprintf("cannot use %s as a certificate", cert.path),
+			Why:  err.Error(),
+			Next: "pass --cert with a file that holds exactly one PEM-encoded certificate (the server.crt niac generated)",
+			Err:  err,
+		}
 	}
 
+	out := cmd.OutOrStdout()
 	if flags.printFingerprint {
-		fmt.Fprintln(os.Stdout, fp)
+		_, err = fmt.Fprintln(out, truststore.Fingerprint(parsed))
+		return err
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), installCATimeoutSeconds*time.Second)
+	defer cancel()
+	trusted := trustedRecord(store.recordDir, cert)
+	if flags.uninstall {
+		return uninstallCA(ctx, out, store, cert, staged, parsed, trusted)
+	}
+
+	if err = checkTrustable(cert.path, parsed, time.Now()); err != nil {
+		return err
+	}
+	// A root trusted before the daemon replaced its pair is still in the
+	// store; remove it first, or it stays trusted after the new one goes in.
+	if err = trusted.untrustPrevious(ctx, out, store, cert.pem, parsed); err != nil {
+		return err
+	}
+	res, err := store.install(ctx, trustStoreName, staged)
+	if err != nil {
+		return storeFailure("trusting the certificate failed", err)
+	}
+	if err = trusted.record.Write(cert.pem); err != nil {
+		return storeFailure("recording the trusted certificate failed", err)
+	}
+	writeOutf(out, "Trusted %s\n", cert.path)
+	describeCert(out, parsed, res)
+	writeOutf(out, "\nVerify the running service serves this certificate (the fingerprints must match):\n")
+	writeOutf(out, "  curl -sk https://localhost:%d/__version | jq -r .tlsFingerprint\n", daemonTLSPort)
+	return nil
+}
+
+// trustRecord is install-ca's record of the certificate it trusted, kept by
+// foundation in a directory only root can write (never beside the
+// service-writable certificate). Uninstall removes what was trusted, not only
+// what is served now: the daemon replaces its pair on expiry, or to replace a
+// CA from before name constraints, and the old root would otherwise stay
+// trusted. Only the service's own certificate is recorded; one named with
+// --cert has no record.
+type trustRecord struct{ record truststore.Record }
+
+func trustedRecord(dir string, cert daemonCert) trustRecord {
+	if !cert.private {
+		return trustRecord{}
+	}
+	return trustRecord{record: truststore.Record{Dir: dir}}
+}
+
+// read returns the recorded certificate when it has the shape and subject of
+// the one niac generates. Anything else is reported and left alone rather
+// than removed from the store.
+func (r trustRecord) read(out io.Writer) ([]byte, bool) {
+	pem, _, found, err := r.record.Read(func(cert *x509.Certificate) error {
+		// The shape, not this host's names: a certificate generated under an
+		// earlier hostname is still niac's own to remove.
+		return httpserver.CheckSelfSignedShape(cert, api.ServerCertOptions().CommonName)
+	})
+	if err != nil {
+		writeOutf(out, "Ignoring the trust record in %s: %v\n", r.record.Dir, err)
+		return nil, false
+	}
+	return pem, found
+}
+
+// untrustPrevious removes what an earlier install-ca trusted, other than the
+// certificate with bytes current: the recorded root when there is a record,
+// and otherwise every niac certificate an install-ca from before records
+// existed may have trusted (one from before name constraints, too), except
+// keep. Only the service's own certificate has this history; one named with
+// --cert has none.
+func (r trustRecord) untrustPrevious(
+	ctx context.Context, out io.Writer, store trustStoreOps, current []byte, keep *x509.Certificate,
+) error {
+	if r.record.Dir == "" {
 		return nil
 	}
-
-	ctx, cancel := context.WithTimeout(
-		context.Background(), installCATimeoutSeconds*time.Second)
-	defer cancel()
-
-	if flags.uninstall {
-		return runUninstallCA(ctx, cert.path, staged, fp)
+	previous, found := r.read(out)
+	if found {
+		if bytes.Equal(previous, current) {
+			return nil
+		}
+		return removeTrusted(ctx, out, store, previous, "the previously trusted certificate")
 	}
-	return runInstallCAInstall(ctx, cert.path, staged, fp)
-}
-
-// runInstallCAInstall installs the staged copy of the certificate read from
-// source.
-func runInstallCAInstall(ctx context.Context, source, staged, fingerprint string) error {
-	fmt.Fprintf(os.Stdout, "Installing %s into the OS trust store...\n", source)
-	res, err := truststore.Install(ctx, staged)
-	if err != nil {
-		printInstallHints(err)
-		return err
+	if _, err := store.removeUnrecorded(
+		ctx,
+		out,
+		trustStoreName,
+		api.ServerCertOptions().CommonName,
+		keep,
+	); err != nil {
+		return storeFailure("removing previously trusted niac certificates failed", err)
 	}
-	fmt.Fprintf(os.Stdout, "[ok] Installed.\n")
-	printInstallCAResult(res)
-	fmt.Fprintf(os.Stdout, "Certificate SHA-256 fingerprint:\n  %s\n", fingerprint)
-	fmt.Fprintf(os.Stdout, "Compare this against the value reported by:\n")
-	fmt.Fprintf(os.Stdout, "  curl -k https://localhost:8445/__version | jq -r .tlsFingerprint\n")
 	return nil
 }
 
-func runUninstallCA(ctx context.Context, source, staged, fingerprint string) error {
-	fmt.Fprintf(os.Stdout, "Removing %s from the OS trust store...\n", source)
-	res, err := truststore.Uninstall(ctx, staged)
+// removeTrusted removes the certificate with these bytes from the store.
+func removeTrusted(ctx context.Context, out io.Writer, store trustStoreOps, pem []byte, label string) error {
+	staged, cleanup, err := stageCert(pem)
 	if err != nil {
 		return err
 	}
-	fmt.Fprintf(os.Stdout, "[ok] Removed.\n")
-	printInstallCAResult(res)
-	fmt.Fprintf(os.Stdout, "Certificate SHA-256 fingerprint:\n  %s\n", fingerprint)
+	defer cleanup()
+	parsed, err := truststore.ValidateCertFile(staged)
+	if err != nil {
+		return storeFailure("reading "+label+" failed", err)
+	}
+	res, err := store.uninstall(ctx, trustStoreName, staged)
+	if err != nil {
+		return storeFailure("removing "+label+" from the trust store failed", err)
+	}
+	writeOutf(out, "Removed %s from the trust store\n", label)
+	describeCert(out, parsed, res)
 	return nil
 }
 
-func printInstallCAResult(res truststore.Result) {
+// uninstallCA removes the certificate install-ca trusted, when it recorded
+// one, and the certificate served now. With no record (a root trusted by an
+// older niac, or one named with --cert) only the current certificate is
+// removed.
+func uninstallCA(
+	ctx context.Context, out io.Writer, store trustStoreOps,
+	cert daemonCert, staged string, parsed *x509.Certificate, trusted trustRecord,
+) error {
+	if err := trusted.untrustPrevious(ctx, out, store, cert.pem, nil); err != nil {
+		return err
+	}
+	res, err := store.uninstall(ctx, trustStoreName, staged)
+	if err != nil {
+		return storeFailure("removing the certificate from the trust store failed", err)
+	}
+	if err = trusted.record.Remove(); err != nil {
+		return storeFailure("removing the trust record failed", err)
+	}
+	writeOutf(out, "Removed %s from the trust store\n", cert.path)
+	describeCert(out, parsed, res)
+	return nil
+}
+
+// storeFailure explains a failed trust-store change and the next step.
+func storeFailure(what string, err error) error {
+	e := &truststore.Error{What: what, Why: err.Error(), Err: err}
+	switch {
+	case errors.Is(err, truststore.ErrUnsupportedPlatform):
+		e.Why = "niac has no trust-store support for " + runtime.GOOS
+		e.Next = "import the certificate into your system's trust store by hand"
+	case runtime.GOOS == "windows" && (errors.Is(err, os.ErrPermission) ||
+		strings.Contains(strings.ToLower(err.Error()), "denied")):
+		e.Next = "run `niac install-ca` again from an elevated prompt (Run as administrator)"
+	case runtime.GOOS != "windows" && os.Geteuid() > 0:
+		e.Next = "run it with sudo: `sudo niac install-ca`"
+	default:
+		e.Next = "fix the cause above and run the command again"
+	}
+	return e
+}
+
+// describeCert prints what was trusted or removed: subject, SANs,
+// fingerprint and the stores touched.
+func describeCert(w io.Writer, cert *x509.Certificate, res truststore.Result) {
+	subject := cert.Subject.CommonName
+	if subject == "" {
+		subject = cert.Subject.String()
+	}
+	writeOutf(w, "  Subject:     %s\n", subject)
+	sans := append([]string(nil), cert.DNSNames...)
+	for _, ip := range cert.IPAddresses {
+		sans = append(sans, ip.String())
+	}
+	if len(sans) > 0 {
+		writeOutf(w, "  SANs:        %s\n", strings.Join(sans, ", "))
+	}
+	writeOutf(w, "  SHA-256:     %s\n", truststore.Fingerprint(cert))
 	for _, s := range res.Stores {
-		fmt.Fprintf(os.Stdout, "  modified: %s\n", s)
+		writeOutf(w, "  Trust store: %s\n", s)
 	}
 	for _, s := range res.Skipped {
-		fmt.Fprintf(os.Stdout, "  skipped:  %s\n", s)
+		writeOutf(w, "  Skipped:     %s\n", s)
 	}
 }
 
-// printInstallHints adds operator-friendly guidance for common failure
-// modes (missing sudo, unsupported platform).
-func printInstallHints(err error) {
-	if errors.Is(err, truststore.ErrUnsupportedPlatform) {
-		fmt.Fprintln(os.Stderr,
-			"Hint: install-ca supports macOS, Linux, and Windows. "+
-				"On other systems you must manually import the certificate "+
-				"into your trust store.")
-		return
-	}
-	uid := os.Getuid()
-	if uid != 0 && uid != -1 {
-		fmt.Fprintln(os.Stderr,
-			"Hint: modifying the system trust store usually requires root. "+
-				"Try: sudo niac install-ca")
-	}
+// writeOut sends summary text to the operator's terminal. A failed write there
+// leaves nothing useful to do, so it is deliberately not an error.
+func writeOutf(w io.Writer, format string, args ...any) {
+	_, _ = fmt.Fprintf(w, format, args...)
 }

@@ -84,7 +84,7 @@ func TestDaemonCertSearchRefusesAndStops(t *testing.T) {
 				trust = tt.trust()
 			}
 
-			got, err := daemonCertSearch("", []string{high, low}, trust)
+			got, err := daemonCertSearch(installedLocator(high, low), trust)
 			if got.path != "" || got.pem != nil {
 				t.Fatalf("pinned %q, want the search to stop at %s", got.path, cert)
 			}
@@ -97,15 +97,15 @@ func TestDaemonCertSearchRefusesAndStops(t *testing.T) {
 }
 
 // rankedCerts lays out a valid certificate in a higher- and a lower-priority
-// root and returns both roots and the higher one's certificate.
+// certificate directory and returns both and the higher one's certificate.
 func rankedCerts(t *testing.T, server *httptest.Server) (string, string, string) {
 	t.Helper()
 	root := t.TempDir()
-	high := filepath.Join(root, "high")
-	low := filepath.Join(root, "low")
-	cert := filepath.Join(high, "certs", "server.crt")
+	high := filepath.Join(root, "high", "certs")
+	low := filepath.Join(root, "low", "certs")
+	cert := filepath.Join(high, "server.crt")
 	writeCert(t, cert, server)
-	writeCert(t, filepath.Join(low, "certs", "server.crt"), server)
+	writeCert(t, filepath.Join(low, "server.crt"), server)
 
 	return high, low, cert
 }
@@ -210,5 +210,27 @@ func TestCertTrustReadsTheJudgedFile(t *testing.T) {
 	}
 	if !bytes.Equal(got, pemOf(server)) {
 		t.Fatal("bytes already read changed with the file on disk")
+	}
+}
+
+// securedir does not know the service account, so only a refusal inside that
+// account's directory, on a host where it exists, is left to certTrust.
+func TestCertTrustVouchesOnlyForTheServiceDirectory(t *testing.T) {
+	present := certTrust{owners: []int{0}, serviceUID: 990, hasService: true, serviceRoot: packagedDataDir}
+	absent := certTrust{owners: []int{0}, serviceUID: 990, serviceRoot: packagedDataDir}
+	tests := []struct {
+		trust certTrust
+		path  string
+		want  bool
+	}{
+		{present, packagedDataDir + "/certs/server.crt", true},
+		{present, packagedDataDir + "-other/certs/server.crt", false},
+		{present, "/usr/local/niac/certs/server.crt", false},
+		{absent, packagedDataDir + "/certs/server.crt", false},
+	}
+	for _, tt := range tests {
+		if got := tt.trust.vouchesFor(tt.path); got != tt.want {
+			t.Errorf("vouchesFor(%s) with service=%v = %v, want %v", tt.path, tt.trust.hasService, got, tt.want)
+		}
 	}
 }

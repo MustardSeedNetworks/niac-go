@@ -15,8 +15,8 @@ import (
 // about 5 MB of YAML and yaml.v3 is roughly an order of magnitude slower under
 // the race detector, so paying for that second decode once per test per pack
 // ran the package past the 10-minute per-package timeout and make test could
-// not complete on macOS. CI never saw it: ci.yml's macOS job runs -race over
-// internal/truststore alone, and the full race suite runs on ubuntu (#2167).
+// not complete on macOS. CI never saw it: ci.yml's macOS job runs -race over a
+// few named packages, and the full race suite runs on ubuntu (#2167).
 //
 // Generate now carries the config it built, so the fixture's methods are all a
 // test needs.

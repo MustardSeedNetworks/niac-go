@@ -21,7 +21,6 @@
 package api
 
 import (
-	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -292,8 +291,8 @@ type ServerConfig struct {
 	Topology     topology.Graph
 	Alert        AlertConfig
 	// CertDir is the directory the self-signed cert+key default to when
-	// CertFile and KeyFile are not explicitly set. Empty falls back to
-	// `certs/` relative to the working directory.
+	// CertFile and KeyFile are not explicitly set. Empty is resolved by
+	// CertLocator.
 	CertDir string
 	// CertFile is the path to a PEM-encoded server certificate. Empty
 	// triggers auto-generation under CertDir.
@@ -501,6 +500,9 @@ type Server struct {
 
 // NewServer returns a configured API server.
 func NewServer(cfg ServerConfig) *Server {
+	if cfg.CertDir == "" {
+		cfg.CertDir = CertLocator("").Resolve().Dir
+	}
 	libraryRoot := cfg.LibraryRoot
 	if libraryRoot == "" {
 		libraryRoot = library.DefaultRoot()
@@ -732,12 +734,9 @@ func (s *Server) startAPIListener() error {
 		Addr:     s.cfg.Addr,
 		CertFile: s.cfg.CertFile,
 		KeyFile:  s.cfg.KeyFile,
-		CertDir:  cmp.Or(s.cfg.CertDir, defaultCertDir),
-		Cert: httpserver.CertOptions{
-			CommonName: "NIAC Self-Signed",
-			DNSNames:   []string{"localhost", "niac.local"},
-		},
-		Logger: s.logger,
+		CertDir:  s.cfg.CertDir,
+		Cert:     ServerCertOptions(),
+		Logger:   s.logger,
 	})
 	if err != nil {
 		return fmt.Errorf("API server listen: %w", err)
