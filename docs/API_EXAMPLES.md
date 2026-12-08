@@ -589,24 +589,26 @@ Invoke-RestMethod -Uri "https://localhost:8445/api/v1/config" `
 
 ## Error Handling
 
-All API errors return standardized JSON responses:
+Every failed request answers the same JSON body; `code` is one of a closed
+set and the status follows from it (the full table is in
+[REST_API.md](REST_API.md#errors)):
 
 ```json
 {
-  "error": "rate_limit_exceeded",
-  "message": "Rate limit exceeded. Please try again later.",
-  "timestamp": "2025-11-14T12:34:56Z",
-  "path": "/api/v1/stats",
-  "method": "GET"
+  "code": "rate_limited",
+  "message": "Too many requests.",
+  "hint": "Wait, then retry.",
+  "requestId": "4YISHTPNUXU2N6EWDI4ZNBP5UD",
+  "retryAfter": 2
 }
 ```
 
-Common error codes:
+Common codes:
 
-- `401`: `unauthorized` - Invalid or missing authentication token
-- `403`: `csrf_token_missing` or `csrf_token_invalid` - Missing/invalid CSRF token
-- `429`: `rate_limit_exceeded` - Too many requests
-- `503`: `replay_unavailable` - Replay engine not available
+- `401`: `unauthenticated` - no session or token, or it ended
+- `403`: `permission_denied` - the token's scope, or a CSRF token (`field` is `X-CSRF-Token`: refetch it and retry)
+- `429`: `rate_limited` - too many requests; wait `retryAfter` seconds
+- `422`: `precondition` - the daemon is not in the state the action needs (for example, no simulation running)
 
 ## Rate Limiting
 

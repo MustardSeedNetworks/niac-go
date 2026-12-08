@@ -98,7 +98,9 @@ current replay state, active phases, and applied/total transition counts.
 `PATCH /api/v1/library/drafts/{name}/topology` applies one `add_device`,
 `connect`, `disconnect`, `move_device`, or `update_link` operation. Send the
 current quoted draft revision in `If-Match`; the response contains the updated
-draft and its new `ETag`. A stale revision returns `412 Precondition Failed`.
+draft and its new `ETag`. A stale revision answers `409 conflict` (reload the
+draft and apply the change again); a missing `If-Match` answers `400
+invalid_input` naming the `revision` field.
 
 Connections name both device/interface endpoints. NIAC refuses missing,
 non-physical, or already occupied ports and writes reciprocal `trunk_ports`
@@ -118,6 +120,54 @@ native VLAN, and FDB-only properties are updated on both endpoints together.
 
 The route requires a read-write token and CSRF protection. It replaces only the
 named draft; it does not apply or restart the running simulation.
+
+## Errors
+
+Every failed request, whatever the endpoint, answers one JSON body (the fleet's
+error shape, foundation `pkg/apierr`):
+
+```json
+{
+  "code": "interface_not_approved",
+  "message": "interface \"feth0\" is not approved for direct attachment",
+  "hint": "Approve it on the daemon host, then restart the daemon: `sudo niac attachment-policy add feth0=direct`",
+  "field": "interface",
+  "requestId": "4YISHTPNUXU2N6EWDI4ZNBP5UD",
+  "details": [{ "field": "devices[1].mac (line 7)", "reason": "duplicate MAC address" }]
+}
+```
+
+- `message` says what happened and why; `hint` is the next step, with the
+  exact command in backticks when there is one.
+- `field` names the input at fault. A refused CSRF token names the
+  `X-CSRF-Token` header: fetch a fresh token from `/api/v1/csrf-token` and
+  retry once.
+- `details` lists each finding of an input-class failure (at most 50); a
+  finding's `field` carries its source position, `field (line N, column M)` or
+  `line N`, when the parser reported one.
+- `requestId` matches the `X-Request-ID` response header and the `request_id`
+  of the daemon log line that holds the cause. The cause itself is never sent.
+- `retryAfter` (seconds, with a `Retry-After` header) accompanies
+  `rate_limited`.
+
+`code` is one of a closed set, and the status follows from it:
+
+| `code` | Status | Meaning |
+| --- | --- | --- |
+| `invalid_input`, `config_invalid` | 400 | The request or the configuration it carries is wrong; fix the input. A body over an endpoint's limit is `invalid_input` on `body` (413 when the server's route cap refuses it first). |
+| `unauthenticated` | 401 | No session or token, or it ended; a wrong username or password reads the same as a locked account. |
+| `permission_denied`, `interface_not_approved` | 403 | The token's scope, a CSRF token, the Host header, the OS, or the attachment policy refused the action. |
+| `not_found`, `interface_not_found` | 404 | The named thing does not exist. |
+| `conflict`, `session_conflict` | 409 | The action collides with existing state (a name in use, a stale draft revision, a port held by another client). |
+| `precondition`, `interface_down` | 422 | The daemon is not in the state the action needs (no simulation running, not a daemon, a full disk). |
+| `rate_limited` | 429 | Too many requests; wait `retryAfter` seconds. |
+| `internal` | 500 | A fault inside the daemon. The message says what could not be done; report the request ID. |
+| `unreachable` | 502 | A peer the daemon talked to (an SNMP agent) did not answer. |
+| `unavailable` | 503 | A subsystem did not start (the content library failed to open at startup). |
+
+A method an endpoint does not serve answers `405` with code `invalid_input`.
+The CLI prints the same text: the message, each finding, `Next step:` with the
+hint, and the request ID, then exits non-zero.
 
 ## Session-scoped runtime
 
@@ -146,7 +196,7 @@ POST /api/v1/sessions/{id}/checkpoints/restore  return to {"name": "..."}
 DELETE /api/v1/sessions/{id}                stop that session
 ```
 
-Naming a session that is not running returns `404 session_not_found` rather
+Naming a session that is not running answers `404 not_found` rather
 than falling back to another session — a silent fallback is how one client
 ends up driving a scenario it did not ask for.
 
@@ -179,7 +229,7 @@ for the sender. The collector answers an inform, so the sender does not resend
 it. Pack devices trap linkDown and linkUp as an interface changes, a `link_down`
 or `poe_loss` fault included, and coldStart on a reboot.
 `?device=<name>` returns one receiver's entries in arrival order;
-a name the session does not run answers `404 device_not_found`. A collector
+a name the session does not run answers `404 not_found`. A collector
 keeps its newest 256 entries, and the list empties when the session stops.
 
 `POST /api/v1/sessions/{id}/pins` moves one client to another port of the
@@ -193,10 +243,10 @@ switch's forwarding table reports the MAC on the new port, the port it left
 returns to `notconnect` while the new one comes up, and its LLDP
 advertisement follows the move when the moved client is the one it names.
 A port outside the pool, or one another MAC is pinned to, answers
-`422 config_invalid` with the compiler's diagnostic. A port another client
-is plugged into answers `409 attachment_port_occupied`, an administratively
-shut port answers `409 attachment_port_shut`, and a network-scoped attachment
-answers `409 attachment_pool_required`. Either way
+`400 config_invalid` with the compiler's diagnostic. A port another client
+is plugged into, an administratively shut port, and a network-scoped
+attachment each answer `409 conflict`, with a message naming the port and the
+client and a hint saying what to do. Either way
 the scenario file and the running session are left as they were.
 
 Live streams take the session as a query parameter:
@@ -206,25 +256,27 @@ A stream subscribed without `sessionId` receives the selected session only.
 ### Starting a simulation: refusals
 
 `POST /api/v1/simulation` and `POST /api/v1/simulation/preflight` answer a
-start the operator can fix with a 4xx, a stable `error` code, a `message`
-saying what happened, a `hint` with the next step, per-field `details`, and the
-`requestId`:
+start the operator can fix with a 4xx in the error body described under
+[Errors](#errors):
 
-| Status | `error` | When |
+| Status | `code` | When |
 | --- | --- | --- |
-| 422 | `interface_not_found` | The interface does not exist on the host; the hint lists the ones that do. |
-| 422 | `interface_not_approved` | A binding the attachment policy does not approve, for any scenario, flat or routed; the hint is the exact `niac attachment-policy add` command. |
-| 409 | `interface_down` | The interface is down or has no link. |
-| 409 | `permission_denied` | The OS refused packet capture to the daemon. |
-| 422 | `config_invalid` | The configuration does not load, validate or compile; `details` names each field. |
+| 404 | `interface_not_found` | The interface does not exist on the host; the hint lists the ones that do. |
+| 403 | `interface_not_approved` | A binding the attachment policy does not approve, for any scenario, flat or routed; the hint is the exact `niac attachment-policy add` command. |
+| 422 | `interface_down` | The interface is down or has no link; the hint is the command that brings it up. |
+| 403 | `permission_denied` | The OS refused packet capture to the daemon; the hint says how to grant it on this platform. |
+| 400 | `config_invalid` | The configuration does not load, validate or compile; `details` names each field (and line). |
+| 404 | `not_found` | No scenario has the name given (`field` is `scenarioName`). |
 | 409 | `session_conflict` | Another running scenario holds the interface or VLAN, or a scenario with the same `sessionId` is already running; the message names it and the hint says how to stop it. A start never replaces a running scenario. |
+| 409 | `conflict` | The daemon already runs its maximum number of scenarios or devices. |
+| 422 | `precondition` | The configuration has more devices than this host can simulate, or the server is not a daemon. |
 
 A start that names no `attachmentMode` takes it from the interface's one
 approving policy; with none, or with several, it is refused as `config_invalid`
 with an `invalid_attachment_mode` detail. Preflight reports a missing or down
 interface as a `host_interface_unavailable` diagnostic, with the same message
-and `hint`. `500 simulation_start_failed` is
-reserved for faults inside the daemon; its hint names the request ID under which
+and `hint`. `500 internal` is reserved for faults inside the daemon; its hint
+points at the request ID under which
 `niac.error.log` records the cause, scrubbed of the configuration's secrets.
 
 ### Checkpointing a scenario
@@ -242,7 +294,7 @@ curl -sk -X POST -H "Authorization: Bearer $NIAC_API_TOKEN" \
 
 A save covers the whole session, and a restore refuses unless every device
 holds that name — a half-restored scenario is a state that never existed.
-Restoring an unknown name answers `404 checkpoint_not_found`.
+Restoring an unknown name answers `404 not_found`.
 
 Restoring returns device state, not the clock: a timeline action the scenario
 has already consumed stays consumed, and the device's uptime keeps running.
@@ -462,7 +514,7 @@ interface. **Device faults** are service outcomes — the device's DHCP or DNS
 server stops behaving — and name no interface, because the outage belongs to
 the service rather than to a port. A request that mixes the two (an interface
 with a device fault type, or a device fault type with no interface) is refused
-with `validation_failed` rather than reinterpreted.
+with `400 invalid_input` naming the field rather than reinterpreted.
 
 `device_targets` lists only the devices that actually run the affected
 service, with the fault types each can serve; arming a fault on a device that

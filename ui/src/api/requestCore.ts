@@ -179,7 +179,7 @@ export async function fetchCSRFToken() {
 
 /**
  * Force the next CSRF token use to refetch from the server. Called when a
- * state-changing request fails with csrf_token_invalid — typically because
+ * state-changing request is refused for its X-CSRF-Token — typically because
  * the daemon was restarted and rotated its in-memory token, leaving the
  * client with a stale cached promise.
  */
