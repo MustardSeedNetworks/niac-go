@@ -273,7 +273,8 @@ start the operator can fix with a 4xx in the error body described under
 
 A start that names no `attachmentMode` takes it from the interface's one
 approving policy; with none, or with several, it is refused as `config_invalid`
-with an `invalid_attachment_mode` detail. Preflight reports a missing or down
+with a finding on `mode` (preflight reports it as an `invalid_attachment_mode`
+diagnostic). Preflight reports a missing or down
 interface as a `host_interface_unavailable` diagnostic, with the same message
 and `hint`. `500 internal` is reserved for faults inside the daemon; its hint
 points at the request ID under which
