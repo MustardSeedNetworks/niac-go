@@ -12,7 +12,19 @@ const tokens = ['read-only', 'read-write', 'admin'].map((scope) => ({
 writeFileSync(tokenFile, JSON.stringify({ tokens }), { mode: 0o600 });
 const child = spawn(
   '../niac',
-  ['daemon', '--listen', '127.0.0.1:18447', '--storage', 'disabled', '--token-file', tokenFile],
+  // Every start needs an approved binding; this is the interface the
+  // permissions spec starts on.
+  [
+    'daemon',
+    '--listen',
+    '127.0.0.1:18447',
+    '--storage',
+    'disabled',
+    '--attachment-policy',
+    'e2e-dry-run0=direct',
+    '--token-file',
+    tokenFile,
+  ],
   {
     stdio: 'inherit',
     env: {
