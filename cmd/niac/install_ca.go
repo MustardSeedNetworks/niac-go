@@ -16,7 +16,6 @@ package main
 // command runs from.
 
 import (
-	"bytes"
 	"context"
 	"crypto/x509"
 	"errors"
@@ -327,15 +326,17 @@ func runInstallCA(cmd *cobra.Command, store trustStoreOps) error {
 	}
 	// A root trusted before the daemon replaced its pair is still in the
 	// store; remove it first, or it stays trusted after the new one goes in.
-	if err = trusted.untrustPrevious(ctx, out, store, cert.pem, parsed); err != nil {
+	if err = trusted.untrustPrevious(ctx, out, store, parsed); err != nil {
 		return err
+	}
+	// Recorded before it is trusted, so no root is ever trusted without a
+	// record that lets uninstall find it.
+	if err = trusted.record.Write(cert.pem); err != nil {
+		return storeFailure("recording the certificate to trust failed", err)
 	}
 	res, err := store.install(ctx, trustStoreName, staged)
 	if err != nil {
 		return storeFailure("trusting the certificate failed", err)
-	}
-	if err = trusted.record.Write(cert.pem); err != nil {
-		return storeFailure("recording the trusted certificate failed", err)
 	}
 	writeOutf(out, "Trusted %s\n", cert.path)
 	describeCert(out, parsed, res)
@@ -360,41 +361,36 @@ func trustedRecord(dir string, cert daemonCert) trustRecord {
 	return trustRecord{record: truststore.Record{Dir: dir}}
 }
 
-// read returns the recorded certificate when it has the shape and subject of
-// the one niac generates. Anything else is reported and left alone rather
-// than removed from the store.
-func (r trustRecord) read(out io.Writer) ([]byte, bool) {
-	pem, _, found, err := r.record.Read(func(cert *x509.Certificate) error {
+// reportRefused says so when the record is not niac's certificate (shape and
+// subject of the one niac generates). Nothing is ever removed on a record's
+// say-so: the sweep removes niac roots by what the trust store holds.
+func (r trustRecord) reportRefused(out io.Writer) {
+	_, _, _, err := r.record.Read(func(cert *x509.Certificate) error {
 		// The shape, not this host's names: a certificate generated under an
-		// earlier hostname is still niac's own to remove.
+		// earlier hostname is still niac's own.
 		return httpserver.CheckSelfSignedShape(cert, api.ServerCertOptions().CommonName)
 	})
 	if err != nil {
 		writeOutf(out, "Ignoring the trust record in %s: %v\n", r.record.Dir, err)
-		return nil, false
 	}
-	return pem, found
 }
 
-// untrustPrevious removes what an earlier install-ca trusted, other than the
-// certificate with bytes current: the recorded root when there is a record,
-// and otherwise every niac certificate an install-ca from before records
-// existed may have trusted (one from before name constraints, too), except
-// keep. Only the service's own certificate has this history; one named with
-// --cert has none.
+// untrustPrevious removes every niac root the trust store holds except keep:
+// the recorded one, and any an install-ca from before records trusted (one
+// from before name constraints, too). The store is listed rather than the
+// record trusted, so a root already gone is not an error and an unrecorded
+// one is not missed. Only the service's own certificate has this history; one
+// named with --cert has none.
 func (r trustRecord) untrustPrevious(
-	ctx context.Context, out io.Writer, store trustStoreOps, current []byte, keep *x509.Certificate,
+	ctx context.Context,
+	out io.Writer,
+	store trustStoreOps,
+	keep *x509.Certificate,
 ) error {
 	if r.record.Dir == "" {
 		return nil
 	}
-	previous, found := r.read(out)
-	if found {
-		if bytes.Equal(previous, current) {
-			return nil
-		}
-		return removeTrusted(ctx, out, store, previous, "the previously trusted certificate")
-	}
+	r.reportRefused(out)
 	if _, err := store.removeUnrecorded(
 		ctx,
 		out,
@@ -407,46 +403,37 @@ func (r trustRecord) untrustPrevious(
 	return nil
 }
 
-// removeTrusted removes the certificate with these bytes from the store.
-func removeTrusted(ctx context.Context, out io.Writer, store trustStoreOps, pem []byte, label string) error {
-	staged, cleanup, err := stageCert(pem)
-	if err != nil {
-		return err
-	}
-	defer cleanup()
-	parsed, err := truststore.ValidateCertFile(staged)
-	if err != nil {
-		return storeFailure("reading "+label+" failed", err)
-	}
-	res, err := store.uninstall(ctx, trustStoreName, staged)
-	if err != nil {
-		return storeFailure("removing "+label+" from the trust store failed", err)
-	}
-	writeOutf(out, "Removed %s from the trust store\n", label)
-	describeCert(out, parsed, res)
-	return nil
-}
-
-// uninstallCA removes the certificate install-ca trusted, when it recorded
-// one, and the certificate served now. With no record (a root trusted by an
-// older niac, or one named with --cert) only the current certificate is
-// removed.
+// uninstallCA removes what install-ca trusted. For the service's own
+// certificate that is every niac root the trust store holds (the recorded
+// one and any an older install-ca trusted without a record); the record is
+// deleted only once they are all gone. The certificate served now is not
+// removed by name: it may never have been trusted, and the platform tools
+// fail on a certificate they do not hold. A certificate named with --cert is
+// removed as given.
 func uninstallCA(
 	ctx context.Context, out io.Writer, store trustStoreOps,
 	cert daemonCert, staged string, parsed *x509.Certificate, trusted trustRecord,
 ) error {
-	if err := trusted.untrustPrevious(ctx, out, store, cert.pem, nil); err != nil {
-		return err
+	if trusted.record.Dir == "" {
+		res, err := store.uninstall(ctx, trustStoreName, staged)
+		if err != nil {
+			return storeFailure("removing the certificate from the trust store failed", err)
+		}
+		writeOutf(out, "Removed %s from the trust store\n", cert.path)
+		describeCert(out, parsed, res)
+		return nil
 	}
-	res, err := store.uninstall(ctx, trustStoreName, staged)
+	trusted.reportRefused(out)
+	removed, err := store.removeUnrecorded(ctx, out, trustStoreName, api.ServerCertOptions().CommonName, nil)
 	if err != nil {
-		return storeFailure("removing the certificate from the trust store failed", err)
+		return storeFailure("removing trusted niac certificates failed", err)
+	}
+	if removed == 0 {
+		writeOutf(out, "No niac certificate was trusted; nothing to remove\n")
 	}
 	if err = trusted.record.Remove(); err != nil {
 		return storeFailure("removing the trust record failed", err)
 	}
-	writeOutf(out, "Removed %s from the trust store\n", cert.path)
-	describeCert(out, parsed, res)
 	return nil
 }
 
