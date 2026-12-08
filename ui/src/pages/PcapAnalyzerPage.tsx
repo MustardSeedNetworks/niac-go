@@ -11,7 +11,7 @@ import { GlossaryPopover } from '../components/GlossaryPopover';
 import { PcapStats } from '../components/pcap/PcapStats';
 import { PcapUploader } from '../components/pcap/PcapUploader';
 import { iconSizes } from '../constants/sizes';
-import { useToast } from '../hooks/useToast';
+import { useActionFailure } from '../hooks/useActionFailure';
 import { Alert } from '../shared/Alert';
 import { Button } from '../shared/Button';
 import { Card } from '../shared/Card';
@@ -19,6 +19,7 @@ import { CategoryChip } from '../shared/CategoryChip';
 import { EmptyState } from '../shared/EmptyState';
 import { StatusPill } from '../shared/StatusPill';
 import { Tooltip } from '../shared/Tooltip';
+import { ActionFailure } from '../ui/ActionFailure';
 import { H2, SmallText } from '../ui/Typography';
 import { fileToBase64 } from '../utils/file';
 import { exportDissectionsJson } from './packets/useCaptureExport';
@@ -72,7 +73,8 @@ export function PcapAnalyzerPage() {
   const [validationError, setValidationError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
   const [uploadProgress, setUploadProgress] = useState<number | null>(null);
-  const { showError } = useToast();
+  // Why the daemon refused or failed the analysis; kept until another file is chosen.
+  const analyzeFailure = useActionFailure([selectedFile]);
 
   // Held for the life of one upload so the operator — or a navigation away
   // from the page — can abort a capture that is still on the wire. The
@@ -113,6 +115,7 @@ export function PcapAnalyzerPage() {
     }
 
     setIsAnalyzing(true);
+    analyzeFailure.clear();
     setValidationError(null);
     setSuccess(null);
     setUploadProgress(0);
@@ -150,14 +153,14 @@ export function PcapAnalyzerPage() {
         const limit = err.details.find((detail) => detail.field === 'body')?.value ?? '100MB';
         setValidationError(tPages('libraryPcaps.uploader.serverFileTooLarge', { size: limit }));
       } else {
-        showError(err);
+        analyzeFailure.fail(err);
       }
     } finally {
       uploadController.current = null;
       setIsAnalyzing(false);
       setUploadProgress(null);
     }
-  }, [selectedFile, showError, tPages]);
+  }, [selectedFile, analyzeFailure.clear, analyzeFailure.fail, tPages]);
 
   // Handle clear
   const handleClear = useCallback(() => {
@@ -197,6 +200,9 @@ export function PcapAnalyzerPage() {
   return (
     <div className="stack-xl">
       {/* Upload Section */}
+      {!analysisResult && (
+        <ActionFailure error={analyzeFailure.error} data-testid="pcap-analyze-error" />
+      )}
       {!analysisResult && (
         <PcapUploader
           onFileSelect={handleFileSelect}

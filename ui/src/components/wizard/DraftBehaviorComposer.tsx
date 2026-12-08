@@ -8,11 +8,12 @@ import {
   type ScenarioDraft,
 } from '../../api/library-client';
 import { iconSizes } from '../../constants/sizes';
-import { useToast } from '../../hooks/useToast';
+import { useActionFailure } from '../../hooks/useActionFailure';
 import { Button } from '../../shared/Button';
 import { FormField } from '../../shared/FormField';
 import { Input } from '../../shared/Input';
 import { ActionButton } from '../../ui/ActionButton';
+import { ActionFailure } from '../../ui/ActionFailure';
 import { SmallText } from '../../ui/Typography';
 import { BehaviorPhaseActions } from './BehaviorPhaseActions';
 import { parseDraftBehaviorTimelines } from './behavior-timeline';
@@ -39,7 +40,6 @@ export function DraftBehaviorComposer({
   onBusyChange,
 }: DraftBehaviorComposerProps) {
   const { t } = useTranslation('pages');
-  const { showError } = useToast();
   const topology = useMemo(() => parseDraftTopology(draft.content), [draft.content]);
   const dhcpDevices = topology.devices
     .filter((device) => device.protocols.includes('DHCP'))
@@ -48,6 +48,8 @@ export function DraftBehaviorComposer({
     parseDraftBehaviorTimelines(draft.content),
   );
   const [busy, setBusy] = useState(false);
+  // Why the daemon refused the last save; kept until the timelines are edited.
+  const failure = useActionFailure([timelines]);
 
   useEffect(() => setTimelines(parseDraftBehaviorTimelines(draft.content)), [draft.content]);
 
@@ -143,11 +145,12 @@ export function DraftBehaviorComposer({
   const save = async () => {
     setBusy(true);
     onBusyChange(true);
+    failure.clear();
     try {
       const updated = await replaceScenarioDraftBehaviors(draft.name, draft.revision, timelines);
       onDraftUpdate(updated);
     } catch (error) {
-      showError(error);
+      failure.fail(error);
     } finally {
       setBusy(false);
       onBusyChange(false);
@@ -156,6 +159,7 @@ export function DraftBehaviorComposer({
 
   return (
     <div className="stack" data-testid="behavior-composer">
+      <ActionFailure error={failure.error} data-testid="behavior-save-error" />
       <div className="flex flex-wrap items-center justify-between gap-default">
         <SmallText className="text-text-muted">{t('newSimWizard.behaviors.help')}</SmallText>
         <ActionButton

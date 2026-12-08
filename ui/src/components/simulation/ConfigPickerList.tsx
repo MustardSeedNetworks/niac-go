@@ -1,11 +1,11 @@
-import { Check, FolderOpen, HardDrive, RefreshCw, Star } from 'lucide-react';
+import { Check, FolderOpen, HardDrive, Star } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { ApiError, TimeoutError } from '../../api/errors';
+import { toActionError } from '../../api/actionError';
+import { TimeoutError } from '../../api/errors';
 import { iconSizes } from '../../constants/sizes';
-import { Button } from '../../shared/Button';
 import { CategoryChip } from '../../shared/CategoryChip';
 import { Tooltip } from '../../shared/Tooltip';
-import { ApiErrorMessage } from '../../ui/ApiErrorMessage';
+import { ActionFailure } from '../../ui/ActionFailure';
 import { SmallText } from '../../ui/Typography';
 import type { ConfigItem, ViewMode } from './ConfigPicker.types';
 
@@ -38,41 +38,18 @@ export interface ConfigSections {
  */
 function NetworkListError({ error, onRetry }: { error: unknown; onRetry: () => void }) {
   const { t } = useTranslation('pages');
-  const { t: tCommon } = useTranslation('common');
-  const message =
-    error instanceof TimeoutError
-      ? t('configPicker.loadTimedOut')
-      : error instanceof Error
-        ? error.message
-        : String(error);
-  const apiError = error instanceof ApiError ? error : null;
+  const failure = toActionError(error);
+  const reason = error instanceof TimeoutError ? t('configPicker.loadTimedOut') : failure.message;
   return (
-    <div
-      className="stack-sm rounded-lg border border-status-error/30 bg-status-error/10 pad-sm"
+    <ActionFailure
+      error={{
+        ...failure,
+        message: `${t('configPicker.loadFailed')} ${reason}`,
+        hint: failure.hint ?? t('configPicker.loadFailedNextStep'),
+      }}
+      onRetry={onRetry}
       data-testid="config-picker-load-error"
-    >
-      <SmallText className="font-semibold text-status-error-strong">
-        {t('configPicker.loadFailed')}
-      </SmallText>
-      <ApiErrorMessage message={message} details={apiError?.details} />
-      {apiError?.requestId && (
-        <SmallText className="font-mono text-text-muted" data-testid="config-picker-request-id">
-          {t('configPicker.requestId', { id: apiError.requestId })}
-        </SmallText>
-      )}
-      <SmallText className="text-text-muted">{t('configPicker.loadFailedNextStep')}</SmallText>
-      <div>
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={onRetry}
-          icon={<RefreshCw className={iconSizes.sm} />}
-          data-testid="config-picker-retry"
-        >
-          {tCommon('buttons.retry')}
-        </Button>
-      </div>
-    </div>
+    />
   );
 }
 

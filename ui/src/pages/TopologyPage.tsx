@@ -29,6 +29,7 @@ import { Card } from '../shared/Card';
 import { Tooltip } from '../shared/Tooltip';
 import { ActionButton } from '../ui/ActionButton';
 import { H2, SmallText } from '../ui/Typography';
+import { warnOnce } from '../utils/diagnostics';
 import {
   ActionsMenu,
   ContextMenu,
@@ -348,9 +349,9 @@ export function TopologyPage() {
   // because right-click → copy is a fast, low-stakes gesture.
   const copyToClipboard = useCallback((text: string) => {
     if (typeof navigator !== 'undefined' && navigator.clipboard) {
-      void navigator.clipboard.writeText(text).catch(() => {
-        // Ignore — secure-context or permissions issue. The user can
-        // fall back to manual select.
+      void navigator.clipboard.writeText(text).catch((error: unknown) => {
+        // Secure-context or permissions issue; the user can fall back to manual select.
+        warnOnce('topology-copy', error);
       });
     }
   }, []);
@@ -445,10 +446,10 @@ export function TopologyPage() {
   const handleRefresh = useCallback(() => {
     setResetCounter((n) => n + 1);
     Promise.all([refetchTopology(), refetchDevices(), refetchNeighbors()])
-      .catch(() => {
-        // Refetch errors surface through the per-hook error states;
-        // nothing to do here besides making sure we still try the
-        // refit (better than freezing on a transient network blip).
+      .catch((error: unknown) => {
+        // Refetch errors surface through the per-hook error states; the
+        // refit below still runs rather than freezing on a network blip.
+        warnOnce('topology-refresh', error);
       })
       .finally(() => {
         reframeAfterPaint(() => rfInstance.current?.fitView({ padding: 0.2, duration: 300 }));

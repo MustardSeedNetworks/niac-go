@@ -6,6 +6,7 @@ import {
   fetchStats,
   fetchTopology,
 } from '../api/client';
+import { warnOnce } from './diagnostics';
 
 type PrefetchFn = () => Promise<unknown>;
 /** Runtime reads need a session, so they can only be warmed once one is running. */
@@ -40,14 +41,10 @@ export function prefetchRoute(path: string, sessionId?: string | null): void {
 
   const run = () => {
     for (const fn of fetchers) {
-      fn().catch(() => {
-        // Silently ignore prefetch failures
-      });
+      fn().catch((error: unknown) => warnOnce(`prefetch:${path}`, error));
     }
     for (const fn of sessionFetchers) {
-      fn(sessionId as string).catch(() => {
-        // Silently ignore prefetch failures
-      });
+      fn(sessionId as string).catch((error: unknown) => warnOnce(`prefetch:${path}`, error));
     }
   };
 

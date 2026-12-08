@@ -1,8 +1,4 @@
 {
-  "apiError": {
-    "hint": "Qué hacer: {{hint}}",
-    "requestId": "ID de solicitud {{requestId}} (el registro del daemon tiene los detalles)"
-  },
   "rollup": {
     "idle": "Inactivo",
     "ok": "Sin problemas",
@@ -272,5 +268,19 @@
   },
   "help": {
     "openFor": "Abrir la ayuda de {{title}}"
+  },
+  "actionError": {
+    "aborted": "Se canceló la acción.",
+    "copied": "Copiado",
+    "copy": "Copiar",
+    "hintLabel": "Qué hacer",
+    "internal": "Algo falló en la interfaz.",
+    "line": "línea {{line}}: {{issue}}",
+    "network": "No se pudo contactar con el daemon.",
+    "requestId": "ID de solicitud",
+    "retry": "Reintentar",
+    "retryHint": "Repita la acción. Si sigue fallando, infórmelo junto con lo que estaba haciendo.",
+    "timeout": "El daemon no respondió a tiempo.",
+    "unreachableHint": "Compruebe que el daemon está en ejecución y accesible desde este navegador, y vuelva a intentarlo."
   }
 }

@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { toActionError } from '../../api/actionError';
 import {
   fetchAttachmentPolicies,
   fetchSimulationAttachments,
   preflightSimulation,
 } from '../../api/client';
-import { type ApiErrorDetail, isApiError } from '../../api/errors';
 import type {
   AttachmentMode,
   AttachmentPolicy,
@@ -13,9 +13,10 @@ import type {
   SimulationPreflightRequest,
 } from '../../api/fabric-types';
 import type { SimulationRequest } from '../../api/types';
+import { useActionFailure } from '../../hooks/useActionFailure';
 import { Card } from '../../shared/Card';
 import { ActionButton } from '../../ui/ActionButton';
-import { ApiErrorMessage } from '../../ui/ApiErrorMessage';
+import { ActionFailure } from '../../ui/ActionFailure';
 import { H2, SmallText } from '../../ui/Typography';
 import { bindingOptions } from './attachment-options';
 
@@ -51,12 +52,10 @@ export function PreflightStep({
   );
   const [report, setReport] = useState<SimulationPreflightReport | null>(null);
   const [approvedPayload, setApprovedPayload] = useState<SimulationPreflightRequest | null>(null);
-  const [error, setError] = useState('');
   // The server enumerates validation failures one per offending field (#1461);
-  // keeping only err.message threw that diagnosis away on the one screen whose
-  // job is to show it (#1472).
-  const [errorDetails, setErrorDetails] = useState<readonly ApiErrorDetail[]>([]);
-  const [errorHint, setErrorHint] = useState<string | undefined>(undefined);
+  // ActionFailure lists them all, with the next step and the request ID. It
+  // stays until the binding changes (`invalidate` clears it).
+  const checkFailure = useActionFailure([]);
   const [checking, setChecking] = useState(false);
   const requestSequence = useRef(0);
 
@@ -71,6 +70,11 @@ export function PreflightStep({
   // Why the attachment lookup failed, shown so the operator is not left with a
   // disabled button and no reason.
   const [discoveryFailure, setDiscoveryFailure] = useState<{ cause: unknown } | null>(null);
+
+  const discoveryError = useMemo(
+    () => (discoveryFailure ? toActionError(discoveryFailure.cause) : null),
+    [discoveryFailure],
+  );
 
   const { interface: interfaceName, configData, configPath, scenarioName } = request;
 
@@ -165,7 +169,7 @@ export function PreflightStep({
     requestSequence.current += 1;
     setReport(null);
     setApprovedPayload(null);
-    setError('');
+    checkFailure.clear();
     setChecking(false);
     onBindingChange?.();
   };
@@ -189,9 +193,7 @@ export function PreflightStep({
     requestSequence.current = sequence;
     const checkedPayload = payload;
     setChecking(true);
-    setError('');
-    setErrorDetails([]);
-    setErrorHint(undefined);
+    checkFailure.clear();
     try {
       const result = await preflightSimulation(checkedPayload);
       if (requestSequence.current !== sequence) return;
@@ -201,9 +203,7 @@ export function PreflightStep({
       if (requestSequence.current !== sequence) return;
       setReport(null);
       setApprovedPayload(null);
-      setError(err instanceof Error ? err.message : t('newSimWizard.preflight.requestError'));
-      setErrorDetails(isApiError(err) ? err.details : []);
-      setErrorHint(isApiError(err) ? err.hint : undefined);
+      checkFailure.fail(err);
     } finally {
       if (requestSequence.current === sequence) setChecking(false);
     }
@@ -339,19 +339,8 @@ export function PreflightStep({
             )}
           </label>
         )}
-        {discoveryFailure && (
-          <div data-testid="wizard-attachments-error">
-            <ApiErrorMessage
-              message={
-                discoveryFailure.cause instanceof Error
-                  ? discoveryFailure.cause.message
-                  : t('newSimWizard.preflight.requestError')
-              }
-              {...apiErrorExtras(discoveryFailure.cause)}
-            />
-          </div>
-        )}
-        {error && <ApiErrorMessage message={error} details={errorDetails} hint={errorHint} />}
+        <ActionFailure error={discoveryError} data-testid="wizard-attachments-error" />
+        <ActionFailure error={checkFailure.error} data-testid="wizard-preflight-error" />
         {report?.safe && (
           <div
             className="rounded-lg border border-status-success/40 bg-status-success/10 pad-sm"
@@ -420,28 +409,10 @@ export function PreflightStep({
             {t('newSimWizard.preflight.startLabel')}
           </ActionButton>
         </div>
-        {startError !== undefined && startError !== null && <StartRefusal error={startError} />}
+        {startError !== undefined && startError !== null && (
+          <ActionFailure error={toActionError(startError)} data-testid="start-error" />
+        )}
       </div>
     </Card>
-  );
-}
-
-/** The server's details, next step and request ID, when err carries them. */
-function apiErrorExtras(err: unknown) {
-  return isApiError(err)
-    ? { details: err.details, hint: err.hint, requestId: err.requestId }
-    : { details: [] };
-}
-
-/** Why the last Start was refused, kept beside Start. */
-function StartRefusal({ error }: { error: unknown }) {
-  const { t } = useTranslation('pages');
-  return (
-    <div data-testid="start-error">
-      <ApiErrorMessage
-        message={error instanceof Error ? error.message : t('newSimWizard.preflight.requestError')}
-        {...apiErrorExtras(error)}
-      />
-    </div>
   );
 }

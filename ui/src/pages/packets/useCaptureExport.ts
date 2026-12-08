@@ -1,8 +1,6 @@
-import { useCallback } from 'react';
-import { useTranslation } from 'react-i18next';
 import { exportSessionCapture } from '../../api/client';
 import type { CapturePacket } from '../../api/packet-types';
-import { useToast } from '../../hooks/useToast';
+import { useActionFailure } from '../../hooks/useActionFailure';
 
 /**
  * downloadBlob hands the viewer a file. Both inspector exports need it, and
@@ -48,17 +46,19 @@ export function exportDissectionsJson(packets: CapturePacket[]) {
  * libpcap. Narrowing the capture is Wireshark's job once it opens.
  */
 export function useCaptureExport(sessionId: string | undefined) {
-  const { t } = useTranslation('pages');
-  const { showError } = useToast();
+  // Kept beside the toolbar until the session changes.
+  const failure = useActionFailure([sessionId]);
 
-  return useCallback(async () => {
+  const exportPcap = async () => {
     if (!sessionId) {
       return;
     }
+    failure.clear();
     try {
       downloadBlob(await exportSessionCapture(sessionId), `niac-${sessionId}.pcapng`);
     } catch (err) {
-      showError(err, t('packets.inspector.exportPcapError'));
+      failure.fail(err);
     }
-  }, [sessionId, showError, t]);
+  };
+  return { exportPcap, exportFailure: failure.error };
 }

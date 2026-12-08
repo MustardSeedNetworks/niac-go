@@ -20,6 +20,7 @@ import {
 import { useApiResource } from '../hooks/useApiResource';
 import { CollapsibleSection } from '../shared/CollapsibleSection';
 import { ConfirmDialog } from '../shared/ConfirmDialog';
+import { ActionFailure } from '../ui/ActionFailure';
 import { useDialogLabels } from '../ui/dialogLabels';
 
 export function DeviceEditorPage() {
@@ -38,6 +39,7 @@ export function DeviceEditorPage() {
     saving,
     deleting,
     message,
+    failure,
     fieldErrors,
     expandedSections,
     showYamlPreview,
@@ -110,6 +112,8 @@ export function DeviceEditorPage() {
           onSave={handleSave}
           onNavigateBack={requestNavigateBack}
         />
+
+        <ActionFailure error={failure} data-testid="device-save-error" />
 
         {showYamlPreview && <YamlPreviewSection yamlContent={yaml} />}
 

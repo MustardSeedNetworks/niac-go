@@ -1,6 +1,5 @@
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { type ApiErrorDetail, isApiError } from '../../api/errors';
 import {
   captureWalkProfile,
   createCapturedProfile,
@@ -8,8 +7,9 @@ import {
   type WalkCaptureCredentials,
   type WalkProfileReview,
 } from '../../api/walk-profile-client';
+import { useActionFailure } from '../../hooks/useActionFailure';
 import { Card } from '../../shared/Card';
-import { ApiErrorMessage } from '../../ui/ApiErrorMessage';
+import { ActionFailure } from '../../ui/ActionFailure';
 import { WalkProfileReviewForm } from './WalkProfileReviewForm';
 import { WalkProfileSource } from './WalkProfileSource';
 
@@ -41,10 +41,9 @@ export function WalkProfileCreator() {
   const [capture, setCapture] = useState<WalkCaptureCredentials>(emptyCapture);
   const [review, setReview] = useState<WalkProfileReview | null>(null);
   const [busy, setBusy] = useState<'idle' | 'reading' | 'capturing' | 'creating'>('idle');
-  const [error, setError] = useState<string | null>(null);
-  // The server enumerates why a capture failed (#1488); keeping only
-  // err.message discarded it at the last step (#1499).
-  const [errorDetails, setErrorDetails] = useState<readonly ApiErrorDetail[]>([]);
+  // The server enumerates why a capture failed (#1488); ActionFailure lists each
+  // finding with the next step and request ID. Cleared when the next action starts.
+  const failure = useActionFailure([]);
   const [createdRole, setCreatedRole] = useState<string | null>(null);
   const controller = useRef<AbortController | null>(null);
   const fileInput = useRef<HTMLInputElement | null>(null);
@@ -52,19 +51,17 @@ export function WalkProfileCreator() {
   const resetResult = () => {
     setReview(null);
     setCreatedRole(null);
-    setError(null);
-    setErrorDetails([]);
+    failure.clear();
   };
 
   const runImport = async () => {
     if (!file) return;
     if (file.size > maximumWalkBytes) {
-      setError(t('walkAnalyzer.profile.fileTooLarge'));
+      failure.setError({ message: t('walkAnalyzer.profile.fileTooLarge') });
       return;
     }
     setBusy('reading');
-    setError(null);
-    setErrorDetails([]);
+    failure.clear();
     setCreatedRole(null);
     controller.current = new AbortController();
     try {
@@ -77,8 +74,7 @@ export function WalkProfileCreator() {
       );
     } catch (caught) {
       if ((caught as Error).name !== 'AbortError') {
-        setError((caught as Error).message);
-        setErrorDetails(isApiError(caught) ? caught.details : []);
+        failure.fail(caught);
       }
     } finally {
       controller.current = null;
@@ -90,8 +86,7 @@ export function WalkProfileCreator() {
 
   const runCapture = async () => {
     setBusy('capturing');
-    setError(null);
-    setErrorDetails([]);
+    failure.clear();
     setCreatedRole(null);
     controller.current = new AbortController();
     try {
@@ -100,8 +95,7 @@ export function WalkProfileCreator() {
       );
     } catch (caught) {
       if ((caught as Error).name !== 'AbortError') {
-        setError((caught as Error).message);
-        setErrorDetails(isApiError(caught) ? caught.details : []);
+        failure.fail(caught);
       }
     } finally {
       controller.current = null;
@@ -119,8 +113,7 @@ export function WalkProfileCreator() {
   const createProfile = async () => {
     if (!review) return;
     setBusy('creating');
-    setError(null);
-    setErrorDetails([]);
+    failure.clear();
     try {
       const created = await createCapturedProfile({
         role: review.profile.role,
@@ -134,7 +127,7 @@ export function WalkProfileCreator() {
       setCreatedRole(created.role);
       setReview(null);
     } catch (caught) {
-      setError((caught as Error).message);
+      failure.fail(caught);
     } finally {
       setBusy('idle');
     }
@@ -163,7 +156,7 @@ export function WalkProfileCreator() {
           runCapture={runCapture}
           cancel={() => controller.current?.abort()}
         />
-        {error && <ApiErrorMessage message={error} details={errorDetails} />}
+        <ActionFailure error={failure.error} data-testid="walk-profile-error" />
         {createdRole && (
           <p
             role="status"

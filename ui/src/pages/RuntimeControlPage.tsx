@@ -1,6 +1,7 @@
 import { Activity, BellRing, PlugZap } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { toActionError } from '../api/actionError';
 import { fetchUsableInterfaces, startSimulation, stopSimulation } from '../api/client';
 import type {
   LibraryNetwork,
@@ -12,12 +13,14 @@ import { ConfigPicker } from '../components/simulation/ConfigPicker';
 import { PreflightStep } from '../components/wizard/PreflightStep';
 import { iconSizes } from '../constants/sizes';
 import { useAppContext } from '../contexts/AppContext';
+import { useActionFailure } from '../hooks/useActionFailure';
 import { useSimulationStatus } from '../hooks/useSimulationStatus';
-import { useToast } from '../hooks/useToast';
+import type { ActionErrorValue } from '../shared/ActionError';
 import { Card } from '../shared/Card';
 import { ConfirmDialog } from '../shared/ConfirmDialog';
 import { useUIStore } from '../stores/ui-store';
 import { ActionButton } from '../ui/ActionButton';
+import { ActionFailure } from '../ui/ActionFailure';
 import { useDialogLabels } from '../ui/dialogLabels';
 import { H2, SmallText } from '../ui/Typography';
 import { fileToText } from '../utils/file';
@@ -64,16 +67,22 @@ export function RuntimeControlPage() {
   const [stopping, setStopping] = useState(false);
   const [showStopConfirm, setShowStopConfirm] = useState(false);
   const [stopTarget, setStopTarget] = useState<SimulationStatus | null>(null);
-  // Success-only: a refused Start is shown beside Start (startError); other
-  // failures are toasts.
+  // Success-only: every failure is shown inline beside its action.
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
-  const { showError } = useToast();
+  // Why Review failed (nothing picked, the upload unreadable) and why Stop was
+  // refused; each stays beside its button until what it was about changes.
+  const prepareFailure = useActionFailure([
+    simulationSettings.selectedInterface,
+    simulationSettings.configName,
+    quickUploadFile,
+  ]);
   const { sessionId, setSessionId, selectedSession, sessions } = useAppContext();
   // Everything that describes "the running scenario" on this page describes
   // the one this browser selected. Falling back to the daemon's top-level
   // status keeps the two states it alone carries: no daemon (null) and a
   // daemon with nothing running.
   const shownSession = selectedSession ?? simStatus;
+  const stopFailure = useActionFailure([shownSession?.sessionId]);
   // Non-null exactly when a scenario is running, which is what the card below
   // is gated on; naming it here keeps the gate and the thing it describes the
   // same value.
@@ -88,25 +97,29 @@ export function RuntimeControlPage() {
   }, []);
 
   // Hydrate the interface dropdown so the user can pick an interface inline
-  // instead of having to open the Settings drawer.
+  // instead of having to open the Settings drawer. When the list cannot be
+  // read the picker would only say "no interfaces", so say why and offer a retry.
+  const [interfacesError, setInterfacesError] = useState<ActionErrorValue | null>(null);
+  const loadInterfaces = useCallback(async (isCancelled: () => boolean) => {
+    setInterfacesLoading(true);
+    setInterfacesError(null);
+    try {
+      const resp = await fetchUsableInterfaces();
+      if (!isCancelled()) setInterfaces(resp.interfaces);
+    } catch (err) {
+      if (!isCancelled()) setInterfacesError(toActionError(err));
+    } finally {
+      if (!isCancelled()) setInterfacesLoading(false);
+    }
+  }, []);
+
   useEffect(() => {
     let cancelled = false;
-    fetchUsableInterfaces()
-      .then((resp) => {
-        if (cancelled) return;
-        setInterfaces(resp.interfaces);
-      })
-      .catch(() => {
-        // Ignored — interface list is best-effort. The Configure button still
-        // works, and an empty list shows the "no interfaces" state below.
-      })
-      .finally(() => {
-        if (!cancelled) setInterfacesLoading(false);
-      });
+    void loadInterfaces(() => cancelled);
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [loadInterfaces]);
 
   const handleInterfaceChange = useCallback(
     (e: React.ChangeEvent<HTMLSelectElement>) => {
@@ -150,13 +163,20 @@ export function RuntimeControlPage() {
     simulationSettings.selectedInterface && (simulationSettings.configName || quickUploadFile);
 
   const handlePrepare = useCallback(async () => {
+    prepareFailure.clear();
     if (!simulationSettings.selectedInterface) {
-      showError(new Error(t('runtime.errorNoInterface')));
+      prepareFailure.setError({
+        message: t('runtime.errorNoInterface'),
+        hint: t('runtime.errorNoInterfaceHint'),
+      });
       return;
     }
 
     if (!simulationSettings.configName && !quickUploadFile) {
-      showError(new Error(t('runtime.errorNoConfig')));
+      prepareFailure.setError({
+        message: t('runtime.errorNoConfig'),
+        hint: t('runtime.errorNoConfigHint'),
+      });
       return;
     }
 
@@ -193,11 +213,18 @@ export function RuntimeControlPage() {
       });
     } catch (err) {
       if (requestSequence.current !== sequence) return;
-      showError(err);
+      prepareFailure.fail(err);
     } finally {
       if (requestSequence.current === sequence) setPreparing(false);
     }
-  }, [simulationSettings, quickUploadFile, showError, t]);
+  }, [
+    simulationSettings,
+    quickUploadFile,
+    prepareFailure.clear,
+    prepareFailure.fail,
+    prepareFailure.setError,
+    t,
+  ]);
 
   const handleStart = useCallback(
     async (request: SimulationRequest) => {
@@ -242,18 +269,26 @@ export function RuntimeControlPage() {
     setShowStopConfirm(false);
     setStopping(true);
     setSuccessMessage(null);
+    stopFailure.clear();
 
     try {
       await stopSimulation(stopTarget?.sessionId ?? simStatus?.sessionId);
       setSuccessMessage(t('runtime.stopSuccess'));
       refetchSimStatus();
     } catch (err) {
-      showError(err);
+      stopFailure.fail(err);
     } finally {
       setStopping(false);
       setStopTarget(null);
     }
-  }, [refetchSimStatus, showError, simStatus?.sessionId, stopTarget?.sessionId, t]);
+  }, [
+    refetchSimStatus,
+    stopFailure.clear,
+    stopFailure.fail,
+    simStatus?.sessionId,
+    stopTarget?.sessionId,
+    t,
+  ]);
 
   return (
     <div className="stack-xl">
@@ -348,6 +383,13 @@ export function RuntimeControlPage() {
               )}
             </div>
 
+            <ActionFailure
+              error={interfacesError}
+              onRetry={() => void loadInterfaces(() => false)}
+              data-testid="runtime-interfaces-error"
+            />
+            <ActionFailure error={prepareFailure.error} data-testid="runtime-prepare-error" />
+
             <ConfigPicker
               selection={{
                 source: quickUploadFile ? 'upload' : (simulationSettings.configSource ?? null),
@@ -397,6 +439,11 @@ export function RuntimeControlPage() {
               onStop={handleStopClick}
             />
           )}
+          <ActionFailure
+            error={stopFailure.error}
+            onRetry={() => handleStopClick(runningSession)}
+            data-testid="runtime-stop-error"
+          />
           <RunningSimulationCard
             simStatus={runningSession}
             stopping={stopping}

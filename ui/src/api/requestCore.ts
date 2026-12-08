@@ -1,4 +1,5 @@
 import i18n from '../i18n';
+import { warnOnce } from '../utils/diagnostics';
 import { ApiError, type ApiErrorDetail, NetworkError, TimeoutError } from './errors';
 
 /**
@@ -101,7 +102,8 @@ export function refreshSession(): Promise<boolean> {
       // The CSRF token is keyed to the access token the refresh replaced.
       csrfTokenPromise = null;
       return response.ok;
-    } catch {
+    } catch (error) {
+      warnOnce('session-refresh', error);
       return false;
     } finally {
       refreshPromise = null;
@@ -229,8 +231,9 @@ export async function sendBackgroundReport(path: string, payload: unknown): Prom
       credentials: 'same-origin',
       body: JSON.stringify(payload),
     });
-  } catch {
+  } catch (error) {
     // Best effort: a crash report that cannot be delivered is dropped.
+    warnOnce('background-report', error);
   }
 }
 
@@ -290,37 +293,52 @@ function isStaleCSRFRejection(status: number, method: string | undefined, text: 
 }
 
 /**
- * Server error payloads are JSON like `{error: "config_read_failed",
- * message: "Failed to read configuration", ...}`. Surface the message
- * field as the throwable's .message so callers don't end up rendering
- * the raw JSON blob; copy the error field into ApiError.code so feature
- * pages can branch on the failure kind.
+ * Server error payloads are JSON in one of two shapes: the legacy
+ * `{error: "config_read_failed", message, hint, details: [{field, issue}],
+ * requestId}` and foundation's apierr `{code, message, hint, details:
+ * [{field, reason}], requestId}`. Surface the message field as the throwable's
+ * .message so callers don't end up rendering the raw JSON blob, copy the code
+ * (or legacy error) field into ApiError.code so feature pages can branch on the
+ * failure kind, and read a finding's `reason` as its `issue`.
  */
 export function parseApiError(text: string, status: number, fallback = ''): ApiError {
   if (text) {
     try {
       const parsed = JSON.parse(text) as {
+        code?: string;
         error?: string;
         message?: string;
-        details?: ApiErrorDetail[];
+        details?: unknown;
         requestId?: string;
         hint?: string;
       };
       const message = parsed.message || fallback || text;
-      const code = parsed.error || 'API_ERROR';
+      const code = parsed.code || parsed.error || 'API_ERROR';
       return new ApiError(
         message,
         status,
         code,
-        parsed.details ?? [],
+        findings(parsed.details),
         parsed.requestId,
         parsed.hint,
       );
-    } catch {
+    } catch (error) {
       // Body wasn't JSON — fall through to raw text.
+      warnOnce('error-body-not-json', error);
     }
   }
   return new ApiError(text || fallback || 'Request failed', status);
+}
+
+/** The per-input findings of either shape, each as `issue`. */
+function findings(details: unknown): ApiErrorDetail[] {
+  if (!Array.isArray(details)) return [];
+  return (details as (Partial<ApiErrorDetail> & { reason?: string })[]).flatMap(
+    ({ reason, ...rest }) => {
+      const issue = rest.issue ?? reason;
+      return issue === undefined ? [] : [{ ...rest, issue }];
+    },
+  );
 }
 
 // FIX #175: Check if an error is retryable (network errors thrown by fetch()).

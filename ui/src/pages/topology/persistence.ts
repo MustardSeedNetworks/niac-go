@@ -1,3 +1,4 @@
+import { warnOnce } from '../../utils/diagnostics';
 import { DEFAULT_LAYOUT_MODE, LAYOUT_MODES, type LayoutMode } from './layout';
 
 /**
@@ -23,7 +24,8 @@ export function readSavedPositions(): SavedPositions {
     const raw = window.localStorage.getItem(TOPOLOGY_POSITIONS_KEY);
     if (!raw) return {};
     return JSON.parse(raw) as SavedPositions;
-  } catch {
+  } catch (error) {
+    warnOnce('topology-positions-read', error);
     return {};
   }
 }
@@ -32,8 +34,9 @@ export function writeSavedPositions(positions: SavedPositions): void {
   if (typeof window === 'undefined') return;
   try {
     window.localStorage.setItem(TOPOLOGY_POSITIONS_KEY, JSON.stringify(positions));
-  } catch {
-    // Quota / privacy mode — silently skip; positions will reset on reload.
+  } catch (error) {
+    // Quota / privacy mode: positions will reset on reload.
+    warnOnce('topology-positions-write', error);
   }
 }
 
@@ -41,8 +44,8 @@ export function clearSavedPositions(): void {
   if (typeof window === 'undefined') return;
   try {
     window.localStorage.removeItem(TOPOLOGY_POSITIONS_KEY);
-  } catch {
-    // No-op on quota / privacy mode.
+  } catch (error) {
+    warnOnce('topology-positions-clear', error);
   }
 }
 
@@ -53,8 +56,9 @@ export function readSavedLayoutMode(): LayoutMode {
     if (LAYOUT_MODES.some((m) => m.mode === raw)) {
       return raw as LayoutMode;
     }
-  } catch {
+  } catch (error) {
     // SSR / quota — fall through.
+    warnOnce('topology-layout-read', error);
   }
   return DEFAULT_LAYOUT_MODE;
 }
@@ -63,7 +67,7 @@ export function writeSavedLayoutMode(mode: LayoutMode): void {
   if (typeof window === 'undefined') return;
   try {
     window.localStorage.setItem(TOPOLOGY_LAYOUT_MODE_KEY, mode);
-  } catch {
-    // No-op on quota / privacy mode.
+  } catch (error) {
+    warnOnce('topology-layout-write', error);
   }
 }

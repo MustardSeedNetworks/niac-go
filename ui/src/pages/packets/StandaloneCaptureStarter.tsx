@@ -3,14 +3,15 @@ import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { startStandaloneCapture } from '../../api/client';
 import { iconSizes } from '../../constants/sizes';
+import { useActionFailure } from '../../hooks/useActionFailure';
 import { useUsableInterfacesResource } from '../../hooks/usePageResources';
 import { useResourceError } from '../../hooks/useResourceError';
-import { useToast } from '../../hooks/useToast';
 import { Card } from '../../shared/Card';
 import { FormField } from '../../shared/FormField';
 import { Input } from '../../shared/Input';
 import { Select } from '../../shared/Select';
 import { ActionButton } from '../../ui/ActionButton';
+import { ActionFailure } from '../../ui/ActionFailure';
 import { SmallText } from '../../ui/Typography';
 
 /**
@@ -39,7 +40,8 @@ export function StandaloneCaptureStarter({
   const [selectedIface, setSelectedIface] = useState('');
   const [bpfFilter, setBpfFilter] = useState('');
   const [busy, setBusy] = useState(false);
-  const { showError } = useToast();
+  // Why the daemon refused to start; kept until the interface or filter changes.
+  const startFailure = useActionFailure([selectedIface, bpfFilter]);
 
   // Default to the first usable interface once the list arrives.
   useEffect(() => {
@@ -53,6 +55,7 @@ export function StandaloneCaptureStarter({
       return;
     }
     setBusy(true);
+    startFailure.clear();
     try {
       await startStandaloneCapture({
         interface: selectedIface,
@@ -60,10 +63,10 @@ export function StandaloneCaptureStarter({
       });
       onStarted();
     } catch (err) {
-      showError(err);
+      startFailure.fail(err);
       setBusy(false);
     }
-  }, [bpfFilter, busy, onStarted, selectedIface, showError]);
+  }, [bpfFilter, busy, onStarted, selectedIface, startFailure.clear, startFailure.fail]);
 
   return (
     <Card>
@@ -131,6 +134,11 @@ export function StandaloneCaptureStarter({
               : t('packets.inspector.startCaptureButton')}
           </ActionButton>
         </div>
+        <ActionFailure
+          error={startFailure.error}
+          onRetry={() => void handleStart()}
+          data-testid="capture-start-error"
+        />
       </div>
     </Card>
   );

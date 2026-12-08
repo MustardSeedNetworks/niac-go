@@ -6,6 +6,7 @@ import {
   loadColoringRules,
   saveColoringRules,
 } from '../utils/coloring-rules';
+import { warnOnce } from '../utils/diagnostics';
 import { evaluate } from '../utils/filter/evaluator';
 import { parse, validate } from '../utils/filter/parser';
 import type { ASTNode } from '../utils/filter/types';
@@ -69,8 +70,9 @@ export function useColoringRules() {
               backgroundColor: rule.background,
             };
           }
-        } catch {
-          // Skip invalid rules
+        } catch (error) {
+          // A rule that cannot be evaluated colours nothing; the rest still apply.
+          warnOnce(`coloring-rule:${rule.name}`, error);
         }
       }
       return;

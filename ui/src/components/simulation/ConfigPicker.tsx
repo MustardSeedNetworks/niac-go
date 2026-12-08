@@ -6,8 +6,10 @@ import { duplicateLibraryNetwork, fetchLibraryNetworks } from '../../api/library
 import type { LibraryNetwork } from '../../api/types';
 import { iconSizes } from '../../constants/sizes';
 import { useActionPermission } from '../../contexts/ScopeContext';
+import { useActionFailure } from '../../hooks/useActionFailure';
 import { useFavorites } from '../../hooks/useFavorites';
 import { Tooltip } from '../../shared/Tooltip';
+import { ActionFailure } from '../../ui/ActionFailure';
 import { SmallText } from '../../ui/Typography';
 import {
   type ConfigItem,
@@ -44,9 +46,10 @@ export function ConfigPicker({
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<unknown>(null);
   const [duplicating, setDuplicating] = useState<string | null>(null);
-  const [duplicateNotice, setDuplicateNotice] = useState<
-    { kind: 'saved'; name: string } | { kind: 'failed'; reason: string } | null
-  >(null);
+  const [duplicateNotice, setDuplicateNotice] = useState<{ name: string } | null>(null);
+  // Kept beside the list until the operator picks another network to copy.
+  const duplicateFailure = useActionFailure([duplicating]);
+  const convertFailure = useActionFailure([]);
   const duplicatePermission = useActionPermission('edit');
   const [search, setSearch] = useState('');
   const [viewMode, setViewMode] = useState<ViewMode>(() => readPref(VIEW_PREF_KEY, 'grid'));
@@ -149,15 +152,13 @@ export function ConfigPicker({
   const handleDuplicate = async (name: string) => {
     setDuplicating(name);
     setDuplicateNotice(null);
+    duplicateFailure.clear();
     try {
       const saved = await duplicateLibraryNetwork({ copyFrom: name });
       setUserConfigs(await fetchLibraryNetworks());
-      setDuplicateNotice({ kind: 'saved', name: saved.name });
+      setDuplicateNotice({ name: saved.name });
     } catch (err) {
-      setDuplicateNotice({
-        kind: 'failed',
-        reason: err instanceof Error ? err.message : String(err),
-      });
+      duplicateFailure.fail(err);
     } finally {
       setDuplicating(null);
     }
@@ -175,11 +176,10 @@ export function ConfigPicker({
 
   const [convertingDsl, setConvertingDsl] = useState(false);
   const conversionPermission = useActionPermission('admin');
-  const [convertError, setConvertError] = useState<string | null>(null);
 
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0] ?? null;
-    setConvertError(null);
+    convertFailure.clear();
     if (!file) {
       onUpload(null);
       return;
@@ -196,7 +196,7 @@ export function ConfigPicker({
       return;
     }
     if (conversionPermission.disabled) {
-      setConvertError(conversionPermission.title);
+      convertFailure.setError({ message: conversionPermission.title });
       return;
     }
     setConvertingDsl(true);
@@ -207,11 +207,7 @@ export function ConfigPicker({
       const yamlFile = new File([result.yaml], yamlName, { type: 'application/x-yaml' });
       onUpload(yamlFile);
     } catch (err) {
-      setConvertError(
-        err instanceof Error
-          ? t('configPicker.javaDslConvertFailedWithReason', { reason: err.message })
-          : t('configPicker.javaDslConvertFailed'),
-      );
+      convertFailure.fail(err);
     } finally {
       setConvertingDsl(false);
     }
@@ -259,13 +255,9 @@ export function ConfigPicker({
           </button>
         )}
       </div>
-      {convertError && (
-        <SmallText className="text-status-error" role="alert">
-          {convertError}
-        </SmallText>
-      )}
+      <ActionFailure error={convertFailure.error} data-testid="config-convert-error" />
 
-      {duplicateNotice?.kind === 'saved' && (
+      {duplicateNotice && (
         <SmallText
           className="text-status-success"
           role="status"
@@ -274,11 +266,7 @@ export function ConfigPicker({
           {t('configPicker.duplicateSaved', { name: duplicateNotice.name })}
         </SmallText>
       )}
-      {duplicateNotice?.kind === 'failed' && (
-        <SmallText className="text-status-error" role="alert" data-testid="config-duplicate-failed">
-          {t('configPicker.duplicateFailed', { reason: duplicateNotice.reason })}
-        </SmallText>
-      )}
+      <ActionFailure error={duplicateFailure.error} data-testid="config-duplicate-failed" />
 
       {/* Search + view toggle */}
       <div className="flex flex-wrap items-center gap-compact">

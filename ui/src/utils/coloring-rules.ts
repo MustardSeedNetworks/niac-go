@@ -1,4 +1,5 @@
 import { COLOR_INPUT_FALLBACK } from '../theme/coloringRuleSwatches';
+import { warnOnce } from './diagnostics';
 import { safeGetItem, safeSetItem } from './storage';
 
 // Versioned because the field vocabulary moved to Wireshark's names: rules
@@ -79,8 +80,9 @@ export function loadColoringRules(): ColoringRule[] {
       if (Array.isArray(parsed) && parsed.length > 0) {
         return parsed;
       }
-    } catch {
+    } catch (error) {
       // A corrupt entry is the same as none: fall through to the defaults.
+      warnOnce('coloring-rules-parse', error);
     }
   }
   return getDefaultRules();

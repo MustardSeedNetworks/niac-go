@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { warnOnce } from '../utils/diagnostics';
 
 /**
  * useFavorites stores a Set of arbitrary string keys in localStorage so
@@ -20,8 +21,9 @@ export function useFavorites(storageKey: string) {
       if (Array.isArray(parsed)) {
         return new Set(parsed.filter((v): v is string => typeof v === 'string'));
       }
-    } catch {
+    } catch (error) {
       // Corrupted / non-JSON value — start clean.
+      warnOnce(`favorites-read:${storageKey}`, error);
     }
     return new Set();
   });
@@ -30,8 +32,9 @@ export function useFavorites(storageKey: string) {
     if (typeof window === 'undefined') return;
     try {
       window.localStorage.setItem(storageKey, JSON.stringify([...favorites]));
-    } catch {
+    } catch (error) {
       // Quota / privacy mode — just skip persistence.
+      warnOnce(`favorites-write:${storageKey}`, error);
     }
   }, [storageKey, favorites]);
 

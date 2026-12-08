@@ -10,7 +10,13 @@ vi.mock('../api/requestCore', () => ({ request: vi.fn().mockResolvedValue({}) })
 it('offers exactly Appearance, Daemon and About, opening on Appearance', () => {
   render(
     <MemoryRouter>
-      <SettingsDrawer isOpen onClose={vi.fn()} connectionStatus="connected" />
+      <SettingsDrawer
+        isOpen
+        onClose={vi.fn()}
+        connectionStatus="connected"
+        connectionError={null}
+        onRecheckConnection={vi.fn()}
+      />
     </MemoryRouter>,
   );
   expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
@@ -24,7 +30,13 @@ it('offers exactly Appearance, Daemon and About, opening on Appearance', () => {
 it('uses the shell connection state without starting another health poll', () => {
   render(
     <MemoryRouter>
-      <SettingsDrawer isOpen onClose={vi.fn()} connectionStatus="disconnected" />
+      <SettingsDrawer
+        isOpen
+        onClose={vi.fn()}
+        connectionStatus="disconnected"
+        connectionError={null}
+        onRecheckConnection={vi.fn()}
+      />
     </MemoryRouter>,
   );
   fireEvent.click(screen.getByRole('tab', { name: 'Daemon' }));

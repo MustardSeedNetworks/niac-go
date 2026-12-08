@@ -22,8 +22,8 @@ import {
 import { fetchScenarioProfiles } from '../../api/scenario-client';
 import type { TopologyLink } from '../../api/types';
 import { iconSizes } from '../../constants/sizes';
+import { useActionFailure } from '../../hooks/useActionFailure';
 import { useApiResource } from '../../hooks/useApiResource';
-import { useToast } from '../../hooks/useToast';
 import {
   createEdges,
   DeviceNode,
@@ -33,6 +33,7 @@ import {
 } from '../../pages/topology';
 import { TrunkEdge } from '../../pages/topology/TrunkEdge';
 import { Button } from '../../shared/Button';
+import { ActionFailure } from '../../ui/ActionFailure';
 import { SmallText } from '../../ui/Typography';
 import {
   DeviceEditorModal,
@@ -104,7 +105,6 @@ export function DraftTopologyComposer({
   onBusyChange,
 }: DraftTopologyComposerProps) {
   const { t } = useTranslation('pages');
-  const { showError } = useToast();
   const permission = useActionPermission('edit');
   const {
     data: profiles,
@@ -113,6 +113,8 @@ export function DraftTopologyComposer({
     refetch: refetchProfiles,
   } = useApiResource(fetchScenarioProfiles, ['scenario-profiles']);
   const [busy, setBusy] = useState(false);
+  // Why the daemon refused the last topology change; kept until the draft moves on.
+  const failure = useActionFailure([draft.revision]);
   const [deviceEditor, setDeviceEditor] = useState<DeviceEditorState | null>(null);
   const flowRef = useRef<ReactFlowInstance<DeviceNodeType, LinkEdge> | null>(null);
   const deviceCountRef = useRef(0);
@@ -155,6 +157,7 @@ export function DraftTopologyComposer({
   const applyMutation = useCallback(
     async (mutation: DraftTopologyMutation) => {
       if (permission.disabled) return false;
+      failure.clear();
       setBusy(true);
       onBusyChange(true);
       try {
@@ -162,7 +165,7 @@ export function DraftTopologyComposer({
         onDraftUpdate(updated);
         return true;
       } catch (error) {
-        showError(error);
+        failure.fail(error);
         setNodes(layoutedNodes);
         return false;
       } finally {
@@ -177,7 +180,8 @@ export function DraftTopologyComposer({
       onBusyChange,
       onDraftUpdate,
       setNodes,
-      showError,
+      failure.clear,
+      failure.fail,
       permission.disabled,
     ],
   );
@@ -190,7 +194,7 @@ export function DraftTopologyComposer({
         model.segmented &&
         model.segmentByDevice[connection.source] !== model.segmentByDevice[connection.target]
       ) {
-        showError(new Error(t('newSimWizard.topology.crossSegmentError')));
+        failure.setError({ message: t('newSimWizard.topology.crossSegmentError') });
         return;
       }
       setLinkEditor({
@@ -204,7 +208,7 @@ export function DraftTopologyComposer({
         existing: false,
       });
     },
-    [model.segmentByDevice, model.segmented, showError, t],
+    [model.segmentByDevice, model.segmented, failure.setError, t],
   );
 
   const interfaceOptions = useCallback(
@@ -345,6 +349,7 @@ export function DraftTopologyComposer({
 
   return (
     <div className="stack">
+      <ActionFailure error={failure.error} data-testid="topology-save-error" />
       <div className="flex flex-wrap items-center justify-between gap-default">
         <SmallText className="text-text-muted">{t('newSimWizard.topology.help')}</SmallText>
         <Button

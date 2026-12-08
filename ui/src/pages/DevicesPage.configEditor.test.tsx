@@ -123,7 +123,7 @@ describe('DevicesPage — config editor structured parse errors', () => {
     }
   });
 
-  it('surfaces the line-numbered message and passes the line to the editor on save failure', async () => {
+  it('lists the line-numbered finding and passes the line to the editor on save failure', async () => {
     updateConfig.mockRejectedValue(
       new ApiError('Configuration validation failed', 400, 'config_invalid', [
         { issue: 'line 3: mapping values are not allowed in this context', line: 3 },
@@ -143,9 +143,9 @@ describe('DevicesPage — config editor structured parse errors', () => {
     const saveButton = await screen.findByRole('button', { name: /save & reload simulation/i });
     await user.click(saveButton);
 
-    expect(
-      await screen.findByText('Line 3: line 3: mapping values are not allowed in this context'),
-    ).toBeInTheDocument();
+    const failure = await screen.findByTestId('config-save-error');
+    expect(failure).toHaveTextContent('Configuration validation failed');
+    expect(failure).toHaveTextContent('line 3: line 3: mapping values are not allowed');
     expect(latestErrorLine).toBe(3);
   });
 
@@ -168,10 +168,11 @@ describe('DevicesPage — config editor structured parse errors', () => {
     const saveButton = await screen.findByRole('button', { name: /save & reload simulation/i });
     await user.click(saveButton);
 
-    expect(await screen.findByText('Line 5: boom')).toBeInTheDocument();
+    expect(await screen.findByTestId('config-save-error')).toHaveTextContent('line 5: boom');
     expect(latestErrorLine).toBe(5);
 
     await user.type(editor, 'y');
     expect(latestErrorLine).toBeNull();
+    expect(screen.queryByTestId('config-save-error')).not.toBeInTheDocument();
   });
 });

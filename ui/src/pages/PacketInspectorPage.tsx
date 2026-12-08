@@ -7,10 +7,10 @@ import { BpfFilterBar } from '../components/BpfFilterBar';
 import { CaptureWorkspace } from '../components/capture/CaptureWorkspace';
 import { iconSizes } from '../constants/sizes';
 import { useAppContext } from '../contexts/AppContext';
+import { useActionFailure } from '../hooks/useActionFailure';
 import { isPacketStreamEvent, usePacketStream } from '../hooks/useEventSource';
 import { useCaptureResource } from '../hooks/usePageResources';
 import { useResourceError } from '../hooks/useResourceError';
-import { useToast } from '../hooks/useToast';
 import { Button } from '../shared/Button';
 import { CollapsibleSection } from '../shared/CollapsibleSection';
 import { ConfirmDialog } from '../shared/ConfirmDialog';
@@ -18,6 +18,7 @@ import { cx } from '../shared/cx';
 import { EmptyState } from '../shared/EmptyState';
 import { Tooltip } from '../shared/Tooltip';
 import { ActionButton } from '../ui/ActionButton';
+import { ActionFailure } from '../ui/ActionFailure';
 import { useDialogLabels } from '../ui/dialogLabels';
 import { PcapAnalyzerPage } from './PcapAnalyzerPage';
 import { packetFromStreamEvent } from './packets/packet-from-stream';
@@ -61,28 +62,31 @@ export function PacketInspectorPage() {
   const [autoScroll, setAutoScroll] = useState(true);
   const [showStopCaptureConfirm, setShowStopCaptureConfirm] = useState(false);
   const [stoppingCapture, setStoppingCapture] = useState(false);
-  const { showError } = useToast();
+  // Why the daemon refused to stop the capture; kept until the capture changes.
+  const stopFailure = useActionFailure([captureStatus?.interface]);
 
   // Stopping the standalone capture ends the only source of live frames on
   // this page and cannot be undone without restarting on the interface, so
   // it asks first.
   const handleStopCaptureConfirmed = useCallback(async () => {
     setStoppingCapture(true);
+    stopFailure.clear();
     try {
       await stopStandaloneCapture();
       refetchCapture();
       setShowStopCaptureConfirm(false);
     } catch (err) {
-      showError(err);
+      stopFailure.fail(err);
+      setShowStopCaptureConfirm(false);
     } finally {
       setStoppingCapture(false);
     }
-  }, [refetchCapture, showError]);
+  }, [refetchCapture, stopFailure.clear, stopFailure.fail]);
 
   // Gated the same way the packet stream is: a session listed but no longer
   // running has no ring, and the export would 404 into a toast.
   const exportSessionId = simRunning ? (sessionId ?? undefined) : undefined;
-  const handleExportPcap = useCaptureExport(exportSessionId);
+  const { exportPcap: handleExportPcap, exportFailure } = useCaptureExport(exportSessionId);
 
   const { appendPacket } = buffer;
   const { connected, reconnect } = usePacketStream({
@@ -238,6 +242,8 @@ export function PacketInspectorPage() {
 
       {view === 'live' && streamActive && (
         <>
+          <ActionFailure error={stopFailure.error} data-testid="capture-stop-error" />
+          <ActionFailure error={exportFailure} data-testid="capture-export-error" />
           <CaptureWorkspace
             packets={buffer.visible}
             toolbar={toolbar}

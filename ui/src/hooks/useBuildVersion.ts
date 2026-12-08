@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { warnOnce } from '../utils/diagnostics';
 
 /**
  * Build metadata served by the backend's unauthenticated /__version endpoint.
@@ -56,8 +57,9 @@ export function useBuildVersion(): BuildVersion {
           setData(body);
         }
       })
-      .catch(() => {
-        // Swallow: FALLBACK is already in state.
+      .catch((error: unknown) => {
+        // FALLBACK is already in state.
+        warnOnce('build-version', error);
       });
     return () => {
       cancelled = true;

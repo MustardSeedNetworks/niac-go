@@ -12,10 +12,11 @@ import {
 } from '../../api/client';
 import { fetchLibraryWalks, type LibraryFileEntry } from '../../api/library-client';
 import type { DeviceDetailResponse } from '../../api/types';
+import { useActionFailure } from '../../hooks/useActionFailure';
 import { useApiResource } from '../../hooks/useApiResource';
 import { AuthoredDeviceSchema } from '../../schemas/forms';
+import type { ActionErrorValue } from '../../shared/ActionError';
 import { parseAuthoredDevice, serializeAuthoredDevice } from '../../utils/authored-device-yaml';
-import { getErrorMessage } from '../../utils/format';
 import type { StatusMessage } from './DeviceEditorHeader';
 import type { AuthoredDevice, AuthoredValue } from './generated/authored-device.generated';
 import { DEVICE_SECTIONS } from './generated/sections.generated';
@@ -72,6 +73,8 @@ export interface UseDeviceEditorReturn {
   saving: boolean;
   deleting: boolean;
   message: StatusMessage | null;
+  /** The daemon's reason for the last refused save or delete. */
+  failure: ActionErrorValue | null;
   fieldErrors: DeviceFieldErrors;
   expandedSections: Set<string>;
   showYamlPreview: boolean;
@@ -161,6 +164,8 @@ export const useDeviceEditor = (): UseDeviceEditorReturn => {
   // shows, so dirtiness is measured on it: clearing a field the author never
   // set is not an edit, and comparing the in-memory objects would say it was.
   const yaml = useMemo(() => serializeAuthoredDevice(device), [device]);
+  // Why the daemon refused the last save or delete, kept until the device is edited.
+  const failure = useActionFailure([yaml]);
   const isDirty = useMemo(() => {
     if (isNewDevice && originalDevice === null) {
       return Boolean(device.name?.trim());
@@ -241,6 +246,7 @@ export const useDeviceEditor = (): UseDeviceEditorReturn => {
     const name = result.output.name;
     setSaving(true);
     setMessage(null);
+    failure.clear();
 
     try {
       if (isNewDevice) {
@@ -269,11 +275,11 @@ export const useDeviceEditor = (): UseDeviceEditorReturn => {
         setOriginalDevice(device);
       }
     } catch (err) {
-      setMessage({ type: 'error', text: getErrorMessage(err) });
+      failure.fail(err);
     } finally {
       setSaving(false);
     }
-  }, [device, yaml, hostname, isNewDevice, queryClient, t]);
+  }, [device, yaml, hostname, isNewDevice, queryClient, t, failure.clear, failure.fail]);
 
   const handleDelete = useCallback(async () => {
     if (!hostname || isNewDevice) {
@@ -281,6 +287,7 @@ export const useDeviceEditor = (): UseDeviceEditorReturn => {
     }
 
     setDeleting(true);
+    failure.clear();
     try {
       await deleteDevice(hostname);
       queryClient.removeQueries({ queryKey: ['config-device', hostname] });
@@ -289,10 +296,10 @@ export const useDeviceEditor = (): UseDeviceEditorReturn => {
       setOriginalDevice(device);
       setSavedDestination('/device-config');
     } catch (err) {
-      setMessage({ type: 'error', text: getErrorMessage(err) });
+      failure.fail(err);
       setDeleting(false);
     }
-  }, [hostname, isNewDevice, device, queryClient]);
+  }, [hostname, isNewDevice, device, queryClient, failure.clear, failure.fail]);
 
   const handleDiscard = useCallback(() => {
     if (isNewDevice) {
@@ -337,6 +344,7 @@ export const useDeviceEditor = (): UseDeviceEditorReturn => {
     saving,
     deleting,
     message,
+    failure: failure.error,
     fieldErrors,
     expandedSections,
     showYamlPreview,

@@ -1,3 +1,4 @@
+import { warnOnce } from '../utils/diagnostics';
 import {
   AUTH_DISCONNECT_EVENT,
   buildUrl,
@@ -56,7 +57,8 @@ async function postLogout(withCSRF: boolean): Promise<Response | null> {
       headers,
       credentials: 'same-origin',
     });
-  } catch {
+  } catch (error) {
+    warnOnce(withCSRF ? 'logout-with-csrf' : 'logout-refresh-cookie', error);
     return null;
   }
 }

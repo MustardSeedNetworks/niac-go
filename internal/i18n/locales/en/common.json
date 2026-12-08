@@ -25,9 +25,19 @@
     "switchToDarkMode": "Switch to dark mode",
     "switchToLightMode": "Switch to light mode"
   },
-  "apiError": {
-    "hint": "What to do: {{hint}}",
-    "requestId": "Request ID {{requestId}} (the daemon log has the details)"
+  "actionError": {
+    "aborted": "The action was cancelled.",
+    "copied": "Copied",
+    "copy": "Copy",
+    "hintLabel": "What to do",
+    "internal": "Something went wrong in the interface.",
+    "line": "line {{line}}: {{issue}}",
+    "network": "Could not reach the daemon.",
+    "requestId": "Request ID",
+    "retry": "Retry",
+    "retryHint": "Retry the action. If it keeps failing, report it with what you were doing.",
+    "timeout": "The daemon did not answer in time.",
+    "unreachableHint": "Check that the daemon is running and reachable from this browser, then retry."
   },
   "app": {
     "fullName": "Network In A Can",

@@ -988,7 +988,7 @@ jobs:
   # of .github@main (a canonical change there reaches this repo only when this
   # pin moves).
   ci-conformance:
-    uses: MustardSeedNetworks/.github/.github/workflows/ci-conformance.yml@8ba0f06d1f6ac78cd2b19c2ec22af92cb3c38459 # .github#315, untagged
+    uses: MustardSeedNetworks/.github/.github/workflows/ci-conformance.yml@01084737919b838098ce52ce348157fe95177af3 # .github#369, untagged
     permissions:
       contents: read
       id-token: write
@@ -1526,6 +1526,21 @@ jobs:
         npm run test:e2e:permissions
         npm run test:e2e:unsaved
 
+  # Reports error handling that tells the user nothing: empty and opaque
+  # catches, String(err), toast-only failures, and Go handlers that write a 5xx
+  # without logging the cause (ADR 0006). The UI findings are at zero; the Go
+  # half belongs to the apierr adoption, which turns `strict` on once it lands.
+  actionable-errors:
+    needs: [changes]
+    if: needs.changes.outputs.frontend == 'true' || needs.changes.outputs.backend == 'true' || needs.changes.outputs.ci_infra == 'true'
+    permissions:
+      contents: read
+      id-token: write
+    uses: MustardSeedNetworks/.github/.github/workflows/actionable-errors.yml@01084737919b838098ce52ce348157fe95177af3 # .github#369, untagged
+    with:
+      ui-dir: ui/src
+      go-dir: internal
+
   # ===========================================================================
   # CI Complete — dispatcher / branch-protection aggregator
   # ===========================================================================
@@ -1627,6 +1642,7 @@ jobs:
       - build
       - e2e
       - phone-width
+      - actionable-errors
       - i18n
       - storybook
       - codeql-alert-gate
