@@ -41,7 +41,7 @@ completion and structural validation. Runtime validation remains authoritative.
 For a headless run:
 
 ```bash
-sudo niac daemon --once eth0 lab.yaml
+sudo niac daemon --once eth0 lab.yaml --attachment-policy eth0=direct
 ```
 
 For the HTTPS API and web UI:

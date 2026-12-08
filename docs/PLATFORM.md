@@ -234,7 +234,7 @@ All protocols are supported on all platforms:
 Debug verbosity is one global level and behaves the same on every platform:
 
 ```bash
-sudo niac daemon --once -d 3 en0 config.yaml   # 0 quiet .. 3 trace
+sudo niac daemon --once -d 3 en0 config.yaml --attachment-policy en0=direct   # 0 quiet .. 3 trace
 ```
 
 ---

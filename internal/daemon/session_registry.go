@@ -26,7 +26,7 @@ func newSessionRegistry() *sessionRegistry {
 	return &sessionRegistry{sessions: make(map[string]*Simulation)}
 }
 
-func (r *sessionRegistry) validateReplacement(sessionID string, binding fabric.Binding) error {
+func (r *sessionRegistry) validateBinding(sessionID string, binding fabric.Binding) error {
 	if sessionID == "" {
 		return ErrSessionIDRequired
 	}
@@ -40,7 +40,7 @@ func (r *sessionRegistry) validateReplacement(sessionID string, binding fabric.B
 	// unisolated ownership of the whole interface, so it still excludes
 	// everything else.
 	for id, active := range r.sessions {
-		if id == sessionID || active.Binding.Interface != binding.Interface {
+		if active.Binding.Interface != binding.Interface {
 			continue
 		}
 		if active.Binding.Mode == fabric.ModeDirect || binding.Mode == fabric.ModeDirect {
@@ -63,10 +63,8 @@ func (r *sessionRegistry) validateReplacement(sessionID string, binding fabric.B
 	return nil
 }
 
-func (r *sessionRegistry) replace(sessionID string, simulation *Simulation) *Simulation {
-	previous := r.sessions[sessionID]
+func (r *sessionRegistry) add(sessionID string, simulation *Simulation) {
 	r.sessions[sessionID] = simulation
-	return previous
 }
 
 func (r *sessionRegistry) remove(sessionID string) *Simulation {

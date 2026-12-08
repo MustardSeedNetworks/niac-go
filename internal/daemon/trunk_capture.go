@@ -152,15 +152,6 @@ func (c *trunkCapture) register(vlan uint16) (*trunkSessionTransport, error) {
 	return transport, nil
 }
 
-func (c *trunkCapture) replace(vlan uint16) (*trunkSessionTransport, *trunkSessionTransport) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	previous := c.sessions[vlan]
-	replacement := c.newTransport(vlan)
-	c.sessions[vlan] = replacement
-	return replacement, previous
-}
-
 func (c *trunkCapture) newTransport(vlan uint16) *trunkSessionTransport {
 	return &trunkSessionTransport{
 		parent: c,
@@ -168,15 +159,6 @@ func (c *trunkCapture) newTransport(vlan uint16) *trunkSessionTransport {
 		rx:     make(chan []byte, trunkIngressQueue),
 		closed: make(chan struct{}),
 	}
-}
-
-func (c *trunkCapture) restore(vlan uint16, replacement, previous *trunkSessionTransport) {
-	c.mu.Lock()
-	if c.sessions[vlan] == replacement {
-		c.sessions[vlan] = previous
-	}
-	c.mu.Unlock()
-	replacement.close()
 }
 
 func (c *trunkCapture) unregister(vlan uint16, transport *trunkSessionTransport) {

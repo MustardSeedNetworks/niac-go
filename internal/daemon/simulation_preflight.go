@@ -10,7 +10,9 @@ import (
 	"github.com/MustardSeedNetworks/niac-go/internal/protocols"
 )
 
-// PreflightSimulation compiles a routed request without opening capture or changing runtime state.
+// PreflightSimulation compiles a request without opening capture or changing
+// runtime state. A flat scenario is checked for an approved binding, as its
+// start is.
 func (d *Daemon) PreflightSimulation(req api.SimulationRequest) (_ fabric.Report, err error) {
 	req = resolveExampleRequest(d.withDefaultBinding(req))
 	if hostErr := hostInterfaceRefusal(req.Interface, e2eDryRunSimulation(), true); hostErr != nil {
@@ -31,12 +33,7 @@ func (d *Daemon) PreflightSimulation(req api.SimulationRequest) (_ fabric.Report
 		if err = protocols.ValidateConfiguredBehaviorTargets(cfg, nil); err != nil {
 			return fabric.NewReport(), fmt.Errorf("%w: %w", api.ErrSimulationConfigInvalid, err)
 		}
-		if req.AttachmentMode == fabric.ModeTrunk {
-			return fabric.CompilePhysicalBinding(d.bindingFromRequest(req)), nil
-		}
-		report := fabric.NewReport()
-		report.Safe = true
-		return report, nil
+		return fabric.CompilePhysicalBinding(d.bindingFromRequest(req)), nil
 	}
 	report := fabric.Compile(cfg, d.bindingFromRequest(req))
 	if report.Safe {

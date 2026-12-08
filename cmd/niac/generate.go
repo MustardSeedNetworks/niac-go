@@ -621,7 +621,7 @@ func printSummary(outputFile string, cfg *generatedConfig) {
 	_, _ = fmt.Fprintf(
 		os.Stdout,
 		"  %s\n",
-		color.CyanString("sudo niac daemon --once en0 %s", outputFile),
+		color.CyanString("sudo niac daemon --once en0 %s --attachment-policy en0=direct", outputFile),
 	)
 }
 

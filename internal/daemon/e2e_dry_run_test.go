@@ -12,7 +12,10 @@ import (
 func TestStartSimulationE2EDryRunDoesNotOpenInterface(t *testing.T) {
 	t.Setenv(e2eDryRunEnv, "1")
 
-	d, err := NewDaemon(Config{StoragePath: "disabled"})
+	d, err := NewDaemon(Config{
+		StoragePath:        "disabled",
+		AttachmentPolicies: directPolicies("missing-e2e-interface"),
+	})
 	if err != nil {
 		t.Fatalf("NewDaemon() error = %v", err)
 	}

@@ -148,17 +148,6 @@ func TestStartingASessionDoesNotStealTheDefaultFromAnother(t *testing.T) {
 		t.Fatalf("default session = %q, want hospital to keep it", got)
 	}
 
-	// Restarting the session that holds the default keeps it, rather than
-	// leaving the daemon with no default at all.
-	if err = d.StartSimulation(
-		trunkSessionRequest("hospital", 200),
-	); err != nil {
-		t.Fatalf("StartSimulation(hospital) restart: %v", err)
-	}
-	if got := d.GetStatus().SessionID; got != "hospital" {
-		t.Errorf("after restart default session = %q, want hospital", got)
-	}
-
 	// Selecting explicitly is still honoured — this is a default, not a lock.
 	if err = d.SelectSimulation("warehouse"); err != nil {
 		t.Fatal(err)

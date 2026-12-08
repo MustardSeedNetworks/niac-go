@@ -53,8 +53,8 @@ func startPinTestSimulation(t *testing.T, scenario string) *Daemon {
 	t.Helper()
 	t.Setenv(e2eDryRunEnv, "true")
 	t.Setenv("NIAC_CONFIGS_DIR", t.TempDir())
-	daemon := replacementTestDaemon(t)
-	req := replacementRequest("unused")
+	daemon := routedTestDaemon(t)
+	req := routedTestRequest("unused")
 	req.Attachment = "cyberscope"
 	req.ConfigData = scenario
 	if err := daemon.StartSimulation(req); err != nil {
@@ -125,7 +125,7 @@ func TestPinAttachmentClientMovesAnAlreadyPinnedClient(t *testing.T) {
 
 func TestPinAttachmentClientRefusalLeavesScenarioAndSessionIntact(t *testing.T) {
 	networkScenario := strings.Replace(
-		replacementRequest("router").ConfigData, "name: tester", "name: cyberscope", 1)
+		routedTestRequest("router").ConfigData, "name: tester", "name: cyberscope", 1)
 	tests := []struct {
 		name     string
 		scenario string

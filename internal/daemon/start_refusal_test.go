@@ -71,12 +71,12 @@ func TestCaptureOpenRefusal(t *testing.T) {
 
 func TestSessionConflictNamesTheHolder(t *testing.T) {
 	registry := newSessionRegistry()
-	registry.replace("clinic", &Simulation{Binding: fabric.Binding{Interface: "eth0", Mode: fabric.ModeDirect}})
+	registry.add("clinic", &Simulation{Binding: fabric.Binding{Interface: "eth0", Mode: fabric.ModeDirect}})
 
-	err := registry.validateReplacement("hospital", fabric.Binding{Interface: "eth0", Mode: fabric.ModeDirect})
+	err := registry.validateBinding("hospital", fabric.Binding{Interface: "eth0", Mode: fabric.ModeDirect})
 	var refusal *api.OperatorError
 	if !errors.As(err, &refusal) || !errors.Is(err, api.ErrSimulationSessionConflict) {
-		t.Fatalf("validateReplacement() = %v, want a session conflict refusal", err)
+		t.Fatalf("validateBinding() = %v, want a session conflict refusal", err)
 	}
 	if !strings.Contains(refusal.Message, `"clinic"`) ||
 		!strings.Contains(refusal.Hint, "niac simulation stop clinic") {

@@ -346,7 +346,7 @@ dhcp:
 3. **Check debug output:**
 
    ```bash
-   sudo niac daemon --once -d 3 en0 config.yaml
+   sudo niac daemon --once -d 3 en0 config.yaml --attachment-policy en0=direct
    ```
 
 4. **Monitor LLDP traffic:**
@@ -432,7 +432,7 @@ Timeout: No Response from 10.0.0.1
 4. **Check debug output:**
 
    ```bash
-   sudo niac daemon --once -d 3 en0 config.yaml
+   sudo niac daemon --once -d 3 en0 config.yaml --attachment-policy en0=direct
    ```
 
 **Solution:**
@@ -548,7 +548,7 @@ snmp_agent:
 4. **Check debug output:**
 
    ```bash
-   sudo niac daemon --once -d 3 en0 config.yaml
+   sudo niac daemon --once -d 3 en0 config.yaml --attachment-policy en0=direct
    ```
 
 **Common Causes:**
@@ -660,7 +660,7 @@ dns:
 3. **Check member interface status:**
 
    ```bash
-   sudo niac daemon --once -d 3 en0 config.yaml
+   sudo niac daemon --once -d 3 en0 config.yaml --attachment-policy en0=direct
    ```
 
 **LACP Mode Combinations:**
@@ -784,7 +784,7 @@ devices:
 4. **Monitor STP:**
 
    ```bash
-   sudo niac daemon --once -d 3 en0 config.yaml
+   sudo niac daemon --once -d 3 en0 config.yaml --attachment-policy en0=direct
    sudo tcpdump -i en0 ether dst 01:80:c2:00:00:00
    ```
 
@@ -823,7 +823,7 @@ devices:
 
    ```bash
    # Monitor packet rate
-   sudo niac daemon --once en0 config.yaml
+   sudo niac daemon --once en0 config.yaml --attachment-policy en0=direct
    ```
 
 2. **Identify traffic sources:**
@@ -925,7 +925,7 @@ devices:
 
    ```bash
    # Are you running on correct interface?
-   sudo niac daemon --once en0 config.yaml  # Not lo0!
+   sudo niac daemon --once en0 config.yaml --attachment-policy en0=direct  # Not lo0!
    ```
 
 5. **Check routing:**
@@ -939,7 +939,7 @@ devices:
 
 ```bash
 # Run NiAC-Go on correct interface
-sudo niac daemon --once en0 config.yaml  # Physical interface
+sudo niac daemon --once en0 config.yaml --attachment-policy en0=direct  # Physical interface
 
 # Enable ICMP
 devices:
@@ -963,10 +963,10 @@ Error: failed to open interface en0: permission denied
 
 ```bash
 # ❌ Wrong
-niac daemon --once en0 config.yaml
+niac daemon --once en0 config.yaml --attachment-policy en0=direct
 
 # ✅ Correct
-sudo niac daemon --once en0 config.yaml
+sudo niac daemon --once en0 config.yaml --attachment-policy en0=direct
 ```
 
 ### Interface not found
@@ -1001,8 +1001,8 @@ Error: interface en0 not found
 
 ```bash
 # Use correct interface name
-sudo niac daemon --once eth0 config.yaml  # Linux
-sudo niac daemon --once en0 config.yaml   # macOS
+sudo niac daemon --once eth0 config.yaml --attachment-policy eth0=direct  # Linux
+sudo niac daemon --once en0 config.yaml --attachment-policy en0=direct   # macOS
 ```
 
 ## SNMP Issues
@@ -1083,7 +1083,7 @@ reads the same level.
 
 ```bash
 # Raise verbosity for a single-shot run
-sudo niac daemon --once -d 3 en0 config.yaml
+sudo niac daemon --once -d 3 en0 config.yaml --attachment-policy en0=direct
 
 # Or change it on a running daemon, without restarting the simulation
 curl -sk -X PUT https://localhost:8445/api/v1/debug/level \
@@ -1144,7 +1144,7 @@ sudo niac daemon
 
 ```bash
 # Run with verbose output
-sudo niac daemon --once -d 3 en0 config.yaml
+sudo niac daemon --once -d 3 en0 config.yaml --attachment-policy en0=direct
 
 # Monitor system logs (macOS)
 log show --predicate 'process == "niac"' --last 1h
@@ -1153,7 +1153,7 @@ log show --predicate 'process == "niac"' --last 1h
 journalctl -u niac -f
 
 # Check for errors
-sudo niac daemon --once en0 config.yaml 2>&1 | grep -i error
+sudo niac daemon --once en0 config.yaml --attachment-policy en0=direct 2>&1 | grep -i error
 ```
 
 ## Getting Help

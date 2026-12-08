@@ -8,7 +8,7 @@ import (
 )
 
 // D19: a real trunk port carries a native VLAN — untagged frames alongside
-// tagged ones. NIAC refused it: validateReplacement required *both* sessions to
+// tagged ones. NIAC refused it: validateBinding required *both* sessions to
 // be ModeTrunk, so an access/direct session and any other session on the same
 // interface was rejected outright. You could have N tagged scenarios, or one
 // untagged scenario, never both.
@@ -27,28 +27,28 @@ func nativeBinding() fabric.Binding {
 
 func TestNativeSessionCoexistsWithTaggedSessions(t *testing.T) {
 	registry := newSessionRegistry()
-	registry.replace("tagged-200", &Simulation{Binding: trunkBinding(200)})
-	registry.replace("tagged-201", &Simulation{Binding: trunkBinding(201)})
+	registry.add("tagged-200", &Simulation{Binding: trunkBinding(200)})
+	registry.add("tagged-201", &Simulation{Binding: trunkBinding(201)})
 
-	if err := registry.validateReplacement("native", nativeBinding()); err != nil {
+	if err := registry.validateBinding("native", nativeBinding()); err != nil {
 		t.Fatalf("native session alongside tagged sessions = %v, want accepted", err)
 	}
 }
 
 func TestTaggedSessionCoexistsWithNativeSession(t *testing.T) {
 	registry := newSessionRegistry()
-	registry.replace("native", &Simulation{Binding: nativeBinding()})
+	registry.add("native", &Simulation{Binding: nativeBinding()})
 
-	if err := registry.validateReplacement("tagged-200", trunkBinding(200)); err != nil {
+	if err := registry.validateBinding("tagged-200", trunkBinding(200)); err != nil {
 		t.Fatalf("tagged session alongside a native session = %v, want accepted", err)
 	}
 }
 
 func TestSecondNativeSessionIsRejected(t *testing.T) {
 	registry := newSessionRegistry()
-	registry.replace("native", &Simulation{Binding: nativeBinding()})
+	registry.add("native", &Simulation{Binding: nativeBinding()})
 
-	err := registry.validateReplacement("native-2", nativeBinding())
+	err := registry.validateBinding("native-2", nativeBinding())
 	if !errors.Is(err, ErrInterfaceInUse) {
 		t.Fatalf("second native session = %v, want ErrInterfaceInUse — a port has one native VLAN", err)
 	}
@@ -56,20 +56,11 @@ func TestSecondNativeSessionIsRejected(t *testing.T) {
 
 func TestDuplicateTaggedVLANStillRejected(t *testing.T) {
 	registry := newSessionRegistry()
-	registry.replace("tagged-200", &Simulation{Binding: trunkBinding(200)})
+	registry.add("tagged-200", &Simulation{Binding: trunkBinding(200)})
 
-	err := registry.validateReplacement("other", trunkBinding(200))
+	err := registry.validateBinding("other", trunkBinding(200))
 	if !errors.Is(err, ErrPhysicalVLANInUse) {
 		t.Fatalf("duplicate VLAN = %v, want ErrPhysicalVLANInUse", err)
-	}
-}
-
-func TestReplacingTheSameSessionIsAllowed(t *testing.T) {
-	registry := newSessionRegistry()
-	registry.replace("native", &Simulation{Binding: nativeBinding()})
-
-	if err := registry.validateReplacement("native", nativeBinding()); err != nil {
-		t.Fatalf("restarting the same native session = %v, want accepted", err)
 	}
 }
 

@@ -203,7 +203,7 @@ func runScenarioUse(args []string) error {
 	fmt.Fprintln(os.Stdout)
 	fmt.Fprintln(os.Stdout, "Next steps:")
 	fmt.Fprintf(os.Stdout, "  niac validate %s\n", outputFile)
-	fmt.Fprintf(os.Stdout, "  sudo niac daemon --once en0 %s\n", outputFile)
+	fmt.Fprintf(os.Stdout, "  sudo niac daemon --once en0 %s --attachment-policy en0=direct\n", outputFile)
 
 	return nil
 }
@@ -274,7 +274,7 @@ func describeDevices(scenarioName string, devices []config.Device) {
 	fmt.Fprintln(os.Stdout)
 	fmt.Fprintln(os.Stdout, "To use this scenario:")
 	fmt.Fprintf(os.Stdout, "  niac scenario use %s config.yaml\n", scenarioName)
-	fmt.Fprintln(os.Stdout, "  sudo niac daemon --once en0 config.yaml")
+	fmt.Fprintln(os.Stdout, "  sudo niac daemon --once en0 config.yaml --attachment-policy en0=direct")
 }
 
 func describeDeviceInfo(device config.Device) {

@@ -710,7 +710,7 @@ engine, allowing you to:
   - Start/stop simulations from the web UI
   - Change network interfaces without restarting
   - Switch between different configuration files
-  - Replace the active simulation without restarting the daemon
+  - Stop one scenario and start another without restarting the daemon
   - Run several scenarios at once, one per physical VLAN, on a trunk attachment
 
 The daemon serves HTTPS on 127.0.0.1:8445 by default. Every request needs
@@ -723,7 +723,9 @@ Local CLI commands read the credential the daemon publishes in
 
 Physical attachments a simulation may bind come from --attachment-policy flags
 and from the root-owned policy file 'niac attachment-policy' manages; the
-daemon merges both at start and refuses to start if they contradict. A policy
+daemon merges both at start and refuses to start if they contradict. Every
+scenario, flat or routed, starts only on an approved interface, loopback
+included, and a --once run is no exception. A policy
 file that anyone but root could have written is ignored with an error in the
 log.
 ```
@@ -735,7 +737,7 @@ Flags:
       --api-token string                API bearer token for automation (preferred: NIAC_API_TOKEN).
       --attachment string               With --once, the logical attachment to bind
       --attachment-mode string          With --once, the physical binding mode: direct, access or trunk (default "direct")
-      --attachment-policy stringArray   Operator-approved routed attachment (repeatable): INTERFACE=direct, INTERFACE=access:VLAN, or INTERFACE=trunk:VLAN,.... Merged with the policy file (see 'niac attachment-policy').
+      --attachment-policy stringArray   Operator-approved physical attachment (repeatable): INTERFACE=direct, INTERFACE=access:VLAN, or INTERFACE=trunk:VLAN,.... Merged with the policy file (see 'niac attachment-policy').
       --cert-dir string                 Directory holding the self-signed cert and key (default: NIAC_CERT_DIR, else the installed service's certs directory, else certs/ in the working directory)
   -d, --debug int                       Simulation log verbosity: 0 quiet, 1 normal, 2 verbose, 3 trace (default 1)
       --duration duration               With --once, how long to run before stopping (0 runs until interrupted)
@@ -2247,13 +2249,13 @@ against the daemon instead.
 
 ```bash
 # Basic simulation, stopped with Ctrl-C
-sudo niac daemon --once en0 config.yaml
+sudo niac daemon --once en0 config.yaml --attachment-policy en0=direct
 
 # Bounded run with trace logging
 sudo niac daemon --once -d 3 --duration 60s en0 config.yaml
 
 # A named scenario instead of a path
-sudo niac daemon --once en0 basic-network
+sudo niac daemon --once en0 basic-network --attachment-policy en0=direct
 
 # Validate without running
 niac validate config.yaml
@@ -2273,7 +2275,7 @@ niac scenario use router my-router.yaml
 niac validate my-router.yaml
 
 # Run the simulation
-sudo niac daemon --once en0 my-router.yaml
+sudo niac daemon --once en0 my-router.yaml --attachment-policy en0=direct
 ```
 
 #### 2. CI/CD Pipeline Integration
@@ -2312,7 +2314,7 @@ niac validate lab-network.yaml --verbose
 niac validate lab-network.yaml
 
 # 5. Run simulation
-sudo niac daemon --once en0 lab-network.yaml
+sudo niac daemon --once en0 lab-network.yaml --attachment-policy en0=direct
 ```
 
 #### 4. Debugging Network Issues

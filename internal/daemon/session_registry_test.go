@@ -9,53 +9,39 @@ import (
 
 func TestSessionRegistryAllowsDistinctTrunkVLANs(t *testing.T) {
 	registry := newSessionRegistry()
-	registry.replace("hospital", &Simulation{Binding: trunkBinding(200)})
+	registry.add("hospital", &Simulation{Binding: trunkBinding(200)})
 
-	if err := registry.validateReplacement("warehouse", trunkBinding(201)); err != nil {
-		t.Fatalf("validateReplacement() error = %v", err)
+	if err := registry.validateBinding("warehouse", trunkBinding(201)); err != nil {
+		t.Fatalf("validateBinding() error = %v", err)
 	}
 }
 
 func TestSessionRegistryRejectsDuplicateTrunkVLAN(t *testing.T) {
 	registry := newSessionRegistry()
-	registry.replace("hospital", &Simulation{Binding: trunkBinding(200)})
+	registry.add("hospital", &Simulation{Binding: trunkBinding(200)})
 
-	err := registry.validateReplacement("warehouse", trunkBinding(200))
+	err := registry.validateBinding("warehouse", trunkBinding(200))
 	if !errors.Is(err, ErrPhysicalVLANInUse) {
-		t.Fatalf("validateReplacement() error = %v, want ErrPhysicalVLANInUse", err)
-	}
-}
-
-func TestSessionRegistryAllowsAtomicReplacementWithinSession(t *testing.T) {
-	registry := newSessionRegistry()
-	previous := &Simulation{Binding: trunkBinding(200)}
-	registry.replace("hospital", previous)
-
-	if err := registry.validateReplacement("hospital", trunkBinding(201)); err != nil {
-		t.Fatalf("validateReplacement() error = %v", err)
-	}
-	replacement := &Simulation{Binding: trunkBinding(201)}
-	if got := registry.replace("hospital", replacement); got != previous {
-		t.Fatalf("replace() previous = %p, want %p", got, previous)
+		t.Fatalf("validateBinding() error = %v, want ErrPhysicalVLANInUse", err)
 	}
 }
 
 func TestSessionRegistryRejectsMixedOwnershipOnOneInterface(t *testing.T) {
 	registry := newSessionRegistry()
-	registry.replace("direct", &Simulation{Binding: fabric.Binding{
+	registry.add("direct", &Simulation{Binding: fabric.Binding{
 		Interface: "eth0", Mode: fabric.ModeDirect,
 	}})
 
-	err := registry.validateReplacement("hospital", trunkBinding(200))
+	err := registry.validateBinding("hospital", trunkBinding(200))
 	if !errors.Is(err, ErrInterfaceInUse) {
-		t.Fatalf("validateReplacement() error = %v, want ErrInterfaceInUse", err)
+		t.Fatalf("validateBinding() error = %v, want ErrInterfaceInUse", err)
 	}
 }
 
 func TestSessionRegistryRemove(t *testing.T) {
 	registry := newSessionRegistry()
 	active := &Simulation{Binding: trunkBinding(200)}
-	registry.replace("hospital", active)
+	registry.add("hospital", active)
 
 	if got := registry.remove("hospital"); got != active {
 		t.Fatalf("remove() = %p, want %p", got, active)

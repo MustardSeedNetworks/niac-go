@@ -33,7 +33,11 @@ func TestConfigDebugLevelReachesTheSimulation(t *testing.T) {
 	t.Setenv(e2eDryRunEnv, "1")
 
 	for _, want := range []int{0, 3} {
-		d, err := NewDaemon(Config{StoragePath: "disabled", DebugLevel: want})
+		d, err := NewDaemon(Config{
+			StoragePath:        "disabled",
+			DebugLevel:         want,
+			AttachmentPolicies: directPolicies(debugLevelRequest().Interface),
+		})
 		if err != nil {
 			t.Fatalf("NewDaemon: %v", err)
 		}

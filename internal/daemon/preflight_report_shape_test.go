@@ -37,7 +37,9 @@ func assertNoNullArrays(t *testing.T, report fabric.Report) {
 // diagnostics all came back null on a 200 response.
 func TestPreflightNonRoutedAccessModeReturnsArrays(t *testing.T) {
 	t.Setenv(e2eDryRunEnv, "true")
-	d := &Daemon{}
+	d := &Daemon{cfg: Config{AttachmentPolicies: []fabric.PhysicalAttachmentPolicy{{
+		Interface: "eth0", Mode: fabric.ModeAccess, AccessVLAN: 210,
+	}}}}
 	req := api.SimulationRequest{
 		Interface: "eth0", Attachment: "tester", AttachmentMode: fabric.ModeAccess,
 		AccessVLAN: 210, ConfigData: `

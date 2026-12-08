@@ -58,7 +58,7 @@ make build
 ./niac validate my-lab.yaml
 
 # Run once on eth0 in the foreground (needs CAP_NET_RAW or sudo)
-sudo ./niac daemon --once eth0 my-lab.yaml
+sudo ./niac daemon --once eth0 my-lab.yaml --attachment-policy eth0=direct
 
 # Or start the daemon + web UI (-H keeps the data directory root's own)
 sudo -H ./niac daemon

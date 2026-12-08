@@ -140,10 +140,27 @@ func sessionConflict(holder string, what string) *api.OperatorError {
 		Status:  http.StatusConflict,
 		Code:    api.CodeSessionConflict,
 		Message: fmt.Sprintf("%s is already used by running scenario %q.", what, holder),
-		Hint: fmt.Sprintf("Stop %q first (Stop on the Simulation page, or niac simulation stop %s), "+
-			"or pick another interface or VLAN.", holder, holder),
-		Cause: api.ErrSimulationSessionConflict,
+		Hint:    stopSessionHint(holder) + ", or pick another interface or VLAN.",
+		Cause:   api.ErrSimulationSessionConflict,
 	}
+}
+
+// sessionAlreadyRunning refuses a start under the ID of a running scenario.
+// Replacing it in place would tear down a session the operator may not have
+// meant to touch.
+func sessionAlreadyRunning(id string) *api.OperatorError {
+	return &api.OperatorError{
+		Status:  http.StatusConflict,
+		Code:    api.CodeSessionConflict,
+		Message: fmt.Sprintf("Scenario %q is already running.", id),
+		Hint:    stopSessionHint(id) + ", or start this one under another scenario ID.",
+		Details: []api.ErrorDetail{{Field: "sessionId", Issue: "already running", Value: id}},
+		Cause:   api.ErrSimulationSessionConflict,
+	}
+}
+
+func stopSessionHint(holder string) string {
+	return fmt.Sprintf("Stop %q first (Stop on the Simulation page, or niac simulation stop %s)", holder, holder)
 }
 
 // hostInterfaceDiagnostic is the preflight form of a host-interface refusal,
