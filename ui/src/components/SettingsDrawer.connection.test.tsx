@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { expect, it, vi } from 'vitest';
 import { request } from '../api/requestCore';
@@ -44,4 +44,30 @@ it('uses the shell connection state without starting another health poll', () =>
   expect(screen.getByTestId('connection-status')).toHaveAccessibleName(
     'Backend unreachable Offline',
   );
+});
+
+it('says why the daemon is unreachable and rechecks on Retry', () => {
+  const onRecheckConnection = vi.fn();
+  render(
+    <MemoryRouter>
+      <SettingsDrawer
+        isOpen
+        onClose={vi.fn()}
+        connectionStatus="disconnected"
+        connectionError={{
+          code: 'unreachable',
+          message: 'The daemon did not answer in time.',
+          hint: 'Check that the daemon is running.',
+        }}
+        onRecheckConnection={onRecheckConnection}
+      />
+    </MemoryRouter>,
+  );
+  fireEvent.click(screen.getByRole('tab', { name: 'Daemon' }));
+
+  const shown = screen.getByTestId('daemon-connection-error');
+  expect(shown).toHaveTextContent('The daemon did not answer in time.');
+  expect(shown).toHaveTextContent('Check that the daemon is running.');
+  fireEvent.click(within(shown).getByTestId('action-error-retry'));
+  expect(onRecheckConnection).toHaveBeenCalledOnce();
 });

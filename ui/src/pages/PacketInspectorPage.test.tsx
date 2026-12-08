@@ -11,6 +11,7 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { ApiError } from '../api/errors';
 import { renderWithResources as render } from '../test/renderWithResources';
 import '../i18n'; // initialise i18next before the page renders (uses t('packets.inspector.*'))
 import { goldenEvents } from '../test/capturePackets';
@@ -382,5 +383,96 @@ describe('PacketInspectorPage — stop capture confirmation', () => {
 
     await waitFor(() => expect(stopStandaloneCapture).toHaveBeenCalledTimes(1));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+  it('shows why the daemon refused to stop the capture, beside it, with its request ID', async () => {
+    const user = userEvent.setup();
+    stopStandaloneCapture.mockRejectedValue(
+      new ApiError(
+        'The capture is already closing.',
+        409,
+        'conflict',
+        [],
+        'REQ-CAP',
+        'Wait a moment and look at the interface again.',
+      ),
+    );
+    render(
+      <MemoryRouter>
+        <PacketInspectorPage />
+      </MemoryRouter>,
+    );
+
+    await user.click(await screen.findByRole('button', { name: 'Stop capture' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Stop the capture?' });
+    await user.click(within(dialog).getByRole('button', { name: 'Stop capture' }));
+
+    const shown = await screen.findByTestId('capture-stop-error');
+    expect(shown).toHaveTextContent('The capture is already closing.');
+    expect(within(shown).getByTestId('action-error-hint')).toHaveTextContent(
+      'look at the interface',
+    );
+    expect(within(shown).getByTestId('action-error-request-id')).toHaveTextContent('REQ-CAP');
+  });
+});
+
+describe('PacketInspectorPage — start capture', () => {
+  beforeEach(() => {
+    fetchCaptureStatus.mockReset().mockResolvedValue({ running: false });
+    fetchSimulationStatus.mockReset().mockResolvedValue({ running: false });
+    fetchUsableInterfaces
+      .mockReset()
+      .mockResolvedValue({ interfaces: [{ name: 'en9', addresses: [] }] });
+    startStandaloneCapture.mockReset();
+    selectedSessionId = null;
+  });
+
+  it('keeps the refusal beside Start until the filter changes, then offers Retry', async () => {
+    const user = userEvent.setup();
+    startStandaloneCapture.mockRejectedValue(
+      new ApiError(
+        'Permission denied opening en9.',
+        403,
+        'permission_denied',
+        [{ field: 'interface', issue: 'needs packet-capture rights' }],
+        'REQ-START',
+        'Run `sudo niac setcap`, then start again.',
+      ),
+    );
+    render(
+      <MemoryRouter>
+        <PacketInspectorPage />
+      </MemoryRouter>,
+    );
+
+    await user.click(await screen.findByRole('button', { name: 'Start capture' }));
+
+    const shown = await screen.findByTestId('capture-start-error');
+    expect(shown).toHaveTextContent('Permission denied opening en9.');
+    expect(within(shown).getByTestId('action-error-details')).toHaveTextContent(
+      'interface needs packet-capture rights',
+    );
+    expect(within(shown).getByTestId('action-error-hint')).toHaveTextContent('sudo niac setcap');
+    expect(within(shown).getByTestId('action-error-request-id')).toHaveTextContent('REQ-START');
+
+    startStandaloneCapture.mockResolvedValue(undefined);
+    await user.click(within(shown).getByTestId('action-error-retry'));
+    await waitFor(() => expect(startStandaloneCapture).toHaveBeenCalledTimes(2));
+    expect(screen.queryByTestId('capture-start-error')).not.toBeInTheDocument();
+  });
+
+  it('removes the refusal as soon as the operator edits the filter', async () => {
+    const user = userEvent.setup();
+    startStandaloneCapture.mockRejectedValue(new ApiError('refused', 403, 'permission_denied'));
+    render(
+      <MemoryRouter>
+        <PacketInspectorPage />
+      </MemoryRouter>,
+    );
+
+    await user.click(await screen.findByRole('button', { name: 'Start capture' }));
+    await screen.findByTestId('capture-start-error');
+    await user.type(screen.getByPlaceholderText(/port 80/i), 'tcp');
+
+    expect(screen.queryByTestId('capture-start-error')).not.toBeInTheDocument();
   });
 });

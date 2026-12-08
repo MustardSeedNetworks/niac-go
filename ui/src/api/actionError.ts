@@ -20,7 +20,7 @@ import { ApiError } from './errors';
  */
 export function toActionError(err: unknown): ActionErrorWire {
   if (err instanceof ApiError) return fromApiError(err);
-  if (err instanceof Error && err.name === 'AbortError') {
+  if (isAbort(err)) {
     return { code: 'aborted', message: i18n.t('common:actionError.aborted') };
   }
   if (err instanceof TypeError) return unreachable('network');
@@ -35,6 +35,11 @@ export function toActionError(err: unknown): ActionErrorWire {
         hint: i18n.t('common:actionError.retryHint'),
       }
     : wire;
+}
+
+/** A cancelled request: fetch rejects with a DOMException, which is not always an `Error`. */
+function isAbort(err: unknown): boolean {
+  return typeof err === 'object' && err !== null && Reflect.get(err, 'name') === 'AbortError';
 }
 
 function unreachable(code: 'network' | 'unreachable'): ActionErrorWire {

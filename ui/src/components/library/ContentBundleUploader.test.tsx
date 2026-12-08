@@ -3,7 +3,7 @@ vi.mock('../../contexts/ScopeContext', () => ({
   useActionPermission: () => ({ disabled: false }),
 }));
 
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import '../../i18n';
 import { ApiError } from '../../api/errors';
@@ -66,9 +66,16 @@ describe('ContentBundleUploader', () => {
     expect(screen.queryByText('bundle.tar.gz', { exact: false })).not.toBeInTheDocument();
   });
 
-  it('surfaces a structured error message via toast on failure', async () => {
+  it('shows the daemon failure beside Install until another file is chosen', async () => {
     vi.mocked(installContentBundleWithProgress).mockRejectedValue(
-      new ApiError('bundle is corrupt', 400, 'bundle_invalid'),
+      new ApiError(
+        'bundle is corrupt',
+        400,
+        'bundle_invalid',
+        [{ field: 'manifest.json', issue: 'is missing' }],
+        'REQ-3',
+        'Rebuild the bundle with `niac library pack`.',
+      ),
     );
 
     renderWithToasts(<ContentBundleUploader />);
@@ -76,6 +83,15 @@ describe('ContentBundleUploader', () => {
     fireEvent.change(input, { target: { files: [makeFile('bundle.tar.gz', 1024)] } });
     fireEvent.click(screen.getByTestId('content-bundle-install'));
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('bundle is corrupt');
+    const shown = await screen.findByTestId('content-bundle-install-error');
+    expect(shown).toHaveTextContent('bundle is corrupt');
+    expect(within(shown).getByTestId('action-error-details')).toHaveTextContent(
+      'manifest.json is missing',
+    );
+    expect(within(shown).getByTestId('action-error-hint')).toHaveTextContent('niac library pack');
+    expect(within(shown).getByTestId('action-error-request-id')).toHaveTextContent('REQ-3');
+
+    fireEvent.change(input, { target: { files: [makeFile('other.tar.gz', 2048)] } });
+    expect(screen.queryByTestId('content-bundle-install-error')).not.toBeInTheDocument();
   });
 });
