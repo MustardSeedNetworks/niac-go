@@ -257,3 +257,23 @@ func TestStopFaultLogsTheScrubbedCause(t *testing.T) {
 		t.Fatalf("log lacks the cause or request ID: %s", logs.String())
 	}
 }
+
+// TestNotApprovedRefusalLogsTheScrubbedCause: the daemon scrubs a compile
+// failure before the API sees it, and the refusal logs that scrubbed text
+// rather than withholding it (interface_not_approved is the case ADR 0006
+// was written for).
+func TestNotApprovedRefusalLogsTheScrubbedCause(t *testing.T) {
+	logs := captureLogs(t)
+	policyDenied := fabric.CompilePhysicalBinding(fabric.Binding{Interface: "feth0", Mode: fabric.ModeDirect})
+	scrubbed := NewScrubbedError(fabric.NewUnsafeTopologyError(policyDenied.Diagnostics),
+		"scrubbed compile failure for feth0")
+	server := &Server{daemon: &preflightDaemon{startErr: scrubbed}}
+	rec := httptest.NewRecorder()
+
+	server.handleSimulationStart(rec, httptest.NewRequest(http.MethodPost, "/api/v1/simulation",
+		strings.NewReader(`{"interface":"feth0","scenarioName":"basic-network"}`)))
+
+	body := assertRefusal(t, rec, http.StatusForbidden, apierr.InterfaceNotApproved, "not approved",
+		"niac attachment-policy add feth0=direct")
+	assertContainsAll(t, "log", logs.String(), "scrubbed compile failure for feth0", "request_id="+body.RequestID)
+}
