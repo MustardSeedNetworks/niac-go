@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/MustardSeedNetworks/foundation/pkg/authlog"
 	"github.com/MustardSeedNetworks/foundation/pkg/httpserver/route"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/api/ratelimit"
@@ -122,22 +123,7 @@ func Middleware(d Deps, next http.HandlerFunc) http.HandlerFunc {
 		required := tokenstore.RequiredScopeForMethod(r.Method)
 		if scope < required {
 			d.WriteErr(w, r, http.StatusForbidden, "forbidden", "token lacks required scope")
-			// #1257 (Wave 5): unified `event=auth.forbidden` across
-			// seed/niac/stem so SIEM rules can filter authz denials with one
-			// expression. `reason` distinguishes niac's scope-based denial from
-			// seed's role-based denial so detections can still split on mechanism.
-			d.Logger.WarnContext(r.Context(),
-				"[API] Forbidden request: token scope insufficient",
-				"event", "auth.forbidden",
-				"reason", "scope",
-				"requestID", requestID,
-				"clientIP", clientIP,
-				"userAgent", r.UserAgent(),
-				"path", r.URL.Path,
-				"method", r.Method,
-				"tokenScope", scope.String(),
-				"requiredScope", required.String(),
-			)
+			authlog.Forbidden(r.Context(), d.Logger, r, authlog.ReasonScope, clientIP, "")
 			return
 		}
 
@@ -175,17 +161,7 @@ func AdminProtect(
 		if !ok || scope < tokenstore.ScopeAdmin {
 			writeErr(w, r, http.StatusForbidden, "forbidden",
 				"this operation requires an admin-scoped token")
-			logger.WarnContext(r.Context(),
-				"[API] Forbidden request: admin scope required",
-				"event", "auth.forbidden",
-				"reason", "scope",
-				"requestID", route.RequestID(r.Context()),
-				"clientIP", clientIP(r),
-				"userAgent", r.UserAgent(),
-				"path", r.URL.Path,
-				"method", r.Method,
-				"requiredScope", tokenstore.ScopeAdmin.String(),
-			)
+			authlog.Forbidden(r.Context(), logger, r, authlog.ReasonScope, clientIP(r), "")
 
 			return
 		}
