@@ -8,20 +8,25 @@ describe('parseApiError', () => {
     {
       name: 'keeps the request id the daemon sent',
       body: JSON.stringify({
-        error: 'library_list_failed',
-        message: 'Failed to list networks',
+        code: 'internal',
+        message: "The library's networks could not be listed.",
         requestId: 'REQ123',
       }),
       want: {
-        code: 'library_list_failed',
-        message: 'Failed to list networks',
+        code: 'internal',
+        message: "The library's networks could not be listed.",
         requestId: 'REQ123',
       },
     },
     {
       name: 'leaves it unset when there was none',
-      body: JSON.stringify({ error: 'not_found', message: 'Network not found' }),
+      body: JSON.stringify({ code: 'not_found', message: 'Network not found' }),
       want: { code: 'not_found', message: 'Network not found', requestId: undefined },
+    },
+    {
+      name: 'does not read the retired {error} envelope as a code',
+      body: JSON.stringify({ error: 'not_found', message: 'Network not found' }),
+      want: { code: 'API_ERROR', message: 'Network not found' },
     },
     {
       name: 'leaves it unset for a body that is not JSON',
@@ -72,7 +77,7 @@ describe('parseApiError (apierr field and positions)', () => {
         code: 'config_invalid',
         details: [
           { field: 'devices[1].mac', issue: 'duplicate MAC address', line: 7, column: 3 },
-          { field: undefined, issue: 'mapping values are not allowed', line: 3 },
+          { issue: 'mapping values are not allowed', line: 3 },
           { field: 'sessionId', issue: 'required' },
           { issue: 'two devices share 10.0.0.1' },
         ],
