@@ -156,14 +156,14 @@ func writeSystemMetrics(w io.Writer, startTime time.Time, memStats *runtime.MemS
 	)
 }
 
-func (s *Server) handleMetrics(w http.ResponseWriter, _ *http.Request) {
+func (s *Server) handleMetrics(w http.ResponseWriter, r *http.Request) {
 	s.configMu.RLock()
 	stk := s.cfg.Stack
 	cfg := s.cfg.Config
 	s.configMu.RUnlock()
 
 	if stk == nil {
-		http.Error(w, "no simulation running", http.StatusServiceUnavailable)
+		writeAPIError(w, r, errNoSimulation)
 		return
 	}
 

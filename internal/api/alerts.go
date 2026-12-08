@@ -23,8 +23,8 @@ func (s *Server) handleAlerts(w http.ResponseWriter, r *http.Request) {
 
 		// SECURITY FIX MEDIUM-3: Validate input fields
 		if validationErrors := validateAlertConfig(req); len(validationErrors) > 0 {
-			writeError(w, r, http.StatusBadRequest, "validation_failed",
-				"Alert configuration validation failed", validationErrors)
+			writeAPIError(w, r, invalid("The alert configuration is not valid.",
+				"Fix the fields listed and save again.", validationErrors...))
 
 			return
 		}
@@ -33,7 +33,7 @@ func (s *Server) handleAlerts(w http.ResponseWriter, r *http.Request) {
 		s.writeJSON(w, s.getAlertConfig())
 	default:
 		w.Header().Set("Allow", "GET, PUT, POST")
-		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		methodNotAllowed(w, r)
 	}
 }
 

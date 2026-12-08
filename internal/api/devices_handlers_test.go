@@ -11,6 +11,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
+
 	"github.com/MustardSeedNetworks/niac-go/internal/api/sse"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/config"
@@ -544,7 +546,7 @@ func TestHandleDeviceCloneSourceNotFound(t *testing.T) {
 	}
 }
 
-func TestHandleDeviceCloneWithoutConfigReturnsNotFound(t *testing.T) {
+func TestHandleDeviceCloneWithoutConfigIsRefused(t *testing.T) {
 	server := newDeviceTestServer(t)
 	server.cfg.Config = nil
 	body := `{"newHostname":"clone1"}`
@@ -555,8 +557,11 @@ func TestHandleDeviceCloneWithoutConfigReturnsNotFound(t *testing.T) {
 
 	server.handleDevicesV2(rec, req)
 
-	if rec.Code != http.StatusNotFound {
-		t.Fatalf("status = %d, want %d: %s", rec.Code, http.StatusNotFound, rec.Body.String())
+	if rec.Code != http.StatusUnprocessableEntity {
+		t.Fatalf("status = %d, want %d: %s", rec.Code, http.StatusUnprocessableEntity, rec.Body.String())
+	}
+	if body := decodeAPIError(t, rec); body.Code != apierr.Precondition {
+		t.Fatalf("code = %q, want %q", body.Code, apierr.Precondition)
 	}
 }
 

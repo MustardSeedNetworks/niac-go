@@ -13,6 +13,7 @@ import (
 	"strings"
 
 	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
+	"github.com/MustardSeedNetworks/foundation/pkg/apierr/classify"
 
 	"gopkg.in/yaml.v3"
 
@@ -20,12 +21,57 @@ import (
 	"github.com/MustardSeedNetworks/niac-go/internal/converter"
 )
 
+// errNoConfigLoaded refuses a device read or change while no scenario is loaded.
+var errNoConfigLoaded = apierr.New(apierr.Precondition,
+	"No scenario is loaded, so there are no devices to read or change.",
+	"Start a scenario on the Simulation page or with `niac simulation start -i <interface> --scenario <name>`, "+
+		"then retry.")
+
+func deviceNotFound(hostname string) *apierr.Error {
+	return apierr.New(apierr.NotFound,
+		fmt.Sprintf("Device %s does not exist in the loaded scenario.", hostname),
+		"Pick a device from the Devices page.").WithField("hostname")
+}
+
+func invalidHostname(finding apierr.Detail) *apierr.Error {
+	return invalid("The device hostname is not valid.",
+		"Change the hostname as the finding describes and try again.", finding)
+}
+
+func invalidManagement(cause error) *apierr.Error {
+	return apierr.Wrap(cause, apierr.ConfigInvalid,
+		"The device's management settings are not valid.",
+		"Fix the finding listed and save again.").
+		WithDetails(apierr.Detail{Reason: cause.Error()})
+}
+
+// updateFinding names the input a rejected partial update refused, when the
+// refusal says which.
+func updateFinding(err error) apierr.Detail {
+	switch {
+	case errors.Is(err, ErrInvalidMACAddress):
+		return apierr.Detail{Field: "mac", Reason: err.Error()}
+	case errors.Is(err, ErrInvalidIPAddress):
+		return apierr.Detail{Field: "ip", Reason: err.Error()}
+	}
+	return apierr.Detail{Reason: err.Error()}
+}
+
+// saveFailure explains a configuration that could not be written back: an
+// operating-system condition the operator can fix, or a fault in the daemon.
+func saveFailure(err error) *apierr.Error {
+	if e := classify.Cause(err); e != nil {
+		return e
+	}
+	return internalFault(err, "The configuration could not be saved.")
+}
+
 func (s *Server) validateDeviceCreatePreconditions(
 	w http.ResponseWriter, r *http.Request, hostname string,
 ) (*config.Config, error) {
 	cfg := s.currentConfig()
 	if cfg == nil {
-		writeError(w, r, http.StatusBadRequest, "config_not_found", "No configuration loaded", nil)
+		writeAPIError(w, r, errNoConfigLoaded)
 		return nil, errValidationFailed
 	}
 	if err := s.validateDeviceAddition(w, r, cfg, hostname); err != nil {
@@ -39,26 +85,23 @@ func (s *Server) validateDeviceAddition(
 ) error {
 	deviceCount := cfg.DeviceCount()
 	if deviceCount >= s.deviceBudget() {
-		writeError(w, r, http.StatusTooManyRequests, "device_limit_reached",
-			fmt.Sprintf("Maximum device count of %d reached", s.deviceBudget()), nil)
+		writeAPIError(w, r, apierr.New(apierr.Precondition,
+			fmt.Sprintf("This installation is at its limit of %d devices.", s.deviceBudget()),
+			"Delete a device you no longer need, then add this one again."))
 		return errValidationFailed
 	}
 
 	if len(cfg.Segments) > 0 {
-		writeError(
-			w,
-			r,
-			http.StatusConflict,
-			"segmented_config_requires_replacement",
-			"Devices in segmented configurations must be changed through whole-config replacement",
-			nil,
-		)
+		writeAPIError(w, r, apierr.New(apierr.Conflict,
+			"This configuration is split into segments, so its devices cannot be changed one at a time.",
+			"Edit the whole configuration on the Configuration page and save it."))
 		return errValidationFailed
 	}
 
 	if deviceExists(cfg.Devices, hostname) {
-		writeError(w, r, http.StatusConflict, "device_exists",
-			fmt.Sprintf("Device '%s' already exists", hostname), nil)
+		writeAPIError(w, r, apierr.New(apierr.Conflict,
+			fmt.Sprintf("Device %s already exists in the loaded scenario.", hostname),
+			"Pick another name.").WithField("hostname"))
 		return errValidationFailed
 	}
 	return nil
@@ -140,31 +183,15 @@ func (s *Server) createAndSaveDevice(
 ) (*config.Device, error) {
 	newDevice, err := createDeviceFromRequest(req, s.authoredIncludeDir())
 	if err != nil {
-		s.logger.ErrorContext(
-			r.Context(),
-			"[API] Device creation failed",
-			"error",
-			err,
-			"hostname",
-			req.Hostname,
-		)
-
 		line, msg := parseYAMLError(err)
-		writeError(w, r, http.StatusBadRequest, "device_creation_failed",
-			"Failed to create device from request", []apierr.Detail{detailAt("", msg, line, 0)})
+		writeAPIError(w, r, invalid("The device could not be created from this request.",
+			"Fix the finding listed and add the device again.", detailAt("", msg, line, 0)))
 
 		return nil, err
 	}
 
 	if validationErr := config.ValidateDeviceManagementRequirements(newDevice); validationErr != nil {
-		writeError(
-			w,
-			r,
-			http.StatusBadRequest,
-			"management_config_invalid",
-			"Device management configuration is invalid",
-			[]apierr.Detail{{Reason: validationErr.Error()}},
-		)
+		writeAPIError(w, r, invalidManagement(validationErr))
 		return nil, validationErr
 	}
 
@@ -172,14 +199,7 @@ func (s *Server) createAndSaveDevice(
 	newCfg.Devices = append(newCfg.Devices, *newDevice)
 
 	if saveErr := s.saveConfig(&newCfg); saveErr != nil {
-		writeError(
-			w,
-			r,
-			http.StatusInternalServerError,
-			"save_failed",
-			"Failed to save configuration",
-			nil,
-		)
+		writeAPIError(w, r, saveFailure(saveErr))
 		return nil, saveErr
 	}
 
@@ -248,7 +268,7 @@ func applyPartialDeviceUpdate(dev *config.Device, req DeviceUpdateRequest) error
 	if req.MAC != "" {
 		mac, parseErr := parseMAC(req.MAC)
 		if parseErr != nil {
-			return fmt.Errorf("invalid_mac: %w", parseErr)
+			return parseErr
 		}
 
 		dev.MACAddress = mac
@@ -257,14 +277,14 @@ func applyPartialDeviceUpdate(dev *config.Device, req DeviceUpdateRequest) error
 	if req.IP != "" {
 		ip, parseErr := parseIP(req.IP)
 		if parseErr != nil {
-			return fmt.Errorf("invalid_ip: %w", parseErr)
+			return parseErr
 		}
 
 		dev.IPAddresses = []net.IP{ip}
 	}
 
 	if err := applyDeviceScalarFields(dev, req.IPs, req.VLAN, req.Babble, req.MapToIP); err != nil {
-		return fmt.Errorf("invalid_ip: %w", err)
+		return err
 	}
 
 	interfaceUpdates := coalesceInterfaceUpdates(req.Interfaces, req.InterfaceDetails)
@@ -430,8 +450,6 @@ func (s *Server) saveDeviceEditPreservingText(cfg *config.Config, hostname, rawY
 	}
 
 	if writeErr := s.writeConfigFile(spliced); writeErr != nil {
-		s.logger.Error("[API] Failed to write config file", "error", writeErr)
-
 		return writeErr
 	}
 
@@ -477,15 +495,11 @@ func (s *Server) saveConfig(cfg *config.Config) error {
 	// Serialize to YAML
 	yamlContent, err := serializeConfigToYAML(cfg)
 	if err != nil {
-		s.logger.Error("[API] Failed to serialize config", "error", err)
-
 		return err
 	}
 
 	// Write to file
 	if writeErr := s.writeConfigFile(yamlContent); writeErr != nil {
-		s.logger.Error("[API] Failed to write config file", "error", writeErr)
-
 		return writeErr
 	}
 

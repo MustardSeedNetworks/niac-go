@@ -62,7 +62,7 @@ func (s *Server) handleDevicesV2(w http.ResponseWriter, r *http.Request) {
 		s.handleDeviceClone(w, r, deviceID)
 	default:
 		w.Header().Set("Allow", "GET, POST, PUT, DELETE")
-		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		methodNotAllowed(w, r)
 	}
 }
 
@@ -97,7 +97,7 @@ func (s *Server) handleDeviceList(w http.ResponseWriter, r *http.Request) {
 func (s *Server) handleDeviceGet(w http.ResponseWriter, r *http.Request, hostname string) {
 	cfg := s.currentConfig()
 	if cfg == nil {
-		writeError(w, r, http.StatusNotFound, "config_not_found", "No configuration loaded", nil)
+		writeAPIError(w, r, errNoConfigLoaded)
 
 		return
 	}
@@ -111,8 +111,7 @@ func (s *Server) handleDeviceGet(w http.ResponseWriter, r *http.Request, hostnam
 		}
 	}
 
-	writeError(w, r, http.StatusNotFound, "device_not_found",
-		fmt.Sprintf("Device '%s' not found", hostname), nil)
+	writeAPIError(w, r, deviceNotFound(hostname))
 }
 
 // handleDeviceCreate creates a new device.
@@ -123,7 +122,7 @@ func (s *Server) handleDeviceCreate(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if detail := validateHostname(req.Hostname); detail != nil {
-		writeError(w, r, http.StatusBadRequest, "validation_failed", detail.Reason, []apierr.Detail{*detail})
+		writeAPIError(w, r, invalidHostname(*detail))
 		return
 	}
 
@@ -161,14 +160,13 @@ func (s *Server) handleDeviceUpdate(w http.ResponseWriter, r *http.Request, host
 
 	cfg := s.currentConfig()
 	if cfg == nil {
-		writeError(w, r, http.StatusNotFound, "config_not_found", "No configuration loaded", nil)
+		writeAPIError(w, r, errNoConfigLoaded)
 		return
 	}
 
 	deviceIdx := findDeviceIndex(cfg.Devices, hostname)
 	if deviceIdx == -1 {
-		writeError(w, r, http.StatusNotFound, "device_not_found",
-			fmt.Sprintf("Device '%s' not found", hostname), nil)
+		writeAPIError(w, r, deviceNotFound(hostname))
 		return
 	}
 
@@ -178,8 +176,8 @@ func (s *Server) handleDeviceUpdate(w http.ResponseWriter, r *http.Request, host
 		updatedDevice, parseErr := updateDeviceFromYAML(req.RawYAML, hostname, s.authoredIncludeDir())
 		if parseErr != nil {
 			line, msg := parseYAMLError(parseErr)
-			writeError(w, r, http.StatusBadRequest, "parse_failed", parseErr.Error(),
-				[]apierr.Detail{detailAt("", msg, line, 0)})
+			writeAPIError(w, r, invalid("The device YAML could not be parsed.",
+				"Fix the line shown and save again.", detailAt("", msg, line, 0)))
 
 			return
 		}
@@ -187,24 +185,15 @@ func (s *Server) handleDeviceUpdate(w http.ResponseWriter, r *http.Request, host
 		newCfg.Devices[deviceIdx] = *updatedDevice
 	} else {
 		if err := applyPartialDeviceUpdate(&newCfg.Devices[deviceIdx], req); err != nil {
-			errMsg := err.Error()
-
-			switch {
-			case strings.HasPrefix(errMsg, "invalid_mac:"):
-				writeError(w, r, http.StatusBadRequest, "invalid_mac", strings.TrimPrefix(errMsg, "invalid_mac: "), nil)
-			case strings.HasPrefix(errMsg, "invalid_ip:"):
-				writeError(w, r, http.StatusBadRequest, "invalid_ip", strings.TrimPrefix(errMsg, "invalid_ip: "), nil)
-			default:
-				writeError(w, r, http.StatusBadRequest, "update_failed", errMsg, nil)
-			}
+			writeAPIError(w, r, invalid("The device update was not accepted.",
+				"Fix the problem listed and save again.", updateFinding(err)))
 
 			return
 		}
 	}
 	updatedDevice := &newCfg.Devices[deviceIdx]
 	if validationErr := config.ValidateDeviceManagementRequirements(updatedDevice); validationErr != nil {
-		writeError(w, r, http.StatusBadRequest, "management_config_invalid",
-			"Device management configuration is invalid", []apierr.Detail{{Reason: validationErr.Error()}})
+		writeAPIError(w, r, invalidManagement(validationErr))
 		return
 	}
 
@@ -219,7 +208,7 @@ func (s *Server) handleDeviceUpdate(w http.ResponseWriter, r *http.Request, host
 	}
 
 	if saveErr != nil {
-		writeError(w, r, http.StatusInternalServerError, "save_failed", "Failed to save configuration", nil)
+		writeAPIError(w, r, saveFailure(saveErr))
 		return
 	}
 
@@ -259,7 +248,7 @@ func (s *Server) handleDeviceDelete(w http.ResponseWriter, r *http.Request, host
 
 	cfg := s.currentConfig()
 	if cfg == nil {
-		writeError(w, r, http.StatusNotFound, "config_not_found", "No configuration loaded", nil)
+		writeAPIError(w, r, errNoConfigLoaded)
 
 		return
 	}
@@ -268,8 +257,7 @@ func (s *Server) handleDeviceDelete(w http.ResponseWriter, r *http.Request, host
 
 	newDevices, found := removeDeviceByHostname(newCfg.Devices, hostname)
 	if !found {
-		writeError(w, r, http.StatusNotFound, "device_not_found",
-			fmt.Sprintf("Device '%s' not found", hostname), nil)
+		writeAPIError(w, r, deviceNotFound(hostname))
 
 		return
 	}
@@ -278,7 +266,7 @@ func (s *Server) handleDeviceDelete(w http.ResponseWriter, r *http.Request, host
 
 	err := s.saveConfig(&newCfg)
 	if err != nil {
-		writeError(w, r, http.StatusInternalServerError, "save_failed", "Failed to save configuration", nil)
+		writeAPIError(w, r, saveFailure(err))
 
 		return
 	}
@@ -305,14 +293,16 @@ func (s *Server) handleDeviceBatchDelete(w http.ResponseWriter, r *http.Request)
 	}
 
 	if len(req.Hostnames) == 0 {
-		writeError(w, r, http.StatusBadRequest, "validation_failed", "hostnames must not be empty", nil)
+		writeAPIError(w, r, apierr.Invalid("hostnames", "The delete request names no devices.",
+			"List the hostnames of the devices to delete."))
 
 		return
 	}
 
 	if len(req.Hostnames) > maxBatchItems {
-		writeError(w, r, http.StatusBadRequest, "validation_failed",
-			fmt.Sprintf("hostnames must not exceed %d entries", maxBatchItems), nil)
+		writeAPIError(w, r, apierr.Invalid("hostnames",
+			fmt.Sprintf("The delete request names more than the %d devices one request may delete.", maxBatchItems),
+			"Split the list into several requests."))
 
 		return
 	}
@@ -322,7 +312,7 @@ func (s *Server) handleDeviceBatchDelete(w http.ResponseWriter, r *http.Request)
 
 	cfg := s.currentConfig()
 	if cfg == nil {
-		writeError(w, r, http.StatusNotFound, "config_not_found", "No configuration loaded", nil)
+		writeAPIError(w, r, errNoConfigLoaded)
 
 		return
 	}
@@ -360,7 +350,7 @@ func (s *Server) handleDeviceBatchDelete(w http.ResponseWriter, r *http.Request)
 
 	if deleted > 0 {
 		if err := s.saveConfig(&newCfg); err != nil {
-			writeError(w, r, http.StatusInternalServerError, "save_failed", "Failed to save configuration", nil)
+			writeAPIError(w, r, saveFailure(err))
 
 			return
 		}
@@ -387,8 +377,7 @@ func (s *Server) handleDeviceClone(w http.ResponseWriter, r *http.Request, hostn
 	// SECURITY FIX #169: Validate new hostname format
 	if detail := validateHostname(req.NewHostname); detail != nil {
 		detail.Field = "new_hostname"
-		writeError(w, r, http.StatusBadRequest, "validation_failed",
-			detail.Reason, []apierr.Detail{*detail})
+		writeAPIError(w, r, invalidHostname(*detail))
 
 		return
 	}
@@ -398,7 +387,7 @@ func (s *Server) handleDeviceClone(w http.ResponseWriter, r *http.Request, hostn
 
 	cfg := s.currentConfig()
 	if cfg == nil {
-		writeError(w, r, http.StatusNotFound, "config_not_found", "No configuration loaded", nil)
+		writeAPIError(w, r, errNoConfigLoaded)
 		return
 	}
 	if err := s.validateDeviceAddition(w, r, cfg, req.NewHostname); err != nil {
@@ -417,8 +406,7 @@ func (s *Server) handleDeviceClone(w http.ResponseWriter, r *http.Request, hostn
 	}
 
 	if sourceDevice == nil {
-		writeError(w, r, http.StatusNotFound, "device_not_found",
-			fmt.Sprintf("Device '%s' not found", hostname), nil)
+		writeAPIError(w, r, deviceNotFound(hostname))
 
 		return
 	}
@@ -426,8 +414,7 @@ func (s *Server) handleDeviceClone(w http.ResponseWriter, r *http.Request, hostn
 	// Clone device
 	clonedDevice := cloneDevice(sourceDevice, req.NewHostname, req.NewIP, req.NewMAC)
 	if validationErr := config.ValidateDeviceManagementRequirements(clonedDevice); validationErr != nil {
-		writeError(w, r, http.StatusBadRequest, "management_config_invalid",
-			"Device management configuration is invalid", []apierr.Detail{{Reason: validationErr.Error()}})
+		writeAPIError(w, r, invalidManagement(validationErr))
 		return
 	}
 
@@ -436,7 +423,7 @@ func (s *Server) handleDeviceClone(w http.ResponseWriter, r *http.Request, hostn
 	newCfg.Devices = append(newCfg.Devices, *clonedDevice)
 
 	if err := s.saveConfig(&newCfg); err != nil {
-		writeError(w, r, http.StatusInternalServerError, "save_failed", "Failed to save configuration", nil)
+		writeAPIError(w, r, saveFailure(err))
 
 		return
 	}

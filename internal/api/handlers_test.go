@@ -293,8 +293,8 @@ func TestHandleConfigIdleMatchesRuntimeRoutes(t *testing.T) {
 
 	errorsRec := httptest.NewRecorder()
 	server.handleErrors(errorsRec, httptest.NewRequest(http.MethodGet, "/api/v1/errors", nil))
-	if errorsRec.Code != http.StatusServiceUnavailable {
-		t.Fatalf("idle /errors = %d, want %d", errorsRec.Code, http.StatusServiceUnavailable)
+	if errorsRec.Code != http.StatusUnprocessableEntity {
+		t.Fatalf("idle /errors = %d, want %d", errorsRec.Code, http.StatusUnprocessableEntity)
 	}
 
 	for _, method := range []string{http.MethodGet, http.MethodPut} {

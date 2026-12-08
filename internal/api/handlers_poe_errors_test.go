@@ -54,8 +54,8 @@ func TestHandleErrorsRefusesPoELossOffASynthesizedPSEPort(t *testing.T) {
 				PoEConfig:  test.poe,
 			}
 			response := postPoELoss(t, &config.Config{Devices: []config.Device{device}})
-			if response.Code != "fault_no_pse_port" {
-				t.Errorf("error code = %q, want fault_no_pse_port", response.Code)
+			if response.Code != apierr.InvalidInput {
+				t.Errorf("error code = %q, want %q", response.Code, apierr.InvalidInput)
 			}
 			for _, says := range []string{"synthesized PoE port", "supplies no power", "comes from a capture"} {
 				if !strings.Contains(response.Message, says) {
