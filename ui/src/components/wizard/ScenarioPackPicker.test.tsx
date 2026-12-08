@@ -29,6 +29,7 @@ const hospital: ScenarioPack = {
     networksSha256: 'networks',
     linksSha256: 'links',
     interfacesSha256: 'interfaces',
+    protocolConfigSha256: 'protocols',
   },
 };
 

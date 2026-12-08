@@ -100,6 +100,7 @@ func TestShippedPacks(t *testing.T) {
 		{"PackCoreDistributionUplinksAreBundles", testPackCoreDistributionUplinksAreBundles},
 		{"PackCoresRouteIPv6OnEveryVLAN", testPackCoresRouteIPv6OnEveryVLAN},
 		{"PackDeviceRoleMix", testPackDeviceRoleMix},
+		{"PackProtocolConfigIsPinned", testPackProtocolConfigIsPinned},
 		{"PackWirelessNetworkIsRelayedToTheSiteDHCPServer", testPackWirelessNetworkIsRelayedToTheSiteDHCPServer},
 		{"PackWirelessStationsAreTheDevicesTheirAPsReport", testPackWirelessStationsAreTheDevicesTheirAPsReport},
 		{"PacksServeDICOMOnModalitiesAndPACS", testPacksServeDICOMOnModalitiesAndPACS},

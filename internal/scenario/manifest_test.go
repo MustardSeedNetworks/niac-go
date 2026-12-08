@@ -16,8 +16,8 @@ func generateHospital(t *testing.T, fixture *packFixture) scenario.Manifest {
 }
 
 func testManifestDeclaresItsSchemaVersion(t *testing.T, fixture *packFixture) {
-	if got := generateHospital(t, fixture).SchemaVersion; got != 4 {
-		t.Errorf("schema version = %d, want 4", got)
+	if got := generateHospital(t, fixture).SchemaVersion; got != 5 {
+		t.Errorf("schema version = %d, want 5", got)
 	}
 }
 
@@ -147,12 +147,13 @@ func TestPackManifestKeepsItsPublishedShape(t *testing.T) {
 	if err = json.Unmarshal(encoded, &decoded); err != nil {
 		t.Fatal(err)
 	}
-	if decoded.ManifestVersion != 4 {
-		t.Errorf("manifestVersion = %d, want 4", decoded.ManifestVersion)
+	if decoded.ManifestVersion != 5 {
+		t.Errorf("manifestVersion = %d, want 5", decoded.ManifestVersion)
 	}
 	want := []string{
 		"deviceCount", "networkCount", "linkCount",
 		"deviceNamesSha256", "networksSha256", "linksSha256", "interfacesSha256",
+		"protocolConfigSha256",
 	}
 	if len(decoded.Manifest) != len(want) {
 		t.Fatalf("pack manifest keys = %v, want exactly %v", decoded.Manifest, want)

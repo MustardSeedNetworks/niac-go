@@ -2,12 +2,42 @@ package scenario_test
 
 import (
 	"fmt"
+	"go/format"
 	"os"
 	"strings"
 	"testing"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/scenario"
 )
+
+// testPackProtocolConfigIsPinned holds the protocol-config digest to its job: a
+// change to what a pack's devices answer on the wire moves it, while the digests
+// that pin identity and wiring stay put, so only this one catches the change. The
+// SNMP community reaches every SNMP agent in the pack; the request is changed
+// rather than a generated config because a fixture result is shared and
+// read-only.
+func testPackProtocolConfigIsPinned(t *testing.T, fixture *packFixture) {
+	pack := hospitalPack(t)
+	if pack.Manifest.ProtocolConfigSHA256 == "" {
+		t.Fatalf("%q pins no protocol-config digest", pack.ID)
+	}
+
+	changed := pack.Request
+	changed.SNMPCommunity += "-changed"
+	got := fixture.request(t, pack.ID+"/changed-community", changed).Manifest.Parity()
+
+	if got.ProtocolConfigSHA256 == pack.Manifest.ProtocolConfigSHA256 {
+		t.Error("changing every device's SNMP community did not move the protocol-config digest")
+	}
+	if got == pack.Manifest {
+		t.Error("a changed protocol config still satisfies the pack's pinned parity")
+	}
+	want := pack.Manifest
+	want.ProtocolConfigSHA256 = got.ProtocolConfigSHA256
+	if got != want {
+		t.Errorf("only the protocol-config digest should move:\n got  %#v\n want %#v", got, want)
+	}
+}
 
 // testWritePackParity regenerates the frozen parity table, and is skipped
 // unless an operator asks for it by naming the destination:
@@ -53,11 +83,16 @@ func packParity() map[string]Parity {
 		fmt.Fprintf(&out, "\t\t\tNetworksSHA256:    %q,\n", parity.NetworksSHA256)
 		fmt.Fprintf(&out, "\t\t\tLinksSHA256:       %q,\n", parity.LinksSHA256)
 		fmt.Fprintf(&out, "\t\t\tInterfacesSHA256:  %q,\n", parity.InterfacesSHA256)
+		fmt.Fprintf(&out, "\t\t\tProtocolConfigSHA256: %q,\n", parity.ProtocolConfigSHA256)
 		out.WriteString("\t\t},\n")
 	}
 	out.WriteString("\t}\n}\n")
 
-	if err := os.WriteFile(destination, []byte(out.String()), 0o600); err != nil {
+	formatted, err := format.Source([]byte(out.String()))
+	if err != nil {
+		t.Fatalf("format generated parity table: %v", err)
+	}
+	if err = os.WriteFile(destination, formatted, 0o600); err != nil {
 		t.Fatalf("write %s: %v", destination, err)
 	}
 }
