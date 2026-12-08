@@ -5,6 +5,14 @@ All notable changes to NIAC will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.134.13](https://github.com/MustardSeedNetworks/niac-go/compare/v0.134.12...v0.134.13) (2026-12-08)
+
+
+### Miscellaneous
+
+* **deps:** update dependency lint-staged to v17.6.3 ([#3261](https://github.com/MustardSeedNetworks/niac-go/issues/3261)) ([8db384a](https://github.com/MustardSeedNetworks/niac-go/commit/8db384a5ad5eb6169899e32ca9cb4d0a1475d8cc))
+* **deps:** update dependency postcss to v8.5.34 ([#3263](https://github.com/MustardSeedNetworks/niac-go/issues/3263)) ([484d770](https://github.com/MustardSeedNetworks/niac-go/commit/484d7708b09254ea0d1f22149fabfde67c3a09e3))
+
 ## [0.134.12](https://github.com/MustardSeedNetworks/niac-go/compare/v0.134.11...v0.134.12) (2026-12-07)
 
 
