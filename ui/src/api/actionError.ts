@@ -43,13 +43,11 @@ function isAbort(err: unknown): boolean {
 }
 
 function unreachable(code: 'network' | 'unreachable'): ActionErrorWire {
-  return {
-    code,
-    message: i18n.t(
-      code === 'network' ? 'common:actionError.network' : 'common:actionError.timeout',
-    ),
-    hint: i18n.t('common:actionError.unreachableHint'),
-  };
+  const message =
+    code === 'network'
+      ? i18n.t('common:actionError.network')
+      : i18n.t('common:actionError.timeout');
+  return { code, message, hint: i18n.t('common:actionError.unreachableHint') };
 }
 
 function fromApiError(err: ApiError): ActionErrorWire {

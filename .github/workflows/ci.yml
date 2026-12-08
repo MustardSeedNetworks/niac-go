@@ -1011,7 +1011,7 @@ jobs:
       # MustardSeedNetworks/.github (`python3 scripts/ui_shared.py copy .`). A
       # local edit fails here by sha256, the way the theme file does.
       - name: Verify shared UI copies
-        uses: MustardSeedNetworks/.github/.github/actions/ui-shared-verify@8ba0f06d1f6ac78cd2b19c2ec22af92cb3c38459 # .github#315, untagged
+        uses: MustardSeedNetworks/.github/.github/actions/ui-shared-verify@01084737919b838098ce52ce348157fe95177af3 # .github#369, untagged
 
       - name: Check file sizes
         run: |
