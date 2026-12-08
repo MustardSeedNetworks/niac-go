@@ -5,6 +5,18 @@ All notable changes to NIAC will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.136.0](https://github.com/MustardSeedNetworks/niac-go/compare/v0.135.1...v0.136.0) (2026-12-08)
+
+
+### Features
+
+* **api:** answer every API failure with foundation apierr ([#3290](https://github.com/MustardSeedNetworks/niac-go/issues/3290)) ([c1237f9](https://github.com/MustardSeedNetworks/niac-go/commit/c1237f94c7632dfc8f17dfecf0aee7bfda3fb246))
+
+
+### Bug Fixes
+
+* **daemon:** policy binds every scenario; a start never replaces one ([#3279](https://github.com/MustardSeedNetworks/niac-go/issues/3279)) ([b29a277](https://github.com/MustardSeedNetworks/niac-go/commit/b29a277553900cd7aece61e7977097997a1830e4)), closes [#3278](https://github.com/MustardSeedNetworks/niac-go/issues/3278)
+
 ## [0.135.1](https://github.com/MustardSeedNetworks/niac-go/compare/v0.135.0...v0.135.1) (2026-12-08)
 
 
