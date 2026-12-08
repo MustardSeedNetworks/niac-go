@@ -1540,6 +1540,7 @@ jobs:
     with:
       ui-dir: ui/src
       go-dir: internal
+      strict: true
 
   # ===========================================================================
   # CI Complete — dispatcher / branch-protection aggregator

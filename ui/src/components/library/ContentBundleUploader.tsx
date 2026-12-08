@@ -122,11 +122,9 @@ export function ContentBundleUploader() {
       });
       handleClear();
     } catch (err) {
-      if (isApiError(err) && err.code === 'request_too_large') {
-        const limit =
-          err.details.find((detail) => detail.field === 'body')?.value ??
-          formatBytes(MAX_BUNDLE_SIZE);
-        setValidationError(t('libraryFiles.installBundle.serverFileTooLarge', { size: limit }));
+      if (isApiError(err) && (err.status === 413 || err.field === 'body')) {
+        // The daemon's message names its limit.
+        setValidationError(err.message);
       } else {
         installFailure.fail(err);
       }

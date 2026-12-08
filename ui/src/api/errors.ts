@@ -31,6 +31,8 @@ export class ApiError extends Error {
   readonly requestId?: string;
   /** The operator's next step, when the daemon knows one. */
   readonly hint?: string;
+  /** The input at fault, when the daemon named one (a form key or header). */
+  readonly field?: string;
 
   constructor(
     message: string,
@@ -39,6 +41,7 @@ export class ApiError extends Error {
     details: ApiErrorDetail[] = [],
     requestId?: string,
     hint?: string,
+    field?: string,
   ) {
     super(message);
     this.name = 'ApiError';
@@ -47,6 +50,7 @@ export class ApiError extends Error {
     this.details = details;
     this.requestId = requestId;
     this.hint = hint;
+    this.field = field;
   }
 }
 

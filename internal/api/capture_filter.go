@@ -2,6 +2,8 @@ package api
 
 import (
 	"net/http"
+
+	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
 )
 
 // CaptureFilterResponse represents the current BPF capture filter state.
@@ -26,8 +28,18 @@ func (s *Server) handleCaptureFilter(w http.ResponseWriter, r *http.Request) {
 		s.handleCaptureFilterClear(w, r)
 	default:
 		w.Header().Set("Allow", "GET, PUT, DELETE")
-		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		methodNotAllowed(w, r)
 	}
+}
+
+// invalidBPFFilter refuses a filter libpcap would not compile. The compile
+// error describes the caller's own expression, so it is the finding the
+// operator needs and goes in the details; it is also the logged cause.
+func invalidBPFFilter(err error) *apierr.Error {
+	return apierr.Wrap(err, apierr.InvalidInput, "The BPF filter expression was not accepted.",
+		"Fix the expression using libpcap filter syntax, for example `arp or icmp`, or leave the filter empty.").
+		WithField("filter").
+		WithDetails(apierr.Detail{Field: "filter", Reason: err.Error()})
 }
 
 // handleCaptureFilterGet returns the current filter state.
@@ -50,7 +62,7 @@ func (s *Server) handleCaptureFilterGet(w http.ResponseWriter) {
 func (s *Server) handleCaptureFilterSet(w http.ResponseWriter, r *http.Request) {
 	stack := s.currentStack()
 	if stack == nil {
-		http.Error(w, "no simulation running", http.StatusServiceUnavailable)
+		writeAPIError(w, r, errNoSimulation)
 
 		return
 	}
@@ -61,13 +73,7 @@ func (s *Server) handleCaptureFilterSet(w http.ResponseWriter, r *http.Request) 
 	}
 
 	if err := stack.SetCaptureFilter(req.Filter); err != nil {
-		s.logger.ErrorContext(r.Context(), "[API] Failed to set capture filter", "filter", req.Filter, "error", err)
-		// The libpcap compile error describes the caller's own filter
-		// expression, so it is safe to echo back verbatim.
-		writeError(w, r, http.StatusBadRequest, "invalid_filter",
-			"Invalid BPF filter expression", []ErrorDetail{
-				{Field: "filter", Issue: err.Error(), Value: req.Filter},
-			})
+		writeAPIError(w, r, invalidBPFFilter(err))
 
 		return
 	}
@@ -83,15 +89,13 @@ func (s *Server) handleCaptureFilterSet(w http.ResponseWriter, r *http.Request) 
 func (s *Server) handleCaptureFilterClear(w http.ResponseWriter, r *http.Request) {
 	stack := s.currentStack()
 	if stack == nil {
-		http.Error(w, "no simulation running", http.StatusServiceUnavailable)
+		writeAPIError(w, r, errNoSimulation)
 
 		return
 	}
 
 	if err := stack.SetCaptureFilter(""); err != nil {
-		s.logger.ErrorContext(r.Context(), "[API] Failed to clear capture filter", "error", err)
-		writeError(w, r, http.StatusInternalServerError, "filter_clear_failed",
-			"Failed to clear capture filter", nil)
+		writeAPIError(w, r, internalFault(err, "The capture filter could not be cleared."))
 
 		return
 	}

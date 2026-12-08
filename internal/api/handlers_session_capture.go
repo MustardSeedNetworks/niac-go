@@ -5,6 +5,8 @@ import (
 	"net/http"
 	"strconv"
 
+	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
+
 	"github.com/MustardSeedNetworks/niac-go/internal/capture"
 	"github.com/MustardSeedNetworks/niac-go/internal/capturering"
 )
@@ -43,8 +45,7 @@ func (s *Server) handleSessionCaptureExport(
 	// download rather than a 400.
 	match, err := capture.NewEthernetMatcher(r.URL.Query().Get("filter"))
 	if err != nil {
-		writeError(w, r, http.StatusBadRequest, "invalid_filter", err.Error(),
-			[]ErrorDetail{{Field: "filter", Issue: err.Error()}})
+		writeAPIError(w, r, invalidBPFFilter(err))
 		return
 	}
 
@@ -71,11 +72,9 @@ func exportLast(w http.ResponseWriter, r *http.Request) (int, bool) {
 	}
 	last, err := strconv.Atoi(raw)
 	if err != nil || last < 0 || last > maxExportLast {
-		writeError(w, r, http.StatusBadRequest, "validation_failed", "Validation failed",
-			[]ErrorDetail{{
-				Field: "last",
-				Issue: fmt.Sprintf("last must be a whole number between 0 and %d", maxExportLast),
-			}})
+		writeAPIError(w, r, apierr.Invalid("last",
+			fmt.Sprintf("The last parameter must be a whole number between 0 and %d.", maxExportLast),
+			"Send ?last=N to keep the newest N frames, or leave it out to export every retained frame."))
 
 		return 0, false
 	}

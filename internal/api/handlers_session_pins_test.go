@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
+
 	"github.com/MustardSeedNetworks/niac-go/internal/fabric"
 )
 
@@ -59,45 +61,45 @@ func TestSessionPinRefusals(t *testing.T) {
 		{
 			name: "malformed MAC", method: http.MethodPost, path: "/api/v1/sessions/hospital/pins",
 			body:     `{"mac":"not-a-mac","device":"MED-ACC-SW01","interface":"Gi1/0/20"}`,
-			wantCode: http.StatusBadRequest, wantError: "validation_failed",
+			wantCode: http.StatusBadRequest, wantError: "invalid_input",
 		},
 		{
 			name: "EUI-64 is not a client MAC", method: http.MethodPost, path: "/api/v1/sessions/hospital/pins",
 			body:     `{"mac":"00:c0:17:ff:fe:aa:bb:cc","device":"MED-ACC-SW01","interface":"Gi1/0/20"}`,
-			wantCode: http.StatusBadRequest, wantError: "validation_failed",
+			wantCode: http.StatusBadRequest, wantError: "invalid_input",
 		},
 		{
 			name: "no port", method: http.MethodPost, path: "/api/v1/sessions/hospital/pins",
 			body:     `{"mac":"00:c0:17:aa:bb:cc","device":"MED-ACC-SW01","interface":" "}`,
-			wantCode: http.StatusBadRequest, wantError: "validation_failed",
+			wantCode: http.StatusBadRequest, wantError: "invalid_input",
 		},
 		{
 			name: "not a pool", method: http.MethodPost, path: "/api/v1/sessions/hospital/pins",
 			body: valid, daemonErr: ErrAttachmentPoolRequired,
-			wantCode: http.StatusConflict, wantError: "attachment_pool_required",
+			wantCode: http.StatusConflict, wantError: "conflict",
 		},
 		{
 			name: "another client holds the port", method: http.MethodPost, path: "/api/v1/sessions/hospital/pins",
 			body: valid, daemonErr: fmt.Errorf("%w: MED-ACC-SW01 Gi1/0/20", ErrAttachmentPortOccupied),
-			wantCode: http.StatusConflict, wantError: "attachment_port_occupied",
+			wantCode: http.StatusConflict, wantError: "conflict",
 		},
 		{
 			name: "the port is shut", method: http.MethodPost, path: "/api/v1/sessions/hospital/pins",
 			body: valid, daemonErr: fmt.Errorf("%w: MED-ACC-SW01 Gi1/0/20", ErrAttachmentPortShut),
-			wantCode: http.StatusConflict, wantError: "attachment_port_shut",
+			wantCode: http.StatusConflict, wantError: "conflict",
 		},
 		{
 			name: "compile refuses the pin", method: http.MethodPost, path: "/api/v1/sessions/hospital/pins",
 			body: valid, daemonErr: outside,
-			wantCode: http.StatusUnprocessableEntity, wantError: CodeConfigInvalid,
+			wantCode: http.StatusBadRequest, wantError: string(apierr.ConfigInvalid),
 		},
 		{
 			name: "unknown session", method: http.MethodPost, path: "/api/v1/sessions/warehouse/pins",
-			body: valid, wantCode: http.StatusNotFound, wantError: "session_not_found",
+			body: valid, wantCode: http.StatusNotFound, wantError: "not_found",
 		},
 		{
 			name: "read", method: http.MethodGet, path: "/api/v1/sessions/hospital/pins",
-			wantCode: http.StatusMethodNotAllowed, wantError: "method_not_allowed",
+			wantCode: http.StatusMethodNotAllowed, wantError: "invalid_input",
 		},
 	}
 	for _, tt := range tests {
@@ -114,13 +116,13 @@ func TestSessionPinRefusals(t *testing.T) {
 				t.Fatalf("status = %d, want %d; body=%s", recorder.Code, tt.wantCode, recorder.Body.String())
 			}
 			var response struct {
-				Error string `json:"error"`
+				Code string `json:"code"`
 			}
 			if err := json.NewDecoder(recorder.Body).Decode(&response); err != nil {
 				t.Fatal(err)
 			}
-			if response.Error != tt.wantError {
-				t.Errorf("error = %q, want %q", response.Error, tt.wantError)
+			if response.Code != tt.wantError {
+				t.Errorf("code = %q, want %q", response.Code, tt.wantError)
 			}
 			if tt.daemonErr == nil && daemon.pinSession != "" {
 				t.Errorf("a refused request reached the daemon: %#v", daemon.pinned)

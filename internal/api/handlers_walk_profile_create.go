@@ -2,8 +2,11 @@ package api
 
 import (
 	"errors"
+	"fmt"
 	"net/http"
 	"strings"
+
+	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/library"
 	niacsnmp "github.com/MustardSeedNetworks/niac-go/internal/protocols/snmp"
@@ -21,6 +24,29 @@ type createCapturedProfileRequest struct {
 	WalkName   string `json:"walkName"`
 }
 
+func errCapturedWalkUnavailable(walkName string, cause error) *apierr.Error {
+	return apierr.Wrap(cause, apierr.InvalidInput,
+		fmt.Sprintf("The captured walk %q is not in the content library or is too large to reuse.", walkName),
+		"Import the walk again and review it, then create the profile from the reviewed walk.").
+		WithField("walkName")
+}
+
+func capturedProfileSaveFailure(err error, role string) *apierr.Error {
+	switch {
+	case errors.Is(err, scenario.ErrInvalidProfile):
+		_, finding, _ := strings.Cut(err.Error(), ": ")
+		return apierr.Wrap(err, apierr.InvalidInput,
+			"The captured profile is not valid: "+strings.TrimSuffix(finding, ".")+".",
+			"Correct the profile fields and save again.")
+	case errors.Is(err, scenario.ErrProfileExists):
+		return apierr.Wrap(err, apierr.Conflict,
+			fmt.Sprintf("A device profile with role %q already exists.", role),
+			"Pick another role name.").WithField("role")
+	default:
+		return walkReadFault(err, "The captured profile could not be saved.")
+	}
+}
+
 func (s *Server) handleCapturedProfileCreate(w http.ResponseWriter, r *http.Request) {
 	if !s.libraryReady() {
 		s.writeLibraryUnavailable(w, r)
@@ -31,29 +57,33 @@ func (s *Server) handleCapturedProfileCreate(w http.ResponseWriter, r *http.Requ
 		return
 	}
 	if !validCapturedWalkName(request.WalkName) {
-		writeError(w, r, http.StatusBadRequest, "invalid_walk", "Captured walk is unavailable", nil)
+		writeAPIError(w, r, errCapturedWalkUnavailable(request.WalkName, nil))
 		return
 	}
 	entry, err := s.library.FileEntryByName(library.KindWalks, request.WalkName)
 	if err != nil || entry.SizeBytes > MaxWalkImportSize {
-		writeError(w, r, http.StatusBadRequest, "invalid_walk", "Captured walk is unavailable", nil)
+		writeAPIError(w, r, errCapturedWalkUnavailable(request.WalkName, err))
 		return
 	}
 	content, err := s.library.ReadFile(library.KindWalks, request.WalkName)
 	if err != nil {
-		status := http.StatusInternalServerError
 		if errors.Is(err, library.ErrNotFound) || errors.Is(err, library.ErrInvalidName) {
-			status = http.StatusBadRequest
+			writeAPIError(w, r, errCapturedWalkUnavailable(request.WalkName, err))
+			return
 		}
-		writeError(w, r, status, "invalid_walk", "Captured walk is unavailable", nil)
+		writeAPIError(
+			w,
+			r,
+			walkReadFault(err, fmt.Sprintf("The captured walk %s could not be read.", request.WalkName)),
+		)
 		return
 	}
 	entries, err := niacsnmp.ParseWalkContent(content)
 	if err != nil || len(entries) == 0 {
-		writeError(
-			w, r, http.StatusUnprocessableEntity, "invalid_walk",
-			"Captured walk contains no reusable SNMP data", nil,
-		)
+		writeAPIError(w, r, apierr.Wrap(err, apierr.InvalidInput,
+			fmt.Sprintf("The captured walk %s holds no SNMP data a device profile can reuse.", request.WalkName),
+			"Capture the device again with `snmpwalk -On`, import it, and review it before creating the profile.").
+			WithField("walkName"))
 		return
 	}
 	profile := walkprofile.Infer(request.WalkName, entries).Profile
@@ -64,17 +94,7 @@ func (s *Server) handleCapturedProfileCreate(w http.ResponseWriter, r *http.Requ
 	profile.Platform = strings.TrimSpace(request.Platform)
 	profile.Software = strings.TrimSpace(request.Software)
 	if err = scenario.SaveCustomProfile(s.library.Root(), profile); err != nil {
-		status := http.StatusInternalServerError
-		if errors.Is(err, scenario.ErrInvalidProfile) {
-			status = http.StatusBadRequest
-		} else if errors.Is(err, scenario.ErrProfileExists) {
-			status = http.StatusConflict
-		}
-		message := "Captured profile could not be saved"
-		if status != http.StatusInternalServerError {
-			message = err.Error()
-		}
-		writeError(w, r, status, "profile_save_failed", message, nil)
+		writeAPIError(w, r, capturedProfileSaveFailure(err, profile.Role))
 		return
 	}
 	s.logger.InfoContext(

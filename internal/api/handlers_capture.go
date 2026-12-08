@@ -3,6 +3,8 @@ package api
 import (
 	"errors"
 	"net/http"
+
+	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
 )
 
 // CaptureRequest starts a standalone packet capture session that runs
@@ -58,8 +60,9 @@ func (s *Server) SetCaptureController(c CaptureController) {
 //	DELETE → stop  (idempotent: returns 200 even when not running)
 func (s *Server) handleStandaloneCapture(w http.ResponseWriter, r *http.Request) {
 	if s.captureController == nil {
-		writeError(w, r, http.StatusNotImplemented, "capture_unavailable",
-			"Standalone packet capture is only available in daemon mode.", nil)
+		writeAPIError(w, r, apierr.New(apierr.Precondition,
+			"Standalone packet capture is only available when NIAC runs as a daemon, and this server is not one.",
+			"Start NIAC with `niac daemon` (the installed service does this), then retry."))
 		return
 	}
 
@@ -71,8 +74,8 @@ func (s *Server) handleStandaloneCapture(w http.ResponseWriter, r *http.Request)
 	case http.MethodDelete:
 		s.handleStandaloneCaptureStop(w, r)
 	default:
-		writeError(w, r, http.StatusMethodNotAllowed, "method_not_allowed",
-			"Method not allowed", nil)
+		w.Header().Set("Allow", "GET, POST, DELETE")
+		methodNotAllowed(w, r)
 	}
 }
 
@@ -83,32 +86,13 @@ func (s *Server) handleStandaloneCaptureStart(w http.ResponseWriter, r *http.Req
 	}
 
 	if req.Interface == "" {
-		writeError(w, r, http.StatusBadRequest, "validation_failed",
-			"Validation failed",
-			[]ErrorDetail{{Field: "interface", Issue: "interface is required"}})
+		writeAPIError(w, r, apierr.Invalid("interface", "A capture needs an interface to listen on.",
+			"Name one from `niac list interfaces`, then start the capture again."))
 		return
 	}
 
 	if err := s.captureController.StartCapture(req); err != nil {
-		// Surface conflict-with-sim and not-found errors with their
-		// natural status codes; everything else is a 500. The detail
-		// string is the daemon's error message, which is operator-
-		// readable (it's already used in the sim flow's daemon log).
-		s.logger.ErrorContext(r.Context(), "[API] Failed to start standalone capture", "error", err)
-		switch {
-		case errors.Is(err, ErrCaptureAlreadyRunning):
-			writeError(w, r, http.StatusConflict, "capture_already_running",
-				err.Error(), nil)
-		case errors.Is(err, ErrCaptureConflictsWithSim):
-			writeError(w, r, http.StatusConflict, "capture_conflicts_with_sim",
-				err.Error(), nil)
-		case errors.Is(err, ErrCaptureInterfaceNotFound):
-			writeError(w, r, http.StatusNotFound, "interface_not_found",
-				err.Error(), nil)
-		default:
-			writeError(w, r, http.StatusInternalServerError, "capture_start_failed",
-				"Failed to start capture", nil)
-		}
+		writeAPIError(w, r, captureStartFailure(err, req.Interface))
 		return
 	}
 
@@ -116,11 +100,27 @@ func (s *Server) handleStandaloneCaptureStart(w http.ResponseWriter, r *http.Req
 	s.writeJSON(w, s.captureController.GetCaptureStatus())
 }
 
+// captureStartFailure puts the controller's refusals on their own codes;
+// anything else is a fault inside the daemon.
+func captureStartFailure(err error, iface string) *apierr.Error {
+	switch {
+	case errors.Is(err, ErrCaptureAlreadyRunning):
+		return apierr.Wrap(err, apierr.Conflict, "A standalone capture is already running.",
+			"Stop it first with DELETE /api/v1/capture, then start the new one.")
+	case errors.Is(err, ErrCaptureConflictsWithSim):
+		return apierr.Wrap(err, apierr.Conflict,
+			"A standalone capture cannot start while a simulation is running.",
+			"Stop the simulation with `niac simulation stop <id>`, then start the capture.")
+	case errors.Is(err, ErrCaptureInterfaceNotFound):
+		return apierr.Wrap(err, apierr.NotFound, "Interface "+iface+" was not found on this host.",
+			"List the host's interfaces with `niac list interfaces` and pick one of them.").WithField("interface")
+	}
+	return internalFault(err, "The standalone capture could not be started on "+iface+".")
+}
+
 func (s *Server) handleStandaloneCaptureStop(w http.ResponseWriter, r *http.Request) {
 	if err := s.captureController.StopCapture(); err != nil {
-		s.logger.ErrorContext(r.Context(), "[API] Failed to stop standalone capture", "error", err)
-		writeError(w, r, http.StatusInternalServerError, "capture_stop_failed",
-			"Failed to stop capture", nil)
+		writeAPIError(w, r, internalFault(err, "The standalone capture could not be stopped."))
 		return
 	}
 	s.writeJSON(w, map[string]string{"status": "stopped"})

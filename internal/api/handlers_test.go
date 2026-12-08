@@ -13,6 +13,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
 	"github.com/MustardSeedNetworks/foundation/pkg/csrf"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/capture"
@@ -293,8 +294,8 @@ func TestHandleConfigIdleMatchesRuntimeRoutes(t *testing.T) {
 
 	errorsRec := httptest.NewRecorder()
 	server.handleErrors(errorsRec, httptest.NewRequest(http.MethodGet, "/api/v1/errors", nil))
-	if errorsRec.Code != http.StatusServiceUnavailable {
-		t.Fatalf("idle /errors = %d, want %d", errorsRec.Code, http.StatusServiceUnavailable)
+	if errorsRec.Code != http.StatusUnprocessableEntity {
+		t.Fatalf("idle /errors = %d, want %d", errorsRec.Code, http.StatusUnprocessableEntity)
 	}
 
 	for _, method := range []string{http.MethodGet, http.MethodPut} {
@@ -344,9 +345,10 @@ func TestHandleSimulation(t *testing.T) {
 
 		server.handleSimulation(rec, req)
 
-		// Returns 501 Not Implemented when daemon is nil (test environment)
-		if rec.Code != http.StatusNotImplemented {
-			t.Errorf("status = %d, want %d", rec.Code, http.StatusNotImplemented)
+		// No daemon behind the server: a precondition naming `niac daemon`.
+		if body := decodeAPIError(t, rec); rec.Code != http.StatusUnprocessableEntity ||
+			body.Code != apierr.Precondition || !strings.Contains(body.Hint, "niac daemon") {
+			t.Errorf("got %d %+v, want 422 precondition naming niac daemon", rec.Code, body)
 		}
 	})
 }
@@ -377,63 +379,6 @@ func TestServerWriteJSON(t *testing.T) {
 	}
 }
 
-func TestWriteError(t *testing.T) {
-	rec := httptest.NewRecorder()
-	req := httptest.NewRequest(http.MethodGet, "/api/v1/test", nil)
-
-	writeError(rec, req, http.StatusBadRequest, "bad_request", "Bad request message", nil)
-
-	if rec.Code != http.StatusBadRequest {
-		t.Errorf("status = %d, want %d", rec.Code, http.StatusBadRequest)
-	}
-
-	var resp ErrorResponse
-	if err := json.NewDecoder(rec.Body).Decode(&resp); err != nil {
-		t.Fatalf("decode response: %v", err)
-	}
-
-	if resp.Error != "bad_request" {
-		t.Errorf("error = %q, want %q", resp.Error, "bad_request")
-	}
-
-	if resp.Message != "Bad request message" {
-		t.Errorf("message = %q, want %q", resp.Message, "Bad request message")
-	}
-
-	if resp.Path != "/api/v1/test" {
-		t.Errorf("path = %q, want %q", resp.Path, "/api/v1/test")
-	}
-}
-
-func TestWriteErrorWithDetails(t *testing.T) {
-	rec := httptest.NewRecorder()
-	req := httptest.NewRequest(http.MethodPost, "/api/v1/devices", nil)
-
-	details := []ErrorDetail{
-		{Field: "name", Issue: "required field missing"},
-		{Field: "ip", Issue: "invalid format", Value: "not-an-ip"},
-	}
-
-	writeError(rec, req, http.StatusUnprocessableEntity, "validation_error", "Validation failed", details)
-
-	if rec.Code != http.StatusUnprocessableEntity {
-		t.Errorf("status = %d, want %d", rec.Code, http.StatusUnprocessableEntity)
-	}
-
-	var resp ErrorResponse
-	if err := json.NewDecoder(rec.Body).Decode(&resp); err != nil {
-		t.Fatalf("decode response: %v", err)
-	}
-
-	if len(resp.Details) != 2 {
-		t.Errorf("details count = %d, want 2", len(resp.Details))
-	}
-
-	if resp.Details[0].Field != "name" {
-		t.Errorf("first detail field = %q, want %q", resp.Details[0].Field, "name")
-	}
-}
-
 func TestCSRFProtection(t *testing.T) {
 	server, _ := createTestServer(t)
 	// #1257: per-session CSRF manager; mint the loopback-bypass
@@ -449,7 +394,7 @@ func TestCSRFProtection(t *testing.T) {
 		w.WriteHeader(http.StatusOK)
 	})
 
-	protected := csrf.Protect(server.csrf, simpleErr, handler)
+	protected := csrf.Protect(server.csrf, errorFunc, handler)
 
 	t.Run("GET request allowed", func(t *testing.T) {
 		req := httptest.NewRequest(http.MethodGet, "/test", nil)

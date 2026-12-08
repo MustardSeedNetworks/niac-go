@@ -4,6 +4,8 @@ import (
 	"errors"
 	"net/http"
 
+	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
+
 	"github.com/MustardSeedNetworks/niac-go/internal/devicestate"
 	"github.com/MustardSeedNetworks/niac-go/internal/protocols"
 )
@@ -38,8 +40,7 @@ func (s *Server) handleSessionCheckpoints(
 		s.saveSessionCheckpoint(w, r, session)
 	default:
 		w.Header().Set("Allow", "GET, POST")
-		writeError(w, r, http.StatusMethodNotAllowed, "method_not_allowed",
-			"Method not allowed", nil)
+		methodNotAllowed(w, r)
 	}
 }
 
@@ -48,8 +49,7 @@ func (s *Server) handleSessionCheckpointRestore(
 ) {
 	if r.Method != http.MethodPost {
 		w.Header().Set("Allow", http.MethodPost)
-		writeError(w, r, http.StatusMethodNotAllowed, "method_not_allowed",
-			"Method not allowed", nil)
+		methodNotAllowed(w, r)
 		return
 	}
 	stack, name, ok := s.checkpointTarget(w, r, session)
@@ -59,12 +59,13 @@ func (s *Server) handleSessionCheckpointRestore(
 
 	if err := stack.RestoreCheckpoint(name); err != nil {
 		if errors.Is(err, devicestate.ErrCheckpointNotFound) {
-			writeError(w, r, http.StatusNotFound, "checkpoint_not_found",
-				"No checkpoint named "+name+" on every device in this session", nil)
+			writeAPIError(w, r, apierr.Wrap(err, apierr.NotFound,
+				"No checkpoint named "+name+" exists on every device in scenario "+session.id+".",
+				"Save it first with POST /api/v1/sessions/"+session.id+"/checkpoints, "+
+					"or pick a name from the checkpoint list."))
 			return
 		}
-		writeError(w, r, http.StatusInternalServerError, "checkpoint_restore_failed",
-			"Could not restore the checkpoint", nil)
+		writeAPIError(w, r, internalFault(err, "Checkpoint "+name+" could not be restored."))
 		return
 	}
 
@@ -107,9 +108,8 @@ func (s *Server) checkpointTarget(
 		return nil, "", false
 	}
 	if request.Name == "" {
-		writeError(w, r, http.StatusBadRequest, "validation_failed",
-			"A checkpoint name is required",
-			[]ErrorDetail{{Field: "name", Issue: "must not be empty"}})
+		writeAPIError(w, r, apierr.Invalid("name", "A checkpoint name is required.",
+			`Send the name to save or restore, for example {"name":"healthy"}.`))
 		return nil, "", false
 	}
 
@@ -121,8 +121,9 @@ func (s *Server) checkpointStack(
 ) (*protocols.Stack, bool) {
 	stack := session.stack()
 	if stack == nil {
-		writeError(w, r, http.StatusConflict, "session_not_running",
-			"Session "+session.id+" is not serving a scenario", nil)
+		writeAPIError(w, r, apierr.New(apierr.Conflict,
+			"Scenario "+session.id+" is not serving traffic, so it has no devices to checkpoint.",
+			"Start it with `niac simulation start -i <interface> --scenario <name>`, then retry."))
 		return nil, false
 	}
 

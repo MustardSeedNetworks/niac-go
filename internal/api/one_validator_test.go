@@ -10,6 +10,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
+
 	"github.com/MustardSeedNetworks/niac-go/internal/config"
 	"github.com/MustardSeedNetworks/niac-go/internal/fabric"
 )
@@ -53,16 +55,10 @@ const duplicateMACScenario = `devices:
     mac: "00:11:22:33:44:55"
 `
 
-func errorResponse(t *testing.T, rec *httptest.ResponseRecorder) (string, []ErrorDetail) {
+func errorResponse(t *testing.T, rec *httptest.ResponseRecorder) (string, []apierr.Detail) {
 	t.Helper()
-	var response struct {
-		Error   string        `json:"error"`
-		Details []ErrorDetail `json:"details"`
-	}
-	if err := json.NewDecoder(rec.Body).Decode(&response); err != nil {
-		t.Fatalf("decode error response %q: %v", rec.Body.String(), err)
-	}
-	return response.Error, response.Details
+	body := decodeAPIError(t, rec)
+	return string(body.Code), body.Details
 }
 
 // TestLibraryNetworkUploadRejectsInvalidConfig covers the third surface: an
@@ -84,7 +80,7 @@ func TestLibraryNetworkUploadRejectsInvalidConfig(t *testing.T) {
 		t.Fatalf("status = %d, want %d; body = %s", rec.Code, http.StatusBadRequest, rec.Body.String())
 	}
 	code, details := errorResponse(t, rec)
-	if code != "validation_failed" || len(details) == 0 {
+	if code != string(apierr.ConfigInvalid) || len(details) == 0 {
 		t.Fatalf("error = %q, details = %#v", code, details)
 	}
 	if _, readErr := server.library.ReadNetwork("clinic"); readErr == nil {
@@ -112,13 +108,10 @@ func TestLibraryNetworkUploadReportsFabricDiagnostics(t *testing.T) {
 		t.Fatalf("status = %d, want %d; body = %s", rec.Code, http.StatusBadRequest, rec.Body.String())
 	}
 	_, details := errorResponse(t, rec)
-	got := detailCodes(details)
-	want := []string{
-		string(fabric.CodeAddressOutsideNetwork),
-		string(fabric.CodeDHCPPoolOutsideNetwork),
-	}
+	got := detailFields(details)
+	want := []string{"devices.edge.dhcp", "devices[core].interfaces[0].address"}
 	if !slices.Equal(got, want) {
-		t.Fatalf("codes = %v, want %v (details %#v)", got, want, details)
+		t.Fatalf("fields = %v, want %v (details %#v)", got, want, details)
 	}
 }
 
@@ -145,31 +138,30 @@ func TestHandleSimulationStartReportsTopologyDiagnostics(t *testing.T) {
 
 	server.handleSimulationStart(rec, req)
 
-	if rec.Code != http.StatusUnprocessableEntity {
-		t.Fatalf("status = %d, want %d; body = %s", rec.Code, http.StatusUnprocessableEntity, rec.Body.String())
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("status = %d, want %d; body = %s", rec.Code, http.StatusBadRequest, rec.Body.String())
 	}
 	code, details := errorResponse(t, rec)
-	if code != CodeConfigInvalid {
-		t.Fatalf("error = %q, want %s", code, CodeConfigInvalid)
+	if code != string(apierr.ConfigInvalid) {
+		t.Fatalf("error = %q, want %s", code, apierr.ConfigInvalid)
 	}
 	if len(details) != len(diagnostics) {
 		t.Fatalf("details = %#v, want %d entries", details, len(diagnostics))
 	}
 	for i, want := range diagnostics {
-		if details[i].Field != want.Field || details[i].Issue != want.Message ||
-			details[i].Code != string(want.Code) {
+		if details[i].Field != want.Field || details[i].Reason != want.Message {
 			t.Fatalf("details[%d] = %#v, want %#v", i, details[i], want)
 		}
 	}
 }
 
-func detailCodes(details []ErrorDetail) []string {
-	codes := make([]string, 0, len(details))
+func detailFields(details []apierr.Detail) []string {
+	fields := make([]string, 0, len(details))
 	for _, detail := range details {
-		codes = append(codes, detail.Code)
+		fields = append(fields, detail.Field)
 	}
-	slices.Sort(codes)
-	return codes
+	slices.Sort(fields)
+	return fields
 }
 
 // TestLibraryNetworkUploadSplitsStructTagFindings guards the third layer of
@@ -210,8 +202,8 @@ devices:
 	if details[0].Field != "devices[0].interfaces[0].address" {
 		t.Fatalf("field = %q, want the offending path", details[0].Field)
 	}
-	if !strings.Contains(details[0].Issue, "cidr") {
-		t.Fatalf("issue = %q, want the failed rule", details[0].Issue)
+	if !strings.Contains(details[0].Reason, "cidr") {
+		t.Fatalf("issue = %q, want the failed rule", details[0].Reason)
 	}
 }
 
@@ -266,14 +258,14 @@ func TestHandleSimulationStartReportsSemanticFindings(t *testing.T) {
 
 	server.handleSimulationStart(rec, req)
 
-	if rec.Code != http.StatusUnprocessableEntity {
-		t.Fatalf("status = %d, want %d; body = %s", rec.Code, http.StatusUnprocessableEntity, rec.Body.String())
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("status = %d, want %d; body = %s", rec.Code, http.StatusBadRequest, rec.Body.String())
 	}
 	code, details := errorResponse(t, rec)
-	if code != CodeConfigInvalid {
-		t.Fatalf("error = %q, want %s", code, CodeConfigInvalid)
+	if code != string(apierr.ConfigInvalid) {
+		t.Fatalf("error = %q, want %s", code, apierr.ConfigInvalid)
 	}
-	if len(details) != 1 || details[0].Field != "devices[1].mac" || details[0].Line != 7 {
+	if len(details) != 1 || details[0].Field != "devices[1].mac (line 7)" {
 		t.Fatalf("details = %#v, want the field and line the validator recorded", details)
 	}
 }

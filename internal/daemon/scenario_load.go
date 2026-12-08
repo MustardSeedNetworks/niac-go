@@ -2,7 +2,8 @@ package daemon
 
 import (
 	"fmt"
-	"net/http"
+
+	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/api"
 	"github.com/MustardSeedNetworks/niac-go/internal/api/builtins"
@@ -47,14 +48,10 @@ func loadNamedScenario(name string) (*config.Config, string, error) {
 			}
 		}
 		if scenarioPath == "" {
-			return nil, "", &api.OperatorError{
-				Status:  http.StatusUnprocessableEntity,
-				Code:    api.CodeConfigInvalid,
-				Message: fmt.Sprintf("There is no scenario named %q.", name),
-				Hint:    "Run `niac list scenarios` for the names this daemon can start, or pick one on the Simulation page.",
-				Details: []api.ErrorDetail{{Field: "scenarioName", Issue: "not found", Value: name}},
-				Cause:   fmt.Errorf("%w: %s", ErrScenarioNotFound, name),
-			}
+			return nil, "", apierr.Wrap(fmt.Errorf("%w: %s", ErrScenarioNotFound, name), apierr.NotFound,
+				fmt.Sprintf("There is no scenario named %q.", name),
+				"Run `niac list scenarios` for the names this daemon can start, or pick one on the Simulation page.",
+			).WithField("scenarioName")
 		}
 	}
 	cfg, managedPath, err := config.LoadYAMLManaged(scenarioPath, roots)

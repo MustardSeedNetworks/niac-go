@@ -7,20 +7,67 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
+
+	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/config"
 	"github.com/MustardSeedNetworks/niac-go/internal/scenario"
 )
 
-func TestScenarioGenerationErrorStatusSeparatesInputFromInternalFailures(t *testing.T) {
-	invalidRequest := fmt.Errorf("bad request: %w", scenario.ErrInvalidRequest)
-	if got := scenarioGenerationErrorStatus(invalidRequest); got != http.StatusBadRequest {
-		t.Fatalf("invalid request status = %d, want 400", got)
+// TestScenarioGenerateRefusals: a request the generator refuses is the
+// operator's to change and names the finding; anything else is the
+// generator's fault, logged and never quoted back.
+func TestScenarioGenerateRefusals(t *testing.T) {
+	tests := []struct {
+		name       string
+		body       string
+		err        error
+		wantStatus int
+		wantCode   apierr.Code
+		wantText   string
+	}{
+		{
+			name: "invalid choices", body: `{"sites":[]}`, wantStatus: http.StatusBadRequest,
+			wantCode: apierr.InvalidInput, wantText: "sites must contain",
+		},
+		{
+			name: "unknown field", body: `{"sitez":1}`, wantStatus: http.StatusBadRequest,
+			wantCode: apierr.InvalidInput, wantText: `"sitez"`,
+		},
 	}
-	got := scenarioGenerationErrorStatus(errors.New("marshal failed"))
-	if got != http.StatusInternalServerError {
-		t.Fatalf("internal failure status = %d, want 500", got)
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			logs := captureLogs(t)
+			rec := httptest.NewRecorder()
+			(&Server{}).handleScenarioGenerate(rec,
+				httptest.NewRequest(http.MethodPost, "/api/v1/scenario/generate", bytes.NewBufferString(tt.body)))
+
+			body := decodeAPIError(t, rec)
+			if rec.Code != tt.wantStatus || body.Code != tt.wantCode || body.Hint == "" {
+				t.Fatalf("got %d %+v, want %d %s with a hint", rec.Code, body, tt.wantStatus, tt.wantCode)
+			}
+			if !strings.Contains(apierr.New(body.Code, body.Message, "").WithDetails(body.Details...).Error(),
+				tt.wantText) {
+				t.Errorf("refusal %+v does not name %q", body, tt.wantText)
+			}
+			if !strings.Contains(logs.String(), "request_id="+body.RequestID) {
+				t.Errorf("log lacks the request ID: %s", logs.String())
+			}
+		})
+	}
+
+	internal := generateRefusal(errors.New("marshal failed at /srv/x"))
+	if internal.Code != apierr.Internal || strings.Contains(internal.Message, "/srv/x") {
+		t.Fatalf("internal refusal = %+v, want an internal fault that does not quote the cause", internal)
+	}
+	if input := generateRefusal(
+		fmt.Errorf("%w: sites must contain 1 to 3 entries", scenario.ErrInvalidRequest),
+	); input.Code != apierr.InvalidInput ||
+		len(input.Details) != 1 ||
+		input.Details[0].Reason != "sites must contain 1 to 3 entries" {
+		t.Fatalf("input refusal = %+v, want invalid_input naming the finding", input)
 	}
 }
 

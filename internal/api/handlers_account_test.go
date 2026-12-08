@@ -12,6 +12,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
+
 	"github.com/MustardSeedNetworks/foundation/pkg/password"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/api/account"
@@ -142,13 +144,13 @@ func TestSetupComplete(t *testing.T) {
 	}{
 		{"wrong code", func(string) string {
 			return `{"code":"nope","username":"admin","password":"` + accountTestPassword + `"}`
-		}, http.StatusForbidden, "setup_code_invalid"},
+		}, http.StatusForbidden, `"code":"permission_denied","message":"The setup code does not match`},
 		{"weak password", func(c string) string {
 			return `{"code":"` + c + `","username":"admin","password":"short"}`
-		}, http.StatusBadRequest, "password_rejected"},
+		}, http.StatusBadRequest, `"code":"invalid_input","message":"Use at least`},
 		{"bad username", func(c string) string {
 			return `{"code":"` + c + `","username":"a b","password":"` + accountTestPassword + `"}`
-		}, http.StatusBadRequest, "invalid_username"},
+		}, http.StatusBadRequest, `"code":"invalid_input","message":"That username is not valid.`},
 		{"unknown field", func(c string) string {
 			return `{"code":"` + c + `","username":"admin","password":"x","role":"root"}`
 		}, http.StatusBadRequest, ""},
@@ -200,7 +202,7 @@ func TestLoginAndLogout(t *testing.T) {
 		nil,
 		nil,
 	)
-	if rec.Code != http.StatusUnauthorized || !strings.Contains(rec.Body.String(), "invalid_credentials") {
+	if rec.Code != http.StatusUnauthorized || !strings.Contains(rec.Body.String(), `"code":"unauthenticated"`) {
 		t.Fatalf("bad login = %d %s", rec.Code, rec.Body)
 	}
 	rec = h.do(
@@ -210,7 +212,7 @@ func TestLoginAndLogout(t *testing.T) {
 		nil,
 		nil,
 	)
-	if rec.Code != http.StatusUnauthorized || !strings.Contains(rec.Body.String(), "invalid_credentials") {
+	if rec.Code != http.StatusUnauthorized || !strings.Contains(rec.Body.String(), `"code":"unauthenticated"`) {
 		t.Fatalf("unknown user = %d %s; must read exactly like a wrong password", rec.Code, rec.Body)
 	}
 	rec = h.do(
@@ -401,11 +403,11 @@ func TestLockedLoginReadsLikeAWrongPassword(t *testing.T) {
 	type refusal struct{ Error, Message, Hint string }
 	answer := func(rec *httptest.ResponseRecorder) refusal {
 		t.Helper()
-		var body ErrorResponse
+		var body apierr.Body
 		if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
 			t.Fatalf("decode %s: %v", rec.Body, err)
 		}
-		return refusal{body.Error, body.Message, body.Hint}
+		return refusal{string(body.Code), body.Message, body.Hint}
 	}
 
 	wrong := login("wrong password here")

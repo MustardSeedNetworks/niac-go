@@ -9,6 +9,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
+
 	"github.com/MustardSeedNetworks/niac-go/internal/api/capture"
 	"github.com/MustardSeedNetworks/niac-go/internal/logging"
 	"github.com/MustardSeedNetworks/niac-go/internal/protocols"
@@ -78,7 +80,7 @@ func TestHandleCaptureFilterSetInvalidReturnsLibpcapReason(t *testing.T) {
 }
 
 // assertRejectedFilterHasLibpcapReason submits filter and checks that the
-// 400 response carries the real libpcap compile error as an ErrorDetail,
+// 400 response carries the real libpcap compile error as an apierr.Detail,
 // not just the generic top-level message.
 func assertRejectedFilterHasLibpcapReason(t *testing.T, server *Server, filter string) {
 	t.Helper()
@@ -96,13 +98,13 @@ func assertRejectedFilterHasLibpcapReason(t *testing.T, server *Server, filter s
 		t.Fatalf("expected 400, got %d: %s", rec.Code, rec.Body.String())
 	}
 
-	var resp ErrorResponse
+	var resp apierr.Body
 	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
 		t.Fatalf("decode error response: %v", err)
 	}
 
-	if resp.Message != "Invalid BPF filter expression" {
-		t.Fatalf("expected generic message preserved, got %q", resp.Message)
+	if resp.Code != apierr.InvalidInput || resp.Field != "filter" || resp.Hint == "" {
+		t.Fatalf("expected invalid_input on the filter field with a hint, got %+v", resp)
 	}
 
 	if len(resp.Details) != 1 {
@@ -114,12 +116,8 @@ func assertRejectedFilterHasLibpcapReason(t *testing.T, server *Server, filter s
 		t.Fatalf("expected detail field %q, got %q", "filter", detail.Field)
 	}
 
-	if detail.Value != filter {
-		t.Fatalf("expected detail value %q, got %q", filter, detail.Value)
-	}
-
-	if detail.Issue == "" || detail.Issue == "Invalid BPF filter expression" {
-		t.Fatalf("expected real libpcap compile error, got %q", detail.Issue)
+	if detail.Reason == "" || detail.Reason == resp.Message {
+		t.Fatalf("expected real libpcap compile error, got %q", detail.Reason)
 	}
 }
 

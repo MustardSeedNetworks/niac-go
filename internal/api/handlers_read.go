@@ -11,6 +11,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
+	"github.com/MustardSeedNetworks/foundation/pkg/apierr/classify"
 	"github.com/MustardSeedNetworks/foundation/pkg/buildinfo"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/capture"
@@ -22,10 +24,10 @@ import (
 // handleStats serves whichever session is selected. Prefer
 // GET /api/v1/sessions/{id}/stats, which names the session it means instead of
 // depending on selection.
-func (s *Server) handleStats(w http.ResponseWriter, _ *http.Request) {
+func (s *Server) handleStats(w http.ResponseWriter, r *http.Request) {
 	payload, ok := s.selectedStatsPayload()
 	if !ok {
-		http.Error(w, "no simulation running", http.StatusServiceUnavailable)
+		writeAPIError(w, r, errNoSimulation)
 
 		return
 	}
@@ -124,7 +126,8 @@ func (s *Server) handleDevices(w http.ResponseWriter, _ *http.Request) {
 func (s *Server) handleHistory(w http.ResponseWriter, r *http.Request) {
 	before, err := historyCursor(r)
 	if err != nil {
-		writeError(w, r, http.StatusBadRequest, "invalid_cursor", "before must be a positive run ID", nil)
+		writeAPIError(w, r, apierr.Invalid("before", "The history cursor must be a positive run ID.",
+			"Send the ID of the last run you were shown, or leave it out to start from the newest."))
 		return
 	}
 	if s.cfg.Storage == nil {
@@ -135,10 +138,7 @@ func (s *Server) handleHistory(w http.ResponseWriter, r *http.Request) {
 
 	history, err := s.cfg.Storage.ListRunsBefore(historyListLimit, before)
 	if err != nil {
-		// SECURITY FIX MEDIUM-6: Don't expose internal error details
-		s.logger.ErrorContext(r.Context(), "[API] Failed to list run history", "error", err)
-		writeError(w, r, http.StatusInternalServerError, "storage_error",
-			"Failed to retrieve run history", nil)
+		writeAPIError(w, r, internalFault(err, "The run history could not be read."))
 
 		return
 	}
@@ -188,29 +188,47 @@ func (s *Server) handleConfig(w http.ResponseWriter, r *http.Request) {
 		s.handleConfigUpdate(w, r)
 	default:
 		w.Header().Set("Allow", "GET, PUT, PATCH, POST")
-		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		methodNotAllowed(w, r)
 	}
 }
 
 // writeConfigNotLoaded answers a config read or write while no scenario is
-// loaded. That is the same idle condition every other runtime route reports
-// as 503, not a malformed request.
+// loaded. That is the same idle condition every other runtime route reports,
+// not a malformed request.
 func writeConfigNotLoaded(w http.ResponseWriter, r *http.Request) {
-	writeError(w, r, http.StatusServiceUnavailable, "no_active_simulation",
-		"No scenario is loaded", nil)
+	writeAPIError(w, r, errNoSimulation)
+}
+
+// configReadFailure explains a configuration file that could not be read:
+// gone from disk, an operating-system condition the operator can fix, or a
+// fault in the daemon (internalMessage says what could not be done).
+func configReadFailure(err error, internalMessage string) *apierr.Error {
+	if errors.Is(err, ErrConfigFileNotFound) {
+		return apierr.Wrap(err, apierr.NotFound,
+			"The scenario's configuration file no longer exists on disk.",
+			"Restore the file, or start the scenario again with "+
+				"`niac simulation start -i <interface> --scenario <name>`.")
+	}
+	return hostFailure(err, internalMessage)
+}
+
+// applyFailure explains a configuration the daemon could not apply to the
+// running simulation. The daemon's own refusals keep their code and hint.
+func applyFailure(err error) error {
+	if _, ok := apierr.As(err); ok {
+		return daemonFailure(err)
+	}
+	return internalFault(daemonCause(err), "The configuration could not be applied to the running simulation.")
 }
 
 func (s *Server) handleConfigGet(w http.ResponseWriter, r *http.Request) {
-	doc, status, err := s.readConfigDocument()
+	doc, _, err := s.readConfigDocument()
 	if errors.Is(err, ErrConfigPathNotAvailable) {
 		writeConfigNotLoaded(w, r)
 		return
 	}
 	if err != nil {
-		// SECURITY FIX MEDIUM-6: Don't expose internal error details
-		s.logger.ErrorContext(r.Context(), "[API] Failed to read config", "error", err)
-		writeError(w, r, status, "config_read_failed",
-			"Failed to read configuration", nil)
+		writeAPIError(w, r, configReadFailure(err, "The configuration could not be read."))
 
 		return
 	}
@@ -247,11 +265,9 @@ func (s *Server) handleConfigUpdate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	doc, status, err := s.readConfigDocument()
+	doc, _, err := s.readConfigDocument()
 	if err != nil {
-		s.logger.ErrorContext(r.Context(), "[API] Failed to read updated config", "error", err)
-		writeError(w, r, status, "config_read_failed",
-			"Configuration updated but failed to retrieve", nil)
+		writeAPIError(w, r, configReadFailure(err, "The configuration was saved but could not be read back."))
 		return
 	}
 	s.writeJSON(w, doc)
@@ -262,9 +278,10 @@ func (s *Server) authorizeConfigReplacement(w http.ResponseWriter, r *http.Reque
 		return false
 	}
 	if runtimeErr := config.ValidateRuntimeRequirements(cfg); runtimeErr != nil {
-		writeError(w, r, http.StatusBadRequest, "runtime_requirements_unmet",
-			"Configuration runtime requirements are not met",
-			[]ErrorDetail{{Field: "ssh.passwordEnv", Issue: runtimeErr.Error()}})
+		writeAPIError(w, r, apierr.New(apierr.Precondition,
+			"The configuration needs something this host does not provide.",
+			"Set the environment variable the finding names, then save again.").
+			WithDetails(apierr.Detail{Field: "ssh.passwordEnv", Reason: runtimeErr.Error()}))
 		return false
 	}
 	return true
@@ -273,11 +290,17 @@ func (s *Server) authorizeConfigReplacement(w http.ResponseWriter, r *http.Reque
 func (s *Server) authorizeConfigEntitlements(w http.ResponseWriter, r *http.Request, cfg *config.Config) bool {
 	switch err := ValidateConfigDeviceCount(cfg, s.deviceBudget()); {
 	case errors.Is(err, ErrSimulationDeviceLimitExceeded):
-		writeError(w, r, http.StatusBadRequest, "device_limit_reached",
-			"Configuration exceeds the maximum supported device count", nil)
+		writeAPIError(w, r, apierr.Wrap(
+			err,
+			apierr.Precondition,
+			fmt.Sprintf(
+				"The configuration holds more devices than the %d this installation supports.",
+				s.deviceBudget(),
+			),
+			"Remove devices from the configuration until it is within the limit, then save again.",
+		))
 	case err != nil:
-		writeError(w, r, http.StatusInternalServerError, "config_authorization_failed",
-			"Failed to authorize configuration", nil)
+		writeAPIError(w, r, internalFault(err, "The configuration's device count could not be checked."))
 	default:
 		return true
 	}
@@ -292,7 +315,8 @@ func (s *Server) parseConfigUpdateRequest(w http.ResponseWriter, r *http.Request
 		return "", false
 	}
 	if strings.TrimSpace(req.Content) == "" {
-		writeError(w, r, http.StatusBadRequest, "validation_failed", "Configuration content is required", nil)
+		writeAPIError(w, r, apierr.Invalid("content", "The configuration content is empty.",
+			"Write or paste the scenario YAML, then save again."))
 		return "", false
 	}
 	return req.Content, true
@@ -303,11 +327,9 @@ func (s *Server) validateConfigContent(
 ) (*config.Config, bool) {
 	newCfg, err := config.LoadYAMLBytes([]byte(content))
 	if err != nil {
-		s.logger.ErrorContext(r.Context(), "[API] Config validation failed", "error", err)
-
-		line, msg := parseYAMLError(err)
-		writeError(w, r, http.StatusBadRequest, "config_invalid", "Configuration validation failed",
-			[]ErrorDetail{{Issue: msg, Line: line}})
+		writeAPIError(w, r, apierr.Wrap(err, apierr.ConfigInvalid,
+			"The configuration could not be parsed or validated.",
+			"Fix the finding listed, then save again.").WithDetails(yamlFinding("", err)))
 
 		return nil, false
 	}
@@ -320,9 +342,7 @@ func (s *Server) applyAndSaveConfig(
 	prevCfg := s.currentConfig()
 	if s.cfg.ApplyConfig != nil {
 		if err := s.cfg.ApplyConfig(newCfg); err != nil {
-			s.logger.ErrorContext(r.Context(), "[API] Failed to apply config", "error", err)
-			writeError(w, r, http.StatusInternalServerError, "config_apply_failed",
-				"Failed to apply configuration", nil)
+			writeAPIError(w, r, applyFailure(err))
 			return false
 		}
 	}
@@ -331,26 +351,35 @@ func (s *Server) applyAndSaveConfig(
 		if s.cfg.ApplyConfig != nil && prevCfg != nil {
 			_ = s.cfg.ApplyConfig(prevCfg)
 		}
-		s.logger.ErrorContext(r.Context(), "[API] Failed to write config file", "error", err)
-		writeError(w, r, http.StatusInternalServerError, "config_write_failed",
-			"Failed to save configuration", nil)
+		writeAPIError(w, r, saveFailure(err))
 		return false
 	}
 	s.replaceConfig(newCfg)
 	return true
 }
 
+func replayStartFailure(err error) *apierr.Error {
+	if e := classify.Cause(err); e != nil {
+		return e
+	}
+	return apierr.Wrap(err, apierr.Precondition,
+		"The replay could not be started.",
+		"Check that a simulation is running with `niac status` and that the capture is a readable PCAP, "+
+			"then try again.")
+}
+
+// filesFailure explains a capture, walk or config folder that could not be
+// listed: an operating-system condition the operator can fix, or a daemon fault.
+func filesFailure(err error) *apierr.Error {
+	return hostFailure(err, "The file list could not be read.")
+}
+
 func (s *Server) handleReplay(w http.ResponseWriter, r *http.Request) {
 	// FEATURE #132: Graceful degradation when replay engine is unavailable
 	if s.cfg.Replay == nil {
-		writeError(
-			w,
-			r,
-			http.StatusServiceUnavailable,
-			"replay_unavailable",
-			"PCAP replay functionality is not available in this mode. Start niac with a configuration to enable replay.",
-			nil,
-		)
+		writeAPIError(w, r, apierr.New(apierr.Unavailable,
+			"PCAP replay is not available in this mode.",
+			"Start NIAC with a scenario (`niac simulation start -i <interface> --scenario <name>`) to enable replay."))
 
 		return
 	}
@@ -370,24 +399,25 @@ func (s *Server) handleReplay(w http.ResponseWriter, r *http.Request) {
 
 		// SECURITY FIX MEDIUM-3: Comprehensive validation
 		if validationErrors := validateReplayRequest(req); len(validationErrors) > 0 {
-			writeError(w, r, http.StatusBadRequest, "validation_failed",
-				"Replay request validation failed", validationErrors)
+			writeAPIError(w, r, invalid("The replay request is not valid.",
+				"Fix the fields listed and send it again.", validationErrors...))
 
 			return
 		}
 
 		prepared, err := s.prepareReplayRequest(req)
 		if err != nil {
-			writeError(w, r, http.StatusBadRequest, "replay_preparation_failed",
-				"Failed to prepare replay request", nil)
+			writeAPIError(w, r, apierr.Wrap(err, apierr.InvalidInput,
+				"The capture to replay could not be used.",
+				"Name a PCAP file in one of NIAC's capture folders, or upload the capture with the request.").
+				WithField("file"))
 
 			return
 		}
 
 		state, err := s.cfg.Replay.Start(prepared)
 		if err != nil {
-			writeError(w, r, http.StatusBadRequest, "replay_start_failed",
-				"Failed to start replay", nil)
+			writeAPIError(w, r, replayStartFailure(err))
 
 			return
 		}
@@ -396,10 +426,7 @@ func (s *Server) handleReplay(w http.ResponseWriter, r *http.Request) {
 	case http.MethodDelete:
 		state, err := s.cfg.Replay.Stop()
 		if err != nil {
-			// SECURITY FIX MEDIUM-6: Don't expose internal error details
-			s.logger.ErrorContext(r.Context(), "[API] Failed to stop replay", "error", err)
-			writeError(w, r, http.StatusInternalServerError, "replay_stop_failed",
-				"Failed to stop replay", nil)
+			writeAPIError(w, r, internalFault(err, "The replay could not be stopped."))
 
 			return
 		}
@@ -407,7 +434,7 @@ func (s *Server) handleReplay(w http.ResponseWriter, r *http.Request) {
 		s.writeJSON(w, state)
 	default:
 		w.Header().Set("Allow", "GET, POST, DELETE")
-		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		methodNotAllowed(w, r)
 	}
 }
 
@@ -417,16 +444,15 @@ func (s *Server) handleFiles(w http.ResponseWriter, r *http.Request) {
 	// SECURITY FIX MEDIUM-3: Validate query parameter
 	allowedKinds := []string{"", "snmp", "config", "pcap", "walks", "pcaps"}
 	if err := validateQueryParam("kind", kind, allowedKinds); err != nil {
-		writeError(w, r, http.StatusBadRequest, "invalid_parameter",
-			"Invalid query parameter", []ErrorDetail{*err})
+		writeAPIError(w, r, invalid("The kind parameter is not valid.",
+			"Use one of: snmp, config, pcap, walks, pcaps, or leave it out.", *err))
 
 		return
 	}
 
 	entries, err := s.collectFiles(kind)
 	if err != nil {
-		writeError(w, r, http.StatusBadRequest, "file_collection_failed",
-			"Failed to collect files", nil)
+		writeAPIError(w, r, filesFailure(err))
 
 		return
 	}
@@ -448,8 +474,8 @@ func (s *Server) handleTopologyExport(w http.ResponseWriter, r *http.Request) {
 	// SECURITY FIX MEDIUM-3: Validate format parameter
 	allowedFormats := []string{"json", "graphml", "dot"}
 	if err := validateQueryParam("format", format, allowedFormats); err != nil {
-		writeError(w, r, http.StatusBadRequest, "invalid_parameter",
-			"Invalid format parameter", []ErrorDetail{*err})
+		writeAPIError(w, r, invalid("The format parameter is not valid.",
+			"Use one of: json, graphml, dot, or leave it out.", *err))
 
 		return
 	}
@@ -505,11 +531,11 @@ func (s *Server) buildVersionHandler() http.Handler {
 	)
 }
 
-func (s *Server) handleNeighbors(w http.ResponseWriter, _ *http.Request) {
+func (s *Server) handleNeighbors(w http.ResponseWriter, r *http.Request) {
 	// SECURITY FIX #161: Thread-safe access to Stack
 	stack := s.currentStack()
 	if stack == nil {
-		http.Error(w, "no simulation running", http.StatusServiceUnavailable)
+		writeAPIError(w, r, errNoSimulation)
 
 		return
 	}
@@ -540,8 +566,8 @@ func (s *Server) handleInterfaces(w http.ResponseWriter, r *http.Request) {
 	// SECURITY FIX MEDIUM-3: Validate filter parameter
 	allowedFilters := []string{"", "usable", "all"}
 	if err := validateQueryParam("filter", filter, allowedFilters); err != nil {
-		writeError(w, r, http.StatusBadRequest, "invalid_parameter",
-			"Invalid filter parameter", []ErrorDetail{*err})
+		writeAPIError(w, r, invalid("The filter parameter is not valid.",
+			"Use one of: usable, all, or leave it out.", *err))
 
 		return
 	}
@@ -550,9 +576,7 @@ func (s *Server) handleInterfaces(w http.ResponseWriter, r *http.Request) {
 	// daemon started (a feth or veth pair) is listed as soon as it exists.
 	ifaces, err := capture.GetAllInterfaces()
 	if err != nil {
-		s.logger.ErrorContext(r.Context(), "[API] Failed to list interfaces", "error", err)
-		writeError(w, r, http.StatusInternalServerError, "interface_list_failed",
-			"Failed to retrieve network interfaces", nil)
+		writeAPIError(w, r, internalFault(err, "The network interfaces could not be listed."))
 
 		return
 	}
@@ -695,8 +719,7 @@ func (s *Server) handleCSRFToken(w http.ResponseWriter, r *http.Request) {
 	key, _ := s.csrfKey(r)
 	token, err := s.csrf.GetOrCreate(key)
 	if err != nil {
-		s.logger.ErrorContext(r.Context(), "[API] CSRF token mint failed", "error", err)
-		http.Error(w, "csrf token unavailable", http.StatusInternalServerError)
+		writeAPIError(w, r, internalFault(err, "A CSRF token could not be issued."))
 
 		return
 	}

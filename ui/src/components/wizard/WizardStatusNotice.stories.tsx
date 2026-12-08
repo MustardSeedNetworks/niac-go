@@ -38,7 +38,10 @@ export const DaemonUnavailable: Story = {
   },
 };
 export const WrongMode: Story = {
-  args: { loading: false, error: new ApiError('Not implemented', 501) },
+  args: {
+    loading: false,
+    error: new ApiError('This action needs NIAC running as a daemon.', 422, 'precondition'),
+  },
   play: async ({ canvasElement }) => {
     await expect(within(canvasElement).getByRole('alert')).toHaveTextContent('niac daemon');
   },

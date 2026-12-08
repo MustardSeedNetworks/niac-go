@@ -6,11 +6,17 @@ import (
 	"compress/gzip"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"io/fs"
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"syscall"
 	"testing"
 
+	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
 	"github.com/MustardSeedNetworks/foundation/pkg/csrf"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/api/ratelimit"
@@ -181,18 +187,15 @@ func TestLibraryInstall_MalformedBundle(t *testing.T) {
 	if rec.Code != http.StatusBadRequest {
 		t.Fatalf("status = %d, want 400; body=%s", rec.Code, rec.Body.String())
 	}
-	var payload map[string]any
-	if unmarshalErr := json.Unmarshal(rec.Body.Bytes(), &payload); unmarshalErr != nil {
-		t.Fatalf("response is not structured JSON: %v (body=%s)", unmarshalErr, rec.Body.String())
-	}
-	if payload["error"] != "bundle_invalid" {
-		t.Fatalf("error code = %v, want bundle_invalid", payload["error"])
+	if payload := decodeAPIError(t, rec); payload.Code != apierr.InvalidInput || payload.Field != "data" ||
+		len(payload.Details) != 1 || payload.Hint == "" {
+		t.Fatalf("payload = %+v, want invalid_input on data with the finding and a hint", payload)
 	}
 }
 
 // TestLibraryInstall_BodyTooLarge proves handleLibraryInstall's own
 // decodeJSONStrict(..., MaxLibraryInstallBodySize) call rejects a body over
-// its cap with a structured 413, the same mechanism route_test.go's
+// its cap with a structured invalid_input on the body, the same mechanism route_test.go's
 // TestRoutePolicyManifestMethodAndBody proves the registry wires at
 // MaxLibraryInstallBodySize. Exercised at a scaled-down cap here (rather
 // than transferring 700MB of filler) — decodeJSONStrict takes maxSize as a
@@ -215,8 +218,8 @@ func TestLibraryInstall_BodyTooLarge(t *testing.T) {
 	if ok {
 		t.Fatal("decodeJSONStrict = true, want false for an oversized body")
 	}
-	if rec.Code != http.StatusRequestEntityTooLarge {
-		t.Fatalf("status = %d, want 413; body=%s", rec.Code, rec.Body.String())
+	if rec.Code != http.StatusBadRequest || decodeAPIError(t, rec).Field != "body" {
+		t.Fatalf("status = %d, want 400 on the body; body=%s", rec.Code, rec.Body.String())
 	}
 }
 
@@ -230,10 +233,72 @@ func TestLibraryInstall_NoInstallerWired(t *testing.T) {
 	rec := httptest.NewRecorder()
 	mux.ServeHTTP(rec, libraryInstallRequest(t, server, token, validBundleJSONBody(t)))
 
-	if rec.Code != http.StatusServiceUnavailable {
-		t.Fatalf("status = %d, want 503; body=%s", rec.Code, rec.Body.String())
+	if body := decodeAPIError(t, rec); rec.Code != http.StatusUnprocessableEntity ||
+		body.Code != apierr.Precondition || !strings.Contains(body.Hint, "niac content install") {
+		t.Fatalf("got %d %+v, want a precondition naming `niac content install`", rec.Code, body)
 	}
-	if !strings.Contains(rec.Body.String(), "install_unavailable") {
-		t.Fatalf("body = %s, want the install_unavailable cause", rec.Body.String())
+}
+
+// TestLibraryInstallRefusals: a bundle the operator can replace is
+// invalid_input naming the finding; a library the daemon cannot write is
+// classified (full disk, permission) or an internal fault, and the cause,
+// which names library paths, stays in the log.
+func TestLibraryInstallRefusals(t *testing.T) {
+	tests := []struct {
+		name       string
+		err        error
+		wantStatus int
+		wantCode   apierr.Code
+		wantText   string
+	}{
+		{
+			name:       "entry outside the library layout",
+			err:        fmt.Errorf("%w: top-level \"etc\" from entry \"etc/passwd\"", content.ErrUnknownKind),
+			wantStatus: http.StatusBadRequest, wantCode: apierr.InvalidInput, wantText: "unknown library kind",
+		},
+		{
+			name: "disk full",
+			err: fmt.Errorf("copy bytes for walks/a.walk: %w",
+				&fs.PathError{Op: "write", Path: "/var/lib/niac/library/walks/.tmp", Err: syscall.ENOSPC}),
+			wantStatus: http.StatusUnprocessableEntity, wantCode: apierr.Precondition, wantText: "disk is full",
+		},
+		{
+			name: "library not writable",
+			err: fmt.Errorf("mkdir walks: %w",
+				&fs.PathError{Op: "mkdir", Path: "/var/lib/niac/library/walks", Err: fs.ErrPermission}),
+			wantStatus: http.StatusForbidden, wantCode: apierr.PermissionDenied, wantText: "permission denied",
+		},
+		{
+			name:       "unclassified fault",
+			err:        errors.New("rename walks/.tmp -> walks/a.walk: cross-device link at /var/lib/niac"),
+			wantStatus: http.StatusInternalServerError, wantCode: apierr.Internal, wantText: "could not be written",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			logs := captureLogs(t)
+			server, mux, token := newLibraryInstallServer(t, tokenstore.ScopeAdmin)
+			server.cfg.InstallPack = func(io.Reader, string, content.ExtractOptions) (content.Manifest, error) {
+				return content.Manifest{}, tt.err
+			}
+			rec := httptest.NewRecorder()
+			mux.ServeHTTP(rec, libraryInstallRequest(t, server, token, validBundleJSONBody(t)))
+
+			body := decodeAPIError(t, rec)
+			if rec.Code != tt.wantStatus || body.Code != tt.wantCode || body.Hint == "" {
+				t.Fatalf("got %d %+v, want %d %s with a hint", rec.Code, body, tt.wantStatus, tt.wantCode)
+			}
+			text := apierr.New(body.Code, body.Message, "").WithDetails(body.Details...).Error()
+			if !strings.Contains(text, tt.wantText) {
+				t.Errorf("refusal %q lacks %q", text, tt.wantText)
+			}
+			if tt.wantCode == apierr.Internal && strings.Contains(rec.Body.String(), "/var/lib/niac") {
+				t.Errorf("an internal fault quotes the cause: %s", rec.Body.String())
+			}
+			if !strings.Contains(logs.String(), "request_id="+body.RequestID) ||
+				!strings.Contains(logs.String(), strings.SplitN(tt.err.Error(), ":", 2)[0]) {
+				t.Errorf("log lacks the cause under the request ID: %s", logs.String())
+			}
+		})
 	}
 }

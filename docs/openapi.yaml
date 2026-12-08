@@ -5,46 +5,33 @@ components:
     schemas:
         Error:
             properties:
+                code:
+                    type: string
                 details:
                     items:
                         properties:
-                            code:
-                                type: string
-                            column:
-                                type: integer
                             field:
                                 type: string
-                            issue:
-                                type: string
-                            line:
-                                type: integer
-                            value:
+                            reason:
                                 type: string
                         required:
-                            - issue
+                            - reason
                         type: object
                     type: array
-                error:
+                field:
                     type: string
                 hint:
                     type: string
                 message:
                     type: string
-                method:
-                    type: string
-                path:
-                    type: string
                 requestId:
                     type: string
-                timestamp:
-                    format: date-time
-                    type: string
+                retryAfter:
+                    type: integer
             required:
-                - error
+                - code
                 - message
-                - timestamp
-                - path
-                - method
+                - requestId
             type: object
     securitySchemes:
         BearerAuth:
@@ -269,7 +256,7 @@ paths:
     /api/v1/auth/login:
         post:
             description: |
-                Body `{username, password}`. Sets HttpOnly, Secure, SameSite=Strict session cookies; a session is admin scope. Every refusal is `invalid_credentials`. Five failures lock the account for 15 minutes.
+                Body `{username, password}`. Sets HttpOnly, Secure, SameSite=Strict session cookies; a session is admin scope. Every refusal is the same 401 `unauthenticated`. Five failures lock the account for 15 minutes.
             operationId: postApiV1AuthLogin
             responses:
                 "405":
@@ -2146,7 +2133,7 @@ paths:
                 - Library
         post:
             description: |
-                With `content`, saves that YAML as `name`. With `copyFrom`, saves a copy of the named shipped example instead (`content` must then be empty and `name` defaults to `<example>-copy`); the copy is created exclusively and answers 409 when the name is taken. An example's own name is reserved: saving over it answers 409 `read_only_example`.
+                With `content`, saves that YAML as `name`. With `copyFrom`, saves a copy of the named shipped example instead (`content` must then be empty and `name` defaults to `<example>-copy`); the copy is created exclusively and answers 409 when the name is taken. An example's own name is reserved: saving over it answers 409 `conflict`.
             operationId: postApiV1LibraryNetworks
             responses:
                 "401":
@@ -2194,7 +2181,7 @@ paths:
     /api/v1/library/networks/{name}:
         delete:
             description: |
-                An example has no file to delete and answers 409 `read_only_example`. Deleting a library file that shadows an example lets the example show through again.
+                An example has no file to delete and answers 409 `conflict`. Deleting a library file that shadows an example lets the example show through again.
             operationId: deleteApiV1LibraryNetworksName
             responses:
                 "401":

@@ -6,6 +6,8 @@ import (
 	"net"
 	"strings"
 
+	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
+
 	"github.com/MustardSeedNetworks/niac-go/internal/safeconv"
 )
 
@@ -31,30 +33,25 @@ const (
 
 // validateHostname validates a device hostname per RFC 1123.
 // SECURITY FIX #169: Prevents invalid or dangerous hostname values.
-func validateHostname(hostname string) *ErrorDetail {
+func validateHostname(hostname string) *apierr.Detail {
 	if hostname == "" {
-		return &ErrorDetail{Field: "hostname", Issue: "hostname is required"}
+		return &apierr.Detail{Field: "hostname", Reason: "hostname is required"}
 	}
 
 	if len(hostname) > maxHostnameLen {
-		return &ErrorDetail{
-			Field: "hostname",
-			Issue: fmt.Sprintf("hostname exceeds maximum length of %d characters", maxHostnameLen),
-			Value: hostname[:min(truncateErrorValue, len(hostname))],
+		return &apierr.Detail{
+			Field:  "hostname",
+			Reason: fmt.Sprintf("hostname exceeds maximum length of %d characters", maxHostnameLen),
 		}
 	}
 
 	if net.ParseIP(hostname) != nil {
-		return &ErrorDetail{Field: "hostname", Issue: "hostname must not be an IP address", Value: hostname}
+		return &apierr.Detail{Field: "hostname", Reason: "hostname must not be an IP address"}
 	}
 
 	for label := range strings.SplitSeq(hostname, ".") {
 		if issue := validateHostnameLabel(label); issue != "" {
-			return &ErrorDetail{
-				Field: "hostname",
-				Issue: issue,
-				Value: hostname[:min(truncateErrorValue, len(hostname))],
-			}
+			return &apierr.Detail{Field: "hostname", Reason: issue}
 		}
 	}
 

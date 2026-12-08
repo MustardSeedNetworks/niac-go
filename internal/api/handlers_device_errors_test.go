@@ -7,7 +7,10 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"slices"
+	"strings"
 	"testing"
+
+	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/config"
 	"github.com/MustardSeedNetworks/niac-go/internal/logging"
@@ -97,14 +100,10 @@ func TestHandleErrorsRefusesFaultForAnAbsentService(t *testing.T) {
 	if recorder.Code != http.StatusBadRequest {
 		t.Fatalf("status = %d, want 400: %s", recorder.Code, recorder.Body.String())
 	}
-	var response struct {
-		Error string `json:"error"`
-	}
-	if err = json.NewDecoder(recorder.Body).Decode(&response); err != nil {
-		t.Fatalf("decode error response: %v", err)
-	}
-	if response.Error != "fault_service_absent" {
-		t.Fatalf("error code = %q, want fault_service_absent", response.Error)
+	response := decodeAPIError(t, recorder)
+	if response.Code != apierr.InvalidInput || response.Field != "device" ||
+		!strings.Contains(response.Message, "does not run the service") {
+		t.Fatalf("refusal = %+v, want invalid_input on device naming the absent service", response)
 	}
 }
 

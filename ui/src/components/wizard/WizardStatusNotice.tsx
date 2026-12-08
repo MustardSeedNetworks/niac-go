@@ -4,7 +4,7 @@ import { Card } from '../../shared/Card';
 
 export function WizardStatusNotice({ loading, error }: { loading: boolean; error: Error | null }) {
   const { t } = useTranslation('pages');
-  const wrongMode = error instanceof ApiError && error.status === 501;
+  const wrongMode = error instanceof ApiError && error.code === 'precondition';
   const unavailable = !error || (error instanceof ApiError && error.status === 0);
   return (
     <Card>

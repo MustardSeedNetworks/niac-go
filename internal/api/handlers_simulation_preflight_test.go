@@ -10,6 +10,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
+
 	"github.com/MustardSeedNetworks/niac-go/internal/config"
 	"github.com/MustardSeedNetworks/niac-go/internal/fabric"
 )
@@ -69,15 +71,7 @@ func TestHandleSimulationPreflightReturnsManagedPathValidationError(t *testing.T
 	if rec.Code != http.StatusBadRequest {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusBadRequest)
 	}
-	var response struct {
-		Error   string        `json:"error"`
-		Details []ErrorDetail `json:"details"`
-	}
-	if err := json.NewDecoder(rec.Body).Decode(&response); err != nil {
-		t.Fatal(err)
-	}
-	if response.Error != "validation_failed" || len(response.Details) != 1 ||
-		response.Details[0].Field != "config_path" {
+	if response := decodeAPIError(t, rec); response.Code != apierr.InvalidInput || response.Field != "config_path" {
 		t.Fatalf("response = %#v", response)
 	}
 }
@@ -165,13 +159,7 @@ func TestHandleSimulationStartReturnsManagedPathValidationError(t *testing.T) {
 	if rec.Code != http.StatusBadRequest {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusBadRequest)
 	}
-	var response struct {
-		Error string `json:"error"`
-	}
-	if err := json.NewDecoder(rec.Body).Decode(&response); err != nil {
-		t.Fatal(err)
-	}
-	if response.Error != "validation_failed" {
+	if response := decodeAPIError(t, rec); response.Code != apierr.InvalidInput || response.Field != "config_path" {
 		t.Fatalf("response = %#v", response)
 	}
 }
@@ -229,7 +217,6 @@ func TestHandleSimulationStartLogsCauseNotResponse(t *testing.T) {
   "interface":"eth0",
   "configData":"devices: []"
 }`))
-	req.Header.Set("X-Request-ID", "REQ123")
 	rec := httptest.NewRecorder()
 
 	server.handleSimulationStart(rec, req)
@@ -237,7 +224,8 @@ func TestHandleSimulationStartLogsCauseNotResponse(t *testing.T) {
 	if rec.Code != http.StatusInternalServerError {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusInternalServerError)
 	}
-	if !strings.Contains(logs.String(), cause) || !strings.Contains(logs.String(), "REQ123") {
+	if !strings.Contains(logs.String(), cause) ||
+		!strings.Contains(logs.String(), "request_id="+decodeAPIError(t, rec).RequestID) {
 		t.Fatalf("log lacks the cause or the request ID: %s", logs.String())
 	}
 	if strings.Contains(logs.String(), secret) {
@@ -248,7 +236,7 @@ func TestHandleSimulationStartLogsCauseNotResponse(t *testing.T) {
 	}
 	if !strings.Contains(
 		rec.Body.String(),
-		`"hint":"The daemon log (niac.error.log) has the cause under request ID REQ123`,
+		`report the request ID shown with this error; the daemon log (niac.error.log) records the cause`,
 	) {
 		t.Fatalf("response does not point at the log entry: %s", rec.Body.String())
 	}

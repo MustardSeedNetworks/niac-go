@@ -112,7 +112,11 @@ func TestSelectSimulationRefreshesRejectedCSRFTokenOnce(t *testing.T) {
 		selectionAttempts++
 		if selectionAttempts == 1 {
 			w.WriteHeader(http.StatusForbidden)
-			_, _ = w.Write([]byte(`{"error":{"code":"csrf_token_invalid"}}`))
+			_, _ = w.Write(
+				[]byte(
+					`{"code":"permission_denied","message":"Invalid CSRF token","field":"X-CSRF-Token","requestId":"R"}`,
+				),
+			)
 			return
 		}
 		_, _ = w.Write([]byte(`{"running":true,"sessionId":"clinic"}`))
@@ -148,7 +152,8 @@ func assertCSRFRefresh(t *testing.T, code string) {
 		}
 		if tokenFetches == 1 {
 			w.WriteHeader(http.StatusForbidden)
-			_, _ = w.Write([]byte(`{"error":{"code":"` + code + `"}}`))
+			_, _ = w.Write([]byte(`{"code":"permission_denied","message":"` + code + `","field":"X-CSRF-Token",` +
+				`"requestId":"R"}`))
 			return
 		}
 		_, _ = w.Write([]byte(`{"running":true,"sessionId":"clinic"}`))
@@ -298,28 +303,14 @@ func TestForgetSavedSessionUsesTheRecoveryRoute(t *testing.T) {
 func TestStartSimulationRefusalReadsAsTheFix(t *testing.T) {
 	t.Parallel()
 
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path == "/api/v1/csrf-token" {
-			_, _ = w.Write([]byte(`{"token":"csrf"}`))
-			return
-		}
-		w.WriteHeader(http.StatusUnprocessableEntity)
-		_, _ = w.Write([]byte(`{"error":"interface_not_found",` +
-			`"message":"Interface feth0 does not exist on this host.",` +
-			`"hint":"Pick one of this host's interfaces: en0, lo0.",` +
-			`"details":[{"field":"interface","issue":"does not exist","value":"feth0"}],` +
-			`"requestId":"REQ-9"}`))
-	}))
-	defer server.Close()
-
-	client, err := cliclient.New(cliclient.Config{BaseURL: server.URL})
-	if err != nil {
-		t.Fatal(err)
-	}
-	_, err = client.StartSimulation(context.Background(), cliclient.SimulationRequest{Interface: "feth0"})
+	err := startAgainst(t, http.StatusNotFound, `{"code":"interface_not_found",`+
+		`"message":"Interface feth0 does not exist on this host.",`+
+		`"hint":"Pick one of this host's interfaces: en0, lo0.",`+
+		`"field":"interface","details":[{"field":"interface","reason":"does not exist"}],`+
+		`"requestId":"REQ-9"}`)
 
 	var apiErr *cliclient.APIError
-	if !errors.As(err, &apiErr) || apiErr.Code != "interface_not_found" || apiErr.Status != 422 {
+	if !errors.As(err, &apiErr) || apiErr.Code != "interface_not_found" || apiErr.Status != http.StatusNotFound {
 		t.Fatalf("error = %#v, want the decoded interface_not_found refusal", err)
 	}
 	if !errors.Is(err, cliclient.ErrRequestFailed) {
@@ -327,9 +318,60 @@ func TestStartSimulationRefusalReadsAsTheFix(t *testing.T) {
 	}
 	want := "Interface feth0 does not exist on this host.\n" +
 		"  - interface: does not exist\n" +
-		"Fix: Pick one of this host's interfaces: en0, lo0.\n" +
-		"(daemon answered 422 interface_not_found, request REQ-9)"
+		"Next step: Pick one of this host's interfaces: en0, lo0.\n" +
+		"(daemon answered 404 interface_not_found, request ID REQ-9)"
 	if err.Error() != want {
 		t.Errorf("error text =\n%s\nwant\n%s", err.Error(), want)
 	}
+}
+
+// TestStartRefusedByAttachmentPolicyPrintsTheCommand: interface_not_approved
+// is a 403 like a token without read-write scope, but it is the attachment
+// policy's refusal, so the CLI prints the daemon's message and the command
+// that approves the interface rather than blaming the token.
+func TestStartRefusedByAttachmentPolicyPrintsTheCommand(t *testing.T) {
+	t.Parallel()
+
+	err := startAgainst(t, http.StatusForbidden, `{"code":"interface_not_approved",`+
+		`"message":"interface \"feth0\" is not approved for direct attachment",`+
+		`"hint":"Approve it on the daemon host, then restart the daemon: `+
+		"`sudo niac attachment-policy add feth0=direct`"+`","requestId":"REQ-4"}`)
+
+	if strings.Contains(err.Error(), "read-write scope") {
+		t.Fatalf("the policy refusal was reported as a token problem: %v", err)
+	}
+	for _, want := range []string{
+		`interface "feth0" is not approved`,
+		"Next step: Approve it on the daemon host", "sudo niac attachment-policy add feth0=direct", "REQ-4",
+	} {
+		if !strings.Contains(err.Error(), want) {
+			t.Errorf("error text lacks %q:\n%s", want, err.Error())
+		}
+	}
+	if !errors.Is(err, cliclient.ErrForbidden) || !errors.Is(err, cliclient.ErrRequestFailed) {
+		t.Error("a 403 refusal must still be ErrForbidden and ErrRequestFailed")
+	}
+}
+
+func startAgainst(t *testing.T, status int, body string) error {
+	t.Helper()
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/api/v1/csrf-token" {
+			_, _ = w.Write([]byte(`{"token":"csrf"}`))
+			return
+		}
+		w.WriteHeader(status)
+		_, _ = w.Write([]byte(body))
+	}))
+	t.Cleanup(server.Close)
+
+	client, err := cliclient.New(cliclient.Config{BaseURL: server.URL})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = client.StartSimulation(context.Background(), cliclient.SimulationRequest{Interface: "feth0"})
+	if err == nil {
+		t.Fatal("start succeeded against a refusing daemon")
+	}
+	return err
 }

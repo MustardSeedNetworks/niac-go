@@ -1,6 +1,10 @@
 package api
 
-import "net/http"
+import (
+	"net/http"
+
+	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
+)
 
 // AttachmentPolicy is one operator-approved physical binding, as the daemon
 // was started with it (--attachment-policy flags merged with the policy file).
@@ -37,8 +41,7 @@ type SimulationAttachments struct {
 // that happens to match is indistinguishable from one the operator sanctioned.
 func (s *Server) handleAttachmentPolicies(w http.ResponseWriter, r *http.Request) {
 	if s.daemon == nil {
-		writeError(w, r, http.StatusNotImplemented, "daemon_required",
-			"Daemon mode is required", nil)
+		writeAPIError(w, r, errDaemonRequired)
 		return
 	}
 	s.writeJSON(w, AttachmentPoliciesResponse{Policies: s.attachmentPolicies()})
@@ -68,8 +71,7 @@ func (s *Server) attachmentPolicies() []AttachmentPolicy {
 // the configuration is identified the same way a start identifies it.
 func (s *Server) handleSimulationAttachments(w http.ResponseWriter, r *http.Request) {
 	if s.daemon == nil {
-		writeError(w, r, http.StatusNotImplemented, "daemon_required",
-			"Daemon mode is required", nil)
+		writeAPIError(w, r, errDaemonRequired)
 		return
 	}
 	var req SimulationRequest
@@ -81,9 +83,9 @@ func (s *Server) handleSimulationAttachments(w http.ResponseWriter, r *http.Requ
 		if writeManagedConfigPathError(w, r, err) {
 			return
 		}
-		s.logger.ErrorContext(r.Context(), "[API] Attachment listing failed", "error", err)
-		writeError(w, r, http.StatusBadRequest, "config_load_failed",
-			"Configuration could not be read", preflightErrorDetails(err))
+		writeAPIError(w, r, daemonFailure(apierr.Wrap(err, apierr.ConfigInvalid, "The configuration could not be read.",
+			"Fix the problems listed, or pick another configuration from `niac list scenarios`.").
+			WithDetails(preflightErrorDetails(err)...)))
 		return
 	}
 	if attachments.Attachments == nil {

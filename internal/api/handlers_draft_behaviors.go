@@ -5,6 +5,8 @@ import (
 	"net/netip"
 	"time"
 
+	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
+
 	"github.com/MustardSeedNetworks/niac-go/internal/config"
 	"github.com/MustardSeedNetworks/niac-go/internal/devicestate"
 	"github.com/MustardSeedNetworks/niac-go/internal/library"
@@ -74,28 +76,29 @@ func (s *Server) handleLibraryDraftBehaviorsReplace(
 		return
 	}
 	if message := request.faultPayloadError(); message != "" {
-		writeError(w, r, http.StatusBadRequest, "validation_failed", message, nil)
+		writeAPIError(w, r, apierr.Invalid("timelines",
+			"A behavior fault is malformed: "+message+".",
+			"Correct the fault in the timeline editor and save again."))
 		return
 	}
 	draft, err := s.library.ReadDraft(name)
 	if err != nil {
-		s.writeDraftStoreError(w, r, "read behaviors", name, err)
+		s.writeDraftStoreError(w, r, "read for the behaviors change", name, err)
 		return
 	}
 	if draft.Revision != revision {
-		s.writeDraftStoreError(w, r, "replace behaviors", name, library.ErrRevisionMismatch)
+		s.writeDraftStoreError(w, r, "saved with the new behaviors", name, library.ErrRevisionMismatch)
 		return
 	}
 	cfg, err := config.LoadYAMLBytes([]byte(draft.Content))
 	if err != nil {
-		writeError(w, r, http.StatusBadRequest, "config_invalid", "Draft configuration is invalid", nil)
+		writeAPIError(w, r, errDraftConfigInvalid(err))
 		return
 	}
 	cfg.BehaviorTimelines = behaviorTimelinesFromRequest(request.Timelines)
 	content, err := config.MarshalConfigYAML(cfg)
 	if err != nil {
-		writeError(w, r, http.StatusInternalServerError, "draft_serialization_failed",
-			"Failed to serialize draft configuration", nil)
+		writeAPIError(w, r, internalFault(err, "The draft configuration could not be written back to YAML."))
 		return
 	}
 	if !s.validateDraftContent(w, r, string(content)) {
@@ -103,7 +106,7 @@ func (s *Server) handleLibraryDraftBehaviorsReplace(
 	}
 	updated, err := s.library.ReplaceDraft(name, revision, string(content))
 	if err != nil {
-		s.writeDraftStoreError(w, r, "replace behaviors", name, err)
+		s.writeDraftStoreError(w, r, "saved with the new behaviors", name, err)
 		return
 	}
 	s.writeDraft(w, http.StatusOK, updated)

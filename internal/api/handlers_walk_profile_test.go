@@ -9,6 +9,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
+
 	"github.com/MustardSeedNetworks/niac-go/internal/library"
 	"github.com/MustardSeedNetworks/niac-go/internal/scenario"
 	"github.com/MustardSeedNetworks/niac-go/internal/walkprofile"
@@ -132,13 +134,18 @@ VENDOR-MIB::privateObject.0 = STRING: "unservable"
 		recorder,
 		httptest.NewRequest(http.MethodPost, "/api/v1/walk/import", bytes.NewReader(body)),
 	)
-	if recorder.Code != http.StatusUnprocessableEntity {
-		t.Fatalf("status = %d, want 422; body=%s", recorder.Code, recorder.Body.String())
+	if recorder.Code != http.StatusBadRequest {
+		t.Fatalf("status = %d, want 400; body=%s", recorder.Code, recorder.Body.String())
 	}
 	// The operator has to be able to act on this without seeing the issue list,
 	// which is withheld because it quotes the uploaded lines.
-	if !strings.Contains(recorder.Body.String(), "-On") {
-		t.Errorf("refusal does not name the remedy: %s", recorder.Body.String())
+	refusal := decodeAPIError(t, recorder)
+	if refusal.Code != apierr.InvalidInput || refusal.Field != "content" ||
+		!strings.Contains(refusal.Hint, "`snmpwalk -On`") {
+		t.Errorf("refusal does not name the remedy: %+v", refusal)
+	}
+	if strings.Contains(recorder.Body.String(), "VENDOR-MIB") || len(refusal.Details) != 0 {
+		t.Errorf("refusal quotes the uploaded text: %s", recorder.Body.String())
 	}
 }
 
@@ -211,7 +218,7 @@ func TestWalkImportRejectsInvalidAndResumesExistingReview(t *testing.T) {
 			httptest.NewRequest(http.MethodPost, "/api/v1/walk/import", bytes.NewReader(body)),
 		)
 		statuses := []int{
-			http.StatusBadRequest, http.StatusUnprocessableEntity, http.StatusOK, http.StatusOK,
+			http.StatusBadRequest, http.StatusBadRequest, http.StatusOK, http.StatusOK,
 			http.StatusConflict,
 		}
 		want := statuses[index]

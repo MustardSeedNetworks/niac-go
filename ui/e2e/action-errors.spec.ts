@@ -8,21 +8,9 @@ import { withIsolatedDaemon } from './isolated-daemon';
  * was about changes (ADR 0006). Each case drives the real page and makes the
  * daemon refuse one request with a route interception, because the failures
  * under test (a busy session, a forbidden stop) cannot be produced on demand
- * against a healthy daemon. The two body shapes the daemon answers in, the
- * legacy `{error, details[{field, issue}]}` and apierr's `{code,
- * details[{field, reason}]}`, must render the same.
+ * against a healthy daemon, answering with apierr's body (`{code, message,
+ * hint, details[{field, reason}], requestId}`).
  */
-
-const legacyBody = (message: string, hint: string, requestId: string) => ({
-  error: 'precondition',
-  message,
-  hint,
-  details: [
-    { field: 'interface', issue: 'is busy' },
-    { field: 'attachment', issue: 'is not approved' },
-  ],
-  requestId,
-});
 
 const apierrBody = (message: string, hint: string, requestId: string) => ({
   code: 'precondition',
@@ -34,11 +22,6 @@ const apierrBody = (message: string, hint: string, requestId: string) => ({
   ],
   requestId,
 });
-
-const shapes = [
-  { name: 'legacy body', body: legacyBody },
-  { name: 'apierr body', body: apierrBody },
-] as const;
 
 function refuse(route: Route, status: number, body: unknown) {
   return route.fulfill({
@@ -76,217 +59,211 @@ async function startable(page: Page) {
   await expect(page.getByTestId('wizard-preflight-start')).toBeEnabled();
 }
 
-for (const { name, body } of shapes) {
-  test.describe(`failed actions render inline (${name})`, () => {
-    test('Start keeps its refusal beside the button until the binding changes', async ({
-      page,
-      request,
-    }) => {
-      await withIsolatedDaemon(request, async (baseURL) => {
-        await page.route('**/api/v1/simulation', (route) =>
-          route.request().method() === 'POST'
-            ? refuse(
-                route,
-                422,
-                body(
-                  'The interface is busy.',
-                  'Stop the other capture, then start again.',
-                  'REQ-START',
-                ),
-              )
-            : route.continue(),
-        );
-        await page.goto(`${baseURL}/runtime`);
-        await startable(page);
+const body = apierrBody;
 
-        await page.getByTestId('wizard-preflight-start').click();
-
-        await expectFullFailure(
-          page.getByTestId('start-error'),
-          'The interface is busy.',
-          'Stop the other capture',
-          'REQ-START',
-        );
-        // No toast stands in for it.
-        await expect(
-          page.getByRole('status').filter({ hasText: 'The interface is busy' }),
-        ).toHaveCount(0);
-
-        await page.getByTestId('wizard-attachment-mode').selectOption({ index: 0 });
-        await expect(page.getByTestId('start-error')).toHaveCount(0);
-      });
-    });
-
-    test('Stop says why the daemon refused and offers to try again', async ({ page, request }) => {
-      await withIsolatedDaemon(request, async (baseURL) => {
-        await page.goto(`${baseURL}/runtime`);
-        await startable(page);
-        await page.getByTestId('wizard-preflight-start').click();
-        await expect(page.getByTestId('running-simulation-card')).toBeVisible();
-
-        let refused = true;
-        await page.route('**/api/v1/simulation**', (route) =>
-          route.request().method() === 'DELETE' && refused
-            ? refuse(
-                route,
-                409,
-                body('The session is busy.', 'Wait, then stop it again.', 'REQ-STOP'),
-              )
-            : route.continue(),
-        );
-        await page.getByTestId('runtime-stop').click();
-        await page.getByRole('dialog').getByRole('button', { name: 'Stop', exact: true }).click();
-
-        await expectFullFailure(
-          page.getByTestId('runtime-stop-error'),
-          'The session is busy.',
-          'Wait, then stop it again.',
-          'REQ-STOP',
-        );
-
-        refused = false;
-        await page.getByTestId('action-error-retry').click();
-        await page.getByRole('dialog').getByRole('button', { name: 'Stop', exact: true }).click();
-        await expect(page.getByTestId('running-simulation-card')).toHaveCount(0);
-        await expect(page.getByTestId('runtime-stop-error')).toHaveCount(0);
-      });
-    });
-
-    test('importing a Java DSL file lists what the daemon found wrong', async ({ page }) => {
-      await page.route('**/api/v1/config/import', (route) =>
-        refuse(
-          route,
-          400,
-          body(
-            'The Java DSL could not be converted.',
-            'Fix the lines and upload again.',
-            'REQ-IMPORT',
-          ),
-        ),
-      );
-      await page.goto('/runtime');
-      await expect(page.getByTestId('config-upload')).toBeAttached();
-
-      await page.getByTestId('config-upload').setInputFiles({
-        name: 'lab.cfg',
-        mimeType: 'text/plain',
-        buffer: Buffer.from('device r1 {\n  type switch\n}\n'),
-      });
-
-      await expectFullFailure(
-        page.getByTestId('config-convert-error'),
-        'The Java DSL could not be converted.',
-        'Fix the lines',
-        'REQ-IMPORT',
-      );
-    });
-
-    test('installing a content bundle shows the refusal beside Install', async ({ page }) => {
-      await page.route('**/api/v1/library/install', (route) =>
-        refuse(
-          route,
-          400,
-          body('The bundle is corrupt.', 'Rebuild it and try again.', 'REQ-BUNDLE'),
-        ),
-      );
-      await page.goto('/library/walks');
-
-      await page.getByTestId('content-bundle-file-input').setInputFiles({
-        name: 'bundle.tar.gz',
-        mimeType: 'application/gzip',
-        buffer: Buffer.from('not really a bundle'),
-      });
-      await page.getByTestId('content-bundle-install').click();
-
-      await expectFullFailure(
-        page.getByTestId('content-bundle-install-error'),
-        'The bundle is corrupt.',
-        'Rebuild it',
-        'REQ-BUNDLE',
-      );
-    });
-
-    test('saving a device shows the refusal and clears it on the next edit', async ({
-      page,
-      request,
-    }) => {
-      await withIsolatedDaemon(request, async (baseURL) => {
-        // The editor works on the loaded scenario, so one has to be running.
-        await page.goto(`${baseURL}/runtime`);
-        await startable(page);
-        await page.getByTestId('wizard-preflight-start').click();
-        await expect(page.getByTestId('running-simulation-card')).toBeVisible();
-
-        await page.route('**/api/v1/config/devices', (route) =>
-          route.request().method() === 'POST'
-            ? refuse(
-                route,
-                400,
-                body('The device was refused.', 'Change the name and save again.', 'REQ-SAVE'),
-              )
-            : route.continue(),
-        );
-        await page.goto(`${baseURL}/device-config/new`);
-        await page.getByRole('textbox', { name: /hostname/i }).fill('edge-sw-1');
-        await page.getByRole('textbox', { name: /mac address/i }).fill('02:00:00:00:aa:01');
-
-        await page.getByTestId('device-editor-save').click();
-
-        const failure = page.getByTestId('device-save-error');
-        await expectFullFailure(failure, 'The device was refused.', 'Change the name', 'REQ-SAVE');
-
-        await page.getByRole('textbox', { name: /hostname/i }).fill('edge-sw-2');
-        await expect(failure).toHaveCount(0);
-      });
-    });
-
-    test('starting a standalone capture shows the refusal and offers Retry', async ({ page }) => {
-      await page.route('**/api/v1/capture', (route) =>
+test.describe('failed actions render inline', () => {
+  test('Start keeps its refusal beside the button until the binding changes', async ({
+    page,
+    request,
+  }) => {
+    await withIsolatedDaemon(request, async (baseURL) => {
+      await page.route('**/api/v1/simulation', (route) =>
         route.request().method() === 'POST'
           ? refuse(
               route,
-              403,
-              body('Capture is not permitted.', 'Run `niac setcap`, then retry.', 'REQ-CAP'),
+              422,
+              body(
+                'The interface is busy.',
+                'Stop the other capture, then start again.',
+                'REQ-START',
+              ),
             )
           : route.continue(),
       );
-      await page.goto('/packets');
+      await page.goto(`${baseURL}/runtime`);
+      await startable(page);
 
-      await page.getByRole('button', { name: 'Start capture' }).click();
+      await page.getByTestId('wizard-preflight-start').click();
 
-      const failure = page.getByTestId('capture-start-error');
-      await expectFullFailure(failure, 'Capture is not permitted.', 'niac setcap', 'REQ-CAP');
-      await expect(failure.getByTestId('action-error-retry')).toBeVisible();
+      await expectFullFailure(
+        page.getByTestId('start-error'),
+        'The interface is busy.',
+        'Stop the other capture',
+        'REQ-START',
+      );
+      // No toast stands in for it.
+      await expect(
+        page.getByRole('status').filter({ hasText: 'The interface is busy' }),
+      ).toHaveCount(0);
+
+      await page.getByTestId('wizard-attachment-mode').selectOption({ index: 0 });
+      await expect(page.getByTestId('start-error')).toHaveCount(0);
+    });
+  });
+
+  test('Stop says why the daemon refused and offers to try again', async ({ page, request }) => {
+    await withIsolatedDaemon(request, async (baseURL) => {
+      await page.goto(`${baseURL}/runtime`);
+      await startable(page);
+      await page.getByTestId('wizard-preflight-start').click();
+      await expect(page.getByTestId('running-simulation-card')).toBeVisible();
+
+      let refused = true;
+      await page.route('**/api/v1/simulation**', (route) =>
+        route.request().method() === 'DELETE' && refused
+          ? refuse(
+              route,
+              409,
+              body('The session is busy.', 'Wait, then stop it again.', 'REQ-STOP'),
+            )
+          : route.continue(),
+      );
+      await page.getByTestId('runtime-stop').click();
+      await page.getByRole('dialog').getByRole('button', { name: 'Stop', exact: true }).click();
+
+      await expectFullFailure(
+        page.getByTestId('runtime-stop-error'),
+        'The session is busy.',
+        'Wait, then stop it again.',
+        'REQ-STOP',
+      );
+
+      refused = false;
+      await page.getByTestId('action-error-retry').click();
+      await page.getByRole('dialog').getByRole('button', { name: 'Stop', exact: true }).click();
+      await expect(page.getByTestId('running-simulation-card')).toHaveCount(0);
+      await expect(page.getByTestId('runtime-stop-error')).toHaveCount(0);
+    });
+  });
+
+  test('importing a Java DSL file lists what the daemon found wrong', async ({ page }) => {
+    await page.route('**/api/v1/config/import', (route) =>
+      refuse(
+        route,
+        400,
+        body(
+          'The Java DSL could not be converted.',
+          'Fix the lines and upload again.',
+          'REQ-IMPORT',
+        ),
+      ),
+    );
+    await page.goto('/runtime');
+    await expect(page.getByTestId('config-upload')).toBeAttached();
+
+    await page.getByTestId('config-upload').setInputFiles({
+      name: 'lab.cfg',
+      mimeType: 'text/plain',
+      buffer: Buffer.from('device r1 {\n  type switch\n}\n'),
     });
 
-    test('a wizard draft that cannot be created says why on the step it failed', async ({
-      page,
-    }) => {
-      await page.route('**/api/v1/library/drafts', (route) =>
+    await expectFullFailure(
+      page.getByTestId('config-convert-error'),
+      'The Java DSL could not be converted.',
+      'Fix the lines',
+      'REQ-IMPORT',
+    );
+  });
+
+  test('installing a content bundle shows the refusal beside Install', async ({ page }) => {
+    await page.route('**/api/v1/library/install', (route) =>
+      refuse(route, 400, body('The bundle is corrupt.', 'Rebuild it and try again.', 'REQ-BUNDLE')),
+    );
+    await page.goto('/library/walks');
+
+    await page.getByTestId('content-bundle-file-input').setInputFiles({
+      name: 'bundle.tar.gz',
+      mimeType: 'application/gzip',
+      buffer: Buffer.from('not really a bundle'),
+    });
+    await page.getByTestId('content-bundle-install').click();
+
+    await expectFullFailure(
+      page.getByTestId('content-bundle-install-error'),
+      'The bundle is corrupt.',
+      'Rebuild it',
+      'REQ-BUNDLE',
+    );
+  });
+
+  test('saving a device shows the refusal and clears it on the next edit', async ({
+    page,
+    request,
+  }) => {
+    await withIsolatedDaemon(request, async (baseURL) => {
+      // The editor works on the loaded scenario, so one has to be running.
+      await page.goto(`${baseURL}/runtime`);
+      await startable(page);
+      await page.getByTestId('wizard-preflight-start').click();
+      await expect(page.getByTestId('running-simulation-card')).toBeVisible();
+
+      await page.route('**/api/v1/config/devices', (route) =>
         route.request().method() === 'POST'
           ? refuse(
               route,
               400,
-              body('The draft was refused.', 'Pick another starting point.', 'REQ-DRAFT'),
+              body('The device was refused.', 'Change the name and save again.', 'REQ-SAVE'),
             )
           : route.continue(),
       );
-      await page.goto('/new-simulation');
-      await expect(page.getByTestId('wizard-interface-select')).toBeEnabled();
-      await page.getByTestId('wizard-interface-select').selectOption({ index: 1 });
-      await page.getByTestId('wizard-start-empty').click();
+      await page.goto(`${baseURL}/device-config/new`);
+      await page.getByRole('textbox', { name: /hostname/i }).fill('edge-sw-1');
+      await page.getByRole('textbox', { name: /mac address/i }).fill('02:00:00:00:aa:01');
 
-      await page.getByTestId('wizard-next-button').click();
+      await page.getByTestId('device-editor-save').click();
 
-      await expectFullFailure(
-        page.getByTestId('wizard-prepare-error'),
-        'The draft was refused.',
-        'Pick another starting point.',
-        'REQ-DRAFT',
-      );
+      const failure = page.getByTestId('device-save-error');
+      await expectFullFailure(failure, 'The device was refused.', 'Change the name', 'REQ-SAVE');
+
+      await page.getByRole('textbox', { name: /hostname/i }).fill('edge-sw-2');
+      await expect(failure).toHaveCount(0);
     });
   });
-}
+
+  test('starting a standalone capture shows the refusal and offers Retry', async ({ page }) => {
+    await page.route('**/api/v1/capture', (route) =>
+      route.request().method() === 'POST'
+        ? refuse(
+            route,
+            403,
+            body('Capture is not permitted.', 'Run `niac setcap`, then retry.', 'REQ-CAP'),
+          )
+        : route.continue(),
+    );
+    await page.goto('/packets');
+
+    await page.getByRole('button', { name: 'Start capture' }).click();
+
+    const failure = page.getByTestId('capture-start-error');
+    await expectFullFailure(failure, 'Capture is not permitted.', 'niac setcap', 'REQ-CAP');
+    await expect(failure.getByTestId('action-error-retry')).toBeVisible();
+  });
+
+  test('a wizard draft that cannot be created says why on the step it failed', async ({ page }) => {
+    await page.route('**/api/v1/library/drafts', (route) =>
+      route.request().method() === 'POST'
+        ? refuse(
+            route,
+            400,
+            body('The draft was refused.', 'Pick another starting point.', 'REQ-DRAFT'),
+          )
+        : route.continue(),
+    );
+    await page.goto('/new-simulation');
+    await expect(page.getByTestId('wizard-interface-select')).toBeEnabled();
+    await page.getByTestId('wizard-interface-select').selectOption({ index: 1 });
+    await page.getByTestId('wizard-start-empty').click();
+
+    await page.getByTestId('wizard-next-button').click();
+
+    await expectFullFailure(
+      page.getByTestId('wizard-prepare-error'),
+      'The draft was refused.',
+      'Pick another starting point.',
+      'REQ-DRAFT',
+    );
+  });
+});
 
 test('an unreachable daemon is explained in Settings > Daemon, with a way to check again', async ({
   page,

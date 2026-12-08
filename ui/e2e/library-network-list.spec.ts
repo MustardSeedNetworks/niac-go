@@ -67,8 +67,8 @@ test('a list that fails says so and retries, instead of reading as an empty libr
       route.fulfill({
         status: 503,
         json: {
-          error: 'library_unavailable',
-          message: 'Content library failed to open at startup',
+          code: 'unavailable',
+          message: 'The content library failed to open when the daemon started.',
           requestId: 'E2E-LIST-FAILED',
         },
       }),
@@ -78,7 +78,9 @@ test('a list that fails says so and retries, instead of reading as an empty libr
     const failure = page.getByTestId('config-picker-load-error');
     await expect(failure).toBeVisible();
     await expect(failure).toContainText("Couldn't load the network list.");
-    await expect(failure).toContainText('Content library failed to open at startup');
+    await expect(failure).toContainText(
+      'The content library failed to open when the daemon started.',
+    );
     await expect(failure.getByTestId('action-error-request-id')).toHaveText('E2E-LIST-FAILED');
     await expect(page.getByTestId('config-picker-empty')).toHaveCount(0);
     await expect(page.getByText(/Nothing matches/)).toHaveCount(0);

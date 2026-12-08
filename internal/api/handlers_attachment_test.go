@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
+
 	"github.com/MustardSeedNetworks/niac-go/internal/config"
 	"github.com/MustardSeedNetworks/niac-go/internal/fabric"
 )
@@ -80,8 +82,11 @@ func TestHandleAttachmentPoliciesRequiresDaemonMode(t *testing.T) {
 		http.MethodGet, "/api/v1/attachment-policies", nil,
 	))
 
-	if rec.Code != http.StatusNotImplemented {
-		t.Fatalf("status = %d, want %d", rec.Code, http.StatusNotImplemented)
+	if rec.Code != http.StatusUnprocessableEntity {
+		t.Fatalf("status = %d, want %d", rec.Code, http.StatusUnprocessableEntity)
+	}
+	if body := decodeAPIError(t, rec); body.Code != apierr.Precondition || !strings.Contains(body.Hint, "niac daemon") {
+		t.Fatalf("body = %+v, want a precondition naming `niac daemon`", body)
 	}
 }
 
@@ -154,15 +159,9 @@ func TestHandleSimulationAttachmentsReportsLoadFailure(t *testing.T) {
 	if rec.Code != http.StatusBadRequest {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusBadRequest)
 	}
-	var response struct {
-		Error   string        `json:"error"`
-		Details []ErrorDetail `json:"details"`
-	}
-	if err := json.NewDecoder(rec.Body).Decode(&response); err != nil {
-		t.Fatal(err)
-	}
-	if response.Error != "validation_failed" || len(response.Details) != 1 ||
-		response.Details[0].Field != "config_path" {
-		t.Fatalf("response = %#v", response)
+	body := decodeAPIError(t, rec)
+	if body.Code != apierr.InvalidInput || body.Field != "config_path" ||
+		!strings.Contains(body.Hint, "niac list scenarios") {
+		t.Fatalf("body = %+v", body)
 	}
 }

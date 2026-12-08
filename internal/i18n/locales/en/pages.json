@@ -462,7 +462,6 @@
       "installSuccessTitle": "Content bundle installed",
       "invalidFileType": "Invalid file type. Expected {{extensions}}",
       "maxFileSizeLabel": "Max size: {{size}}",
-      "serverFileTooLarge": "The server rejected the upload: file exceeds {{size}}",
       "title": "Install Content Bundle",
       "uploadingProgress": "Uploading… {{percent}}%"
     },
@@ -548,7 +547,6 @@
       "invalidFile": "Invalid file",
       "invalidFileType": "Invalid file type. Please select a PCAP file ({{extensions}})",
       "maxFileSizeLabel": "Maximum file size: {{size}}",
-      "serverFileTooLarge": "This capture is too large for the server to accept (limit: {{size}}). Please choose a smaller file.",
       "uploadingProgress": "Uploading… {{percent}}%"
     }
   },

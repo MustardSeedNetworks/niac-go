@@ -9,10 +9,35 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
+
 	"github.com/MustardSeedNetworks/niac-go/internal/config"
 	"github.com/MustardSeedNetworks/niac-go/internal/library"
 	"github.com/MustardSeedNetworks/niac-go/internal/protocols/snmp"
 )
+
+var errConfigNotLoaded = apierr.New(apierr.Precondition,
+	"No scenario configuration is loaded, so there are no walk files to work with.",
+	"Start a scenario with `niac simulation start -i <interface> --scenario <name>`, then retry.")
+
+// walkPathRefusal explains a filename validateWalkFilePath refused. The
+// validator's sentence goes in the detail; the client sent the filename, so
+// quoting it back is not a leak.
+func walkPathRefusal(filename string, cause error) *apierr.Error {
+	message := "No walk file name was given."
+	if filename != "" {
+		message = fmt.Sprintf("The walk file %q cannot be used.", filename)
+	}
+	return apierr.Invalid("filename", message,
+		"Choose a walk from the Walks library, or import one first.").
+		WithDetails(apierr.Detail{Field: "filename", Reason: cause.Error()})
+}
+
+// walkReadFault answers a walk file that exists but could not be read or
+// rewritten: a filesystem cause keeps its own hint, anything else is a fault.
+func walkReadFault(cause error, message string) *apierr.Error {
+	return hostFailure(cause, message)
+}
 
 // SECURITY FIX #154, #166: Secure path validation for walk files
 // validateWalkFilePath ensures the file path is safe and doesn't traverse outside allowed directories.
@@ -189,9 +214,7 @@ func (s *Server) runWalkValidation(
 
 		result, err := snmp.AutoFixWalkFile(validatedPath, "")
 		if err != nil {
-			s.logger.ErrorContext(r.Context(), "[API] Walk file auto-fix error", "error", err)
-			writeError(w, r, http.StatusInternalServerError, "fix_failed",
-				fmt.Sprintf("Failed to fix walk file: %v", err), nil)
+			writeAPIError(w, r, walkReadFault(err, fmt.Sprintf("The walk file %s could not be fixed.", validatedPath)))
 			return nil, false
 		}
 		s.logger.InfoContext(
@@ -207,9 +230,7 @@ func (s *Server) runWalkValidation(
 
 	result, err := snmp.ValidateWalkFile(validatedPath)
 	if err != nil {
-		s.logger.ErrorContext(r.Context(), "[API] Walk file validation error", "error", err)
-		writeError(w, r, http.StatusInternalServerError, "validation_failed",
-			fmt.Sprintf("Failed to validate walk file: %v", err), nil)
+		writeAPIError(w, r, walkReadFault(err, fmt.Sprintf("The walk file %s could not be validated.", validatedPath)))
 		return nil, false
 	}
 	s.logger.InfoContext(r.Context(),
@@ -278,7 +299,7 @@ func (s *Server) handleWalkValidation(w http.ResponseWriter, r *http.Request) {
 
 	validatedPath, pathErr := s.validateWalkFilePath(req.Filename)
 	if pathErr != nil {
-		writeError(w, r, http.StatusBadRequest, "invalid_path", pathErr.Error(), nil)
+		writeAPIError(w, r, walkPathRefusal(req.Filename, pathErr))
 		return
 	}
 
@@ -309,15 +330,7 @@ func (s *Server) handleWalkList(w http.ResponseWriter, r *http.Request) {
 	// SECURITY FIX: Thread-safe access to config via currentConfig()
 	cfg := s.currentConfig()
 	if cfg == nil {
-		writeError(
-			w,
-			r,
-			http.StatusInternalServerError,
-			"config_unavailable",
-			"Server configuration not available",
-			nil,
-		)
-
+		writeAPIError(w, r, errConfigNotLoaded)
 		return
 	}
 
@@ -454,8 +467,7 @@ func (s *Server) handleWalkBatchValidate(w http.ResponseWriter, r *http.Request)
 	// Method gating (POST-only) is enforced declaratively by the route registry.
 	cfg := s.currentConfig()
 	if cfg == nil {
-		writeError(w, r, http.StatusInternalServerError, "config_unavailable",
-			"Server configuration not available", nil)
+		writeAPIError(w, r, errConfigNotLoaded)
 		return
 	}
 

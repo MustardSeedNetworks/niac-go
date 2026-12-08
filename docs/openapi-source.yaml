@@ -91,8 +91,8 @@ operations:
     summary: Sign in with username and password
     description: >
       Body `{username, password}`. Sets HttpOnly, Secure, SameSite=Strict
-      session cookies; a session is admin scope. Every refusal is
-      `invalid_credentials`. Five failures lock the account for 15 minutes.
+      session cookies; a session is admin scope. Every refusal is the same
+      401 `unauthenticated`. Five failures lock the account for 15 minutes.
     tags: [Authentication]
   POST /api/v1/auth/refresh:
     summary: Rotate the session cookies
@@ -281,7 +281,7 @@ operations:
       of the named shipped example instead (`content` must then be empty and
       `name` defaults to `<example>-copy`); the copy is created exclusively and
       answers 409 when the name is taken. An example's own name is reserved:
-      saving over it answers 409 `read_only_example`.
+      saving over it answers 409 `conflict`.
     tags: [Library]
   GET /api/v1/library/networks/:
     summary: Read one network or example
@@ -290,7 +290,7 @@ operations:
   DELETE /api/v1/library/networks/:
     summary: Delete one network
     description: >
-      An example has no file to delete and answers 409 `read_only_example`.
+      An example has no file to delete and answers 409 `conflict`.
       Deleting a library file that shadows an example lets the example show
       through again.
     pathTemplate: /api/v1/library/networks/{name}

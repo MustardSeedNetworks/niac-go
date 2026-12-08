@@ -206,7 +206,7 @@ func TestScenarioGenerateSaveUsesDaemonLibrary(t *testing.T) {
 	}{
 		{name: "new name", saveAs: "clinic"},
 		{name: "name with extension", saveAs: "clinic.yaml"},
-		{name: "existing refused", saveAs: "clinic", existing: []string{"clinic"}, wantErr: "use --force"},
+		{name: "existing refused", saveAs: "clinic", existing: []string{"clinic"}, wantErr: "Pass --force"},
 		{
 			name:      "existing replaced with force",
 			saveAs:    "clinic",

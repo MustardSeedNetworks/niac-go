@@ -72,7 +72,7 @@ export function DebugLevelControl() {
         if (cancelled) {
           return;
         }
-        if (isApiError(err) && err.code === 'no_active_simulation') {
+        if (isApiError(err) && err.code === 'precondition') {
           setIdle(true);
         } else {
           setError(getErrorMessage(err));

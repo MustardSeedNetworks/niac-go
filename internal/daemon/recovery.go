@@ -13,6 +13,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
+
 	"github.com/MustardSeedNetworks/niac-go/internal/api"
 	"github.com/MustardSeedNetworks/niac-go/internal/fabric"
 	"github.com/MustardSeedNetworks/niac-go/internal/library"
@@ -434,7 +436,7 @@ func readRecoveryState(path string) (activeSimulationState, error) {
 // hint: the recovery card, a `daemon --once` run. A refusal's error text alone
 // omits the next step, such as the command that approves a binding.
 func RefusalText(err error) string {
-	if refusal, ok := errors.AsType[*api.OperatorError](err); ok && refusal.Hint != "" {
+	if refusal, ok := apierr.As(err); ok && refusal.Hint != "" {
 		return refusal.Message + " " + refusal.Hint
 	}
 	topology, ok := errors.AsType[*fabric.UnsafeTopologyError](err)

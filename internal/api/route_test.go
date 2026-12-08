@@ -9,8 +9,11 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"slices"
+	"strings"
 	"testing"
 	"time"
+
+	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
 
 	"github.com/MustardSeedNetworks/foundation/pkg/httpserver/route"
 
@@ -226,7 +229,7 @@ func TestSPAIsPublicButAPIRemainsAuthenticated(t *testing.T) {
 	if missingRec.Code != http.StatusNotFound {
 		t.Fatalf("GET unknown /api path with bearer: status = %d, want 404", missingRec.Code)
 	}
-	if got := missingRec.Header().Get("Content-Type"); got != "application/json" {
+	if got := missingRec.Header().Get("Content-Type"); !strings.HasPrefix(got, "application/json") {
 		t.Errorf("GET unknown /api path Content-Type = %q, want application/json", got)
 	}
 }
@@ -252,7 +255,7 @@ func TestRequestIDIsOnePerRequest(t *testing.T) {
 	if id == "" {
 		t.Fatal("response carries no X-Request-ID")
 	}
-	var body ErrorResponse
+	var body apierr.Body
 	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
 		t.Fatalf("decode error body: %v", err)
 	}

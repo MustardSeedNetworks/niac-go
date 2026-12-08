@@ -7,6 +7,9 @@ import (
 	"os"
 	"strings"
 
+	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
+	"github.com/MustardSeedNetworks/foundation/pkg/apierr/classify"
+
 	"github.com/spf13/cobra"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/scenario"
@@ -103,7 +106,10 @@ func runScenarioGenerate(cmd *cobra.Command, options *scenarioGenerateOptions, i
 	}
 	result, err := scenario.Generate(pack.Request)
 	if err != nil {
-		return fmt.Errorf("generating pack %s: %w", id, err)
+		// A shipped pack's request is fixed, so a refusal is NIAC's defect.
+		return apierr.Wrap(err, apierr.Internal,
+			fmt.Sprintf("Pack %s could not be generated: %v.", id, err),
+			"This is a defect in NIAC; report it with the output of `niac version`.")
 	}
 
 	switch {
@@ -124,10 +130,14 @@ func writePackFile(path string, data []byte) error {
 		return fmt.Errorf("invalid output path: %w", err)
 	}
 	if _, statErr := statSafeFile(outputFile); statErr == nil {
-		return fmt.Errorf("%w: %s", errOutputExists, outputFile)
+		return apierr.Wrap(errOutputExists, apierr.Conflict, outputFile+" already exists.",
+			"Choose another -o path, or remove the file first.")
 	}
 	if err = writeSafeFile(outputFile, data); err != nil {
-		return fmt.Errorf("writing file: %w", err)
+		if refusal := classify.Cause(err); refusal != nil {
+			return refusal
+		}
+		return fmt.Errorf("writing %s: %w", outputFile, err)
 	}
 	fmt.Fprintf(os.Stdout, "Wrote %s\n", outputFile)
 
@@ -146,7 +156,9 @@ func savePackToDaemon(cmd *cobra.Command, options *scenarioGenerateOptions, pack
 			return existsErr
 		}
 		if exists {
-			return fmt.Errorf("%w: %q (use --force to replace it)", errNetworkExists, name)
+			return apierr.Wrap(errNetworkExists, apierr.Conflict,
+				fmt.Sprintf("The daemon library already holds a network named %q.", name),
+				"Pass --force to replace it, or choose another --save name.")
 		}
 	}
 	if err = client.SaveNetwork(cmd.Context(), name, content); err != nil {

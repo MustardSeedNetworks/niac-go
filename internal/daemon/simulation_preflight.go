@@ -1,9 +1,10 @@
 package daemon
 
 import (
-	"errors"
 	"fmt"
 	"slices"
+
+	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/api"
 	"github.com/MustardSeedNetworks/niac-go/internal/fabric"
@@ -16,8 +17,8 @@ import (
 func (d *Daemon) PreflightSimulation(req api.SimulationRequest) (_ fabric.Report, err error) {
 	req = resolveExampleRequest(d.withDefaultBinding(req))
 	if hostErr := hostInterfaceRefusal(req.Interface, e2eDryRunSimulation(), true); hostErr != nil {
-		var refusal *api.OperatorError
-		if !errors.As(hostErr, &refusal) {
+		refusal, ok := apierr.As(hostErr)
+		if !ok {
 			return fabric.NewReport(), hostErr
 		}
 		report := fabric.NewReport()

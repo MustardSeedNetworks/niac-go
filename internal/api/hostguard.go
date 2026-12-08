@@ -8,6 +8,8 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
+
 	"github.com/MustardSeedNetworks/foundation/pkg/authlog"
 )
 
@@ -30,7 +32,11 @@ func (s *Server) loopbackHostGuard(next http.Handler) http.Handler {
 		local, ok := r.Context().Value(http.LocalAddrContextKey).(*net.TCPAddr)
 		if ok && local.IP.IsLoopback() && !loopbackHost(r.Host, local) {
 			authlog.Forbidden(r.Context(), s.logger, r, authlog.ReasonHost, s.clientIP(r), "")
-			http.Error(w, "invalid Host header", http.StatusForbidden)
+			writeAPIError(w, r, apierr.New(
+				apierr.PermissionDenied,
+				"The request's Host header does not name this host, so it was refused.",
+				"Open NIAC by localhost, 127.0.0.1 or [::1], not by another name pointing at loopback.",
+			).WithField("Host"))
 			return
 		}
 		next.ServeHTTP(w, r)

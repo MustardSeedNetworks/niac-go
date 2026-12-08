@@ -8,6 +8,8 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+
+	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
 )
 
 // pcapGlobalHeader24 builds a minimal-but-valid 24-byte little-endian pcap
@@ -79,7 +81,7 @@ func TestPcapUploadBodyCapBoundary(t *testing.T) {
 			name:       "120MiB raw pcap (over advertised max) is rejected",
 			rawSize:    MaxPCAPUploadSize + 20<<20,
 			wantOK:     false,
-			wantStatus: http.StatusRequestEntityTooLarge,
+			wantStatus: http.StatusBadRequest,
 		},
 	}
 
@@ -107,15 +109,10 @@ func TestPcapUploadBodyCapBoundary(t *testing.T) {
 				t.Errorf("status = %d, want %d", rec.Code, tt.wantStatus)
 			}
 
-			// Assert the rejection is a structured JSON error (writeError),
-			// not net/http's bare "request body too large" text -- a
-			// regression here would silently strip the JSON error envelope.
-			var errResp ErrorResponse
-			if err := json.Unmarshal(rec.Body.Bytes(), &errResp); err != nil {
-				t.Fatalf("error response is not valid JSON: %v (body=%q)", err, rec.Body.String())
-			}
-			if errResp.Error == "" {
-				t.Errorf("error response missing machine-readable code, got: %+v", errResp)
+			// The rejection is the apierr body, not net/http's bare "request
+			// body too large" text.
+			if errResp := decodeAPIError(t, rec); errResp.Code != apierr.InvalidInput || errResp.Field != "body" {
+				t.Errorf("error response = %+v, want invalid_input on the body field", errResp)
 			}
 		})
 	}

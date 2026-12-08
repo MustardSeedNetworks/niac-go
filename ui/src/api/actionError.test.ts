@@ -4,17 +4,6 @@ import { toActionError } from './actionError';
 import { ApiError, NetworkError, TimeoutError } from './errors';
 import { parseApiError } from './parseApiError';
 
-const legacy = JSON.stringify({
-  error: 'interface_not_found',
-  message: 'Interface feth0 does not exist on this host.',
-  hint: 'Pick one of: en0, lo0.',
-  details: [
-    { field: 'interface', issue: 'does not exist' },
-    { field: 'attachment', issue: 'is not approved' },
-  ],
-  requestId: 'REQ-1',
-});
-
 const apierr = JSON.stringify({
   code: 'interface_not_found',
   message: 'Interface feth0 does not exist on this host.',
@@ -31,11 +20,9 @@ describe('toActionError', () => {
     window.localStorage.clear();
   });
 
-  it('reads the legacy and the apierr body shapes into the same error', () => {
-    const fromLegacy = toActionError(parseApiError(legacy, 422));
-    const fromApierr = toActionError(parseApiError(apierr, 422));
+  it('reads the apierr body into the action error', () => {
+    const fromApierr = toActionError(parseApiError(apierr, 404));
 
-    expect(fromLegacy).toEqual(fromApierr);
     expect(fromApierr).toMatchObject({
       code: 'interface_not_found',
       message: 'Interface feth0 does not exist on this host.',
@@ -49,19 +36,15 @@ describe('toActionError', () => {
   });
 
   it('keeps the daemon-specific code on the ApiError for callers that branch on it', () => {
-    expect(parseApiError(legacy, 422).code).toBe('interface_not_found');
-    expect(parseApiError(apierr, 422).code).toBe('interface_not_found');
-    expect(
-      parseApiError(JSON.stringify({ error: 'no_active_simulation', message: 'x' }), 503).code,
-    ).toBe('no_active_simulation');
+    expect(parseApiError(apierr, 404).code).toBe('interface_not_found');
+    expect(parseApiError(JSON.stringify({ code: 'precondition', message: 'x' }), 422).code).toBe(
+      'precondition',
+    );
   });
 
   it('derives the code from the status when the daemon sends a code the fleet does not know', () => {
     const wire = toActionError(
-      parseApiError(
-        JSON.stringify({ error: 'config_read_failed', message: 'Cannot read it' }),
-        500,
-      ),
+      parseApiError(JSON.stringify({ code: 'config_read_failed', message: 'Cannot read it' }), 500),
     );
     expect(wire).toMatchObject({ code: 'internal', message: 'Cannot read it' });
   });

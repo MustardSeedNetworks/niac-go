@@ -101,8 +101,8 @@ func TestSessionResourcesTolerateASessionWithNoStack(t *testing.T) {
 		}
 	}
 	// Stats are the exception: with no stack there are no counters to report.
-	if got := sessionRequest(t, server, "/api/v1/sessions/hospital/stats").Code; got != http.StatusServiceUnavailable {
-		t.Errorf("stats status = %d, want 503 when the session serves no traffic", got)
+	if got := sessionRequest(t, server, "/api/v1/sessions/hospital/stats").Code; got != http.StatusUnprocessableEntity {
+		t.Errorf("stats status = %d, want 422 when the session serves no traffic", got)
 	}
 }
 

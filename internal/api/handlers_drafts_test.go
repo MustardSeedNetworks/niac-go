@@ -9,6 +9,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
+
 	"github.com/MustardSeedNetworks/niac-go/internal/api/ratelimit"
 	"github.com/MustardSeedNetworks/niac-go/internal/api/tokenstore"
 	"github.com/MustardSeedNetworks/niac-go/internal/config"
@@ -86,9 +88,7 @@ func TestDraftHandlersLifecycleAndRuntimeIsolation(t *testing.T) {
 		fmt.Sprintf(`{"content":%s}`, strconvJSON(updatedConfigYAML)),
 		"",
 	))
-	if missingRevisionRec.Code != http.StatusPreconditionRequired {
-		t.Fatalf("replace without If-Match status = %d, want 428", missingRevisionRec.Code)
-	}
+	assertRefusal(t, missingRevisionRec, http.StatusBadRequest, apierr.InvalidInput, "", "")
 
 	staleRec := httptest.NewRecorder()
 	server.handleLibraryDraftByName(staleRec, draftRequest(
@@ -97,9 +97,7 @@ func TestDraftHandlersLifecycleAndRuntimeIsolation(t *testing.T) {
 		fmt.Sprintf(`{"content":%s}`, strconvJSON(updatedConfigYAML)),
 		"stale",
 	))
-	if staleRec.Code != http.StatusPreconditionFailed {
-		t.Fatalf("stale replace status = %d, want 412", staleRec.Code)
-	}
+	assertRefusal(t, staleRec, http.StatusConflict, apierr.Conflict, "", "Reload the draft")
 
 	replaceRec := httptest.NewRecorder()
 	server.handleLibraryDraftByName(replaceRec, draftRequest(

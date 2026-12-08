@@ -6,6 +6,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
+
 	"github.com/MustardSeedNetworks/niac-go/internal/api/ratelimit"
 	"github.com/MustardSeedNetworks/niac-go/internal/config"
 	"github.com/MustardSeedNetworks/niac-go/internal/drafttopology"
@@ -247,10 +249,11 @@ func TestDraftTopologyMutationRequiresRevisionAndPreservesDraftOnFailure(t *test
 		name     string
 		revision string
 		want     int
+		wantCode apierr.Code
 	}{
-		{name: "missing revision", want: http.StatusPreconditionRequired},
-		{name: "stale revision", revision: "stale", want: http.StatusPreconditionFailed},
-		{name: "missing interface", revision: draft.Revision, want: http.StatusNotFound},
+		{name: "missing revision", want: http.StatusBadRequest, wantCode: apierr.InvalidInput},
+		{name: "stale revision", revision: "stale", want: http.StatusConflict, wantCode: apierr.Conflict},
+		{name: "missing interface", revision: draft.Revision, want: http.StatusNotFound, wantCode: apierr.NotFound},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			rec := httptest.NewRecorder()
@@ -259,6 +262,9 @@ func TestDraftTopologyMutationRequiresRevisionAndPreservesDraftOnFailure(t *test
 			))
 			if rec.Code != test.want {
 				t.Fatalf("status = %d, want %d; body=%s", rec.Code, test.want, rec.Body.String())
+			}
+			if body := decodeAPIError(t, rec); body.Code != test.wantCode || body.Hint == "" {
+				t.Fatalf("body = %+v, want code %s with a hint", body, test.wantCode)
 			}
 		})
 	}

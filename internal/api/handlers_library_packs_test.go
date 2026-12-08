@@ -152,8 +152,8 @@ func TestLibraryNetworkUploadStillBoundsOversizeContent(t *testing.T) {
 	if oversizeContent.Code != http.StatusBadRequest {
 		t.Fatalf("oversize content: status = %d, want 400", oversizeContent.Code)
 	}
-	if !strings.Contains(oversizeContent.Body.String(), "max_size_exceeded") {
-		t.Fatalf("oversize content body = %s, want max_size_exceeded",
+	if !strings.Contains(oversizeContent.Body.String(), `"field":"content"`) {
+		t.Fatalf("oversize content body = %s, want a refusal naming content",
 			oversizeContent.Body.String())
 	}
 
@@ -162,8 +162,8 @@ func TestLibraryNetworkUploadStillBoundsOversizeContent(t *testing.T) {
 	oversizeBody := []byte(`{"name":"oversize","content":"` +
 		strings.Repeat("a", MaxScenarioRequestBodySize+1) + `"}`)
 	rejected := packPostRaw(t, server, mux, token, "/api/v1/library/networks", oversizeBody)
-	if rejected.Code != http.StatusRequestEntityTooLarge {
-		t.Fatalf("oversize body: status = %d, want 413; body=%s",
+	if rejected.Code != http.StatusBadRequest || decodeAPIError(t, rejected).Field != "body" {
+		t.Fatalf("oversize body: status = %d, want 400 on the body; body=%s",
 			rejected.Code, rejected.Body.String())
 	}
 }

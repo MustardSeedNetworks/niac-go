@@ -3,6 +3,8 @@ package api
 import (
 	"net/http"
 
+	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
+
 	"github.com/MustardSeedNetworks/niac-go/internal/protocols"
 )
 
@@ -80,8 +82,7 @@ func debugLevelFromString(s string) (int, bool) {
 func (s *Server) handleDebugLevel(w http.ResponseWriter, r *http.Request) {
 	stack := s.currentStack()
 	if stack == nil {
-		writeError(w, r, http.StatusServiceUnavailable, "no_active_simulation",
-			"Debug level is unavailable until a simulation is running", nil)
+		writeAPIError(w, r, errNoSimulation)
 
 		return
 	}
@@ -102,8 +103,9 @@ func (s *Server) handleDebugLevel(w http.ResponseWriter, r *http.Request) {
 
 		level, ok := debugLevelFromString(req.Level)
 		if !ok {
-			writeError(w, r, http.StatusBadRequest, "invalid_level",
-				"level must be one of: off, basic, info, verbose, trace", nil)
+			writeAPIError(w, r, apierr.Invalid("level",
+				"The debug level is not one NIAC supports.",
+				"Use one of: off, basic, info, verbose, trace."))
 
 			return
 		}
@@ -115,6 +117,6 @@ func (s *Server) handleDebugLevel(w http.ResponseWriter, r *http.Request) {
 		})
 	default:
 		w.Header().Set("Allow", "GET, PUT")
-		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		methodNotAllowed(w, r)
 	}
 }

@@ -9,13 +9,13 @@ import (
 	"log/slog"
 	"net/http"
 	"time"
+
+	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
 )
 
-// ErrorFunc writes a structured error response. SSE setup failures carry no
-// structured details, so the signature is intentionally narrower than the api
-// package's writeError (which takes a []ErrorDetail this leaf must not import).
-// The api package adapts writeError to this type.
-type ErrorFunc func(w http.ResponseWriter, r *http.Request, status int, code, message string)
+// ErrorFunc answers a failure (an *apierr.Error) on the fleet's error shape
+// and logs its cause; the api package passes writeAPIError.
+type ErrorFunc func(w http.ResponseWriter, r *http.Request, err error)
 
 // streamContext holds the per-request state for a single streaming connection:
 // the response writer, an http.Flusher pinned at setup, the hub-side client
@@ -54,27 +54,15 @@ func Serve(
 	writeErr ErrorFunc,
 ) {
 	if hub == nil {
-		writeErr(
-			w,
-			r,
-			http.StatusServiceUnavailable,
-			"sse_unavailable",
-			"SSE streaming not available",
-		)
+		writeErr(w, r, apierr.New(apierr.Unavailable, "Live updates are not available: the event hub is not running.",
+			"Restart the daemon, then reload the page."))
 		return
 	}
 
 	sc, err := setupConnection(hub, w, r, stream, logger)
 	if err != nil {
-		// SECURITY FIX #183: don't expose internal error details.
-		logger.ErrorContext(r.Context(), "[API] SSE connection setup failed", "error", err)
-		writeErr(
-			w,
-			r,
-			http.StatusInternalServerError,
-			"sse_not_supported",
-			"Failed to establish SSE connection",
-		)
+		writeErr(w, r, apierr.Wrap(err, apierr.Internal, "The live-update stream could not be opened.",
+			"Reload the page. If it fails again, report the request ID shown with this error."))
 		return
 	}
 	defer sc.heartbeat.Stop()

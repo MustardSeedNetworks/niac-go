@@ -122,7 +122,8 @@ func Middleware(d Deps, next http.HandlerFunc) http.HandlerFunc {
 		// under-privileged) rather than 401.
 		required := tokenstore.RequiredScopeForMethod(r.Method)
 		if scope < required {
-			d.WriteErr(w, r, http.StatusForbidden, "forbidden", "token lacks required scope")
+			d.WriteErr(w, r, http.StatusForbidden, "forbidden",
+				"The request's token does not have the scope this action needs.")
 			authlog.Forbidden(r.Context(), d.Logger, r, authlog.ReasonScope, clientIP, "")
 			return
 		}
@@ -160,7 +161,7 @@ func AdminProtect(
 		scope, ok := ScopeFromContext(r.Context())
 		if !ok || scope < tokenstore.ScopeAdmin {
 			writeErr(w, r, http.StatusForbidden, "forbidden",
-				"this operation requires an admin-scoped token")
+				"This action needs an admin-scoped token or a signed-in session.")
 			authlog.Forbidden(r.Context(), logger, r, authlog.ReasonScope, clientIP(r), "")
 
 			return

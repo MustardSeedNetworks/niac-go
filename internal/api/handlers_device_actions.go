@@ -6,6 +6,8 @@ import (
 	"errors"
 	"net/http"
 
+	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
+
 	"github.com/MustardSeedNetworks/niac-go/internal/devicestate"
 	"github.com/MustardSeedNetworks/niac-go/internal/protocols"
 )
@@ -29,8 +31,7 @@ func (s *Server) handleDeviceAction(w http.ResponseWriter, r *http.Request) {
 	s.configMu.RUnlock()
 
 	if stack == nil {
-		writeError(w, r, http.StatusServiceUnavailable, "no_simulation",
-			"No simulation running", nil)
+		writeAPIError(w, r, errNoSimulation)
 		return
 	}
 
@@ -39,8 +40,9 @@ func (s *Server) handleDeviceAction(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if request.Device == "" || request.Action == "" {
-		writeError(w, r, http.StatusBadRequest, "invalid_request",
-			"device and action are required", nil)
+		writeAPIError(w, r, invalid("The device action request is incomplete.",
+			"Name both the device and the action to run.",
+			missingDetails(request)...))
 		return
 	}
 
@@ -49,17 +51,14 @@ func (s *Server) handleDeviceAction(w http.ResponseWriter, r *http.Request) {
 	// firing twice, not to collapse two deliberate operator actions into one.
 	id, err := newDeviceActionID()
 	if err != nil {
-		s.logger.ErrorContext(r.Context(), "[API] device action identity", "error", err)
-		writeError(w, r, http.StatusInternalServerError, "action_failed",
-			"Device action could not be started", nil)
+		writeAPIError(w, r, internalFault(err, "The device action could not be started."))
 		return
 	}
 
 	if err = stack.ExecuteDeviceAction(
 		request.Device, devicestate.DeviceActionType(request.Action), id,
 	); err != nil {
-		status, code := deviceActionErrorStatus(err)
-		writeError(w, r, status, code, err.Error(), nil)
+		writeAPIError(w, r, deviceActionRefusal(err, request))
 		return
 	}
 
@@ -68,18 +67,37 @@ func (s *Server) handleDeviceAction(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-func deviceActionErrorStatus(err error) (int, string) {
+func missingDetails(request deviceActionRequest) []apierr.Detail {
+	var details []apierr.Detail
+	if request.Device == "" {
+		details = append(details, apierr.Detail{Field: "device", Reason: "is required"})
+	}
+	if request.Action == "" {
+		details = append(details, apierr.Detail{Field: "action", Reason: "is required"})
+	}
+	return details
+}
+
+func deviceActionRefusal(err error, request deviceActionRequest) *apierr.Error {
 	switch {
 	case errors.Is(err, devicestate.ErrDeviceActionInvalid):
-		return http.StatusBadRequest, "unknown_action"
+		return apierr.Wrap(err, apierr.InvalidInput,
+			"Action "+request.Action+" is not one NIAC can run on a device.",
+			"Pick an action from the list on the Error Injection page.").WithField("action")
 	case errors.Is(err, protocols.ErrDeviceActionUnobservable):
 		// The device cannot publish the effect, so running it would report
 		// success while nothing anywhere changed.
-		return http.StatusConflict, "action_unobservable"
+		return apierr.Wrap(err, apierr.Conflict,
+			"Device "+request.Device+" cannot show the effect of "+request.Action+", so it was not run.",
+			"Pick a device the Error Injection page lists as a target for this action.")
 	case errors.Is(err, devicestate.ErrDeviceActionLimit):
-		return http.StatusTooManyRequests, "action_limit"
+		return apierr.Wrap(err, apierr.RateLimited,
+			"Too many device actions have run recently.",
+			"Wait a moment, then run the action again.")
 	default:
-		return http.StatusNotFound, "device_not_found"
+		return apierr.Wrap(err, apierr.NotFound,
+			"Device "+request.Device+" does not exist in the running simulation.",
+			"Pick a device from the list on the Error Injection page.").WithField("device")
 	}
 }
 

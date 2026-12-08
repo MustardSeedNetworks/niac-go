@@ -18,7 +18,7 @@ describe('WizardStatusNotice', () => {
     {
       name: 'wrong mode',
       loading: false,
-      error: new ApiError('Not implemented', 501),
+      error: new ApiError('This action needs NIAC running as a daemon.', 422, 'precondition'),
       text: 'Start NIAC in daemon mode',
     },
     { name: 'missing result', loading: false, error: null, text: 'Cannot reach NIAC' },

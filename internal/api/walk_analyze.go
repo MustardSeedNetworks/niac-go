@@ -31,15 +31,13 @@ func (s *Server) handleWalkAnalyze(w http.ResponseWriter, r *http.Request) {
 
 	validatedPath, pathErr := s.validateWalkFilePath(req.Filename)
 	if pathErr != nil {
-		writeError(w, r, http.StatusBadRequest, "invalid_path", pathErr.Error(), nil)
+		writeAPIError(w, r, walkPathRefusal(req.Filename, pathErr))
 		return
 	}
 
 	analysis, err := walkanalysis.AnalyzeFile(validatedPath)
 	if err != nil {
-		s.logger.ErrorContext(r.Context(), "[API] Walk analysis error", "error", err)
-		writeError(w, r, http.StatusInternalServerError, "analysis_failed",
-			fmt.Sprintf("Failed to analyze walk file: %v", err), nil)
+		writeAPIError(w, r, walkReadFault(err, fmt.Sprintf("The walk file %s could not be analyzed.", req.Filename)))
 		return
 	}
 

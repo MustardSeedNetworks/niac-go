@@ -1292,7 +1292,6 @@
       "analyzing": "Analizando…",
       "analyzeButton": "Analizar PCAP",
       "uploadingProgress": "Cargando… {{percent}}%",
-      "serverFileTooLarge": "Esta captura es demasiado grande para que el servidor la acepte (límite: {{size}}). Elija un archivo más pequeño.",
       "cancelUpload": "Cancelar la carga"
     },
     "analyzer": {
@@ -1377,8 +1376,7 @@
       "installingButton": "Instalando…",
       "uploadingProgress": "Subiendo… {{percent}}%",
       "installSuccessTitle": "Paquete de contenido instalado",
-      "installSuccessMessage": "{{networks}} networks, {{walks}} walks, {{pcaps}} pcaps instalados",
-      "serverFileTooLarge": "El servidor rechazó la subida: el archivo excede {{size}}"
+      "installSuccessMessage": "{{networks}} networks, {{walks}} walks, {{pcaps}} pcaps instalados"
     },
     "loadFailed": "Error al cargar la biblioteca: {{error}}",
     "loadingKind": "Cargando {{kind}}…",

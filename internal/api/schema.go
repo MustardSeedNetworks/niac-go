@@ -95,12 +95,13 @@ func (s *Server) handleConfigSchema(w http.ResponseWriter, r *http.Request) {
 	// Method gating (GET-only) is enforced declaratively by the route registry.
 	schema := buildDeviceSchema()
 
-	w.Header().Set("Content-Type", "application/json")
-	err := json.NewEncoder(w).Encode(schema)
+	data, err := json.Marshal(schema)
 	if err != nil {
-		s.logger.ErrorContext(r.Context(), "[API] Failed to encode schema response", "error", err)
-		http.Error(w, "Internal server error", http.StatusInternalServerError)
+		writeAPIError(w, r, internalFault(err, "The configuration schema could not be rendered."))
+		return
 	}
+	w.Header().Set("Content-Type", "application/json")
+	_, _ = w.Write(data)
 }
 
 // buildCoreDeviceProperties returns the core device schema properties (hostname, mac, ip, etc).

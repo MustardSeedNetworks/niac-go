@@ -8,11 +8,10 @@ import { ApiError } from './errors';
 
 /**
  * Normalises whatever a failed action threw into foundation's one error shape,
- * for `ActionError`. The daemon answers in either of two body shapes (the
- * legacy `{error, details[{field, issue}]}` and apierr's `{code,
- * details[{field, reason}]}`); `parseApiError` has already read both into an
- * `ApiError`, and this hands its fields to foundation's `apiErrorFromBody` so
- * the code, details and request id are normalised in one place.
+ * for `ActionError`. The daemon answers with apierr's `{code, details[{field,
+ * reason}]}`; `parseApiError` has already read it into an `ApiError`, and this
+ * hands its fields to foundation's `apiErrorFromBody` so the code, details and
+ * request id are normalised in one place.
  *
  * Failures that never reached the daemon (no response, a timeout, a cancelled
  * request) carry no server text, so they are worded here, in the active

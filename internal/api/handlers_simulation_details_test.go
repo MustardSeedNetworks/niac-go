@@ -51,8 +51,8 @@ func TestPreflightErrorDetails(t *testing.T) {
 				t.Fatalf("got %d details, want %d: %+v", len(got), len(tt.want), got)
 			}
 			for i := range tt.want {
-				if got[i].Issue != tt.want[i] {
-					t.Errorf("detail[%d] = %q, want %q", i, got[i].Issue, tt.want[i])
+				if got[i].Reason != tt.want[i] {
+					t.Errorf("detail[%d] = %q, want %q", i, got[i].Reason, tt.want[i])
 				}
 			}
 		})

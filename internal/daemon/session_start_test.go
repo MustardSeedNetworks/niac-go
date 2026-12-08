@@ -9,6 +9,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
+
 	"github.com/MustardSeedNetworks/niac-go/internal/api"
 	"github.com/MustardSeedNetworks/niac-go/internal/fabric"
 )
@@ -32,12 +34,12 @@ func TestStartUnderARunningSessionIDIsRefused(t *testing.T) {
 
 	err = daemon.StartSimulation(routedTestRequest("second-router"))
 
-	var refusal *api.OperatorError
-	if !errors.As(err, &refusal) {
+	refusal, ok := apierr.As(err)
+	if !ok {
 		t.Fatalf("StartSimulation(second) = %v, want an operator refusal", err)
 	}
-	if refusal.Status != http.StatusConflict || refusal.Code != api.CodeSessionConflict {
-		t.Fatalf("refusal = %d %s, want 409 %s", refusal.Status, refusal.Code, api.CodeSessionConflict)
+	if refusal.Code != apierr.SessionConflict || refusal.Code.HTTPStatus() != http.StatusConflict {
+		t.Fatalf("refusal = %s, want 409 %s", refusal.Code, apierr.SessionConflict)
 	}
 	if want := `Scenario "default" is already running.`; refusal.Message != want {
 		t.Errorf("message = %q, want %q", refusal.Message, want)

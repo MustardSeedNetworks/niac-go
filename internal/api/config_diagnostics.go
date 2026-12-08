@@ -2,7 +2,10 @@ package api
 
 import (
 	"errors"
+	"fmt"
 	"strings"
+
+	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/config"
 	"github.com/MustardSeedNetworks/niac-go/internal/converter"
@@ -18,20 +21,26 @@ import (
 // one refuses is refused everywhere with the same codes (P1b-4). Surfaces used
 // to disagree: the library accepted whatever parsed, and `niac validate` never
 // ran the compiler at all.
-func validateScenarioYAML(content []byte) []ErrorDetail {
+func validateScenarioYAML(content []byte) []apierr.Detail {
 	cfg, err := config.LoadYAMLBytes(content)
 	if err != nil {
 		if details := structTagDetails(err); details != nil {
 			return details
 		}
-		line, message := parseYAMLError(err)
-		return []ErrorDetail{{Issue: message, Line: line}}
+		return []apierr.Detail{yamlFinding("", err)}
 	}
 	return validateScenarioConfig(cfg)
 }
 
+// yamlFinding is a YAML parse failure as one finding, its line in the field
+// rather than repeated at the head of the reason.
+func yamlFinding(field string, err error) apierr.Detail {
+	line, message := parseYAMLError(err)
+	return detailAt(field, strings.TrimPrefix(message, fmt.Sprintf("line %d: ", line)), line, 0)
+}
+
 // validateScenarioConfig is validateScenarioYAML for an already-parsed config.
-func validateScenarioConfig(cfg *config.Config) []ErrorDetail {
+func validateScenarioConfig(cfg *config.Config) []apierr.Detail {
 	if result := config.NewValidator("").Validate(cfg); result.HasErrors() {
 		return validationErrorDetails(result)
 	}
@@ -50,14 +59,10 @@ func validateScenarioConfig(cfg *config.Config) []ErrorDetail {
 
 // diagnosticDetails renders compiler findings as error details, keeping the
 // stable code so a client can classify a finding without matching its text.
-func diagnosticDetails(diagnostics []fabric.Diagnostic) []ErrorDetail {
-	details := make([]ErrorDetail, 0, len(diagnostics))
+func diagnosticDetails(diagnostics []fabric.Diagnostic) []apierr.Detail {
+	details := make([]apierr.Detail, 0, len(diagnostics))
 	for _, diagnostic := range diagnostics {
-		details = append(details, ErrorDetail{
-			Code:  string(diagnostic.Code),
-			Field: diagnostic.Field,
-			Issue: diagnostic.Message,
-		})
+		details = append(details, apierr.Detail{Field: diagnostic.Field, Reason: diagnostic.Message})
 	}
 	return details
 }
@@ -75,7 +80,7 @@ const structTagListSeparator = "\n  - "
 // vocabulary, so Code is left empty rather than invented.
 //
 // Returns nil when err is not a struct-tag failure.
-func structTagDetails(err error) []ErrorDetail {
+func structTagDetails(err error) []apierr.Detail {
 	if !errors.Is(err, converter.ErrConfigInvalid) {
 		return nil
 	}
@@ -83,7 +88,7 @@ func structTagDetails(err error) []ErrorDetail {
 	if !found {
 		return nil
 	}
-	var details []ErrorDetail
+	var details []apierr.Detail
 	for finding := range strings.SplitSeq(list, structTagListSeparator) {
 		finding = strings.TrimSpace(finding)
 		if finding == "" {
@@ -91,12 +96,10 @@ func structTagDetails(err error) []ErrorDetail {
 		}
 		field, issue, hasField := strings.Cut(finding, ": ")
 		if !hasField {
-			details = append(details, ErrorDetail{Issue: finding})
+			details = append(details, apierr.Detail{Reason: finding})
 			continue
 		}
-		details = append(details, ErrorDetail{
-			Field: strings.TrimPrefix(field, "Config."), Issue: issue,
-		})
+		details = append(details, apierr.Detail{Field: strings.TrimPrefix(field, "Config."), Reason: issue})
 	}
 	return details
 }

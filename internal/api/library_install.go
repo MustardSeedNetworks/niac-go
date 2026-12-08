@@ -1,10 +1,16 @@
 package api
 
 import (
+	"archive/tar"
 	"bytes"
+	"compress/gzip"
 	"encoding/base64"
+	"errors"
+	"fmt"
 	"io"
 	"net/http"
+
+	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/content"
 	"github.com/MustardSeedNetworks/niac-go/internal/library"
@@ -64,8 +70,11 @@ func (s *Server) handleLibraryInstall(w http.ResponseWriter, r *http.Request) {
 	}
 	if s.cfg.InstallPack == nil {
 		// Nothing owns the library's writes, so nobody may write to it.
-		writeError(w, r, http.StatusServiceUnavailable, "install_unavailable",
-			"No daemon is backing this server, so content bundles cannot be installed", nil)
+		writeAPIError(w, r, apierr.New(
+			apierr.Precondition,
+			"Content bundles can only be installed through the daemon, and no daemon is backing this server.",
+			"Start NIAC with `niac daemon`, or install from the host with `sudo niac content install --bundle <file>`.",
+		))
 		return
 	}
 
@@ -74,13 +83,22 @@ func (s *Server) handleLibraryInstall(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if req.Data == "" {
-		writeError(w, r, http.StatusBadRequest, "missing_data", "bundle data is required", nil)
+		writeAPIError(
+			w,
+			r,
+			apierr.Invalid("data", "The request carries no bundle.", "Choose a .tar.gz content bundle to upload."),
+		)
 		return
 	}
 
 	bundle, decodeErr := base64.StdEncoding.DecodeString(req.Data)
 	if decodeErr != nil {
-		writeError(w, r, http.StatusBadRequest, "invalid_base64", "Invalid base64 encoded data", nil)
+		writeAPIError(w, r, apierr.Wrap(
+			decodeErr,
+			apierr.InvalidInput,
+			"The bundle data is not valid base64.",
+			"Upload the file again; a client sending the API directly must base64-encode the .tar.gz.",
+		).WithField("data"))
 		return
 	}
 
@@ -89,9 +107,7 @@ func (s *Server) handleLibraryInstall(w http.ResponseWriter, r *http.Request) {
 		DryRun: req.DryRun,
 	})
 	if extractErr != nil {
-		s.logger.WarnContext(r.Context(), "[API] library install: bundle rejected",
-			"filename", req.Filename, "error", extractErr)
-		writeError(w, r, http.StatusBadRequest, "bundle_invalid", extractErr.Error(), nil)
+		writeAPIError(w, r, installRefusal(fmt.Errorf("install %q: %w", req.Filename, extractErr)))
 		return
 	}
 
@@ -104,4 +120,34 @@ func (s *Server) handleLibraryInstall(w http.ResponseWriter, r *http.Request) {
 		Preserved:   manifest.Preserved,
 		Message:     "Content bundle installed",
 	})
+}
+
+// installRefusal tells a bundle the operator can fix (not a gzip tarball, an
+// entry outside the library layout, too large) from a library the daemon
+// cannot write (full disk, permissions), which no other bundle would fix.
+func installRefusal(err error) *apierr.Error {
+	for _, bundleFault := range []error{
+		content.ErrUnknownKind, content.ErrPathEscape, content.ErrUnsafeFileMode, content.ErrUnsupportedType,
+		content.ErrEntryTooLarge, content.ErrBundleTooLarge,
+		gzip.ErrHeader, gzip.ErrChecksum, tar.ErrHeader, io.ErrUnexpectedEOF,
+	} {
+		if errors.Is(err, bundleFault) {
+			return apierr.Wrap(err, apierr.InvalidInput, "The content bundle was refused; nothing was installed.",
+				"Use a bundle NIAC published: a .tar.gz whose top-level directories are networks, walks or pcaps.").
+				WithField("data").WithDetails(apierr.Detail{Reason: bundleFinding(err)})
+		}
+	}
+	return hostFailure(err, "The content bundle could not be written into the library.")
+}
+
+// bundleFinding is what is wrong with a refused bundle, in the operator's terms
+// when the archive layer's own words would not be.
+func bundleFinding(err error) string {
+	switch {
+	case errors.Is(err, gzip.ErrHeader), errors.Is(err, gzip.ErrChecksum):
+		return "the file is not a gzip-compressed tar archive"
+	case errors.Is(err, tar.ErrHeader), errors.Is(err, io.ErrUnexpectedEOF):
+		return "the archive is damaged or truncated"
+	}
+	return errors.Unwrap(err).Error()
 }

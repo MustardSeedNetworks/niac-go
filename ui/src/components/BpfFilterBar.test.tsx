@@ -32,7 +32,6 @@ describe('BpfFilterBar', () => {
         {
           field: 'filter',
           issue: "failed to set BPF filter: can't parse filter expression: syntax error",
-          value: 'tcp port',
         },
       ]),
     );

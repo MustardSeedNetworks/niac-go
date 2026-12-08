@@ -57,7 +57,7 @@ func TestWalkCaptureFailureDetail(t *testing.T) {
 			}
 			// Contains, not equality: the assertion pins which case was
 			// recognised, not the exact wording of operator-facing copy.
-			if got := details[0].Issue; !strings.Contains(got, tt.want) {
+			if got := details[0].Reason; !strings.Contains(got, tt.want) {
 				t.Errorf("issue = %q, want it to mention %q", got, tt.want)
 			}
 		})
@@ -71,7 +71,7 @@ func TestWalkCaptureFailureDetailDoesNotEchoUpstream(t *testing.T) {
 	if len(details) != 1 {
 		t.Fatalf("got %d details, want one", len(details))
 	}
-	if details[0].Issue == err.Error() {
+	if details[0].Reason == err.Error() {
 		t.Error("detail echoed the upstream error verbatim")
 	}
 }

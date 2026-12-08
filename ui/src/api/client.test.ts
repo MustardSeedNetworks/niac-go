@@ -222,22 +222,25 @@ describe('API Client', () => {
       expect(mockFetch).toHaveBeenCalledTimes(3);
     });
 
-    // Every 503 the daemon sends is a state answer (no scenario running, no
-    // library), never overload. Retrying it held idle pages on a spinner for
-    // the full 1+2+4 s backoff before they could show their idle state.
+    // Every 503 the daemon sends is a state answer (a library that did not
+    // open), never overload. Retrying it held idle pages on a spinner for the
+    // full 1+2+4 s backoff before they could show their idle state.
     it('does not retry a 503', async () => {
       mockFetch.mockResolvedValueOnce({
         ok: false,
         status: 503,
         statusText: 'Service Unavailable',
         text: () =>
-          Promise.resolve('{"error":"no_active_simulation","message":"No scenario is loaded"}'),
+          Promise.resolve(
+            '{"code":"unavailable","message":"The content library failed to open.","requestId":"R1"}',
+          ),
       });
 
       const { fetchConfig } = await import('./client');
       await expect(fetchConfig()).rejects.toMatchObject({
         status: 503,
-        code: 'no_active_simulation',
+        code: 'unavailable',
+        requestId: 'R1',
       });
       expect(mockFetch).toHaveBeenCalledTimes(1);
     });
@@ -357,19 +360,23 @@ describe('API Client', () => {
       await vi.waitFor(() => expect(FakeXHR.instances).toHaveLength(1));
       const xhr = required(FakeXHR.instances[0], 'the upload XHR');
 
-      xhr.status = 413;
-      xhr.statusText = 'Request Entity Too Large';
+      xhr.status = 400;
+      xhr.statusText = 'Bad Request';
       xhr.responseText = JSON.stringify({
-        error: 'request_too_large',
-        message: 'Request body exceeds the 140.0 MB size limit',
-        details: [{ field: 'body', issue: 'max_size_exceeded', value: '140.0 MB' }],
+        code: 'invalid_input',
+        message: 'The request body is larger than the 140.0 MB this endpoint accepts.',
+        hint: 'Send a smaller body; split a large file into several uploads.',
+        field: 'body',
+        requestId: 'R2',
       });
       xhr.onload?.();
 
       await expect(promise).rejects.toMatchObject({
-        code: 'request_too_large',
-        status: 413,
-        details: [{ field: 'body', issue: 'max_size_exceeded', value: '140.0 MB' }],
+        code: 'invalid_input',
+        status: 400,
+        field: 'body',
+        hint: 'Send a smaller body; split a large file into several uploads.',
+        requestId: 'R2',
       });
     });
   });

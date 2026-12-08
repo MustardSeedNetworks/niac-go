@@ -37,8 +37,8 @@ func TestPreflightErrorDetailsEnumeratesValidationErrors(t *testing.T) {
 		if details[i].Field != want {
 			t.Errorf("details[%d].Field = %q, want %q", i, details[i].Field, want)
 		}
-		if details[i].Issue != "SNMPv1/v2c requires an explicit community" {
-			t.Errorf("details[%d].Issue = %q, want the underlying message", i, details[i].Issue)
+		if details[i].Reason != "SNMPv1/v2c requires an explicit community" {
+			t.Errorf("details[%d].Reason = %q, want the underlying message", i, details[i].Reason)
 		}
 	}
 }
@@ -51,7 +51,7 @@ func TestPreflightErrorDetailsStillSplitsPlainErrors(t *testing.T) {
 	if len(details) != 2 {
 		t.Fatalf("got %d details, want 2: %+v", len(details), details)
 	}
-	if details[0].Issue != "first problem" || details[1].Issue != "second problem" {
+	if details[0].Reason != "first problem" || details[1].Reason != "second problem" {
 		t.Errorf("unexpected split: %+v", details)
 	}
 }
