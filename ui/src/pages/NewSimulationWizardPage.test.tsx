@@ -279,7 +279,10 @@ describe('NewSimulationWizardPage — status', () => {
   it.each([
     { error: new ApiError('Forbidden status request', 403), text: 'Forbidden status request' },
     { error: new NetworkError(), text: 'Cannot reach NIAC' },
-    { error: new ApiError('Not implemented', 501), text: 'Start NIAC in daemon mode' },
+    {
+      error: new ApiError('This action needs NIAC running as a daemon.', 422, 'precondition'),
+      text: 'Start NIAC in daemon mode',
+    },
   ])('explains $text', async ({ error, text }) => {
     vi.mocked(fetchSimulationStatus).mockRejectedValue(error);
     renderWizard();

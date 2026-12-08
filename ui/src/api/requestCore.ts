@@ -289,8 +289,13 @@ function failedResponseError(response: Response, method: string | undefined, tex
     : parseApiError(text, response.status, response.statusText);
 }
 
+/** The daemon names the X-CSRF-Token header as the field a stale token failed. */
 function isStaleCSRFRejection(status: number, method: string | undefined, text: string) {
-  return status === 403 && isStateChangingMethod(method) && /csrf_token_invalid/i.test(text);
+  return (
+    status === 403 &&
+    isStateChangingMethod(method) &&
+    parseApiError(text, status).field === 'X-CSRF-Token'
+  );
 }
 
 // FIX #175: Check if an error is retryable (network errors thrown by fetch()).

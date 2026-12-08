@@ -78,11 +78,7 @@ describe('DebugLevelControl', () => {
 
   it('explains the idle daemon with a next step instead of raising an alert', async () => {
     fetchDebugLevel.mockRejectedValue(
-      new ApiError(
-        'Debug level is unavailable until a simulation is running',
-        503,
-        'no_active_simulation',
-      ),
+      new ApiError('Debug level is unavailable until a simulation is running', 422, 'precondition'),
     );
 
     render(

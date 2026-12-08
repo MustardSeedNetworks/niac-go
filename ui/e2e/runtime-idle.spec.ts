@@ -20,10 +20,12 @@ test('an idle UI asks nothing of the stack and reads the idle config calmly', as
 }) => {
   await withIsolatedDaemon(request, async (baseURL) => {
     // Idle is one condition, so the config read reports it like the fault
-    // catalogue does (niac-go#2192: it was a 400 beside the others' 503).
+    // catalogue does (niac-go#2192): a 422 precondition saying to start a
+    // scenario.
     const errors = await request.get(`${baseURL}/api/v1/errors`);
     const config = await request.get(`${baseURL}/api/v1/config`);
-    expect(errors.status()).toBe(503);
+    expect(errors.status()).toBe(422);
+    expect(((await errors.json()) as { code: string }).code).toBe('precondition');
     expect(config.status()).toBe(errors.status());
 
     const catalogueReads: string[] = [];

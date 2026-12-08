@@ -67,8 +67,8 @@ test('a list that fails says so and retries, instead of reading as an empty libr
       route.fulfill({
         status: 503,
         json: {
-          error: 'library_unavailable',
-          message: 'Content library failed to open at startup',
+          code: 'unavailable',
+          message: 'The content library failed to open when the daemon started.',
           requestId: 'E2E-LIST-FAILED',
         },
       }),

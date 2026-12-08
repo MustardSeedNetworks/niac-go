@@ -25,7 +25,7 @@ function failureMessage(
   byCode: Record<string, string>,
 ): string {
   if (!(err instanceof ApiError)) return t('auth.connectionFailed');
-  if (err.code === 'password_rejected' || err.code === 'invalid_username') return err.message;
+  if (err.code === 'invalid_input') return err.message;
   if (err.status === 429) return t('auth.busy');
   return byCode[err.code] ?? t('auth.connectionFailed');
 }
@@ -107,7 +107,7 @@ export function LoginForm({
       setPassword('');
       onSignedIn();
     } catch (err: unknown) {
-      setError(failureMessage(err, t, { invalid_credentials: t('auth.login.invalid') }));
+      setError(failureMessage(err, t, { unauthenticated: t('auth.login.invalid') }));
     } finally {
       setBusy(false);
     }
@@ -207,8 +207,8 @@ export function SetupForm({ status, onSetUp }: SetupFormProps): ReactElement {
     } catch (err: unknown) {
       setError(
         failureMessage(err, t, {
-          setup_code_invalid: t('auth.setup.codeInvalid'),
-          already_set_up: t('auth.setup.alreadySetUp'),
+          permission_denied: t('auth.setup.codeInvalid'),
+          conflict: t('auth.setup.alreadySetUp'),
         }),
       );
     } finally {
@@ -301,7 +301,7 @@ export function RecoveryForm({ status, onRecovered, onBack }: RecoveryFormProps)
       await completeRecovery(token.trim(), password);
       onRecovered();
     } catch (err: unknown) {
-      setError(failureMessage(err, t, { recovery_token_invalid: t('auth.recovery.tokenInvalid') }));
+      setError(failureMessage(err, t, { permission_denied: t('auth.recovery.tokenInvalid') }));
     } finally {
       setBusy(false);
     }

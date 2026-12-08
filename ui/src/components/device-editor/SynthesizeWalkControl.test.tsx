@@ -10,7 +10,7 @@ vi.mock('../../contexts/ScopeContext', () => ({
  * grouped, selectable picker; Generate POSTs {vendor, model} for the
  * selection and reports the new walkPath back to the caller; the
  * disabled (unsaved-device) state never lets the POST fire; and both a
- * generic failure and the specific 422 "unsupported_combo" failure
+ * generic failure and the specific invalid_input on vendor failure
  * surface a readable error.
  */
 import { fireEvent, screen, waitFor } from '@testing-library/react';
@@ -156,10 +156,18 @@ describe('SynthesizeWalkControl', () => {
     );
   });
 
-  it('maps a 422 unsupported_combo failure to a specific message', async () => {
+  it('maps an unsupported vendor/type combination to a specific message', async () => {
     fetchSynthesizeWalkModels.mockResolvedValue(models);
     synthesizeWalk.mockRejectedValue(
-      new ApiError('synth: no profile for vendor=junos type=firewall', 422, 'unsupported_combo'),
+      new ApiError(
+        'Vendor junos has no profile for type firewall.',
+        400,
+        'invalid_input',
+        [],
+        undefined,
+        undefined,
+        'vendor',
+      ),
     );
 
     render(<SynthesizeWalkControl hostname="edge-01" disabled={false} onSynthesized={vi.fn()} />);

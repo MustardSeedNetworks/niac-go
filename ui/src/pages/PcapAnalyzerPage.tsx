@@ -149,9 +149,9 @@ export function PcapAnalyzerPage() {
       // client-side MAX_FILE_SIZE check) — surface that specific failure
       // as a friendly, actionable inline message instead of a generic
       // toast, since the fix is "pick a smaller file."
-      if (isApiError(err) && err.code === 'request_too_large') {
-        const limit = err.details.find((detail) => detail.field === 'body')?.value ?? '100MB';
-        setValidationError(tPages('libraryPcaps.uploader.serverFileTooLarge', { size: limit }));
+      if (isApiError(err) && (err.status === 413 || err.field === 'body')) {
+        // The daemon's message names its limit.
+        setValidationError(err.message);
       } else {
         analyzeFailure.fail(err);
       }

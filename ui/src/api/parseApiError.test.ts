@@ -32,3 +32,58 @@ describe('parseApiError', () => {
     expect(parseApiError(body, 500)).toMatchObject({ status: 500, ...want });
   });
 });
+
+// The apierr body names the input at fault and folds a finding's source
+// position into its field; the editor highlights that line.
+describe('parseApiError (apierr field and positions)', () => {
+  it.each([
+    {
+      name: 'reads code, message, hint, field and request id',
+      body: JSON.stringify({
+        code: 'interface_not_approved',
+        message: 'interface "feth0" is not approved',
+        hint: 'Run `sudo niac attachment-policy add feth0=direct`.',
+        field: 'interface',
+        requestId: 'REQ123',
+      }),
+      want: {
+        code: 'interface_not_approved',
+        message: 'interface "feth0" is not approved',
+        hint: 'Run `sudo niac attachment-policy add feth0=direct`.',
+        field: 'interface',
+        requestId: 'REQ123',
+        details: [],
+      },
+    },
+    {
+      name: 'maps findings and their source positions',
+      body: JSON.stringify({
+        code: 'config_invalid',
+        message: 'The configuration is invalid.',
+        requestId: 'R',
+        details: [
+          { field: 'devices[1].mac (line 7, column 3)', reason: 'duplicate MAC address' },
+          { field: 'line 3', reason: 'mapping values are not allowed' },
+          { field: 'sessionId', reason: 'required' },
+          { reason: 'two devices share 10.0.0.1' },
+        ],
+      }),
+      want: {
+        code: 'config_invalid',
+        details: [
+          { field: 'devices[1].mac', issue: 'duplicate MAC address', line: 7, column: 3 },
+          { field: undefined, issue: 'mapping values are not allowed', line: 3 },
+          { field: 'sessionId', issue: 'required' },
+          { issue: 'two devices share 10.0.0.1' },
+        ],
+      },
+    },
+    {
+      name: 'leaves the request id unset for a body that is not JSON',
+      body: 'upstream exploded',
+      want: { code: 'API_ERROR', message: 'upstream exploded', requestId: undefined },
+    },
+  ])('$name', ({ body, want }) => {
+    expect(parseApiError(body, 500)).toMatchObject({ status: 500, ...want });
+  });
+});

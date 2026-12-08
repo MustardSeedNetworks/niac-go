@@ -82,7 +82,9 @@ describe('cookie session', () => {
 
   it('refreshes an expired access cookie once and retries the request', async () => {
     mockFetch
-      .mockResolvedValueOnce(json({ error: 'unauthorized' }, 401))
+      .mockResolvedValueOnce(
+        json({ code: 'unauthenticated', message: 'The session has ended.', requestId: 'R' }, 401),
+      )
       .mockResolvedValueOnce(json({ scope: 'admin' }))
       .mockResolvedValueOnce(json({ devices: [] }));
     const { request } = await import('./requestCore');
@@ -95,11 +97,15 @@ describe('cookie session', () => {
 
   it('signs the operator out when the refresh is refused too', async () => {
     mockFetch
-      .mockResolvedValueOnce(json({ error: 'unauthorized', message: 'Unauthorized' }, 401))
-      .mockResolvedValueOnce(json({ error: 'unauthorized' }, 401));
+      .mockResolvedValueOnce(
+        json({ code: 'unauthenticated', message: 'The session has ended.', requestId: 'R' }, 401),
+      )
+      .mockResolvedValueOnce(
+        json({ code: 'unauthenticated', message: 'The session has ended.', requestId: 'R' }, 401),
+      );
     const { request } = await import('./requestCore');
 
-    await expect(request('/api/v1/devices')).rejects.toThrow('Unauthorized');
+    await expect(request('/api/v1/devices')).rejects.toThrow('The session has ended.');
     expect(mockFetch).toHaveBeenCalledTimes(2);
     expect(authRequired).toHaveBeenCalledOnce();
   });
@@ -112,7 +118,9 @@ describe('cookie session', () => {
           finishRefresh = resolve;
         });
       }
-      return Promise.resolve(json({ error: 'unauthorized' }, 401));
+      return Promise.resolve(
+        json({ code: 'unauthenticated', message: 'The session has ended.', requestId: 'R' }, 401),
+      );
     });
     const { refreshSession } = await import('./requestCore');
     const a = refreshSession();
@@ -125,8 +133,12 @@ describe('cookie session', () => {
 
   it('reports no session on first load without raising session expiry', async () => {
     mockFetch
-      .mockResolvedValueOnce(json({ error: 'unauthorized' }, 401))
-      .mockResolvedValueOnce(json({ error: 'unauthorized' }, 401));
+      .mockResolvedValueOnce(
+        json({ code: 'unauthenticated', message: 'The session has ended.', requestId: 'R' }, 401),
+      )
+      .mockResolvedValueOnce(
+        json({ code: 'unauthenticated', message: 'The session has ended.', requestId: 'R' }, 401),
+      );
     const { fetchSession } = await import('./session');
 
     await expect(fetchSession()).resolves.toBeNull();
@@ -135,7 +147,9 @@ describe('cookie session', () => {
 
   it('resumes a session whose access cookie expired', async () => {
     mockFetch
-      .mockResolvedValueOnce(json({ error: 'unauthorized' }, 401))
+      .mockResolvedValueOnce(
+        json({ code: 'unauthenticated', message: 'The session has ended.', requestId: 'R' }, 401),
+      )
       .mockResolvedValueOnce(json({ scope: 'admin' }))
       .mockResolvedValueOnce(json({ scope: 'admin', username: 'admin' }));
     const { fetchSession } = await import('./session');
@@ -165,7 +179,9 @@ describe('cookie session', () => {
 
   it('refreshes an expired session and retries the logout once', async () => {
     mockFetch
-      .mockResolvedValueOnce(json({ error: 'unauthorized' }, 401)) // CSRF token, access expired
+      .mockResolvedValueOnce(
+        json({ code: 'unauthenticated', message: 'The session has ended.', requestId: 'R' }, 401),
+      ) // CSRF token, access expired
       .mockResolvedValueOnce(json({ scope: 'admin' })) // refresh
       .mockResolvedValueOnce(json({ token: 'csrf-2' }))
       .mockResolvedValueOnce(new Response(null, { status: 204 }));
@@ -181,8 +197,12 @@ describe('cookie session', () => {
 
   it('falls back to the refresh cookie alone when the refresh is refused', async () => {
     mockFetch
-      .mockResolvedValueOnce(json({ error: 'unauthorized' }, 401)) // CSRF token
-      .mockResolvedValueOnce(json({ error: 'unauthorized' }, 401)) // refresh
+      .mockResolvedValueOnce(
+        json({ code: 'unauthenticated', message: 'The session has ended.', requestId: 'R' }, 401),
+      ) // CSRF token
+      .mockResolvedValueOnce(
+        json({ code: 'unauthenticated', message: 'The session has ended.', requestId: 'R' }, 401),
+      ) // refresh
       .mockResolvedValueOnce(new Response(null, { status: 204 })); // logout, no CSRF
     const { signOut } = await import('./session');
     await expect(signOut()).resolves.toBe(true);
@@ -204,7 +224,7 @@ describe('cookie session', () => {
   it('refreshes one stale CSRF token when network retries are disabled', async () => {
     mockFetch
       .mockResolvedValueOnce(json({ token: 'stale-csrf' }))
-      .mockResolvedValueOnce(json({ error: 'csrf_token_invalid', message: 'stale token' }, 403))
+      .mockResolvedValueOnce(json(csrfRefusal('stale token'), 403))
       .mockResolvedValueOnce(json({ token: 'fresh-csrf' }))
       .mockResolvedValueOnce(json({ saved: true }));
     const { request } = await import('./requestCore');
@@ -218,13 +238,9 @@ describe('cookie session', () => {
   it('says the session changed, not "Invalid CSRF token", when a fresh token is refused too', async () => {
     mockFetch
       .mockResolvedValueOnce(json({ token: 'stale-csrf' }))
-      .mockResolvedValueOnce(
-        json({ error: 'csrf_token_invalid', message: 'Invalid CSRF token' }, 403),
-      )
+      .mockResolvedValueOnce(json(csrfRefusal('Invalid CSRF token'), 403))
       .mockResolvedValueOnce(json({ token: 'fresh-csrf' }))
-      .mockResolvedValueOnce(
-        json({ error: 'csrf_token_invalid', message: 'Invalid CSRF token' }, 403),
-      );
+      .mockResolvedValueOnce(json(csrfRefusal('Invalid CSRF token'), 403));
     const { request } = await import('./requestCore');
 
     const failure = request(
@@ -287,7 +303,9 @@ describe('refresh on the paths that do not go through request()', () => {
 
   it('refreshes before the first write when the CSRF token fetch answers 401', async () => {
     mockFetch
-      .mockResolvedValueOnce(json({ error: 'unauthorized' }, 401)) // CSRF token
+      .mockResolvedValueOnce(
+        json({ code: 'unauthenticated', message: 'The session has ended.', requestId: 'R' }, 401),
+      ) // CSRF token
       .mockResolvedValueOnce(json({ scope: 'admin' })) // refresh
       .mockResolvedValueOnce(json({ token: 'fresh' })) // CSRF token again
       .mockResolvedValueOnce(json({ saved: true }));
@@ -303,7 +321,9 @@ describe('refresh on the paths that do not go through request()', () => {
     '%s refreshes an expired session and retries once',
     async (name) => {
       mockFetch
-        .mockResolvedValueOnce(json({ error: 'unauthorized' }, 401))
+        .mockResolvedValueOnce(
+          json({ code: 'unauthenticated', message: 'The session has ended.', requestId: 'R' }, 401),
+        )
         .mockResolvedValueOnce(json({ scope: 'admin' }))
         .mockResolvedValueOnce(new Response('digraph {}', { status: 200 }));
       const core = await import('./requestCore');
@@ -314,3 +334,7 @@ describe('refresh on the paths that do not go through request()', () => {
     },
   );
 });
+
+function csrfRefusal(message: string) {
+  return { code: 'permission_denied', message, field: 'X-CSRF-Token', requestId: 'R' };
+}

@@ -28,9 +28,9 @@ describe('PreflightStep start refusal', () => {
   it('shows the reason, the fix and the request ID beside Start', async () => {
     const refusal = new ApiError(
       'Interface feth0 does not exist on this host.',
-      422,
+      404,
       'interface_not_found',
-      [{ field: 'interface', issue: 'does not exist', value: 'feth0' }],
+      [{ field: 'interface', issue: 'does not exist' }],
       'REQ-42',
       "Pick one of this host's interfaces: en0, lo0.",
     );

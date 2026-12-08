@@ -128,6 +128,7 @@ test('forgetting a session that did not fail recovery is refused', async ({ requ
         `${baseURL}/api/v1/simulation/recovery?sessionId=${STALE_SESSION}`,
       );
       expect(noCsrf.status()).toBe(403);
+      expect(((await noCsrf.json()) as { field?: string }).field).toBe('X-CSRF-Token');
       const status = (await (await request.get(`${baseURL}/api/v1/simulation`)).json()) as Status;
       expect(status.recovery?.failed?.map((s) => s.sessionId)).toEqual([STALE_SESSION]);
     },

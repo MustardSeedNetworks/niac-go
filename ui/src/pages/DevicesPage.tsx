@@ -261,11 +261,11 @@ function ConfigEditorCard({
     }
   };
 
-  // With no scenario loaded the daemon answers no_active_simulation, the
-  // same idle 503 as every runtime route. That's a normal empty state, not
+  // With no scenario loaded the daemon answers precondition, the same idle
+  // 422 as every runtime route. That's a normal empty state, not
   // an error worth surfacing — render a clean prompt to go pick one. A real
   // read failure (config_read_failed) still surfaces as an error.
-  const noConfigLoaded = isApiError(error) && error.code === 'no_active_simulation';
+  const noConfigLoaded = isApiError(error) && error.code === 'precondition';
 
   if (noConfigLoaded && !data) {
     return (

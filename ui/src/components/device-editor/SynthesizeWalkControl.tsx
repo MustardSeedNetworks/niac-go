@@ -100,7 +100,7 @@ export function SynthesizeWalkControl({
             : ''),
       );
     } catch (err) {
-      if (isApiError(err) && err.code === 'unsupported_combo') {
+      if (isApiError(err) && err.code === 'invalid_input' && err.field === 'vendor') {
         setError(t('editor.sections.synthesizeWalk.unsupportedCombo'));
       } else {
         setError(getErrorMessage(err));

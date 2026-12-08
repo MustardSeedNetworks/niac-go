@@ -95,7 +95,7 @@ describe('AuthGate', () => {
     mocks.fetchSession.mockResolvedValueOnce(null);
     mocks.getSetupStatus.mockResolvedValueOnce({ needsSetup: false });
     mocks.login.mockRejectedValueOnce(
-      new ApiError('account locked after repeated failures', 401, 'invalid_credentials'),
+      new ApiError('account locked after repeated failures', 401, 'unauthenticated'),
     );
     renderGate();
 
@@ -143,7 +143,7 @@ describe('AuthGate', () => {
       setupCodeFile: '/f',
     });
     mocks.completeSetup.mockRejectedValueOnce(
-      new ApiError('Use at least 12 characters.', 400, 'password_rejected'),
+      new ApiError('Use at least 12 characters.', 400, 'invalid_input'),
     );
     renderGate();
 

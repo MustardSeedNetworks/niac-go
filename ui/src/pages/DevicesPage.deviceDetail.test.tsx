@@ -128,9 +128,7 @@ describe('DevicesPage — device detail', () => {
   });
 
   it('shows the idle prompt, not an error, when no scenario is loaded', async () => {
-    fetchConfig.mockRejectedValue(
-      new ApiError('No scenario is loaded', 503, 'no_active_simulation'),
-    );
+    fetchConfig.mockRejectedValue(new ApiError('No simulation is running.', 422, 'precondition'));
     renderPage();
     expect(await screen.findByText(/No simulation is running/)).toBeVisible();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();

@@ -79,7 +79,11 @@ test.describe('Error Scenarios', () => {
       route.fulfill({
         status: 500,
         contentType: 'application/json',
-        body: JSON.stringify({ error: 'Internal Server Error' }),
+        body: JSON.stringify({
+          code: 'internal',
+          message: 'The action failed on an internal fault.',
+          requestId: 'E2E-500',
+        }),
       }),
     );
 
@@ -138,7 +142,11 @@ test.describe('Error Scenarios', () => {
       route.fulfill({
         status: 400,
         contentType: 'application/json',
-        body: JSON.stringify({ error: 'Bad Request' }),
+        body: JSON.stringify({
+          code: 'invalid_input',
+          message: 'The request has invalid fields.',
+          requestId: 'E2E-400',
+        }),
       }),
     );
 
