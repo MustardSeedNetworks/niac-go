@@ -183,9 +183,8 @@ func (s *Server) createAndSaveDevice(
 ) (*config.Device, error) {
 	newDevice, err := createDeviceFromRequest(req, s.authoredIncludeDir())
 	if err != nil {
-		line, msg := parseYAMLError(err)
 		writeAPIError(w, r, invalid("The device could not be created from this request.",
-			"Fix the finding listed and add the device again.", detailAt("", msg, line, 0)))
+			"Fix the finding listed and add the device again.", yamlFinding("", err)))
 
 		return nil, err
 	}

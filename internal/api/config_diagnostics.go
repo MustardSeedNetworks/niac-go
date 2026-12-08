@@ -2,6 +2,7 @@ package api
 
 import (
 	"errors"
+	"fmt"
 	"strings"
 
 	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
@@ -26,10 +27,16 @@ func validateScenarioYAML(content []byte) []apierr.Detail {
 		if details := structTagDetails(err); details != nil {
 			return details
 		}
-		line, message := parseYAMLError(err)
-		return []apierr.Detail{detailAt("", message, line, 0)}
+		return []apierr.Detail{yamlFinding("", err)}
 	}
 	return validateScenarioConfig(cfg)
+}
+
+// yamlFinding is a YAML parse failure as one finding, its line in the field
+// rather than repeated at the head of the reason.
+func yamlFinding(field string, err error) apierr.Detail {
+	line, message := parseYAMLError(err)
+	return detailAt(field, strings.TrimPrefix(message, fmt.Sprintf("line %d: ", line)), line, 0)
 }
 
 // validateScenarioConfig is validateScenarioYAML for an already-parsed config.

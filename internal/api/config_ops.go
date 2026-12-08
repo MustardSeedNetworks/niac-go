@@ -202,8 +202,7 @@ func importRefusal(err error) *apierr.Error {
 func configLoadRefusal(err error, field, message string) *apierr.Error {
 	details := structTagDetails(err)
 	if details == nil {
-		line, finding := parseYAMLError(err)
-		details = []apierr.Detail{detailAt(field, finding, line, 0)}
+		details = []apierr.Detail{yamlFinding(field, err)}
 	}
 	return apierr.Wrap(err, apierr.ConfigInvalid, message, "Fix the problems listed, then try again.").
 		WithDetails(details...)

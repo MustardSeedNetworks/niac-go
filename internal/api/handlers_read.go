@@ -330,11 +330,9 @@ func (s *Server) validateConfigContent(
 ) (*config.Config, bool) {
 	newCfg, err := config.LoadYAMLBytes([]byte(content))
 	if err != nil {
-		line, msg := parseYAMLError(err)
 		writeAPIError(w, r, apierr.Wrap(err, apierr.ConfigInvalid,
 			"The configuration could not be parsed or validated.",
-			"Fix the finding listed, then save again.").
-			WithDetails(detailAt("", msg, line, 0)))
+			"Fix the finding listed, then save again.").WithDetails(yamlFinding("", err)))
 
 		return nil, false
 	}

@@ -175,9 +175,8 @@ func (s *Server) handleDeviceUpdate(w http.ResponseWriter, r *http.Request, host
 	if req.RawYAML != "" {
 		updatedDevice, parseErr := updateDeviceFromYAML(req.RawYAML, hostname, s.authoredIncludeDir())
 		if parseErr != nil {
-			line, msg := parseYAMLError(parseErr)
 			writeAPIError(w, r, invalid("The device YAML could not be parsed.",
-				"Fix the line shown and save again.", detailAt("", msg, line, 0)))
+				"Fix the line shown and save again.", yamlFinding("", parseErr)))
 
 			return
 		}

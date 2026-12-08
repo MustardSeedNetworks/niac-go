@@ -134,8 +134,20 @@ func installRefusal(err error) *apierr.Error {
 		if errors.Is(err, bundleFault) {
 			return apierr.Wrap(err, apierr.InvalidInput, "The content bundle was refused; nothing was installed.",
 				"Use a bundle NIAC published: a .tar.gz whose top-level directories are networks, walks or pcaps.").
-				WithField("data").WithDetails(apierr.Detail{Reason: errors.Unwrap(err).Error()})
+				WithField("data").WithDetails(apierr.Detail{Reason: bundleFinding(err)})
 		}
 	}
 	return hostFailure(err, "The content bundle could not be written into the library.")
+}
+
+// bundleFinding is what is wrong with a refused bundle, in the operator's terms
+// when the archive layer's own words would not be.
+func bundleFinding(err error) string {
+	switch {
+	case errors.Is(err, gzip.ErrHeader), errors.Is(err, gzip.ErrChecksum):
+		return "the file is not a gzip-compressed tar archive"
+	case errors.Is(err, tar.ErrHeader), errors.Is(err, io.ErrUnexpectedEOF):
+		return "the archive is damaged or truncated"
+	}
+	return errors.Unwrap(err).Error()
 }
