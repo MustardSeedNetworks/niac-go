@@ -2,7 +2,7 @@ import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../../api/errors';
-import { parseApiError } from '../../api/requestCore';
+import { parseApiError } from '../../api/parseApiError';
 import '../../i18n';
 import { PreflightStep } from './PreflightStep';
 

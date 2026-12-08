@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { parseApiError } from '../api/parseApiError';
 import {
   buildRequestHeaders,
   buildUrl,
   notifyIfAuthenticationFailed,
-  parseApiError,
   refreshSession,
 } from '../api/requestCore';
 

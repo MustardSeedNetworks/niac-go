@@ -1,4 +1,5 @@
-import { buildUrl, parseApiError, resetSession } from './requestCore';
+import { parseApiError } from './parseApiError';
+import { buildUrl, resetSession } from './requestCore';
 import type { SessionInfo } from './session';
 
 /**

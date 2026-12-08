@@ -1,10 +1,10 @@
 import { warnOnce } from '../utils/diagnostics';
+import { parseApiError } from './parseApiError';
 import {
   AUTH_DISCONNECT_EVENT,
   buildUrl,
   fetchCSRFToken,
   LOGOUT_PATH,
-  parseApiError,
   refreshSession,
   resetSession,
 } from './requestCore';

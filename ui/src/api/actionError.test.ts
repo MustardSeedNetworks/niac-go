@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import '../i18n';
 import { toActionError } from './actionError';
 import { ApiError, NetworkError, TimeoutError } from './errors';
-import { parseApiError } from './requestCore';
+import { parseApiError } from './parseApiError';
 
 const legacy = JSON.stringify({
   error: 'interface_not_found',
