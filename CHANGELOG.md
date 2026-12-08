@@ -5,6 +5,13 @@ All notable changes to NIAC will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.134.16](https://github.com/MustardSeedNetworks/niac-go/compare/v0.134.15...v0.134.16) (2026-12-08)
+
+
+### Miscellaneous
+
+* **deps:** update commitlint monorepo to v21.3.0 ([#3268](https://github.com/MustardSeedNetworks/niac-go/issues/3268)) ([6914f97](https://github.com/MustardSeedNetworks/niac-go/commit/6914f97ad1c4f05484ee7087caeee15258050cae))
+
 ## [0.134.15](https://github.com/MustardSeedNetworks/niac-go/compare/v0.134.14...v0.134.15) (2026-12-08)
 
 
