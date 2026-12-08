@@ -353,10 +353,10 @@ func (e *V3Engine) decode(req []byte) (*gosnmp.SnmpPacket, error) {
 	}
 
 	decoder := &gosnmp.GoSNMP{
-		Version:                     gosnmp.Version3,
-		SecurityModel:               gosnmp.UserSecurityModel,
-		TrapSecurityParametersTable: table,
+		Version:       gosnmp.Version3,
+		SecurityModel: gosnmp.UserSecurityModel,
 	}
+	decoder.SetTrapSecurityParametersTable(table)
 
 	pkt, err := decoder.UnmarshalTrap(req, true)
 	if err != nil {

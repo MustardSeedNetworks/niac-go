@@ -57,11 +57,12 @@ func receiverFor(t *testing.T) *gosnmp.GoSNMP {
 		t.Fatalf("build receiver table: %v", err)
 	}
 
-	return &gosnmp.GoSNMP{
-		Version:                     gosnmp.Version3,
-		SecurityModel:               gosnmp.UserSecurityModel,
-		TrapSecurityParametersTable: table,
+	receiver := &gosnmp.GoSNMP{
+		Version:       gosnmp.Version3,
+		SecurityModel: gosnmp.UserSecurityModel,
 	}
+	receiver.SetTrapSecurityParametersTable(table)
+	return receiver
 }
 
 // A v2c trap carries its community in the clear, so a manager configured for

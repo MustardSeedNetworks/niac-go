@@ -98,8 +98,8 @@ and generic application protocols.
 Flags:
 
 ```text
-      --output string   Output format (text, json, yaml) (default "text")
-      --packets         List every packet, the same rows the web packet list shows
+      --output string          Output format (text, json, yaml) (default "text")
+      --packets[=true|false]   List every packet, the same rows the web packet list shows
 ```
 
 Examples:
@@ -140,9 +140,9 @@ The tool parses these standard SNMP MIBs:
 Flags:
 
 ```text
-      --graphviz string   Write Graphviz (DOT) neighbor graph to file (use '-' for stdout)
-      --output string     Output format (yaml, json, text) (default "yaml")
-      --show-neighbors    Show neighbor relationships only
+      --graphviz string               Write Graphviz (DOT) neighbor graph to file (use '-' for stdout)
+      --output string                 Output format (yaml, json, text) (default "yaml")
+      --show-neighbors[=true|false]   Show neighbor relationships only
 ```
 
 Examples:
@@ -645,10 +645,10 @@ half-installed library.
 Flags:
 
 ```text
-      --bundle string   Local bundle file to install (required)
-      --dry-run         Print what would be installed without writing files
-      --force           Overwrite your own files and any bundle file you have edited (default: preserve them)
-      --root string     Library root when no daemon is running (default: NIAC_LIBRARY_ROOT or ~/.niac/library)
+      --bundle string          Local bundle file to install (required)
+      --dry-run[=true|false]   Print what would be installed without writing files
+      --force[=true|false]     Overwrite your own files and any bundle file you have edited (default: preserve them)
+      --root string            Library root when no daemon is running (default: NIAC_LIBRARY_ROOT or ~/.niac/library)
 ```
 
 Examples:
@@ -740,7 +740,7 @@ Flags:
   -d, --debug int                       Simulation log verbosity: 0 quiet, 1 normal, 2 verbose, 3 trace (default 1)
       --duration duration               With --once, how long to run before stopping (0 runs until interrupted)
       --listen string                   Address to listen on for the HTTPS API and web UI (default: 127.0.0.1:8445)
-      --once                            Run one session in the foreground and exit with a JSON summary
+      --once[=true|false]               Run one session in the foreground and exit with a JSON summary
       --session-id string               With --once, the session identifier to run under (default "once")
       --storage string                  Path to run history database (use 'disabled' to disable) (default "~/.niac/niac.db")
       --storage-keep int                Run history records to keep, pruned oldest first on start (0 keeps every run) (default 500)
@@ -807,16 +807,16 @@ Exit codes:
 Flags:
 
 ```text
-      --api string         Daemon API address (default: https://127.0.0.1:8445, or NIAC_API_URL)
-      --cacert string      Daemon certificate to trust (default: the local daemon's own, when visible)
-      --count int          Maximum number of packets to display (0 = all)
-      --device string      Filter by device name
-      --filter string      BPF expression applied to the exported frames (--pcap only)
-      --insecure           Skip TLS verification, for a daemon whose certificate this host cannot see
-      --interface string   Filter by interface name
-      --json               Output packets as JSON
-      --pcap string        Write the session's retained frames to this pcapng file instead of hex-dumping the live stream
-      --session string     Session to export with --pcap (default: the only running session)
+      --api string              Daemon API address (default: https://127.0.0.1:8445, or NIAC_API_URL)
+      --cacert string           Daemon certificate to trust (default: the local daemon's own, when visible)
+      --count int               Maximum number of packets to display (0 = all)
+      --device string           Filter by device name
+      --filter string           BPF expression applied to the exported frames (--pcap only)
+      --insecure[=true|false]   Skip TLS verification, for a daemon whose certificate this host cannot see
+      --interface string        Filter by interface name
+      --json[=true|false]       Output packets as JSON
+      --pcap string             Write the session's retained frames to this pcapng file instead of hex-dumping the live stream
+      --session string          Session to export with --pcap (default: the only running session)
 ```
 
 Examples:
@@ -924,9 +924,9 @@ The two values must match.
 Flags:
 
 ```text
-      --cert string         Path to the PEM-encoded certificate to install (default: the local daemon's certificate)
-      --print-fingerprint   Print the SHA-256 fingerprint of the certificate and exit without modifying the trust store
-      --uninstall           Remove NIAC's certificate from the OS trust store
+      --cert string                      Path to the PEM-encoded certificate to install (default: the local daemon's certificate)
+      --print-fingerprint[=true|false]   Print the SHA-256 fingerprint of the certificate and exit without modifying the trust store
+      --uninstall[=true|false]           Remove NIAC's certificate from the OS trust store
 ```
 
 Examples:
@@ -1023,7 +1023,7 @@ every interface returned by libpcap.
 Flags:
 
 ```text
-      --all   Show all interfaces instead of only usable ones
+      --all[=true|false]   Show all interfaces instead of only usable ones
 ```
 
 Examples:
@@ -1148,14 +1148,14 @@ The --filter option performs case-insensitive substring matching on log messages
 Flags:
 
 ```text
-      --api string      Daemon API address (default: https://127.0.0.1:8445, or NIAC_API_URL)
-      --cacert string   Daemon certificate to trust (default: the local daemon's own, when visible)
-  -n, --count int       Number of recent logs to display (default: 100) (default 100)
-      --filter string   Filter logs by text pattern (case-insensitive)
-  -f, --follow          Continuously stream new logs (like tail -f)
-      --insecure        Skip TLS verification, for a daemon whose certificate this host cannot see
-      --json            Output logs as JSON (one object per line)
-  -l, --level string    Minimum log level: debug, info, warn, error (default "info")
+      --api string              Daemon API address (default: https://127.0.0.1:8445, or NIAC_API_URL)
+      --cacert string           Daemon certificate to trust (default: the local daemon's own, when visible)
+  -n, --count int               Number of recent logs to display (default: 100) (default 100)
+      --filter string           Filter logs by text pattern (case-insensitive)
+  -f, --follow[=true|false]     Continuously stream new logs (like tail -f)
+      --insecure[=true|false]   Skip TLS verification, for a daemon whose certificate this host cannot see
+      --json[=true|false]       Output logs as JSON (one object per line)
+  -l, --level string            Minimum log level: debug, info, warn, error (default "info")
 ```
 
 Examples:
@@ -1333,12 +1333,12 @@ JSON and CSV formats append new lines for pipe-friendly output.
 Flags:
 
 ```text
-      --api string        Daemon API address (default: https://127.0.0.1:8445, or NIAC_API_URL)
-      --cacert string     Daemon certificate to trust (default: the local daemon's own, when visible)
-      --format string     Output format: table, json, or csv (default "table")
-      --insecure          Skip TLS verification, for a daemon whose certificate this host cannot see
-      --interval string   Update interval (e.g., 1s, 500ms, 2s) (default "1s")
-      --session string    Scenario session to watch (default: whichever the daemon has selected)
+      --api string              Daemon API address (default: https://127.0.0.1:8445, or NIAC_API_URL)
+      --cacert string           Daemon certificate to trust (default: the local daemon's own, when visible)
+      --format string           Output format: table, json, or csv (default "table")
+      --insecure[=true|false]   Skip TLS verification, for a daemon whose certificate this host cannot see
+      --interval string         Update interval (e.g., 1s, 500ms, 2s) (default "1s")
+      --session string          Scenario session to watch (default: whichever the daemon has selected)
 ```
 
 Examples:
@@ -1391,12 +1391,12 @@ Use the 'watch' subcommand for continuous live updates.
 Flags:
 
 ```text
-      --api string        Daemon API address (default: https://127.0.0.1:8445, or NIAC_API_URL)
-      --cacert string     Daemon certificate to trust (default: the local daemon's own, when visible)
-      --device string     Filter by device name
-      --insecure          Skip TLS verification, for a daemon whose certificate this host cannot see
-      --json              Output in JSON format
-      --protocol string   Filter by protocol: lldp, cdp, or all (default "all")
+      --api string              Daemon API address (default: https://127.0.0.1:8445, or NIAC_API_URL)
+      --cacert string           Daemon certificate to trust (default: the local daemon's own, when visible)
+      --device string           Filter by device name
+      --insecure[=true|false]   Skip TLS verification, for a daemon whose certificate this host cannot see
+      --json[=true|false]       Output in JSON format
+      --protocol string         Filter by protocol: lldp, cdp, or all (default "all")
 ```
 
 Examples:
@@ -1481,8 +1481,8 @@ running daemon replaces content it holds open.
 Flags:
 
 ```text
-      --force            Replace an existing non-empty library
-      --library string   Content library directory (default: the library NIAC would use)
+      --force[=true|false]   Replace an existing non-empty library
+      --library string       Content library directory (default: the library NIAC would use)
 ```
 
 Examples:
@@ -1531,8 +1531,8 @@ What is TRANSFORMED (deterministic):
 Flags:
 
 ```text
-      --batch                 Batch process multiple files
-      --check                 Report walks that are not safe to ship instead of writing sanitized copies
+      --batch[=true|false]    Batch process multiple files
+      --check[=true|false]    Report walks that are not safe to ship instead of writing sanitized copies
       --community string      SNMP community string (default "public")
       --contact string        Contact email (default "netadmin@niac-go.com")
       --domain string         Domain for hostnames and DNS (default "niac-go.com")
@@ -1633,12 +1633,12 @@ start will pass preflight.
 Flags:
 
 ```text
-      --api string      Daemon API address (default: https://127.0.0.1:8445, or NIAC_API_URL)
-      --cacert string   Daemon certificate to trust (default: the local daemon's own, when visible)
-      --force           With --save, replace a library network of the same name
-      --insecure        Skip TLS verification, for a daemon whose certificate this host cannot see
-  -o, --output string   Write the YAML to this file instead of stdout
-      --save string     Save into the running daemon's library under this name
+      --api string              Daemon API address (default: https://127.0.0.1:8445, or NIAC_API_URL)
+      --cacert string           Daemon certificate to trust (default: the local daemon's own, when visible)
+      --force[=true|false]      With --save, replace a library network of the same name
+      --insecure[=true|false]   Skip TLS verification, for a daemon whose certificate this host cannot see
+  -o, --output string           Write the YAML to this file instead of stdout
+      --save string             Save into the running daemon's library under this name
 ```
 
 Examples:
@@ -1761,10 +1761,10 @@ with the recovery file described in docs/DEPLOYMENT.md.
 Flags:
 
 ```text
-      --data-dir niac daemon   NIAC data directory (default: the one niac daemon uses when run by this user)
-      --generate-password      Generate a strong password and print it once
-      --password-stdin         Read the password from the first line of standard input
-      --username string        Administrator username (default "admin")
+      --data-dir niac daemon             NIAC data directory (default: the one niac daemon uses when run by this user)
+      --generate-password[=true|false]   Generate a strong password and print it once
+      --password-stdin[=true|false]      Read the password from the first line of standard input
+      --username string                  Administrator username (default "admin")
 ```
 
 Examples:
@@ -1799,9 +1799,9 @@ Preflight, start, select, stop, and forget scenarios through the running NIAC da
 Flags:
 
 ```text
-      --api string      Daemon API address (default: https://127.0.0.1:8445, or NIAC_API_URL)
-      --cacert string   Daemon certificate to trust (default: the local daemon's own, when visible)
-      --insecure        Skip TLS verification, for a daemon whose certificate this host cannot see
+      --api string              Daemon API address (default: https://127.0.0.1:8445, or NIAC_API_URL)
+      --cacert string           Daemon certificate to trust (default: the local daemon's own, when visible)
+      --insecure[=true|false]   Skip TLS verification, for a daemon whose certificate this host cannot see
 ```
 
 Examples:
@@ -1957,10 +1957,10 @@ Exit codes:
 Flags:
 
 ```text
-      --api string      Daemon API address (default: https://127.0.0.1:8445, or NIAC_API_URL)
-      --cacert string   Daemon certificate to trust (default: the local daemon's own, when visible)
-      --insecure        Skip TLS verification, for a daemon whose certificate this host cannot see
-      --json            Output status as JSON
+      --api string              Daemon API address (default: https://127.0.0.1:8445, or NIAC_API_URL)
+      --cacert string           Daemon certificate to trust (default: the local daemon's own, when visible)
+      --insecure[=true|false]   Skip TLS verification, for a daemon whose certificate this host cannot see
+      --json[=true|false]       Output status as JSON
 ```
 
 Examples:
@@ -2088,11 +2088,11 @@ Exit codes:
 Flags:
 
 ```text
-      --api string      Daemon API address (default: https://127.0.0.1:8445, or NIAC_API_URL)
-      --cacert string   Daemon certificate to trust (default: the local daemon's own, when visible)
-  -f, --format string   Output format: dot, json, yaml (default "dot")
-      --insecure        Skip TLS verification, for a daemon whose certificate this host cannot see
-  -o, --output string   Output file path (default: stdout)
+      --api string              Daemon API address (default: https://127.0.0.1:8445, or NIAC_API_URL)
+      --cacert string           Daemon certificate to trust (default: the local daemon's own, when visible)
+  -f, --format string           Output format: dot, json, yaml (default "dot")
+      --insecure[=true|false]   Skip TLS verification, for a daemon whose certificate this host cannot see
+  -o, --output string           Output file path (default: stdout)
 ```
 
 Examples:
@@ -2148,8 +2148,8 @@ Exit codes:
 Flags:
 
 ```text
-      --json      Output validation results as JSON
-  -v, --verbose   Show detailed validation information
+      --json[=true|false]      Output validation results as JSON
+  -v, --verbose[=true|false]   Show detailed validation information
 ```
 
 Examples:
@@ -2192,7 +2192,7 @@ the binary on disk against the daemon it started.
 Flags:
 
 ```text
-      --json   Print version metadata as JSON
+      --json[=true|false]   Print version metadata as JSON
 ```
 
 Examples:

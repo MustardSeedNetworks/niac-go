@@ -178,6 +178,10 @@ func (h *TCPHandler) routeToHandler(
 			func() { h.stack.healthCheckHandler.HandleSMBRequest(pkt, ipLayer, tcp, devices) })
 	case TCPPortIPerf3:
 		h.handleIPerf3(pkt, ipLayer, tcp, devices)
+	case layers.TCPPortEtherCATAMS:
+		// NIAC simulates no EtherCAT master; the port is served only if a
+		// device opens it by configuration, like any other unlisted port.
+		h.handleUnlistedPort(pkt, ipLayer, tcp, devices)
 	default:
 		h.handleUnlistedPort(pkt, ipLayer, tcp, devices)
 	}
@@ -451,6 +455,9 @@ func (h *TCPHandler) routeToHandlerV6(
 		if hasPayload {
 			h.stack.httpHandler.HandleRequestV6(pkt, packet, ipv6, tcp, devices)
 		}
+	case layers.TCPPortEtherCATAMS:
+		// No EtherCAT master is simulated: reset like any other closed port.
+		fallthrough
 	default:
 		if isSYNOnly {
 			h.sendRSTV6(pkt, ipv6, tcp, devices)
