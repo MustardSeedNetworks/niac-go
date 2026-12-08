@@ -12,8 +12,8 @@ import (
 	"time"
 
 	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
-	"github.com/MustardSeedNetworks/foundation/pkg/buildinfo"
 	"github.com/MustardSeedNetworks/foundation/pkg/apierr/classify"
+	"github.com/MustardSeedNetworks/foundation/pkg/buildinfo"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/capture"
 	"github.com/MustardSeedNetworks/niac-go/internal/config"
