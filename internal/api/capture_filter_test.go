@@ -103,8 +103,8 @@ func assertRejectedFilterHasLibpcapReason(t *testing.T, server *Server, filter s
 		t.Fatalf("decode error response: %v", err)
 	}
 
-	if resp.Message != "Invalid BPF filter expression" {
-		t.Fatalf("expected generic message preserved, got %q", resp.Message)
+	if resp.Code != apierr.InvalidInput || resp.Field != "filter" || resp.Hint == "" {
+		t.Fatalf("expected invalid_input on the filter field with a hint, got %+v", resp)
 	}
 
 	if len(resp.Details) != 1 {
@@ -116,7 +116,7 @@ func assertRejectedFilterHasLibpcapReason(t *testing.T, server *Server, filter s
 		t.Fatalf("expected detail field %q, got %q", "filter", detail.Field)
 	}
 
-	if detail.Reason == "" || detail.Reason == "Invalid BPF filter expression" {
+	if detail.Reason == "" || detail.Reason == resp.Message {
 		t.Fatalf("expected real libpcap compile error, got %q", detail.Reason)
 	}
 }

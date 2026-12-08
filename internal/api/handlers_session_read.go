@@ -8,6 +8,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
+
 	"github.com/MustardSeedNetworks/niac-go/internal/protocols"
 )
 
@@ -102,8 +104,9 @@ func (s *Server) handleSessionNotifications(w http.ResponseWriter, r *http.Reque
 	}
 	device := r.URL.Query().Get("device")
 	if device != "" && findDeviceByName(session.config(), device) == nil {
-		writeError(w, r, http.StatusNotFound, "device_not_found",
-			fmt.Sprintf("Device not found: %s", device), nil)
+		writeAPIError(w, r, apierr.New(apierr.NotFound,
+			fmt.Sprintf("Device %s does not exist in scenario %s.", device, session.id),
+			"Check the spelling against GET /api/v1/sessions/"+session.id+"/devices.").WithField("device"))
 		return
 	}
 	notifications := session.stack().GetReceivedNotifications(device)
@@ -157,8 +160,9 @@ func (s *Server) handleSessionStats(w http.ResponseWriter, r *http.Request, sess
 	}
 	payload, ok := s.sessionStatsPayload(session)
 	if !ok {
-		writeError(w, r, http.StatusServiceUnavailable, "simulation_not_running",
-			"This session is not serving traffic", nil)
+		writeAPIError(w, r, apierr.New(apierr.Precondition,
+			"Scenario "+session.id+" is not serving traffic, so it has no statistics yet.",
+			"Start it with `niac simulation start -i <interface> --scenario <name>`, then retry."))
 		return
 	}
 	s.writeJSON(w, payload)

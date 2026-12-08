@@ -12,6 +12,8 @@ import (
 	"github.com/gopacket/gopacket"
 	"github.com/gopacket/gopacket/layers"
 
+	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
+
 	"github.com/MustardSeedNetworks/niac-go/internal/config"
 	"github.com/MustardSeedNetworks/niac-go/internal/devicestate"
 	"github.com/MustardSeedNetworks/niac-go/internal/fabric"
@@ -194,8 +196,9 @@ func TestSessionNotificationsRejectsAnUnknownDevice(t *testing.T) {
 	if recorder.Code != http.StatusNotFound {
 		t.Fatalf("status = %d, want 404", recorder.Code)
 	}
-	if body := recorder.Body.String(); !strings.Contains(body, "device_not_found") {
-		t.Errorf("body = %q, want device_not_found", body)
+	body := decodeAPIError(t, recorder)
+	if body.Code != apierr.NotFound || body.Field != "device" || !strings.Contains(body.Message, "MED-NMS99") {
+		t.Errorf("body = %+v, want not_found on the device field naming MED-NMS99", body)
 	}
 }
 

@@ -34,12 +34,11 @@ type AttachmentPin struct {
 func (s *Server) handleSessionPins(w http.ResponseWriter, r *http.Request, session sessionRuntime) {
 	if r.Method != http.MethodPost {
 		w.Header().Set("Allow", http.MethodPost)
-		writeError(w, r, http.StatusMethodNotAllowed, "method_not_allowed", "Method not allowed", nil)
+		methodNotAllowed(w, r)
 		return
 	}
 	if s.daemon == nil {
-		writeError(w, r, http.StatusNotImplemented, "daemon_required",
-			"Daemon mode is required", nil)
+		writeAPIError(w, r, errDaemonRequired)
 		return
 	}
 	var req AttachmentPin
@@ -48,8 +47,8 @@ func (s *Server) handleSessionPins(w http.ResponseWriter, r *http.Request, sessi
 	}
 	mac, err := net.ParseMAC(req.MAC)
 	if err != nil || len(mac) != 6 {
-		writeError(w, r, http.StatusBadRequest, "validation_failed", "Validation failed",
-			[]apierr.Detail{{Field: "mac", Reason: "must be a 48-bit MAC address"}})
+		writeAPIError(w, r, apierr.Invalid("mac", "The client MAC address is not a 48-bit address.",
+			"Send the MAC as six hex pairs, for example 00:c0:17:aa:bb:cc."))
 		return
 	}
 	pin := AttachmentPin{
@@ -58,24 +57,29 @@ func (s *Server) handleSessionPins(w http.ResponseWriter, r *http.Request, sessi
 		Interface: strings.TrimSpace(req.Interface),
 	}
 	if pin.Device == "" || pin.Interface == "" {
-		writeError(w, r, http.StatusBadRequest, "validation_failed", "Validation failed",
-			[]apierr.Detail{{Field: "port", Reason: "device and interface are required"}})
+		writeAPIError(w, r, apierr.Invalid("port", "A re-pin needs the device and the interface to move the client to.",
+			"Name the switch and its port, for example device MED-ACC-SW01 and interface Gi1/0/20."))
 		return
 	}
 	if err = s.daemon.PinAttachmentClient(session.id, pin); err != nil {
 		if errors.Is(err, ErrAttachmentPoolRequired) {
-			writeError(w, r, http.StatusConflict, "attachment_pool_required",
-				"This scenario's attachment is not a port pool", nil)
+			writeAPIError(w, r, apierr.Wrap(err, apierr.Conflict,
+				"Scenario "+session.id+" does not attach through a port pool, so there is no port to pin "+
+					pin.MAC+" to.",
+				"Pin clients only on a scenario whose attachment is a port pool."))
 			return
 		}
 		if errors.Is(err, ErrAttachmentPortOccupied) {
-			writeError(w, r, http.StatusConflict, "attachment_port_occupied",
-				"Another client is plugged into that port", nil)
+			writeAPIError(w, r, apierr.Wrap(err, apierr.Conflict,
+				"Another client is already plugged into "+pin.Interface+" on "+pin.Device+", so "+pin.MAC+
+					" cannot move there.",
+				"Pin the client to a free port, or move the client on that port first."))
 			return
 		}
 		if errors.Is(err, ErrAttachmentPortShut) {
-			writeError(w, r, http.StatusConflict, "attachment_port_shut",
-				"That port is administratively shut", nil)
+			writeAPIError(w, r, apierr.Wrap(err, apierr.Conflict,
+				pin.Interface+" on "+pin.Device+" is administratively shut, so "+pin.MAC+" would get no link there.",
+				"Bring the port up in the scenario, or pin the client to another port."))
 			return
 		}
 		s.handleSimulationStartError(w, r, err)

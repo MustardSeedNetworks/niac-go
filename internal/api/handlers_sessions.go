@@ -53,7 +53,7 @@ type sessionSummary struct {
 func (s *Server) handleSessions(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
 		w.Header().Set("Allow", http.MethodGet)
-		writeError(w, r, http.StatusMethodNotAllowed, "method_not_allowed", "Method not allowed", nil)
+		methodNotAllowed(w, r)
 		return
 	}
 	ids := s.sessionIDs()
@@ -89,12 +89,12 @@ func (s *Server) dispatchSessionSubpath(w http.ResponseWriter, r *http.Request) 
 	rest := strings.TrimPrefix(r.URL.Path, "/api/v1/sessions/")
 	sessionID, resource, found := strings.Cut(rest, "/")
 	if sessionID == "" {
-		writeError(w, r, http.StatusNotFound, "not_found", "A session ID is required", nil)
+		writeAPIError(w, r, apierr.New(apierr.NotFound, "The request names no scenario ID.",
+			"List the running scenarios with `niac status`, then address one as /api/v1/sessions/<id>/."))
 		return
 	}
 	if !ValidSessionID(sessionID) {
-		writeError(w, r, http.StatusBadRequest, "validation_failed",
-			"Invalid session ID", []apierr.Detail{{Field: "sessionId", Reason: "invalid session ID"}})
+		writeAPIError(w, r, apierr.Invalid("sessionId", "The scenario ID is not valid.", sessionIDHint))
 		return
 	}
 	if !found || resource == "" {
@@ -108,8 +108,8 @@ func (s *Server) dispatchSessionSubpath(w http.ResponseWriter, r *http.Request) 
 			s.stopSessionByID(w, r, sessionID)
 			return
 		}
-		writeError(w, r, http.StatusNotFound, "not_found",
-			"A session resource is required", nil)
+		writeAPIError(w, r, apierr.New(apierr.NotFound, "The request names no resource of scenario "+sessionID+".",
+			"Name one, such as topology, devices, clients or capture/export."))
 		return
 	}
 
@@ -121,8 +121,10 @@ func (s *Server) dispatchSessionSubpath(w http.ResponseWriter, r *http.Request) 
 
 	handler, ok := s.sessionResourceHandler(resource)
 	if !ok {
-		writeError(w, r, http.StatusNotFound, "not_found",
-			fmt.Sprintf("Unknown session resource: %s", resource), nil)
+		writeAPIError(w, r, apierr.New(apierr.NotFound,
+			fmt.Sprintf("Scenarios have no resource named %q.", resource),
+			"Use one of topology, devices, interfaces, segments, neighbors, clients, notifications, pins, "+
+				"stats, runtime, capture/export or checkpoints."))
 		return
 	}
 	handler(w, r, session)
@@ -160,12 +162,13 @@ func (s *Server) writeSessionLookupError(
 	w http.ResponseWriter, r *http.Request, sessionID string, err error,
 ) {
 	if errors.Is(err, ErrSessionNotFound) {
-		writeError(w, r, http.StatusNotFound, "session_not_found",
-			fmt.Sprintf("No running session named %q", sessionID), nil)
+		writeAPIError(w, r, apierr.Wrap(err, apierr.NotFound,
+			fmt.Sprintf("No running scenario is named %q.", sessionID),
+			"List the running scenarios with `niac status`, or start one with "+
+				"`niac simulation start -i <interface> --scenario <name>`."))
 		return
 	}
-	writeError(w, r, http.StatusInternalServerError, "session_lookup_failed",
-		"Could not resolve the session", nil)
+	writeAPIError(w, r, internalFault(err, "Scenario "+sessionID+" could not be looked up."))
 }
 
 func requireGet(w http.ResponseWriter, r *http.Request) bool {
@@ -173,6 +176,6 @@ func requireGet(w http.ResponseWriter, r *http.Request) bool {
 		return true
 	}
 	w.Header().Set("Allow", http.MethodGet)
-	writeError(w, r, http.StatusMethodNotAllowed, "method_not_allowed", "Method not allowed", nil)
+	methodNotAllowed(w, r)
 	return false
 }
