@@ -475,7 +475,7 @@ type Server struct {
 	// workers supervises the long-lived background loops (startWorkers).
 	workers        *supervise.Group
 	library        *library.Library
-	tlsFingerprint tlsFingerprintCache
+	tlsFingerprint httpserver.FingerprintCache
 	// tokens is the active bearer-token store. Seeded from
 	// ServerConfig.TokenFile (preferred) or ServerConfig.Token at
 	// construction time, then rotated by Server.ReloadTokensFromFile or

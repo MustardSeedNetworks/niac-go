@@ -11,6 +11,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/MustardSeedNetworks/foundation/pkg/buildinfo"
+
 	"github.com/MustardSeedNetworks/niac-go/internal/capture"
 	"github.com/MustardSeedNetworks/niac-go/internal/config"
 	"github.com/MustardSeedNetworks/niac-go/internal/protocols"
@@ -477,28 +479,30 @@ func (s *Server) handleVersion(w http.ResponseWriter, _ *http.Request) {
 	s.writeJSON(w, map[string]string{"version": s.cfg.Version})
 }
 
-// handleBuildVersion returns full build information for deployment verification.
-// This endpoint is intentionally public (no auth) to allow health checks and
-// deployment validation scripts to verify the running version.
-func (s *Server) handleBuildVersion(w http.ResponseWriter, _ *http.Request) {
+// buildVersionHandler serves GET /__version for deployment verification:
+// the contract keys plus the full commit, release train, toolchain, platform
+// and the active certificate's fingerprint.
+func (s *Server) buildVersionHandler() http.Handler {
 	const shortCommitLen = 7
-	commit := s.cfg.Commit
-	commitShort := commit
-	if len(commit) > shortCommitLen {
-		commitShort = commit[:shortCommitLen]
-	}
-
-	s.writeJSON(w, map[string]any{
-		"version":        s.cfg.Version,
-		"commit":         commitShort,
-		"commitFull":     commit,
-		"buildTime":      s.cfg.BuildTime,
-		"releaseTrain":   s.cfg.ReleaseTrain,
-		"uiBuildHash":    s.cfg.UIBuildHash,
-		"goVersion":      runtime.Version(),
-		"platform":       runtime.GOOS + "/" + runtime.GOARCH,
-		"tlsFingerprint": s.tlsFingerprintForResponse(),
-	})
+	return buildinfo.Handler(
+		func() buildinfo.Info {
+			return buildinfo.Info{
+				Version:     s.cfg.Version,
+				Commit:      s.cfg.Commit[:min(len(s.cfg.Commit), shortCommitLen)],
+				BuildTime:   s.cfg.BuildTime,
+				UIBuildHash: s.cfg.UIBuildHash,
+			}.Resolve()
+		},
+		func() map[string]string {
+			return map[string]string{
+				"commitFull":     s.cfg.Commit,
+				"releaseTrain":   s.cfg.ReleaseTrain,
+				"goVersion":      runtime.Version(),
+				"platform":       runtime.GOOS + "/" + runtime.GOARCH,
+				"tlsFingerprint": s.tlsFingerprintForResponse(),
+			}
+		},
+	)
 }
 
 func (s *Server) handleNeighbors(w http.ResponseWriter, _ *http.Request) {
