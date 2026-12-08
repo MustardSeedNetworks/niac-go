@@ -5,6 +5,23 @@ All notable changes to NIAC will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.135.0](https://github.com/MustardSeedNetworks/niac-go/compare/v0.134.21...v0.135.0) (2026-12-08)
+
+
+### Features
+
+* **ui:** show every failed action inline with ActionError ([#3282](https://github.com/MustardSeedNetworks/niac-go/issues/3282)) ([7a2fc31](https://github.com/MustardSeedNetworks/niac-go/commit/7a2fc3194532a0b6d8368eb564f74d38f036554c))
+
+
+### Code Refactoring
+
+* **auth:** emit scope denials through foundation authlog ([#3283](https://github.com/MustardSeedNetworks/niac-go/issues/3283)) ([89ce160](https://github.com/MustardSeedNetworks/niac-go/commit/89ce16028b0ba033ec9196001d115acac5b41d52)), closes [#3250](https://github.com/MustardSeedNetworks/niac-go/issues/3250)
+
+
+### Tests
+
+* **scenario:** pin per-device protocol config in the pack parity table ([#3285](https://github.com/MustardSeedNetworks/niac-go/issues/3285)) ([103a242](https://github.com/MustardSeedNetworks/niac-go/commit/103a242d2a30cfc7aee70fbb12e62909314b3cc7)), closes [#3284](https://github.com/MustardSeedNetworks/niac-go/issues/3284)
+
 ## [0.134.21](https://github.com/MustardSeedNetworks/niac-go/compare/v0.134.20...v0.134.21) (2026-12-08)
 
 
