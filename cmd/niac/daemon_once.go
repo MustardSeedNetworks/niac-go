@@ -124,7 +124,7 @@ func runDaemonOnce(options *daemonOptions, info versionInfo, args []string) erro
 	// daemon would refuse is refused here too -- which the legacy path could
 	// not say.
 	if startErr := d.StartSimulation(request); startErr != nil {
-		return withExitCode(onceExitConfig, startErr)
+		return withExitCode(onceExitConfig, errors.New(daemon.RefusalText(startErr)))
 	}
 
 	stoppedBy := waitForOnce(options.onceDuration)

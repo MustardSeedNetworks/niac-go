@@ -174,7 +174,7 @@ func (d *Daemon) recoverActiveSimulation() {
 			failed = append(failed, api.FailedRecoverySession{
 				SessionID: session.Request.SessionID,
 				Interface: session.Request.Interface,
-				Reason:    recoveryReason(startErr),
+				Reason:    RefusalText(startErr),
 			})
 		}
 	}
@@ -430,10 +430,10 @@ func readRecoveryState(path string) (activeSimulationState, error) {
 	return state, nil
 }
 
-// recoveryReason is what the recovery card says about a session that did not
-// come back. A refusal's text alone omits its next step, and the card is where
-// the operator learns it: the command that approves a binding, say.
-func recoveryReason(err error) string {
+// RefusalText is what a refused start says where no API response carries its
+// hint: the recovery card, a `daemon --once` run. A refusal's error text alone
+// omits the next step, such as the command that approves a binding.
+func RefusalText(err error) string {
 	if refusal, ok := errors.AsType[*api.OperatorError](err); ok && refusal.Hint != "" {
 		return refusal.Message + " " + refusal.Hint
 	}

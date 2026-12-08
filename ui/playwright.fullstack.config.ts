@@ -13,6 +13,9 @@ const port = process.env.E2E_FULLSTACK_PORT ?? '18080';
 const host = '127.0.0.1';
 const baseURL = process.env.E2E_BASE_URL ?? `https://${host}:${port}`;
 const tokens = tokenFileShell('fullstack_root');
+// The interface gui-daemon.spec.ts starts on. Every start needs an approved
+// binding, so the daemon below approves this one.
+const simulationInterface = process.env.E2E_SIM_INTERFACE ?? 'e2e-dry-run0';
 
 export default defineConfig({
   testDir: './e2e/fullstack',
@@ -57,7 +60,8 @@ export default defineConfig({
           tokens.setup +
           'NIAC_LIBRARY_ROOT="$fullstack_root/library" NIAC_CONFIGS_DIR="$fullstack_root/configs" ' +
           "CGO_LDFLAGS_ALLOW='-Wl,-no_warn_duplicate_libraries' CGO_LDFLAGS='-Wl,-no_warn_duplicate_libraries' " +
-          `NIAC_E2E_DRY_RUN_SIMULATION=1 go run ./cmd/niac daemon --listen ${host}:${port} --storage disabled` +
+          `NIAC_E2E_DRY_RUN_SIMULATION=1 go run ./cmd/niac daemon --listen ${host}:${port} --storage disabled ` +
+          `--attachment-policy ${simulationInterface}=direct` +
           tokens.flag,
         url: `${baseURL}/__version`,
         reuseExistingServer: !process.env.CI,
