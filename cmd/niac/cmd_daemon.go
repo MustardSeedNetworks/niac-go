@@ -59,7 +59,7 @@ engine, allowing you to:
   - Start/stop simulations from the web UI
   - Change network interfaces without restarting
   - Switch between different configuration files
-  - Replace the active simulation without restarting the daemon
+  - Stop one scenario and start another without restarting the daemon
   - Run several scenarios at once, one per physical VLAN, on a trunk attachment
 
 The daemon serves HTTPS on 127.0.0.1:8445 by default. Every request needs
@@ -72,7 +72,9 @@ Local CLI commands read the credential the daemon publishes in
 
 Physical attachments a simulation may bind come from --attachment-policy flags
 and from the root-owned policy file 'niac attachment-policy' manages; the
-daemon merges both at start and refuses to start if they contradict. A policy
+daemon merges both at start and refuses to start if they contradict. Every
+scenario, flat or routed, starts only on an approved interface, loopback
+included, and a --once run is no exception. A policy
 file that anyone but root could have written is ignored with an error in the
 log.`
 
@@ -148,7 +150,7 @@ func addDaemonCommand(root *cobra.Command, info versionInfo) {
 			"Hostname allowed as alert webhook destination (repeatable; if any are set, all webhook URLs must match exactly). When unset, the existing private-IP/blocked-hostname filter is used.")
 	daemonCmd.Flags().
 		StringArrayVar(&options.attachmentPolicies, "attachment-policy", nil,
-			"Operator-approved routed attachment (repeatable): "+attachpolicy.Syntax+
+			"Operator-approved physical attachment (repeatable): "+attachpolicy.Syntax+
 				". Merged with the policy file (see 'niac attachment-policy').")
 
 	daemonCmd.Flags().

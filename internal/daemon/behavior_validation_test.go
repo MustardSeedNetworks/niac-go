@@ -45,7 +45,6 @@ func TestUnavailableActionRejectedBeforeCapture(t *testing.T) {
 		cfg,
 		nil,
 		false,
-		false,
 		nil,
 	); !errors.Is(
 		err,

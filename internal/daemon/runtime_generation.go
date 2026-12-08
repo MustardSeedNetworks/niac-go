@@ -28,8 +28,8 @@ func validRuntimeGeneration(generation string) bool {
 	return true
 }
 
-// The manifest is the commit point: a replacement's snapshot must exist first,
-// without replacing the previous generation's recoverable state.
+// The manifest is the commit point: a session's snapshot must exist before the
+// manifest names it.
 func (d *Daemon) commitSimulationGeneration(sim *Simulation, recovering bool) error {
 	if recovering || d.cfg.RecoveryPath == "" {
 		return nil

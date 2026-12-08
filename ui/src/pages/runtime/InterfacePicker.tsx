@@ -29,8 +29,8 @@ export function bindingLabel(policy: AttachmentPolicy): string {
  * The interface choice for a start, saying for each interface whether the
  * attachment policy approves it and whether it can carry traffic now, and for
  * the chosen one what to do about it. The daemon lists approved interfaces
- * first. Nothing is disabled: a flat scenario starts on an unapproved
- * interface, and a start on any other names its own reason beside Start.
+ * first. Nothing is disabled: a start on an unapproved interface is refused
+ * with its own reason beside Start, which names the command that approves it.
  */
 export function InterfacePicker({ interfaces, loading, value, onChange }: InterfacePickerProps) {
   const { t } = useTranslation('pages');

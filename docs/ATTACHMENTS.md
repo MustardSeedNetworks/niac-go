@@ -125,10 +125,13 @@ moved client was the first one placed.
 A policy is the operator's decision about which NIC a client may drive, so it
 has two sources, both outside the API: a root-owned policy file and
 `--attachment-policy` flags. There is no settings route that writes either, so
-an API client cannot grant itself an interface. A start on an interface with no
-matching policy fails preflight with `attachment_policy_denied`, and the
-message names the interface and the command that approves it, for example
-`niac attachment-policy add en16=direct`.
+an API client cannot grant itself an interface. Every scenario needs an approved
+binding, a flat one included, and loopback is no exception. A start on an
+interface with no matching policy fails preflight and start with
+`attachment_policy_denied`, and the message names the interface and the
+command that approves it, for example `niac attachment-policy add en16=direct`.
+A saved session whose interface is no longer approved fails recovery with the
+same reason.
 
 Approve an interface with the CLI, then restart the daemon:
 

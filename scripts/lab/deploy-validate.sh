@@ -226,6 +226,27 @@ release_probes() {
 	for iface in ${PROBE_INTERFACES+"${PROBE_INTERFACES[@]}"}; do
 		on_host "sudo ip link delete '$iface'" >/dev/null 2>&1 || true
 	done
+	for iface in ${APPROVED_PROBES+"${APPROVED_PROBES[@]}"}; do
+		on_host "sudo niac attachment-policy remove '$iface=direct'" >/dev/null 2>&1 || true
+	done
+}
+
+# Every start needs an approved binding, so the probes are approved the way an
+# operator approves a NIC: the policy file, then a restart so the daemon reads
+# it. A requested restart leaves NRestarts, the crash-loop evidence, alone. The
+# file outlives the upgrade, as an operator's approvals do.
+APPROVED_PROBES=()
+
+approve_probes() {
+	local iface
+	for iface in "$@"; do
+		on_host "sudo niac attachment-policy add '$iface=direct'" >/dev/null ||
+			die "could not approve $iface in the attachment policy on $HOST"
+		APPROVED_PROBES+=("$iface")
+	done
+	on_host 'sudo systemctl restart niac.service' ||
+		die "restarting niac.service to read the attachment policy failed"
+	wait_healthy
 }
 
 # A dummy link is a real interface to libpcap, attached to nothing. Starting a
@@ -262,7 +283,7 @@ print(entries[0]["name"])
 # scenario an operator can name is not shippable.
 start_simulation() {
 	local iface="$1" session="$2" scenario="$3" out
-	if out="$(on_host_api "niac simulation start -i '$iface' --config '$scenario.yaml' --session '$session' --insecure" 2>&1)"; then
+	if out="$(on_host_api "niac simulation start -i '$iface' --attachment-mode direct --config '$scenario.yaml' --session '$session' --insecure" 2>&1)"; then
 		PROBE_SESSIONS+=("$session")
 		return 0
 	fi
@@ -371,6 +392,7 @@ pass "/__version reports $(strip_v "$INSTALLED_FIRST") with a non-empty uiBuildH
 # recovery state, and that state is what the upgrade has to carry forward.
 step "Start a simulation on $INSTALLED_FIRST, so the upgrade runs against recovery state"
 SCENARIO="$(library_scenario)"
+approve_probes niac-dv-pre niac-dv-post
 probe_interface niac-dv-pre
 CARRIES_STATE=yes
 start_simulation niac-dv-pre deploy-validate-pre "$SCENARIO" || case $? in

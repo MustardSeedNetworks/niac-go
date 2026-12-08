@@ -324,6 +324,11 @@ curl -sk https://127.0.0.1:8445/__version
   binary, which need both capabilities granted. Without them every `niac`
   command in the container fails with `Operation not permitted`, and
   `--security-opt no-new-privileges` has the same effect.
+- **Approved interfaces.** Every scenario starts only on an interface the
+  attachment policy approves. The container runs as an unprivileged user and
+  has no root-owned policy file, so approve its interfaces on the run line,
+  after the image: `niac:0.111.0 daemon --attachment-policy eth1=direct`
+  (docs/ATTACHMENTS.md, "Approving an interface").
 - **One volume.** Configs, recovery records, tokens and the self-signed
   certificate all live under `/var/lib/niac`. Keep the volume when you
   replace the container with a newer image and the running simulation is

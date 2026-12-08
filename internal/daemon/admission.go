@@ -30,28 +30,23 @@ func (d *Daemon) deviceBudget() int {
 }
 
 // admitSessionLocked decides whether a session may start given everything
-// already running. sessionID names the session being started; if it is already
-// active its own devices are excluded, because a replacement swaps a session
-// rather than adding one. Caller holds d.mu.
-func (d *Daemon) admitSessionLocked(sessionID string, cfg *config.Config) error {
+// already running. prepareSessionStart has already refused a session ID that is
+// running, so the incoming session is always an addition. Caller holds d.mu.
+func (d *Daemon) admitSessionLocked(cfg *config.Config) error {
 	if cfg == nil || d.sessions == nil {
 		return nil
 	}
 	incoming := cfg.DeviceCount()
 
 	active, devices := 0, 0
-	for id, sim := range d.sessions.sessions {
-		if id == sessionID {
-			// Replaced, not added.
-			continue
-		}
+	for _, sim := range d.sessions.sessions {
 		active++
 		if sim != nil && sim.cfg != nil {
 			devices += sim.cfg.DeviceCount()
 		}
 	}
 
-	if _, replacing := d.sessions.sessions[sessionID]; !replacing && active+1 > maxActiveSessions {
+	if active+1 > maxActiveSessions {
 		return fmt.Errorf("%w: %d sessions already running, limit is %d",
 			api.ErrSimulationSessionCapacity, active, maxActiveSessions)
 	}

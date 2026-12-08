@@ -86,7 +86,7 @@ and network discovery without physical hardware.`,
 		Example: `  # Quick start with scenario
   niac scenario use router router.yaml
   niac validate router.yaml
-  sudo niac daemon --once en0 router.yaml --duration 60s
+  sudo niac daemon --once en0 router.yaml --attachment-policy en0=direct --duration 60s
 
   # Validate configuration
   niac validate config.yaml

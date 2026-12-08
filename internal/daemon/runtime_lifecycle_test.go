@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
-	"sync/atomic"
 	"testing"
 	"testing/synctest"
 
@@ -40,28 +39,6 @@ func TestRuntimeStopJoinsInflightWriter(t *testing.T) {
 		close(release)
 		<-settled
 	})
-}
-
-func TestReplacementCancelsRuntimeWriter(t *testing.T) {
-	t.Setenv(e2eDryRunEnv, "true")
-	t.Setenv("NIAC_CONFIGS_DIR", t.TempDir())
-	d := replacementTestDaemon(t)
-	startReplacementTestSimulation(t, d, "active-router")
-	var canceled atomic.Bool
-	probe := supervise.New(nil)
-	probe.Add("probe", supervise.Fatal, func(ctx context.Context) error {
-		<-ctx.Done()
-		canceled.Store(true)
-		return nil
-	})
-	probe.Start(context.Background())
-	d.simulation.runtimeWriter = probe
-	if err := d.StartSimulation(replacementRequest("replacement-router")); err != nil {
-		t.Fatal(err)
-	}
-	if !canceled.Load() {
-		t.Fatal("replacement left the old runtime writer alive")
-	}
 }
 
 func TestShutdownPersistsFinalProducerMutation(t *testing.T) {

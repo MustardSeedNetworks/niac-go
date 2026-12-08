@@ -259,7 +259,7 @@ Validate the configuration works:
 
 ```bash
 niac validate config.yaml
-sudo niac daemon --once en0 config.yaml
+sudo niac daemon --once en0 config.yaml --attachment-policy en0=direct
 ```
 
 ## Performance

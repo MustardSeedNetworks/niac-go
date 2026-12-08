@@ -362,7 +362,7 @@ each site's first core the root (24576) and its second the standby (28672).
 sudo tcpdump -i en0 ether dst 01:80:c2:00:00:00
 
 # Run with STP debug
-sudo niac daemon --once -d 3 en0 config.yaml
+sudo niac daemon --once -d 3 en0 config.yaml --attachment-policy en0=direct
 ```
 
 #### Best Practices
@@ -1805,7 +1805,7 @@ See: `examples/combinations/wireless-controller.yaml`
 1. **Enable debug flags** for specific protocols:
 
    ```bash
-   sudo niac daemon --once -d 3 en0 config.yaml
+   sudo niac daemon --once -d 3 en0 config.yaml --attachment-policy en0=direct
    ```
 
 2. **Use tcpdump** to monitor protocol traffic:

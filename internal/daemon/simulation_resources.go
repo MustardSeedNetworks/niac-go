@@ -21,19 +21,18 @@ func (d *Daemon) startResourcesForRequest(
 	cfg *config.Config,
 	compiled *fabric.Topology,
 	dryRun bool,
-	replacing bool,
 	restore restoreRuntimeState,
 ) (simulationResources, error) {
 	// Access-mode sessions join an existing shared capture in the native
 	// slot; a competing direct capture would receive the same frames twice.
 	if req.AttachmentMode == fabric.ModeTrunk {
 		return d.startTrunkSimulationResources(
-			req.Interface, req.AccessVLAN, cfg, compiled, dryRun, replacing, restore,
+			req.Interface, req.AccessVLAN, cfg, compiled, dryRun, restore,
 		)
 	}
 	if req.AttachmentMode == fabric.ModeAccess && !dryRun && d.trunks[req.Interface] != nil {
 		return d.startTrunkSimulationResources(
-			req.Interface, nativeVLANKey, cfg, compiled, dryRun, replacing, restore,
+			req.Interface, nativeVLANKey, cfg, compiled, dryRun, restore,
 		)
 	}
 	return d.startSimulation(req.Interface, cfg, compiled, dryRun, d.cfg.DebugLevel, restore)
@@ -69,7 +68,6 @@ func (d *Daemon) startTrunkSimulationResources(
 	cfg *config.Config,
 	topology *fabric.Topology,
 	dryRun bool,
-	replacing bool,
 	restore restoreRuntimeState,
 ) (simulationResources, error) {
 	if dryRun {
@@ -89,7 +87,7 @@ func (d *Daemon) startTrunkSimulationResources(
 		d.trunks[iface] = managed
 	}
 
-	transport, previous, err := acquireTrunkTransport(managed.capture, vlan, replacing)
+	transport, err := managed.capture.register(vlan)
 	if err != nil {
 		return simulationResources{}, err
 	}
@@ -99,11 +97,7 @@ func (d *Daemon) startTrunkSimulationResources(
 		logging.NewDebugConfig(d.cfg.DebugLevel),
 	)
 	releaseTransport := func() {
-		if previous != nil {
-			managed.capture.restore(vlan, transport, previous)
-		} else {
-			managed.capture.unregister(vlan, transport)
-		}
+		managed.capture.unregister(vlan, transport)
 		d.closeUnusedTrunk(iface)
 	}
 	stack.ConfigureFabric(topology)
@@ -120,29 +114,8 @@ func (d *Daemon) startTrunkSimulationResources(
 		stack:  stack,
 		replay: newReplayController(&trunkReplaySender{transport: transport, vlan: vlan}, stack.GetDebugLevel()),
 		cancel: cancel,
-		close: func() {
-			managed.capture.unregister(vlan, transport)
-			d.closeUnusedTrunk(iface)
-		},
-		rollback: func() {
-			if previous != nil {
-				managed.capture.restore(vlan, transport, previous)
-			}
-		},
+		close:  releaseTransport,
 	}, nil
-}
-
-func acquireTrunkTransport(
-	capture *trunkCapture,
-	vlan uint16,
-	replacing bool,
-) (*trunkSessionTransport, *trunkSessionTransport, error) {
-	if replacing {
-		replacement, previous := capture.replace(vlan)
-		return replacement, previous, nil
-	}
-	transport, err := capture.register(vlan)
-	return transport, nil, err
 }
 
 func (d *Daemon) closeUnusedTrunk(iface string) {
@@ -178,11 +151,4 @@ func (resources simulationResources) stop() {
 	if resources.engine != nil {
 		resources.engine.Close()
 	}
-}
-
-func (resources simulationResources) abort() {
-	if resources.rollback != nil {
-		resources.rollback()
-	}
-	resources.stop()
 }

@@ -246,22 +246,6 @@ func TestTrunkCaptureRejectsDuplicateRegistration(t *testing.T) {
 	}
 }
 
-func TestTrunkCaptureAtomicallyReplacesOneVLANTransport(t *testing.T) {
-	capture := newTrunkCapture(&fakeTrunkPhysical{})
-	previous, err := capture.register(200)
-	if err != nil {
-		t.Fatal(err)
-	}
-	replacement, displaced := capture.replace(200)
-	if displaced != previous || capture.sessions[200] != replacement {
-		t.Fatalf("replacement = %p, displaced = %p", replacement, displaced)
-	}
-	capture.unregister(200, previous)
-	if capture.sessions[200] != replacement {
-		t.Fatal("closing the displaced transport removed the replacement")
-	}
-}
-
 func taggedTestFrame(vlan uint16) []byte {
 	frame := make([]byte, ethernetHeaderLength+4)
 	binary.BigEndian.PutUint16(frame[12:14], dot1QEtherType)

@@ -62,7 +62,7 @@ interface Status {
   recovery?: { state: string; failed?: { sessionId: string }[] };
 }
 
-test('starts a library network on loopback beside a failed saved session, then forgets the session', async ({
+test('starts a library network beside a failed saved session, then forgets the session', async ({
   page,
   request,
 }) => {
@@ -79,15 +79,8 @@ test('starts a library network on loopback beside a failed saved session, then f
       await expect(card).toBeVisible();
       await expect(page.getByTestId(`saved-session-${STALE_SESSION}`)).toContainText('en16');
 
-      const iface = page.getByTestId('runtime-interface');
-      const loopback = await iface
-        .locator('option')
-        .evaluateAll(
-          (options) =>
-            (options as HTMLOptionElement[]).find((option) => /^lo0?$/.test(option.value))?.value,
-        );
-      expect(loopback, 'the host has no loopback interface to start on').toBeDefined();
-      await iface.selectOption(loopback ?? '');
+      // The interface the daemon's policy approves: every start needs one.
+      await page.getByTestId('runtime-interface').selectOption('e2e-dry-run0');
 
       await page.getByTestId('config-picker-search').fill('pack-net');
       await page.getByRole('button', { name: 'Select', exact: true }).first().click();
@@ -140,5 +133,56 @@ test('forgetting a session that did not fail recovery is refused', async ({ requ
     },
     undefined,
     seedStaleSession,
+  );
+});
+
+// A saved flat session whose interface the operator no longer approves is not
+// restored behind their back: recovery fails, and the card says how to approve it.
+test('a saved session on an interface that is no longer approved fails recovery with the fix', async ({
+  page,
+  request,
+}) => {
+  await withIsolatedDaemon(
+    request,
+    async (baseURL) => {
+      const status = (await (await request.get(`${baseURL}/api/v1/simulation`)).json()) as Status;
+      expect(status.running).toBe(false);
+      expect(status.recovery?.failed?.map((s) => s.sessionId)).toEqual(['lab']);
+
+      await page.goto(`${baseURL}/runtime`);
+      const row = page.getByTestId('saved-session-lab');
+      await expect(row).toContainText('interface "e2e-unapproved0" is not approved');
+      await expect(row).toContainText('niac attachment-policy add e2e-unapproved0=direct');
+    },
+    undefined,
+    async (root) => {
+      const configs = resolve(root, 'configs');
+      await mkdir(configs, { recursive: true });
+      await writeFile(
+        resolve(configs, 'flat.yaml'),
+        'devices:\n  - name: flat-router\n    type: router\n    mac: "02:00:00:00:00:01"\n    ips: [192.0.2.10]\n',
+      );
+      const state = resolve(root, 'state');
+      await mkdir(state, { recursive: true, mode: 0o700 });
+      await writeFile(
+        resolve(state, 'active-simulation.json'),
+        JSON.stringify({
+          schemaVersion: 3,
+          savedAt: '2026-12-08T00:00:00Z',
+          sessions: [
+            {
+              request: {
+                sessionId: 'lab',
+                interface: 'e2e-unapproved0',
+                attachmentMode: 'direct',
+                configPath: resolve(configs, 'flat.yaml'),
+              },
+              generation: '00000000000000000000000000000001',
+            },
+          ],
+        }),
+        { mode: 0o600 },
+      );
+    },
   );
 });

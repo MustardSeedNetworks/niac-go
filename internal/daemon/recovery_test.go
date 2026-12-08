@@ -228,7 +228,7 @@ func TestRecoverActiveSimulationRechecksAttachmentPolicy(t *testing.T) {
 		SchemaVersion: activeSimulationSchemaVersion,
 		Sessions: []activeSimulationEntry{{Request: api.SimulationRequest{
 			SessionID:      "default",
-			Interface:      "recovery0",
+			Interface:      "unapproved0",
 			Attachment:     "tester",
 			AttachmentMode: fabric.ModeDirect,
 			ConfigPath:     configPath,
@@ -240,7 +240,7 @@ func TestRecoverActiveSimulationRechecksAttachmentPolicy(t *testing.T) {
 	daemon.recoverActiveSimulation()
 	status := daemon.GetStatus()
 	if status.Running || status.Recovery == nil ||
-		!strings.Contains(status.Recovery.Message, fabric.ErrUnsafeTopology.Error()) {
+		!strings.Contains(status.Recovery.Message, "niac attachment-policy add unapproved0=direct") {
 		t.Fatalf("recovery status = %#v", status)
 	}
 }
@@ -289,6 +289,9 @@ func recoveryTestDaemon(t *testing.T, recoveryPath string) *Daemon {
 	daemon, newErr := NewDaemon(Config{
 		StoragePath:  "disabled",
 		RecoveryPath: recoveryPath,
+		AttachmentPolicies: directPolicies(
+			"recovery0", "recovery1", "recovery-hospital", "recovery-warehouse", "en16",
+		),
 	})
 	if newErr != nil {
 		t.Fatalf("NewDaemon() error = %v", newErr)

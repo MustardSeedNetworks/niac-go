@@ -98,12 +98,15 @@ build_image() {
 		die "building the image for $1 failed"
 }
 
-# Exactly the documented run line, plus the listen address that pins the port.
+# Exactly the documented run line, plus the listen address that pins the port
+# and the approval for the probe interfaces: every start needs one, and a
+# container approves its interfaces on the run line.
 run_container() {
 	docker run -d --name "$CONTAINER" --network host \
 		--cap-add NET_RAW --cap-add NET_ADMIN --restart on-failure \
 		-e "NIAC_LISTEN_ADDR=127.0.0.1:$PORT" \
-		-v "$VOLUME:/var/lib/niac" "niac:$(strip_v "$1")" >/dev/null
+		-v "$VOLUME:/var/lib/niac" "niac:$(strip_v "$1")" \
+		daemon --attachment-policy niac-dk-pre=direct --attachment-policy niac-dk-post=direct >/dev/null
 }
 
 # Authenticated with the local credential the daemon publishes in its volume;
@@ -153,7 +156,7 @@ probe_interface() {
 # Started through the CLI inside the container, which is the operator's path.
 start_simulation() {
 	docker exec -e "NIAC_API_URL=https://127.0.0.1:$PORT" "$CONTAINER" \
-		niac simulation start -i "$1" --config "$SCENARIO.yaml" --session "$2" --insecure >/dev/null ||
+		niac simulation start -i "$1" --attachment-mode direct --config "$SCENARIO.yaml" --session "$2" --insecure >/dev/null ||
 		die "starting $SCENARIO on $1 failed"
 }
 

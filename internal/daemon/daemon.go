@@ -161,12 +161,11 @@ type Simulation struct {
 }
 
 type simulationResources struct {
-	engine   *capture.Engine
-	stack    *protocols.Stack
-	replay   api.ReplayManager
-	cancel   context.CancelFunc
-	close    func()
-	rollback func()
+	engine *capture.Engine
+	stack  *protocols.Stack
+	replay api.ReplayManager
+	cancel context.CancelFunc
+	close  func()
 }
 
 // restoreRuntimeState reinstalls durable runtime state on a freshly configured
@@ -483,10 +482,13 @@ func (d *Daemon) compileSimulationFabric(
 	req api.SimulationRequest,
 ) (compiledSimulationFabric, error) {
 	if !fabric.IsRouted(cfg) {
-		if req.AttachmentMode != fabric.ModeTrunk {
+		// A flat scenario needs an approved binding like any other. Only a
+		// trunk session's stack reads the compiled binding (its wire tag), so a
+		// direct or access flat session runs without a topology, as it always has.
+		report := fabric.CompilePhysicalBinding(d.bindingFromRequest(req))
+		if report.Safe && req.AttachmentMode != fabric.ModeTrunk {
 			return compiledSimulationFabric{}, nil
 		}
-		report := fabric.CompilePhysicalBinding(d.bindingFromRequest(req))
 		return compiledFabricFromReport(report)
 	}
 	report := fabric.Compile(cfg, d.bindingFromRequest(req))
@@ -560,7 +562,7 @@ func (d *Daemon) startGenerationLocked(
 	// Per-config limits are already applied above. This is the daemon-wide
 	// budget: without it the device ceiling would apply once per session and
 	// so bound nothing.
-	if err = d.admitSessionLocked(sessionID, cfg); err != nil {
+	if err = d.admitSessionLocked(cfg); err != nil {
 		return err
 	}
 	compiledFabric, err := d.compileSimulationFabric(cfg, req)
@@ -568,14 +570,11 @@ func (d *Daemon) startGenerationLocked(
 		return err
 	}
 	compiled := compiledFabric.topology
-	active := d.sessions.get(sessionID)
 	var restore restoreRuntimeState
 	if recovering {
 		restore = d.runtimeStateRestorer(sessionID, generation)
 	}
-	resources, err := d.startResourcesForRequest(
-		req, cfg, compiled, dryRun, active != nil, restore,
-	)
+	resources, err := d.startResourcesForRequest(req, cfg, compiled, dryRun, restore)
 	if err != nil {
 		resources.stop()
 		return err
@@ -585,16 +584,16 @@ func (d *Daemon) startGenerationLocked(
 		var finish func(bool)
 		configPath, finish, err = stageInlineSessionConfig(req.ConfigData, sessionID, generation)
 		if err != nil {
-			resources.abort()
+			resources.stop()
 			return fmt.Errorf("persist inline config: %w", err)
 		}
 		defer func() { finish(committed) }()
 	}
 
-	replacement := newSimulation(sessionID, binding, req, configPath, cfg, compiled, resources)
-	replacement.runtimeGeneration = generation
-	if persistErr := d.commitSimulationGeneration(replacement, recovering); persistErr != nil {
-		resources.abort()
+	simulation := newSimulation(sessionID, binding, req, configPath, cfg, compiled, resources)
+	simulation.runtimeGeneration = generation
+	if persistErr := d.commitSimulationGeneration(simulation, recovering); persistErr != nil {
+		resources.stop()
 		d.clearRuntimeState(sessionID, generation)
 		return fmt.Errorf("persist active simulation: %w", persistErr)
 	}
@@ -604,14 +603,8 @@ func (d *Daemon) startGenerationLocked(
 		d.dropRecoveryFailureLocked(sessionID)
 	}
 
-	active = d.publishSimulation(replacement)
-	if active != nil {
-		d.stopSimulation(active)
-		d.clearRuntimeState(active.SessionID, active.runtimeGeneration)
-		d.removeInlineConfig(active.SessionID, active.runtimeGeneration)
-	}
-
-	d.startRuntimeStateWriter(replacement)
+	d.publishSimulation(simulation)
+	d.startRuntimeStateWriter(simulation)
 
 	logging.Successf("✓ Simulation started on %s with %d devices", req.Interface, len(cfg.Devices))
 	d.startConfiguredReplay(resources.replay, cfg, configPath, dryRun)
@@ -629,8 +622,13 @@ func (d *Daemon) prepareSessionStart(req api.SimulationRequest, recovering bool)
 	if sessionID == "" {
 		sessionID = defaultSessionID
 	}
+	// A start never replaces a running session: the operator stops it first,
+	// so nothing running is torn down by a start that names it by mistake.
+	if d.sessions.get(sessionID) != nil {
+		return "", fabric.Binding{}, sessionAlreadyRunning(sessionID)
+	}
 	binding := d.bindingFromRequest(req)
-	if err := d.sessions.validateReplacement(sessionID, binding); err != nil {
+	if err := d.sessions.validateBinding(sessionID, binding); err != nil {
 		return "", fabric.Binding{}, err
 	}
 	if err := hostInterfaceRefusal(req.Interface, e2eDryRunSimulation(), !recovering); err != nil {
@@ -776,14 +774,14 @@ func (d *Daemon) stopSimulationLocked(clearIntent bool) error {
 }
 
 // Publishing a second session must not redirect unscoped readers from the first.
-func (d *Daemon) publishSimulation(sim *Simulation) *Simulation {
-	active := d.sessions.replace(sim.SessionID, sim)
+func (d *Daemon) publishSimulation(sim *Simulation) {
+	d.sessions.add(sim.SessionID, sim)
 	adopt := d.simulation == nil || d.simulation.SessionID == sim.SessionID
 	if adopt {
 		d.simulation = sim
 	}
 	if d.apiServer == nil {
-		return active
+		return
 	}
 	d.apiServer.UpdateSimulationSession(
 		sim.SessionID,
@@ -796,7 +794,6 @@ func (d *Daemon) publishSimulation(sim *Simulation) *Simulation {
 	if adopt {
 		d.apiServer.SelectSimulation(sim.SessionID)
 	}
-	return active
 }
 
 // SelectSimulation makes one running session the target of runtime API surfaces.

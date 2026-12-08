@@ -22,18 +22,6 @@ const basicNetwork = (page: Page) =>
     .getByRole('button', { name: 'Select', exact: true })
     .click();
 
-const routedNetwork = `networks:
-  - name: lab-transit
-    subnet: 10.10.200.0/24
-attachments:
-  - name: tester
-    connect: lab-transit
-devices:
-  - name: CORE-SW01
-    type: switch
-    mac: 02:00:00:00:00:01
-`;
-
 test('Start on an approved interface runs the simulation', async ({ page, request }) => {
   await withIsolatedDaemon(
     request,
@@ -84,7 +72,9 @@ test('an interface the host does not have says so and lists the ones it has', as
   );
 });
 
-test('an interface the attachment policy does not approve gives the exact command', async ({
+// Owner decision 2026-12-08: the policy binds every scenario. A flat one used to
+// start on any interface, loopback included, with no approval at all.
+test('a flat scenario on an interface the attachment policy does not approve gives the exact command', async ({
   page,
   request,
 }) => {
@@ -105,13 +95,7 @@ test('an interface the attachment policy does not approve gives the exact comman
       if (!loopback) throw new Error('no loopback interface listed');
       await expect(page.getByTestId(`interface-${loopback}`)).toContainText('not approved');
 
-      await prepare(page, loopback, async (current) => {
-        await current.getByTestId('config-upload').setInputFiles({
-          name: 'routed.yaml',
-          mimeType: 'application/yaml',
-          buffer: Buffer.from(routedNetwork),
-        });
-      });
+      await prepare(page, loopback, basicNetwork);
 
       await expect(page.getByTestId('preflight-diagnostic').first()).toContainText(
         `interface "${loopback}" is not approved`,
@@ -120,6 +104,55 @@ test('an interface the attachment policy does not approve gives the exact comman
         `niac attachment-policy add ${loopback}=`,
       );
       await expect(page.getByTestId('wizard-preflight-start')).toBeDisabled();
+    },
+    'e2e-dry-run0=direct',
+  );
+});
+
+// Owner decision 2026-12-08: a start never replaces a running scenario. It is
+// refused beside Start, naming the scenario and how to stop it. The page hides
+// Start while it knows a scenario runs, so this is the race it cannot see:
+// another client starts the same scenario after this page last polled.
+test('starting a scenario that is already running says which and how to stop it', async ({
+  page,
+  request,
+}) => {
+  await withIsolatedDaemon(
+    request,
+    async (baseURL) => {
+      const idle: unknown = await (await request.get(`${baseURL}/api/v1/simulation`)).json();
+      await page.route(`${baseURL}/api/v1/simulation`, (route) =>
+        route.request().method() === 'GET' ? route.fulfill({ json: idle }) : route.continue(),
+      );
+      await page.goto(`${baseURL}/runtime`);
+      await prepare(page, 'e2e-dry-run0', basicNetwork);
+      await expect(page.getByTestId('wizard-preflight-start')).toBeEnabled();
+
+      const { token } = (await (await request.get(`${baseURL}/api/v1/csrf-token`)).json()) as {
+        token: string;
+      };
+      const first = await request.post(`${baseURL}/api/v1/simulation`, {
+        headers: { 'X-Csrf-Token': token },
+        data: { interface: 'e2e-dry-run0', scenarioName: 'basic-network' },
+      });
+      expect(first.status(), await first.text()).toBe(201);
+
+      const refused = page.waitForResponse(
+        (response) =>
+          response.url().endsWith('/api/v1/simulation') && response.request().method() === 'POST',
+      );
+      await page.getByTestId('wizard-preflight-start').click();
+      expect((await refused).status()).toBe(409);
+
+      const refusal = page.getByTestId('start-error');
+      await expect(refusal).toContainText('Scenario "default" is already running.');
+      await expect(refusal).toContainText('niac simulation stop default');
+      const status = (await (await request.get(`${baseURL}/api/v1/simulation`)).json()) as {
+        running: boolean;
+        sessionId: string;
+      };
+      expect(status.running).toBe(true);
+      expect(status.sessionId).toBe('default');
     },
     'e2e-dry-run0=direct',
   );

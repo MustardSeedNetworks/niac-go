@@ -9,9 +9,10 @@ import (
 
 	"github.com/MustardSeedNetworks/niac-go/internal/api"
 	"github.com/MustardSeedNetworks/niac-go/internal/devicestate"
+	"github.com/MustardSeedNetworks/niac-go/internal/fabric"
 )
 
-func TestReplacementRecoveryDoesNotRestorePreviousFaults(t *testing.T) {
+func TestRestartRecoveryDoesNotRestorePreviousFaults(t *testing.T) {
 	t.Setenv(e2eDryRunEnv, "true")
 	t.Setenv("NIAC_CONFIGS_DIR", t.TempDir())
 	path := filepath.Join(t.TempDir(), activeSimulationFileName)
@@ -28,6 +29,9 @@ func TestReplacementRecoveryDoesNotRestorePreviousFaults(t *testing.T) {
 	if err := d.writeRuntimeState(defaultSessionID, d.simulation.runtimeGeneration, stack); err != nil {
 		t.Fatal(err)
 	}
+	if err := d.StopSimulation(""); err != nil {
+		t.Fatal(err)
+	}
 	if err := d.StartSimulation(request); err != nil {
 		t.Fatal(err)
 	}
@@ -39,7 +43,7 @@ func TestReplacementRecoveryDoesNotRestorePreviousFaults(t *testing.T) {
 	}
 	states := runtimeTestStack(t, restarted).ExportDeviceStates()
 	if faults := states["runtime-switch"].DeviceFaults; len(faults) != 0 {
-		t.Fatalf("replacement restored previous faults: %+v", faults)
+		t.Fatalf("restart restored previous faults: %+v", faults)
 	}
 }
 
@@ -121,19 +125,22 @@ func TestManifestFailurePreservesActiveInlineConfig(t *testing.T) {
 		t.Fatal(err)
 	}
 	d.cfg.RecoveryPath = t.TempDir()
-	request.ConfigData = strings.ReplaceAll(runtimeStateConfig, "runtime-switch", "replacement-switch")
-	if err = d.StartSimulation(request); err == nil {
-		t.Fatal("replacement succeeded with an invalid manifest path")
+	second := api.SimulationRequest{
+		SessionID: "second", Interface: "recovery1",
+		ConfigData: strings.ReplaceAll(runtimeStateConfig, "runtime-switch", "second-switch"),
+	}
+	if err = d.StartSimulation(second); err == nil {
+		t.Fatal("start succeeded with an invalid manifest path")
 	}
 	after, err := os.ReadFile(active.ConfigPath)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if string(after) != string(before) {
-		t.Fatal("failed replacement overwrote the active recovery configuration")
+		t.Fatal("failed start overwrote the active recovery configuration")
 	}
-	if d.simulation != active {
-		t.Fatal("failed replacement changed active simulation")
+	if d.simulation != active || d.sessions.get("second") != nil {
+		t.Fatal("failed start changed the running sessions")
 	}
 }
 
@@ -152,11 +159,15 @@ func TestInitialSnapshotFailurePreservesManifest(t *testing.T) {
 		t.Fatal(err)
 	}
 	const generation = "00000000000000000000000000000001"
-	if err = os.Mkdir(d.runtimeStateFile(defaultSessionID, generation), 0o700); err != nil {
+	if err = os.Mkdir(d.runtimeStateFile("second", generation), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if err = d.startGeneration(request, generation, false); err == nil {
-		t.Fatal("replacement committed without an initial snapshot")
+	second := api.SimulationRequest{
+		SessionID: "second", Interface: "recovery1", AttachmentMode: fabric.ModeDirect,
+		ConfigData: runtimeStateConfig,
+	}
+	if err = d.startGeneration(second, generation, false); err == nil {
+		t.Fatal("start committed without an initial snapshot")
 	}
 	after, err := os.ReadFile(path)
 	if err != nil {

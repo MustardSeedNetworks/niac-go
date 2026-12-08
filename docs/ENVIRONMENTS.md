@@ -124,7 +124,7 @@ devices:
 
 ```bash
 niac validate examples/environments/datacenter-spine-leaf.yaml
-sudo niac daemon --once en0 examples/environments/datacenter-spine-leaf.yaml
+sudo niac daemon --once en0 examples/environments/datacenter-spine-leaf.yaml --attachment-policy en0=direct
 ```
 
 ## Enterprise Campus (3-Tier)
@@ -369,7 +369,7 @@ niac validate environment.yaml
 2. **Deploy**
 
 ```bash
-sudo niac daemon --once en0 environment.yaml
+sudo niac daemon --once en0 environment.yaml --attachment-policy en0=direct
 ```
 
 3. **Verify Topology**

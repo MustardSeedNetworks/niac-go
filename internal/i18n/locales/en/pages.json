@@ -766,7 +766,7 @@
       "directMode": "Direct cable (untagged)",
       "help": "Startup requires an administrator-approved attachment policy for the selected interface, mode, and physical VLAN.",
       "modeLabel": "Physical connection",
-      "noPolicyNotice": "No operator-approved attachment policy names {{interface}}. A routed scenario cannot start until an operator approves this interface with niac attachment-policy and restarts the daemon.",
+      "noPolicyNotice": "No operator-approved attachment policy names {{interface}}. No scenario can start on it until an operator approves this interface with niac attachment-policy and restarts the daemon.",
       "physicalVlanSummary": "Physical VLAN: {{vlan}}. Virtual VLANs remain isolated inside NIAC.",
       "resolvingBinding": "Reading the approved attachment options…",
       "safe_one": "Topology and binding preflight passed for {{count}} virtual network. Verify host-side isolation before connecting the tester.",
@@ -974,7 +974,7 @@
     "interfaceHint": {
       "down": "{{name}} is down or has no link, so nothing could reach the simulated devices. Bring it up and connect it before starting.",
       "missing": "{{name}} is approved but does not exist on this host. Plug it in or create it, then reload this page.",
-      "notApproved": "No attachment policy approves {{name}}. A flat scenario still starts on it; a routed or trunk scenario needs `sudo niac attachment-policy add {{name}}=direct` and a daemon restart."
+      "notApproved": "No attachment policy approves {{name}}, so no scenario starts on it. Approve it with `sudo niac attachment-policy add {{name}}=direct`, then restart the daemon."
     },
     "interfaceLabel": "Network interface",
     "interfaceLoadingOption": "Loading…",
@@ -986,7 +986,7 @@
       "noLink": "no link",
       "notApproved": "not approved"
     },
-    "interfaceTitle": "Pick the host interface the daemon should bind to. Loopback (lo0/lo) is safest for local testing.",
+    "interfaceTitle": "Pick the host interface the daemon should bind to. Loopback (lo0/lo) is safest for local testing, once the attachment policy approves it.",
     "label": "Simulation",
     "newerRuns": "Newer runs",
     "noCapturedRuns": "No captured runs yet.",

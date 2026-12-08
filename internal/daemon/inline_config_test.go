@@ -104,8 +104,8 @@ func TestStageInlineSessionConfigWritesValidSessions(t *testing.T) {
 const testInlineGeneration = "0123456789abcdef0123456789abcdef"
 
 // TestInlineConfigLifecycleRemovesSupersededFiles pins #2444: every inline
-// start wrote a file and only a failed start removed it, so replacing,
-// stopping or deleting a session left its file behind for good.
+// start wrote a file and only a failed start removed it, so stopping or
+// deleting a session left its file behind for good.
 func TestInlineConfigLifecycleRemovesSupersededFiles(t *testing.T) {
 	t.Setenv(e2eDryRunEnv, "true")
 	configs := t.TempDir()
@@ -117,15 +117,18 @@ func TestInlineConfigLifecycleRemovesSupersededFiles(t *testing.T) {
 		t.Fatal(err)
 	}
 	first := d.simulation.ConfigPath
+	if err := d.StopSimulation(""); err != nil {
+		t.Fatal(err)
+	}
 	if err := d.StartSimulation(request); err != nil {
 		t.Fatal(err)
 	}
 	second := d.simulation.ConfigPath
 	if first == second {
-		t.Fatalf("replacement reused the superseded file %s", first)
+		t.Fatalf("restart reused the superseded file %s", first)
 	}
 	if got := sessionInlineConfigs(t, configs, defaultSessionID); !slices.Equal(got, []string{second}) {
-		t.Fatalf("after replacement inline files = %v, want only the replacement's %s", got, second)
+		t.Fatalf("after restart inline files = %v, want only the restart's %s", got, second)
 	}
 
 	if err := d.StopSimulation(""); err != nil {
@@ -159,9 +162,9 @@ func TestStoppingNamedSessionRemovesOnlyItsInlineConfig(t *testing.T) {
 	}
 }
 
-// A failed replacement removes its own uncommitted file and leaves the active
-// generation's, which recovery still needs.
-func TestFailedReplacementKeepsOnlyActiveInlineConfig(t *testing.T) {
+// A failed start removes its own uncommitted file and leaves the running
+// session's, which recovery still needs.
+func TestFailedStartKeepsOnlyActiveInlineConfig(t *testing.T) {
 	t.Setenv(e2eDryRunEnv, "true")
 	configs := t.TempDir()
 	t.Setenv("NIAC_CONFIGS_DIR", configs)
@@ -173,11 +176,15 @@ func TestFailedReplacementKeepsOnlyActiveInlineConfig(t *testing.T) {
 	active := d.simulation.ConfigPath
 	stopRuntimeStateWriter(d.simulation)
 	d.cfg.RecoveryPath = t.TempDir()
-	if err := d.StartSimulation(request); err == nil {
-		t.Fatal("replacement succeeded with an unwritable recovery path")
+	second := api.SimulationRequest{SessionID: "second", Interface: "recovery1", ConfigData: runtimeStateConfig}
+	if err := d.StartSimulation(second); err == nil {
+		t.Fatal("start succeeded with an unwritable recovery path")
 	}
 	if got := sessionInlineConfigs(t, configs, defaultSessionID); !slices.Equal(got, []string{active}) {
 		t.Fatalf("inline files = %v, want only the active %s", got, active)
+	}
+	if got := sessionInlineConfigs(t, configs, "second"); len(got) != 0 {
+		t.Fatalf("failed start left its inline files %v", got)
 	}
 }
 
@@ -243,9 +250,9 @@ func TestStopKeepsRequestConfigPath(t *testing.T) {
 		if err := d.StartSimulation(request); err != nil {
 			t.Fatal(err)
 		}
-	}
-	if err := d.StopSimulation(""); err != nil {
-		t.Fatal(err)
+		if err := d.StopSimulation(""); err != nil {
+			t.Fatal(err)
+		}
 	}
 	if _, err := os.Stat(authored); err != nil {
 		t.Fatalf("stop removed the request's own config: %v", err)

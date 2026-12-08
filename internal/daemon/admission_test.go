@@ -34,27 +34,12 @@ func TestAdmissionSumsDevicesAcrossSessions(t *testing.T) {
 	// each session carry its own full allowance.
 	d := daemonWithSessions(t, map[string]int{"hospital": testDeviceBudget - 10})
 
-	if err := d.admitSessionLocked("warehouse", configWithDevices(10)); err != nil {
+	if err := d.admitSessionLocked(configWithDevices(10)); err != nil {
 		t.Errorf("start that exactly fills the budget was refused: %v", err)
 	}
-	err := d.admitSessionLocked("warehouse", configWithDevices(11))
+	err := d.admitSessionLocked(configWithDevices(11))
 	if !errors.Is(err, api.ErrSimulationDeviceCapacity) {
 		t.Errorf("error = %v, want ErrSimulationDeviceCapacity for a start that overruns the total", err)
-	}
-}
-
-func TestAdmissionExcludesTheSessionBeingReplaced(t *testing.T) {
-	// Restarting a session swaps it rather than adding one, so its own devices
-	// must not be counted against it.
-	d := daemonWithSessions(t, map[string]int{"hospital": testDeviceBudget})
-
-	if err := d.admitSessionLocked("hospital", configWithDevices(testDeviceBudget)); err != nil {
-		t.Errorf("replacing a session with the same size was refused: %v", err)
-	}
-	if err := d.admitSessionLocked("warehouse", configWithDevices(1)); !errors.Is(
-		err, api.ErrSimulationDeviceCapacity,
-	) {
-		t.Errorf("error = %v, want the budget to be full for a different session", err)
 	}
 }
 
@@ -65,13 +50,9 @@ func TestAdmissionBoundsConcurrentSessionCount(t *testing.T) {
 	}
 	d := daemonWithSessions(t, counts)
 
-	err := d.admitSessionLocked("one-too-many", configWithDevices(1))
+	err := d.admitSessionLocked(configWithDevices(1))
 	if !errors.Is(err, api.ErrSimulationSessionCapacity) {
 		t.Errorf("error = %v, want ErrSimulationSessionCapacity", err)
-	}
-	// Replacing one of the existing sessions is still allowed at the cap.
-	if err = d.admitSessionLocked("a", configWithDevices(1)); err != nil {
-		t.Errorf("replacing an existing session at the cap was refused: %v", err)
 	}
 }
 

@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/api"
+	"github.com/MustardSeedNetworks/niac-go/internal/fabric"
 	"github.com/MustardSeedNetworks/niac-go/internal/library"
 	"github.com/MustardSeedNetworks/niac-go/internal/logging"
 )
@@ -173,7 +174,7 @@ func (d *Daemon) recoverActiveSimulation() {
 			failed = append(failed, api.FailedRecoverySession{
 				SessionID: session.Request.SessionID,
 				Interface: session.Request.Interface,
-				Reason:    startErr.Error(),
+				Reason:    RefusalText(startErr),
 			})
 		}
 	}
@@ -427,4 +428,26 @@ func readRecoveryState(path string) (activeSimulationState, error) {
 		}
 	}
 	return state, nil
+}
+
+// RefusalText is what a refused start says where no API response carries its
+// hint: the recovery card, a `daemon --once` run. A refusal's error text alone
+// omits the next step, such as the command that approves a binding.
+func RefusalText(err error) string {
+	if refusal, ok := errors.AsType[*api.OperatorError](err); ok && refusal.Hint != "" {
+		return refusal.Message + " " + refusal.Hint
+	}
+	topology, ok := errors.AsType[*fabric.UnsafeTopologyError](err)
+	if !ok {
+		return err.Error()
+	}
+	findings := make([]string, 0, len(topology.Diagnostics))
+	for _, diagnostic := range topology.Diagnostics {
+		finding := diagnostic.Message
+		if diagnostic.Hint != "" {
+			finding += ". " + diagnostic.Hint
+		}
+		findings = append(findings, finding)
+	}
+	return strings.Join(findings, "; ")
 }

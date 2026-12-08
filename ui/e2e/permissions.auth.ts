@@ -42,7 +42,7 @@ test('operator can start while a viewer can inspect and export but not stop', as
   await page.getByTestId('sidebar-desktop').getByTestId('nav-item-runtime').click();
   await page.getByTestId('config-picker-search').fill('');
   await page.getByRole('button', { name: 'Select', exact: true }).first().click();
-  await page.getByTestId('runtime-interface').selectOption({ index: 1 });
+  await page.getByTestId('runtime-interface').selectOption('e2e-dry-run0');
   const prepare = page.getByTestId('runtime-prepare');
   await expect(prepare).toBeEnabled();
   await prepare.click();

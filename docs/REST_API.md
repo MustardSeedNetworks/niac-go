@@ -213,14 +213,17 @@ saying what happened, a `hint` with the next step, per-field `details`, and the
 | Status | `error` | When |
 | --- | --- | --- |
 | 422 | `interface_not_found` | The interface does not exist on the host; the hint lists the ones that do. |
-| 422 | `interface_not_approved` | A routed or trunk binding the attachment policy does not approve; the hint is the exact `niac attachment-policy add` command. |
+| 422 | `interface_not_approved` | A binding the attachment policy does not approve, for any scenario, flat or routed; the hint is the exact `niac attachment-policy add` command. |
 | 409 | `interface_down` | The interface is down or has no link. |
 | 409 | `permission_denied` | The OS refused packet capture to the daemon. |
 | 422 | `config_invalid` | The configuration does not load, validate or compile; `details` names each field. |
-| 409 | `session_conflict` | Another running scenario holds the interface or VLAN; the message names it. |
+| 409 | `session_conflict` | Another running scenario holds the interface or VLAN, or a scenario with the same `sessionId` is already running; the message names it and the hint says how to stop it. A start never replaces a running scenario. |
 
-Preflight reports a missing or down interface as a `host_interface_unavailable`
-diagnostic, with the same message and `hint`. `500 simulation_start_failed` is
+A start that names no `attachmentMode` takes it from the interface's one
+approving policy; with none, or with several, it is refused as `config_invalid`
+with an `invalid_attachment_mode` detail. Preflight reports a missing or down
+interface as a `host_interface_unavailable` diagnostic, with the same message
+and `hint`. `500 simulation_start_failed` is
 reserved for faults inside the daemon; its hint names the request ID under which
 `niac.error.log` records the cause, scrubbed of the configuration's secrets.
 
