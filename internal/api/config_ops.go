@@ -134,7 +134,11 @@ func (s *Server) handleConfigImport(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if strings.TrimSpace(req.Content) == "" {
-		writeAPIError(w, r, apierr.Invalid("content", "The file to import is empty.", "Choose a non-empty configuration file."))
+		writeAPIError(
+			w,
+			r,
+			apierr.Invalid("content", "The file to import is empty.", "Choose a non-empty configuration file."),
+		)
 		return
 	}
 

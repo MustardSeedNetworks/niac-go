@@ -24,14 +24,20 @@ func validateAlertConfig(cfg AlertConfig) []apierr.Detail {
 
 	// Validate packet threshold (must be reasonable)
 	if cfg.PacketsThreshold > 0 && cfg.PacketsThreshold > 1000000000 {
-		errs = append(errs, apierr.Detail{Field: "packets_threshold", Reason: "threshold exceeds maximum allowed value of 1 billion"})
+		errs = append(
+			errs,
+			apierr.Detail{Field: "packets_threshold", Reason: "threshold exceeds maximum allowed value of 1 billion"},
+		)
 	}
 
 	// Validate webhook URL if provided
 	// SECURITY FIX #158: Enhanced SSRF protection for webhook URLs
 	if cfg.WebhookURL != "" {
 		if len(cfg.WebhookURL) > maxURLLength {
-			errs = append(errs, apierr.Detail{Field: "webhook_url", Reason: "URL exceeds maximum length of 2048 characters"})
+			errs = append(
+				errs,
+				apierr.Detail{Field: "webhook_url", Reason: "URL exceeds maximum length of 2048 characters"},
+			)
 		}
 		// Basic URL format validation
 		if !strings.HasPrefix(cfg.WebhookURL, "http://") &&
@@ -231,7 +237,10 @@ func validateInterfaceName(iface string) *apierr.Detail {
 
 	for _, c := range iface {
 		if !isValidInterfaceChar(c) {
-			return &apierr.Detail{Field: "interface", Reason: "interface name contains invalid characters (only alphanumeric, dash, underscore, dot allowed)"}
+			return &apierr.Detail{
+				Field:  "interface",
+				Reason: "interface name contains invalid characters (only alphanumeric, dash, underscore, dot allowed)",
+			}
 		}
 	}
 
@@ -251,7 +260,10 @@ func validateConfigPath(path string) []apierr.Detail {
 	}
 
 	if len(path) > maxPathLength {
-		errs = append(errs, apierr.Detail{Field: "config_path", Reason: "path exceeds maximum length of 4096 characters"})
+		errs = append(
+			errs,
+			apierr.Detail{Field: "config_path", Reason: "path exceeds maximum length of 4096 characters"},
+		)
 	}
 
 	return errs
@@ -262,7 +274,13 @@ func validateConfigPath(path string) []apierr.Detail {
 func validateSimulationRequest(req SimulationRequest) []apierr.Detail {
 	var errs []apierr.Detail
 	if req.SessionID != "" && !ValidSessionID(req.SessionID) {
-		errs = append(errs, apierr.Detail{Field: "sessionId", Reason: "session ID must contain 1 to 40 lowercase letters, numbers, or hyphens and must start and end with a letter or number"})
+		errs = append(
+			errs,
+			apierr.Detail{
+				Field:  "sessionId",
+				Reason: "session ID must contain 1 to 40 lowercase letters, numbers, or hyphens and must start and end with a letter or number",
+			},
+		)
 	}
 
 	if err := validateInterfaceName(req.Interface); err != nil {
@@ -323,7 +341,10 @@ func validateReplayRequest(req ReplayRequest) []apierr.Detail {
 		}
 
 		if len(req.File) > maxPathLength {
-			errs = append(errs, apierr.Detail{Field: "file", Reason: "file path exceeds maximum length of 4096 characters"})
+			errs = append(
+				errs,
+				apierr.Detail{Field: "file", Reason: "file path exceeds maximum length of 4096 characters"},
+			)
 		}
 	}
 
@@ -393,20 +414,29 @@ func validateReplayRate(req ReplayRequest) []apierr.Detail {
 		// No rate parameter to validate.
 	case config.RatePPS:
 		if req.Pps <= 0 {
-			errs = append(errs, apierr.Detail{Field: "pps", Reason: `pps must be greater than 0 when rateMode is "pps"`})
+			errs = append(
+				errs,
+				apierr.Detail{Field: "pps", Reason: `pps must be greater than 0 when rateMode is "pps"`},
+			)
 		}
 		if req.Pps > maxReplayPPS {
 			errs = append(errs, apierr.Detail{Field: "pps", Reason: "pps exceeds maximum of 10000000 packets/sec"})
 		}
 	case config.RateMbps:
 		if req.MbpsCap <= 0 {
-			errs = append(errs, apierr.Detail{Field: "mbpsCap", Reason: `mbpsCap must be greater than 0 when rateMode is "mbps"`})
+			errs = append(
+				errs,
+				apierr.Detail{Field: "mbpsCap", Reason: `mbpsCap must be greater than 0 when rateMode is "mbps"`},
+			)
 		}
 		if req.MbpsCap > maxReplayMbps {
 			errs = append(errs, apierr.Detail{Field: "mbpsCap", Reason: "mbpsCap exceeds maximum of 1000000 Mbps"})
 		}
 	default:
-		errs = append(errs, apierr.Detail{Field: "rateMode", Reason: "rateMode must be one of: timing, topspeed, pps, mbps"})
+		errs = append(
+			errs,
+			apierr.Detail{Field: "rateMode", Reason: "rateMode must be one of: timing, topspeed, pps, mbps"},
+		)
 	}
 
 	return errs
@@ -441,7 +471,13 @@ func validateSimulationStartRequest(req SimulationRequest) []apierr.Detail {
 		errs = append(errs, apierr.Detail{Field: "interface", Reason: "interface is required"})
 	}
 	if req.ConfigPath == "" && req.ConfigData == "" && req.ScenarioName == "" {
-		errs = append(errs, apierr.Detail{Field: "config", Reason: "either config_path, config_data, or scenario_name must be provided"})
+		errs = append(
+			errs,
+			apierr.Detail{
+				Field:  "config",
+				Reason: "either config_path, config_data, or scenario_name must be provided",
+			},
+		)
 	}
 	if req.AttachmentMode == fabric.ModeTrunk && req.SessionID == "" {
 		errs = append(

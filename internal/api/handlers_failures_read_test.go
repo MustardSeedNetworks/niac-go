@@ -81,9 +81,16 @@ func TestDeviceRoutesRefuseWithTheNextStep(t *testing.T) {
 			want: failureWant{http.StatusNotFound, apierr.NotFound, "Device ghost does not exist", "Devices page"},
 		},
 		{
-			name: "duplicate hostname", method: http.MethodPost, target: "/api/v1/config/devices",
-			body: `{"hostname":"router1","type":"router","ip":"192.0.2.77"}`,
-			want: failureWant{http.StatusConflict, apierr.Conflict, "Device router1 already exists", "Pick another name."},
+			name:   "duplicate hostname",
+			method: http.MethodPost,
+			target: "/api/v1/config/devices",
+			body:   `{"hostname":"router1","type":"router","ip":"192.0.2.77"}`,
+			want: failureWant{
+				http.StatusConflict,
+				apierr.Conflict,
+				"Device router1 already exists",
+				"Pick another name.",
+			},
 		},
 		{
 			name: "bad hostname", method: http.MethodPost, target: "/api/v1/config/devices",
@@ -141,14 +148,22 @@ func TestDeviceActionRefusalsNameTheDevice(t *testing.T) {
 		err  error
 		want failureWant
 	}{
-		{"unknown action", devicestate.ErrDeviceActionInvalid,
-			failureWant{http.StatusBadRequest, apierr.InvalidInput, "Action reboot is not one", "Error Injection page"}},
-		{"cannot be observed", protocols.ErrDeviceActionUnobservable,
-			failureWant{http.StatusConflict, apierr.Conflict, "Device gw cannot show the effect of reboot", "target"}},
-		{"history full", devicestate.ErrDeviceActionLimit,
-			failureWant{http.StatusTooManyRequests, apierr.RateLimited, "Too many device actions", "Wait a moment"}},
-		{"unknown device", errors.New("device not found"),
-			failureWant{http.StatusNotFound, apierr.NotFound, "Device gw does not exist", "Error Injection page"}},
+		{
+			"unknown action", devicestate.ErrDeviceActionInvalid,
+			failureWant{http.StatusBadRequest, apierr.InvalidInput, "Action reboot is not one", "Error Injection page"},
+		},
+		{
+			"cannot be observed", protocols.ErrDeviceActionUnobservable,
+			failureWant{http.StatusConflict, apierr.Conflict, "Device gw cannot show the effect of reboot", "target"},
+		},
+		{
+			"history full", devicestate.ErrDeviceActionLimit,
+			failureWant{http.StatusTooManyRequests, apierr.RateLimited, "Too many device actions", "Wait a moment"},
+		},
+		{
+			"unknown device", errors.New("device not found"),
+			failureWant{http.StatusNotFound, apierr.NotFound, "Device gw does not exist", "Error Injection page"},
+		},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
@@ -166,24 +181,54 @@ func TestFaultRefusalsSayWhatToChange(t *testing.T) {
 		err  error
 		want failureWant
 	}{
-		{"device missing", protocols.ErrFaultDeviceNotFound,
-			failureWant{http.StatusNotFound, apierr.NotFound, "not a device in the running simulation", "Error Injection page"}},
-		{"address matches two", protocols.ErrFaultDeviceAmbiguous,
-			failureWant{http.StatusConflict, apierr.Conflict, "more than one device", "by name"}},
-		{"no counters", protocols.ErrFaultUnobservable,
-			failureWant{http.StatusBadRequest, apierr.InvalidInput, "no SNMP interface counters", "switch or router"}},
-		{"no PSE port", protocols.ErrFaultNoPSEPort,
-			failureWant{http.StatusBadRequest, apierr.InvalidInput, "synthesized PoE port", "PoE budget"}},
-		{"service absent", fmt.Errorf("device gw: %w", protocols.ErrFaultServiceAbsent),
-			failureWant{http.StatusBadRequest, apierr.InvalidInput, "does not run the service", "Pick a device"}},
-		{"conflict peer absent", protocols.ErrFaultConflictAbsent,
-			failureWant{http.StatusBadRequest, apierr.InvalidInput, "active peer", "same segment"}},
-		{"interface missing", devicestate.ErrInterfaceNotFound,
-			failureWant{http.StatusBadRequest, apierr.InvalidInput, "no interface with that name", "Error Injection page"}},
-		{"unknown type", errInterfaceFaultTypeInvalid,
-			failureWant{http.StatusBadRequest, apierr.InvalidInput, "not one NIAC supports", "Error Injection page"}},
-		{"value out of range", devicestate.ErrFaultValueInvalid,
-			failureWant{http.StatusBadRequest, apierr.InvalidInput, "outside the range", "0 and 100"}},
+		{
+			"device missing",
+			protocols.ErrFaultDeviceNotFound,
+			failureWant{
+				http.StatusNotFound,
+				apierr.NotFound,
+				"not a device in the running simulation",
+				"Error Injection page",
+			},
+		},
+		{
+			"address matches two", protocols.ErrFaultDeviceAmbiguous,
+			failureWant{http.StatusConflict, apierr.Conflict, "more than one device", "by name"},
+		},
+		{
+			"no counters", protocols.ErrFaultUnobservable,
+			failureWant{http.StatusBadRequest, apierr.InvalidInput, "no SNMP interface counters", "switch or router"},
+		},
+		{
+			"no PSE port", protocols.ErrFaultNoPSEPort,
+			failureWant{http.StatusBadRequest, apierr.InvalidInput, "synthesized PoE port", "PoE budget"},
+		},
+		{
+			"service absent", fmt.Errorf("device gw: %w", protocols.ErrFaultServiceAbsent),
+			failureWant{http.StatusBadRequest, apierr.InvalidInput, "does not run the service", "Pick a device"},
+		},
+		{
+			"conflict peer absent", protocols.ErrFaultConflictAbsent,
+			failureWant{http.StatusBadRequest, apierr.InvalidInput, "active peer", "same segment"},
+		},
+		{
+			"interface missing",
+			devicestate.ErrInterfaceNotFound,
+			failureWant{
+				http.StatusBadRequest,
+				apierr.InvalidInput,
+				"no interface with that name",
+				"Error Injection page",
+			},
+		},
+		{
+			"unknown type", errInterfaceFaultTypeInvalid,
+			failureWant{http.StatusBadRequest, apierr.InvalidInput, "not one NIAC supports", "Error Injection page"},
+		},
+		{
+			"value out of range", devicestate.ErrFaultValueInvalid,
+			failureWant{http.StatusBadRequest, apierr.InvalidInput, "outside the range", "0 and 100"},
+		},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
@@ -204,20 +249,43 @@ func TestInputRefusalsOnSmallRoutes(t *testing.T) {
 		handler func(http.ResponseWriter, *http.Request)
 		want    failureWant
 	}{
-		{"debug level", http.MethodPut, "/api/v1/debug/level", `{"level":"loud"}`, server.handleDebugLevel,
-			failureWant{http.StatusBadRequest, apierr.InvalidInput, "debug level is not one", "off, basic, info"}},
-		{"debug level method", http.MethodDelete, "/api/v1/debug/level", "", server.handleDebugLevel,
-			failureWant{http.StatusMethodNotAllowed, apierr.InvalidInput, "does not accept DELETE", ""}},
-		{"alerts method", http.MethodDelete, "/api/v1/alerts", "", server.handleAlerts,
-			failureWant{http.StatusMethodNotAllowed, apierr.InvalidInput, "does not accept DELETE", ""}},
-		{"fault request", http.MethodPost, "/api/v1/errors", `{"errorType":"FCS Errors"}`, server.handleErrors,
-			failureWant{http.StatusBadRequest, apierr.InvalidInput, "fault request is not valid", "send it again"}},
-		{"clear interface alone", http.MethodDelete, "/api/v1/errors?interface=eth0", "", server.handleErrors,
-			failureWant{http.StatusBadRequest, apierr.InvalidInput, "only be cleared together with its device", "device name"}},
-		{"history cursor", http.MethodGet, "/api/v1/history?before=-1", "", server.handleHistory,
-			failureWant{http.StatusBadRequest, apierr.InvalidInput, "positive run ID", "last run"}},
-		{"files kind", http.MethodGet, "/api/v1/files?kind=nope", "", server.handleFiles,
-			failureWant{http.StatusBadRequest, apierr.InvalidInput, "kind parameter is not valid", "snmp, config"}},
+		{
+			"debug level", http.MethodPut, "/api/v1/debug/level", `{"level":"loud"}`, server.handleDebugLevel,
+			failureWant{http.StatusBadRequest, apierr.InvalidInput, "debug level is not one", "off, basic, info"},
+		},
+		{
+			"debug level method", http.MethodDelete, "/api/v1/debug/level", "", server.handleDebugLevel,
+			failureWant{http.StatusMethodNotAllowed, apierr.InvalidInput, "does not accept DELETE", ""},
+		},
+		{
+			"alerts method", http.MethodDelete, "/api/v1/alerts", "", server.handleAlerts,
+			failureWant{http.StatusMethodNotAllowed, apierr.InvalidInput, "does not accept DELETE", ""},
+		},
+		{
+			"fault request", http.MethodPost, "/api/v1/errors", `{"errorType":"FCS Errors"}`, server.handleErrors,
+			failureWant{http.StatusBadRequest, apierr.InvalidInput, "fault request is not valid", "send it again"},
+		},
+		{
+			"clear interface alone",
+			http.MethodDelete,
+			"/api/v1/errors?interface=eth0",
+			"",
+			server.handleErrors,
+			failureWant{
+				http.StatusBadRequest,
+				apierr.InvalidInput,
+				"only be cleared together with its device",
+				"device name",
+			},
+		},
+		{
+			"history cursor", http.MethodGet, "/api/v1/history?before=-1", "", server.handleHistory,
+			failureWant{http.StatusBadRequest, apierr.InvalidInput, "positive run ID", "last run"},
+		},
+		{
+			"files kind", http.MethodGet, "/api/v1/files?kind=nope", "", server.handleFiles,
+			failureWant{http.StatusBadRequest, apierr.InvalidInput, "kind parameter is not valid", "snmp, config"},
+		},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
@@ -234,18 +302,31 @@ func TestDaemonSideFailuresKeepTheCauseOutOfTheBody(t *testing.T) {
 		err  error
 		want failureWant
 	}{
-		{"config save", saveFailure(errors.New("serialize: disk on fire")),
-			failureWant{http.StatusInternalServerError, apierr.Internal, "could not be saved", "request ID"}},
-		{"config read", configReadFailure(errors.New("reading config: disk on fire"), "The configuration could not be read."),
-			failureWant{http.StatusInternalServerError, apierr.Internal, "could not be read", "request ID"}},
-		{"config file gone", configReadFailure(fmt.Errorf("%w: /x", ErrConfigFileNotFound), "unused"),
-			failureWant{http.StatusNotFound, apierr.NotFound, "no longer exists on disk", "niac simulation start"}},
-		{"config apply", applyFailure(errors.New("apply: disk on fire")).(*apierr.Error),
-			failureWant{http.StatusInternalServerError, apierr.Internal, "could not be applied", "request ID"}},
-		{"file listing", filesFailure(errors.New("walk: disk on fire")),
-			failureWant{http.StatusInternalServerError, apierr.Internal, "file list could not be read", "request ID"}},
-		{"replay start", replayStartFailure(errors.New("open: disk on fire")),
-			failureWant{http.StatusUnprocessableEntity, apierr.Precondition, "could not be started", "niac status"}},
+		{
+			"config save", saveFailure(errors.New("serialize: disk on fire")),
+			failureWant{http.StatusInternalServerError, apierr.Internal, "could not be saved", "request ID"},
+		},
+		{
+			"config read",
+			configReadFailure(errors.New("reading config: disk on fire"), "The configuration could not be read."),
+			failureWant{http.StatusInternalServerError, apierr.Internal, "could not be read", "request ID"},
+		},
+		{
+			"config file gone", configReadFailure(fmt.Errorf("%w: /x", ErrConfigFileNotFound), "unused"),
+			failureWant{http.StatusNotFound, apierr.NotFound, "no longer exists on disk", "niac simulation start"},
+		},
+		{
+			"config apply", asAPIError(t, applyFailure(errors.New("apply: disk on fire"))),
+			failureWant{http.StatusInternalServerError, apierr.Internal, "could not be applied", "request ID"},
+		},
+		{
+			"file listing", filesFailure(errors.New("walk: disk on fire")),
+			failureWant{http.StatusInternalServerError, apierr.Internal, "file list could not be read", "request ID"},
+		},
+		{
+			"replay start", replayStartFailure(errors.New("open: disk on fire")),
+			failureWant{http.StatusUnprocessableEntity, apierr.Precondition, "could not be started", "niac status"},
+		},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
@@ -265,4 +346,13 @@ func TestDaemonSideFailuresKeepTheCauseOutOfTheBody(t *testing.T) {
 			}
 		})
 	}
+}
+
+func asAPIError(t *testing.T, err error) *apierr.Error {
+	t.Helper()
+	e, ok := apierr.As(err)
+	if !ok {
+		t.Fatalf("%v is not an *apierr.Error", err)
+	}
+	return e
 }

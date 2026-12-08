@@ -112,7 +112,11 @@ func TestSelectSimulationRefreshesRejectedCSRFTokenOnce(t *testing.T) {
 		selectionAttempts++
 		if selectionAttempts == 1 {
 			w.WriteHeader(http.StatusForbidden)
-			_, _ = w.Write([]byte(`{"code":"permission_denied","message":"Invalid CSRF token","field":"X-CSRF-Token","requestId":"R"}`))
+			_, _ = w.Write(
+				[]byte(
+					`{"code":"permission_denied","message":"Invalid CSRF token","field":"X-CSRF-Token","requestId":"R"}`,
+				),
+			)
 			return
 		}
 		_, _ = w.Write([]byte(`{"running":true,"sessionId":"clinic"}`))
@@ -336,8 +340,10 @@ func TestStartRefusedByAttachmentPolicyPrintsTheCommand(t *testing.T) {
 	if strings.Contains(err.Error(), "read-write scope") {
 		t.Fatalf("the policy refusal was reported as a token problem: %v", err)
 	}
-	for _, want := range []string{`interface "feth0" is not approved`,
-		"Next step: Approve it on the daemon host", "sudo niac attachment-policy add feth0=direct", "REQ-4"} {
+	for _, want := range []string{
+		`interface "feth0" is not approved`,
+		"Next step: Approve it on the daemon host", "sudo niac attachment-policy add feth0=direct", "REQ-4",
+	} {
 		if !strings.Contains(err.Error(), want) {
 			t.Errorf("error text lacks %q:\n%s", want, err.Error())
 		}

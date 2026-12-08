@@ -293,9 +293,15 @@ func (s *Server) authorizeConfigReplacement(w http.ResponseWriter, r *http.Reque
 func (s *Server) authorizeConfigEntitlements(w http.ResponseWriter, r *http.Request, cfg *config.Config) bool {
 	switch err := ValidateConfigDeviceCount(cfg, s.deviceBudget()); {
 	case errors.Is(err, ErrSimulationDeviceLimitExceeded):
-		writeAPIError(w, r, apierr.Wrap(err, apierr.Precondition,
-			fmt.Sprintf("The configuration holds more devices than the %d this installation supports.", s.deviceBudget()),
-			"Remove devices from the configuration until it is within the limit, then save again."))
+		writeAPIError(w, r, apierr.Wrap(
+			err,
+			apierr.Precondition,
+			fmt.Sprintf(
+				"The configuration holds more devices than the %d this installation supports.",
+				s.deviceBudget(),
+			),
+			"Remove devices from the configuration until it is within the limit, then save again.",
+		))
 	case err != nil:
 		writeAPIError(w, r, internalFault(err, "The configuration's device count could not be checked."))
 	default:

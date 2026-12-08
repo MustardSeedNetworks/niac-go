@@ -211,7 +211,11 @@ func TestSessionFailuresTellTheOperatorTheNextStep(t *testing.T) {
 		{
 			name: "export with a filter libpcap rejects",
 			do: func(t *testing.T) *httptest.ResponseRecorder {
-				return exportRequest(t, serverWithCapture(t, nil), "/api/v1/sessions/hospital/capture/export?filter=%28%28")
+				return exportRequest(
+					t,
+					serverWithCapture(t, nil),
+					"/api/v1/sessions/hospital/capture/export?filter=%28%28",
+				)
 			},
 			wantStatus: http.StatusBadRequest, wantCode: apierr.InvalidInput, wantField: "filter",
 			wantMessage: "BPF filter expression was not accepted", wantHint: "`arp or icmp`",
@@ -306,10 +310,18 @@ func TestStandaloneCaptureFaultsKeepTheCauseInTheLog(t *testing.T) {
 		method      string
 		wantMessage string
 	}{
-		{"start", fakeCaptureController{startErr: errors.New(cause)}, http.MethodPost,
-			"could not be started on eth0"},
-		{"stop", fakeCaptureController{stopErr: errors.New(cause)}, http.MethodDelete,
-			"could not be stopped"},
+		{
+			"start",
+			fakeCaptureController{startErr: errors.New(cause)},
+			http.MethodPost,
+			"could not be started on eth0",
+		},
+		{
+			"stop",
+			fakeCaptureController{stopErr: errors.New(cause)},
+			http.MethodDelete,
+			"could not be stopped",
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -392,9 +404,13 @@ func TestPcapFailuresTellTheOperatorTheNextStep(t *testing.T) {
 			wantMessage: "not valid base64", wantHint: "standard base64",
 		},
 		{
-			name: "data is not a capture", do: upload(`{"filename":"a.pcap","data":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"}`),
-			wantStatus: http.StatusBadRequest, wantCode: apierr.InvalidInput, wantField: "data",
-			wantMessage: "not a valid pcap capture", wantHint: "pcapng",
+			name:        "data is not a capture",
+			do:          upload(`{"filename":"a.pcap","data":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"}`),
+			wantStatus:  http.StatusBadRequest,
+			wantCode:    apierr.InvalidInput,
+			wantField:   "data",
+			wantMessage: "not a valid pcap capture",
+			wantHint:    "pcapng",
 		},
 		{
 			name: "analysis ID is missing", do: analysis("/api/v1/pcap/"),

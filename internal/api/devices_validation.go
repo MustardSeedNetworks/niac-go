@@ -39,7 +39,10 @@ func validateHostname(hostname string) *apierr.Detail {
 	}
 
 	if len(hostname) > maxHostnameLen {
-		return &apierr.Detail{Field: "hostname", Reason: fmt.Sprintf("hostname exceeds maximum length of %d characters", maxHostnameLen)}
+		return &apierr.Detail{
+			Field:  "hostname",
+			Reason: fmt.Sprintf("hostname exceeds maximum length of %d characters", maxHostnameLen),
+		}
 	}
 
 	if net.ParseIP(hostname) != nil {

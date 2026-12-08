@@ -44,7 +44,7 @@ func apiDomainImports() map[string][]string {
 			"internal/library",
 			"internal/scenario",
 		},
-		"handlers_drafts.go":  {"internal/config", "internal/library"},
+		"handlers_drafts.go":  {"internal/config", "internal/content", "internal/library"},
 		"handlers_errors.go":  {"internal/devicestate", "internal/protocols"},
 		"handlers_library.go": {"internal/content", "internal/library", "internal/sanitize", "internal/walkmeta"},
 		"handlers_metrics.go": {"internal/protocols"},

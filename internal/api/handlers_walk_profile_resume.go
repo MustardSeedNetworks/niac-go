@@ -37,5 +37,9 @@ func (s *Server) writeExistingWalkReview(
 			err = errors.New("saved walk holds no SNMP entries")
 		}
 	}
-	writeAPIError(w, r, walkReadFault(err, fmt.Sprintf("The saved walk %s could not be reopened for review.", walkName)))
+	writeAPIError(
+		w,
+		r,
+		walkReadFault(err, fmt.Sprintf("The saved walk %s could not be reopened for review.", walkName)),
+	)
 }

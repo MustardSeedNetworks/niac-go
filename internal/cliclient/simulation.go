@@ -209,18 +209,19 @@ func responseError(resp *http.Response, path string, body []byte, apiErr *APIErr
 // nil when the body is not one.
 func parseAPIError(status int, body []byte) *APIError {
 	var parsed apierr.Body
-	if json.Unmarshal(body, &parsed) != nil || parsed.Code == "" || parsed.Message == "" {
-		return nil
+	if json.Unmarshal(body, &parsed) == nil && parsed.Code != "" && parsed.Message != "" {
+		return &APIError{Body: parsed, Status: status}
 	}
-	return &APIError{Status: status, Body: parsed}
+	return nil
 }
 
 // APIError is the daemon's account of a refused request (foundation apierr's
 // body): a code from the fleet's closed set, what happened, the findings, the
 // operator's next step and the request ID the daemon logged the cause under.
 type APIError struct {
-	Status int
 	apierr.Body
+
+	Status int
 }
 
 // Error reads as the operator should see it: what happened, each finding,

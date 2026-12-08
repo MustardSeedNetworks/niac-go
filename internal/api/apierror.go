@@ -143,9 +143,11 @@ var errDaemonRequired = apierr.New(apierr.Precondition,
 	"Start NIAC with `niac daemon` (the installed service does this), then retry.")
 
 // errNoSimulation refuses an action that needs a running simulation.
-var errNoSimulation = apierr.New(apierr.Precondition,
+var errNoSimulation = apierr.New(
+	apierr.Precondition,
 	"No simulation is running.",
-	"Start a scenario on the Simulation page or with `niac simulation start -i <interface> --scenario <name>`, then retry.")
+	"Start a scenario on the Simulation page or with `niac simulation start -i <interface> --scenario <name>`, then retry.",
+)
 
 // internalFault is a fault inside the daemon, said in the operator's terms:
 // what could not be done. The cause is logged under the request ID the

@@ -11,6 +11,7 @@ import (
 	"github.com/MustardSeedNetworks/foundation/pkg/apierr/classify"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/config"
+	"github.com/MustardSeedNetworks/niac-go/internal/content"
 	"github.com/MustardSeedNetworks/niac-go/internal/library"
 )
 
@@ -195,7 +196,7 @@ func (s *Server) validateDraftContent(w http.ResponseWriter, r *http.Request, co
 	}
 	if len(content) > MaxScenarioConfigSize {
 		writeAPIError(w, r, apierr.Invalid("content",
-			fmt.Sprintf("The draft content is larger than the %d MiB limit.", MaxScenarioConfigSize>>20),
+			"The draft content is larger than the "+maxScenarioConfigText()+" limit.",
 			"Remove devices or comments, or split the scenario into smaller drafts."))
 		return false
 	}
@@ -289,3 +290,6 @@ func errUnknownDraftOperation(path string) *apierr.Error {
 	return apierr.New(apierr.NotFound, fmt.Sprintf("There is no draft operation at %s.", path),
 		"Use /api/v1/library/drafts/<name>, with /topology or /behaviors after the name.")
 }
+
+// maxScenarioConfigText is MaxScenarioConfigSize as an operator reads it.
+func maxScenarioConfigText() string { return content.HumanBytes(MaxScenarioConfigSize) }

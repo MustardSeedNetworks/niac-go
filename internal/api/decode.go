@@ -51,9 +51,15 @@ func decodeJSONStrictWith(
 
 	if err := decoder.Decode(dst); err != nil {
 		if _, ok := errors.AsType[*http.MaxBytesError](err); ok {
-			writeAPIError(w, r, apierr.Wrap(errWithAttrs(err, extraAttrs), apierr.InvalidInput,
-				fmt.Sprintf("The request body is larger than the %s this endpoint accepts.", content.HumanBytes(maxSize)),
-				"Send a smaller body; split a large file into several uploads.").WithField("body"))
+			writeAPIError(w, r, apierr.Wrap(
+				errWithAttrs(err, extraAttrs),
+				apierr.InvalidInput,
+				fmt.Sprintf(
+					"The request body is larger than the %s this endpoint accepts.",
+					content.HumanBytes(maxSize),
+				),
+				"Send a smaller body; split a large file into several uploads.",
+			).WithField("body"))
 			return false
 		}
 		message := "The request body is not valid JSON for this endpoint."

@@ -109,14 +109,9 @@ func TestPcapUploadBodyCapBoundary(t *testing.T) {
 				t.Errorf("status = %d, want %d", rec.Code, tt.wantStatus)
 			}
 
-			// Assert the rejection is a structured JSON error (apierr body),
-			// not net/http's bare "request body too large" text -- a
-			// regression here would silently strip the JSON error envelope.
-			var errResp apierr.Body
-			if err := json.Unmarshal(rec.Body.Bytes(), &errResp); err != nil {
-				t.Fatalf("error response is not valid JSON: %v (body=%q)", err, rec.Body.String())
-			}
-			if errResp.Code != apierr.InvalidInput || errResp.Field != "body" {
+			// The rejection is the apierr body, not net/http's bare "request
+			// body too large" text.
+			if errResp := decodeAPIError(t, rec); errResp.Code != apierr.InvalidInput || errResp.Field != "body" {
 				t.Errorf("error response = %+v, want invalid_input on the body field", errResp)
 			}
 		})

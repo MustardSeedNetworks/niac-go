@@ -250,11 +250,14 @@ func (s *Server) accountFailure(w http.ResponseWriter, r *http.Request, err erro
 		writeAPIError(w, r, apierr.Wrap(err, apierr.InvalidInput, "That username is not valid.",
 			"Use 1 to 64 characters without spaces.").WithField("username"))
 	case errors.Is(err, lockout.ErrBusy):
-		// The guard waits two seconds for a hashing slot before refusing.
 		writeAPIError(w, r, apierr.Wrap(err, apierr.RateLimited, "Too many sign-in attempts at once.",
-			"Wait a moment, then try again.").WithRetryAfter(2*time.Second))
+			"Wait a moment, then try again.").WithRetryAfter(lockoutBusyRetry))
 	default:
-		writeAPIError(w, r, internalFault(err, "Sign-in is unavailable: the daemon could not complete the account operation."))
+		writeAPIError(
+			w,
+			r,
+			internalFault(err, "Sign-in is unavailable: the daemon could not complete the account operation."),
+		)
 	}
 }
 
@@ -270,3 +273,7 @@ func passwordRejectionMessage(r *passwordpolicy.Rejection) string {
 		return "That password is too easy to guess. Use a longer passphrase."
 	}
 }
+
+// lockoutBusyRetry is the retry advice when every hashing slot is busy: the
+// guard waits this long for one before refusing.
+const lockoutBusyRetry = 2 * time.Second

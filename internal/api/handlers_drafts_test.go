@@ -88,12 +88,7 @@ func TestDraftHandlersLifecycleAndRuntimeIsolation(t *testing.T) {
 		fmt.Sprintf(`{"content":%s}`, strconvJSON(updatedConfigYAML)),
 		"",
 	))
-	if missingRevisionRec.Code != http.StatusBadRequest {
-		t.Fatalf("replace without If-Match status = %d, want 400", missingRevisionRec.Code)
-	}
-	if body := decodeAPIError(t, missingRevisionRec); body.Code != apierr.InvalidInput || body.Field != "revision" {
-		t.Fatalf("replace without If-Match body = %+v, want invalid_input on revision", body)
-	}
+	assertRefusal(t, missingRevisionRec, http.StatusBadRequest, apierr.InvalidInput, "", "")
 
 	staleRec := httptest.NewRecorder()
 	server.handleLibraryDraftByName(staleRec, draftRequest(
@@ -102,12 +97,7 @@ func TestDraftHandlersLifecycleAndRuntimeIsolation(t *testing.T) {
 		fmt.Sprintf(`{"content":%s}`, strconvJSON(updatedConfigYAML)),
 		"stale",
 	))
-	if staleRec.Code != http.StatusConflict {
-		t.Fatalf("stale replace status = %d, want 409", staleRec.Code)
-	}
-	if body := decodeAPIError(t, staleRec); body.Code != apierr.Conflict || !strings.Contains(body.Hint, "Reload the draft") {
-		t.Fatalf("stale replace body = %+v, want conflict with a reload hint", body)
-	}
+	assertRefusal(t, staleRec, http.StatusConflict, apierr.Conflict, "", "Reload the draft")
 
 	replaceRec := httptest.NewRecorder()
 	server.handleLibraryDraftByName(replaceRec, draftRequest(

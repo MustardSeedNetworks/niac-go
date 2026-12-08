@@ -27,6 +27,30 @@ func decodeAPIError(t *testing.T, rec *httptest.ResponseRecorder) apierr.Body {
 	return body
 }
 
+// assertRefusal checks a failed response's status, code, and that its message
+// and hint contain the given text (either may be empty to skip).
+func assertRefusal(
+	t *testing.T, rec *httptest.ResponseRecorder, status int, code apierr.Code, message, hint string,
+) apierr.Body {
+	t.Helper()
+	body := decodeAPIError(t, rec)
+	if rec.Code != status || body.Code != code ||
+		!strings.Contains(body.Message, message) || !strings.Contains(body.Hint, hint) {
+		t.Fatalf("got %d %+v, want %d %s (message ~ %q, hint ~ %q)", rec.Code, body, status, code, message, hint)
+	}
+	return body
+}
+
+// assertContainsAll fails for each want missing from text.
+func assertContainsAll(t *testing.T, what, text string, wants ...string) {
+	t.Helper()
+	for _, want := range wants {
+		if !strings.Contains(text, want) {
+			t.Errorf("%s lacks %q: %s", what, want, text)
+		}
+	}
+}
+
 // captureLogs routes the process logger into a buffer for the test.
 func captureLogs(t *testing.T) *bytes.Buffer {
 	t.Helper()
@@ -55,9 +79,13 @@ func TestWriteAPIErrorAnswersTheCodeAndLogsTheCause(t *testing.T) {
 			wantInLog:  []string{"level=WARN", "code=invalid_input"},
 		},
 		{
-			name:       "internal fault keeps the cause in the log only",
-			err:        internalFault(errors.New("open /var/lib/niac/x: disk on fire"), "The library could not be read."),
-			wantStatus: http.StatusInternalServerError, wantCode: apierr.Internal,
+			name: "internal fault keeps the cause in the log only",
+			err: internalFault(
+				errors.New("open /var/lib/niac/x: disk on fire"),
+				"The library could not be read.",
+			),
+			wantStatus: http.StatusInternalServerError,
+			wantCode:   apierr.Internal,
 			wantInBody: []string{"The library could not be read.", "request ID"},
 			wantInLog:  []string{"level=ERROR", "disk on fire"},
 			notInBody:  []string{"disk on fire", "/var/lib/niac"},
@@ -84,33 +112,14 @@ func TestWriteAPIErrorAnswersTheCodeAndLogsTheCause(t *testing.T) {
 			rec := httptest.NewRecorder()
 			writeAPIError(rec, httptest.NewRequest(http.MethodPost, "/api/v1/x", nil), tt.err)
 
-			if rec.Code != tt.wantStatus {
-				t.Fatalf("status = %d, want %d: %s", rec.Code, tt.wantStatus, rec.Body.String())
-			}
-			body := decodeAPIError(t, rec)
-			if body.Code != tt.wantCode {
-				t.Errorf("code = %q, want %q", body.Code, tt.wantCode)
-			}
-			if !strings.Contains(logs.String(), "request_id="+body.RequestID) {
-				t.Errorf("log lacks request_id=%s: %s", body.RequestID, logs.String())
-			}
-			for _, want := range tt.wantInBody {
-				if !strings.Contains(rec.Body.String(), want) {
-					t.Errorf("body lacks %q: %s", want, rec.Body.String())
+			body := assertRefusal(t, rec, tt.wantStatus, tt.wantCode, "", "")
+			assertContainsAll(t, "body", rec.Body.String(), tt.wantInBody...)
+			assertContainsAll(t, "log", logs.String(), append(tt.wantInLog, "request_id="+body.RequestID)...)
+			for _, gone := range append(tt.notInBody, "hunter2") {
+				if strings.Contains(rec.Body.String(), gone) ||
+					(gone == "hunter2" && strings.Contains(logs.String(), gone)) {
+					t.Errorf("%q leaked; body=%s log=%s", gone, rec.Body.String(), logs.String())
 				}
-			}
-			for _, want := range tt.wantInLog {
-				if !strings.Contains(logs.String(), want) {
-					t.Errorf("log lacks %q: %s", want, logs.String())
-				}
-			}
-			for _, gone := range tt.notInBody {
-				if strings.Contains(rec.Body.String(), gone) {
-					t.Errorf("body leaks %q: %s", gone, rec.Body.String())
-				}
-			}
-			if strings.Contains(logs.String(), "hunter2") {
-				t.Errorf("log leaks a credential: %s", logs.String())
 			}
 		})
 	}
@@ -127,8 +136,20 @@ func TestErrorFuncKeepsTheMiddlewareStatus(t *testing.T) {
 		{"method gate stays 405", http.StatusMethodNotAllowed, "method_not_allowed", apierr.InvalidInput, ""},
 		{"body cap stays 413", http.StatusRequestEntityTooLarge, "request_too_large", apierr.InvalidInput, ""},
 		{"scope refusal", http.StatusForbidden, "forbidden", apierr.PermissionDenied, ""},
-		{"stale CSRF token names the header", http.StatusForbidden, "csrf_token_invalid", apierr.PermissionDenied, csrfHeader},
-		{"missing CSRF token names the header", http.StatusForbidden, "csrf_token_missing", apierr.PermissionDenied, csrfHeader},
+		{
+			"stale CSRF token names the header",
+			http.StatusForbidden,
+			"csrf_token_invalid",
+			apierr.PermissionDenied,
+			csrfHeader,
+		},
+		{
+			"missing CSRF token names the header",
+			http.StatusForbidden,
+			"csrf_token_missing",
+			apierr.PermissionDenied,
+			csrfHeader,
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -193,9 +214,12 @@ func TestDaemonFailureLogsOnlyScrubbedText(t *testing.T) {
 		},
 		{
 			name: "scrubbed wrapper around a refusal",
-			err: NewScrubbedError(apierr.Wrap(raw, apierr.InterfaceNotFound, "Interface x does not exist.", "Pick one."),
-				"scrubbed"),
-			wantCode: apierr.InterfaceNotFound, wantLog: "text withheld",
+			err: NewScrubbedError(
+				apierr.Wrap(raw, apierr.InterfaceNotFound, "Interface x does not exist.", "Pick one."),
+				"scrubbed",
+			),
+			wantCode: apierr.InterfaceNotFound,
+			wantLog:  "text withheld",
 		},
 		{
 			name: "unclassified scrubbed fault", err: NewScrubbedError(raw, "core failed [REDACTED]"),

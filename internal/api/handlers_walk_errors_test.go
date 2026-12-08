@@ -71,7 +71,11 @@ func TestWalkFailuresSayWhatHappenedAndWhatToDo(t *testing.T) {
 		{
 			name: "profile from a walk that was never imported",
 			rec: func() *httptest.ResponseRecorder {
-				return post("/profiles/captured", `{"walkName":"captured/ghost.walk"}`, server.handleCapturedProfileCreate)
+				return post(
+					"/profiles/captured",
+					`{"walkName":"captured/ghost.walk"}`,
+					server.handleCapturedProfileCreate,
+				)
 			},
 			wantStatus: http.StatusBadRequest, wantCode: apierr.InvalidInput, wantField: "walkName",
 			wantMessage: "captured/ghost.walk", wantHint: "Import the walk again",
@@ -87,7 +91,11 @@ func TestWalkFailuresSayWhatHappenedAndWhatToDo(t *testing.T) {
 		{
 			name: "synthesize with a vendor that has no profile",
 			rec: func() *httptest.ResponseRecorder {
-				return post("/api/v1/devices/core1/synthesize-walk", `{"vendor":"no-such-vendor"}`, server.handleSynthesizeWalk)
+				return post(
+					"/api/v1/devices/core1/synthesize-walk",
+					`{"vendor":"no-such-vendor"}`,
+					server.handleSynthesizeWalk,
+				)
 			},
 			wantStatus: http.StatusBadRequest, wantCode: apierr.InvalidInput, wantField: "vendor",
 			wantMessage: `No walk profile exists for vendor "no-such-vendor"`, wantHint: "Generate walk list",

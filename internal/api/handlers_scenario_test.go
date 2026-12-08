@@ -62,8 +62,11 @@ func TestScenarioGenerateRefusals(t *testing.T) {
 	if internal.Code != apierr.Internal || strings.Contains(internal.Message, "/srv/x") {
 		t.Fatalf("internal refusal = %+v, want an internal fault that does not quote the cause", internal)
 	}
-	if input := generateRefusal(fmt.Errorf("%w: sites must contain 1 to 3 entries", scenario.ErrInvalidRequest)); input.Code != apierr.InvalidInput ||
-		len(input.Details) != 1 || input.Details[0].Reason != "sites must contain 1 to 3 entries" {
+	if input := generateRefusal(
+		fmt.Errorf("%w: sites must contain 1 to 3 entries", scenario.ErrInvalidRequest),
+	); input.Code != apierr.InvalidInput ||
+		len(input.Details) != 1 ||
+		input.Details[0].Reason != "sites must contain 1 to 3 entries" {
 		t.Fatalf("input refusal = %+v, want invalid_input naming the finding", input)
 	}
 }

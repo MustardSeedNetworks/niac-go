@@ -43,10 +43,18 @@ func TestDraftFailuresSayWhatHappenedAndWhatToDo(t *testing.T) {
 			wantMessage: "A draft named existing already exists.", wantHint: "Pick another name.",
 		},
 		{
-			name:       "bad name",
-			request:    draftRequest(http.MethodPost, "/api/v1/library/drafts", `{"name":"../x","content":"devices: []\n"}`, ""),
-			wantStatus: http.StatusBadRequest, wantCode: apierr.InvalidInput, wantField: "name",
-			wantMessage: "is not a valid draft name", wantHint: "letters, numbers",
+			name: "bad name",
+			request: draftRequest(
+				http.MethodPost,
+				"/api/v1/library/drafts",
+				`{"name":"../x","content":"devices: []\n"}`,
+				"",
+			),
+			wantStatus:  http.StatusBadRequest,
+			wantCode:    apierr.InvalidInput,
+			wantField:   "name",
+			wantMessage: "is not a valid draft name",
+			wantHint:    "letters, numbers",
 		},
 		{
 			name:       "no content",
@@ -73,10 +81,17 @@ func TestDraftFailuresSayWhatHappenedAndWhatToDo(t *testing.T) {
 			wantMessage: "no draft operation", wantHint: "/topology or /behaviors",
 		},
 		{
-			name:       "topology names a missing interface",
-			request:    draftRequest(http.MethodPatch, "/api/v1/library/drafts/existing/topology", connect, draft.Revision),
-			wantStatus: http.StatusNotFound, wantCode: apierr.NotFound,
-			wantMessage: "not in the draft", wantHint: "Reload the draft",
+			name: "topology names a missing interface",
+			request: draftRequest(
+				http.MethodPatch,
+				"/api/v1/library/drafts/existing/topology",
+				connect,
+				draft.Revision,
+			),
+			wantStatus:  http.StatusNotFound,
+			wantCode:    apierr.NotFound,
+			wantMessage: "not in the draft",
+			wantHint:    "Reload the draft",
 		},
 	}
 	for _, test := range tests {

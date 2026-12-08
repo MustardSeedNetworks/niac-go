@@ -71,7 +71,11 @@ func (s *Server) handleCapturedProfileCreate(w http.ResponseWriter, r *http.Requ
 			writeAPIError(w, r, errCapturedWalkUnavailable(request.WalkName, err))
 			return
 		}
-		writeAPIError(w, r, walkReadFault(err, fmt.Sprintf("The captured walk %s could not be read.", request.WalkName)))
+		writeAPIError(
+			w,
+			r,
+			walkReadFault(err, fmt.Sprintf("The captured walk %s could not be read.", request.WalkName)),
+		)
 		return
 	}
 	entries, err := niacsnmp.ParseWalkContent(content)

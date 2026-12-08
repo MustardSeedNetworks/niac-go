@@ -70,9 +70,11 @@ func (s *Server) handleLibraryInstall(w http.ResponseWriter, r *http.Request) {
 	}
 	if s.cfg.InstallPack == nil {
 		// Nothing owns the library's writes, so nobody may write to it.
-		writeAPIError(w, r, apierr.New(apierr.Precondition,
+		writeAPIError(w, r, apierr.New(
+			apierr.Precondition,
 			"Content bundles can only be installed through the daemon, and no daemon is backing this server.",
-			"Start NIAC with `niac daemon`, or install from the host with `sudo niac content install --bundle <file>`."))
+			"Start NIAC with `niac daemon`, or install from the host with `sudo niac content install --bundle <file>`.",
+		))
 		return
 	}
 
@@ -81,14 +83,22 @@ func (s *Server) handleLibraryInstall(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if req.Data == "" {
-		writeAPIError(w, r, apierr.Invalid("data", "The request carries no bundle.", "Choose a .tar.gz content bundle to upload."))
+		writeAPIError(
+			w,
+			r,
+			apierr.Invalid("data", "The request carries no bundle.", "Choose a .tar.gz content bundle to upload."),
+		)
 		return
 	}
 
 	bundle, decodeErr := base64.StdEncoding.DecodeString(req.Data)
 	if decodeErr != nil {
-		writeAPIError(w, r, apierr.Wrap(decodeErr, apierr.InvalidInput, "The bundle data is not valid base64.",
-			"Upload the file again; a client sending the API directly must base64-encode the .tar.gz.").WithField("data"))
+		writeAPIError(w, r, apierr.Wrap(
+			decodeErr,
+			apierr.InvalidInput,
+			"The bundle data is not valid base64.",
+			"Upload the file again; a client sending the API directly must base64-encode the .tar.gz.",
+		).WithField("data"))
 		return
 	}
 

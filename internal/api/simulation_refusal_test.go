@@ -113,10 +113,15 @@ func TestSimulationStartRefusals(t *testing.T) {
 			wantMessage: "outside NIAC-managed storage", wantHint: "niac list scenarios",
 		},
 		{
-			name:       "internal fault",
-			err:        NewScrubbedError(errors.New("capture ring allocation failed"), "capture ring allocation failed"),
-			wantStatus: http.StatusInternalServerError, wantCode: apierr.Internal,
-			wantMessage: "internal error while starting", wantHint: "report the request ID",
+			name: "internal fault",
+			err: NewScrubbedError(
+				errors.New("capture ring allocation failed"),
+				"capture ring allocation failed",
+			),
+			wantStatus:  http.StatusInternalServerError,
+			wantCode:    apierr.Internal,
+			wantMessage: "internal error while starting",
+			wantHint:    "report the request ID",
 		},
 	}
 	for _, tt := range tests {
@@ -129,24 +134,12 @@ func TestSimulationStartRefusals(t *testing.T) {
 
 			server.handleSimulationStart(rec, req)
 
-			body := decodeAPIError(t, rec)
-			if rec.Code != tt.wantStatus || body.Code != tt.wantCode {
-				t.Fatalf("got %d %s, want %d %s (%+v)", rec.Code, body.Code, tt.wantStatus, tt.wantCode, body)
-			}
-			if !strings.Contains(body.Message, tt.wantMessage) {
-				t.Errorf("message = %q, want it to contain %q", body.Message, tt.wantMessage)
-			}
-			if !strings.Contains(body.Hint, tt.wantHint) {
-				t.Errorf("hint = %q, want it to contain %q", body.Hint, tt.wantHint)
-			}
+			body := assertRefusal(t, rec, tt.wantStatus, tt.wantCode, tt.wantMessage, tt.wantHint)
 			if tt.wantDetail != "" && !strings.Contains(apierr.New(body.Code, body.Message, "").
 				WithDetails(body.Details...).Error(), tt.wantDetail) {
 				t.Errorf("details = %+v, want one reading %q", body.Details, tt.wantDetail)
 			}
-			if !strings.Contains(logs.String(), "request_id="+body.RequestID) ||
-				!strings.Contains(logs.String(), "code="+string(tt.wantCode)) {
-				t.Errorf("log lacks the code or request ID: %s", logs.String())
-			}
+			assertContainsAll(t, "log", logs.String(), "request_id="+body.RequestID, "code="+string(tt.wantCode))
 			if strings.Contains(rec.Body.String(), "capture ring") {
 				t.Errorf("response carries the cause: %s", rec.Body.String())
 			}
@@ -210,8 +203,20 @@ func TestSimulationStopRefusals(t *testing.T) {
 		wantCode   apierr.Code
 		wantHint   string
 	}{
-		{"nothing running", ErrNoSimulationRunning, http.StatusUnprocessableEntity, apierr.Precondition, "Nothing to stop"},
-		{"unknown scenario", ErrSimulationSessionNotFound, http.StatusNotFound, apierr.NotFound, "list what is running"},
+		{
+			"nothing running",
+			ErrNoSimulationRunning,
+			http.StatusUnprocessableEntity,
+			apierr.Precondition,
+			"Nothing to stop",
+		},
+		{
+			"unknown scenario",
+			ErrSimulationSessionNotFound,
+			http.StatusNotFound,
+			apierr.NotFound,
+			"list what is running",
+		},
 		{
 			"internal fault", errors.New("persist sessions: disk full"),
 			http.StatusInternalServerError, apierr.Internal, "report the request ID",

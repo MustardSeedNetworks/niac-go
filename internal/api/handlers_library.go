@@ -136,9 +136,14 @@ func (s *Server) handleLibraryNetworkUpload(w http.ResponseWriter, r *http.Reque
 	// separately at the size a scenario may actually be, the same pair of
 	// limits a draft carries.
 	if len(req.Content) > MaxScenarioConfigSize {
-		writeAPIError(w, r, apierr.Invalid("content",
-			fmt.Sprintf("The network is larger than the %s a scenario may be.", content.HumanBytes(MaxScenarioConfigSize)),
-			"Split the scenario into smaller networks, or move large walks into the walk library."))
+		writeAPIError(w, r, apierr.Invalid(
+			"content",
+			fmt.Sprintf(
+				"The network is larger than the %s a scenario may be.",
+				content.HumanBytes(MaxScenarioConfigSize),
+			),
+			"Split the scenario into smaller networks, or move large walks into the walk library.",
+		))
 		return
 	}
 	// The library used to accept anything that was non-empty, so a scenario
@@ -549,7 +554,11 @@ func (s *Server) handleLibraryWalkSanitizeBatch(w http.ResponseWriter, r *http.R
 		return
 	}
 	if len(req.Names) == 0 {
-		writeAPIError(w, r, apierr.Invalid("names", "The request names no walks to sanitize.", "Select at least one walk."))
+		writeAPIError(
+			w,
+			r,
+			apierr.Invalid("names", "The request names no walks to sanitize.", "Select at least one walk."),
+		)
 		return
 	}
 	if len(req.Names) > maxSanitizeBatch {
