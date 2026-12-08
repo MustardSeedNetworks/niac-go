@@ -9,7 +9,6 @@ import (
 	"strings"
 
 	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
-	"github.com/MustardSeedNetworks/foundation/pkg/apierr/classify"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/config"
 )
@@ -189,10 +188,7 @@ func importRefusal(err error) *apierr.Error {
 		return apierr.Wrap(err, apierr.InvalidInput, "The import format is not one NIAC reads.",
 			"Choose YAML or the legacy Java DSL (.cfg) format.").WithField("format")
 	case errors.Is(err, errImportStaging):
-		if refusal := classify.Cause(err); refusal != nil {
-			return refusal
-		}
-		return internalFault(err, "The daemon could not stage the file for import.")
+		return hostFailure(err, "The daemon could not stage the file for import.")
 	}
 	return configLoadRefusal(err, "content", "The file does not load as a NIAC configuration.")
 }

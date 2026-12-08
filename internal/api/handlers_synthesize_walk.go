@@ -7,7 +7,6 @@ import (
 	"strings"
 
 	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
-	"github.com/MustardSeedNetworks/foundation/pkg/apierr/classify"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/config"
 	"github.com/MustardSeedNetworks/niac-go/internal/library"
@@ -270,10 +269,7 @@ func synthTarget(model synth.Model, deviceType synth.DeviceType) string {
 // libraryWriteFault answers a failed library or config write: an operator
 // fixable filesystem cause keeps its own hint, anything else is a fault.
 func libraryWriteFault(cause error, message string) *apierr.Error {
-	if classified := classify.Cause(cause); classified != nil {
-		return classified
-	}
-	return internalFault(cause, message)
+	return hostFailure(cause, message)
 }
 
 // extractHostnameFromSynthesizePath returns the {hostname} segment

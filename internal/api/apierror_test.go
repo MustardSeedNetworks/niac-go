@@ -245,3 +245,14 @@ func TestDaemonFailureLogsOnlyScrubbedText(t *testing.T) {
 		})
 	}
 }
+
+// A scope refusal says how to get a credential with the scope, for the CLI
+// as much as the browser.
+func TestScopeRefusalNamesTheCredentials(t *testing.T) {
+	captureLogs(t)
+	rec := httptest.NewRecorder()
+	errorFunc(rec, httptest.NewRequest(http.MethodPost, "/api/v1/config", nil), http.StatusForbidden, "forbidden",
+		"This action needs an admin-scoped token or a signed-in session.")
+
+	assertRefusal(t, rec, http.StatusForbidden, apierr.PermissionDenied, "admin-scoped", "NIAC_API_TOKEN")
+}

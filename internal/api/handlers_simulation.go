@@ -231,7 +231,7 @@ func simulationRefusal(err error) *apierr.Error {
 	}
 	switch {
 	case errors.As(err, &topologyErr):
-		return topologyRefusal(topologyErr)
+		return topologyRefusal(err, topologyErr)
 	case errors.As(err, &listErr):
 		return apierr.Wrap(err, apierr.ConfigInvalid, "The configuration is invalid.",
 			"Fix the fields listed, then start again.").WithDetails(validationErrorDetails(listErr)...)
@@ -268,16 +268,17 @@ func simulationRefusal(err error) *apierr.Error {
 
 // topologyRefusal turns compiler findings into one refusal. A binding the
 // operator has not approved is the headline when present; everything else is
-// a configuration problem.
-func topologyRefusal(topologyErr *fabric.UnsafeTopologyError) *apierr.Error {
+// a configuration problem. err is the failure as the daemon returned it (its
+// scrub included), which is what the refusal carries for the log.
+func topologyRefusal(err error, topologyErr *fabric.UnsafeTopologyError) *apierr.Error {
 	details := diagnosticDetails(topologyErr.Diagnostics)
 	for _, diagnostic := range topologyErr.Diagnostics {
 		if diagnostic.Code == fabric.CodeAttachmentPolicyDenied {
-			return apierr.Wrap(topologyErr, apierr.InterfaceNotApproved, diagnostic.Message, diagnostic.Hint).
+			return apierr.Wrap(err, apierr.InterfaceNotApproved, diagnostic.Message, diagnostic.Hint).
 				WithDetails(details...)
 		}
 	}
-	return apierr.Wrap(topologyErr, apierr.ConfigInvalid,
+	return apierr.Wrap(err, apierr.ConfigInvalid,
 		"The scenario cannot be compiled into a safe topology.",
 		"Fix the problems listed; Preflight reports the same list.").WithDetails(details...)
 }

@@ -13,7 +13,6 @@ import (
 	"strings"
 
 	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
-	"github.com/MustardSeedNetworks/foundation/pkg/apierr/classify"
 
 	"gopkg.in/yaml.v3"
 
@@ -60,10 +59,7 @@ func updateFinding(err error) apierr.Detail {
 // saveFailure explains a configuration that could not be written back: an
 // operating-system condition the operator can fix, or a fault in the daemon.
 func saveFailure(err error) *apierr.Error {
-	if e := classify.Cause(err); e != nil {
-		return e
-	}
-	return internalFault(err, "The configuration could not be saved.")
+	return hostFailure(err, "The configuration could not be saved.")
 }
 
 func (s *Server) validateDeviceCreatePreconditions(

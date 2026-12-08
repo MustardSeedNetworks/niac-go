@@ -27,7 +27,10 @@ function failureMessage(
   if (!(err instanceof ApiError)) return t('auth.connectionFailed');
   if (err.code === 'invalid_input') return err.message;
   if (err.status === 429) return t('auth.busy');
-  return byCode[err.code] ?? t('auth.connectionFailed');
+  // A 403 is a refused setup code or recovery token only when it names that
+  // field; the Host-header guard answers 403 too.
+  const key = err.field ? `${err.code}:${err.field}` : err.code;
+  return byCode[key] ?? t('auth.connectionFailed');
 }
 
 function PasswordFields({
@@ -207,7 +210,7 @@ export function SetupForm({ status, onSetUp }: SetupFormProps): ReactElement {
     } catch (err: unknown) {
       setError(
         failureMessage(err, t, {
-          permission_denied: t('auth.setup.codeInvalid'),
+          'permission_denied:code': t('auth.setup.codeInvalid'),
           conflict: t('auth.setup.alreadySetUp'),
         }),
       );
@@ -301,7 +304,9 @@ export function RecoveryForm({ status, onRecovered, onBack }: RecoveryFormProps)
       await completeRecovery(token.trim(), password);
       onRecovered();
     } catch (err: unknown) {
-      setError(failureMessage(err, t, { permission_denied: t('auth.recovery.tokenInvalid') }));
+      setError(
+        failureMessage(err, t, { 'permission_denied:token': t('auth.recovery.tokenInvalid') }),
+      );
     } finally {
       setBusy(false);
     }

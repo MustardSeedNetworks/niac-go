@@ -83,9 +83,9 @@ func (s *Server) handleSimulationAttachments(w http.ResponseWriter, r *http.Requ
 		if writeManagedConfigPathError(w, r, err) {
 			return
 		}
-		writeAPIError(w, r, apierr.Wrap(err, apierr.ConfigInvalid, "The configuration could not be read.",
+		writeAPIError(w, r, daemonFailure(apierr.Wrap(err, apierr.ConfigInvalid, "The configuration could not be read.",
 			"Fix the problems listed, or pick another configuration from `niac list scenarios`.").
-			WithDetails(preflightErrorDetails(err)...))
+			WithDetails(preflightErrorDetails(err)...)))
 		return
 	}
 	if attachments.Attachments == nil {

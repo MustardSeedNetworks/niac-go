@@ -3,6 +3,7 @@ package api
 import (
 	"errors"
 	"fmt"
+	"io/fs"
 	"log/slog"
 	"net/http"
 	"strings"
@@ -52,6 +53,12 @@ func errorFunc(w http.ResponseWriter, r *http.Request, status int, code, message
 		writeAPIError(w, r, apierr.Wrap(errors.New("middleware code "+code), apierr.PermissionDenied, message,
 			"Fetch a fresh token from /api/v1/csrf-token and retry; reloading the page does this.").
 			WithField(csrfHeader))
+		return
+	}
+	if status == http.StatusForbidden && code == "forbidden" {
+		writeAPIError(w, r, apierr.Wrap(errors.New("middleware code "+code), apierr.PermissionDenied,
+			message, "Sign in to the web UI, or use a token with that scope: the daemon's local credential "+
+				"(run the CLI as the daemon's account or root) or NIAC_API_TOKEN."))
 		return
 	}
 	resolver().ErrorFunc()(w, r, status, code, message)
@@ -163,14 +170,18 @@ const sessionIDHint = "Use 1 to 40 lowercase letters, numbers or hyphens, starti
 
 // hostFailure classifies an OS failure on the daemon's own storage: a full
 // disk, a permission or a missing path becomes the refusal that names it, and
-// anything else is an internal fault saying what could not be done.
+// anything else is an internal fault saying what could not be done. Only a
+// failure that names its path is classified: classify reads a permission
+// error without one as a raw-socket privilege, which storage never is.
 func hostFailure(err error, message string) *apierr.Error {
 	if errors.Is(err, syscall.ENOSPC) {
 		return apierr.Wrap(err, apierr.Precondition, message+" The disk is full.",
 			"Free space on the disk that holds the NIAC data directory, then retry.")
 	}
-	if refusal := classify.Cause(err); refusal != nil {
-		return refusal
+	if _, onPath := errors.AsType[*fs.PathError](err); onPath {
+		if refusal := classify.Cause(err); refusal != nil {
+			return refusal
+		}
 	}
 	return internalFault(err, message)
 }

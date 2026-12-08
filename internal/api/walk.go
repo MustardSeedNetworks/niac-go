@@ -10,7 +10,6 @@ import (
 	"strings"
 
 	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
-	"github.com/MustardSeedNetworks/foundation/pkg/apierr/classify"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/config"
 	"github.com/MustardSeedNetworks/niac-go/internal/library"
@@ -37,10 +36,7 @@ func walkPathRefusal(filename string, cause error) *apierr.Error {
 // walkReadFault answers a walk file that exists but could not be read or
 // rewritten: a filesystem cause keeps its own hint, anything else is a fault.
 func walkReadFault(cause error, message string) *apierr.Error {
-	if classified := classify.Cause(cause); classified != nil {
-		return classified
-	}
-	return internalFault(cause, message)
+	return hostFailure(cause, message)
 }
 
 // SECURITY FIX #154, #166: Secure path validation for walk files

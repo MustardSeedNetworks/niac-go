@@ -209,10 +209,7 @@ func configReadFailure(err error, internalMessage string) *apierr.Error {
 			"Restore the file, or start the scenario again with "+
 				"`niac simulation start -i <interface> --scenario <name>`.")
 	}
-	if e := classify.Cause(err); e != nil {
-		return e
-	}
-	return internalFault(err, internalMessage)
+	return hostFailure(err, internalMessage)
 }
 
 // applyFailure explains a configuration the daemon could not apply to the
@@ -374,10 +371,7 @@ func replayStartFailure(err error) *apierr.Error {
 // filesFailure explains a capture, walk or config folder that could not be
 // listed: an operating-system condition the operator can fix, or a daemon fault.
 func filesFailure(err error) *apierr.Error {
-	if e := classify.Cause(err); e != nil {
-		return e
-	}
-	return internalFault(err, "The file list could not be read.")
+	return hostFailure(err, "The file list could not be read.")
 }
 
 func (s *Server) handleReplay(w http.ResponseWriter, r *http.Request) {

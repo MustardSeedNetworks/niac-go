@@ -8,7 +8,6 @@ import (
 	"strings"
 
 	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
-	"github.com/MustardSeedNetworks/foundation/pkg/apierr/classify"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/config"
 	"github.com/MustardSeedNetworks/niac-go/internal/content"
@@ -270,11 +269,7 @@ func (s *Server) writeDraftStoreError(
 			fmt.Sprintf("Draft %s changed after you loaded it, so this change was not applied.", name),
 			"Reload the draft and apply your change again."))
 	default:
-		if classified := classify.Cause(err); classified != nil {
-			writeAPIError(w, r, classified)
-			return
-		}
-		writeAPIError(w, r, internalFault(err, fmt.Sprintf("Draft %s could not be %s.", name, operation)))
+		writeAPIError(w, r, hostFailure(err, fmt.Sprintf("Draft %s could not be %s.", name, operation)))
 	}
 }
 
