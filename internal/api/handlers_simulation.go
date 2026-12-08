@@ -206,11 +206,13 @@ func (s *Server) handleSimulationStart(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleSimulationStartError(w http.ResponseWriter, r *http.Request, err error) {
-	if refusal := simulationRefusal(err); refusal != nil {
-		writeAPIError(w, r, daemonFailure(refusal))
+	// The managed-root refusal arrives wrapped as an invalid configuration;
+	// naming the real fix (pick from the library) comes first.
+	if writeManagedConfigPathError(w, r, err) {
 		return
 	}
-	if writeManagedConfigPathError(w, r, err) {
+	if refusal := simulationRefusal(err); refusal != nil {
+		writeAPIError(w, r, daemonFailure(refusal))
 		return
 	}
 	// Anything unclassified is the daemon's own fault: an internal 500 whose

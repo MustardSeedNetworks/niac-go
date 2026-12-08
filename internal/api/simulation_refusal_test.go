@@ -113,6 +113,13 @@ func TestSimulationStartRefusals(t *testing.T) {
 			wantMessage: "outside NIAC-managed storage", wantHint: "niac list scenarios",
 		},
 		{
+			name: "configuration outside managed storage, as the daemon wraps it",
+			err: fmt.Errorf("%w: load configuration: %w", ErrSimulationConfigInvalid,
+				config.ErrPathOutsideManagedRoots),
+			wantStatus: http.StatusBadRequest, wantCode: apierr.InvalidInput,
+			wantMessage: "outside NIAC-managed storage", wantHint: "niac list scenarios",
+		},
+		{
 			name: "internal fault",
 			err: NewScrubbedError(
 				errors.New("capture ring allocation failed"),
