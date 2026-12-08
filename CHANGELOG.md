@@ -5,6 +5,18 @@ All notable changes to NIAC will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.134.18](https://github.com/MustardSeedNetworks/niac-go/compare/v0.134.17...v0.134.18) (2026-12-08)
+
+
+### Bug Fixes
+
+* **deps:** update dependency lucide-react to v1.84.0 ([#3274](https://github.com/MustardSeedNetworks/niac-go/issues/3274)) ([b02cd55](https://github.com/MustardSeedNetworks/niac-go/commit/b02cd5574f6fe239862acf5716880ad20a35e558))
+
+
+### Miscellaneous
+
+* **deps:** update node.js to v26.14.0 ([#3272](https://github.com/MustardSeedNetworks/niac-go/issues/3272)) ([dee605b](https://github.com/MustardSeedNetworks/niac-go/commit/dee605b3ba1d778d2bc6879a4a7f1f36453c9c06))
+
 ## [0.134.17](https://github.com/MustardSeedNetworks/niac-go/compare/v0.134.16...v0.134.17) (2026-12-08)
 
 
