@@ -557,12 +557,7 @@ func TestHandleDeviceCloneWithoutConfigIsRefused(t *testing.T) {
 
 	server.handleDevicesV2(rec, req)
 
-	if rec.Code != http.StatusUnprocessableEntity {
-		t.Fatalf("status = %d, want %d: %s", rec.Code, http.StatusUnprocessableEntity, rec.Body.String())
-	}
-	if body := decodeAPIError(t, rec); body.Code != apierr.Precondition {
-		t.Fatalf("code = %q, want %q", body.Code, apierr.Precondition)
-	}
+	assertRefusal(t, rec, http.StatusUnprocessableEntity, apierr.Precondition, "", "")
 }
 
 func TestHandleDeviceCloneDuplicateHostname(t *testing.T) {
