@@ -5,6 +5,13 @@ All notable changes to NIAC will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.134.15](https://github.com/MustardSeedNetworks/niac-go/compare/v0.134.14...v0.134.15) (2026-12-08)
+
+
+### Bug Fixes
+
+* **deps:** update dependency tailwind-merge to v3.7.2 ([#3266](https://github.com/MustardSeedNetworks/niac-go/issues/3266)) ([dc35685](https://github.com/MustardSeedNetworks/niac-go/commit/dc3568563aa897e4797e0cf4468457aabafc3d3f))
+
 ## [0.134.14](https://github.com/MustardSeedNetworks/niac-go/compare/v0.134.13...v0.134.14) (2026-12-08)
 
 
