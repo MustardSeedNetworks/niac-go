@@ -28,10 +28,11 @@ import {
   WIZARD_STEPS,
   type WizardState,
 } from '../components/wizard/wizard-types';
+import { useActionFailure } from '../hooks/useActionFailure';
 import { useSimulationStatus } from '../hooks/useSimulationStatus';
-import { useToast } from '../hooks/useToast';
 import { Button } from '../shared/Button';
 import { ActionButton } from '../ui/ActionButton';
+import { ActionFailure } from '../ui/ActionFailure';
 import { reportError } from '../utils/error-reporter';
 import { fileToText } from '../utils/file';
 import { newDraftName } from './wizard-draft-name';
@@ -76,7 +77,6 @@ export function NewSimulationWizardPage() {
   const permission = useActionPermission('edit');
   const { t } = useTranslation('pages');
   const { data: simStatus, loading, error } = useSimulationStatus();
-  const { showError } = useToast();
   const [state, setState] = useState<WizardState>(initialWizardState);
   const [draft, setDraft] = useState<ScenarioDraft | null>(null);
   const [draftContent, setDraftContent] = useState('');
@@ -84,8 +84,17 @@ export function NewSimulationWizardPage() {
   const guard = useUnsavedChangesGuard(draftDirty);
   const [draftSourceKey, setDraftSourceKey] = useState<string | null>(null);
   const [startedSessionId, setStartedSessionId] = useState<string | null>(null);
-  // Why the last Start was refused, kept beside Start (not a toast).
+  // Why the last Start was refused, kept beside Start until the binding changes.
   const [startError, setStartError] = useState<unknown>(undefined);
+  // Why the draft could not be made from the chosen source, or saved: shown
+  // above the wizard's buttons until the source or the content changes.
+  const prepareFailure = useActionFailure([
+    state.source,
+    state.userConfig,
+    state.uploadFile,
+    state.fleetRequest,
+  ]);
+  const saveFailure = useActionFailure([draftContent]);
 
   /**
    * Best-effort removal of a draft the wizard is done with.
@@ -111,6 +120,7 @@ export function NewSimulationWizardPage() {
   const prepareConfig = useCallback(
     async (targetStep: number) => {
       if (permission.disabled) return;
+      prepareFailure.clear();
       setState((s) => ({ ...s, starting: true }));
       try {
         const sourceKey = selectedSourceKey(state);
@@ -148,16 +158,26 @@ export function NewSimulationWizardPage() {
         setDraftSourceKey(sourceKey);
         setState((s) => ({ ...s, step: targetStep, starting: false }));
       } catch (err) {
-        showError(err);
+        prepareFailure.fail(err);
         setState((s) => ({ ...s, starting: false }));
       }
     },
-    [draft, draftSourceKey, discardDraft, state, showError, t, permission.disabled],
+    [
+      draft,
+      draftSourceKey,
+      discardDraft,
+      state,
+      prepareFailure.fail,
+      prepareFailure.clear,
+      t,
+      permission.disabled,
+    ],
   );
 
   const saveDraft = useCallback(async () => {
     if (!draft || !draftDirty) return true;
     if (permission.disabled) return false;
+    saveFailure.clear();
     setState((s) => ({ ...s, saving: true }));
     try {
       const saved = await replaceScenarioDraft(draft.name, draft.revision, draftContent);
@@ -166,12 +186,12 @@ export function NewSimulationWizardPage() {
       setDraftDirty(false);
       return true;
     } catch (err) {
-      showError(err);
+      saveFailure.fail(err);
       return false;
     } finally {
       setState((s) => ({ ...s, saving: false }));
     }
-  }, [draft, draftContent, draftDirty, showError, permission.disabled]);
+  }, [draft, draftContent, draftDirty, saveFailure.fail, saveFailure.clear, permission.disabled]);
 
   const cancelWizard = useCallback(async () => {
     if (draft) await discardDraft(draft);
@@ -382,6 +402,9 @@ export function NewSimulationWizardPage() {
           <FinishStep draftName={draft.name} sessionId={startedSessionId} />
         )}
       </div>
+
+      <ActionFailure error={saveFailure.error} data-testid="wizard-save-error" />
+      <ActionFailure error={prepareFailure.error} data-testid="wizard-prepare-error" />
 
       {currentStep === 'preflight' && (
         <div className="flex justify-start gap-default">

@@ -5,6 +5,7 @@ import { useColoringRules } from '../../hooks/useColoringRules';
 import { useDisplayFilter } from '../../hooks/useDisplayFilter';
 import { useTimeDisplay } from '../../hooks/useTimeDisplay';
 import { canFollowStream, getStreamFilter, sourceEndpoint } from '../../utils/conversations';
+import { warnOnce } from '../../utils/diagnostics';
 import {
   ancestorPaths,
   fullTree,
@@ -80,8 +81,9 @@ function loadPanes(): [number, number] {
     ) {
       return [parsed[0], parsed[1]];
     }
-  } catch {
+  } catch (error) {
     // An unreadable entry means the defaults.
+    warnOnce('capture-panes-parse', error);
   }
   return DEFAULT_PANES;
 }

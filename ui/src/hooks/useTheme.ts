@@ -13,6 +13,7 @@
  */
 
 import { useCallback, useSyncExternalStore } from 'react';
+import { warnOnce } from '../utils/diagnostics';
 
 /** Theme preference. */
 export type Theme = 'light' | 'dark' | 'system';
@@ -35,8 +36,9 @@ function readStoredTheme(): Theme {
     if (stored === 'light' || stored === 'dark' || stored === 'system') {
       return stored;
     }
-  } catch {
+  } catch (error) {
     // localStorage may be unavailable (private browsing)
+    warnOnce('theme-read', error);
   }
   return 'system';
 }
@@ -94,8 +96,9 @@ function subscribe(listener: () => void): () => void {
 function setTheme(theme: Theme): void {
   try {
     window.localStorage.setItem(STORAGE_KEY, theme);
-  } catch {
-    // Ignore storage failures (private browsing, quota)
+  } catch (error) {
+    // Private browsing or a full quota: the theme applies for this visit only.
+    warnOnce('theme-write', error);
   }
   publish(theme);
 }

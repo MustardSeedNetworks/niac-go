@@ -4,10 +4,12 @@ import { useTranslation } from 'react-i18next';
 import { isApiError } from '../../api/errors';
 import { installContentBundleWithProgress } from '../../api/library-client';
 import { iconSizes } from '../../constants/sizes';
+import { useActionFailure } from '../../hooks/useActionFailure';
 import { useToast } from '../../hooks/useToast';
 import { Button } from '../../shared/Button';
 import { Card } from '../../shared/Card';
 import { ActionButton } from '../../ui/ActionButton';
+import { ActionFailure } from '../../ui/ActionFailure';
 import { SmallText } from '../../ui/Typography';
 import { fileToBase64 } from '../../utils/file';
 import { formatBytes } from '../../utils/format';
@@ -49,9 +51,11 @@ function validateFile(file: File, invalidTypeMsg: string, tooLargeMsg: string, e
 export function ContentBundleUploader() {
   const { t } = useTranslation('pages');
   const { t: tCommon } = useTranslation('common');
-  const { addToast, showError } = useToast();
+  const { addToast } = useToast();
 
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  // Why the daemon refused the bundle; kept until another file is chosen.
+  const installFailure = useActionFailure([selectedFile]);
   const [validationError, setValidationError] = useState<string | null>(null);
   const [installing, setInstalling] = useState(false);
   const [uploadProgress, setUploadProgress] = useState<number | null>(null);
@@ -99,6 +103,7 @@ export function ContentBundleUploader() {
     }
     setInstalling(true);
     setValidationError(null);
+    installFailure.clear();
     setUploadProgress(0);
     try {
       const data = await fileToBase64(selectedFile);
@@ -123,13 +128,13 @@ export function ContentBundleUploader() {
           formatBytes(MAX_BUNDLE_SIZE);
         setValidationError(t('libraryFiles.installBundle.serverFileTooLarge', { size: limit }));
       } else {
-        showError(err, t('libraryFiles.installBundle.installFailedTitle'));
+        installFailure.fail(err);
       }
     } finally {
       setInstalling(false);
       setUploadProgress(null);
     }
-  }, [selectedFile, addToast, showError, t, handleClear]);
+  }, [selectedFile, addToast, installFailure.clear, installFailure.fail, t, handleClear]);
 
   return (
     <Card data-testid="content-bundle-uploader">
@@ -219,6 +224,8 @@ export function ContentBundleUploader() {
             </div>
           </div>
         )}
+
+        <ActionFailure error={installFailure.error} data-testid="content-bundle-install-error" />
 
         {validationError && (
           <div

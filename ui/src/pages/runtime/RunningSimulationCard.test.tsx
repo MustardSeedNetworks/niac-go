@@ -1,7 +1,8 @@
-import { screen } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { ApiError } from '../../api/errors';
 import '../../i18n';
 import { renderWithToasts } from '../../test/renderWithToasts';
 import { RunningSimulationCard } from './RunningSimulationCard';
@@ -24,9 +25,11 @@ describe('RunningSimulationCard', () => {
     fetchConfig.mockReset();
   });
 
-  it('surfaces a download failure as a toast, not a bespoke inline banner', async () => {
+  it('shows a download failure inline beside the buttons, not as a toast', async () => {
     const user = userEvent.setup();
-    fetchConfig.mockRejectedValue(new Error('daemon unreachable'));
+    fetchConfig.mockRejectedValue(
+      new ApiError('No configuration is loaded.', 503, 'unavailable', [], 'REQ-DL'),
+    );
 
     renderWithToasts(
       <MemoryRouter>
@@ -41,7 +44,9 @@ describe('RunningSimulationCard', () => {
 
     await user.click(screen.getByRole('button', { name: 'Download YAML' }));
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('daemon unreachable');
+    const shown = await screen.findByTestId('runtime-download-error');
+    expect(shown).toHaveTextContent('No configuration is loaded.');
+    expect(within(shown).getByTestId('action-error-request-id')).toHaveTextContent('REQ-DL');
   });
 
   it('does not show an error after a successful download', async () => {

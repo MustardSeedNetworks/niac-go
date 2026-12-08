@@ -23,13 +23,13 @@ it('checks once per interval and reports recovery', async () => {
     await vi.advanceTimersByTimeAsync(0);
   });
   await initialCheck;
-  expect(result.current).toBe('disconnected');
+  expect(result.current.status).toBe('disconnected');
   expect(mockedRequest).toHaveBeenCalledTimes(1);
   const nextCheck: Promise<void> = act(async () => {
     await vi.advanceTimersByTimeAsync(15_000);
   });
   await nextCheck;
-  expect(result.current).toBe('connected');
+  expect(result.current.status).toBe('connected');
   expect(mockedRequest).toHaveBeenCalledTimes(2);
 });
 
@@ -66,17 +66,20 @@ it('times out a stalled request and recovers on the next check', async () => {
   );
   const { result } = renderHook(useConnectionStatus);
   const signal = mockedRequest.mock.calls[0]?.[1]?.signal;
-  expect(result.current).toBe('checking');
+  expect(result.current.status).toBe('checking');
   const deadline: Promise<void> = act(async () => {
     await vi.advanceTimersByTimeAsync(5_000);
   });
   await deadline;
   expect(signal?.aborted).toBe(true);
-  expect(result.current).toBe('disconnected');
+  expect(result.current.status).toBe('disconnected');
+  // A stalled request says it timed out, not that it was cancelled.
+  expect(result.current.error?.message).toBe('The daemon did not answer in time.');
   const recovery: Promise<void> = act(async () => {
     await vi.advanceTimersByTimeAsync(10_000);
   });
   await recovery;
-  expect(result.current).toBe('connected');
+  expect(result.current.status).toBe('connected');
+  expect(result.current.error).toBeNull();
   expect(mockedRequest).toHaveBeenCalledTimes(2);
 });

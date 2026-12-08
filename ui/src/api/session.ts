@@ -1,9 +1,10 @@
+import { warnOnce } from '../utils/diagnostics';
+import { parseApiError } from './parseApiError';
 import {
   AUTH_DISCONNECT_EVENT,
   buildUrl,
   fetchCSRFToken,
   LOGOUT_PATH,
-  parseApiError,
   refreshSession,
   resetSession,
 } from './requestCore';
@@ -56,7 +57,8 @@ async function postLogout(withCSRF: boolean): Promise<Response | null> {
       headers,
       credentials: 'same-origin',
     });
-  } catch {
+  } catch (error) {
+    warnOnce(withCSRF ? 'logout-with-csrf' : 'logout-refresh-cookie', error);
     return null;
   }
 }

@@ -2,10 +2,11 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { forgetSavedSession } from '../../api/client';
 import type { FailedRecoverySession, SimulationRecovery } from '../../api/types';
-import { useToast } from '../../hooks/useToast';
+import { useActionFailure } from '../../hooks/useActionFailure';
 import { Card } from '../../shared/Card';
 import { ConfirmDialog } from '../../shared/ConfirmDialog';
 import { ActionButton } from '../../ui/ActionButton';
+import { ActionFailure } from '../../ui/ActionFailure';
 import { useDialogLabels } from '../../ui/dialogLabels';
 import { SmallText } from '../../ui/Typography';
 
@@ -23,21 +24,23 @@ interface SavedSessionRecoveryCardProps {
 export function SavedSessionRecoveryCard({ recovery, onForgotten }: SavedSessionRecoveryCardProps) {
   const { t } = useTranslation('pages');
   const dialogLabels = useDialogLabels();
-  const { showError } = useToast();
   const [target, setTarget] = useState<FailedRecoverySession | null>(null);
   const [forgetting, setForgetting] = useState(false);
 
   const failed = recovery.failed ?? [];
+  // Kept beside the list until the set of saved sessions changes.
+  const forgetFailure = useActionFailure([failed.map((session) => session.sessionId).join(',')]);
   if (recovery.state !== 'failed' || failed.length === 0) return null;
 
   const confirmForget = async () => {
     if (!target) return;
     setForgetting(true);
+    forgetFailure.clear();
     try {
       await forgetSavedSession(target.sessionId);
       onForgotten();
     } catch (err) {
-      showError(err);
+      forgetFailure.fail(err);
     } finally {
       setForgetting(false);
       setTarget(null);
@@ -76,6 +79,7 @@ export function SavedSessionRecoveryCard({ recovery, onForgotten }: SavedSession
             </li>
           ))}
         </ul>
+        <ActionFailure error={forgetFailure.error} data-testid="forget-saved-session-error" />
       </div>
       <ConfirmDialog
         {...dialogLabels}

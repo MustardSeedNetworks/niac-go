@@ -79,12 +79,12 @@ test('a list that fails says so and retries, instead of reading as an empty libr
     await expect(failure).toBeVisible();
     await expect(failure).toContainText("Couldn't load the network list.");
     await expect(failure).toContainText('Content library failed to open at startup');
-    await expect(page.getByTestId('config-picker-request-id')).toContainText('E2E-LIST-FAILED');
+    await expect(failure.getByTestId('action-error-request-id')).toHaveText('E2E-LIST-FAILED');
     await expect(page.getByTestId('config-picker-empty')).toHaveCount(0);
     await expect(page.getByText(/Nothing matches/)).toHaveCount(0);
 
     await page.unroute(isNetworkList);
-    await page.getByTestId('config-picker-retry').click();
+    await failure.getByTestId('action-error-retry').click();
     await expect(page.getByTestId('config-item-saved:hospital')).toBeVisible();
     await expect(failure).toHaveCount(0);
   });

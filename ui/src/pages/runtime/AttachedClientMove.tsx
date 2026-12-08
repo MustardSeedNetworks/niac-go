@@ -1,11 +1,11 @@
 import { type FormEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { pinSessionClient } from '../../api/client';
-import { type ApiErrorDetail, isApiError } from '../../api/errors';
 import type { AttachmentPort, CompiledAttachment, ObservedClient } from '../../api/types';
 import { selectClassName } from '../../components/device-editor/types';
+import { useActionFailure } from '../../hooks/useActionFailure';
 import { ActionButton } from '../../ui/ActionButton';
-import { ApiErrorMessage } from '../../ui/ApiErrorMessage';
+import { ActionFailure } from '../../ui/ActionFailure';
 import { SmallText } from '../../ui/Typography';
 
 interface AttachedClientMoveProps {
@@ -53,10 +53,8 @@ export function AttachedClientMove({
   const [port, setPort] = useState('');
   const [moving, setMoving] = useState(false);
   const [moved, setMoved] = useState<string | null>(null);
-  const [failure, setFailure] = useState<{
-    message: string;
-    details: readonly ApiErrorDetail[];
-  } | null>(null);
+  // Why the daemon refused the move; kept until another client or port is chosen.
+  const failure = useActionFailure([mac, port]);
 
   // The selected client can expire out of the list between polls.
   const selectedMac = movable.some((client) => client.mac === mac) ? mac : (movable[0]?.mac ?? '');
@@ -68,7 +66,7 @@ export function AttachedClientMove({
     if (!target) return;
     setMoving(true);
     setMoved(null);
-    setFailure(null);
+    failure.clear();
     try {
       await pinSessionClient(sessionId, {
         mac: selectedMac,
@@ -85,10 +83,7 @@ export function AttachedClientMove({
       setPort('');
       onMoved();
     } catch (caught) {
-      setFailure({
-        message: t('runtime.clients.move.failed', { error: (caught as Error).message }),
-        details: isApiError(caught) ? caught.details : [],
-      });
+      failure.fail(caught);
     } finally {
       setMoving(false);
     }
@@ -163,7 +158,7 @@ export function AttachedClientMove({
           {moved}
         </SmallText>
       )}
-      {failure && <ApiErrorMessage message={failure.message} details={failure.details} />}
+      <ActionFailure error={failure.error} data-testid="attached-client-move-error" />
     </form>
   );
 }

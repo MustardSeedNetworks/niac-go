@@ -11,6 +11,7 @@ import type {
   DraftBehaviorTimeline,
   DraftBehaviorTraffic,
 } from '../../api/library-client';
+import { warnOnce } from '../../utils/diagnostics';
 
 type UnknownRecord = Record<string, unknown>;
 
@@ -124,7 +125,9 @@ export function parseDraftBehaviorTimelines(content: string): DraftBehaviorTimel
     return root.behavior_timelines
       .map(timeline)
       .filter((entry): entry is DraftBehaviorTimeline => entry !== null);
-  } catch {
+  } catch (error) {
+    // A draft that is mid-edit may not parse; the composer starts with no timelines.
+    warnOnce('behavior-timelines-parse', error);
     return [];
   }
 }

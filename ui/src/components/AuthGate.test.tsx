@@ -237,4 +237,21 @@ describe('AuthGate', () => {
     renderGate();
     await waitFor(() => expect(screen.getByTestId('auth-unreachable')).toBeVisible());
   });
+
+  it('says why the daemon could not be reached, and tries again on Retry', async () => {
+    mocks.fetchSession.mockRejectedValueOnce(
+      new ApiError('Bad gateway', 502, 'unreachable', [], 'REQ-GW'),
+    );
+    renderGate();
+
+    const shown = await screen.findByTestId('auth-unreachable-error');
+    expect(shown).toHaveTextContent('auth.connectionFailed');
+    expect(screen.getByTestId('action-error-request-id')).toHaveTextContent('REQ-GW');
+
+    mocks.getSetupStatus.mockResolvedValue({ needsSetup: false });
+    mocks.getRecoveryStatus.mockResolvedValue({ active: false, triggerFile: '/x' });
+    fireEvent.click(screen.getByTestId('action-error-retry'));
+
+    expect(await screen.findByTestId('login-username')).toBeVisible();
+  });
 });

@@ -20,6 +20,7 @@ import { useTranslation } from 'react-i18next';
 import type { ConnectionState } from '../hooks/useConnectionStatus';
 import { type Theme, useTheme } from '../hooks/useTheme';
 import { languages } from '../i18n';
+import type { ActionErrorValue } from '../shared/ActionError';
 import { FormField } from '../shared/FormField';
 import { RightDrawer } from '../shared/RightDrawer';
 import { SegmentedControl } from '../shared/SegmentedControl';
@@ -27,10 +28,14 @@ import { Select } from '../shared/Select';
 import { SettingsTabs } from '../shared/SettingsTabs';
 import { layout } from '../styles/themeLayout';
 import { cn } from '../styles/themeUtils';
+import { ActionFailure } from '../ui/ActionFailure';
 import { ConnectionStatus } from '../ui/ConnectionStatus';
 
 interface SettingsDrawerProps {
   connectionStatus: ConnectionState;
+  /** Why the daemon cannot be reached, when it cannot. */
+  connectionError: ActionErrorValue | null;
+  onRecheckConnection: () => void;
   isOpen: boolean;
   onClose: () => void;
   version?: string;
@@ -54,6 +59,8 @@ const TABS: TabConfig[] = [
 
 export function SettingsDrawer({
   connectionStatus,
+  connectionError,
+  onRecheckConnection,
   isOpen,
   onClose,
   version = '0.0.0',
@@ -80,7 +87,13 @@ export function SettingsDrawer({
       >
         <div className="stack-xl">
           {activeTab === 'appearance' && <AppearanceSection />}
-          {activeTab === 'daemon' && <DaemonSection status={connectionStatus} />}
+          {activeTab === 'daemon' && (
+            <DaemonSection
+              status={connectionStatus}
+              error={connectionError}
+              onRecheck={onRecheckConnection}
+            />
+          )}
           {activeTab === 'about' && <AboutSection version={version} />}
         </div>
       </SettingsTabs>
@@ -176,7 +189,15 @@ function AppearanceSection(): ReactElement {
 // Daemon Section
 // =============================================================================
 
-function DaemonSection({ status }: { status: ConnectionState }): ReactElement {
+function DaemonSection({
+  status,
+  error,
+  onRecheck,
+}: {
+  status: ConnectionState;
+  error: ActionErrorValue | null;
+  onRecheck: () => void;
+}): ReactElement {
   const { t } = useTranslation('settings');
   return (
     <Section title={t('daemon.connectionTitle')} description={t('daemon.connectionDescription')}>
@@ -191,6 +212,11 @@ function DaemonSection({ status }: { status: ConnectionState }): ReactElement {
       >
         <ConnectionStatus status={status} />
       </SettingRow>
+      <ActionFailure
+        error={status === 'disconnected' ? error : null}
+        onRetry={onRecheck}
+        data-testid="daemon-connection-error"
+      />
     </Section>
   );
 }

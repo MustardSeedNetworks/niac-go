@@ -43,7 +43,7 @@ export default function App() {
 }
 
 function AppShell() {
-  const status = useConnectionStatus();
+  const { status, error: connectionError, recheck: recheckConnection } = useConnectionStatus();
   const { isDark, toggleTheme } = useTheme();
   const { t: tCommon } = useTranslation('common');
   const { sessionId, setSessionId, sessions } = useAppContext();
@@ -181,6 +181,8 @@ function AppShell() {
       </Suspense>
       <SettingsDrawer
         connectionStatus={status}
+        connectionError={connectionError}
+        onRecheckConnection={recheckConnection}
         isOpen={settingsOpen}
         onClose={() => setSettingsOpen(false)}
         version={version}

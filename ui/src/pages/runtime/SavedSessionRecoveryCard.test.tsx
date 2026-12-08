@@ -1,6 +1,7 @@
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { ApiError } from '../../api/errors';
 import type { SimulationRecovery } from '../../api/types';
 import '../../i18n';
 import { renderWithToasts } from '../../test/renderWithToasts';
@@ -74,16 +75,30 @@ describe('SavedSessionRecoveryCard', () => {
     expect(forgetSavedSession).not.toHaveBeenCalled();
   });
 
-  it('shows the failure as a toast and does not reload', async () => {
+  it('shows why the daemon refused beside the list, keeps it, and does not reload', async () => {
     const user = userEvent.setup();
     const onForgotten = vi.fn();
-    forgetSavedSession.mockRejectedValue(new Error('admin scope required'));
+    forgetSavedSession.mockRejectedValue(
+      new ApiError(
+        'admin scope required',
+        403,
+        'permission_denied',
+        [],
+        'REQ-7',
+        'Sign in with an admin token.',
+      ),
+    );
     renderWithToasts(<SavedSessionRecoveryCard recovery={failed} onForgotten={onForgotten} />);
 
     await user.click(screen.getByTestId('forget-saved-session-modern'));
     await user.click(await screen.findByRole('button', { name: 'Forget' }));
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('admin scope required');
+    const shown = await screen.findByTestId('forget-saved-session-error');
+    expect(shown).toHaveTextContent('admin scope required');
+    expect(within(shown).getByTestId('action-error-hint')).toHaveTextContent(
+      'Sign in with an admin token.',
+    );
+    expect(within(shown).getByTestId('action-error-request-id')).toHaveTextContent('REQ-7');
     expect(onForgotten).not.toHaveBeenCalled();
   });
 

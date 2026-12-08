@@ -37,6 +37,7 @@ import esSettings from '@locales/es/settings.json';
 import i18n, { type Resource } from 'i18next';
 import LanguageDetector from 'i18next-browser-languagedetector';
 import { initReactI18next } from 'react-i18next';
+import { warnOnce } from '../utils/diagnostics';
 
 export const languages = [
   { code: 'en', label: 'English', nativeLabel: 'English' },
@@ -102,8 +103,9 @@ i18n
 
     debug: import.meta.env.DEV && import.meta.env.MODE !== 'test',
   })
-  .catch(() => {
+  .catch((error: unknown) => {
     // i18n initialization failure is non-recoverable, app will use fallback strings
+    warnOnce('i18n-init', error);
   });
 
 // Keep the document's lang attribute in sync with the active locale.

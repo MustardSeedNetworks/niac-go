@@ -2,6 +2,7 @@ import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../../api/errors';
+import { parseApiError } from '../../api/parseApiError';
 import '../../i18n';
 import { PreflightStep } from './PreflightStep';
 
@@ -37,14 +38,37 @@ describe('PreflightStep start refusal', () => {
     render(<PreflightStep request={request} onStart={vi.fn()} startError={refusal} />);
 
     const shown = await screen.findByTestId('start-error');
-    expect(within(shown).getByTestId('api-error-message')).toHaveTextContent(
-      'Interface feth0 does not exist on this host.',
+    expect(shown).toHaveTextContent('Interface feth0 does not exist on this host.');
+    expect(within(shown).getByTestId('action-error-hint')).toHaveTextContent(
+      "What to do Pick one of this host's interfaces: en0, lo0.",
     );
-    expect(within(shown).getByTestId('api-error-hint')).toHaveTextContent(
-      "What to do: Pick one of this host's interfaces: en0, lo0.",
+    expect(within(shown).getByTestId('action-error-request-id')).toHaveTextContent('REQ-42');
+    expect(within(shown).getByTestId('action-error-details')).toHaveTextContent(
+      'interface does not exist',
     );
-    expect(within(shown).getByTestId('api-error-request-id')).toHaveTextContent('REQ-42');
-    expect(within(shown).getByText('interface: does not exist')).toBeInTheDocument();
+  });
+
+  it('renders the same refusal from the apierr body shape', async () => {
+    const refusal = parseApiError(
+      JSON.stringify({
+        code: 'interface_not_found',
+        message: 'Interface feth0 does not exist on this host.',
+        hint: "Pick one of this host's interfaces: en0, lo0.",
+        details: [{ field: 'interface', reason: 'does not exist' }],
+        requestId: 'REQ-42',
+      }),
+      422,
+    );
+
+    render(<PreflightStep request={request} onStart={vi.fn()} startError={refusal} />);
+
+    const shown = await screen.findByTestId('start-error');
+    expect(shown).toHaveTextContent('Interface feth0 does not exist on this host.');
+    expect(within(shown).getByTestId('action-error-details')).toHaveTextContent(
+      'interface does not exist',
+    );
+    expect(within(shown).getByTestId('action-error-request-id')).toHaveTextContent('REQ-42');
+    expect(within(shown).getByTestId('action-error-code')).toHaveTextContent('interface_not_found');
   });
 
   it('tells the parent when the operator changes the binding, so the refusal can clear', async () => {

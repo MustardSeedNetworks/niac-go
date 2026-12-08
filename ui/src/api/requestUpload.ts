@@ -1,10 +1,10 @@
 import { ApiError, NetworkError, TimeoutError } from './errors';
+import { parseApiError } from './parseApiError';
 import {
   buildRequestHeaders,
   buildUrl,
   invalidatePendingReads,
   notifyIfAuthenticationFailed,
-  parseApiError,
   refreshSession,
   toCamelCase,
 } from './requestCore';

@@ -190,6 +190,35 @@ describe('ConfigPicker', () => {
       expect(fetchLibraryNetworks).toHaveBeenCalledTimes(1);
     });
 
+    it('lists the daemon findings when a Java DSL import is refused', async () => {
+      const user = userEvent.setup();
+      fetchLibraryNetworks.mockResolvedValue(mixed());
+      importConfig.mockRejectedValue(
+        new ApiError(
+          'The Java DSL could not be converted.',
+          400,
+          'invalid_input',
+          [{ field: 'device r1', issue: 'unknown keyword "snmpv9"', line: 4 }],
+          'REQ-IMPORT',
+          'Fix the line and upload the file again.',
+        ),
+      );
+      renderPicker();
+      const dsl = new File(['device r1 {\n  snmpv9 on\n}'], 'lab.cfg');
+
+      await user.upload(await screen.findByTestId('config-upload'), dsl);
+
+      const shown = await screen.findByTestId('config-convert-error');
+      expect(shown).toHaveTextContent('The Java DSL could not be converted.');
+      expect(within(shown).getByTestId('action-error-details')).toHaveTextContent(
+        'device r1 line 4: unknown keyword "snmpv9"',
+      );
+      expect(within(shown).getByTestId('action-error-hint')).toHaveTextContent(
+        'upload the file again',
+      );
+      expect(within(shown).getByTestId('action-error-request-id')).toHaveTextContent('REQ-IMPORT');
+    });
+
     it('offers Duplicate in the compact list too', async () => {
       const user = userEvent.setup();
       fetchLibraryNetworks.mockResolvedValue(mixed());
@@ -211,7 +240,7 @@ describe('ConfigPicker', () => {
         name: 'a daemon error',
         error: new ApiError('Failed to list networks', 500, 'library_list_failed', [], 'REQ123'),
         shows: 'Failed to list networks',
-        requestId: 'Request ID: REQ123',
+        requestId: 'REQ123',
       },
       {
         name: 'a timeout',
@@ -222,7 +251,7 @@ describe('ConfigPicker', () => {
       {
         name: 'an unreachable daemon',
         error: new NetworkError(),
-        shows: 'Network error: Unable to reach the server',
+        shows: 'Could not reach the daemon.',
         requestId: null,
       },
     ])('reports $name with a retry, not an empty list', async ({ error, shows, requestId }) => {
@@ -230,14 +259,14 @@ describe('ConfigPicker', () => {
       renderPicker();
 
       const panel = await screen.findByTestId('config-picker-load-error');
-      expect(within(panel).getByText("Couldn't load the network list.")).toBeVisible();
-      expect(within(panel).getByRole('alert')).toHaveTextContent(shows);
+      expect(panel).toHaveTextContent("Couldn't load the network list.");
+      expect(panel).toHaveTextContent(shows);
       if (requestId) {
-        expect(screen.getByTestId('config-picker-request-id')).toHaveTextContent(requestId);
+        expect(within(panel).getByTestId('action-error-request-id')).toHaveTextContent(requestId);
       } else {
-        expect(screen.queryByTestId('config-picker-request-id')).not.toBeInTheDocument();
+        expect(within(panel).queryByTestId('action-error-request-id')).not.toBeInTheDocument();
       }
-      expect(screen.getByTestId('config-picker-retry')).toBeVisible();
+      expect(within(panel).getByTestId('action-error-retry')).toBeVisible();
       expect(screen.queryByTestId('config-picker-empty')).not.toBeInTheDocument();
       expect(screen.queryByText(/Nothing matches/)).not.toBeInTheDocument();
     });
@@ -249,7 +278,7 @@ describe('ConfigPicker', () => {
         .mockResolvedValueOnce([network('small-office', 'Branch office')]);
       renderPicker();
 
-      await user.click(await screen.findByTestId('config-picker-retry'));
+      await user.click(await screen.findByTestId('action-error-retry'));
 
       expect(await screen.findByTestId('config-item-saved:small-office')).toBeVisible();
       expect(screen.queryByTestId('config-picker-load-error')).not.toBeInTheDocument();

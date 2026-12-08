@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { parseDocument } from 'yaml';
+import { toActionError } from '../api/actionError';
 import { updateConfig, updateDevice } from '../api/client';
 import { isApiError } from '../api/errors';
 import type { LibraryFileEntry } from '../api/library-client';
@@ -17,17 +18,19 @@ import {
 import { TableSection } from '../components/TableSection';
 import { POLL_INTERVALS } from '../constants/polling';
 import { useAppState } from '../contexts/AppContext';
+import { useActionFailure } from '../hooks/useActionFailure';
 import { useConfigResource, useLibraryResource } from '../hooks/usePageResources';
 import { Alert } from '../shared/Alert';
 import { Button, ButtonLink } from '../shared/Button';
 import { Card, CardRow } from '../shared/Card';
 import { Skeleton } from '../shared/Skeleton';
 import { ActionButton } from '../ui/ActionButton';
+import { ActionFailure } from '../ui/ActionFailure';
 import { linkTo } from '../ui/linkTo';
 import { SmallText } from '../ui/Typography';
 import { findDeviceFragment } from '../utils/device-fragment';
 import { copyToClipboard } from '../utils/file';
-import { formatBytes, formatTime, getErrorMessage } from '../utils/format';
+import { formatBytes, formatTime } from '../utils/format';
 
 /**
  * Devices Page - list + detail over the loaded config.
@@ -154,10 +157,10 @@ function ConfigEditorCard({
   });
   const [value, setValue] = useState('');
   const [saving, setSaving] = useState(false);
-  const [status, setStatus] = useState<{
-    tone: 'success' | 'error';
-    message: string;
-  } | null>(null);
+  const [status, setStatus] = useState<string | null>(null);
+  // Why the last save (or walk copy) failed, with the daemon's findings and
+  // request ID; kept until the operator edits the text.
+  const saveFailure = useActionFailure([value]);
   // Line reported by a structured YAML parse error (see internal/api
   // ErrorDetail.line), so the editor can highlight and scroll to it.
   const [errorLine, setErrorLine] = useState<number | null>(null);
@@ -209,12 +212,13 @@ function ConfigEditorCard({
     if (fragment) {
       const problem = fragmentProblem(value);
       if (problem) {
-        setStatus({ tone: 'error', message: t(`devices.${problem}`) });
+        saveFailure.setError({ message: t(`devices.${problem}`) });
         return false;
       }
     }
     setSaving(true);
     setStatus(null);
+    saveFailure.clear();
     setErrorLine(null);
     try {
       if (fragment && selected) {
@@ -237,20 +241,11 @@ function ConfigEditorCard({
         setValue(updated.content);
       }
       setDirty(false);
-      setStatus({
-        tone: 'success',
-        message: fragment ? t('devices.deviceSaved') : t('devices.configSaved'),
-      });
+      setStatus(fragment ? t('devices.deviceSaved') : t('devices.configSaved'));
       return true;
     } catch (err) {
-      const detail = isApiError(err) ? err.details[0] : undefined;
-      const line = detail?.line ?? null;
-      const message =
-        line !== null && detail
-          ? t('devices.configParseErrorLine', { line, message: detail.issue })
-          : getErrorMessage(err);
-      setErrorLine(line);
-      setStatus({ tone: 'error', message });
+      setErrorLine(isApiError(err) ? (err.details[0]?.line ?? null) : null);
+      saveFailure.fail(err);
       return false;
     } finally {
       setSaving(false);
@@ -260,12 +255,9 @@ function ConfigEditorCard({
   const handleWalkCopy = async (name: string) => {
     try {
       await copyToClipboard(name);
-      setStatus({ tone: 'success', message: t('devices.walkCopied', { name }) });
+      setStatus(t('devices.walkCopied', { name }));
     } catch (err) {
-      setStatus({
-        tone: 'error',
-        message: getErrorMessage(err) || t('devices.walkCopyError'),
-      });
+      saveFailure.setError({ ...toActionError(err), message: t('devices.walkCopyError') });
     }
   };
 
@@ -295,7 +287,7 @@ function ConfigEditorCard({
     <>
       <UnsavedChangesModal
         open={guard.pending}
-        error={status?.tone === 'error' ? status.message : undefined}
+        error={saveFailure.error?.message}
         saving={saving}
         onCancel={guard.cancelNavigate}
         onDiscard={() => {
@@ -350,13 +342,8 @@ function ConfigEditorCard({
               readOnly={loading || saving}
               errorLine={errorLine}
             />
-            {status && (
-              <SmallText
-                className={status.tone === 'success' ? 'text-status-success' : 'text-status-error'}
-              >
-                {status.message}
-              </SmallText>
-            )}
+            {status && <SmallText className="text-status-success">{status}</SmallText>}
+            <ActionFailure error={saveFailure.error} data-testid="config-save-error" />
             <div className="flex flex-wrap gap-default mt-heading">
               <ActionButton
                 variant="primary"

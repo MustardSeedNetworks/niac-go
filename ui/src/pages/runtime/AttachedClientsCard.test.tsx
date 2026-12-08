@@ -238,9 +238,9 @@ describe('AttachedClientsCard', () => {
       });
       fireEvent.click(screen.getByTestId('attached-client-move-submit'));
 
-      const alert = await screen.findByRole('alert');
-      expect(alert).toHaveTextContent('Could not move the client: Scenario preflight failed');
-      expect(alert).toHaveTextContent('attachments[0].pins[0]: port is held by another pin');
+      const alert = await screen.findByTestId('attached-client-move-error');
+      expect(alert).toHaveTextContent('Scenario preflight failed');
+      expect(alert).toHaveTextContent('attachments[0].pins[0] port is held by another pin');
       expect(screen.queryByRole('status')).not.toBeInTheDocument();
     });
   });

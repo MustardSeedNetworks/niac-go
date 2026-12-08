@@ -67,8 +67,9 @@ export const BpfFilterBar = memo(function BpfFilterBar() {
             setInput(state.filter);
           }
         }
-      } catch {
-        // Ignore fetch errors on mount (server may not be running)
+      } catch (error) {
+        // The bar still works without the current filter (the server may not be running).
+        warnOnce('capture-filter-load', error);
       }
     }
 
@@ -223,3 +224,4 @@ export const BpfFilterBar = memo(function BpfFilterBar() {
 });
 
 import { useActionPermission } from '../contexts/ScopeContext';
+import { warnOnce } from '../utils/diagnostics';

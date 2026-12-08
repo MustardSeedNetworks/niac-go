@@ -14,11 +14,12 @@ vi.mock('../contexts/ScopeContext', () => ({
  * without stopping anything, Cancel dismisses it without calling
  * `stopSimulation`, and confirming calls it exactly once.
  */
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
 import { MemoryRouter } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { ApiError } from '../api/errors';
 import type { SimulationPreflightReport, SimulationPreflightRequest } from '../api/fabric-types';
 import type { SimulationRequest, SimulationStatus } from '../api/types';
 import { AppProvider } from '../contexts/AppContext';
@@ -131,6 +132,35 @@ describe('RuntimeControlPage — stop-simulation confirmation', () => {
     act(() => fireEvent.click(screen.getByRole('button', { name: /^stop$/i })));
 
     await waitFor(() => expect(stopSimulation).toHaveBeenCalledTimes(1));
+  });
+
+  it('shows why the daemon refused to stop, beside the run, and offers to try again', async () => {
+    stopSimulation.mockRejectedValue(
+      new ApiError(
+        'The session is busy shutting down.',
+        409,
+        'session_conflict',
+        [],
+        'REQ-STOP',
+        'Wait a few seconds, then stop it again.',
+      ),
+    );
+    renderPage();
+    fireEvent.click(await screen.findByRole('button', { name: /stop simulation/i }));
+    await screen.findByText(/interrupt the current run/i);
+    act(() => fireEvent.click(screen.getByRole('button', { name: /^stop$/i })));
+
+    const shown = await screen.findByTestId('runtime-stop-error');
+    expect(shown).toHaveTextContent('The session is busy shutting down.');
+    expect(within(shown).getByTestId('action-error-hint')).toHaveTextContent('stop it again');
+    expect(within(shown).getByTestId('action-error-request-id')).toHaveTextContent('REQ-STOP');
+
+    stopSimulation.mockResolvedValue(undefined);
+    fireEvent.click(within(shown).getByTestId('action-error-retry'));
+    await screen.findByText(/interrupt the current run/i);
+    act(() => fireEvent.click(screen.getByRole('button', { name: /^stop$/i })));
+
+    await waitFor(() => expect(screen.queryByTestId('runtime-stop-error')).not.toBeInTheDocument());
   });
 
   it('stops only the scenario selected from the active-session table', async () => {

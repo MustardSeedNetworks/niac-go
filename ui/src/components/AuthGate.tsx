@@ -1,5 +1,6 @@
 import { type ReactElement, type ReactNode, useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { toActionError } from '../api/actionError';
 import {
   getRecoveryStatus,
   getSetupStatus,
@@ -8,6 +9,9 @@ import {
 } from '../api/auth';
 import { AUTH_DISCONNECT_EVENT, AUTH_FAILURE_EVENT, resetSession } from '../api/requestCore';
 import { type DisconnectDetail, fetchSession } from '../api/session';
+import type { ActionErrorValue } from '../shared/ActionError';
+import { ActionFailure } from '../ui/ActionFailure';
+import { warnOnce } from '../utils/diagnostics';
 import { LoginForm, RecoveryForm, SetupForm } from './auth/AuthForms';
 
 interface AuthGateProps {
@@ -16,7 +20,7 @@ interface AuthGateProps {
 
 type GateState =
   | { step: 'checking' }
-  | { step: 'unreachable' }
+  | { step: 'unreachable'; error: ActionErrorValue }
   | { step: 'setup'; setup: SetupStatus }
   | { step: 'login'; recovery: RecoveryStatus | null }
   | { step: 'recovery'; recovery: RecoveryStatus }
@@ -41,10 +45,14 @@ export function AuthGate({ children }: AuthGateProps): ReactElement {
         setState({ step: 'setup', setup });
         return;
       }
-      const recovery = await getRecoveryStatus().catch(() => null);
+      const recovery = await getRecoveryStatus().catch((err: unknown) => {
+        // Recovery is an extra on the sign-in screen; sign-in works without it.
+        warnOnce('recovery-status', err);
+        return null;
+      });
       setState({ step: 'login', recovery });
-    } catch {
-      setState({ step: 'unreachable' });
+    } catch (err) {
+      setState({ step: 'unreachable', error: toActionError(err) });
     }
   }, []);
 
@@ -56,8 +64,8 @@ export function AuthGate({ children }: AuthGateProps): ReactElement {
         if (session) setState({ step: 'authenticated' });
         else void showSignIn();
       })
-      .catch(() => {
-        if (!cancelled) setState({ step: 'unreachable' });
+      .catch((err: unknown) => {
+        if (!cancelled) setState({ step: 'unreachable', error: toActionError(err) });
       });
     return () => {
       cancelled = true;
@@ -102,9 +110,16 @@ export function AuthGate({ children }: AuthGateProps): ReactElement {
     case 'unreachable':
       return (
         <main className="grid min-h-screen place-items-center bg-surface-base px-4 text-text-primary">
-          <p role="alert" data-testid="auth-unreachable" className="text-sm text-status-error">
-            {t('auth.connectionFailed')}
-          </p>
+          <div className="w-full max-w-md" data-testid="auth-unreachable">
+            <ActionFailure
+              error={{ ...state.error, message: t('auth.connectionFailed') }}
+              onRetry={() => {
+                setState({ step: 'checking' });
+                void showSignIn();
+              }}
+              data-testid="auth-unreachable-error"
+            />
+          </div>
         </main>
       );
     case 'setup':

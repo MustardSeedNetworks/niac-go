@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseApiError } from './requestCore';
+import { parseApiError } from './parseApiError';
 
 // The daemon quotes the X-Request-ID it logged a failure under in the error
 // body; keeping it lets an inline error point at the daemon log line (#3207).

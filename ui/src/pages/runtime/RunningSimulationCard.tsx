@@ -5,11 +5,12 @@ import { fetchConfig } from '../../api/client';
 import type { SimulationStatus } from '../../api/types';
 import { StatBlock } from '../../components/StatBlock';
 import { iconSizes } from '../../constants/sizes';
-import { useToast } from '../../hooks/useToast';
+import { useActionFailure } from '../../hooks/useActionFailure';
 import { Button } from '../../shared/Button';
 import { Card } from '../../shared/Card';
 import { StatusPill } from '../../shared/StatusPill';
 import { ActionButton } from '../../ui/ActionButton';
+import { ActionFailure } from '../../ui/ActionFailure';
 import { SmallText } from '../../ui/Typography';
 import { formatTime, formatUptime } from '../../utils/format';
 
@@ -45,9 +46,10 @@ export function RunningSimulationCard({
   const { t } = useTranslation('pages');
   const { t: tCommon } = useTranslation('common');
   const navigate = useNavigate();
-  const { showError } = useToast();
+  const downloadFailure = useActionFailure([simStatus.startedAt]);
 
   const handleDownload = async () => {
+    downloadFailure.clear();
     try {
       const doc = await fetchConfig();
       const blob = new Blob([doc.content], { type: 'application/x-yaml' });
@@ -58,7 +60,7 @@ export function RunningSimulationCard({
       link.click();
       URL.revokeObjectURL(url);
     } catch (err) {
-      showError(err);
+      downloadFailure.fail(err);
     }
   };
 
@@ -184,6 +186,7 @@ export function RunningSimulationCard({
             {t('runtime.running.downloadYaml')}
           </ActionButton>
         </div>
+        <ActionFailure error={downloadFailure.error} data-testid="runtime-download-error" />
       </div>
     </Card>
   );

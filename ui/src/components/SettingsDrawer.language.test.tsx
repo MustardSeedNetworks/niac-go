@@ -12,7 +12,13 @@ afterEach(async () => {
 it('switches the interface language and remembers the choice', async () => {
   render(
     <MemoryRouter>
-      <SettingsDrawer isOpen onClose={vi.fn()} connectionStatus="connected" />
+      <SettingsDrawer
+        isOpen
+        onClose={vi.fn()}
+        connectionStatus="connected"
+        connectionError={null}
+        onRecheckConnection={vi.fn()}
+      />
     </MemoryRouter>,
   );
   fireEvent.click(screen.getByRole('tab', { name: 'Appearance' }));
