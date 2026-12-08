@@ -23,7 +23,7 @@ import (
 // protected API.
 func (s *Server) registerAPIRoutes(reg *route.Registrar) {
 	reg.RegisterAll([]route.Route{
-		{Path: "/__version", Handler: s.handleBuildVersion, Methods: []string{http.MethodGet}},
+		{Path: "/__version", Handler: s.buildVersionHandler().ServeHTTP, Methods: []string{http.MethodGet}},
 		{Path: "/__capabilities", Handler: reg.ServeManifest, Methods: []string{http.MethodGet}},
 		{Path: "/health/live", Handler: s.handleHealthLive, Methods: []string{http.MethodGet}},
 		{Path: "/health/ready", Handler: s.handleHealthReady, Methods: []string{http.MethodGet}},
