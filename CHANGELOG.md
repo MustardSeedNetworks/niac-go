@@ -5,6 +5,13 @@ All notable changes to NIAC will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.134.21](https://github.com/MustardSeedNetworks/niac-go/compare/v0.134.20...v0.134.21) (2026-12-08)
+
+
+### Documentation
+
+* add make pr-check for the pr-body pre-check ([#3099](https://github.com/MustardSeedNetworks/niac-go/issues/3099)) ([f72bf07](https://github.com/MustardSeedNetworks/niac-go/commit/f72bf074d6f1421b14ad11641ae6609cf142b1d0))
+
 ## [0.134.20](https://github.com/MustardSeedNetworks/niac-go/compare/v0.134.19...v0.134.20) (2026-12-08)
 
 
