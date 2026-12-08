@@ -2,6 +2,7 @@ package api
 
 import (
 	"errors"
+	"fmt"
 	"net/http"
 	"path/filepath"
 	"regexp"
@@ -41,17 +42,22 @@ func (s *Server) handleWalkImport(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if len(request.Content) == 0 || len(request.Content) > MaxWalkImportSize {
-		writeError(
-			w,
-			r,
-			http.StatusBadRequest,
-			"invalid_walk",
-			"Walk content must be between 1 byte and 16 MiB",
-			nil,
-		)
+		writeAPIError(w, r, apierr.Invalid("content", "Walk content must be between 1 byte and 16 MiB.",
+			"Import a smaller capture, or trim it to the device you need."))
 		return
 	}
 	s.createWalkReview(w, r, request.Name, []byte(request.Content))
+}
+
+func walkCaptureFailure(err error) *apierr.Error {
+	if errors.Is(err, walkcapture.ErrInvalidRequest) {
+		return apierr.Wrap(err, apierr.InvalidInput,
+			"The capture request is not valid: "+strings.TrimSuffix(err.Error(), ".")+".",
+			"Correct the target and credentials in the capture form and try again.").WithField("capture")
+	}
+	return apierr.Wrap(err, apierr.Unreachable, "The SNMP walk of the target failed.",
+		"Check the target address, that it answers SNMP on UDP/161, and the community or SNMPv3 credentials.").
+		WithDetails(walkCaptureFailureDetails(err)...)
 }
 
 func (s *Server) handleWalkCaptureProfile(w http.ResponseWriter, r *http.Request) {
@@ -70,18 +76,7 @@ func (s *Server) handleWalkCaptureProfile(w http.ResponseWriter, r *http.Request
 	}
 	content, err := walkcapture.Capture(r.Context(), request.Capture)
 	if err != nil {
-		status := http.StatusBadGateway
-		if errors.Is(err, walkcapture.ErrInvalidRequest) {
-			status = http.StatusBadRequest
-		}
-		message := "SNMP walk capture failed"
-		var details []apierr.Detail
-		if status == http.StatusBadRequest {
-			message = err.Error()
-		} else {
-			details = walkCaptureFailureDetails(err)
-		}
-		writeError(w, r, status, "walk_capture_failed", message, details)
+		writeAPIError(w, r, walkCaptureFailure(err))
 		return
 	}
 	s.createWalkReview(w, r, request.Name, content)
@@ -120,53 +115,34 @@ func (s *Server) createWalkReview(
 ) {
 	name := strings.TrimSpace(rawName)
 	if !importedWalkNameRE.MatchString(name) || filepath.Base(name) != name {
-		writeError(
-			w,
-			r,
-			http.StatusBadRequest,
-			"invalid_name",
-			"Walk name must be a plain .walk filename",
-			nil,
-		)
+		writeAPIError(w, r, apierr.Invalid("name",
+			fmt.Sprintf("%q is not a usable walk name; it must be a plain .walk filename.", name),
+			"Use letters, numbers, dots, dashes and underscores, and end the name in .walk."))
 		return
 	}
 	sanitized, _, err := sanitize.Content(content, nil, sanitize.DefaultOptions())
 	if err != nil {
-		writeError(
-			w,
-			r,
-			http.StatusUnprocessableEntity,
-			"sanitize_failed",
-			"Walk content could not be sanitized",
-			nil,
-		)
+		writeAPIError(w, r, apierr.Wrap(err, apierr.InvalidInput,
+			"The walk content could not be sanitized, so it was not imported.",
+			"Check that the file is plain net-snmp text from `snmpwalk -On`, then import it again.").
+			WithField("content"))
 		return
 	}
 	sanitized = niacsnmp.NormalizeKnownWalkOIDs(sanitized)
 	validation, err := niacsnmp.ValidateWalkContent(name, sanitized)
 	if err != nil || !validation.Valid || validation.ValidLines == 0 {
-		writeError(
-			w,
-			r,
-			http.StatusUnprocessableEntity,
-			"invalid_walk",
-			"Walk content is not valid net-snmp output. If it names objects "+
-				"symbolically, re-take the capture with `snmpwalk -On`: a named "+
-				"OID cannot be encoded into an SNMP response.",
-			nil,
-		)
+		// The validator's issue list is withheld: it quotes the uploaded lines.
+		writeAPIError(w, r, apierr.Invalid("content",
+			"The walk content is not valid net-snmp output, so it was not imported.",
+			"If it names objects symbolically, re-take the capture with `snmpwalk -On`: "+
+				"a named OID cannot be encoded into an SNMP response."))
 		return
 	}
 	entries, err := niacsnmp.ParseWalkContent(sanitized)
 	if err != nil || len(entries) == 0 {
-		writeError(
-			w,
-			r,
-			http.StatusUnprocessableEntity,
-			"invalid_walk",
-			"Walk content contains no reusable SNMP data",
-			nil,
-		)
+		writeAPIError(w, r, apierr.Invalid("content",
+			"The walk content holds no SNMP data a device can answer with.",
+			"Capture the whole device with `snmpwalk -On`, then import it again."))
 		return
 	}
 	walkName := "captured/" + name
@@ -177,22 +153,7 @@ func (s *Server) createWalkReview(
 		s.writeExistingWalkReview(w, r, walkName, sanitized)
 		return
 	} else if err != nil {
-		s.logger.ErrorContext(
-			r.Context(),
-			"[API] save sanitized walk capture",
-			"name",
-			walkName,
-			"error",
-			err,
-		)
-		writeError(
-			w,
-			r,
-			http.StatusInternalServerError,
-			"walk_save_failed",
-			"Sanitized walk could not be saved",
-			nil,
-		)
+		writeAPIError(w, r, walkReadFault(err, fmt.Sprintf("The sanitized walk %s could not be saved.", walkName)))
 		return
 	}
 	s.writeJSON(w, walkprofile.Infer(walkName, entries))

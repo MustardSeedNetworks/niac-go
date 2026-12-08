@@ -3,10 +3,12 @@ package api
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"strings"
 
 	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
+	"github.com/MustardSeedNetworks/foundation/pkg/apierr/classify"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/config"
 	"github.com/MustardSeedNetworks/niac-go/internal/library"
@@ -35,7 +37,7 @@ func (s *Server) handleLibraryDrafts(w http.ResponseWriter, r *http.Request) {
 		s.handleLibraryDraftCreate(w, r)
 	default:
 		w.Header().Set("Allow", "GET, POST")
-		writeError(w, r, http.StatusMethodNotAllowed, "method_not_allowed", "Method not allowed", nil)
+		methodNotAllowed(w, r)
 	}
 }
 
@@ -47,31 +49,32 @@ func (s *Server) handleLibraryDraftByName(w http.ResponseWriter, r *http.Request
 	w.Header().Set("Cache-Control", "no-store")
 	name := strings.TrimPrefix(r.URL.Path, "/api/v1/library/drafts/")
 	if name == "" {
-		writeError(w, r, http.StatusBadRequest, "invalid_request", "Draft name required", nil)
+		writeAPIError(w, r, apierr.Invalid("name", "A draft name is required in the request path.",
+			"Request /api/v1/library/drafts/<name>."))
 		return
 	}
 	if draftName, action, found := strings.Cut(name, "/"); found {
 		if strings.Contains(draftName, "/") {
-			writeError(w, r, http.StatusNotFound, "not_found", "Draft operation not found", nil)
+			writeAPIError(w, r, errUnknownDraftOperation(r.URL.Path))
 			return
 		}
 		switch action {
 		case "topology":
 			if r.Method != http.MethodPatch {
 				w.Header().Set("Allow", "PATCH")
-				writeError(w, r, http.StatusMethodNotAllowed, "method_not_allowed", "Method not allowed", nil)
+				methodNotAllowed(w, r)
 				return
 			}
 			s.handleLibraryDraftTopologyMutation(w, r, draftName)
 		case "behaviors":
 			if r.Method != http.MethodPut {
 				w.Header().Set("Allow", "PUT")
-				writeError(w, r, http.StatusMethodNotAllowed, "method_not_allowed", "Method not allowed", nil)
+				methodNotAllowed(w, r)
 				return
 			}
 			s.handleLibraryDraftBehaviorsReplace(w, r, draftName)
 		default:
-			writeError(w, r, http.StatusNotFound, "not_found", "Draft operation not found", nil)
+			writeAPIError(w, r, errUnknownDraftOperation(r.URL.Path))
 		}
 		return
 	}
@@ -85,15 +88,14 @@ func (s *Server) handleLibraryDraftByName(w http.ResponseWriter, r *http.Request
 		s.handleLibraryDraftDelete(w, r, name)
 	default:
 		w.Header().Set("Allow", "GET, PUT, DELETE")
-		writeError(w, r, http.StatusMethodNotAllowed, "method_not_allowed", "Method not allowed", nil)
+		methodNotAllowed(w, r)
 	}
 }
 
 func (s *Server) handleLibraryDraftList(w http.ResponseWriter, r *http.Request) {
 	entries, err := s.library.ListDrafts()
 	if err != nil {
-		s.logger.ErrorContext(r.Context(), "[API] library: list drafts", "error", err)
-		writeError(w, r, http.StatusInternalServerError, "draft_list_failed", "Failed to list drafts", nil)
+		writeAPIError(w, r, internalFault(err, "The drafts could not be listed."))
 		return
 	}
 	s.writeJSON(w, entries)
@@ -111,7 +113,7 @@ func (s *Server) handleLibraryDraftCreate(w http.ResponseWriter, r *http.Request
 
 	draft, err := s.library.CreateDraft(req.Name, content)
 	if err != nil {
-		s.writeDraftStoreError(w, r, "create", req.Name, err)
+		s.writeDraftStoreError(w, r, "created", req.Name, err)
 		return
 	}
 	w.Header().Set("Location", "/api/v1/library/drafts/"+draft.Name)
@@ -122,12 +124,12 @@ func (s *Server) prepareDraftContent(
 	w http.ResponseWriter, r *http.Request, req draftCreateRequest,
 ) (string, bool) {
 	if strings.TrimSpace(req.Content) == "" {
-		writeError(w, r, http.StatusBadRequest, "validation_failed", "content is required", nil)
+		writeAPIError(w, r, errDraftContentRequired)
 		return "", false
 	}
 	content, err := s.rebaseCapturedDraftContent(req.Content)
 	if err != nil {
-		writeError(w, r, http.StatusBadRequest, "config_invalid", "Draft configuration is invalid", nil)
+		writeAPIError(w, r, errDraftConfigInvalid(err))
 		return "", false
 	}
 	return content, s.validateDraftContent(w, r, content)
@@ -141,7 +143,7 @@ func (s *Server) handleLibraryDraftRead(w http.ResponseWriter, r *http.Request, 
 	}
 	draft.Content, err = s.rebaseCapturedDraftContent(draft.Content)
 	if err != nil {
-		s.writeDraftStoreError(w, r, "rebase", name, err)
+		s.writeDraftStoreError(w, r, "prepared for display", name, err)
 		return
 	}
 	draft.SizeBytes = int64(len(draft.Content))
@@ -159,7 +161,7 @@ func (s *Server) handleLibraryDraftReplace(w http.ResponseWriter, r *http.Reques
 	}
 	content, err := s.rebaseCapturedDraftContent(req.Content)
 	if err != nil {
-		writeError(w, r, http.StatusBadRequest, "config_invalid", "Draft configuration is invalid", nil)
+		writeAPIError(w, r, errDraftConfigInvalid(err))
 		return
 	}
 	if !s.validateDraftContent(w, r, content) {
@@ -168,7 +170,7 @@ func (s *Server) handleLibraryDraftReplace(w http.ResponseWriter, r *http.Reques
 
 	draft, err := s.library.ReplaceDraft(name, revision, content)
 	if err != nil {
-		s.writeDraftStoreError(w, r, "replace", name, err)
+		s.writeDraftStoreError(w, r, "saved", name, err)
 		return
 	}
 	s.writeDraft(w, http.StatusOK, draft)
@@ -180,7 +182,7 @@ func (s *Server) handleLibraryDraftDelete(w http.ResponseWriter, r *http.Request
 		return
 	}
 	if err := s.library.DeleteDraft(name, revision); err != nil {
-		s.writeDraftStoreError(w, r, "delete", name, err)
+		s.writeDraftStoreError(w, r, "deleted", name, err)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
@@ -188,12 +190,13 @@ func (s *Server) handleLibraryDraftDelete(w http.ResponseWriter, r *http.Request
 
 func (s *Server) validateDraftContent(w http.ResponseWriter, r *http.Request, content string) bool {
 	if strings.TrimSpace(content) == "" {
-		writeError(w, r, http.StatusBadRequest, "validation_failed", "Draft content is required", nil)
+		writeAPIError(w, r, errDraftContentRequired)
 		return false
 	}
 	if len(content) > MaxScenarioConfigSize {
-		writeError(w, r, http.StatusBadRequest, "validation_failed", "Draft content is too large",
-			[]apierr.Detail{{Field: "content", Reason: "max_size_exceeded"}})
+		writeAPIError(w, r, apierr.Invalid("content",
+			fmt.Sprintf("The draft content is larger than the %d MiB limit.", MaxScenarioConfigSize>>20),
+			"Remove devices or comments, or split the scenario into smaller drafts."))
 		return false
 	}
 
@@ -219,12 +222,15 @@ func quoteDraftETag(revision string) string {
 func requireDraftIfMatch(w http.ResponseWriter, r *http.Request) (string, bool) {
 	raw := strings.TrimSpace(r.Header.Get("If-Match"))
 	if raw == "" {
-		writeError(w, r, http.StatusPreconditionRequired, "revision_required",
-			"If-Match with the current draft ETag is required", nil)
+		writeAPIError(w, r, apierr.Invalid("revision",
+			"This change needs the draft revision it was made against, and the If-Match header is missing.",
+			"Reload the draft and send its ETag in If-Match."))
 		return "", false
 	}
 	if len(raw) < 3 || raw[0] != '"' || raw[len(raw)-1] != '"' || strings.Contains(raw[1:len(raw)-1], `"`) {
-		writeError(w, r, http.StatusBadRequest, "invalid_revision", "If-Match must contain one strong ETag", nil)
+		writeAPIError(w, r, apierr.Invalid("revision",
+			"The If-Match header must hold exactly one quoted strong ETag.",
+			"Send the draft's ETag unchanged, including its quotes."))
 		return "", false
 	}
 	return raw[1 : len(raw)-1], true
@@ -246,20 +252,40 @@ func (s *Server) writeDraftStoreError(
 ) {
 	switch {
 	case errors.Is(err, library.ErrInvalidName):
-		writeError(w, r, http.StatusBadRequest, "invalid_name", "Draft name is invalid", nil)
+		writeAPIError(w, r, apierr.Wrap(err, apierr.InvalidInput,
+			fmt.Sprintf("%q is not a valid draft name.", name),
+			"Use only letters, numbers, dots, dashes and underscores.").WithField("name"))
 	case errors.Is(err, library.ErrEmptyContent):
-		writeError(w, r, http.StatusBadRequest, "validation_failed", "Draft content is required", nil)
+		writeAPIError(w, r, errDraftContentRequired)
 	case errors.Is(err, library.ErrAlreadyExists):
-		writeError(w, r, http.StatusConflict, "draft_exists", "Draft already exists", nil)
+		writeAPIError(w, r, apierr.New(apierr.Conflict,
+			fmt.Sprintf("A draft named %s already exists.", name), "Pick another name.").WithField("name"))
 	case errors.Is(err, library.ErrNotFound):
-		writeError(w, r, http.StatusNotFound, "not_found", "Draft not found", nil)
+		writeAPIError(w, r, apierr.New(apierr.NotFound,
+			fmt.Sprintf("Draft %s does not exist.", name),
+			"Reload the draft list; it may have been deleted."))
 	case errors.Is(err, library.ErrRevisionMismatch):
-		writeError(w, r, http.StatusPreconditionFailed, "revision_mismatch",
-			"Draft changed since it was read", nil)
+		writeAPIError(w, r, apierr.New(apierr.Conflict,
+			fmt.Sprintf("Draft %s changed after you loaded it, so this change was not applied.", name),
+			"Reload the draft and apply your change again."))
 	default:
-		s.logger.ErrorContext(r.Context(), "[API] library: draft operation failed",
-			"operation", operation, "name", name, "error", err)
-		writeError(w, r, http.StatusInternalServerError, "draft_operation_failed",
-			"Draft operation failed", nil)
+		if classified := classify.Cause(err); classified != nil {
+			writeAPIError(w, r, classified)
+			return
+		}
+		writeAPIError(w, r, internalFault(err, fmt.Sprintf("Draft %s could not be %s.", name, operation)))
 	}
+}
+
+var errDraftContentRequired = apierr.Invalid("content", "The draft has no content.",
+	"Send the scenario YAML in the content field.")
+
+func errDraftConfigInvalid(cause error) *apierr.Error {
+	return apierr.Wrap(cause, apierr.ConfigInvalid, "The draft configuration could not be loaded.",
+		"Open the draft in the editor and fix its YAML, then save again.")
+}
+
+func errUnknownDraftOperation(path string) *apierr.Error {
+	return apierr.New(apierr.NotFound, fmt.Sprintf("There is no draft operation at %s.", path),
+		"Use /api/v1/library/drafts/<name>, with /topology or /behaviors after the name.")
 }

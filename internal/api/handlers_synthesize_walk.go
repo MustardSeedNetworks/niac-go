@@ -6,6 +6,9 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
+	"github.com/MustardSeedNetworks/foundation/pkg/apierr/classify"
+
 	"github.com/MustardSeedNetworks/niac-go/internal/config"
 	"github.com/MustardSeedNetworks/niac-go/internal/library"
 	"github.com/MustardSeedNetworks/niac-go/internal/protocols/snmp/synth"
@@ -65,7 +68,8 @@ func (s *Server) dispatchDeviceSubpath(w http.ResponseWriter, r *http.Request) {
 	rest := strings.TrimPrefix(r.URL.Path, "/api/v1/devices/")
 	parts := strings.SplitN(rest, "/", hostnameAndAction)
 	if len(parts) != hostnameAndAction || parts[1] == "" {
-		writeError(w, r, http.StatusNotFound, "not_found", "Unknown device action", nil)
+		writeAPIError(w, r, apierr.New(apierr.NotFound, "There is no device action at "+r.URL.Path+".",
+			"Use /api/v1/devices/<hostname>/synthesize-walk or /api/v1/devices/<hostname>/interfaces."))
 		return
 	}
 	hostname, action := parts[0], parts[1]
@@ -73,20 +77,20 @@ func (s *Server) dispatchDeviceSubpath(w http.ResponseWriter, r *http.Request) {
 	case "synthesize-walk":
 		if r.Method != http.MethodPost {
 			w.Header().Set("Allow", http.MethodPost)
-			writeError(w, r, http.StatusMethodNotAllowed, "method_not_allowed", "Method not allowed", nil)
+			methodNotAllowed(w, r)
 			return
 		}
 		s.handleSynthesizeWalk(w, r)
 	case "interfaces":
 		if r.Method != http.MethodGet {
 			w.Header().Set("Allow", http.MethodGet)
-			writeError(w, r, http.StatusMethodNotAllowed, "method_not_allowed", "Method not allowed", nil)
+			methodNotAllowed(w, r)
 			return
 		}
 		s.handleDeviceInterfaces(w, r, hostname)
 	default:
-		writeError(w, r, http.StatusNotFound, "not_found",
-			fmt.Sprintf("Unknown device action: %s", action), nil)
+		writeAPIError(w, r, apierr.New(apierr.NotFound, fmt.Sprintf("%q is not a device action.", action),
+			"Use synthesize-walk or interfaces after the hostname."))
 	}
 }
 
@@ -109,8 +113,7 @@ type deviceInterfaceResponse struct {
 func (s *Server) handleDeviceInterfaces(w http.ResponseWriter, r *http.Request, hostname string) {
 	dev := findDeviceByName(s.cfg.Config, hostname)
 	if dev == nil {
-		writeError(w, r, http.StatusNotFound, "not_found",
-			fmt.Sprintf("Device not found: %s", hostname), nil)
+		writeAPIError(w, r, errDeviceNotInScenario(hostname))
 		return
 	}
 
@@ -139,8 +142,8 @@ func (s *Server) handleDeviceInterfaces(w http.ResponseWriter, r *http.Request, 
 //  2. hostname valid name (else 400)
 //  3. JSON body decodes (else 400)
 //  4. device exists in current config (else 404)
-//  5. (vendor, device.type) is synthesizable (else 422 — no silent
-//     fallback per resolution #2)
+//  5. (vendor, device.type) is synthesizable (else 400 invalid_input on the
+//     vendor field — no silent fallback per resolution #2)
 //  6. preserve any existing walk's pristine original, then write +
 //     attach (any failure → 500)
 func (s *Server) handleSynthesizeWalk(w http.ResponseWriter, r *http.Request) {
@@ -152,7 +155,8 @@ func (s *Server) handleSynthesizeWalk(w http.ResponseWriter, r *http.Request) {
 	// on /api/v1/devices/ before dispatchDeviceSubpath routes here.
 	hostname := extractHostnameFromSynthesizePath(r.URL.Path)
 	if hostname == "" {
-		writeError(w, r, http.StatusBadRequest, "invalid_request", "Hostname required", nil)
+		writeAPIError(w, r, apierr.Invalid("hostname", "The request path does not name a device.",
+			"Request /api/v1/devices/<hostname>/synthesize-walk."))
 		return
 	}
 
@@ -163,8 +167,7 @@ func (s *Server) handleSynthesizeWalk(w http.ResponseWriter, r *http.Request) {
 
 	dev := findDeviceByName(s.cfg.Config, hostname)
 	if dev == nil {
-		writeError(w, r, http.StatusNotFound, "not_found",
-			fmt.Sprintf("Device not found: %s", hostname), nil)
+		writeAPIError(w, r, errDeviceNotInScenario(hostname))
 		return
 	}
 
@@ -192,8 +195,10 @@ func (s *Server) handleSynthesizeWalk(w http.ResponseWriter, r *http.Request) {
 		// 422 so the UI can show "Vendor X has no profile for type Y".
 		// The UI side disables invalid combinations in the dropdown,
 		// so this is the safety-net path for stale or scripted callers.
-		writeError(w, r, http.StatusUnprocessableEntity, "unsupported_combo",
-			profileErr.Error(), nil)
+		writeAPIError(w, r, apierr.Wrap(profileErr, apierr.InvalidInput,
+			fmt.Sprintf("No walk profile exists for vendor %q with %s.", vendor, synthTarget(model, deviceType)),
+			"Pick a vendor and model from the Generate walk list, or import a captured walk instead.").
+			WithField("vendor"))
 		return
 	}
 
@@ -217,18 +222,14 @@ func (s *Server) handleSynthesizeWalk(w http.ResponseWriter, r *http.Request) {
 	// proceeding without the safety net: silently continuing would let
 	// this write destroy content with no way back.
 	if preserveErr := s.library.PreserveOriginal(library.KindWalks, relPath); preserveErr != nil {
-		s.logger.ErrorContext(
-			r.Context(), "[API] synthesize-walk: preserve original failed", "device", hostname, "error", preserveErr,
-		)
-		writeError(w, r, http.StatusInternalServerError, "preserve_failed",
-			"Failed to preserve the original walk before overwriting it", nil)
+		writeAPIError(w, r, libraryWriteFault(preserveErr,
+			"The existing walk for "+hostname+" could not be backed up, so it was left unchanged."))
 		return
 	}
 
 	if writeErr := s.library.WriteFile(library.KindWalks, relPath, walkBytes); writeErr != nil {
-		s.logger.ErrorContext(r.Context(), "[API] synthesize-walk: write failed", "device", hostname, "error", writeErr)
-		writeError(w, r, http.StatusInternalServerError, "write_failed",
-			"Failed to write synthesised walk", nil)
+		writeAPIError(w, r, libraryWriteFault(writeErr,
+			"The generated walk for "+hostname+" could not be written to the content library."))
 		return
 	}
 
@@ -238,16 +239,9 @@ func (s *Server) handleSynthesizeWalk(w http.ResponseWriter, r *http.Request) {
 	// device.snmp_config.walk_file.
 	updateErr := s.attachWalkToDevice(dev.Name, relPath)
 	if updateErr != nil {
-		s.logger.ErrorContext(
-			r.Context(),
-			"[API] synthesize-walk: attach failed",
-			"device",
-			hostname,
-			"error",
-			updateErr,
-		)
-		writeError(w, r, http.StatusInternalServerError, "attach_failed",
-			"Walk synthesised but could not attach to device", nil)
+		writeAPIError(w, r, libraryWriteFault(updateErr,
+			"The walk for "+hostname+" was generated but could not be attached to the device; "+
+				"the configuration was not saved."))
 		return
 	}
 
@@ -259,6 +253,27 @@ func (s *Server) handleSynthesizeWalk(w http.ResponseWriter, r *http.Request) {
 	}
 	w.WriteHeader(http.StatusCreated)
 	s.writeJSON(w, resp)
+}
+
+func errDeviceNotInScenario(hostname string) *apierr.Error {
+	return apierr.New(apierr.NotFound, fmt.Sprintf("Device %s does not exist in the loaded scenario.", hostname),
+		"Check the device name on the Devices page.")
+}
+
+func synthTarget(model synth.Model, deviceType synth.DeviceType) string {
+	if model != "" {
+		return fmt.Sprintf("model %q", model)
+	}
+	return fmt.Sprintf("device type %q", deviceType)
+}
+
+// libraryWriteFault answers a failed library or config write: an operator
+// fixable filesystem cause keeps its own hint, anything else is a fault.
+func libraryWriteFault(cause error, message string) *apierr.Error {
+	if classified := classify.Cause(cause); classified != nil {
+		return classified
+	}
+	return internalFault(cause, message)
 }
 
 // extractHostnameFromSynthesizePath returns the {hostname} segment

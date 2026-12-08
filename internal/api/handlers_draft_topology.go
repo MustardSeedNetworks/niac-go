@@ -3,6 +3,9 @@ package api
 import (
 	"errors"
 	"net/http"
+	"strings"
+
+	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/config"
 	"github.com/MustardSeedNetworks/niac-go/internal/drafttopology"
@@ -20,16 +23,16 @@ func (s *Server) handleLibraryDraftTopologyMutation(
 	}
 	draft, err := s.library.ReadDraft(name)
 	if err != nil {
-		s.writeDraftStoreError(w, r, "read topology", name, err)
+		s.writeDraftStoreError(w, r, "read for the topology change", name, err)
 		return
 	}
 	draft.Content, err = s.rebaseCapturedDraftContent(draft.Content)
 	if err != nil {
-		s.writeDraftStoreError(w, r, "rebase topology", name, err)
+		s.writeDraftStoreError(w, r, "prepared for the topology change", name, err)
 		return
 	}
 	if draft.Revision != revision {
-		s.writeDraftStoreError(w, r, "mutate topology", name, library.ErrRevisionMismatch)
+		s.writeDraftStoreError(w, r, "saved with the topology change", name, library.ErrRevisionMismatch)
 		return
 	}
 
@@ -50,26 +53,13 @@ func (s *Server) handleLibraryDraftTopologyMutation(
 		cfg, err = &config.Config{}, nil
 	}
 	if err != nil {
-		s.logger.ErrorContext(
-			r.Context(),
-			"Draft topology source is invalid",
-			"name",
-			name,
-			"error",
-			err,
-		)
-		writeError(
-			w,
-			r,
-			http.StatusBadRequest,
-			"config_invalid",
-			"Draft configuration is invalid",
-			nil,
-		)
+		writeAPIError(w, r, errDraftConfigInvalid(err))
 		return
 	}
 	if profileErr := s.enrichCapturedDraftProfile(cfg, &mutation); profileErr != nil {
-		writeError(w, r, http.StatusBadRequest, "captured_profile_invalid", profileErr.Error(), nil)
+		writeAPIError(w, r, apierr.Wrap(profileErr, apierr.ConfigInvalid,
+			"The captured profile for the new device cannot be used: "+profileErr.Error()+".",
+			"Re-import the captured walk or pick another device profile, then add the device again."))
 		return
 	}
 	if mutationErr := drafttopology.Apply(cfg, mutation); mutationErr != nil {
@@ -78,16 +68,7 @@ func (s *Server) handleLibraryDraftTopologyMutation(
 	}
 	content, err := config.MarshalConfigYAML(cfg)
 	if err != nil {
-		s.logger.ErrorContext(
-			r.Context(),
-			"Draft topology serialization failed",
-			"name",
-			name,
-			"error",
-			err,
-		)
-		writeError(w, r, http.StatusInternalServerError, "draft_serialization_failed",
-			"Failed to serialize draft configuration", nil)
+		writeAPIError(w, r, internalFault(err, "The draft configuration could not be written back to YAML."))
 		return
 	}
 	if !s.validateDraftContent(w, r, string(content)) {
@@ -95,49 +76,38 @@ func (s *Server) handleLibraryDraftTopologyMutation(
 	}
 	updated, err := s.library.ReplaceDraft(name, revision, string(content))
 	if err != nil {
-		s.writeDraftStoreError(w, r, "mutate topology", name, err)
+		s.writeDraftStoreError(w, r, "saved with the topology change", name, err)
 		return
 	}
 	s.writeDraft(w, http.StatusOK, updated)
 }
 
 func writeDraftTopologyError(w http.ResponseWriter, r *http.Request, err error) {
+	finding := topologyFinding(err)
 	switch {
 	case drafttopology.IsInvalid(err):
-		writeError(
-			w,
-			r,
-			http.StatusBadRequest,
-			"topology_mutation_invalid",
-			"Topology mutation is invalid",
-			nil,
-		)
+		writeAPIError(w, r, apierr.Wrap(err, apierr.ConfigInvalid,
+			"The topology change is not valid: "+finding+".",
+			"Correct the change in the topology editor and apply it again."))
 	case drafttopology.IsNotFound(err):
-		writeError(
-			w,
-			r,
-			http.StatusNotFound,
-			"topology_resource_not_found",
-			"Topology resource not found",
-			nil,
-		)
+		writeAPIError(w, r, apierr.Wrap(err, apierr.NotFound,
+			"The topology change refers to something that is not in the draft: "+finding+".",
+			"Reload the draft, since it may have changed, and pick an existing device, interface or link."))
 	case drafttopology.IsConflict(err):
-		writeError(
-			w,
-			r,
-			http.StatusConflict,
-			"topology_conflict",
-			"Topology mutation conflicts with the draft",
-			nil,
-		)
+		writeAPIError(w, r, apierr.Wrap(err, apierr.Conflict,
+			"The topology change clashes with the draft: "+finding+".",
+			"Pick a free name or interface, or remove the existing one first."))
 	default:
-		writeError(
-			w,
-			r,
-			http.StatusInternalServerError,
-			"topology_mutation_failed",
-			"Topology mutation failed",
-			nil,
-		)
+		writeAPIError(w, r, internalFault(err, "The topology change could not be applied to the draft."))
 	}
+}
+
+// topologyFinding is the validator's own sentence about the mutation, without
+// the sentinel prefix drafttopology adds for classification.
+func topologyFinding(err error) string {
+	_, finding, found := strings.Cut(err.Error(), ": ")
+	if !found {
+		return err.Error()
+	}
+	return strings.TrimSuffix(finding, ".")
 }
