@@ -12,6 +12,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
+
 	"github.com/MustardSeedNetworks/niac-go/internal/config"
 	"github.com/MustardSeedNetworks/niac-go/internal/logging"
 	"github.com/MustardSeedNetworks/niac-go/internal/protocols"
@@ -52,8 +54,8 @@ func TestHandleErrorsRefusesPoELossOffASynthesizedPSEPort(t *testing.T) {
 				PoEConfig:  test.poe,
 			}
 			response := postPoELoss(t, &config.Config{Devices: []config.Device{device}})
-			if response.Error != "fault_no_pse_port" {
-				t.Errorf("error code = %q, want fault_no_pse_port", response.Error)
+			if response.Code != "fault_no_pse_port" {
+				t.Errorf("error code = %q, want fault_no_pse_port", response.Code)
 			}
 			for _, says := range []string{"synthesized PoE port", "supplies no power", "comes from a capture"} {
 				if !strings.Contains(response.Message, says) {
@@ -64,7 +66,7 @@ func TestHandleErrorsRefusesPoELossOffASynthesizedPSEPort(t *testing.T) {
 	}
 }
 
-func postPoELoss(t *testing.T, cfg *config.Config) ErrorResponse {
+func postPoELoss(t *testing.T, cfg *config.Config) apierr.Body {
 	t.Helper()
 
 	server := &Server{
@@ -86,7 +88,7 @@ func postPoELoss(t *testing.T, cfg *config.Config) ErrorResponse {
 	if recorder.Code != http.StatusBadRequest {
 		t.Fatalf("status = %d, want 400: %s", recorder.Code, recorder.Body.String())
 	}
-	var response ErrorResponse
+	var response apierr.Body
 	if err = json.NewDecoder(recorder.Body).Decode(&response); err != nil {
 		t.Fatalf("decode error response: %v", err)
 	}

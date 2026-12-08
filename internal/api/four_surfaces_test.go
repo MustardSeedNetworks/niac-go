@@ -11,7 +11,7 @@ import (
 // TestFourSurfacesAgreeOnConfigDefects is P1b-4's acceptance in one place: the
 // authoring surfaces (`niac validate`, library upload) and the runtime
 // surfaces (preflight, start) reach the same compiler over the same file and
-// therefore report the same codes.
+// therefore report the same findings.
 //
 // The surfaces are exercised through the one function each of them calls, not
 // through four transports, because the transports are covered separately --
@@ -24,14 +24,14 @@ func TestFourSurfacesAgreeOnConfigDefects(t *testing.T) {
 	}
 
 	// Authoring: no binding to speak of.
-	authoring := detailCodes(validateScenarioConfig(cfg))
+	authoring := detailFields(validateScenarioConfig(cfg))
 
 	// Runtime: preflight and start both compile with the deployment binding.
 	approved := fabric.Binding{
 		Attachment: "tester", Interface: "eth0",
 		Mode: fabric.ModeAccess, AccessVLAN: 100, PolicyApproved: true,
 	}
-	runtime := detailCodes(diagnosticDetails(fabric.Compile(cfg, approved).Diagnostics))
+	runtime := detailFields(diagnosticDetails(fabric.Compile(cfg, approved).Diagnostics))
 
 	if len(authoring) == 0 {
 		t.Fatal("fixture produced no findings; it no longer proves anything")

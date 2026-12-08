@@ -6,8 +6,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"log/slog"
 	"net/http"
+	"strings"
 
 	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
 
@@ -18,9 +18,9 @@ import (
 // [http.MaxBytesReader] to cap memory, DisallowUnknownFields to reject typoed
 // keys, and rejects trailing data after the JSON object.
 //
-// On any decode failure it writes a structured error response via writeError
-// (413 for oversized bodies, 400 for everything else) and returns false; the
-// caller should return immediately. On success it returns true and dst is
+// On any decode failure it answers an invalid_input refusal naming the body
+// (writeAPIError, which logs the cause) and returns false; the caller should
+// return immediately. On success it returns true and dst is
 // populated.
 //
 // Pass maxSize as a per-call-site limit. Most handlers should pass
@@ -34,7 +34,7 @@ func decodeJSONStrict(w http.ResponseWriter, r *http.Request, dst any, maxSize i
 }
 
 // decodeJSONStrictWith is the variant of decodeJSONStrict that carries extra
-// structured log fields into the WARN line on decode failure. Use for handlers
+// structured log fields into the logged cause on decode failure. Use for handlers
 // where preserving an audit-log breadcrumb matters (e.g., client_ip, device_id,
 // session_id).
 func decodeJSONStrictWith(
@@ -49,35 +49,42 @@ func decodeJSONStrictWith(
 	decoder := json.NewDecoder(r.Body)
 	decoder.DisallowUnknownFields()
 
-	logger := slog.Default()
-
 	if err := decoder.Decode(dst); err != nil {
 		if _, ok := errors.AsType[*http.MaxBytesError](err); ok {
-			attrs := append([]any{"max_size", maxSize}, extraAttrs...)
-			logger.WarnContext(r.Context(), "Request body too large", attrs...)
-			limit := content.HumanBytes(maxSize)
-			writeError(w, r, http.StatusRequestEntityTooLarge,
-				"request_too_large",
-				fmt.Sprintf("Request body exceeds the %s size limit", limit),
-				[]apierr.Detail{{Field: "body", Reason: "max_size_exceeded"}})
+			writeAPIError(w, r, apierr.Wrap(errWithAttrs(err, extraAttrs), apierr.InvalidInput,
+				fmt.Sprintf("The request body is larger than the %s this endpoint accepts.", content.HumanBytes(maxSize)),
+				"Send a smaller request; for a large file, use the library upload instead.").WithField("body"))
 			return false
 		}
-		attrs := append([]any{"error", err}, extraAttrs...)
-		logger.WarnContext(r.Context(), "Invalid request body", attrs...)
-		// Don't leak json parser internals to clients.
-		writeError(w, r, http.StatusBadRequest,
-			"invalid_request", "Invalid JSON in request body", nil)
+		message := "The request body is not valid JSON for this endpoint."
+		if field, unknown := strings.CutPrefix(err.Error(), "json: unknown field "); unknown {
+			message = "The request body has a field this endpoint does not accept: " + field + "."
+		}
+		// The parser's other text stays in the log: it quotes the body back.
+		writeAPIError(w, r, apierr.Wrap(errWithAttrs(err, extraAttrs), apierr.InvalidInput, message,
+			"Check the body against the API reference (docs/REST_API.md); unknown fields are refused.").
+			WithField("body"))
 		return false
 	}
 
 	// Reject "smuggled" data after the top-level JSON object — multiple
 	// concatenated payloads, trailing garbage, etc.
 	if decoder.More() {
-		logger.WarnContext(r.Context(), "Unexpected trailing data after JSON object", extraAttrs...)
-		writeError(w, r, http.StatusBadRequest,
-			"invalid_request", "Unexpected trailing data after JSON object", nil)
+		writeAPIError(w, r, apierr.Wrap(errWithAttrs(errTrailingJSON, extraAttrs), apierr.InvalidInput,
+			"The request body has data after its JSON object.", "Send exactly one JSON object.").WithField("body"))
 		return false
 	}
 
 	return true
+}
+
+var errTrailingJSON = errors.New("unexpected trailing data after JSON object")
+
+// errWithAttrs adds a handler's audit breadcrumbs (client_ip, device_id,
+// session_id) to the cause the refusal logs.
+func errWithAttrs(err error, attrs []any) error {
+	if len(attrs) == 0 {
+		return err
+	}
+	return fmt.Errorf("%w %v", err, attrs)
 }

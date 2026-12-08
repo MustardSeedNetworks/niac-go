@@ -392,7 +392,7 @@ func TestValidateAlertConfig(t *testing.T) {
 					tt.wantErrs,
 				)
 				for _, e := range errs {
-					t.Logf("  error: field=%s issue=%s", e.Field, e.Issue)
+					t.Logf("  error: field=%s issue=%s", e.Field, e.Reason)
 				}
 			}
 		})
@@ -435,7 +435,7 @@ func TestValidateReplayRequest_Rate(t *testing.T) {
 					tt.wantErrs,
 				)
 				for _, e := range errs {
-					t.Logf("  error: field=%s issue=%s", e.Field, e.Issue)
+					t.Logf("  error: field=%s issue=%s", e.Field, e.Reason)
 				}
 			}
 		})
@@ -464,7 +464,7 @@ func TestValidateReplayRequest_LoopCount(t *testing.T) {
 					tt.wantErrs,
 				)
 				for _, e := range errs {
-					t.Logf("  error: field=%s issue=%s", e.Field, e.Issue)
+					t.Logf("  error: field=%s issue=%s", e.Field, e.Reason)
 				}
 			}
 		})
@@ -497,7 +497,7 @@ func TestValidateReplayRequest_BPFFilter(t *testing.T) {
 					tt.wantErrs,
 				)
 				for _, e := range errs {
-					t.Logf("  error: field=%s issue=%s", e.Field, e.Issue)
+					t.Logf("  error: field=%s issue=%s", e.Field, e.Reason)
 				}
 			}
 		})

@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
+
 	"github.com/MustardSeedNetworks/niac-go/internal/fabric"
 )
 
@@ -89,7 +91,7 @@ func TestSessionPinRefusals(t *testing.T) {
 		{
 			name: "compile refuses the pin", method: http.MethodPost, path: "/api/v1/sessions/hospital/pins",
 			body: valid, daemonErr: outside,
-			wantCode: http.StatusUnprocessableEntity, wantError: CodeConfigInvalid,
+			wantCode: http.StatusUnprocessableEntity, wantError: string(apierr.ConfigInvalid),
 		},
 		{
 			name: "unknown session", method: http.MethodPost, path: "/api/v1/sessions/warehouse/pins",

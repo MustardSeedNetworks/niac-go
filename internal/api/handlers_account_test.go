@@ -12,6 +12,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
+
 	"github.com/MustardSeedNetworks/foundation/pkg/password"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/api/account"
@@ -401,11 +403,11 @@ func TestLockedLoginReadsLikeAWrongPassword(t *testing.T) {
 	type refusal struct{ Error, Message, Hint string }
 	answer := func(rec *httptest.ResponseRecorder) refusal {
 		t.Helper()
-		var body ErrorResponse
+		var body apierr.Body
 		if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
 			t.Fatalf("decode %s: %v", rec.Body, err)
 		}
-		return refusal{body.Error, body.Message, body.Hint}
+		return refusal{string(body.Code), body.Message, body.Hint}
 	}
 
 	wrong := login("wrong password here")

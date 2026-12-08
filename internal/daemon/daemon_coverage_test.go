@@ -10,6 +10,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
+
 	"github.com/MustardSeedNetworks/niac-go/internal/api"
 	"github.com/MustardSeedNetworks/niac-go/internal/config"
 	"github.com/MustardSeedNetworks/niac-go/internal/fabric"
@@ -457,8 +459,7 @@ func TestStartSimulation_InvalidInterface(t *testing.T) {
 		t.Error("Expected error for nonexistent interface")
 	}
 
-	var refusal *api.OperatorError
-	if !errors.As(err, &refusal) || refusal.Code != api.CodeInterfaceNotFound {
+	if refusal, ok := apierr.As(err); !ok || refusal.Code != apierr.InterfaceNotFound {
 		t.Errorf("Expected an interface_not_found refusal, got: %v", err)
 	}
 }

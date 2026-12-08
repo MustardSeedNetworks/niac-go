@@ -56,7 +56,7 @@ func TestCSRFProtectionGETAllowed(t *testing.T) {
 		w.WriteHeader(http.StatusOK)
 	})
 
-	wrapped := csrf.Protect(server.csrf, simpleErr, handler)
+	wrapped := csrf.Protect(server.csrf, errorFunc, handler)
 
 	// GET should always be allowed
 	for _, method := range []string{"GET", "HEAD", "OPTIONS"} {
@@ -89,7 +89,7 @@ func TestCSRFProtectionStateMethods(t *testing.T) {
 		w.WriteHeader(http.StatusOK)
 	})
 
-	wrapped := csrf.Protect(server.csrf, simpleErr, handler)
+	wrapped := csrf.Protect(server.csrf, errorFunc, handler)
 
 	// State-changing methods require CSRF token
 	for _, method := range []string{"POST", "PUT", "PATCH", "DELETE"} {
@@ -139,7 +139,7 @@ func TestCSRFProtectionRejectsWhenNoToken(t *testing.T) {
 		w.WriteHeader(http.StatusOK)
 	})
 
-	wrapped := csrf.Protect(server.csrf, simpleErr, handler)
+	wrapped := csrf.Protect(server.csrf, errorFunc, handler)
 
 	// POST must be rejected when csrfToken is empty (fail-closed security)
 	req := httptest.NewRequest(http.MethodPost, "/test", nil)

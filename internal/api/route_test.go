@@ -12,6 +12,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
+
 	"github.com/MustardSeedNetworks/foundation/pkg/httpserver/route"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/api/ratelimit"
@@ -252,7 +254,7 @@ func TestRequestIDIsOnePerRequest(t *testing.T) {
 	if id == "" {
 		t.Fatal("response carries no X-Request-ID")
 	}
-	var body ErrorResponse
+	var body apierr.Body
 	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
 		t.Fatalf("decode error body: %v", err)
 	}

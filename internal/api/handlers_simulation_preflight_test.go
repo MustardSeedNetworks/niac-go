@@ -10,6 +10,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
+
 	"github.com/MustardSeedNetworks/niac-go/internal/config"
 	"github.com/MustardSeedNetworks/niac-go/internal/fabric"
 )
@@ -70,13 +72,13 @@ func TestHandleSimulationPreflightReturnsManagedPathValidationError(t *testing.T
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusBadRequest)
 	}
 	var response struct {
-		Error   string        `json:"error"`
-		Details []ErrorDetail `json:"details"`
+		Code    string          `json:"code"`
+		Details []apierr.Detail `json:"details"`
 	}
 	if err := json.NewDecoder(rec.Body).Decode(&response); err != nil {
 		t.Fatal(err)
 	}
-	if response.Error != "validation_failed" || len(response.Details) != 1 ||
+	if response.Code != "validation_failed" || len(response.Details) != 1 ||
 		response.Details[0].Field != "config_path" {
 		t.Fatalf("response = %#v", response)
 	}
@@ -166,12 +168,12 @@ func TestHandleSimulationStartReturnsManagedPathValidationError(t *testing.T) {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusBadRequest)
 	}
 	var response struct {
-		Error string `json:"error"`
+		Code string `json:"code"`
 	}
 	if err := json.NewDecoder(rec.Body).Decode(&response); err != nil {
 		t.Fatal(err)
 	}
-	if response.Error != "validation_failed" {
+	if response.Code != "validation_failed" {
 		t.Fatalf("response = %#v", response)
 	}
 }

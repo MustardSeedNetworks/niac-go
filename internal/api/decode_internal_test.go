@@ -8,6 +8,8 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+
+	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
 )
 
 type decodeFixture struct {
@@ -68,8 +70,10 @@ func TestDecodeJSONStrict_RejectsOversizedBody(t *testing.T) {
 	if decodeJSONStrict(w, r, &dst, 50) {
 		t.Fatal("expected failure for oversized body")
 	}
-	if w.Code != http.StatusRequestEntityTooLarge {
-		t.Errorf("expected 413, got %d", w.Code)
+	refusal := decodeAPIError(t, w)
+	if w.Code != http.StatusBadRequest || refusal.Code != apierr.InvalidInput || refusal.Field != "body" ||
+		!strings.Contains(refusal.Message, "50 B") || refusal.Hint == "" {
+		t.Errorf("got %d %+v, want 400 invalid_input on body naming the limit, with a hint", w.Code, refusal)
 	}
 }
 
@@ -84,7 +88,7 @@ func TestDecodeJSONStrict_RejectsTrailingData(t *testing.T) {
 	if w.Code != http.StatusBadRequest {
 		t.Errorf("expected 400, got %d", w.Code)
 	}
-	if !strings.Contains(w.Body.String(), "trailing") {
+	if !strings.Contains(w.Body.String(), "data after its JSON object") {
 		t.Errorf("response should mention trailing data: %s", w.Body.String())
 	}
 }
@@ -112,8 +116,19 @@ func TestDecodeJSONStrict_ResponseIsValidJSON(t *testing.T) {
 	if err := json.Unmarshal(w.Body.Bytes(), &envelope); err != nil {
 		t.Fatalf("error response is not valid JSON: %v\n  body: %s", err, w.Body.String())
 	}
-	if envelope["error"] != "invalid_request" {
-		t.Errorf("expected error=invalid_request, got %v", envelope["error"])
+	if envelope["code"] != string(apierr.InvalidInput) || envelope["hint"] == nil {
+		t.Errorf("expected code=invalid_input with a hint, got %v", envelope)
+	}
+}
+
+func TestDecodeJSONStrict_NamesAnUnknownField(t *testing.T) {
+	w := httptest.NewRecorder()
+	var dst decodeFixture
+
+	_ = decodeJSONStrict(w, newDecodeRequest(`{"name":"a","port":1,"prot":2}`), &dst, MaxRequestBodySize)
+
+	if body := decodeAPIError(t, w); !strings.Contains(body.Message, `"prot"`) {
+		t.Errorf("message = %q, want it to name the unknown field", body.Message)
 	}
 }
 

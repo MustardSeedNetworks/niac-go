@@ -8,6 +8,8 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+
+	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
 )
 
 // pcapGlobalHeader24 builds a minimal-but-valid 24-byte little-endian pcap
@@ -110,11 +112,11 @@ func TestPcapUploadBodyCapBoundary(t *testing.T) {
 			// Assert the rejection is a structured JSON error (writeError),
 			// not net/http's bare "request body too large" text -- a
 			// regression here would silently strip the JSON error envelope.
-			var errResp ErrorResponse
+			var errResp apierr.Body
 			if err := json.Unmarshal(rec.Body.Bytes(), &errResp); err != nil {
 				t.Fatalf("error response is not valid JSON: %v (body=%q)", err, rec.Body.String())
 			}
-			if errResp.Error == "" {
+			if errResp.Code == "" {
 				t.Errorf("error response missing machine-readable code, got: %+v", errResp)
 			}
 		})

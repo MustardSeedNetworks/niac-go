@@ -15,6 +15,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
+
 	"github.com/MustardSeedNetworks/niac-go/internal/api/auth"
 	"github.com/MustardSeedNetworks/niac-go/internal/library"
 
@@ -138,7 +140,7 @@ func TestCSRF_TokenValidation(t *testing.T) {
 
 	w := httptest.NewRecorder()
 
-	handler := auth.Middleware(server.authDeps(), csrf.Protect(server.csrf, simpleErr, server.handleAlerts))
+	handler := auth.Middleware(server.authDeps(), csrf.Protect(server.csrf, errorFunc, server.handleAlerts))
 	handler(w, req)
 
 	if w.Code != http.StatusOK {
@@ -161,7 +163,7 @@ func TestCSRF_InvalidTokenRejection(t *testing.T) {
 
 	w := httptest.NewRecorder()
 
-	handler := auth.Middleware(server.authDeps(), csrf.Protect(server.csrf, simpleErr, server.handleAlerts))
+	handler := auth.Middleware(server.authDeps(), csrf.Protect(server.csrf, errorFunc, server.handleAlerts))
 	handler(w, req)
 
 	if w.Code != http.StatusForbidden {
@@ -184,7 +186,7 @@ func TestCSRF_MissingTokenRejection(t *testing.T) {
 
 	w := httptest.NewRecorder()
 
-	handler := auth.Middleware(server.authDeps(), csrf.Protect(server.csrf, simpleErr, server.handleAlerts))
+	handler := auth.Middleware(server.authDeps(), csrf.Protect(server.csrf, errorFunc, server.handleAlerts))
 	handler(w, req)
 
 	if w.Code != http.StatusForbidden {
@@ -269,14 +271,14 @@ func TestPanicRecovery_NilPointerPanic(t *testing.T) {
 	}
 
 	// Response should be JSON error
-	var response ErrorResponse
+	var response apierr.Body
 	err := json.NewDecoder(w.Body).Decode(&response)
 	if err != nil {
 		t.Fatalf("Failed to decode error response: %v", err)
 	}
 
-	if response.Error != "internal_server_error" {
-		t.Errorf("Expected error code 'internal_server_error', got: %s", response.Error)
+	if response.Code != "internal_server_error" {
+		t.Errorf("Expected error code 'internal_server_error', got: %s", response.Code)
 	}
 }
 
@@ -396,7 +398,7 @@ func TestAlertConfig_ConcurrentUpdates(t *testing.T) {
 
 			w := httptest.NewRecorder()
 
-			handler := auth.Middleware(server.authDeps(), csrf.Protect(server.csrf, simpleErr, server.handleAlerts))
+			handler := auth.Middleware(server.authDeps(), csrf.Protect(server.csrf, errorFunc, server.handleAlerts))
 			handler(w, req)
 
 			if w.Code != http.StatusOK {
@@ -436,7 +438,7 @@ func TestAlertConfig_NoDoubleClose(t *testing.T) {
 
 	w := httptest.NewRecorder()
 
-	handler := auth.Middleware(server.authDeps(), csrf.Protect(server.csrf, simpleErr, server.handleAlerts))
+	handler := auth.Middleware(server.authDeps(), csrf.Protect(server.csrf, errorFunc, server.handleAlerts))
 	handler(w, req)
 
 	if w.Code != http.StatusOK {
@@ -496,7 +498,7 @@ func TestAlertConfig_GoroutineCleanup(t *testing.T) {
 
 		w := httptest.NewRecorder()
 
-		handler := auth.Middleware(server.authDeps(), csrf.Protect(server.csrf, simpleErr, server.handleAlerts))
+		handler := auth.Middleware(server.authDeps(), csrf.Protect(server.csrf, errorFunc, server.handleAlerts))
 		handler(w, req)
 
 		if w.Code != http.StatusOK {
