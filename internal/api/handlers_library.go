@@ -9,6 +9,8 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
+
 	"github.com/MustardSeedNetworks/niac-go/internal/library"
 	"github.com/MustardSeedNetworks/niac-go/internal/sanitize"
 	"github.com/MustardSeedNetworks/niac-go/internal/walkmeta"
@@ -119,7 +121,7 @@ func (s *Server) handleLibraryNetworkUpload(w http.ResponseWriter, r *http.Reque
 	// limits a draft carries.
 	if len(req.Content) > MaxScenarioConfigSize {
 		writeError(w, r, http.StatusBadRequest, "validation_failed", "Network content is too large",
-			[]ErrorDetail{{Field: "content", Issue: "max_size_exceeded"}})
+			[]apierr.Detail{{Field: "content", Reason: "max_size_exceeded"}})
 		return
 	}
 	// The library used to accept anything that was non-empty, so a scenario
@@ -162,7 +164,7 @@ func (s *Server) handleLibraryExampleDuplicate(
 ) {
 	if req.Content != "" {
 		writeError(w, r, http.StatusBadRequest, "validation_failed", "Validation failed",
-			[]ErrorDetail{{Field: "content", Issue: "must_be_empty_with_copyFrom"}})
+			[]apierr.Detail{{Field: "content", Reason: "must_be_empty_with_copyFrom"}})
 		return
 	}
 	name, err := s.library.DuplicateExample(req.CopyFrom, req.Name)

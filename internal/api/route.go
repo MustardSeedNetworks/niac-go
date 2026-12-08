@@ -5,7 +5,7 @@ package api
 // and the shared Registrar composes each one's policy — limiter, auth, method
 // gate, CSRF, admin scope, body cap — in its one canonical order, wrapped in
 // request ID, access log and panic recovery. This file only supplies what the
-// order does not decide: niac's error envelope, its auth middleware, what the
+// order does not decide: niac's error hook (errorFunc, apierr's shape), its auth middleware, what the
 // admin scope means, and its four limiters. foundation's check-route-policy.sh
 // (a CI gate) enforces that every route goes through the Registrar.
 
@@ -21,14 +21,6 @@ import (
 	"github.com/MustardSeedNetworks/niac-go/internal/api/ratelimit"
 	"github.com/MustardSeedNetworks/niac-go/internal/api/tokenstore"
 )
-
-// simpleErr adapts the api package's writeError to the narrow ErrorFunc that the
-// registrar and the ratelimit, csrf and auth leaves accept. Those rejections
-// carry no structured details, so the adapter always passes nil — keeping the
-// leaves free of any api type (ErrorDetail).
-func simpleErr(w http.ResponseWriter, r *http.Request, status int, code, message string) {
-	writeError(w, r, status, code, message, nil)
-}
 
 // Limiter names a route.Route.Limiter can select.
 const (
@@ -53,11 +45,11 @@ func (s *Server) newRegistrar() *route.Registrar {
 		rl *ratelimit.RateLimiter,
 	) route.Middleware {
 		return func(next http.Handler) http.Handler {
-			return wrap(rl, s.logger, s.clientIP, simpleErr, next.ServeHTTP)
+			return wrap(rl, s.logger, s.clientIP, errorFunc, next.ServeHTTP)
 		}
 	}
 	return route.New(route.Config{
-		Error:        simpleErr,
+		Error:        errorFunc,
 		MaxBodyBytes: MaxRequestBodySize,
 		Logger:       s.logger,
 		Auth: func(next http.Handler) http.Handler {
@@ -70,7 +62,7 @@ func (s *Server) newRegistrar() *route.Registrar {
 				panic(fmt.Sprintf("api: unknown route scope %q", scope))
 			}
 			return func(next http.Handler) http.Handler {
-				return auth.AdminProtect(s.logger, s.clientIP, simpleErr, next.ServeHTTP)
+				return auth.AdminProtect(s.logger, s.clientIP, errorFunc, next.ServeHTTP)
 			}
 		},
 		Limiters: map[string]route.Middleware{

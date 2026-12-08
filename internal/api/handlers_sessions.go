@@ -7,6 +7,8 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
+
 	"github.com/MustardSeedNetworks/foundation/pkg/httpserver/route"
 )
 
@@ -92,7 +94,7 @@ func (s *Server) dispatchSessionSubpath(w http.ResponseWriter, r *http.Request) 
 	}
 	if !ValidSessionID(sessionID) {
 		writeError(w, r, http.StatusBadRequest, "validation_failed",
-			"Invalid session ID", []ErrorDetail{{Field: "sessionId", Issue: "invalid session ID"}})
+			"Invalid session ID", []apierr.Detail{{Field: "sessionId", Reason: "invalid session ID"}})
 		return
 	}
 	if !found || resource == "" {

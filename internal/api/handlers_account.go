@@ -14,6 +14,8 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
+
 	"github.com/MustardSeedNetworks/foundation/pkg/authlog"
 	"github.com/MustardSeedNetworks/foundation/pkg/lockout"
 	"github.com/MustardSeedNetworks/foundation/pkg/passwordpolicy"
@@ -94,10 +96,12 @@ func (s *Server) handleSetupComplete(w http.ResponseWriter, r *http.Request) {
 		s.startSession(w, req.Username, tokens)
 	case errors.Is(err, setupcode.ErrMismatch), errors.Is(err, setupcode.ErrExpired):
 		authlog.Forbidden(r.Context(), s.logger, r, authlog.ReasonCredentials, s.clientIP(r), "")
-		writeError(w, r, http.StatusForbidden, "setup_code_invalid",
-			"The setup code does not match or has expired. Read the setup code file again.", nil)
+		writeAPIError(w, r, apierr.New(apierr.PermissionDenied,
+			"The setup code does not match or has expired.",
+			"Read the setup code file again (the setup page names it), or generate a new one with "+
+				"`sudo niac setup --generate-password`.").WithField("code"))
 	case errors.Is(err, setupcode.ErrNoCode), errors.Is(err, account.ErrClaimed):
-		writeError(w, r, http.StatusConflict, "already_set_up", "NIAC is already set up. Sign in instead.", nil)
+		writeAPIError(w, r, apierr.New(apierr.Conflict, "NIAC is already set up.", "Sign in instead."))
 	default:
 		s.accountFailure(w, r, err)
 	}
@@ -137,20 +141,20 @@ func (s *Server) handleRefresh(w http.ResponseWriter, r *http.Request) {
 	sessions := s.account.Sessions()
 	refresh, ok := sessions.RefreshToken(r)
 	if !ok {
-		writeError(w, r, http.StatusUnauthorized, "unauthorized", "No session to refresh", nil)
+		writeAPIError(w, r, errSessionEnded)
 		return
 	}
 	tokens, err := sessions.Refresh(refresh)
 	if err != nil {
 		sessions.ClearCookies(w)
 		authlog.Forbidden(r.Context(), s.logger, r, authlog.ReasonCredentials, s.clientIP(r), "")
-		writeError(w, r, http.StatusUnauthorized, "unauthorized", "The session has ended. Sign in again.", nil)
+		writeAPIError(w, r, errSessionEnded)
 		return
 	}
 	claims, err := sessions.Authenticate(tokens.Access)
 	if err != nil {
 		sessions.ClearCookies(w)
-		writeError(w, r, http.StatusUnauthorized, "unauthorized", "The session has ended. Sign in again.", nil)
+		writeAPIError(w, r, errSessionEnded)
 		return
 	}
 	s.startSession(w, claims.Username, tokens)
@@ -193,8 +197,10 @@ func (s *Server) handleRecoveryComplete(w http.ResponseWriter, r *http.Request) 
 	case errors.Is(err, recovery.ErrMismatch), errors.Is(err, recovery.ErrExpired),
 		errors.Is(err, recovery.ErrNoToken), errors.Is(err, account.ErrUnclaimed):
 		authlog.Forbidden(r.Context(), s.logger, r, authlog.ReasonCredentials, s.clientIP(r), "")
-		writeError(w, r, http.StatusForbidden, "recovery_token_invalid",
-			"The recovery token does not match or has expired.", nil)
+		writeAPIError(w, r, apierr.New(apierr.PermissionDenied,
+			"The recovery token does not match or has expired.",
+			"Create the recovery trigger file again on the host (the recovery page names it), "+
+				"then enter the new token from the file it writes.").WithField("token"))
 	default:
 		s.accountFailure(w, r, err)
 	}
@@ -221,38 +227,34 @@ func (s *Server) loggableUsername(submitted string) string {
 // never tells a caller which username exists (ADR 0006). The hint states the
 // lockout rule instead.
 func writeInvalidCredentials(w http.ResponseWriter, r *http.Request) {
-	writeErrorResponse(w, r, http.StatusUnauthorized, ErrorResponse{
-		Error:   "invalid_credentials",
-		Message: "Invalid username or password",
-		Hint: fmt.Sprintf("Check the username and password and try again. After %d failed sign-ins in a row, "+
+	writeAPIError(w, r, apierr.New(apierr.Unauthenticated, "Invalid username or password.",
+		fmt.Sprintf("Check the username and password and try again. After %d failed sign-ins in a row, "+
 			"sign-in is refused for %d minutes with this same answer.",
-			account.MaxFailedLogins, int(account.LockDuration.Minutes())),
-	})
+			account.MaxFailedLogins, int(account.LockDuration.Minutes()))))
 }
+
+// errSessionEnded refuses a refresh with no live session behind it.
+var errSessionEnded = apierr.New(apierr.Unauthenticated, "The session has ended.", "Sign in again.")
 
 // accountFailure answers the errors shared by every account handler: a
 // rejected password or username is the caller's to fix, a busy guard is a
 // retry, and anything else is the daemon's fault and is logged as such.
 func (s *Server) accountFailure(w http.ResponseWriter, r *http.Request, err error) {
 	if rejection, ok := errors.AsType[*passwordpolicy.Rejection](err); ok {
-		writeError(w, r, http.StatusBadRequest, "password_rejected", passwordRejectionMessage(rejection),
-			[]ErrorDetail{{Field: "password", Issue: rejection.Error(), Value: ""}})
+		writeAPIError(w, r, apierr.Wrap(rejection, apierr.InvalidInput, passwordRejectionMessage(rejection),
+			"Choose another password and submit again.").WithField("password"))
 		return
 	}
 	switch {
 	case errors.Is(err, account.ErrUsername):
-		writeError(w, r, http.StatusBadRequest, "invalid_username", "Usernames are 1 to 64 characters without spaces.",
-			[]ErrorDetail{{Field: "username", Issue: "invalid", Value: ""}})
+		writeAPIError(w, r, apierr.Wrap(err, apierr.InvalidInput, "That username is not valid.",
+			"Use 1 to 64 characters without spaces.").WithField("username"))
 	case errors.Is(err, lockout.ErrBusy):
 		// The guard waits two seconds for a hashing slot before refusing.
-		w.Header().Set("Retry-After", "2")
-		writeError(w, r, http.StatusTooManyRequests, "rate_limit_exceeded",
-			"Too many sign-in attempts at once. Try again in a moment.", nil)
+		writeAPIError(w, r, apierr.Wrap(err, apierr.RateLimited, "Too many sign-in attempts at once.",
+			"Wait a moment, then try again.").WithRetryAfter(2*time.Second))
 	default:
-		s.logger.ErrorContext(r.Context(), "[API] Account operation failed", "event", "auth.error",
-			"path", r.URL.Path, "error", err)
-		writeError(w, r, http.StatusInternalServerError, "auth_unavailable",
-			"Sign-in is unavailable. Check the daemon log.", nil)
+		writeAPIError(w, r, internalFault(err, "Sign-in is unavailable: the daemon could not complete the account operation."))
 	}
 }
 

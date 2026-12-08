@@ -5,6 +5,8 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
+
 	"github.com/MustardSeedNetworks/niac-go/internal/config"
 )
 
@@ -121,7 +123,7 @@ func (s *Server) handleDeviceCreate(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if detail := validateHostname(req.Hostname); detail != nil {
-		writeError(w, r, http.StatusBadRequest, "validation_failed", detail.Issue, []ErrorDetail{*detail})
+		writeError(w, r, http.StatusBadRequest, "validation_failed", detail.Reason, []apierr.Detail{*detail})
 		return
 	}
 
@@ -177,7 +179,7 @@ func (s *Server) handleDeviceUpdate(w http.ResponseWriter, r *http.Request, host
 		if parseErr != nil {
 			line, msg := parseYAMLError(parseErr)
 			writeError(w, r, http.StatusBadRequest, "parse_failed", parseErr.Error(),
-				[]ErrorDetail{{Issue: msg, Line: line}})
+				[]apierr.Detail{detailAt("", msg, line, 0)})
 
 			return
 		}
@@ -202,7 +204,7 @@ func (s *Server) handleDeviceUpdate(w http.ResponseWriter, r *http.Request, host
 	updatedDevice := &newCfg.Devices[deviceIdx]
 	if validationErr := config.ValidateDeviceManagementRequirements(updatedDevice); validationErr != nil {
 		writeError(w, r, http.StatusBadRequest, "management_config_invalid",
-			"Device management configuration is invalid", []ErrorDetail{{Issue: validationErr.Error()}})
+			"Device management configuration is invalid", []apierr.Detail{{Reason: validationErr.Error()}})
 		return
 	}
 
@@ -386,7 +388,7 @@ func (s *Server) handleDeviceClone(w http.ResponseWriter, r *http.Request, hostn
 	if detail := validateHostname(req.NewHostname); detail != nil {
 		detail.Field = "new_hostname"
 		writeError(w, r, http.StatusBadRequest, "validation_failed",
-			detail.Issue, []ErrorDetail{*detail})
+			detail.Reason, []apierr.Detail{*detail})
 
 		return
 	}
@@ -425,7 +427,7 @@ func (s *Server) handleDeviceClone(w http.ResponseWriter, r *http.Request, hostn
 	clonedDevice := cloneDevice(sourceDevice, req.NewHostname, req.NewIP, req.NewMAC)
 	if validationErr := config.ValidateDeviceManagementRequirements(clonedDevice); validationErr != nil {
 		writeError(w, r, http.StatusBadRequest, "management_config_invalid",
-			"Device management configuration is invalid", []ErrorDetail{{Issue: validationErr.Error()}})
+			"Device management configuration is invalid", []apierr.Detail{{Reason: validationErr.Error()}})
 		return
 	}
 

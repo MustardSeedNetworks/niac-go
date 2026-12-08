@@ -118,18 +118,18 @@ func TestPolicyIsDocumented(t *testing.T) {
 
 // TestErrorSchemaMatchesTheGoType guards the specific drift that motivated
 // this: the replaced spec documented `error_code` and `request_id`, keys
-// api.ErrorResponse has never had.
+// apierr.Body has never had.
 func TestErrorSchemaMatchesTheGoType(t *testing.T) {
 	doc := generated(t)
 	schema := doc["components"].(map[string]any)["schemas"].(map[string]any)["Error"].(map[string]any)
 	props := schema["properties"].(map[string]any)
 
-	for _, want := range []string{"error", "message", "requestId", "timestamp", "path", "method", "details"} {
+	for _, want := range []string{"code", "message", "hint", "field", "requestId", "retryAfter", "details"} {
 		if _, ok := props[want]; !ok {
 			t.Errorf("error schema is missing %q", want)
 		}
 	}
-	for _, gone := range []string{"error_code", "request_id"} {
+	for _, gone := range []string{"error_code", "request_id", "error", "timestamp"} {
 		if _, ok := props[gone]; ok {
 			t.Errorf("error schema still carries the drifted key %q", gone)
 		}

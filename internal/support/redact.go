@@ -147,6 +147,18 @@ func ScrubText(text string, secrets []string) string {
 	return credentialAssignment.ReplaceAllString(text, "$1$2"+Placeholder)
 }
 
+// spokenCredential catches a credential named in prose ("password hunter2"),
+// which ScrubText's key=value form does not.
+var spokenCredential = regexp.MustCompile(
+	`(?i)\b(token|community|password|passphrase|secret|api[_-]?key)(\s+)[^\s,;:]+`)
+
+// ScrubLogText is ScrubText for a log line quoting an error: the known
+// values and credential shapes, then a credential named in prose. It is what
+// the API's error resolver applies to every cause it logs.
+func ScrubLogText(text string, secrets []string) string {
+	return spokenCredential.ReplaceAllString(ScrubText(text, secrets), "$1$2"+Placeholder)
+}
+
 // minSubstringSecretLen is the shortest secret removed wherever it appears.
 // A shorter one ("abc") is removed only as a whole token, so it does not
 // shred every word that happens to contain it.

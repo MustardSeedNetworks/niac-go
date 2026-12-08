@@ -6,6 +6,8 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
+
 	"github.com/MustardSeedNetworks/niac-go/internal/config"
 	"github.com/MustardSeedNetworks/niac-go/internal/library"
 )
@@ -191,7 +193,7 @@ func (s *Server) validateDraftContent(w http.ResponseWriter, r *http.Request, co
 	}
 	if len(content) > MaxScenarioConfigSize {
 		writeError(w, r, http.StatusBadRequest, "validation_failed", "Draft content is too large",
-			[]ErrorDetail{{Field: "content", Issue: "max_size_exceeded"}})
+			[]apierr.Detail{{Field: "content", Reason: "max_size_exceeded"}})
 		return false
 	}
 

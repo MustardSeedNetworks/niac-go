@@ -6,20 +6,19 @@ import (
 
 	"github.com/invopop/jsonschema"
 
-	"github.com/MustardSeedNetworks/niac-go/internal/api"
+	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
 )
 
-// errorSchema renders api.ErrorResponse — the envelope every writeError call
-// produces — as an OpenAPI schema object. Reflecting the Go type is the point:
-// the hand-written spec described this envelope as `error_code`/`request_id`,
-// neither of which the daemon has ever sent.
+// errorSchema renders apierr.Body — the body every failed request answers
+// with (foundation ADR 0006) — as an OpenAPI schema object. Reflecting the Go
+// type is the point: a hand-written schema drifts from what the daemon sends.
 func errorSchema() (map[string]any, error) {
 	reflector := &jsonschema.Reflector{
 		ExpandedStruct:            true,
 		DoNotReference:            true,
 		AllowAdditionalProperties: true,
 	}
-	schema := reflector.Reflect(&api.ErrorResponse{})
+	schema := reflector.Reflect(&apierr.Body{})
 
 	// Round-trip through JSON so the result is plain maps: OpenAPI 3.0 shares
 	// JSON Schema's object vocabulary, and yaml.Marshal needs a value it can

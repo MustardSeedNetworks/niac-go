@@ -12,6 +12,8 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
+
 	"gopkg.in/yaml.v3"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/config"
@@ -149,7 +151,7 @@ func (s *Server) createAndSaveDevice(
 
 		line, msg := parseYAMLError(err)
 		writeError(w, r, http.StatusBadRequest, "device_creation_failed",
-			"Failed to create device from request", []ErrorDetail{{Issue: msg, Line: line}})
+			"Failed to create device from request", []apierr.Detail{detailAt("", msg, line, 0)})
 
 		return nil, err
 	}
@@ -161,7 +163,7 @@ func (s *Server) createAndSaveDevice(
 			http.StatusBadRequest,
 			"management_config_invalid",
 			"Device management configuration is invalid",
-			[]ErrorDetail{{Issue: validationErr.Error()}},
+			[]apierr.Detail{{Reason: validationErr.Error()}},
 		)
 		return nil, validationErr
 	}

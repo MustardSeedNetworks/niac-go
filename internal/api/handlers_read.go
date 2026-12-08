@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
 	"github.com/MustardSeedNetworks/foundation/pkg/buildinfo"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/capture"
@@ -264,7 +265,7 @@ func (s *Server) authorizeConfigReplacement(w http.ResponseWriter, r *http.Reque
 	if runtimeErr := config.ValidateRuntimeRequirements(cfg); runtimeErr != nil {
 		writeError(w, r, http.StatusBadRequest, "runtime_requirements_unmet",
 			"Configuration runtime requirements are not met",
-			[]ErrorDetail{{Field: "ssh.passwordEnv", Issue: runtimeErr.Error()}})
+			[]apierr.Detail{{Field: "ssh.passwordEnv", Reason: runtimeErr.Error()}})
 		return false
 	}
 	return true
@@ -307,7 +308,7 @@ func (s *Server) validateConfigContent(
 
 		line, msg := parseYAMLError(err)
 		writeError(w, r, http.StatusBadRequest, "config_invalid", "Configuration validation failed",
-			[]ErrorDetail{{Issue: msg, Line: line}})
+			[]apierr.Detail{detailAt("", msg, line, 0)})
 
 		return nil, false
 	}
@@ -418,7 +419,7 @@ func (s *Server) handleFiles(w http.ResponseWriter, r *http.Request) {
 	allowedKinds := []string{"", "snmp", "config", "pcap", "walks", "pcaps"}
 	if err := validateQueryParam("kind", kind, allowedKinds); err != nil {
 		writeError(w, r, http.StatusBadRequest, "invalid_parameter",
-			"Invalid query parameter", []ErrorDetail{*err})
+			"Invalid query parameter", []apierr.Detail{*err})
 
 		return
 	}
@@ -449,7 +450,7 @@ func (s *Server) handleTopologyExport(w http.ResponseWriter, r *http.Request) {
 	allowedFormats := []string{"json", "graphml", "dot"}
 	if err := validateQueryParam("format", format, allowedFormats); err != nil {
 		writeError(w, r, http.StatusBadRequest, "invalid_parameter",
-			"Invalid format parameter", []ErrorDetail{*err})
+			"Invalid format parameter", []apierr.Detail{*err})
 
 		return
 	}
@@ -541,7 +542,7 @@ func (s *Server) handleInterfaces(w http.ResponseWriter, r *http.Request) {
 	allowedFilters := []string{"", "usable", "all"}
 	if err := validateQueryParam("filter", filter, allowedFilters); err != nil {
 		writeError(w, r, http.StatusBadRequest, "invalid_parameter",
-			"Invalid filter parameter", []ErrorDetail{*err})
+			"Invalid filter parameter", []apierr.Detail{*err})
 
 		return
 	}

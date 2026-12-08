@@ -3,6 +3,8 @@ package api
 import (
 	"errors"
 	"net/http"
+
+	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
 )
 
 // CaptureRequest starts a standalone packet capture session that runs
@@ -85,7 +87,7 @@ func (s *Server) handleStandaloneCaptureStart(w http.ResponseWriter, r *http.Req
 	if req.Interface == "" {
 		writeError(w, r, http.StatusBadRequest, "validation_failed",
 			"Validation failed",
-			[]ErrorDetail{{Field: "interface", Issue: "interface is required"}})
+			[]apierr.Detail{{Field: "interface", Reason: "interface is required"}})
 		return
 	}
 

@@ -8,6 +8,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
+
 	"github.com/MustardSeedNetworks/niac-go/internal/library"
 	niacsnmp "github.com/MustardSeedNetworks/niac-go/internal/protocols/snmp"
 	"github.com/MustardSeedNetworks/niac-go/internal/sanitize"
@@ -73,7 +75,7 @@ func (s *Server) handleWalkCaptureProfile(w http.ResponseWriter, r *http.Request
 			status = http.StatusBadRequest
 		}
 		message := "SNMP walk capture failed"
-		var details []ErrorDetail
+		var details []apierr.Detail
 		if status == http.StatusBadRequest {
 			message = err.Error()
 		} else {
@@ -92,21 +94,21 @@ func (s *Server) handleWalkCaptureProfile(w http.ResponseWriter, r *http.Request
 //
 // The text is curated per case rather than echoed from the upstream error, so
 // the client learns which situation it is without receiving gosnmp internals.
-func walkCaptureFailureDetails(err error) []ErrorDetail {
+func walkCaptureFailureDetails(err error) []apierr.Detail {
 	switch {
 	case err == nil:
 		return nil
 	case errors.Is(err, walkcapture.ErrEntryLimit):
-		return []ErrorDetail{{Issue: "walk capture exceeded 100000 entries"}}
+		return []apierr.Detail{{Reason: "walk capture exceeded 100000 entries"}}
 	case errors.Is(err, walkcapture.ErrSizeLimit):
-		return []ErrorDetail{{Issue: "walk capture exceeded 16 MiB"}}
+		return []apierr.Detail{{Reason: "walk capture exceeded 16 MiB"}}
 	case strings.Contains(err.Error(), "connect to SNMP target"):
-		return []ErrorDetail{{Field: "target", Issue: "could not reach the target on UDP/161"}}
+		return []apierr.Detail{{Field: "target", Reason: "could not reach the target on UDP/161"}}
 	default:
-		return []ErrorDetail{{
-			Issue: "no response from the target: it did not answer, " +
-				"or the community or SNMPv3 credentials are wrong",
-		}}
+		return []apierr.Detail{
+			{Reason: "no response from the target: it did not answer, " +
+				"or the community or SNMPv3 credentials are wrong"},
+		}
 	}
 }
 

@@ -2,9 +2,11 @@ package api
 
 import (
 	"errors"
-	"log/slog"
+	"fmt"
 	"net/http"
 	"strings"
+
+	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/capacity"
 	"github.com/MustardSeedNetworks/niac-go/internal/config"
@@ -68,11 +70,7 @@ func ValidateConfigDeviceCount(cfg *config.Config, maxDevices int) error {
 
 func (s *Server) handleSimulation(w http.ResponseWriter, r *http.Request) {
 	if s.daemon == nil {
-		http.Error(
-			w,
-			"Simulation control is only available in daemon mode. Start NIAC with 'niac daemon' command.",
-			http.StatusNotImplemented,
-		)
+		writeAPIError(w, r, errDaemonRequired)
 		return
 	}
 
@@ -87,7 +85,7 @@ func (s *Server) handleSimulation(w http.ResponseWriter, r *http.Request) {
 	case http.MethodDelete:
 		s.handleSimulationStop(w, r)
 	default:
-		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		methodNotAllowed(w, r)
 	}
 }
 
@@ -99,12 +97,13 @@ func (s *Server) handleSimulationSelect(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	if !ValidSessionID(req.SessionID) {
-		writeError(w, r, http.StatusBadRequest, "validation_failed", "Scenario ID is invalid", nil)
+		writeAPIError(w, r, apierr.Invalid("sessionId", "The scenario ID is not valid.", sessionIDHint))
 		return
 	}
 	if err := s.daemon.SelectSimulation(req.SessionID); err != nil {
-		writeError(w, r, http.StatusNotFound, "simulation_session_not_found",
-			"The selected scenario is not running", nil)
+		writeAPIError(w, r, apierr.Wrap(err, apierr.NotFound,
+			fmt.Sprintf("Scenario %q is not running, so it cannot be selected.", req.SessionID),
+			"`niac status` and the Simulation page list the running scenarios."))
 		return
 	}
 	s.writeJSON(w, s.daemon.GetStatus())
@@ -113,14 +112,7 @@ func (s *Server) handleSimulationSelect(w http.ResponseWriter, r *http.Request) 
 // handleSimulationPreflight compiles a simulation request without changing runtime state.
 func (s *Server) handleSimulationPreflight(w http.ResponseWriter, r *http.Request) {
 	if s.daemon == nil {
-		writeError(
-			w,
-			r,
-			http.StatusNotImplemented,
-			"daemon_required",
-			"Daemon mode is required",
-			nil,
-		)
+		writeAPIError(w, r, errDaemonRequired)
 		return
 	}
 	var req SimulationRequest
@@ -128,14 +120,8 @@ func (s *Server) handleSimulationPreflight(w http.ResponseWriter, r *http.Reques
 		return
 	}
 	if validationErrors := validateSimulationForPreflight(req); len(validationErrors) > 0 {
-		writeError(
-			w,
-			r,
-			http.StatusBadRequest,
-			"validation_failed",
-			"Validation failed",
-			validationErrors,
-		)
+		writeAPIError(w, r, invalid("The preflight request has invalid fields.",
+			"Correct the fields listed, then run Preflight again.", validationErrors...))
 		return
 	}
 	report, err := s.daemon.PreflightSimulation(req)
@@ -148,14 +134,10 @@ func (s *Server) handleSimulationPreflight(w http.ResponseWriter, r *http.Reques
 		// the configuration, and the daemon's text is that finding (D5).
 		refusal := simulationRefusal(err)
 		if refusal == nil {
-			refusal = &OperatorError{
-				Status: http.StatusUnprocessableEntity, Code: CodeConfigInvalid,
-				Message: "The configuration is invalid.",
-				Hint:    "Fix the problems listed below and run Preflight again.",
-				Details: preflightErrorDetails(err), Cause: err,
-			}
+			refusal = apierr.Wrap(err, apierr.ConfigInvalid, "The configuration is invalid.",
+				"Fix the problems listed, then run Preflight again.").WithDetails(preflightErrorDetails(err)...)
 		}
-		writeOperatorError(w, r, refusal)
+		writeAPIError(w, r, daemonFailure(refusal))
 		return
 	}
 	s.writeJSON(w, report)
@@ -164,7 +146,7 @@ func (s *Server) handleSimulationPreflight(w http.ResponseWriter, r *http.Reques
 // preflightErrorDetails turns a preflight error into per-issue details so the
 // client can show the operator what to fix. Semantic validation aggregates its
 // findings into one error separated by newlines or "; ", so split on both.
-func preflightErrorDetails(err error) []ErrorDetail {
+func preflightErrorDetails(err error) []apierr.Detail {
 	if err == nil {
 		return nil
 	}
@@ -176,13 +158,13 @@ func preflightErrorDetails(err error) []ErrorDetail {
 		return validationErrorDetails(listErr)
 	}
 	raw := strings.NewReplacer("\n", "; ").Replace(err.Error())
-	var details []ErrorDetail
+	var details []apierr.Detail
 	for part := range strings.SplitSeq(raw, "; ") {
 		issue := strings.TrimSpace(part)
 		if issue == "" {
 			continue
 		}
-		details = append(details, ErrorDetail{Issue: issue})
+		details = append(details, apierr.Detail{Reason: issue})
 	}
 	if len(details) == 0 {
 		return nil
@@ -193,15 +175,10 @@ func preflightErrorDetails(err error) []ErrorDetail {
 
 // validationErrorDetails maps each semantic-validation finding onto a detail,
 // keeping the field path and source position the validator recorded.
-func validationErrorDetails(listErr *config.ListError) []ErrorDetail {
-	details := make([]ErrorDetail, 0, len(listErr.Errors))
+func validationErrorDetails(listErr *config.ListError) []apierr.Detail {
+	details := make([]apierr.Detail, 0, len(listErr.Errors))
 	for _, e := range listErr.Errors {
-		details = append(details, ErrorDetail{
-			Field:  e.Field,
-			Issue:  e.Message,
-			Line:   e.Line,
-			Column: e.Column,
-		})
+		details = append(details, detailAt(e.Field, e.Message, e.Line, e.Column))
 	}
 
 	return details
@@ -214,14 +191,9 @@ func (s *Server) handleSimulationStart(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err := validateSimulationStartRequest(req); err != nil {
-		writeError(w, r, http.StatusBadRequest, "validation_failed", "Validation failed", err)
-		return
-	}
-
-	if validationErrors := validateSimulationRequest(req); len(validationErrors) > 0 {
-		writeError(w, r, http.StatusBadRequest, "validation_failed",
-			"Simulation request validation failed", validationErrors)
+	if validationErrors := validateSimulationForPreflight(req); len(validationErrors) > 0 {
+		writeAPIError(w, r, invalid("The start request has invalid fields.",
+			"Correct the fields listed, then start again.", validationErrors...))
 		return
 	}
 	if err := s.daemon.StartSimulation(req); err != nil {
@@ -235,97 +207,60 @@ func (s *Server) handleSimulationStart(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) handleSimulationStartError(w http.ResponseWriter, r *http.Request, err error) {
 	if refusal := simulationRefusal(err); refusal != nil {
-		writeOperatorError(w, r, refusal)
+		writeAPIError(w, r, daemonFailure(refusal))
 		return
 	}
 	if writeManagedConfigPathError(w, r, err) {
 		return
 	}
-	// Anything unclassified is the daemon's own fault. The cause goes to the
-	// daemon log under the request ID the response quotes, so the operator
-	// can hand over one ID instead of reproducing the failure.
-	requestID := r.Header.Get("X-Request-ID")
-	slog.Default().ErrorContext(r.Context(), "[API] Failed to start simulation",
-		"requestID", requestID, "error_code", "simulation_start_failed", "error", redactedCause(err))
-	writeErrorResponse(w, r, http.StatusInternalServerError, ErrorResponse{
-		Error:   "simulation_start_failed",
-		Message: "The daemon hit an internal error while starting the simulation.",
-		Hint: "The daemon log (niac.error.log) has the cause under request ID " + requestID +
-			". Include that line when reporting the problem.",
-	})
+	// Anything unclassified is the daemon's own fault: an internal 500 whose
+	// cause is logged under the request ID the response quotes.
+	writeAPIError(w, r, daemonFailure(err))
 }
 
 // simulationRefusal classifies a start or preflight failure the operator can
 // act on. It returns nil for a fault inside the daemon.
-func simulationRefusal(err error) *OperatorError {
+func simulationRefusal(err error) *apierr.Error {
 	var (
-		refusal     *OperatorError
 		listErr     *config.ListError
 		topologyErr *fabric.UnsafeTopologyError
 	)
-	switch {
-	case errors.As(err, &refusal):
+	if refusal, ok := apierr.As(err); ok {
 		return refusal
+	}
+	switch {
 	case errors.As(err, &topologyErr):
 		return topologyRefusal(topologyErr)
 	case errors.As(err, &listErr):
-		return &OperatorError{
-			Status: http.StatusUnprocessableEntity, Code: CodeConfigInvalid,
-			Message: "The configuration is invalid.",
-			Hint:    "Fix the fields listed below and start again.",
-			Details: validationErrorDetails(listErr), Cause: err,
-		}
+		return apierr.Wrap(err, apierr.ConfigInvalid, "The configuration is invalid.",
+			"Fix the fields listed, then start again.").WithDetails(validationErrorDetails(listErr)...)
 	case errors.Is(err, config.ErrSSHPasswordUnavailable):
-		return &OperatorError{
-			Status: http.StatusUnprocessableEntity, Code: CodeConfigInvalid,
-			Message: "The configuration needs an SSH password the daemon does not have.",
-			Hint: "Set the environment variable named by ssh.passwordEnv in the daemon's " +
-				"environment and restart it, or remove ssh from the configuration.",
-			Details: []ErrorDetail{{Field: "ssh.passwordEnv", Issue: err.Error()}}, Cause: err,
-		}
+		return apierr.Wrap(err, apierr.ConfigInvalid,
+			"The configuration needs an SSH password the daemon does not have.",
+			"Set the environment variable named by ssh.passwordEnv in the daemon's "+
+				"environment and restart it, or remove ssh from the configuration.").WithField("ssh.passwordEnv")
 	case errors.Is(err, ErrSimulationConfigInvalid):
-		return &OperatorError{
-			Status: http.StatusUnprocessableEntity, Code: CodeConfigInvalid,
-			Message: "The configuration is invalid.",
-			Hint:    "Fix the problems listed below and start again.",
-			Details: preflightErrorDetails(err), Cause: err,
-		}
+		return apierr.Wrap(err, apierr.ConfigInvalid, "The configuration is invalid.",
+			"Fix the problems listed, then start again.").WithDetails(preflightErrorDetails(err)...)
 	case errors.Is(err, ErrSimulationDeviceLimitExceeded):
-		return &OperatorError{
-			Status: http.StatusUnprocessableEntity, Code: "device_limit_reached",
-			Message: "The configuration has more devices than this host can simulate.",
-			Hint:    "Remove devices from the configuration, or run it on a host with more memory.",
-			Cause:   err,
-		}
+		return apierr.Wrap(err, apierr.Precondition,
+			"The configuration has more devices than this host can simulate.",
+			"Remove devices from the configuration, or run it on a host with more memory.")
 	case errors.Is(err, ErrSimulationSessionIDRequired):
-		return &OperatorError{
-			Status: http.StatusUnprocessableEntity, Code: CodeConfigInvalid,
-			Message: "A trunk binding needs a scenario ID.",
-			Hint:    "Name the scenario (--session on the CLI) and start again.",
-			Details: []ErrorDetail{{Field: "sessionId", Issue: "required for a trunk binding"}},
-			Cause:   err,
-		}
+		return apierr.Wrap(err, apierr.InvalidInput, "A trunk binding needs a scenario ID.",
+			"Name the scenario (--session on the CLI), then start again.").WithField("sessionId")
 	case errors.Is(err, ErrSimulationSessionConflict):
-		return &OperatorError{
-			Status: http.StatusConflict, Code: CodeSessionConflict,
-			Message: "The interface or VLAN is already used by another running scenario.",
-			Hint:    "Stop that scenario first, or pick another interface or VLAN.",
-			Cause:   err,
-		}
+		return apierr.Wrap(err, apierr.SessionConflict,
+			"The interface or VLAN is already used by another running scenario.",
+			"Stop that scenario first, or pick another interface or VLAN.")
 	case errors.Is(err, ErrSimulationSessionCapacity):
-		return &OperatorError{
-			Status: http.StatusConflict, Code: "session_capacity_reached",
-			Message: "The daemon is already running its maximum number of scenarios.",
-			Hint:    "Stop a running scenario, then start this one.",
-			Cause:   err,
-		}
+		return apierr.Wrap(err, apierr.Conflict,
+			"The daemon is already running its maximum number of scenarios.",
+			"Stop a running scenario, then start this one.")
 	case errors.Is(err, ErrSimulationDeviceCapacity):
-		return &OperatorError{
-			Status: http.StatusConflict, Code: "device_capacity_reached",
-			Message: "Running this scenario would exceed the daemon's total device capacity.",
-			Hint:    "Stop a running scenario to free capacity, then start this one.",
-			Cause:   err,
-		}
+		return apierr.Wrap(err, apierr.Conflict,
+			"Running this scenario would exceed the daemon's total device capacity.",
+			"Stop a running scenario to free capacity, then start this one.")
 	}
 	return nil
 }
@@ -333,87 +268,59 @@ func simulationRefusal(err error) *OperatorError {
 // topologyRefusal turns compiler findings into one refusal. A binding the
 // operator has not approved is the headline when present; everything else is
 // a configuration problem.
-func topologyRefusal(topologyErr *fabric.UnsafeTopologyError) *OperatorError {
-	refusal := &OperatorError{
-		Status: http.StatusUnprocessableEntity, Code: CodeConfigInvalid,
-		Message: "The scenario cannot be compiled into a safe topology.",
-		Hint:    "Fix the problems listed below; Preflight reports the same list.",
-		Details: diagnosticDetails(topologyErr.Diagnostics),
-		Cause:   topologyErr,
-	}
+func topologyRefusal(topologyErr *fabric.UnsafeTopologyError) *apierr.Error {
+	details := diagnosticDetails(topologyErr.Diagnostics)
 	for _, diagnostic := range topologyErr.Diagnostics {
 		if diagnostic.Code == fabric.CodeAttachmentPolicyDenied {
-			refusal.Code = CodeInterfaceNotApproved
-			refusal.Message = diagnostic.Message
-			refusal.Hint = diagnostic.Hint
-			return refusal
+			return apierr.Wrap(topologyErr, apierr.InterfaceNotApproved, diagnostic.Message, diagnostic.Hint).
+				WithDetails(details...)
 		}
 	}
-	return refusal
+	return apierr.Wrap(topologyErr, apierr.ConfigInvalid,
+		"The scenario cannot be compiled into a safe topology.",
+		"Fix the problems listed; Preflight reports the same list.").WithDetails(details...)
 }
 
 func writeManagedConfigPathError(w http.ResponseWriter, r *http.Request, err error) bool {
 	if !errors.Is(err, config.ErrPathOutsideManagedRoots) {
 		return false
 	}
-	writeError(
-		w,
-		r,
-		http.StatusBadRequest,
-		"validation_failed",
-		"Validation failed",
-		[]ErrorDetail{{
-			Field: "config_path", Issue: "configuration must be selected from NIAC-managed storage",
-			Value: "[redacted]",
-		}},
-	)
+	writeAPIError(w, r, apierr.Invalid("config_path",
+		"The configuration path is outside NIAC-managed storage.",
+		"Pick a configuration from the library (`niac list scenarios`), or import the file first."))
 	return true
 }
 
-// handleSimulationStop processes DELETE requests to stop a simulation.
 // handleSimulationRecovery serves DELETE /api/v1/simulation/recovery?sessionId=<id>:
 // forget one saved session that failed recovery.
 func (s *Server) handleSimulationRecovery(w http.ResponseWriter, r *http.Request) {
 	if s.daemon == nil {
-		writeError(w, r, http.StatusNotImplemented, "daemon_required",
-			"Simulation control is only available in daemon mode. "+
-				"Start NIAC with the 'niac daemon' command.", nil)
+		writeAPIError(w, r, errDaemonRequired)
 		return
 	}
 	sessionID := r.URL.Query().Get("sessionId")
 	if !ValidSessionID(sessionID) {
-		writeError(w, r, http.StatusBadRequest, "validation_failed", "Validation failed",
-			[]ErrorDetail{{Field: "sessionId", Issue: "session ID is invalid", Value: sessionID}})
+		writeAPIError(w, r, apierr.Invalid("sessionId", "The scenario ID is not valid.", sessionIDHint))
 		return
 	}
 	if err := s.daemon.ForgetSavedSession(sessionID); err != nil {
 		if errors.Is(err, ErrSavedSessionNotFound) {
-			writeError(w, r, http.StatusNotFound, "saved_session_not_found",
-				"No saved session with that ID failed recovery", nil)
+			writeAPIError(w, r, apierr.Wrap(err, apierr.NotFound,
+				fmt.Sprintf("No saved scenario %q failed recovery, so there is nothing to forget.", sessionID),
+				"The Simulation page lists saved scenarios that failed to restart."))
 			return
 		}
-		slog.Default().ErrorContext(r.Context(), "[API] Failed to forget saved session",
-			"requestID", r.Header.Get("X-Request-ID"), "error", redactedCause(err))
-		writeError(w, r, http.StatusInternalServerError, "forget_saved_session_failed",
-			"The daemon could not forget the saved session.", nil)
+		writeAPIError(w, r, daemonFailure(internalFault(err, "The daemon could not forget the saved scenario.")))
 		return
 	}
 	s.writeJSON(w, map[string]string{"status": "forgotten"})
 }
 
+// handleSimulationStop processes DELETE requests to stop a simulation.
 func (s *Server) handleSimulationStop(w http.ResponseWriter, r *http.Request) {
 	sessionID := r.URL.Query().Get("sessionId")
 	if sessionID != "" && !ValidSessionID(sessionID) {
-		writeError(
-			w,
-			r,
-			http.StatusBadRequest,
-			"validation_failed",
-			"Validation failed",
-			[]ErrorDetail{{
-				Field: "sessionId", Issue: "session ID is invalid", Value: sessionID,
-			}},
-		)
+		writeAPIError(w, r, apierr.Invalid("sessionId", "The scenario ID is not valid.", sessionIDHint))
 		return
 	}
 	s.stopSessionByID(w, r, sessionID)
@@ -424,31 +331,20 @@ func (s *Server) handleSimulationStop(w http.ResponseWriter, r *http.Request) {
 // and DELETE /api/v1/sessions/<id>. Callers validate the ID first.
 func (s *Server) stopSessionByID(w http.ResponseWriter, r *http.Request, sessionID string) {
 	if s.daemon == nil {
-		writeError(w, r, http.StatusNotImplemented, "daemon_required",
-			"Simulation control is only available in daemon mode. "+
-				"Start NIAC with the 'niac daemon' command.", nil)
+		writeAPIError(w, r, errDaemonRequired)
 		return
 	}
 	if err := s.daemon.StopSimulation(sessionID); err != nil {
 		if errors.Is(err, ErrSimulationSessionNotFound) {
-			writeErrorResponse(w, r, http.StatusNotFound, ErrorResponse{
-				Error: "simulation_session_not_found", Message: "That scenario is not running.",
-				Hint: "Nothing to stop. The Simulation page and `niac status` list what is running.",
-			})
+			writeAPIError(w, r, apierr.Wrap(err, apierr.NotFound, "That scenario is not running.",
+				"Nothing to stop. The Simulation page and `niac status` list what is running."))
 			return
 		}
 		if errors.Is(err, ErrNoSimulationRunning) {
-			writeErrorResponse(w, r, http.StatusConflict, ErrorResponse{
-				Error: "no_active_simulation", Message: "No simulation is running.",
-				Hint: "Nothing to stop.",
-			})
+			writeAPIError(w, r, apierr.Wrap(err, apierr.Precondition, "No simulation is running.", "Nothing to stop."))
 			return
 		}
-		// The cause stays in the log; the response points at it.
-		slog.Default().ErrorContext(r.Context(), "[API] Failed to stop simulation",
-			"requestID", r.Header.Get("X-Request-ID"), "error", redactedCause(err))
-		writeError(w, r, http.StatusInternalServerError, "simulation_stop_failed",
-			"The daemon could not stop the simulation.", nil)
+		writeAPIError(w, r, daemonFailure(internalFault(err, "The daemon could not stop the simulation.")))
 		return
 	}
 	s.writeJSON(w, map[string]string{"status": "stopped"})

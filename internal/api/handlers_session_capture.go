@@ -5,6 +5,8 @@ import (
 	"net/http"
 	"strconv"
 
+	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
+
 	"github.com/MustardSeedNetworks/niac-go/internal/capture"
 	"github.com/MustardSeedNetworks/niac-go/internal/capturering"
 )
@@ -44,7 +46,7 @@ func (s *Server) handleSessionCaptureExport(
 	match, err := capture.NewEthernetMatcher(r.URL.Query().Get("filter"))
 	if err != nil {
 		writeError(w, r, http.StatusBadRequest, "invalid_filter", err.Error(),
-			[]ErrorDetail{{Field: "filter", Issue: err.Error()}})
+			[]apierr.Detail{{Field: "filter", Reason: err.Error()}})
 		return
 	}
 
@@ -72,10 +74,9 @@ func exportLast(w http.ResponseWriter, r *http.Request) (int, bool) {
 	last, err := strconv.Atoi(raw)
 	if err != nil || last < 0 || last > maxExportLast {
 		writeError(w, r, http.StatusBadRequest, "validation_failed", "Validation failed",
-			[]ErrorDetail{{
-				Field: "last",
-				Issue: fmt.Sprintf("last must be a whole number between 0 and %d", maxExportLast),
-			}})
+			[]apierr.Detail{
+				{Field: "last", Reason: fmt.Sprintf("last must be a whole number between 0 and %d", maxExportLast)},
+			})
 
 		return 0, false
 	}

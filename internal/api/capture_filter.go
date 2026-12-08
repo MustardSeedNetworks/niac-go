@@ -2,6 +2,8 @@ package api
 
 import (
 	"net/http"
+
+	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
 )
 
 // CaptureFilterResponse represents the current BPF capture filter state.
@@ -65,8 +67,8 @@ func (s *Server) handleCaptureFilterSet(w http.ResponseWriter, r *http.Request) 
 		// The libpcap compile error describes the caller's own filter
 		// expression, so it is safe to echo back verbatim.
 		writeError(w, r, http.StatusBadRequest, "invalid_filter",
-			"Invalid BPF filter expression", []ErrorDetail{
-				{Field: "filter", Issue: err.Error(), Value: req.Filter},
+			"Invalid BPF filter expression", []apierr.Detail{
+				{Field: "filter", Reason: err.Error()},
 			})
 
 		return

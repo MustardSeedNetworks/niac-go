@@ -4,6 +4,8 @@ import (
 	"errors"
 	"net/http"
 
+	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
+
 	"github.com/MustardSeedNetworks/niac-go/internal/devicestate"
 	"github.com/MustardSeedNetworks/niac-go/internal/protocols"
 )
@@ -109,7 +111,7 @@ func (s *Server) checkpointTarget(
 	if request.Name == "" {
 		writeError(w, r, http.StatusBadRequest, "validation_failed",
 			"A checkpoint name is required",
-			[]ErrorDetail{{Field: "name", Issue: "must not be empty"}})
+			[]apierr.Detail{{Field: "name", Reason: "must not be empty"}})
 		return nil, "", false
 	}
 

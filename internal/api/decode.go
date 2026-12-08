@@ -9,6 +9,8 @@ import (
 	"log/slog"
 	"net/http"
 
+	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
+
 	"github.com/MustardSeedNetworks/niac-go/internal/content"
 )
 
@@ -57,7 +59,7 @@ func decodeJSONStrictWith(
 			writeError(w, r, http.StatusRequestEntityTooLarge,
 				"request_too_large",
 				fmt.Sprintf("Request body exceeds the %s size limit", limit),
-				[]ErrorDetail{{Field: "body", Issue: "max_size_exceeded", Value: limit}})
+				[]apierr.Detail{{Field: "body", Reason: "max_size_exceeded"}})
 			return false
 		}
 		attrs := append([]any{"error", err}, extraAttrs...)

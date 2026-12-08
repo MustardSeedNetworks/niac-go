@@ -20,7 +20,7 @@ func (s *Server) authDeps() auth.Deps {
 		Logger:          s.logger,
 		SecurityHeaders: addSecurityHeaders,
 		ClientIP:        s.clientIP,
-		WriteErr:        simpleErr,
+		WriteErr:        errorFunc,
 		LocalToken:      s.localToken,
 		Session:         s.sessionUser,
 	}

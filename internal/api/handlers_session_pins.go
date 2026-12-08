@@ -5,6 +5,8 @@ import (
 	"net"
 	"net/http"
 	"strings"
+
+	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
 )
 
 // ErrAttachmentPoolRequired means the session's attachment is not a port pool,
@@ -47,7 +49,7 @@ func (s *Server) handleSessionPins(w http.ResponseWriter, r *http.Request, sessi
 	mac, err := net.ParseMAC(req.MAC)
 	if err != nil || len(mac) != 6 {
 		writeError(w, r, http.StatusBadRequest, "validation_failed", "Validation failed",
-			[]ErrorDetail{{Field: "mac", Issue: "must be a 48-bit MAC address"}})
+			[]apierr.Detail{{Field: "mac", Reason: "must be a 48-bit MAC address"}})
 		return
 	}
 	pin := AttachmentPin{
@@ -57,7 +59,7 @@ func (s *Server) handleSessionPins(w http.ResponseWriter, r *http.Request, sessi
 	}
 	if pin.Device == "" || pin.Interface == "" {
 		writeError(w, r, http.StatusBadRequest, "validation_failed", "Validation failed",
-			[]ErrorDetail{{Field: "port", Issue: "device and interface are required"}})
+			[]apierr.Detail{{Field: "port", Reason: "device and interface are required"}})
 		return
 	}
 	if err = s.daemon.PinAttachmentClient(session.id, pin); err != nil {
