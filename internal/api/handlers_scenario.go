@@ -3,6 +3,9 @@ package api
 import (
 	"errors"
 	"net/http"
+	"strings"
+
+	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/scenario"
 )
@@ -24,15 +27,7 @@ func (s *Server) handleScenarioProfiles(w http.ResponseWriter, r *http.Request) 
 	}
 	custom, err := scenario.CustomProfiles(s.library.Root())
 	if err != nil {
-		s.logger.ErrorContext(r.Context(), "[API] load captured scenario profiles", "error", err)
-		writeError(
-			w,
-			r,
-			http.StatusInternalServerError,
-			"profile_catalog_failed",
-			"Device profile catalog is unavailable",
-			nil,
-		)
+		writeAPIError(w, r, hostFailure(err, "The captured device profiles in the library could not be read."))
 		return
 	}
 	s.writeJSON(w, append(profiles, custom...))
@@ -46,15 +41,7 @@ func (s *Server) handleScenarioGenerate(w http.ResponseWriter, r *http.Request) 
 
 	result, err := scenario.Generate(request)
 	if err != nil {
-		status := scenarioGenerationErrorStatus(err)
-		message := err.Error()
-		if status == http.StatusInternalServerError {
-			message = "Scenario generation failed"
-			if s.logger != nil {
-				s.logger.ErrorContext(r.Context(), "Scenario generation failed", "error", err)
-			}
-		}
-		writeError(w, r, status, "scenario_generation_failed", message, nil)
+		writeAPIError(w, r, generateRefusal(err))
 		return
 	}
 	s.writeJSON(
@@ -63,9 +50,15 @@ func (s *Server) handleScenarioGenerate(w http.ResponseWriter, r *http.Request) 
 	)
 }
 
-func scenarioGenerationErrorStatus(err error) int {
+// generateRefusal says why a pack could not be generated: a request the
+// generator refuses names its finding (the pack, profile or count at fault),
+// and anything else is the generator's own fault.
+func generateRefusal(err error) *apierr.Error {
 	if errors.Is(err, scenario.ErrInvalidRequest) {
-		return http.StatusBadRequest
+		return apierr.Wrap(err, apierr.InvalidInput, "The scenario pack could not be generated from these choices.",
+			"Change the choice listed, then generate again; `niac scenario generate --help` lists the packs "+
+				"and options.").WithDetails(apierr.Detail{Reason: strings.TrimPrefix(
+			strings.TrimPrefix(err.Error(), scenario.ErrInvalidRequest.Error()), ": ")})
 	}
-	return http.StatusInternalServerError
+	return internalFault(err, "The scenario generator failed on a valid request.")
 }

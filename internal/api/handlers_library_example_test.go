@@ -86,8 +86,8 @@ func TestLibraryExamplesAreReadOnly(t *testing.T) {
 
 	del := libraryRequest(t, server, mux, token, http.MethodDelete,
 		"/api/v1/library/networks/basic-network", nil, true)
-	if del.Code != http.StatusConflict || !bytes.Contains(del.Body.Bytes(), []byte("read_only_example")) {
-		t.Errorf("DELETE example = %d %s, want 409 read_only_example", del.Code, del.Body.String())
+	if del.Code != http.StatusConflict || !bytes.Contains(del.Body.Bytes(), []byte("is a shipped example, which is read-only")) {
+		t.Errorf("DELETE example = %d %s, want 409 naming the read-only example", del.Code, del.Body.String())
 	}
 
 	body, err := json.Marshal(map[string]string{
@@ -99,8 +99,8 @@ func TestLibraryExamplesAreReadOnly(t *testing.T) {
 		t.Fatal(err)
 	}
 	over := libraryRequest(t, server, mux, token, http.MethodPost, "/api/v1/library/networks", body, true)
-	if over.Code != http.StatusConflict || !bytes.Contains(over.Body.Bytes(), []byte("read_only_example")) {
-		t.Errorf("POST over example = %d %s, want 409 read_only_example", over.Code, over.Body.String())
+	if over.Code != http.StatusConflict || !bytes.Contains(over.Body.Bytes(), []byte("is a shipped example, which is read-only")) {
+		t.Errorf("POST over example = %d %s, want 409 naming the read-only example", over.Code, over.Body.String())
 	}
 	if _, statErr := os.Stat(filepath.Join(root, "networks", "basic-network.yaml")); !os.IsNotExist(statErr) {
 		t.Errorf("a refused write left a file behind (stat err = %v)", statErr)

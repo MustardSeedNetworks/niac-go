@@ -5,6 +5,8 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
+
 	"github.com/MustardSeedNetworks/foundation/pkg/httpserver/route"
 	"github.com/MustardSeedNetworks/foundation/pkg/supervise"
 
@@ -134,7 +136,8 @@ func (s *Server) registerAccountRoutes(reg *route.Registrar) {
 }
 
 func (s *Server) handleAPINotFound(w http.ResponseWriter, r *http.Request) {
-	writeError(w, r, http.StatusNotFound, "not_found", "API endpoint not found", nil)
+	writeAPIError(w, r, apierr.New(apierr.NotFound, "There is no API endpoint at "+r.URL.Path+".",
+		"Check the path against the API reference (docs/REST_API.md); the client may be older than the daemon."))
 }
 
 // registerWriteProtectedRoutes registers state-changing routes (write rate

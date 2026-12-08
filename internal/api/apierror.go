@@ -6,8 +6,10 @@ import (
 	"log/slog"
 	"net/http"
 	"strings"
+	"syscall"
 
 	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
+	"github.com/MustardSeedNetworks/foundation/pkg/apierr/classify"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/support"
 )
@@ -156,3 +158,17 @@ func internalFault(cause error, message string) *apierr.Error {
 
 // sessionIDHint is the rule a scenario (session) ID must follow.
 const sessionIDHint = "Use 1 to 40 lowercase letters, numbers or hyphens, starting and ending with a letter or number."
+
+// hostFailure classifies an OS failure on the daemon's own storage: a full
+// disk, a permission or a missing path becomes the refusal that names it, and
+// anything else is an internal fault saying what could not be done.
+func hostFailure(err error, message string) *apierr.Error {
+	if errors.Is(err, syscall.ENOSPC) {
+		return apierr.Wrap(err, apierr.Precondition, message+" The disk is full.",
+			"Free space on the disk that holds the NIAC data directory, then retry.")
+	}
+	if refusal := classify.Cause(err); refusal != nil {
+		return refusal
+	}
+	return internalFault(err, message)
+}

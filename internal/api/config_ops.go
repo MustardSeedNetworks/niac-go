@@ -8,6 +8,9 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
+	"github.com/MustardSeedNetworks/foundation/pkg/apierr/classify"
+
 	"github.com/MustardSeedNetworks/niac-go/internal/config"
 )
 
@@ -59,24 +62,22 @@ func (s *Server) handleConfigMerge(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if strings.TrimSpace(req.Base) == "" {
-		writeError(w, r, http.StatusBadRequest, "missing_base", "base YAML is required", nil)
+		writeAPIError(w, r, apierr.Invalid("base", "The base configuration is empty.", "Paste the base YAML."))
 		return
 	}
 	if strings.TrimSpace(req.Overlay) == "" {
-		writeError(w, r, http.StatusBadRequest, "missing_overlay", "overlay YAML is required", nil)
+		writeAPIError(w, r, apierr.Invalid("overlay", "The overlay configuration is empty.", "Paste the overlay YAML."))
 		return
 	}
 
 	base, err := config.LoadYAMLBytes([]byte(req.Base))
 	if err != nil {
-		writeError(w, r, http.StatusBadRequest, "invalid_base",
-			fmt.Sprintf("Failed to parse base YAML: %v", err), nil)
+		writeAPIError(w, r, configLoadRefusal(err, "base", "The base configuration does not load."))
 		return
 	}
 	overlay, err := config.LoadYAMLBytes([]byte(req.Overlay))
 	if err != nil {
-		writeError(w, r, http.StatusBadRequest, "invalid_overlay",
-			fmt.Sprintf("Failed to parse overlay YAML: %v", err), nil)
+		writeAPIError(w, r, configLoadRefusal(err, "overlay", "The overlay configuration does not load."))
 		return
 	}
 
@@ -86,8 +87,7 @@ func (s *Server) handleConfigMerge(w http.ResponseWriter, r *http.Request) {
 	}
 	yamlBytes, err := config.MarshalConfigYAML(merged)
 	if err != nil {
-		writeError(w, r, http.StatusInternalServerError, "marshal_failed",
-			"Failed to render merged YAML", nil)
+		writeAPIError(w, r, internalFault(err, "The merged configuration could not be rendered as YAML."))
 		return
 	}
 
@@ -134,13 +134,13 @@ func (s *Server) handleConfigImport(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if strings.TrimSpace(req.Content) == "" {
-		writeError(w, r, http.StatusBadRequest, "missing_content", "content is required", nil)
+		writeAPIError(w, r, apierr.Invalid("content", "The file to import is empty.", "Choose a non-empty configuration file."))
 		return
 	}
 
 	cfg, err := loadAnyFormatBytes(req.Format, req.Content)
 	if err != nil {
-		writeError(w, r, http.StatusBadRequest, "import_failed", err.Error(), nil)
+		writeAPIError(w, r, importRefusal(err))
 		return
 	}
 
@@ -149,8 +149,7 @@ func (s *Server) handleConfigImport(w http.ResponseWriter, r *http.Request) {
 	}
 	yamlBytes, err := config.MarshalConfigYAML(cfg)
 	if err != nil {
-		writeError(w, r, http.StatusInternalServerError, "marshal_failed",
-			"Failed to render YAML", nil)
+		writeAPIError(w, r, internalFault(err, "The imported configuration could not be rendered as YAML."))
 		return
 	}
 
@@ -174,6 +173,38 @@ func loadAnyFormatBytes(format, content string) (*config.Config, error) {
 	}
 }
 
+// errImportStaging marks a failure to stage a legacy import on disk: the
+// host's fault (a full or read-only temp directory), not the file's.
+var errImportStaging = errors.New("stage legacy import")
+
+// importRefusal says why an imported file was refused: an unknown format, a
+// file that does not parse, or a temp directory the daemon cannot write.
+func importRefusal(err error) *apierr.Error {
+	switch {
+	case errors.Is(err, ErrConfigImportFormat):
+		return apierr.Wrap(err, apierr.InvalidInput, "The import format is not one NIAC reads.",
+			"Choose YAML or the legacy Java DSL (.cfg) format.").WithField("format")
+	case errors.Is(err, errImportStaging):
+		if refusal := classify.Cause(err); refusal != nil {
+			return refusal
+		}
+		return internalFault(err, "The daemon could not stage the file for import.")
+	}
+	return configLoadRefusal(err, "content", "The file does not load as a NIAC configuration.")
+}
+
+// configLoadRefusal is a config_invalid refusal listing what the loader
+// found, with the line when the parser reported one.
+func configLoadRefusal(err error, field, message string) *apierr.Error {
+	details := structTagDetails(err)
+	if details == nil {
+		line, finding := parseYAMLError(err)
+		details = []apierr.Detail{detailAt(field, finding, line, 0)}
+	}
+	return apierr.Wrap(err, apierr.ConfigInvalid, message, "Fix the problems listed, then try again.").
+		WithDetails(details...)
+}
+
 // loadLegacyFromBytes shims around config.LoadLegacy by writing the content
 // to a unique tempfile under os.TempDir(), parsing it, and unlinking. The
 // tempfile path stays inside TempDir() so the inline barrier in the loader
@@ -181,7 +212,7 @@ func loadAnyFormatBytes(format, content string) (*config.Config, error) {
 func loadLegacyFromBytes(content []byte) (*config.Config, error) {
 	tmp, err := os.CreateTemp("", "niac-import-*.cfg")
 	if err != nil {
-		return nil, fmt.Errorf("create temp file: %w", err)
+		return nil, fmt.Errorf("%w: create temp file: %w", errImportStaging, err)
 	}
 	tmpPath := tmp.Name()
 	defer func() {
@@ -194,10 +225,10 @@ func loadLegacyFromBytes(content []byte) (*config.Config, error) {
 
 	if _, err = tmp.Write(content); err != nil {
 		_ = tmp.Close()
-		return nil, fmt.Errorf("write temp file: %w", err)
+		return nil, fmt.Errorf("%w: write temp file: %w", errImportStaging, err)
 	}
 	if err = tmp.Close(); err != nil {
-		return nil, fmt.Errorf("close temp file: %w", err)
+		return nil, fmt.Errorf("%w: close temp file: %w", errImportStaging, err)
 	}
 
 	cfg, err := config.LoadLegacy(tmpPath)

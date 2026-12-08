@@ -1,7 +1,10 @@
 package api
 
 import (
+	"fmt"
 	"net/http"
+
+	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
 )
 
 // maxClientErrorBatch bounds one flush from the browser's error reporter.
@@ -40,8 +43,9 @@ func (s *Server) handleClientErrors(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if len(batch.Errors) > maxClientErrorBatch {
-		writeError(w, r, http.StatusBadRequest, "validation_failed",
-			"too many errors in one batch", nil)
+		writeAPIError(w, r, apierr.Invalid("errors",
+			fmt.Sprintf("A batch may carry at most %d client errors.", maxClientErrorBatch),
+			"Send the reports in smaller batches."))
 
 		return
 	}

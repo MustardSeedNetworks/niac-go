@@ -109,7 +109,7 @@ func TestLibraryNetworkUploadReportsFabricDiagnostics(t *testing.T) {
 	}
 	_, details := errorResponse(t, rec)
 	got := detailFields(details)
-	want := []string{"TODO-FIELDS"}
+	want := []string{"devices.edge.dhcp", "devices[core].interfaces[0].address"}
 	if !slices.Equal(got, want) {
 		t.Fatalf("fields = %v, want %v (details %#v)", got, want, details)
 	}

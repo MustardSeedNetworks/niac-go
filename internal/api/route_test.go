@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -228,7 +229,7 @@ func TestSPAIsPublicButAPIRemainsAuthenticated(t *testing.T) {
 	if missingRec.Code != http.StatusNotFound {
 		t.Fatalf("GET unknown /api path with bearer: status = %d, want 404", missingRec.Code)
 	}
-	if got := missingRec.Header().Get("Content-Type"); got != "application/json" {
+	if got := missingRec.Header().Get("Content-Type"); !strings.HasPrefix(got, "application/json") {
 		t.Errorf("GET unknown /api path Content-Type = %q, want application/json", got)
 	}
 }

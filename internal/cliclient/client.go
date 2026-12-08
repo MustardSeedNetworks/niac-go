@@ -160,16 +160,14 @@ func (c *Client) open(ctx context.Context, path string) (io.ReadCloser, error) {
 	if err != nil {
 		return nil, c.transportError(path, err)
 	}
-	if resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden {
-		_ = resp.Body.Close()
-
-		return nil, fmt.Errorf("%w: run as the daemon's account or root to use its local credential, "+
-			"or set NIAC_API_TOKEN", ErrUnauthorized)
-	}
 	if resp.StatusCode < http.StatusOK || resp.StatusCode >= http.StatusMultipleChoices {
-		_ = resp.Body.Close()
+		defer resp.Body.Close()
+		body, readErr := io.ReadAll(io.LimitReader(resp.Body, maxErrorResponseSize))
+		if readErr != nil {
+			return nil, fmt.Errorf("read %s response: %w", path, readErr)
+		}
 
-		return nil, fmt.Errorf("%w: %s returned %s", ErrRequestFailed, path, resp.Status)
+		return nil, responseError(resp, path, body, parseAPIError(resp.StatusCode, body))
 	}
 
 	return resp.Body, nil

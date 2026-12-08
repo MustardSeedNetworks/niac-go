@@ -13,6 +13,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
 	"github.com/MustardSeedNetworks/foundation/pkg/csrf"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/capture"
@@ -344,9 +345,10 @@ func TestHandleSimulation(t *testing.T) {
 
 		server.handleSimulation(rec, req)
 
-		// Returns 501 Not Implemented when daemon is nil (test environment)
-		if rec.Code != http.StatusNotImplemented {
-			t.Errorf("status = %d, want %d", rec.Code, http.StatusNotImplemented)
+		// No daemon behind the server: a precondition naming `niac daemon`.
+		if body := decodeAPIError(t, rec); rec.Code != http.StatusUnprocessableEntity ||
+			body.Code != apierr.Precondition || !strings.Contains(body.Hint, "niac daemon") {
+			t.Errorf("got %d %+v, want 422 precondition naming niac daemon", rec.Code, body)
 		}
 	})
 }

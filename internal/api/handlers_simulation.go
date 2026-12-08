@@ -215,7 +215,8 @@ func (s *Server) handleSimulationStartError(w http.ResponseWriter, r *http.Reque
 	}
 	// Anything unclassified is the daemon's own fault: an internal 500 whose
 	// cause is logged under the request ID the response quotes.
-	writeAPIError(w, r, daemonFailure(err))
+	writeAPIError(w, r, daemonFailure(internalFault(err,
+		"The daemon hit an internal error while starting the simulation.")))
 }
 
 // simulationRefusal classifies a start or preflight failure the operator can

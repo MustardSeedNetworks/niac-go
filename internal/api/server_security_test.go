@@ -277,8 +277,8 @@ func TestPanicRecovery_NilPointerPanic(t *testing.T) {
 		t.Fatalf("Failed to decode error response: %v", err)
 	}
 
-	if response.Code != "internal_server_error" {
-		t.Errorf("Expected error code 'internal_server_error', got: %s", response.Code)
+	if response.Code != apierr.Internal || response.RequestID == "" {
+		t.Errorf("Expected code internal with a request ID, got: %+v", response)
 	}
 }
 

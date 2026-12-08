@@ -8,7 +8,8 @@ import (
 	"io"
 	"net/http"
 	"net/url"
-	"strings"
+
+	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/fabric"
 )
@@ -176,68 +177,67 @@ func classifyMutationError(resp *http.Response, path string) (bool, error) {
 	if err != nil {
 		return false, fmt.Errorf("read %s response: %w", path, err)
 	}
-	csrfRejected := strings.Contains(string(body), "csrf_token_invalid") ||
-		strings.Contains(string(body), "csrf_token_expired")
-	if resp.StatusCode == http.StatusForbidden && csrfRejected {
+	apiErr := parseAPIError(resp.StatusCode, body)
+	if apiErr != nil && resp.StatusCode == http.StatusForbidden && apiErr.Field == csrfHeader {
 		return true, fmt.Errorf("%w: stale CSRF token", ErrRequestFailed)
 	}
+	return false, responseError(resp, path, body, apiErr)
+}
+
+// csrfHeader is the field the daemon names when it refuses a CSRF token.
+const csrfHeader = "X-CSRF-Token"
+
+// responseError is the error for a refused request. The daemon's own account
+// (message, findings, next step) comes first: a 403 can be an interface the
+// attachment policy has not approved as easily as a token's scope, and only
+// the body says which. A 401 is always this client's credential.
+func responseError(resp *http.Response, path string, body []byte, apiErr *APIError) error {
 	if resp.StatusCode == http.StatusUnauthorized {
-		return false, fmt.Errorf("%w: run as the daemon's account or root to use its local credential, "+
+		return fmt.Errorf("%w: run as the daemon's account or root to use its local credential, "+
 			"or set NIAC_API_TOKEN", ErrUnauthorized)
 	}
+	if apiErr != nil {
+		return apiErr
+	}
 	if resp.StatusCode == http.StatusForbidden {
-		return false, ErrForbidden
+		return ErrForbidden
 	}
-	var apiErr APIError
-	if json.Unmarshal(body, &apiErr) == nil && apiErr.Message != "" {
-		apiErr.Status = resp.StatusCode
-		return false, &apiErr
-	}
-	return false, fmt.Errorf("%w: %s returned %s: %s", ErrRequestFailed, path, resp.Status, body)
+	return fmt.Errorf("%w: %s returned %s: %s", ErrRequestFailed, path, resp.Status, body)
 }
 
-// APIError is the daemon's account of a refused request: a stable code, what
-// happened, the details per field, and the operator's next step.
+// parseAPIError reads the daemon's error body (foundation apierr), or returns
+// nil when the body is not one.
+func parseAPIError(status int, body []byte) *APIError {
+	var parsed apierr.Body
+	if json.Unmarshal(body, &parsed) != nil || parsed.Code == "" || parsed.Message == "" {
+		return nil
+	}
+	return &APIError{Status: status, Body: parsed}
+}
+
+// APIError is the daemon's account of a refused request (foundation apierr's
+// body): a code from the fleet's closed set, what happened, the findings, the
+// operator's next step and the request ID the daemon logged the cause under.
 type APIError struct {
-	Status    int              `json:"-"`
-	Code      string           `json:"error"`
-	Message   string           `json:"message"`
-	Hint      string           `json:"hint"`
-	Details   []APIErrorDetail `json:"details"`
-	RequestID string           `json:"requestId"`
-}
-
-// APIErrorDetail is one finding behind an APIError.
-type APIErrorDetail struct {
-	Field string `json:"field"`
-	Issue string `json:"issue"`
-	Value string `json:"value"`
-	Line  int    `json:"line"`
+	Status int
+	apierr.Body
 }
 
 // Error reads as the operator should see it: what happened, each finding,
-// then what to do.
+// the next step, then the request ID to quote.
 func (e *APIError) Error() string {
-	var text strings.Builder
-	text.WriteString(e.Message)
-	for _, detail := range e.Details {
-		text.WriteString("\n  - ")
-		if detail.Field != "" {
-			text.WriteString(detail.Field + ": ")
-		}
-		text.WriteString(detail.Issue)
-		if detail.Line > 0 {
-			fmt.Fprintf(&text, " (line %d)", detail.Line)
-		}
-	}
-	if e.Hint != "" {
-		text.WriteString("\nFix: " + e.Hint)
-	}
+	text := apierr.New(e.Code, e.Message, e.Hint).WithDetails(e.Details...).Error()
 	if e.RequestID != "" {
-		fmt.Fprintf(&text, "\n(daemon answered %d %s, request %s)", e.Status, e.Code, e.RequestID)
+		text += fmt.Sprintf("\n(daemon answered %d %s, request ID %s)", e.Status, e.Code, e.RequestID)
 	}
-	return text.String()
+	return text
 }
 
-// Unwrap keeps errors.Is(err, ErrRequestFailed) true for every daemon refusal.
-func (e *APIError) Unwrap() error { return ErrRequestFailed }
+// Unwrap keeps errors.Is(err, ErrRequestFailed) true for every daemon refusal,
+// and errors.Is(err, ErrForbidden) for a 403.
+func (e *APIError) Unwrap() []error {
+	if e.Status == http.StatusForbidden {
+		return []error{ErrRequestFailed, ErrForbidden}
+	}
+	return []error{ErrRequestFailed}
+}

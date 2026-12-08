@@ -20,6 +20,7 @@ const modulePath = "github.com/MustardSeedNetworks/niac-go/"
 // PR that adds it; dropping an import means dropping its entry.
 func apiDomainImports() map[string][]string {
 	return map[string][]string{
+		"apierror.go":                 {"internal/support"},
 		"capture/analyze.go":          {"internal/packetdecode"},
 		"capture/capture.go":          {"internal/packetdecode"},
 		"config_diagnostics.go":       {"internal/config", "internal/converter", "internal/fabric"},
@@ -45,7 +46,7 @@ func apiDomainImports() map[string][]string {
 		},
 		"handlers_drafts.go":  {"internal/config", "internal/library"},
 		"handlers_errors.go":  {"internal/devicestate", "internal/protocols"},
-		"handlers_library.go": {"internal/library", "internal/sanitize", "internal/walkmeta"},
+		"handlers_library.go": {"internal/content", "internal/library", "internal/sanitize", "internal/walkmeta"},
 		"handlers_metrics.go": {"internal/protocols"},
 		"handlers_read.go": {
 			"internal/capture",

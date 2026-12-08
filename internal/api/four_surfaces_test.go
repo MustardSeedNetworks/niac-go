@@ -31,21 +31,28 @@ func TestFourSurfacesAgreeOnConfigDefects(t *testing.T) {
 		Attachment: "tester", Interface: "eth0",
 		Mode: fabric.ModeAccess, AccessVLAN: 100, PolicyApproved: true,
 	}
-	runtime := detailFields(diagnosticDetails(fabric.Compile(cfg, approved).Diagnostics))
+	// A binding finding is about the deployment, which authoring never sees.
+	var configDiagnostics []fabric.Diagnostic
+	for _, diagnostic := range fabric.Compile(cfg, approved).Diagnostics {
+		if !diagnostic.Code.IsBinding() {
+			configDiagnostics = append(configDiagnostics, diagnostic)
+		}
+	}
+	runtime := detailFields(diagnosticDetails(configDiagnostics))
 
 	if len(authoring) == 0 {
 		t.Fatal("fixture produced no findings; it no longer proves anything")
 	}
-	for _, code := range authoring {
-		if !slices.Contains(runtime, code) {
+	for _, field := range authoring {
+		if !slices.Contains(runtime, field) {
 			t.Fatalf("authoring reported %q, runtime did not (authoring %v, runtime %v)",
-				code, authoring, runtime)
+				field, authoring, runtime)
 		}
 	}
-	for _, code := range runtime {
-		if !slices.Contains(authoring, code) && !fabric.DiagnosticCode(code).IsBinding() {
-			t.Fatalf("runtime reported config code %q, authoring did not (authoring %v, runtime %v)",
-				code, authoring, runtime)
+	for _, field := range runtime {
+		if !slices.Contains(authoring, field) {
+			t.Fatalf("runtime reported config finding %q, authoring did not (authoring %v, runtime %v)",
+				field, authoring, runtime)
 		}
 	}
 }
