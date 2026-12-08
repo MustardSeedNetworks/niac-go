@@ -5,6 +5,14 @@ All notable changes to NIAC will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.134.20](https://github.com/MustardSeedNetworks/niac-go/compare/v0.134.19...v0.134.20) (2026-12-08)
+
+
+### Bug Fixes
+
+* **deps:** update go dependencies ([#2933](https://github.com/MustardSeedNetworks/niac-go/issues/2933)) ([c4f9e59](https://github.com/MustardSeedNetworks/niac-go/commit/c4f9e59aef448ed0715284eeb01ab3f6e1f4af2b))
+* **install-ca:** uninstall sweeps every niac root; record before trusting ([#3260](https://github.com/MustardSeedNetworks/niac-go/issues/3260)) ([3f7f220](https://github.com/MustardSeedNetworks/niac-go/commit/3f7f220401d7dadf353e3b554fb5c8f237a876d5))
+
 ## [0.134.19](https://github.com/MustardSeedNetworks/niac-go/compare/v0.134.18...v0.134.19) (2026-12-08)
 
 
