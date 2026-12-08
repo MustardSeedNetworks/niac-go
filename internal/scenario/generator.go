@@ -96,7 +96,10 @@ func Generate(request Request) (Result, error) {
 	if err != nil {
 		return Result{}, err
 	}
-	manifest := buildManifest(&authored, runtimeConfig)
+	manifest, err := buildManifest(&authored, runtimeConfig)
+	if err != nil {
+		return Result{}, err
+	}
 	manifest.Identity = identity
 
 	return Result{YAML: data, Manifest: manifest, Config: runtimeConfig}, nil
@@ -168,7 +171,7 @@ func buildNetworks(request Request) []converter.Network {
 	return networks
 }
 
-func buildManifest(authored *converter.Config, runtime *config.Config) Manifest {
+func buildManifest(authored *converter.Config, runtime *config.Config) (Manifest, error) {
 	names := make([]string, 0, len(authored.Devices))
 	for _, device := range authored.Devices {
 		names = append(names, device.Name)
@@ -204,6 +207,11 @@ func buildManifest(authored *converter.Config, runtime *config.Config) Manifest 
 	}
 	sort.Strings(edges)
 
+	protocols, err := buildProtocolConfigDigest(runtime)
+	if err != nil {
+		return Manifest{}, err
+	}
+
 	return Manifest{
 		SchemaVersion: ManifestSchemaVersion,
 		DeviceCount:   len(authored.Devices), NetworkCount: len(authored.Networks), LinkCount: len(edges),
@@ -211,7 +219,79 @@ func buildManifest(authored *converter.Config, runtime *config.Config) Manifest 
 		Interfaces:   buildInterfaceTruth(authored),
 		Observations: buildObservations(runtime),
 		Timing:       buildTiming(authored),
+
+		ProtocolConfigSHA256: protocols,
+	}, nil
+}
+
+// protocolConfig is the part of a runtime device a collector or tester meets
+// through its protocols: every service and discovery setting, and nothing that
+// the names, networks, links and interfaces digests already pin. A protocol
+// added to config.Device has to be added here, or changing it moves no digest.
+type protocolConfig struct {
+	TTL          *config.TTLConfig
+	Babble       bool
+	SNMP         config.SNMPConfig
+	SNMPv3       *config.SNMPv3Config
+	DHCP         *config.DHCPConfig
+	DHCPv6       *config.DHCPv6Config
+	DNS          *config.DNSConfig
+	LLDP         *config.LLDPConfig
+	CDP          *config.CDPConfig
+	EDP          *config.EDPConfig
+	FDP          *config.FDPConfig
+	STP          *config.STPConfig
+	PoE          *config.PoEConfig
+	WiFi         *config.WiFiConfig
+	HTTP         *config.HTTPConfig
+	FTP          *config.FTPConfig
+	NetBIOS      *config.NetBIOSConfig
+	MDNS         *config.MDNSConfig
+	ICMP         *config.ICMPConfig
+	ICMPv6       *config.ICMPv6Config
+	OSFinger     *config.OSFingerprintConfig
+	SSH          *config.SSHConfig
+	SIP          *config.SIPConfig
+	ONVIF        *config.ONVIFConfig
+	JetDirect    *config.JetDirectConfig
+	DICOM        *config.DICOMConfig
+	HL7          *config.HL7Config
+	Modbus       *config.ModbusConfig
+	EtherNetIP   *config.EtherNetIPConfig
+	Syslog       *config.SyslogConfig
+	IPerf3       *config.IPerf3Config
+	Reflector    *config.ReflectorConfig
+	PortChannels []config.PortChannel
+}
+
+// buildProtocolConfigDigest hashes each device's effective protocol config as
+// the runtime decoded it, one line per device in name order.
+func buildProtocolConfigDigest(runtime *config.Config) (string, error) {
+	lines := make([]string, 0, len(runtime.Devices))
+	for i := range runtime.Devices {
+		device := &runtime.Devices[i]
+		encoded, err := json.Marshal(protocolConfig{
+			TTL: device.TTLConfig, Babble: device.Babble, SNMP: device.SNMPConfig,
+			SNMPv3: device.SNMPv3Config, DHCP: device.DHCPConfig, DHCPv6: device.DHCPv6Config,
+			DNS: device.DNSConfig, LLDP: device.LLDPConfig, CDP: device.CDPConfig,
+			EDP: device.EDPConfig, FDP: device.FDPConfig, STP: device.STPConfig,
+			PoE: device.PoEConfig, WiFi: device.WiFiConfig, HTTP: device.HTTPConfig,
+			FTP: device.FTPConfig, NetBIOS: device.NetBIOSConfig, MDNS: device.MDNSConfig,
+			ICMP: device.ICMPConfig, ICMPv6: device.ICMPv6Config, OSFinger: device.OSFingerprintConfig,
+			SSH: device.SSHConfig, SIP: device.SIPConfig, ONVIF: device.ONVIFConfig,
+			JetDirect: device.JetDirectConfig, DICOM: device.DICOMConfig, HL7: device.HL7Config,
+			Modbus: device.ModbusConfig, EtherNetIP: device.EtherNetIPConfig,
+			Syslog: device.SyslogConfig, IPerf3: device.IPerf3, Reflector: device.ReflectorConfig,
+			PortChannels: device.PortChannels,
+		})
+		if err != nil {
+			return "", fmt.Errorf("digest protocol config of %q: %w", device.Name, err)
+		}
+		lines = append(lines, device.Name+"|"+string(encoded))
 	}
+	sort.Strings(lines)
+
+	return hashLines(lines), nil
 }
 
 // buildIdentity digests the request that produced the scenario. Generation is

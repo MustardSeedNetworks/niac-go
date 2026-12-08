@@ -59,6 +59,10 @@ export interface ScenarioParity {
    * statuses and the utilization band. Pinned alongside the others so an edit
    * that moves an interface a consumer reads trips the contract. */
   interfacesSha256: string;
+  /** Digest of every device's effective protocol config (DHCP, DNS, LLDP, CDP,
+   * SNMP and the endpoint services), so a change to what a device answers on
+   * the wire trips the contract even when names, links and interfaces hold. */
+  protocolConfigSha256: string;
 }
 
 /**

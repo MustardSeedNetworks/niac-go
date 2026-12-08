@@ -191,8 +191,9 @@ type Request struct {
 // ManifestSchemaVersion is the version of the manifest document. Version 3
 // carried counts and three hashes; version 4 adds the reproducible identity,
 // interface truth, expected observations, and timing tolerances a consumer
-// needs to assert against a running scenario without operating it by hand.
-const ManifestSchemaVersion = 4
+// needs to assert against a running scenario without operating it by hand;
+// version 5 adds the protocol-config digest.
+const ManifestSchemaVersion = 5
 
 // SEED's collector names. These are the strings SEED's snmp.Collector.Name()
 // returns and the keys its polling_targets.collector_chain uses — four of them
@@ -219,14 +220,21 @@ const (
 // consumer polls trips the contract. Without it the ifTable was the one piece of
 // authored truth a change could move silently, since the manifest test asserted
 // only that the digest was non-empty.
+//
+// ProtocolConfigSHA256 covers what every device runs on top of its identity and
+// wiring: the effective DHCP, DNS, LLDP, CDP, SNMP, endpoint-service and other
+// protocol settings. The other digests pin names, networks, links and
+// interfaces, so before it a pack could change what a device answers (a DHCP
+// lease range, an LLDP interval, an SNMP community) without moving any pin.
 type Parity struct {
-	DeviceCount       int    `json:"deviceCount"`
-	NetworkCount      int    `json:"networkCount"`
-	LinkCount         int    `json:"linkCount"`
-	DeviceNamesSHA256 string `json:"deviceNamesSha256"`
-	NetworksSHA256    string `json:"networksSha256"`
-	LinksSHA256       string `json:"linksSha256"`
-	InterfacesSHA256  string `json:"interfacesSha256"`
+	DeviceCount          int    `json:"deviceCount"`
+	NetworkCount         int    `json:"networkCount"`
+	LinkCount            int    `json:"linkCount"`
+	DeviceNamesSHA256    string `json:"deviceNamesSha256"`
+	NetworksSHA256       string `json:"networksSha256"`
+	LinksSHA256          string `json:"linksSha256"`
+	InterfacesSHA256     string `json:"interfacesSha256"`
+	ProtocolConfigSHA256 string `json:"protocolConfigSha256"`
 }
 
 // Identity is the reproducible input that produced a scenario. Generation is
@@ -284,6 +292,9 @@ type Manifest struct {
 	NetworksSHA256    string `json:"networksSha256"`
 	LinksSHA256       string `json:"linksSha256"`
 
+	// ProtocolConfigSHA256 digests every device's effective protocol config.
+	ProtocolConfigSHA256 string `json:"protocolConfigSha256"`
+
 	Identity     Identity               `json:"identity"`
 	Interfaces   InterfaceTruth         `json:"interfaces"`
 	Observations map[string]Observation `json:"expectedObservations"`
@@ -296,6 +307,7 @@ func (m Manifest) Parity() Parity {
 		DeviceCount: m.DeviceCount, NetworkCount: m.NetworkCount, LinkCount: m.LinkCount,
 		DeviceNamesSHA256: m.DeviceNamesSHA256, NetworksSHA256: m.NetworksSHA256,
 		LinksSHA256: m.LinksSHA256, InterfacesSHA256: m.Interfaces.SHA256,
+		ProtocolConfigSHA256: m.ProtocolConfigSHA256,
 	}
 }
 
