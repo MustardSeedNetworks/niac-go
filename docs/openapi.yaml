@@ -261,7 +261,7 @@ paths:
                 - Simulation
         post:
             description: |
-                Admin scope and a CSRF token. Records one binding (`{"interface":"en10","mode":"direct"}`; `accessVlan` for access, `allowedVlans` for trunk) in the daemon's root-owned policy file and applies it without a restart, then returns the approved set. The interface must exist on the host (interface_not_found otherwise); a binding that contradicts one already approved is a conflict; a daemon that does not run as root (the Linux service account) cannot record it and answers permission_denied naming the `sudo niac attachment-policy add` command. Logged as event=attachment.approved.
+                Admin scope, a CSRF token and, from a browser session, a step-up token in `X-Niac-Step-Up` (POST /api/v1/auth/step-up; without it the answer is 403 permission_denied with field `X-Niac-Step-Up`). The local CLI credential needs no step-up; an API token is refused. Records one binding (`{"interface":"en10","mode":"direct"}`; `accessVlan` for access, `allowedVlans` for trunk) in the daemon's root-owned policy file and applies it without a restart, then returns the approved set. The interface must exist on the host (interface_not_found otherwise); a binding that contradicts one already approved is a conflict; a daemon that does not run as root (the Linux service account) cannot record it and answers permission_denied naming the `sudo niac attachment-policy add` command. Logged as event=attachment.approved.
             operationId: postApiV1AttachmentPolicies
             responses:
                 "401":
@@ -435,6 +435,54 @@ paths:
                             schema:
                                 $ref: '#/components/schemas/Error'
                     description: Internal error.
+    /api/v1/auth/step-up:
+        post:
+            description: |
+                Browser sessions only (ADR 0010). Body `{password}`. Returns `{token, expiresAt}`: a token bound to the calling session, good for one request within five minutes, sent in the `X-Niac-Step-Up` header of the action it confirms. A wrong password is 403 permission_denied with field `password`, not 401, so the session is not refreshed or ended; failures count toward the same lock as sign-ins. An API token is refused. Logged as event=auth.step_up; the password is never logged.
+            operationId: postApiV1AuthStepUp
+            responses:
+                "401":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Missing or invalid bearer token.
+                "403":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Admin scope required, or CSRF token missing or invalid.
+                "405":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Method not allowed; the Allow header lists the accepted set.
+                "413":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Request body larger than 4096 bytes.
+                "429":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Rate limit exceeded for this route class.
+                "500":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Internal error.
+            security:
+                - BearerAuth: []
+                  CsrfToken: []
+            summary: Re-enter the password to confirm a sensitive action
+            tags:
+                - Authentication
     /api/v1/behaviors:
         get:
             operationId: getApiV1Behaviors

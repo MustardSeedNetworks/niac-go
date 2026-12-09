@@ -6,6 +6,7 @@ import { Button } from '../../shared/Button';
 import { Modal } from '../../shared/Modal';
 import { ActionFailure } from '../../ui/ActionFailure';
 import { useDialogLabels } from '../../ui/dialogLabels';
+import { StepUpPasswordField } from '../../ui/StepUpPasswordField';
 
 interface ApproveInterfaceDialogProps {
   open: boolean;
@@ -13,7 +14,8 @@ interface ApproveInterfaceDialogProps {
   approving: boolean;
   /** Why the last approval was refused; shown inside the dialog. */
   error: ActionErrorValue | null;
-  onApprove: (policy: AttachmentPolicy) => void;
+  /** The approval and the administrator's password that confirms it (ADR 0010). */
+  onApprove: (policy: AttachmentPolicy, password: string) => void;
   onCancel: () => void;
 }
 
@@ -37,6 +39,7 @@ function parseVlans(text: string): number[] | null {
  * names yet. Direct is the default; a scenario that needs a tagged or access
  * port picks the mode and its VLANs here. The daemon records the approval in
  * its policy file, so it is asked once per interface, not once per start.
+ * Approving changes the host, so the dialog asks for the password again.
  */
 export function ApproveInterfaceDialog({
   open,
@@ -50,26 +53,39 @@ export function ApproveInterfaceDialog({
   const dialogLabels = useDialogLabels();
   const [mode, setMode] = useState<AttachmentMode>('direct');
   const [vlanText, setVlanText] = useState('200');
+  const [password, setPassword] = useState('');
   const vlans = mode === 'direct' ? [] : parseVlans(vlanText);
   const vlanInvalid = vlans === null || (mode === 'access' && vlans.length !== 1);
 
+  const confirmDisabled = password === '' || (vlanInvalid && mode !== 'direct');
+  // The password never outlives the attempt it confirms: it is cleared on
+  // every submit and on cancel, so a dialog reopened in an unattended browser
+  // asks for it again.
   const confirm = () => {
+    if (confirmDisabled || approving) return;
+    const entered = password;
+    setPassword('');
     if (mode === 'direct') {
-      onApprove({ interface: interfaceName, mode });
+      onApprove({ interface: interfaceName, mode }, entered);
       return;
     }
-    if (vlanInvalid || vlans === null) return;
+    if (vlans === null) return;
     onApprove(
       mode === 'access'
         ? { interface: interfaceName, mode, accessVlan: vlans[0] }
         : { interface: interfaceName, mode, allowedVlans: vlans },
+      entered,
     );
+  };
+  const cancel = () => {
+    setPassword('');
+    onCancel();
   };
 
   return (
     <Modal
       open={open}
-      onClose={onCancel}
+      onClose={cancel}
       title={t('runtime.approveInterface.title')}
       closeLabel={dialogLabels.closeLabel}
       busy={approving}
@@ -77,14 +93,14 @@ export function ApproveInterfaceDialog({
       data-testid="approve-interface-dialog"
       footer={
         <>
-          <Button onClick={onCancel} disabled={approving} data-autofocus="">
+          <Button onClick={cancel} disabled={approving} data-autofocus="">
             {dialogLabels.cancelLabel}
           </Button>
           <Button
             variant="primary"
             onClick={confirm}
             loading={approving}
-            disabled={vlanInvalid && mode !== 'direct'}
+            disabled={confirmDisabled}
             data-testid="approve-interface-confirm"
           >
             {t('runtime.approveInterface.confirm')}
@@ -128,6 +144,12 @@ export function ApproveInterfaceDialog({
             )}
           </label>
         )}
+        <StepUpPasswordField
+          value={password}
+          onChange={setPassword}
+          disabled={approving}
+          onSubmit={confirm}
+        />
         <ActionFailure error={error} data-testid="approve-interface-error" />
       </div>
     </Modal>

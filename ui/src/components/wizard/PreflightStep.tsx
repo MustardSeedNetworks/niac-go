@@ -230,11 +230,11 @@ export function PreflightStep({
   const [approving, setApproving] = useState(false);
   const [approveError, setApproveError] = useState<ActionErrorValue | null>(null);
 
-  const approveAndStart = async (policy: AttachmentPolicy) => {
+  const approveAndStart = async (policy: AttachmentPolicy, password: string) => {
     setApproving(true);
     setApproveError(null);
     try {
-      const response = await approveAttachment(policy);
+      const response = await approveAttachment(policy, password);
       setPolicies(response.policies ?? []);
     } catch (err) {
       setApproveError(toActionError(err));
@@ -467,7 +467,7 @@ export function PreflightStep({
       interfaceName={interfaceName}
       approving={approving}
       error={approveError}
-      onApprove={(policy) => void approveAndStart(policy)}
+      onApprove={(policy, password) => void approveAndStart(policy, password)}
       onCancel={() => setApproveOpen(false)}
     />
   );

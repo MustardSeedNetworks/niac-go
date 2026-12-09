@@ -1,5 +1,6 @@
 import { type APIRequestContext, expect, type Page, test } from '@playwright/test';
-import { withIsolatedDaemon } from './isolated-daemon';
+import { TEST_CREDENTIALS } from './helpers/auth';
+import { signInAsAdministrator, withIsolatedDaemon } from './isolated-daemon';
 
 /**
  * Owner decision 2026-12-09 (msn-owner-decisions §28): every host interface is
@@ -11,6 +12,10 @@ import { withIsolatedDaemon } from './isolated-daemon';
  * Loopback is the interface: every host has it and no policy names it. These
  * daemons record approvals in a policy file of their own (they run as this
  * user, not root), which is what --attachment-policy-file is for.
+ *
+ * Approving changes the host, so the dialog asks for the administrator's
+ * password again (ADR 0010); these specs sign a person in for it, since an
+ * API token cannot confirm with a password.
  */
 
 async function loopbackOf(page: Page): Promise<string> {
@@ -45,11 +50,13 @@ async function approvedInterfaces(request: APIRequestContext, baseURL: string) {
 
 test('an administrator approves a new interface once and the scenario starts', async ({
   page,
+  context,
   request,
 }) => {
   await withIsolatedDaemon(
     request,
     async (baseURL) => {
+      await signInAsAdministrator(context, baseURL);
       await page.goto(`${baseURL}/runtime`);
       const loopback = await loopbackOf(page);
       await expect(page.getByTestId(`interface-${loopback}`)).toContainText(
@@ -65,6 +72,20 @@ test('an administrator approves a new interface once and the scenario starts', a
         `Allow NIAC to send simulated traffic on ${loopback}? This puts simulated devices on that network.`,
       );
       await expect(page.getByTestId('approve-interface-mode')).toHaveValue('direct');
+      await expect(page.getByTestId('approve-interface-confirm')).toBeDisabled();
+
+      // A wrong password is refused inline; the session and the dialog stay.
+      await page.getByTestId('step-up-password').fill('not the password at all');
+      await page.getByTestId('approve-interface-confirm').click();
+      await expect(page.getByTestId('approve-interface-error')).toContainText(
+        'That password is not correct.',
+      );
+      await expect(dialog).toBeVisible();
+      expect(await approvedInterfaces(request, baseURL)).not.toContainEqual(
+        expect.objectContaining({ interface: loopback }),
+      );
+
+      await page.getByTestId('step-up-password').fill(TEST_CREDENTIALS.password);
       await page.getByTestId('approve-interface-confirm').click();
 
       await expect(page.getByTestId('running-simulation-card')).toBeVisible();
@@ -78,17 +99,44 @@ test('an administrator approves a new interface once and the scenario starts', a
     undefined,
     true,
     true,
+    true,
   );
 });
 
-test('an approved interface stays approved across a daemon restart', async ({ page, request }) => {
+test('an admin API token cannot approve an interface without a person', async ({ request }) => {
+  await withIsolatedDaemon(
+    request,
+    async (baseURL) => {
+      const csrf = await request.get(`${baseURL}/api/v1/csrf-token`);
+      const { token } = (await csrf.json()) as { token: string };
+      const response = await request.post(`${baseURL}/api/v1/attachment-policies`, {
+        headers: { 'X-CSRF-Token': token },
+        data: { interface: 'lo', mode: 'direct' },
+      });
+      expect(response.status()).toBe(403);
+      expect(await response.json()).toMatchObject({ code: 'permission_denied' });
+    },
+    'e2e-dry-run0=direct',
+    undefined,
+    true,
+    true,
+  );
+});
+
+test('an approved interface stays approved across a daemon restart', async ({
+  page,
+  context,
+  request,
+}) => {
   await withIsolatedDaemon(
     request,
     async (baseURL, restart) => {
+      await signInAsAdministrator(context, baseURL);
       await page.goto(`${baseURL}/runtime`);
       const loopback = await loopbackOf(page);
       await prepareBasicNetwork(page, loopback);
       await page.getByTestId('wizard-preflight-start').click();
+      await page.getByTestId('step-up-password').fill(TEST_CREDENTIALS.password);
       await page.getByTestId('approve-interface-confirm').click();
       await expect(page.getByTestId('running-simulation-card')).toBeVisible();
 
@@ -106,6 +154,7 @@ test('an approved interface stays approved across a daemon restart', async ({ pa
     },
     'e2e-dry-run0=direct',
     undefined,
+    true,
     true,
     true,
   );

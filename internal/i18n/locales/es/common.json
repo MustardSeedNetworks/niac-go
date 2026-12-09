@@ -64,6 +64,10 @@
     },
     "signOut": "Cerrar sesión",
     "signOutUnconfirmed": "No se pudo confirmar el cierre de sesión con NIAC. Cierre el navegador para terminar la sesión, o inicie sesión y vuelva a cerrarla.",
+    "stepUp": {
+      "hint": "Esto cambia el equipo anfitrión, así que NIAC vuelve a pedir su contraseña.",
+      "label": "Su contraseña de NIAC"
+    },
     "username": "Usuario"
   },
   "buttons": {
