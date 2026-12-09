@@ -5,6 +5,30 @@ All notable changes to NIAC will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.136.1](https://github.com/MustardSeedNetworks/niac-go/compare/v0.136.0...v0.136.1) (2026-12-09)
+
+
+### Code Refactoring
+
+* **support:** scrub and redact logs through foundation pkg/redact ([#3311](https://github.com/MustardSeedNetworks/niac-go/issues/3311)) ([8d882ed](https://github.com/MustardSeedNetworks/niac-go/commit/8d882edd48a8691991d57b618db2720b9682b313)), closes [#3300](https://github.com/MustardSeedNetworks/niac-go/issues/3300)
+
+
+### Tests
+
+* **auth:** cover middleware credential, scope and rate-limit flow ([#3298](https://github.com/MustardSeedNetworks/niac-go/issues/3298)) ([050c70a](https://github.com/MustardSeedNetworks/niac-go/commit/050c70a433b21bd3bada9a447dd183408ff28492)), closes [#3297](https://github.com/MustardSeedNetworks/niac-go/issues/3297)
+
+
+### Continuous Integration
+
+* **checks:** run the shared repo checks from .github (G-21) ([#3301](https://github.com/MustardSeedNetworks/niac-go/issues/3301)) ([6cd1514](https://github.com/MustardSeedNetworks/niac-go/commit/6cd1514af2523192aea05095a2eb43a4ae80bcba)), closes [#3296](https://github.com/MustardSeedNetworks/niac-go/issues/3296)
+
+
+### Miscellaneous
+
+* **deps:** adopt foundation v0.38.0 and apierr.WriteJSON ([#3304](https://github.com/MustardSeedNetworks/niac-go/issues/3304)) ([b0af613](https://github.com/MustardSeedNetworks/niac-go/commit/b0af61304b3b2bf262d05c8fe4195f278be1fcb6)), closes [#3299](https://github.com/MustardSeedNetworks/niac-go/issues/3299)
+* **deps:** update dependency @chromatic-com/storybook to v5.6.1 ([#3302](https://github.com/MustardSeedNetworks/niac-go/issues/3302)) ([eb3ec24](https://github.com/MustardSeedNetworks/niac-go/commit/eb3ec2453c204257455a52f973f86e50f18bb057))
+* **deps:** update dependency i18next-cli to v1.96.1 ([#3303](https://github.com/MustardSeedNetworks/niac-go/issues/3303)) ([bf48e10](https://github.com/MustardSeedNetworks/niac-go/commit/bf48e10449bb72425d22a13422d8ac11c52d3726))
+
 ## [0.136.0](https://github.com/MustardSeedNetworks/niac-go/compare/v0.135.1...v0.136.0) (2026-12-08)
 
 
