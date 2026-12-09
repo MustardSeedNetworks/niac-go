@@ -456,6 +456,40 @@ export function PreflightStep({
       </div>
       <ActionFailure error={discoveryError} data-testid="wizard-attachments-error" />
       <ActionFailure error={checkFailure.error} data-testid="wizard-preflight-error" />
+      {report && <PreflightReportView report={report} />}
+      {layout === 'card' && actions}
+    </div>
+  );
+
+  const dialog = (
+    <ApproveInterfaceDialog
+      open={approveOpen}
+      interfaceName={interfaceName}
+      approving={approving}
+      error={approveError}
+      onApprove={(policy) => void approveAndStart(policy)}
+      onCancel={() => setApproveOpen(false)}
+    />
+  );
+
+  return layout === 'bar' ? (
+    <div data-testid="preflight-bar">
+      {body}
+      {dialog}
+    </div>
+  ) : (
+    <Card>
+      {body}
+      {dialog}
+    </Card>
+  );
+}
+
+/** What the last preflight found: the safe summary, or every diagnostic with its fix. */
+function PreflightReportView({ report }: { report: SimulationPreflightReport }) {
+  const { t } = useTranslation('pages');
+  return (
+    <>
       {report?.safe && (
         <div
           className="rounded-lg border border-status-success/40 bg-status-success/10 pad-sm"
@@ -493,30 +527,6 @@ export function PreflightStep({
           </ul>
         </div>
       )}
-      {layout === 'card' && actions}
-    </div>
-  );
-
-  const dialog = (
-    <ApproveInterfaceDialog
-      open={approveOpen}
-      interfaceName={interfaceName}
-      approving={approving}
-      error={approveError}
-      onApprove={(policy) => void approveAndStart(policy)}
-      onCancel={() => setApproveOpen(false)}
-    />
-  );
-
-  return layout === 'bar' ? (
-    <div data-testid="preflight-bar">
-      {body}
-      {dialog}
-    </div>
-  ) : (
-    <Card>
-      {body}
-      {dialog}
-    </Card>
+    </>
   );
 }
