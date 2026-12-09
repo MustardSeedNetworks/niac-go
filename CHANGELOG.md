@@ -5,6 +5,28 @@ All notable changes to NIAC will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.143.0](https://github.com/MustardSeedNetworks/niac-go/compare/v0.142.0...v0.143.0) (2026-12-09)
+
+
+### Features
+
+* **attachment:** record Linux interface approvals through a root helper socket ([#3373](https://github.com/MustardSeedNetworks/niac-go/issues/3373)) ([5bae6cb](https://github.com/MustardSeedNetworks/niac-go/commit/5bae6cb77d9ad1a6c2fa69105357d541c099567c))
+
+
+### Bug Fixes
+
+* **ui:** name nav items for what a newcomer wants, not how NIAC builds them ([#3405](https://github.com/MustardSeedNetworks/niac-go/issues/3405)) ([d5f655d](https://github.com/MustardSeedNetworks/niac-go/commit/d5f655d66d2e89d22f98d960491691e7a9924f46)), closes [#3404](https://github.com/MustardSeedNetworks/niac-go/issues/3404)
+
+
+### Performance Improvements
+
+* **api:** name a shipped pack's attachment from its definition, not by generating it ([#3391](https://github.com/MustardSeedNetworks/niac-go/issues/3391)) ([2163160](https://github.com/MustardSeedNetworks/niac-go/commit/2163160bb7a1755964583d70da3e3cf2bb41c8ad)), closes [#3385](https://github.com/MustardSeedNetworks/niac-go/issues/3385)
+
+
+### Tests
+
+* **wiretest:** run the SLAAC/RA client tests on macOS over the feth pair ([#3392](https://github.com/MustardSeedNetworks/niac-go/issues/3392)) ([a12e04c](https://github.com/MustardSeedNetworks/niac-go/commit/a12e04c2a846d03d209c1752f5b58f8eb2331d9e))
+
 ## [0.142.0](https://github.com/MustardSeedNetworks/niac-go/compare/v0.141.1...v0.142.0) (2026-12-09)
 
 
