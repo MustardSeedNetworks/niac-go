@@ -5,6 +5,25 @@ All notable changes to NIAC will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.140.1](https://github.com/MustardSeedNetworks/niac-go/compare/v0.140.0...v0.140.1) (2026-12-09)
+
+
+### Bug Fixes
+
+* **capture:** reopen a capture that stops after a link drop, report it ([#3354](https://github.com/MustardSeedNetworks/niac-go/issues/3354)) ([d85c45c](https://github.com/MustardSeedNetworks/niac-go/commit/d85c45cb2d37b518e121fcd948db36ea09da330b))
+* **protocols:** answer duplicate_ip for untagged ARP on an access attachment ([#3364](https://github.com/MustardSeedNetworks/niac-go/issues/3364)) ([2a2d732](https://github.com/MustardSeedNetworks/niac-go/commit/2a2d73209acb4692971c98b20ce0c6043213c75d))
+* **ui:** keep Start beside the Simulation pickers and collapse the preview ([#3356](https://github.com/MustardSeedNetworks/niac-go/issues/3356)) ([760ec21](https://github.com/MustardSeedNetworks/niac-go/commit/760ec212ca8d5f6c5e520d15f57cb4af7edfc19c))
+
+
+### Tests
+
+* **wiretest:** serve every pack on a macOS feth wire, diff it vs Linux ([#3345](https://github.com/MustardSeedNetworks/niac-go/issues/3345)) ([f80cf23](https://github.com/MustardSeedNetworks/niac-go/commit/f80cf231ee54cbf06cb39f21e644ffaff1cf94c9))
+
+
+### Miscellaneous
+
+* **deps:** update frontend toolchain ([#3306](https://github.com/MustardSeedNetworks/niac-go/issues/3306)) ([1094e6f](https://github.com/MustardSeedNetworks/niac-go/commit/1094e6faf464bee6e21ddddc9f21a7efd30ce057))
+
 ## [0.140.0](https://github.com/MustardSeedNetworks/niac-go/compare/v0.139.0...v0.140.0) (2026-12-09)
 
 
