@@ -141,10 +141,9 @@ func TestAuthoredDeviceFaultSuppressesDHCPOnTheWire(t *testing.T) {
 			faultRouterName)
 	}
 
-	handle := openClient(t)
 	src := clientMAC(t)
 
-	if offer := awaitDHCPOffer(t, handle, src, 0x9e57fa01, faultSilenceWindow); offer != nil {
+	if offer := awaitDHCPOffer(t, src, 0x9e57fa01, faultSilenceWindow); offer != nil {
 		t.Fatalf(
 			"DHCPOFFER of %s arrived while the authored dhcp_no_offer phase was active",
 			offer.YourClientIP,
@@ -160,7 +159,7 @@ func TestAuthoredDeviceFaultSuppressesDHCPOnTheWire(t *testing.T) {
 		time.Sleep(remaining)
 	}
 
-	offer := dhcpExchange(t, handle, src, 0x9e57fa02, layers.DHCPMsgTypeDiscover, nil)
+	offer := dhcpExchange(t, src, 0x9e57fa02, layers.DHCPMsgTypeDiscover, nil)
 	offered := append(net.IP(nil), offer.YourClientIP...)
 	if !addrWithin(offered, router.DHCPConfig.PoolStart, router.DHCPConfig.PoolEnd) {
 		t.Fatalf(
@@ -185,10 +184,10 @@ func faultRouter(t *testing.T, cfg *config.Config) *config.Device {
 // awaitDHCPOffer sends a DISCOVER and returns the OFFER, or nil when the
 // window closes with none. It is dhcpExchange's assertion inverted: the same
 // per-second retransmit a real client performs, so a single dropped frame
-// cannot masquerade as a suppressed one.
+// cannot masquerade as a suppressed one. It reads its own handle, as
+// dhcpExchange does, so the exchange that follows it gets every reply.
 func awaitDHCPOffer(
 	t *testing.T,
-	handle *pcap.Handle,
 	src net.HardwareAddr,
 	xid uint32,
 	window time.Duration,
@@ -196,6 +195,7 @@ func awaitDHCPOffer(
 	t.Helper()
 
 	frame := discoverFrame(t, src, xid)
+	handle := openClient(t)
 	packets := gopacket.NewPacketSource(handle, handle.LinkType()).Packets()
 	deadline := time.After(window)
 	retry := time.NewTicker(time.Second)
