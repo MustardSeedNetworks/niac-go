@@ -39,6 +39,8 @@ export default defineConfig(({ mode }) => {
       },
       dedupe: ['react', 'react-dom', 'react-router', 'lucide-react', 'i18next', 'react-i18next'],
     },
+    // The topology layout worker is constructed with { type: 'module' }.
+    worker: { format: 'es' },
     // FIX #180: Code splitting for optimal bundle sizes
     build: {
       // Output directly to embed directory - no syncing needed.

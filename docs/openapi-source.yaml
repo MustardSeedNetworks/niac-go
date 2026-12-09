@@ -224,6 +224,12 @@ operations:
     tags: [Simulation]
   GET /api/v1/topology:
     summary: Topology graph for the selected session
+    description: >
+      `nodes` lists every device in config order with what the topology page
+      draws and filters on (`name`, `type`, `ips`, `protocols` and, for a
+      scenario pack, `site`), so the graph needs no second request for the
+      device list. `/api/v1/sessions/{id}/topology` answers the same shape for
+      one session.
     tags: [Topology]
   GET /api/v1/topology/export:
     summary: Export the topology
@@ -298,6 +304,13 @@ operations:
   GET /api/v1/device-schemas/:
     pathTemplate: /api/v1/device-schemas/{name}
     tags: [Devices]
+  GET /api/v1/config/devices:
+    summary: List the configured devices
+    description: >
+      A summary per device: hostname, type, MAC, IPs, VLAN and protocols.
+      `?details=true` adds each device's interfaces and protocol settings;
+      `?yaml=true` adds its authored YAML.
+    tags: [Configuration]
   GET /api/v1/config/devices/:
     pathTemplate: /api/v1/config/devices/{name}
     tags: [Configuration]

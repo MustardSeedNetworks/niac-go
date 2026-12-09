@@ -16,16 +16,19 @@ import '../i18n';
 import { TopologyPage } from './TopologyPage';
 
 const fetchTopology = vi.fn();
-const fetchDevices = vi.fn();
 const fetchNeighbors = vi.fn();
 const fetchSimulationStatus = vi.fn();
+
+vi.mock('./topology/layoutWorker', async () => {
+  const { FakeLayoutWorker } = await import('../test/fakeLayoutWorker');
+  return { createLayoutWorker: () => new FakeLayoutWorker() };
+});
 
 vi.mock('../api/client', async () => {
   const actual = await vi.importActual<Record<string, unknown>>('../api/client');
   return {
     ...actual,
     fetchTopology: () => fetchTopology(),
-    fetchDevices: () => fetchDevices(),
     fetchNeighbors: () => fetchNeighbors(),
     fetchSimulationStatus: () => fetchSimulationStatus(),
   };
@@ -56,7 +59,6 @@ describe('TopologyPage load failure', () => {
 
   it('reports a failed topology fetch instead of an empty graph', async () => {
     fetchTopology.mockRejectedValue(new Error('daemon unreachable'));
-    fetchDevices.mockResolvedValue([]);
 
     renderPage();
 
@@ -67,21 +69,8 @@ describe('TopologyPage load failure', () => {
     expect(screen.getByText(/daemon unreachable/)).toBeInTheDocument();
   });
 
-  it('reports a failed device fetch too', async () => {
-    fetchTopology.mockResolvedValue({ devices: [], links: [] });
-    fetchDevices.mockRejectedValue(new Error('devices endpoint returned 500'));
-
-    renderPage();
-
-    await waitFor(() => {
-      expect(screen.getByTestId('topology-load-error')).toBeInTheDocument();
-    });
-    expect(screen.getByText(/devices endpoint returned 500/)).toBeInTheDocument();
-  });
-
-  it('still shows the empty state when both fetches succeed with nothing', async () => {
-    fetchTopology.mockResolvedValue({ devices: [], links: [] });
-    fetchDevices.mockResolvedValue([]);
+  it('still shows the empty state when the topology is empty', async () => {
+    fetchTopology.mockResolvedValue({ nodes: [], links: [] });
 
     renderPage();
 

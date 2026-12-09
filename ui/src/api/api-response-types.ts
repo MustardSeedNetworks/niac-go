@@ -254,9 +254,17 @@ export interface TopologyGraph {
   links: TopologyLink[];
 }
 
+/**
+ * One device on the topology canvas: what the node draws and filters on, so
+ * the page needs no second request for the device list.
+ */
 export interface TopologyNode {
   name: string;
   type: string;
+  ips: string[];
+  protocols: string[];
+  /** The site a scenario pack stamps on the device (`properties.site`). */
+  site?: string;
 }
 
 export interface TopologyLink {

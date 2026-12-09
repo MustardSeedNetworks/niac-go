@@ -5,8 +5,10 @@ import {
   Controls,
   type EdgeTypes,
   type Node,
+  type NodeHandle,
   type NodeTypes,
   Panel,
+  Position,
   ReactFlow,
   type ReactFlowInstance,
   useEdgesState,
@@ -19,7 +21,7 @@ import { normalizeDeviceType } from '../constants/device-types';
 import { useDeviceTypeLabels } from '../hooks/useDeviceTypeLabels';
 import '@xyflow/react/dist/style.css';
 import { Network, Radar, RefreshCw } from 'lucide-react';
-import type { DeviceSummary } from '../api/types';
+import type { TopologyNode } from '../api/types';
 import { useAppContext, useAppState } from '../contexts/AppContext';
 import { useTopologyResource } from '../hooks/usePageResources';
 import { useResourceError } from '../hooks/useResourceError';
@@ -48,9 +50,11 @@ import {
   useTopologyExport,
   writeSavedLayoutMode,
 } from './topology';
+import type { TopologyLayout } from './topology/buildLayout';
 import { CanvasState } from './topology/CanvasState';
 import { neighbourhood, sitesOf, type TopologyFilter } from './topology/graph';
-import { decorateEdges } from './topology/labelPlacement';
+import { decorateEdges, IN_FOCUS_CLASS } from './topology/labelPlacement';
+import { NODE_HEIGHT, NODE_WIDTH } from './topology/layout';
 import { reframeAfterPaint } from './topology/reframe';
 import { TrunkEdge } from './topology/TrunkEdge';
 import { useTopologyLayout } from './topology/useTopologyLayout';
@@ -69,6 +73,32 @@ const nodeTypes: NodeTypes = {
 const edgeTypes: EdgeTypes = {
   trunk: TrunkEdge,
 };
+
+// React Flow mounts every node it has not measured, whatever the culling says,
+// and holds fitView until they are all measured. A DeviceNode's box is fixed
+// (NODE_WIDTH x NODE_HEIGHT, two 8 px handles centred on its left and right
+// edges), so saying so up front lets the first paint of a 543-device pack
+// mount only the nodes in view. Mounting a node measures it for real.
+const NODE_SIZE = { width: NODE_WIDTH, height: NODE_HEIGHT };
+const HANDLE_SIZE = 8;
+const NODE_HANDLES: NodeHandle[] = [
+  {
+    type: 'target',
+    position: Position.Left,
+    x: -HANDLE_SIZE / 2,
+    y: (NODE_HEIGHT - HANDLE_SIZE) / 2,
+    width: HANDLE_SIZE,
+    height: HANDLE_SIZE,
+  },
+  {
+    type: 'source',
+    position: Position.Right,
+    x: NODE_WIDTH - HANDLE_SIZE / 2,
+    y: (NODE_HEIGHT - HANDLE_SIZE) / 2,
+    width: HANDLE_SIZE,
+    height: HANDLE_SIZE,
+  },
+];
 
 /**
  * TopologyPage renders the network graph with the device-node and
@@ -90,12 +120,6 @@ export function TopologyPage() {
     error: topologyError,
     refetch: refetchTopology,
   } = useTopologyResource(sessionId);
-  const {
-    data: devices,
-    loading: devicesLoading,
-    error: devicesError,
-    refetch: refetchDevices,
-  } = useAppState('devices');
   // Neighbours enrich the graph rather than draw it, so a failure there is a
   // toast, not a blocked canvas.
   const {
@@ -107,7 +131,7 @@ export function TopologyPage() {
 
   const [nodes, setNodes, onNodesChange] = useNodesState<DeviceNodeType>([]);
   const [edges, setEdges, onEdgesChange] = useEdgesState<LinkEdge>([]);
-  const [selectedDevice, setSelectedDevice] = useState<DeviceSummary | null>(null);
+  const [selectedDevice, setSelectedDevice] = useState<TopologyNode | null>(null);
   const [showLegend, setShowLegend] = useState(true);
   // showLabels controls whether TrunkEdge renders its per-side interface
   // labels + the middle VLAN/speed label. On by default for clarity.
@@ -196,14 +220,42 @@ export function TopologyPage() {
   );
   // resetCounter is the layout revision: Reset and Refresh bump it to force a
   // fresh layout over data that has not changed.
-  const layout = useTopologyLayout({
-    devices,
+  const { layout, error: layoutError } = useTopologyLayout({
     topology,
     neighbors,
     filter,
     layoutMode,
     revision: resetCounter,
   });
+
+  // A re-frame waits for the layout that answers the change, and for the
+  // canvas: the layout comes back from a worker, and the canvas mounts only once
+  // there are nodes, so fitting on the next paint would frame the old graph or
+  // nothing at all.
+  const pendingFit = useRef<number | null>(null);
+  // A canvas that was emptied remounts at the default viewport, so those fits
+  // are instant: animating out from there mounts and culls nodes every frame.
+  const fitOnNextLayout = useCallback((duration: number) => {
+    pendingFit.current = duration;
+  }, []);
+  const fitIfPending = useCallback(() => {
+    const duration = pendingFit.current;
+    const instance = rfInstance.current;
+    if (duration === null || !instance) {
+      return undefined;
+    }
+    pendingFit.current = null;
+    return reframeAfterPaint(() => instance.fitView({ padding: 0.2, duration }));
+  }, []);
+  useEffect(() => {
+    if (layout) {
+      return fitIfPending();
+    }
+  }, [layout, fitIfPending]);
+
+  // The layout the canvas's nodes and edges were last built from.
+  const nodesFrom = useRef<TopologyLayout | null>(null);
+  const edgesFrom = useRef<TopologyLayout | null>(null);
 
   // Carry position, selection and measured size across the 15s data poll:
   // keyboard moves act on the selection, and React Flow hides a node with no
@@ -215,21 +267,29 @@ export function TopologyPage() {
       return;
     }
     // Everything outside the focused node's neighbourhood fades, nodes and
-    // edges alike.
+    // edges alike. Only a new layout replaces every node; a focus change
+    // replaces the nodes whose focus changed and hands the rest back as they are.
     const adjacent = focusedNodeId ? neighbourhood(layout.links, focusedNodeId) : null;
+    const sameLayout = nodesFrom.current === layout;
+    nodesFrom.current = layout;
     setNodes((current) => {
       const currentByName = new Map(current.map((node) => [node.id, node]));
       const stored = layoutPersistence.loadPositions();
       return layout.nodes.map((node) => {
         const existing = currentByName.get(node.id);
+        const className = adjacent?.has(node.id) ? IN_FOCUS_CLASS : undefined;
+        if (sameLayout && existing && existing.className === className) {
+          return existing;
+        }
         const saved = stored[node.id];
         const position = existing?.position ?? saved ?? node.position;
         return {
           ...node,
           position,
           selected: existing?.selected,
-          measured: existing?.measured,
-          style: { ...node.style, opacity: !adjacent || adjacent.has(node.id) ? 1 : 0.15 },
+          measured: existing?.measured ?? NODE_SIZE,
+          handles: NODE_HANDLES,
+          className,
           // DeviceNode's button is the named tab stop. The wrapper leaves the
           // tab order but stays focusable, so its select-and-move key handler
           // still hears keys bubbling up from the button.
@@ -245,13 +305,19 @@ export function TopologyPage() {
       return;
     }
     const adjacent = focusedNodeId ? neighbourhood(layout.links, focusedNodeId) : null;
-    setEdges(
-      decorateEdges(layout.edges, layout.placements, {
-        showLabels,
-        focusOpacity: (source, target) =>
-          !adjacent || (adjacent.has(source) && adjacent.has(target)) ? 1 : 0.1,
-        hoveredEdgeId,
-      }),
+    const sameLayout = edgesFrom.current === layout;
+    edgesFrom.current = layout;
+    setEdges((current) =>
+      decorateEdges(
+        layout.edges,
+        layout.placements,
+        {
+          showLabels,
+          inFocus: (source, target) => adjacent?.has(source) === true && adjacent.has(target),
+          hoveredEdgeId,
+        },
+        sameLayout ? new Map(current.map((edge) => [edge.id, edge])) : undefined,
+      ),
     );
   }, [layout, focusedNodeId, showLabels, hoveredEdgeId, setEdges]);
 
@@ -269,13 +335,13 @@ export function TopologyPage() {
   // Handle node selection
   const handleNodeClick = useCallback(
     (deviceName: string) => {
-      const device = devices?.find((d) => d.name === deviceName);
-      setSelectedDevice(device || null);
+      const device = topology?.nodes.find((d) => d.name === deviceName);
+      setSelectedDevice(device ?? null);
       // Toggle neighbourhood highlight — clicking the same node twice
       // clears the focus so all nodes/edges return to full opacity.
       setFocusedNodeId((curr) => (curr === deviceName ? null : deviceName));
     },
-    [devices],
+    [topology],
   );
 
   // Reset Layout — wipes the saved drag positions + clears focus and
@@ -298,21 +364,21 @@ export function TopologyPage() {
     setNodes([]);
     setEdges([]);
     setResetCounter((n) => n + 1);
-    reframeAfterPaint(() => rfInstance.current?.fitView({ padding: 0.2, duration: 400 }));
-  }, [setNodes, setEdges, layoutPersistence]);
+    fitOnNextLayout(0);
+  }, [setNodes, setEdges, layoutPersistence, fitOnNextLayout]);
 
   // The set of unique device types currently in the graph — drives the
   // filter chip row. Sorted for stable button order.
   const availableTypes = useMemo(() => {
-    if (!devices) return [];
+    if (!topology) return [];
     const set = new Set<string>();
     // Normalised, so `ap` and `access-point` — the same device, two spellings
     // the schema both accepts — produce one chip rather than two identical ones.
-    for (const d of devices) set.add(normalizeDeviceType(d.type));
+    for (const d of topology.nodes) set.add(normalizeDeviceType(d.type));
     return [...set].sort((a, b) => a.localeCompare(b));
-  }, [devices]);
+  }, [topology]);
 
-  const availableSites = useMemo(() => sitesOf(devices ?? []), [devices]);
+  const availableSites = useMemo(() => sitesOf(topology?.nodes ?? []), [topology]);
 
   // A different site is a different graph, so the nodes already on canvas must
   // not carry their old positions into it.
@@ -320,9 +386,9 @@ export function TopologyPage() {
     (site: string | null) => {
       setActiveSite(site);
       setNodes([]);
-      reframeAfterPaint(() => rfInstance.current?.fitView({ padding: 0.2, duration: 300 }));
+      fitOnNextLayout(0);
     },
-    [setNodes],
+    [setNodes, fitOnNextLayout],
   );
 
   const toggleType = useCallback((type: string) => {
@@ -385,39 +451,21 @@ export function TopologyPage() {
 
   const closeContextMenu = useCallback(() => setContextMenu(null), []);
 
-  // Update node data with click handler
-  useEffect(() => {
-    setNodes((nds) =>
-      nds.map((node) => ({
-        ...node,
-        data: {
-          ...node.data,
-          onClick: handleNodeClick,
-        },
-      })),
-    );
-  }, [handleNodeClick, setNodes]);
-
   // When the underlying simulation changes (different config →
   // different device set), force a fitView so the canvas re-frames
   // around the new graph instead of staying zoomed in on whatever
   // the previous layout had pushed the viewport to. Detected via a
   // sorted-name signature hash; same names = same sim = no re-fit.
   useEffect(() => {
-    if (!devices || devices.length === 0) return;
-    const sig = devices
+    if (!topology || topology.nodes.length === 0) return;
+    const sig = topology.nodes
       .map((d) => d.name)
       .sort((a, b) => a.localeCompare(b))
       .join('|');
     if (sig === lastDeviceSetSig.current) return;
     lastDeviceSetSig.current = sig;
-    // Defer one tick so layoutNodes has populated the new positions
-    // before fitView measures them.
-    const cancelReframe = reframeAfterPaint(() =>
-      rfInstance.current?.fitView({ padding: 0.2, duration: 400 }),
-    );
-    return cancelReframe;
-  }, [devices]);
+    fitOnNextLayout(0);
+  }, [topology, fitOnNextLayout]);
 
   const {
     error: exportError,
@@ -433,35 +481,33 @@ export function TopologyPage() {
     // and neighbor discovery; user-drawn edges would not persist.
   }, []);
 
-  // Refresh data by refetching from the API. We bump the reset
-  // counter so the build-graph effect re-runs even when the data
-  // payload is identical — otherwise repeat clicks looked like
-  // no-ops because devices/topology references stayed the same.
-  // Critical: await ALL refetches before scheduling fitView. Earlier
-  // versions used a fixed 150ms setTimeout and on slow networks
-  // the fitView fired against stale node positions, then the new
-  // data landed and the canvas snapped to a different frame —
-  // looked broken. requestAnimationFrame gives React one paint to
-  // commit the new layout before we re-frame.
+  // Refresh refetches and lays out again even when the data is unchanged, so a
+  // repeat click is never a no-op. The re-frame waits for that layout.
   const handleRefresh = useCallback(() => {
     setResetCounter((n) => n + 1);
-    Promise.all([refetchTopology(), refetchDevices(), refetchNeighbors()])
-      .catch((error: unknown) => {
-        // Refetch errors surface through the per-hook error states; the
-        // refit below still runs rather than freezing on a network blip.
-        warnOnce('topology-refresh', error);
-      })
-      .finally(() => {
-        reframeAfterPaint(() => rfInstance.current?.fitView({ padding: 0.2, duration: 300 }));
-      });
-  }, [refetchTopology, refetchDevices, refetchNeighbors]);
+    fitOnNextLayout(300);
+    Promise.all([refetchTopology(), refetchNeighbors()]).catch((error: unknown) => {
+      // Refetch errors surface through the per-hook error states.
+      warnOnce('topology-refresh', error);
+    });
+  }, [refetchTopology, refetchNeighbors, fitOnNextLayout]);
 
-  const loading = topologyLoading || devicesLoading;
+  // The canvas is loading until the first layout is back from the worker, not
+  // just until the data is.
+  const loading = topologyLoading || (topology !== null && !layout && !layoutError);
   // A failed fetch used to fall through to the "no topology data" branch, so a
   // daemon that could not be reached looked exactly like a network with no
   // devices in it. The comment on handleRefresh claimed these errors surfaced
   // through the per-hook error states; the page never read them.
-  const loadError = topologyError ?? devicesError;
+  const loadError = topologyError ?? layoutError;
+  const canvasShown = !(loading || loadError || nodes.length === 0);
+  // The canvas unmounts whenever it has nothing to draw, and a fit sent to the
+  // instance it left behind is lost; the next mount's onInit takes it instead.
+  useEffect(() => {
+    if (!canvasShown) {
+      rfInstance.current = null;
+    }
+  }, [canvasShown]);
 
   return (
     <div className="stack-xl">
@@ -476,7 +522,7 @@ export function TopologyPage() {
               <div>
                 <H2>{t('topology.page.networkTopologyTitle')}</H2>
                 <SmallText className="text-text-muted">
-                  {tCommon('plurals.deviceCount', { count: devices?.length || 0 })} |{' '}
+                  {tCommon('plurals.deviceCount', { count: topology?.nodes.length ?? 0 })} |{' '}
                   {t('topology.page.connectionCount', { count: topology?.links?.length || 0 })}
                 </SmallText>
               </div>
@@ -708,7 +754,7 @@ export function TopologyPage() {
       {view === 'graph' && (
         <Card className="relative z-0 overflow-hidden">
           <div className="h-[calc(100vh-260px)] min-h-[520px] relative">
-            {loading || loadError || nodes.length === 0 ? (
+            {!canvasShown ? (
               <CanvasState loading={loading} error={loadError} onRetry={handleRefresh} />
             ) : (
               <>
@@ -750,12 +796,12 @@ export function TopologyPage() {
                   }}
                   onInit={(instance) => {
                     rfInstance.current = instance;
+                    fitIfPending();
                   }}
                   nodeTypes={nodeTypes}
                   edgeTypes={edgeTypes}
-                  fitView={true}
                   onlyRenderVisibleElements
-                  fitViewOptions={{ padding: 0.2 }}
+                  className={focusedNodeId ? 'topology-focus-active' : undefined}
                   minZoom={0.2}
                   maxZoom={2}
                   defaultEdgeOptions={{
@@ -810,7 +856,7 @@ export function TopologyPage() {
                       navigate,
                       setFocusedNodeId,
                       setSelectedDevice,
-                      devices,
+                      devices: topology?.nodes ?? null,
                       handleResetLayout,
                       handleExport,
                       copyToClipboard,

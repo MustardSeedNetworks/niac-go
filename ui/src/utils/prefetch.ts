@@ -20,7 +20,6 @@ const ROUTE_PREFETCH_MAP: Record<string, PrefetchFn[]> = {
 const SESSION_PREFETCH_MAP: Record<string, SessionPrefetchFn[]> = {
   '/': [fetchStats],
   '/devices': [fetchDevices],
-  '/device-config': [fetchDevices],
   '/topology': [fetchTopology, fetchNeighbors],
 };
 

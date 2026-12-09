@@ -66,7 +66,7 @@ const DEVICES = [
 ];
 
 const TOPOLOGY = {
-  nodes: DEVICES.map((d) => ({ name: d.name, type: d.type })),
+  nodes: DEVICES,
   links: [{ source: 'core-sw-01', target: 'edge-rtr-01', label: 'Gi0/1', discovered: false }],
 };
 

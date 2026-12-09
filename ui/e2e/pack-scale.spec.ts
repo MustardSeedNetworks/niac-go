@@ -11,19 +11,22 @@ import { disableAnimations } from './helpers/auth';
  * fixtures and pin two things: only a window of the list or graph is in the
  * DOM, and no stretch of main-thread work exceeds the budget.
  *
- * The block measurement is a timer heartbeat rather than the Long Tasks API:
- * WebKit does not implement `longtask`, and the fleet runs both engines. A
- * 20 ms interval that fires `gap` ms late was blocked for about `gap - 20` ms,
- * which is the same quantity a long task reports.
+ * The block is the longest long task (`PerformanceObserver` `longtask`) where
+ * the engine reports them. WebKit does not, so there a timer heartbeat stands
+ * in: a 20 ms interval that fires `gap` ms late was blocked for about
+ * `gap - 20` ms, which is the quantity a long task reports.
  */
 
 const SESSION_ID = 'e2e-pack-scale';
 const HEARTBEAT_MS = 20;
 
-/** Longest main-thread block tolerated while scrolling and filtering the list. */
-const LIST_BLOCK_BUDGET_MS = 200;
-/** Longest block tolerated while the topology lays out and paints 543 devices. */
-const TOPOLOGY_BLOCK_BUDGET_MS = 2500;
+/**
+ * Longest main-thread block tolerated anywhere in these specs: the AUD-10
+ * acceptance ("interactive, no long task over 200 ms at 543 devices"). The
+ * topology's layout runs in a worker, so its page-thread cost is mounting the
+ * nodes in view.
+ */
+const BLOCK_BUDGET_MS = 200;
 /** DOM ceiling: a window plus overscan, far below the 543-device pack. */
 const MAX_MOUNTED_ROWS = 60;
 /**
@@ -43,9 +46,17 @@ declare global {
   }
 }
 
-async function installHeartbeat(page: Page) {
+async function installBlockMeter(page: Page) {
   await page.addInitScript((interval) => {
     window.__maxBlockMs = 0;
+    if (PerformanceObserver.supportedEntryTypes.includes('longtask')) {
+      new PerformanceObserver((list) => {
+        for (const entry of list.getEntries()) {
+          window.__maxBlockMs = Math.max(window.__maxBlockMs, entry.duration);
+        }
+      }).observe({ type: 'longtask', buffered: true });
+      return;
+    }
     let last = performance.now();
     setInterval(() => {
       const now = performance.now();
@@ -173,9 +184,9 @@ for (const viewport of VIEWPORTS) {
     test.use({ viewport: { width: viewport.width, height: viewport.height } });
 
     test.beforeEach(async ({ page }) => {
-      // Heartbeat first: in WebKit disableAnimations' init script throws before
+      // Meter first: in WebKit disableAnimations' init script throws before
       // documentElement exists, which silently drops every init script after it.
-      await installHeartbeat(page);
+      await installBlockMeter(page);
       await disableAnimations(page);
       await servePack(page);
     });
@@ -249,36 +260,55 @@ for (const viewport of VIEWPORTS) {
           scrollSamples: jumps,
           searchSamples: searchBlocks,
         });
-        expect(scrollBlockMs).toBeLessThanOrEqual(LIST_BLOCK_BUDGET_MS);
-        expect(searchBlockMs).toBeLessThanOrEqual(LIST_BLOCK_BUDGET_MS);
+        expect(scrollBlockMs).toBeLessThanOrEqual(BLOCK_BUDGET_MS);
+        expect(searchBlockMs).toBeLessThanOrEqual(BLOCK_BUDGET_MS);
       });
     }
 
-    test('topology renders a window of the pack without blocking', async ({ page }) => {
-      const started = Date.now();
-      await page.goto('/topology');
+    test('topology lays out the pack off the page thread and stays interactive', async ({
+      page,
+    }) => {
+      // Three loads, each one sample; a click toggles focus on and off, each
+      // click one sample. The least-blocked sample is budgeted, as for the list.
+      test.slow();
       const nodes = page.getByTestId('topology-device-node');
-      await expect(nodes.first()).toBeVisible({ timeout: 30_000 });
-      const firstNodeMs = Date.now() - started;
+      const loadBlocks: number[] = [];
+      const firstNodeMs: number[] = [];
+      for (let load = 0; load < BLOCK_SAMPLES / 2; load++) {
+        const started = Date.now();
+        await (load === 0 ? page.goto('/topology') : page.reload());
+        await expect(nodes.first()).toBeVisible({ timeout: 30_000 });
+        firstNodeMs.push(Date.now() - started);
+        // Let the fit and the measuring of the mounted nodes settle.
+        await page.waitForTimeout(1000);
+        loadBlocks.push(await readBlock(page));
+      }
       const mounted = await nodes.count();
-      // Let layout, measurement and the first fit settle before reading the block.
-      await page.waitForTimeout(1000);
-      const blockMs = await readBlock(page);
 
-      // Selecting a node dims everything outside its neighbourhood. Recorded, not
-      // budgeted: React Flow repainting a fitted pack varies too much by runner
-      // to gate on. That the click does not re-run the layout is pinned by
-      // useTopologyLayout.test.tsx.
-      await resetBlock(page);
-      // A script click: at 390 px the legend panel sits over the first node, which
-      // is a layout matter this spec does not own.
-      await nodes.first().evaluate((node) => node.click());
-      await page.waitForTimeout(500);
-      const focusBlockMs = await readBlock(page);
+      // Selecting a node fades everything outside its neighbourhood. A script
+      // click: at 390 px the legend panel sits over the first node, which is a
+      // layout matter this spec does not own.
+      const focusBlocks: number[] = [];
+      for (let click = 0; click < BLOCK_SAMPLES; click++) {
+        await resetBlock(page);
+        await nodes.first().evaluate((node) => node.click());
+        await page.waitForTimeout(300);
+        focusBlocks.push(await readBlock(page));
+      }
 
-      report(`topology-${viewport.name}`, { firstNodeMs, mounted, blockMs, focusBlockMs });
+      const blockMs = Math.min(...loadBlocks);
+      const focusBlockMs = Math.min(...focusBlocks);
+      report(`topology-${viewport.name}`, {
+        firstNodeMs: Math.min(...firstNodeMs),
+        mounted,
+        blockMs,
+        focusBlockMs,
+        loadSamples: loadBlocks,
+        focusSamples: focusBlocks,
+      });
       expect(mounted).toBeLessThan(SCALE_PACK_DEVICE_COUNT);
-      expect(blockMs).toBeLessThanOrEqual(TOPOLOGY_BLOCK_BUDGET_MS);
+      expect(blockMs).toBeLessThanOrEqual(BLOCK_BUDGET_MS);
+      expect(focusBlockMs).toBeLessThanOrEqual(BLOCK_BUDGET_MS);
 
       // One site is one readable graph; the pack's other sites leave the canvas.
       await page.getByTestId('topology-site-filter').selectOption('EVT');

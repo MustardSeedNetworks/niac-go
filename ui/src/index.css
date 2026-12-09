@@ -831,6 +831,18 @@ pre,
   stroke-width: 2;
 }
 
+/* A focused topology node fades everything outside its neighbourhood. One
+ * class on the canvas does the fading, so a click re-renders the neighbourhood
+ * (topology-in-focus) rather than every node and edge in the pack. */
+.topology-focus-active .react-flow__node:not(.topology-in-focus) {
+  opacity: 0.15;
+}
+
+.topology-focus-active .react-flow__edge:not(.topology-in-focus),
+.topology-focus-active .topology-edge-label:not(.topology-in-focus) {
+  opacity: 0.1;
+}
+
 .react-flow__edge.selected .react-flow__edge-path {
   stroke-width: 3;
 }

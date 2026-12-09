@@ -17,9 +17,13 @@ import {
 } from '../components/device-editor/useUnsavedChangesGuard';
 import { TableSection } from '../components/TableSection';
 import { POLL_INTERVALS } from '../constants/polling';
-import { useAppState } from '../contexts/AppContext';
+import { useAppContext } from '../contexts/AppContext';
 import { useActionFailure } from '../hooks/useActionFailure';
-import { useConfigResource, useLibraryResource } from '../hooks/usePageResources';
+import {
+  useConfigResource,
+  useDevicesResource,
+  useLibraryResource,
+} from '../hooks/usePageResources';
 import { Alert } from '../shared/Alert';
 import { Button, ButtonLink } from '../shared/Button';
 import { Card, CardRow } from '../shared/Card';
@@ -76,7 +80,8 @@ function DeviceListCard({
   onSelect: (name: string) => void;
 }) {
   const { t } = useTranslation('pages');
-  const { data: devices, loading, error } = useAppState('devices');
+  const { sessionId } = useAppContext();
+  const { data: devices, loading, error } = useDevicesResource(sessionId);
 
   return (
     <TableSection

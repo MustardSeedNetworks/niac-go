@@ -7,7 +7,7 @@ import { Tooltip } from '../../shared/Tooltip';
  */
 
 import { useTranslation } from 'react-i18next';
-import type { DeviceSummary } from '../../api/types';
+import type { TopologyNode } from '../../api/types';
 import { getTopologyDeviceColor, getTopologyDeviceIcon } from '../../constants/device-types';
 import { useAppContext } from '../../contexts/AppContext';
 import { Button } from '../../shared/Button';
@@ -16,9 +16,9 @@ import { sessionPool } from '../runtime/sessionPool';
 import { DeviceAttachmentPool } from './DeviceAttachmentPool';
 
 interface DeviceDetailsPanelProps {
-  device: DeviceSummary | null;
+  device: TopologyNode | null;
   onClose: () => void;
-  onEdit?: (device: DeviceSummary) => void;
+  onEdit?: (device: TopologyNode) => void;
 }
 
 /**

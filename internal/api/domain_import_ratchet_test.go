@@ -101,6 +101,7 @@ func apiDomainImports() map[string][]string {
 		},
 		"sse/packet_observer.go": {"internal/packetdecode", "internal/protocols"},
 		"stats_stream.go":        {"internal/protocols"},
+		"topology_response.go":   {"internal/config", "internal/topology"},
 		"validation.go": {
 			"internal/capture",
 			"internal/config",

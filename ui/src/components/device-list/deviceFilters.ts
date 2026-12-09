@@ -6,7 +6,7 @@ import type { Device } from '../../api/types';
  * This used to re-derive the list by probing per-protocol sub-objects
  * (`snmpAgent`, `lldp`, …), but `GET /api/v1/config/devices` returns a summary
  * shape that carries none of them — the union of keys across a real response is
- * hostname · interfaceDetails · interfaces · ips · mac · protocols · type · vlan.
+ * hostname · ips · mac · protocols · type · vlan.
  * Every predicate was therefore `Boolean(undefined)`: the column read "No
  * protocols" for every device, the CSV export shipped an empty column, and the
  * filter dropdown had a single option and could never match (D9).

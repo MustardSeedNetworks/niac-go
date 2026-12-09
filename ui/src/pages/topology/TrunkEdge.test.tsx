@@ -26,6 +26,7 @@ vi.mock('@xyflow/react', async () => {
 });
 
 import i18n from '../../i18n';
+import { IN_FOCUS_CLASS } from './labelPlacement';
 import { TrunkEdge } from './TrunkEdge';
 import type { LinkEdgeData } from './types';
 
@@ -175,11 +176,13 @@ describe('stroke styling', () => {
     expect(path?.getAttribute('style') ?? '').not.toContain('6 4');
   });
 
-  it('applies the focus opacity when the edge is dimmed', () => {
-    const { container } = renderEdge({ focusOpacity: 0.2 });
+  it('marks its labels when the edge is in the focused neighbourhood', () => {
+    const inFocus = renderEdge({ inFocus: true, sourceInterface: 'Gi1/0/1' });
+    expect(inFocus.getByText('Gi1/0/1').getAttribute('class')).toContain(IN_FOCUS_CLASS);
+    inFocus.unmount();
 
-    const path = container.querySelector('path.react-flow__edge-path');
-    expect(path?.getAttribute('style') ?? '').toContain('0.2');
+    renderEdge({ inFocus: false, sourceInterface: 'Gi1/0/1' });
+    expect(screen.getByText('Gi1/0/1').getAttribute('class')).not.toContain(IN_FOCUS_CLASS);
   });
 });
 

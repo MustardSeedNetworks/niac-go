@@ -2,6 +2,7 @@ import {
   fetchAlerts,
   fetchCaptureStatus,
   fetchConfig,
+  fetchDevices,
   fetchSegments,
   fetchTopology,
   fetchUsableInterfaces,
@@ -31,6 +32,14 @@ export const useLibraryResource = (
 
 export const useTopologyResource = (sessionId: string | null) =>
   useApiResource(() => fetchTopology(sessionId ?? ''), ['topology', sessionId], {
+    intervalMs: POLL_INTERVALS.slow,
+    enabled: sessionId !== null,
+  });
+
+// Only the Devices page reads the session's device list; the topology carries
+// its own node fields, so no other page polls this body.
+export const useDevicesResource = (sessionId: string | null) =>
+  useApiResource(() => fetchDevices(sessionId ?? ''), ['devices', sessionId], {
     intervalMs: POLL_INTERVALS.slow,
     enabled: sessionId !== null,
   });

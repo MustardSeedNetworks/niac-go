@@ -1,13 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import type { DeviceSummary, NeighborRecord, TopologyLink } from '../../api/types';
-import { buildLayout, filterGraph, mergeLinks, neighbourhood, siteOf, sitesOf } from './graph';
+import type { NeighborRecord, TopologyLink, TopologyNode } from '../../api/types';
+import { buildLayout } from './buildLayout';
+import { filterGraph, mergeLinks, neighbourhood, sitesOf } from './graph';
 
-const device = (name: string, site?: string, type = 'switch'): DeviceSummary => ({
+const device = (name: string, site?: string, type = 'switch'): TopologyNode => ({
   name,
   type,
   ips: [],
   protocols: [],
-  ...(site ? { properties: { site } } : {}),
+  ...(site ? { site } : {}),
 });
 const link = (source: string, target: string, over: Partial<TopologyLink> = {}): TopologyLink => ({
   source,
@@ -45,11 +46,6 @@ describe('mergeLinks', () => {
 });
 
 describe('sites', () => {
-  it('reads the site a pack stamps on a device', () => {
-    expect(siteOf(device('a', 'COS'))).toBe('COS');
-    expect(siteOf(device('a'))).toBeUndefined();
-  });
-
   it('lists each site once, sorted, and ignores devices without one', () => {
     expect(
       sitesOf([device('a', 'EVT'), device('b', 'COS'), device('c', 'EVT'), device('d')]),
@@ -68,23 +64,21 @@ describe('filterGraph', () => {
   it('keeps one site and drops the links that leave it', () => {
     const shown = filterGraph(devices, links, { ...noFilter, site: 'COS' });
 
-    expect(shown.devices.map((d) => d.name)).toEqual(['COS-CORE-01', 'COS-ACC-01']);
+    expect(shown.nodes.map((d) => d.name)).toEqual(['COS-CORE-01', 'COS-ACC-01']);
     expect(shown.links).toEqual([links[0]]);
   });
 
   it('combines site, type, search and hidden devices', () => {
     expect(
-      filterGraph(devices, links, { ...noFilter, types: new Set(['router']) }).devices,
+      filterGraph(devices, links, { ...noFilter, types: new Set(['router']) }).nodes,
     ).toHaveLength(1);
-    expect(filterGraph(devices, links, { ...noFilter, search: ' acc-01 ' }).devices).toHaveLength(
-      2,
-    );
+    expect(filterGraph(devices, links, { ...noFilter, search: ' acc-01 ' }).nodes).toHaveLength(2);
     expect(
       filterGraph(devices, links, {
         ...noFilter,
         hidden: new Set(['EVT-ACC-01']),
         search: 'acc',
-      }).devices.map((d) => d.name),
+      }).nodes.map((d) => d.name),
     ).toEqual(['COS-ACC-01']);
   });
 });

@@ -18,10 +18,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MemoryDataRouter } from '../test/MemoryDataRouter';
 import { renderWithResources as render } from '../test/renderWithResources';
 import '../i18n';
-import { fetchDevices } from '../api/client';
 import { ApiError } from '../api/errors';
 import { POLL_INTERVALS } from '../constants/polling';
-import { useApiResource } from '../hooks/useApiResource';
 import { DevicesPage } from './DevicesPage';
 
 const CONFIG = `# operator's note, must survive an edit
@@ -40,8 +38,7 @@ const updateDevice = vi.fn();
 const fetchConfig = vi.fn();
 
 vi.mock('../contexts/AppContext', () => ({
-  useAppState: () =>
-    useApiResource(() => fetchDevices('test-session'), ['devices', 'test-session']),
+  useAppContext: () => ({ sessionId: 'test-session' }),
 }));
 
 vi.mock('../api/client', () => ({

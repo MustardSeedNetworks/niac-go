@@ -195,11 +195,11 @@ describe('RuntimeControlPage — stop-simulation confirmation', () => {
       ],
     });
     renderPage();
-    await waitFor(() => expect(client.fetchDevices).toHaveBeenCalledWith('warehouse'));
+    await waitFor(() => expect(client.fetchNeighbors).toHaveBeenCalledWith('warehouse'));
 
     fireEvent.click(await screen.findByTestId('session-select-hospital'));
 
-    await waitFor(() => expect(client.fetchDevices).toHaveBeenCalledWith('hospital'));
+    await waitFor(() => expect(client.fetchNeighbors).toHaveBeenCalledWith('hospital'));
   });
 
   // The running-scenario card sits directly under the table. Left on the

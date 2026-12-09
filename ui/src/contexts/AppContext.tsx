@@ -1,6 +1,5 @@
 import { createContext, type ReactNode, useContext, useMemo, useState } from 'react';
 import {
-  fetchDevices,
   fetchErrorTypes,
   fetchHistory,
   fetchInterfaces,
@@ -10,7 +9,6 @@ import {
   fetchVersion,
 } from '../api/client';
 import type {
-  DeviceSummary,
   ErrorInjectionInfo,
   HistoryRecord,
   InterfacesResponse,
@@ -39,7 +37,6 @@ type ApiResourceResult<T> = {
 
 interface AppContextValue {
   stats: ApiResourceResult<StackStatsResponse>;
-  devices: ApiResourceResult<DeviceSummary[]>;
   history: ApiResourceResult<HistoryRecord[]>;
   neighbors: ApiResourceResult<NeighborRecord[]>;
   version: ApiResourceResult<VersionInfo>;
@@ -108,10 +105,6 @@ function AppStateProvider({ children }: { children: ReactNode }) {
     intervalMs: POLL_INTERVALS.medium,
     enabled: sessionId !== null,
   });
-  const devices = useApiResource(() => fetchDevices(sessionId ?? ''), ['devices', sessionId], {
-    intervalMs: POLL_INTERVALS.slow,
-    enabled: sessionId !== null,
-  });
   const history = useApiResource(fetchHistory, ['history', null], {
     intervalMs: POLL_INTERVALS.slow,
   });
@@ -138,7 +131,6 @@ function AppStateProvider({ children }: { children: ReactNode }) {
   const value = useMemo(
     () => ({
       stats,
-      devices,
       history,
       neighbors,
       version,
@@ -153,7 +145,6 @@ function AppStateProvider({ children }: { children: ReactNode }) {
     }),
     [
       stats,
-      devices,
       history,
       neighbors,
       version,

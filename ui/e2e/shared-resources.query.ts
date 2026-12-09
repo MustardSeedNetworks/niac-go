@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { chooseSession } from './support/sidebar';
 
-test('shares device polling and clears previous-session data before the next response', async ({
+test('polls devices only where they are shown and clears previous-session data before the next response', async ({
   page,
   request,
 }) => {
@@ -49,11 +49,14 @@ test('shares device polling and clears previous-session data before the next res
     expect(reads).toEqual([firstPath, firstPath]);
 
     const nav = page.getByTestId('sidebar-desktop');
+    // The topology draws from its own nodes: it never reads the device list.
     await nav.getByTestId('nav-item-topology').click();
     await expect(page).toHaveURL(/\/topology$/);
+    await expect(page.getByTestId('topology-device-node').first()).toBeVisible();
+    expect(reads).toEqual([firstPath, firstPath]);
     await nav.getByTestId('nav-item-devices').click();
     await expect(page.getByTestId('device-select-query-a-router')).toBeVisible();
-    expect(reads).toEqual([firstPath, firstPath]);
+    await expect.poll(() => reads).toEqual([firstPath, firstPath, firstPath]);
 
     const pending = Promise.withResolvers<void>();
     await page.route('**/api/v1/sessions/query-b/devices', async (route) => {
@@ -69,7 +72,7 @@ test('shares device polling and clears previous-session data before the next res
     release.resolve();
     await expect(page.getByTestId('device-select-query-b-router')).toBeVisible();
     await expect(page.getByTestId('device-select-query-a-router')).toHaveCount(0);
-    expect(reads).toEqual([firstPath, firstPath, '/api/v1/sessions/query-b/devices']);
+    expect(reads).toEqual([firstPath, firstPath, firstPath, '/api/v1/sessions/query-b/devices']);
   } finally {
     release.resolve();
     for (const sessionId of started) {
