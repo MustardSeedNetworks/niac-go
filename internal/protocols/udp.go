@@ -46,10 +46,10 @@ const (
 	udpIPv4IHL     = 5 // IPv4 header length (5 = 20 bytes)
 )
 
-// NetAlly UDP reflector constants. The reflector echoes probes whose payload
-// carries one of the signatures below, starting at reflectorSigOffset bytes
-// into the UDP payload (matching niac-java Udp.reflect: signatureIdx =
-// udpDataIdx + 5).
+// UDP reflector constants. The reflector echoes two families of probe: NetAlly
+// probes carrying one of the signatures below reflectorSigOffset bytes into the
+// UDP payload (matching niac-java Udp.reflect: signatureIdx = udpDataIdx + 5),
+// and Stem test-master frames carrying one of the stemSignatures at offset 0.
 const (
 	reflectorSigOffset = 5 // Signature starts 5 bytes into the UDP payload
 
@@ -65,6 +65,15 @@ const (
 	// echoed back.
 	reflectorSigData  = "DATA:OT\x00"
 	reflectorSigProbe = "PROBEOT\x00"
+)
+
+// reflectorProbe names the family of reflector probe a payload belongs to.
+type reflectorProbe int
+
+const (
+	notReflectorProbe reflectorProbe = iota
+	netAllyProbe
+	stemProbe
 )
 
 // UDPHandler handles UDP packets.
@@ -510,18 +519,21 @@ func (h *UDPHandler) sendUDPWithTOS(
 // device (and was reflected), false otherwise so the caller can fall through to
 // normal unhandled-port logging.
 //
-// A reflected packet swaps source/destination MAC and IP but — matching
+// A reflected NetAlly probe swaps source/destination MAC and IP but — matching
 // niac-java Udp.reflect — leaves the UDP ports untouched; the tester matches
 // the reply by its payload signature, not the 4-tuple. The IPv4 ToS byte is
-// wiggled so the round trip's DiffServ handling is observable, and the reply is
-// delayed by the device's configured latency +/- jitter.
+// wiggled so the round trip's DiffServ handling is observable. A Stem
+// test-master frame is reflected the way Stem's own reflector does it: MAC, IP
+// and UDP ports swapped, ToS untouched. Either reply is delayed by the device's
+// configured latency +/- jitter.
 func (h *UDPHandler) tryReflect(pkt *Packet, ipLayer *layers.IPv4, udp *layers.UDP, devices []*config.Device) bool {
 	device := h.reflectorForIP(devices, ipLayer.DstIP)
 	if device == nil {
 		return false
 	}
 
-	if !reflectorSignatureMatch(udp.Payload) {
+	probe := reflectorProbeKind(udp.Payload)
+	if probe == notReflectorProbe {
 		return false
 	}
 
@@ -537,13 +549,18 @@ func (h *UDPHandler) tryReflect(pkt *Packet, ipLayer *layers.IPv4, udp *layers.U
 		return false
 	}
 
-	tos := wiggleTOS(ipLayer.TOS, device.ReflectorConfig.DSCP)
-
 	// Own the payload bytes: the capture buffer is reused, and reflection may
 	// be deferred onto a timer goroutine.
 	payload := append([]byte(nil), udp.Payload...)
 	srcPort := uint16(udp.SrcPort)
 	dstPort := uint16(udp.DstPort)
+	tos := ipLayer.TOS
+
+	if probe == stemProbe {
+		srcPort, dstPort = dstPort, srcPort
+	} else {
+		tos = wiggleTOS(tos, device.ReflectorConfig.DSCP)
+	}
 
 	send := func() {
 		_ = h.sendUDPWithTOS(
@@ -579,13 +596,36 @@ func (h *UDPHandler) reflectorForIP(devices []*config.Device, ip net.IP) *config
 	return nil
 }
 
-// reflectorSignatureMatch reports whether payload carries a reflector signature
-// at reflectorSigOffset.
-func reflectorSignatureMatch(payload []byte) bool {
-	return slices.ContainsFunc([]string{reflectorSigData, reflectorSigProbe}, func(sig string) bool {
-		return len(payload) >= reflectorSigOffset+len(sig) &&
-			string(payload[reflectorSigOffset:reflectorSigOffset+len(sig)]) == sig
-	})
+// reflectorProbeKind classifies payload as a NetAlly probe (signature at
+// reflectorSigOffset), a Stem test-master frame (signature at offset 0), or
+// neither. NetAlly is checked first, as Stem's reflector does.
+func reflectorProbeKind(payload []byte) reflectorProbe {
+	for _, sig := range []string{reflectorSigData, reflectorSigProbe} {
+		if len(payload) >= reflectorSigOffset+len(sig) &&
+			string(payload[reflectorSigOffset:reflectorSigOffset+len(sig)]) == sig {
+			return netAllyProbe
+		}
+	}
+
+	// Stem's test-master signatures (stem include/stem_signatures.h). Stem's
+	// reflector compares each literal's own length, so the 6-byte tags stay
+	// 6-byte prefixes while the space-padded ones keep their trailing space.
+	stemSignatures := [...]string{
+		"RFC254",  // RFC 2544
+		"Y.1564 ", // ITU-T Y.1564
+		"Y.1731 ", // ITU-T Y.1731
+		"MEF48 ",  // MEF 48
+		"802Qbv",  // IEEE 802.1Qbv TSN
+		"CUSTOM ", // traffic generator
+	}
+
+	for _, sig := range stemSignatures {
+		if len(payload) >= len(sig) && string(payload[:len(sig)]) == sig {
+			return stemProbe
+		}
+	}
+
+	return notReflectorProbe
 }
 
 // wiggleTOS toggles the IP-precedence bit (or the bottom two DSCP bits when

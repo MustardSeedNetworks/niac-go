@@ -538,14 +538,19 @@ UDP is automatically used by application protocols (DNS, DHCP, SNMP) that requir
 
 #### UDP Reflector
 
-A device can act as a **NetAlly-style UDP reflector** — the endpoint a
-performance/TrueSpeed tester bounces probes off to measure round-trip latency,
-jitter, and DiffServ handling. When a UDP packet arrives whose payload carries a
-reflector signature (`DATA:OT` or `PROBEOT`, 5 bytes into the payload), the
-device echoes it back to the sender with source/destination MAC and IP swapped,
-the ToS byte wiggled, and the reply optionally delayed. UDP ports are left
-unswapped to match the `niac-java` reflector; the tester matches replies by
-signature, not the 4-tuple. Replies inherit the request's VLAN tag.
+A device can act as a **UDP reflector** — the endpoint a performance tester
+bounces probes off to measure round-trip latency, jitter, and DiffServ
+handling. It answers two families of probe, told apart by payload signature, and
+echoes each back to the sender with the reply optionally delayed. Replies
+inherit the request's VLAN tag.
+
+| Probe | Signature | Offset in UDP payload | Reply |
+| --- | --- | --- | --- |
+| NetAlly | `DATA:OT`, `PROBEOT` | 5 | MAC and IP swapped, ToS byte wiggled, UDP ports left unswapped to match the `niac-java` reflector |
+| Stem test master | `RFC254`, `Y.1564 `, `Y.1731 `, `MEF48 `, `802Qbv`, `CUSTOM ` | 0 | MAC, IP and UDP ports swapped, ToS unchanged, as Stem's own reflector does |
+
+The tester matches replies by signature, not the 4-tuple, so a Stem tester can be
+pointed at a reflector device directly.
 
 ##### Configuration
 
