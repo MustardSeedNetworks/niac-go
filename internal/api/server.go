@@ -582,7 +582,7 @@ func initialTokenStore(cfg ServerConfig) (*tokenstore.TokenStore, error) {
 		}
 		if cfg.Token != "" {
 			slog.Info("[API] Token file overrides NIAC_API_TOKEN; the env var value will be ignored",
-				"path", cfg.TokenFile, "tokenCount", len(tokens))
+				"path", cfg.TokenFile, "entries", len(tokens))
 		}
 		return tokenstore.NewTokenStore(tokens), nil
 	}

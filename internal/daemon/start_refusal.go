@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
+	"github.com/MustardSeedNetworks/foundation/pkg/redact"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/api"
 	"github.com/MustardSeedNetworks/niac-go/internal/capture"
@@ -165,5 +166,5 @@ func scrubConfigSecrets(err error, cfg *config.Config) error {
 	if refusal, ok := apierr.As(err); ok {
 		return refusal.WithCause(scrubConfigSecrets(refusal.Cause(), cfg))
 	}
-	return api.NewScrubbedError(err, support.ScrubLogText(err.Error(), support.Secrets(cfg)))
+	return api.NewScrubbedError(err, redact.Cause(redact.Values(err.Error(), support.Secrets(cfg))))
 }

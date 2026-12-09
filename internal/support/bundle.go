@@ -14,6 +14,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/MustardSeedNetworks/foundation/pkg/redact"
+
 	"github.com/MustardSeedNetworks/niac-go/internal/config"
 	"github.com/MustardSeedNetworks/niac-go/internal/version"
 )
@@ -197,7 +199,8 @@ func writeLogTail(tw *tar.Writer, logPath string, secrets []string) error {
 	if readErr != nil {
 		return readErr
 	}
-	return writeBundleFile(tw, path.Join("logs", filepath.Base(logPath)), []byte(ScrubText(string(tail), secrets)))
+	scrubbed := redact.String(redact.Values(string(tail), secrets))
+	return writeBundleFile(tw, path.Join("logs", filepath.Base(logPath)), []byte(scrubbed))
 }
 
 // readTail returns the last limit bytes of path, starting at the first newline

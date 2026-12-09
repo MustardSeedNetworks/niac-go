@@ -7,6 +7,8 @@ import (
 	"strings"
 	"sync"
 	"sync/atomic"
+
+	"github.com/MustardSeedNetworks/foundation/pkg/redact"
 )
 
 // logHandler is a slog.Handler that tees every record through the
@@ -45,7 +47,7 @@ var getLogTee = sync.OnceValue(func() *logHandler {
 	h := &logHandler{
 		next: slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelInfo}),
 	}
-	slog.SetDefault(slog.New(h))
+	slog.SetDefault(slog.New(redact.NewHandler(h)))
 	return h
 })
 
