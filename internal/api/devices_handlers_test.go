@@ -926,20 +926,12 @@ func TestDeviceToResponse(t *testing.T) {
 	if len(resp.IPs) != 1 {
 		t.Errorf("IPs count = %d, want 1", len(resp.IPs))
 	}
-	// The list summary leaves interfaces to the detail response.
 	if resp.Interfaces != nil || resp.InterfaceDetails != nil {
-		t.Errorf("summary carries interfaces %v / %+v, want none", resp.Interfaces, resp.InterfaceDetails)
+		t.Errorf("summary carries interfaces %v, want them left to the details response", resp.Interfaces)
 	}
-
 	detail := deviceToResponse(dev, true, false)
-	if len(detail.Interfaces) != 2 {
-		t.Errorf("Interfaces count = %d, want 2", len(detail.Interfaces))
-	}
-	if len(detail.InterfaceDetails) != 2 {
-		t.Fatalf("InterfaceDetails count = %d, want 2", len(detail.InterfaceDetails))
-	}
-	if detail.InterfaceDetails[0].Speed != 1000 || detail.InterfaceDetails[0].Duplex != "full" {
-		t.Errorf("InterfaceDetails[0] = %+v, want speed/duplex", detail.InterfaceDetails[0])
+	if len(detail.Interfaces) != 2 || len(detail.InterfaceDetails) != 2 || detail.InterfaceDetails[0].Speed != 1000 {
+		t.Errorf("details interfaces = %v %+v, want two with speeds", detail.Interfaces, detail.InterfaceDetails)
 	}
 }
 

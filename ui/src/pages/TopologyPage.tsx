@@ -5,10 +5,8 @@ import {
   Controls,
   type EdgeTypes,
   type Node,
-  type NodeHandle,
   type NodeTypes,
   Panel,
-  Position,
   ReactFlow,
   type ReactFlowInstance,
   useEdgesState,
@@ -52,9 +50,9 @@ import {
 } from './topology';
 import type { TopologyLayout } from './topology/buildLayout';
 import { CanvasState } from './topology/CanvasState';
+import { placeNodes } from './topology/canvasNodes';
 import { neighbourhood, sitesOf, type TopologyFilter } from './topology/graph';
-import { decorateEdges, IN_FOCUS_CLASS } from './topology/labelPlacement';
-import { NODE_HEIGHT, NODE_WIDTH } from './topology/layout';
+import { decorateEdges } from './topology/labelPlacement';
 import { reframeAfterPaint } from './topology/reframe';
 import { TrunkEdge } from './topology/TrunkEdge';
 import { useTopologyLayout } from './topology/useTopologyLayout';
@@ -73,32 +71,6 @@ const nodeTypes: NodeTypes = {
 const edgeTypes: EdgeTypes = {
   trunk: TrunkEdge,
 };
-
-// React Flow mounts every node it has not measured, whatever the culling says,
-// and holds fitView until they are all measured. A DeviceNode's box is fixed
-// (NODE_WIDTH x NODE_HEIGHT, two 8 px handles centred on its left and right
-// edges), so saying so up front lets the first paint of a 543-device pack
-// mount only the nodes in view. Mounting a node measures it for real.
-const NODE_SIZE = { width: NODE_WIDTH, height: NODE_HEIGHT };
-const HANDLE_SIZE = 8;
-const NODE_HANDLES: NodeHandle[] = [
-  {
-    type: 'target',
-    position: Position.Left,
-    x: -HANDLE_SIZE / 2,
-    y: (NODE_HEIGHT - HANDLE_SIZE) / 2,
-    width: HANDLE_SIZE,
-    height: HANDLE_SIZE,
-  },
-  {
-    type: 'source',
-    position: Position.Right,
-    x: NODE_WIDTH - HANDLE_SIZE / 2,
-    y: (NODE_HEIGHT - HANDLE_SIZE) / 2,
-    width: HANDLE_SIZE,
-    height: HANDLE_SIZE,
-  },
-];
 
 /**
  * TopologyPage renders the network graph with the device-node and
@@ -261,46 +233,26 @@ export function TopologyPage() {
   const nodesFrom = useRef<TopologyLayout | null>(null);
   const edgesFrom = useRef<TopologyLayout | null>(null);
 
-  // Carry position, selection and measured size across the 15s data poll:
-  // keyboard moves act on the selection, and React Flow hides a node with no
-  // size, blanking the canvas and dropping focus. New devices get the fresh
-  // layout slot; saved positions come from localStorage so drags survive a
+  // Rebuilt on every data poll and filter change; see placeNodes for what
+  // carries over. Saved positions come from localStorage so drags survive a
   // page reload.
   useEffect(() => {
     if (!layout) {
       return;
     }
     // Everything outside the focused node's neighbourhood fades, nodes and
-    // edges alike. Only a new layout replaces every node; a focus change
-    // replaces the nodes whose focus changed and hands the rest back as they are.
+    // edges alike.
     const adjacent = focusedNodeId ? neighbourhood(layout.links, focusedNodeId) : null;
     const sameLayout = nodesFrom.current === layout;
     nodesFrom.current = layout;
-    setNodes((current) => {
-      const currentByName = new Map(current.map((node) => [node.id, node]));
-      const stored = layoutPersistence.loadPositions();
-      return layout.nodes.map((node) => {
-        const existing = currentByName.get(node.id);
-        const className = adjacent?.has(node.id) ? IN_FOCUS_CLASS : undefined;
-        if (sameLayout && existing && existing.className === className) {
-          return existing;
-        }
-        const saved = stored[node.id];
-        const position = existing?.position ?? saved ?? node.position;
-        return {
-          ...node,
-          position,
-          selected: existing?.selected,
-          measured: existing?.measured ?? NODE_SIZE,
-          handles: NODE_HANDLES,
-          className,
-          // DeviceNode's button is the named tab stop. The wrapper leaves the
-          // tab order but stays focusable, so its select-and-move key handler
-          // still hears keys bubbling up from the button.
-          domAttributes: { tabIndex: -1 },
-        };
-      });
-    });
+    setNodes((current) =>
+      placeNodes(layout.nodes, {
+        current,
+        adjacent,
+        saved: layoutPersistence.loadPositions(),
+        sameLayout,
+      }),
+    );
   }, [layout, focusedNodeId, setNodes, layoutPersistence]);
 
   // Edges re-decorate on hover and focus without re-placing a label.
