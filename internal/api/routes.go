@@ -130,6 +130,12 @@ func (s *Server) registerAccountRoutes(reg *route.Registrar) {
 		{Path: "/api/v1/auth/login", Handler: s.handleLogin, Methods: post, Limiter: limitAuth},
 		{Path: "/api/v1/auth/refresh", Handler: s.handleRefresh, Methods: post, Limiter: limitAuth},
 		{Path: "/api/v1/auth/logout", Handler: s.handleLogout, Methods: post, CSRF: true, Limiter: limitAuth},
+		// Step-up re-checks the password of a signed-in administrator (ADR 0010):
+		// a session, its CSRF token and the auth limiter, like a sign-in.
+		{
+			Path: "/api/v1/auth/step-up", Handler: s.handleStepUp, Auth: true, Methods: post,
+			MaxBodyBytes: maxAuthBodySize, CSRF: true, Limiter: limitAuth, Scope: scopeAdmin,
+		},
 		{Path: "/api/v1/recovery/status", Handler: s.handleRecoveryStatus, Methods: get, Limiter: limitAuth},
 		{Path: "/api/v1/recovery/complete", Handler: s.handleRecoveryComplete, Methods: post, Limiter: limitAuth},
 	})
@@ -456,11 +462,12 @@ func (s *Server) registerTopologyReadOnlyRoutes(reg *route.Registrar) {
 			Methods: []string{http.MethodGet},
 		},
 		// POST approves a host interface for simulated traffic and persists it
-		// to the root-owned policy file: admin scope, CSRF and the write limiter.
-		// AdminProtect exempts GET, so every scope still reads the list.
+		// to the root-owned policy file: admin scope, CSRF, the write limiter and
+		// a password step-up (ADR 0010). AdminProtect and requireStepUp exempt
+		// GET, so every scope still reads the list.
 		{
 			Path:         "/api/v1/attachment-policies",
-			Handler:      s.handleAttachmentPolicies,
+			Handler:      s.requireStepUp(s.handleAttachmentPolicies),
 			Auth:         true,
 			Methods:      []string{http.MethodGet, http.MethodPost},
 			MaxBodyBytes: MaxRequestBodySize,

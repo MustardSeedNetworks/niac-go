@@ -31,14 +31,8 @@ func (s *Server) authDeps() auth.Deps {
 // The account is nil until Start opens it (and in handler tests that never
 // start a listener).
 func (s *Server) sessionUser(r *http.Request) (string, bool) {
-	if s.account == nil {
-		return "", false
-	}
-	claims, err := s.account.Sessions().AuthenticateRequest(r)
-	if err != nil {
-		return "", false
-	}
-	return claims.Username, true
+	claims, ok := s.requestSession(r)
+	return claims.Username, ok
 }
 
 // setupRequired reports a daemon whose administrator is not set up yet.

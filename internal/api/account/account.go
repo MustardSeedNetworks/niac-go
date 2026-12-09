@@ -10,6 +10,7 @@ package account
 
 import (
 	"context"
+	"crypto/sha256"
 	"crypto/subtle"
 	"errors"
 	"fmt"
@@ -124,6 +125,10 @@ type Account struct {
 	// issueMu keeps two status requests from issuing two codes when the
 	// outstanding one expires.
 	issueMu sync.Mutex
+
+	now      func() time.Time
+	stepUpMu sync.Mutex
+	stepUps  map[[sha256.Size]byte]stepUpGrant
 }
 
 // Open opens the credential store and prepares setup, recovery, sessions and
@@ -160,7 +165,10 @@ func Open(cfg Config) (*Account, error) {
 	if err != nil {
 		return nil, fmt.Errorf("generate the session key: %w", err)
 	}
-	a := &Account{store: store, setup: setup, recovery: rec, guard: guard, logger: cfg.Logger}
+	a := &Account{
+		store: store, setup: setup, recovery: rec, guard: guard, logger: cfg.Logger,
+		now: time.Now, stepUps: make(map[[sha256.Size]byte]stepUpGrant),
+	}
 	a.sessions, err = session.New(session.Config{
 		Key:          key,
 		Issuer:       "niac",

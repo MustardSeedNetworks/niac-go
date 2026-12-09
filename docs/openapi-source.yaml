@@ -104,6 +104,17 @@ operations:
     summary: Sign out
     description: Ends the session and clears its cookies.
     tags: [Authentication]
+  POST /api/v1/auth/step-up:
+    summary: Re-enter the password to confirm a sensitive action
+    description: >
+      Browser sessions only (ADR 0010). Body `{password}`. Returns
+      `{token, expiresAt}`: a token bound to the calling session, good for one
+      request within five minutes, sent in the `X-NIAC-Step-Up` header of the
+      action it confirms. A wrong password is 403 permission_denied with field
+      `password`, not 401, so the session is not refreshed or ended; failures
+      count toward the same lock as sign-ins. An API token is refused. Logged
+      as event=auth.step_up; the password is never logged.
+    tags: [Authentication]
   GET /api/v1/recovery/status:
     summary: Whether a password-recovery token is outstanding
     description: >
@@ -189,7 +200,10 @@ operations:
   POST /api/v1/attachment-policies:
     summary: Approve a host interface for simulated traffic
     description: >
-      Admin scope and a CSRF token. Records one binding
+      Admin scope, a CSRF token and, from a browser session, a step-up token in
+      `X-NIAC-Step-Up` (POST /api/v1/auth/step-up; without it the answer is 403
+      permission_denied with field `X-NIAC-Step-Up`). The local CLI credential
+      needs no step-up; an API token is refused. Records one binding
       (`{"interface":"en10","mode":"direct"}`; `accessVlan` for access,
       `allowedVlans` for trunk) in the daemon's root-owned policy file and
       applies it without a restart, then returns the approved set. The

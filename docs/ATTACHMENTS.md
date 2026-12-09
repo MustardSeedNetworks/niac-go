@@ -148,9 +148,13 @@ and `--approve-interface` approves without asking, in the start's
 `--attachment-mode` (direct when none is named). Without a terminal or the flag
 the start is refused with `interface_not_approved` and that hint.
 
-Only an administrator (a signed-in session or an admin-scoped token) can
-approve. The route is `POST /api/v1/attachment-policies`, behind admin scope and
-CSRF. Operator and viewer tokens see the interface marked "needs administrator
+Only an administrator can approve. In the web UI the dialog asks for the NIAC
+password once more before the approval is recorded (a step-up, ADR 0010): a
+signed-in session alone is not enough to put simulated traffic on a new
+network. The CLI on the daemon's host needs no password, since reading its
+credential already takes the daemon's account or root. An admin-scoped API
+token cannot approve. The route is `POST /api/v1/attachment-policies`, behind
+admin scope, CSRF and the step-up. Operator and viewer tokens see the interface marked "needs administrator
 approval" and the CLI tells them to ask one. The interface must be one the host
 really has; the name is checked against the host's interface list.
 
