@@ -685,3 +685,38 @@ func TestInstallCAKeepsTheRecordWhenTheSweepFails(t *testing.T) {
 		t.Fatalf("the record was deleted although a niac root may still be trusted: %v", statErr)
 	}
 }
+
+// Owner report 2026-12-09: removing an old root the user had already
+// untrusted by hand failed, and the whole install-ca stopped before trusting
+// the current certificate. The old root's cleanup is reported, never fatal.
+func TestInstallCATrustsTheCurrentCertificateWhenTheOldRootSweepFails(t *testing.T) {
+	cert, _ := writeGeneratedCert(t)
+	t.Setenv("NIAC_CERT_DIR", filepath.Dir(cert))
+	store, calls := stubTrustStore(t)
+	store.removeUnrecorded = func(context.Context, io.Writer, string, string, *x509.Certificate) (int, error) {
+		return 0, errors.New("security remove-trusted-cert: the item could not be removed")
+	}
+
+	out, err := runInstallCAArgs(t, store)
+	if err != nil {
+		t.Fatalf("install-ca = %v, want the current certificate trusted despite the sweep", err)
+	}
+	if len(*calls) != 1 {
+		t.Fatalf("install calls = %d, want 1", len(*calls))
+	}
+	for _, want := range []string{"Warning: a previously trusted niac certificate could not be removed", "Trusted "} {
+		if !strings.Contains(out, want) {
+			t.Errorf("output %q lacks %q", out, want)
+		}
+	}
+}
+
+// The trust store's own error carries its next step; wrapping it must not add
+// a second, vaguer one.
+func TestStoreFailureSaysOneNextStep(t *testing.T) {
+	inner := &truststore.Error{What: "security add-trusted-cert", Why: "denied", Next: "unlock the System keychain"}
+	text := storeFailure("trusting the certificate failed", inner).Error()
+	if strings.Count(text, "Next:") != 1 || !strings.Contains(text, "Next: unlock the System keychain") {
+		t.Fatalf("storeFailure() = %q, want exactly the inner next step", text)
+	}
+}

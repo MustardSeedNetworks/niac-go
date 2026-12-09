@@ -70,9 +70,8 @@ func runDaemonOnce(options *daemonOptions, info versionInfo, args []string) erro
 		return withExitCode(onceExitConfig, err)
 	}
 
-	policies, err := resolveAttachmentPolicies(
-		resolvePolicyStore(options.attachmentPolicyFile),
-		options.attachmentPolicies,
+	policies, _, err := resolveAttachmentPolicies(
+		resolvePolicyStore(options.attachmentPolicyFile), options.attachmentPolicies,
 	)
 	if err != nil {
 		return withExitCode(onceExitConfig, err)

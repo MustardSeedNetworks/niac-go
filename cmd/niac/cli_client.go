@@ -122,16 +122,25 @@ func findLocalCredential() string {
 }
 
 func localCredentialDirs() []string {
-	dirs := []string{daemon.DefaultDataDir(), packagedDataDir, packagedDataDir + "/.niac", macOSPackagedDataDir}
+	dirs := []string{
+		adminDataDir(),
+		daemon.DefaultDataDir(),
+		packagedDataDir,
+		packagedDataDir + "/.niac",
+		macOSPackagedDataDir,
+	}
 	if dir := windowsDataDir(); dir != "" {
 		dirs = append(dirs, dir)
 	}
 	return dirs
 }
 
-// macOSPackagedDataDir is the data directory of the macOS package's launchd
-// service, which runs with HOME=/usr/local/niac.
-const macOSPackagedDataDir = "/usr/local/niac/.niac"
+// macOSInstallDir is where the macOS package installs niac; its launchd
+// service runs there with HOME set to it, so its data is macOSPackagedDataDir.
+const (
+	macOSInstallDir      = "/usr/local/niac"
+	macOSPackagedDataDir = macOSInstallDir + "/.niac"
+)
 
 // packagedDataDir is where the packaged Linux service keeps its state.
 const packagedDataDir = "/var/lib/niac"

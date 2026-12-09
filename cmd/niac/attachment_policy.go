@@ -7,6 +7,8 @@ import (
 	"io/fs"
 	"runtime"
 	"slices"
+	"strings"
+	"unicode"
 
 	"github.com/spf13/cobra"
 
@@ -15,16 +17,23 @@ import (
 	"github.com/MustardSeedNetworks/niac-go/internal/logging"
 )
 
-// resolveAttachmentPolicies is the daemon's approved set: the
-// --attachment-policy flags merged with the policy file.
+// resolveAttachmentPolicies is the daemon's approved set, the
+// --attachment-policy flags merged with the policy file, and the flags alone,
+// which a live reload of the file merges again.
 //
 // A policy file the daemon cannot trust (anyone but root could have written
 // it) or cannot parse approves nothing and is logged loudly; the daemon starts
 // on its flags alone, which can only narrow what it approves. Flags that
 // contradict the file are an operator mistake and stop the start, as two
 // contradictory flags do.
-func resolveAttachmentPolicies(store policyStore, flagValues []string) ([]attachpolicy.Policy, error) {
-	return mergeAttachmentPolicies(store.path, store.trust, flagValues)
+func resolveAttachmentPolicies(
+	store policyStore, flagValues []string,
+) (merged, fromFlags []attachpolicy.Policy, err error) {
+	if fromFlags, err = attachpolicy.ParseAll(flagValues); err != nil {
+		return nil, nil, err
+	}
+	merged, err = mergeAttachmentPolicies(store.path, store.trust, flagValues)
+	return merged, fromFlags, err
 }
 
 // policyStore is the policy file a daemon reads at start and records an
@@ -136,7 +145,7 @@ ignored. Only an administrator can approve through the daemon. A daemon
 running as root (SYSTEM on Windows) records the approval itself; the Linux
 package's daemon, which runs as the niac account, records it through the root
 helper behind niac-attachment-approve.socket.`,
-		Example: `  # Approve a directly connected tester on en16, then restart the daemon
+		Example: `  # Approve a directly connected tester on en16; the daemon applies it live
   sudo niac attachment-policy add en16=direct
 
   # See what the file approves
@@ -182,64 +191,147 @@ by root and the niac service account, so run it with sudo there.`,
 }
 
 func newPolicyAddCmd(editor policyEditor) *cobra.Command {
-	return &cobra.Command{
+	var replace bool
+	cmd := &cobra.Command{
 		Use:   "add <POLICY>",
 		Short: "Approve an interface in the policy file",
 		Long: `Add one policy to the policy file, creating the file if needed. Run as root
 (an elevated shell on Windows). Adding a policy the file already holds changes
-nothing.`,
+nothing. A policy that cannot sit beside the interface's existing ones (direct
+beside anything else) is refused with the command that replaces them;
+--replace drops every existing policy for the interface first. The running
+daemon picks the change up within a few seconds; no restart.`,
 		Example: `  sudo niac attachment-policy add en16=direct
   sudo niac attachment-policy add eth0=access:200
-  sudo niac attachment-policy add eth0=trunk:200,201,202`,
+  sudo niac attachment-policy add eth0=trunk:200,201,202
+  sudo niac attachment-policy add --replace en10=trunk:200`,
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			return editor.run(cmd, args[0], func(lines []string, entry string) ([]string, string, error) {
+			policy, err := attachpolicy.Parse(args[0])
+			if err != nil {
+				return withExitCode(exitUsage, err)
+			}
+			entry := attachpolicy.Format(policy)
+			return editor.run(cmd, args[0], func(lines []string) ([]string, string, error) {
 				if slices.ContainsFunc(lines, func(line string) bool { return attachpolicy.SameEntry(line, entry) }) {
 					return lines, fmt.Sprintf("%s is already in %s.", entry, editor.path), nil
+				}
+				existing := entriesFor(lines, policy.Interface)
+				if replace {
+					kept := slices.DeleteFunc(slices.Clone(lines), func(line string) bool {
+						return lineInterface(line) == policy.Interface
+					})
+					return append(kept, entry), fmt.Sprintf("Replaced %s with %s in %s.",
+						orNone(existing), entry, editor.path), nil
+				}
+				if err := attachpolicy.Validate(append(parsedEntries(lines), policy)); err != nil {
+					return nil, "", fmt.Errorf("%s already approves %s as %s, and %s cannot sit beside it; "+
+						"to replace it, %s", editor.path, policy.Interface, strings.Join(existing, ", "),
+						entry, rerunCommand(cmd, "--replace "+entry))
 				}
 				return append(lines, entry), fmt.Sprintf("Added %s to %s.", entry, editor.path), nil
 			})
 		},
 	}
+	cmd.Flags().BoolVar(&replace, "replace", false,
+		"Drop every existing policy for the interface before adding this one")
+	return cmd
 }
 
 func newPolicyRemoveCmd(editor policyEditor) *cobra.Command {
 	return &cobra.Command{
-		Use:   "remove <POLICY>",
+		Use:   "remove <POLICY|INTERFACE>",
 		Short: "Withdraw an approval from the policy file",
-		Long: `Remove one policy from the policy file. Run as root (an elevated shell on
-Windows). The argument must match a line of the file exactly as 'list' prints it;
-a policy the daemon was given as a flag is not in the file and is removed by
-dropping the flag.`,
-		Example: `  sudo niac attachment-policy remove en16=direct`,
-		Args:    cobra.ExactArgs(1),
+		Long: `Remove a policy from the policy file: one line exactly as 'list' prints it,
+or every policy for an interface given by name alone. Run as root (an elevated
+shell on Windows). A policy the daemon was given as a flag is not in the file
+and is removed by dropping the flag. The running daemon picks the change up
+within a few seconds; a scenario already running on the interface keeps
+running until it stops.`,
+		Example: `  sudo niac attachment-policy remove en16=direct
+  sudo niac attachment-policy remove en10`,
+		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			return editor.run(cmd, args[0], func(lines []string, entry string) ([]string, string, error) {
-				kept := slices.DeleteFunc(slices.Clone(lines), func(line string) bool {
-					return attachpolicy.SameEntry(line, entry)
-				})
+			match, label, err := removalMatch(args[0])
+			if err != nil {
+				return withExitCode(exitUsage, err)
+			}
+			return editor.run(cmd, args[0], func(lines []string) ([]string, string, error) {
+				kept := slices.DeleteFunc(slices.Clone(lines), match)
 				if len(kept) == len(lines) {
-					return nil, "", fmt.Errorf("%s is not in %s", entry, editor.path)
+					return nil, "", fmt.Errorf("%s is not in %s; `%s` shows what it holds",
+						label, editor.path, cmd.Parent().CommandPath()+" list")
 				}
-				return kept, fmt.Sprintf("Removed %s from %s.", entry, editor.path), nil
+				return kept, fmt.Sprintf("Removed %s from %s.", label, editor.path), nil
 			})
 		},
 	}
 }
 
-// run validates the argument, requires privilege, applies change to the file
-// and tells the operator what is left to do. change returns the new lines and
-// the message to print; returning the lines it was given writes nothing new
-// but still reports.
+// removalMatch reads remove's argument: a policy matches its own line; a bare
+// interface name matches every line for that interface.
+func removalMatch(value string) (func(string) bool, string, error) {
+	if !strings.Contains(value, "=") {
+		if value == "" || strings.ContainsFunc(value, unicode.IsSpace) {
+			return nil, "", fmt.Errorf("invalid interface %q: give an interface name or a policy (%s)",
+				value, attachpolicy.Syntax)
+		}
+		return func(line string) bool { return lineInterface(line) == value },
+			"every policy for " + value, nil
+	}
+	policy, err := attachpolicy.Parse(value)
+	if err != nil {
+		return nil, "", err
+	}
+	entry := attachpolicy.Format(policy)
+	return func(line string) bool { return attachpolicy.SameEntry(line, entry) }, entry, nil
+}
+
+// lineInterface is the interface a policy line names, or "" for a comment,
+// a blank line or anything else that is not a policy.
+func lineInterface(line string) string {
+	policy, err := attachpolicy.Parse(strings.TrimSpace(line))
+	if err != nil {
+		return ""
+	}
+	return policy.Interface
+}
+
+func parsedEntries(lines []string) []attachpolicy.Policy {
+	var policies []attachpolicy.Policy
+	for _, line := range lines {
+		if policy, err := attachpolicy.Parse(strings.TrimSpace(line)); err == nil {
+			policies = append(policies, policy)
+		}
+	}
+	return policies
+}
+
+func entriesFor(lines []string, iface string) []string {
+	var entries []string
+	for _, policy := range parsedEntries(lines) {
+		if policy.Interface == iface {
+			entries = append(entries, attachpolicy.Format(policy))
+		}
+	}
+	return entries
+}
+
+func orNone(entries []string) string {
+	if len(entries) == 0 {
+		return "nothing"
+	}
+	return strings.Join(entries, ", ")
+}
+
+// run requires privilege, applies change to the file and says what happened.
+// change returns the new lines and the message to print; returning the lines
+// it was given writes nothing new but still reports.
 func (e policyEditor) run(
 	cmd *cobra.Command,
 	value string,
-	change func(lines []string, entry string) ([]string, string, error),
+	change func(lines []string) ([]string, string, error),
 ) error {
-	policy, err := attachpolicy.Parse(value)
-	if err != nil {
-		return withExitCode(exitUsage, err)
-	}
 	if !e.privileged() {
 		return fmt.Errorf(
 			"%s changes a root-owned file and must run as %s: %s",
@@ -247,11 +339,10 @@ func (e policyEditor) run(
 		)
 	}
 
-	entry := attachpolicy.Format(policy)
 	var message string
 	changed := false
-	if err = attachpolicy.Edit(e.path, e.trust, func(lines []string) ([]string, error) {
-		updated, note, changeErr := change(lines, entry)
+	if err := attachpolicy.Edit(e.path, e.trust, func(lines []string) ([]string, error) {
+		updated, note, changeErr := change(lines)
 		if changeErr != nil {
 			return nil, changeErr
 		}
@@ -265,7 +356,7 @@ func (e policyEditor) run(
 	out := cmd.OutOrStdout()
 	_, _ = fmt.Fprintln(out, message)
 	if changed {
-		_, _ = fmt.Fprintf(out, "The daemon reads the file at start. Restart it to apply: %s\n", restartCommand())
+		_, _ = fmt.Fprintln(out, "The running daemon applies it within a few seconds; no restart is needed.")
 	}
 	return nil
 }
@@ -285,17 +376,4 @@ func rerunCommand(cmd *cobra.Command, value string) string {
 		return "run `" + line + "` from an elevated PowerShell"
 	}
 	return "sudo " + line
-}
-
-// restartCommand restarts the daemon the way the platform's package runs it.
-func restartCommand() string {
-	switch runtime.GOOS {
-	case "windows":
-		return "Restart-Service NiACSimulator"
-	case "darwin":
-		return "sudo launchctl unload /Library/LaunchDaemons/com.niac.plist && " +
-			"sudo launchctl load -w /Library/LaunchDaemons/com.niac.plist"
-	default:
-		return "sudo systemctl restart niac (or restart the foreground process)"
-	}
 }
