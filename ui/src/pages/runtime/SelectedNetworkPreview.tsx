@@ -6,6 +6,7 @@ import { fetchLibraryNetworkContent } from '../../api/library-client';
 import type { DeviceSummary } from '../../api/types';
 import { DeviceTable } from '../../components/DeviceTable';
 import { iconSizes } from '../../constants/sizes';
+import { Button } from '../../shared/Button';
 import { Card } from '../../shared/Card';
 import { CategoryChip } from '../../shared/CategoryChip';
 import type { ConfigSource } from '../../stores/ui-store';
@@ -41,6 +42,8 @@ interface SelectedNetworkPreviewProps {
   /** Raw YAML to preview directly, bypassing the source-based fetch. */
   content?: string;
   view?: 'identity' | 'protocols';
+  /** Whether the device list starts open; the count and the toggle always show. */
+  defaultExpanded?: boolean;
 }
 
 // The YAML on disk uses snake_case (snmp_agent, netbios_status, …) which
@@ -132,11 +135,15 @@ export function SelectedNetworkPreview({
   uploadFile,
   content,
   view = 'identity',
+  defaultExpanded = true,
 }: SelectedNetworkPreviewProps) {
   const { t } = useTranslation('pages');
   const [yamlText, setYamlText] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // A pack can hold hundreds of devices; on the Simulation page listing them
+  // all pushed everything after the preview off screen, so it starts closed.
+  const [expanded, setExpanded] = useState(defaultExpanded);
 
   useEffect(() => {
     let cancelled = false;
@@ -252,7 +259,25 @@ export function SelectedNetworkPreview({
           <SmallText className="text-text-muted italic">{t('runtime.preview.noDevices')}</SmallText>
         )}
 
-        {view === 'identity' && devices.length > 0 && (
+        {devices.length > 0 && (
+          <div className="flex flex-wrap items-center gap-default">
+            <SmallText className="text-text-muted" data-testid="preview-device-count">
+              {t('runtime.preview.deviceCount', { count: devices.length })}
+            </SmallText>
+            <Button
+              size="sm"
+              onClick={() => setExpanded((open) => !open)}
+              aria-expanded={expanded}
+              data-testid="preview-toggle"
+            >
+              {expanded
+                ? t('runtime.preview.hideDevices')
+                : t('runtime.preview.showDevices', { total: devices.length })}
+            </Button>
+          </div>
+        )}
+
+        {expanded && view === 'identity' && devices.length > 0 && (
           <ul className="grid grid-cols-1 gap-compact sm:grid-cols-2 lg:grid-cols-3">
             {devices.map((d) => {
               const Icon = typeIconFor(d.type);
@@ -286,7 +311,7 @@ export function SelectedNetworkPreview({
           </ul>
         )}
 
-        {view === 'protocols' && devices.length > 0 && (
+        {expanded && view === 'protocols' && devices.length > 0 && (
           <DeviceTable
             devices={devices.map<DeviceSummary>((device) => ({
               name: device.name,
@@ -296,12 +321,6 @@ export function SelectedNetworkPreview({
               ...(device.mac ? { mac: device.mac } : {}),
             }))}
           />
-        )}
-
-        {devices.length > 0 && (
-          <SmallText className="text-text-muted">
-            {t('runtime.preview.deviceCount', { count: devices.length })}
-          </SmallText>
         )}
       </div>
     </Card>

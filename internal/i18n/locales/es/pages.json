@@ -214,17 +214,12 @@
     "interfaceLoadingOption": "Cargando…",
     "interfaceSelectPrompt": "Seleccionar interfaz…",
     "interfaceTitle": "Elija la interfaz del host a la que el daemon debe enlazarse. Loopback (lo0/lo) es la opción más segura para pruebas locales, una vez que la política de conexión la aprueba.",
-    "reviewConnectionLabel": "Revisar conexión",
-    "preparingConnectionLabel": "Preparando conexión…",
     "startTitlePickInterface": "Elija primero una interfaz de red",
     "startTitlePickConfig": "Elija primero una configuración abajo",
-    "startTitleReady": "Inicia la simulación en la interfaz seleccionada con la configuración elegida",
     "configurationLabel": "Configuración:",
     "configUploadSuffix": "(carga)",
     "configSourceConfig": "configuración",
     "pickConfigHint": "Elija una opción abajo — Iniciar se habilita en cuanto lo haga",
-    "errorNoInterface": "Seleccione una interfaz arriba",
-    "errorNoConfig": "Seleccione una configuración arriba o cargue un archivo de configuración",
     "startSuccess": "¡Simulación iniciada correctamente!",
     "stopSuccess": "Simulación detenida",
     "advancedLabel": "Avanzado",
@@ -295,7 +290,9 @@
       "parseErrorWithLine": "No se pudo analizar la configuración en la línea {{line}}: {{error}}",
       "noDevices": "La configuración elegida no tiene dispositivos — no se ejecutará nada.",
       "deviceCount_one": "{{count}} dispositivo se lanzará al hacer clic en Iniciar.",
-      "deviceCount_other": "{{count}} dispositivos se lanzarán al hacer clic en Iniciar."
+      "deviceCount_other": "{{count}} dispositivos se lanzarán al hacer clic en Iniciar.",
+      "showDevices": "Mostrar dispositivos ({{total}})",
+      "hideDevices": "Ocultar dispositivos"
     },
     "eyebrow": "Resumen",
     "rollup": {
@@ -342,8 +339,6 @@
         "submit": "Mover cliente"
       }
     },
-    "errorNoInterfaceHint": "Elija la interfaz de red en la que debe responder la simulación y revise la conexión de nuevo.",
-    "errorNoConfigHint": "Elija una red guardada o cargue un archivo de configuración y revise la conexión de nuevo.",
     "approveInterface": {
       "title": "¿Permitir tráfico simulado?",
       "question": "¿Permitir que NIAC envíe tráfico simulado por {{interface}}? Esto pone dispositivos simulados en esa red.",

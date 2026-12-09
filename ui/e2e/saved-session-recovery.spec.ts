@@ -84,7 +84,6 @@ test('starts a library network beside a failed saved session, then forgets the s
 
       await page.getByTestId('config-picker-search').fill('pack-net');
       await page.getByRole('button', { name: 'Select', exact: true }).first().click();
-      await page.getByTestId('runtime-prepare').click();
       await expect(page.getByTestId('wizard-attachments-error')).toHaveCount(0);
       await page.getByTestId('wizard-preflight-check').click();
       const started = page.waitForResponse(

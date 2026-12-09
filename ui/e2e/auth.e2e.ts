@@ -128,7 +128,6 @@ test('a signed-in operator starts and stops a simulation from the Simulation pag
     .getByTestId('config-item-saved:basic-network')
     .getByRole('button', { name: 'Select', exact: true })
     .click();
-  await page.getByTestId('runtime-prepare').click();
   await page.getByTestId('wizard-preflight-check').click();
   await page.getByTestId('wizard-preflight-start').click();
 

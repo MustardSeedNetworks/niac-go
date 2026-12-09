@@ -321,7 +321,6 @@ describe('RuntimeControlPage — routed start preflight', () => {
 
     await screen.findByText('routed-lab');
     await user.click(screen.getByRole('button', { name: /^select$/i }));
-    await user.click(await screen.findByRole('button', { name: /review connection/i }));
     await user.click(await screen.findByTestId('wizard-preflight-check'));
 
     await waitFor(() =>
@@ -345,6 +344,24 @@ describe('RuntimeControlPage — routed start preflight', () => {
         attachmentMode: 'access',
         accessVlan: 200,
       }),
+    );
+  });
+
+  // Owner report 2026-12-09: Start sat below a 310-device preview and Review
+  // connection had to be clicked first. Picking is now the preparation, and
+  // one Start preflights and starts.
+  it('starts with one click once an interface and a network are picked', async () => {
+    const user = userEvent.setup();
+    renderPage();
+
+    await screen.findByText('routed-lab');
+    await user.click(screen.getByRole('button', { name: /^select$/i }));
+    await user.click(await screen.findByTestId('wizard-preflight-start'));
+
+    await waitFor(() => expect(startSimulation).toHaveBeenCalledTimes(1));
+    expect(preflightSimulation).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId('runtime-start-bar')).toContainElement(
+      screen.getByTestId('wizard-preflight-start'),
     );
   });
 
@@ -372,7 +389,6 @@ describe('RuntimeControlPage — routed start preflight', () => {
 
       await screen.findByText('modern-hospital');
       await user.click(screen.getByRole('button', { name: /^select$/i }));
-      await user.click(await screen.findByRole('button', { name: /review connection/i }));
       await user.click(await screen.findByTestId('wizard-preflight-check'));
 
       await waitFor(() => expect(preflightSimulation).toHaveBeenCalled());
@@ -402,7 +418,6 @@ describe('RuntimeControlPage — routed start preflight', () => {
 
     await screen.findByText('routed-lab');
     await user.click(screen.getByRole('button', { name: /^select$/i }));
-    await user.click(await screen.findByRole('button', { name: /review connection/i }));
     await user.click(await screen.findByTestId('wizard-preflight-check'));
 
     await waitFor(() =>
