@@ -27,6 +27,10 @@
     "checking": "Comprobando el acceso...",
     "confirmPassword": "Confirmar contraseña",
     "connectionFailed": "No se pudo acceder a NIAC. Compruebe el demonio e inténtelo de nuevo.",
+    "hostCommand": {
+      "copied": "Copiado",
+      "copy": "Copiar"
+    },
     "login": {
       "forgotPassword": "¿Olvidó la contraseña?",
       "invalid": "Usuario o contraseña no válidos.",
@@ -41,19 +45,19 @@
     "recovery": {
       "back": "Volver a iniciar sesión",
       "done": "Contraseña restablecida. Inicie sesión con la nueva contraseña.",
-      "howTo": "Para restablecer una contraseña olvidada, cree el archivo {{file}} en el equipo de NIAC y vuelva a cargar esta página.",
+      "howTo": "Solo quien administra el equipo de NIAC puede restablecer la contraseña. Ejecute este comando en una terminal de ese equipo y vuelva a cargar esta página.",
       "submit": "Restablecer la contraseña",
       "submitting": "Restableciendo...",
       "subtitle": "Elija una nueva contraseña de administrador. Se borran los segundos factores y todas las sesiones abiertas.",
       "title": "Restablecer la contraseña",
-      "tokenHint": "En el equipo de NIAC, lea el token en {{file}}.",
+      "tokenHint": "Ejecute el comando de arriba en una terminal del equipo de NIAC para ver el token de recuperación.",
       "tokenInvalid": "Ese token de recuperación no coincide o ha caducado.",
       "tokenLabel": "Token de recuperación"
     },
     "sessionExpired": "Su sesión ha terminado. Vuelva a iniciar sesión.",
     "setup": {
       "alreadySetUp": "NIAC ya está configurado. Inicie sesión.",
-      "codeHint": "En el equipo de NIAC, lea el código de un solo uso en {{file}}. Es válido hasta las {{time}}.",
+      "codeHint": "Solo quien administra el equipo de NIAC puede configurarlo. Ejecute el comando de arriba en una terminal de ese equipo para ver el código de un solo uso. Es válido hasta las {{time}}.",
       "codeInvalid": "Ese código de configuración no coincide o ha caducado. Vuelva a leer el archivo.",
       "codeLabel": "Código de configuración",
       "headlessHint": "¿No hay navegador en el equipo? Ejecute allí niac setup --generate-password.",

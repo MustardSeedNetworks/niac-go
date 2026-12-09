@@ -15,6 +15,7 @@ import (
 	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
 
 	"github.com/MustardSeedNetworks/foundation/pkg/password"
+	"github.com/MustardSeedNetworks/foundation/pkg/securedir"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/api/account"
 	"github.com/MustardSeedNetworks/niac-go/internal/api/ratelimit"
@@ -126,6 +127,10 @@ func TestSetupStatusNamesTheCodeFile(t *testing.T) {
 	}
 	if !body.NeedsSetup || body.SetupCodeFile == "" || body.DefaultUsername != "admin" || body.ExpiresAt == nil {
 		t.Fatalf("status = %+v", body)
+	}
+	// The page shows the exact command, which names the file it reads.
+	if body.SetupCodeCommand != securedir.ReadCommand(body.SetupCodeFile) {
+		t.Fatalf("setupCodeCommand = %q, want the read command for %s", body.SetupCodeCommand, body.SetupCodeFile)
 	}
 	h.setUp()
 	rec = h.do(http.MethodGet, "/api/v1/setup/status", "", nil, nil)
@@ -282,14 +287,16 @@ func TestRecoveryResetsPasswordEndsSessionsKeepsAPITokens(t *testing.T) {
 
 	rec := h.do(http.MethodGet, "/api/v1/recovery/status", "", nil, nil)
 	var status RecoveryStatusResponse
-	if err := json.Unmarshal(rec.Body.Bytes(), &status); err != nil || status.Active || status.TriggerFile == "" {
+	if err := json.Unmarshal(rec.Body.Bytes(), &status); err != nil || status.Active || status.TriggerFile == "" ||
+		status.TriggerCommand != securedir.CreateCommand(status.TriggerFile) || status.TokenCommand != "" {
 		t.Fatalf("recovery status = %d %s %v", rec.Code, rec.Body, err)
 	}
 	if err := os.WriteFile(status.TriggerFile, nil, 0o600); err != nil {
 		t.Fatal(err)
 	}
 	rec = h.do(http.MethodGet, "/api/v1/recovery/status", "", nil, nil)
-	if err := json.Unmarshal(rec.Body.Bytes(), &status); err != nil || !status.Active || status.TokenFile == "" {
+	if err := json.Unmarshal(rec.Body.Bytes(), &status); err != nil || !status.Active || status.TokenFile == "" ||
+		status.TokenCommand != securedir.ReadCommand(status.TokenFile) {
 		t.Fatalf("recovery status after trigger = %s %v", rec.Body, err)
 	}
 	token, err := os.ReadFile(status.TokenFile)

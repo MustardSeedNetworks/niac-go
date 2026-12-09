@@ -78,7 +78,9 @@ operations:
     summary: Whether first-run setup is pending
     description: >
       Before the administrator account exists, names the file on the daemon's
-      host that holds the one-time setup code. Public, rate limited.
+      host that holds the one-time setup code, and `setupCodeCommand`, the
+      exact command that prints it there (`sudo cat`, `sudo -u <account> cat`,
+      or administrator PowerShell on Windows). Public, rate limited.
     tags: [Authentication]
   POST /api/v1/setup/complete:
     summary: Create the administrator account
@@ -119,7 +121,9 @@ operations:
     summary: Whether a password-recovery token is outstanding
     description: >
       Names the trigger file an operator creates on the host to request a
-      recovery token, and the token file while one is outstanding.
+      recovery token and `triggerCommand`, the exact command that creates it;
+      while a token is outstanding, the token file and `tokenCommand`, which
+      prints it.
     tags: [Authentication]
   POST /api/v1/recovery/complete:
     summary: Reset the password with a recovery token

@@ -2679,7 +2679,7 @@ paths:
     /api/v1/recovery/status:
         get:
             description: |
-                Names the trigger file an operator creates on the host to request a recovery token, and the token file while one is outstanding.
+                Names the trigger file an operator creates on the host to request a recovery token and `triggerCommand`, the exact command that creates it; while a token is outstanding, the token file and `tokenCommand`, which prints it.
             operationId: getApiV1RecoveryStatus
             responses:
                 "405":
@@ -3234,7 +3234,7 @@ paths:
     /api/v1/setup/status:
         get:
             description: |
-                Before the administrator account exists, names the file on the daemon's host that holds the one-time setup code. Public, rate limited.
+                Before the administrator account exists, names the file on the daemon's host that holds the one-time setup code, and `setupCodeCommand`, the exact command that prints it there (`sudo cat`, `sudo -u <account> cat`, or administrator PowerShell on Windows). Public, rate limited.
             operationId: getApiV1SetupStatus
             responses:
                 "405":

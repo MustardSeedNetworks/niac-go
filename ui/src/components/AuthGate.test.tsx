@@ -52,6 +52,7 @@ describe('AuthGate', () => {
     mocks.getRecoveryStatus.mockResolvedValue({
       active: false,
       triggerFile: '/data/auth-recovery/recover',
+      triggerCommand: 'sudo -u niac touch /data/auth-recovery/recover',
     });
   });
 
@@ -113,6 +114,7 @@ describe('AuthGate', () => {
     mocks.getSetupStatus.mockResolvedValueOnce({
       needsSetup: true,
       setupCodeFile: '/var/lib/niac/auth-setup/setup-code',
+      setupCodeCommand: 'sudo -u niac cat /var/lib/niac/auth-setup/setup-code',
       defaultUsername: 'admin',
     });
     mocks.completeSetup.mockResolvedValueOnce({
@@ -122,7 +124,11 @@ describe('AuthGate', () => {
     renderGate();
 
     expect(await screen.findByTestId('setup-title')).toBeVisible();
-    expect(screen.getByText(/\/var\/lib\/niac\/auth-setup\/setup-code/)).toBeVisible();
+    // The exact command to run on the host, not just the path.
+    expect(screen.getByTestId('setup-code-command')).toHaveTextContent(
+      'sudo -u niac cat /var/lib/niac/auth-setup/setup-code',
+    );
+    expect(screen.getByTestId('setup-code-command-copy')).toBeVisible();
     expect(screen.getByTestId('setup-username')).toHaveValue('admin');
     type('setup-code', '  code-123 ');
     type('new-password', PASSWORD);
@@ -164,12 +170,16 @@ describe('AuthGate', () => {
     mocks.getRecoveryStatus.mockResolvedValueOnce({
       active: true,
       tokenFile: '/data/auth-recovery/recovery-token',
+      tokenCommand: 'sudo -u niac cat /data/auth-recovery/recovery-token',
     });
     mocks.completeRecovery.mockResolvedValueOnce(undefined);
     renderGate();
 
     fireEvent.click(await screen.findByTestId('forgot-password'));
     expect(await screen.findByTestId('recovery-title')).toBeVisible();
+    expect(screen.getByTestId('recovery-token-command')).toHaveTextContent(
+      'sudo -u niac cat /data/auth-recovery/recovery-token',
+    );
     type('recovery-token', 'tok');
     type('new-password', PASSWORD);
     type('confirm-password', PASSWORD);
@@ -184,8 +194,8 @@ describe('AuthGate', () => {
     mocks.getSetupStatus.mockResolvedValueOnce({ needsSetup: false });
     renderGate();
 
-    expect(await screen.findByTestId('recovery-how-to')).toHaveTextContent(
-      '/data/auth-recovery/recover',
+    expect(await screen.findByTestId('recovery-trigger-command')).toHaveTextContent(
+      'sudo -u niac touch /data/auth-recovery/recover',
     );
     expect(screen.queryByTestId('forgot-password')).toBeNull();
   });
@@ -249,7 +259,11 @@ describe('AuthGate', () => {
     expect(screen.getByTestId('action-error-request-id')).toHaveTextContent('REQ-GW');
 
     mocks.getSetupStatus.mockResolvedValue({ needsSetup: false });
-    mocks.getRecoveryStatus.mockResolvedValue({ active: false, triggerFile: '/x' });
+    mocks.getRecoveryStatus.mockResolvedValue({
+      active: false,
+      triggerFile: '/x',
+      triggerCommand: 'sudo touch /x',
+    });
     fireEvent.click(screen.getByTestId('action-error-retry'));
 
     expect(await screen.findByTestId('login-username')).toBeVisible();

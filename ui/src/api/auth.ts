@@ -12,6 +12,8 @@ import type { SessionInfo } from './session';
 export interface SetupStatus {
   needsSetup: boolean;
   setupCodeFile?: string;
+  /** Prints the code on the host: sudo, sudo -u <account>, or administrator PowerShell. */
+  setupCodeCommand?: string;
   expiresAt?: string;
   defaultUsername?: string;
 }
@@ -19,7 +21,9 @@ export interface SetupStatus {
 export interface RecoveryStatus {
   active: boolean;
   tokenFile?: string;
+  tokenCommand?: string;
   triggerFile?: string;
+  triggerCommand?: string;
   expiresAt?: string;
 }
 
