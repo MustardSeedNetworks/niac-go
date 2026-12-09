@@ -98,6 +98,16 @@ step_install() {
 
 step_install
 
+# The helper's bounding set keeps the binary's two file capabilities because
+# exec fails without them (ADR 0010). If that ever stops being true, the
+# unit should drop to an empty set.
+if sudo systemd-run --quiet --wait --pipe -p CapabilityBoundingSet= /usr/bin/niac version >/dev/null 2>&1; then
+	die "niac execs with an empty bounding set; set CapabilityBoundingSet= in niac-attachment-approve@.service"
+fi
+sudo systemd-run --quiet --wait --pipe -p 'CapabilityBoundingSet=CAP_NET_RAW CAP_NET_ADMIN' \
+	/usr/bin/niac version >/dev/null || die "niac does not exec with the helper's bounding set"
+pass "niac cannot exec with an empty bounding set, so the helper keeps CAP_NET_RAW CAP_NET_ADMIN"
+
 expect_outcome niac "$IFACE=access:200" added
 [ "$(sudo stat -c '%U:%G %a' "$POLICY")" = "root:root 644" ] || die "policy file is $(sudo stat -c '%U:%G %a' "$POLICY")"
 [ "$(policy_body)" = "$IFACE=access:200" ] || die "policy file holds: $(policy_body)"
@@ -138,9 +148,11 @@ case "$got" in
 *) die "sandboxed client: $got" ;;
 esac
 
-sudo journalctl -u 'niac-attachment-approve@*' --no-pager -o cat |
-	grep -q "Attachment approval request \"$IFACE=access:200\" from uid $(id -u niac)" ||
-	die "the helper did not journal the request with the peer uid"
+journal=$(sudo journalctl -u 'niac-attachment-approve@*' --no-pager -o cat)
+case "$journal" in
+*"Attachment approval request \"$IFACE=access:200\" from uid $(id -u niac)"*) ;;
+*) die "the helper did not journal the request with the peer uid" ;;
+esac
 pass "the helper journals each request with the peer uid"
 
 echo "approval helper systemd tests passed"

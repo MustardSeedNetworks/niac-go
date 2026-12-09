@@ -41,20 +41,23 @@ type Recorder struct {
 // as read, so a log shows what was asked even when it was refused.
 func (r Recorder) Serve(conn *net.UnixConn) (Peer, string, Reply) {
 	if err := conn.SetDeadline(time.Now().Add(exchangeTimeout)); err != nil {
-		return Peer{}, "", r.answer(conn, Reply{Outcome: Failed, Message: "set deadline: " + err.Error()})
+		return Peer{}, "", Answer(conn, Reply{Outcome: Failed, Message: "set deadline: " + err.Error()})
 	}
 	peer, err := peerCredentials(conn)
 	if err != nil {
-		return Peer{}, "", r.answer(conn, Reply{Outcome: Refused, Message: "cannot identify the peer: " + err.Error()})
+		return Peer{}, "", Answer(conn, Reply{Outcome: Refused, Message: "cannot identify the peer: " + err.Error()})
 	}
 	line, err := readRequest(conn)
 	if err != nil {
-		return peer, line, r.answer(conn, Reply{Outcome: Invalid, Message: err.Error()})
+		return peer, line, Answer(conn, Reply{Outcome: Invalid, Message: err.Error()})
 	}
-	return peer, line, r.answer(conn, r.Decide(peer.UID, line))
+	return peer, line, Answer(conn, r.Decide(peer.UID, line))
 }
 
-func (Recorder) answer(conn *net.UnixConn, reply Reply) Reply {
+// Answer writes reply as the connection's one JSON line and returns it. The
+// helper answers even when it cannot start deciding, so the daemon reports
+// the helper's reason rather than a dropped connection.
+func Answer(conn *net.UnixConn, reply Reply) Reply {
 	data, err := json.Marshal(reply)
 	if err == nil {
 		_, _ = conn.Write(append(data, '\n'))

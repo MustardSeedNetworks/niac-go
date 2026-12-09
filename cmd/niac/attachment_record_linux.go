@@ -38,17 +38,6 @@ func recordApproval() error {
 	// Stdout is the connection: logs go to the journal through stderr.
 	logging.SetOutput(os.Stderr)
 	logging.InitColors(false)
-	if os.Geteuid() != 0 {
-		return errors.New("record-approval writes the root-owned attachment policy file and must run as root")
-	}
-	account, err := user.Lookup(approvehelper.ServiceAccount)
-	if err != nil {
-		return fmt.Errorf("look up the %s service account: %w", approvehelper.ServiceAccount, err)
-	}
-	uid, err := strconv.ParseUint(account.Uid, 10, 32)
-	if err != nil {
-		return fmt.Errorf("uid %q of the %s account: %w", account.Uid, approvehelper.ServiceAccount, err)
-	}
 	conn, err := net.FileConn(os.Stdin)
 	if err != nil {
 		return fmt.Errorf("stdin is not the socket connection systemd passes "+
@@ -60,18 +49,23 @@ func recordApproval() error {
 		return errors.New("stdin is not a unix socket connection")
 	}
 
-	recorder := approvehelper.Recorder{
-		PolicyPath: attachpolicy.DefaultPath(),
-		Trust:      attachpolicy.OperatorTrust(),
-		AllowedUID: uint32(uid),
-		Interfaces: approvehelper.HostInterfaces,
+	var peer approvehelper.Peer
+	var request string
+	var reply approvehelper.Reply
+	if recorder, setupErr := approvalRecorder(); setupErr != nil {
+		reply = approvehelper.Answer(
+			unixConn,
+			approvehelper.Reply{Outcome: approvehelper.Failed, Message: setupErr.Error()},
+		)
+	} else {
+		peer, request, reply = recorder.Serve(unixConn)
 	}
-	peer, request, reply := recorder.Serve(unixConn)
 	// The daemon sees the reply end only once every descriptor on the
 	// connection is closed: the copy FileConn made, stdin and stdout.
 	_ = unixConn.Close()
 	_ = os.Stdin.Close()
 	_ = os.Stdout.Close()
+
 	logf := logging.Infof
 	if !reply.Recorded() {
 		logf = logging.Warningf
@@ -79,4 +73,29 @@ func recordApproval() error {
 	logf("Attachment approval request %q from uid %d pid %d: %s: %s",
 		request, peer.UID, peer.PID, reply.Outcome, reply.Message)
 	return nil
+}
+
+// approvalRecorder is the installed helper's recorder: the root-owned file,
+// root trust, and the niac account as the only peer.
+func approvalRecorder() (approvehelper.Recorder, error) {
+	if os.Geteuid() != 0 {
+		return approvehelper.Recorder{}, errors.New(
+			"record-approval writes the root-owned attachment policy file and must run as root")
+	}
+	account, err := user.Lookup(approvehelper.ServiceAccount)
+	if err != nil {
+		return approvehelper.Recorder{}, fmt.Errorf("look up the %s service account: %w",
+			approvehelper.ServiceAccount, err)
+	}
+	uid, err := strconv.ParseUint(account.Uid, 10, 32)
+	if err != nil {
+		return approvehelper.Recorder{}, fmt.Errorf("uid %q of the %s account: %w",
+			account.Uid, approvehelper.ServiceAccount, err)
+	}
+	return approvehelper.Recorder{
+		PolicyPath: attachpolicy.DefaultPath(),
+		Trust:      attachpolicy.OperatorTrust(),
+		AllowedUID: uint32(uid),
+		Interfaces: approvehelper.HostInterfaces,
+	}, nil
 }

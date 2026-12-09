@@ -90,12 +90,12 @@ func (d *Daemon) recordApproval(policy attachpolicy.Policy, entry string, names 
 	}
 	reply, err := d.cfg.AttachmentRecorder(policy)
 	if errors.Is(err, approvehelper.ErrUnavailable) {
-		return apierr.Wrap(err, apierr.PermissionDenied,
+		return apierr.Wrap(err, apierr.Unavailable,
 			"The approval helper that records approvals for the niac service account is not running.",
 			"Start it with `sudo systemctl enable --now niac-attachment-approve.socket`, then approve again.")
 	}
 	if err != nil {
-		return fmt.Errorf("record attachment approval through the helper: %w", err)
+		return helperBroken(err, entry)
 	}
 	return helperRefusal(reply, policy, entry, path, names)
 }
@@ -127,7 +127,16 @@ func helperRefusal(
 			"The approval helper accepts requests only from the niac service account.", approveHint(entry))
 	case approvehelper.Failed:
 	}
-	return fmt.Errorf("the approval helper could not record %s: %w", entry, cause)
+	return helperBroken(cause, entry)
+}
+
+// helperBroken answers a helper that failed or dropped the connection without
+// a verdict: its journal says why, and root can record the approval by hand.
+func helperBroken(cause error, entry string) error {
+	return apierr.Wrap(cause, apierr.Unavailable,
+		"The approval helper could not record "+entry+": "+cause.Error()+".",
+		"See why with `journalctl -u 'niac-attachment-approve@*'`; meanwhile `sudo niac attachment-policy add "+
+			entry+"` records it.")
 }
 
 func untrustedPolicyFile(path string, cause error) error {

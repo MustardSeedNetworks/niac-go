@@ -197,18 +197,17 @@ func TestConcurrentApprovalsAllLand(t *testing.T) {
 func TestApproveAttachmentThroughTheHelper(t *testing.T) {
 	direct := fabric.PhysicalAttachmentPolicy{Interface: "en10", Mode: fabric.ModeDirect}
 	tests := []struct {
-		name      string
-		reply     approvehelper.Reply
-		err       error
-		wantCode  apierr.Code
-		wantHint  string
-		wantFault bool
+		name     string
+		reply    approvehelper.Reply
+		err      error
+		wantCode apierr.Code
+		wantHint string
 	}{
 		{name: "added", reply: approvehelper.Reply{Outcome: approvehelper.Added}},
 		{name: "already in the file", reply: approvehelper.Reply{Outcome: approvehelper.Present}},
 		{
 			name: "no helper listening", err: fmt.Errorf("%w: missing", approvehelper.ErrUnavailable),
-			wantCode: apierr.PermissionDenied, wantHint: "systemctl enable --now niac-attachment-approve.socket",
+			wantCode: apierr.Unavailable, wantHint: "systemctl enable --now niac-attachment-approve.socket",
 		},
 		{
 			name: "interface gone by the time the helper looked", wantCode: apierr.InterfaceNotFound,
@@ -232,11 +231,13 @@ func TestApproveAttachmentThroughTheHelper(t *testing.T) {
 			reply: approvehelper.Reply{Outcome: approvehelper.Invalid, Message: "bad"},
 		},
 		{
-			name:      "helper failed",
-			reply:     approvehelper.Reply{Outcome: approvehelper.Failed, Message: "disk"},
-			wantFault: true,
+			name: "helper failed", wantCode: apierr.Unavailable, wantHint: "journalctl -u",
+			reply: approvehelper.Reply{Outcome: approvehelper.Failed, Message: "disk"},
 		},
-		{name: "broken transport", err: errors.New("reset by peer"), wantFault: true},
+		{
+			name: "helper closed without a reply", err: errors.New("unreadable reply"),
+			wantCode: apierr.Unavailable, wantHint: "sudo niac attachment-policy add en10=direct",
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -254,18 +255,18 @@ func TestApproveAttachmentThroughTheHelper(t *testing.T) {
 			if _, statErr := os.Stat(path); !os.IsNotExist(statErr) {
 				t.Errorf("the daemon wrote %s itself", path)
 			}
-			assertHelperAnswer(t, d, err, tt.wantCode, tt.wantHint, tt.wantFault)
+			assertHelperAnswer(t, d, err, tt.wantCode, tt.wantHint)
 		})
 	}
 }
 
-// assertHelperAnswer checks the daemon's answer to one helper verdict: an
-// internal fault, a typed refusal with a hint naming wantHint, or success,
+// assertHelperAnswer checks the daemon's answer to one helper verdict: a
+// typed refusal whose hint names wantHint, or success when wantCode is "",
 // and that only a success applied the approval.
-func assertHelperAnswer(t *testing.T, d *Daemon, err error, wantCode apierr.Code, wantHint string, wantFault bool) {
+func assertHelperAnswer(t *testing.T, d *Daemon, err error, wantCode apierr.Code, wantHint string) {
 	t.Helper()
 	applied := len(d.AttachmentPolicies()) == 1
-	if !wantFault && wantCode == "" {
+	if wantCode == "" {
 		if err != nil || !applied {
 			t.Fatalf("ApproveAttachment() = %v, applied = %v; want a recorded, applied approval", err, applied)
 		}
@@ -274,14 +275,8 @@ func assertHelperAnswer(t *testing.T, d *Daemon, err error, wantCode apierr.Code
 	if applied {
 		t.Errorf("an unrecorded approval was applied: %v", d.AttachmentPolicies())
 	}
-	refusal, typed := apierr.As(err)
-	if wantFault {
-		if err == nil || typed {
-			t.Fatalf("ApproveAttachment() = %v, want an internal fault", err)
-		}
-		return
-	}
-	if !typed || refusal.Code != wantCode || !strings.Contains(refusal.Hint, wantHint) {
+	refusal, ok := apierr.As(err)
+	if !ok || refusal.Code != wantCode || !strings.Contains(refusal.Hint, wantHint) {
 		t.Fatalf("ApproveAttachment() = %v, want %s with a hint naming %q", err, wantCode, wantHint)
 	}
 }

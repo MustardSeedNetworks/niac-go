@@ -84,3 +84,25 @@ func TestRecordWithoutAHelper(t *testing.T) {
 		t.Fatalf("err = %v, want approvehelper.ErrUnavailable", err)
 	}
 }
+
+// A helper instance that dies before answering (a failed start, a setup
+// error before Serve) closes the connection with no reply: that is an error,
+// not ErrUnavailable, so the daemon points at the helper's journal.
+func TestRecordFromAHelperThatClosesWithoutAReply(t *testing.T) {
+	socket := filepath.Join(t.TempDir(), "approve.sock")
+	listener, err := net.ListenUnix("unix", &net.UnixAddr{Name: socket, Net: "unix"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = listener.Close() })
+	go func() {
+		if conn, acceptErr := listener.AcceptUnix(); acceptErr == nil {
+			_ = conn.Close()
+		}
+	}()
+	_, err = approvehelper.Record(t.Context(), socket,
+		fabric.PhysicalAttachmentPolicy{Interface: "lo", Mode: fabric.ModeDirect})
+	if err == nil || errors.Is(err, approvehelper.ErrUnavailable) {
+		t.Fatalf("err = %v, want a no-reply error that is not ErrUnavailable", err)
+	}
+}

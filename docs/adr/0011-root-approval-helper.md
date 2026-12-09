@@ -78,8 +78,12 @@ The helper's sandbox:
   `MemoryDenyWriteExecute`, `RestrictNamespaces` and `NoNewPrivileges`.
 - The bounding set has to stay `CAP_NET_RAW CAP_NET_ADMIN`.
   `/usr/bin/niac` carries those as effective file capabilities, and the kernel
-  refuses to exec such a file when the bounding set would drop any of them.
-  With no IP or packet socket, `CAP_NET_RAW` has nothing to use.
+  refuses to exec such a file when the bounding set would drop any of them
+  (the CI job asserts that exec fails with an empty set). With no IP or packet
+  socket, `CAP_NET_RAW` has nothing to open. `CAP_NET_ADMIN` over rtnetlink
+  can still change links, addresses and routes, so a compromised helper holds
+  no more network authority than the daemon already has, plus the one root
+  write described here.
 
 The macOS and Windows daemons are unchanged: they write the file themselves.
 A daemon run by hand, or in the Docker image, has no socket to reach. It keeps
