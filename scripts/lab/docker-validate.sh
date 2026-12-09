@@ -178,6 +178,13 @@ build_image "$FROM_VERSION"
 pass "built niac:$(strip_v "$FROM_VERSION") and niac:$(strip_v "$VERSION") from their release archives"
 
 step "Run 1 of 2: $FROM_VERSION on a new volume"
+# The daemon publishes the CLI credential api() reads only once the
+# administrator exists (niac-go#3322), so the new volume gets one first, the
+# way docs/DEPLOYMENT.md sets up a headless install. The password is printed
+# once and not needed: api() speaks as the administrator through that file.
+docker run --rm -v "$VOLUME:/var/lib/niac" "niac:$(strip_v "$FROM_VERSION")" \
+	setup --generate-password >/dev/null ||
+	die "niac setup did not create the administrator on the new volume"
 run_container "$FROM_VERSION"
 wait_healthy
 assert_version_payload "$FROM_VERSION"
