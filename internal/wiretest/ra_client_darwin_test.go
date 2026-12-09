@@ -13,8 +13,14 @@ import (
 	"golang.org/x/net/route"
 )
 
-// A host that forwards IPv6 is a router and ignores advertisements, so both
-// switches are set for the test and put back after it.
+// acceptRouterAdvertisements makes the macOS kernel act on advertisements
+// heard on the test end. A host that forwards IPv6 is a router and ignores
+// them, so the two sysctls are set for the test and put back after it. A feth
+// comes up with no IPv6 at all (configd, which gives an ethernet its
+// link-local address, does not manage it), so the link-local address a host
+// would derive from the MAC is configured and autoconfiguration started: that
+// is what sends solicitations and installs the router, prefix addresses and
+// default route. Both are removed when the test ends.
 func acceptRouterAdvertisements(t *testing.T) {
 	t.Helper()
 	setSysctl(t, "net.inet6.ip6.accept_rtadv", "1")
@@ -22,13 +28,18 @@ func acceptRouterAdvertisements(t *testing.T) {
 	if err := run("ifconfig", testIface, "inet6", "-ifdisabled"); err != nil {
 		t.Fatal(err)
 	}
+	linkLocal := eui64LinkLocal(clientMAC(t)).String()
 	t.Cleanup(func() {
 		_ = run("ifconfig", testIface, "inet6", "-autoconf")
+		_ = run("ifconfig", testIface, "inet6", linkLocal, "delete")
 		_ = run("route", "-n", "delete", "-inet6", "default", "-ifscope", testIface)
 		for _, address := range globalAddresses(t) {
 			_ = run("ifconfig", testIface, "inet6", address.String(), "delete")
 		}
 	})
+	if err := run("ifconfig", testIface, "inet6", linkLocal, "prefixlen", "64"); err != nil {
+		t.Fatal(err)
+	}
 	if err := run("ifconfig", testIface, "inet6", "autoconf"); err != nil {
 		t.Fatal(err)
 	}
