@@ -13,7 +13,6 @@ import (
 
 	"github.com/gopacket/gopacket"
 	"github.com/gopacket/gopacket/layers"
-	"github.com/gopacket/gopacket/pcap"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/api"
 	"github.com/MustardSeedNetworks/niac-go/internal/config"
@@ -34,7 +33,6 @@ func TestRepinMovesOneClientOnTheRunningSession(t *testing.T) {
 	}
 	access := dialDevice(t, authored, pool.Device)
 	vlan := portVLAN(t, deviceNamed(t, authored, pool.Device), pool.Ports[0])
-	handle := openClient(t)
 
 	// The test end places itself on the first port by talking; the second
 	// client takes the next. Each then leases, in that order.
@@ -46,7 +44,7 @@ func TestRepinMovesOneClientOnTheRunningSession(t *testing.T) {
 	awaitFDBPort(t, access, vlan, staying)
 	leases := map[string]string{}
 	for index, mac := range []net.HardwareAddr{moving, staying} {
-		leases[mac.String()] = lease(t, handle, mac, 0x6e710000+uint32(index)).String()
+		leases[mac.String()] = lease(t, mac, 0x6e710000+uint32(index)).String()
 	}
 	startedAt := d.GetStatus().StartedAt
 
@@ -88,7 +86,7 @@ func TestRepinMovesOneClientOnTheRunningSession(t *testing.T) {
 	// first this time, would be handed the first address. Kept leases answer
 	// each client with its own.
 	for index, mac := range []net.HardwareAddr{staying, moving} {
-		if got := lease(t, handle, mac, 0x6e720000+uint32(index)).String(); got != leases[mac.String()] {
+		if got := lease(t, mac, 0x6e720000+uint32(index)).String(); got != leases[mac.String()] {
 			t.Errorf("%s leased %s after the move, want its lease %s", mac, got, leases[mac.String()])
 		}
 	}
@@ -109,7 +107,6 @@ func TestRepinMovesAClientToAnotherSwitch(t *testing.T) {
 	from, to := pool[0], pool[1]
 	oldSwitch, newSwitch := dialDevice(t, authored, from.Device), dialDevice(t, authored, to.Device)
 	vlan := portVLAN(t, deviceNamed(t, authored, to.Device), to.Ports[0])
-	handle := openClient(t)
 
 	if _, err := oldSwitch.Get([]string{oidSysName}); err != nil {
 		t.Fatalf("GET sysName on %s: %v", from.Device, err)
@@ -117,7 +114,7 @@ func TestRepinMovesAClientToAnotherSwitch(t *testing.T) {
 	moving, staying := clientMAC(t), secondClient()
 	announce(t, staying, attachment)
 	awaitFDBPort(t, oldSwitch, vlan, staying)
-	kept := lease(t, handle, moving, 0x6e730000).String()
+	kept := lease(t, moving, 0x6e730000).String()
 	startedAt := d.GetStatus().StartedAt
 
 	pin := api.AttachmentPin{MAC: moving.String(), Device: to.Device, Interface: to.Ports[0]}
@@ -144,7 +141,7 @@ func TestRepinMovesAClientToAnotherSwitch(t *testing.T) {
 	if neighbours := lldpNeighbours(t); len(neighbours) != 1 || neighbours[want] == 0 {
 		t.Errorf("LLDP neighbours after the move = %v, want exactly one: %q", neighbours, want)
 	}
-	if got := lease(t, handle, moving, 0x6e740000).String(); got != kept {
+	if got := lease(t, moving, 0x6e740000).String(); got != kept {
 		t.Errorf("%s leased %s after the move, want its lease %s", moving, got, kept)
 	}
 	t.Logf("%s moved %s %s -> %s %s; lease %s kept", moving, from.Device, from.Ports[0], to.Device, to.Ports[0], kept)
@@ -245,11 +242,11 @@ func sessionStartedAt(t *testing.T, d *daemon.Daemon, session string) time.Time 
 }
 
 // lease runs one DHCP DISCOVER/REQUEST for mac and returns the address acked.
-func lease(t *testing.T, handle *pcap.Handle, mac net.HardwareAddr, xid uint32) net.IP {
+func lease(t *testing.T, mac net.HardwareAddr, xid uint32) net.IP {
 	t.Helper()
-	offer := dhcpExchange(t, handle, mac, xid, layers.DHCPMsgTypeDiscover, nil)
+	offer := dhcpExchange(t, mac, xid, layers.DHCPMsgTypeDiscover, nil)
 	offered := append(net.IP(nil), offer.YourClientIP...)
-	ack := dhcpExchange(t, handle, mac, xid, layers.DHCPMsgTypeRequest, offered)
+	ack := dhcpExchange(t, mac, xid, layers.DHCPMsgTypeRequest, offered)
 	return append(net.IP(nil), ack.YourClientIP...)
 }
 

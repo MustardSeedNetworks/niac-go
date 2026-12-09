@@ -17,11 +17,10 @@ func TestRelayedDHCPLeasesFromTheCentralServer(t *testing.T) {
 	relay, server := net.ParseIP("10.254.200.7"), net.ParseIP("10.77.10.5")
 	poolStart, poolEnd := net.ParseIP("10.254.200.150"), net.ParseIP("10.254.200.159")
 
-	handle := openClient(t)
 	src := clientMAC(t)
 	xid := uint32(0x9e57d4c9)
 
-	offer := dhcpExchange(t, handle, src, xid, layers.DHCPMsgTypeDiscover, nil)
+	offer := dhcpExchange(t, src, xid, layers.DHCPMsgTypeDiscover, nil)
 	offered := append(net.IP(nil), offer.YourClientIP...)
 	if !addrWithin(offered, poolStart, poolEnd) {
 		t.Fatalf("DHCPOFFER yiaddr = %s, outside the relayed scope %s-%s", offered, poolStart, poolEnd)
@@ -33,7 +32,7 @@ func TestRelayedDHCPLeasesFromTheCentralServer(t *testing.T) {
 		t.Errorf("DHCPOFFER server identifier = %s, want the central server %s", id, server)
 	}
 
-	ack := dhcpExchange(t, handle, src, xid, layers.DHCPMsgTypeRequest, offered)
+	ack := dhcpExchange(t, src, xid, layers.DHCPMsgTypeRequest, offered)
 	if !ack.YourClientIP.Equal(offered) {
 		t.Errorf("DHCPACK yiaddr = %s, want the offered %s", ack.YourClientIP, offered)
 	}

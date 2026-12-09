@@ -137,16 +137,15 @@ func TestPoolClientsHearOnlyTheirOwnSwitch(t *testing.T) {
 func TestPoolClientsLeaseFromTheirPortsScope(t *testing.T) {
 	authored, attachment := startPack(t, "hospital")
 	pool := authored.Attachments[0].At[0]
-	handle := openClient(t)
 
 	clients := []net.HardwareAddr{clientMAC(t), secondClient()}
 	for index, mac := range clients {
 		port := attachment.ports[index]
 		_, scope := attachmentScope(t, attachment.topology, port.Network)
 		xid := 0x9e57c0e0 + uint32(index)
-		offer := dhcpExchange(t, handle, mac, xid, layers.DHCPMsgTypeDiscover, nil)
+		offer := dhcpExchange(t, mac, xid, layers.DHCPMsgTypeDiscover, nil)
 		offered := append(net.IP(nil), offer.YourClientIP...)
-		ack := dhcpExchange(t, handle, mac, xid, layers.DHCPMsgTypeRequest, offered)
+		ack := dhcpExchange(t, mac, xid, layers.DHCPMsgTypeRequest, offered)
 
 		if !addrWithin(ack.YourClientIP, scope.Start.AsSlice(), scope.End.AsSlice()) {
 			t.Errorf("%s on %s leased %s, outside %s's scope %s-%s",

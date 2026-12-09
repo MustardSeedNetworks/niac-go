@@ -11,7 +11,6 @@ import (
 
 	"github.com/gopacket/gopacket"
 	"github.com/gopacket/gopacket/layers"
-	"github.com/gopacket/gopacket/pcap"
 	"github.com/gosnmp/gosnmp"
 )
 
@@ -27,11 +26,10 @@ func TestDHCPLeaseComesFromTheAuthoredPool(t *testing.T) {
 	}
 	poolStart, poolEnd := server.DHCPConfig.PoolStart, server.DHCPConfig.PoolEnd
 
-	handle := openClient(t)
 	src := clientMAC(t)
 	xid := uint32(0x9e57c0de)
 
-	offer := dhcpExchange(t, handle, src, xid, layers.DHCPMsgTypeDiscover, nil)
+	offer := dhcpExchange(t, src, xid, layers.DHCPMsgTypeDiscover, nil)
 	offered := append(net.IP(nil), offer.YourClientIP...)
 	if !addrWithin(offered, poolStart, poolEnd) {
 		t.Fatalf(
@@ -42,7 +40,7 @@ func TestDHCPLeaseComesFromTheAuthoredPool(t *testing.T) {
 		)
 	}
 
-	ack := dhcpExchange(t, handle, src, xid, layers.DHCPMsgTypeRequest, offered)
+	ack := dhcpExchange(t, src, xid, layers.DHCPMsgTypeRequest, offered)
 	if !ack.YourClientIP.Equal(offered) {
 		t.Errorf(
 			"DHCPACK yiaddr = %s, want the offered %s — the server did not honour its own offer",
@@ -85,9 +83,11 @@ func dhcpMessageType(pkt *layers.DHCPv4) layers.DHCPMsgType {
 // dhcpExchange sends one DHCP message and returns the simulation's reply. The
 // request is retransmitted on a tick because a real client does the same and
 // because the responder and the pcap handle race on a freshly created wire pair.
+// It reads its own handle for the reason lldpNeighbours does: a lease is two
+// exchanges, and each exchange's packet source would otherwise go on taking a
+// share of every reply meant for the next one (niac-go#3382).
 func dhcpExchange(
 	t *testing.T,
-	handle *pcap.Handle,
 	src net.HardwareAddr,
 	xid uint32,
 	kind layers.DHCPMsgType,
@@ -130,6 +130,7 @@ func dhcpExchange(
 		t.Fatalf("dhcp checksum setup: %v", err)
 	}
 	frame := serialize(t, eth, ip, udp, dhcp)
+	handle := openClient(t)
 
 	want := layers.DHCPMsgTypeOffer
 	if kind == layers.DHCPMsgTypeRequest {
