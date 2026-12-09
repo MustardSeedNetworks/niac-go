@@ -664,6 +664,101 @@ jobs:
         run: go test -tags realdaemon -count=1 -v ./tests/integration/ -run RealDaemon
 
   # ===========================================================================
+  # Shipped packs on a real wire, Linux and macOS (P-PACK-1 macOS clause)
+  # ===========================================================================
+  # internal/wiretest serves every shipped pack on one end of a virtual cable
+  # and probes it from the other: a veth pair in a namespace on Linux, a feth
+  # pair on macOS. Both legs run the same test and write the same per-pack
+  # transcript of what arrived (ARP, LLDP, CDP, SNMP with reply TTLs); the
+  # wire-parity job diffs the two, so a frame macOS puts on the wire
+  # differently from Linux fails the build. The suite needs root to build the
+  # cable, so the test binary is compiled as the runner user (no root-owned
+  # GOCACHE) and only run under sudo. TestMain exits 0 without root, so the
+  # step checks the test actually ran rather than trusting the exit code.
+  # The macOS leg runs on pull_request too: this is the only place the darwin
+  # wire path is exercised.
+  wire-packs:
+    name: Shipped packs on the wire (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    needs: changes
+    if: needs.changes.outputs.backend == 'true' || needs.changes.outputs.ci_infra == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Go
+        uses: ./.github/actions/setup-go
+
+      - name: Install libpcap-dev
+        if: runner.os == 'Linux'
+        uses: MustardSeedNetworks/.github/.github/actions/apt-install@76eb579ee0cbdef0a2aef9d9df1ae9ca38cad6bd # v1.14.0
+        timeout-minutes: 20
+        with:
+          attempts: ${{ startsWith(github.head_ref, 'release-please') && '3' || '2' }}
+          retry-delay-seconds: ${{ startsWith(github.head_ref, 'release-please') && '90' || '10' }}
+          packages: libpcap-dev
+
+      - name: Build the wire test binary
+        run: go test -c -tags integration -o "$GITHUB_WORKSPACE/wiretest.test" ./internal/wiretest/
+
+      - name: Serve every shipped pack and probe it
+        env:
+          TRANSCRIPTS: ${{ runner.temp }}/transcripts
+        run: |
+          sudo env NIAC_WIRETEST_TRANSCRIPTS="$TRANSCRIPTS" "$GITHUB_WORKSPACE/wiretest.test" \
+            -test.v -test.count=1 -test.timeout=25m \
+            | tee "$RUNNER_TEMP/wiretest.log"
+          status=${PIPESTATUS[0]}
+          if [ "$status" -ne 0 ]; then
+            exit "$status"
+          fi
+          if ! grep -q -- '--- PASS: TestEveryShippedPackOnTheWire' "$RUNNER_TEMP/wiretest.log"; then
+            echo "::error::the pack suite did not run (TestMain exits 0 when it cannot build the cable)."
+            exit 1
+          fi
+          sudo chown -R "$(id -u)" "$TRANSCRIPTS"
+
+      - name: Upload the wire transcripts
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: wire-transcripts-${{ runner.os }}
+          path: ${{ runner.temp }}/transcripts/
+          retention-days: 7
+
+  wire-parity:
+    name: Pack wire parity (Linux vs macOS)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    needs: wire-packs
+    steps:
+      - name: Download the Linux transcripts
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: wire-transcripts-Linux
+          path: linux
+
+      - name: Download the macOS transcripts
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: wire-transcripts-macOS
+          path: macos
+
+      - name: Diff the two platforms' wire output
+        run: |
+          ls linux macos
+          if ! diff -ru linux macos; then
+            echo "::error::macOS put different frames on the wire than Linux for the same pack (diff above)."
+            exit 1
+          fi
+          echo "Linux and macOS transcripts are identical for $(find linux -name '*.txt' | wc -l) packs."
+
+  # ===========================================================================
   # Frontend (TypeScript)
   # ===========================================================================
   # `build` and `e2e` both embed the built UI (internal/api/ui/ via go:embed),
@@ -1628,6 +1723,8 @@ jobs:
       - race-3
       - capture-rawsocket
       - real-daemon
+      - wire-packs
+      - wire-parity
       - docker-image
       - build-ui
       - frontend
