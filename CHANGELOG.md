@@ -5,6 +5,15 @@ All notable changes to NIAC will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.137.3](https://github.com/MustardSeedNetworks/niac-go/compare/v0.137.2...v0.137.3) (2026-12-09)
+
+
+### Bug Fixes
+
+* **deps:** move to Go 1.27.5 for stdlib CVE-2026-97047 / CVE-2026-97044 ([#3333](https://github.com/MustardSeedNetworks/niac-go/issues/3333)) ([ca42cca](https://github.com/MustardSeedNetworks/niac-go/commit/ca42ccaa027b0bfb17db114d90fbc7a1613320c7))
+* **logging:** errors and warnings on stderr ([#3336](https://github.com/MustardSeedNetworks/niac-go/issues/3336)) ([7627bd7](https://github.com/MustardSeedNetworks/niac-go/commit/7627bd73add4cb2513bd1fc429c60a77c21a96a0)), closes [#3335](https://github.com/MustardSeedNetworks/niac-go/issues/3335)
+* **logging:** redact console diagnostics and recovered panics ([#3331](https://github.com/MustardSeedNetworks/niac-go/issues/3331)) ([a878551](https://github.com/MustardSeedNetworks/niac-go/commit/a8785511483cc0b139e0d50f6a893c1842fb631e)), closes [#3330](https://github.com/MustardSeedNetworks/niac-go/issues/3330)
+
 ## [0.137.2](https://github.com/MustardSeedNetworks/niac-go/compare/v0.137.1...v0.137.2) (2026-12-09)
 
 
