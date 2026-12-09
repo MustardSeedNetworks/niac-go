@@ -5,6 +5,28 @@ All notable changes to NIAC will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.137.0](https://github.com/MustardSeedNetworks/niac-go/compare/v0.136.2...v0.137.0) (2026-12-09)
+
+
+### Features
+
+* **wizard:** author station roams in the behaviour composer (W1) ([#3319](https://github.com/MustardSeedNetworks/niac-go/issues/3319)) ([8aee6b1](https://github.com/MustardSeedNetworks/niac-go/commit/8aee6b1d9dfee5930d8a23991928ed478d69a676))
+
+
+### Bug Fixes
+
+* **snmp:** bad_mask replaces the connected route; faults round up ([#3318](https://github.com/MustardSeedNetworks/niac-go/issues/3318)) ([44aa97a](https://github.com/MustardSeedNetworks/niac-go/commit/44aa97a923db1686c8f53a6520303316a8b5aa23))
+
+
+### Code Refactoring
+
+* **api:** rate limiting and client address from foundation ([#3312](https://github.com/MustardSeedNetworks/niac-go/issues/3312)) ([7781bb5](https://github.com/MustardSeedNetworks/niac-go/commit/7781bb51a7ca1d252755c155ef6c202395785cac))
+
+
+### Miscellaneous
+
+* **deps:** update dependency @testing-library/user-event to v14.6.14 ([#3321](https://github.com/MustardSeedNetworks/niac-go/issues/3321)) ([2aa5672](https://github.com/MustardSeedNetworks/niac-go/commit/2aa5672634955b1b342af216f591271ddef9f671))
+
 ## [0.136.2](https://github.com/MustardSeedNetworks/niac-go/compare/v0.136.1...v0.136.2) (2026-12-09)
 
 
