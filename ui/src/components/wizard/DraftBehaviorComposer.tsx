@@ -17,6 +17,7 @@ import { ActionFailure } from '../../ui/ActionFailure';
 import { SmallText } from '../../ui/Typography';
 import { BehaviorPhaseActions } from './BehaviorPhaseActions';
 import { validBehaviorRoams } from './behavior-roams';
+import { type BehaviorSection, keyedSections, withoutPhase, withPhase } from './behavior-sections';
 import { parseDraftBehaviorTimelines } from './behavior-timeline';
 import { validBehaviorTimelines } from './behavior-validation';
 import { parseDraftTopology } from './draft-topology';
@@ -45,14 +46,18 @@ export function DraftBehaviorComposer({
   const dhcpDevices = topology.devices
     .filter((device) => device.protocols.includes('DHCP'))
     .map((device) => device.name);
-  const [timelines, setTimelines] = useState<DraftBehaviorTimeline[]>(() =>
-    parseDraftBehaviorTimelines(draft.content),
+  const [sections, setSections] = useState<BehaviorSection[]>(() =>
+    keyedSections(parseDraftBehaviorTimelines(draft.content)),
   );
+  const timelines = useMemo(() => sections.map((section) => section.timeline), [sections]);
   const [busy, setBusy] = useState(false);
   // Why the daemon refused the last save; kept until the timelines are edited.
   const failure = useActionFailure([timelines]);
 
-  useEffect(() => setTimelines(parseDraftBehaviorTimelines(draft.content)), [draft.content]);
+  useEffect(
+    () => setSections(keyedSections(parseDraftBehaviorTimelines(draft.content))),
+    [draft.content],
+  );
 
   const deviceOptions = topology.devices.map((device) => ({
     value: device.name,
@@ -72,8 +77,10 @@ export function DraftBehaviorComposer({
     index: number,
     update: (current: DraftBehaviorTimeline) => DraftBehaviorTimeline,
   ) =>
-    setTimelines((current) =>
-      current.map((timeline, item) => (item === index ? update(timeline) : timeline)),
+    setSections((current) =>
+      current.map((section, item) =>
+        item === index ? { ...section, timeline: update(section.timeline) } : section,
+      ),
     );
 
   const updatePhase = (
@@ -86,30 +93,35 @@ export function DraftBehaviorComposer({
       phases: timeline.phases.map((phase, item) => (item === phaseIndex ? update(phase) : phase)),
     }));
 
-  const addPhase = (timelineIndex: number) =>
-    updateTimeline(timelineIndex, (timeline) => ({
-      ...timeline,
-      phases: [
-        ...timeline.phases,
-        {
-          name: t('newSimWizard.behaviors.defaultPhase'),
-          startOffsetMs: timeline.phases.reduce(
-            (end, phase) => Math.max(end, phase.startOffsetMs + phase.durationMs),
-            0,
-          ),
-          durationMs: 30_000,
-          reset: true,
-          traffic: [],
-          faults: [],
-          actions: [],
-          roams: [],
-        },
-      ],
-    }));
+  const addPhase = (timelineIndex: number) => {
+    const phaseId = crypto.randomUUID();
+    setSections((current) =>
+      current.map((section, item) =>
+        item === timelineIndex
+          ? withPhase(
+              section,
+              {
+                name: t('newSimWizard.behaviors.defaultPhase'),
+                startOffsetMs: section.timeline.phases.reduce(
+                  (end, phase) => Math.max(end, phase.startOffsetMs + phase.durationMs),
+                  0,
+                ),
+                durationMs: 30_000,
+                reset: true,
+                traffic: [],
+                faults: [],
+                actions: [],
+                roams: [],
+              },
+              phaseId,
+            )
+          : section,
+      ),
+    );
+  };
 
-  const addTimeline = () =>
-    setTimelines((current) => [
-      ...current,
+  const addTimeline = () => {
+    const added = keyedSections([
       {
         name: t('newSimWizard.behaviors.defaultTimeline'),
         startOffsetMs: 0,
@@ -130,6 +142,8 @@ export function DraftBehaviorComposer({
         ],
       },
     ]);
+    setSections((current) => [...current, ...added]);
+  };
 
   const valid =
     validBehaviorTimelines(timelines) &&
@@ -192,9 +206,9 @@ export function DraftBehaviorComposer({
         </div>
       )}
 
-      {timelines.map((timeline, timelineIndex) => (
+      {sections.map(({ id, phaseIds, timeline }, timelineIndex) => (
         <section
-          key={`${timelineIndex}-${timeline.name}`}
+          key={id}
           className="stack rounded-lg border border-surface-border bg-bg-base/40 p-4"
         >
           <div className="grid gap-default md:grid-cols-[2fr_1fr_1fr_auto] md:items-end">
@@ -250,7 +264,7 @@ export function DraftBehaviorComposer({
               variant="destructive"
               aria-label={t('newSimWizard.behaviors.removeTimeline')}
               onClick={() =>
-                setTimelines((current) => current.filter((_, item) => item !== timelineIndex))
+                setSections((current) => current.filter((_, item) => item !== timelineIndex))
               }
             >
               <Trash2 className={iconSizes.md} />
@@ -259,7 +273,7 @@ export function DraftBehaviorComposer({
 
           {timeline.phases.map((phase, phaseIndex) => (
             <div
-              key={`${phaseIndex}-${phase.name}`}
+              key={phaseIds[phaseIndex]}
               className="stack border-l-2 border-brand-primary/40 pl-4"
             >
               <div className="grid gap-default md:grid-cols-4">
@@ -329,10 +343,11 @@ export function DraftBehaviorComposer({
                     variant="destructive"
                     aria-label={t('newSimWizard.behaviors.removePhase')}
                     onClick={() =>
-                      updateTimeline(timelineIndex, (current) => ({
-                        ...current,
-                        phases: current.phases.filter((_, item) => item !== phaseIndex),
-                      }))
+                      setSections((current) =>
+                        current.map((section, item) =>
+                          item === timelineIndex ? withoutPhase(section, phaseIndex) : section,
+                        ),
+                      )
                     }
                   >
                     <Trash2 className={iconSizes.md} />

@@ -79,6 +79,48 @@ describe('DraftBehaviorComposer', () => {
     expect(onBusyChange.mock.calls).toEqual([[true], [false]]);
     expect(onDraftUpdate).toHaveBeenCalledWith(updated);
   });
+
+  // #3320: sections were keyed on their own names, so the first keystroke
+  // remounted the section and the rest of the name went nowhere.
+  it('keeps focus while timeline and phase names are typed, and saves no ids', async () => {
+    const user = userEvent.setup();
+    replaceScenarioDraftBehaviors.mockResolvedValue(draft);
+    renderWithToasts(
+      <DraftBehaviorComposer draft={draft} onDraftUpdate={vi.fn()} onBusyChange={vi.fn()} />,
+    );
+    await user.click(screen.getByRole('button', { name: 'Add timeline' }));
+    await user.click(screen.getByRole('button', { name: 'Add phase' }));
+    const timelineName = screen.getByLabelText('Timeline name');
+    await user.clear(timelineName);
+    await user.type(timelineName, 'Night shift');
+    expect(timelineName).toHaveFocus();
+    const [firstPhase, secondPhase] = screen.getAllByLabelText('Phase name');
+    if (!firstPhase || !secondPhase) throw new Error('expected two phases');
+    await user.clear(secondPhase);
+    await user.type(secondPhase, 'Backup window');
+    expect(secondPhase).toHaveFocus();
+
+    // Removing the first phase must leave the second phase's field (and its
+    // typed name) in place rather than shifting another phase's state into it.
+    const [removeFirstPhase] = screen.getAllByRole('button', { name: 'Remove phase' });
+    if (!removeFirstPhase) throw new Error('expected a remove button');
+    await user.click(removeFirstPhase);
+    expect(screen.getAllByLabelText('Phase name')).toEqual([secondPhase]);
+    // The added phase is empty; give it something to do so it can be saved.
+    await user.click(screen.getByRole('button', { name: 'Add traffic' }));
+
+    await user.click(screen.getByTestId('save-behaviors'));
+    await waitFor(() => expect(replaceScenarioDraftBehaviors).toHaveBeenCalledTimes(1));
+    const [, , timelines] = replaceScenarioDraftBehaviors.mock.calls[0] ?? [];
+    expect(timelines).toEqual([
+      expect.objectContaining({
+        name: 'Night shift',
+        phases: [expect.objectContaining({ name: 'Backup window' })],
+      }),
+    ]);
+    expect(timelines[0]).not.toHaveProperty('id');
+    expect(timelines[0]).not.toHaveProperty('phaseIds');
+  });
 });
 
 /**
