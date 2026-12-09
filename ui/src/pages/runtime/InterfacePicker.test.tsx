@@ -19,31 +19,72 @@ const interfaces: NetworkInterface[] = [
 
 describe('InterfacePicker', () => {
   it('labels each interface with its approval and state', () => {
-    render(<InterfacePicker interfaces={interfaces} loading={false} value="" onChange={vi.fn()} />);
+    render(
+      <InterfacePicker
+        interfaces={interfaces}
+        loading={false}
+        value=""
+        onChange={vi.fn()}
+        canApprove
+      />,
+    );
 
     expect(screen.getByTestId('interface-feth0')).toHaveTextContent('feth0 — approved (direct)');
     expect(screen.getByTestId('interface-en16')).toHaveTextContent(
       'en16 — approved (access:200), not found on this host',
     );
-    expect(screen.getByTestId('interface-en0')).toHaveTextContent('en0 — not approved');
+    expect(screen.getByTestId('interface-en0')).toHaveTextContent(
+      'en0 — not approved yet, asks at start',
+    );
     expect(screen.getByTestId('interface-en1')).toHaveTextContent('en1 — no link');
   });
 
   it.each([
-    ['en0', 'sudo niac attachment-policy add en0=direct'],
+    ['en0', 'An administrator is asked to allow it when starting'],
     ['en16', 'does not exist on this host'],
     ['en1', 'Bring it up and connect it'],
   ])('tells the operator what to do about %s', (name, want) => {
     render(
-      <InterfacePicker interfaces={interfaces} loading={false} value={name} onChange={vi.fn()} />,
+      <InterfacePicker
+        interfaces={interfaces}
+        loading={false}
+        value={name}
+        onChange={vi.fn()}
+        canApprove
+      />,
     );
 
     expect(screen.getByTestId('runtime-interface-hint')).toHaveTextContent(want);
   });
 
+  it('tells an operator an unapproved interface needs an administrator', () => {
+    render(
+      <InterfacePicker
+        interfaces={interfaces}
+        loading={false}
+        value="en0"
+        onChange={vi.fn()}
+        canApprove={false}
+      />,
+    );
+
+    expect(screen.getByTestId('interface-en0')).toHaveTextContent(
+      'en0 — needs administrator approval',
+    );
+    expect(screen.getByTestId('runtime-interface-hint')).toHaveTextContent(
+      'only an administrator can allow niac to send simulated traffic on it',
+    );
+  });
+
   it('has nothing to add for an approved interface that is up', () => {
     render(
-      <InterfacePicker interfaces={interfaces} loading={false} value="feth0" onChange={vi.fn()} />,
+      <InterfacePicker
+        interfaces={interfaces}
+        loading={false}
+        value="feth0"
+        onChange={vi.fn()}
+        canApprove
+      />,
     );
 
     expect(screen.queryByTestId('runtime-interface-hint')).toBeNull();

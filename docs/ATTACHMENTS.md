@@ -11,9 +11,10 @@ and walks through running several testers on one pack.
 Every session has two cables, and only one of them moves.
 
 **The real cable** runs from the NIAC host's NIC to a real switch port, or
-straight into a tester. The operator approves how it is used with
-`niac attachment-policy` or `niac daemon --attachment-policy` (`direct`,
-`access:VLAN` or `trunk:VLANS`),
+straight into a tester. An administrator approves how it is used when first
+starting on it (the Simulation page or `niac simulation start
+--approve-interface`), or the operator does with `niac attachment-policy` or
+`niac daemon --attachment-policy` (`direct`, `access:VLAN` or `trunk:VLANS`),
 and a session's binding picks one approved policy at start. It is fixed for the
 life of the session. A scenario cannot choose a host interface or a wire VLAN.
 
@@ -122,16 +123,45 @@ moved client was the first one placed.
 
 ## Approving an interface
 
-A policy is the operator's decision about which NIC a client may drive, so it
-has two sources, both outside the API: a root-owned policy file and
-`--attachment-policy` flags. There is no settings route that writes either, so
-an API client cannot grant itself an interface. Every scenario needs an approved
-binding, a flat one included, and loopback is no exception. A start on an
-interface with no matching policy fails preflight and start with
-`attachment_policy_denied`, and the message names the interface and the
-command that approves it, for example `niac attachment-policy add en16=direct`.
-A saved session whose interface is no longer approved fails recovery with the
-same reason.
+A policy is the operator's decision about which NIC a client may drive. It has
+three sources: a root-owned policy file, `--attachment-policy` flags, and an
+administrator approving an interface when starting on it. Every scenario needs
+an approved binding, a flat one included, and loopback is no exception. A start
+on an interface with no matching policy fails preflight and start with
+`attachment_policy_denied`, and the message names the interface and the ways to
+approve it. A saved session whose interface is no longer approved fails recovery
+with the same reason.
+
+### From the Simulation page or `niac simulation start`
+
+The Simulation page lists every interface on the host. Starting a scenario on
+one no policy names yet asks an administrator once: "Allow niac to send
+simulated traffic on en10? This puts simulated devices on that network." The
+mode defaults to `direct`; pick `access` or `trunk` and their VLANs in the same
+dialog when the scenario needs a tagged or access port. The daemon writes the
+approval to its policy file, applies it at once (no restart), and logs
+`event=attachment.approved` with the user, interface and mode. The next start
+on that interface just runs.
+
+The CLI does the same: `niac simulation start -i en10 ...` asks on a terminal,
+and `--approve-interface` approves without asking, in the start's
+`--attachment-mode` (direct when none is named). Without a terminal or the flag
+the start is refused with `interface_not_approved` and that hint.
+
+Only an administrator (a signed-in session or an admin-scoped token) can
+approve. The route is `POST /api/v1/attachment-policies`, behind admin scope and
+CSRF. Operator and viewer tokens see the interface marked "needs administrator
+approval" and the CLI tells them to ask one. The interface must be one the host
+really has; the name is checked against the host's interface list.
+
+The daemon records an approval only in a file it would trust on its next start,
+so it must run as root (SYSTEM on Windows). The macOS package and the Windows
+service do. The Linux package runs the daemon as the unprivileged `niac`
+account, and a foreground daemon run as a user is the same: there the approval
+is refused with `permission_denied` and the `sudo niac attachment-policy add`
+command below.
+
+### With `niac attachment-policy`
 
 Approve an interface with the CLI, then restart the daemon:
 
@@ -190,7 +220,7 @@ the VLAN exactly. One interface may hold a trunk policy plus an access policy
 (the native VLAN), never `direct` together with anything else. Flags still work
 where the file is awkward, for instance a foreground run:
 `niac daemon --attachment-policy eth0=direct`. `GET /api/v1/attachment-policies`
-lists what the running daemon approved from both sources.
+lists what the running daemon approved from every source.
 
 ## Deployment shapes
 

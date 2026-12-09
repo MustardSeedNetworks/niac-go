@@ -1,6 +1,7 @@
 // This isolated component fixture represents an authenticated operator.
 vi.mock('../contexts/ScopeContext', () => ({
   useActionPermission: () => ({ disabled: false }),
+  useScope: () => ({ isAdmin: true }),
 }));
 
 /**

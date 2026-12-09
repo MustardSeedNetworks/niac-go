@@ -16,8 +16,9 @@ func (d *Daemon) withDefaultBinding(req api.SimulationRequest) api.SimulationReq
 		return req
 	}
 	var only *fabric.PhysicalAttachmentPolicy
-	for i := range d.cfg.AttachmentPolicies {
-		policy := &d.cfg.AttachmentPolicies[i]
+	policies := d.AttachmentPolicies()
+	for i := range policies {
+		policy := &policies[i]
 		if policy.Interface != req.Interface {
 			continue
 		}

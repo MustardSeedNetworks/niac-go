@@ -136,12 +136,10 @@ func (c *scenarioCompiler) validateBindingMode() {
 	}
 }
 
-// policyDeniedMessage names the interface and the exact policy that would
-// approve the binding. The daemon takes its policy only from the operator, via
-// the root-owned policy file or its flags, so the remedy is the command that
-// edits the file; docs/ATTACHMENTS.md covers the rest.
 // policyDenied names the interface and binding the operator has not approved
-// and the exact command that approves it.
+// and the ways to approve it: an administrator confirming it at start (the
+// Simulation page, or the CLI's --approve-interface), or the root-owned policy
+// file plus a daemon restart. docs/ATTACHMENTS.md covers the rest.
 func policyDenied(binding Binding) Diagnostic {
 	denied := Diagnostic{
 		Code: CodeAttachmentPolicyDenied, Field: "interface",
@@ -161,8 +159,10 @@ func policyDenied(binding Binding) Diagnostic {
 	}
 	denied.Message = fmt.Sprintf("interface %q is not approved for a %s binding by the attachment policy",
 		binding.Interface, binding.Mode)
-	denied.Hint = fmt.Sprintf("Approve it with `%s niac attachment-policy add %s=%s`, then restart the daemon "+
-		"so it reads the policy file (docs/ATTACHMENTS.md, \"Approving an interface\").",
+	denied.Hint = fmt.Sprintf("Only an administrator can approve it: start on it from the Simulation page "+
+		"and confirm, or run `niac simulation start --approve-interface` with an admin token. "+
+		"`%s niac attachment-policy add %s=%s` plus a daemon restart also approves it "+
+		"(docs/ATTACHMENTS.md, \"Approving an interface\").",
 		privilegePrefix(), binding.Interface, value)
 	return denied
 }

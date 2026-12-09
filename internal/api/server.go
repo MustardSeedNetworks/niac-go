@@ -429,6 +429,9 @@ type DaemonController interface {
 	// attachments one prepared configuration declares. Together they are what
 	// a client needs to offer a real binding instead of a guessed one.
 	AttachmentPolicies() []fabric.PhysicalAttachmentPolicy
+	// ApproveAttachment records an administrator's approval of one binding
+	// and applies it; its refusals are apierr values naming the next step.
+	ApproveAttachment(policy fabric.PhysicalAttachmentPolicy) error
 	SimulationAttachments(req SimulationRequest) (SimulationAttachments, error)
 	StartSimulation(req SimulationRequest) error
 	// PinAttachmentClient fixes one client MAC to one pool port of a running

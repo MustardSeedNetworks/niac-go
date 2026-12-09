@@ -179,14 +179,16 @@
     "interfaceHint": {
       "down": "{{name}} está inactiva o sin enlace, así que nada llegaría a los dispositivos simulados. Actívela y conéctela antes de iniciar.",
       "missing": "{{name}} está aprobada pero no existe en este equipo. Conéctela o créela y vuelva a cargar esta página.",
-      "notApproved": "Ninguna política de conexión aprueba {{name}}, así que ningún escenario se inicia en ella. Apruébela con `sudo niac attachment-policy add {{name}}=direct` y reinicie el daemon."
+      "notApproved": "Ninguna política de conexión aprueba {{name}} todavía. Al iniciar un escenario en ella se pide a un administrador que la permita.",
+      "needsAdminApproval": "{{name}} necesita la aprobación de un administrador: solo un administrador puede permitir que niac envíe tráfico simulado por ella."
     },
     "interfaceStatus": {
       "approved": "aprobada ({{approved}})",
       "down": "inactiva",
       "missing": "aprobada ({{approved}}), no existe en este equipo",
       "noLink": "sin enlace",
-      "notApproved": "no aprobada"
+      "notApproved": "aún no aprobada, se pide al iniciar",
+      "needsAdminApproval": "necesita aprobación de un administrador"
     },
     "label": "Simulación",
     "recentRunsFailed": "No se pudo leer el historial de ejecuciones: {{error}}",
@@ -328,7 +330,17 @@
       }
     },
     "errorNoInterfaceHint": "Elija la interfaz de red en la que debe responder la simulación y revise la conexión de nuevo.",
-    "errorNoConfigHint": "Elija una red guardada o cargue un archivo de configuración y revise la conexión de nuevo."
+    "errorNoConfigHint": "Elija una red guardada o cargue un archivo de configuración y revise la conexión de nuevo.",
+    "approveInterface": {
+      "title": "¿Permitir tráfico simulado?",
+      "question": "¿Permitir que niac envíe tráfico simulado por {{interface}}? Esto pone dispositivos simulados en esa red.",
+      "confirm": "Permitir e iniciar",
+      "modeLabel": "Modo de conexión",
+      "accessVlanLabel": "VLAN de acceso",
+      "trunkVlansLabel": "VLAN troncales (separadas por comas)",
+      "accessVlanInvalid": "Introduzca una VLAN entre 1 y 4094.",
+      "trunkVlansInvalid": "Introduzca VLAN entre 1 y 4094, separadas por comas."
+    }
   },
   "newSimWizard": {
     "status": {
@@ -569,7 +581,7 @@
       "sessionIdLabel": "ID del escenario",
       "vlanLabel": "VLAN física (1–4094)",
       "approvedVlanLabel": "VLAN física (aprobada por el operador)",
-      "noPolicyNotice": "Ninguna política de conexión aprobada por el operador menciona {{interface}}. Ningún escenario puede iniciarse en ella hasta que un operador apruebe esta interfaz con niac attachment-policy y reinicie el daemon.",
+      "noPolicyNotice": "Ninguna política de conexión aprueba {{interface}} todavía. Al iniciar se le pide, una sola vez, que permita a niac enviar tráfico simulado por ella; el daemon recuerda la aprobación.",
       "resolvingBinding": "Leyendo las opciones de conexión aprobadas…",
       "safe_one": "La topología y la conexión pasaron la comprobación para {{count}} red virtual. Verifique el aislamiento del host antes de conectar el probador.",
       "safe_other": "La topología y la conexión pasaron la comprobación para {{count}} redes virtuales. Verifique el aislamiento del host antes de conectar el probador.",
@@ -577,7 +589,8 @@
       "untagged": "sin etiqueta",
       "unsafeTitle": "Conexión física insegura — el inicio de la simulación está bloqueado",
       "checkLabel": "Ejecutar comprobación",
-      "startLabel": "Iniciar simulación"
+      "startLabel": "Iniciar simulación",
+      "needsAdminApproval": "{{interface}} necesita la aprobación de un administrador: solo un administrador puede permitir que niac envíe tráfico simulado por ella. Pida a uno que inicie una vez un escenario en ella y luego inicie el suyo."
     },
     "protocols": {
       "title": "Protocolos",

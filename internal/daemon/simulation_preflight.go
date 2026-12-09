@@ -45,10 +45,12 @@ func (d *Daemon) PreflightSimulation(req api.SimulationRequest) (_ fabric.Report
 	return report, nil
 }
 
-// AttachmentPolicies returns the operator-approved physical bindings this
-// daemon was started with. They are fixed for the daemon's life; the clone
-// keeps a caller from editing what the daemon will approve.
+// AttachmentPolicies returns the approved physical bindings: those the daemon
+// started with and those an administrator approved since. The clone keeps a
+// caller from editing what the daemon will approve.
 func (d *Daemon) AttachmentPolicies() []fabric.PhysicalAttachmentPolicy {
+	d.policyMu.RLock()
+	defer d.policyMu.RUnlock()
 	return slices.Clone(d.cfg.AttachmentPolicies)
 }
 

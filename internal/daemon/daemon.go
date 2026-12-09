@@ -19,6 +19,7 @@ import (
 	"github.com/MustardSeedNetworks/niac-go/internal/api"
 	"github.com/MustardSeedNetworks/niac-go/internal/api/builtins"
 	"github.com/MustardSeedNetworks/niac-go/internal/api/tokenstore"
+	"github.com/MustardSeedNetworks/niac-go/internal/attachpolicy"
 	"github.com/MustardSeedNetworks/niac-go/internal/capacity"
 	"github.com/MustardSeedNetworks/niac-go/internal/capture"
 	"github.com/MustardSeedNetworks/niac-go/internal/config"
@@ -96,8 +97,15 @@ type Config struct {
 	// the per-IP rate limiter counts against (#2174). Empty leaves loopback
 	// as the only trusted hop.
 	TrustedProxies frl.TrustedProxies
-	// AttachmentPolicies are operator-owned permissions for routed physical bindings.
+	// AttachmentPolicies are operator-owned permissions for routed physical
+	// bindings. An administrator's approval adds to them at run time, so the
+	// daemon reads them only through Daemon.AttachmentPolicies.
 	AttachmentPolicies []fabric.PhysicalAttachmentPolicy
+	// AttachmentPolicyFile is the policy file an approval is written to, the
+	// same one AttachmentPolicies was read from, and AttachmentPolicyTrust
+	// says whose files it accepts. An empty path records no approval.
+	AttachmentPolicyFile  string
+	AttachmentPolicyTrust attachpolicy.Trust
 	// DebugLevel is the verbosity every simulation starts at, 0 (quiet) to 3
 	// (trace). A long-lived daemon can change it afterwards through
 	// PUT /api/v1/debug/level; a `--once` run has no listener, so the flag is
@@ -114,6 +122,14 @@ type Daemon struct {
 
 	// packInstallMu serialises library-content installs; see InstallPack.
 	packInstallMu sync.Mutex
+
+	// policyMu guards cfg.AttachmentPolicies, which an administrator's
+	// approval extends at run time. It also serialises approvals, so two
+	// cannot interleave their file edits.
+	policyMu sync.RWMutex
+	// listInterfaces lists the host's capture interfaces; an approval
+	// names one of them or nothing.
+	listInterfaces func() ([]string, error)
 
 	// maxDevices is the device budget for every session together, derived from
 	// the memory this process may use (internal/capacity) when it is built.
@@ -187,6 +203,7 @@ type simulationStarter func(
 func NewDaemon(cfg Config) (*Daemon, error) {
 	daemon := &Daemon{
 		cfg:                    cfg,
+		listInterfaces:         hostInterfaceNames,
 		maxDevices:             capacity.MaxDevices(),
 		sessions:               newSessionRegistry(),
 		trunks:                 make(map[string]*managedTrunkCapture),
@@ -464,7 +481,7 @@ func (d *Daemon) bindingFromRequest(req api.SimulationRequest) fabric.Binding {
 		Mode:       req.AttachmentMode,
 		AccessVLAN: req.AccessVLAN,
 	}
-	for _, policy := range d.cfg.AttachmentPolicies {
+	for _, policy := range d.AttachmentPolicies() {
 		if policy.Approves(binding) {
 			binding.PolicyApproved = true
 			break

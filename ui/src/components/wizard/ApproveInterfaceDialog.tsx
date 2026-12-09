@@ -1,0 +1,121 @@
+import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import type { AttachmentMode, AttachmentPolicy } from '../../api/fabric-types';
+import type { ActionErrorValue } from '../../shared/ActionError';
+import { ConfirmDialog } from '../../shared/ConfirmDialog';
+import { ActionFailure } from '../../ui/ActionFailure';
+import { useDialogLabels } from '../../ui/dialogLabels';
+
+interface ApproveInterfaceDialogProps {
+  open: boolean;
+  interfaceName: string;
+  approving: boolean;
+  /** Why the last approval was refused; shown inside the dialog. */
+  error: ActionErrorValue | null;
+  onApprove: (policy: AttachmentPolicy) => void;
+  onCancel: () => void;
+}
+
+const inputClass =
+  'rounded border border-surface-border bg-bg-elevated px-3 py-row text-sm text-text-primary';
+
+/** VLANs as the operator types them: "200" or "200,201"; null when any is invalid. */
+function parseVlans(text: string): number[] | null {
+  const vlans = text
+    .split(',')
+    .map((item) => item.trim())
+    .filter((item) => item !== '')
+    .map(Number);
+  if (vlans.length === 0) return null;
+  if (vlans.some((vlan) => !Number.isInteger(vlan) || vlan < 1 || vlan > 4094)) return null;
+  return [...new Set(vlans)].sort((a, b) => a - b);
+}
+
+/**
+ * The administrator's one-time approval of an interface no attachment policy
+ * names yet. Direct is the default; a scenario that needs a tagged or access
+ * port picks the mode and its VLANs here. The daemon records the approval in
+ * its policy file, so it is asked once per interface, not once per start.
+ */
+export function ApproveInterfaceDialog({
+  open,
+  interfaceName,
+  approving,
+  error,
+  onApprove,
+  onCancel,
+}: ApproveInterfaceDialogProps) {
+  const { t } = useTranslation('pages');
+  const dialogLabels = useDialogLabels();
+  const [mode, setMode] = useState<AttachmentMode>('direct');
+  const [vlanText, setVlanText] = useState('200');
+  const vlans = mode === 'direct' ? [] : parseVlans(vlanText);
+  const vlanInvalid = vlans === null || (mode === 'access' && vlans.length !== 1);
+
+  const confirm = () => {
+    if (mode === 'direct') {
+      onApprove({ interface: interfaceName, mode });
+      return;
+    }
+    if (vlanInvalid || vlans === null) return;
+    onApprove(
+      mode === 'access'
+        ? { interface: interfaceName, mode, accessVlan: vlans[0] }
+        : { interface: interfaceName, mode, allowedVlans: vlans },
+    );
+  };
+
+  return (
+    <ConfirmDialog
+      {...dialogLabels}
+      open={open}
+      variant="primary"
+      confirming={approving}
+      confirmTestId="approve-interface-confirm"
+      title={t('runtime.approveInterface.title')}
+      confirmLabel={t('runtime.approveInterface.confirm')}
+      onConfirm={confirm}
+      onCancel={onCancel}
+      message={
+        <div className="stack" data-testid="approve-interface-dialog">
+          <p>{t('runtime.approveInterface.question', { interface: interfaceName })}</p>
+          <label className="grid gap-compact text-xs text-text-muted">
+            {t('runtime.approveInterface.modeLabel')}
+            <select
+              data-testid="approve-interface-mode"
+              value={mode}
+              onChange={(event) => setMode(event.target.value as AttachmentMode)}
+              className={inputClass}
+            >
+              <option value="direct">{t('newSimWizard.preflight.directMode')}</option>
+              <option value="access">{t('newSimWizard.preflight.accessMode')}</option>
+              <option value="trunk">{t('newSimWizard.preflight.trunkMode')}</option>
+            </select>
+          </label>
+          {mode !== 'direct' && (
+            <label className="grid gap-compact text-xs text-text-muted">
+              {mode === 'access'
+                ? t('runtime.approveInterface.accessVlanLabel')
+                : t('runtime.approveInterface.trunkVlansLabel')}
+              <input
+                data-testid="approve-interface-vlans"
+                value={vlanText}
+                onChange={(event) => setVlanText(event.target.value)}
+                aria-invalid={vlanInvalid}
+                className={inputClass}
+              />
+              {vlanInvalid && (
+                <span className="text-status-error-strong">
+                  {mode === 'access'
+                    ? t('runtime.approveInterface.accessVlanInvalid')
+                    : t('runtime.approveInterface.trunkVlansInvalid')}
+                </span>
+              )}
+            </label>
+          )}
+          <ActionFailure error={error} data-testid="approve-interface-error" />
+        </div>
+      }
+    />
+  );
+}

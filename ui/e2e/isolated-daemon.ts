@@ -19,7 +19,9 @@ async function unusedPort(): Promise<number> {
 
 export async function withIsolatedDaemon(
   request: APIRequestContext,
-  check: (baseURL: string) => Promise<void>,
+  // restart stops the daemon and starts it again on the same data root,
+  // address and flags, as a service restart would.
+  check: (baseURL: string, restart: () => Promise<void>) => Promise<void>,
   attachmentPolicy = 'e2e-dry-run0=access:200',
   // Runs with the daemon's data root before it starts, to leave state behind
   // the way an earlier run would have (the recovery record lives in <root>/state).
@@ -27,6 +29,10 @@ export async function withIsolatedDaemon(
   // Off only for a test of the host checks a dry run skips. Such a daemon
   // really opens capture, so its starts must be refused before that happens.
   dryRunSimulation = true,
+  // On for a test of approvals the daemon records: it reads and writes a
+  // policy file of its own under the data root, which it can as this user,
+  // instead of the installed root-owned one.
+  ownPolicyFile = false,
 ) {
   const root = await mkdtemp(resolve(tmpdir(), 'niac-browser-isolated-'));
   try {
@@ -39,22 +45,24 @@ export async function withIsolatedDaemon(
       { mode: 0o600 },
     );
     const baseURL = `https://127.0.0.1:${await unusedPort()}`;
-    const daemon = spawn(
-      resolve('../niac'),
-      [
-        'daemon',
-        '--listen',
-        new URL(baseURL).host,
-        '--storage',
-        'disabled',
-        '--cert-dir',
-        resolve(root, 'certs'),
-        '--attachment-policy',
-        attachmentPolicy,
-        '--token-file',
-        tokenFile,
-      ],
-      {
+    const args = [
+      'daemon',
+      '--listen',
+      new URL(baseURL).host,
+      '--storage',
+      'disabled',
+      '--cert-dir',
+      resolve(root, 'certs'),
+      '--attachment-policy',
+      attachmentPolicy,
+      '--token-file',
+      tokenFile,
+      ...(ownPolicyFile
+        ? ['--attachment-policy-file', resolve(root, 'attachment-policy.conf')]
+        : []),
+    ];
+    const launch = async (): Promise<RunningDaemon> => {
+      const daemon = spawn(resolve('../niac'), args, {
         env: {
           ...process.env,
           NIAC_CONFIGS_DIR: resolve(root, 'configs'),
@@ -62,34 +70,52 @@ export async function withIsolatedDaemon(
           NIAC_E2E_DRY_RUN_SIMULATION: dryRunSimulation ? '1' : '',
         },
         stdio: 'ignore',
-      },
-    );
-    const closed = new Promise<void>((done) => daemon.once('close', () => done()));
-    let processError: Error | undefined;
-    daemon.on('error', (error: Error) => {
-      processError = error;
-    });
+      });
+      const running = {
+        daemon,
+        closed: new Promise<void>((done) => daemon.once('close', () => done())),
+      };
+      let processError: Error | undefined;
+      daemon.on('error', (error: Error) => {
+        processError = error;
+      });
+      try {
+        await once(daemon, 'spawn');
+        await expect
+          .poll(async () => {
+            if (processError) throw processError;
+            if (daemon.exitCode !== null)
+              throw new Error(`Isolated daemon exited: ${daemon.exitCode}`);
+            try {
+              return (await request.get(`${baseURL}/__version`)).ok();
+            } catch {
+              return false;
+            } // Listener startup is asynchronous.
+          })
+          .toBe(true);
+      } catch (error) {
+        await stopIsolatedDaemon(running.daemon, running.closed);
+        throw error;
+      }
+      return running;
+    };
+    let running = await launch();
     try {
-      await once(daemon, 'spawn');
-      await expect
-        .poll(async () => {
-          if (processError) throw processError;
-          if (daemon.exitCode !== null)
-            throw new Error(`Isolated daemon exited: ${daemon.exitCode}`);
-          try {
-            return (await request.get(`${baseURL}/__version`)).ok();
-          } catch {
-            return false;
-          } // Listener startup is asynchronous.
-        })
-        .toBe(true);
-      await check(baseURL);
+      await check(baseURL, async () => {
+        await stopIsolatedDaemon(running.daemon, running.closed);
+        running = await launch();
+      });
     } finally {
-      await stopIsolatedDaemon(daemon, closed);
+      await stopIsolatedDaemon(running.daemon, running.closed);
     }
   } finally {
     await rm(root, { recursive: true });
   }
+}
+
+interface RunningDaemon {
+  daemon: ChildProcess;
+  closed: Promise<void>;
 }
 
 async function stopIsolatedDaemon(daemon: ChildProcess, closed: Promise<void>) {

@@ -34,6 +34,7 @@ type preflightDaemon struct {
 	pinErr         error
 	forgetErr      error
 	forgotten      string
+	approveErr     error
 }
 
 func (d *preflightDaemon) PreflightSimulation(req SimulationRequest) (fabric.Report, error) {
@@ -43,6 +44,14 @@ func (d *preflightDaemon) PreflightSimulation(req SimulationRequest) (fabric.Rep
 
 func (d *preflightDaemon) AttachmentPolicies() []fabric.PhysicalAttachmentPolicy {
 	return d.policies
+}
+
+func (d *preflightDaemon) ApproveAttachment(policy fabric.PhysicalAttachmentPolicy) error {
+	if d.approveErr != nil {
+		return d.approveErr
+	}
+	d.policies = append(d.policies, policy)
+	return nil
 }
 
 func (d *preflightDaemon) SimulationAttachments(

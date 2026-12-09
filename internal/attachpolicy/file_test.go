@@ -277,3 +277,53 @@ func TestDefaultPathIsFixedPerOS(t *testing.T) {
 		}
 	}
 }
+
+func TestAdd(t *testing.T) {
+	tests := []struct {
+		name      string
+		existing  string
+		policy    string
+		wantAdded bool
+		wantFile  string
+		wantErr   string
+	}{
+		{name: "creates the file", policy: "en10=direct", wantAdded: true, wantFile: "en10=direct\n"},
+		{
+			name: "keeps comments and appends", existing: "# lab\neth0=access:200\n", policy: "eth1=direct",
+			wantAdded: true, wantFile: "# lab\neth0=access:200\neth1=direct\n",
+		},
+		{name: "a held policy changes nothing", existing: "en10=direct\n", policy: "en10=direct", wantFile: "en10=direct\n"},
+		{
+			name: "a contradiction is refused whole", existing: "en10=access:200\n", policy: "en10=direct",
+			wantFile: "en10=access:200\n", wantErr: "cannot combine direct",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), attachpolicy.FileName)
+			if tt.existing != "" {
+				if err := os.WriteFile(path, []byte(tt.existing), 0o644); err != nil {
+					t.Fatal(err)
+				}
+			}
+			policy, err := attachpolicy.Parse(tt.policy)
+			if err != nil {
+				t.Fatal(err)
+			}
+			added, err := attachpolicy.Add(path, trustSelf(), policy)
+			if tt.wantErr != "" {
+				if err == nil || !strings.Contains(err.Error(), tt.wantErr) {
+					t.Fatalf("Add() = %v, want containing %q", err, tt.wantErr)
+				}
+			} else if err != nil {
+				t.Fatalf("Add() = %v", err)
+			}
+			if added != tt.wantAdded {
+				t.Errorf("added = %v, want %v", added, tt.wantAdded)
+			}
+			if data, _ := os.ReadFile(path); string(data) != tt.wantFile {
+				t.Errorf("file = %q, want %q", data, tt.wantFile)
+			}
+		})
+	}
+}

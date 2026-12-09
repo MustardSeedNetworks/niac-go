@@ -173,19 +173,23 @@ niac attachment-policy
 Manage the root-owned policy file listing the physical attachments the daemon
 approves: which host interface a simulation may bind, in which mode, on which
 VLANs. A scenario that routes through a host interface fails preflight with
-attachment_policy_denied until its interface is approved here or with a
---attachment-policy flag.
+attachment_policy_denied until its interface is approved: here, with a
+--attachment-policy flag, or by an administrator when starting on it (the
+Simulation page, or 'niac simulation start --approve-interface'), which the
+daemon records in this same file.
 
 The file is attachment-policy.conf in the daemon's configuration directory:
 /usr/local/niac on macOS, /etc/niac on Linux, %ProgramData%\NiAC on Windows.
 It holds one policy per line in the --attachment-policy syntax
 (INTERFACE=direct, INTERFACE=access:VLAN, or INTERFACE=trunk:VLAN,...); blank lines and lines starting with # are ignored.
-The daemon reads it at start, so a change needs a daemon restart, and any
-running simulation stops with it. It merges with --attachment-policy flags:
+The daemon reads it at start, so a change made here needs a daemon restart,
+and any running simulation stops with it; an approval made through the daemon
+applies at once. It merges with --attachment-policy flags:
 the same policy in both counts once, a contradiction stops the daemon. A file
 anyone but root (SYSTEM or Administrators on Windows) could have written is
-ignored. There is no API to change it: an API client must not approve its own
-NIC.
+ignored. Only an administrator can approve through the daemon, and only a
+daemon running as root (SYSTEM on Windows) can record it; the Linux service
+account cannot, so there it is done here.
 ```
 
 Examples:
@@ -727,9 +731,11 @@ Physical attachments a simulation may bind come from --attachment-policy flags
 and from the root-owned policy file 'niac attachment-policy' manages; the
 daemon merges both at start and refuses to start if they contradict. Every
 scenario, flat or routed, starts only on an approved interface, loopback
-included, and a --once run is no exception. A policy
-file that anyone but root could have written is ignored with an error in the
-log.
+included, and a --once run is no exception. An administrator can also
+approve an interface when starting on it (the Simulation page, or 'niac
+simulation start --approve-interface'); a daemon running as root records that
+in the policy file and applies it at once. A policy file that anyone but root
+could have written is ignored with an error in the log.
 ```
 
 Flags:
@@ -1892,18 +1898,26 @@ niac simulation start [flags]
 
 ```text
 Start a managed scenario through the daemon's simulation registry.
+
+An interface the daemon's attachment policy does not approve yet must be
+approved by an administrator first. On a terminal you are asked once; a script
+passes --approve-interface. Either way the approval is in the start's mode
+(direct unless --attachment-mode names another), the daemon records it in its
+policy file, and it holds across restarts. Only an admin-scoped token can
+approve an interface.
 ```
 
 Flags:
 
 ```text
-      --access-vlan uint16       The VLAN for access or trunk mode
-      --attachment string        Attachment name from the scenario
-      --attachment-mode string   Physical binding mode: direct, access, or trunk (default: the interface's only approved policy)
-      --config string            Managed scenario configuration path
-  -i, --interface string         Physical network interface
-      --scenario string          Built-in scenario name
-      --session string           Scenario session ID
+      --access-vlan uint16               The VLAN for access or trunk mode
+      --approve-interface[=true|false]   Approve the interface for simulated traffic if the daemon does not yet (needs an admin-scoped token)
+      --attachment string                Attachment name from the scenario
+      --attachment-mode string           Physical binding mode: direct, access, or trunk (default: the interface's only approved policy)
+      --config string                    Managed scenario configuration path
+  -i, --interface string                 Physical network interface
+      --scenario string                  Built-in scenario name
+      --session string                   Scenario session ID
 ```
 
 Examples:
@@ -1911,6 +1925,7 @@ Examples:
 ```bash
 niac simulation start -i eth0 --config clinic.yaml --session clinic
 niac simulation start -i eth0 --config clinic.yaml --attachment-mode access --access-vlan 200
+niac simulation start -i en10 --scenario clinic --approve-interface
 ```
 
 ### `niac simulation stop`

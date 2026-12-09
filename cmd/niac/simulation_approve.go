@@ -1,0 +1,108 @@
+package main
+
+import (
+	"bufio"
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"slices"
+	"strings"
+
+	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
+	"github.com/mattn/go-isatty"
+
+	"github.com/MustardSeedNetworks/niac-go/internal/attachpolicy"
+	"github.com/MustardSeedNetworks/niac-go/internal/cliclient"
+	"github.com/MustardSeedNetworks/niac-go/internal/fabric"
+)
+
+// attachmentApprover is what approving an interface before a start reaches
+// for, so tests can stand in for the daemon and the terminal.
+type attachmentApprover interface {
+	AttachmentPolicies(ctx context.Context) ([]cliclient.AttachmentPolicy, error)
+	ApproveAttachment(ctx context.Context, policy cliclient.AttachmentPolicy) error
+}
+
+// approvalPrompt asks the operator one yes/no question; ok is false when there
+// is no one to ask (no terminal).
+type approvalPrompt func(question string) (yes, ok bool)
+
+// approveInterfaceForStart makes sure the daemon approves the start's
+// interface. An interface with any approval already is left to the daemon's
+// own checks. Otherwise an administrator approves it here, with
+// --approve-interface or by answering the prompt, in the start's own mode
+// (direct when none is named). Without either the start is refused before it
+// is sent, with the way to approve it.
+func approveInterfaceForStart(
+	ctx context.Context, daemon attachmentApprover, options *simulationCLIOptions, ask approvalPrompt,
+) error {
+	policies, err := daemon.AttachmentPolicies(ctx)
+	if err != nil {
+		return err
+	}
+	if slices.ContainsFunc(policies, func(p cliclient.AttachmentPolicy) bool { return p.Interface == options.iface }) {
+		return nil
+	}
+	policy := requestedPolicy(options)
+	entry := attachpolicy.Format(fabric.PhysicalAttachmentPolicy{
+		Interface: policy.Interface, Mode: fabric.AttachmentMode(policy.Mode),
+		AccessVLAN: policy.AccessVLAN, AllowedVLANs: policy.AllowedVLANs,
+	})
+	if !options.approveInterface {
+		yes, asked := ask(fmt.Sprintf("Allow niac to send simulated traffic on %s? "+
+			"This puts simulated devices on that network. Approve %s? [y/N] ", options.iface, entry))
+		if !asked {
+			return apierr.New(apierr.InterfaceNotApproved,
+				fmt.Sprintf("Interface %s is not approved for simulated traffic.", options.iface),
+				"Rerun with --approve-interface (needs an admin-scoped token), or ask an administrator "+
+					"to approve it from the Simulation page.").WithField("interface")
+		}
+		if !yes {
+			return fmt.Errorf("%s was not approved, so nothing was started", options.iface)
+		}
+	}
+	if err = daemon.ApproveAttachment(ctx, policy); err != nil {
+		if errors.Is(err, cliclient.ErrForbidden) {
+			return apierr.Wrap(err, apierr.PermissionDenied,
+				fmt.Sprintf("Only an administrator can approve %s for simulated traffic.", options.iface),
+				"Ask an administrator to approve it from the Simulation page, or run this command "+
+					"with an admin-scoped token.")
+		}
+		return err
+	}
+	_, _ = fmt.Fprintf(os.Stderr, "Approved %s.\n", entry)
+	options.mode = policy.Mode
+	return nil
+}
+
+// requestedPolicy is the approval a start's flags ask for: their mode and VLAN,
+// or direct when they name no mode.
+func requestedPolicy(options *simulationCLIOptions) cliclient.AttachmentPolicy {
+	policy := cliclient.AttachmentPolicy{Interface: options.iface, Mode: options.mode}
+	switch fabric.AttachmentMode(options.mode) {
+	case fabric.ModeAccess:
+		policy.AccessVLAN = options.accessVLAN
+	case fabric.ModeTrunk:
+		policy.AllowedVLANs = []uint16{options.accessVLAN}
+	case fabric.ModeDirect:
+	default:
+		policy.Mode = string(fabric.ModeDirect)
+	}
+	return policy
+}
+
+// terminalPrompt asks on the terminal, and only when stdin is one: a script
+// is never left waiting on a question it cannot answer.
+func terminalPrompt(in *os.File, out io.Writer) approvalPrompt {
+	return func(question string) (bool, bool) {
+		if !isatty.IsTerminal(in.Fd()) && !isatty.IsCygwinTerminal(in.Fd()) {
+			return false, false
+		}
+		_, _ = fmt.Fprint(out, question)
+		answer, _ := bufio.NewReader(in).ReadString('\n')
+		answer = strings.ToLower(strings.TrimSpace(answer))
+		return answer == "y" || answer == "yes", true
+	}
+}

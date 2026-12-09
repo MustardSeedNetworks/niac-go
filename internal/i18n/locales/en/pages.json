@@ -787,7 +787,7 @@
       "directMode": "Direct cable (untagged)",
       "help": "Startup requires an administrator-approved attachment policy for the selected interface, mode, and physical VLAN.",
       "modeLabel": "Physical connection",
-      "noPolicyNotice": "No operator-approved attachment policy names {{interface}}. No scenario can start on it until an operator approves this interface with niac attachment-policy and restarts the daemon.",
+      "noPolicyNotice": "No attachment policy approves {{interface}} yet. Start asks you to allow niac to send simulated traffic on it, once; the daemon remembers the approval.",
       "physicalVlanSummary": "Physical VLAN: {{vlan}}. Virtual VLANs remain isolated inside NIAC.",
       "resolvingBinding": "Reading the approved attachment options…",
       "safe_one": "Topology and binding preflight passed for {{count}} virtual network. Verify host-side isolation before connecting the tester.",
@@ -798,7 +798,8 @@
       "trunkMode": "Shared trunk (tagged)",
       "unsafeTitle": "Unsafe physical attachment — simulation start is blocked",
       "untagged": "untagged",
-      "vlanLabel": "Physical VLAN (1–4094)"
+      "vlanLabel": "Physical VLAN (1–4094)",
+      "needsAdminApproval": "{{interface}} needs administrator approval: only an administrator can allow niac to send simulated traffic on it. Ask one to start a scenario on it once, then start yours."
     },
     "protocols": {
       "subtitle": "Per-device protocol summary for the config you just built",
@@ -995,7 +996,8 @@
     "interfaceHint": {
       "down": "{{name}} is down or has no link, so nothing could reach the simulated devices. Bring it up and connect it before starting.",
       "missing": "{{name}} is approved but does not exist on this host. Plug it in or create it, then reload this page.",
-      "notApproved": "No attachment policy approves {{name}}, so no scenario starts on it. Approve it with `sudo niac attachment-policy add {{name}}=direct`, then restart the daemon."
+      "notApproved": "No attachment policy approves {{name}} yet. An administrator is asked to allow it when starting a scenario on it.",
+      "needsAdminApproval": "{{name}} needs administrator approval: only an administrator can allow niac to send simulated traffic on it."
     },
     "interfaceLabel": "Network interface",
     "interfaceLoadingOption": "Loading…",
@@ -1005,9 +1007,10 @@
       "down": "down",
       "missing": "approved ({{approved}}), not found on this host",
       "noLink": "no link",
-      "notApproved": "not approved"
+      "notApproved": "not approved yet, asks at start",
+      "needsAdminApproval": "needs administrator approval"
     },
-    "interfaceTitle": "Pick the host interface the daemon should bind to. Loopback (lo0/lo) is safest for local testing, once the attachment policy approves it.",
+    "interfaceTitle": "Pick the host interface the daemon should bind to. Loopback (lo0/lo) is safest for local testing. An interface no policy approves yet is approved once, by an administrator, when a scenario starts on it.",
     "label": "Simulation",
     "newerRuns": "Newer runs",
     "noCapturedRuns": "No captured runs yet.",
@@ -1096,7 +1099,17 @@
     "stopConfirmMessage": "Are you sure you want to stop the simulation? This will interrupt the current run.",
     "stopConfirmTitle": "Stop simulation?",
     "stopSuccess": "Simulation stopped",
-    "title": "Simulation"
+    "title": "Simulation",
+    "approveInterface": {
+      "title": "Allow simulated traffic?",
+      "question": "Allow niac to send simulated traffic on {{interface}}? This puts simulated devices on that network.",
+      "confirm": "Allow and start",
+      "modeLabel": "Attachment mode",
+      "accessVlanLabel": "Access VLAN",
+      "trunkVlansLabel": "Trunk VLANs (comma-separated)",
+      "accessVlanInvalid": "Enter one VLAN from 1 to 4094.",
+      "trunkVlansInvalid": "Enter VLANs from 1 to 4094, separated by commas."
+    }
   },
   "segments": {
     "description": "Read-only view of the devices in each VLAN segment the active config describes.",

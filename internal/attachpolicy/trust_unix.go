@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"math"
 	"os"
 	"syscall"
 
@@ -24,6 +25,22 @@ func OperatorTrust() Trust { return Trust{} }
 // TrustUID accepts files owned by uid in place of root, so tests can use files
 // they own. Nothing in the daemon or the CLI calls it.
 func TrustUID(uid uint32) Trust { return Trust{uid: uid} }
+
+// CanWrite reports whether this process writes files trust accepts: a file it
+// creates is owned by its effective uid. A daemon that cannot must not approve
+// an interface, since the file it would write is one it ignores on restart.
+func CanWrite(trust Trust) bool { return int64(os.Geteuid()) == int64(trust.uid) }
+
+// ProcessTrust accepts files owned by this process's effective uid: root for
+// the installed daemon, the user for a daemon run by hand on a policy file of
+// that user's own, which is what --attachment-policy-file is for.
+func ProcessTrust() Trust {
+	euid := os.Geteuid()
+	if euid < 0 || euid > math.MaxUint32 {
+		return OperatorTrust()
+	}
+	return Trust{uid: uint32(euid)}
+}
 
 // openTrusted opens the file and judges it, returning ErrUntrusted for a file
 // the operator did not write.

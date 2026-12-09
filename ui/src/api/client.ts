@@ -2,6 +2,7 @@ import type { InterfaceFaultPayload } from './api-response-types';
 import type {
   AttachmentPin,
   AttachmentPoliciesResponse,
+  AttachmentPolicy,
   ObservedClient,
   SimulationAttachments,
 } from './fabric-types';
@@ -307,6 +308,11 @@ export const fetchUsableInterfaces = () =>
 export const fetchSimulationStatus = () => deduplicatedGet<SimulationStatus>('/api/v1/simulation');
 export const fetchAttachmentPolicies = () =>
   deduplicatedGet<AttachmentPoliciesResponse>('/api/v1/attachment-policies');
+/** Approve one interface binding for simulated traffic; admin scope only. */
+export const approveAttachment = (policy: AttachmentPolicy) =>
+  requestJsonCamelCase<AttachmentPoliciesResponse>('/api/v1/attachment-policies', policy, {
+    method: 'POST',
+  });
 export const fetchSimulationAttachments = (payload: SimulationRequest) =>
   requestJsonCamelCase<SimulationAttachments>('/api/v1/simulation/attachments', payload, {
     method: 'POST',

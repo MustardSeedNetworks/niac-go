@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toActionError } from '../../api/actionError';
 import {
+  approveAttachment,
   fetchAttachmentPolicies,
   fetchSimulationAttachments,
   preflightSimulation,
@@ -13,11 +14,14 @@ import type {
   SimulationPreflightRequest,
 } from '../../api/fabric-types';
 import type { SimulationRequest } from '../../api/types';
+import { useScope } from '../../contexts/ScopeContext';
 import { useActionFailure } from '../../hooks/useActionFailure';
+import type { ActionErrorValue } from '../../shared/ActionError';
 import { Card } from '../../shared/Card';
 import { ActionButton } from '../../ui/ActionButton';
 import { ActionFailure } from '../../ui/ActionFailure';
 import { H2, SmallText } from '../../ui/Typography';
+import { ApproveInterfaceDialog } from './ApproveInterfaceDialog';
 import { bindingOptions } from './attachment-options';
 
 interface PreflightStepProps {
@@ -44,6 +48,7 @@ export function PreflightStep({
   onBindingChange,
 }: PreflightStepProps) {
   const { t } = useTranslation('pages');
+  const { isAdmin } = useScope();
   const [attachment, setAttachment] = useState('');
   const [mode, setMode] = useState<AttachmentMode>('access');
   const [accessVlan, setAccessVlan] = useState(ACCESS_VLAN_DEFAULT);
@@ -211,6 +216,53 @@ export function PreflightStep({
 
   const vlanIsApproved = approvedVlans.length > 0;
 
+  // An interface no policy names is approved once, by an administrator, as
+  // part of starting on it; the daemon records it, so the next start just runs.
+  const needsApproval = !hasPolicy && !resolving;
+  const [approveOpen, setApproveOpen] = useState(false);
+  const [approving, setApproving] = useState(false);
+  const [approveError, setApproveError] = useState<ActionErrorValue | null>(null);
+
+  const approveAndStart = async (policy: AttachmentPolicy) => {
+    setApproving(true);
+    setApproveError(null);
+    try {
+      const response = await approveAttachment(policy);
+      setPolicies(response.policies ?? []);
+    } catch (err) {
+      setApproveError(toActionError(err));
+      return;
+    } finally {
+      setApproving(false);
+    }
+    setApproveOpen(false);
+    const vlan = policy.mode === 'access' ? policy.accessVlan : policy.allowedVlans?.[0];
+    setMode(policy.mode);
+    if (vlan !== undefined) selectVlan(vlan, policy.mode);
+    const approved: SimulationPreflightRequest = {
+      ...request,
+      attachment,
+      attachmentMode: policy.mode,
+      ...(policy.mode === 'trunk' ? { sessionId: `scenario-${vlan}` } : {}),
+      ...(vlan !== undefined ? { accessVlan: vlan } : {}),
+    };
+    const sequence = requestSequence.current + 1;
+    requestSequence.current = sequence;
+    setChecking(true);
+    checkFailure.clear();
+    try {
+      const result = await preflightSimulation(approved);
+      if (requestSequence.current !== sequence) return;
+      setReport(result);
+      setApprovedPayload(result.safe ? approved : null);
+      if (result.safe) onStart(approved);
+    } catch (err) {
+      if (requestSequence.current === sequence) checkFailure.fail(err);
+    } finally {
+      if (requestSequence.current === sequence) setChecking(false);
+    }
+  };
+
   return (
     <Card>
       <div className="stack-lg">
@@ -218,9 +270,18 @@ export function PreflightStep({
           <H2>{t('newSimWizard.preflight.title')}</H2>
           <SmallText>{t('newSimWizard.preflight.help')}</SmallText>
         </div>
-        {!hasPolicy && !resolving && (
+        {needsApproval && isAdmin && (
           <SmallText className="text-status-warning" data-testid="wizard-no-policy-notice">
             {t('newSimWizard.preflight.noPolicyNotice', { interface: interfaceName })}
+          </SmallText>
+        )}
+        {needsApproval && !isAdmin && (
+          <SmallText
+            className="text-status-warning-strong"
+            data-testid="interface-needs-approval"
+            role="status"
+          >
+            {t('newSimWizard.preflight.needsAdminApproval', { interface: interfaceName })}
           </SmallText>
         )}
         {resolving && (
@@ -402,9 +463,18 @@ export function PreflightStep({
             variant="primary"
             action="start"
             data-testid="wizard-preflight-start"
-            onClick={() => approvedPayload && onStart(approvedPayload)}
-            loading={starting}
-            disabled={!approvedPayload || starting}
+            onClick={() => {
+              if (needsApproval) {
+                setApproveError(null);
+                setApproveOpen(true);
+              } else if (approvedPayload) {
+                onStart(approvedPayload);
+              }
+            }}
+            loading={starting || (approving && !approveOpen)}
+            disabled={
+              starting || (needsApproval ? !isAdmin || (routed && !attachment) : !approvedPayload)
+            }
           >
             {t('newSimWizard.preflight.startLabel')}
           </ActionButton>
@@ -413,6 +483,14 @@ export function PreflightStep({
           <ActionFailure error={toActionError(startError)} data-testid="start-error" />
         )}
       </div>
+      <ApproveInterfaceDialog
+        open={approveOpen}
+        interfaceName={interfaceName}
+        approving={approving}
+        error={approveError}
+        onApprove={(policy) => void approveAndStart(policy)}
+        onCancel={() => setApproveOpen(false)}
+      />
     </Card>
   );
 }

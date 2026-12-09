@@ -28,22 +28,23 @@ const (
 )
 
 type daemonOptions struct {
-	listen              string
-	storagePath         string
-	storageKeep         int
-	once                bool
-	onceDuration        time.Duration
-	onceInterface       string
-	onceConfig          string
-	onceSessionID       string
-	onceAttachment      string
-	onceAttachmentMode  string
-	onceAccessVLAN      int
-	webhookAllowedHosts []string
-	attachmentPolicies  []string
-	certDir             string
-	apiToken            string
-	debugLevel          int
+	listen               string
+	storagePath          string
+	storageKeep          int
+	once                 bool
+	onceDuration         time.Duration
+	onceInterface        string
+	onceConfig           string
+	onceSessionID        string
+	onceAttachment       string
+	onceAttachmentMode   string
+	onceAccessVLAN       int
+	webhookAllowedHosts  []string
+	attachmentPolicies   []string
+	attachmentPolicyFile string
+	certDir              string
+	apiToken             string
+	debugLevel           int
 	// Wave 2 (SIGHUP rotation + scoped tokens) options. tokenFile is the
 	// path to a 0o600 JSON file containing one or more {value, scope}
 	// pairs; preferred over apiToken / NIAC_API_TOKEN. SIGHUP re-reads
@@ -77,9 +78,11 @@ Physical attachments a simulation may bind come from --attachment-policy flags
 and from the root-owned policy file 'niac attachment-policy' manages; the
 daemon merges both at start and refuses to start if they contradict. Every
 scenario, flat or routed, starts only on an approved interface, loopback
-included, and a --once run is no exception. A policy
-file that anyone but root could have written is ignored with an error in the
-log.`
+included, and a --once run is no exception. An administrator can also
+approve an interface when starting on it (the Simulation page, or 'niac
+simulation start --approve-interface'); a daemon running as root records that
+in the policy file and applies it at once. A policy file that anyone but root
+could have written is ignored with an error in the log.`
 
 func addDaemonCommand(root *cobra.Command, info versionInfo) {
 	options := new(daemonOptions)
@@ -155,6 +158,11 @@ func addDaemonCommand(root *cobra.Command, info versionInfo) {
 		StringArrayVar(&options.attachmentPolicies, "attachment-policy", nil,
 			"Operator-approved physical attachment (repeatable): "+attachpolicy.Syntax+
 				". Merged with the policy file (see 'niac attachment-policy').")
+	daemonCmd.Flags().
+		StringVar(&options.attachmentPolicyFile, "attachment-policy-file", "",
+			"Policy file to read and record approvals in, owned by the account the daemon runs as "+
+				"(default: the installed root-owned file)")
+	_ = daemonCmd.Flags().MarkHidden("attachment-policy-file")
 
 	daemonCmd.Flags().
 		StringVar(&options.certDir, "cert-dir", "", "Directory holding the self-signed cert and key (default: NIAC_CERT_DIR, else the installed service's certs directory, else certs/ in the working directory)")
@@ -288,7 +296,8 @@ func runDaemon(options *daemonOptions, info versionInfo) error {
 	token := resolveDaemonAPIToken(options)
 	tokenFile := resolveDaemonTokenFile(options)
 	certDir := resolveDaemonCertDir(options)
-	attachmentPolicies, policyErr := resolveAttachmentPolicies(options.attachmentPolicies)
+	policyFile := resolvePolicyStore(options.attachmentPolicyFile)
+	attachmentPolicies, policyErr := resolveAttachmentPolicies(policyFile, options.attachmentPolicies)
 	if policyErr != nil {
 		return policyErr
 	}
@@ -303,23 +312,25 @@ func runDaemon(options *daemonOptions, info versionInfo) error {
 	logDaemonAuthMode(token, tokenFile)
 
 	cfg := daemon.Config{
-		ListenAddr:          listenAddr,
-		Token:               token,
-		TokenFile:           tokenFile,
-		StoragePath:         options.storagePath,
-		StorageKeep:         options.storageKeep,
-		RecoveryPath:        daemon.DefaultRecoveryPath(),
-		DataDir:             daemon.DefaultDataDir(),
-		Version:             info.version,
-		Commit:              info.commit,
-		BuildTime:           info.date,
-		ReleaseTrain:        info.releaseTrain,
-		UIBuildHash:         info.uiBuildHash,
-		WebhookAllowedHosts: options.webhookAllowedHosts,
-		CertDir:             certDir,
-		AttachmentPolicies:  attachmentPolicies,
-		DebugLevel:          options.debugLevel,
-		TrustedProxies:      trustedProxies,
+		ListenAddr:            listenAddr,
+		Token:                 token,
+		TokenFile:             tokenFile,
+		StoragePath:           options.storagePath,
+		StorageKeep:           options.storageKeep,
+		RecoveryPath:          daemon.DefaultRecoveryPath(),
+		DataDir:               daemon.DefaultDataDir(),
+		Version:               info.version,
+		Commit:                info.commit,
+		BuildTime:             info.date,
+		ReleaseTrain:          info.releaseTrain,
+		UIBuildHash:           info.uiBuildHash,
+		WebhookAllowedHosts:   options.webhookAllowedHosts,
+		CertDir:               certDir,
+		AttachmentPolicies:    attachmentPolicies,
+		AttachmentPolicyFile:  policyFile.path,
+		AttachmentPolicyTrust: policyFile.trust,
+		DebugLevel:            options.debugLevel,
+		TrustedProxies:        trustedProxies,
 	}
 
 	d, newErr := daemon.NewDaemon(cfg)

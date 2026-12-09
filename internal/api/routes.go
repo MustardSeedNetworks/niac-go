@@ -455,11 +455,18 @@ func (s *Server) registerTopologyReadOnlyRoutes(reg *route.Registrar) {
 			Auth:    true,
 			Methods: []string{http.MethodGet},
 		},
+		// POST approves a host interface for simulated traffic and persists it
+		// to the root-owned policy file: admin scope, CSRF and the write limiter.
+		// AdminProtect exempts GET, so every scope still reads the list.
 		{
-			Path:    "/api/v1/attachment-policies",
-			Handler: s.handleAttachmentPolicies,
-			Auth:    true,
-			Methods: []string{http.MethodGet},
+			Path:         "/api/v1/attachment-policies",
+			Handler:      s.handleAttachmentPolicies,
+			Auth:         true,
+			Methods:      []string{http.MethodGet, http.MethodPost},
+			MaxBodyBytes: MaxRequestBodySize,
+			Limiter:      limitWrite,
+			CSRF:         true,
+			Scope:        scopeAdmin,
 		},
 		{Path: "/api/v1/runtime", Handler: s.handleRuntime, Auth: true, Methods: []string{http.MethodGet}},
 		{Path: "/api/v1/behaviors", Handler: s.handleBehaviors, Auth: true, Methods: []string{http.MethodGet}},

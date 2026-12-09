@@ -1,6 +1,7 @@
 // This isolated component fixture represents an authenticated operator.
 vi.mock('../contexts/ScopeContext', () => ({
   useActionPermission: () => ({ disabled: false }),
+  useScope: () => ({ isAdmin: true }),
 }));
 
 /**
@@ -45,7 +46,6 @@ vi.mock('../api/client', async (importOriginal) => {
     fetchVersion: vi.fn(),
     fetchErrorTypes: vi.fn(),
     fetchInterfaces: vi.fn(),
-    fetchUsableInterfaces: vi.fn(),
     // AP-0: the binding inputs read their choices from the daemon instead of
     // defaulting to a typed `tester` no generated scenario answers to.
     fetchAttachmentPolicies: () =>
@@ -91,7 +91,7 @@ describe('RuntimeControlPage — stop-simulation confirmation', () => {
     vi.mocked(client.fetchVersion).mockResolvedValue({ version: '0.0.0' });
     vi.mocked(client.fetchErrorTypes).mockResolvedValue({ availableTypes: [], info: '' });
     vi.mocked(client.fetchInterfaces).mockResolvedValue({ interfaces: [] });
-    vi.mocked(client.fetchUsableInterfaces).mockResolvedValue({
+    vi.mocked(client.fetchInterfaces).mockResolvedValue({
       interfaces: [],
     });
     stopSimulation.mockResolvedValue(undefined);
@@ -257,7 +257,7 @@ describe('RuntimeControlPage — routed start preflight', () => {
     vi.mocked(client.fetchVersion).mockResolvedValue({ version: '0.0.0' });
     vi.mocked(client.fetchErrorTypes).mockResolvedValue({ availableTypes: [], info: '' });
     vi.mocked(client.fetchInterfaces).mockResolvedValue({ interfaces: [] });
-    vi.mocked(client.fetchUsableInterfaces).mockResolvedValue({
+    vi.mocked(client.fetchInterfaces).mockResolvedValue({
       interfaces: [
         {
           name: 'eth0',

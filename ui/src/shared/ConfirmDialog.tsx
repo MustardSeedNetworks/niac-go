@@ -26,6 +26,8 @@ export interface ConfirmDialogProps {
   variant?: 'destructive' | 'primary';
   /** The confirmed action is in flight. */
   confirming?: boolean;
+  /** data-testid of the confirm button. */
+  confirmTestId?: string;
 }
 
 export function ConfirmDialog({
@@ -39,6 +41,7 @@ export function ConfirmDialog({
   onCancel,
   variant = 'destructive',
   confirming = false,
+  confirmTestId,
 }: ConfirmDialogProps) {
   return (
     <Modal
@@ -53,7 +56,12 @@ export function ConfirmDialog({
           <Button onClick={onCancel} disabled={confirming} data-autofocus="">
             {cancelLabel}
           </Button>
-          <Button variant={variant} onClick={onConfirm} loading={confirming}>
+          <Button
+            variant={variant}
+            onClick={onConfirm}
+            loading={confirming}
+            data-testid={confirmTestId}
+          >
             {confirmLabel}
           </Button>
         </>

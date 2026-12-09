@@ -4,10 +4,14 @@ import (
 	"net/http"
 
 	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
+
+	"github.com/MustardSeedNetworks/niac-go/internal/api/auth"
+	"github.com/MustardSeedNetworks/niac-go/internal/fabric"
 )
 
-// AttachmentPolicy is one operator-approved physical binding, as the daemon
-// was started with it (--attachment-policy flags merged with the policy file).
+// AttachmentPolicy is one approved physical binding: from --attachment-policy
+// flags, the policy file, or an administrator's approval through the API. It
+// is also the body of that approval.
 //
 // The wire shape is named for the request it approves, not for the compiled
 // binding it produces: a caller reads a policy to fill in SimulationRequest's
@@ -36,14 +40,55 @@ type SimulationAttachments struct {
 	Attachments []string `json:"attachments"`
 }
 
-// handleAttachmentPolicies publishes the operator's approved physical
-// bindings. Without it a client has to guess a mode and a VLAN, and a guess
-// that happens to match is indistinguishable from one the operator sanctioned.
+// handleAttachmentPolicies publishes the approved physical bindings (GET) and
+// records an administrator's approval of one more (POST). Without the list a
+// client has to guess a mode and a VLAN, and a guess that happens to match is
+// indistinguishable from one the operator sanctioned. The route admits POST
+// only for admin scope and a valid CSRF token; the daemon checks the
+// interface against the host's own and persists the approval.
 func (s *Server) handleAttachmentPolicies(w http.ResponseWriter, r *http.Request) {
 	if s.daemon == nil {
 		writeAPIError(w, r, errDaemonRequired)
 		return
 	}
+	if r.Method == http.MethodPost {
+		s.approveAttachment(w, r)
+		return
+	}
+	resolver().WriteJSON(w, r, http.StatusOK, AttachmentPoliciesResponse{Policies: s.attachmentPolicies()})
+}
+
+func (s *Server) approveAttachment(w http.ResponseWriter, r *http.Request) {
+	var req AttachmentPolicy
+	if !decodeJSONStrict(w, r, &req, MaxRequestBodySize) {
+		return
+	}
+	mode := fabric.AttachmentMode(req.Mode)
+	switch mode {
+	case fabric.ModeDirect, fabric.ModeAccess, fabric.ModeTrunk:
+	default:
+		writeAPIError(w, r, apierr.Invalid("mode", "The attachment mode is not valid.",
+			"Use direct, access, or trunk."))
+		return
+	}
+	policy := fabric.PhysicalAttachmentPolicy{
+		Interface: req.Interface, Mode: mode, AccessVLAN: req.AccessVLAN, AllowedVLANs: req.AllowedVLANs,
+	}
+	if err := s.daemon.ApproveAttachment(policy); err != nil {
+		if _, ok := apierr.As(err); ok {
+			writeAPIError(w, r, daemonFailure(err))
+			return
+		}
+		writeAPIError(w, r, daemonFailure(internalFault(err, "The daemon could not record the approval.")))
+		return
+	}
+	user := auth.UserFromContext(r.Context())
+	if user == "" {
+		user = "api-token"
+	}
+	s.logger.InfoContext(r.Context(), "Interface approved for simulated traffic",
+		"event", "attachment.approved", "user", user, "interface", policy.Interface,
+		"mode", string(policy.Mode), "accessVlan", policy.AccessVLAN, "allowedVlans", policy.AllowedVLANs)
 	resolver().WriteJSON(w, r, http.StatusOK, AttachmentPoliciesResponse{Policies: s.attachmentPolicies()})
 }
 
