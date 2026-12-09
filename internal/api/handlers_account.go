@@ -197,7 +197,8 @@ func (s *Server) handleRecoveryStatus(w http.ResponseWriter, r *http.Request) {
 		resp.TriggerCommand = securedir.CreateCommand(status.TriggerFile)
 	}
 	if status.Active {
-		resp.TokenFile, resp.TokenCommand, resp.ExpiresAt = status.TokenFile, securedir.ReadCommand(status.TokenFile), &status.ExpiresAt
+		resp.TokenFile, resp.ExpiresAt = status.TokenFile, &status.ExpiresAt
+		resp.TokenCommand = securedir.ReadCommand(status.TokenFile)
 	}
 	resolver().WriteJSON(w, r, http.StatusOK, resp)
 }
