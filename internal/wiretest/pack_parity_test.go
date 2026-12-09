@@ -57,8 +57,12 @@ func parityObjects() []string {
 func TestEveryShippedPackOnTheWire(t *testing.T) {
 	for _, pack := range scenario.Packs() {
 		t.Run(pack.ID, func(t *testing.T) {
+			// Listening before the pack starts catches the access switch's
+			// first LLDP and CDP, which go out at start; the next CDP is a
+			// full minute later.
+			handle := openClient(t)
 			authored, attachment := startPack(t, pack.ID)
-			lines := probePack(t, authored, attachment)
+			lines := probePack(t, handle, authored, attachment)
 			writeTranscript(t, pack.ID, lines)
 		})
 	}
@@ -66,29 +70,24 @@ func TestEveryShippedPackOnTheWire(t *testing.T) {
 
 // probePack drives the tester's side of the exchange and returns the
 // transcript, one sorted line per observed fact.
-func probePack(t *testing.T, authored *config.Config, attachment packAttachment) []string {
+func probePack(t *testing.T, handle *pcap.Handle, authored *config.Config, attachment packAttachment) []string {
 	t.Helper()
-	handle := openClient(t)
 	src := clientMAC(t)
 	client := attachment.client.Addr()
 	port := attachment.ports[0]
 	accessSwitch := deviceNamed(t, authored, port.Device)
 	remote := routedAgent(t, authored, attachment)
 
-	gatewayMAC := awaitARPReply(t, handle, arpRequest(t, src, client, attachment.gateway),
-		attachment.gateway.AsSlice()).SourceHwAddress
-	if got := net.HardwareAddr(gatewayMAC).String(); got != attachment.gatewayDevice.MACAddress.String() {
-		t.Errorf("gateway %s answered ARP from %s, want the authored %s MAC %s",
-			attachment.gateway, got, attachment.gatewayDevice.Name, attachment.gatewayDevice.MACAddress)
-	}
-
 	probe := &parityProbe{
-		t: t, handle: handle, src: src, client: client, gatewayMAC: gatewayMAC,
+		t: t, handle: handle, src: src, client: client, gateway: attachment.gateway,
 		answers: map[string]string{},
 	}
 	targets := []*config.Device{attachment.gatewayDevice, remote}
-	lines := []string{fmt.Sprintf("arp %s is-at %s", attachment.gateway, net.HardwareAddr(gatewayMAC))}
-	lines = append(lines, probe.collect(targets, advertisedName(accessSwitch))...)
+	lines := probe.collect(targets, advertisedName(accessSwitch))
+	if got := probe.gatewayMAC.String(); got != attachment.gatewayDevice.MACAddress.String() {
+		t.Errorf("gateway %s answered ARP from %s, want the authored %s MAC %s",
+			attachment.gateway, got, attachment.gatewayDevice.Name, attachment.gatewayDevice.MACAddress)
+	}
 
 	for _, device := range targets {
 		key := device.IPAddresses[0].String() + " " + oidSysName
@@ -143,14 +142,17 @@ func arpRequest(t *testing.T, src net.HardwareAddr, client, target netip.Addr) [
 		})
 }
 
-// parityProbe sends SNMP from raw frames rather than a kernel socket, so the
-// exchange is identical on every platform and the reply's IP TTL -- which
-// shows the routed hops -- is part of what is compared.
+// parityProbe resolves the gateway and sends SNMP from raw frames rather than
+// a kernel socket, so the exchange is identical on every platform and the
+// reply's IP TTL -- which shows the routed hops -- is part of what is
+// compared. Everything is read from one packet source: a second source on the
+// same handle would take frames the first one is waiting for.
 type parityProbe struct {
 	t          *testing.T
 	handle     *pcap.Handle
 	src        net.HardwareAddr
 	client     netip.Addr
+	gateway    netip.Addr
 	gatewayMAC net.HardwareAddr
 	requestID  uint32
 	answers    map[string]string // "<agent> <oid>" -> value and TTL
@@ -161,14 +163,14 @@ type parityProbe struct {
 func (p *parityProbe) collect(targets []*config.Device, switchName string) []string {
 	p.t.Helper()
 	packets := gopacket.NewPacketSource(p.handle, p.handle.LinkType()).Packets()
-	var lines []string
 	lldp, cdp := "", ""
 	want := len(targets) * len(parityObjects())
 	deadline := time.After(parityWindow)
-	retry := time.NewTicker(time.Second)
+	retry := time.NewTicker(500 * time.Millisecond)
 	defer retry.Stop()
-	p.poll(targets)
-	for len(p.answers) < want || lldp == "" || cdp == "" {
+	arp := arpRequest(p.t, p.src, p.client, p.gateway)
+	p.write(arp)
+	for p.gatewayMAC == nil || len(p.answers) < want || lldp == "" || cdp == "" {
 		select {
 		case packet := <-packets:
 			if line := lldpLine(packet, switchName); line != "" && lldp == "" {
@@ -177,21 +179,20 @@ func (p *parityProbe) collect(targets []*config.Device, switchName string) []str
 			if line := cdpLine(packet, switchName); line != "" && cdp == "" {
 				cdp = line
 			}
+			p.recordARP(packet)
 			p.record(packet)
 		case <-retry.C:
+			if p.gatewayMAC == nil {
+				p.write(arp)
+				continue
+			}
 			p.poll(targets)
 		case <-deadline:
-			p.t.Fatalf(
-				"after %s: %d of %d SNMP answers, LLDP %q, CDP %q",
-				parityWindow,
-				len(p.answers),
-				want,
-				lldp,
-				cdp,
-			)
+			p.t.Fatalf("after %s: gateway MAC %v, %d of %d SNMP answers, LLDP %q, CDP %q",
+				parityWindow, p.gatewayMAC, len(p.answers), want, lldp, cdp)
 		}
 	}
-	lines = append(lines, lldp, cdp)
+	lines := []string{fmt.Sprintf("arp %s is-at %s", p.gateway, p.gatewayMAC), lldp, cdp}
 	for key, value := range p.answers {
 		lines = append(lines, "snmp "+key+" = "+value)
 	}
@@ -227,10 +228,25 @@ func (p *parityProbe) poll(targets []*config.Device) {
 			frame := serialize(p.t,
 				&layers.Ethernet{SrcMAC: p.src, DstMAC: p.gatewayMAC, EthernetType: layers.EthernetTypeIPv4},
 				ip, udp, gopacket.Payload(payload))
-			if err = p.handle.WritePacketData(frame); err != nil {
-				p.t.Fatalf("writing the SNMP request: %v", err)
-			}
+			p.write(frame)
 		}
+	}
+}
+
+func (p *parityProbe) write(frame []byte) {
+	p.t.Helper()
+	if err := p.handle.WritePacketData(frame); err != nil {
+		p.t.Fatalf("writing to %s: %v", testIface, err)
+	}
+}
+
+func (p *parityProbe) recordARP(packet gopacket.Packet) {
+	reply, ok := packet.Layer(layers.LayerTypeARP).(*layers.ARP)
+	if !ok || reply.Operation != layers.ARPReply || p.gatewayMAC != nil {
+		return
+	}
+	if sender, valid := netip.AddrFromSlice(reply.SourceProtAddress); valid && sender == p.gateway {
+		p.gatewayMAC = net.HardwareAddr(reply.SourceHwAddress)
 	}
 }
 
