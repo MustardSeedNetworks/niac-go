@@ -5,6 +5,23 @@ All notable changes to NIAC will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.136.2](https://github.com/MustardSeedNetworks/niac-go/compare/v0.136.1...v0.136.2) (2026-12-09)
+
+
+### Bug Fixes
+
+* **deps:** foundation v0.41.0 for the redactor ordering fix ([#3315](https://github.com/MustardSeedNetworks/niac-go/issues/3315)) ([1e1c68d](https://github.com/MustardSeedNetworks/niac-go/commit/1e1c68d9146accea645979112047117560b7deee)), closes [#3314](https://github.com/MustardSeedNetworks/niac-go/issues/3314)
+
+
+### Performance Improvements
+
+* **ui:** lay out the topology in a worker, fetch only what it draws ([#3313](https://github.com/MustardSeedNetworks/niac-go/issues/3313)) ([8deefc1](https://github.com/MustardSeedNetworks/niac-go/commit/8deefc14a591cae286ea5de8cd0b720aa9153a63))
+
+
+### Miscellaneous
+
+* **deps:** update storybook monorepo to v10.6.10 ([#3307](https://github.com/MustardSeedNetworks/niac-go/issues/3307)) ([8baf76c](https://github.com/MustardSeedNetworks/niac-go/commit/8baf76c1e6fcd8a7b17881064826ecde70933e76))
+
 ## [0.136.1](https://github.com/MustardSeedNetworks/niac-go/compare/v0.136.0...v0.136.1) (2026-12-09)
 
 
