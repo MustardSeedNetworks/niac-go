@@ -639,7 +639,7 @@ const apiWorkerRestarts = 3
 // startBackgroundTasks starts the API's long-lived workers and tees slog into
 // the SSE hub.
 func (s *Server) startBackgroundTasks() {
-	s.startWorkers(rateLimiterCleanupMins*time.Minute, alertTickerSecs*time.Second)
+	s.startWorkers(alertTickerSecs * time.Second)
 	s.logger.Info("[SSE] Server-Sent Events hub started")
 
 	// Tee slog into the SSE hub so the Protocol Debug Console gets
@@ -653,17 +653,14 @@ func (s *Server) startBackgroundTasks() {
 	sse.InstallLogTee(s.sseHub)
 }
 
-// startWorkers runs the SSE hub, the rate-limiter cleanup and the alert check
+// startWorkers runs the SSE hub and the alert check
 // under one supervisor, so a panic in any of them is logged and the worker
 // restarted instead of killing the daemon. Registration order is dependency
 // order: the hub that serves every stream stops last.
-func (s *Server) startWorkers(rateLimiterCleanupEvery, alertEvery time.Duration) {
+func (s *Server) startWorkers(alertEvery time.Duration) {
 	restart := supervise.RestartN(apiWorkerRestarts)
 	s.workers = supervise.New(s.logger)
 	s.workers.Add("api-sse-hub", restart, s.runSSEHub)
-	s.workers.Add("api-rate-limiter-cleanup", restart, func(ctx context.Context) error {
-		return s.rateLimiterCleanupLoop(ctx, rateLimiterCleanupEvery)
-	})
 	s.workers.Add("api-alerts", restart, func(ctx context.Context) error {
 		return s.alertLoop(ctx, alertEvery)
 	})
@@ -692,19 +689,4 @@ func (s *Server) runSSEHub(ctx context.Context) error {
 	context.AfterFunc(ctx, s.sseHub.Stop)
 	s.sseHub.Run()
 	return nil
-}
-
-// rateLimiterCleanupLoop drops stale per-IP limiters (FEATURE #104).
-func (s *Server) rateLimiterCleanupLoop(ctx context.Context, every time.Duration) error {
-	ticker := time.NewTicker(every)
-	defer ticker.Stop()
-
-	for {
-		select {
-		case <-ctx.Done():
-			return nil
-		case <-ticker.C:
-			s.rateLimiter.CleanupStale()
-		}
-	}
 }

@@ -43,7 +43,7 @@ func workerTestServer(t *testing.T) (*Server, *lockedLog) {
 	logs := &lockedLog{}
 	server.logger = slog.New(slog.NewTextHandler(logs, nil))
 	server.sseHub = sse.NewHub(sse.Config{})
-	server.rateLimiter = ratelimit.NewRateLimiter(DefaultRateLimit, DefaultBurst)
+	server.rateLimiter = ratelimit.New(DefaultRateLimit, DefaultBurst)
 	server.updateAlertConfig(AlertConfig{PacketsThreshold: 100})
 	t.Cleanup(func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
@@ -93,7 +93,7 @@ func TestAPIWorkersRestartAPanickingWorkerAndKeepServing(t *testing.T) {
 	healthy := server.cfg.Stack
 	// Long enough between ticks to put the healthy stack back before the
 	// restarted worker reads it again.
-	server.startWorkers(time.Hour, 200*time.Millisecond)
+	server.startWorkers(200 * time.Millisecond)
 	waitForCondition(t, "the SSE hub to run", func() bool { return sseHubRunning(t, server) })
 
 	// Faults are armed after startWorkers returns: foundation v0.7.4's Start
@@ -115,7 +115,7 @@ func TestAPIWorkersRestartAPanickingWorkerAndKeepServing(t *testing.T) {
 
 func TestAPIWorkersStopTheSSEHubWhenAWorkerExhaustsItsRestarts(t *testing.T) {
 	server, logs := workerTestServer(t)
-	server.startWorkers(time.Hour, time.Millisecond)
+	server.startWorkers(time.Millisecond)
 	waitForCondition(t, "the SSE hub to run", func() bool { return sseHubRunning(t, server) })
 
 	setStack(server, &protocols.Stack{})

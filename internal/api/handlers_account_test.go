@@ -40,8 +40,8 @@ type accountHarness struct {
 func newAccountHarness(t *testing.T) *accountHarness {
 	t.Helper()
 	server, _, bearer := newTestServerWithAuth(t)
-	server.authLimiter = ratelimit.NewRateLimiter(DefaultRateLimit, DefaultBurst)
-	server.writeLimiter = ratelimit.NewRateLimiter(WriteRateLimit, WriteBurst)
+	server.authLimiter = ratelimit.New(DefaultRateLimit, DefaultBurst)
+	server.writeLimiter = ratelimit.New(WriteRateLimit, WriteBurst)
 	server.cfg.DataDir = t.TempDir()
 	if err := server.openAccount(); err != nil {
 		t.Fatalf("openAccount: %v", err)
@@ -328,7 +328,7 @@ func TestRecoveryResetsPasswordEndsSessionsKeepsAPITokens(t *testing.T) {
 
 func TestAuthRoutesAreRateLimited(t *testing.T) {
 	h := newAccountHarness(t)
-	h.server.authLimiter = ratelimit.NewRateLimiter(AuthRateLimit, AuthBurst)
+	h.server.authLimiter = ratelimit.New(AuthRateLimit, AuthBurst)
 	h.mux = h.server.apiHandler()
 	limited := false
 	for range AuthBurst + 5 {

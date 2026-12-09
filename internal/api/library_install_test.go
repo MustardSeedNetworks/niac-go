@@ -91,10 +91,10 @@ func validBundleJSONBody(t *testing.T) []byte {
 func newLibraryInstallServer(t *testing.T, scope tokenstore.TokenScope) (*Server, http.Handler, string) {
 	t.Helper()
 	server, tmpDir := newTestServer(t)
-	server.rateLimiter = ratelimit.NewRateLimiter(DefaultRateLimit, DefaultBurst)
+	server.rateLimiter = ratelimit.New(DefaultRateLimit, DefaultBurst)
 	server.csrf = csrf.NewManager()
 	t.Cleanup(server.csrf.Stop)
-	server.writeLimiter = ratelimit.NewRateLimiter(WriteRateLimit, WriteBurst)
+	server.writeLimiter = ratelimit.New(WriteRateLimit, WriteBurst)
 
 	token := generateTestToken()
 	server.cfg.Token = token

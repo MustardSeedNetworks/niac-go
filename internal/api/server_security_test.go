@@ -25,8 +25,6 @@ import (
 	"github.com/MustardSeedNetworks/niac-go/internal/api/ratelimit"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/api/tokenstore"
-
-	"golang.org/x/time/rate"
 )
 
 // newTestServerWithAuth creates a test server with auth and rate
@@ -39,7 +37,7 @@ func newTestServerWithAuth(t *testing.T) (*Server, string, string) {
 	server, tmpDir := newTestServer(t)
 
 	// Initialize server components
-	server.rateLimiter = ratelimit.NewRateLimiter(DefaultRateLimit, DefaultBurst)
+	server.rateLimiter = ratelimit.New(DefaultRateLimit, DefaultBurst)
 	server.csrf = csrf.NewManager()
 	t.Cleanup(server.csrf.Stop)
 
@@ -65,64 +63,6 @@ func testCSRFToken(t *testing.T, server *Server, bearer string) string {
 	}
 
 	return tok
-}
-
-// TestRateLimiter_ExcessiveRequests verifies rate limiting blocks excessive requests.
-func TestRateLimiter_ExcessiveRequests(t *testing.T) {
-	limiter := ratelimit.NewRateLimiter(rate.Limit(2), 5) // 2 req/sec, burst of 5
-
-	ip := "192.168.1.1"
-	rl := limiter.GetLimiter(ip)
-
-	// First 5 requests should succeed (burst)
-	for i := range 5 {
-		if !rl.Allow() {
-			t.Errorf("Request %d should be allowed (within burst)", i+1)
-		}
-	}
-
-	// 6th request should be rate limited
-	if rl.Allow() {
-		t.Error("Request 6 should be rate limited (burst exhausted)")
-	}
-
-	// Wait for rate limiter to refill
-	time.Sleep(500 * time.Millisecond)
-
-	// Should allow 1 more request (rate refill)
-	if !rl.Allow() {
-		t.Error("Request after rate refill should be allowed")
-	}
-}
-
-// TestRateLimiter_PerIPIsolation verifies different IPs have independent rate limits.
-func TestRateLimiter_PerIPIsolation(t *testing.T) {
-	limiter := ratelimit.NewRateLimiter(rate.Limit(2), 3)
-
-	ip1 := "192.168.1.1"
-	ip2 := "192.168.1.2"
-
-	rl1 := limiter.GetLimiter(ip1)
-	rl2 := limiter.GetLimiter(ip2)
-
-	// Exhaust IP1's burst
-	for i := range 3 {
-		if !rl1.Allow() {
-			t.Errorf("IP1 request %d should be allowed", i+1)
-		}
-	}
-
-	// IP1 should be rate limited
-	if rl1.Allow() {
-		t.Error("IP1 should be rate limited after burst")
-	}
-
-	// IP2 should still have full burst available
-	for i := range 3 {
-		if !rl2.Allow() {
-			t.Errorf("IP2 request %d should be allowed (independent limit)", i+1)
-		}
-	}
 }
 
 // TestCSRF_TokenValidation verifies CSRF token validation works correctly.
@@ -325,54 +265,6 @@ func TestGetClientIP_XRealIP(t *testing.T) {
 	}
 }
 
-// TestRateLimiting_ConcurrentRequests verifies rate limiting under concurrent load.
-func TestRateLimiting_ConcurrentRequests(t *testing.T) {
-	limiter := ratelimit.NewRateLimiter(rate.Limit(100), 200)
-
-	ip := "192.168.1.1"
-	concurrency := 50
-	requestsPerGoroutine := 10
-
-	var wg sync.WaitGroup
-
-	allowed := make(chan bool, concurrency*requestsPerGoroutine)
-
-	// Launch concurrent requests
-	for range concurrency {
-		wg.Go(func() {
-			rl := limiter.GetLimiter(ip)
-
-			for range requestsPerGoroutine {
-				allowed <- rl.Allow()
-			}
-		})
-	}
-
-	wg.Wait()
-	close(allowed)
-
-	// Count allowed requests
-	allowedCount := 0
-
-	for a := range allowed {
-		if a {
-			allowedCount++
-		}
-	}
-
-	// Should allow burst (200) + some more from rate refill
-	// But not all 500 requests
-	if allowedCount > 300 {
-		t.Errorf("Too many requests allowed: %d (expected ~200-300)", allowedCount)
-	}
-
-	if allowedCount < 150 {
-		t.Errorf("Too few requests allowed: %d (expected ~200-300)", allowedCount)
-	}
-
-	t.Logf("Allowed %d/%d concurrent requests", allowedCount, concurrency*requestsPerGoroutine)
-}
-
 // TestAlertConfig_ConcurrentUpdates verifies concurrent alert config updates don't race (SECURITY FIX #2.8.1).
 func TestAlertConfig_ConcurrentUpdates(t *testing.T) {
 	server, tmpDir, token := newTestServerWithAuth(t)
@@ -558,7 +450,7 @@ func TestCSRFWiring_LibraryNetworks(t *testing.T) {
 	// The library routes chain through writeRateLimit, whose limiter
 	// newTestServerWithAuth doesn't initialize — set it so the full mux
 	// chain doesn't nil-panic before reaching csrfProtect.
-	server.writeLimiter = ratelimit.NewRateLimiter(WriteRateLimit, WriteBurst)
+	server.writeLimiter = ratelimit.New(WriteRateLimit, WriteBurst)
 	mux := server.apiHandler()
 
 	for _, path := range []string{"/api/v1/library/networks"} {

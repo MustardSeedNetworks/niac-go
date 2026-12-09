@@ -33,7 +33,7 @@ type Deps struct {
 	// Tokens returns the currently-active token store. A getter (not a value)
 	// so token rotation via SetTokens is reflected per request.
 	Tokens          func() *tokenstore.TokenStore
-	RateLimiter     *ratelimit.RateLimiter
+	RateLimiter     *ratelimit.Limiter
 	Logger          *slog.Logger
 	SecurityHeaders func(http.ResponseWriter, *http.Request)
 	ClientIP        ClientIPFunc
@@ -63,8 +63,8 @@ func Middleware(d Deps, next http.HandlerFunc) http.HandlerFunc {
 
 		// FEATURE #104: per-IP rate limiting.
 		clientIP := d.ClientIP(r)
-		if !d.RateLimiter.GetLimiter(clientIP).Allow() {
-			d.WriteErr(w, r, http.StatusTooManyRequests, "rate_limit_exceeded",
+		if dec := d.RateLimiter.Allow(clientIP); !dec.Allowed {
+			ratelimit.Refuse(w, r, ratelimit.ErrorFunc(d.WriteErr), dec, "rate_limit_exceeded",
 				"Rate limit exceeded. Please try again later.")
 			d.Logger.WarnContext(r.Context(), "[API] Rate limit exceeded",
 				"event", "api.rate_limited",

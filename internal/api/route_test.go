@@ -26,7 +26,7 @@ import (
 // is the single source of truth that foundation's check-route-policy.sh enforces.
 func TestRoutePolicyManifest(t *testing.T) {
 	server, _, _ := newTestServerWithAuth(t)
-	server.writeLimiter = ratelimit.NewRateLimiter(WriteRateLimit, WriteBurst)
+	server.writeLimiter = ratelimit.New(WriteRateLimit, WriteBurst)
 	mux := server.apiHandler()
 
 	req := httptest.NewRequest(http.MethodGet, "/__capabilities", nil)
@@ -148,7 +148,7 @@ func TestRoutePolicyManifestMethodAndBody(t *testing.T) {
 func fetchRouteManifest(t *testing.T) map[string]route.Policy {
 	t.Helper()
 	server, _, _ := newTestServerWithAuth(t)
-	server.writeLimiter = ratelimit.NewRateLimiter(WriteRateLimit, WriteBurst)
+	server.writeLimiter = ratelimit.New(WriteRateLimit, WriteBurst)
 	mux := server.apiHandler()
 
 	req := httptest.NewRequest(http.MethodGet, "/__capabilities", nil)
@@ -174,7 +174,7 @@ func fetchRouteManifest(t *testing.T) map[string]route.Policy {
 // the declarative path that replaced the in-handler guards.
 func TestMethodGateRejectsWrongMethod(t *testing.T) {
 	server, _, token := newTestServerWithAuth(t)
-	server.writeLimiter = ratelimit.NewRateLimiter(WriteRateLimit, WriteBurst)
+	server.writeLimiter = ratelimit.New(WriteRateLimit, WriteBurst)
 	mux := server.apiHandler()
 
 	// /api/v1/topology is GET-only; a DELETE (with a read-write bearer so it
@@ -195,7 +195,7 @@ func TestMethodGateRejectsWrongMethod(t *testing.T) {
 
 func TestSPAIsPublicButAPIRemainsAuthenticated(t *testing.T) {
 	server, _, token := newTestServerWithAuth(t)
-	server.writeLimiter = ratelimit.NewRateLimiter(WriteRateLimit, WriteBurst)
+	server.writeLimiter = ratelimit.New(WriteRateLimit, WriteBurst)
 	mux := server.apiHandler()
 
 	spaReq := httptest.NewRequest(http.MethodGet, "https://niac.example/", nil)

@@ -286,7 +286,7 @@ func TestDraftTopologyRouteUsesDraftWritePolicy(t *testing.T) {
 
 	server, _, rwToken := newTestServerWithAuth(t)
 	lib := attachDraftLibrary(t, server)
-	server.writeLimiter = ratelimit.NewRateLimiter(WriteRateLimit, WriteBurst)
+	server.writeLimiter = ratelimit.New(WriteRateLimit, WriteBurst)
 	draft, err := lib.CreateDraft("topology", topologyDraftYAML)
 	if err != nil {
 		t.Fatalf("CreateDraft: %v", err)

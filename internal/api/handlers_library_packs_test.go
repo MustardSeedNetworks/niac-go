@@ -26,7 +26,7 @@ import (
 func newPackLibraryMux(t *testing.T) (*Server, http.Handler, string, string) {
 	t.Helper()
 	server, _, token := newTestServerWithAuth(t)
-	server.writeLimiter = ratelimit.NewRateLimiter(WriteRateLimit, WriteBurst)
+	server.writeLimiter = ratelimit.New(WriteRateLimit, WriteBurst)
 
 	root := t.TempDir()
 	lib, err := library.Open(root)

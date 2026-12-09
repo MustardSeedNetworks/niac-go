@@ -5,7 +5,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"net/netip"
 	"os"
 	"path/filepath"
 	"slices"
@@ -13,6 +12,7 @@ import (
 	"sync"
 	"time"
 
+	frl "github.com/MustardSeedNetworks/foundation/pkg/ratelimit"
 	"github.com/MustardSeedNetworks/foundation/pkg/supervise"
 	"github.com/gopacket/gopacket"
 
@@ -95,7 +95,7 @@ type Config struct {
 	// TrustedProxies are the CIDRs whose X-Forwarded-For may name the client
 	// the per-IP rate limiter counts against (#2174). Empty leaves loopback
 	// as the only trusted hop.
-	TrustedProxies []netip.Prefix
+	TrustedProxies frl.TrustedProxies
 	// AttachmentPolicies are operator-owned permissions for routed physical bindings.
 	AttachmentPolicies []fabric.PhysicalAttachmentPolicy
 	// DebugLevel is the verbosity every simulation starts at, 0 (quiet) to 3

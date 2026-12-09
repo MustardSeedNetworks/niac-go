@@ -1,45 +1,44 @@
 package api
 
 import (
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"testing"
 
-	"golang.org/x/time/rate"
-
 	"github.com/MustardSeedNetworks/niac-go/internal/api/ratelimit"
 )
 
-func TestRateLimitMiddleware(t *testing.T) {
-	// Create a test server with rate limiting
-	rl := ratelimit.NewRateLimiter(rate.Limit(100), 5)
-
-	handler := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		w.WriteHeader(http.StatusOK)
-	})
-
+// TestRateLimitKeysOnTheClientAddress checks the limiter and the client-address
+// policy compose: two clients behind one trusted proxy get separate budgets.
+func TestRateLimitKeysOnTheClientAddress(t *testing.T) {
 	srv := serverWithTrustedProxies(t, "")
+	h := ratelimit.Write(
+		ratelimit.New(1, 1), slog.New(slog.DiscardHandler), srv.clientIP, errorFunc,
+		func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) },
+	)
 
-	// Create middleware function
-	middleware := func(next http.HandlerFunc) http.HandlerFunc {
-		return func(w http.ResponseWriter, r *http.Request) {
-			limiter := rl.GetLimiter(srv.clientIP(r))
-			if !limiter.Allow() {
-				http.Error(w, "rate limit exceeded", http.StatusTooManyRequests)
-				return
-			}
-			next(w, r)
+	post := func(xff string) int {
+		req := httptest.NewRequest(http.MethodPost, "/test", nil)
+		req.RemoteAddr = "127.0.0.1:1234"
+		req.Header.Set("X-Forwarded-For", xff)
+		rec := httptest.NewRecorder()
+		h(rec, req)
+
+		if rec.Code == http.StatusTooManyRequests && rec.Header().Get("Retry-After") == "" {
+			t.Error("429 carries no Retry-After")
 		}
+
+		return rec.Code
 	}
 
-	// Test normal request
-	req := httptest.NewRequest(http.MethodGet, "/test", nil)
-	req.RemoteAddr = "192.168.1.1:1234"
-	rec := httptest.NewRecorder()
-
-	middleware(handler)(rec, req)
-
-	if rec.Code != http.StatusOK {
-		t.Errorf("status = %d, want %d", rec.Code, http.StatusOK)
+	if got := post("203.0.113.1"); got != http.StatusOK {
+		t.Fatalf("first client = %d, want 200", got)
+	}
+	if got := post("203.0.113.1"); got != http.StatusTooManyRequests {
+		t.Fatalf("same client again = %d, want 429", got)
+	}
+	if got := post("203.0.113.2"); got != http.StatusOK {
+		t.Errorf("second client = %d, want its own budget", got)
 	}
 }
