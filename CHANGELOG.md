@@ -5,6 +5,17 @@ All notable changes to NIAC will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.138.0](https://github.com/MustardSeedNetworks/niac-go/compare/v0.137.3...v0.138.0) (2026-12-09)
+
+
+### ⚠ BREAKING CHANGES
+
+* **api:** the CLI no longer works against a daemon that has no administrator; set one up first (`niac setup --generate-password`).
+
+### Features
+
+* **api:** the local CLI credential is a session bound to the account ([#3322](https://github.com/MustardSeedNetworks/niac-go/issues/3322)) ([2f3cc62](https://github.com/MustardSeedNetworks/niac-go/commit/2f3cc620c065c9d3087c39ae2f06b2c1492872fc)), closes [#3295](https://github.com/MustardSeedNetworks/niac-go/issues/3295)
+
 ## [0.137.3](https://github.com/MustardSeedNetworks/niac-go/compare/v0.137.2...v0.137.3) (2026-12-09)
 
 
