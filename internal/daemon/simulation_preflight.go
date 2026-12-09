@@ -9,6 +9,7 @@ import (
 	"github.com/MustardSeedNetworks/niac-go/internal/api"
 	"github.com/MustardSeedNetworks/niac-go/internal/fabric"
 	"github.com/MustardSeedNetworks/niac-go/internal/protocols"
+	"github.com/MustardSeedNetworks/niac-go/internal/scenario"
 )
 
 // PreflightSimulation compiles a request without opening capture or changing
@@ -60,6 +61,9 @@ func (d *Daemon) AttachmentPolicies() []fabric.PhysicalAttachmentPolicy {
 func (d *Daemon) SimulationAttachments(
 	req api.SimulationRequest,
 ) (api.SimulationAttachments, error) {
+	if attachments, ok := packAttachments(req); ok {
+		return attachments, nil
+	}
 	cfg, _, err := loadValidSimulationConfig(resolveExampleRequest(req))
 	if err != nil {
 		return api.SimulationAttachments{}, err
@@ -72,4 +76,23 @@ func (d *Daemon) SimulationAttachments(
 		attachments.Attachments = append(attachments.Attachments, attachment.Name)
 	}
 	return attachments, nil
+}
+
+// packAttachments answers for a shipped scenario pack from its definition.
+// Generating a 300-device pack to read one name took most of a second idle and
+// several beside a running scenario, and the UI asks as soon as a pack is
+// picked. Every pack is routed and binds the one tester attachment its request
+// names (TestPackAttachmentsMatchTheGeneratedPack holds that). A library file
+// that shadows the pack's name is read the ordinary way.
+func packAttachments(req api.SimulationRequest) (api.SimulationAttachments, bool) {
+	name, ok := exampleReference(req)
+	if !ok || resolvesOnDisk(req, name) {
+		return api.SimulationAttachments{}, false
+	}
+	for _, pack := range scenario.Packs() {
+		if pack.ID == name {
+			return api.SimulationAttachments{Routed: true, Attachments: []string{pack.Request.AttachmentName}}, true
+		}
+	}
+	return api.SimulationAttachments{}, false
 }
