@@ -705,12 +705,15 @@ jobs:
           packages: libpcap-dev
 
       # The acceptance tests drive the niac binary itself, found beside the
-      # module root as `make build` leaves it; the UI is not embedded, which
-      # nothing in the suite reads.
+      # module root as `make build` leaves it. Version ldflags as `make build`
+      # injects them; the UI is not embedded, so no UIBuildHash: nothing in
+      # the suite reads it.
       - name: Build the wire test binary and niac
         run: |
           go test -c -tags integration -o "$GITHUB_WORKSPACE/wiretest.test" ./internal/wiretest/
-          go build -o "$GITHUB_WORKSPACE/niac" ./cmd/niac
+          pkg=github.com/MustardSeedNetworks/niac-go/internal/version
+          go build -ldflags="-X $pkg.Version=$(git describe --tags --always --dirty) -X $pkg.Commit=$(git rev-parse --short HEAD) -X $pkg.BuildTime=$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+            -o "$GITHUB_WORKSPACE/niac" ./cmd/niac
 
       # Run from the package directory: the suite reads testdata/ relative to
       # it, as `go test` would.
