@@ -3,11 +3,12 @@ import {
   isDeviceBehaviorFaultType,
   isInterfaceBehaviorFaultType,
 } from '../../api/behavior-fault-types';
-import { isBehaviorActionType } from '../../api/behavior-timeline-types';
+import { isBehaviorActionType, isRoamCause } from '../../api/behavior-timeline-types';
 import type {
   DraftBehaviorAction,
   DraftBehaviorFault,
   DraftBehaviorPhase,
+  DraftBehaviorRoam,
   DraftBehaviorTimeline,
   DraftBehaviorTraffic,
 } from '../../api/library-client';
@@ -97,6 +98,22 @@ function phase(value: unknown): DraftBehaviorPhase | null {
     faults: Array.isArray(item.faults)
       ? item.faults.map(fault).filter((entry): entry is DraftBehaviorFault => entry !== null)
       : [],
+    roams: Array.isArray(item.roams)
+      ? item.roams.map(roam).filter((entry): entry is DraftBehaviorRoam => entry !== null)
+      : [],
+  };
+}
+
+function roam(value: unknown): DraftBehaviorRoam | null {
+  const item = record(value);
+  if (!item) return null;
+  const cause = text(item.cause);
+  return {
+    station: text(item.station),
+    from: text(item.from),
+    to: text(item.to),
+    cause: isRoamCause(cause) ? cause : '',
+    txPowerDbm: integer(item.tx_power_dbm),
   };
 }
 

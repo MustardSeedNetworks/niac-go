@@ -17,7 +17,8 @@ export const validBehaviorTimelines = (timelines: DraftBehaviorTimeline[]) =>
           phase.name.trim() &&
           phase.startOffsetMs >= 0 &&
           phase.durationMs > 0 &&
-          phase.traffic.length + phase.faults.length + phase.actions.length > 0 &&
+          phase.traffic.length + phase.faults.length + phase.actions.length + phase.roams.length >
+            0 &&
           phase.traffic.every(
             (action) =>
               action.device &&

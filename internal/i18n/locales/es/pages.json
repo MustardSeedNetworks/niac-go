@@ -385,7 +385,7 @@
         "interface_errors": "Errores de interfaz",
         "packet_discards": "Descartes de paquetes"
       },
-      "help": "Programa tráfico, fallas y operaciones de dispositivo. La recuperación continúa desde el último estado guardado.",
+      "help": "Programa tráfico, fallas, operaciones de dispositivo e itinerancias de estaciones. La recuperación continúa desde el último estado guardado.",
       "interface": "Interfaz",
       "linkDownEffect": "Fuerza la caída del enlace de la interfaz seleccionada.",
       "needsDevice": "Agregue un dispositivo antes de programar comportamientos. El tráfico y las fallas de interfaz también requieren una interfaz.",
@@ -396,12 +396,35 @@
       "removeTimeline": "Quitar cronograma",
       "removeTraffic": "Quitar tráfico",
       "repetitions": "Repeticiones",
-      "reset": "Restablecer tráfico y fallas al finalizar",
+      "reset": "Restablecer tráfico, fallas e itinerancias al finalizar",
       "resourcePercent": "Utilización (%)",
       "save": "Guardar comportamientos",
       "startsAfter": "Comienza después de (segundos)",
       "timelineName": "Nombre del cronograma",
-      "utilization": "Utilización (%)"
+      "utilization": "Utilización (%)",
+      "addRoam": "Agregar itinerancia de estación",
+      "removeRoam": "Quitar itinerancia de estación",
+      "roamStation": "Estación",
+      "roamStationOption": "{{mac}} en {{ssid}} ({{accessPoint}})",
+      "roamFrom": "Desde el punto de acceso",
+      "roamTo": "Hacia el punto de acceso",
+      "roamCause": "Causa",
+      "roamCauses": {
+        "none": "Ninguna",
+        "radio_down": "La radio anterior se cae",
+        "tx_power_drop": "La radio anterior reduce su potencia de transmisión"
+      },
+      "roamTxPower": "Potencia de transmisión reducida (1–{{highest}} dBm)",
+      "roamEffect": "Mueve la estación al inicio de la fase: el punto de acceso anterior la quita de su tabla de clientes y el nuevo la agrega. Restablecer la devuelve y restaura la radio anterior. La estación debe estar en el punto de acceso de origen cuando empieza la fase.",
+      "roamNeedsSecondAccessPoint": "Para mover una estación, agregue un segundo punto de acceso que sirva su SSID.",
+      "roamProblems": {
+        "station": "Elija una estación definida como cliente inalámbrico.",
+        "duplicateStation": "Esta estación ya se mueve en esta fase. Quite una de las dos itinerancias.",
+        "sameAccessPoint": "Elija otro punto de acceso de destino.",
+        "ssid": "Elija puntos de acceso que sirvan ambos el SSID de la estación.",
+        "causeNeedsSnmp": "{{accessPoint}} no tiene SNMP, así que un sondeo no vería la causa. Habilite su agente SNMP o no elija causa.",
+        "txPower": "Ingrese una potencia inferior a cada radio de {{accessPoint}} que sirve el SSID de la estación."
+      }
     },
     "cancelLabel": "Cancelar",
     "description": "Construye y valida un borrador guardado antes de iniciar una simulación.",

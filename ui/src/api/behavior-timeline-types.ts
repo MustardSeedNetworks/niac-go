@@ -14,6 +14,25 @@ export interface DraftBehaviorPhase {
   traffic: DraftBehaviorTraffic[];
   faults: DraftBehaviorFault[];
   actions: DraftBehaviorAction[];
+  roams: DraftBehaviorRoam[];
+}
+
+export const roamCauses = ['radio_down', 'tx_power_drop'] as const;
+
+export type RoamCause = (typeof roamCauses)[number];
+
+export const isRoamCause = (cause: string): cause is RoamCause =>
+  (roamCauses as readonly string[]).includes(cause);
+
+// One station reassociating from one access point to another at phase entry.
+// An empty cause is a plain roam. txPowerDbm stays 0 unless the cause is
+// tx_power_drop: the daemon refuses a power without the drop that uses it.
+export interface DraftBehaviorRoam {
+  station: string;
+  from: string;
+  to: string;
+  cause: RoamCause | '';
+  txPowerDbm: number;
 }
 
 export interface DraftBehaviorTimeline {
