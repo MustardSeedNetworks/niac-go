@@ -5,6 +5,19 @@ All notable changes to NIAC will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.143.1](https://github.com/MustardSeedNetworks/niac-go/compare/v0.143.0...v0.143.1) (2026-12-09)
+
+
+### Bug Fixes
+
+* **deps:** update dependency lucide-react to v1.86.0 ([#3407](https://github.com/MustardSeedNetworks/niac-go/issues/3407)) ([569dcc8](https://github.com/MustardSeedNetworks/niac-go/commit/569dcc8af90fc4e58f1f73bd8125bec0857baeaa))
+* **ui:** say scenario and port on the Simulation page, and name the running scenario in the sidebar ([#3401](https://github.com/MustardSeedNetworks/niac-go/issues/3401)) ([a4ea199](https://github.com/MustardSeedNetworks/niac-go/commit/a4ea199fdfa87706a2ad69d34eadab2d59006f3e))
+
+
+### Miscellaneous
+
+* **deps:** update dependency @vitejs/plugin-react to v6.3.1 ([#3406](https://github.com/MustardSeedNetworks/niac-go/issues/3406)) ([df7313c](https://github.com/MustardSeedNetworks/niac-go/commit/df7313cf31a3a2dad0c861bcbed6397c019f6d33))
+
 ## [0.143.0](https://github.com/MustardSeedNetworks/niac-go/compare/v0.142.0...v0.143.0) (2026-12-09)
 
 
