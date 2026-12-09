@@ -5,6 +5,27 @@ All notable changes to NIAC will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.141.0](https://github.com/MustardSeedNetworks/niac-go/compare/v0.140.1...v0.141.0) (2026-12-09)
+
+
+### ⚠ BREAKING CHANGES
+
+* **auth:** password step-up for host actions; interface approval asks for it ([#3374](https://github.com/MustardSeedNetworks/niac-go/issues/3374))
+
+### Features
+
+* **auth:** password step-up for host actions; interface approval asks for it ([#3374](https://github.com/MustardSeedNetworks/niac-go/issues/3374)) ([04a2df8](https://github.com/MustardSeedNetworks/niac-go/commit/04a2df81c7c5d8d56e2fa315c3c1a1ae1ebaca19))
+
+
+### Bug Fixes
+
+* **ui:** name the running scenario, say what a tester sees, keep Stop in reach ([#3381](https://github.com/MustardSeedNetworks/niac-go/issues/3381)) ([5e867a0](https://github.com/MustardSeedNetworks/niac-go/commit/5e867a01c992c2f84ffd2debbedd9e0af643b9e4)), closes [#3370](https://github.com/MustardSeedNetworks/niac-go/issues/3370)
+
+
+### Tests
+
+* **wiretest:** read each DHCP exchange from its own capture handle ([#3384](https://github.com/MustardSeedNetworks/niac-go/issues/3384)) ([4ebc291](https://github.com/MustardSeedNetworks/niac-go/commit/4ebc2918672818fb56b33876553e3774971a21ee)), closes [#3382](https://github.com/MustardSeedNetworks/niac-go/issues/3382)
+
 ## [0.140.1](https://github.com/MustardSeedNetworks/niac-go/compare/v0.140.0...v0.140.1) (2026-12-09)
 
 
