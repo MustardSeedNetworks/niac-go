@@ -65,23 +65,18 @@ func TestApproveAttachment(t *testing.T) {
 			policy:   direct,
 			wantCode: apierr.Conflict,
 		},
-		{name: "an approval the daemon already holds writes nothing", existing: []fabric.PhysicalAttachmentPolicy{direct}, policy: direct},
+		{
+			name:     "an approval the daemon already holds writes nothing",
+			existing: []fabric.PhysicalAttachmentPolicy{direct},
+			policy:   direct,
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			d, path := approvingDaemon(t, tt.existing...)
 			err := d.ApproveAttachment(tt.policy)
 			if tt.wantCode != "" {
-				refusal, ok := apierr.As(err)
-				if !ok || refusal.Code != tt.wantCode {
-					t.Fatalf("ApproveAttachment() = %v, want code %s", err, tt.wantCode)
-				}
-				if refusal.Hint == "" {
-					t.Errorf("refusal %q has no hint", refusal.Message)
-				}
-				if _, statErr := os.Stat(path); !os.IsNotExist(statErr) {
-					t.Errorf("a refused approval wrote %s", path)
-				}
+				assertRefused(t, err, tt.wantCode, path)
 				return
 			}
 			if err != nil {
@@ -92,17 +87,38 @@ func TestApproveAttachment(t *testing.T) {
 			}) {
 				t.Errorf("AttachmentPolicies() = %v, want it to hold %v", d.AttachmentPolicies(), tt.policy)
 			}
-			data, readErr := os.ReadFile(path)
-			if tt.wantFile == "" {
-				if !os.IsNotExist(readErr) {
-					t.Errorf("approval already held wrote %q", data)
-				}
-				return
-			}
-			if readErr != nil || string(data) != tt.wantFile {
-				t.Errorf("policy file = %q (%v), want %q", data, readErr, tt.wantFile)
-			}
+			assertPolicyFile(t, path, tt.wantFile)
 		})
+	}
+}
+
+// assertRefused checks a refusal is typed, says what to do, and wrote nothing.
+func assertRefused(t *testing.T, err error, want apierr.Code, path string) {
+	t.Helper()
+	refusal, ok := apierr.As(err)
+	if !ok || refusal.Code != want {
+		t.Fatalf("ApproveAttachment() = %v, want code %s", err, want)
+	}
+	if refusal.Hint == "" {
+		t.Errorf("refusal %q has no hint", refusal.Message)
+	}
+	if _, statErr := os.Stat(path); !os.IsNotExist(statErr) {
+		t.Errorf("a refused approval wrote %s", path)
+	}
+}
+
+// assertPolicyFile checks the file holds want, or does not exist when want is "".
+func assertPolicyFile(t *testing.T, path, want string) {
+	t.Helper()
+	data, err := os.ReadFile(path)
+	if want == "" {
+		if !os.IsNotExist(err) {
+			t.Errorf("approval already held wrote %q", data)
+		}
+		return
+	}
+	if err != nil || string(data) != want {
+		t.Errorf("policy file = %q (%v), want %q", data, err, want)
 	}
 }
 
@@ -110,7 +126,11 @@ func TestApproveAttachment(t *testing.T) {
 // approves the same binding.
 func TestApprovedAttachmentIsWhatTheNextDaemonLoads(t *testing.T) {
 	d, path := approvingDaemon(t)
-	policy := fabric.PhysicalAttachmentPolicy{Interface: "lo0", Mode: fabric.ModeTrunk, AllowedVLANs: []uint16{200, 201}}
+	policy := fabric.PhysicalAttachmentPolicy{
+		Interface:    "lo0",
+		Mode:         fabric.ModeTrunk,
+		AllowedVLANs: []uint16{200, 201},
+	}
 	if err := d.ApproveAttachment(policy); err != nil {
 		t.Fatal(err)
 	}

@@ -292,7 +292,12 @@ func TestAdd(t *testing.T) {
 			name: "keeps comments and appends", existing: "# lab\neth0=access:200\n", policy: "eth1=direct",
 			wantAdded: true, wantFile: "# lab\neth0=access:200\neth1=direct\n",
 		},
-		{name: "a held policy changes nothing", existing: "en10=direct\n", policy: "en10=direct", wantFile: "en10=direct\n"},
+		{
+			name:     "a held policy changes nothing",
+			existing: "en10=direct\n",
+			policy:   "en10=direct",
+			wantFile: "en10=direct\n",
+		},
 		{
 			name: "a contradiction is refused whole", existing: "en10=access:200\n", policy: "en10=direct",
 			wantFile: "en10=access:200\n", wantErr: "cannot combine direct",
@@ -311,13 +316,7 @@ func TestAdd(t *testing.T) {
 				t.Fatal(err)
 			}
 			added, err := attachpolicy.Add(path, trustSelf(), policy)
-			if tt.wantErr != "" {
-				if err == nil || !strings.Contains(err.Error(), tt.wantErr) {
-					t.Fatalf("Add() = %v, want containing %q", err, tt.wantErr)
-				}
-			} else if err != nil {
-				t.Fatalf("Add() = %v", err)
-			}
+			assertErrContains(t, err, tt.wantErr)
 			if added != tt.wantAdded {
 				t.Errorf("added = %v, want %v", added, tt.wantAdded)
 			}
@@ -325,5 +324,19 @@ func TestAdd(t *testing.T) {
 				t.Errorf("file = %q, want %q", data, tt.wantFile)
 			}
 		})
+	}
+}
+
+// assertErrContains checks err is nil when want is "", else that it says want.
+func assertErrContains(t *testing.T, err error, want string) {
+	t.Helper()
+	if want == "" {
+		if err != nil {
+			t.Fatalf("err = %v, want none", err)
+		}
+		return
+	}
+	if err == nil || !strings.Contains(err.Error(), want) {
+		t.Fatalf("err = %v, want containing %q", err, want)
 	}
 }

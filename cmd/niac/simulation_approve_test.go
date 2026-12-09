@@ -48,21 +48,29 @@ func TestApproveInterfaceForStart(t *testing.T) {
 			existing: []cliclient.AttachmentPolicy{{Interface: "en10", Mode: "direct"}}, ask: noTerminal,
 		},
 		{
-			name: "--approve-interface approves direct", options: simulationCLIOptions{iface: "en10", approveInterface: true},
-			ask: noTerminal, wantApproved: []cliclient.AttachmentPolicy{{Interface: "en10", Mode: "direct"}},
+			name:         "--approve-interface approves direct",
+			options:      simulationCLIOptions{iface: "en10", approveInterface: true},
+			ask:          noTerminal,
+			wantApproved: []cliclient.AttachmentPolicy{{Interface: "en10", Mode: "direct"}},
 		},
 		{
 			name: "--approve-interface keeps the start's access VLAN",
 			options: simulationCLIOptions{
 				iface: "en10", approveInterface: true, mode: "access", accessVLAN: 200,
 			},
-			ask: noTerminal, wantApproved: []cliclient.AttachmentPolicy{{Interface: "en10", Mode: "access", AccessVLAN: 200}},
+			ask:          noTerminal,
+			wantApproved: []cliclient.AttachmentPolicy{{Interface: "en10", Mode: "access", AccessVLAN: 200}},
 		},
 		{
 			name: "yes at the prompt approves", options: simulationCLIOptions{iface: "en10"},
 			ask: answer(true), wantApproved: []cliclient.AttachmentPolicy{{Interface: "en10", Mode: "direct"}},
 		},
-		{name: "no at the prompt starts nothing", options: simulationCLIOptions{iface: "en10"}, ask: answer(false), wantErr: "was not approved"},
+		{
+			name:    "no at the prompt starts nothing",
+			options: simulationCLIOptions{iface: "en10"},
+			ask:     answer(false),
+			wantErr: "was not approved",
+		},
 		{
 			name: "a script without the flag gets a typed refusal", options: simulationCLIOptions{iface: "en10"},
 			ask: noTerminal, wantCode: apierr.InterfaceNotApproved,
@@ -78,19 +86,7 @@ func TestApproveInterfaceForStart(t *testing.T) {
 			daemon := &fakeApprover{policies: tt.existing, approveErr: tt.approveErr}
 			options := tt.options
 			err := approveInterfaceForStart(t.Context(), daemon, &options, tt.ask)
-			switch {
-			case tt.wantCode != "":
-				refusal, ok := apierr.As(err)
-				if !ok || refusal.Code != tt.wantCode || refusal.Hint == "" {
-					t.Fatalf("err = %v, want %s with a hint", err, tt.wantCode)
-				}
-			case tt.wantErr != "":
-				if err == nil || !strings.Contains(err.Error(), tt.wantErr) {
-					t.Fatalf("err = %v, want containing %q", err, tt.wantErr)
-				}
-			case err != nil:
-				t.Fatalf("err = %v", err)
-			}
+			assertApprovalResult(t, err, tt.wantCode, tt.wantErr)
 			if fmt.Sprint(daemon.approved) != fmt.Sprint(tt.wantApproved) {
 				t.Fatalf("approved = %v, want %v", daemon.approved, tt.wantApproved)
 			}
@@ -98,5 +94,24 @@ func TestApproveInterfaceForStart(t *testing.T) {
 				t.Errorf("start mode = %q, want the approved %q", options.mode, tt.wantApproved[0].Mode)
 			}
 		})
+	}
+}
+
+// assertApprovalResult checks err is a typed refusal with a hint (code), an
+// error saying text, or nil when neither is wanted.
+func assertApprovalResult(t *testing.T, err error, code apierr.Code, text string) {
+	t.Helper()
+	switch {
+	case code != "":
+		refusal, ok := apierr.As(err)
+		if !ok || refusal.Code != code || refusal.Hint == "" {
+			t.Fatalf("err = %v, want %s with a hint", err, code)
+		}
+	case text != "":
+		if err == nil || !strings.Contains(err.Error(), text) {
+			t.Fatalf("err = %v, want containing %q", err, text)
+		}
+	case err != nil:
+		t.Fatalf("err = %v", err)
 	}
 }

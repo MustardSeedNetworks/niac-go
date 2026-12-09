@@ -99,8 +99,11 @@ test('an approved interface stays approved across a daemon restart', async ({ pa
         interface: loopback,
         mode: 'direct',
       });
+      // The saved scenario comes back on its own, which recovery refuses for an
+      // interface the restarted daemon does not approve.
       await page.goto(`${baseURL}/runtime`);
-      await expect(page.getByTestId(`interface-${loopback}`)).toContainText('approved (direct)');
+      await expect(page.getByTestId('running-simulation-card')).toBeVisible();
+      await expect(page.getByTestId('saved-session-recovery-card')).toHaveCount(0);
     },
     'e2e-dry-run0=direct',
     undefined,

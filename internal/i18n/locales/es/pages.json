@@ -337,7 +337,7 @@
       "confirm": "Permitir e iniciar",
       "modeLabel": "Modo de conexión",
       "accessVlanLabel": "VLAN de acceso",
-      "trunkVlansLabel": "VLAN troncales (separadas por comas)",
+      "trunkVlansLabel": "VLAN de trunk (separadas por comas)",
       "accessVlanInvalid": "Introduzca una VLAN entre 1 y 4094.",
       "trunkVlansInvalid": "Introduzca VLAN entre 1 y 4094, separadas por comas."
     }
