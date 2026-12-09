@@ -19,21 +19,15 @@ internal/protocols/snmp/mibzip.go | zip archive magic bytes
 internal/protocols/udp.go | protocol magic-number constant
 
 # Developer instructions, tests, generated locks, and tool configuration.
-AGENTS.md | developer-only agent instructions
-**/AGENTS.md | developer-only agent instructions
 CODE_INDEX.md | developer-only code index
 CONTRIBUTING.md | developer-only contributor instructions naming dev tooling
 .github/** | developer CI and bot configuration
 docs/adr/** | architecture decision records are developer-facing design history
-.ignore | developer-tool path rules
 .serena/** | developer agent tooling
 .gitignore | developer-tool path rules
 .markdownlint-cli2.jsonc | developer-tool path rules
-.markdownlintignore | developer-tool path rules
-codecov.yml | developer-tool path rules
 scripts/i18n/banned-vocab.txt | policy term source
 scripts/i18n/** | developer i18n tooling
-scripts/test-check-banned-vocabulary.py | checker fixture self-tests
 **/*_test.go | developer test fixtures and protocol terminology
 ui/**/*.test.ts | developer test fixtures
 ui/**/*.test.tsx | developer test fixtures
@@ -41,7 +35,6 @@ ui/e2e/** | developer end-to-end test fixtures
 package-lock.json | generated dependency lockfile
 ui/package-lock.json | generated dependency lockfile
 .golangci.yml | developer linter rule identifiers
-.clang-tidy | developer linter rule identifiers
 ui/vite.config.ts | developer-tool path rules
 ui/vitest.config.ts | developer-tool path rules
 internal/api/decode.go | capture file-format magic bytes

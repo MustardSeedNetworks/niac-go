@@ -97,13 +97,29 @@ class Gate:
         return cmds
 
 
+@dataclass(frozen=True)
+class SharedGate:
+    """A check from the fleet's shared copy in MustardSeedNetworks/.github,
+    run through scripts/shared-check.sh. Its own files here are the shim, the
+    ci.yml line that pins it, and this repo's policy file for it
+    (`scripts/<name>-*`)."""
+
+    name: str
+    inputs: tuple[str, ...]
+
+    def reads(self, path: str) -> bool:
+        own = ("scripts/shared-check.sh", ".github/workflows/ci.yml", f"scripts/{self.name}-*")
+        return matches_any(path, self.inputs + own)
+
+    def commands(self) -> list[list[str]]:
+        return [["./scripts/shared-check.sh", self.name]]
+
+
 GATES = (
     Gate(
         "scripts/check-authoring-parity.py",
         ("docs/schemas/*", "ui/src/components/*"),
     ),
-    Gate("scripts/check-banned-vocabulary.py", ("*",)),
-    Gate("scripts/check-component-variants.py", ("ui/src/*",)),
     Gate("scripts/check-docs-truth.py", ("docs/*", "examples/*", "*.go")),
     Gate("scripts/check-fetch-error-states.py", ("ui/src/*",)),
     Gate("scripts/check-file-size.sh", ("*.go", "ui/src/*")),
@@ -126,7 +142,6 @@ GATES = (
     Gate("scripts/check-layering.py", ("internal/*.go",)),
     Gate("scripts/check-library-stdout.sh", ("internal/*.go",)),
     Gate("scripts/check-output-escaping.sh", ("internal/api/*", "ui/src/*")),
-    Gate("scripts/check-package-reachability.sh", ("*.go", "go.mod")),
     Gate("scripts/check-race-shards.sh", ("*.go", "go.mod", "scripts/race-shard.sh")),
     Gate(
         "scripts/check-page-stories.py",
@@ -138,16 +153,21 @@ GATES = (
     ),
     Gate("scripts/check-starter-walks.sh", ("internal/library/starter/walks/*",)),
     Gate("scripts/check-token-discipline.sh", ("ui/src/*",)),
-    Gate("scripts/check-tsconfig-flags.py", ("ui/tsconfig*.json",)),
 )
 
-# Gates with no file inputs to select on. check-stale-tests is a precondition
-# the make target runs first; check-release-notes compares CHANGELOG.md with
+# stale-tests is not here: it is a precondition the make target runs first.
+SHARED_GATES = (
+    SharedGate("banned-vocabulary", ("*",)),
+    SharedGate("component-variants", ("ui/src/*",)),
+    SharedGate("package-reachability", ("*.go", "go.mod")),
+    SharedGate("tsconfig-flags", ("ui/tsconfig*.json",)),
+)
+
+# Gates with no file inputs to select on. check-release-notes compares CHANGELOG.md with
 # the commits since a tag, which only means something on the release branch;
 # check-webkit-libsoup inspects the installed Playwright WebKit, and only the
 # e2e CI job runs it (temporary, #2141).
 NOT_INPUT_DRIVEN = {
-    "scripts/check-stale-tests.sh",
     "scripts/check-release-notes.py",
     "scripts/check-webkit-libsoup.sh",
 }
@@ -321,7 +341,7 @@ def plan_docs(touched: list[str], plan: Plan, markdownlint: str) -> None:
 
 
 def plan_gates(touched: list[str], plan: Plan) -> None:
-    for gate in GATES:
+    for gate in (*GATES, *SHARED_GATES):
         if any(gate.reads(f) for f in touched):
             for cmd in gate.commands():
                 plan.steps.append(Step(f"gate {gate.name}", cmd))

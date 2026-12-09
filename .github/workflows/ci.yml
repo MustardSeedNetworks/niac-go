@@ -304,10 +304,6 @@ jobs:
         python3 scripts/test-check-authoring-parity.py
         python3 scripts/check-authoring-parity.py
 
-        # Variants on @layer components classes
-        python3 scripts/test-check-component-variants.py
-        python3 scripts/check-component-variants.py
-
         # Consumer demand extractor — SNMP request decoding
         python3 scripts/test-extract-oid-demand.py
 
@@ -326,13 +322,6 @@ jobs:
         # Device-editor manifest drift — generated forms match the schema
         python3 scripts/test-gen-device-editor-sections.py
         python3 scripts/gen-device-editor-sections.py --check
-
-        # TypeScript strictness contract
-        python3 scripts/check-tsconfig-flags.py
-
-        # Banned-vocabulary gate (strategy reset)
-        python3 scripts/test-check-banned-vocabulary.py
-        python3 scripts/check-banned-vocabulary.py
       test-command: go test -v -coverprofile=coverage.out ./...
       coverage-command: |
         COVERAGE=$(go tool cover -func=coverage.out | grep total | awk '{print $3}' | sed 's/%//')
@@ -988,7 +977,7 @@ jobs:
   # of .github@main (a canonical change there reaches this repo only when this
   # pin moves).
   ci-conformance:
-    uses: MustardSeedNetworks/.github/.github/workflows/ci-conformance.yml@01084737919b838098ce52ce348157fe95177af3 # .github#369, untagged
+    uses: MustardSeedNetworks/.github/.github/workflows/ci-conformance.yml@dc3b40c7d252be5a3b02479b9c4629c6fa9774fc # .github#371, untagged
     permissions:
       contents: read
       id-token: write
@@ -1012,6 +1001,16 @@ jobs:
       # local edit fails here by sha256, the way the theme file does.
       - name: Verify shared UI copies
         uses: MustardSeedNetworks/.github/.github/actions/ui-shared-verify@01084737919b838098ce52ce348157fe95177af3 # .github#369, untagged
+
+      # The fleet's shared gates, one copy in .github (G-21): the vocabulary
+      # policy, variants on `@layer components` classes (Tailwind compiles
+      # `sm:` on one to nothing, .github#80) and the TypeScript strictness
+      # contract. scripts/shared-check.sh reads this pin to run the same copy
+      # locally.
+      - name: Shared repo checks
+        uses: MustardSeedNetworks/.github/.github/actions/repo-checks@dc3b40c7d252be5a3b02479b9c4629c6fa9774fc # .github#371, untagged
+        with:
+          checks: banned-vocabulary component-variants tsconfig-flags
 
       - name: Check file sizes
         run: |
