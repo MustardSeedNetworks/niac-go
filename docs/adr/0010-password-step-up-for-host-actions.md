@@ -51,7 +51,7 @@ and mode changes, a service restart) is added to this list when it lands.
 Ordinary configuration (devices, scenarios, simulation start and stop) is not
 guarded: it changes NIAC, not the host.
 
-The mechanism lives in niac's `internal/api/account`. It is a foundation
+The mechanism lives in NIAC's `internal/api/account`. It is a foundation
 candidate once a second product needs it.
 
 ## Consequences
