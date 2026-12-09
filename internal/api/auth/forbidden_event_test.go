@@ -112,7 +112,7 @@ func TestMiddleware_EmitsForbiddenEventForReadOnlyWrite(t *testing.T) {
 			SecurityHeaders: func(http.ResponseWriter, *http.Request) {},
 			ClientIP:        testClientIP,
 			WriteErr:        recordErr(&status),
-			LocalToken:      func() string { return "" },
+			SetupRequired:   func() bool { return false },
 			Session:         func(*http.Request) (string, bool) { return "", false },
 		}, func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) })
 

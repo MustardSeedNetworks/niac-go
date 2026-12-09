@@ -63,12 +63,18 @@ type Config struct {
 	// Insecure skips verification. It exists for a daemon whose certificate
 	// this host cannot see, and says so on the command line.
 	Insecure bool
+	// Reload re-reads the local credential a daemon on this host publishes.
+	// The daemon replaces it on a schedule and a restart ends it, so a
+	// command that is refused re-reads it once and retries. Nil for a token
+	// from NIAC_API_TOKEN or the command line, which has nothing to re-read.
+	Reload func() string
 }
 
 // Client provides typed access to a running daemon.
 type Client struct {
 	baseURL    string
 	token      string
+	reload     func() string
 	certSource string
 	trustNote  string
 	http       *http.Client
@@ -98,6 +104,7 @@ func New(cfg Config) (*Client, error) {
 	return &Client{
 		baseURL:    strings.TrimSuffix(base, "/"),
 		token:      token,
+		reload:     cfg.Reload,
 		certSource: cfg.CertSource,
 		trustNote:  cfg.TrustNote,
 		http:       &http.Client{Transport: transport},
@@ -147,8 +154,31 @@ func (c *Client) get(ctx context.Context, path string, out any) error {
 }
 
 // open starts a request and hands back the body, which the caller closes. A
-// stream endpoint stays open until the context ends.
+// stream endpoint stays open until the context ends. A refused credential is
+// re-read once (reloadToken) and the request retried.
 func (c *Client) open(ctx context.Context, path string) (io.ReadCloser, error) {
+	body, err := c.openOnce(ctx, path)
+	if errors.Is(err, ErrUnauthorized) && c.reloadToken() {
+		return c.openOnce(ctx, path)
+	}
+	return body, err
+}
+
+// reloadToken picks up a credential the daemon published since this client
+// read its own, and reports whether there is a different one to retry with.
+func (c *Client) reloadToken() bool {
+	if c.reload == nil {
+		return false
+	}
+	token := c.reload()
+	if token == "" || token == c.token {
+		return false
+	}
+	c.token = token
+	return true
+}
+
+func (c *Client) openOnce(ctx context.Context, path string) (io.ReadCloser, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.baseURL+path, nil)
 	if err != nil {
 		return nil, fmt.Errorf("build request for %s: %w", path, err)

@@ -12,6 +12,8 @@ import (
 	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
 	"github.com/MustardSeedNetworks/foundation/pkg/apierr/classify"
 	"github.com/MustardSeedNetworks/foundation/pkg/redact"
+
+	"github.com/MustardSeedNetworks/niac-go/internal/api/auth"
 )
 
 // Every failed request is answered through foundation apierr (ADR 0006): a
@@ -50,6 +52,18 @@ func errorFunc(w http.ResponseWriter, r *http.Request, status int, code, message
 		writeAPIError(w, r, apierr.Wrap(errors.New("middleware code "+code), apierr.PermissionDenied, message,
 			"Fetch a fresh token from /api/v1/csrf-token and retry; reloading the page does this.").
 			WithField(csrfHeader))
+		return
+	}
+	if code == auth.CodeSetupRequired {
+		writeAPIError(w, r, apierr.Wrap(errors.New("middleware code "+code), apierr.Unauthenticated, message,
+			"Stop the daemon, run `niac setup --generate-password` on this host as the daemon's account, "+
+				"then start it again; or open the web UI and complete setup with the setup code."))
+		return
+	}
+	if status == http.StatusUnauthorized && code == "unauthorized" {
+		writeAPIError(w, r, apierr.Wrap(errors.New("middleware code "+code), apierr.Unauthenticated, message,
+			"Sign in to the web UI; from the command line on this host, run as the daemon's account or root "+
+				"so the CLI can read its local credential, or set NIAC_API_TOKEN."))
 		return
 	}
 	if status == http.StatusForbidden && code == "forbidden" {

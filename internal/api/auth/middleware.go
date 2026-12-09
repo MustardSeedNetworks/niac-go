@@ -3,7 +3,6 @@
 package auth
 
 import (
-	"crypto/subtle"
 	"log/slog"
 	"net/http"
 	"strings"
@@ -20,6 +19,9 @@ import (
 // writeError (which takes a []ErrorDetail this leaf must not import); the api
 // package adapts writeError to this type.
 type ErrorFunc func(w http.ResponseWriter, r *http.Request, status int, code, message string)
+
+// CodeSetupRequired is the refusal code for a daemon with no administrator.
+const CodeSetupRequired = "setup_required"
 
 // ClientIPFunc extracts the client IP from a request (the api injects its
 // getClientIP, which encodes the proxy-header policy).
@@ -38,14 +40,14 @@ type Deps struct {
 	SecurityHeaders func(http.ResponseWriter, *http.Request)
 	ClientIP        ClientIPFunc
 	WriteErr        ErrorFunc
-	// LocalToken returns the daemon's local command-line credential, an admin
-	// bearer published in a private file on the host for `niac status` and
-	// friends. Empty before the daemon publishes it.
-	LocalToken func() string
-	// Session reports the administrator a request's browser session (cookie,
-	// or the same access token as a bearer) speaks for. A session is admin
+	// Session reports the administrator a request's session speaks for: a
+	// browser session (cookie, or the same access token as a bearer) or the
+	// daemon's local command-line credential (a bearer only). Either is admin
 	// scope: it is the one human account.
 	Session func(*http.Request) (username string, ok bool)
+	// SetupRequired reports a daemon with no administrator yet, which has no
+	// local credential to publish; its refusal says how to set one up.
+	SetupRequired func() bool
 }
 
 // Middleware wraps a handler with security headers, per-IP rate limiting,
@@ -86,12 +88,6 @@ func Middleware(d Deps, next http.HandlerFunc) http.HandlerFunc {
 		// There is no unauthenticated path: a request without a session, the
 		// local CLI credential or an API token is refused, on any bind.
 		token := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
-		if local := d.LocalToken(); local != "" && token != "" &&
-			subtle.ConstantTimeCompare([]byte(token), []byte(local)) == 1 {
-			next(w, r.WithContext(WithScope(r.Context(), tokenstore.ScopeAdmin)))
-
-			return
-		}
 
 		var (
 			scope tokenstore.TokenScope
@@ -101,8 +97,12 @@ func Middleware(d Deps, next http.HandlerFunc) http.HandlerFunc {
 			scope, ok = tokens.Lookup(token)
 		}
 		if !ok {
-			d.WriteErr(w, r, http.StatusUnauthorized, "unauthorized",
-				"Invalid or missing authentication token")
+			code, message := "unauthorized", "Invalid or missing authentication token"
+			if d.SetupRequired() {
+				code, message = CodeSetupRequired, "NIAC has no administrator yet, so it has no credential "+
+					"for the command line or a browser."
+			}
+			d.WriteErr(w, r, http.StatusUnauthorized, code, message)
 			d.Logger.WarnContext(r.Context(),
 				"[API] Unauthorized request",
 				"event", "auth.unauthorized",

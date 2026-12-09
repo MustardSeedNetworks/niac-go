@@ -69,7 +69,9 @@ account; a new daemon has none and writes a one-time setup code to
 <data dir>/auth-setup/setup-code for the setup page (or run 'niac setup').
 Automation uses API tokens (NIAC_API_TOKEN, --api-token or --token-file).
 Local CLI commands read the credential the daemon publishes in
-<data dir>/cli/token, so they need the daemon's account or root.
+<data dir>/cli/token, so they need the daemon's account or root. The daemon
+publishes it once the administrator exists, replaces it every 12 hours and
+after recovery, and a restart ends it.
 
 Physical attachments a simulation may bind come from --attachment-policy flags
 and from the root-owned policy file 'niac attachment-policy' manages; the

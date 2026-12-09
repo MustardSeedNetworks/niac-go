@@ -62,8 +62,9 @@ func getStatus(t *testing.T, client *http.Client, url, bearer string) int {
 }
 
 // There is no tokenless mode any more: a loopback daemon with no API token
-// refuses every unauthenticated API request, and the local CLI credential it
-// publishes is admin.
+// refuses every unauthenticated API request. Before setup it has no
+// administrator to speak for, so it publishes no local CLI credential
+// (cli_publish_test.go covers the credential once setup has run).
 func TestLoopbackDaemonHasNoUnauthenticatedAccess(t *testing.T) {
 	s, dataDir, client := startLoopbackDaemon(t, "127.0.0.1:0")
 	base := "https://" + s.BoundAddr()
@@ -74,32 +75,21 @@ func TestLoopbackDaemonHasNoUnauthenticatedAccess(t *testing.T) {
 	if got := getStatus(t, client, base+"/api/v1/setup/status", ""); got != http.StatusOK {
 		t.Fatalf("setup status = %d, want 200 (public)", got)
 	}
-
 	path := CLITokenPath(dataDir)
-	b, err := os.ReadFile(path)
-	if err != nil {
-		t.Fatalf("read the CLI credential: %v", err)
+	if _, err := os.Stat(path); !errors.Is(err, fs.ErrNotExist) {
+		t.Fatalf("an unclaimed daemon published a CLI credential: %v", err)
 	}
 	if runtime.GOOS != "windows" {
-		if fi, statErr := os.Stat(path); statErr != nil || fi.Mode().Perm() != 0o600 {
-			t.Errorf("CLI credential mode = %v, %v; want 0600", fi, statErr)
+		if fi, statErr := os.Stat(filepath.Dir(path)); statErr != nil || fi.Mode().Perm()&0o077 != 0 {
+			t.Errorf("CLI credential directory = %v, %v; want private", fi, statErr)
 		}
-	}
-	if got := getStatus(t, client, base+"/api/v1/auth/scope", strings.TrimSpace(string(b))); got != http.StatusOK {
-		t.Fatalf("CLI credential = %d, want 200", got)
-	}
-	if got := getStatus(t, client, base+"/api/v1/auth/scope", "not-the-credential"); got != http.StatusUnauthorized {
-		t.Fatalf("wrong bearer = %d, want 401", got)
 	}
 
 	client.CloseIdleConnections()
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()
-	if err = s.Shutdown(ctx); err != nil {
+	if err := s.Shutdown(ctx); err != nil {
 		t.Fatal(err)
-	}
-	if _, err = os.Stat(path); !errors.Is(err, fs.ErrNotExist) {
-		t.Errorf("CLI credential survived shutdown: %v", err)
 	}
 }
 

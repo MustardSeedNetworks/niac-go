@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -112,13 +113,20 @@ func (c *Client) mutate(ctx context.Context, method, path string, input, output 
 	if err != nil {
 		return fmt.Errorf("encode %s request: %w", path, err)
 	}
-	for range 2 {
+	reloaded := false
+	for range 3 {
+		// The CSRF token is keyed to the bearer, so it is fetched again after
+		// the credential is re-read.
 		csrfToken, tokenErr := c.csrfToken(ctx)
 		if tokenErr != nil {
 			return tokenErr
 		}
 		request := mutation{method: method, path: path, payload: payload, output: output}
 		retry, requestErr := c.sendMutation(ctx, request, csrfToken)
+		if errors.Is(requestErr, ErrUnauthorized) && !reloaded && c.reloadToken() {
+			reloaded = true
+			continue
+		}
 		if !retry || requestErr == nil {
 			return requestErr
 		}
@@ -193,6 +201,11 @@ const csrfHeader = "X-CSRF-Token"
 // the body says which. A 401 is always this client's credential.
 func responseError(resp *http.Response, path string, body []byte, apiErr *APIError) error {
 	if resp.StatusCode == http.StatusUnauthorized {
+		// The daemon says why and what to do next (setup still pending, or a
+		// credential this account cannot read).
+		if apiErr != nil {
+			return fmt.Errorf("%w: %w", ErrUnauthorized, apiErr)
+		}
 		return fmt.Errorf("%w: run as the daemon's account or root to use its local credential, "+
 			"or set NIAC_API_TOKEN", ErrUnauthorized)
 	}

@@ -93,6 +93,7 @@ func (s *Server) handleSetupComplete(w http.ResponseWriter, r *http.Request) {
 	tokens, err := s.account.Setup(r.Context(), s.clientIP(r), req.Code, req.Username, req.Password)
 	switch {
 	case err == nil:
+		s.republishCLITokenAfter(r.Context(), "setup")
 		s.startSession(w, r, req.Username, tokens)
 	case errors.Is(err, setupcode.ErrMismatch), errors.Is(err, setupcode.ErrExpired):
 		authlog.Forbidden(r.Context(), s.logger, r, authlog.ReasonCredentials, s.clientIP(r), "")
@@ -193,6 +194,7 @@ func (s *Server) handleRecoveryComplete(w http.ResponseWriter, r *http.Request) 
 	err := s.account.Recover(r.Context(), s.clientIP(r), req.Token, req.Password)
 	switch {
 	case err == nil:
+		s.republishCLITokenAfter(r.Context(), "recovery")
 		w.WriteHeader(http.StatusNoContent)
 	case errors.Is(err, recovery.ErrMismatch), errors.Is(err, recovery.ErrExpired),
 		errors.Is(err, recovery.ErrNoToken), errors.Is(err, account.ErrUnclaimed):

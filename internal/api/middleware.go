@@ -21,27 +21,32 @@ func (s *Server) authDeps() auth.Deps {
 		SecurityHeaders: addSecurityHeaders,
 		ClientIP:        s.clientIP,
 		WriteErr:        errorFunc,
-		LocalToken:      s.localToken,
 		Session:         s.sessionUser,
+		SetupRequired:   s.setupRequired,
 	}
 }
 
-// sessionUser authenticates a request's browser session. The account is nil
-// until Start opens it (and in handler tests that never start a listener).
+// sessionUser authenticates a request's session: a browser session, or the
+// local CLI credential as a bearer (pkg/session refuses it from the cookie).
+// The account is nil until Start opens it (and in handler tests that never
+// start a listener).
 func (s *Server) sessionUser(r *http.Request) (string, bool) {
 	if s.account == nil {
 		return "", false
 	}
-	sessions := s.account.Sessions()
-	token, ok := sessions.AccessToken(r)
-	if !ok {
-		return "", false
-	}
-	claims, err := sessions.Authenticate(token)
+	claims, err := s.account.Sessions().AuthenticateRequest(r)
 	if err != nil {
 		return "", false
 	}
 	return claims.Username, true
+}
+
+// setupRequired reports a daemon whose administrator is not set up yet.
+func (s *Server) setupRequired() bool {
+	if s.account == nil {
+		return false
+	}
+	return s.account.Unclaimed()
 }
 
 // csrfKey is the CSRF session key for every route and for the token endpoint:

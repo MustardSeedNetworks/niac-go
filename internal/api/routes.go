@@ -664,6 +664,9 @@ func (s *Server) startWorkers(alertEvery time.Duration) {
 	s.workers.Add("api-alerts", restart, func(ctx context.Context) error {
 		return s.alertLoop(ctx, alertEvery)
 	})
+	s.workers.Add("api-cli-credential", restart, func(ctx context.Context) error {
+		return s.cliCredentialLoop(ctx, cliRepublishEvery)
+	})
 	if s.libraryReady() {
 		s.workers.Add("api-library-warm", restart, s.warmLibraryList)
 	}

@@ -38,6 +38,7 @@ import (
 	"github.com/MustardSeedNetworks/foundation/pkg/csrf"
 	"github.com/MustardSeedNetworks/foundation/pkg/httpserver"
 	frl "github.com/MustardSeedNetworks/foundation/pkg/ratelimit"
+	"github.com/MustardSeedNetworks/foundation/pkg/securedir"
 	"github.com/MustardSeedNetworks/foundation/pkg/supervise"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/api/account"
@@ -487,10 +488,12 @@ type Server struct {
 	// account is the human login: the administrator, setup, recovery and
 	// browser sessions. Opened by Start; nil before it.
 	account *account.Account
-	// cliToken is the local command-line credential, published under the
-	// data directory at cliTokenPath by Start (cli_token.go).
-	cliToken     string
+	// cliTokenPath is where the local command-line credential is published
+	// (cli_token.go); cliMu orders the publishers (start, setup, recovery and
+	// the schedule) and shutdown's removal.
+	cliMu        sync.Mutex
 	cliTokenPath string
+	cliTrust     securedir.Options
 	// pcapCache holds recent PCAP analyses (capture leaf, ADR-0006). It
 	// replaces the former package-global cache so the store is owned by the
 	// Server and isolated per instance in tests.

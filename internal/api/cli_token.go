@@ -4,23 +4,35 @@ package api
 
 // The local command-line credential. `niac status`, `niac simulation` and the
 // other daemon clients run on the daemon's host with nobody to type a
-// password, often from scripts and service units. The daemon mints a random
-// admin bearer at start and writes it to a private file under its data
-// directory; the CLI reads it when NIAC_API_TOKEN is not set. Reading the
-// file needs the daemon's account (or root), the same proof the setup code
-// asks for. It is regenerated on every start and removed on shutdown, so a
-// copy taken off the host stops working at the next restart.
+// password, often from scripts and service units. The daemon publishes a
+// pkg/session local credential for its administrator in a private file under
+// its data directory; the CLI reads it when NIAC_API_TOKEN is not set.
+// Reading the file needs the daemon's account (or root), the same proof the
+// setup code asks for. The credential is bound to the account epoch, so
+// recovery ends it, and the daemon republishes it at half its lifetime, after
+// setup and after recovery; a restart ends it with every other session. A
+// daemon with no administrator has no identity to speak for and publishes
+// nothing: setup publishes the first one.
 
 import (
-	"crypto/rand"
+	"context"
 	"errors"
 	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
+	"time"
 
 	"github.com/MustardSeedNetworks/foundation/pkg/securedir"
+	"github.com/MustardSeedNetworks/foundation/pkg/session"
+
+	"github.com/MustardSeedNetworks/niac-go/internal/api/account"
 )
+
+// cliRepublishEvery keeps a fresh credential published well inside its
+// lifetime. pkg/session keeps the one before it, so a command still holding
+// that one is not cut off.
+const cliRepublishEvery = session.LocalTTL / 2
 
 // CLITokenPath is where a daemon with this data directory publishes the local
 // command-line credential.
@@ -28,30 +40,77 @@ func CLITokenPath(dataDir string) string {
 	return filepath.Join(dataDir, "cli", "token")
 }
 
-// publishCLIToken mints the credential and writes it through securedir, so
-// the file is never readable by anyone outside the daemon's trusted set.
+// publishCLIToken secures the credential's directory and publishes the first
+// credential.
 func (s *Server) publishCLIToken(dataDir string, trust securedir.Options) error {
 	path := CLITokenPath(dataDir)
 	if err := securedir.Ensure(filepath.Dir(path), trust); err != nil {
 		return fmt.Errorf("secure the CLI credential directory: %w", err)
 	}
-	token := rand.Text()
-	if err := securedir.WriteFile(path, []byte(token+"\n"), trust); err != nil {
+	s.cliMu.Lock()
+	s.cliTokenPath, s.cliTrust = path, trust
+	s.cliMu.Unlock()
+	return s.republishCLIToken()
+}
+
+// republishCLIToken mints a fresh credential and replaces the published file
+// atomically. Before setup it removes any credential a previous run left.
+func (s *Server) republishCLIToken() error {
+	s.cliMu.Lock()
+	defer s.cliMu.Unlock()
+	if s.cliTokenPath == "" {
+		return nil
+	}
+	local, err := s.account.IssueLocal()
+	if errors.Is(err, account.ErrUnclaimed) {
+		return removeIfPresent(s.cliTokenPath)
+	}
+	if err != nil {
+		return fmt.Errorf("mint the CLI credential: %w", err)
+	}
+	if err = securedir.WriteFile(s.cliTokenPath, []byte(local.Token+"\n"), s.cliTrust); err != nil {
 		return fmt.Errorf("write the CLI credential: %w", err)
 	}
-	s.cliToken, s.cliTokenPath = token, path
 	return nil
+}
+
+// republishCLITokenAfter republishes after a change that moved the account
+// epoch (setup or recovery). Failing to is logged, not returned: the change
+// itself succeeded, and the next scheduled republish tries again.
+func (s *Server) republishCLITokenAfter(ctx context.Context, change string) {
+	if err := s.republishCLIToken(); err != nil {
+		s.logger.ErrorContext(ctx, "Could not publish the CLI credential", "event", "auth.cli_credential.failed",
+			"after", change, "error", err)
+	}
+}
+
+// cliCredentialLoop republishes the credential on a timer until ctx ends.
+func (s *Server) cliCredentialLoop(ctx context.Context, every time.Duration) error {
+	ticker := time.NewTicker(every)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return nil
+		case <-ticker.C:
+			s.republishCLITokenAfter(ctx, "schedule")
+		}
+	}
 }
 
 // removeCLIToken deletes the published credential at shutdown.
 func (s *Server) removeCLIToken() error {
+	s.cliMu.Lock()
+	defer s.cliMu.Unlock()
 	if s.cliTokenPath == "" {
 		return nil
 	}
-	if err := os.Remove(s.cliTokenPath); err != nil && !errors.Is(err, fs.ErrNotExist) {
+	return removeIfPresent(s.cliTokenPath)
+}
+
+func removeIfPresent(path string) error {
+	if err := os.Remove(path); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return fmt.Errorf("remove the CLI credential: %w", err)
 	}
 	return nil
 }
-
-func (s *Server) localToken() string { return s.cliToken }
