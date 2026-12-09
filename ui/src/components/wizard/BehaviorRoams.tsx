@@ -74,7 +74,7 @@ export function BehaviorRoams({ roams, wifi, onChange }: BehaviorRoamsProps) {
         const problem = roamProblem(wifi, roam, roams.slice(0, index));
         return (
           <div key={`roam-${index}`} data-testid="behavior-roam" className="stack">
-            <div className="grid gap-default md:grid-cols-[2fr_1fr_1fr_1fr_auto] md:items-end">
+            <div className="grid gap-default md:grid-cols-[2fr_1fr_1fr_1.5fr_auto] md:items-end">
               <FormField label={t('newSimWizard.behaviors.roamStation')}>
                 {(control) => (
                   <Select
