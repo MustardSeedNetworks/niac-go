@@ -23,8 +23,15 @@ import (
 // niac-attachment-approve@.service runs for one connection on its socket.
 func platformPolicyCommands() []*cobra.Command {
 	return []*cobra.Command{{
-		Use:    "record-approval",
-		Short:  "Record one approval for the niac service account (run by systemd)",
+		Use:   "record-approval",
+		Short: "Record one approval for the niac service account (run by systemd)",
+		Long: `Read one INTERFACE=MODE line from the socket connection systemd passes on
+stdin, check it (the peer is the niac account, the interface exists, the line
+does not contradict the file) and append it to the root-owned attachment
+policy file. niac-attachment-approve@.service runs this as root for each
+connection on /run/niac-attachment-approve.sock; it is not run by hand.`,
+		Example: `  # Not run by hand: systemd starts it for each connection
+  systemctl status niac-attachment-approve.socket`,
 		Hidden: true,
 		Args:   cobra.NoArgs,
 		RunE:   func(*cobra.Command, []string) error { return recordApproval() },
