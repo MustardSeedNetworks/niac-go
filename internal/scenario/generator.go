@@ -356,8 +356,9 @@ func buildInterfaceTruth(authored *converter.Config) InterfaceTruth {
 // count follows how the agent builds the table, not what the scenario authors
 // around it (#2353): a device with no agent serves nothing, every addressed
 // interface serves a connected route, a switch learns its peer's MAC on every
-// switched trunk port, and a neighbour table holds a row only for a port with
-// a neighbour. A collector no agent serves a row for is omitted rather than
+// switched trunk port, a neighbour table holds a row only for a port with
+// a neighbour, and a PSE serves a power row for every Ethernet port. A
+// collector no agent serves a row for is omitted rather than
 // recorded as zero -- see the Observation doc comment for why those differ.
 // TestPackManifestObservationsMatchTheServedTables walks the served tables of
 // every pack and holds this to them.
@@ -382,6 +383,7 @@ func buildObservations(runtime *config.Config) map[string]Observation {
 			device.LLDPConfig.Enabled), false)
 		observe(observations, CollectorCDP, present(hasNeighbour && device.CDPConfig != nil &&
 			device.CDPConfig.Enabled), false)
+		observe(observations, CollectorPoE, snmp.SynthesizedPoEPorts(device), true)
 	}
 
 	return observations

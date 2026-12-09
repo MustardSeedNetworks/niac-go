@@ -208,6 +208,7 @@ const (
 	CollectorFDP     = "fdp"
 	CollectorRouting = "routing"
 	CollectorFDB     = "fdb"
+	CollectorPoE     = "poe"
 )
 
 // Parity is the frozen authored-truth contract a pack pins: the counts and
