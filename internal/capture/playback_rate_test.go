@@ -82,20 +82,20 @@ func TestPacingDelay_ModeMath(t *testing.T) {
 // TestPacingDelay_TimingModeDelegates confirms the default and explicit timing
 // modes fall through to calculatePacketDelay (original inter-packet spacing).
 func TestPacingDelay_TimingModeDelegates(t *testing.T) {
-	start := time.Now()
+	start := time.Date(2026, time.August, 29, 12, 0, 0, 0, time.UTC)
 	first := PlaybackPacket{Timestamp: start}
 	later := PlaybackPacket{Timestamp: start.Add(500 * time.Millisecond)}
 
 	for _, mode := range []config.RateMode{"", config.RateTiming} {
 		cfg := config.CapturePlayback{RateMode: mode}
 		pb := &PlaybackEngine{config: &cfg, stopChan: make(chan struct{})}
+		// A frozen clock makes both calls see the same instant, so they must agree exactly.
+		pb.now = func() time.Time { return start }
 
-		// calculatePacketDelay reads time.Now() internally, so two calls differ
-		// by sub-microsecond wall-clock drift — compare within a small tolerance.
 		want := pb.calculatePacketDelay(later, start, first.Timestamp)
 		got := pb.pacingDelay(later, 1, 0, start, first.Timestamp)
-		if diff := got - want; diff < -time.Millisecond || diff > time.Millisecond {
-			t.Fatalf("mode %q: pacingDelay = %v, want ≈ calculatePacketDelay = %v", mode, got, want)
+		if got != want {
+			t.Fatalf("mode %q: pacingDelay = %v, want calculatePacketDelay = %v", mode, got, want)
 		}
 	}
 }
