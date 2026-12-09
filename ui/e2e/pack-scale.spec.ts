@@ -43,18 +43,24 @@ const JUMP_FRACTIONS = [1, 0, 0.5, 0, 1, 0.5];
 declare global {
   interface Window {
     __maxBlockMs: number;
+    /** Delivers long tasks the observer has buffered but not yet reported. */
+    __flushBlocks: () => void;
   }
 }
 
 async function installBlockMeter(page: Page) {
   await page.addInitScript((interval) => {
     window.__maxBlockMs = 0;
+    window.__flushBlocks = () => {};
     if (PerformanceObserver.supportedEntryTypes.includes('longtask')) {
-      new PerformanceObserver((list) => {
-        for (const entry of list.getEntries()) {
+      const record = (entries: PerformanceEntryList) => {
+        for (const entry of entries) {
           window.__maxBlockMs = Math.max(window.__maxBlockMs, entry.duration);
         }
-      }).observe({ type: 'longtask', buffered: true });
+      };
+      const observer = new PerformanceObserver((list) => record(list.getEntries()));
+      observer.observe({ type: 'longtask', buffered: true });
+      window.__flushBlocks = () => record(observer.takeRecords());
       return;
     }
     let last = performance.now();
@@ -70,7 +76,11 @@ const resetBlock = (page: Page) =>
   page.evaluate(() => {
     window.__maxBlockMs = 0;
   });
-const readBlock = (page: Page) => page.evaluate(() => Math.round(window.__maxBlockMs));
+const readBlock = (page: Page) =>
+  page.evaluate(() => {
+    window.__flushBlocks();
+    return Math.round(window.__maxBlockMs);
+  });
 
 /**
  * Block per jump across the whole list, each jump to a window that shares no
@@ -173,6 +183,31 @@ function report(label: string, metrics: Record<string, number | number[]>) {
     .info()
     .annotations.push({ type: `pack-scale ${label}`, description: JSON.stringify(metrics) });
 }
+
+// The meter has to be able to fail: a 300 ms block on the page thread must
+// read as one, on both engines, or every budget below passes vacuously.
+test('the block meter reports a deliberate block', async ({ page }) => {
+  await installBlockMeter(page);
+  await page.goto('/__version');
+  await page.waitForTimeout(200);
+  await resetBlock(page);
+  // Scheduled from the page's own timer, as app work is: a block inside the
+  // test's evaluate call is not a task Chromium reports as a long one.
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        setTimeout(() => {
+          const until = performance.now() + 300;
+          while (performance.now() < until) {
+            // Busy-wait: the point is to hold the page thread.
+          }
+          resolve();
+        }, 0);
+      }),
+  );
+  await page.waitForTimeout(100);
+  expect(await readBlock(page)).toBeGreaterThanOrEqual(250);
+});
 
 const VIEWPORTS = [
   { name: 'desktop', width: 1280, height: 800 },
@@ -295,6 +330,22 @@ for (const viewport of VIEWPORTS) {
         await page.waitForTimeout(300);
         focusBlocks.push(await readBlock(page));
       }
+
+      // The focus fades every node outside the clicked node's neighbourhood,
+      // and a second click on it brings them all back.
+      const opacities = () =>
+        page
+          .locator('.react-flow__node')
+          .evaluateAll((all) => all.map((node) => getComputedStyle(node).opacity));
+      await nodes.first().evaluate((node) => node.click());
+      await expect
+        .poll(async () => (await opacities()).filter((o) => o === '1').length)
+        .toBeGreaterThan(0);
+      await expect
+        .poll(async () => (await opacities()).filter((o) => o === '0.15').length)
+        .toBeGreaterThan(0);
+      await nodes.first().evaluate((node) => node.click());
+      await expect.poll(async () => (await opacities()).every((o) => o === '1')).toBe(true);
 
       const blockMs = Math.min(...loadBlocks);
       const focusBlockMs = Math.min(...focusBlocks);

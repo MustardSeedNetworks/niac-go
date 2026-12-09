@@ -244,8 +244,12 @@ export function TopologyPage() {
     if (duration === null || !instance) {
       return undefined;
     }
-    pendingFit.current = null;
-    return reframeAfterPaint(() => instance.fitView({ padding: 0.2, duration }));
+    // Cleared when the fit runs, not when it is scheduled: a newer layout that
+    // cancels this frame must still find the fit owed.
+    return reframeAfterPaint(() => {
+      pendingFit.current = null;
+      instance.fitView({ padding: 0.2, duration });
+    });
   }, []);
   useEffect(() => {
     if (layout) {
