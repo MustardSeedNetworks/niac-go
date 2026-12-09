@@ -203,6 +203,10 @@ export const exportSessionCapture = (
   return requestBlob(`${sessionPath(sessionId, 'capture/export')}${suffix}`);
 };
 
+/** NIAC's certificate for the browser's own OS to install: a macOS profile or a .crt. */
+export const downloadCertificate = (format: 'macos' | 'crt') =>
+  requestBlob(`/api/v1/certificate?format=${format}`);
+
 export const fetchErrorTypes = () => deduplicatedGet<ErrorInjectionInfo>('/api/v1/errors');
 
 // Content library endpoint wrappers (walks/pcaps listing, revert/sanitize,

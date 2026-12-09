@@ -103,7 +103,9 @@ where <data dir> is /var/lib/niac/.niac (or /var/lib/niac once
 it. Or create the account without a browser, with the service stopped:
   sudo -u niac niac setup --data-dir /var/lib/niac/.niac --generate-password
 
-To trust this host's NIAC certificate in the system store: sudo niac install-ca
+Browser warns the connection is not private? In the web UI open
+Settings > Daemon > Trust this certificate (or the link under the sign-in
+form) on the computer you browse from, and install the download there.
 
 Commands:
   View logs:  journalctl -u niac -f

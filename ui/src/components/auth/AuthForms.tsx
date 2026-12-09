@@ -12,6 +12,7 @@ import { ApiError } from '../../api/errors';
 import { Button } from '../../shared/Button';
 import { FormField } from '../../shared/FormField';
 import { Input } from '../../shared/Input';
+import { TrustCertificate } from '../TrustCertificate';
 import { AuthCard, AuthError } from './AuthCard';
 import { HostCommand } from './HostCommand';
 
@@ -183,6 +184,14 @@ export function LoginForm({
           </div>
         ) : null}
       </form>
+      <details className="mt-4 text-xs text-text-muted" data-testid="sign-in-trust-certificate">
+        <summary className="cursor-pointer hover:text-brand-primary">
+          {t('trustCertificate.signInLink')}
+        </summary>
+        <div className="mt-2">
+          <TrustCertificate />
+        </div>
+      </details>
     </AuthCard>
   );
 }

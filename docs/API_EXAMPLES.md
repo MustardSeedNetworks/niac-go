@@ -31,6 +31,12 @@ curl -skf https://localhost:8445/__version >/dev/null
 sudo niac install-ca
 ```
 
+`install-ca` puts the certificate in the system store that `curl` and other
+command-line clients on this host read, which is what a script needs. A
+browser does not need it: use **Settings > Daemon > Trust this certificate**
+in the web UI (or the link under the sign-in form) on the computer you browse
+from.
+
 For state-changing operations (POST/PUT/PATCH/DELETE), you also need a CSRF token:
 
 ```bash

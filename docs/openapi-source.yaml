@@ -82,6 +82,17 @@ operations:
       exact command that prints it there (`sudo cat`, `sudo -u <account> cat`,
       or administrator PowerShell on Windows). Public, rate limited.
     tags: [Authentication]
+  GET /api/v1/certificate:
+    summary: Download NIAC's certificate for the browser's computer to trust
+    description: >
+      `format=macos` answers a configuration profile
+      (application/x-apple-aspen-config) that macOS installs after the person
+      approves it in System Settings; `format=crt` answers the PEM certificate
+      for Windows and Linux browsers. Public and rate limited: the certificate
+      is what the TLS handshake already sends, and the warning it clears comes
+      before sign-in. Refused (422 precondition) when the daemon serves an
+      operator's own certificate rather than the one it generated.
+    tags: [Authentication]
   POST /api/v1/setup/complete:
     summary: Create the administrator account
     description: >

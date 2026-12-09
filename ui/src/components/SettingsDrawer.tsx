@@ -30,6 +30,7 @@ import { layout } from '../styles/themeLayout';
 import { cn } from '../styles/themeUtils';
 import { ActionFailure } from '../ui/ActionFailure';
 import { ConnectionStatus } from '../ui/ConnectionStatus';
+import { TrustCertificate } from './TrustCertificate';
 
 interface SettingsDrawerProps {
   connectionStatus: ConnectionState;
@@ -88,11 +89,14 @@ export function SettingsDrawer({
         <div className="stack-xl">
           {activeTab === 'appearance' && <AppearanceSection />}
           {activeTab === 'daemon' && (
-            <DaemonSection
-              status={connectionStatus}
-              error={connectionError}
-              onRecheck={onRecheckConnection}
-            />
+            <>
+              <DaemonSection
+                status={connectionStatus}
+                error={connectionError}
+                onRecheck={onRecheckConnection}
+              />
+              <TrustCertificateSection />
+            </>
           )}
           {activeTab === 'about' && <AboutSection version={version} />}
         </div>
@@ -217,6 +221,15 @@ function DaemonSection({
         onRetry={onRecheck}
         data-testid="daemon-connection-error"
       />
+    </Section>
+  );
+}
+
+function TrustCertificateSection(): ReactElement {
+  const { t } = useTranslation('common');
+  return (
+    <Section title={t('trustCertificate.title')}>
+      <TrustCertificate />
     </Section>
   );
 }
