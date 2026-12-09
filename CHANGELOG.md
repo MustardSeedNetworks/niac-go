@@ -5,6 +5,18 @@ All notable changes to NIAC will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.137.2](https://github.com/MustardSeedNetworks/niac-go/compare/v0.137.1...v0.137.2) (2026-12-09)
+
+
+### Bug Fixes
+
+* **wizard:** keep focus while typing behaviour timeline and phase names ([#3325](https://github.com/MustardSeedNetworks/niac-go/issues/3325)) ([de26992](https://github.com/MustardSeedNetworks/niac-go/commit/de26992dfdbb8273436e47af6369880d9bff7ad4))
+
+
+### Miscellaneous
+
+* **deps:** update actions/setup-node action to v7.2.0 ([#3327](https://github.com/MustardSeedNetworks/niac-go/issues/3327)) ([38f57e2](https://github.com/MustardSeedNetworks/niac-go/commit/38f57e260a68fc13240997c5f17f3259c4586f01))
+
 ## [0.137.1](https://github.com/MustardSeedNetworks/niac-go/compare/v0.137.0...v0.137.1) (2026-12-09)
 
 
