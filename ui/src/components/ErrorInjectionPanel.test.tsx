@@ -11,9 +11,9 @@ vi.mock('../contexts/ScopeContext', () => ({
  * form must land with that type already selected.
  */
 
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { injectError } from '../api/client';
 import type { ErrorInjectionInfo } from '../api/types';
 import { renderWithResources as render } from '../test/renderWithResources';
@@ -55,6 +55,21 @@ const errorInfo: ErrorInjectionInfo = {
 };
 
 describe('ErrorInjectionPanel', () => {
+  // The first render in a worker pays one-off JIT and module warm-up (~300 ms
+  // for the catalog to appear, against ~40 ms warm). On a loaded host that
+  // lands inside the first test's 1 s findBy budget and flakes it (#2474).
+  // Pay it here, outside any test's budget, so every test starts warm.
+  beforeAll(async () => {
+    fetchErrorTypes.mockResolvedValue(errorInfo);
+    render(
+      <MemoryRouter>
+        <ErrorInjectionPanel />
+      </MemoryRouter>,
+    );
+    await screen.findByRole('option', { name: /sw-core/ }, { timeout: 9_000 });
+    cleanup();
+  });
+
   beforeEach(() => {
     vi.mocked(injectError).mockReset();
     fetchErrorTypes.mockReset().mockResolvedValue(errorInfo);
