@@ -558,9 +558,7 @@ func (d *Daemon) StartSimulation(req api.SimulationRequest) error {
 
 // startGeneration starts one session. configName is the scenario name the
 // operator picked; empty names the session after its configuration file.
-func (d *Daemon) startGeneration(
-	req api.SimulationRequest, generation, configName string, recovering bool,
-) error {
+func (d *Daemon) startGeneration(req api.SimulationRequest, generation, configName string, recovering bool) error {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	return d.startGenerationLocked(req, generation, configName, recovering)
