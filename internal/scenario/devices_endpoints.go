@@ -176,9 +176,15 @@ func secondaryDNSServer(request Request, site Site, links linkMap) converter.Dev
 		name: secondaryDNSName(site), role: "server", index: secondaryDNSServerHost,
 		ips: []string{address}, site: &site,
 		sysDescr: fmt.Sprintf("Dell PowerEdge R660 %s secondary %s", site.Code, description),
-		interfaces: []converter.Interface{newInterface(
-			"eth0", siteNetworkName(site, "servers"), address+"/24", speedTenGigabit, secondaryDNSServerName+" service uplink",
-		)},
+		interfaces: []converter.Interface{
+			newInterface(
+				"eth0",
+				siteNetworkName(site, "servers"),
+				address+"/24",
+				speedTenGigabit,
+				secondaryDNSServerName+" service uplink",
+			),
+		},
 		vlan: vlanServers,
 	}
 	applyServiceCapabilities(request, site, "DNS", &spec)

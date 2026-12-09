@@ -130,7 +130,9 @@ devices:
       pool_end: "10.20.0.199"
       subnet_mask: "255.255.255.0"
       router: "10.20.0.1"
-      domain_name_servers: "10.20.0.10"
+      domain_name_servers:
+        - "10.20.0.10"
+        - "10.20.0.1"
     dns:
       forward_records:
         - name: "rtr.clinic.example"
@@ -625,6 +627,10 @@ the server in option 54. The relay must be on a routing device, and the
 scenario is refused when a scope has no relay or a relay names a server with no
 scope on that network. When the relay's link, the route to the server or the
 server's own link is down, the client gets no answer.
+
+Every scope offers the server's `domain_name_servers`, primary first. Name two
+resolvers that hold the same records so a tester's DNS test can fail over from
+one to the other; the shipped packs give each site `DNS01` and `DNS02` for this.
 
 ## Faults the scenario starts in
 

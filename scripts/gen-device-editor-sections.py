@@ -126,6 +126,7 @@ TITLES = {
     "dhcpv6": "DHCPv6",
     "dhcp_relay": "DHCP relay",
     "dns": "DNS",
+    "domain_name_servers": "DNS servers",
     "edp": "EDP",
     "fdp": "FDP",
     "ftp": "FTP",

@@ -62,7 +62,9 @@ devices:
     icmp: {enabled: true}
     dhcp:
       router: "10.0.0.1"
-      domain_name_servers: "10.0.0.10"
+      domain_name_servers:
+        - "10.0.0.10"
+        - "10.0.0.11"
     dns:
       forward_records:
         - {name: "router.lab.local", ip: "10.0.0.1"}

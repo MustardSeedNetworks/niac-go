@@ -90,12 +90,12 @@ type LLDPResponse struct {
 
 // DHCPResponse represents DHCP server configuration.
 type DHCPResponse struct {
-	Enabled    bool     `json:"enabled"`
-	PoolStart  string   `json:"poolStart,omitempty"`
-	PoolEnd    string   `json:"poolEnd,omitempty"`
-	SubnetMask string   `json:"subnetMask,omitempty"`
-	Router     string   `json:"router,omitempty"`
-	DNS        []string `json:"dns,omitempty"`
+	Enabled           bool     `json:"enabled"`
+	PoolStart         string   `json:"poolStart,omitempty"`
+	PoolEnd           string   `json:"poolEnd,omitempty"`
+	SubnetMask        string   `json:"subnetMask,omitempty"`
+	Router            string   `json:"router,omitempty"`
+	DomainNameServers []string `json:"domainNameServers,omitempty"`
 }
 
 // DNSResponse represents DNS server configuration.

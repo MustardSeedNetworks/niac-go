@@ -120,7 +120,7 @@ func completeRoundTripDevice(walk string, enabled *bool) Device {
 		},
 		DHCPConfig: &DHCPConfig{
 			SubnetMask: net.CIDRMask(24, 32), Router: net.ParseIP("10.254.200.1"),
-			DomainNameServers: []net.IP{net.ParseIP("10.254.200.53")},
+			DomainNameServers: []net.IP{net.ParseIP("10.254.200.53"), net.ParseIP("10.254.200.54")},
 			ServerIdentifier: net.ParseIP(
 				"10.254.200.2",
 			), NextServerIP: net.ParseIP("10.254.200.3"),

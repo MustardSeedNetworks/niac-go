@@ -449,8 +449,8 @@ func TestParse_DeviceWithDHCP(t *testing.T) {
 	if d.Dhcp.Router != "192.168.1.1" {
 		t.Errorf("Router = %q, want %q", d.Dhcp.Router, "192.168.1.1")
 	}
-	if d.Dhcp.DomainNameServers != "8.8.8.8" {
-		t.Errorf("DomainNameServers = %q, want %q", d.Dhcp.DomainNameServers, "8.8.8.8")
+	if len(d.Dhcp.DomainNameServers) != 1 || d.Dhcp.DomainNameServers[0] != "8.8.8.8" {
+		t.Errorf("DomainNameServers = %q, want [8.8.8.8]", d.Dhcp.DomainNameServers)
 	}
 }
 

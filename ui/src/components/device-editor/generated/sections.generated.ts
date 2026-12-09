@@ -394,10 +394,11 @@ export const DEVICE_SECTIONS: readonly SectionDescriptor[] = [
         "kind": "string"
       },
       {
-        "name": "domain_name_server",
-        "title": "Domain name server",
-        "description": "DomainNameServer is option 6, the DNS server offered to clients.",
-        "kind": "string"
+        "name": "domain_name_servers",
+        "title": "DNS servers",
+        "description": "DomainNameServers is option 6, the DNS servers offered to clients in\nthe order a client tries them: the primary first, then the secondary.\nAt most eight, each listed once.",
+        "kind": "scalarList",
+        "itemKind": "string"
       },
       {
         "name": "next_server_ip",

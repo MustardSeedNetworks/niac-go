@@ -307,7 +307,7 @@ func TestAuthoredDeviceFaultRewritesDNSOnTheWire(t *testing.T) {
 func resolveOverTheWire(t *testing.T, conn net.Conn, id uint16) layers.DNS {
 	t.Helper()
 
-	response, answered := tryResolveOverTheWire(t, conn, id, faultResolveWindow)
+	response, answered := tryResolveOverTheWire(t, conn, faultDNSName, id, faultResolveWindow)
 	if !answered {
 		t.Fatalf("no DNS response from %s within %s", faultDNSAddr, faultResolveWindow)
 	}
@@ -315,19 +315,19 @@ func resolveOverTheWire(t *testing.T, conn net.Conn, id uint16) layers.DNS {
 	return response
 }
 
-// tryResolveOverTheWire asks the simulated resolver for the authored name and
-// reports whether it answered, retransmitting the way a resolver does: the
+// tryResolveOverTheWire asks the simulated resolver for name and reports
+// whether it answered, retransmitting the way a resolver does: the
 // first datagram can be lost to ARP resolution on a fresh wire pair, and under the
 // timeout fault every datagram goes unanswered by design.
 func tryResolveOverTheWire(
-	t *testing.T, conn net.Conn, id uint16, window time.Duration,
+	t *testing.T, conn net.Conn, name string, id uint16, window time.Duration,
 ) (layers.DNS, bool) {
 	t.Helper()
 
 	query := &layers.DNS{
 		ID: id, RD: true,
 		Questions: []layers.DNSQuestion{{
-			Name: []byte(faultDNSName), Type: layers.DNSTypeA, Class: layers.DNSClassIN,
+			Name: []byte(name), Type: layers.DNSTypeA, Class: layers.DNSClassIN,
 		}},
 	}
 	buf := gopacket.NewSerializeBuffer()
@@ -401,7 +401,7 @@ func TestAuthoredDeviceFaultSilencesDNSOnTheWire(t *testing.T) {
 	// put the window's far end past the phase's own reset.
 	sleepUntil(started.Add(faultDNSTimeoutStart + 3*time.Second))
 	if silenced, answered := tryResolveOverTheWire(
-		t, conn, 0xfa12, faultSilenceWindow,
+		t, conn, faultDNSName, 0xfa12, faultSilenceWindow,
 	); answered {
 		t.Fatalf(
 			"lookup of %s answered %v under the authored dns_timeout phase, want no reply at all",

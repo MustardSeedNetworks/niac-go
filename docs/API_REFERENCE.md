@@ -244,42 +244,31 @@ stp:
 
 ```yaml
 dhcp:
-  enabled: true
-  pools:
-    - network: "10.0.10.0/24"
-      range_start: "10.0.10.100"
-      range_end: "10.0.10.200"
-      gateway: "10.0.0.1"
-      dns_servers: ["10.0.0.1", "8.8.8.8"]
-      lease_time: 86400
-      domain_name: "corp.example.com"
+  server_identifier: "10.0.10.11"
+  router: "10.0.10.1"
+  subnet_mask: "255.255.255.0"
+  domain_name_servers: ["10.0.20.10", "10.0.20.11"]
+  pool_start: "10.0.10.100"
+  pool_end: "10.0.10.200"
 ```
 
 #### Fields
 
 | Field | Type | Required | Default | Description |
 | ------- | ------ | ---------- | --------- | ------------- |
-| `enabled` | boolean | Yes | false | Enable DHCP server |
-| `pools` | array | Yes | [] | DHCP address pools |
-
-#### Pool Fields
-
-| Field | Type | Required | Default | Description |
-| ------- | ------ | ---------- | --------- | ------------- |
-| `network` | string | Yes | - | Network CIDR (e.g., 10.0.0.0/24) |
-| `range_start` | string | Yes | - | First IP in range |
-| `range_end` | string | Yes | - | Last IP in range |
-| `gateway` | string | No | "" | Default gateway IP |
-| `dns_servers` | string array | No | [] | DNS server IPs |
-| `lease_time` | integer | No | 86400 | Lease time (seconds) |
-| `domain_name` | string | No | "" | Domain name |
+| `server_identifier` | string | No | first device IP | Option 54, this server's address |
+| `router` | string | No | "" | Option 3, default gateway |
+| `subnet_mask` | string | No | "" | Option 1, contiguous IPv4 mask |
+| `domain_name_servers` | string array | No | [] | Option 6, DNS servers in the order clients try them: primary, then secondary |
+| `pool_start`, `pool_end` | string | Together | "" | Dynamic pool inside a routed network |
+| `ntp_servers` | string array | No | [] | Option 42 |
+| `scopes` | array | No | [] | Relayed pools; each takes `pool_start`, `pool_end`, `router` and shares the server's options |
 
 #### Constraints
 
-- `network`: Valid IPv4 CIDR notation
-- `range_start`, `range_end`: Must be within network
-- `range_start` must be <= `range_end`
-- `lease_time`: 60-31536000 seconds (1 minute to 1 year)
+- Every address is IPv4
+- `domain_name_servers`: at most eight, each listed once
+- `pool_start` must be <= `pool_end`
 
 ### DHCPv6
 

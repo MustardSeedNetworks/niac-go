@@ -77,7 +77,8 @@ export interface LinkStateTrapConfig {
 export interface DHCPConfig {
   subnetMask?: string;
   router?: string;
-  domainNameServer?: string;
+  /** Option 6 in the order clients try them: primary, then secondary. */
+  domainNameServers?: string[];
   serverIdentifier?: string;
   nextServerIp?: string;
   poolStart?: string;
