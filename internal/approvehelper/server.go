@@ -95,7 +95,10 @@ func (r Recorder) Decide(uid uint32, line string) Reply {
 		return Reply{Outcome: Failed, Message: "list host interfaces: " + err.Error()}
 	}
 	if !slices.Contains(names, policy.Interface) {
-		return Reply{Outcome: NotFound, Message: fmt.Sprintf("interface %s does not exist on this host", policy.Interface)}
+		return Reply{
+			Outcome: NotFound,
+			Message: fmt.Sprintf("interface %s does not exist on this host", policy.Interface),
+		}
 	}
 	current, err := attachpolicy.Load(r.PolicyPath, r.Trust)
 	if errors.Is(err, attachpolicy.ErrUntrusted) {

@@ -231,7 +231,11 @@ func TestApproveAttachmentThroughTheHelper(t *testing.T) {
 			name: "malformed", wantCode: apierr.InvalidInput, wantHint: "ascending order",
 			reply: approvehelper.Reply{Outcome: approvehelper.Invalid, Message: "bad"},
 		},
-		{name: "helper failed", reply: approvehelper.Reply{Outcome: approvehelper.Failed, Message: "disk"}, wantFault: true},
+		{
+			name:      "helper failed",
+			reply:     approvehelper.Reply{Outcome: approvehelper.Failed, Message: "disk"},
+			wantFault: true,
+		},
 		{name: "broken transport", err: errors.New("reset by peer"), wantFault: true},
 	}
 	for _, tt := range tests {
@@ -250,29 +254,34 @@ func TestApproveAttachmentThroughTheHelper(t *testing.T) {
 			if _, statErr := os.Stat(path); !os.IsNotExist(statErr) {
 				t.Errorf("the daemon wrote %s itself", path)
 			}
-			applied := len(d.AttachmentPolicies()) == 1
-			switch {
-			case tt.wantFault:
-				if _, typed := apierr.As(err); err == nil || typed {
-					t.Fatalf("ApproveAttachment() = %v, want an internal fault", err)
-				}
-			case tt.wantCode != "":
-				refusal, ok := apierr.As(err)
-				if !ok || refusal.Code != tt.wantCode || !strings.Contains(refusal.Hint, tt.wantHint) {
-					t.Fatalf("ApproveAttachment() = %v, want %s with a hint naming %q", err, tt.wantCode, tt.wantHint)
-				}
-			default:
-				if err != nil {
-					t.Fatalf("ApproveAttachment() = %v", err)
-				}
-				if !applied {
-					t.Fatal("a recorded approval was not applied")
-				}
-				return
-			}
-			if applied {
-				t.Errorf("an unrecorded approval was applied: %v", d.AttachmentPolicies())
-			}
+			assertHelperAnswer(t, d, err, tt.wantCode, tt.wantHint, tt.wantFault)
 		})
+	}
+}
+
+// assertHelperAnswer checks the daemon's answer to one helper verdict: an
+// internal fault, a typed refusal with a hint naming wantHint, or success,
+// and that only a success applied the approval.
+func assertHelperAnswer(t *testing.T, d *Daemon, err error, wantCode apierr.Code, wantHint string, wantFault bool) {
+	t.Helper()
+	applied := len(d.AttachmentPolicies()) == 1
+	if !wantFault && wantCode == "" {
+		if err != nil || !applied {
+			t.Fatalf("ApproveAttachment() = %v, applied = %v; want a recorded, applied approval", err, applied)
+		}
+		return
+	}
+	if applied {
+		t.Errorf("an unrecorded approval was applied: %v", d.AttachmentPolicies())
+	}
+	refusal, typed := apierr.As(err)
+	if wantFault {
+		if err == nil || typed {
+			t.Fatalf("ApproveAttachment() = %v, want an internal fault", err)
+		}
+		return
+	}
+	if !typed || refusal.Code != wantCode || !strings.Contains(refusal.Hint, wantHint) {
+		t.Fatalf("ApproveAttachment() = %v, want %s with a hint naming %q", err, wantCode, wantHint)
 	}
 }

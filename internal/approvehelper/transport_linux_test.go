@@ -2,7 +2,7 @@
 
 //go:build linux
 
-package approvehelper
+package approvehelper_test
 
 import (
 	"errors"
@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/MustardSeedNetworks/niac-go/internal/approvehelper"
 	"github.com/MustardSeedNetworks/niac-go/internal/attachpolicy"
 	"github.com/MustardSeedNetworks/niac-go/internal/fabric"
 	"github.com/MustardSeedNetworks/niac-go/internal/safeconv"
@@ -18,7 +19,7 @@ import (
 
 // serveOnce listens at a temporary socket, serves one connection with
 // recorder, and returns the socket path and what Serve saw.
-func serveOnce(t *testing.T, recorder Recorder) (string, <-chan Peer) {
+func serveOnce(t *testing.T, recorder approvehelper.Recorder) (string, <-chan approvehelper.Peer) {
 	t.Helper()
 	socket := filepath.Join(t.TempDir(), "approve.sock")
 	listener, err := net.ListenUnix("unix", &net.UnixAddr{Name: socket, Net: "unix"})
@@ -26,7 +27,7 @@ func serveOnce(t *testing.T, recorder Recorder) (string, <-chan Peer) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = listener.Close() })
-	peers := make(chan Peer, 1)
+	peers := make(chan approvehelper.Peer, 1)
 	go func() {
 		conn, acceptErr := listener.AcceptUnix()
 		if acceptErr != nil {
@@ -46,19 +47,19 @@ func TestRecordOverTheSocket(t *testing.T) {
 	tests := []struct {
 		name       string
 		allowedUID uint32
-		want       Outcome
+		want       approvehelper.Outcome
 	}{
-		{name: "the service account is recorded", allowedUID: uid, want: Added},
-		{name: "any other account is refused", allowedUID: uid + 1, want: Refused},
+		{name: "the service account is recorded", allowedUID: uid, want: approvehelper.Added},
+		{name: "any other account is refused", allowedUID: uid + 1, want: approvehelper.Refused},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			path := filepath.Join(t.TempDir(), attachpolicy.FileName)
-			socket, peers := serveOnce(t, Recorder{
+			socket, peers := serveOnce(t, approvehelper.Recorder{
 				PolicyPath: path, Trust: attachpolicy.ProcessTrust(), AllowedUID: tt.allowedUID,
-				Interfaces: HostInterfaces,
+				Interfaces: approvehelper.HostInterfaces,
 			})
-			reply, err := Record(socket, policy)
+			reply, err := approvehelper.Record(t.Context(), socket, policy)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -69,7 +70,7 @@ func TestRecordOverTheSocket(t *testing.T) {
 				t.Fatalf("peer = %+v, want uid %d pid %d", peer, uid, os.Getpid())
 			}
 			_, statErr := os.Stat(path)
-			if recorded := statErr == nil; recorded != (tt.want == Added) {
+			if recorded := statErr == nil; recorded != (tt.want == approvehelper.Added) {
 				t.Fatalf("file exists = %v after %s", recorded, reply.Outcome)
 			}
 		})
@@ -77,9 +78,9 @@ func TestRecordOverTheSocket(t *testing.T) {
 }
 
 func TestRecordWithoutAHelper(t *testing.T) {
-	_, err := Record(filepath.Join(t.TempDir(), "missing.sock"),
+	_, err := approvehelper.Record(t.Context(), filepath.Join(t.TempDir(), "missing.sock"),
 		fabric.PhysicalAttachmentPolicy{Interface: "lo", Mode: fabric.ModeDirect})
-	if !errors.Is(err, ErrUnavailable) {
-		t.Fatalf("err = %v, want ErrUnavailable", err)
+	if !errors.Is(err, approvehelper.ErrUnavailable) {
+		t.Fatalf("err = %v, want approvehelper.ErrUnavailable", err)
 	}
 }

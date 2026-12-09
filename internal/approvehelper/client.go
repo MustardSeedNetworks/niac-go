@@ -4,6 +4,7 @@ package approvehelper
 
 import (
 	"bufio"
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -23,8 +24,9 @@ var ErrUnavailable = errors.New("attachment approval helper is not available")
 // Record asks the helper at socketPath to record policy and returns its
 // verdict. An error means there was no verdict; errors.Is(err,
 // ErrUnavailable) when nothing could be reached.
-func Record(socketPath string, policy attachpolicy.Policy) (Reply, error) {
-	conn, err := net.DialTimeout("unix", socketPath, exchangeTimeout)
+func Record(ctx context.Context, socketPath string, policy attachpolicy.Policy) (Reply, error) {
+	dialer := net.Dialer{Timeout: exchangeTimeout}
+	conn, err := dialer.DialContext(ctx, "unix", socketPath)
 	if err != nil {
 		if errors.Is(err, syscall.ENOENT) || errors.Is(err, syscall.ECONNREFUSED) ||
 			errors.Is(err, syscall.EACCES) || errors.Is(err, syscall.EPERM) {

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -50,7 +51,7 @@ func resolvePolicyStore(flagPath string) policyStore {
 		store := policyStore{path: attachpolicy.DefaultPath(), trust: attachpolicy.OperatorTrust()}
 		if runtime.GOOS == "linux" {
 			store.recorder = func(policy attachpolicy.Policy) (approvehelper.Reply, error) {
-				return approvehelper.Record(approvehelper.SocketPath, policy)
+				return approvehelper.Record(context.Background(), approvehelper.SocketPath, policy)
 			}
 		}
 		return store
@@ -131,9 +132,10 @@ and any running simulation stops with it; an approval made through the daemon
 applies at once. It merges with --attachment-policy flags:
 the same policy in both counts once, a contradiction stops the daemon. A file
 anyone but root (SYSTEM or Administrators on Windows) could have written is
-ignored. Only an administrator can approve through the daemon, and only a
-daemon running as root (SYSTEM on Windows) can record it; the Linux service
-account cannot, so there it is done here.`,
+ignored. Only an administrator can approve through the daemon. A daemon
+running as root (SYSTEM on Windows) records the approval itself; the Linux
+package's daemon, which runs as the niac account, records it through the root
+helper behind niac-attachment-approve.socket.`,
 		Example: `  # Approve a directly connected tester on en16, then restart the daemon
   sudo niac attachment-policy add en16=direct
 
