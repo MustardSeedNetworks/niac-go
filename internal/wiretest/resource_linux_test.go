@@ -43,7 +43,7 @@ func TestResourcePressureTemplateOnTheWire(t *testing.T) {
 	assertResourceWireValues(t, active, baseline)
 	assertResourceWireValues(t, peer, baseline)
 	t.Log("both servers returned healthy CPU, RAM and disk values over SNMP")
-	pressure := []int64{95, 95, 3774873, 63753420, 4194304, 67108864, 4096, 4096}
+	pressure := []int64{95, 95, 3774874, 63753421, 4194304, 67108864, 4096, 4096}
 	awaitResourceWireValues(t, active, pressure)
 	assertResourceWireValues(t, peer, baseline)
 	t.Log("APP01 returned CPU 95%, RAM 90%, disk 95%; APP02 and capacities unchanged")

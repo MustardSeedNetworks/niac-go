@@ -48,8 +48,8 @@ func TestCapturedResourceFaultsRestoreExactBaseline(t *testing.T) {
 	}{
 		{devicestate.FaultCPUPercent, "1.3.6.1.2.1.25.3.3.1.2.7", "18", "99"},
 		{devicestate.FaultCPUPercent, "1.3.6.1.2.1.25.3.3.1.2.8", "23", "99"},
-		{devicestate.FaultMemoryPercent, "1.3.6.1.2.1.25.2.3.1.6.10", "201", "992"},
-		{devicestate.FaultDiskPercent, "1.3.6.1.2.1.25.2.3.1.6.20", "900", "2126008810"},
+		{devicestate.FaultMemoryPercent, "1.3.6.1.2.1.25.2.3.1.6.10", "201", "993"},
+		{devicestate.FaultDiskPercent, "1.3.6.1.2.1.25.2.3.1.6.20", "900", "2126008811"},
 	} {
 		t.Run(tc.oid, func(t *testing.T) {
 			assertResourceValue(t, agent, tc.oid, tc.baseline)
@@ -87,7 +87,7 @@ func TestResourceFaultFinalizationHonorsAddMibOverrides(t *testing.T) {
 		armed    string
 	}{
 		{"cpu", hrProcessorLoadPrefix + "7", devicestate.FaultCPUPercent, "31", "50"},
-		{"memory", hrStorageUsedPrefix + "10", devicestate.FaultMemoryPercent, "77", "1001"},
+		{"memory", hrStorageUsedPrefix + "10", devicestate.FaultMemoryPercent, "77", "1002"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			agent, state := resourceTestAgent(t)
@@ -121,7 +121,7 @@ func TestResourceFaultFinalizationRefreshesAuthoredCapacity(t *testing.T) {
 		t.Fatal(err)
 	}
 	agent.Reindex()
-	assertResourceValue(t, agent, hrStorageUsedPrefix+"10", "1001")
+	assertResourceValue(t, agent, hrStorageUsedPrefix+"10", "1002")
 	if err := state.SetDeviceFault(devicestate.FaultMemoryPercent, 0); err != nil {
 		t.Fatal(err)
 	}
@@ -187,7 +187,7 @@ func TestResourceFaultCombinesSplitWalkInventory(t *testing.T) {
 	if err := state.SetDeviceFault(devicestate.FaultMemoryPercent, 50); err != nil {
 		t.Fatal(err)
 	}
-	assertResourceValue(t, agent, usedOID, "501")
+	assertResourceValue(t, agent, usedOID, "502")
 	updated := strings.Replace(parts[1], "1003", "2003", 1)
 	if err := os.WriteFile(path, []byte(updated), 0o600); err != nil {
 		t.Fatal(err)
@@ -195,9 +195,38 @@ func TestResourceFaultCombinesSplitWalkInventory(t *testing.T) {
 	if err := agent.LoadWalkFile(path); err != nil {
 		t.Fatal(err)
 	}
-	assertResourceValue(t, agent, usedOID, "1001")
+	assertResourceValue(t, agent, usedOID, "1002")
 	if err := state.SetDeviceFault(devicestate.FaultMemoryPercent, 0); err != nil {
 		t.Fatal(err)
 	}
 	assertResourceValue(t, agent, usedOID, "201")
+}
+
+func TestFaultedUnitsReadsAsAtLeastThePercent(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name     string
+		capacity int64
+		percent  int
+		want     int64
+	}{
+		{name: "processor load is the percent", capacity: resourcePercentScale, percent: 95, want: 95},
+		{name: "exact division", capacity: 4096, percent: 25, want: 1024},
+		{name: "a 95% disk rounds up past 95%", capacity: 67108864, percent: 95, want: 63753421},
+		{name: "a 90% RAM row rounds up", capacity: 4194304, percent: 90, want: 3774874},
+		{name: "full", capacity: 67108864, percent: 100, want: 67108864},
+		{name: "one unit", capacity: 1, percent: 1, want: 1},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			got := faultedUnits(tt.capacity, tt.percent)
+			if got != tt.want {
+				t.Fatalf("faultedUnits(%d, %d) = %d, want %d", tt.capacity, tt.percent, got, tt.want)
+			}
+			if got*resourcePercentScale < tt.capacity*int64(tt.percent) {
+				t.Fatalf("%d of %d reads below %d%%", got, tt.capacity, tt.percent)
+			}
+		})
+	}
 }

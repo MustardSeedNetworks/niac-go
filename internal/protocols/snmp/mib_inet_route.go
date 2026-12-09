@@ -68,6 +68,7 @@ func inetAddressIndex(address net.IP) string {
 // proto arrive in ipRouteTable's vocabulary and are translated here, so callers
 // describe a route once.
 func (a *Agent) registerInetCidrRoute(
+	set mibSetter,
 	destination net.IP,
 	mask net.IPMask,
 	ifIndex int,
@@ -81,22 +82,22 @@ func (a *Agent) registerInetCidrRoute(
 	}
 	index := inetCidrRouteIndex(destination, prefixLength, nextHop)
 
-	a.mib.Set(inetCidrRouteIfIndex+index, &OIDValue{Type: gosnmp.Integer, Value: ifIndex})
-	a.mib.Set(inetCidrRouteType+index, &OIDValue{
+	set(inetCidrRouteIfIndex+index, &OIDValue{Type: gosnmp.Integer, Value: ifIndex})
+	set(inetCidrRouteType+index, &OIDValue{
 		Type: gosnmp.Integer, Value: inetCidrRouteTypeFor(routeType),
 	})
-	a.mib.Set(inetCidrRouteProto+index, &OIDValue{Type: gosnmp.Integer, Value: proto})
-	a.mib.Set(inetCidrRouteAge+index, &OIDValue{Type: gosnmp.Gauge32, Value: uint(0)})
+	set(inetCidrRouteProto+index, &OIDValue{Type: gosnmp.Integer, Value: proto})
+	set(inetCidrRouteAge+index, &OIDValue{Type: gosnmp.Gauge32, Value: uint(0)})
 	// The next hop's autonomous system. Zero is RFC 4292's value for "not
 	// known", which is the truth for an authored route.
-	a.mib.Set(inetCidrRouteNextHopAS+index, &OIDValue{Type: gosnmp.Gauge32, Value: uint(0)})
-	a.mib.Set(inetCidrRouteMetric1+index, &OIDValue{Type: gosnmp.Integer, Value: 1})
+	set(inetCidrRouteNextHopAS+index, &OIDValue{Type: gosnmp.Gauge32, Value: uint(0)})
+	set(inetCidrRouteMetric1+index, &OIDValue{Type: gosnmp.Integer, Value: 1})
 	for _, column := range []string{
 		inetCidrRouteMetric2, inetCidrRouteMetric3, inetCidrRouteMetric4, inetCidrRouteMetric5,
 	} {
-		a.mib.Set(column+index, &OIDValue{Type: gosnmp.Integer, Value: unusedRouteMetric})
+		set(column+index, &OIDValue{Type: gosnmp.Integer, Value: unusedRouteMetric})
 	}
-	a.mib.Set(inetCidrRouteStatus+index, &OIDValue{Type: gosnmp.Integer, Value: rowStatusActive})
+	set(inetCidrRouteStatus+index, &OIDValue{Type: gosnmp.Integer, Value: rowStatusActive})
 }
 
 // inetCidrRouteTypeFor maps ipRouteTable's route type onto RFC 4292's. The two

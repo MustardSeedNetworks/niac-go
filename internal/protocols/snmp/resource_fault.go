@@ -102,7 +102,7 @@ func (a *Agent) registerResourceFaults() {
 			if percent == 0 {
 				return value
 			}
-			return &OIDValue{Type: gosnmp.Integer, Value: int(capacity * int64(percent) / resourcePercentScale)}
+			return &OIDValue{Type: gosnmp.Integer, Value: int(faultedUnits(capacity, percent))}
 		}}
 		a.mib.Set(oid, installed)
 		a.resourceFaultBindings[oid] = resourceFaultBinding{baseline: baseline, installed: installed, source: source}
@@ -162,6 +162,13 @@ func (source resourceFaultSource) current() (devicestate.DeviceFaultType, int64)
 	default:
 		return "", 0
 	}
+}
+
+// faultedUnits is the fewest allocation units that read as at least percent of
+// capacity. Truncating instead served a 95% disk fault as 94.99999%, which a
+// consumer comparing against a 95% threshold reads as below it.
+func faultedUnits(capacity int64, percent int) int64 {
+	return (capacity*int64(percent) + resourcePercentScale - 1) / resourcePercentScale
 }
 
 func resourceIndex(oid, prefix string) string {

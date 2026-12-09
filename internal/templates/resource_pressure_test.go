@@ -43,7 +43,7 @@ func TestResourcePressureTemplate(t *testing.T) {
 					t.Fatal(setErr)
 				}
 			}
-			checkResourceTemplateValues(t, agent, []int{95, 95, 3774873, 63753420})
+			checkResourceTemplateValues(t, agent, []int{95, 95, 3774874, 63753421})
 			state.ClearDeviceFaults()
 			checkResourceTemplateValues(t, agent, []int{18, 22, 1048576, 16777216})
 		}
