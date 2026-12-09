@@ -46,7 +46,7 @@ function AppShell() {
   const { status, error: connectionError, recheck: recheckConnection } = useConnectionStatus();
   const { isDark, toggleTheme } = useTheme();
   const { t: tCommon } = useTranslation('common');
-  const { sessionId, setSessionId, sessions } = useAppContext();
+  const { sessionId, setSessionId, sessions, selectedSession } = useAppContext();
   const { t } = useTranslation('pages');
   const { version } = useBuildVersion();
   const navGroups = useNavGroups();
@@ -84,9 +84,24 @@ function AppShell() {
     status: railStatus,
     productSlot: {
       label: tCommon('session.label'),
-      value: sessionId ?? tCommon('session.none'),
+      // A scenario is named by what was started (hospital), not by its session
+      // id (default); the id is added only to tell two sessions apart.
+      value: selectedSession?.configName ?? sessionId ?? tCommon('session.none'),
       icon: <Layers />,
-      options: sessions.flatMap(({ sessionId: id }) => (id ? [{ value: id, label: id }] : [])),
+      options: sessions.flatMap(({ sessionId: id, configName }) =>
+        id
+          ? [
+              {
+                value: id,
+                label: !configName
+                  ? id
+                  : sessions.length > 1
+                    ? `${configName} (${id})`
+                    : configName,
+              },
+            ]
+          : [],
+      ),
       selected: sessionId ?? '',
       onSelect: setSessionId,
     },

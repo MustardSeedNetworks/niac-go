@@ -5,6 +5,7 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import App from './App';
+import * as client from './api/client';
 import { ScopeProvider } from './contexts/ScopeContext';
 import { MemoryDataRouter } from './test/MemoryDataRouter';
 
@@ -81,5 +82,31 @@ describe('App shell', () => {
       expect(screen.getAllByTestId('rail-version')[0]).toHaveTextContent('v1.2.3'),
     );
     expect(screen.queryByText('9.9.9-api')).not.toBeInTheDocument();
+  });
+
+  it('names the running scenario in the sidebar by what was started, not its session id', async () => {
+    vi.mocked(client.fetchSimulationStatus).mockResolvedValue({
+      running: true,
+      sessionId: 'default',
+      configName: 'hospital',
+      interface: 'en10',
+      deviceCount: 310,
+      uptimeSeconds: 5,
+      sessions: [
+        {
+          running: true,
+          sessionId: 'default',
+          configName: 'hospital',
+          interface: 'en10',
+          deviceCount: 310,
+          uptimeSeconds: 5,
+        },
+      ],
+    });
+    renderApp('/definitely/not/a/page');
+
+    const [slot] = await screen.findAllByTestId('rail-product-slot');
+    await waitFor(() => expect(slot).toHaveTextContent('hospital'));
+    expect(slot).not.toHaveTextContent('default');
   });
 });

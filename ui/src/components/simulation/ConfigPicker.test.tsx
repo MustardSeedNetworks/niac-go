@@ -259,7 +259,7 @@ describe('ConfigPicker', () => {
       renderPicker();
 
       const panel = await screen.findByTestId('config-picker-load-error');
-      expect(panel).toHaveTextContent("Couldn't load the network list.");
+      expect(panel).toHaveTextContent("Couldn't load the scenario list.");
       expect(panel).toHaveTextContent(shows);
       if (requestId) {
         expect(within(panel).getByTestId('action-error-request-id')).toHaveTextContent(requestId);
@@ -309,7 +309,7 @@ describe('ConfigPicker', () => {
       renderPicker();
 
       expect(await screen.findByTestId('config-picker-empty')).toHaveTextContent(
-        'The library has no networks yet.',
+        'The library has no scenarios yet.',
       );
       expect(screen.queryByTestId('config-picker-load-error')).not.toBeInTheDocument();
     });

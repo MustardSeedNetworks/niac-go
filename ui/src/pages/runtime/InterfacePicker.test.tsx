@@ -18,6 +18,23 @@ const interfaces: NetworkInterface[] = [
 ];
 
 describe('InterfacePicker', () => {
+  it('names an interface by its IPv4 address, never a bare link-local one', () => {
+    render(
+      <InterfacePicker
+        interfaces={[
+          { ...base, name: 'en10', addresses: ['fe80::2d:de10:8c83:b5a8', '192.168.7.20'] },
+          { ...base, name: 'utun0', addresses: ['fe80::bdc3:e91f:6122:6e01'] },
+        ]}
+        loading={false}
+        value=""
+        onChange={vi.fn()}
+        canApprove
+      />,
+    );
+    expect(screen.getByTestId('interface-en10')).toHaveTextContent('en10 (192.168.7.20) —');
+    expect(screen.getByTestId('interface-utun0')).not.toHaveTextContent('fe80');
+  });
+
   it('labels each interface with its approval and state', () => {
     render(
       <InterfacePicker
@@ -34,13 +51,13 @@ describe('InterfacePicker', () => {
       'en16 — approved (access:200), not found on this host',
     );
     expect(screen.getByTestId('interface-en0')).toHaveTextContent(
-      'en0 — not approved yet, asks at start',
+      'en0 — asks for approval at start',
     );
     expect(screen.getByTestId('interface-en1')).toHaveTextContent('en1 — no link');
   });
 
   it.each([
-    ['en0', 'An administrator is asked to allow it when starting'],
+    ['en0', 'Start asks an administrator to allow it, once.'],
     ['en16', 'does not exist on this host'],
     ['en1', 'Bring it up and connect it'],
   ])('tells the operator what to do about %s', (name, want) => {
