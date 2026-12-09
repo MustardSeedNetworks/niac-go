@@ -108,6 +108,32 @@ describe('PreflightStep on an interface no policy approves', () => {
     expect(preflightSimulation).not.toHaveBeenCalled();
   });
 
+  it('confirms with Enter and never keeps the password for another attempt', async () => {
+    const user = userEvent.setup();
+    approveAttachment.mockRejectedValue(
+      new ApiError('That password is not correct.', 403, 'permission_denied', []),
+    );
+
+    render(<PreflightStep request={request} onStart={vi.fn()} />);
+    await user.click(await screen.findByTestId('wizard-preflight-start'));
+    await user.type(screen.getByTestId('step-up-password'), `${password}{Enter}`);
+
+    await waitFor(() =>
+      expect(approveAttachment).toHaveBeenCalledWith(
+        { interface: 'en10', mode: 'direct' },
+        password,
+      ),
+    );
+    expect(await screen.findByTestId('approve-interface-error')).toBeInTheDocument();
+    expect(screen.getByTestId('step-up-password')).toHaveValue('');
+    expect(screen.getByTestId('approve-interface-confirm')).toBeDisabled();
+
+    await user.type(screen.getByTestId('step-up-password'), 'half typed');
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    await user.click(screen.getByTestId('wizard-preflight-start'));
+    expect(screen.getByTestId('step-up-password')).toHaveValue('');
+  });
+
   it('tells an operator it needs an administrator and offers no start', async () => {
     scope.isAdmin = false;
 

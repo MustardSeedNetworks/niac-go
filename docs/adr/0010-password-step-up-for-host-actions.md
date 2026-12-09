@@ -29,8 +29,10 @@ Actions that change the host, rather than NIAC's own configuration, need a
    minutes**, and **spent on first use**, matching or not.
 3. The guarded request carries the token in `X-Niac-Step-Up`. A handler
    wrapper (`requireStepUp`) refuses a mutating request without a valid token
-   with 403 `permission_denied`, field `X-Niac-Step-Up`; the UI reads that
-   field, asks for the password and retries the request once. Safe methods pass.
+   with 403 `permission_denied`, field `X-Niac-Step-Up`. Safe methods pass.
+   The UI asks for the password inside the action's own dialog, before it
+   sends anything, trades it for a token and sends the action at once; neither
+   request is retried. The field is cleared after every attempt and on cancel.
 4. A wrong password is 403 with field `password`, **not 401**, so the client
    does not refresh or end a session that is still valid.
 5. Who can use it:

@@ -1893,15 +1893,17 @@ An interface the daemon's attachment policy does not approve yet must be
 approved by an administrator first. On a terminal you are asked once; a script
 passes --approve-interface. Either way the approval is in the start's mode
 (direct unless --attachment-mode names another), the daemon records it in its
-policy file, and it holds across restarts. Only an admin-scoped token can
-approve an interface.
+policy file, and it holds across restarts. Only the administrator can approve
+an interface: this command on the daemon's host (it uses the daemon's own
+credential, which only its account or root can read), or the Simulation page
+after re-entering the password. An API token cannot approve one.
 ```
 
 Flags:
 
 ```text
       --access-vlan uint16               The VLAN for access or trunk mode
-      --approve-interface[=true|false]   Approve the interface for simulated traffic if the daemon does not yet (needs an admin-scoped token)
+      --approve-interface[=true|false]   Approve the interface for simulated traffic if the daemon does not yet (run on the daemon's host; an API token cannot)
       --attachment string                Attachment name from the scenario
       --attachment-mode string           Physical binding mode: direct, access, or trunk (default: the interface's only approved policy)
       --config string                    Managed scenario configuration path

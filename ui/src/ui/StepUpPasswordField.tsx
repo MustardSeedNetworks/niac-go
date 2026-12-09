@@ -6,6 +6,8 @@ interface StepUpPasswordFieldProps {
   value: string;
   onChange: (value: string) => void;
   disabled?: boolean;
+  /** Enter in the field confirms, like the dialog's primary button. */
+  onSubmit: () => void;
 }
 
 /**
@@ -13,7 +15,12 @@ interface StepUpPasswordFieldProps {
  * that changes the host (ADR 0010). One field in the dialog the operator is
  * already in, rather than a second prompt after they confirm.
  */
-export function StepUpPasswordField({ value, onChange, disabled }: StepUpPasswordFieldProps) {
+export function StepUpPasswordField({
+  value,
+  onChange,
+  disabled,
+  onSubmit,
+}: StepUpPasswordFieldProps) {
   const { t } = useTranslation('common');
   return (
     <FormField label={t('auth.stepUp.label')} hint={t('auth.stepUp.hint')} required>
@@ -26,6 +33,9 @@ export function StepUpPasswordField({ value, onChange, disabled }: StepUpPasswor
           value={value}
           disabled={disabled}
           onChange={(e) => onChange(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') onSubmit();
+          }}
         />
       )}
     </FormField>

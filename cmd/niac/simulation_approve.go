@@ -57,8 +57,8 @@ func approveInterfaceForStart(
 		if !asked {
 			return apierr.New(apierr.InterfaceNotApproved,
 				fmt.Sprintf("Interface %s is not approved for simulated traffic.", options.iface),
-				"Rerun with --approve-interface (needs an admin-scoped token), or ask an administrator "+
-					"to approve it from the Simulation page.").WithField("interface")
+				"Rerun with --approve-interface on the daemon's host (an API token cannot approve), or ask an "+
+					"administrator to approve it from the Simulation page.").WithField("interface")
 		}
 		if !yes {
 			return fmt.Errorf("%s was not approved, so nothing was started", options.iface)
@@ -68,8 +68,8 @@ func approveInterfaceForStart(
 		if errors.Is(err, cliclient.ErrForbidden) {
 			return apierr.Wrap(err, apierr.PermissionDenied,
 				fmt.Sprintf("Only an administrator can approve %s for simulated traffic.", options.iface),
-				"Ask an administrator to approve it from the Simulation page, or run this command "+
-					"with an admin-scoped token.")
+				"Ask an administrator to approve it from the Simulation page, or run this command on the "+
+					"daemon's host without NIAC_API_TOKEN set, so it uses the daemon's own credential.")
 		}
 		return err
 	}

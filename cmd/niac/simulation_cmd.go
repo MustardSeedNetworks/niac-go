@@ -64,8 +64,10 @@ An interface the daemon's attachment policy does not approve yet must be
 approved by an administrator first. On a terminal you are asked once; a script
 passes --approve-interface. Either way the approval is in the start's mode
 (direct unless --attachment-mode names another), the daemon records it in its
-policy file, and it holds across restarts. Only an admin-scoped token can
-approve an interface.`,
+policy file, and it holds across restarts. Only the administrator can approve
+an interface: this command on the daemon's host (it uses the daemon's own
+credential, which only its account or root can read), or the Simulation page
+after re-entering the password. An API token cannot approve one.`,
 		Example: `  niac simulation start -i eth0 --config clinic.yaml --session clinic
   niac simulation start -i eth0 --config clinic.yaml --attachment-mode access --access-vlan 200
   niac simulation start -i en10 --scenario clinic --approve-interface`,
@@ -73,7 +75,7 @@ approve an interface.`,
 	}
 	addSimulationRequestFlags(command, options)
 	command.Flags().BoolVar(&options.approveInterface, "approve-interface", false,
-		"Approve the interface for simulated traffic if the daemon does not yet (needs an admin-scoped token)")
+		"Approve the interface for simulated traffic if the daemon does not yet (run on the daemon's host; an API token cannot)")
 	command.RunE = func(cmd *cobra.Command, _ []string) error {
 		return runSimulationStart(cmd.Context(), options)
 	}
