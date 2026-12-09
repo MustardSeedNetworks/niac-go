@@ -480,22 +480,6 @@ func loadValidSimulationConfig(req api.SimulationRequest) (*config.Config, strin
 	return cfg, path, nil
 }
 
-func (d *Daemon) bindingFromRequest(req api.SimulationRequest) fabric.Binding {
-	binding := fabric.Binding{
-		Attachment: req.Attachment,
-		Interface:  req.Interface,
-		Mode:       req.AttachmentMode,
-		AccessVLAN: req.AccessVLAN,
-	}
-	for _, policy := range d.AttachmentPolicies() {
-		if policy.Approves(binding) {
-			binding.PolicyApproved = true
-			break
-		}
-	}
-	return binding
-}
-
 type compiledSimulationFabric struct {
 	topology *fabric.Topology
 }

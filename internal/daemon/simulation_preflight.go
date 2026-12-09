@@ -54,6 +54,24 @@ func (d *Daemon) AttachmentPolicies() []fabric.PhysicalAttachmentPolicy {
 	return slices.Clone(d.cfg.AttachmentPolicies)
 }
 
+// bindingFromRequest is the binding a start asks for, marked approved when
+// one of the daemon's attachment policies approves it.
+func (d *Daemon) bindingFromRequest(req api.SimulationRequest) fabric.Binding {
+	binding := fabric.Binding{
+		Attachment: req.Attachment,
+		Interface:  req.Interface,
+		Mode:       req.AttachmentMode,
+		AccessVLAN: req.AccessVLAN,
+	}
+	for _, policy := range d.AttachmentPolicies() {
+		if policy.Approves(binding) {
+			binding.PolicyApproved = true
+			break
+		}
+	}
+	return binding
+}
+
 // SimulationAttachments names the logical attachments a prepared configuration
 // declares. A start binds one of them by name, and before this the only way to
 // learn a name was to guess it and read the unknown_attachment diagnostic back.
