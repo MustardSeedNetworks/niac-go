@@ -57,6 +57,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 	}
 	if !opts.verbose {
 		logging.SetOutput(io.Discard)
+		logging.SetErrorOutput(io.Discard)
 		slog.SetDefault(slog.New(slog.DiscardHandler))
 	}
 

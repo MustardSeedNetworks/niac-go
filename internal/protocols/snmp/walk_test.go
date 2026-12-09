@@ -544,7 +544,8 @@ func TestParseWalkLineRejectsMalformedIntegers(t *testing.T) {
 func TestParseWalkContentWarnsOnUnparsedRows(t *testing.T) {
 	var out strings.Builder
 	logging.SetOutput(&out)
-	t.Cleanup(func() { logging.SetOutput(nil) })
+	logging.SetErrorOutput(&out)
+	t.Cleanup(func() { logging.SetOutput(nil); logging.SetErrorOutput(nil) })
 
 	entries, err := ParseWalkContent([]byte(
 		".1.3.6.1.2.1.4.13.0 = INTEGER: 3 seconds\n" +
