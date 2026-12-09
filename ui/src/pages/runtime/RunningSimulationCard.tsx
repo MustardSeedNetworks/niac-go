@@ -133,15 +133,15 @@ export function RunningSimulationCard({
                 </span>
               </div>
               {simStatus.fabric.dropReasons && (
-              <p className="text-sm text-text-secondary" data-testid="fabric-drop-reasons">
-                {t('runtime.fabric.dropReasons')}:{' '}
-                {Object.entries(simStatus.fabric.dropReasons)
-                  .sort(([, a], [, b]) => b - a)
-                  .map(([reason, count]) => `${dropReasonLabel(t, reason)} ${count}`)
-                  .join(' · ')}
-              </p>
-            )}
-            <div className="grid gap-default lg:grid-cols-2">
+                <p className="text-sm text-text-secondary" data-testid="fabric-drop-reasons">
+                  {t('runtime.fabric.dropReasons')}:{' '}
+                  {Object.entries(simStatus.fabric.dropReasons)
+                    .sort(([, a], [, b]) => b - a)
+                    .map(([reason, count]) => `${dropReasonLabel(t, reason)} ${count}`)
+                    .join(' · ')}
+                </p>
+              )}
+              <div className="grid gap-default lg:grid-cols-2">
                 <div>
                   <SmallText className="text-text-muted uppercase">
                     {t('runtime.fabric.virtualNetworks')}

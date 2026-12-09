@@ -18,6 +18,7 @@ import enPages from '@locales/en/pages.json';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { ApiError } from '../api/errors';
 import type {
   ErrorInjectionInfo,
   HistoryRecord,
@@ -204,6 +205,27 @@ describe('DashboardPage', () => {
     expect(stopSimulation).not.toHaveBeenCalled();
     screen.getByRole('button', { name: 'Stop' }).click();
     await waitFor(() => expect(stopSimulation).toHaveBeenCalledWith('default'));
+  });
+
+  it('keeps a refused Stop beside the button, with the reason', async () => {
+    stopSimulation
+      .mockReset()
+      .mockRejectedValue(
+        new ApiError(
+          'The session is busy.',
+          409,
+          'conflict',
+          [],
+          'REQ-STOP',
+          'Wait, then stop it again.',
+        ),
+      );
+    renderDashboard();
+    (await screen.findByTestId('dashboard-stop-simulation')).click();
+    (await screen.findByRole('button', { name: 'Stop' })).click();
+    expect(await screen.findByTestId('dashboard-stop-error')).toHaveTextContent(
+      'The session is busy.',
+    );
   });
 
   it('shows an idle daemon as idle, with no dead counters', async () => {

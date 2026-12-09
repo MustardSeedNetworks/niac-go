@@ -2,7 +2,7 @@ import { BellRing, PlugZap } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toActionError } from '../api/actionError';
-import { fetchInterfaces, startSimulation, stopSimulation } from '../api/client';
+import { fetchInterfaces, startSimulation } from '../api/client';
 import type {
   LibraryNetwork,
   NetworkInterface,
@@ -16,6 +16,7 @@ import { useAppContext } from '../contexts/AppContext';
 import { useScope } from '../contexts/ScopeContext';
 import { useActionFailure } from '../hooks/useActionFailure';
 import { useSimulationStatus } from '../hooks/useSimulationStatus';
+import { useStopSimulation } from '../hooks/useStopSimulation';
 import type { ActionErrorValue } from '../shared/ActionError';
 import { Card } from '../shared/Card';
 import { ConfirmDialog } from '../shared/ConfirmDialog';
@@ -65,9 +66,6 @@ export function RuntimeControlPage() {
   // Why the last Start was refused; shown beside Start until the operator
   // changes something it was about.
   const [startError, setStartError] = useState<unknown>(undefined);
-  const [stopping, setStopping] = useState(false);
-  const [showStopConfirm, setShowStopConfirm] = useState(false);
-  const [stopTarget, setStopTarget] = useState<SimulationStatus | null>(null);
   // Success-only: every failure is shown inline beside its action.
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   // Why Review failed (nothing picked, the upload unreadable) and why Stop was
@@ -83,7 +81,9 @@ export function RuntimeControlPage() {
   // status keeps the two states it alone carries: no daemon (null) and a
   // daemon with nothing running.
   const shownSession = selectedSession ?? simStatus;
-  const stopFailure = useActionFailure([shownSession?.sessionId]);
+  const stop = useStopSimulation(
+    useCallback(() => setSuccessMessage(t('runtime.stopSuccess')), [t]),
+  );
   // Non-null exactly when a scenario is running, which is what the card below
   // is gated on; naming it here keeps the gate and the thing it describes the
   // same value.
@@ -214,11 +214,11 @@ export function RuntimeControlPage() {
   );
 
   const handleStopClick = useCallback(
-    (target?: SimulationStatus) => {
-      setStopTarget(target ?? simStatus);
-      setShowStopConfirm(true);
+    (target: SimulationStatus) => {
+      setSuccessMessage(null);
+      stop.request(target);
     },
-    [simStatus],
+    [stop.request],
   );
 
   // Selecting a scenario is this browser's choice, the same one the header
@@ -231,31 +231,6 @@ export function RuntimeControlPage() {
     },
     [setSessionId],
   );
-
-  const handleStopConfirmed = useCallback(async () => {
-    setShowStopConfirm(false);
-    setStopping(true);
-    setSuccessMessage(null);
-    stopFailure.clear();
-
-    try {
-      await stopSimulation(stopTarget?.sessionId ?? simStatus?.sessionId);
-      setSuccessMessage(t('runtime.stopSuccess'));
-      refetchSimStatus();
-    } catch (err) {
-      stopFailure.fail(err);
-    } finally {
-      setStopping(false);
-      setStopTarget(null);
-    }
-  }, [
-    refetchSimStatus,
-    stopFailure.clear,
-    stopFailure.fail,
-    simStatus?.sessionId,
-    stopTarget?.sessionId,
-    t,
-  ]);
 
   return (
     <div className="stack-xl">
@@ -406,19 +381,19 @@ export function RuntimeControlPage() {
             <ConcurrentSessionsPanel
               sessions={sessions}
               selectedSessionId={sessionId}
-              stoppingSessionId={stopping ? (stopTarget?.sessionId ?? null) : null}
+              stoppingSessionId={stop.stoppingId}
               onSelect={handleSelect}
               onStop={handleStopClick}
             />
           )}
           <ActionFailure
-            error={stopFailure.error}
+            error={stop.failure.error}
             onRetry={() => handleStopClick(runningSession)}
             data-testid="runtime-stop-error"
           />
           <RunningSimulationCard
             simStatus={runningSession}
-            stopping={stopping}
+            stopping={stop.stopping}
             onStop={() => handleStopClick(runningSession)}
             message={successMessage}
           />
@@ -434,16 +409,13 @@ export function RuntimeControlPage() {
 
       <ConfirmDialog
         {...dialogLabels}
-        open={showStopConfirm}
-        onConfirm={handleStopConfirmed}
-        onCancel={() => {
-          setShowStopConfirm(false);
-          setStopTarget(null);
-        }}
+        open={stop.pending !== null}
+        onConfirm={() => void stop.confirm()}
+        onCancel={stop.cancel}
         title={t('runtime.stopConfirmTitle')}
         message={t('runtime.stopConfirmMessage', {
-          count: (stopTarget ?? simStatus)?.deviceCount ?? 0,
-          iface: (stopTarget ?? simStatus)?.interface ?? '',
+          count: stop.pending?.deviceCount ?? 0,
+          iface: stop.pending?.interface ?? '',
         })}
         confirmLabel={t('runtime.stopConfirmLabel')}
       />
