@@ -26,7 +26,7 @@ func TestAttachmentLeaseNamesTwoResolversThatAgree(t *testing.T) {
 		t.Fatalf("%s serves the %s scope but authors no DHCP server", server.Name, attachment.network)
 	}
 
-	offer := dhcpExchange(t, openClient(t), clientMAC(t), 0xd25d0002, layers.DHCPMsgTypeDiscover, nil)
+	offer := dhcpExchange(t, clientMAC(t), 0xd25d0002, layers.DHCPMsgTypeDiscover, nil)
 	offered := dhcpOptionIPs(offer, layers.DHCPOptDNS)
 	want := server.DHCPConfig.DomainNameServers
 	if len(offered) != 2 || !slices.EqualFunc(offered, want, net.IP.Equal) {
