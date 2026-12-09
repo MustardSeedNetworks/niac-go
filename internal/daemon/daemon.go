@@ -128,6 +128,7 @@ type Daemon struct {
 
 	// packInstallMu serialises library-content installs; see InstallPack.
 	packInstallMu sync.Mutex
+	examples      exampleDocs // shipped examples' start documents, each built once
 
 	// policyMu guards cfg.AttachmentPolicies, which an administrator's
 	// approval extends at run time. It also serialises approvals, so two
@@ -541,7 +542,7 @@ func (d *Daemon) StartSimulation(req api.SimulationRequest) error {
 	// inline data, whose staged file name means nothing to the operator.
 	name, _ := exampleReference(req)
 	return scrubConfigSecrets(
-		d.startGeneration(resolveExampleRequest(d.withDefaultBinding(req)), generation, name, false),
+		d.startGeneration(d.resolveExampleRequest(d.withDefaultBinding(req)), generation, name, false),
 		nil,
 	)
 }

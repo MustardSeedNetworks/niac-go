@@ -103,6 +103,7 @@ func (s *Server) attachmentPolicies() []AttachmentPolicy {
 // configuration declares. It changes no runtime state; it takes a body because
 // the configuration is identified the same way a start identifies it.
 func (s *Server) handleSimulationAttachments(w http.ResponseWriter, r *http.Request) {
+	allowSlowResponse(w)
 	if s.daemon == nil {
 		writeAPIError(w, r, errDaemonRequired)
 		return

@@ -16,7 +16,7 @@ import (
 // runtime state. A flat scenario is checked for an approved binding, as its
 // start is.
 func (d *Daemon) PreflightSimulation(req api.SimulationRequest) (_ fabric.Report, err error) {
-	req = resolveExampleRequest(d.withDefaultBinding(req))
+	req = d.resolveExampleRequest(d.withDefaultBinding(req))
 	if hostErr := hostInterfaceRefusal(req.Interface, e2eDryRunSimulation(), true); hostErr != nil {
 		refusal, ok := apierr.As(hostErr)
 		if !ok {
@@ -82,7 +82,7 @@ func (d *Daemon) SimulationAttachments(
 	if attachments, ok := packAttachments(req); ok {
 		return attachments, nil
 	}
-	cfg, _, err := loadValidSimulationConfig(resolveExampleRequest(req))
+	cfg, _, err := loadValidSimulationConfig(d.resolveExampleRequest(req))
 	if err != nil {
 		return api.SimulationAttachments{}, err
 	}

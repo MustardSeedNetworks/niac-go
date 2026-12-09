@@ -295,7 +295,7 @@ export function PreflightStep({
         </ActionButton>
         <ActionButton
           action="start"
-          variant="secondary"
+          variant="ghost"
           data-testid="wizard-preflight-check"
           onClick={() => void runPreflight(payload)}
           loading={checking}
@@ -304,6 +304,7 @@ export function PreflightStep({
           {t('newSimWizard.preflight.checkLabel')}
         </ActionButton>
       </div>
+      <StartProgress checking={checking && !approveOpen} starting={starting} />
       {startError !== undefined && startError !== null && (
         <ActionFailure error={toActionError(startError)} data-testid="start-error" />
       )}
@@ -482,6 +483,22 @@ export function PreflightStep({
       {body}
       {dialog}
     </Card>
+  );
+}
+
+/**
+ * What Start is doing while it works. Checking and starting a 300-device pack
+ * takes seconds, and a button that only spins reads as stuck.
+ */
+function StartProgress({ checking, starting }: { checking: boolean; starting: boolean }) {
+  const { t } = useTranslation('pages');
+  if (!checking && !starting) return null;
+  return (
+    <SmallText role="status" aria-live="polite" data-testid="start-progress">
+      {starting
+        ? t('newSimWizard.preflight.startingProgress')
+        : t('newSimWizard.preflight.checkingProgress')}
+    </SmallText>
   );
 }
 

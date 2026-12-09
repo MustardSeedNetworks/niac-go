@@ -603,9 +603,11 @@
       "physicalVlanSummary": "VLAN física: {{vlan}}. Las VLAN virtuales permanecen aisladas dentro de NIAC.",
       "untagged": "sin etiqueta",
       "unsafeTitle": "Conexión física insegura — el inicio de la simulación está bloqueado",
-      "checkLabel": "Ejecutar comprobación",
+      "checkLabel": "Solo comprobar",
       "startLabel": "Iniciar simulación",
-      "needsAdminApproval": "{{interface}} necesita la aprobación de un administrador: solo un administrador puede permitir que NIAC envíe tráfico simulado por ella. Pida a uno que inicie una vez un escenario en ella y luego inicie el suyo."
+      "needsAdminApproval": "{{interface}} necesita la aprobación de un administrador: solo un administrador puede permitir que NIAC envíe tráfico simulado por ella. Pida a uno que inicie una vez un escenario en ella y luego inicie el suyo.",
+      "checkingProgress": "Comprobando la conexión… un escenario grande tarda unos segundos.",
+      "startingProgress": "Iniciando los dispositivos simulados…"
     },
     "protocols": {
       "title": "Protocolos",

@@ -199,9 +199,10 @@ func TestResolveExampleRequestLeavesEverythingElseAlone(t *testing.T) {
 		"empty":              {},
 		"example by pathish": {ConfigPath: "/etc/basic-network.yaml"},
 	}
+	d := newExampleTestDaemon(t)
 	for label, req := range tests {
 		t.Run(label, func(t *testing.T) {
-			if got := resolveExampleRequest(req); got != req {
+			if got := d.resolveExampleRequest(req); got != req {
 				t.Errorf("request was rewritten: %+v -> %+v", req, got)
 			}
 		})
@@ -263,4 +264,25 @@ func TestStartResolvesAPackNetworkWalkOnlyByName(t *testing.T) {
 			t.Fatalf("StartSimulation(inline) = %v, want ErrWalkFileNotFound", startErr)
 		}
 	})
+}
+
+// The pack is built once per daemon; each caller gets a copy of its own.
+func TestExampleDocsBuildEachDocumentOnce(t *testing.T) {
+	walks := filepath.Join(exampleTestHost(t), "walks")
+	var docs exampleDocs
+	first, err := docs.startContent("hospital", walks)
+	if err != nil {
+		t.Fatal(err)
+	}
+	first[0] = '#'
+	second, err := docs.startContent("hospital", walks)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if second[0] == '#' {
+		t.Fatal("a caller's edit reached the next caller")
+	}
+	if len(docs.docs) != 1 {
+		t.Fatalf("built %d documents for one example, want 1", len(docs.docs))
+	}
 }
