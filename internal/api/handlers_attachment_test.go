@@ -226,17 +226,6 @@ func TestApproveAttachment(t *testing.T) {
 			false,
 		},
 		{
-			"unknown mode",
-			http.MethodPost,
-			tokenstore.ScopeAdmin,
-			true,
-			`{"interface":"en10","mode":"bridge"}`,
-			nil,
-			http.StatusBadRequest,
-			apierr.InvalidInput,
-			false,
-		},
-		{
 			"unknown field",
 			http.MethodPost,
 			tokenstore.ScopeAdmin,

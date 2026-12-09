@@ -6,7 +6,6 @@ import (
 	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/api/auth"
-	"github.com/MustardSeedNetworks/niac-go/internal/fabric"
 )
 
 // AttachmentPolicy is one approved physical binding: from --attachment-policy
@@ -63,18 +62,7 @@ func (s *Server) approveAttachment(w http.ResponseWriter, r *http.Request) {
 	if !decodeJSONStrict(w, r, &req, MaxRequestBodySize) {
 		return
 	}
-	mode := fabric.AttachmentMode(req.Mode)
-	switch mode {
-	case fabric.ModeDirect, fabric.ModeAccess, fabric.ModeTrunk:
-	default:
-		writeAPIError(w, r, apierr.Invalid("mode", "The attachment mode is not valid.",
-			"Use direct, access, or trunk."))
-		return
-	}
-	policy := fabric.PhysicalAttachmentPolicy{
-		Interface: req.Interface, Mode: mode, AccessVLAN: req.AccessVLAN, AllowedVLANs: req.AllowedVLANs,
-	}
-	if err := s.daemon.ApproveAttachment(policy); err != nil {
+	if err := s.daemon.ApproveAttachment(req); err != nil {
 		if _, ok := apierr.As(err); ok {
 			writeAPIError(w, r, daemonFailure(err))
 			return
@@ -87,8 +75,8 @@ func (s *Server) approveAttachment(w http.ResponseWriter, r *http.Request) {
 		user = "api-token"
 	}
 	s.logger.InfoContext(r.Context(), "Interface approved for simulated traffic",
-		"event", "attachment.approved", "user", user, "interface", policy.Interface,
-		"mode", string(policy.Mode), "accessVlan", policy.AccessVLAN, "allowedVlans", policy.AllowedVLANs)
+		"event", "attachment.approved", "user", user, "interface", req.Interface,
+		"mode", req.Mode, "accessVlan", req.AccessVLAN, "allowedVlans", req.AllowedVLANs)
 	resolver().WriteJSON(w, r, http.StatusOK, AttachmentPoliciesResponse{Policies: s.attachmentPolicies()})
 }
 

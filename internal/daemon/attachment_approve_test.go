@@ -12,6 +12,7 @@ import (
 
 	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
 
+	"github.com/MustardSeedNetworks/niac-go/internal/api"
 	"github.com/MustardSeedNetworks/niac-go/internal/attachpolicy"
 	"github.com/MustardSeedNetworks/niac-go/internal/fabric"
 )
@@ -55,6 +56,11 @@ func TestApproveAttachment(t *testing.T) {
 			wantCode: apierr.InterfaceNotFound,
 		},
 		{
+			name:     "an unknown mode",
+			policy:   fabric.PhysicalAttachmentPolicy{Interface: "en10", Mode: "bridge"},
+			wantCode: apierr.InvalidInput,
+		},
+		{
 			name:     "a VLAN out of range",
 			policy:   fabric.PhysicalAttachmentPolicy{Interface: "en10", Mode: fabric.ModeAccess, AccessVLAN: 4095},
 			wantCode: apierr.InvalidInput,
@@ -74,7 +80,7 @@ func TestApproveAttachment(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			d, path := approvingDaemon(t, tt.existing...)
-			err := d.ApproveAttachment(tt.policy)
+			err := d.ApproveAttachment(wire(tt.policy))
 			if tt.wantCode != "" {
 				assertRefused(t, err, tt.wantCode, path)
 				return
@@ -89,6 +95,13 @@ func TestApproveAttachment(t *testing.T) {
 			}
 			assertPolicyFile(t, path, tt.wantFile)
 		})
+	}
+}
+
+func wire(policy fabric.PhysicalAttachmentPolicy) api.AttachmentPolicy {
+	return api.AttachmentPolicy{
+		Interface: policy.Interface, Mode: string(policy.Mode),
+		AccessVLAN: policy.AccessVLAN, AllowedVLANs: policy.AllowedVLANs,
 	}
 }
 
@@ -131,7 +144,7 @@ func TestApprovedAttachmentIsWhatTheNextDaemonLoads(t *testing.T) {
 		Mode:         fabric.ModeTrunk,
 		AllowedVLANs: []uint16{200, 201},
 	}
-	if err := d.ApproveAttachment(policy); err != nil {
+	if err := d.ApproveAttachment(wire(policy)); err != nil {
 		t.Fatal(err)
 	}
 	loaded, err := attachpolicy.Load(path, attachpolicy.ProcessTrust())
@@ -143,7 +156,7 @@ func TestApprovedAttachmentIsWhatTheNextDaemonLoads(t *testing.T) {
 func TestApproveAttachmentRefusesAFileItWouldNotTrust(t *testing.T) {
 	d, _ := approvingDaemon(t)
 	d.cfg.AttachmentPolicyTrust = attachpolicy.TrustUID(uint32(os.Geteuid()) + 1)
-	err := d.ApproveAttachment(fabric.PhysicalAttachmentPolicy{Interface: "en10", Mode: fabric.ModeDirect})
+	err := d.ApproveAttachment(api.AttachmentPolicy{Interface: "en10", Mode: "direct"})
 	refusal, ok := apierr.As(err)
 	if !ok || refusal.Code != apierr.PermissionDenied ||
 		!strings.Contains(refusal.Hint, "niac attachment-policy add en10=direct") {
@@ -160,7 +173,7 @@ func TestConcurrentApprovalsAllLand(t *testing.T) {
 	for vlan := uint16(1); vlan <= 8; vlan++ {
 		wg.Go(func() {
 			policy := fabric.PhysicalAttachmentPolicy{Interface: "en10", Mode: fabric.ModeAccess, AccessVLAN: vlan}
-			_ = d.ApproveAttachment(policy)
+			_ = d.ApproveAttachment(wire(policy))
 			_ = d.AttachmentPolicies()
 		})
 	}

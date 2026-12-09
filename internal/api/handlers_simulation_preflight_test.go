@@ -46,11 +46,13 @@ func (d *preflightDaemon) AttachmentPolicies() []fabric.PhysicalAttachmentPolicy
 	return d.policies
 }
 
-func (d *preflightDaemon) ApproveAttachment(policy fabric.PhysicalAttachmentPolicy) error {
+func (d *preflightDaemon) ApproveAttachment(policy AttachmentPolicy) error {
 	if d.approveErr != nil {
 		return d.approveErr
 	}
-	d.policies = append(d.policies, policy)
+	d.policies = append(d.policies, fabric.PhysicalAttachmentPolicy{
+		Interface: policy.Interface, Mode: fabric.AttachmentMode(policy.Mode),
+	})
 	return nil
 }
 

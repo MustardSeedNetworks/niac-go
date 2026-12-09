@@ -8,6 +8,7 @@ import (
 
 	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
 
+	"github.com/MustardSeedNetworks/niac-go/internal/api"
 	"github.com/MustardSeedNetworks/niac-go/internal/attachpolicy"
 	"github.com/MustardSeedNetworks/niac-go/internal/capture"
 	"github.com/MustardSeedNetworks/niac-go/internal/fabric"
@@ -23,7 +24,16 @@ import (
 // files that file trusts: a daemon that cannot (the Linux service account, a
 // foreground run as a user) would write an approval it ignores on restart, so
 // it refuses and names the root command instead.
-func (d *Daemon) ApproveAttachment(policy fabric.PhysicalAttachmentPolicy) error {
+func (d *Daemon) ApproveAttachment(request api.AttachmentPolicy) error {
+	policy := fabric.PhysicalAttachmentPolicy{
+		Interface: request.Interface, Mode: fabric.AttachmentMode(request.Mode),
+		AccessVLAN: request.AccessVLAN, AllowedVLANs: request.AllowedVLANs,
+	}
+	switch policy.Mode {
+	case fabric.ModeDirect, fabric.ModeAccess, fabric.ModeTrunk:
+	default:
+		return apierr.Invalid("mode", "The attachment mode is not valid.", "Use direct, access, or trunk.")
+	}
 	names, err := d.listInterfaces()
 	if err != nil {
 		return fmt.Errorf("list host interfaces: %w", err)
