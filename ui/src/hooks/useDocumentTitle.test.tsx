@@ -26,7 +26,7 @@ describe('useDocumentTitle', () => {
 
   it.each([
     ['/runtime', 'Simulation'],
-    ['/walk-analyzer', 'Walk analyzer'],
+    ['/walk-analyzer', 'Read a walk file'],
     ['/packets', 'Packets'],
     ['/', 'Dashboard'],
   ])('names %s in the tab', (path, label) => {
@@ -45,6 +45,6 @@ describe('useDocumentTitle', () => {
   it('follows the language', async () => {
     await i18n.changeLanguage('es');
     at('/segments');
-    expect(document.title).toBe('Segmentos · NIAC');
+    expect(document.title).toBe('VLAN · NIAC');
   });
 });

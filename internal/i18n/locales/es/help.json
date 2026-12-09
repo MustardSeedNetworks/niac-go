@@ -423,7 +423,7 @@
     },
     "scenarioPack": {
       "term": "Paquete de escenario",
-      "definition": "Punto de partida con versión para una red completa, como un hospital o un campus. Seleccione un paquete en Nueva simulación para crear un borrador editable."
+      "definition": "Punto de partida con versión para una red completa, como un hospital o un campus. Seleccione un paquete en Crear un escenario para crear un borrador editable."
     },
     "draft": {
       "term": "Borrador",
