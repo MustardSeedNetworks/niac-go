@@ -82,7 +82,7 @@ func (s *Server) handleSetupStatus(w http.ResponseWriter, r *http.Request) {
 	if status.NeedsSetup {
 		resp.SetupCodeFile, resp.ExpiresAt, resp.DefaultUsername = status.CodeFile, &status.ExpiresAt, account.DefaultUsername
 	}
-	s.writeJSON(w, resp)
+	resolver().WriteJSON(w, r, http.StatusOK, resp)
 }
 
 func (s *Server) handleSetupComplete(w http.ResponseWriter, r *http.Request) {
@@ -93,7 +93,7 @@ func (s *Server) handleSetupComplete(w http.ResponseWriter, r *http.Request) {
 	tokens, err := s.account.Setup(r.Context(), s.clientIP(r), req.Code, req.Username, req.Password)
 	switch {
 	case err == nil:
-		s.startSession(w, req.Username, tokens)
+		s.startSession(w, r, req.Username, tokens)
 	case errors.Is(err, setupcode.ErrMismatch), errors.Is(err, setupcode.ErrExpired):
 		authlog.Forbidden(r.Context(), s.logger, r, authlog.ReasonCredentials, s.clientIP(r), "")
 		writeAPIError(w, r, apierr.New(apierr.PermissionDenied,
@@ -117,7 +117,7 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 	case err == nil:
 		s.logger.InfoContext(r.Context(), "Signed in", "event", "auth.login", "username", req.Username,
 			"clientIP", s.clientIP(r))
-		s.startSession(w, req.Username, tokens)
+		s.startSession(w, r, req.Username, tokens)
 	case errors.Is(err, lockout.ErrLocked):
 		authlog.Forbidden(
 			r.Context(),
@@ -157,7 +157,7 @@ func (s *Server) handleRefresh(w http.ResponseWriter, r *http.Request) {
 		writeAPIError(w, r, errSessionEnded)
 		return
 	}
-	s.startSession(w, claims.Username, tokens)
+	s.startSession(w, r, claims.Username, tokens)
 }
 
 func (s *Server) handleLogout(w http.ResponseWriter, r *http.Request) {
@@ -182,7 +182,7 @@ func (s *Server) handleRecoveryStatus(w http.ResponseWriter, r *http.Request) {
 	if status.Active {
 		resp.TokenFile, resp.ExpiresAt = status.TokenFile, &status.ExpiresAt
 	}
-	s.writeJSON(w, resp)
+	resolver().WriteJSON(w, r, http.StatusOK, resp)
 }
 
 func (s *Server) handleRecoveryComplete(w http.ResponseWriter, r *http.Request) {
@@ -208,9 +208,9 @@ func (s *Server) handleRecoveryComplete(w http.ResponseWriter, r *http.Request) 
 
 // startSession sets the session cookies and reports who is signed in, in the
 // shape GET /api/v1/auth/scope uses.
-func (s *Server) startSession(w http.ResponseWriter, username string, tokens session.Tokens) {
+func (s *Server) startSession(w http.ResponseWriter, r *http.Request, username string, tokens session.Tokens) {
 	s.account.Sessions().SetCookies(w, tokens)
-	s.writeJSON(w, AuthScopeResponse{Scope: tokenstore.ScopeAdmin.String(), Username: username})
+	resolver().WriteJSON(w, r, http.StatusOK, AuthScopeResponse{Scope: tokenstore.ScopeAdmin.String(), Username: username})
 }
 
 // loggableUsername is the submitted username when it names the account, and

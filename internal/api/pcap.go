@@ -94,7 +94,7 @@ func (s *Server) handlePcapUpload(w http.ResponseWriter, r *http.Request) {
 
 	// Check if we already have this analysis cached
 	if existing, found := s.pcapCache.Get(analysisID); found {
-		s.writeJSON(w, PcapUploadResponse{
+		resolver().WriteJSON(w, r, http.StatusOK, PcapUploadResponse{
 			Success:    true,
 			AnalysisID: analysisID,
 			Message:    fmt.Sprintf("Analysis retrieved from cache (%d packets)", len(existing.Packets)),
@@ -113,7 +113,7 @@ func (s *Server) handlePcapUpload(w http.ResponseWriter, r *http.Request) {
 
 	s.pcapCache.Set(analysisID, result)
 
-	s.writeJSON(w, PcapUploadResponse{
+	resolver().WriteJSON(w, r, http.StatusOK, PcapUploadResponse{
 		Success:    true,
 		AnalysisID: analysisID,
 		Message:    fmt.Sprintf("Successfully analyzed %d packets", len(result.Packets)),
@@ -144,7 +144,7 @@ func (s *Server) handlePcapAnalysis(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	s.writeJSON(w, pageResult(result, r.URL.Query()))
+	resolver().WriteJSON(w, r, http.StatusOK, pageResult(result, r.URL.Query()))
 }
 
 // pageResult applies ?offset= and ?limit= to the packet list.

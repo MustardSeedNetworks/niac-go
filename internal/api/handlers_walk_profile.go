@@ -156,7 +156,7 @@ func (s *Server) createWalkReview(
 		writeAPIError(w, r, walkReadFault(err, fmt.Sprintf("The sanitized walk %s could not be saved.", walkName)))
 		return
 	}
-	s.writeJSON(w, walkprofile.Infer(walkName, entries))
+	resolver().WriteJSON(w, r, http.StatusOK, walkprofile.Infer(walkName, entries))
 }
 
 func validCapturedWalkName(name string) bool {

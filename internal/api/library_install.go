@@ -111,7 +111,7 @@ func (s *Server) handleLibraryInstall(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	s.writeJSON(w, LibraryInstallResponse{
+	resolver().WriteJSON(w, r, http.StatusOK, LibraryInstallResponse{
 		Success:     true,
 		Files:       manifest.Files,
 		Directories: manifest.Directories,

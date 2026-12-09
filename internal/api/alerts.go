@@ -14,7 +14,7 @@ import (
 func (s *Server) handleAlerts(w http.ResponseWriter, r *http.Request) {
 	switch r.Method {
 	case http.MethodGet:
-		s.writeJSON(w, s.getAlertConfig())
+		resolver().WriteJSON(w, r, http.StatusOK, s.getAlertConfig())
 	case http.MethodPut, http.MethodPost:
 		var req AlertConfig
 		if !decodeJSONStrict(w, r, &req, MaxRequestBodySize) {
@@ -30,7 +30,7 @@ func (s *Server) handleAlerts(w http.ResponseWriter, r *http.Request) {
 		}
 
 		s.updateAlertConfig(req)
-		s.writeJSON(w, s.getAlertConfig())
+		resolver().WriteJSON(w, r, http.StatusOK, s.getAlertConfig())
 	default:
 		w.Header().Set("Allow", "GET, PUT, POST")
 		methodNotAllowed(w, r)

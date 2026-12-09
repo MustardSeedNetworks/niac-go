@@ -44,7 +44,7 @@ func (s *Server) handleAttachmentPolicies(w http.ResponseWriter, r *http.Request
 		writeAPIError(w, r, errDaemonRequired)
 		return
 	}
-	s.writeJSON(w, AttachmentPoliciesResponse{Policies: s.attachmentPolicies()})
+	resolver().WriteJSON(w, r, http.StatusOK, AttachmentPoliciesResponse{Policies: s.attachmentPolicies()})
 }
 
 // attachmentPolicies is the daemon's approved bindings in wire form; none
@@ -91,5 +91,5 @@ func (s *Server) handleSimulationAttachments(w http.ResponseWriter, r *http.Requ
 	if attachments.Attachments == nil {
 		attachments.Attachments = []string{}
 	}
-	s.writeJSON(w, attachments)
+	resolver().WriteJSON(w, r, http.StatusOK, attachments)
 }

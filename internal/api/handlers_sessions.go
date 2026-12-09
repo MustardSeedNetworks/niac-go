@@ -74,7 +74,7 @@ func (s *Server) handleSessions(w http.ResponseWriter, r *http.Request) {
 		}
 		summaries = append(summaries, summary)
 	}
-	s.writeJSON(w, summaries)
+	resolver().WriteJSON(w, r, http.StatusOK, summaries)
 }
 
 // dispatchSessionSubpath routes /api/v1/sessions/{id}/{resource}. The session

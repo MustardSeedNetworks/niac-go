@@ -23,7 +23,7 @@ func (s *Server) handleSessionTopology(w http.ResponseWriter, r *http.Request, s
 	if !requireGet(w, r) {
 		return
 	}
-	s.writeJSON(w, session.topology())
+	resolver().WriteJSON(w, r, http.StatusOK, session.topology())
 }
 
 func (s *Server) handleSessionDevices(w http.ResponseWriter, r *http.Request, session sessionRuntime) {
@@ -32,14 +32,14 @@ func (s *Server) handleSessionDevices(w http.ResponseWriter, r *http.Request, se
 	}
 	cfg := session.config()
 	if cfg == nil {
-		s.writeJSON(w, []map[string]any{})
+		resolver().WriteJSON(w, r, http.StatusOK, []map[string]any{})
 		return
 	}
 	devices := make([]map[string]any, 0, len(cfg.Devices))
 	for index := range cfg.Devices {
 		devices = append(devices, deviceSummary(&cfg.Devices[index]))
 	}
-	s.writeJSON(w, devices)
+	resolver().WriteJSON(w, r, http.StatusOK, devices)
 }
 
 func (s *Server) handleSessionSegments(w http.ResponseWriter, r *http.Request, session sessionRuntime) {
@@ -48,10 +48,10 @@ func (s *Server) handleSessionSegments(w http.ResponseWriter, r *http.Request, s
 	}
 	cfg := session.config()
 	if cfg == nil {
-		s.writeJSON(w, []segmentResponse{})
+		resolver().WriteJSON(w, r, http.StatusOK, []segmentResponse{})
 		return
 	}
-	s.writeJSON(w, buildSegmentResponses(cfg))
+	resolver().WriteJSON(w, r, http.StatusOK, buildSegmentResponses(cfg))
 }
 
 func (s *Server) handleSessionNeighbors(w http.ResponseWriter, r *http.Request, session sessionRuntime) {
@@ -60,14 +60,14 @@ func (s *Server) handleSessionNeighbors(w http.ResponseWriter, r *http.Request, 
 	}
 	stack := session.stack()
 	if stack == nil {
-		s.writeJSON(w, []protocols.NeighborRecord{})
+		resolver().WriteJSON(w, r, http.StatusOK, []protocols.NeighborRecord{})
 		return
 	}
 	neighbors := stack.GetNeighbors()
 	if neighbors == nil {
 		neighbors = []protocols.NeighborRecord{}
 	}
-	s.writeJSON(w, neighbors)
+	resolver().WriteJSON(w, r, http.StatusOK, neighbors)
 }
 
 // handleSessionClients reports every MAC seen sourcing traffic into this
@@ -80,7 +80,7 @@ func (s *Server) handleSessionClients(w http.ResponseWriter, r *http.Request, se
 	}
 	stack := session.stack()
 	if stack == nil {
-		s.writeJSON(w, []protocols.ObservedClient{})
+		resolver().WriteJSON(w, r, http.StatusOK, []protocols.ObservedClient{})
 		return
 	}
 	clients := stack.GetObservedClients()
@@ -90,7 +90,7 @@ func (s *Server) handleSessionClients(w http.ResponseWriter, r *http.Request, se
 	slices.SortFunc(clients, func(a, b protocols.ObservedClient) int {
 		return strings.Compare(a.MAC, b.MAC)
 	})
-	s.writeJSON(w, clients)
+	resolver().WriteJSON(w, r, http.StatusOK, clients)
 }
 
 // handleSessionNotifications reports what this session's simulated devices
@@ -113,7 +113,7 @@ func (s *Server) handleSessionNotifications(w http.ResponseWriter, r *http.Reque
 	if notifications == nil {
 		notifications = []protocols.ReceivedNotification{}
 	}
-	s.writeJSON(w, notifications)
+	resolver().WriteJSON(w, r, http.StatusOK, notifications)
 }
 
 // sessionInterfaceResponse names the device an interface belongs to, which the
@@ -135,7 +135,7 @@ func (s *Server) handleSessionInterfaces(w http.ResponseWriter, r *http.Request,
 	}
 	cfg := session.config()
 	if cfg == nil {
-		s.writeJSON(w, []sessionInterfaceResponse{})
+		resolver().WriteJSON(w, r, http.StatusOK, []sessionInterfaceResponse{})
 		return
 	}
 	interfaces := make([]sessionInterfaceResponse, 0)
@@ -151,7 +151,7 @@ func (s *Server) handleSessionInterfaces(w http.ResponseWriter, r *http.Request,
 			})
 		}
 	}
-	s.writeJSON(w, interfaces)
+	resolver().WriteJSON(w, r, http.StatusOK, interfaces)
 }
 
 func (s *Server) handleSessionStats(w http.ResponseWriter, r *http.Request, session sessionRuntime) {
@@ -165,7 +165,7 @@ func (s *Server) handleSessionStats(w http.ResponseWriter, r *http.Request, sess
 			"Start it with `niac simulation start -i <interface> --scenario <name>`, then retry."))
 		return
 	}
-	s.writeJSON(w, payload)
+	resolver().WriteJSON(w, r, http.StatusOK, payload)
 }
 
 func (s *Server) handleSessionRuntime(w http.ResponseWriter, r *http.Request, session sessionRuntime) {
@@ -174,7 +174,7 @@ func (s *Server) handleSessionRuntime(w http.ResponseWriter, r *http.Request, se
 	}
 	stack := session.stack()
 	if stack == nil {
-		s.writeJSON(w, map[string]any{
+		resolver().WriteJSON(w, r, http.StatusOK, map[string]any{
 			"running":        false,
 			"sessionId":      session.id,
 			"version":        s.cfg.Version,
@@ -206,5 +206,5 @@ func (s *Server) handleSessionRuntime(w http.ResponseWriter, r *http.Request, se
 	if path := session.configPath(); path != "" {
 		runtimeInfo["config_name"] = filepath.Base(path)
 	}
-	s.writeJSON(w, runtimeInfo)
+	resolver().WriteJSON(w, r, http.StatusOK, runtimeInfo)
 }

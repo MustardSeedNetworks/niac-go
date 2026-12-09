@@ -62,7 +62,7 @@ func (s *Server) handleDeviceAction(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	s.writeJSON(w, map[string]string{
+	resolver().WriteJSON(w, r, http.StatusOK, map[string]string{
 		"device": request.Device, "action": request.Action, "status": "executed",
 	})
 }

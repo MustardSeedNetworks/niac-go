@@ -18,14 +18,14 @@ type segmentResponse struct {
 
 // handleSegments enumerates the VLAN segments the current config describes.
 // Route: GET /api/v1/segments.
-func (s *Server) handleSegments(w http.ResponseWriter, _ *http.Request) {
+func (s *Server) handleSegments(w http.ResponseWriter, r *http.Request) {
 	cfg := s.currentConfig()
 	if cfg == nil {
-		s.writeJSON(w, []segmentResponse{})
+		resolver().WriteJSON(w, r, http.StatusOK, []segmentResponse{})
 
 		return
 	}
-	s.writeJSON(w, buildSegmentResponses(cfg))
+	resolver().WriteJSON(w, r, http.StatusOK, buildSegmentResponses(cfg))
 }
 
 // buildSegmentResponses groups the config's devices by VLAN for display.

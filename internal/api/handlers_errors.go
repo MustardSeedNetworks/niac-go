@@ -44,7 +44,7 @@ func (s *Server) handleErrors(w http.ResponseWriter, r *http.Request) {
 
 	switch r.Method {
 	case http.MethodGet:
-		s.writeJSON(w, map[string]any{
+		resolver().WriteJSON(w, r, http.StatusOK, map[string]any{
 			"available_types": availableErrorTypes(),
 			"active_errors": interfaceFaultResponse(
 				stack.ActiveInterfaceFaults(),
@@ -105,7 +105,7 @@ func (s *Server) handleErrorInjection(
 	default:
 		response["value"] = *req.Value
 	}
-	s.writeJSON(w, response)
+	resolver().WriteJSON(w, r, http.StatusOK, response)
 }
 
 // applyFaultRequest routes one injection onto the axis its error type names.
@@ -154,7 +154,7 @@ func (s *Server) handleErrorClear(
 	case device == "" && iface == "" && errorType == "":
 		stack.ClearAllInterfaceFaults()
 		stack.ClearAllDeviceFaults()
-		s.writeJSON(w, map[string]any{"success": true, "message": "all errors cleared"})
+		resolver().WriteJSON(w, r, http.StatusOK, map[string]any{"success": true, "message": "all errors cleared"})
 	case device != "" && iface == "":
 		s.clearDeviceFaults(w, r, stack, device, errorType)
 	case device != "" && iface != "":
@@ -177,8 +177,8 @@ func (s *Server) handleErrorClear(
 			writeInterfaceFaultError(w, r, err)
 			return
 		}
-		s.writeJSON(
-			w,
+		resolver().WriteJSON(
+			w, r, http.StatusOK,
 			map[string]any{
 				"success":   true,
 				"message":   "error cleared",
@@ -216,7 +216,7 @@ func (s *Server) clearDeviceFaults(
 		writeInterfaceFaultError(w, r, err)
 		return
 	}
-	s.writeJSON(w, map[string]any{
+	resolver().WriteJSON(w, r, http.StatusOK, map[string]any{
 		"success": true, "message": "error cleared",
 		"device": device, "errorType": errorType,
 	})

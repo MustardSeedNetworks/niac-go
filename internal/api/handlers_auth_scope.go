@@ -36,9 +36,9 @@ type AuthScopeResponse struct {
 func (s *Server) handleAuthScope(w http.ResponseWriter, r *http.Request) {
 	scope, ok := auth.ScopeFromContext(r.Context())
 	if !ok {
-		s.writeJSON(w, AuthScopeResponse{Scope: tokenstore.ScopeReadOnly.String(), Username: ""})
+		resolver().WriteJSON(w, r, http.StatusOK, AuthScopeResponse{Scope: tokenstore.ScopeReadOnly.String(), Username: ""})
 
 		return
 	}
-	s.writeJSON(w, AuthScopeResponse{Scope: scope.String(), Username: auth.UserFromContext(r.Context())})
+	resolver().WriteJSON(w, r, http.StatusOK, AuthScopeResponse{Scope: scope.String(), Username: auth.UserFromContext(r.Context())})
 }

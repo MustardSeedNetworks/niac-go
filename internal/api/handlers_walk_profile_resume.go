@@ -29,7 +29,7 @@ func (s *Server) writeExistingWalkReview(
 	if err == nil {
 		entries, parseErr := niacsnmp.ParseWalkContent(content)
 		if parseErr == nil && len(entries) > 0 {
-			s.writeJSON(w, walkprofile.Infer(walkName, entries))
+			resolver().WriteJSON(w, r, http.StatusOK, walkprofile.Infer(walkName, entries))
 			return
 		}
 		err = parseErr

@@ -353,32 +353,6 @@ func TestHandleSimulation(t *testing.T) {
 	})
 }
 
-func TestServerWriteJSON(t *testing.T) {
-	server, _ := createTestServer(t)
-	rec := httptest.NewRecorder()
-	data := map[string]string{"key": "value"}
-
-	server.writeJSON(rec, data)
-
-	if rec.Code != http.StatusOK {
-		t.Errorf("status = %d, want %d", rec.Code, http.StatusOK)
-	}
-
-	contentType := rec.Header().Get("Content-Type")
-	if contentType != "application/json" {
-		t.Errorf("Content-Type = %q, want %q", contentType, "application/json")
-	}
-
-	var resp map[string]string
-	if err := json.NewDecoder(rec.Body).Decode(&resp); err != nil {
-		t.Fatalf("decode response: %v", err)
-	}
-
-	if resp["key"] != "value" {
-		t.Errorf("response key = %q, want %q", resp["key"], "value")
-	}
-}
-
 func TestCSRFProtection(t *testing.T) {
 	server, _ := createTestServer(t)
 	// #1257: per-session CSRF manager; mint the loopback-bypass

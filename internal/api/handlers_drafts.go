@@ -98,7 +98,7 @@ func (s *Server) handleLibraryDraftList(w http.ResponseWriter, r *http.Request) 
 		writeAPIError(w, r, internalFault(err, "The drafts could not be listed."))
 		return
 	}
-	s.writeJSON(w, entries)
+	resolver().WriteJSON(w, r, http.StatusOK, entries)
 }
 
 func (s *Server) handleLibraryDraftCreate(w http.ResponseWriter, r *http.Request) {

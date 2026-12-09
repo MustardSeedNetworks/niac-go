@@ -77,7 +77,7 @@ func (s *Server) handleSimulation(w http.ResponseWriter, r *http.Request) {
 	switch r.Method {
 	case http.MethodGet:
 		status := s.daemon.GetStatus()
-		s.writeJSON(w, status)
+		resolver().WriteJSON(w, r, http.StatusOK, status)
 	case http.MethodPost:
 		s.handleSimulationStart(w, r)
 	case http.MethodPut:
@@ -106,7 +106,7 @@ func (s *Server) handleSimulationSelect(w http.ResponseWriter, r *http.Request) 
 			"`niac status` and the Simulation page list the running scenarios."))
 		return
 	}
-	s.writeJSON(w, s.daemon.GetStatus())
+	resolver().WriteJSON(w, r, http.StatusOK, s.daemon.GetStatus())
 }
 
 // handleSimulationPreflight compiles a simulation request without changing runtime state.
@@ -140,7 +140,7 @@ func (s *Server) handleSimulationPreflight(w http.ResponseWriter, r *http.Reques
 		writeAPIError(w, r, daemonFailure(refusal))
 		return
 	}
-	s.writeJSON(w, report)
+	resolver().WriteJSON(w, r, http.StatusOK, report)
 }
 
 // preflightErrorDetails turns a preflight error into per-issue details so the
@@ -201,8 +201,7 @@ func (s *Server) handleSimulationStart(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	w.WriteHeader(http.StatusCreated)
-	s.writeJSON(w, s.daemon.GetStatus())
+	resolver().WriteJSON(w, r, http.StatusCreated, s.daemon.GetStatus())
 }
 
 func (s *Server) handleSimulationStartError(w http.ResponseWriter, r *http.Request, err error) {
@@ -317,7 +316,7 @@ func (s *Server) handleSimulationRecovery(w http.ResponseWriter, r *http.Request
 		writeAPIError(w, r, daemonFailure(internalFault(err, "The daemon could not forget the saved scenario.")))
 		return
 	}
-	s.writeJSON(w, map[string]string{"status": "forgotten"})
+	resolver().WriteJSON(w, r, http.StatusOK, map[string]string{"status": "forgotten"})
 }
 
 // handleSimulationStop processes DELETE requests to stop a simulation.
@@ -351,5 +350,5 @@ func (s *Server) stopSessionByID(w http.ResponseWriter, r *http.Request, session
 		writeAPIError(w, r, daemonFailure(internalFault(err, "The daemon could not stop the simulation.")))
 		return
 	}
-	s.writeJSON(w, map[string]string{"status": "stopped"})
+	resolver().WriteJSON(w, r, http.StatusOK, map[string]string{"status": "stopped"})
 }
