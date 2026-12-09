@@ -1,6 +1,6 @@
 module github.com/MustardSeedNetworks/niac-go
 
-go 1.27.4
+go 1.27.5
 
 require (
 	github.com/MustardSeedNetworks/foundation v0.41.0
