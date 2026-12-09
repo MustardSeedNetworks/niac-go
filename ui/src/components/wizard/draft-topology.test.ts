@@ -159,6 +159,7 @@ segments:
       segmentByDevice: {},
       segmented: false,
       configBacked: false,
+      wifi: { accessPoints: {}, stations: [] },
     });
     expect(parseDraftTopology('devices:')).toMatchObject({ devices: [], segmented: false });
   });

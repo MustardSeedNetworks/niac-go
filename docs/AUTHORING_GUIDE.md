@@ -738,7 +738,9 @@ device with no DNS records has nothing to make fail.
 A roam moves an authored station from one access point to another that serves
 the same SSID. With `reset`, the station roams back when the phase ends, so a
 repeating timeline is a station going back and forth — here, 15 s of every
-30 s on the second AP:
+30 s on the second AP. The wizard's behaviour composer authors the same roams
+with **Add station roam**, offering only stations that have a second access
+point on their SSID:
 
 ```yaml
 behavior_timelines:

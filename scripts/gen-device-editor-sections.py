@@ -112,6 +112,10 @@ CONFIG_BOUND = {
         f"behavior_timelines[].phases[].actions[].{field}": "components/wizard/BehaviorOneShotActions.tsx"
         for field in ("device", "type")
     },
+    **{
+        f"behavior_timelines[].phases[].roams[].{field}": "components/wizard/BehaviorRoams.tsx"
+        for field in ("station", "from", "to", "cause", "tx_power_dbm")
+    },
 }
 
 HAND_BOUND_PATHS = dict(HAND_BOUND.values())

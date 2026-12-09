@@ -8,6 +8,7 @@ import { Input } from '../../shared/Input';
 import { Select } from '../../shared/Select';
 import { BehaviorFaultAction } from './BehaviorFaultAction';
 import { BehaviorOneShotActions } from './BehaviorOneShotActions';
+import { BehaviorRoams } from './BehaviorRoams';
 import type { DraftTopologyModel } from './draft-topology';
 
 interface Option {
@@ -20,6 +21,7 @@ interface BehaviorPhaseActionsProps {
   phase: DraftBehaviorPhase;
   deviceOptions: Option[];
   deviceActions: DraftTopologyModel['deviceActions'];
+  wifi: DraftTopologyModel['wifi'];
   interfaceOptions: (device: string) => Option[];
   firstDevice: string;
   firstInterface: string;
@@ -31,6 +33,7 @@ export function BehaviorPhaseActions({
   phase,
   deviceOptions,
   deviceActions,
+  wifi,
   interfaceOptions,
   firstDevice,
   firstInterface,
@@ -53,6 +56,11 @@ export function BehaviorPhaseActions({
         deviceOptions={deviceOptions}
         deviceActions={deviceActions}
         onChange={(actions) => onChange({ ...phase, actions })}
+      />
+      <BehaviorRoams
+        roams={phase.roams}
+        wifi={wifi}
+        onChange={(roams) => onChange({ ...phase, roams })}
       />
       {phase.traffic.map((action, actionIndex) => (
         <div

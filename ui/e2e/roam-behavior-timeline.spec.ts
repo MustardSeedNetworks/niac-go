@@ -1,0 +1,186 @@
+import { expect, type Page, test } from '@playwright/test';
+import { parse } from 'yaml';
+import type { ScenarioDraft } from '../src/api/library-client';
+
+// Two APs on clinic-corp with the station authored on AP-01, the only one
+// serving SNMP, and AP-03 serving only clinic-guest (internal/api
+// draftRoamScenario).
+const config = `devices:
+  - name: AP-01
+    type: ap
+    mac: "00:0c:ce:88:23:c0"
+    ips: [10.20.220.11]
+    snmp_agent: {community: public, sysname: AP-01}
+    interfaces:
+      - {name: Dot11Radio0, type: ieee80211}
+    wifi:
+      radios:
+        - interface: Dot11Radio0
+          ssid: clinic-corp
+          bssid: "00:0c:ce:88:23:c7"
+          band: 2.4GHz
+          channel: 6
+          tx_power_dbm: 17
+          clients:
+            - {mac: "02:c0:17:a4:03:6b", ip_address: 10.20.220.51, associated_seconds: 600, signal_dbm: -55, signal_quality_pct: 83}
+  - name: AP-02
+    type: ap
+    mac: "00:0c:ce:88:24:c0"
+    ips: [10.20.220.12]
+    interfaces:
+      - {name: Dot11Radio0, type: ieee80211}
+    wifi:
+      radios:
+        - {interface: Dot11Radio0, ssid: clinic-corp, bssid: "00:0c:ce:88:24:c7", band: 5GHz, channel: 149, tx_power_dbm: 20}
+  - name: AP-03
+    type: ap
+    mac: "00:0c:ce:88:25:c0"
+    ips: [10.20.220.13]
+    interfaces:
+      - {name: Dot11Radio0, type: ieee80211}
+    wifi:
+      radios:
+        - {interface: Dot11Radio0, ssid: clinic-guest, bssid: "00:0c:ce:88:25:c7", band: 2.4GHz, channel: 1, tx_power_dbm: 17}
+`;
+
+const station = '02:c0:17:a4:03:6b';
+
+async function importRoamDraft(page: Page, content: string): Promise<ScenarioDraft> {
+  await page.goto('/new-simulation');
+  await page.getByTestId('wizard-interface-select').selectOption({ index: 1 });
+  await page.getByTestId('wizard-source-tab-library').click();
+  await page.getByLabel('Upload local file').setInputFiles({
+    name: 'roams.yaml',
+    mimeType: 'application/yaml',
+    buffer: Buffer.from(content),
+  });
+  const created = page.waitForResponse(
+    (response) =>
+      response.url().endsWith('/library/drafts') && response.request().method() === 'POST',
+  );
+  await page.getByTestId('wizard-next-button').click();
+  const response = await created;
+  expect(response.ok(), await response.text()).toBe(true);
+  const draft: ScenarioDraft = await response.json();
+  await page.getByTestId('wizard-view-behaviors').click();
+  return draft;
+}
+
+async function saveBehaviors(page: Page): Promise<ScenarioDraft> {
+  const saving = page.waitForResponse(
+    (response) => response.url().endsWith('/behaviors') && response.request().method() === 'PUT',
+  );
+  await page.getByTestId('save-behaviors').click();
+  const response = await saving;
+  expect(response.ok(), await response.text()).toBe(true);
+  return response.json();
+}
+
+test('authors a station roam with a cause through save and reimport', async ({ page }) => {
+  const original = await importRoamDraft(page, config);
+  await page.getByTestId('add-timeline').click();
+  const composer = page.getByTestId('behavior-composer');
+  // The seeded traffic row needs an interface the APs do have; drop it so the
+  // phase is the roam alone.
+  await composer.getByRole('button', { name: 'Remove traffic' }).click();
+  await page.getByTestId('add-roam').click();
+  const roam = page.getByTestId('behavior-roam');
+  await expect(roam.getByLabel('Station', { exact: true })).toHaveValue(station);
+  await expect(roam.getByLabel('From access point', { exact: true })).toHaveValue('AP-01');
+  // AP-03 does not serve the station's SSID, so it is never offered.
+  await expect(roam.getByLabel('To access point', { exact: true }).locator('option')).toHaveText([
+    'AP-02',
+  ]);
+  await roam.getByLabel('Cause', { exact: true }).selectOption('tx_power_drop');
+  const power = roam.getByLabel('Lowered transmit power (1–16 dBm)', { exact: true });
+  await power.fill('17');
+  await expect(roam.getByTestId('roam-problem')).toBeVisible();
+  await expect(page.getByTestId('save-behaviors')).toBeDisabled();
+  await power.fill('8');
+  await expect(roam.getByTestId('roam-problem')).toHaveCount(0);
+
+  const saved = await saveBehaviors(page);
+  const { behavior_timelines: timelines, ...inventory } = parse(saved.content) as Record<
+    string,
+    unknown
+  >;
+  expect(inventory).toEqual(parse(original.content));
+  expect(timelines).toEqual([
+    {
+      name: 'Business day',
+      repeat_count: 1,
+      phases: [
+        {
+          name: 'Busy period',
+          duration_ms: 30000,
+          reset: true,
+          roams: [
+            {
+              station,
+              from: 'AP-01',
+              to: 'AP-02',
+              cause: 'tx_power_drop',
+              tx_power_dbm: 8,
+            },
+          ],
+        },
+      ],
+    },
+  ]);
+
+  await importRoamDraft(page, saved.content);
+  const reopened = page.getByTestId('behavior-roam');
+  await expect(reopened.getByLabel('Cause', { exact: true })).toHaveValue('tx_power_drop');
+  await expect(
+    reopened.getByLabel('Lowered transmit power (1–16 dBm)', { exact: true }),
+  ).toHaveValue('8');
+});
+
+test('keeps an authored roam when the timeline is saved for another edit', async ({ page }) => {
+  await importRoamDraft(
+    page,
+    `${config}behavior_timelines:
+  - name: Rounds
+    repeat_count: 1
+    phases:
+      - name: Walk
+        duration_ms: 30000
+        reset: true
+        roams:
+          - {station: "${station}", from: AP-01, to: AP-02, cause: radio_down}
+`,
+  );
+  await page.getByLabel('Repetitions', { exact: true }).fill('3');
+  const saved = await saveBehaviors(page);
+  const timelines = (parse(saved.content) as { behavior_timelines: unknown }).behavior_timelines;
+  expect(timelines).toEqual([
+    {
+      name: 'Rounds',
+      repeat_count: 3,
+      phases: [
+        {
+          name: 'Walk',
+          duration_ms: 30000,
+          reset: true,
+          roams: [{ station, from: 'AP-01', to: 'AP-02', cause: 'radio_down' }],
+        },
+      ],
+    },
+  ]);
+});
+
+test('fits a phone-width screen', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await importRoamDraft(page, config);
+  await page.getByTestId('add-timeline').click();
+  await page.getByTestId('add-roam').click();
+  await page
+    .getByTestId('behavior-roam')
+    .getByLabel('Cause', { exact: true })
+    .selectOption('tx_power_drop');
+  await expect(page.getByTestId('behavior-roam')).toBeVisible();
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  );
+  expect(overflow).toBe(0);
+});

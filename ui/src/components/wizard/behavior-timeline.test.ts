@@ -107,6 +107,7 @@ behavior_timelines:
             durationMs: 30000,
             reset: true,
             actions: [],
+            roams: [],
             traffic: [{ device: 'access-1', interface: 'Gi1/0/1', utilization: 82 }],
             faults: [
               {
@@ -118,6 +119,38 @@ behavior_timelines:
             ],
           },
         ],
+      },
+    ]);
+  });
+
+  it('reads authored roams so a composer save keeps them', () => {
+    const [timeline] = parseDraftBehaviorTimelines(`
+behavior_timelines:
+  - name: Rounds
+    repeat_count: 1
+    phases:
+      - name: Walk
+        duration_ms: 30000
+        roams:
+          - {station: "02:c0:17:a4:03:6b", from: AP-01, to: AP-02}
+          - {station: "02:c0:17:a4:03:6c", from: AP-02, to: AP-01, cause: tx_power_drop, tx_power_dbm: 8}
+          - {station: "02:c0:17:a4:03:6d", from: AP-01, to: AP-02, cause: radio_down}
+`);
+    expect(timeline?.phases[0]?.roams).toEqual([
+      { station: '02:c0:17:a4:03:6b', from: 'AP-01', to: 'AP-02', cause: '', txPowerDbm: 0 },
+      {
+        station: '02:c0:17:a4:03:6c',
+        from: 'AP-02',
+        to: 'AP-01',
+        cause: 'tx_power_drop',
+        txPowerDbm: 8,
+      },
+      {
+        station: '02:c0:17:a4:03:6d',
+        from: 'AP-01',
+        to: 'AP-02',
+        cause: 'radio_down',
+        txPowerDbm: 0,
       },
     ]);
   });

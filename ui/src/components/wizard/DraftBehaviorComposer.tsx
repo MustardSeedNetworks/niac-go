@@ -16,6 +16,7 @@ import { ActionButton } from '../../ui/ActionButton';
 import { ActionFailure } from '../../ui/ActionFailure';
 import { SmallText } from '../../ui/Typography';
 import { BehaviorPhaseActions } from './BehaviorPhaseActions';
+import { validBehaviorRoams } from './behavior-roams';
 import { parseDraftBehaviorTimelines } from './behavior-timeline';
 import { validBehaviorTimelines } from './behavior-validation';
 import { parseDraftTopology } from './draft-topology';
@@ -101,6 +102,7 @@ export function DraftBehaviorComposer({
           traffic: [],
           faults: [],
           actions: [],
+          roams: [],
         },
       ],
     }));
@@ -123,6 +125,7 @@ export function DraftBehaviorComposer({
               : [],
             faults: [],
             actions: [],
+            roams: [],
           },
         ],
       },
@@ -138,7 +141,8 @@ export function DraftBehaviorComposer({
           ) &&
           phase.actions.every((action) =>
             topology.deviceActions[action.device]?.includes(action.type),
-          ),
+          ) &&
+          validBehaviorRoams(topology.wifi, phase.roams),
       ),
     );
 
@@ -341,6 +345,7 @@ export function DraftBehaviorComposer({
                 phase={phase}
                 deviceOptions={deviceOptions}
                 deviceActions={topology.deviceActions}
+                wifi={topology.wifi}
                 interfaceOptions={interfaceOptions}
                 firstDevice={firstDevice}
                 firstInterface={firstInterface}

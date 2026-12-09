@@ -138,6 +138,7 @@ export type { DraftBehaviorFault } from './behavior-fault-types';
 export type {
   DraftBehaviorAction,
   DraftBehaviorPhase,
+  DraftBehaviorRoam,
   DraftBehaviorTimeline,
   DraftBehaviorTraffic,
 } from './behavior-timeline-types';

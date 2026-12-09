@@ -167,6 +167,15 @@ describe('scenario draft client', () => {
             traffic: [],
             faults: [],
             actions: [],
+            roams: [
+              {
+                station: '02:c0:17:a4:03:6b',
+                from: 'AP-01',
+                to: 'AP-02',
+                cause: 'tx_power_drop',
+                txPowerDbm: 8,
+              },
+            ],
           },
         ],
       },
@@ -190,6 +199,15 @@ describe('scenario draft client', () => {
                 traffic: [],
                 faults: [],
                 actions: [],
+                roams: [
+                  {
+                    station: '02:c0:17:a4:03:6b',
+                    from: 'AP-01',
+                    to: 'AP-02',
+                    cause: 'tx_power_drop',
+                    txPowerDbm: 8,
+                  },
+                ],
               },
             ],
           },

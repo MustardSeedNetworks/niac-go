@@ -9,6 +9,25 @@ export interface DraftInterface {
   occupied: boolean;
 }
 
+export interface DraftWifiRadio {
+  ssid: string;
+  txPowerDbm: number;
+}
+
+export interface DraftWifiStation {
+  mac: string;
+  ssid: string;
+  accessPoint: string;
+}
+
+// The authored Wi-Fi of a draft: what a roam may name. A station is a client
+// under some radio; an access point is any device with radios, and serves SNMP
+// or not, which decides whether a roam cause on it can be observed.
+export interface DraftWifiModel {
+  accessPoints: Record<string, { radios: DraftWifiRadio[]; snmp: boolean }>;
+  stations: DraftWifiStation[];
+}
+
 export interface DraftTopologyModel {
   devices: DeviceSummary[];
   links: TopologyLink[];
@@ -18,6 +37,7 @@ export interface DraftTopologyModel {
   segmented: boolean;
   configBacked: boolean;
   deviceActions: Record<string, DraftBehaviorAction['type'][]>;
+  wifi: DraftWifiModel;
 }
 
 type UnknownRecord = Record<string, unknown>;
@@ -117,13 +137,17 @@ function deviceProtocols(device: UnknownRecord) {
   return fields.filter(([field]) => asRecord(device[field]) !== null).map(([, label]) => label);
 }
 
-function authoredDeviceActions(device: UnknownRecord): DraftBehaviorAction['type'][] {
+function servesSNMP(device: UnknownRecord) {
   const snmp = asRecord(device.snmp_agent);
   const v3 = asRecord(device.snmpv3);
-  const enabled =
+  return (
     (snmp?.enabled !== false && asString(snmp?.community).trim() !== '') ||
-    (v3?.enabled === true && Array.isArray(v3.users) && v3.users.length > 0);
-  if (!enabled) return [];
+    (v3?.enabled === true && Array.isArray(v3.users) && v3.users.length > 0)
+  );
+}
+
+function authoredDeviceActions(device: UnknownRecord): DraftBehaviorAction['type'][] {
+  if (!servesSNMP(device)) return [];
   return asRecord(device.stp)?.enabled === true ? ['reboot', 'stp_topology_change'] : ['reboot'];
 }
 
@@ -134,6 +158,32 @@ function actionTargets(records: UnknownRecord[]): DraftTopologyModel['deviceActi
     result.set(name, result.has(name) ? [] : authoredDeviceActions(device));
   }
   return Object.fromEntries(result);
+}
+
+function authoredWifi(records: UnknownRecord[]): DraftWifiModel {
+  const accessPoints: DraftWifiModel['accessPoints'] = {};
+  const stations: DraftWifiStation[] = [];
+  for (const device of records) {
+    const name = asString(device.name);
+    const radios = asRecord(device.wifi)?.radios;
+    if (!name || !Array.isArray(radios)) continue;
+    const authored = radios.map(asRecord).filter((radio): radio is UnknownRecord => radio !== null);
+    accessPoints[name] = {
+      radios: authored.map((radio) => ({
+        ssid: asString(radio.ssid),
+        txPowerDbm: asNumber(radio.tx_power_dbm),
+      })),
+      snmp: servesSNMP(device),
+    };
+    for (const radio of authored) {
+      const clients = Array.isArray(radio.clients) ? radio.clients : [];
+      for (const client of clients) {
+        const mac = asString(asRecord(client)?.mac);
+        if (mac) stations.push({ mac, ssid: asString(radio.ssid), accessPoint: name });
+      }
+    }
+  }
+  return { accessPoints, stations };
 }
 
 function declaredTopology(devices: UnknownRecord[]) {
@@ -272,5 +322,6 @@ export function parseDraftTopology(content: string): DraftTopologyModel {
     segmented,
     configBacked,
     deviceActions,
+    wifi: authoredWifi(records),
   };
 }
