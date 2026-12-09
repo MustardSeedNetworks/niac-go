@@ -7,6 +7,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/MustardSeedNetworks/niac-go/internal/logging"
 )
 
 // LoadLegacy loads a legacy key-value configuration file
@@ -109,7 +111,7 @@ func parseDeviceDeclaration(line string, lineNum int) (Device, error) {
 func parseLegacyKeyValue(line string, device *Device) {
 	parts := strings.SplitN(line, "=", keyValueParts)
 	if len(parts) != keyValueParts {
-		fmt.Fprintf(os.Stderr, "Warning: ignoring invalid line in legacy config (no '=' found): %s\n", line)
+		logging.Warningf("ignoring invalid line in legacy config (no '=' found): %s", line)
 		return
 	}
 

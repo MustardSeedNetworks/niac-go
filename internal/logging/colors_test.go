@@ -2,6 +2,7 @@ package logging_test
 
 import (
 	"bytes"
+	"context"
 	"fmt"
 	"strings"
 	"testing"
@@ -417,4 +418,41 @@ func TestConcurrentAccess(_ *testing.T) {
 		<-done
 	}
 	// If we get here without data races, test passes
+}
+
+// TestConsoleOutputIsRedacted: every helper writes through the shared
+// redactor, so a credential in a message, an error or a recovered panic's
+// stack never reaches the console or the daemon's log file, coloured or not.
+func TestConsoleOutputIsRedacted(t *testing.T) {
+	const removed = "removed-value"
+	panicText := "panic: dial snmp://admin:" + removed + "@10.0.0.1 password=" + removed +
+		"\ngoroutine 7 [running]:\nmain.handle(...)"
+	for _, colors := range []bool{false, true} {
+		t.Run(fmt.Sprintf("colors=%v", colors), func(t *testing.T) {
+			var buf bytes.Buffer
+			logging.SetOutput(&buf)
+			t.Cleanup(func() { logging.SetOutput(nil); logging.InitColors(false) })
+			t.Setenv("NO_COLOR", "")
+			logging.InitColors(colors)
+
+			logging.Errorf("packet observer panicked: %s\n%s", "agent refused community "+removed, []byte(panicText))
+			logging.Warningf("token=%s", removed)
+			logging.Infof("Authorization: Bearer %s", removed)
+			logging.Debugf("secret: %s", removed)
+			logging.Successf("api_key=%s", removed)
+			logging.Protocolf("SNMP", "community=%s", removed)
+			logging.Devicef("sw1", "password %s", "x password="+removed)
+			logging.ProtocolLogf(context.Background(), "SSH", logging.LevelInfo, "auth password=%s", removed)
+
+			out := buf.String()
+			if strings.Contains(out, removed) {
+				t.Errorf("console output leaks a secret:\n%s", out)
+			}
+			for _, kept := range []string{"ERROR: packet observer panicked", "goroutine 7 [running]:", "[SNMP] ", "[sw1] ", "SSH: "} {
+				if !strings.Contains(out, kept) {
+					t.Errorf("console output lost %q:\n%s", kept, out)
+				}
+			}
+		})
+	}
 }

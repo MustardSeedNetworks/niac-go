@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"log/slog"
 	"net"
-	"os"
 	"slices"
 	"sync"
 	"time"
@@ -131,7 +130,7 @@ func (h *DHCPHandler) SetPool(start, end net.IP) {
 	pool, err := h.generateIPPool(start, end)
 	if err != nil {
 		// Log error but don't fail initialization - just use empty pool
-		fmt.Fprintf(os.Stderr, "Warning: DHCP pool generation failed: %v\n", err)
+		logging.Warningf("DHCP pool generation failed: %v", err)
 
 		h.ipPool = []net.IP{}
 	} else {
@@ -975,7 +974,7 @@ func (h *DHCPHandler) appendBootOptions(options []layers.DHCPOption) []layers.DH
 	if len(h.domainSearch) > 0 {
 		searchData, err := h.encodeDomainSearchList(h.domainSearch)
 		if err != nil {
-			fmt.Fprintf(os.Stderr, "Warning: DHCP domain search encoding failed: %v\n", err)
+			logging.Warningf("DHCP domain search encoding failed: %v", err)
 		} else if len(searchData) > 0 {
 			searchLen := min(len(searchData), dhcpMaxByte)
 			options = append(options, layers.DHCPOption{
