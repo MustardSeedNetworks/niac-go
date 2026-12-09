@@ -314,25 +314,7 @@
     "status": {
       "noInterface": "No interface"
     },
-    "title": "Dashboard",
-    "quickStart": {
-      "demoOption_one": "{{name}}: {{count}} device (demo)",
-      "demoOption_other": "{{name}}: {{count}} devices (demo)",
-      "interfaceHelp": "Pick the network port cabled to the tester or to its switch.",
-      "interfaceOption": "{{name}} ({{state}})",
-      "interfaceStep": "1. The port your tester plugs into",
-      "loading": "Reading this host's ports and scenarios…",
-      "moreOptions": "More options on the Simulation page",
-      "noInterfaces": "No network port found on this host. Plug in an Ethernet adapter, then reload this page.",
-      "pickBoth": "Pick a port and a scenario to start.",
-      "scenarioHelp": "The network the simulated devices make up.",
-      "scenarioOption_one": "{{name}}: {{count}} device",
-      "scenarioOption_other": "{{name}}: {{count}} devices",
-      "scenarioStep": "2. A scenario",
-      "startStep": "3. Start",
-      "subtitle": "Three steps put simulated devices on a port for a tester to find.",
-      "title": "Quick start"
-    }
+    "title": "Dashboard"
   },
   "debug": {
     "autoScrollLabel": "Auto-scroll",
@@ -812,8 +794,7 @@
       "trunkMode": "Shared trunk (tagged)",
       "unsafeTitle": "Unsafe physical attachment — simulation start is blocked",
       "untagged": "untagged",
-      "vlanLabel": "Physical VLAN (1–4094)",
-      "connectionOptions": "Connection options"
+      "vlanLabel": "Physical VLAN (1–4094)"
     },
     "protocols": {
       "subtitle": "Per-device protocol summary for the config you just built",
@@ -991,11 +972,12 @@
       },
       "notPlaced": "Not placed",
       "port": "Port",
-      "title": "Attached clients"
+      "title": "Attached clients",
+      "leadNetwork": "Your tester {{mac}} is on the scenario's network.",
+      "leadOthers_one": "{{count}} other client is connected too.",
+      "leadOthers_other": "{{count}} other clients are connected too.",
+      "leadPort": "Your tester {{mac}} is on {{device}} {{port}}."
     },
-    "configSourceConfig": "library",
-    "configUploadSuffix": "(upload)",
-    "configurationLabel": "Scenario:",
     "daemonModeInstructions": "To use simulation controls, start NIAC in daemon mode:",
     "daemonModeWarning": "Daemon Mode Not Detected",
     "description": "Pick the port your tester plugs into and a scenario, start it, and see what is running.",
@@ -1017,7 +999,7 @@
         "ttl_expired": "TTL expired"
       },
       "dropReasons": "Drops by reason",
-      "drops": "Drops",
+      "drops": "Dropped (other segments)",
       "forwarded": "Forwarded",
       "none": "none",
       "physicalVlan": "Physical VLAN",
@@ -1026,7 +1008,8 @@
       "transmitted": "Transmitted",
       "untagged": "untagged",
       "virtualNetworks": "Virtual networks",
-      "virtualVlan": "Virtual VLAN"
+      "virtualVlan": "Virtual VLAN",
+      "dropsHelp": "Frames meant for other segments or VLANs arrive on a shared port and are dropped here. A steady count is normal."
     },
     "interfaceHint": {
       "down": "{{name}} is down or has no link, so nothing could reach the simulated devices. Bring it up and connect it before starting.",
@@ -1034,7 +1017,7 @@
       "needsAdminApproval": "{{name}} needs administrator approval: only an administrator can allow NIAC to send simulated traffic on it.",
       "notApproved": "{{name}} has not been approved for simulated traffic yet. Start asks an administrator to allow it, once."
     },
-    "interfaceLabel": "Network interface",
+    "interfaceLabel": "Port your tester plugs into",
     "interfaceLoadingOption": "Loading…",
     "interfaceSelectPrompt": "Select interface…",
     "interfaceStatus": {
@@ -1068,7 +1051,6 @@
       "title": "What's happening now"
     },
     "olderRuns": "Older runs",
-    "pickConfigHint": "Pick a scenario below",
     "preview": {
       "deviceCount_one": "{{count}} device will launch when Start is clicked.",
       "deviceCount_other": "{{count}} devices will launch when Start is clicked.",
@@ -1137,16 +1119,14 @@
       "title": "Active scenarios",
       "vlan": "Physical VLAN"
     },
-    "startSimulationTitle": "Start Simulation",
     "startSuccess": "Simulation started",
-    "startTitlePickConfig": "Pick a config below first",
-    "startTitlePickInterface": "Pick a network interface first",
     "stopConfirmLabel": "Stop",
     "stopConfirmMessage_one": "The simulated device leaves {{iface}}, and a tester there stops seeing it. You can start again at any time.",
     "stopConfirmMessage_other": "The {{count}} simulated devices leave {{iface}}, and a tester there stops seeing them. You can start again at any time.",
     "stopConfirmTitle": "Stop simulation?",
     "stopSuccess": "Simulation stopped",
-    "title": "Simulation"
+    "title": "Simulation",
+    "browseScenarios": "Browse all scenarios, or start a file from this computer"
   },
   "segments": {
     "description": "The devices on each VLAN of the running scenario.",
@@ -1494,5 +1474,22 @@
     "validateHelp": "Checks the walk and lists problems by line. Never changes the file.",
     "validatingAllButton": "Validating all…",
     "validatingButton": "Validating…"
+  },
+  "startPanel": {
+    "clearUpload": "Use a scenario instead",
+    "demoOption_one": "{{name}}: {{count}} device (demo)",
+    "demoOption_other": "{{name}}: {{count}} devices (demo)",
+    "loading": "Reading this host's ports and scenarios…",
+    "moreOptions": "More options on the Simulation page",
+    "noInterfaces": "No network port found on this host. Plug in an Ethernet adapter, then reload this page.",
+    "pickBoth": "Pick a port and a scenario to start.",
+    "scenarioHelp": "The network the simulated devices make up.",
+    "scenarioOption_one": "{{name}}: {{count}} device",
+    "scenarioOption_other": "{{name}}: {{count}} devices",
+    "scenarioStep": "Scenario",
+    "subtitle": "Pick the port your tester plugs into and a scenario, then press Start.",
+    "title": "Start a simulation",
+    "uploadHelp": "The YAML file picked from this computer.",
+    "uploadOption": "Local file: {{name}}"
   }
 }

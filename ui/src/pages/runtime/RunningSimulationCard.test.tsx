@@ -1,8 +1,6 @@
 import { screen, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { ApiError } from '../../api/errors';
 import '../../i18n';
 import { renderWithToasts } from '../../test/renderWithToasts';
 import { RunningSimulationCard } from './RunningSimulationCard';
@@ -29,55 +27,6 @@ const simStatus = {
 describe('RunningSimulationCard', () => {
   beforeEach(() => {
     fetchConfig.mockReset();
-  });
-
-  it('shows a download failure inline beside the buttons, not as a toast', async () => {
-    const user = userEvent.setup();
-    fetchConfig.mockRejectedValue(
-      new ApiError('No configuration is loaded.', 503, 'unavailable', [], 'REQ-DL'),
-    );
-
-    renderWithToasts(
-      <MemoryRouter>
-        <RunningSimulationCard
-          simStatus={simStatus}
-          stopping={false}
-          onStop={vi.fn()}
-          message={null}
-        />
-      </MemoryRouter>,
-    );
-
-    await user.click(screen.getByRole('button', { name: 'Download YAML' }));
-
-    const shown = await screen.findByTestId('runtime-download-error');
-    expect(shown).toHaveTextContent('No configuration is loaded.');
-    expect(within(shown).getByTestId('action-error-request-id')).toHaveTextContent('REQ-DL');
-  });
-
-  it('does not show an error after a successful download', async () => {
-    const user = userEvent.setup();
-    fetchConfig.mockResolvedValue({ content: 'devices: []', filename: 'niac-config.yaml' });
-
-    // jsdom doesn't implement createObjectURL/revokeObjectURL
-    URL.createObjectURL = vi.fn(() => 'blob:mock');
-    URL.revokeObjectURL = vi.fn();
-
-    renderWithToasts(
-      <MemoryRouter>
-        <RunningSimulationCard
-          simStatus={simStatus}
-          stopping={false}
-          onStop={vi.fn()}
-          message={null}
-        />
-      </MemoryRouter>,
-    );
-
-    await user.click(screen.getByRole('button', { name: 'Download YAML' }));
-
-    expect(fetchConfig).toHaveBeenCalledTimes(1);
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
   it('shows the physical attachment, virtual networks, routes, and counters', () => {
@@ -120,18 +69,14 @@ describe('RunningSimulationCard', () => {
               transmitted: 10,
             },
           }}
-          stopping={false}
-          onStop={vi.fn()}
           message={null}
         />
       </MemoryRouter>,
     );
 
-    // Stop comes before the detail, and the detail starts folded: a scenario
-    // with hundreds of routes must not push Stop off the screen.
-    const stop = screen.getByTestId('runtime-stop');
+    // The detail starts folded: hundreds of routes are not what an operator
+    // came to read.
     const details = screen.getByTestId('running-fabric-details');
-    expect(stop.compareDocumentPosition(details) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(details).not.toHaveAttribute('open');
     expect(
       within(details).getByText('Networks and routes (1 networks, 1 routes)'),
@@ -140,7 +85,7 @@ describe('RunningSimulationCard', () => {
     expect(screen.getByText(/Attachment: tester/)).toBeInTheDocument();
     expect(screen.getByText(/Physical VLAN:.*200/)).toBeInTheDocument();
     expect(screen.getByText(/Forwarded: 12/)).toBeInTheDocument();
-    expect(screen.getByText(/Drops: 4/)).toBeInTheDocument();
+    expect(screen.getByTestId('fabric-drops')).toHaveTextContent('Dropped (other segments): 4');
     // Largest first, each in words, so a climbing total says why it climbs.
     expect(screen.getByTestId('fabric-drop-reasons')).toHaveTextContent(
       "Drops by reason: discovery from devices off the tester's segment (expected) 2 · transmit failed on the host interface 1 · DHCP request from the NIAC host's own interface (not leased) 1",

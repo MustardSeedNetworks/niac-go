@@ -35,10 +35,7 @@ async function loopbackOf(page: Page): Promise<string> {
 
 async function prepareBasicNetwork(page: Page, iface: string) {
   await page.getByTestId('runtime-interface').selectOption(iface);
-  await page
-    .getByTestId('config-item-saved:basic-network')
-    .getByRole('button', { name: 'Select', exact: true })
-    .click();
+  await page.getByTestId('start-panel-scenario').selectOption('basic-network');
   await expect(page.getByTestId('wizard-preflight-check')).toBeEnabled();
 }
 

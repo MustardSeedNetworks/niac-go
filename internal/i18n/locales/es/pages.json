@@ -166,24 +166,6 @@
       "runningNamed_one": "{{scenario}}: {{count}} dispositivo simulado en {{iface}}",
       "runningNamed_other": "{{scenario}}: {{count}} dispositivos simulados en {{iface}}",
       "runningBody": "Un equipo de prueba conectado al puerto de {{iface}} los ve."
-    },
-    "quickStart": {
-      "title": "Inicio rápido",
-      "subtitle": "Tres pasos ponen dispositivos simulados en un puerto para que un equipo de prueba los encuentre.",
-      "interfaceStep": "1. El puerto al que se conecta el equipo de prueba",
-      "interfaceHelp": "Elija el puerto de red cableado al equipo de prueba o a su switch.",
-      "interfaceOption": "{{name}} ({{state}})",
-      "noInterfaces": "No se encontró ningún puerto de red en este equipo. Conecte un adaptador Ethernet y vuelva a cargar esta página.",
-      "scenarioStep": "2. Un escenario",
-      "scenarioHelp": "La red que forman los dispositivos simulados.",
-      "scenarioOption_one": "{{name}}: {{count}} dispositivo",
-      "scenarioOption_other": "{{name}}: {{count}} dispositivos",
-      "demoOption_one": "{{name}}: {{count}} dispositivo (demo)",
-      "demoOption_other": "{{name}}: {{count}} dispositivos (demo)",
-      "startStep": "3. Iniciar",
-      "loading": "Leyendo los puertos y escenarios de este equipo…",
-      "pickBoth": "Elija un puerto y un escenario para iniciar.",
-      "moreOptions": "Más opciones en la página Simulación"
     }
   },
   "runtime": {
@@ -206,7 +188,6 @@
     "title": "Simulación",
     "description": "Elija el puerto al que se conecta el equipo de prueba y un escenario, inícielo y vea qué se está ejecutando.",
     "daemonModeWarning": "Modo daemon no detectado",
-    "startSimulationTitle": "Iniciar simulación",
     "noUsableInterfaces": "Sin interfaces utilizables",
     "recovery": {
       "title": "Escenarios guardados que no se reiniciaron",
@@ -220,16 +201,10 @@
     "stopConfirmTitle": "¿Detener la simulación?",
     "stopConfirmLabel": "Detener",
     "daemonModeInstructions": "Para usar los controles de simulación, inicie NIAC en modo daemon:",
-    "interfaceLabel": "Interfaz de red",
+    "interfaceLabel": "Puerto donde se conecta el equipo de prueba",
     "interfaceLoadingOption": "Cargando…",
     "interfaceSelectPrompt": "Seleccionar interfaz…",
     "interfaceTitle": "Elija el puerto al que se conecta el equipo de prueba, o el cableado a su switch. Loopback (lo0/lo) mantiene todo en este equipo. Un puerto que nadie ha aprobado todavía lo aprueba una vez un administrador al iniciar un escenario en él.",
-    "startTitlePickInterface": "Elija primero una interfaz de red",
-    "startTitlePickConfig": "Elija primero una configuración abajo",
-    "configurationLabel": "Escenario:",
-    "configUploadSuffix": "(carga)",
-    "configSourceConfig": "biblioteca",
-    "pickConfigHint": "Elija un escenario abajo",
     "startSuccess": "Simulación iniciada",
     "stopSuccess": "Simulación detenida",
     "advancedLabel": "Avanzado",
@@ -265,7 +240,7 @@
       "virtualNetworks": "Redes virtuales",
       "routes": "Rutas",
       "forwarded": "Reenviados",
-      "drops": "Descartes",
+      "drops": "Descartadas (otros segmentos)",
       "received": "Recibidos",
       "transmitted": "Transmitidos",
       "untagged": "sin etiqueta",
@@ -284,7 +259,8 @@
         "attachment_source_rejected": "origen no permitido en la conexión",
         "no_route": "sin ruta"
       },
-      "detailsSummary": "Redes y rutas ({{networks}} redes, {{routes}} rutas)"
+      "detailsSummary": "Redes y rutas ({{networks}} redes, {{routes}} rutas)",
+      "dropsHelp": "Las tramas destinadas a otros segmentos o VLAN llegan a un puerto compartido y se descartan aquí. Un recuento constante es normal."
     },
     "preview": {
       "selectedPrefix": "Seleccionado:",
@@ -345,7 +321,11 @@
         "noFreePort": "Ningún puerto libre en el grupo",
         "port": "Puerto del grupo",
         "submit": "Mover cliente"
-      }
+      },
+      "leadPort": "Su equipo de prueba {{mac}} está en {{device}} {{port}}.",
+      "leadNetwork": "Su equipo de prueba {{mac}} está en la red del escenario.",
+      "leadOthers_one": "También hay {{count}} cliente más conectado.",
+      "leadOthers_other": "También hay {{count}} clientes más conectados."
     },
     "approveInterface": {
       "title": "¿Permitir tráfico simulado?",
@@ -374,7 +354,8 @@
       "problemDown": "{{iface}} está inactiva en este equipo. Actívela y luego revise su cable."
     },
     "stopConfirmMessage_one": "El dispositivo simulado deja {{iface}} y un equipo de prueba allí deja de verlo. Puede volver a iniciar en cualquier momento.",
-    "stopConfirmMessage_other": "Los {{count}} dispositivos simulados dejan {{iface}} y un equipo de prueba allí deja de verlos. Puede volver a iniciar en cualquier momento."
+    "stopConfirmMessage_other": "Los {{count}} dispositivos simulados dejan {{iface}} y un equipo de prueba allí deja de verlos. Puede volver a iniciar en cualquier momento.",
+    "browseScenarios": "Ver todos los escenarios, o iniciar un archivo de este equipo"
   },
   "newSimWizard": {
     "status": {
@@ -626,8 +607,7 @@
       "startLabel": "Iniciar simulación",
       "needsAdminApproval": "{{interface}} necesita la aprobación de un administrador: solo un administrador puede permitir que NIAC envíe tráfico simulado por ella. Pida a uno que inicie una vez un escenario en ella y luego inicie el suyo.",
       "checkingProgress": "Comprobando la conexión… un escenario grande tarda unos segundos.",
-      "startingProgress": "Iniciando los dispositivos simulados…",
-      "connectionOptions": "Opciones de conexión"
+      "startingProgress": "Iniciando los dispositivos simulados…"
     },
     "protocols": {
       "title": "Protocolos",
@@ -1494,5 +1474,22 @@
     "walksEmptyHint": "Coloque archivos walk en ~/.niac/library/walks/, o ejecute `niac content install` para obtener el paquete publicado.",
     "walksKind": "walks",
     "walksTitle": "Walks SNMP"
+  },
+  "startPanel": {
+    "noInterfaces": "No se encontró ningún puerto de red en este equipo. Conecte un adaptador Ethernet y vuelva a cargar esta página.",
+    "scenarioStep": "Escenario",
+    "scenarioHelp": "La red que forman los dispositivos simulados.",
+    "scenarioOption_one": "{{name}}: {{count}} dispositivo",
+    "scenarioOption_other": "{{name}}: {{count}} dispositivos",
+    "demoOption_one": "{{name}}: {{count}} dispositivo (demo)",
+    "demoOption_other": "{{name}}: {{count}} dispositivos (demo)",
+    "loading": "Leyendo los puertos y escenarios de este equipo…",
+    "pickBoth": "Elija un puerto y un escenario para iniciar.",
+    "moreOptions": "Más opciones en la página Simulación",
+    "title": "Iniciar una simulación",
+    "subtitle": "Elija el puerto al que se conecta el equipo de prueba y un escenario, y pulse Iniciar.",
+    "uploadOption": "Archivo local: {{name}}",
+    "clearUpload": "Usar un escenario",
+    "uploadHelp": "El archivo YAML elegido en este equipo."
   }
 }

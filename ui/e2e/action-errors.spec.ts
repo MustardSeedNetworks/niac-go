@@ -45,10 +45,7 @@ async function expectFullFailure(failure: Locator, message: string, hint: string
 }
 
 const basicNetwork = (page: Page) =>
-  page
-    .getByTestId('config-item-saved:basic-network')
-    .getByRole('button', { name: 'Select', exact: true })
-    .click();
+  page.getByTestId('start-panel-scenario').selectOption('basic-network');
 
 async function startable(page: Page) {
   await page.getByTestId('runtime-interface').selectOption('e2e-dry-run0');
@@ -148,6 +145,8 @@ test.describe('failed actions render inline', () => {
       ),
     );
     await page.goto('/runtime');
+    // A local file is picked from the scenario list folded under the Start panel.
+    await page.getByTestId('runtime-browse-scenarios').locator('summary').click();
     await expect(page.getByTestId('config-upload')).toBeAttached();
 
     await page.getByTestId('config-upload').setInputFiles({

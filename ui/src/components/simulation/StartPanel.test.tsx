@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -6,7 +6,7 @@ import type { LibraryNetwork, NetworkInterface } from '../../api/types';
 import '../../i18n';
 import { useUIStore } from '../../stores/ui-store';
 import { renderWithResources } from '../../test/renderWithResources';
-import { DEMO_SCENARIO, defaultInterface, defaultScenario, QuickStart } from './QuickStart';
+import { DEMO_SCENARIO, defaultInterface, defaultScenario, StartPanel } from './StartPanel';
 
 const startSimulation = vi.fn();
 const fetchUsableInterfaces = vi.fn();
@@ -110,7 +110,7 @@ describe('defaultScenario', () => {
   });
 });
 
-describe('QuickStart', () => {
+describe('StartPanel', () => {
   beforeEach(() => {
     startSimulation.mockReset().mockResolvedValue({ running: true });
     refetch.mockReset();
@@ -131,34 +131,32 @@ describe('QuickStart', () => {
     });
   });
 
-  function renderQuickStart() {
+  function renderStartPanel() {
     return renderWithResources(
       <MemoryRouter>
-        <QuickStart />
+        <StartPanel variant="dashboard" />
       </MemoryRouter>,
     );
   }
 
   it('preselects a connected port and the hospital demo, and says what each is', async () => {
-    renderQuickStart();
-    await waitFor(() => expect(screen.getByTestId('quick-start-interface')).toHaveValue('eth1'));
-    expect(screen.getByTestId('quick-start-scenario')).toHaveValue(DEMO_SCENARIO);
-    expect(screen.getByRole('option', { name: 'eth0 (no link)' })).toBeInTheDocument();
+    renderStartPanel();
+    await waitFor(() => expect(screen.getByTestId('runtime-interface')).toHaveValue('eth1'));
+    expect(screen.getByTestId('start-panel-scenario')).toHaveValue(DEMO_SCENARIO);
+    expect(screen.getByTestId('interface-eth0')).toHaveTextContent('eth0 (10.0.0.9) — no link');
     expect(
       screen.getByRole('option', { name: 'hospital: 310 devices (demo)' }),
     ).toBeInTheDocument();
-    expect(screen.getByTestId('quick-start-scenario-help')).toHaveTextContent(
+    expect(screen.getByTestId('start-panel-scenario-help')).toHaveTextContent(
       'Two-building medical center.',
     );
   });
 
   it('starts with one click and remembers the picks for next time', async () => {
     const user = userEvent.setup();
-    renderQuickStart();
+    renderStartPanel();
     const start = await screen.findByTestId('wizard-preflight-start');
     await waitFor(() => expect(start).toBeEnabled());
-    // No secondary preflight button: Start is the one action here.
-    expect(screen.queryByTestId('wizard-preflight-check')).not.toBeInTheDocument();
     await user.click(start);
 
     await waitFor(() =>
@@ -173,15 +171,48 @@ describe('QuickStart', () => {
     expect(refetch).toHaveBeenCalled();
   });
 
-  it('folds the connection options away', async () => {
-    renderQuickStart();
+  it('shows the connection beside Start, without the one-name attachment', async () => {
+    renderStartPanel();
     const options = await screen.findByTestId('quick-connection-options');
-    expect(options).not.toHaveAttribute('open');
+    await waitFor(() =>
+      expect(within(options).getByTestId('wizard-attachment-mode')).toHaveDisplayValue(
+        'Direct cable (untagged)',
+      ),
+    );
+    expect(screen.queryByTestId('wizard-attachment-name')).not.toBeInTheDocument();
+  });
+
+  it('starts a local file in place of a scenario', async () => {
+    const user = userEvent.setup();
+    const onClearUpload = vi.fn();
+    renderWithResources(
+      <MemoryRouter>
+        <StartPanel
+          variant="page"
+          upload={new File(['devices: []\n'], 'lab.yaml')}
+          onClearUpload={onClearUpload}
+        />
+      </MemoryRouter>,
+    );
+    expect(await screen.findByTestId('start-panel-upload')).toHaveTextContent(
+      'Local file: lab.yaml',
+    );
+    expect(screen.queryByTestId('start-panel-more')).not.toBeInTheDocument();
+    const start = await screen.findByTestId('wizard-preflight-start');
+    await waitFor(() => expect(start).toBeEnabled());
+    await user.click(start);
+    await waitFor(() =>
+      expect(startSimulation).toHaveBeenCalledWith(
+        expect.objectContaining({ interface: 'eth1', configData: 'devices: []\n' }),
+      ),
+    );
+    await user.click(screen.getByRole('button', { name: 'Use a scenario instead' }));
+    expect(onClearUpload).toHaveBeenCalled();
   });
 
   it('says what to do on a host with no network port', async () => {
     fetchUsableInterfaces.mockReset().mockResolvedValue({ interfaces: [] });
-    renderQuickStart();
+    renderStartPanel();
     expect(
       await screen.findByText(
         'No network port found on this host. Plug in an Ethernet adapter, then reload this page.',

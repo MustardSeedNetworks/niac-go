@@ -46,6 +46,7 @@ vi.mock('../api/client', async (importOriginal) => {
     fetchVersion: vi.fn(),
     fetchErrorTypes: vi.fn(),
     fetchInterfaces: vi.fn(),
+    fetchUsableInterfaces: vi.fn(),
     // AP-0: the binding inputs read their choices from the daemon instead of
     // defaulting to a typed `tester` no generated scenario answers to.
     fetchAttachmentPolicies: () =>
@@ -257,7 +258,7 @@ describe('RuntimeControlPage — routed start preflight', () => {
     vi.mocked(client.fetchVersion).mockResolvedValue({ version: '0.0.0' });
     vi.mocked(client.fetchErrorTypes).mockResolvedValue({ availableTypes: [], info: '' });
     vi.mocked(client.fetchInterfaces).mockResolvedValue({ interfaces: [] });
-    vi.mocked(client.fetchInterfaces).mockResolvedValue({
+    const eth0 = {
       interfaces: [
         {
           name: 'eth0',
@@ -269,7 +270,9 @@ describe('RuntimeControlPage — routed start preflight', () => {
           link: true,
         },
       ],
-    });
+    };
+    vi.mocked(client.fetchInterfaces).mockResolvedValue(eth0);
+    vi.mocked(client.fetchUsableInterfaces).mockResolvedValue(eth0);
     const library = await import('../api/library-client');
     vi.mocked(library.fetchLibraryNetworks).mockResolvedValue([
       {
@@ -319,8 +322,9 @@ describe('RuntimeControlPage — routed start preflight', () => {
     const user = userEvent.setup();
     renderPage();
 
-    await screen.findByText('routed-lab');
-    await user.click(screen.getByRole('button', { name: /^select$/i }));
+    await waitFor(() =>
+      expect(screen.getByTestId('start-panel-scenario')).toHaveValue('routed-lab'),
+    );
     await user.click(await screen.findByTestId('wizard-preflight-check'));
 
     await waitFor(() =>
@@ -354,13 +358,14 @@ describe('RuntimeControlPage — routed start preflight', () => {
     const user = userEvent.setup();
     renderPage();
 
-    await screen.findByText('routed-lab');
-    await user.click(screen.getByRole('button', { name: /^select$/i }));
+    await waitFor(() =>
+      expect(screen.getByTestId('start-panel-scenario')).toHaveValue('routed-lab'),
+    );
     await user.click(await screen.findByTestId('wizard-preflight-start'));
 
     await waitFor(() => expect(startSimulation).toHaveBeenCalledTimes(1));
     expect(preflightSimulation).toHaveBeenCalledTimes(1);
-    expect(screen.getByTestId('runtime-start-bar')).toContainElement(
+    expect(screen.getByTestId('start-panel')).toContainElement(
       screen.getByTestId('wizard-preflight-start'),
     );
   });
@@ -387,8 +392,9 @@ describe('RuntimeControlPage — routed start preflight', () => {
       ]);
       renderPage();
 
-      await screen.findByText('modern-hospital');
-      await user.click(screen.getByRole('button', { name: /^select$/i }));
+      await waitFor(() =>
+        expect(screen.getByTestId('start-panel-scenario')).toHaveValue('modern-hospital'),
+      );
       await user.click(await screen.findByTestId('wizard-preflight-check'));
 
       await waitFor(() => expect(preflightSimulation).toHaveBeenCalled());
@@ -416,8 +422,9 @@ describe('RuntimeControlPage — routed start preflight', () => {
     ]);
     renderPage();
 
-    await screen.findByText('routed-lab');
-    await user.click(screen.getByRole('button', { name: /^select$/i }));
+    await waitFor(() =>
+      expect(screen.getByTestId('start-panel-scenario')).toHaveValue('routed-lab'),
+    );
     await user.click(await screen.findByTestId('wizard-preflight-check'));
 
     await waitFor(() =>

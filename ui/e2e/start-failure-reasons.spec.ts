@@ -16,10 +16,7 @@ async function prepare(page: Page, iface: string, pick: (page: Page) => Promise<
 }
 
 const basicNetwork = (page: Page) =>
-  page
-    .getByTestId('config-item-saved:basic-network')
-    .getByRole('button', { name: 'Select', exact: true })
-    .click();
+  page.getByTestId('start-panel-scenario').selectOption('basic-network');
 
 test('Start on an approved interface runs the simulation', async ({ page, request }) => {
   await withIsolatedDaemon(

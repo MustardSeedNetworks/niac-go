@@ -263,7 +263,7 @@ describe('DashboardPage', () => {
       .mockResolvedValue({ running: false, deviceCount: 0, uptimeSeconds: 0 });
     fetchHistory.mockReset().mockResolvedValue([]);
     renderDashboard();
-    expect(await screen.findByTestId('quick-start')).toBeInTheDocument();
+    expect(await screen.findByTestId('start-panel')).toBeInTheDocument();
     expect(screen.queryByTestId('quick-actions')).not.toBeInTheDocument();
     expect(screen.queryByText('Recent Runs')).not.toBeInTheDocument();
     // Start lives in the quick start, not twice on the page.

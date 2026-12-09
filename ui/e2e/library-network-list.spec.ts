@@ -20,6 +20,8 @@ const isNetworkList = (url: URL) => url.pathname === '/api/v1/library/networks';
 async function openSimulationPage(page: Page, baseURL: string) {
   await page.goto(`${baseURL}/runtime`);
   await expect(page.getByTestId('page-header-title')).toBeVisible();
+  // The full list is folded under the Start panel.
+  await page.getByTestId('runtime-browse-scenarios').locator('summary').click();
 }
 
 test('the Simulation page lists the shipped packs and saved copies without reloading them', async ({

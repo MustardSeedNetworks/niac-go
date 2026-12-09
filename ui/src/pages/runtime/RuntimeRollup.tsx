@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { SimulationStatus } from '../../api/types';
 import { type RollupState, StatusRollup } from '../../ui/StatusRollup';
@@ -8,6 +9,8 @@ export interface RuntimeRollupProps {
   simStatus: SimulationStatus | null;
   /** True only while the first poll is in flight. */
   loading: boolean;
+  /** What can be done about the state shown: RunningActions while running. */
+  actions?: ReactNode;
 }
 
 /**
@@ -29,7 +32,7 @@ export interface RuntimeRollupProps {
  * calm rather than green: with a daemon up and nothing running, nothing is
  * wrong.
  */
-export function RuntimeRollup({ simStatus, loading }: RuntimeRollupProps) {
+export function RuntimeRollup({ simStatus, loading, actions }: RuntimeRollupProps) {
   const { t } = useTranslation('pages');
 
   const state: RollupState =
@@ -75,6 +78,7 @@ export function RuntimeRollup({ simStatus, loading }: RuntimeRollupProps) {
       state={state}
       headline={headline}
       body={body}
+      actions={actions}
       figures={[
         { label: t('runtime.rollup.ifaceLabel'), value: simStatus?.interface ?? '—' },
         {

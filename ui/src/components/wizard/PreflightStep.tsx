@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toActionError } from '../../api/actionError';
 import {
@@ -23,6 +23,13 @@ import { ActionFailure } from '../../ui/ActionFailure';
 import { H2, SmallText } from '../../ui/Typography';
 import { ApproveInterfaceDialog } from './ApproveInterfaceDialog';
 import { bindingOptions } from './attachment-options';
+import {
+  ApprovalNotice,
+  attachmentPickable,
+  ConnectionOptions,
+  PreflightReportView,
+  StartProgress,
+} from './PreflightParts';
 
 interface PreflightStepProps {
   request: SimulationRequest;
@@ -328,7 +335,7 @@ export function PreflightStep({
   const bindingFields = (
     <div className={layout === 'card' ? 'stack-lg' : 'grid gap-default sm:grid-cols-3'}>
       {/* A flat scenario binds no attachment, so there is nothing to pick. */}
-      {!resolving && routed && (
+      {!resolving && routed && attachmentPickable(layout, attachmentNames) && (
         <label htmlFor="preflight-attachment" className="grid gap-compact text-xs text-text-muted">
           {t('newSimWizard.preflight.attachmentLabel')}
           {attachmentNames === null ? (
@@ -439,7 +446,12 @@ export function PreflightStep({
 
   const body = (
     <div className="stack-lg">
-      {layout !== 'card' ? (
+      {quick ? (
+        <div className="flex flex-wrap items-end gap-default">
+          <ConnectionOptions needsApproval={needsApproval}>{bindingFields}</ConnectionOptions>
+          <div className="stack-xs">{actions}</div>
+        </div>
+      ) : layout === 'bar' ? (
         actions
       ) : (
         <div>
@@ -447,28 +459,17 @@ export function PreflightStep({
           <SmallText>{t('newSimWizard.preflight.help')}</SmallText>
         </div>
       )}
-      {needsApproval && isAdmin && (
-        <SmallText className="text-status-warning" data-testid="wizard-no-policy-notice">
-          {t('newSimWizard.preflight.noPolicyNotice', { interface: interfaceName })}
-        </SmallText>
-      )}
-      {needsApproval && !isAdmin && (
-        <SmallText
-          className="text-status-warning-strong"
-          data-testid="interface-needs-approval"
-          role="status"
-        >
-          {t('newSimWizard.preflight.needsAdminApproval', { interface: interfaceName })}
-        </SmallText>
-      )}
+      <ApprovalNotice
+        needsApproval={needsApproval}
+        isAdmin={isAdmin}
+        interfaceName={interfaceName}
+      />
       {resolving && (
         <SmallText data-testid="wizard-binding-loading">
           {t('newSimWizard.preflight.resolvingBinding')}
         </SmallText>
       )}
-      <ConnectionOptions layout={layout} needsApproval={needsApproval}>
-        {bindingFields}
-      </ConnectionOptions>
+      {!quick && bindingFields}
       <ActionFailure error={discoveryError} data-testid="wizard-attachments-error" />
       <ActionFailure error={checkFailure.error} data-testid="wizard-preflight-error" />
       {/* The quick start goes straight to running on a pass, so only a
@@ -499,100 +500,5 @@ export function PreflightStep({
       {body}
       {dialog}
     </Card>
-  );
-}
-
-/**
- * What Start is doing while it works. Checking and starting a 300-device pack
- * takes seconds, and a button that only spins reads as stuck.
- */
-function StartProgress({ checking, starting }: { checking: boolean; starting: boolean }) {
-  const { t } = useTranslation('pages');
-  if (!checking && !starting) return null;
-  return (
-    <SmallText role="status" aria-live="polite" data-testid="start-progress">
-      {starting
-        ? t('newSimWizard.preflight.startingProgress')
-        : t('newSimWizard.preflight.checkingProgress')}
-    </SmallText>
-  );
-}
-
-/**
- * The binding fields, as the layout shows them. The quick start folds them
- * under "Connection options", and leaves them out for an interface that needs
- * approval, because the approval dialog asks for the binding.
- */
-function ConnectionOptions({
-  layout,
-  needsApproval,
-  children,
-}: {
-  layout: 'card' | 'bar' | 'quick';
-  needsApproval: boolean;
-  children: ReactNode;
-}) {
-  const { t } = useTranslation('pages');
-  if (layout !== 'quick') return children;
-  if (needsApproval) return null;
-  return (
-    <details data-testid="quick-connection-options">
-      <summary className="cursor-pointer text-sm text-text-secondary">
-        {t('newSimWizard.preflight.connectionOptions')}
-      </summary>
-      <div className="mt-heading">{children}</div>
-    </details>
-  );
-}
-
-/** What the last preflight found: the safe summary, or every diagnostic with its fix. */
-function PreflightReportView({
-  report,
-  showSafe,
-}: {
-  report: SimulationPreflightReport;
-  showSafe: boolean;
-}) {
-  const { t } = useTranslation('pages');
-  return (
-    <>
-      {report?.safe && showSafe && (
-        <div
-          className="rounded-lg border border-status-success/40 bg-status-success/10 pad-sm"
-          role="status"
-        >
-          <SmallText className="text-status-success-strong">
-            {t('newSimWizard.preflight.safe', { count: report.topology.networks?.length ?? 0 })}
-          </SmallText>
-          <SmallText className="mt-tight block text-text-secondary">
-            {t('newSimWizard.preflight.physicalVlanSummary', {
-              vlan: report.topology.binding.physicalVlan ?? t('newSimWizard.preflight.untagged'),
-            })}
-          </SmallText>
-        </div>
-      )}
-      {report && !report.safe && (
-        <div
-          className="rounded-lg border-2 border-status-error bg-status-error/15 pad-default"
-          role="alert"
-        >
-          <p className="font-semibold text-status-error-strong">
-            {t('newSimWizard.preflight.unsafeTitle')}
-          </p>
-          <ul className="mt-tight list-disc pl-5 text-sm text-status-error-strong">
-            {(report.diagnostics ?? []).map((diagnostic) => (
-              <li key={`${diagnostic.code}-${diagnostic.field}`}>
-                <span data-testid="preflight-diagnostic">{diagnostic.message}</span>
-                {diagnostic.hint && (
-                  <span className="block text-text-primary" data-testid="preflight-diagnostic-hint">
-                    {t('newSimWizard.preflight.diagnosticHint', { hint: diagnostic.hint })}
-                  </span>
-                )}
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
-    </>
   );
 }

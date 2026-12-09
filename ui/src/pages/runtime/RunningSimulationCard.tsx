@@ -1,16 +1,9 @@
-import { Activity, Download, FileCog } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { useNavigate } from 'react-router';
-import { fetchConfig } from '../../api/client';
 import type { SimulationStatus } from '../../api/types';
-import { iconSizes } from '../../constants/sizes';
-import { useActionFailure } from '../../hooks/useActionFailure';
 import type { TFunction } from '../../i18n';
-import { Button } from '../../shared/Button';
 import { Card } from '../../shared/Card';
 import { StatusPill } from '../../shared/StatusPill';
-import { ActionButton } from '../../ui/ActionButton';
-import { ActionFailure } from '../../ui/ActionFailure';
+import { Tooltip } from '../../shared/Tooltip';
 import { SmallText } from '../../ui/Typography';
 import { WhatsHappeningNow } from './WhatsHappeningNow';
 
@@ -19,44 +12,17 @@ export interface RunningSimulationCardProps {
     SimulationStatus,
     'interface' | 'configName' | 'uptimeSeconds' | 'startedAt' | 'fabric'
   >;
-  stopping: boolean;
-  onStop: () => void;
   /** Success-only status text; failures are surfaced as toasts. */
   message: string | null;
 }
 
 /**
- * RunningSimulationCard — the "simulation is live" card. Lives
- * alongside RuntimeControlPage in pages/runtime/ so the page-level
- * file reads as a clean Start/Stop flow without 100+ lines of
- * Stat-block markup.
+ * RunningSimulationCard — what the running scenario is doing, with its
+ * networks and routes folded away. Its actions (Stop, Devices, Download)
+ * sit on the status band above it, in RunningActions.
  */
-export function RunningSimulationCard({
-  simStatus,
-  stopping,
-  onStop,
-  message,
-}: RunningSimulationCardProps) {
+export function RunningSimulationCard({ simStatus, message }: RunningSimulationCardProps) {
   const { t } = useTranslation('pages');
-  const navigate = useNavigate();
-  const downloadFailure = useActionFailure([simStatus.startedAt]);
-
-  const handleDownload = async () => {
-    downloadFailure.clear();
-    try {
-      const doc = await fetchConfig();
-      const blob = new Blob([doc.content], { type: 'application/x-yaml' });
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = doc.filename || 'niac-config.yaml';
-      link.click();
-      URL.revokeObjectURL(url);
-    } catch (err) {
-      downloadFailure.fail(err);
-    }
-  };
-
   return (
     <Card
       title={t('runtime.running.title')}
@@ -64,40 +30,6 @@ export function RunningSimulationCard({
       data-testid="running-simulation-card"
     >
       <div className="stack-lg">
-        <div className="flex flex-wrap gap-default">
-          {/* While a simulation runs, stopping it is the page's primary
-              action — it was drawn as an outline beside two ghosts, so the
-              running card had no primary at all. Red because it ends the
-              run; it is confirmed before it fires. It sits first, above the
-              detail, so a long scenario never pushes it off the screen. */}
-          <ActionButton
-            action="stop"
-            variant="destructive"
-            disabled={stopping}
-            onClick={onStop}
-            data-testid="runtime-stop"
-            icon={<Activity className={iconSizes.md} />}
-          >
-            {stopping ? t('runtime.running.stoppingLabel') : t('runtime.running.stopButton')}
-          </ActionButton>
-          <Button
-            variant="ghost"
-            icon={<FileCog className={iconSizes.md} />}
-            onClick={() => navigate('/devices')}
-          >
-            {t('runtime.running.viewDevices')}
-          </Button>
-          <ActionButton
-            variant="ghost"
-            icon={<Download className={iconSizes.md} />}
-            onClick={handleDownload}
-            data-testid="runtime-download-yaml"
-            title={t('runtime.running.downloadYamlTitle')}
-          >
-            {t('runtime.running.downloadYaml')}
-          </ActionButton>
-        </div>
-        <ActionFailure error={downloadFailure.error} data-testid="runtime-download-error" />
         {message && <SmallText className="text-status-success">{message}</SmallText>}
 
         <WhatsHappeningNow session={simStatus} />
@@ -122,9 +54,11 @@ export function RunningSimulationCard({
                 <span>
                   {t('runtime.fabric.forwarded')}: {simStatus.fabric.forwarded}
                 </span>
-                <span>
-                  {t('runtime.fabric.drops')}: {simStatus.fabric.drops}
-                </span>
+                <Tooltip text={t('runtime.fabric.dropsHelp')}>
+                  <span data-testid="fabric-drops">
+                    {t('runtime.fabric.drops')}: {simStatus.fabric.drops}
+                  </span>
+                </Tooltip>
                 <span>
                   {t('runtime.fabric.received')}: {simStatus.fabric.received}
                 </span>

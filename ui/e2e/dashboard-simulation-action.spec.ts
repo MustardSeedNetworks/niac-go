@@ -28,7 +28,7 @@ test.describe('Dashboard simulation action', () => {
   test('offers the quick start while idle', async ({ page }) => {
     await mockSimulation(page, { running: false, deviceCount: 0, uptimeSeconds: 0 });
     await page.goto('/');
-    await expect(page.getByTestId('quick-start')).toBeVisible();
+    await expect(page.getByTestId('start-panel')).toBeVisible();
     await expect(page.getByTestId('dashboard-view-simulation')).toHaveCount(0);
   });
 });

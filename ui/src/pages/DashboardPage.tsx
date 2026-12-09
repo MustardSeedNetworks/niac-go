@@ -14,7 +14,7 @@ import {
 import { memo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { ErrorType, SimulationStatus } from '../api/types';
-import { QuickStart } from '../components/simulation/QuickStart';
+import { StartPanel } from '../components/simulation/StartPanel';
 import { iconSizes } from '../constants/sizes';
 import { useAppContext, useAppState } from '../contexts/AppContext';
 import { useSimulationStatus } from '../hooks/useSimulationStatus';
@@ -173,7 +173,7 @@ export function DashboardPage() {
         </Card>
       )}
 
-      {!running && simStatus && <QuickStart />}
+      {!running && simStatus && <StartPanel variant="dashboard" />}
 
       {/* Main content grid. The shortcuts lead to pages about a running
           scenario, so idle they would be dead ends; run history shows once
