@@ -985,10 +985,6 @@
     "daemonModeInstructions": "To use simulation controls, start NIAC in daemon mode:",
     "daemonModeWarning": "Daemon Mode Not Detected",
     "description": "Monitor runtime status, view network interfaces, and manage NIAC configuration.",
-    "errorNoConfig": "Please select a configuration above or upload a config file",
-    "errorNoConfigHint": "Pick a saved network or upload a config file, then review the connection again.",
-    "errorNoInterface": "Please select an interface above",
-    "errorNoInterfaceHint": "Choose the network interface the simulation should answer on, then review the connection again.",
     "eyebrow": "Overview",
     "fabric": {
       "attachment": "Attachment",
@@ -1031,6 +1027,7 @@
     "preview": {
       "deviceCount_one": "{{count}} device will launch when Start is clicked.",
       "deviceCount_other": "{{count}} devices will launch when Start is clicked.",
+      "hideDevices": "Hide devices",
       "loadError": "Couldn't load preview: {{error}}",
       "loading": "Loading preview…",
       "noDevices": "Picked config has no devices — nothing will run.",
@@ -1038,8 +1035,7 @@
       "parseErrorWithLine": "Couldn't parse config at line {{line}}: {{error}}",
       "previewOnly": "Preview only — Start to launch",
       "selectedPrefix": "Selected:",
-      "showDevices": "Show devices ({{count}})",
-      "hideDevices": "Hide devices"
+      "showDevices": "Show devices ({{total}})"
     },
     "recentRunsDescription": "Past simulation runs the daemon recorded.",
     "recentRunsFailed": "Run history could not be read: {{error}}",

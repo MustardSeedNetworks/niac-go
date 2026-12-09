@@ -272,7 +272,7 @@ export function SelectedNetworkPreview({
             >
               {expanded
                 ? t('runtime.preview.hideDevices')
-                : t('runtime.preview.showDevices', { count: devices.length })}
+                : t('runtime.preview.showDevices', { total: devices.length })}
             </Button>
           </div>
         )}

@@ -220,8 +220,6 @@
     "configUploadSuffix": "(carga)",
     "configSourceConfig": "configuración",
     "pickConfigHint": "Elija una opción abajo — Iniciar se habilita en cuanto lo haga",
-    "errorNoInterface": "Seleccione una interfaz arriba",
-    "errorNoConfig": "Seleccione una configuración arriba o cargue un archivo de configuración",
     "startSuccess": "¡Simulación iniciada correctamente!",
     "stopSuccess": "Simulación detenida",
     "advancedLabel": "Avanzado",
@@ -280,7 +278,7 @@
       "noDevices": "La configuración elegida no tiene dispositivos — no se ejecutará nada.",
       "deviceCount_one": "{{count}} dispositivo se lanzará al hacer clic en Iniciar.",
       "deviceCount_other": "{{count}} dispositivos se lanzarán al hacer clic en Iniciar.",
-      "showDevices": "Mostrar dispositivos ({{count}})",
+      "showDevices": "Mostrar dispositivos ({{total}})",
       "hideDevices": "Ocultar dispositivos"
     },
     "eyebrow": "Resumen",
@@ -328,8 +326,6 @@
         "submit": "Mover cliente"
       }
     },
-    "errorNoInterfaceHint": "Elija la interfaz de red en la que debe responder la simulación y revise la conexión de nuevo.",
-    "errorNoConfigHint": "Elija una red guardada o cargue un archivo de configuración y revise la conexión de nuevo.",
     "approveInterface": {
       "title": "¿Permitir tráfico simulado?",
       "question": "¿Permitir que NIAC envíe tráfico simulado por {{interface}}? Esto pone dispositivos simulados en esa red.",
