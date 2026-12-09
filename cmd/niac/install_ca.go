@@ -166,6 +166,12 @@ func newInstallCACommand(store trustStoreOps) *cobra.Command {
 system's trust store so browsers stop showing the "not secure" warning when
 visiting the NIAC UI over HTTPS.
 
+For a browser, the web UI is simpler: Settings > Daemon > Trust this
+certificate (or the link under the sign-in form) downloads the certificate for
+the computer you browse from, with no sudo, and works for a remote browser.
+install-ca is for this host's own system store, which curl, Prometheus and
+other command-line clients on it read.
+
 The certificate NIAC generates on first launch (certs/server.crt in the
 service's directory) is a self-signed root: it is both the leaf served on the
 TLS handshake and its own issuer. Its name constraints limit it to its own

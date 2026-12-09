@@ -20,7 +20,8 @@ import (
 // limiting, auth, method gate, CSRF, admin scope, body cap) in one canonical
 // order so a route cannot ship without it. foundation's check-route-policy.sh
 // enforces this. /__version, /__capabilities and the /health probes are
-// deliberately unauthenticated deployment introspection. The SPA shell is also
+// deliberately unauthenticated deployment introspection, and
+// /api/v1/certificate serves the public certificate for the browser to trust. The SPA shell is also
 // public so it can collect a bearer token in browser memory before calling the
 // protected API.
 func (s *Server) registerAPIRoutes(reg *route.Registrar) {
@@ -29,6 +30,12 @@ func (s *Server) registerAPIRoutes(reg *route.Registrar) {
 		{Path: "/__capabilities", Handler: reg.ServeManifest, Methods: []string{http.MethodGet}},
 		{Path: "/health/live", Handler: s.handleHealthLive, Methods: []string{http.MethodGet}},
 		{Path: "/health/ready", Handler: s.handleHealthReady, Methods: []string{http.MethodGet}},
+		// Public like /__version: the certificate is what the TLS handshake
+		// already sends, and the warning it clears comes before sign-in.
+		{
+			Path: "/api/v1/certificate", Handler: s.handleCertificateDownload,
+			Methods: []string{http.MethodGet}, Limiter: limitAuth,
+		},
 	})
 
 	// Top-level authenticated reads + the CSRF-token endpoint.

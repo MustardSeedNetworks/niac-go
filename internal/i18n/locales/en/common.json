@@ -280,6 +280,16 @@
     "streamDisconnectedMessage": "Reconnecting…",
     "streamDisconnectedTitle": "Log stream disconnected"
   },
+  "trustCertificate": {
+    "downloadCrt": "Download certificate (.crt)",
+    "downloadMacos": "Download for macOS",
+    "signInLink": "Browser warns this connection is not private? Trust NIAC's certificate",
+    "stepsLinux": "Linux: import niac.crt as a trusted authority in your browser's certificate settings, and reload this page.",
+    "stepsMacos": "macOS: open the downloaded profile, then approve it in System Settings > Privacy & Security > Profiles, and reload this page.",
+    "stepsWindows": "Windows: open niac.crt, choose Install Certificate > Local Machine > Trusted Root Certification Authorities, and reload this page.",
+    "title": "Trust this certificate",
+    "what": "Install NIAC's certificate on the computer you are browsing from, so the browser stops warning that the connection is not private."
+  },
   "unsaved": {
     "discardMessage": "Discard the unsaved changes, or cancel to keep editing.",
     "message": "Save your changes before continuing, discard them, or cancel to keep editing.",

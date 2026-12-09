@@ -24,8 +24,10 @@ They provide visibility into:
 ## Prometheus Metrics
 
 The metrics endpoint is available on the daemon's HTTPS listener at
-`https://localhost:8445/metrics`. Run `sudo niac install-ca` after the daemon
-first generates its local certificate.
+`https://localhost:8445/metrics`. Give the scraper NIAC's certificate as its
+CA: download it with **Settings > Daemon > Trust this certificate >
+Download certificate (.crt)**, or `GET /api/v1/certificate?format=crt`, and
+set Prometheus's `tls_config.ca_file` to that file.
 
 ### Quick Test
 
