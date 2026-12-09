@@ -9,6 +9,7 @@ import (
 	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/api"
+	"github.com/MustardSeedNetworks/niac-go/internal/approvehelper"
 	"github.com/MustardSeedNetworks/niac-go/internal/attachpolicy"
 	"github.com/MustardSeedNetworks/niac-go/internal/capture"
 	"github.com/MustardSeedNetworks/niac-go/internal/fabric"
@@ -20,10 +21,11 @@ import (
 // the request is an administrator's; this is the rest of the decision.
 //
 // The interface must be one this host has, which also keeps the name from
-// being anything but an interface. The file is written only by a daemon whose
-// files that file trusts: a daemon that cannot (the Linux service account, a
-// foreground run as a user) would write an approval it ignores on restart, so
-// it refuses and names the root command instead.
+// being anything but an interface. The file is written by a daemon whose
+// files that file trusts, or, for the Linux service account, by the root
+// helper behind niac-attachment-approve.socket (ADR 0010). A daemon with
+// neither (a foreground run as a user, a container) would write an approval
+// it ignores on restart, so it refuses and names the root command instead.
 func (d *Daemon) ApproveAttachment(request api.AttachmentPolicy) error {
 	policy := fabric.PhysicalAttachmentPolicy{
 		Interface: request.Interface, Mode: fabric.AttachmentMode(request.Mode),
@@ -59,23 +61,80 @@ func (d *Daemon) ApproveAttachment(request api.AttachmentPolicy) error {
 	if len(merged) == len(d.cfg.AttachmentPolicies) {
 		return nil
 	}
-	if d.cfg.AttachmentPolicyFile == "" || !attachpolicy.CanWrite(d.cfg.AttachmentPolicyTrust) {
+	if err = d.recordApproval(policy, entry, names); err != nil {
+		return err
+	}
+	d.cfg.AttachmentPolicies = merged
+	return nil
+}
+
+// recordApproval writes entry to the policy file, directly or through the
+// helper, and turns every way that can fail into an answer the administrator
+// can act on.
+func (d *Daemon) recordApproval(policy attachpolicy.Policy, entry string, names []string) error {
+	path := d.cfg.AttachmentPolicyFile
+	if path != "" && attachpolicy.CanWrite(d.cfg.AttachmentPolicyTrust) {
+		if _, err := attachpolicy.Add(path, d.cfg.AttachmentPolicyTrust, policy); err != nil {
+			if errors.Is(err, attachpolicy.ErrUntrusted) {
+				return untrustedPolicyFile(path, err)
+			}
+			return fmt.Errorf("record attachment approval in %s: %w", path, err)
+		}
+		return nil
+	}
+	if path == "" || d.cfg.AttachmentRecorder == nil {
 		return apierr.New(apierr.PermissionDenied,
 			"This daemon cannot record the approval: the attachment policy file must belong to "+
 				privilegedOwner()+", and the daemon does not run as "+privilegedOwner()+".",
 			approveHint(entry))
 	}
-	if _, err = attachpolicy.Add(d.cfg.AttachmentPolicyFile, d.cfg.AttachmentPolicyTrust, policy); err != nil {
-		if errors.Is(err, attachpolicy.ErrUntrusted) {
-			return apierr.Wrap(err, apierr.PermissionDenied,
-				"The attachment policy file is not trusted, so the approval was not recorded.",
-				"Make "+d.cfg.AttachmentPolicyFile+" a regular file owned by "+privilegedOwner()+
-					" that no one else can write, then approve again.")
-		}
-		return fmt.Errorf("record attachment approval in %s: %w", d.cfg.AttachmentPolicyFile, err)
+	reply, err := d.cfg.AttachmentRecorder(policy)
+	if errors.Is(err, approvehelper.ErrUnavailable) {
+		return apierr.Wrap(err, apierr.PermissionDenied,
+			"The approval helper that records approvals for the niac service account is not running.",
+			"Start it with `sudo systemctl enable --now niac-attachment-approve.socket`, then approve again.")
 	}
-	d.cfg.AttachmentPolicies = merged
-	return nil
+	if err != nil {
+		return fmt.Errorf("record attachment approval through the helper: %w", err)
+	}
+	return helperRefusal(reply, policy, entry, path, names)
+}
+
+// helperRefusal maps the helper's verdict to the daemon's answer; nil when
+// the file now holds the policy.
+func helperRefusal(
+	reply approvehelper.Reply, policy attachpolicy.Policy, entry, path string, names []string,
+) error {
+	cause := errors.New(reply.Message)
+	switch reply.Outcome {
+	case approvehelper.Added, approvehelper.Present:
+		return nil
+	case approvehelper.NotFound:
+		return interfaceNotFound(policy.Interface, names, cause)
+	case approvehelper.Invalid:
+		return apierr.Wrap(cause, apierr.InvalidInput, "The approval helper refused "+entry+" as malformed.",
+			"Use direct, access with one VLAN from 1 to 4094, or trunk with VLANs in ascending order.").
+			WithField("mode")
+	case approvehelper.Conflict:
+		return apierr.Wrap(cause, apierr.Conflict,
+			fmt.Sprintf("%s contradicts an approval already in %s.", entry, path),
+			"Pick the mode the interface is already approved for, or change that approval with "+
+				"`sudo niac attachment-policy` and restart the daemon.").WithField("mode")
+	case approvehelper.Untrusted:
+		return untrustedPolicyFile(path, cause)
+	case approvehelper.Refused:
+		return apierr.Wrap(cause, apierr.PermissionDenied,
+			"The approval helper accepts requests only from the niac service account.", approveHint(entry))
+	case approvehelper.Failed:
+	}
+	return fmt.Errorf("the approval helper could not record %s: %w", entry, cause)
+}
+
+func untrustedPolicyFile(path string, cause error) error {
+	return apierr.Wrap(cause, apierr.PermissionDenied,
+		"The attachment policy file is not trusted, so the approval was not recorded.",
+		"Make "+path+" a regular file owned by "+privilegedOwner()+
+			" that no one else can write, then approve again.")
 }
 
 // hostInterfaceNames is the host's capture interfaces by name.

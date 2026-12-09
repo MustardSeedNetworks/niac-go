@@ -32,6 +32,7 @@ if command -v systemctl >/dev/null 2>&1; then
     if systemctl is-enabled --quiet niac.service 2>/dev/null; then
         systemctl disable niac.service || true
     fi
+    systemctl disable --now niac-attachment-approve.socket >/dev/null 2>&1 || true
 fi
 
 exit 0

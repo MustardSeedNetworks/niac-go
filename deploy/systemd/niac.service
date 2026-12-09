@@ -1,8 +1,8 @@
 [Unit]
 Description=NIAC Network Device Simulator
 Documentation=https://github.com/MustardSeedNetworks/niac-go
-After=network-online.target
-Wants=network-online.target
+After=network-online.target niac-attachment-approve.socket
+Wants=network-online.target niac-attachment-approve.socket
 
 [Service]
 Type=simple
@@ -28,7 +28,9 @@ NoNewPrivileges=yes
 ProtectSystem=strict
 ProtectHome=yes
 PrivateTmp=yes
-ReadWritePaths=/var/lib/niac /var/log/niac /etc/niac
+# /etc/niac is root's: the daemon only reads the attachment policy there and
+# records an approval through niac-attachment-approve.socket.
+ReadWritePaths=/var/lib/niac /var/log/niac
 ProtectKernelTunables=yes
 ProtectKernelModules=yes
 ProtectControlGroups=yes
