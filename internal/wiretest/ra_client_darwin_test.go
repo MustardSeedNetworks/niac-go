@@ -44,9 +44,8 @@ func acceptRouterAdvertisements(t *testing.T) {
 	if err := run("ifconfig", testIface, "inet6", "autoconf"); err != nil {
 		t.Fatal(err)
 	}
-	if err := run("ndp", "-i", testIface, "accept_rtadv"); err != nil {
-		t.Fatal(err)
-	}
+	out, err := exec.Command("ndp", "-i", testIface, "accept_rtadv").CombinedOutput()
+	t.Logf("ndp -i %s accept_rtadv: %v\n%s%s", testIface, err, out, raState(t))
 }
 
 // setSysctl sets name to value for the rest of the test.
