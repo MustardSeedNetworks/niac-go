@@ -25,6 +25,11 @@ const fixWalk = vi.fn();
 const validateWalk = vi.fn();
 const validateAllWalks = vi.fn();
 
+const simulation = { running: true };
+vi.mock('../hooks/useSimulationStatus', () => ({
+  useSimulationStatus: () => ({ data: { running: simulation.running } }),
+}));
+
 vi.mock('../api/client', () => ({
   fixWalk: (filename: string) => fixWalk(filename),
   validateWalk: (filename: string) => validateWalk(filename),
@@ -127,7 +132,7 @@ describe('WalkValidatorPage — Validate all', () => {
 
     await waitFor(() => expect(screen.getByText(/cisco\/c3900\.walk/)).toBeInTheDocument());
 
-    fireEvent.click(screen.getByRole('button', { name: /validate all/i }));
+    fireEvent.click(screen.getByRole('button', { name: /validate running walks/i }));
 
     await waitFor(() => expect(validateAllWalks).toHaveBeenCalledTimes(1));
 
@@ -145,9 +150,29 @@ describe('WalkValidatorPage — Validate all', () => {
 
     await waitFor(() => expect(screen.getByText(/cisco\/c3900\.walk/)).toBeInTheDocument());
 
-    fireEvent.click(screen.getByRole('button', { name: /validate all/i }));
+    fireEvent.click(screen.getByRole('button', { name: /validate running walks/i }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent('daemon unavailable');
+  });
+});
+
+describe('WalkValidatorPage — Validate running walks while idle', () => {
+  afterEach(() => {
+    simulation.running = true;
+  });
+
+  it('is unavailable with nothing running and says what to do first', async () => {
+    simulation.running = false;
+    fetchLibraryWalks.mockResolvedValue(files);
+
+    renderWithToasts(<WalkValidatorPage />);
+
+    const button = await screen.findByTestId('walk-validate-running');
+    // Unavailable but focusable, so a keyboard user can still read why.
+    expect(button).toHaveAttribute('aria-disabled', 'true');
+    fireEvent.click(button);
+    expect(validateAllWalks).not.toHaveBeenCalled();
+    expect(button).toHaveAccessibleDescription(/Start a simulation first/);
   });
 });
 

@@ -1481,11 +1481,12 @@
     "resultValid": "VALID",
     "showingFiltered": "Showing first {{shown}} of {{filtered}} matching issues ({{total}} total) — auto-fix to clear them all.",
     "title": "Fix {{protocol}} walks",
-    "validateAllButton": "Validate all",
+    "validateAllButton": "Validate running walks",
     "validateAllHelp": "Validates every walk file the running config uses, in one pass.",
+    "validateAllIdleHelp": "Start a simulation first: this checks every walk file the running scenario uses.",
     "validateButton": "Validate",
     "validateHelp": "Checks the walk and lists problems by line. Never changes the file.",
-    "validatingAllButton": "Validating all…",
+    "validatingAllButton": "Validating running walks…",
     "validatingButton": "Validating…"
   }
 }

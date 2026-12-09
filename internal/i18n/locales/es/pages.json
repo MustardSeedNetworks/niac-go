@@ -1200,8 +1200,8 @@
     "pastePathLabel": "O pegue una ruta absoluta",
     "autoFixConfirmTitle": "¿Corregir automáticamente el archivo walk?",
     "autoFixConfirmMessage": "Esto reescribe \"{{file}}\" en su lugar. Se crea una copia de seguridad .bak del original antes de escribir cualquier cambio.",
-    "validateAllButton": "Validar todos",
-    "validatingAllButton": "Validando todos…",
+    "validateAllButton": "Validar walks en ejecución",
+    "validatingAllButton": "Validando walks en ejecución…",
     "batchHeading": "Todos los archivos walk configurados",
     "batchEmpty": "La configuración en ejecución no hace referencia a ningún archivo walk.",
     "batchTable": {
@@ -1241,7 +1241,8 @@
     "resultValid": "VÁLIDO",
     "resultInvalid": "NO VÁLIDO",
     "fixedCount": "corregidos: {{fixed}}",
-    "eyebrow": "Herramientas"
+    "eyebrow": "Herramientas",
+    "validateAllIdleHelp": "Inicie primero una simulación: esto revisa cada archivo walk que usa el escenario en ejecución."
   },
   "walkAnalyzer": {
     "label": "Leer un archivo walk",
