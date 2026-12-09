@@ -5,6 +5,23 @@ All notable changes to NIAC will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.139.0](https://github.com/MustardSeedNetworks/niac-go/compare/v0.138.1...v0.139.0) (2026-12-09)
+
+
+### Features
+
+* **scenario:** promise seed's poe collector rows in the manifest ([#3342](https://github.com/MustardSeedNetworks/niac-go/issues/3342)) ([af435b2](https://github.com/MustardSeedNetworks/niac-go/commit/af435b296d580c5e09b2942c4505f2b4f10af1c2)), closes [#3341](https://github.com/MustardSeedNetworks/niac-go/issues/3341)
+
+
+### Bug Fixes
+
+* **ci:** set up the administrator before the docker validation's first run ([#3350](https://github.com/MustardSeedNetworks/niac-go/issues/3350)) ([e6838d8](https://github.com/MustardSeedNetworks/niac-go/commit/e6838d81da97aa36a0f43d641a7d3c6146205d5a)), closes [#3349](https://github.com/MustardSeedNetworks/niac-go/issues/3349)
+
+
+### Miscellaneous
+
+* **deps:** lock file maintenance ([#3246](https://github.com/MustardSeedNetworks/niac-go/issues/3246)) ([9da8575](https://github.com/MustardSeedNetworks/niac-go/commit/9da857568b2a44bd4769ad0acc3d6507099c3520))
+
 ## [0.138.1](https://github.com/MustardSeedNetworks/niac-go/compare/v0.138.0...v0.138.1) (2026-12-09)
 
 
