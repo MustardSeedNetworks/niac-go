@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"net"
-	"os"
 	"runtime/debug"
 	"strconv"
 	"time"
@@ -138,8 +137,7 @@ func (s *Stack) decodePacket(pkt *Packet) {
 			s.stats.mu.Unlock()
 
 			if s.debugConfig.GetGlobal() >= DebugLevelBasic {
-				_, _ = fmt.Fprintf(os.Stderr,
-					"recovered from panic decoding packet sn=%d: %v\n%s\n",
+				logging.Errorf("recovered from panic decoding packet sn=%d: %v\n%s",
 					pkt.SerialNumber, r, debug.Stack())
 			}
 		}

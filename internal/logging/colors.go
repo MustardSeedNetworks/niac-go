@@ -9,6 +9,8 @@ import (
 	"sync"
 
 	"github.com/fatih/color"
+
+	"github.com/MustardSeedNetworks/foundation/pkg/redact"
 )
 
 var (
@@ -98,97 +100,69 @@ func stripControlChars(args []any) []any {
 }
 
 // writeLine writes one already-formatted line to the package's output writer,
-// uncoloured. Callers that want a colour or a prefix use the level helpers.
+// uncoloured and redacted. Callers that want a colour or a prefix use the
+// level helpers.
 func writeLine(line string) {
 	colorsMu.Lock()
 	defer colorsMu.Unlock()
 
-	_, _ = fmt.Fprintln(output, line)
+	_, _ = fmt.Fprintln(output, redact.String(line))
 }
 
-// Errorf prints an error message in red.
+// emit writes one message: control characters an argument could use to
+// forge a line are stripped, then credentials are removed with scrub before
+// the prefix and colour go on, so a secret in a device config, an error or a
+// recovered panic never reaches the console or the daemon's log file.
+// colorAll colours the whole line; otherwise only the prefix is coloured.
+func emit(c *color.Color, colorAll bool, prefix string, scrub func(string) string, format string, args []any) {
+	colorsMu.Lock()
+	defer colorsMu.Unlock()
+
+	text := scrub(fmt.Sprintf(format, stripControlChars(args)...))
+	switch {
+	case !colorsEnabled:
+		_, _ = fmt.Fprintln(output, prefix+text)
+	case colorAll:
+		_, _ = fmt.Fprintln(output, c.Sprint(prefix+text))
+	default:
+		_, _ = fmt.Fprintln(output, c.Sprint(prefix)+text)
+	}
+}
+
+// Errorf prints an error message in red. Error text can name a credential in
+// prose ("community public refused"), so it is scrubbed as a cause.
 func Errorf(format string, args ...any) {
-	colorsMu.Lock()
-	defer colorsMu.Unlock()
-
-	args = stripControlChars(args)
-	if colorsEnabled {
-		_, _ = fmt.Fprintln(output, errorColor.Sprintf("ERROR: "+format, args...))
-	} else {
-		_, _ = fmt.Fprintf(output, "ERROR: "+format+"\n", args...)
-	}
+	emit(errorColor, true, "ERROR: ", redact.Cause, format, args)
 }
 
-// Warningf prints a warning message in yellow.
+// Warningf prints a warning message in yellow, scrubbed like [Errorf].
 func Warningf(format string, args ...any) {
-	colorsMu.Lock()
-	defer colorsMu.Unlock()
-
-	args = stripControlChars(args)
-	if colorsEnabled {
-		_, _ = fmt.Fprintln(output, warningColor.Sprintf("WARN: "+format, args...))
-	} else {
-		_, _ = fmt.Fprintf(output, "WARN: "+format+"\n", args...)
-	}
+	emit(warningColor, true, "WARN: ", redact.Cause, format, args)
 }
 
 // Successf prints a success message in green.
 func Successf(format string, args ...any) {
-	colorsMu.Lock()
-	defer colorsMu.Unlock()
-
-	args = stripControlChars(args)
-	if colorsEnabled {
-		_, _ = fmt.Fprintln(output, successColor.Sprintf("✓ "+format, args...))
-	} else {
-		_, _ = fmt.Fprintf(output, "✓ "+format+"\n", args...)
-	}
+	emit(successColor, true, "✓ ", redact.String, format, args)
 }
 
 // Infof prints an info message in blue.
 func Infof(format string, args ...any) {
-	colorsMu.Lock()
-	defer colorsMu.Unlock()
-
-	args = stripControlChars(args)
-	if colorsEnabled {
-		_, _ = fmt.Fprintln(output, infoColor.Sprintf(format, args...))
-	} else {
-		_, _ = fmt.Fprintf(output, format+"\n", args...)
-	}
+	emit(infoColor, true, "", redact.String, format, args)
 }
 
 // Debugf prints a debug message in faint white.
 func Debugf(format string, args ...any) {
-	colorsMu.Lock()
-	defer colorsMu.Unlock()
-
-	args = stripControlChars(args)
-	if colorsEnabled {
-		_, _ = fmt.Fprintln(output, debugColor.Sprintf(format, args...))
-	} else {
-		_, _ = fmt.Fprintf(output, format+"\n", args...)
-	}
+	emit(debugColor, true, "", redact.String, format, args)
 }
 
 // Protocolf prints a protocol-specific message with the protocol name in cyan.
 func Protocolf(protocol string, format string, args ...any) {
-	if colorsEnabled {
-		prefix := protocolColor.Sprintf("[%s] ", protocol)
-		_, _ = fmt.Fprintf(output, prefix+format+"\n", args...)
-	} else {
-		_, _ = fmt.Fprintf(output, "[%s] "+format+"\n", append([]any{protocol}, args...)...)
-	}
+	emit(protocolColor, false, "["+protocol+"] ", redact.String, format, args)
 }
 
 // Devicef prints a device-specific message with the device name in magenta.
 func Devicef(device string, format string, args ...any) {
-	if colorsEnabled {
-		prefix := deviceColor.Sprintf("[%s] ", device)
-		_, _ = fmt.Fprintf(output, prefix+format+"\n", args...)
-	} else {
-		_, _ = fmt.Fprintf(output, "[%s] "+format+"\n", append([]any{device}, args...)...)
-	}
+	emit(deviceColor, false, "["+device+"] ", redact.String, format, args)
 }
 
 // ProtocolDebugf prints a debug message for a specific protocol.
