@@ -256,6 +256,7 @@
       "dropReason": {
         "discovery_not_on_attachment": "descubrimiento de equipos fuera del segmento del tester (esperado)",
         "egress_rejected": "fallo al transmitir en la interfaz del host",
+        "host_interface_lease": "solicitud DHCP desde la propia interfaz del host de NIAC (sin concesión)",
         "send_queue_full": "cola de envío llena",
         "receive_queue_full": "cola de recepción llena",
         "physical_vlan_rejected": "VLAN incorrecta para la conexión",
