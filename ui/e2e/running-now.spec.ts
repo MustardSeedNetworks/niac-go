@@ -25,9 +25,7 @@ for (const viewport of [
 
       await page.goto(baseURL);
       const rollup = page.getByTestId('status-rollup');
-      await expect(rollup).toContainText(
-        'Running basic-network: 2 simulated devices on e2e-dry-run0',
-      );
+      await expect(rollup).toContainText('basic-network: 2 simulated devices on e2e-dry-run0');
       await expect(rollup).toContainText(
         'A tester plugged into the port on e2e-dry-run0 sees them.',
       );
@@ -59,7 +57,9 @@ for (const viewport of [
       await startExample(request, baseURL);
 
       await page.goto(`${baseURL}/runtime`);
-      await expect(page.getByTestId('status-rollup')).toContainText('Running basic-network');
+      await expect(page.getByTestId('status-rollup')).toContainText(
+        'basic-network: 2 simulated devices',
+      );
       await expect(page.getByTestId('runtime-stop')).toBeInViewport();
       await expect(page.getByTestId('running-simulation-card')).not.toContainText('.inline.yaml');
     });

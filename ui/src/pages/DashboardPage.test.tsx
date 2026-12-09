@@ -185,9 +185,7 @@ describe('DashboardPage', () => {
       configName: 'hospital',
     });
     renderDashboard();
-    expect(
-      await screen.findByText('Running hospital: 310 simulated devices on en10'),
-    ).toBeInTheDocument();
+    expect(await screen.findByText('hospital: 310 simulated devices on en10')).toBeInTheDocument();
     expect(
       screen.getByText('A tester plugged into the port on en10 sees them.'),
     ).toBeInTheDocument();

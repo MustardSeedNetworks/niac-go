@@ -163,8 +163,8 @@
       "running_one": "Simulando {{count}} dispositivo en {{iface}}",
       "running_other": "Simulando {{count}} dispositivos en {{iface}}",
       "uptimeLabel": "Tiempo activo",
-      "runningNamed_one": "En ejecución {{scenario}}: {{count}} dispositivo simulado en {{iface}}",
-      "runningNamed_other": "En ejecución {{scenario}}: {{count}} dispositivos simulados en {{iface}}",
+      "runningNamed_one": "{{scenario}}: {{count}} dispositivo simulado en {{iface}}",
+      "runningNamed_other": "{{scenario}}: {{count}} dispositivos simulados en {{iface}}",
       "runningBody": "Un equipo de prueba conectado al puerto de {{iface}} los ve."
     }
   },
@@ -294,8 +294,8 @@
       "running_one": "Simulando {{count}} dispositivo en {{iface}}",
       "running_other": "Simulando {{count}} dispositivos en {{iface}}",
       "uptimeLabel": "Tiempo activo",
-      "runningNamed_one": "En ejecución {{scenario}}: {{count}} dispositivo simulado en {{iface}}",
-      "runningNamed_other": "En ejecución {{scenario}}: {{count}} dispositivos simulados en {{iface}}",
+      "runningNamed_one": "{{scenario}}: {{count}} dispositivo simulado en {{iface}}",
+      "runningNamed_other": "{{scenario}}: {{count}} dispositivos simulados en {{iface}}",
       "runningBody": "Un equipo de prueba conectado al puerto de {{iface}} los ve."
     },
     "recentRunsTitle": "Historial de ejecuciones",
