@@ -27,16 +27,16 @@ type outcome struct {
 }
 
 type flowCase struct {
-	name     string
-	method   string
-	header   string // Authorization header value, "" for none
-	local    string
-	session  string // username the Session func reports, "" for no session
-	tokens   *tokenstore.TokenStore
-	burst    int
-	drain    bool // spend the rate-limit burst before the request under test
-	want     outcome
-	wantLogs []string // events expected in the log, in order
+	name      string
+	method    string
+	header    string // Authorization header value, "" for none
+	unclaimed bool   // the daemon has no administrator yet
+	session   string // username the Session func reports, "" for no session
+	tokens    *tokenstore.TokenStore
+	burst     int
+	drain     bool // spend the rate-limit burst before the request under test
+	want      outcome
+	wantLogs  []string // events expected in the log, in order
 }
 
 func runFlow(t *testing.T, tc flowCase) (outcome, []map[string]any) {
@@ -59,7 +59,7 @@ func runFlow(t *testing.T, tc flowCase) (outcome, []map[string]any) {
 				got.status, got.code = status, code
 				w.WriteHeader(status)
 			},
-			LocalToken: func() string { return tc.local },
+			SetupRequired: func() bool { return tc.unclaimed },
 			Session: func(*http.Request) (string, bool) {
 				return tc.session, tc.session != ""
 			},
@@ -136,22 +136,15 @@ func TestMiddleware_Flow(t *testing.T) {
 			wantLogs: []string{"auth.unauthorized"},
 		},
 		{
-			name: "empty local token never matches an empty bearer", tokens: store, local: "",
-			want:     outcome{status: 401, code: "unauthorized"},
+			name: "a daemon with no administrator says setup is required", tokens: store, unclaimed: true,
+			header:   "Bearer nope",
+			want:     outcome{status: 401, code: auth.CodeSetupRequired},
 			wantLogs: []string{"auth.unauthorized"},
 		},
 		{
-			name: "local credential is admin", tokens: store, local: "cli-secret", header: "Bearer cli-secret",
-			method: http.MethodDelete,
-			want:   outcome{status: 200, reached: true, scope: tokenstore.ScopeAdmin, hasScope: true},
-		},
-		{
-			name:     "wrong local credential falls through to token lookup",
-			tokens:   store,
-			local:    "cli-secret",
-			header:   "Bearer cli-secreT",
-			want:     outcome{status: 401, code: "unauthorized"},
-			wantLogs: []string{"auth.unauthorized"},
+			name: "an API token still works before setup", tokens: store, unclaimed: true, header: "Bearer rw",
+			method: http.MethodPost,
+			want:   outcome{status: 200, reached: true, scope: tokenstore.ScopeReadWrite, hasScope: true},
 		},
 		{
 			name: "session is admin and carries the username", tokens: store, session: "kris", method: http.MethodPost,

@@ -28,6 +28,9 @@ import (
 // asked for.
 func newCLIClient(apiURL, caCert string, insecure bool) (*cliclient.Client, error) {
 	cfg := cliclient.Config{BaseURL: apiURL, Token: cliToken(apiURL), Insecure: insecure}
+	if usesLocalCredential(apiURL) {
+		cfg.Reload = findLocalCredential
+	}
 	switch {
 	case insecure:
 	case caCert != "":
@@ -71,10 +74,18 @@ func cliToken(apiURL string) string {
 	if token := os.Getenv("NIAC_API_TOKEN"); token != "" {
 		return token
 	}
-	if isLoopbackURL(cmp.Or(apiURL, os.Getenv("NIAC_API_URL"), cliclient.DefaultBaseURL)) {
+	if usesLocalCredential(apiURL) {
 		return findLocalCredential()
 	}
 	return ""
+}
+
+// usesLocalCredential reports whether the CLI authenticates with the
+// credential a daemon on this host publishes: no NIAC_API_TOKEN, and a daemon
+// address on this machine. Only then is the credential re-read when refused.
+func usesLocalCredential(apiURL string) bool {
+	return os.Getenv("NIAC_API_TOKEN") == "" &&
+		isLoopbackURL(cmp.Or(apiURL, os.Getenv("NIAC_API_URL"), cliclient.DefaultBaseURL))
 }
 
 // isLoopbackURL reports whether a daemon address is on this host. The local

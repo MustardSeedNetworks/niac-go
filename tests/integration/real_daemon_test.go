@@ -52,6 +52,9 @@ func TestRealDaemon_GeneratedPackRunsOnLoopback(t *testing.T) {
 		"NIAC_API_TOKEN=",
 	)
 	certDir := filepath.Join(home, "certs")
+	// The CLI's local credential speaks for the administrator, so the daemon
+	// has to be claimed before it publishes one.
+	runNiac(t, niac, env, "setup", "--generate-password")
 	api := startRealDaemon(t, niac, env, certDir, loopback)
 	connect := []string{"--api", api, "--cacert", filepath.Join(certDir, "server.crt")}
 

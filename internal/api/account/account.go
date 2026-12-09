@@ -214,6 +214,33 @@ func (a *Account) SetupStatus() (SetupStatus, error) {
 	return SetupStatus{NeedsSetup: true, CodeFile: issued.Path, ExpiresAt: issued.ExpiresAt}, nil
 }
 
+// Unclaimed reports a daemon with no administrator yet. A store that cannot
+// be read is not reported as unclaimed: that would offer setup over a damaged
+// account.
+func (a *Account) Unclaimed() bool {
+	_, err := a.store.Account()
+	return errors.Is(err, credstore.ErrUnclaimed)
+}
+
+// IssueLocal mints the daemon's credential for its own command line: a
+// pkg/session local credential for the administrator, bound to the account
+// epoch, so recovery ends it. ErrUnclaimed before setup: there is no
+// identity to mint it for.
+func (a *Account) IssueLocal() (session.Local, error) {
+	acct, err := a.store.Account()
+	if err != nil {
+		if errors.Is(err, credstore.ErrUnclaimed) {
+			return session.Local{}, ErrUnclaimed
+		}
+		return session.Local{}, fmt.Errorf("read the administrator account: %w", err)
+	}
+	local, err := a.sessions.IssueLocal(acct.Username)
+	if err != nil {
+		return session.Local{}, fmt.Errorf("issue the local credential: %w", err)
+	}
+	return local, nil
+}
+
 // Setup claims the daemon for username with password, proved by the setup
 // code, and opens the first session. The code is checked first, in constant
 // time; only a caller holding it reaches the password policy and the hash, and
@@ -297,7 +324,8 @@ func (a *Account) RecoveryStatus() (RecoveryStatus, error) {
 }
 
 // Recover replaces the password with the recovery token, clears the second
-// factors in the same write and ends every browser session. As with setup,
+// factors in the same write and ends every session, the local CLI credential
+// included. As with setup,
 // the token is checked before the policy and the guarded hash run. API
 // tokens are automation credentials, not the human account's, and survive.
 // niac stages no TOTP or passkey enrolment in memory, so there is none to
