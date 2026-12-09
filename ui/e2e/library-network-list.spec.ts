@@ -77,7 +77,7 @@ test('a list that fails says so and retries, instead of reading as an empty libr
 
     const failure = page.getByTestId('config-picker-load-error');
     await expect(failure).toBeVisible();
-    await expect(failure).toContainText("Couldn't load the network list.");
+    await expect(failure).toContainText("Couldn't load the scenario list.");
     await expect(failure).toContainText(
       'The content library failed to open when the daemon started.',
     );

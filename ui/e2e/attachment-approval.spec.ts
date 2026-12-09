@@ -53,7 +53,7 @@ test('an administrator approves a new interface once and the scenario starts', a
       await page.goto(`${baseURL}/runtime`);
       const loopback = await loopbackOf(page);
       await expect(page.getByTestId(`interface-${loopback}`)).toContainText(
-        'not approved yet, asks at start',
+        'asks for approval at start',
       );
 
       await prepareBasicNetwork(page, loopback);

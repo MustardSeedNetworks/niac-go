@@ -91,12 +91,17 @@ export function InterfacePicker({
             {!loading && interfaces.length > 0 && (
               <option value="">{t('runtime.interfaceSelectPrompt')}</option>
             )}
-            {interfaces.map((iface) => (
-              <option key={iface.name} value={iface.name} data-testid={`interface-${iface.name}`}>
-                {iface.name}
-                {iface.addresses.length > 0 ? ` (${iface.addresses[0]})` : ''} — {status(iface)}
-              </option>
-            ))}
+            {interfaces.map((iface) => {
+              // An IPv4 address is the one an operator recognises; a bare
+              // link-local IPv6 address names nothing they can act on.
+              const ipv4 = iface.addresses.find((address) => !address.includes(':'));
+              return (
+                <option key={iface.name} value={iface.name} data-testid={`interface-${iface.name}`}>
+                  {iface.name}
+                  {ipv4 ? ` (${ipv4})` : ''} — {status(iface)}
+                </option>
+              );
+            })}
           </select>
         </Tooltip>
       </div>
