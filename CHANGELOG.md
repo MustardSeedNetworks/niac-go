@@ -5,6 +5,13 @@ All notable changes to NIAC will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.140.0](https://github.com/MustardSeedNetworks/niac-go/compare/v0.139.0...v0.140.0) (2026-12-09)
+
+
+### Features
+
+* **attachment:** approve a host interface from the Simulation page and CLI ([#3352](https://github.com/MustardSeedNetworks/niac-go/issues/3352)) ([13dca14](https://github.com/MustardSeedNetworks/niac-go/commit/13dca14ead500994014210e3e93563bd96475f5b))
+
 ## [0.139.0](https://github.com/MustardSeedNetworks/niac-go/compare/v0.138.1...v0.139.0) (2026-12-09)
 
 
