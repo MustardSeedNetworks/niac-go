@@ -240,6 +240,32 @@ func (a *Agent) registerPoEMainEntry() {
 	})
 }
 
+// SynthesizedPoEPorts is how many pethPsePortTable rows the agent synthesizes
+// for a device: one per Ethernet port of its interface table, for a device
+// authored as power sourcing equipment. It derives them from the device the
+// same way the agent builds its interface table, so the scenario manifest can
+// promise the count without running an agent. A walk-backed device counts
+// zero: whether its capture carries a PSE table, and which ports it has, is
+// only known once the walk loads.
+func SynthesizedPoEPorts(device *config.Device) int {
+	if device == nil || device.PoEConfig == nil ||
+		device.SNMPConfig.WalkFile != "" || len(device.SNMPConfig.WalkFiles) > 0 {
+		return 0
+	}
+	configured := make(map[string]string, len(device.Interfaces))
+	for _, iface := range device.Interfaces {
+		configured[iface.Name] = iface.Type
+	}
+	ports := 0
+	for _, name := range synthesizedInterfaceNames(device) {
+		if interfaceTypeFor(name, configured[name]) == interfaceTypeEthernet {
+			ports++
+		}
+	}
+
+	return ports
+}
+
 // PoEFaultObservable reports whether a PoE fault on name would be visible: the
 // port must be a PSE port whose row NIAC synthesized. Cutting power on a port
 // that supplies none would arm a fault indistinguishable from link_down, which

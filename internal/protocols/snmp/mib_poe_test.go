@@ -3,6 +3,7 @@ package snmp
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/config"
@@ -245,6 +246,70 @@ func TestPoEPortsCoverTrunkOnlyPorts(t *testing.T) {
 	}
 	wantInt(t, agent.mib.Get(pethMainPseConsumptionPower+"."+pethPseGroupIndex),
 		phoneDrawTenthWatts/config.PoETenthWattsPerWatt, "consumption")
+}
+
+// TestSynthesizedPoEPortsCountsTheServedRows holds the count the scenario
+// manifest promises to the rows the agent serves, across the shapes that
+// decide it: trunk-only ports, an authored port also trunked, and interfaces
+// that are not Ethernet by name or by authored type.
+func TestSynthesizedPoEPortsCountsTheServedRows(t *testing.T) {
+	trunkOnly := func() *config.Device {
+		device := poeSwitch()
+		device.TrunkPorts = append(device.TrunkPorts,
+			config.TrunkPort{Interface: "Te1/0/48", RemoteDevice: "dist-1"})
+		return device
+	}
+	nonEthernet := func() *config.Device {
+		device := poeSwitch()
+		device.Interfaces = append(device.Interfaces,
+			config.Interface{Name: "Vlan10", Type: "vlan", AdminStatus: "up"},
+			config.Interface{Name: "Loopback0", AdminStatus: "up"},
+			config.Interface{Name: "Gi1/0/3", Type: "other", AdminStatus: "up"})
+		return device
+	}
+	noPSE := func() *config.Device {
+		device := poeSwitch()
+		device.PoEConfig = nil
+		return device
+	}
+	for _, testCase := range []struct {
+		name   string
+		device *config.Device
+		want   int
+	}{
+		{"two authored ports, one trunked", poeSwitch(), 2},
+		{"a trunk-only port", trunkOnly(), 3},
+		{"interfaces that are not Ethernet", nonEthernet(), 2},
+		{"no poe block", noPSE(), 0},
+	} {
+		t.Run(testCase.name, func(t *testing.T) {
+			served := 0
+			for _, oid := range NewAgent(testCase.device, 0).mib.AllOIDs() {
+				if strings.HasPrefix(oid, pethPsePortAdminEnable+".") {
+					served++
+				}
+			}
+			if served != testCase.want {
+				t.Fatalf("the agent serves %d PSE rows, want %d", served, testCase.want)
+			}
+			if got := SynthesizedPoEPorts(testCase.device); got != served {
+				t.Errorf("SynthesizedPoEPorts() = %d, the agent serves %d", got, served)
+			}
+		})
+	}
+}
+
+// A walk-backed switch is counted as serving nothing: whether its capture
+// carries a PSE table is only known once the walk loads.
+func TestSynthesizedPoEPortsSkipsAWalkBackedDevice(t *testing.T) {
+	device := poeSwitch()
+	device.SNMPConfig.WalkFile = "capture.walk"
+	if got := SynthesizedPoEPorts(device); got != 0 {
+		t.Errorf("SynthesizedPoEPorts() = %d for a walk-backed switch, want 0", got)
+	}
+	if got := SynthesizedPoEPorts(nil); got != 0 {
+		t.Errorf("SynthesizedPoEPorts(nil) = %d, want 0", got)
+	}
 }
 
 // TestPoEOIDsMatchTheCorpusCaptures pins the numeric OIDs against what real

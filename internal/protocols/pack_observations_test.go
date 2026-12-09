@@ -24,6 +24,7 @@ const (
 	lldpRemTable          = "1.0.8802.1.1.2.1.4.1.1"
 	cdpCacheTable         = "1.3.6.1.4.1.9.9.23.1.2.1.1"
 	foundryFDPCacheTable  = "1.3.6.1.4.1.1991.1.1.3.2.2.1"
+	pethPsePortTable      = "1.3.6.1.2.1.105.1.1.1"
 	tableIndexAfterColumn = 2
 )
 
@@ -135,6 +136,7 @@ func servedObservations(stack *protocols.Stack, cfg *config.Config) map[string]s
 		tally(scenario.CollectorLLDP, len(tableRows(lldpRemTable, walk(lldpRemTable))), false)
 		tally(scenario.CollectorCDP, len(tableRows(cdpCacheTable, walk(cdpCacheTable))), false)
 		tally(scenario.CollectorFDP, len(tableRows(foundryFDPCacheTable, walk(foundryFDPCacheTable))), false)
+		tally(scenario.CollectorPoE, len(tableRows(pethPsePortTable, walk(pethPsePortTable))), true)
 	}
 
 	return observations
