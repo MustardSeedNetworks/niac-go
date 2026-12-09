@@ -76,8 +76,8 @@ func dhcpWireServer(vlan int, label string, macSuffix, ipSuffix, poolSuffix byte
 		DHCPConfig: &config.DHCPConfig{
 			PoolStart: net.IPv4(10, 254, 200, poolSuffix), PoolEnd: net.IPv4(10, 254, 200, poolSuffix),
 			SubnetMask: net.CIDRMask(23, 32), Router: net.IPv4(10, 254, 200, 1),
-			DomainNameServer: []net.IP{net.IPv4(10, 254, 200, 53)},
-			DomainName:       fmt.Sprintf("%s.vlan%d.example", label, vlan),
+			DomainNameServers: []net.IP{net.IPv4(10, 254, 200, 53)},
+			DomainName:        fmt.Sprintf("%s.vlan%d.example", label, vlan),
 		},
 	}
 }
@@ -122,7 +122,7 @@ func assertDHCPWireOptions(t *testing.T, dhcp *layers.DHCPv4, expected *config.D
 	}{
 		{layers.DHCPOptSubnetMask, net.IP(expected.DHCPConfig.SubnetMask)},
 		{layers.DHCPOptRouter, expected.DHCPConfig.Router},
-		{layers.DHCPOptDNS, expected.DHCPConfig.DomainNameServer[0]},
+		{layers.DHCPOptDNS, expected.DHCPConfig.DomainNameServers[0]},
 	} {
 		if got := dhcpOptionIP(dhcp, option.kind); !got.Equal(option.want) {
 			t.Fatalf("%s option %s=%s, want %s", expected.Name, option.kind, got, option.want)

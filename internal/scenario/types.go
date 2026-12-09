@@ -70,6 +70,9 @@ const (
 	serverPortOffset       = 11
 	primaryCoreGatewayHost = 2
 	dnsServerHost          = 10
+	// The secondary resolver takes the servers-VLAN address beside the
+	// primary; DHCP01's .11 is on the data VLAN, so the two never meet.
+	secondaryDNSServerHost = 11
 	dhcpServerHost         = 11
 	// The data network's pool starts above the last statically addressed
 	// endpoint a site can hold, so a lease never duplicates a simulated device.

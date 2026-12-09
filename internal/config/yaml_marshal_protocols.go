@@ -93,9 +93,7 @@ func dhcpToYAML(cfg *DHCPConfig) *converter.DhcpServer {
 	}
 	out := &converter.DhcpServer{
 		SubnetMask: ipString(net.IP(cfg.SubnetMask)), Router: ipString(cfg.Router),
-		DomainNameServer: firstIPString(
-			cfg.DomainNameServer,
-		), NextServerIP: ipString(cfg.NextServerIP),
+		DomainNameServers: ipStrings(cfg.DomainNameServers), NextServerIP: ipString(cfg.NextServerIP),
 		ServerIdentifier: ipString(cfg.ServerIdentifier), PoolStart: ipString(cfg.PoolStart),
 		PoolEnd: ipString(cfg.PoolEnd), NTPServers: ipStrings(cfg.NTPServers),
 		DomainSearch: cfg.DomainSearch, TFTPServerName: cfg.TFTPServerName,
@@ -116,13 +114,6 @@ func dhcpToYAML(cfg *DHCPConfig) *converter.DhcpServer {
 		})
 	}
 	return out
-}
-
-func firstIPString(ips []net.IP) string {
-	if len(ips) == 0 {
-		return ""
-	}
-	return ipString(ips[0])
 }
 
 func dnsToYAML(cfg *DNSConfig) *converter.DNSServer {

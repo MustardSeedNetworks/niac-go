@@ -130,7 +130,7 @@ devices:
       pool_end: "10.20.0.199"
       subnet_mask: "255.255.255.0"
       router: "10.20.0.1"
-      domain_name_server: "10.20.0.10"
+      domain_name_servers: "10.20.0.10"
     dns:
       forward_records:
         - name: "rtr.clinic.example"

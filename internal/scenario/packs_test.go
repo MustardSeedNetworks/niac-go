@@ -18,9 +18,9 @@ func TestScenarioPackMetadata(t *testing.T) {
 			t.Errorf("invalid scenario pack metadata: %+v", pack)
 		}
 		seen[pack.ID] = true
-		want := "1.6.0"
+		want := "1.7.0"
 		if pack.ID == "enterprise-scale" {
-			want = "1.3.0"
+			want = "1.4.0"
 		}
 		if pack.ManifestVersion != 5 || pack.Version != want {
 			t.Errorf("%s versions = %q/%d", pack.ID, pack.Version, pack.ManifestVersion)

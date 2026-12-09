@@ -21,10 +21,14 @@ func buildDHCPSchema() *SchemaProperty {
 				Title:  "Default Gateway",
 				Format: "ipv4",
 			},
-			"domain_name_server": {
-				Type:   "string",
-				Title:  "DNS Server",
-				Format: "ipv4",
+			"domain_name_servers": {
+				Type:        "array",
+				Title:       "DNS Servers",
+				Description: "Primary first, then secondary",
+				Items: &SchemaProperty{
+					Type:   "string",
+					Format: "ipv4",
+				},
 			},
 			"server_identifier": {
 				Type:   "string",

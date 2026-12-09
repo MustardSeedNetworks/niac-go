@@ -170,17 +170,9 @@ func applyDHCPAddresses(cfg *config.DHCPConfig, req *DHCPRequest) error {
 	if cfg.NTPServers, err = parseIPList(req.NTPServers); err != nil {
 		return err
 	}
+	cfg.DomainNameServers, err = parseIPList(req.DomainNameServers)
 
-	if req.DomainNameServer != "" {
-		dns, dnsErr := parseIP(req.DomainNameServer)
-		if dnsErr != nil {
-			return dnsErr
-		}
-
-		cfg.DomainNameServer = []net.IP{dns}
-	}
-
-	return nil
+	return err
 }
 
 func dhcpLeasesToConfig(leases []DHCPLeaseRequest) ([]config.DHCPLease, error) {

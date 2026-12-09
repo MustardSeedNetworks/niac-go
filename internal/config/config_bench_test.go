@@ -226,7 +226,7 @@ devices:
     dhcp:
       subnet_mask: "255.255.255.0"
       router: "192.168.1.1"
-      domain_name_server: "8.8.8.8"
+      domain_name_servers: "8.8.8.8"
       domain_name: "example.com"
     dns:
       forward_records:

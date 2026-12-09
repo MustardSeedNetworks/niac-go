@@ -36,11 +36,7 @@ func parseDHCPBasicOptions(cfg *DHCPConfig, yamlDhcp *converter.DhcpServer) {
 		cfg.Router = net.ParseIP(yamlDhcp.Router)
 	}
 
-	if yamlDhcp.DomainNameServer != "" {
-		if ip := net.ParseIP(yamlDhcp.DomainNameServer); ip != nil {
-			cfg.DomainNameServer = append(cfg.DomainNameServer, ip)
-		}
-	}
+	cfg.DomainNameServers = parseIPList(yamlDhcp.DomainNameServers)
 
 	if yamlDhcp.ServerIdentifier != "" {
 		cfg.ServerIdentifier = net.ParseIP(yamlDhcp.ServerIdentifier)

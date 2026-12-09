@@ -35,7 +35,7 @@ func (v *Validator) validateDHCPv4(cfg *DHCPConfig, prefix string) {
 
 func (v *Validator) validateDHCPv4Addresses(cfg *DHCPConfig, prefix string) {
 	for field, addresses := range map[string][]net.IP{
-		"domain_name_server": cfg.DomainNameServer, "ntp_servers": cfg.NTPServers,
+		"domain_name_servers": cfg.DomainNameServers, "ntp_servers": cfg.NTPServers,
 	} {
 		for index, address := range addresses {
 			if address.To4() == nil {

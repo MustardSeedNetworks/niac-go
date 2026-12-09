@@ -431,7 +431,7 @@ func TestParse_DeviceWithDHCP(t *testing.T) {
   Dhcp(
     SubnetMask(255.255.255.0)
     Router(192.168.1.1)
-    DomainNameServer(8.8.8.8)
+    DomainNameServers(8.8.8.8)
   )
 )`
 	p := newParser(input)
@@ -449,8 +449,8 @@ func TestParse_DeviceWithDHCP(t *testing.T) {
 	if d.Dhcp.Router != "192.168.1.1" {
 		t.Errorf("Router = %q, want %q", d.Dhcp.Router, "192.168.1.1")
 	}
-	if d.Dhcp.DomainNameServer != "8.8.8.8" {
-		t.Errorf("DomainNameServer = %q, want %q", d.Dhcp.DomainNameServer, "8.8.8.8")
+	if d.Dhcp.DomainNameServers != "8.8.8.8" {
+		t.Errorf("DomainNameServers = %q, want %q", d.Dhcp.DomainNameServers, "8.8.8.8")
 	}
 }
 

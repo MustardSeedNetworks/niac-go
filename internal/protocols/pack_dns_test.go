@@ -2,6 +2,7 @@ package protocols_test
 
 import (
 	"net"
+	"strings"
 	"testing"
 
 	"github.com/gopacket/gopacket"
@@ -36,6 +37,56 @@ func checkPackSiteResolversAnswerInternetNames(t *testing.T, shipped shippedPack
 	}
 }
 
+// A tester's DNS test lists both resolvers DHCP hands it and fails over from
+// the primary to the secondary, so every pool must offer two distinct servers,
+// and each must give the same answer for the names a tester looks up: both
+// resolvers' own names and an internet name.
+func checkPackDHCPOffersAgreeingResolverPair(t *testing.T, shipped shippedPack) {
+	t.Helper()
+	resolvers := dhcpAdvertisedResolvers(shipped.cfg)
+	domain := shipped.manifest.Identity.Domain
+	for i := range shipped.cfg.Devices {
+		server := &shipped.cfg.Devices[i]
+		if server.DHCPConfig == nil {
+			continue
+		}
+		offered := server.DHCPConfig.DomainNameServers
+		if len(offered) != 2 || offered[0].Equal(offered[1]) {
+			t.Errorf("%s offers resolvers %v, want a primary and a distinct secondary", server.Name, offered)
+			continue
+		}
+		primary, secondary := resolvers[offered[0].String()], resolvers[offered[1].String()]
+		if primary == nil || secondary == nil {
+			t.Errorf("%s offers %v, and not every address belongs to a device", server.Name, offered)
+			continue
+		}
+		names := []string{
+			strings.ToLower(primary.Name) + "." + domain,
+			strings.ToLower(secondary.Name) + "." + domain,
+			"www.google.com",
+		}
+		for _, name := range names {
+			first := packResolverAnswer(t, shipped, primary, offered[0].String(), name)
+			second := packResolverAnswer(t, shipped, secondary, offered[1].String(), name)
+			if first == "" || first != second {
+				t.Errorf("%s: %s via primary %s = %q, via secondary %s = %q",
+					server.Name, name, primary.Name, first, secondary.Name, second)
+			}
+		}
+	}
+}
+
+// packResolverAnswer is the first A record a resolver returns for name, or ""
+// when it does not answer one.
+func packResolverAnswer(t *testing.T, shipped shippedPack, server *config.Device, address, name string) string {
+	t.Helper()
+	answer := queryPackResolver(t, shipped, server, address, name)
+	if answer == nil || answer.ResponseCode != layers.DNSResponseCodeNoErr || len(answer.Answers) == 0 {
+		return ""
+	}
+	return answer.Answers[0].IP.String()
+}
+
 // dhcpAdvertisedResolvers maps each DHCP option 6 address to the device that
 // owns it, which is the server a tester's lookups reach.
 func dhcpAdvertisedResolvers(cfg *config.Config) map[string]*config.Device {
@@ -45,7 +96,7 @@ func dhcpAdvertisedResolvers(cfg *config.Config) map[string]*config.Device {
 		if dhcp == nil {
 			continue
 		}
-		for _, address := range dhcp.DomainNameServer {
+		for _, address := range dhcp.DomainNameServers {
 			for j := range cfg.Devices {
 				for _, owned := range cfg.Devices[j].IPAddresses {
 					if owned.Equal(address) {

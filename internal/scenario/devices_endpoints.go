@@ -127,7 +127,7 @@ func buildSiteEndpoints(request Request, site Site, links linkMap) []converter.D
 	workstationCount := request.Counts.AccessSwitches * request.Counts.WorkstationsPerAccess
 	devices := make([]converter.Device, 0, workstationCount+len(serviceRoles())+
 		request.Counts.WirelessControllers+len(workloadSystems(request.EndpointProfile))+
-		len(dataCentreTier(request, site)))
+		len(dataCentreTier(request, site))+1)
 	for accessIndex := 1; accessIndex <= request.Counts.AccessSwitches; accessIndex++ {
 		for slot := 1; slot <= request.Counts.WorkstationsPerAccess; slot++ {
 			index := (accessIndex-1)*request.Counts.WorkstationsPerAccess + slot
@@ -151,7 +151,44 @@ func buildSiteEndpoints(request Request, site Site, links linkMap) []converter.D
 	for index, system := range dataCentreTier(request, site) {
 		devices = append(devices, dataCentreServer(request, site, system, index+1, links))
 	}
-	return devices
+	return append(devices, secondaryDNSServer(request, site, links))
+}
+
+// secondaryDNSServerName is the site's second resolver below the site code. It
+// is appended after every other server rather than added to serviceRoles, whose
+// order fixes the address, identity and leaf port of every service and workload
+// server; a new role there would move all of them.
+const secondaryDNSServerName = "DNS02"
+
+func secondaryDNSName(site Site) string {
+	return site.Code + "-" + secondaryDNSServerName
+}
+
+// secondaryDNSServer answers exactly what DNS01 does, so a client handed both
+// by DHCP gets the same answer from either and a tester's DNS test can fail
+// over between them.
+func secondaryDNSServer(request Request, site Site, links linkMap) converter.Device {
+	address := siteIP(site, vlanServers, secondaryDNSServerHost)
+	_, description := serviceIdentity(request.EndpointProfile, "DNS")
+	// The host number keys the identity, as for the data centre tier, so it
+	// cannot repeat a service or workload server's position.
+	spec := deviceSpec{
+		name: secondaryDNSName(site), role: "server", index: secondaryDNSServerHost,
+		ips: []string{address}, site: &site,
+		sysDescr: fmt.Sprintf("Dell PowerEdge R660 %s secondary %s", site.Code, description),
+		interfaces: []converter.Interface{newInterface(
+			"eth0", siteNetworkName(site, "servers"), address+"/24", speedTenGigabit, secondaryDNSServerName+" service uplink",
+		)},
+		vlan: vlanServers,
+	}
+	applyServiceCapabilities(request, site, "DNS", &spec)
+	return managedDevice(request, spec, links)
+}
+
+// siteDNSServers is option 6 for every pool a site leases: the primary
+// resolver, then the secondary.
+func siteDNSServers(site Site) []string {
+	return []string{siteIP(site, vlanServers, dnsServerHost), siteIP(site, vlanServers, secondaryDNSServerHost)}
 }
 
 func dataCentreServer(request Request, site Site, system dataCentreSystem, index int, links linkMap) converter.Device {
@@ -225,12 +262,12 @@ func applyServiceCapabilities(request Request, site Site, role string, spec *dev
 		}
 	case "DHCP":
 		spec.dhcp = &converter.DhcpServer{
-			ServerIdentifier: siteIP(site, vlanData, dhcpServerHost),
-			Router:           siteIP(site, vlanData, primaryCoreGatewayHost),
-			SubnetMask:       "255.255.255.0",
-			DomainNameServer: siteIP(site, vlanServers, dnsServerHost),
-			PoolStart:        siteIP(site, vlanData, dhcpPoolStartHost),
-			PoolEnd:          siteIP(site, vlanData, dhcpPoolEndHost),
+			ServerIdentifier:  siteIP(site, vlanData, dhcpServerHost),
+			Router:            siteIP(site, vlanData, primaryCoreGatewayHost),
+			SubnetMask:        "255.255.255.0",
+			DomainNameServers: siteDNSServers(site),
+			PoolStart:         siteIP(site, vlanData, dhcpPoolStartHost),
+			PoolEnd:           siteIP(site, vlanData, dhcpPoolEndHost),
 		}
 		if request.Counts.WirelessClientsPerAP > 0 {
 			spec.dhcp.Scopes = []converter.DhcpScope{{
@@ -265,7 +302,7 @@ func applyServiceCapabilities(request Request, site Site, role string, spec *dev
 func siteDNSRecords(request Request, site Site) []converter.DNSRecord {
 	roles := serviceRoles()
 	workstationCount := request.Counts.AccessSwitches * request.Counts.WorkstationsPerAccess
-	records := make([]converter.DNSRecord, 0, len(roles)+len(workloadSystems(request.EndpointProfile))+
+	records := make([]converter.DNSRecord, 0, len(roles)+1+len(workloadSystems(request.EndpointProfile))+
 		len(dataCentreTier(request, site))+workstationCount)
 	for index, role := range roles {
 		vlan, _ := servicePlacement(role)
@@ -275,6 +312,10 @@ func siteDNSRecords(request Request, site Site) []converter.DNSRecord {
 			IP: siteIP(site, vlan, serviceHostOffset+index+1), TTL: dnsRecordTTL,
 		})
 	}
+	records = append(records, converter.DNSRecord{
+		Name: strings.ToLower(secondaryDNSName(site)) + "." + request.Domain,
+		IP:   siteIP(site, vlanServers, secondaryDNSServerHost), TTL: dnsRecordTTL,
+	})
 	for index, system := range workloadSystems(request.EndpointProfile) {
 		records = append(records, converter.DNSRecord{
 			Name: fmt.Sprintf("%s-%s01.%s", strings.ToLower(site.Code), strings.ToLower(system.name),

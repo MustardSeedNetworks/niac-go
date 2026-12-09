@@ -54,7 +54,7 @@ devices:
     # DHCP Server
     dhcp:
       router: "10.0.0.1"
-      domain_name_server: "10.0.0.10"
+      domain_name_servers: "10.0.0.10"
 
     # DNS Server
     dns:

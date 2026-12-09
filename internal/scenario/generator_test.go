@@ -74,9 +74,9 @@ func TestGenerateHonorsFleetRepeatControls(t *testing.T) {
 	if err != nil {
 		t.Fatalf("generated YAML does not load: %v", err)
 	}
-	// Three global devices plus 57 at each site: 54, and the three appended
+	// Three global devices plus 58 at each site: 55, and the three appended
 	// LLDP-MED endpoints (two phones, one camera).
-	if got, want := cfg.DeviceCount(), 117; got != want {
+	if got, want := cfg.DeviceCount(), 119; got != want {
 		t.Fatalf("device count = %d, want %d", got, want)
 	}
 	for _, site := range request.Sites {
@@ -178,7 +178,7 @@ func testVerticalPacksGenerateDistinctEndpointProfiles(t *testing.T, fixture *pa
 func ExampleGenerate() {
 	result, _ := scenario.Generate(scenario.EnterpriseReferenceRequest())
 	fmt.Println(result.Manifest.DeviceCount)
-	// Output: 543
+	// Output: 547
 }
 
 // packParityFor returns one built-in pack's frozen parity row.

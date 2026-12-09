@@ -263,7 +263,7 @@ func (s *Stack) configureDHCPServer(device *config.Device, table *DeviceTable) {
 		device,
 		serverIP,
 		device.DHCPConfig.Router,
-		device.DHCPConfig.DomainNameServer,
+		device.DHCPConfig.DomainNameServers,
 		device.DHCPConfig.DomainName,
 	)
 

@@ -156,8 +156,8 @@ func buildDHCPResponse(dev *config.Device) *DHCPResponse {
 		resp.Router = dev.DHCPConfig.Router.String()
 	}
 
-	resp.DNS = make([]string, 0, len(dev.DHCPConfig.DomainNameServer))
-	for _, dns := range dev.DHCPConfig.DomainNameServer {
+	resp.DNS = make([]string, 0, len(dev.DHCPConfig.DomainNameServers))
+	for _, dns := range dev.DHCPConfig.DomainNameServers {
 		resp.DNS = append(resp.DNS, dns.String())
 	}
 
