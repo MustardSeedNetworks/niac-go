@@ -43,7 +43,7 @@ devices:
 		logger: slog.Default(),
 		// auth() applies per-IP rate limiting before the token check, so
 		// any test that exercises auth() needs a non-nil limiter.
-		rateLimiter: ratelimit.NewRateLimiter(DefaultRateLimit, DefaultBurst),
+		rateLimiter: ratelimit.New(DefaultRateLimit, DefaultBurst),
 	}
 }
 
@@ -158,7 +158,7 @@ func TestAuthMiddlewareWithoutToken(t *testing.T) {
 	// is preserved by seeding the store with one tokenstore.ScopeReadWrite entry —
 	// behaviourally identical to setting cfg.Token previously.
 	server.SetTokens([]tokenstore.ScopedToken{{Value: "secret-api-token", Scope: tokenstore.ScopeReadWrite}})
-	server.rateLimiter = ratelimit.NewRateLimiter(100, 200)
+	server.rateLimiter = ratelimit.New(100, 200)
 
 	handler := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusOK)
@@ -180,7 +180,7 @@ func TestAuthMiddlewareWithoutToken(t *testing.T) {
 func TestAuthMiddlewareWithValidToken(t *testing.T) {
 	server := createTestServerForMiddleware(t)
 	server.SetTokens([]tokenstore.ScopedToken{{Value: "secret-api-token", Scope: tokenstore.ScopeReadWrite}})
-	server.rateLimiter = ratelimit.NewRateLimiter(100, 200)
+	server.rateLimiter = ratelimit.New(100, 200)
 
 	handler := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusOK)
@@ -203,7 +203,7 @@ func TestAuthMiddlewareWithValidToken(t *testing.T) {
 func TestAuthMiddlewareWithInvalidToken(t *testing.T) {
 	server := createTestServerForMiddleware(t)
 	server.SetTokens([]tokenstore.ScopedToken{{Value: "secret-api-token", Scope: tokenstore.ScopeReadWrite}})
-	server.rateLimiter = ratelimit.NewRateLimiter(100, 200)
+	server.rateLimiter = ratelimit.New(100, 200)
 
 	handler := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusOK)
@@ -228,7 +228,7 @@ func TestAuthMiddlewareWithInvalidToken(t *testing.T) {
 func TestAuthMiddleware_ReadOnlyTokenOnGet_200(t *testing.T) {
 	server := createTestServerForMiddleware(t)
 	server.SetTokens([]tokenstore.ScopedToken{{Value: "ro-token", Scope: tokenstore.ScopeReadOnly}})
-	server.rateLimiter = ratelimit.NewRateLimiter(100, 200)
+	server.rateLimiter = ratelimit.New(100, 200)
 
 	handler := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusOK)
@@ -253,7 +253,7 @@ func TestAuthMiddleware_ReadOnlyTokenOnGet_200(t *testing.T) {
 func TestAuthMiddleware_ReadOnlyTokenOnPost_403(t *testing.T) {
 	server := createTestServerForMiddleware(t)
 	server.SetTokens([]tokenstore.ScopedToken{{Value: "ro-token", Scope: tokenstore.ScopeReadOnly}})
-	server.rateLimiter = ratelimit.NewRateLimiter(100, 200)
+	server.rateLimiter = ratelimit.New(100, 200)
 
 	handler := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusOK)
@@ -281,7 +281,7 @@ func TestAuthMiddleware_ReadOnlyTokenOnPost_403(t *testing.T) {
 func TestAuthMiddleware_ReadWriteTokenOnPost_200(t *testing.T) {
 	server := createTestServerForMiddleware(t)
 	server.SetTokens([]tokenstore.ScopedToken{{Value: "rw-token", Scope: tokenstore.ScopeReadWrite}})
-	server.rateLimiter = ratelimit.NewRateLimiter(100, 200)
+	server.rateLimiter = ratelimit.New(100, 200)
 
 	handler := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusOK)
@@ -305,7 +305,7 @@ func TestAuthMiddleware_ReadWriteTokenOnPost_200(t *testing.T) {
 func TestAuthMiddleware_UnknownToken_401(t *testing.T) {
 	server := createTestServerForMiddleware(t)
 	server.SetTokens([]tokenstore.ScopedToken{{Value: "known-token", Scope: tokenstore.ScopeReadWrite}})
-	server.rateLimiter = ratelimit.NewRateLimiter(100, 200)
+	server.rateLimiter = ratelimit.New(100, 200)
 
 	handler := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusOK)

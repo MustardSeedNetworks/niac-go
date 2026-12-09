@@ -8,9 +8,11 @@ import (
 	"net/http/httptest"
 	"slices"
 	"testing"
+	"time"
+
+	frl "github.com/MustardSeedNetworks/foundation/pkg/ratelimit"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/api/auth"
-	"github.com/MustardSeedNetworks/niac-go/internal/api/ratelimit"
 	"github.com/MustardSeedNetworks/niac-go/internal/api/tokenstore"
 )
 
@@ -47,8 +49,9 @@ func runFlow(t *testing.T, tc flowCase) (outcome, []map[string]any) {
 			burst = 100
 		}
 		handler := auth.Middleware(auth.Deps{
-			Tokens:          func() *tokenstore.TokenStore { return tc.tokens },
-			RateLimiter:     ratelimit.NewRateLimiter(0.0001, burst),
+			Tokens: func() *tokenstore.TokenStore { return tc.tokens },
+			// One token an hour: the burst is the whole budget for the test.
+			RateLimiter:     frl.New(frl.Config{Limit: 1, Window: time.Hour, Burst: burst}),
 			Logger:          logger,
 			SecurityHeaders: func(http.ResponseWriter, *http.Request) {},
 			ClientIP:        testClientIP,

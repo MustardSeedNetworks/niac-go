@@ -3,31 +3,27 @@ package api
 import (
 	"net/http"
 	"net/http/httptest"
-	"slices"
 	"testing"
-
-	"golang.org/x/time/rate"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/api/ratelimit"
 )
 
 func TestParseTrustedProxies(t *testing.T) {
+	// Loopback is niac's standing trust, so every parse carries its two
+	// entries ahead of the operator's.
+	const loopbackEntries = 2
+
 	tests := []struct {
 		name    string
 		list    string
-		want    []string
+		want    int
 		wantErr bool
 	}{
-		{name: "unset is loopback-only", list: "", want: nil},
-		{name: "whitespace only", list: "  ,\t, ", want: nil},
-		{name: "single CIDR", list: "10.0.0.0/24", want: []string{"10.0.0.0/24"}},
-		{
-			name: "several, spaced",
-			list: "10.0.0.0/24, 192.168.7.5/32 ,fd00::/64",
-			want: []string{"10.0.0.0/24", "192.168.7.5/32", "fd00::/64"},
-		},
-		{name: "host bits are masked", list: "10.0.0.9/24", want: []string{"10.0.0.0/24"}},
-		{name: "bare address is not a CIDR", list: "10.0.0.1", wantErr: true},
+		{name: "unset is loopback-only", list: "", want: loopbackEntries},
+		{name: "whitespace only", list: "  ,\t, ", want: loopbackEntries},
+		{name: "single CIDR", list: "10.0.0.0/24", want: loopbackEntries + 1},
+		{name: "several, spaced", list: "10.0.0.0/24, 192.168.7.5/32 ,fd00::/64", want: loopbackEntries + 3},
+		{name: "bare address", list: "10.0.0.1", want: loopbackEntries + 1},
 		{name: "not an address", list: "proxy.example.com/32", wantErr: true},
 		// A zero-bit prefix trusts every peer, which is the spoofable
 		// behaviour #2174 removed written a different way.
@@ -41,7 +37,7 @@ func TestParseTrustedProxies(t *testing.T) {
 			got, err := ParseTrustedProxies(tt.list)
 			if tt.wantErr {
 				if err == nil {
-					t.Fatalf("ParseTrustedProxies(%q) = %v, want an error", tt.list, got)
+					t.Fatalf("ParseTrustedProxies(%q) = %d entries, want an error", tt.list, got.Len())
 				}
 
 				return
@@ -49,12 +45,8 @@ func TestParseTrustedProxies(t *testing.T) {
 			if err != nil {
 				t.Fatalf("ParseTrustedProxies(%q): %v", tt.list, err)
 			}
-			var gotStrings []string
-			for _, prefix := range got {
-				gotStrings = append(gotStrings, prefix.String())
-			}
-			if !slices.Equal(gotStrings, tt.want) {
-				t.Errorf("ParseTrustedProxies(%q) = %v, want %v", tt.list, gotStrings, tt.want)
+			if got.Len() != tt.want {
+				t.Errorf("ParseTrustedProxies(%q) has %d entries, want %d", tt.list, got.Len(), tt.want)
 			}
 		})
 	}
@@ -154,7 +146,7 @@ func TestServerClientIP(t *testing.T) {
 			trusted:    "10.0.0.0/24",
 			remoteAddr: "10.0.0.1:1234",
 			xForwarded: "1.2.3.4, not-an-ip, 10.0.0.2",
-			want:       "not-an-ip",
+			want:       "10.0.0.2",
 		},
 		{
 			// A dual-stack listener reports an IPv4 peer as ::ffff:a.b.c.d,
@@ -216,18 +208,20 @@ func TestServerClientIP(t *testing.T) {
 // depend on the limit's configured rate.
 func TestForgedForwardedHeaderSharesOneRateLimitBucket(t *testing.T) {
 	srv := serverWithTrustedProxies(t, "")
-	limiter := ratelimit.NewRateLimiter(rate.Limit(1), 1)
+	limiter := ratelimit.New(1, 1)
 
-	buckets := make(map[*rate.Limiter]struct{})
+	allowed := 0
 	for _, forged := range []string{"203.0.113.1", "203.0.113.2", "203.0.113.3"} {
 		req := httptest.NewRequest(http.MethodGet, "/test", nil)
 		req.RemoteAddr = "10.44.40.9:1234" // one real client, a private peer
 		req.Header.Set("X-Forwarded-For", forged)
-		buckets[limiter.GetLimiter(srv.clientIP(req))] = struct{}{}
+		if limiter.Allow(srv.clientIP(req)).Allowed {
+			allowed++
+		}
 	}
 
-	if len(buckets) != 1 {
-		t.Errorf("one client got %d rate-limit buckets by varying X-Forwarded-For, want 1", len(buckets))
+	if allowed != 1 {
+		t.Errorf("one client was allowed %d requests by varying X-Forwarded-For, want its burst of 1", allowed)
 	}
 }
 

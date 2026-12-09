@@ -19,7 +19,7 @@ import (
 func TestAuthMiddleware_PublicPaths_NoAuthRequired(t *testing.T) {
 	server := createTestServerForMiddleware(t)
 	server.SetTokens([]tokenstore.ScopedToken{{Value: "rw-secret", Scope: tokenstore.ScopeReadWrite}})
-	server.rateLimiter = ratelimit.NewRateLimiter(100, 200)
+	server.rateLimiter = ratelimit.New(100, 200)
 	server.csrf = csrf.NewManager()
 	t.Cleanup(server.csrf.Stop)
 

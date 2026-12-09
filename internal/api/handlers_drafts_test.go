@@ -297,7 +297,7 @@ func TestDraftCreateTakesContentOnly(t *testing.T) {
 func TestDraftRoutesEnforceAuthScopeCSRFAndWriteRatePolicy(t *testing.T) {
 	server, _, rwToken := newTestServerWithAuth(t)
 	attachDraftLibrary(t, server)
-	server.writeLimiter = ratelimit.NewRateLimiter(WriteRateLimit, WriteBurst)
+	server.writeLimiter = ratelimit.New(WriteRateLimit, WriteBurst)
 	mux := server.apiHandler()
 	body := fmt.Sprintf(`{"name":"secure","content":%s}`, strconvJSON(baseConfigYAML))
 

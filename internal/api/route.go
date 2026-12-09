@@ -41,8 +41,8 @@ const scopeAdmin = "admin"
 // limiters and the CSRF manager when called, so build it after they are set.
 func (s *Server) newRegistrar() *route.Registrar {
 	limiter := func(
-		wrap func(*ratelimit.RateLimiter, *slog.Logger, ratelimit.ClientIPFunc, ratelimit.ErrorFunc, http.HandlerFunc) http.HandlerFunc,
-		rl *ratelimit.RateLimiter,
+		wrap func(*ratelimit.Limiter, *slog.Logger, ratelimit.ClientIPFunc, ratelimit.ErrorFunc, http.HandlerFunc) http.HandlerFunc,
+		rl *ratelimit.Limiter,
 	) route.Middleware {
 		return func(next http.Handler) http.Handler {
 			return wrap(rl, s.logger, s.clientIP, errorFunc, next.ServeHTTP)

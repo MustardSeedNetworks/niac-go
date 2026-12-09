@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"net"
-	"net/netip"
 	"os"
 	"os/signal"
 	"strconv"
@@ -13,6 +12,8 @@ import (
 	"time"
 
 	"github.com/spf13/cobra"
+
+	frl "github.com/MustardSeedNetworks/foundation/pkg/ratelimit"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/api"
 	"github.com/MustardSeedNetworks/niac-go/internal/attachpolicy"
@@ -210,15 +211,15 @@ func resolveDaemonTokenFile(o *daemonOptions) string {
 // that is silently ignored: an operator who believes their proxy is trusted
 // and is wrong gets one shared bucket for every client, which is the
 // awkwardness this exists to remove.
-func resolveDaemonTrustedProxies() ([]netip.Prefix, error) {
+func resolveDaemonTrustedProxies() (frl.TrustedProxies, error) {
 	trustedProxies, err := api.ParseTrustedProxies(os.Getenv(api.TrustedProxiesEnv))
 	if err != nil {
-		return nil, fmt.Errorf("%s: %w", api.TrustedProxiesEnv, err)
+		return frl.TrustedProxies{}, fmt.Errorf("%s: %w", api.TrustedProxiesEnv, err)
 	}
-	if len(trustedProxies) > 0 {
+	if list := os.Getenv(api.TrustedProxiesEnv); list != "" {
 		logging.Infof(
-			"Trusted proxies configured — forwarding headers from these peers key rate limits: %v",
-			trustedProxies,
+			"Trusted proxies configured — forwarding headers from loopback and %s key rate limits",
+			list,
 		)
 	}
 

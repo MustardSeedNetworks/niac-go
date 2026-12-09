@@ -26,7 +26,6 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
-	"net/netip"
 	"sync"
 	"time"
 
@@ -38,6 +37,7 @@ import (
 
 	"github.com/MustardSeedNetworks/foundation/pkg/csrf"
 	"github.com/MustardSeedNetworks/foundation/pkg/httpserver"
+	frl "github.com/MustardSeedNetworks/foundation/pkg/ratelimit"
 	"github.com/MustardSeedNetworks/foundation/pkg/supervise"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/api/account"
@@ -164,8 +164,7 @@ const (
 	httpReadHeaderTimeout = 5  // seconds
 
 	// Background task interval constants.
-	rateLimiterCleanupMins = 5 // minutes between rate limiter cleanup
-	alertTickerSecs        = 5 // seconds between alert checks
+	alertTickerSecs = 5 // seconds between alert checks
 	// alertCooldown is the quiet period after a threshold alert. The packet
 	// total is cumulative, so once it crosses the threshold it stays across
 	// it: without a cooldown a crossing re-notified on every tick, for the
@@ -314,7 +313,7 @@ type ServerConfig struct {
 	InstallPack PackInstallFunc
 	// TrustedProxies are the CIDRs whose forwarding headers Server.clientIP
 	// may believe (#2174). Empty leaves loopback as the only trusted hop.
-	TrustedProxies []netip.Prefix
+	TrustedProxies frl.TrustedProxies
 	// DataDir is NIAC's data directory (daemon.DefaultDataDir). The human
 	// login keeps its credential store, setup code and recovery token in
 	// private directories under it. Start refuses to run without it.
@@ -461,17 +460,17 @@ type Server struct {
 	daemon             DaemonController
 	captureController  CaptureController
 	startTime          time.Time
-	rateLimiter        *ratelimit.RateLimiter
+	rateLimiter        *ratelimit.Limiter
 	// csrf manages per-session CSRF tokens (#1257). Pre-port niac
 	// shared one global token across all clients; the manager keys
 	// tokens by sha256(bearer) so each session has its own.
 	csrf          *csrf.Manager
 	sseHub        *sse.Hub
-	uploadLimiter *ratelimit.RateLimiter
-	writeLimiter  *ratelimit.RateLimiter
-	walkLimiter   *ratelimit.RateLimiter
-	fileLimiter   *ratelimit.RateLimiter
-	authLimiter   *ratelimit.RateLimiter
+	uploadLimiter *ratelimit.Limiter
+	writeLimiter  *ratelimit.Limiter
+	walkLimiter   *ratelimit.Limiter
+	fileLimiter   *ratelimit.Limiter
+	authLimiter   *ratelimit.Limiter
 	// workers supervises the long-lived background loops (startWorkers).
 	workers        *supervise.Group
 	library        *library.Library
@@ -524,14 +523,14 @@ func NewServer(cfg ServerConfig) *Server {
 		maxDevices:    capacity.MaxDevices(),
 		logger:        slog.Default(),
 		startTime:     time.Now(),
-		rateLimiter:   ratelimit.NewRateLimiter(DefaultRateLimit, DefaultBurst),
+		rateLimiter:   ratelimit.New(DefaultRateLimit, DefaultBurst),
 		csrf:          csrf.NewManager(),
 		sseHub:        sse.NewHub(sse.Config{}),
-		uploadLimiter: ratelimit.NewRateLimiter(UploadRateLimit, UploadBurst),
-		writeLimiter:  ratelimit.NewRateLimiter(WriteRateLimit, WriteBurst),
-		walkLimiter:   ratelimit.NewRateLimiter(WalkRateLimit, WalkBurst),
-		fileLimiter:   ratelimit.NewRateLimiter(FileRateLimit, FileBurst),
-		authLimiter:   ratelimit.NewRateLimiter(AuthRateLimit, AuthBurst),
+		uploadLimiter: ratelimit.New(UploadRateLimit, UploadBurst),
+		writeLimiter:  ratelimit.New(WriteRateLimit, WriteBurst),
+		walkLimiter:   ratelimit.New(WalkRateLimit, WalkBurst),
+		fileLimiter:   ratelimit.New(FileRateLimit, FileBurst),
+		authLimiter:   ratelimit.New(AuthRateLimit, AuthBurst),
 		library:       lib,
 		pcapCache:     capture.NewCache(),
 		simulations:   make(map[string]simulationAPIState),
