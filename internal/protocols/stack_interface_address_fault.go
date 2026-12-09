@@ -78,7 +78,7 @@ func (s *Stack) appendConflictResponders(devices []*config.Device, target net.IP
 	}
 	address = address.Unmap()
 	for device, store := range s.deviceStates {
-		if s.discoveryVLAN(device) != vlan || slices.Contains(devices, device) {
+		if s.discoveryVLAN(device) != segmentTag(vlan) || slices.Contains(devices, device) {
 			continue
 		}
 		for _, fault := range store.Snapshot().AddressFaults {

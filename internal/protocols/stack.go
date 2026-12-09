@@ -520,12 +520,17 @@ func (s *Stack) devicesFor(vlan int) *DeviceTable {
 		return s.devices
 	}
 
-	key := vlan
-	if key < 0 {
-		key = config.UntaggedTag
-	}
+	return s.segmentTables[segmentTag(vlan)]
+}
 
-	return s.segmentTables[key]
+// segmentTag is the segment a frame on vlan belongs to: an untagged frame
+// decodes as a negative VLAN and belongs to the untagged segment, which a
+// device carries as config.UntaggedTag.
+func segmentTag(vlan int) int {
+	if vlan < 0 {
+		return config.UntaggedTag
+	}
+	return vlan
 }
 
 // AllDevices returns every device the stack knows about across all VLAN
