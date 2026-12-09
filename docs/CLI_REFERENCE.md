@@ -1021,29 +1021,19 @@ niac list captures
 List available network interfaces.
 
 ```text
-niac list interfaces [flags]
+niac list interfaces
 ```
 
 ```text
-List network interfaces available to NIAC. By default this shows
-usable interfaces only (ethernet, Wi-Fi, and loopback). Use --all to include
-every interface returned by libpcap.
-```
-
-Flags:
-
-```text
-      --all[=true|false]   Show all interfaces instead of only usable ones
+List every network interface libpcap sees on this host. Any of them can
+carry a simulation: one no attachment policy approves yet is approved by an
+administrator when a scenario first starts on it.
 ```
 
 Examples:
 
 ```bash
-# List usable interfaces
 niac list interfaces
-
-# Include every libpcap-visible interface
-niac list interfaces --all
 ```
 
 ### `niac list scenarios`

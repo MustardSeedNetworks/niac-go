@@ -30,8 +30,9 @@ type attachmentApprover interface {
 type approvalPrompt func(question string) (yes, ok bool)
 
 // approveInterfaceForStart makes sure the daemon approves the start's
-// interface. An interface with any approval already is left to the daemon's
-// own checks. Otherwise an administrator approves it here, with
+// binding. One an approval already covers (or, with no mode named, any
+// approval of the interface, from which the daemon picks) is left to the
+// daemon's own checks. Otherwise an administrator approves it here, with
 // --approve-interface or by answering the prompt, in the start's own mode
 // (direct when none is named). Without either the start is refused before it
 // is sent, with the way to approve it.
@@ -42,7 +43,7 @@ func approveInterfaceForStart(
 	if err != nil {
 		return err
 	}
-	if slices.ContainsFunc(policies, func(p cliclient.AttachmentPolicy) bool { return p.Interface == options.iface }) {
+	if slices.ContainsFunc(policies, func(p cliclient.AttachmentPolicy) bool { return covers(p, options) }) {
 		return nil
 	}
 	policy := requestedPolicy(options)
@@ -75,6 +76,24 @@ func approveInterfaceForStart(
 	_, _ = fmt.Fprintf(os.Stderr, "Approved %s.\n", entry)
 	options.mode = policy.Mode
 	return nil
+}
+
+// covers reports whether policy already approves what the start asks for.
+func covers(policy cliclient.AttachmentPolicy, options *simulationCLIOptions) bool {
+	if policy.Interface != options.iface {
+		return false
+	}
+	switch {
+	case options.mode == "":
+		return true
+	case policy.Mode != options.mode:
+		return false
+	case fabric.AttachmentMode(policy.Mode) == fabric.ModeAccess:
+		return policy.AccessVLAN == options.accessVLAN
+	case fabric.AttachmentMode(policy.Mode) == fabric.ModeTrunk:
+		return slices.Contains(policy.AllowedVLANs, options.accessVLAN)
+	}
+	return true
 }
 
 // requestedPolicy is the approval a start's flags ask for: their mode and VLAN,

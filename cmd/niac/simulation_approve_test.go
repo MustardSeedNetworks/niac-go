@@ -62,6 +62,25 @@ func TestApproveInterfaceForStart(t *testing.T) {
 			wantApproved: []cliclient.AttachmentPolicy{{Interface: "en10", Mode: "access", AccessVLAN: 200}},
 		},
 		{
+			name: "a binding the interface's approval does not cover is approved",
+			options: simulationCLIOptions{
+				iface: "en10", approveInterface: true, mode: "trunk", accessVLAN: 201,
+			},
+			existing: []cliclient.AttachmentPolicy{{Interface: "en10", Mode: "access", AccessVLAN: 200}},
+			ask:      noTerminal,
+			wantApproved: []cliclient.AttachmentPolicy{
+				{Interface: "en10", Mode: "trunk", AllowedVLANs: []uint16{201}},
+			},
+		},
+		{
+			name:    "a covered trunk VLAN is left alone",
+			options: simulationCLIOptions{iface: "en10", mode: "trunk", accessVLAN: 201},
+			existing: []cliclient.AttachmentPolicy{
+				{Interface: "en10", Mode: "trunk", AllowedVLANs: []uint16{200, 201}},
+			},
+			ask: noTerminal,
+		},
+		{
 			name: "yes at the prompt approves", options: simulationCLIOptions{iface: "en10"},
 			ask: answer(true), wantApproved: []cliclient.AttachmentPolicy{{Interface: "en10", Mode: "direct"}},
 		},
