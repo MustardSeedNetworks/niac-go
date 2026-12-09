@@ -26,6 +26,7 @@ var (
 	// Control flags - protected by colorsMu.
 	colorsEnabled           = true
 	output        io.Writer = os.Stdout
+	errOutput     io.Writer = os.Stderr
 	colorsMu      sync.Mutex
 )
 
@@ -54,6 +55,20 @@ func SetOutput(w io.Writer) {
 		output = os.Stdout
 	} else {
 		output = w
+	}
+}
+
+// SetErrorOutput sets the writer for errors and warnings, which stay apart
+// from [SetOutput]'s so a script piping niac's output still sees failures on
+// stderr. Passing nil resets it to [os.Stderr].
+func SetErrorOutput(w io.Writer) {
+	colorsMu.Lock()
+	defer colorsMu.Unlock()
+
+	if w == nil {
+		errOutput = os.Stderr
+	} else {
+		errOutput = w
 	}
 }
 
@@ -114,55 +129,61 @@ func writeLine(line string) {
 // the prefix and colour go on, so a secret in a device config, an error or a
 // recovered panic never reaches the console or the daemon's log file.
 // colorAll colours the whole line; otherwise only the prefix is coloured.
-func emit(c *color.Color, colorAll bool, prefix string, scrub func(string) string, format string, args []any) {
+// toErr sends the line to the error writer instead of the output writer.
+func emit(c *color.Color, colorAll, toErr bool, prefix string, scrub func(string) string, format string, args []any) {
 	colorsMu.Lock()
 	defer colorsMu.Unlock()
 
+	w := output
+	if toErr {
+		w = errOutput
+	}
 	text := scrub(fmt.Sprintf(format, stripControlChars(args)...))
 	switch {
 	case !colorsEnabled:
-		_, _ = fmt.Fprintln(output, prefix+text)
+		_, _ = fmt.Fprintln(w, prefix+text)
 	case colorAll:
-		_, _ = fmt.Fprintln(output, c.Sprint(prefix+text))
+		_, _ = fmt.Fprintln(w, c.Sprint(prefix+text))
 	default:
-		_, _ = fmt.Fprintln(output, c.Sprint(prefix)+text)
+		_, _ = fmt.Fprintln(w, c.Sprint(prefix)+text)
 	}
 }
 
-// Errorf prints an error message in red. Error text can name a credential in
+// Errorf prints an error message in red on the error writer. Error text can name a credential in
 // prose ("community public refused"), so it is scrubbed as a cause.
 func Errorf(format string, args ...any) {
-	emit(errorColor, true, "ERROR: ", redact.Cause, format, args)
+	emit(errorColor, true, true, "ERROR: ", redact.Cause, format, args)
 }
 
-// Warningf prints a warning message in yellow, scrubbed like [Errorf].
+// Warningf prints a warning message in yellow on the error writer, scrubbed
+// like [Errorf].
 func Warningf(format string, args ...any) {
-	emit(warningColor, true, "WARN: ", redact.Cause, format, args)
+	emit(warningColor, true, true, "WARN: ", redact.Cause, format, args)
 }
 
 // Successf prints a success message in green.
 func Successf(format string, args ...any) {
-	emit(successColor, true, "✓ ", redact.String, format, args)
+	emit(successColor, true, false, "✓ ", redact.String, format, args)
 }
 
 // Infof prints an info message in blue.
 func Infof(format string, args ...any) {
-	emit(infoColor, true, "", redact.String, format, args)
+	emit(infoColor, true, false, "", redact.String, format, args)
 }
 
 // Debugf prints a debug message in faint white.
 func Debugf(format string, args ...any) {
-	emit(debugColor, true, "", redact.String, format, args)
+	emit(debugColor, true, false, "", redact.String, format, args)
 }
 
 // Protocolf prints a protocol-specific message with the protocol name in cyan.
 func Protocolf(protocol string, format string, args ...any) {
-	emit(protocolColor, false, "["+protocol+"] ", redact.String, format, args)
+	emit(protocolColor, false, false, "["+protocol+"] ", redact.String, format, args)
 }
 
 // Devicef prints a device-specific message with the device name in magenta.
 func Devicef(device string, format string, args ...any) {
-	emit(deviceColor, false, "["+device+"] ", redact.String, format, args)
+	emit(deviceColor, false, false, "["+device+"] ", redact.String, format, args)
 }
 
 // ProtocolDebugf prints a debug message for a specific protocol.

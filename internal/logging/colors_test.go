@@ -50,12 +50,21 @@ func TestInitColors_NO_COLOR_Empty(t *testing.T) {
 	}
 }
 
-// captureOutput captures stdout for testing print functions.
+// captureOutput captures the output writer for testing print functions.
 func captureOutput(f func()) string {
 	var buf bytes.Buffer
 	logging.SetOutput(&buf)
 	f()
 	logging.SetOutput(nil)
+	return buf.String()
+}
+
+// captureErrors captures the error writer, where Errorf and Warningf go.
+func captureErrors(f func()) string {
+	var buf bytes.Buffer
+	logging.SetErrorOutput(&buf)
+	f()
+	logging.SetErrorOutput(nil)
 	return buf.String()
 }
 
@@ -73,7 +82,7 @@ func TestError_WithColors(t *testing.T) {
 func TestError_WithoutColors(t *testing.T) {
 	logging.InitColors(false)
 
-	output := captureOutput(func() {
+	output := captureErrors(func() {
 		logging.Errorf("test error %s", "message")
 	})
 
@@ -90,7 +99,7 @@ func TestError_WithoutColors(t *testing.T) {
 func TestWarning(t *testing.T) {
 	logging.InitColors(false) // Disable colors for predictable output
 
-	output := captureOutput(func() {
+	output := captureErrors(func() {
 		logging.Warningf("test warning %d", 42)
 	})
 
@@ -336,7 +345,7 @@ func TestColorStrings_WithColors(t *testing.T) {
 func TestMultipleFormatArgs(t *testing.T) {
 	logging.InitColors(false)
 
-	output := captureOutput(func() {
+	output := captureErrors(func() {
 		logging.Errorf("error: %s %d %v", "code", 500, true)
 	})
 
@@ -431,7 +440,8 @@ func TestConsoleOutputIsRedacted(t *testing.T) {
 		t.Run(fmt.Sprintf("colors=%v", colors), func(t *testing.T) {
 			var buf bytes.Buffer
 			logging.SetOutput(&buf)
-			t.Cleanup(func() { logging.SetOutput(nil); logging.InitColors(false) })
+			logging.SetErrorOutput(&buf)
+			t.Cleanup(func() { logging.SetOutput(nil); logging.SetErrorOutput(nil); logging.InitColors(false) })
 			t.Setenv("NO_COLOR", "")
 			logging.InitColors(colors)
 
@@ -454,5 +464,33 @@ func TestConsoleOutputIsRedacted(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// TestErrorsGoToTheErrorWriter: errors and warnings stay on stderr's writer,
+// apart from ordinary output, so a script piping niac's stdout still sees
+// failures; they are redacted on the way.
+func TestErrorsGoToTheErrorWriter(t *testing.T) {
+	const removed = "removed-value"
+	var out, errs bytes.Buffer
+	logging.SetOutput(&out)
+	logging.SetErrorOutput(&errs)
+	t.Cleanup(func() { logging.SetOutput(nil); logging.SetErrorOutput(nil) })
+	logging.InitColors(false)
+
+	logging.Errorf("agent refused password=%s", removed)
+	logging.Warningf("community %s rejected", removed)
+	logging.Infof("listening")
+
+	if !strings.Contains(errs.String(), "ERROR: agent refused password=[REDACTED]") ||
+		!strings.Contains(errs.String(), "WARN: community [REDACTED] rejected") {
+		t.Errorf("error writer = %q, want both lines, redacted", errs.String())
+	}
+	if strings.Contains(errs.String(), removed) || strings.Contains(out.String(), removed) {
+		t.Errorf("a secret leaked: out=%q errs=%q", out.String(), errs.String())
+	}
+	plain := out.String()
+	if strings.Contains(plain, "ERROR") || strings.Contains(plain, "WARN") || !strings.Contains(plain, "listening") {
+		t.Errorf("output writer = %q, want only the info line", out.String())
 	}
 }

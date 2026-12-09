@@ -137,7 +137,8 @@ func (b *syncBuffer) String() string {
 func TestPanickingObserverIsLoggedOnceAndRemoved(t *testing.T) {
 	var logs syncBuffer
 	logging.SetOutput(&logs)
-	t.Cleanup(func() { logging.SetOutput(nil) })
+	logging.SetErrorOutput(&logs)
+	t.Cleanup(func() { logging.SetOutput(nil); logging.SetErrorOutput(nil) })
 
 	stack := newStack(&countingTransport{}, &config.Config{}, logging.NewDebugConfig(0))
 	before, after := &countingObserver{}, &countingObserver{}
