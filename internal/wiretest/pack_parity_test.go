@@ -29,6 +29,11 @@ import (
 // frames on the wire whichever kernel the daemon runs on.
 const transcriptDirEnv = "NIAC_WIRETEST_TRANSCRIPTS"
 
+// parityWindow covers one full CDP interval (60 s) after the tester's capture
+// opens: the session's first advertisement goes out at start, before the
+// tester is listening, so the next is the first it can hear.
+const parityWindow = 75 * time.Second
+
 // The system-group objects a discovery tool reads first. sysUpTime is left
 // out: it differs on every poll, on every platform.
 const (
@@ -159,7 +164,7 @@ func (p *parityProbe) collect(targets []*config.Device, switchName string) []str
 	var lines []string
 	lldp, cdp := "", ""
 	want := len(targets) * len(parityObjects())
-	deadline := time.After(60 * time.Second)
+	deadline := time.After(parityWindow)
 	retry := time.NewTicker(time.Second)
 	defer retry.Stop()
 	p.poll(targets)
@@ -176,7 +181,14 @@ func (p *parityProbe) collect(targets []*config.Device, switchName string) []str
 		case <-retry.C:
 			p.poll(targets)
 		case <-deadline:
-			p.t.Fatalf("after 60s: %d of %d SNMP answers, LLDP %q, CDP %q", len(p.answers), want, lldp, cdp)
+			p.t.Fatalf(
+				"after %s: %d of %d SNMP answers, LLDP %q, CDP %q",
+				parityWindow,
+				len(p.answers),
+				want,
+				lldp,
+				cdp,
+			)
 		}
 	}
 	lines = append(lines, lldp, cdp)

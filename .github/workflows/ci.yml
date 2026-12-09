@@ -678,7 +678,7 @@ jobs:
   # The macOS leg runs on pull_request too: this is the only place the darwin
   # wire path is exercised.
   wire-packs:
-    name: Shipped packs on the wire (${{ matrix.os }})
+    name: Wire suite (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     needs: changes
@@ -704,10 +704,18 @@ jobs:
           retry-delay-seconds: ${{ startsWith(github.head_ref, 'release-please') && '90' || '10' }}
           packages: libpcap-dev
 
-      - name: Build the wire test binary
-        run: go test -c -tags integration -o "$GITHUB_WORKSPACE/wiretest.test" ./internal/wiretest/
+      # The acceptance tests drive the niac binary itself, found beside the
+      # module root as `make build` leaves it; the UI is not embedded, which
+      # nothing in the suite reads.
+      - name: Build the wire test binary and niac
+        run: |
+          go test -c -tags integration -o "$GITHUB_WORKSPACE/wiretest.test" ./internal/wiretest/
+          go build -o "$GITHUB_WORKSPACE/niac" ./cmd/niac
 
-      - name: Serve every shipped pack and probe it
+      # Run from the package directory: the suite reads testdata/ relative to
+      # it, as `go test` would.
+      - name: Run the wire suite
+        working-directory: internal/wiretest
         env:
           TRANSCRIPTS: ${{ runner.temp }}/transcripts
         run: |
