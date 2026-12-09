@@ -48,10 +48,16 @@ export function RuntimeRollup({ simStatus, loading }: RuntimeRollupProps) {
       : simStatus.degraded
         ? (simStatus.degradedReason ?? t('runtime.rollup.degraded'))
         : simStatus.running
-          ? t('runtime.rollup.running', {
-              count: simStatus.deviceCount,
-              iface: simStatus.interface ?? t('runtime.rollup.ifaceLabel'),
-            })
+          ? simStatus.configName
+            ? t('runtime.rollup.runningNamed', {
+                count: simStatus.deviceCount,
+                iface: simStatus.interface ?? t('runtime.rollup.ifaceLabel'),
+                scenario: simStatus.configName,
+              })
+            : t('runtime.rollup.running', {
+                count: simStatus.deviceCount,
+                iface: simStatus.interface ?? t('runtime.rollup.ifaceLabel'),
+              })
           : t('runtime.rollup.idle');
 
   const body = loading
@@ -61,7 +67,7 @@ export function RuntimeRollup({ simStatus, loading }: RuntimeRollupProps) {
       : simStatus.degraded
         ? t('runtime.rollup.degradedBody')
         : simStatus.running
-          ? undefined
+          ? t('runtime.rollup.runningBody', { iface: simStatus.interface ?? '' })
           : t('runtime.rollup.idleBody');
 
   return (

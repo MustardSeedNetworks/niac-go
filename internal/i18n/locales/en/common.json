@@ -213,10 +213,8 @@
     "groupedByTerm": "grouped by {{term}}"
   },
   "labels": {
-    "config": "Config",
     "conversations": "Conversations",
     "devices": "Devices",
-    "interface": "Interface",
     "interfaces": "Interfaces",
     "none": "None",
     "path": "Path",
@@ -249,7 +247,7 @@
   "rollup": {
     "crit": "Critical",
     "idle": "Idle",
-    "ok": "All clear",
+    "ok": "Running",
     "unknown": "No data",
     "warn": "Degraded"
   },

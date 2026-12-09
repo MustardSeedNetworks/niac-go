@@ -166,7 +166,7 @@ func TestInitialSnapshotFailurePreservesManifest(t *testing.T) {
 		SessionID: "second", Interface: "recovery1", AttachmentMode: fabric.ModeDirect,
 		ConfigData: runtimeStateConfig,
 	}
-	if err = d.startGeneration(second, generation, false); err == nil {
+	if err = d.startGeneration(second, generation, "", false); err == nil {
 		t.Fatal("start committed without an initial snapshot")
 	}
 	after, err := os.ReadFile(path)

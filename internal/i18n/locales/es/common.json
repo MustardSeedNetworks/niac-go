@@ -1,7 +1,7 @@
 {
   "rollup": {
     "idle": "Inactivo",
-    "ok": "Sin problemas",
+    "ok": "En ejecución",
     "warn": "Degradado",
     "crit": "Crítico",
     "unknown": "Sin datos"
@@ -100,9 +100,7 @@
   "labels": {
     "type": "Tipo",
     "status": "Estado",
-    "interface": "Interfaz",
     "interfaces": "Interfaces",
-    "config": "Configuración",
     "updatedAt": "Actualizado",
     "size": "Tamaño",
     "path": "Ruta",

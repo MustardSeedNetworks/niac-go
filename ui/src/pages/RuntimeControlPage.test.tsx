@@ -103,7 +103,7 @@ describe('RuntimeControlPage — stop-simulation confirmation', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /stop simulation/i }));
 
-    expect(await screen.findByText(/interrupt the current run/i)).toBeInTheDocument();
+    expect(await screen.findByText(/start again at any time/i)).toBeInTheDocument();
     expect(stopSimulation).not.toHaveBeenCalled();
   });
 
@@ -112,12 +112,12 @@ describe('RuntimeControlPage — stop-simulation confirmation', () => {
     await waitFor(() => expect(screen.getByText(/stop simulation/i)).toBeInTheDocument());
 
     fireEvent.click(screen.getByRole('button', { name: /stop simulation/i }));
-    await screen.findByText(/interrupt the current run/i);
+    await screen.findByText(/start again at any time/i);
 
     fireEvent.click(screen.getByRole('button', { name: /^cancel$/i }));
 
     await waitFor(() =>
-      expect(screen.queryByText(/interrupt the current run/i)).not.toBeInTheDocument(),
+      expect(screen.queryByText(/start again at any time/i)).not.toBeInTheDocument(),
     );
     expect(stopSimulation).not.toHaveBeenCalled();
   });
@@ -127,7 +127,7 @@ describe('RuntimeControlPage — stop-simulation confirmation', () => {
     await waitFor(() => expect(screen.getByText(/stop simulation/i)).toBeInTheDocument());
 
     fireEvent.click(screen.getByRole('button', { name: /stop simulation/i }));
-    await screen.findByText(/interrupt the current run/i);
+    await screen.findByText(/start again at any time/i);
 
     act(() => fireEvent.click(screen.getByRole('button', { name: /^stop$/i })));
 
@@ -147,7 +147,7 @@ describe('RuntimeControlPage — stop-simulation confirmation', () => {
     );
     renderPage();
     fireEvent.click(await screen.findByRole('button', { name: /stop simulation/i }));
-    await screen.findByText(/interrupt the current run/i);
+    await screen.findByText(/start again at any time/i);
     act(() => fireEvent.click(screen.getByRole('button', { name: /^stop$/i })));
 
     const shown = await screen.findByTestId('runtime-stop-error');
@@ -157,7 +157,7 @@ describe('RuntimeControlPage — stop-simulation confirmation', () => {
 
     stopSimulation.mockResolvedValue(undefined);
     fireEvent.click(within(shown).getByTestId('action-error-retry'));
-    await screen.findByText(/interrupt the current run/i);
+    await screen.findByText(/start again at any time/i);
     act(() => fireEvent.click(screen.getByRole('button', { name: /^stop$/i })));
 
     await waitFor(() => expect(screen.queryByTestId('runtime-stop-error')).not.toBeInTheDocument());
@@ -175,7 +175,7 @@ describe('RuntimeControlPage — stop-simulation confirmation', () => {
     });
     renderPage();
     fireEvent.click(await screen.findByTestId('session-stop-hospital'));
-    await screen.findByText(/interrupt the current run/i);
+    await screen.findByText(/start again at any time/i);
     act(() => fireEvent.click(screen.getByRole('button', { name: /^stop$/i })));
 
     await waitFor(() => expect(stopSimulation).toHaveBeenCalledWith('hospital'));
@@ -227,7 +227,7 @@ describe('RuntimeControlPage — stop-simulation confirmation', () => {
     // The card's Stop, not one of the table's per-row buttons.
     const cardStop = screen.getByTestId('runtime-stop');
     fireEvent.click(cardStop);
-    await screen.findByText(/interrupt the current run/i);
+    await screen.findByText(/start again at any time/i);
     act(() => fireEvent.click(screen.getByRole('button', { name: /^stop$/i })));
 
     await waitFor(() => expect(stopSimulation).toHaveBeenCalledWith('hospital'));

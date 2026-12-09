@@ -13,9 +13,15 @@ vi.mock('../../api/client', () => ({
   fetchConfig: () => fetchConfig(),
 }));
 
+// The card's "what's happening now" block reads the shared stats and
+// interface polls; with nothing polled it shows dashes.
+vi.mock('../../contexts/AppContext', () => ({
+  useAppState: () => ({ data: null, loading: false, error: null, refetch: vi.fn() }),
+}));
+
 const simStatus = {
   interface: 'eth0',
-  configName: 'demo.yaml',
+  configName: 'hospital',
   deviceCount: 3,
   uptimeSeconds: 120,
 };
@@ -116,6 +122,16 @@ describe('RunningSimulationCard', () => {
         />
       </MemoryRouter>,
     );
+
+    // Stop comes before the detail, and the detail starts folded: a scenario
+    // with hundreds of routes must not push Stop off the screen.
+    const stop = screen.getByTestId('runtime-stop');
+    const details = screen.getByTestId('running-fabric-details');
+    expect(stop.compareDocumentPosition(details) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(details).not.toHaveAttribute('open');
+    expect(
+      within(details).getByText('Networks and routes (1 networks, 1 routes)'),
+    ).toBeInTheDocument();
 
     expect(screen.getByText(/Attachment: tester/)).toBeInTheDocument();
     expect(screen.getByText(/Physical VLAN:.*200/)).toBeInTheDocument();

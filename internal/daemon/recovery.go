@@ -43,6 +43,9 @@ type activeSimulationState struct {
 type activeSimulationEntry struct {
 	Request    api.SimulationRequest `json:"request"`
 	Generation string                `json:"generation"`
+	// ConfigName is the name the session was started under, which the staged
+	// file in Request.ConfigPath no longer carries for an example.
+	ConfigName string `json:"configName,omitempty"`
 }
 
 // DefaultDataDir returns the directory NIAC keeps its state under: the
@@ -67,9 +70,17 @@ func (d *Daemon) persistActiveSimulation(sim *Simulation) error {
 		return err
 	}
 	for id, simulation := range d.sessions.sessions {
-		requests[id] = activeSimulationEntry{Request: simulation.Request, Generation: simulation.runtimeGeneration}
+		requests[id] = activeSimulationEntry{
+			Request:    simulation.Request,
+			Generation: simulation.runtimeGeneration,
+			ConfigName: simulation.ConfigName,
+		}
 	}
-	requests[sim.SessionID] = activeSimulationEntry{Request: sim.Request, Generation: sim.runtimeGeneration}
+	requests[sim.SessionID] = activeSimulationEntry{
+		Request:    sim.Request,
+		Generation: sim.runtimeGeneration,
+		ConfigName: sim.ConfigName,
+	}
 	return d.persistSimulationRequests(requests)
 }
 
@@ -82,7 +93,11 @@ func (d *Daemon) persistSessionsExcluding(sessionID string) error {
 		return err
 	}
 	for id, simulation := range d.sessions.sessions {
-		requests[id] = activeSimulationEntry{Request: simulation.Request, Generation: simulation.runtimeGeneration}
+		requests[id] = activeSimulationEntry{
+			Request:    simulation.Request,
+			Generation: simulation.runtimeGeneration,
+			ConfigName: simulation.ConfigName,
+		}
 	}
 	delete(requests, sessionID)
 	if len(requests) == 0 {
@@ -172,7 +187,12 @@ func (d *Daemon) recoverActiveSimulation() {
 	}
 	var failed []api.FailedRecoverySession
 	for _, session := range state.Sessions {
-		if startErr := d.startGeneration(session.Request, session.Generation, true); startErr != nil {
+		if startErr := d.startGeneration(
+			session.Request,
+			session.Generation,
+			session.ConfigName,
+			true,
+		); startErr != nil {
 			failed = append(failed, api.FailedRecoverySession{
 				SessionID: session.Request.SessionID,
 				Interface: session.Request.Interface,
