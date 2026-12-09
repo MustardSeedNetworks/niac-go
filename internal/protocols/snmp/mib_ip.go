@@ -110,7 +110,9 @@ func (a *Agent) registerConfiguredRoutes(device *config.Device) {
 			continue
 		}
 		destination := network.IP.String()
-		a.registerRoute(destination, network.Mask, iface.Name, "0.0.0.0", IPRouteTypeDirect, IPRouteProtoLocal)
+		a.registerRoute(
+			a.mib.Set, destination, network.Mask, iface.Name, unspecifiedIPv4, IPRouteTypeDirect, IPRouteProtoLocal,
+		)
 	}
 	for _, route := range device.Routes {
 		// The MIB-II table is IPv4; an IPv6 static route has no row in it.
@@ -119,6 +121,7 @@ func (a *Agent) registerConfiguredRoutes(device *config.Device) {
 			continue
 		}
 		a.registerRoute(
+			a.mib.Set,
 			network.IP.String(),
 			network.Mask,
 			route.Via,
@@ -129,7 +132,13 @@ func (a *Agent) registerConfiguredRoutes(device *config.Device) {
 	}
 }
 
+// mibSetter writes one MIB row. Route registration takes one so the
+// device-state projection can record every row it owns, and can name the rows
+// of a route without writing them.
+type mibSetter func(oid string, value *OIDValue)
+
 func (a *Agent) registerRoute(
+	set mibSetter,
 	destination string,
 	mask net.IPMask,
 	interfaceName string,
@@ -141,21 +150,21 @@ func (a *Agent) registerRoute(
 	if !ok {
 		return
 	}
-	a.mib.Set(ipRouteDest+"."+destination, &OIDValue{Type: gosnmp.IPAddress, Value: destination})
-	a.mib.Set(ipRouteIfIndex+"."+destination, &OIDValue{Type: gosnmp.Integer, Value: ifIndex})
-	a.mib.Set(ipRouteMetric1+"."+destination, &OIDValue{Type: gosnmp.Integer, Value: 1})
+	set(ipRouteDest+"."+destination, &OIDValue{Type: gosnmp.IPAddress, Value: destination})
+	set(ipRouteIfIndex+"."+destination, &OIDValue{Type: gosnmp.Integer, Value: ifIndex})
+	set(ipRouteMetric1+"."+destination, &OIDValue{Type: gosnmp.Integer, Value: 1})
 	for _, oid := range []string{ipRouteMetric2, ipRouteMetric3, ipRouteMetric4, ipRouteMetric5} {
-		a.mib.Set(oid+"."+destination, &OIDValue{Type: gosnmp.Integer, Value: unusedRouteMetric})
+		set(oid+"."+destination, &OIDValue{Type: gosnmp.Integer, Value: unusedRouteMetric})
 	}
-	a.mib.Set(ipRouteNextHop+"."+destination, &OIDValue{Type: gosnmp.IPAddress, Value: nextHop})
-	a.mib.Set(ipRouteType+"."+destination, &OIDValue{Type: gosnmp.Integer, Value: routeType})
-	a.mib.Set(ipRouteMask+"."+destination, &OIDValue{Type: gosnmp.IPAddress, Value: net.IP(mask).String()})
-	a.mib.Set(ipRouteProto+"."+destination, &OIDValue{Type: gosnmp.Integer, Value: proto})
-	a.mib.Set(ipRouteAge+"."+destination, &OIDValue{Type: gosnmp.Integer, Value: 0})
-	a.mib.Set(ipRouteInfo+"."+destination, &OIDValue{Type: gosnmp.ObjectIdentifier, Value: "0.0"})
+	set(ipRouteNextHop+"."+destination, &OIDValue{Type: gosnmp.IPAddress, Value: nextHop})
+	set(ipRouteType+"."+destination, &OIDValue{Type: gosnmp.Integer, Value: routeType})
+	set(ipRouteMask+"."+destination, &OIDValue{Type: gosnmp.IPAddress, Value: net.IP(mask).String()})
+	set(ipRouteProto+"."+destination, &OIDValue{Type: gosnmp.Integer, Value: proto})
+	set(ipRouteAge+"."+destination, &OIDValue{Type: gosnmp.Integer, Value: 0})
+	set(ipRouteInfo+"."+destination, &OIDValue{Type: gosnmp.ObjectIdentifier, Value: "0.0"})
 
-	a.registerInetCidrRoute(net.ParseIP(destination), mask, ifIndex, nextHop, routeType, proto)
-	a.registerIPCidrRoute(net.ParseIP(destination), mask, ifIndex, nextHop, routeType, proto)
+	a.registerInetCidrRoute(set, net.ParseIP(destination), mask, ifIndex, nextHop, routeType, proto)
+	a.registerIPCidrRoute(set, net.ParseIP(destination), mask, ifIndex, nextHop, routeType, proto)
 }
 
 // InterfaceIndex resolves an interface name through the active IF-MIB.
@@ -185,22 +194,22 @@ func (a *Agent) registerIPAddrTableEntries(device *config.Device) {
 		if !ok {
 			continue
 		}
-		a.registerIPAddrEntry(ip.String(), ifIndex, network.Mask)
+		a.registerIPAddrEntry(a.mib.Set, ip.String(), ifIndex, network.Mask)
 	}
 }
 
 // registerIPAddrEntry registers a single ipAddrTable entry.
-func (a *Agent) registerIPAddrEntry(ipStr string, ifIndex int, mask net.IPMask) {
-	a.mib.Set(ipAdEntAddr+"."+ipStr, &OIDValue{Type: gosnmp.IPAddress, Value: ipStr})
-	a.mib.Set(ipAdEntIfIndex+"."+ipStr, &OIDValue{Type: gosnmp.Integer, Value: ifIndex})
-	a.mib.Set(ipAdEntNetMask+"."+ipStr, &OIDValue{Type: gosnmp.IPAddress, Value: net.IP(mask).String()})
+func (a *Agent) registerIPAddrEntry(set mibSetter, ipStr string, ifIndex int, mask net.IPMask) {
+	set(ipAdEntAddr+"."+ipStr, &OIDValue{Type: gosnmp.IPAddress, Value: ipStr})
+	set(ipAdEntIfIndex+"."+ipStr, &OIDValue{Type: gosnmp.Integer, Value: ifIndex})
+	set(ipAdEntNetMask+"."+ipStr, &OIDValue{Type: gosnmp.IPAddress, Value: net.IP(mask).String()})
 	ones, bits := mask.Size()
 	broadcastLSB := 0
 	if ones >= 0 && ones < bits {
 		broadcastLSB = 1
 	}
-	a.mib.Set(ipAdEntBcastAddr+"."+ipStr, &OIDValue{Type: gosnmp.Integer, Value: broadcastLSB})
-	a.mib.Set(ipAdEntReasmMaxSize+"."+ipStr, &OIDValue{Type: gosnmp.Integer, Value: MaxIPPort})
+	set(ipAdEntBcastAddr+"."+ipStr, &OIDValue{Type: gosnmp.Integer, Value: broadcastLSB})
+	set(ipAdEntReasmMaxSize+"."+ipStr, &OIDValue{Type: gosnmp.Integer, Value: MaxIPPort})
 }
 
 // registerARPTableEntries registers ipNetToMediaTable (ARP) entries for neighbors.

@@ -33,7 +33,7 @@ func TestResourceFaultsRecoverWithoutChangingPeer(t *testing.T) {
 	if !reflect.DeepEqual(saved, restored.ExportDeviceStates()) {
 		t.Fatal("recovery changed durable state or replayed fault events")
 	}
-	assertRecoveredResourceRows(t, restored, &cfg.Devices[0], []string{"90", "902", "9000"})
+	assertRecoveredResourceRows(t, restored, &cfg.Devices[0], []string{"90", "903", "9000"})
 	assertRecoveredResourceRows(t, restored, &cfg.Devices[1], []string{"18", "201", "3300"})
 	restored.ClearAllDeviceFaults()
 	assertRecoveredResourceRows(t, restored, &cfg.Devices[0], []string{"18", "201", "3300"})

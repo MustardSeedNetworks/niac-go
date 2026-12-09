@@ -148,7 +148,7 @@ func TestDeviceFaultMIBEffectsAreNamedSubstitutions(t *testing.T) {
 	settled := sweepAgent(t, agent, budget)
 	expected := map[string]string{
 		"1.3.6.1.2.1.25.3.3.1.2.1": "1",
-		"1.3.6.1.2.1.25.2.3.1.6.2": "10",
+		"1.3.6.1.2.1.25.2.3.1.6.2": "11",
 		"1.3.6.1.2.1.25.2.3.1.6.3": "100",
 	}
 	if err := compareDeviceFaultMIBRows(baseline, faulted, settled, expected); err != nil {

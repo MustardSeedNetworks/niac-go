@@ -28,6 +28,7 @@ const ipCidrRouteDefaultTos = 0
 // registerIPCidrRoute publishes one route in the RFC 2096 table. routeType and
 // proto arrive in ipRouteTable's vocabulary, which RFC 2096 shares.
 func (a *Agent) registerIPCidrRoute(
+	set mibSetter,
 	destination net.IP,
 	mask net.IPMask,
 	ifIndex int,
@@ -44,31 +45,31 @@ func (a *Agent) registerIPCidrRoute(
 	// The four index columns are accessible here, unlike RFC 4292's, and a
 	// real device returns them, so a sweep that reads values rather than
 	// parsing the index still resolves the route.
-	a.mib.Set(ipCidrRouteDest+index, &OIDValue{
+	set(ipCidrRouteDest+index, &OIDValue{
 		Type: gosnmp.IPAddress, Value: destination.String(),
 	})
-	a.mib.Set(ipCidrRouteMask+index, &OIDValue{Type: gosnmp.IPAddress, Value: maskAddress})
-	a.mib.Set(ipCidrRouteTos+index, &OIDValue{
+	set(ipCidrRouteMask+index, &OIDValue{Type: gosnmp.IPAddress, Value: maskAddress})
+	set(ipCidrRouteTos+index, &OIDValue{
 		Type: gosnmp.Integer, Value: ipCidrRouteDefaultTos,
 	})
-	a.mib.Set(ipCidrRouteNextHop+index, &OIDValue{Type: gosnmp.IPAddress, Value: nextHop})
+	set(ipCidrRouteNextHop+index, &OIDValue{Type: gosnmp.IPAddress, Value: nextHop})
 
-	a.mib.Set(ipCidrRouteIfIndex+index, &OIDValue{Type: gosnmp.Integer, Value: ifIndex})
-	a.mib.Set(ipCidrRouteType+index, &OIDValue{Type: gosnmp.Integer, Value: routeType})
-	a.mib.Set(ipCidrRouteProto+index, &OIDValue{Type: gosnmp.Integer, Value: proto})
-	a.mib.Set(ipCidrRouteAge+index, &OIDValue{Type: gosnmp.Integer, Value: 0})
-	a.mib.Set(ipCidrRouteInfo+index, &OIDValue{
+	set(ipCidrRouteIfIndex+index, &OIDValue{Type: gosnmp.Integer, Value: ifIndex})
+	set(ipCidrRouteType+index, &OIDValue{Type: gosnmp.Integer, Value: routeType})
+	set(ipCidrRouteProto+index, &OIDValue{Type: gosnmp.Integer, Value: proto})
+	set(ipCidrRouteAge+index, &OIDValue{Type: gosnmp.Integer, Value: 0})
+	set(ipCidrRouteInfo+index, &OIDValue{
 		Type: gosnmp.ObjectIdentifier, Value: "0.0",
 	})
 	// Zero is RFC 2096's "not known", which is the truth for an authored route.
-	a.mib.Set(ipCidrRouteNextHopAS+index, &OIDValue{Type: gosnmp.Integer, Value: 0})
-	a.mib.Set(ipCidrRouteMetric1+index, &OIDValue{Type: gosnmp.Integer, Value: 1})
+	set(ipCidrRouteNextHopAS+index, &OIDValue{Type: gosnmp.Integer, Value: 0})
+	set(ipCidrRouteMetric1+index, &OIDValue{Type: gosnmp.Integer, Value: 1})
 	for _, column := range []string{
 		ipCidrRouteMetric2, ipCidrRouteMetric3, ipCidrRouteMetric4, ipCidrRouteMetric5,
 	} {
-		a.mib.Set(column+index, &OIDValue{Type: gosnmp.Integer, Value: unusedRouteMetric})
+		set(column+index, &OIDValue{Type: gosnmp.Integer, Value: unusedRouteMetric})
 	}
-	a.mib.Set(ipCidrRouteStatus+index, &OIDValue{Type: gosnmp.Integer, Value: rowStatusActive})
+	set(ipCidrRouteStatus+index, &OIDValue{Type: gosnmp.Integer, Value: rowStatusActive})
 }
 
 // cidrRouteIndex builds RFC 2096's INDEX: destination, mask, type-of-service
