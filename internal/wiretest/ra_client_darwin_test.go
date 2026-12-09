@@ -30,6 +30,7 @@ func acceptRouterAdvertisements(t *testing.T) {
 	}
 	linkLocal := eui64LinkLocal(clientMAC(t)).String()
 	t.Cleanup(func() {
+		_ = run("ndp", "-i", testIface, "--", "-accept_rtadv")
 		_ = run("ifconfig", testIface, "inet6", "-autoconf")
 		_ = run("ifconfig", testIface, "inet6", linkLocal, "delete")
 		_ = run("route", "-n", "delete", "-inet6", "default", "-ifscope", testIface)
@@ -41,6 +42,9 @@ func acceptRouterAdvertisements(t *testing.T) {
 		t.Fatal(err)
 	}
 	if err := run("ifconfig", testIface, "inet6", "autoconf"); err != nil {
+		t.Fatal(err)
+	}
+	if err := run("ndp", "-i", testIface, "accept_rtadv"); err != nil {
 		t.Fatal(err)
 	}
 }
