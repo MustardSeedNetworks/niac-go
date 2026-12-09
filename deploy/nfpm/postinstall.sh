@@ -118,7 +118,7 @@ form) on the computer you browse from, and install the download there.
 
 Commands:
   View logs:  journalctl -u niac -f
-  Restart:    sudo systemctl restart niac
+  Restart:    web UI, Settings > Daemon > Restart NIAC (no sudo)
   Status:     sudo systemctl status niac
   Stop:       sudo systemctl stop niac
 

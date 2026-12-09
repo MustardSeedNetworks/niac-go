@@ -45,9 +45,11 @@ Actions that change the host, rather than NIAC's own configuration, need a
    `event=auth.forbidden`; the password is never logged. The guarded action
    logs its own event.
 
-**Guarded today:** interface approval (`POST /api/v1/attachment-policies`).
-Each later host action (trusting the certificate, attachment-policy removal
-and mode changes, a service restart) is added to this list when it lands.
+**Guarded today:** interface approval (`POST /api/v1/attachment-policies`) and
+restarting NIAC (`POST /api/v1/service/restart`). Each later host action
+(attachment-policy removal and mode changes) is added to this list when it
+lands. Trusting the certificate needs no step-up: it is a download of the
+public certificate that the browser's own computer installs.
 Ordinary configuration (devices, scenarios, simulation start and stop) is not
 guarded: it changes NIAC, not the host.
 

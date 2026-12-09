@@ -312,6 +312,11 @@ type ServerConfig struct {
 	// library.DefaultRoot(). InstallPack writes to it — see PackInstallFunc.
 	LibraryRoot string
 	InstallPack PackInstallFunc
+	// RequestRestart asks the process to shut down gracefully and start the
+	// daemon again (re-exec in place on macOS and Linux, inside the service
+	// on Windows). Simulations come back; every session ends. Nil without a
+	// daemon.
+	RequestRestart func()
 	// TrustedProxies are the CIDRs whose forwarding headers Server.clientIP
 	// may believe (#2174). Empty leaves loopback as the only trusted hop.
 	TrustedProxies frl.TrustedProxies

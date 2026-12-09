@@ -226,6 +226,29 @@ pre-1.0 build that saved only launch intent, stop its simulations and start them
 again after the upgrade. Launch-only records cannot recover runtime data that
 was never saved and are rejected rather than reported as successful recovery.
 
+## Restarting NIAC
+
+An administrator restarts NIAC from the web UI: **Settings > Daemon > Restart
+NIAC**, confirmed with the NIAC password (a step-up, ADR 0010). The daemon
+shuts down gracefully, keeping the simulation recovery record above, then
+starts again:
+
+- **macOS and Linux:** it re-executes its own binary in place (foundation
+  `pkg/reexec`). The process ID does not change, so launchd and systemd see a
+  service that kept running: no restart is counted (`NRestarts` stays 0) and
+  nothing exits non-zero. After a package upgrade the new binary is the one
+  that starts.
+- **Windows:** a process cannot replace its own image, so the service runs the
+  daemon again inside the running service. The service stays RUNNING; a newly
+  installed binary starts at the next service restart, which the installer
+  does.
+
+Every session ends, including the one that asked: the browser shows that NIAC
+is restarting, waits until `/__version` reports a new `startedAt`, then opens
+sign-in. Saved simulations come back on their own. The API is
+`POST /api/v1/service/restart` (admin scope, CSRF, step-up); an API token
+cannot restart NIAC.
+
 ## Signal Handling
 
 `SIGHUP` means different things depending on how NIAC was started, because

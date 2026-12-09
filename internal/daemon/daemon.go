@@ -148,6 +148,10 @@ type Daemon struct {
 	// Read it through deviceBudget.
 	maxDevices int
 
+	// restart carries an administrator's restart request to the process
+	// loop (RequestRestart).
+	restart chan struct{}
+
 	mu         sync.RWMutex
 	simulation *Simulation
 	sessions   *sessionRegistry
@@ -220,6 +224,7 @@ func NewDaemon(cfg Config) (*Daemon, error) {
 		listInterfaces:         hostInterfaceNames,
 		maxDevices:             capacity.MaxDevices(),
 		sessions:               newSessionRegistry(),
+		restart:                make(chan struct{}, 1),
 		trunks:                 make(map[string]*managedTrunkCapture),
 		startSimulation:        startSimulationResources,
 		captureInterfaceExists: capture.InterfaceExists,
@@ -280,6 +285,7 @@ func (d *Daemon) Start() error {
 		TrustedProxies:      d.cfg.TrustedProxies,
 		DataDir:             d.cfg.DataDir,
 		InstallPack:         d.InstallPack,
+		RequestRestart:      d.RequestRestart,
 		// Stack, Config, etc. will be nil until simulation starts
 	}
 

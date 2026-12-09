@@ -65,12 +65,23 @@ func (p *niacProgram) Stop(_ service.Service) error {
 	}
 }
 
-// run executes the daemon logic as a Windows service.
+// run executes the daemon logic as a Windows service. Windows cannot replace
+// a running process image, so an administrator's restart runs the daemon
+// again inside the service: the service stays RUNNING, every session ends and
+// saved simulations come back, as on macOS and Linux. Only a stop request ends
+// the loop.
 func (p *niacProgram) run() {
 	defer close(p.doneCh)
 
 	logging.InitColors(false)
+	for p.runOnce() {
+		logging.Infof("Restarting NiAC daemon")
+	}
+}
 
+// runOnce runs the daemon until the service is stopped or an administrator
+// asks for a restart, and reports which.
+func (p *niacProgram) runOnce() bool {
 	listen := os.Getenv("NIAC_LISTEN_ADDR")
 	if listen == "" {
 		listen = "127.0.0.1:8445"
@@ -89,21 +100,21 @@ func (p *niacProgram) run() {
 	lock, lockErr := acquireInstanceLock()
 	if lockErr != nil {
 		logging.Errorf("Refusing to start: %v", lockErr)
-		return
+		return false
 	}
 	defer func() { _ = lock.Release() }()
 
 	dirs, dirErr := prepareServiceDirs(windowsDataDir(), securedir.Options{})
 	if dirErr != nil {
 		logging.Errorf("Refusing to start: %v", dirErr)
-		return
+		return false
 	}
 
 	policyFile := filepath.Join(dirs.data, attachpolicy.FileName)
 	policies, policyErr := mergeAttachmentPolicies(policyFile, attachpolicy.OperatorTrust(), nil)
 	if policyErr != nil {
 		logging.Errorf("Refusing to start: %v", policyErr)
-		return
+		return false
 	}
 
 	d, err := daemon.NewDaemon(daemon.Config{
@@ -126,22 +137,26 @@ func (p *niacProgram) run() {
 	})
 	if err != nil {
 		logging.Errorf("Failed to create daemon: %v", err)
-		return
+		return false
 	}
 
 	p.daemon = d
 
 	if startErr := d.Start(); startErr != nil {
 		logging.Errorf("Failed to start daemon: %v", startErr)
-		return
+		return false
 	}
 
 	publishBoundPort(lock, d.BoundAddr())
 
 	logging.Infof("NiAC daemon started as Windows service")
 
-	// Wait for stop signal
-	<-p.stopCh
+	restart := false
+	select {
+	case <-p.stopCh:
+	case <-d.RestartRequested():
+		restart = true
+	}
 
 	logging.Infof("Shutting down NiAC daemon...")
 
@@ -153,6 +168,7 @@ func (p *niacProgram) run() {
 	}
 
 	logging.Infof("NiAC daemon stopped")
+	return restart
 }
 
 func addServiceCommand(root *cobra.Command, _ *serviceOptions) {

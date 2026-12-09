@@ -11,6 +11,12 @@ const mocks = vi.hoisted(() => ({
   completeSetup: vi.fn(),
   login: vi.fn(),
   completeRecovery: vi.fn(),
+  daemonStartedAt: vi.fn(),
+}));
+
+vi.mock('../api/restart', () => ({
+  RESTARTING_EVENT: 'niac:restarting',
+  daemonStartedAt: mocks.daemonStartedAt,
 }));
 
 vi.mock('../api/requestCore', () => ({
@@ -198,6 +204,23 @@ describe('AuthGate', () => {
       'sudo -u niac touch /data/auth-recovery/recover',
     );
     expect(screen.queryByTestId('forgot-password')).toBeNull();
+  });
+
+  it('shows the restart screen, not "session expired", then sign-in once NIAC is back', async () => {
+    mocks.fetchSession.mockResolvedValueOnce({ scope: 'admin' });
+    mocks.getSetupStatus.mockResolvedValue({ needsSetup: false });
+    mocks.daemonStartedAt.mockResolvedValue('2026-12-09T12:00:09Z');
+    renderGate();
+    await screen.findByText('protected content');
+
+    act(() => {
+      window.dispatchEvent(new CustomEvent('niac:restarting', { detail: '2026-12-09T12:00:00Z' }));
+      // The app's own requests fail as the session ends: expected during a restart.
+      window.dispatchEvent(new Event('niac:authentication-required'));
+    });
+
+    expect(await screen.findByTestId('login-notice')).toHaveTextContent('restart.done');
+    expect(screen.queryByText('auth.sessionExpired')).toBeNull();
   });
 
   it('returns to sign-in when the session ends while the app is open', async () => {

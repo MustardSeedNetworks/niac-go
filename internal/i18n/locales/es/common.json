@@ -303,5 +303,20 @@
     "stepsWindows": "Windows: abra niac.crt, elija Instalar certificado > Equipo local > Entidades de certificación raíz de confianza y vuelva a cargar esta página.",
     "title": "Confiar en este certificado",
     "what": "Instale el certificado de NIAC en el equipo desde el que navega para que el navegador deje de advertir que la conexión no es privada."
+  },
+  "restart": {
+    "adminOnly": "Solo un administrador puede reiniciar NIAC.",
+    "button": "Reiniciar NIAC…",
+    "confirm": "Reiniciar",
+    "confirmTitle": "¿Reiniciar NIAC?",
+    "done": "NIAC se reinició. Vuelva a iniciar sesión para continuar.",
+    "keepWaiting": "Seguir esperando",
+    "restarting": "NIAC se está reiniciando…",
+    "restartingDetail": "Suele tardar unos segundos. Se han cerrado todas las sesiones; el inicio de sesión aparecerá aquí en cuanto NIAC responda.",
+    "signsEveryoneOut": "Al reiniciar se cierran las sesiones de todos, incluida la suya. Las simulaciones en curso se reanudan solas cuando NIAC vuelve a estar disponible.",
+    "slowHint": "Revise el servicio de NIAC en su equipo (en Linux: journalctl -u niac; en macOS: /usr/local/niac/logs), corrija lo que indique y elija Seguir esperando o vuelva a cargar esta página.",
+    "slowMessage": "NIAC no ha vuelto tras 2 minutos.",
+    "title": "Reiniciar NIAC",
+    "what": "Detiene NIAC y lo vuelve a iniciar en este equipo. Las simulaciones en curso se reanudan solas."
   }
 }

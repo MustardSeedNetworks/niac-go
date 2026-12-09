@@ -248,6 +248,17 @@ func (s *Server) registerWriteProtectedRoutes(reg *route.Registrar) {
 			Limiter: limitWrite,
 			CSRF:    true,
 		},
+		// Restart re-execs the daemon (inside the service on Windows): admin
+		// scope, CSRF, the write limiter and a password step-up (ADR 0010).
+		{
+			Path:    "/api/v1/service/restart",
+			Handler: s.requireStepUp(s.handleServiceRestart),
+			Auth:    true,
+			Methods: []string{http.MethodPost},
+			Limiter: limitWrite,
+			CSRF:    true,
+			Scope:   scopeAdmin,
+		},
 		// Standalone packet capture (POST=start, DELETE=stop, GET=status).
 		{
 			Path:    "/api/v1/capture",
