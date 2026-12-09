@@ -175,9 +175,11 @@
     "description": "Se produjo un error inesperado. Puede intentar recuperarse o recargar la página.",
     "errorDetails": "Detalles del error:",
     "componentStack": "Pila de componentes:",
-    "pageTitle": "Error de página",
-    "pageDescription": "Esta página encontró un error. Intente navegar a otra página o actualice.",
-    "retry": "Reintentar"
+    "pageTitle": "Esta página dejó de funcionar",
+    "pageDescription": "Recargue la página. Si vuelve a fallar, el registro de NIAC anota la causa como una entrada \"[UI] client error\" con esta página.",
+    "retry": "Reintentar",
+    "updatedTitle": "NIAC se actualizó",
+    "updatedDescription": "Esta pestaña sigue ejecutando la versión anterior a la actualización, y los archivos de esa versión ya no existen. Recargue para abrir la página en la versión actual."
   },
   "commandPalette": {
     "dialogLabel": "Paleta de comandos",

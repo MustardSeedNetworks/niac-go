@@ -17,63 +17,54 @@ import {
   Wrench,
   Zap,
 } from 'lucide-react';
-import { type ComponentType, lazy, useMemo } from 'react';
+import { type ComponentType, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
+import { lazyPage } from './utils/lazy-page';
 
 // Lazy loaded pages.
 // Kept here next to the registry so the route list, the lazy-import,
 // and the per-page metadata stay in one place — adding a new page
 // means editing exactly one file.
-const DashboardPage = lazy(() =>
-  import('./pages/DashboardPage').then((m) => ({ default: m.DashboardPage })),
+const DashboardPage = lazyPage(() => import('./pages/DashboardPage').then((m) => m.DashboardPage));
+const RuntimeControlPage = lazyPage(() =>
+  import('./pages/RuntimeControlPage').then((m) => m.RuntimeControlPage),
 );
-const RuntimeControlPage = lazy(() =>
-  import('./pages/RuntimeControlPage').then((m) => ({ default: m.RuntimeControlPage })),
+const NewSimulationWizardPage = lazyPage(() =>
+  import('./pages/NewSimulationWizardPage').then((m) => m.NewSimulationWizardPage),
 );
-const NewSimulationWizardPage = lazy(() =>
-  import('./pages/NewSimulationWizardPage').then((m) => ({ default: m.NewSimulationWizardPage })),
+const DevicesPage = lazyPage(() => import('./pages/DevicesPage').then((m) => m.DevicesPage));
+const SegmentsPage = lazyPage(() => import('./pages/SegmentsPage').then((m) => m.SegmentsPage));
+const TopologyPage = lazyPage(() => import('./pages/TopologyPage').then((m) => m.TopologyPage));
+const ConfigDiffPage = lazyPage(() =>
+  import('./pages/ConfigDiffPage').then((m) => m.ConfigDiffPage),
 );
-const DevicesPage = lazy(() =>
-  import('./pages/DevicesPage').then((m) => ({ default: m.DevicesPage })),
+const DeviceEditorPage = lazyPage(() =>
+  import('./pages/DeviceEditorPage').then((m) => m.DeviceEditorPage),
 );
-const SegmentsPage = lazy(() =>
-  import('./pages/SegmentsPage').then((m) => ({ default: m.SegmentsPage })),
+const DeviceListPage = lazyPage(() =>
+  import('./pages/DeviceListPage').then((m) => m.DeviceListPage),
 );
-const TopologyPage = lazy(() =>
-  import('./pages/TopologyPage').then((m) => ({ default: m.TopologyPage })),
+const AlertsPage = lazyPage(() => import('./pages/AlertsPage').then((m) => m.AlertsPage));
+const DebugConsolePage = lazyPage(() =>
+  import('./pages/DebugConsolePage').then((m) => m.DebugConsolePage),
 );
-const ConfigDiffPage = lazy(() =>
-  import('./pages/ConfigDiffPage').then((m) => ({ default: m.ConfigDiffPage })),
+const PacketInspectorPage = lazyPage(() =>
+  import('./pages/PacketInspectorPage').then((m) => m.PacketInspectorPage),
 );
-const DeviceEditorPage = lazy(() =>
-  import('./pages/DeviceEditorPage').then((m) => ({ default: m.DeviceEditorPage })),
+const TrafficInjectionPage = lazyPage(() =>
+  import('./pages/TrafficInjectionPage').then((m) => m.TrafficInjectionPage),
 );
-const DeviceListPage = lazy(() =>
-  import('./pages/DeviceListPage').then((m) => ({ default: m.DeviceListPage })),
+const WalkValidatorPage = lazyPage(() =>
+  import('./pages/WalkValidatorPage').then((m) => m.WalkValidatorPage),
 );
-const AlertsPage = lazy(() =>
-  import('./pages/AlertsPage').then((m) => ({ default: m.AlertsPage })),
+const WalkAnalyzerPage = lazyPage(() =>
+  import('./pages/WalkAnalyzerPage').then((m) => m.WalkAnalyzerPage),
 );
-const DebugConsolePage = lazy(() =>
-  import('./pages/DebugConsolePage').then((m) => ({ default: m.DebugConsolePage })),
+const LibraryWalksPage = lazyPage(() =>
+  import('./pages/LibraryFilesPage').then((m) => m.LibraryWalksPage),
 );
-const PacketInspectorPage = lazy(() =>
-  import('./pages/PacketInspectorPage').then((m) => ({ default: m.PacketInspectorPage })),
-);
-const TrafficInjectionPage = lazy(() =>
-  import('./pages/TrafficInjectionPage').then((m) => ({ default: m.TrafficInjectionPage })),
-);
-const WalkValidatorPage = lazy(() =>
-  import('./pages/WalkValidatorPage').then((m) => ({ default: m.WalkValidatorPage })),
-);
-const WalkAnalyzerPage = lazy(() =>
-  import('./pages/WalkAnalyzerPage').then((m) => ({ default: m.WalkAnalyzerPage })),
-);
-const LibraryWalksPage = lazy(() =>
-  import('./pages/LibraryFilesPage').then((m) => ({ default: m.LibraryWalksPage })),
-);
-const LibraryPcapsPage = lazy(() =>
-  import('./pages/LibraryFilesPage').then((m) => ({ default: m.LibraryPcapsPage })),
+const LibraryPcapsPage = lazyPage(() =>
+  import('./pages/LibraryFilesPage').then((m) => m.LibraryPcapsPage),
 );
 
 /**

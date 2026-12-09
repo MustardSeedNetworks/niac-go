@@ -1,6 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { PageLoadError } from '../utils/lazy-page';
 import { ErrorBoundary, PageErrorBoundary } from './ErrorBoundary';
 
 // Component that throws an error
@@ -9,6 +10,11 @@ function ThrowingComponent({ shouldThrow = true }: { shouldThrow?: boolean }) {
     throw new Error('Test render error');
   }
   return <div>Child rendered successfully</div>;
+}
+
+// A page whose code could not be loaded, as lazyPage reports it after its reload.
+function StaleChunk(): never {
+  throw new PageLoadError(new TypeError('Failed to fetch dynamically imported module'));
 }
 
 // Suppress React error boundary console errors in tests
@@ -151,8 +157,10 @@ describe('PageErrorBoundary', () => {
       </PageErrorBoundary>,
     );
 
-    expect(screen.getByText('Page Error')).toBeInTheDocument();
-    expect(screen.getByText(/encountered an error/)).toBeInTheDocument();
+    expect(screen.getByTestId('page-error-boundary')).toHaveAttribute('data-error-kind', 'render');
+    expect(screen.getByText('This page stopped working')).toBeInTheDocument();
+    // The text names where the cause was recorded, so the operator has a next step.
+    expect(screen.getByText(/\[UI\] client error/)).toBeInTheDocument();
   });
 
   it('shows retry and reload links', () => {
@@ -164,5 +172,22 @@ describe('PageErrorBoundary', () => {
 
     expect(screen.getByText('Retry')).toBeInTheDocument();
     expect(screen.getByText('Reload')).toBeInTheDocument();
+  });
+
+  it('tells the operator to reload when the page code is from an earlier build', () => {
+    render(
+      <PageErrorBoundary>
+        <StaleChunk />
+      </PageErrorBoundary>,
+    );
+
+    expect(screen.getByTestId('page-error-boundary')).toHaveAttribute(
+      'data-error-kind',
+      'page-load',
+    );
+    expect(screen.getByText('NIAC was updated')).toBeInTheDocument();
+    // Retrying in place cannot load a chunk React.lazy already failed on.
+    expect(screen.queryByText('Retry')).not.toBeInTheDocument();
+    expect(screen.getByTestId('page-error-reload')).toBeInTheDocument();
   });
 });

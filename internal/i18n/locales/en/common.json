@@ -164,12 +164,14 @@
     "defaultMessage": "An unexpected error occurred",
     "description": "An unexpected error occurred. You can try to recover or reload the page.",
     "errorDetails": "Error Details:",
-    "pageDescription": "This page encountered an error. Try navigating to another page or refresh.",
-    "pageTitle": "Page Error",
+    "pageDescription": "Reload the page. If it fails again, the NIAC log records the cause as a \"[UI] client error\" entry naming this page.",
+    "pageTitle": "This page stopped working",
     "reload": "Reload Page",
     "retry": "Retry",
     "title": "Something went wrong",
-    "tryAgain": "Try Again"
+    "tryAgain": "Try Again",
+    "updatedDescription": "This tab is still running the version from before the update, and that version's files are gone. Reload to open the page in the current version.",
+    "updatedTitle": "NIAC was updated"
   },
   "filters": {
     "captureFilterCaption": "Capture filter — drops packets before they're buffered"

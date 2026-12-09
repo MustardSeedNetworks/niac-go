@@ -11,6 +11,7 @@ import { Component, type ErrorInfo, type ReactNode } from 'react';
 import { Trans } from 'react-i18next';
 import { iconSizes } from '../constants/sizes';
 import { reportError } from '../utils/error-reporter';
+import { PageLoadError } from '../utils/lazy-page';
 
 interface Props {
   children: ReactNode;
@@ -154,30 +155,50 @@ export class ErrorBoundary extends Component<Props, State> {
 export class PageErrorBoundary extends ErrorBoundary {
   render(): ReactNode {
     if (this.state.hasError) {
+      // A chunk that will not load is a stale build, not a page bug: retrying
+      // in place cannot help (React.lazy keeps the rejection), reloading does.
+      const updated = this.state.error instanceof PageLoadError;
       return (
-        <div className="rounded-lg border border-status-error/30 bg-status-error/10 pad-lg">
+        <div
+          data-testid="page-error-boundary"
+          data-error-kind={updated ? 'page-load' : 'render'}
+          className="rounded-lg border border-status-error/30 bg-status-error/10 pad-lg"
+        >
           <div className="flex items-start gap-comfortable">
             <AlertCircle className={`${iconSizes.xl} flex-shrink-0 text-status-error`} />
             <div className="flex-1">
               <h3 className="text-sm font-medium text-status-error-strong">
-                <Trans i18nKey="errorBoundary.pageTitle" ns="common" />
+                {updated ? (
+                  <Trans i18nKey="errorBoundary.updatedTitle" ns="common" />
+                ) : (
+                  <Trans i18nKey="errorBoundary.pageTitle" ns="common" />
+                )}
               </h3>
               <p className="mt-tight text-sm text-status-error-strong">
-                <Trans i18nKey="errorBoundary.pageDescription" ns="common" />
+                {updated ? (
+                  <Trans i18nKey="errorBoundary.updatedDescription" ns="common" />
+                ) : (
+                  <Trans i18nKey="errorBoundary.pageDescription" ns="common" />
+                )}
               </p>
               <div className="mt-content flex gap-compact">
+                {!updated && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={this.handleRetry}
+                      className="text-sm font-medium text-status-error-strong hover:underline"
+                    >
+                      <Trans i18nKey="errorBoundary.retry" ns="common" />
+                    </button>
+                    <span className="text-status-error" aria-hidden="true">
+                      |
+                    </span>
+                  </>
+                )}
                 <button
                   type="button"
-                  onClick={this.handleRetry}
-                  className="text-sm font-medium text-status-error-strong hover:underline"
-                >
-                  <Trans i18nKey="errorBoundary.retry" ns="common" />
-                </button>
-                <span className="text-status-error" aria-hidden="true">
-                  |
-                </span>
-                <button
-                  type="button"
+                  data-testid="page-error-reload"
                   onClick={this.handleReload}
                   className="text-sm font-medium text-status-error hover:underline"
                 >
