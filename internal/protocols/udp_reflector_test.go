@@ -1,6 +1,7 @@
 package protocols
 
 import (
+	"bytes"
 	"net"
 	"testing"
 
@@ -61,24 +62,45 @@ func reflectorProbePayload(sig string) []byte {
 	return p
 }
 
-func TestReflectorSignatureMatch(t *testing.T) {
+// stemProbePayload returns a Stem test-master payload: sig at offset 0 followed
+// by padding, as the master's frames carry it.
+func stemProbePayload(sig string) []byte {
+	p := make([]byte, 32)
+	copy(p, sig)
+
+	return p
+}
+
+func TestReflectorProbeKind(t *testing.T) {
 	tests := []struct {
 		name    string
 		payload []byte
-		want    bool
+		want    reflectorProbe
 	}{
-		{"data signature", reflectorProbePayload("DATA:OT\x00"), true},
-		{"probe signature", reflectorProbePayload("PROBEOT\x00"), true},
-		{"wrong signature", reflectorProbePayload("NOPE:XX\x00"), false},
-		{"signature at wrong offset", append([]byte("DATA:OT\x00"), 0, 0), false},
-		{"too short", []byte("DATA"), false},
-		{"empty", nil, false},
+		{"data signature", reflectorProbePayload("DATA:OT\x00"), netAllyProbe},
+		{"probe signature", reflectorProbePayload("PROBEOT\x00"), netAllyProbe},
+		{"RFC 2544", stemProbePayload("RFC254"), stemProbe},
+		{"Y.1564", stemProbePayload("Y.1564 "), stemProbe},
+		{"Y.1731", stemProbePayload("Y.1731 "), stemProbe},
+		{"MEF 48", stemProbePayload("MEF48 "), stemProbe},
+		{"802.1Qbv", stemProbePayload("802Qbv"), stemProbe},
+		{"traffic generator", stemProbePayload("CUSTOM "), stemProbe},
+		{"stem signature exactly fills the payload", []byte("RFC254"), stemProbe},
+		{"NetAlly wins when both could match", append([]byte("RFC25"), "PROBEOT\x00"...), netAllyProbe},
+		{"stem signature at the NetAlly offset", reflectorProbePayload("RFC254"), notReflectorProbe},
+		{"Y.1564 without its trailing space", stemProbePayload("Y.1564"), notReflectorProbe},
+		{"stem signature is case sensitive", stemProbePayload("rfc254"), notReflectorProbe},
+		{"stem signature truncated", []byte("RFC25"), notReflectorProbe},
+		{"wrong signature", reflectorProbePayload("NOPE:XX\x00"), notReflectorProbe},
+		{"NetAlly signature at wrong offset", append([]byte("DATA:OT\x00"), 0, 0), notReflectorProbe},
+		{"too short", []byte("DATA"), notReflectorProbe},
+		{"empty", nil, notReflectorProbe},
 	}
 
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			if got := reflectorSignatureMatch(tc.payload); got != tc.want {
-				t.Errorf("reflectorSignatureMatch = %v, want %v", got, tc.want)
+			if got := reflectorProbeKind(tc.payload); got != tc.want {
+				t.Errorf("reflectorProbeKind = %v, want %v", got, tc.want)
 			}
 		})
 	}
@@ -202,6 +224,85 @@ func TestTryReflect(t *testing.T) {
 	if udpOut.SrcPort != udp.SrcPort || udpOut.DstPort != udp.DstPort {
 		t.Errorf("reflected ports src=%d dst=%d, want src=%d dst=%d (unswapped)",
 			udpOut.SrcPort, udpOut.DstPort, udp.SrcPort, udp.DstPort)
+	}
+}
+
+func TestTryReflectStemSignatures(t *testing.T) {
+	for _, sig := range []string{"RFC254", "Y.1564 ", "Y.1731 ", "MEF48 ", "802Qbv", "CUSTOM "} {
+		t.Run(sig, func(t *testing.T) {
+			stack := newTestStackInternal(t)
+			handler := NewUDPHandler(stack)
+			testerMAC := net.HardwareAddr{0xAA, 0xAA, 0xAA, 0x00, 0x00, 0x01}
+			reflMAC := net.HardwareAddr{0xBB, 0xBB, 0xBB, 0x00, 0x00, 0x02}
+			testerIP := net.ParseIP("10.20.200.250")
+			reflIP := net.ParseIP("10.20.200.100")
+			device := &config.Device{
+				Name:            "reflector",
+				MACAddress:      reflMAC,
+				IPAddresses:     []net.IP{reflIP},
+				ReflectorConfig: &config.ReflectorConfig{},
+			}
+
+			const probeTOS = 0xB8
+
+			payload := stemProbePayload(sig)
+			pkt, ip, udp := buildReflectorProbe(t, testerMAC, reflMAC, testerIP, reflIP, probeTOS, 200, payload)
+
+			if !handler.tryReflect(pkt, ip, udp, []*config.Device{device}) {
+				t.Fatalf("tryReflect returned false for a %q frame", sig)
+			}
+
+			select {
+			case reply := <-stack.sendQueue:
+				assertStemReflection(t, reply, udp, testerMAC, reflMAC, testerIP, reflIP, probeTOS, payload)
+			default:
+				t.Fatal("no reflected packet was queued")
+			}
+		})
+	}
+}
+
+// assertStemReflection checks a reflected Stem frame against what Stem's own
+// reflector does: MAC, IP and UDP ports swapped, ToS and payload untouched.
+func assertStemReflection(
+	t *testing.T,
+	reply *Packet,
+	request *layers.UDP,
+	testerMAC, reflMAC net.HardwareAddr,
+	testerIP, reflIP net.IP,
+	wantTOS uint8,
+	payload []byte,
+) {
+	t.Helper()
+
+	got := gopacket.NewPacket(reply.Buffer, layers.LayerTypeEthernet, gopacket.Default)
+	ethOut, _ := got.Layer(layers.LayerTypeEthernet).(*layers.Ethernet)
+	ipOut, _ := got.Layer(layers.LayerTypeIPv4).(*layers.IPv4)
+	udpOut, _ := got.Layer(layers.LayerTypeUDP).(*layers.UDP)
+
+	if ethOut == nil || ipOut == nil || udpOut == nil {
+		t.Fatalf("reflected frame lacks a layer: eth=%v ip=%v udp=%v", ethOut, ipOut, udpOut)
+	}
+
+	if ethOut.SrcMAC.String() != reflMAC.String() || ethOut.DstMAC.String() != testerMAC.String() {
+		t.Errorf("MACs src=%s dst=%s, want src=%s dst=%s", ethOut.SrcMAC, ethOut.DstMAC, reflMAC, testerMAC)
+	}
+
+	if !ipOut.SrcIP.Equal(reflIP) || !ipOut.DstIP.Equal(testerIP) {
+		t.Errorf("IPs src=%s dst=%s, want src=%s dst=%s", ipOut.SrcIP, ipOut.DstIP, reflIP, testerIP)
+	}
+
+	if udpOut.SrcPort != request.DstPort || udpOut.DstPort != request.SrcPort {
+		t.Errorf("ports src=%d dst=%d, want src=%d dst=%d (swapped)",
+			udpOut.SrcPort, udpOut.DstPort, request.DstPort, request.SrcPort)
+	}
+
+	if ipOut.TOS != wantTOS {
+		t.Errorf("TOS = %#x, want %#x (unchanged)", ipOut.TOS, wantTOS)
+	}
+
+	if !bytes.Equal(udpOut.Payload, payload) {
+		t.Errorf("payload = %x, want %x", udpOut.Payload, payload)
 	}
 }
 
