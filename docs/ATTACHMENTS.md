@@ -169,13 +169,15 @@ can open. The helper accepts one `INTERFACE=MODE` line from the `niac` account
 and nothing else. It checks the interface exists on the host and does not
 contradict the file, appends the line, and journals the request
 (`journalctl -u 'niac-attachment-approve@*'`). It cannot remove or replace an
-approval. [ADR 0010](adr/0010-root-approval-helper.md) explains the design.
+approval. [ADR 0011](adr/0011-root-approval-helper.md) explains the design.
 
-A daemon with neither (a foreground daemon run as a user, the Docker image, or
-a Linux host with `niac-attachment-approve.socket` stopped) refuses the
-approval with `permission_denied` and names the command that fixes it: the
-`sudo niac attachment-policy add` line below, or
-`sudo systemctl enable --now niac-attachment-approve.socket`.
+A daemon with neither (a foreground daemon run as a user, or the Docker image)
+refuses the approval with `permission_denied` and the
+`sudo niac attachment-policy add` line below. On a Linux host where
+`niac-attachment-approve.socket` is stopped, the approval is `unavailable` and
+names `sudo systemctl enable --now niac-attachment-approve.socket`. A helper
+that fails is `unavailable` too, and points at its journal and at the `sudo`
+line.
 
 ### With `niac attachment-policy`
 

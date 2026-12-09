@@ -102,7 +102,7 @@ jobs:
           - 'biome.json'
           - 'ui/biome.json'
         # The root approval helper and the units and package scripts that
-        # install it (ADR 0010).
+        # install it (ADR 0011).
         approval_helper:
           - 'deploy/systemd/**'
           - 'deploy/nfpm/**'
@@ -673,7 +673,7 @@ jobs:
         run: go test -tags realdaemon -count=1 -v ./tests/integration/ -run RealDaemon
 
   # The Linux daemon runs as niac and records an interface approval through
-  # a root helper behind a systemd socket (ADR 0010). Unit tests cover the
+  # a root helper behind a systemd socket (ADR 0011). Unit tests cover the
   # decision; this runs the real units under the runner's systemd and talks
   # to the socket as niac, as root, and as an account outside the group.
   approval-helper:

@@ -23,7 +23,7 @@ import (
 // The interface must be one this host has, which also keeps the name from
 // being anything but an interface. The file is written by a daemon whose
 // files that file trusts, or, for the Linux service account, by the root
-// helper behind niac-attachment-approve.socket (ADR 0010). A daemon with
+// helper behind niac-attachment-approve.socket (ADR 0011). A daemon with
 // neither (a foreground run as a user, a container) would write an approval
 // it ignores on restart, so it refuses and names the root command instead.
 func (d *Daemon) ApproveAttachment(request api.AttachmentPolicy) error {

@@ -33,7 +33,7 @@ type policyStore struct {
 	path  string
 	trust attachpolicy.Trust
 	// recorder is how a daemon that cannot write path records an approval:
-	// the root helper on Linux (ADR 0010); nil elsewhere.
+	// the root helper on Linux (ADR 0011); nil elsewhere.
 	recorder func(attachpolicy.Policy) (approvehelper.Reply, error)
 }
 

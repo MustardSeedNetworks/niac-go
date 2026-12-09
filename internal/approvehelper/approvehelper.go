@@ -11,7 +11,7 @@
 // command, no remove. The peer must be the niac service account, the line
 // must parse and be canonical, the interface must exist on this host, and the
 // result must not contradict the file. It writes only [attachpolicy.DefaultPath]
-// through [attachpolicy.Add]. ADR 0010 records why.
+// through [attachpolicy.Add]. ADR 0011 records why.
 package approvehelper
 
 import (

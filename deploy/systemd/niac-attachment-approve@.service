@@ -4,7 +4,7 @@
 # Root is needed only to own what it writes; everything else is taken away.
 [Unit]
 Description=NIAC attachment approval helper
-Documentation=https://github.com/MustardSeedNetworks/niac-go/blob/main/docs/adr/0010-root-approval-helper.md
+Documentation=https://github.com/MustardSeedNetworks/niac-go/blob/main/docs/adr/0011-root-approval-helper.md
 
 [Service]
 Type=simple

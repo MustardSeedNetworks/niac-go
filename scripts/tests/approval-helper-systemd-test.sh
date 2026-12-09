@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The root approval helper under real systemd (ADR 0010): install the units,
+# The root approval helper under real systemd (ADR 0011): install the units,
 # then talk to the socket the way the daemon does and check what landed in
 # /etc/niac/attachment-policy.conf.
 #
@@ -99,7 +99,7 @@ step_install() {
 step_install
 
 # The helper's bounding set keeps the binary's two file capabilities because
-# exec fails without them (ADR 0010). If that ever stops being true, the
+# exec fails without them (ADR 0011). If that ever stops being true, the
 # unit should drop to an empty set.
 if sudo systemd-run --quiet --wait --pipe -p CapabilityBoundingSet= /usr/bin/niac version >/dev/null 2>&1; then
 	die "niac execs with an empty bounding set; set CapabilityBoundingSet= in niac-attachment-approve@.service"

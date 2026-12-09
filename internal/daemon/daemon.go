@@ -109,7 +109,7 @@ type Config struct {
 	AttachmentPolicyTrust attachpolicy.Trust
 	// AttachmentRecorder records an approval in AttachmentPolicyFile for a
 	// daemon that cannot write it: the Linux service account, through the
-	// root helper behind niac-attachment-approve.socket (ADR 0010). Nil
+	// root helper behind niac-attachment-approve.socket (ADR 0011). Nil
 	// where the daemon writes the file itself or has no helper.
 	AttachmentRecorder func(attachpolicy.Policy) (approvehelper.Reply, error)
 	// DebugLevel is the verbosity every simulation starts at, 0 (quiet) to 3

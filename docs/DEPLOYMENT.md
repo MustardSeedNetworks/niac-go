@@ -27,7 +27,7 @@ approvals through the root helper: install `systemd/niac-attachment-approve.sock
 and `systemd/niac-attachment-approve@.service` beside it, create the `niac`
 group, keep `/etc/niac` owned `root:niac` mode `0750`, and run
 `systemctl enable --now niac-attachment-approve.socket`
-([ADR 0010](adr/0010-root-approval-helper.md)). The packages do all of this.
+([ADR 0011](adr/0011-root-approval-helper.md)). The packages do all of this.
 
 The DEB and RPM packages do not open TCP 8445 by default. Set
 `NIAC_OPEN_FIREWALL=1` during installation to add a UFW or firewalld rule. The

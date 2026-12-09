@@ -228,7 +228,7 @@ nfpms:
         file_info:
           mode: 0o644
       # The root helper that records interface approvals for the daemon
-      # (docs/adr/0010-root-approval-helper.md).
+      # (docs/adr/0011-root-approval-helper.md).
       - src: ./deploy/systemd/niac-attachment-approve.socket
         dst: /usr/lib/systemd/system/niac-attachment-approve.socket
         file_info:

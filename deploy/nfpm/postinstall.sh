@@ -86,7 +86,7 @@ create_attachment_policy
 if command -v systemctl >/dev/null 2>&1; then
     systemctl daemon-reload || true
     # The root helper records an administrator's interface approval for the
-    # daemon, which runs as niac (docs/adr/0010-root-approval-helper.md).
+    # daemon, which runs as niac (docs/adr/0011-root-approval-helper.md).
     systemctl enable --now niac-attachment-approve.socket >/dev/null 2>&1 ||
         echo "warning: could not start niac-attachment-approve.socket; approve interfaces with sudo niac attachment-policy add"
     systemctl enable niac.service >/dev/null 2>&1 || true

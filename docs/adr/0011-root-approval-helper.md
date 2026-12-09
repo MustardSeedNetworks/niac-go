@@ -1,4 +1,4 @@
-# ADR 0010: Root helper records interface approvals for the Linux service account
+# ADR 0011: Root helper records interface approvals for the Linux service account
 
 **Status:** Accepted (2026-12-09)
 
@@ -22,9 +22,10 @@ Two properties have to hold:
 1. The policy file stays root-owned and is the only store. There is no path
    anyone but root can write, and no second file with weaker trust.
 2. An authenticated administrator's request is the only thing that adds an
-   approval. The daemon checks admin scope and CSRF on
-   `POST /api/v1/attachment-policies`, and nothing else can turn a request into
-   a write.
+   approval. The daemon checks admin scope, CSRF and a password step-up
+   (ADR 0010) on `POST /api/v1/attachment-policies`, and nothing else can turn
+   a request into a write. The helper sits behind that route, after every one
+   of those checks, so it adds no way around them.
 
 ## Decision
 
