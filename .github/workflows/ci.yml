@@ -767,7 +767,7 @@ jobs:
             echo "::error::macOS put different frames on the wire than Linux for the same pack (diff above)."
             exit 1
           fi
-          echo "Linux and macOS transcripts are identical for $(find linux -name '*.txt' | wc -l) packs."
+          echo "Linux and macOS transcripts are identical for $(find linux -name '*.txt' | wc -l) files."
 
   # ===========================================================================
   # Frontend (TypeScript)

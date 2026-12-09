@@ -1,12 +1,12 @@
-//go:build linux && integration
+//go:build (linux || darwin) && integration
 
 package wiretest_test
 
 import (
 	"bytes"
+	"fmt"
 	"net"
-	"os/exec"
-	"strings"
+	"net/netip"
 	"testing"
 	"time"
 
@@ -18,17 +18,18 @@ import (
 
 // P5-9: a passive listener that never solicits still learns the router, from
 // the advertisements it sends every authored period. The client end is a real
-// Linux interface, so the kernel's own acceptance is asserted too: it installs
+// interface, so the kernel's own acceptance is asserted too: it installs
 // a default route only for an advertisement it considers valid (link-local
 // source, hop limit 255, correct checksum), which a capture alone does not
-// prove.
+// prove. On macOS the client is the feth test end with autoconfiguration
+// started.
 const raPeriod = 3 * time.Second
 
 func TestRouterSendsUnsolicitedAdvertisementsAtTheAuthoredPeriod(t *testing.T) {
 	authored := startAuthoredFile(t, "ra-wire.yaml", "wiretest-ra")
 	router := deviceNamed(t, authored, "wire-ra-gw-01")
-	// The route outlives the session; later tests share the namespace.
-	t.Cleanup(func() { _ = exec.Command("ip", "-6", "route", "flush", "dev", testIface, "proto", "ra").Run() })
+	// The route outlives the session; later tests share the interface.
+	acceptRouterAdvertisements(t)
 
 	window := 4*raPeriod + time.Second
 	heard := captureRouterAdvertisements(t, router, window)
@@ -43,12 +44,23 @@ func TestRouterSendsUnsolicitedAdvertisementsAtTheAuthoredPeriod(t *testing.T) {
 		}
 	}
 
-	routes := ip(t, "-6", "route", "show", "default", "dev", testIface)
-	if !strings.Contains(routes, "via "+source.String()) || !strings.Contains(routes, "proto ra") {
-		t.Errorf("the client's kernel did not accept the advertisement: default routes on %s:\n%s", testIface, routes)
+	deadline := time.Now().Add(10 * time.Second)
+	gateway, learned := learnedDefaultGateway(t)
+	for !learned && time.Now().Before(deadline) {
+		time.Sleep(250 * time.Millisecond)
+		gateway, learned = learnedDefaultGateway(t)
 	}
-	t.Logf("%d unsolicited advertisements from %s (%s), gaps %v, plus %d solicited; kernel default route: %s",
-		len(arrivals), router.Name, source, gaps(arrivals), heard.solicited, strings.TrimSpace(routes))
+	sourceAddr, _ := netip.AddrFromSlice(source)
+	if !learned || gateway != sourceAddr {
+		t.Errorf("the client's kernel did not accept the advertisement from %s: default gateway %v (learned %t)",
+			source, gateway, learned)
+	}
+	t.Logf("%d unsolicited advertisements from %s (%s), gaps %v, plus %d solicited; kernel default gateway: %s",
+		len(arrivals), router.Name, source, gaps(arrivals), heard.solicited, gateway)
+	writeTranscript(t, "ra-wire", []string{
+		fmt.Sprintf("router %s source=%s hop-limit=255", router.Name, source),
+		fmt.Sprintf("kernel-default-gateway %s", gateway),
+	})
 }
 
 type raCapture struct {
@@ -90,7 +102,7 @@ func captureRouterAdvertisements(
 					ipv6.HopLimit,
 				)
 			}
-			// The kernel solicits when the veth comes up; those answers are
+			// The kernel solicits when the interface comes up; those answers are
 			// unicast, and only the all-nodes ones are on the period.
 			if !ipv6.DstIP.Equal(net.ParseIP("ff02::1")) {
 				heard.solicited++

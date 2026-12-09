@@ -24,7 +24,8 @@ a kernel interface or creates a network namespace. A pack therefore runs the
 same way on Linux and macOS. CI proves it on every backend change: the
 `wire-packs` job serves all seven shipped packs on a veth pair (Linux) and a
 feth pair (macOS), and `wire-parity` fails the build if the two platforms'
-ARP, LLDP, CDP and SNMP answers differ in any field.
+ARP, LLDP, CDP and SNMP answers, and the router advertisements a client
+kernel accepts, differ in any field.
 
 ---
 
@@ -130,10 +131,6 @@ feth interfaces do not survive a reboot.
 1. **Performance**: slightly higher per-frame latency than Linux AF_PACKET. A
    sweep of all 389 SNMP agents in the 543-device pack answers in one burst
    with no BPF drops on an M2.
-2. **IPv6 client tests**: the SLAAC/RA wire tests (`pack_ipv6_linux_test.go`,
-   `ra_linux_test.go`) still drive Linux `ip -6` and run on Linux only. NIAC's
-   IPv6 output is the same on both; only the test client is not ported yet
-   ([#3347](https://github.com/MustardSeedNetworks/niac-go/issues/3347)).
 
 ---
 
