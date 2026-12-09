@@ -15,6 +15,7 @@ import (
 // passed, as a 300-device pack on a busy host does.
 type slowPreflightDaemon struct {
 	preflightDaemon
+
 	delay time.Duration
 }
 
@@ -56,8 +57,8 @@ func TestSlowScenarioRequestsOutlastTheWriteTimeout(t *testing.T) {
 				t.Fatalf("POST %s: %v (the response was cut off at the write timeout)", path, err)
 			}
 			defer resp.Body.Close()
-			if _, err := io.ReadAll(resp.Body); err != nil {
-				t.Fatalf("read %s: %v", path, err)
+			if _, readErr := io.ReadAll(resp.Body); readErr != nil {
+				t.Fatalf("read %s: %v", path, readErr)
 			}
 			if resp.StatusCode >= http.StatusInternalServerError {
 				t.Errorf("POST %s = %d", path, resp.StatusCode)
