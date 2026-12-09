@@ -182,9 +182,9 @@ The file is attachment-policy.conf in the daemon's configuration directory:
 /usr/local/niac on macOS, /etc/niac on Linux, %ProgramData%\NiAC on Windows.
 It holds one policy per line in the --attachment-policy syntax
 (INTERFACE=direct, INTERFACE=access:VLAN, or INTERFACE=trunk:VLAN,...); blank lines and lines starting with # are ignored.
-The daemon reads it at start, so a change made here needs a daemon restart,
-and any running simulation stops with it; an approval made through the daemon
-applies at once. It merges with --attachment-policy flags:
+The running daemon checks it every two seconds (and on SIGHUP) and applies a
+change without a restart, so running scenarios keep running. It merges with
+--attachment-policy flags:
 the same policy in both counts once, a contradiction stops the daemon. A file
 anyone but root (SYSTEM or Administrators on Windows) could have written is
 ignored. Only an administrator can approve through the daemon. A daemon
@@ -196,7 +196,7 @@ helper behind niac-attachment-approve.socket.
 Examples:
 
 ```bash
-# Approve a directly connected tester on en16, then restart the daemon
+# Approve a directly connected tester on en16; the daemon applies it live
 sudo niac attachment-policy add en16=direct
 
 # See what the file approves
@@ -208,13 +208,22 @@ niac attachment-policy list
 Approve an interface in the policy file.
 
 ```text
-niac attachment-policy add <POLICY>
+niac attachment-policy add <POLICY> [flags]
 ```
 
 ```text
 Add one policy to the policy file, creating the file if needed. Run as root
 (an elevated shell on Windows). Adding a policy the file already holds changes
-nothing.
+nothing. A policy that cannot sit beside the interface's existing ones (direct
+beside anything else) is refused with the command that replaces them;
+--replace drops every existing policy for the interface first. The running
+daemon picks the change up within a few seconds; no restart.
+```
+
+Flags:
+
+```text
+      --replace[=true|false]   Drop every existing policy for the interface before adding this one
 ```
 
 Examples:
@@ -223,6 +232,7 @@ Examples:
 sudo niac attachment-policy add en16=direct
 sudo niac attachment-policy add eth0=access:200
 sudo niac attachment-policy add eth0=trunk:200,201,202
+sudo niac attachment-policy add --replace en10=trunk:200
 ```
 
 ### `niac attachment-policy list`
@@ -251,20 +261,23 @@ niac attachment-policy list
 Withdraw an approval from the policy file.
 
 ```text
-niac attachment-policy remove <POLICY>
+niac attachment-policy remove <POLICY|INTERFACE>
 ```
 
 ```text
-Remove one policy from the policy file. Run as root (an elevated shell on
-Windows). The argument must match a line of the file exactly as 'list' prints it;
-a policy the daemon was given as a flag is not in the file and is removed by
-dropping the flag.
+Remove a policy from the policy file: one line exactly as 'list' prints it,
+or every policy for an interface given by name alone. Run as root (an elevated
+shell on Windows). A policy the daemon was given as a flag is not in the file
+and is removed by dropping the flag. The running daemon picks the change up
+within a few seconds; a scenario already running on the interface keeps
+running until it stops.
 ```
 
 Examples:
 
 ```bash
 sudo niac attachment-policy remove en16=direct
+sudo niac attachment-policy remove en10
 ```
 
 ### `niac backup`
@@ -1768,7 +1781,7 @@ with the recovery file described in docs/DEPLOYMENT.md.
 Flags:
 
 ```text
-      --data-dir niac daemon             NIAC data directory (default: the one niac daemon uses when run by this user)
+      --data-dir niac daemon             NIAC data directory (default: the installed service's, else the one niac daemon uses for this user)
       --generate-password[=true|false]   Generate a strong password and print it once
       --password-stdin[=true|false]      Read the password from the first line of standard input
       --username string                  Administrator username (default "admin")
@@ -1779,12 +1792,12 @@ Examples:
 ```bash
 # Packaged Linux service (runs as niac; data in /var/lib/niac/.niac)
 sudo systemctl stop niac
-sudo -u niac niac setup --data-dir /var/lib/niac/.niac --generate-password
+sudo -u niac niac setup --generate-password
 sudo systemctl start niac
 
 # macOS package (data in /usr/local/niac/.niac, runs as root)
 sudo launchctl unload /Library/LaunchDaemons/com.niac.plist
-sudo /usr/local/niac/niac setup --data-dir /usr/local/niac/.niac --generate-password
+sudo /usr/local/niac/niac setup --generate-password
 sudo launchctl load -w /Library/LaunchDaemons/com.niac.plist
 
 # From a secret store, with a chosen username

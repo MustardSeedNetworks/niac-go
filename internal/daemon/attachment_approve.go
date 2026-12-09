@@ -56,7 +56,7 @@ func (d *Daemon) ApproveAttachment(request api.AttachmentPolicy) error {
 		return apierr.Wrap(err, apierr.Conflict,
 			fmt.Sprintf("Interface %s is already approved in a way %s contradicts.", policy.Interface, entry),
 			"Pick the mode the interface is already approved for, or remove that approval with "+
-				"`niac attachment-policy remove` from a root shell and restart the daemon.").WithField("mode")
+				"`niac attachment-policy add --replace` from a root shell.").WithField("mode")
 	}
 	if len(merged) == len(d.cfg.AttachmentPolicies) {
 		return nil
@@ -169,7 +169,7 @@ func privilegedOwner() string {
 // approveHint names the CLI line that records entry from a privileged shell.
 func approveHint(entry string) string {
 	if runtime.GOOS == "windows" {
-		return "Run `niac attachment-policy add " + entry + "` from an elevated PowerShell, then restart the daemon."
+		return "Run `niac attachment-policy add " + entry + "` from an elevated PowerShell; the daemon applies it without a restart."
 	}
-	return "Run `sudo niac attachment-policy add " + entry + "`, then restart the daemon."
+	return "Run `sudo niac attachment-policy add " + entry + "`; the daemon applies it without a restart."
 }

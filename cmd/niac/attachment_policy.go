@@ -28,11 +28,12 @@ import (
 // contradictory flags do.
 func resolveAttachmentPolicies(
 	store policyStore, flagValues []string,
-) (merged, fromFlags []attachpolicy.Policy, err error) {
-	if fromFlags, err = attachpolicy.ParseAll(flagValues); err != nil {
+) ([]attachpolicy.Policy, []attachpolicy.Policy, error) {
+	fromFlags, err := attachpolicy.ParseAll(flagValues)
+	if err != nil {
 		return nil, nil, err
 	}
-	merged, err = mergeAttachmentPolicies(store.path, store.trust, flagValues)
+	merged, err := mergeAttachmentPolicies(store.path, store.trust, flagValues)
 	return merged, fromFlags, err
 }
 
@@ -86,7 +87,7 @@ func mergeAttachmentPolicies(
 	}
 	if err != nil {
 		logging.Errorf(
-			"Ignoring attachment policy file %s: %v. Fix it, then restart the daemon; "+
+			"Ignoring attachment policy file %s: %v. Fix it; the daemon re-reads it within seconds, and "+
 				"until then only --attachment-policy flags approve an interface.", path, err,
 		)
 		return fromFlags, nil
@@ -136,9 +137,9 @@ The file is attachment-policy.conf in the daemon's configuration directory:
 /usr/local/niac on macOS, /etc/niac on Linux, %ProgramData%\NiAC on Windows.
 It holds one policy per line in the --attachment-policy syntax
 (` + attachpolicy.Syntax + `); blank lines and lines starting with # are ignored.
-The daemon reads it at start, so a change made here needs a daemon restart,
-and any running simulation stops with it; an approval made through the daemon
-applies at once. It merges with --attachment-policy flags:
+The running daemon checks it every two seconds (and on SIGHUP) and applies a
+change without a restart, so running scenarios keep running. It merges with
+--attachment-policy flags:
 the same policy in both counts once, a contradiction stops the daemon. A file
 anyone but root (SYSTEM or Administrators on Windows) could have written is
 ignored. Only an administrator can approve through the daemon. A daemon
@@ -224,7 +225,7 @@ daemon picks the change up within a few seconds; no restart.`,
 					return append(kept, entry), fmt.Sprintf("Replaced %s with %s in %s.",
 						orNone(existing), entry, editor.path), nil
 				}
-				if err := attachpolicy.Validate(append(parsedEntries(lines), policy)); err != nil {
+				if attachpolicy.Validate(append(parsedEntries(lines), policy)) != nil {
 					return nil, "", fmt.Errorf("%s already approves %s as %s, and %s cannot sit beside it; "+
 						"to replace it, %s", editor.path, policy.Interface, strings.Join(existing, ", "),
 						entry, rerunCommand(cmd, "--replace "+entry))

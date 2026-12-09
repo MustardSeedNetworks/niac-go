@@ -47,7 +47,11 @@ func TestReloadAttachmentPolicies(t *testing.T) {
 		want    []string
 		wantErr bool
 	}{
-		{name: "the file merged with the flags", file: "en10=trunk:200\n", want: []string{"lo0=direct", "en10=trunk:200"}},
+		{
+			name: "the file merged with the flags",
+			file: "en10=trunk:200\n",
+			want: []string{"lo0=direct", "en10=trunk:200"},
+		},
 		{name: "a missing file leaves the flags", want: []string{"lo0=direct"}},
 		{name: "a broken file changes nothing", file: "en10=bridge\n", want: []string{"lo0=direct"}, wantErr: true},
 		{

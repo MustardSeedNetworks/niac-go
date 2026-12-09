@@ -161,7 +161,7 @@ func policyDenied(binding Binding) Diagnostic {
 		binding.Interface, binding.Mode)
 	denied.Hint = fmt.Sprintf("Only an administrator can approve it: start on it from the Simulation page "+
 		"and confirm, or run `niac simulation start --approve-interface` with an admin token. "+
-		"`%s niac attachment-policy add %s=%s` plus a daemon restart also approves it "+
+		"`%s niac attachment-policy add %s=%s` also approves it, live "+
 		"(docs/ATTACHMENTS.md, \"Approving an interface\").",
 		privilegePrefix(), binding.Interface, value)
 	return denied
