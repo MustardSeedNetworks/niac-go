@@ -125,7 +125,11 @@ function AppStateProvider({ children }: { children: ReactNode }) {
     intervalMs: POLL_INTERVALS.medium,
     enabled: simStatus.data?.running === true,
   });
-  const interfaces = useApiResource(fetchInterfaces, ['interfaces']);
+  // While a scenario runs its interface's link state is live news (a cable
+  // pulled, a tester unplugged); idle, the list only feeds the pickers.
+  const interfaces = useApiResource(fetchInterfaces, ['interfaces'], {
+    intervalMs: simStatus.data?.running ? POLL_INTERVALS.slow : undefined,
+  });
 
   // Memoize context value to prevent unnecessary re-renders
   const value = useMemo(

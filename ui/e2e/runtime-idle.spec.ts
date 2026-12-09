@@ -10,7 +10,7 @@ test('an idle daemon is neutral rather than all-clear', async ({ page, request }
     const rollup = page.getByTestId('status-rollup');
     await expect(rollup).toHaveAttribute('data-state', 'idle');
     await expect(rollup).toContainText('No simulation is running');
-    await expect(rollup).not.toContainText('All clear');
+    await expect(rollup).not.toContainText('Running');
   });
 });
 

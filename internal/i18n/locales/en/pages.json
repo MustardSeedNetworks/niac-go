@@ -271,7 +271,7 @@
     "viewDensityLabel": "View density"
   },
   "dashboard": {
-    "description": "Live counters, run snapshots, and quick actions for the active NIAC stack.",
+    "description": "What is running, what a tester plugged into it sees, and how to stop it.",
     "errorPanel": {
       "clickHint": "Select a type to inject it on the Fault Injection page.",
       "title": "Error Injection Types"
@@ -306,17 +306,10 @@
       "noDaemonBody": "Counters cannot be read without a daemon, so none are shown. Start NIAC in daemon mode to see live state.",
       "running_one": "Simulating {{count}} device on {{iface}}",
       "running_other": "Simulating {{count}} devices on {{iface}}",
+      "runningBody": "A tester plugged into the port on {{iface}} sees them.",
+      "runningNamed_one": "Running {{scenario}}: {{count}} simulated device on {{iface}}",
+      "runningNamed_other": "Running {{scenario}}: {{count}} simulated devices on {{iface}}",
       "uptimeLabel": "Uptime"
-    },
-    "stats": {
-      "devicesOnline": "Devices Online",
-      "devicesOnlineHelper": "Active network devices",
-      "dhcpLabel": "DHCP",
-      "dnsLabel": "DNS",
-      "packetsTitle": "Packets",
-      "queriesTitle": "Queries",
-      "rxLabel": "RX",
-      "txLabel": "TX"
     },
     "status": {
       "noInterface": "No interface"
@@ -988,6 +981,7 @@
     "eyebrow": "Overview",
     "fabric": {
       "attachment": "Attachment",
+      "detailsSummary": "Networks and routes ({{networks}} networks, {{routes}} routes)",
       "dropReason": {
         "attachment_source_rejected": "source not allowed on the attachment",
         "discovery_not_on_attachment": "discovery from devices off the tester's segment (expected)",
@@ -1035,6 +1029,22 @@
     "noCapturedRuns": "No captured runs yet.",
     "noOlderRuns": "No older retained runs.",
     "noUsableInterfaces": "No usable interfaces",
+    "now": {
+      "dhcp": "DHCP requests",
+      "dns": "DNS queries",
+      "interface": "Interface",
+      "linkDown": "down",
+      "linkNone": "no link",
+      "linkUnknown": "link not reported",
+      "linkUp": "link up",
+      "problemDown": "{{iface}} is down on this host. Bring it up, then check its cable.",
+      "problemNoLink": "{{iface}} has no link. Check the cable from {{iface}} to the tester or switch port.",
+      "quiet": "Nothing from a tester yet. Plug one into {{iface}} and run its test.",
+      "received": "packets received",
+      "sent": "packets sent",
+      "testerTitle": "From the tester",
+      "title": "What's happening now"
+    },
     "olderRuns": "Older runs",
     "pickConfigHint": "Pick one below — Start unlocks once you do",
     "preview": {
@@ -1076,22 +1086,18 @@
       "noDaemonBody": "Simulations are started and stopped by the daemon, so nothing here can report its state until one is running.",
       "running_one": "Simulating {{count}} device on {{iface}}",
       "running_other": "Simulating {{count}} devices on {{iface}}",
+      "runningBody": "A tester plugged into the port on {{iface}} sees them.",
+      "runningNamed_one": "Running {{scenario}}: {{count}} simulated device on {{iface}}",
+      "runningNamed_other": "Running {{scenario}}: {{count}} simulated devices on {{iface}}",
       "uptimeLabel": "Uptime"
     },
     "running": {
       "active": "ACTIVE",
-      "configHelper": "Configuration file",
-      "devicesHelper": "Simulated devices",
       "downloadYaml": "Download YAML",
       "downloadYamlTitle": "Download the running config as YAML (the equivalent of niac config dump).",
-      "interfaceHelper": "Network interface",
-      "startedHelper": "Start time",
-      "startedLabel": "Started",
       "stopButton": "Stop Simulation",
       "stoppingLabel": "Stopping…",
       "title": "Simulation Running",
-      "uptimeHelper": "Time running",
-      "uptimeLabel": "Uptime",
       "viewDevices": "View Devices"
     },
     "sessions": {
@@ -1114,7 +1120,8 @@
     "startTitlePickConfig": "Pick a config below first",
     "startTitlePickInterface": "Pick a network interface first",
     "stopConfirmLabel": "Stop",
-    "stopConfirmMessage": "Are you sure you want to stop the simulation? This will interrupt the current run.",
+    "stopConfirmMessage_one": "The simulated device leaves {{iface}}, and a tester there stops seeing it. You can start again at any time.",
+    "stopConfirmMessage_other": "The {{count}} simulated devices leave {{iface}}, and a tester there stops seeing them. You can start again at any time.",
     "stopConfirmTitle": "Stop simulation?",
     "stopSuccess": "Simulation stopped",
     "title": "Simulation"

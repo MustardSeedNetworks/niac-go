@@ -441,7 +441,10 @@ export function RuntimeControlPage() {
           setStopTarget(null);
         }}
         title={t('runtime.stopConfirmTitle')}
-        message={t('runtime.stopConfirmMessage')}
+        message={t('runtime.stopConfirmMessage', {
+          count: (stopTarget ?? simStatus)?.deviceCount ?? 0,
+          iface: (stopTarget ?? simStatus)?.interface ?? '',
+        })}
         confirmLabel={t('runtime.stopConfirmLabel')}
       />
     </div>

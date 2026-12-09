@@ -547,20 +547,27 @@ func (d *Daemon) StartSimulation(req api.SimulationRequest) error {
 	if err != nil {
 		return scrubConfigSecrets(err, nil)
 	}
+	// The name is read before an example is resolved: resolving turns it into
+	// inline data, whose staged file name means nothing to the operator.
+	name, _ := exampleReference(req)
 	return scrubConfigSecrets(
-		d.startGeneration(resolveExampleRequest(d.withDefaultBinding(req)), generation, false),
+		d.startGeneration(resolveExampleRequest(d.withDefaultBinding(req)), generation, name, false),
 		nil,
 	)
 }
 
-func (d *Daemon) startGeneration(req api.SimulationRequest, generation string, recovering bool) error {
+// startGeneration starts one session. configName is the scenario name the
+// operator picked; empty names the session after its configuration file.
+func (d *Daemon) startGeneration(
+	req api.SimulationRequest, generation, configName string, recovering bool,
+) error {
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	return d.startGenerationLocked(req, generation, recovering)
+	return d.startGenerationLocked(req, generation, configName, recovering)
 }
 
 func (d *Daemon) startGenerationLocked(
-	req api.SimulationRequest, generation string, recovering bool,
+	req api.SimulationRequest, generation, configName string, recovering bool,
 ) (err error) {
 	sessionID, binding, err := d.prepareSessionStart(req, recovering)
 	if err != nil {
@@ -607,7 +614,7 @@ func (d *Daemon) startGenerationLocked(
 		defer func() { finish(committed) }()
 	}
 
-	simulation := newSimulation(sessionID, binding, req, configPath, cfg, compiled, resources)
+	simulation := newSimulation(sessionID, binding, req, configPath, configName, cfg, compiled, resources)
 	simulation.runtimeGeneration = generation
 	if persistErr := d.commitSimulationGeneration(simulation, recovering); persistErr != nil {
 		resources.stop()
@@ -658,7 +665,7 @@ func newSimulation(
 	sessionID string,
 	binding fabric.Binding,
 	req api.SimulationRequest,
-	configPath string,
+	configPath, configName string,
 	cfg *config.Config,
 	compiled *fabric.Topology,
 	resources simulationResources,
@@ -668,13 +675,16 @@ func newSimulation(
 	intent.ConfigPath = configPath
 	intent.ConfigData = ""
 	intent.ScenarioName = ""
+	if configName == "" {
+		configName = filepath.Base(configPath)
+	}
 	return &Simulation{
 		SessionID:  sessionID,
 		Request:    intent,
 		Interface:  req.Interface,
 		Binding:    binding,
 		ConfigPath: configPath,
-		ConfigName: filepath.Base(configPath),
+		ConfigName: configName,
 		StartedAt:  time.Now(),
 		engine:     resources.engine,
 		stack:      resources.stack,

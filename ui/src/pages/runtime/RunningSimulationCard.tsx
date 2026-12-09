@@ -3,7 +3,6 @@ import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 import { fetchConfig } from '../../api/client';
 import type { SimulationStatus } from '../../api/types';
-import { StatBlock } from '../../components/StatBlock';
 import { iconSizes } from '../../constants/sizes';
 import { useActionFailure } from '../../hooks/useActionFailure';
 import type { TFunction } from '../../i18n';
@@ -13,18 +12,12 @@ import { StatusPill } from '../../shared/StatusPill';
 import { ActionButton } from '../../ui/ActionButton';
 import { ActionFailure } from '../../ui/ActionFailure';
 import { SmallText } from '../../ui/Typography';
-import { formatTime, formatUptime } from '../../utils/format';
+import { WhatsHappeningNow } from './WhatsHappeningNow';
 
 export interface RunningSimulationCardProps {
   simStatus: Pick<
     SimulationStatus,
-    | 'interface'
-    | 'configName'
-    | 'configPath'
-    | 'deviceCount'
-    | 'uptimeSeconds'
-    | 'startedAt'
-    | 'fabric'
+    'interface' | 'configName' | 'uptimeSeconds' | 'startedAt' | 'fabric'
   >;
   stopping: boolean;
   onStop: () => void;
@@ -45,7 +38,6 @@ export function RunningSimulationCard({
   message,
 }: RunningSimulationCardProps) {
   const { t } = useTranslation('pages');
-  const { t: tCommon } = useTranslation('common');
   const navigate = useNavigate();
   const downloadFailure = useActionFailure([simStatus.startedAt]);
 
@@ -72,103 +64,12 @@ export function RunningSimulationCard({
       data-testid="running-simulation-card"
     >
       <div className="stack-lg">
-        <div className="grid gap-comfortable md:grid-cols-2 lg:grid-cols-3">
-          <StatBlock
-            label={tCommon('labels.interface')}
-            value={simStatus.interface || '—'}
-            helper={t('runtime.running.interfaceHelper')}
-          />
-          <StatBlock
-            label={tCommon('labels.config')}
-            value={simStatus.configName || '—'}
-            helper={simStatus.configPath || t('runtime.running.configHelper')}
-          />
-          <StatBlock
-            label={tCommon('labels.devices')}
-            value={simStatus.deviceCount.toString()}
-            helper={t('runtime.running.devicesHelper')}
-          />
-          <StatBlock
-            label={t('runtime.running.uptimeLabel')}
-            value={formatUptime(simStatus.uptimeSeconds)}
-            helper={t('runtime.running.uptimeHelper')}
-          />
-          <StatBlock
-            label={t('runtime.running.startedLabel')}
-            value={simStatus.startedAt ? formatTime(simStatus.startedAt) : '—'}
-            helper={t('runtime.running.startedHelper')}
-          />
-        </div>
-
-        {simStatus.fabric && (
-          <div className="stack border-t border-hairline pt-4">
-            <div className="flex flex-wrap gap-default text-sm text-text-secondary">
-              <span>
-                {t('runtime.fabric.attachment')}: {simStatus.fabric.topology.binding.attachment}
-              </span>
-              <span>
-                {t('runtime.fabric.physicalVlan')}:{' '}
-                {simStatus.fabric.topology.binding.physicalVlan ?? t('runtime.fabric.untagged')}
-              </span>
-              <span>
-                {t('runtime.fabric.forwarded')}: {simStatus.fabric.forwarded}
-              </span>
-              <span>
-                {t('runtime.fabric.drops')}: {simStatus.fabric.drops}
-              </span>
-              <span>
-                {t('runtime.fabric.received')}: {simStatus.fabric.received}
-              </span>
-              <span>
-                {t('runtime.fabric.transmitted')}: {simStatus.fabric.transmitted}
-              </span>
-            </div>
-            {simStatus.fabric.dropReasons && (
-              <p className="text-sm text-text-secondary" data-testid="fabric-drop-reasons">
-                {t('runtime.fabric.dropReasons')}:{' '}
-                {Object.entries(simStatus.fabric.dropReasons)
-                  .sort(([, a], [, b]) => b - a)
-                  .map(([reason, count]) => `${dropReasonLabel(t, reason)} ${count}`)
-                  .join(' · ')}
-              </p>
-            )}
-            <div className="grid gap-default lg:grid-cols-2">
-              <div>
-                <SmallText className="text-text-muted uppercase">
-                  {t('runtime.fabric.virtualNetworks')}
-                </SmallText>
-                <ul className="mt-tight text-sm text-text-primary">
-                  {(simStatus.fabric.topology.networks ?? []).map((network) => (
-                    <li key={network.name}>
-                      {network.name} · {network.prefix} · {t('runtime.fabric.virtualVlan')}:{' '}
-                      {network.virtualVlan ?? t('runtime.fabric.none')}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-              <div>
-                <SmallText className="text-text-muted uppercase">
-                  {t('runtime.fabric.routes')}
-                </SmallText>
-                <ul className="mt-tight text-sm text-text-primary">
-                  {(simStatus.fabric.topology.routes ?? []).map((route) => (
-                    <li key={`${route.device}-${route.destination}-${route.via}`}>
-                      {route.device}: {route.destination} → {route.via}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {message && <SmallText className="text-status-success">{message}</SmallText>}
-
         <div className="flex flex-wrap gap-default">
           {/* While a simulation runs, stopping it is the page's primary
               action — it was drawn as an outline beside two ghosts, so the
               running card had no primary at all. Red because it ends the
-              run; it is confirmed before it fires. */}
+              run; it is confirmed before it fires. It sits first, above the
+              detail, so a long scenario never pushes it off the screen. */}
           <ActionButton
             action="stop"
             variant="destructive"
@@ -197,15 +98,84 @@ export function RunningSimulationCard({
           </ActionButton>
         </div>
         <ActionFailure error={downloadFailure.error} data-testid="runtime-download-error" />
+        {message && <SmallText className="text-status-success">{message}</SmallText>}
+
+        <WhatsHappeningNow session={simStatus} />
+
+        {simStatus.fabric && (
+          <details className="border-t border-hairline pt-3" data-testid="running-fabric-details">
+            <summary className="cursor-pointer text-sm font-medium text-text-secondary">
+              {t('runtime.fabric.detailsSummary', {
+                networks: simStatus.fabric.topology.networks?.length ?? 0,
+                routes: simStatus.fabric.topology.routes?.length ?? 0,
+              })}
+            </summary>
+            <div className="stack mt-heading">
+              <div className="flex flex-wrap gap-default text-sm text-text-secondary">
+                <span>
+                  {t('runtime.fabric.attachment')}: {simStatus.fabric.topology.binding.attachment}
+                </span>
+                <span>
+                  {t('runtime.fabric.physicalVlan')}:{' '}
+                  {simStatus.fabric.topology.binding.physicalVlan ?? t('runtime.fabric.untagged')}
+                </span>
+                <span>
+                  {t('runtime.fabric.forwarded')}: {simStatus.fabric.forwarded}
+                </span>
+                <span>
+                  {t('runtime.fabric.drops')}: {simStatus.fabric.drops}
+                </span>
+                <span>
+                  {t('runtime.fabric.received')}: {simStatus.fabric.received}
+                </span>
+                <span>
+                  {t('runtime.fabric.transmitted')}: {simStatus.fabric.transmitted}
+                </span>
+              </div>
+              {simStatus.fabric.dropReasons && (
+              <p className="text-sm text-text-secondary" data-testid="fabric-drop-reasons">
+                {t('runtime.fabric.dropReasons')}:{' '}
+                {Object.entries(simStatus.fabric.dropReasons)
+                  .sort(([, a], [, b]) => b - a)
+                  .map(([reason, count]) => `${dropReasonLabel(t, reason)} ${count}`)
+                  .join(' · ')}
+              </p>
+            )}
+            <div className="grid gap-default lg:grid-cols-2">
+                <div>
+                  <SmallText className="text-text-muted uppercase">
+                    {t('runtime.fabric.virtualNetworks')}
+                  </SmallText>
+                  <ul className="mt-tight text-sm text-text-primary">
+                    {(simStatus.fabric.topology.networks ?? []).map((network) => (
+                      <li key={network.name}>
+                        {network.name} · {network.prefix} · {t('runtime.fabric.virtualVlan')}:{' '}
+                        {network.virtualVlan ?? t('runtime.fabric.none')}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+                <div>
+                  <SmallText className="text-text-muted uppercase">
+                    {t('runtime.fabric.routes')}
+                  </SmallText>
+                  <ul className="mt-tight text-sm text-text-primary">
+                    {(simStatus.fabric.topology.routes ?? []).map((route) => (
+                      <li key={`${route.device}-${route.destination}-${route.via}`}>
+                        {route.device}: {route.destination} → {route.via}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              </div>
+            </div>
+          </details>
+        )}
       </div>
     </Card>
   );
 }
 
-/**
- * The words for one fabric drop reason. Each key is written out so the
- * catalog extractor keeps it; a reason this build does not know shows as-is.
- */
 function dropReasonLabel(t: TFunction<'pages'>, reason: string): string {
   switch (reason) {
     case 'discovery_not_on_attachment':

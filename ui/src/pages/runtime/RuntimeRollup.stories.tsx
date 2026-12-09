@@ -16,7 +16,7 @@ const meta: Meta<typeof RuntimeRollup> = {
   play: async ({ canvas }) => {
     await expect(canvas.getByTestId('status-rollup')).toHaveAttribute('data-state', 'idle');
     await expect(canvas.getByText('Idle')).toBeVisible();
-    await expect(canvas.queryByText('All clear')).not.toBeInTheDocument();
+    await expect(canvas.queryByText('Running')).not.toBeInTheDocument();
   },
 };
 

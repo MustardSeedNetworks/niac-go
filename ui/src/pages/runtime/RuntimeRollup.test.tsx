@@ -75,6 +75,6 @@ describe('RuntimeRollup', () => {
     });
     expect(state(container)).toBe('idle');
     expect(screen.getByText('No simulation is running')).toBeInTheDocument();
-    expect(screen.queryByText('All clear')).not.toBeInTheDocument();
+    expect(screen.queryByText('Running')).not.toBeInTheDocument();
   });
 });

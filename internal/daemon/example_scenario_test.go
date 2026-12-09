@@ -78,7 +78,37 @@ func TestStartAcceptsAnExampleByName(t *testing.T) {
 			if !strings.Contains(filepath.Base(status.ConfigPath), ".inline.yaml") {
 				t.Errorf("config path = %q, want the session's staged copy", status.ConfigPath)
 			}
+			// The operator picked basic-network; the staged file's name means
+			// nothing to them.
+			if status.ConfigName != "basic-network" {
+				t.Errorf("config name = %q, want basic-network", status.ConfigName)
+			}
 		})
+	}
+}
+
+// Recovery restarts the staged copy, so the name has to come from the record.
+func TestAnExampleKeepsItsNameAcrossARestart(t *testing.T) {
+	exampleTestHost(t)
+	recoveryPath := filepath.Join(t.TempDir(), activeSimulationFileName)
+
+	first := recoveryTestDaemon(t, recoveryPath)
+	if err := first.StartSimulation(api.SimulationRequest{
+		Interface: "recovery0", ScenarioName: "basic-network",
+	}); err != nil {
+		t.Fatalf("StartSimulation: %v", err)
+	}
+	first.mu.Lock()
+	if err := first.stopSimulationLocked(false); err != nil {
+		first.mu.Unlock()
+		t.Fatalf("shutdown stop: %v", err)
+	}
+	first.mu.Unlock()
+
+	second := recoveryTestDaemon(t, recoveryPath)
+	second.recoverActiveSimulation()
+	if status := second.GetStatus(); !status.Running || status.ConfigName != "basic-network" {
+		t.Fatalf("recovered status running=%v name=%q, want basic-network", status.Running, status.ConfigName)
 	}
 }
 

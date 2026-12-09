@@ -125,19 +125,9 @@
   "dashboard": {
     "label": "Panel",
     "title": "Panel",
-    "description": "Contadores en vivo, instantáneas de ejecución y acciones rápidas para la pila NIAC activa.",
+    "description": "Qué se está ejecutando, qué ve un equipo de prueba conectado y cómo detenerlo.",
     "status": {
       "noInterface": "Sin interfaz"
-    },
-    "stats": {
-      "devicesOnline": "Dispositivos en línea",
-      "devicesOnlineHelper": "Dispositivos de red activos",
-      "packetsTitle": "Paquetes",
-      "rxLabel": "RX",
-      "txLabel": "TX",
-      "queriesTitle": "Consultas",
-      "dnsLabel": "DNS",
-      "dhcpLabel": "DHCP"
     },
     "quickActions": {
       "faultInjectionDescription": "Inyecte errores y reproduzca archivos PCAP",
@@ -172,7 +162,10 @@
       "noDaemonBody": "Los contadores no se pueden leer sin un daemon, así que no se muestra ninguno. Inicie NIAC en modo daemon para ver el estado en vivo.",
       "running_one": "Simulando {{count}} dispositivo en {{iface}}",
       "running_other": "Simulando {{count}} dispositivos en {{iface}}",
-      "uptimeLabel": "Tiempo activo"
+      "uptimeLabel": "Tiempo activo",
+      "runningNamed_one": "En ejecución {{scenario}}: {{count}} dispositivo simulado en {{iface}}",
+      "runningNamed_other": "En ejecución {{scenario}}: {{count}} dispositivos simulados en {{iface}}",
+      "runningBody": "Un equipo de prueba conectado al puerto de {{iface}} los ve."
     }
   },
   "runtime": {
@@ -207,7 +200,6 @@
       "confirmMessage": "El escenario {{session}} ya no se restaurará cuando el daemon se reinicie. Esta acción no se puede deshacer."
     },
     "stopConfirmTitle": "¿Detener la simulación?",
-    "stopConfirmMessage": "¿Está seguro de que desea detener la simulación? Esto interrumpirá la ejecución actual.",
     "stopConfirmLabel": "Detener",
     "daemonModeInstructions": "Para usar los controles de simulación, inicie NIAC en modo daemon:",
     "interfaceLabel": "Interfaz de red",
@@ -227,13 +219,6 @@
     "running": {
       "title": "Simulación en ejecución",
       "active": "ACTIVA",
-      "interfaceHelper": "Interfaz de red",
-      "configHelper": "Archivo de configuración",
-      "devicesHelper": "Dispositivos simulados",
-      "uptimeLabel": "Tiempo activo",
-      "uptimeHelper": "Tiempo en ejecución",
-      "startedLabel": "Iniciado",
-      "startedHelper": "Hora de inicio",
       "stoppingLabel": "Deteniendo…",
       "stopButton": "Detener simulación",
       "viewDevices": "Ver dispositivos",
@@ -279,7 +264,8 @@
         "invalid_ipv4_checksum": "suma de verificación IPv4 incorrecta",
         "attachment_source_rejected": "origen no permitido en la conexión",
         "no_route": "sin ruta"
-      }
+      },
+      "detailsSummary": "Redes y rutas ({{networks}} redes, {{routes}} rutas)"
     },
     "preview": {
       "selectedPrefix": "Seleccionado:",
@@ -307,7 +293,10 @@
       "noDaemonBody": "Las simulaciones las inicia y detiene el daemon, así que nada aquí puede informar de su estado hasta que haya uno en ejecución.",
       "running_one": "Simulando {{count}} dispositivo en {{iface}}",
       "running_other": "Simulando {{count}} dispositivos en {{iface}}",
-      "uptimeLabel": "Tiempo activo"
+      "uptimeLabel": "Tiempo activo",
+      "runningNamed_one": "En ejecución {{scenario}}: {{count}} dispositivo simulado en {{iface}}",
+      "runningNamed_other": "En ejecución {{scenario}}: {{count}} dispositivos simulados en {{iface}}",
+      "runningBody": "Un equipo de prueba conectado al puerto de {{iface}} los ve."
     },
     "recentRunsTitle": "Historial de ejecuciones",
     "newerRuns": "Ejecuciones más recientes",
@@ -348,7 +337,25 @@
       "trunkVlansLabel": "VLAN de trunk (separadas por comas)",
       "accessVlanInvalid": "Introduzca una VLAN entre 1 y 4094.",
       "trunkVlansInvalid": "Introduzca VLAN entre 1 y 4094, separadas por comas."
-    }
+    },
+    "now": {
+      "title": "Qué está pasando ahora",
+      "interface": "Interfaz",
+      "linkUp": "enlace activo",
+      "linkNone": "sin enlace",
+      "linkDown": "inactiva",
+      "linkUnknown": "enlace no informado",
+      "testerTitle": "Desde el equipo de prueba",
+      "received": "paquetes recibidos",
+      "sent": "paquetes enviados",
+      "dhcp": "solicitudes DHCP",
+      "dns": "consultas DNS",
+      "quiet": "Todavía no llega nada de un equipo de prueba. Conecte uno a {{iface}} y ejecute su prueba.",
+      "problemNoLink": "{{iface}} no tiene enlace. Revise el cable de {{iface}} al equipo de prueba o al puerto del switch.",
+      "problemDown": "{{iface}} está inactiva en este equipo. Actívela y luego revise su cable."
+    },
+    "stopConfirmMessage_one": "El dispositivo simulado deja {{iface}} y un equipo de prueba allí deja de verlo. Puede volver a iniciar en cualquier momento.",
+    "stopConfirmMessage_other": "Los {{count}} dispositivos simulados dejan {{iface}} y un equipo de prueba allí deja de verlos. Puede volver a iniciar en cualquier momento."
   },
   "newSimWizard": {
     "status": {

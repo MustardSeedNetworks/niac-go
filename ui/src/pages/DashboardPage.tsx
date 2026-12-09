@@ -1,3 +1,4 @@
+import type { TFunction } from 'i18next';
 import {
   Activity,
   ChevronDown,
@@ -6,24 +7,29 @@ import {
   Network,
   Play,
   PlugZap,
-  SatelliteDish,
-  Server,
+  Square,
   Terminal,
   Zap,
 } from 'lucide-react';
 import { memo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { ErrorType } from '../api/types';
+import type { ErrorType, SimulationStatus } from '../api/types';
 import { iconSizes } from '../constants/sizes';
-import { useAppState } from '../contexts/AppContext';
+import { useAppContext, useAppState } from '../contexts/AppContext';
 import { useSimulationStatus } from '../hooks/useSimulationStatus';
+import { useStopSimulation } from '../hooks/useStopSimulation';
 import { ButtonLink } from '../shared/Button';
 import { Card } from '../shared/Card';
 import { CategoryChip } from '../shared/CategoryChip';
+import { ConfirmDialog } from '../shared/ConfirmDialog';
+import { ActionButton } from '../ui/ActionButton';
+import { ActionFailure } from '../ui/ActionFailure';
+import { useDialogLabels } from '../ui/dialogLabels';
 import { linkTo } from '../ui/linkTo';
 import { type RollupState, StatusRollup } from '../ui/StatusRollup';
 import { AccentLink, H2 } from '../ui/Typography';
 import { formatNumber, formatTime, formatUptime } from '../utils/format';
+import { WhatsHappeningNow } from './runtime/WhatsHappeningNow';
 
 /**
  * quickActions is the destination list, not the copy: each tile is named by
@@ -64,44 +70,24 @@ const quickActions = [
 /**
  * Dashboard Page - Command Center
  *
- * Live counters, run snapshots, and quick actions for the active NIAC stack.
+ * What is running, what a tester plugged into it sees, and how to stop it.
  */
 export function DashboardPage() {
   const { t } = useTranslation('pages');
-  const { data: stats } = useAppState('stats');
+  const dialogLabels = useDialogLabels();
   const { data: history } = useAppState('history');
   const { data: errorInfo } = useAppState('errorTypes');
   const { data: simStatus, loading: simLoading } = useSimulationStatus();
+  const { selectedSession } = useAppContext();
+  const stop = useStopSimulation();
   const [showErrorCatalog, setShowErrorCatalog] = useState(false);
 
-  const isRunning = simStatus?.running ?? false;
-  const uptimeSeconds = simStatus?.uptimeSeconds ?? 0;
+  // The scenario this browser is looking at: the header switcher's pick, or
+  // the daemon's only one.
+  const running = selectedSession ?? (simStatus?.running ? simStatus : null);
+  const uptimeSeconds = running?.uptimeSeconds ?? 0;
 
-  const rollupState: RollupState =
-    simLoading || !simStatus ? 'unknown' : simStatus.degraded ? 'warn' : 'ok';
-
-  const rollupHeadline = simLoading
-    ? t('dashboard.rollup.checking')
-    : !simStatus
-      ? t('dashboard.rollup.noDaemon')
-      : simStatus.degraded
-        ? (simStatus.degradedReason ?? t('dashboard.rollup.degraded'))
-        : isRunning
-          ? t('dashboard.rollup.running', {
-              count: simStatus.deviceCount,
-              iface: simStatus.interface ?? t('dashboard.status.noInterface'),
-            })
-          : t('dashboard.rollup.idle');
-
-  const rollupBody = simLoading
-    ? undefined
-    : !simStatus
-      ? t('dashboard.rollup.noDaemonBody')
-      : simStatus.degraded
-        ? t('dashboard.rollup.degradedBody')
-        : isRunning
-          ? undefined
-          : t('dashboard.rollup.idleBody');
+  const rollup = describeRollup(t, simLoading, simStatus, running);
 
   return (
     <div className="stack-xl animate-fade-in">
@@ -119,102 +105,64 @@ export function DashboardPage() {
           than green — no simulation running is the normal resting state, not
           a success. */}
       <StatusRollup
-        state={rollupState}
-        headline={rollupHeadline}
-        body={rollupBody}
+        state={rollup.state}
+        headline={rollup.headline}
+        body={rollup.body}
         figures={[
           {
             label: t('dashboard.rollup.devicesLabel'),
-            value: simStatus ? String(simStatus.deviceCount) : '—',
+            value: running ? String(running.deviceCount) : '—',
           },
           {
             label: t('dashboard.rollup.uptimeLabel'),
             value: uptimeSeconds > 0 ? formatUptime(uptimeSeconds) : '—',
           },
         ]}
-        /* The overview's one primary action. It sits on the rollup because
-           that is where the page answers "is anything running". It replaces
-           the quick-action tile of the same name: the same label twice on
-           one page, once as a shortcut among equals, is not a primary.
-           While a simulation runs, Start would contradict the headline, so
-           it becomes a link to the Runtime page, where Stop is confirmed. */
-        actions={<SimulationAction running={isRunning} />}
+        /* The overview's one primary action, on the rollup because that is
+           where the page answers "is anything running". Idle, it starts one;
+           running, it stops the scenario the headline names, confirmed first,
+           with the Simulation page one click away. */
+        actions={
+          running ? (
+            <>
+              <ActionButton
+                action="stop"
+                variant="destructive"
+                disabled={stop.stopping}
+                onClick={() => stop.request(running)}
+                data-testid="dashboard-stop-simulation"
+                icon={<Square className={iconSizes.md} />}
+              >
+                {stop.stopping
+                  ? t('runtime.running.stoppingLabel')
+                  : t('runtime.running.stopButton')}
+              </ActionButton>
+              <ButtonLink
+                variant="secondary"
+                renderLink={linkTo('/runtime', 'dashboard-view-simulation')}
+                icon={<Eye className={iconSizes.md} />}
+              >
+                {t('dashboard.quickActions.viewSimulationLabel')}
+              </ButtonLink>
+            </>
+          ) : (
+            <ButtonLink
+              variant="primary"
+              renderLink={linkTo('/runtime', 'dashboard-start-simulation')}
+              icon={<Play className={iconSizes.md} />}
+            >
+              {t('dashboard.quickActions.startSimulationLabel')}
+            </ButtonLink>
+          )
+        }
       />
+      <ActionFailure error={stop.failure.error} data-testid="dashboard-stop-error" />
 
-      {/* Stat cards row */}
-      <div className="grid gap-comfortable sm:grid-cols-2 lg:grid-cols-4">
-        <Card className="group">
-          <div className="stack-xs">
-            <div className="flex-between">
-              <span className="text-sm font-medium text-text-muted">
-                {t('dashboard.stats.devicesOnline')}
-              </span>
-              <Server
-                className={`${iconSizes.lg} text-brand-accent group-hover:scale-110 transition-transform`}
-              />
-            </div>
-            <p className="text-3xl font-bold text-text-primary">{stats?.deviceCount ?? '—'}</p>
-            <p className="text-xs text-text-muted">{t('dashboard.stats.devicesOnlineHelper')}</p>
-          </div>
+      {running && (
+        <Card title={t('runtime.now.title')} data-testid="dashboard-now">
+          <WhatsHappeningNow session={running} />
         </Card>
-
-        {/* Honest pair: RX and TX are both real, labeled counters — neither
-            is smuggled into the other's helper text. */}
-        <Card className="group">
-          <div className="stack-xs">
-            <div className="flex-between">
-              <span className="text-sm font-medium text-text-muted">
-                {t('dashboard.stats.packetsTitle')}
-              </span>
-              <Activity
-                className={`${iconSizes.lg} text-status-success group-hover:scale-110 transition-transform`}
-              />
-            </div>
-            <div className="flex items-end gap-comfortable">
-              <div>
-                <p className="text-2xl font-bold text-text-primary">
-                  {stats ? formatNumber(stats.stack.packetsReceived) : '—'}
-                </p>
-                <p className="text-xs text-text-muted">{t('dashboard.stats.rxLabel')}</p>
-              </div>
-              <div>
-                <p className="text-2xl font-bold text-text-primary">
-                  {stats ? formatNumber(stats.stack.packetsSent) : '—'}
-                </p>
-                <p className="text-xs text-text-muted">{t('dashboard.stats.txLabel')}</p>
-              </div>
-            </div>
-          </div>
-        </Card>
-
-        {/* Honest pair: DNS and DHCP are both real, labeled counters. */}
-        <Card className="group">
-          <div className="stack-xs">
-            <div className="flex-between">
-              <span className="text-sm font-medium text-text-muted">
-                {t('dashboard.stats.queriesTitle')}
-              </span>
-              <SatelliteDish
-                className={`${iconSizes.lg} text-status-warning group-hover:scale-110 transition-transform`}
-              />
-            </div>
-            <div className="flex items-end gap-comfortable">
-              <div>
-                <p className="text-2xl font-bold text-text-primary">
-                  {stats ? formatNumber(stats.stack.dnsQueries) : '—'}
-                </p>
-                <p className="text-xs text-text-muted">{t('dashboard.stats.dnsLabel')}</p>
-              </div>
-              <div>
-                <p className="text-2xl font-bold text-text-primary">
-                  {stats ? formatNumber(stats.stack.dhcpRequests) : '—'}
-                </p>
-                <p className="text-xs text-text-muted">{t('dashboard.stats.dhcpLabel')}</p>
-              </div>
-            </div>
-          </div>
-        </Card>
-      </div>
+      )}
 
       {/* Main content grid */}
       <div className="grid gap-spacious lg:grid-cols-3">
@@ -312,26 +260,67 @@ export function DashboardPage() {
           </div>
         </Card>
       </div>
+      <ConfirmDialog
+        {...dialogLabels}
+        open={stop.pending !== null}
+        onConfirm={() => void stop.confirm()}
+        onCancel={stop.cancel}
+        title={t('runtime.stopConfirmTitle')}
+        message={t('runtime.stopConfirmMessage', {
+          count: stop.pending?.deviceCount ?? 0,
+          iface: stop.pending?.interface ?? '',
+        })}
+        confirmLabel={t('runtime.stopConfirmLabel')}
+      />
     </div>
   );
 }
 
-function SimulationAction({ running }: { running: boolean }) {
-  const { t } = useTranslation('pages');
-  return (
-    <ButtonLink
-      variant="primary"
-      renderLink={linkTo(
-        '/runtime',
-        running ? 'dashboard-view-simulation' : 'dashboard-start-simulation',
-      )}
-      icon={running ? <Eye className={iconSizes.md} /> : <Play className={iconSizes.md} />}
-    >
-      {running
-        ? t('dashboard.quickActions.viewSimulationLabel')
-        : t('dashboard.quickActions.startSimulationLabel')}
-    </ButtonLink>
-  );
+/**
+ * The rollup's state and words. Idle is calm rather than green: nothing
+ * running is the resting state, not a success. A degraded run is the one
+ * state the daemon names itself, so its reason becomes the headline.
+ */
+function describeRollup(
+  t: TFunction<'pages'>,
+  loading: boolean,
+  simStatus: SimulationStatus | null,
+  running: SimulationStatus | null,
+): { state: RollupState; headline: string; body?: string } {
+  if (loading) return { state: 'unknown', headline: t('dashboard.rollup.checking') };
+  if (!simStatus) {
+    return {
+      state: 'unknown',
+      headline: t('dashboard.rollup.noDaemon'),
+      body: t('dashboard.rollup.noDaemonBody'),
+    };
+  }
+  if (simStatus.degraded) {
+    return {
+      state: 'warn',
+      headline: simStatus.degradedReason ?? t('dashboard.rollup.degraded'),
+      body: t('dashboard.rollup.degradedBody'),
+    };
+  }
+  if (!running) {
+    return {
+      state: 'idle',
+      headline: t('dashboard.rollup.idle'),
+      body: t('dashboard.rollup.idleBody'),
+    };
+  }
+  const iface = running.interface ?? t('dashboard.status.noInterface');
+  return {
+    state: 'ok',
+    headline: running.configName
+      ? t('dashboard.rollup.runningNamed', {
+          count: running.deviceCount,
+          iface,
+          scenario: running.configName,
+        })
+      : t('dashboard.rollup.running', { count: running.deviceCount, iface }),
+    body: t('dashboard.rollup.runningBody', { iface }),
+  };
 }
 
 /**

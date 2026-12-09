@@ -8,10 +8,10 @@
  *     is gone
  *   - "View all history" points at the real Recent Runs section on
  *     /runtime instead of the top of that page
- *   - the RX/TX and DNS/DHCP stat cards show both real counters as a
- *     labeled pair, not one smuggled into the other's helper text
- *   - the primary action is "Start a Simulation" when idle and "View
- *     Simulation" while one runs, both linking to /runtime
+ *   - while a scenario runs, "What's happening now" names it, its port and
+ *     link state, and what has come in from a tester; idle, no dead counters
+ *   - the primary action is "Start a Simulation" when idle and Stop (with a
+ *     one-sentence confirmation) while one runs
  */
 
 import enPages from '@locales/en/pages.json';
@@ -36,6 +36,13 @@ const fetchNeighbors = vi.fn();
 const fetchVersion = vi.fn();
 const fetchErrorTypes = vi.fn<() => Promise<ErrorInjectionInfo>>();
 const fetchInterfaces = vi.fn();
+const stopSimulation = vi.fn();
+
+// An authenticated operator, so Stop is not gated by scope.
+vi.mock('../contexts/ScopeContext', () => ({
+  useActionPermission: () => ({ disabled: false }),
+  useScope: () => ({ isAdmin: true }),
+}));
 
 vi.mock('../api/client', () => ({
   fetchSimulationStatus: () => fetchSimulationStatus(),
@@ -46,6 +53,7 @@ vi.mock('../api/client', () => ({
   fetchVersion: () => fetchVersion(),
   fetchErrorTypes: () => fetchErrorTypes(),
   fetchInterfaces: () => fetchInterfaces(),
+  stopSimulation: (sessionId?: string) => stopSimulation(sessionId),
 }));
 
 const stats: StackStatsResponse = {
@@ -121,22 +129,91 @@ describe('DashboardPage', () => {
     });
   });
 
-  it('renders RX and TX as an honest labeled pair, not one hidden in helper text', async () => {
+  it('shows what has come in from the tester while a scenario runs', async () => {
     renderDashboard();
-    await screen.findByText('1,000'); // RX value renders once stats resolve
-    expect(screen.getByText('1,000')).toBeInTheDocument();
-    expect(screen.getByText('200')).toBeInTheDocument();
-    expect(screen.getByText('RX')).toBeInTheDocument();
-    expect(screen.getByText('TX')).toBeInTheDocument();
+    const now = await screen.findByTestId('dashboard-now');
+    await within(now).findByText('1,000');
+    const tester = within(now).getByTestId('now-tester');
+    expect(tester).toHaveTextContent('1,000packets received');
+    expect(tester).toHaveTextContent('200packets sent');
+    expect(tester).toHaveTextContent('12DHCP requests');
+    expect(tester).toHaveTextContent('40DNS queries');
+    expect(within(now).queryByTestId('now-quiet')).not.toBeInTheDocument();
   });
 
-  it('renders DNS and DHCP as an honest labeled pair, not one hidden in helper text', async () => {
+  it('says to plug a tester in when nothing has arrived yet', async () => {
+    fetchStats.mockReset().mockResolvedValue({
+      ...stats,
+      stack: { ...stats.stack, packetsReceived: 0, packetsSent: 0 },
+    });
     renderDashboard();
-    await screen.findByText('40');
-    expect(screen.getByText('40')).toBeInTheDocument();
-    expect(screen.getByText('12')).toBeInTheDocument();
-    expect(screen.getByText('DNS')).toBeInTheDocument();
-    expect(screen.getByText('DHCP')).toBeInTheDocument();
+    expect(await screen.findByTestId('now-quiet')).toHaveTextContent(
+      'Nothing from a tester yet. Plug one into eth0 and run its test.',
+    );
+  });
+
+  it.each([
+    [{ present: true, up: true, link: true }, 'link up', null],
+    [
+      { present: true, up: true, link: false },
+      'no link',
+      'eth0 has no link. Check the cable from eth0 to the tester or switch port.',
+    ],
+    [
+      { present: true, up: false, link: false },
+      'down',
+      'eth0 is down on this host. Bring it up, then check its cable.',
+    ],
+  ])('reports the interface link state %o and its fix', async (state, label, problem) => {
+    fetchInterfaces.mockReset().mockResolvedValue({
+      interfaces: [{ name: 'eth0', description: '', addresses: [], approved: [], ...state }],
+    });
+    renderDashboard();
+    await waitFor(() => expect(screen.getByTestId('now-link')).toHaveTextContent(label));
+    if (problem) expect(screen.getByTestId('now-problem')).toHaveTextContent(problem);
+    else expect(screen.queryByTestId('now-problem')).not.toBeInTheDocument();
+  });
+
+  it('names the scenario the operator picked', async () => {
+    fetchSimulationStatus.mockReset().mockResolvedValue({
+      running: true,
+      sessionId: 'default',
+      deviceCount: 310,
+      uptimeSeconds: 120,
+      interface: 'en10',
+      configName: 'hospital',
+    });
+    renderDashboard();
+    expect(
+      await screen.findByText('Running hospital: 310 simulated devices on en10'),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText('A tester plugged into the port on en10 sees them.'),
+    ).toBeInTheDocument();
+  });
+
+  it('stops the running scenario only after a one-sentence confirmation', async () => {
+    stopSimulation.mockReset().mockResolvedValue({ status: 'stopped' });
+    renderDashboard();
+    (await screen.findByTestId('dashboard-stop-simulation')).click();
+    expect(
+      await screen.findByText(
+        'The 5 simulated devices leave eth0, and a tester there stops seeing them. You can start again at any time.',
+      ),
+    ).toBeInTheDocument();
+    expect(stopSimulation).not.toHaveBeenCalled();
+    screen.getByRole('button', { name: 'Stop' }).click();
+    await waitFor(() => expect(stopSimulation).toHaveBeenCalledWith('default'));
+  });
+
+  it('shows an idle daemon as idle, with no dead counters', async () => {
+    fetchSimulationStatus
+      .mockReset()
+      .mockResolvedValue({ running: false, deviceCount: 0, uptimeSeconds: 0 });
+    const { container } = renderDashboard();
+    await screen.findByText('No simulation is running');
+    expect(container.querySelector('[data-state]')).toHaveAttribute('data-state', 'idle');
+    expect(screen.queryByTestId('dashboard-now')).not.toBeInTheDocument();
   });
 
   it('does not render an Automation timeline card duplicating Recent Runs', async () => {
@@ -161,10 +238,11 @@ describe('DashboardPage', () => {
     expect(screen.queryByText('View Simulation')).not.toBeInTheDocument();
   });
 
-  it('offers "View Simulation" instead of Start while a simulation runs', async () => {
+  it('offers Stop and "View Simulation" instead of Start while a simulation runs', async () => {
     renderDashboard();
     const link = await screen.findByText('View Simulation');
     expect(link.closest('a')).toHaveAttribute('href', '/runtime');
+    expect(screen.getByTestId('dashboard-stop-simulation')).toBeInTheDocument();
     expect(screen.queryByText('Start a Simulation')).not.toBeInTheDocument();
   });
 
@@ -186,9 +264,7 @@ describe('DashboardPage', () => {
     expect(await screen.findByText('The daemon is not answering')).toBeInTheDocument();
     const rollup = container.querySelector('[data-state]');
     expect(rollup).toHaveAttribute('data-state', 'unknown');
-    // Devices and Uptime are unmeasurable without a daemon, not zero. The
-    // stat cards below print their own dashes for the same reason, so scope
-    // the count to the rollup's own figures.
+    // Devices and Uptime are unmeasurable without a daemon, not zero.
     expect(within(rollup as HTMLElement).getAllByText('—')).toHaveLength(2);
   });
 
