@@ -19,6 +19,7 @@ const approveBody = `{"interface":"en10","mode":"direct"}`
 // fake daemon behind the approval route, the first step-up-guarded action.
 type stepUpHarness struct {
 	*accountHarness
+
 	daemon  *preflightDaemon
 	cookies []*http.Cookie
 	csrf    string
@@ -177,11 +178,15 @@ func TestStepUpConfirmedApprovalStillValidates(t *testing.T) {
 		wantStatus int
 		wantCode   apierr.Code
 	}{
-		{"unknown field", `{"interface":"en10","mode":"direct","path":"/etc"}`, nil,
-			http.StatusBadRequest, apierr.InvalidInput},
-		{"daemon refusal passes through", `{"interface":"en99","mode":"direct"}`,
+		{
+			"unknown field", `{"interface":"en10","mode":"direct","path":"/etc"}`, nil,
+			http.StatusBadRequest, apierr.InvalidInput,
+		},
+		{
+			"daemon refusal passes through", `{"interface":"en99","mode":"direct"}`,
 			apierr.New(apierr.InterfaceNotFound, "Interface en99 does not exist on this host.", "Pick one of en10."),
-			http.StatusNotFound, apierr.InterfaceNotFound},
+			http.StatusNotFound, apierr.InterfaceNotFound,
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

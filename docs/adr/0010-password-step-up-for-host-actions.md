@@ -27,9 +27,9 @@ Actions that change the host, rather than NIAC's own configuration, need a
 2. A correct password returns a random 256-bit token, held by the daemon only
    as its SHA-256, **bound to the calling session**, valid for **five
    minutes**, and **spent on first use**, matching or not.
-3. The guarded request carries the token in `X-NIAC-Step-Up`. A handler
+3. The guarded request carries the token in `X-Niac-Step-Up`. A handler
    wrapper (`requireStepUp`) refuses a mutating request without a valid token
-   with 403 `permission_denied`, field `X-NIAC-Step-Up`; the UI reads that
+   with 403 `permission_denied`, field `X-Niac-Step-Up`; the UI reads that
    field, asks for the password and retries the request once. Safe methods pass.
 4. A wrong password is 403 with field `password`, **not 401**, so the client
    does not refresh or end a session that is still valid.

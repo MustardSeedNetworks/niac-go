@@ -9,7 +9,7 @@ const approveAttachment = vi.fn();
 const preflightSimulation = vi.fn();
 const scope = vi.hoisted(() => ({ isAdmin: true }));
 vi.mock('../../api/client', () => ({
-  approveAttachment: (policy: unknown) => approveAttachment(policy),
+  approveAttachment: (policy: unknown, password: string) => approveAttachment(policy, password),
   preflightSimulation: (payload: unknown) => preflightSimulation(payload),
   fetchAttachmentPolicies: () => Promise.resolve({ policies: [] }),
   fetchSimulationAttachments: () => Promise.resolve({ routed: false, attachments: [] }),
@@ -21,6 +21,7 @@ vi.mock('../../contexts/ScopeContext', () => ({
 }));
 
 const request = { interface: 'en10', scenarioName: 'modern-hospital' };
+const password = 'correct horse battery staple 42';
 const safeReport = { safe: true, diagnostics: [], topology: { networks: [], binding: {} } };
 
 describe('PreflightStep on an interface no policy approves', () => {
@@ -42,10 +43,12 @@ describe('PreflightStep on an interface no policy approves', () => {
     expect(screen.getByTestId('approve-interface-dialog')).toHaveTextContent(
       'Allow NIAC to send simulated traffic on en10? This puts simulated devices on that network.',
     );
+    expect(screen.getByTestId('approve-interface-confirm')).toBeDisabled();
+    await user.type(screen.getByTestId('step-up-password'), password);
     await user.click(screen.getByTestId('approve-interface-confirm'));
 
     await waitFor(() => expect(onStart).toHaveBeenCalledTimes(1));
-    expect(approveAttachment).toHaveBeenCalledWith({ interface: 'en10', mode: 'direct' });
+    expect(approveAttachment).toHaveBeenCalledWith({ interface: 'en10', mode: 'direct' }, password);
     expect(onStart).toHaveBeenCalledWith(
       expect.objectContaining({ interface: 'en10', attachmentMode: 'direct' }),
     );
@@ -63,30 +66,45 @@ describe('PreflightStep on an interface no policy approves', () => {
     await user.selectOptions(screen.getByTestId('approve-interface-mode'), 'trunk');
     await user.clear(screen.getByTestId('approve-interface-vlans'));
     await user.type(screen.getByTestId('approve-interface-vlans'), '201, 200');
+    await user.type(screen.getByTestId('step-up-password'), password);
     await user.click(screen.getByTestId('approve-interface-confirm'));
 
     await waitFor(() =>
-      expect(approveAttachment).toHaveBeenCalledWith({
-        interface: 'en10',
-        mode: 'trunk',
-        allowedVlans: [200, 201],
-      }),
+      expect(approveAttachment).toHaveBeenCalledWith(
+        { interface: 'en10', mode: 'trunk', allowedVlans: [200, 201] },
+        password,
+      ),
     );
   });
 
-  it('keeps the dialog open with the daemon refusal inline', async () => {
-    const user = userEvent.setup();
-    approveAttachment.mockRejectedValue(
+  it.each([
+    [
+      'the daemon refusal',
       new ApiError('This daemon cannot record the approval.', 403, 'permission_denied', []),
-    );
+    ],
+    [
+      'a wrong password',
+      new ApiError(
+        'That password is not correct.',
+        403,
+        'permission_denied',
+        [],
+        undefined,
+        'Re-enter your NIAC password.',
+        'password',
+      ),
+    ],
+  ])('keeps the dialog open with %s inline', async (_, refusal) => {
+    const user = userEvent.setup();
+    approveAttachment.mockRejectedValue(refusal);
 
     render(<PreflightStep request={request} onStart={vi.fn()} />);
     await user.click(await screen.findByTestId('wizard-preflight-start'));
+    await user.type(screen.getByTestId('step-up-password'), password);
     await user.click(screen.getByTestId('approve-interface-confirm'));
 
-    expect(await screen.findByTestId('approve-interface-error')).toHaveTextContent(
-      'This daemon cannot record the approval.',
-    );
+    expect(await screen.findByTestId('approve-interface-error')).toHaveTextContent(refusal.message);
+    expect(screen.getByTestId('approve-interface-dialog')).toBeInTheDocument();
     expect(preflightSimulation).not.toHaveBeenCalled();
   });
 

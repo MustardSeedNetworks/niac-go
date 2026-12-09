@@ -15,6 +15,7 @@ import {
   requestText,
 } from './requestCore';
 import { requestJsonWithProgress } from './requestUpload';
+import { requestWithStepUp } from './stepUp';
 import type {
   AlertConfig,
   CloneDeviceRequest,
@@ -308,9 +309,9 @@ export const fetchUsableInterfaces = () =>
 export const fetchSimulationStatus = () => deduplicatedGet<SimulationStatus>('/api/v1/simulation');
 export const fetchAttachmentPolicies = () =>
   deduplicatedGet<AttachmentPoliciesResponse>('/api/v1/attachment-policies');
-/** Approve one interface binding for simulated traffic; admin scope only. */
-export const approveAttachment = (policy: AttachmentPolicy) =>
-  requestJsonCamelCase<AttachmentPoliciesResponse>('/api/v1/attachment-policies', policy, {
+/** Approve one interface binding for simulated traffic, confirmed with the administrator's password. */
+export const approveAttachment = (policy: AttachmentPolicy, password: string) =>
+  requestWithStepUp<AttachmentPoliciesResponse>(password, '/api/v1/attachment-policies', policy, {
     method: 'POST',
   });
 export const fetchSimulationAttachments = (payload: SimulationRequest) =>

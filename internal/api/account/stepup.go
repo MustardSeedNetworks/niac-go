@@ -23,6 +23,9 @@ import (
 // confirm a dialog, short enough that a token left in memory is soon useless.
 const StepUpLifetime = 5 * time.Minute
 
+// stepUpTokenBytes is the token's entropy: 256 bits.
+const stepUpTokenBytes = 32
+
 // ErrStepUpRequired means a sensitive request carried no step-up token, or one
 // that is unknown, expired, already used or minted for another session.
 var ErrStepUpRequired = errors.New("account: re-enter the password to confirm this action")
@@ -47,7 +50,7 @@ func (a *Account) StepUp(ctx context.Context, client, sessionID, plaintext strin
 	}
 	a.guard.Reset()
 
-	raw := make([]byte, 32)
+	raw := make([]byte, stepUpTokenBytes)
 	if _, err = rand.Read(raw); err != nil {
 		return "", time.Time{}, fmt.Errorf("generate the step-up token: %w", err)
 	}

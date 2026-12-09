@@ -22,7 +22,7 @@ import (
 )
 
 // StepUpHeader carries a step-up token on the sensitive request it confirms.
-const StepUpHeader = "X-NIAC-Step-Up"
+const StepUpHeader = "X-Niac-Step-Up"
 
 // StepUpRequest is the body of POST /api/v1/auth/step-up.
 type StepUpRequest struct {

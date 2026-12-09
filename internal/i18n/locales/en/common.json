@@ -87,6 +87,10 @@
     },
     "signOut": "Sign out",
     "signOutUnconfirmed": "Sign-out could not be confirmed with NIAC. Close the browser to end the session, or sign in and sign out again.",
+    "stepUp": {
+      "hint": "This changes the host, so NIAC asks for your password again.",
+      "label": "Your NIAC password"
+    },
     "username": "Username"
   },
   "buttons": {

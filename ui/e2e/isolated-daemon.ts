@@ -1,11 +1,11 @@
-import { type ChildProcess, spawn } from 'node:child_process';
+import { type ChildProcess, execFileSync, spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { resolve } from 'node:path';
-import { type APIRequestContext, expect } from '@playwright/test';
-import { E2E_ADMIN_TOKEN } from './helpers/auth';
+import { type APIRequestContext, type BrowserContext, expect } from '@playwright/test';
+import { E2E_ADMIN_TOKEN, TEST_CREDENTIALS } from './helpers/auth';
 
 async function unusedPort(): Promise<number> {
   const server = createServer();
@@ -33,10 +33,20 @@ export async function withIsolatedDaemon(
   // policy file of its own under the data root, which it can as this user,
   // instead of the installed root-owned one.
   ownPolicyFile = false,
+  // On for a test that signs a person in (signInAsAdministrator): the
+  // administrator account TEST_CREDENTIALS names is set up before the start.
+  withAdministrator = false,
 ) {
   const root = await mkdtemp(resolve(tmpdir(), 'niac-browser-isolated-'));
   try {
     await seed?.(root);
+    if (withAdministrator) {
+      // The data directory is the library root's parent, as the daemon derives it.
+      execFileSync(resolve('../niac'), ['setup', '--data-dir', root, '--password-stdin'], {
+        input: `${TEST_CREDENTIALS.password}\n`,
+        stdio: ['pipe', 'ignore', 'inherit'],
+      });
+    }
     // The admin token the request fixture and the browser already present.
     const tokenFile = resolve(root, 'tokens.json');
     await writeFile(
@@ -111,6 +121,19 @@ export async function withIsolatedDaemon(
   } finally {
     await rm(root, { recursive: true });
   }
+}
+
+/**
+ * Sign the page's browser context in as the administrator, the way the sign-in
+ * form does, so its requests carry session cookies. The cookie session wins
+ * over the bearer the E2E projects also send, so the step-up and every other
+ * session-only path see a person, not automation.
+ */
+export async function signInAsAdministrator(context: BrowserContext, baseURL: string) {
+  const response = await context.request.post(`${baseURL}/api/v1/auth/login`, {
+    data: { username: TEST_CREDENTIALS.username, password: TEST_CREDENTIALS.password },
+  });
+  expect(response.ok(), await response.text()).toBe(true);
 }
 
 interface RunningDaemon {
