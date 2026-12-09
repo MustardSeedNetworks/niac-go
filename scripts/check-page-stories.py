@@ -33,8 +33,8 @@ REQUIRED_STORIES = ("Empty", "Loaded", "Error")
 # The registry's lazy imports are the route table's own statement of which
 # component serves a path — reading them means the gate cannot drift from it.
 LAZY_IMPORT = re.compile(
-    r"lazy\(\(\)\s*=>\s*import\('\./pages/(?P<file>[\w/]+)'\)"
-    r"\.then\(\(m\)\s*=>\s*\(\{\s*default:\s*m\.(?P<export>\w+)\s*\}\)\)"
+    r"lazyPage\(\(\)\s*=>\s*import\('\./pages/(?P<file>[\w/]+)'\)"
+    r"\.then\(\(m\)\s*=>\s*m\.(?P<export>\w+)\)"
 )
 
 
