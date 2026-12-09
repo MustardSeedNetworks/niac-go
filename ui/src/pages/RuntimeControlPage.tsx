@@ -2,7 +2,7 @@ import { Activity, BellRing, PlugZap } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toActionError } from '../api/actionError';
-import { fetchUsableInterfaces, startSimulation, stopSimulation } from '../api/client';
+import { fetchInterfaces, startSimulation, stopSimulation } from '../api/client';
 import type {
   LibraryNetwork,
   NetworkInterface,
@@ -13,6 +13,7 @@ import { ConfigPicker } from '../components/simulation/ConfigPicker';
 import { PreflightStep } from '../components/wizard/PreflightStep';
 import { iconSizes } from '../constants/sizes';
 import { useAppContext } from '../contexts/AppContext';
+import { useScope } from '../contexts/ScopeContext';
 import { useActionFailure } from '../hooks/useActionFailure';
 import { useSimulationStatus } from '../hooks/useSimulationStatus';
 import type { ActionErrorValue } from '../shared/ActionError';
@@ -49,6 +50,7 @@ import { SelectedNetworkPreview } from './runtime/SelectedNetworkPreview';
 export function RuntimeControlPage() {
   const dialogLabels = useDialogLabels();
   const { t } = useTranslation('pages');
+  const { isAdmin } = useScope();
   const { data: simStatus, loading: simLoading, refetch: refetchSimStatus } = useSimulationStatus();
 
   const { simulationSettings, setSimulationSettings } = useUIStore();
@@ -96,15 +98,15 @@ export function RuntimeControlPage() {
     setStartError(undefined);
   }, []);
 
-  // Hydrate the interface dropdown so the user can pick an interface inline
-  // instead of having to open the Settings drawer. When the list cannot be
+  // Hydrate the interface dropdown with every host interface, so the user can
+  // pick any of them inline instead of having to open the Settings drawer. When the list cannot be
   // read the picker would only say "no interfaces", so say why and offer a retry.
   const [interfacesError, setInterfacesError] = useState<ActionErrorValue | null>(null);
   const loadInterfaces = useCallback(async (isCancelled: () => boolean) => {
     setInterfacesLoading(true);
     setInterfacesError(null);
     try {
-      const resp = await fetchUsableInterfaces();
+      const resp = await fetchInterfaces();
       if (!isCancelled()) setInterfaces(resp.interfaces);
     } catch (err) {
       if (!isCancelled()) setInterfacesError(toActionError(err));
@@ -338,6 +340,7 @@ export function RuntimeControlPage() {
                   loading={interfacesLoading}
                   value={simulationSettings.selectedInterface}
                   onChange={handleInterfaceChange}
+                  canApprove={isAdmin}
                 />
                 <ActionButton
                   variant="primary"

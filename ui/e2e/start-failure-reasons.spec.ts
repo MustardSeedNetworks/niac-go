@@ -72,43 +72,6 @@ test('an interface the host does not have says so and lists the ones it has', as
   );
 });
 
-// Owner decision 2026-12-08: the policy binds every scenario. A flat one used to
-// start on any interface, loopback included, with no approval at all.
-test('a flat scenario on an interface the attachment policy does not approve gives the exact command', async ({
-  page,
-  request,
-}) => {
-  await withIsolatedDaemon(
-    request,
-    async (baseURL) => {
-      await page.goto(`${baseURL}/runtime`);
-      // The list loads after the page; read it once it has.
-      await expect(page.getByTestId('interface-e2e-dry-run0')).toBeAttached();
-      const loopback = await page
-        .getByTestId('runtime-interface')
-        .locator('option')
-        .evaluateAll((options) =>
-          options
-            .map((option) => (option as HTMLOptionElement).value)
-            .find((value) => value === 'lo' || value === 'lo0'),
-        );
-      if (!loopback) throw new Error('no loopback interface listed');
-      await expect(page.getByTestId(`interface-${loopback}`)).toContainText('not approved');
-
-      await prepare(page, loopback, basicNetwork);
-
-      await expect(page.getByTestId('preflight-diagnostic').first()).toContainText(
-        `interface "${loopback}" is not approved`,
-      );
-      await expect(page.getByTestId('preflight-diagnostic-hint').first()).toContainText(
-        `niac attachment-policy add ${loopback}=`,
-      );
-      await expect(page.getByTestId('wizard-preflight-start')).toBeDisabled();
-    },
-    'e2e-dry-run0=direct',
-  );
-});
-
 // Owner decision 2026-12-08: a start never replaces a running scenario. It is
 // refused beside Start, naming the scenario and how to stop it. The page hides
 // Start while it knows a scenario runs, so this is the race it cannot see:

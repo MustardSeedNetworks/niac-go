@@ -118,20 +118,3 @@ func IsUsableInterface(name string) bool {
 		return len(name) >= len(prefix) && name[:len(prefix)] == prefix
 	})
 }
-
-// GetUsableInterfaces returns only usable network interfaces (ethernet, WiFi, loopback).
-func GetUsableInterfaces() ([]pcap.Interface, error) {
-	devices, err := pcap.FindAllDevs()
-	if err != nil {
-		return nil, fmt.Errorf("error finding devices: %w", err)
-	}
-
-	result := make([]pcap.Interface, 0, len(devices))
-	for _, device := range devices {
-		if IsUsableInterface(device.Name) {
-			result = append(result, device)
-		}
-	}
-
-	return result, nil
-}

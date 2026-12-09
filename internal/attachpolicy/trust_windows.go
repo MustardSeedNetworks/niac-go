@@ -30,6 +30,15 @@ func TrustSIDs(sids ...string) Trust {
 	return Trust{opts: securedir.Options{ExtraTrustedSIDs: sids}}
 }
 
+// ProcessTrust is OperatorTrust: a process that can write the policy file at
+// all is elevated, and what it writes OperatorTrust accepts.
+func ProcessTrust() Trust { return OperatorTrust() }
+
+// CanWrite reports whether this process writes files trust accepts: the
+// file Edit creates is owned by an elevated token's Administrators group, or by
+// SYSTEM for the service, both of which OperatorTrust accepts.
+func CanWrite(Trust) bool { return windows.GetCurrentProcessToken().IsElevated() }
+
 // openTrusted opens the file through securedir, which judges the file and
 // every directory above it: a trusted owner, no one else able to write, delete
 // or re-ACL, and no link anywhere on the path. It reads from the handle it

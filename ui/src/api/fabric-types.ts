@@ -3,9 +3,10 @@ import type { SimulationRequest } from './api-response-types';
 export type AttachmentMode = 'direct' | 'access' | 'trunk';
 
 /**
- * One physical binding the operator approved when starting the daemon
- * (--attachment-policy). A start outside this set is refused with
- * attachment_policy_denied, so the picker offers these rather than free input.
+ * One approved physical binding: from the daemon's --attachment-policy flags,
+ * its root-owned policy file, or an administrator's approval at start. A start
+ * outside this set is refused with attachment_policy_denied, so the picker
+ * offers these rather than free input.
  *
  * accessVlan carries the single approved VLAN in access mode; allowedVlans
  * carries the trunk's approved tag set. Direct mode carries neither.

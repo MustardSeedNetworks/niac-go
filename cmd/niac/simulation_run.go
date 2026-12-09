@@ -61,6 +61,9 @@ func runSimulationStart(ctx context.Context, options *simulationCLIOptions) erro
 	if err != nil {
 		return err
 	}
+	if err = approveInterfaceForStart(ctx, client, options, terminalPrompt(os.Stdin, os.Stderr)); err != nil {
+		return err
+	}
 	status, err := client.StartSimulation(ctx, simulationRequest(options))
 	if err != nil {
 		return err

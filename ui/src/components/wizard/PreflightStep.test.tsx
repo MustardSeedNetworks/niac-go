@@ -70,4 +70,5 @@ describe('PreflightStep validation failures', () => {
 });
 vi.mock('../../contexts/ScopeContext', () => ({
   useActionPermission: () => ({ disabled: false }),
+  useScope: () => ({ isAdmin: true }),
 }));

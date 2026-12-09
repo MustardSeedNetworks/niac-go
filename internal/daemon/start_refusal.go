@@ -12,7 +12,6 @@ import (
 	"github.com/MustardSeedNetworks/foundation/pkg/redact"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/api"
-	"github.com/MustardSeedNetworks/niac-go/internal/capture"
 	"github.com/MustardSeedNetworks/niac-go/internal/config"
 	"github.com/MustardSeedNetworks/niac-go/internal/fabric"
 	"github.com/MustardSeedNetworks/niac-go/internal/support"
@@ -31,13 +30,9 @@ func hostInterfaceRefusal(name string, dryRun, requireLink bool) error {
 	if dryRun {
 		return nil
 	}
-	devices, err := capture.GetAllInterfaces()
+	names, err := hostInterfaceNames()
 	if err != nil {
 		return fmt.Errorf("list host interfaces: %w", err)
-	}
-	names := make([]string, 0, len(devices))
-	for _, device := range devices {
-		names = append(names, device.Name)
 	}
 	if !slices.Contains(names, name) {
 		return interfaceNotFound(name, names, nil)

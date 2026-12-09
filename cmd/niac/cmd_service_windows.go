@@ -99,9 +99,8 @@ func (p *niacProgram) run() {
 		return
 	}
 
-	policies, policyErr := mergeAttachmentPolicies(
-		filepath.Join(dirs.data, attachpolicy.FileName), attachpolicy.OperatorTrust(), nil,
-	)
+	policyFile := filepath.Join(dirs.data, attachpolicy.FileName)
+	policies, policyErr := mergeAttachmentPolicies(policyFile, attachpolicy.OperatorTrust(), nil)
 	if policyErr != nil {
 		logging.Errorf("Refusing to start: %v", policyErr)
 		return
@@ -121,7 +120,9 @@ func (p *niacProgram) run() {
 		DataDir:      dirs.data,
 		DebugLevel:   daemon.DefaultDebugLevel,
 
-		AttachmentPolicies: policies,
+		AttachmentPolicies:    policies,
+		AttachmentPolicyFile:  policyFile,
+		AttachmentPolicyTrust: attachpolicy.OperatorTrust(),
 	})
 	if err != nil {
 		logging.Errorf("Failed to create daemon: %v", err)

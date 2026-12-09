@@ -15,6 +15,7 @@ vi.mock('../../api/client', () => ({
 }));
 vi.mock('../../contexts/ScopeContext', () => ({
   useActionPermission: () => ({ disabled: false }),
+  useScope: () => ({ isAdmin: true }),
 }));
 
 const request = { interface: 'eth0', configData: 'devices: []\n' } as never;

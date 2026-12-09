@@ -142,6 +142,30 @@ func Edit(path string, trust Trust, edit func(lines []string) ([]string, error))
 	return writeAtomic(path, []byte(strings.Join(lines, "\n")+"\n"))
 }
 
+// Add appends policy to the file at path unless a line already holds it, and
+// reports whether it wrote anything. The result must stay consistent, so a
+// direct approval for an interface the file already approves for access or
+// trunk, or the reverse, is refused whole.
+func Add(path string, trust Trust, policy Policy) (bool, error) {
+	entry := Format(policy)
+	added := false
+	err := Edit(path, trust, func(lines []string) ([]string, error) {
+		if slices.ContainsFunc(lines, func(line string) bool { return SameEntry(line, entry) }) {
+			return lines, nil
+		}
+		added = true
+		return append(lines, entry), nil
+	})
+	return added && err == nil, err
+}
+
+// SameEntry reports whether a file line holds the policy entry names, in
+// Format's canonical form.
+func SameEntry(line, entry string) bool {
+	policy, err := Parse(strings.TrimSpace(line))
+	return err == nil && Format(policy) == entry
+}
+
 func trimTrailingBlank(lines []string) []string {
 	for len(lines) > 0 && strings.TrimSpace(lines[len(lines)-1]) == "" {
 		lines = lines[:len(lines)-1]

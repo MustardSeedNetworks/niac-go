@@ -32,6 +32,8 @@ func (*nilDaemonController) StartSimulation(SimulationRequest) error {
 }
 func (*nilDaemonController) AttachmentPolicies() []fabric.PhysicalAttachmentPolicy { return nil }
 
+func (*nilDaemonController) ApproveAttachment(AttachmentPolicy) error { return nil }
+
 func (*nilDaemonController) SimulationAttachments(SimulationRequest) (SimulationAttachments, error) {
 	return SimulationAttachments{}, nil
 }

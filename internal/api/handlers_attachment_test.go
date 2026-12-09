@@ -9,6 +9,7 @@ import (
 
 	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
 
+	"github.com/MustardSeedNetworks/niac-go/internal/api/tokenstore"
 	"github.com/MustardSeedNetworks/niac-go/internal/config"
 	"github.com/MustardSeedNetworks/niac-go/internal/fabric"
 )
@@ -163,5 +164,122 @@ func TestHandleSimulationAttachmentsReportsLoadFailure(t *testing.T) {
 	if body.Code != apierr.InvalidInput || body.Field != "config_path" ||
 		!strings.Contains(body.Hint, "niac list scenarios") {
 		t.Fatalf("body = %+v", body)
+	}
+}
+
+// Approving an interface puts simulated devices on a real network, so only an
+// administrator may, through CSRF; every scope still reads the list.
+func TestApproveAttachment(t *testing.T) {
+	tests := []struct {
+		name       string
+		method     string
+		scope      tokenstore.TokenScope
+		csrf       bool
+		body       string
+		approveErr error
+		wantStatus int
+		wantCode   apierr.Code
+		wantPolicy bool
+	}{
+		{
+			"admin approves",
+			http.MethodPost,
+			tokenstore.ScopeAdmin,
+			true,
+			`{"interface":"en10","mode":"direct"}`,
+			nil,
+			http.StatusOK,
+			"",
+			true,
+		},
+		{
+			"read-write is refused",
+			http.MethodPost,
+			tokenstore.ScopeReadWrite,
+			true,
+			`{"interface":"en10","mode":"direct"}`,
+			nil,
+			http.StatusForbidden,
+			apierr.PermissionDenied,
+			false,
+		},
+		{
+			"read-only is refused",
+			http.MethodPost,
+			tokenstore.ScopeReadOnly,
+			true,
+			`{"interface":"en10","mode":"direct"}`,
+			nil,
+			http.StatusForbidden,
+			apierr.PermissionDenied,
+			false,
+		},
+		{
+			"missing CSRF is refused",
+			http.MethodPost,
+			tokenstore.ScopeAdmin,
+			false,
+			`{"interface":"en10","mode":"direct"}`,
+			nil,
+			http.StatusForbidden,
+			apierr.PermissionDenied,
+			false,
+		},
+		{
+			"unknown field",
+			http.MethodPost,
+			tokenstore.ScopeAdmin,
+			true,
+			`{"interface":"en10","mode":"direct","path":"/etc"}`,
+			nil,
+			http.StatusBadRequest,
+			apierr.InvalidInput,
+			false,
+		},
+		{
+			"daemon refusal passes through",
+			http.MethodPost,
+			tokenstore.ScopeAdmin,
+			true,
+			`{"interface":"en99","mode":"direct"}`,
+			apierr.New(apierr.InterfaceNotFound, "Interface en99 does not exist on this host.", "Pick one of en10."),
+			http.StatusNotFound,
+			apierr.InterfaceNotFound,
+			false,
+		},
+		{"read-only still reads", http.MethodGet, tokenstore.ScopeReadOnly, false, "", nil, http.StatusOK, "", false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			server, mux, token := newLibraryInstallServer(t, tt.scope)
+			daemon := &preflightDaemon{approveErr: tt.approveErr}
+			server.daemon = daemon
+			req := httptest.NewRequest(tt.method, "/api/v1/attachment-policies", strings.NewReader(tt.body))
+			req.Header.Set("Authorization", "Bearer "+token)
+			req.Header.Set("Content-Type", "application/json")
+			if tt.csrf {
+				req.Header.Set("X-Csrf-Token", testCSRFToken(t, server, token))
+			}
+			rec := httptest.NewRecorder()
+			mux.ServeHTTP(rec, req)
+			if rec.Code != tt.wantStatus {
+				t.Fatalf("status = %d, want %d; body=%s", rec.Code, tt.wantStatus, rec.Body.String())
+			}
+			if tt.wantCode != "" {
+				if body := decodeAPIError(t, rec); body.Code != tt.wantCode || body.Hint == "" {
+					t.Fatalf("body = %+v, want code %s with a hint", body, tt.wantCode)
+				}
+			}
+			if got := len(daemon.policies) == 1; got != tt.wantPolicy {
+				t.Fatalf("daemon policies = %v, want approved = %v", daemon.policies, tt.wantPolicy)
+			}
+		})
+	}
+}
+
+func TestApproveAttachmentRoutePolicy(t *testing.T) {
+	policy := fetchRouteManifest(t)["/api/v1/attachment-policies"]
+	if !policy.CSRF || !policy.RateLimited || policy.Scope != scopeAdmin {
+		t.Fatalf("route policy = %+v, want csrf + rate limit + admin scope", policy)
 	}
 }

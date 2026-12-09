@@ -13,6 +13,7 @@ vi.mock('../../api/client', () => ({
 
 vi.mock('../../contexts/ScopeContext', () => ({
   useActionPermission: () => ({ disabled: false }),
+  useScope: () => ({ isAdmin: true }),
 }));
 
 const request = { interface: 'lo0', scenarioName: 'modern-hospital' } as never;

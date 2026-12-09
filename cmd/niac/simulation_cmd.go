@@ -9,7 +9,7 @@ import (
 type simulationCLIOptions struct {
 	api, caCert, iface, config, scenario, session, attachment, mode string
 	accessVLAN                                                      uint16
-	insecure                                                        bool
+	insecure, approveInterface                                      bool
 }
 
 func addSimulationCommand(root *cobra.Command, _ *serviceOptions) {
@@ -58,12 +58,22 @@ func newSimulationPreflightCommand(options *simulationCLIOptions) *cobra.Command
 func newSimulationStartCommand(options *simulationCLIOptions) *cobra.Command {
 	command := &cobra.Command{
 		Use: "start", Short: "Start a scenario through the daemon",
-		Long: "Start a managed scenario through the daemon's simulation registry.",
+		Long: `Start a managed scenario through the daemon's simulation registry.
+
+An interface the daemon's attachment policy does not approve yet must be
+approved by an administrator first. On a terminal you are asked once; a script
+passes --approve-interface. Either way the approval is in the start's mode
+(direct unless --attachment-mode names another), the daemon records it in its
+policy file, and it holds across restarts. Only an admin-scoped token can
+approve an interface.`,
 		Example: `  niac simulation start -i eth0 --config clinic.yaml --session clinic
-  niac simulation start -i eth0 --config clinic.yaml --attachment-mode access --access-vlan 200`,
+  niac simulation start -i eth0 --config clinic.yaml --attachment-mode access --access-vlan 200
+  niac simulation start -i en10 --scenario clinic --approve-interface`,
 		Args: cobra.NoArgs,
 	}
 	addSimulationRequestFlags(command, options)
+	command.Flags().BoolVar(&options.approveInterface, "approve-interface", false,
+		"Approve the interface for simulated traffic if the daemon does not yet (needs an admin-scoped token)")
 	command.RunE = func(cmd *cobra.Command, _ []string) error {
 		return runSimulationStart(cmd.Context(), options)
 	}

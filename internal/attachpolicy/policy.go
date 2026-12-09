@@ -3,9 +3,10 @@
 // Package attachpolicy holds the operator's approval of which host interfaces
 // a simulation may bind, and the persistent file that records it.
 //
-// The approval is the operator's decision about which NIC a client may drive,
-// so it has exactly two sources, both outside the API: --attachment-policy
-// flags and a root-owned file at [DefaultPath]. A daemon that finds the file
+// The approval is the operator's decision about which NIC a client may drive.
+// It comes from --attachment-policy flags, from a root-owned file at
+// [DefaultPath], and from an administrator approving an interface at start,
+// which the daemon records in that same file. A daemon that finds the file
 // writable by anyone but root ignores it rather than trust it.
 package attachpolicy
 

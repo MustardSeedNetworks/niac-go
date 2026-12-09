@@ -229,7 +229,7 @@ paths:
     /api/v1/attachment-policies:
         get:
             description: |
-                The daemon's approved attachment policy set (its --attachment-policy flags merged with the root-owned policy file): which host interface may be bound, in which mode, and on which VLANs. A start outside this set is refused with attachment_policy_denied, so a client offers a binding from here rather than guessing one.
+                The daemon's approved attachment policy set (its --attachment-policy flags merged with the root-owned policy file and administrator approvals): which host interface may be bound, in which mode, and on which VLANs. A start outside this set is refused with attachment_policy_denied, so a client offers a binding from here rather than guessing one.
             operationId: getApiV1AttachmentPolicies
             responses:
                 "401":
@@ -244,6 +244,12 @@ paths:
                             schema:
                                 $ref: '#/components/schemas/Error'
                     description: Method not allowed; the Allow header lists the accepted set.
+                "429":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Rate limit exceeded for this route class.
                 "500":
                     content:
                         application/json:
@@ -251,6 +257,53 @@ paths:
                                 $ref: '#/components/schemas/Error'
                     description: Internal error.
             summary: Physical attachments the operator approved
+            tags:
+                - Simulation
+        post:
+            description: |
+                Admin scope and a CSRF token. Records one binding (`{"interface":"en10","mode":"direct"}`; `accessVlan` for access, `allowedVlans` for trunk) in the daemon's root-owned policy file and applies it without a restart, then returns the approved set. The interface must exist on the host (interface_not_found otherwise); a binding that contradicts one already approved is a conflict; a daemon that does not run as root (the Linux service account) cannot record it and answers permission_denied naming the `sudo niac attachment-policy add` command. Logged as event=attachment.approved.
+            operationId: postApiV1AttachmentPolicies
+            responses:
+                "401":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Missing or invalid bearer token.
+                "403":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Admin scope required, or CSRF token missing or invalid.
+                "405":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Method not allowed; the Allow header lists the accepted set.
+                "413":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Request body larger than 1048576 bytes.
+                "429":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Rate limit exceeded for this route class.
+                "500":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Internal error.
+            security:
+                - BearerAuth: []
+                  CsrfToken: []
+            summary: Approve a host interface for simulated traffic
             tags:
                 - Simulation
     /api/v1/auth/login:

@@ -787,7 +787,8 @@
       "directMode": "Direct cable (untagged)",
       "help": "Startup requires an administrator-approved attachment policy for the selected interface, mode, and physical VLAN.",
       "modeLabel": "Physical connection",
-      "noPolicyNotice": "No operator-approved attachment policy names {{interface}}. No scenario can start on it until an operator approves this interface with niac attachment-policy and restarts the daemon.",
+      "needsAdminApproval": "{{interface}} needs administrator approval: only an administrator can allow NIAC to send simulated traffic on it. Ask one to start a scenario on it once, then start yours.",
+      "noPolicyNotice": "No attachment policy approves {{interface}} yet. Start asks you to allow NIAC to send simulated traffic on it, once; the daemon remembers the approval.",
       "physicalVlanSummary": "Physical VLAN: {{vlan}}. Virtual VLANs remain isolated inside NIAC.",
       "resolvingBinding": "Reading the approved attachment options…",
       "safe_one": "Topology and binding preflight passed for {{count}} virtual network. Verify host-side isolation before connecting the tester.",
@@ -946,6 +947,16 @@
   "runtime": {
     "advancedHint": "(global protocol debug level)",
     "advancedLabel": "Advanced",
+    "approveInterface": {
+      "accessVlanInvalid": "Enter one VLAN from 1 to 4094.",
+      "accessVlanLabel": "Access VLAN",
+      "confirm": "Allow and start",
+      "modeLabel": "Attachment mode",
+      "question": "Allow NIAC to send simulated traffic on {{interface}}? This puts simulated devices on that network.",
+      "title": "Allow simulated traffic?",
+      "trunkVlansInvalid": "Enter VLANs from 1 to 4094, separated by commas.",
+      "trunkVlansLabel": "Trunk VLANs (comma-separated)"
+    },
     "clients": {
       "device": "Device",
       "empty": "No client has sent a frame into this scenario yet.",
@@ -995,7 +1006,8 @@
     "interfaceHint": {
       "down": "{{name}} is down or has no link, so nothing could reach the simulated devices. Bring it up and connect it before starting.",
       "missing": "{{name}} is approved but does not exist on this host. Plug it in or create it, then reload this page.",
-      "notApproved": "No attachment policy approves {{name}}, so no scenario starts on it. Approve it with `sudo niac attachment-policy add {{name}}=direct`, then restart the daemon."
+      "needsAdminApproval": "{{name}} needs administrator approval: only an administrator can allow NIAC to send simulated traffic on it.",
+      "notApproved": "No attachment policy approves {{name}} yet. An administrator is asked to allow it when starting a scenario on it."
     },
     "interfaceLabel": "Network interface",
     "interfaceLoadingOption": "Loading…",
@@ -1004,10 +1016,11 @@
       "approved": "approved ({{approved}})",
       "down": "down",
       "missing": "approved ({{approved}}), not found on this host",
+      "needsAdminApproval": "needs administrator approval",
       "noLink": "no link",
-      "notApproved": "not approved"
+      "notApproved": "not approved yet, asks at start"
     },
-    "interfaceTitle": "Pick the host interface the daemon should bind to. Loopback (lo0/lo) is safest for local testing, once the attachment policy approves it.",
+    "interfaceTitle": "Pick the host interface the daemon should bind to. Loopback (lo0/lo) is safest for local testing. An interface no policy approves yet is approved once, by an administrator, when a scenario starts on it.",
     "label": "Simulation",
     "newerRuns": "Newer runs",
     "noCapturedRuns": "No captured runs yet.",

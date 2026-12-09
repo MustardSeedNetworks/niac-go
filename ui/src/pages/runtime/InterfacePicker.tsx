@@ -11,6 +11,8 @@ interface InterfacePickerProps {
   loading: boolean;
   value: string;
   onChange: (event: React.ChangeEvent<HTMLSelectElement>) => void;
+  /** The caller may approve an interface no policy names (admin scope). */
+  canApprove: boolean;
 }
 
 /** A policy's binding in the policy-file syntax: direct, access:200, trunk:200,201. */
@@ -29,10 +31,17 @@ export function bindingLabel(policy: AttachmentPolicy): string {
  * The interface choice for a start, saying for each interface whether the
  * attachment policy approves it and whether it can carry traffic now, and for
  * the chosen one what to do about it. The daemon lists approved interfaces
- * first. Nothing is disabled: a start on an unapproved interface is refused
- * with its own reason beside Start, which names the command that approves it.
+ * first, then every other interface on the host. Nothing is disabled: an
+ * administrator approves an unapproved interface when starting on it, and
+ * anyone else is told it needs an administrator's approval.
  */
-export function InterfacePicker({ interfaces, loading, value, onChange }: InterfacePickerProps) {
+export function InterfacePicker({
+  interfaces,
+  loading,
+  value,
+  onChange,
+  canApprove,
+}: InterfacePickerProps) {
   const { t } = useTranslation('pages');
   const status = (iface: NetworkInterface): string => {
     const approved = iface.approved.map(bindingLabel).join(', ');
@@ -40,7 +49,9 @@ export function InterfacePicker({ interfaces, loading, value, onChange }: Interf
     if (!iface.up) return t('runtime.interfaceStatus.down');
     if (!iface.link) return t('runtime.interfaceStatus.noLink');
     if (iface.approved.length > 0) return t('runtime.interfaceStatus.approved', { approved });
-    return t('runtime.interfaceStatus.notApproved');
+    return canApprove
+      ? t('runtime.interfaceStatus.notApproved')
+      : t('runtime.interfaceStatus.needsAdminApproval');
   };
   const selected = interfaces.find((iface) => iface.name === value);
   const hint = selected ? selectedHint(selected) : null;
@@ -49,7 +60,9 @@ export function InterfacePicker({ interfaces, loading, value, onChange }: Interf
     if (!iface.present) return t('runtime.interfaceHint.missing', { name: iface.name });
     if (!iface.up || !iface.link) return t('runtime.interfaceHint.down', { name: iface.name });
     if (iface.approved.length === 0)
-      return t('runtime.interfaceHint.notApproved', { name: iface.name });
+      return canApprove
+        ? t('runtime.interfaceHint.notApproved', { name: iface.name })
+        : t('runtime.interfaceHint.needsAdminApproval', { name: iface.name });
     return null;
   }
 

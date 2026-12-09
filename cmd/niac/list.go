@@ -18,7 +18,6 @@ import (
 
 type listOptions struct {
 	root string
-	all  bool
 }
 
 func addListCommand(root *cobra.Command, _ *serviceOptions) {
@@ -50,43 +49,30 @@ Walk and capture output reads the on-disk content library.`,
 	listCmd.PersistentFlags().
 		StringVar(&options.root, "root", "", "Library root (default: NIAC_LIBRARY_ROOT or ~/.niac/library)")
 
-	listCmd.AddCommand(newListInterfacesCmd(options))
+	listCmd.AddCommand(newListInterfacesCmd())
 	listCmd.AddCommand(newListScenariosCmd(options))
 	listCmd.AddCommand(newListWalksCmd(options))
 	listCmd.AddCommand(newListCapturesCmd(options))
 	root.AddCommand(listCmd)
 }
 
-func newListInterfacesCmd(options *listOptions) *cobra.Command {
+func newListInterfacesCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "interfaces",
 		Short: "List available network interfaces",
-		Long: `List network interfaces available to NIAC. By default this shows
-usable interfaces only (ethernet, Wi-Fi, and loopback). Use --all to include
-every interface returned by libpcap.`,
-		Example: `  # List usable interfaces
-  niac list interfaces
-
-  # Include every libpcap-visible interface
-  niac list interfaces --all`,
+		Long: `List every network interface libpcap sees on this host. Any of them can
+carry a simulation: one no attachment policy approves yet is approved by an
+administrator when a scenario first starts on it.`,
+		Example: `  niac list interfaces`,
 		RunE: func(_ *cobra.Command, _ []string) error {
-			return runListInterfaces(options)
+			return runListInterfaces()
 		},
 	}
-	cmd.Flags().BoolVar(&options.all, "all", false, "Show all interfaces instead of only usable ones")
 	return cmd
 }
 
-func runListInterfaces(options *listOptions) error {
-	var (
-		devices []capture.PcapInterface
-		err     error
-	)
-	if options.all {
-		devices, err = capture.GetAllInterfaces()
-	} else {
-		devices, err = capture.GetUsableInterfaces()
-	}
+func runListInterfaces() error {
+	devices, err := capture.GetAllInterfaces()
 	if err != nil {
 		return err
 	}
