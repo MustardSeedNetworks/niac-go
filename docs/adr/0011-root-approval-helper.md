@@ -33,7 +33,7 @@ to the file on the daemon's behalf.
 
 - `niac-attachment-approve.socket` listens on
   `/run/niac-attachment-approve.sock`, owned `root:niac`, mode `0660`, with
-  `Accept=yes` and `MaxConnections=4`. Only root and the niac group can
+  `Accept=yes` and `MaxConnections=4`. Only root and the `niac` group can
   connect.
 - Each connection starts one `niac-attachment-approve@.service` instance as
   root. It runs `niac attachment-policy record-approval` (hidden) with the
