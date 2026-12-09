@@ -182,8 +182,9 @@ step "Run 1 of 2: $FROM_VERSION on a new volume"
 # administrator exists (niac-go#3322), so the new volume gets one first, the
 # way docs/DEPLOYMENT.md sets up a headless install. The password is printed
 # once and not needed: api() speaks as the administrator through that file.
-docker run --rm -v "$VOLUME:/var/lib/niac" "niac:$(strip_v "$FROM_VERSION")" \
-	setup --generate-password >/dev/null ||
+# The binary carries file capabilities, so it execs only with them granted.
+docker run --rm --cap-add NET_RAW --cap-add NET_ADMIN -v "$VOLUME:/var/lib/niac" \
+	"niac:$(strip_v "$FROM_VERSION")" setup --generate-password >/dev/null ||
 	die "niac setup did not create the administrator on the new volume"
 run_container "$FROM_VERSION"
 wait_healthy
