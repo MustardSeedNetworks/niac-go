@@ -5,7 +5,7 @@ import { disableAnimations } from './helpers/auth';
 /**
  * Scenario-pack scale (AUD-10).
  *
- * `enterprise-scale` runs 543 devices. The device list used to mount a row per
+ * `enterprise-scale` runs over 500 devices. The device list used to mount a row per
  * device and the topology drew every node, so both pages blocked the main
  * thread for seconds. These specs load a 543-device pack through route
  * fixtures and pin two things: only a window of the list or graph is in the
