@@ -339,6 +339,7 @@ jobs:
           # CGO_ENABLED=0 (e.g. a go.mod change reintroducing a pure-Go pcap
           # shim).
           go version -m niac.exe | grep -q 'CGO_ENABLED=1'
+          scripts/assert-release-go.sh niac.exe
 
       - name: Upload niac.exe
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -536,6 +537,10 @@ jobs:
           install -m 0755 "/tmp/gh_${GH_CLI_VERSION}_linux_amd64/bin/gh" /usr/local/bin/gh
           rm -rf /tmp/gh.tar.gz "/tmp/gh_${GH_CLI_VERSION}_linux_amd64"
 
+      - name: Assert release toolchain matches go.mod
+        shell: bash
+        run: scripts/assert-release-go.sh
+
       - name: Run goreleaser (snapshot/dry-run)
         if: ${{ github.event_name == 'workflow_dispatch' }}
         env:
@@ -549,6 +554,10 @@ jobs:
           UI_BUILD_HASH: ${{ needs.build-ui.outputs.ui_hash }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: goreleaser release --clean
+
+      - name: Assert release binaries were built with the go.mod toolchain
+        shell: bash
+        run: scripts/assert-release-go.sh dist
 
       - name: Package Windows archives
         # goreleaser can't build these (see .goreleaser.yml), so replicate
