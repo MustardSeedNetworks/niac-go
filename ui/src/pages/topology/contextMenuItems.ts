@@ -1,5 +1,5 @@
 import type { useNavigate } from 'react-router';
-import type { DeviceSummary } from '../../api/types';
+import type { TopologyNode } from '../../api/types';
 import type { TFunction } from '../../i18n';
 import type { ContextMenuItem } from './ContextMenu';
 import type { LinkEdge } from './types';
@@ -25,8 +25,8 @@ export interface ContextMenuCtx {
   hideDevice: (name: string) => void;
   navigate: ReturnType<typeof useNavigate>;
   setFocusedNodeId: (next: ((curr: string | null) => string | null) | string | null) => void;
-  setSelectedDevice: (device: DeviceSummary | null) => void;
-  devices: DeviceSummary[] | null;
+  setSelectedDevice: (device: TopologyNode | null) => void;
+  devices: TopologyNode[] | null;
   handleResetLayout: () => void;
   handleExport: () => void;
   copyToClipboard: (text: string) => void;

@@ -23,7 +23,6 @@ export interface DeviceNodeData extends Record<string, unknown> {
   ips?: string[];
   protocols?: string[];
   selected?: boolean;
-  onClick?: (id: string) => void;
 }
 
 /**
@@ -62,10 +61,9 @@ export interface LinkEdgeData extends Record<string, unknown> {
    *  discovery (not declared in trunk_ports:). TrunkEdge renders
    *  these dashed so the user can tell design from runtime. */
   discovered?: boolean;
-  /** Opacity multiplier for the neighbourhood-highlight feature.
-   *  1 = fully opaque (default), 0.15 = faded background. Driven by
-   *  the selected-node state in TopologyPage. */
-  focusOpacity?: number;
+  /** True when both ends are in the focused node's neighbourhood. The
+   *  canvas dims every edge without it while a node is focused. */
+  inFocus?: boolean;
   /** True when this edge is currently being hovered. Driven by
    *  ReactFlow's onEdgeMouseEnter / Leave at the page level; the
    *  TrunkEdge component renders the rich tooltip while true. */

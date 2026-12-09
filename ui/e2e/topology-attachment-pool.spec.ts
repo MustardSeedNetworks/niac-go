@@ -62,7 +62,7 @@ const DEVICES = [
 ];
 
 const TOPOLOGY = {
-  nodes: DEVICES.map((device) => ({ name: device.name, type: device.type })),
+  nodes: DEVICES,
   links: [{ source: 'MED-ACC-SW01', target: 'MED-ACC-SW02', label: 'Te1/1/1', discovered: false }],
 };
 

@@ -181,11 +181,7 @@ export const clients: ObservedClient[] = [
 ];
 
 export const topology: TopologyGraph = {
-  nodes: [
-    { name: 'core-sw-01', type: 'switch' },
-    { name: 'edge-rtr-01', type: 'router' },
-    { name: 'ws-4021', type: 'workstation' },
-  ],
+  nodes: devices.map(({ name, type, ips, protocols }) => ({ name, type, ips, protocols })),
   links: [
     {
       source: 'core-sw-01',

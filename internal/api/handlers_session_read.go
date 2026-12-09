@@ -23,7 +23,7 @@ func (s *Server) handleSessionTopology(w http.ResponseWriter, r *http.Request, s
 	if !requireGet(w, r) {
 		return
 	}
-	resolver().WriteJSON(w, r, http.StatusOK, session.topology())
+	resolver().WriteJSON(w, r, http.StatusOK, newTopologyResponse(session.config(), session.topology()))
 }
 
 func (s *Server) handleSessionDevices(w http.ResponseWriter, r *http.Request, session sessionRuntime) {

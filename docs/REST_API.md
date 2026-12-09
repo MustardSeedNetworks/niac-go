@@ -34,7 +34,7 @@ Prometheus metrics share the daemon's HTTPS listener at `/metrics`; there is no 
 | `GET` | `/api/v1/alerts` | Current alert threshold + webhook |
 | `PUT` | `/api/v1/alerts` | Update alert threshold/webhook |
 | `GET` | `/api/v1/files?kind=walks\|pcaps` | List available SNMP walk or PCAP files |
-| `GET` | `/api/v1/topology` | Simple topology graph derived from configuration |
+| `GET` | `/api/v1/topology` | Topology graph: links, and each node's name, type, IPs, protocols and pack site |
 | `GET` | `/api/v1/sessions` | Running simulation sessions a client can address |
 | `GET` | `/api/v1/sessions/{id}/{resource}` | One session's runtime state — see below |
 | `DELETE` | `/api/v1/sessions/{id}` | Stop that session |

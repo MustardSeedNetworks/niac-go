@@ -1146,7 +1146,7 @@
       "graphTabLabel": "Graph",
       "graphTabTitle": "Show devices and links as an interactive graph (drag to reposition, scroll to zoom)",
       "labelsButtonLabel": "Labels",
-      "labelsButtonTitle": "Toggle interface / VLAN / speed labels on edges",
+      "labelsButtonTitle": "Toggle interface / VLAN / speed labels on edges. They show from half zoom up.",
       "layoutModeAriaLabel": "Layout mode: {{label}}",
       "layoutPersistenceHint": "Dragged node positions are saved to this browser only — they are not synced to any server or other device.",
       "layoutPersistenceNote": "Saved on this browser",

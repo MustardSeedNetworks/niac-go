@@ -748,7 +748,7 @@
       "neighborsTabLabel": "Vecinos",
       "resetButtonTitle": "Borrar posiciones arrastradas a mano, la búsqueda y los filtros",
       "resetButtonLabel": "Restablecer",
-      "labelsButtonTitle": "Alternar las etiquetas de interfaz / VLAN / velocidad en los enlaces",
+      "labelsButtonTitle": "Alternar las etiquetas de interfaz / VLAN / velocidad en los enlaces. Se muestran a partir de la mitad del zoom.",
       "labelsButtonLabel": "Etiquetas",
       "layoutModeAriaLabel": "Modo de diseño: {{label}}",
       "searchPlaceholder": "Buscar dispositivos por nombre…",

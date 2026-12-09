@@ -461,7 +461,7 @@ func (s *Server) handleFiles(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleTopology(w http.ResponseWriter, r *http.Request) {
-	resolver().WriteJSON(w, r, http.StatusOK, s.currentTopology())
+	resolver().WriteJSON(w, r, http.StatusOK, newTopologyResponse(s.currentConfig(), s.currentTopology()))
 }
 
 func (s *Server) handleTopologyExport(w http.ResponseWriter, r *http.Request) {

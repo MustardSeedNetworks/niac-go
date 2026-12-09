@@ -297,6 +297,24 @@ func deviceToResponse(dev *config.Device, includeDetails, includeYAML bool) Devi
 		resp.IPs = append(resp.IPs, ip.String())
 	}
 
+	// Interfaces are detail: the list shows none of them, and on a 543-device
+	// pack they were four fifths of its 500 KB body.
+	if includeDetails {
+		populateInterfaces(&resp, dev)
+		populateProtocolDetails(&resp, dev)
+	}
+
+	if includeYAML {
+		yamlBytes, err := serializeDeviceToYAML(dev)
+		if err == nil {
+			resp.RawYAML = string(yamlBytes)
+		}
+	}
+
+	return resp
+}
+
+func populateInterfaces(resp *DeviceResponse, dev *config.Device) {
 	resp.Interfaces = make([]string, 0, len(dev.Interfaces))
 	resp.InterfaceDetails = make([]DeviceInterfaceResponse, 0, len(dev.Interfaces))
 	for _, iface := range dev.Interfaces {
@@ -311,19 +329,6 @@ func deviceToResponse(dev *config.Device, includeDetails, includeYAML bool) Devi
 			VLANs:       iface.VLANs,
 		})
 	}
-
-	if includeDetails {
-		populateProtocolDetails(&resp, dev)
-	}
-
-	if includeYAML {
-		yamlBytes, err := serializeDeviceToYAML(dev)
-		if err == nil {
-			resp.RawYAML = string(yamlBytes)
-		}
-	}
-
-	return resp
 }
 
 // Helper functions.

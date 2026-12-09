@@ -8,7 +8,7 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import { placeLabels } from './labelPlacement';
+import { decorateEdges, IN_FOCUS_CLASS, placeLabels } from './labelPlacement';
 import type { DeviceNode, LinkEdge } from './types';
 
 const NODE_W = 112;
@@ -97,5 +97,32 @@ describe('placeLabels', () => {
     const placements = placeLabels([node('a', 0, 0)], [edge('e1', 'a', 'missing')]);
 
     expect(placements.has('e1')).toBe(false);
+  });
+});
+
+describe('decorateEdges', () => {
+  const edges = [edge('ab', 'a', 'b'), edge('bc', 'b', 'c'), edge('cd', 'c', 'd')];
+  const placements = placeLabels([node('a', 0, 0), node('b', 300, 0), node('c', 600, 0)], edges);
+  const plain = { showLabels: true, inFocus: () => false, hoveredEdgeId: null };
+
+  it('hands back the edges a focus change did not touch, so only those re-render', () => {
+    const before = decorateEdges(edges, placements, plain);
+    const focusOnA = { ...plain, inFocus: (s: string, t: string) => s === 'a' || t === 'a' };
+
+    const after = decorateEdges(edges, placements, focusOnA, new Map(before.map((e) => [e.id, e])));
+
+    expect(after[0]).not.toBe(before[0]);
+    expect(after[0]?.className).toBe(IN_FOCUS_CLASS);
+    expect(after[0]?.data?.inFocus).toBe(true);
+    expect(after[1]).toBe(before[1]);
+    expect(after[2]).toBe(before[2]);
+  });
+
+  it('builds every edge afresh without the previous decoration', () => {
+    const before = decorateEdges(edges, placements, plain);
+    const after = decorateEdges(edges, placements, { ...plain, hoveredEdgeId: 'bc' });
+
+    expect(after.every((e, i) => e !== before[i])).toBe(true);
+    expect(after[1]?.data?.hovered).toBe(true);
   });
 });

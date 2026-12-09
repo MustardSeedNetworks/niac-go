@@ -57,7 +57,6 @@ export const DeviceNode = memo(function DeviceNode({ data, selected }: DeviceNod
         // label is allowed two lines beneath a fixed-height symbol, so every
         // node occupies the same box whatever its name.
         style={{ width: '112px' }}
-        onClick={() => data.onClick?.(data.label)}
       >
         {/* ReactFlow edge anchors. Without these handles the canvas
           renders nodes fine but every edge silently fails to draw —

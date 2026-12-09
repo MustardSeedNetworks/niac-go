@@ -2,9 +2,8 @@
  * Layout algorithm and edge creation utilities for topology visualization
  */
 
-import { MarkerType } from '@xyflow/react';
 import dagre from 'dagre';
-import type { DeviceSummary, TopologyLink } from '../../api/types';
+import type { TopologyLink, TopologyNode } from '../../api/types';
 import { foldChains } from './chains';
 import type { DeviceNode, DeviceNodeData, LinkEdge, LinkEdgeData } from './types';
 import { linkSpeedColors } from './types';
@@ -88,7 +87,7 @@ const LAYOUT_TOP_OFFSET = 40;
  * already nudges the user toward declaring some.
  */
 export function layoutNodes(
-  devices: DeviceSummary[],
+  devices: TopologyNode[],
   links: TopologyLink[],
   mode: LayoutMode = DEFAULT_LAYOUT_MODE,
 ): DeviceNode[] {
@@ -109,7 +108,7 @@ export function layoutNodes(
  * concentric layout's small-set escape hatch (≤4 devices, where the
  * inner ring would overlap the centre).
  */
-function gridLayout(devices: DeviceSummary[]): DeviceNode[] {
+function gridLayout(devices: TopologyNode[]): DeviceNode[] {
   const cols = Math.max(1, Math.ceil(Math.sqrt(devices.length)));
   return devices.map((device, index) => {
     const row = Math.floor(index / cols);
@@ -138,7 +137,7 @@ function gridLayout(devices: DeviceSummary[]): DeviceNode[] {
  * A device with no links at all is not a leaf: it has no parent to sit under,
  * and dagre still has to place it.
  */
-function leavesByParent(devices: DeviceSummary[], links: TopologyLink[]): Map<string, string[]> {
+function leavesByParent(devices: TopologyNode[], links: TopologyLink[]): Map<string, string[]> {
   const present = new Set(devices.map((device) => device.name));
   const neighbours = new Map<string, Set<string>>();
   for (const link of links) {
@@ -204,7 +203,7 @@ function packedSize(leafCount: number): { width: number; height: number } {
  * are undirected — that's fine; dagre just picks an orientation,
  * which is enough to drive the rank assignment.
  */
-function hierarchicalLayout(devices: DeviceSummary[], links: TopologyLink[]): DeviceNode[] {
+function hierarchicalLayout(devices: TopologyNode[], links: TopologyLink[]): DeviceNode[] {
   const g = new dagre.graphlib.Graph();
   // Spacing tuned by trial against the kitchen-sink scenario, and sized by the
   // edge labels rather than by the nodes:
@@ -337,7 +336,7 @@ function hierarchicalLayout(devices: DeviceSummary[], links: TopologyLink[]): De
  * it.
  */
 function rankOrder(
-  devices: DeviceSummary[],
+  devices: TopologyNode[],
   packed: Set<string>,
   g: dagre.graphlib.Graph,
 ): string[][] {
@@ -360,7 +359,7 @@ function rankOrder(
 }
 
 /** Common DeviceNodeData shape used by every layout fn. */
-function makeData(device: DeviceSummary): DeviceNodeData {
+function makeData(device: TopologyNode): DeviceNodeData {
   return {
     label: device.name,
     type: device.type || 'unknown',
@@ -513,8 +512,10 @@ export function createEdges(links: TopologyLink[]): LinkEdge[] {
     // start at 3 px so they don't shrink when utilisation is unknown.
     const baseWidth = bidirectional ? 3 : 2;
     const strokeWidth = Math.max(baseWidth, utilWidth);
+    // The literal, not xyflow's MarkerType enum: this module runs in the layout
+    // worker, and importing the enum would pull React Flow into that bundle.
     const marker = {
-      type: MarkerType.ArrowClosed,
+      type: 'arrowclosed' as const,
       color: stroke,
       width: 14,
       height: 14,

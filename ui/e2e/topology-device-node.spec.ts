@@ -66,7 +66,7 @@ const DEVICES = [
 ];
 
 const TOPOLOGY = {
-  nodes: DEVICES.map((d) => ({ name: d.name, type: d.type })),
+  nodes: DEVICES,
   links: [{ source: 'core-sw-01', target: 'edge-rtr-01', label: 'Gi0/1', discovered: false }],
 };
 
@@ -176,6 +176,8 @@ test.describe('Topology — DeviceNode tooltip contract', () => {
     const wrapper = page.getByTestId(`rf__node-${DEVICES[0].name}`);
     const before = await wrapper.evaluate((el) => getComputedStyle(el).transform);
     await page.keyboard.press('Enter');
+    // Enter is also a click on the node's button: it opens the device's details.
+    await expect(page.getByRole('heading', { name: DEVICES[0].name })).toBeVisible();
     // The page rebuilds its nodes on every data poll and filter change, and
     // the selection has to survive that pass, not merely appear before it. A
     // search both devices match forces the pass without waiting for a poll.

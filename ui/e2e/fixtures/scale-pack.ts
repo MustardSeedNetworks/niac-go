@@ -112,7 +112,16 @@ export function packResponses() {
   const { devices, links } = buildScalePack();
   return {
     runtimeDevices: devices,
-    topology: { nodes: devices.map((d) => ({ name: d.name, type: d.type })), links },
+    topology: {
+      nodes: devices.map((d) => ({
+        name: d.name,
+        type: d.type,
+        ips: d.ips,
+        protocols: d.protocols,
+        site: d.properties.site,
+      })),
+      links,
+    },
     configDevices: {
       devices: devices.map((d) => ({
         hostname: d.name,

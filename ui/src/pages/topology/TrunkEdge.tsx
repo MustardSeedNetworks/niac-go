@@ -1,5 +1,13 @@
-import { BaseEdge, EdgeLabelRenderer, type EdgeProps, getSmoothStepPath } from '@xyflow/react';
+import {
+  BaseEdge,
+  EdgeLabelRenderer,
+  type EdgeProps,
+  getSmoothStepPath,
+  type ReactFlowState,
+  useStore,
+} from '@xyflow/react';
 import { useTranslation } from 'react-i18next';
+import { IN_FOCUS_CLASS } from './labelPlacement';
 import type { LinkEdgeData } from './types';
 
 /**
@@ -22,9 +30,10 @@ import type { LinkEdgeData } from './types';
  * LLDP/CDP/EDP/FDP-inferred edges are visually distinct from
  * config-declared trunk_ports.
  *
- * data.focusOpacity (set when a node is "selected" for neighbourhood
- * highlighting) fades the edge to that opacity so non-adjacent links
- * recede to the background.
+ * data.inFocus marks the labels of an edge in the focused node's
+ * neighbourhood. The edge itself carries the same class from
+ * decorateEdges; while a node is focused the canvas fades everything
+ * without it (index.css).
  *
  * data.hovered (driven by ReactFlow's onEdgeMouseEnter / Leave at the
  * page level) surfaces the richer tooltip with full interface names,
@@ -71,16 +80,16 @@ export function TrunkEdge({
     targetPosition,
   });
 
-  const showLabels = linkData.showLabels !== false; // default on
+  const legible = useStore(labelsLegible);
+  const showLabels = linkData.showLabels !== false && legible; // default on
 
-  const focusOpacity = linkData.focusOpacity ?? 1;
+  const labelClass = linkData.inFocus ? `${labelBoxStyle} ${IN_FOCUS_CLASS}` : labelBoxStyle;
   const hovered = linkData.hovered === true;
 
   // Dashed stroke for discovered edges; otherwise inherit whatever
   // the caller's style.strokeDasharray says (typically undefined → solid).
   const finalStyle: React.CSSProperties = {
     ...style,
-    opacity: focusOpacity,
     ...(linkData.discovered ? { strokeDasharray: '6 4' } : {}),
   };
 
@@ -119,7 +128,7 @@ export function TrunkEdge({
               x={placement.source.x}
               y={placement.source.y}
               text={linkData.sourceInterface}
-              opacity={focusOpacity}
+              className={labelClass}
             />
           )}
           {placement?.middle && middleLabel && (
@@ -127,7 +136,7 @@ export function TrunkEdge({
               x={placement.middle.x}
               y={placement.middle.y}
               text={middleLabel}
-              opacity={focusOpacity}
+              className={labelClass}
             />
           )}
           {placement?.target && linkData.targetInterface && (
@@ -135,7 +144,7 @@ export function TrunkEdge({
               x={placement.target.x}
               y={placement.target.y}
               text={linkData.targetInterface}
-              opacity={focusOpacity}
+              className={labelClass}
             />
           )}
         </EdgeLabelRenderer>
@@ -149,25 +158,33 @@ export function TrunkEdge({
   );
 }
 
+/**
+ * Below this zoom a 10 px label is under 5 px on screen: unreadable, and at
+ * pack scale (600+ labels) the most expensive thing on the canvas to draw and
+ * to fade on a focus click. Labels return as soon as the view is zoomed in.
+ */
+const LABEL_MIN_ZOOM = 0.5;
+const labelsLegible = (state: ReactFlowState) => state.transform[2] >= LABEL_MIN_ZOOM;
+
 const labelBoxStyle =
-  'absolute pointer-events-none px-1.5 py-0.5 rounded text-[10px] font-medium ' +
+  'topology-edge-label absolute pointer-events-none px-1.5 py-0.5 rounded text-[10px] font-medium ' +
   'border border-surface-border bg-bg-base/90 text-text-primary shadow-sm whitespace-nowrap';
 
 function EndLabel({
   x,
   y,
   text,
-  opacity,
+  className,
 }: {
   x: number;
   y: number;
   text: string;
-  opacity: number;
+  className: string;
 }) {
   return (
     <div
-      className={labelBoxStyle}
-      style={{ transform: `translate(-50%, -50%) translate(${x}px, ${y}px)`, opacity }}
+      className={className}
+      style={{ transform: `translate(-50%, -50%) translate(${x}px, ${y}px)` }}
     >
       {text}
     </div>
@@ -178,17 +195,17 @@ function MiddleLabel({
   x,
   y,
   text,
-  opacity,
+  className,
 }: {
   x: number;
   y: number;
   text: string;
-  opacity: number;
+  className: string;
 }) {
   return (
     <div
-      className={`${labelBoxStyle} text-brand-accent`}
-      style={{ transform: `translate(-50%, -50%) translate(${x}px, ${y}px)`, opacity }}
+      className={`${className} text-brand-accent`}
+      style={{ transform: `translate(-50%, -50%) translate(${x}px, ${y}px)` }}
     >
       {text}
     </div>

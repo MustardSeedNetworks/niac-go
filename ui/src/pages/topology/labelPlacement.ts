@@ -175,10 +175,17 @@ export function placeLabels(
   return placements;
 }
 
+/**
+ * Marks a node or edge in the focused neighbourhood. While a node is focused
+ * the canvas dims everything without it (index.css), so a focus click changes
+ * the neighbourhood's objects rather than every node and edge in the pack.
+ */
+export const IN_FOCUS_CLASS = 'topology-in-focus';
+
 /** What the page knows about an edge that placement does not. */
 interface EdgePresentation {
   showLabels: boolean;
-  focusOpacity: (source: string, target: string) => number;
+  inFocus: (source: string, target: string) => boolean;
   hoveredEdgeId: string | null;
 }
 
@@ -195,15 +202,36 @@ export function decorateEdges(
   edges: LinkEdge[],
   placements: Map<string, EdgeLabelPlacement>,
   presentation: EdgePresentation,
+  /**
+   * The edges this decoration replaces, when they came from the same layout.
+   * An edge whose presentation did not change is handed back as the same
+   * object, so React Flow re-renders only the edges a hover or a focus click
+   * touched, not all of them.
+   */
+  previous?: ReadonlyMap<string, LinkEdge>,
 ): LinkEdge[] {
-  return edges.map((edge) => ({
-    ...edge,
-    data: {
-      ...(edge.data as LinkEdgeData),
-      showLabels: presentation.showLabels,
-      focusOpacity: presentation.focusOpacity(edge.source, edge.target),
-      hovered: presentation.hoveredEdgeId === edge.id,
-      labelPlacement: placements.get(edge.id),
-    },
-  }));
+  return edges.map((edge) => {
+    const showLabels = presentation.showLabels;
+    const inFocus = presentation.inFocus(edge.source, edge.target);
+    const hovered = presentation.hoveredEdgeId === edge.id;
+    const prior = previous?.get(edge.id);
+    if (
+      prior?.data?.showLabels === showLabels &&
+      prior.data.inFocus === inFocus &&
+      prior.data.hovered === hovered
+    ) {
+      return prior;
+    }
+    return {
+      ...edge,
+      className: inFocus ? IN_FOCUS_CLASS : undefined,
+      data: {
+        ...(edge.data as LinkEdgeData),
+        showLabels,
+        inFocus,
+        hovered,
+        labelPlacement: placements.get(edge.id),
+      },
+    };
+  });
 }
