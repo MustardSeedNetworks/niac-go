@@ -158,6 +158,7 @@ export function BehaviorRoams({ roams, wifi, onChange }: BehaviorRoamsProps) {
             </div>
             {roam.cause === 'tx_power_drop' && station && (
               <FormField
+                className="md:max-w-xs"
                 label={t('newSimWizard.behaviors.roamTxPower', {
                   highest: highestDropDbm(wifi, roam.from, station.ssid),
                 })}

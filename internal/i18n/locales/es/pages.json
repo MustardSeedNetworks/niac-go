@@ -411,8 +411,8 @@
       "roamCause": "Causa",
       "roamCauses": {
         "none": "Ninguna",
-        "radio_down": "La radio anterior se cae",
-        "tx_power_drop": "La radio anterior reduce su potencia de transmisión"
+        "radio_down": "Radio anterior caída",
+        "tx_power_drop": "Radio anterior baja potencia"
       },
       "roamTxPower": "Potencia de transmisión reducida (1–{{highest}} dBm)",
       "roamEffect": "Mueve la estación al inicio de la fase: el punto de acceso anterior la quita de su tabla de clientes y el nuevo la agrega. Restablecer la devuelve y restaura la radio anterior. La estación debe estar en el punto de acceso de origen cuando empieza la fase.",

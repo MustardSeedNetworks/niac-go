@@ -622,8 +622,8 @@
       "roamCause": "Cause",
       "roamCauses": {
         "none": "None",
-        "radio_down": "Old radio goes down",
-        "tx_power_drop": "Old radio drops transmit power"
+        "radio_down": "Old radio down",
+        "tx_power_drop": "Old radio power drop"
       },
       "roamEffect": "Moves the station at phase entry, so the old access point drops it from its client table and the new one adds it. Reset roams it back and restores the old radio. The station must be on the From access point when the phase starts.",
       "roamFrom": "From access point",

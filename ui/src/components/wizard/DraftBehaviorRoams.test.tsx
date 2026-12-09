@@ -94,7 +94,7 @@ it('offers no cause from an access point without SNMP and clears one on the swit
   await user.selectOptions(screen.getByLabelText('From access point'), 'AP-02');
   expect(screen.getByLabelText('Cause')).toHaveValue('');
   expect(screen.getByLabelText('To access point')).toHaveValue('AP-01');
-  expect(screen.getByRole('option', { name: 'Old radio goes down' })).toBeDisabled();
+  expect(screen.getByRole('option', { name: 'Old radio down' })).toBeDisabled();
 });
 
 it('keeps imported roams through an unrelated edit and save', async () => {

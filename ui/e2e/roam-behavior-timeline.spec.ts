@@ -10,7 +10,7 @@ const config = `devices:
     type: ap
     mac: "00:0c:ce:88:23:c0"
     ips: [10.20.220.11]
-    snmp_agent: {community: public}
+    snmp_agent: {community: public, sysname: AP-01}
     interfaces:
       - {name: Dot11Radio0, type: ieee80211}
     wifi:
@@ -85,12 +85,14 @@ test('authors a station roam with a cause through save and reimport', async ({ p
   await composer.getByRole('button', { name: 'Remove traffic' }).click();
   await page.getByTestId('add-roam').click();
   const roam = page.getByTestId('behavior-roam');
-  await expect(roam.getByLabel('Station')).toHaveValue(station);
-  await expect(roam.getByLabel('From access point')).toHaveValue('AP-01');
+  await expect(roam.getByLabel('Station', { exact: true })).toHaveValue(station);
+  await expect(roam.getByLabel('From access point', { exact: true })).toHaveValue('AP-01');
   // AP-03 does not serve the station's SSID, so it is never offered.
-  await expect(roam.getByLabel('To access point').locator('option')).toHaveText(['AP-02']);
-  await roam.getByLabel('Cause').selectOption('tx_power_drop');
-  const power = roam.getByLabel('Lowered transmit power (1–16 dBm)');
+  await expect(roam.getByLabel('To access point', { exact: true }).locator('option')).toHaveText([
+    'AP-02',
+  ]);
+  await roam.getByLabel('Cause', { exact: true }).selectOption('tx_power_drop');
+  const power = roam.getByLabel('Lowered transmit power (1–16 dBm)', { exact: true });
   await power.fill('17');
   await expect(roam.getByTestId('roam-problem')).toBeVisible();
   await expect(page.getByTestId('save-behaviors')).toBeDisabled();
@@ -128,8 +130,10 @@ test('authors a station roam with a cause through save and reimport', async ({ p
 
   await importRoamDraft(page, saved.content);
   const reopened = page.getByTestId('behavior-roam');
-  await expect(reopened.getByLabel('Cause')).toHaveValue('tx_power_drop');
-  await expect(reopened.getByLabel('Lowered transmit power (1–16 dBm)')).toHaveValue('8');
+  await expect(reopened.getByLabel('Cause', { exact: true })).toHaveValue('tx_power_drop');
+  await expect(
+    reopened.getByLabel('Lowered transmit power (1–16 dBm)', { exact: true }),
+  ).toHaveValue('8');
 });
 
 test('keeps an authored roam when the timeline is saved for another edit', async ({ page }) => {
@@ -170,7 +174,10 @@ test('fits a phone-width screen', async ({ page }) => {
   await importRoamDraft(page, config);
   await page.getByTestId('add-timeline').click();
   await page.getByTestId('add-roam').click();
-  await page.getByTestId('behavior-roam').getByLabel('Cause').selectOption('tx_power_drop');
+  await page
+    .getByTestId('behavior-roam')
+    .getByLabel('Cause', { exact: true })
+    .selectOption('tx_power_drop');
   await expect(page.getByTestId('behavior-roam')).toBeVisible();
   const overflow = await page.evaluate(
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth,

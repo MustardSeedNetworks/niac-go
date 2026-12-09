@@ -139,6 +139,7 @@ test('authors and saves a deterministic behavior timeline', async ({ page }) => 
               { device: 'access-1', interface: 'Gi1/0/1', type: 'link_down', value: 1 },
             ],
             actions: [],
+            roams: [],
           },
         ],
       },
