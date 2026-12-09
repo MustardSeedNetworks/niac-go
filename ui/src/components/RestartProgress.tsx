@@ -31,7 +31,7 @@ export function RestartProgress({ since, onBack }: RestartProgressProps): ReactE
     const deadline = Date.now() + GIVE_UP_AFTER_MS;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const poll = async () => {
-      const startedAt = await daemonStartedAt(controller.signal).catch(() => null);
+      const startedAt = await daemonStartedAt(controller.signal);
       if (controller.signal.aborted) return;
       if (startedAt !== null && startedAt !== since) {
         onBack();

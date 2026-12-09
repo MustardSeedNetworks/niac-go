@@ -1,3 +1,4 @@
+import { warnOnce } from '../utils/diagnostics';
 import { buildUrl } from './requestCore';
 import { requestWithStepUp } from './stepUp';
 
@@ -27,17 +28,19 @@ export async function restartNiac(password: string): Promise<void> {
 
 /**
  * The running daemon's startedAt from /__version, or null while nothing
- * answers (it is restarting). /__version is public, so this works with the
- * session already gone.
+ * answers: mid-restart a refused connection is the expected answer, not an
+ * error to show. /__version is public, so this works with the session already
+ * gone. An aborted wait also answers null; the caller checks its signal.
  */
 export async function daemonStartedAt(signal: AbortSignal): Promise<string | null> {
+  let response: Response;
   try {
-    const response = await fetch(buildUrl('/__version'), { cache: 'no-store', signal });
-    if (!response.ok) return null;
-    const body = (await response.json()) as { startedAt?: string };
-    return body.startedAt ?? null;
+    response = await fetch(buildUrl('/__version'), { cache: 'no-store', signal });
   } catch (err) {
-    if (signal.aborted) throw err;
+    warnOnce('restart-poll', err);
     return null;
   }
+  if (!response.ok) return null;
+  const body = (await response.json()) as { startedAt?: string };
+  return body.startedAt ?? null;
 }
