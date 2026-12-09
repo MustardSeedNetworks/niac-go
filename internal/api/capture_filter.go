@@ -21,7 +21,7 @@ type CaptureFilterRequest struct {
 func (s *Server) handleCaptureFilter(w http.ResponseWriter, r *http.Request) {
 	switch r.Method {
 	case http.MethodGet:
-		s.handleCaptureFilterGet(w)
+		s.handleCaptureFilterGet(w, r)
 	case http.MethodPut:
 		s.handleCaptureFilterSet(w, r)
 	case http.MethodDelete:
@@ -43,16 +43,16 @@ func invalidBPFFilter(err error) *apierr.Error {
 }
 
 // handleCaptureFilterGet returns the current filter state.
-func (s *Server) handleCaptureFilterGet(w http.ResponseWriter) {
+func (s *Server) handleCaptureFilterGet(w http.ResponseWriter, r *http.Request) {
 	stack := s.currentStack()
 	if stack == nil {
-		s.writeJSON(w, CaptureFilterResponse{Active: false, Filter: ""})
+		resolver().WriteJSON(w, r, http.StatusOK, CaptureFilterResponse{Active: false, Filter: ""})
 
 		return
 	}
 
 	filter := stack.CaptureFilter()
-	s.writeJSON(w, CaptureFilterResponse{
+	resolver().WriteJSON(w, r, http.StatusOK, CaptureFilterResponse{
 		Active: filter != "",
 		Filter: filter,
 	})
@@ -79,7 +79,7 @@ func (s *Server) handleCaptureFilterSet(w http.ResponseWriter, r *http.Request) 
 	}
 
 	s.logger.InfoContext(r.Context(), "[API] Capture filter set", "filter", req.Filter)
-	s.writeJSON(w, CaptureFilterResponse{
+	resolver().WriteJSON(w, r, http.StatusOK, CaptureFilterResponse{
 		Active: req.Filter != "",
 		Filter: req.Filter,
 	})
@@ -101,5 +101,5 @@ func (s *Server) handleCaptureFilterClear(w http.ResponseWriter, r *http.Request
 	}
 
 	s.logger.InfoContext(r.Context(), "[API] Capture filter cleared")
-	s.writeJSON(w, CaptureFilterResponse{Active: false, Filter: ""})
+	resolver().WriteJSON(w, r, http.StatusOK, CaptureFilterResponse{Active: false, Filter: ""})
 }

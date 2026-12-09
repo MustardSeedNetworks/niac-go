@@ -90,7 +90,7 @@ func (s *Server) handleConfigMerge(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	s.writeJSON(w, MergeConfigsResponse{
+	resolver().WriteJSON(w, r, http.StatusOK, MergeConfigsResponse{
 		Merged:      string(yamlBytes),
 		BaseDevices: len(base.Devices),
 		OverlayDevs: len(overlay.Devices),
@@ -156,7 +156,7 @@ func (s *Server) handleConfigImport(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	s.writeJSON(w, ConfigImportResponse{
+	resolver().WriteJSON(w, r, http.StatusOK, ConfigImportResponse{
 		YAML:    string(yamlBytes),
 		Devices: len(cfg.Devices),
 	})

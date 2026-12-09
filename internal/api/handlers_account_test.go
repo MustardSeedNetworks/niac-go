@@ -129,7 +129,7 @@ func TestSetupStatusNamesTheCodeFile(t *testing.T) {
 	}
 	h.setUp()
 	rec = h.do(http.MethodGet, "/api/v1/setup/status", "", nil, nil)
-	if !strings.Contains(rec.Body.String(), `"needsSetup": false`) ||
+	if !strings.Contains(rec.Body.String(), `"needsSetup":false`) ||
 		strings.Contains(rec.Body.String(), "setupCodeFile") {
 		t.Fatalf("status after setup = %s", rec.Body)
 	}
@@ -177,7 +177,7 @@ func TestSetupSetsSecureSessionCookies(t *testing.T) {
 	}
 	rec := h.do(http.MethodGet, "/api/v1/auth/scope", "", cookies, nil)
 	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"admin"`) ||
-		!strings.Contains(rec.Body.String(), `"username": "admin"`) {
+		!strings.Contains(rec.Body.String(), `"username":"admin"`) {
 		t.Fatalf("scope with session = %d %s", rec.Code, rec.Body)
 	}
 	if rec = h.do(

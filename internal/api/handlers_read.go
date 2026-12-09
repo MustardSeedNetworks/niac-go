@@ -32,7 +32,7 @@ func (s *Server) handleStats(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	s.writeJSON(w, payload)
+	resolver().WriteJSON(w, r, http.StatusOK, payload)
 }
 
 // getDeviceProtocols extracts the list of enabled protocols for a device.
@@ -107,10 +107,10 @@ func deviceSummary(dev *config.Device) map[string]any {
 	return entry
 }
 
-func (s *Server) handleDevices(w http.ResponseWriter, _ *http.Request) {
+func (s *Server) handleDevices(w http.ResponseWriter, r *http.Request) {
 	cfg := s.currentConfig()
 	if cfg == nil {
-		s.writeJSON(w, []map[string]any{})
+		resolver().WriteJSON(w, r, http.StatusOK, []map[string]any{})
 
 		return
 	}
@@ -120,7 +120,7 @@ func (s *Server) handleDevices(w http.ResponseWriter, _ *http.Request) {
 		devices = append(devices, deviceSummary(&cfg.Devices[i]))
 	}
 
-	s.writeJSON(w, devices)
+	resolver().WriteJSON(w, r, http.StatusOK, devices)
 }
 
 func (s *Server) handleHistory(w http.ResponseWriter, r *http.Request) {
@@ -131,7 +131,7 @@ func (s *Server) handleHistory(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if s.cfg.Storage == nil {
-		s.writeJSON(w, []historyRecord{})
+		resolver().WriteJSON(w, r, http.StatusOK, []historyRecord{})
 
 		return
 	}
@@ -148,7 +148,7 @@ func (s *Server) handleHistory(w http.ResponseWriter, r *http.Request) {
 		records[i] = newHistoryRecord(run)
 	}
 
-	s.writeJSON(w, records)
+	resolver().WriteJSON(w, r, http.StatusOK, records)
 }
 
 // historyRecord is the wire shape of a stored run. The stored record carries a
@@ -233,7 +233,7 @@ func (s *Server) handleConfigGet(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	s.writeJSON(w, doc)
+	resolver().WriteJSON(w, r, http.StatusOK, doc)
 }
 
 func (s *Server) handleConfigUpdate(w http.ResponseWriter, r *http.Request) {
@@ -270,7 +270,7 @@ func (s *Server) handleConfigUpdate(w http.ResponseWriter, r *http.Request) {
 		writeAPIError(w, r, configReadFailure(err, "The configuration was saved but could not be read back."))
 		return
 	}
-	s.writeJSON(w, doc)
+	resolver().WriteJSON(w, r, http.StatusOK, doc)
 }
 
 func (s *Server) authorizeConfigReplacement(w http.ResponseWriter, r *http.Request, cfg *config.Config) bool {
@@ -386,7 +386,7 @@ func (s *Server) handleReplay(w http.ResponseWriter, r *http.Request) {
 
 	switch r.Method {
 	case http.MethodGet:
-		s.writeJSON(w, s.cfg.Replay.Status())
+		resolver().WriteJSON(w, r, http.StatusOK, s.cfg.Replay.Status())
 	case http.MethodPost:
 		// SECURITY FIX #97: Enforce request body size limit for PCAP uploads.
 		// Bug #1e: use MaxPCAPUploadBodySize (accounts for base64 + JSON
@@ -422,7 +422,7 @@ func (s *Server) handleReplay(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 
-		s.writeJSON(w, state)
+		resolver().WriteJSON(w, r, http.StatusOK, state)
 	case http.MethodDelete:
 		state, err := s.cfg.Replay.Stop()
 		if err != nil {
@@ -431,7 +431,7 @@ func (s *Server) handleReplay(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 
-		s.writeJSON(w, state)
+		resolver().WriteJSON(w, r, http.StatusOK, state)
 	default:
 		w.Header().Set("Allow", "GET, POST, DELETE")
 		methodNotAllowed(w, r)
@@ -457,11 +457,11 @@ func (s *Server) handleFiles(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	s.writeJSON(w, entries)
+	resolver().WriteJSON(w, r, http.StatusOK, entries)
 }
 
-func (s *Server) handleTopology(w http.ResponseWriter, _ *http.Request) {
-	s.writeJSON(w, s.currentTopology())
+func (s *Server) handleTopology(w http.ResponseWriter, r *http.Request) {
+	resolver().WriteJSON(w, r, http.StatusOK, s.currentTopology())
 }
 
 func (s *Server) handleTopologyExport(w http.ResponseWriter, r *http.Request) {
@@ -487,7 +487,7 @@ func (s *Server) handleTopologyExport(w http.ResponseWriter, r *http.Request) {
 	case "json":
 		w.Header().Set("Content-Type", "application/json")
 		w.Header().Set("Content-Disposition", "attachment; filename=\"topology.json\"")
-		s.writeJSON(w, graph)
+		resolver().WriteJSON(w, r, http.StatusOK, graph)
 
 	case "graphml":
 		w.Header().Set("Content-Type", "application/xml")
@@ -501,8 +501,8 @@ func (s *Server) handleTopologyExport(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-func (s *Server) handleVersion(w http.ResponseWriter, _ *http.Request) {
-	s.writeJSON(w, map[string]string{"version": s.cfg.Version})
+func (s *Server) handleVersion(w http.ResponseWriter, r *http.Request) {
+	resolver().WriteJSON(w, r, http.StatusOK, map[string]string{"version": s.cfg.Version})
 }
 
 // buildVersionHandler serves GET /__version for deployment verification:
@@ -545,7 +545,7 @@ func (s *Server) handleNeighbors(w http.ResponseWriter, r *http.Request) {
 		neighbors = []protocols.NeighborRecord{}
 	}
 
-	s.writeJSON(w, neighbors)
+	resolver().WriteJSON(w, r, http.StatusOK, neighbors)
 }
 
 // handleInterfaces lists the host's capture NICs. It is deliberately
@@ -581,7 +581,7 @@ func (s *Server) handleInterfaces(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	s.writeJSON(w, map[string]any{"interfaces": hostInterfaces(ifaces, s.attachmentPolicies(), filter == "usable")})
+	resolver().WriteJSON(w, r, http.StatusOK, map[string]any{"interfaces": hostInterfaces(ifaces, s.attachmentPolicies(), filter == "usable")})
 }
 
 // HostInterface is one interface a simulation could bind, with what the
@@ -657,7 +657,7 @@ func hostInterfaces(
 	return result
 }
 
-func (s *Server) handleRuntime(w http.ResponseWriter, _ *http.Request) {
+func (s *Server) handleRuntime(w http.ResponseWriter, r *http.Request) {
 	// Method gating (GET-only) is enforced declaratively by the route registry.
 	// SECURITY FIX #161: Thread-safe access to all config fields
 	s.configMu.RLock()
@@ -675,7 +675,7 @@ func (s *Server) handleRuntime(w http.ResponseWriter, _ *http.Request) {
 		// erroring on a valid not-running state. HTTP 200 + running:
 		// false matches the contract the simulation status endpoint
 		// already exposes.
-		s.writeJSON(w, map[string]any{
+		resolver().WriteJSON(w, r, http.StatusOK, map[string]any{
 			"running":        false,
 			"version":        s.cfg.Version,
 			"uptime_seconds": time.Since(s.startTime).Seconds(),
@@ -707,7 +707,7 @@ func (s *Server) handleRuntime(w http.ResponseWriter, _ *http.Request) {
 		runtimeInfo["config_name"] = filepath.Base(cfgPath)
 	}
 
-	s.writeJSON(w, runtimeInfo)
+	resolver().WriteJSON(w, r, http.StatusOK, runtimeInfo)
 }
 
 func (s *Server) handleCSRFToken(w http.ResponseWriter, r *http.Request) {
@@ -723,7 +723,7 @@ func (s *Server) handleCSRFToken(w http.ResponseWriter, r *http.Request) {
 
 		return
 	}
-	s.writeJSON(w, map[string]string{
+	resolver().WriteJSON(w, r, http.StatusOK, map[string]string{
 		"token": token,
 	})
 }

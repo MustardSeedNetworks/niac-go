@@ -51,9 +51,9 @@ type SynthesizeWalkResponse struct {
 // build the cascading Generate-walk picker without a per-vendor
 // round-trip. Read-only; the response body is the same list returned
 // by synth.AllModels() so callers can group/sort client-side.
-func (s *Server) handleSynthesizeWalkModels(w http.ResponseWriter, _ *http.Request) {
+func (s *Server) handleSynthesizeWalkModels(w http.ResponseWriter, r *http.Request) {
 	// Method gating (GET-only) is enforced declaratively by the route registry.
-	s.writeJSON(w, synth.AllModels())
+	resolver().WriteJSON(w, r, http.StatusOK, synth.AllModels())
 }
 
 // dispatchDeviceSubpath routes /api/v1/devices/{hostname}/{action}
@@ -126,7 +126,7 @@ func (s *Server) handleDeviceInterfaces(w http.ResponseWriter, r *http.Request, 
 			OperStatus:  iface.OperStatus,
 		})
 	}
-	s.writeJSON(w, out)
+	resolver().WriteJSON(w, r, http.StatusOK, out)
 }
 
 // handleSynthesizeWalk handles POST
@@ -250,8 +250,7 @@ func (s *Server) handleSynthesizeWalk(w http.ResponseWriter, r *http.Request) {
 		SizeBytes:         len(walkBytes),
 		OriginalPreserved: s.library.HasOriginal(library.KindWalks, relPath),
 	}
-	w.WriteHeader(http.StatusCreated)
-	s.writeJSON(w, resp)
+	resolver().WriteJSON(w, r, http.StatusCreated, resp)
 }
 
 func errDeviceNotInScenario(hostname string) *apierr.Error {

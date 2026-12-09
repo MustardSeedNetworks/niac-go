@@ -101,7 +101,7 @@ func (s *Server) handleLibraryNetworksList(w http.ResponseWriter, r *http.Reques
 		writeAPIError(w, r, hostFailure(err, "The library's networks could not be listed."))
 		return
 	}
-	s.writeJSON(w, entries)
+	resolver().WriteJSON(w, r, http.StatusOK, entries)
 }
 
 func (s *Server) handleLibraryNetworkRead(w http.ResponseWriter, r *http.Request, name string) {
@@ -110,7 +110,7 @@ func (s *Server) handleLibraryNetworkRead(w http.ResponseWriter, r *http.Request
 		writeAPIError(w, r, libraryRefusal(err, "network", name, fmt.Sprintf("Network %q could not be read.", name)))
 		return
 	}
-	s.writeJSON(w, doc)
+	resolver().WriteJSON(w, r, http.StatusOK, doc)
 }
 
 type libraryNetworkUploadRequest struct {
@@ -161,8 +161,7 @@ func (s *Server) handleLibraryNetworkUpload(w http.ResponseWriter, r *http.Reque
 			fmt.Sprintf("Network %q could not be saved to the library.", req.Name)))
 		return
 	}
-	w.WriteHeader(http.StatusCreated)
-	s.writeJSON(w, map[string]any{
+	resolver().WriteJSON(w, r, http.StatusCreated, map[string]any{
 		"success": true,
 		"name":    req.Name,
 	})
@@ -182,8 +181,7 @@ func (s *Server) handleLibraryExampleDuplicate(
 	name, err := s.library.DuplicateExample(req.CopyFrom, req.Name)
 	switch {
 	case err == nil:
-		w.WriteHeader(http.StatusCreated)
-		s.writeJSON(w, map[string]any{"success": true, "name": name})
+		resolver().WriteJSON(w, r, http.StatusCreated, map[string]any{"success": true, "name": name})
 	case errors.Is(err, library.ErrNotFound):
 		writeAPIError(w, r, libraryRefusal(err, "example", req.CopyFrom, ""))
 	case errors.Is(err, library.ErrReadOnlyExample):
@@ -235,7 +233,7 @@ func (s *Server) handleLibraryFiles(w http.ResponseWriter, r *http.Request, kind
 	//   3. examples/pcaps/ relative to cwd (older example layout)
 	if len(entries) == 0 {
 		if legacy, legacyErr := s.collectFiles(string(kind)); legacyErr == nil && len(legacy) > 0 {
-			s.writeJSON(w, libraryEntriesFromLegacy(legacy))
+			resolver().WriteJSON(w, r, http.StatusOK, libraryEntriesFromLegacy(legacy))
 			return
 		}
 		for _, candidate := range fallbackDirsForKind(kind) {
@@ -246,12 +244,12 @@ func (s *Server) handleLibraryFiles(w http.ResponseWriter, r *http.Request, kind
 			// right walker.
 			scanner := scanFnForKind(kind)
 			if extras := scanner(candidate, extensionsForKind(kind)); len(extras) > 0 {
-				s.writeJSON(w, extras)
+				resolver().WriteJSON(w, r, http.StatusOK, extras)
 				return
 			}
 		}
 	}
-	s.writeJSON(w, entries)
+	resolver().WriteJSON(w, r, http.StatusOK, entries)
 }
 
 // fallbackDirsForKind returns the ordered list of directories to scan
@@ -444,7 +442,7 @@ func (s *Server) handleLibraryWalkRevert(w http.ResponseWriter, r *http.Request)
 			fmt.Sprintf("Walk %q was reverted, but its library entry could not be read back.", name)))
 		return
 	}
-	s.writeJSON(w, entry)
+	resolver().WriteJSON(w, r, http.StatusOK, entry)
 }
 
 // maxSanitizeBatch caps a single sanitize-batch request, the same bulk-request
@@ -524,7 +522,7 @@ func (s *Server) handleLibraryWalkSanitize(w http.ResponseWriter, r *http.Reques
 		writeAPIError(w, r, libraryRefusal(err, "walk", name, fmt.Sprintf("Walk %q could not be sanitized.", name)))
 		return
 	}
-	s.writeJSON(w, entry)
+	resolver().WriteJSON(w, r, http.StatusOK, entry)
 }
 
 // libraryWalkSanitizeBatchRequest is the body for
@@ -591,7 +589,7 @@ func (s *Server) handleLibraryWalkSanitizeBatch(w http.ResponseWriter, r *http.R
 		})
 	}
 
-	s.writeJSON(w, libraryWalkSanitizeBatchResponse{
+	resolver().WriteJSON(w, r, http.StatusOK, libraryWalkSanitizeBatchResponse{
 		Results:   results,
 		Sanitized: sanitized,
 		Failed:    failed,

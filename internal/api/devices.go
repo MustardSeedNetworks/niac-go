@@ -70,7 +70,7 @@ func (s *Server) handleDevicesV2(w http.ResponseWriter, r *http.Request) {
 func (s *Server) handleDeviceList(w http.ResponseWriter, r *http.Request) {
 	cfg := s.currentConfig()
 	if cfg == nil {
-		s.writeJSON(w, DeviceListResponse{Devices: []DeviceResponse{}, TotalCount: 0})
+		resolver().WriteJSON(w, r, http.StatusOK, DeviceListResponse{Devices: []DeviceResponse{}, TotalCount: 0})
 
 		return
 	}
@@ -86,7 +86,7 @@ func (s *Server) handleDeviceList(w http.ResponseWriter, r *http.Request) {
 		devices = append(devices, resp)
 	}
 
-	s.writeJSON(w, DeviceListResponse{
+	resolver().WriteJSON(w, r, http.StatusOK, DeviceListResponse{
 		Devices:             devices,
 		TotalCount:          len(devices),
 		ConfigurationLoaded: true,
@@ -105,7 +105,7 @@ func (s *Server) handleDeviceGet(w http.ResponseWriter, r *http.Request, hostnam
 	for _, dev := range cfg.Devices {
 		if dev.Name == hostname {
 			resp := deviceToResponse(&dev, true, true)
-			s.writeJSON(w, resp)
+			resolver().WriteJSON(w, r, http.StatusOK, resp)
 
 			return
 		}
@@ -143,8 +143,7 @@ func (s *Server) handleDeviceCreate(w http.ResponseWriter, r *http.Request) {
 		s.sseHub.BroadcastLog("info", "Device created: "+req.Hostname)
 	}
 
-	w.WriteHeader(http.StatusCreated)
-	s.writeJSON(w, deviceToResponse(newDevice, true, false))
+	resolver().WriteJSON(w, r, http.StatusCreated, deviceToResponse(newDevice, true, false))
 }
 
 // validateDeviceCreatePreconditions checks config and device limits.
@@ -216,7 +215,7 @@ func (s *Server) handleDeviceUpdate(w http.ResponseWriter, r *http.Request, host
 	}
 
 	resp := deviceToResponse(&newCfg.Devices[deviceIdx], true, false)
-	s.writeJSON(w, resp)
+	resolver().WriteJSON(w, r, http.StatusOK, resp)
 }
 
 // removeDeviceByHostname returns devices with the named device removed and
@@ -275,7 +274,7 @@ func (s *Server) handleDeviceDelete(w http.ResponseWriter, r *http.Request, host
 		s.sseHub.BroadcastLog("info", "Device deleted: "+hostname)
 	}
 
-	s.writeJSON(w, map[string]string{
+	resolver().WriteJSON(w, r, http.StatusOK, map[string]string{
 		"status":   "deleted",
 		"hostname": hostname,
 	})
@@ -359,7 +358,7 @@ func (s *Server) handleDeviceBatchDelete(w http.ResponseWriter, r *http.Request)
 		}
 	}
 
-	s.writeJSON(w, DeviceBatchDeleteResponse{
+	resolver().WriteJSON(w, r, http.StatusOK, DeviceBatchDeleteResponse{
 		Results: results,
 		Deleted: deleted,
 		Failed:  failed,
@@ -434,8 +433,7 @@ func (s *Server) handleDeviceClone(w http.ResponseWriter, r *http.Request, hostn
 
 	resp := deviceToResponse(clonedDevice, true, false)
 
-	w.WriteHeader(http.StatusCreated)
-	s.writeJSON(w, resp)
+	resolver().WriteJSON(w, r, http.StatusCreated, resp)
 }
 
 // saveConfig saves the config to file and updates the server state.

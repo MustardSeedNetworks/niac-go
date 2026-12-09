@@ -101,6 +101,5 @@ func (s *Server) handleCapturedProfileCreate(w http.ResponseWriter, r *http.Requ
 		r.Context(), "[API] captured scenario profile created",
 		"role", profile.Role, "walk", profile.WalkName,
 	)
-	w.WriteHeader(http.StatusCreated)
-	s.writeJSON(w, profile)
+	resolver().WriteJSON(w, r, http.StatusCreated, profile)
 }

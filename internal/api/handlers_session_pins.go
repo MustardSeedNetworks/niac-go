@@ -85,5 +85,5 @@ func (s *Server) handleSessionPins(w http.ResponseWriter, r *http.Request, sessi
 		s.handleSimulationStartError(w, r, err)
 		return
 	}
-	s.writeJSON(w, pin)
+	resolver().WriteJSON(w, r, http.StatusOK, pin)
 }

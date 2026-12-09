@@ -1,7 +1,7 @@
 github.com/BurntSushi/toml v1.6.0 h1:dRaEfpa2VI55EwlIW72hMRHdWouJeRF7TPYhI+AUQjk=
 github.com/BurntSushi/toml v1.6.0/go.mod h1:ukJfTF/6rtPPRCnwkur4qwRxa8vTRFBF0uk2lLoLwho=
-github.com/MustardSeedNetworks/foundation v0.36.0 h1:7X4FIUz7Z1bjxU1Dm1vD8y9RcvJaYcw/8aTQ0E1DPFA=
-github.com/MustardSeedNetworks/foundation v0.36.0/go.mod h1:BDZ8KXOOsMNPmOn31Md5IHgSwrxsWlI5lq7pd4mKu9U=
+github.com/MustardSeedNetworks/foundation v0.38.0 h1:mfi1nvqsaXhmbXIu+lWq5lEk18Xl9BfM4BsT22AETL4=
+github.com/MustardSeedNetworks/foundation v0.38.0/go.mod h1:BDZ8KXOOsMNPmOn31Md5IHgSwrxsWlI5lq7pd4mKu9U=
 github.com/bahlo/generic-list-go v0.2.0 h1:5sz/EEAK+ls5wF+NeqDpk5+iNdMDXrh3z3nPnH1Wvgk=
 github.com/bahlo/generic-list-go v0.2.0/go.mod h1:2KvAjgMlE5NNynlg/5iLrrCCZ2+5xWbdbCW3pNTGyYg=
 github.com/buger/jsonparser v1.6.1 h1:I0phFv0PlbLHnM7TZAVjZ2MJ2/eWRTDyuO7GLR98IEs=

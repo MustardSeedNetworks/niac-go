@@ -32,7 +32,7 @@ func (s *Server) handleSessionCheckpoints(
 		if !ok {
 			return
 		}
-		s.writeJSON(w, map[string]any{
+		resolver().WriteJSON(w, r, http.StatusOK, map[string]any{
 			"sessionId":   session.id,
 			"checkpoints": stack.CheckpointNames(),
 		})
@@ -69,7 +69,7 @@ func (s *Server) handleSessionCheckpointRestore(
 		return
 	}
 
-	s.writeJSON(w, map[string]any{
+	resolver().WriteJSON(w, r, http.StatusOK, map[string]any{
 		"sessionId":  session.id,
 		"checkpoint": name,
 		"restored":   true,
@@ -86,8 +86,7 @@ func (s *Server) saveSessionCheckpoint(
 
 	devices := stack.SaveCheckpoint(name)
 
-	w.WriteHeader(http.StatusCreated)
-	s.writeJSON(w, map[string]any{
+	resolver().WriteJSON(w, r, http.StatusCreated, map[string]any{
 		"sessionId":  session.id,
 		"checkpoint": name,
 		"devices":    devices,

@@ -20,13 +20,13 @@ type ReadinessResponse struct {
 }
 
 // handleHealthLive is the liveness probe: the process is up and serving.
-func (s *Server) handleHealthLive(w http.ResponseWriter, _ *http.Request) {
-	s.writeJSON(w, LivenessResponse{Status: "ok"})
+func (s *Server) handleHealthLive(w http.ResponseWriter, r *http.Request) {
+	resolver().WriteJSON(w, r, http.StatusOK, LivenessResponse{Status: "ok"})
 }
 
 // handleHealthReady is the readiness probe: the daemon has the configuration
 // and the content library it serves from. It answers 503 until both are loaded.
-func (s *Server) handleHealthReady(w http.ResponseWriter, _ *http.Request) {
+func (s *Server) handleHealthReady(w http.ResponseWriter, r *http.Request) {
 	checks := map[string]ReadinessCheck{
 		"config":  readiness(s.currentConfig() != nil, "configuration not loaded"),
 		"library": readiness(s.library != nil, "content library not opened"),
@@ -42,9 +42,7 @@ func (s *Server) handleHealthReady(w http.ResponseWriter, _ *http.Request) {
 		}
 	}
 
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(code)
-	s.writeJSON(w, resp)
+	resolver().WriteJSON(w, r, code, resp)
 }
 
 func readiness(ok bool, failure string) ReadinessCheck {

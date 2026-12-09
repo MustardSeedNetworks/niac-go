@@ -91,7 +91,7 @@ func (s *Server) handleDebugLevel(w http.ResponseWriter, r *http.Request) {
 
 	switch r.Method {
 	case http.MethodGet:
-		s.writeJSON(w, debugLevelResponse{
+		resolver().WriteJSON(w, r, http.StatusOK, debugLevelResponse{
 			Level:        debugLevelToString(debugConfig.GetGlobal()),
 			DefaultLevel: debugLevelToString(defaultDebugLevelInt),
 		})
@@ -111,7 +111,7 @@ func (s *Server) handleDebugLevel(w http.ResponseWriter, r *http.Request) {
 		}
 
 		debugConfig.SetGlobal(level)
-		s.writeJSON(w, debugLevelResponse{
+		resolver().WriteJSON(w, r, http.StatusOK, debugLevelResponse{
 			Level:        debugLevelToString(level),
 			DefaultLevel: debugLevelToString(defaultDebugLevelInt),
 		})

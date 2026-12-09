@@ -68,7 +68,7 @@ func (s *Server) handleStandaloneCapture(w http.ResponseWriter, r *http.Request)
 
 	switch r.Method {
 	case http.MethodGet:
-		s.writeJSON(w, s.captureController.GetCaptureStatus())
+		resolver().WriteJSON(w, r, http.StatusOK, s.captureController.GetCaptureStatus())
 	case http.MethodPost:
 		s.handleStandaloneCaptureStart(w, r)
 	case http.MethodDelete:
@@ -96,8 +96,7 @@ func (s *Server) handleStandaloneCaptureStart(w http.ResponseWriter, r *http.Req
 		return
 	}
 
-	w.WriteHeader(http.StatusCreated)
-	s.writeJSON(w, s.captureController.GetCaptureStatus())
+	resolver().WriteJSON(w, r, http.StatusCreated, s.captureController.GetCaptureStatus())
 }
 
 // captureStartFailure puts the controller's refusals on their own codes;
@@ -123,7 +122,7 @@ func (s *Server) handleStandaloneCaptureStop(w http.ResponseWriter, r *http.Requ
 		writeAPIError(w, r, internalFault(err, "The standalone capture could not be stopped."))
 		return
 	}
-	s.writeJSON(w, map[string]string{"status": "stopped"})
+	resolver().WriteJSON(w, r, http.StatusOK, map[string]string{"status": "stopped"})
 }
 
 // Capture-control sentinel errors. Exported so the daemon can wrap them

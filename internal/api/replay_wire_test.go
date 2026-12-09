@@ -1,6 +1,8 @@
 package api
 
 import (
+	"bytes"
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -85,6 +87,17 @@ const zeroReplayStateJSON = `{
 }
 `
 
+// compactWire is the single-line form the daemon writes for the indented
+// reference documents above.
+func compactWire(t *testing.T, indented string) string {
+	t.Helper()
+	var buf bytes.Buffer
+	if err := json.Compact(&buf, []byte(indented)); err != nil {
+		t.Fatalf("compact reference JSON: %v", err)
+	}
+	return buf.String() + "\n"
+}
+
 func TestReplayEndpointsWireShape(t *testing.T) {
 	tests := []struct {
 		name   string
@@ -108,8 +121,8 @@ func TestReplayEndpointsWireShape(t *testing.T) {
 			if rec.Code != http.StatusOK {
 				t.Fatalf("%s /replay = %d: %s", tc.method, rec.Code, rec.Body.String())
 			}
-			if got := rec.Body.String(); got != tc.want {
-				t.Fatalf("%s /replay body:\n%s\nwant:\n%s", tc.method, got, tc.want)
+			if got := rec.Body.String(); got != compactWire(t, tc.want) {
+				t.Fatalf("%s /replay body:\n%s\nwant:\n%s", tc.method, got, compactWire(t, tc.want))
 			}
 		})
 	}
@@ -133,8 +146,8 @@ func TestReplayStartWireShape(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("POST /replay = %d: %s", rec.Code, rec.Body.String())
 	}
-	if got := rec.Body.String(); got != fullReplayStateJSON {
-		t.Fatalf("POST /replay body:\n%s\nwant:\n%s", got, fullReplayStateJSON)
+	if got := rec.Body.String(); got != compactWire(t, fullReplayStateJSON) {
+		t.Fatalf("POST /replay body:\n%s\nwant:\n%s", got, compactWire(t, fullReplayStateJSON))
 	}
 
 	want := ReplayRequest{

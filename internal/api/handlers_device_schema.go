@@ -111,12 +111,12 @@ func (s *Server) handleDeviceEditorSchema(w http.ResponseWriter, r *http.Request
 	rest = strings.TrimPrefix(rest, "/")
 
 	if rest == "" {
-		s.writeJSON(w, listDeviceEditorSchemas())
+		resolver().WriteJSON(w, r, http.StatusOK, listDeviceEditorSchemas())
 		return
 	}
 
 	schema := lookupDeviceEditorSchema(rest)
-	s.writeJSON(w, schema)
+	resolver().WriteJSON(w, r, http.StatusOK, schema)
 }
 
 // listDeviceEditorSchemas returns every defined schema in

@@ -15,14 +15,14 @@ type scenarioGenerateResponse struct {
 	Manifest scenario.Manifest `json:"manifest"`
 }
 
-func (s *Server) handleScenarioPacks(w http.ResponseWriter, _ *http.Request) {
-	s.writeJSON(w, scenario.Packs())
+func (s *Server) handleScenarioPacks(w http.ResponseWriter, r *http.Request) {
+	resolver().WriteJSON(w, r, http.StatusOK, scenario.Packs())
 }
 
 func (s *Server) handleScenarioProfiles(w http.ResponseWriter, r *http.Request) {
 	profiles := scenario.Profiles()
 	if !s.libraryReady() {
-		s.writeJSON(w, profiles)
+		resolver().WriteJSON(w, r, http.StatusOK, profiles)
 		return
 	}
 	custom, err := scenario.CustomProfiles(s.library.Root())
@@ -30,7 +30,7 @@ func (s *Server) handleScenarioProfiles(w http.ResponseWriter, r *http.Request) 
 		writeAPIError(w, r, hostFailure(err, "The captured device profiles in the library could not be read."))
 		return
 	}
-	s.writeJSON(w, append(profiles, custom...))
+	resolver().WriteJSON(w, r, http.StatusOK, append(profiles, custom...))
 }
 
 func (s *Server) handleScenarioGenerate(w http.ResponseWriter, r *http.Request) {
@@ -44,8 +44,8 @@ func (s *Server) handleScenarioGenerate(w http.ResponseWriter, r *http.Request) 
 		writeAPIError(w, r, generateRefusal(err))
 		return
 	}
-	s.writeJSON(
-		w,
+	resolver().WriteJSON(
+		w, r, http.StatusOK,
 		scenarioGenerateResponse{Content: string(result.YAML), Manifest: result.Manifest},
 	)
 }
