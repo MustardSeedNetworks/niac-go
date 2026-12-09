@@ -50,6 +50,10 @@
     "checking": "Checking access...",
     "confirmPassword": "Confirm password",
     "connectionFailed": "NIAC could not be reached. Check the daemon and try again.",
+    "hostCommand": {
+      "copied": "Copied",
+      "copy": "Copy"
+    },
     "login": {
       "forgotPassword": "Forgot password?",
       "invalid": "Invalid username or password.",
@@ -64,19 +68,19 @@
     "recovery": {
       "back": "Back to sign in",
       "done": "Password reset. Sign in with the new password.",
-      "howTo": "To reset a forgotten password, create the file {{file}} on the NIAC host, then reload this page.",
+      "howTo": "Only someone who runs the NIAC host can reset the password. Run this command in a terminal on that computer, then reload this page.",
       "submit": "Reset password",
       "submitting": "Resetting...",
       "subtitle": "Choose a new administrator password. Second factors and every open session are cleared.",
       "title": "Reset password",
-      "tokenHint": "On the NIAC host, read the token from {{file}}.",
+      "tokenHint": "Run the command above in a terminal on the NIAC host to show the recovery token.",
       "tokenInvalid": "That recovery token does not match or has expired.",
       "tokenLabel": "Recovery token"
     },
     "sessionExpired": "Your session has ended. Sign in again.",
     "setup": {
       "alreadySetUp": "NIAC is already set up. Sign in instead.",
-      "codeHint": "On the NIAC host, read the one-time code from {{file}}. It works until {{time}}.",
+      "codeHint": "Only someone who runs the NIAC host can claim NIAC. Run the command above in a terminal on that computer to show the one-time code. It works until {{time}}.",
       "codeInvalid": "That setup code does not match or has expired. Read the file again.",
       "codeLabel": "Setup code",
       "headlessHint": "No browser on the host? Run niac setup --generate-password there instead.",

@@ -34,9 +34,12 @@ test('first-run setup, sign-out and sign-in with the administrator account', asy
   await expect(setup.or(login)).toBeVisible();
 
   if (await setup.isVisible()) {
-    // The setup page names the file; the code itself never crosses the network.
+    // The setup page shows the exact command that prints the file on this
+    // host; the code itself never crosses the network.
     const codeFile = join(root, 'auth-setup', 'setup-code');
-    await expect(page.getByText(codeFile)).toBeVisible();
+    const command = page.getByTestId('setup-code-command');
+    await expect(command).toContainText(codeFile);
+    await expect(command).toContainText('cat ');
     const code = (await readFile(codeFile, 'utf8')).trim();
 
     await page.getByTestId('setup-code').fill('not-the-code');

@@ -20,6 +20,7 @@ import (
 	"github.com/MustardSeedNetworks/foundation/pkg/lockout"
 	"github.com/MustardSeedNetworks/foundation/pkg/passwordpolicy"
 	"github.com/MustardSeedNetworks/foundation/pkg/recovery"
+	"github.com/MustardSeedNetworks/foundation/pkg/securedir"
 	"github.com/MustardSeedNetworks/foundation/pkg/session"
 	"github.com/MustardSeedNetworks/foundation/pkg/setupcode"
 
@@ -36,9 +37,12 @@ type SetupStatusResponse struct {
 	NeedsSetup bool `json:"needsSetup"`
 	// SetupCodeFile is where the operator reads the one-time setup code on
 	// the daemon's host. Empty once set up.
-	SetupCodeFile   string     `json:"setupCodeFile,omitempty"`
-	ExpiresAt       *time.Time `json:"expiresAt,omitempty"`
-	DefaultUsername string     `json:"defaultUsername,omitempty"`
+	SetupCodeFile string `json:"setupCodeFile,omitempty"`
+	// SetupCodeCommand prints the code on the host, for this platform and the
+	// daemon's account (sudo, sudo -u, or an administrator PowerShell).
+	SetupCodeCommand string     `json:"setupCodeCommand,omitempty"`
+	ExpiresAt        *time.Time `json:"expiresAt,omitempty"`
+	DefaultUsername  string     `json:"defaultUsername,omitempty"`
 }
 
 // SetupCompleteRequest is the body of POST /api/v1/setup/complete.
@@ -60,10 +64,14 @@ type RecoveryStatusResponse struct {
 	// TokenFile is where the operator reads the recovery token, while one is
 	// outstanding.
 	TokenFile string `json:"tokenFile,omitempty"`
+	// TokenCommand prints the token on the host.
+	TokenCommand string `json:"tokenCommand,omitempty"`
 	// TriggerFile is the file the operator creates on the host to ask for a
 	// token. Empty before setup, when there is nothing to recover.
-	TriggerFile string     `json:"triggerFile,omitempty"`
-	ExpiresAt   *time.Time `json:"expiresAt,omitempty"`
+	TriggerFile string `json:"triggerFile,omitempty"`
+	// TriggerCommand creates the trigger file on the host.
+	TriggerCommand string     `json:"triggerCommand,omitempty"`
+	ExpiresAt      *time.Time `json:"expiresAt,omitempty"`
 }
 
 // RecoveryCompleteRequest is the body of POST /api/v1/recovery/complete.
@@ -78,9 +86,12 @@ func (s *Server) handleSetupStatus(w http.ResponseWriter, r *http.Request) {
 		s.accountFailure(w, r, err)
 		return
 	}
-	resp := SetupStatusResponse{NeedsSetup: status.NeedsSetup, SetupCodeFile: "", ExpiresAt: nil, DefaultUsername: ""}
+	resp := SetupStatusResponse{
+		NeedsSetup: status.NeedsSetup, SetupCodeFile: "", SetupCodeCommand: "", ExpiresAt: nil, DefaultUsername: "",
+	}
 	if status.NeedsSetup {
 		resp.SetupCodeFile, resp.ExpiresAt, resp.DefaultUsername = status.CodeFile, &status.ExpiresAt, account.DefaultUsername
+		resp.SetupCodeCommand = securedir.ReadCommand(status.CodeFile)
 	}
 	resolver().WriteJSON(w, r, http.StatusOK, resp)
 }
@@ -99,8 +110,8 @@ func (s *Server) handleSetupComplete(w http.ResponseWriter, r *http.Request) {
 		authlog.Forbidden(r.Context(), s.logger, r, authlog.ReasonCredentials, s.clientIP(r), "")
 		writeAPIError(w, r, apierr.New(apierr.PermissionDenied,
 			"The setup code does not match or has expired.",
-			"Read the setup code file again (the setup page names it), or generate a new one with "+
-				"`sudo niac setup --generate-password`.").WithField("code"))
+			"Reload the setup page and run the command it shows to read the current code; "+
+				"a code that expired is replaced when the page reloads.").WithField("code"))
 	case errors.Is(err, setupcode.ErrNoCode), errors.Is(err, account.ErrClaimed):
 		writeAPIError(w, r, apierr.New(apierr.Conflict, "NIAC is already set up.", "Sign in instead."))
 	default:
@@ -175,13 +186,19 @@ func (s *Server) handleRecoveryStatus(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	resp := RecoveryStatusResponse{
-		Active:      status.Active,
-		TokenFile:   "",
-		TriggerFile: status.TriggerFile,
-		ExpiresAt:   nil,
+		Active:         status.Active,
+		TokenFile:      "",
+		TokenCommand:   "",
+		TriggerFile:    status.TriggerFile,
+		TriggerCommand: "",
+		ExpiresAt:      nil,
+	}
+	if status.TriggerFile != "" {
+		resp.TriggerCommand = securedir.CreateCommand(status.TriggerFile)
 	}
 	if status.Active {
 		resp.TokenFile, resp.ExpiresAt = status.TokenFile, &status.ExpiresAt
+		resp.TokenCommand = securedir.ReadCommand(status.TokenFile)
 	}
 	resolver().WriteJSON(w, r, http.StatusOK, resp)
 }

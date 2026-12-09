@@ -13,6 +13,7 @@ import { Button } from '../../shared/Button';
 import { FormField } from '../../shared/FormField';
 import { Input } from '../../shared/Input';
 import { AuthCard, AuthError } from './AuthCard';
+import { HostCommand } from './HostCommand';
 
 /**
  * The message for a failed auth call. A password the policy rejected carries
@@ -175,10 +176,11 @@ export function LoginForm({
           >
             {t('auth.login.forgotPassword')}
           </button>
-        ) : recovery?.triggerFile ? (
-          <p data-testid="recovery-how-to" className="text-xs text-text-muted">
-            {t('auth.recovery.howTo', { file: recovery.triggerFile })}
-          </p>
+        ) : recovery?.triggerCommand ? (
+          <div data-testid="recovery-how-to" className="flex flex-col gap-2">
+            <p className="text-xs text-text-muted">{t('auth.recovery.howTo')}</p>
+            <HostCommand command={recovery.triggerCommand} testId="recovery-trigger-command" />
+          </div>
         ) : null}
       </form>
     </AuthCard>
@@ -233,9 +235,12 @@ export function SetupForm({ status, onSetUp }: SetupFormProps): ReactElement {
       titleTestId="setup-title"
     >
       <form className="mt-6 flex flex-col gap-4" onSubmit={submit}>
+        {status.setupCodeCommand && (
+          <HostCommand command={status.setupCodeCommand} testId="setup-code-command" />
+        )}
         <FormField
           label={t('auth.setup.codeLabel')}
-          hint={t('auth.setup.codeHint', { file: status.setupCodeFile ?? '', time: expires })}
+          hint={t('auth.setup.codeHint', { time: expires })}
           required
         >
           {(control) => (
@@ -326,9 +331,12 @@ export function RecoveryForm({ status, onRecovered, onBack }: RecoveryFormProps)
       titleTestId="recovery-title"
     >
       <form className="mt-6 flex flex-col gap-4" onSubmit={submit}>
+        {status.tokenCommand && (
+          <HostCommand command={status.tokenCommand} testId="recovery-token-command" />
+        )}
         <FormField
           label={t('auth.recovery.tokenLabel')}
-          hint={t('auth.recovery.tokenHint', { file: status.tokenFile ?? '' })}
+          hint={t('auth.recovery.tokenHint')}
           required
         >
           {(control) => (
