@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toActionError } from '../../api/actionError';
 import {
@@ -34,11 +34,21 @@ interface PreflightStepProps {
   /** Called when the operator changes anything the refusal was about. */
   onBindingChange?: () => void;
   /** `bar` puts Start first and drops the card and heading, for the
-   * Simulation page's sticky action bar; `card` is the wizard's step. */
-  layout?: 'card' | 'bar';
+   * Simulation page's sticky action bar; `card` is the wizard's step;
+   * `quick` is the Dashboard's quick start: one large Start, and the binding
+   * folded under "Connection options" because the defaults fit a tester
+   * plugged straight in. */
+  layout?: 'card' | 'bar' | 'quick';
 }
 
 const ACCESS_VLAN_DEFAULT = 200;
+
+// The quick start's Start is the page's one big action; elsewhere it sits in a row.
+const START_CLASS: Record<'card' | 'bar' | 'quick', string | undefined> = {
+  card: undefined,
+  bar: undefined,
+  quick: 'w-full px-8 py-3 text-base sm:w-auto',
+};
 
 const inputClass =
   'rounded border border-surface-border bg-bg-elevated px-3 py-row text-sm text-text-primary';
@@ -278,6 +288,7 @@ export function PreflightStep({
     ((mode === 'access' || mode === 'trunk') &&
       (!Number.isInteger(accessVlan) || accessVlan < 1 || accessVlan > 4094));
 
+  const quick = layout === 'quick';
   const actions = (
     <>
       <div className="flex gap-default">
@@ -290,6 +301,7 @@ export function PreflightStep({
           disabled={
             starting || checking || resolving || bindingInvalid || (needsApproval && !isAdmin)
           }
+          className={START_CLASS[layout]}
         >
           {t('newSimWizard.preflight.startLabel')}
         </ActionButton>
@@ -311,9 +323,123 @@ export function PreflightStep({
     </>
   );
 
+  // In the bar and the quick start the binding fields share a row, so they
+  // do not push the configuration list a screen further down.
+  const bindingFields = (
+    <div className={layout === 'card' ? 'stack-lg' : 'grid gap-default sm:grid-cols-3'}>
+      {/* A flat scenario binds no attachment, so there is nothing to pick. */}
+      {!resolving && routed && (
+        <label htmlFor="preflight-attachment" className="grid gap-compact text-xs text-text-muted">
+          {t('newSimWizard.preflight.attachmentLabel')}
+          {attachmentNames === null ? (
+            <input
+              id="preflight-attachment"
+              data-testid="wizard-attachment-name"
+              value={attachment}
+              onChange={(event) => {
+                setAttachment(event.target.value);
+                invalidate();
+              }}
+              className={inputClass}
+            />
+          ) : (
+            <select
+              id="preflight-attachment"
+              data-testid="wizard-attachment-name"
+              value={attachment}
+              onChange={(event) => {
+                setAttachment(event.target.value);
+                invalidate();
+              }}
+              className={inputClass}
+            >
+              {attachmentNames.map((name) => (
+                <option key={name} value={name}>
+                  {name}
+                </option>
+              ))}
+            </select>
+          )}
+        </label>
+      )}
+      {!resolving && (
+        <label className="grid gap-compact text-xs text-text-muted">
+          {t('newSimWizard.preflight.modeLabel')}
+          <select
+            data-testid="wizard-attachment-mode"
+            value={mode}
+            onChange={(event) => selectMode(event.target.value as AttachmentMode)}
+            className={inputClass}
+          >
+            {(hasPolicy ? options.modes : (['access', 'trunk', 'direct'] as AttachmentMode[])).map(
+              (available) => (
+                <option key={available} value={available}>
+                  {modeLabel(available)}
+                </option>
+              ),
+            )}
+          </select>
+        </label>
+      )}
+      {!resolving && mode === 'trunk' && (
+        <label className="grid gap-compact text-xs text-text-muted">
+          {t('newSimWizard.preflight.sessionIdLabel')}
+          <input
+            data-testid="wizard-session-id"
+            value={sessionId}
+            onChange={(event) => {
+              setSessionId(event.target.value);
+              invalidate();
+            }}
+            className={inputClass}
+          />
+        </label>
+      )}
+      {!resolving && (mode === 'access' || mode === 'trunk') && (
+        <label htmlFor="preflight-vlan" className="grid gap-compact text-xs text-text-muted">
+          {vlanIsApproved
+            ? t('newSimWizard.preflight.approvedVlanLabel')
+            : t('newSimWizard.preflight.vlanLabel')}
+          {vlanIsApproved ? (
+            <select
+              id="preflight-vlan"
+              data-testid="wizard-access-vlan"
+              value={accessVlan}
+              onChange={(event) => {
+                selectVlan(Number(event.target.value));
+                invalidate();
+              }}
+              className={inputClass}
+            >
+              {approvedVlans.map((vlan) => (
+                <option key={vlan} value={vlan}>
+                  {vlan}
+                </option>
+              ))}
+            </select>
+          ) : (
+            <input
+              type="number"
+              min={1}
+              max={4094}
+              id="preflight-vlan"
+              data-testid="wizard-access-vlan"
+              value={Number.isNaN(accessVlan) ? '' : accessVlan}
+              onChange={(event) => {
+                selectVlan(event.target.valueAsNumber);
+                invalidate();
+              }}
+              className={inputClass}
+            />
+          )}
+        </label>
+      )}
+    </div>
+  );
+
   const body = (
     <div className="stack-lg">
-      {layout === 'bar' ? (
+      {layout !== 'card' ? (
         actions
       ) : (
         <div>
@@ -340,124 +466,14 @@ export function PreflightStep({
           {t('newSimWizard.preflight.resolvingBinding')}
         </SmallText>
       )}
-      {/* In the bar the binding fields share a row, so they do not push the
-          configuration list a screen further down. */}
-      <div className={layout === 'bar' ? 'grid gap-default sm:grid-cols-3' : 'stack-lg'}>
-        {/* A flat scenario binds no attachment, so there is nothing to pick. */}
-        {!resolving && routed && (
-          <label
-            htmlFor="preflight-attachment"
-            className="grid gap-compact text-xs text-text-muted"
-          >
-            {t('newSimWizard.preflight.attachmentLabel')}
-            {attachmentNames === null ? (
-              <input
-                id="preflight-attachment"
-                data-testid="wizard-attachment-name"
-                value={attachment}
-                onChange={(event) => {
-                  setAttachment(event.target.value);
-                  invalidate();
-                }}
-                className={inputClass}
-              />
-            ) : (
-              <select
-                id="preflight-attachment"
-                data-testid="wizard-attachment-name"
-                value={attachment}
-                onChange={(event) => {
-                  setAttachment(event.target.value);
-                  invalidate();
-                }}
-                className={inputClass}
-              >
-                {attachmentNames.map((name) => (
-                  <option key={name} value={name}>
-                    {name}
-                  </option>
-                ))}
-              </select>
-            )}
-          </label>
-        )}
-        {!resolving && (
-          <label className="grid gap-compact text-xs text-text-muted">
-            {t('newSimWizard.preflight.modeLabel')}
-            <select
-              data-testid="wizard-attachment-mode"
-              value={mode}
-              onChange={(event) => selectMode(event.target.value as AttachmentMode)}
-              className={inputClass}
-            >
-              {(hasPolicy
-                ? options.modes
-                : (['access', 'trunk', 'direct'] as AttachmentMode[])
-              ).map((available) => (
-                <option key={available} value={available}>
-                  {modeLabel(available)}
-                </option>
-              ))}
-            </select>
-          </label>
-        )}
-        {!resolving && mode === 'trunk' && (
-          <label className="grid gap-compact text-xs text-text-muted">
-            {t('newSimWizard.preflight.sessionIdLabel')}
-            <input
-              data-testid="wizard-session-id"
-              value={sessionId}
-              onChange={(event) => {
-                setSessionId(event.target.value);
-                invalidate();
-              }}
-              className={inputClass}
-            />
-          </label>
-        )}
-        {!resolving && (mode === 'access' || mode === 'trunk') && (
-          <label htmlFor="preflight-vlan" className="grid gap-compact text-xs text-text-muted">
-            {vlanIsApproved
-              ? t('newSimWizard.preflight.approvedVlanLabel')
-              : t('newSimWizard.preflight.vlanLabel')}
-            {vlanIsApproved ? (
-              <select
-                id="preflight-vlan"
-                data-testid="wizard-access-vlan"
-                value={accessVlan}
-                onChange={(event) => {
-                  selectVlan(Number(event.target.value));
-                  invalidate();
-                }}
-                className={inputClass}
-              >
-                {approvedVlans.map((vlan) => (
-                  <option key={vlan} value={vlan}>
-                    {vlan}
-                  </option>
-                ))}
-              </select>
-            ) : (
-              <input
-                type="number"
-                min={1}
-                max={4094}
-                id="preflight-vlan"
-                data-testid="wizard-access-vlan"
-                value={Number.isNaN(accessVlan) ? '' : accessVlan}
-                onChange={(event) => {
-                  selectVlan(event.target.valueAsNumber);
-                  invalidate();
-                }}
-                className={inputClass}
-              />
-            )}
-          </label>
-        )}
-      </div>
+      <ConnectionOptions layout={layout} needsApproval={needsApproval}>
+        {bindingFields}
+      </ConnectionOptions>
       <ActionFailure error={discoveryError} data-testid="wizard-attachments-error" />
       <ActionFailure error={checkFailure.error} data-testid="wizard-preflight-error" />
-      {report && <PreflightReportView report={report} />}
+      {/* The quick start goes straight to running on a pass, so only a
+          refusal is news there. */}
+      {report && <PreflightReportView report={report} showSafe={!quick} />}
       {layout === 'card' && actions}
     </div>
   );
@@ -473,8 +489,8 @@ export function PreflightStep({
     />
   );
 
-  return layout === 'bar' ? (
-    <div data-testid="preflight-bar">
+  return layout !== 'card' ? (
+    <div data-testid={quick ? 'preflight-quick' : 'preflight-bar'}>
       {body}
       {dialog}
     </div>
@@ -502,12 +518,45 @@ function StartProgress({ checking, starting }: { checking: boolean; starting: bo
   );
 }
 
+/**
+ * The binding fields, as the layout shows them. The quick start folds them
+ * under "Connection options", and leaves them out for an interface that needs
+ * approval, because the approval dialog asks for the binding.
+ */
+function ConnectionOptions({
+  layout,
+  needsApproval,
+  children,
+}: {
+  layout: 'card' | 'bar' | 'quick';
+  needsApproval: boolean;
+  children: ReactNode;
+}) {
+  const { t } = useTranslation('pages');
+  if (layout !== 'quick') return children;
+  if (needsApproval) return null;
+  return (
+    <details data-testid="quick-connection-options">
+      <summary className="cursor-pointer text-sm text-text-secondary">
+        {t('newSimWizard.preflight.connectionOptions')}
+      </summary>
+      <div className="mt-heading">{children}</div>
+    </details>
+  );
+}
+
 /** What the last preflight found: the safe summary, or every diagnostic with its fix. */
-function PreflightReportView({ report }: { report: SimulationPreflightReport }) {
+function PreflightReportView({
+  report,
+  showSafe,
+}: {
+  report: SimulationPreflightReport;
+  showSafe: boolean;
+}) {
   const { t } = useTranslation('pages');
   return (
     <>
-      {report?.safe && (
+      {report?.safe && showSafe && (
         <div
           className="rounded-lg border border-status-success/40 bg-status-success/10 pad-sm"
           role="status"

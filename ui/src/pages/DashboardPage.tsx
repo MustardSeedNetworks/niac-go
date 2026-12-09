@@ -14,6 +14,7 @@ import {
 import { memo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { ErrorType, SimulationStatus } from '../api/types';
+import { QuickStart } from '../components/simulation/QuickStart';
 import { iconSizes } from '../constants/sizes';
 import { useAppContext, useAppState } from '../contexts/AppContext';
 import { useSimulationStatus } from '../hooks/useSimulationStatus';
@@ -108,20 +109,28 @@ export function DashboardPage() {
         state={rollup.state}
         headline={rollup.headline}
         body={rollup.body}
-        figures={[
-          {
-            label: t('dashboard.rollup.devicesLabel'),
-            value: running ? String(running.deviceCount) : '—',
-          },
-          {
-            label: t('dashboard.rollup.uptimeLabel'),
-            value: uptimeSeconds > 0 ? formatUptime(uptimeSeconds) : '—',
-          },
-        ]}
+        // Idle there is nothing to count, so the figures go rather than sit as
+        // dashes; an unanswered daemon keeps them, as dashes, because there the
+        // count is unknown.
+        figures={
+          rollup.state === 'idle'
+            ? []
+            : [
+                {
+                  label: t('dashboard.rollup.devicesLabel'),
+                  value: running ? String(running.deviceCount) : '—',
+                },
+                {
+                  label: t('dashboard.rollup.uptimeLabel'),
+                  value: uptimeSeconds > 0 ? formatUptime(uptimeSeconds) : '—',
+                },
+              ]
+        }
         /* The overview's one primary action, on the rollup because that is
-           where the page answers "is anything running". Idle, it starts one;
-           running, it stops the scenario the headline names, confirmed first,
-           with the Simulation page one click away. */
+           where the page answers "is anything running". Running, it stops the
+           scenario the headline names, confirmed first, with the Simulation
+           page one click away. Idle, the quick start below holds Start; until
+           the daemon answers there is only the way to the Simulation page. */
         actions={
           running ? (
             <>
@@ -145,7 +154,7 @@ export function DashboardPage() {
                 {t('dashboard.quickActions.viewSimulationLabel')}
               </ButtonLink>
             </>
-          ) : (
+          ) : simStatus ? undefined : (
             <ButtonLink
               variant="primary"
               renderLink={linkTo('/runtime', 'dashboard-start-simulation')}
@@ -164,101 +173,107 @@ export function DashboardPage() {
         </Card>
       )}
 
-      {/* Main content grid */}
+      {!running && simStatus && <QuickStart />}
+
+      {/* Main content grid. The shortcuts lead to pages about a running
+          scenario, so idle they would be dead ends; run history shows once
+          there is some. */}
       <div className="grid gap-spacious lg:grid-cols-3">
-        {/* Quick Actions */}
-        <Card className="lg:col-span-2">
-          <div className="stack-lg">
-            <H2 className="flex items-center gap-compact">
-              <Zap className={`${iconSizes.lg} text-brand-accent`} />
-              {t('dashboard.quickActions.title')}
-            </H2>
-            <div className="grid gap-default sm:grid-cols-2" data-testid="quick-actions">
-              {quickActions.map((action) => {
-                const Icon = action.icon;
-                return (
-                  <AccentLink key={action.path} to={action.path} className="no-underline">
-                    <div className="group flex items-center gap-default rounded-lg pad-sm text-left hover:bg-surface-hover transition-colors">
-                      <div
-                        className={`flex-shrink-0 h-10 w-10 rounded-lg ${action.tileClass} flex-center group-hover:scale-110 transition-transform`}
-                      >
-                        <Icon className={`${iconSizes.lg} ${action.iconClass}`} />
+        {running && (
+          <Card className="lg:col-span-2">
+            <div className="stack-lg">
+              <H2 className="flex items-center gap-compact">
+                <Zap className={`${iconSizes.lg} text-brand-accent`} />
+                {t('dashboard.quickActions.title')}
+              </H2>
+              <div className="grid gap-default sm:grid-cols-2" data-testid="quick-actions">
+                {quickActions.map((action) => {
+                  const Icon = action.icon;
+                  return (
+                    <AccentLink key={action.path} to={action.path} className="no-underline">
+                      <div className="group flex items-center gap-default rounded-lg pad-sm text-left hover:bg-surface-hover transition-colors">
+                        <div
+                          className={`flex-shrink-0 h-10 w-10 rounded-lg ${action.tileClass} flex-center group-hover:scale-110 transition-transform`}
+                        >
+                          <Icon className={`${iconSizes.lg} ${action.iconClass}`} />
+                        </div>
+                        <div>
+                          <p className="font-medium text-text-primary">{t(action.titleKey)}</p>
+                          <p className="text-sm text-text-muted">{t(action.descriptionKey)}</p>
+                        </div>
                       </div>
-                      <div>
-                        <p className="font-medium text-text-primary">{t(action.titleKey)}</p>
-                        <p className="text-sm text-text-muted">{t(action.descriptionKey)}</p>
-                      </div>
-                    </div>
-                  </AccentLink>
-                );
-              })}
-            </div>
+                    </AccentLink>
+                  );
+                })}
+              </div>
 
-            {errorInfo && (
-              <ErrorTypeCatalog
-                errorTypes={errorInfo.availableTypes}
-                info={errorInfo.info}
-                expanded={showErrorCatalog}
-                onToggle={() => setShowErrorCatalog(!showErrorCatalog)}
-              />
-            )}
-          </div>
-        </Card>
-
-        {/* Recent Runs */}
-        <Card>
-          <div className="stack-lg">
-            <div className="flex-between">
-              <H2>{t('dashboard.recentRuns.title')}</H2>
-              <CategoryChip label={t('dashboard.recentRuns.tag')} />
-            </div>
-            <div className="stack">
-              {(history ?? []).slice(0, 4).map((item) => (
-                <div
-                  key={item.id}
-                  className="border-t border-hairline pt-3 first:border-t-0 first:pt-0"
-                >
-                  <div className="flex-between mb-tight">
-                    <p className="font-mono text-xs text-brand-accent">
-                      {formatTime(item.startedAt)}
-                    </p>
-                    <CategoryChip
-                      label={t('dashboard.recentRuns.deviceCountShort', {
-                        value: item.deviceCount,
-                      })}
-                    />
-                  </div>
-                  <p className="text-text-primary font-medium text-sm wrap-anywhere">
-                    {item.configName}
-                  </p>
-                  <div className="flex gap-default mt-tight text-xs text-text-muted">
-                    <span>
-                      {t('dashboard.recentRuns.rxShort', {
-                        value: formatNumber(item.packetsReceived),
-                      })}
-                    </span>
-                    <span>
-                      {t('dashboard.recentRuns.txShort', {
-                        value: formatNumber(item.packetsSent),
-                      })}
-                    </span>
-                  </div>
-                </div>
-              ))}
-              {history?.length === 0 && (
-                <div className="text-center py-6 text-text-muted">
-                  <Activity className={`${iconSizes['2xl']} mx-auto mb-2 opacity-50`} />
-                  <p className="text-sm">{t('dashboard.recentRuns.empty')}</p>
-                </div>
+              {errorInfo && (
+                <ErrorTypeCatalog
+                  errorTypes={errorInfo.availableTypes}
+                  info={errorInfo.info}
+                  expanded={showErrorCatalog}
+                  onToggle={() => setShowErrorCatalog(!showErrorCatalog)}
+                />
               )}
             </div>
-            {history && history.length > 0 && (
-              <AccentLink to="/runtime#recent-runs" className="text-sm">
-                {t('dashboard.recentRuns.viewAll')}
-              </AccentLink>
-            )}
-          </div>
-        </Card>
+          </Card>
+        )}
+
+        {(running || (history?.length ?? 0) > 0) && (
+          <Card className={running ? undefined : 'lg:col-span-3'}>
+            <div className="stack-lg">
+              <div className="flex-between">
+                <H2>{t('dashboard.recentRuns.title')}</H2>
+                <CategoryChip label={t('dashboard.recentRuns.tag')} />
+              </div>
+              <div className="stack">
+                {(history ?? []).slice(0, 4).map((item) => (
+                  <div
+                    key={item.id}
+                    className="border-t border-hairline pt-3 first:border-t-0 first:pt-0"
+                  >
+                    <div className="flex-between mb-tight">
+                      <p className="font-mono text-xs text-brand-accent">
+                        {formatTime(item.startedAt)}
+                      </p>
+                      <CategoryChip
+                        label={t('dashboard.recentRuns.deviceCountShort', {
+                          value: item.deviceCount,
+                        })}
+                      />
+                    </div>
+                    <p className="text-text-primary font-medium text-sm wrap-anywhere">
+                      {item.configName}
+                    </p>
+                    <div className="flex gap-default mt-tight text-xs text-text-muted">
+                      <span>
+                        {t('dashboard.recentRuns.rxShort', {
+                          value: formatNumber(item.packetsReceived),
+                        })}
+                      </span>
+                      <span>
+                        {t('dashboard.recentRuns.txShort', {
+                          value: formatNumber(item.packetsSent),
+                        })}
+                      </span>
+                    </div>
+                  </div>
+                ))}
+                {history?.length === 0 && (
+                  <div className="text-center py-6 text-text-muted">
+                    <Activity className={`${iconSizes['2xl']} mx-auto mb-2 opacity-50`} />
+                    <p className="text-sm">{t('dashboard.recentRuns.empty')}</p>
+                  </div>
+                )}
+              </div>
+              {history && history.length > 0 && (
+                <AccentLink to="/runtime#recent-runs" className="text-sm">
+                  {t('dashboard.recentRuns.viewAll')}
+                </AccentLink>
+              )}
+            </div>
+          </Card>
+        )}
       </div>
       <ConfirmDialog
         {...dialogLabels}

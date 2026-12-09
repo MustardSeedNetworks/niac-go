@@ -157,7 +157,7 @@
       "degradedBody": "Los dispositivos se están simulando, pero su tráfico no llega al cable. Revise la conexión de la interfaz y el trunk del que depende.",
       "devicesLabel": "Dispositivos",
       "idle": "No hay ninguna simulación en ejecución",
-      "idleBody": "Inicie una desde la página Simulación para poner dispositivos en una interfaz.",
+      "idleBody": "Elija abajo el puerto al que se conecta el equipo de prueba y un escenario, y pulse Iniciar.",
       "noDaemon": "El daemon no responde",
       "noDaemonBody": "Los contadores no se pueden leer sin un daemon, así que no se muestra ninguno. Inicie NIAC en modo daemon para ver el estado en vivo.",
       "running_one": "Simulando {{count}} dispositivo en {{iface}}",
@@ -166,6 +166,24 @@
       "runningNamed_one": "{{scenario}}: {{count}} dispositivo simulado en {{iface}}",
       "runningNamed_other": "{{scenario}}: {{count}} dispositivos simulados en {{iface}}",
       "runningBody": "Un equipo de prueba conectado al puerto de {{iface}} los ve."
+    },
+    "quickStart": {
+      "title": "Inicio rápido",
+      "subtitle": "Tres pasos ponen dispositivos simulados en un puerto para que un equipo de prueba los encuentre.",
+      "interfaceStep": "1. El puerto al que se conecta el equipo de prueba",
+      "interfaceHelp": "Elija el puerto de red cableado al equipo de prueba o a su switch.",
+      "interfaceOption": "{{name}} ({{state}})",
+      "noInterfaces": "No se encontró ningún puerto de red en este equipo. Conecte un adaptador Ethernet y vuelva a cargar esta página.",
+      "scenarioStep": "2. Un escenario",
+      "scenarioHelp": "La red que forman los dispositivos simulados.",
+      "scenarioOption_one": "{{name}}: {{count}} dispositivo",
+      "scenarioOption_other": "{{name}}: {{count}} dispositivos",
+      "demoOption_one": "{{name}}: {{count}} dispositivo (demo)",
+      "demoOption_other": "{{name}}: {{count}} dispositivos (demo)",
+      "startStep": "3. Iniciar",
+      "loading": "Leyendo los puertos y escenarios de este equipo…",
+      "pickBoth": "Elija un puerto y un escenario para iniciar.",
+      "moreOptions": "Más opciones en la página Simulación"
     }
   },
   "runtime": {
@@ -608,7 +626,8 @@
       "startLabel": "Iniciar simulación",
       "needsAdminApproval": "{{interface}} necesita la aprobación de un administrador: solo un administrador puede permitir que NIAC envíe tráfico simulado por ella. Pida a uno que inicie una vez un escenario en ella y luego inicie el suyo.",
       "checkingProgress": "Comprobando la conexión… un escenario grande tarda unos segundos.",
-      "startingProgress": "Iniciando los dispositivos simulados…"
+      "startingProgress": "Iniciando los dispositivos simulados…",
+      "connectionOptions": "Opciones de conexión"
     },
     "protocols": {
       "title": "Protocolos",

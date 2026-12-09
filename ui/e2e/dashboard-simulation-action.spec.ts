@@ -25,10 +25,10 @@ test.describe('Dashboard simulation action', () => {
     await expect(page).toHaveURL(/\/runtime$/);
   });
 
-  test('offers Start while idle', async ({ page }) => {
+  test('offers the quick start while idle', async ({ page }) => {
     await mockSimulation(page, { running: false, deviceCount: 0, uptimeSeconds: 0 });
     await page.goto('/');
-    await expect(page.getByTestId('dashboard-start-simulation')).toBeVisible();
+    await expect(page.getByTestId('quick-start')).toBeVisible();
     await expect(page.getByTestId('dashboard-view-simulation')).toHaveCount(0);
   });
 });

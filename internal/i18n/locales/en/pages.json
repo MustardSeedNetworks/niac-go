@@ -301,7 +301,7 @@
       "degradedBody": "Devices are being simulated, but their traffic is not reaching the wire. Check the interface attachment and the trunk it depends on.",
       "devicesLabel": "Devices",
       "idle": "No simulation is running",
-      "idleBody": "Start one from the Simulation page to bring devices onto an interface.",
+      "idleBody": "Pick the port your tester plugs into and a scenario below, then press Start.",
       "noDaemon": "The daemon is not answering",
       "noDaemonBody": "Counters cannot be read without a daemon, so none are shown. Start NIAC in daemon mode to see live state.",
       "running_one": "Simulating {{count}} device on {{iface}}",
@@ -314,7 +314,25 @@
     "status": {
       "noInterface": "No interface"
     },
-    "title": "Dashboard"
+    "title": "Dashboard",
+    "quickStart": {
+      "demoOption_one": "{{name}}: {{count}} device (demo)",
+      "demoOption_other": "{{name}}: {{count}} devices (demo)",
+      "interfaceHelp": "Pick the network port cabled to the tester or to its switch.",
+      "interfaceOption": "{{name}} ({{state}})",
+      "interfaceStep": "1. The port your tester plugs into",
+      "loading": "Reading this host's ports and scenarios…",
+      "moreOptions": "More options on the Simulation page",
+      "noInterfaces": "No network port found on this host. Plug in an Ethernet adapter, then reload this page.",
+      "pickBoth": "Pick a port and a scenario to start.",
+      "scenarioHelp": "The network the simulated devices make up.",
+      "scenarioOption_one": "{{name}}: {{count}} device",
+      "scenarioOption_other": "{{name}}: {{count}} devices",
+      "scenarioStep": "2. A scenario",
+      "startStep": "3. Start",
+      "subtitle": "Three steps put simulated devices on a port for a tester to find.",
+      "title": "Quick start"
+    }
   },
   "debug": {
     "autoScrollLabel": "Auto-scroll",
@@ -794,7 +812,8 @@
       "trunkMode": "Shared trunk (tagged)",
       "unsafeTitle": "Unsafe physical attachment — simulation start is blocked",
       "untagged": "untagged",
-      "vlanLabel": "Physical VLAN (1–4094)"
+      "vlanLabel": "Physical VLAN (1–4094)",
+      "connectionOptions": "Connection options"
     },
     "protocols": {
       "subtitle": "Per-device protocol summary for the config you just built",

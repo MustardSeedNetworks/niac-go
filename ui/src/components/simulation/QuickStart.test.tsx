@@ -1,0 +1,191 @@
+import { screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { MemoryRouter } from 'react-router';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { LibraryNetwork, NetworkInterface } from '../../api/types';
+import '../../i18n';
+import { useUIStore } from '../../stores/ui-store';
+import { renderWithResources } from '../../test/renderWithResources';
+import { DEMO_SCENARIO, defaultInterface, defaultScenario, QuickStart } from './QuickStart';
+
+const startSimulation = vi.fn();
+const fetchUsableInterfaces = vi.fn();
+const fetchLibraryNetworks = vi.fn();
+const refetch = vi.fn();
+
+vi.mock('../../api/client', () => ({
+  startSimulation: (payload: unknown) => startSimulation(payload),
+  fetchUsableInterfaces: () => fetchUsableInterfaces(),
+  fetchAttachmentPolicies: () =>
+    Promise.resolve({ policies: [{ interface: 'eth1', mode: 'direct' }] }),
+  fetchSimulationAttachments: () => Promise.resolve({ routed: true, attachments: ['cyberscope'] }),
+  preflightSimulation: () =>
+    Promise.resolve({
+      safe: true,
+      diagnostics: [],
+      topology: { binding: {}, networks: [] },
+    }),
+}));
+vi.mock('../../api/library-client', () => ({
+  fetchLibraryNetworks: () => fetchLibraryNetworks(),
+}));
+vi.mock('../../hooks/useSimulationStatus', () => ({
+  useSimulationStatus: () => ({ data: null, loading: false, error: null, refetch }),
+}));
+vi.mock('../../contexts/ScopeContext', () => ({
+  useActionPermission: () => ({ disabled: false }),
+  useScope: () => ({ isAdmin: true }),
+}));
+
+function port(name: string, over: Partial<NetworkInterface> = {}): NetworkInterface {
+  return {
+    name,
+    description: '',
+    addresses: ['10.0.0.9'],
+    approved: [],
+    present: true,
+    up: true,
+    link: true,
+    ...over,
+  };
+}
+
+function network(name: string, over: Partial<LibraryNetwork> = {}): LibraryNetwork {
+  return {
+    name,
+    deviceCount: 3,
+    modifiedAt: '',
+    sizeBytes: 0,
+    source: 'example',
+    valid: true,
+    ...over,
+  };
+}
+
+describe('defaultInterface', () => {
+  it.each([
+    [
+      'the last used port, when the host still has it',
+      [port('eth0'), port('eth1')],
+      'eth1',
+      'eth1',
+    ],
+    [
+      'an approved port with a link over an unapproved one',
+      [port('eth0'), port('eth1', { approved: [{ interface: 'eth1', mode: 'direct' }] })],
+      '',
+      'eth1',
+    ],
+    [
+      'a connected port with a real address over loopback and a dead port',
+      [port('lo0', { addresses: ['127.0.0.1'] }), port('eth0', { link: false }), port('eth1')],
+      '',
+      'eth1',
+    ],
+    ['the first port when none is connected', [port('eth0', { up: false })], 'gone0', 'eth0'],
+    ['nothing on a host with no port', [], 'eth0', ''],
+  ])('picks %s', (_, interfaces, lastUsed, want) => {
+    expect(defaultInterface(interfaces, lastUsed)).toBe(want);
+  });
+});
+
+describe('defaultScenario', () => {
+  it.each([
+    ['the last used scenario', [network(DEMO_SCENARIO), network('retail')], 'retail', 'retail'],
+    [
+      'the demo pack on a first run',
+      [network('basic-network'), network(DEMO_SCENARIO)],
+      '',
+      DEMO_SCENARIO,
+    ],
+    ['the demo pack when the last one is gone', [network(DEMO_SCENARIO)], 'deleted', DEMO_SCENARIO],
+    [
+      'the first valid one when there is no demo',
+      [network('broken', { valid: false }), network('mine')],
+      '',
+      'mine',
+    ],
+  ])('picks %s', (_, networks, lastUsed, want) => {
+    expect(defaultScenario(networks, lastUsed)).toBe(want);
+  });
+});
+
+describe('QuickStart', () => {
+  beforeEach(() => {
+    startSimulation.mockReset().mockResolvedValue({ running: true });
+    refetch.mockReset();
+    fetchUsableInterfaces.mockReset().mockResolvedValue({
+      interfaces: [
+        port('eth0', { link: false }),
+        port('eth1', { approved: [{ interface: 'eth1', mode: 'direct' }] }),
+      ],
+    });
+    fetchLibraryNetworks
+      .mockReset()
+      .mockResolvedValue([
+        network('basic-network', { deviceCount: 2 }),
+        network(DEMO_SCENARIO, { deviceCount: 310, description: 'Two-building medical center.' }),
+      ]);
+    useUIStore.setState({
+      simulationSettings: { selectedInterface: '', configSource: 'userConfig', configName: '' },
+    });
+  });
+
+  function renderQuickStart() {
+    return renderWithResources(
+      <MemoryRouter>
+        <QuickStart />
+      </MemoryRouter>,
+    );
+  }
+
+  it('preselects a connected port and the hospital demo, and says what each is', async () => {
+    renderQuickStart();
+    await waitFor(() => expect(screen.getByTestId('quick-start-interface')).toHaveValue('eth1'));
+    expect(screen.getByTestId('quick-start-scenario')).toHaveValue(DEMO_SCENARIO);
+    expect(screen.getByRole('option', { name: 'eth0 (no link)' })).toBeInTheDocument();
+    expect(
+      screen.getByRole('option', { name: 'hospital: 310 devices (demo)' }),
+    ).toBeInTheDocument();
+    expect(screen.getByTestId('quick-start-scenario-help')).toHaveTextContent(
+      'Two-building medical center.',
+    );
+  });
+
+  it('starts with one click and remembers the picks for next time', async () => {
+    const user = userEvent.setup();
+    renderQuickStart();
+    const start = await screen.findByTestId('wizard-preflight-start');
+    await waitFor(() => expect(start).toBeEnabled());
+    // No secondary preflight button: Start is the one action here.
+    expect(screen.queryByTestId('wizard-preflight-check')).not.toBeInTheDocument();
+    await user.click(start);
+
+    await waitFor(() =>
+      expect(startSimulation).toHaveBeenCalledWith(
+        expect.objectContaining({ interface: 'eth1', scenarioName: DEMO_SCENARIO }),
+      ),
+    );
+    expect(useUIStore.getState().simulationSettings).toMatchObject({
+      selectedInterface: 'eth1',
+      configName: DEMO_SCENARIO,
+    });
+    expect(refetch).toHaveBeenCalled();
+  });
+
+  it('folds the connection options away', async () => {
+    renderQuickStart();
+    const options = await screen.findByTestId('quick-connection-options');
+    expect(options).not.toHaveAttribute('open');
+  });
+
+  it('says what to do on a host with no network port', async () => {
+    fetchUsableInterfaces.mockReset().mockResolvedValue({ interfaces: [] });
+    renderQuickStart();
+    expect(
+      await screen.findByText(
+        'No network port found on this host. Plug in an Ethernet adapter, then reload this page.',
+      ),
+    ).toBeInTheDocument();
+  });
+});

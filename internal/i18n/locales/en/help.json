@@ -446,7 +446,7 @@
     },
     "dashboard": {
       "block0": {
-        "text": "Real-time view of the running daemon: packet counters per protocol, recent simulation runs, device count, and recent alert state."
+        "text": "With nothing running, Quick start puts simulated devices on a port in three steps: the port your tester plugs into, a scenario (hospital is the demo), and Start. While a scenario runs, this page names it, shows whether the port has a link and what has come in from the tester, and holds Stop."
       },
       "block1": {
         "text": "Where to go from here"

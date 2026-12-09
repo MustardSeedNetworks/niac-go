@@ -38,6 +38,7 @@ const fetchVersion = vi.fn();
 const fetchErrorTypes = vi.fn<() => Promise<ErrorInjectionInfo>>();
 const fetchInterfaces = vi.fn();
 const stopSimulation = vi.fn();
+const fetchUsableInterfaces = vi.fn();
 
 // An authenticated operator, so Stop is not gated by scope.
 vi.mock('../contexts/ScopeContext', () => ({
@@ -55,6 +56,12 @@ vi.mock('../api/client', () => ({
   fetchErrorTypes: () => fetchErrorTypes(),
   fetchInterfaces: () => fetchInterfaces(),
   stopSimulation: (sessionId?: string) => stopSimulation(sessionId),
+  fetchUsableInterfaces: () => fetchUsableInterfaces(),
+  fetchAttachmentPolicies: () => Promise.resolve({ policies: [] }),
+  fetchSimulationAttachments: () => Promise.resolve({ routed: false, attachments: [] }),
+}));
+vi.mock('../api/library-client', () => ({
+  fetchLibraryNetworks: () => Promise.resolve([]),
 }));
 
 const stats: StackStatsResponse = {
@@ -119,6 +126,7 @@ describe('DashboardPage', () => {
     fetchVersion.mockReset().mockResolvedValue({ version: '0.0.0' });
     fetchErrorTypes.mockReset().mockResolvedValue(errorInfo);
     fetchInterfaces.mockReset().mockResolvedValue({ interfaces: [] });
+    fetchUsableInterfaces.mockReset().mockResolvedValue({ interfaces: [] });
     fetchSimulationStatus.mockReset().mockResolvedValue({
       running: true,
       // Runtime reads are session-scoped, so the dashboard needs a session to
@@ -234,6 +242,7 @@ describe('DashboardPage', () => {
     await screen.findByText('No simulation is running');
     expect(container.querySelector('[data-state]')).toHaveAttribute('data-state', 'idle');
     expect(screen.queryByTestId('dashboard-now')).not.toBeInTheDocument();
+    expect(screen.queryByText('Uptime')).not.toBeInTheDocument();
   });
 
   it('does not render an Automation timeline card duplicating Recent Runs', async () => {
@@ -248,14 +257,17 @@ describe('DashboardPage', () => {
     expect(link.closest('a')).toHaveAttribute('href', '/runtime#recent-runs');
   });
 
-  it('offers "Start a Simulation" linking to /runtime while idle', async () => {
+  it('opens the quick start while idle, with no dead shortcuts', async () => {
     fetchSimulationStatus
       .mockReset()
       .mockResolvedValue({ running: false, deviceCount: 0, uptimeSeconds: 0 });
+    fetchHistory.mockReset().mockResolvedValue([]);
     renderDashboard();
-    const link = await screen.findByText('Start a Simulation');
-    expect(link.closest('a')).toHaveAttribute('href', '/runtime');
-    expect(screen.queryByText('View Simulation')).not.toBeInTheDocument();
+    expect(await screen.findByTestId('quick-start')).toBeInTheDocument();
+    expect(screen.queryByTestId('quick-actions')).not.toBeInTheDocument();
+    expect(screen.queryByText('Recent Runs')).not.toBeInTheDocument();
+    // Start lives in the quick start, not twice on the page.
+    expect(screen.queryByTestId('dashboard-start-simulation')).not.toBeInTheDocument();
   });
 
   it('offers Stop and "View Simulation" instead of Start while a simulation runs', async () => {

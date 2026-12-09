@@ -43,6 +43,11 @@ for (const viewport of [
 
       await expect(rollup).toHaveAttribute('data-state', 'idle');
       await expect(page.getByTestId('dashboard-now')).toHaveCount(0);
+      // Idle, the quick start is back and ready to start again; reading the
+      // 310-device demo pack's attachments takes a moment on a busy host.
+      await expect(
+        page.getByTestId('quick-start').getByTestId('wizard-preflight-start'),
+      ).toBeEnabled({ timeout: 30_000 });
       const status = await request.get(`${baseURL}/api/v1/simulation`);
       expect(((await status.json()) as { running: boolean }).running).toBe(false);
     });
