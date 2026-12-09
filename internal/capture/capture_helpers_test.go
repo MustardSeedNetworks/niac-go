@@ -304,16 +304,14 @@ func TestPlaybackEngine_CalculatePacketDelay_FirstPacket(t *testing.T) {
 		stopChan: make(chan struct{}),
 	}
 
-	now := time.Now()
+	now := time.Date(2026, time.August, 29, 12, 0, 0, 0, time.UTC)
+	pb.now = func() time.Time { return now }
 	pkt := PlaybackPacket{
 		Timestamp: now,
 	}
 
-	delay := pb.calculatePacketDelay(pkt, now, now)
-
-	// First packet has no relative delay from itself
-	if delay > 10*time.Millisecond {
-		t.Errorf("First packet should have ~0 delay, got %v", delay)
+	if delay := pb.calculatePacketDelay(pkt, now, now); delay != 0 {
+		t.Errorf("First packet should have 0 delay, got %v", delay)
 	}
 }
 
