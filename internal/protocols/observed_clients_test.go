@@ -1,7 +1,6 @@
 package protocols
 
 import (
-	"errors"
 	"net"
 	"testing"
 	"time"
@@ -174,15 +173,13 @@ func TestObservedClientsAgeOut(t *testing.T) {
 }
 
 // idleTransport stands in for the capture handle a running session owns. It
-// reads nothing, so the receive thread makes no progress and Stop is the only
-// thing that ends it.
-var errIdleTransport = errors.New("idle transport: nothing to read")
-
+// reads nothing -- each read times out, as a quiet link's does -- so the
+// receive thread makes no progress and Stop is the only thing that ends it.
 type idleTransport struct{}
 
 func (idleTransport) ReadPacket([]byte) ([]byte, error) {
 	time.Sleep(time.Millisecond)
-	return nil, errIdleTransport
+	return nil, nil
 }
 func (idleTransport) SendPacket([]byte) error { return nil }
 func (idleTransport) SetFilter(string) error  { return nil }

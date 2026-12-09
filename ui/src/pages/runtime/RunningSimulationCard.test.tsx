@@ -105,6 +105,7 @@ describe('RunningSimulationCard', () => {
               },
               forwarded: 12,
               drops: 3,
+              dropReasons: { egress_rejected: 1, discovery_not_on_attachment: 2 },
               received: 20,
               transmitted: 10,
             },
@@ -120,6 +121,10 @@ describe('RunningSimulationCard', () => {
     expect(screen.getByText(/Physical VLAN:.*200/)).toBeInTheDocument();
     expect(screen.getByText(/Forwarded: 12/)).toBeInTheDocument();
     expect(screen.getByText(/Drops: 3/)).toBeInTheDocument();
+    // Largest first, each in words, so a climbing total says why it climbs.
+    expect(screen.getByTestId('fabric-drop-reasons')).toHaveTextContent(
+      "Drops by reason: discovery from devices off the tester's segment (expected) 2 · transmit failed on the host interface 1",
+    );
     expect(screen.getByText(/servers.*10\.20\.0\.0\/24.*Virtual VLAN:.*20/)).toBeInTheDocument();
     expect(screen.getByText(/edge:.*10\.20\.0\.0\/24.*inside/)).toBeInTheDocument();
   });

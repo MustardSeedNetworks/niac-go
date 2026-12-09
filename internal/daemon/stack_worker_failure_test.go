@@ -21,7 +21,52 @@ func (f *faultingTransport) ReadPacket([]byte) ([]byte, error) {
 		panic("malformed frame")
 	}
 	time.Sleep(time.Millisecond)
-	return nil, errors.New("idle")
+	return nil, nil
+}
+
+// deadLinkTransport fails every read once broken, the way a capture handle
+// does when the interface it was opened on goes away.
+type deadLinkTransport struct{ broken atomic.Bool }
+
+func (f *deadLinkTransport) ReadPacket([]byte) ([]byte, error) {
+	time.Sleep(time.Millisecond)
+	if f.broken.Load() {
+		return nil, errors.New("failed to read packet data on en10: device not configured")
+	}
+	return nil, nil
+}
+func (*deadLinkTransport) SendPacket([]byte) error { return nil }
+func (*deadLinkTransport) SetFilter(string) error  { return nil }
+func (*deadLinkTransport) Filter() string          { return "" }
+
+// A session whose host interface stops carrying frames is degraded with the
+// reason, not reported as healthy while every frame is lost.
+func TestSessionWithAFailingHostInterfaceIsDegraded(t *testing.T) {
+	transport := &deadLinkTransport{}
+	stack := protocols.NewStackWithTransport(transport, &config.Config{}, logging.NewDebugConfig(0))
+	if err := stack.Start(); err != nil {
+		t.Fatalf("Start() = %v", err)
+	}
+	defer stack.Stop()
+	d := &Daemon{}
+	sim := &Simulation{SessionID: "s1", stack: stack, cfg: &config.Config{}, StartedAt: time.Now()}
+
+	if status := d.simulationStatusLocked(sim, true); status.Degraded {
+		t.Fatalf("healthy session reported degraded: %q", status.DegradedReason)
+	}
+	transport.broken.Store(true)
+	deadline := time.Now().Add(5 * time.Second)
+	for stack.TransportFailure() == "" {
+		if time.Now().After(deadline) {
+			t.Fatal("the failing reads were never reported")
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	status := d.simulationStatusLocked(sim, true)
+	if !status.Degraded || !strings.Contains(status.DegradedReason, "device not configured") {
+		t.Errorf("status = degraded %v reason %q, want degraded with the read failure",
+			status.Degraded, status.DegradedReason)
+	}
 }
 func (*faultingTransport) SendPacket([]byte) error { return nil }
 func (*faultingTransport) SetFilter(string) error  { return nil }

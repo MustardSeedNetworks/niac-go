@@ -6,6 +6,7 @@ import type { SimulationStatus } from '../../api/types';
 import { StatBlock } from '../../components/StatBlock';
 import { iconSizes } from '../../constants/sizes';
 import { useActionFailure } from '../../hooks/useActionFailure';
+import type { TFunction } from '../../i18n';
 import { Button } from '../../shared/Button';
 import { Card } from '../../shared/Card';
 import { StatusPill } from '../../shared/StatusPill';
@@ -122,6 +123,15 @@ export function RunningSimulationCard({
                 {t('runtime.fabric.transmitted')}: {simStatus.fabric.transmitted}
               </span>
             </div>
+            {simStatus.fabric.dropReasons && (
+              <p className="text-sm text-text-secondary" data-testid="fabric-drop-reasons">
+                {t('runtime.fabric.dropReasons')}:{' '}
+                {Object.entries(simStatus.fabric.dropReasons)
+                  .sort(([, a], [, b]) => b - a)
+                  .map(([reason, count]) => `${dropReasonLabel(t, reason)} ${count}`)
+                  .join(' · ')}
+              </p>
+            )}
             <div className="grid gap-default lg:grid-cols-2">
               <div>
                 <SmallText className="text-text-muted uppercase">
@@ -190,4 +200,35 @@ export function RunningSimulationCard({
       </div>
     </Card>
   );
+}
+
+/**
+ * The words for one fabric drop reason. Each key is written out so the
+ * catalog extractor keeps it; a reason this build does not know shows as-is.
+ */
+function dropReasonLabel(t: TFunction<'pages'>, reason: string): string {
+  switch (reason) {
+    case 'discovery_not_on_attachment':
+      return t('runtime.fabric.dropReason.discovery_not_on_attachment');
+    case 'egress_rejected':
+      return t('runtime.fabric.dropReason.egress_rejected');
+    case 'send_queue_full':
+      return t('runtime.fabric.dropReason.send_queue_full');
+    case 'receive_queue_full':
+      return t('runtime.fabric.dropReason.receive_queue_full');
+    case 'physical_vlan_rejected':
+      return t('runtime.fabric.dropReason.physical_vlan_rejected');
+    case 'stack_stopped':
+      return t('runtime.fabric.dropReason.stack_stopped');
+    case 'ttl_expired':
+      return t('runtime.fabric.dropReason.ttl_expired');
+    case 'invalid_ipv4_checksum':
+      return t('runtime.fabric.dropReason.invalid_ipv4_checksum');
+    case 'attachment_source_rejected':
+      return t('runtime.fabric.dropReason.attachment_source_rejected');
+    case 'no_route':
+      return t('runtime.fabric.dropReason.no_route');
+    default:
+      return reason;
+  }
 }

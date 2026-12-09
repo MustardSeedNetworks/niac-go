@@ -49,6 +49,12 @@ const (
 	fabricRejectionInvalidIPv4Checksum = "invalid_ipv4_checksum"
 	fabricRejectionAttachmentSource    = "attachment_source_rejected"
 	fabricRejectionNoRoute             = "no_route"
+	fabricRejectionStackStopped        = "stack_stopped"
+	fabricRejectionSendQueueFull       = "send_queue_full"
+	fabricRejectionReceiveQueueFull    = "receive_queue_full"
+	fabricRejectionPhysicalVLAN        = "physical_vlan_rejected"
+	fabricRejectionEgress              = "egress_rejected"
+	fabricRejectionDiscoveryScope      = "discovery_not_on_attachment"
 )
 
 // Constants for packet parsing.

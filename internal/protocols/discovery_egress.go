@@ -101,11 +101,11 @@ func (r *fabricRuntime) deviceOnAttachment(device *config.Device) bool {
 
 func (s *Stack) recordDiscoveryEgressDrop(pkt *Packet) {
 	s.stats.mu.Lock()
-	s.stats.FabricDrops++
+	s.stats.fabricDropLocked(fabricRejectionDiscoveryScope)
 	pkt.fabricTrace.IngressNetwork = s.fabric.attachmentNetwork
 	pkt.fabricTrace.PhysicalVLAN = s.fabric.binding.AccessVLAN
 	pkt.fabricTrace.RouteDecision = fabricRouteDecisionDropped
-	pkt.fabricTrace.RejectionReason = "discovery_not_on_attachment"
+	pkt.fabricTrace.RejectionReason = fabricRejectionDiscoveryScope
 	s.stats.mu.Unlock()
 	s.notifyObservers("tx", pkt)
 }

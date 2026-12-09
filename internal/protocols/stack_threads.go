@@ -33,16 +33,14 @@ func (s *Stack) receiveLoop(ctx context.Context) error {
 func (s *Stack) receiveAndQueuePacket(buffer []byte) {
 	data, err := s.capture.ReadPacket(buffer)
 	if err != nil {
-		if s.debugConfig.GetGlobal() >= DebugLevelVerbose {
-			logging.Debugf("Error reading packet: %v", err)
-		}
-
+		s.receiveHealth.fail(err)
 		return
 	}
 
 	if len(data) == 0 {
 		return
 	}
+	s.receiveHealth.ok()
 
 	pkt := s.parseReceivedPacket(data)
 	if pkt == nil {
@@ -92,9 +90,9 @@ func (s *Stack) queuePacket(pkt *Packet) {
 			pkt.fabricTrace.IngressNetwork = s.fabric.attachmentNetwork
 			pkt.fabricTrace.PhysicalVLAN = s.fabric.binding.AccessVLAN
 			pkt.fabricTrace.RouteDecision = fabricRouteDecisionDropped
-			pkt.fabricTrace.RejectionReason = "receive_queue_full"
+			pkt.fabricTrace.RejectionReason = fabricRejectionReceiveQueueFull
 			s.stats.mu.Lock()
-			s.stats.FabricDrops++
+			s.stats.fabricDropLocked(fabricRejectionReceiveQueueFull)
 			s.stats.mu.Unlock()
 		}
 		s.notifyObservers("rx", pkt)
@@ -145,9 +143,9 @@ func (s *Stack) decodePacket(pkt *Packet) {
 
 	if s.fabric != nil && !s.fabric.acceptsFrame(pkt.VLAN, pkt.VLANTagged) {
 		pkt.fabricTrace.RouteDecision = fabricRouteDecisionDropped
-		pkt.fabricTrace.RejectionReason = "physical_vlan_rejected"
+		pkt.fabricTrace.RejectionReason = fabricRejectionPhysicalVLAN
 		s.stats.mu.Lock()
-		s.stats.FabricDrops++
+		s.stats.fabricDropLocked(fabricRejectionPhysicalVLAN)
 		s.stats.mu.Unlock()
 		return
 	}
@@ -348,9 +346,11 @@ func (s *Stack) sendPacket(pkt *Packet) {
 
 	err = s.capture.SendPacket(frame)
 	if err != nil {
+		s.sendHealth.fail(err)
 		s.recordSendError(pkt, err)
 		return
 	}
+	s.sendHealth.ok()
 
 	s.stats.mu.Lock()
 	s.stats.PacketsSent++
@@ -439,12 +439,12 @@ func (s *Stack) recordSendError(pkt *Packet, err error) {
 	s.stats.mu.Lock()
 	s.stats.Errors++
 	if s.fabric != nil {
-		s.stats.FabricDrops++
+		s.stats.fabricDropLocked(fabricRejectionEgress)
 		if pkt != nil {
 			pkt.fabricTrace.IngressNetwork = s.fabric.attachmentNetwork
 			pkt.fabricTrace.PhysicalVLAN = s.fabric.binding.AccessVLAN
 			pkt.fabricTrace.RouteDecision = fabricRouteDecisionDropped
-			pkt.fabricTrace.RejectionReason = "egress_rejected"
+			pkt.fabricTrace.RejectionReason = fabricRejectionEgress
 		}
 	}
 	s.stats.mu.Unlock()

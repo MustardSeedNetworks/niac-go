@@ -388,11 +388,16 @@ type FailedRecoverySession struct {
 
 // SimulationFabricStatus exposes the active routed topology and its live counters.
 type SimulationFabricStatus struct {
-	Topology    fabric.Topology `json:"topology"`
-	Forwarded   uint64          `json:"forwarded"`
-	Drops       uint64          `json:"drops"`
-	Received    uint64          `json:"received"`
-	Transmitted uint64          `json:"transmitted"`
+	Topology  fabric.Topology `json:"topology"`
+	Forwarded uint64          `json:"forwarded"`
+	Drops     uint64          `json:"drops"`
+	// DropReasons splits Drops by why each frame was dropped. Most of a
+	// healthy session's drops are discovery_not_on_attachment: LLDP/CDP from
+	// devices off the tester's segment, which a real switch port would not
+	// carry either.
+	DropReasons map[string]uint64 `json:"dropReasons,omitempty"`
+	Received    uint64            `json:"received"`
+	Transmitted uint64            `json:"transmitted"`
 }
 
 // TrunkDropStats separates why the shared trunk discarded a frame. Frames

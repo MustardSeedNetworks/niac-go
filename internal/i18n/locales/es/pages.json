@@ -271,7 +271,20 @@
       "received": "Recibidos",
       "transmitted": "Transmitidos",
       "untagged": "sin etiqueta",
-      "none": "ninguna"
+      "none": "ninguna",
+      "dropReasons": "Descartes por motivo",
+      "dropReason": {
+        "discovery_not_on_attachment": "descubrimiento de equipos fuera del segmento del tester (esperado)",
+        "egress_rejected": "fallo al transmitir en la interfaz del host",
+        "send_queue_full": "cola de envío llena",
+        "receive_queue_full": "cola de recepción llena",
+        "physical_vlan_rejected": "VLAN incorrecta para la conexión",
+        "stack_stopped": "enviado tras detener la simulación",
+        "ttl_expired": "TTL expirado",
+        "invalid_ipv4_checksum": "suma de verificación IPv4 incorrecta",
+        "attachment_source_rejected": "origen no permitido en la conexión",
+        "no_route": "sin ruta"
+      }
     },
     "preview": {
       "selectedPrefix": "Seleccionado:",
