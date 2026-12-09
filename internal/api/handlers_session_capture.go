@@ -60,7 +60,7 @@ func (s *Server) handleSessionCaptureExport(
 		// The header is already sent, so the client sees a short file rather
 		// than an error document. Log it so the daemon's operator can.
 		s.logger.ErrorContext(r.Context(), "[API] pcapng export failed",
-			"error", err, "session", session.id)
+			"error", err, "scenario", session.id)
 	}
 }
 

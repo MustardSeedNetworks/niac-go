@@ -139,3 +139,34 @@ func waitForClient(t *testing.T, hub *Hub, stream Stream, want int) {
 	}
 	t.Fatalf("hub did not register %d clients on %s within 200ms", want, stream)
 }
+
+// TestInstalledLogTeeRedacts: the process logger InstallLogTee installs
+// redacts before the tee, so neither the logs stream nor stderr sees a
+// secret.
+func TestInstalledLogTeeRedacts(t *testing.T) {
+	hub := NewHub(Config{MaxMsgPerSec: 1000})
+	go hub.Run()
+	defer hub.Stop()
+	waitForHubRunning(t, hub)
+
+	client := &Client{hub: hub, send: make(chan []byte, 16), stream: StreamLogs}
+	hub.register <- client
+	defer func() { hub.unregister <- client }()
+	waitForClient(t, hub, StreamLogs, 1)
+
+	InstallLogTee(hub)
+	defer InstallLogTee(nil)
+	slog.Info("agent refused", "community", "tee-secret", "detail", "password=tee-secret")
+
+	select {
+	case msg := <-client.send:
+		if strings.Contains(string(msg), "tee-secret") {
+			t.Errorf("logs stream carries the secret: %s", msg)
+		}
+		if !strings.Contains(string(msg), "agent refused") {
+			t.Errorf("expected the record on the logs stream, got: %s", msg)
+		}
+	case <-time.After(500 * time.Millisecond):
+		t.Fatal("expected hub broadcast within 500ms, got nothing")
+	}
+}

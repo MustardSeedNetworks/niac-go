@@ -11,8 +11,7 @@ import (
 
 	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
 	"github.com/MustardSeedNetworks/foundation/pkg/apierr/classify"
-
-	"github.com/MustardSeedNetworks/niac-go/internal/support"
+	"github.com/MustardSeedNetworks/foundation/pkg/redact"
 )
 
 // Every failed request is answered through foundation apierr (ADR 0006): a
@@ -30,10 +29,8 @@ var ErrSimulationConfigInvalid = errors.New("simulation configuration is invalid
 // credential. A configuration's own secret values are removed by the daemon,
 // which knows them, before the cause reaches here.
 func resolver() apierr.Resolver {
-	return apierr.Resolver{Logger: slog.Default(), Scrub: scrubLogText}
+	return apierr.Resolver{Logger: slog.Default(), Scrub: redact.Cause}
 }
-
-func scrubLogText(text string) string { return support.ScrubLogText(text, nil) }
 
 // writeAPIError logs err's cause under the request ID and answers with the
 // status its code maps to. An err that is not an *apierr.Error is an internal
