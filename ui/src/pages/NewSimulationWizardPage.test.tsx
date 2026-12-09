@@ -550,7 +550,8 @@ describe('NewSimulationWizardPage — step navigation', () => {
     await user.click(await screen.findByTestId('wizard-preflight-check'));
 
     expect(await screen.findByRole('alert')).toHaveTextContent('preflight unavailable');
-    expect(screen.getByTestId('wizard-preflight-start')).toBeDisabled();
+    // Start stays available: it runs preflight again and starts only on a pass.
+    expect(screen.getByTestId('wizard-preflight-start')).not.toBeDisabled();
 
     // Back to the scenario step, however many steps that is.
     while (screen.queryByTestId('wizard-interface-select') === null) {

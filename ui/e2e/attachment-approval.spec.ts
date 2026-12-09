@@ -34,7 +34,6 @@ async function prepareBasicNetwork(page: Page, iface: string) {
     .getByTestId('config-item-saved:basic-network')
     .getByRole('button', { name: 'Select', exact: true })
     .click();
-  await page.getByTestId('runtime-prepare').click();
   await expect(page.getByTestId('wizard-preflight-check')).toBeEnabled();
 }
 

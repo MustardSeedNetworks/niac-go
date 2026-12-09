@@ -214,11 +214,8 @@
     "interfaceLoadingOption": "Cargando…",
     "interfaceSelectPrompt": "Seleccionar interfaz…",
     "interfaceTitle": "Elija la interfaz del host a la que el daemon debe enlazarse. Loopback (lo0/lo) es la opción más segura para pruebas locales, una vez que la política de conexión la aprueba.",
-    "reviewConnectionLabel": "Revisar conexión",
-    "preparingConnectionLabel": "Preparando conexión…",
     "startTitlePickInterface": "Elija primero una interfaz de red",
     "startTitlePickConfig": "Elija primero una configuración abajo",
-    "startTitleReady": "Inicia la simulación en la interfaz seleccionada con la configuración elegida",
     "configurationLabel": "Configuración:",
     "configUploadSuffix": "(carga)",
     "configSourceConfig": "configuración",
@@ -282,7 +279,9 @@
       "parseErrorWithLine": "No se pudo analizar la configuración en la línea {{line}}: {{error}}",
       "noDevices": "La configuración elegida no tiene dispositivos — no se ejecutará nada.",
       "deviceCount_one": "{{count}} dispositivo se lanzará al hacer clic en Iniciar.",
-      "deviceCount_other": "{{count}} dispositivos se lanzarán al hacer clic en Iniciar."
+      "deviceCount_other": "{{count}} dispositivos se lanzarán al hacer clic en Iniciar.",
+      "showDevices": "Mostrar dispositivos ({{count}})",
+      "hideDevices": "Ocultar dispositivos"
     },
     "eyebrow": "Resumen",
     "rollup": {

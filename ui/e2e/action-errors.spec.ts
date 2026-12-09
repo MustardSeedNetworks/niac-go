@@ -53,7 +53,6 @@ const basicNetwork = (page: Page) =>
 async function startable(page: Page) {
   await page.getByTestId('runtime-interface').selectOption('e2e-dry-run0');
   await basicNetwork(page);
-  await page.getByTestId('runtime-prepare').click();
   await expect(page.getByTestId('wizard-preflight-check')).toBeEnabled();
   await page.getByTestId('wizard-preflight-check').click();
   await expect(page.getByTestId('wizard-preflight-start')).toBeEnabled();

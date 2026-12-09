@@ -22,11 +22,11 @@ test('viewer can filter and navigate but cannot prepare or start a simulation', 
   const search = page.getByTestId('config-picker-search');
   await search.fill('office');
   await expect(search).toHaveValue('office');
-  const prepare = page.getByTestId('runtime-prepare');
-  await expect(prepare).toBeDisabled();
-  await prepare.focus();
-  await expect(prepare).toBeFocused();
-  await expect(prepare).toHaveAccessibleDescription(/token does not allow/);
+  const start = page.getByTestId('wizard-preflight-start');
+  await expect(start).toBeDisabled();
+  await start.focus();
+  await expect(start).toBeFocused();
+  await expect(start).toHaveAccessibleDescription(/token does not allow/);
   await expect(page.getByRole('tooltip')).toHaveText(/token does not allow/);
   await page.keyboard.press('Enter');
   await page.keyboard.press('Space');
@@ -43,9 +43,6 @@ test('operator can start while a viewer can inspect and export but not stop', as
   await page.getByTestId('config-picker-search').fill('');
   await page.getByRole('button', { name: 'Select', exact: true }).first().click();
   await page.getByTestId('runtime-interface').selectOption('e2e-dry-run0');
-  const prepare = page.getByTestId('runtime-prepare');
-  await expect(prepare).toBeEnabled();
-  await prepare.click();
   await expect(page.getByTestId('wizard-preflight-check')).toBeEnabled();
   await page.getByTestId('wizard-attachment-mode').selectOption('direct');
   await page.getByTestId('wizard-preflight-check').click();

@@ -33,6 +33,9 @@ interface PreflightStepProps {
   startError?: unknown;
   /** Called when the operator changes anything the refusal was about. */
   onBindingChange?: () => void;
+  /** `bar` puts Start first and drops the card and heading, for the
+   * Simulation page's sticky action bar; `card` is the wizard's step. */
+  layout?: 'card' | 'bar';
 }
 
 const ACCESS_VLAN_DEFAULT = 200;
@@ -46,6 +49,7 @@ export function PreflightStep({
   starting = false,
   startError,
   onBindingChange,
+  layout = 'card',
 }: PreflightStepProps) {
   const { t } = useTranslation('pages');
   const { isAdmin } = useScope();
@@ -193,22 +197,25 @@ export function PreflightStep({
     if (forMode === 'trunk') setSessionId(`scenario-${vlan}`);
   };
 
-  const check = async () => {
+  // Preflight one binding and remember it as startable when it is safe.
+  // Resolves true only for the binding still current when the answer lands.
+  const runPreflight = async (target: SimulationPreflightRequest): Promise<boolean> => {
     const sequence = requestSequence.current + 1;
     requestSequence.current = sequence;
-    const checkedPayload = payload;
     setChecking(true);
     checkFailure.clear();
     try {
-      const result = await preflightSimulation(checkedPayload);
-      if (requestSequence.current !== sequence) return;
+      const result = await preflightSimulation(target);
+      if (requestSequence.current !== sequence) return false;
       setReport(result);
-      setApprovedPayload(result.safe ? checkedPayload : null);
+      setApprovedPayload(result.safe ? target : null);
+      return result.safe;
     } catch (err) {
-      if (requestSequence.current !== sequence) return;
+      if (requestSequence.current !== sequence) return false;
       setReport(null);
       setApprovedPayload(null);
       checkFailure.fail(err);
+      return false;
     } finally {
       if (requestSequence.current === sequence) setChecking(false);
     }
@@ -246,49 +253,95 @@ export function PreflightStep({
       ...(policy.mode === 'trunk' ? { sessionId: `scenario-${vlan}` } : {}),
       ...(vlan !== undefined ? { accessVlan: vlan } : {}),
     };
-    const sequence = requestSequence.current + 1;
-    requestSequence.current = sequence;
-    setChecking(true);
-    checkFailure.clear();
-    try {
-      const result = await preflightSimulation(approved);
-      if (requestSequence.current !== sequence) return;
-      setReport(result);
-      setApprovedPayload(result.safe ? approved : null);
-      if (result.safe) onStart(approved);
-    } catch (err) {
-      if (requestSequence.current === sequence) checkFailure.fail(err);
-    } finally {
-      if (requestSequence.current === sequence) setChecking(false);
-    }
+    if (await runPreflight(approved)) onStart(approved);
   };
 
-  return (
-    <Card>
-      <div className="stack-lg">
+  // Start is the one action: it preflights the binding on screen and starts
+  // when that passes. An interface no policy names asks an administrator first.
+  const start = async () => {
+    if (needsApproval) {
+      setApproveError(null);
+      setApproveOpen(true);
+      return;
+    }
+    if (approvedPayload) {
+      onStart(approvedPayload);
+      return;
+    }
+    const target = payload;
+    if (await runPreflight(target)) onStart(target);
+  };
+
+  const bindingInvalid =
+    (routed && !attachment) ||
+    (mode === 'trunk' && !/^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$/.test(sessionId)) ||
+    ((mode === 'access' || mode === 'trunk') &&
+      (!Number.isInteger(accessVlan) || accessVlan < 1 || accessVlan > 4094));
+
+  const actions = (
+    <>
+      <div className="flex gap-default">
+        <ActionButton
+          variant="primary"
+          action="start"
+          data-testid="wizard-preflight-start"
+          onClick={() => void start()}
+          loading={starting || (checking && !approveOpen)}
+          disabled={
+            starting || checking || resolving || bindingInvalid || (needsApproval && !isAdmin)
+          }
+        >
+          {t('newSimWizard.preflight.startLabel')}
+        </ActionButton>
+        <ActionButton
+          action="start"
+          variant="secondary"
+          data-testid="wizard-preflight-check"
+          onClick={() => void runPreflight(payload)}
+          loading={checking}
+          disabled={discovering || bindingInvalid}
+        >
+          {t('newSimWizard.preflight.checkLabel')}
+        </ActionButton>
+      </div>
+      {startError !== undefined && startError !== null && (
+        <ActionFailure error={toActionError(startError)} data-testid="start-error" />
+      )}
+    </>
+  );
+
+  const body = (
+    <div className="stack-lg">
+      {layout === 'bar' ? (
+        actions
+      ) : (
         <div>
           <H2>{t('newSimWizard.preflight.title')}</H2>
           <SmallText>{t('newSimWizard.preflight.help')}</SmallText>
         </div>
-        {needsApproval && isAdmin && (
-          <SmallText className="text-status-warning" data-testid="wizard-no-policy-notice">
-            {t('newSimWizard.preflight.noPolicyNotice', { interface: interfaceName })}
-          </SmallText>
-        )}
-        {needsApproval && !isAdmin && (
-          <SmallText
-            className="text-status-warning-strong"
-            data-testid="interface-needs-approval"
-            role="status"
-          >
-            {t('newSimWizard.preflight.needsAdminApproval', { interface: interfaceName })}
-          </SmallText>
-        )}
-        {resolving && (
-          <SmallText data-testid="wizard-binding-loading">
-            {t('newSimWizard.preflight.resolvingBinding')}
-          </SmallText>
-        )}
+      )}
+      {needsApproval && isAdmin && (
+        <SmallText className="text-status-warning" data-testid="wizard-no-policy-notice">
+          {t('newSimWizard.preflight.noPolicyNotice', { interface: interfaceName })}
+        </SmallText>
+      )}
+      {needsApproval && !isAdmin && (
+        <SmallText
+          className="text-status-warning-strong"
+          data-testid="interface-needs-approval"
+          role="status"
+        >
+          {t('newSimWizard.preflight.needsAdminApproval', { interface: interfaceName })}
+        </SmallText>
+      )}
+      {resolving && (
+        <SmallText data-testid="wizard-binding-loading">
+          {t('newSimWizard.preflight.resolvingBinding')}
+        </SmallText>
+      )}
+      {/* In the bar the binding fields share a row, so they do not push the
+          configuration list a screen further down. */}
+      <div className={layout === 'bar' ? 'grid gap-default sm:grid-cols-3' : 'stack-lg'}>
         {/* A flat scenario binds no attachment, so there is nothing to pick. */}
         {!resolving && routed && (
           <label
@@ -400,97 +453,70 @@ export function PreflightStep({
             )}
           </label>
         )}
-        <ActionFailure error={discoveryError} data-testid="wizard-attachments-error" />
-        <ActionFailure error={checkFailure.error} data-testid="wizard-preflight-error" />
-        {report?.safe && (
-          <div
-            className="rounded-lg border border-status-success/40 bg-status-success/10 pad-sm"
-            role="status"
-          >
-            <SmallText className="text-status-success-strong">
-              {t('newSimWizard.preflight.safe', { count: report.topology.networks?.length ?? 0 })}
-            </SmallText>
-            <SmallText className="mt-tight block text-text-secondary">
-              {t('newSimWizard.preflight.physicalVlanSummary', {
-                vlan: report.topology.binding.physicalVlan ?? t('newSimWizard.preflight.untagged'),
-              })}
-            </SmallText>
-          </div>
-        )}
-        {report && !report.safe && (
-          <div
-            className="rounded-lg border-2 border-status-error bg-status-error/15 pad-default"
-            role="alert"
-          >
-            <p className="font-semibold text-status-error-strong">
-              {t('newSimWizard.preflight.unsafeTitle')}
-            </p>
-            <ul className="mt-tight list-disc pl-5 text-sm text-status-error-strong">
-              {(report.diagnostics ?? []).map((diagnostic) => (
-                <li key={`${diagnostic.code}-${diagnostic.field}`}>
-                  <span data-testid="preflight-diagnostic">{diagnostic.message}</span>
-                  {diagnostic.hint && (
-                    <span
-                      className="block text-text-primary"
-                      data-testid="preflight-diagnostic-hint"
-                    >
-                      {t('newSimWizard.preflight.diagnosticHint', { hint: diagnostic.hint })}
-                    </span>
-                  )}
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
-        <div className="flex gap-default">
-          <ActionButton
-            action="start"
-            variant="secondary"
-            data-testid="wizard-preflight-check"
-            onClick={() => void check()}
-            loading={checking}
-            disabled={
-              discovering ||
-              (routed && !attachment) ||
-              (mode === 'trunk' && !/^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$/.test(sessionId)) ||
-              ((mode === 'access' || mode === 'trunk') &&
-                (!Number.isInteger(accessVlan) || accessVlan < 1 || accessVlan > 4094))
-            }
-          >
-            {t('newSimWizard.preflight.checkLabel')}
-          </ActionButton>
-          <ActionButton
-            variant="primary"
-            action="start"
-            data-testid="wizard-preflight-start"
-            onClick={() => {
-              if (needsApproval) {
-                setApproveError(null);
-                setApproveOpen(true);
-              } else if (approvedPayload) {
-                onStart(approvedPayload);
-              }
-            }}
-            loading={starting || (approving && !approveOpen)}
-            disabled={
-              starting || (needsApproval ? !isAdmin || (routed && !attachment) : !approvedPayload)
-            }
-          >
-            {t('newSimWizard.preflight.startLabel')}
-          </ActionButton>
-        </div>
-        {startError !== undefined && startError !== null && (
-          <ActionFailure error={toActionError(startError)} data-testid="start-error" />
-        )}
       </div>
-      <ApproveInterfaceDialog
-        open={approveOpen}
-        interfaceName={interfaceName}
-        approving={approving}
-        error={approveError}
-        onApprove={(policy) => void approveAndStart(policy)}
-        onCancel={() => setApproveOpen(false)}
-      />
+      <ActionFailure error={discoveryError} data-testid="wizard-attachments-error" />
+      <ActionFailure error={checkFailure.error} data-testid="wizard-preflight-error" />
+      {report?.safe && (
+        <div
+          className="rounded-lg border border-status-success/40 bg-status-success/10 pad-sm"
+          role="status"
+        >
+          <SmallText className="text-status-success-strong">
+            {t('newSimWizard.preflight.safe', { count: report.topology.networks?.length ?? 0 })}
+          </SmallText>
+          <SmallText className="mt-tight block text-text-secondary">
+            {t('newSimWizard.preflight.physicalVlanSummary', {
+              vlan: report.topology.binding.physicalVlan ?? t('newSimWizard.preflight.untagged'),
+            })}
+          </SmallText>
+        </div>
+      )}
+      {report && !report.safe && (
+        <div
+          className="rounded-lg border-2 border-status-error bg-status-error/15 pad-default"
+          role="alert"
+        >
+          <p className="font-semibold text-status-error-strong">
+            {t('newSimWizard.preflight.unsafeTitle')}
+          </p>
+          <ul className="mt-tight list-disc pl-5 text-sm text-status-error-strong">
+            {(report.diagnostics ?? []).map((diagnostic) => (
+              <li key={`${diagnostic.code}-${diagnostic.field}`}>
+                <span data-testid="preflight-diagnostic">{diagnostic.message}</span>
+                {diagnostic.hint && (
+                  <span className="block text-text-primary" data-testid="preflight-diagnostic-hint">
+                    {t('newSimWizard.preflight.diagnosticHint', { hint: diagnostic.hint })}
+                  </span>
+                )}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {layout === 'card' && actions}
+    </div>
+  );
+
+  const dialog = (
+    <ApproveInterfaceDialog
+      open={approveOpen}
+      interfaceName={interfaceName}
+      approving={approving}
+      error={approveError}
+      onApprove={(policy) => void approveAndStart(policy)}
+      onCancel={() => setApproveOpen(false)}
+    />
+  );
+
+  return layout === 'bar' ? (
+    <div data-testid="preflight-bar">
+      {body}
+      {dialog}
+    </div>
+  ) : (
+    <Card>
+      {body}
+      {dialog}
     </Card>
   );
 }

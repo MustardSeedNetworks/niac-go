@@ -11,7 +11,6 @@ import { withIsolatedDaemon } from './isolated-daemon';
 async function prepare(page: Page, iface: string, pick: (page: Page) => Promise<void>) {
   await page.getByTestId('runtime-interface').selectOption(iface);
   await pick(page);
-  await page.getByTestId('runtime-prepare').click();
   await expect(page.getByTestId('wizard-preflight-check')).toBeEnabled();
   await page.getByTestId('wizard-preflight-check').click();
 }
@@ -64,7 +63,10 @@ test('an interface the host does not have says so and lists the ones it has', as
       await expect(page.getByTestId('preflight-diagnostic-hint')).toContainText(
         "Pick one of this host's interfaces:",
       );
-      await expect(page.getByTestId('wizard-preflight-start')).toBeDisabled();
+      // Start preflights again and starts nothing while preflight fails.
+      await page.getByTestId('wizard-preflight-start').click();
+      await expect(page.getByTestId('preflight-diagnostic')).toBeVisible();
+      await expect(page.getByTestId('running-simulation-card')).toHaveCount(0);
     },
     'e2e-missing0=direct',
     undefined,
