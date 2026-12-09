@@ -139,6 +139,8 @@ export interface SimulationFabricStatus {
   topology: SimulationPreflightReport['topology'];
   forwarded: number;
   drops: number;
+  /** Drops split by why each frame was dropped; absent while there are none. */
+  dropReasons?: Record<string, number>;
   received: number;
   transmitted: number;
 }

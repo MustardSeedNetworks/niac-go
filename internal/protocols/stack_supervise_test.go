@@ -30,7 +30,7 @@ type panickingTransport struct {
 func (p *panickingTransport) ReadPacket([]byte) ([]byte, error) {
 	if !p.armed.Load() {
 		time.Sleep(time.Millisecond)
-		return nil, errIdleTransport
+		return nil, nil
 	}
 	if p.panics.Add(-1) >= 0 {
 		panic("malformed frame")
@@ -39,7 +39,7 @@ func (p *panickingTransport) ReadPacket([]byte) ([]byte, error) {
 		return bytes.Clone(p.frame), nil
 	}
 	time.Sleep(time.Millisecond)
-	return nil, errIdleTransport
+	return nil, nil
 }
 func (*panickingTransport) SendPacket([]byte) error { return nil }
 func (*panickingTransport) SetFilter(string) error  { return nil }

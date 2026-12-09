@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"net"
 	"net/netip"
 	"slices"
@@ -127,6 +128,10 @@ type Stack struct {
 	// error that stopped them early, if one did.
 	workers       *supervise.Group
 	workerFailure atomic.Pointer[string]
+	// receiveHealth and sendHealth say whether the host interface still
+	// carries frames each way (transport_health.go).
+	receiveHealth transportHealth
+	sendHealth    transportHealth
 	// wg tracks short-lived goroutines (upstream DNS queries, looped-packet
 	// resends) that Stop waits for; they are not workers and are never
 	// restarted. Add only while holding lifecycleMu with the stack not
@@ -185,20 +190,23 @@ type registeredObserver struct {
 
 // Statistics holds protocol statistics.
 type Statistics struct {
-	mu                    sync.RWMutex
-	PacketsReceived       uint64
-	PacketsSent           uint64
-	ARPRequests           uint64
-	ARPReplies            uint64
-	ICMPRequests          uint64
-	ICMPReplies           uint64
-	DNSQueries            uint64
-	DHCPRequests          uint64
-	SNMPQueries           uint64
-	Errors                uint64
-	RejectedSends         uint64
-	FabricForwarded       uint64
-	FabricDrops           uint64
+	mu              sync.RWMutex
+	PacketsReceived uint64
+	PacketsSent     uint64
+	ARPRequests     uint64
+	ARPReplies      uint64
+	ICMPRequests    uint64
+	ICMPReplies     uint64
+	DNSQueries      uint64
+	DHCPRequests    uint64
+	SNMPQueries     uint64
+	Errors          uint64
+	RejectedSends   uint64
+	FabricForwarded uint64
+	FabricDrops     uint64
+	// FabricDropReasons splits FabricDrops by the rejection reason the frame
+	// was traced with, so a climbing total says why it climbs.
+	FabricDropReasons     map[string]uint64
 	UDPProxyOverloadDrops uint64
 
 	// PacketsDropped and PacketsIfDropped are the link layer's own loss
@@ -208,6 +216,20 @@ type Statistics struct {
 	// the transport keeps no such counters.
 	PacketsDropped   uint64
 	PacketsIfDropped uint64
+}
+
+// fabricDropLocked counts one fabric drop under reason. The first drop for a
+// reason is logged, so the log says what the Drops counter is made of without
+// a line per frame. Caller holds st.mu.
+func (st *Statistics) fabricDropLocked(reason string) {
+	st.FabricDrops++
+	if st.FabricDropReasons == nil {
+		st.FabricDropReasons = make(map[string]uint64)
+	}
+	st.FabricDropReasons[reason]++
+	if st.FabricDropReasons[reason] == 1 {
+		logging.Infof("Fabric drop: first frame dropped for %s (counted under the session's drop reasons)", reason)
+	}
 }
 
 // configUsesVLANs reports whether any device is assigned a VLAN. When true the
@@ -271,6 +293,8 @@ func newStack(
 		receivedNotifications: newReceivedNotificationLog(),
 		vlanMode:              configUsesVLANs(cfg),
 	}
+	stack.receiveHealth.direction = "receive"
+	stack.sendHealth.direction = "transmit"
 	stack.notifications = newStateNotificationManager(stack)
 
 	// Create protocol handlers
@@ -424,14 +448,14 @@ func (s *Stack) send(pkt *Packet) error {
 		s.stats.mu.Lock()
 		s.stats.RejectedSends++
 		if s.fabric != nil {
-			s.stats.FabricDrops++
+			s.stats.fabricDropLocked(fabricRejectionStackStopped)
 		}
 		s.stats.mu.Unlock()
 		if s.fabric != nil && pkt != nil {
 			pkt.fabricTrace.IngressNetwork = s.fabric.attachmentNetwork
 			pkt.fabricTrace.PhysicalVLAN = s.fabric.binding.AccessVLAN
 			pkt.fabricTrace.RouteDecision = fabricRouteDecisionDropped
-			pkt.fabricTrace.RejectionReason = "stack_stopped"
+			pkt.fabricTrace.RejectionReason = fabricRejectionStackStopped
 			s.notifyObservers("tx", pkt)
 		}
 		return ErrStackStopped
@@ -449,9 +473,9 @@ func (s *Stack) send(pkt *Packet) error {
 			pkt.fabricTrace.IngressNetwork = s.fabric.attachmentNetwork
 			pkt.fabricTrace.PhysicalVLAN = s.fabric.binding.AccessVLAN
 			pkt.fabricTrace.RouteDecision = fabricRouteDecisionDropped
-			pkt.fabricTrace.RejectionReason = "send_queue_full"
+			pkt.fabricTrace.RejectionReason = fabricRejectionSendQueueFull
 			s.stats.mu.Lock()
-			s.stats.FabricDrops++
+			s.stats.fabricDropLocked(fabricRejectionSendQueueFull)
 			s.stats.mu.Unlock()
 			s.notifyObservers("tx", pkt)
 		}
@@ -626,6 +650,7 @@ func (s *Stack) GetStats() Statistics {
 		RejectedSends:         s.stats.RejectedSends,
 		FabricForwarded:       s.stats.FabricForwarded,
 		FabricDrops:           s.stats.FabricDrops,
+		FabricDropReasons:     maps.Clone(s.stats.FabricDropReasons),
 		UDPProxyOverloadDrops: s.stats.UDPProxyOverloadDrops,
 	}
 }

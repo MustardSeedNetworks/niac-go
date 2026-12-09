@@ -880,6 +880,9 @@ func (d *Daemon) simulationStatusLocked(sim *Simulation, selected bool) api.Simu
 	if failure := sim.stack.WorkerFailure(); failure != "" {
 		status.Degraded = true
 		status.DegradedReason = failure
+	} else if transport := sim.stack.TransportFailure(); transport != "" {
+		status.Degraded = true
+		status.DegradedReason = transport
 	}
 	if sim.Binding.Mode != fabric.ModeTrunk {
 		return status
@@ -926,7 +929,8 @@ func simulationStatus(sim *Simulation, selected bool) api.SimulationStatus {
 		}
 		status.Fabric = &api.SimulationFabricStatus{
 			Topology: topology, Forwarded: stats.FabricForwarded, Drops: stats.FabricDrops,
-			Received: stats.PacketsReceived, Transmitted: stats.PacketsSent,
+			DropReasons: stats.FabricDropReasons,
+			Received:    stats.PacketsReceived, Transmitted: stats.PacketsSent,
 		}
 	}
 	return status

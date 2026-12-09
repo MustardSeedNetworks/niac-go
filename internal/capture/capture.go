@@ -21,9 +21,15 @@ const (
 	snapshotLength    = 1600     // pcap snapshot length in bytes
 	captureBufferSize = 16 << 20 // 16 MiB kernel ring buffer
 	captureTimeoutMs  = 100      // capture timeout for responsive shutdown
-	debugLevelVerbose = 3        // debug level for verbose packet logging
-	macAddressSize    = 6        // MAC/hardware address size in bytes
-	ipv4AddressSize   = 4        // IPv4 protocol address size in bytes
+	// reopenInterval spaces attempts to reopen a handle whose reads fail, so a
+	// dead descriptor neither spins the reader nor floods the log.
+	reopenInterval = time.Second
+	// linkCheckInterval is how often the reader samples the interface's
+	// state for a link that dropped and came back.
+	linkCheckInterval = time.Second
+	debugLevelVerbose = 3 // debug level for verbose packet logging
+	macAddressSize    = 6 // MAC/hardware address size in bytes
+	ipv4AddressSize   = 4 // IPv4 protocol address size in bytes
 )
 
 // ErrNoMACAddressFound is returned when an interface has no MAC address.
@@ -51,7 +57,22 @@ var ErrEngineClosed = errors.New("capture engine is closed")
 // Engine handles packet capture and injection.
 type Engine struct {
 	interfaceName string
-	handle        packetHandle
+	// handleMu guards handle, which reopen replaces when the old descriptor
+	// stops working. Lock order: statsMu, then handleMu.
+	handleMu sync.RWMutex
+	handle   packetHandle
+	// open opens a fresh handle on interfaceName. A nil value means
+	// openImmediate, which is what every production path uses.
+	open       func(name string) (packetHandle, error)
+	lastReopen time.Time
+
+	// The reader samples the interface once per linkCheckInterval: a link
+	// that went down, or an interface that came back with a new index, gets
+	// a fresh handle when it is up again (see watchLink). Only the reader
+	// touches these.
+	lastLinkCheck time.Time
+	linkIndex     int
+	linkWasDown   bool
 	debugLevel    int
 	activeFilter  string
 	filterMu      sync.RWMutex
@@ -156,14 +177,107 @@ func (e *Engine) Close() {
 
 	e.closed = true
 
+	e.handleMu.Lock()
+	defer e.handleMu.Unlock()
 	if e.handle != nil {
 		e.handle.Close()
 	}
 }
 
+// watchLink reopens the handle once the interface is up again after its link
+// dropped or it was re-created. On macOS a BPF descriptor opened before a link
+// drop can go on returning nothing but read timeouts after the link returns,
+// so a read error alone does not catch it. It runs on the reader goroutine.
+func (e *Engine) watchLink() {
+	now := time.Now()
+	if now.Sub(e.lastLinkCheck) < linkCheckInterval {
+		return
+	}
+	e.lastLinkCheck = now
+
+	lookup := e.lookupInterface
+	if lookup == nil {
+		lookup = net.InterfaceByName
+	}
+	iface, err := lookup(e.interfaceName)
+	if err != nil || iface.Flags&net.FlagUp == 0 || iface.Flags&net.FlagRunning == 0 {
+		if !e.linkWasDown {
+			slog.Default().Warn("Capture interface link is down", "interface", e.interfaceName)
+		}
+		e.linkWasDown = true
+		return
+	}
+	recreated := e.linkIndex != 0 && iface.Index != e.linkIndex
+	if (e.linkWasDown || recreated) && !e.reopen() {
+		return
+	}
+	e.linkWasDown = false
+	e.linkIndex = iface.Index
+}
+
+// currentHandle is the handle in use now. Only the reader may use it outside
+// the lock: reopen runs on the reader's own goroutine, so the handle cannot
+// be closed under it. Every other caller goes through withHandle.
+func (e *Engine) currentHandle() packetHandle {
+	e.handleMu.RLock()
+	defer e.handleMu.RUnlock()
+
+	return e.handle
+}
+
+// withHandle runs use on the current handle while holding it against reopen,
+// which would otherwise close it mid-call: libpcap does not survive a write
+// or stats read on a closed handle.
+func withHandle[T any](e *Engine, use func(packetHandle) T) T {
+	e.handleMu.RLock()
+	defer e.handleMu.RUnlock()
+
+	return use(e.handle)
+}
+
+// reopen replaces a handle whose reads fail with a fresh one on the same
+// interface, at most once per reopenInterval. A BPF descriptor on macOS can
+// stop delivering for good when the link drops and comes back -- a tester
+// renegotiating, a cable reseated, a Thunderbolt adapter waking -- while the
+// interface itself returns under the same name. Without this the session
+// keeps "running" and never sees another frame. It reports whether a new
+// handle is in place.
+func (e *Engine) reopen() bool {
+	e.statsMu.Lock()
+	defer e.statsMu.Unlock()
+	if e.closed || time.Since(e.lastReopen) < reopenInterval {
+		return false
+	}
+	e.lastReopen = time.Now()
+
+	open := e.open
+	if open == nil {
+		open = func(name string) (packetHandle, error) { return openImmediate(name) }
+	}
+	fresh, err := open(e.interfaceName)
+	if err != nil {
+		return false
+	}
+	if filter := e.Filter(); filter != "" {
+		if err = fresh.SetBPFFilter(filter); err != nil {
+			fresh.Close()
+			return false
+		}
+	}
+
+	e.handleMu.Lock()
+	stale := e.handle
+	e.handle = fresh
+	e.handleMu.Unlock()
+	stale.Close()
+	slog.Default().Warn("Reopened packet capture after its reads failed", "interface", e.interfaceName)
+
+	return true
+}
+
 // SendPacket sends a raw packet on the interface.
 func (e *Engine) SendPacket(packet []byte) error {
-	err := e.handle.WritePacketData(packet)
+	err := withHandle(e, func(h packetHandle) error { return h.WritePacketData(packet) })
 	if err != nil {
 		return fmt.Errorf("failed to send packet: %w", err)
 	}
@@ -202,16 +316,23 @@ func (e *Engine) SendEthernet(dstMAC, srcMAC []byte, etherType uint16, payload [
 
 // ReadPacket reads a single packet from the interface
 // Returns the packet data or nil on timeout/error
-// Timeouts are not treated as errors to allow responsive shutdown.
+// Timeouts are not treated as errors to allow responsive shutdown. Any other
+// failure reopens the handle (see reopen) and is returned, so the caller can
+// report the outage; while reopening keeps failing, each call waits out the
+// reopen interval rather than spinning on a dead descriptor.
 func (e *Engine) ReadPacket(buffer []byte) ([]byte, error) {
-	data, _, err := e.handle.ReadPacketData()
+	e.watchLink()
+	data, _, err := e.currentHandle().ReadPacketData()
 	if err != nil {
 		// Timeout is expected and allows responsive shutdown
 		if errors.Is(err, pcap.NextErrorTimeoutExpired) {
 			return nil, nil
 		}
+		if !e.reopen() {
+			time.Sleep(captureTimeoutMs * time.Millisecond)
+		}
 
-		return nil, fmt.Errorf("failed to read packet data: %w", err)
+		return nil, fmt.Errorf("failed to read packet data on %s: %w", e.interfaceName, err)
 	}
 
 	// Copy to provided buffer if it fits, otherwise return the data directly
@@ -234,7 +355,8 @@ func (e *Engine) StartCapture(handler func(gopacket.Packet)) error {
 // cancelled, the loop exits at the next packet boundary or after captureTimeoutMs
 // of idle time (because pcap.Handle was opened with that timeout).
 func (e *Engine) StartCaptureContext(ctx context.Context, handler func(gopacket.Packet)) error {
-	packetSource := gopacket.NewPacketSource(e.handle, e.handle.LinkType())
+	handle := e.currentHandle()
+	packetSource := gopacket.NewPacketSource(handle, handle.LinkType())
 
 	if e.debugLevel >= 1 {
 		slog.Default().InfoContext(ctx, "Started packet capture", "interface", e.interfaceName)
@@ -257,12 +379,12 @@ func (e *Engine) StartCaptureContext(ctx context.Context, handler func(gopacket.
 // LinkType is the interface's link-layer header type, which a decoder needs:
 // not every interface frames its packets as Ethernet.
 func (e *Engine) LinkType() layers.LinkType {
-	return e.handle.LinkType()
+	return withHandle(e, packetHandle.LinkType)
 }
 
 // SetFilter sets a BPF filter on the capture.
 func (e *Engine) SetFilter(filter string) error {
-	if err := e.handle.SetBPFFilter(filter); err != nil {
+	if err := withHandle(e, func(h packetHandle) error { return h.SetBPFFilter(filter) }); err != nil {
 		return fmt.Errorf("failed to set BPF filter: %w", err)
 	}
 
@@ -304,7 +426,9 @@ func (e *Engine) Stats() (Stats, error) {
 		return Stats{}, ErrEngineClosed
 	}
 
+	e.handleMu.RLock()
 	raw, err := e.handle.Stats()
+	e.handleMu.RUnlock()
 	if err != nil {
 		return Stats{}, fmt.Errorf("failed to get stats: %w", err)
 	}

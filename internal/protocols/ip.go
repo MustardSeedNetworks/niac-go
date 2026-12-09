@@ -120,7 +120,7 @@ func (s *Stack) rejectFabricIngress(pkt *Packet, reason string) {
 	pkt.fabricTrace.RouteDecision = fabricRouteDecisionDropped
 	pkt.fabricTrace.RejectionReason = reason
 	s.stats.mu.Lock()
-	s.stats.FabricDrops++
+	s.stats.fabricDropLocked(reason)
 	s.stats.mu.Unlock()
 }
 
@@ -193,7 +193,7 @@ func (h *IPHandler) handleFabricTTLTimeout(pkt *Packet, ipLayer *layers.IPv4) bo
 	pkt.fabricTrace.RouteDecision = fabricRouteDecisionDropped
 	pkt.fabricTrace.RejectionReason = fabricRejectionTTLExpired
 	h.stack.stats.mu.Lock()
-	h.stack.stats.FabricDrops++
+	h.stack.stats.fabricDropLocked(fabricRejectionTTLExpired)
 	h.stack.stats.mu.Unlock()
 	dstMAC := pkt.GetSourceMAC()
 	if len(dstMAC) == 0 || len(pkt.fabricFirstHopMAC) == 0 {

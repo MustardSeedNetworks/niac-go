@@ -981,6 +981,19 @@
     "eyebrow": "Overview",
     "fabric": {
       "attachment": "Attachment",
+      "dropReason": {
+        "attachment_source_rejected": "source not allowed on the attachment",
+        "discovery_not_on_attachment": "discovery from devices off the tester's segment (expected)",
+        "egress_rejected": "transmit failed on the host interface",
+        "invalid_ipv4_checksum": "bad IPv4 checksum",
+        "no_route": "no route",
+        "physical_vlan_rejected": "wrong VLAN for the attachment",
+        "receive_queue_full": "receive queue full",
+        "send_queue_full": "send queue full",
+        "stack_stopped": "sent after the simulation stopped",
+        "ttl_expired": "TTL expired"
+      },
+      "dropReasons": "Drops by reason",
       "drops": "Drops",
       "forwarded": "Forwarded",
       "none": "none",
