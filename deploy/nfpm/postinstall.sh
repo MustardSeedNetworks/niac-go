@@ -99,8 +99,8 @@ Web interface: https://localhost:8445
 First sign-in: the setup page asks for a one-time code. It is in
   <data dir>/auth-setup/setup-code
 where <data dir> is /var/lib/niac/.niac (or /var/lib/niac once
-/var/lib/niac/library exists); the setup page names the file. Or create the
-account without a browser, with the service stopped:
+/var/lib/niac/library exists); the setup page shows the command that prints
+it. Or create the account without a browser, with the service stopped:
   sudo -u niac niac setup --data-dir /var/lib/niac/.niac --generate-password
 
 To trust this host's NIAC certificate in the system store: sudo niac install-ca
