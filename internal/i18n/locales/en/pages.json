@@ -1,7 +1,7 @@
 {
   "alerts": {
     "alertPolicy": "Alert policy",
-    "description": "Configure alert thresholds and webhook targets for the running daemon.",
+    "description": "Call a webhook when traffic on the running scenario crosses a threshold.",
     "eyebrow": "Tools",
     "label": "Alerts",
     "loadError": "Unable to load alerts: {{message}}",
@@ -168,7 +168,7 @@
     "deletionsCount_one": "-{{count}} deletion",
     "deletionsCount_other": "-{{count}} deletions",
     "deletionsLabel": "Deletions",
-    "description": "Compare two {{format}} network configs side-by-side and merge changes between them.",
+    "description": "Compare two {{format}} scenario files side by side and merge changes between them.",
     "dismissMessage": "Dismiss message",
     "downloadYamlButton": "Download YAML",
     "dragDropHint": "Drag & drop or click to select a YAML file",
@@ -179,7 +179,7 @@
     "fileSummary": "{{size}} | {{lines}} lines",
     "helpTextComplete": "All changes resolved. You can now preview and export the merged configuration.",
     "helpTextEmpty": "Upload two YAML config files to start comparing and merging.",
-    "label": "Compare & merge",
+    "label": "Compare scenarios",
     "leftChoiceLabel": "Left",
     "leftCount_one": "{{count}} left",
     "leftCount_other": "{{count}} left",
@@ -217,7 +217,7 @@
     "serverSideMergeTitle": "Server-side overlay merge",
     "sideBySideComparison": "Side-by-Side Comparison",
     "sourceTag": "Source",
-    "title": "Compare & merge",
+    "title": "Compare scenarios",
     "undecidedBlocksWarning_one": "{{count}} block is still undecided. It will keep the original (left) content until you choose Left, Both, or Right.",
     "undecidedBlocksWarning_other": "{{count}} blocks are still undecided. They will keep the original (left) content until you choose Left, Both, or Right.",
     "uploadFilesToCompare": "Upload files to compare",
@@ -396,7 +396,7 @@
     "availableSnmpWalks": "Available SNMP walks",
     "configSaved": "Configuration saved",
     "copyNameButton": "Copy name",
-    "description": "Read-only view of the devices the daemon is currently simulating, plus the running YAML.",
+    "description": "The devices the running scenario is simulating, and its YAML.",
     "deviceEditorSubtitle": "The selected device's YAML, spliced back into the config on save",
     "deviceEditorTitle": "Device configuration",
     "deviceFragmentInvalid": "The device YAML does not parse, so it was not saved.",
@@ -523,7 +523,7 @@
       "truncatedNotice": "Showing the first {{shown}} packets. This capture holds more than the analyzer lists; the statistics below still cover the whole file.",
       "uploadFailed": "Upload failed"
     },
-    "description": "Read-only browser for the on-disk {{format}} captures the daemon serves from the unified library.",
+    "description": "The {{format}} captures NIAC can replay onto a port.",
     "eyebrow": "Library",
     "label": "{{format}} library",
     "title": "{{format}} library",
@@ -544,7 +544,7 @@
     }
   },
   "libraryWalks": {
-    "description": "Read-only browser for the on-disk {{protocol}} walk files the daemon serves from the unified library.",
+    "description": "The {{protocol}} walk files NIAC can answer with, as a device would.",
     "eyebrow": "Library",
     "label": "Walk library",
     "title": "Walk library"
@@ -640,7 +640,7 @@
       "utilization": "Utilization (%)"
     },
     "cancelLabel": "Cancel",
-    "description": "Build and validate a saved draft before starting a simulation.",
+    "description": "Design your own network step by step and save it as a scenario you can start.",
     "devices": {
       "behaviorsLabel": "Behaviors",
       "help": "Edit the saved draft. Changes here do not affect the running simulation.",
@@ -736,7 +736,7 @@
       "loopTime": "Loop time (s)",
       "scaleTime": "Time scale"
     },
-    "label": "New simulation",
+    "label": "Build a scenario",
     "networks": {
       "add": "Add",
       "addressingTitle": "Addressing",
@@ -826,7 +826,7 @@
       "review": "Review",
       "scenario": "Scenario"
     },
-    "title": "New simulation",
+    "title": "Build a scenario",
     "topology": {
       "addDevice": "Add device",
       "cancel": "Cancel",
@@ -1127,14 +1127,14 @@
     "title": "Simulation"
   },
   "segments": {
-    "description": "Read-only view of the devices in each VLAN segment the active config describes.",
+    "description": "The devices on each VLAN of the running scenario.",
     "deviceNoun_one": "device",
     "deviceNoun_other": "devices",
     "empty": "No segments defined in the loaded configuration.",
     "emptySegmentDevices": "No devices in this segment.",
     "eyebrow": "Library",
-    "label": "Segments",
-    "title": "Segments",
+    "label": "VLANs",
+    "title": "VLANs",
     "untaggedHeader": "Untagged",
     "vlanHeader": "VLAN {{tag}}"
   },
@@ -1351,7 +1351,7 @@
     "analyzeButton": "Analyze",
     "analyzeHelp": "Reads the walk file into device identity, interfaces and neighbors. Never changes the file.",
     "analyzingButton": "Analyzing…",
-    "description": "Parse an SNMP walk file into device identity, interface inventory, and LLDP/CDP neighbor adjacencies.",
+    "description": "Turn an SNMP walk file into the device it came from: identity, interfaces, and LLDP/CDP neighbors.",
     "deviceHeading": "Device",
     "engineNote": "Same engine as <code>niac analyze-walk</code>. Parses SNMPv2-MIB, IF-MIB/ifXTable, LLDP-MIB, and CISCO-CDP-MIB into device identity, interface inventory, and neighbor adjacencies.",
     "eyebrow": "Tools",
@@ -1367,7 +1367,7 @@
       "speed": "Speed",
       "type": "Type"
     },
-    "label": "Walk analyzer",
+    "label": "Read a walk file",
     "localInterface": "Local Interface",
     "neighborsHeading": "Neighbors",
     "noInterfacesFound": "No interfaces found.",
@@ -1419,7 +1419,7 @@
       "neighbors": "Neighbors",
       "physical": "Physical"
     },
-    "title": "Walk analyzer"
+    "title": "Read a walk file"
   },
   "walkValidator": {
     "autoFixButton": "Auto-fix",
@@ -1449,7 +1449,7 @@
       "original": "Original",
       "severity": "Severity"
     },
-    "label": "{{protocol}} walks",
+    "label": "Fix {{protocol}} walks",
     "lineSummary": "{{total}} lines, {{valid}} valid",
     "noIssues": "No issues reported.",
     "noMatchingIssues": "No issues match that OID filter.",
@@ -1465,7 +1465,7 @@
     "resultInvalid": "INVALID",
     "resultValid": "VALID",
     "showingFiltered": "Showing first {{shown}} of {{filtered}} matching issues ({{total}} total) — auto-fix to clear them all.",
-    "title": "{{protocol}} walks",
+    "title": "Fix {{protocol}} walks",
     "validateAllButton": "Validate all",
     "validateAllHelp": "Validates every walk file the running config uses, in one pass.",
     "validateButton": "Validate",

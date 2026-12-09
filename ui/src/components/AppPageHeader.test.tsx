@@ -41,9 +41,9 @@ describe('AppPageHeader trail', () => {
 
   it.each([
     ['/runtime', ['Dashboard', 'Simulation']],
-    ['/new-simulation', ['Dashboard', 'New simulation']],
-    ['/walk-analyzer', ['Dashboard', 'Walk analyzer']],
-    ['/segments', ['Dashboard', 'Segments']],
+    ['/new-simulation', ['Dashboard', 'Build a scenario']],
+    ['/walk-analyzer', ['Dashboard', 'Read a walk file']],
+    ['/segments', ['Dashboard', 'VLANs']],
   ])('names %s from the registry, not the URL slug', (path, expected) => {
     renderAt(path);
     expect(trail()).toEqual(expected);
@@ -60,7 +60,7 @@ describe('AppPageHeader trail', () => {
   it('translates the trail', async () => {
     await i18n.changeLanguage('es');
     renderAt('/segments');
-    expect(trail()).toEqual(['Panel', 'Segmentos']);
+    expect(trail()).toEqual(['Panel', 'VLAN']);
   });
 
   it('translates the group above a nested route', async () => {

@@ -454,7 +454,7 @@
       }
     },
     "cancelLabel": "Cancelar",
-    "description": "Construye y valida un borrador guardado antes de iniciar una simulación.",
+    "description": "Diseñe su propia red paso a paso y guárdela como un escenario que pueda iniciar.",
     "devices": {
       "behaviorsLabel": "Comportamientos",
       "help": "Edita el borrador guardado. Los cambios aquí no afectan la simulación en ejecución.",
@@ -549,7 +549,7 @@
       "loopTime": "Tiempo de bucle (s)",
       "scaleTime": "Escala de tiempo"
     },
-    "label": "Nueva simulación",
+    "label": "Crear un escenario",
     "networks": {
       "add": "Añadir",
       "addressingTitle": "Direccionamiento",
@@ -633,7 +633,7 @@
       "interfaceInUse_one": "{{sessions}} ya se está ejecutando en {{interface}}.",
       "interfaceInUse_other": "{{sessions}} ya se están ejecutando en {{interface}}."
     },
-    "title": "Nueva simulación",
+    "title": "Crear un escenario",
     "topology": {
       "addDevice": "Agregar dispositivo",
       "cancel": "Cancelar",
@@ -661,7 +661,7 @@
   "devices": {
     "label": "Dispositivos en ejecución",
     "title": "Dispositivos en ejecución",
-    "description": "Vista de solo lectura de los dispositivos que el daemon está simulando actualmente, junto con el YAML en ejecución.",
+    "description": "Los dispositivos que simula el escenario en ejecución, y su YAML.",
     "ipAddressesHeader": "Direcciones IP",
     "availableSnmpWalks": "Walks SNMP disponibles",
     "editInLibrary": "Editar en la biblioteca de dispositivos",
@@ -697,14 +697,14 @@
   "segments": {
     "deviceNoun_one": "dispositivo",
     "deviceNoun_other": "dispositivos",
-    "label": "Segmentos",
-    "title": "Segmentos",
+    "label": "VLAN",
+    "title": "VLAN",
     "vlanHeader": "VLAN {{tag}}",
     "untaggedHeader": "Untagged",
     "emptySegmentDevices": "No hay dispositivos en este segmento.",
     "empty": "No hay segmentos definidos en la configuración cargada.",
     "eyebrow": "Biblioteca",
-    "description": "Vista de solo lectura de los dispositivos de cada segmento VLAN que describe la configuración activa."
+    "description": "Los dispositivos de cada VLAN del escenario en ejecución."
   },
   "deviceLibrary": {
     "label": "Biblioteca de dispositivos",
@@ -872,7 +872,7 @@
     "label": "Alertas",
     "statsFailed": "No se pudieron cargar las estadísticas",
     "title": "Alertas",
-    "description": "Configure los umbrales de alerta y los destinos de webhook para el daemon en ejecución.",
+    "description": "Llame a un webhook cuando el tráfico del escenario en ejecución supere un umbral.",
     "page": {
       "packetThresholdLabel": "Umbral de paquetes",
       "webhookUrlLabel": "URL del webhook",
@@ -1103,9 +1103,9 @@
     "eyebrow": "Inspeccionar"
   },
   "configDiff": {
-    "label": "Comparar y fusionar",
-    "title": "Comparar y fusionar",
-    "description": "Compare dos configuraciones de red {{format}} en paralelo y fusione los cambios entre ellas.",
+    "label": "Comparar escenarios",
+    "title": "Comparar escenarios",
+    "description": "Compare dos archivos de escenario {{format}} en paralelo y fusione los cambios entre ellos.",
     "originalFileTitle": "Archivo original",
     "modifiedFileTitle": "Archivo modificado",
     "readyToCompareTitle": "Listo para comparar",
@@ -1195,8 +1195,8 @@
     "eyebrow": "Herramientas"
   },
   "walkValidator": {
-    "label": "Walks de {{protocol}}",
-    "title": "Walks de {{protocol}}",
+    "label": "Corregir walks de {{protocol}}",
+    "title": "Corregir walks de {{protocol}}",
     "description": "Valide y corrija automáticamente los archivos walk de {{protocol}} utilizados por los agentes {{protocol}} simulados.",
     "pageTitle": "Walks SNMP",
     "noWalksFound": "No se encontraron walks",
@@ -1247,9 +1247,9 @@
     "eyebrow": "Herramientas"
   },
   "walkAnalyzer": {
-    "label": "Analizador de walk",
-    "title": "Analizador de walk",
-    "description": "Analice un archivo walk de SNMP para extraer la identidad del dispositivo, el inventario de interfaces y las adyacencias de vecinos LLDP/CDP.",
+    "label": "Leer un archivo walk",
+    "title": "Leer un archivo walk",
+    "description": "Convierta un archivo walk de SNMP en el dispositivo del que salió: identidad, interfaces y vecinos LLDP/CDP.",
     "pageTitle": "Analizador de Walk",
     "noWalksFound": "No se encontraron walks",
     "pastePathLabel": "O pegue una ruta absoluta",
@@ -1323,13 +1323,13 @@
   "libraryWalks": {
     "label": "Biblioteca de walk",
     "title": "Biblioteca de walk",
-    "description": "Navegador de solo lectura para los archivos walk de {{protocol}} en disco que el daemon sirve desde la biblioteca unificada.",
+    "description": "Los archivos walk de {{protocol}} con los que NIAC puede responder, como lo haría un dispositivo.",
     "eyebrow": "Biblioteca"
   },
   "libraryPcaps": {
     "label": "Biblioteca de {{format}}",
     "title": "Biblioteca de {{format}}",
-    "description": "Navegador de solo lectura para las capturas {{format}} en disco que el daemon sirve desde la biblioteca unificada.",
+    "description": "Las capturas {{format}} que NIAC puede reproducir en un puerto.",
     "uploader": {
       "invalidFileType": "Tipo de archivo no válido. Seleccione un archivo PCAP ({{extensions}})",
       "fileTooLarge": "Archivo demasiado grande. El tamaño máximo es {{size}}",
