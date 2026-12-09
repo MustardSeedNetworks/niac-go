@@ -40,7 +40,7 @@ describe('PreflightStep on an interface no policy approves', () => {
     await user.click(await screen.findByTestId('wizard-preflight-start'));
 
     expect(screen.getByTestId('approve-interface-dialog')).toHaveTextContent(
-      'Allow niac to send simulated traffic on en10? This puts simulated devices on that network.',
+      'Allow NIAC to send simulated traffic on en10? This puts simulated devices on that network.',
     );
     await user.click(screen.getByTestId('approve-interface-confirm'));
 

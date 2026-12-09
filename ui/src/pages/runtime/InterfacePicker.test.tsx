@@ -72,7 +72,7 @@ describe('InterfacePicker', () => {
       'en0 — needs administrator approval',
     );
     expect(screen.getByTestId('runtime-interface-hint')).toHaveTextContent(
-      'only an administrator can allow niac to send simulated traffic on it',
+      'only an administrator can allow NIAC to send simulated traffic on it',
     );
   });
 

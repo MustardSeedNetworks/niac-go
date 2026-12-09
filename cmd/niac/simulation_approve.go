@@ -52,7 +52,7 @@ func approveInterfaceForStart(
 		AccessVLAN: policy.AccessVLAN, AllowedVLANs: policy.AllowedVLANs,
 	})
 	if !options.approveInterface {
-		yes, asked := ask(fmt.Sprintf("Allow niac to send simulated traffic on %s? "+
+		yes, asked := ask(fmt.Sprintf("Allow NIAC to send simulated traffic on %s? "+
 			"This puts simulated devices on that network. Approve %s? [y/N] ", options.iface, entry))
 		if !asked {
 			return apierr.New(apierr.InterfaceNotApproved,

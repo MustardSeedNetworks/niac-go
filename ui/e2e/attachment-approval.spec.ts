@@ -63,7 +63,7 @@ test('an administrator approves a new interface once and the scenario starts', a
 
       const dialog = page.getByTestId('approve-interface-dialog');
       await expect(dialog).toContainText(
-        `Allow niac to send simulated traffic on ${loopback}? This puts simulated devices on that network.`,
+        `Allow NIAC to send simulated traffic on ${loopback}? This puts simulated devices on that network.`,
       );
       await expect(page.getByTestId('approve-interface-mode')).toHaveValue('direct');
       await page.getByTestId('approve-interface-confirm').click();

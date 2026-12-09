@@ -135,7 +135,7 @@ with the same reason.
 ### From the Simulation page or `niac simulation start`
 
 The Simulation page lists every interface on the host. Starting a scenario on
-one no policy names yet asks an administrator once: "Allow niac to send
+one no policy names yet asks an administrator once: "Allow NIAC to send
 simulated traffic on en10? This puts simulated devices on that network." The
 mode defaults to `direct`; pick `access` or `trunk` and their VLANs in the same
 dialog when the scenario needs a tagged or access port. The daemon writes the

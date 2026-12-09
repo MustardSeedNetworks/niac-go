@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { AttachmentMode, AttachmentPolicy } from '../../api/fabric-types';
 import type { ActionErrorValue } from '../../shared/ActionError';
-import { ConfirmDialog } from '../../shared/ConfirmDialog';
+import { Button } from '../../shared/Button';
+import { Modal } from '../../shared/Modal';
 import { ActionFailure } from '../../ui/ActionFailure';
 import { useDialogLabels } from '../../ui/dialogLabels';
 
@@ -66,56 +67,69 @@ export function ApproveInterfaceDialog({
   };
 
   return (
-    <ConfirmDialog
-      {...dialogLabels}
+    <Modal
       open={open}
-      variant="primary"
-      confirming={approving}
-      confirmTestId="approve-interface-confirm"
+      onClose={onCancel}
       title={t('runtime.approveInterface.title')}
-      confirmLabel={t('runtime.approveInterface.confirm')}
-      onConfirm={confirm}
-      onCancel={onCancel}
-      message={
-        <div className="stack" data-testid="approve-interface-dialog">
-          <p>{t('runtime.approveInterface.question', { interface: interfaceName })}</p>
-          <label className="grid gap-compact text-xs text-text-muted">
-            {t('runtime.approveInterface.modeLabel')}
-            <select
-              data-testid="approve-interface-mode"
-              value={mode}
-              onChange={(event) => setMode(event.target.value as AttachmentMode)}
-              className={inputClass}
-            >
-              <option value="direct">{t('newSimWizard.preflight.directMode')}</option>
-              <option value="access">{t('newSimWizard.preflight.accessMode')}</option>
-              <option value="trunk">{t('newSimWizard.preflight.trunkMode')}</option>
-            </select>
-          </label>
-          {mode !== 'direct' && (
-            <label className="grid gap-compact text-xs text-text-muted">
-              {mode === 'access'
-                ? t('runtime.approveInterface.accessVlanLabel')
-                : t('runtime.approveInterface.trunkVlansLabel')}
-              <input
-                data-testid="approve-interface-vlans"
-                value={vlanText}
-                onChange={(event) => setVlanText(event.target.value)}
-                aria-invalid={vlanInvalid}
-                className={inputClass}
-              />
-              {vlanInvalid && (
-                <span className="text-status-error-strong">
-                  {mode === 'access'
-                    ? t('runtime.approveInterface.accessVlanInvalid')
-                    : t('runtime.approveInterface.trunkVlansInvalid')}
-                </span>
-              )}
-            </label>
-          )}
-          <ActionFailure error={error} data-testid="approve-interface-error" />
-        </div>
+      closeLabel={dialogLabels.closeLabel}
+      busy={approving}
+      closeOnBackdrop={false}
+      data-testid="approve-interface-dialog"
+      footer={
+        <>
+          <Button onClick={onCancel} disabled={approving} data-autofocus="">
+            {dialogLabels.cancelLabel}
+          </Button>
+          <Button
+            variant="primary"
+            onClick={confirm}
+            loading={approving}
+            disabled={vlanInvalid && mode !== 'direct'}
+            data-testid="approve-interface-confirm"
+          >
+            {t('runtime.approveInterface.confirm')}
+          </Button>
+        </>
       }
-    />
+    >
+      <div className="stack">
+        <p>{t('runtime.approveInterface.question', { interface: interfaceName })}</p>
+        <label className="grid gap-compact text-xs text-text-muted">
+          {t('runtime.approveInterface.modeLabel')}
+          <select
+            data-testid="approve-interface-mode"
+            value={mode}
+            onChange={(event) => setMode(event.target.value as AttachmentMode)}
+            className={inputClass}
+          >
+            <option value="direct">{t('newSimWizard.preflight.directMode')}</option>
+            <option value="access">{t('newSimWizard.preflight.accessMode')}</option>
+            <option value="trunk">{t('newSimWizard.preflight.trunkMode')}</option>
+          </select>
+        </label>
+        {mode !== 'direct' && (
+          <label className="grid gap-compact text-xs text-text-muted">
+            {mode === 'access'
+              ? t('runtime.approveInterface.accessVlanLabel')
+              : t('runtime.approveInterface.trunkVlansLabel')}
+            <input
+              data-testid="approve-interface-vlans"
+              value={vlanText}
+              onChange={(event) => setVlanText(event.target.value)}
+              aria-invalid={vlanInvalid}
+              className={inputClass}
+            />
+            {vlanInvalid && (
+              <span className="text-status-error-strong">
+                {mode === 'access'
+                  ? t('runtime.approveInterface.accessVlanInvalid')
+                  : t('runtime.approveInterface.trunkVlansInvalid')}
+              </span>
+            )}
+          </label>
+        )}
+        <ActionFailure error={error} data-testid="approve-interface-error" />
+      </div>
+    </Modal>
   );
 }
