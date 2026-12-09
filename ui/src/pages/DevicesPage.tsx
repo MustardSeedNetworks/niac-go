@@ -152,7 +152,8 @@ function ConfigEditorCard({
   const queryClient = useQueryClient();
   const { t } = useTranslation('pages');
   const { t: tCommon } = useTranslation('common');
-  const { data, loading, error } = useConfigResource();
+  const { sessionId } = useAppContext();
+  const { data, loading, error } = useConfigResource(sessionId);
   // The walk list only populates a picker, so a failure is a toast rather than
   // a blocked editor -- but an empty picker and an unreachable library look the
   // same, and only one of them is the operator's problem.
@@ -266,11 +267,11 @@ function ConfigEditorCard({
     }
   };
 
-  // With no scenario loaded the daemon answers precondition, the same idle
-  // 422 as every runtime route. That's a normal empty state, not
-  // an error worth surfacing — render a clean prompt to go pick one. A real
+  // No scenario running is a normal empty state, not an error worth
+  // surfacing: render a clean prompt to go pick one. A run that stopped after
+  // the status poll answers precondition (422) and reads the same way. A real
   // read failure (config_read_failed) still surfaces as an error.
-  const noConfigLoaded = isApiError(error) && error.code === 'precondition';
+  const noConfigLoaded = sessionId === null || (isApiError(error) && error.code === 'precondition');
 
   if (noConfigLoaded && !data) {
     return (

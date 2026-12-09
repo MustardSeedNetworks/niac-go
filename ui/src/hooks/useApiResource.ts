@@ -35,8 +35,10 @@ export function useApiResource<T>(
   const error = enabled ? query.error : null;
   const loading = enabled && query.isLoading;
   const queryRefetch = query.refetch;
+  // react-query's refetch runs even for a disabled query, so a Refresh with
+  // no session asked for /sessions//topology and got a 404.
   const refetch = useCallback(async () => {
-    await queryRefetch();
-  }, [queryRefetch]);
+    if (enabled) await queryRefetch();
+  }, [enabled, queryRefetch]);
   return useMemo(() => ({ data, loading, error, refetch }), [data, loading, error, refetch]);
 }

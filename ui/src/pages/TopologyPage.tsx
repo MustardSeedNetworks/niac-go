@@ -535,7 +535,7 @@ export function TopologyPage() {
                 size="sm"
                 onClick={handleRefresh}
                 icon={<RefreshCw className="w-4 h-4" />}
-                disabled={loading}
+                disabled={loading || sessionId === null}
               >
                 {tCommon('buttons.refresh')}
               </Button>
@@ -558,6 +558,7 @@ export function TopologyPage() {
                   <ActionButton
                     variant={showLabels ? 'secondary' : 'ghost'}
                     size="sm"
+                    aria-pressed={showLabels}
                     onClick={() => setShowLabels(!showLabels)}
                     title={t('topology.header.labelsButtonTitle')}
                   >
@@ -612,20 +613,6 @@ export function TopologyPage() {
                       );
                     })}
                   </div>
-                  {/* Unobtrusive reminder that dragged positions live in
-                      this browser's localStorage only — no backend
-                      route, so a different browser/profile starts from
-                      the default layout. Hidden below `lg` to keep the
-                      toolbar from wrapping on narrow viewports. */}
-                  <Tooltip text={t('topology.header.layoutPersistenceHint')}>
-                    <button
-                      type="button"
-                      className="hidden lg:inline text-xs text-text-muted rounded focus-visible:outline-2 focus-visible:outline-brand-accent"
-                      data-testid="topology-layout-persistence-note"
-                    >
-                      {t('topology.header.layoutPersistenceNote')}
-                    </button>
-                  </Tooltip>
                 </>
               )}
             </div>

@@ -22,6 +22,9 @@ var ErrReadOnlyExample = errors.New("shipped examples are read-only; duplicate o
 // exampleCopySuffix names a duplicate when the caller gives no name.
 const exampleCopySuffix = "-copy"
 
+// maxDefaultCopies bounds the unnamed copies of one example.
+const maxDefaultCopies = 99
+
 // example is one shipped scenario served from the binary: a hand-written
 // template, or a scenario pack generated on first use.
 type example struct {
@@ -204,25 +207,44 @@ func (l *Library) exampleOnly(name string) bool {
 }
 
 // DuplicateExample saves a copy of a shipped example into the library under
-// newName, or "<example>-copy" when newName is empty, and returns the name it
-// used. The copy is created exclusively: an existing network is never replaced.
+// newName, or the first free "<example>-copy[-N]" when newName is empty, and
+// returns the name it used. The copy is created exclusively: an existing network is never replaced.
 func (l *Library) DuplicateExample(example, newName string) (string, error) {
 	if !IsExample(example) {
 		return "", fmt.Errorf("%w: %s", ErrNotFound, trimYAMLExt(example))
 	}
-	if newName == "" {
-		newName = trimYAMLExt(example) + exampleCopySuffix
+	data, err := ExampleContent(example)
+	if err != nil {
+		return "", err
 	}
-	trimmed, leaf, err := networkFilename(newName)
+	if newName != "" {
+		return l.saveExampleCopy(newName, data)
+	}
+	// No name given: the first free of <example>-copy, -copy-2, -copy-3...,
+	// so Duplicate works every time it is pressed rather than only once.
+	base := trimYAMLExt(example) + exampleCopySuffix
+	for n := 1; n <= maxDefaultCopies; n++ {
+		candidate := base
+		if n > 1 {
+			candidate = fmt.Sprintf("%s-%d", base, n)
+		}
+		name, saveErr := l.saveExampleCopy(candidate, data)
+		if !errors.Is(saveErr, ErrAlreadyExists) && !errors.Is(saveErr, ErrReadOnlyExample) {
+			return name, saveErr
+		}
+	}
+	return "", fmt.Errorf("%w: %s through %s-%d", ErrAlreadyExists, base, base, maxDefaultCopies)
+}
+
+// saveExampleCopy writes data as the library network name, refusing a name
+// that is taken or belongs to a shipped example.
+func (l *Library) saveExampleCopy(name string, data []byte) (string, error) {
+	trimmed, leaf, err := networkFilename(name)
 	if err != nil {
 		return "", err
 	}
 	if l.exampleOnly(trimmed) {
 		return "", fmt.Errorf("%w: %s", ErrReadOnlyExample, trimmed)
-	}
-	data, err := ExampleContent(example)
-	if err != nil {
-		return "", err
 	}
 	if err = l.createNetworkExclusive(leaf, data); err != nil {
 		if errors.Is(err, ErrAlreadyExists) {

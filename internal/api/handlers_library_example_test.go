@@ -136,7 +136,7 @@ func TestLibraryDuplicateExample(t *testing.T) {
 	}
 }
 
-func TestLibraryDuplicateExampleDefaultsNameAndRefusesOverwrite(t *testing.T) {
+func TestLibraryDuplicateExampleNumbersDefaultNamesAndRefusesOverwrite(t *testing.T) {
 	server, mux, token, _ := newPackLibraryMux(t)
 
 	first := libraryRequest(t, server, mux, token, http.MethodPost, "/api/v1/library/networks",
@@ -146,8 +146,14 @@ func TestLibraryDuplicateExampleDefaultsNameAndRefusesOverwrite(t *testing.T) {
 	}
 	again := libraryRequest(t, server, mux, token, http.MethodPost, "/api/v1/library/networks",
 		[]byte(`{"copyFrom":"basic-network"}`), true)
-	if again.Code != http.StatusConflict {
-		t.Errorf("second duplicate = %d, want 409: %s", again.Code, again.Body.String())
+	// Duplicate pressed again makes a second copy rather than failing.
+	if again.Code != http.StatusCreated || !bytes.Contains(again.Body.Bytes(), []byte(`"basic-network-copy-2"`)) {
+		t.Errorf("second duplicate = %d, want 201 naming basic-network-copy-2: %s", again.Code, again.Body.String())
+	}
+	named := libraryRequest(t, server, mux, token, http.MethodPost, "/api/v1/library/networks",
+		[]byte(`{"copyFrom":"basic-network","name":"basic-network-copy"}`), true)
+	if named.Code != http.StatusConflict {
+		t.Errorf("duplicate under a taken name = %d, want 409: %s", named.Code, named.Body.String())
 	}
 }
 

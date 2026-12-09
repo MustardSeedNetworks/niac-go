@@ -796,10 +796,10 @@
       "graphTabLabel": "Gráfico",
       "neighborsTabTitle": "Mostrar las relaciones de vecinos LLDP/CDP como una tabla ordenable agrupada por dispositivo",
       "neighborsTabLabel": "Vecinos",
-      "resetButtonTitle": "Borrar posiciones arrastradas a mano, la búsqueda y los filtros",
-      "resetButtonLabel": "Restablecer",
+      "resetButtonTitle": "Borra las posiciones arrastradas a mano, la búsqueda y los filtros. Las posiciones arrastradas solo se guardan en este navegador.",
+      "resetButtonLabel": "Restablecer diseño",
       "labelsButtonTitle": "Alternar las etiquetas de interfaz / VLAN / velocidad en los enlaces. Se muestran a partir de la mitad del zoom.",
-      "labelsButtonLabel": "Etiquetas",
+      "labelsButtonLabel": "Etiquetas de enlace",
       "layoutModeAriaLabel": "Modo de diseño: {{label}}",
       "searchPlaceholder": "Buscar dispositivos por nombre…",
       "allSites": "Todos los sitios",
@@ -808,9 +808,7 @@
       "typesLabel": "Tipos:",
       "typeFilterHideTitle": "Ocultar los dispositivos de tipo {{type}} del gráfico",
       "typeFilterShowTitle": "Mostrar solo los dispositivos de tipo {{type}} (alterna un filtro)",
-      "clearTypeFiltersTitle": "Eliminar todos los filtros de tipo de dispositivo y mostrar todos los dispositivos de la topología",
-      "layoutPersistenceNote": "Guardado en este navegador",
-      "layoutPersistenceHint": "Las posiciones de los nodos que arrastra se guardan solo en este navegador — no se sincronizan con ningún servidor ni otro dispositivo."
+      "clearTypeFiltersTitle": "Eliminar todos los filtros de tipo de dispositivo y mostrar todos los dispositivos de la topología"
     },
     "deviceDetails": {
       "closeTitle": "Cerrar el panel de detalles del dispositivo y volver a la vista de topología",

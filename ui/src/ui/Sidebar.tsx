@@ -19,7 +19,6 @@ import { iconSizes } from '../constants/sizes';
 import { accessibleNameIncluding } from '../lib/accessibleName';
 import { RailFooter, type RailFooterProps } from '../shared/RailFooter';
 import { Tooltip } from '../shared/Tooltip';
-import { prefetchRoute } from '../utils/prefetch';
 import { safeGetItem, safeSetItem } from '../utils/storage';
 import { ProductMark } from './ProductMark';
 
@@ -70,7 +69,6 @@ function NavItemButton({ item, active, collapsed, onNavigate }: NavItemButtonPro
       <button
         type="button"
         onClick={() => onNavigate(item.path)}
-        onMouseEnter={() => prefetchRoute(item.path)}
         // Keyed by route so a spec names the destination rather than the label,
         // which is translated copy and changes without the navigation changing.
         data-testid={`nav-item-${item.path === '/' ? 'root' : item.path.replace(/^\//, '')}`}

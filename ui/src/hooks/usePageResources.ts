@@ -11,8 +11,13 @@ import { fetchLibraryPcaps, fetchLibraryWalks, type LibraryFileEntry } from '../
 import { POLL_INTERVALS } from '../constants/polling';
 import { type ResourceOptions, useApiResource } from './useApiResource';
 
-export const useConfigResource = () =>
-  useApiResource(fetchConfig, ['config'], { intervalMs: POLL_INTERVALS.verySlow });
+// The running YAML: nothing to read until a scenario runs, and the daemon
+// answers an idle read with a 422.
+export const useConfigResource = (sessionId: string | null) =>
+  useApiResource(fetchConfig, ['config'], {
+    intervalMs: POLL_INTERVALS.verySlow,
+    enabled: sessionId !== null,
+  });
 export const useAlertsResource = () =>
   useApiResource(fetchAlerts, ['alerts'], { intervalMs: POLL_INTERVALS.slow, errorToast: true });
 export const useCaptureResource = () =>

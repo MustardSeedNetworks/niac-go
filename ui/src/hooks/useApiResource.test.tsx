@@ -150,3 +150,19 @@ describe('useApiResource — stable identity across renders', () => {
     expect(fetcher).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('useApiResource enabled option', () => {
+  it('does not fetch on refetch while disabled', async () => {
+    // A Refresh pressed before a session exists used to request
+    // /sessions//topology, which the daemon answers with a 404.
+    const fetcher = vi.fn().mockResolvedValue('value');
+
+    const { result } = renderHook(() =>
+      useApiResource(fetcher, ['disabled-resource'], { enabled: false }),
+    );
+    await result.current.refetch();
+
+    expect(fetcher).not.toHaveBeenCalled();
+    expect(result.current.data).toBeNull();
+  });
+});
