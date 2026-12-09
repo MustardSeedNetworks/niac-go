@@ -1,13 +1,12 @@
-//go:build linux && integration
+//go:build (linux || darwin) && integration
 
 package wiretest_test
 
 import (
 	"bytes"
+	"fmt"
 	"net"
 	"net/netip"
-	"os/exec"
-	"strings"
 	"testing"
 	"time"
 
@@ -24,10 +23,7 @@ import (
 // core transit, answers an echo through the core.
 func TestPackAdvertisesTheAttachmentPrefixAndRoutesIPv6(t *testing.T) {
 	_, attachment := startPack(t, "hospital")
-	t.Cleanup(func() {
-		_ = exec.Command("ip", "-6", "route", "flush", "dev", testIface, "proto", "ra").Run()
-		_ = exec.Command("ip", "-6", "addr", "flush", "dev", testIface, "scope", "global").Run()
-	})
+	acceptRouterAdvertisements(t)
 	core := attachment.gatewayDevice
 	prefix := attachmentPrefixV6(t, attachment)
 	firewall := defaultNextHopV6(t, attachment.topology, core.Name)
@@ -35,7 +31,7 @@ func TestPackAdvertisesTheAttachmentPrefixAndRoutesIPv6(t *testing.T) {
 	handle := openClient(t)
 	src := clientMAC(t)
 	clientLinkLocal := eui64LinkLocal(src)
-	advertised := awaitSolicitedPrefix(t, handle, src, clientLinkLocal, core.MACAddress)
+	advertised, summary := awaitSolicitedPrefix(t, handle, src, clientLinkLocal, core.MACAddress)
 	if advertised != prefix {
 		t.Fatalf("%s advertised %s on %s, want the VLAN's %s", core.Name, advertised, attachment.network, prefix)
 	}
@@ -49,6 +45,12 @@ func TestPackAdvertisesTheAttachmentPrefixAndRoutesIPv6(t *testing.T) {
 	}
 	t.Logf("%s advertised %s; kernel autoconfigured %s; %s answered through %s",
 		core.Name, advertised, address, firewall, core.Name)
+	// The client's address derives from its MAC, which differs by platform,
+	// and only Linux's kernel forms it, so the transcript carries the wire.
+	writeTranscript(t, "ipv6-hospital", []string{
+		fmt.Sprintf("router-advertisement from=%s %s", core.MACAddress, summary),
+		fmt.Sprintf("echo-reply from=%s via=%s", firewall, reply.SrcMAC),
+	})
 }
 
 func attachmentPrefixV6(t *testing.T, attachment packAttachment) netip.Prefix {
@@ -84,7 +86,7 @@ func eui64LinkLocal(mac net.HardwareAddr) net.IP {
 // its advertisement carries.
 func awaitSolicitedPrefix(
 	t *testing.T, handle *pcap.Handle, src net.HardwareAddr, srcIP net.IP, router net.HardwareAddr,
-) netip.Prefix {
+) (netip.Prefix, string) {
 	t.Helper()
 	ip6 := &layers.IPv6{
 		Version: 6, NextHeader: layers.IPProtocolICMPv6, HopLimit: 255,
@@ -125,7 +127,7 @@ func awaitSolicitedPrefix(
 					continue
 				}
 				address, _ := netip.AddrFromSlice(option.Data[14:30])
-				return netip.PrefixFrom(address, int(option.Data[0]))
+				return netip.PrefixFrom(address, int(option.Data[0])), advertisementSummary(ra)
 			}
 			t.Fatalf("advertisement from %s carries no prefix", router)
 		case <-retry.C:
@@ -136,24 +138,15 @@ func awaitSolicitedPrefix(
 	}
 }
 
-// awaitAutoconfiguredAddress waits for the client kernel to accept the
-// advertisement and form an address in prefix, which it does only for a valid
-// one (link-local source, hop limit 255, correct checksum, autonomous flag).
-func awaitAutoconfiguredAddress(t *testing.T, prefix netip.Prefix) netip.Addr {
-	t.Helper()
-	deadline := time.Now().Add(15 * time.Second)
-	for {
-		for field := range strings.FieldsSeq(ip(t, "-6", "-o", "addr", "show", "dev", testIface, "scope", "global")) {
-			if address, err := netip.ParsePrefix(field); err == nil && prefix.Contains(address.Addr()) {
-				return address.Addr()
-			}
-		}
-		if time.Now().After(deadline) {
-			t.Fatalf("the client kernel formed no address in %s:\n%s",
-				prefix, ip(t, "-6", "addr", "show", "dev", testIface))
-		}
-		time.Sleep(250 * time.Millisecond)
+// advertisementSummary is every field of the advertisement a host acts on, as
+// one transcript line.
+func advertisementSummary(ra *layers.ICMPv6RouterAdvertisement) string {
+	options := make([]string, 0, len(ra.Options))
+	for _, option := range ra.Options {
+		options = append(options, fmt.Sprintf("%d:%x", option.Type, option.Data))
 	}
+	return fmt.Sprintf("hop-limit=%d flags=%#x router-lifetime=%d reachable=%d retrans=%d options=%v",
+		ra.HopLimit, ra.Flags, ra.RouterLifetime, ra.ReachableTime, ra.RetransTimer, options)
 }
 
 func awaitEchoReplyV6(
