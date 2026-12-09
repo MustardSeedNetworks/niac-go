@@ -4,6 +4,7 @@ import {
   type Connection,
   Controls,
   type EdgeTypes,
+  getNodesBounds,
   type Node,
   type NodeTypes,
   Panel,
@@ -55,6 +56,7 @@ import { neighbourhood, sitesOf, type TopologyFilter } from './topology/graph';
 import { decorateEdges } from './topology/labelPlacement';
 import { reframeAfterPaint } from './topology/reframe';
 import { TrunkEdge } from './topology/TrunkEdge';
+import { useProgressiveReveal } from './topology/useProgressiveReveal';
 import { useTopologyLayout } from './topology/useTopologyLayout';
 
 /**
@@ -103,6 +105,9 @@ export function TopologyPage() {
 
   const [nodes, setNodes, onNodesChange] = useNodesState<DeviceNodeType>([]);
   const [edges, setEdges, onEdgesChange] = useEdgesState<LinkEdge>([]);
+  const revealed = useProgressiveReveal(nodes, edges);
+  const latestNodes = useRef(nodes);
+  latestNodes.current = nodes;
   const [selectedDevice, setSelectedDevice] = useState<TopologyNode | null>(null);
   const [showLegend, setShowLegend] = useState(true);
   // showLabels controls whether TrunkEdge renders its per-side interface
@@ -220,7 +225,9 @@ export function TopologyPage() {
     // cancels this frame must still find the fit owed.
     return reframeAfterPaint(() => {
       pendingFit.current = null;
-      instance.fitView({ padding: 0.2, duration });
+      // The bounds of every node, not React Flow's fitView: while the graph is
+      // still being revealed, React Flow holds only part of it.
+      instance.fitBounds(getNodesBounds(latestNodes.current), { padding: 0.2, duration });
     });
   }, []);
   useEffect(() => {
@@ -731,8 +738,8 @@ export function TopologyPage() {
                   </div>
                 )}
                 <ReactFlow
-                  nodes={nodes}
-                  edges={edges}
+                  nodes={revealed.nodes}
+                  edges={revealed.edges}
                   onNodesChange={onNodesChange}
                   onEdgesChange={onEdgesChange}
                   onConnect={onConnect}
