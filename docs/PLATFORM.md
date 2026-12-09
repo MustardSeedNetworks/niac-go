@@ -132,7 +132,7 @@ feth interfaces do not survive a reboot.
    sweep of all 389 SNMP agents in the 543-device pack answers in one burst
    with no BPF drops on an M2.
 2. **Client-kernel SLAAC**: the wire tests assert NIAC's router advertisements
-   on both platforms, but that the *client kernel* accepts one (installs the
+   on both platforms, but that the _client kernel_ accepts one (installs the
    default route, forms the SLAAC address) is asserted on Linux only. The macOS
    kernel does not act on advertisements heard on a feth: router discovery
    there belongs to configd, which does not manage it
