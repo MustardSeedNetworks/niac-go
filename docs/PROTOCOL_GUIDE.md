@@ -547,10 +547,11 @@ inherit the request's VLAN tag.
 | Probe | Signature | Offset in UDP payload | Reply |
 | --- | --- | --- | --- |
 | NetAlly | `DATA:OT`, `PROBEOT` | 5 | MAC and IP swapped, ToS byte wiggled, UDP ports left unswapped to match the `niac-java` reflector |
-| Stem test master | `RFC254`, `Y.1564 `, `Y.1731 `, `MEF48 `, `802Qbv`, `CUSTOM ` | 0 | MAC, IP and UDP ports swapped, ToS unchanged, as Stem's own reflector does |
+| Stem test master | `RFC254`, `Y.1564`, `Y.1731`, `MEF48`, `802Qbv`, `CUSTOM` | 0 | MAC, IP and UDP ports swapped, ToS unchanged, as Stem's own reflector does |
 
 The tester matches replies by signature, not the 4-tuple, so a Stem tester can be
-pointed at a reflector device directly.
+pointed at a reflector device directly. On the wire the `Y.1564`, `Y.1731`, `MEF48`
+and `CUSTOM` signatures are each followed by one space.
 
 ##### Configuration
 
