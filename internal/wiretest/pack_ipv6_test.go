@@ -45,11 +45,10 @@ func TestPackAdvertisesTheAttachmentPrefixAndRoutesIPv6(t *testing.T) {
 	}
 	t.Logf("%s advertised %s; kernel autoconfigured %s; %s answered through %s",
 		core.Name, advertised, address, firewall, core.Name)
-	// The client's own address is derived from its MAC, which differs by
-	// platform, so the transcript records that the kernel formed one, not which.
+	// The client's address derives from its MAC, which differs by platform,
+	// and only Linux's kernel forms it, so the transcript carries the wire.
 	writeTranscript(t, "ipv6-hospital", []string{
 		fmt.Sprintf("router-advertisement from=%s %s", core.MACAddress, summary),
-		fmt.Sprintf("kernel-autoconfigured-address-in %s", prefix),
 		fmt.Sprintf("echo-reply from=%s via=%s", firewall, reply.SrcMAC),
 	})
 }
@@ -148,35 +147,6 @@ func advertisementSummary(ra *layers.ICMPv6RouterAdvertisement) string {
 	}
 	return fmt.Sprintf("hop-limit=%d flags=%#x router-lifetime=%d reachable=%d retrans=%d options=%v",
 		ra.HopLimit, ra.Flags, ra.RouterLifetime, ra.ReachableTime, ra.RetransTimer, options)
-}
-
-// awaitAutoconfiguredAddress waits for the client kernel to accept the
-// advertisement and form an address in prefix, which it does only for a valid
-// one (link-local source, hop limit 255, correct checksum, autonomous flag).
-func awaitAutoconfiguredAddress(t *testing.T, prefix netip.Prefix) netip.Addr {
-	t.Helper()
-	iface, err := net.InterfaceByName(testIface)
-	if err != nil {
-		t.Fatalf("interface %s: %v", testIface, err)
-	}
-	deadline := time.Now().Add(15 * time.Second)
-	for {
-		addresses, addrErr := iface.Addrs()
-		if addrErr != nil {
-			t.Fatalf("addresses of %s: %v", testIface, addrErr)
-		}
-		for _, address := range addresses {
-			if configured, parseErr := netip.ParsePrefix(address.String()); parseErr == nil &&
-				prefix.Contains(configured.Addr()) {
-				return configured.Addr()
-			}
-		}
-		if time.Now().After(deadline) {
-			t.Fatalf("the client kernel formed no address in %s; %s has %v\n%s",
-				prefix, testIface, addresses, raState(t))
-		}
-		time.Sleep(250 * time.Millisecond)
-	}
 }
 
 func awaitEchoReplyV6(

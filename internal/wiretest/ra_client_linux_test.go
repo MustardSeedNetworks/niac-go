@@ -3,11 +3,13 @@
 package wiretest_test
 
 import (
+	"net"
 	"net/netip"
 	"os/exec"
 	"slices"
 	"strings"
 	"testing"
+	"time"
 )
 
 // acceptRouterAdvertisements readies the test end to act on advertisements.
@@ -21,9 +23,23 @@ func acceptRouterAdvertisements(t *testing.T) {
 	})
 }
 
-// learnedDefaultGateways are the next hops of the default routes the kernel
-// installed from advertisements. There can be several: every router on the
-// segment that advertises gets one.
+// assertKernelLearnedRouter fails unless the kernel installed a default route
+// through router. The kernel does that only for an advertisement it considers
+// valid (link-local source, hop limit 255, correct checksum), which a capture
+// alone does not prove. There can be several RA-learned routes: every router
+// on the segment that advertises gets one.
+func assertKernelLearnedRouter(t *testing.T, router netip.Addr) {
+	t.Helper()
+	deadline := time.Now().Add(10 * time.Second)
+	for !slices.Contains(learnedDefaultGateways(t), router) && time.Now().Before(deadline) {
+		time.Sleep(250 * time.Millisecond)
+	}
+	if gateways := learnedDefaultGateways(t); !slices.Contains(gateways, router) {
+		t.Errorf("the client's kernel did not accept the advertisement from %s: default gateways %v\n%s",
+			router, gateways, ip(t, "-6", "route", "show", "dev", testIface))
+	}
+}
+
 func learnedDefaultGateways(t *testing.T) []netip.Addr {
 	t.Helper()
 	var gateways []netip.Addr
@@ -41,8 +57,31 @@ func learnedDefaultGateways(t *testing.T) []netip.Addr {
 	return gateways
 }
 
-// raState is what the kernel holds for the test end, for a failure message.
-func raState(t *testing.T) string {
+// awaitAutoconfiguredAddress waits for the client kernel to accept the
+// advertisement and form an address in prefix, which it does only for a valid
+// one (link-local source, hop limit 255, correct checksum, autonomous flag).
+func awaitAutoconfiguredAddress(t *testing.T, prefix netip.Prefix) netip.Addr {
 	t.Helper()
-	return ip(t, "-6", "addr", "show", "dev", testIface) + ip(t, "-6", "route", "show", "dev", testIface)
+	iface, err := net.InterfaceByName(testIface)
+	if err != nil {
+		t.Fatalf("interface %s: %v", testIface, err)
+	}
+	deadline := time.Now().Add(15 * time.Second)
+	for {
+		addresses, addrErr := iface.Addrs()
+		if addrErr != nil {
+			t.Fatalf("addresses of %s: %v", testIface, addrErr)
+		}
+		for _, address := range addresses {
+			if configured, parseErr := netip.ParsePrefix(address.String()); parseErr == nil &&
+				prefix.Contains(configured.Addr()) {
+				return configured.Addr()
+			}
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("the client kernel formed no address in %s; %s has %v\n%s",
+				prefix, testIface, addresses, ip(t, "-6", "addr", "show", "dev", testIface))
+		}
+		time.Sleep(250 * time.Millisecond)
+	}
 }

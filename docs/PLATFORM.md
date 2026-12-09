@@ -24,8 +24,8 @@ a kernel interface or creates a network namespace. A pack therefore runs the
 same way on Linux and macOS. CI proves it on every backend change: the
 `wire-packs` job serves all seven shipped packs on a veth pair (Linux) and a
 feth pair (macOS), and `wire-parity` fails the build if the two platforms'
-ARP, LLDP, CDP and SNMP answers, and the router advertisements a client
-kernel accepts, differ in any field.
+ARP, LLDP, CDP and SNMP answers, and the router advertisements, differ in any
+field.
 
 ---
 
@@ -131,6 +131,12 @@ feth interfaces do not survive a reboot.
 1. **Performance**: slightly higher per-frame latency than Linux AF_PACKET. A
    sweep of all 389 SNMP agents in the 543-device pack answers in one burst
    with no BPF drops on an M2.
+2. **Client-kernel SLAAC**: the wire tests assert NIAC's router advertisements
+   on both platforms, but that the *client kernel* accepts one (installs the
+   default route, forms the SLAAC address) is asserted on Linux only. The macOS
+   kernel does not act on advertisements heard on a feth: router discovery
+   there belongs to configd, which does not manage it
+   (`internal/wiretest/ra_client_darwin_test.go`).
 
 ---
 
