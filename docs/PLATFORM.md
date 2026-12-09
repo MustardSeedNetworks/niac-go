@@ -11,10 +11,20 @@ This document describes platform-specific requirements, capabilities, and limita
 | ARP Scanning | Full | Full | Full |
 | NDP (IPv6) | Full | Full | Full |
 | Raw Packet Capture | Full | Full | Full* |
+| Shipped scenario packs (all seven, access and trunk) | Full | Full | Not wire-tested |
+| Wire test suite in CI | veth pair | feth pair | — |
 | Performance | Best | Good | Good |
-| Privilege Required | root/CAP_NET_RAW | root | Administrator |
+| Privilege Required | root/CAP_NET_RAW | root or `access_bpf` group | Administrator |
 
 *Windows requires Npcap installation
+
+NIAC simulates every device in its own userspace stack: it captures and injects
+frames through libpcap (BPF on macOS) and never assigns a simulated address to
+a kernel interface or creates a network namespace. A pack therefore runs the
+same way on Linux and macOS. CI proves it on every backend change: the
+`wire-packs` job serves all seven shipped packs on a veth pair (Linux) and a
+feth pair (macOS), and `wire-parity` fails the build if the two platforms'
+ARP, LLDP, CDP and SNMP answers differ in any field.
 
 ---
 
@@ -69,45 +79,61 @@ NIAC requires raw socket access for packet capture. Options:
 
 ## macOS
 
-macOS provides full functionality with some performance considerations.
+macOS runs every scenario Linux does, including the shipped packs, in
+`direct`, `access` and `trunk` attachment modes.
 
 ### Requirements
 
-- **Minimum OS**: macOS 10.15 (Catalina) or later
-- **Architecture**: x86_64 (Intel), ARM64 (Apple Silicon)
-- **Go Version**: 1.27.5+
-- **Dependencies**: libpcap (included with Xcode Command Line Tools)
-
-### Installation
-
-```bash
-# Install Xcode Command Line Tools (includes libpcap)
-xcode-select --install
-
-# Build
-go build -o niac ./cmd/niac
-```
+- **OS**: macOS 26 on Apple Silicon (the release target; Intel macOS is not built)
+- **Dependencies**: libpcap, which ships with macOS
 
 ### Privilege Requirements
 
-macOS uses BPF (Berkeley Packet Filter) for packet capture:
+macOS uses BPF (Berkeley Packet Filter) devices, `/dev/bpf*`. The installed
+launchd service runs as root. A daemon run by hand needs root, or an account
+in the `access_bpf` group (Wireshark's ChmodBPF installer creates it).
+
+### Serving a pack from a physical NIC
+
+Approve the NIC for the mode the far end expects, then start the pack on it:
+
+- **Access port** (the switch port is untagged in the attachment VLAN):
+  `sudo niac attachment-policy add en10=access:200`
+- **Trunk** (the switch port carries tagged VLANs): `trunk:200,210,...`
+
+Do not create a macOS VLAN interface (`vlan0`) on the same NIC: the kernel then
+takes tagged frames for that VLAN before NIAC sees them. The NIC's own address
+does not matter as long as it is not inside a simulated network.
+
+### A pack with no cable: the feth demo bed
+
+A feth pair is two fake-ethernet interfaces peered back to back, the macOS
+equivalent of a veth pair. NIAC serves on one end; a tester or capture tool
+uses the other.
 
 ```bash
-# Run with sudo
-sudo ./niac
+sudo ifconfig feth0 create
+sudo ifconfig feth1 create
+sudo ifconfig feth0 peer feth1
+sudo ifconfig feth0 up
+sudo ifconfig feth1 up
+sudo niac attachment-policy add feth0=access:200
+# then restart the daemon so it reads the policy, start the pack on feth0, and
+# watch feth1 with Wireshark or `sudo tcpdump -eni feth1`
 ```
+
+Remove the pair with `sudo ifconfig feth0 destroy; sudo ifconfig feth1 destroy`.
+feth interfaces do not survive a reboot.
 
 ### Known Limitations
 
-1. **BPF Device Access**: Requires root privileges; no capability-based alternative
-2. **Performance**: Slightly higher latency than Linux due to BPF overhead
-3. **Interface Names**: Use `en0`, `en1` format (not `eth0`)
-
-### Apple Silicon Notes
-
-- Native ARM64 builds provide best performance on M1/M2/M3 Macs
-- Rosetta 2 (x86_64 emulation) works but with performance penalty
-- Build natively: `GOARCH=arm64 go build -o niac ./cmd/niac`
+1. **Performance**: slightly higher per-frame latency than Linux AF_PACKET. A
+   sweep of all 389 SNMP agents in the 543-device pack answers in one burst
+   with no BPF drops on an M2.
+2. **IPv6 client tests**: the SLAAC/RA wire tests (`pack_ipv6_linux_test.go`,
+   `ra_linux_test.go`) still drive Linux `ip -6` and run on Linux only. NIAC's
+   IPv6 output is the same on both; only the test client is not ported yet
+   ([#3347](https://github.com/MustardSeedNetworks/niac-go/issues/3347)).
 
 ---
 
