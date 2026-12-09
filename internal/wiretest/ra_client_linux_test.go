@@ -21,10 +21,12 @@ func acceptRouterAdvertisements(t *testing.T) {
 	})
 }
 
-// learnedDefaultGateway is the next hop of the default route the kernel
-// installed from an advertisement, if it installed one.
-func learnedDefaultGateway(t *testing.T) (netip.Addr, bool) {
+// learnedDefaultGateways are the next hops of the default routes the kernel
+// installed from advertisements. There can be several: every router on the
+// segment that advertises gets one.
+func learnedDefaultGateways(t *testing.T) []netip.Addr {
 	t.Helper()
+	var gateways []netip.Addr
 	for line := range strings.SplitSeq(ip(t, "-6", "route", "show", "default", "dev", testIface), "\n") {
 		fields := strings.Fields(line)
 		if !strings.Contains(line, "proto ra") {
@@ -32,9 +34,15 @@ func learnedDefaultGateway(t *testing.T) (netip.Addr, bool) {
 		}
 		if i := slices.Index(fields, "via"); i >= 0 && i+1 < len(fields) {
 			if gateway, err := netip.ParseAddr(fields[i+1]); err == nil {
-				return gateway, true
+				gateways = append(gateways, gateway)
 			}
 		}
 	}
-	return netip.Addr{}, false
+	return gateways
+}
+
+// raState is what the kernel holds for the test end, for a failure message.
+func raState(t *testing.T) string {
+	t.Helper()
+	return ip(t, "-6", "addr", "show", "dev", testIface) + ip(t, "-6", "route", "show", "dev", testIface)
 }

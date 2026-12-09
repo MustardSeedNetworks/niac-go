@@ -172,7 +172,8 @@ func awaitAutoconfiguredAddress(t *testing.T, prefix netip.Prefix) netip.Addr {
 			}
 		}
 		if time.Now().After(deadline) {
-			t.Fatalf("the client kernel formed no address in %s; %s has %v", prefix, testIface, addresses)
+			t.Fatalf("the client kernel formed no address in %s; %s has %v\n%s",
+				prefix, testIface, addresses, raState(t))
 		}
 		time.Sleep(250 * time.Millisecond)
 	}

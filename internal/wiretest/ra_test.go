@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net"
 	"net/netip"
+	"slices"
 	"testing"
 	"time"
 
@@ -44,22 +45,21 @@ func TestRouterSendsUnsolicitedAdvertisementsAtTheAuthoredPeriod(t *testing.T) {
 		}
 	}
 
-	deadline := time.Now().Add(10 * time.Second)
-	gateway, learned := learnedDefaultGateway(t)
-	for !learned && time.Now().Before(deadline) {
-		time.Sleep(250 * time.Millisecond)
-		gateway, learned = learnedDefaultGateway(t)
-	}
 	sourceAddr, _ := netip.AddrFromSlice(source)
-	if !learned || gateway != sourceAddr {
-		t.Errorf("the client's kernel did not accept the advertisement from %s: default gateway %v (learned %t)",
-			source, gateway, learned)
+	deadline := time.Now().Add(10 * time.Second)
+	for !slices.Contains(learnedDefaultGateways(t), sourceAddr) && time.Now().Before(deadline) {
+		time.Sleep(250 * time.Millisecond)
 	}
-	t.Logf("%d unsolicited advertisements from %s (%s), gaps %v, plus %d solicited; kernel default gateway: %s",
-		len(arrivals), router.Name, source, gaps(arrivals), heard.solicited, gateway)
+	gateways := learnedDefaultGateways(t)
+	if !slices.Contains(gateways, sourceAddr) {
+		t.Errorf("the client's kernel did not accept the advertisement from %s: default gateways %v\n%s",
+			source, gateways, raState(t))
+	}
+	t.Logf("%d unsolicited advertisements from %s (%s), gaps %v, plus %d solicited; kernel default gateways: %v",
+		len(arrivals), router.Name, source, gaps(arrivals), heard.solicited, gateways)
 	writeTranscript(t, "ra-wire", []string{
 		fmt.Sprintf("router %s source=%s hop-limit=255", router.Name, source),
-		fmt.Sprintf("kernel-default-gateway %s", gateway),
+		fmt.Sprintf("kernel-default-gateway-includes-router %t", slices.Contains(gateways, sourceAddr)),
 	})
 }
 

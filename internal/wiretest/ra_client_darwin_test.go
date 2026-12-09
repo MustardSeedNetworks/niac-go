@@ -13,26 +13,13 @@ import (
 	"golang.org/x/net/route"
 )
 
-const acceptRtadvSysctl = "net.inet6.ip6.accept_rtadv"
-
-// acceptRouterAdvertisements makes the macOS kernel act on advertisements
-// heard on the test end: the global switch on, IPv6 enabled on the feth, and
-// autoconfiguration started, which is what sends solicitations and installs
-// the router, prefix addresses and default route. The sysctl is restored, and
-// the route and addresses removed, when the test ends.
+// A host that forwards IPv6 is a router and ignores advertisements, so both
+// switches are set for the test and put back after it.
 func acceptRouterAdvertisements(t *testing.T) {
 	t.Helper()
-	previous, err := exec.Command("sysctl", "-n", acceptRtadvSysctl).Output()
-	if err != nil {
-		t.Fatalf("reading %s: %v", acceptRtadvSysctl, err)
-	}
-	if value := strings.TrimSpace(string(previous)); value != "1" {
-		if err = run("sysctl", "-w", acceptRtadvSysctl+"=1"); err != nil {
-			t.Fatal(err)
-		}
-		t.Cleanup(func() { _ = run("sysctl", "-w", acceptRtadvSysctl+"="+value) })
-	}
-	if err = run("ifconfig", testIface, "inet6", "-ifdisabled"); err != nil {
+	setSysctl(t, "net.inet6.ip6.accept_rtadv", "1")
+	setSysctl(t, "net.inet6.ip6.forwarding", "0")
+	if err := run("ifconfig", testIface, "inet6", "-ifdisabled"); err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() {
@@ -42,9 +29,26 @@ func acceptRouterAdvertisements(t *testing.T) {
 			_ = run("ifconfig", testIface, "inet6", address.String(), "delete")
 		}
 	})
-	if err = run("ifconfig", testIface, "inet6", "autoconf"); err != nil {
+	if err := run("ifconfig", testIface, "inet6", "autoconf"); err != nil {
 		t.Fatal(err)
 	}
+}
+
+// setSysctl sets name to value for the rest of the test.
+func setSysctl(t *testing.T, name, value string) {
+	t.Helper()
+	previous, err := exec.Command("sysctl", "-n", name).Output()
+	if err != nil {
+		t.Fatalf("reading %s: %v", name, err)
+	}
+	was := strings.TrimSpace(string(previous))
+	if was == value {
+		return
+	}
+	if err = run("sysctl", "-w", name+"="+value); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = run("sysctl", "-w", name+"="+was) })
 }
 
 func globalAddresses(t *testing.T) []netip.Addr {
@@ -69,9 +73,9 @@ func globalAddresses(t *testing.T) []netip.Addr {
 	return global
 }
 
-// learnedDefaultGateway is the next hop of the IPv6 default route on the test
-// end, read from the routing table, if the kernel installed one.
-func learnedDefaultGateway(t *testing.T) (netip.Addr, bool) {
+// learnedDefaultGateways are the next hops of the IPv6 default routes on the
+// test end, read from the routing table.
+func learnedDefaultGateways(t *testing.T) []netip.Addr {
 	t.Helper()
 	iface, err := net.InterfaceByName(testIface)
 	if err != nil {
@@ -85,6 +89,7 @@ func learnedDefaultGateway(t *testing.T) (netip.Addr, bool) {
 	if err != nil {
 		t.Fatalf("parsing the routing table: %v", err)
 	}
+	var gateways []netip.Addr
 	for _, message := range messages {
 		entry, ok := message.(*route.RouteMessage)
 		if !ok || entry.Index != iface.Index || entry.Flags&syscall.RTF_GATEWAY == 0 {
@@ -95,9 +100,27 @@ func learnedDefaultGateway(t *testing.T) (netip.Addr, bool) {
 		if !isInet6 || !hasGateway || netip.AddrFrom16(destination.IP) != netip.IPv6Unspecified() {
 			continue
 		}
-		return unscoped(netip.AddrFrom16(gateway.IP)), true
+		gateways = append(gateways, unscoped(netip.AddrFrom16(gateway.IP)))
 	}
-	return netip.Addr{}, false
+	return gateways
+}
+
+// raState is what the kernel holds for the test end, for a failure message.
+func raState(t *testing.T) string {
+	t.Helper()
+	var report strings.Builder
+	for _, command := range [][]string{
+		{"sysctl", "net.inet6.ip6.accept_rtadv", "net.inet6.ip6.forwarding"},
+		{"ifconfig", testIface},
+		{"ndp", "-i", testIface},
+		{"ndp", "-rn"},
+		{"ndp", "-pn"},
+		{"netstat", "-rn", "-f", "inet6"},
+	} {
+		out, _ := exec.Command(command[0], command[1:]...).CombinedOutput()
+		report.WriteString("$ " + strings.Join(command, " ") + "\n" + string(out))
+	}
+	return report.String()
 }
 
 // unscoped drops the interface index the BSD kernels embed in bytes 2-3 of a
