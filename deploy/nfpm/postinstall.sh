@@ -63,10 +63,15 @@ esac
 # readable by the niac service account, and never touched again so an upgrade keeps what
 # the operator approved. The daemon ignores it unless only root can write it.
 create_attachment_policy() {
+    config_dir=$(dirname "$POLICY_FILE")
+    mkdir -p "$config_dir"
+    # Root owns the directory so the service account can read the policy but
+    # not replace or remove it; earlier releases made it niac:niac.
+    chown root:niac "$config_dir"
+    chmod 0750 "$config_dir"
     if [ -e "$POLICY_FILE" ]; then
         return 0
     fi
-    mkdir -p "$(dirname "$POLICY_FILE")"
     (
         umask 022
         cat >"$POLICY_FILE" <<'POLICY'
@@ -80,6 +85,10 @@ create_attachment_policy
 
 if command -v systemctl >/dev/null 2>&1; then
     systemctl daemon-reload || true
+    # The root helper records an administrator's interface approval for the
+    # daemon, which runs as niac (docs/adr/0011-root-approval-helper.md).
+    systemctl enable --now niac-attachment-approve.socket >/dev/null 2>&1 ||
+        echo "warning: could not start niac-attachment-approve.socket; approve interfaces with sudo niac attachment-policy add"
     systemctl enable niac.service >/dev/null 2>&1 || true
     if systemctl is-active --quiet niac.service 2>/dev/null; then
         systemctl restart niac.service || true

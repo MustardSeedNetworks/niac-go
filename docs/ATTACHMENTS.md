@@ -159,11 +159,25 @@ approval" and the CLI tells them to ask one. The interface must be one the host
 really has; the name is checked against the host's interface list.
 
 The daemon records an approval only in a file it would trust on its next start,
-so it must run as root (SYSTEM on Windows). The macOS package and the Windows
-service do. The Linux package runs the daemon as the unprivileged `niac`
-account, and a foreground daemon run as a user is the same: there the approval
-is refused with `permission_denied` and the `sudo niac attachment-policy add`
-command below.
+which root (SYSTEM or Administrators on Windows) must own. The macOS package and
+the Windows service run the daemon as root and SYSTEM and write the file
+themselves. The Linux package runs the daemon as the unprivileged `niac`
+account. There, a small root helper writes the file for it: systemd starts
+`niac-attachment-approve@.service` for each request on
+`/run/niac-attachment-approve.sock`, a socket only root and the `niac` group
+can open. The helper accepts one `INTERFACE=MODE` line from the `niac` account
+and nothing else. It checks the interface exists on the host and does not
+contradict the file, appends the line, and journals the request
+(`journalctl -u 'niac-attachment-approve@*'`). It cannot remove or replace an
+approval. [ADR 0011](adr/0011-root-approval-helper.md) explains the design.
+
+A daemon with neither (a foreground daemon run as a user, or the Docker image)
+refuses the approval with `permission_denied` and the
+`sudo niac attachment-policy add` line below. On a Linux host where
+`niac-attachment-approve.socket` is stopped, the approval is `unavailable` and
+names `sudo systemctl enable --now niac-attachment-approve.socket`. A helper
+that fails is `unavailable` too, and points at its journal and at the `sudo`
+line.
 
 ### With `niac attachment-policy`
 

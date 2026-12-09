@@ -1,0 +1,19 @@
+# The root helper that records an administrator's interface approval in
+# /etc/niac/attachment-policy.conf for the daemon, which runs as niac and
+# cannot write that root-owned file (docs/adr/0011-root-approval-helper.md).
+# Only root and the niac group can connect; the helper also checks the peer
+# is the niac account.
+[Unit]
+Description=NIAC attachment approval helper socket
+Documentation=https://github.com/MustardSeedNetworks/niac-go/blob/main/docs/adr/0011-root-approval-helper.md
+
+[Socket]
+ListenStream=/run/niac-attachment-approve.sock
+SocketUser=root
+SocketGroup=niac
+SocketMode=0660
+Accept=yes
+MaxConnections=4
+
+[Install]
+WantedBy=sockets.target

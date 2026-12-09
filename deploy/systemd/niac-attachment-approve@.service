@@ -1,0 +1,48 @@
+# One instance per connection on niac-attachment-approve.socket. It reads one
+# INTERFACE=MODE line, checks it (peer is the niac account, a real interface,
+# consistent with the file) and appends it to /etc/niac/attachment-policy.conf.
+# Root is needed only to own what it writes; everything else is taken away.
+[Unit]
+Description=NIAC attachment approval helper
+Documentation=https://github.com/MustardSeedNetworks/niac-go/blob/main/docs/adr/0011-root-approval-helper.md
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/niac attachment-policy record-approval
+StandardInput=socket
+StandardOutput=socket
+StandardError=journal
+RuntimeMaxSec=30
+UMask=0022
+
+# /usr/bin/niac carries cap_net_raw,cap_net_admin file capabilities, and the
+# kernel refuses to exec a file whose effective capabilities the bounding set
+# would drop, so the set cannot be empty (CI asserts this). With no IP or
+# packet socket CAP_NET_RAW has nothing to open; CAP_NET_ADMIN over netlink
+# is the same network authority the daemon itself already holds.
+CapabilityBoundingSet=CAP_NET_RAW CAP_NET_ADMIN
+NoNewPrivileges=yes
+ProtectSystem=strict
+ReadWritePaths=/etc/niac
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+PrivateIPC=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+ProcSubset=pid
+RestrictAddressFamilies=AF_UNIX AF_NETLINK
+IPAddressDeny=any
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources

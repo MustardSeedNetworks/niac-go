@@ -146,6 +146,10 @@ archives:
         dst: templates
       - src: deploy/systemd/niac.service
         dst: systemd/niac.service
+      - src: deploy/systemd/niac-attachment-approve.socket
+        dst: systemd/niac-attachment-approve.socket
+      - src: deploy/systemd/niac-attachment-approve@.service
+        dst: systemd/niac-attachment-approve@.service
 
   - id: darwin-archive
     ids: [niac-darwin]
@@ -223,11 +227,24 @@ nfpms:
         dst: /usr/lib/systemd/system/niac.service
         file_info:
           mode: 0o644
+      # The root helper that records interface approvals for the daemon
+      # (docs/adr/0011-root-approval-helper.md).
+      - src: ./deploy/systemd/niac-attachment-approve.socket
+        dst: /usr/lib/systemd/system/niac-attachment-approve.socket
+        file_info:
+          mode: 0o644
+      - src: ./deploy/systemd/niac-attachment-approve@.service
+        dst: /usr/lib/systemd/system/niac-attachment-approve@.service
+        file_info:
+          mode: 0o644
+      # root:niac, so the service account reads the attachment policy but
+      # cannot replace or remove it; postinstall corrects an older install's
+      # niac:niac directory.
       - dst: /etc/niac
         type: dir
         file_info:
           mode: 0o750
-          owner: niac
+          owner: root
           group: niac
       - dst: /var/lib/niac
         type: dir

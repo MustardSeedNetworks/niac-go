@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -9,6 +10,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/MustardSeedNetworks/niac-go/internal/approvehelper"
 	"github.com/MustardSeedNetworks/niac-go/internal/attachpolicy"
 	"github.com/MustardSeedNetworks/niac-go/internal/logging"
 )
@@ -30,18 +32,29 @@ func resolveAttachmentPolicies(store policyStore, flagValues []string) ([]attach
 type policyStore struct {
 	path  string
 	trust attachpolicy.Trust
+	// recorder is how a daemon that cannot write path records an approval:
+	// the root helper on Linux (ADR 0011); nil elsewhere.
+	recorder func(attachpolicy.Policy) (approvehelper.Reply, error)
 }
 
 // resolvePolicyStore is the installed daemon's root-owned file, or the file
 // --attachment-policy-file names. The flag is how a daemon run by hand (the
 // browser suites, a developer's foreground daemon) gets a file it can record
-// approvals in; its owner is then this process's account. It is a flag and
+// approvals in; its owner is then this process's account. The installed
+// Linux daemon, which runs as the niac account and so cannot write the
+// root-owned file, records through the root helper's socket instead. It is a flag and
 // not an environment variable on purpose: whoever writes the daemon's command
 // line already approves interfaces with --attachment-policy, while a variable
 // can be inherited from somewhere the operator never looked.
 func resolvePolicyStore(flagPath string) policyStore {
 	if flagPath == "" {
-		return policyStore{path: attachpolicy.DefaultPath(), trust: attachpolicy.OperatorTrust()}
+		store := policyStore{path: attachpolicy.DefaultPath(), trust: attachpolicy.OperatorTrust()}
+		if runtime.GOOS == "linux" {
+			store.recorder = func(policy attachpolicy.Policy) (approvehelper.Reply, error) {
+				return approvehelper.Record(context.Background(), approvehelper.SocketPath, policy)
+			}
+		}
+		return store
 	}
 	return policyStore{path: flagPath, trust: attachpolicy.ProcessTrust()}
 }
@@ -119,9 +132,10 @@ and any running simulation stops with it; an approval made through the daemon
 applies at once. It merges with --attachment-policy flags:
 the same policy in both counts once, a contradiction stops the daemon. A file
 anyone but root (SYSTEM or Administrators on Windows) could have written is
-ignored. Only an administrator can approve through the daemon, and only a
-daemon running as root (SYSTEM on Windows) can record it; the Linux service
-account cannot, so there it is done here.`,
+ignored. Only an administrator can approve through the daemon. A daemon
+running as root (SYSTEM on Windows) records the approval itself; the Linux
+package's daemon, which runs as the niac account, records it through the root
+helper behind niac-attachment-approve.socket.`,
 		Example: `  # Approve a directly connected tester on en16, then restart the daemon
   sudo niac attachment-policy add en16=direct
 
@@ -135,6 +149,7 @@ account cannot, so there it is done here.`,
 		newPolicyAddCmd(editor),
 		newPolicyRemoveCmd(editor),
 	)
+	cmd.AddCommand(platformPolicyCommands()...)
 	return cmd
 }
 

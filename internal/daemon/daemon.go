@@ -19,6 +19,7 @@ import (
 	"github.com/MustardSeedNetworks/niac-go/internal/api"
 	"github.com/MustardSeedNetworks/niac-go/internal/api/builtins"
 	"github.com/MustardSeedNetworks/niac-go/internal/api/tokenstore"
+	"github.com/MustardSeedNetworks/niac-go/internal/approvehelper"
 	"github.com/MustardSeedNetworks/niac-go/internal/attachpolicy"
 	"github.com/MustardSeedNetworks/niac-go/internal/capacity"
 	"github.com/MustardSeedNetworks/niac-go/internal/capture"
@@ -106,6 +107,11 @@ type Config struct {
 	// says whose files it accepts. An empty path records no approval.
 	AttachmentPolicyFile  string
 	AttachmentPolicyTrust attachpolicy.Trust
+	// AttachmentRecorder records an approval in AttachmentPolicyFile for a
+	// daemon that cannot write it: the Linux service account, through the
+	// root helper behind niac-attachment-approve.socket (ADR 0011). Nil
+	// where the daemon writes the file itself or has no helper.
+	AttachmentRecorder func(attachpolicy.Policy) (approvehelper.Reply, error)
 	// DebugLevel is the verbosity every simulation starts at, 0 (quiet) to 3
 	// (trace). A long-lived daemon can change it afterwards through
 	// PUT /api/v1/debug/level; a `--once` run has no listener, so the flag is
@@ -472,22 +478,6 @@ func loadValidSimulationConfig(req api.SimulationRequest) (*config.Config, strin
 		return nil, "", fmt.Errorf("%w: %w", ErrInvalidSimulationConfig, result)
 	}
 	return cfg, path, nil
-}
-
-func (d *Daemon) bindingFromRequest(req api.SimulationRequest) fabric.Binding {
-	binding := fabric.Binding{
-		Attachment: req.Attachment,
-		Interface:  req.Interface,
-		Mode:       req.AttachmentMode,
-		AccessVLAN: req.AccessVLAN,
-	}
-	for _, policy := range d.AttachmentPolicies() {
-		if policy.Approves(binding) {
-			binding.PolicyApproved = true
-			break
-		}
-	}
-	return binding
 }
 
 type compiledSimulationFabric struct {

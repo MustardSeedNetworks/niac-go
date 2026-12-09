@@ -329,6 +329,7 @@ func runDaemon(options *daemonOptions, info versionInfo) error {
 		AttachmentPolicies:    attachmentPolicies,
 		AttachmentPolicyFile:  policyFile.path,
 		AttachmentPolicyTrust: policyFile.trust,
+		AttachmentRecorder:    policyFile.recorder,
 		DebugLevel:            options.debugLevel,
 		TrustedProxies:        trustedProxies,
 	}

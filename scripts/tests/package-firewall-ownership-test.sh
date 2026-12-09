@@ -25,7 +25,7 @@ set -euo pipefail
 
 command_name=$(basename "$0")
 case "$command_name" in
-  setcap | userdel | groupdel)
+  setcap | userdel | groupdel | chown)
     exit 0
     ;;
   getent)
@@ -71,7 +71,7 @@ case "$command_name" in
 esac
 EOF
 
-for command_name in setcap systemctl ufw firewall-cmd firewall-offline-cmd getent userdel groupdel; do
+for command_name in setcap chown systemctl ufw firewall-cmd firewall-offline-cmd getent userdel groupdel; do
   cp "$TEST_ROOT/bin/firewall-stub" "$TEST_ROOT/bin/$command_name"
 done
 chmod +x "$TEST_ROOT/bin/"* "$TEST_ROOT/postinstall.sh" "$TEST_ROOT/postremove.sh"

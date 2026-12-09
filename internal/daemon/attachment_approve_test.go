@@ -3,6 +3,8 @@
 package daemon
 
 import (
+	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -13,6 +15,7 @@ import (
 	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/api"
+	"github.com/MustardSeedNetworks/niac-go/internal/approvehelper"
 	"github.com/MustardSeedNetworks/niac-go/internal/attachpolicy"
 	"github.com/MustardSeedNetworks/niac-go/internal/fabric"
 )
@@ -185,5 +188,95 @@ func TestConcurrentApprovalsAllLand(t *testing.T) {
 	// Only one access approval per interface is consistent; the rest conflict.
 	if len(loaded) != 1 || len(d.AttachmentPolicies()) != 1 {
 		t.Fatalf("file holds %v, daemon holds %v; want the one approval that won", loaded, d.AttachmentPolicies())
+	}
+}
+
+// The Linux service account cannot write the root-owned file, so it records
+// through the helper; every verdict the helper can give becomes an answer the
+// administrator can act on, and only a recorded approval is applied.
+func TestApproveAttachmentThroughTheHelper(t *testing.T) {
+	direct := fabric.PhysicalAttachmentPolicy{Interface: "en10", Mode: fabric.ModeDirect}
+	tests := []struct {
+		name     string
+		reply    approvehelper.Reply
+		err      error
+		wantCode apierr.Code
+		wantHint string
+	}{
+		{name: "added", reply: approvehelper.Reply{Outcome: approvehelper.Added}},
+		{name: "already in the file", reply: approvehelper.Reply{Outcome: approvehelper.Present}},
+		{
+			name: "no helper listening", err: fmt.Errorf("%w: missing", approvehelper.ErrUnavailable),
+			wantCode: apierr.Unavailable, wantHint: "systemctl enable --now niac-attachment-approve.socket",
+		},
+		{
+			name: "interface gone by the time the helper looked", wantCode: apierr.InterfaceNotFound,
+			reply: approvehelper.Reply{Outcome: approvehelper.NotFound, Message: "gone"}, wantHint: "en10",
+		},
+		{
+			name: "contradicts the file", wantCode: apierr.Conflict, wantHint: "niac attachment-policy",
+			reply: approvehelper.Reply{Outcome: approvehelper.Conflict, Message: "duplicate"},
+		},
+		{
+			name: "file not root-owned", wantCode: apierr.PermissionDenied, wantHint: "regular file owned by",
+			reply: approvehelper.Reply{Outcome: approvehelper.Untrusted, Message: "mode 0666"},
+		},
+		{
+			name: "helper refuses this account", wantCode: apierr.PermissionDenied,
+			reply:    approvehelper.Reply{Outcome: approvehelper.Refused, Message: "uid 1000"},
+			wantHint: "niac attachment-policy add en10=direct",
+		},
+		{
+			name: "malformed", wantCode: apierr.InvalidInput, wantHint: "ascending order",
+			reply: approvehelper.Reply{Outcome: approvehelper.Invalid, Message: "bad"},
+		},
+		{
+			name: "helper failed", wantCode: apierr.Unavailable, wantHint: "journalctl -u",
+			reply: approvehelper.Reply{Outcome: approvehelper.Failed, Message: "disk"},
+		},
+		{
+			name: "helper closed without a reply", err: errors.New("unreadable reply"),
+			wantCode: apierr.Unavailable, wantHint: "sudo niac attachment-policy add en10=direct",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			d, path := approvingDaemon(t)
+			d.cfg.AttachmentPolicyTrust = attachpolicy.TrustUID(uint32(os.Geteuid()) + 1)
+			var asked []string
+			d.cfg.AttachmentRecorder = func(policy attachpolicy.Policy) (approvehelper.Reply, error) {
+				asked = append(asked, attachpolicy.Format(policy))
+				return tt.reply, tt.err
+			}
+			err := d.ApproveAttachment(wire(direct))
+			if !slices.Equal(asked, []string{"en10=direct"}) {
+				t.Fatalf("helper asked %v, want [en10=direct]", asked)
+			}
+			if _, statErr := os.Stat(path); !os.IsNotExist(statErr) {
+				t.Errorf("the daemon wrote %s itself", path)
+			}
+			assertHelperAnswer(t, d, err, tt.wantCode, tt.wantHint)
+		})
+	}
+}
+
+// assertHelperAnswer checks the daemon's answer to one helper verdict: a
+// typed refusal whose hint names wantHint, or success when wantCode is "",
+// and that only a success applied the approval.
+func assertHelperAnswer(t *testing.T, d *Daemon, err error, wantCode apierr.Code, wantHint string) {
+	t.Helper()
+	applied := len(d.AttachmentPolicies()) == 1
+	if wantCode == "" {
+		if err != nil || !applied {
+			t.Fatalf("ApproveAttachment() = %v, applied = %v; want a recorded, applied approval", err, applied)
+		}
+		return
+	}
+	if applied {
+		t.Errorf("an unrecorded approval was applied: %v", d.AttachmentPolicies())
+	}
+	refusal, ok := apierr.As(err)
+	if !ok || refusal.Code != wantCode || !strings.Contains(refusal.Hint, wantHint) {
+		t.Fatalf("ApproveAttachment() = %v, want %s with a hint naming %q", err, wantCode, wantHint)
 	}
 }
