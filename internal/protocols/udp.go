@@ -90,6 +90,8 @@ type UDPHandler struct {
 	// wsdMessages numbers the ProbeMatches sent, as WS-Discovery's
 	// AppSequence header requires.
 	wsdMessages atomic.Uint64
+	// replies holds reflector replies waiting out their configured delay.
+	replies *replyQueue
 }
 
 // NewUDPHandler creates a new UDP handler.
@@ -102,6 +104,7 @@ func NewUDPHandler(stack *Stack) *UDPHandler {
 		cancelProxy: cancel,
 		proxySlots:  make(chan struct{}, udpProxyConcurrencyLimit),
 		proxyConns:  make(map[net.Conn]struct{}),
+		replies:     newReplyQueue(),
 		dial: func(ctx context.Context, address string) (net.Conn, error) {
 			return dialer.DialContext(ctx, "udp", address)
 		},
@@ -550,7 +553,7 @@ func (h *UDPHandler) tryReflect(pkt *Packet, ipLayer *layers.IPv4, udp *layers.U
 	}
 
 	// Own the payload bytes: the capture buffer is reused, and reflection may
-	// be deferred onto a timer goroutine.
+	// be deferred onto the reply queue's goroutine.
 	payload := append([]byte(nil), udp.Payload...)
 	srcPort := uint16(udp.SrcPort)
 	dstPort := uint16(udp.DstPort)
@@ -571,7 +574,7 @@ func (h *UDPHandler) tryReflect(pkt *Packet, ipLayer *layers.IPv4, udp *layers.U
 	}
 
 	if delay := reflectorDelay(device.ReflectorConfig); delay > 0 {
-		time.AfterFunc(delay, send)
+		h.deferReflect(delay, send)
 	} else {
 		send()
 	}
