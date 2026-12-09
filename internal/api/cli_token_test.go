@@ -64,7 +64,7 @@ func getStatus(t *testing.T, client *http.Client, url, bearer string) int {
 // There is no tokenless mode any more: a loopback daemon with no API token
 // refuses every unauthenticated API request. Before setup it has no
 // administrator to speak for, so it publishes no local CLI credential
-// (cli_credential_test.go covers the credential once setup has run).
+// (cli_publish_test.go covers the credential once setup has run).
 func TestLoopbackDaemonHasNoUnauthenticatedAccess(t *testing.T) {
 	s, dataDir, client := startLoopbackDaemon(t, "127.0.0.1:0")
 	base := "https://" + s.BoundAddr()
