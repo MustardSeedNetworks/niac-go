@@ -5,6 +5,14 @@ All notable changes to NIAC will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.141.1](https://github.com/MustardSeedNetworks/niac-go/compare/v0.141.0...v0.141.1) (2026-12-09)
+
+
+### Tests
+
+* **capture:** freeze the playback clock in timing-delay tests ([#3367](https://github.com/MustardSeedNetworks/niac-go/issues/3367)) ([7f2e158](https://github.com/MustardSeedNetworks/niac-go/commit/7f2e1588cb74c1cdc29c43b59a3cc33e9966337e)), closes [#2714](https://github.com/MustardSeedNetworks/niac-go/issues/2714)
+* **ui:** warm the ErrorInjectionPanel render before the first timed assertion ([#3397](https://github.com/MustardSeedNetworks/niac-go/issues/3397)) ([a9ec46a](https://github.com/MustardSeedNetworks/niac-go/commit/a9ec46ad7a01b4500b75a20ad94bb4940f263bc2))
+
 ## [0.141.0](https://github.com/MustardSeedNetworks/niac-go/compare/v0.140.1...v0.141.0) (2026-12-09)
 
 
