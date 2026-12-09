@@ -5,6 +5,19 @@ All notable changes to NIAC will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.142.0](https://github.com/MustardSeedNetworks/niac-go/compare/v0.141.1...v0.142.0) (2026-12-09)
+
+
+### Features
+
+* **reflector:** reflect Stem test-master signatures ([#3394](https://github.com/MustardSeedNetworks/niac-go/issues/3394)) ([cc22660](https://github.com/MustardSeedNetworks/niac-go/commit/cc226606921f272374dc2270986f4d4b7f33fa35))
+* **ui:** trust NIAC's certificate from the browser with a download ([#3399](https://github.com/MustardSeedNetworks/niac-go/issues/3399)) ([9358ba6](https://github.com/MustardSeedNetworks/niac-go/commit/9358ba6477f66549870684a1acadfdc0adcfa950)), closes [#3376](https://github.com/MustardSeedNetworks/niac-go/issues/3376)
+
+
+### Bug Fixes
+
+* **ui:** setup and recovery pages show the exact host command to run ([#3396](https://github.com/MustardSeedNetworks/niac-go/issues/3396)) ([7565509](https://github.com/MustardSeedNetworks/niac-go/commit/75655095d88d171070294c33035ba3b2b8b1cddd)), closes [#3379](https://github.com/MustardSeedNetworks/niac-go/issues/3379)
+
 ## [0.141.1](https://github.com/MustardSeedNetworks/niac-go/compare/v0.141.0...v0.141.1) (2026-12-09)
 
 
