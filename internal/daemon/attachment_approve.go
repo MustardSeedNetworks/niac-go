@@ -55,8 +55,8 @@ func (d *Daemon) ApproveAttachment(request api.AttachmentPolicy) error {
 	if err = attachpolicy.Validate(merged); err != nil {
 		return apierr.Wrap(err, apierr.Conflict,
 			fmt.Sprintf("Interface %s is already approved in a way %s contradicts.", policy.Interface, entry),
-			"Pick the mode the interface is already approved for, or remove that approval with "+
-				"`niac attachment-policy remove` from a root shell and restart the daemon.").WithField("mode")
+			"Pick the mode the interface is already approved for, or replace that approval with "+
+				"`"+replaceCommand(entry)+"`; the daemon applies it without a restart.").WithField("mode")
 	}
 	if len(merged) == len(d.cfg.AttachmentPolicies) {
 		return nil
@@ -118,8 +118,8 @@ func helperRefusal(
 	case approvehelper.Conflict:
 		return apierr.Wrap(cause, apierr.Conflict,
 			fmt.Sprintf("%s contradicts an approval already in %s.", entry, path),
-			"Pick the mode the interface is already approved for, or change that approval with "+
-				"`sudo niac attachment-policy` and restart the daemon.").WithField("mode")
+			"Pick the mode the interface is already approved for, or replace that approval with "+
+				"`"+replaceCommand(entry)+"`; the daemon applies it without a restart.").WithField("mode")
 	case approvehelper.Untrusted:
 		return untrustedPolicyFile(path, cause)
 	case approvehelper.Refused:
@@ -166,10 +166,18 @@ func privilegedOwner() string {
 	return "root"
 }
 
+// replaceCommand is the CLI line that swaps an interface's approvals for entry.
+func replaceCommand(entry string) string {
+	if runtime.GOOS == "windows" {
+		return "niac attachment-policy add --replace " + entry
+	}
+	return "sudo niac attachment-policy add --replace " + entry
+}
+
 // approveHint names the CLI line that records entry from a privileged shell.
 func approveHint(entry string) string {
 	if runtime.GOOS == "windows" {
-		return "Run `niac attachment-policy add " + entry + "` from an elevated PowerShell, then restart the daemon."
+		return "Run `niac attachment-policy add " + entry + "` from an elevated PowerShell; the daemon applies it without a restart."
 	}
-	return "Run `sudo niac attachment-policy add " + entry + "`, then restart the daemon."
+	return "Run `sudo niac attachment-policy add " + entry + "`; the daemon applies it without a restart."
 }

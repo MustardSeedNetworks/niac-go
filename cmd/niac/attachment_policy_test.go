@@ -126,16 +126,17 @@ func TestAttachmentPolicyAdd(t *testing.T) {
 	if got, want := readPolicyFile(t, path), "# lab NICs\neth0=access:200\neth1=trunk:200,201\n"; got != want {
 		t.Errorf("file = %q, want %q", got, want)
 	}
-	if !strings.Contains(out, "Added eth1=trunk:200,201") || !strings.Contains(out, "Restart it to apply") {
-		t.Errorf("output lacks the result and the restart step:\n%s", out)
+	if !strings.Contains(out, "Added eth1=trunk:200,201") ||
+		!strings.Contains(out, "applies it within a few seconds; no restart") {
+		t.Errorf("output lacks the result and that the daemon applies it live:\n%s", out)
 	}
 
 	out, err = runPolicyCmd(t, path, true, "add", "eth1=trunk:200,201")
 	if err != nil {
 		t.Fatalf("repeat add error = %v", err)
 	}
-	if !strings.Contains(out, "already in") || strings.Contains(out, "Restart") {
-		t.Errorf("a repeated add should report and ask for no restart:\n%s", out)
+	if !strings.Contains(out, "already in") || strings.Contains(out, "applies it") {
+		t.Errorf("a repeated add should report and announce no change:\n%s", out)
 	}
 	if strings.Count(readPolicyFile(t, path), "eth1=trunk:200,201") != 1 {
 		t.Errorf("a repeated add duplicated the line:\n%s", readPolicyFile(t, path))
@@ -167,8 +168,10 @@ func TestAttachmentPolicyAddRefusals(t *testing.T) {
 		},
 		{name: "bad value", args: []string{"add", "eth1"}, root: true, match: "invalid attachment policy"},
 		{
-			name: "contradicts the file", initial: "eth0=direct\n",
-			args: []string{"add", "eth0=access:200"}, root: true, match: "cannot combine direct",
+			name: "contradicts the file and names the replace command", initial: "eth0=direct\n",
+			args: []string{"add", "eth0=access:200"}, root: true,
+			match: "already approves eth0 as eth0=direct, and eth0=access:200 cannot sit beside it; " +
+				"to replace it, sudo niac attachment-policy add --replace eth0=access:200",
 		},
 	}
 	for _, tt := range tests {
@@ -203,8 +206,9 @@ func TestAttachmentPolicyRemove(t *testing.T) {
 	if got, want := readPolicyFile(t, path), "# keep me\neth1=access:200\n"; got != want {
 		t.Errorf("file = %q, want %q", got, want)
 	}
-	if !strings.Contains(out, "Removed eth0=direct") || !strings.Contains(out, "Restart it to apply") {
-		t.Errorf("output lacks the result and the restart step:\n%s", out)
+	if !strings.Contains(out, "Removed eth0=direct") ||
+		!strings.Contains(out, "applies it within a few seconds; no restart") {
+		t.Errorf("output lacks the result and that the daemon applies it live:\n%s", out)
 	}
 
 	if _, err = runPolicyCmd(t, path, true, "remove", "eth0=direct"); err == nil ||
@@ -234,5 +238,54 @@ func TestAttachmentPolicyList(t *testing.T) {
 
 	if _, err = runPolicyCmd(t, policyFile(t, "eth0=direct\n", 0o666), false, "list"); err == nil {
 		t.Error("list read a file anyone could write")
+	}
+}
+
+// Owner report 2026-12-09: `add en10=trunk:200` beside en10=direct only said
+// the two could not combine. --replace swaps every policy for the interface.
+func TestAttachmentPolicyAddReplace(t *testing.T) {
+	path := policyFile(t, "# lab\nen10=direct\neth0=access:200\n", 0o644)
+	out, err := runPolicyCmd(t, path, true, "add", "--replace", "en10=trunk:200")
+	if err != nil {
+		t.Fatalf("add --replace error = %v", err)
+	}
+	if got := readPolicyFile(t, path); got != "# lab\neth0=access:200\nen10=trunk:200\n" {
+		t.Errorf("file = %q", got)
+	}
+	if !strings.Contains(out, "Replaced en10=direct with en10=trunk:200") {
+		t.Errorf("output = %q", out)
+	}
+}
+
+// Owner report 2026-12-09: `remove en10` was refused as an invalid policy.
+// A bare interface name removes every policy for it.
+func TestAttachmentPolicyRemoveByInterface(t *testing.T) {
+	tests := []struct {
+		name, initial, arg, wantFile, wantErr string
+	}{
+		{
+			name: "every policy for the interface", initial: "eth0=trunk:200,201\neth0=access:210\nen10=direct\n",
+			arg: "eth0", wantFile: "en10=direct\n",
+		},
+		{name: "an interface the file does not name", initial: "en10=direct\n", arg: "en11", wantErr: "is not in"},
+		{name: "not a name", initial: "en10=direct\n", arg: "en 10", wantErr: "invalid interface"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			path := policyFile(t, tt.initial, 0o644)
+			_, err := runPolicyCmd(t, path, true, "remove", tt.arg)
+			if tt.wantErr != "" {
+				if err == nil || !strings.Contains(err.Error(), tt.wantErr) {
+					t.Fatalf("remove error = %v, want containing %q", err, tt.wantErr)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("remove error = %v", err)
+			}
+			if got := readPolicyFile(t, path); got != tt.wantFile {
+				t.Errorf("file = %q, want %q", got, tt.wantFile)
+			}
+		})
 	}
 }

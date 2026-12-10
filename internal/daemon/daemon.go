@@ -112,6 +112,9 @@ type Config struct {
 	// root helper behind niac-attachment-approve.socket (ADR 0011). Nil
 	// where the daemon writes the file itself or has no helper.
 	AttachmentRecorder func(attachpolicy.Policy) (approvehelper.Reply, error)
+	// AttachmentPolicyFlags are the --attachment-policy flags alone, which a
+	// reload of the file merges with what the file then holds.
+	AttachmentPolicyFlags []fabric.PhysicalAttachmentPolicy
 	// DebugLevel is the verbosity every simulation starts at, 0 (quiet) to 3
 	// (trace). A long-lived daemon can change it afterwards through
 	// PUT /api/v1/debug/level; a `--once` run has no listener, so the flag is
@@ -133,6 +136,8 @@ type Daemon struct {
 	// approval extends at run time. It also serialises approvals, so two
 	// cannot interleave their file edits.
 	policyMu sync.RWMutex
+	// policyWatch reloads the policy file when it changes; nil without one.
+	policyWatch *supervise.Group
 	// listInterfaces lists the host's capture interfaces; an approval
 	// names one of them or nothing.
 	listInterfaces func() ([]string, error)
@@ -294,6 +299,7 @@ func (d *Daemon) Start() error {
 	}
 
 	d.recoverActiveSimulation()
+	d.startAttachmentPolicyWatch()
 
 	return nil
 }
@@ -384,6 +390,8 @@ func (d *Daemon) Shutdown(ctx context.Context) error {
 	if captureErr := d.StopCapture(); captureErr != nil {
 		logging.Errorf("Error stopping standalone capture: %v", captureErr)
 	}
+
+	d.stopAttachmentPolicyWatch(ctx)
 
 	// Shutdown API server
 	if d.apiServer != nil {

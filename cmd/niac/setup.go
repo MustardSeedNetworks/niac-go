@@ -12,7 +12,6 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/api/account"
-	"github.com/MustardSeedNetworks/niac-go/internal/daemon"
 )
 
 type setupOptions struct {
@@ -50,12 +49,12 @@ with the recovery file described in docs/DEPLOYMENT.md.`,
 		Args: cobra.NoArgs,
 		Example: `  # Packaged Linux service (runs as niac; data in /var/lib/niac/.niac)
   sudo systemctl stop niac
-  sudo -u niac niac setup --data-dir /var/lib/niac/.niac --generate-password
+  sudo -u niac niac setup --generate-password
   sudo systemctl start niac
 
   # macOS package (data in /usr/local/niac/.niac, runs as root)
   sudo launchctl unload /Library/LaunchDaemons/com.niac.plist
-  sudo /usr/local/niac/niac setup --data-dir /usr/local/niac/.niac --generate-password
+  sudo /usr/local/niac/niac setup --generate-password
   sudo launchctl load -w /Library/LaunchDaemons/com.niac.plist
 
   # From a secret store, with a chosen username
@@ -66,7 +65,7 @@ with the recovery file described in docs/DEPLOYMENT.md.`,
 	}
 	cmd.Flags().StringVar(&opts.username, "username", opts.username, "Administrator username")
 	cmd.Flags().StringVar(&opts.dataDir, "data-dir", "",
-		"NIAC data directory (default: the one `niac daemon` uses when run by this user)")
+		"NIAC data directory (default: the installed service's, else the one `niac daemon` uses for this user)")
 	cmd.Flags().BoolVar(&opts.generate, "generate-password", false, "Generate a strong password and print it once")
 	cmd.Flags().BoolVar(&opts.passwordStdin, "password-stdin", false,
 		"Read the password from the first line of standard input")
@@ -78,7 +77,7 @@ with the recovery file described in docs/DEPLOYMENT.md.`,
 func runSetup(cmd *cobra.Command, opts setupOptions) error {
 	dataDir := opts.dataDir
 	if dataDir == "" {
-		dataDir = daemon.DefaultDataDir()
+		dataDir = adminDataDir()
 	}
 	if err := os.MkdirAll(dataDir, 0o700); err != nil {
 		return fmt.Errorf("create the data directory: %w", err)
