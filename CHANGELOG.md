@@ -5,6 +5,20 @@ All notable changes to NIAC will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.145.0](https://github.com/MustardSeedNetworks/niac-go/compare/v0.144.2...v0.145.0) (2026-12-10)
+
+
+### Features
+
+* **ui:** one Start panel, a tidy port list, and a sidebar that fits a laptop ([#3388](https://github.com/MustardSeedNetworks/niac-go/issues/3388)) ([7cff8af](https://github.com/MustardSeedNetworks/niac-go/commit/7cff8af6b1e5d771b881a38e8aa4c9fa806ac26e))
+
+
+### Bug Fixes
+
+* **ftp:** enforce accounts and serve passive and active data connections ([#3432](https://github.com/MustardSeedNetworks/niac-go/issues/3432)) ([057e9be](https://github.com/MustardSeedNetworks/niac-go/commit/057e9be5878f5240b99789e8057715d3d50d5e82))
+* **ui:** reload a tab whose page chunks an upgrade removed ([#3400](https://github.com/MustardSeedNetworks/niac-go/issues/3400)) ([e32f869](https://github.com/MustardSeedNetworks/niac-go/commit/e32f869fd0518caef448522cef794a7247a283eb)), closes [#3398](https://github.com/MustardSeedNetworks/niac-go/issues/3398)
+* **upgrade:** migrate saved scenarios to the current schema at daemon start ([#3426](https://github.com/MustardSeedNetworks/niac-go/issues/3426)) ([0aa01fb](https://github.com/MustardSeedNetworks/niac-go/commit/0aa01fbad3f68084553b0329b374737c15667ccf)), closes [#3422](https://github.com/MustardSeedNetworks/niac-go/issues/3422)
+
 ## [0.144.2](https://github.com/MustardSeedNetworks/niac-go/compare/v0.144.1...v0.144.2) (2026-12-10)
 
 
