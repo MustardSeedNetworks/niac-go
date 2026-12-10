@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/MustardSeedNetworks/niac-go/internal/api/ratelimit"
 	"github.com/MustardSeedNetworks/niac-go/internal/fabric"
 )
 
@@ -62,6 +63,56 @@ func TestSlowScenarioRequestsOutlastTheWriteTimeout(t *testing.T) {
 			}
 			if resp.StatusCode >= http.StatusInternalServerError {
 				t.Errorf("POST %s = %d", path, resp.StatusCode)
+			}
+		})
+	}
+}
+
+// The same, through the registered routes (auth, CSRF, limiter and the
+// registrar's own response wrapper) on TLS with HTTP/2, which is what the
+// browser talks to: a wrapper that hid the connection would make the deadline
+// silently unsettable.
+func TestSlowScenarioRequestsOutlastTheWriteTimeoutThroughTheRoutes(t *testing.T) {
+	const writeTimeout = 50 * time.Millisecond
+	server, _, token := newTestServerWithAuth(t)
+	server.daemon = &slowPreflightDaemon{delay: 4 * writeTimeout}
+	server.writeLimiter = ratelimit.New(WriteRateLimit, WriteBurst)
+
+	ts := httptest.NewUnstartedServer(server.apiHandler())
+	ts.EnableHTTP2 = true
+	ts.Config.WriteTimeout = writeTimeout
+	ts.StartTLS()
+	defer ts.Close()
+
+	for _, path := range []string{
+		"/api/v1/simulation/preflight",
+		"/api/v1/simulation/attachments",
+		"/api/v1/simulation",
+	} {
+		t.Run(path, func(t *testing.T) {
+			req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, ts.URL+path,
+				strings.NewReader(`{"interface":"eth0","configData":"devices: []\n"}`))
+			if err != nil {
+				t.Fatal(err)
+			}
+			req.Header.Set("Content-Type", "application/json")
+			req.Header.Set("Authorization", "Bearer "+token)
+			req.Header.Set("X-Csrf-Token", testCSRFToken(t, server, token))
+			resp, err := ts.Client().Do(req)
+			if err != nil {
+				t.Fatalf("POST %s: %v (the response was cut off at the write timeout)", path, err)
+			}
+			defer resp.Body.Close()
+			body, readErr := io.ReadAll(resp.Body)
+			if readErr != nil {
+				t.Fatalf("read %s: %v", path, readErr)
+			}
+			if resp.ProtoMajor != 2 {
+				t.Errorf("POST %s spoke HTTP/%d, want 2", path, resp.ProtoMajor)
+			}
+			if resp.StatusCode >= http.StatusInternalServerError || resp.StatusCode == http.StatusForbidden ||
+				resp.StatusCode == http.StatusUnauthorized {
+				t.Errorf("POST %s = %d: %s", path, resp.StatusCode, body)
 			}
 		})
 	}
