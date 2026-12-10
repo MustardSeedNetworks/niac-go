@@ -5,6 +5,7 @@ package wiretest_test
 import (
 	"bytes"
 	"net"
+	"slices"
 	"testing"
 	"time"
 
@@ -31,21 +32,7 @@ const (
 // ports swapped and ToS untouched, so a Stem tester can be pointed at a pack's
 // reflector.
 func TestReflectorBouncesEveryProbeSignatureOnTheWire(t *testing.T) {
-	requireWire(t)
-	handle, err := pcap.OpenLive(testIface, 65536, true, 20*time.Millisecond)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(handle.Close)
-	if err = handle.SetBPFFilter("udp and ether src " + reflectorMAC().String()); err != nil {
-		t.Fatal(err)
-	}
-	startActionWireStack(t, &config.Config{Devices: []config.Device{{
-		Name: "reflector", MACAddress: reflectorMAC(),
-		IPAddresses:     []net.IP{net.ParseIP(reflectorWireAddr)},
-		ReflectorConfig: &config.ReflectorConfig{},
-	}}}, nil)
-	packets := gopacket.NewPacketSource(handle, handle.LinkType()).Packets()
+	handle, packets := startReflectorWire(t, &config.ReflectorConfig{})
 	client := clientMAC(t)
 
 	stemSignatures := []string{"RFC254", "Y.1564 ", "Y.1731 ", "MEF48 ", "802Qbv", "CUSTOM "}
@@ -61,6 +48,67 @@ func TestReflectorBouncesEveryProbeSignatureOnTheWire(t *testing.T) {
 			payload := reflectorWirePayload(5, sig)
 			reply := reflectorRoundTrip(t, handle, packets, client, payload)
 			assertReflectedFrame(t, reply, client, payload, reflectorWireTOS^0x01, false)
+		})
+	}
+}
+
+// startReflectorWire serves one reflector device on the simulated end and
+// returns a capture of what it sends from the test end.
+func startReflectorWire(t *testing.T, cfg *config.ReflectorConfig) (*pcap.Handle, chan gopacket.Packet) {
+	t.Helper()
+	requireWire(t)
+	handle, err := pcap.OpenLive(testIface, 65536, true, 20*time.Millisecond)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(handle.Close)
+	if err = handle.SetBPFFilter("udp and ether src " + reflectorMAC().String()); err != nil {
+		t.Fatal(err)
+	}
+	startActionWireStack(t, &config.Config{Devices: []config.Device{{
+		Name: "reflector", MACAddress: reflectorMAC(),
+		IPAddresses:     []net.IP{net.ParseIP(reflectorWireAddr)},
+		ReflectorConfig: cfg,
+	}}}, nil)
+
+	return handle, gopacket.NewPacketSource(handle, handle.LinkType()).Packets()
+}
+
+// The authored delay is a floor: a reply must never leave before it, however
+// loaded the host. How far past the floor it lands is reported, not asserted,
+// because a wall-clock band on a shared runner is a flake; the scheduling
+// decision itself is gated by the replyQueue unit tests. The probe time is
+// taken before the frame is written, so a reply cannot look later than it was.
+func TestReflectorDelayIsNeverEarlyOnTheWire(t *testing.T) {
+	const (
+		probes    = 50
+		clockSkew = 100 * time.Microsecond
+	)
+	for _, tc := range []struct {
+		name string
+		cfg  config.ReflectorConfig
+		min  time.Duration
+	}{
+		{"fixed", config.ReflectorConfig{LatencyMs: 10}, 10 * time.Millisecond},
+		{"jittered", config.ReflectorConfig{LatencyMs: 10, JitterMs: 2}, 8 * time.Millisecond},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			handle, packets := startReflectorWire(t, &tc.cfg)
+			client := clientMAC(t)
+			late := make([]time.Duration, 0, probes)
+			for range probes {
+				payload := reflectorWirePayload(5, "PROBEOT\x00")
+				sent := time.Now()
+				reply := reflectorRoundTrip(t, handle, packets, client, payload)
+				elapsed := reply.Metadata().Timestamp.Sub(sent)
+				if elapsed < tc.min-clockSkew {
+					t.Fatalf("reply left %s after the probe, before the authored minimum %s", elapsed, tc.min)
+				}
+				late = append(late, elapsed-tc.min)
+			}
+			slices.Sort(late)
+			t.Logf("%d probes, delay %s: reply past the floor p50 %s p99 %s max %s",
+				probes, tc.min, late[probes/2], late[probes*99/100], late[probes-1])
 		})
 	}
 }
