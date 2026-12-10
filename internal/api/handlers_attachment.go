@@ -25,6 +25,22 @@ type AttachmentPolicy struct {
 	AllowedVLANs []uint16 `json:"allowedVlans,omitempty"`
 }
 
+// AttachmentApproval is an administrator's request to approve one binding.
+// Replace lets the approval replace what it contradicts in the policy file
+// (attachpolicy.Transition): without it a contradiction is a conflict.
+type AttachmentApproval struct {
+	AttachmentPolicy
+
+	Replace bool `json:"replace,omitempty"`
+}
+
+// AttachmentApprovalResponse is the approved set after an approval, and the
+// approvals it replaced.
+type AttachmentApprovalResponse struct {
+	Policies []AttachmentPolicy `json:"policies"`
+	Replaced []string           `json:"replaced"`
+}
+
 // AttachmentPoliciesResponse lists every binding the operator approved.
 type AttachmentPoliciesResponse struct {
 	Policies []AttachmentPolicy `json:"policies"`
@@ -58,11 +74,12 @@ func (s *Server) handleAttachmentPolicies(w http.ResponseWriter, r *http.Request
 }
 
 func (s *Server) approveAttachment(w http.ResponseWriter, r *http.Request) {
-	var req AttachmentPolicy
+	var req AttachmentApproval
 	if !decodeJSONStrict(w, r, &req, MaxRequestBodySize) {
 		return
 	}
-	if err := s.daemon.ApproveAttachment(req); err != nil {
+	replaced, err := s.daemon.ApproveAttachment(req)
+	if err != nil {
 		if _, ok := apierr.As(err); ok {
 			writeAPIError(w, r, daemonFailure(err))
 			return
@@ -76,8 +93,12 @@ func (s *Server) approveAttachment(w http.ResponseWriter, r *http.Request) {
 	}
 	s.logger.InfoContext(r.Context(), "Interface approved for simulated traffic",
 		"event", "attachment.approved", "user", user, "interface", req.Interface,
-		"mode", req.Mode, "accessVlan", req.AccessVLAN, "allowedVlans", req.AllowedVLANs)
-	resolver().WriteJSON(w, r, http.StatusOK, AttachmentPoliciesResponse{Policies: s.attachmentPolicies()})
+		"mode", req.Mode, "accessVlan", req.AccessVLAN, "allowedVlans", req.AllowedVLANs, "replaced", replaced)
+	if replaced == nil {
+		replaced = []string{}
+	}
+	resolver().WriteJSON(w, r, http.StatusOK,
+		AttachmentApprovalResponse{Policies: s.attachmentPolicies(), Replaced: replaced})
 }
 
 // attachmentPolicies is the daemon's approved bindings in wire form; none

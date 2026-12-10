@@ -201,7 +201,8 @@ func newPolicyAddCmd(editor policyEditor) *cobra.Command {
 (an elevated shell on Windows). Adding a policy the file already holds changes
 nothing. A policy that cannot sit beside the interface's existing ones (direct
 beside anything else) is refused with the command that replaces them;
---replace drops every existing policy for the interface first. The running
+--replace switches the interface instead: direct and the tagged modes replace
+each other, access moves to the new VLAN, and a trunk widens to carry it. The running
 daemon picks the change up within a few seconds; no restart.`,
 		Example: `  sudo niac attachment-policy add en16=direct
   sudo niac attachment-policy add eth0=access:200
@@ -220,11 +221,7 @@ daemon picks the change up within a few seconds; no restart.`,
 				}
 				existing := entriesFor(lines, policy.Interface)
 				if replace {
-					kept := slices.DeleteFunc(slices.Clone(lines), func(line string) bool {
-						return lineInterface(line) == policy.Interface
-					})
-					return append(kept, entry), fmt.Sprintf("Replaced %s with %s in %s.",
-						orNone(existing), entry, editor.path), nil
+					return replaceLines(lines, policy, editor.path)
 				}
 				if attachpolicy.Validate(append(parsedEntries(lines), policy)) != nil {
 					return nil, "", fmt.Errorf("%s already approves %s as %s, and %s cannot sit beside it; "+
@@ -236,7 +233,7 @@ daemon picks the change up within a few seconds; no restart.`,
 		},
 	}
 	cmd.Flags().BoolVar(&replace, "replace", false,
-		"Drop every existing policy for the interface before adding this one")
+		"Replace what this policy contradicts: direct and tagged modes swap, access moves, a trunk widens")
 	return cmd
 }
 
@@ -268,6 +265,22 @@ running until it stops.`,
 			})
 		},
 	}
+}
+
+// replaceLines applies [attachpolicy.Transition] to the file's lines.
+func replaceLines(lines []string, policy attachpolicy.Policy, path string) ([]string, string, error) {
+	approval := attachpolicy.Transition(parsedEntries(lines), policy)
+	kept := slices.DeleteFunc(slices.Clone(lines), func(line string) bool {
+		return slices.ContainsFunc(approval.Replaced, func(old attachpolicy.Policy) bool {
+			return attachpolicy.SameEntry(line, attachpolicy.Format(old))
+		})
+	})
+	result := attachpolicy.Format(approval.Result)
+	replaced := make([]string, len(approval.Replaced))
+	for i, old := range approval.Replaced {
+		replaced[i] = attachpolicy.Format(old)
+	}
+	return append(kept, result), fmt.Sprintf("Replaced %s with %s in %s.", orNone(replaced), result, path), nil
 }
 
 // removalMatch reads remove's argument: a policy matches its own line; a bare

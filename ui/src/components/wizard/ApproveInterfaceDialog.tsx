@@ -11,6 +11,11 @@ import { StepUpPasswordField } from '../../ui/StepUpPasswordField';
 interface ApproveInterfaceDialogProps {
   open: boolean;
   interfaceName: string;
+  /** The binding picked on the page, which the dialog starts on. */
+  initialMode: AttachmentMode;
+  initialVlan: number;
+  /** The interface's approvals now (en10=direct); empty for a first approval. */
+  currentApprovals: readonly string[];
   approving: boolean;
   /** Why the last approval was refused; shown inside the dialog. */
   error: ActionErrorValue | null;
@@ -35,15 +40,18 @@ function parseVlans(text: string): number[] | null {
 }
 
 /**
- * The administrator's one-time approval of an interface no attachment policy
- * names yet. Direct is the default; a scenario that needs a tagged or access
- * port picks the mode and its VLANs here. The daemon records the approval in
+ * The administrator's approval of a binding no attachment policy approves yet:
+ * a new interface, or another mode or VLAN on one already approved, which
+ * replaces what it contradicts. It starts on the binding picked on the page. The daemon records the approval in
  * its policy file, so it is asked once per interface, not once per start.
  * Approving changes the host, so the dialog asks for the password again.
  */
 export function ApproveInterfaceDialog({
   open,
   interfaceName,
+  initialMode,
+  initialVlan,
+  currentApprovals,
   approving,
   error,
   onApprove,
@@ -51,8 +59,8 @@ export function ApproveInterfaceDialog({
 }: ApproveInterfaceDialogProps) {
   const { t } = useTranslation('pages');
   const dialogLabels = useDialogLabels();
-  const [mode, setMode] = useState<AttachmentMode>('direct');
-  const [vlanText, setVlanText] = useState('200');
+  const [mode, setMode] = useState<AttachmentMode>(initialMode);
+  const [vlanText, setVlanText] = useState(String(initialVlan));
   const [password, setPassword] = useState('');
   const vlans = mode === 'direct' ? [] : parseVlans(vlanText);
   const vlanInvalid = vlans === null || (mode === 'access' && vlans.length !== 1);
@@ -110,6 +118,14 @@ export function ApproveInterfaceDialog({
     >
       <div className="stack">
         <p>{t('runtime.approveInterface.question', { interface: interfaceName })}</p>
+        {currentApprovals.length > 0 && (
+          <p className="text-status-warning-strong" data-testid="approve-interface-replaces">
+            {t('runtime.approveInterface.replaces', {
+              interface: interfaceName,
+              current: currentApprovals.join(', '),
+            })}
+          </p>
+        )}
         <label className="grid gap-compact text-xs text-text-muted">
           {t('runtime.approveInterface.modeLabel')}
           <select

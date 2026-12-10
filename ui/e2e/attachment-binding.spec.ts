@@ -189,8 +189,10 @@ test('starts a generated pack without typing any part of the binding', async ({ 
   await expect(attachment).toHaveValue('cyberscope');
   await expect(attachment.locator('option')).toHaveText(['cyberscope']);
 
-  // Only the operator's approved modes and VLANs.
-  await expect(page.getByTestId('wizard-attachment-mode').locator('option')).toHaveCount(2);
+  // Every mode is offered (D-NIAC-86), starting on the operator's first
+  // approved binding, so nothing needs typing.
+  await expect(page.getByTestId('wizard-attachment-mode').locator('option')).toHaveCount(3);
+  await expect(page.getByTestId('wizard-attachment-mode')).toHaveValue('access');
   await expect(page.getByTestId('wizard-access-vlan')).toHaveValue('200');
 
   await page.getByTestId('wizard-preflight-check').click();

@@ -331,7 +331,8 @@
       "accessVlanLabel": "VLAN de acceso",
       "trunkVlansLabel": "VLAN de trunk (separadas por comas)",
       "accessVlanInvalid": "Introduzca una VLAN entre 1 y 4094.",
-      "trunkVlansInvalid": "Introduzca VLAN entre 1 y 4094, separadas por comas."
+      "trunkVlansInvalid": "Introduzca VLAN entre 1 y 4094, separadas por comas.",
+      "replaces": "{{interface}} está aprobada ahora como {{current}}. Aprobar esto reemplaza lo que contradice; el daemon lo aplica al momento, sin reiniciar."
     },
     "now": {
       "title": "Qué está pasando ahora",
@@ -592,7 +593,6 @@
       "trunkMode": "Trunk compartido (etiquetado)",
       "sessionIdLabel": "ID del escenario",
       "vlanLabel": "VLAN física (1–4094)",
-      "approvedVlanLabel": "VLAN física (aprobada por el operador)",
       "noPolicyNotice": "Ninguna política de conexión aprueba {{interface}} todavía. Al iniciar se le pide, una sola vez, que permita a NIAC enviar tráfico simulado por ella; el daemon recuerda la aprobación.",
       "resolvingBinding": "Leyendo las opciones de conexión aprobadas…",
       "safe_one": "La topología y la conexión pasaron la comprobación para {{count}} red virtual. Verifique el aislamiento del host antes de conectar el probador.",

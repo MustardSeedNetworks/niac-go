@@ -83,7 +83,7 @@ func TestApproveAttachment(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			d, path := approvingDaemon(t, tt.existing...)
-			err := d.ApproveAttachment(wire(tt.policy))
+			_, err := d.ApproveAttachment(wire(tt.policy))
 			if tt.wantCode != "" {
 				assertRefused(t, err, tt.wantCode, path)
 				return
@@ -101,8 +101,8 @@ func TestApproveAttachment(t *testing.T) {
 	}
 }
 
-func wire(policy fabric.PhysicalAttachmentPolicy) api.AttachmentPolicy {
-	return api.AttachmentPolicy{
+func wire(policy fabric.PhysicalAttachmentPolicy) api.AttachmentApproval {
+	return api.AttachmentApproval{
 		Interface: policy.Interface, Mode: string(policy.Mode),
 		AccessVLAN: policy.AccessVLAN, AllowedVLANs: policy.AllowedVLANs,
 	}
@@ -147,7 +147,7 @@ func TestApprovedAttachmentIsWhatTheNextDaemonLoads(t *testing.T) {
 		Mode:         fabric.ModeTrunk,
 		AllowedVLANs: []uint16{200, 201},
 	}
-	if err := d.ApproveAttachment(wire(policy)); err != nil {
+	if _, err := d.ApproveAttachment(wire(policy)); err != nil {
 		t.Fatal(err)
 	}
 	loaded, err := attachpolicy.Load(path, attachpolicy.ProcessTrust())
@@ -159,7 +159,7 @@ func TestApprovedAttachmentIsWhatTheNextDaemonLoads(t *testing.T) {
 func TestApproveAttachmentRefusesAFileItWouldNotTrust(t *testing.T) {
 	d, _ := approvingDaemon(t)
 	d.cfg.AttachmentPolicyTrust = attachpolicy.TrustUID(uint32(os.Geteuid()) + 1)
-	err := d.ApproveAttachment(api.AttachmentPolicy{Interface: "en10", Mode: "direct"})
+	_, err := d.ApproveAttachment(wire(fabric.PhysicalAttachmentPolicy{Interface: "en10", Mode: fabric.ModeDirect}))
 	refusal, ok := apierr.As(err)
 	if !ok || refusal.Code != apierr.PermissionDenied ||
 		!strings.Contains(refusal.Hint, "niac attachment-policy add en10=direct") {
@@ -176,7 +176,7 @@ func TestConcurrentApprovalsAllLand(t *testing.T) {
 	for vlan := uint16(1); vlan <= 8; vlan++ {
 		wg.Go(func() {
 			policy := fabric.PhysicalAttachmentPolicy{Interface: "en10", Mode: fabric.ModeAccess, AccessVLAN: vlan}
-			_ = d.ApproveAttachment(wire(policy))
+			_, _ = d.ApproveAttachment(wire(policy))
 			_ = d.AttachmentPolicies()
 		})
 	}
@@ -248,7 +248,7 @@ func TestApproveAttachmentThroughTheHelper(t *testing.T) {
 				asked = append(asked, attachpolicy.Format(policy))
 				return tt.reply, tt.err
 			}
-			err := d.ApproveAttachment(wire(direct))
+			_, err := d.ApproveAttachment(wire(direct))
 			if !slices.Equal(asked, []string{"en10=direct"}) {
 				t.Fatalf("helper asked %v, want [en10=direct]", asked)
 			}

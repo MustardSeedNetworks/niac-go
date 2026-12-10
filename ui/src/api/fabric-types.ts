@@ -18,6 +18,14 @@ export interface AttachmentPolicy {
   allowedVlans?: number[];
 }
 
+/** An approval request; replace lets it replace what it contradicts. */
+export type AttachmentApproval = AttachmentPolicy & { replace?: boolean };
+
+export interface AttachmentApprovalResponse {
+  policies: AttachmentPolicy[] | null;
+  replaced: string[];
+}
+
 export interface AttachmentPoliciesResponse {
   policies: AttachmentPolicy[] | null;
 }

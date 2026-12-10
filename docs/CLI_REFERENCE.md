@@ -217,14 +217,15 @@ Add one policy to the policy file, creating the file if needed. Run as root
 (an elevated shell on Windows). Adding a policy the file already holds changes
 nothing. A policy that cannot sit beside the interface's existing ones (direct
 beside anything else) is refused with the command that replaces them;
---replace drops every existing policy for the interface first. The running
+--replace switches the interface instead: direct and the tagged modes replace
+each other, access moves to the new VLAN, and a trunk widens to carry it. The running
 daemon picks the change up within a few seconds; no restart.
 ```
 
 Flags:
 
 ```text
-      --replace[=true|false]   Drop every existing policy for the interface before adding this one
+      --replace[=true|false]   Replace what this policy contradicts: direct and tagged modes swap, access moves, a trunk widens
 ```
 
 Examples:

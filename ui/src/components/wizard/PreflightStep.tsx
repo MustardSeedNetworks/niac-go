@@ -22,7 +22,13 @@ import { ActionButton } from '../../ui/ActionButton';
 import { ActionFailure } from '../../ui/ActionFailure';
 import { H2, SmallText } from '../../ui/Typography';
 import { ApproveInterfaceDialog } from './ApproveInterfaceDialog';
-import { bindingOptions } from './attachment-options';
+import {
+  ALL_MODES,
+  approvesBinding,
+  bindingOptions,
+  interfaceApprovals,
+  onlyApprovalMissing,
+} from './attachment-options';
 import {
   ApprovalNotice,
   attachmentPickable,
@@ -73,7 +79,7 @@ export function PreflightStep({
   const { t } = useTranslation('pages');
   const { isAdmin } = useScope();
   const [attachment, setAttachment] = useState('');
-  const [mode, setMode] = useState<AttachmentMode>('access');
+  const [mode, setMode] = useState<AttachmentMode>('direct');
   const [accessVlan, setAccessVlan] = useState(ACCESS_VLAN_DEFAULT);
   const [sessionId, setSessionId] = useState(
     request.sessionId ?? `scenario-${ACCESS_VLAN_DEFAULT}`,
@@ -152,24 +158,25 @@ export function PreflightStep({
     [policies, interfaceName],
   );
   const approvedVlans = options.vlansByMode[mode];
-  const hasPolicy = options.modes.length > 0;
   // Until both answers are in, the binding fields would show defaults the
   // daemon may refuse -- the very guessing AP-0 removes. Wait instead.
   const resolving = policies === null || discovering;
 
-  // Snap the binding onto the operator's approvals as soon as they arrive, so
-  // the fields never sit on a combination the daemon would refuse.
+  // Start the binding on the operator's first approval for this interface,
+  // once, so the usual start needs no picking. After that every mode stays
+  // offered: one the interface is not approved for is approved at start.
+  const defaulted = useRef(false);
   useEffect(() => {
+    if (defaulted.current || policies === null) return;
+    defaulted.current = true;
     const [fallback] = options.modes;
     if (fallback === undefined) return;
-    setMode((current) => (options.modes.includes(current) ? current : fallback));
-  }, [options]);
-
-  useEffect(() => {
-    const [fallback] = approvedVlans;
-    if (fallback === undefined) return;
-    setAccessVlan((current) => (approvedVlans.includes(current) ? current : fallback));
-  }, [approvedVlans]);
+    setMode(fallback);
+    const [vlan] = options.vlansByMode[fallback];
+    if (vlan === undefined) return;
+    setAccessVlan(vlan);
+    if (fallback === 'trunk') setSessionId(`scenario-${vlan}`);
+  }, [policies, options]);
 
   // Each label is looked up by a literal key: the extraction gate reads t()
   // calls statically, and an interpolated key silently drops the string
@@ -218,33 +225,39 @@ export function PreflightStep({
 
   // Preflight one binding and remember it as startable when it is safe.
   // Resolves true only for the binding still current when the answer lands.
-  const runPreflight = async (target: SimulationPreflightRequest): Promise<boolean> => {
+  const runPreflight = async (
+    target: SimulationPreflightRequest,
+  ): Promise<SimulationPreflightReport | null> => {
     const sequence = requestSequence.current + 1;
     requestSequence.current = sequence;
     setChecking(true);
     checkFailure.clear();
     try {
       const result = await preflightSimulation(target);
-      if (requestSequence.current !== sequence) return false;
+      if (requestSequence.current !== sequence) return null;
       setReport(result);
       setApprovedPayload(result.safe ? target : null);
-      return result.safe;
+      return result;
     } catch (err) {
-      if (requestSequence.current !== sequence) return false;
+      if (requestSequence.current !== sequence) return null;
       setReport(null);
       setApprovedPayload(null);
       checkFailure.fail(err);
-      return false;
+      return null;
     } finally {
       if (requestSequence.current === sequence) setChecking(false);
     }
   };
 
-  const vlanIsApproved = approvedVlans.length > 0;
-
-  // An interface no policy names is approved once, by an administrator, as
-  // part of starting on it; the daemon records it, so the next start just runs.
-  const needsApproval = !hasPolicy && !resolving;
+  // A binding no policy approves is approved by an administrator as part of
+  // starting on it; the daemon records it, so the next start just runs. On an
+  // interface already approved another way, the approval replaces what the
+  // new binding contradicts, so it is offered only once preflight shows the
+  // approval is all that stands in the way.
+  const currentApprovals = interfaceApprovals(policies ?? [], interfaceName);
+  const needsApproval =
+    !resolving && !approvesBinding(policies ?? [], interfaceName, mode, accessVlan);
+  const [dialogKey, setDialogKey] = useState(0);
   const [approveOpen, setApproveOpen] = useState(false);
   const [approving, setApproving] = useState(false);
   const [approveError, setApproveError] = useState<ActionErrorValue | null>(null);
@@ -253,7 +266,10 @@ export function PreflightStep({
     setApproving(true);
     setApproveError(null);
     try {
-      const response = await approveAttachment(policy, password);
+      const response = await approveAttachment(
+        currentApprovals.length > 0 ? { ...policy, replace: true } : policy,
+        password,
+      );
       setPolicies(response.policies ?? []);
     } catch (err) {
       setApproveError(toActionError(err));
@@ -272,15 +288,20 @@ export function PreflightStep({
       ...(policy.mode === 'trunk' ? { sessionId: `scenario-${vlan}` } : {}),
       ...(vlan !== undefined ? { accessVlan: vlan } : {}),
     };
-    if (await runPreflight(approved)) onStart(approved);
+    if ((await runPreflight(approved))?.safe) onStart(approved);
+  };
+
+  const openApproval = () => {
+    setApproveError(null);
+    setDialogKey((key) => key + 1);
+    setApproveOpen(true);
   };
 
   // Start is the one action: it preflights the binding on screen and starts
   // when that passes. An interface no policy names asks an administrator first.
   const start = async () => {
-    if (needsApproval) {
-      setApproveError(null);
-      setApproveOpen(true);
+    if (needsApproval && currentApprovals.length === 0) {
+      openApproval();
       return;
     }
     if (approvedPayload) {
@@ -288,7 +309,9 @@ export function PreflightStep({
       return;
     }
     const target = payload;
-    if (await runPreflight(target)) onStart(target);
+    const result = await runPreflight(target);
+    if (result?.safe) onStart(target);
+    else if (result && needsApproval && isAdmin && onlyApprovalMissing(result)) openApproval();
   };
 
   const bindingInvalid =
@@ -373,13 +396,11 @@ export function PreflightStep({
             onChange={(event) => selectMode(event.target.value as AttachmentMode)}
             className={inputClass}
           >
-            {(hasPolicy ? options.modes : (['access', 'trunk', 'direct'] as AttachmentMode[])).map(
-              (available) => (
-                <option key={available} value={available}>
-                  {modeLabel(available)}
-                </option>
-              ),
-            )}
+            {ALL_MODES.map((available) => (
+              <option key={available} value={available}>
+                {modeLabel(available)}
+              </option>
+            ))}
           </select>
         </label>
       )}
@@ -399,41 +420,26 @@ export function PreflightStep({
       )}
       {!resolving && (mode === 'access' || mode === 'trunk') && (
         <label htmlFor="preflight-vlan" className="grid gap-compact text-xs text-text-muted">
-          {vlanIsApproved
-            ? t('newSimWizard.preflight.approvedVlanLabel')
-            : t('newSimWizard.preflight.vlanLabel')}
-          {vlanIsApproved ? (
-            <select
-              id="preflight-vlan"
-              data-testid="wizard-access-vlan"
-              value={accessVlan}
-              onChange={(event) => {
-                selectVlan(Number(event.target.value));
-                invalidate();
-              }}
-              className={inputClass}
-            >
-              {approvedVlans.map((vlan) => (
-                <option key={vlan} value={vlan}>
-                  {vlan}
-                </option>
-              ))}
-            </select>
-          ) : (
-            <input
-              type="number"
-              min={1}
-              max={4094}
-              id="preflight-vlan"
-              data-testid="wizard-access-vlan"
-              value={Number.isNaN(accessVlan) ? '' : accessVlan}
-              onChange={(event) => {
-                selectVlan(event.target.valueAsNumber);
-                invalidate();
-              }}
-              className={inputClass}
-            />
-          )}
+          {t('newSimWizard.preflight.vlanLabel')}
+          <input
+            type="number"
+            min={1}
+            max={4094}
+            id="preflight-vlan"
+            list="preflight-approved-vlans"
+            data-testid="wizard-access-vlan"
+            value={Number.isNaN(accessVlan) ? '' : accessVlan}
+            onChange={(event) => {
+              selectVlan(event.target.valueAsNumber);
+              invalidate();
+            }}
+            className={inputClass}
+          />
+          <datalist id="preflight-approved-vlans">
+            {approvedVlans.map((vlan) => (
+              <option key={vlan} value={vlan} />
+            ))}
+          </datalist>
         </label>
       )}
     </div>
@@ -443,7 +449,9 @@ export function PreflightStep({
     <div className="stack-lg">
       {quick ? (
         <div className="flex flex-wrap items-end gap-default">
-          <ConnectionOptions needsApproval={needsApproval}>{bindingFields}</ConnectionOptions>
+          <ConnectionOptions needsApproval={!resolving && currentApprovals.length === 0}>
+            {bindingFields}
+          </ConnectionOptions>
           <div className="stack-xs">{actions}</div>
         </div>
       ) : layout === 'bar' ? (
@@ -476,8 +484,12 @@ export function PreflightStep({
 
   const dialog = (
     <ApproveInterfaceDialog
+      key={dialogKey}
       open={approveOpen}
       interfaceName={interfaceName}
+      initialMode={mode}
+      initialVlan={Number.isNaN(accessVlan) ? ACCESS_VLAN_DEFAULT : accessVlan}
+      currentApprovals={currentApprovals}
       approving={approving}
       error={approveError}
       onApprove={(policy, password) => void approveAndStart(policy, password)}
