@@ -142,6 +142,8 @@ export interface SimulationPreflightReport {
     attachments: CompiledAttachment[] | null;
   };
   diagnostics: FabricDiagnostic[] | null;
+  /** Host interference that does not block the start, each with its fix. */
+  warnings?: FabricDiagnostic[];
 }
 
 export interface SimulationFabricStatus {

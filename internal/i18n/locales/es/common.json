@@ -291,6 +291,9 @@
     "timeout": "El daemon no respondió a tiempo.",
     "unreachableHint": "Compruebe que el daemon está en ejecución y accesible desde este navegador, y vuelva a intentarlo."
   },
+  "hostWarnings": {
+    "title": "El host de NIAC interferirá con esta simulación"
+  },
   "trustCertificate": {
     "downloadCrt": "Descargar certificado (.crt)",
     "downloadMacos": "Descargar para macOS",

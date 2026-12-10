@@ -42,6 +42,9 @@ func (d *Daemon) PreflightSimulation(req api.SimulationRequest) (_ fabric.Report
 		if err = protocols.ValidateConfiguredBehaviorTargets(cfg, &report.Topology); err != nil {
 			return fabric.NewReport(), fmt.Errorf("%w: %w", api.ErrSimulationConfigInvalid, err)
 		}
+		if warning := hostIPv6AutoconfRisk(&report.Topology); warning != nil {
+			report.Warnings = append(report.Warnings, *warning)
+		}
 	}
 	return report, nil
 }

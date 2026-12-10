@@ -4,13 +4,14 @@ import type { TFunction } from '../../i18n';
 import { Card } from '../../shared/Card';
 import { StatusPill } from '../../shared/StatusPill';
 import { Tooltip } from '../../shared/Tooltip';
+import { HostWarnings } from '../../ui/HostWarnings';
 import { SmallText } from '../../ui/Typography';
 import { WhatsHappeningNow } from './WhatsHappeningNow';
 
 export interface RunningSimulationCardProps {
   simStatus: Pick<
     SimulationStatus,
-    'interface' | 'configName' | 'uptimeSeconds' | 'startedAt' | 'fabric'
+    'interface' | 'configName' | 'uptimeSeconds' | 'startedAt' | 'fabric' | 'warnings'
   >;
   /** Success-only status text; failures are surfaced as toasts. */
   message: string | null;
@@ -31,6 +32,8 @@ export function RunningSimulationCard({ simStatus, message }: RunningSimulationC
     >
       <div className="stack-lg">
         {message && <SmallText className="text-status-success">{message}</SmallText>}
+
+        <HostWarnings warnings={simStatus.warnings} data-testid="running-host-warnings" />
 
         <WhatsHappeningNow session={simStatus} />
 

@@ -5,6 +5,7 @@ import type { SimulationPreflightReport } from '../../api/fabric-types';
 import { useActionPermission } from '../../contexts/ScopeContext';
 import { ActionButton } from '../../ui/ActionButton';
 import { ActionFailure } from '../../ui/ActionFailure';
+import { HostWarnings } from '../../ui/HostWarnings';
 import { SmallText } from '../../ui/Typography';
 
 /**
@@ -142,6 +143,7 @@ export function PreflightReportView({
           </SmallText>
         </div>
       )}
+      <HostWarnings warnings={report?.warnings} data-testid="preflight-host-warnings" />
       {report && !report.safe && (
         <div
           className="rounded-lg border-2 border-status-error bg-status-error/15 pad-default"

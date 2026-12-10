@@ -93,4 +93,34 @@ describe('RunningSimulationCard', () => {
     expect(screen.getByText(/servers.*10\.20\.0\.0\/24.*Virtual VLAN:.*20/)).toBeInTheDocument();
     expect(screen.getByText(/edge:.*10\.20\.0\.0\/24.*inside/)).toBeInTheDocument();
   });
+
+  // The daemon reports the host taking a simulated SLAAC address while the
+  // session still runs; the card is where an operator who just pressed Start
+  // looks (niac-go#3372).
+  it("shows the host's interference with the running session and its fix", () => {
+    renderWithToasts(
+      <MemoryRouter>
+        <RunningSimulationCard
+          simStatus={{
+            ...simStatus,
+            warnings: [
+              {
+                code: 'host_ipv6_autoconf',
+                field: 'interface',
+                message: "The host's own interface eth0 took the simulated address fd00:51:c8::9.",
+                hint: 'sudo sysctl -w net.ipv6.conf.eth0.accept_ra=0',
+              },
+            ],
+          }}
+          message={null}
+        />
+      </MemoryRouter>,
+    );
+
+    const warnings = screen.getByTestId('running-host-warnings');
+    expect(warnings).toHaveTextContent('took the simulated address fd00:51:c8::9');
+    expect(within(warnings).getByTestId('host-warning-hint')).toHaveTextContent(
+      'What to do: sudo sysctl -w net.ipv6.conf.eth0.accept_ra=0',
+    );
+  });
 });
