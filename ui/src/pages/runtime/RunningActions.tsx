@@ -60,6 +60,7 @@ export function RunningActions({ startedAt, stopping, onStop }: RunningActionsPr
           variant="ghost"
           icon={<FileCog className={iconSizes.md} />}
           onClick={() => navigate('/devices')}
+          data-testid="runtime-view-devices"
         >
           {t('runtime.running.viewDevices')}
         </Button>
