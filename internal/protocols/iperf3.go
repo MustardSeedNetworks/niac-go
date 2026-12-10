@@ -86,8 +86,8 @@ type iperf3Server struct {
 }
 
 type iperf3Conn struct {
+	tcpSender         // a reverse test's data stream sends from serverNext
 	clientNext uint32 // next in-order byte from the client
-	serverNext uint32 // sequence number of our next byte
 	pending    []byte // control bytes not yet consumed
 	test       *iperf3Test
 	data       bool
@@ -97,20 +97,7 @@ type iperf3Conn struct {
 	// spoofed source never sees.
 	established bool
 
-	mss    uint32 // the largest segment the client accepts
-	shift  uint8  // the client's window scale, when both offered one
-	window uint32 // the client's receive window in bytes
-
-	// A reverse test's data stream sends from serverNext.
-	first        uint32 // our first data byte
-	unacked      uint32 // the first byte the client has not acknowledged
-	sent         uint32 // one past the highest byte sent
-	duplicates   int    // duplicate ACKs in a row
-	retransmits  int    // segments sent again
-	lastProgress time.Time
-	recovering   bool   // resending what three duplicate ACKs reported lost
-	recover      uint32 // recovery ends once the client acknowledges this
-	resend       bool   // the segment at unacked is due again
+	shift uint8 // the client's window scale, when both offered one
 }
 
 type iperf3Test struct {
@@ -287,8 +274,8 @@ func (s *iperf3Server) open(key streamKey, tcp *layers.TCP, now time.Time) []ipe
 	}
 	isn := s.isn()
 	conn := &iperf3Conn{
-		clientNext: tcp.Seq + 1, serverNext: isn + 1, lastSeen: now,
-		mss: tcpDefaultMSS, window: uint32(tcp.Window),
+		tcpSender:  tcpSender{serverNext: isn + 1, mss: tcpDefaultMSS, window: uint32(tcp.Window)},
+		clientNext: tcp.Seq + 1, lastSeen: now,
 	}
 	options := []layers.TCPOption{{
 		OptionType: layers.TCPOptionKindMSS, OptionLength: tcpOptionMSSLen,
@@ -529,8 +516,7 @@ func (s *iperf3Server) join(
 		}
 		test.rate *= bytesPerMbps
 		for _, stream := range test.data {
-			stream.first, stream.unacked, stream.sent = stream.serverNext, stream.serverNext, stream.serverNext
-			stream.lastProgress = test.started
+			stream.start(test.started)
 		}
 	}
 

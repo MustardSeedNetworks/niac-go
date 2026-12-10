@@ -615,7 +615,7 @@ func TestIPerf3ReverseSender(t *testing.T) {
 			events: []event{
 				{at: 2 * time.Millisecond, want: iperf3Seqs(1001, 2)},
 				{at: 100 * time.Millisecond},
-				{at: 2*time.Millisecond + iperf3RetransmitTimeout + time.Millisecond, want: iperf3Seqs(1001, 2)},
+				{at: 2*time.Millisecond + tcpRetransmitTimeout + time.Millisecond, want: iperf3Seqs(1001, 2)},
 			},
 		},
 		{

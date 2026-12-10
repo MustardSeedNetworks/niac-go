@@ -9,23 +9,13 @@ import (
 	"github.com/MustardSeedNetworks/niac-go/internal/config"
 )
 
-// The reverse sender. It paces each test at the device's download rate and
-// keeps no more in flight than the client's window. Three duplicate ACKs
-// resend the segment the client lacks and, until everything sent before
-// them is acknowledged, the next one on each partial ACK (NewReno, RFC
-// 6582); a retransmission timeout sends again from the first byte the
-// client has not acknowledged.
+// The reverse sender. It paces each test at the device's download rate; the
+// window, loss recovery and retransmission timeout are tcpSender's.
 const (
 	// iperf3SendInterval is how often the sender runs.
 	iperf3SendInterval = time.Millisecond
 	// iperf3SendBurst bounds the bytes a late run may send at once.
 	iperf3SendBurst = 64 << 10
-	// iperf3RetransmitTimeout is RFC 6298's RTO for a sender with no round-
-	// trip estimate. The simulator's own receive path can hold an ACK back
-	// for well over Linux's 200 ms minimum, which would fire spuriously.
-	iperf3RetransmitTimeout = time.Second
-	// iperf3DuplicateACKs is the fast-retransmit threshold.
-	iperf3DuplicateACKs = 3
 	// iperf3SenderStall ends a reverse test whose client has sent nothing,
 	// not even an ACK, for this long: it is gone, or was never there.
 	iperf3SenderStall = 3 * time.Second
@@ -142,10 +132,7 @@ func (t *iperf3Test) send(now time.Time, filler []byte) []iperf3Segment {
 	t.budget = min(t.budget+t.rate*now.Sub(t.lastSend).Seconds(), iperf3SendBurst)
 	t.lastSend = now
 	for _, conn := range t.data {
-		if conn.sent != conn.unacked && now.Sub(conn.lastProgress) > iperf3RetransmitTimeout {
-			conn.serverNext, conn.lastProgress = conn.unacked, now
-			conn.recovering, conn.resend = false, false
-		}
+		conn.expire(now)
 	}
 	var out []iperf3Segment
 	for more := true; more; {
@@ -157,7 +144,7 @@ func (t *iperf3Test) send(now time.Time, filler []byte) []iperf3Segment {
 			case conn.resend:
 				conn.resend = false
 				out = append(out, conn.segmentAt(t.dataKeys[i], conn.unacked, filler))
-			case conn.serverNext-conn.unacked+conn.mss > conn.window:
+			case conn.windowFull():
 				continue
 			default:
 				out = append(out, conn.next(t.dataKeys[i], filler, now))
@@ -172,60 +159,33 @@ func (t *iperf3Test) send(now time.Time, filler []byte) []iperf3Segment {
 
 // next is the data segment at serverNext.
 func (c *iperf3Conn) next(key streamKey, filler []byte, now time.Time) iperf3Segment {
-	if c.serverNext == c.unacked && c.sent == c.unacked {
-		c.lastProgress = now // the first byte in flight starts the timer
-	}
-	segment := c.segmentAt(key, c.serverNext, filler)
-	c.serverNext += c.mss
-	if seqBefore(c.sent, c.serverNext) {
-		c.sent = c.serverNext
-	}
+	segment := c.segment(key, c.serverNext, filler)
+	c.advance(c.mss, now)
 
 	return segment
 }
 
-// segmentAt is the data segment at seq, counted as a retransmission when
-// that data has been sent before.
+// segmentAt is the data segment at seq, sent again.
 func (c *iperf3Conn) segmentAt(key streamKey, seq uint32, filler []byte) iperf3Segment {
-	if seqBefore(seq, c.sent) {
-		c.retransmits++
-	}
+	c.countResend(seq)
 
+	return c.segment(key, seq, filler)
+}
+
+func (c *iperf3Conn) segment(key streamKey, seq uint32, filler []byte) iperf3Segment {
 	return iperf3Segment{tcp: &layers.TCP{
 		SrcPort: layers.TCPPort(key.server.Port()), DstPort: layers.TCPPort(key.client.Port()),
 		Seq: seq, Ack: c.clientNext, ACK: true, Window: tcpWindowSize,
 	}, payload: filler[:c.mss]}
 }
 
-// acknowledged takes the client's ACK of a stream the server sends on. New
-// data acknowledged restarts the timer and, in recovery, a partial ACK marks
-// the next missing segment due; the third duplicate starts recovery.
+// acknowledged takes the client's ACK of a stream the server sends on.
 func (c *iperf3Conn) acknowledged(tcp *layers.TCP, length int, now time.Time) {
-	switch {
-	case !tcp.ACK || seqBefore(c.sent, tcp.Ack) || seqBefore(tcp.Ack, c.unacked):
-		return // not an acknowledgement of anything in flight
-	case seqBefore(c.unacked, tcp.Ack):
-		c.unacked, c.duplicates, c.lastProgress = tcp.Ack, 0, now
-		if seqBefore(c.serverNext, c.unacked) {
-			c.serverNext = c.unacked
-		}
-		if c.recovering {
-			c.recovering = seqBefore(c.unacked, c.recover)
-			c.resend = c.recovering
-		}
-	case tcp.Ack == c.unacked && length == 0 && c.sent != c.unacked:
-		c.duplicates++
-		if c.duplicates == iperf3DuplicateACKs && !c.recovering {
-			c.recovering, c.recover, c.resend = true, c.sent, true
-		}
+	if !c.acknowledge(tcp, length, now) {
+		return
 	}
 	c.lastSeen = now
 	if c.test != nil {
 		c.test.lastSeen = now
 	}
-}
-
-// seqBefore reports whether sequence number a comes before b, modulo 2^32.
-func seqBefore(a, b uint32) bool {
-	return a != b && b-a < 1<<31
 }
