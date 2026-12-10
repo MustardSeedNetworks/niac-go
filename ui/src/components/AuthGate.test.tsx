@@ -15,6 +15,8 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock('../api/restart', () => ({
+  RESTART_PENDING_EVENT: 'niac:restart-pending',
+  RESTART_ABANDONED_EVENT: 'niac:restart-abandoned',
   RESTARTING_EVENT: 'niac:restarting',
   daemonStartedAt: mocks.daemonStartedAt,
 }));
@@ -214,13 +216,30 @@ describe('AuthGate', () => {
     await screen.findByText('protected content');
 
     act(() => {
-      window.dispatchEvent(new CustomEvent('niac:restarting', { detail: '2026-12-09T12:00:00Z' }));
-      // The app's own requests fail as the session ends: expected during a restart.
+      window.dispatchEvent(new Event('niac:restart-pending'));
+      // The restarted daemon can refuse the app's other requests before the
+      // browser reads the 202: that is the restart, not an expired session.
       window.dispatchEvent(new Event('niac:authentication-required'));
+      window.dispatchEvent(new CustomEvent('niac:restarting', { detail: '2026-12-09T12:00:00Z' }));
     });
 
     expect(await screen.findByTestId('login-notice')).toHaveTextContent('restart.done');
     expect(screen.queryByText('auth.sessionExpired')).toBeNull();
+  });
+
+  it('treats a session that ends after an abandoned restart as expired', async () => {
+    mocks.fetchSession.mockResolvedValueOnce({ scope: 'admin' });
+    mocks.getSetupStatus.mockResolvedValue({ needsSetup: false });
+    renderGate();
+    await screen.findByText('protected content');
+
+    act(() => {
+      window.dispatchEvent(new Event('niac:restart-pending'));
+      window.dispatchEvent(new Event('niac:restart-abandoned'));
+      window.dispatchEvent(new Event('niac:authentication-required'));
+    });
+
+    expect(await screen.findByTestId('login-notice')).toHaveTextContent('auth.sessionExpired');
   });
 
   it('returns to sign-in when the session ends while the app is open', async () => {

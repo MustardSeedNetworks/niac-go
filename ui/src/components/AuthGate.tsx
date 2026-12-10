@@ -8,7 +8,7 @@ import {
   type SetupStatus,
 } from '../api/auth';
 import { AUTH_DISCONNECT_EVENT, AUTH_FAILURE_EVENT, resetSession } from '../api/requestCore';
-import { RESTARTING_EVENT } from '../api/restart';
+import { RESTART_ABANDONED_EVENT, RESTART_PENDING_EVENT, RESTARTING_EVENT } from '../api/restart';
 import { type DisconnectDetail, fetchSession } from '../api/session';
 import type { ActionErrorValue } from '../shared/ActionError';
 import { ActionFailure } from '../ui/ActionFailure';
@@ -84,8 +84,20 @@ export function AuthGate({ children }: AuthGateProps): ReactElement {
       resetSession();
       setState({ step: 'restarting', since: (event as CustomEvent<string>).detail });
     };
+    const pending = () => {
+      restarting.current = true;
+    };
+    const abandoned = () => {
+      restarting.current = false;
+    };
+    window.addEventListener(RESTART_PENDING_EVENT, pending);
+    window.addEventListener(RESTART_ABANDONED_EVENT, abandoned);
     window.addEventListener(RESTARTING_EVENT, restartAccepted);
-    return () => window.removeEventListener(RESTARTING_EVENT, restartAccepted);
+    return () => {
+      window.removeEventListener(RESTART_PENDING_EVENT, pending);
+      window.removeEventListener(RESTART_ABANDONED_EVENT, abandoned);
+      window.removeEventListener(RESTARTING_EVENT, restartAccepted);
+    };
   }, []);
 
   const restarted = useCallback(() => {

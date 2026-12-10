@@ -18,15 +18,31 @@ interface RestartAccepted {
   startedAt: string;
 }
 
+/**
+ * Dispatched as the restart request leaves, and again (RESTART_ABANDONED_EVENT)
+ * if it fails. The restarted daemon can refuse the app's other requests before
+ * this browser has read the 202, and those refusals are the restart, not an
+ * expired session.
+ */
+export const RESTART_PENDING_EVENT = 'niac:restart-pending';
+export const RESTART_ABANDONED_EVENT = 'niac:restart-abandoned';
+
 /** Ask NIAC to restart, confirmed with the administrator's password. */
 export async function restartNiac(password: string): Promise<void> {
-  const { startedAt } = await requestWithStepUp<RestartAccepted>(
-    password,
-    '/api/v1/service/restart',
-    {},
-    { method: 'POST' },
-  );
-  window.dispatchEvent(new CustomEvent<string>(RESTARTING_EVENT, { detail: startedAt }));
+  window.dispatchEvent(new Event(RESTART_PENDING_EVENT));
+  let accepted: RestartAccepted;
+  try {
+    accepted = await requestWithStepUp<RestartAccepted>(
+      password,
+      '/api/v1/service/restart',
+      {},
+      { method: 'POST' },
+    );
+  } catch (err) {
+    window.dispatchEvent(new Event(RESTART_ABANDONED_EVENT));
+    throw err;
+  }
+  window.dispatchEvent(new CustomEvent<string>(RESTARTING_EVENT, { detail: accepted.startedAt }));
 }
 
 /**
