@@ -280,6 +280,16 @@ and `hint`. `500 internal` is reserved for faults inside the daemon; its hint
 points at the request ID under which
 `niac.error.log` records the cause, scrubbed of the configuration's secrets.
 
+A preflight that passes can still carry `warnings`, each a diagnostic with a
+`hint`: something on the host interferes with the session without blocking it.
+Today that is `host_ipv6_autoconf`: the bound interface accepts IPv6 router
+advertisements and the scenario's routers advertise the attachment network's
+IPv6 prefix on it, so the host will take a simulated address and a default
+route through the simulation. Once a session runs, `GET /api/v1/simulation`
+reports the same code under `warnings` when the interface has actually taken an
+address in that prefix, naming the address and how to remove it; it clears
+when the address is gone.
+
 ### Checkpointing a scenario
 
 A checkpoint captures every device's running configuration and its active

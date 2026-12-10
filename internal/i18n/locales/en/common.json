@@ -214,6 +214,9 @@
   "help": {
     "openFor": "Open help for {{title}}"
   },
+  "hostWarnings": {
+    "title": "The NIAC host will interfere with this simulation"
+  },
   "jargon": {
     "ariaLabel": "About {{term}}",
     "groupedByTerm": "grouped by {{term}}"

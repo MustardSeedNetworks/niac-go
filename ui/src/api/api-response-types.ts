@@ -380,6 +380,8 @@ export interface SimulationStatus {
   /** Running, but unable to exchange frames — today only a dead shared trunk. */
   degraded?: boolean;
   degradedReason?: string;
+  /** Host interference with a session that still exchanges frames, each with its fix. */
+  warnings?: import('./fabric-types').FabricDiagnostic[];
   capture?: TrunkCaptureHealth;
   /** Daemon-wide, so present on the top-level status only — not per session. */
   capacity?: DaemonCapacity;

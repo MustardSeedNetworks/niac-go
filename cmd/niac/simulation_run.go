@@ -39,6 +39,9 @@ func runSimulationPreflight(ctx context.Context, options *simulationCLIOptions) 
 	if options.mode == "" && reportsUnsetMode(report) {
 		_, _ = fmt.Fprintln(os.Stderr, unsetModeHint)
 	}
+	if len(report.Warnings) > 0 {
+		_, _ = fmt.Fprintln(os.Stderr, "Warning:"+describeDiagnostics(report.Warnings))
+	}
 	return writePreflightReport(os.Stdout, report)
 }
 

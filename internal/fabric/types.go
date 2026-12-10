@@ -73,6 +73,11 @@ const (
 	CodeAttachmentPinOutsidePool        DiagnosticCode = "attachment_pin_outside_pool"
 	CodeAttachmentPinDuplicate          DiagnosticCode = "attachment_pin_duplicate"
 	CodeInvalidAttachmentPinMAC         DiagnosticCode = "invalid_attachment_pin_mac"
+
+	// CodeHostIPv6Autoconf is a warning, never a refusal: the host's own NIC
+	// takes, or has taken, an IPv6 address from the scenario's router
+	// advertisements.
+	CodeHostIPv6Autoconf DiagnosticCode = "host_ipv6_autoconf"
 )
 
 // bindingDiagnosticCodes are the findings that describe a physical deployment
@@ -251,6 +256,9 @@ type Report struct {
 	Safe        bool         `json:"safe"`
 	Topology    Topology     `json:"topology"`
 	Diagnostics []Diagnostic `json:"diagnostics"`
+	// Warnings do not make a binding unsafe: the session runs, but something
+	// on the host will interfere with it until the operator acts.
+	Warnings []Diagnostic `json:"warnings,omitempty"`
 }
 
 // NewReport returns a Report whose collections are empty rather than nil.

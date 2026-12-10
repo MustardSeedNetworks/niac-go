@@ -363,6 +363,9 @@ type SimulationStatus struct {
 	Degraded       bool                `json:"degraded,omitempty"`
 	DegradedReason string              `json:"degradedReason,omitempty"`
 	Capture        *TrunkCaptureHealth `json:"capture,omitempty"`
+	// Warnings name what on the host interferes with a session that still
+	// exchanges frames, each with the operator's fix.
+	Warnings []fabric.Diagnostic `json:"warnings,omitempty"`
 	// Capacity is daemon-wide, so it is set on the top-level status only, not
 	// on each entry of Sessions.
 	Capacity *DaemonCapacity `json:"capacity,omitempty"`
