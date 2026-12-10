@@ -5,6 +5,16 @@ All notable changes to NIAC will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.144.2](https://github.com/MustardSeedNetworks/niac-go/compare/v0.144.1...v0.144.2) (2026-12-10)
+
+
+### Bug Fixes
+
+* **api,ui:** give a slow start time to answer, never retry it, and say what Start is doing ([#3395](https://github.com/MustardSeedNetworks/niac-go/issues/3395)) ([34ae729](https://github.com/MustardSeedNetworks/niac-go/commit/34ae7295e92757391038782cabe28743080543d0)), closes [#3393](https://github.com/MustardSeedNetworks/niac-go/issues/3393)
+* **cli:** installed data dir under sudo, attachment-policy remove/replace with live reload, install-ca old roots ([#3361](https://github.com/MustardSeedNetworks/niac-go/issues/3361)) ([ffc9b8a](https://github.com/MustardSeedNetworks/niac-go/commit/ffc9b8a8e404280f46ee774bb61e961a7cc3c1d7))
+* **protocols:** never lease to the NIAC host's own NIC ([#3375](https://github.com/MustardSeedNetworks/niac-go/issues/3375)) ([ccdc15f](https://github.com/MustardSeedNetworks/niac-go/commit/ccdc15f036c33a713ad28f3899eef50e1ce27401)), closes [#3355](https://github.com/MustardSeedNetworks/niac-go/issues/3355)
+* **scenario:** fit every pack resolver name in a tester's DNS lookup field ([#3421](https://github.com/MustardSeedNetworks/niac-go/issues/3421)) ([1cfaf26](https://github.com/MustardSeedNetworks/niac-go/commit/1cfaf2610223700ee369c83cbffd1da0c28f8d97)), closes [#3366](https://github.com/MustardSeedNetworks/niac-go/issues/3366)
+
 ## [0.144.1](https://github.com/MustardSeedNetworks/niac-go/compare/v0.144.0...v0.144.1) (2026-12-10)
 
 
