@@ -441,7 +441,7 @@
   "pageHelp": {
     "dashboard": {
       "block0": {
-        "text": "Vista en tiempo real del servicio: contadores de paquetes por protocolo, simulaciones recientes, cantidad de dispositivos y estado reciente de las alertas."
+        "text": "Sin nada en ejecución, Inicio rápido pone dispositivos simulados en un puerto en tres pasos: el puerto al que se conecta el equipo de prueba, un escenario (hospital es la demo) e Iniciar. Mientras un escenario se ejecuta, esta página lo nombra, muestra si el puerto tiene enlace y qué llegó del equipo de prueba, y ofrece Detener."
       },
       "block1": {
         "text": "Dónde continuar"

@@ -127,10 +127,7 @@ test('a signed-in operator starts and stops a simulation from the Simulation pag
   await expect(page.getByTestId('interface-e2e-dry-run0')).toContainText('approved (direct)');
 
   await page.getByTestId('runtime-interface').selectOption('e2e-dry-run0');
-  await page
-    .getByTestId('config-item-saved:basic-network')
-    .getByRole('button', { name: 'Select', exact: true })
-    .click();
+  await page.getByTestId('start-panel-scenario').selectOption('basic-network');
   await page.getByTestId('wizard-preflight-check').click();
   await page.getByTestId('wizard-preflight-start').click();
 

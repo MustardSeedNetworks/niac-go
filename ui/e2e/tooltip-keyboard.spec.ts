@@ -98,6 +98,8 @@ test('file upload and static status have keyboard descriptions, and Help fits, a
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/runtime');
+  // A local file is picked from the scenario list folded under the Start panel.
+  await page.getByTestId('runtime-browse-scenarios').locator('summary').click();
   await checkTooltip(page, page.getByTestId('config-upload'));
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   await page.getByTestId('mobile-menu-toggle').click();

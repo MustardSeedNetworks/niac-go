@@ -43,13 +43,11 @@ for (const viewport of [
       async (baseURL) => {
         await page.goto(`${baseURL}/runtime`);
         await page.getByTestId('runtime-interface').selectOption('e2e-dry-run0');
-        await page
-          .getByTestId('config-item-saved:hospital')
-          .getByRole('button', { name: 'Select', exact: true })
-          .click();
+        await page.getByTestId('start-panel-scenario').selectOption('hospital');
 
-        await expect(page.getByTestId('preview-device-count')).toContainText('312 devices');
-        await expect(page.getByTestId('preview-toggle')).toHaveAttribute('aria-expanded', 'false');
+        // The 312-device list stays folded away; the pick says its size.
+        await expect(page.getByTestId('start-panel-scenario')).toContainText('312 devices');
+        await expect(page.getByTestId('runtime-browse-scenarios')).not.toHaveAttribute('open');
 
         const start = page.getByTestId('wizard-preflight-start');
         await expect(start).toBeEnabled({ timeout: 30_000 });

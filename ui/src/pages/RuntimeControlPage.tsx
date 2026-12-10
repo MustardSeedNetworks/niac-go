@@ -1,36 +1,23 @@
-import { BellRing, PlugZap } from 'lucide-react';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { BellRing } from 'lucide-react';
+import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { toActionError } from '../api/actionError';
-import { fetchInterfaces, startSimulation } from '../api/client';
-import type {
-  LibraryNetwork,
-  NetworkInterface,
-  SimulationRequest,
-  SimulationStatus,
-} from '../api/types';
+import type { LibraryNetwork, SimulationStatus } from '../api/types';
 import { ConfigPicker } from '../components/simulation/ConfigPicker';
-import { PreflightStep } from '../components/wizard/PreflightStep';
+import { StartPanel } from '../components/simulation/StartPanel';
 import { iconSizes } from '../constants/sizes';
 import { useAppContext } from '../contexts/AppContext';
-import { useScope } from '../contexts/ScopeContext';
-import { useActionFailure } from '../hooks/useActionFailure';
 import { useSimulationStatus } from '../hooks/useSimulationStatus';
 import { useStopSimulation } from '../hooks/useStopSimulation';
-import type { ActionErrorValue } from '../shared/ActionError';
 import { Card } from '../shared/Card';
 import { ConfirmDialog } from '../shared/ConfirmDialog';
 import { useUIStore } from '../stores/ui-store';
-import { ActionButton } from '../ui/ActionButton';
 import { ActionFailure } from '../ui/ActionFailure';
 import { useDialogLabels } from '../ui/dialogLabels';
-import { H2, SmallText } from '../ui/Typography';
-import { fileToText } from '../utils/file';
-import { AdvancedSection } from './runtime/AdvancedSection';
+import { SmallText } from '../ui/Typography';
 import { AttachedClientsCard } from './runtime/AttachedClientsCard';
 import { ConcurrentSessionsPanel } from './runtime/ConcurrentSessionsPanel';
-import { InterfacePicker } from './runtime/InterfacePicker';
 import { RunHistoryCard } from './runtime/RunHistoryCard';
+import { RunningActions } from './runtime/RunningActions';
 import { RunningSimulationCard } from './runtime/RunningSimulationCard';
 import { RuntimeRollup } from './runtime/RuntimeRollup';
 import { SavedSessionRecoveryCard } from './runtime/SavedSessionRecoveryCard';
@@ -39,42 +26,21 @@ import { SelectedNetworkPreview } from './runtime/SelectedNetworkPreview';
 /**
  * Simulation Control Page (formerly RuntimeControlPage)
  *
- * Simplified interface for starting/stopping simulations.
- * Configuration is managed via Settings drawer.
- *
- * Features:
- * - Status display when simulation is running
- * - Start/Stop controls using settings from UI store
- * - Quick override with file upload
- * - Link to Settings for configuration management
+ * Idle: the Start panel, with the full scenario list folded under it.
+ * Running: the running scenario, its tester traffic and Stop.
  */
 export function RuntimeControlPage() {
   const dialogLabels = useDialogLabels();
   const { t } = useTranslation('pages');
-  const { isAdmin } = useScope();
   const { data: simStatus, loading: simLoading, refetch: refetchSimStatus } = useSimulationStatus();
 
   const { simulationSettings, setSimulationSettings } = useUIStore();
-  const [interfaces, setInterfaces] = useState<NetworkInterface[]>([]);
-  const [interfacesLoading, setInterfacesLoading] = useState(true);
   const [quickUploadFile, setQuickUploadFile] = useState<File | null>(null);
-  const [preparedRequest, setPreparedRequest] = useState<{
-    payload: SimulationRequest;
-    sequence: number;
-  } | null>(null);
-  const [starting, setStarting] = useState(false);
-  // Why the last Start was refused; shown beside Start until the operator
-  // changes something it was about.
-  const [startError, setStartError] = useState<unknown>(undefined);
+  // The full scenario list, folded under the Start panel; open while a local
+  // file is picked so the file stays in view.
+  const [browsing, setBrowsing] = useState(false);
   // Success-only: every failure is shown inline beside its action.
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
-  // Why Review failed (nothing picked, the upload unreadable) and why Stop was
-  // refused; each stays beside its button until what it was about changes.
-  const prepareFailure = useActionFailure([
-    simulationSettings.selectedInterface,
-    simulationSettings.configName,
-    quickUploadFile,
-  ]);
   const { sessionId, setSessionId, selectedSession, sessions } = useAppContext();
   // Everything that describes "the running scenario" on this page describes
   // the one this browser selected. Falling back to the daemon's top-level
@@ -88,130 +54,24 @@ export function RuntimeControlPage() {
   // is gated on; naming it here keeps the gate and the thing it describes the
   // same value.
   const runningSession = shownSession?.running ? shownSession : null;
-  const requestSequence = useRef(0);
 
-  const invalidatePreparedRequest = useCallback(() => {
-    setStartError(undefined);
-  }, []);
-
-  // Hydrate the interface dropdown with every host interface, so the user can
-  // pick any of them inline instead of having to open the Settings drawer. When the list cannot be
-  // read the picker would only say "no interfaces", so say why and offer a retry.
-  const [interfacesError, setInterfacesError] = useState<ActionErrorValue | null>(null);
-  const loadInterfaces = useCallback(async (isCancelled: () => boolean) => {
-    setInterfacesLoading(true);
-    setInterfacesError(null);
-    try {
-      const resp = await fetchInterfaces();
-      if (!isCancelled()) setInterfaces(resp.interfaces);
-    } catch (err) {
-      if (!isCancelled()) setInterfacesError(toActionError(err));
-    } finally {
-      if (!isCancelled()) setInterfacesLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    let cancelled = false;
-    void loadInterfaces(() => cancelled);
-    return () => {
-      cancelled = true;
-    };
-  }, [loadInterfaces]);
-
-  const handleInterfaceChange = useCallback(
-    (e: React.ChangeEvent<HTMLSelectElement>) => {
-      setSimulationSettings({ selectedInterface: e.target.value });
-      invalidatePreparedRequest();
-    },
-    [invalidatePreparedRequest, setSimulationSettings],
-  );
-
+  // Picking from the full list puts the scenario in the Start panel and folds
+  // the list away again, so Start is back in view.
   const handleSelectUserConfig = useCallback(
     (config: LibraryNetwork) => {
-      setSimulationSettings({
-        configSource: 'userConfig',
-        configName: config.name,
-      });
+      setSimulationSettings({ configSource: 'userConfig', configName: config.name });
       setQuickUploadFile(null);
-      invalidatePreparedRequest();
+      setBrowsing(false);
     },
-    [invalidatePreparedRequest, setSimulationSettings],
+    [setSimulationSettings],
   );
 
-  const handleUpload = useCallback(
-    (file: File | null) => {
-      setQuickUploadFile(file);
-      invalidatePreparedRequest();
-      if (file) {
-        // Picking an upload clears any previously-selected built-in scenario / config so
-        // the start handler doesn't get confused about which source wins.
-        setSimulationSettings({
-          configSource: 'upload',
-          configName: '',
-        });
-        setSuccessMessage(null);
-      }
-    },
-    [invalidatePreparedRequest, setSimulationSettings],
-  );
+  const handleUpload = useCallback((file: File | null) => {
+    setQuickUploadFile(file);
+    setSuccessMessage(null);
+  }, []);
 
   const isDaemonMode = simStatus !== null;
-
-  // Picking an interface and a configuration is the whole preparation: the
-  // start request follows from them, so Start sits beside the pickers with
-  // nothing to click in between. A saved library network is started by name,
-  // whatever its source. The daemon loads it in place, so a content pack's
-  // `include_path: ../walks` still reaches the library's walks; the same text
-  // posted inline resolves against the configs directory instead and the walk
-  // is "not found". A pack's multi-megabyte document also never crosses the
-  // browser.
-  const { selectedInterface, configName, configSource } = simulationSettings;
-  const failPrepare = useRef(prepareFailure.fail);
-  failPrepare.current = prepareFailure.fail;
-  useEffect(() => {
-    const sequence = requestSequence.current + 1;
-    requestSequence.current = sequence;
-    if (!selectedInterface || (!configName && !quickUploadFile)) {
-      setPreparedRequest(null);
-      return;
-    }
-    const prepare = async () => {
-      const configData = quickUploadFile ? await fileToText(quickUploadFile) : undefined;
-      const scenarioName =
-        !quickUploadFile && configSource === 'userConfig' ? configName : undefined;
-      if (requestSequence.current !== sequence) return;
-      setPreparedRequest({
-        payload: { interface: selectedInterface, configData, scenarioName },
-        sequence,
-      });
-    };
-    prepare().catch((err: unknown) => {
-      if (requestSequence.current !== sequence) return;
-      setPreparedRequest(null);
-      failPrepare.current(err);
-    });
-  }, [selectedInterface, configName, configSource, quickUploadFile]);
-
-  const handleStart = useCallback(
-    async (request: SimulationRequest) => {
-      setStarting(true);
-      setSuccessMessage(null);
-      setStartError(undefined);
-      try {
-        await startSimulation(request);
-        setSuccessMessage(t('runtime.startSuccess'));
-        refetchSimStatus();
-        setQuickUploadFile(null);
-        invalidatePreparedRequest();
-      } catch (err) {
-        setStartError(err);
-      } finally {
-        setStarting(false);
-      }
-    },
-    [invalidatePreparedRequest, refetchSimStatus, t],
-  );
 
   const handleStopClick = useCallback(
     (target: SimulationStatus) => {
@@ -234,7 +94,19 @@ export function RuntimeControlPage() {
 
   return (
     <div className="stack-xl">
-      <RuntimeRollup simStatus={shownSession} loading={simLoading} />
+      <RuntimeRollup
+        simStatus={shownSession}
+        loading={simLoading}
+        actions={
+          runningSession ? (
+            <RunningActions
+              startedAt={runningSession.startedAt}
+              stopping={stop.stopping}
+              onStop={() => handleStopClick(runningSession)}
+            />
+          ) : undefined
+        }
+      />
 
       {simStatus?.recovery && (
         <SavedSessionRecoveryCard recovery={simStatus.recovery} onForgotten={refetchSimStatus} />
@@ -262,117 +134,51 @@ export function RuntimeControlPage() {
         </Card>
       )}
 
-      {/* Start Simulation Card */}
+      {/* Start panel: port, scenario, connection and Start together, first
+          on the page. The full scenario list (favourites, duplicates, a local
+          file) is folded under it. */}
       {isDaemonMode && !simStatus?.running && (
-        <Card>
-          <div className="stack-lg">
-            {/* The action bar: what is picked and Start, kept in view while
-                the configuration list and its device preview scroll under it,
-                so Start is never below a 300-device pack. top-16 clears the
-                fixed phone header (the shell pads its content by the same). */}
-            <div
-              className="sticky top-16 z-20 -mx-default stack border-b border-surface-border bg-bg-elevated px-default pb-default pt-tight lg:top-0"
-              data-testid="runtime-start-bar"
+        <>
+          <StartPanel
+            variant="page"
+            upload={quickUploadFile}
+            onClearUpload={() => setQuickUploadFile(null)}
+            onStarted={() => {
+              setSuccessMessage(t('runtime.startSuccess'));
+              setQuickUploadFile(null);
+            }}
+          />
+          <Card>
+            <details
+              open={browsing || quickUploadFile !== null}
+              onToggle={(event) => setBrowsing(event.currentTarget.open)}
+              data-testid="runtime-browse-scenarios"
             >
-              <div className="flex flex-wrap items-end gap-default">
-                <div className="flex items-center gap-default">
-                  <PlugZap className={`${iconSizes.xl} text-brand-accent`} />
-                  <H2>{t('runtime.startSimulationTitle')}</H2>
-                </div>
-                <div className="ml-auto flex flex-wrap items-end gap-default">
-                  <InterfacePicker
-                    interfaces={interfaces}
-                    loading={interfacesLoading}
-                    value={simulationSettings.selectedInterface}
-                    onChange={handleInterfaceChange}
-                    canApprove={isAdmin}
+              <summary className="cursor-pointer font-medium text-text-primary">
+                {t('runtime.browseScenarios')}
+              </summary>
+              <div className="stack-lg mt-heading">
+                <ConfigPicker
+                  selection={{
+                    source: quickUploadFile ? 'upload' : (simulationSettings.configSource ?? null),
+                    name: quickUploadFile ? quickUploadFile.name : simulationSettings.configName,
+                  }}
+                  onSelectUserConfig={handleSelectUserConfig}
+                  onUpload={handleUpload}
+                  uploadFile={quickUploadFile}
+                />
+                {(simulationSettings.configName || quickUploadFile) && (
+                  <SelectedNetworkPreview
+                    source={quickUploadFile ? 'upload' : (simulationSettings.configSource ?? null)}
+                    name={quickUploadFile ? quickUploadFile.name : simulationSettings.configName}
+                    uploadFile={quickUploadFile}
+                    defaultExpanded={false}
                   />
-                </div>
-              </div>
-
-              {/* Picked-config status pill */}
-              <div className="flex-between rounded border border-surface-border bg-bg-surface/40 px-3 py-row text-xs">
-                <span className="text-text-muted">{t('runtime.configurationLabel')}</span>
-                {simulationSettings.configName || quickUploadFile ? (
-                  <SmallText className="text-status-success">
-                    {quickUploadFile
-                      ? `${quickUploadFile.name} ${t('runtime.configUploadSuffix')}`
-                      : `${simulationSettings.configName} (${t('runtime.configSourceConfig')})`}
-                  </SmallText>
-                ) : (
-                  <SmallText className="italic text-text-muted">
-                    {t('runtime.pickConfigHint')}
-                  </SmallText>
                 )}
               </div>
-
-              <ActionFailure
-                error={interfacesError}
-                onRetry={() => void loadInterfaces(() => false)}
-                data-testid="runtime-interfaces-error"
-              />
-              <ActionFailure error={prepareFailure.error} data-testid="runtime-prepare-error" />
-
-              {preparedRequest ? (
-                <PreflightStep
-                  key={preparedRequest.sequence}
-                  layout="bar"
-                  request={preparedRequest.payload}
-                  onStart={(request) => void handleStart(request)}
-                  starting={starting}
-                  startError={startError}
-                  onBindingChange={() => setStartError(undefined)}
-                />
-              ) : (
-                <div className="flex flex-wrap items-center gap-default">
-                  <ActionButton
-                    variant="primary"
-                    action="start"
-                    disabled
-                    data-testid="wizard-preflight-start"
-                    title={
-                      !simulationSettings.selectedInterface
-                        ? t('runtime.startTitlePickInterface')
-                        : t('runtime.startTitlePickConfig')
-                    }
-                  >
-                    {t('newSimWizard.preflight.startLabel')}
-                  </ActionButton>
-                  <SmallText className="text-text-muted" data-testid="runtime-start-needs">
-                    {!simulationSettings.selectedInterface
-                      ? t('runtime.startTitlePickInterface')
-                      : t('runtime.startTitlePickConfig')}
-                  </SmallText>
-                </div>
-              )}
-
-              {successMessage && (
-                <SmallText className="text-status-success" role="status" aria-live="polite">
-                  {successMessage}
-                </SmallText>
-              )}
-            </div>
-
-            <ConfigPicker
-              selection={{
-                source: quickUploadFile ? 'upload' : (simulationSettings.configSource ?? null),
-                name: quickUploadFile ? quickUploadFile.name : simulationSettings.configName,
-              }}
-              onSelectUserConfig={handleSelectUserConfig}
-              onUpload={handleUpload}
-              uploadFile={quickUploadFile}
-            />
-
-            {(simulationSettings.configSource || quickUploadFile) && (
-              <SelectedNetworkPreview
-                source={quickUploadFile ? 'upload' : (simulationSettings.configSource ?? null)}
-                name={quickUploadFile ? quickUploadFile.name : simulationSettings.configName}
-                uploadFile={quickUploadFile}
-                defaultExpanded={false}
-              />
-            )}
-          </div>
-        </Card>
+            </details>
+          </Card>
+        </>
       )}
 
       {isDaemonMode && runningSession && (
@@ -391,21 +197,15 @@ export function RuntimeControlPage() {
             onRetry={() => handleStopClick(runningSession)}
             data-testid="runtime-stop-error"
           />
-          <RunningSimulationCard
-            simStatus={runningSession}
-            stopping={stop.stopping}
-            onStop={() => handleStopClick(runningSession)}
-            message={successMessage}
-          />
+          {/* Where the tester landed leads: it is what the operator came to see. */}
           {sessionId && (
             <AttachedClientsCard sessionId={sessionId} fabric={runningSession.fabric} />
           )}
+          <RunningSimulationCard simStatus={runningSession} message={successMessage} />
         </>
       )}
 
       <RunHistoryCard />
-
-      <AdvancedSection />
 
       <ConfirmDialog
         {...dialogLabels}

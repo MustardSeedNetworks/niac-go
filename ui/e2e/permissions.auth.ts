@@ -19,9 +19,7 @@ test('viewer can filter and navigate but cannot prepare or start a simulation', 
   await connect(page, 'read-only');
   await page.getByTestId('sidebar-desktop').getByTestId('nav-item-runtime').click();
   await expect(page.getByTestId('page-header-title')).toHaveText('Simulation');
-  const search = page.getByTestId('config-picker-search');
-  await search.fill('office');
-  await expect(search).toHaveValue('office');
+  await page.getByTestId('start-panel-scenario').selectOption('basic-network');
   const start = page.getByTestId('wizard-preflight-start');
   await expect(start).toBeDisabled();
   await start.focus();
@@ -40,8 +38,7 @@ test('operator can start while a viewer can inspect and export but not stop', as
 }) => {
   await connect(page, 'read-write');
   await page.getByTestId('sidebar-desktop').getByTestId('nav-item-runtime').click();
-  await page.getByTestId('config-picker-search').fill('');
-  await page.getByRole('button', { name: 'Select', exact: true }).first().click();
+  await page.getByTestId('start-panel-scenario').selectOption('basic-network');
   await page.getByTestId('runtime-interface').selectOption('e2e-dry-run0');
   await expect(page.getByTestId('wizard-preflight-check')).toBeEnabled();
   await page.getByTestId('wizard-attachment-mode').selectOption('direct');

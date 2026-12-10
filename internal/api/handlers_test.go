@@ -437,16 +437,38 @@ func TestHostInterfacesPutsApprovedFirst(t *testing.T) {
 	for _, entry := range got {
 		names = append(names, entry.Name)
 	}
-	if want := []string{"en16", "feth0", "en0", "lo0"}; !slices.Equal(names, want) {
+	// Among the approved, one the host has comes before one it lacks.
+	if want := []string{"feth0", "en16", "en0", "lo0"}; !slices.Equal(names, want) {
 		t.Fatalf("names = %v, want %v", names, want)
 	}
-	if got[0].Present || len(got[0].Approved) != 1 || got[0].Approved[0].AccessVLAN != 200 {
-		t.Errorf("en16 = %+v, want approved access:200 and not present", got[0])
+	if got[1].Present || len(got[1].Approved) != 1 || got[1].Approved[0].AccessVLAN != 200 {
+		t.Errorf("en16 = %+v, want approved access:200 and not present", got[1])
 	}
-	if !got[1].Present || len(got[1].Approved) != 1 || got[1].Approved[0].Mode != "direct" {
-		t.Errorf("feth0 = %+v, want present and approved direct", got[1])
+	if !got[0].Present || len(got[0].Approved) != 1 || got[0].Approved[0].Mode != "direct" {
+		t.Errorf("feth0 = %+v, want present and approved direct", got[0])
 	}
 	if got[2].Approved == nil || len(got[2].Approved) != 0 {
 		t.Errorf("en0 approved = %#v, want an empty list", got[2].Approved)
+	}
+}
+
+// A tester is cabled to a wired port, so wired interfaces lead, then Wi-Fi,
+// then loopback, each by name; the kind comes from libpcap's flags.
+func TestHostInterfacesPutsWiredBeforeWiFiBeforeLoopback(t *testing.T) {
+	devices := []capture.PcapInterface{
+		{Name: "lo0", Flags: 0x1},
+		{Name: "en0", Flags: 0x8},
+		{Name: "en7"},
+		{Name: "en10"},
+	}
+
+	got := hostInterfaces(devices, nil, true)
+
+	var order []string
+	for _, entry := range got {
+		order = append(order, entry.Name+":"+entry.Kind)
+	}
+	if want := []string{"en10:wired", "en7:wired", "en0:wireless", "lo0:loopback"}; !slices.Equal(order, want) {
+		t.Fatalf("order = %v, want %v", order, want)
 	}
 }

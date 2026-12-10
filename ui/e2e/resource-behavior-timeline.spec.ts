@@ -114,8 +114,7 @@ test('persists resource faults and reopens saved YAML through the real daemon', 
   await selectInterface(page);
   // The picker is in the library tab too (#2195), not just the upload control.
   await page.getByTestId('wizard-source-tab-library').click();
-  await page.getByTestId('config-picker-search').fill('resource-pressure');
-  await page.getByRole('button', { name: 'Select', exact: true }).click();
+  await page.getByTestId('config-select-saved:resource-pressure').click();
   const original = await prepareDraft(page);
   await editResourceValues(page);
   const saved = await saveBehaviors(page);

@@ -24,15 +24,14 @@ import type { SidebarNavGroup } from './ui/Sidebar';
  * useNavGroups returns the left sidebar's grouped route list, with
  * group labels and item labels resolved from the active locale.
  *
- * Groups are ordered to follow the natural session flow:
+ * Ordered by what an operator reaches for, so the whole list fits a laptop
+ * screen without scrolling (owner 2026-12-10, who could not find Topology
+ * below the fold):
  *
- *   1. Overview   — am I running? start/stop the sim.
- *   2. Library    — pick the network + manage device definitions.
- *   3. Live View  — look at the currently running sim.
- *   4. Inspect    — debug logs, packets.
- *   5. Tools      — active test/analysis utilities (diff, walk
- *                   validation/analysis, fault injection, alerts).
- *   6. System     — entitlement, not run-state; anchored at the bottom.
+ *   1. Run     — start, watch and stop a scenario.
+ *   2. Inspect — what is on the wire, and faults to put on it.
+ *   3. Build and library — authoring and the content library, folded away
+ *      until opened (or until one of its pages is the current one).
  *
  * Sidebar labels are deliberately shorter than the corresponding page
  * header titles in pageRegistry; both source from the same pages.*
@@ -43,31 +42,13 @@ export function useNavGroups(): SidebarNavGroup[] {
   return useMemo(
     () => [
       {
-        label: t('groups.overview'),
+        label: t('groups.run'),
         items: [
           { path: '/', label: t('dashboard.label'), icon: Activity },
           { path: '/runtime', label: t('runtime.label'), icon: PlugZap },
-          { path: '/new-simulation', label: t('newSimWizard.label'), icon: Wand2 },
-        ],
-      },
-      {
-        label: t('groups.library'),
-        items: [
-          { path: '/device-config', label: t('deviceLibrary.label'), icon: Wrench },
-          { path: '/library/walks', label: t('libraryWalks.label'), icon: Database },
-          {
-            path: '/library/pcaps',
-            label: t('libraryPcaps.label', { format: 'PCAP' }),
-            icon: FileBox,
-          },
-          { path: '/segments', label: t('segments.label'), icon: Layers },
-        ],
-      },
-      {
-        label: t('groups.liveView'),
-        items: [
-          { path: '/devices', label: t('devices.label'), icon: Server },
           { path: '/topology', label: t('topology.label'), icon: Network },
+          { path: '/devices', label: t('devices.label'), icon: Server },
+          { path: '/alerts', label: t('alerts.label'), icon: BellRing },
         ],
       },
       {
@@ -75,11 +56,22 @@ export function useNavGroups(): SidebarNavGroup[] {
         items: [
           { path: '/packets', label: t('packets.label'), icon: ScanSearch },
           { path: '/debug', label: t('debug.label'), icon: Terminal },
+          { path: '/segments', label: t('segments.label'), icon: Layers },
+          { path: '/traffic', label: t('traffic.label'), icon: Zap },
         ],
       },
       {
-        label: t('groups.tools'),
+        label: t('groups.build'),
+        collapsible: true,
         items: [
+          { path: '/new-simulation', label: t('newSimWizard.label'), icon: Wand2 },
+          { path: '/device-config', label: t('deviceLibrary.label'), icon: Wrench },
+          { path: '/library/walks', label: t('libraryWalks.label'), icon: Database },
+          {
+            path: '/library/pcaps',
+            label: t('libraryPcaps.label', { format: 'PCAP' }),
+            icon: FileBox,
+          },
           { path: '/config-diff', label: t('configDiff.label'), icon: GitCompare },
           {
             path: '/walk-validator',
@@ -87,8 +79,6 @@ export function useNavGroups(): SidebarNavGroup[] {
             icon: ShieldCheck,
           },
           { path: '/walk-analyzer', label: t('walkAnalyzer.label'), icon: FileScan },
-          { path: '/traffic', label: t('traffic.label'), icon: Zap },
-          { path: '/alerts', label: t('alerts.label'), icon: BellRing },
         ],
       },
     ],

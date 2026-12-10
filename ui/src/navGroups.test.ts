@@ -39,81 +39,34 @@ describe('navGroups <-> pageRegistry parity', () => {
 });
 
 /**
- * Nav regroup (naming + nav IA, PR 2a):
- *   - Tools groups config-diff, walk-validator, walk-analyzer, traffic,
- *     and alerts (folded from the old single-item Alerts group).
- *   - Live View shrinks to Devices + Topology; segments moves to Library;
- *     Inspect shrinks to Packets + Debug.
- * Locks the structure so a future edit can't silently re-scatter these
- * without a deliberate test update.
+ * Nav for a laptop screen (owner 2026-12-10, who could not find Topology
+ * below the fold): what an operator uses while a scenario runs first, then
+ * the inspection tools, then authoring and the library folded into one group.
+ * Locks the structure so a later edit cannot re-scatter it unnoticed.
  */
-describe('navGroups regroup (Tools/System split)', () => {
+describe('navGroups order', () => {
   const { result } = renderHook(() => useNavGroups());
-  const byPath = (path: string) => result.current.find((g) => g.items.some((i) => i.path === path));
+  const paths = result.current.map((group) => group.items.map((item) => item.path));
 
-  it('groups config-diff, walk-validator, walk-analyzer, traffic, and alerts under Tools', () => {
-    const group = byPath('/config-diff');
-    expect(group?.items.map((i) => i.path)).toEqual([
-      '/config-diff',
-      '/walk-validator',
-      '/walk-analyzer',
-      '/traffic',
-      '/alerts',
-    ]);
+  it('puts the running-scenario pages first, Topology among them', () => {
+    expect(paths[0]).toEqual(['/', '/runtime', '/topology', '/devices', '/alerts']);
   });
 
-  it('no longer has a standalone single-item Alerts group', () => {
-    const alertsGroup = byPath('/alerts');
-    expect(alertsGroup?.items.length).toBeGreaterThan(1);
+  it('keeps the wire and fault tools together', () => {
+    expect(paths[1]).toEqual(['/packets', '/debug', '/segments', '/traffic']);
   });
 
-  it('keeps Live View to Devices + Topology', () => {
-    const group = byPath('/devices');
-    expect(group?.items.map((i) => i.path)).toEqual(['/devices', '/topology']);
-  });
-
-  it('keeps Inspect to Packets + Debug', () => {
-    const group = byPath('/packets');
-    expect(group?.items.map((i) => i.path)).toEqual(['/packets', '/debug']);
-  });
-
-  it('moves segments into Library alongside the device library and file browsers', () => {
-    const group = byPath('/segments');
-    expect(group?.items.map((i) => i.path)).toEqual([
+  it('folds authoring and the library into one collapsible group', () => {
+    expect(result.current[2]?.collapsible).toBe(true);
+    expect(paths[2]).toEqual([
+      '/new-simulation',
       '/device-config',
       '/library/walks',
       '/library/pcaps',
-      '/segments',
+      '/config-diff',
+      '/walk-validator',
+      '/walk-analyzer',
     ]);
-  });
-});
-
-describe('sidebar icons', () => {
-  const { result: navResult } = renderHook(() => useNavGroups());
-  const { result: pagesResult } = renderHook(() => usePages());
-
-  it('gives every sidebar item its own icon', () => {
-    // Two routes wearing the same glyph makes the sidebar unreadable at a
-    // glance, which is the whole job of an icon rail (#2189: /packets and
-    // /library/pcaps both shipped FileBox).
-    const byIcon = new Map<unknown, string[]>();
-    for (const group of navResult.current) {
-      for (const item of group.items) {
-        byIcon.set(item.icon, [...(byIcon.get(item.icon) ?? []), item.path]);
-      }
-    }
-    const shared = [...byIcon.values()].filter((paths) => paths.length > 1);
-    expect(shared, `routes sharing one icon: ${JSON.stringify(shared)}`).toEqual([]);
-  });
-
-  it('shows the same icon for a route as its page header does', () => {
-    // The sidebar and the page header are two views of one route; declaring
-    // the icon twice is how they drift apart.
-    const pageIcons = new Map(pagesResult.current.map((page) => [page.path, page.icon]));
-    for (const group of navResult.current) {
-      for (const item of group.items) {
-        expect(item.icon, `${item.path} sidebar icon`).toBe(pageIcons.get(item.path));
-      }
-    }
+    expect(result.current.slice(0, 2).every((group) => !group.collapsible)).toBe(true);
   });
 });

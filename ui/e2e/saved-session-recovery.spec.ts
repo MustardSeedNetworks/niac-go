@@ -82,8 +82,7 @@ test('starts a library network beside a failed saved session, then forgets the s
       // The interface the daemon's policy approves: every start needs one.
       await page.getByTestId('runtime-interface').selectOption('e2e-dry-run0');
 
-      await page.getByTestId('config-picker-search').fill('pack-net');
-      await page.getByRole('button', { name: 'Select', exact: true }).first().click();
+      await page.getByTestId('start-panel-scenario').selectOption('pack-net');
       await expect(page.getByTestId('wizard-attachments-error')).toHaveCount(0);
       await page.getByTestId('wizard-preflight-check').click();
       const started = page.waitForResponse(

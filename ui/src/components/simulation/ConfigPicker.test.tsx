@@ -66,6 +66,15 @@ const network = (
   valid: true,
 });
 
+// More than the twelve a short list shows as plain cards, so search and the
+// view toggle appear.
+const longList = (...first: LibraryNetwork[]) => [
+  ...first,
+  ...Array.from({ length: 13 - first.length }, (_, index) =>
+    network(`lab-${String(index)}`, 'Filler'),
+  ),
+];
+
 const renderPicker = (select = vi.fn()) =>
   render(
     <MemoryRouter>
@@ -89,10 +98,10 @@ describe('ConfigPicker', () => {
   // built-in listing that an installed host could not fill (#2131).
   it('lists the library networks, searches names and descriptions, and selects one', async () => {
     const user = userEvent.setup();
-    const networks = [
+    const networks = longList(
       network('small-office', 'Branch office'),
       network('data-center', 'Spine and leaf'),
-    ];
+    );
     fetchLibraryNetworks.mockResolvedValue(networks);
     const select = vi.fn();
     render(
@@ -106,7 +115,7 @@ describe('ConfigPicker', () => {
       </MemoryRouter>,
     );
     await screen.findByTestId('config-item-saved:small-office');
-    expect(screen.getAllByTestId(/^config-item-/)).toHaveLength(2);
+    expect(screen.getAllByTestId(/^config-item-/)).toHaveLength(13);
     expect(screen.queryByTestId('config-picker-family')).not.toBeInTheDocument();
 
     const search = screen.getByTestId('config-picker-search');
@@ -116,12 +125,23 @@ describe('ConfigPicker', () => {
       expect(screen.getAllByTestId(/^config-item-/)).toHaveLength(1);
       expect(screen.getByTestId('config-item-saved:small-office')).toBeVisible();
     }
-    await user.click(
-      within(screen.getByTestId('config-item-saved:small-office')).getByRole('button', {
-        name: 'Select',
-      }),
-    );
+    // The whole card is the target.
+    await user.click(screen.getByTestId('config-select-saved:small-office'));
     expect(select).toHaveBeenCalledExactlyOnceWith(networks[0]);
+  });
+
+  // The shipped library is eight scenarios: cards, with no search or view toggle.
+  it('shows a short list as cards with no search or view toggle', async () => {
+    fetchLibraryNetworks.mockResolvedValue([network('small-office', 'Branch office')]);
+    renderPicker();
+    await screen.findByTestId('config-item-saved:small-office');
+    expect(screen.queryByTestId('config-picker-search')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Compact list' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Select' })).not.toBeInTheDocument();
+    expect(screen.getByTestId('config-select-saved:small-office')).toHaveAttribute(
+      'aria-pressed',
+      'false',
+    );
   });
 
   describe('shipped examples', () => {
@@ -151,7 +171,7 @@ describe('ConfigPicker', () => {
       await screen.findByTestId('config-item-saved:basic-network');
       await user.click(
         within(screen.getByTestId('config-item-saved:basic-network')).getByRole('button', {
-          name: 'Select',
+          name: 'Select basic-network',
         }),
       );
       expect(select).toHaveBeenCalledExactlyOnceWith(networks[0]);
@@ -221,7 +241,7 @@ describe('ConfigPicker', () => {
 
     it('offers Duplicate in the compact list too', async () => {
       const user = userEvent.setup();
-      fetchLibraryNetworks.mockResolvedValue(mixed());
+      fetchLibraryNetworks.mockResolvedValue(longList(...mixed()));
       renderPicker();
 
       await screen.findByTestId('config-item-saved:basic-network');
@@ -316,7 +336,7 @@ describe('ConfigPicker', () => {
 
     it('says nothing matches only for a search that filters everything out', async () => {
       const user = userEvent.setup();
-      fetchLibraryNetworks.mockResolvedValue([network('small-office', 'Branch office')]);
+      fetchLibraryNetworks.mockResolvedValue(longList(network('small-office', 'Branch office')));
       renderPicker();
       await screen.findByTestId('config-item-saved:small-office');
 

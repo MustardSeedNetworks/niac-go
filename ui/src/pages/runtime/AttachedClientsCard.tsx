@@ -92,6 +92,7 @@ export function AttachedClientsCard({ sessionId, fabric }: AttachedClientsCardPr
         <Alert tone="error">{t('runtime.clients.loadError', { error: error.message })}</Alert>
       ) : (
         <>
+          <TesterLead clients={clients ?? []} />
           <DataTable
             rows={clients ?? []}
             columns={columns}
@@ -112,5 +113,32 @@ export function AttachedClientsCard({ sessionId, fabric }: AttachedClientsCardPr
         </>
       )}
     </TableSection>
+  );
+}
+
+/**
+ * The line an operator looks for first: where their tester landed. It names
+ * the client heard from most recently, and how many others there are.
+ */
+function TesterLead({ clients }: { clients: ObservedClient[] }) {
+  const { t } = useTranslation('pages');
+  const latest = clients.reduce<ObservedClient | null>(
+    (newest, client) => (newest === null || client.lastSeen > newest.lastSeen ? client : newest),
+    null,
+  );
+  if (!latest) return null;
+  const where =
+    latest.device && latest.interface
+      ? t('runtime.clients.leadPort', {
+          mac: latest.mac,
+          device: latest.device,
+          port: latest.interface,
+        })
+      : t('runtime.clients.leadNetwork', { mac: latest.mac });
+  return (
+    <p className="font-semibold text-text-primary" data-testid="attached-clients-lead">
+      {where}
+      {clients.length > 1 && ` ${t('runtime.clients.leadOthers', { count: clients.length - 1 })}`}
+    </p>
   );
 }

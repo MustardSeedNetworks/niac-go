@@ -35,6 +35,9 @@ export type { ConfigPickerProps } from './ConfigPicker.types';
  *   ConfigPickerControls.tsx  — grid/list view toggle
  *   ConfigPickerList.tsx      — card grid + compact list presenters
  */
+/** Up to this many scenarios, the list is cards with no search or view toggle. */
+const FEW_SCENARIOS = 12;
+
 export function ConfigPicker({
   selection,
   onSelectUserConfig,
@@ -53,6 +56,7 @@ export function ConfigPicker({
   const duplicatePermission = useActionPermission('edit');
   const [search, setSearch] = useState('');
   const [viewMode, setViewMode] = useState<ViewMode>(() => readPref(VIEW_PREF_KEY, 'grid'));
+  const few = userConfigs.length <= FEW_SCENARIOS;
   const { isFavorite, toggleFavorite } = useFavorites(FAVORITES_STORAGE_KEY);
 
   // A failed list is reported as a failure, never as an empty library: the
@@ -268,37 +272,40 @@ export function ConfigPicker({
       )}
       <ActionFailure error={duplicateFailure.error} data-testid="config-duplicate-failed" />
 
-      {/* Search + view toggle */}
-      <div className="flex flex-wrap items-center gap-compact">
-        <div className="relative min-w-48 flex-1">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-text-muted" />
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder={t('configPicker.searchPlaceholder')}
-            data-testid="config-picker-search"
-            className="w-full rounded border border-surface-border bg-bg-surface/60 py-row pl-9 pr-3 text-sm text-text-primary placeholder:text-text-muted focus:border-brand-accent focus:outline-none"
-          />
+      {/* Search + view toggle, only once the list is long enough to need them:
+          the shipped library is eight scenarios, which read best as cards. */}
+      {!few && (
+        <div className="flex flex-wrap items-center gap-compact">
+          <div className="relative min-w-48 flex-1">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-text-muted" />
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder={t('configPicker.searchPlaceholder')}
+              data-testid="config-picker-search"
+              className="w-full rounded border border-surface-border bg-bg-surface/60 py-row pl-9 pr-3 text-sm text-text-primary placeholder:text-text-muted focus:border-brand-accent focus:outline-none"
+            />
+          </div>
+          <fieldset
+            className="flex rounded border border-surface-border bg-bg-surface/60 p-0.5"
+            aria-label={t('configPicker.viewDensityLabel')}
+          >
+            <ViewToggle
+              active={viewMode === 'grid'}
+              onClick={() => updateViewMode('grid')}
+              icon={<LayoutGrid className={iconSizes.md} />}
+              label={t('configPicker.cardView')}
+            />
+            <ViewToggle
+              active={viewMode === 'list'}
+              onClick={() => updateViewMode('list')}
+              icon={<List className={iconSizes.md} />}
+              label={t('configPicker.compactList')}
+            />
+          </fieldset>
         </div>
-        <fieldset
-          className="flex rounded border border-surface-border bg-bg-surface/60 p-0.5"
-          aria-label={t('configPicker.viewDensityLabel')}
-        >
-          <ViewToggle
-            active={viewMode === 'grid'}
-            onClick={() => updateViewMode('grid')}
-            icon={<LayoutGrid className={iconSizes.md} />}
-            label={t('configPicker.cardView')}
-          />
-          <ViewToggle
-            active={viewMode === 'list'}
-            onClick={() => updateViewMode('list')}
-            icon={<List className={iconSizes.md} />}
-            label={t('configPicker.compactList')}
-          />
-        </fieldset>
-      </div>
+      )}
 
       {/* Sectioned list — local upload pinned, then favorites, then everything else */}
       <ConfigsList
@@ -306,7 +313,7 @@ export function ConfigPicker({
         loading={loading}
         loadError={loadError}
         onRetry={() => void loadNetworks(() => false)}
-        viewMode={viewMode}
+        viewMode={few ? 'grid' : viewMode}
         isSelected={isItemSelected}
         isFavorite={isFavorite}
         onSelect={handleSelectItem}

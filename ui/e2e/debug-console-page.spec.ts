@@ -24,21 +24,11 @@ test.describe('Debug Console Page', () => {
     await expect(page).toHaveURL(/\/debug$/);
   });
 
-  test('should expose a reconnect / connection status control', async ({ page }) => {
-    const statusButton = page.getByTestId('debug-connection-status');
-    await expect(statusButton).toBeVisible();
-    await statusButton.focus();
-    await page.keyboard.press('Shift+Tab');
-    await page.keyboard.press('Tab');
-    await expect(statusButton).toBeFocused();
-    await expect(statusButton).toHaveAccessibleDescription(
-      /Connected to log stream|Click to reconnect/,
-    );
-    await expect(
-      page.getByRole('tooltip').filter({ hasText: /Connected to log stream|Click to reconnect/ }),
-    ).toBeVisible();
-    await page.keyboard.press('Escape');
-    await expect(statusButton).toBeFocused();
+  test('says the stream is live as a status, not a button', async ({ page }) => {
+    const status = page.getByTestId('debug-connection-status');
+    await expect(status).toHaveRole('status');
+    await expect(status).toContainText('Live');
+    await expect(page.getByRole('button', { name: 'Reconnect' })).toHaveCount(0);
   });
 });
 
