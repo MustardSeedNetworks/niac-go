@@ -112,8 +112,6 @@ describe('RunningSimulationCard', () => {
               },
             ],
           }}
-          stopping={false}
-          onStop={vi.fn()}
           message={null}
         />
       </MemoryRouter>,
