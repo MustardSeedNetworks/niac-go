@@ -33,5 +33,9 @@ export async function checkLongHistoryLayout(page: Page) {
     const nav = await openMobileSidebar(page);
     await nav.getByTestId('nav-item-devices').click();
     await expect(page).toHaveURL(/\/devices$/);
+    // The URL advances before the lazy Devices route finishes loading. Starting
+    // the next goto while that transition is still settling makes WebKit report
+    // the goto as interrupted by a navigation to /devices.
+    await expect(page.getByTestId('page-header-title')).toHaveText('Devices');
   }
 }
