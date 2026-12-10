@@ -2,6 +2,7 @@ package api
 
 import (
 	"encoding/json"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -259,5 +260,29 @@ func TestApproveAttachmentRoutePolicy(t *testing.T) {
 	policy := fetchRouteManifest(t)["/api/v1/attachment-policies"]
 	if !policy.CSRF || !policy.RateLimited || policy.Scope != scopeAdmin {
 		t.Fatalf("route policy = %+v, want csrf + rate limit + admin scope", policy)
+	}
+}
+
+// D-NIAC-86: an approval that switches modes asks the daemon to replace what
+// it contradicts and reports what it replaced.
+func TestApproveAttachmentForwardsReplaceAndReportsReplaced(t *testing.T) {
+	daemon := &preflightDaemon{replaced: []string{"en10=direct"}}
+	server := &Server{daemon: daemon, logger: slog.New(slog.DiscardHandler)}
+	rec := httptest.NewRecorder()
+	server.approveAttachment(rec, httptest.NewRequest(http.MethodPost, "/api/v1/attachment-policies",
+		strings.NewReader(`{"interface":"en10","mode":"access","accessVlan":200,"replace":true}`)))
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d; body=%s", rec.Code, rec.Body.String())
+	}
+	if !daemon.approval.Replace || daemon.approval.AccessVLAN != 200 {
+		t.Fatalf("daemon saw %+v, want replace with access VLAN 200", daemon.approval)
+	}
+	var response AttachmentApprovalResponse
+	if err := json.NewDecoder(rec.Body).Decode(&response); err != nil {
+		t.Fatal(err)
+	}
+	if len(response.Replaced) != 1 || response.Replaced[0] != "en10=direct" {
+		t.Fatalf("replaced = %v, want [en10=direct]", response.Replaced)
 	}
 }

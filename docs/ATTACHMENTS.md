@@ -143,6 +143,18 @@ approval to its policy file, applies it at once (no restart), and logs
 `event=attachment.approved` with the user, interface and mode. The next start
 on that interface just runs.
 
+Physical connection offers every mode (direct, access VLAN, trunk), starting on
+the interface's approved one. Pick a binding the interface is not approved for
+and Start runs preflight first; when the missing approval is all that stands in
+the way, the same dialog asks for it, naming the approval it replaces. Direct
+and the tagged modes replace each other, an access approval moves to the new
+VLAN, and a trunk widens to carry it, so sessions on its other VLANs keep
+theirs. The change applies at once. An approval that came from an
+`--attachment-policy` flag cannot be replaced this way; remove the flag. On
+Linux the approval helper only adds approvals (ADR 0011), so a switch that
+replaces one answers with the `sudo niac attachment-policy add --replace`
+command instead.
+
 The CLI does the same: `niac simulation start -i en10 ...` asks on a terminal,
 and `--approve-interface` approves without asking, in the start's
 `--attachment-mode` (direct when none is named). Without a terminal or the flag

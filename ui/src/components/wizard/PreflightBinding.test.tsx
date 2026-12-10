@@ -90,7 +90,9 @@ describe('PreflightStep binding inputs', () => {
     );
   });
 
-  it('offers only policy-approved modes', async () => {
+  // D-NIAC-86 (§30): every mode is offered, starting on the interface's
+  // approved one; a mode it is not approved for is approved at start.
+  it('offers every mode, starting on the approved one', async () => {
     policies({
       policies: [
         { interface: 'eth0', mode: 'trunk', allowedVlans: [200, 210] },
@@ -102,25 +104,27 @@ describe('PreflightStep binding inputs', () => {
     render(<PreflightStep request={request} onStart={vi.fn()} />);
 
     const mode = (await screen.findByTestId('wizard-attachment-mode')) as HTMLSelectElement;
-    expect([...mode.options].map((option) => option.value)).toEqual(['trunk']);
-    expect(mode.value).toBe('trunk');
+    expect([...mode.options].map((option) => option.value)).toEqual(['direct', 'access', 'trunk']);
+    await waitFor(() => expect(mode.value).toBe('trunk'));
+    expect(screen.getByTestId('wizard-access-vlan')).toHaveValue(200);
   });
 
-  it('offers only policy-approved VLANs, and none at all in direct mode', async () => {
-    policies({
-      policies: [
-        { interface: 'eth0', mode: 'trunk', allowedVlans: [200, 210] },
-        { interface: 'eth0', mode: 'direct' },
-      ],
-    });
+  it('takes any VLAN, suggests the approved ones, and asks none in direct mode', async () => {
+    policies({ policies: [{ interface: 'eth0', mode: 'trunk', allowedVlans: [200, 210] }] });
     attachments({ routed: true, attachments: ['cyberscope'] });
     const user = userEvent.setup();
 
     render(<PreflightStep request={request} onStart={vi.fn()} />);
 
-    await waitFor(() => expect(screen.getByTestId('wizard-access-vlan').tagName).toBe('SELECT'));
-    const vlan = screen.getByTestId('wizard-access-vlan') as HTMLSelectElement;
-    expect([...vlan.options].map((option) => option.value)).toEqual(['200', '210']);
+    const vlan = await screen.findByTestId('wizard-access-vlan');
+    const suggestions = document.getElementById('preflight-approved-vlans');
+    expect([...(suggestions?.querySelectorAll('option') ?? [])].map((o) => o.value)).toEqual([
+      '200',
+      '210',
+    ]);
+    await user.clear(vlan);
+    await user.type(vlan, '300');
+    expect(screen.getByTestId('wizard-no-policy-notice')).toBeInTheDocument();
 
     await user.selectOptions(screen.getByTestId('wizard-attachment-mode'), 'direct');
     expect(screen.queryByTestId('wizard-access-vlan')).not.toBeInTheDocument();

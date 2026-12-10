@@ -1,4 +1,9 @@
-import type { AttachmentMode, AttachmentPolicy } from '../../api/fabric-types';
+import type {
+  AttachmentMode,
+  AttachmentPolicy,
+  SimulationPreflightReport,
+} from '../../api/fabric-types';
+import { bindingLabel } from '../simulation/InterfacePicker';
 
 /**
  * Binding choices derived from the operator's approved policies for one host
@@ -39,4 +44,39 @@ export const bindingOptions = (
     options.vlansByMode[mode].sort((a, b) => a - b);
   }
   return options;
+};
+
+/** Every mode a binding can take; the picker offers all of them (§30). */
+export const ALL_MODES: readonly AttachmentMode[] = ['direct', 'access', 'trunk'];
+
+/** Whether a policy approves this exact binding, as the daemon's check does. */
+export const approvesBinding = (
+  policies: readonly AttachmentPolicy[],
+  interfaceName: string,
+  mode: AttachmentMode,
+  vlan: number,
+): boolean =>
+  policies.some((policy) => {
+    if (policy.interface !== interfaceName || policy.mode !== mode) return false;
+    if (mode === 'trunk') return (policy.allowedVlans ?? []).includes(vlan);
+    if (mode === 'access') return policy.accessVlan === vlan;
+    return true;
+  });
+
+/** The interface's approvals in the policy file's syntax: en10=access:200. */
+export const interfaceApprovals = (
+  policies: readonly AttachmentPolicy[],
+  interfaceName: string,
+): string[] =>
+  policies
+    .filter((policy) => policy.interface === interfaceName)
+    .map((policy) => `${interfaceName}=${bindingLabel(policy)}`);
+
+/** Preflight found nothing wrong except that the binding is not approved. */
+export const onlyApprovalMissing = (report: SimulationPreflightReport): boolean => {
+  const diagnostics = report.diagnostics ?? [];
+  return (
+    diagnostics.length > 0 &&
+    diagnostics.every((diagnostic) => diagnostic.code === 'attachment_policy_denied')
+  );
 };

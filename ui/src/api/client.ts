@@ -1,8 +1,9 @@
 import type { InterfaceFaultPayload } from './api-response-types';
 import type {
+  AttachmentApproval,
+  AttachmentApprovalResponse,
   AttachmentPin,
   AttachmentPoliciesResponse,
-  AttachmentPolicy,
   ObservedClient,
   SimulationAttachments,
 } from './fabric-types';
@@ -314,8 +315,8 @@ export const fetchSimulationStatus = () => deduplicatedGet<SimulationStatus>('/a
 export const fetchAttachmentPolicies = () =>
   deduplicatedGet<AttachmentPoliciesResponse>('/api/v1/attachment-policies');
 /** Approve one interface binding for simulated traffic, confirmed with the administrator's password. */
-export const approveAttachment = (policy: AttachmentPolicy, password: string) =>
-  requestWithStepUp<AttachmentPoliciesResponse>(password, '/api/v1/attachment-policies', policy, {
+export const approveAttachment = (approval: AttachmentApproval, password: string) =>
+  requestWithStepUp<AttachmentApprovalResponse>(password, '/api/v1/attachment-policies', approval, {
     method: 'POST',
   });
 // Reading, checking and starting a scenario compiles it, which for a

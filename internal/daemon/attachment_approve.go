@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"runtime"
 	"slices"
+	"strings"
 
 	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
 
@@ -26,7 +27,7 @@ import (
 // helper behind niac-attachment-approve.socket (ADR 0011). A daemon with
 // neither (a foreground run as a user, a container) would write an approval
 // it ignores on restart, so it refuses and names the root command instead.
-func (d *Daemon) ApproveAttachment(request api.AttachmentPolicy) error {
+func (d *Daemon) ApproveAttachment(request api.AttachmentApproval) ([]string, error) {
 	policy := fabric.PhysicalAttachmentPolicy{
 		Interface: request.Interface, Mode: fabric.AttachmentMode(request.Mode),
 		AccessVLAN: request.AccessVLAN, AllowedVLANs: request.AllowedVLANs,
@@ -34,38 +35,100 @@ func (d *Daemon) ApproveAttachment(request api.AttachmentPolicy) error {
 	switch policy.Mode {
 	case fabric.ModeDirect, fabric.ModeAccess, fabric.ModeTrunk:
 	default:
-		return apierr.Invalid("mode", "The attachment mode is not valid.", "Use direct, access, or trunk.")
+		return nil, apierr.Invalid("mode", "The attachment mode is not valid.", "Use direct, access, or trunk.")
 	}
 	names, err := d.listInterfaces()
 	if err != nil {
-		return fmt.Errorf("list host interfaces: %w", err)
+		return nil, fmt.Errorf("list host interfaces: %w", err)
 	}
 	if !slices.Contains(names, policy.Interface) {
-		return interfaceNotFound(policy.Interface, names, nil)
+		return nil, interfaceNotFound(policy.Interface, names, nil)
 	}
 	entry := attachpolicy.Format(policy)
 	if _, parseErr := attachpolicy.Parse(entry); parseErr != nil {
-		return apierr.Invalid("mode", "The attachment mode or its VLANs are not valid.",
+		return nil, apierr.Invalid("mode", "The attachment mode or its VLANs are not valid.",
 			"Use direct, access with one VLAN from 1 to 4094, or trunk with VLANs in ascending order.")
 	}
 
 	d.policyMu.Lock()
 	defer d.policyMu.Unlock()
+	if request.Replace {
+		return d.replaceApproval(policy, names)
+	}
 	merged := attachpolicy.Merge(d.cfg.AttachmentPolicies, []attachpolicy.Policy{policy})
 	if err = attachpolicy.Validate(merged); err != nil {
-		return apierr.Wrap(err, apierr.Conflict,
+		return nil, apierr.Wrap(err, apierr.Conflict,
 			fmt.Sprintf("Interface %s is already approved in a way %s contradicts.", policy.Interface, entry),
 			"Pick the mode the interface is already approved for, or replace that approval with "+
 				"`"+replaceCommand(entry)+"`; the daemon applies it without a restart.").WithField("mode")
 	}
 	if len(merged) == len(d.cfg.AttachmentPolicies) {
-		return nil
+		return nil, nil
 	}
 	if err = d.recordApproval(policy, entry, names); err != nil {
-		return err
+		return nil, err
 	}
 	d.cfg.AttachmentPolicies = merged
-	return nil
+	return nil, nil
+}
+
+// replaceApproval switches an interface to policy the way
+// attachpolicy.Transition decides and returns the entries it replaced. Only
+// the policy file's entries can be replaced: one from an --attachment-policy
+// flag is the operator's command line. The Linux helper only adds (ADR 0011),
+// so a replacement it would have to make is answered with the root command.
+func (d *Daemon) replaceApproval(policy attachpolicy.Policy, names []string) ([]string, error) {
+	approval := attachpolicy.Transition(d.cfg.AttachmentPolicies, policy)
+	entry := attachpolicy.Format(policy)
+	replaced := make([]string, len(approval.Replaced))
+	for i, old := range approval.Replaced {
+		replaced[i] = attachpolicy.Format(old)
+		if slices.ContainsFunc(d.cfg.AttachmentPolicyFlags, func(flag attachpolicy.Policy) bool {
+			return attachpolicy.Format(flag) == replaced[i]
+		}) {
+			return nil, apierr.New(
+				apierr.Conflict,
+				fmt.Sprintf(
+					"%s is approved by the daemon's --attachment-policy %s flag, which an approval cannot replace.",
+					policy.Interface,
+					replaced[i],
+				),
+				"Remove that flag from the daemon's command line and restart it, or pick the mode it approves.",
+			).
+				WithField("mode")
+		}
+	}
+	if len(approval.Replaced) == 0 &&
+		slices.ContainsFunc(d.cfg.AttachmentPolicies, func(held attachpolicy.Policy) bool {
+			return attachpolicy.Format(held) == attachpolicy.Format(approval.Result)
+		}) {
+		return nil, nil
+	}
+	path := d.cfg.AttachmentPolicyFile
+	switch {
+	case path != "" && attachpolicy.CanWrite(d.cfg.AttachmentPolicyTrust):
+		if _, err := attachpolicy.Replace(path, d.cfg.AttachmentPolicyTrust, policy); err != nil {
+			if errors.Is(err, attachpolicy.ErrUntrusted) {
+				return nil, untrustedPolicyFile(path, err)
+			}
+			return nil, fmt.Errorf("record attachment approval in %s: %w", path, err)
+		}
+	case len(approval.Replaced) == 0:
+		if err := d.recordApproval(approval.Result, attachpolicy.Format(approval.Result), names); err != nil {
+			return nil, err
+		}
+	default:
+		return nil, apierr.New(apierr.PermissionDenied,
+			fmt.Sprintf("Switching %s to %s replaces %s, and the approval helper only adds approvals.",
+				policy.Interface, entry, strings.Join(replaced, ", ")),
+			"Run `"+replaceCommand(entry)+"`; the daemon applies it without a restart.")
+	}
+	fromFile, err := attachpolicy.Load(path, d.cfg.AttachmentPolicyTrust)
+	if err != nil {
+		return nil, fmt.Errorf("re-read %s after recording the approval: %w", path, err)
+	}
+	d.cfg.AttachmentPolicies = attachpolicy.Merge(d.cfg.AttachmentPolicyFlags, fromFile)
+	return replaced, nil
 }
 
 // recordApproval writes entry to the policy file, directly or through the

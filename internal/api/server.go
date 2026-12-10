@@ -436,7 +436,8 @@ type DaemonController interface {
 	AttachmentPolicies() []fabric.PhysicalAttachmentPolicy
 	// ApproveAttachment records an administrator's approval of one binding
 	// and applies it; its refusals are apierr values naming the next step.
-	ApproveAttachment(policy AttachmentPolicy) error
+	// It returns the approvals it replaced, as policy-file entries.
+	ApproveAttachment(approval AttachmentApproval) ([]string, error)
 	SimulationAttachments(req SimulationRequest) (SimulationAttachments, error)
 	StartSimulation(req SimulationRequest) error
 	// PinAttachmentClient fixes one client MAC to one pool port of a running

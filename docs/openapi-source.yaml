@@ -223,7 +223,11 @@ operations:
       `allowedVlans` for trunk) in the daemon's root-owned policy file and
       applies it without a restart, then returns the approved set. The
       interface must exist on the host (interface_not_found otherwise); a
-      binding that contradicts one already approved is a conflict; a daemon
+      binding that contradicts one already approved is a conflict unless the
+      body sets `"replace": true`, which switches the interface (direct and the
+      tagged modes replace each other, access moves to the new VLAN, a trunk
+      widens) and lists what it replaced in `replaced`; an approval from an
+      --attachment-policy flag cannot be replaced. A daemon
       that does not run as root (the Linux service account) cannot record it
       and answers permission_denied naming the `sudo niac attachment-policy add`
       command. Logged as event=attachment.approved.
