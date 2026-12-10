@@ -21,14 +21,12 @@ gate = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(gate)
 
 REGISTRY_SAMPLE = """
-const DashboardPage = lazy(() =>
-  import('./pages/DashboardPage').then((m) => ({ default: m.DashboardPage })),
+const DashboardPage = lazyPage(() => import('./pages/DashboardPage').then((m) => m.DashboardPage));
+const LibraryWalksPage = lazyPage(() =>
+  import('./pages/LibraryFilesPage').then((m) => m.LibraryWalksPage),
 );
-const LibraryWalksPage = lazy(() =>
-  import('./pages/LibraryFilesPage').then((m) => ({ default: m.LibraryWalksPage })),
-);
-const LibraryPcapsPage = lazy(() =>
-  import('./pages/LibraryFilesPage').then((m) => ({ default: m.LibraryPcapsPage })),
+const LibraryPcapsPage = lazyPage(() =>
+  import('./pages/LibraryFilesPage').then((m) => m.LibraryPcapsPage),
 );
 """
 
