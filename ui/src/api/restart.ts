@@ -8,6 +8,9 @@ import { requestWithStepUp } from './stepUp';
  * screen to AuthGate: it waits for the restarted daemon, then shows sign-in.
  */
 
+/** How long one /__version probe may take while NIAC restarts. */
+const PROBE_TIMEOUT_MS = 2000;
+
 /** Dispatched with the running daemon's startedAt once a restart is accepted. */
 export const RESTARTING_EVENT = 'niac:restarting';
 
@@ -35,7 +38,12 @@ export async function restartNiac(password: string): Promise<void> {
 export async function daemonStartedAt(signal: AbortSignal): Promise<string | null> {
   let response: Response;
   try {
-    response = await fetch(buildUrl('/__version'), { cache: 'no-store', signal });
+    // Each probe gives up on its own: a connection to the process that just
+    // went away must not hold the wait until the browser's own timeout.
+    response = await fetch(buildUrl('/__version'), {
+      cache: 'no-store',
+      signal: AbortSignal.any([signal, AbortSignal.timeout(PROBE_TIMEOUT_MS)]),
+    });
   } catch (err) {
     warnOnce('restart-poll', err);
     return null;
