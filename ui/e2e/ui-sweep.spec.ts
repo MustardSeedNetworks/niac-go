@@ -20,20 +20,20 @@ import { withIsolatedDaemon } from './isolated-daemon';
 const RAIL_PAGES = [
   'root',
   'runtime',
+  'topology',
+  'devices',
+  'alerts',
+  'packets',
+  'debug',
+  'segments',
+  'traffic',
   'new-simulation',
   'device-config',
   'library/walks',
   'library/pcaps',
-  'segments',
-  'devices',
-  'topology',
-  'packets',
-  'debug',
   'config-diff',
   'walk-validator',
   'walk-analyzer',
-  'traffic',
-  'alerts',
 ];
 
 /**
@@ -183,6 +183,10 @@ async function crawlPage(page: Page, path: string) {
 async function railPages(page: Page): Promise<string[]> {
   const rail = page.getByTestId('sidebar-desktop');
   await expect(rail.getByTestId('nav-item-root')).toBeVisible();
+  // A collapsible group lists its pages only once opened.
+  for (const toggle of await rail.locator('[data-testid^="nav-group-toggle-"]').all()) {
+    if ((await toggle.getAttribute('aria-expanded')) === 'false') await toggle.click();
+  }
   const ids = await rail
     .locator('[data-testid^="nav-item-"]')
     .evaluateAll((items) => items.map((item) => item.getAttribute('data-testid') ?? ''));
@@ -296,7 +300,9 @@ test('the running Simulation page downloads its YAML, sets the debug level and s
     for await (const chunk of yaml) content += chunk;
     expect(content).toContain('MED-ACC-SW01');
 
-    await page.getByText('Advanced', { exact: true }).click();
+    // The level lives on Logs; it applies to the running stack only.
+    await page.goto(`${baseURL}/debug`);
+    await page.getByTestId('debug-level-toggle').click();
     // The radio is visually hidden; the operator presses its label.
     await page.getByTestId('debug-level-control').getByText('Trace', { exact: true }).click();
     await expect(page.getByTestId('debug-level-trace')).toBeChecked();
@@ -307,6 +313,7 @@ test('the running Simulation page downloads its YAML, sets the debug level and s
       })
       .toBe('trace');
 
+    await page.goto(`${baseURL}/runtime`);
     await page.getByTestId('runtime-stop').click();
     await page.getByRole('dialog').getByRole('button', { name: 'Stop', exact: true }).click();
     await expect(page.getByTestId('status-rollup')).toHaveAttribute('data-state', 'idle');

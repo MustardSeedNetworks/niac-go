@@ -6,7 +6,7 @@
  * render its per-line and per-file tables for axe.
  */
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, userEvent, within } from 'storybook/test';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
 import type { WalkBatchValidationResponse, WalkValidationResponse } from '../api/types';
 import {
   EMPTY_ROUTES,
@@ -99,12 +99,15 @@ export const Loaded: Story = {
   },
 };
 
-/** After Validate all: the per-file batch results table. */
+/** After Validate running walks: the per-file batch results table. */
 export const BatchResults: Story = {
   parameters: { api: { ...LOADED_ROUTES, ...validateRoutes } },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await userEvent.click(await canvas.findByRole('button', { name: /validate all/i }));
+    const validateRunning = await canvas.findByTestId('walk-validate-running');
+    // It checks the running scenario's walks, so it waits for the status poll.
+    await waitFor(() => expect(validateRunning).not.toHaveAttribute('aria-disabled', 'true'));
+    await userEvent.click(validateRunning);
     await expect(await canvas.findByText('juniper/ex4300.walk')).toBeInTheDocument();
   },
 };
