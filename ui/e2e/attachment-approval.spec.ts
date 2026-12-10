@@ -19,6 +19,8 @@ import { signInAsAdministrator, withIsolatedDaemon } from './isolated-daemon';
  */
 
 async function loopbackOf(page: Page): Promise<string> {
+  // Loopback sits behind Show all interfaces, with the tunnels and bridges.
+  await page.getByTestId('start-panel-show-all-interfaces').check();
   // The list loads after the page; read it once it has.
   await expect(page.getByTestId('interface-e2e-dry-run0')).toBeAttached();
   const loopback = await page
