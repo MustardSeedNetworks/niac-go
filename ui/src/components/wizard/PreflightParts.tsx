@@ -2,8 +2,39 @@ import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toActionError } from '../../api/actionError';
 import type { SimulationPreflightReport } from '../../api/fabric-types';
+import { useActionPermission } from '../../contexts/ScopeContext';
+import { ActionButton } from '../../ui/ActionButton';
 import { ActionFailure } from '../../ui/ActionFailure';
 import { SmallText } from '../../ui/Typography';
+
+/**
+ * Checks without starting. A token that may not start cannot check either, so
+ * it sees only the disabled Start and its reason, not a second dead button.
+ */
+export function CheckOnlyButton({
+  onClick,
+  checking,
+  disabled,
+}: {
+  onClick: () => void;
+  checking: boolean;
+  disabled: boolean;
+}) {
+  const { t } = useTranslation('pages');
+  if (useActionPermission('start').disabled) return null;
+  return (
+    <ActionButton
+      action="start"
+      variant="ghost"
+      data-testid="wizard-preflight-check"
+      onClick={onClick}
+      loading={checking}
+      disabled={disabled}
+    >
+      {t('newSimWizard.preflight.checkLabel')}
+    </ActionButton>
+  );
+}
 
 /**
  * Why the last Start was refused. It stays beside Start until the operator

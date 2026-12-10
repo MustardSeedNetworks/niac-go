@@ -26,6 +26,7 @@ import { bindingOptions } from './attachment-options';
 import {
   ApprovalNotice,
   attachmentPickable,
+  CheckOnlyButton,
   ConnectionOptions,
   PreflightReportView,
   StartError,
@@ -313,16 +314,11 @@ export function PreflightStep({
         >
           {t('newSimWizard.preflight.startLabel')}
         </ActionButton>
-        <ActionButton
-          action="start"
-          variant="ghost"
-          data-testid="wizard-preflight-check"
+        <CheckOnlyButton
           onClick={() => void runPreflight(payload)}
-          loading={checking}
+          checking={checking}
           disabled={discovering || bindingInvalid}
-        >
-          {t('newSimWizard.preflight.checkLabel')}
-        </ActionButton>
+        />
       </div>
       <StartProgress checking={checking && !approveOpen} starting={starting} />
       <StartError error={startError} />
