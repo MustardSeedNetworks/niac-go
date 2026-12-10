@@ -43,6 +43,31 @@ func TestYAMLRewritesTheSingleDNSServer(t *testing.T) {
 			"dhcp:\n  domain_name_servers: [10.0.0.10, 10.0.0.11]\n",
 		},
 		{"not YAML at all", "dhcp: [unclosed\n", "dhcp: [unclosed\n"},
+		{
+			"CRLF line endings",
+			"devices:\r\n  - dhcp:\r\n      domain_name_server: 10.0.0.10\r\n      router: 10.0.0.1\r\n",
+			"devices:\r\n  - dhcp:\r\n      domain_name_servers: [10.0.0.10]\r\n      router: 10.0.0.1\r\n",
+		},
+		{
+			"CR-only line endings",
+			"dhcp:\r  router: 10.0.0.1\r  domain_name_server: 10.0.0.10\r",
+			"dhcp:\r  router: 10.0.0.1\r  domain_name_servers: [10.0.0.10]\r",
+		},
+		{
+			"multibyte text before the key on its line",
+			"dhcp: {domain_search: [\"\u00e9cole.example\"], domain_name_server: 10.0.0.10}\n",
+			"dhcp: {domain_search: [\"\u00e9cole.example\"], domain_name_servers: [10.0.0.10]}\n",
+		},
+		{
+			"truncated mid-value",
+			"dhcp:\n  domain_name_server: 10.0.0.",
+			"dhcp:\n  domain_name_servers: [10.0.0.]",
+		},
+		{
+			"empty flow value with a following key",
+			"dhcp: {domain_name_server: '', router: 10.0.0.1}\n",
+			"dhcp: {router: 10.0.0.1}\n",
+		},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
@@ -79,9 +104,9 @@ func TestTreeMigratesAndBacksUpOnlyWhatChanged(t *testing.T) {
 		}
 	}
 
-	migrated, err := schemamigrate.Tree(root, backups)
-	if err != nil || !slices.Equal(migrated, []string{stale}) {
-		t.Fatalf("migrated %v, %v; want only %s", migrated, err, stale)
+	result, err := schemamigrate.Tree(root, backups)
+	if err != nil || !slices.Equal(result.Migrated, []string{stale}) || len(result.Failed) != 0 {
+		t.Fatalf("migrated %+v, %v; want only %s", result, err, stale)
 	}
 	data, _ := os.ReadFile(stale)
 	if _, loadErr := config.LoadYAMLBytes(data); loadErr != nil {
@@ -95,7 +120,52 @@ func TestTreeMigratesAndBacksUpOnlyWhatChanged(t *testing.T) {
 	if err != nil || string(backup) != old {
 		t.Fatalf("backup = %q, %v; want the original", backup, err)
 	}
-	if again, _ := schemamigrate.Tree(root, backups); len(again) != 0 {
-		t.Fatalf("second run migrated %v", again)
+	if again, _ := schemamigrate.Tree(root, backups); len(again.Migrated) != 0 {
+		t.Fatalf("second run migrated %v", again.Migrated)
 	}
+}
+
+// A file the migration cannot rewrite is reported and left as it was, and the
+// walk goes on to the next file.
+func TestTreeKeepsWalkingPastAFileItCannotMigrate(t *testing.T) {
+	root, backups := t.TempDir(), t.TempDir()
+	broken := filepath.Join(root, "a-broken.yaml")
+	stale := filepath.Join(root, "b-stale.yaml")
+	brokenText := "dhcp:\n  domain_name_server:\n    nested: map\n"
+	for path, data := range map[string]string{broken: brokenText, stale: "dhcp:\n  domain_name_server: 10.0.0.10\n"} {
+		if err := os.WriteFile(path, []byte(data), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	result, err := schemamigrate.Tree(root, backups)
+	if err != nil || result.Failed[broken] == nil || !slices.Equal(result.Migrated, []string{stale}) {
+		t.Fatalf("result = %+v, %v; want %s failed and %s migrated", result, err, broken, stale)
+	}
+	if data, _ := os.ReadFile(broken); string(data) != brokenText {
+		t.Fatalf("the failed file changed:\n%s", data)
+	}
+}
+
+// No input may panic the migration: it runs at daemon start, and a panic
+// there is the outage the migration exists to prevent.
+func FuzzYAML(f *testing.F) {
+	for _, seed := range []string{
+		"dhcp:\n  domain_name_server: 10.0.0.10\n",
+		"dhcp:\r\n  domain_name_server: \"10.0.0.10\" # c\r\n",
+		"dhcp:\r  domain_name_server: 10.0.0.10\r",
+		"dhcp: {a: \"\u00e9\u2028\", domain_name_server: ~}\n",
+		"\ufeffdhcp:\n\tdomain_name_server: 1\n",
+		"dhcp:\n  domain_name_server: |\n    10.0.0.10\n",
+	} {
+		f.Add([]byte(seed))
+	}
+	f.Fuzz(func(t *testing.T, source []byte) {
+		migrated, applied, err := schemamigrate.YAML(source)
+		if err != nil || len(applied) == 0 {
+			return
+		}
+		if again, reapplied, againErr := schemamigrate.YAML(migrated); againErr != nil || len(reapplied) != 0 {
+			t.Fatalf("migrated output is not stable: %q -> %q (%v, %v)", migrated, again, reapplied, againErr)
+		}
+	})
 }

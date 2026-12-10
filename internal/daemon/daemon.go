@@ -153,6 +153,9 @@ type Daemon struct {
 	sessions   *sessionRegistry
 	trunks     map[string]*managedTrunkCapture
 	recovery   *api.SimulationRecovery
+	// migrationFailures maps each saved scenario the start-up migration could
+	// not bring up to the schema to why, for the recovery card.
+	migrationFailures map[string]error
 	// startSimulation is injectable so replacement failure and cleanup are deterministic in tests.
 	startSimulation simulationStarter
 	// capture is the optional standalone packet-capture session that

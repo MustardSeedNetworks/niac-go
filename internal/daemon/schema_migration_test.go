@@ -107,3 +107,42 @@ func writeScenario(t *testing.T, path, data string) {
 		t.Fatal(err)
 	}
 }
+
+// A saved running session whose scenario the migration cannot rewrite still
+// fails to restart, and the card says why and what to do: the file is the
+// earlier release's, and the operator has to bring it to the schema.
+func TestUnmigratableSavedSessionExplainsItself(t *testing.T) {
+	t.Setenv(e2eDryRunEnv, "true")
+	configsDir := t.TempDir()
+	t.Setenv("NIAC_LIBRARY_ROOT", t.TempDir())
+	t.Setenv("NIAC_CONFIGS_DIR", configsDir)
+	recoveryPath := filepath.Join(t.TempDir(), activeSimulationFileName)
+
+	first := recoveryTestDaemon(t, recoveryPath)
+	if err := first.StartSimulation(
+		api.SimulationRequest{Interface: "recovery0", ConfigData: validRecoveryConfig},
+	); err != nil {
+		t.Fatal(err)
+	}
+	first.mu.Lock()
+	if err := first.stopSimulationLocked(false); err != nil {
+		first.mu.Unlock()
+		t.Fatal(err)
+	}
+	first.mu.Unlock()
+	inline, err := filepath.Glob(filepath.Join(configsDir, "*.yaml"))
+	if err != nil || len(inline) != 1 {
+		t.Fatalf("inline scenario files = %v, %v", inline, err)
+	}
+	writeScenario(t, inline[0], validRecoveryConfig+"    dhcp:\n      domain_name_server:\n        nested: map\n")
+
+	second := recoveryTestDaemon(t, recoveryPath)
+	second.cfg.DataDir = t.TempDir()
+	second.migrateSavedScenarios()
+	second.recoverActiveSimulation()
+	status := second.GetStatus()
+	if status.Recovery == nil || len(status.Recovery.Failed) != 1 ||
+		!strings.Contains(status.Recovery.Failed[0].Reason, "could not migrate this saved scenario") {
+		t.Fatalf("recovery = %+v; want the session failed with the migration hint", status.Recovery)
+	}
+}

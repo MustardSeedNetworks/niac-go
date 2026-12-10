@@ -16,34 +16,46 @@ const maxScenarioBytes = 256 << 20
 // backupDirMode keeps the operator's backed-up scenarios private to the daemon.
 const backupDirMode = 0o700
 
-// Tree migrates every .yaml and .yml file below root and reports the files it
-// rewrote. A missing root is not an error: most installs have no copy of most
-// of the places a scenario can live.
-func Tree(root, backupDir string) ([]string, error) {
-	var migrated []string
+// Result is what one Tree walk did: the files it rewrote, and each file it
+// could not migrate with the reason. A failed file keeps its original bytes.
+type Result struct {
+	Migrated []string
+	Failed   map[string]error
+}
+
+// Tree migrates every .yaml and .yml file below root. One file's failure does
+// not stop the walk; only a root that cannot be read at all is an error. A
+// missing root is not: most installs have no copy of most of the places a
+// scenario can live.
+func Tree(root, backupDir string) (Result, error) {
+	result := Result{Failed: map[string]error{}}
 	err := filepath.WalkDir(root, func(path string, entry fs.DirEntry, walkErr error) error {
 		if walkErr != nil {
-			if errors.Is(walkErr, fs.ErrNotExist) {
-				return nil
+			if path == root {
+				return walkErr
 			}
-			return walkErr
+			result.Failed[path] = walkErr
+			return nil
 		}
-		if entry.Type()&fs.ModeSymlink != 0 || !entry.Type().IsRegular() {
+		if !entry.Type().IsRegular() {
 			return nil
 		}
 		if ext := strings.ToLower(filepath.Ext(path)); ext != ".yaml" && ext != ".yml" {
 			return nil
 		}
 		changed, fileErr := File(path, backupDir)
-		if fileErr != nil {
-			return fileErr
-		}
-		if changed {
-			migrated = append(migrated, path)
+		switch {
+		case fileErr != nil:
+			result.Failed[path] = fileErr
+		case changed:
+			result.Migrated = append(result.Migrated, path)
 		}
 		return nil
 	})
-	return migrated, err
+	if errors.Is(err, fs.ErrNotExist) {
+		err = nil
+	}
+	return result, err
 }
 
 // File migrates one scenario file in place. When it changes, the original is

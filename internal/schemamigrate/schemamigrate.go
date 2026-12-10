@@ -11,9 +11,10 @@
 package schemamigrate
 
 import (
+	"bytes"
 	"fmt"
 	"slices"
-	"strings"
+	"unicode/utf8"
 
 	"gopkg.in/yaml.v3"
 )
@@ -65,38 +66,213 @@ func parse(source []byte) (*yaml.Node, bool) {
 // list dhcp.domain_name_servers that replaced it in v0.144.0 (#3362). An empty
 // value is dropped: it offered no resolver, and an empty list entry is not an
 // address.
+//
+// The edit is made in the source text so the rest of the operator's file keeps
+// its exact bytes. When a node's position does not lead back to the key in the
+// text, the document is re-encoded from the tree instead: less faithful to the
+// operator's formatting, but migrated.
 func dhcpDomainNameServers(source []byte, root *yaml.Node) ([]byte, bool, error) {
-	lines := strings.SplitAfter(string(source), "\n")
-	type edit struct{ key, value *yaml.Node }
-	var edits []edit
+	var found []dnsKey
 	walkMappings(root, func(key string, value *yaml.Node) {
 		if key != "dhcp" || value.Kind != yaml.MappingNode {
 			return
 		}
 		for index := 0; index+1 < len(value.Content); index += 2 {
-			if value.Content[index].Value == "domain_name_server" {
-				edits = append(edits, edit{value.Content[index], value.Content[index+1]})
+			if value.Content[index].Value == legacyDNSKey {
+				found = append(found, dnsKey{mapping: value, index: index})
 			}
 		}
 	})
-	// Bottom-up, so an edit never moves a line a later one still points at.
-	for _, found := range slices.Backward(edits) {
-		key, value := found.key, found.value
-		if value.Kind != yaml.ScalarNode || key.Line != value.Line {
-			return nil, false, fmt.Errorf("line %d: domain_name_server is not a single address", key.Line)
-		}
-		line := lines[key.Line-1]
-		start, end := key.Column-1, value.Column-1+scalarWidth(line[value.Column-1:])
-		if value.Value == "" || value.Tag == "!!null" {
-			lines[key.Line-1] = dropKey(line, start, end)
-			continue
-		}
-		lines[key.Line-1] = line[:start] + "domain_name_servers: [" + line[value.Column-1:end] + "]" + line[end:]
-	}
-	if len(edits) == 0 {
+	if len(found) == 0 {
 		return source, false, nil
 	}
-	return []byte(strings.Join(lines, "")), true, nil
+	for _, key := range found {
+		if value := key.value(); value.Kind != yaml.ScalarNode {
+			return nil, false, fmt.Errorf("line %d: %s is not a single address", value.Line, legacyDNSKey)
+		}
+	}
+	if edited, ok := editDNSKeys(source, found); ok {
+		return edited, true, nil
+	}
+	return reencodeDNSKeys(root, found)
+}
+
+const (
+	legacyDNSKey  = "domain_name_server"
+	currentDNSKey = "domain_name_servers"
+	// mappingPair is a key node and its value node in Content.
+	mappingPair = 2
+	// encodeIndent matches the indentation NIAC writes scenarios with.
+	encodeIndent = 2
+)
+
+// dnsKey is one legacy key: its mapping and the key's index in Content.
+type dnsKey struct {
+	mapping *yaml.Node
+	index   int
+}
+
+func (k dnsKey) key() *yaml.Node   { return k.mapping.Content[k.index] }
+func (k dnsKey) value() *yaml.Node { return k.mapping.Content[k.index+1] }
+
+func emptyValue(value *yaml.Node) bool { return value.Value == "" || value.Tag == "!!null" }
+
+// span is a byte range of the source and its replacement.
+type span struct {
+	start, end int
+	text       string
+}
+
+// editDNSKeys rewrites each key in the text. It reports false, changing
+// nothing, when any position fails to lead back to the key it names.
+func editDNSKeys(source []byte, found []dnsKey) ([]byte, bool) {
+	lines := indexLines(source)
+	spans := make([]span, 0, len(found))
+	for _, key := range found {
+		edit, ok := lines.dnsEdit(source, key)
+		if !ok {
+			return nil, false
+		}
+		spans = append(spans, edit)
+	}
+	slices.SortFunc(spans, func(a, b span) int { return b.start - a.start })
+	edited := slices.Clone(source)
+	for index, edit := range spans {
+		if index > 0 && edit.end > spans[index-1].start {
+			return nil, false
+		}
+		edited = slices.Concat(edited[:edit.start], []byte(edit.text), edited[edit.end:])
+	}
+	if _, parsed := parse(edited); !parsed {
+		return nil, false
+	}
+	return edited, true
+}
+
+// dnsEdit is the replacement for one key: the key and its value become the
+// list, or, for an empty value, are removed with a flow comma or the whole
+// line they stood on.
+func (l lineIndex) dnsEdit(source []byte, key dnsKey) (span, bool) {
+	start, ok := l.offset(source, key.key().Line, key.key().Column)
+	if !ok || !bytes.HasPrefix(source[start:], []byte(legacyDNSKey)) {
+		return span{}, false
+	}
+	lineEnd := l.lineEnd(source, key.key().Line)
+	after := start + len(legacyDNSKey)
+	colon := after + len(source[after:lineEnd]) - len(bytes.TrimLeft(source[after:lineEnd], " \t"))
+	if colon >= lineEnd || source[colon] != ':' {
+		return span{}, false
+	}
+	value := key.value()
+	if emptyValue(value) {
+		end := colon + 1
+		end += len(source[end:lineEnd]) - len(bytes.TrimLeft(source[end:lineEnd], " \t"))
+		end += emptyScalarWidth(source[end:lineEnd])
+		return dropSpan(source, l, key.key().Line, start, end), true
+	}
+	valueStart, ok := l.offset(source, value.Line, value.Column)
+	if !ok || value.Line != key.key().Line || valueStart <= colon || valueStart >= lineEnd {
+		return span{}, false
+	}
+	valueEnd := valueStart + scalarWidth(source[valueStart:lineEnd])
+	return span{start, valueEnd, currentDNSKey + ": [" + string(source[valueStart:valueEnd]) + "]"}, true
+}
+
+// dropSpan removes start..end, a following flow comma, and the whole line
+// when nothing else was on it.
+func dropSpan(source []byte, l lineIndex, line, start, end int) span {
+	lineStart, lineEnd := l.starts[line-1], l.lineEnd(source, line)
+	rest := bytes.TrimLeft(source[end:lineEnd], " \t")
+	if len(bytes.TrimSpace(source[lineStart:start])) == 0 && len(bytes.TrimSpace(rest)) == 0 {
+		next := len(source)
+		if line < len(l.starts) {
+			next = l.starts[line]
+		}
+		return span{lineStart, next, ""}
+	}
+	if bytes.HasPrefix(rest, []byte(",")) {
+		end = lineEnd - len(bytes.TrimLeft(rest[1:], " \t"))
+	}
+	return span{start, end, ""}
+}
+
+// reencodeDNSKeys renames each key in the tree and encodes the document.
+func reencodeDNSKeys(root *yaml.Node, found []dnsKey) ([]byte, bool, error) {
+	for _, key := range slices.Backward(found) {
+		value := key.value()
+		if emptyValue(value) {
+			key.mapping.Content = slices.Delete(key.mapping.Content, key.index, key.index+mappingPair)
+			continue
+		}
+		key.key().Value = currentDNSKey
+		item := *value
+		*value = yaml.Node{Kind: yaml.SequenceNode, Tag: "!!seq", Style: yaml.FlowStyle, Content: []*yaml.Node{&item}}
+	}
+	var out bytes.Buffer
+	encoder := yaml.NewEncoder(&out)
+	encoder.SetIndent(encodeIndent)
+	if err := encoder.Encode(root); err != nil {
+		return nil, false, err
+	}
+	if err := encoder.Close(); err != nil {
+		return nil, false, err
+	}
+	return out.Bytes(), true, nil
+}
+
+// lineIndex holds the byte offset each line starts at, breaking lines where the
+// YAML scanner does: LF, CR, CRLF, NEL, LS and PS.
+type lineIndex struct{ starts []int }
+
+func indexLines(source []byte) lineIndex {
+	starts := []int{0}
+	for offset := 0; offset < len(source); {
+		r, size := utf8.DecodeRune(source[offset:])
+		offset += size
+		if r == '\r' && offset < len(source) && source[offset] == '\n' {
+			offset++
+		}
+		if isBreak(r) {
+			starts = append(starts, offset)
+		}
+	}
+	return lineIndex{starts: starts}
+}
+
+func isBreak(r rune) bool {
+	return r == '\n' || r == '\r' || r == '\u0085' || r == '\u2028' || r == '\u2029'
+}
+
+// offset converts a 1-based line and rune column to a byte offset.
+func (l lineIndex) offset(source []byte, line, column int) (int, bool) {
+	if line < 1 || line > len(l.starts) || column < 1 {
+		return 0, false
+	}
+	offset := l.starts[line-1]
+	for range column - 1 {
+		if offset >= len(source) {
+			return 0, false
+		}
+		r, size := utf8.DecodeRune(source[offset:])
+		if isBreak(r) {
+			return 0, false
+		}
+		offset += size
+	}
+	return offset, offset <= len(source)
+}
+
+// lineEnd is the byte offset of the line break ending line, or the end of the
+// source.
+func (l lineIndex) lineEnd(source []byte, line int) int {
+	for offset := l.starts[line-1]; offset < len(source); {
+		r, size := utf8.DecodeRune(source[offset:])
+		if isBreak(r) {
+			return offset
+		}
+		offset += size
+	}
+	return len(source)
 }
 
 // walkMappings calls visit for every key and value of every mapping below node.
@@ -114,8 +290,8 @@ func walkMappings(node *yaml.Node, visit func(key string, value *yaml.Node)) {
 // scalarWidth is the source width of the scalar text starts with: a quoted
 // scalar runs to its closing quote, a plain one to a comment, a flow
 // delimiter or the end of the line.
-func scalarWidth(text string) int {
-	if text != "" && (text[0] == '"' || text[0] == '\'') {
+func scalarWidth(text []byte) int {
+	if len(text) > 0 && (text[0] == '"' || text[0] == '\'') {
 		quote := text[0]
 		for index := 1; index < len(text); index++ {
 			if text[index] == '\\' && quote == '"' {
@@ -128,23 +304,23 @@ func scalarWidth(text string) int {
 		}
 		return len(text)
 	}
-	end := len(strings.TrimRight(text, "\r\n"))
-	if comment := strings.Index(text, " #"); comment >= 0 && comment < end {
+	end := len(text)
+	if comment := bytes.Index(text, []byte(" #")); comment >= 0 {
 		end = comment
 	}
-	if flow := strings.IndexAny(text, ",}]"); flow >= 0 && flow < end {
+	if flow := bytes.IndexAny(text[:end], ",}]"); flow >= 0 {
 		end = flow
 	}
-	return len(strings.TrimRight(text[:end], " \t"))
+	return len(bytes.TrimRight(text[:end], " \t"))
 }
 
-// dropKey removes one key: value pair, and the whole line when that pair was
-// all it held.
-func dropKey(line string, start, end int) string {
-	if strings.TrimSpace(line[:start]) == "" && strings.TrimSpace(line[end:]) == "" {
-		return ""
+// emptyScalarWidth is the width of an empty or null scalar at the start of
+// text: "", ”, ~ or null, or nothing at all.
+func emptyScalarWidth(text []byte) int {
+	for _, empty := range []string{`""`, "''", "~", "null", "Null", "NULL"} {
+		if bytes.HasPrefix(text, []byte(empty)) {
+			return len(empty)
+		}
 	}
-	rest := strings.TrimLeft(line[end:], " \t")
-	rest = strings.TrimPrefix(rest, ",")
-	return line[:start] + strings.TrimLeft(rest, " \t")
+	return 0
 }

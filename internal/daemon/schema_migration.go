@@ -1,6 +1,7 @@
 package daemon
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"time"
@@ -25,15 +26,35 @@ func (d *Daemon) migrateSavedScenarios() {
 	}
 	backupDir := filepath.Join(dataDir, "migration-backup", time.Now().UTC().Format("20060102T150405Z"))
 
+	failures := map[string]error{}
 	for _, root := range savedScenarioRoots() {
-		migrated, err := schemamigrate.Tree(root, backupDir)
-		for _, path := range migrated {
+		result, err := schemamigrate.Tree(root, backupDir)
+		for _, path := range result.Migrated {
 			logging.Infof("Migrated %s to the current scenario schema; the original is under %s", path, backupDir)
 		}
+		for path, failure := range result.Failed {
+			logging.Warningf("Could not migrate %s to the current scenario schema; it is unchanged: %v", path, failure)
+			failures[canonicalPath(path)] = failure
+		}
 		if err != nil {
-			logging.Warningf("Could not migrate the scenarios under %s: %v", root, err)
+			logging.Warningf("Could not read the saved scenarios under %s: %v", root, err)
 		}
 	}
+	d.mu.Lock()
+	d.migrationFailures = failures
+	d.mu.Unlock()
+}
+
+// migrationHint explains a saved session that did not restart because the
+// upgrade could not migrate its scenario, and what to do about it.
+func (d *Daemon) migrationHint(configPath string) string {
+	failure, ok := d.migrationFailures[canonicalPath(configPath)]
+	if !ok {
+		return ""
+	}
+	return fmt.Sprintf(" The upgrade could not migrate this saved scenario (%v), so the file is as the "+
+		"earlier release left it. Edit %s to the current schema (docs/BREAKING_CHANGES.md lists each "+
+		"change), then start it again.", failure, configPath)
 }
 
 // savedScenarioRoots is every directory a saved scenario can be in. The
@@ -45,4 +66,16 @@ func savedScenarioRoots() []string {
 		return append(roots, custom)
 	}
 	return append(roots, "/var/lib/niac/configs", os.ExpandEnv("$HOME/.niac/configs"))
+}
+
+// canonicalPath is path with symbolic links resolved, so a session's recorded
+// config path matches the path the migration walked to.
+func canonicalPath(path string) string {
+	if resolved, err := filepath.EvalSymlinks(path); err == nil {
+		return resolved
+	}
+	if absolute, err := filepath.Abs(path); err == nil {
+		return absolute
+	}
+	return path
 }
