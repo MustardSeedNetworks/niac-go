@@ -1,12 +1,9 @@
 package protocols
 
 import (
-	"net"
 	"time"
 
 	"github.com/gopacket/gopacket/layers"
-
-	"github.com/MustardSeedNetworks/niac-go/internal/config"
 )
 
 // The reverse sender. It paces each test at the device's download rate; the
@@ -23,59 +20,21 @@ const (
 	bytesPerMbps = 1e6 / 8
 )
 
-// iperf3Route is how the server reaches a test's client: the device that
-// serves it and the frame identity of the client's segments.
-type iperf3Route struct {
-	device         *config.Device
-	identity       replyEthernetIdentity
-	client, server net.IP
-}
-
 // iperf3Burst is what the sender sends to one test's client.
 type iperf3Burst struct {
-	route    iperf3Route
-	segments []iperf3Segment
+	route    tcpRoute
+	segments []tcpSegment
 }
 
 // sendIPerf3 sends a burst of segments to a test's client.
 func (h *TCPHandler) sendIPerf3(serial int, burst iperf3Burst) {
-	ipLayer := &layers.IPv4{SrcIP: burst.route.client, DstIP: burst.route.server}
-	for _, segment := range burst.segments {
-		if !h.sendStatelessFrame(
-			serial, ipLayer, segment.tcp, segment.payload, burst.route.device, burst.route.identity, "iPerf3",
-		) {
-			return
-		}
-	}
+	h.sendSegments(serial, burst.route, burst.segments, "iPerf3")
 }
 
 // runIPerf3Sender sends reverse tests' data until none is running or the
 // stack stops. One sender serves every test of the handler.
 func (h *TCPHandler) runIPerf3Sender() {
-	if !h.iperf3Sending.CompareAndSwap(false, true) {
-		return
-	}
-	go func() {
-		ticker := time.NewTicker(iperf3SendInterval)
-		defer ticker.Stop()
-		for {
-			select {
-			case <-h.stack.stopChan:
-				h.iperf3Sending.Store(false)
-				return
-			case now := <-ticker.C:
-				if h.pumpIPerf3(now) {
-					continue
-				}
-				// A test may start between the last run and giving up the
-				// sender: it found the flag set and left the work to us.
-				h.iperf3Sending.Store(false)
-				if !h.iperf3.sending() || !h.iperf3Sending.CompareAndSwap(false, true) {
-					return
-				}
-			}
-		}
-	}()
+	h.runPump(&h.iperf3Sending, iperf3SendInterval, h.pumpIPerf3, h.iperf3.sending)
 }
 
 // pumpIPerf3 sends what the reverse tests have due at now and reports
@@ -128,13 +87,13 @@ func (s *iperf3Server) tick(now time.Time) ([]iperf3Burst, bool) {
 
 // send returns the segments the rate and the client's windows allow at now,
 // one stream after another so parallel streams share the rate.
-func (t *iperf3Test) send(now time.Time, filler []byte) []iperf3Segment {
+func (t *iperf3Test) send(now time.Time, filler []byte) []tcpSegment {
 	t.budget = min(t.budget+t.rate*now.Sub(t.lastSend).Seconds(), iperf3SendBurst)
 	t.lastSend = now
 	for _, conn := range t.data {
 		conn.expire(now)
 	}
-	var out []iperf3Segment
+	var out []tcpSegment
 	for more := true; more; {
 		more = false
 		for i, conn := range t.data {
@@ -158,7 +117,7 @@ func (t *iperf3Test) send(now time.Time, filler []byte) []iperf3Segment {
 }
 
 // next is the data segment at serverNext.
-func (c *iperf3Conn) next(key streamKey, filler []byte, now time.Time) iperf3Segment {
+func (c *iperf3Conn) next(key streamKey, filler []byte, now time.Time) tcpSegment {
 	segment := c.segment(key, c.serverNext, filler)
 	c.advance(c.mss, now)
 
@@ -166,14 +125,14 @@ func (c *iperf3Conn) next(key streamKey, filler []byte, now time.Time) iperf3Seg
 }
 
 // segmentAt is the data segment at seq, sent again.
-func (c *iperf3Conn) segmentAt(key streamKey, seq uint32, filler []byte) iperf3Segment {
+func (c *iperf3Conn) segmentAt(key streamKey, seq uint32, filler []byte) tcpSegment {
 	c.countResend(seq)
 
 	return c.segment(key, seq, filler)
 }
 
-func (c *iperf3Conn) segment(key streamKey, seq uint32, filler []byte) iperf3Segment {
-	return iperf3Segment{tcp: &layers.TCP{
+func (c *iperf3Conn) segment(key streamKey, seq uint32, filler []byte) tcpSegment {
+	return tcpSegment{tcp: &layers.TCP{
 		SrcPort: layers.TCPPort(key.server.Port()), DstPort: layers.TCPPort(key.client.Port()),
 		Seq: seq, Ack: c.clientNext, ACK: true, Window: tcpWindowSize,
 	}, payload: filler[:c.mss]}

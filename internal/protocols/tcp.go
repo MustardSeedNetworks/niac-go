@@ -38,8 +38,14 @@ type TCPHandler struct {
 	hl7    *serviceStreams
 	modbus *serviceStreams
 	enip   *serviceStreams
-	ftp    *serviceStreams
 	iperf3 *iperf3Server
+
+	// ftpStreams reassembles FTP control connections; ftp serves their
+	// sessions and data connections, and ftpSending is set while its timer
+	// runs.
+	ftpStreams *serviceStreams
+	ftp        *ftpServer
+	ftpSending atomic.Bool
 
 	// startIPerf3Sender starts the sender of reverse iperf3 tests;
 	// iperf3Sending is set while it runs.
@@ -54,7 +60,7 @@ type TCPHandler struct {
 func NewTCPHandler(stack *Stack) *TCPHandler {
 	handler := &TCPHandler{
 		stack: stack, dicom: newServiceStreams(), hl7: newServiceStreams(), modbus: newServiceStreams(),
-		enip: newServiceStreams(), ftp: newServiceStreams(), iperf3: newIPerf3Server(),
+		enip: newServiceStreams(), ftpStreams: newServiceStreams(), ftp: newFTPServer(), iperf3: newIPerf3Server(),
 	}
 	handler.ssh = newSSHTCPHandler(stack)
 	handler.startIPerf3Sender = handler.runIPerf3Sender
@@ -156,6 +162,8 @@ func (h *TCPHandler) routeToHandler(
 		h.ssh.HandlePacket(pkt, ipLayer, tcp, devices)
 	case TCPPortFTP:
 		h.handleFTP(pkt, ipLayer, tcp, devices)
+	case TCPPortFTPData:
+		h.handleFTPData(pkt, ipLayer, tcp, devices)
 	case TCPPortLDAP, TCPPortLDAPS:
 		h.handleLDAP(pkt, ipLayer, tcp, devices, isSYNOnly, hasPayload)
 	case TCPPortRTSP:
@@ -188,7 +196,7 @@ func (h *TCPHandler) routeToHandler(
 }
 
 // handleUnlistedPort serves the ports a device opens only by configuration,
-// 9100 on a JetDirect printer, 104 and 11112 on a DICOM node, 2575 on an HL7
+// an FTP session's passive data port, 9100 on a JetDirect printer, 104 and 11112 on a DICOM node, 2575 on an HL7
 // interface, 502 on a Modbus server, 44818 on an EtherNet/IP adapter and an
 // authored iperf3 port, and resets a SYN to any other port.
 func (h *TCPHandler) handleUnlistedPort(
@@ -197,7 +205,10 @@ func (h *TCPHandler) handleUnlistedPort(
 	tcp *layers.TCP,
 	devices []*config.Device,
 ) {
+	_, ftpData := h.ftp.servesData(newStreamKey(ipLayer, tcp))
 	switch {
+	case ftpData:
+		h.handleFTPData(pkt, ipLayer, tcp, devices)
 	case tcp.DstPort == TCPPortJetDirect:
 		h.handleJetDirect(pkt, ipLayer, tcp, devices)
 	case tcp.DstPort == TCPPortDICOM || tcp.DstPort == TCPPortDICOMAlt:

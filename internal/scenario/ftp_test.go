@@ -31,6 +31,9 @@ func testPacksServeFTPOnTheHPPrinters(t *testing.T, fixture *packFixture) {
 			if ftp.WelcomeBanner != "220 JD FTP Server Ready" {
 				t.Errorf("%s: %s greets with %q, want HP Jetdirect's", pack.ID, device.Name, ftp.WelcomeBanner)
 			}
+			if !ftp.AllowAnonymous {
+				t.Errorf("%s: %s refuses anonymous login, which Jetdirect FTP printing takes", pack.ID, device.Name)
+			}
 		}
 	}
 	if servers == 0 {

@@ -859,6 +859,10 @@ devices:
       enabled: true
       welcome_banner: "220 JD FTP Server Ready"
       system_type: "UNIX Type: L8"
+      allow_anonymous: true
+      users:
+        - username: tester
+          password: tester
 ```
 
 #### Fields
@@ -868,25 +872,46 @@ devices:
 | `enabled` | boolean | Yes | false | Serve FTP on TCP 21 |
 | `welcome_banner` | string | No | `220 <name> FTP Server (NIAC-Go) ready.` | The 220 greeting sent when a client connects |
 | `system_type` | string | No | `UNIX Type: L8` | The `SYST` reply |
-| `allow_anonymous`, `users` | | No | | Parsed but not enforced: every login is accepted (#2693) |
+| `allow_anonymous` | boolean | No | false | Log in `anonymous` and `ftp` with any password |
+| `users` | list | No | | `username` / `password` accounts; any other login gets `530` |
 
 #### Behaviour
 
 The server speaks first. After the TCP handshake it sends `welcome_banner`,
-then answers each command line in order. Only the control channel is served:
-`PASV` and `EPSV` name port 20000, which accepts no connection (#2693). A device
-without `ftp.enabled` resets TCP 21. IPv6 is not served.
+then answers each command line in order. Only `USER`, `PASS`, `SYST`, `NOOP`,
+`HELP` and `QUIT` are answered before login; everything else gets `530`.
 
-The HP printers in the scenario packs greet with `220 JD FTP Server Ready`.
-That greeting comes from HP's Jetdirect administrator's guide. It is
-documented, not captured. No other pack device serves FTP, because no other
-vendor in the packs publishes its greeting.
+Transfers use a data connection, in either mode:
+
+- **Passive** (`PASV`, `EPSV`): each session gets its own data port from
+  20000-20999, which takes one connection, from the session's client only.
+- **Active** (`PORT`, `EPRT`): the server connects from port 20 to the address
+  the client names, which must be the client's own (no FTP bounce).
+
+`LIST` and `NLST` show three generated files, `1MB.bin`, `10MB.bin` and
+`100MB.bin`. `RETR` serves any name: a name that states its size (`10MB.bin`,
+`500KB`, `4096`) is that many bytes, up to 1 GiB, and any other name is 1 MiB.
+`SIZE` reports the same size. `STOR` accepts an upload of any size and
+discards it. `226` follows once the client has every byte, `426` if the data
+connection is lost first. IPv6 is not served. A device without `ftp.enabled`
+resets TCP 21.
+
+The HP printers in the scenario packs greet with `220 JD FTP Server Ready`
+and take anonymous login, as Jetdirect FTP printing does. That greeting comes
+from HP's Jetdirect administrator's guide. It is documented, not captured. No
+other pack device serves FTP, because no other vendor in the packs publishes
+its greeting.
 
 #### Testing
 
 ```bash
-# The greeting, the login and the failed listing
+# Listing, download and upload, passive then active
 curl -v ftp://10.0.0.1/
+curl -o /dev/null ftp://10.0.0.1/10MB.bin
+curl -T results.bin ftp://10.0.0.1/
+curl --ftp-port - -o /dev/null ftp://10.0.0.1/1MB.bin
+# An authored account
+curl -u tester:tester ftp://10.0.0.1/
 
 # Monitor FTP traffic
 sudo tcpdump -i en0 port 21

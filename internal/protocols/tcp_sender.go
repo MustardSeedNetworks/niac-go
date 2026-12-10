@@ -1,9 +1,13 @@
 package protocols
 
 import (
+	"net"
+	"sync/atomic"
 	"time"
 
 	"github.com/gopacket/gopacket/layers"
+
+	"github.com/MustardSeedNetworks/niac-go/internal/config"
 )
 
 // The send side of a connection the simulator streams data on: a reverse
@@ -109,4 +113,63 @@ func (s *tcpSender) acknowledge(tcp *layers.TCP, length int, now time.Time) bool
 // seqBefore reports whether sequence number a comes before b, modulo 2^32.
 func seqBefore(a, b uint32) bool {
 	return a != b && b-a < 1<<31
+}
+
+// tcpRoute is how a server reaches its peer: the device that serves it and
+// the frame identity of the peer's segments.
+type tcpRoute struct {
+	device         *config.Device
+	identity       replyEthernetIdentity
+	client, server net.IP
+}
+
+// tcpSegment is one segment to send once the server's lock is released.
+type tcpSegment struct {
+	tcp     *layers.TCP
+	payload []byte
+}
+
+// sendSegments sends segments from the server to the peer route names.
+func (h *TCPHandler) sendSegments(serial int, route tcpRoute, segments []tcpSegment, service string) {
+	ipLayer := &layers.IPv4{SrcIP: route.client, DstIP: route.server}
+	for _, segment := range segments {
+		if !h.sendStatelessFrame(serial, ipLayer, segment.tcp, segment.payload, route.device, route.identity, service) {
+			return
+		}
+	}
+}
+
+// runPump calls pump every interval until it reports nothing left to send or
+// the stack stops; running is set while it does. One pump serves every
+// connection of a server.
+func (h *TCPHandler) runPump(
+	running *atomic.Bool,
+	interval time.Duration,
+	pump func(time.Time) bool,
+	busy func() bool,
+) {
+	if !running.CompareAndSwap(false, true) {
+		return
+	}
+	go func() {
+		ticker := time.NewTicker(interval)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-h.stack.stopChan:
+				running.Store(false)
+				return
+			case now := <-ticker.C:
+				if pump(now) {
+					continue
+				}
+				// Work may arrive between the last run and giving up the
+				// pump: it found the flag set and left the work to us.
+				running.Store(false)
+				if !busy() || !running.CompareAndSwap(false, true) {
+					return
+				}
+			}
+		}
+	}()
 }

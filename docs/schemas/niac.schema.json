@@ -1182,7 +1182,7 @@
         },
         "allow_anonymous": {
           "type": "boolean",
-          "description": "AllowAnonymous accepts the anonymous account without a password."
+          "description": "AllowAnonymous logs in the \"anonymous\" and \"ftp\" accounts with any\npassword."
         },
         "users": {
           "items": {

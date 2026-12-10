@@ -1,0 +1,28 @@
+# #2693: an FTP server with an authored account, for the transfers a tester's
+# FTP test makes. .8 keeps clear of the other transit files.
+networks:
+  - name: wire-transit
+    subnet: 10.254.200.0/24
+
+attachments:
+  - name: tester
+    connect: wire-transit
+
+devices:
+  - name: wire-ftp-01
+    type: server
+    mac: "02:00:00:00:21:01"
+    ips: [10.254.200.8]
+    icmp:
+      enabled: true
+    ftp:
+      enabled: true
+      welcome_banner: "220 wire-ftp-01 FTP server ready."
+      users:
+        - username: tester
+          password: wire-only
+    interfaces:
+      - name: eth0
+        type: ethernet
+        network: wire-transit
+        address: 10.254.200.8/24

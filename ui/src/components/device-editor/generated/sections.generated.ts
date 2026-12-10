@@ -1175,7 +1175,7 @@ export const DEVICE_SECTIONS: readonly SectionDescriptor[] = [
       {
         "name": "allow_anonymous",
         "title": "Allow anonymous",
-        "description": "AllowAnonymous accepts the anonymous account without a password.",
+        "description": "AllowAnonymous logs in the \"anonymous\" and \"ftp\" accounts with any\npassword.",
         "kind": "boolean"
       },
       {
