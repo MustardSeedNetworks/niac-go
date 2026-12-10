@@ -5,6 +5,14 @@ All notable changes to NIAC will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.143.3](https://github.com/MustardSeedNetworks/niac-go/compare/v0.143.2...v0.143.3) (2026-12-10)
+
+
+### Bug Fixes
+
+* **deps:** update module golang.org/x/sys to v0.51.0 ([#3410](https://github.com/MustardSeedNetworks/niac-go/issues/3410)) ([2b54ef6](https://github.com/MustardSeedNetworks/niac-go/commit/2b54ef64a5b59eddfabd3251401f4c54f8dbd222))
+* **reflector:** release delayed replies at their deadline ([#3411](https://github.com/MustardSeedNetworks/niac-go/issues/3411)) ([0fc0d7d](https://github.com/MustardSeedNetworks/niac-go/commit/0fc0d7d4423384105477e497f32bc8d6b76b1660)), closes [#2655](https://github.com/MustardSeedNetworks/niac-go/issues/2655)
+
 ## [0.143.2](https://github.com/MustardSeedNetworks/niac-go/compare/v0.143.1...v0.143.2) (2026-12-10)
 
 
