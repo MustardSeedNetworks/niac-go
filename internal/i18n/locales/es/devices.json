@@ -53,10 +53,8 @@
     },
     "deviceConfigTitle": "Configuración de dispositivos",
     "deviceConfigDescription": "Gestione las configuraciones de dispositivos de red para la simulación.",
-    "downloadYamlTitle": "Descargue una configuración YAML cargable por NIAC de los dispositivos filtrados",
-    "downloadYamlButton": "Descargar YAML",
-    "dataExportTitle": "Exportar datos de dispositivos para informes (no reimportable)",
-    "dataExportButton": "Exportar datos",
+    "dataExportTitle": "Exporta los dispositivos filtrados: YAML se vuelve a cargar en NIAC; JSON y CSV son solo datos.",
+    "dataExportButton": "Exportar",
     "exportJson": "JSON (solo datos)",
     "exportCsv": "CSV (solo datos)",
     "noProtocols": "Sin protocolos",
@@ -90,7 +88,8 @@
       "newHostnameLabel": "Nuevo hostname"
     },
     "protocolFilterAria": "Filtrar por protocolo",
-    "typeFilterAria": "Filtrar por tipo de dispositivo"
+    "typeFilterAria": "Filtrar por tipo de dispositivo",
+    "exportYaml": "YAML (se carga en NIAC)"
   },
   "editor": {
     "newDevice": "Nuevo dispositivo",

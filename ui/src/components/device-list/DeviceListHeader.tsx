@@ -1,4 +1,4 @@
-import { ChevronDown, Download, FileCode, Plus, RefreshCw, Server } from 'lucide-react';
+import { ChevronDown, Download, Plus, RefreshCw, Server } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
@@ -66,23 +66,15 @@ export function DeviceListHeader({
         >
           {tCommon('buttons.refresh')}
         </Button>
-        <ActionButton
-          variant="secondary"
-          icon={<FileCode className={iconSizes.md} />}
-          onClick={() => exportDevicesAsYAML(filteredDevices)}
-          disabled={noDevices}
-          title={t('list.downloadYamlTitle')}
-        >
-          {t('list.downloadYamlButton')}
-        </ActionButton>
-        {/* Data-only exports — kept under a disclosure since JSON/CSV
-            can't be re-imported into NIAC; useful for reporting / pipe
-            into other tooling only. */}
+        {/* One export control: YAML loads back into NIAC; JSON and CSV are
+            data only, for reporting or other tooling. */}
         <div ref={menuRef} className="relative">
           <ActionButton
-            variant="ghost"
+            variant="secondary"
             icon={<Download className={iconSizes.md} />}
             onClick={() => setExportMenuOpen((v) => !v)}
+            aria-expanded={exportMenuOpen}
+            data-testid="device-export-menu"
             disabled={noDevices}
             title={t('list.dataExportTitle')}
           >
@@ -90,7 +82,17 @@ export function DeviceListHeader({
             <ChevronDown className={iconSizes.sm} aria-hidden="true" />
           </ActionButton>
           {exportMenuOpen && (
-            <div className="absolute right-0 z-10 mt-1 w-44 rounded-lg border border-surface-border bg-surface-raised shadow-lg">
+            <div className="absolute right-0 z-10 mt-1 w-56 rounded-lg border border-surface-border bg-surface-raised shadow-lg">
+              <button
+                type="button"
+                onClick={() => {
+                  exportDevicesAsYAML(filteredDevices);
+                  setExportMenuOpen(false);
+                }}
+                className="block w-full px-3 py-row text-left text-sm text-text-primary hover:bg-surface-hover"
+              >
+                {t('list.exportYaml')}
+              </button>
               <button
                 type="button"
                 onClick={() => {
