@@ -45,6 +45,9 @@ func TestShippedPacks(t *testing.T) {
 			t.Run("site resolvers answer internet names", func(t *testing.T) {
 				checkPackSiteResolversAnswerInternetNames(t, shipped)
 			})
+			t.Run("DHCP offers a primary and secondary resolver that agree", func(t *testing.T) {
+				checkPackDHCPOffersAgreeingResolverPair(t, shipped)
+			})
 		})
 	}
 }

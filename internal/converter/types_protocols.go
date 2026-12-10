@@ -25,8 +25,10 @@ type DhcpServer struct {
 	// Router is option 3, the default gateway offered to clients.
 	Router string `yaml:"router,omitempty" validate:"omitempty,ipv4" jsonschema:"format=ipv4"`
 
-	// DomainNameServer is option 6, the DNS server offered to clients.
-	DomainNameServer string `yaml:"domain_name_server,omitempty" validate:"omitempty,ipv4" jsonschema:"format=ipv4"`
+	// DomainNameServers is option 6, the DNS servers offered to clients in
+	// the order a client tries them: the primary first, then the secondary.
+	// At most eight, each listed once.
+	DomainNameServers []string `yaml:"domain_name_servers,omitempty" validate:"omitempty,max=8,unique,dive,ipv4"`
 
 	// NextServerIP is the siaddr field, the TFTP server a booting client
 	// should fetch its image from.

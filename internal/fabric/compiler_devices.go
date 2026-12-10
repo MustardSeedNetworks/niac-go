@@ -322,12 +322,12 @@ func (c *scenarioCompiler) validateDHCPPoolCollisions(
 
 func (c *scenarioCompiler) validateDHCPOptions(device *config.Device, network Network) bool {
 	field := "devices." + device.Name + ".dhcp"
-	for index, server := range device.DHCPConfig.DomainNameServer {
+	for index, server := range device.DHCPConfig.DomainNameServers {
 		address, ok := ipToAddr(server)
 		if !ok || !address.Is4() || !address.IsGlobalUnicast() {
 			c.add(
 				CodeInvalidDHCPOption,
-				fmt.Sprintf("%s.domain_name_server[%d]", field, index),
+				fmt.Sprintf("%s.domain_name_servers[%d]", field, index),
 				"DHCP DNS server must be a unicast IPv4 address",
 			)
 			return false

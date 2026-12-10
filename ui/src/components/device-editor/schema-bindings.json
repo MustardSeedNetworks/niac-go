@@ -44,7 +44,7 @@
   "devices[].dhcp.client_leases[].client_ip": "components/device-editor/generated/sections.generated.ts",
   "devices[].dhcp.client_leases[].mac_addr_mask": "components/device-editor/generated/sections.generated.ts",
   "devices[].dhcp.client_leases[].mac_addr_value": "components/device-editor/generated/sections.generated.ts",
-  "devices[].dhcp.domain_name_server": "components/device-editor/generated/sections.generated.ts",
+  "devices[].dhcp.domain_name_servers[]": "components/device-editor/generated/sections.generated.ts",
   "devices[].dhcp.domain_search[]": "components/device-editor/generated/sections.generated.ts",
   "devices[].dhcp.next_server_ip": "components/device-editor/generated/sections.generated.ts",
   "devices[].dhcp.ntp_servers[]": "components/device-editor/generated/sections.generated.ts",

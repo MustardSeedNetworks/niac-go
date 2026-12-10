@@ -21,7 +21,9 @@ devices:
     dhcp:
       subnet_mask: 255.255.255.0
       router: 10.0.0.254
-      domain_name_server: 10.0.0.53
+      domain_name_servers:
+        - 10.0.0.53
+        - 10.0.0.54
     dns:
       forward_records:
         - name: sw1.example.com

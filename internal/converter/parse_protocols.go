@@ -622,8 +622,8 @@ func (p *Parser) parseDhcpServerField(line string, dhcp *DhcpServer) {
 		if value := p.extractValue(line); value != "" {
 			dhcp.Router = strings.Fields(value)[0]
 		}
-	case strings.HasPrefix(line, "DomainNameServer"):
-		dhcp.DomainNameServer = p.extractValue(line)
+	case strings.HasPrefix(line, "DomainNameServers"):
+		dhcp.DomainNameServers = append(dhcp.DomainNameServers, strings.Fields(p.extractValue(line))...)
 	case strings.HasPrefix(line, "NextServerIpAddr"):
 		dhcp.NextServerIP = p.extractValue(line)
 	case strings.HasPrefix(line, "ServerIdentifier"):

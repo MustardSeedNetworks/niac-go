@@ -9,11 +9,11 @@ const (
 	industrialSiteOctet         = 91
 	serviceProviderSiteOctet    = 101
 
-	packVersion = "1.6.0"
+	packVersion = "1.7.0"
 	// enterprise-scale is the stress case; P-PACK-1 resized every
-	// presentation pack around it and left it at 543 devices, so it keeps
-	// the version its manifest was signed at.
-	enterpriseScalePackVersion = "1.3.0"
+	// presentation pack around it and left it alone, so it versions on its
+	// own line from the manifest it was signed at.
+	enterpriseScalePackVersion = "1.4.0"
 )
 
 type packSite struct {

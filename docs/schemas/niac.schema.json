@@ -827,10 +827,12 @@
           "format": "ipv4",
           "description": "Router is option 3, the default gateway offered to clients."
         },
-        "domain_name_server": {
-          "type": "string",
-          "format": "ipv4",
-          "description": "DomainNameServer is option 6, the DNS server offered to clients."
+        "domain_name_servers": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array",
+          "description": "DomainNameServers is option 6, the DNS servers offered to clients in\nthe order a client tries them: the primary first, then the secondary.\nAt most eight, each listed once."
         },
         "next_server_ip": {
           "type": "string",

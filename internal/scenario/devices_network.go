@@ -38,7 +38,8 @@ func labEdge(request Request, links linkMap) converter.Device {
 		routes: routes,
 		dhcp: &converter.DhcpServer{
 			ServerIdentifier: transitGateway, Router: transitGateway, SubnetMask: "255.255.255.0",
-			DomainNameServer: transitGateway, PoolStart: "10.254.200.100", PoolEnd: "10.254.200.199",
+			DomainNameServers: []string{transitGateway, siteIP(request.Sites[0], vlanServers, dnsServerHost)},
+			PoolStart:         "10.254.200.100", PoolEnd: "10.254.200.199",
 		},
 		dns: &converter.DNSServer{ForwardRecords: internetDNSRecords()},
 	}, links)

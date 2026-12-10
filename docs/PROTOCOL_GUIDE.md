@@ -596,37 +596,23 @@ separate enable flag.
 devices:
   - name: dhcp-server
     ips:
-      - "10.0.0.1"
+      - "10.0.10.11"
     dhcp:
-      enabled: true
-      pools:
-        - network: "10.0.10.0/24"
-          range_start: "10.0.10.100"
-          range_end: "10.0.10.200"
-          gateway: "10.0.0.1"
-          dns_servers: ["10.0.0.1", "8.8.8.8"]
-          lease_time: 86400  # 24 hours in seconds
-          domain_name: "corp.example.com"
+      server_identifier: "10.0.10.11"
+      router: "10.0.10.1"
+      subnet_mask: "255.255.255.0"
+      domain_name_servers: ["10.0.20.10", "10.0.20.11"]
+      pool_start: "10.0.10.100"
+      pool_end: "10.0.10.200"
 ```
 
 #### Fields
 
-| Field | Type | Required | Default | Description |
-| ------- | ------ | ---------- | --------- | ------------- |
-| `enabled` | boolean | Yes | false | Enable DHCP server |
-| `pools` | array | Yes | [] | DHCP address pools |
-
-**Pool Fields:**
-
-| Field | Type | Required | Default | Description |
-| ------- | ------ | ---------- | --------- | ------------- |
-| `network` | string | Yes | - | Network CIDR (e.g., 10.0.0.0/24) |
-| `range_start` | string | Yes | - | First IP in range |
-| `range_end` | string | Yes | - | Last IP in range |
-| `gateway` | string | No | "" | Default gateway |
-| `dns_servers` | string array | No | [] | DNS server IPs |
-| `lease_time` | integer | No | 86400 | Lease time in seconds |
-| `domain_name` | string | No | "" | Domain name |
+The full field list is in [API_REFERENCE.md](API_REFERENCE.md#dhcp-dhcpv4)
+and `docs/schemas/niac.schema.json`. `domain_name_servers` is option 6 in the
+order a client tries it: the primary first, then the secondary. A tester's DNS
+test fails over from one to the other, so give it two resolvers that answer
+the same names.
 
 #### Testing
 
@@ -643,11 +629,9 @@ sudo tcpdump -i en0 port 67 or port 68
 
 #### Best Practices
 
-- Use lease_time of 86400 (24 hours) for workstations
-- Use shorter lease_time (3600-7200) for guest networks
-- Always provide gateway and dns_servers
-- Reserve IPs outside DHCP range for servers
-- Use multiple pools for network segmentation
+- Always provide `router` and a primary and secondary in `domain_name_servers`
+- Reserve IPs outside the pool for servers
+- Serve other networks through `scopes` and a router's `dhcp_relay`
 
 ### DHCPv6
 

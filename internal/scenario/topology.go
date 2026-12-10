@@ -285,7 +285,7 @@ func addSiteEndpoints(links linkMap, site Site, request Request) {
 	systems := workloadSystems(request.EndpointProfile)
 	tier := dataCentreTier(request, site)
 	services := make([]serverLeafPort, 0,
-		len(serviceRoles())+counts.WirelessControllers+len(systems)+len(tier))
+		len(serviceRoles())+counts.WirelessControllers+len(systems)+len(tier)+1)
 	for _, role := range serviceRoles() {
 		vlan, _ := servicePlacement(role)
 		services = append(services, serverLeafPort{serviceName(request.EndpointProfile, role) + "01", "eth0", vlan})
@@ -303,6 +303,7 @@ func addSiteEndpoints(links linkMap, site Site, request Request) {
 	for _, system := range tier {
 		services = append(services, serverLeafPort{system.name + "01", system.nic, vlanServers})
 	}
+	services = append(services, serverLeafPort{secondaryDNSServerName, "eth0", vlanServers})
 	for index, service := range services {
 		switchIndex := index%counts.ServerSwitches + 1
 		addFDB(links, numberedName(site.Code+"-SRV-SW", switchIndex),

@@ -10,7 +10,9 @@ import (
 func TestLoadYAMLRejectsInvalidDHCPv4(t *testing.T) {
 	for _, fields := range []string{
 		"subnet_mask: not-a-mask", "subnet_mask: 255.0.255.0", "subnet_mask: '2001:db8::1'",
-		"router: invalid", "router: '2001:db8::1'", "domain_name_server: invalid",
+		"router: invalid", "router: '2001:db8::1'", "domain_name_servers: [invalid]",
+		"domain_name_servers: [10.0.0.10, 10.0.0.10]", "domain_name_servers: ['2001:db8::53']",
+		"domain_name_servers: [" + strings.Repeat("10.0.0.10, ", 8) + "10.0.0.11]",
 		"server_identifier: invalid", "next_server_ip: invalid", "ntp_servers: [invalid]",
 		"pool_start: invalid\n      pool_end: 10.0.0.109",
 		"pool_start: '2001:db8::1'\n      pool_end: 10.0.0.109",
@@ -65,7 +67,7 @@ func TestRuntimeValidatorRejectsInvalidDHCPv4(t *testing.T) {
 		{DHCPConfig{SubnetMask: net.IPMask{255, 255}}, "subnet_mask"},
 		{DHCPConfig{Router: net.ParseIP("2001:db8::1")}, "router"},
 		{DHCPConfig{ServerIdentifier: net.IP{1, 2}}, "server_identifier"},
-		{DHCPConfig{DomainNameServer: []net.IP{net.ParseIP("10.0.0.1"), net.ParseIP("2001:db8::1")}}, "domain_name_server[1]"},
+		{DHCPConfig{DomainNameServers: []net.IP{net.ParseIP("10.0.0.1"), net.ParseIP("2001:db8::1")}}, "domain_name_servers[1]"},
 		{DHCPConfig{PoolStart: net.ParseIP("2001:db8::1"), PoolEnd: net.ParseIP("10.0.0.109")}, "pool_end"},
 		{DHCPConfig{PoolStart: net.ParseIP("10.0.0.100")}, "pool_end"},
 		{DHCPConfig{PoolStart: net.ParseIP("10.0.0.110"), PoolEnd: net.ParseIP("10.0.0.100")}, "pool_end"},

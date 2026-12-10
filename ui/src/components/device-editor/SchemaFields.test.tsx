@@ -80,6 +80,17 @@ describe('SchemaSectionBody', () => {
     expect(block(state.current).receivers).toEqual(['10.20.0.50']);
   });
 
+  it('authors a DHCP primary and secondary DNS server in order', () => {
+    const state = renderSection('dhcp', { router: '10.51.210.2' });
+
+    fireEvent.click(screen.getByRole('button', { name: /add dns servers/i }));
+    fireEvent.change(screen.getByLabelText('DNS servers 1'), { target: { value: '10.51.240.10' } });
+    fireEvent.click(screen.getByRole('button', { name: /add dns servers/i }));
+    fireEvent.change(screen.getByLabelText('DNS servers 2'), { target: { value: '10.51.240.11' } });
+
+    expect(block(state.current).domain_name_servers).toEqual(['10.51.240.10', '10.51.240.11']);
+  });
+
   it('edits a value nested two objects deep', () => {
     const state = renderSection('icmpv6', {
       router_advertisement: { lifetime: 1800 },

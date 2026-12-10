@@ -88,7 +88,7 @@ export interface AuthoredDevice {
         }[];
       readonly subnet_mask?: string;
       readonly router?: string;
-      readonly domain_name_server?: string;
+      readonly domain_name_servers?: readonly string[];
       readonly next_server_ip?: string;
       readonly server_identifier?: string;
       readonly pool_start?: string;

@@ -365,12 +365,12 @@ type ReflectorConfig struct {
 // DHCPConfig holds DHCP server configuration for a device.
 type DHCPConfig struct {
 	// Basic DHCPv4 options
-	SubnetMask       net.IPMask
-	Router           net.IP
-	DomainNameServer []net.IP
-	ServerIdentifier net.IP
-	NextServerIP     net.IP
-	DomainName       string
+	SubnetMask        net.IPMask
+	Router            net.IP
+	DomainNameServers []net.IP
+	ServerIdentifier  net.IP
+	NextServerIP      net.IP
+	DomainName        string
 
 	// DHCPv4 Pool configuration
 	PoolStart net.IP // Start of DHCP address pool

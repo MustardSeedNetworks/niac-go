@@ -70,21 +70,21 @@ type DHCPLeaseRequest struct {
 // config.DHCPConfig has no Enabled field of its own — Enabled here only
 // gates whether the pointer is created, same as TTLRequest/DNSRequest below.
 type DHCPRequest struct {
-	Enabled          bool               `json:"enabled"`
-	SubnetMask       string             `json:"subnetMask,omitempty"`
-	Router           string             `json:"router,omitempty"`
-	DomainNameServer string             `json:"domainNameServer,omitempty"`
-	ServerIdentifier string             `json:"serverIdentifier,omitempty"`
-	NextServerIP     string             `json:"nextServerIp,omitempty"`
-	PoolStart        string             `json:"poolStart,omitempty"`
-	PoolEnd          string             `json:"poolEnd,omitempty"`
-	DomainName       string             `json:"domainName,omitempty"`
-	NTPServers       []string           `json:"ntpServers,omitempty"`
-	DomainSearch     []string           `json:"domainSearch,omitempty"`
-	TFTPServerName   string             `json:"tftpServerName,omitempty"`
-	BootfileName     string             `json:"bootfileName,omitempty"`
-	VendorSpecific   string             `json:"vendorSpecific,omitempty"` // hex-encoded
-	ClientLeases     []DHCPLeaseRequest `json:"clientLeases,omitempty"`
+	Enabled           bool               `json:"enabled"`
+	SubnetMask        string             `json:"subnetMask,omitempty"`
+	Router            string             `json:"router,omitempty"`
+	DomainNameServers []string           `json:"domainNameServers,omitempty"`
+	ServerIdentifier  string             `json:"serverIdentifier,omitempty"`
+	NextServerIP      string             `json:"nextServerIp,omitempty"`
+	PoolStart         string             `json:"poolStart,omitempty"`
+	PoolEnd           string             `json:"poolEnd,omitempty"`
+	DomainName        string             `json:"domainName,omitempty"`
+	NTPServers        []string           `json:"ntpServers,omitempty"`
+	DomainSearch      []string           `json:"domainSearch,omitempty"`
+	TFTPServerName    string             `json:"tftpServerName,omitempty"`
+	BootfileName      string             `json:"bootfileName,omitempty"`
+	VendorSpecific    string             `json:"vendorSpecific,omitempty"` // hex-encoded
+	ClientLeases      []DHCPLeaseRequest `json:"clientLeases,omitempty"`
 }
 
 // DHCPv6PoolRequest is one IPv6 address pool.

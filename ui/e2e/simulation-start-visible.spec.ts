@@ -48,7 +48,7 @@ for (const viewport of [
           .getByRole('button', { name: 'Select', exact: true })
           .click();
 
-        await expect(page.getByTestId('preview-device-count')).toContainText('310 devices');
+        await expect(page.getByTestId('preview-device-count')).toContainText('312 devices');
         await expect(page.getByTestId('preview-toggle')).toHaveAttribute('aria-expanded', 'false');
 
         const start = page.getByTestId('wizard-preflight-start');

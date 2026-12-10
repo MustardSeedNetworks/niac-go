@@ -203,7 +203,7 @@ func BenchmarkDHCPDiscover(b *testing.B) {
 		IPAddresses: []net.IP{serverIP},
 		DHCPConfig: &config.DHCPConfig{
 			ServerIdentifier: serverIP, Router: gateway,
-			DomainNameServer: dns, DomainName: "example.com",
+			DomainNameServers: dns, DomainName: "example.com",
 			PoolStart: net.ParseIP("192.168.1.100"), PoolEnd: net.ParseIP("192.168.1.200"),
 		},
 	}

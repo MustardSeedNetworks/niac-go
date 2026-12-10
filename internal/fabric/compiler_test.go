@@ -494,14 +494,14 @@ func TestCompileRejectsInvalidDHCPSemantics(t *testing.T) {
 		{
 			name: "invalid DNS server address",
 			mutate: func(cfg *config.Config) {
-				cfg.Devices[1].DHCPConfig.DomainNameServer = []net.IP{nil}
+				cfg.Devices[1].DHCPConfig.DomainNameServers = []net.IP{nil}
 			},
 			code: fabric.CodeInvalidDHCPOption,
 		},
 		{
 			name: "IPv6 DNS server address",
 			mutate: func(cfg *config.Config) {
-				cfg.Devices[1].DHCPConfig.DomainNameServer = []net.IP{
+				cfg.Devices[1].DHCPConfig.DomainNameServers = []net.IP{
 					net.ParseIP("2001:4860:4860::8888"),
 				}
 			},
@@ -542,7 +542,7 @@ func TestCompileAcceptsValidDHCPLeasesAndOptions(t *testing.T) {
 		ClientIP:   net.ParseIP("10.10.200.50"),
 		MACAddress: net.HardwareAddr{0x02, 0, 0, 0, 0, 0x50},
 	}}
-	cfg.Devices[1].DHCPConfig.DomainNameServer = []net.IP{net.ParseIP("8.8.8.8")}
+	cfg.Devices[1].DHCPConfig.DomainNameServers = []net.IP{net.ParseIP("8.8.8.8")}
 	cfg.Devices[1].DHCPConfig.ServerIdentifier = net.ParseIP("10.10.200.2")
 	cfg.Devices[1].DHCPConfig.NextServerIP = net.ParseIP("10.10.200.1")
 

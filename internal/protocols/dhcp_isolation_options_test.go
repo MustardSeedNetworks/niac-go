@@ -61,3 +61,35 @@ func assertIsolationNetworkOptions(t *testing.T, dhcp *layers.DHCPv4, server con
 		t.Fatalf("%s subnet-mask options = %d, want exactly one", server.Name, count)
 	}
 }
+
+// A client tries option 6's servers in the order they arrive, so the offer must
+// carry the primary and the secondary in the order they were authored.
+func TestDHCPOfferCarriesPrimaryThenSecondaryDNS(t *testing.T) {
+	_, cfg := isolationPair(t)
+	primary, secondary := net.ParseIP("10.51.240.10").To4(), net.ParseIP("10.51.240.11").To4()
+	for index := range cfg.Devices {
+		cfg.Devices[index].DHCPConfig.DomainNameServers = []net.IP{primary, secondary}
+	}
+	stack := NewStack(nil, cfg, logging.NewDebugConfig(0))
+	sendIsolationDHCP(t, stack, dhcpDiscover(net.HardwareAddr{2, 0, 0, 0, 1, 2}))
+	replies := isolationReplies(stack)
+	if len(replies) == 0 {
+		t.Fatal("no offer")
+	}
+	want := append(append([]byte{}, primary...), secondary...)
+	for _, pkt := range replies {
+		var found bool
+		for _, option := range dhcpOf(t, pkt).Options {
+			if option.Type != layers.DHCPOptDNS {
+				continue
+			}
+			found = true
+			if !bytes.Equal(option.Data, want) {
+				t.Errorf("option 6 = %v, want %v", option.Data, want)
+			}
+		}
+		if !found {
+			t.Error("offer carries no option 6")
+		}
+	}
+}

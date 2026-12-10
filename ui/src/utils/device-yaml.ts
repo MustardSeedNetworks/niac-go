@@ -69,7 +69,7 @@ const dhcp = (device: Device): Record<string, unknown> | null | undefined => {
   const out: Record<string, unknown> = {};
   put(out, 'subnet_mask', device.dhcp.subnetMask);
   put(out, 'router', device.dhcp.router);
-  put(out, 'domain_name_server', device.dhcp.domainNameServer);
+  put(out, 'domain_name_servers', device.dhcp.domainNameServers);
   return block(out);
 };
 

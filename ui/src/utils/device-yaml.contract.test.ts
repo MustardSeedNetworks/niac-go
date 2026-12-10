@@ -55,7 +55,7 @@ const contractDevice: Device = {
   dhcp: {
     subnetMask: '255.255.255.0',
     router: '10.0.0.254',
-    domainNameServer: '10.0.0.53',
+    domainNameServers: ['10.0.0.53', '10.0.0.54'],
   } as Device['dhcp'],
   dns: {
     forwardRecords: [{ name: 'sw1.example.com', ip: '10.0.0.1' }],
@@ -136,7 +136,7 @@ describe('device YAML contract', () => {
     expect(doc.dhcp).toEqual({
       subnet_mask: '255.255.255.0',
       router: '10.0.0.254',
-      domain_name_server: '10.0.0.53',
+      domain_name_servers: ['10.0.0.53', '10.0.0.54'],
     });
 
     expect(doc.dns).toEqual({

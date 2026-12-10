@@ -9,7 +9,7 @@ import { ProtocolChips } from './ProtocolChips';
 
 /**
  * DeviceTable renders a DeviceSummary[] as the shared DataTable, virtualised
- * above 100 rows (the enterprise packs run 300 to 543 devices). Shared by
+ * above 100 rows (the enterprise packs run 300 to 550 devices). Shared by
  * DevicesPage (the running config's flat device list) and SegmentsPage (the
  * same device shape grouped by VLAN segment, ADR 0008) so both surfaces render
  * devices identically.
