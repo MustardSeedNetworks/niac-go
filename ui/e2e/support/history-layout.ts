@@ -35,7 +35,8 @@ export async function checkLongHistoryLayout(page: Page) {
     await expect(page).toHaveURL(/\/devices$/);
     // The URL advances before the lazy Devices route finishes loading. Starting
     // the next goto while that transition is still settling makes WebKit report
-    // the goto as interrupted by a navigation to /devices.
-    await expect(page.getByTestId('page-header-title')).toHaveText('Devices');
+    // the goto as interrupted by a navigation to /devices. The title reads
+    // "Running devices" while a simulation runs, so match the ending only.
+    await expect(page.getByTestId('page-header-title')).toHaveText(/devices$/i);
   }
 }
