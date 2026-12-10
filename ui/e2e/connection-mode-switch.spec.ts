@@ -46,6 +46,8 @@ test('an interface approved for direct switches to an access VLAN at start, live
     async (baseURL) => {
       await signInAsAdministrator(context, baseURL);
       await page.goto(`${baseURL}/runtime`);
+      // Loopback sits behind Show all interfaces, with the tunnels and bridges.
+      await page.getByTestId('start-panel-show-all-interfaces').check();
       await expect(page.getByTestId('interface-e2e-dry-run0')).toBeAttached();
       const loopback = await page
         .getByTestId('runtime-interface')
@@ -62,16 +64,12 @@ test('an interface approved for direct switches to an access VLAN at start, live
         );
       if (!loopback) throw new Error('no loopback interface listed');
       await page.getByTestId('runtime-interface').selectOption(loopback);
-      await page
-        .getByTestId('config-item-saved:hospital')
-        .getByRole('button', { name: 'Select', exact: true })
-        .click();
+      await page.getByTestId('start-panel-scenario').selectOption('hospital');
 
-      await expect(page.getByTestId('wizard-attachment-name')).toHaveValue('cyberscope', {
-        timeout: 60_000,
-      });
+      // The hospital pack declares one attachment, cyberscope, so the compact
+      // Start panel shows no picker for it; the start request names it below.
       const mode = page.getByTestId('wizard-attachment-mode');
-      await expect(mode).toHaveValue('direct');
+      await expect(mode).toHaveValue('direct', { timeout: 60_000 });
       expect(
         await mode
           .locator('option')
@@ -87,7 +85,16 @@ test('an interface approved for direct switches to an access VLAN at start, live
       );
       await expect(page.getByTestId('approve-interface-mode')).toHaveValue('access');
       await page.getByTestId('step-up-password').fill(TEST_CREDENTIALS.password);
+      const started = page.waitForRequest(
+        (sent) => sent.url().endsWith('/api/v1/simulation') && sent.method() === 'POST',
+        { timeout: 60_000 },
+      );
       await page.getByTestId('approve-interface-confirm').click();
+      expect((await started).postDataJSON()).toMatchObject({
+        attachment: 'cyberscope',
+        attachmentMode: 'access',
+        accessVlan: 200,
+      });
 
       await expect(page.getByTestId('running-simulation-card')).toBeVisible({ timeout: 60_000 });
       await expect(page.getByTestId('start-error')).toHaveCount(0);
