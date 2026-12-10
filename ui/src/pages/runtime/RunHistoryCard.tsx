@@ -79,26 +79,29 @@ export function RunHistoryCard() {
             )
           )}
         </div>
-        <div className="flex-between">
-          <Button
-            variant="secondary"
-            size="sm"
-            data-testid="history-newer"
-            onClick={newer}
-            disabled={loading || !hasNewer}
-          >
-            {t('runtime.newerRuns')}
-          </Button>
-          <Button
-            variant="secondary"
-            size="sm"
-            data-testid="history-older"
-            onClick={older}
-            disabled={loading || !hasOlder}
-          >
-            {t('runtime.olderRuns')}
-          </Button>
-        </div>
+        {/* Paging only when there is another page to go to. */}
+        {(hasNewer || hasOlder) && (
+          <div className="flex-between">
+            <Button
+              variant="secondary"
+              size="sm"
+              data-testid="history-newer"
+              onClick={newer}
+              disabled={loading || !hasNewer}
+            >
+              {t('runtime.newerRuns')}
+            </Button>
+            <Button
+              variant="secondary"
+              size="sm"
+              data-testid="history-older"
+              onClick={older}
+              disabled={loading || !hasOlder}
+            >
+              {t('runtime.olderRuns')}
+            </Button>
+          </div>
+        )}
       </div>
     </Card>
   );

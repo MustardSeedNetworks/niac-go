@@ -59,3 +59,42 @@ describe('SidebarLayout phone drawer', () => {
     expect(within(drawer).queryByTestId('nav-item-devices')).toBeNull();
   });
 });
+
+describe('SidebarLayout collapsible group', () => {
+  function renderAt(path: string) {
+    render(
+      <MemoryDataRouter initialEntries={[path]}>
+        <SidebarLayout
+          groups={[
+            { label: 'Run', items: [{ path: '/devices', label: 'Devices', icon: Boxes }] },
+            {
+              label: 'Build',
+              collapsible: true,
+              items: [{ path: '/library/walks', label: 'Walks', icon: Boxes }],
+            },
+          ]}
+          footer={testFooter}
+        >
+          <div />
+        </SidebarLayout>
+      </MemoryDataRouter>,
+    );
+    return screen.getByTestId('sidebar-desktop');
+  }
+
+  it('shows only its heading until opened', () => {
+    const rail = renderAt('/devices');
+    const toggle = within(rail).getByTestId('nav-group-toggle-Build');
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(within(rail).queryByTestId('nav-item-library/walks')).toBeNull();
+
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    expect(within(rail).getByTestId('nav-item-library/walks')).toBeInTheDocument();
+  });
+
+  it('opens by itself while one of its pages is current', () => {
+    const rail = renderAt('/library/walks');
+    expect(within(rail).getByTestId('nav-item-library/walks')).toBeInTheDocument();
+  });
+});

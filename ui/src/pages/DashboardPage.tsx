@@ -153,6 +153,13 @@ export function DashboardPage() {
               >
                 {t('dashboard.quickActions.viewSimulationLabel')}
               </ButtonLink>
+              <ButtonLink
+                variant="secondary"
+                renderLink={linkTo('/topology', 'dashboard-view-topology')}
+                icon={<Network className={iconSizes.md} />}
+              >
+                {t('topology.label')}
+              </ButtonLink>
             </>
           ) : simStatus ? undefined : (
             <ButtonLink

@@ -10,7 +10,7 @@ import { PageHeader } from '../shared/PageHeader';
  * is the sidebar group above /library/walks and /library/pcaps; its name is
  * that group's, so the trail and the rail agree.
  */
-const GROUP_LABEL_KEYS = { '/library': 'groups.library' } as const;
+const GROUP_LABEL_KEYS = { '/library': 'groups.build' } as const;
 
 type GroupPath = keyof typeof GROUP_LABEL_KEYS;
 

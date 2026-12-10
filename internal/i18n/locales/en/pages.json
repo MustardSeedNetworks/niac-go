@@ -263,10 +263,8 @@
     "replaceLocalFile": "Replace local file",
     "resultsSection": "Results",
     "searchPlaceholder": "Search scenarios…",
-    "selectButton": "Select",
     "selectedLabel": "Selected",
     "selectItemTitle": "Select {{name}}",
-    "selectNetworkTitle": "Select this scenario, then press Start",
     "uploadLocalFile": "Upload local file…",
     "viewDensityLabel": "View density"
   },
@@ -326,7 +324,6 @@
     "clearButton": "Clear",
     "clearFiltersButton": "Clear filters",
     "clickToReconnectTitle": "Click to reconnect",
-    "connectedTitle": "Connected to log stream",
     "copyDetailsJson": "Copy details JSON",
     "copyLogEntry": "Copy log entry",
     "debugLevelButton": "Debug Level",
@@ -363,6 +360,7 @@
     "pauseLogStreamAriaLabel": "Pause log stream",
     "protocolFilterLabel": "Protocol:",
     "protocolTag": "Protocol: {{protocol}}",
+    "reconnectLabel": "Reconnect",
     "resumeButton": "Resume",
     "resumeLogStreamAriaLabel": "Resume log stream",
     "searchFilterLabel": "Search:",
@@ -429,11 +427,9 @@
     "yamlEditorTitle": "YAML editor"
   },
   "groups": {
+    "build": "Build and library",
     "inspect": "Inspect",
-    "library": "Library",
-    "liveView": "Live view",
-    "overview": "Overview",
-    "tools": "Tools"
+    "run": "Run"
   },
   "libraryFiles": {
     "contentCaptured": "Captured",
@@ -940,8 +936,6 @@
     "title": "Packets"
   },
   "runtime": {
-    "advancedHint": "(global protocol debug level)",
-    "advancedLabel": "Advanced",
     "approveInterface": {
       "accessVlanInvalid": "Enter one VLAN from 1 to 4094.",
       "accessVlanLabel": "Access VLAN",
@@ -952,12 +946,17 @@
       "trunkVlansInvalid": "Enter VLANs from 1 to 4094, separated by commas.",
       "trunkVlansLabel": "Trunk VLANs (comma-separated)"
     },
+    "browseScenarios": "Browse all scenarios, or start a file from this computer",
     "clients": {
       "device": "Device",
       "empty": "No client has sent a frame into this scenario yet.",
       "help": "The testers and other devices that sent traffic into this scenario in the last five minutes, and the scenario port each one landed on. A client shows no port when the scenario puts it on a whole network rather than a port, or when every port is taken.",
       "ip": "IP address",
       "lastSeen": "Last seen",
+      "leadNetwork": "Your tester {{mac}} is on the scenario's network.",
+      "leadOthers_one": "{{count}} other client is connected too.",
+      "leadOthers_other": "{{count}} other clients are connected too.",
+      "leadPort": "Your tester {{mac}} is on {{device}} {{port}}.",
       "loadError": "Could not load attached clients: {{error}}",
       "loading": "Loading attached clients…",
       "mac": "MAC",
@@ -972,15 +971,11 @@
       },
       "notPlaced": "Not placed",
       "port": "Port",
-      "title": "Attached clients",
-      "leadNetwork": "Your tester {{mac}} is on the scenario's network.",
-      "leadOthers_one": "{{count}} other client is connected too.",
-      "leadOthers_other": "{{count}} other clients are connected too.",
-      "leadPort": "Your tester {{mac}} is on {{device}} {{port}}."
+      "title": "Attached clients"
     },
     "daemonModeInstructions": "To use simulation controls, start NIAC in daemon mode:",
     "daemonModeWarning": "Daemon Mode Not Detected",
-    "description": "Pick the port your tester plugs into and a scenario, start it, and see what is running.",
+    "description": "Pick the port your tester plugs into and a scenario, then Start.",
     "eyebrow": "Overview",
     "fabric": {
       "attachment": "Attachment",
@@ -1000,6 +995,7 @@
       },
       "dropReasons": "Drops by reason",
       "drops": "Dropped (other segments)",
+      "dropsHelp": "Frames meant for other segments or VLANs arrive on a shared port and are dropped here. A steady count is normal.",
       "forwarded": "Forwarded",
       "none": "none",
       "physicalVlan": "Physical VLAN",
@@ -1008,8 +1004,7 @@
       "transmitted": "Transmitted",
       "untagged": "untagged",
       "virtualNetworks": "Virtual networks",
-      "virtualVlan": "Virtual VLAN",
-      "dropsHelp": "Frames meant for other segments or VLANs arrive on a shared port and are dropped here. A steady count is normal."
+      "virtualVlan": "Virtual VLAN"
     },
     "interfaceHint": {
       "down": "{{name}} is down or has no link, so nothing could reach the simulated devices. Bring it up and connect it before starting.",
@@ -1029,6 +1024,7 @@
       "notApproved": "asks for approval at start"
     },
     "interfaceTitle": "Pick the port your tester plugs into, or the one cabled to its switch. Loopback (lo0/lo) keeps everything on this host. A port nobody has approved yet is approved once, by an administrator, when a scenario starts on it.",
+    "interfaceWireless": "Wi-Fi",
     "label": "Simulation",
     "newerRuns": "Newer runs",
     "noCapturedRuns": "No captured runs yet.",
@@ -1125,8 +1121,7 @@
     "stopConfirmMessage_other": "The {{count}} simulated devices leave {{iface}}, and a tester there stops seeing them. You can start again at any time.",
     "stopConfirmTitle": "Stop simulation?",
     "stopSuccess": "Simulation stopped",
-    "title": "Simulation",
-    "browseScenarios": "Browse all scenarios, or start a file from this computer"
+    "title": "Simulation"
   },
   "segments": {
     "description": "The devices on each VLAN of the running scenario.",
@@ -1139,6 +1134,26 @@
     "title": "VLANs",
     "untaggedHeader": "Untagged",
     "vlanHeader": "VLAN {{tag}}"
+  },
+  "startPanel": {
+    "clearUpload": "Use a scenario instead",
+    "demoOption_one": "{{name}}: {{count}} device (demo)",
+    "demoOption_other": "{{name}}: {{count}} devices (demo)",
+    "loading": "Reading this host's ports and scenarios…",
+    "moreOptions": "More options on the Simulation page",
+    "noInterfaces": "No network port found on this host. Plug in an Ethernet adapter, then reload this page.",
+    "pickBoth": "Pick a port and a scenario to start.",
+    "readFailed": "Could not read {{name}}.",
+    "readFailedHint": "Pick the file again; if it keeps failing, check that this browser can open it.",
+    "scenarioHelp": "The network the simulated devices make up.",
+    "scenarioOption_one": "{{name}}: {{count}} device",
+    "scenarioOption_other": "{{name}}: {{count}} devices",
+    "scenarioStep": "Scenario",
+    "showAllInterfaces": "Show all interfaces (tunnels, bridges, loopback)",
+    "subtitle": "Pick the port your tester plugs into and a scenario, then press Start.",
+    "title": "Start a simulation",
+    "uploadHelp": "The YAML file picked from this computer.",
+    "uploadOption": "Local file: {{name}}"
   },
   "topology": {
     "actionsMenu": {
@@ -1474,24 +1489,5 @@
     "validateHelp": "Checks the walk and lists problems by line. Never changes the file.",
     "validatingAllButton": "Validating all…",
     "validatingButton": "Validating…"
-  },
-  "startPanel": {
-    "clearUpload": "Use a scenario instead",
-    "demoOption_one": "{{name}}: {{count}} device (demo)",
-    "demoOption_other": "{{name}}: {{count}} devices (demo)",
-    "loading": "Reading this host's ports and scenarios…",
-    "moreOptions": "More options on the Simulation page",
-    "noInterfaces": "No network port found on this host. Plug in an Ethernet adapter, then reload this page.",
-    "pickBoth": "Pick a port and a scenario to start.",
-    "scenarioHelp": "The network the simulated devices make up.",
-    "scenarioOption_one": "{{name}}: {{count}} device",
-    "scenarioOption_other": "{{name}}: {{count}} devices",
-    "scenarioStep": "Scenario",
-    "subtitle": "Pick the port your tester plugs into and a scenario, then press Start.",
-    "title": "Start a simulation",
-    "uploadHelp": "The YAML file picked from this computer.",
-    "uploadOption": "Local file: {{name}}",
-    "readFailed": "Could not read {{name}}.",
-    "readFailedHint": "Pick the file again; if it keeps failing, check that this browser can open it."
   }
 }

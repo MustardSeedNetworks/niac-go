@@ -275,6 +275,8 @@ describe('DashboardPage', () => {
     const link = await screen.findByText('View Simulation');
     expect(link.closest('a')).toHaveAttribute('href', '/runtime');
     expect(screen.getByTestId('dashboard-stop-simulation')).toBeInTheDocument();
+    // The map of what is running is one click away, beside Stop.
+    expect(screen.getByTestId('dashboard-view-topology')).toHaveAttribute('href', '/topology');
     expect(screen.queryByText('Start a Simulation')).not.toBeInTheDocument();
   });
 

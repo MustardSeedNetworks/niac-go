@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { startSimulation } from '../../api/client';
+import { fetchInterfaces, startSimulation } from '../../api/client';
 import { fetchLibraryNetworks } from '../../api/library-client';
 import type { LibraryNetwork, NetworkInterface, SimulationRequest } from '../../api/types';
 import { useScope } from '../../contexts/ScopeContext';
@@ -79,7 +79,13 @@ export function StartPanel({ variant, upload = null, onClearUpload, onStarted }:
   const { simulationSettings, setSimulationSettings } = useUIStore();
   const { isAdmin } = useScope();
   const { refetch } = useSimulationStatus();
-  const interfaces = useUsableInterfacesResource();
+  // The usual list is the daemon's usable ports without loopback, wired first;
+  // tunnels, bridges and the rest are one click away, for the rare lab that
+  // needs them.
+  const [showAllInterfaces, setShowAllInterfaces] = useState(false);
+  const usable = useUsableInterfacesResource();
+  const every = useApiResource(fetchInterfaces, ['interfaces'], { enabled: showAllInterfaces });
+  const interfaces = showAllInterfaces ? every : usable;
   const networks = useApiResource(fetchLibraryNetworks, ['library', 'networks']);
   const [uploadText, setUploadText] = useState<string | null>(null);
   const [starting, setStarting] = useState(false);
@@ -113,7 +119,9 @@ export function StartPanel({ variant, upload = null, onClearUpload, onStarted }:
     };
   }, [upload, t]);
 
-  const interfaceList = interfaces.data?.interfaces ?? [];
+  const interfaceList = (interfaces.data?.interfaces ?? []).filter(
+    (entry) => showAllInterfaces || entry.kind !== 'loopback',
+  );
   const networkList = (networks.data ?? []).filter((network) => network.valid);
   const iface = defaultInterface(interfaceList, simulationSettings.selectedInterface);
   const scenario = defaultScenario(networkList, simulationSettings.configName);
@@ -173,6 +181,15 @@ export function StartPanel({ variant, upload = null, onClearUpload, onStarted }:
               }}
               canApprove={isAdmin}
             />
+            <label className="flex items-center gap-compact text-xs text-text-muted">
+              <input
+                type="checkbox"
+                checked={showAllInterfaces}
+                onChange={(event) => setShowAllInterfaces(event.target.checked)}
+                data-testid="start-panel-show-all-interfaces"
+              />
+              {t('startPanel.showAllInterfaces')}
+            </label>
             {interfaces.data && interfaceList.length === 0 && (
               <SmallText className="text-status-warning-strong">
                 {t('startPanel.noInterfaces')}

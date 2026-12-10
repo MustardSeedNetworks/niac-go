@@ -223,19 +223,24 @@ export function DebugConsolePage() {
                   <ChevronDown className={iconSizes.md} aria-hidden="true" />
                 )}
               </Button>
-              {/* Connection Status */}
-              <Tooltip
-                text={connected ? t('debug.connectedTitle') : t('debug.clickToReconnectTitle')}
-              >
-                <button
-                  type="button"
-                  data-testid="debug-connection-status"
-                  onClick={reconnect}
-                  className="flex items-center gap-compact rounded-lg border border-surface-border bg-bg-base/50 px-3 py-compact-md text-sm transition-colors hover:bg-bg-elevated/50"
-                >
+              {/* Connection status: plain text while the stream is live or
+                  paused; Reconnect, with its reason, only once it has dropped. */}
+              {connected || paused ? (
+                <span role="status" data-testid="debug-connection-status">
                   <StatusPill tone={connectionStatus.tone} label={connectionStatus.label} />
-                </button>
-              </Tooltip>
+                </span>
+              ) : (
+                <Tooltip text={t('debug.clickToReconnectTitle')}>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    data-testid="debug-connection-status"
+                    onClick={reconnect}
+                  >
+                    {t('debug.reconnectLabel')}
+                  </Button>
+                </Tooltip>
+              )}
             </div>
           </div>
 

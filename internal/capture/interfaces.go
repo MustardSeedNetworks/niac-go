@@ -13,6 +13,32 @@ import (
 // PcapInterface is an alias for pcap.Interface for use in other packages.
 type PcapInterface = pcap.Interface
 
+// libpcap's pcap_if flags (pcap/pcap.h). The values are part of libpcap's ABI.
+const (
+	pcapIfLoopback = 0x00000001
+	pcapIfWireless = 0x00000008
+)
+
+// Interface kinds, in the order an operator wiring a tester wants them.
+const (
+	KindWired    = "wired"
+	KindWireless = "wireless"
+	KindLoopback = "loopback"
+)
+
+// InterfaceKind says what an interface is, from what libpcap reports about it:
+// loopback, wireless (Wi-Fi), or wired for everything else.
+func InterfaceKind(device PcapInterface) string {
+	switch {
+	case device.Flags&pcapIfLoopback != 0:
+		return KindLoopback
+	case device.Flags&pcapIfWireless != 0:
+		return KindWireless
+	default:
+		return KindWired
+	}
+}
+
 // ErrInterfaceNotFound is returned when a network interface is missing.
 var ErrInterfaceNotFound = errors.New("interface not found")
 

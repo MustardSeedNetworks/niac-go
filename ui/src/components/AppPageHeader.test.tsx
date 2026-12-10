@@ -53,8 +53,8 @@ describe('AppPageHeader trail', () => {
     renderAt('/library/walks');
     // "/library" routes nowhere, so it is the sidebar group's name and not a
     // link: a crumb that 404s is worse than a crumb you cannot click.
-    expect(trail()).toEqual(['Dashboard', 'Library', 'Walk library']);
-    expect(screen.queryByRole('link', { name: 'Library' })).toBeNull();
+    expect(trail()).toEqual(['Dashboard', 'Build and library', 'Walk library']);
+    expect(screen.queryByRole('link', { name: 'Build and library' })).toBeNull();
   });
 
   it('translates the trail', async () => {
@@ -66,7 +66,7 @@ describe('AppPageHeader trail', () => {
   it('translates the group above a nested route', async () => {
     await i18n.changeLanguage('es');
     renderAt('/library/walks');
-    expect(trail()[1]).toBe('Biblioteca');
+    expect(trail()[1]).toBe('Crear y biblioteca');
   });
 
   it('shows a trail of one at the dashboard, which is the root', () => {

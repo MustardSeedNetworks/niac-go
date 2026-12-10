@@ -98,6 +98,7 @@ export function InterfacePicker({
               return (
                 <option key={iface.name} value={iface.name} data-testid={`interface-${iface.name}`}>
                   {iface.name}
+                  {iface.kind === 'wireless' ? ` · ${t('runtime.interfaceWireless')}` : ''}
                   {ipv4 ? ` (${ipv4})` : ''} — {status(iface)}
                 </option>
               );

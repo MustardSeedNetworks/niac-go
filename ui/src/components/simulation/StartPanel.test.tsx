@@ -10,12 +10,14 @@ import { DEMO_SCENARIO, defaultInterface, defaultScenario, StartPanel } from './
 
 const startSimulation = vi.fn();
 const fetchUsableInterfaces = vi.fn();
+const fetchInterfaces = vi.fn();
 const fetchLibraryNetworks = vi.fn();
 const refetch = vi.fn();
 
 vi.mock('../../api/client', () => ({
   startSimulation: (payload: unknown) => startSimulation(payload),
   fetchUsableInterfaces: () => fetchUsableInterfaces(),
+  fetchInterfaces: () => fetchInterfaces(),
   fetchAttachmentPolicies: () =>
     Promise.resolve({ policies: [{ interface: 'eth1', mode: 'direct' }] }),
   fetchSimulationAttachments: () => Promise.resolve({ routed: true, attachments: ['cyberscope'] }),
@@ -234,5 +236,33 @@ describe('StartPanel', () => {
     expect(await screen.findByTestId('start-panel-upload-error')).toHaveTextContent(
       'Could not read lab.yaml.',
     );
+  });
+
+  it('lists wired ports and Wi-Fi, and keeps loopback and tunnels behind Show all', async () => {
+    const user = userEvent.setup();
+    fetchUsableInterfaces.mockReset().mockResolvedValue({
+      interfaces: [
+        port('en10', { kind: 'wired' }),
+        port('en0', { kind: 'wireless' }),
+        port('lo0', { kind: 'loopback', addresses: ['127.0.0.1'] }),
+      ],
+    });
+    fetchInterfaces.mockReset().mockResolvedValue({
+      interfaces: [
+        port('en10', { kind: 'wired' }),
+        port('en0', { kind: 'wireless' }),
+        port('lo0', { kind: 'loopback', addresses: ['127.0.0.1'] }),
+        port('utun3', { kind: 'wired', addresses: ['fe80::1'] }),
+      ],
+    });
+    renderStartPanel();
+    await waitFor(() => expect(screen.getByTestId('runtime-interface')).toHaveValue('en10'));
+    expect(screen.getByTestId('interface-en0')).toHaveTextContent('en0 · Wi-Fi');
+    expect(screen.queryByTestId('interface-lo0')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('interface-utun3')).not.toBeInTheDocument();
+
+    await user.click(screen.getByTestId('start-panel-show-all-interfaces'));
+    expect(await screen.findByTestId('interface-utun3')).toBeInTheDocument();
+    expect(screen.getByTestId('interface-lo0')).toBeInTheDocument();
   });
 });

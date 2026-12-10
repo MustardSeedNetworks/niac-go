@@ -355,6 +355,8 @@ export interface NetworkInterface {
   present: boolean;
   up: boolean;
   link: boolean;
+  /** Absent for an approved interface this host does not have. */
+  kind?: 'wired' | 'wireless' | 'loopback';
 }
 
 export interface InterfacesResponse {

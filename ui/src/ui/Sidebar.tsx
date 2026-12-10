@@ -10,7 +10,7 @@
  * via callback props so the actual drawer components stay mounted at
  * AppShell level alongside the existing test/state plumbing.
  */
-import { type LucideIcon, Menu, X } from 'lucide-react';
+import { ChevronDown, type LucideIcon, Menu, X } from 'lucide-react';
 import { createElement, type ReactNode, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLocation, useNavigate } from 'react-router';
@@ -33,6 +33,8 @@ export interface SidebarNavItem {
 export interface SidebarNavGroup {
   label: string;
   items: SidebarNavItem[];
+  /** Folded under its heading until opened, or while one of its pages is current. */
+  collapsible?: boolean;
 }
 
 /** What the shared RailFooter needs from the app; the layout adds the collapse state. */
@@ -140,6 +142,60 @@ function SidebarHeader({ collapsed }: { collapsed: boolean }) {
   );
 }
 
+interface NavGroupProps {
+  group: SidebarNavGroup;
+  label: string;
+  collapsed: boolean;
+  isActive: (path: string) => boolean;
+  onNavigate: (path: string) => void;
+}
+
+/**
+ * One nav group. A collapsible group shows only its heading, as a toggle,
+ * until opened; it opens by itself while one of its pages is current, and the
+ * icon-only rail always shows its items, since a rail has no headings.
+ */
+function NavGroup({ group, label, collapsed, isActive, onNavigate }: NavGroupProps) {
+  const holdsCurrent = group.items.some((item) => isActive(item.path));
+  const [opened, setOpened] = useState(false);
+  const open = !group.collapsible || collapsed || opened || holdsCurrent;
+  const headingClass = 'px-3 mb-2 text-xs font-semibold text-text-muted uppercase tracking-wider';
+  return (
+    <div>
+      {!collapsed && label && group.collapsible ? (
+        <button
+          type="button"
+          className={`${headingClass} flex w-full items-center justify-between text-left`}
+          aria-expanded={open}
+          onClick={() => setOpened(!open)}
+          data-testid={`nav-group-toggle-${group.label}`}
+        >
+          <span>{label}</span>
+          <ChevronDown
+            aria-hidden="true"
+            className={`h-3.5 w-3.5 transition-transform ${open ? '' : '-rotate-90'}`}
+          />
+        </button>
+      ) : null}
+      {!collapsed && label && !group.collapsible ? <h3 className={headingClass}>{label}</h3> : null}
+      {collapsed ? <div className="h-px bg-surface-border mx-2 mb-2" /> : null}
+      {open ? (
+        <div className="stack-xs">
+          {group.items.map((item) => (
+            <NavItemButton
+              key={item.path}
+              item={item}
+              active={isActive(item.path)}
+              collapsed={collapsed}
+              onNavigate={onNavigate}
+            />
+          ))}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 interface SidebarBodyProps {
   groups: SidebarNavGroup[];
   collapsed: boolean;
@@ -170,25 +226,14 @@ function SidebarBody({
       <SidebarHeader collapsed={collapsed} />
       <nav className="flex-1 overflow-y-auto py-4 px-cell stack-xl">
         {groups.map((group, groupIndex) => (
-          <div key={group.label || `nav-group-${String(groupIndex)}`}>
-            {!collapsed && group.label ? (
-              <h3 className="px-3 mb-2 text-xs font-semibold text-text-muted uppercase tracking-wider">
-                {translateLabel(group.label)}
-              </h3>
-            ) : null}
-            {collapsed ? <div className="h-px bg-surface-border mx-2 mb-2" /> : null}
-            <div className="stack-xs">
-              {group.items.map((item) => (
-                <NavItemButton
-                  key={item.path}
-                  item={item}
-                  active={isActive(item.path)}
-                  collapsed={collapsed}
-                  onNavigate={onNavigate}
-                />
-              ))}
-            </div>
-          </div>
+          <NavGroup
+            key={group.label || `nav-group-${String(groupIndex)}`}
+            group={group}
+            label={translateLabel(group.label)}
+            collapsed={collapsed}
+            isActive={isActive}
+            onNavigate={onNavigate}
+          />
         ))}
       </nav>
       <RailFooter

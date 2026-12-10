@@ -14,7 +14,6 @@ import { useUIStore } from '../stores/ui-store';
 import { ActionFailure } from '../ui/ActionFailure';
 import { useDialogLabels } from '../ui/dialogLabels';
 import { SmallText } from '../ui/Typography';
-import { AdvancedSection } from './runtime/AdvancedSection';
 import { AttachedClientsCard } from './runtime/AttachedClientsCard';
 import { ConcurrentSessionsPanel } from './runtime/ConcurrentSessionsPanel';
 import { RunHistoryCard } from './runtime/RunHistoryCard';
@@ -207,8 +206,6 @@ export function RuntimeControlPage() {
       )}
 
       <RunHistoryCard />
-
-      <AdvancedSection />
 
       <ConfirmDialog
         {...dialogLabels}

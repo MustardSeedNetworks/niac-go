@@ -283,7 +283,7 @@ function ConfigCard({
   return (
     <div
       data-testid={`config-item-${item.key}`}
-      className={`flex flex-col gap-default rounded-lg border pad-sm transition-colors ${
+      className={`relative flex flex-col gap-default rounded-lg border pad-sm transition-colors ${
         selected
           ? 'border-brand-accent/50 bg-brand-primary/10'
           : 'border-surface-border bg-bg-base/40 hover:border-brand-primary/30'
@@ -294,37 +294,38 @@ function ConfigCard({
           <Icon className={iconSizes.lg} />
         </div>
         {item.kind !== 'local' && (
-          <FavoriteStar itemKey={item.key} favorited={favorited} onToggle={onToggleFavorite} />
+          <div className="relative z-10">
+            <FavoriteStar itemKey={item.key} favorited={favorited} onToggle={onToggleFavorite} />
+          </div>
         )}
       </div>
-      <div>
+      {/* The whole card picks the scenario: this button's overlay covers it,
+          and the star and Duplicate sit above the overlay. */}
+      <button
+        type="button"
+        onClick={() => onSelect(item)}
+        aria-pressed={selected}
+        aria-label={t('configPicker.selectItemTitle', { name: item.name })}
+        data-testid={`config-select-${item.key}`}
+        className="text-left after:absolute after:inset-0 after:rounded-lg after:content-[''] focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-brand-accent"
+      >
         <div className="font-semibold text-text-primary">{item.name}</div>
         <SmallText className="mt-0.5 line-clamp-2 text-text-muted">
           {item.description || t('configPicker.noDescription')}
         </SmallText>
-      </div>
+      </button>
       <div className="flex flex-wrap items-center gap-1.5">
         {item.kind !== 'local' && (
           <CategoryChip label={t('configPicker.deviceCount', { count: item.deviceCount })} />
         )}
         {isExample(item) && <ExampleBadge name={item.name} />}
       </div>
-      <div className="flex gap-compact">
-        {selected ? (
+      <div className="relative z-10 flex gap-compact">
+        {selected && (
           <div className="flex flex-1 items-center justify-center gap-1.5 rounded bg-brand-primary/20 px-cell py-compact-md text-xs font-medium text-brand-primary-strong ring-1 ring-brand-accent/60">
             <Check className={iconSizes.sm} />
             <span>{t('configPicker.selectedLabel')}</span>
           </div>
-        ) : (
-          <Tooltip text={t('configPicker.selectNetworkTitle')}>
-            <button
-              type="button"
-              onClick={() => onSelect(item)}
-              className="flex-1 rounded bg-brand-primary/10 px-cell py-compact-md text-xs font-medium text-brand-primary-strong ring-1 ring-brand-accent/40 hover:bg-brand-primary/20"
-            >
-              {t('configPicker.selectButton')}
-            </button>
-          </Tooltip>
         )}
         {isExample(item) && (
           <DuplicateButton

@@ -1,6 +1,7 @@
 package api
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"net"
@@ -599,6 +600,18 @@ type HostInterface struct {
 	// Up and Link are the interface's state, when the host reports one.
 	Up   bool `json:"up"`
 	Link bool `json:"link"`
+	// Kind is wired, wireless or loopback; empty for an approved interface
+	// this host does not have.
+	Kind string `json:"kind,omitempty"`
+}
+
+// kindRank orders interface kinds for the picker; an unknown kind sorts last.
+func kindRank(kind string) int {
+	order := []string{capture.KindWired, capture.KindWireless, capture.KindLoopback}
+	if rank := slices.Index(order, kind); rank >= 0 {
+		return rank
+	}
+	return len(order)
 }
 
 // hostInterfaces lists approved interfaces first, then the rest. usableOnly
@@ -622,6 +635,7 @@ func hostInterfaces(
 			Name: device.Name, Description: device.Description,
 			Addresses: make([]string, 0, len(device.Addresses)),
 			Approved:  slices.Clip(approved[device.Name]), Present: true,
+			Kind: capture.InterfaceKind(device),
 			// Windows capture names are not ones net knows; report them usable
 			// rather than guess.
 			Up: true, Link: true,
@@ -645,12 +659,17 @@ func hostInterfaces(
 			})
 		}
 	}
+	// Approved first, then wired before Wi-Fi before loopback: a tester is
+	// cabled to a wired port, so that is the one to find first.
 	slices.SortStableFunc(result, func(a, b HostInterface) int {
 		switch {
 		case len(a.Approved) > 0 && len(b.Approved) == 0:
 			return -1
 		case len(a.Approved) == 0 && len(b.Approved) > 0:
 			return 1
+		}
+		if byKind := cmp.Compare(kindRank(a.Kind), kindRank(b.Kind)); byKind != 0 {
+			return byKind
 		}
 		return strings.Compare(a.Name, b.Name)
 	})
