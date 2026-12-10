@@ -9,8 +9,14 @@ import (
 	"strings"
 )
 
-// ipv6ConfDir holds the per-interface IPv6 sysctls.
-const ipv6ConfDir = "/proc/sys/net/ipv6/conf"
+const (
+	// ipv6ConfDir holds the per-interface IPv6 sysctls.
+	ipv6ConfDir = "/proc/sys/net/ipv6/conf"
+	// The accept_ra values that take advertisements: 1 unless the interface
+	// forwards, 2 always.
+	acceptRAUnlessForwarding = 1
+	acceptRAAlways           = 2
+)
 
 // hostAcceptsRouterAdvertisements reads the kernel's IPv6 settings for iface:
 // it configures an address from an advertisement when IPv6 is on, autoconf is
@@ -44,9 +50,9 @@ func linuxAcceptsRouterAdvertisements(values map[string]int) bool {
 		return false
 	}
 	switch values["accept_ra"] {
-	case 2:
+	case acceptRAAlways:
 		return true
-	case 1:
+	case acceptRAUnlessForwarding:
 		return values["forwarding"] == 0
 	default:
 		return false
@@ -54,7 +60,8 @@ func linuxAcceptsRouterAdvertisements(values map[string]int) bool {
 }
 
 func ipv6AutoconfOffHint(iface string) string {
-	return fmt.Sprintf("Stop %[1]s taking addresses from advertisements: sudo sysctl -w net.ipv6.conf.%[1]s.accept_ra=0 "+
+	return fmt.Sprintf("Stop %[1]s taking addresses from advertisements: "+
+		"sudo sysctl -w net.ipv6.conf.%[1]s.accept_ra=0 "+
 		"(add net.ipv6.conf.%[1]s.accept_ra = 0 to a file in /etc/sysctl.d to keep it after a reboot).", iface)
 }
 
