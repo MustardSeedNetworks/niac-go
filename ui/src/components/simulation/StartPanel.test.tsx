@@ -9,6 +9,9 @@ import { renderWithResources } from '../../test/renderWithResources';
 import { DEMO_SCENARIO, defaultInterface, defaultScenario, StartPanel } from './StartPanel';
 
 const startSimulation = vi.fn();
+const fetchSimulationAttachments = vi.fn(() =>
+  Promise.resolve({ routed: true, attachments: ['cyberscope'] }),
+);
 const fetchUsableInterfaces = vi.fn();
 const fetchInterfaces = vi.fn();
 const fetchLibraryNetworks = vi.fn();
@@ -20,7 +23,7 @@ vi.mock('../../api/client', () => ({
   fetchInterfaces: () => fetchInterfaces(),
   fetchAttachmentPolicies: () =>
     Promise.resolve({ policies: [{ interface: 'eth1', mode: 'direct' }] }),
-  fetchSimulationAttachments: () => Promise.resolve({ routed: true, attachments: ['cyberscope'] }),
+  fetchSimulationAttachments: () => fetchSimulationAttachments(),
   preflightSimulation: () =>
     Promise.resolve({
       safe: true,
@@ -37,8 +40,9 @@ vi.mock('../../api/library-client', () => ({
 vi.mock('../../hooks/useSimulationStatus', () => ({
   useSimulationStatus: () => ({ data: null, loading: false, error: null, refetch }),
 }));
+let startAllowed = true;
 vi.mock('../../contexts/ScopeContext', () => ({
-  useActionPermission: () => ({ disabled: false }),
+  useActionPermission: () => ({ disabled: !startAllowed }),
   useScope: () => ({ isAdmin: true }),
 }));
 
@@ -279,5 +283,19 @@ describe('StartPanel', () => {
     await waitFor(() =>
       expect(screen.getByTestId('start-panel-scenario')).toHaveValue(DEMO_SCENARIO),
     );
+  });
+
+  it('shows a token that may not start the disabled Start, without the binding lookup', async () => {
+    startAllowed = false;
+    fetchSimulationAttachments.mockClear();
+    try {
+      renderStartPanel();
+      await waitFor(() => expect(screen.getByTestId('runtime-interface')).toHaveValue('eth1'));
+      expect(screen.getByTestId('wizard-preflight-start')).toBeInTheDocument();
+      expect(screen.queryByTestId('wizard-preflight-check')).not.toBeInTheDocument();
+      expect(fetchSimulationAttachments).not.toHaveBeenCalled();
+    } finally {
+      startAllowed = true;
+    }
   });
 });

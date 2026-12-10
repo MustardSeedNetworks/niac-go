@@ -4,13 +4,14 @@ import { toActionError } from '../../api/actionError';
 import { fetchInterfaces, startSimulation } from '../../api/client';
 import { fetchLibraryNetworks } from '../../api/library-client';
 import type { LibraryNetwork, NetworkInterface, SimulationRequest } from '../../api/types';
-import { useScope } from '../../contexts/ScopeContext';
+import { useActionPermission, useScope } from '../../contexts/ScopeContext';
 import { useActionFailure } from '../../hooks/useActionFailure';
 import { useApiResource } from '../../hooks/useApiResource';
 import { useUsableInterfacesResource } from '../../hooks/usePageResources';
 import { useSimulationStatus } from '../../hooks/useSimulationStatus';
 import { Card } from '../../shared/Card';
 import { useUIStore } from '../../stores/ui-store';
+import { ActionButton } from '../../ui/ActionButton';
 import { ActionFailure } from '../../ui/ActionFailure';
 import { AccentLink, SmallText } from '../../ui/Typography';
 import { fileToText } from '../../utils/file';
@@ -79,6 +80,7 @@ export function StartPanel({ variant, upload = null, onClearUpload, onStarted }:
   const { t } = useTranslation('pages');
   const { simulationSettings, setSimulationSettings } = useUIStore();
   const { isAdmin } = useScope();
+  const mayStart = !useActionPermission('start').disabled;
   const { refetch } = useSimulationStatus();
   // The usual list is the daemon's usable ports without loopback, wired first;
   // tunnels, bridges and the rest are one click away, for the rare lab that
@@ -285,6 +287,12 @@ export function StartPanel({ variant, upload = null, onClearUpload, onStarted }:
 
         {loading ? (
           <SmallText>{t('startPanel.loading')}</SmallText>
+        ) : !mayStart ? (
+          // A token that may not start sees Start and why, without the
+          // binding lookup it is not allowed to make.
+          <ActionButton variant="primary" action="start" data-testid="wizard-preflight-start">
+            {t('newSimWizard.preflight.startLabel')}
+          </ActionButton>
         ) : request ? (
           <PreflightStep
             key={`${iface}/${upload ? upload.name : scenario}`}

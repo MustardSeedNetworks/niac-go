@@ -93,8 +93,10 @@ describe('SidebarLayout collapsible group', () => {
     expect(within(rail).getByTestId('nav-item-library/walks')).toBeInTheDocument();
   });
 
-  it('opens by itself while one of its pages is current', () => {
+  it('opens by itself while one of its pages is current, with no dead toggle', () => {
     const rail = renderAt('/library/walks');
     expect(within(rail).getByTestId('nav-item-library/walks')).toBeInTheDocument();
+    expect(within(rail).queryByTestId('nav-group-toggle-Build')).toBeNull();
+    expect(within(rail).getByRole('heading', { name: 'Build' })).toBeInTheDocument();
   });
 });

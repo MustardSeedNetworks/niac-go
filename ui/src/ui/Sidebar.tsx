@@ -162,7 +162,9 @@ function NavGroup({ group, label, collapsed, isActive, onNavigate }: NavGroupPro
   const headingClass = 'px-3 mb-2 text-xs font-semibold text-text-muted uppercase tracking-wider';
   return (
     <div>
-      {!collapsed && label && group.collapsible ? (
+      {/* While one of its pages is current the group stays open, so its
+          heading is plain text rather than a toggle that does nothing. */}
+      {!collapsed && label && group.collapsible && !holdsCurrent ? (
         <button
           type="button"
           className={`${headingClass} flex w-full items-center justify-between text-left`}
@@ -177,7 +179,9 @@ function NavGroup({ group, label, collapsed, isActive, onNavigate }: NavGroupPro
           />
         </button>
       ) : null}
-      {!collapsed && label && !group.collapsible ? <h3 className={headingClass}>{label}</h3> : null}
+      {!collapsed && label && (!group.collapsible || holdsCurrent) ? (
+        <h3 className={headingClass}>{label}</h3>
+      ) : null}
       {collapsed ? <div className="h-px bg-surface-border mx-2 mb-2" /> : null}
       {open ? (
         <div className="stack-xs">

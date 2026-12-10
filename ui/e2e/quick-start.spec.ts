@@ -20,6 +20,8 @@ for (const viewport of [
       // Reading the 310-device pack's attachments takes a moment on a busy host.
       const start = quick.getByTestId('wizard-preflight-start');
       await expect(start).toBeEnabled({ timeout: 30_000 });
+      // Start is on the first screen, phone included.
+      await expect(start).toBeInViewport();
       await page.getByTestId('start-panel-scenario').selectOption('basic-network');
       await page.getByTestId('runtime-interface').selectOption('e2e-dry-run0');
 
@@ -42,3 +44,16 @@ for (const viewport of [
     });
   });
 }
+
+// Owner 2026-12-10 could not find Topology: on a laptop screen it sat below
+// the sidebar's fold. Every running-scenario page has to be in view.
+test('the running-scenario pages are in the sidebar without scrolling at 1322x876', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1322, height: 876 });
+  await page.goto('/');
+  const rail = page.getByTestId('sidebar-desktop');
+  for (const item of ['root', 'runtime', 'topology', 'devices', 'alerts']) {
+    await expect(rail.getByTestId(`nav-item-${item}`)).toBeInViewport();
+  }
+});
