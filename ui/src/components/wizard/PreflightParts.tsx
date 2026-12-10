@@ -1,7 +1,18 @@
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { toActionError } from '../../api/actionError';
 import type { SimulationPreflightReport } from '../../api/fabric-types';
+import { ActionFailure } from '../../ui/ActionFailure';
 import { SmallText } from '../../ui/Typography';
+
+/**
+ * Why the last Start was refused. It stays beside Start until the operator
+ * changes the binding or starts again, rather than flashing past as a toast.
+ */
+export function StartError({ error }: { error: unknown }) {
+  if (error === undefined || error === null) return null;
+  return <ActionFailure error={toActionError(error)} data-testid="start-error" />;
+}
 
 /**
  * What Start is doing while it works. Checking and starting a 300-device pack

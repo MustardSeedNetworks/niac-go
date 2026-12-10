@@ -28,6 +28,7 @@ import {
   attachmentPickable,
   ConnectionOptions,
   PreflightReportView,
+  StartError,
   StartProgress,
 } from './PreflightParts';
 
@@ -324,9 +325,7 @@ export function PreflightStep({
         </ActionButton>
       </div>
       <StartProgress checking={checking && !approveOpen} starting={starting} />
-      {startError !== undefined && startError !== null && (
-        <ActionFailure error={toActionError(startError)} data-testid="start-error" />
-      )}
+      <StartError error={startError} />
     </>
   );
 
