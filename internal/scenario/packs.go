@@ -9,7 +9,7 @@ const (
 	industrialSiteOctet         = 91
 	serviceProviderSiteOctet    = 101
 
-	packVersion = "1.7.0"
+	packVersion = "1.8.0"
 	// enterprise-scale is the stress case; P-PACK-1 resized every
 	// presentation pack around it and left it alone, so it versions on its
 	// own line from the manifest it was signed at.
@@ -131,7 +131,7 @@ func warehouseScenarioPack() Pack {
 		"Fulfillment center covering a large open floor with dense long-range Wi-Fi 7 "+
 			"radios, rugged handhelds, local services, and redundant uplinks.",
 		MapPurposePresentation,
-		"fulfillment.example",
+		"depot.example",
 		packSites(warehouseSiteOctet,
 			packSite{code: "FUL", location: "Regional Fulfillment Center"},
 		),

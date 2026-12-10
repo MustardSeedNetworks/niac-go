@@ -34,7 +34,7 @@ func manufacturingScenarioPack() Pack {
 	pack := newScenarioPack(
 		"manufacturing", "Manufacturing plant",
 		"Production plant with resilient switching, Wi-Fi 7 coverage, wired stations, and local services.",
-		MapPurposePresentation, "industrial.example",
+		MapPurposePresentation, "plant.example",
 		packSites(industrialSiteOctet, packSite{code: "PLT", location: "Production Plant"}),
 		packCounts(manufacturingAccessSwitches, manufacturingAccessPointsPerAccess,
 			manufacturingWorkstationsPerAccess),
@@ -51,7 +51,7 @@ func serviceProviderScenarioPack() Pack {
 		"service-provider", "Service provider network",
 		"Metro points of presence, each handing its access nodes off a ring, "+
 			"with service, wireless, and wired-client layers.",
-		MapPurposePresentation, "provider.example",
+		MapPurposePresentation, "carrier.example",
 		packSites(serviceProviderSiteOctet,
 			packSite{code: "NYC", location: "New York Metro POP"},
 			packSite{code: "DEN", location: "Denver Metro POP"},
