@@ -36,8 +36,8 @@ func TestTemplateExamplesAreLoadable(t *testing.T) {
 	}
 }
 
-// openBootstrappedLibrary opens a library whose starter walks were unpacked,
-// which the captured templates need: openTempLibrary suppresses that.
+// openBootstrappedLibrary opens a library the way the product does, starter
+// walks unpacked beside networks/; openTempLibrary suppresses that.
 func openBootstrappedLibrary(t *testing.T) *library.Library {
 	t.Helper()
 	lib, err := library.Open(t.TempDir())
@@ -91,39 +91,5 @@ func TestPackExamplesGenerateTheirManifest(t *testing.T) {
 				t.Errorf("devices = %d, manifest says %d", got, pack.Manifest.DeviceCount)
 			}
 		})
-	}
-}
-
-// F8: at least one shipped template keeps a worked example of
-// snmp_agent.walk_file and of snmp_agent.add_mibs, and no template exercises
-// the include_path resolution the library layout requires unless one does.
-// Because this reads the loaded config rather than the file text it also proves
-// the walk resolved to a file that exists.
-func TestTemplateExamplesDemonstrateCapturedWalks(t *testing.T) {
-	lib := openBootstrappedLibrary(t)
-
-	walkBacked, overridden := 0, 0
-	for _, name := range templates.ListNames() {
-		copyName, err := lib.DuplicateExample(name, "")
-		if err != nil {
-			t.Fatalf("duplicate %s: %v", name, err)
-		}
-		cfg, err := config.LoadYAML(filepath.Join(lib.SubDir(library.KindNetworks), copyName+".yaml"))
-		if err != nil {
-			t.Fatalf("%s: %v", name, err)
-		}
-		for _, device := range cfg.Devices {
-			if device.SNMPConfig.WalkFile != "" {
-				walkBacked++
-			}
-			overridden += len(device.SNMPConfig.AddMibs)
-		}
-	}
-
-	if walkBacked == 0 {
-		t.Error("no template replays a captured walk; snmp_agent.walk_file has no worked example")
-	}
-	if overridden == 0 {
-		t.Error("no template overrides a captured value; snmp_agent.add_mibs has no worked example")
 	}
 }

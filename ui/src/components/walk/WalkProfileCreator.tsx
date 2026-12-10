@@ -37,7 +37,7 @@ export function WalkProfileCreator() {
   const { t } = useTranslation('pages');
   const [mode, setMode] = useState<'import' | 'capture'>('import');
   const [file, setFile] = useState<File | null>(null);
-  const [captureName, setCaptureName] = useState('captured-switch.walk');
+  const [captureName, setCaptureName] = useState('captured-device.walk');
   const [capture, setCapture] = useState<WalkCaptureCredentials>(emptyCapture);
   const [review, setReview] = useState<WalkProfileReview | null>(null);
   const [busy, setBusy] = useState<'idle' | 'reading' | 'capturing' | 'creating'>('idle');

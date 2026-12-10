@@ -15,7 +15,6 @@ import (
 	"github.com/MustardSeedNetworks/niac-go/internal/acceptance/harness"
 	"github.com/MustardSeedNetworks/niac-go/internal/cliclient"
 	"github.com/MustardSeedNetworks/niac-go/internal/fabric"
-	"github.com/MustardSeedNetworks/niac-go/internal/templates"
 )
 
 // P3-1's sequence -- start, checkpoint, mutate, reset, stop -- against the
@@ -30,8 +29,8 @@ import (
 // daemon reporting a fault cleared is the same daemon that reported it armed,
 // and a reset that convinced only the API would be invisible to a consumer.
 //
-// The scenario is the resource-pressure template, and the device is its
-// *healthy* peer: DEMO-APP01 is driven by the template's own timeline, so a
+// The scenario is the resource-pressure fixture, and the device is its
+// *healthy* peer: DEMO-APP01 is driven by the fixture's own timeline, so a
 // value read there could not be attributed to this test's fault. DEMO-APP02
 // stays at its authored baseline unless something here changes it.
 const (
@@ -43,7 +42,7 @@ const (
 	// hrProcessorLoad.1 -- the value the CPU fault drives, and one this
 	// device's walk actually advertises.
 	acceptanceCPUOID = "1.3.6.1.2.1.25.3.3.1.2.1"
-	// resource-pressure.yaml: DEMO-APP02's authored load, and the value a
+	// testdata/resource-pressure.yaml: DEMO-APP02's authored load, and the value a
 	// reset has to return exactly.
 	acceptanceCPUBaseline = 18
 	// Far enough from the baseline that no rounding or drift could produce it.
@@ -101,22 +100,18 @@ func launchAcceptanceDaemon(t *testing.T, root string) *harness.Daemon {
 	return daemon
 }
 
-// startAcceptanceScenario brings the resource-pressure template up on a
+// startAcceptanceScenario brings the resource-pressure fixture up on a
 // launched daemon.
 func startAcceptanceScenario(t *testing.T, daemon *harness.Daemon) {
 	t.Helper()
 
-	template, err := templates.Get("resource-pressure")
-	if err != nil {
-		t.Fatalf("templates.Get(resource-pressure): %v", err)
-	}
 	request := cliclient.SimulationRequest{
 		SessionID:      acceptanceSession,
 		Interface:      simIface,
 		Attachment:     "tester",
 		AttachmentMode: fabric.ModeAccess,
 		AccessVLAN:     accessVLAN,
-		ConfigData:     template.Content,
+		ConfigData:     resourcePressureScenario(t),
 	}
 	report, err := daemon.Client.PreflightSimulation(t.Context(), request)
 	if err != nil {

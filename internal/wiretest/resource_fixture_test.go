@@ -1,6 +1,8 @@
-package templates_test
+package wiretest_test
 
 import (
+	"os"
+	"path/filepath"
 	"testing"
 
 	"github.com/gosnmp/gosnmp"
@@ -8,15 +10,24 @@ import (
 	"github.com/MustardSeedNetworks/niac-go/internal/config"
 	"github.com/MustardSeedNetworks/niac-go/internal/devicestate"
 	"github.com/MustardSeedNetworks/niac-go/internal/protocols/snmp"
-	tmpl "github.com/MustardSeedNetworks/niac-go/internal/templates"
 )
 
-func TestResourcePressureTemplate(t *testing.T) {
-	template, err := tmpl.Get("resource-pressure")
+// resourcePressureScenario is two application servers with authored
+// host-resources telemetry, one driven to 95% CPU, 90% RAM and 95% disk by a
+// timeline while the other stays at its baseline as the control.
+func resourcePressureScenario(t *testing.T) string {
+	t.Helper()
+	data, err := os.ReadFile(filepath.Join("testdata", "resource-pressure.yaml"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	cfg, err := config.LoadYAMLBytes([]byte(template.Content))
+	return string(data)
+}
+
+// The scenario the wire tests drive serves the values they assert, before any
+// wire is involved: this half runs under a plain go test.
+func TestResourcePressureScenario(t *testing.T) {
+	cfg, err := config.LoadYAMLBytes([]byte(resourcePressureScenario(t)))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -36,16 +47,16 @@ func TestResourcePressureTemplate(t *testing.T) {
 		}
 		agent.Reindex()
 		checkResourceInventory(t, agent)
-		checkResourceTemplateValues(t, agent, []int{18, 22, 1048576, 16777216})
+		checkResourceValues(t, agent, []int{18, 22, 1048576, 16777216})
 		if device.Name == "DEMO-APP01" {
 			for _, fault := range cfg.BehaviorTimelines[0].Phases[0].Faults {
 				if setErr := state.SetDeviceFault(devicestate.DeviceFaultType(fault.Type), fault.Value); setErr != nil {
 					t.Fatal(setErr)
 				}
 			}
-			checkResourceTemplateValues(t, agent, []int{95, 95, 3774874, 63753421})
+			checkResourceValues(t, agent, []int{95, 95, 3774874, 63753421})
 			state.ClearDeviceFaults()
-			checkResourceTemplateValues(t, agent, []int{18, 22, 1048576, 16777216})
+			checkResourceValues(t, agent, []int{18, 22, 1048576, 16777216})
 		}
 	}
 }
@@ -65,7 +76,7 @@ func checkResourceInventory(t *testing.T, agent *snmp.Agent) {
 	}
 }
 
-func checkResourceTemplateValues(t *testing.T, agent *snmp.Agent, want []int) {
+func checkResourceValues(t *testing.T, agent *snmp.Agent, want []int) {
 	t.Helper()
 	for i, oid := range []string{
 		"1.3.6.1.2.1.25.3.3.1.2.1", "1.3.6.1.2.1.25.3.3.1.2.2",

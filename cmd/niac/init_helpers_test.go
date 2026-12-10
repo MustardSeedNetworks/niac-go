@@ -75,36 +75,6 @@ func TestConfirmOverwriteIfExistsNoFile(t *testing.T) {
 	}
 }
 
-func TestMapNetworkTypeToScenario(t *testing.T) {
-	tests := []struct {
-		name         string
-		networkType  string
-		expectedName string
-		expectDesc   bool
-	}{
-		{"basic network", "a", "basic-network", true},
-		{"captured switch", "b", "captured-switch", true},
-		{"captured pair", "c", "captured-pair", true},
-		{"resource pressure", "d", "resource-pressure", true},
-		{"removed option falls back to basic", "e", "basic-network", true},
-		{"invalid defaults to basic", "z", "basic-network", true},
-		{"empty defaults to basic", "", "basic-network", true},
-		{"uppercase invalid", "A", "basic-network", true},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			name, desc := mapNetworkTypeToScenario(tt.networkType)
-			if name != tt.expectedName {
-				t.Errorf("mapNetworkTypeToScenario(%q) name = %q, want %q", tt.networkType, name, tt.expectedName)
-			}
-			if tt.expectDesc && desc == "" {
-				t.Errorf("mapNetworkTypeToScenario(%q) desc is empty", tt.networkType)
-			}
-		})
-	}
-}
-
 func TestReadLine(t *testing.T) {
 	t.Run("normal input", func(t *testing.T) {
 		reader := bufio.NewReader(strings.NewReader("hello world\n"))

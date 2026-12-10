@@ -4,11 +4,8 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"path/filepath"
 	"sort"
 	"time"
-
-	"gopkg.in/yaml.v3"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/scenario"
 	"github.com/MustardSeedNetworks/niac-go/internal/templates"
@@ -125,43 +122,6 @@ func ExampleContent(name string) ([]byte, error) {
 		return nil, fmt.Errorf("%w: %s", ErrNotFound, trimYAMLExt(name))
 	}
 	return found.content()
-}
-
-// ExampleStartContent returns an example's document ready to be loaded from
-// outside the networks/ directory, which is where the daemon stages it. A
-// template that reads captures names them relative to the library (include_path:
-// ../walks), so the path is made absolute against walksDir; without that the
-// session's staged copy would look for the walks beside the staging directory
-// and again on every recovery.
-func ExampleStartContent(name, walksDir string) ([]byte, error) {
-	data, err := ExampleContent(name)
-	if err != nil {
-		return nil, err
-	}
-	return withAbsoluteIncludePath(data, walksDir)
-}
-
-func withAbsoluteIncludePath(data []byte, walksDir string) ([]byte, error) {
-	var doc yaml.Node
-	if err := yaml.Unmarshal(data, &doc); err != nil {
-		return nil, fmt.Errorf("parse example: %w", err)
-	}
-	if len(doc.Content) == 0 || doc.Content[0].Kind != yaml.MappingNode {
-		return data, nil
-	}
-	fields := doc.Content[0].Content
-	for i := 0; i+1 < len(fields); i += 2 {
-		if fields[i].Value != "include_path" || filepath.IsAbs(fields[i+1].Value) {
-			continue
-		}
-		fields[i+1].Value = filepath.ToSlash(walksDir)
-		out, err := yaml.Marshal(&doc)
-		if err != nil {
-			return nil, fmt.Errorf("render example: %w", err)
-		}
-		return out, nil
-	}
-	return data, nil
 }
 
 // exampleEntries lists the examples of catalog that no file in the library

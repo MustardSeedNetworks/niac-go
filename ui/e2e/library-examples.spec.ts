@@ -8,6 +8,17 @@ import { withIsolatedDaemon } from './isolated-daemon';
  * duplicate here cannot change what the shared harness library lists.
  */
 
+const SHIPPED_CATALOG = [
+  'basic-network',
+  'campus',
+  'enterprise-scale',
+  'hospital',
+  'manufacturing',
+  'retail',
+  'service-provider',
+  'warehouse',
+];
+
 interface ListedNetwork {
   name: string;
   source: string;
@@ -30,9 +41,12 @@ test('the library lists every shipped scenario as an example and duplicates one 
     const listed = await request.get(`${baseURL}/api/v1/library/networks`);
     expect(listed.ok()).toBe(true);
     const networks = (await listed.json()) as ListedNetwork[];
-    for (const name of ['basic-network', 'captured-switch', 'hospital', 'campus']) {
-      expect(networks.find((network) => network.name === name)?.source).toBe('example');
-    }
+    // A fresh library lists the shipped catalog and nothing else (D-NIAC-85).
+    expect(
+      networks
+        .map((network) => `${network.name}:${network.source}`)
+        .sort((a, b) => a.localeCompare(b)),
+    ).toEqual(SHIPPED_CATALOG.map((name) => `${name}:example`));
 
     await page.goto(`${baseURL}/new-simulation`);
     await page.getByTestId('wizard-source-tab-library').click();

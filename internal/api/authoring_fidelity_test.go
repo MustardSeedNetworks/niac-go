@@ -254,28 +254,28 @@ func TestTheEditorRefusesAWalkOutsideTheConfigDirectory(t *testing.T) {
 
 const precedenceWalkLine = ".1.3.6.1.2.1.1.1.0 = STRING: \"outside\"\n"
 
-// A device the daemon can read, the daemon must be able to save. The shipped
-// walk-backed scenarios reach their captures through `include_path: ../walks`,
-// so the read-back document names a walk one directory *up* from the config --
-// which a base of the config's own directory refuses. This is the case that
-// broke when the editor was first given a base at all.
-func TestABuiltinScenarioDeviceSurvivesAnEditorRoundTrip(t *testing.T) {
+// A device the daemon can read, the daemon must be able to save. A walk-backed
+// library network reaches its captures through `include_path: ../walks`, so the
+// read-back document names a walk one directory *up* from the config -- which a
+// base of the config's own directory refuses. This is the case that broke when
+// the editor was first given a base at all.
+func TestAWalkBackedLibraryDeviceSurvivesAnEditorRoundTrip(t *testing.T) {
 	root := t.TempDir()
-	lib, err := library.Open(root)
-	if err != nil {
+	if _, err := library.Open(root); err != nil {
 		t.Fatalf("bootstrap library: %v", err)
 	}
 	networks := filepath.Join(root, string(library.KindNetworks))
 
 	for _, name := range []string{"captured-switch", "captured-pair"} {
 		t.Run(name, func(t *testing.T) {
-			// The shipped scenario is an example served from the binary; the
-			// editor works on the copy an operator saves into the library.
-			saved, dupErr := lib.DuplicateExample(name, "")
-			if dupErr != nil {
-				t.Fatalf("duplicate example: %v", dupErr)
+			data, readErr := os.ReadFile(filepath.Join("testdata", name+".yaml"))
+			if readErr != nil {
+				t.Fatal(readErr)
 			}
-			path := filepath.Join(networks, saved+".yaml")
+			path := filepath.Join(networks, name+".yaml")
+			if writeErr := os.WriteFile(path, data, 0o600); writeErr != nil {
+				t.Fatal(writeErr)
+			}
 			cfg, loadErr := config.LoadYAML(path)
 			if loadErr != nil {
 				t.Fatalf("load scenario: %v", loadErr)

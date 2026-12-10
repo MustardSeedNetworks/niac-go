@@ -39,14 +39,14 @@ func unauthoredProtocols() map[string]string {
 // unreachableFaults is the same contract for the fault catalog.
 func unreachableFaults() map[string]string {
 	return map[string]string{
-		// The three resource alarms are demonstrated by the resource-pressure
-		// built-in scenario, which authors all three on one device beside a healthy
-		// control (internal/templates/builtin/resource-pressure.yaml). They are a
-		// state a device is driven into rather than a fault a steady-state pack
-		// carries, and the packs deliberately do not offer them.
-		"cpu_percent":    "demonstrated by the resource-pressure built-in scenario",
-		"memory_percent": "demonstrated by the resource-pressure built-in scenario",
-		"disk_percent":   "demonstrated by the resource-pressure built-in scenario",
+		// The three resource alarms are a state a device is driven into at run
+		// time -- from the fault API, or a behavior timeline the operator
+		// authors -- rather than a fault a steady-state pack carries, and the
+		// packs deliberately do not offer them. internal/wiretest drives all
+		// three over SNMP from its resource-pressure fixture.
+		"cpu_percent":    "run-time state: applied through the fault API or an authored timeline",
+		"memory_percent": "run-time state: applied through the fault API or an authored timeline",
+		"disk_percent":   "run-time state: applied through the fault API or an authored timeline",
 	}
 }
 

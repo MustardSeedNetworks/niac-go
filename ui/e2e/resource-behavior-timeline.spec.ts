@@ -1,6 +1,13 @@
+import { readFileSync } from 'node:fs';
 import { type APIRequestContext, expect, type Page, test } from '@playwright/test';
 import { parse } from 'yaml';
 import type { ScenarioDraft } from '../src/api/library-client';
+
+// Two servers with authored host-resources telemetry; the Go wire tests drive
+// the same file. It is a test fixture, not a shipped scenario (D-NIAC-85).
+const resourceScenario = readFileSync(
+  new URL('../../internal/wiretest/testdata/resource-pressure.yaml', import.meta.url),
+);
 
 const types = ['cpu_percent', 'memory_percent', 'disk_percent'];
 const values = ['1', '100', '73'];
@@ -112,9 +119,12 @@ test('persists resource faults and reopens saved YAML through the real daemon', 
 }) => {
   await page.goto('/new-simulation');
   await selectInterface(page);
-  // The picker is in the library tab too (#2195), not just the upload control.
   await page.getByTestId('wizard-source-tab-library').click();
-  await page.getByTestId('config-select-saved:resource-pressure').click();
+  await page.getByLabel('Upload local file').setInputFiles({
+    name: 'resource-timeline.yaml',
+    mimeType: 'application/yaml',
+    buffer: resourceScenario,
+  });
   const original = await prepareDraft(page);
   await editResourceValues(page);
   const saved = await saveBehaviors(page);
