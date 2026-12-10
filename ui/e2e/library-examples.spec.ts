@@ -48,9 +48,11 @@ test('the library lists every shipped scenario as an example and duplicates one 
     // The example it came from is still listed.
     await expect(page.getByTestId('config-example-badge-basic-network')).toBeVisible();
 
-    // A second copy under the same default name is refused, and says so.
+    // Pressed again, Duplicate makes the next copy rather than failing.
     await page.getByTestId('config-duplicate-basic-network').click();
-    await expect(page.getByTestId('config-duplicate-failed')).toBeVisible();
+    await expect(page.getByTestId('config-duplicate-saved')).toContainText('basic-network-copy-2');
+    await expect(page.getByTestId('config-item-saved:basic-network-copy-2')).toBeVisible();
+    await expect(page.getByTestId('config-duplicate-failed')).toHaveCount(0);
   });
 });
 

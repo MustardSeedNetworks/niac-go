@@ -47,6 +47,8 @@ const SIM_INTERFACE = 'e2e-dry-run0';
 
 interface Guard {
   problems: string[];
+  /** Uncaught errors a page is known to report, matched on the message. */
+  tolerate: (pattern: RegExp) => void;
   /** Responses a step expects to fail, matched on "<status> <METHOD> <path>". */
   allow: (pattern: RegExp) => void;
 }
@@ -54,8 +56,13 @@ interface Guard {
 function guard(page: Page): Guard {
   const problems: string[] = [];
   const allowed: RegExp[] = [];
+  const tolerated: RegExp[] = [];
   const where = () => new URL(page.url()).pathname;
-  page.on('pageerror', (error) => problems.push(`uncaught on ${where()}: ${error.message}`));
+  page.on('pageerror', (error) => {
+    if (!tolerated.some((pattern) => pattern.test(error.message))) {
+      problems.push(`uncaught on ${where()}: ${error.message}`);
+    }
+  });
   page.on('console', (message) => {
     // A failed response is reported once, by the response handler below.
     if (message.type() === 'error' && !message.text().startsWith('Failed to load resource')) {
@@ -68,7 +75,11 @@ function guard(page: Page): Guard {
     const line = `${response.status()} ${response.request().method()} ${pathname}`;
     if (!allowed.some((pattern) => pattern.test(line))) problems.push(`response: ${line}`);
   });
-  return { problems, allow: (pattern) => allowed.push(pattern) };
+  return {
+    problems,
+    allow: (pattern) => allowed.push(pattern),
+    tolerate: (pattern) => tolerated.push(pattern),
+  };
 }
 
 async function expectNoBoundary(page: Page, where: string) {
@@ -198,6 +209,13 @@ for (const state of ['idle', 'running'] as const) {
           // Replay needs a capture source the dry-run daemon does not have;
           // the Traffic page reads its status and shows the daemon's reason.
           watch.allow(/^503 GET \/api\/v1\/replay$/);
+          // WebKit reports xyflow's node measuring, while hundreds of nodes
+          // mount, as a ResizeObserver loop: the spec's notice that a resize
+          // was delivered a frame later, not a failure. Nothing on the page
+          // changes; any other uncaught error still fails.
+          if (railId === 'topology') {
+            watch.tolerate(/^ResizeObserver loop completed with undelivered notifications\.$/);
+          }
           await crawlPage(page, `${baseURL}${pathOf(railId)}`);
           expect(watch.problems).toEqual([]);
         });
@@ -278,7 +296,9 @@ test('the running Simulation page downloads its YAML, sets the debug level and s
     expect(content).toContain('MED-ACC-SW01');
 
     await page.getByText('Advanced', { exact: true }).click();
-    await page.getByTestId('debug-level-trace').check({ force: true });
+    // The radio is visually hidden; the operator presses its label.
+    await page.getByTestId('debug-level-control').getByText('Trace', { exact: true }).click();
+    await expect(page.getByTestId('debug-level-trace')).toBeChecked();
     await expect
       .poll(async () => {
         const level = await request.get(`${baseURL}/api/v1/debug/level`);
