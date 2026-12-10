@@ -392,15 +392,6 @@ export function ErrorInjectionPanel() {
               >
                 {isSubmitting ? t('injection.injectingButton') : t('injection.injectButton')}
               </ActionButton>
-              <ActionButton
-                action="inject"
-                variant="secondary"
-                type="button"
-                onClick={() => setShowClearAllConfirm(true)}
-                disabled={busy}
-              >
-                {t('injection.clearAllButton')}
-              </ActionButton>
             </div>
           </form>
         </div>
@@ -408,7 +399,23 @@ export function ErrorInjectionPanel() {
 
       {/* Active Errors Table */}
       {Object.keys(activeErrors).length > 0 && (
-        <TableSection title={t('injection.activeErrorsTitle')}>
+        // Clear all acts on this table, so it sits on it, and only while
+        // there is something to clear.
+        <TableSection
+          title={t('injection.activeErrorsTitle')}
+          aside={
+            <ActionButton
+              action="inject"
+              variant="secondary"
+              type="button"
+              onClick={() => setShowClearAllConfirm(true)}
+              disabled={busy}
+              data-testid="clear-all-faults"
+            >
+              {t('injection.clearAllButton')}
+            </ActionButton>
+          }
+        >
           <DataTable
             rows={activeRows}
             columns={activeErrorColumns}

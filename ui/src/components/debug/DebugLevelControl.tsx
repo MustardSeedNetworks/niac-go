@@ -6,6 +6,7 @@ import { isApiError } from '../../api/errors';
 import type { DebugLevel } from '../../api/types';
 import { iconSizes } from '../../constants/sizes';
 import { useActionPermission } from '../../contexts/ScopeContext';
+import { useSimulationStatus } from '../../hooks/useSimulationStatus';
 import { Tooltip } from '../../shared/Tooltip';
 import { H2, SmallText } from '../../ui/Typography';
 import { getErrorMessage } from '../../utils/format';
@@ -52,11 +53,20 @@ export function DebugLevelControl() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // The daemon has no stack to hold a level until a scenario runs. That is the
-  // normal idle state, so it gets an explanation and a next step, not an alert.
-  const [idle, setIdle] = useState(false);
+  // normal idle state, so it gets an explanation and a next step, not an alert,
+  // and the level is not asked for: the daemon would only refuse the read.
+  const { data: simStatus } = useSimulationStatus();
+  const running = simStatus?.running;
+  const idle = running === false;
 
   useEffect(() => {
+    if (!running) {
+      setLevel(null);
+      setLoading(running === undefined);
+      return;
+    }
     let cancelled = false;
+    setLoading(true);
 
     fetchDebugLevel()
       .then((res) => {
@@ -66,15 +76,11 @@ export function DebugLevelControl() {
         setLevel(res.level);
         setDefaultLevel(res.defaultLevel);
         setError(null);
-        setIdle(false);
       })
       .catch((err) => {
-        if (cancelled) {
-          return;
-        }
-        if (isApiError(err) && err.code === 'precondition') {
-          setIdle(true);
-        } else {
+        // A run that stopped after the status poll: the poll catches up and
+        // shows the idle explanation, so this refusal is not an error.
+        if (!cancelled && !(isApiError(err) && err.code === 'precondition')) {
           setError(getErrorMessage(err));
         }
       })
@@ -87,7 +93,7 @@ export function DebugLevelControl() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [running]);
 
   const apply = useCallback(
     async (next: DebugLevel) => {

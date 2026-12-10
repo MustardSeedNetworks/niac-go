@@ -38,11 +38,9 @@ test('an idle UI asks nothing of the stack and reads the idle config calmly', as
     await page.goto(`${baseURL}/devices`);
     await expect(page.getByTestId('config-editor-idle')).toBeVisible();
     await expect(page.getByRole('alert')).toHaveCount(0);
-    // An enabled poll fires on mount, before the config answer that renders
-    // the prompt above, so by now it would have been sent.
+    // The simulation status already says nothing runs, so neither read is
+    // sent: an enabled poll fires on mount, so by now it would have been.
     expect(catalogueReads).toEqual([]);
-    // The idle answer is final. Retried as a transient 5xx, the editor sat on
-    // a spinner through the whole backoff before the prompt could render.
-    expect(configReads).toHaveLength(1);
+    expect(configReads).toEqual([]);
   });
 });

@@ -52,6 +52,16 @@ test.beforeEach(async ({ page }) => {
   await page.route('**/api/v1/stream/logs', () => {});
 });
 
+/**
+ * The daemon holds a debug level only while a scenario runs, and the control
+ * asks for it only then, so the debug radios need a running status.
+ */
+async function runningStatus(page: Page) {
+  await page.route('**/api/v1/simulation', (route) =>
+    route.fulfill({ json: { running: true, interface: 'eth0', deviceCount: 1 } }),
+  );
+}
+
 test('walk controls keep their labels and expose instructions by keyboard', async ({ page }) => {
   await page.goto('/walk-analyzer');
   const path = page.getByTestId('walk-analyzer-path-input');
@@ -81,6 +91,7 @@ test('a denied action reveals its reason without executing by mouse, Enter, or S
   await page.keyboard.press('Enter');
   await page.keyboard.press('Space');
   await button.click({ force: true });
+  await runningStatus(page);
   await page.goto('/debug');
   await page.getByTestId('debug-level-toggle').click();
   const radio = page.getByTestId('debug-level-info');
@@ -119,6 +130,7 @@ test('file upload and static status have keyboard descriptions, and Help fits, a
 });
 
 test('debug radio descriptions belong to the focused radio', async ({ page }) => {
+  await runningStatus(page);
   await page.goto('/debug');
   await page.getByTestId('debug-level-toggle').click();
   const radio = page.getByTestId('debug-level-info');

@@ -19,6 +19,13 @@ vi.mock('../../api/client', () => ({
   updateDebugLevel: (payload: unknown) => updateDebugLevel(payload),
 }));
 
+const simulation = { running: true as boolean | undefined };
+vi.mock('../../hooks/useSimulationStatus', () => ({
+  useSimulationStatus: () => ({
+    data: simulation.running === undefined ? null : { running: simulation.running },
+  }),
+}));
+
 vi.mock('../../api/requestCore', () => ({
   deduplicatedGet: vi.fn(async () => ({ scope: 'admin' })),
 }));
@@ -27,6 +34,7 @@ describe('DebugLevelControl', () => {
   beforeEach(() => {
     fetchDebugLevel.mockReset();
     updateDebugLevel.mockReset();
+    simulation.running = true;
   });
 
   it('marks the current level from the API as selected', async () => {
@@ -76,10 +84,8 @@ describe('DebugLevelControl', () => {
     expect(updateDebugLevel).not.toHaveBeenCalled();
   });
 
-  it('explains the idle daemon with a next step instead of raising an alert', async () => {
-    fetchDebugLevel.mockRejectedValue(
-      new ApiError('Debug level is unavailable until a simulation is running', 422, 'precondition'),
-    );
+  it('explains the idle daemon with a next step and does not ask for the level', async () => {
+    simulation.running = false;
 
     render(
       <ScopeProvider>
@@ -92,6 +98,24 @@ describe('DebugLevelControl', () => {
     expect(idle).toHaveTextContent(/Start a scenario on the Simulation page/);
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     expect(screen.getByTestId('debug-level-off')).toBeDisabled();
+    // The daemon refuses the read with 422 while idle; the control knows that already.
+    expect(fetchDebugLevel).not.toHaveBeenCalled();
+  });
+
+  it('treats a run that stopped mid-read as idle, not as an error', async () => {
+    fetchDebugLevel.mockRejectedValue(
+      new ApiError('Debug level is unavailable until a simulation is running', 422, 'precondition'),
+    );
+
+    render(
+      <ScopeProvider>
+        <DebugLevelControl />
+      </ScopeProvider>,
+    );
+
+    await waitFor(() => expect(fetchDebugLevel).toHaveBeenCalled());
+    await waitFor(() => expect(screen.getByTestId('debug-level-off')).toBeDisabled());
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
   it('still raises an alert for a real read failure', async () => {

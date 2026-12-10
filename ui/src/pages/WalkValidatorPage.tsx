@@ -9,6 +9,7 @@ import type {
   WalkValidationResult,
 } from '../api/types';
 import { GlossaryPopover } from '../components/GlossaryPopover';
+import { useSimulationStatus } from '../hooks/useSimulationStatus';
 import { useToast } from '../hooks/useToast';
 import { Card } from '../shared/Card';
 import { ConfirmDialog } from '../shared/ConfirmDialog';
@@ -123,6 +124,10 @@ export function WalkValidatorPage() {
     },
     [targetPath, t],
   );
+
+  // The batch checks the walks the running scenario names; idle, there are none.
+  const { data: simStatus } = useSimulationStatus();
+  const scenarioRunning = simStatus?.running === true;
 
   const runBatch = useCallback(async () => {
     setBatchBusy(true);
@@ -296,8 +301,13 @@ export function WalkValidatorPage() {
               variant="secondary"
               type="button"
               onClick={() => void runBatch()}
-              disabled={batchBusy}
-              title={t('walkValidator.validateAllHelp')}
+              disabled={batchBusy || !scenarioRunning}
+              title={
+                scenarioRunning
+                  ? t('walkValidator.validateAllHelp')
+                  : t('walkValidator.validateAllIdleHelp')
+              }
+              data-testid="walk-validate-running"
             >
               {batchBusy
                 ? t('walkValidator.validatingAllButton')

@@ -119,6 +119,28 @@ describe('ErrorInjectionPanel', () => {
     },
   );
 
+  it('offers Clear all on the active-faults table, and only when there is one', async () => {
+    render(
+      <MemoryRouter>
+        <ErrorInjectionPanel />
+      </MemoryRouter>,
+    );
+    await screen.findByRole('option', { name: /sw-core/ });
+    expect(screen.queryByTestId('clear-all-faults')).not.toBeInTheDocument();
+    cleanup();
+
+    fetchErrorTypes.mockResolvedValue({
+      ...errorInfo,
+      activeErrors: { client: { eth0: { 'FCS Errors': { value: 20 } } } },
+    });
+    render(
+      <MemoryRouter>
+        <ErrorInjectionPanel />
+      </MemoryRouter>,
+    );
+    expect(await screen.findByTestId('clear-all-faults')).toBeInTheDocument();
+  });
+
   it('renders /0 as active and clears only the selected mask', async () => {
     fetchErrorTypes.mockResolvedValue({
       ...errorInfo,
