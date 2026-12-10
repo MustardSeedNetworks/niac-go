@@ -15,7 +15,7 @@
   },
   "list": {
     "title": "Biblioteca de dispositivos",
-    "viewRunningState": "Ver estado en ejecución",
+    "viewRunningState": "Dispositivos en ejecución",
     "searchPlaceholder": "Buscar dispositivos por nombre, tipo o nombre de host...",
     "noDevices": "Aún no hay dispositivos en la biblioteca",
     "createFirst": "Cree su primer dispositivo",
@@ -56,7 +56,7 @@
     "downloadYamlTitle": "Descargue una configuración YAML cargable por NIAC de los dispositivos filtrados",
     "downloadYamlButton": "Descargar YAML",
     "dataExportTitle": "Exportar datos de dispositivos para informes (no reimportable)",
-    "dataExportButton": "Datos",
+    "dataExportButton": "Exportar datos",
     "exportJson": "JSON (solo datos)",
     "exportCsv": "CSV (solo datos)",
     "noProtocols": "Sin protocolos",

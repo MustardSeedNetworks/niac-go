@@ -25,7 +25,7 @@ afterEach(() => {
 });
 
 describe('DeviceListHeader', () => {
-  it('navigates to /devices when "View running state" is clicked', () => {
+  it('navigates to /devices when "Running devices" is clicked', () => {
     render(
       <DeviceListHeader deviceCount={0} filteredDevices={[]} loading={false} onRefresh={vi.fn()} />,
     );

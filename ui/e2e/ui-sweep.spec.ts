@@ -54,11 +54,12 @@ interface Guard {
 function guard(page: Page): Guard {
   const problems: string[] = [];
   const allowed: RegExp[] = [];
-  page.on('pageerror', (error) => problems.push(`uncaught: ${error.message}`));
+  const where = () => new URL(page.url()).pathname;
+  page.on('pageerror', (error) => problems.push(`uncaught on ${where()}: ${error.message}`));
   page.on('console', (message) => {
     // A failed response is reported once, by the response handler below.
     if (message.type() === 'error' && !message.text().startsWith('Failed to load resource')) {
-      problems.push(`console: ${message.text()}`);
+      problems.push(`console on ${where()}: ${message.text()}`);
     }
   });
   page.on('response', (response) => {
@@ -107,14 +108,28 @@ async function startHospital(request: APIRequestContext, baseURL: string): Promi
   return ((await start.json()) as { deviceCount: number }).deviceCount;
 }
 
-/** A stable name per kind of control: rows repeat one control per file or device. */
-async function controlKind(control: Locator): Promise<string> {
-  const testId = (await control.getAttribute('data-testid')) ?? '';
-  const name = (await control.getAttribute('aria-label')) ?? (await control.textContent()) ?? '';
-  return `${testId.replace(/-[^-]*\.(walk|pcap|pcapng|yaml)$/, '')}|${name
-    .replace(/\S+\.(walk|pcap|pcapng|yaml)/g, 'FILE')
-    .replace(/\d+/g, 'N')
-    .trim()}`;
+/**
+ * A stable name per kind of control: rows repeat one control per file or
+ * device, so a hostname, file name or number does not make a new kind. Null
+ * when the control went away while it was being read (a list re-rendered).
+ */
+async function controlKind(control: Locator): Promise<string | null> {
+  try {
+    const testId = (await control.getAttribute('data-testid', { timeout: 2000 })) ?? '';
+    const name =
+      (await control.getAttribute('aria-label', { timeout: 2000 })) ??
+      (await control.textContent({ timeout: 2000 })) ??
+      '';
+    const generic = (text: string) =>
+      text
+        .replace(/\S+\.(walk|pcap|pcapng|yaml)/g, 'FILE')
+        .replace(/\b[A-Z][A-Z0-9]*(-[A-Z0-9]+)+\b/g, 'HOST')
+        .replace(/\d+/g, 'N')
+        .trim();
+    return `${generic(testId)}|${generic(name)}`;
+  } catch {
+    return null;
+  }
 }
 
 const CONTROLS =
@@ -127,21 +142,28 @@ async function crawlPage(page: Page, path: string) {
   await expectNoBoundary(page, `${path} load`);
   const frame = page.getByTestId('page-frame');
   const total = await frame.locator(CONTROLS).count();
+  const pathname = new URL(path).pathname;
   const pressed = new Set<string>();
   for (let index = 0; index < total; index++) {
-    if (new URL(page.url()).pathname !== path) {
+    if (new URL(page.url()).pathname !== pathname) {
       await page.goto(path);
       await expect(page.getByTestId('page-frame')).toBeVisible();
     }
     const control = frame.locator(CONTROLS).nth(index);
     if ((await control.count()) === 0) break;
     const kind = await controlKind(control);
-    if (pressed.has(kind) || NOT_CRAWLED.test(kind) || (await control.isDisabled())) continue;
-    if ((await control.getAttribute('download')) !== null) continue;
-    const href = await control.getAttribute('href');
+    if (kind === null) continue;
+    if (
+      pressed.has(kind) ||
+      NOT_CRAWLED.test(kind) ||
+      (await control.isDisabled({ timeout: 2000 }))
+    )
+      continue;
+    if ((await control.getAttribute('download', { timeout: 2000 })) !== null) continue;
+    const href = await control.getAttribute('href', { timeout: 2000 });
     if (href && /^https?:/.test(href)) continue;
     pressed.add(kind);
-    await control.click();
+    await control.click({ timeout: 10_000 });
     await expectNoBoundary(page, `${path} after "${kind}"`);
     await page.keyboard.press('Escape');
   }
@@ -158,22 +180,29 @@ async function railPages(page: Page): Promise<string[]> {
 
 const pathOf = (railId: string) => (railId === 'root' ? '/' : `/${railId}`);
 
+test('the rail lists exactly the pages this sweep covers', async ({ page, request }) => {
+  await withIsolatedDaemon(request, async (baseURL) => {
+    await page.goto(`${baseURL}/`);
+    expect(await railPages(page)).toEqual(RAIL_PAGES);
+  });
+});
+
 for (const state of ['idle', 'running'] as const) {
-  test(`every page and control works with the daemon ${state}`, async ({ page, request }) => {
-    test.setTimeout(15 * 60_000);
-    await withIsolatedDaemon(request, async (baseURL) => {
-      if (state === 'running') await startHospital(request, baseURL);
-      const watch = guard(page);
-      // Replay needs a capture source the dry-run daemon does not have; the
-      // Traffic page reads its status and shows the daemon's reason.
-      watch.allow(/^503 GET \/api\/v1\/replay$/);
-      await page.goto(`${baseURL}/`);
-      expect(await railPages(page)).toEqual(RAIL_PAGES);
-      for (const railId of RAIL_PAGES) {
-        await crawlPage(page, `${baseURL}${pathOf(railId)}`);
-      }
-      expect(watch.problems).toEqual([]);
-    });
+  test.describe(`with the daemon ${state}`, () => {
+    for (const railId of RAIL_PAGES) {
+      test(`every control on ${pathOf(railId)} works`, async ({ page, request }) => {
+        test.setTimeout(5 * 60_000);
+        await withIsolatedDaemon(request, async (baseURL) => {
+          if (state === 'running') await startHospital(request, baseURL);
+          const watch = guard(page);
+          // Replay needs a capture source the dry-run daemon does not have;
+          // the Traffic page reads its status and shows the daemon's reason.
+          watch.allow(/^503 GET \/api\/v1\/replay$/);
+          await crawlPage(page, `${baseURL}${pathOf(railId)}`);
+          expect(watch.problems).toEqual([]);
+        });
+      });
+    }
   });
 }
 
@@ -227,6 +256,41 @@ test('the rail controls do what they say', async ({ page, request }) => {
     await expect.poll(async () => (await rail.boundingBox())?.width ?? 0).toBeLessThan(wide);
     await rail.getByTestId('rail-collapse').click();
     await expect.poll(async () => (await rail.boundingBox())?.width ?? 0).toBe(wide);
+    expect(watch.problems).toEqual([]);
+  });
+});
+
+test('the running Simulation page downloads its YAML, sets the debug level and stops', async ({
+  page,
+  request,
+}) => {
+  test.setTimeout(3 * 60_000);
+  await withIsolatedDaemon(request, async (baseURL) => {
+    await startHospital(request, baseURL);
+    const watch = guard(page);
+    await page.goto(`${baseURL}/runtime`);
+
+    const download = page.waitForEvent('download');
+    await page.getByTestId('runtime-download-yaml').click();
+    const yaml = await (await download).createReadStream();
+    let content = '';
+    for await (const chunk of yaml) content += chunk;
+    expect(content).toContain('MED-ACC-SW01');
+
+    await page.getByText('Advanced', { exact: true }).click();
+    await page.getByTestId('debug-level-trace').check({ force: true });
+    await expect
+      .poll(async () => {
+        const level = await request.get(`${baseURL}/api/v1/debug/level`);
+        return ((await level.json()) as { level: string }).level;
+      })
+      .toBe('trace');
+
+    await page.getByTestId('runtime-stop').click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Stop', exact: true }).click();
+    await expect(page.getByTestId('status-rollup')).toHaveAttribute('data-state', 'idle');
+    const status = await request.get(`${baseURL}/api/v1/simulation`);
+    expect(((await status.json()) as { running: boolean }).running).toBe(false);
     expect(watch.problems).toEqual([]);
   });
 });

@@ -202,7 +202,7 @@
       "title": "Clone Device"
     },
     "createFirst": "Create your first device",
-    "dataExportButton": "Data",
+    "dataExportButton": "Export data",
     "dataExportTitle": "Export device data for reporting (not re-importable)",
     "deleteConfirmLabel": "Delete",
     "deleteConfirmMessage": "This will permanently remove {{hostname}} from the device library. Running simulations are unaffected until restarted.",
@@ -252,7 +252,7 @@
     "title": "Device Library",
     "typeFilterAria": "Filter by device type",
     "unknownType": "unknown",
-    "viewRunningState": "View running state"
+    "viewRunningState": "Running devices"
   },
   "running": {
     "noDevicesRunning": "No devices are currently running",
