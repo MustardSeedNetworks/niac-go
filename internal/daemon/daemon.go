@@ -259,6 +259,9 @@ func NewDaemon(cfg Config) (*Daemon, error) {
 
 // Start starts the daemon's API server.
 func (d *Daemon) Start() error {
+	// Before the library opens or recovery restarts anything from disk.
+	d.migrateSavedScenarios()
+
 	// Create API server
 	serverCfg := api.ServerConfig{
 		Addr:                d.cfg.ListenAddr,
