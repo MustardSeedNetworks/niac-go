@@ -115,10 +115,14 @@ func TestFTPTransfersOnTheWire(t *testing.T) {
 // ftpWireCurlTransfers downloads in both modes and uploads with curl.
 func ftpWireCurlTransfers(t *testing.T, run func(...string) (string, error), account, base string) {
 	t.Helper()
-	for _, mode := range []struct{ name, flag string }{{"passive", "--ftp-pasv"}, {"active", "--ftp-port=-"}} {
+	for _, mode := range []struct {
+		name  string
+		flags []string
+	}{{"passive", []string{"--ftp-pasv"}}, {"active", []string{"--ftp-port", "-"}}} {
 		t.Run(mode.name+" download", func(t *testing.T) {
-			output, err := run("-u", account, mode.flag, "-o", os.DevNull,
-				"-w", "%{size_download} %{speed_download}", base+"10MB.bin")
+			args := append([]string{"-u", account}, mode.flags...)
+			output, err := run(append(args, "-o", os.DevNull,
+				"-w", "%{size_download} %{speed_download}", base+"10MB.bin")...)
 			size, speed, _ := strings.Cut(output, " ")
 			t.Logf("%s download: %s bytes/s", mode.name, speed)
 			if err != nil || size != strconv.Itoa(10<<20) {
