@@ -52,7 +52,7 @@ const (
 	brocadeSweepLimit = 8 * time.Minute
 )
 
-// startBrocadeCapture materialises the captured-switch layout — the config in
+// startBrocadeCapture materialises the walk-backed library layout — the config in
 // networks/, the capture in walks/ beside it — under a temporary
 // NIAC_CONFIGS_DIR and starts the daemon from the config's path. Using
 // ConfigPath rather than ConfigData is deliberate: the include_path base of an

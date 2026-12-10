@@ -2,7 +2,6 @@ package daemon
 
 import (
 	"bytes"
-	"path/filepath"
 	"sync"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/api"
@@ -26,8 +25,7 @@ func (d *Daemon) resolveExampleRequest(req api.SimulationRequest) api.Simulation
 	if !ok || !library.IsExample(name) || resolvesOnDisk(req, name) {
 		return req
 	}
-	walks := filepath.Join(library.DefaultRoot(), string(library.KindWalks))
-	content, err := d.examples.startContent(name, walks)
+	content, err := d.examples.startContent(name)
 	if err != nil {
 		return req
 	}
@@ -66,10 +64,10 @@ func resolvesOnDisk(req api.SimulationRequest, name string) bool {
 }
 
 // exampleDocs keeps each shipped example's start document once it is built.
-// Generating a 300-device pack and re-rendering it takes about a second, and
-// one Start used to do it for the preflight and again for the start, more on a
-// busy host (#3390). The document depends only on the binary and the walks
-// directory, so it never goes stale within a process.
+// Generating a 300-device pack takes about a second, and one Start used to do
+// it for the preflight and again for the start, more on a busy host (#3390).
+// The document depends only on the binary, so it never goes stale within a
+// process.
 type exampleDocs struct {
 	mu   sync.Mutex
 	docs map[string]func() ([]byte, error)
@@ -77,16 +75,15 @@ type exampleDocs struct {
 
 // startContent returns the example's start document, building it on first use;
 // concurrent first callers share one build. Each caller gets its own copy.
-func (c *exampleDocs) startContent(name, walksDir string) ([]byte, error) {
-	key := name + "\x00" + walksDir
+func (c *exampleDocs) startContent(name string) ([]byte, error) {
 	c.mu.Lock()
 	if c.docs == nil {
 		c.docs = make(map[string]func() ([]byte, error))
 	}
-	build, ok := c.docs[key]
+	build, ok := c.docs[name]
 	if !ok {
-		build = sync.OnceValues(func() ([]byte, error) { return library.ExampleStartContent(name, walksDir) })
-		c.docs[key] = build
+		build = sync.OnceValues(func() ([]byte, error) { return library.ExampleContent(name) })
+		c.docs[name] = build
 	}
 	c.mu.Unlock()
 	data, err := build()

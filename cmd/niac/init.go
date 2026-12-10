@@ -16,17 +16,22 @@ import (
 	"github.com/MustardSeedNetworks/niac-go/internal/templates"
 )
 
-const defaultInitOutputFile = "config.yaml"
+const (
+	defaultInitOutputFile = "config.yaml"
+	// initScenario is the one hand-written built-in; every other shipped
+	// scenario is a pack, which 'niac scenario generate' writes.
+	initScenario = "basic-network"
+)
 
 func addInitCommand(root *cobra.Command, _ *serviceOptions) {
 	initCmd := &cobra.Command{
 		Use:   "init [output-file]",
 		Short: "Interactive scenario wizard for quick configuration setup",
-		Long: `Interactive wizard that helps you choose the right scenario and create
-a configuration file for your network simulation needs.
+		Long: `Interactive wizard that writes the basic-network scenario (one router,
+one switch) to a configuration file you can edit and run.
 
-The wizard will ask about your network type, size, and requirements,
-then suggest the most appropriate scenario.`,
+Larger, vertical networks are scenario packs: list them with
+'niac scenario list' and write one with 'niac scenario generate <pack-id>'.`,
 		Example: fmt.Sprintf(
 			"  # Start interactive wizard\n  niac init\n\n  # Start wizard with specific output file\n  niac init my-network.yaml\n\n  # Quick workflow\n  niac init && niac validate %s",
 			defaultInitOutputFile,
@@ -44,17 +49,7 @@ func runInit(args []string) error {
 
 	printInitHeader()
 
-	networkType, err := promptNetworkType(reader)
-	if err != nil {
-		return stopIfCancelled(err)
-	}
-	selectedScenario, scenarioDesc := mapNetworkTypeToScenario(networkType)
-
-	fmt.Fprintln(os.Stdout)
-	color.Green("Selected: %s", scenarioDesc)
-	fmt.Fprintln(os.Stdout)
-
-	tmpl, err := templates.Get(selectedScenario)
+	tmpl, err := templates.Get(initScenario)
 	if err != nil {
 		return fmt.Errorf("loading scenario: %w", err)
 	}
@@ -79,7 +74,7 @@ func runInit(args []string) error {
 		return fmt.Errorf("writing file: %w", writeErr)
 	}
 
-	printInitSuccess(outputFile, selectedScenario)
+	printInitSuccess(outputFile, initScenario)
 
 	return nil
 }
@@ -93,44 +88,9 @@ func printInitHeader() {
 	_, _ = color.New(color.Bold, color.FgCyan).
 		Print("+============================================================+\n")
 
-	fmt.Fprintln(os.Stdout, "This wizard will help you choose the right scenario for your")
-	fmt.Fprint(os.Stdout, "network simulation.\n")
-}
-
-// promptNetworkType displays network type menu and prompts for selection.
-func promptNetworkType(reader *bufio.Reader) (string, error) {
-	_, _ = fmt.Fprintln(
-		os.Stdout,
-		color.CyanString("1. What type of network are you simulating?"),
-	)
-	fmt.Fprintln(os.Stdout, "   a) Basic network (router + switch)")
-	fmt.Fprintln(os.Stdout, "   b) One switch replaying a real SNMP capture")
-	fmt.Fprintln(os.Stdout, "   c) Two switches replaying the same capture")
-	fmt.Fprintln(os.Stdout, "   d) Resource pressure (CPU, memory and disk alerts)")
+	fmt.Fprintln(os.Stdout, "This wizard writes the basic-network scenario to a file you can edit and run.")
+	fmt.Fprintln(os.Stdout, "Larger, vertical networks are scenario packs: niac scenario generate <pack-id>")
 	fmt.Fprintln(os.Stdout)
-	fmt.Fprintln(os.Stdout, "   Larger, vertical networks are scenario packs: niac scenario generate <pack-id>")
-	fmt.Fprintln(os.Stdout)
-
-	return mustPromptChoice(
-		reader,
-		"Enter your choice (a-d): ",
-		[]string{"a", "b", "c", "d"},
-	)
-}
-
-// mapNetworkTypeToScenario maps user selection to scenario name and description.
-func mapNetworkTypeToScenario(networkType string) (string, string) {
-	scenarioMap := map[string][2]string{
-		"a": {"basic-network", "Basic Network - Simple router and switch setup"},
-		"b": {"captured-switch", "Captured Switch - One switch replaying a real SNMP capture"},
-		"c": {"captured-pair", "Captured Pair - Two switches replaying the same capture"},
-		"d": {"resource-pressure", "Resource Pressure - Servers with CPU, memory and disk faults"},
-	}
-
-	if entry, ok := scenarioMap[networkType]; ok {
-		return entry[0], entry[1]
-	}
-	return "basic-network", "Basic Network - Simple router and switch setup"
 }
 
 // printScenarioDetails displays information about the selected scenario.
@@ -148,7 +108,7 @@ func promptOutputFile(reader *bufio.Reader, args []string) (string, error) {
 		return args[0], nil
 	}
 
-	fmt.Fprintf(os.Stdout, "2. Enter output filename [%s]: ", defaultInitOutputFile)
+	fmt.Fprintf(os.Stdout, "Enter output filename [%s]: ", defaultInitOutputFile)
 	filename, readErr := readLine(reader)
 	if readErr != nil && !errors.Is(readErr, io.EOF) {
 		return "", inputError(readErr)

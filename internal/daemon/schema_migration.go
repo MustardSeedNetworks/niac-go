@@ -15,7 +15,8 @@ import (
 // earlier release up to the current schema before anything loads one: the
 // library and the configs directories, which also hold the inline scenario
 // each saved running session restarts from. Originals go below
-// <data dir>/migration-backup/<UTC time>.
+// <data dir>/migration-backup/<UTC time>, as do the library copies of
+// scenarios no release ships any more, which it removes first.
 //
 // Start runs it before the library opens or recovery restarts anything from
 // disk, and keeps each file's failure in unmigrated for the recovery
@@ -27,6 +28,8 @@ func (d *Daemon) migrateSavedScenarios() {
 		dataDir = DefaultDataDir()
 	}
 	backupDir := filepath.Join(dataDir, "migration-backup", time.Now().UTC().Format("20060102T150405Z"))
+
+	removeRetiredNetworks(backupDir)
 
 	failures := map[string]error{}
 	for _, root := range savedScenarioRoots() {

@@ -885,11 +885,11 @@ niac init [output-file]
 ```
 
 ```text
-Interactive wizard that helps you choose the right scenario and create
-a configuration file for your network simulation needs.
+Interactive wizard that writes the basic-network scenario (one router,
+one switch) to a configuration file you can edit and run.
 
-The wizard will ask about your network type, size, and requirements,
-then suggest the most appropriate scenario.
+Larger, vertical networks are scenario packs: list them with
+'niac scenario list' and write one with 'niac scenario generate <pack-id>'.
 ```
 
 Examples:
@@ -1605,7 +1605,7 @@ niac scenario show basic-network
 niac scenario use basic-network office.yaml
 
 # Apply scenario directly (validate and display info)
-niac scenario apply captured-switch
+niac scenario apply basic-network
 ```
 
 ### `niac scenario apply`
@@ -1627,12 +1627,6 @@ Examples:
 ```bash
 # Validate basic network scenario
 niac scenario apply basic-network
-
-# Check the captured switch scenario
-niac scenario apply captured-switch
-
-# Verify the captured pair scenario
-niac scenario apply captured-pair
 ```
 
 ### `niac scenario generate`
@@ -1684,10 +1678,10 @@ niac scenario list
 
 ```text
 Print every bundled scenario name with a one-line description.
-They are small, hand-written starting points (basic-network, captured-switch,
-captured-pair, resource-pressure) and the fastest path to a runnable YAML config.
-Scenario packs (hospital, warehouse, campus, ...) are listed after them; they
-are generated with 'niac scenario generate'.
+basic-network is the one small, hand-written starting point and the fastest
+path to a runnable YAML config. Scenario packs (hospital, campus, retail,
+manufacturing, warehouse, service-provider, enterprise-scale) are listed after
+it; they are generated with 'niac scenario generate'.
 ```
 
 Examples:
@@ -1717,11 +1711,8 @@ Examples:
 # Show basic network scenario
 niac scenario show basic-network
 
-# Show the captured switch scenario
-niac scenario show captured-switch
-
 # Pipe to file
-niac scenario show resource-pressure > my-config.yaml
+niac scenario show basic-network > my-config.yaml
 ```
 
 ### `niac scenario use`
@@ -1743,12 +1734,6 @@ Examples:
 ```bash
 # Create a basic config
 niac scenario use basic-network office.yaml
-
-# Create a two-switch capture fleet
-niac scenario use captured-pair fleet.yaml
-
-# Create a resource-fault config
-niac scenario use resource-pressure alerts.yaml
 
 # Quick workflow
 niac scenario use basic-network config.yaml && niac validate config.yaml

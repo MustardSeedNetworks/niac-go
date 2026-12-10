@@ -4,11 +4,10 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
-	"strings"
+	"slices"
 	"testing"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/library"
-	"github.com/MustardSeedNetworks/niac-go/internal/scenario"
 	"github.com/MustardSeedNetworks/niac-go/internal/templates"
 )
 
@@ -26,28 +25,33 @@ func entryByName(t *testing.T, lib *library.Library, name string) (library.Netwo
 	return library.NetworkEntry{}, false
 }
 
-func TestListNetworksIncludesEveryShippedScenarioAsExample(t *testing.T) {
-	lib := openTempLibrary(t)
-
-	want := templates.ListNames()
-	for _, pack := range scenario.Packs() {
-		want = append(want, pack.ID)
+// A freshly opened library lists the shipped catalog and nothing else: the
+// seven generated packs and basic-network (owner decision 2026-12-10,
+// D-NIAC-85). Anything more is a decision to record, not drift.
+func TestFreshLibraryListsExactlyTheShippedCatalog(t *testing.T) {
+	shippedCatalog := []string{
+		"basic-network", "campus", "enterprise-scale", "hospital",
+		"manufacturing", "retail", "service-provider", "warehouse",
 	}
-	for _, name := range want {
-		entry, ok := entryByName(t, lib, name)
-		if !ok {
-			t.Errorf("%s: missing from the listing", name)
-			continue
-		}
+	lib := openTempLibrary(t)
+	entries, err := lib.ListNetworks()
+	if err != nil {
+		t.Fatalf("list: %v", err)
+	}
+
+	names := make([]string, 0, len(entries))
+	for _, entry := range entries {
+		names = append(names, entry.Name)
 		if entry.Source != library.SourceExample || !entry.Valid || entry.DeviceCount == 0 {
-			t.Errorf("%s: want a valid example with devices, got %+v", name, entry)
+			t.Errorf("%s: want a valid example with devices, got %+v", entry.Name, entry)
 		}
 		if entry.Description == "" {
-			t.Errorf("%s: no description", name)
+			t.Errorf("%s: no description", entry.Name)
 		}
 	}
-	if _, ok := entryByName(t, lib, "small-office"); ok {
-		t.Error("small-office was removed from the built-ins and must not be listed")
+	slices.Sort(names)
+	if !slices.Equal(names, shippedCatalog) {
+		t.Errorf("listed %v, want exactly %v", names, shippedCatalog)
 	}
 }
 
@@ -124,7 +128,7 @@ func TestDuplicateExampleRefusals(t *testing.T) {
 	}{
 		{"not an example", "no-such-example", "", library.ErrNotFound},
 		{"existing network is never replaced", "basic-network", "taken", library.ErrAlreadyExists},
-		{"another example's name is reserved", "basic-network", "captured-switch", library.ErrReadOnlyExample},
+		{"another example's name is reserved", "basic-network", "hospital", library.ErrReadOnlyExample},
 		{"invalid name", "basic-network", "../escape", library.ErrInvalidName},
 	}
 	for _, tt := range tests {
@@ -173,33 +177,5 @@ func TestFileShadowsExampleOfSameName(t *testing.T) {
 	}
 	if entry, ok := entryByName(t, lib, "basic-network"); !ok || entry.Source != library.SourceExample {
 		t.Errorf("after delete the example should show through, got %+v (found=%v)", entry, ok)
-	}
-}
-
-func TestExampleStartContentMakesIncludePathAbsolute(t *testing.T) {
-	walks := filepath.Join(t.TempDir(), "walks")
-
-	staged, err := library.ExampleStartContent("captured-switch", walks)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !strings.Contains(string(staged), "include_path: "+walks) {
-		t.Errorf("include_path not made absolute against %s:\n%.400s", walks, staged)
-	}
-	pristine, err := library.ExampleContent("captured-switch")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !strings.Contains(string(pristine), "include_path: ../walks") {
-		t.Error("the served document must keep its relative include_path")
-	}
-
-	plain, err := library.ExampleStartContent("basic-network", walks)
-	if err != nil {
-		t.Fatal(err)
-	}
-	want, _ := library.ExampleContent("basic-network")
-	if string(plain) != string(want) {
-		t.Error("a template with no include_path must pass through byte for byte")
 	}
 }

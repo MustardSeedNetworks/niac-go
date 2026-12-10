@@ -22,6 +22,18 @@ key adds its migration to the registry.
 | ------- | ------ | --------- |
 | v0.144.0 | `dhcp.domain_name_server` (one address) became the list `dhcp.domain_name_servers` | `dhcp-domain-name-servers` |
 
+A scenario that no release ships any more is removed from the library the same
+way: the daemon backs up and deletes `<library>/networks/<name>.yaml` (or
+`.yml`) for each name in `retiredNetworks` (`internal/daemon/retired_networks.go`).
+Only a regular file with exactly that name is touched. A retired name never
+ships again.
+
+| Change | Retired | Why |
+| ------ | ------- | --- |
+| #3435 | `home-network`, `small-office`, `iot-network`, `data-center`, `enterprise-campus`, `test-lab`, `demo-multisite` | No longer shipped; the picker offers the seven packs and `basic-network` |
+| #3435 | `modern-hospital` | Merged into `hospital` |
+| #3435 | `captured-pair`, `captured-switch`, `resource-pressure` | Test fixtures now |
+
 ## Starting with v1.0.0
 
 NIAC will follow Semantic Versioning 2.0.0:

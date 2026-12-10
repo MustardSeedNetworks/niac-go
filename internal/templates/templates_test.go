@@ -35,35 +35,11 @@ func TestList(t *testing.T) {
 		}
 	}
 
-	// Verify expected template names exist
-	expectedNames := []string{
-		"basic-network",
-		"captured-switch",
-		"captured-pair",
-		"resource-pressure",
-	}
-
-	// The shipped set is a deliberate four: the rest of the shipped scenarios
-	// are scenario packs, generated on demand. A fifth hand-written template
-	// should be a decision, not drift.
-	if len(templates) != len(expectedNames) {
-		t.Errorf("embedded templates = %d, want exactly %v", len(templates), expectedNames)
-	}
-
-	for _, expected := range expectedNames {
-		found := false
-
-		for _, tpl := range templates {
-			if tpl.Name == expected {
-				found = true
-
-				break
-			}
-		}
-
-		if !found {
-			t.Errorf("Expected template %s not found in list", expected)
-		}
+	// The shipped set is basic-network alone (owner decision 2026-12-10, D-NIAC-85):
+	// every other shipped scenario is a scenario pack, generated on demand. A
+	// second hand-written template should be a decision, not drift.
+	if len(templates) != 1 || templates[0].Name != "basic-network" {
+		t.Errorf("embedded templates = %v, want exactly [basic-network]", templates)
 	}
 }
 
@@ -162,9 +138,9 @@ func TestExists(t *testing.T) {
 		exists bool
 	}{
 		{"basic-network", true},
-		{"captured-switch", true},
-		{"captured-pair", true},
-		{"resource-pressure", true},
+		{"captured-switch", false},
+		{"captured-pair", false},
+		{"resource-pressure", false},
 		{"small-office", false},
 		{"non-existent", false},
 		{"invalid-name", false},

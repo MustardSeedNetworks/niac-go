@@ -1,9 +1,9 @@
 # The F2 wire round-trip network: one switch replaying a real capture.
 #
-# The layout mirrors the shipped captured-switch template — the config file
-# lives in networks/ and reaches the capture through `include_path: ../walks` —
-# because that is the base a walk-backed device is authored against in the
-# product. The test copies this file and the brocade capture into that layout
+# The layout mirrors a library network that replays a capture — the config
+# file lives in networks/ and reaches the capture through
+# `include_path: ../walks` — because that is the base a walk-backed device is
+# authored against in the product. The test copies this file and the brocade capture into that layout
 # under a temporary NIAC_CONFIGS_DIR and starts the daemon from the path, so
 # nothing here depends on the inline-config base.
 #

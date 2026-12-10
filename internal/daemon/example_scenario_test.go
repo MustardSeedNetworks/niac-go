@@ -17,8 +17,7 @@ import (
 const exampleTestInterface = "missing-e2e-interface"
 
 // exampleTestHost isolates every directory the daemon reads or writes for a
-// start by name, and opens the library so the starter walks a captured example
-// replays are in place.
+// start by name, and opens the library so its starter walks are in place.
 func exampleTestHost(t *testing.T) string {
 	t.Helper()
 	root := t.TempDir()
@@ -109,30 +108,6 @@ func TestAnExampleKeepsItsNameAcrossARestart(t *testing.T) {
 	second.recoverActiveSimulation()
 	if status := second.GetStatus(); !status.Running || status.ConfigName != "basic-network" {
 		t.Fatalf("recovered status running=%v name=%q, want basic-network", status.Running, status.ConfigName)
-	}
-}
-
-// A captured example names walks relative to the library, and the session
-// records the staged copy for recovery, so the recorded file has to resolve
-// them on its own: a second load of the recorded path is what recovery does.
-func TestStartedCapturedExampleReloadsFromItsRecordedPath(t *testing.T) {
-	exampleTestHost(t)
-	d := newExampleTestDaemon(t)
-
-	status := startExample(t, d, api.SimulationRequest{ScenarioName: "captured-switch"})
-	if status.DeviceCount == 0 {
-		t.Fatalf("no devices: %+v", status)
-	}
-	cfg, _, err := config.LoadYAMLManaged(status.ConfigPath, simulationConfigRoots())
-	if err != nil {
-		t.Fatalf("recorded path %s does not reload: %v", status.ConfigPath, err)
-	}
-	walkBacked := false
-	for _, device := range cfg.Devices {
-		walkBacked = walkBacked || device.SNMPConfig.WalkFile != ""
-	}
-	if !walkBacked {
-		t.Error("the reloaded session lost its captured walk")
 	}
 }
 
@@ -268,14 +243,14 @@ func TestStartResolvesAPackNetworkWalkOnlyByName(t *testing.T) {
 
 // The pack is built once per daemon; each caller gets a copy of its own.
 func TestExampleDocsBuildEachDocumentOnce(t *testing.T) {
-	walks := filepath.Join(exampleTestHost(t), "walks")
+	exampleTestHost(t)
 	var docs exampleDocs
-	first, err := docs.startContent("hospital", walks)
+	first, err := docs.startContent("hospital")
 	if err != nil {
 		t.Fatal(err)
 	}
 	first[0] = '#'
-	second, err := docs.startContent("hospital", walks)
+	second, err := docs.startContent("hospital")
 	if err != nil {
 		t.Fatal(err)
 	}

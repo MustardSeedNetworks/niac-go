@@ -12,15 +12,11 @@ import (
 	"github.com/MustardSeedNetworks/niac-go/internal/api"
 	"github.com/MustardSeedNetworks/niac-go/internal/daemon"
 	"github.com/MustardSeedNetworks/niac-go/internal/fabric"
-	"github.com/MustardSeedNetworks/niac-go/internal/templates"
 )
 
-func TestResourcePressureTemplateOnTheWire(t *testing.T) {
+func TestResourcePressureScenarioOnTheWire(t *testing.T) {
 	requireWire(t)
-	template, err := templates.Get("resource-pressure")
-	if err != nil {
-		t.Fatal(err)
-	}
+	scenario := resourcePressureScenario(t)
 	t.Setenv("NIAC_CONFIGS_DIR", t.TempDir())
 	d, err := daemon.NewDaemon(daemon.Config{
 		StoragePath: "disabled",
@@ -34,7 +30,7 @@ func TestResourcePressureTemplateOnTheWire(t *testing.T) {
 	t.Cleanup(func() { shutdownSyslogDaemon(t, d) })
 	if err = d.StartSimulation(api.SimulationRequest{
 		SessionID: "resource-pressure", Interface: simIface, Attachment: "tester",
-		AttachmentMode: fabric.ModeAccess, AccessVLAN: accessVLAN, ConfigData: template.Content,
+		AttachmentMode: fabric.ModeAccess, AccessVLAN: accessVLAN, ConfigData: scenario,
 	}); err != nil {
 		t.Fatal(err)
 	}

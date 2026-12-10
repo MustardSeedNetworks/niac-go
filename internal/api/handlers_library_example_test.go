@@ -51,7 +51,7 @@ func TestLibraryNetworksListsShippedScenariosAsExamples(t *testing.T) {
 		t.Fatalf("status = %d: %s", rec.Code, rec.Body.String())
 	}
 	byName := decodeEntries(t, rec)
-	want := []string{"basic-network", "captured-switch", "captured-pair", "resource-pressure"}
+	want := []string{"basic-network"}
 	for _, pack := range scenario.Packs() {
 		want = append(want, pack.ID)
 	}
