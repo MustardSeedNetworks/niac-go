@@ -17,7 +17,9 @@ import (
 // each saved running session restarts from. Originals go below
 // <data dir>/migration-backup/<UTC time>.
 //
-// A failure is logged, not fatal: the daemon still serves, and the file that
+// Start runs it before the library opens or recovery restarts anything from
+// disk, and keeps each file's failure in unmigrated for the recovery
+// card. A failure is logged, not fatal: the daemon still serves, and the file that
 // could not be migrated reports its own load error where the operator uses it.
 func (d *Daemon) migrateSavedScenarios() {
 	dataDir := d.cfg.DataDir
@@ -41,14 +43,14 @@ func (d *Daemon) migrateSavedScenarios() {
 		}
 	}
 	d.mu.Lock()
-	d.migrationFailures = failures
+	d.unmigrated = failures
 	d.mu.Unlock()
 }
 
 // migrationHint explains a saved session that did not restart because the
 // upgrade could not migrate its scenario, and what to do about it.
 func (d *Daemon) migrationHint(configPath string) string {
-	failure, ok := d.migrationFailures[canonicalPath(configPath)]
+	failure, ok := d.unmigrated[canonicalPath(configPath)]
 	if !ok {
 		return ""
 	}
