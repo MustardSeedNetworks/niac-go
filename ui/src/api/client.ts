@@ -318,16 +318,37 @@ export const approveAttachment = (policy: AttachmentPolicy, password: string) =>
   requestWithStepUp<AttachmentPoliciesResponse>(password, '/api/v1/attachment-policies', policy, {
     method: 'POST',
   });
+// Reading, checking and starting a scenario compiles it, which for a
+// 300-device pack on a busy host takes longer than an ordinary request's 30 s
+// budget. The daemon gives these responses two minutes (slowResponseTimeout);
+// the browser waits a little longer than that, so a slow answer is shown as an
+// answer, never as an unreachable daemon (#3393).
+const SCENARIO_REQUEST_TIMEOUT_MS = 150_000;
+
 export const fetchSimulationAttachments = (payload: SimulationRequest) =>
-  requestJsonCamelCase<SimulationAttachments>('/api/v1/simulation/attachments', payload, {
-    method: 'POST',
-  });
+  requestJsonCamelCase<SimulationAttachments>(
+    '/api/v1/simulation/attachments',
+    payload,
+    { method: 'POST' },
+    undefined,
+    SCENARIO_REQUEST_TIMEOUT_MS,
+  );
 export const preflightSimulation = (payload: SimulationPreflightRequest) =>
-  requestJsonCamelCase<SimulationPreflightReport>('/api/v1/simulation/preflight', payload, {
-    method: 'POST',
-  });
+  requestJsonCamelCase<SimulationPreflightReport>(
+    '/api/v1/simulation/preflight',
+    payload,
+    { method: 'POST' },
+    undefined,
+    SCENARIO_REQUEST_TIMEOUT_MS,
+  );
 export const startSimulation = (payload: SimulationRequest) =>
-  requestJsonCamelCase<SimulationStatus>('/api/v1/simulation', payload, { method: 'POST' });
+  requestJsonCamelCase<SimulationStatus>(
+    '/api/v1/simulation',
+    payload,
+    { method: 'POST' },
+    undefined,
+    SCENARIO_REQUEST_TIMEOUT_MS,
+  );
 export const stopSimulation = (sessionId?: string) =>
   request<{ status: string }>(
     sessionId

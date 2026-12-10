@@ -306,6 +306,14 @@ function isRetryableError(error: unknown): boolean {
   return error instanceof TypeError;
 }
 
+// Only a read is retried on its own. A state-changing request whose connection
+// dropped may already have run on the daemon: retrying a start started it
+// twice, and one slow preflight became four that slowed each other further
+// (#3393). The caller decides whether to send it again.
+function retriesAllowed(method: string | undefined): boolean {
+  return !isStateChangingMethod(method);
+}
+
 // FIX #175: Check if a response status is retryable. A 503 is excluded: the
 // daemon uses it only to say it is not in the state the route needs (no
 // scenario running, library unavailable), which a retry cannot change.
@@ -358,7 +366,11 @@ export async function request<T>(
 
       if (!response.ok) {
         // FIX #175: Retry on transient 5xx, don't retry on 4xx
-        if (isRetryableStatus(response.status) && networkRetries < retry.maxRetries) {
+        if (
+          retriesAllowed(init.method) &&
+          isRetryableStatus(response.status) &&
+          networkRetries < retry.maxRetries
+        ) {
           retryDelay = retry.baseDelay * 2 ** networkRetries;
           networkRetries += 1;
           continue;
@@ -406,7 +418,11 @@ export async function request<T>(
       }
 
       // FIX #175: Retry network errors
-      if (isRetryableError(err) && networkRetries < retry.maxRetries) {
+      if (
+        retriesAllowed(init.method) &&
+        isRetryableError(err) &&
+        networkRetries < retry.maxRetries
+      ) {
         retryDelay = retry.baseDelay * 2 ** networkRetries;
         networkRetries += 1;
         continue;

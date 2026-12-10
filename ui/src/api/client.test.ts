@@ -274,6 +274,40 @@ describe('API Client', () => {
     });
   });
 
+  describe('state-changing requests', () => {
+    // A dropped start may already have run on the daemon; one click must stay
+    // one request (#3393).
+    it.each([
+      ['a dropped connection', () => Promise.reject(new TypeError('Failed to fetch'))],
+      [
+        'a 502',
+        () =>
+          Promise.resolve({
+            ok: false,
+            status: 502,
+            statusText: 'Bad Gateway',
+            text: () => Promise.resolve('Bad Gateway'),
+          }),
+      ],
+    ])('are not retried after %s', async (_, fail) => {
+      // The CSRF token may already be cached from an earlier test, so answer
+      // by URL rather than by call order.
+      mockFetch.mockImplementation((url: string) =>
+        url.endsWith('/api/v1/csrf-token')
+          ? Promise.resolve({ ok: true, json: () => Promise.resolve({ token: 't' }) })
+          : fail(),
+      );
+      const { startSimulation } = await import('./client');
+      await expect(
+        startSimulation({ interface: 'eth0', scenarioName: 'hospital' }),
+      ).rejects.toBeDefined();
+      const starts = mockFetch.mock.calls.filter(([url]) =>
+        String(url).endsWith('/api/v1/simulation'),
+      );
+      expect(starts).toHaveLength(1);
+    });
+  });
+
   describe('device create/update payloads', () => {
     beforeEach(() => {
       mockFetch.mockResolvedValue({

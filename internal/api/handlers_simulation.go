@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
 
@@ -111,6 +112,7 @@ func (s *Server) handleSimulationSelect(w http.ResponseWriter, r *http.Request) 
 
 // handleSimulationPreflight compiles a simulation request without changing runtime state.
 func (s *Server) handleSimulationPreflight(w http.ResponseWriter, r *http.Request) {
+	allowSlowResponse(w)
 	if s.daemon == nil {
 		writeAPIError(w, r, errDaemonRequired)
 		return
@@ -184,8 +186,23 @@ func validationErrorDetails(listErr *config.ListError) []apierr.Detail {
 	return details
 }
 
+// slowResponseTimeout is how long a request that compiles a scenario may take
+// to answer. The server's write timeout (httpWriteTimeout) suits ordinary
+// responses, but generating and checking a 300-device pack can outlast it on
+// a busy host, and a response cut off there reached the browser as a dropped
+// connection, reported as an unreachable daemon (#3393).
+const slowResponseTimeout = 2 * time.Minute
+
+// allowSlowResponse gives this response slowResponseTimeout to be written. The
+// error is ignored on purpose: a writer that takes no deadline (a test
+// recorder) has no timeout to outlast.
+func allowSlowResponse(w http.ResponseWriter) {
+	_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(slowResponseTimeout))
+}
+
 // handleSimulationStart processes POST requests to start a simulation.
 func (s *Server) handleSimulationStart(w http.ResponseWriter, r *http.Request) {
+	allowSlowResponse(w)
 	var req SimulationRequest
 	if !decodeJSONStrict(w, r, &req, MaxScenarioRequestBodySize) {
 		return
