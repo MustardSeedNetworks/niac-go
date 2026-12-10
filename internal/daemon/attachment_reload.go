@@ -112,3 +112,12 @@ func (d *Daemon) startAttachmentPolicyWatch() {
 	workers.Start(context.Background())
 	d.policyWatch = workers
 }
+
+func (d *Daemon) stopAttachmentPolicyWatch(ctx context.Context) {
+	if d.policyWatch == nil {
+		return
+	}
+	if err := d.policyWatch.Stop(ctx); err != nil {
+		logging.Errorf("Error stopping the attachment policy watch: %v", err)
+	}
+}

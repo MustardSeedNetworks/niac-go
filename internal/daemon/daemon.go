@@ -391,11 +391,7 @@ func (d *Daemon) Shutdown(ctx context.Context) error {
 		logging.Errorf("Error stopping standalone capture: %v", captureErr)
 	}
 
-	if d.policyWatch != nil {
-		if watchErr := d.policyWatch.Stop(ctx); watchErr != nil {
-			logging.Errorf("Error stopping the attachment policy watch: %v", watchErr)
-		}
-	}
+	d.stopAttachmentPolicyWatch(ctx)
 
 	// Shutdown API server
 	if d.apiServer != nil {
