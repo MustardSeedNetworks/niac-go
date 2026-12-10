@@ -265,4 +265,19 @@ describe('StartPanel', () => {
     expect(await screen.findByTestId('interface-utun3')).toBeInTheDocument();
     expect(screen.getByTestId('interface-lo0')).toBeInTheDocument();
   });
+
+  it('says why the scenario list could not be read, and retries', async () => {
+    const user = userEvent.setup();
+    fetchLibraryNetworks
+      .mockReset()
+      .mockRejectedValueOnce(new Error('The library is unavailable.'));
+    renderStartPanel();
+    const failure = await screen.findByTestId('start-panel-scenarios-error');
+    expect(failure).toHaveTextContent('The library is unavailable.');
+    fetchLibraryNetworks.mockResolvedValue([network(DEMO_SCENARIO)]);
+    await user.click(within(failure).getByRole('button', { name: 'Retry' }));
+    await waitFor(() =>
+      expect(screen.getByTestId('start-panel-scenario')).toHaveValue(DEMO_SCENARIO),
+    );
+  });
 });

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { toActionError } from '../../api/actionError';
 import { fetchInterfaces, startSimulation } from '../../api/client';
 import { fetchLibraryNetworks } from '../../api/library-client';
 import type { LibraryNetwork, NetworkInterface, SimulationRequest } from '../../api/types';
@@ -84,9 +85,21 @@ export function StartPanel({ variant, upload = null, onClearUpload, onStarted }:
   // needs them.
   const [showAllInterfaces, setShowAllInterfaces] = useState(false);
   const usable = useUsableInterfacesResource();
-  const every = useApiResource(fetchInterfaces, ['interfaces'], { enabled: showAllInterfaces });
-  const interfaces = showAllInterfaces ? every : usable;
-  const networks = useApiResource(fetchLibraryNetworks, ['library', 'networks']);
+  const {
+    data: everyData,
+    loading: everyLoading,
+    error: everyError,
+    refetch: refetchEvery,
+  } = useApiResource(fetchInterfaces, ['interfaces'], { enabled: showAllInterfaces });
+  const interfaces = showAllInterfaces
+    ? { data: everyData, loading: everyLoading, error: everyError, refetch: refetchEvery }
+    : usable;
+  const {
+    data: networkData,
+    loading: networksLoading,
+    error: networksError,
+    refetch: refetchNetworks,
+  } = useApiResource(fetchLibraryNetworks, ['library', 'networks']);
   const [uploadText, setUploadText] = useState<string | null>(null);
   const [starting, setStarting] = useState(false);
   const [startError, setStartError] = useState<unknown>(undefined);
@@ -122,7 +135,7 @@ export function StartPanel({ variant, upload = null, onClearUpload, onStarted }:
   const interfaceList = (interfaces.data?.interfaces ?? []).filter(
     (entry) => showAllInterfaces || entry.kind !== 'loopback',
   );
-  const networkList = (networks.data ?? []).filter((network) => network.valid);
+  const networkList = (networkData ?? []).filter((network) => network.valid);
   const iface = defaultInterface(interfaceList, simulationSettings.selectedInterface);
   const scenario = defaultScenario(networkList, simulationSettings.configName);
   const picked = networkList.find((network) => network.name === scenario);
@@ -160,7 +173,7 @@ export function StartPanel({ variant, upload = null, onClearUpload, onStarted }:
     }
   };
 
-  const loading = interfaces.loading || networks.loading;
+  const loading = interfaces.loading || networksLoading;
 
   return (
     <Card
@@ -252,6 +265,18 @@ export function StartPanel({ variant, upload = null, onClearUpload, onStarted }:
           </div>
         </div>
 
+        {/* A list that cannot be read says why, with a retry, rather than
+            leaving an empty picker. */}
+        <ActionFailure
+          error={interfaces.error ? toActionError(interfaces.error) : null}
+          onRetry={() => void interfaces.refetch()}
+          data-testid="start-panel-interfaces-error"
+        />
+        <ActionFailure
+          error={networksError ? toActionError(networksError) : null}
+          onRetry={() => void refetchNetworks()}
+          data-testid="start-panel-scenarios-error"
+        />
         <ActionFailure error={readFailure.error} data-testid="start-panel-upload-error" />
 
         {loading ? (
