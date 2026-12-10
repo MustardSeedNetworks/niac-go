@@ -18,6 +18,25 @@ const RELOAD_KEY = 'niac:page-load-reload';
 const RELOAD_WINDOW_MS = 30_000;
 
 /**
+ * True once the document has started to unload. A browser leaving the page
+ * cancels the chunk loads still in flight (WebKit rejects them), and that
+ * failure is the navigation, not a missing chunk: reloading then would cancel
+ * the navigation the user asked for.
+ */
+let leaving = false;
+if (typeof window !== 'undefined') {
+  window.addEventListener('pagehide', () => {
+    leaving = true;
+  });
+  window.addEventListener('beforeunload', () => {
+    leaving = true;
+  });
+  window.addEventListener('pageshow', () => {
+    leaving = false;
+  });
+}
+
+/**
  * Records the reload about to happen and says whether to do it. Without
  * session storage there is no loop guard, so no automatic reload either.
  */
@@ -44,6 +63,7 @@ export function lazyPage<T extends ComponentType>(load: () => Promise<T>): LazyE
     try {
       return { default: await load() };
     } catch (error) {
+      if (leaving) return new Promise<never>(() => {});
       if (claimReload()) {
         window.location.reload();
         // Suspended until the reload replaces the document.

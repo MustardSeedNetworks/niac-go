@@ -178,7 +178,8 @@ export function StartPanel({ variant, upload = null, onClearUpload, onStarted }:
   return (
     <Card
       title={t('startPanel.title')}
-      subtitle={t('startPanel.subtitle')}
+      // The Simulation page's own description already says this.
+      subtitle={variant === 'dashboard' ? t('startPanel.subtitle') : undefined}
       data-testid="start-panel"
     >
       <div className="stack">
@@ -257,7 +258,10 @@ export function StartPanel({ variant, upload = null, onClearUpload, onStarted }:
                 ))}
               </select>
             )}
-            <SmallText className="text-text-muted" data-testid="start-panel-scenario-help">
+            <SmallText
+              className="line-clamp-2 text-text-muted"
+              data-testid="start-panel-scenario-help"
+            >
               {upload
                 ? t('startPanel.uploadHelp')
                 : (picked?.description ?? t('startPanel.scenarioHelp'))}

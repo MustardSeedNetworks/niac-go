@@ -21,8 +21,10 @@ test('settings with nothing running shows Appearance, Daemon and About and raise
     await expect(drawer.getByRole('alert')).toHaveCount(0);
     await page.getByTestId('settings-drawer-close').click();
 
-    // The debug level needs a running stack: an idle daemon says so and what to do next.
-    await page.getByText('Advanced', { exact: true }).click();
+    // The debug level needs a running stack: an idle daemon says so and what to
+    // do next. The control lives on Logs, the one place it is set.
+    await page.goto(`${baseURL}/debug`);
+    await page.getByTestId('debug-level-toggle').click();
     await expect(page.getByTestId('debug-level-idle')).toContainText(
       'Start a scenario on the Simulation page',
     );

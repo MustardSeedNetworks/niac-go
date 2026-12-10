@@ -52,6 +52,17 @@ describe('lazyPage', () => {
     expect(screen.getByText('Loading')).toBeInTheDocument();
   });
 
+  // WebKit rejects the chunk loads in flight when the user navigates away; a
+  // reload then cancels the navigation they asked for.
+  it('does not reload for a chunk load the page leaving cancelled', async () => {
+    window.dispatchEvent(new Event('pagehide'));
+    mount(() => Promise.reject(new TypeError('Importing a module script failed.')));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(reload).not.toHaveBeenCalled();
+    expect(sessionStorage.getItem('niac:page-load-reload')).toBeNull();
+    window.dispatchEvent(new Event('pageshow'));
+  });
+
   it('shows the update notice when the chunk still fails right after the reload', async () => {
     sessionStorage.setItem('niac:page-load-reload', String(Date.now()));
     mount(() => Promise.reject(new TypeError('Importing a module script failed.')));

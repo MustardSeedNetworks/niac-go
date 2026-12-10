@@ -1,7 +1,8 @@
+import type { TFunction } from 'i18next';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { SimulationStatus } from '../../api/types';
-import { type RollupState, StatusRollup } from '../../ui/StatusRollup';
+import { type RollupFigure, type RollupState, StatusRollup } from '../../ui/StatusRollup';
 import { formatUptime } from '../../utils/format';
 
 export interface RuntimeRollupProps {
@@ -79,17 +80,27 @@ export function RuntimeRollup({ simStatus, loading, actions }: RuntimeRollupProp
       headline={headline}
       body={body}
       actions={actions}
-      figures={[
-        { label: t('runtime.rollup.ifaceLabel'), value: simStatus?.interface ?? '—' },
-        {
-          label: t('runtime.rollup.devicesLabel'),
-          value: simStatus ? String(simStatus.deviceCount) : '—',
-        },
-        {
-          label: t('runtime.rollup.uptimeLabel'),
-          value: simStatus?.uptimeSeconds ? formatUptime(simStatus.uptimeSeconds) : '—',
-        },
-      ]}
+      figures={rollupFigures(t, state, simStatus)}
     />
   );
+}
+
+/** Idle, there is nothing to count; the Start panel below is the page. */
+function rollupFigures(
+  t: TFunction<'pages'>,
+  state: RollupState,
+  simStatus: SimulationStatus | null,
+): RollupFigure[] {
+  if (state === 'idle') return [];
+  return [
+    { label: t('runtime.rollup.ifaceLabel'), value: simStatus?.interface ?? '—' },
+    {
+      label: t('runtime.rollup.devicesLabel'),
+      value: simStatus ? String(simStatus.deviceCount) : '—',
+    },
+    {
+      label: t('runtime.rollup.uptimeLabel'),
+      value: simStatus?.uptimeSeconds ? formatUptime(simStatus.uptimeSeconds) : '—',
+    },
+  ];
 }
