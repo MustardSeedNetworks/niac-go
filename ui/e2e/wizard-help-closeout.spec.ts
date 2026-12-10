@@ -210,17 +210,12 @@ test('the starting point stays compact and the library supports keyboard and sea
   );
   await page.keyboard.press('Tab');
   await expect(page.getByTestId('config-upload')).toBeFocused();
-  await page.keyboard.press('Tab');
-  const search = page.getByTestId('config-picker-search');
-  await expect(search).toBeFocused();
+  // A short library is plain cards: no search box between the upload and them.
+  await expect(page.getByTestId('config-picker-search')).toHaveCount(0);
 
   const selected = networks.find((network) => network.name === 'basic-network') ?? networks[0];
   if (!selected) throw new Error('The library has no networks');
-  await search.fill(selected.name.toUpperCase());
-  await expect(cards).not.toHaveCount(0);
-  expect(await cards.count()).toBeLessThan(networks.length);
-  const card = page.getByTestId(`config-item-saved:${selected.name}`);
-  await card.getByRole('button', { name: 'Select', exact: true }).click();
+  await page.getByTestId(`config-select-saved:${selected.name}`).click();
   await expect(start).toHaveAttribute('aria-selected', 'true');
   await expect(start).toBeFocused();
   await expect(page.getByTestId('wizard-selected-library')).toBeVisible();
@@ -237,6 +232,5 @@ test('wizard starting points and library fit a 390px viewport', async ({ page })
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   await page.getByTestId('wizard-source-tab-library').click();
   await expect(page.getByTestId('config-item-saved:basic-network')).toBeVisible();
-  await expect(page.getByTestId('config-picker-search')).toBeInViewport();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 });
