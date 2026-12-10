@@ -5,6 +5,17 @@ All notable changes to NIAC will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.144.0](https://github.com/MustardSeedNetworks/niac-go/compare/v0.143.3...v0.144.0) (2026-12-10)
+
+
+### ⚠ BREAKING CHANGES
+
+* **scenario:** the dhcp key domain_name_server is replaced by the list domain_name_servers, and the API fields domainNameServer (request) and dns (response) by domainNameServers.
+
+### Features
+
+* **scenario:** secondary DNS server per pack site; DHCP offers primary and secondary ([#3362](https://github.com/MustardSeedNetworks/niac-go/issues/3362)) ([4313457](https://github.com/MustardSeedNetworks/niac-go/commit/431345705bdff2f1c9ca854e9f15cc046bf03115))
+
 ## [0.143.3](https://github.com/MustardSeedNetworks/niac-go/compare/v0.143.2...v0.143.3) (2026-12-10)
 
 
