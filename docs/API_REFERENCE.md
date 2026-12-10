@@ -384,39 +384,33 @@ http:
 
 ### FTP
 
-**File Transfer Protocol** - File transfer service
+**File Transfer Protocol** - File transfer service on TCP 21
 
 ```yaml
 ftp:
   enabled: true
-  port: 21
+  allow_anonymous: true
   users:
-    - username: "admin"
-      password: "admin123"
-    - username: "guest"
-      password: "guest"
+    - username: "tester"
+      password: "tester"
 ```
 
 #### Fields
 
 | Field | Type | Required | Default | Description |
 | ------- | ------ | ---------- | --------- | ------------- |
-| `enabled` | boolean | Yes | false | Enable FTP server |
-| `port` | integer | No | 21 | TCP port |
-| `users` | array | No | [] | User accounts |
+| `enabled` | boolean | Yes | false | Serve FTP on TCP 21 |
+| `welcome_banner` | string | No | `220 <name> FTP Server (NIAC-Go) ready.` | The 220 greeting |
+| `system_type` | string | No | `UNIX Type: L8` | The `SYST` reply |
+| `allow_anonymous` | boolean | No | false | Log in `anonymous` and `ftp` with any password |
+| `users` | array | No | [] | Accounts logged in with their own password |
 
 #### User Fields
 
 | Field | Type | Required | Default | Description |
 | ------- | ------ | ---------- | --------- | ------------- |
 | `username` | string | Yes | - | FTP username |
-| `password` | string | Yes | - | FTP password |
-
-#### Constraints
-
-- `port`: 1-65535
-- `username`: 1-255 characters, no spaces
-- `password`: 1-255 characters
+| `password` | string | Yes | - | FTP password, written in the scenario: use simulated credentials only |
 
 ### NetBIOS
 

@@ -686,8 +686,8 @@ type FTPConfig struct {
 	Enabled        bool
 	WelcomeBanner  string    // Welcome message (default: "220 {devicename} FTP Server (NIAC-Go) ready.")
 	SystemType     string    // System type string (default: "UNIX Type: L8")
-	AllowAnonymous bool      // Allow anonymous login (default: true)
-	Users          []FTPUser // User accounts
+	AllowAnonymous bool      // log in "anonymous" and "ftp" with any password
+	Users          []FTPUser // accounts logged in with their own password
 }
 
 // FTPUser represents an FTP user account.

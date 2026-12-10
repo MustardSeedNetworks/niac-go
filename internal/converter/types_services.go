@@ -292,7 +292,8 @@ type FtpConfig struct {
 	// SystemType is the SYST response, for example "UNIX Type: L8".
 	SystemType string `yaml:"system_type,omitempty"`
 
-	// AllowAnonymous accepts the anonymous account without a password.
+	// AllowAnonymous logs in the "anonymous" and "ftp" accounts with any
+	// password.
 	AllowAnonymous bool `yaml:"allow_anonymous,omitempty"`
 
 	// Users are the accounts the server accepts.

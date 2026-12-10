@@ -86,8 +86,9 @@ type iperf3Server struct {
 }
 
 type iperf3Conn struct {
+	tcpSender // a reverse test's data stream sends from serverNext
+
 	clientNext uint32 // next in-order byte from the client
-	serverNext uint32 // sequence number of our next byte
 	pending    []byte // control bytes not yet consumed
 	test       *iperf3Test
 	data       bool
@@ -97,20 +98,7 @@ type iperf3Conn struct {
 	// spoofed source never sees.
 	established bool
 
-	mss    uint32 // the largest segment the client accepts
-	shift  uint8  // the client's window scale, when both offered one
-	window uint32 // the client's receive window in bytes
-
-	// A reverse test's data stream sends from serverNext.
-	first        uint32 // our first data byte
-	unacked      uint32 // the first byte the client has not acknowledged
-	sent         uint32 // one past the highest byte sent
-	duplicates   int    // duplicate ACKs in a row
-	retransmits  int    // segments sent again
-	lastProgress time.Time
-	recovering   bool   // resending what three duplicate ACKs reported lost
-	recover      uint32 // recovery ends once the client acknowledges this
-	resend       bool   // the segment at unacked is due again
+	shift uint8 // the client's window scale, when both offered one
 }
 
 type iperf3Test struct {
@@ -124,9 +112,9 @@ type iperf3Test struct {
 	ended    time.Time
 	lastSeen time.Time
 
-	route    iperf3Route // where a reverse test's data goes
-	rate     float64     // bytes a second a reverse test sends
-	budget   float64     // bytes the rate allows now
+	route    tcpRoute // where a reverse test's data goes
+	rate     float64  // bytes a second a reverse test sends
+	budget   float64  // bytes the rate allows now
 	lastSend time.Time
 }
 
@@ -160,12 +148,6 @@ type iperf3StreamResult struct {
 	OmittedPackets int     `json:"omitted_packets"`
 	StartTime      float64 `json:"start_time"`
 	EndTime        float64 `json:"end_time"`
-}
-
-// iperf3Segment is one segment to send once the server's lock is released.
-type iperf3Segment struct {
-	tcp     *layers.TCP
-	payload []byte
 }
 
 func newIPerf3Server() *iperf3Server {
@@ -204,7 +186,7 @@ func (h *TCPHandler) handleIPerf3(pkt *Packet, ipLayer *layers.IPv4, tcp *layers
 	if !ok {
 		return
 	}
-	route := iperf3Route{device: device, identity: identity, client: ipLayer.SrcIP, server: ipLayer.DstIP}
+	route := tcpRoute{device: device, identity: identity, client: ipLayer.SrcIP, server: ipLayer.DstIP}
 	segments, started := h.iperf3.receive(
 		newStreamKey(ipLayer, tcp), tcp, iperf3SegmentLength(ipLayer, tcp), route, time.Now(),
 	)
@@ -232,9 +214,9 @@ func (s *iperf3Server) receive(
 	key streamKey,
 	tcp *layers.TCP,
 	length int,
-	route iperf3Route,
+	route tcpRoute,
 	now time.Time,
-) ([]iperf3Segment, bool) {
+) ([]tcpSegment, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	switch conn := s.conns[key]; {
@@ -246,7 +228,7 @@ func (s *iperf3Server) receive(
 		if tcp.RST || (length == 0 && !tcp.FIN) {
 			return nil, false
 		}
-		return []iperf3Segment{{tcp: &layers.TCP{
+		return []tcpSegment{{tcp: &layers.TCP{
 			SrcPort: layers.TCPPort(key.server.Port()), DstPort: layers.TCPPort(key.client.Port()),
 			Seq: tcp.Ack, RST: true, ACK: true, Ack: tcp.Seq + safeconv.Uint32(length),
 		}}}, false
@@ -269,13 +251,13 @@ func (s *iperf3Server) receive(
 }
 
 // open answers a SYN, replacing any earlier connection on the same ports.
-func (s *iperf3Server) open(key streamKey, tcp *layers.TCP, now time.Time) []iperf3Segment {
+func (s *iperf3Server) open(key streamKey, tcp *layers.TCP, now time.Time) []tcpSegment {
 	s.expire(now)
 	if old := s.conns[key]; old != nil {
 		s.drop(key, old)
 	}
 	if len(s.conns) >= iperf3MaxConnections {
-		return []iperf3Segment{{tcp: &layers.TCP{
+		return []tcpSegment{{tcp: &layers.TCP{
 			SrcPort: layers.TCPPort(
 				key.server.Port(),
 			),
@@ -287,8 +269,8 @@ func (s *iperf3Server) open(key streamKey, tcp *layers.TCP, now time.Time) []ipe
 	}
 	isn := s.isn()
 	conn := &iperf3Conn{
-		clientNext: tcp.Seq + 1, serverNext: isn + 1, lastSeen: now,
-		mss: tcpDefaultMSS, window: uint32(tcp.Window),
+		serverNext: isn + 1, mss: tcpDefaultMSS, window: uint32(tcp.Window),
+		clientNext: tcp.Seq + 1, lastSeen: now,
 	}
 	options := []layers.TCPOption{{
 		OptionType: layers.TCPOptionKindMSS, OptionLength: tcpOptionMSSLen,
@@ -312,7 +294,7 @@ func (s *iperf3Server) open(key streamKey, tcp *layers.TCP, now time.Time) []ipe
 	conn.mss = min(max(conn.mss, tcpDefaultMSS), iperf3MSS)
 	s.conns[key] = conn
 
-	return []iperf3Segment{{tcp: &layers.TCP{
+	return []tcpSegment{{tcp: &layers.TCP{
 		SrcPort: layers.TCPPort(
 			key.server.Port(),
 		),
@@ -334,9 +316,9 @@ func (s *iperf3Server) segment(
 	conn *iperf3Conn,
 	tcp *layers.TCP,
 	length int,
-	route iperf3Route,
+	route tcpRoute,
 	now time.Time,
-) []iperf3Segment {
+) []tcpSegment {
 	conn.window = uint32(tcp.Window) << conn.shift
 	if conn.sent != conn.first {
 		conn.acknowledged(tcp, length, now)
@@ -349,10 +331,10 @@ func (s *iperf3Server) segment(
 		conn.test.lastSeen = now
 	}
 	if tcp.Seq != conn.clientNext {
-		return []iperf3Segment{s.ack(key, conn, nil, false)}
+		return []tcpSegment{s.ack(key, conn, nil, false)}
 	}
 	conn.clientNext += safeconv.Uint32(len(tcp.Payload))
-	var out []iperf3Segment
+	var out []tcpSegment
 	if conn.data {
 		conn.received += uint64(len(tcp.Payload))
 	} else {
@@ -377,7 +359,7 @@ func (s *iperf3Server) segment(
 		return append(out, s.ack(key, conn, nil, true))
 	}
 	if len(out) == 0 || out[0].tcp.DstPort != layers.TCPPort(key.client.Port()) {
-		out = append([]iperf3Segment{s.ack(key, conn, nil, false)}, out...)
+		out = append([]tcpSegment{s.ack(key, conn, nil, false)}, out...)
 	}
 
 	return out
@@ -385,7 +367,7 @@ func (s *iperf3Server) segment(
 
 // advance consumes what a control connection, or a connection that has not
 // sent its cookie yet, has received, and returns the server's answer.
-func (s *iperf3Server) advance(key streamKey, conn *iperf3Conn, route iperf3Route) []iperf3Segment {
+func (s *iperf3Server) advance(key streamKey, conn *iperf3Conn, route tcpRoute) []tcpSegment {
 	if conn.test == nil {
 		return s.cookie(key, conn, route)
 	}
@@ -405,7 +387,7 @@ func (s *iperf3Server) advance(key streamKey, conn *iperf3Conn, route iperf3Rout
 
 // cookie reads the cookie that opens a connection: the first connection to
 // send it is a test's control connection, the later ones its data streams.
-func (s *iperf3Server) cookie(key streamKey, conn *iperf3Conn, route iperf3Route) []iperf3Segment {
+func (s *iperf3Server) cookie(key streamKey, conn *iperf3Conn, route tcpRoute) []tcpSegment {
 	if len(conn.pending) < iperf3CookieLen {
 		return nil
 	}
@@ -420,11 +402,11 @@ func (s *iperf3Server) cookie(key streamKey, conn *iperf3Conn, route iperf3Route
 	conn.test = test
 	conn.pending = append(conn.pending, rest...)
 
-	return []iperf3Segment{s.ack(key, conn, []byte{iperf3ParamExchange}, false)}
+	return []tcpSegment{s.ack(key, conn, []byte{iperf3ParamExchange}, false)}
 }
 
 // params reads the test parameters and asks for the data streams.
-func (s *iperf3Server) params(key streamKey, conn *iperf3Conn) []iperf3Segment {
+func (s *iperf3Server) params(key streamKey, conn *iperf3Conn) []tcpSegment {
 	message, ok := s.message(conn)
 	switch {
 	case !ok:
@@ -443,12 +425,12 @@ func (s *iperf3Server) params(key streamKey, conn *iperf3Conn) []iperf3Segment {
 	conn.test.streams = min(max(params.Parallel, 1), iperf3MaxStreams)
 	conn.test.state = iperf3CreateStreams
 
-	return []iperf3Segment{s.ack(key, conn, []byte{iperf3CreateStreams}, false)}
+	return []tcpSegment{s.ack(key, conn, []byte{iperf3CreateStreams}, false)}
 }
 
 // clientState reads the one-byte state the client sends to end the test or,
 // after the results, to finish.
-func (s *iperf3Server) clientState(key streamKey, conn *iperf3Conn) []iperf3Segment {
+func (s *iperf3Server) clientState(key streamKey, conn *iperf3Conn) []tcpSegment {
 	if len(conn.pending) == 0 {
 		return nil
 	}
@@ -459,7 +441,7 @@ func (s *iperf3Server) clientState(key streamKey, conn *iperf3Conn) []iperf3Segm
 		test.ended = conn.lastSeen
 		test.state = iperf3ExchangeResults
 
-		return []iperf3Segment{s.ack(key, conn, []byte{iperf3ExchangeResults}, false)}
+		return []tcpSegment{s.ack(key, conn, []byte{iperf3ExchangeResults}, false)}
 	case state == iperf3Done && test.state == iperf3DisplayResults, state == iperf3ClientTerminate:
 		s.finish(test)
 		return nil
@@ -470,7 +452,7 @@ func (s *iperf3Server) clientState(key streamKey, conn *iperf3Conn) []iperf3Segm
 
 // exchangeResults reads the client's results and answers with the server's
 // and DISPLAY_RESULTS.
-func (s *iperf3Server) exchangeResults(key streamKey, conn *iperf3Conn) []iperf3Segment {
+func (s *iperf3Server) exchangeResults(key streamKey, conn *iperf3Conn) []tcpSegment {
 	message, ok := s.message(conn)
 	switch {
 	case !ok:
@@ -490,7 +472,7 @@ func (s *iperf3Server) exchangeResults(key streamKey, conn *iperf3Conn) []iperf3
 	answer := binary.BigEndian.AppendUint32(nil, safeconv.Uint32(len(results)))
 	answer = append(append(answer, results...), iperf3DisplayResults)
 
-	return []iperf3Segment{s.ack(key, conn, answer, false)}
+	return []tcpSegment{s.ack(key, conn, answer, false)}
 }
 
 // join adds a data stream to its test, and starts the test once every
@@ -501,11 +483,11 @@ func (s *iperf3Server) join(
 	conn *iperf3Conn,
 	test *iperf3Test,
 	rest []byte,
-	route iperf3Route,
-) []iperf3Segment {
+	route tcpRoute,
+) []tcpSegment {
 	if test.state != iperf3CreateStreams || key == test.control {
 		s.close(key, conn)
-		return []iperf3Segment{s.reset(key, conn)}
+		return []tcpSegment{s.reset(key, conn)}
 	}
 	conn.test, conn.data, conn.received = test, true, uint64(len(rest))
 	test.data = append(test.data, conn)
@@ -517,7 +499,7 @@ func (s *iperf3Server) join(
 	if control == nil || control.test != test {
 		s.finish(test)
 		s.close(key, conn)
-		return []iperf3Segment{s.reset(key, conn)}
+		return []tcpSegment{s.reset(key, conn)}
 	}
 	test.state = iperf3TestRunning
 	test.started = conn.lastSeen
@@ -529,12 +511,11 @@ func (s *iperf3Server) join(
 		}
 		test.rate *= bytesPerMbps
 		for _, stream := range test.data {
-			stream.first, stream.unacked, stream.sent = stream.serverNext, stream.serverNext, stream.serverNext
-			stream.lastProgress = test.started
+			stream.start(test.started)
 		}
 	}
 
-	return []iperf3Segment{
+	return []tcpSegment{
 		s.ack(key, conn, nil, false),
 		s.ack(test.control, control, []byte{iperf3TestStart, iperf3TestRunning}, false),
 	}
@@ -564,17 +545,17 @@ func (s *iperf3Server) message(conn *iperf3Conn) ([]byte, bool) {
 // refuse ends a test the server cannot serve. A test it understood but does
 // not implement gets SERVER_ERROR with IEUNIMP, which the client reports;
 // anything else is reset.
-func (s *iperf3Server) refuse(key streamKey, conn *iperf3Conn, unimplemented bool) []iperf3Segment {
+func (s *iperf3Server) refuse(key streamKey, conn *iperf3Conn, unimplemented bool) []tcpSegment {
 	s.finish(conn.test)
 	s.close(key, conn)
 	if !unimplemented {
-		return []iperf3Segment{s.reset(key, conn)}
+		return []tcpSegment{s.reset(key, conn)}
 	}
 	answer := []byte{iperf3ServerError}
 	answer = binary.BigEndian.AppendUint32(answer, iperf3ErrUnimplemented)
 	answer = binary.BigEndian.AppendUint32(answer, 0)
 
-	return []iperf3Segment{s.ack(key, conn, answer, true)}
+	return []tcpSegment{s.ack(key, conn, answer, true)}
 }
 
 // results are the server's results, under the stream ids the client
@@ -659,8 +640,8 @@ func (s *iperf3Server) expire(now time.Time) {
 // ack is our next segment on conn: an acknowledgement of everything the
 // client has sent, carrying payload when there is one and closing our side
 // when fin is set.
-func (s *iperf3Server) ack(key streamKey, conn *iperf3Conn, payload []byte, fin bool) iperf3Segment {
-	segment := iperf3Segment{tcp: &layers.TCP{
+func (s *iperf3Server) ack(key streamKey, conn *iperf3Conn, payload []byte, fin bool) tcpSegment {
+	segment := tcpSegment{tcp: &layers.TCP{
 		SrcPort: layers.TCPPort(key.server.Port()), DstPort: layers.TCPPort(key.client.Port()),
 		Seq: conn.serverNext, Ack: conn.clientNext, ACK: true, PSH: len(payload) > 0, FIN: fin,
 		Window: tcpWindowSize,
@@ -673,8 +654,8 @@ func (s *iperf3Server) ack(key streamKey, conn *iperf3Conn, payload []byte, fin 
 	return segment
 }
 
-func (s *iperf3Server) reset(key streamKey, conn *iperf3Conn) iperf3Segment {
-	return iperf3Segment{tcp: &layers.TCP{
+func (s *iperf3Server) reset(key streamKey, conn *iperf3Conn) tcpSegment {
+	return tcpSegment{tcp: &layers.TCP{
 		SrcPort: layers.TCPPort(key.server.Port()), DstPort: layers.TCPPort(key.client.Port()),
 		Seq: conn.serverNext, Ack: conn.clientNext, RST: true, ACK: true,
 	}}
