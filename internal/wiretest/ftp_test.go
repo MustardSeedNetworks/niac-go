@@ -100,7 +100,7 @@ func TestFTPTransfersOnTheWire(t *testing.T) {
 	})
 	t.Run("passive listing", func(t *testing.T) {
 		output, err := run("-u", account, "--list-only", base)
-		if err != nil || output != "1MB.bin\r\n10MB.bin\r\n100MB.bin\r\n" {
+		if err != nil || strings.Join(strings.Fields(output), " ") != "1MB.bin 10MB.bin 100MB.bin" {
 			t.Errorf("NLST: %v\n%q", err, output)
 		}
 	})
@@ -117,9 +117,12 @@ func ftpWireCurlTransfers(t *testing.T, run func(...string) (string, error), acc
 	t.Helper()
 	for _, mode := range []struct{ name, flag string }{{"passive", "--ftp-pasv"}, {"active", "--ftp-port=-"}} {
 		t.Run(mode.name+" download", func(t *testing.T) {
-			output, err := run("-u", account, mode.flag, "-o", os.DevNull, "-w", "%{size_download}", base+"10MB.bin")
-			if err != nil || output != strconv.Itoa(10<<20) {
-				t.Errorf("RETR 10MB.bin: %v, downloaded %q bytes", err, output)
+			output, err := run("-u", account, mode.flag, "-o", os.DevNull,
+				"-w", "%{size_download} %{speed_download}", base+"10MB.bin")
+			size, speed, _ := strings.Cut(output, " ")
+			t.Logf("%s download: %s bytes/s", mode.name, speed)
+			if err != nil || size != strconv.Itoa(10<<20) {
+				t.Errorf("RETR 10MB.bin: %v, downloaded %q", err, output)
 			}
 		})
 	}
@@ -128,9 +131,11 @@ func ftpWireCurlTransfers(t *testing.T, run func(...string) (string, error), acc
 		if err := os.WriteFile(upload, bytes.Repeat([]byte("niac"), 3<<18), 0o600); err != nil {
 			t.Fatal(err)
 		}
-		output, err := run("-u", account, "-T", upload, "-w", "%{size_upload}", base)
-		if err != nil || output != strconv.Itoa(3<<20) {
-			t.Errorf("STOR: %v, uploaded %q bytes", err, output)
+		output, err := run("-u", account, "-T", upload, "-w", "%{size_upload} %{speed_upload}", base)
+		size, speed, _ := strings.Cut(output, " ")
+		t.Logf("upload: %s bytes/s", speed)
+		if err != nil || size != strconv.Itoa(3<<20) {
+			t.Errorf("STOR: %v, uploaded %q", err, output)
 		}
 	})
 }

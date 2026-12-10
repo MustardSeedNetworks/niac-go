@@ -202,10 +202,17 @@ func (s *ftpServer) transferReply(session *ftpSession, command, arg string) (str
 	switch command {
 	case "PASV", "EPSV":
 		return s.passive(session, command == "EPSV"), true
-	case "PORT":
-		return session.active(ftpParsePort(arg)), true
-	case "EPRT":
-		return session.active(ftpParseEPRT(arg)), true
+	case "PORT", "EPRT":
+		parse := ftpParsePort
+		if command == "EPRT" {
+			parse = ftpParseEPRT
+		}
+		reply := session.active(parse(arg))
+		if session.port.IsValid() {
+			s.closeListener(session)
+			s.dropIdleData(session)
+		}
+		return reply, true
 	case "LIST", "NLST":
 		return s.startTransfer(session, ftpListing(command == "NLST"), 0, false,
 			"150 Here comes the directory listing.\r\n"), true

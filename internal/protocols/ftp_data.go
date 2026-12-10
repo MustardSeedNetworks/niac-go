@@ -25,7 +25,10 @@ const (
 	ftpPassivePortBase = 20000
 	ftpPassivePorts    = 1000
 
-	ftpMaxSessions  = 256
+	ftpMaxSessions = 256
+	// ftpMaxDataConns bounds the data connections open at once: a session
+	// holds at most its transfer's and one accepted for the next.
+	ftpMaxDataConns = 2 * ftpMaxSessions
 	ftpIdleTimeout  = 5 * time.Minute
 	ftpSYNTimeout   = time.Second
 	ftpSYNAttempts  = 3
@@ -146,9 +149,15 @@ func (s *ftpServer) evictOldest() {
 	s.dropSession(oldest)
 }
 
-// expire forgets sessions idle for ftpIdleTimeout. A transfer keeps its
-// session fresh while the control connection is quiet.
+// expire forgets sessions, and data connections carrying no transfer, idle
+// for ftpIdleTimeout. A transfer keeps its session fresh while the control
+// connection is quiet.
 func (s *ftpServer) expire(now time.Time) {
+	for _, conn := range s.data {
+		if conn.transfer == nil && now.Sub(conn.lastSeen) > ftpIdleTimeout {
+			s.forget(conn)
+		}
+	}
 	for _, session := range s.sessions {
 		if transfer := session.transfer; transfer != nil && transfer.data != nil &&
 			transfer.data.lastSeen.After(session.lastSeen) {
@@ -164,6 +173,7 @@ func (s *ftpServer) expire(now time.Time) {
 // any it had open.
 func (s *ftpServer) listen(session *ftpSession) (netip.AddrPort, bool) {
 	s.closeListener(session)
+	s.dropIdleData(session)
 	session.port = netip.AddrPort{}
 	server := session.control.server.Addr()
 	for offset := range ftpPassivePorts {
@@ -176,6 +186,19 @@ func (s *ftpServer) listen(session *ftpSession) (netip.AddrPort, bool) {
 	}
 
 	return netip.AddrPort{}, false
+}
+
+// dropIdleData forgets the session's data connections that carry no
+// transfer: one accepted for a transfer the client never started, and
+// finished downloads the client has not closed. A new PASV or PORT replaces
+// them.
+func (s *ftpServer) dropIdleData(session *ftpSession) {
+	for key, conn := range s.data {
+		if conn.session == session && conn.transfer == nil {
+			delete(s.data, key)
+		}
+	}
+	session.accepted = nil
 }
 
 // startTransfer queues a transfer on the session's data connection and
@@ -336,7 +359,7 @@ func (s *ftpServer) segment(conn *ftpData, tcp *layers.TCP, length int, now time
 		return append(sends, ftpSend{route: conn.route, segments: []tcpSegment{conn.ack(false)}})
 	}
 	conn.clientNext++
-	delete(s.data, conn.key)
+	s.forget(conn)
 	switch {
 	case conn.transfer == nil:
 		// a finished download's close, or a connection no command used
@@ -368,6 +391,14 @@ func (s *ftpServer) accept(key streamKey, tcp *layers.TCP, route tcpRoute, now t
 		}}}}}
 	}
 	s.closeListener(session)
+	if len(s.data) >= ftpMaxDataConns {
+		s.expire(now)
+	}
+	if len(s.data) >= ftpMaxDataConns {
+		return []ftpSend{{route: route, segments: []tcpSegment{{tcp: &layers.TCP{
+			SrcPort: tcp.DstPort, DstPort: tcp.SrcPort, Ack: tcp.Seq + 1, RST: true, ACK: true,
+		}}}}}
+	}
 	isn := s.isn()
 	conn := &ftpData{
 		serverNext: isn + 1, mss: ftpPeerMSS(tcp), window: uint32(tcp.Window),
@@ -493,12 +524,17 @@ func (s *ftpServer) complete(conn *ftpData) []ftpSend {
 	return []ftpSend{s.finish(session, "226 Transfer complete.\r\n")}
 }
 
-// lose ends a data connection the client reset, failing its transfer.
-func (s *ftpServer) lose(conn *ftpData) []ftpSend {
+// forget drops a data connection.
+func (s *ftpServer) forget(conn *ftpData) {
 	delete(s.data, conn.key)
 	if conn.session.accepted == conn {
 		conn.session.accepted = nil
 	}
+}
+
+// lose ends a data connection the client reset, failing its transfer.
+func (s *ftpServer) lose(conn *ftpData) []ftpSend {
+	s.forget(conn)
 	if conn.transfer == nil {
 		return nil
 	}

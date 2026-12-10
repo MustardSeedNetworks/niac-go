@@ -302,7 +302,7 @@ func testFTPPassiveDownload(t *testing.T, connectFirst bool) {
 	session.command("PASV\r\n")
 	dataKey := ftpTestDataKey(41000, ftpPassivePortBase)
 	if connectFirst {
-		if early := session.connectPassive(dataKey, 2500); len(early) != 0 {
+		if early := session.connectPassive(dataKey); len(early) != 0 {
 			t.Fatalf("an idle data connection sent %+v", early)
 		}
 	}
@@ -314,7 +314,7 @@ func testFTPPassiveDownload(t *testing.T, connectFirst bool) {
 		if len(sends) != 0 {
 			t.Fatalf("RETR sent %+v before the client connected", sends)
 		}
-		sends = session.connectPassive(dataKey, 2500)
+		sends = session.connectPassive(dataKey)
 	}
 	session.assertDownload(dataKey, ftpSegments(sends, ftpPassivePortBase, 41000))
 	if again, _ := session.command("RETR 1MB.bin\r\n"); again != "425 Use PORT or PASV first.\r\n" {
@@ -323,12 +323,13 @@ func testFTPPassiveDownload(t *testing.T, connectFirst bool) {
 }
 
 // connectPassive opens the data connection from client sequence 7000 with
-// a 1000-byte MSS and window, and returns what the handshake's ACK sent.
-func (c *ftpTestSession) connectPassive(key streamKey, window uint16) []ftpSend {
+// a 1000-byte MSS and a 2500-byte window, and returns what the handshake's ACK sent.
+func (c *ftpTestSession) connectPassive(key streamKey) []ftpSend {
+	const window = 2500
 	c.t.Helper()
 	synACK := ftpSegments(c.dataSegment(key, &layers.TCP{
 		SYN: true, Seq: 7000, Window: window, Options: ftpMSS(1000),
-	}), ftpPassivePortBase, 41000)
+	}), ftpPassivePortBase, key.client.Port())
 	if len(synACK) != 1 || !synACK[0].tcp.SYN || synACK[0].tcp.Ack != 7001 {
 		c.t.Fatalf("data SYN answered %+v, want a SYN-ACK", synACK)
 	}
@@ -347,7 +348,7 @@ func (c *ftpTestSession) assertDownload(key streamKey, sent []tcpSegment) {
 	}
 	first := sent[0].tcp.Seq
 	last := ftpSegments(c.dataSegment(key, &layers.TCP{ACK: true, Seq: 7001, Ack: first + 2000, Window: 2500}),
-		ftpPassivePortBase, 41000)
+		ftpPassivePortBase, key.client.Port())
 	if len(last) != 1 || len(last[0].payload) != 500 || !last[0].tcp.FIN {
 		t.Fatalf("the window's ACK sent %+v, want the last 500 bytes with the FIN", last)
 	}
@@ -358,7 +359,7 @@ func (c *ftpTestSession) assertDownload(key streamKey, sent []tcpSegment) {
 		t.Fatalf("the last ACK sent %+v, want 226 at %d acknowledging %d", control, c.serverNext, c.clientNext)
 	}
 	closed := ftpSegments(c.dataSegment(key, &layers.TCP{ACK: true, FIN: true, Seq: 7001, Ack: first + 2501}),
-		ftpPassivePortBase, 41000)
+		ftpPassivePortBase, key.client.Port())
 	if len(closed) != 1 || closed[0].tcp.Ack != 7002 || closed[0].tcp.FIN {
 		t.Errorf("the client's FIN answered %+v, want its ACK", closed)
 	}
@@ -606,5 +607,79 @@ func TestTCPHandlerFTPClosedWithoutIt(t *testing.T) {
 			!reply.RST {
 			t.Errorf("FTP %+v: SYN answered with %+v, want RST", ftp, reply)
 		}
+	}
+}
+
+// A session holds no more data connections than its transfer needs: a new
+// PASV replaces a connection the client opened and never used.
+func TestFTPDataConnectionsBoundedPerSession(t *testing.T) {
+	t.Parallel()
+
+	session := newFTPTestSession(t, ftpAnonymousServer())
+	session.login()
+	for attempt := range 50 {
+		session.command("PASV\r\n")
+		key := ftpTestDataKey(uint16(41000+attempt), ftpPassivePortBase)
+		session.dataSegment(key, &layers.TCP{SYN: true, Seq: 100})
+	}
+	if open := len(session.server.data); open != 1 {
+		t.Errorf("50 unused passive connections left %d open, want 1", open)
+	}
+	// The last one carries the next transfer.
+	if reply, _ := session.command("LIST\r\n"); reply != "150 Here comes the directory listing.\r\n" {
+		t.Errorf("LIST answered %q", reply)
+	}
+}
+
+// A data connection the client closed unused is not the next transfer's.
+func TestFTPClosedDataConnectionIsNotReused(t *testing.T) {
+	t.Parallel()
+
+	session := newFTPTestSession(t, ftpAnonymousServer())
+	session.login()
+	session.command("PASV\r\n")
+	first := ftpTestDataKey(41000, ftpPassivePortBase)
+	session.connectPassive(first)
+	session.dataSegment(first, &layers.TCP{ACK: true, FIN: true, Seq: 7001})
+	if session.server.sessions[session.key].accepted != nil {
+		t.Fatal("the closed connection is still the session's accepted one")
+	}
+	session.command("PASV\r\n")
+	if reply, _ := session.command("RETR 2500B.bin\r\n"); !strings.HasPrefix(reply, "150 ") {
+		t.Fatalf("RETR answered %q", reply)
+	}
+	second := ftpTestDataKey(41001, ftpPassivePortBase)
+	session.assertDownload(second, ftpSegments(session.connectPassive(second), ftpPassivePortBase, 41001))
+}
+
+// Past ftpMaxDataConns a new data connection is refused, whatever the
+// session count.
+func TestFTPDataConnectionsBoundedGlobally(t *testing.T) {
+	t.Parallel()
+
+	session := newFTPTestSession(t, ftpAnonymousServer())
+	session.login()
+	busy := &ftpTransfer{}
+	for index := range ftpMaxDataConns {
+		key := ftpTestDataKey(uint16(50000+index), ftpPassivePortBase+1)
+		session.server.data[key] = &ftpData{
+			key: key, session: session.server.sessions[session.key],
+			transfer: busy, lastSeen: session.now,
+		}
+	}
+	session.command("PASV\r\n")
+	segment := &layers.TCP{SYN: true, Seq: 100, SrcPort: 41000, DstPort: ftpPassivePortBase}
+	sends, _ := session.server.receiveData(
+		ftpTestDataKey(41000, ftpPassivePortBase),
+		segment,
+		0,
+		session.route,
+		session.now,
+	)
+	if reply := ftpSegments(sends, ftpPassivePortBase, 41000); len(reply) != 1 || !reply[0].tcp.RST {
+		t.Errorf("a data connection past the cap answered %+v, want RST", reply)
+	}
+	if open := len(session.server.data); open != ftpMaxDataConns {
+		t.Errorf("%d data connections open, want the cap %d", open, ftpMaxDataConns)
 	}
 }
