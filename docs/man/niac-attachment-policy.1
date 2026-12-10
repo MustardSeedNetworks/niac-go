@@ -25,8 +25,9 @@ It holds one policy per line in the --attachment-policy syntax
 (INTERFACE=direct, INTERFACE=access:VLAN, or INTERFACE=trunk:VLAN,...); blank lines and lines starting with # are ignored.
 The running daemon checks it every two seconds (and on SIGHUP) and applies a
 change without a restart, so running scenarios keep running. It merges with
---attachment-policy flags:
-the same policy in both counts once, a contradiction stops the daemon. A file
+--attachment-policy flags: the same policy in both counts once; a contradiction
+stops the daemon at start and is ignored, with the reason in the log, on a live
+reload. A file
 anyone but root (SYSTEM or Administrators on Windows) could have written is
 ignored. Only an administrator can approve through the daemon. A daemon
 running as root (SYSTEM on Windows) records the approval itself; the Linux
