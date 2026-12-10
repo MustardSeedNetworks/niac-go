@@ -15,24 +15,59 @@ import (
 // A tester plugged into any pack VLAN takes the resolver DHCP hands it and runs
 // its default DNS test against an internet name. The site resolver holds only
 // the site's own names, so it must forward the miss up the chain to the lab
-// edge, which answers with the simulated internet (niac-go: CT304 CyberScope
-// returned "name not found" for www.google.com on every pack VLAN).
+// edge, which answers every simulated-internet name with the simulated internet
+// (niac-go: CT304 CyberScope returned "name not found" for www.google.com on
+// every pack VLAN).
 func checkPackSiteResolversAnswerInternetNames(t *testing.T, shipped shippedPack) {
 	t.Helper()
 	resolvers := dhcpAdvertisedResolvers(shipped.cfg)
 	if len(resolvers) == 0 {
 		t.Fatal("no DHCP server advertises a resolver")
 	}
+	internet := net.ParseIP("8.8.8.8")
+	names := []string{
+		"www.google.com", "google.com", "cloudflare.com",
+		"www.msftconnecttest.com", "connectivitycheck.gstatic.com",
+	}
 	for address, server := range resolvers {
-		answer := queryPackResolver(t, shipped, server, address, "www.google.com")
-		if answer == nil {
-			t.Errorf("%s (%s) did not answer", server.Name, address)
-			continue
+		for _, name := range names {
+			answer := queryPackResolver(t, shipped, server, address, name)
+			if answer == nil {
+				t.Errorf("%s (%s) did not answer %s", server.Name, address, name)
+				continue
+			}
+			if answer.ResponseCode != layers.DNSResponseCodeNoErr || len(answer.Answers) == 0 ||
+				!answer.Answers[0].IP.Equal(internet) {
+				t.Errorf("%s (%s) %s = %v %v, want %s",
+					server.Name, address, name, answer.ResponseCode, answer.Answers, internet)
+			}
 		}
-		if answer.ResponseCode != layers.DNSResponseCodeNoErr || len(answer.Answers) == 0 ||
-			!answer.Answers[0].IP.Equal(net.ParseIP("8.8.8.8")) {
-			t.Errorf("%s (%s) www.google.com = %v %v, want 8.8.8.8",
-				server.Name, address, answer.ResponseCode, answer.Answers)
+	}
+}
+
+// testerLookupNameLimit is the longest name a NetAlly tester's DNS test takes
+// in its Lookup Name field (CyberScope and EtherScope, lab alignment
+// 2026-10-16).
+const testerLookupNameLimit = 27
+
+// A tester's DNS profile for a pack looks up the resolver DHCP handed it by
+// that resolver's own name, so every advertised resolver's name must fit the
+// tester's field and the resolver must answer it with its own address. Only
+// those names are held to the limit: they are the ones a profile is built
+// around (niac-go#3366).
+func checkPackResolverNamesFitTheTester(t *testing.T, shipped shippedPack) {
+	t.Helper()
+	domain := shipped.manifest.Identity.Domain
+	for address, server := range dhcpAdvertisedResolvers(shipped.cfg) {
+		name := strings.ToLower(server.Name) + "." + domain
+		if len(name) > testerLookupNameLimit {
+			t.Errorf("%s is %d characters, a tester's lookup name takes at most %d",
+				name, len(name), testerLookupNameLimit)
+		}
+		answer := queryPackResolver(t, shipped, server, address, name)
+		if answer == nil || answer.ResponseCode != layers.DNSResponseCodeNoErr || len(answer.Answers) == 0 ||
+			!answer.Answers[0].IP.Equal(net.ParseIP(address)) {
+			t.Errorf("%s (%s) does not answer its own name %s", server.Name, address, name)
 		}
 	}
 }

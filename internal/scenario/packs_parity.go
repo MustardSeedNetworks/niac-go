@@ -25,7 +25,7 @@ func packParity() map[string]Parity {
 			NetworksSHA256:       "0c6bc5685266f8fcafa862582669dab919bdc2b058cd9300996ea8cc960f0eaf",
 			LinksSHA256:          "62a5ae28fd225a19e1848f2036acf380829c3a2048fa7823ee321b626fe0097d",
 			InterfacesSHA256:     "da20350ebfb20fdade15fb8ffe20b84b01d5bfe4c2b4b0bd9693e7f2d954d4af",
-			ProtocolConfigSHA256: "f7d4f79393c56fcbcf5429d82416fae27d7ccaff04634291d42df7a4d16c00d7",
+			ProtocolConfigSHA256: "66d57a08221c862c83b5c025cdaf6ea273fa085085d40317ddad6635df6dd747",
 		},
 		"campus": {
 			DeviceCount: 307, NetworkCount: 39, LinkCount: 286,
@@ -57,7 +57,7 @@ func packParity() map[string]Parity {
 			NetworksSHA256:       "5e016f6257a2c9900646295432bcddb2004cfabde36627d765ed8ba582571e60",
 			LinksSHA256:          "23bdabfa2dd407ab04334a2e4c17861bbb5ec6383f7c2bdc14f3a09c71d3c64b",
 			InterfacesSHA256:     "26912fdc2c0e0b92cc0acf47ab64c81c55db4c89fca3ca39970a0f550029b3de",
-			ProtocolConfigSHA256: "9001fe0ed79b751c9f01de0b2d960831779c976ec31dd6a78df709f254a89172",
+			ProtocolConfigSHA256: "d1d9b41bc6422fc1ad19fe96452589a7291183a04d874b878314b5ad0a7a9ee8",
 		},
 		"service-provider": {
 			DeviceCount: 315, NetworkCount: 30, LinkCount: 290,
@@ -65,7 +65,7 @@ func packParity() map[string]Parity {
 			NetworksSHA256:       "9685644f9e666510dbe100027866d27b3e19a145367b4c2254f3c57bc5020aeb",
 			LinksSHA256:          "eb0da659fb09a4cfd3fe918283e5aa6825d73ee52c7c09ec2b84be707188d0fa",
 			InterfacesSHA256:     "42ce92afc6585364326e05a0155d14a25d00946a2d383e905092d236a43abaca",
-			ProtocolConfigSHA256: "22b27e5a95f2d50b78b20c3f3851174a21edae1e34189f5927c43c0f0e3f38c3",
+			ProtocolConfigSHA256: "1fba1bccff59dbd5c76b9721d3839b7e3e5ae5efaa30ceedeead549868d26f18",
 		},
 	}
 }

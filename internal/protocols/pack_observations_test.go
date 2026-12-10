@@ -48,6 +48,9 @@ func TestShippedPacks(t *testing.T) {
 			t.Run("DHCP offers a primary and secondary resolver that agree", func(t *testing.T) {
 				checkPackDHCPOffersAgreeingResolverPair(t, shipped)
 			})
+			t.Run("resolver names fit the tester's lookup name", func(t *testing.T) {
+				checkPackResolverNamesFitTheTester(t, shipped)
+			})
 		})
 	}
 }
