@@ -55,6 +55,7 @@ const (
 	fabricRejectionPhysicalVLAN        = "physical_vlan_rejected"
 	fabricRejectionEgress              = "egress_rejected"
 	fabricRejectionDiscoveryScope      = "discovery_not_on_attachment"
+	fabricRejectionHostLease           = "host_interface_lease"
 )
 
 // Constants for packet parsing.

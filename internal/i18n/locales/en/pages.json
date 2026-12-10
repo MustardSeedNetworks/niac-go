@@ -986,6 +986,7 @@
         "attachment_source_rejected": "source not allowed on the attachment",
         "discovery_not_on_attachment": "discovery from devices off the tester's segment (expected)",
         "egress_rejected": "transmit failed on the host interface",
+        "host_interface_lease": "DHCP request from the NIAC host's own interface (not leased)",
         "invalid_ipv4_checksum": "bad IPv4 checksum",
         "no_route": "no route",
         "physical_vlan_rejected": "wrong VLAN for the attachment",

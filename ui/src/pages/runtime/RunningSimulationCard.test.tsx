@@ -110,8 +110,12 @@ describe('RunningSimulationCard', () => {
                 attachments: [],
               },
               forwarded: 12,
-              drops: 3,
-              dropReasons: { egress_rejected: 1, discovery_not_on_attachment: 2 },
+              drops: 4,
+              dropReasons: {
+                egress_rejected: 1,
+                discovery_not_on_attachment: 2,
+                host_interface_lease: 1,
+              },
               received: 20,
               transmitted: 10,
             },
@@ -136,10 +140,10 @@ describe('RunningSimulationCard', () => {
     expect(screen.getByText(/Attachment: tester/)).toBeInTheDocument();
     expect(screen.getByText(/Physical VLAN:.*200/)).toBeInTheDocument();
     expect(screen.getByText(/Forwarded: 12/)).toBeInTheDocument();
-    expect(screen.getByText(/Drops: 3/)).toBeInTheDocument();
+    expect(screen.getByText(/Drops: 4/)).toBeInTheDocument();
     // Largest first, each in words, so a climbing total says why it climbs.
     expect(screen.getByTestId('fabric-drop-reasons')).toHaveTextContent(
-      "Drops by reason: discovery from devices off the tester's segment (expected) 2 · transmit failed on the host interface 1",
+      "Drops by reason: discovery from devices off the tester's segment (expected) 2 · transmit failed on the host interface 1 · DHCP request from the NIAC host's own interface (not leased) 1",
     );
     expect(screen.getByText(/servers.*10\.20\.0\.0\/24.*Virtual VLAN:.*20/)).toBeInTheDocument();
     expect(screen.getByText(/edge:.*10\.20\.0\.0\/24.*inside/)).toBeInTheDocument();

@@ -1,6 +1,7 @@
 package protocols
 
 import (
+	"bytes"
 	"slices"
 
 	"github.com/gopacket/gopacket/layers"
@@ -9,6 +10,9 @@ import (
 )
 
 func (s *Stack) handleDHCPPacket(pkt *Packet, ip *layers.IPv4, devices []*config.Device) {
+	if s.refusesHostLease(pkt) {
+		return
+	}
 	s.IncrementStat("dhcp_requests")
 	for _, device := range devices {
 		if s.fabric != nil &&
@@ -19,6 +23,20 @@ func (s *Stack) handleDHCPPacket(pkt *Packet, ip *layers.IPv4, devices []*config
 			handler.HandlePacket(pkt, ip)
 		}
 	}
+}
+
+// refusesHostLease drops, and counts, a DHCP or DHCPv6 request sent by the
+// NIAC host's own NIC. BPF hands NIAC the host's outgoing frames along with the
+// tester's, and a lease the host accepted would put a simulated address on a
+// kernel interface, which then answers ARP and ICMP for it alongside the
+// simulation. Only leasing is refused: a tool on the NIAC host probing the
+// simulation through that NIC is still answered.
+func (s *Stack) refusesHostLease(pkt *Packet) bool {
+	if s.fabric == nil || len(s.fabric.hostMAC) == 0 || !bytes.Equal(pkt.GetSourceMAC(), s.fabric.hostMAC) {
+		return false
+	}
+	s.rejectFabricIngress(pkt, fabricRejectionHostLease)
+	return true
 }
 
 // configureRelayedDHCP points each relayed attachment DHCP server at the scope

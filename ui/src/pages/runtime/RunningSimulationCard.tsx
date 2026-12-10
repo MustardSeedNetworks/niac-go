@@ -198,6 +198,8 @@ function dropReasonLabel(t: TFunction<'pages'>, reason: string): string {
       return t('runtime.fabric.dropReason.attachment_source_rejected');
     case 'no_route':
       return t('runtime.fabric.dropReason.no_route');
+    case 'host_interface_lease':
+      return t('runtime.fabric.dropReason.host_interface_lease');
     default:
       return reason;
   }
