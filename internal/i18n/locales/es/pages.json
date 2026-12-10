@@ -1490,6 +1490,8 @@
     "subtitle": "Elija el puerto al que se conecta el equipo de prueba y un escenario, y pulse Iniciar.",
     "uploadOption": "Archivo local: {{name}}",
     "clearUpload": "Usar un escenario",
-    "uploadHelp": "El archivo YAML elegido en este equipo."
+    "uploadHelp": "El archivo YAML elegido en este equipo.",
+    "readFailed": "No se pudo leer {{name}}.",
+    "readFailedHint": "Vuelva a elegir el archivo; si sigue fallando, compruebe que este navegador puede abrirlo."
   }
 }

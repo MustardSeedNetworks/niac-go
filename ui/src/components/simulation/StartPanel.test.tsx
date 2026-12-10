@@ -26,6 +26,9 @@ vi.mock('../../api/client', () => ({
       topology: { binding: {}, networks: [] },
     }),
 }));
+const fileToText = vi.fn((file: File) => file.text());
+vi.mock('../../utils/file', () => ({ fileToText: (file: File) => fileToText(file) }));
+
 vi.mock('../../api/library-client', () => ({
   fetchLibraryNetworks: () => fetchLibraryNetworks(),
 }));
@@ -218,5 +221,18 @@ describe('StartPanel', () => {
         'No network port found on this host. Plug in an Ethernet adapter, then reload this page.',
       ),
     ).toBeInTheDocument();
+  });
+
+  it('says why a picked file could not be read', async () => {
+    const unreadable = new File(['x'], 'lab.yaml');
+    fileToText.mockRejectedValueOnce(new DOMException('NotReadableError'));
+    renderWithResources(
+      <MemoryRouter>
+        <StartPanel variant="page" upload={unreadable} onClearUpload={vi.fn()} />
+      </MemoryRouter>,
+    );
+    expect(await screen.findByTestId('start-panel-upload-error')).toHaveTextContent(
+      'Could not read lab.yaml.',
+    );
   });
 });

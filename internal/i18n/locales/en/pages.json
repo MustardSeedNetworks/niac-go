@@ -1490,6 +1490,8 @@
     "subtitle": "Pick the port your tester plugs into and a scenario, then press Start.",
     "title": "Start a simulation",
     "uploadHelp": "The YAML file picked from this computer.",
-    "uploadOption": "Local file: {{name}}"
+    "uploadOption": "Local file: {{name}}",
+    "readFailed": "Could not read {{name}}.",
+    "readFailedHint": "Pick the file again; if it keeps failing, check that this browser can open it."
   }
 }

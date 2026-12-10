@@ -1,14 +1,16 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { startSimulation } from '../../api/client';
 import { fetchLibraryNetworks } from '../../api/library-client';
 import type { LibraryNetwork, NetworkInterface, SimulationRequest } from '../../api/types';
 import { useScope } from '../../contexts/ScopeContext';
+import { useActionFailure } from '../../hooks/useActionFailure';
 import { useApiResource } from '../../hooks/useApiResource';
 import { useUsableInterfacesResource } from '../../hooks/usePageResources';
 import { useSimulationStatus } from '../../hooks/useSimulationStatus';
 import { Card } from '../../shared/Card';
 import { useUIStore } from '../../stores/ui-store';
+import { ActionFailure } from '../../ui/ActionFailure';
 import { AccentLink, SmallText } from '../../ui/Typography';
 import { fileToText } from '../../utils/file';
 import { PreflightStep } from '../wizard/PreflightStep';
@@ -83,18 +85,33 @@ export function StartPanel({ variant, upload = null, onClearUpload, onStarted }:
   const [starting, setStarting] = useState(false);
   const [startError, setStartError] = useState<unknown>(undefined);
 
+  // Why the picked file could not be read; it stays until another is picked.
+  const readFailure = useActionFailure([upload]);
+  // A ref, so the read runs once per file rather than once per render.
+  const failRead = useRef(readFailure.setError);
+  failRead.current = readFailure.setError;
   useEffect(() => {
     let current = true;
     setUploadText(null);
     if (upload) {
-      void fileToText(upload).then((text) => {
-        if (current) setUploadText(text);
-      });
+      fileToText(upload).then(
+        (text) => {
+          if (current) setUploadText(text);
+        },
+        () => {
+          if (current) {
+            failRead.current({
+              message: t('startPanel.readFailed', { name: upload.name }),
+              hint: t('startPanel.readFailedHint'),
+            });
+          }
+        },
+      );
     }
     return () => {
       current = false;
     };
-  }, [upload]);
+  }, [upload, t]);
 
   const interfaceList = interfaces.data?.interfaces ?? [];
   const networkList = (networks.data ?? []).filter((network) => network.valid);
@@ -217,6 +234,8 @@ export function StartPanel({ variant, upload = null, onClearUpload, onStarted }:
             </SmallText>
           </div>
         </div>
+
+        <ActionFailure error={readFailure.error} data-testid="start-panel-upload-error" />
 
         {loading ? (
           <SmallText>{t('startPanel.loading')}</SmallText>
