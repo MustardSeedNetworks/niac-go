@@ -332,8 +332,11 @@ func runInstallCA(cmd *cobra.Command, store trustStoreOps) error {
 	}
 	// A root trusted before the daemon replaced its pair is still in the
 	// store; remove it first, or it stays trusted after the new one goes in.
+	// Failing to is reported, never fatal: the old root must not stand in the
+	// way of trusting the certificate the service serves now.
 	if err = trusted.untrustPrevious(ctx, out, store, parsed); err != nil {
-		return err
+		writeOutf(out, "Warning: %v\nThe current certificate is trusted anyway. %s\n\n",
+			err, removeOldRootByHand())
 	}
 	// Recorded before it is trusted, so no root is ever trusted without a
 	// record that lets uninstall find it.
@@ -404,9 +407,26 @@ func (r trustRecord) untrustPrevious(
 		api.ServerCertOptions().CommonName,
 		keep,
 	); err != nil {
-		return storeFailure("removing previously trusted niac certificates failed", err)
+		return fmt.Errorf("a previously trusted niac certificate could not be removed: %w", err)
 	}
 	return nil
+}
+
+// removeOldRootByHand is the one next step for an old niac root the sweep
+// could not remove: where to delete it by hand. Never by common name from the
+// command line, which would take the current certificate with it.
+func removeOldRootByHand() string {
+	switch runtime.GOOS {
+	case "darwin":
+		return "To remove the old one, open Keychain Access, choose the System keychain, and delete the older " +
+			"\"" + api.ServerCertOptions().CommonName + "\" certificate (compare the expiry dates)."
+	case "windows":
+		return "To remove the old one, open certlm.msc, go to Trusted Root Certification Authorities > " +
+			"Certificates, and delete the older \"" + api.ServerCertOptions().CommonName + "\" certificate."
+	default:
+		return "To remove the old one, delete its file from your distribution's trust anchors directory " +
+			"(the older niac certificate) and rebuild the bundle (update-ca-certificates or update-ca-trust)."
+	}
 }
 
 // uninstallCA removes what install-ca trusted. For the service's own
@@ -443,9 +463,24 @@ func uninstallCA(
 	return nil
 }
 
+// installCACommand is install-ca as this platform runs it with privilege.
+func installCACommand() string {
+	if runtime.GOOS == "windows" {
+		return "niac install-ca"
+	}
+	return "sudo niac install-ca"
+}
+
 // storeFailure explains a failed trust-store change and the next step.
 func storeFailure(what string, err error) error {
 	e := &truststore.Error{What: what, Why: err.Error(), Err: err}
+	// The trust store's own error already says why and what to do; repeating
+	// it under a second, vaguer Next: line is what the owner saw twice.
+	var inner *truststore.Error
+	if errors.As(err, &inner) && inner.Next != "" {
+		e.Why, e.Next = inner.What+": "+inner.Why, inner.Next
+		return e
+	}
 	switch {
 	case errors.Is(err, truststore.ErrUnsupportedPlatform):
 		e.Why = "niac has no trust-store support for " + runtime.GOOS
@@ -456,7 +491,8 @@ func storeFailure(what string, err error) error {
 	case runtime.GOOS != "windows" && os.Geteuid() > 0:
 		e.Next = "run it with sudo: `sudo niac install-ca`"
 	default:
-		e.Next = "fix the cause above and run the command again"
+		e.Next = "correct what the message above names (the trust store tool's own words), then run " +
+			"`" + installCACommand() + "` again"
 	}
 	return e
 }

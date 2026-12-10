@@ -181,28 +181,37 @@ line.
 
 ### With `niac attachment-policy`
 
-Approve an interface with the CLI, then restart the daemon:
+Approve an interface with the CLI; the running daemon applies it within a few
+seconds:
 
 ```bash
 sudo niac attachment-policy add en16=direct          # or eth0=access:200, eth0=trunk:200,201
+sudo niac attachment-policy add --replace en16=trunk:200   # swap every policy for en16
 sudo niac attachment-policy list
-sudo niac attachment-policy remove en16=direct
+sudo niac attachment-policy remove en16=direct       # one policy
+sudo niac attachment-policy remove en16              # every policy for en16
 ```
 
 `add` and `remove` edit the file in place (keeping your comments) and must run
 as root, or from an elevated shell on Windows; run as anyone else they print
 the `sudo` command to use. `list` reads the file, so it needs whatever access
 the directory gives: any user on macOS, root or the `niac` account on Linux,
-where the package makes `/etc/niac` private. The daemon reads the
-file only at start, so a change takes effect on restart, and any running
-simulation stops with the daemon.
+where the package makes `/etc/niac` private. A policy that cannot sit beside
+the interface's existing ones (`direct` beside anything else) is refused with
+the `--replace` command that swaps them.
 
-| Install | Policy file | Restart |
-| --- | --- | --- |
-| macOS package or `deploy/launchd` | `/usr/local/niac/attachment-policy.conf` | `sudo launchctl unload /Library/LaunchDaemons/com.niac.plist && sudo launchctl load -w /Library/LaunchDaemons/com.niac.plist` |
-| Linux package (systemd) | `/etc/niac/attachment-policy.conf` | `sudo systemctl restart niac` |
-| Windows service | `%ProgramData%\NiAC\attachment-policy.conf` | `Restart-Service NiACSimulator` |
-| Foreground | the path for your OS above | restart the process |
+The daemon checks the file every two seconds and on SIGHUP, and applies a
+change without a restart, so running scenarios keep running. A file it cannot
+trust or parse, or one that contradicts its flags, changes nothing; the reason
+is in the daemon log. A scenario already running on an interface the file no
+longer approves keeps running until it stops.
+
+| Install | Policy file |
+| --- | --- |
+| macOS package or `deploy/launchd` | `/usr/local/niac/attachment-policy.conf` |
+| Linux package (systemd) | `/etc/niac/attachment-policy.conf` |
+| Windows service | `%ProgramData%\NiAC\attachment-policy.conf` |
+| Foreground | the path for your OS above |
 
 The installers create the file if it is missing and never overwrite it, so an
 upgrade keeps what you approved. The location is fixed per OS and does not

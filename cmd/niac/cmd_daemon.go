@@ -297,7 +297,7 @@ func runDaemon(options *daemonOptions, info versionInfo) error {
 	tokenFile := resolveDaemonTokenFile(options)
 	certDir := resolveDaemonCertDir(options)
 	policyFile := resolvePolicyStore(options.attachmentPolicyFile)
-	attachmentPolicies, policyErr := resolveAttachmentPolicies(policyFile, options.attachmentPolicies)
+	attachmentPolicies, flagPolicies, policyErr := resolveAttachmentPolicies(policyFile, options.attachmentPolicies)
 	if policyErr != nil {
 		return policyErr
 	}
@@ -330,6 +330,7 @@ func runDaemon(options *daemonOptions, info versionInfo) error {
 		AttachmentPolicyFile:  policyFile.path,
 		AttachmentPolicyTrust: policyFile.trust,
 		AttachmentRecorder:    policyFile.recorder,
+		AttachmentPolicyFlags: flagPolicies,
 		DebugLevel:            options.debugLevel,
 		TrustedProxies:        trustedProxies,
 	}
@@ -389,8 +390,8 @@ func runDaemon(options *daemonOptions, info versionInfo) error {
 // for the daemon's lifetime and exits when `done` is closed (the main
 // loop closes it on shutdown so this handler never outlives the daemon).
 //
-// On each SIGHUP we ask the daemon to re-read its configured token
-// source. The daemon returns (count, error); we log either outcome
+// On each SIGHUP we ask the daemon to re-read its attachment policy file
+// (which it also watches) and its configured token source. The daemon returns (count, error); we log either outcome
 // with the scope breakdown but never log the token values themselves.
 // On error the previous tokens stay active — a broken token file must
 // not lock the operator out of their running daemon.
@@ -400,6 +401,9 @@ func handleSIGHUP(hupChan <-chan os.Signal, done <-chan struct{}, d *daemon.Daem
 		case <-done:
 			return
 		case <-hupChan:
+			if err := d.ReloadAttachmentPolicies(); err != nil {
+				logging.Errorf("SIGHUP: %v", err)
+			}
 			count, err := d.ReloadTokens()
 			if err != nil {
 				logging.Errorf(

@@ -4,10 +4,12 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 
 	"github.com/MustardSeedNetworks/foundation/pkg/securedir"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/api"
+	"github.com/MustardSeedNetworks/niac-go/internal/daemon"
 )
 
 // serviceDirs are the service's data and certificate directories, resolved
@@ -76,4 +78,47 @@ func prepareServiceDirs(dataDir string, opts securedir.Options) (serviceDirs, er
 		return serviceDirs{}, err
 	}
 	return dirs, nil
+}
+
+// adminDataDir is the data directory of the daemon an administrator's command
+// (setup, status, the CLI credential) is about: the installed service's, found
+// the way that service finds it, so `sudo niac setup` reaches it whatever HOME
+// sudo kept. On macOS sudo keeps the caller's HOME, and resolving through it
+// named the caller's ~/.niac, which securedir then refused as not root's.
+// NIAC_LIBRARY_ROOT still moves it, as it moves the daemon's; with no
+// installed service it is the directory `niac daemon` uses for this user.
+func adminDataDir() string {
+	return resolveAdminDataDir(os.Getenv("NIAC_LIBRARY_ROOT"), runtime.GOOS, windowsDataDir(), isDir)
+}
+
+func resolveAdminDataDir(libraryRoot, goos, windowsDir string, isDir func(string) bool) string {
+	if libraryRoot != "" {
+		return filepath.Dir(libraryRoot)
+	}
+	switch goos {
+	case "darwin":
+		// The launchd service runs from macOSInstallDir with HOME set to it.
+		if isDir(macOSInstallDir) {
+			return macOSPackagedDataDir
+		}
+	case "windows":
+		if windowsDir != "" && isDir(windowsDir) {
+			return windowsDir
+		}
+	default:
+		// The systemd service has HOME=/var/lib/niac, and library.DefaultRoot
+		// prefers /var/lib/niac/library when it exists.
+		if isDir(filepath.Join(packagedDataDir, "library")) {
+			return packagedDataDir
+		}
+		if isDir(packagedDataDir) {
+			return filepath.Join(packagedDataDir, ".niac")
+		}
+	}
+	return daemon.DefaultDataDir()
+}
+
+func isDir(path string) bool {
+	info, err := os.Stat(path)
+	return err == nil && info.IsDir()
 }
