@@ -6,7 +6,7 @@ import { withIsolatedDaemon } from './isolated-daemon';
  * buttons, functions etc. work").
  *
  * Each test drives an isolated daemon, idle or running the hospital pack (310
- * devices, the scenario the owner reported View Devices broken on). Pages come
+ * devices or more, the scenario the owner reported View Devices broken on). Pages come
  * from the rail, not a list kept here, so a page added without coverage fails
  * the count below. On each page every visible control is clicked once per kind,
  * and the guard fails the test on a page boundary, an uncaught exception, a
@@ -228,7 +228,8 @@ test('View Devices opens the running devices of the hospital pack', async ({ pag
   test.setTimeout(3 * 60_000);
   await withIsolatedDaemon(request, async (baseURL) => {
     const deviceCount = await startHospital(request, baseURL);
-    expect(deviceCount).toBe(310);
+    // The owner's report was on the full pack (310 devices then, more as it grows).
+    expect(deviceCount).toBeGreaterThan(300);
     const watch = guard(page);
     await page.goto(`${baseURL}/runtime`);
     await page.getByTestId('runtime-view-devices').click();

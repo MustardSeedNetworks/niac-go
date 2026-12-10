@@ -7,6 +7,9 @@ import { WalkAnalyzerPage } from './WalkAnalyzerPage';
 import { WalkValidatorPage } from './WalkValidatorPage';
 
 const fetchLibraryWalks = vi.fn<() => Promise<LibraryFileEntry[]>>();
+vi.mock('../hooks/useSimulationStatus', () => ({
+  useSimulationStatus: () => ({ data: { running: true } }),
+}));
 vi.mock('../api/library-client', () => ({ fetchLibraryWalks: () => fetchLibraryWalks() }));
 
 const entries: LibraryFileEntry[] = ['first.walk', 'second.walk'].map((name) => ({
