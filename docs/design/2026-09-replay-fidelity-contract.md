@@ -224,6 +224,20 @@ routing table. Substitution 9 keeps the capture's rows byte-identical unless the
 scenario authors its own; it narrows substitution 3 toward the contract's
 default and adds no new rewrite.
 
+**Added with D-NIAC-87 (#3457): interfaces for a walk that carries none.** Until
+then any configured walk suppressed the synthesized ifTable, on the assumption
+that the walk supplies one. The shipped pack walks have their interfaces table
+cut, because the pack authors its own ports, and a device replaying one served
+no ifTable at all. When none of a device's walks carries an `interfaces`
+(`1.3.6.1.2.1.2`) or `ifXTable` row, and the scenario authors interfaces, the
+loader now synthesizes the ifTable from them exactly as it does for a device with
+no walk; those rows are `agent_added`. The decision is taken across every
+configured walk, so a walk that carries an ifTable keeps it whichever order the
+walks load in, and a device that authors no interfaces gains no invented row. It
+adds no rewrite of a captured row. Asserted by
+`TestWalkWithoutInterfacesServesTheAuthoredOnes`
+(`internal/protocols/snmp/walk_interfaces_test.go`).
+
 ## What the harness measures (row F1a)
 
 `TestWalkReplayFidelity` (`internal/protocols/snmp/fidelity_test.go`) loads each
@@ -414,6 +428,12 @@ the surface's own home for the document:
 | Config file | `config.LoadYAML` | the config's resolved `include_path`, else the file's own directory |
 | Device editor (`rawYaml`) | `parseDeviceFromYAML` (`internal/api`) | the loaded config's `include_path`, else the directory of the config the daemon saves to |
 | Wizard (`configData`) | `config.LoadYAMLBytesManaged` | `inlineConfigDir()` (`internal/daemon`) |
+
+A walk NIAC ships for the scenario packs (`pack-*.walk`) is the one exception
+to the base: named bare and absent from the base, it resolves to the content
+library's `walks/` copy, and that exact library path is accepted from any
+surface, since it is what the daemon serializes back. An uninstalled copy is
+served from the binary. See [pack walks](../WALK_FILES.md#pack-walks).
 
 A shipped template lives in the library's `networks/` directory while the walks
 live beside it in `walks/`, so a template that wants a captured walk declares

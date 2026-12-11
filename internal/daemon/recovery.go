@@ -17,7 +17,7 @@ import (
 
 	"github.com/MustardSeedNetworks/niac-go/internal/api"
 	"github.com/MustardSeedNetworks/niac-go/internal/fabric"
-	"github.com/MustardSeedNetworks/niac-go/internal/library"
+	"github.com/MustardSeedNetworks/niac-go/internal/libraryroot"
 	"github.com/MustardSeedNetworks/niac-go/internal/logging"
 )
 
@@ -53,7 +53,7 @@ type activeSimulationEntry struct {
 // that builds a runtime -- the daemon, the Windows service and a `--once` run
 // -- derives it the same way and cannot disagree about who is alone.
 func DefaultDataDir() string {
-	return filepath.Dir(library.DefaultRoot())
+	return filepath.Dir(libraryroot.Default())
 }
 
 // DefaultRecoveryPath returns the platform-aware daemon recovery record path.

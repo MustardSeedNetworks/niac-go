@@ -16,6 +16,8 @@ extend-exclude = [
     "internal/i18n/locales/fr/",
     # SNMP MIB data - standard OID names
     "internal/mibdb/",
+    # Captured SNMP walk values (base64 port numbers, vendor strings)
+    "internal/packwalks/walks/",
 ]
 
 [default.extend-words]

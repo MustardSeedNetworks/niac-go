@@ -96,6 +96,51 @@ devices:
 The loader rejects unresolved paths and paths outside managed configuration
 roots.
 
+## Pack walks
+
+The scenario packs replay real recordings as the base of their firewalls,
+hypervisor hosts and rack PDUs. NIAC ships these walks in the binary as
+`pack-*.walk` and installs any one missing into the content library's `walks/`
+directory every time the library opens, so a library from an earlier release
+gains them. It never overwrites a copy that is already there.
+
+A `walk_file` that names a pack walk bare, such as
+`pack-firewall-paloalto-pa5000.walk`, resolves to the configuration's own
+directory first and to the content library's copy when that directory has
+none. Any other name resolves only against the configuration's directory.
+
+A pack walk carries the recorded device's operating data: vendor tables,
+storage, processes, sensors and power readings. The scenario authors
+everything that identifies a device, so each walk is prepared with these cut:
+
+- the system group, ifTable, ifXTable and the IP, TCP and UDP tables;
+- ENTITY-MIB, ENTITY-SENSOR-MIB and POWER-ETHERNET-MIB;
+- LLDP and CDP neighbours, BRIDGE-MIB forwarding, the IEEE 802.1 bridge,
+  Q-bridge and LLDP-V2 MIBs, and IEEE8023-LAG-MIB aggregators, all keyed by
+  the recorded device's ports;
+- the SNMP framework subtree (`1.3.6.1.6.3`): engine IDs, USM users, VACM and
+  community tables;
+- boot and process command lines (`hrSystemInitialLoadParameters`,
+  `hrSWRunParameters`); and
+- each recording's own vendor objects that name its model, version, serial
+  number, contacts or management settings.
+
+The device's walk then answers with the pack's name, description, location,
+interfaces and chassis. A walk that carries no interfaces table leaves the
+device's ifTable to its authored interfaces, as if it had no walk.
+
+`cmd/niac-packwalk` prepares the walks from the shared demo catalog:
+
+```bash
+go run ./cmd/niac-packwalk -catalog ../niac-demo-catalog
+```
+
+It applies the cuts, renames the names a recorded site gave its own outlets
+and hosts, runs the sanitizer, and refuses a result that still holds a cut
+object, a credential, key material or a public address. The same check runs
+over every shipped walk in `go test ./internal/packwalks`. Each walk's header
+names its recording and carries the recording's licence notice.
+
 ## Acceptance
 
 Before merging a fixture:

@@ -12,6 +12,7 @@ import (
 	"github.com/MustardSeedNetworks/niac-go/internal/capture"
 	"github.com/MustardSeedNetworks/niac-go/internal/content"
 	"github.com/MustardSeedNetworks/niac-go/internal/library"
+	"github.com/MustardSeedNetworks/niac-go/internal/libraryroot"
 	"github.com/MustardSeedNetworks/niac-go/internal/templates"
 	"github.com/MustardSeedNetworks/niac-go/internal/walkmeta"
 )
@@ -244,7 +245,7 @@ func runListFiles(options *listOptions, kind library.Kind, prefix string) error 
 func openListLibrary(root string) (*library.Library, error) {
 	libRoot := root
 	if libRoot == "" {
-		libRoot = library.DefaultRoot()
+		libRoot = libraryroot.Default()
 	}
 	return library.Open(libRoot)
 }

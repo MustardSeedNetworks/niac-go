@@ -554,7 +554,7 @@ serve any combination.
 
 | Block | Serves | Note |
 | --- | --- | --- |
-| `snmp_agent` | SNMP v1/v2c | `walk_file` supplies every OID not overridden here |
+| `snmp_agent` | SNMP v1/v2c | `walk_file` supplies every OID not overridden here; a bare `pack-*.walk` name resolves to the content library's copy ([pack walks](WALK_FILES.md#pack-walks)) |
 | `snmpv3` | SNMP v3 USM | Independent of `snmp_agent` |
 | `dhcp` | DHCP | Pool must sit inside a declared routed network; `scopes` serve relayed networks |
 | `dns` | DNS A and PTR records | Records key the address as `ip` |

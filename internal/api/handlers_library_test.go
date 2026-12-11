@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/library"
+	"github.com/MustardSeedNetworks/niac-go/internal/packwalks"
 )
 
 // newLibraryTestServer spins up a real library rooted in a fresh
@@ -39,8 +40,13 @@ func newLibraryTestServer(t *testing.T) (*Server, string) {
 	if err != nil {
 		t.Fatalf("open library: %v", err)
 	}
-	if removeErr := os.Remove(placeholder); removeErr != nil {
-		t.Fatalf("remove walks placeholder: %v", removeErr)
+	// Leave walks/ empty, as the tests built on this helper expect: the
+	// placeholder kept the starter walks out, and the pack walks Open always
+	// installs come out here.
+	for _, name := range append(packwalks.Names(), ".keep") {
+		if removeErr := os.Remove(filepath.Join(walksDir, name)); removeErr != nil {
+			t.Fatalf("empty walks dir: %v", removeErr)
+		}
 	}
 	return &Server{
 		logger:  slog.Default(),

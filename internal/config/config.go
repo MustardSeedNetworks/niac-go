@@ -2,12 +2,16 @@
 package config
 
 import (
+	"errors"
 	"fmt"
 	"net"
 	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
+
+	"github.com/MustardSeedNetworks/niac-go/internal/libraryroot"
+	"github.com/MustardSeedNetworks/niac-go/internal/packwalks"
 )
 
 // Load reads and parses a configuration file
@@ -111,14 +115,27 @@ func GenerateMAC() net.HardwareAddr {
 	return mac
 }
 
-// validateWalkFilePath validates and resolves SNMP walk file paths
-
-// Prevents path traversal attacks and ensures file exists.
+// validateWalkFilePath validates and resolves an SNMP walk file path against
+// basePath, refusing traversal, a path outside the base, a symlink and a file
+// that is not there.
+//
+// A walk NIAC ships for the scenario packs, named bare, is the one exception
+// to "not there": when the base does not hold it, it resolves to the content
+// library's copy, which library.Open installs. A generated pack is loaded from
+// wherever it was saved or staged, and from no directory at all while it is
+// being generated, so the library is the one place all of them can reach.
 func validateWalkFilePath(basePath, walkFile, deviceName string) (string, error) {
 	cleanPath := filepath.Clean(walkFile)
 
 	if strings.Contains(cleanPath, "..") {
 		return "", fmt.Errorf("device %s: %w: %s", deviceName, ErrPathTraversalDetected, walkFile)
+	}
+
+	// The library copy itself, which is what a document the daemon serialized
+	// carries back: the device editor posts it to a base it lies outside.
+	if name := filepath.Base(cleanPath); packwalks.Has(name) &&
+		cleanPath == filepath.Join(libraryroot.Walks(libraryroot.Default()), name) {
+		return shippedWalkPath(name, deviceName)
 	}
 
 	fullPath := resolveWalkFilePath(basePath, cleanPath)
@@ -127,7 +144,24 @@ func validateWalkFilePath(basePath, walkFile, deviceName string) (string, error)
 		return "", err
 	}
 
-	return verifyWalkFileAccess(fullPath, deviceName)
+	resolved, err := verifyWalkFileAccess(fullPath, deviceName)
+	if errors.Is(err, ErrWalkFileNotFound) && packwalks.Has(walkFile) {
+		return shippedWalkPath(walkFile, deviceName)
+	}
+	return resolved, err
+}
+
+// shippedWalkPath is a shipped pack walk's place in the content library. The
+// copy there is checked like any walk; one not installed yet resolves anyway,
+// because its content is the binary's: the SNMP agent serves it from there
+// until the library restores the file on its next open.
+func shippedWalkPath(name, deviceName string) (string, error) {
+	path := filepath.Join(libraryroot.Walks(libraryroot.Default()), name)
+	resolved, err := verifyWalkFileAccess(path, deviceName)
+	if errors.Is(err, ErrWalkFileNotFound) {
+		return path, nil
+	}
+	return resolved, err
 }
 
 // resolveWalkFilePath resolves the full path of a walk file from its base and clean path.

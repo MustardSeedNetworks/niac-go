@@ -14,6 +14,7 @@ import (
 
 	"gopkg.in/yaml.v3"
 
+	"github.com/MustardSeedNetworks/niac-go/internal/packwalks"
 	"github.com/MustardSeedNetworks/niac-go/internal/walkmeta"
 )
 
@@ -437,10 +438,11 @@ func (l *Library) fileHead(kind Kind, relPath string) []byte {
 }
 
 // detectFileSource mirrors detectSource for the walks/pcaps kinds. Only
-// KindWalks has a starter pack today; both kinds can arrive in a bundle.
+// KindWalks has shipped files today, the starter walks and the walks the
+// scenario packs replay; both kinds can arrive in a bundle.
 func (l *Library) detectFileSource(kind Kind, relPath string) Source {
 	if kind == KindWalks {
-		if _, err := starterWalks.Open(path.Join("starter", "walks", relPath)); err == nil {
+		if _, err := starterWalks.Open(path.Join("starter", "walks", relPath)); err == nil || packwalks.Has(relPath) {
 			return SourceStarter
 		}
 	}

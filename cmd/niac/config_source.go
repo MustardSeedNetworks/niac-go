@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/library"
+	"github.com/MustardSeedNetworks/niac-go/internal/libraryroot"
 	"github.com/MustardSeedNetworks/niac-go/internal/templates"
 )
 
@@ -46,7 +47,7 @@ func resolveConfigSource(ref string) (configSource, error) {
 		return configSource{data: []byte(tmpl.Content), label: "builtin:" + tmpl.Name}, nil
 	}
 
-	lib, err := library.Open(library.DefaultRoot())
+	lib, err := library.Open(libraryroot.Default())
 	if err != nil {
 		return configSource{}, fmt.Errorf("config file not found and content library unavailable: %w", err)
 	}

@@ -31,11 +31,54 @@ const (
 	broadcastPacketRatio   = 100
 )
 
+// initializeIFMIB synthesizes the interfaces a device without a walk has. A
+// walk-backed device waits for its walk: LoadWalkFile synthesizes them only if
+// the walk carries none of its own.
 func (a *Agent) initializeIFMIB() {
-	device := a.device
-	if device == nil || a.hasWalkContent() {
+	if a.device == nil || a.hasWalkContent() {
 		return
 	}
+	a.synthesizeIFMIB()
+}
+
+// walksLeaveInterfacesToScenario reports whether loading filename, whose
+// entries are given, leaves the device's interfaces to synthesis from the
+// scenario, as for a device with no walk. That holds only when none of the
+// device's walks carries an interfaces table, decided across all of them so a
+// walk that has one keeps it whichever order they load in, and only when the
+// scenario authors interfaces, so a device that authors none gains no
+// invented row.
+func (a *Agent) walksLeaveInterfacesToScenario(filename string, entries []WalkEntry) bool {
+	if walkOwnsInterfaces(entries) || a.mib.Get(ifNumber) != nil || len(synthesizedInterfaceNames(a.device)) == 0 {
+		return false
+	}
+	for _, other := range append([]string{a.device.SNMPConfig.WalkFile}, a.device.SNMPConfig.WalkFiles...) {
+		if other == "" || other == filename {
+			continue
+		}
+		if otherEntries, err := readWalk(other); err == nil && walkOwnsInterfaces(otherEntries) {
+			return false
+		}
+	}
+	return true
+}
+
+// walkOwnsInterfaces reports whether a walk carries an interfaces table. One
+// that does owns the device's IF-MIB rows; one with it cut, as the shipped pack
+// walks are, leaves them to the scenario's authored interfaces.
+func walkOwnsInterfaces(entries []WalkEntry) bool {
+	for _, entry := range entries {
+		oid := strings.TrimPrefix(entry.OID, ".")
+		if underRoot(oid, ifMIBBase) || underRoot(oid, ifXTable) {
+			return true
+		}
+	}
+
+	return false
+}
+
+func (a *Agent) synthesizeIFMIB() {
+	device := a.device
 	names := synthesizedInterfaceNames(device)
 	bundles := portChannelBundles(device, names)
 	names = withPortBundles(names, bundles)
