@@ -6,7 +6,10 @@
 // and nothing that must not ship: the system group, interfaces, addresses,
 // neighbours, inventory, SNMP security tables and process arguments are cut,
 // then what remains goes through the same sanitizer `niac sanitize` uses and
-// must pass its check. Run it again whenever a source or the cut list changes:
+// must pass its check. Each source names its recording by the SHA-256 of the
+// file as the catalog stores it, so a walk is reproducible from exactly the
+// bytes it was prepared from. Run it again whenever a source or the cut list
+// changes:
 //
 //	go run ./cmd/niac-packwalk -catalog ../niac-demo-catalog
 package main
@@ -62,14 +65,26 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return exitUsage
 	}
 
+	walks, err := os.OpenRoot(filepath.Join(*catalog, "walks"))
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "open catalog: %v\n", err)
+		return exitFailed
+	}
+	defer func() { _ = walks.Close() }()
+	located, err := locate(walks, sources())
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "%v\n", err)
+		return exitFailed
+	}
+
 	failed := false
 	for _, source := range sources() {
-		if err := prepareOne(*catalog, *out, source); err != nil {
-			_, _ = fmt.Fprintf(stderr, "%s: %v\n", source.name, err)
+		if prepareErr := prepareOne(walks, located[source.recording], *out, source); prepareErr != nil {
+			_, _ = fmt.Fprintf(stderr, "%s: %v\n", source.name, prepareErr)
 			failed = true
 			continue
 		}
-		_, _ = fmt.Fprintf(stdout, "wrote %s from %s\n", filepath.Join(*out, source.name), source.path)
+		_, _ = fmt.Fprintf(stdout, "wrote %s\n", filepath.Join(*out, source.name))
 	}
 	if failed {
 		return exitFailed
@@ -77,8 +92,8 @@ func run(args []string, stdout, stderr io.Writer) int {
 	return exitOK
 }
 
-func prepareOne(catalog, out string, source packSource) error {
-	recording, err := readRecording(filepath.Join(catalog, "walks", filepath.FromSlash(source.path)))
+func prepareOne(walks *os.Root, name, out string, source packSource) error {
+	recording, err := readRecording(walks, name)
 	if err != nil {
 		return err
 	}
@@ -89,15 +104,15 @@ func prepareOne(catalog, out string, source packSource) error {
 	return os.WriteFile(filepath.Join(out, source.name), walk, walkMode)
 }
 
-func readRecording(path string) ([]byte, error) {
-	file, err := os.Open(path) // #nosec G304 -- an operator-named catalog checkout is the input.
+func readRecording(walks *os.Root, name string) ([]byte, error) {
+	file, err := walks.Open(name)
 	if err != nil {
 		return nil, fmt.Errorf("open recording: %w", err)
 	}
 	defer func() { _ = file.Close() }()
 
 	var reader io.Reader = file
-	if strings.HasSuffix(path, ".bz2") {
+	if strings.HasSuffix(name, ".bz2") {
 		reader = bzip2.NewReader(file)
 	}
 	data, err := io.ReadAll(io.LimitReader(reader, maxRecordingBytes+1))

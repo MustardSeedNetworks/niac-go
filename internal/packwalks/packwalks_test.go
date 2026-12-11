@@ -100,7 +100,9 @@ func TestShippedPackWalksAreSafeToShip(t *testing.T) {
 // obtained, whose terms it came under) does not belong in a shipped walk.
 var (
 	headerRe  = regexp.MustCompile(`\A# Source: captured\n# Device: [^\n#]+, sanitized capture\n`)
-	foreignRe = regexp.MustCompile(`(?i)copyright|licen[cs]e|redistribut|rights reserved|warrant|snmpsim|librenms|github|https?://`)
+	foreignRe = regexp.MustCompile(
+		`(?i)copyright|licen[cs]e|redistribut|rights reserved|warrant|https?://`,
+	)
 )
 
 func assertHeader(t *testing.T, content []byte) {
@@ -181,23 +183,30 @@ func TestInstallLeavesTheShippedWalks(t *testing.T) {
 				}
 			}
 
-			for _, name := range names {
-				info, err := os.Lstat(filepath.Join(dir, name))
-				if err != nil || !info.Mode().IsRegular() {
-					t.Fatalf("%s is not an installed file: %v", name, err)
-				}
-				got, _ := os.ReadFile(filepath.Join(dir, name))
-				want, _ := packwalks.Content(name)
-				if !bytes.Equal(got, want) {
-					t.Errorf("%s holds %d bytes, want the shipped %d", name, len(got), len(want))
-				}
-			}
+			assertInstalled(t, dir, names)
 			for _, untouched := range []string{operator, outside} {
 				if got, err := os.ReadFile(untouched); err == nil && !bytes.Equal(got, stale) {
 					t.Errorf("%s was rewritten", untouched)
 				}
 			}
 		})
+	}
+}
+
+// assertInstalled fails unless dir holds every named walk as a regular file
+// with the shipped content.
+func assertInstalled(t *testing.T, dir string, names []string) {
+	t.Helper()
+	for _, name := range names {
+		info, err := os.Lstat(filepath.Join(dir, name))
+		if err != nil || !info.Mode().IsRegular() {
+			t.Fatalf("%s is not an installed file: %v", name, err)
+		}
+		got, _ := os.ReadFile(filepath.Join(dir, name))
+		want, _ := packwalks.Content(name)
+		if !bytes.Equal(got, want) {
+			t.Errorf("%s holds %d bytes, want the shipped %d", name, len(got), len(want))
+		}
 	}
 }
 

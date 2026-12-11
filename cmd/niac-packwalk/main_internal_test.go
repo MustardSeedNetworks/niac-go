@@ -22,8 +22,11 @@ func TestPrepare(t *testing.T) {
 				".1.3.6.1.6.3.15.1.2.2.1.3.1 = STRING: \"admin\"\n" +
 				".1.0.8802.1.1.2.1.4.1.1.9.1 = STRING: \"core-sw\"\n" +
 				vendor,
-			source:     packSource{device: "Test unit 1, firmware 2"},
-			contains:   []string{"# Source: captured\n# Device: Test unit 1, firmware 2, sanitized capture\n", "= INTEGER: 42"},
+			source: packSource{device: "Test unit 1, firmware 2"},
+			contains: []string{
+				"# Source: captured\n# Device: Test unit 1, firmware 2, sanitized capture\n",
+				"= INTEGER: 42",
+			},
 			notContain: []string{"dc01-pdu", "admin", "core-sw"},
 		},
 		{
@@ -45,9 +48,12 @@ func TestPrepare(t *testing.T) {
 			notContain: []string{"9.9.276"},
 		},
 		{
-			name:       "renames the site's own names in values",
-			recording:  vendor + ".1.3.6.1.4.1.318.1.1.26.9.4.3.1.3.1 = STRING: \"SRV-OPSHOST11\"\n",
-			source:     packSource{device: "Test unit 1, firmware 2", renames: map[string]string{"SRV-OPSHOST11": "server-11"}},
+			name:      "renames the site's own names in values",
+			recording: vendor + ".1.3.6.1.4.1.318.1.1.26.9.4.3.1.3.1 = STRING: \"SRV-OPSHOST11\"\n",
+			source: packSource{
+				device:  "Test unit 1, firmware 2",
+				renames: map[string]string{"SRV-OPSHOST11": "server-11"},
+			},
 			contains:   []string{"\"server-11\""},
 			notContain: []string{"OPSHOST"},
 		},
