@@ -5,6 +5,18 @@ All notable changes to NIAC will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.148.0](https://github.com/MustardSeedNetworks/niac-go/compare/v0.147.1...v0.148.0) (2026-12-11)
+
+
+### Features
+
+* **scenario:** replay real SNMP walks under the packs' firewalls, hypervisors and PDUs ([#3458](https://github.com/MustardSeedNetworks/niac-go/issues/3458)) ([3039a5d](https://github.com/MustardSeedNetworks/niac-go/commit/3039a5d159e72c9d7b0a36bd1e89f12370920ee6)), closes [#3457](https://github.com/MustardSeedNetworks/niac-go/issues/3457)
+
+
+### Bug Fixes
+
+* **ui:** abort in-flight requests as the page navigates away so WebKit does not log them ([#3456](https://github.com/MustardSeedNetworks/niac-go/issues/3456)) ([04decad](https://github.com/MustardSeedNetworks/niac-go/commit/04decadcc38d91deb6f5fefdd144d552dc5edc6d))
+
 ## [0.147.1](https://github.com/MustardSeedNetworks/niac-go/compare/v0.147.0...v0.147.1) (2026-12-11)
 
 
