@@ -129,7 +129,9 @@ everything that identifies a device, so each walk is prepared with these cut:
 
 The device's walk then answers with the pack's name, description, location,
 interfaces and chassis. A walk that carries no interfaces table leaves the
-device's ifTable to its authored interfaces, as if it had no walk.
+device's ifTable to its authored interfaces, as if it had no walk. A printer
+walk that carries some Printer-MIB tables but no general table still answers
+the general row and `hrPrinterStatus` for its printer.
 
 `cmd/niac-packwalk` prepares the walks from the shared demo catalog:
 

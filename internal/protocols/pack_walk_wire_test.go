@@ -91,34 +91,20 @@ func withoutWalks(cfg *config.Config) *config.Config {
 	return &bare
 }
 
-// tableDepth is how far down an OID identifies a table or scalar group
-// rather than a row: deep enough to tell ifTable from ifXTable, shallow
-// enough that the walk's own row indexes do not count as a difference.
-const tableDepth = 10
-
-// assertKeepsWhatItAnswersWithoutTheWalk fails when a table or group the
-// generated device answers is missing once its walk is loaded.
+// assertKeepsWhatItAnswersWithoutTheWalk fails when an object the generated
+// device answers is missing once its walk is loaded.
 func assertKeepsWhatItAnswersWithoutTheWalk(t *testing.T, served, bare map[string]gosnmp.SnmpPDU) {
 	t.Helper()
-	have := map[string]bool{}
-	for oid := range served {
-		have[tablePrefix(oid)] = true
-	}
 	var lost []string
 	for oid := range bare {
-		if prefix := tablePrefix(oid); !have[prefix] && !slices.Contains(lost, prefix) {
-			lost = append(lost, prefix)
+		if _, ok := served[oid]; !ok {
+			lost = append(lost, oid)
 		}
 	}
 	slices.Sort(lost)
 	if len(lost) > 0 {
-		t.Errorf("the walk loses %d table(s) the generated device answers: %v", len(lost), lost)
+		t.Errorf("the walk loses %d object(s) the generated device answers, first %v", len(lost), lost[:min(5, len(lost))])
 	}
-}
-
-func tablePrefix(oid string) string {
-	parts := strings.Split(strings.TrimPrefix(oid, "."), ".")
-	return strings.Join(parts[:min(tableDepth, len(parts))], ".")
 }
 
 // bulkWalk follows GETBULK from the root to the end of the MIB view, each

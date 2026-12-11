@@ -62,9 +62,10 @@ func (a *Agent) initializePrinterMIB() {
 // One that did keeps it untouched: a real printer is the authority on its own
 // tables, as a PSE is on POWER-ETHERNET-MIB.
 //
-// A capture of the Printer-MIB's other tables without its general table, as a
-// poller that records only what it graphs leaves, still gets the general row a
-// discovery tool reads, keyed by the capture's own printer device.
+// A capture that recorded only some of those tables, as a poller that walks
+// only what it graphs leaves, still answers the objects a discovery tool and a
+// monitor read: the general row when the capture has none, and
+// hrPrinterStatus, each keyed by the capture's own printer device.
 func (a *Agent) refreshWalkedPrinterMIB(walkOwnsPrinter bool) {
 	if !a.isPrinter() {
 		return
@@ -73,28 +74,34 @@ func (a *Agent) refreshWalkedPrinterMIB(walkOwnsPrinter bool) {
 		a.registerPrinterMIB()
 		return
 	}
-	if next, _ := a.mib.GetNext(prtGeneralEntry); strings.HasPrefix(next, prtGeneralEntry+".") {
+	index, ok := a.walkedPrinterIndex()
+	if !ok {
 		return
 	}
-	if index, ok := a.walkedPrinterIndex(); ok {
-		a.registerPrinterGeneralRow("." + strconv.Itoa(index))
+	suffix := "." + strconv.Itoa(index)
+	if next, _ := a.mib.GetNext(prtGeneralEntry); !strings.HasPrefix(next, prtGeneralEntry+".") {
+		a.registerPrinterGeneralRow(suffix)
+	}
+	if a.mib.Get(hrPrinterStatus+suffix) == nil {
+		a.mib.Set(hrPrinterStatus+suffix, &OIDValue{Type: gosnmp.Integer, Value: hrPrinterStatusIdle})
 	}
 }
 
-// walkedPrinterIndex finds the hrDeviceIndex a capture gave its printer.
+// walkedPrinterIndex finds the lowest hrDeviceIndex a capture gave a printer.
 func (a *Agent) walkedPrinterIndex() (int, bool) {
 	prefix := hrDeviceType + "."
+	lowest := 0
 	for _, oid := range a.mib.AllOIDs() {
 		if !strings.HasPrefix(oid, prefix) ||
 			strings.TrimPrefix(oidValueString(a.mib.Get(oid)), ".") != hrDeviceTypePrinter {
 			continue
 		}
-		if index, err := strconv.Atoi(strings.TrimPrefix(oid, prefix)); err == nil {
-			return index, true
+		if index, err := strconv.Atoi(strings.TrimPrefix(oid, prefix)); err == nil && (lowest == 0 || index < lowest) {
+			lowest = index
 		}
 	}
 
-	return 0, false
+	return lowest, lowest > 0
 }
 
 func (a *Agent) isPrinter() bool {

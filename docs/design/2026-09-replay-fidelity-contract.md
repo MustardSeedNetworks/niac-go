@@ -238,6 +238,20 @@ adds no rewrite of a captured row. Asserted by
 `TestWalkWithoutInterfacesServesTheAuthoredOnes`
 (`internal/protocols/snmp/walk_interfaces_test.go`).
 
+**Added with #3460: a printer capture's missing general row and status.** A
+capture that records some Printer-MIB tables but not `prtGeneralTable`
+(`1.3.6.1.2.1.43.5.1.1`) still served nothing there, because any Printer-MIB
+row made the walk the owner of the whole MIB. That is what a poller that
+records only the tables it graphs leaves behind. Now, at the `hrDeviceIndex` the
+capture gives its printer (the lowest, if it gives several), the agent adds the
+general row (`prtGeneralConfigChanges`, `prtGeneralReset`,
+`prtGeneralPrinterName`) when the capture has no `prtGeneralTable` row. It adds
+`hrPrinterStatus` when that column is absent at the same index. Those objects are
+`agent_added`. A capture that carries any `prtGeneralTable` row keeps the table
+column by column. No captured row is rewritten. Asserted by
+`TestPrinterGeneralRowOverACaptureWithoutIt`
+(`internal/protocols/snmp/mib_printer_test.go`).
+
 ## What the harness measures (row F1a)
 
 `TestWalkReplayFidelity` (`internal/protocols/snmp/fidelity_test.go`) loads each

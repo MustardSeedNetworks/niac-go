@@ -121,10 +121,10 @@ func TestPrinterMIBNotSynthesizedOverACaptureThatHasIt(t *testing.T) {
 }
 
 // TestPrinterGeneralRowOverACaptureWithoutIt covers a capture of the marker and
-// supply tables with no general table, which is what a poller that records
-// only what it graphs leaves. The printer still answers the general row a
-// discovery tool reads, keyed by the capture's own printer device, and the
-// capture's tables stay its own.
+// supply tables with no general table or printer status, which is what a
+// poller that records only what it graphs leaves. The printer still answers
+// the general row a discovery tool reads and the status a monitor polls, keyed
+// by the capture's own printer device, and the capture's tables stay its own.
 func TestPrinterGeneralRowOverACaptureWithoutIt(t *testing.T) {
 	walk := writeTestWalk(t, ""+
 		".1.3.6.1.2.1.25.3.2.1.2.1 = OID: .1.3.6.1.2.1.25.3.1.3\r\n"+
@@ -137,6 +137,7 @@ func TestPrinterGeneralRowOverACaptureWithoutIt(t *testing.T) {
 		t.Errorf("prtGeneralPrinterName.2 = %q, want the sysName %q", got, sysName)
 	}
 	wantInt(t, mustGet(t, agent, prtGeneralReset+".2"), prtGeneralResetNotResetting, "prtGeneralReset")
+	wantInt(t, mustGet(t, agent, hrPrinterStatus+".2"), hrPrinterStatusIdle, "hrPrinterStatus")
 	if value := agent.mib.Get(hrDeviceType + ".3"); value != nil {
 		t.Errorf("added a printer device beside the capture's own: hrDeviceType.3 = %s", oidValueString(value))
 	}
