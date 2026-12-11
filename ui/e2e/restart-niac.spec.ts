@@ -70,3 +70,45 @@ test('an administrator restarts NIAC in place and is sent to sign in', async ({
     true,
   );
 });
+
+test('a restart whose answer is lost on the way back still ends at sign-in', async ({
+  page,
+  context,
+  request,
+}) => {
+  test.skip(process.platform === 'win32', 'Windows restarts inside the service, not by exec');
+  await withIsolatedDaemon(
+    request,
+    async (baseURL) => {
+      await signInAsAdministrator(context, baseURL);
+      const before = await startedAt(request, baseURL);
+
+      // NIAC accepts the restart, then the connection closes before the 202
+      // reaches the browser: the same thing a fast re-exec does.
+      await page.route('**/api/v1/service/restart', async (route) => {
+        const response = await route.fetch();
+        expect(response.status()).toBe(202);
+        await route.abort('connectionreset');
+      });
+
+      await page.goto(`${baseURL}/runtime`);
+      await page.getByTestId('sidebar-desktop').getByTestId('rail-settings').click();
+      const drawer = page.getByTestId('settings-drawer');
+      await drawer.getByRole('tab', { name: 'Daemon' }).click();
+      await drawer.getByTestId('restart-niac-open').click();
+      await page.getByTestId('step-up-password').fill(TEST_CREDENTIALS.password);
+      await page.getByTestId('restart-niac-confirm').click();
+
+      await expect(page.getByTestId('login-title')).toBeVisible({ timeout: 60_000 });
+      await expect(page.getByTestId('login-notice')).toContainText(
+        'NIAC restarted. Sign in again to continue.',
+      );
+      expect(await startedAt(request, baseURL)).not.toBe(before);
+    },
+    'e2e-dry-run0=direct',
+    undefined,
+    true,
+    false,
+    true,
+  );
+});

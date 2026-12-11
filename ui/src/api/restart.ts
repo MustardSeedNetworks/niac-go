@@ -1,6 +1,7 @@
 import { warnOnce } from '../utils/diagnostics';
-import { buildUrl } from './requestCore';
-import { requestWithStepUp } from './stepUp';
+import { NetworkError, TimeoutError } from './errors';
+import { buildUrl, requestJson } from './requestCore';
+import { NO_RETRY, stepUpHeaders } from './stepUp';
 
 /**
  * Restarting NIAC (Settings > Daemon). The daemon re-executes itself (inside
@@ -30,19 +31,36 @@ export const RESTART_ABANDONED_EVENT = 'niac:restart-abandoned';
 /** Ask NIAC to restart, confirmed with the administrator's password. */
 export async function restartNiac(password: string): Promise<void> {
   window.dispatchEvent(new Event(RESTART_PENDING_EVENT));
-  let accepted: RestartAccepted;
+  const restarting = (since: string) =>
+    window.dispatchEvent(new CustomEvent<string>(RESTARTING_EVENT, { detail: since }));
   try {
-    accepted = await requestWithStepUp<RestartAccepted>(
-      password,
-      '/api/v1/service/restart',
-      {},
-      { method: 'POST' },
-    );
+    // Read before asking: if NIAC goes away before its 202 reaches this
+    // browser, the restart is recognised by a different startedAt.
+    const since = await daemonStartedAt(new AbortController().signal);
+    if (since === null) throw new NetworkError();
+    const headers = await stepUpHeaders(password);
+    try {
+      const accepted = await requestJson<RestartAccepted>(
+        '/api/v1/service/restart',
+        {},
+        { method: 'POST', headers },
+        NO_RETRY,
+      );
+      restarting(accepted.startedAt);
+      return;
+    } catch (err) {
+      // The connection closing under an accepted, authorised request is what
+      // a restart looks like from here; the wait tells the two apart.
+      if (err instanceof NetworkError || err instanceof TimeoutError) {
+        restarting(since);
+        return;
+      }
+      throw err;
+    }
   } catch (err) {
     window.dispatchEvent(new Event(RESTART_ABANDONED_EVENT));
     throw err;
   }
-  window.dispatchEvent(new CustomEvent<string>(RESTARTING_EVENT, { detail: accepted.startedAt }));
 }
 
 /**
