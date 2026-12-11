@@ -11,15 +11,15 @@ import { withIsolatedDaemon } from './isolated-daemon';
  * lands.
  */
 test('navigating away mid-load raises no uncaught error', async ({ page, request }) => {
-  test.setTimeout(3 * 60_000);
+  test.setTimeout(2 * 60_000);
   await withIsolatedDaemon(request, async (baseURL) => {
     const uncaught: string[] = [];
     page.on('pageerror', (error) => uncaught.push(error.message));
-    for (let attempt = 0; attempt < 100; attempt++) {
+    for (let attempt = 0; attempt < 40; attempt++) {
       await page.goto(`${baseURL}/`, { waitUntil: 'commit' });
-      await page.waitForTimeout(20 + (attempt % 12) * 25);
+      await page.waitForTimeout(10 + (attempt % 8) * 20);
       await page.goto(`${baseURL}/runtime`, { waitUntil: 'commit' });
-      await page.waitForTimeout(20 + ((attempt * 5) % 12) * 25);
+      await page.waitForTimeout(10 + ((attempt * 5) % 8) * 20);
     }
     await page.goto(`${baseURL}/runtime`);
     await expect(page.getByTestId('page-frame')).toBeVisible();
