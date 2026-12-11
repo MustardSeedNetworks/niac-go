@@ -227,6 +227,28 @@ describe('AuthGate', () => {
     expect(screen.queryByText('auth.sessionExpired')).toBeNull();
   });
 
+  it('keeps the restart notice when a request from before the restart is refused late', async () => {
+    mocks.fetchSession.mockResolvedValueOnce({ scope: 'admin' });
+    mocks.getSetupStatus.mockResolvedValue({ needsSetup: false });
+    mocks.daemonStartedAt.mockResolvedValue('2026-12-09T12:00:09Z');
+    renderGate();
+    await screen.findByText('protected content');
+
+    act(() => {
+      window.dispatchEvent(new Event('niac:restart-pending'));
+      window.dispatchEvent(new CustomEvent('niac:restarting', { detail: '2026-12-09T12:00:00Z' }));
+    });
+    expect(await screen.findByTestId('login-notice')).toHaveTextContent('restart.done');
+
+    // A request the app sent to the old daemon is answered by the new one with
+    // a 401 after sign-in is already on screen.
+    await act(async () => {
+      window.dispatchEvent(new Event('niac:authentication-required'));
+    });
+
+    expect(screen.getByTestId('login-notice')).toHaveTextContent('restart.done');
+  });
+
   it('treats a session that ends after an abandoned restart as expired', async () => {
     mocks.fetchSession.mockResolvedValueOnce({ scope: 'admin' });
     mocks.getSetupStatus.mockResolvedValue({ needsSetup: false });

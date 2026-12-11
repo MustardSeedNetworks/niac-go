@@ -100,8 +100,10 @@ export function AuthGate({ children }: AuthGateProps): ReactElement {
     };
   }, []);
 
+  // restarting stays set until the next sign-in: a request sent to the old
+  // daemon can be refused by the new one after sign-in is on screen, and that
+  // refusal is the same ended session, not a second one to report.
   const restarted = useCallback(() => {
-    restarting.current = false;
     setNotice(t('restart.done'));
     void showSignIn();
   }, [showSignIn, t]);
@@ -129,6 +131,7 @@ export function AuthGate({ children }: AuthGateProps): ReactElement {
 
   // Sign-in and setup answer with the session cookies; the app takes over.
   const signedIn = () => {
+    restarting.current = false;
     setNotice('');
     setState({ step: 'authenticated' });
   };
