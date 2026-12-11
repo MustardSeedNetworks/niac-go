@@ -40,12 +40,10 @@ func (s *Stack) initSNMPAgent(device *config.Device) {
 	// adapter retains the singular path in WalkFile and WalkFiles, so iterating
 	// both fields independently would replay the same capture twice.
 	for _, walkFile := range configuredWalkFiles(device.SNMPConfig) {
-		err := baseAgent.LoadWalkFile(walkFile)
-		if err != nil && debugLevel >= 1 {
-			logging.Debugf(
-				"SNMP: failed to load walk file for %s: %v",
-				device.Name,
-				err,
+		if err := baseAgent.LoadWalkFile(walkFile); err != nil {
+			logging.Warningf(
+				"SNMP: %s serves no data from walk %s: %v. Check the file exists and parses: niac analyze-walk %s",
+				device.Name, walkFile, err, walkFile,
 			)
 		}
 	}

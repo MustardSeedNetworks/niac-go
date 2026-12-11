@@ -8,6 +8,7 @@ import (
 
 	"github.com/MustardSeedNetworks/niac-go/internal/config"
 	"github.com/MustardSeedNetworks/niac-go/internal/fabric"
+	"github.com/MustardSeedNetworks/niac-go/internal/library"
 	"github.com/MustardSeedNetworks/niac-go/internal/logging"
 	"github.com/MustardSeedNetworks/niac-go/internal/protocols"
 	"github.com/MustardSeedNetworks/niac-go/internal/scenario"
@@ -66,6 +67,13 @@ type shippedPack struct {
 // as the daemon runs one: an unbound stack serves routes the daemon never would.
 func loadShippedPack(t *testing.T, pack scenario.Pack) shippedPack {
 	t.Helper()
+	// A pack's walk-backed devices replay the walks the daemon installs in
+	// its content library when it opens it.
+	root := t.TempDir()
+	t.Setenv("NIAC_LIBRARY_ROOT", root)
+	if _, err := library.Open(root); err != nil {
+		t.Fatal(err)
+	}
 	result, err := scenario.Generate(pack.Request)
 	if err != nil {
 		t.Fatal(err)

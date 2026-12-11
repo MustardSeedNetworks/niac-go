@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/library"
+	"github.com/MustardSeedNetworks/niac-go/internal/libraryroot"
 	"github.com/MustardSeedNetworks/niac-go/internal/logging"
 	"github.com/MustardSeedNetworks/niac-go/internal/schemamigrate"
 )
@@ -43,7 +44,7 @@ func retiredNetworks() map[string]string {
 // scenario. Only a regular file named exactly <name>.yaml or <name>.yml is
 // touched; a failure is logged and leaves that file where it was.
 func removeRetiredNetworks(backupDir string) {
-	dir := filepath.Join(library.DefaultRoot(), string(library.KindNetworks))
+	dir := filepath.Join(libraryroot.Default(), string(library.KindNetworks))
 	root, err := os.OpenRoot(dir)
 	if errors.Is(err, fs.ErrNotExist) {
 		return

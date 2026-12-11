@@ -5,8 +5,10 @@ import (
 	"errors"
 	"fmt"
 	"hash/crc32"
+	"io/fs"
 	"log/slog"
 	"net"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"sync"
@@ -14,6 +16,7 @@ import (
 	"time"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/deviceclass"
+	"github.com/MustardSeedNetworks/niac-go/internal/packwalks"
 
 	"github.com/gosnmp/gosnmp"
 
@@ -320,7 +323,7 @@ func (a *Agent) LoadWalkFile(filename string) error {
 		return ErrNoWalkFileSpecified
 	}
 
-	entries, err := ParseWalkFile(filename)
+	entries, err := readWalk(filename)
 	if err != nil {
 		return fmt.Errorf("%w: %w", ErrFailedToParseWalkFile, err)
 	}
@@ -342,6 +345,9 @@ func (a *Agent) LoadWalkFile(filename string) error {
 			Value: entry.Value,
 		})
 		loaded++
+	}
+	if a.walksLeaveInterfacesToScenario(filename, entries) {
+		a.synthesizeIFMIB()
 	}
 	if a.supportsSynthesizedBridgeMIB() && a.mib.Get(dot1dBaseNumPorts) == nil {
 		a.initializeBridgeMIB()
@@ -384,6 +390,23 @@ func (a *Agent) LoadWalkFile(filename string) error {
 	}
 
 	return nil
+}
+
+// readWalk parses filename. A walk NIAC ships whose library copy is missing
+// is served from the binary instead: the content library restores the file
+// the next time it opens, and until then the device keeps its recording
+// rather than losing everything the walk supplies.
+func readWalk(filename string) ([]WalkEntry, error) {
+	entries, err := ParseWalkFile(filename)
+	name := filepath.Base(filename)
+	if !errors.Is(err, fs.ErrNotExist) || !packwalks.Has(name) {
+		return entries, err
+	}
+	content, contentErr := packwalks.Content(name)
+	if contentErr != nil {
+		return nil, contentErr
+	}
+	return ParseWalkContent(content)
 }
 
 // HandleGet processes an SNMP GET request.

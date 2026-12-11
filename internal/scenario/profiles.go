@@ -1,6 +1,9 @@
 package scenario
 
-import "github.com/MustardSeedNetworks/niac-go/internal/protocols/snmp/synth"
+import (
+	"github.com/MustardSeedNetworks/niac-go/internal/packwalks"
+	"github.com/MustardSeedNetworks/niac-go/internal/protocols/snmp/synth"
+)
 
 // DeviceProfile is the reusable vendor, model, role, and discovery identity.
 type DeviceProfile struct {
@@ -70,6 +73,23 @@ func newProfile(role, deviceType, vendor, model, platform, software string,
 		Role: role, DeviceType: deviceType, Vendor: vendor, Model: model,
 		Platform: platform, Software: software, SysObjectID: walkProfile.SysObjectID,
 	}
+}
+
+// walkBacked names the shipped walk a profile's devices replay as their base.
+func walkBacked(profile DeviceProfile, walk string) DeviceProfile {
+	profile.WalkName = walk
+	return profile
+}
+
+// packWalk is the walk a profile's devices replay as their base, or "" for a
+// device the pack generates whole. Only a walk NIAC ships counts: a custom
+// profile's walk is in the operator's library under a name a generated pack
+// cannot resolve from everywhere it is loaded (see config.validateWalkFilePath).
+func packWalk(profile DeviceProfile) string {
+	if packwalks.Has(profile.WalkName) {
+		return profile.WalkName
+	}
+	return ""
 }
 
 func profileByRole(role string) DeviceProfile {

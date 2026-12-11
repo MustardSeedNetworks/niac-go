@@ -82,6 +82,7 @@ func apiDomainImports() map[string][]string {
 			"internal/content",
 			"internal/fabric",
 			"internal/library",
+			"internal/libraryroot",
 			"internal/protocols",
 			"internal/storage",
 			"internal/topology",

@@ -477,6 +477,14 @@ func (h *NetBIOSHandler) DecodeNetBIOSName(data []byte) (string, byte, int) {
 
 // ---- STPHandler exports ----
 
+// SNMPAgent is device's base SNMP agent, nil when it runs none.
+func (s *Stack) SNMPAgent(device *config.Device) *snmp.Agent {
+	if group := s.snmpAgents[device]; group != nil {
+		return group.baseAgent
+	}
+	return nil
+}
+
 // SNMPGet reads oid from device's base SNMP agent.
 func (s *Stack) SNMPGet(device *config.Device, oid string) (*snmp.OIDValue, error) {
 	return s.snmpAgents[device].baseAgent.HandleGet(oid)

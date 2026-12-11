@@ -8,8 +8,8 @@ func networkProfiles() []DeviceProfile {
 			"IOS XE 17.15", synth.VendorCiscoIOS, synth.TypeRouter),
 		newProfile("wan", "router", "cisco", "Catalyst C8500-12X", "Cisco Catalyst C8500-12X",
 			"IOS XE 17.15", synth.VendorCiscoIOS, synth.TypeRouter),
-		newProfile("firewall", "firewall", "palo alto", "PA-5450", "Palo Alto PA-5450",
-			"PAN-OS 11.2", synth.VendorPaloAlto, synth.TypeFirewall),
+		walkBacked(newProfile("firewall", "firewall", "palo alto", "PA-5450", "Palo Alto PA-5450",
+			"PAN-OS 11.2", synth.VendorPaloAlto, synth.TypeFirewall), "pack-firewall-paloalto-pa5000.walk"),
 		newProfile("core", "layer3-switch", "cisco", "Nexus 9508", "Cisco Nexus 9508",
 			"NX-OS 10.5", synth.VendorCiscoIOS, synth.TypeRouter),
 	}
@@ -58,8 +58,10 @@ func commonProfiles() []DeviceProfile {
 		ups,
 		newProfile("nas", "iot", "synology", "DS1823xs+", "Synology DiskStation DS1823xs+",
 			"DSM 7.2.2", synth.VendorGeneric, synth.TypeHost),
-		newProfile("pdu", "iot", "apc", "AP8841", "APC Metered Rack PDU 2G",
-			"Rack PDU firmware", synth.VendorGeneric, synth.TypeHost),
+		// The model is the captured unit's: PowerNet-MIB names it in several
+		// places the walk keeps.
+		walkBacked(newProfile("pdu", "iot", "apc", "AP8641", "APC Metered-by-Outlet with Switching Rack PDU",
+			"AOS 6.7.2", synth.VendorGeneric, synth.TypeHost), "pack-pdu-apc-rack-pdu.walk"),
 		// The networked half of a badge system is the door controller; the
 		// readers hang off it on RS-485 and have no address of their own.
 		newProfile("badge-controller", "iot", "hid global", "Aero X1100A",
@@ -78,6 +80,7 @@ func dataCentreProfiles() []DeviceProfile {
 	hypervisor := newProfile("hypervisor", "server", "dell", "PowerEdge R760", "VMware ESXi",
 		"ESXi 8.0.3", synth.VendorGeneric, synth.TypeServer)
 	hypervisor.SysObjectID = "1.3.6.1.4.1.6876.4.1"
+	hypervisor.WalkName = "pack-hypervisor-vmware-esxi.walk"
 	storage := newProfile("storage-array", "server", "netapp", "AFF A250", "NetApp AFF A250",
 		"ONTAP 9.15.1", synth.VendorGeneric, synth.TypeServer)
 	storage.SysObjectID = "1.3.6.1.4.1.789.2.5"

@@ -106,7 +106,7 @@ func resolveAdminDataDir(libraryRoot, goos, windowsDir string, isDir func(string
 			return windowsDir
 		}
 	default:
-		// The systemd service has HOME=/var/lib/niac, and library.DefaultRoot
+		// The systemd service has HOME=/var/lib/niac, and libraryroot.Default
 		// prefers /var/lib/niac/library when it exists.
 		if isDir(filepath.Join(packagedDataDir, "library")) {
 			return packagedDataDir

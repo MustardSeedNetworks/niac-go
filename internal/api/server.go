@@ -29,6 +29,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/MustardSeedNetworks/niac-go/internal/libraryroot"
 	"github.com/MustardSeedNetworks/niac-go/internal/topology"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/api/sse"
@@ -309,7 +310,7 @@ type ServerConfig struct {
 	ApplyConfig         func(*config.Config) error
 	Replay              ReplayManager
 	// LibraryRoot is the root the unified library reads from; empty takes
-	// library.DefaultRoot(). InstallPack writes to it — see PackInstallFunc.
+	// libraryroot.Default(). InstallPack writes to it — see PackInstallFunc.
 	LibraryRoot string
 	InstallPack PackInstallFunc
 	// RequestRestart asks the process to shut down gracefully and start the
@@ -524,7 +525,7 @@ func NewServer(cfg ServerConfig) *Server {
 	}
 	libraryRoot := cfg.LibraryRoot
 	if libraryRoot == "" {
-		libraryRoot = library.DefaultRoot()
+		libraryRoot = libraryroot.Default()
 	}
 	lib, err := library.Open(libraryRoot)
 	if err != nil {

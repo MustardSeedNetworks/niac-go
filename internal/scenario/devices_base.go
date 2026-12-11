@@ -71,7 +71,8 @@ func managedDevice(request Request, spec deviceSpec, links linkMap) converter.De
 		SnmpAgent: &converter.SnmpAgent{
 			Community: request.SNMPCommunity, SysName: spec.name, SysDescr: spec.sysDescr,
 			SysLocation: location, SysContact: "netops@" + request.Domain,
-			Traps: siteTraps(spec, request.SNMPCommunity),
+			Traps:    siteTraps(spec, request.SNMPCommunity),
+			WalkFile: packWalk(profile),
 		},
 		Icmp:       &converter.IcmpConfig{Enabled: true, TTL: managedDeviceTTL},
 		Icmpv6:     spec.icmpv6,
@@ -201,6 +202,7 @@ func hostDevice(request Request, site Site, kind endpointKind, placement hostPla
 			// renders as "siemens MAGNETOM Vida" on a discovery map.
 			SysDescr:    profile.Platform + ", " + profile.Software,
 			SysLocation: site.Location, SysContact: "netops@" + request.Domain,
+			WalkFile: packWalk(profile),
 		}
 		device.Properties["sysObjectID"] = profile.SysObjectID
 	}

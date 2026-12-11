@@ -65,6 +65,7 @@ func TestShippedPacks(t *testing.T) {
 		{"EverySyslogSenderCanRouteToItsCollector", testEverySyslogSenderCanRouteToItsCollector},
 		{"ManufacturedNetworkDevicesAnswerEntityAndIfTable", testManufacturedNetworkDevicesAnswerEntityAndIfTable},
 		{"PackWalksShipWithTheContent", testPackWalksShipWithTheContent},
+		{"WalkBackedDevicesServeTheirWalkAsThemselves", testWalkBackedDevicesServeTheirWalkAsThemselves},
 		{"GeneratedAccessPointRadiosAnswerTheCaptureShape", testGeneratedAccessPointRadiosAnswerTheCaptureShape},
 		{"GeneratedAccessPointsAuthorTheirRadios", testGeneratedAccessPointsAuthorTheirRadios},
 		{"GeneratedAccessPointsJoinTheirSiteController", testGeneratedAccessPointsJoinTheirSiteController},

@@ -14,6 +14,7 @@ func TestResolveAdminDataDir(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
 	t.Setenv("XDG_DATA_HOME", "")
+	t.Setenv("NIAC_LIBRARY_ROOT", "")
 	userDir := filepath.Join(home, ".niac")
 	tests := []struct {
 		name        string

@@ -8,6 +8,7 @@ import (
 
 	"github.com/MustardSeedNetworks/niac-go/internal/config"
 	"github.com/MustardSeedNetworks/niac-go/internal/devicestate"
+	"github.com/MustardSeedNetworks/niac-go/internal/library"
 	"github.com/MustardSeedNetworks/niac-go/internal/logging"
 	"github.com/MustardSeedNetworks/niac-go/internal/protocols"
 	"github.com/MustardSeedNetworks/niac-go/internal/scenario"
@@ -38,16 +39,7 @@ func unauthoredProtocols() map[string]string {
 
 // unreachableFaults is the same contract for the fault catalog.
 func unreachableFaults() map[string]string {
-	return map[string]string{
-		// The three resource alarms are a state a device is driven into at run
-		// time -- from the fault API, or a behavior timeline the operator
-		// authors -- rather than a fault a steady-state pack carries, and the
-		// packs deliberately do not offer them. internal/wiretest drives all
-		// three over SNMP from its resource-pressure fixture.
-		"cpu_percent":    "run-time state: applied through the fault API or an authored timeline",
-		"memory_percent": "run-time state: applied through the fault API or an authored timeline",
-		"disk_percent":   "run-time state: applied through the fault API or an authored timeline",
-	}
+	return map[string]string{}
 }
 
 // deviceProtocolCapabilities lists the fields of config.Device that represent a
@@ -126,6 +118,13 @@ type generatedPack struct {
 
 func generateShippedPacks(t *testing.T) []generatedPack {
 	t.Helper()
+	// A pack's walk-backed devices replay the walks the daemon installs in
+	// its content library when it opens it.
+	root := t.TempDir()
+	t.Setenv("NIAC_LIBRARY_ROOT", root)
+	if _, err := library.Open(root); err != nil {
+		t.Fatal(err)
+	}
 	packs := make([]generatedPack, 0, len(scenario.Packs()))
 	for _, pack := range scenario.Packs() {
 		generated, err := scenario.Generate(pack.Request)

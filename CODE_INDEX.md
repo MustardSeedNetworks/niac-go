@@ -48,6 +48,8 @@ sessions and TOTP come from foundation (`pkg/credstore`, `pkg/setupcode`,
 | --- | --- | --- |
 | Walk parsing and validation | `internal/protocols/snmp/walk.go` + `walk_validator.go` | Shared net-snmp syntax, numeric bounds, continuation, and terminal-marker handling |
 | Walk capture and profile inference | `internal/walkcapture` + `internal/walkprofile` + `internal/scenario/profile_store.go` | Bounded request-only SNMP credentials, sanitization-first evidence, reviewed reusable profiles, and exact captured interface/walk reuse |
+| Shipped pack walks | `internal/packwalks` + `cmd/niac-packwalk` | Real recordings the scenario packs replay; `Findings` is the ship gate (cut subtrees, credentials, key material, public addresses); `library.Open` installs missing ones; `config.validateWalkFilePath` resolves a bare name into the library |
+| Content library root | `internal/libraryroot` | `Default()` and `Walks()`; the one resolution of NIAC_LIBRARY_ROOT and its fallbacks, shared by daemon, API, CLI and the config loader |
 | IF-MIB identity resolution | `internal/protocols/snmp/mib_if.go` + `peer_topology.go` | Authored interface metadata and every topology table resolve through the walk's real ifIndex |
 | LLDP/CDP synthesis | `internal/protocols/snmp/mib_discovery.go` + `peer_topology.go` | Infrastructure neighbor rows with authored peer addresses; `fdb_only` attachments are intentionally excluded |
 | Bridge/FDB synthesis | `internal/protocols/snmp/peer_topology.go` | Fleet-resolved MAC to bridge-port to ifIndex chain used for endpoint placement |

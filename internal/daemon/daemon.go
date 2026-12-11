@@ -26,6 +26,7 @@ import (
 	"github.com/MustardSeedNetworks/niac-go/internal/config"
 	"github.com/MustardSeedNetworks/niac-go/internal/fabric"
 	"github.com/MustardSeedNetworks/niac-go/internal/library"
+	"github.com/MustardSeedNetworks/niac-go/internal/libraryroot"
 	"github.com/MustardSeedNetworks/niac-go/internal/logging"
 	"github.com/MustardSeedNetworks/niac-go/internal/protocols"
 	"github.com/MustardSeedNetworks/niac-go/internal/replay"
@@ -431,7 +432,7 @@ func loadSimulationConfig(req api.SimulationRequest) (*config.Config, string, er
 // library root and the template search path are governed by their own
 // settings and stay in the list either way.
 func simulationConfigRoots() []string {
-	roots := []string{filepath.Join(library.DefaultRoot(), string(library.KindNetworks))}
+	roots := []string{filepath.Join(libraryroot.Default(), string(library.KindNetworks))}
 	if custom := os.Getenv("NIAC_CONFIGS_DIR"); custom != "" {
 		roots = append([]string{custom}, roots...)
 	} else {

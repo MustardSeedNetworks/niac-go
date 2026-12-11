@@ -17,7 +17,7 @@ func packParity() map[string]Parity {
 			NetworksSHA256:       "96226e61c0ad959c183c748555de6a222745b2619074294885eda7385f614285",
 			LinksSHA256:          "bea1007078cc0de99d8269303387bea14afd49ff36d97e70d6251f978037675c",
 			InterfacesSHA256:     "070153b0dcf98194ec83c74d3b157df5e7fe550be64f19400794543fd21dc587",
-			ProtocolConfigSHA256: "43c41d1f567078210505cb45a5925c6a779f8e0b3aacd037cea82abddc091933",
+			ProtocolConfigSHA256: "a766ab62e0f8f88d4899b1eacb23d6236d91f9fdd75062f610030600778bb3d6",
 		},
 		"warehouse": {
 			DeviceCount: 344, NetworkCount: 12, LinkCount: 288,
@@ -25,7 +25,7 @@ func packParity() map[string]Parity {
 			NetworksSHA256:       "0c6bc5685266f8fcafa862582669dab919bdc2b058cd9300996ea8cc960f0eaf",
 			LinksSHA256:          "62a5ae28fd225a19e1848f2036acf380829c3a2048fa7823ee321b626fe0097d",
 			InterfacesSHA256:     "da20350ebfb20fdade15fb8ffe20b84b01d5bfe4c2b4b0bd9693e7f2d954d4af",
-			ProtocolConfigSHA256: "66d57a08221c862c83b5c025cdaf6ea273fa085085d40317ddad6635df6dd747",
+			ProtocolConfigSHA256: "0c12c03a3960132b3acd2b5af4ee33eeaaf37eedd88642889b2cd7ce1af2d22c",
 		},
 		"campus": {
 			DeviceCount: 307, NetworkCount: 39, LinkCount: 286,
@@ -33,7 +33,7 @@ func packParity() map[string]Parity {
 			NetworksSHA256:       "f265fd02f69f1be391b412ba8e697b63962891728e9065ce44ccec9e91f8e20f",
 			LinksSHA256:          "35f9c47e333086737cc44ec3542d3e20127f9b18b373057b7ad5c2862eb0819b",
 			InterfacesSHA256:     "99a75469fbc0ff58a6a57a6693c172b2e4cebc48dd09363c5fd16f0cf48a68dc",
-			ProtocolConfigSHA256: "80e44f18ddfb102feb3f815957a1f59207756397a75d8b7ea02e873a992ab86b",
+			ProtocolConfigSHA256: "05315c42b8bf1266b735f11048506860d11503ae8b95faf245ef8eb732fd5b2b",
 		},
 		"enterprise-scale": {
 			DeviceCount: 547, NetworkCount: 39, LinkCount: 638,
@@ -41,7 +41,7 @@ func packParity() map[string]Parity {
 			NetworksSHA256:       "074f2ee85f7e7c2f5084ce07c96d178400168989f6fd0b5703bc7abb87fdd6ce",
 			LinksSHA256:          "7c52a0412b14c12f3dff930cbfb90c30a32660b3b338d5414a73cd8bd2d35ff5",
 			InterfacesSHA256:     "4b21db2d044956b612e7b597bcc016b9b46680c1fea4d29ce3d8b4ccd6afa35a",
-			ProtocolConfigSHA256: "ff1b641d062bc622da066c51df207799c8d7c46f31e123bfa9c0cd0a0a08d787",
+			ProtocolConfigSHA256: "656589fe76c6a8b9d4f3310d51880df2f62bc9e22bc34a05ca3a91ac056eb7a4",
 		},
 		"retail": {
 			DeviceCount: 308, NetworkCount: 21, LinkCount: 271,
@@ -49,7 +49,7 @@ func packParity() map[string]Parity {
 			NetworksSHA256:       "a3948958d51467d499fecc9cb597ea23a807b71f4579606aa2f7c7e67bc1f62e",
 			LinksSHA256:          "5791842bc1441eecb6040aba89408d3a0776e9b0235a4c7f4fe49ffe3e54fa87",
 			InterfacesSHA256:     "91086b88b18ee09aeef8e45dd4d681306e4e84fc7bbd7e973f659bc657179d8b",
-			ProtocolConfigSHA256: "7bdcafc252d43c9b920b540d20b004bc3dd3f8231e8c39742615f8c771143d50",
+			ProtocolConfigSHA256: "80e6b92d0252f84086fddfabe61611468cfc5c2883b39dfee4c21b99276caeb3",
 		},
 		"manufacturing": {
 			DeviceCount: 318, NetworkCount: 12, LinkCount: 270,
@@ -57,7 +57,7 @@ func packParity() map[string]Parity {
 			NetworksSHA256:       "5e016f6257a2c9900646295432bcddb2004cfabde36627d765ed8ba582571e60",
 			LinksSHA256:          "23bdabfa2dd407ab04334a2e4c17861bbb5ec6383f7c2bdc14f3a09c71d3c64b",
 			InterfacesSHA256:     "26912fdc2c0e0b92cc0acf47ab64c81c55db4c89fca3ca39970a0f550029b3de",
-			ProtocolConfigSHA256: "d1d9b41bc6422fc1ad19fe96452589a7291183a04d874b878314b5ad0a7a9ee8",
+			ProtocolConfigSHA256: "9dd11c6eedff11eaaecfc660f74855799bcf953261765b081310950e0373f026",
 		},
 		"service-provider": {
 			DeviceCount: 315, NetworkCount: 30, LinkCount: 290,
@@ -65,7 +65,7 @@ func packParity() map[string]Parity {
 			NetworksSHA256:       "9685644f9e666510dbe100027866d27b3e19a145367b4c2254f3c57bc5020aeb",
 			LinksSHA256:          "eb0da659fb09a4cfd3fe918283e5aa6825d73ee52c7c09ec2b84be707188d0fa",
 			InterfacesSHA256:     "42ce92afc6585364326e05a0155d14a25d00946a2d383e905092d236a43abaca",
-			ProtocolConfigSHA256: "30caaa58c4f5a86443f0ed0d8fdb600f871f9ad11523f57fc909a7a7b9185326",
+			ProtocolConfigSHA256: "d47d6166fbf8c5568a9c2477a572406d1849b5fcf3260a476fbb9af5afc7a930",
 		},
 	}
 }

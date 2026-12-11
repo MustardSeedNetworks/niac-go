@@ -108,7 +108,7 @@ func isLoopbackURL(raw string) bool {
 // its command line (api.CLITokenPath) from the places a daemon keeps its data:
 // this user's data directory, the packaged Linux service's (which is
 // /var/lib/niac/.niac unless /var/lib/niac/library exists, see
-// library.DefaultRoot), the macOS package's and the Windows service's. A file
+// libraryroot.Default), the macOS package's and the Windows service's. A file
 // this user cannot read is skipped: the request then fails with a hint to run
 // as the daemon's account or set NIAC_API_TOKEN.
 func findLocalCredential() string {

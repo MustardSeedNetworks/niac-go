@@ -14,6 +14,7 @@ import (
 	"github.com/MustardSeedNetworks/niac-go/internal/content"
 	"github.com/MustardSeedNetworks/niac-go/internal/daemon"
 	"github.com/MustardSeedNetworks/niac-go/internal/library"
+	"github.com/MustardSeedNetworks/niac-go/internal/libraryroot"
 	"github.com/MustardSeedNetworks/niac-go/internal/logging"
 )
 
@@ -193,7 +194,7 @@ func installLocally(args contentInstallArgs) error {
 
 	libRoot := args.root
 	if libRoot == "" {
-		libRoot = library.DefaultRoot()
+		libRoot = libraryroot.Default()
 	}
 	if _, openErr := library.Open(libRoot); openErr != nil {
 		return fmt.Errorf("prepare library at %s: %w", libRoot, openErr)
@@ -271,7 +272,7 @@ along with the file count and on-disk size for each, plus a TOTAL row.`,
 		RunE: func(_ *cobra.Command, _ []string) error {
 			libRoot := root
 			if libRoot == "" {
-				libRoot = library.DefaultRoot()
+				libRoot = libraryroot.Default()
 			}
 			inv, err := content.Scan(libRoot)
 			if err != nil {

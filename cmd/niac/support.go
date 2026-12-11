@@ -12,6 +12,7 @@ import (
 	"github.com/MustardSeedNetworks/niac-go/internal/api"
 	"github.com/MustardSeedNetworks/niac-go/internal/capture"
 	"github.com/MustardSeedNetworks/niac-go/internal/library"
+	"github.com/MustardSeedNetworks/niac-go/internal/libraryroot"
 	"github.com/MustardSeedNetworks/niac-go/internal/support"
 )
 
@@ -131,7 +132,7 @@ func (o *supportOptions) root() string {
 	if o.libraryRoot != "" {
 		return o.libraryRoot
 	}
-	return library.DefaultRoot()
+	return libraryroot.Default()
 }
 
 func runBackup(target string, options *supportOptions) error {

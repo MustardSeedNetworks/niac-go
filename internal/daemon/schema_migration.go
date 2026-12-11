@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"time"
 
-	"github.com/MustardSeedNetworks/niac-go/internal/library"
+	"github.com/MustardSeedNetworks/niac-go/internal/libraryroot"
 	"github.com/MustardSeedNetworks/niac-go/internal/logging"
 	"github.com/MustardSeedNetworks/niac-go/internal/schemamigrate"
 )
@@ -66,7 +66,7 @@ func (d *Daemon) migrationHint(configPath string) string {
 // working-directory-relative "configs" and the binary's own examples are not
 // the operator's files.
 func savedScenarioRoots() []string {
-	roots := []string{library.DefaultRoot()}
+	roots := []string{libraryroot.Default()}
 	if custom := os.Getenv("NIAC_CONFIGS_DIR"); custom != "" {
 		return append(roots, custom)
 	}

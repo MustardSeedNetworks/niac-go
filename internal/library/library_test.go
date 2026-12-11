@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/library"
+	"github.com/MustardSeedNetworks/niac-go/internal/packwalks"
 	"github.com/MustardSeedNetworks/niac-go/internal/protocols/snmp"
 	"github.com/MustardSeedNetworks/niac-go/internal/walkmeta"
 )
@@ -49,8 +50,13 @@ func openTempLibrary(t *testing.T) *library.Library {
 	if err != nil {
 		t.Fatalf("open library: %v", err)
 	}
-	if removeErr := os.Remove(placeholder); removeErr != nil {
-		t.Fatalf("remove walks placeholder: %v", removeErr)
+	// Leave walks/ empty, as the tests built on this helper expect: the
+	// placeholder kept the starter walks out, and the pack walks Open always
+	// installs come out here.
+	for _, name := range append(packwalks.Names(), ".keep") {
+		if removeErr := os.Remove(filepath.Join(walksDir, name)); removeErr != nil {
+			t.Fatalf("empty walks dir: %v", removeErr)
+		}
 	}
 	return lib
 }
@@ -204,18 +210,26 @@ func TestOpenSkipsWalksBootstrapWhenWalksHasContent(t *testing.T) {
 		t.Fatalf("open: %v", err)
 	}
 
+	// An upgraded library: the operator's walk is untouched and still theirs,
+	// no starter walk is unpacked over it, and every pack walk is installed.
 	entries, err := lib.ListFiles(library.KindWalks)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(entries) != 1 {
-		t.Fatalf("expected exactly 1 entry (the pre-existing user file), got %d: %v", len(entries), entries)
+	want := map[string]library.Source{"user.walk": library.SourceUser}
+	for _, name := range packwalks.Names() {
+		want[name] = library.SourceStarter
 	}
-	if entries[0].Name != "user.walk" {
-		t.Errorf("expected name=user.walk, got %s", entries[0].Name)
+	if len(entries) != len(want) {
+		t.Fatalf("walks = %v, want the user file and the pack walks", entries)
 	}
-	if entries[0].Source != library.SourceUser {
-		t.Errorf("expected source=user, got %s", entries[0].Source)
+	for _, entry := range entries {
+		if source, ok := want[entry.Name]; !ok || entry.Source != source {
+			t.Errorf("%s: source %s, want %s (listed %t)", entry.Name, entry.Source, source, ok)
+		}
+	}
+	if got, _ := os.ReadFile(userWalk); string(got) != "1.3.6.1 = STRING: x\n" {
+		t.Errorf("user walk rewritten: %q", got)
 	}
 }
 
@@ -480,14 +494,6 @@ func TestReadFileRejectsNetworksKind(t *testing.T) {
 	_, err := lib.ReadFile(library.KindNetworks, "anything.yaml")
 	if !errors.Is(err, library.ErrUnsupportedKind) {
 		t.Errorf("want ErrUnsupportedKind for KindNetworks, got %v", err)
-	}
-}
-
-func TestDefaultRootHonoursEnv(t *testing.T) {
-	t.Setenv("NIAC_LIBRARY_ROOT", "/tmp/custom-niac-library-root")
-	got := library.DefaultRoot()
-	if got != "/tmp/custom-niac-library-root" {
-		t.Errorf("DefaultRoot = %q, want /tmp/custom-niac-library-root", got)
 	}
 }
 

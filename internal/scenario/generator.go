@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"path/filepath"
 	"sort"
 	"strconv"
 	"strings"
@@ -271,7 +272,7 @@ func buildProtocolConfigDigest(runtime *config.Config) (string, error) {
 	for i := range runtime.Devices {
 		device := &runtime.Devices[i]
 		encoded, err := json.Marshal(protocolConfig{
-			TTL: device.TTLConfig, Babble: device.Babble, SNMP: device.SNMPConfig,
+			TTL: device.TTLConfig, Babble: device.Babble, SNMP: portableSNMP(device.SNMPConfig),
 			SNMPv3: device.SNMPv3Config, DHCP: device.DHCPConfig, DHCPv6: device.DHCPv6Config,
 			DNS: device.DNSConfig, LLDP: device.LLDPConfig, CDP: device.CDPConfig,
 			EDP: device.EDPConfig, FDP: device.FDPConfig, STP: device.STPConfig,
@@ -292,6 +293,21 @@ func buildProtocolConfigDigest(runtime *config.Config) (string, error) {
 	sort.Strings(lines)
 
 	return hashLines(lines), nil
+}
+
+// portableSNMP is snmp with each walk named rather than placed: the loader
+// resolves a shipped walk into this host's content library, and where that
+// library lives is no part of what the scenario promises.
+func portableSNMP(snmp config.SNMPConfig) config.SNMPConfig {
+	if snmp.WalkFile != "" {
+		snmp.WalkFile = filepath.Base(snmp.WalkFile)
+	}
+	walks := make([]string, len(snmp.WalkFiles))
+	for i, walk := range snmp.WalkFiles {
+		walks[i] = filepath.Base(walk)
+	}
+	snmp.WalkFiles = walks
+	return snmp
 }
 
 // buildIdentity digests the request that produced the scenario. Generation is

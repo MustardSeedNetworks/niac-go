@@ -28,6 +28,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/MustardSeedNetworks/niac-go/internal/packwalks"
 )
 
 // Sentinel errors.
@@ -85,33 +87,6 @@ type Library struct {
 	checks networkChecks
 }
 
-// DefaultRoot resolves the standard library root following:
-//
-//  1. NIAC_LIBRARY_ROOT environment variable (highest)
-//  2. /var/lib/niac/library if that directory exists (packaged install)
-//  3. $XDG_DATA_HOME/niac/library if XDG_DATA_HOME is set
-//  4. ~/.niac/library (user-default)
-//
-// Callers can override with an explicit path passed to Open().
-func DefaultRoot() string {
-	if env := os.Getenv("NIAC_LIBRARY_ROOT"); env != "" {
-		return env
-	}
-	const packaged = "/var/lib/niac/library"
-	if info, err := os.Stat(packaged); err == nil && info.IsDir() {
-		return packaged
-	}
-	if xdg := os.Getenv("XDG_DATA_HOME"); xdg != "" {
-		return filepath.Join(xdg, "niac", "library")
-	}
-	if home, err := os.UserHomeDir(); err == nil {
-		return filepath.Join(home, ".niac", "library")
-	}
-	// Last-resort fallback so the daemon doesn't crash; the cwd-relative
-	// path won't be ideal but it's better than panicking.
-	return ".niac-library"
-}
-
 // Open resolves the library root, ensures the three subdirectories
 // exist, and unpacks the starter walks into walks/ if that directory is
 // brand new. The returned Library is ready for List/Read calls; callers
@@ -131,6 +106,13 @@ func Open(root string) (*Library, error) {
 	if bootstrapErr := lib.bootstrapWalks(); bootstrapErr != nil {
 		_ = lib.draftRoot.Close()
 		return nil, fmt.Errorf("bootstrap starter walks: %w", bootstrapErr)
+	}
+	// After the starter bootstrap, which only fills an empty walks/. The
+	// scenario packs replay these, so every open restores any one missing,
+	// which is how a library from an earlier release gains them.
+	if installErr := packwalks.Install(lib.SubDir(KindWalks)); installErr != nil {
+		_ = lib.draftRoot.Close()
+		return nil, fmt.Errorf("install pack walks: %w", installErr)
 	}
 
 	return lib, nil
