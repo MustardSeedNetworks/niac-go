@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { pageFetch } from '../api/requestCore';
 import { warnOnce } from '../utils/diagnostics';
 
 /**
@@ -42,7 +43,7 @@ export function useBuildVersion(): BuildVersion {
   const [data, setData] = useState<BuildVersion>(FALLBACK);
   useEffect(() => {
     let cancelled = false;
-    fetch('/__version', { headers: { Accept: 'application/json' } })
+    pageFetch('/__version', { headers: { Accept: 'application/json' } })
       .then(async (response) => {
         if (!response.ok) {
           throw new Error(`status ${response.status}`);

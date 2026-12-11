@@ -5,6 +5,7 @@ import {
   buildUrl,
   fetchCSRFToken,
   LOGOUT_PATH,
+  pageFetch,
   refreshSession,
   resetSession,
 } from './requestCore';
@@ -29,7 +30,7 @@ export interface SessionInfo {
 export async function fetchSession(): Promise<SessionInfo | null> {
   const path = '/api/v1/auth/scope';
   for (let attempt = 0; attempt < 2; attempt += 1) {
-    const response = await fetch(buildUrl(path), {
+    const response = await pageFetch(buildUrl(path), {
       headers: { Accept: 'application/json' },
       credentials: 'same-origin',
     });
@@ -52,7 +53,7 @@ async function postLogout(withCSRF: boolean): Promise<Response | null> {
   const headers = new Headers({ Accept: 'application/json' });
   try {
     if (withCSRF) headers.set('X-Csrf-Token', await fetchCSRFToken());
-    return await fetch(buildUrl(LOGOUT_PATH), {
+    return await pageFetch(buildUrl(LOGOUT_PATH), {
       method: 'POST',
       headers,
       credentials: 'same-origin',

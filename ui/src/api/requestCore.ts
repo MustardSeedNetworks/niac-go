@@ -27,6 +27,44 @@ export const LOGOUT_PATH = '/api/v1/auth/logout';
 let authenticationGeneration = 0;
 let readGeneration = 0;
 
+/**
+ * Ends with the page. WebKit cancels the requests still in flight as a
+ * navigation commits, before it fires pagehide, and logs each one as an
+ * uncaught "Fetch API cannot load ... due to access control checks" error
+ * whatever the caller does with the rejection. Aborting our own requests when
+ * the navigation starts makes them end as ordinary aborts, which WebKit does
+ * not log.
+ *
+ * beforeunload also fires for a navigation that never commits (the operator
+ * presses Stop), so the signal is replaced afterwards; a page that really goes
+ * away never runs the timer. The delay has to outlast the commit: requests
+ * started in between would be cancelled and logged all the same. A page
+ * restored from the back/forward cache gets a fresh signal after pagehide for
+ * the same reason.
+ */
+const NAVIGATION_COMMIT_ALLOWANCE_MS = 5000;
+let pageLifetime = new AbortController();
+if (typeof window !== 'undefined') {
+  window.addEventListener('beforeunload', () => {
+    pageLifetime.abort();
+    setTimeout(() => {
+      pageLifetime = new AbortController();
+    }, NAVIGATION_COMMIT_ALLOWANCE_MS);
+  });
+  window.addEventListener('pagehide', () => pageLifetime.abort());
+  window.addEventListener('pageshow', (event) => {
+    if (event.persisted) pageLifetime = new AbortController();
+  });
+}
+
+/** fetch() whose request is also cancelled when the page goes away. */
+export function pageFetch(input: RequestInfo | URL, init: RequestInit = {}): Promise<Response> {
+  const signal = init.signal
+    ? AbortSignal.any([init.signal, pageLifetime.signal])
+    : pageLifetime.signal;
+  return fetch(input, { ...init, signal });
+}
+
 export function invalidatePendingReads() {
   readGeneration += 1;
 }
@@ -95,7 +133,7 @@ export function refreshSession(): Promise<boolean> {
   if (refreshPromise) return refreshPromise;
   refreshPromise = (async () => {
     try {
-      const response = await fetch(buildUrl(REFRESH_PATH), {
+      const response = await pageFetch(buildUrl(REFRESH_PATH), {
         method: 'POST',
         headers: { Accept: 'application/json' },
         credentials: 'same-origin',
@@ -147,7 +185,7 @@ export async function fetchCSRFToken() {
 
   const pending = (async () => {
     const fetchToken = () =>
-      fetch(buildUrl(CSRF_TOKEN_PATH), {
+      pageFetch(buildUrl(CSRF_TOKEN_PATH), {
         headers: { Accept: 'application/json' },
         credentials: 'same-origin',
       });
@@ -226,7 +264,7 @@ export async function sendBackgroundReport(path: string, payload: unknown): Prom
     });
     headers.set('X-Csrf-Token', await fetchCSRFToken());
 
-    await fetch(buildUrl(path), {
+    await pageFetch(buildUrl(path), {
       method: 'POST',
       headers,
       credentials: 'same-origin',
@@ -250,7 +288,7 @@ function refreshable(path: string) {
  */
 async function fetchRefreshing(path: string, init: RequestInit, signal: AbortSignal) {
   const send = async () =>
-    fetch(buildUrl(path), {
+    pageFetch(buildUrl(path), {
       ...init,
       headers: await buildRequestHeaders(path, init),
       credentials: 'same-origin',
@@ -355,7 +393,7 @@ export async function request<T>(
     try {
       const headers = await buildRequestHeaders(path, init);
 
-      const response = await fetch(buildUrl(path), {
+      const response = await pageFetch(buildUrl(path), {
         ...init,
         headers,
         credentials: 'same-origin',
