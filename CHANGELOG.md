@@ -5,6 +5,14 @@ All notable changes to NIAC will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.147.1](https://github.com/MustardSeedNetworks/niac-go/compare/v0.147.0...v0.147.1) (2026-12-11)
+
+
+### Bug Fixes
+
+* **lab:** deploy-validate explains an unclaimed daemon, stops on a failed copy, restores the release ([#3441](https://github.com/MustardSeedNetworks/niac-go/issues/3441)) ([95f1230](https://github.com/MustardSeedNetworks/niac-go/commit/95f1230baea9a4406f1fc81b086e793ee03f70ef)), closes [#3440](https://github.com/MustardSeedNetworks/niac-go/issues/3440)
+* **release:** unpack the Npcap SDK with PowerShell on Windows builders ([#3454](https://github.com/MustardSeedNetworks/niac-go/issues/3454)) ([64b6b61](https://github.com/MustardSeedNetworks/niac-go/commit/64b6b6183184e10bec226bf355ea57b0df7a370a)), closes [#3453](https://github.com/MustardSeedNetworks/niac-go/issues/3453)
+
 ## [0.147.0](https://github.com/MustardSeedNetworks/niac-go/compare/v0.146.1...v0.147.0) (2026-12-11)
 
 
