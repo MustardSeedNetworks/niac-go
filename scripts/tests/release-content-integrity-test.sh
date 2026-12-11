@@ -68,8 +68,15 @@ require_text "$WINDOWS_JOB" \
   "Verified Npcap SDK cache was not available to the Windows builder" \
   "Windows builders must fail clearly when the verified cache is unavailable"
 require_text "$WINDOWS_JOB" \
-  'echo "${NPCAP_SDK_SHA256}  ${archive}" | sha256sum -c -' \
+  'Get-FileHash -Algorithm SHA256 -LiteralPath $archive' \
   "Windows builders must independently verify the Npcap SDK cache"
+require_text "$WINDOWS_JOB" \
+  'if ($actual -ne $env:NPCAP_SDK_SHA256) {' \
+  "Windows builders must fail on an Npcap SDK checksum mismatch"
+if grep -Eq '\bunzip\b' <<<"$WINDOWS_JOB"; then
+  echo "Windows builders must unpack with Expand-Archive; runner images do not guarantee unzip"
+  exit 1
+fi
 if grep -Fq "curl " <<<"$WINDOWS_JOB"; then
   echo "Windows builders must not contact the Npcap SDK origin directly"
   exit 1

@@ -295,8 +295,8 @@ jobs:
           key: npcap-sdk-${{ env.NPCAP_SDK_VERSION }}-${{ env.NPCAP_SDK_SHA256 }}
           enableCrossOsArchive: true
 
-      # PowerShell, not Git Bash: the 20261207 Windows images dropped unzip
-      # from Git Bash, and Get-FileHash + Expand-Archive ship with pwsh itself.
+      # PowerShell, not Git Bash: the 20261207 Windows images dropped the zip
+      # extractor from Git Bash; Get-FileHash + Expand-Archive ship with pwsh.
       - name: Verify + unpack Npcap SDK
         shell: pwsh
         env:
