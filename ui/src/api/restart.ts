@@ -1,5 +1,6 @@
 import { warnOnce } from '../utils/diagnostics';
 import { NetworkError, TimeoutError } from './errors';
+import { pageFetch } from './pageFetch';
 import { buildUrl, requestJson } from './requestCore';
 import { NO_RETRY, stepUpHeaders } from './stepUp';
 
@@ -74,7 +75,7 @@ export async function daemonStartedAt(signal: AbortSignal): Promise<string | nul
   try {
     // Each probe gives up on its own: a connection to the process that just
     // went away must not hold the wait until the browser's own timeout.
-    response = await fetch(buildUrl('/__version'), {
+    response = await pageFetch(buildUrl('/__version'), {
       cache: 'no-store',
       signal: AbortSignal.any([signal, AbortSignal.timeout(PROBE_TIMEOUT_MS)]),
     });

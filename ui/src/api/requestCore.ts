@@ -1,6 +1,7 @@
 import i18n from '../i18n';
 import { warnOnce } from '../utils/diagnostics';
 import { ApiError, NetworkError, TimeoutError } from './errors';
+import { pageFetch } from './pageFetch';
 import { parseApiError } from './parseApiError';
 
 /**
@@ -95,7 +96,7 @@ export function refreshSession(): Promise<boolean> {
   if (refreshPromise) return refreshPromise;
   refreshPromise = (async () => {
     try {
-      const response = await fetch(buildUrl(REFRESH_PATH), {
+      const response = await pageFetch(buildUrl(REFRESH_PATH), {
         method: 'POST',
         headers: { Accept: 'application/json' },
         credentials: 'same-origin',
@@ -147,7 +148,7 @@ export async function fetchCSRFToken() {
 
   const pending = (async () => {
     const fetchToken = () =>
-      fetch(buildUrl(CSRF_TOKEN_PATH), {
+      pageFetch(buildUrl(CSRF_TOKEN_PATH), {
         headers: { Accept: 'application/json' },
         credentials: 'same-origin',
       });
@@ -226,7 +227,7 @@ export async function sendBackgroundReport(path: string, payload: unknown): Prom
     });
     headers.set('X-Csrf-Token', await fetchCSRFToken());
 
-    await fetch(buildUrl(path), {
+    await pageFetch(buildUrl(path), {
       method: 'POST',
       headers,
       credentials: 'same-origin',
@@ -250,7 +251,7 @@ function refreshable(path: string) {
  */
 async function fetchRefreshing(path: string, init: RequestInit, signal: AbortSignal) {
   const send = async () =>
-    fetch(buildUrl(path), {
+    pageFetch(buildUrl(path), {
       ...init,
       headers: await buildRequestHeaders(path, init),
       credentials: 'same-origin',
@@ -355,7 +356,7 @@ export async function request<T>(
     try {
       const headers = await buildRequestHeaders(path, init);
 
-      const response = await fetch(buildUrl(path), {
+      const response = await pageFetch(buildUrl(path), {
         ...init,
         headers,
         credentials: 'same-origin',

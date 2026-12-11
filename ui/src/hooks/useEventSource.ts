@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { pageFetch } from '../api/pageFetch';
 import { parseApiError } from '../api/parseApiError';
 import {
   buildRequestHeaders,
@@ -60,7 +61,7 @@ export async function consumeEventStream(
   const open = async () => {
     const headers = await buildRequestHeaders(url, { method: 'GET' });
     headers.set('Accept', 'text/event-stream');
-    return fetch(buildUrl(url), { headers, credentials: 'same-origin', signal });
+    return pageFetch(buildUrl(url), { headers, credentials: 'same-origin', signal });
   };
   let response = await open();
   // An access cookie that expired while the page was idle is refreshed once.

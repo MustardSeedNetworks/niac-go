@@ -1,3 +1,4 @@
+import { pageFetch } from './pageFetch';
 import { parseApiError } from './parseApiError';
 import { buildUrl, resetSession } from './requestCore';
 import type { SessionInfo } from './session';
@@ -28,7 +29,7 @@ export interface RecoveryStatus {
 }
 
 async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const response = await fetch(buildUrl(path), {
+  const response = await pageFetch(buildUrl(path), {
     ...init,
     headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
     credentials: 'same-origin',
