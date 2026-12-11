@@ -10,6 +10,7 @@
 package packwalks
 
 import (
+	"bytes"
 	"embed"
 	"errors"
 	"fmt"
@@ -59,9 +60,10 @@ func Content(name string) ([]byte, error) {
 	return fs.ReadFile(shipped, path.Join(walksDir, name))
 }
 
-// Install writes every shipped walk dir does not already hold. A file that is
-// there is left alone, whatever it contains: the library is the operator's, and
-// a shipped walk changes by being shipped under a new name.
+// Install writes every shipped walk into dir, replacing any copy whose content
+// differs. The pack-* names belong to the binary: a release that re-prepares a
+// walk must reach every library, since the library copy is the one a pack's
+// device serves. A copy that already matches is left untouched.
 func Install(dir string) error {
 	root, err := os.OpenRoot(dir)
 	if err != nil {
@@ -70,18 +72,38 @@ func Install(dir string) error {
 	defer func() { _ = root.Close() }()
 
 	for _, name := range Names() {
-		if _, statErr := root.Lstat(name); statErr == nil {
-			continue
-		} else if !errors.Is(statErr, fs.ErrNotExist) {
-			return fmt.Errorf("check %s: %w", filepath.Join(dir, name), statErr)
-		}
 		data, readErr := Content(name)
 		if readErr != nil {
 			return readErr
 		}
-		if writeErr := root.WriteFile(name, data, fileMode); writeErr != nil {
-			return fmt.Errorf("install %s: %w", filepath.Join(dir, name), writeErr)
+		if installErr := installOne(root, name, data); installErr != nil {
+			return fmt.Errorf("install %s: %w", filepath.Join(dir, name), installErr)
 		}
 	}
 	return nil
+}
+
+func installOne(root *os.Root, name string, data []byte) error {
+	info, err := root.Lstat(name)
+	switch {
+	case errors.Is(err, fs.ErrNotExist):
+		return root.WriteFile(name, data, fileMode)
+	case err != nil:
+		return err
+	}
+	if info.Mode().IsRegular() {
+		current, readErr := root.ReadFile(name)
+		if readErr != nil {
+			return readErr
+		}
+		if bytes.Equal(current, data) {
+			return nil
+		}
+	}
+	// Removing first means a link in the walk's place is replaced, never
+	// written through.
+	if removeErr := root.Remove(name); removeErr != nil {
+		return removeErr
+	}
+	return root.WriteFile(name, data, fileMode)
 }

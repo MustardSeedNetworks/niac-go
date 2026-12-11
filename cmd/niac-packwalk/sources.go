@@ -1,69 +1,46 @@
 package main
 
+import "slices"
+
 // packSource is one recording a shipped pack walk is prepared from.
 type packSource struct {
 	// name is the file written to internal/packwalks/walks, and the name a
 	// pack's walk_file uses.
 	name string
-	// path is the recording under the catalog's walks/ directory: the
-	// effective path of docs/recording-repair-2026-10-23/effective-recordings.csv,
-	// never a raw variant.
-	path string
-	// origin is the provenance line written into the walk's header, licence
-	// included.
-	origin string
+	// recording is the SHA-256 of the recording file under the catalog's
+	// walks/ directory: the effective recording of
+	// docs/recording-repair-2026-10-23/effective-recordings.csv, never a raw
+	// variant.
+	recording string
+	// device names the recorded model and firmware for the walk's header.
+	device string
 	// cuts are the recording's own identity subtrees beyond commonCuts: the
 	// vendor objects that name a model, version or serial the pack authors
 	// differently, and vendor tables that hold another site's names.
 	cuts []string
+	// keep, when set, admits only these subtrees of what the cuts leave: a
+	// recording whose vendor arcs are mostly tables keyed by the recorded
+	// unit's ports, chassis or peers ships only the arcs that describe the
+	// platform itself.
+	keep []string
 	// renames replace names the captured site gave its own things (volumes,
 	// outlets) inside string values, wherever they appear, so the tables
 	// that cross-reference them still agree.
 	renames map[string]string
-	// notice is the licence text the recording's terms require a
-	// redistribution to carry, written into the walk's header.
-	notice string
 }
 
-const snmpsimData = "snmpsim-data, BSD-2-Clause, Copyright (c) 2019 Ilya Etingof"
-
-// snmpsimDataLicence is snmpsim-data's licence, which a binary redistribution
-// must reproduce: each walk prepared from it carries the text in its header,
-// so it travels with the walk into every content library.
-const snmpsimDataLicence = `Copyright (c) 2019, Ilya Etingof <etingof@gmail.com>
-All rights reserved.
-
-Redistribution and use in source and binary forms, with or without
-modification, are permitted provided that the following conditions are met:
-
-  * Redistributions of source code must retain the above copyright notice,
-    this list of conditions and the following disclaimer.
-
-  * Redistributions in binary form must reproduce the above copyright notice,
-    this list of conditions and the following disclaimer in the documentation
-    and/or other materials provided with the distribution.
-
-THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
-AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
-IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
-ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE
-LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR
-CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF
-SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS
-INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN
-CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE)
-ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
-POSSIBILITY OF SUCH DAMAGE.`
-
-// sources lists every pack walk. Each one's licence permits redistribution in
-// the binary.
+// sources lists every pack walk.
 func sources() []packSource {
+	return slices.Concat(dataCentreSources(), siteSources())
+}
+
+// dataCentreSources are the walks of the firewall and the data-centre tier.
+func dataCentreSources() []packSource {
 	return []packSource{
 		{
-			name:   "pack-firewall-paloalto-pa5000.walk",
-			path:   "external/snmpsim-data/network/firewall/paloalto-pa-5000.snmprec.bz2",
-			origin: "Palo Alto Networks PA-5000 series, PAN-OS (" + snmpsimData + ")",
-			notice: snmpsimDataLicence,
+			name:      "pack-firewall-paloalto-pa5000.walk",
+			recording: "635282c2313cac59c558443dd60dbd3f1b00a718e8149be0d984db02e594992d",
+			device:    "Palo Alto Networks PA-5000 series, PAN-OS",
 			// panSys software, hardware and serial, and panChassisType: the
 			// pack authors its own PAN-OS release and chassis. The session
 			// table under panSession is keyed by the recorded unit's ifIndex
@@ -77,9 +54,9 @@ func sources() []packSource {
 			},
 		},
 		{
-			name:   "pack-hypervisor-vmware-esxi.walk",
-			path:   "sanitized/vmware/vmware-esxi-01.walk",
-			origin: "VMware ESXi host, captured by Mustard Seed Networks, sanitized",
+			name:      "pack-hypervisor-vmware-esxi.walk",
+			recording: "cd03552c88a95daabd9d4d70ce1e619a2dd18fa974869bf299f57f765d613306",
+			device:    "VMware ESXi 5.5",
 			// VMWARE-SYSTEM-MIB product, version and build; VMWARE-VMINFO-MIB's
 			// guest table names the captured site's virtual machines. The host
 			// resources device and installed-software tables and the VMware
@@ -107,10 +84,9 @@ func sources() []packSource {
 			},
 		},
 		{
-			name:   "pack-pdu-apc-rack-pdu.walk",
-			path:   "external/snmpsim-data/UPS/apc-8641.snmprec",
-			origin: "APC AP8641 metered-by-outlet rack PDU, Network Management Card AOS 6.7.2 (" + snmpsimData + ")",
-			notice: snmpsimDataLicence,
+			name:      "pack-pdu-apc-rack-pdu.walk",
+			recording: "5ecee897b96313df00c66f09430612751d205e431935306c4cee2b80a16f66a3",
+			device:    "APC AP8641 metered-by-outlet rack PDU, AOS 6.7.2",
 			// PowerNet-MIB: the captured unit's serial and MAC wherever an
 			// identity group repeats them, the people its two identity groups
 			// name as contact, and the whole management group, which holds
@@ -148,5 +124,75 @@ func sources() []packSource {
 				"SERVER01":                   "server-01",
 			},
 		},
+		{
+			name:      "pack-ups-apc-smart-ups-rt.walk",
+			recording: "6087634c7d3cba66e4e2591a5958e203494f60c8a8ecdd948546662a48436de0",
+			device:    "APC Smart-UPS RT 3000 XL, AOS 3.9.4",
+			// upsAdvIdentSerialNumber.
+			cuts: []string{"1.3.6.1.4.1.318.1.1.1.1.2.3"},
+		},
+		{
+			name:      "pack-nas-synology-ds214se.walk",
+			recording: "4c941face10ce65a908fbe3d508a8070c01ba5190fa042bd297ac27061c5e7ac",
+			device:    "Synology DiskStation DS214se, DSM 7.1",
+			// SYNOLOGY-SYSTEM-MIB serialNumber.
+			cuts: []string{"1.3.6.1.4.1.6574.1.5.2"},
+		},
+		{
+			name:      "pack-server-linux.walk",
+			recording: "6f406430419e506736f83e677c94da74d50ebda8d511b422ceae8634f9f9e2e7",
+			device:    "Ubuntu Server 22.04, Linux 5.15, net-snmp",
+			// The host resources device and processor tables describe the
+			// captured Xeon E5 host, which the pack's server would contradict,
+			// and enterprise 2238 is a third-party agent naming the captured
+			// host's own uplinks.
+			cuts: []string{"1.3.6.1.2.1.25.3", "1.3.6.1.4.1.2238"},
+		},
+		{
+			name:      "pack-controller-cisco-c9800-l.walk",
+			recording: "9b942df0fb364c38fa62c58153dea84dfe23af35c171d95345f8552b2250cd2c",
+			device:    "Cisco Catalyst 9800-L, IOS XE 17.9.4",
+			keep:      ciscoPlatformArcs(),
+		},
+	}
+}
+
+// siteSources are the walks of devices on a site's floors and in its POP.
+func siteSources() []packSource {
+	return []packSource{
+		{
+			name:      "pack-office-printer-hp-m480.walk",
+			recording: "21827425b5ee83c453ceb8155e70db7af13ffde859ebc8b60ae9b0c2b7db9448",
+			device:    "HP Color LaserJet MFP M480, FutureSmart",
+			// prtGeneralSerialNumber and the HP device-information serial.
+			cuts: []string{
+				"1.3.6.1.2.1.43.5.1.1.17",
+				"1.3.6.1.4.1.11.2.3.9.4.2.1.1.3.3",
+			},
+		},
+		{
+			name:      "pack-olt-calix-e7-2.walk",
+			recording: "fb29f6934ee6a597a024f1334b0f32dd16379773dbb7faacb23f02d55992f199",
+			device:    "Calix E7-2, AXOS",
+			// The ONT table only: the card table names the captured shelf, its
+			// serials and MAC, the port table is keyed by the captured unit's
+			// ports, and the scalar beside them is a serial.
+			keep: []string{"1.3.6.1.4.1.6321.1.2.4.2.6"},
+		},
+	}
+}
+
+// ciscoPlatformArcs are the Cisco MIBs that describe the platform rather than
+// the recorded network: environmental monitoring, CPU totals, memory pools
+// and redundancy state. The rest of a Cisco recording's enterprise content is
+// keyed by its ports, VLANs, QoS policies, chassis members or peers, which
+// the pack authors for itself, or, on a wireless controller, lists another
+// site's access points and clients.
+func ciscoPlatformArcs() []string {
+	return []string{
+		"1.3.6.1.4.1.9.9.13",
+		"1.3.6.1.4.1.9.9.48",
+		"1.3.6.1.4.1.9.9.109.1.1",
+		"1.3.6.1.4.1.9.9.176",
 	}
 }

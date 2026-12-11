@@ -45,8 +45,8 @@ const ciscoCodecSysObjectID = "1.3.6.1.4.1.5596.150.6.4.1"
 func commonProfiles() []DeviceProfile {
 	// The Network Management Card's sysObjectID is what the SNMP agent keys
 	// UPS-MIB on; a generic one would leave the pack's UPS answering as a host.
-	ups := newProfile("ups", "iot", "apc", "Smart-UPS SRT 3000", "APC Web/SNMP Management Card",
-		"AOS 2.6.1.8", synth.VendorGeneric, synth.TypeHost)
+	ups := walkBacked(newProfile("ups", "iot", "apc", "Smart-UPS RT 3000 XL", "APC Web/SNMP Management Card",
+		"AOS 3.9.4", synth.VendorGeneric, synth.TypeHost), "pack-ups-apc-smart-ups-rt.walk")
 	ups.SysObjectID = "1.3.6.1.4.1.318.1.3.27"
 	// Cisco's video codecs kept TANDBERG's enterprise arc after the
 	// acquisition, and that OID is what a discovery tool matches to file a
@@ -56,8 +56,8 @@ func commonProfiles() []DeviceProfile {
 	room.SysObjectID = ciscoCodecSysObjectID
 	return []DeviceProfile{
 		ups,
-		newProfile("nas", "iot", "synology", "DS1823xs+", "Synology DiskStation DS1823xs+",
-			"DSM 7.2.2", synth.VendorGeneric, synth.TypeHost),
+		walkBacked(newProfile("nas", "iot", "synology", "DS214se", "Synology DiskStation DS214se",
+			"DSM 7.1", synth.VendorGeneric, synth.TypeHost), "pack-nas-synology-ds214se.walk"),
 		// The model is the captured unit's: PowerNet-MIB names it in several
 		// places the walk keeps.
 		walkBacked(newProfile("pdu", "iot", "apc", "AP8641", "APC Metered-by-Outlet with Switching Rack PDU",
@@ -145,9 +145,9 @@ func endpointProfiles() []DeviceProfile {
 		newProfile("label-printer", "printer", "zebra", "ZD621",
 			"Zebra healthcare label printer", "Link-OS",
 			synth.VendorGeneric, synth.TypePrinter),
-		newProfile("office-printer", "printer", "hewlett packard",
-			"LaserJet Enterprise MFP M634", "Shared office multifunction printer",
-			"HP FutureSmart", synth.VendorGeneric, synth.TypePrinter),
+		walkBacked(newProfile("office-printer", "printer", "hewlett packard",
+			"Color LaserJet MFP M480", "Shared office multifunction printer",
+			"HP FutureSmart", synth.VendorGeneric, synth.TypePrinter), "pack-office-printer-hp-m480.walk"),
 		newProfile(
 			"plc",
 			"iot",
@@ -207,15 +207,15 @@ func endpointProfiles() []DeviceProfile {
 		// against. All three are typed iot: router or switch would make each a
 		// forwarding device (deviceclass.Forwards), and here each is a
 		// single-homed endpoint on the POP's data VLAN.
-		newProfile("olt", "iot", "calix", "E9-2", "Calix E9-2 Intelligent Edge optical line terminal",
-			"AXOS", synth.VendorGeneric, synth.TypeHost),
+		walkBacked(newProfile("olt", "iot", "calix", "E7-2", "Calix E7-2 optical line terminal",
+			"AXOS", synth.VendorGeneric, synth.TypeHost), "pack-olt-calix-e7-2.walk"),
 		newProfile("ont", "iot", "calix", "GigaPoint 803G", "Calix GigaPoint 803G optical network terminal",
 			"Calix ONT firmware", synth.VendorGeneric, synth.TypeHost),
 		newProfile("cpe-router", "iot", "adtran", "NetVanta 3140", "Adtran NetVanta 3140 business router",
 			"AOS", synth.VendorGeneric, synth.TypeHost),
-		newProfile("server", "server", "dell", "PowerEdge R660", "Dell PowerEdge R660",
-			"Ubuntu Server 26.04", synth.VendorGeneric, synth.TypeServer),
-		newProfile("controller", "server", "cisco", "Catalyst 9800-L", "Cisco Catalyst 9800-L",
-			"IOS XE 17.15.3", synth.VendorCiscoIOS, synth.TypeRouter),
+		walkBacked(newProfile("server", "server", "dell", "PowerEdge R660", "Dell PowerEdge R660",
+			"Ubuntu Server 26.04", synth.VendorGeneric, synth.TypeServer), "pack-server-linux.walk"),
+		walkBacked(newProfile("controller", "server", "cisco", "Catalyst 9800-L", "Cisco Catalyst 9800-L",
+			"IOS XE 17.15.3", synth.VendorCiscoIOS, synth.TypeRouter), "pack-controller-cisco-c9800-l.walk"),
 	}
 }

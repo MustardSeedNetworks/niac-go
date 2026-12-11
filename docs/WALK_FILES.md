@@ -99,10 +99,12 @@ roots.
 ## Pack walks
 
 The scenario packs replay real recordings as the base of their firewalls,
-hypervisor hosts and rack PDUs. NIAC ships these walks in the binary as
-`pack-*.walk` and installs any one missing into the content library's `walks/`
-directory every time the library opens, so a library from an earlier release
-gains them. It never overwrites a copy that is already there.
+hypervisor hosts, rack PDUs, UPSs, NAS units, Linux servers, wireless
+controllers, office printers and OLTs. NIAC ships these walks in the binary as
+`pack-*.walk` and installs them into the content library's `walks/` directory
+every time the library opens. The `pack-` names belong to NIAC: a copy that
+differs from the shipped walk, whether from an earlier release or edited by
+hand, is replaced, so give a walk of your own another name.
 
 A `walk_file` that names a pack walk bare, such as
 `pack-firewall-paloalto-pa5000.walk`, resolves to the configuration's own
@@ -138,8 +140,13 @@ go run ./cmd/niac-packwalk -catalog ../niac-demo-catalog
 It applies the cuts, renames the names a recorded site gave its own outlets
 and hosts, runs the sanitizer, and refuses a result that still holds a cut
 object, a credential, key material or a public address. The same check runs
-over every shipped walk in `go test ./internal/packwalks`. Each walk's header
-names its recording and carries the recording's licence notice.
+over every shipped walk in `go test ./internal/packwalks`. A walk's header
+holds only its provenance and the device it describes:
+
+```text
+# Source: captured
+# Device: APC AP8641 metered-by-outlet rack PDU, AOS 6.7.2, sanitized capture
+```
 
 ## Acceptance
 

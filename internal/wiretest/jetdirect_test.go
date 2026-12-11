@@ -29,7 +29,7 @@ func TestPackPrinterAnswersPJL(t *testing.T) {
 	}
 
 	for _, query := range []struct{ request, want string }{
-		{"\x1b%-12345X@PJL INFO ID\r\n\x1b%-12345X\r\n", "@PJL INFO ID\r\n\"HP LaserJet MFP M634\"\r\n\f"},
+		{"\x1b%-12345X@PJL INFO ID\r\n\x1b%-12345X\r\n", "@PJL INFO ID\r\n\"HP Color LaserJet MFP M480\"\r\n\f"},
 		{"@PJL INFO STATUS\r\n", "@PJL INFO STATUS\r\nCODE=10001\r\nDISPLAY=\"Ready\"\r\nONLINE=TRUE\r\n\f"},
 	} {
 		answer := pjlQuery(t, host, query.request)

@@ -1,5 +1,5 @@
 # Source: captured
-# Recording: VMware ESXi host, captured by Mustard Seed Networks, sanitized
+# Device: VMware ESXi 5.5, sanitized capture
 .1.3.6.1.2.1.25.1.1.0 = Timeticks: (165460900)
 .1.3.6.1.2.1.25.1.2.0 = Hex-STRING: 07 DE 02 0B 10 33 0F 00
 .1.3.6.1.2.1.25.1.3.0 = INTEGER: 37

@@ -104,7 +104,15 @@ func checkPackUPS(t *testing.T, pack string, device *config.Device) {
 		t.Errorf("%s %s: UPS has no SNMP agent", pack, device.Name)
 		return
 	}
-	next, _, err := snmp.NewAgent(device, 0).HandleGetNext(upsMIB)
+	// The stack loads a walk-backed UPS's walk after building its agent, and
+	// the walk is what decides whether UPS-MIB is the capture's or NIAC's.
+	agent := snmp.NewAgent(device, 0)
+	if walk := device.SNMPConfig.WalkFile; walk != "" {
+		if err := agent.LoadWalkFile(walk); err != nil {
+			t.Fatalf("%s %s: %v", pack, device.Name, err)
+		}
+	}
+	next, _, err := agent.HandleGetNext(upsMIB)
 	if err != nil || !strings.HasPrefix(next, upsMIB+".") {
 		t.Errorf("%s %s: GETNEXT %s = %q, %v; want a UPS-MIB object", pack, device.Name, upsMIB, next, err)
 	}
