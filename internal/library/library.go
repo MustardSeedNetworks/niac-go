@@ -108,8 +108,8 @@ func Open(root string) (*Library, error) {
 		return nil, fmt.Errorf("bootstrap starter walks: %w", bootstrapErr)
 	}
 	// After the starter bootstrap, which only fills an empty walks/. The
-	// scenario packs replay these, so every open restores any one missing,
-	// which is how a library from an earlier release gains them.
+	// scenario packs replay these, so every open brings them to the shipped
+	// content, which is how a library from an earlier release gains them.
 	if installErr := packwalks.Install(lib.SubDir(KindWalks)); installErr != nil {
 		_ = lib.draftRoot.Close()
 		return nil, fmt.Errorf("install pack walks: %w", installErr)

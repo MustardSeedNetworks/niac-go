@@ -22,43 +22,34 @@ func TestPrepare(t *testing.T) {
 				".1.3.6.1.6.3.15.1.2.2.1.3.1 = STRING: \"admin\"\n" +
 				".1.0.8802.1.1.2.1.4.1.1.9.1 = STRING: \"core-sw\"\n" +
 				vendor,
-			source:     packSource{origin: "test unit"},
-			contains:   []string{"# Source: captured\n# Recording: test unit\n", "= INTEGER: 42"},
+			source:     packSource{device: "Test unit 1, firmware 2"},
+			contains:   []string{"# Source: captured\n# Device: Test unit 1, firmware 2, sanitized capture\n", "= INTEGER: 42"},
 			notContain: []string{"dc01-pdu", "admin", "core-sw"},
 		},
 		{
 			name:       "applies the source's own cuts",
 			recording:  vendor + ".1.3.6.1.4.1.318.1.1.12.1.6.0 = STRING: \"ZA1234567890\"\n",
-			source:     packSource{origin: "test unit", cuts: []string{"1.3.6.1.4.1.318.1.1.12.1.6"}},
+			source:     packSource{device: "Test unit 1, firmware 2", cuts: []string{"1.3.6.1.4.1.318.1.1.12.1.6"}},
 			contains:   []string{"= INTEGER: 42"},
 			notContain: []string{"ZA1234567890"},
 		},
 		{
 			name:       "renames the site's own names in values",
 			recording:  vendor + ".1.3.6.1.4.1.318.1.1.26.9.4.3.1.3.1 = STRING: \"SRV-OPSHOST11\"\n",
-			source:     packSource{origin: "test unit", renames: map[string]string{"SRV-OPSHOST11": "server-11"}},
+			source:     packSource{device: "Test unit 1, firmware 2", renames: map[string]string{"SRV-OPSHOST11": "server-11"}},
 			contains:   []string{"\"server-11\""},
 			notContain: []string{"OPSHOST"},
 		},
 		{
-			name:      "carries the licence notice unsanitized",
-			recording: vendor,
-			source: packSource{
-				origin: "test unit",
-				notice: "Copyright (c) 2019, A Person <a@example.org>\nAll rights reserved.\n",
-			},
-			contains: []string{"#\n# Copyright (c) 2019, A Person <a@example.org>\n# All rights reserved.\n"},
-		},
-		{
 			name:      "refuses a recording the cuts empty",
 			recording: ".1.3.6.1.2.1.1.5.0 = STRING: \"x\"\n",
-			source:    packSource{origin: "test unit"},
+			source:    packSource{device: "Test unit 1, firmware 2"},
 			wantErr:   errEmptyAfterCut,
 		},
 		{
 			name:      "refuses key material the cuts leave",
 			recording: vendor + ".1.3.6.1.4.1.318.1.1.26.9.1.1.0 = STRING: \"-----BEGIN RSA PRIVATE KEY-----\"\n",
-			source:    packSource{origin: "test unit"},
+			source:    packSource{device: "Test unit 1, firmware 2"},
 			wantErr:   errNotSafe,
 		},
 	}

@@ -40,6 +40,9 @@ const (
 	// maxRecordingBytes bounds an expanded recording. The largest source a pack
 	// uses is well under 4 MiB; a decompression bomb is not.
 	maxRecordingBytes = 64 << 20
+	// sanitizedCapture ends every walk's device line: the walk is device data
+	// with everything identifying removed, not a copy of its recording.
+	sanitizedCapture = "sanitized capture"
 )
 
 func main() {
@@ -138,17 +141,9 @@ func prepare(recording []byte, source packSource) ([]byte, error) {
 		return nil, fmt.Errorf("sanitize: %w", err)
 	}
 
-	// The header goes on after sanitizing, which would otherwise rewrite the
-	// licence's own names and addresses.
 	var walk bytes.Buffer
 	walk.WriteString("# Source: captured\n")
-	_, _ = fmt.Fprintf(&walk, "# Recording: %s\n", source.origin)
-	if source.notice != "" {
-		walk.WriteString("#\n")
-		for line := range strings.Lines(source.notice) {
-			walk.WriteString(strings.TrimRight("# "+line, " \n") + "\n")
-		}
-	}
+	_, _ = fmt.Fprintf(&walk, "# Device: %s, %s\n", source.device, sanitizedCapture)
 	walk.Write(sanitized)
 	if findings := sanitize.Check(walk.Bytes()); len(findings) > 0 {
 		return nil, fmt.Errorf("%w: %s", errNotSafe, findings[0])

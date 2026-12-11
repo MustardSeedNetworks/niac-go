@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -49,7 +50,7 @@ func TestFindingsPassesWhatMayShip(t *testing.T) {
 		name string
 		line string
 	}{
-		{"comment", "# Recording: password=not-a-value"},
+		{"comment", "# Device: password=not-a-value"},
 		{"vendor counter", `.1.3.6.1.4.1.25461.2.1.2.3.1.0 = Gauge32: 412`},
 		{"sanitized address", `.1.3.6.1.4.1.9999.3.0 = IpAddress: 10.71.4.2`},
 		{"documentation address", `.1.3.6.1.4.1.9999.3.0 = IpAddress: 192.0.2.10`},
@@ -79,9 +80,7 @@ func TestShippedPackWalksAreSafeToShip(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if !bytes.HasPrefix(content, []byte("# Source: captured\n# Recording: ")) {
-				t.Error("walk does not open with its provenance header")
-			}
+			assertHeader(t, content)
 			if findings := sanitize.Check(content); len(findings) > 0 {
 				t.Errorf("%d sanitize finding(s), first: %s", len(findings), findings[0])
 			}
@@ -94,6 +93,35 @@ func TestShippedPackWalksAreSafeToShip(t *testing.T) {
 			}
 		})
 	}
+}
+
+// headerRe is the whole header a pack walk may carry: its provenance, then
+// the device it was recorded from. Anything else in a comment (where it was
+// obtained, whose terms it came under) does not belong in a shipped walk.
+var (
+	headerRe  = regexp.MustCompile(`\A# Source: captured\n# Device: [^\n#]+, sanitized capture\n`)
+	foreignRe = regexp.MustCompile(`(?i)copyright|licen[cs]e|redistribut|rights reserved|warrant|snmpsim|librenms|github|https?://`)
+)
+
+func assertHeader(t *testing.T, content []byte) {
+	t.Helper()
+	header := headerRe.Find(content)
+	if header == nil {
+		t.Fatalf("walk does not open with the pack walk header:\n%s", firstLines(content, 3))
+	}
+	if match := foreignRe.Find(header); match != nil {
+		t.Errorf("header names %q", match)
+	}
+	for line := range strings.Lines(string(content[len(header):])) {
+		if strings.HasPrefix(line, "#") {
+			t.Fatalf("comment past the header: %q", line)
+		}
+	}
+}
+
+func firstLines(content []byte, n int) string {
+	lines := strings.SplitAfterN(string(content), "\n", n+1)
+	return strings.Join(lines[:min(n, len(lines))], "")
 }
 
 func TestHasNamesOnlyAShippedWalk(t *testing.T) {
@@ -117,35 +145,65 @@ func TestHasNamesOnlyAShippedWalk(t *testing.T) {
 	}
 }
 
-// Install fills in what is missing and never touches a file that is there: a
-// library upgraded from a release without pack walks gains them, and an
-// operator's own file of the same name survives.
-func TestInstallWritesOnlyMissingWalks(t *testing.T) {
+// Install leaves a library holding exactly the shipped walks: it fills in
+// what is missing, replaces a copy an earlier release prepared differently or
+// an operator edited, replaces a link in a walk's place without writing
+// through it, and leaves every other file alone.
+func TestInstallLeavesTheShippedWalks(t *testing.T) {
 	names := packwalks.Names()
-	kept := names[0]
-	dir := t.TempDir()
-	operatorCopy := []byte(".1.3.6.1.4.1.9999.1.0 = STRING: \"mine\"\n")
-	if err := os.WriteFile(filepath.Join(dir, kept), operatorCopy, 0o600); err != nil {
+	stale := []byte("# Source: captured\n# Recording: an earlier release\n.1.3.6.1.4.1.9999.1.0 = STRING: \"old\"\n")
+	tests := []struct {
+		name    string
+		prepare func(t *testing.T, dir, outside string)
+	}{
+		{"empty library", func(*testing.T, string, string) {}},
+		{"stale copy", func(t *testing.T, dir, _ string) {
+			writeFile(t, filepath.Join(dir, names[0]), stale)
+		}},
+		{"link in a walk's place", func(t *testing.T, dir, outside string) {
+			writeFile(t, outside, stale)
+			if err := os.Symlink(outside, filepath.Join(dir, names[0])); err != nil {
+				t.Skipf("symlink: %v", err)
+			}
+		}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			dir := t.TempDir()
+			outside := filepath.Join(t.TempDir(), "target.walk")
+			operator := filepath.Join(dir, "site-core.walk")
+			writeFile(t, operator, stale)
+			tt.prepare(t, dir, outside)
+
+			for range 2 {
+				if err := packwalks.Install(dir); err != nil {
+					t.Fatalf("Install: %v", err)
+				}
+			}
+
+			for _, name := range names {
+				info, err := os.Lstat(filepath.Join(dir, name))
+				if err != nil || !info.Mode().IsRegular() {
+					t.Fatalf("%s is not an installed file: %v", name, err)
+				}
+				got, _ := os.ReadFile(filepath.Join(dir, name))
+				want, _ := packwalks.Content(name)
+				if !bytes.Equal(got, want) {
+					t.Errorf("%s holds %d bytes, want the shipped %d", name, len(got), len(want))
+				}
+			}
+			for _, untouched := range []string{operator, outside} {
+				if got, err := os.ReadFile(untouched); err == nil && !bytes.Equal(got, stale) {
+					t.Errorf("%s was rewritten", untouched)
+				}
+			}
+		})
+	}
+}
+
+func writeFile(t *testing.T, path string, data []byte) {
+	t.Helper()
+	if err := os.WriteFile(path, data, 0o600); err != nil {
 		t.Fatal(err)
-	}
-
-	for range 2 {
-		if err := packwalks.Install(dir); err != nil {
-			t.Fatalf("Install: %v", err)
-		}
-	}
-
-	for _, name := range names {
-		got, err := os.ReadFile(filepath.Join(dir, name))
-		if err != nil {
-			t.Fatalf("%s not installed: %v", name, err)
-		}
-		want, _ := packwalks.Content(name)
-		if name == kept {
-			want = operatorCopy
-		}
-		if !bytes.Equal(got, want) {
-			t.Errorf("%s holds %d bytes, want %d", name, len(got), len(want))
-		}
 	}
 }

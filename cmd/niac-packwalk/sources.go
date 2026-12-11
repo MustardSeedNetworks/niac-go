@@ -9,9 +9,8 @@ type packSource struct {
 	// effective path of docs/recording-repair-2026-10-23/effective-recordings.csv,
 	// never a raw variant.
 	path string
-	// origin is the provenance line written into the walk's header, licence
-	// included.
-	origin string
+	// device names the recorded model and firmware for the walk's header.
+	device string
 	// cuts are the recording's own identity subtrees beyond commonCuts: the
 	// vendor objects that name a model, version or serial the pack authors
 	// differently, and vendor tables that hold another site's names.
@@ -20,50 +19,15 @@ type packSource struct {
 	// outlets) inside string values, wherever they appear, so the tables
 	// that cross-reference them still agree.
 	renames map[string]string
-	// notice is the licence text the recording's terms require a
-	// redistribution to carry, written into the walk's header.
-	notice string
 }
 
-const snmpsimData = "snmpsim-data, BSD-2-Clause, Copyright (c) 2019 Ilya Etingof"
-
-// snmpsimDataLicence is snmpsim-data's licence, which a binary redistribution
-// must reproduce: each walk prepared from it carries the text in its header,
-// so it travels with the walk into every content library.
-const snmpsimDataLicence = `Copyright (c) 2019, Ilya Etingof <etingof@gmail.com>
-All rights reserved.
-
-Redistribution and use in source and binary forms, with or without
-modification, are permitted provided that the following conditions are met:
-
-  * Redistributions of source code must retain the above copyright notice,
-    this list of conditions and the following disclaimer.
-
-  * Redistributions in binary form must reproduce the above copyright notice,
-    this list of conditions and the following disclaimer in the documentation
-    and/or other materials provided with the distribution.
-
-THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
-AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
-IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
-ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE
-LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR
-CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF
-SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS
-INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN
-CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE)
-ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
-POSSIBILITY OF SUCH DAMAGE.`
-
-// sources lists every pack walk. Each one's licence permits redistribution in
-// the binary.
+// sources lists every pack walk.
 func sources() []packSource {
 	return []packSource{
 		{
 			name:   "pack-firewall-paloalto-pa5000.walk",
 			path:   "external/snmpsim-data/network/firewall/paloalto-pa-5000.snmprec.bz2",
-			origin: "Palo Alto Networks PA-5000 series, PAN-OS (" + snmpsimData + ")",
-			notice: snmpsimDataLicence,
+			device: "Palo Alto Networks PA-5000 series, PAN-OS",
 			// panSys software, hardware and serial, and panChassisType: the
 			// pack authors its own PAN-OS release and chassis. The session
 			// table under panSession is keyed by the recorded unit's ifIndex
@@ -79,7 +43,7 @@ func sources() []packSource {
 		{
 			name:   "pack-hypervisor-vmware-esxi.walk",
 			path:   "sanitized/vmware/vmware-esxi-01.walk",
-			origin: "VMware ESXi host, captured by Mustard Seed Networks, sanitized",
+			device: "VMware ESXi 5.5",
 			// VMWARE-SYSTEM-MIB product, version and build; VMWARE-VMINFO-MIB's
 			// guest table names the captured site's virtual machines. The host
 			// resources device and installed-software tables and the VMware
@@ -109,8 +73,7 @@ func sources() []packSource {
 		{
 			name:   "pack-pdu-apc-rack-pdu.walk",
 			path:   "external/snmpsim-data/UPS/apc-8641.snmprec",
-			origin: "APC AP8641 metered-by-outlet rack PDU, Network Management Card AOS 6.7.2 (" + snmpsimData + ")",
-			notice: snmpsimDataLicence,
+			device: "APC AP8641 metered-by-outlet rack PDU, AOS 6.7.2",
 			// PowerNet-MIB: the captured unit's serial and MAC wherever an
 			// identity group repeats them, the people its two identity groups
 			// name as contact, and the whole management group, which holds
