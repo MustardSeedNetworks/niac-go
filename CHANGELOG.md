@@ -5,6 +5,18 @@ All notable changes to NIAC will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.147.0](https://github.com/MustardSeedNetworks/niac-go/compare/v0.146.1...v0.147.0) (2026-12-11)
+
+
+### Features
+
+* **daemon:** restart NIAC from Settings, re-executed in place ([#3402](https://github.com/MustardSeedNetworks/niac-go/issues/3402)) ([23d1127](https://github.com/MustardSeedNetworks/niac-go/commit/23d11270d6f0d27400a136912de0dba8813580a3))
+
+
+### Bug Fixes
+
+* **deps:** update module golang.org/x/net to v0.64.0 [security] ([#3446](https://github.com/MustardSeedNetworks/niac-go/issues/3446)) ([3671741](https://github.com/MustardSeedNetworks/niac-go/commit/3671741f42e84d49f588e0232ce5a2282a253363))
+
 ## [0.146.1](https://github.com/MustardSeedNetworks/niac-go/compare/v0.146.0...v0.146.1) (2026-12-11)
 
 
