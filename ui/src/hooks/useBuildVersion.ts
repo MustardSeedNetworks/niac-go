@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { pageFetch } from '../api/requestCore';
+import { pageFetch } from '../api/pageFetch';
 import { warnOnce } from '../utils/diagnostics';
 
 /**

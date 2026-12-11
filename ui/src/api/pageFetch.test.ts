@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { pageFetch } from './requestCore';
+import { pageFetch } from './pageFetch';
 
 const mockFetch = vi.fn<typeof fetch>();
 

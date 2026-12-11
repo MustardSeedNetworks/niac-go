@@ -1,11 +1,11 @@
 import { warnOnce } from '../utils/diagnostics';
+import { pageFetch } from './pageFetch';
 import { parseApiError } from './parseApiError';
 import {
   AUTH_DISCONNECT_EVENT,
   buildUrl,
   fetchCSRFToken,
   LOGOUT_PATH,
-  pageFetch,
   refreshSession,
   resetSession,
 } from './requestCore';

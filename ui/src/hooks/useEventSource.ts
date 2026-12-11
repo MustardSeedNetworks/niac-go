@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { pageFetch } from '../api/pageFetch';
 import { parseApiError } from '../api/parseApiError';
 import {
   buildRequestHeaders,
   buildUrl,
   notifyIfAuthenticationFailed,
-  pageFetch,
   refreshSession,
 } from '../api/requestCore';
 

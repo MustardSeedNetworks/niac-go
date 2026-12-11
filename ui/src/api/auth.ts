@@ -1,5 +1,6 @@
+import { pageFetch } from './pageFetch';
 import { parseApiError } from './parseApiError';
-import { buildUrl, pageFetch, resetSession } from './requestCore';
+import { buildUrl, resetSession } from './requestCore';
 import type { SessionInfo } from './session';
 
 /**

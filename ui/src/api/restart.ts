@@ -1,6 +1,7 @@
 import { warnOnce } from '../utils/diagnostics';
 import { NetworkError, TimeoutError } from './errors';
-import { buildUrl, pageFetch, requestJson } from './requestCore';
+import { pageFetch } from './pageFetch';
+import { buildUrl, requestJson } from './requestCore';
 import { NO_RETRY, stepUpHeaders } from './stepUp';
 
 /**
