@@ -214,8 +214,25 @@ PROBE_SESSIONS=()
 
 cleanup() {
 	release_probes
+	restore_release
 	[[ -n "${DOWNLOAD_DIR:-}" ]] && rm -rf "$DOWNLOAD_DIR"
 	return 0
+}
+
+# Set while the host carries the baseline build instead of the release under
+# test. A run that stops there would otherwise leave the host downgraded with
+# nothing saying so (#3440), so the exit path puts the release back.
+RESTORE_RELEASE=no
+
+restore_release() {
+	[[ "$RESTORE_RELEASE" == yes ]] || return 0
+	printf '\n\033[1m==> Restoring %s: the run stopped with %s installed\033[0m\n' "$VERSION" "$INSTALLED_FIRST" >&2
+	if install_package "$REMOTE_PACKAGE" "$FORMAT" install >/dev/null 2>&1; then
+		printf '%s is installed again on %s\n' "$VERSION" "$HOST" >&2
+	else
+		printf '\033[31mwarning:\033[0m %s is left on %s; reinstall %s with: scripts/lab/deploy-validate.sh --host %s --version %s --from-version none\n' \
+			"$INSTALLED_FIRST" "$HOST" "$VERSION" "$HOST" "$VERSION" >&2
+	fi
 }
 
 release_probes() {
@@ -260,17 +277,31 @@ probe_interface() {
 }
 
 # The first scenario the daemon itself offers, so this script never needs to
-# know where the library lives.
+# know where the library lives. Starting one needs an administrator: a fresh
+# install has none until it is claimed, and the daemon then answers with an
+# error object whose message and hint are the operator's next step (#3440).
 library_scenario() {
-	api_get /api/v1/library/networks |
-		python3 -c '
+	local out
+	out="$(api_get /api/v1/library/networks | python3 -c '
 import json, sys
 
-entries = json.load(sys.stdin)
+raw = sys.stdin.read()
+try:
+    entries = json.loads(raw)
+except json.JSONDecodeError:
+    print(f"/api/v1/library/networks did not answer with JSON: {raw[:200]!r}")
+    sys.exit(1)
+if isinstance(entries, dict):
+    reason = entries.get("message") or entries.get("code") or "an unexpected response"
+    hint = entries.get("hint")
+    print(f"cannot list scenarios to start: {reason}" + (f" Next: {hint}" if hint else ""))
+    sys.exit(1)
 if not entries:
-    sys.exit("the daemon offers no library scenario to start")
+    print("the daemon offers no library scenario to start")
+    sys.exit(1)
 print(entries[0]["name"])
-'
+')" || die "${out:-the scenario list request to ${API_URL} failed}; then re-run deploy-validate"
+	printf '%s' "$out"
 }
 
 # Start by name, which is the only spelling an operator has: where the library
@@ -352,16 +383,21 @@ stage_release() {
 	local version="$1" pattern local_package
 	pattern="$(asset_pattern "$FORMAT" "$ARCH" "$version")"
 	step "Downloading $pattern from $version" >&2
-	gh release download "$version" --pattern "$pattern" --dir "$DOWNLOAD_DIR" >&2
+	# This runs inside $(...), where set -e does not stop on a failed command,
+	# so each step that can fail says so itself (#3440).
+	gh release download "$version" --pattern "$pattern" --dir "$DOWNLOAD_DIR" >&2 ||
+		die "downloading $pattern from release $version failed"
 	local_package="$DOWNLOAD_DIR/$pattern"
-	scp -o BatchMode=yes -q "$local_package" "$HOST:/tmp/$pattern"
+	scp -o BatchMode=yes -q "$local_package" "$HOST:/tmp/$pattern" ||
+		die "copying $pattern to $HOST:/tmp failed (scp needs the host's sftp subsystem)"
 	printf '/tmp/%s' "$pattern"
 }
 
 if [[ -n "$PACKAGE" ]]; then
 	[[ -f "$PACKAGE" ]] || die "no such package: $PACKAGE"
 	REMOTE_PACKAGE="/tmp/$(basename "$PACKAGE")"
-	scp -o BatchMode=yes -q "$PACKAGE" "$HOST:$REMOTE_PACKAGE"
+	scp -o BatchMode=yes -q "$PACKAGE" "$HOST:$REMOTE_PACKAGE" ||
+		die "copying $PACKAGE to $HOST:$REMOTE_PACKAGE failed (scp needs the host's sftp subsystem)"
 	REMOTE_FROM_PACKAGE="$REMOTE_PACKAGE"
 else
 	command -v gh >/dev/null 2>&1 || die "gh is required to download the release asset"
@@ -382,7 +418,17 @@ else
 	UPGRADE_MODE=install
 fi
 
+# A daemon already answering here can say before anything is installed
+# whether a simulation will be startable; on a fresh host there is nothing to
+# ask yet, and the same check runs after the first install.
+if API_URL="$(listen_url)" && fetch_version_json | grep -q '"version"'; then
+	step "Preflight: the installed daemon can list a scenario to start"
+	library_scenario >/dev/null
+	pass "an administrator exists and the library offers a scenario"
+fi
+
 step "Install 1 of 2: $INSTALLED_FIRST (this host may or may not already carry a configuration)"
+[[ "$UPGRADE_MODE" == install ]] && RESTORE_RELEASE=yes
 install_package "$REMOTE_FROM_PACKAGE" "$FORMAT" baseline
 wait_healthy
 assert_version_payload "$INSTALLED_FIRST"
@@ -413,6 +459,7 @@ fi
 step "Install 2 of 2: $VERSION, over the configuration the first one created"
 BEFORE_RESTARTS="$(restart_count)"
 install_package "$REMOTE_PACKAGE" "$FORMAT" "$UPGRADE_MODE"
+RESTORE_RELEASE=no
 wait_healthy
 assert_version_payload "$VERSION"
 pass "/__version reports $(strip_v "$VERSION") after installing over an existing configuration"
