@@ -117,6 +117,18 @@ operations:
     summary: Sign out
     description: Ends the session and clears its cookies.
     tags: [Authentication]
+  POST /api/v1/service/restart:
+    summary: Restart NIAC
+    description: >
+      Admin scope, a CSRF token and, from a browser session, a step-up token in
+      `X-Niac-Step-Up` (ADR 0010); an API token is refused. Answers 202
+      `{startedAt}` before the restart begins: the daemon then shuts down
+      gracefully and re-executes itself in place (macOS, Linux; same PID, no
+      restart counted) or runs again inside the service (Windows). Every
+      session ends; saved simulations come back. A client polls `/__version`
+      until its `startedAt` differs, then signs in again. Logged as
+      event=service.restart_requested.
+    tags: [Authentication]
   POST /api/v1/auth/step-up:
     summary: Re-enter the password to confirm a sensitive action
     description: >

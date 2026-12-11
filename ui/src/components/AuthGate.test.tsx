@@ -11,6 +11,14 @@ const mocks = vi.hoisted(() => ({
   completeSetup: vi.fn(),
   login: vi.fn(),
   completeRecovery: vi.fn(),
+  daemonStartedAt: vi.fn(),
+}));
+
+vi.mock('../api/restart', () => ({
+  RESTART_PENDING_EVENT: 'niac:restart-pending',
+  RESTART_ABANDONED_EVENT: 'niac:restart-abandoned',
+  RESTARTING_EVENT: 'niac:restarting',
+  daemonStartedAt: mocks.daemonStartedAt,
 }));
 
 vi.mock('../api/requestCore', () => ({
@@ -198,6 +206,62 @@ describe('AuthGate', () => {
       'sudo -u niac touch /data/auth-recovery/recover',
     );
     expect(screen.queryByTestId('forgot-password')).toBeNull();
+  });
+
+  it('shows the restart screen, not "session expired", then sign-in once NIAC is back', async () => {
+    mocks.fetchSession.mockResolvedValueOnce({ scope: 'admin' });
+    mocks.getSetupStatus.mockResolvedValue({ needsSetup: false });
+    mocks.daemonStartedAt.mockResolvedValue('2026-12-09T12:00:09Z');
+    renderGate();
+    await screen.findByText('protected content');
+
+    act(() => {
+      window.dispatchEvent(new Event('niac:restart-pending'));
+      // The restarted daemon can refuse the app's other requests before the
+      // browser reads the 202: that is the restart, not an expired session.
+      window.dispatchEvent(new Event('niac:authentication-required'));
+      window.dispatchEvent(new CustomEvent('niac:restarting', { detail: '2026-12-09T12:00:00Z' }));
+    });
+
+    expect(await screen.findByTestId('login-notice')).toHaveTextContent('restart.done');
+    expect(screen.queryByText('auth.sessionExpired')).toBeNull();
+  });
+
+  it('keeps the restart notice when a request from before the restart is refused late', async () => {
+    mocks.fetchSession.mockResolvedValueOnce({ scope: 'admin' });
+    mocks.getSetupStatus.mockResolvedValue({ needsSetup: false });
+    mocks.daemonStartedAt.mockResolvedValue('2026-12-09T12:00:09Z');
+    renderGate();
+    await screen.findByText('protected content');
+
+    act(() => {
+      window.dispatchEvent(new Event('niac:restart-pending'));
+      window.dispatchEvent(new CustomEvent('niac:restarting', { detail: '2026-12-09T12:00:00Z' }));
+    });
+    expect(await screen.findByTestId('login-notice')).toHaveTextContent('restart.done');
+
+    // A request the app sent to the old daemon is answered by the new one with
+    // a 401 after sign-in is already on screen.
+    await act(async () => {
+      window.dispatchEvent(new Event('niac:authentication-required'));
+    });
+
+    expect(screen.getByTestId('login-notice')).toHaveTextContent('restart.done');
+  });
+
+  it('treats a session that ends after an abandoned restart as expired', async () => {
+    mocks.fetchSession.mockResolvedValueOnce({ scope: 'admin' });
+    mocks.getSetupStatus.mockResolvedValue({ needsSetup: false });
+    renderGate();
+    await screen.findByText('protected content');
+
+    act(() => {
+      window.dispatchEvent(new Event('niac:restart-pending'));
+      window.dispatchEvent(new Event('niac:restart-abandoned'));
+      window.dispatchEvent(new Event('niac:authentication-required'));
+    });
+
+    expect(await screen.findByTestId('login-notice')).toHaveTextContent('auth.sessionExpired');
   });
 
   it('returns to sign-in when the session ends while the app is open', async () => {

@@ -21,7 +21,13 @@ export async function withIsolatedDaemon(
   request: APIRequestContext,
   // restart stops the daemon and starts it again on the same data root,
   // address and flags, as a service restart would.
-  check: (baseURL: string, restart: () => Promise<void>) => Promise<void>,
+  // pid is the running daemon's process ID, so a test can tell an in-place
+  // re-exec (same PID) from a new process.
+  check: (
+    baseURL: string,
+    restart: () => Promise<void>,
+    pid: () => number | undefined,
+  ) => Promise<void>,
   attachmentPolicy = 'e2e-dry-run0=access:200',
   // Runs with the daemon's data root before it starts, to leave state behind
   // the way an earlier run would have (the recovery record lives in <root>/state).
@@ -111,10 +117,14 @@ export async function withIsolatedDaemon(
     };
     let running = await launch();
     try {
-      await check(baseURL, async () => {
-        await stopIsolatedDaemon(running.daemon, running.closed);
-        running = await launch();
-      });
+      await check(
+        baseURL,
+        async () => {
+          await stopIsolatedDaemon(running.daemon, running.closed);
+          running = await launch();
+        },
+        () => (running.daemon.exitCode === null ? running.daemon.pid : undefined),
+      );
     } finally {
       await stopIsolatedDaemon(running.daemon, running.closed);
     }

@@ -6,6 +6,7 @@ import '../i18n';
 import { SettingsDrawer } from './SettingsDrawer';
 
 vi.mock('../api/requestCore', () => ({ request: vi.fn().mockResolvedValue({}) }));
+vi.mock('../contexts/ScopeContext', () => ({ useScope: () => ({ isAdmin: true }) }));
 
 it('offers exactly Appearance, Daemon and About, opening on Appearance', () => {
   render(

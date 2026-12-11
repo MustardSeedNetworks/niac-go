@@ -148,6 +148,10 @@ type Daemon struct {
 	// Read it through deviceBudget.
 	maxDevices int
 
+	// restart carries an administrator's restart request to the process
+	// loop (RequestRestart).
+	restart chan struct{}
+
 	mu         sync.RWMutex
 	simulation *Simulation
 	sessions   *sessionRegistry
@@ -220,6 +224,7 @@ func NewDaemon(cfg Config) (*Daemon, error) {
 		listInterfaces:         hostInterfaceNames,
 		maxDevices:             capacity.MaxDevices(),
 		sessions:               newSessionRegistry(),
+		restart:                make(chan struct{}, 1),
 		trunks:                 make(map[string]*managedTrunkCapture),
 		startSimulation:        startSimulationResources,
 		captureInterfaceExists: capture.InterfaceExists,
@@ -280,6 +285,7 @@ func (d *Daemon) Start() error {
 		TrustedProxies:      d.cfg.TrustedProxies,
 		DataDir:             d.cfg.DataDir,
 		InstallPack:         d.InstallPack,
+		RequestRestart:      d.RequestRestart,
 		// Stack, Config, etc. will be nil until simulation starts
 	}
 
@@ -372,48 +378,6 @@ func (d *Daemon) TokenScopeCounts() (int, int, int) {
 		return 0, 0, 0
 	}
 	return d.apiServer.TokenScopeCounts()
-}
-
-// Shutdown gracefully shuts down the daemon.
-func (d *Daemon) Shutdown(ctx context.Context) error {
-	// Preserve active launch intent across process and host restarts.
-	d.mu.Lock()
-	if d.sessions != nil {
-		for d.sessions.len() > 0 {
-			d.simulation = d.sessions.first()
-			if stopErr := d.stopSimulationLocked(false); stopErr != nil {
-				logging.Errorf("Error stopping simulation: %v", stopErr)
-				break
-			}
-		}
-	}
-	d.mu.Unlock()
-
-	// Stop standalone capture if running. StopCapture is idempotent so
-	// the no-capture case is a fast nil return.
-	if captureErr := d.StopCapture(); captureErr != nil {
-		logging.Errorf("Error stopping standalone capture: %v", captureErr)
-	}
-
-	d.stopAttachmentPolicyWatch(ctx)
-
-	// Shutdown API server
-	if d.apiServer != nil {
-		shutdownErr := d.apiServer.Shutdown(ctx)
-		if shutdownErr != nil {
-			return fmt.Errorf("shutdown API server: %w", shutdownErr)
-		}
-	}
-
-	// Close storage
-	if d.storage != nil {
-		closeErr := d.storage.Close()
-		if closeErr != nil {
-			logging.Errorf("Error closing storage: %v", closeErr)
-		}
-	}
-
-	return nil
 }
 
 // maxSimulationConfigSize limits the size of inline-posted simulation configs.

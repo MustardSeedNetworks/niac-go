@@ -1,4 +1,4 @@
-import { type ReactElement, type ReactNode, useCallback, useEffect, useState } from 'react';
+import { type ReactElement, type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toActionError } from '../api/actionError';
 import {
@@ -8,11 +8,13 @@ import {
   type SetupStatus,
 } from '../api/auth';
 import { AUTH_DISCONNECT_EVENT, AUTH_FAILURE_EVENT, resetSession } from '../api/requestCore';
+import { RESTART_ABANDONED_EVENT, RESTART_PENDING_EVENT, RESTARTING_EVENT } from '../api/restart';
 import { type DisconnectDetail, fetchSession } from '../api/session';
 import type { ActionErrorValue } from '../shared/ActionError';
 import { ActionFailure } from '../ui/ActionFailure';
 import { warnOnce } from '../utils/diagnostics';
 import { LoginForm, RecoveryForm, SetupForm } from './auth/AuthForms';
+import { RestartProgress } from './RestartProgress';
 
 interface AuthGateProps {
   children: ReactNode;
@@ -24,6 +26,7 @@ type GateState =
   | { step: 'setup'; setup: SetupStatus }
   | { step: 'login'; recovery: RecoveryStatus | null }
   | { step: 'recovery'; recovery: RecoveryStatus }
+  | { step: 'restarting'; since: string }
   | { step: 'authenticated' };
 
 /**
@@ -37,6 +40,9 @@ export function AuthGate({ children }: AuthGateProps): ReactElement {
   const { t } = useTranslation('common');
   const [state, setState] = useState<GateState>({ step: 'checking' });
   const [notice, setNotice] = useState('');
+  // While NIAC restarts, the requests that fail because the session ended are
+  // expected; the restart screen, not "session expired", is what to show.
+  const restarting = useRef(false);
 
   const showSignIn = useCallback(async () => {
     try {
@@ -73,7 +79,38 @@ export function AuthGate({ children }: AuthGateProps): ReactElement {
   }, [showSignIn]);
 
   useEffect(() => {
+    const restartAccepted = (event: Event) => {
+      restarting.current = true;
+      resetSession();
+      setState({ step: 'restarting', since: (event as CustomEvent<string>).detail });
+    };
+    const pending = () => {
+      restarting.current = true;
+    };
+    const abandoned = () => {
+      restarting.current = false;
+    };
+    window.addEventListener(RESTART_PENDING_EVENT, pending);
+    window.addEventListener(RESTART_ABANDONED_EVENT, abandoned);
+    window.addEventListener(RESTARTING_EVENT, restartAccepted);
+    return () => {
+      window.removeEventListener(RESTART_PENDING_EVENT, pending);
+      window.removeEventListener(RESTART_ABANDONED_EVENT, abandoned);
+      window.removeEventListener(RESTARTING_EVENT, restartAccepted);
+    };
+  }, []);
+
+  // restarting stays set until the next sign-in: a request sent to the old
+  // daemon can be refused by the new one after sign-in is on screen, and that
+  // refusal is the same ended session, not a second one to report.
+  const restarted = useCallback(() => {
+    setNotice(t('restart.done'));
+    void showSignIn();
+  }, [showSignIn, t]);
+
+  useEffect(() => {
     const expired = () => {
+      if (restarting.current) return;
       resetSession();
       setNotice(t('auth.sessionExpired'));
       void showSignIn();
@@ -94,6 +131,7 @@ export function AuthGate({ children }: AuthGateProps): ReactElement {
 
   // Sign-in and setup answer with the session cookies; the app takes over.
   const signedIn = () => {
+    restarting.current = false;
     setNotice('');
     setState({ step: 'authenticated' });
   };
@@ -101,6 +139,8 @@ export function AuthGate({ children }: AuthGateProps): ReactElement {
   switch (state.step) {
     case 'authenticated':
       return <>{children}</>;
+    case 'restarting':
+      return <RestartProgress since={state.since} onBack={restarted} />;
     case 'checking':
       return (
         <main className="grid min-h-screen place-items-center bg-surface-base text-text-primary">

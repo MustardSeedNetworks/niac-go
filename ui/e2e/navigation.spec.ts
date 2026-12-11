@@ -48,8 +48,14 @@ test.describe('Navigation', () => {
   });
 
   test('browser back button restores the previous route', async ({ page }) => {
+    // Each page renders before the next step: WebKit can still be settling
+    // the app's own history entry for a page when goto or goBack arrives, and
+    // then Back has nothing to return to (#3451).
+    const title = page.getByTestId('page-header-title');
     await page.goto('/devices', { waitUntil: 'domcontentloaded' });
+    await expect(title).toHaveText(/devices$/i, { timeout: 15000 });
     await page.goto('/topology', { waitUntil: 'domcontentloaded' });
+    await expect(title).toHaveText(/topology/i, { timeout: 15000 });
     await page.goBack();
     await expect(page).toHaveURL(/devices/, { timeout: 15000 });
   });

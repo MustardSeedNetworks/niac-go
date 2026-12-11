@@ -30,6 +30,7 @@ import { layout } from '../styles/themeLayout';
 import { cn } from '../styles/themeUtils';
 import { ActionFailure } from '../ui/ActionFailure';
 import { ConnectionStatus } from '../ui/ConnectionStatus';
+import { RestartNiac } from './RestartNiac';
 import { TrustCertificate } from './TrustCertificate';
 
 interface SettingsDrawerProps {
@@ -96,6 +97,7 @@ export function SettingsDrawer({
                 onRecheck={onRecheckConnection}
               />
               <TrustCertificateSection />
+              <RestartSection />
             </>
           )}
           {activeTab === 'about' && <AboutSection version={version} />}
@@ -230,6 +232,15 @@ function TrustCertificateSection(): ReactElement {
   return (
     <Section title={t('trustCertificate.title')}>
       <TrustCertificate />
+    </Section>
+  );
+}
+
+function RestartSection(): ReactElement {
+  const { t } = useTranslation('common');
+  return (
+    <Section title={t('restart.title')}>
+      <RestartNiac />
     </Section>
   );
 }

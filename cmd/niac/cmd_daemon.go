@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net"
 	"os"
@@ -11,6 +12,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/MustardSeedNetworks/foundation/pkg/reexec"
 	"github.com/spf13/cobra"
 
 	frl "github.com/MustardSeedNetworks/foundation/pkg/ratelimit"
@@ -131,7 +133,7 @@ func addDaemonCommand(root *cobra.Command, info versionInfo) {
 						"(did you mean: niac daemon --once %s)", len(args), strings.Join(args, " ")))
 			}
 
-			return runDaemon(options, info)
+			return runDaemonRestarting(options, info)
 		},
 	}
 
@@ -370,7 +372,7 @@ func runDaemon(options *daemonOptions, info versionInfo) error {
 	sigChan := make(chan os.Signal, 1)
 	signal.Notify(sigChan, os.Interrupt, syscall.SIGTERM)
 	defer signal.Stop(sigChan)
-	<-sigChan
+	restart := awaitStop(sigChan, d.RestartRequested())
 
 	logging.Infof("\nShutting down daemon...")
 
@@ -383,7 +385,43 @@ func runDaemon(options *daemonOptions, info versionInfo) error {
 	}
 
 	logging.Successf("✓ Daemon stopped gracefully")
+	if restart {
+		return errRestart
+	}
 	return nil
+}
+
+// awaitStop blocks until a stop signal or an administrator's restart request
+// arrives, and reports whether it was a restart.
+func awaitStop(stop <-chan os.Signal, restart <-chan struct{}) bool {
+	select {
+	case <-stop:
+		return false
+	case <-restart:
+		return true
+	}
+}
+
+// errRestart is runDaemon's answer when an administrator asked for a restart:
+// the daemon has shut down gracefully and released its lock and listener.
+var errRestart = errors.New("restart requested")
+
+// runDaemonRestarting runs the daemon until it stops for good. A restart an
+// administrator asked for re-executes the binary in place (macOS, Linux: same
+// PID, so the service manager counts no restart and an upgraded binary is the
+// one that starts); where the platform cannot exec, it runs the daemon again in
+// this process.
+func runDaemonRestarting(options *daemonOptions, info versionInfo) error {
+	for {
+		err := runDaemon(options, info)
+		if !errors.Is(err, errRestart) {
+			return err
+		}
+		logging.Infof("Restarting NIAC")
+		if execErr := reexec.Exec(os.Args[1:]); !errors.Is(execErr, reexec.ErrUnsupported) {
+			return fmt.Errorf("restart NIAC: %w", execErr)
+		}
+	}
 }
 
 // handleSIGHUP services the SIGHUP rotation channel. It runs as a goroutine

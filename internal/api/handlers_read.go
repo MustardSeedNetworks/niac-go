@@ -527,6 +527,9 @@ func (s *Server) buildVersionHandler() http.Handler {
 				"goVersion":      runtime.Version(),
 				"platform":       runtime.GOOS + "/" + runtime.GOARCH,
 				"tlsFingerprint": s.tlsFingerprintForResponse(),
+				// A restart changes it: the client waiting out a restart
+				// polls until it differs.
+				"startedAt": s.startedAt(),
 			}
 		},
 	)

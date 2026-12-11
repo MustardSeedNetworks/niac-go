@@ -20,7 +20,18 @@ interface StepUpResponse {
  * failure toward the lock, and a retried action would present a token the
  * first attempt already spent, hiding that attempt's real error.
  */
-const NO_RETRY = { maxRetries: 0, baseDelay: 0 };
+export const NO_RETRY = { maxRetries: 0, baseDelay: 0 };
+
+/** Trade the password for the step-up header one guarded request carries. */
+export async function stepUpHeaders(password: string): Promise<Record<string, string>> {
+  const { token } = await requestJson<StepUpResponse>(
+    '/api/v1/auth/step-up',
+    { password },
+    { method: 'POST' },
+    NO_RETRY,
+  );
+  return { [STEP_UP_HEADER]: token };
+}
 
 /** Send one JSON request that needs a step-up, confirmed with password. */
 export async function requestWithStepUp<T>(
@@ -29,16 +40,11 @@ export async function requestWithStepUp<T>(
   payload: unknown,
   init: RequestInit,
 ): Promise<T> {
-  const { token } = await requestJson<StepUpResponse>(
-    '/api/v1/auth/step-up',
-    { password },
-    { method: 'POST' },
-    NO_RETRY,
-  );
+  const headers = await stepUpHeaders(password);
   return requestJson<T>(
     path,
     payload,
-    { ...init, headers: { ...(init.headers ?? {}), [STEP_UP_HEADER]: token } },
+    { ...init, headers: { ...(init.headers ?? {}), ...headers } },
     NO_RETRY,
   );
 }

@@ -253,6 +253,21 @@
     "packetCount_one": "{{count}} packet",
     "packetCount_other": "{{count}} packets"
   },
+  "restart": {
+    "adminOnly": "Only an administrator can restart NIAC.",
+    "button": "Restart NIAC…",
+    "confirm": "Restart",
+    "confirmTitle": "Restart NIAC?",
+    "done": "NIAC restarted. Sign in again to continue.",
+    "keepWaiting": "Keep waiting",
+    "restarting": "NIAC is restarting…",
+    "restartingDetail": "This usually takes a few seconds. Everyone has been signed out; sign-in opens here as soon as NIAC answers.",
+    "signsEveryoneOut": "Restarting signs everyone out, including you. Running simulations come back on their own once NIAC is up again.",
+    "slowHint": "Check the NIAC service on its host (on Linux: journalctl -u niac; on macOS: /usr/local/niac/logs), fix what it reports, then choose Keep waiting or reload this page.",
+    "slowMessage": "NIAC has not come back after 2 minutes.",
+    "title": "Restart NIAC",
+    "what": "Stops NIAC and starts it again on this host. Running simulations come back on their own."
+  },
   "rollup": {
     "crit": "Critical",
     "idle": "Idle",
