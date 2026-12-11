@@ -5,6 +5,33 @@ All notable changes to NIAC will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.146.0](https://github.com/MustardSeedNetworks/niac-go/compare/v0.145.0...v0.146.0) (2026-12-11)
+
+
+### ⚠ BREAKING CHANGES
+
+* **scenarios:** niac scenario show/use/apply no longer know captured-pair, captured-switch or resource-pressure.
+
+### Features
+
+* **scenarios:** ship only the eight scenario built-ins and retire old library copies ([#3442](https://github.com/MustardSeedNetworks/niac-go/issues/3442)) ([7795c6c](https://github.com/MustardSeedNetworks/niac-go/commit/7795c6c45f685165333543baf560b2da9f0b9968)), closes [#3435](https://github.com/MustardSeedNetworks/niac-go/issues/3435)
+
+
+### Bug Fixes
+
+* **daemon:** warn when the host NIC takes a simulated IPv6 address ([#3436](https://github.com/MustardSeedNetworks/niac-go/issues/3436)) ([dfbabe6](https://github.com/MustardSeedNetworks/niac-go/commit/dfbabe6625642617fb0797b81a0f49775e9705ce))
+* **ui:** the connection picker offers every mode; an unapproved one is approved in the same dialog ([#3431](https://github.com/MustardSeedNetworks/niac-go/issues/3431)) ([d74a3a2](https://github.com/MustardSeedNetworks/niac-go/commit/d74a3a2476fe0b84bfad9e61e0eba05846089d04))
+
+
+### Tests
+
+* **ui:** sweep every page and control, idle and running, and fix what breaks ([#3428](https://github.com/MustardSeedNetworks/niac-go/issues/3428)) ([65207d7](https://github.com/MustardSeedNetworks/niac-go/commit/65207d7e93e65080837a6661c5447801e0bd45bb))
+
+
+### Miscellaneous
+
+* **deps:** lock file maintenance ([#3444](https://github.com/MustardSeedNetworks/niac-go/issues/3444)) ([98a2bf2](https://github.com/MustardSeedNetworks/niac-go/commit/98a2bf2868cd32aacbabbfec160aba41de07faa8))
+
 ## [0.145.0](https://github.com/MustardSeedNetworks/niac-go/compare/v0.144.2...v0.145.0) (2026-12-10)
 
 
