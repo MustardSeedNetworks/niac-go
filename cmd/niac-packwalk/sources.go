@@ -15,6 +15,11 @@ type packSource struct {
 	// vendor objects that name a model, version or serial the pack authors
 	// differently, and vendor tables that hold another site's names.
 	cuts []string
+	// keep, when set, admits only these subtrees of what the cuts leave: a
+	// recording whose vendor arcs are mostly tables keyed by the recorded
+	// unit's ports, chassis or peers ships only the arcs that describe the
+	// platform itself.
+	keep []string
 	// renames replace names the captured site gave its own things (volumes,
 	// outlets) inside string values, wherever they appear, so the tables
 	// that cross-reference them still agree.
@@ -111,5 +116,67 @@ func sources() []packSource {
 				"SERVER01":                   "server-01",
 			},
 		},
+		{
+			name:   "pack-ups-apc-smart-ups-rt.walk",
+			path:   "external/librenms/apc_surt3000xl.snmprec",
+			device: "APC Smart-UPS RT 3000 XL, AOS 3.9.4",
+			// upsAdvIdentSerialNumber.
+			cuts: []string{"1.3.6.1.4.1.318.1.1.1.1.2.3"},
+		},
+		{
+			name:   "pack-office-printer-hp-m480.walk",
+			path:   "external/librenms/jetdirect_m480.snmprec",
+			device: "HP Color LaserJet MFP M480, FutureSmart",
+			// prtGeneralSerialNumber and the HP device-information serial.
+			cuts: []string{
+				"1.3.6.1.2.1.43.5.1.1.17",
+				"1.3.6.1.4.1.11.2.3.9.4.2.1.1.3.3",
+			},
+		},
+		{
+			name:   "pack-nas-synology-ds214se.walk",
+			path:   "external/librenms/dsm_ds214se-dsm7.snmprec",
+			device: "Synology DiskStation DS214se, DSM 7.1",
+			// SYNOLOGY-SYSTEM-MIB serialNumber.
+			cuts: []string{"1.3.6.1.4.1.6574.1.5.2"},
+		},
+		{
+			name:   "pack-server-linux.walk",
+			path:   "external/librenms/bison.snmprec",
+			device: "Ubuntu Server 22.04, Linux 5.15, net-snmp",
+			// The host resources device and processor tables describe the
+			// captured Xeon E5 host, which the pack's server would contradict,
+			// and enterprise 2238 is a third-party agent naming the captured
+			// host's own uplinks.
+			cuts: []string{"1.3.6.1.2.1.25.3", "1.3.6.1.4.1.2238"},
+		},
+		{
+			name:   "pack-olt-calix-e7-2.walk",
+			path:   "external/librenms/axos_e7-2.snmprec",
+			device: "Calix E7-2, AXOS",
+			// The ONT table only: the card table names the captured shelf, its
+			// serials and MAC, the port table is keyed by the captured unit's
+			// ports, and the scalar beside them is a serial.
+			keep: []string{"1.3.6.1.4.1.6321.1.2.4.2.6"},
+		},
+		{
+			name:   "pack-controller-cisco-c9800-l.walk",
+			path:   "repaired/ready/external/librenms/iosxe_c9800.snmprec",
+			device: "Cisco Catalyst 9800-L, IOS XE 17.9.4",
+			keep:   ciscoPlatformArcs,
+		},
 	}
+}
+
+// ciscoPlatformArcs are the Cisco MIBs that describe the platform rather than
+// the recorded network: environmental monitoring, CPU totals, memory pools
+// and redundancy state. The rest of a Cisco recording's enterprise content is
+// keyed by its ports, VLANs, QoS policies, chassis members or peers, which
+// the pack authors for itself, or, on a wireless controller, lists another
+// site's access points and clients.
+var ciscoPlatformArcs = []string{
+	"1.3.6.1.4.1.9.9.13",
+	"1.3.6.1.4.1.9.9.48",
+	"1.3.6.1.4.1.9.9.109.1.1",
+	"1.3.6.1.4.1.9.9.176",
 }

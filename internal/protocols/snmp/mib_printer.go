@@ -61,12 +61,40 @@ func (a *Agent) initializePrinterMIB() {
 // refreshWalkedPrinterMIB serves a printer whose capture carried no Printer-MIB.
 // One that did keeps it untouched: a real printer is the authority on its own
 // tables, as a PSE is on POWER-ETHERNET-MIB.
+//
+// A capture of the Printer-MIB's other tables without its general table, as a
+// poller that records only what it graphs leaves, still gets the general row a
+// discovery tool reads, keyed by the capture's own printer device.
 func (a *Agent) refreshWalkedPrinterMIB(walkOwnsPrinter bool) {
-	if !a.isPrinter() || walkOwnsPrinter {
+	if !a.isPrinter() {
 		return
 	}
+	if !walkOwnsPrinter {
+		a.registerPrinterMIB()
+		return
+	}
+	if next, _ := a.mib.GetNext(prtGeneralEntry); strings.HasPrefix(next, prtGeneralEntry+".") {
+		return
+	}
+	if index, ok := a.walkedPrinterIndex(); ok {
+		a.registerPrinterGeneralRow("." + strconv.Itoa(index))
+	}
+}
 
-	a.registerPrinterMIB()
+// walkedPrinterIndex finds the hrDeviceIndex a capture gave its printer.
+func (a *Agent) walkedPrinterIndex() (int, bool) {
+	prefix := hrDeviceType + "."
+	for _, oid := range a.mib.AllOIDs() {
+		if !strings.HasPrefix(oid, prefix) ||
+			strings.TrimPrefix(oidValueString(a.mib.Get(oid)), ".") != hrDeviceTypePrinter {
+			continue
+		}
+		if index, err := strconv.Atoi(strings.TrimPrefix(oid, prefix)); err == nil {
+			return index, true
+		}
+	}
+
+	return 0, false
 }
 
 func (a *Agent) isPrinter() bool {
@@ -91,7 +119,6 @@ func (a *Agent) registerPrinterMIB() {
 	index := a.nextHrDeviceIndex()
 	suffix := "." + strconv.Itoa(index)
 	descr := oidValueString(a.mib.Get("1.3.6.1.2.1.1.1.0"))
-	name := oidValueString(a.mib.Get("1.3.6.1.2.1.1.5.0"))
 
 	a.mib.Set(hrDeviceIndex+suffix, &OIDValue{Type: gosnmp.Integer, Value: index})
 	a.mib.Set(hrDeviceType+suffix, &OIDValue{Type: gosnmp.ObjectIdentifier, Value: hrDeviceTypePrinter})
@@ -104,6 +131,13 @@ func (a *Agent) registerPrinterMIB() {
 	// One octet with no bit set: no error condition detected.
 	a.mib.Set(hrPrinterDetectedErrorState+suffix, &OIDValue{Type: gosnmp.OctetString, Value: []byte{0}})
 
+	a.registerPrinterGeneralRow(suffix)
+}
+
+// registerPrinterGeneralRow serves the general row of the printer at suffix,
+// named the way the system group names the device.
+func (a *Agent) registerPrinterGeneralRow(suffix string) {
+	name := oidValueString(a.mib.Get("1.3.6.1.2.1.1.5.0"))
 	a.mib.Set(prtGeneralConfigChanges+suffix, &OIDValue{Type: gosnmp.Counter32, Value: uint32(0)})
 	a.mib.Set(prtGeneralReset+suffix, &OIDValue{Type: gosnmp.Integer, Value: prtGeneralResetNotResetting})
 	a.mib.Set(prtGeneralPrinterName+suffix, &OIDValue{Type: gosnmp.OctetString, Value: name})

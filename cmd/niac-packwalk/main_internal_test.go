@@ -34,6 +34,17 @@ func TestPrepare(t *testing.T) {
 			notContain: []string{"ZA1234567890"},
 		},
 		{
+			name: "admits only the source's kept subtrees",
+			recording: vendor + ".1.3.6.1.4.1.9.9.109.1.1.1.1.5.1 = Gauge32: 7\n" +
+				".1.3.6.1.4.1.9.9.276.1.1.1.1.1.4 = INTEGER: 2\n",
+			source: packSource{
+				device: "Test unit 1, firmware 2",
+				keep:   []string{"1.3.6.1.4.1.318.1", "1.3.6.1.4.1.9.9.109"},
+			},
+			contains:   []string{"= INTEGER: 42", ".1.3.6.1.4.1.9.9.109.1.1.1.1.5.1 = Gauge32: 7"},
+			notContain: []string{"9.9.276"},
+		},
+		{
 			name:       "renames the site's own names in values",
 			recording:  vendor + ".1.3.6.1.4.1.318.1.1.26.9.4.3.1.3.1 = STRING: \"SRV-OPSHOST11\"\n",
 			source:     packSource{device: "Test unit 1, firmware 2", renames: map[string]string{"SRV-OPSHOST11": "server-11"}},

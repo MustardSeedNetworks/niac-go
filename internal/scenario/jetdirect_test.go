@@ -9,8 +9,8 @@ import (
 
 // The office printer's model and the PJL ID it answers with.
 const (
-	hpPrinterModel = "LaserJet Enterprise MFP M634"
-	hpPJLID        = "HP LaserJet MFP M634"
+	hpPrinterModel = "Color LaserJet MFP M480"
+	hpPJLID        = "HP Color LaserJet MFP M480"
 )
 
 // Every pack printer accepts raw jobs on 9100 (AI-3), the HP answers PJL as

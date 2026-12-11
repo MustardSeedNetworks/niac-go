@@ -126,7 +126,7 @@ func prepare(recording []byte, source packSource) ([]byte, error) {
 	cut := append(append([]string(nil), packwalks.Cuts()...), source.cuts...)
 	kept := entries[:0]
 	for _, entry := range entries {
-		if !underAny(entry.OID, cut) {
+		if !underAny(entry.OID, cut) && (len(source.keep) == 0 || underAny(entry.OID, source.keep)) {
 			kept = append(kept, entry)
 		}
 	}

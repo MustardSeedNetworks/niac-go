@@ -99,7 +99,8 @@ roots.
 ## Pack walks
 
 The scenario packs replay real recordings as the base of their firewalls,
-hypervisor hosts and rack PDUs. NIAC ships these walks in the binary as
+hypervisor hosts, rack PDUs, UPSs, NAS units, Linux servers, wireless
+controllers, office printers and OLTs. NIAC ships these walks in the binary as
 `pack-*.walk` and installs them into the content library's `walks/` directory
 every time the library opens. The `pack-` names belong to NIAC: a copy that
 differs from the shipped walk, whether from an earlier release or edited by
