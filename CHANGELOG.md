@@ -5,6 +5,13 @@ All notable changes to NIAC will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.149.0](https://github.com/MustardSeedNetworks/niac-go/compare/v0.148.0...v0.149.0) (2026-12-12)
+
+
+### Features
+
+* **packs:** replay real walks for UPS, NAS, server, controller, office printer and OLT ([#3461](https://github.com/MustardSeedNetworks/niac-go/issues/3461)) ([f42e28a](https://github.com/MustardSeedNetworks/niac-go/commit/f42e28aa28f4ae090bce120862d5ff383be604b1))
+
 ## [0.148.0](https://github.com/MustardSeedNetworks/niac-go/compare/v0.147.1...v0.148.0) (2026-12-11)
 
 
