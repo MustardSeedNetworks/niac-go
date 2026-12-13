@@ -5,6 +5,18 @@ All notable changes to NIAC will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.149.9](https://github.com/MustardSeedNetworks/niac-go/compare/v0.149.8...v0.149.9) (2026-12-13)
+
+
+### Bug Fixes
+
+* **deps:** update fontsource monorepo ([#3481](https://github.com/MustardSeedNetworks/niac-go/issues/3481)) ([77ac200](https://github.com/MustardSeedNetworks/niac-go/commit/77ac2004d90863bf4635ec0a0e175b33b7b35f7f))
+
+
+### Miscellaneous
+
+* **deps:** update dependency lint-staged to v17.7.0 ([#3482](https://github.com/MustardSeedNetworks/niac-go/issues/3482)) ([710ea9e](https://github.com/MustardSeedNetworks/niac-go/commit/710ea9ee0b4383ed7f93d87545551918f19d7a51))
+
 ## [0.149.8](https://github.com/MustardSeedNetworks/niac-go/compare/v0.149.7...v0.149.8) (2026-12-13)
 
 
