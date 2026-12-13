@@ -5,6 +5,13 @@ All notable changes to NIAC will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.149.7](https://github.com/MustardSeedNetworks/niac-go/compare/v0.149.6...v0.149.7) (2026-12-13)
+
+
+### Bug Fixes
+
+* **deps:** update dependency @fontsource-variable/manrope to v5.3.1 ([#3476](https://github.com/MustardSeedNetworks/niac-go/issues/3476)) ([4070e58](https://github.com/MustardSeedNetworks/niac-go/commit/4070e583738c59b68e0e5ae5fbc513cf0588a6dd))
+
 ## [0.149.6](https://github.com/MustardSeedNetworks/niac-go/compare/v0.149.5...v0.149.6) (2026-12-13)
 
 
