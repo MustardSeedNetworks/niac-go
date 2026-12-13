@@ -5,6 +5,13 @@ All notable changes to NIAC will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.149.6](https://github.com/MustardSeedNetworks/niac-go/compare/v0.149.5...v0.149.6) (2026-12-13)
+
+
+### Miscellaneous
+
+* **deps:** lock file maintenance ([#3475](https://github.com/MustardSeedNetworks/niac-go/issues/3475)) ([3faf01a](https://github.com/MustardSeedNetworks/niac-go/commit/3faf01a1ecd4d265bf4d708a9cf6c2edf82e8f58))
+
 ## [0.149.5](https://github.com/MustardSeedNetworks/niac-go/compare/v0.149.4...v0.149.5) (2026-12-13)
 
 
