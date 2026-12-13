@@ -5,6 +5,18 @@ All notable changes to NIAC will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.149.5](https://github.com/MustardSeedNetworks/niac-go/compare/v0.149.4...v0.149.5) (2026-12-13)
+
+
+### Bug Fixes
+
+* **deps:** update dependency valibot to v1.6.0 ([#3472](https://github.com/MustardSeedNetworks/niac-go/issues/3472)) ([46753b5](https://github.com/MustardSeedNetworks/niac-go/commit/46753b588e9d357a9eddab5d74f23c16b2998ee8))
+
+
+### Miscellaneous
+
+* **deps:** lock file maintenance ([#3473](https://github.com/MustardSeedNetworks/niac-go/issues/3473)) ([574cfae](https://github.com/MustardSeedNetworks/niac-go/commit/574cfae5f0b09040e11872c4f484eece4eb53c1a))
+
 ## [0.149.4](https://github.com/MustardSeedNetworks/niac-go/compare/v0.149.3...v0.149.4) (2026-12-13)
 
 
