@@ -49,7 +49,7 @@
     "@lezer/highlight": "1.2.5",
     "@mustardseednetworks/auth-ui": "https://github.com/MustardSeedNetworks/foundation/releases/download/auth-ui-v0.4.0/mustardseednetworks-auth-ui-0.4.0.tgz",
     "@tailwindcss/postcss": "4.3.5",
-    "@tanstack/react-query": "5.108.4",
+    "@tanstack/react-query": "5.108.5",
     "@types/dagre": "0.7.54",
     "@xyflow/react": "12.12.1",
     "cmdk": "1.1.1",
