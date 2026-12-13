@@ -5,6 +5,18 @@ All notable changes to NIAC will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.149.4](https://github.com/MustardSeedNetworks/niac-go/compare/v0.149.3...v0.149.4) (2026-12-13)
+
+
+### Bug Fixes
+
+* **deps:** update dependency react-hook-form to v7.93.0 ([#3470](https://github.com/MustardSeedNetworks/niac-go/issues/3470)) ([19df846](https://github.com/MustardSeedNetworks/niac-go/commit/19df8463c8f72fc8e4e6520ed46b50fb2e317bda))
+
+
+### Miscellaneous
+
+* **deps:** update dependency @biomejs/biome to v2.6.10 ([#3443](https://github.com/MustardSeedNetworks/niac-go/issues/3443)) ([f0a42df](https://github.com/MustardSeedNetworks/niac-go/commit/f0a42dfb646f04cf94cab3518ee2c9199f1ede6a))
+
 ## [0.149.3](https://github.com/MustardSeedNetworks/niac-go/compare/v0.149.2...v0.149.3) (2026-12-13)
 
 
