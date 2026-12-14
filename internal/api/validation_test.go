@@ -503,3 +503,39 @@ func TestValidateReplayRequest_BPFFilter(t *testing.T) {
 		})
 	}
 }
+
+// Windows names a capture device by its Npcap path, which is what `niac list
+// interfaces` and the interface picker offer there (#3491).
+func TestValidateInterfaceNameOnWindowsAcceptsCaptureDevices(t *testing.T) {
+	tests := []struct {
+		name    string
+		iface   string
+		wantErr bool
+	}{
+		{name: "adapter", iface: `\Device\NPF_{F80DEA5F-E104-40C9-A1FC-005A964883D5}`},
+		{name: "adapter, lower-case GUID", iface: `\Device\NPF_{f80dea5f-e104-40c9-a1fc-005a964883d5}`},
+		{name: "loopback", iface: `\Device\NPF_Loopback`},
+		{name: "empty", iface: "", wantErr: true},
+		{name: "a Linux name", iface: "eth0", wantErr: true},
+		{name: "GUID without braces", iface: `\Device\NPF_F80DEA5F-E104-40C9-A1FC-005A964883D5`, wantErr: true},
+		{name: "short GUID", iface: `\Device\NPF_{F80DEA5F-E104-40C9-A1FC-005A96488}`, wantErr: true},
+		{name: "traversal after the device", iface: `\Device\NPF_Loopback\..\..\x`, wantErr: true},
+		{
+			name:    "another device namespace",
+			iface:   `\Device\Tcpip_{F80DEA5F-E104-40C9-A1FC-005A964883D5}`,
+			wantErr: true,
+		},
+		{name: "trailing newline", iface: "\\Device\\NPF_Loopback\n", wantErr: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := validateInterfaceNameOn("windows", tt.iface)
+			if (got != nil) != tt.wantErr {
+				t.Fatalf("validateInterfaceNameOn(windows, %q) = %v, wantErr %v", tt.iface, got, tt.wantErr)
+			}
+		})
+	}
+	if got := validateInterfaceNameOn("linux", `\Device\NPF_Loopback`); got == nil {
+		t.Fatal("a Windows device name was accepted on Linux")
+	}
+}
