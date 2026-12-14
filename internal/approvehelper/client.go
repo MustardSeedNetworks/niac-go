@@ -12,8 +12,6 @@ import (
 	"net"
 	"syscall"
 	"time"
-
-	"github.com/MustardSeedNetworks/niac-go/internal/attachpolicy"
 )
 
 // ErrUnavailable means no helper answered at the socket: it does not exist
@@ -21,10 +19,10 @@ import (
 // process may not connect to it.
 var ErrUnavailable = errors.New("attachment approval helper is not available")
 
-// Record asks the helper at socketPath to record policy and returns its
+// Send asks the helper at socketPath to carry out request and returns its
 // verdict. An error means there was no verdict; errors.Is(err,
 // ErrUnavailable) when nothing could be reached.
-func Record(ctx context.Context, socketPath string, policy attachpolicy.Policy) (Reply, error) {
+func Send(ctx context.Context, socketPath string, request Request) (Reply, error) {
 	dialer := net.Dialer{Timeout: exchangeTimeout}
 	conn, err := dialer.DialContext(ctx, "unix", socketPath)
 	if err != nil {
@@ -44,7 +42,7 @@ func Record(ctx context.Context, socketPath string, policy attachpolicy.Policy) 
 	if err = unixConn.SetDeadline(time.Now().Add(exchangeTimeout)); err != nil {
 		return Reply{}, err
 	}
-	if _, err = unixConn.Write([]byte(attachpolicy.Format(policy) + "\n")); err != nil {
+	if _, err = unixConn.Write([]byte(request.Line() + "\n")); err != nil {
 		return Reply{}, fmt.Errorf("send to %s: %w", socketPath, err)
 	}
 	if err = unixConn.CloseWrite(); err != nil {

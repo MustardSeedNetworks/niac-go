@@ -41,7 +41,7 @@ func serveOnce(t *testing.T, recorder approvehelper.Recorder) (string, <-chan ap
 	return socket, peers
 }
 
-func TestRecordOverTheSocket(t *testing.T) {
+func TestSendOverTheSocket(t *testing.T) {
 	uid := safeconv.Uint32(os.Getuid())
 	policy := fabric.PhysicalAttachmentPolicy{Interface: "lo", Mode: fabric.ModeAccess, AccessVLAN: 200}
 	tests := []struct {
@@ -59,7 +59,11 @@ func TestRecordOverTheSocket(t *testing.T) {
 				PolicyPath: path, Trust: attachpolicy.ProcessTrust(), AllowedUID: tt.allowedUID,
 				Interfaces: approvehelper.HostInterfaces,
 			})
-			reply, err := approvehelper.Record(t.Context(), socket, policy)
+			reply, err := approvehelper.Send(
+				t.Context(),
+				socket,
+				approvehelper.Request{Verb: approvehelper.VerbAdd, Policy: policy},
+			)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -77,9 +81,10 @@ func TestRecordOverTheSocket(t *testing.T) {
 	}
 }
 
-func TestRecordWithoutAHelper(t *testing.T) {
-	_, err := approvehelper.Record(t.Context(), filepath.Join(t.TempDir(), "missing.sock"),
-		fabric.PhysicalAttachmentPolicy{Interface: "lo", Mode: fabric.ModeDirect})
+func TestSendWithoutAHelper(t *testing.T) {
+	_, err := approvehelper.Send(t.Context(), filepath.Join(t.TempDir(), "missing.sock"), approvehelper.Request{
+		Verb: approvehelper.VerbAdd, Policy: fabric.PhysicalAttachmentPolicy{Interface: "lo", Mode: fabric.ModeDirect},
+	})
 	if !errors.Is(err, approvehelper.ErrUnavailable) {
 		t.Fatalf("err = %v, want approvehelper.ErrUnavailable", err)
 	}
@@ -88,7 +93,7 @@ func TestRecordWithoutAHelper(t *testing.T) {
 // A helper instance that dies before answering (a failed start, a setup
 // error before Serve) closes the connection with no reply: that is an error,
 // not ErrUnavailable, so the daemon points at the helper's journal.
-func TestRecordFromAHelperThatClosesWithoutAReply(t *testing.T) {
+func TestSendToAHelperThatClosesWithoutAReply(t *testing.T) {
 	socket := filepath.Join(t.TempDir(), "approve.sock")
 	listener, err := net.ListenUnix("unix", &net.UnixAddr{Name: socket, Net: "unix"})
 	if err != nil {
@@ -100,8 +105,9 @@ func TestRecordFromAHelperThatClosesWithoutAReply(t *testing.T) {
 			_ = conn.Close()
 		}
 	}()
-	_, err = approvehelper.Record(t.Context(), socket,
-		fabric.PhysicalAttachmentPolicy{Interface: "lo", Mode: fabric.ModeDirect})
+	_, err = approvehelper.Send(t.Context(), socket, approvehelper.Request{
+		Verb: approvehelper.VerbAdd, Policy: fabric.PhysicalAttachmentPolicy{Interface: "lo", Mode: fabric.ModeDirect},
+	})
 	if err == nil || errors.Is(err, approvehelper.ErrUnavailable) {
 		t.Fatalf("err = %v, want a no-reply error that is not ErrUnavailable", err)
 	}

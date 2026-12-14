@@ -150,10 +150,7 @@ the way, the same dialog asks for it, naming the approval it replaces. Direct
 and the tagged modes replace each other, an access approval moves to the new
 VLAN, and a trunk widens to carry it, so sessions on its other VLANs keep
 theirs. The change applies at once. An approval that came from an
-`--attachment-policy` flag cannot be replaced this way; remove the flag. On
-Linux the approval helper only adds approvals (ADR 0011), so a switch that
-replaces one answers with the `sudo niac attachment-policy add --replace`
-command instead.
+`--attachment-policy` flag cannot be replaced this way; remove the flag.
 
 The CLI does the same: `niac simulation start -i en10 ...` asks on a terminal,
 and `--approve-interface` approves without asking, in the start's
@@ -177,19 +174,41 @@ themselves. The Linux package runs the daemon as the unprivileged `niac`
 account. There, a small root helper writes the file for it: systemd starts
 `niac-attachment-approve@.service` for each request on
 `/run/niac-attachment-approve.sock`, a socket only root and the `niac` group
-can open. The helper accepts one `INTERFACE=MODE` line from the `niac` account
-and nothing else. It checks the interface exists on the host and does not
-contradict the file, appends the line, and journals the request
-(`journalctl -u 'niac-attachment-approve@*'`). It cannot remove or replace an
-approval. [ADR 0011](adr/0011-root-approval-helper.md) explains the design.
+can open. The helper accepts one request line from the `niac` account and
+nothing else: `add`, `replace`, `remove` or `change`, followed by
+`INTERFACE=MODE` policies. It checks that an interface it approves exists on the
+host and that the result is consistent, edits the file, and journals the
+request (`journalctl -u 'niac-attachment-approve@*'`).
+[ADR 0011](adr/0011-root-approval-helper.md) explains the design.
 
 A daemon with neither (a foreground daemon run as a user, or the Docker image)
-refuses the approval with `permission_denied` and the
-`sudo niac attachment-policy add` line below. On a Linux host where
+refuses the change with `permission_denied` and the
+`sudo niac attachment-policy` line below that makes it. On a Linux host where
 `niac-attachment-approve.socket` is stopped, the approval is `unavailable` and
 names `sudo systemctl enable --now niac-attachment-approve.socket`. A helper
 that fails is `unavailable` too, and points at its journal and at the `sudo`
 line.
+
+### In Settings > Interfaces
+
+An administrator manages every approval in **Settings > Interfaces**, with no
+terminal and no restart. The tab lists each approved interface with its mode
+and VLANs. **Approve an interface** picks one of the host's interfaces and a
+mode. **Change** on a row switches that approval to another mode or other VLANs:
+exactly what you pick, so narrowing a trunk narrows it. A change to `direct`
+also takes the interface's other approvals with it, since direct owns the whole
+port. **Remove** withdraws one approval. Each asks for the NIAC password again
+(the step-up, ADR 0010), applies at once, and is logged as
+`event=attachment.approved`, `attachment.changed` or `attachment.removed` with
+the user. A scenario already running on an interface keeps running; approval is
+checked when a scenario starts. An approval that came from an
+`--attachment-policy` flag is marked as such and has no Change or Remove: only
+the daemon's command line changes it. Operators and viewers see the list
+without the actions.
+
+The routes are `PUT /api/v1/attachment-policies` (`{"from": …, "to": …}`) and
+`DELETE /api/v1/attachment-policies` (the policy as the list shows it), behind
+the same admin scope, CSRF and step-up as an approval.
 
 ### With `niac attachment-policy`
 

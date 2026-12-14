@@ -24,12 +24,13 @@ import (
 func platformPolicyCommands() []*cobra.Command {
 	return []*cobra.Command{{
 		Use:   "record-approval",
-		Short: "Record one approval for the niac service account (run by systemd)",
-		Long: `Read one INTERFACE=MODE line from the socket connection systemd passes on
-stdin, check it (the peer is the niac account, the interface exists, the line
-does not contradict the file) and append it to the root-owned attachment
-policy file. niac-attachment-approve@.service runs this as root for each
-connection on /run/niac-attachment-approve.sock; it is not run by hand.`,
+		Short: "Edit one approval for the niac service account (run by systemd)",
+		Long: `Read one request from the socket connection systemd passes on stdin (add,
+replace, remove or change, then INTERFACE=MODE policies), check it (the peer is
+the niac account, an interface it approves exists, the result is consistent)
+and apply it to the root-owned attachment policy file.
+niac-attachment-approve@.service runs this as root for each connection on
+/run/niac-attachment-approve.sock; it is not run by hand.`,
 		Example: `  # Not run by hand: systemd starts it for each connection
   systemctl status niac-attachment-approve.socket`,
 		Hidden: true,
@@ -74,10 +75,10 @@ func recordApproval() error {
 	_ = os.Stdout.Close()
 
 	logf := logging.Infof
-	if !reply.Recorded() {
+	if !reply.Done() {
 		logf = logging.Warningf
 	}
-	logf("Attachment approval request %q from uid %d pid %d: %s: %s",
+	logf("Attachment policy request %q from uid %d pid %d: %s: %s",
 		request, peer.UID, peer.PID, reply.Outcome, reply.Message)
 	return nil
 }

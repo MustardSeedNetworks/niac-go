@@ -35,9 +35,27 @@
     "tabsLabel": "Settings sections",
     "title": "Settings"
   },
+  "interfaces": {
+    "adminOnly": "Only an administrator can approve, change or remove an interface.",
+    "approve": "Approve an interface…",
+    "change": "Change…",
+    "description": "The host interfaces NIAC may send simulated traffic on, and how. A change applies at once; a scenario already running keeps running.",
+    "empty": "No interface is approved yet. Approve one here, or when you start a scenario on it.",
+    "fromFlag": "Set on the daemon's command line",
+    "fromFlagHint": "Only the daemon's --attachment-policy flag changes this approval.",
+    "modeAccess": "Access, VLAN {{vlan}}",
+    "modeDirect": "Direct",
+    "modeTrunk": "Trunk, VLANs {{vlans}}",
+    "remove": "Remove…",
+    "removeConfirm": "Remove approval",
+    "removeQuestion": "NIAC will no longer start scenarios on {{interface}} as {{policy}}. A scenario already running there keeps running.",
+    "removeTitle": "Remove this approval?",
+    "title": "Approved interfaces"
+  },
   "tabs": {
     "about": "About",
     "appearance": "Appearance",
-    "daemon": "Daemon"
+    "daemon": "Daemon",
+    "interfaces": "Interfaces"
   }
 }

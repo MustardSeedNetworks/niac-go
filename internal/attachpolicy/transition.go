@@ -3,6 +3,8 @@
 package attachpolicy
 
 import (
+	"errors"
+	"fmt"
 	"slices"
 	"strings"
 
@@ -53,25 +55,77 @@ func unionVLANs(a, b []uint16) []uint16 {
 	return slices.Compact(union)
 }
 
+// ErrAbsent means the file does not hold the policy a removal or change names.
+var ErrAbsent = errors.New("the attachment policy file does not hold that policy")
+
+// ErrOtherInterface means a change names two interfaces: a change edits one
+// interface's approval, and approving another interface is an addition.
+var ErrOtherInterface = errors.New("a change keeps the interface it changes")
+
 // Replace records policy in the file at path the way [Transition] decides,
 // keeping comments, and returns what it replaced. Only the file's own lines
 // can be replaced; it does not know about --attachment-policy flags.
 func Replace(path string, trust Trust, policy Policy) (Approval, error) {
 	var approval Approval
 	err := Edit(path, trust, func(lines []string) ([]string, error) {
-		approval = Transition(parsedLines(lines), policy)
-		entry := Format(approval.Result)
-		kept := slices.DeleteFunc(lines, func(line string) bool {
-			return slices.ContainsFunc(approval.Replaced, func(old Policy) bool {
-				return SameEntry(line, Format(old))
-			})
-		})
-		if !slices.ContainsFunc(kept, func(line string) bool { return SameEntry(line, entry) }) {
-			kept = append(kept, entry)
-		}
+		var kept []string
+		approval, kept = transitionLines(lines, policy)
 		return kept, nil
 	})
 	return approval, err
+}
+
+// Remove deletes policy's line from the file at path, keeping comments and
+// every other approval. It wraps [ErrAbsent] when no line holds it.
+func Remove(path string, trust Trust, policy Policy) error {
+	return Edit(path, trust, func(lines []string) ([]string, error) {
+		return withoutEntry(lines, Format(policy))
+	})
+}
+
+// Change swaps the approval from for to on the same interface, as an
+// administrator editing one approval means it: from goes, then to joins what
+// is left the way [Transition] decides. Unlike [Replace], a trunk narrowed
+// here stays narrow. Replaced lists from first.
+func Change(path string, trust Trust, from, to Policy) (Approval, error) {
+	if from.Interface != to.Interface {
+		return Approval{}, fmt.Errorf("%w: %s to %s", ErrOtherInterface, Format(from), Format(to))
+	}
+	var approval Approval
+	err := Edit(path, trust, func(lines []string) ([]string, error) {
+		kept, err := withoutEntry(lines, Format(from))
+		if err != nil {
+			return nil, err
+		}
+		approval, kept = transitionLines(kept, to)
+		approval.Replaced = append([]Policy{from}, approval.Replaced...)
+		return kept, nil
+	})
+	return approval, err
+}
+
+// transitionLines applies [Transition] to a file's lines.
+func transitionLines(lines []string, policy Policy) (Approval, []string) {
+	approval := Transition(parsedLines(lines), policy)
+	entry := Format(approval.Result)
+	kept := slices.DeleteFunc(lines, func(line string) bool {
+		return slices.ContainsFunc(approval.Replaced, func(old Policy) bool {
+			return SameEntry(line, Format(old))
+		})
+	})
+	if !slices.ContainsFunc(kept, func(line string) bool { return SameEntry(line, entry) }) {
+		kept = append(kept, entry)
+	}
+	return approval, kept
+}
+
+// withoutEntry is lines less the one holding entry.
+func withoutEntry(lines []string, entry string) ([]string, error) {
+	kept := slices.DeleteFunc(slices.Clone(lines), func(line string) bool { return SameEntry(line, entry) })
+	if len(kept) == len(lines) {
+		return nil, fmt.Errorf("%w: %s", ErrAbsent, entry)
+	}
+	return kept, nil
 }
 
 // parsedLines is every policy among lines, skipping comments and blanks.

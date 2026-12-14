@@ -21,13 +21,25 @@ export interface AttachmentPolicy {
 /** An approval request; replace lets it replace what it contradicts. */
 export type AttachmentApproval = AttachmentPolicy & { replace?: boolean };
 
+/**
+ * An approval as the list reports it. fromFlag marks one from the daemon's
+ * --attachment-policy flags, which only the daemon's command line changes.
+ */
+export type ApprovedAttachment = AttachmentPolicy & { fromFlag?: boolean };
+
+/** Swap one approval for another on the same interface. */
+export interface AttachmentChange {
+  from: AttachmentPolicy;
+  to: AttachmentPolicy;
+}
+
 export interface AttachmentApprovalResponse {
-  policies: AttachmentPolicy[] | null;
+  policies: ApprovedAttachment[] | null;
   replaced: string[];
 }
 
 export interface AttachmentPoliciesResponse {
-  policies: AttachmentPolicy[] | null;
+  policies: ApprovedAttachment[] | null;
 }
 
 /**

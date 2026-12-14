@@ -23,6 +23,7 @@ it('offers exactly Appearance, Daemon and About, opening on Appearance', () => {
   expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
     'Appearance',
     'Daemon',
+    'Interfaces',
     'About',
   ]);
   expect(screen.getByRole('tab', { name: 'Appearance' })).toHaveAttribute('aria-selected', 'true');

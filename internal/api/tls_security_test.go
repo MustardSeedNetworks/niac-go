@@ -34,6 +34,12 @@ func (*nilDaemonController) AttachmentPolicies() []fabric.PhysicalAttachmentPoli
 
 func (*nilDaemonController) ApproveAttachment(AttachmentApproval) ([]string, error) { return nil, nil }
 
+func (*nilDaemonController) ChangeAttachment(AttachmentChange) ([]string, error) { return nil, nil }
+
+func (*nilDaemonController) RemoveAttachment(AttachmentPolicy) error { return nil }
+
+func (*nilDaemonController) AttachmentPolicyFlags() []fabric.PhysicalAttachmentPolicy { return nil }
+
 func (*nilDaemonController) SimulationAttachments(SimulationRequest) (SimulationAttachments, error) {
 	return SimulationAttachments{}, nil
 }

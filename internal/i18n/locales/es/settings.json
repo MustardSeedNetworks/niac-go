@@ -35,9 +35,27 @@
     "tabsLabel": "Secciones de configuración",
     "title": "Configuración"
   },
+  "interfaces": {
+    "adminOnly": "Solo un administrador puede aprobar, cambiar o quitar una interfaz.",
+    "approve": "Aprobar una interfaz…",
+    "change": "Cambiar…",
+    "description": "Las interfaces del equipo por las que NIAC puede enviar tráfico simulado, y cómo. Un cambio se aplica al momento; un escenario en curso sigue en marcha.",
+    "empty": "Aún no hay ninguna interfaz aprobada. Apruebe una aquí, o al iniciar un escenario en ella.",
+    "fromFlag": "Definida en la línea de comandos del daemon",
+    "fromFlagHint": "Solo el indicador --attachment-policy del daemon cambia esta aprobación.",
+    "modeAccess": "Acceso, VLAN {{vlan}}",
+    "modeDirect": "Directo",
+    "modeTrunk": "Trunk, VLAN {{vlans}}",
+    "remove": "Quitar…",
+    "removeConfirm": "Quitar aprobación",
+    "removeQuestion": "NIAC dejará de iniciar escenarios en {{interface}} como {{policy}}. Un escenario en curso allí sigue en marcha.",
+    "removeTitle": "¿Quitar esta aprobación?",
+    "title": "Interfaces aprobadas"
+  },
   "tabs": {
     "about": "Acerca de",
     "appearance": "Apariencia",
-    "daemon": "Daemon"
+    "daemon": "Daemon",
+    "interfaces": "Interfaces"
   }
 }

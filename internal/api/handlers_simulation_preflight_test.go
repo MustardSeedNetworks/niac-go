@@ -37,6 +37,9 @@ type preflightDaemon struct {
 	approveErr     error
 	approval       AttachmentApproval
 	replaced       []string
+	flags          []fabric.PhysicalAttachmentPolicy
+	change         AttachmentChange
+	removed        AttachmentPolicy
 }
 
 func (d *preflightDaemon) PreflightSimulation(req SimulationRequest) (fabric.Report, error) {
@@ -58,6 +61,24 @@ func (d *preflightDaemon) ApproveAttachment(approval AttachmentApproval) ([]stri
 	})
 	return d.replaced, nil
 }
+
+func (d *preflightDaemon) ChangeAttachment(change AttachmentChange) ([]string, error) {
+	if d.approveErr != nil {
+		return nil, d.approveErr
+	}
+	d.change = change
+	return d.replaced, nil
+}
+
+func (d *preflightDaemon) RemoveAttachment(policy AttachmentPolicy) error {
+	if d.approveErr != nil {
+		return d.approveErr
+	}
+	d.removed = policy
+	return nil
+}
+
+func (d *preflightDaemon) AttachmentPolicyFlags() []fabric.PhysicalAttachmentPolicy { return d.flags }
 
 func (d *preflightDaemon) SimulationAttachments(
 	req SimulationRequest,

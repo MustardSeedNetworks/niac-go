@@ -207,3 +207,42 @@ func TestStepUpRoutePolicy(t *testing.T) {
 		t.Fatalf("route policy = %+v, want csrf + rate limit + admin scope", policy)
 	}
 }
+
+// D-NIAC-79: changing and withdrawing an approval are host actions like
+// approving one, so each needs its own fresh step-up.
+func TestChangeAndRemoveNeedAStepUp(t *testing.T) {
+	for _, tt := range []struct {
+		method, body string
+		done         func(*preflightDaemon) bool
+	}{
+		{
+			method: http.MethodPut,
+			body:   `{"from":{"interface":"en10","mode":"direct"},"to":{"interface":"en10","mode":"access","accessVlan":200}}`,
+			done:   func(d *preflightDaemon) bool { return d.change.To.AccessVLAN == 200 },
+		},
+		{
+			method: http.MethodDelete,
+			body:   approveBody,
+			done:   func(d *preflightDaemon) bool { return d.removed.Interface == "en10" },
+		},
+	} {
+		t.Run(tt.method, func(t *testing.T) {
+			h := newStepUpHarness(t)
+			header := map[string]string{"X-Csrf-Token": h.csrf}
+			rec := h.do(tt.method, "/api/v1/attachment-policies", tt.body, h.cookies, header)
+			if rec.Code != http.StatusForbidden || tt.done(h.daemon) {
+				t.Fatalf(
+					"without step-up: %d, daemon changed = %v; want 403 and no change",
+					rec.Code,
+					tt.done(h.daemon),
+				)
+			}
+			_, grant, _ := h.stepUp(accountTestPassword)
+			header[StepUpHeader] = grant.Token
+			rec = h.do(tt.method, "/api/v1/attachment-policies", tt.body, h.cookies, header)
+			if rec.Code != http.StatusOK || !tt.done(h.daemon) {
+				t.Fatalf("with step-up: %d %s, daemon changed = %v", rec.Code, rec.Body, tt.done(h.daemon))
+			}
+		})
+	}
+}

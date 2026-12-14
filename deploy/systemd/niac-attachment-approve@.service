@@ -1,6 +1,7 @@
 # One instance per connection on niac-attachment-approve.socket. It reads one
-# INTERFACE=MODE line, checks it (peer is the niac account, a real interface,
-# consistent with the file) and appends it to /etc/niac/attachment-policy.conf.
+# request line (add, replace, remove or change an INTERFACE=MODE approval),
+# checks it (peer is the niac account, a real interface, consistent with the
+# file) and rewrites /etc/niac/attachment-policy.conf.
 # Root is needed only to own what it writes; everything else is taken away.
 [Unit]
 Description=NIAC attachment approval helper

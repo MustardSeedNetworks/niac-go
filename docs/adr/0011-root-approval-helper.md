@@ -1,6 +1,6 @@
 # ADR 0011: Root helper records interface approvals for the Linux service account
 
-**Status:** Accepted (2026-12-09)
+**Status:** Accepted (2026-12-09); amended 2026-12-14 (edits, below)
 
 ## Context
 
@@ -42,9 +42,10 @@ to the file on the daemon's behalf.
   described below.
 - The request is one line in the policy file's own syntax
   (`INTERFACE=direct|access:VLAN|trunk:VLAN,...`), at most 32 KiB, read under a
-  10 s deadline. It carries no path and no verb: the helper can only append to
-  `attachpolicy.DefaultPath()` under root trust. Remove and replace stay with
-  `sudo niac attachment-policy`.
+  10 s deadline. It carries no path: the helper only edits
+  `attachpolicy.DefaultPath()` under root trust. (As accepted, the request had
+  no verb and the helper could only append; the amendment below adds replace,
+  remove and change.)
 - The helper re-checks everything it can on its own, whatever the daemon
   already checked (`internal/approvehelper.Recorder.Decide`):
   - the peer's `SO_PEERCRED` uid is the `niac` account;
@@ -128,7 +129,52 @@ container takes its approvals as `--attachment-policy` flags.
 - **A long-running root daemon instead of `Accept=yes`.** It would keep a root
   process alive between approvals, which are rare, to save one exec each.
 
+## Amendment 2026-12-14: replace, remove and change (D-NIAC-79)
+
+Owner decision §29 makes any terminal step in a normal operator flow a defect,
+and #3378 moves attachment-policy management into Settings. With an add-only
+helper, removing an approval, changing its mode, or approving a mode that
+replaces one would still end in `sudo niac attachment-policy` on the Linux
+package, the install the lab uses. So the request line gains a verb:
+
+- `add POLICY`: what the helper did before.
+- `replace POLICY`: `attachpolicy.Replace`, what `add --replace` does.
+- `remove POLICY`: `attachpolicy.Remove`, one exact line. A bare interface name
+  (the CLI's "every policy for en10") is not accepted.
+- `change FROM TO`: `attachpolicy.Change`, both on one interface.
+
+Each is still one canonical line under the same size and time limits, with no
+path. The helper re-checks the peer uid and the canonical form for every verb.
+It checks that the interface exists for every verb except `remove`, which may
+withdraw an approval for an interface the host no longer has. New outcomes are
+`removed`, `changed` and `absent` (the file does not hold the approval named).
+A `replace` that would leave the file as it is answers `present`, the same
+as an `add` of an approval already held, and a `change` to the same approval
+is invalid. No policy names an interface starting with `#`, because the file
+reads such a line as a comment and a `remove` must never delete one.
+The daemon still checks admin scope, CSRF and the step-up first, now on `PUT`
+and `DELETE` as well as `POST`, and refuses an edit to an approval that came
+from an `--attachment-policy` flag before it asks the helper.
+
+Property 2 above becomes: an authenticated administrator's request is the only
+thing that changes the approvals. Widening the helper from appending to
+editing gives a compromised `niac` account two capabilities it did not have.
+It can withdraw approvals, which denies service and grants nothing. It can
+also turn an approved interface into a different mode. For example, it can
+turn `access:200` into `direct`, a change the add-only helper refused as a
+conflict. That account could already add any consistent approval for any
+interface, so what is new is overriding an administrator's existing choice
+for an interface, not reaching interfaces it could not reach before. The
+helper cannot tell that apart from an administrator's request: admin scope,
+CSRF and the step-up live in the daemon, which is the peer it trusts. The
+helper's journal line records every edit with the peer uid. The other
+properties are
+unchanged: the file stays root-owned and is the only store, other local
+accounts cannot connect, and every write goes through the same parser and
+consistency check the daemon applies when it loads the file.
+
 ## Related issues and PRs
 
 - #3343, #3352 (owner decision §28: approve an interface at start)
 - #3351 (this decision)
+- #3378 (the 2026-12-14 amendment: approvals managed in Settings)

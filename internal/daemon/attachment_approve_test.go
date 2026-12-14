@@ -244,13 +244,13 @@ func TestApproveAttachmentThroughTheHelper(t *testing.T) {
 			d, path := approvingDaemon(t)
 			d.cfg.AttachmentPolicyTrust = attachpolicy.TrustUID(uint32(os.Geteuid()) + 1)
 			var asked []string
-			d.cfg.AttachmentRecorder = func(policy attachpolicy.Policy) (approvehelper.Reply, error) {
-				asked = append(asked, attachpolicy.Format(policy))
+			d.cfg.AttachmentHelper = func(request approvehelper.Request) (approvehelper.Reply, error) {
+				asked = append(asked, request.Line())
 				return tt.reply, tt.err
 			}
 			_, err := d.ApproveAttachment(wire(direct))
-			if !slices.Equal(asked, []string{"en10=direct"}) {
-				t.Fatalf("helper asked %v, want [en10=direct]", asked)
+			if !slices.Equal(asked, []string{"add en10=direct"}) {
+				t.Fatalf("helper asked %v, want [add en10=direct]", asked)
 			}
 			if _, statErr := os.Stat(path); !os.IsNotExist(statErr) {
 				t.Errorf("the daemon wrote %s itself", path)

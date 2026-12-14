@@ -8,9 +8,19 @@ import { ActionFailure } from '../../ui/ActionFailure';
 import { useDialogLabels } from '../../ui/dialogLabels';
 import { StepUpPasswordField } from '../../ui/StepUpPasswordField';
 
+/**
+ * What the dialog is for: approving at start on the Simulation page (the
+ * default), approving an interface from Settings, or changing one approval in
+ * Settings, where currentApprovals is the approval being changed.
+ */
+export type ApprovalPurpose = 'start' | 'approve' | 'change';
+
 interface ApproveInterfaceDialogProps {
   open: boolean;
   interfaceName: string;
+  /** Interfaces to choose from; without it the interface is fixed. */
+  interfaceOptions?: readonly string[];
+  purpose?: ApprovalPurpose;
   /** The binding picked on the page, which the dialog starts on. */
   initialMode: AttachmentMode;
   initialVlan: number;
@@ -49,6 +59,8 @@ function parseVlans(text: string): number[] | null {
 export function ApproveInterfaceDialog({
   open,
   interfaceName,
+  interfaceOptions,
+  purpose = 'start',
   initialMode,
   initialVlan,
   currentApprovals,
@@ -59,13 +71,14 @@ export function ApproveInterfaceDialog({
 }: ApproveInterfaceDialogProps) {
   const { t } = useTranslation('pages');
   const dialogLabels = useDialogLabels();
+  const [iface, setIface] = useState(interfaceName);
   const [mode, setMode] = useState<AttachmentMode>(initialMode);
   const [vlanText, setVlanText] = useState(String(initialVlan));
   const [password, setPassword] = useState('');
   const vlans = mode === 'direct' ? [] : parseVlans(vlanText);
   const vlanInvalid = vlans === null || (mode === 'access' && vlans.length !== 1);
 
-  const confirmDisabled = password === '' || (vlanInvalid && mode !== 'direct');
+  const confirmDisabled = password === '' || iface === '' || (vlanInvalid && mode !== 'direct');
   // The password never outlives the attempt it confirms: it is cleared on
   // every submit and on cancel, so a dialog reopened in an unattended browser
   // asks for it again.
@@ -74,14 +87,14 @@ export function ApproveInterfaceDialog({
     const entered = password;
     setPassword('');
     if (mode === 'direct') {
-      onApprove({ interface: interfaceName, mode }, entered);
+      onApprove({ interface: iface, mode }, entered);
       return;
     }
     if (vlans === null) return;
     onApprove(
       mode === 'access'
-        ? { interface: interfaceName, mode, accessVlan: vlans[0] }
-        : { interface: interfaceName, mode, allowedVlans: vlans },
+        ? { interface: iface, mode, accessVlan: vlans[0] }
+        : { interface: iface, mode, allowedVlans: vlans },
       entered,
     );
   };
@@ -94,7 +107,11 @@ export function ApproveInterfaceDialog({
     <Modal
       open={open}
       onClose={cancel}
-      title={t('runtime.approveInterface.title')}
+      title={
+        purpose === 'change'
+          ? t('runtime.approveInterface.titleChange', { interface: iface })
+          : t('runtime.approveInterface.title')
+      }
       closeLabel={dialogLabels.closeLabel}
       busy={approving}
       closeOnBackdrop={false}
@@ -111,20 +128,50 @@ export function ApproveInterfaceDialog({
             disabled={confirmDisabled}
             data-testid="approve-interface-confirm"
           >
-            {t('runtime.approveInterface.confirm')}
+            {purpose === 'start' && t('runtime.approveInterface.confirm')}
+            {purpose === 'approve' && t('runtime.approveInterface.confirmApprove')}
+            {purpose === 'change' && t('runtime.approveInterface.confirmChange')}
           </Button>
         </>
       }
     >
       <div className="stack">
-        <p>{t('runtime.approveInterface.question', { interface: interfaceName })}</p>
-        {currentApprovals.length > 0 && (
-          <p className="text-status-warning-strong" data-testid="approve-interface-replaces">
-            {t('runtime.approveInterface.replaces', {
-              interface: interfaceName,
+        {interfaceOptions && (
+          <label className="grid gap-compact text-xs text-text-muted">
+            {t('runtime.approveInterface.interfaceLabel')}
+            <select
+              data-testid="approve-interface-name"
+              value={iface}
+              onChange={(event) => setIface(event.target.value)}
+              className={inputClass}
+            >
+              {interfaceOptions.map((name) => (
+                <option key={name} value={name}>
+                  {name}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        {purpose === 'change' ? (
+          <p data-testid="approve-interface-replaces">
+            {t('runtime.approveInterface.changes', {
+              interface: iface,
               current: currentApprovals.join(', '),
             })}
           </p>
+        ) : (
+          <>
+            <p>{t('runtime.approveInterface.question', { interface: iface })}</p>
+            {currentApprovals.length > 0 && (
+              <p className="text-status-warning-strong" data-testid="approve-interface-replaces">
+                {t('runtime.approveInterface.replaces', {
+                  interface: iface,
+                  current: currentApprovals.join(', '),
+                })}
+              </p>
+            )}
+          </>
         )}
         <label className="grid gap-compact text-xs text-text-muted">
           {t('runtime.approveInterface.modeLabel')}

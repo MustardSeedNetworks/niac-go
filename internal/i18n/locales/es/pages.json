@@ -332,7 +332,12 @@
       "trunkVlansLabel": "VLAN de trunk (separadas por comas)",
       "accessVlanInvalid": "Introduzca una VLAN entre 1 y 4094.",
       "trunkVlansInvalid": "Introduzca VLAN entre 1 y 4094, separadas por comas.",
-      "replaces": "{{interface}} está aprobada ahora como {{current}}. Aprobar esto reemplaza lo que contradice; el daemon lo aplica al momento, sin reiniciar."
+      "replaces": "{{interface}} está aprobada ahora como {{current}}. Aprobar esto reemplaza lo que contradice; el daemon lo aplica al momento, sin reiniciar.",
+      "changes": "{{interface}} está aprobada ahora como {{current}}. Elija cómo debe quedar; también se quita lo demás que contradiga en {{interface}}. El daemon lo aplica al momento y un escenario en curso sigue en marcha.",
+      "confirmApprove": "Permitir",
+      "confirmChange": "Cambiar aprobación",
+      "interfaceLabel": "Interfaz",
+      "titleChange": "Cambiar la aprobación de {{interface}}"
     },
     "now": {
       "title": "Qué está pasando ahora",

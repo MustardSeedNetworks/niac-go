@@ -5,6 +5,7 @@
 package attachpolicy_test
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"slices"
@@ -106,5 +107,103 @@ func TestReplaceKeepsCommentsAndOtherInterfaces(t *testing.T) {
 	}
 	if data, _ := os.ReadFile(path); string(data) != "# lab\neth0=access:200\nen10=trunk:200\n" {
 		t.Errorf("file = %q", data)
+	}
+}
+
+// D-NIAC-79: an administrator removes one approval from Settings; comments and
+// the interface's other approvals stay.
+func TestRemove(t *testing.T) {
+	tests := []struct {
+		name     string
+		existing string
+		remove   string
+		wantErr  error
+		wantFile string
+	}{
+		{
+			name: "one line goes, the rest stays", existing: "# lab\nen10=trunk:200\nen10=access:210\neth0=direct\n",
+			remove: "en10=access:210", wantFile: "# lab\nen10=trunk:200\neth0=direct\n",
+		},
+		{
+			name:     "the last approval leaves an empty file",
+			existing: "en10=direct\n",
+			remove:   "en10=direct",
+			wantFile: "\n",
+		},
+		{
+			name: "a policy the file does not hold", existing: "en10=direct\n", remove: "en10=access:200",
+			wantErr: attachpolicy.ErrAbsent, wantFile: "en10=direct\n",
+		},
+		{name: "a missing file holds nothing", remove: "en10=direct", wantErr: attachpolicy.ErrAbsent},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), attachpolicy.FileName)
+			if tt.existing != "" {
+				if err := os.WriteFile(path, []byte(tt.existing), 0o644); err != nil {
+					t.Fatal(err)
+				}
+			}
+			err := attachpolicy.Remove(path, trustSelf(), mustParse(t, tt.remove)[0])
+			if !errors.Is(err, tt.wantErr) {
+				t.Fatalf("Remove() error = %v, want %v", err, tt.wantErr)
+			}
+			if data, _ := os.ReadFile(path); string(data) != tt.wantFile {
+				t.Errorf("file = %q, want %q", data, tt.wantFile)
+			}
+		})
+	}
+}
+
+// D-NIAC-79: changing an approval swaps exactly that line, unlike Replace,
+// which widens a trunk: an administrator narrowing a trunk means it.
+func TestChange(t *testing.T) {
+	tests := []struct {
+		name         string
+		existing     string
+		from, to     string
+		wantErr      error
+		wantReplaced []string
+		wantFile     string
+	}{
+		{
+			name: "a trunk narrows", existing: "# lab\nen10=trunk:200,201\n", from: "en10=trunk:200,201",
+			to: "en10=trunk:200", wantReplaced: []string{"en10=trunk:200,201"}, wantFile: "# lab\nen10=trunk:200\n",
+		},
+		{
+			name:     "access becomes direct and the trunk beside it goes too",
+			existing: "en10=trunk:200\nen10=access:210\neth0=direct\n", from: "en10=access:210", to: "en10=direct",
+			wantReplaced: []string{"en10=access:210", "en10=trunk:200"}, wantFile: "eth0=direct\nen10=direct\n",
+		},
+		{
+			name: "direct becomes access", existing: "en10=direct\n", from: "en10=direct", to: "en10=access:200",
+			wantReplaced: []string{"en10=direct"}, wantFile: "en10=access:200\n",
+		},
+		{
+			name: "a policy the file does not hold", existing: "en10=direct\n", from: "en10=access:200",
+			to: "en10=direct", wantErr: attachpolicy.ErrAbsent, wantFile: "en10=direct\n",
+		},
+		{
+			name: "another interface", existing: "en10=direct\n", from: "en10=direct", to: "eth0=direct",
+			wantErr: attachpolicy.ErrOtherInterface, wantFile: "en10=direct\n",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), attachpolicy.FileName)
+			if err := os.WriteFile(path, []byte(tt.existing), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			approval, err := attachpolicy.Change(path, trustSelf(), mustParse(t, tt.from)[0], mustParse(t, tt.to)[0])
+			if !errors.Is(err, tt.wantErr) {
+				t.Fatalf("Change() error = %v, want %v", err, tt.wantErr)
+			}
+			if got := formats(approval.Replaced); tt.wantErr == nil && !slices.Equal(got, tt.wantReplaced) {
+				t.Errorf("Replaced = %v, want %v", got, tt.wantReplaced)
+			}
+			if data, _ := os.ReadFile(path); string(data) != tt.wantFile {
+				t.Errorf("file = %q, want %q", data, tt.wantFile)
+			}
+		})
 	}
 }

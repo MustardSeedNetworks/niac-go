@@ -4,16 +4,19 @@
 # /etc/niac/attachment-policy.conf.
 #
 #   1. The units pass systemd-analyze verify.
-#   2. The niac account records an approval for a real interface; the file is
+#   2. The niac account adds an approval for a real interface; the file is
 #      root-owned 0644 and /etc/niac is root:niac 0750.
 #   3. The same approval again writes nothing.
-#   4. A missing interface, a malformed line, an oversize request and a
-#      contradiction are refused and leave the file alone.
-#   5. root (any account but niac) is refused by the helper, and an account
+#   4. A missing interface, a malformed line, a line without a verb, an
+#      oversize request and a contradiction are refused and leave the file
+#      alone.
+#   5. The niac account changes, replaces and removes an approval; a change
+#      across interfaces and a removal of nothing are refused.
+#   6. root (any account but niac) is refused by the helper, and an account
 #      outside the niac group cannot connect at all.
-#   6. A client under niac.service's own sandbox (ProtectSystem=strict,
+#   7. A client under niac.service's own sandbox (ProtectSystem=strict,
 #      NoNewPrivileges) can reach the socket.
-#   7. The helper journals each request with the peer's uid.
+#   8. The helper journals each request with the peer's uid.
 #
 # Usage: scripts/tests/approval-helper-systemd-test.sh <path-to-built-niac>
 # Requires: Linux with systemd as PID 1, passwordless sudo, python3. It
@@ -108,26 +111,40 @@ sudo systemd-run --quiet --wait --pipe -p 'CapabilityBoundingSet=CAP_NET_RAW CAP
 	/usr/bin/niac version >/dev/null || die "niac does not exec with the helper's bounding set"
 pass "niac cannot exec with an empty bounding set, so the helper keeps CAP_NET_RAW CAP_NET_ADMIN"
 
-expect_outcome niac "$IFACE=access:200" added
+expect_outcome niac "add $IFACE=access:200" added
 [ "$(sudo stat -c '%U:%G %a' "$POLICY")" = "root:root 644" ] || die "policy file is $(sudo stat -c '%U:%G %a' "$POLICY")"
 [ "$(policy_body)" = "$IFACE=access:200" ] || die "policy file holds: $(policy_body)"
 pass "policy file root:root 0644 holding the approval"
 
-expect_outcome niac "$IFACE=access:200" present
-expect_outcome niac "$IFACE=trunk:300,301" added
-expect_outcome niac "$IFACE=direct" conflict
-expect_outcome niac "nosuchif0=direct" interface_not_found
-expect_outcome niac "../../etc/shadow=direct" interface_not_found
-expect_outcome niac "$IFACE=access:0200" invalid
-expect_outcome niac "$IFACE=bridge" invalid
+expect_outcome niac "add $IFACE=access:200" present
+expect_outcome niac "add $IFACE=trunk:300,301" added
+expect_outcome niac "add $IFACE=direct" conflict
+expect_outcome niac "add nosuchif0=direct" interface_not_found
+expect_outcome niac "add ../../etc/shadow=direct" interface_not_found
+expect_outcome niac "add $IFACE=access:0200" invalid
+expect_outcome niac "add $IFACE=bridge" invalid
+expect_outcome niac "$IFACE=access:201" invalid
 expect_outcome niac "$(head -c 40000 /dev/zero | tr '\0' a)" invalid
-expect_outcome root "$IFACE=access:201" refused
-got=$(ask "$OUTSIDER" "$IFACE=access:202")
+expect_outcome niac "change $IFACE=access:200 other0=access:200" invalid
+expect_outcome niac "remove $IFACE=access:999" absent
+expect_outcome niac "change $IFACE=access:200 $IFACE=access:200" invalid
+expect_outcome niac "remove #$IFACE=access:200" invalid
+expect_outcome root "add $IFACE=access:201" refused
+expect_outcome root "remove $IFACE=access:200" refused
+got=$(ask "$OUTSIDER" "add $IFACE=access:202")
 [ "$got" = "connect-error:PermissionError" ] || die "outsider: want PermissionError, got $got"
 pass "an account outside the niac group cannot connect"
 [ "$(policy_body)" = "$(printf '%s\n%s' "$IFACE=access:200" "$IFACE=trunk:300,301")" ] ||
 	die "refused requests changed the file: $(policy_body)"
 pass "refused requests left the file alone"
+
+expect_outcome niac "change $IFACE=access:200 $IFACE=access:210" changed
+expect_outcome niac "remove $IFACE=trunk:300,301" removed
+[ "$(policy_body)" = "$IFACE=access:210" ] || die "after change and remove the file holds: $(policy_body)"
+expect_outcome niac "replace $IFACE=direct" changed
+[ "$(policy_body)" = "$IFACE=direct" ] || die "after replace the file holds: $(policy_body)"
+[ "$(sudo stat -c '%U:%G %a' "$POLICY")" = "root:root 644" ] || die "edited policy file is $(sudo stat -c '%U:%G %a' "$POLICY")"
+pass "change, remove and replace rewrite the root-owned file"
 
 # The daemon's own sandbox: a read-only /run must still allow connect().
 sudo ip link add "${IFACE}b" type dummy
@@ -139,7 +156,7 @@ got=$(sudo systemd-run --quiet --wait --pipe --uid=niac --gid=niac \
 import socket
 s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
 s.connect('$SOCKET')
-s.sendall(b'${IFACE}b=direct\n')
+s.sendall(b'add ${IFACE}b=direct\n')
 s.shutdown(socket.SHUT_WR)
 print(s.makefile().readline().strip())
 " 2>&1) || die "sandboxed client: $got"
@@ -150,7 +167,7 @@ esac
 
 journal=$(sudo journalctl -u 'niac-attachment-approve@*' --no-pager -o cat)
 case "$journal" in
-*"Attachment approval request \"$IFACE=access:200\" from uid $(id -u niac)"*) ;;
+*"Attachment policy request \"add $IFACE=access:200\" from uid $(id -u niac)"*) ;;
 *) die "the helper did not journal the request with the peer uid" ;;
 esac
 pass "the helper journals each request with the peer uid"

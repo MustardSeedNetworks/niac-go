@@ -938,11 +938,16 @@
     "approveInterface": {
       "accessVlanInvalid": "Enter one VLAN from 1 to 4094.",
       "accessVlanLabel": "Access VLAN",
+      "changes": "{{interface}} is approved now as {{current}}. Pick what it should be instead; anything else on {{interface}} that this contradicts goes too. The daemon applies it at once, and a scenario already running keeps running.",
       "confirm": "Allow and start",
+      "confirmApprove": "Allow",
+      "confirmChange": "Change approval",
+      "interfaceLabel": "Interface",
       "modeLabel": "Attachment mode",
       "question": "Allow NIAC to send simulated traffic on {{interface}}? This puts simulated devices on that network.",
       "replaces": "{{interface}} is approved now as {{current}}. Approving this replaces what it contradicts; the daemon applies it at once, without a restart.",
       "title": "Allow simulated traffic?",
+      "titleChange": "Change the approval for {{interface}}",
       "trunkVlansInvalid": "Enter VLANs from 1 to 4094, separated by commas.",
       "trunkVlansLabel": "Trunk VLANs (comma-separated)"
     },
