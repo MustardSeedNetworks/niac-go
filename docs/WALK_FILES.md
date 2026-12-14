@@ -106,6 +106,9 @@ every time the library opens. The `pack-` names belong to NIAC: a copy that
 differs from the shipped walk, whether from an earlier release or edited by
 hand, is replaced, so give a walk of your own another name.
 
+[PACK_WALKS.md](PACK_WALKS.md) lists which pack device roles replay a walk and
+why the rest are generated.
+
 A `walk_file` that names a pack walk bare, such as
 `pack-firewall-paloalto-pa5000.walk`, resolves to the configuration's own
 directory first and to the content library's copy when that directory has
