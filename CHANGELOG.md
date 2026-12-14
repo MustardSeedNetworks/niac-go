@@ -5,6 +5,19 @@ All notable changes to NIAC will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.149.10](https://github.com/MustardSeedNetworks/niac-go/compare/v0.149.9...v0.149.10) (2026-12-14)
+
+
+### Bug Fixes
+
+* **upgrade:** migrate saved sessions where the Windows service stages them ([#3495](https://github.com/MustardSeedNetworks/niac-go/issues/3495)) ([1eb4d88](https://github.com/MustardSeedNetworks/niac-go/commit/1eb4d88a7ebd32aea8cf6c288309b10007b395d0)), closes [#3492](https://github.com/MustardSeedNetworks/niac-go/issues/3492)
+
+
+### Miscellaneous
+
+* **deps:** lock file maintenance ([#3487](https://github.com/MustardSeedNetworks/niac-go/issues/3487)) ([cac7a6c](https://github.com/MustardSeedNetworks/niac-go/commit/cac7a6c4ba4a7b6b18b8de6fdd36e52c72be2cbb))
+* **deps:** update node.js to v26.15.0 ([#3485](https://github.com/MustardSeedNetworks/niac-go/issues/3485)) ([11dc30a](https://github.com/MustardSeedNetworks/niac-go/commit/11dc30acc5c68ff8d9490b6ee5e7c485d5f5ae1f))
+
 ## [0.149.9](https://github.com/MustardSeedNetworks/niac-go/compare/v0.149.8...v0.149.9) (2026-12-13)
 
 
