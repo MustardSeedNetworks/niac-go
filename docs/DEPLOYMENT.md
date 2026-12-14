@@ -59,23 +59,25 @@ NIAC to run as a service.
 
 ### Approving an interface
 
-Neither the package nor the archive approves a host interface, so a simulation
-start on one fails with `attachment_policy_denied` until you approve it. The
-persistent way is the attachment-policy file, which survives upgrades and needs
-no edit to the launchd plist:
+Neither the package nor the archive approves a host interface. An
+administrator approves one in the web UI, with no terminal: when starting a
+scenario on it from the Simulation page, or in **Settings > Interfaces**, which
+also changes an approval's mode and removes one. Each asks for the password
+again and applies at once, with no restart. The approval goes to the
+attachment-policy file, which survives upgrades.
+
+From a shell, the same file is edited with:
 
 ```bash
 sudo niac attachment-policy add en16=direct     # or en16=access:200, en16=trunk:200,201
 sudo niac attachment-policy list
-sudo launchctl unload /Library/LaunchDaemons/com.niac.plist
-sudo launchctl load -w /Library/LaunchDaemons/com.niac.plist
 ```
 
-The daemon reads `/usr/local/niac/attachment-policy.conf` once at start, so
-reload the service after a change. A `--attachment-policy` argument in the
-plist's `ProgramArguments` works too, but it is lost when the plist is replaced
-and is not shown by `niac attachment-policy list`; prefer the file. See
-"Approving an interface" in [ATTACHMENTS.md](ATTACHMENTS.md).
+The running daemon picks up a change to `/usr/local/niac/attachment-policy.conf`
+within a few seconds. A `--attachment-policy` argument in the plist's
+`ProgramArguments` works too, but it is lost when the plist is replaced, is not
+shown by `niac attachment-policy list`, and cannot be changed from Settings;
+prefer the file. See "Approving an interface" in [ATTACHMENTS.md](ATTACHMENTS.md).
 
 ## Signing in
 

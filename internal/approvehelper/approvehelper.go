@@ -7,11 +7,12 @@
 // The daemon decides whether a request is an administrator's; the helper,
 // started by systemd as root for one connection on a socket only the niac
 // group can reach, decides everything it can check on its own. It accepts
-// one line in the policy file's own syntax, nothing else: no path, no
-// command, no remove. The peer must be the niac service account, the line
-// must parse and be canonical, the interface must exist on this host, and the
-// result must not contradict the file. It writes only [attachpolicy.DefaultPath]
-// through [attachpolicy.Add]. ADR 0011 records why.
+// one [Request] line: add, replace, remove or change, with policies in the
+// policy file's own syntax, and nothing else: no path, no command. The peer
+// must be the niac service account, the line must parse and be canonical, an
+// interface it approves must exist on this host, and the result must stay
+// consistent. It edits only [attachpolicy.DefaultPath], through the
+// attachpolicy functions the CLI uses. ADR 0011 records why.
 package approvehelper
 
 import (
@@ -57,6 +58,12 @@ const (
 	Refused Outcome = "refused"
 	// Failed means the helper could not finish for another reason.
 	Failed Outcome = "failed"
+	// Removed means the helper withdrew the approval.
+	Removed Outcome = "removed"
+	// Changed means the helper applied a replace or a change.
+	Changed Outcome = "changed"
+	// Absent means the file does not hold the approval a remove or change names.
+	Absent Outcome = "absent"
 )
 
 // Reply is the helper's one-line JSON answer.
@@ -65,5 +72,12 @@ type Reply struct {
 	Message string  `json:"message"`
 }
 
-// Recorded reports whether the file now holds the requested policy.
-func (r Reply) Recorded() bool { return r.Outcome == Added || r.Outcome == Present }
+// Done reports whether the file now reflects the request.
+func (r Reply) Done() bool {
+	switch r.Outcome {
+	case Added, Present, Removed, Changed:
+		return true
+	case Invalid, NotFound, Conflict, Untrusted, Refused, Failed, Absent:
+	}
+	return false
+}

@@ -1,6 +1,7 @@
 package api
 
 import (
+	"bytes"
 	"encoding/json"
 	"log/slog"
 	"net/http"
@@ -284,5 +285,105 @@ func TestApproveAttachmentForwardsReplaceAndReportsReplaced(t *testing.T) {
 	}
 	if len(response.Replaced) != 1 || response.Replaced[0] != "en10=direct" {
 		t.Fatalf("replaced = %v, want [en10=direct]", response.Replaced)
+	}
+}
+
+// D-NIAC-79: the list marks an approval from an --attachment-policy flag, so
+// Settings does not offer to change what only the command line can.
+func TestAttachmentPoliciesMarkFlagApprovals(t *testing.T) {
+	flag := fabric.PhysicalAttachmentPolicy{Interface: "en0", Mode: fabric.ModeDirect}
+	daemon := &preflightDaemon{
+		policies: []fabric.PhysicalAttachmentPolicy{
+			flag,
+			{Interface: "en10", Mode: fabric.ModeAccess, AccessVLAN: 200},
+		},
+		flags: []fabric.PhysicalAttachmentPolicy{flag},
+	}
+	server := &Server{daemon: daemon, logger: slog.New(slog.DiscardHandler)}
+	rec := httptest.NewRecorder()
+	server.handleAttachmentPolicies(rec, httptest.NewRequest(http.MethodGet, "/api/v1/attachment-policies", nil))
+	var response AttachmentPoliciesResponse
+	if err := json.NewDecoder(rec.Body).Decode(&response); err != nil {
+		t.Fatal(err)
+	}
+	got := make(map[string]bool)
+	for _, policy := range response.Policies {
+		got[policy.Interface] = policy.FromFlag
+	}
+	if len(got) != 2 || !got["en0"] || got["en10"] {
+		t.Fatalf("fromFlag by interface = %v, want en0 true and en10 false", got)
+	}
+}
+
+// D-NIAC-79: PUT and DELETE reach the daemon with the body as sent, are
+// audited, and pass the daemon's refusal through.
+func TestChangeAndRemoveAttachment(t *testing.T) {
+	refusal := apierr.New(apierr.Conflict, "approved by a flag", "remove the flag")
+	tests := []struct {
+		name       string
+		method     string
+		body       string
+		err        error
+		wantStatus int
+		wantEvent  string
+		// saw reports whether the daemon got the body as sent.
+		saw func(*preflightDaemon) bool
+	}{
+		{
+			name:       "change",
+			method:     http.MethodPut,
+			wantStatus: http.StatusOK,
+			wantEvent:  "attachment.changed",
+			body:       `{"from":{"interface":"en10","mode":"direct"},"to":{"interface":"en10","mode":"trunk","allowedVlans":[200,201]}}`,
+			saw: func(d *preflightDaemon) bool {
+				return d.change.To.Mode == "trunk" && len(d.change.To.AllowedVLANs) == 2
+			},
+		},
+		{
+			name: "remove", method: http.MethodDelete, body: approveBody, wantStatus: http.StatusOK,
+			wantEvent: "attachment.removed",
+			saw: func(d *preflightDaemon) bool {
+				return d.removed.Interface == "en10" && d.removed.Mode == "direct"
+			},
+		},
+		{
+			name:       "refused change",
+			method:     http.MethodPut,
+			body:       `{"from":{},"to":{}}`,
+			err:        refusal,
+			wantStatus: http.StatusConflict,
+		},
+		{
+			name:       "refused remove",
+			method:     http.MethodDelete,
+			body:       approveBody,
+			err:        refusal,
+			wantStatus: http.StatusConflict,
+		},
+		{
+			name:       "unknown field",
+			method:     http.MethodDelete,
+			body:       `{"interface":"en10","path":"/etc"}`,
+			wantStatus: http.StatusBadRequest,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			logs := new(bytes.Buffer)
+			daemon := &preflightDaemon{approveErr: tt.err, replaced: []string{"en10=direct"}}
+			server := &Server{daemon: daemon, logger: slog.New(slog.NewTextHandler(logs, nil))}
+			rec := httptest.NewRecorder()
+			server.handleAttachmentPolicies(rec,
+				httptest.NewRequest(tt.method, "/api/v1/attachment-policies", strings.NewReader(tt.body)))
+			if rec.Code != tt.wantStatus {
+				t.Fatalf("status = %d, want %d; body=%s", rec.Code, tt.wantStatus, rec.Body)
+			}
+			if tt.wantEvent != "" && !strings.Contains(logs.String(), "event="+tt.wantEvent) {
+				t.Fatalf("log lacks event=%s:\n%s", tt.wantEvent, logs)
+			}
+			if tt.saw != nil && !tt.saw(daemon) {
+				t.Fatalf("daemon saw change %+v, removal %+v", daemon.change, daemon.removed)
+			}
+		})
 	}
 }

@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"runtime"
 	"slices"
-	"strings"
 
 	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
 
@@ -65,7 +64,7 @@ func (d *Daemon) ApproveAttachment(request api.AttachmentApproval) ([]string, er
 	if len(merged) == len(d.cfg.AttachmentPolicies) {
 		return nil, nil
 	}
-	if err = d.recordApproval(policy, entry, names); err != nil {
+	if err = d.writePolicyFile(approvehelper.Request{Verb: approvehelper.VerbAdd, Policy: policy}, names); err != nil {
 		return nil, err
 	}
 	d.cfg.AttachmentPolicies = merged
@@ -75,27 +74,14 @@ func (d *Daemon) ApproveAttachment(request api.AttachmentApproval) ([]string, er
 // replaceApproval switches an interface to policy the way
 // attachpolicy.Transition decides and returns the entries it replaced. Only
 // the policy file's entries can be replaced: one from an --attachment-policy
-// flag is the operator's command line. The Linux helper only adds (ADR 0011),
-// so a replacement it would have to make is answered with the root command.
+// flag is the operator's command line.
 func (d *Daemon) replaceApproval(policy attachpolicy.Policy, names []string) ([]string, error) {
 	approval := attachpolicy.Transition(d.cfg.AttachmentPolicies, policy)
-	entry := attachpolicy.Format(policy)
 	replaced := make([]string, len(approval.Replaced))
 	for i, old := range approval.Replaced {
 		replaced[i] = attachpolicy.Format(old)
-		if slices.ContainsFunc(d.cfg.AttachmentPolicyFlags, func(flag attachpolicy.Policy) bool {
-			return attachpolicy.Format(flag) == replaced[i]
-		}) {
-			return nil, apierr.New(
-				apierr.Conflict,
-				fmt.Sprintf(
-					"%s is approved by the daemon's --attachment-policy %s flag, which an approval cannot replace.",
-					policy.Interface,
-					replaced[i],
-				),
-				"Remove that flag from the daemon's command line and restart it, or pick the mode it approves.",
-			).
-				WithField("mode")
+		if d.fromFlag(old) {
+			return nil, flagHeld(policy.Interface, replaced[i])
 		}
 	}
 	if len(approval.Replaced) == 0 &&
@@ -104,109 +90,172 @@ func (d *Daemon) replaceApproval(policy attachpolicy.Policy, names []string) ([]
 		}) {
 		return nil, nil
 	}
-	path := d.cfg.AttachmentPolicyFile
-	switch {
-	case path != "" && attachpolicy.CanWrite(d.cfg.AttachmentPolicyTrust):
-		if _, err := attachpolicy.Replace(path, d.cfg.AttachmentPolicyTrust, policy); err != nil {
-			if errors.Is(err, attachpolicy.ErrUntrusted) {
-				return nil, untrustedPolicyFile(path, err)
-			}
-			return nil, fmt.Errorf("record attachment approval in %s: %w", path, err)
-		}
-	case len(approval.Replaced) == 0:
-		if err := d.recordApproval(approval.Result, attachpolicy.Format(approval.Result), names); err != nil {
-			return nil, err
-		}
-	default:
-		return nil, apierr.New(apierr.PermissionDenied,
-			fmt.Sprintf("Switching %s to %s replaces %s, and the approval helper only adds approvals.",
-				policy.Interface, entry, strings.Join(replaced, ", ")),
-			"Run `"+replaceCommand(entry)+"`; the daemon applies it without a restart.")
+	request := approvehelper.Request{Verb: approvehelper.VerbReplace, Policy: policy}
+	if err := d.writePolicyFile(request, names); err != nil {
+		return nil, err
 	}
-	fromFile, err := attachpolicy.Load(path, d.cfg.AttachmentPolicyTrust)
-	if err != nil {
-		return nil, fmt.Errorf("re-read %s after recording the approval: %w", path, err)
-	}
-	d.cfg.AttachmentPolicies = attachpolicy.Merge(d.cfg.AttachmentPolicyFlags, fromFile)
+	d.cfg.AttachmentPolicies = applied(d.cfg.AttachmentPolicies, request)
 	return replaced, nil
 }
 
-// recordApproval writes entry to the policy file, directly or through the
-// helper, and turns every way that can fail into an answer the administrator
-// can act on.
-func (d *Daemon) recordApproval(policy attachpolicy.Policy, entry string, names []string) error {
+// writePolicyFile applies request to the policy file: itself where the file is
+// one it may write, through the root helper behind
+// niac-attachment-approve.socket for the Linux service account (ADR 0011),
+// and otherwise not at all, naming the root command. Every way it can fail is
+// an answer the administrator can act on. The caller holds policyMu.
+func (d *Daemon) writePolicyFile(request approvehelper.Request, names []string) error {
 	path := d.cfg.AttachmentPolicyFile
 	if path != "" && attachpolicy.CanWrite(d.cfg.AttachmentPolicyTrust) {
-		if _, err := attachpolicy.Add(path, d.cfg.AttachmentPolicyTrust, policy); err != nil {
-			if errors.Is(err, attachpolicy.ErrUntrusted) {
-				return untrustedPolicyFile(path, err)
-			}
-			return fmt.Errorf("record attachment approval in %s: %w", path, err)
+		err := editPolicyFile(path, d.cfg.AttachmentPolicyTrust, request)
+		switch {
+		case errors.Is(err, attachpolicy.ErrUntrusted):
+			return untrustedPolicyFile(path, err)
+		case errors.Is(err, attachpolicy.ErrAbsent):
+			return notApproved(request.Policy)
+		case err != nil:
+			return fmt.Errorf("edit attachment policy file %s: %w", path, err)
 		}
 		return nil
 	}
-	if path == "" || d.cfg.AttachmentRecorder == nil {
+	if path == "" || d.cfg.AttachmentHelper == nil {
 		return apierr.New(apierr.PermissionDenied,
-			"This daemon cannot record the approval: the attachment policy file must belong to "+
+			"This daemon cannot change its approvals: the attachment policy file must belong to "+
 				privilegedOwner()+", and the daemon does not run as "+privilegedOwner()+".",
-			approveHint(entry))
+			commandHint(request))
 	}
-	reply, err := d.cfg.AttachmentRecorder(policy)
+	reply, err := d.cfg.AttachmentHelper(request)
 	if errors.Is(err, approvehelper.ErrUnavailable) {
 		return apierr.Wrap(err, apierr.Unavailable,
-			"The approval helper that records approvals for the niac service account is not running.",
-			"Start it with `sudo systemctl enable --now niac-attachment-approve.socket`, then approve again.")
+			"The approval helper that edits approvals for the niac service account is not running.",
+			"Start it with `sudo systemctl enable --now niac-attachment-approve.socket`, then try again.")
 	}
 	if err != nil {
-		return helperBroken(err, entry)
+		return helperBroken(err, request)
 	}
-	return helperRefusal(reply, policy, entry, path, names)
+	return helperRefusal(reply, request, path, names)
+}
+
+// editPolicyFile is writePolicyFile for a daemon that writes the file itself.
+func editPolicyFile(path string, trust attachpolicy.Trust, request approvehelper.Request) error {
+	var err error
+	switch request.Verb {
+	case approvehelper.VerbAdd:
+		_, err = attachpolicy.Add(path, trust, request.Policy)
+	case approvehelper.VerbReplace:
+		_, err = attachpolicy.Replace(path, trust, request.Policy)
+	case approvehelper.VerbRemove:
+		err = attachpolicy.Remove(path, trust, request.Policy)
+	case approvehelper.VerbChange:
+		_, err = attachpolicy.Change(path, trust, request.Policy, request.To)
+	}
+	return err
+}
+
+// applied is policies after request, the same edit the policy file just took,
+// so the daemon approves the change at once; the file watcher's next reload
+// reads the same set back.
+func applied(policies []attachpolicy.Policy, request approvehelper.Request) []attachpolicy.Policy {
+	without := func(set []attachpolicy.Policy, gone attachpolicy.Policy) []attachpolicy.Policy {
+		return slices.DeleteFunc(slices.Clone(set), func(held attachpolicy.Policy) bool {
+			return attachpolicy.Format(held) == attachpolicy.Format(gone)
+		})
+	}
+	switch request.Verb {
+	case approvehelper.VerbAdd:
+		return attachpolicy.Merge(policies, []attachpolicy.Policy{request.Policy})
+	case approvehelper.VerbRemove:
+		return without(policies, request.Policy)
+	case approvehelper.VerbChange:
+		policies = without(policies, request.Policy)
+		request = approvehelper.Request{Verb: approvehelper.VerbReplace, Policy: request.To}
+	case approvehelper.VerbReplace:
+	}
+	approval := attachpolicy.Transition(policies, request.Policy)
+	for _, old := range approval.Replaced {
+		policies = without(policies, old)
+	}
+	return attachpolicy.Merge(policies, []attachpolicy.Policy{approval.Result})
+}
+
+// fromFlag reports whether policy came from an --attachment-policy flag,
+// which only the daemon's command line can change.
+func (d *Daemon) fromFlag(policy attachpolicy.Policy) bool {
+	entry := attachpolicy.Format(policy)
+	return slices.ContainsFunc(d.cfg.AttachmentPolicyFlags, func(flag attachpolicy.Policy) bool {
+		return attachpolicy.Format(flag) == entry
+	})
+}
+
+func flagHeld(iface, entry string) error {
+	return apierr.New(
+		apierr.Conflict,
+		fmt.Sprintf(
+			"%s is approved by the daemon's --attachment-policy %s flag, which only its command line can change.",
+			iface,
+			entry,
+		),
+		"Remove that flag from the daemon's command line and restart it, or leave this approval as it is.",
+	).
+		WithField("mode")
+}
+
+func notApproved(policy attachpolicy.Policy) error {
+	return apierr.New(apierr.NotFound,
+		attachpolicy.Format(policy)+" is not an approval in the attachment policy file.",
+		"Reload the list of approvals; someone may have changed it since.")
 }
 
 // helperRefusal maps the helper's verdict to the daemon's answer; nil when
-// the file now holds the policy.
+// the file now reflects the request.
 func helperRefusal(
-	reply approvehelper.Reply, policy attachpolicy.Policy, entry, path string, names []string,
+	reply approvehelper.Reply, request approvehelper.Request, path string, names []string,
 ) error {
 	cause := errors.New(reply.Message)
+	target := request.Policy
+	if request.Verb == approvehelper.VerbChange {
+		target = request.To
+	}
 	switch reply.Outcome {
-	case approvehelper.Added, approvehelper.Present:
+	case approvehelper.Added, approvehelper.Present, approvehelper.Removed, approvehelper.Changed:
 		return nil
 	case approvehelper.NotFound:
-		return interfaceNotFound(policy.Interface, names, cause)
+		return interfaceNotFound(target.Interface, names, cause)
+	case approvehelper.Absent:
+		return notApproved(request.Policy)
 	case approvehelper.Invalid:
-		return apierr.Wrap(cause, apierr.InvalidInput, "The approval helper refused "+entry+" as malformed.",
+		return apierr.Wrap(cause, apierr.InvalidInput,
+			"The approval helper refused "+attachpolicy.Format(target)+" as malformed.",
 			"Use direct, access with one VLAN from 1 to 4094, or trunk with VLANs in ascending order.").
 			WithField("mode")
 	case approvehelper.Conflict:
+		entry := attachpolicy.Format(target)
 		return apierr.Wrap(cause, apierr.Conflict,
 			fmt.Sprintf("%s contradicts an approval already in %s.", entry, path),
-			"Pick the mode the interface is already approved for, or replace that approval with "+
-				"`"+replaceCommand(entry)+"`; the daemon applies it without a restart.").WithField("mode")
+			"Pick the mode the interface is already approved for, or change that approval in Settings > "+
+				"Interfaces or with `"+replaceCommand(entry)+"`; the daemon applies it without a restart.").WithField("mode")
 	case approvehelper.Untrusted:
 		return untrustedPolicyFile(path, cause)
 	case approvehelper.Refused:
 		return apierr.Wrap(cause, apierr.PermissionDenied,
-			"The approval helper accepts requests only from the niac service account.", approveHint(entry))
+			"The approval helper accepts requests only from the niac service account.", commandHint(request))
 	case approvehelper.Failed:
 	}
-	return helperBroken(cause, entry)
+	return helperBroken(cause, request)
 }
 
 // helperBroken answers a helper that failed or dropped the connection without
-// a verdict: its journal says why, and root can record the approval by hand.
-func helperBroken(cause error, entry string) error {
+// a verdict: its journal says why, and root can make the change by hand.
+func helperBroken(cause error, request approvehelper.Request) error {
 	return apierr.Wrap(cause, apierr.Unavailable,
-		"The approval helper could not record "+entry+": "+cause.Error()+".",
-		"See why with `journalctl -u 'niac-attachment-approve@*'`; meanwhile `sudo niac attachment-policy add "+
-			entry+"` records it.")
+		"The approval helper could not apply "+request.Line()+": "+cause.Error()+".",
+		"See why with `journalctl -u 'niac-attachment-approve@*'`; meanwhile "+commandHint(request))
 }
 
 func untrustedPolicyFile(path string, cause error) error {
 	return apierr.Wrap(cause, apierr.PermissionDenied,
-		"The attachment policy file is not trusted, so the approval was not recorded.",
+		"The attachment policy file is not trusted, so the change was not made.",
 		"Make "+path+" a regular file owned by "+privilegedOwner()+
-			" that no one else can write, then approve again.")
+			" that no one else can write, then try again.")
 }
 
 // hostInterfaceNames is the host's capture interfaces by name.
@@ -231,16 +280,33 @@ func privilegedOwner() string {
 
 // replaceCommand is the CLI line that swaps an interface's approvals for entry.
 func replaceCommand(entry string) string {
-	if runtime.GOOS == "windows" {
-		return "niac attachment-policy add --replace " + entry
-	}
-	return "sudo niac attachment-policy add --replace " + entry
+	return privileged("niac attachment-policy add --replace " + entry)
 }
 
-// approveHint names the CLI line that records entry from a privileged shell.
-func approveHint(entry string) string {
-	if runtime.GOOS == "windows" {
-		return "Run `niac attachment-policy add " + entry + "` from an elevated PowerShell; the daemon applies it without a restart."
+// commandHint names the CLI lines that make request from a privileged shell.
+func commandHint(request approvehelper.Request) string {
+	var lines string
+	switch request.Verb {
+	case approvehelper.VerbAdd:
+		lines = "`" + privileged("niac attachment-policy add "+attachpolicy.Format(request.Policy)) + "`"
+	case approvehelper.VerbReplace:
+		lines = "`" + replaceCommand(attachpolicy.Format(request.Policy)) + "`"
+	case approvehelper.VerbRemove:
+		lines = "`" + privileged("niac attachment-policy remove "+attachpolicy.Format(request.Policy)) + "`"
+	case approvehelper.VerbChange:
+		lines = "`" + privileged("niac attachment-policy remove "+attachpolicy.Format(request.Policy)) +
+			"`, then `" + replaceCommand(attachpolicy.Format(request.To)) + "`"
 	}
-	return "Run `sudo niac attachment-policy add " + entry + "`; the daemon applies it without a restart."
+	if runtime.GOOS == "windows" {
+		return "Run " + lines + " from an elevated PowerShell; the daemon applies it without a restart."
+	}
+	return "Run " + lines + "; the daemon applies it without a restart."
+}
+
+// privileged is command as this platform runs it with privilege.
+func privileged(command string) string {
+	if runtime.GOOS == "windows" {
+		return command
+	}
+	return "sudo " + command
 }

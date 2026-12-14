@@ -479,15 +479,16 @@ func (s *Server) registerTopologyReadOnlyRoutes(reg *route.Registrar) {
 			Auth:    true,
 			Methods: []string{http.MethodGet},
 		},
-		// POST approves a host interface for simulated traffic and persists it
-		// to the root-owned policy file: admin scope, CSRF, the write limiter and
+		// POST approves a host interface for simulated traffic, PUT changes an
+		// approval to another mode and DELETE withdraws one, each persisted to
+		// the root-owned policy file: admin scope, CSRF, the write limiter and
 		// a password step-up (ADR 0010). AdminProtect and requireStepUp exempt
 		// GET, so every scope still reads the list.
 		{
 			Path:         "/api/v1/attachment-policies",
 			Handler:      s.requireStepUp(s.handleAttachmentPolicies),
 			Auth:         true,
-			Methods:      []string{http.MethodGet, http.MethodPost},
+			Methods:      []string{http.MethodGet, http.MethodPost, http.MethodPut, http.MethodDelete},
 			MaxBodyBytes: MaxRequestBodySize,
 			Limiter:      limitWrite,
 			CSRF:         true,

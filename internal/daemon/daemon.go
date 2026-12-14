@@ -108,11 +108,11 @@ type Config struct {
 	// says whose files it accepts. An empty path records no approval.
 	AttachmentPolicyFile  string
 	AttachmentPolicyTrust attachpolicy.Trust
-	// AttachmentRecorder records an approval in AttachmentPolicyFile for a
-	// daemon that cannot write it: the Linux service account, through the
-	// root helper behind niac-attachment-approve.socket (ADR 0011). Nil
-	// where the daemon writes the file itself or has no helper.
-	AttachmentRecorder func(attachpolicy.Policy) (approvehelper.Reply, error)
+	// AttachmentHelper edits AttachmentPolicyFile for a daemon that cannot
+	// write it: the Linux service account, through the root helper behind
+	// niac-attachment-approve.socket (ADR 0011). Nil where the daemon writes
+	// the file itself or has no helper.
+	AttachmentHelper func(approvehelper.Request) (approvehelper.Reply, error)
 	// AttachmentPolicyFlags are the --attachment-policy flags alone, which a
 	// reload of the file merges with what the file then holds.
 	AttachmentPolicyFlags []fabric.PhysicalAttachmentPolicy

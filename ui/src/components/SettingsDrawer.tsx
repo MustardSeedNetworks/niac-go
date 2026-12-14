@@ -8,12 +8,13 @@
  * Features:
  * - Appearance settings (theme, language)
  * - Daemon connection (backend address and live connection state)
+ * - Interfaces: the approved host interfaces, managed by an administrator
  * - About/version information
  *
  * The frame is the shared RightDrawer and the sections are SettingsTabs.
  */
 
-import { ChevronRight, Info, Monitor, Moon, Palette, Server, Sun } from 'lucide-react';
+import { ChevronRight, Info, Monitor, Moon, Network, Palette, Server, Sun } from 'lucide-react';
 import type { ReactElement, ReactNode } from 'react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -30,6 +31,7 @@ import { layout } from '../styles/themeLayout';
 import { cn } from '../styles/themeUtils';
 import { ActionFailure } from '../ui/ActionFailure';
 import { ConnectionStatus } from '../ui/ConnectionStatus';
+import { AttachmentPoliciesSettings } from './AttachmentPoliciesSettings';
 import { RestartNiac } from './RestartNiac';
 import { TrustCertificate } from './TrustCertificate';
 
@@ -43,7 +45,7 @@ interface SettingsDrawerProps {
   version?: string;
 }
 
-type SettingsTab = 'appearance' | 'daemon' | 'about';
+type SettingsTab = 'appearance' | 'daemon' | 'interfaces' | 'about';
 
 interface TabConfig {
   id: SettingsTab;
@@ -56,6 +58,7 @@ interface TabConfig {
 const TABS: TabConfig[] = [
   { id: 'appearance', icon: <Palette className="w-4 h-4" /> },
   { id: 'daemon', icon: <Server className="w-4 h-4" /> },
+  { id: 'interfaces', icon: <Network className="w-4 h-4" /> },
   { id: 'about', icon: <Info className="w-4 h-4" /> },
 ];
 
@@ -100,6 +103,7 @@ export function SettingsDrawer({
               <RestartSection />
             </>
           )}
+          {activeTab === 'interfaces' && <AttachmentPoliciesSettings />}
           {activeTab === 'about' && <AboutSection version={version} />}
         </div>
       </SettingsTabs>

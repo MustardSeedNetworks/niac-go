@@ -42,9 +42,9 @@ func resolveAttachmentPolicies(
 type policyStore struct {
 	path  string
 	trust attachpolicy.Trust
-	// recorder is how a daemon that cannot write path records an approval:
-	// the root helper on Linux (ADR 0011); nil elsewhere.
-	recorder func(attachpolicy.Policy) (approvehelper.Reply, error)
+	// helper is how a daemon that cannot write path edits it: the root
+	// helper on Linux (ADR 0011); nil elsewhere.
+	helper func(approvehelper.Request) (approvehelper.Reply, error)
 }
 
 // resolvePolicyStore is the installed daemon's root-owned file, or the file
@@ -60,8 +60,8 @@ func resolvePolicyStore(flagPath string) policyStore {
 	if flagPath == "" {
 		store := policyStore{path: attachpolicy.DefaultPath(), trust: attachpolicy.OperatorTrust()}
 		if runtime.GOOS == "linux" {
-			store.recorder = func(policy attachpolicy.Policy) (approvehelper.Reply, error) {
-				return approvehelper.Record(context.Background(), approvehelper.SocketPath, policy)
+			store.helper = func(request approvehelper.Request) (approvehelper.Reply, error) {
+				return approvehelper.Send(context.Background(), approvehelper.SocketPath, request)
 			}
 		}
 		return store

@@ -435,18 +435,32 @@ type TrunkCaptureHealth struct {
 	Drops        TrunkDropStats `json:"drops"`
 }
 
+// AttachmentPolicyController is the daemon's approved physical bindings and
+// the administrator's edits to them. Every edit applies at once, and its
+// refusals are apierr values naming the next step. None can touch an
+// approval from an --attachment-policy flag, which AttachmentPolicyFlags lists.
+type AttachmentPolicyController interface {
+	// AttachmentPolicies are the operator-approved physical bindings the
+	// daemon holds now. With SimulationAttachments they are what a client
+	// needs to offer a real binding instead of a guessed one.
+	AttachmentPolicies() []fabric.PhysicalAttachmentPolicy
+	AttachmentPolicyFlags() []fabric.PhysicalAttachmentPolicy
+	// ApproveAttachment records an administrator's approval of one binding
+	// and returns the approvals it replaced, as policy-file entries.
+	ApproveAttachment(approval AttachmentApproval) ([]string, error)
+	// ChangeAttachment swaps one approval for another on the same interface
+	// and returns the approvals that went, the changed one first.
+	ChangeAttachment(change AttachmentChange) ([]string, error)
+	RemoveAttachment(policy AttachmentPolicy) error
+}
+
 // DaemonController interface for daemon mode operations.
 type DaemonController interface {
+	AttachmentPolicyController
+
 	PreflightSimulation(req SimulationRequest) (fabric.Report, error)
-	// AttachmentPolicies are the operator-approved physical bindings the
-	// daemon was started with; SimulationAttachments names the logical
-	// attachments one prepared configuration declares. Together they are what
-	// a client needs to offer a real binding instead of a guessed one.
-	AttachmentPolicies() []fabric.PhysicalAttachmentPolicy
-	// ApproveAttachment records an administrator's approval of one binding
-	// and applies it; its refusals are apierr values naming the next step.
-	// It returns the approvals it replaced, as policy-file entries.
-	ApproveAttachment(approval AttachmentApproval) ([]string, error)
+	// SimulationAttachments names the logical attachments one prepared
+	// configuration declares.
 	SimulationAttachments(req SimulationRequest) (SimulationAttachments, error)
 	StartSimulation(req SimulationRequest) error
 	// PinAttachmentClient fixes one client MAC to one pool port of a running

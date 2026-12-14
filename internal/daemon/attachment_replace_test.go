@@ -12,7 +12,6 @@ import (
 
 	"github.com/MustardSeedNetworks/niac-go/internal/api"
 	"github.com/MustardSeedNetworks/niac-go/internal/attachpolicy"
-	"github.com/MustardSeedNetworks/niac-go/internal/fabric"
 )
 
 // replaceDaemon is a daemon whose policy file holds file and whose
@@ -119,21 +118,5 @@ func assertReplaced(t *testing.T, d *Daemon, path, wantFile string, wantApproved
 	}
 	if !slices.Equal(approved, wantApproved) {
 		t.Errorf("approved = %v, want %v", approved, wantApproved)
-	}
-}
-
-// The Linux helper only adds (ADR 0011): a switch that replaces an approval is
-// answered with the root command, and nothing changes.
-func TestReplaceThroughTheHelperNeedsTheRootCommand(t *testing.T) {
-	d, path := approvingDaemon(t, fabric.PhysicalAttachmentPolicy{Interface: "en10", Mode: fabric.ModeDirect})
-	d.cfg.AttachmentPolicyTrust = attachpolicy.TrustUID(uint32(os.Geteuid()) + 1)
-	_, err := d.ApproveAttachment(replacing("en10=access:200"))
-	refusal, ok := apierr.As(err)
-	if !ok || refusal.Code != apierr.PermissionDenied ||
-		!strings.Contains(refusal.Hint, "niac attachment-policy add --replace en10=access:200") {
-		t.Fatalf("ApproveAttachment() = %v, want permission_denied naming the --replace command", err)
-	}
-	if _, statErr := os.Stat(path); !os.IsNotExist(statErr) {
-		t.Errorf("a refused replacement wrote %s", path)
 	}
 }

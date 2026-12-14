@@ -29,7 +29,7 @@ ProtectSystem=strict
 ProtectHome=yes
 PrivateTmp=yes
 # /etc/niac is root's: the daemon only reads the attachment policy there and
-# records an approval through niac-attachment-approve.socket.
+# edits an approval through niac-attachment-approve.socket.
 ReadWritePaths=/var/lib/niac /var/log/niac
 ProtectKernelTunables=yes
 ProtectKernelModules=yes

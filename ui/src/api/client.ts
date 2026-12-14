@@ -2,8 +2,10 @@ import type { InterfaceFaultPayload } from './api-response-types';
 import type {
   AttachmentApproval,
   AttachmentApprovalResponse,
+  AttachmentChange,
   AttachmentPin,
   AttachmentPoliciesResponse,
+  AttachmentPolicy,
   ObservedClient,
   SimulationAttachments,
 } from './fabric-types';
@@ -318,6 +320,16 @@ export const fetchAttachmentPolicies = () =>
 export const approveAttachment = (approval: AttachmentApproval, password: string) =>
   requestWithStepUp<AttachmentApprovalResponse>(password, '/api/v1/attachment-policies', approval, {
     method: 'POST',
+  });
+/** Change one approval to another mode or other VLANs, confirmed with the password. */
+export const changeAttachment = (change: AttachmentChange, password: string) =>
+  requestWithStepUp<AttachmentApprovalResponse>(password, '/api/v1/attachment-policies', change, {
+    method: 'PUT',
+  });
+/** Withdraw one approval, confirmed with the password. */
+export const removeAttachment = (policy: AttachmentPolicy, password: string) =>
+  requestWithStepUp<AttachmentApprovalResponse>(password, '/api/v1/attachment-policies', policy, {
+    method: 'DELETE',
   });
 // Reading, checking and starting a scenario compiles it, which for a
 // 300-device pack on a busy host takes longer than an ordinary request's 30 s

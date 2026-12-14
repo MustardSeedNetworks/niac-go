@@ -39,36 +39,73 @@ func TestDecide(t *testing.T) {
 		{
 			name:     "direct is recorded",
 			uid:      testUID,
-			line:     "eth0=direct",
+			line:     "add eth0=direct",
 			want:     approvehelper.Added,
 			wantFile: "eth0=direct\n",
 		},
 		{
-			name: "trunk is recorded", uid: testUID, line: "eth1=trunk:200,201", want: approvehelper.Added,
+			name: "trunk is recorded", uid: testUID, line: "add eth1=trunk:200,201", want: approvehelper.Added,
 			wantFile: "eth1=trunk:200,201\n",
 		},
 		{
-			name: "access beside an existing trunk", existing: "# lab\neth1=trunk:200\n", uid: testUID,
-			line: "eth1=access:210", want: approvehelper.Added, wantFile: "# lab\neth1=trunk:200\neth1=access:210\n",
+			name:     "access beside an existing trunk",
+			existing: "# lab\neth1=trunk:200\n",
+			uid:      testUID,
+			line:     "add eth1=access:210",
+			want:     approvehelper.Added,
+			wantFile: "# lab\neth1=trunk:200\neth1=access:210\n",
 		},
 		{
 			name: "a policy the file holds writes nothing", existing: "eth0=direct\n", uid: testUID,
-			line: "eth0=direct", want: approvehelper.Present, wantFile: "eth0=direct\n",
+			line: "add eth0=direct", want: approvehelper.Present, wantFile: "eth0=direct\n",
 		},
-		{name: "another account is refused", uid: 0, line: "eth0=direct", want: approvehelper.Refused},
-		{name: "an interface the host lacks", uid: testUID, line: "wlan9=direct", want: approvehelper.NotFound},
+		{name: "another account is refused", uid: 0, line: "add eth0=direct", want: approvehelper.Refused},
+		{name: "an interface the host lacks", uid: testUID, line: "add wlan9=direct", want: approvehelper.NotFound},
 		{
 			name: "a path is not an interface",
 			uid:  testUID,
-			line: "../../etc/shadow=direct",
+			line: "add ../../etc/shadow=direct",
 			want: approvehelper.NotFound,
 		},
 		{name: "garbage", uid: testUID, line: "rm -rf /", want: approvehelper.Invalid},
-		{name: "a VLAN out of range", uid: testUID, line: "eth0=access:4095", want: approvehelper.Invalid},
-		{name: "a non-canonical line", uid: testUID, line: "eth0=access:0200", want: approvehelper.Invalid},
+		{name: "a VLAN out of range", uid: testUID, line: "add eth0=access:4095", want: approvehelper.Invalid},
+		{name: "a non-canonical line", uid: testUID, line: "add eth0=access:0200", want: approvehelper.Invalid},
 		{
 			name: "direct beside an existing access approval", existing: "eth0=access:200\n", uid: testUID,
-			line: "eth0=direct", want: approvehelper.Conflict, wantFile: "eth0=access:200\n",
+			line: "add eth0=direct", want: approvehelper.Conflict, wantFile: "eth0=access:200\n",
+		},
+		{name: "a bare policy has no verb", uid: testUID, line: "eth0=direct", want: approvehelper.Invalid},
+		{
+			name: "replace switches the interface", existing: "# lab\neth0=access:200\n", uid: testUID,
+			line: "replace eth0=direct", want: approvehelper.Changed, wantFile: "# lab\neth0=direct\n",
+		},
+		{
+			name: "remove withdraws one approval", existing: "eth0=direct\neth1=trunk:200\n", uid: testUID,
+			line: "remove eth1=trunk:200", want: approvehelper.Removed, wantFile: "eth0=direct\n",
+		},
+		{
+			name: "remove may name an interface the host no longer has", existing: "wlan9=direct\neth0=direct\n",
+			uid: testUID, line: "remove wlan9=direct", want: approvehelper.Removed, wantFile: "eth0=direct\n",
+		},
+		{
+			name: "remove of a policy the file does not hold", existing: "eth0=direct\n", uid: testUID,
+			line: "remove eth0=access:200", want: approvehelper.Absent, wantFile: "eth0=direct\n",
+		},
+		{
+			name: "another account may not remove", existing: "eth0=direct\n", uid: 0,
+			line: "remove eth0=direct", want: approvehelper.Refused, wantFile: "eth0=direct\n",
+		},
+		{
+			name: "change narrows a trunk", existing: "eth1=trunk:200,201\n", uid: testUID,
+			line: "change eth1=trunk:200,201 eth1=trunk:200", want: approvehelper.Changed, wantFile: "eth1=trunk:200\n",
+		},
+		{
+			name: "change to an interface the host lacks", existing: "wlan9=direct\n", uid: testUID,
+			line: "change wlan9=direct wlan9=access:200", want: approvehelper.NotFound, wantFile: "wlan9=direct\n",
+		},
+		{
+			name: "change of a policy the file does not hold", existing: "eth0=direct\n", uid: testUID,
+			line: "change eth0=access:200 eth0=direct", want: approvehelper.Absent, wantFile: "eth0=direct\n",
 		},
 	}
 	for _, tt := range tests {
@@ -111,8 +148,39 @@ func TestDecideRefusesAnUntrustedFile(t *testing.T) {
 	if err := os.Chmod(path, 0o666); err != nil {
 		t.Fatal(err)
 	}
-	reply := recorder.Decide(testUID, "eth0=direct")
+	reply := recorder.Decide(testUID, "add eth0=direct")
 	if reply.Outcome != approvehelper.Untrusted {
 		t.Fatalf("outcome = %s (%s), want %s", reply.Outcome, reply.Message, approvehelper.Untrusted)
+	}
+}
+
+func TestParseRequest(t *testing.T) {
+	tests := []struct {
+		line    string
+		wantErr bool
+	}{
+		{line: "add eth0=direct"},
+		{line: "replace eth0=access:200"},
+		{line: "remove eth0=trunk:200,201"},
+		{line: "change eth0=direct eth0=access:200"},
+		{line: "eth0=direct", wantErr: true},
+		{line: "delete eth0=direct", wantErr: true},
+		{line: "add eth0=direct eth1=direct", wantErr: true},
+		{line: "add  eth0=direct", wantErr: true},
+		{line: "change eth0=direct", wantErr: true},
+		{line: "change eth0=direct eth1=direct", wantErr: true},
+		{line: "add eth0=access:0200", wantErr: true},
+		{line: "remove /etc/shadow", wantErr: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.line, func(t *testing.T) {
+			request, err := approvehelper.ParseRequest(tt.line)
+			if (err != nil) != tt.wantErr {
+				t.Fatalf("ParseRequest(%q) error = %v, want error %v", tt.line, err, tt.wantErr)
+			}
+			if err == nil && request.Line() != tt.line {
+				t.Errorf("Line() = %q, want %q", request.Line(), tt.line)
+			}
+		})
 	}
 }

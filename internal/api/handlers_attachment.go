@@ -2,6 +2,7 @@ package api
 
 import (
 	"net/http"
+	"slices"
 
 	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
 
@@ -34,16 +35,31 @@ type AttachmentApproval struct {
 	Replace bool `json:"replace,omitempty"`
 }
 
+// AttachmentChange swaps one approval for another on the same interface.
+type AttachmentChange struct {
+	From AttachmentPolicy `json:"from"`
+	To   AttachmentPolicy `json:"to"`
+}
+
+// ApprovedAttachment is one approval as the list reports it. FromFlag marks
+// one from the daemon's --attachment-policy flags, which only the daemon's
+// command line can change.
+type ApprovedAttachment struct {
+	AttachmentPolicy
+
+	FromFlag bool `json:"fromFlag,omitempty"`
+}
+
 // AttachmentApprovalResponse is the approved set after an approval, and the
 // approvals it replaced.
 type AttachmentApprovalResponse struct {
-	Policies []AttachmentPolicy `json:"policies"`
-	Replaced []string           `json:"replaced"`
+	Policies []ApprovedAttachment `json:"policies"`
+	Replaced []string             `json:"replaced"`
 }
 
 // AttachmentPoliciesResponse lists every binding the operator approved.
 type AttachmentPoliciesResponse struct {
-	Policies []AttachmentPolicy `json:"policies"`
+	Policies []ApprovedAttachment `json:"policies"`
 }
 
 // SimulationAttachments names the logical attachments a prepared configuration
@@ -55,22 +71,28 @@ type SimulationAttachments struct {
 	Attachments []string `json:"attachments"`
 }
 
-// handleAttachmentPolicies publishes the approved physical bindings (GET) and
-// records an administrator's approval of one more (POST). Without the list a
-// client has to guess a mode and a VLAN, and a guess that happens to match is
-// indistinguishable from one the operator sanctioned. The route admits POST
-// only for admin scope and a valid CSRF token; the daemon checks the
-// interface against the host's own and persists the approval.
+// handleAttachmentPolicies publishes the approved physical bindings (GET),
+// records an administrator's approval of one more (POST), changes one to
+// another mode (PUT) and withdraws one (DELETE). Without the list a client has
+// to guess a mode and a VLAN, and a guess that happens to match is
+// indistinguishable from one the operator sanctioned. The route admits the
+// writes only for admin scope, a valid CSRF token and a step-up; the daemon
+// checks the interface against the host's own and persists the change.
 func (s *Server) handleAttachmentPolicies(w http.ResponseWriter, r *http.Request) {
 	if s.daemon == nil {
 		writeAPIError(w, r, errDaemonRequired)
 		return
 	}
-	if r.Method == http.MethodPost {
+	switch r.Method {
+	case http.MethodPost:
 		s.approveAttachment(w, r)
-		return
+	case http.MethodPut:
+		s.changeAttachment(w, r)
+	case http.MethodDelete:
+		s.removeAttachment(w, r)
+	default:
+		resolver().WriteJSON(w, r, http.StatusOK, AttachmentPoliciesResponse{Policies: s.approvedAttachments()})
 	}
-	resolver().WriteJSON(w, r, http.StatusOK, AttachmentPoliciesResponse{Policies: s.attachmentPolicies()})
 }
 
 func (s *Server) approveAttachment(w http.ResponseWriter, r *http.Request) {
@@ -87,34 +109,102 @@ func (s *Server) approveAttachment(w http.ResponseWriter, r *http.Request) {
 		writeAPIError(w, r, daemonFailure(internalFault(err, "The daemon could not record the approval.")))
 		return
 	}
-	user := auth.UserFromContext(r.Context())
-	if user == "" {
-		user = "api-token"
-	}
 	s.logger.InfoContext(r.Context(), "Interface approved for simulated traffic",
-		"event", "attachment.approved", "user", user, "interface", req.Interface,
+		"event", "attachment.approved", "user", attachmentActor(r), "interface", req.Interface,
 		"mode", req.Mode, "accessVlan", req.AccessVLAN, "allowedVlans", req.AllowedVLANs, "replaced", replaced)
 	if replaced == nil {
 		replaced = []string{}
 	}
 	resolver().WriteJSON(w, r, http.StatusOK,
-		AttachmentApprovalResponse{Policies: s.attachmentPolicies(), Replaced: replaced})
+		AttachmentApprovalResponse{Policies: s.approvedAttachments(), Replaced: replaced})
+}
+
+func (s *Server) changeAttachment(w http.ResponseWriter, r *http.Request) {
+	var req AttachmentChange
+	if !decodeJSONStrict(w, r, &req, MaxRequestBodySize) {
+		return
+	}
+	replaced, err := s.daemon.ChangeAttachment(req)
+	if err != nil {
+		writeAttachmentEditError(w, r, err, "The daemon could not change the approval.")
+		return
+	}
+	s.logger.InfoContext(r.Context(), "Interface approval changed",
+		"event", "attachment.changed", "user", attachmentActor(r), "interface", req.To.Interface,
+		"mode", req.To.Mode, "accessVlan", req.To.AccessVLAN, "allowedVlans", req.To.AllowedVLANs, "replaced", replaced)
+	resolver().WriteJSON(w, r, http.StatusOK,
+		AttachmentApprovalResponse{Policies: s.approvedAttachments(), Replaced: replaced})
+}
+
+func (s *Server) removeAttachment(w http.ResponseWriter, r *http.Request) {
+	var req AttachmentPolicy
+	if !decodeJSONStrict(w, r, &req, MaxRequestBodySize) {
+		return
+	}
+	if err := s.daemon.RemoveAttachment(req); err != nil {
+		writeAttachmentEditError(w, r, err, "The daemon could not remove the approval.")
+		return
+	}
+	s.logger.InfoContext(r.Context(), "Interface approval removed",
+		"event", "attachment.removed", "user", attachmentActor(r), "interface", req.Interface,
+		"mode", req.Mode, "accessVlan", req.AccessVLAN, "allowedVlans", req.AllowedVLANs)
+	resolver().WriteJSON(w, r, http.StatusOK,
+		AttachmentApprovalResponse{Policies: s.approvedAttachments(), Replaced: []string{}})
+}
+
+// writeAttachmentEditError answers a refused edit with the daemon's own
+// apierr, or an internal fault naming what failed.
+func writeAttachmentEditError(w http.ResponseWriter, r *http.Request, err error, what string) {
+	if _, ok := apierr.As(err); ok {
+		writeAPIError(w, r, daemonFailure(err))
+		return
+	}
+	writeAPIError(w, r, daemonFailure(internalFault(err, what)))
+}
+
+// attachmentActor names who made an approval change, for the audit event.
+func attachmentActor(r *http.Request) string {
+	if user := auth.UserFromContext(r.Context()); user != "" {
+		return user
+	}
+	return "api-token"
 }
 
 // attachmentPolicies is the daemon's approved bindings in wire form; none
 // without a daemon.
 func (s *Server) attachmentPolicies() []AttachmentPolicy {
+	approved := s.approvedAttachments()
+	out := make([]AttachmentPolicy, len(approved))
+	for i, policy := range approved {
+		out[i] = policy.AttachmentPolicy
+	}
+	return out
+}
+
+// approvedAttachments is the daemon's approved bindings with each one's
+// source, for the list an administrator manages.
+func (s *Server) approvedAttachments() []ApprovedAttachment {
 	if s.daemon == nil {
-		return []AttachmentPolicy{}
+		return []ApprovedAttachment{}
 	}
 	policies := s.daemon.AttachmentPolicies()
-	out := make([]AttachmentPolicy, 0, len(policies))
+	flags := s.daemon.AttachmentPolicyFlags()
+	out := make([]ApprovedAttachment, 0, len(policies))
 	for _, policy := range policies {
-		out = append(out, AttachmentPolicy{
+		fromFlag := false
+		for _, flag := range flags {
+			if flag.Interface == policy.Interface && flag.Mode == policy.Mode &&
+				flag.AccessVLAN == policy.AccessVLAN && slices.Equal(flag.AllowedVLANs, policy.AllowedVLANs) {
+				fromFlag = true
+				break
+			}
+		}
+		out = append(out, ApprovedAttachment{
 			Interface:    policy.Interface,
 			Mode:         string(policy.Mode),
 			AccessVLAN:   policy.AccessVLAN,
 			AllowedVLANs: policy.AllowedVLANs,
+			FromFlag:     fromFlag,
 		})
 	}
 	return out

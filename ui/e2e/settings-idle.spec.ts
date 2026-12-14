@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { withIsolatedDaemon } from './isolated-daemon';
 
-test('settings with nothing running shows Appearance, Daemon and About and raises no error', async ({
+test('settings with nothing running shows Appearance, Daemon, Interfaces and About and raises no error', async ({
   page,
   request,
 }) => {
@@ -9,7 +9,7 @@ test('settings with nothing running shows Appearance, Daemon and About and raise
     await page.goto(`${baseURL}/runtime`);
     await page.getByTestId('sidebar-desktop').getByTestId('rail-settings').click();
     const drawer = page.getByTestId('settings-drawer');
-    await expect(drawer.getByRole('tab')).toHaveText(['Appearance', 'Daemon', 'About']);
+    await expect(drawer.getByRole('tab')).toHaveText(['Appearance', 'Daemon', 'Interfaces', 'About']);
     await expect(drawer.getByRole('tab', { name: 'Appearance' })).toHaveAttribute(
       'aria-selected',
       'true',
@@ -18,6 +18,10 @@ test('settings with nothing running shows Appearance, Daemon and About and raise
 
     await drawer.getByRole('tab', { name: 'Daemon' }).click();
     await expect(drawer.getByTestId('connection-status')).toBeVisible();
+    await expect(drawer.getByRole('alert')).toHaveCount(0);
+
+    await drawer.getByRole('tab', { name: 'Interfaces' }).click();
+    await expect(drawer.getByTestId('attachment-policy-e2e-dry-run0=access:200')).toBeVisible();
     await expect(drawer.getByRole('alert')).toHaveCount(0);
     await page.getByTestId('settings-drawer-close').click();
 

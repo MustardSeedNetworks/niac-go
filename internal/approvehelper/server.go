@@ -83,24 +83,24 @@ func readRequest(conn io.Reader) (string, error) {
 func (r Recorder) Decide(uid uint32, line string) Reply {
 	if uid != r.AllowedUID {
 		return Reply{Outcome: Refused, Message: fmt.Sprintf(
-			"uid %d may not record approvals; only the %s service account may", uid, ServiceAccount)}
+			"uid %d may not edit approvals; only the %s service account may", uid, ServiceAccount)}
 	}
-	policy, err := attachpolicy.Parse(line)
+	request, err := ParseRequest(line)
 	if err != nil {
 		return Reply{Outcome: Invalid, Message: err.Error()}
 	}
-	entry := attachpolicy.Format(policy)
-	if entry != line {
-		return Reply{Outcome: Invalid, Message: fmt.Sprintf("request %q is not in canonical form %q", line, entry)}
-	}
-	names, err := r.Interfaces()
-	if err != nil {
-		return Reply{Outcome: Failed, Message: "list host interfaces: " + err.Error()}
-	}
-	if !slices.Contains(names, policy.Interface) {
-		return Reply{
-			Outcome: NotFound,
-			Message: fmt.Sprintf("interface %s does not exist on this host", policy.Interface),
+	// What a request approves must be an interface this host has. A removal
+	// approves nothing, so it may withdraw one for an interface since gone.
+	if request.Verb != VerbRemove {
+		names, listErr := r.Interfaces()
+		if listErr != nil {
+			return Reply{Outcome: Failed, Message: "list host interfaces: " + listErr.Error()}
+		}
+		if !slices.Contains(names, request.Policy.Interface) {
+			return Reply{
+				Outcome: NotFound,
+				Message: fmt.Sprintf("interface %s does not exist on this host", request.Policy.Interface),
+			}
 		}
 	}
 	current, err := attachpolicy.Load(r.PolicyPath, r.Trust)
@@ -110,7 +110,28 @@ func (r Recorder) Decide(uid uint32, line string) Reply {
 	if err != nil {
 		return Reply{Outcome: Failed, Message: err.Error()}
 	}
-	if err = attachpolicy.Validate(attachpolicy.Merge(current, []attachpolicy.Policy{policy})); err != nil {
+	switch request.Verb {
+	case VerbAdd:
+		return r.add(current, request.Policy)
+	case VerbReplace:
+		return r.edit(func() (attachpolicy.Approval, error) {
+			return attachpolicy.Replace(r.PolicyPath, r.Trust, request.Policy)
+		}, request)
+	case VerbRemove:
+		return r.edit(func() (attachpolicy.Approval, error) {
+			return attachpolicy.Approval{}, attachpolicy.Remove(r.PolicyPath, r.Trust, request.Policy)
+		}, request)
+	case VerbChange:
+		return r.edit(func() (attachpolicy.Approval, error) {
+			return attachpolicy.Change(r.PolicyPath, r.Trust, request.Policy, request.To)
+		}, request)
+	}
+	return Reply{Outcome: Invalid, Message: "unknown verb " + string(request.Verb)}
+}
+
+func (r Recorder) add(current []attachpolicy.Policy, policy attachpolicy.Policy) Reply {
+	entry := attachpolicy.Format(policy)
+	if err := attachpolicy.Validate(attachpolicy.Merge(current, []attachpolicy.Policy{policy})); err != nil {
 		return Reply{Outcome: Conflict, Message: err.Error()}
 	}
 	added, err := attachpolicy.Add(r.PolicyPath, r.Trust, policy)
@@ -121,6 +142,23 @@ func (r Recorder) Decide(uid uint32, line string) Reply {
 		return Reply{Outcome: Present, Message: entry + " is already in " + r.PolicyPath}
 	}
 	return Reply{Outcome: Added, Message: "added " + entry + " to " + r.PolicyPath}
+}
+
+// edit runs a replace, remove or change and names its outcome.
+func (r Recorder) edit(apply func() (attachpolicy.Approval, error), request Request) Reply {
+	_, err := apply()
+	switch {
+	case errors.Is(err, attachpolicy.ErrAbsent):
+		return Reply{Outcome: Absent, Message: err.Error() + " in " + r.PolicyPath}
+	case err != nil:
+		return Reply{Outcome: Failed, Message: err.Error()}
+	case request.Verb == VerbRemove:
+		return Reply{
+			Outcome: Removed,
+			Message: "removed " + attachpolicy.Format(request.Policy) + " from " + r.PolicyPath,
+		}
+	}
+	return Reply{Outcome: Changed, Message: request.Line() + " applied to " + r.PolicyPath}
 }
 
 // HostInterfaces is this host's interface names as the kernel lists them.
