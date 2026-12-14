@@ -70,7 +70,11 @@ func savedScenarioRoots() []string {
 	if custom := os.Getenv("NIAC_CONFIGS_DIR"); custom != "" {
 		return append(roots, custom)
 	}
-	return append(roots, "/var/lib/niac/configs", os.ExpandEnv("$HOME/.niac/configs"))
+	roots = append(roots, "/var/lib/niac/configs")
+	if home, ok := homeConfigsDir(); ok {
+		roots = append(roots, home)
+	}
+	return roots
 }
 
 // canonicalPath is path with symbolic links resolved, so a session's recorded

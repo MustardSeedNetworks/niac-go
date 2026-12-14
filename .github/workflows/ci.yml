@@ -156,6 +156,7 @@ jobs:
           - 'cmd/niac/cmd_service*'
           - 'cmd/niac/datadir*'
           - 'cmd/niac/cert_dir.go'
+          - 'internal/daemon/schema_migration*'
           - 'internal/attachpolicy/**'
           - 'internal/api/tokenstore/**'
           - 'go.mod'
@@ -435,6 +436,7 @@ jobs:
         run: |
           go test -count=1 -v ./internal/attachpolicy
           go test -count=1 -v ./internal/api/tokenstore -run 'OnWindows$'
+          go test -count=1 -v ./internal/daemon -run '^TestSavedScenarioRootsIncludeTheInlineConfigDir$'
           go test -count=1 -v ./cmd/niac -run '^(TestRequireWithin|TestPrepareServiceDirs.*|TestResolveServiceDirs.*|TestCertLocator|TestInstallCATrustsOnlyConstrainedCertificates|TestInstallCAAcceptsTheGeneratedCertificate)$'
 
       - name: Build niac.exe and lay out the release archive
