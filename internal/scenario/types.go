@@ -195,8 +195,10 @@ type Request struct {
 // carried counts and three hashes; version 4 adds the reproducible identity,
 // interface truth, expected observations, and timing tolerances a consumer
 // needs to assert against a running scenario without operating it by hand;
-// version 5 adds the protocol-config digest.
-const ManifestSchemaVersion = 5
+// version 5 adds the protocol-config digest; version 6 adds the baseline
+// conditions, without which a consumer cannot tell a walk-backed device's own
+// state from a reading no fault explains.
+const ManifestSchemaVersion = 6
 
 // SEED's collector names. These are the strings SEED's snmp.Collector.Name()
 // returns and the keys its polling_targets.collector_chain uses — four of them
@@ -303,6 +305,7 @@ type Manifest struct {
 	Interfaces   InterfaceTruth         `json:"interfaces"`
 	Observations map[string]Observation `json:"expectedObservations"`
 	Timing       Timing                 `json:"timing"`
+	Baseline     []BaselineCondition    `json:"baselineConditions"`
 }
 
 // Parity returns the frozen subset a pack pins.

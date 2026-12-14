@@ -22,7 +22,7 @@ func TestScenarioPackMetadata(t *testing.T) {
 		if pack.ID == "enterprise-scale" {
 			want = "1.6.0"
 		}
-		if pack.ManifestVersion != 5 || pack.Version != want {
+		if pack.ManifestVersion != 6 || pack.Version != want {
 			t.Errorf("%s versions = %q/%d", pack.ID, pack.Version, pack.ManifestVersion)
 		}
 	}

@@ -1,8 +1,11 @@
 package protocols_test
 
 import (
+	"cmp"
+	"fmt"
 	"maps"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -26,6 +29,7 @@ const (
 	cdpCacheTable         = "1.3.6.1.4.1.9.9.23.1.2.1.1"
 	foundryFDPCacheTable  = "1.3.6.1.4.1.1991.1.1.3.2.2.1"
 	pethPsePortTable      = "1.3.6.1.2.1.105.1.1.1"
+	hrStorageEntry        = "1.3.6.1.2.1.25.2.3.1"
 	tableIndexAfterColumn = 2
 )
 
@@ -42,6 +46,9 @@ func TestShippedPacks(t *testing.T) {
 			})
 			t.Run("manifest observations match the served tables", func(t *testing.T) {
 				checkManifestObservationsMatchTheServedTables(t, shipped)
+			})
+			t.Run("manifest baseline conditions match the served storage table", func(t *testing.T) {
+				checkManifestBaselineMatchesTheServedStorage(t, shipped)
 			})
 			t.Run("site resolvers answer internet names", func(t *testing.T) {
 				checkPackSiteResolversAnswerInternetNames(t, shipped)
@@ -188,4 +195,53 @@ func fdbPorts(stack *protocols.Stack, device *config.Device) int {
 	}
 
 	return len(ports)
+}
+
+// A pack's baselineConditions tell SEED which high-disk findings its first
+// poll must raise and that it must raise no other. The manifest derives them
+// from the walks; this derives them from what each agent serves, the way
+// SEED's host-resources collector and high-disk rule read it, so a walk
+// substitution, a resource fault or an add_mibs overlay that moves a volume
+// fails here rather than in SEED's nightly run.
+func checkManifestBaselineMatchesTheServedStorage(t *testing.T, pack shippedPack) {
+	t.Helper()
+	volumeTypes := []string{
+		"1.3.6.1.2.1.25.2.1.4", "1.3.6.1.2.1.25.2.1.8", "1.3.6.1.2.1.25.2.1.9", "1.3.6.1.2.1.25.2.1.10",
+	}
+	served := []scenario.BaselineCondition{}
+	for i := range pack.cfg.Devices {
+		device := &pack.cfg.Devices[i]
+		oids, ok := pack.stack.SNMPWalk(device, hrStorageEntry)
+		if !ok {
+			continue
+		}
+		column := func(name, index string) string {
+			value, err := pack.stack.SNMPGet(device, hrStorageEntry+"."+name+"."+index)
+			if err != nil || value == nil {
+				return ""
+			}
+			return strings.TrimPrefix(fmt.Sprint(value.Value), ".")
+		}
+		for _, index := range slices.Sorted(maps.Keys(tableRows(hrStorageEntry, oids))) {
+			size, sizeErr := strconv.ParseInt(column("5", index), 10, 64)
+			used, usedErr := strconv.ParseInt(column("6", index), 10, 64)
+			if sizeErr != nil || usedErr != nil || size == 0 ||
+				!slices.Contains(volumeTypes, column("2", index)) || used*100 < size*scenario.HighStoragePercent {
+				continue
+			}
+			n, err := strconv.Atoi(index)
+			if err != nil {
+				t.Fatalf("%s: hrStorage index %q: %v", device.Name, index, err)
+			}
+			served = append(served, scenario.BaselineCondition{
+				Rule: scenario.RuleHighDisk, Device: device.Name, StorageIndex: n, StorageDescr: column("3", index),
+			})
+		}
+	}
+	slices.SortFunc(served, func(a, b scenario.BaselineCondition) int {
+		return cmp.Or(cmp.Compare(a.Device, b.Device), cmp.Compare(a.StorageIndex, b.StorageIndex))
+	})
+	if !slices.Equal(served, pack.manifest.Baseline) {
+		t.Errorf("served storage raises %+v, manifest declares %+v", served, pack.manifest.Baseline)
+	}
 }

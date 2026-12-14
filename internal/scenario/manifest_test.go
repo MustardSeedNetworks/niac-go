@@ -2,9 +2,12 @@ package scenario_test
 
 import (
 	"encoding/json"
+	"fmt"
+	"slices"
 	"strings"
 	"testing"
 
+	"github.com/MustardSeedNetworks/niac-go/internal/config"
 	"github.com/MustardSeedNetworks/niac-go/internal/scenario"
 )
 
@@ -16,8 +19,8 @@ func generateHospital(t *testing.T, fixture *packFixture) scenario.Manifest {
 }
 
 func testManifestDeclaresItsSchemaVersion(t *testing.T, fixture *packFixture) {
-	if got := generateHospital(t, fixture).SchemaVersion; got != 5 {
-		t.Errorf("schema version = %d, want 5", got)
+	if got := generateHospital(t, fixture).SchemaVersion; got != 6 {
+		t.Errorf("schema version = %d, want 6", got)
 	}
 }
 
@@ -147,8 +150,8 @@ func TestPackManifestKeepsItsPublishedShape(t *testing.T) {
 	if err = json.Unmarshal(encoded, &decoded); err != nil {
 		t.Fatal(err)
 	}
-	if decoded.ManifestVersion != 5 {
-		t.Errorf("manifestVersion = %d, want 5", decoded.ManifestVersion)
+	if decoded.ManifestVersion != 6 {
+		t.Errorf("manifestVersion = %d, want 6", decoded.ManifestVersion)
 	}
 	want := []string{
 		"deviceCount", "networkCount", "linkCount",
@@ -163,4 +166,44 @@ func TestPackManifestKeepsItsPublishedShape(t *testing.T) {
 			t.Errorf("pack manifest lost %s", key)
 		}
 	}
+}
+
+// Every pack with a VMware host carries the recording's four datastores past
+// SEED's threshold, and a pack without one declares an empty list rather than
+// omitting the key: an absent key would read as "no claim", not "raise nothing".
+func testManifestDeclaresTheRecordedDatastoresAsBaseline(t *testing.T, fixture *packFixture) {
+	for _, pack := range scenario.Packs() {
+		t.Run(pack.ID, func(t *testing.T) {
+			manifest := fixture.result(t, pack).Manifest
+			encoded, err := json.Marshal(manifest)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !strings.Contains(string(encoded), `"baselineConditions":[`) {
+				t.Fatalf("manifest has no baselineConditions list: %s", encoded)
+			}
+			want := recordedDatastores(fixture.config(t, pack))
+			if !slices.Equal(manifest.Baseline, want) {
+				t.Errorf("baselineConditions = %+v, want %+v", manifest.Baseline, want)
+			}
+		})
+	}
+}
+
+// recordedDatastores is what a pack's VMware host serves past SEED's
+// threshold: datastores 6 to 9 of the recording, or nothing without one.
+func recordedDatastores(cfg *config.Config) []scenario.BaselineCondition {
+	var want []scenario.BaselineCondition
+	for _, device := range cfg.Devices {
+		if !strings.HasSuffix(device.SNMPConfig.WalkFile, "pack-hypervisor-vmware-esxi.walk") {
+			continue
+		}
+		for index := 6; index <= 9; index++ {
+			want = append(want, scenario.BaselineCondition{
+				Rule: scenario.RuleHighDisk, Device: device.Name, StorageIndex: index,
+				StorageDescr: fmt.Sprintf("/vmfs/volumes/datastore-%02d", index),
+			})
+		}
+	}
+	return want
 }

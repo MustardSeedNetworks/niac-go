@@ -82,6 +82,7 @@ func TestShippedPacks(t *testing.T) {
 		{"MEDEndpointsDoNotCollideWithWiredEndpoints", testMEDEndpointsDoNotCollideWithWiredEndpoints},
 		{"ManifestCarriesTheAuthoredFindings", testManifestCarriesTheAuthoredFindings},
 		{"ManifestDeclaresItsSchemaVersion", testManifestDeclaresItsSchemaVersion},
+		{"ManifestDeclaresTheRecordedDatastoresAsBaseline", testManifestDeclaresTheRecordedDatastoresAsBaseline},
 		{
 			"ManifestExpectedObservationsFollowTheAuthoredConfig",
 			testManifestExpectedObservationsFollowTheAuthoredConfig,
