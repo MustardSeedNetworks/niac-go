@@ -56,6 +56,10 @@ func (d *Daemon) ChangeAttachment(request api.AttachmentChange) ([]string, error
 		return nil, apierr.Invalid("to.interface", "A change keeps the interface it changes.",
 			"Approve the other interface on its own, then remove this approval if it is no longer needed.")
 	}
+	if attachpolicy.Format(from) == attachpolicy.Format(to) {
+		return nil, apierr.Invalid("to", "The change keeps the approval as it is.",
+			"Choose a different mode or VLAN for "+to.Interface+".")
+	}
 	names, err := d.listInterfaces()
 	if err != nil {
 		return nil, fmt.Errorf("list host interfaces: %w", err)

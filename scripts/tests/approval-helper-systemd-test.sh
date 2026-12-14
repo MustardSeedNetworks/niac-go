@@ -127,6 +127,8 @@ expect_outcome niac "$IFACE=access:201" invalid
 expect_outcome niac "$(head -c 40000 /dev/zero | tr '\0' a)" invalid
 expect_outcome niac "change $IFACE=access:200 other0=access:200" invalid
 expect_outcome niac "remove $IFACE=access:999" absent
+expect_outcome niac "change $IFACE=access:200 $IFACE=access:200" invalid
+expect_outcome niac "remove #$IFACE=access:200" invalid
 expect_outcome root "add $IFACE=access:201" refused
 expect_outcome root "remove $IFACE=access:200" refused
 got=$(ask "$OUTSIDER" "add $IFACE=access:202")

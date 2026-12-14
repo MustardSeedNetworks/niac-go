@@ -114,6 +114,12 @@ func (r Recorder) Decide(uid uint32, line string) Reply {
 	case VerbAdd:
 		return r.add(current, request.Policy)
 	case VerbReplace:
+		if held(current, request.Policy) {
+			return Reply{
+				Outcome: Present,
+				Message: attachpolicy.Format(request.Policy) + " is already in " + r.PolicyPath,
+			}
+		}
 		return r.edit(func() (attachpolicy.Approval, error) {
 			return attachpolicy.Replace(r.PolicyPath, r.Trust, request.Policy)
 		}, request)
@@ -142,6 +148,15 @@ func (r Recorder) add(current []attachpolicy.Policy, policy attachpolicy.Policy)
 		return Reply{Outcome: Present, Message: entry + " is already in " + r.PolicyPath}
 	}
 	return Reply{Outcome: Added, Message: "added " + entry + " to " + r.PolicyPath}
+}
+
+// held reports whether a replace by policy would leave current as it is:
+// nothing to replace, and the result already approved.
+func held(current []attachpolicy.Policy, policy attachpolicy.Policy) bool {
+	approval := attachpolicy.Transition(current, policy)
+	return len(approval.Replaced) == 0 && slices.ContainsFunc(current, func(p attachpolicy.Policy) bool {
+		return attachpolicy.Format(p) == attachpolicy.Format(approval.Result)
+	})
 }
 
 // edit runs a replace, remove or change and names its outcome.

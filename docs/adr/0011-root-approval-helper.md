@@ -148,6 +148,10 @@ path. The helper re-checks the peer uid and the canonical form for every verb.
 It checks that the interface exists for every verb except `remove`, which may
 withdraw an approval for an interface the host no longer has. New outcomes are
 `removed`, `changed` and `absent` (the file does not hold the approval named).
+A `replace` that would leave the file as it is answers `present`, the same
+as an `add` of an approval already held, and a `change` to the same approval
+is invalid. No policy names an interface starting with `#`, because the file
+reads such a line as a comment and a `remove` must never delete one.
 The daemon still checks admin scope, CSRF and the step-up first, now on `PUT`
 and `DELETE` as well as `POST`, and refuses an edit to an approval that came
 from an `--attachment-policy` flag before it asks the helper.

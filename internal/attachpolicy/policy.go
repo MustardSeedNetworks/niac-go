@@ -39,6 +39,10 @@ func Parse(value string) (Policy, error) {
 	if !ok || strings.TrimSpace(interfaceName) != interfaceName || interfaceName == "" {
 		return Policy{}, syntaxError(value)
 	}
+	if strings.HasPrefix(interfaceName, "#") {
+		// The policy file reads a line starting with # as a comment.
+		return Policy{}, fmt.Errorf("attachment policy %q: an interface name cannot start with #", value)
+	}
 	policy := Policy{Interface: interfaceName}
 	switch {
 	case modeValue == string(fabric.ModeDirect):

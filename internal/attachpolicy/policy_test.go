@@ -38,6 +38,7 @@ func TestParseAttachmentPoliciesRejectsInvalidValues(t *testing.T) {
 	}{
 		{name: "missing interface", value: []string{"=direct"}, match: "expected INTERFACE"},
 		{name: "missing mode", value: []string{"eth0="}, match: "expected INTERFACE"},
+		{name: "comment marker", value: []string{"#eth0=direct"}, match: "cannot start with #"},
 		{name: "direct VLAN", value: []string{"eth0=direct:200"}, match: "expected INTERFACE"},
 		{name: "zero VLAN", value: []string{"eth0=access:0"}, match: "between 1 and 4094"},
 		{name: "reserved VLAN", value: []string{"eth0=access:4095"}, match: "between 1 and 4094"},

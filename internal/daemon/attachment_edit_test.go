@@ -150,6 +150,10 @@ func TestChangeAttachment(t *testing.T) {
 			wantCode: apierr.InvalidInput, wantApproved: []string{"en10=direct"},
 		},
 		{
+			name: "to itself", file: "en10=direct\n", change: api.AttachmentChange{From: direct, To: direct},
+			wantCode: apierr.InvalidInput, wantApproved: []string{"en10=direct"},
+		},
+		{
 			name: "an approval the daemon does not hold", file: "en10=direct\n",
 			change:   api.AttachmentChange{From: access(200), To: access(300)},
 			wantCode: apierr.NotFound, wantApproved: []string{"en10=direct"},

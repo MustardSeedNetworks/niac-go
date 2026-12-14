@@ -80,6 +80,14 @@ func TestDecide(t *testing.T) {
 			line: "replace eth0=direct", want: approvehelper.Changed, wantFile: "# lab\neth0=direct\n",
 		},
 		{
+			name: "replace with what the file holds writes nothing", existing: "eth1=trunk:200,201\n", uid: testUID,
+			line: "replace eth1=trunk:200", want: approvehelper.Present, wantFile: "eth1=trunk:200,201\n",
+		},
+		{
+			name: "remove leaves a commented-out approval alone", existing: "#eth0=direct\neth1=direct\n", uid: testUID,
+			line: "remove #eth0=direct", want: approvehelper.Invalid, wantFile: "#eth0=direct\neth1=direct\n",
+		},
+		{
 			name: "remove withdraws one approval", existing: "eth0=direct\neth1=trunk:200\n", uid: testUID,
 			line: "remove eth1=trunk:200", want: approvehelper.Removed, wantFile: "eth0=direct\n",
 		},
@@ -169,6 +177,7 @@ func TestParseRequest(t *testing.T) {
 		{line: "add  eth0=direct", wantErr: true},
 		{line: "change eth0=direct", wantErr: true},
 		{line: "change eth0=direct eth1=direct", wantErr: true},
+		{line: "change eth0=direct eth0=direct", wantErr: true},
 		{line: "add eth0=access:0200", wantErr: true},
 		{line: "remove /etc/shadow", wantErr: true},
 	}

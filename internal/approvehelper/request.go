@@ -72,6 +72,9 @@ func ParseRequest(line string) (Request, error) {
 		if request.To.Interface != request.Policy.Interface {
 			return Request{}, fmt.Errorf("request %q changes one interface into another", line)
 		}
+		if attachpolicy.Format(request.To) == attachpolicy.Format(request.Policy) {
+			return Request{}, fmt.Errorf("request %q changes nothing", line)
+		}
 	}
 	if canonical := request.Line(); canonical != line {
 		return Request{}, fmt.Errorf("request %q is not in canonical form %q", line, canonical)
