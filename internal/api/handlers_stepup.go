@@ -17,6 +17,7 @@ import (
 	"github.com/MustardSeedNetworks/foundation/pkg/authlog"
 	"github.com/MustardSeedNetworks/foundation/pkg/lockout"
 	"github.com/MustardSeedNetworks/foundation/pkg/session"
+	"github.com/MustardSeedNetworks/foundation/pkg/stepup"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/api/account"
 )
@@ -71,7 +72,7 @@ func (s *Server) handleStepUp(w http.ResponseWriter, r *http.Request) {
 	if !decodeJSONStrict(w, r, &req, maxAuthBodySize) {
 		return
 	}
-	token, expires, err := s.account.StepUp(r.Context(), s.clientIP(r), claims.SessionID, req.Password)
+	token, expires, err := s.account.StepUp(r.Context(), s.clientIP(r), claims, req.Password)
 	switch {
 	case err == nil:
 		s.logger.InfoContext(r.Context(), "Password re-entered to confirm a sensitive action",
@@ -88,34 +89,39 @@ func (s *Server) handleStepUp(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// requireStepUp guards a handler whose mutating methods change the host.
-// Safe methods pass. A browser session must present a step-up token minted
-// for it; the token is spent whether or not the action then succeeds. The
-// local CLI credential passes without one: reading it needs the daemon's
-// account or root on the host, the same proof `sudo niac …` asks for. An API
-// token is refused: it has no password to re-enter.
+// requireStepUp guards a handler whose mutating methods change the host
+// (foundation stepup.Store.Require). Safe methods pass. A browser session must
+// present a step-up token minted for it; the token is spent whether or not the
+// action then succeeds. The local CLI credential passes without one: reading
+// it needs the daemon's account or root on the host, the same proof
+// `sudo niac …` asks for. An API token is refused: it has no password to
+// re-enter.
 func (s *Server) requireStepUp(next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		if isSafeMethod(r.Method) {
-			next(w, r)
+		// The account opens at Start, after the routes are built.
+		if s.account == nil {
+			if isSafeMethod(r.Method) {
+				next(w, r)
+				return
+			}
+			s.refuseStepUp(w, r, stepup.ErrBrowserOnly)
 			return
 		}
-		claims, ok := s.requestSession(r)
-		switch {
-		case !ok:
-			authlog.Forbidden(r.Context(), s.logger, r, authlog.ReasonScope, s.clientIP(r), "")
-			writeAPIError(w, r, errStepUpBrowserOnly)
-			return
-		case claims.Kind == session.KindLocal:
-			next(w, r)
-			return
-		}
-		if s.account.RedeemStepUp(claims.SessionID, r.Header.Get(StepUpHeader)) != nil {
-			writeAPIError(w, r, errStepUpRequired)
-			return
-		}
-		next(w, r)
+		s.account.StepUps().Require(StepUpHeader, s.account.Sessions().AuthenticateRequest, s.refuseStepUp)(next).
+			ServeHTTP(w, r)
 	}
+}
+
+// refuseStepUp writes a step-up refusal. A caller without a browser session is
+// audited as a scope denial; a missing or spent token only asks for the
+// password again.
+func (s *Server) refuseStepUp(w http.ResponseWriter, r *http.Request, err error) {
+	if errors.Is(err, stepup.ErrBrowserOnly) {
+		authlog.Forbidden(r.Context(), s.logger, r, authlog.ReasonScope, s.clientIP(r), "")
+		writeAPIError(w, r, errStepUpBrowserOnly)
+		return
+	}
+	writeAPIError(w, r, errStepUpRequired)
 }
 
 // requestSession is the session a request speaks for, if any.

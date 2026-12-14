@@ -10,7 +10,6 @@ package account
 
 import (
 	"context"
-	"crypto/sha256"
 	"crypto/subtle"
 	"errors"
 	"fmt"
@@ -31,6 +30,7 @@ import (
 	"github.com/MustardSeedNetworks/foundation/pkg/securedir"
 	"github.com/MustardSeedNetworks/foundation/pkg/session"
 	"github.com/MustardSeedNetworks/foundation/pkg/setupcode"
+	"github.com/MustardSeedNetworks/foundation/pkg/stepup"
 )
 
 // niac's login policy. The guard limits match stem's: five failures lock the
@@ -126,9 +126,8 @@ type Account struct {
 	// outstanding one expires.
 	issueMu sync.Mutex
 
-	now      func() time.Time
-	stepUpMu sync.Mutex
-	stepUps  map[[sha256.Size]byte]stepUpGrant
+	now     func() time.Time
+	stepUps *stepup.Store
 }
 
 // Open opens the credential store and prepares setup, recovery, sessions and
@@ -167,8 +166,9 @@ func Open(cfg Config) (*Account, error) {
 	}
 	a := &Account{
 		store: store, setup: setup, recovery: rec, guard: guard, logger: cfg.Logger,
-		now: time.Now, stepUps: make(map[[sha256.Size]byte]stepUpGrant),
+		now: time.Now,
 	}
+	a.stepUps = stepup.New(guard, func() time.Time { return a.now() })
 	a.sessions, err = session.New(session.Config{
 		Key:          key,
 		Issuer:       "niac",
