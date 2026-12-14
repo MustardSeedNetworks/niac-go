@@ -250,6 +250,22 @@ try {
     Assert-Installed
     Write-Host "::endgroup::"
 
+    # The documented headless first run: stop the service, create the
+    # administrator from this elevated prompt, start it again. The credential
+    # store must come out owned by Administrators and granting SYSTEM and
+    # Administrators only, or the service refuses it and never answers (#3489).
+    Write-Host "::group::first-run setup from an elevated prompt"
+    Stop-Service -Name $ServiceName
+    Get-Process -Name niac -ErrorAction SilentlyContinue | Wait-Process -Timeout 30 -ErrorAction SilentlyContinue
+    Invoke-Native -File $InstalledBinary -Arguments @("setup", "--generate-password")
+    foreach ($file in "credential.key", "credentials.sealed") {
+        Assert-Acl -Path (Join-Path $DataDir "auth\$file") -ExpectedSids @($Sid.System, $Sid.Admins) `
+            -Protected $true -AllowedOwners @($Sid.System, $Sid.Admins)
+    }
+    Start-Service -Name $ServiceName
+    Assert-Installed
+    Write-Host "::endgroup::"
+
     Write-Host "::group::off-loopback bind with a token file"
     $address = Get-OffLoopbackAddress
     New-TokenFile
