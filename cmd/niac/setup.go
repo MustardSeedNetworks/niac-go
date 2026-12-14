@@ -4,6 +4,8 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
+	"strings"
 
 	"github.com/MustardSeedNetworks/foundation/pkg/credstore"
 	"github.com/MustardSeedNetworks/foundation/pkg/instance"
@@ -82,7 +84,7 @@ func runSetup(cmd *cobra.Command, opts setupOptions) error {
 	if err := os.MkdirAll(dataDir, 0o700); err != nil {
 		return fmt.Errorf("create the data directory: %w", err)
 	}
-	trust, err := credstore.ProcessTrust()
+	trust, err := setupTrust(dataDir, windowsDataDir(), credstore.ProcessTrust)
 	if err != nil {
 		return fmt.Errorf("resolve the process identity: %w", err)
 	}
@@ -141,4 +143,22 @@ func runSetup(cmd *cobra.Command, opts setupOptions) error {
 		_, err = fmt.Fprintf(out, "Password (shown once, store it now): %s\n", plaintext)
 	}
 	return err
+}
+
+// setupTrust is the trust the daemon that reads dataDir checks it with, which
+// is what the credential store has to be written under. The Windows service
+// runs as SYSTEM and trusts SYSTEM and Administrators only, so a setup run from
+// an elevated prompt must not add its own account to the files it writes: the
+// service would refuse them and never start (#3489). An elevated administrator
+// writes them owned by Administrators instead. Any other data directory belongs
+// to a daemon running as this process's own identity. serviceDir is set only on
+// Windows, whose paths compare without regard to case.
+func setupTrust(
+	dataDir, serviceDir string,
+	processTrust func() (securedir.Options, error),
+) (securedir.Options, error) {
+	if serviceDir != "" && strings.EqualFold(filepath.Clean(dataDir), filepath.Clean(serviceDir)) {
+		return securedir.Options{}, nil
+	}
+	return processTrust()
 }

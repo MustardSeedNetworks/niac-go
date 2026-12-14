@@ -5,12 +5,14 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/MustardSeedNetworks/foundation/pkg/credstore"
 	"github.com/MustardSeedNetworks/foundation/pkg/instance"
 	"github.com/MustardSeedNetworks/foundation/pkg/password"
+	"github.com/MustardSeedNetworks/foundation/pkg/securedir"
 	"github.com/spf13/cobra"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/api/account"
@@ -148,5 +150,54 @@ func TestSetupCommandRefusesWhileTheDaemonRuns(t *testing.T) {
 	}
 	if _, statErr := os.Stat(filepath.Join(canonical, "auth")); statErr == nil {
 		t.Error("setup wrote a credential store while the daemon held the lock")
+	}
+}
+
+func TestSetupTrustWritesTheServiceDirectoryForTheService(t *testing.T) {
+	user := securedir.Options{ExtraTrustedSIDs: []string{"S-1-5-21-1-2-3-1000"}}
+	unreadable := errors.New("read process identity: access denied")
+	service := filepath.Join(t.TempDir(), "NiAC")
+
+	tests := []struct {
+		name       string
+		dataDir    string
+		serviceDir string
+		processErr error
+		want       securedir.Options
+		wantErr    error
+	}{
+		{name: "the service's data directory", dataDir: service, serviceDir: service, want: securedir.Options{}},
+		{
+			name:       "the service's data directory, spelled differently",
+			dataDir:    strings.ToUpper(service) + string(filepath.Separator),
+			serviceDir: service,
+			want:       securedir.Options{},
+		},
+		{name: "a per-user data directory", dataDir: t.TempDir(), serviceDir: service, want: user},
+		{name: "no service on this platform", dataDir: service, serviceDir: "", want: user},
+		{
+			name:       "an unreadable process identity",
+			dataDir:    t.TempDir(),
+			serviceDir: service,
+			processErr: unreadable,
+			wantErr:    unreadable,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := setupTrust(tt.dataDir, tt.serviceDir, func() (securedir.Options, error) {
+				return user, tt.processErr
+			})
+			if !errors.Is(err, tt.wantErr) {
+				t.Fatalf("setupTrust error = %v, want %v", err, tt.wantErr)
+			}
+			if tt.wantErr != nil {
+				return
+			}
+			if !slices.Equal(got.ExtraTrustedSIDs, tt.want.ExtraTrustedSIDs) {
+				t.Fatalf("setupTrust(%q, %q) trusts %v, want %v", tt.dataDir, tt.serviceDir,
+					got.ExtraTrustedSIDs, tt.want.ExtraTrustedSIDs)
+			}
+		})
 	}
 }
