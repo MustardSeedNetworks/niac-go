@@ -436,11 +436,10 @@ func simulationConfigRoots() []string {
 	if custom := os.Getenv("NIAC_CONFIGS_DIR"); custom != "" {
 		roots = append([]string{custom}, roots...)
 	} else {
-		roots = append(roots,
-			"configs",
-			"/var/lib/niac/configs",
-			os.ExpandEnv("$HOME/.niac/configs"),
-		)
+		roots = append(roots, "configs", "/var/lib/niac/configs")
+		if home, ok := homeConfigsDir(); ok {
+			roots = append(roots, home)
+		}
 	}
 	return append(roots, builtins.Dirs()...)
 }
@@ -482,14 +481,24 @@ func (d *Daemon) compileSimulationFabric(
 // defaultSessionID names the unnamed session.
 const defaultSessionID = "default"
 
+// homeConfigsDir is <home>/.niac/configs, where an inline scenario is staged.
+// The home comes from os.UserHomeDir rather than $HOME: the Windows service
+// runs as SYSTEM with no HOME set, and its home is the system profile (#3492).
+func homeConfigsDir() (string, bool) {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return "", false
+	}
+	return filepath.Join(home, ".niac", "configs"), true
+}
+
 func inlineConfigDir() (string, error) {
 	rawDir := os.Getenv("NIAC_CONFIGS_DIR")
 	if rawDir == "" {
-		// Prefer $HOME/.niac/configs over CWD so daemon restarts find it.
-		if home, err := os.UserHomeDir(); err == nil {
-			rawDir = filepath.Join(home, ".niac", "configs")
-		} else {
-			rawDir = "configs"
+		// Prefer the home configs directory over CWD so daemon restarts find it.
+		rawDir = "configs"
+		if home, ok := homeConfigsDir(); ok {
+			rawDir = home
 		}
 	}
 	// Clean dir + reject any traversal so a hostile NIAC_CONFIGS_DIR
