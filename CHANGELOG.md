@@ -5,6 +5,29 @@ All notable changes to NIAC will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.150.0](https://github.com/MustardSeedNetworks/niac-go/compare/v0.149.10...v0.150.0) (2026-12-14)
+
+
+### Features
+
+* **scenario:** declare the baseline conditions a pack's recorded walks carry ([#3496](https://github.com/MustardSeedNetworks/niac-go/issues/3496)) ([35cb437](https://github.com/MustardSeedNetworks/niac-go/commit/35cb43734818a09b08e169e937a12209cb82a5f4)), closes [#3488](https://github.com/MustardSeedNetworks/niac-go/issues/3488)
+* **ui:** manage attachment policies in Settings with live reload ([#3499](https://github.com/MustardSeedNetworks/niac-go/issues/3499)) ([8649dc6](https://github.com/MustardSeedNetworks/niac-go/commit/8649dc654ece08eec574b64606ecb0f45d3798e6)), closes [#3378](https://github.com/MustardSeedNetworks/niac-go/issues/3378)
+
+
+### Bug Fixes
+
+* **windows:** write the service's credential store with the service's trust ([#3494](https://github.com/MustardSeedNetworks/niac-go/issues/3494)) ([b26ceb0](https://github.com/MustardSeedNetworks/niac-go/commit/b26ceb07f67c856fe976021ce7f706203da82b1d)), closes [#3489](https://github.com/MustardSeedNetworks/niac-go/issues/3489)
+
+
+### Code Refactoring
+
+* **auth:** adopt foundation pkg/stepup for the password step-up ([#3504](https://github.com/MustardSeedNetworks/niac-go/issues/3504)) ([f0752ed](https://github.com/MustardSeedNetworks/niac-go/commit/f0752edd714a877172cd5d418ad29cdc36b29ba7)), closes [#3501](https://github.com/MustardSeedNetworks/niac-go/issues/3501)
+
+
+### Documentation
+
+* give every root command a web UI action or a reason it stays ([#3503](https://github.com/MustardSeedNetworks/niac-go/issues/3503)) ([b1229f2](https://github.com/MustardSeedNetworks/niac-go/commit/b1229f2b07c8511c819d1aeb3005ba0a89d7c28e)), closes [#3380](https://github.com/MustardSeedNetworks/niac-go/issues/3380)
+
 ## [0.149.10](https://github.com/MustardSeedNetworks/niac-go/compare/v0.149.9...v0.149.10) (2026-12-14)
 
 
