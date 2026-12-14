@@ -76,8 +76,21 @@ export interface ScenarioObservation {
 }
 
 /**
+ * A reading the scenario serves from its first poll, with no fault injected,
+ * that a consumer's rule must report: the rule, the device, and the hrStorage
+ * row it is about.
+ */
+export interface ScenarioBaselineCondition {
+  rule: string;
+  device: string;
+  storageIndex: number;
+  storageDescr: string;
+}
+
+/**
  * The generated scenario's full manifest. It carries the parity fields inline
- * plus the derived identity, interface truth, observations, and timing.
+ * plus the derived identity, interface truth, observations, timing, and
+ * baseline conditions.
  */
 export interface ScenarioManifest extends ScenarioParity {
   schemaVersion: number;
@@ -104,6 +117,7 @@ export interface ScenarioManifest extends ScenarioParity {
     fdpIntervalSeconds?: number;
     neighborsStableAfterSeconds: number;
   };
+  baselineConditions: ScenarioBaselineCondition[];
 }
 
 export interface ScenarioGenerateResponse {

@@ -212,6 +212,10 @@ func buildManifest(authored *converter.Config, runtime *config.Config) (Manifest
 	if err != nil {
 		return Manifest{}, err
 	}
+	conditions, err := buildBaselineConditions(runtime)
+	if err != nil {
+		return Manifest{}, err
+	}
 
 	return Manifest{
 		SchemaVersion: ManifestSchemaVersion,
@@ -220,6 +224,7 @@ func buildManifest(authored *converter.Config, runtime *config.Config) (Manifest
 		Interfaces:   buildInterfaceTruth(authored),
 		Observations: buildObservations(runtime),
 		Timing:       buildTiming(authored),
+		Baseline:     conditions,
 
 		ProtocolConfigSHA256: protocols,
 	}, nil
