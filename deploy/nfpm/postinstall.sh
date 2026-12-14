@@ -76,7 +76,8 @@ create_attachment_policy() {
         umask 022
         cat >"$POLICY_FILE" <<'POLICY'
 # Physical attachments the NIAC daemon approves, one INTERFACE=MODE per line
-# (direct, access:VLAN or trunk:VLAN,...). Manage it with: niac attachment-policy
+# (direct, access:VLAN or trunk:VLAN,...). Manage it in the web UI under
+# Settings > Interfaces, or with: niac attachment-policy
 POLICY
     )
     chmod 0644 "$POLICY_FILE"

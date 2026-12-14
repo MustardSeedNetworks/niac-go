@@ -133,7 +133,8 @@ if [ ! -e "$POLICY_FILE" ]; then
         umask 022
         cat > "$POLICY_FILE" << 'POLICY'
 # Physical attachments the NIAC daemon approves, one INTERFACE=MODE per line
-# (direct, access:VLAN or trunk:VLAN,...). Manage it with: sudo niac attachment-policy
+# (direct, access:VLAN or trunk:VLAN,...). Manage it in the web UI under
+# Settings > Interfaces, or with: sudo niac attachment-policy
 POLICY
     )
     chown root:wheel "$POLICY_FILE"
@@ -176,7 +177,8 @@ for _ in $(seq 1 30); do
     esac
 done
 echo "$output"
-echo "NiAC's certificate was not trusted. To trust it: sudo /usr/local/niac/niac install-ca"
+echo "NiAC's certificate was not trusted. For your browser, open Settings > Daemon > Trust this certificate in the web UI."
+echo "For command-line clients on this Mac: sudo /usr/local/niac/niac install-ca"
 exit 0
 SCRIPT
 chmod 755 "$BUILD_DIR/trust-scripts/postinstall"

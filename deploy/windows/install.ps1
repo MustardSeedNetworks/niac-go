@@ -273,7 +273,8 @@ function Install-ServiceCertificate {
         Start-Sleep -Seconds 1
     }
     Write-Host $output
-    Write-Host "  NiAC's certificate was not trusted. Run 'niac install-ca' from an elevated prompt to trust it." -ForegroundColor Yellow
+    Write-Host "  NiAC's certificate was not trusted. For your browser, open Settings > Daemon > Trust this certificate in the web UI." -ForegroundColor Yellow
+    Write-Host "  For command-line clients on this host, run 'niac install-ca' from an elevated prompt." -ForegroundColor Yellow
 }
 
 function Get-ListenPort {
@@ -351,7 +352,7 @@ if ($LASTEXITCODE -ne 0) {
 }
 
 if ($NoTrustCertificate) {
-    Write-Host "  Left NiAC's certificate untrusted (-NoTrustCertificate); trust it later with: niac install-ca"
+    Write-Host "  Left NiAC's certificate untrusted (-NoTrustCertificate). For your browser, use Settings > Daemon > Trust this certificate in the web UI; for command-line clients, run 'niac install-ca' from an elevated prompt."
 } else {
     Write-Host "  Trusting NiAC's certificate so browsers open https://localhost:8445 without a warning (skip with -NoTrustCertificate)..."
     Install-ServiceCertificate

@@ -7,6 +7,7 @@ Complete command-line reference for NIAC-Go.
 - [Global Flags](#global-flags)
 - [Commands](#commands) — generated from the command tree
 - [Platform-specific commands](#platform-specific-commands)
+- [Commands that need root](#commands-that-need-root)
 - [Direct Invocation Mode](#direct-invocation-mode)
 - [Examples](#examples)
 
@@ -173,10 +174,13 @@ niac attachment-policy
 Manage the root-owned policy file listing the physical attachments the daemon
 approves: which host interface a simulation may bind, in which mode, on which
 VLANs. A scenario that routes through a host interface fails preflight with
-attachment_policy_denied until its interface is approved: here, with a
---attachment-policy flag, or by an administrator when starting on it (the
-Simulation page, or 'niac simulation start --approve-interface'), which the
-daemon records in this same file.
+attachment_policy_denied until its interface is approved. An administrator
+approves, changes and removes approvals in the web UI under Settings >
+Interfaces, or approves one when starting on it (the Simulation page, or
+'niac simulation start --approve-interface'); the daemon records each in this
+same file. These commands edit the file directly, as root, for scripted
+installs and for a host where the daemon cannot reach the root helper; a
+--attachment-policy flag approves for one daemon run.
 
 The file is attachment-policy.conf in the daemon's configuration directory:
 /usr/local/niac on macOS, /etc/niac on Linux, %ProgramData%\NiAC on Windows.
@@ -188,9 +192,9 @@ change without a restart, so running scenarios keep running. It merges with
 stops the daemon at start and is ignored, with the reason in the log, on a live
 reload. A file
 anyone but root (SYSTEM or Administrators on Windows) could have written is
-ignored. Only an administrator can approve through the daemon. A daemon
-running as root (SYSTEM on Windows) records the approval itself; the Linux
-package's daemon, which runs as the niac account, records it through the root
+ignored. Only an administrator can edit approvals through the daemon. A
+daemon running as root (SYSTEM on Windows) writes the file itself; the Linux
+package's daemon, which runs as the niac account, writes it through the root
 helper behind niac-attachment-approve.socket.
 ```
 
@@ -2230,6 +2234,24 @@ niac version --json
 `niac service` registers only on Windows, so it is absent from the generated
 reference above, which is produced on Linux and macOS. It manages the Windows
 service: `niac service install`, `uninstall`, `start`, `stop` and `status`.
+
+## Commands that need root
+
+Owner decision §29 says a normal operator flow needs no terminal and no
+`sudo`. Every command in this reference that runs as root (an elevated prompt
+on Windows) either has a web UI action that does the same job or a reason it
+stays a command:
+
+| Command | In the web UI | Why it stays a command |
+| --- | --- | --- |
+| `niac attachment-policy add` and `remove` | Settings > Interfaces lists, approves, changes and removes approvals behind the password step-up. The start wizard asks for an approval when a scenario needs one. | It serves scripted installs. It is also the fallback when the root approval helper is not running, for example a Linux install without systemd: the daemon then names this command in its answer. |
+| `niac attachment-policy list` | Settings > Interfaces | On Linux, `/etc/niac` is readable only by root and the `niac` account. |
+| `niac install-ca` and `--uninstall` | Settings > Daemon > Trust this certificate, or the link under the sign-in form, downloads the certificate for the computer you browse from. | It writes this host's own system trust store, which curl, Prometheus and other command-line clients on the host read. The daemon never installs trust itself. The macOS package and the Windows installer offer it as an optional install step, which runs with the installer's own privileges. |
+| `niac setup --generate-password`, with the service stopped | The setup page creates the account. | It is the headless alternative. The page's one host step, reading the one-time setup code from a file only the service account can read, is the security boundary: it proves the operator controls the host. |
+| The recovery trigger file (docs/DEPLOYMENT.md) | None, by design | It resets a lost administrator account, so it must need control of the host rather than a browser session. |
+| `niac daemon --once` | The Simulation page starts and stops scenarios on the running service. | A one-shot foreground run for development and capture debugging, outside the service the UI talks to. It needs raw-socket access: root on macOS, or the capabilities the Linux package grants. |
+| `cp docs/man/* …` and `mandb` (see `niac man`) | None | Developer convenience in a source checkout. No package installs man pages; `niac <command> --help` and this reference carry the same text. |
+| `systemctl status` and `stop`, firewall rules the Linux package prints | Settings > Daemon > Restart NIAC restarts the service. | Stopping the service and opening a host firewall port are the host's own administration. NIAC does not change either. |
 
 ## Single-shot foreground runs
 

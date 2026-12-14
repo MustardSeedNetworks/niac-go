@@ -36,7 +36,8 @@ if [ ! -e "${POLICY_FILE}" ]; then
         umask 022
         cat > "${POLICY_FILE}" << 'POLICY'
 # Physical attachments the NIAC daemon approves, one INTERFACE=MODE per line
-# (direct, access:VLAN or trunk:VLAN,...). Manage it with: sudo niac attachment-policy
+# (direct, access:VLAN or trunk:VLAN,...). Manage it in the web UI under
+# Settings > Interfaces, or with: sudo niac attachment-policy
 POLICY
     )
     chown root:wheel "${POLICY_FILE}"
