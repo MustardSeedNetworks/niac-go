@@ -5,6 +5,23 @@ All notable changes to NIAC will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.150.1](https://github.com/MustardSeedNetworks/niac-go/compare/v0.150.0...v0.150.1) (2026-12-15)
+
+
+### Bug Fixes
+
+* **deps:** update module go.etcd.io/bbolt to v1.5.1 ([#3508](https://github.com/MustardSeedNetworks/niac-go/issues/3508)) ([9c0bb27](https://github.com/MustardSeedNetworks/niac-go/commit/9c0bb270114f73a9e59ccc06b4d6f8f59e7ae381))
+
+
+### Documentation
+
+* **packs:** list which pack devices are walk-backed and why the rest are generated ([#3506](https://github.com/MustardSeedNetworks/niac-go/issues/3506)) ([18aaf87](https://github.com/MustardSeedNetworks/niac-go/commit/18aaf87136bb04fc5e57b274ad3cecd4de63409f))
+
+
+### Miscellaneous
+
+* **deps:** lock file maintenance ([#3509](https://github.com/MustardSeedNetworks/niac-go/issues/3509)) ([bf723e9](https://github.com/MustardSeedNetworks/niac-go/commit/bf723e9476ba4e808e551e3876fd555af7a77cab))
+
 ## [0.150.0](https://github.com/MustardSeedNetworks/niac-go/compare/v0.149.10...v0.150.0) (2026-12-14)
 
 
