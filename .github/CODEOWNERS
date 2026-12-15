@@ -26,8 +26,8 @@
 # Version pinning
 /ui/.node-version @krisarmstrong
 
-# Husky git hooks (gitleaks scan, file-size check, conventional commits)
-/.husky/ @krisarmstrong
+# Git hooks (pre-commit framework: commit, commit-msg and pre-push stages)
+/.pre-commit-config.yaml @krisarmstrong
 /commitlint.config.js @krisarmstrong
 
 # Native packaging and service helpers
