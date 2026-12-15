@@ -42,7 +42,7 @@ Be respectful, constructive, and professional. We're all here to build great sof
 
 5. **Install pre-commit hooks** (optional but recommended)
    ```bash
-   ./scripts/install-hooks.sh
+   pre-commit install
    ```
 
 ## Development Workflow

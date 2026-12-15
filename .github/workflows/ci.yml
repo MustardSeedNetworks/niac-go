@@ -153,13 +153,13 @@ jobs:
           - 'tests/smoke/run_smoke_tests.sh'
           - 'ui/vite.config.ts'
         hooks:
-          - '.husky/**'
+          - '.pre-commit-config.yaml'
           - '.github/release-please-config.json'
           - '.goreleaser.yml'
           - '.goreleaser.content.yml'
           - 'deploy/nfpm/**'
           - 'deploy/windows/install.ps1'
-          - 'scripts/tests/pre-commit-hook-test.sh'
+          - 'scripts/tests/pre-commit-config-test.sh'
           - 'scripts/tests/package-firewall-ownership-test.sh'
           - 'scripts/tests/release-content-integrity-test.sh'
           - 'scripts/tests/file-size-gate-test.sh'
@@ -1201,8 +1201,8 @@ jobs:
       - name: Docs-truth gate — documented env vars, links and examples/ paths exist
         run: python3 scripts/check-docs-truth.py
 
-      - name: Test pre-commit hook
-        run: ./scripts/tests/pre-commit-hook-test.sh
+      - name: Test pre-commit config
+        run: ./scripts/tests/pre-commit-config-test.sh
 
       - name: Test release content integrity contract
         run: ./scripts/tests/release-content-integrity-test.sh

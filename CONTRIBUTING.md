@@ -6,23 +6,24 @@ Thanks for your interest in contributing.
 
 | Tool | Version | Why |
 | ------------ | ---------- | ---------------------------------------------------- |
-| Go | 1.25.5+ | All backend code (CGO + libpcap) |
-| Node.js | 25.2.1+ | UI build (vite, biome) |
+| Go | 1.27.5+ | All backend code (CGO + libpcap) |
+| Node.js | 26.15.0 | UI build (vite, biome); pinned in `.nvmrc` |
 | libpcap-dev | latest | `gopacket/pcap` requires it. `apt install libpcap-dev` (Linux), `brew install libpcap` (macOS) |
-| golangci-lint | v2.12.2 | Pinned in CI; `make tools` installs it locally |
+| golangci-lint | v2.15.0 | Pinned in CI; `make tools` installs it locally |
+| pre-commit | 4.x | Git hooks. `pipx install pre-commit` or `uv tool install pre-commit` |
 
 ## First-time setup
 
 ```sh
 git clone git@github.com:MustardSeedNetworks/niac-go.git
 cd niac-go
-make tools           # installs husky hooks, golangci-lint, etc.
+make tools           # golangci-lint, npm deps, and the git hooks
 make build           # frontend + backend
 ```
 
-`make tools` wires up the husky git hooks (`pre-commit` runs gitleaks +
-size limits; `commit-msg` runs commitlint). If a hook fails, fix the
-underlying issue rather than `--no-verify`-ing past it.
+`make tools` ends with `pre-commit install`, which wires all three hook
+stages (see [Git hooks](#git-hooks)). If a hook fails, fix the underlying
+issue rather than `--no-verify`-ing past it.
 
 ## Branching and commits
 
@@ -30,7 +31,7 @@ underlying issue rather than `--no-verify`-ing past it.
   `ci/...` — matches the conventional commit type.
 - Commit messages must follow
   [Conventional Commits](https://www.conventionalcommits.org/). The
-  husky `commit-msg` hook enforces this via `commitlint.config.js`.
+  `commit-msg` hook enforces this via `commitlint.config.js`.
   Allowed types: `feat`, `fix`, `docs`, `style`, `refactor`, `perf`,
   `test`, `chore`, `ci`, `build`, `revert`.
 
@@ -46,17 +47,38 @@ underlying issue rather than `--no-verify`-ing past it.
 - PR titles follow the same Conventional Commits format. The
   `Lint PR Title` check (`pr-hygiene.yml`) fails PRs that don't match.
 
-## Pre-commit checks
+## Git hooks
 
-The husky `pre-commit` hook runs:
+The [pre-commit](https://pre-commit.com) framework is the only hook system,
+configured in `.pre-commit-config.yaml`. Install it once per clone:
 
-1. **gitleaks** — secret scan on staged files.
-2. **scripts/check-file-size.sh** — Go files capped at 800 lines hard
-   (warn at 500), TS files at 500 hard (warn at 300). Functions: 50
-   lines / 40 statements (`funlen` linter).
+```sh
+pre-commit install
+```
 
-If a hook fails, fix the file. Don't commit with `--no-verify` unless
-you've discussed it.
+A clone that used the old husky hooks still has `core.hooksPath=.husky/_`
+set locally, and `pre-commit install` refuses to run while it is. Clear it
+once:
+
+```sh
+git config --unset core.hooksPath
+```
+
+The hooks run on the files you commit or push, never the whole tree:
+
+- **commit** (seconds): gofmt and Biome on staged files, gitleaks,
+  actionlint and zizmor on changed workflows, shellcheck, markdownlint, and
+  file hygiene (whitespace, EOF, YAML/JSON/TOML syntax, large files, merge
+  markers, private keys).
+- **commit-msg**: commitlint.
+- **push** (a minute or two): `go vet ./...`, golangci-lint on the packages
+  you changed, `tsc --noEmit` and the Vitest tests related to the UI files you
+  changed, and the Playwright pin guard.
+
+The full Go and Vitest suites, the build, gosec and the file-size gate
+(`scripts/check-file-size.sh`: Go files 800 lines hard, TS files 500) run in
+CI and in `make test` / `make verify`, not in hooks. If a hook fails, fix the file.
+Don't commit with `--no-verify` unless you've discussed it.
 
 ## Local quality gates
 

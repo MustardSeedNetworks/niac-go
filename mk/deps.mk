@@ -34,7 +34,7 @@ deps: ## Install all dependencies (Go modules + npm packages)
 # Development Tools Installation
 # =============================================================================
 
-tools: tools-go tools-frontend ## Install all development tools
+tools: tools-go tools-frontend pre-commit-install ## Install all development tools and git hooks
 	@printf "$(GREEN)✓ All development tools installed$(RESET)\n"
 
 tools-go: ## Install Go development tools
@@ -57,6 +57,7 @@ tools-go: ## Install Go development tools
 
 tools-frontend: ## Install frontend development tools
 	@printf "$(BOLD)📦 Installing frontend development tools...$(RESET)\n"
+	@npm ci
 	@cd $(UI_DIR) && npm ci
 	@echo "Installing Playwright browsers..."
 	@cd $(UI_DIR) && npx playwright install chromium

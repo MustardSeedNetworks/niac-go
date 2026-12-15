@@ -291,12 +291,5 @@ pre-commit: ## Run pre-commit hooks manually
 		exit 1; \
 	fi
 
-pre-commit-install: ## Install pre-commit hooks
-	@if command -v pre-commit > /dev/null 2>&1; then \
-		pre-commit install; \
-		pre-commit install --hook-type pre-push; \
-		echo "Pre-commit hooks installed successfully"; \
-	else \
-		echo "pre-commit not installed. Install with: pip install pre-commit"; \
-		exit 1; \
-	fi
+pre-commit-install: ## Install the git hooks (pre-commit, commit-msg, pre-push)
+	@pre-commit install
