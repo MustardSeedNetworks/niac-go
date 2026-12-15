@@ -12,7 +12,7 @@
 
 .PHONY: test test-all test-backend test-backend-quiet test-frontend test-frontend-quiet \
         test-hooks test-e2e test-e2e-ui test-e2e-install test-coverage check-stale-tests \
-        validate-touched corpus-replay
+        validate-touched corpus-replay test-race verify-remote
 
 # =============================================================================
 # Main Test Targets
@@ -98,6 +98,30 @@ test-backend-quiet:
 		COV=$$(go tool cover -func=coverage.out | grep total | awk '{print $$3}'); \
 		printf "   📊 Coverage: %s\n" "$$COV"; \
 	fi
+
+# The race detector as CI runs it: the three scripts/race-shard.sh slices, one
+# after another. The packages that start every shipped pack (daemon, api,
+# scenario, acceptance/linklive, protocols) take 150-300 s each under -race on a
+# 4-vCPU CI runner; `go test -race ./...` on a laptop runs them all at once and
+# they outlast go test's 10-minute per-binary default. Sharding keeps them from
+# competing with each other, and RACE_TIMEOUT is the hang detector for one
+# package binary, not a speed budget.
+RACE_TIMEOUT ?= 20m
+
+test-race: check-stale-tests ## Run the race detector in CI's three shards
+	@for shard in 1 2 3; do \
+		printf "$(BOLD)race shard $$shard/3$(RESET)\n"; \
+		./scripts/race-shard.sh $$shard -timeout $(RACE_TIMEOUT) || exit 1; \
+	done
+
+# Runs the race shards and the browser E2E suite on HOST from this worktree's
+# files (committed or not), before a big PR. CI stays the authority; this is
+# for changes the laptop cannot carry. HOST needs Go, Node and libpcap-dev.
+verify-remote: ## Race + E2E on HOST (ssh target), e.g. HOST=dev-srv-ubuntu
+ifndef HOST
+	$(error HOST is required, e.g. make verify-remote HOST=dev-srv-ubuntu)
+endif
+	@./scripts/verify-remote.sh $(HOST)
 
 # =============================================================================
 # Frontend Tests
