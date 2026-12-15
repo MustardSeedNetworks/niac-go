@@ -41,7 +41,10 @@ func prefixFailureTransitions(clearFault bool) []behavior.Transition {
 		Device: "host", Clear: clearFault,
 		Fault: devicestate.InterfacePrefixFault{Interface: "eth0", Type: devicestate.FaultBadMask, PrefixBits: 0},
 	}
-	return []behavior.Transition{{PrefixActions: []behavior.InterfacePrefixAction{action, action}}}
+	// Due after the start, so cancellation can reach it on the worker.
+	return []behavior.Transition{{
+		Offset: time.Nanosecond, PrefixActions: []behavior.InterfacePrefixAction{action, action},
+	}}
 }
 
 func TestRunnerPrefixFailureStopsRemainingActions(t *testing.T) {

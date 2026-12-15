@@ -94,8 +94,10 @@ func TestSafeReloadDoesNotWaitForBehaviorWhileHoldingReloadLock(t *testing.T) {
 	target := &reloadBlockingTarget{
 		stack: stack, entered: make(chan struct{}), release: make(chan struct{}),
 	}
+	// Due after the start so the blocked transition is on the worker, not
+	// inside Start.
 	stack.behaviorRunner = behavior.New(target, []behavior.Transition{{
-		Actions: []behavior.Action{{Type: devicestate.FaultFCS}},
+		Offset: time.Nanosecond, Actions: []behavior.Action{{Type: devicestate.FaultFCS}},
 	}})
 	stack.behaviorRunner.Start()
 	<-target.entered
@@ -200,4 +202,54 @@ func TestReloadConfigRejectsUnsafeRoutedReplacementTransactionally(t *testing.T)
 	if !ok || resolution.device != &cfg.Devices[1] {
 		t.Fatalf("original resolution after rejected reload = %#v", resolution)
 	}
+}
+
+func offsetZeroFCSTimeline() []config.BehaviorTimeline {
+	return []config.BehaviorTimeline{{
+		Name: "degradation", RepeatCount: 1,
+		Phases: []config.BehaviorPhase{{
+			Name: "active", Duration: time.Hour, Reset: true,
+			Faults: []config.BehaviorFault{{
+				Device: "server", Interface: "eth0", Type: "fcs_errors", Value: 5,
+			}},
+		}},
+	}}
+}
+
+func assertFCSArmed(t *testing.T, stack *Stack, when string) {
+	t.Helper()
+	if got := stack.ActiveInterfaceFaults()["server"]["eth0"][devicestate.FaultFCS]; got != 5 {
+		t.Fatalf("%s: server eth0 fcs_errors = %d, want the offset-0 phase's 5 (faults %v, behavior %+v)",
+			when, got, stack.ActiveInterfaceFaults(), stack.BehaviorStatus())
+	}
+}
+
+// A frame answered right after Start returns must already see the phase
+// authored at offset zero.
+func TestOffsetZeroPhaseIsInForceWhenStartReturns(t *testing.T) {
+	cfg, topology, _ := forwardingFixture(t)
+	cfg.BehaviorTimelines = offsetZeroFCSTimeline()
+	stack := newStack(lifecycleCapture{}, cfg, logging.NewDebugConfig(0))
+	stack.ConfigureFabric(topology)
+	if err := stack.Start(); err != nil {
+		t.Fatal(err)
+	}
+	defer stack.Stop()
+	assertFCSArmed(t, stack, "after Start")
+}
+
+// The reload restarts the timeline after releasing reloadMu; applying the
+// offset-zero phase under it would deadlock on the fault setters' read lock.
+func TestOffsetZeroPhaseIsInForceWhenReloadReturns(t *testing.T) {
+	cfg, topology, _ := forwardingFixture(t)
+	stack := NewStack(nil, cfg, logging.NewDebugConfig(0))
+	stack.ConfigureFabric(topology)
+	defer stack.stopBehaviorTimelines()
+
+	replacement, _, _ := forwardingFixture(t)
+	replacement.BehaviorTimelines = offsetZeroFCSTimeline()
+	if err := stack.ReloadConfig(replacement); err != nil {
+		t.Fatalf("ReloadConfig() error = %v", err)
+	}
+	assertFCSArmed(t, stack, "after ReloadConfig")
 }

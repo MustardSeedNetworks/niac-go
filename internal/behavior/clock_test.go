@@ -252,9 +252,17 @@ type haltingClock struct{ *testClock }
 func (haltingClock) Wait(context.Context, time.Duration) bool { return false }
 
 func TestRunnerStopsInsteadOfApplyingEveryOverdueTransition(t *testing.T) {
+	// Offset-zero transitions are applied by Start itself, so these are due
+	// later and only the worker, whose every wait is cut short, could apply them.
 	past := []behavior.Transition{
-		{Offset: 0, Actions: []behavior.Action{{Device: "sw1", Interface: "Gi0/1", Type: devicestate.FaultDiscards}}},
-		{Offset: 0, Actions: []behavior.Action{{Device: "sw1", Interface: "Gi0/1", Type: devicestate.FaultInterface}}},
+		{
+			Offset:  time.Second,
+			Actions: []behavior.Action{{Device: "sw1", Interface: "Gi0/1", Type: devicestate.FaultDiscards}},
+		},
+		{
+			Offset:  time.Second,
+			Actions: []behavior.Action{{Device: "sw1", Interface: "Gi0/1", Type: devicestate.FaultInterface}},
+		},
 	}
 	target := &clockTestTarget{}
 	runner := behavior.NewWithClock(target, past, haltingClock{testClock: newTestClock()})
