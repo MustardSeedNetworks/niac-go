@@ -55,6 +55,7 @@ func (s *Server) registerAPIRoutes(reg *route.Registrar) {
 	s.registerWalkRoutes(reg)
 	s.registerPcapRoutes(reg)
 	s.registerSSERoutes(reg)
+	s.registerUpdateRoutes(reg)
 
 	// Metrics require auth (#172).
 	reg.RegisterAll([]route.Route{
@@ -702,6 +703,12 @@ func (s *Server) startWorkers(alertEvery time.Duration) {
 	})
 	if s.libraryReady() {
 		s.workers.Add("api-library-warm", restart, s.warmLibraryList)
+	}
+	if s.updates != nil {
+		s.workers.Add("api-update-check", restart, func(ctx context.Context) error {
+			s.updates.Run(ctx)
+			return nil
+		})
 	}
 	s.workers.Start(context.Background())
 }

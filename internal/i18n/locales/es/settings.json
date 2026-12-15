@@ -57,5 +57,35 @@
     "appearance": "Apariencia",
     "daemon": "Daemon",
     "interfaces": "Interfaces"
+  },
+  "updates": {
+    "adminOnly": "Solo un administrador puede cambiar esto.",
+    "automatic": "Instalar actualizaciones automáticamente",
+    "automaticDescription": "Instalar una versión más reciente a diario, hacia las 03:00. Requiere la búsqueda activada.",
+    "available": "NIAC {{latest}} está disponible. Esta es {{running}}.",
+    "check": "Buscar actualizaciones",
+    "checkDescription": "Buscar una versión más reciente cada 6 horas y mostrarla aquí.",
+    "checkFailed": "La última búsqueda falló: {{error}}",
+    "checkNow": "Buscar ahora",
+    "confirmRestarts": "NIAC se reinicia para instalarla, lo que cierra la sesión de todos. Si la nueva versión no arranca, se restaura la anterior.",
+    "confirmTitle": "¿Instalar la actualización?",
+    "confirmWaits": "Hay una simulación en ejecución, así que la actualización espera a que se detenga. Después reinicia NIAC, lo que cierra la sesión de todos.",
+    "install": "Instalar",
+    "installAdminOnly": "Un administrador puede instalarla.",
+    "notes": "Notas de la versión",
+    "outcome": {
+      "failed": "La última actualización falló, {{at}}.",
+      "installed": "Última actualización: de {{from}} a {{to}}, {{at}}.",
+      "rolled_back": "La última actualización falló y se restauró {{from}}, {{at}}.",
+      "run_active": "La última actualización esperó: había una simulación en ejecución, {{at}}.",
+      "up_to_date": "Última comprobación del equipo: ya estaba actualizado, {{at}}."
+    },
+    "requested": "Instalación solicitada. El equipo la instala en breve; NIAC se reinicia y todos vuelven a iniciar sesión.",
+    "requestedWaiting": "Instalación solicitada. Se instala cuando se detenga la simulación.",
+    "runActive": "Hay una simulación en ejecución. La actualización se instala cuando se detenga; NIAC nunca se actualiza con una simulación en curso.",
+    "source": "Las versiones provienen de {{source}}.",
+    "title": "Actualizaciones",
+    "upToDate": "NIAC {{running}} es la versión más reciente.",
+    "what": "Desactivado hasta que lo active: mientras ambos interruptores estén apagados, NIAC no hace ninguna solicitud de actualización. Cada versión se verifica con su firma y su procedencia antes de instalarse, y una actualización fallida se revierte."
   }
 }

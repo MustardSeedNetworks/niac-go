@@ -35,6 +35,7 @@ func commandBuilders(info versionInfo) []func(*cobra.Command, *serviceOptions) {
 		addSupportBundleCommand,
 		addScenarioCommand,
 		addTopologyCommand,
+		func(root *cobra.Command, _ *serviceOptions) { addUpdateCommand(root, info) },
 		addValidateCommand,
 		func(root *cobra.Command, _ *serviceOptions) { addVersionCommand(root, info) },
 	}

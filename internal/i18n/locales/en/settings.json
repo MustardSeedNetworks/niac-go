@@ -57,5 +57,35 @@
     "appearance": "Appearance",
     "daemon": "Daemon",
     "interfaces": "Interfaces"
+  },
+  "updates": {
+    "adminOnly": "Only an administrator can change these.",
+    "automatic": "Install updates automatically",
+    "automaticDescription": "Install a newer release daily, around 03:00. Needs checking on.",
+    "available": "NIAC {{latest}} is available. This is {{running}}.",
+    "check": "Check for updates",
+    "checkDescription": "Look for a newer release every 6 hours and show it here.",
+    "checkFailed": "The last check failed: {{error}}",
+    "checkNow": "Check now",
+    "confirmRestarts": "NIAC restarts to install it, which signs everyone out. If the new version does not come up, the previous one is restored.",
+    "confirmTitle": "Install the update?",
+    "confirmWaits": "A simulation is running, so the update waits until it is stopped. It then restarts NIAC, which signs everyone out.",
+    "install": "Install",
+    "installAdminOnly": "An administrator can install it.",
+    "notes": "Release notes",
+    "outcome": {
+      "failed": "Last update failed, {{at}}.",
+      "installed": "Last update: {{from}} to {{to}}, {{at}}.",
+      "rolled_back": "Last update failed and {{from}} was restored, {{at}}.",
+      "run_active": "Last update waited: a simulation was running, {{at}}.",
+      "up_to_date": "Last update check by the host: already up to date, {{at}}."
+    },
+    "requested": "Install requested. The host installs it shortly; NIAC restarts and everyone signs in again.",
+    "requestedWaiting": "Install requested. It installs once the simulation is stopped.",
+    "runActive": "A simulation is running. The update installs once it is stopped; NIAC never updates under a running simulation.",
+    "source": "Releases come from {{source}}.",
+    "title": "Updates",
+    "upToDate": "NIAC {{running}} is the newest release.",
+    "what": "Off until you turn it on: while both switches are off, NIAC makes no update request. Every release is verified against its signature and provenance before it is installed, and a failed update rolls back."
   }
 }

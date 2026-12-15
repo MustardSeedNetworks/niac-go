@@ -1,0 +1,384 @@
+// SPDX-License-Identifier: BUSL-1.1
+
+package api
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"io"
+	"log/slog"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"github.com/MustardSeedNetworks/foundation/pkg/update"
+
+	"github.com/MustardSeedNetworks/niac-go/internal/api/tokenstore"
+	"github.com/MustardSeedNetworks/niac-go/internal/updatepolicy"
+)
+
+// releaseMirror is a fake update source: an https mirror naming its newest
+// tag in <base>/latest, counting every request so a test can prove that a
+// disabled install makes none.
+type releaseMirror struct {
+	server   *httptest.Server
+	requests atomic.Int64
+}
+
+func newReleaseMirror(t *testing.T, latest string) *releaseMirror {
+	t.Helper()
+	m := &releaseMirror{}
+	m.server = httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		m.requests.Add(1)
+		if r.URL.Path != "/latest" {
+			http.NotFound(w, r)
+			return
+		}
+		_, _ = io.WriteString(w, latest+"\n")
+	}))
+	t.Cleanup(m.server.Close)
+	return m
+}
+
+// useUpdates gives server a checker over dataDir that reaches the mirror.
+func useUpdates(t *testing.T, server *Server, mirror *releaseMirror) string {
+	t.Helper()
+	dataDir := server.cfg.DataDir
+	if dataDir == "" {
+		dataDir = t.TempDir()
+		server.cfg.DataDir = dataDir
+	}
+	server.updates = &update.Checker{
+		Product: updatepolicy.Product(),
+		DataDir: dataDir,
+		Running: "1.2.3",
+		Client:  mirror.server.Client(),
+		Log:     slog.New(slog.DiscardHandler),
+	}
+	return dataDir
+}
+
+func saveUpdateSettings(t *testing.T, dataDir string, settings update.Settings) {
+	t.Helper()
+	if err := update.SaveSettings(dataDir, settings); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func decodeUpdateState(t *testing.T, rec *httptest.ResponseRecorder) UpdateState {
+	t.Helper()
+	var state UpdateState
+	if err := json.Unmarshal(rec.Body.Bytes(), &state); err != nil {
+		t.Fatalf("decode %s: %v", rec.Body, err)
+	}
+	return state
+}
+
+func TestUpdateRoutePolicy(t *testing.T) {
+	manifest := fetchRouteManifest(t)
+	if read := manifest["/api/v1/update"]; !read.Auth || read.CSRF || read.Scope != "" {
+		t.Fatalf("GET /api/v1/update policy = %+v, want any authenticated caller", read)
+	}
+	for _, path := range []string{"/api/v1/update/settings", "/api/v1/update/check", "/api/v1/update/install"} {
+		policy := manifest[path]
+		if !policy.Auth || !policy.CSRF || !policy.RateLimited || policy.Scope != scopeAdmin {
+			t.Errorf("%s policy = %+v, want auth + csrf + rate limit + admin scope", path, policy)
+		}
+	}
+}
+
+// TestUpdateScopes: any token reads the state; only an admin changes the
+// opt-ins or checks; installing changes the host, so no API token may, an
+// admin's included (the password step-up, ADR 0010).
+func TestUpdateScopes(t *testing.T) {
+	type call struct {
+		method, path, body string
+		want               map[tokenstore.TokenScope]int
+	}
+	refused := http.StatusForbidden
+	calls := []call{
+		{http.MethodGet, "/api/v1/update", "", map[tokenstore.TokenScope]int{
+			tokenstore.ScopeReadOnly: http.StatusOK, tokenstore.ScopeReadWrite: http.StatusOK,
+			tokenstore.ScopeAdmin: http.StatusOK,
+		}},
+		{http.MethodPut, "/api/v1/update/settings", `{"check":true,"automatic":false}`, map[tokenstore.TokenScope]int{
+			tokenstore.ScopeReadOnly: refused, tokenstore.ScopeReadWrite: refused, tokenstore.ScopeAdmin: http.StatusOK,
+		}},
+		{http.MethodPost, "/api/v1/update/check", "", map[tokenstore.TokenScope]int{
+			tokenstore.ScopeReadOnly: refused, tokenstore.ScopeReadWrite: refused, tokenstore.ScopeAdmin: http.StatusOK,
+		}},
+		{http.MethodPost, "/api/v1/update/install", "", map[tokenstore.TokenScope]int{
+			tokenstore.ScopeReadOnly: refused, tokenstore.ScopeReadWrite: refused, tokenstore.ScopeAdmin: refused,
+		}},
+	}
+	for _, c := range calls {
+		for scope, want := range c.want {
+			t.Run(c.method+" "+c.path+"/"+scope.String(), func(t *testing.T) {
+				server, mux, token := newLibraryInstallServer(t, scope)
+				mirror := newReleaseMirror(t, "v1.3.0")
+				dataDir := useUpdates(t, server, mirror)
+				saveUpdateSettings(t, dataDir, update.Settings{Check: true, Source: mirror.server.URL})
+				if _, err := server.updates.Check(context.Background()); err != nil {
+					t.Fatal(err)
+				}
+				req := httptest.NewRequest(c.method, c.path, strings.NewReader(c.body))
+				req.Header.Set("Authorization", "Bearer "+token)
+				req.Header.Set("X-Csrf-Token", testCSRFToken(t, server, token))
+				rec := httptest.NewRecorder()
+				mux.ServeHTTP(rec, req)
+				if rec.Code != want {
+					t.Fatalf("status = %d, want %d; body=%s", rec.Code, want, rec.Body)
+				}
+				if pending, _ := update.PendingRequest(dataDir); pending {
+					t.Fatal("no API token may leave an install request")
+				}
+			})
+		}
+	}
+}
+
+func TestUpdateSettingsNeedCSRF(t *testing.T) {
+	server, mux, token := newLibraryInstallServer(t, tokenstore.ScopeAdmin)
+	dataDir := useUpdates(t, server, newReleaseMirror(t, "v1.3.0"))
+	req := httptest.NewRequest(http.MethodPut, "/api/v1/update/settings",
+		strings.NewReader(`{"check":true,"automatic":true}`))
+	req.Header.Set("Authorization", "Bearer "+token)
+	rec := httptest.NewRecorder()
+	mux.ServeHTTP(rec, req)
+	if rec.Code != http.StatusForbidden {
+		t.Fatalf("without CSRF: %d, want 403", rec.Code)
+	}
+	if settings, _ := update.LoadSettings(dataDir); settings.CallsOut() {
+		t.Fatalf("a refused request saved %+v", settings)
+	}
+}
+
+func TestUpdateSettingsRoundTrip(t *testing.T) {
+	tests := []struct {
+		name       string
+		body       string
+		wantStatus int
+		want       update.Settings
+	}{
+		{
+			"both on", `{"check":true,"automatic":true}`, http.StatusOK,
+			update.Settings{Check: true, Automatic: true, Source: "/srv/niac-releases"},
+		},
+		{
+			"check only", `{"check":true,"automatic":false}`, http.StatusOK,
+			update.Settings{Check: true, Source: "/srv/niac-releases"},
+		},
+		{
+			"both off", `{"check":false,"automatic":false}`, http.StatusOK,
+			update.Settings{Source: "/srv/niac-releases"},
+		},
+		{
+			"automatic without check", `{"check":false,"automatic":true}`, http.StatusBadRequest,
+			update.Settings{Source: "/srv/niac-releases"},
+		},
+		{
+			"check missing", `{"automatic":false}`, http.StatusBadRequest,
+			update.Settings{Source: "/srv/niac-releases"},
+		},
+		{
+			"unknown field", `{"check":true,"automatic":false,"source":"https://evil"}`, http.StatusBadRequest,
+			update.Settings{Source: "/srv/niac-releases"},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			server, mux, token := newLibraryInstallServer(t, tokenstore.ScopeAdmin)
+			mirror := newReleaseMirror(t, "v1.3.0")
+			dataDir := useUpdates(t, server, mirror)
+			// The source is only set from the host; the toggles keep it.
+			saveUpdateSettings(t, dataDir, update.Settings{Source: "/srv/niac-releases"})
+			req := httptest.NewRequest(http.MethodPut, "/api/v1/update/settings", strings.NewReader(tt.body))
+			req.Header.Set("Authorization", "Bearer "+token)
+			req.Header.Set("X-Csrf-Token", testCSRFToken(t, server, token))
+			rec := httptest.NewRecorder()
+			mux.ServeHTTP(rec, req)
+			if rec.Code != tt.wantStatus {
+				t.Fatalf("status = %d, want %d; body=%s", rec.Code, tt.wantStatus, rec.Body)
+			}
+			saved, err := update.LoadSettings(dataDir)
+			if err != nil || saved != tt.want {
+				t.Fatalf("saved = %+v (%v), want %+v", saved, err, tt.want)
+			}
+			if rec.Code == http.StatusOK {
+				state := decodeUpdateState(t, rec)
+				if state.Settings.Check != tt.want.Check || state.Settings.Automatic != tt.want.Automatic ||
+					state.Settings.Source != "/srv/niac-releases" {
+					t.Fatalf("answered %+v, want %+v", state.Settings, tt.want)
+				}
+			}
+			if n := mirror.requests.Load(); n != 0 {
+				t.Fatalf("saving the settings made %d update requests", n)
+			}
+		})
+	}
+}
+
+// TestUpdateChecker covers the daemon's half against a fake release source:
+// what it finds, what the state reports, and that with checking off it makes
+// no request at all, the air-gapped contract.
+func TestUpdateChecker(t *testing.T) {
+	tests := []struct {
+		name          string
+		latest        string
+		settings      update.Settings
+		down          bool
+		wantRequests  int64
+		wantAvailable bool
+		wantError     bool
+		wantNull      bool
+	}{
+		{name: "newer", latest: "v1.3.0", settings: update.Settings{Check: true}, wantRequests: 1, wantAvailable: true},
+		{name: "same", latest: "v1.2.3", settings: update.Settings{Check: true}, wantRequests: 1},
+		{name: "older", latest: "v1.2.2", settings: update.Settings{Check: true}, wantRequests: 1},
+		{name: "network down", latest: "v1.3.0", settings: update.Settings{Check: true}, down: true, wantError: true},
+		{name: "disabled", latest: "v1.3.0", settings: update.Settings{}, wantNull: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			server, mux, token := newLibraryInstallServer(t, tokenstore.ScopeAdmin)
+			mirror := newReleaseMirror(t, tt.latest)
+			dataDir := useUpdates(t, server, mirror)
+			settings := tt.settings
+			settings.Source = mirror.server.URL
+			saveUpdateSettings(t, dataDir, settings)
+			if tt.down {
+				mirror.server.Close()
+			}
+
+			// One round of the worker's loop (Checker.Run calls Check each round).
+			_, err := server.updates.Check(context.Background())
+			if tt.wantNull != errors.Is(err, update.ErrCheckOff) {
+				t.Fatalf("check: %v", err)
+			}
+			if n := mirror.requests.Load(); n != tt.wantRequests {
+				t.Fatalf("requests = %d, want %d", n, tt.wantRequests)
+			}
+			req := httptest.NewRequest(http.MethodGet, "/api/v1/update", nil)
+			req.Header.Set("Authorization", "Bearer "+token)
+			rec := httptest.NewRecorder()
+			mux.ServeHTTP(rec, req)
+			assertAvailability(t, decodeUpdateState(t, rec).Availability, tt.wantNull, tt.wantAvailable, tt.wantError)
+		})
+	}
+}
+
+// assertAvailability checks what GET /api/v1/update reports after one check.
+func assertAvailability(t *testing.T, got *update.Availability, wantNull, wantAvailable, wantError bool) {
+	t.Helper()
+	switch {
+	case wantNull && got != nil:
+		t.Fatalf("availability = %+v with checking off, want null", got)
+	case wantNull:
+		return
+	case got == nil:
+		t.Fatal("availability is null after a check")
+	case got.Available != wantAvailable || (got.Error != "") != wantError:
+		t.Fatalf("availability = %+v", got)
+	case wantAvailable && got.Latest != "1.3.0":
+		t.Fatalf("latest = %q, want 1.3.0", got.Latest)
+	}
+}
+
+func TestUpdateCheckNeedsCheckingOn(t *testing.T) {
+	server, mux, token := newLibraryInstallServer(t, tokenstore.ScopeAdmin)
+	mirror := newReleaseMirror(t, "v1.3.0")
+	useUpdates(t, server, mirror)
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/update/check", nil)
+	req.Header.Set("Authorization", "Bearer "+token)
+	req.Header.Set("X-Csrf-Token", testCSRFToken(t, server, token))
+	rec := httptest.NewRecorder()
+	mux.ServeHTTP(rec, req)
+	if rec.Code != http.StatusConflict || mirror.requests.Load() != 0 {
+		t.Fatalf("check with checking off: %d, %d requests; want 409 and none", rec.Code, mirror.requests.Load())
+	}
+}
+
+// updateStepUpHarness is a signed-in administrator, the only caller that can
+// install: installing takes a password step-up.
+func updateStepUpHarness(t *testing.T, latest string, settings update.Settings) (*stepUpHarness, string) {
+	t.Helper()
+	h := newStepUpHarness(t)
+	mirror := newReleaseMirror(t, latest)
+	dataDir := useUpdates(t, h.server, mirror)
+	settings.Source = mirror.server.URL
+	saveUpdateSettings(t, dataDir, settings)
+	if settings.Check {
+		if _, err := h.server.updates.Check(context.Background()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return h, dataDir
+}
+
+func (h *stepUpHarness) install(withStepUp bool) *httptest.ResponseRecorder {
+	h.t.Helper()
+	header := map[string]string{"X-Csrf-Token": h.csrf}
+	if withStepUp {
+		_, grant, _ := h.stepUp(accountTestPassword)
+		header[StepUpHeader] = grant.Token
+	}
+	return h.do(http.MethodPost, "/api/v1/update/install", "", h.cookies, header)
+}
+
+func TestUpdateInstall(t *testing.T) {
+	tests := []struct {
+		name        string
+		latest      string
+		settings    update.Settings
+		stepUp      bool
+		wantStatus  int
+		wantRequest bool
+	}{
+		{"requested", "v1.3.0", update.Settings{Check: true}, true, http.StatusAccepted, true},
+		{"needs a step-up", "v1.3.0", update.Settings{Check: true}, false, http.StatusForbidden, false},
+		{"checking off", "v1.3.0", update.Settings{}, true, http.StatusConflict, false},
+		{"nothing newer", "v1.2.3", update.Settings{Check: true}, true, http.StatusConflict, false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			h, dataDir := updateStepUpHarness(t, tt.latest, tt.settings)
+			rec := h.install(tt.stepUp)
+			if rec.Code != tt.wantStatus {
+				t.Fatalf("status = %d, want %d; body=%s", rec.Code, tt.wantStatus, rec.Body)
+			}
+			pending, err := update.PendingRequest(dataDir)
+			if err != nil || pending != tt.wantRequest {
+				t.Fatalf("request pending = %v (%v), want %v", pending, err, tt.wantRequest)
+			}
+			if !tt.wantRequest {
+				return
+			}
+			if state := decodeUpdateState(t, rec); !state.RequestPending {
+				t.Fatalf("state = %+v, want requestPending", state)
+			}
+			if logs := h.logs.String(); !containsAll(logs, "event=update.requested", "user=admin") {
+				t.Fatalf("the request must be audited:\n%s", logs)
+			}
+		})
+	}
+}
+
+// TestUpdateStateReportsARunAndTheLastAttempt: the notice says when a running
+// simulation holds the update back, and what the last attempt did.
+func TestUpdateStateReportsARunAndTheLastAttempt(t *testing.T) {
+	h, dataDir := updateStepUpHarness(t, "v1.3.0", update.Settings{Check: true})
+	h.daemon.status.Running = true
+	attempt := update.StatusFor(time.Date(2026, 12, 14, 3, 0, 0, 0, time.UTC), "1.2.3", "", update.ErrRunActive)
+	if err := update.SaveStatus(dataDir, attempt); err != nil {
+		t.Fatal(err)
+	}
+	rec := h.do(http.MethodGet, "/api/v1/update", "", h.cookies, nil)
+	state := decodeUpdateState(t, rec)
+	if !state.RunActive || state.LastAttempt == nil || state.LastAttempt.Outcome != update.OutcomeRunActive {
+		t.Fatalf("state = %+v, want runActive and a run_active last attempt", state)
+	}
+}

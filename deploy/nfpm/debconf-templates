@@ -1,0 +1,11 @@
+Template: niac/automatic-updates
+Type: boolean
+Default: false
+Description: Check for new NIAC releases and install them automatically?
+ NIAC looks for a newer release every 6 hours and shows it in Settings, and
+ once a day, around 03:00, installs it after verifying its signature and
+ provenance. It never updates while a simulation is running, and a failed
+ update rolls back.
+ .
+ Leave this off on a network without internet access. You can change it
+ later in Settings or with "sudo niac update --check on|off".

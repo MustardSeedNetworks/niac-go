@@ -4,9 +4,15 @@
 # By default the installer also trusts NiAC's self-signed, name-constrained
 # certificate in LocalMachine\Root so browsers open https://localhost:8445
 # without a warning. Pass -NoTrustCertificate to leave the trust store alone.
+#
+# Updates are off unless -AutomaticUpdates is passed: it turns on checking for
+# new releases and installing them daily (docs/adr/0012-in-place-update.md).
+# The daily "NiAC Update" task is registered either way; while updates are off
+# it exits before any network call.
 
 param(
-    [switch]$NoTrustCertificate
+    [switch]$NoTrustCertificate,
+    [switch]$AutomaticUpdates
 )
 
 $ErrorActionPreference = "Stop"
@@ -44,6 +50,7 @@ $WriteRights = [Security.AccessControl.FileSystemRights]"WriteData, AppendData, 
 # this path decides where the service keeps its key.
 $DataDir = Join-Path ([Environment]::GetFolderPath("CommonApplicationData")) "NiAC"
 $PolicyFile = Join-Path $DataDir "attachment-policy.conf"
+$UpdateTaskName = "NiAC Update"
 
 function Exit-WithError {
     param([string]$Message)
@@ -277,6 +284,29 @@ function Install-ServiceCertificate {
     Write-Host "  For command-line clients on this host, run 'niac install-ca' from an elevated prompt." -ForegroundColor Yellow
 }
 
+# The daily update task, run as SYSTEM. Windows has no file watch for the
+# Install button, so an Install request also waits for this task's next run.
+function Register-UpdateTask {
+    $action = New-ScheduledTaskAction -Execute $InstalledBinary -Argument "update --scheduled"
+    $trigger = New-ScheduledTaskTrigger -Daily -At 3am
+    $principal = New-ScheduledTaskPrincipal -UserId "SYSTEM" -LogonType ServiceAccount -RunLevel Highest
+    $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable
+    Register-ScheduledTask -TaskName $UpdateTaskName -Action $action -Trigger $trigger `
+        -Principal $principal -Settings $settings -Force | Out-Null
+}
+
+# Turns updates on unless a choice was already saved from Settings or the CLI.
+function Enable-UpdateOptIn {
+    if (Test-Path -LiteralPath (Join-Path $DataDir "update.json")) {
+        Write-Host "  Keeping the update setting already saved."
+        return
+    }
+    & $InstalledBinary update --check on --automatic on
+    if ($LASTEXITCODE -ne 0) {
+        Write-Host "  Could not turn updates on; from an elevated prompt run: niac update --check on --automatic on" -ForegroundColor Yellow
+    }
+}
+
 function Get-ListenPort {
     param([string]$Address)
     if ($Address -match ':(\d+)$') { return [int]$Matches[1] }
@@ -349,6 +379,14 @@ if ($LASTEXITCODE -ne 0) {
     $ExitCode = $LASTEXITCODE
     Write-Error "NiAC service startup failed with exit code $ExitCode."
     exit $ExitCode
+}
+
+Write-Host "  Registering the daily update task ($UpdateTaskName)..."
+Register-UpdateTask
+if ($AutomaticUpdates) {
+    Enable-UpdateOptIn
+} else {
+    Write-Host "  Updates are off: NiAC makes no update request. Turn them on in Settings, or from an elevated prompt: niac update --check on --automatic on"
 }
 
 if ($NoTrustCertificate) {

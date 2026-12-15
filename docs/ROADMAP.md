@@ -207,8 +207,9 @@ precommitted. The following are already scoped and deliberately held back:
 | 802.1X authenticator and a RADIUS device | As above |
 | Streaming telemetry, NETCONF, gNMI | Held until a buyer names them |
 
-NIAC ships as one unrestricted binary. There is no runtime tier, no activation,
-and no phone-home. Resource ceilings are technical safety limits rather than
+NIAC ships as one unrestricted binary. There is no runtime tier and no
+activation, and it makes no outbound request unless an operator turns on the
+update check (ADR 0012), which is off by default. Resource ceilings are technical safety limits rather than
 entitlements: a device budget sized to the host's memory and shared by every
 running session, plus a bound on concurrent sessions.
 

@@ -39,6 +39,13 @@ if [ "$is_purge" -eq 1 ]; then
     fi
 
     rm -rf /etc/niac /var/lib/niac /var/log/niac
+
+    # Forget the install-time update answer, so a reinstall asks again.
+    if [ "$1" = purge ] && [ -e /usr/share/debconf/confmodule ]; then
+        . /usr/share/debconf/confmodule
+        db_purge || true
+        db_stop || true
+    fi
 else
     echo "NIAC removed. Data preserved in /var/lib/niac"
 fi

@@ -9,7 +9,7 @@
  * - Appearance settings (theme, language)
  * - Daemon connection (backend address and live connection state)
  * - Interfaces: the approved host interfaces, managed by an administrator
- * - About/version information
+ * - About/version information and updates
  *
  * The frame is the shared RightDrawer and the sections are SettingsTabs.
  */
@@ -34,6 +34,7 @@ import { ConnectionStatus } from '../ui/ConnectionStatus';
 import { AttachmentPoliciesSettings } from './AttachmentPoliciesSettings';
 import { RestartNiac } from './RestartNiac';
 import { TrustCertificate } from './TrustCertificate';
+import { UpdateSettings } from './UpdateSettings';
 
 interface SettingsDrawerProps {
   connectionStatus: ConnectionState;
@@ -274,6 +275,10 @@ function AboutSection({ version }: AboutSectionProps): ReactElement {
             <InfoItem label="TypeScript" value={__TYPESCRIPT_VERSION__} />
           </div>
         </div>
+      </Section>
+
+      <Section title={t('updates.title')}>
+        <UpdateSettings />
       </Section>
 
       <Section title={t('about.legalTitle')}>

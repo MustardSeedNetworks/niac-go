@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>com.niac.update</string>
+    <!-- The in-place update (docs/adr/0012-in-place-update.md). It runs as
+         root from /Library/LaunchDaemons: daily, and whenever the daemon
+         writes an Install request into its data directory. It exits before
+         any network call unless a request is waiting or automatic installs
+         are on, and never stops a running simulation. -->
+    <key>ProgramArguments</key>
+    <array>
+        <string>/usr/local/niac/niac</string>
+        <string>update</string>
+        <string>--scheduled</string>
+    </array>
+    <key>WatchPaths</key>
+    <array>
+        <string>/usr/local/niac/.niac/update-request.json</string>
+    </array>
+    <key>StartCalendarInterval</key>
+    <dict>
+        <key>Hour</key>
+        <integer>3</integer>
+        <key>Minute</key>
+        <integer>0</integer>
+    </dict>
+    <key>EnvironmentVariables</key>
+    <dict>
+        <key>HOME</key>
+        <string>/usr/local/niac</string>
+    </dict>
+    <key>StandardOutPath</key>
+    <string>/usr/local/niac/logs/update.log</string>
+    <key>StandardErrorPath</key>
+    <string>/usr/local/niac/logs/update.log</string>
+    <key>ProcessType</key>
+    <string>Background</string>
+</dict>
+</plist>

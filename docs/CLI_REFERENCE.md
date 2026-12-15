@@ -79,6 +79,7 @@ Complete command-line reference for NIAC-Go.
 - [`niac support-bundle`](#niac-support-bundle) — collect redacted diagnostics for support
 - [`niac topology`](#niac-topology) — network topology management commands
 - [`niac topology export`](#niac-topology-export) — export current network topology
+- [`niac update`](#niac-update) — install the newest NIAC release in place, or set the update opt-ins
 - [`niac validate`](#niac-validate) — validate a NIAC configuration file
 - [`niac version`](#niac-version) — print the version, commit and build metadata
 
@@ -2141,6 +2142,77 @@ niac topology export --format dot | dot -Tsvg -o network.svg
 
 # Process with jq
 niac topology export --format json | jq '.nodes[] | .name'
+```
+
+### `niac update`
+
+Install the newest NIAC release in place, or set the update opt-ins.
+
+```text
+niac update [flags]
+```
+
+```text
+Install the newest NIAC release in place, or turn update checking and
+automatic installs on or off. Run it as root (Administrator on Windows).
+
+Both opt-ins are off on a new install, and while both are off NIAC makes no
+update request at all:
+  --check on       the daemon looks for a newer release every 6 hours and
+                   Settings > About shows it, with an Install button
+  --automatic on   the daily update timer installs a newer release unattended;
+                   it needs --check on
+
+Every release is verified offline against its signature, checksum and build
+provenance before anything is touched; no flag skips a check. The running
+version's release is verified too, so a failed update rolls back without the
+network: the data directory is copied first and restored with the previous
+version if the new one does not report itself healthy within 60 seconds. Only
+a newer version is ever installed. Only the niac package is updated; an
+installed niac-content package keeps its version.
+
+An update never stops a running simulation. It waits: an Install request
+stays queued and runs as soon as the last simulation is stopped, and an
+automatic install waits for the next daily run.
+
+--scheduled is what the update triggers run (the niac-update timer and path
+units on Linux, com.niac.update on macOS, the scheduled task on Windows). It
+installs only when an administrator pressed Install or automatic installs are
+on, and otherwise exits before any network call.
+
+Sources:
+  github                  this product's GitHub releases (default)
+  https://mirror/niac     a mirror laid out as <base>/vX.Y.Z/<asset>, naming
+                          its newest tag in <base>/latest
+  /srv/niac-releases      an air-gapped directory with the same layout
+```
+
+Flags:
+
+```text
+      --automatic string         Turn automatic installs "on" or "off"; on needs checking on
+      --check string             Turn update checking "on" or "off"; off also turns automatic installs off
+      --scheduled[=true|false]   Run as the update triggers do: install only what is due, from the saved source
+      --source string            Where releases come from: "github", an https:// mirror, or an absolute directory
+```
+
+Examples:
+
+```bash
+# Look for new releases and show them in Settings
+sudo niac update --check on
+
+# Also install them automatically, daily
+sudo niac update --check on --automatic on
+
+# Turn both off
+sudo niac update --check off
+
+# Install the newest release now
+sudo niac update
+
+# Install from an air-gapped directory
+sudo niac update --source /srv/niac-releases
 ```
 
 ### `niac validate`

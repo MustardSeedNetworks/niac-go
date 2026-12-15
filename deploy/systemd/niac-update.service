@@ -1,0 +1,14 @@
+[Unit]
+Description=NIAC - install a waiting or automatic update
+Documentation=https://github.com/MustardSeedNetworks/niac-go/blob/main/docs/DEPLOYMENT.md#updating
+After=network-online.target
+Wants=network-online.target
+
+# Runs as root because it replaces the installed package; the service itself
+# stays unprivileged. Started by niac-update.timer (daily) and niac-update.path
+# (an administrator's Install button). It exits before any network call unless
+# an Install request is waiting or automatic installs are on, and it never
+# stops a running simulation: it waits for the operator to stop it.
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/niac update --scheduled
