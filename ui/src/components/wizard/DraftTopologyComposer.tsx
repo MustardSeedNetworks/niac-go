@@ -24,6 +24,7 @@ import type { TopologyLink } from '../../api/types';
 import { iconSizes } from '../../constants/sizes';
 import { useActionFailure } from '../../hooks/useActionFailure';
 import { useApiResource } from '../../hooks/useApiResource';
+import { useTheme } from '../../hooks/useTheme';
 import {
   createEdges,
   DeviceNode,
@@ -135,6 +136,7 @@ export function DraftTopologyComposer({
       })),
     [model.links],
   );
+  const { effectiveTheme } = useTheme();
   const [nodes, setNodes, onNodesChange] = useNodesState<DeviceNodeType>(layoutedNodes);
   const [edges, setEdges, onEdgesChange] = useEdgesState<LinkEdge>(layoutedEdges);
 
@@ -411,6 +413,7 @@ export function DraftTopologyComposer({
           minZoom={0.1}
           maxZoom={2}
           proOptions={{ hideAttribution: true }}
+          forceColorMode={effectiveTheme}
         >
           <Background
             variant={BackgroundVariant.Dots}

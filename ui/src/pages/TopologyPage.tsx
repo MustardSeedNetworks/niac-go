@@ -24,6 +24,7 @@ import type { TopologyNode } from '../api/types';
 import { useAppContext, useAppState } from '../contexts/AppContext';
 import { useTopologyResource } from '../hooks/usePageResources';
 import { useResourceError } from '../hooks/useResourceError';
+import { useTheme } from '../hooks/useTheme';
 import { useTopologyLayoutPersistence } from '../hooks/useTopologyLayoutPersistence';
 import { Button } from '../shared/Button';
 import { Card } from '../shared/Card';
@@ -103,6 +104,7 @@ export function TopologyPage() {
   } = useAppState('neighbors');
   useResourceError(neighborsError, t('topology.page.neighborsFailed'));
 
+  const { effectiveTheme } = useTheme();
   const [nodes, setNodes, onNodesChange] = useNodesState<DeviceNodeType>([]);
   const [edges, setEdges, onEdgesChange] = useEdgesState<LinkEdge>([]);
   const revealed = useProgressiveReveal(nodes, edges);
@@ -227,7 +229,7 @@ export function TopologyPage() {
       pendingFit.current = null;
       // The bounds of every node, not React Flow's fitView: while the graph is
       // still being revealed, React Flow holds only part of it.
-      instance.fitBounds(getNodesBounds(latestNodes.current), { padding: 0.2, duration });
+      instance.fitBounds(getNodesBounds(latestNodes.current), { padding: '8%', duration });
     });
   }, []);
   useEffect(() => {
@@ -758,6 +760,7 @@ export function TopologyPage() {
                     type: 'smoothstep',
                   }}
                   proOptions={{ hideAttribution: true }}
+                  forceColorMode={effectiveTheme}
                 >
                   <TierBands tiers={tiers} left={tierExtent.left} width={tierExtent.width} />
                   <Background
