@@ -1163,9 +1163,9 @@ jobs:
       # contract. scripts/shared-check.sh reads this pin to run the same copy
       # locally.
       - name: Shared repo checks
-        uses: MustardSeedNetworks/.github/.github/actions/repo-checks@dc3b40c7d252be5a3b02479b9c4629c6fa9774fc # .github#371, untagged
+        uses: MustardSeedNetworks/.github/.github/actions/repo-checks@651ee0a11ed904bdc2771e33776eb3ceacfcdab9 # .github#388, untagged
         with:
-          checks: banned-vocabulary component-variants tsconfig-flags
+          checks: banned-vocabulary component-variants playwright-pin tsconfig-flags
 
       - name: Check file sizes
         run: |
