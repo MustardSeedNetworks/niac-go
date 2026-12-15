@@ -3,8 +3,8 @@ import {
   EdgeLabelRenderer,
   type EdgeProps,
   getSmoothStepPath,
-  type ReactFlowState,
-  useStore,
+  useViewportStore,
+  type ViewportStore,
 } from '@xyflow/react';
 import { useTranslation } from 'react-i18next';
 import { IN_FOCUS_CLASS } from './labelPlacement';
@@ -80,7 +80,7 @@ export function TrunkEdge({
     targetPosition,
   });
 
-  const legible = useStore(labelsLegible);
+  const legible = useViewportStore(labelsLegible);
   const showLabels = linkData.showLabels !== false && legible; // default on
 
   const labelClass = linkData.inFocus ? `${labelBoxStyle} ${IN_FOCUS_CLASS}` : labelBoxStyle;
@@ -164,7 +164,7 @@ export function TrunkEdge({
  * to fade on a focus click. Labels return as soon as the view is zoomed in.
  */
 const LABEL_MIN_ZOOM = 0.5;
-const labelsLegible = (state: ReactFlowState) => state.transform[2] >= LABEL_MIN_ZOOM;
+const labelsLegible = (state: ViewportStore) => state.transform[2] >= LABEL_MIN_ZOOM;
 
 const labelBoxStyle =
   'topology-edge-label absolute pointer-events-none px-1.5 py-0.5 rounded text-[10px] font-medium ' +
