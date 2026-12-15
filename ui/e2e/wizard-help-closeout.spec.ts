@@ -1,7 +1,14 @@
 import { expect, test } from '@playwright/test';
-import type { LibraryNetwork } from '../src/api/library-network-types';
 import type { ScenarioDraft, ScenarioPack } from '../src/api/scenario-client';
 import { parseNetworkModel } from '../src/components/wizard/network-addressing';
+
+/**
+ * Wizard and Help closeout. The Hospital journey drives the real daemon end to end
+ * and stays whole. The Help drawer's keyboard flow and Spanish copy, and the
+ * library tabs, moved to Vitest (App.drawers.test.tsx,
+ * components/wizard/StartingPointStep.library.test.tsx); what remains of them needs
+ * computed styles or a layout engine.
+ */
 
 test('Hospital pack preserves its AP uplinks through Networks and Review', async ({ page }) => {
   // The pack builds and addresses 253 devices before Review, and rendering that
@@ -70,26 +77,17 @@ test('Hospital pack preserves its AP uplinks through Networks and Review', async
   expect(reviewed.content).toBe(draft.content);
 });
 
+// The drawer's keyboard flow (focus in, one close stop, focus back to the
+// trigger) and its Spanish page help and glossary are Vitest (App.drawers.test.tsx).
+// A visible focus ring is a computed style, so it stays here.
 for (const theme of ['light', 'dark']) {
-  test(`Help search has visible keyboard focus and a single close stop in ${theme}`, async ({
-    page,
-  }) => {
+  test(`Help search shows a visible keyboard focus ring in ${theme}`, async ({ page }) => {
     await page.addInitScript((value) => localStorage.setItem('niac-theme', value), theme);
     await page.goto('/');
-    // Open it the way a keyboard user does. The close assertion at the end of
-    // this test is that focus returns to the trigger, and the focus trap
-    // restores whatever held focus when it armed — so the trigger has to hold
-    // focus for that to mean anything. WebKit on macOS does not focus a
-    // <button> on click (platform convention), which leaves the trap
-    // restoring to <body> and says nothing about the drawer.
-    const helpButton = page.getByTestId('sidebar-desktop').getByTestId('rail-help');
-    await helpButton.focus();
-    await page.keyboard.press('Enter');
     const drawer = page.getByTestId('help-drawer');
-    const close = page.getByTestId('help-drawer-close');
+    await page.getByTestId('sidebar-desktop').getByTestId('rail-help').click();
     await expect(drawer).toBeVisible();
-    await expect(drawer.getByRole('button').first()).toBeFocused();
-    await close.focus();
+    await page.getByTestId('help-drawer-close').focus();
     await page.keyboard.press('Tab');
     const search = drawer.getByRole('searchbox');
     await expect(search).toBeFocused();
@@ -117,111 +115,25 @@ for (const theme of ['light', 'dark']) {
       return { visible: outline || shadow, outline: style.outline, shadow: style.boxShadow };
     });
     expect(visibleFocus.visible, JSON.stringify(visibleFocus)).toBe(true);
-    let closeStops = 0;
-    let completedCycle = false;
-    for (let index = 0; index < 70; index++) {
-      await page.keyboard.press('Tab');
-      expect(await drawer.evaluate((element) => element.contains(document.activeElement))).toBe(
-        true,
-      );
-      if (await close.evaluate((element) => element === document.activeElement)) closeStops++;
-      if (await search.evaluate((element) => element === document.activeElement)) {
-        completedCycle = true;
-        break;
-      }
-    }
-    expect(completedCycle).toBe(true);
-    expect(closeStops).toBe(1);
-    await expect(drawer.getByRole('button', { name: 'Close help', exact: true })).toHaveCount(1);
-    await close.focus();
-    await page.keyboard.press('Enter');
-    await expect(drawer).toBeHidden();
-    await expect(page.getByTestId('sidebar-desktop').getByTestId('rail-help')).toBeFocused();
   });
 }
 
-test('Spanish page help and shared glossary render from the active locale', async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem('niac-language', 'es'));
-  for (const [route, text] of [
-    ['/new-simulation', 'Revisar antes de iniciar'],
-    ['/runtime', 'Inicie, detenga e inspeccione la simulación.'],
-    ['/packets', 'Captura en vivo'],
-  ]) {
-    await page.goto(route);
-    await page.getByRole('button', { name: /^Abrir la ayuda de / }).click();
-    const drawer = page.getByTestId('help-drawer');
-    await expect(drawer.getByText(text, { exact: false }).last()).toBeVisible();
-    await page.getByTestId('help-drawer-close').click();
-  }
-  await page.getByTestId('sidebar-desktop').getByTestId('rail-help').click();
-  const drawer = page.getByTestId('help-drawer');
-  await drawer.getByRole('tab', { name: 'Glosario', exact: true }).click();
-  await drawer.getByRole('searchbox').fill('Borrador');
-  await expect(drawer.getByText('Borrador', { exact: true })).toBeVisible();
-  await expect(
-    drawer.getByText('Configuración de simulación guardada y editable.', { exact: false }),
-  ).toBeVisible();
-  await expect(drawer.getByText('Draft', { exact: true })).toHaveCount(0);
-});
-
-test('the starting point stays compact and the library supports keyboard and search', async ({
-  page,
-}) => {
+// The tab keys and the library list are Vitest
+// (components/wizard/StartingPointStep.library.test.tsx); the page height needs a layout engine.
+test('the starting point stays compact', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/new-simulation');
-  const start = page.getByTestId('wizard-source-tab-start');
-  const library = page.getByTestId('wizard-source-tab-library');
-  const panel = page.getByTestId('wizard-source-panel');
-  await expect(start).toHaveAttribute('aria-selected', 'true');
-  await expect(page.getByTestId('scenario-pack-hospital')).toBeVisible();
-  await expect(page.getByTestId('config-picker-search')).toHaveCount(0);
-  await expect(page.getByTestId('fleet-domain')).toBeHidden();
-  const next = page.getByTestId('wizard-next-button');
-  const height = await next.evaluate(
-    (element) => element.getBoundingClientRect().bottom + window.scrollY,
+  await expect(page.getByTestId('wizard-source-tab-start')).toHaveAttribute(
+    'aria-selected',
+    'true',
   );
+  await expect(page.getByTestId('scenario-pack-hospital')).toBeVisible();
+  await expect(page.getByTestId('fleet-domain')).toBeHidden();
+  const height = await page
+    .getByTestId('wizard-next-button')
+    .evaluate((element) => element.getBoundingClientRect().bottom + window.scrollY);
   expect(height).toBeLessThanOrEqual(1800);
   await page.screenshot({ path: test.info().outputPath('wizard-start-1440.png'), fullPage: true });
-
-  await start.focus();
-  await page.keyboard.press('ArrowRight');
-  await expect(library).toBeFocused();
-  await expect(library).toHaveAttribute('aria-selected', 'true');
-  const networksResponse = await page.request.get('/api/v1/library/networks');
-  expect(networksResponse.ok()).toBe(true);
-  const networks: LibraryNetwork[] = await networksResponse.json();
-  // Derived, not pinned: the picker renders every library network the API
-  // returns (the shipped examples plus any saved network), which the testid
-  // comparison below states exactly. The lower bound keeps an empty library
-  // from making it vacuous. There is no second, built-in listing (#2131).
-  expect(networks.length).toBeGreaterThan(1);
-  const cards = page.getByTestId(/^config-item-/);
-  await expect(cards).toHaveCount(networks.length);
-  expect(
-    (
-      await cards.evaluateAll((elements) =>
-        elements.map((element) => element.getAttribute('data-testid') ?? ''),
-      )
-    ).sort((a, b) => a.localeCompare(b)),
-  ).toEqual(
-    networks
-      .map((network) => `config-item-saved:${network.name}`)
-      .sort((a, b) => a.localeCompare(b)),
-  );
-  await page.keyboard.press('Tab');
-  await expect(page.getByTestId('config-upload')).toBeFocused();
-  // A short library is plain cards: no search box between the upload and them.
-  await expect(page.getByTestId('config-picker-search')).toHaveCount(0);
-
-  const selected = networks.find((network) => network.name === 'basic-network') ?? networks[0];
-  if (!selected) throw new Error('The library has no networks');
-  await page.getByTestId(`config-select-saved:${selected.name}`).click();
-  await expect(start).toHaveAttribute('aria-selected', 'true');
-  await expect(start).toBeFocused();
-  await expect(page.getByTestId('wizard-selected-library')).toBeVisible();
-  await expect(page.getByTestId('wizard-selected-library')).toContainText(selected.name);
-  await expect(panel.getByTestId('config-picker-search')).toHaveCount(0);
-  await expect(page.locator('[data-wizard-source][aria-pressed="true"]')).toHaveCount(1);
 });
 
 test('wizard starting points and library fit a 390px viewport', async ({ page }) => {

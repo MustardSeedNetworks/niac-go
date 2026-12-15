@@ -59,6 +59,41 @@ describe('restartNiac', () => {
     expect(restartingSince).toEqual([RUNNING_SINCE]);
   });
 
+  it('waits for the restart when the restarted daemon answers the request', async () => {
+    const versions = [RUNNING_SINCE, '2026-12-10T02:33:41Z'];
+    route({
+      '/__version': () => Promise.resolve(json(200, { startedAt: versions.shift() })),
+      '/api/v1/csrf-token': () => Promise.resolve(json(200, { token: 'csrf' })),
+      '/api/v1/auth/step-up': () =>
+        Promise.resolve(json(200, { token: 'step-up', expiresAt: '2026-12-10T02:38:20Z' })),
+      // Resent after the connection closed, the request reaches the new
+      // process, which no longer knows the session.
+      '/api/v1/service/restart': () =>
+        Promise.resolve(json(401, { error: 'authentication required' })),
+      '/api/v1/auth/refresh': () =>
+        Promise.resolve(json(401, { error: 'authentication required' })),
+    });
+
+    await restartNiac('correct horse battery staple 42');
+
+    expect(events).toEqual([RESTARTING_EVENT]);
+    expect(restartingSince).toEqual([RUNNING_SINCE]);
+  });
+
+  it('reports a restart the running daemon refused as a failure', async () => {
+    route({
+      '/__version': () => Promise.resolve(json(200, { startedAt: RUNNING_SINCE })),
+      '/api/v1/csrf-token': () => Promise.resolve(json(200, { token: 'csrf' })),
+      '/api/v1/auth/step-up': () =>
+        Promise.resolve(json(200, { token: 'step-up', expiresAt: '2026-12-10T02:38:20Z' })),
+      '/api/v1/service/restart': () => Promise.resolve(json(403, { error: 'admin only' })),
+    });
+
+    await expect(restartNiac('correct horse battery staple 42')).rejects.toThrow();
+
+    expect(events).toEqual([RESTART_ABANDONED_EVENT]);
+  });
+
   it('reports a step-up that never reached NIAC as a failure, not a restart', async () => {
     route({
       '/__version': () => Promise.resolve(json(200, { startedAt: RUNNING_SINCE })),

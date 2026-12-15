@@ -1,6 +1,11 @@
 import { expect, test } from '@playwright/test';
-import { AUTH_STORAGE_STATE } from './helpers/auth';
-import { sidebar } from './support/sidebar';
+
+/**
+ * Smoke: the one check that needs the real daemon. The shell, the Help and
+ * Settings drawers and the version badge render in Vitest (App.shell.test.tsx,
+ * App.drawers.test.tsx, HelpDrawer.about.test.tsx); that every route's header
+ * renders is App.primaryAction.test.tsx.
+ */
 
 const VERSION_KEYS = ['version', 'commit', 'buildTime', 'uiBuildHash'] as const;
 
@@ -15,33 +20,5 @@ test.describe('smoke @ unauthenticated', { tag: '@smoke' }, () => {
       expect(body[k], `missing ${k} in /__version`).toBeTruthy();
       expect(typeof body[k]).toBe('string');
     }
-  });
-});
-
-test.describe('smoke @ authenticated', { tag: '@smoke' }, () => {
-  test.use({ storageState: AUTH_STORAGE_STATE });
-
-  test('NIAC shell renders with page-header-title', async ({ page }) => {
-    await page.goto('/');
-    await expect(page.getByTestId('page-header-title')).toBeVisible({ timeout: 10000 });
-  });
-
-  test('settings drawer opens and closes', async ({ page }) => {
-    await page.goto('/');
-    await expect(page.getByTestId('page-header-title')).toBeVisible({ timeout: 10000 });
-    await sidebar(page).getByTestId('rail-settings').click();
-    await expect(page.getByTestId('settings-drawer')).toBeVisible();
-    await page.getByTestId('settings-drawer-close').click();
-    await expect(page.getByTestId('settings-drawer')).toBeHidden();
-  });
-
-  test('help drawer opens with NIAC version badge', async ({ page }) => {
-    await page.goto('/');
-    await expect(page.getByTestId('page-header-title')).toBeVisible({ timeout: 10000 });
-    await sidebar(page).getByTestId('rail-help').click();
-    await expect(page.getByTestId('help-drawer')).toBeVisible();
-    await expect(page.getByTestId('help-drawer-version')).toContainText(/NIAC v.+/);
-    await page.getByTestId('help-drawer-close').click();
-    await expect(page.getByTestId('help-drawer')).toBeHidden();
   });
 });

@@ -1,4 +1,4 @@
-import { expect, type Page, test } from '@playwright/test';
+import { type APIRequestContext, expect, type Page, test } from '@playwright/test';
 import { parse } from 'yaml';
 import type { ScenarioDraft } from '../src/api/library-client';
 import { withIsolatedDaemon } from './isolated-daemon';
@@ -61,6 +61,18 @@ async function openDraft(page: Page, content: string): Promise<ScenarioDraft> {
   const draft: ScenarioDraft = await response.json();
   await page.getByTestId('wizard-view-behaviors').click();
   return draft;
+}
+
+/** Starts `configData` on an isolated daemon's dry-run interface. */
+async function startOnDaemon(request: APIRequestContext, baseURL: string, configData: string) {
+  const csrf = await request.get(`${baseURL}/api/v1/csrf-token`);
+  expect(csrf.ok()).toBe(true);
+  const { token } = (await csrf.json()) as { token: string };
+  const start = await request.post(`${baseURL}/api/v1/simulation`, {
+    headers: { 'X-Csrf-Token': token },
+    data: { interface: 'e2e-dry-run0', configData },
+  });
+  expect(start.ok(), await start.text()).toBe(true);
 }
 
 test('saves an imported interface conflict without changing its address or ownership', async ({
@@ -184,14 +196,7 @@ test('applies an address fault and clears only that fault through the real daemo
   request,
 }) => {
   await withIsolatedDaemon(request, async (baseURL) => {
-    const csrf = await request.get(`${baseURL}/api/v1/csrf-token`);
-    expect(csrf.ok()).toBe(true);
-    const { token } = (await csrf.json()) as { token: string };
-    const start = await request.post(`${baseURL}/api/v1/simulation`, {
-      headers: { 'X-Csrf-Token': token },
-      data: { interface: 'e2e-dry-run0', configData: config },
-    });
-    expect(start.ok(), await start.text()).toBe(true);
+    await startOnDaemon(request, baseURL, config);
     await page.goto(`${baseURL}/traffic`);
     const panel = page.getByTestId('device-fault-panel');
     await panel.getByLabel('Device fault target').selectOption('dhcp-server');
@@ -217,5 +222,138 @@ test('applies an address fault and clears only that fault through the real daemo
     expect((await cleared.json()).active_device_errors).toEqual({
       'dhcp-server': { Latency: { value: 50 } },
     });
+  });
+});
+
+test('applies and independently clears an interface IPv4 conflict', async ({ page, request }) => {
+  await withIsolatedDaemon(request, async (baseURL) => {
+    await startOnDaemon(
+      request,
+      baseURL,
+      `devices:
+  - name: conflict-host
+    mac: "02:00:00:00:ed:01"
+    ips: [192.0.2.1]
+    interfaces: [{name: Management}]
+    snmp_agent: {community: public}
+  - name: peer
+    mac: "02:00:00:00:ed:02"
+    ips: [192.0.2.20]
+`,
+    );
+    await page.goto(`${baseURL}/traffic`);
+    const panel = page.getByTestId('interface-fault-panel');
+    await panel.getByLabel('Device', { exact: true }).selectOption('conflict-host');
+    await panel.getByLabel('Interface', { exact: true }).selectOption('Management');
+    await panel.getByLabel('Error Type').selectOption('High Utilization');
+    await panel.getByTestId('apply-interface-fault').click();
+    await expect(panel.getByText('50%', { exact: true })).toBeVisible();
+    await panel.getByLabel('Error Type').selectOption('Duplicate IP');
+    await expect(panel.getByTestId('apply-interface-fault')).toBeDisabled();
+    await panel.getByLabel('Conflict IPv4 address').fill('192.0.2.20');
+    await panel.getByTestId('apply-interface-fault').click();
+    const conflictRow = panel.getByRole('row').filter({ hasText: 'Duplicate IP' });
+    await expect(conflictRow.getByText('192.0.2.20', { exact: true })).toBeVisible();
+    const active = await request.get(`${baseURL}/api/v1/errors`);
+    expect(active.ok()).toBe(true);
+    expect((await active.json()).active_errors).toEqual({
+      'conflict-host': {
+        Management: {
+          'High Utilization': { value: 50 },
+          'Duplicate IP': { address: '192.0.2.20' },
+        },
+      },
+    });
+    await conflictRow
+      .getByRole('button', { name: 'Clear error on conflict-host Management' })
+      .click();
+    await expect(conflictRow).toHaveCount(0);
+    await expect(panel.getByText('50%', { exact: true })).toBeVisible();
+    const cleared = await request.get(`${baseURL}/api/v1/errors`);
+    expect((await cleared.json()).active_errors).toEqual({
+      'conflict-host': { Management: { 'High Utilization': { value: 50 } } },
+    });
+  });
+});
+
+test('applies /0 and /32 masks and clears them independently', async ({
+  page,
+  request,
+}, testInfo) => {
+  await withIsolatedDaemon(request, async (baseURL) => {
+    await startOnDaemon(
+      request,
+      baseURL,
+      `devices:
+  - name: mask-host
+    type: server
+    mac: "02:00:00:00:ed:01"
+    ips: [192.0.2.1]
+    interfaces: [{name: Management, address: 192.0.2.1/24}]
+    snmp_agent: {community: public}
+`,
+    );
+    await page.goto(`${baseURL}/traffic`);
+    const panel = page.getByTestId('interface-fault-panel');
+    await panel.getByLabel('Device', { exact: true }).selectOption('mask-host');
+    await panel.getByLabel('Interface', { exact: true }).selectOption('Management');
+    await panel.getByLabel('Error Type').selectOption('High Utilization');
+    await panel.getByTestId('apply-interface-fault').click();
+    await expect(panel.getByText('50%', { exact: true })).toBeVisible();
+    await panel.getByLabel('Error Type').selectOption('Bad Subnet Mask');
+    const prefix = panel.getByTestId('interface-fault-prefix');
+    const apply = panel.getByTestId('apply-interface-fault');
+    await expect(apply).toBeDisabled();
+    await expect(prefix).toHaveAccessibleName('Subnet mask length');
+    for (const invalid of ['-1', '33', '1.5', '']) {
+      await prefix.fill(invalid);
+      await expect(apply).toBeDisabled();
+    }
+    for (const prefixBits of [0, 32]) {
+      await prefix.fill(String(prefixBits));
+      await apply.click();
+      const row = panel.getByRole('row').filter({ hasText: 'Bad Subnet Mask' });
+      await expect(row.getByText(`/${prefixBits}`, { exact: true })).toBeVisible();
+      const active = await request.get(`${baseURL}/api/v1/errors`);
+      expect(active.ok()).toBe(true);
+      expect((await active.json()).active_errors).toEqual({
+        'mask-host': {
+          Management: { 'High Utilization': { value: 50 }, 'Bad Subnet Mask': { prefixBits } },
+        },
+      });
+      if (prefixBits === 0) {
+        await page.screenshot({
+          path: testInfo.outputPath('interface-mask-active.png'),
+          fullPage: true,
+        });
+        const viewport = page.viewportSize();
+        await page.setViewportSize({ width: 320, height: 800 });
+        for (const theme of ['light', 'dark']) {
+          await page.evaluate(
+            (dark) => document.documentElement.classList.toggle('dark', dark),
+            theme === 'dark',
+          );
+          await expect(prefix).toBeVisible();
+          const dimensions = await page.evaluate(() => ({
+            width: document.documentElement.clientWidth,
+            content: document.documentElement.scrollWidth,
+          }));
+          expect(dimensions.content).toBeLessThanOrEqual(dimensions.width + 1);
+          await page.screenshot({
+            path: testInfo.outputPath(`interface-mask-mobile-${theme}.png`),
+            fullPage: true,
+          });
+        }
+        if (viewport) await page.setViewportSize(viewport);
+      }
+      await row.getByRole('button', { name: 'Clear error on mask-host Management' }).click();
+      await expect(row).toHaveCount(0);
+      await expect(panel.getByText('50%', { exact: true })).toBeVisible();
+      const cleared = await request.get(`${baseURL}/api/v1/errors`);
+      expect(cleared.ok()).toBe(true);
+      expect((await cleared.json()).active_errors).toEqual({
+        'mask-host': { Management: { 'High Utilization': { value: 50 } } },
+      });
+    }
   });
 });

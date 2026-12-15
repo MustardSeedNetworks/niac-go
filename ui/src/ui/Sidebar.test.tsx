@@ -35,17 +35,22 @@ describe('SidebarLayout phone drawer', () => {
     expect(within(drawer).queryByTestId('product-mark')).toBeNull();
   });
 
-  it('mounts the rail on open and drops it again on close', () => {
+  it('mounts the rail on open, drops it again on close, and says which on the toggle', () => {
     renderLayout();
     const drawer = screen.getByTestId('sidebar-mobile');
     const toggle = screen.getByTestId('mobile-menu-toggle');
 
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(toggle).toHaveAttribute('aria-controls', drawer.id);
+
     fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
     expect(within(drawer).getByTestId('nav-item-devices')).toBeInTheDocument();
     expect(within(drawer).getByTestId('rail-help')).toBeInTheDocument();
     expect(within(drawer).getByTestId('product-mark')).toBeInTheDocument();
 
     fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
     expect(within(drawer).queryAllByRole('button')).toHaveLength(0);
   });
 

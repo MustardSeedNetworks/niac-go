@@ -19,85 +19,43 @@ export function sidebar(page: Page, surface: SidebarSurface = 'desktop'): Locato
   return page.getByTestId(`sidebar-${surface}`);
 }
 
-/**
- * Long enough for the 300ms slide to move the edge between samples, short
- * enough that a parked drawer is confirmed immediately.
- */
-const settleSampleMs = 120;
-
-/** The drawer's left edge; negative while it is parked off-screen. */
-async function drawerEdge(drawer: Locator): Promise<number> {
-  return (await drawer.boundingBox())?.x ?? Number.NEGATIVE_INFINITY;
+/** Resolves once the drawer's slide transition, if one is running, has finished. */
+async function drawerSettled(drawer: Locator): Promise<void> {
+  await drawer.evaluate((el) =>
+    Promise.all(el.getAnimations().map((animation) => animation.finished.catch(() => undefined))),
+  );
 }
 
 /**
  * Opens the mobile drawer via the top bar's toggle, and does not return until
  * it has finished sliding in.
  *
- * Both waits here are load-bearing, and each replaced something that looked
- * equivalent and was not:
- *
- * 1. `waitFor({ state: 'visible' })` is true from the first frame. The drawer is
- *    translated off-screen, not unmounted, so Playwright calls it visible while
- *    it sits at -translate-x-full for the 300ms the transition runs. Clicking a
- *    control inside it then fails with "element is outside of the viewport".
- *
- * 2. Clicking the toggle unconditionally races the route-change close. The
- *    toggle FLIPS state, and navigating closes the drawer via an effect on
- *    location.pathname — so a click that lands before React has processed that
- *    close flips open -> closed, the effect then keeps it closed, and the
- *    drawer never appears. That is a 2-7% failure under parallel load, which on
- *    a flake budget of 0 is a red job.
- *
- * So: wait until the drawer has stopped moving, toggle it only if it is
- * actually closed, then wait until it has arrived. Waiting on the real state
- * at each step rather than on a proxy that is true too early.
- *
- * 3. Requiring it to *start* closed was itself a flake. The second call in a
- *    journey follows a navigation, and the close runs from an effect on
- *    location.pathname — so on a loaded webkit the drawer can still be at
- *    edge 0 when the poll starts, and a poll for "definitively closed" then
- *    cannot succeed however long it waits. That is
- *    app-shell.mobile.spec.ts:62 failing with `Expected: < 0, Received: 0`
- *    after ten seconds. What this helper owes its caller is an open drawer,
- *    not a particular history, so an already-open one is returned as is.
+ * The drawer is translated off-screen, not unmounted, so `toBeVisible` is true
+ * from the first frame of its 300ms slide and a click inside it then fails
+ * with "element is outside of the viewport". The toggle also FLIPS state, so
+ * pressing it on a drawer that is already open (or still closing after a
+ * navigation) closes it. Both are answered from the real state rather than by
+ * sampling the drawer's position over time: the toggle's aria-expanded says
+ * whether React holds the drawer open, and the transition's own `finished`
+ * promise says when it has stopped moving.
  */
 export async function openMobileSidebar(page: Page): Promise<Locator> {
   const drawer = sidebar(page, 'mobile');
+  const toggle = page.getByTestId('mobile-menu-toggle');
 
-  await expect
-    .poll(() => settledDrawerEdge(drawer), {
-      message: 'mobile drawer never stopped moving, so a toggle would race it',
-    })
-    .not.toBeNull();
-
-  // Only toggle a drawer that is parked off-screen. Clicking an open one
-  // closes it, which is the failure this replaced.
-  if ((await drawerEdge(drawer)) < 0) {
-    await page.getByTestId('mobile-menu-toggle').click();
+  await drawerSettled(drawer);
+  if ((await toggle.getAttribute('aria-expanded')) !== 'true') {
+    await toggle.click();
   }
-
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  await drawerSettled(drawer);
   await expect
-    .poll(() => drawerEdge(drawer), {
+    .poll(async () => (await drawer.boundingBox())?.x ?? Number.NEGATIVE_INFINITY, {
       message: 'mobile drawer never finished sliding into view',
     })
     .toBeGreaterThanOrEqual(0);
 
   return drawer;
-}
-
-/**
- * The drawer's edge once two consecutive samples agree, or null while it is
- * still in flight. The transition runs 300ms, so two samples a frame apart
- * distinguish "parked" from "sliding" without asserting a direction — which is
- * what lets the caller accept a drawer that is already open.
- */
-async function settledDrawerEdge(drawer: Locator): Promise<number | null> {
-  const first = await drawerEdge(drawer);
-  await drawer.page().waitForTimeout(settleSampleMs);
-  const second = await drawerEdge(drawer);
-
-  return first === second ? second : null;
 }
 
 /** Choose a scenario in the rail footer's product control, which is a menu of radio items. */

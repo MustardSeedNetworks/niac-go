@@ -1,78 +1,9 @@
 import { expect, test } from '@playwright/test';
 
 /**
- * Device Editor Page Tests
+ * Device editor wiring. The page render lives in
+ * src/pages/DeviceCrud.test.tsx.
  *
- * Cleanup PR-NAC5 pared this file from 8 tests down to 1. The
- * dropped tests were:
- *
- *  - "should display editor form" (asserted only that <main> was
- *    visible — true on every routed page)
- *  - "should have device name field" / "should have device type
- *    selector" / "should have IP address field" / "should have
- *    save and cancel buttons" — each obtained a count() and
- *    discarded it; NO assertion (same shape as the deleted
- *    config-workflow stubs).
- *  - "should have protocol configuration sections" — wrapped each
- *    iteration in `if (visible) { assert visible }` (tautological).
- *  - "should validate required fields" — `if submitButton visible,
- *    expect disabled` — gated the only assertion behind a
- *    visibility check, so the test passed silently whenever the
- *    regex selector `getByRole({name: /save|submit|create/i})`
- *    missed (a strict-mode-and-i18n-fragile pattern).
- *
- * The surviving test asserts the route registration: visiting
- * /device-config/new keeps us on /device-config (no silent redirect
- * to /devices or /).
- *
- * Real form-render coverage already lives in device-crud.spec.ts
- * post-PR-NAC2 ("/device-config/new renders text inputs"). Real
- * validation coverage needs a deterministic backend.
- */
-
-test.describe('Device Editor', () => {
-  test.beforeEach(async ({ page }) => {
-    await page.route('**/api/v1/**', async (route) => {
-      const url = new URL(route.request().url());
-
-      if (url.pathname === '/api/v1/auth/scope') {
-        await route.fulfill({
-          status: 200,
-          contentType: 'application/json',
-          body: JSON.stringify({ scope: 'admin' }),
-        });
-        return;
-      }
-
-      if (url.pathname.startsWith('/api/v1/device-schemas/')) {
-        await route.fulfill({
-          status: 200,
-          contentType: 'application/json',
-          body: JSON.stringify({
-            type: 'switch',
-            label: 'Switch',
-            visible_sections: ['basic', 'interfaces'],
-          }),
-        });
-        return;
-      }
-
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({}),
-      });
-    });
-    await page.goto('/device-config/new');
-    await page.waitForLoadState('domcontentloaded');
-  });
-
-  test('/device-config/new stays on /device-config (no silent redirect)', async ({ page }) => {
-    await expect(page).toHaveURL(/device-config/);
-  });
-});
-
-/**
  * NOTE: this describe block stubs `**\/api/v1/**` with page.route() and fulfills
  * 201 unconditionally, so it asserts the shape the client *sends* and never
  * exercises the server that would reject it. That is exactly how D11 shipped:
@@ -182,7 +113,7 @@ test.describe('Device Editor API wiring', () => {
 
     await expect(page).toHaveURL(/\/device-config\/edge-switch-01$/);
     await expect(page.getByRole('textbox', { name: 'Hostname' })).toHaveValue('edge-switch-01');
-    expect(Object.keys(createPayload ?? {}).sort()).toEqual(['hostname', 'rawYaml']);
+    expect(Object.keys(createPayload ?? {}).sort((a, b) => a.localeCompare(b))).toEqual(['hostname', 'rawYaml']);
     expect(createPayload?.hostname).toBe('edge-switch-01');
     // The document is the daemon's own YAML — snake_case keys, and only the
     // fields the author actually set.

@@ -43,15 +43,18 @@ const JUMP_FRACTIONS = [1, 0, 0.5, 0, 1, 0.5];
 declare global {
   interface Window {
     __maxBlockMs: number;
-    /** Delivers long tasks the observer has buffered but not yet reported. */
-    __flushBlocks: () => void;
+    /**
+     * Resolves once every block that has already happened is in
+     * `__maxBlockMs`: the observer's buffered long tasks are taken, or the
+     * heartbeat has fired once more and so measured the gap before it.
+     */
+    __settleBlocks: () => Promise<void>;
   }
 }
 
 async function installBlockMeter(page: Page) {
   await page.addInitScript((interval) => {
     window.__maxBlockMs = 0;
-    window.__flushBlocks = () => {};
     if (PerformanceObserver.supportedEntryTypes.includes('longtask')) {
       const record = (entries: PerformanceEntryList) => {
         for (const entry of entries) {
@@ -60,25 +63,35 @@ async function installBlockMeter(page: Page) {
       };
       const observer = new PerformanceObserver((list) => record(list.getEntries()));
       observer.observe({ type: 'longtask', buffered: true });
-      window.__flushBlocks = () => record(observer.takeRecords());
+      window.__settleBlocks = async () => record(observer.takeRecords());
       return;
     }
     let last = performance.now();
+    let beats: (() => void)[] = [];
     setInterval(() => {
       const now = performance.now();
       window.__maxBlockMs = Math.max(window.__maxBlockMs, now - last - interval);
       last = now;
+      const waiting = beats;
+      beats = [];
+      for (const resolve of waiting) resolve();
     }, interval);
+    window.__settleBlocks = () =>
+      new Promise<void>((resolve) => {
+        beats.push(resolve);
+      });
   }, HEARTBEAT_MS);
 }
 
+/** Starts a sample. Blocks already over are taken first, so none lands in it late. */
 const resetBlock = (page: Page) =>
-  page.evaluate(() => {
+  page.evaluate(async () => {
+    await window.__settleBlocks();
     window.__maxBlockMs = 0;
   });
 const readBlock = (page: Page) =>
-  page.evaluate(() => {
-    window.__flushBlocks();
+  page.evaluate(async () => {
+    await window.__settleBlocks();
     return Math.round(window.__maxBlockMs);
   });
 
@@ -177,6 +190,23 @@ async function servePack(page: Page) {
   await page.route('**/api/v1/sessions/*/stats', (route) => route.fulfill(json({})));
 }
 
+/**
+ * The canvas has framed the graph and measured every node it mounted: React
+ * Flow keeps a node `visibility: hidden` until it has measured it, and the fit
+ * moves the viewport off its default transform.
+ */
+const canvasSettled = (page: Page) =>
+  page.evaluate(() => {
+    const viewport = document.querySelector<HTMLElement>('.react-flow__viewport');
+    const mounted = [...document.querySelectorAll('.react-flow__node')];
+    return (
+      viewport !== null &&
+      viewport.style.transform !== 'translate(0px, 0px) scale(1)' &&
+      mounted.length > 0 &&
+      mounted.every((node) => getComputedStyle(node).visibility === 'visible')
+    );
+  });
+
 /** Surfaces the measurements in the JSON report; the PR's timings come from it. */
 function report(label: string, metrics: Record<string, number | number[]>) {
   test
@@ -189,7 +219,6 @@ function report(label: string, metrics: Record<string, number | number[]>) {
 test('the block meter reports a deliberate block', async ({ page }) => {
   await installBlockMeter(page);
   await page.goto('/__version');
-  await page.waitForTimeout(200);
   await resetBlock(page);
   // Scheduled from the page's own timer, as app work is: a block inside the
   // test's evaluate call is not a task Chromium reports as a long one.
@@ -205,8 +234,8 @@ test('the block meter reports a deliberate block', async ({ page }) => {
         }, 0);
       }),
   );
-  await page.waitForTimeout(100);
-  expect(await readBlock(page)).toBeGreaterThanOrEqual(250);
+  // Chromium queues a long task's entry after the task, not inside it.
+  await expect.poll(() => readBlock(page)).toBeGreaterThanOrEqual(250);
 });
 
 const VIEWPORTS = [
@@ -314,8 +343,7 @@ for (const viewport of VIEWPORTS) {
         await (load === 0 ? page.goto('/topology') : page.reload());
         await expect(nodes.first()).toBeVisible({ timeout: 30_000 });
         firstNodeMs.push(Date.now() - started);
-        // Let the fit and the measuring of the mounted nodes settle.
-        await page.waitForTimeout(1000);
+        await expect.poll(() => canvasSettled(page)).toBe(true);
         loadBlocks.push(await readBlock(page));
       }
       const mounted = await nodes.count();
@@ -323,20 +351,22 @@ for (const viewport of VIEWPORTS) {
       // Selecting a node fades everything outside its neighbourhood. A script
       // click: at 390 px the legend panel sits over the first node, which is a
       // layout matter this spec does not own.
+      const opacities = () =>
+        page
+          .locator('.react-flow__node')
+          .evaluateAll((all) => all.map((node) => getComputedStyle(node).opacity));
       const focusBlocks: number[] = [];
       for (let click = 0; click < BLOCK_SAMPLES; click++) {
         await resetBlock(page);
         await nodes.first().evaluate((node) => node.click());
-        await page.waitForTimeout(300);
+        // Even clicks focus the node and fade the rest; odd clicks clear it.
+        const focused = click % 2 === 0;
+        await expect.poll(async () => (await opacities()).includes('0.15')).toBe(focused);
         focusBlocks.push(await readBlock(page));
       }
 
       // The focus fades every node outside the clicked node's neighbourhood,
       // and a second click on it brings them all back.
-      const opacities = () =>
-        page
-          .locator('.react-flow__node')
-          .evaluateAll((all) => all.map((node) => getComputedStyle(node).opacity));
       await nodes.first().evaluate((node) => node.click());
       await expect
         .poll(async () => (await opacities()).filter((o) => o === '1').length)
