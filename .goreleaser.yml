@@ -237,6 +237,20 @@ nfpms:
         dst: /usr/lib/systemd/system/niac-attachment-approve@.service
         file_info:
           mode: 0o644
+      # The in-place update (docs/adr/0012-in-place-update.md): the daily
+      # timer, the Install-button trigger and the root oneshot both start.
+      - src: ./deploy/systemd/niac-update.service
+        dst: /usr/lib/systemd/system/niac-update.service
+        file_info:
+          mode: 0o644
+      - src: ./deploy/systemd/niac-update.timer
+        dst: /usr/lib/systemd/system/niac-update.timer
+        file_info:
+          mode: 0o644
+      - src: ./deploy/systemd/niac-update.path
+        dst: /usr/lib/systemd/system/niac-update.path
+        file_info:
+          mode: 0o644
       # root:niac, so the service account reads the attachment policy but
       # cannot replace or remove it; postinstall corrects an older install's
       # niac:niac directory.
@@ -263,6 +277,12 @@ nfpms:
       postinstall: ./deploy/nfpm/postinstall.sh
       preremove: ./deploy/nfpm/preremove.sh
       postremove: ./deploy/nfpm/postremove.sh
+    # The .deb asks once, at install, whether to turn updates on (default
+    # no); rpm scriptlets have no terminal, so the .rpm prints the command.
+    deb:
+      scripts:
+        templates: ./deploy/nfpm/debconf-templates
+        config: ./deploy/nfpm/debconf-config.sh
     # Default install location for the binary (overrides nfpm default of
     # /usr/local/bin). Matches existing .deb/.rpm contract.
     bindir: /usr/bin

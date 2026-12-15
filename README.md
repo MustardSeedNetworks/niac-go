@@ -96,6 +96,7 @@ sudo -H ./niac daemon
 | `niac status` | Query the status of a running NIAC simulation |
 | `niac support-bundle <bundle.tar.gz>` | Collect redacted diagnostics for support |
 | `niac topology` | Network topology management commands |
+| `niac update` | Install the newest NIAC release in place, or set the update opt-ins |
 | `niac validate <config-file>` | Validate a NIAC configuration file |
 | `niac version` | Print the version, commit and build metadata |
 
@@ -198,8 +199,9 @@ SLSA provenance to the GitHub release.
 
 ## Limits
 
-NIAC ships as one unrestricted binary — no runtime tier, no activation, no
-phone-home. How many devices it simulates is sized to the memory NIAC may use
+NIAC ships as one unrestricted binary — no runtime tier, no activation, and no
+outbound request unless an operator turns on the update check, which is off by
+default ([Updating](docs/DEPLOYMENT.md#updating)). How many devices it simulates is sized to the memory NIAC may use
 (in a container, the container's limit): about 1,000 devices per GiB after a
 256 MiB reserve, so roughly 1,800 on a 2 GiB host and 16,000 on 16 GiB. Every
 running session shares that budget, and at most 16 sessions run at once. These

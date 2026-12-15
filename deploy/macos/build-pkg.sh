@@ -14,10 +14,12 @@
 #   - Xcode command line tools (pkgbuild, productbuild)
 #   - The NiAC binary built for macOS
 #
-# The package is a product archive with two choices: NiAC itself, and an
+# The package is a product archive with three choices: NiAC itself; an
 # optional, pre-selected "Trust NiAC's certificate" choice (Customize in the
 # installer) that runs `niac install-ca` once the service has generated its
-# self-signed, name-constrained certificate.
+# self-signed, name-constrained certificate; and an "Automatic updates" choice,
+# unselected, that turns update checking and automatic installs on
+# (docs/adr/0012-in-place-update.md).
 #
 
 set -e
@@ -88,6 +90,7 @@ mkdir -p "$BUILD_DIR/payload$INSTALL_LOCATION/data"
 mkdir -p "$BUILD_DIR/payload/Library/LaunchDaemons"
 mkdir -p "$BUILD_DIR/scripts"
 mkdir -p "$BUILD_DIR/trust-scripts"
+mkdir -p "$BUILD_DIR/autoupdate-scripts"
 mkdir -p "$BUILD_DIR/components"
 
 # Copy binary
@@ -113,6 +116,7 @@ fi
 # Copy launchd plist to standard location
 log_step "3/5 Copying launchd configuration..."
 cp "$REPO_ROOT/deploy/launchd/com.niac.plist" "$BUILD_DIR/payload/Library/LaunchDaemons/"
+cp "$REPO_ROOT/deploy/launchd/com.niac.update.plist" "$BUILD_DIR/payload/Library/LaunchDaemons/"
 
 # Create install scripts
 log_step "4/5 Preparing installation scripts..."
@@ -143,6 +147,11 @@ fi
 
 # Load the launchd service
 launchctl load -w /Library/LaunchDaemons/com.niac.plist 2>/dev/null || true
+
+# The update trigger exits before any network call until an operator turns
+# updates on, so it is always loaded. During an update it is the job running
+# this installer: preinstall leaves it alone, and loading it again is a no-op.
+launchctl load -w /Library/LaunchDaemons/com.niac.update.plist 2>/dev/null || true
 
 echo "NiAC installed successfully."
 echo "Web UI: https://localhost:8445"
@@ -183,6 +192,22 @@ exit 0
 SCRIPT
 chmod 755 "$BUILD_DIR/trust-scripts/postinstall"
 
+# The optional "Automatic updates" choice, unselected. A choice already saved
+# from Settings or the CLI wins over it on an upgrade.
+cat > "$BUILD_DIR/autoupdate-scripts/postinstall" << 'SCRIPT'
+#!/bin/bash
+if [ -L /usr/local/niac/.niac ] || [ -e /usr/local/niac/.niac/update.json ] || [ -L /usr/local/niac/.niac/update.json ]; then
+    # A saved choice wins; a link in place of the data directory means hands off.
+    echo "Keeping the update setting already saved."
+elif /usr/local/niac/niac update --check on --automatic on >/dev/null; then
+    echo "Updates are on: NiAC checks every 6 hours and installs new releases daily."
+else
+    echo "Could not turn updates on; run: sudo /usr/local/niac/niac update --check on --automatic on"
+fi
+exit 0
+SCRIPT
+chmod 755 "$BUILD_DIR/autoupdate-scripts/postinstall"
+
 # Build package
 log_step "5/5 Building package..."
 PKG_OUTPUT="$REPO_ROOT/dist/niac-${VERSION}-darwin-${ARCH}.pkg"
@@ -217,15 +242,23 @@ pkgbuild \
     --scripts "$BUILD_DIR/trust-scripts" \
     "$BUILD_DIR/components/niac-trust-cert.pkg"
 
+pkgbuild \
+    --nopayload \
+    --identifier "$PKG_ID.autoupdate" \
+    --version "$VERSION" \
+    --scripts "$BUILD_DIR/autoupdate-scripts" \
+    "$BUILD_DIR/components/niac-autoupdate.pkg"
+
 cat > "$BUILD_DIR/distribution.xml" << XML
 <?xml version="1.0" encoding="utf-8"?>
 <installer-gui-script minSpecVersion="2">
     <title>NiAC</title>
-    <options customize="allow" require-scripts="false" hostArchitectures="$HOST_ARCH"/>
+    <options customize="always" require-scripts="false" hostArchitectures="$HOST_ARCH"/>
     <domains enable_anywhere="false" enable_currentUserHome="false" enable_localSystem="true"/>
     <choices-outline>
         <line choice="niac"/>
         <line choice="trust-cert"/>
+        <line choice="autoupdate"/>
     </choices-outline>
     <choice id="niac" title="NiAC" description="The NiAC service and command line." start_selected="true" start_enabled="false">
         <pkg-ref id="$PKG_ID.pkg"/>
@@ -233,8 +266,12 @@ cat > "$BUILD_DIR/distribution.xml" << XML
     <choice id="trust-cert" title="Trust NiAC's certificate" description="Adds NiAC's self-signed certificate, limited to this host's names, to the System keychain so browsers open https://localhost:8445 without a warning." start_selected="true">
         <pkg-ref id="$PKG_ID.trust-cert"/>
     </choice>
+    <choice id="autoupdate" title="Automatic updates" description="NiAC looks for a newer release every 6 hours and shows it in Settings, and once a day, around 03:00, installs it after verifying its signature and provenance. It never updates while a simulation is running, and a failed update rolls back. Leave this off on a network without internet access; change it later in Settings or with &quot;sudo niac update --check on|off&quot;." start_selected="false">
+        <pkg-ref id="$PKG_ID.autoupdate"/>
+    </choice>
     <pkg-ref id="$PKG_ID.pkg" version="$VERSION">niac.pkg</pkg-ref>
     <pkg-ref id="$PKG_ID.trust-cert" version="$VERSION">niac-trust-cert.pkg</pkg-ref>
+    <pkg-ref id="$PKG_ID.autoupdate" version="$VERSION">niac-autoupdate.pkg</pkg-ref>
 </installer-gui-script>
 XML
 

@@ -15,6 +15,7 @@ import (
 	"github.com/MustardSeedNetworks/foundation/pkg/ifpolicy"
 	frl "github.com/MustardSeedNetworks/foundation/pkg/ratelimit"
 	"github.com/MustardSeedNetworks/foundation/pkg/supervise"
+	"github.com/MustardSeedNetworks/foundation/pkg/update"
 	"github.com/gopacket/gopacket"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/api"
@@ -153,6 +154,10 @@ type Daemon struct {
 	// loop (RequestRestart).
 	restart chan struct{}
 
+	// runLock is held while any simulation runs, so `niac update` waits for
+	// the operator to stop it (ADR 0012). Nil without a data directory.
+	runLock *update.RunGuard
+
 	mu         sync.RWMutex
 	simulation *Simulation
 	sessions   *sessionRegistry
@@ -193,6 +198,8 @@ type Simulation struct {
 	runtimeWriter     *supervise.Group
 	runtimeGeneration string
 	hostAddresses     hostAddressWatch
+	// releaseRun gives back this session's hold on the run lock.
+	releaseRun func()
 }
 
 type simulationResources struct {
@@ -239,6 +246,9 @@ func NewDaemon(cfg Config) (*Daemon, error) {
 		) error {
 			return engine.StartCaptureContext(ctx, handler)
 		},
+	}
+	if cfg.DataDir != "" {
+		daemon.runLock = update.NewRunGuard(cfg.DataDir)
 	}
 
 	// Open storage if enabled
@@ -287,6 +297,7 @@ func (d *Daemon) Start() error {
 		DataDir:             d.cfg.DataDir,
 		InstallPack:         d.InstallPack,
 		RequestRestart:      d.RequestRestart,
+		Updates:             d.updateChecker(),
 		// Stack, Config, etc. will be nil until simulation starts
 	}
 
@@ -540,14 +551,29 @@ func (d *Daemon) startGeneration(req api.SimulationRequest, generation, configNa
 	return d.startGenerationLocked(req, generation, configName, recovering)
 }
 
+// startGenerationLocked holds the update run lock (ADR 0012) for the life of
+// the simulation it starts: the simulation releases it when it stops.
 func (d *Daemon) startGenerationLocked(
 	req api.SimulationRequest, generation, configName string, recovering bool,
+) error {
+	releaseRun, err := d.holdRunLock()
+	if err != nil {
+		return err
+	}
+	err = d.startHeldGenerationLocked(req, generation, configName, recovering, releaseRun)
+	if err != nil {
+		releaseRun()
+	}
+	return err
+}
+
+func (d *Daemon) startHeldGenerationLocked(
+	req api.SimulationRequest, generation, configName string, recovering bool, releaseRun func(),
 ) (err error) {
 	sessionID, binding, err := d.prepareSessionStart(req, recovering)
 	if err != nil {
 		return err
 	}
-
 	dryRun := e2eDryRunSimulation()
 
 	cfg, configPath, err := d.loadAuthorizedSimulationConfig(req)
@@ -601,6 +627,7 @@ func (d *Daemon) startGenerationLocked(
 		d.dropRecoveryFailureLocked(sessionID)
 	}
 
+	simulation.releaseRun = releaseRun
 	d.publishSimulation(simulation)
 	d.startRuntimeStateWriter(simulation)
 
@@ -770,9 +797,17 @@ func (d *Daemon) stopSimulationLocked(clearIntent bool) error {
 		}
 	}
 	d.stopSimulation(sim)
+	if sim.releaseRun != nil {
+		sim.releaseRun()
+	}
 	d.settleRuntimeState(sim, clearIntent)
 	if clearIntent {
 		d.removeInlineConfig(sim.SessionID, sim.runtimeGeneration)
+		// A shutdown keeps its sessions for the next start, so only an
+		// operator's stop of the last one lets a waiting update go ahead.
+		if d.sessions.len() == 0 {
+			d.reraiseUpdateRequest()
+		}
 	}
 
 	logging.Infof("Simulation stopped")

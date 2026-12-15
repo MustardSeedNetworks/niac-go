@@ -17,6 +17,7 @@ people and the diffs. Format matches the sibling repos (seed/stem).
 | [0009](0009-routed-fabric-and-physical-attachments.md) | Routed fabric separated from physical attachments | Amended |
 | [0010](0010-password-step-up-for-host-actions.md) | Password step-up for actions that change the host | Accepted |
 | [0011](0011-root-approval-helper.md) | Root helper records interface approvals for the Linux service account | Accepted |
+| [0012](0012-in-place-update.md) | In-place update waits for the simulation to stop | Accepted |
 
 Status values: Proposed · Accepted · Amended · Superseded.
 

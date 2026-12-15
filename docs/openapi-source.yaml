@@ -129,6 +129,43 @@ operations:
       until its `startedAt` differs, then signs in again. Logged as
       event=service.restart_requested.
     tags: [Authentication]
+  GET /api/v1/update:
+    summary: Read the update opt-ins, any newer release, and the last attempt
+    description: >
+      Any authenticated caller (ADR 0012). Returns `{settings: {check,
+      automatic, source}, availability, lastAttempt, requestPending,
+      runActive}`. `availability` (`{checkedAt, running, latest, available,
+      notesUrl, error}`) is null while checking is off or before the first
+      check; `lastAttempt` (`{at, outcome, from, to, error}`) is null until
+      `niac update` has run. `runActive` is a running simulation, which an
+      update waits for rather than stopping.
+    tags: [Updates]
+  PUT /api/v1/update/settings:
+    summary: Turn update checking and automatic installs on or off
+    description: >
+      Admin scope and a CSRF token. Body `{check, automatic}`, both required;
+      `automatic: true` with `check: false` is 400. The source is kept: it is
+      set only on the host with `niac update --source`. Answers the state as
+      GET does. Logged as event=update.settings_changed.
+    tags: [Updates]
+  POST /api/v1/update/check:
+    summary: Look for a newer release now
+    description: >
+      Admin scope and a CSRF token; 409 while checking is off, in which case
+      no request is made. A source that cannot be reached is not an error
+      here: the state answers 200 with `availability.error` set.
+    tags: [Updates]
+  POST /api/v1/update/install:
+    summary: Ask the host to install the newest release
+    description: >
+      Admin scope, a CSRF token and, from a browser session, a step-up token
+      in `X-Niac-Step-Up` (ADR 0010); an API token is refused. 409 unless
+      checking is on and the last check found a newer release. Writes
+      `update-request.json` for the root-owned trigger, which verifies and
+      installs the newest release; a running simulation holds it until the
+      last one stops. Answers 202 with the state. Logged as
+      event=update.requested.
+    tags: [Updates]
   POST /api/v1/auth/step-up:
     summary: Re-enter the password to confirm a sensitive action
     description: >

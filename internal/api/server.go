@@ -41,6 +41,7 @@ import (
 	frl "github.com/MustardSeedNetworks/foundation/pkg/ratelimit"
 	"github.com/MustardSeedNetworks/foundation/pkg/securedir"
 	"github.com/MustardSeedNetworks/foundation/pkg/supervise"
+	"github.com/MustardSeedNetworks/foundation/pkg/update"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/api/account"
 	"github.com/MustardSeedNetworks/niac-go/internal/api/ratelimit"
@@ -325,6 +326,9 @@ type ServerConfig struct {
 	// login keeps its credential store, setup code and recovery token in
 	// private directories under it. Start refuses to run without it.
 	DataDir string
+	// Updates looks for a newer release over DataDir while the operator has
+	// turned checking on (ADR 0012). Nil serves no update surface.
+	Updates *update.Checker
 }
 
 // SimulationRequest represents a request to start a simulation.
@@ -530,6 +534,11 @@ type Server struct {
 	// replaces the former package-global cache so the store is owned by the
 	// Server and isolated per instance in tests.
 	pcapCache *capture.Cache
+	// updates looks for a newer release while the operator has turned
+	// checking on (ADR 0012); nil without a data directory. updateMu orders
+	// the settings and install-request writes.
+	updates  *update.Checker
+	updateMu sync.Mutex
 }
 
 // NewServer returns a configured API server.
@@ -571,6 +580,7 @@ func NewServer(cfg ServerConfig) *Server {
 		simulations:   make(map[string]simulationAPIState),
 	}
 	srv.tokens, srv.tokenFileErr = initialTokenStore(cfg)
+	srv.updates = cfg.Updates
 	return srv
 }
 

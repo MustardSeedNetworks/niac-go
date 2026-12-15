@@ -3,6 +3,47 @@ set -e
 
 BINARY=/usr/bin/niac
 
+# dpkg passes "configure" and, on a fresh install, no previous version; rpm
+# passes 1 on a fresh install and 2 or more on an upgrade.
+fresh_install=no
+case "${1:-}" in
+    configure) [ -z "${2:-}" ] && fresh_install=yes ;;
+    1) fresh_install=yes ;;
+esac
+
+# The .deb asks at install whether to turn updates on (debconf-config.sh,
+# docs/adr/0012-in-place-update.md). A choice already saved from Settings or
+# the CLI wins, in either data directory the service may use. Load the
+# confmodule before anything is echoed: until db_stop, stdout is the debconf
+# protocol.
+# The data directories belong to the niac account, so this root script never
+# writes into them itself: `niac update` writes through a root-confined open
+# that follows no link, and a link in place of either directory means hands off.
+updates=off
+for f in /var/lib/niac/update.json /var/lib/niac/.niac/update.json; do
+    if [ -e "$f" ] || [ -L "$f" ]; then
+        updates=saved
+    fi
+done
+if [ -L /var/lib/niac ] || [ -L /var/lib/niac/.niac ]; then
+    updates=saved
+fi
+if [ "${1:-}" = configure ] && [ -e /usr/share/debconf/confmodule ]; then
+    . /usr/share/debconf/confmodule
+    answer=false
+    if db_get niac/automatic-updates; then
+        answer="$RET"
+    fi
+    db_stop
+    if [ "$answer" = true ] && [ "$updates" = off ]; then
+        if "$BINARY" update --check on --automatic on >/dev/null; then
+            updates=on
+        else
+            echo "warning: could not turn updates on; run: sudo niac update --check on --automatic on"
+        fi
+    fi
+fi
+
 if command -v setcap >/dev/null 2>&1; then
     setcap 'cap_net_raw,cap_net_admin=+ep' "$BINARY" || \
         echo "warning: could not set capabilities on $BINARY"
@@ -91,6 +132,10 @@ if command -v systemctl >/dev/null 2>&1; then
     systemctl enable --now niac-attachment-approve.socket >/dev/null 2>&1 ||
         echo "warning: could not start niac-attachment-approve.socket; approve interfaces with sudo niac attachment-policy add"
     systemctl enable niac.service >/dev/null 2>&1 || true
+    # The update triggers exit before any network call until an operator turns
+    # updates on, so they are always enabled: Settings then needs no root.
+    systemctl enable --now niac-update.timer niac-update.path >/dev/null 2>&1 ||
+        echo "warning: could not enable the update triggers; Install in Settings waits for: sudo systemctl enable --now niac-update.path"
     if systemctl is-active --quiet niac.service 2>/dev/null; then
         systemctl restart niac.service || true
     else
@@ -124,6 +169,23 @@ Commands:
   Stop:       sudo systemctl stop niac
 
 EOF
+
+case "$updates" in
+    on)
+        echo "Updates are on: NIAC checks every 6 hours and installs new releases daily."
+        echo "  Turn them off in Settings or with: sudo niac update --check off"
+        echo ""
+        ;;
+    off)
+        if [ "$fresh_install" = yes ]; then
+            echo "Updates are off: NIAC makes no update request. To check for new releases"
+            echo "(and show them in Settings), or also install them automatically:"
+            echo "  sudo niac update --check on"
+            echo "  sudo niac update --check on --automatic on"
+            echo ""
+        fi
+        ;;
+esac
 
 # When we did not open the firewall, tell the operator how (only if one is active).
 case "${NIAC_OPEN_FIREWALL:-0}" in

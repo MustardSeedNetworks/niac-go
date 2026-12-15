@@ -40,6 +40,7 @@ type preflightDaemon struct {
 	flags          []fabric.PhysicalAttachmentPolicy
 	change         AttachmentChange
 	removed        AttachmentPolicy
+	status         SimulationStatus
 }
 
 func (d *preflightDaemon) PreflightSimulation(req SimulationRequest) (fabric.Report, error) {
@@ -179,7 +180,7 @@ func TestHandleSimulationSelectTargetsOneSession(t *testing.T) {
 		t.Fatalf("status = %d, selected = %q", rec.Code, daemon.selected)
 	}
 }
-func (*preflightDaemon) GetStatus() SimulationStatus { return SimulationStatus{} }
+func (d *preflightDaemon) GetStatus() SimulationStatus { return d.status }
 
 func TestHandleSimulationStartReturnsManagedPathValidationError(t *testing.T) {
 	server := &Server{daemon: &preflightDaemon{startErr: config.ErrPathOutsideManagedRoots}}

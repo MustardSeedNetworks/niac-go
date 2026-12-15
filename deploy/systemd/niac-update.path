@@ -1,0 +1,16 @@
+[Unit]
+Description=NIAC - install when an administrator presses Install
+Documentation=https://github.com/MustardSeedNetworks/niac-go/blob/main/docs/DEPLOYMENT.md#updating
+
+# The daemon writes update-request.json in its data directory when an
+# administrator presses Install, and rewrites it when the last simulation
+# stops. The data directory is /var/lib/niac/.niac, or /var/lib/niac once
+# /var/lib/niac/library exists, so both are watched. PathChanged fires once per
+# write; the verb removes the file while it runs, which does not start it again.
+[Path]
+PathChanged=/var/lib/niac/update-request.json
+PathChanged=/var/lib/niac/.niac/update-request.json
+Unit=niac-update.service
+
+[Install]
+WantedBy=paths.target
