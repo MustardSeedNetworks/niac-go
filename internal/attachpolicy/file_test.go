@@ -10,7 +10,10 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
+	"strconv"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/attachpolicy"
@@ -260,6 +263,56 @@ func assertNoTemp(t *testing.T, dir string) {
 		if strings.HasSuffix(entry.Name(), ".tmp") {
 			t.Errorf("temporary file %s left behind", entry.Name())
 		}
+	}
+}
+
+// Writers are separate processes in production; flock locks belong to the open
+// file, so goroutines that each open the lock file contend the same way.
+func TestConcurrentEditsAreAllKept(t *testing.T) {
+	path := filepath.Join(t.TempDir(), attachpolicy.FileName)
+	const writers = 32
+	want := make([]string, writers)
+	var wg sync.WaitGroup
+	for i := range writers {
+		want[i] = "eth" + strconv.Itoa(i) + "=direct"
+		wg.Go(func() {
+			policy, err := attachpolicy.Parse(want[i])
+			if err == nil {
+				_, err = attachpolicy.Add(path, trustSelf(), policy)
+			}
+			if err != nil {
+				t.Error(err)
+			}
+		})
+	}
+	wg.Wait()
+
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := strings.Fields(string(data))
+	slices.Sort(got)
+	slices.Sort(want)
+	if !slices.Equal(got, want) {
+		t.Fatalf("file holds %d of %d approvals: %q", len(got), writers, got)
+	}
+}
+
+func TestEditLockFileIsPrivate(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, attachpolicy.FileName)
+	if err := attachpolicy.Edit(path, trustSelf(), func(lines []string) ([]string, error) {
+		return append(lines, "eth0=direct"), nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	info, err := os.Stat(filepath.Join(dir, "."+attachpolicy.FileName+".lock"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if perm := info.Mode().Perm(); perm != 0o600 {
+		t.Fatalf("lock file mode %04o, want 0600", perm)
 	}
 }
 

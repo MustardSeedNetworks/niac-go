@@ -102,3 +102,18 @@ func createPrivateTemp(root *os.Root, _, name string) (*os.File, error) {
 	}
 	return file, nil
 }
+
+// openLockFile opens or creates the edit lock file, readable by no one else,
+// so only the operator account can hold the lock.
+func openLockFile(path string) (*os.File, error) {
+	return os.OpenFile(path, os.O_RDWR|os.O_CREATE|syscall.O_NOFOLLOW, privateFilePerm)
+}
+
+func lockExclusive(file *os.File) error {
+	for {
+		err := syscall.Flock(int(file.Fd()), syscall.LOCK_EX)
+		if !errors.Is(err, syscall.EINTR) {
+			return err
+		}
+	}
+}

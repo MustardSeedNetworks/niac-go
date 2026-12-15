@@ -123,7 +123,19 @@ func parseLines(lines []string) ([]Policy, error) {
 // missing one starts empty) and the result must parse and be consistent, so a
 // bad edit never replaces a good file. The write is atomic and leaves the file
 // readable by all and writable only by its owner.
+//
+// The whole read-edit-write runs under an exclusive lock on a file beside the
+// policy, because writers are separate processes: the root approval helper
+// runs one per connection, and the CLI can run alongside it. Without the lock,
+// two edits could read the same file and the later rename would drop the
+// earlier one while both reported success.
 func Edit(path string, trust Trust, edit func(lines []string) ([]string, error)) error {
+	unlock, err := lockPolicy(path)
+	if err != nil {
+		return err
+	}
+	defer unlock()
+
 	lines, err := readLines(path, trust)
 	if err != nil {
 		return err
@@ -173,11 +185,31 @@ func trimTrailingBlank(lines []string) []string {
 	return lines
 }
 
-func writeAtomic(path string, data []byte) error {
+// lockPolicy takes the exclusive edit lock for the policy file at path,
+// creating its directory if needed, and returns the release.
+func lockPolicy(path string) (func(), error) {
 	dir := filepath.Dir(path)
 	if err := os.MkdirAll(dir, dirPerm); err != nil {
-		return fmt.Errorf("create %s: %w", dir, err)
+		return nil, fmt.Errorf("create %s: %w", dir, err)
 	}
+	lockPath := filepath.Join(dir, "."+filepath.Base(path)+".lock")
+	file, err := openLockFile(lockPath)
+	if err != nil {
+		return nil, fmt.Errorf("open %s: %w", lockPath, err)
+	}
+	if err = lockExclusive(file); err != nil {
+		_ = file.Close()
+		return nil, fmt.Errorf("lock %s: %w", lockPath, err)
+	}
+	// Closing the handle releases the lock.
+	return func() { _ = file.Close() }, nil
+}
+
+// writeAtomic must run under lockPolicy: the fixed temp name is safe only
+// because no other writer can be using it, and it lets the next edit clear a
+// temp file a crashed writer left behind.
+func writeAtomic(path string, data []byte) error {
+	dir := filepath.Dir(path)
 	root, err := os.OpenRoot(dir)
 	if err != nil {
 		return fmt.Errorf("open %s: %w", dir, err)
