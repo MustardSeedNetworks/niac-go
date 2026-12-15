@@ -19,7 +19,6 @@ export default defineConfig({
     command:
       `cd .. && history_root=$(mktemp -d "\${TMPDIR:-/tmp}/niac-history.XXXXXX") && ` +
       "trap 'rm -rf \"$history_root\"' EXIT && trap 'exit 143' TERM && " +
-      'go run ./tests/fixtures/history "$history_root/runs.db" && ' +
       tokens.setup +
       'NIAC_LIBRARY_ROOT="$history_root/library" NIAC_CONFIGS_DIR="$history_root/configs" ' +
       'NIAC_E2E_DRY_RUN_SIMULATION=1 ./niac daemon ' +

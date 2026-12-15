@@ -1618,9 +1618,9 @@ jobs:
   # the link stays static. require-static-libpcap fails the job otherwise.
   #
   # The auth, history, query, permissions, and unsaved configs start their own
-  # daemons. They run once, on the smoke job, not on every shard. The history
-  # fixture is `go run`, and the image has no Go, so that job installs the
-  # toolchain from go.mod before those suites. Drafts skip the caller.
+  # daemons. They run once, on the smoke job, not on every shard. They drive
+  # the downloaded ./niac only: the image has no Go and the job downloads
+  # none. Drafts skip the caller.
   # !cancelled() keeps a cancelled run from launching shards. build-ui has to
   # have succeeded because the daemon embeds that artifact. A failed frontend
   # does not skip this job: it never needed frontend.
@@ -1686,15 +1686,6 @@ jobs:
         export NIAC_CERT_DIR
         cd ui
         E2E_BASE_URL=https://localhost:8445 PLAYWRIGHT_IGNORE_HTTPS_ERRORS=true npx playwright test --grep @smoke
-        if ! command -v go >/dev/null 2>&1; then
-          curl -fsSL -o /tmp/go.tgz https://go.dev/dl/go1.27.5.linux-amd64.tar.gz
-          echo "174b28eaedab04ef98bf14ee72d24122d14f66fcde618c76028b61d9f88fff91  /tmp/go.tgz" | sha256sum -c -
-          rm -rf /usr/local/go
-          tar -C /usr/local -xzf /tmp/go.tgz
-        fi
-        export PATH="/usr/local/go/bin:$PATH"
-        export CGO_ENABLED=0
-        export GOTOOLCHAIN=local
         npm run test:e2e:auth
         npm run test:e2e:history
         npm run test:e2e:query
