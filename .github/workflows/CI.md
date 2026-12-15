@@ -91,7 +91,6 @@ gets feedback sooner and the full suite still runs once, on the exact commit tha
 | `release-please.yml` | Automated version management and release PRs |
 | `release.yml` | goreleaser release builds, signing, SLSA provenance |
 | `scorecard.yml` | OpenSSF Scorecard |
-| `todo-tracker.yml` | Weekly TODO tracking |
 
 ## Build contract
 
