@@ -32,6 +32,25 @@ for (const viewport of WIDTHS) {
       await checkLongHistoryLayout(page);
     });
 
+    // A tap target smaller than 32px is missed or mis-hit on a touch screen.
+    test('the dashboard buttons are large enough to tap', async ({ page }) => {
+      await page.goto('/');
+      await expect(page.getByTestId('page-header-title')).toBeVisible({ timeout: 15000 });
+
+      const small = await page.evaluate(() =>
+        [...document.querySelectorAll('button')]
+          .filter((button) => button.checkVisibility())
+          .slice(0, 10)
+          .map((button) => ({ button, box: button.getBoundingClientRect() }))
+          .filter(({ box }) => box.width < 32 || box.height < 32)
+          .map(
+            ({ button, box }) =>
+              `${button.getAttribute('aria-label') ?? button.textContent?.trim()} ${box.width}x${box.height}`,
+          ),
+      );
+      expect(small, 'buttons under 32px').toEqual([]);
+    });
+
     for (const route of ROUTES) {
       test(`${route} does not scroll horizontally`, async ({ page }) => {
         await page.goto(route);
