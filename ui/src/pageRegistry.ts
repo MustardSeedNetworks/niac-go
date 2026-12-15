@@ -108,6 +108,13 @@ type PageI18nKey =
   | 'libraryPcaps';
 
 /**
+ * PageInterpolation names the variables page strings use. A closed shape,
+ * not Record<string, string>: i18next's strict interpolation types reject an
+ * index signature, and a misspelled variable fails to compile.
+ */
+type PageInterpolation = Partial<Record<'format' | 'protocol' | 'protocols', string>>;
+
+/**
  * PageDef is the static, language-agnostic definition stored in
  * pageRegistry. The matching translation lives at pages.{i18nKey}.{label,
  * title,description} in internal/i18n/locales/{en,es}/pages.json.
@@ -115,7 +122,7 @@ type PageI18nKey =
 type PageDef = {
   path: string;
   i18nKey: PageI18nKey;
-  interpolation?: Record<string, string>;
+  interpolation?: PageInterpolation;
   icon: LucideIcon;
   component: ComponentType;
   badge?: string;
@@ -253,16 +260,19 @@ export function usePages(): PageConfig[] {
   const { t } = useTranslation('pages');
   return useMemo(
     () =>
-      staticPages.map((p) => ({
-        path: p.path,
-        label: t(`${p.i18nKey}.label`, p.interpolation),
-        eyebrow: t(`${p.i18nKey}.eyebrow`, p.interpolation),
-        title: t(`${p.i18nKey}.title`, p.interpolation),
-        description: t(`${p.i18nKey}.description`, p.interpolation),
-        icon: p.icon,
-        component: p.component,
-        badge: p.badge,
-      })),
+      staticPages.map((p) => {
+        const vars = p.interpolation ?? {};
+        return {
+          path: p.path,
+          label: t(`${p.i18nKey}.label`, vars),
+          eyebrow: t(`${p.i18nKey}.eyebrow`, vars),
+          title: t(`${p.i18nKey}.title`, vars),
+          description: t(`${p.i18nKey}.description`, vars),
+          icon: p.icon,
+          component: p.component,
+          badge: p.badge,
+        };
+      }),
     [t],
   );
 }
