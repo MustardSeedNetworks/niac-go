@@ -177,7 +177,7 @@ consistency check the daemon applies when it loads the file.
 
 The file, its trust check and the helper's protocol and decision now live once
 in foundation `pkg/ifpolicy` (support row F-29), which seed and stem also use.
-niac keeps its grammar as `attachpolicy.Codec`, plus the path, socket, service
+NIAC keeps its grammar as `attachpolicy.Codec`, plus the path, socket, service
 account, CLI, routes and copy. Nothing on the wire changed: the request line,
 the verbs, the JSON `outcome` key and its values are as above. One defect is
 fixed in the move. Edits now take a root-only lock file beside the policy
