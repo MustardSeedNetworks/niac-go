@@ -21,11 +21,11 @@ This document describes platform-specific requirements, capabilities, and limita
 NIAC simulates every device in its own userspace stack: it captures and injects
 frames through libpcap (BPF on macOS) and never assigns a simulated address to
 a kernel interface or creates a network namespace. A pack therefore runs the
-same way on Linux and macOS. CI proves it on every backend change: the
-`wire-packs` job serves all seven shipped packs on a veth pair (Linux) and a
-feth pair (macOS), and `wire-parity` fails the build if the two platforms'
-ARP, LLDP, CDP and SNMP answers, and the router advertisements, differ in any
-field.
+same way on Linux and macOS. The merge queue proves it before every backend
+change lands (pull requests run the Linux leg only): the `wire-packs` job
+serves all seven shipped packs on a veth pair (Linux) and a feth pair (macOS),
+and `wire-parity` fails the build if the two platforms' ARP, LLDP, CDP and SNMP
+answers, and the router advertisements, differ in any field.
 
 ---
 

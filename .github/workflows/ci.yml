@@ -741,8 +741,10 @@ jobs:
   # cable, so the test binary is compiled as the runner user (no root-owned
   # GOCACHE) and only run under sudo. TestMain exits 0 without root, so the
   # step checks the test actually ran rather than trusting the exit code.
-  # The macOS leg runs on pull_request too: this is the only place the darwin
-  # wire path is exercised.
+  # The macOS leg (~9 runner minutes) runs in the merge queue and on manual
+  # dispatch, not on pull_request: on every backend PR it quadrupled the
+  # repo's macOS minutes (CI audit G-29). Every PR still meets it before it
+  # lands, and CI Complete fails a queue run where it did not succeed.
   wire-packs:
     name: Wire suite (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
@@ -752,7 +754,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        os: ${{ fromJSON(github.event_name == 'pull_request' && '["ubuntu-latest"]' || '["ubuntu-latest", "macos-latest"]') }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -813,6 +815,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     needs: wire-packs
+    # Pull requests have no macOS transcripts to diff (see wire-packs).
+    if: github.event_name != 'pull_request'
     steps:
       - name: Download the Linux transcripts
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -1835,11 +1839,12 @@ jobs:
           echo "Upstream job results:"
           echo "$RESULTS" | jq '.'
           # The race detector and browser E2E run only in the merge queue (a PR
-          # opts in with the full-ci label). A skip is fine on a PR, but in the
+          # opts in with the full-ci label), and the macOS wire leg and its
+          # parity diff run only there. A skip is fine on a PR, but in the
           # queue every path filter is true, so a skip there means a broken `if`
           # and would let code land untested.
           if [ "$EVENT_NAME" = "merge_group" ]; then
-            for job in race-1 race-2 race-3 e2e; do
+            for job in race-1 race-2 race-3 e2e wire-packs wire-parity; do
               result=$(echo "$RESULTS" | jq -r --arg job "$job" '.[$job].result // "missing"')
               if [ "$result" != "success" ]; then
                 echo "::error::$job must succeed in the merge queue, got $result."
