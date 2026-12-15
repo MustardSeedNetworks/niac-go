@@ -275,6 +275,8 @@ function MobileTopBar({ mobileOpen, toggleMobile }: MobileTopBarProps) {
           type="button"
           onClick={toggleMobile}
           data-testid="mobile-menu-toggle"
+          aria-expanded={mobileOpen}
+          aria-controls="sidebar-mobile"
           className="pad-xs rounded-lg text-text-muted hover:text-text-primary hover:bg-surface-hover transition-colors"
           aria-label={mobileOpen ? t('accessibility.closeMenu') : t('accessibility.openMenu')}
         >
@@ -371,6 +373,7 @@ export function SidebarLayout({ groups, footer, children }: SidebarLayoutProps) 
           when closed: parked at x -288..0 it still painted a box the fleet's
           390px gate reads as content leaving the viewport. */}
       <aside
+        id="sidebar-mobile"
         data-testid="sidebar-mobile"
         className={`lg:hidden fixed top-0 left-0 z-50 h-full w-72 bg-surface-raised/95 backdrop-blur-xl border-r border-surface-border transform transition-[transform,visibility] duration-300 ease-in-out ${
           mobileOpen ? 'translate-x-0' : '-translate-x-full invisible'
