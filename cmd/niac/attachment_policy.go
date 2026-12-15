@@ -288,7 +288,7 @@ func replacePolicy(file ifpolicy.File[attachpolicy.Policy], policy attachpolicy.
 		return false, "", err
 	}
 	if outcome == ifpolicy.Present {
-		return false, fmt.Sprintf("%s is already in %s.", attachpolicy.Format(policy), file.Path), nil
+		return false, fmt.Sprintf("%s is already in %s.", attachpolicy.Format(approval.Result), file.Path), nil
 	}
 	replaced := make([]string, len(approval.Replaced))
 	for i, old := range approval.Replaced {
@@ -311,18 +311,22 @@ func removePolicies(cmd *cobra.Command, file ifpolicy.File[attachpolicy.Policy],
 		}
 		policies = entriesOf(existing, label)
 	}
-	removed := 0
+	var removed []string
 	for _, policy := range policies {
 		_, err := file.Remove(policy)
 		if errors.Is(err, ifpolicy.ErrAbsent) {
 			continue
 		}
-		if err != nil {
-			return removed > 0, "", err
+		if err != nil && len(removed) > 0 {
+			return true, "", fmt.Errorf("removed %s from %s, then stopped: %w",
+				strings.Join(removed, ", "), file.Path, err)
 		}
-		removed++
+		if err != nil {
+			return false, "", err
+		}
+		removed = append(removed, attachpolicy.Format(policy))
 	}
-	if removed == 0 {
+	if len(removed) == 0 {
 		return false, "", fmt.Errorf("%s is not in %s; `%s` shows what it holds",
 			removalLabel(targets, label), file.Path, cmd.Parent().CommandPath()+" list")
 	}

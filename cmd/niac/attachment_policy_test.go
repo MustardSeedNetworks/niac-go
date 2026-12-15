@@ -259,6 +259,22 @@ func TestAttachmentPolicyAddReplace(t *testing.T) {
 	}
 }
 
+// A trunk that already carries the VLAN is left alone, and the message names
+// the policy the file holds rather than the one asked for.
+func TestAttachmentPolicyAddReplaceCovered(t *testing.T) {
+	path := policyFile(t, "eth0=trunk:200,201\n", 0o644)
+	out, err := runPolicyCmd(t, path, true, "add", "--replace", "eth0=trunk:200")
+	if err != nil {
+		t.Fatalf("add --replace error = %v", err)
+	}
+	if got := readPolicyFile(t, path); got != "eth0=trunk:200,201\n" {
+		t.Errorf("file = %q", got)
+	}
+	if !strings.Contains(out, "eth0=trunk:200,201 is already in") {
+		t.Errorf("output = %q", out)
+	}
+}
+
 // Owner report 2026-12-09: `remove en10` was refused as an invalid policy.
 // A bare interface name removes every policy for it.
 func TestAttachmentPolicyRemoveByInterface(t *testing.T) {

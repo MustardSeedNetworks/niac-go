@@ -112,6 +112,10 @@ func (d *Daemon) writePolicyFile(request attachpolicy.Request, names []string) e
 			return untrustedPolicyFile(path, err)
 		case errors.Is(err, ifpolicy.ErrAbsent):
 			return notApproved(request.Entry)
+		case errors.Is(err, ifpolicy.ErrBusy):
+			return apierr.Wrap(err, apierr.Unavailable,
+				"Another edit of the attachment policy file "+path+" is still in progress.",
+				"Try again in a few seconds.")
 		case err != nil:
 			return fmt.Errorf("edit attachment policy file %s: %w", path, err)
 		}
