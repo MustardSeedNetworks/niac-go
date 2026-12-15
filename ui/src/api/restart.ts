@@ -56,6 +56,14 @@ export async function restartNiac(password: string): Promise<void> {
         restarting(since);
         return;
       }
+      // Any other failure may be the restart too: a request whose connection
+      // closed under it can be resent to the new process, which refuses the
+      // ended session, and a reply cut off mid-body does not parse. Only the
+      // daemon that was asked can refuse the restart, so ask which one is up.
+      if ((await daemonStartedAt(new AbortController().signal)) !== since) {
+        restarting(since);
+        return;
+      }
       throw err;
     }
   } catch (err) {
