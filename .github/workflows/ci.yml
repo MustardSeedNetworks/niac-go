@@ -102,12 +102,13 @@ jobs:
           - 'biome.json'
           - 'ui/biome.json'
         # The root approval helper and the units and package scripts that
-        # install it (ADR 0011).
+        # install it (ADR 0011). Its mechanism is foundation pkg/ifpolicy,
+        # so a foundation bump in go.mod runs the job too.
         approval_helper:
           - 'deploy/systemd/**'
           - 'deploy/nfpm/**'
           - '.goreleaser.yml'
-          - 'internal/approvehelper/**'
+          - 'go.mod'
           - 'internal/attachpolicy/**'
           - 'cmd/niac/attachment_*'
         schema:
