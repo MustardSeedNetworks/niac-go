@@ -5,6 +5,18 @@ All notable changes to NIAC will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.150.2](https://github.com/MustardSeedNetworks/niac-go/compare/v0.150.1...v0.150.2) (2026-12-15)
+
+
+### Bug Fixes
+
+* **ci:** pass the App secrets to the merge-queue ejection guard ([#3511](https://github.com/MustardSeedNetworks/niac-go/issues/3511)) ([076de82](https://github.com/MustardSeedNetworks/niac-go/commit/076de8236fb867ea1947348753d0ba8d04c5b081))
+
+
+### Continuous Integration
+
+* **checks:** run the Playwright pin check on every PR ([#3514](https://github.com/MustardSeedNetworks/niac-go/issues/3514)) ([0d344a0](https://github.com/MustardSeedNetworks/niac-go/commit/0d344a0ae82ec620d260fbbc0871a9a071e49a3e)), closes [#3513](https://github.com/MustardSeedNetworks/niac-go/issues/3513)
+
 ## [0.150.1](https://github.com/MustardSeedNetworks/niac-go/compare/v0.150.0...v0.150.1) (2026-12-15)
 
 
