@@ -295,7 +295,7 @@ simulation cannot start while an update is installing.
 | --- | --- | --- |
 | Linux (`.deb`, `.rpm`) | `/var/lib/niac/.niac`, or `/var/lib/niac` once `/var/lib/niac/library` exists | `niac-update.timer` (daily), `niac-update.path` (Install) |
 | macOS (`.pkg`) | `/usr/local/niac/.niac` | `com.niac.update` (daily and Install) |
-| Windows (zip) | `%ProgramData%\NiAC` | the **NiAC Update** scheduled task (daily) |
+| Windows (zip) | `%ProgramData%\NiAC` | the `NiAC Update` scheduled task (daily) |
 
 Known limits:
 
