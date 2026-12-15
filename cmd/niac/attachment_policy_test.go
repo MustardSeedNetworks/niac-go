@@ -10,12 +10,14 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/MustardSeedNetworks/foundation/pkg/ifpolicy"
+
 	"github.com/spf13/cobra"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/attachpolicy"
 )
 
-func testTrust() attachpolicy.Trust { return attachpolicy.TrustUID(uint32(os.Getuid())) }
+func testTrust() ifpolicy.Trust { return ifpolicy.TrustUID(uint32(os.Getuid())) }
 
 func policyFile(t *testing.T, content string, perm os.FileMode) string {
 	t.Helper()
@@ -253,6 +255,22 @@ func TestAttachmentPolicyAddReplace(t *testing.T) {
 		t.Errorf("file = %q", got)
 	}
 	if !strings.Contains(out, "Replaced en10=direct with en10=trunk:200") {
+		t.Errorf("output = %q", out)
+	}
+}
+
+// A trunk that already carries the VLAN is left alone, and the message names
+// the policy the file holds rather than the one asked for.
+func TestAttachmentPolicyAddReplaceCovered(t *testing.T) {
+	path := policyFile(t, "eth0=trunk:200,201\n", 0o644)
+	out, err := runPolicyCmd(t, path, true, "add", "--replace", "eth0=trunk:200")
+	if err != nil {
+		t.Fatalf("add --replace error = %v", err)
+	}
+	if got := readPolicyFile(t, path); got != "eth0=trunk:200,201\n" {
+		t.Errorf("file = %q", got)
+	}
+	if !strings.Contains(out, "eth0=trunk:200,201 is already in") {
 		t.Errorf("output = %q", out)
 	}
 }

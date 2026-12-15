@@ -7,10 +7,11 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/MustardSeedNetworks/foundation/pkg/ifpolicy"
+
 	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/api"
-	"github.com/MustardSeedNetworks/niac-go/internal/approvehelper"
 	"github.com/MustardSeedNetworks/niac-go/internal/attachpolicy"
 	"github.com/MustardSeedNetworks/niac-go/internal/fabric"
 )
@@ -188,13 +189,13 @@ func TestEditsGoThroughTheHelper(t *testing.T) {
 		name     string
 		edit     func(*Daemon) error
 		wantLine string
-		reply    approvehelper.Reply
+		reply    ifpolicy.Reply
 		wantCode apierr.Code
 		wantFile string
 	}{
 		{
 			name: "remove", edit: func(d *Daemon) error { return d.RemoveAttachment(direct) },
-			wantLine: "remove en10=direct", reply: approvehelper.Reply{Outcome: approvehelper.Removed}, wantFile: "\n",
+			wantLine: "remove en10=direct", reply: ifpolicy.Reply{Verdict: ifpolicy.VerdictRemoved}, wantFile: "\n",
 		},
 		{
 			name: "change", wantLine: "change en10=direct en10=access:200",
@@ -202,7 +203,7 @@ func TestEditsGoThroughTheHelper(t *testing.T) {
 				_, err := d.ChangeAttachment(api.AttachmentChange{From: direct, To: access})
 				return err
 			},
-			reply: approvehelper.Reply{Outcome: approvehelper.Changed}, wantFile: "en10=access:200\n",
+			reply: ifpolicy.Reply{Verdict: ifpolicy.VerdictChanged}, wantFile: "en10=access:200\n",
 		},
 		{
 			name: "replace from the Simulation page", wantLine: "replace en10=access:200",
@@ -210,11 +211,11 @@ func TestEditsGoThroughTheHelper(t *testing.T) {
 				_, err := d.ApproveAttachment(api.AttachmentApproval{AttachmentPolicy: access, Replace: true})
 				return err
 			},
-			reply: approvehelper.Reply{Outcome: approvehelper.Changed}, wantFile: "en10=access:200\n",
+			reply: ifpolicy.Reply{Verdict: ifpolicy.VerdictChanged}, wantFile: "en10=access:200\n",
 		},
 		{
 			name: "someone removed it first", edit: func(d *Daemon) error { return d.RemoveAttachment(direct) },
-			wantLine: "remove en10=direct", reply: approvehelper.Reply{Outcome: approvehelper.Absent, Message: "gone"},
+			wantLine: "remove en10=direct", reply: ifpolicy.Reply{Verdict: ifpolicy.VerdictAbsent, Message: "gone"},
 			wantCode: apierr.NotFound, wantFile: "en10=direct\n",
 		},
 	}
@@ -222,18 +223,18 @@ func TestEditsGoThroughTheHelper(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			d, path := editingDaemon(t, "en10=direct\n")
 			var asked []string
-			d.cfg.AttachmentHelper = func(request approvehelper.Request) (approvehelper.Reply, error) {
-				asked = append(asked, request.Line())
+			d.cfg.AttachmentHelper = func(request attachpolicy.Request) (ifpolicy.Reply, error) {
+				asked = append(asked, request.Line(attachpolicy.Codec{}))
 				// Stand in for the root helper: apply the request to the file.
 				if tt.reply.Done() {
-					if err := editPolicyFile(path, attachpolicy.ProcessTrust(), request); err != nil {
+					if err := editPolicyFile(attachpolicy.File(path, ifpolicy.ProcessTrust()), request); err != nil {
 						t.Fatal(err)
 					}
 				}
 				return tt.reply, nil
 			}
 			// The daemon no longer trusts itself to write the file.
-			d.cfg.AttachmentPolicyTrust = attachpolicy.TrustUID(uint32(os.Geteuid()) + 1)
+			d.cfg.AttachmentPolicyTrust = ifpolicy.TrustUID(uint32(os.Geteuid()) + 1)
 			assertCode(t, tt.edit(d), tt.wantCode)
 			if !slices.Equal(asked, []string{tt.wantLine}) {
 				t.Fatalf("helper asked %v, want [%s]", asked, tt.wantLine)

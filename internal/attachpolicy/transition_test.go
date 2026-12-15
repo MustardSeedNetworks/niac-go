@@ -11,6 +11,8 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/MustardSeedNetworks/foundation/pkg/ifpolicy"
+
 	"github.com/MustardSeedNetworks/niac-go/internal/attachpolicy"
 )
 
@@ -98,7 +100,7 @@ func TestReplaceKeepsCommentsAndOtherInterfaces(t *testing.T) {
 	if err := os.WriteFile(path, []byte("# lab\nen10=direct\neth0=access:200\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	approval, err := attachpolicy.Replace(path, trustSelf(), mustParse(t, "en10=trunk:200")[0])
+	_, approval, err := attachpolicy.File(path, trustSelf()).Replace(mustParse(t, "en10=trunk:200")[0])
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -132,9 +134,9 @@ func TestRemove(t *testing.T) {
 		},
 		{
 			name: "a policy the file does not hold", existing: "en10=direct\n", remove: "en10=access:200",
-			wantErr: attachpolicy.ErrAbsent, wantFile: "en10=direct\n",
+			wantErr: ifpolicy.ErrAbsent, wantFile: "en10=direct\n",
 		},
-		{name: "a missing file holds nothing", remove: "en10=direct", wantErr: attachpolicy.ErrAbsent},
+		{name: "a missing file holds nothing", remove: "en10=direct", wantErr: ifpolicy.ErrAbsent},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -144,7 +146,7 @@ func TestRemove(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			err := attachpolicy.Remove(path, trustSelf(), mustParse(t, tt.remove)[0])
+			_, err := attachpolicy.File(path, trustSelf()).Remove(mustParse(t, tt.remove)[0])
 			if !errors.Is(err, tt.wantErr) {
 				t.Fatalf("Remove() error = %v, want %v", err, tt.wantErr)
 			}
@@ -181,11 +183,11 @@ func TestChange(t *testing.T) {
 		},
 		{
 			name: "a policy the file does not hold", existing: "en10=direct\n", from: "en10=access:200",
-			to: "en10=direct", wantErr: attachpolicy.ErrAbsent, wantFile: "en10=direct\n",
+			to: "en10=direct", wantErr: ifpolicy.ErrAbsent, wantFile: "en10=direct\n",
 		},
 		{
 			name: "another interface", existing: "en10=direct\n", from: "en10=direct", to: "eth0=direct",
-			wantErr: attachpolicy.ErrOtherInterface, wantFile: "en10=direct\n",
+			wantErr: ifpolicy.ErrOtherInterface, wantFile: "en10=direct\n",
 		},
 	}
 	for _, tt := range tests {
@@ -194,7 +196,8 @@ func TestChange(t *testing.T) {
 			if err := os.WriteFile(path, []byte(tt.existing), 0o644); err != nil {
 				t.Fatal(err)
 			}
-			approval, err := attachpolicy.Change(path, trustSelf(), mustParse(t, tt.from)[0], mustParse(t, tt.to)[0])
+			_, approval, err := attachpolicy.File(path, trustSelf()).
+				Change(mustParse(t, tt.from)[0], mustParse(t, tt.to)[0])
 			if !errors.Is(err, tt.wantErr) {
 				t.Fatalf("Change() error = %v, want %v", err, tt.wantErr)
 			}

@@ -16,6 +16,7 @@ import (
 	"github.com/spf13/cobra"
 	"golang.org/x/sys/windows"
 
+	"github.com/MustardSeedNetworks/foundation/pkg/ifpolicy"
 	"github.com/MustardSeedNetworks/foundation/pkg/securedir"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/attachpolicy"
@@ -111,7 +112,7 @@ func (p *niacProgram) runOnce() bool {
 	}
 
 	policyFile := filepath.Join(dirs.data, attachpolicy.FileName)
-	policies, policyErr := mergeAttachmentPolicies(policyFile, attachpolicy.OperatorTrust(), nil)
+	policies, policyErr := mergeAttachmentPolicies(policyFile, ifpolicy.OperatorTrust(), nil)
 	if policyErr != nil {
 		logging.Errorf("Refusing to start: %v", policyErr)
 		return false
@@ -133,7 +134,7 @@ func (p *niacProgram) runOnce() bool {
 
 		AttachmentPolicies:    policies,
 		AttachmentPolicyFile:  policyFile,
-		AttachmentPolicyTrust: attachpolicy.OperatorTrust(),
+		AttachmentPolicyTrust: ifpolicy.OperatorTrust(),
 	})
 	if err != nil {
 		logging.Errorf("Failed to create daemon: %v", err)

@@ -9,6 +9,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/MustardSeedNetworks/foundation/pkg/ifpolicy"
+
 	"github.com/MustardSeedNetworks/niac-go/internal/attachpolicy"
 	"github.com/MustardSeedNetworks/niac-go/internal/fabric"
 )
@@ -34,7 +36,7 @@ func reloadingDaemon(t *testing.T, file string) (*Daemon, string) {
 		AttachmentPolicies:    flags,
 		AttachmentPolicyFlags: flags,
 		AttachmentPolicyFile:  path,
-		AttachmentPolicyTrust: attachpolicy.ProcessTrust(),
+		AttachmentPolicyTrust: ifpolicy.ProcessTrust(),
 	}}, path
 }
 
@@ -79,7 +81,7 @@ func TestWatchAppliesAnEditWithoutARestart(t *testing.T) {
 	go d.watchAttachmentPolicyFile(ctx, 10*time.Millisecond)
 
 	policy := fabric.PhysicalAttachmentPolicy{Interface: "en10", Mode: fabric.ModeAccess, AccessVLAN: 200}
-	if _, err := attachpolicy.Add(path, attachpolicy.ProcessTrust(), policy); err != nil {
+	if _, err := attachpolicy.File(path, ifpolicy.ProcessTrust()).Add(policy); err != nil {
 		t.Fatal(err)
 	}
 	deadline := time.Now().Add(5 * time.Second)

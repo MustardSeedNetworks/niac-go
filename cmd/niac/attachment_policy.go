@@ -6,13 +6,12 @@ import (
 	"fmt"
 	"io/fs"
 	"runtime"
-	"slices"
 	"strings"
 	"unicode"
 
+	"github.com/MustardSeedNetworks/foundation/pkg/ifpolicy"
 	"github.com/spf13/cobra"
 
-	"github.com/MustardSeedNetworks/niac-go/internal/approvehelper"
 	"github.com/MustardSeedNetworks/niac-go/internal/attachpolicy"
 	"github.com/MustardSeedNetworks/niac-go/internal/logging"
 )
@@ -41,10 +40,10 @@ func resolveAttachmentPolicies(
 // administrator's approval in.
 type policyStore struct {
 	path  string
-	trust attachpolicy.Trust
+	trust ifpolicy.Trust
 	// helper is how a daemon that cannot write path edits it: the root
 	// helper on Linux (ADR 0011); nil elsewhere.
-	helper func(approvehelper.Request) (approvehelper.Reply, error)
+	helper func(attachpolicy.Request) (ifpolicy.Reply, error)
 }
 
 // resolvePolicyStore is the installed daemon's root-owned file, or the file
@@ -58,26 +57,26 @@ type policyStore struct {
 // can be inherited from somewhere the operator never looked.
 func resolvePolicyStore(flagPath string) policyStore {
 	if flagPath == "" {
-		store := policyStore{path: attachpolicy.DefaultPath(), trust: attachpolicy.OperatorTrust()}
+		store := policyStore{path: attachpolicy.DefaultPath(), trust: ifpolicy.OperatorTrust()}
 		if runtime.GOOS == "linux" {
-			store.helper = func(request approvehelper.Request) (approvehelper.Reply, error) {
-				return approvehelper.Send(context.Background(), approvehelper.SocketPath, request)
+			store.helper = func(request attachpolicy.Request) (ifpolicy.Reply, error) {
+				return ifpolicy.Send(context.Background(), attachpolicy.SocketPath, attachpolicy.Codec{}, request)
 			}
 		}
 		return store
 	}
-	return policyStore{path: flagPath, trust: attachpolicy.ProcessTrust()}
+	return policyStore{path: flagPath, trust: ifpolicy.ProcessTrust()}
 }
 
 func mergeAttachmentPolicies(
-	path string, trust attachpolicy.Trust, flagValues []string,
+	path string, trust ifpolicy.Trust, flagValues []string,
 ) ([]attachpolicy.Policy, error) {
 	fromFlags, err := attachpolicy.ParseAll(flagValues)
 	if err != nil {
 		return nil, err
 	}
 
-	fromFile, err := attachpolicy.Load(path, trust)
+	fromFile, err := attachpolicy.File(path, trust).Load()
 	if errors.Is(err, fs.ErrPermission) {
 		logging.Warningf(
 			"Cannot read attachment policy file %s as this user (%v); "+
@@ -109,14 +108,18 @@ func mergeAttachmentPolicies(
 // themselves for, so tests can use a temporary file and a stand-in for root.
 type policyEditor struct {
 	path       string
-	trust      attachpolicy.Trust
+	trust      ifpolicy.Trust
 	privileged func() bool
+}
+
+func (e policyEditor) file() ifpolicy.File[attachpolicy.Policy] {
+	return attachpolicy.File(e.path, e.trust)
 }
 
 func addAttachmentPolicyCommand(root *cobra.Command) {
 	root.AddCommand(newAttachmentPolicyCmd(policyEditor{
 		path:       attachpolicy.DefaultPath(),
-		trust:      attachpolicy.OperatorTrust(),
+		trust:      ifpolicy.OperatorTrust(),
 		privileged: isPrivileged,
 	}))
 }
@@ -178,7 +181,7 @@ by root and the niac service account, so run it with sudo there.`,
 		Example: `  niac attachment-policy list`,
 		Args:    cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			policies, err := attachpolicy.Load(editor.path, editor.trust)
+			policies, err := editor.file().Load()
 			if err != nil {
 				return err
 			}
@@ -217,21 +220,11 @@ daemon picks the change up within a few seconds; no restart.`,
 			if err != nil {
 				return withExitCode(exitUsage, err)
 			}
-			entry := attachpolicy.Format(policy)
-			return editor.run(cmd, args[0], func(lines []string) ([]string, string, error) {
-				if slices.ContainsFunc(lines, func(line string) bool { return attachpolicy.SameEntry(line, entry) }) {
-					return lines, fmt.Sprintf("%s is already in %s.", entry, editor.path), nil
-				}
-				existing := entriesFor(lines, policy.Interface)
+			return editor.run(cmd, args[0], func(file ifpolicy.File[attachpolicy.Policy]) (bool, string, error) {
 				if replace {
-					return replaceLines(lines, policy, editor.path)
+					return replacePolicy(file, policy)
 				}
-				if attachpolicy.Validate(append(parsedEntries(lines), policy)) != nil {
-					return nil, "", fmt.Errorf("%s already approves %s as %s, and %s cannot sit beside it; "+
-						"to replace it, %s", editor.path, policy.Interface, strings.Join(existing, ", "),
-						entry, rerunCommand(cmd, "--replace "+entry))
-				}
-				return append(lines, entry), fmt.Sprintf("Added %s to %s.", entry, editor.path), nil
+				return addPolicy(cmd, file, policy)
 			})
 		},
 	}
@@ -254,83 +247,131 @@ running until it stops.`,
   sudo niac attachment-policy remove en10`,
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			match, label, err := removalMatch(args[0])
+			targets, label, err := removalTargets(args[0])
 			if err != nil {
 				return withExitCode(exitUsage, err)
 			}
-			return editor.run(cmd, args[0], func(lines []string) ([]string, string, error) {
-				kept := slices.DeleteFunc(slices.Clone(lines), match)
-				if len(kept) == len(lines) {
-					return nil, "", fmt.Errorf("%s is not in %s; `%s` shows what it holds",
-						label, editor.path, cmd.Parent().CommandPath()+" list")
-				}
-				return kept, fmt.Sprintf("Removed %s from %s.", label, editor.path), nil
+			return editor.run(cmd, args[0], func(file ifpolicy.File[attachpolicy.Policy]) (bool, string, error) {
+				return removePolicies(cmd, file, targets, label)
 			})
 		},
 	}
 }
 
-// replaceLines applies [attachpolicy.Transition] to the file's lines.
-func replaceLines(lines []string, policy attachpolicy.Policy, path string) ([]string, string, error) {
-	approval := attachpolicy.Transition(parsedEntries(lines), policy)
-	kept := slices.DeleteFunc(slices.Clone(lines), func(line string) bool {
-		return slices.ContainsFunc(approval.Replaced, func(old attachpolicy.Policy) bool {
-			return attachpolicy.SameEntry(line, attachpolicy.Format(old))
-		})
-	})
-	result := attachpolicy.Format(approval.Result)
+// addPolicy adds one policy, naming the --replace command when the file
+// already holds a policy for the interface that it cannot sit beside.
+func addPolicy(cmd *cobra.Command, file ifpolicy.File[attachpolicy.Policy],
+	policy attachpolicy.Policy,
+) (bool, string, error) {
+	entry := attachpolicy.Format(policy)
+	outcome, err := file.Add(policy)
+	if errors.Is(err, ifpolicy.ErrConflict) {
+		existing, _ := file.Load()
+		return false, "", fmt.Errorf("%s already approves %s as %s, and %s cannot sit beside it; "+
+			"to replace it, %s", file.Path, policy.Interface,
+			strings.Join(entriesFor(existing, policy.Interface), ", "),
+			entry, rerunCommand(cmd, "--replace "+entry))
+	}
+	if err != nil {
+		return false, "", err
+	}
+	if outcome == ifpolicy.Present {
+		return false, fmt.Sprintf("%s is already in %s.", entry, file.Path), nil
+	}
+	return true, fmt.Sprintf("Added %s to %s.", entry, file.Path), nil
+}
+
+// replacePolicy switches the interface to policy and names what it replaced.
+func replacePolicy(file ifpolicy.File[attachpolicy.Policy], policy attachpolicy.Policy) (bool, string, error) {
+	outcome, approval, err := file.Replace(policy)
+	if err != nil {
+		return false, "", err
+	}
+	if outcome == ifpolicy.Present {
+		return false, fmt.Sprintf("%s is already in %s.", attachpolicy.Format(approval.Result), file.Path), nil
+	}
 	replaced := make([]string, len(approval.Replaced))
 	for i, old := range approval.Replaced {
 		replaced[i] = attachpolicy.Format(old)
 	}
-	return append(kept, result), fmt.Sprintf("Replaced %s with %s in %s.", orNone(replaced), result, path), nil
+	return true, fmt.Sprintf("Replaced %s with %s in %s.", orNone(replaced),
+		attachpolicy.Format(approval.Result), file.Path), nil
 }
 
-// removalMatch reads remove's argument: a policy matches its own line; a bare
-// interface name matches every line for that interface.
-func removalMatch(value string) (func(string) bool, string, error) {
+// removePolicies removes the given policies, or, when targets is nil, every
+// policy the file holds for the interface named by label.
+func removePolicies(cmd *cobra.Command, file ifpolicy.File[attachpolicy.Policy],
+	targets []attachpolicy.Policy, label string,
+) (bool, string, error) {
+	policies := targets
+	if policies == nil {
+		existing, err := file.Load()
+		if err != nil {
+			return false, "", err
+		}
+		policies = entriesOf(existing, label)
+	}
+	var removed []string
+	for _, policy := range policies {
+		_, err := file.Remove(policy)
+		if errors.Is(err, ifpolicy.ErrAbsent) {
+			continue
+		}
+		if err != nil && len(removed) > 0 {
+			return true, "", fmt.Errorf("removed %s from %s, then stopped: %w",
+				strings.Join(removed, ", "), file.Path, err)
+		}
+		if err != nil {
+			return false, "", err
+		}
+		removed = append(removed, attachpolicy.Format(policy))
+	}
+	if len(removed) == 0 {
+		return false, "", fmt.Errorf("%s is not in %s; `%s` shows what it holds",
+			removalLabel(targets, label), file.Path, cmd.Parent().CommandPath()+" list")
+	}
+	return true, fmt.Sprintf("Removed %s from %s.", removalLabel(targets, label), file.Path), nil
+}
+
+// removalTargets reads remove's argument: a policy names itself; a bare
+// interface name returns nil targets and the name, for every policy the file
+// holds for that interface.
+func removalTargets(value string) ([]attachpolicy.Policy, string, error) {
 	if !strings.Contains(value, "=") {
 		if value == "" || strings.ContainsFunc(value, unicode.IsSpace) {
 			return nil, "", fmt.Errorf("invalid interface %q: give an interface name or a policy (%s)",
 				value, attachpolicy.Syntax)
 		}
-		return func(line string) bool { return lineInterface(line) == value },
-			"every policy for " + value, nil
+		return nil, value, nil
 	}
 	policy, err := attachpolicy.Parse(value)
 	if err != nil {
 		return nil, "", err
 	}
-	entry := attachpolicy.Format(policy)
-	return func(line string) bool { return attachpolicy.SameEntry(line, entry) }, entry, nil
+	return []attachpolicy.Policy{policy}, attachpolicy.Format(policy), nil
 }
 
-// lineInterface is the interface a policy line names, or "" for a comment,
-// a blank line or anything else that is not a policy.
-func lineInterface(line string) string {
-	policy, err := attachpolicy.Parse(strings.TrimSpace(line))
-	if err != nil {
-		return ""
+func removalLabel(targets []attachpolicy.Policy, label string) string {
+	if targets == nil {
+		return "every policy for " + label
 	}
-	return policy.Interface
+	return label
 }
 
-func parsedEntries(lines []string) []attachpolicy.Policy {
-	var policies []attachpolicy.Policy
-	for _, line := range lines {
-		if policy, err := attachpolicy.Parse(strings.TrimSpace(line)); err == nil {
-			policies = append(policies, policy)
-		}
-	}
-	return policies
-}
-
-func entriesFor(lines []string, iface string) []string {
-	var entries []string
-	for _, policy := range parsedEntries(lines) {
+func entriesOf(policies []attachpolicy.Policy, iface string) []attachpolicy.Policy {
+	var held []attachpolicy.Policy
+	for _, policy := range policies {
 		if policy.Interface == iface {
-			entries = append(entries, attachpolicy.Format(policy))
+			held = append(held, policy)
 		}
+	}
+	return held
+}
+
+func entriesFor(policies []attachpolicy.Policy, iface string) []string {
+	var entries []string
+	for _, policy := range entriesOf(policies, iface) {
+		entries = append(entries, attachpolicy.Format(policy))
 	}
 	return entries
 }
@@ -342,13 +383,12 @@ func orNone(entries []string) string {
 	return strings.Join(entries, ", ")
 }
 
-// run requires privilege, applies change to the file and says what happened.
-// change returns the new lines and the message to print; returning the lines
-// it was given writes nothing new but still reports.
+// run requires privilege, applies change to the policy file and says what
+// happened. change reports whether it wrote the file and the message to print.
 func (e policyEditor) run(
 	cmd *cobra.Command,
 	value string,
-	change func(lines []string) ([]string, string, error),
+	change func(file ifpolicy.File[attachpolicy.Policy]) (bool, string, error),
 ) error {
 	if !e.privileged() {
 		return fmt.Errorf(
@@ -356,21 +396,10 @@ func (e policyEditor) run(
 			cmd.CommandPath(), privilegedAccount(), rerunCommand(cmd, value),
 		)
 	}
-
-	var message string
-	changed := false
-	if err := attachpolicy.Edit(e.path, e.trust, func(lines []string) ([]string, error) {
-		updated, note, changeErr := change(lines)
-		if changeErr != nil {
-			return nil, changeErr
-		}
-		message = note
-		changed = !slices.Equal(updated, lines)
-		return updated, nil
-	}); err != nil {
+	changed, message, err := change(e.file())
+	if err != nil {
 		return err
 	}
-
 	out := cmd.OutOrStdout()
 	_, _ = fmt.Fprintln(out, message)
 	if changed {

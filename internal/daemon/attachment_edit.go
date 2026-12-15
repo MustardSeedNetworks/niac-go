@@ -5,9 +5,9 @@ import (
 	"slices"
 
 	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
+	"github.com/MustardSeedNetworks/foundation/pkg/ifpolicy"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/api"
-	"github.com/MustardSeedNetworks/niac-go/internal/approvehelper"
 	"github.com/MustardSeedNetworks/niac-go/internal/attachpolicy"
 	"github.com/MustardSeedNetworks/niac-go/internal/fabric"
 )
@@ -30,7 +30,7 @@ func (d *Daemon) RemoveAttachment(request api.AttachmentPolicy) error {
 	if err = d.editable(policy); err != nil {
 		return err
 	}
-	edit := approvehelper.Request{Verb: approvehelper.VerbRemove, Policy: policy}
+	edit := attachpolicy.Request{Verb: ifpolicy.VerbRemove, Entry: policy}
 	if err = d.writePolicyFile(edit, nil); err != nil {
 		return err
 	}
@@ -83,7 +83,7 @@ func (d *Daemon) ChangeAttachment(request api.AttachmentChange) ([]string, error
 		}
 		replaced = append(replaced, attachpolicy.Format(old))
 	}
-	edit := approvehelper.Request{Verb: approvehelper.VerbChange, Policy: from, To: to}
+	edit := attachpolicy.Request{Verb: ifpolicy.VerbChange, Entry: from, To: to}
 	if err = d.writePolicyFile(edit, names); err != nil {
 		return nil, err
 	}
