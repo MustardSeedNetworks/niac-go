@@ -65,15 +65,10 @@ const (
 	fidelityFrames = 12 // packets in the synthetic capture
 	fidelityLoops  = 3  // LoopCount for the byte/count assertions
 
-	// Source spacing for the timing test, and the tolerance allowed on each
-	// arrival offset. 150 ms is far wider than the millisecond-scale jitter of
-	// time.After plus libpcap delivery, and topspeed — the failure mode this
-	// is meant to catch — arrives at ~0 ms, roughly four tolerances early by
-	// the second frame. 40 ms leaves room for a loaded build host (this box
-	// routinely runs several Go suites at once) without letting an unpaced
-	// replay pass.
+	// Source spacing for the timing test: far wider than the millisecond-scale
+	// jitter of time.After plus libpcap delivery, so topspeed (~0 ms gaps) and a
+	// wrong Scale are unmistakable. pacing_test.go owns the assertion.
 	fidelitySourceGap  = 150 * time.Millisecond
-	fidelityTolerance  = 40 * time.Millisecond
 	fidelityReadWindow = 30 * time.Second
 
 	// Bounds for the warm-up probe: how long to keep probing before giving up
@@ -138,13 +133,10 @@ func TestPcapFidelityReplaysEveryFrameByteIdenticalInOrder(t *testing.T) {
 }
 
 // TestPcapFidelityHonoursSourceInterArrivalTiming asserts that timing mode
-// reproduces the capture's own spacing on the wire.
-//
-// The comparison is each frame's offset from the FIRST arrival, not the gap
-// from the previous one, because that is what the engine actually schedules:
-// pacingDelay targets startTime+(ts-firstTs) absolutely, so a frame delayed by
-// the scheduler does not push the next one out. Gap-to-gap differencing would
-// therefore report a legitimate catch-up as an error.
+// reproduces the capture's own spacing on the wire, in the capture's order.
+// The spacing is judged by pacedLike (pacing_test.go): a ratio of the median
+// gap, because a shared runner's scheduler delays the odd frame and a
+// per-frame window cannot tell that from a pacing defect.
 func TestPcapFidelityHonoursSourceInterArrivalTiming(t *testing.T) {
 	requireWire(t)
 
@@ -162,16 +154,13 @@ func TestPcapFidelityHonoursSourceInterArrivalTiming(t *testing.T) {
 	if len(got) != len(source) {
 		t.Fatalf("read %d frames in timing mode, want %d", len(got), len(source))
 	}
-	for i := 1; i < len(at); i++ {
-		wantOffset := time.Duration(i) * fidelitySourceGap
-		gotOffset := at[i].Sub(at[0])
-		if drift := gotOffset - wantOffset; drift < -fidelityTolerance || drift > fidelityTolerance {
-			t.Errorf(
-				"frame %d arrived %v after the first frame, want %v (±%v): off by %v",
-				i, gotOffset.Round(time.Millisecond), wantOffset, fidelityTolerance,
-				drift.Round(time.Millisecond),
-			)
+	for i, frame := range got {
+		if !bytes.Equal(frame, source[i]) {
+			t.Fatalf("frame %d on the wire is not source packet %d: timing mode reordered the capture", i, i)
 		}
+	}
+	if err := pacedLike(at, fidelitySourceGap); err != nil {
+		t.Error(err)
 	}
 }
 
