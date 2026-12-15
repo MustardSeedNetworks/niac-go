@@ -33,6 +33,12 @@ func (s *Stack) Start() error {
 	s.started = true
 	s.running.Store(true)
 
+	// Before the workers: a phase authored at offset zero is in force from the
+	// first frame, not from whenever the timeline's goroutine got scheduled.
+	// The fault setters take only reloadMu and wake the notification worker
+	// through a channel, so applying them under lifecycleMu cannot deadlock.
+	s.startBehaviorTimelines()
+
 	// Registration order is dependency order, so Stop unwinds it: the
 	// periodic loops stop first and the receive path that feeds decode last.
 	workers := s.workers
@@ -56,8 +62,6 @@ func (s *Stack) Start() error {
 	workers.Add("stack-fdp", restart, s.fdpHandler.advertise)
 	workers.Start(context.Background())
 	go s.recordWorkerFailure()
-
-	s.startBehaviorTimelines()
 
 	if s.debugConfig.GetGlobal() >= DebugLevelBasic {
 		logging.Debugf("Protocol stack started")

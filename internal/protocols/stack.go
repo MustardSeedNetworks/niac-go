@@ -598,6 +598,16 @@ func (s *Stack) ReloadConfig(cfg *config.Config) error {
 		return err
 	}
 	s.stopBehaviorTimelines()
+	s.replaceConfig(cfg, replacementTopology)
+	// After replaceConfig releases reloadMu: the runner applies the phases due
+	// at the start through the public fault setters, which take it for reading.
+	s.startBehaviorTimelines()
+
+	return nil
+}
+
+// replaceConfig swaps in cfg under the reload write lock.
+func (s *Stack) replaceConfig(cfg *config.Config, replacementTopology *fabric.Topology) {
 	s.reloadMu.Lock()
 	defer s.reloadMu.Unlock()
 
@@ -625,9 +635,6 @@ func (s *Stack) ReloadConfig(cfg *config.Config) error {
 		logging.Debugf("Protocol stack reloaded (%d devices)", len(cfg.Devices))
 	}
 	s.configureBehaviorTimelines(cfg)
-	s.startBehaviorTimelines()
-
-	return nil
 }
 
 // GetStats returns current statistics (copy without mutex), including the

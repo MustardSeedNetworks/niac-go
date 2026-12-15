@@ -2,6 +2,7 @@ package behavior
 
 import (
 	"context"
+	"fmt"
 	"net/netip"
 	"slices"
 	"strings"
@@ -75,6 +76,10 @@ type Status struct {
 
 // Runner replays one compiled transition list once per simulation start.
 type Runner struct {
+	// lifecycle serializes Start, Stop and Reset and guards worker. Start
+	// applies the initial transitions without holding mu, which every status
+	// update takes, so mu alone would let a Stop racing it miss the worker.
+	lifecycle   sync.Mutex
 	mu          sync.RWMutex
 	target      Target
 	transitions []Transition
@@ -101,9 +106,14 @@ func NewWithClock(target Target, transitions []Transition, clock Clock) *Runner 
 	}
 }
 
-// Start begins timeline replay. A runner replays once; call Reset to run the
-// same timeline again.
+// Start begins timeline replay. Transitions due at the start are applied
+// before Start returns, so a caller that begins answering frames afterwards
+// never serves the healthy state an offset-zero phase replaces; the rest are
+// replayed in the background on the same time base. A runner replays once;
+// call Reset to run the same timeline again.
 func (r *Runner) Start() {
+	r.lifecycle.Lock()
+	defer r.lifecycle.Unlock()
 	r.mu.Lock()
 	if r.status.State != "idle" {
 		r.mu.Unlock()
@@ -118,27 +128,56 @@ func (r *Runner) Start() {
 	r.status.State = "running"
 	started := r.clock.Now()
 	r.status.StartedAt = started.UTC()
+	r.mu.Unlock()
+
+	activePhases := make(map[string]string)
+	pending := r.transitions
+	for len(pending) > 0 && pending[0].Offset <= 0 {
+		if !r.applyInitial(pending[0], activePhases) {
+			return
+		}
+		pending = pending[1:]
+	}
+	if len(pending) == 0 {
+		r.finish("completed", "")
+		return
+	}
 	// Fatal, not a restart: replaying from the first transition would apply
 	// every fault a second time. A panic ends the run as failed instead.
 	r.worker = supervise.New(nil)
 	r.worker.Add("behavior-timeline", supervise.Fatal, func(ctx context.Context) error {
-		return r.runSupervised(ctx, started)
+		return r.runSupervised(ctx, started, pending, activePhases)
 	})
 	r.worker.Start(context.Background())
-	r.mu.Unlock()
+}
+
+// applyInitial applies one transition on the caller's goroutine, where no
+// supervisor recovers a panic: a faulting target must still end the run as
+// failed rather than take the simulation down with it.
+// A recovered panic returns false, the zero value.
+func (r *Runner) applyInitial(transition Transition, activePhases map[string]string) bool {
+	defer func() {
+		if recovered := recover(); recovered != nil {
+			r.fail(transition, fmt.Errorf("timeline panicked: %v", recovered))
+		}
+	}()
+	return r.step(context.Background(), transition, activePhases)
 }
 
 // Stop cancels an active replay and waits for its worker to exit.
 func (r *Runner) Stop() {
-	r.mu.RLock()
-	worker := r.worker
-	r.mu.RUnlock()
-	if worker == nil {
+	r.lifecycle.Lock()
+	defer r.lifecycle.Unlock()
+	r.stopWorker()
+}
+
+func (r *Runner) stopWorker() {
+	if r.worker == nil {
 		return
 	}
 	// Unbounded: the run only ends at a clock wait or a target call, and
 	// returning earlier would let it keep applying faults after Stop.
-	_ = worker.Stop(context.Background())
+	_ = r.worker.Stop(context.Background())
 }
 
 // Status returns a concurrency-safe snapshot.
@@ -153,45 +192,55 @@ func (r *Runner) Status() Status {
 // runSupervised runs the replay under the supervisor, which recovers a panic
 // and logs it. The run is recorded as failed here, because the supervisor's
 // error never reaches the runner's status.
-func (r *Runner) runSupervised(ctx context.Context, started time.Time) error {
+func (r *Runner) runSupervised(
+	ctx context.Context, started time.Time, pending []Transition, activePhases map[string]string,
+) error {
 	finished := false
 	defer func() {
 		if !finished {
 			r.finish("failed", "timeline worker panicked")
 		}
 	}()
-	r.run(ctx, started)
+	r.run(ctx, started, pending, activePhases)
 	finished = true
 	return nil
 }
 
-func (r *Runner) run(ctx context.Context, started time.Time) {
-	activePhases := make(map[string]string)
-	for _, transition := range r.transitions {
+func (r *Runner) run(ctx context.Context, started time.Time, pending []Transition, activePhases map[string]string) {
+	for _, transition := range pending {
 		if !r.clock.Wait(ctx, transition.Offset-r.clock.Now().Sub(started)) {
 			r.finish("stopped", "")
 			return
 		}
-		if !r.applyTransition(ctx, transition) {
+		if !r.step(ctx, transition, activePhases) {
 			return
 		}
-		for _, phase := range transition.EndPhases {
-			delete(activePhases, phase.ID)
-		}
-		for _, phase := range transition.StartPhases {
-			activePhases[phase.ID] = phase.Label
-		}
-		phases := make([]string, 0, len(activePhases))
-		for _, label := range activePhases {
-			phases = append(phases, label)
-		}
-		slices.Sort(phases)
-		r.mu.Lock()
-		r.status.AppliedTransitions++
-		r.status.ActivePhases = phases
-		r.mu.Unlock()
 	}
 	r.finish("completed", "")
+}
+
+// step applies one transition and records the phases it leaves active. It
+// reports false when the run ended at the transition.
+func (r *Runner) step(ctx context.Context, transition Transition, activePhases map[string]string) bool {
+	if !r.applyTransition(ctx, transition) {
+		return false
+	}
+	for _, phase := range transition.EndPhases {
+		delete(activePhases, phase.ID)
+	}
+	for _, phase := range transition.StartPhases {
+		activePhases[phase.ID] = phase.Label
+	}
+	phases := make([]string, 0, len(activePhases))
+	for _, label := range activePhases {
+		phases = append(phases, label)
+	}
+	slices.Sort(phases)
+	r.mu.Lock()
+	r.status.AppliedTransitions++
+	r.status.ActivePhases = phases
+	r.mu.Unlock()
+	return true
 }
 
 // fail ends the run at a transition the target refused. The status carries the
@@ -220,9 +269,11 @@ func (r *Runner) finish(state, lastError string) {
 // timeline can be run again. Without it a runner was single-use, which made
 // "run this scenario again from the top" mean rebuilding it.
 func (r *Runner) Reset() {
-	r.Stop()
+	r.lifecycle.Lock()
+	defer r.lifecycle.Unlock()
+	r.stopWorker()
+	r.worker = nil
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.status = Status{State: "idle", TotalTransitions: len(r.transitions)}
-	r.worker = nil
 }

@@ -60,8 +60,11 @@ func (b *blockingTarget) SetInterfaceFault(string, string, devicestate.FaultType
 	return nil
 }
 
+// linkDownTransition is due after the start, so it runs on the worker the
+// supervisor owns rather than inside Start.
 func linkDownTransition() []behavior.Transition {
 	return []behavior.Transition{{
+		Offset: time.Millisecond,
 		Actions: []behavior.Action{{
 			Device: "LAB-EDGE-R1", Interface: "Gi0/1", Type: devicestate.FaultLinkDown, Value: 1,
 		}},
