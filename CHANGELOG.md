@@ -5,6 +5,13 @@ All notable changes to NIAC will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.150.3](https://github.com/MustardSeedNetworks/niac-go/compare/v0.150.2...v0.150.3) (2026-12-15)
+
+
+### Continuous Integration
+
+* **gates:** run race and E2E on PRs that touch CI, E2E or shared UI ([#3516](https://github.com/MustardSeedNetworks/niac-go/issues/3516)) ([c083b7f](https://github.com/MustardSeedNetworks/niac-go/commit/c083b7f2b62b9eaecfbfab577219196dbec110d1)), closes [#3515](https://github.com/MustardSeedNetworks/niac-go/issues/3515)
+
 ## [0.150.2](https://github.com/MustardSeedNetworks/niac-go/compare/v0.150.1...v0.150.2) (2026-12-15)
 
 
