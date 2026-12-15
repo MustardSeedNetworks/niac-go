@@ -5,6 +5,13 @@ All notable changes to NIAC will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.150.4](https://github.com/MustardSeedNetworks/niac-go/compare/v0.150.3...v0.150.4) (2026-12-15)
+
+
+### Code Refactoring
+
+* **attachpolicy:** adopt foundation pkg/ifpolicy (D-NIAC-88) ([#3518](https://github.com/MustardSeedNetworks/niac-go/issues/3518)) ([c9f9f7e](https://github.com/MustardSeedNetworks/niac-go/commit/c9f9f7e404ffc433deeacbe68c980aa642cd7810))
+
 ## [0.150.3](https://github.com/MustardSeedNetworks/niac-go/compare/v0.150.2...v0.150.3) (2026-12-15)
 
 
