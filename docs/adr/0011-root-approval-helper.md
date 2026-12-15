@@ -47,14 +47,14 @@ to the file on the daemon's behalf.
   no verb and the helper could only append; the amendment below adds replace,
   remove and change.)
 - The helper re-checks everything it can on its own, whatever the daemon
-  already checked (`internal/approvehelper.Recorder.Decide`):
+  already checked (`Recorder.Decide`, now foundation `pkg/ifpolicy`):
   - the peer's `SO_PEERCRED` uid is the `niac` account;
   - the line parses and is already in canonical form;
   - the interface exists on this host (`net.Interfaces`);
   - the result does not contradict the file;
   - the file passes the same root-ownership check the daemon applies.
 
-  It writes through `attachpolicy.Add`: atomic, root-owned, `0644`.
+  It writes through the policy file's own edit path: atomic, root-owned, `0644`.
 - The reply is one JSON line: an outcome (`added`, `present`, `invalid`,
   `interface_not_found`, `conflict`, `untrusted`, `refused`, `failed`) and a
   message. The daemon turns each outcome into a typed API error with a next
@@ -173,8 +173,20 @@ unchanged: the file stays root-owned and is the only store, other local
 accounts cannot connect, and every write goes through the same parser and
 consistency check the daemon applies when it loads the file.
 
+## Moved to foundation (2026-12-15)
+
+The file, its trust check and the helper's protocol and decision now live once
+in foundation `pkg/ifpolicy` (support row F-29), which seed and stem also use.
+niac keeps its grammar as `attachpolicy.Codec`, plus the path, socket, service
+account, CLI, routes and copy. Nothing on the wire changed: the request line,
+the verbs, the JSON `outcome` key and its values are as above. One defect is
+fixed in the move. Edits now take a root-only lock file beside the policy
+file and decide inside it, so a CLI edit and a helper edit at the same moment
+no longer lose one of them (#3500).
+
 ## Related issues and PRs
 
 - #3343, #3352 (owner decision §28: approve an interface at start)
 - #3351 (this decision)
 - #3378 (the 2026-12-14 amendment: approvals managed in Settings)
+- #3500, #3512 (mechanism moved to foundation `pkg/ifpolicy`, edits locked)

@@ -12,9 +12,9 @@ import (
 	"os/user"
 	"strconv"
 
+	"github.com/MustardSeedNetworks/foundation/pkg/ifpolicy"
 	"github.com/spf13/cobra"
 
-	"github.com/MustardSeedNetworks/niac-go/internal/approvehelper"
 	"github.com/MustardSeedNetworks/niac-go/internal/attachpolicy"
 	"github.com/MustardSeedNetworks/niac-go/internal/logging"
 )
@@ -57,13 +57,13 @@ func recordApproval() error {
 		return errors.New("stdin is not a unix socket connection")
 	}
 
-	var peer approvehelper.Peer
+	var peer ifpolicy.Peer
 	var request string
-	var reply approvehelper.Reply
+	var reply ifpolicy.Reply
 	if recorder, setupErr := approvalRecorder(); setupErr != nil {
-		reply = approvehelper.Answer(
+		reply = ifpolicy.Answer(
 			unixConn,
-			approvehelper.Reply{Outcome: approvehelper.Failed, Message: setupErr.Error()},
+			ifpolicy.Reply{Verdict: ifpolicy.VerdictFailed, Message: setupErr.Error()},
 		)
 	} else {
 		peer, request, reply = recorder.Serve(unixConn)
@@ -79,31 +79,30 @@ func recordApproval() error {
 		logf = logging.Warningf
 	}
 	logf("Attachment policy request %q from uid %d pid %d: %s: %s",
-		request, peer.UID, peer.PID, reply.Outcome, reply.Message)
+		request, peer.UID, peer.PID, reply.Verdict, reply.Message)
 	return nil
 }
 
 // approvalRecorder is the installed helper's recorder: the root-owned file,
 // root trust, and the niac account as the only peer.
-func approvalRecorder() (approvehelper.Recorder, error) {
+func approvalRecorder() (ifpolicy.Recorder[attachpolicy.Policy], error) {
 	if os.Geteuid() != 0 {
-		return approvehelper.Recorder{}, errors.New(
+		return ifpolicy.Recorder[attachpolicy.Policy]{}, errors.New(
 			"record-approval writes the root-owned attachment policy file and must run as root")
 	}
-	account, err := user.Lookup(approvehelper.ServiceAccount)
+	account, err := user.Lookup(attachpolicy.ServiceAccount)
 	if err != nil {
-		return approvehelper.Recorder{}, fmt.Errorf("look up the %s service account: %w",
-			approvehelper.ServiceAccount, err)
+		return ifpolicy.Recorder[attachpolicy.Policy]{}, fmt.Errorf("look up the %s service account: %w",
+			attachpolicy.ServiceAccount, err)
 	}
 	uid, err := strconv.ParseUint(account.Uid, 10, 32)
 	if err != nil {
-		return approvehelper.Recorder{}, fmt.Errorf("uid %q of the %s account: %w",
-			account.Uid, approvehelper.ServiceAccount, err)
+		return ifpolicy.Recorder[attachpolicy.Policy]{}, fmt.Errorf("uid %q of the %s account: %w",
+			account.Uid, attachpolicy.ServiceAccount, err)
 	}
-	return approvehelper.Recorder{
-		PolicyPath: attachpolicy.DefaultPath(),
-		Trust:      attachpolicy.OperatorTrust(),
+	return ifpolicy.Recorder[attachpolicy.Policy]{
+		File:       attachpolicy.File(attachpolicy.DefaultPath(), ifpolicy.OperatorTrust()),
 		AllowedUID: uint32(uid),
-		Interfaces: approvehelper.HostInterfaces,
+		Interfaces: ifpolicy.HostInterfaces,
 	}, nil
 }

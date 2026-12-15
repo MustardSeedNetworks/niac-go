@@ -12,6 +12,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/MustardSeedNetworks/foundation/pkg/ifpolicy"
 	frl "github.com/MustardSeedNetworks/foundation/pkg/ratelimit"
 	"github.com/MustardSeedNetworks/foundation/pkg/supervise"
 	"github.com/gopacket/gopacket"
@@ -19,7 +20,6 @@ import (
 	"github.com/MustardSeedNetworks/niac-go/internal/api"
 	"github.com/MustardSeedNetworks/niac-go/internal/api/builtins"
 	"github.com/MustardSeedNetworks/niac-go/internal/api/tokenstore"
-	"github.com/MustardSeedNetworks/niac-go/internal/approvehelper"
 	"github.com/MustardSeedNetworks/niac-go/internal/attachpolicy"
 	"github.com/MustardSeedNetworks/niac-go/internal/capacity"
 	"github.com/MustardSeedNetworks/niac-go/internal/capture"
@@ -107,12 +107,12 @@ type Config struct {
 	// same one AttachmentPolicies was read from, and AttachmentPolicyTrust
 	// says whose files it accepts. An empty path records no approval.
 	AttachmentPolicyFile  string
-	AttachmentPolicyTrust attachpolicy.Trust
+	AttachmentPolicyTrust ifpolicy.Trust
 	// AttachmentHelper edits AttachmentPolicyFile for a daemon that cannot
 	// write it: the Linux service account, through the root helper behind
 	// niac-attachment-approve.socket (ADR 0011). Nil where the daemon writes
 	// the file itself or has no helper.
-	AttachmentHelper func(approvehelper.Request) (approvehelper.Reply, error)
+	AttachmentHelper func(attachpolicy.Request) (ifpolicy.Reply, error)
 	// AttachmentPolicyFlags are the --attachment-policy flags alone, which a
 	// reload of the file merges with what the file then holds.
 	AttachmentPolicyFlags []fabric.PhysicalAttachmentPolicy

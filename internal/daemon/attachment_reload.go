@@ -32,7 +32,7 @@ func (d *Daemon) ReloadAttachmentPolicies() error {
 	if path == "" {
 		return nil
 	}
-	fromFile, err := attachpolicy.Load(path, d.cfg.AttachmentPolicyTrust)
+	fromFile, err := attachpolicy.File(path, d.cfg.AttachmentPolicyTrust).Load()
 	if err != nil {
 		return fmt.Errorf("reload %s: %w; the daemon keeps its current approvals", path, err)
 	}

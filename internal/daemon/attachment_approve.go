@@ -7,9 +7,9 @@ import (
 	"slices"
 
 	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
+	"github.com/MustardSeedNetworks/foundation/pkg/ifpolicy"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/api"
-	"github.com/MustardSeedNetworks/niac-go/internal/approvehelper"
 	"github.com/MustardSeedNetworks/niac-go/internal/attachpolicy"
 	"github.com/MustardSeedNetworks/niac-go/internal/capture"
 	"github.com/MustardSeedNetworks/niac-go/internal/fabric"
@@ -64,7 +64,7 @@ func (d *Daemon) ApproveAttachment(request api.AttachmentApproval) ([]string, er
 	if len(merged) == len(d.cfg.AttachmentPolicies) {
 		return nil, nil
 	}
-	if err = d.writePolicyFile(approvehelper.Request{Verb: approvehelper.VerbAdd, Policy: policy}, names); err != nil {
+	if err = d.writePolicyFile(attachpolicy.Request{Verb: ifpolicy.VerbAdd, Entry: policy}, names); err != nil {
 		return nil, err
 	}
 	d.cfg.AttachmentPolicies = merged
@@ -90,7 +90,7 @@ func (d *Daemon) replaceApproval(policy attachpolicy.Policy, names []string) ([]
 		}) {
 		return nil, nil
 	}
-	request := approvehelper.Request{Verb: approvehelper.VerbReplace, Policy: policy}
+	request := attachpolicy.Request{Verb: ifpolicy.VerbReplace, Entry: policy}
 	if err := d.writePolicyFile(request, names); err != nil {
 		return nil, err
 	}
@@ -103,15 +103,15 @@ func (d *Daemon) replaceApproval(policy attachpolicy.Policy, names []string) ([]
 // niac-attachment-approve.socket for the Linux service account (ADR 0011),
 // and otherwise not at all, naming the root command. Every way it can fail is
 // an answer the administrator can act on. The caller holds policyMu.
-func (d *Daemon) writePolicyFile(request approvehelper.Request, names []string) error {
+func (d *Daemon) writePolicyFile(request attachpolicy.Request, names []string) error {
 	path := d.cfg.AttachmentPolicyFile
-	if path != "" && attachpolicy.CanWrite(d.cfg.AttachmentPolicyTrust) {
-		err := editPolicyFile(path, d.cfg.AttachmentPolicyTrust, request)
+	if path != "" && ifpolicy.CanWrite(d.cfg.AttachmentPolicyTrust) {
+		err := editPolicyFile(attachpolicy.File(path, d.cfg.AttachmentPolicyTrust), request)
 		switch {
-		case errors.Is(err, attachpolicy.ErrUntrusted):
+		case errors.Is(err, ifpolicy.ErrUntrusted):
 			return untrustedPolicyFile(path, err)
-		case errors.Is(err, attachpolicy.ErrAbsent):
-			return notApproved(request.Policy)
+		case errors.Is(err, ifpolicy.ErrAbsent):
+			return notApproved(request.Entry)
 		case err != nil:
 			return fmt.Errorf("edit attachment policy file %s: %w", path, err)
 		}
@@ -124,7 +124,7 @@ func (d *Daemon) writePolicyFile(request approvehelper.Request, names []string) 
 			commandHint(request))
 	}
 	reply, err := d.cfg.AttachmentHelper(request)
-	if errors.Is(err, approvehelper.ErrUnavailable) {
+	if errors.Is(err, ifpolicy.ErrUnavailable) {
 		return apierr.Wrap(err, apierr.Unavailable,
 			"The approval helper that edits approvals for the niac service account is not running.",
 			"Start it with `sudo systemctl enable --now niac-attachment-approve.socket`, then try again.")
@@ -136,17 +136,17 @@ func (d *Daemon) writePolicyFile(request approvehelper.Request, names []string) 
 }
 
 // editPolicyFile is writePolicyFile for a daemon that writes the file itself.
-func editPolicyFile(path string, trust attachpolicy.Trust, request approvehelper.Request) error {
+func editPolicyFile(file ifpolicy.File[attachpolicy.Policy], request attachpolicy.Request) error {
 	var err error
 	switch request.Verb {
-	case approvehelper.VerbAdd:
-		_, err = attachpolicy.Add(path, trust, request.Policy)
-	case approvehelper.VerbReplace:
-		_, err = attachpolicy.Replace(path, trust, request.Policy)
-	case approvehelper.VerbRemove:
-		err = attachpolicy.Remove(path, trust, request.Policy)
-	case approvehelper.VerbChange:
-		_, err = attachpolicy.Change(path, trust, request.Policy, request.To)
+	case ifpolicy.VerbAdd:
+		_, err = file.Add(request.Entry)
+	case ifpolicy.VerbReplace:
+		_, _, err = file.Replace(request.Entry)
+	case ifpolicy.VerbRemove:
+		_, err = file.Remove(request.Entry)
+	case ifpolicy.VerbChange:
+		_, _, err = file.Change(request.Entry, request.To)
 	}
 	return err
 }
@@ -154,23 +154,23 @@ func editPolicyFile(path string, trust attachpolicy.Trust, request approvehelper
 // applied is policies after request, the same edit the policy file just took,
 // so the daemon approves the change at once; the file watcher's next reload
 // reads the same set back.
-func applied(policies []attachpolicy.Policy, request approvehelper.Request) []attachpolicy.Policy {
+func applied(policies []attachpolicy.Policy, request attachpolicy.Request) []attachpolicy.Policy {
 	without := func(set []attachpolicy.Policy, gone attachpolicy.Policy) []attachpolicy.Policy {
 		return slices.DeleteFunc(slices.Clone(set), func(held attachpolicy.Policy) bool {
 			return attachpolicy.Format(held) == attachpolicy.Format(gone)
 		})
 	}
 	switch request.Verb {
-	case approvehelper.VerbAdd:
-		return attachpolicy.Merge(policies, []attachpolicy.Policy{request.Policy})
-	case approvehelper.VerbRemove:
-		return without(policies, request.Policy)
-	case approvehelper.VerbChange:
-		policies = without(policies, request.Policy)
-		request = approvehelper.Request{Verb: approvehelper.VerbReplace, Policy: request.To}
-	case approvehelper.VerbReplace:
+	case ifpolicy.VerbAdd:
+		return attachpolicy.Merge(policies, []attachpolicy.Policy{request.Entry})
+	case ifpolicy.VerbRemove:
+		return without(policies, request.Entry)
+	case ifpolicy.VerbChange:
+		policies = without(policies, request.Entry)
+		request = attachpolicy.Request{Verb: ifpolicy.VerbReplace, Entry: request.To}
+	case ifpolicy.VerbReplace:
 	}
-	approval := attachpolicy.Transition(policies, request.Policy)
+	approval := attachpolicy.Transition(policies, request.Entry)
 	for _, old := range approval.Replaced {
 		policies = without(policies, old)
 	}
@@ -208,46 +208,46 @@ func notApproved(policy attachpolicy.Policy) error {
 // helperRefusal maps the helper's verdict to the daemon's answer; nil when
 // the file now reflects the request.
 func helperRefusal(
-	reply approvehelper.Reply, request approvehelper.Request, path string, names []string,
+	reply ifpolicy.Reply, request attachpolicy.Request, path string, names []string,
 ) error {
 	cause := errors.New(reply.Message)
-	target := request.Policy
-	if request.Verb == approvehelper.VerbChange {
+	target := request.Entry
+	if request.Verb == ifpolicy.VerbChange {
 		target = request.To
 	}
-	switch reply.Outcome {
-	case approvehelper.Added, approvehelper.Present, approvehelper.Removed, approvehelper.Changed:
+	switch reply.Verdict {
+	case ifpolicy.VerdictAdded, ifpolicy.VerdictPresent, ifpolicy.VerdictRemoved, ifpolicy.VerdictChanged:
 		return nil
-	case approvehelper.NotFound:
+	case ifpolicy.VerdictNotFound:
 		return interfaceNotFound(target.Interface, names, cause)
-	case approvehelper.Absent:
-		return notApproved(request.Policy)
-	case approvehelper.Invalid:
+	case ifpolicy.VerdictAbsent:
+		return notApproved(request.Entry)
+	case ifpolicy.VerdictInvalid:
 		return apierr.Wrap(cause, apierr.InvalidInput,
 			"The approval helper refused "+attachpolicy.Format(target)+" as malformed.",
 			"Use direct, access with one VLAN from 1 to 4094, or trunk with VLANs in ascending order.").
 			WithField("mode")
-	case approvehelper.Conflict:
+	case ifpolicy.VerdictConflict:
 		entry := attachpolicy.Format(target)
 		return apierr.Wrap(cause, apierr.Conflict,
 			fmt.Sprintf("%s contradicts an approval already in %s.", entry, path),
 			"Pick the mode the interface is already approved for, or change that approval in Settings > "+
 				"Interfaces or with `"+replaceCommand(entry)+"`; the daemon applies it without a restart.").WithField("mode")
-	case approvehelper.Untrusted:
+	case ifpolicy.VerdictUntrusted:
 		return untrustedPolicyFile(path, cause)
-	case approvehelper.Refused:
+	case ifpolicy.VerdictRefused:
 		return apierr.Wrap(cause, apierr.PermissionDenied,
 			"The approval helper accepts requests only from the niac service account.", commandHint(request))
-	case approvehelper.Failed:
+	case ifpolicy.VerdictFailed:
 	}
 	return helperBroken(cause, request)
 }
 
 // helperBroken answers a helper that failed or dropped the connection without
 // a verdict: its journal says why, and root can make the change by hand.
-func helperBroken(cause error, request approvehelper.Request) error {
+func helperBroken(cause error, request attachpolicy.Request) error {
 	return apierr.Wrap(cause, apierr.Unavailable,
-		"The approval helper could not apply "+request.Line()+": "+cause.Error()+".",
+		"The approval helper could not apply "+request.Line(attachpolicy.Codec{})+": "+cause.Error()+".",
 		"See why with `journalctl -u 'niac-attachment-approve@*'`; meanwhile "+commandHint(request))
 }
 
@@ -284,17 +284,17 @@ func replaceCommand(entry string) string {
 }
 
 // commandHint names the CLI lines that make request from a privileged shell.
-func commandHint(request approvehelper.Request) string {
+func commandHint(request attachpolicy.Request) string {
 	var lines string
 	switch request.Verb {
-	case approvehelper.VerbAdd:
-		lines = "`" + privileged("niac attachment-policy add "+attachpolicy.Format(request.Policy)) + "`"
-	case approvehelper.VerbReplace:
-		lines = "`" + replaceCommand(attachpolicy.Format(request.Policy)) + "`"
-	case approvehelper.VerbRemove:
-		lines = "`" + privileged("niac attachment-policy remove "+attachpolicy.Format(request.Policy)) + "`"
-	case approvehelper.VerbChange:
-		lines = "`" + privileged("niac attachment-policy remove "+attachpolicy.Format(request.Policy)) +
+	case ifpolicy.VerbAdd:
+		lines = "`" + privileged("niac attachment-policy add "+attachpolicy.Format(request.Entry)) + "`"
+	case ifpolicy.VerbReplace:
+		lines = "`" + replaceCommand(attachpolicy.Format(request.Entry)) + "`"
+	case ifpolicy.VerbRemove:
+		lines = "`" + privileged("niac attachment-policy remove "+attachpolicy.Format(request.Entry)) + "`"
+	case ifpolicy.VerbChange:
+		lines = "`" + privileged("niac attachment-policy remove "+attachpolicy.Format(request.Entry)) +
 			"`, then `" + replaceCommand(attachpolicy.Format(request.To)) + "`"
 	}
 	if runtime.GOOS == "windows" {

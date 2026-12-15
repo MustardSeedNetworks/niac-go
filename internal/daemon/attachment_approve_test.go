@@ -12,10 +12,11 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/MustardSeedNetworks/foundation/pkg/ifpolicy"
+
 	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/api"
-	"github.com/MustardSeedNetworks/niac-go/internal/approvehelper"
 	"github.com/MustardSeedNetworks/niac-go/internal/attachpolicy"
 	"github.com/MustardSeedNetworks/niac-go/internal/fabric"
 )
@@ -27,7 +28,7 @@ func approvingDaemon(t *testing.T, policies ...fabric.PhysicalAttachmentPolicy) 
 		cfg: Config{
 			AttachmentPolicies:    policies,
 			AttachmentPolicyFile:  path,
-			AttachmentPolicyTrust: attachpolicy.ProcessTrust(),
+			AttachmentPolicyTrust: ifpolicy.ProcessTrust(),
 		},
 		listInterfaces: func() ([]string, error) { return []string{"en10", "lo0"}, nil },
 	}, path
@@ -150,7 +151,7 @@ func TestApprovedAttachmentIsWhatTheNextDaemonLoads(t *testing.T) {
 	if _, err := d.ApproveAttachment(wire(policy)); err != nil {
 		t.Fatal(err)
 	}
-	loaded, err := attachpolicy.Load(path, attachpolicy.ProcessTrust())
+	loaded, err := attachpolicy.File(path, ifpolicy.ProcessTrust()).Load()
 	if err != nil || len(loaded) != 1 || attachpolicy.Format(loaded[0]) != "lo0=trunk:200,201" {
 		t.Fatalf("Load() = %v, %v; want lo0=trunk:200,201", loaded, err)
 	}
@@ -158,7 +159,7 @@ func TestApprovedAttachmentIsWhatTheNextDaemonLoads(t *testing.T) {
 
 func TestApproveAttachmentRefusesAFileItWouldNotTrust(t *testing.T) {
 	d, _ := approvingDaemon(t)
-	d.cfg.AttachmentPolicyTrust = attachpolicy.TrustUID(uint32(os.Geteuid()) + 1)
+	d.cfg.AttachmentPolicyTrust = ifpolicy.TrustUID(uint32(os.Geteuid()) + 1)
 	_, err := d.ApproveAttachment(wire(fabric.PhysicalAttachmentPolicy{Interface: "en10", Mode: fabric.ModeDirect}))
 	refusal, ok := apierr.As(err)
 	if !ok || refusal.Code != apierr.PermissionDenied ||
@@ -181,7 +182,7 @@ func TestConcurrentApprovalsAllLand(t *testing.T) {
 		})
 	}
 	wg.Wait()
-	loaded, err := attachpolicy.Load(path, attachpolicy.ProcessTrust())
+	loaded, err := attachpolicy.File(path, ifpolicy.ProcessTrust()).Load()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -198,41 +199,41 @@ func TestApproveAttachmentThroughTheHelper(t *testing.T) {
 	direct := fabric.PhysicalAttachmentPolicy{Interface: "en10", Mode: fabric.ModeDirect}
 	tests := []struct {
 		name     string
-		reply    approvehelper.Reply
+		reply    ifpolicy.Reply
 		err      error
 		wantCode apierr.Code
 		wantHint string
 	}{
-		{name: "added", reply: approvehelper.Reply{Outcome: approvehelper.Added}},
-		{name: "already in the file", reply: approvehelper.Reply{Outcome: approvehelper.Present}},
+		{name: "added", reply: ifpolicy.Reply{Verdict: ifpolicy.VerdictAdded}},
+		{name: "already in the file", reply: ifpolicy.Reply{Verdict: ifpolicy.VerdictPresent}},
 		{
-			name: "no helper listening", err: fmt.Errorf("%w: missing", approvehelper.ErrUnavailable),
+			name: "no helper listening", err: fmt.Errorf("%w: missing", ifpolicy.ErrUnavailable),
 			wantCode: apierr.Unavailable, wantHint: "systemctl enable --now niac-attachment-approve.socket",
 		},
 		{
 			name: "interface gone by the time the helper looked", wantCode: apierr.InterfaceNotFound,
-			reply: approvehelper.Reply{Outcome: approvehelper.NotFound, Message: "gone"}, wantHint: "en10",
+			reply: ifpolicy.Reply{Verdict: ifpolicy.VerdictNotFound, Message: "gone"}, wantHint: "en10",
 		},
 		{
 			name: "contradicts the file", wantCode: apierr.Conflict, wantHint: "niac attachment-policy",
-			reply: approvehelper.Reply{Outcome: approvehelper.Conflict, Message: "duplicate"},
+			reply: ifpolicy.Reply{Verdict: ifpolicy.VerdictConflict, Message: "duplicate"},
 		},
 		{
 			name: "file not root-owned", wantCode: apierr.PermissionDenied, wantHint: "regular file owned by",
-			reply: approvehelper.Reply{Outcome: approvehelper.Untrusted, Message: "mode 0666"},
+			reply: ifpolicy.Reply{Verdict: ifpolicy.VerdictUntrusted, Message: "mode 0666"},
 		},
 		{
 			name: "helper refuses this account", wantCode: apierr.PermissionDenied,
-			reply:    approvehelper.Reply{Outcome: approvehelper.Refused, Message: "uid 1000"},
+			reply:    ifpolicy.Reply{Verdict: ifpolicy.VerdictRefused, Message: "uid 1000"},
 			wantHint: "niac attachment-policy add en10=direct",
 		},
 		{
 			name: "malformed", wantCode: apierr.InvalidInput, wantHint: "ascending order",
-			reply: approvehelper.Reply{Outcome: approvehelper.Invalid, Message: "bad"},
+			reply: ifpolicy.Reply{Verdict: ifpolicy.VerdictInvalid, Message: "bad"},
 		},
 		{
 			name: "helper failed", wantCode: apierr.Unavailable, wantHint: "journalctl -u",
-			reply: approvehelper.Reply{Outcome: approvehelper.Failed, Message: "disk"},
+			reply: ifpolicy.Reply{Verdict: ifpolicy.VerdictFailed, Message: "disk"},
 		},
 		{
 			name: "helper closed without a reply", err: errors.New("unreadable reply"),
@@ -242,10 +243,10 @@ func TestApproveAttachmentThroughTheHelper(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			d, path := approvingDaemon(t)
-			d.cfg.AttachmentPolicyTrust = attachpolicy.TrustUID(uint32(os.Geteuid()) + 1)
+			d.cfg.AttachmentPolicyTrust = ifpolicy.TrustUID(uint32(os.Geteuid()) + 1)
 			var asked []string
-			d.cfg.AttachmentHelper = func(request approvehelper.Request) (approvehelper.Reply, error) {
-				asked = append(asked, request.Line())
+			d.cfg.AttachmentHelper = func(request attachpolicy.Request) (ifpolicy.Reply, error) {
+				asked = append(asked, request.Line(attachpolicy.Codec{}))
 				return tt.reply, tt.err
 			}
 			_, err := d.ApproveAttachment(wire(direct))

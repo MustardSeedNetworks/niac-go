@@ -10,12 +10,14 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/MustardSeedNetworks/foundation/pkg/ifpolicy"
+
 	"github.com/spf13/cobra"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/attachpolicy"
 )
 
-func testTrust() attachpolicy.Trust { return attachpolicy.TrustUID(uint32(os.Getuid())) }
+func testTrust() ifpolicy.Trust { return ifpolicy.TrustUID(uint32(os.Getuid())) }
 
 func policyFile(t *testing.T, content string, perm os.FileMode) string {
 	t.Helper()

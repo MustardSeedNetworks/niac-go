@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/MustardSeedNetworks/foundation/pkg/ifpolicy"
+
 	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/api"
@@ -28,7 +30,7 @@ func replaceDaemon(t *testing.T, file string, flagValues []string) (*Daemon, str
 	if err != nil {
 		t.Fatal(err)
 	}
-	fromFile, err := attachpolicy.Load(path, attachpolicy.ProcessTrust())
+	fromFile, err := attachpolicy.File(path, ifpolicy.ProcessTrust()).Load()
 	if err != nil {
 		t.Fatal(err)
 	}
