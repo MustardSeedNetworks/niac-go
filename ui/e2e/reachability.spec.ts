@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, type Locator, test } from '@playwright/test';
 
 /**
  * Mouse-reachability guards for Wave 6 (D1, D14).
@@ -7,20 +7,21 @@ import { expect, test } from '@playwright/test';
  * could not be clicked, because something else painted on top or the container
  * clipped them. Presence assertions pass against all of that; only geometry and
  * hit-testing catch it.
+ *
+ * Both tests left here need a layout engine (elementFromPoint, computed
+ * z-index). "A last tab activates on click" is not geometry and moved to
+ * src/components/HelpDrawer.tabs.test.tsx.
  */
 
 /** True when a click at the element's centre would actually reach it. */
-async function reachable(
-  page: import('@playwright/test').Page,
-  handle: import('@playwright/test').Locator,
-): Promise<boolean> {
+async function reachable(handle: Locator): Promise<boolean> {
   return handle.evaluate((el) => {
     const r = el.getBoundingClientRect();
     if (r.width === 0 || r.height === 0) return false;
     // Off-screen entirely?
     if (r.right <= 0 || r.bottom <= 0 || r.left >= innerWidth || r.top >= innerHeight) return false;
     const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
-    return hit === el || el.contains(hit) || Boolean(hit && hit.contains(el));
+    return hit === el || el.contains(hit) || Boolean(hit?.contains(el));
   });
 }
 
@@ -38,20 +39,9 @@ test.describe('Help drawer tabs (D1)', () => {
 
     for (let i = 0; i < count; i++) {
       const tab = tabs.nth(i);
-      const label = (await tab.innerText()).trim() || `tab ${i}`;
-      expect(await reachable(page, tab), `tab "${label}" is not reachable by mouse`).toBe(true);
+      const label = (await tab.textContent())?.trim() || `tab ${i}`;
+      expect(await reachable(tab), `tab "${label}" is not reachable by mouse`).toBe(true);
     }
-  });
-
-  test('a clipped tab actually activates when clicked', async ({ page }) => {
-    await page.goto('/');
-    await page.waitForLoadState('domcontentloaded');
-    await page.locator('button[aria-label="Open help"]').last().click();
-
-    // FAQ is the last tab — the one that used to sit furthest outside the drawer.
-    const faq = page.getByRole('tab').last();
-    await faq.click();
-    await expect(faq).toHaveAttribute('aria-selected', 'true');
   });
 });
 

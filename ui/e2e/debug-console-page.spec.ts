@@ -3,34 +3,10 @@ import { expect, test } from '@playwright/test';
 /**
  * Debug Console Page (/debug) E2E
  *
- * Covers the live-log debug surface:
- * - Page renders the "Debug Console" heading
- * - A reconnect / connection-status control is present
+ * The heading, the route and the live-status role are Vitest
+ * (App.primaryAction.test.tsx, pages/DebugConsolePage.status.test.tsx). What
+ * stays is the layout-shift check, which needs a real layout engine.
  */
-
-test.describe('Debug Console Page', () => {
-  test.beforeEach(async ({ page }) => {
-    await page.goto('/debug');
-    await page.waitForLoadState('domcontentloaded');
-  });
-
-  test('should render the Debug Console heading', async ({ page }) => {
-    await expect(page.getByTestId('page-header-title')).toBeVisible({
-      timeout: 10000,
-    });
-  });
-
-  test('should land on the /debug route', async ({ page }) => {
-    await expect(page).toHaveURL(/\/debug$/);
-  });
-
-  test('says the stream is live as a status, not a button', async ({ page }) => {
-    const status = page.getByTestId('debug-connection-status');
-    await expect(status).toHaveRole('status');
-    await expect(status).toContainText('Live');
-    await expect(page.getByRole('button', { name: 'Reconnect' })).toHaveCount(0);
-  });
-});
 
 // niac-go#2298: the first streamed line used to grow the log viewer and push
 // the debug-level panel out from under a hovering pointer.
