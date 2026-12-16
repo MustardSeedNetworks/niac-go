@@ -329,6 +329,9 @@ type ServerConfig struct {
 	// Updates looks for a newer release over DataDir while the operator has
 	// turned checking on (ADR 0012). Nil serves no update surface.
 	Updates *update.Checker
+	// StartUpdateTrigger runs the update trigger once an install request is
+	// saved, where no file watch does (Windows). Nil leaves it to the watch.
+	StartUpdateTrigger func(context.Context) error
 }
 
 // SimulationRequest represents a request to start a simulation.
@@ -537,8 +540,9 @@ type Server struct {
 	// updates looks for a newer release while the operator has turned
 	// checking on (ADR 0012); nil without a data directory. updateMu orders
 	// the settings and install-request writes.
-	updates  *update.Checker
-	updateMu sync.Mutex
+	updates            *update.Checker
+	startUpdateTrigger func(context.Context) error
+	updateMu           sync.Mutex
 }
 
 // NewServer returns a configured API server.
@@ -581,6 +585,7 @@ func NewServer(cfg ServerConfig) *Server {
 	}
 	srv.tokens, srv.tokenFileErr = initialTokenStore(cfg)
 	srv.updates = cfg.Updates
+	srv.startUpdateTrigger = cfg.StartUpdateTrigger
 	return srv
 }
 

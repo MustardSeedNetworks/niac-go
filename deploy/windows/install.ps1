@@ -285,7 +285,8 @@ function Install-ServiceCertificate {
 }
 
 # The daily update task, run as SYSTEM. Windows has no file watch for the
-# Install button, so an Install request also waits for this task's next run.
+# Install button, so the service starts this task when an install is requested
+# (updatepolicy.WindowsUpdateTask names it).
 function Register-UpdateTask {
     $action = New-ScheduledTaskAction -Execute $InstalledBinary -Argument "update --scheduled"
     $trigger = New-ScheduledTaskTrigger -Daily -At 3am

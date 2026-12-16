@@ -8,6 +8,10 @@ package updatepolicy
 
 import "github.com/MustardSeedNetworks/foundation/pkg/update"
 
+// WindowsUpdateTask is the scheduled task deploy/windows/install.ps1
+// registers to run `niac update --scheduled` as SYSTEM.
+const WindowsUpdateTask = "NiAC Update"
+
 // Product is NIAC's update policy. Only the niac package is updated: the
 // niac-content package is separate and keeps the version it was installed at.
 func Product() update.Product {

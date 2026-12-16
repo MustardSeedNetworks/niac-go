@@ -203,6 +203,12 @@ func (s *Server) handleUpdateInstall(w http.ResponseWriter, r *http.Request) {
 	s.logger.InfoContext(r.Context(), "update requested",
 		"event", "update.requested", "user", user, "running", avail.Running, "latest", avail.Latest,
 		"run_active", s.runActive())
+	if s.startUpdateTrigger != nil {
+		if err = s.startUpdateTrigger(r.Context()); err != nil {
+			s.logger.WarnContext(r.Context(), "the update trigger did not start; its daily run takes the request",
+				"event", "update.trigger_failed", "error", err)
+		}
+	}
 	s.writeUpdateState(w, r, http.StatusAccepted)
 }
 

@@ -277,15 +277,16 @@ sudo niac update --check off                 # no update request at all
 sudo niac update --source https://mirror.example/niac   # or a local directory
 ```
 
-**Installing.** An administrator presses **Install** in the notice and confirms
-with the password (a step-up, ADR 0010). The daemon writes
+**Installing.** An administrator presses **Install** in the notice and
+confirms with the password (a step-up, ADR 0010). The daemon writes
 `update-request.json` in its data directory, and a root trigger takes it:
 `niac-update.path` on Linux and the `com.niac.update` LaunchDaemon on macOS,
-within seconds. `niac update --scheduled` installs only a release newer than
-the running one, from the saved source, after verifying its signature and
-provenance; it then checks that `/__version` reports the new version with a
-non-empty `uiBuildHash`, and rolls back if not. The result shows as the last
-attempt in Settings.
+within seconds. On Windows the service starts the `NiAC Update` task itself.
+`niac update --scheduled` installs only a release newer than the running one,
+from the saved source, after verifying its signature and provenance; it then
+checks that `/__version` reports the new version with a non-empty
+`uiBuildHash`, and rolls back if not. The result shows as the last attempt in
+Settings.
 
 **Simulations.** An update never stops a running simulation. With one running,
 the install waits, and it starts once the last simulation is stopped. A
@@ -295,13 +296,13 @@ simulation cannot start while an update is installing.
 | --- | --- | --- |
 | Linux (`.deb`, `.rpm`) | `/var/lib/niac/.niac`, or `/var/lib/niac` once `/var/lib/niac/library` exists | `niac-update.timer` (daily), `niac-update.path` (Install) |
 | macOS (`.pkg`) | `/usr/local/niac/.niac` | `com.niac.update` (daily and Install) |
-| Windows (zip) | `%ProgramData%\NiAC` | the `NiAC Update` scheduled task (daily) |
+| Windows (zip) | `%ProgramData%\NiAC` | the `NiAC Update` scheduled task (daily, and started by the service on Install) |
 
 Known limits:
 
-- **Windows:** nothing watches the request file, so Install is taken by the
-  next run of the daily task (#3550). The update replaces `niac.exe` only; the
-  archive's other files keep the installed version (#3551).
+- **Windows:** the update replaces `niac.exe` only. What `install.ps1` set up
+  (the scheduled task, folder permissions) changes only when it is run again
+  from a newer archive (#3551).
 - **Archives:** the `.tar.gz` archives carry no update triggers, so nothing
   installs on its own. On Linux `niac update` refuses a binary that neither
   dpkg nor rpm owns; on macOS a manual `sudo niac update` installs the `.pkg`.
