@@ -1,3 +1,9 @@
+import type { ApiError as ActionErrorWire } from '@mustardseednetworks/auth-ui/errors';
+import {
+  isStepUpGrant,
+  isStepUpPasswordWrong,
+  isStepUpRequired,
+} from '@mustardseednetworks/auth-ui/stepup';
 import { requestJson } from './requestCore';
 
 /**
@@ -10,11 +16,6 @@ import { requestJson } from './requestCore';
 
 export const STEP_UP_HEADER = 'X-Niac-Step-Up';
 
-interface StepUpResponse {
-  token: string;
-  expiresAt: string;
-}
-
 /**
  * Neither request is retried: a retried password check counts as another
  * failure toward the lock, and a retried action would present a token the
@@ -24,13 +25,26 @@ export const NO_RETRY = { maxRetries: 0, baseDelay: 0 };
 
 /** Trade the password for the step-up header one guarded request carries. */
 export async function stepUpHeaders(password: string): Promise<Record<string, string>> {
-  const { token } = await requestJson<StepUpResponse>(
+  const grant = await requestJson<unknown>(
     '/api/v1/auth/step-up',
     { password },
     { method: 'POST' },
     NO_RETRY,
   );
-  return { [STEP_UP_HEADER]: token };
+  if (!isStepUpGrant(grant)) throw new Error('The step-up answer carried no token.');
+  return { [STEP_UP_HEADER]: grant.token };
+}
+
+/**
+ * The refusal the password field shows: a wrong password, or a step-up the
+ * action no longer accepts (expired or spent), which the password fixes too.
+ * Undefined for any other failure, which the dialog shows as usual.
+ */
+export function stepUpRefusal(error: ActionErrorWire | null): string | undefined {
+  if (error === null) return undefined;
+  return isStepUpPasswordWrong(error) || isStepUpRequired(error, STEP_UP_HEADER)
+    ? error.message
+    : undefined;
 }
 
 /** Send one JSON request that needs a step-up, confirmed with password. */

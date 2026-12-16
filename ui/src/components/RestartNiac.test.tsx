@@ -7,11 +7,21 @@ import { RestartNiac } from './RestartNiac';
 import { RestartProgress } from './RestartProgress';
 
 const restartNiac = vi.fn();
-const daemonStartedAt = vi.fn();
+const probeVersion = vi.fn<(signal: AbortSignal) => Promise<Response>>();
+/** What /__version answers: a daemon's startedAt, or nothing (null) mid-restart. */
+const answers = (...startedAts: (string | null)[]) => {
+  for (const startedAt of startedAts) {
+    probeVersion.mockImplementationOnce(() =>
+      startedAt === null
+        ? Promise.reject(new TypeError('Load failed'))
+        : Promise.resolve(Response.json({ startedAt })),
+    );
+  }
+};
 const scope = vi.hoisted(() => ({ isAdmin: true }));
 vi.mock('../api/restart', () => ({
   restartNiac: (password: string) => restartNiac(password),
-  daemonStartedAt: (signal: AbortSignal) => daemonStartedAt(signal),
+  probeVersion: (signal: AbortSignal) => probeVersion(signal),
 }));
 vi.mock('../contexts/ScopeContext', () => ({ useScope: () => scope }));
 
@@ -70,15 +80,13 @@ describe('RestartNiac', () => {
 });
 
 describe('RestartProgress', () => {
-  beforeEach(() => daemonStartedAt.mockReset());
+  beforeEach(() => probeVersion.mockReset());
 
   it('waits through the restart and goes to sign-in once a new daemon answers', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     try {
-      daemonStartedAt
-        .mockResolvedValueOnce('2026-12-09T12:00:00Z') // the old daemon, still draining
-        .mockResolvedValueOnce(null) // nothing answers
-        .mockResolvedValue('2026-12-09T12:00:09Z');
+      // The old daemon, still draining; then nothing answers; then the new one.
+      answers('2026-12-09T12:00:00Z', null, '2026-12-09T12:00:09Z');
       const onBack = vi.fn();
       render(<RestartProgress since="2026-12-09T12:00:00Z" onBack={onBack} />);
 
@@ -87,7 +95,7 @@ describe('RestartProgress', () => {
         await vi.advanceTimersByTimeAsync(3000);
       });
       expect(onBack).toHaveBeenCalledTimes(1);
-      expect(daemonStartedAt).toHaveBeenCalledTimes(3);
+      expect(probeVersion).toHaveBeenCalledTimes(3);
     } finally {
       vi.useRealTimers();
     }
@@ -96,7 +104,7 @@ describe('RestartProgress', () => {
   it('says what to check when NIAC does not come back', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     try {
-      daemonStartedAt.mockResolvedValue(null);
+      probeVersion.mockImplementation(() => Promise.resolve(new Response(null, { status: 503 })));
       render(<RestartProgress since="2026-12-09T12:00:00Z" onBack={vi.fn()} />);
       await act(async () => {
         await vi.advanceTimersByTimeAsync(121_000);

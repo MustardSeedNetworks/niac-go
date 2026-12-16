@@ -42,9 +42,11 @@ test('an administrator restarts NIAC in place and is sent to sign in', async ({
       await expect(dialog).toContainText('Restarting signs everyone out, including you.');
       await page.getByTestId('step-up-password').fill('not the password at all');
       await page.getByTestId('restart-niac-confirm').click();
-      await expect(page.getByTestId('restart-niac-error')).toContainText(
-        'That password is not correct.',
+      // The refusal is shown on the password field, not as a failed action.
+      await expect(page.getByTestId('step-up-password')).toHaveAccessibleDescription(
+        /That password is not correct\./,
       );
+      await expect(page.getByTestId('restart-niac-error')).toHaveCount(0);
       expect(await startedAt(request, baseURL)).toBe(before);
 
       await page.getByTestId('step-up-password').fill(TEST_CREDENTIALS.password);

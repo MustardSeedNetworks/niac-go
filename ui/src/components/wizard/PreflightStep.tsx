@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { toActionError } from '../../api/actionError';
+import { type ActionErrorWire, toActionError } from '../../api/actionError';
 import {
   approveAttachment,
   fetchAttachmentPolicies,
@@ -16,7 +16,6 @@ import type {
 import type { SimulationRequest } from '../../api/types';
 import { useScope } from '../../contexts/ScopeContext';
 import { useActionFailure } from '../../hooks/useActionFailure';
-import type { ActionErrorValue } from '../../shared/ActionError';
 import { Card } from '../../shared/Card';
 import { ActionButton } from '../../ui/ActionButton';
 import { ActionFailure } from '../../ui/ActionFailure';
@@ -260,7 +259,7 @@ export function PreflightStep({
   const [dialogKey, setDialogKey] = useState(0);
   const [approveOpen, setApproveOpen] = useState(false);
   const [approving, setApproving] = useState(false);
-  const [approveError, setApproveError] = useState<ActionErrorValue | null>(null);
+  const [approveError, setApproveError] = useState<ActionErrorWire | null>(null);
 
   const approveAndStart = async (policy: AttachmentPolicy, password: string) => {
     setApproving(true);

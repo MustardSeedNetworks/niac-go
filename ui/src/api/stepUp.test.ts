@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { requestWithStepUp, STEP_UP_HEADER } from './stepUp';
+import { requestWithStepUp, STEP_UP_HEADER, stepUpRefusal } from './stepUp';
 
 const fetchMock = vi.fn();
 
@@ -69,5 +69,38 @@ describe('requestWithStepUp', () => {
     );
     expect(paths.filter((path) => path === '/api/v1/auth/step-up')).toHaveLength(1);
     expect(paths).not.toContain('/api/v1/attachment-policies');
+  });
+
+  it('refuses a step-up answer without a token', async () => {
+    route({
+      '/api/v1/csrf-token': () => json(200, { token: 'csrf' }),
+      '/api/v1/auth/step-up': () => json(200, { expiresAt: '2026-12-09T00:05:00Z' }),
+    });
+
+    await expect(
+      requestWithStepUp('secret', '/api/v1/attachment-policies', {}, { method: 'POST' }),
+    ).rejects.toThrow('carried no token');
+    const paths = fetchMock.mock.calls.map(
+      ([input]) => new URL(String(input), 'https://niac.test').pathname,
+    );
+    expect(paths).not.toContain('/api/v1/attachment-policies');
+  });
+});
+
+describe('stepUpRefusal', () => {
+  const denied = (field: string) =>
+    ({ code: 'permission_denied', message: 'refused', field }) as const;
+
+  it('puts a wrong password and a refused step-up on the password field', () => {
+    expect(stepUpRefusal(denied('password'))).toBe('refused');
+    expect(stepUpRefusal(denied(STEP_UP_HEADER))).toBe('refused');
+  });
+
+  it('leaves every other failure to the dialog', () => {
+    expect(stepUpRefusal(null)).toBeUndefined();
+    expect(stepUpRefusal(denied('X-CSRF-Token'))).toBeUndefined();
+    expect(
+      stepUpRefusal({ code: 'invalid_input', message: 'bad', field: 'password' }),
+    ).toBeUndefined();
   });
 });

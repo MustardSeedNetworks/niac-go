@@ -1,7 +1,8 @@
 import type { TFunction } from 'i18next';
 import { type ReactElement, useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { toActionError } from '../api/actionError';
+import { type ActionErrorWire, toActionError } from '../api/actionError';
+import { stepUpRefusal } from '../api/stepUp';
 import {
   checkForUpdate,
   fetchUpdateState,
@@ -11,7 +12,6 @@ import {
   type UpdateState,
 } from '../api/update';
 import { useScope } from '../contexts/ScopeContext';
-import type { ActionErrorValue } from '../shared/ActionError';
 import { Button } from '../shared/Button';
 import { Modal } from '../shared/Modal';
 import { Toggle } from '../shared/Toggle';
@@ -31,11 +31,11 @@ export function UpdateSettings(): ReactElement {
   const dialogLabels = useDialogLabels();
   const { isAdmin } = useScope();
   const [state, setState] = useState<UpdateState | null>(null);
-  const [error, setError] = useState<ActionErrorValue | null>(null);
+  const [error, setError] = useState<ActionErrorWire | null>(null);
   const [busy, setBusy] = useState(false);
   const [installing, setInstalling] = useState(false);
   const [password, setPassword] = useState('');
-  const [installError, setInstallError] = useState<ActionErrorValue | null>(null);
+  const [installError, setInstallError] = useState<ActionErrorWire | null>(null);
 
   const load = useCallback(() => {
     fetchUpdateState()
@@ -228,12 +228,16 @@ export function UpdateSettings(): ReactElement {
             {state?.runActive ? t('updates.confirmWaits') : t('updates.confirmRestarts')}
           </p>
           <StepUpPasswordField
+            error={stepUpRefusal(installError)}
             value={password}
             onChange={setPassword}
             disabled={busy}
             onSubmit={() => void confirmInstall()}
           />
-          <ActionFailure error={installError} data-testid="update-install-error" />
+          <ActionFailure
+            error={stepUpRefusal(installError) === undefined ? installError : null}
+            data-testid="update-install-error"
+          />
         </div>
       </Modal>
     </div>

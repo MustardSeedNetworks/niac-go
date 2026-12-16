@@ -24,9 +24,9 @@ describe('parseApiError', () => {
       want: { code: 'not_found', message: 'Network not found', requestId: undefined },
     },
     {
-      name: 'does not read the retired {error} envelope as a code',
+      name: 'takes the code from the status, not the retired {error} envelope',
       body: JSON.stringify({ error: 'not_found', message: 'Network not found' }),
-      want: { code: 'API_ERROR', message: 'Network not found' },
+      want: { code: 'internal', message: 'Network not found' },
     },
     {
       name: 'leaves it unset for a body that is not JSON',

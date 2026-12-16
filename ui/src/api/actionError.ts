@@ -4,6 +4,9 @@ import {
   toApiError,
 } from '@mustardseednetworks/auth-ui/errors';
 import i18n from '../i18n';
+
+export type { ActionErrorWire };
+
 import { ApiError } from './errors';
 
 /**

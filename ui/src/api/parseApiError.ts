@@ -1,39 +1,37 @@
+import {
+  apiErrorFromBody,
+  type ApiErrorDetail as WireDetail,
+} from '@mustardseednetworks/auth-ui/errors';
 import { warnOnce } from '../utils/diagnostics';
 import { ApiError, type ApiErrorDetail } from './errors';
 
 /**
  * Server error payloads are foundation apierr bodies: `{code, message, hint,
- * field, details: [{field, reason}], requestId}` (ADR 0006). Surface the
- * message as the throwable's .message so callers don't end up rendering the
- * raw JSON blob, copy the code and field into ApiError so feature pages can
- * branch on the failure kind, and read a finding's `reason` as its `issue`.
+ * field, details: [{field, reason}], requestId}` (ADR 0006). auth-ui's
+ * `apiErrorFromBody` normalises them; this keeps the message as the
+ * throwable's .message so callers don't render the raw JSON blob, and reads
+ * each finding's source position. A body that is not JSON, or carries no
+ * message, keeps its own text or the caller's fallback: auth-ui's stand-in
+ * sentence is not translated.
  */
 export function parseApiError(text: string, status: number, fallback = ''): ApiError {
-  if (text) {
-    try {
-      const parsed = JSON.parse(text) as {
-        code?: string;
-        message?: string;
-        details?: { field?: string; reason?: string }[];
-        requestId?: string;
-        hint?: string;
-        field?: string;
-      };
-      const message = parsed.message || fallback || text;
-      const code = parsed.code || 'API_ERROR';
-      return new ApiError(
-        message,
-        status,
-        code,
-        findings(parsed.details),
-        parsed.requestId,
-        parsed.hint,
-        parsed.field,
-      );
-    } catch (error) {
-      // Body wasn't JSON — fall through to raw text.
-      warnOnce('error-body-not-json', error);
-    }
+  let body: unknown;
+  try {
+    body = text ? JSON.parse(text) : undefined;
+  } catch (error) {
+    warnOnce('error-body-not-json', error);
+  }
+  if (typeof body === 'object' && body !== null && 'message' in body && body.message) {
+    const wire = apiErrorFromBody(status, body);
+    return new ApiError(
+      wire.message,
+      status,
+      wire.code,
+      findings(wire.details),
+      wire.requestId,
+      wire.hint,
+      wire.field,
+    );
   }
   return new ApiError(text || fallback || 'Request failed', status);
 }
@@ -42,10 +40,9 @@ export function parseApiError(text: string, status: number, fallback = ''): ApiE
 const POSITION = /^(?:(.*) \()?line (\d+)(?:, column (\d+))?\)?$/;
 
 /** The per-input findings, each as `issue`, with any source position as `line`/`column`. */
-function findings(details: { field?: string; reason?: string }[] | undefined): ApiErrorDetail[] {
-  if (!Array.isArray(details)) return [];
+function findings(details: readonly WireDetail[] | undefined): ApiErrorDetail[] {
+  if (details === undefined) return [];
   return details.flatMap(({ field, reason }) => {
-    if (reason === undefined) return [];
     const position = field?.match(POSITION);
     if (!position) return [field === undefined ? { issue: reason } : { field, issue: reason }];
     return [
