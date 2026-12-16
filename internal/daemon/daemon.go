@@ -32,6 +32,7 @@ import (
 	"github.com/MustardSeedNetworks/niac-go/internal/protocols"
 	"github.com/MustardSeedNetworks/niac-go/internal/replay"
 	"github.com/MustardSeedNetworks/niac-go/internal/storage"
+	"github.com/MustardSeedNetworks/niac-go/internal/updatepolicy"
 )
 
 // Sentinel errors for daemon package.
@@ -298,6 +299,7 @@ func (d *Daemon) Start() error {
 		InstallPack:         d.InstallPack,
 		RequestRestart:      d.RequestRestart,
 		Updates:             d.updateChecker(),
+		StartUpdateTrigger:  updatepolicy.StartTrigger,
 		// Stack, Config, etc. will be nil until simulation starts
 	}
 

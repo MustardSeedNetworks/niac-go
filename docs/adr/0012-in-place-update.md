@@ -26,7 +26,8 @@ must not interrupt. NIAC needs the same decision for its own runs.
    stops the last simulation, the daemon rewrites a waiting request, which
    fires the trigger (systemd `niac-update.path`, launchd `WatchPaths`). A
    daemon shutdown does not: its simulations come back after the restart.
-   Windows has no file watch, so the request waits for the daily task (#3550).
+   Windows has no file watch, so the service starts the `NiAC Update` task
+   itself after writing the request, here and on Install.
 4. **The UI says so.** `GET /api/v1/update` reports `runActive`, and the
    notice tells the operator the update installs once the simulation is
    stopped.

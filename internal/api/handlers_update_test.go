@@ -367,6 +367,51 @@ func TestUpdateInstall(t *testing.T) {
 	}
 }
 
+// TestUpdateInstallStartsTheTrigger: a saved request starts the trigger once;
+// a refused one does not start it.
+func TestUpdateInstallStartsTheTrigger(t *testing.T) {
+	for _, tt := range []struct {
+		name     string
+		settings update.Settings
+		want     int
+	}{
+		{"requested", update.Settings{Check: true}, 1},
+		{"checking off", update.Settings{}, 0},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			h, _ := updateStepUpHarness(t, "v1.3.0", tt.settings)
+			started := 0
+			h.server.startUpdateTrigger = func(context.Context) error {
+				started++
+				return nil
+			}
+			h.install(true)
+			if started != tt.want {
+				t.Fatalf("trigger started %d times, want %d", started, tt.want)
+			}
+		})
+	}
+}
+
+// TestUpdateInstallTriggerFails: the request stands when the trigger does not
+// start, because the trigger's daily run still takes it.
+func TestUpdateInstallTriggerFails(t *testing.T) {
+	h, dataDir := updateStepUpHarness(t, "v1.3.0", update.Settings{Check: true})
+	h.server.startUpdateTrigger = func(context.Context) error {
+		return errors.New("schtasks: access denied")
+	}
+	rec := h.install(true)
+	if rec.Code != http.StatusAccepted {
+		t.Fatalf("status = %d, want %d; body=%s", rec.Code, http.StatusAccepted, rec.Body)
+	}
+	if pending, err := update.PendingRequest(dataDir); err != nil || !pending {
+		t.Fatalf("request pending = %v (%v), want true", pending, err)
+	}
+	if logs := h.logs.String(); !strings.Contains(logs, "event=update.trigger_failed") {
+		t.Fatalf("a trigger that did not start must be logged:\n%s", logs)
+	}
+}
+
 // TestUpdateStateReportsARunAndTheLastAttempt: the notice says when a running
 // simulation holds the update back, and what the last attempt did.
 func TestUpdateStateReportsARunAndTheLastAttempt(t *testing.T) {

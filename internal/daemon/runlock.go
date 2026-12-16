@@ -3,6 +3,7 @@
 package daemon
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -78,4 +79,7 @@ func (d *Daemon) reraiseUpdateRequest() {
 	}
 	slog.Info("the simulation stopped; the waiting update installs now",
 		"event", "update.requested", "user", reraisedBy)
+	if err = updatepolicy.StartTrigger(context.Background()); err != nil {
+		logging.Warningf("start the update trigger; its daily run takes the request: %v", err)
+	}
 }
