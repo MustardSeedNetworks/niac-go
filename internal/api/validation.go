@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"net"
 	"net/url"
+	"regexp"
+	"runtime"
 	"slices"
 	"strconv"
 	"strings"
@@ -209,9 +211,40 @@ func isValidInterfaceChar(c rune) bool {
 	return isLowerLetter || isUpperLetter || isDigit || isAllowedSpecial
 }
 
-// validateInterfaceName validates interface name characters and length.
-// SECURITY FIX #182: Stricter validation to prevent path traversal and dangerous names.
+// validateInterfaceName validates an interface name for this host's OS.
 func validateInterfaceName(iface string) *apierr.Detail {
+	return validateInterfaceNameOn(runtime.GOOS, iface)
+}
+
+func validateInterfaceNameOn(goos, iface string) *apierr.Detail {
+	if goos == "windows" {
+		return validateWindowsInterfaceName(iface)
+	}
+	return validateUnixInterfaceName(iface)
+}
+
+// npcapDeviceName is the whole of a Windows capture device name: an adapter's
+// \Device\NPF_{GUID}, or Npcap's loopback adapter. Nothing else opens there.
+var npcapDeviceName = regexp.MustCompile(
+	`^\\Device\\NPF_(\{[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}\}|Loopback)$`,
+)
+
+func validateWindowsInterfaceName(iface string) *apierr.Detail {
+	if iface == "" {
+		return &apierr.Detail{Field: "interface", Reason: "interface name is required"}
+	}
+	if !npcapDeviceName.MatchString(iface) {
+		return &apierr.Detail{
+			Field:  "interface",
+			Reason: `interface must be a capture device such as \Device\NPF_{…}; list them with niac list interfaces`,
+		}
+	}
+	return nil
+}
+
+// validateUnixInterfaceName validates interface name characters and length.
+// SECURITY FIX #182: Stricter validation to prevent path traversal and dangerous names.
+func validateUnixInterfaceName(iface string) *apierr.Detail {
 	if iface == "" {
 		return &apierr.Detail{Field: "interface", Reason: "interface name is required"}
 	}
