@@ -190,11 +190,12 @@ func Open(cfg Config) (*Account, error) {
 // Sessions is the browser session manager.
 func (a *Account) Sessions() *session.Manager { return a.sessions }
 
-// epoch is the session manager's view of the account: 0, which no session
-// matches, when there is no account or it cannot be read.
-func (a *Account) epoch() uint64 {
+// epoch is the session manager's view of the named account: 0, which no
+// session matches, when there is no account, it cannot be read, or the name is
+// not the administrator's. Sessions are issued under acct.Username exactly.
+func (a *Account) epoch(account string) uint64 {
 	acct, err := a.store.Account()
-	if err != nil {
+	if err != nil || account != acct.Username {
 		return 0
 	}
 	return acct.Epoch

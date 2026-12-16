@@ -133,7 +133,7 @@ func TestUpdateScopes(t *testing.T) {
 				if rec.Code != want {
 					t.Fatalf("status = %d, want %d; body=%s", rec.Code, want, rec.Body)
 				}
-				if pending, _ := update.PendingRequest(dataDir); pending {
+				if _, pending, _ := update.PendingRequest(dataDir); pending {
 					t.Fatal("no API token may leave an install request")
 				}
 			})
@@ -350,7 +350,7 @@ func TestUpdateInstall(t *testing.T) {
 			if rec.Code != tt.wantStatus {
 				t.Fatalf("status = %d, want %d; body=%s", rec.Code, tt.wantStatus, rec.Body)
 			}
-			pending, err := update.PendingRequest(dataDir)
+			_, pending, err := update.PendingRequest(dataDir)
 			if err != nil || pending != tt.wantRequest {
 				t.Fatalf("request pending = %v (%v), want %v", pending, err, tt.wantRequest)
 			}
@@ -404,7 +404,7 @@ func TestUpdateInstallTriggerFails(t *testing.T) {
 	if rec.Code != http.StatusAccepted {
 		t.Fatalf("status = %d, want %d; body=%s", rec.Code, http.StatusAccepted, rec.Body)
 	}
-	if pending, err := update.PendingRequest(dataDir); err != nil || !pending {
+	if _, pending, err := update.PendingRequest(dataDir); err != nil || !pending {
 		t.Fatalf("request pending = %v (%v), want true", pending, err)
 	}
 	if logs := h.logs.String(); !strings.Contains(logs, "event=update.trigger_failed") {

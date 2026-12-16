@@ -237,6 +237,21 @@ func TestAccountSurvivesRestart(t *testing.T) {
 	}
 }
 
+// Sessions are bound per account: only the administrator's own name has an
+// epoch, and any other name gets 0, which no session matches.
+func TestEpochIsPerAccount(t *testing.T) {
+	t.Parallel()
+	a, _ := claimed(t)
+	if a.Epoch(account.DefaultUsername) == 0 {
+		t.Fatal("the administrator's epoch is 0 on a claimed account")
+	}
+	for _, name := range []string{"", "intruder", strings.ToUpper(account.DefaultUsername)} {
+		if got := a.Epoch(name); got != 0 {
+			t.Errorf("Epoch(%q) = %d, want 0", name, got)
+		}
+	}
+}
+
 func TestLogin(t *testing.T) {
 	t.Parallel()
 	tests := []struct {

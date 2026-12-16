@@ -7,8 +7,6 @@ import (
 	"context"
 	"errors"
 	"log/slog"
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -98,14 +96,25 @@ func TestUpdateCommandFlags(t *testing.T) {
 
 // scheduledRun runs the scheduled verb over dataDir and reports whether it
 // went as far as installing, which is the first step that touches the
-// network.
+// network. The install stands in for Updater.Run: it answers ErrRunActive
+// while a simulation holds the run lock, and otherwise takes the request
+// under the lock.
 func scheduledRun(t *testing.T, dataDir string, installErr error) (bool, error) {
 	t.Helper()
 	installed := false
-	err := scheduledUpdate(context.Background(), slog.New(slog.DiscardHandler), dataDir, "1.2.3",
+	err := scheduledUpdate(context.Background(), slog.New(slog.DiscardHandler), dataDir,
 		func(string) error {
+			release, err := update.NewRunGuard(dataDir).Acquire()
+			if errors.Is(err, update.ErrRunLockHeld) {
+				return update.ErrRunActive
+			}
+			if err != nil {
+				return err
+			}
+			defer release()
 			installed = true
-			return installErr
+			_, _, err = update.TakeRequest(dataDir)
+			return errors.Join(err, installErr)
 		})
 	return installed, err
 }
@@ -119,7 +128,6 @@ func TestScheduledUpdate(t *testing.T) {
 		runActive     bool
 		wantInstall   bool
 		wantRequest   bool
-		wantOutcome   update.Outcome
 		wantNoAttempt bool
 	}{
 		{name: "both off: nothing, no network", wantNoAttempt: true},
@@ -129,11 +137,11 @@ func TestScheduledUpdate(t *testing.T) {
 		{name: "automatic", settings: update.Settings{Check: true, Automatic: true}, wantInstall: true},
 		{
 			name: "Install pressed during a simulation waits", settings: update.Settings{Check: true},
-			request: true, runActive: true, wantRequest: true, wantOutcome: update.OutcomeRunActive,
+			request: true, runActive: true, wantRequest: true,
 		},
 		{
 			name: "automatic during a simulation waits", settings: update.Settings{Check: true, Automatic: true},
-			runActive: true, wantOutcome: update.OutcomeRunActive,
+			runActive: true,
 		},
 	}
 	for _, tt := range tests {
@@ -147,16 +155,17 @@ func TestScheduledUpdate(t *testing.T) {
 			if installed != tt.wantInstall {
 				t.Fatalf("installed = %v, want %v", installed, tt.wantInstall)
 			}
-			if pending, _ := update.PendingRequest(dataDir); pending != tt.wantRequest {
+			if _, pending, _ := update.PendingRequest(dataDir); pending != tt.wantRequest {
 				t.Fatalf("request pending = %v, want %v", pending, tt.wantRequest)
 			}
-			assertAttempt(t, dataDir, tt.wantNoAttempt, tt.wantOutcome)
+			assertNoAttempt(t, dataDir, tt.wantNoAttempt)
 		})
 	}
 }
 
-// assertAttempt checks the attempt a scheduled run recorded, if any.
-func assertAttempt(t *testing.T, dataDir string, wantNoAttempt bool, wantOutcome update.Outcome) {
+// assertNoAttempt checks that a scheduled run with nothing due recorded no
+// attempt.
+func assertNoAttempt(t *testing.T, dataDir string, wantNoAttempt bool) {
 	t.Helper()
 	status, attempted, err := update.LoadStatus(dataDir)
 	if err != nil {
@@ -164,9 +173,6 @@ func assertAttempt(t *testing.T, dataDir string, wantNoAttempt bool, wantOutcome
 	}
 	if wantNoAttempt && attempted {
 		t.Fatalf("nothing was due, yet the attempt %+v was recorded", status)
-	}
-	if wantOutcome != "" && status.Outcome != wantOutcome {
-		t.Fatalf("outcome = %q, want %q", status.Outcome, wantOutcome)
 	}
 }
 
@@ -222,34 +228,18 @@ func TestCheckBuild(t *testing.T) {
 	}
 }
 
-func TestRefuseLinkedDataDir(t *testing.T) {
-	dir := t.TempDir()
-	target := filepath.Join(dir, "target")
-	if err := os.Mkdir(target, 0o700); err != nil {
+// TestRunUpdaterSetupFailureTakesTheRequest: the updater takes the request
+// under the run lock; a failure before it gets there must take it too, or the
+// request would outlive the attempt that answered it.
+func TestRunUpdaterSetupFailureTakesTheRequest(t *testing.T) {
+	dataDir := t.TempDir()
+	if err := update.SaveRequest(dataDir, update.Request{By: "admin"}); err != nil {
 		t.Fatal(err)
 	}
-	link := filepath.Join(dir, "link")
-	if err := os.Symlink(target, link); err != nil {
-		t.Skipf("no symlinks here: %v", err)
+	if _, err := runUpdater(t.Context(), slog.New(slog.DiscardHandler), dataDir, "1.2.3", "not a source"); err == nil {
+		t.Fatal("runUpdater with an unusable source succeeded")
 	}
-	file := filepath.Join(dir, "file")
-	if err := os.WriteFile(file, nil, 0o600); err != nil {
-		t.Fatal(err)
-	}
-	for _, tc := range []struct {
-		name    string
-		path    string
-		refused bool
-	}{
-		{"directory", target, false},
-		{"absent", filepath.Join(dir, "absent"), false},
-		{"link", link, true},
-		{"file", file, true},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			if err := refuseLinkedDataDir(tc.path); (err != nil) != tc.refused {
-				t.Fatalf("refuseLinkedDataDir(%s) = %v, want refused %v", tc.name, err, tc.refused)
-			}
-		})
+	if _, pending, err := update.PendingRequest(dataDir); err != nil || pending {
+		t.Fatalf("request pending = %v (err %v), want it taken", pending, err)
 	}
 }

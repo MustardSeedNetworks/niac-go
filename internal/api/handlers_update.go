@@ -247,7 +247,7 @@ func (s *Server) updateState() (UpdateState, error) {
 	if attempted {
 		state.LastAttempt = &status
 	}
-	if state.RequestPending, err = update.PendingRequest(dataDir); err != nil {
+	if _, state.RequestPending, err = update.PendingRequest(dataDir); err != nil {
 		return UpdateState{}, updateFileUnreadable(err)
 	}
 	return state, nil

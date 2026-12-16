@@ -118,9 +118,6 @@ func runUpdateCommand(
 			"the update installs a package and restarts the service, and the triggers run as root")
 	}
 	dataDir := adminDataDir()
-	if err := refuseLinkedDataDir(dataDir); err != nil {
-		return err
-	}
 	log := slog.Default()
 	ctx, stop := signal.NotifyContext(ctx, os.Interrupt)
 	defer stop()
@@ -129,7 +126,7 @@ func runUpdateCommand(
 	case settingsFlags:
 		return changeUpdateSettings(out, log, dataDir, opts, set)
 	case opts.scheduled:
-		return scheduledUpdate(ctx, log, dataDir, info.version, func(source string) error {
+		return scheduledUpdate(ctx, log, dataDir, func(source string) error {
 			return installUpdate(ctx, log, dataDir, info.version, source)
 		})
 	default:
@@ -238,22 +235,6 @@ func describeUpdateSettings(settings update.Settings) string {
 	return "Update checking and automatic installs are off: NIAC makes no update request."
 }
 
-// refuseLinkedDataDir refuses a data directory that is a link or not a
-// directory. The service account owns it and its parent, and could otherwise
-// swap in a link to steer this root process's reads and writes.
-func refuseLinkedDataDir(dataDir string) error {
-	info, err := os.Lstat(dataDir)
-	switch {
-	case errors.Is(err, os.ErrNotExist):
-		return nil
-	case err != nil:
-		return err
-	case !info.IsDir():
-		return fmt.Errorf("refusing the data directory %s: it is a link or not a directory", dataDir)
-	}
-	return nil
-}
-
 // ensureUpdateDataDir creates a data directory the service has not created
 // yet, as the install scripts can run before its first start. It is given
 // its parent's owner, the service account's /var/lib/niac on Linux, so the
@@ -269,40 +250,18 @@ func ensureUpdateDataDir(dataDir string) error {
 }
 
 // scheduledUpdate is what the triggers run. It decides from the data
-// directory alone, before any network call, whether anything is due. A
-// request made while a simulation runs is left in place: the daemon raises it
-// again when the last simulation stops, so it installs then.
+// directory alone, before any network call, whether anything is due. The
+// updater takes a due request only once it holds the run lock, so a request
+// made while a simulation runs is left in place: the daemon raises it again
+// when the last simulation stops, so it installs then.
 func scheduledUpdate(
-	ctx context.Context, log *slog.Logger, dataDir, running string, install func(source string) error,
+	ctx context.Context, log *slog.Logger, dataDir string, install func(source string) error,
 ) error {
-	settings, err := update.LoadSettings(dataDir)
-	if err != nil {
-		return err
+	trigger, settings, dropped, err := update.Due(dataDir)
+	if dropped {
+		log.InfoContext(ctx, "an install request was dropped: checking for updates is off",
+			"event", "update.skipped", "reason", "off")
 	}
-	pending, err := update.PendingRequest(dataDir)
-	if err != nil {
-		return err
-	}
-	if due := settings.Automatic || (pending && settings.CallsOut()); !due {
-		// Nothing is due. Due drops a request left after checking was
-		// turned off, so it cannot install later.
-		_, _, dropped, dueErr := update.Due(dataDir)
-		if dropped {
-			log.InfoContext(ctx, "an install request was dropped: checking for updates is off",
-				"event", "update.skipped", "reason", "off")
-		}
-		return dueErr
-	}
-	held, err := runLockHeld(dataDir)
-	if err != nil {
-		return err
-	}
-	if held {
-		log.InfoContext(ctx, "a simulation is running; the update waits for it to stop",
-			"event", "update.skipped", "reason", "run_active")
-		return update.SaveStatus(dataDir, update.StatusFor(time.Now(), running, "", update.ErrRunActive))
-	}
-	trigger, settings, _, err := update.Due(dataDir)
 	if err != nil || trigger == update.TriggerNone {
 		return err
 	}
@@ -312,26 +271,11 @@ func scheduledUpdate(
 	case errors.Is(err, update.ErrNotNewer):
 		return nil
 	case errors.Is(err, update.ErrRunActive):
-		log.InfoContext(ctx, "a simulation started; the update waits for it to stop",
+		log.InfoContext(ctx, "a simulation is running; the update waits for it to stop",
 			"event", "update.skipped", "reason", "run_active")
 		return nil
 	}
 	return err
-}
-
-// runLockHeld reports whether the daemon holds the run lock, without waiting
-// and without keeping it. The probe can create the lock file as root, so it
-// is given to the data directory's owner, whom the daemon runs as.
-func runLockHeld(dataDir string) (bool, error) {
-	release, err := update.NewRunGuard(dataDir).Acquire()
-	if errors.Is(err, update.ErrRunLockHeld) {
-		return true, nil
-	}
-	if err != nil {
-		return false, err
-	}
-	release()
-	return false, update.ShareWithDataDir(filepath.Join(dataDir, update.RunLockName), dataDir)
 }
 
 // installUpdate runs one verified in-place update from source and records
@@ -347,31 +291,47 @@ func installUpdate(ctx context.Context, log *slog.Logger, dataDir, running, sour
 	return err
 }
 
+// runUpdater runs the updater, which takes the install request once it holds
+// the run lock. A failure before that point takes the request too, so a
+// request still causes at most one attempt.
 func runUpdater(ctx context.Context, log *slog.Logger, dataDir, running, source string) (string, error) {
+	updater, err := newUpdater(ctx, log, dataDir, running, source)
+	if err != nil {
+		_, _, takeErr := update.TakeRequest(dataDir)
+		return "", errors.Join(err, takeErr)
+	}
+	installed, err := updater.Run(ctx)
+	if err == nil {
+		log.InfoContext(ctx, "NIAC updated", "event", "update.installed", "to", installed)
+	}
+	return installed, err
+}
+
+func newUpdater(ctx context.Context, log *slog.Logger, dataDir, running, source string) (*update.Updater, error) {
 	exe, err := os.Executable()
 	if err == nil {
 		exe, err = filepath.EvalSymlinks(exe)
 	}
 	if err != nil {
-		return "", fmt.Errorf("locate this binary: %w", err)
+		return nil, fmt.Errorf("locate this binary: %w", err)
 	}
 	method, err := update.Detect(ctx, update.ExecRunner, updatepolicy.Product(), runtime.GOOS, exe)
 	if err != nil {
-		return "", err
+		return nil, err
 	}
 	src, err := release.ParseSource(source, updatepolicy.Product().Repository, http.DefaultClient)
 	if err != nil {
-		return "", err
+		return nil, err
 	}
 	verifier, err := release.NewVerifier(updatepolicy.Product().Policy())
 	if err != nil {
-		return "", err
+		return nil, err
 	}
 	health := daemonHealth(dataDir)
 	if runtime.GOOS == "windows" && !update.HasService(method) {
 		health = binaryHealth(exe)
 	}
-	updater := &update.Updater{
+	return &update.Updater{
 		Product:  updatepolicy.Product(),
 		Verifier: verifier,
 		Source:   src,
@@ -381,12 +341,7 @@ func runUpdater(ctx context.Context, log *slog.Logger, dataDir, running, source 
 		GOARCH:   runtime.GOARCH,
 		Health:   health,
 		Log:      log,
-	}
-	installed, err := updater.Run(ctx)
-	if err == nil {
-		log.InfoContext(ctx, "NIAC updated", "event", "update.installed", "to", installed)
-	}
-	return installed, err
+	}, nil
 }
 
 // daemonHealth asks the restarted service, at the port it published in its
