@@ -5,6 +5,43 @@ All notable changes to NIAC will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.151.0](https://github.com/MustardSeedNetworks/niac-go/compare/v0.150.5...v0.151.0) (2026-12-16)
+
+
+### Features
+
+* **update:** opt-in update check, notice and install ([#3553](https://github.com/MustardSeedNetworks/niac-go/issues/3553)) ([ea9027b](https://github.com/MustardSeedNetworks/niac-go/commit/ea9027b2efba12b8517c264e16da376b52f077cb))
+* **update:** start the Windows update task on Install; foundation v0.52.0 ([#3554](https://github.com/MustardSeedNetworks/niac-go/issues/3554)) ([a5f4939](https://github.com/MustardSeedNetworks/niac-go/commit/a5f49399608da79290ca95e18199ae44be52f3e1)), closes [#3550](https://github.com/MustardSeedNetworks/niac-go/issues/3550)
+
+
+### Bug Fixes
+
+* **api:** accept Windows capture device names on simulation start ([#3505](https://github.com/MustardSeedNetworks/niac-go/issues/3505)) ([8507bf0](https://github.com/MustardSeedNetworks/niac-go/commit/8507bf068cb002723c3d9b22fd5b36939d5eaf0f)), closes [#3491](https://github.com/MustardSeedNetworks/niac-go/issues/3491)
+* **behavior:** apply offset-zero timeline phases before the stack answers ([#3542](https://github.com/MustardSeedNetworks/niac-go/issues/3542)) ([6076124](https://github.com/MustardSeedNetworks/niac-go/commit/6076124165aa5349f57b1fb3a10f2a96b61b10e5)), closes [#3540](https://github.com/MustardSeedNetworks/niac-go/issues/3540)
+* **deps:** update @xyflow/react to v13 ([#3532](https://github.com/MustardSeedNetworks/niac-go/issues/3532)) ([a11c1ad](https://github.com/MustardSeedNetworks/niac-go/commit/a11c1ade85ca613c326c43417fc367b59e0123e6))
+* **deps:** update dependency @hookform/resolvers to v7 ([#3027](https://github.com/MustardSeedNetworks/niac-go/issues/3027)) ([e501ed7](https://github.com/MustardSeedNetworks/niac-go/commit/e501ed7fd9c2f36de5396c64aeb999d9b28e6502))
+* **deps:** update i18next to v27 and react-i18next to v18 ([#3531](https://github.com/MustardSeedNetworks/niac-go/issues/3531)) ([990d4fd](https://github.com/MustardSeedNetworks/niac-go/commit/990d4fdd3822cb1eeb1b543cfac59bc628678ace))
+
+
+### Tests
+
+* **e2e:** apply the E2E triage: cut, merge, move and de-flake ([#3545](https://github.com/MustardSeedNetworks/niac-go/issues/3545)) ([bba4235](https://github.com/MustardSeedNetworks/niac-go/commit/bba4235b7e7483e6eca5c88c521f25411f7f57d0))
+
+
+### Continuous Integration
+
+* **e2e:** record the history fixture through the daemon, drop the Go download ([#3536](https://github.com/MustardSeedNetworks/niac-go/issues/3536)) ([248cc09](https://github.com/MustardSeedNetworks/niac-go/commit/248cc099aa3721dd1fd6743067e44a02f4299245))
+* **release:** release at most once a day and skip CodeQL/License on release PRs ([#3534](https://github.com/MustardSeedNetworks/niac-go/issues/3534)) ([62451a4](https://github.com/MustardSeedNetworks/niac-go/commit/62451a444942bd8b21e7c35c446de5f89349ec78))
+* **wire:** run the macOS wire leg in the merge queue only ([#3526](https://github.com/MustardSeedNetworks/niac-go/issues/3526)) ([1955f12](https://github.com/MustardSeedNetworks/niac-go/commit/1955f1278608cc280aaeccf7f4f45196eeb2b206)), closes [#3525](https://github.com/MustardSeedNetworks/niac-go/issues/3525)
+
+
+### Miscellaneous
+
+* **deps:** update dependency @testing-library/jest-dom to v8 ([#3130](https://github.com/MustardSeedNetworks/niac-go/issues/3130)) ([50f37cf](https://github.com/MustardSeedNetworks/niac-go/commit/50f37cff436f0d0e48c8d3b8d018d45c095bb5b1))
+* **deps:** update dependency jsdom to v31 ([#3086](https://github.com/MustardSeedNetworks/niac-go/issues/3086)) ([da80cbd](https://github.com/MustardSeedNetworks/niac-go/commit/da80cbdd1ebf7fcd66ebcf4c1a23ef992d747a3b))
+* **deps:** update Go modules and UI minor dependencies ([#3543](https://github.com/MustardSeedNetworks/niac-go/issues/3543)) ([9020ac9](https://github.com/MustardSeedNetworks/niac-go/commit/9020ac95b5be62e2a3b865711f0e45f6a1853586))
+* **hooks:** make the pre-commit framework the only hook system ([#3538](https://github.com/MustardSeedNetworks/niac-go/issues/3538)) ([efd9dd8](https://github.com/MustardSeedNetworks/niac-go/commit/efd9dd87d56bcbceb37450817fef2a4484ab69b7)), closes [#3537](https://github.com/MustardSeedNetworks/niac-go/issues/3537)
+
 ## [0.150.5](https://github.com/MustardSeedNetworks/niac-go/compare/v0.150.4...v0.150.5) (2026-12-15)
 
 
