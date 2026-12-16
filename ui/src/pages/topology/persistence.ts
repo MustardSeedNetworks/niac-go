@@ -1,12 +1,16 @@
+import {
+  DEFAULT_LAYOUT_MODE,
+  LAYOUT_MODES,
+  type LayoutMode,
+} from '@mustardseednetworks/topology-map';
 import { warnOnce } from '../../utils/diagnostics';
-import { DEFAULT_LAYOUT_MODE, LAYOUT_MODES, type LayoutMode } from './layout';
 
 /**
  * localStorage-backed persistence helpers for the topology page.
  *
  * Two pieces of state survive page reload:
  *  1. User-dragged node positions, keyed by device name
- *  2. The chosen layout mode (hierarchical / concentric / grid)
+ *  2. The chosen layout mode (hierarchical / grid)
  *
  * All helpers are SSR-safe — they no-op when `window` is undefined.
  * Lives in its own file so TopologyPage.tsx stays under the
@@ -53,8 +57,9 @@ export function readSavedLayoutMode(): LayoutMode {
   if (typeof window === 'undefined') return DEFAULT_LAYOUT_MODE;
   try {
     const raw = window.localStorage.getItem(TOPOLOGY_LAYOUT_MODE_KEY);
-    if (LAYOUT_MODES.some((m) => m.mode === raw)) {
-      return raw as LayoutMode;
+    const saved = LAYOUT_MODES.find((mode) => mode === raw);
+    if (saved !== undefined) {
+      return saved;
     }
   } catch (error) {
     // SSR / quota — fall through.

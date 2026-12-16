@@ -1,14 +1,13 @@
+import { buildLayout, type TopologyFilter } from '@mustardseednetworks/topology-map';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { NeighborRecord, TopologyGraph } from '../../api/types';
 import { FakeLayoutWorker } from '../../test/fakeLayoutWorker';
-import type { TopologyFilter } from './graph';
-import * as layoutModule from './layout';
 import { useTopologyLayout } from './useTopologyLayout';
 
-vi.mock('./layout', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('./layout')>();
-  return { ...actual, layoutNodes: vi.fn(actual.layoutNodes) };
+vi.mock('@mustardseednetworks/topology-map', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@mustardseednetworks/topology-map')>();
+  return { ...actual, buildLayout: vi.fn(actual.buildLayout) };
 });
 
 vi.mock('./layoutWorker', async () => {
@@ -39,7 +38,7 @@ const base = {
   revision: 0,
 };
 
-const layoutRuns = () => vi.mocked(layoutModule.layoutNodes).mock.calls.length;
+const layoutRuns = () => vi.mocked(buildLayout).mock.calls.length;
 
 function render(initial: Partial<Parameters<typeof useTopologyLayout>[0]> = {}) {
   return renderHook((props) => useTopologyLayout(props), {
@@ -49,7 +48,7 @@ function render(initial: Partial<Parameters<typeof useTopologyLayout>[0]> = {}) 
 
 describe('useTopologyLayout', () => {
   beforeEach(() => {
-    vi.mocked(layoutModule.layoutNodes).mockClear();
+    vi.mocked(buildLayout).mockClear();
     FakeLayoutWorker.created = [];
   });
 

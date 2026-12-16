@@ -1,4 +1,17 @@
 import {
+  type DeviceNode as DeviceNodeType,
+  decorateEdges,
+  LAYOUT_MODES,
+  type LayoutMode,
+  type LinkEdge,
+  neighbourhood,
+  normalizeDeviceType,
+  sitesOf,
+  type TopologyFilter,
+  type TopologyLayout,
+} from '@mustardseednetworks/topology-map';
+import { placeNodes, useTierBands } from '@mustardseednetworks/topology-map/react';
+import {
   Background,
   BackgroundVariant,
   type Connection,
@@ -16,7 +29,6 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
-import { normalizeDeviceType } from '../constants/device-types';
 import { useDeviceTypeLabels } from '../hooks/useDeviceTypeLabels';
 import '@xyflow/react/dist/style.css';
 import { Network, Radar, RefreshCw } from 'lucide-react';
@@ -38,23 +50,14 @@ import {
   contextMenuItems,
   DeviceDetailsPanel,
   DeviceNode,
-  type DeviceNodeType,
-  LAYOUT_MODES,
-  type LayoutMode,
-  type LinkEdge,
   NeighborsView,
   readSavedLayoutMode,
   TierBands,
   TopologyLegend,
-  useTierBands,
   useTopologyExport,
   writeSavedLayoutMode,
 } from './topology';
-import type { TopologyLayout } from './topology/buildLayout';
 import { CanvasState } from './topology/CanvasState';
-import { placeNodes } from './topology/canvasNodes';
-import { neighbourhood, sitesOf, type TopologyFilter } from './topology/graph';
-import { decorateEdges } from './topology/labelPlacement';
 import { reframeAfterPaint } from './topology/reframe';
 import { TrunkEdge } from './topology/TrunkEdge';
 import { useProgressiveReveal } from './topology/useProgressiveReveal';
@@ -85,6 +88,17 @@ export function TopologyPage() {
   const { t } = useTranslation('pages');
   const deviceTypeLabels = useDeviceTypeLabels();
   const { t: tCommon } = useTranslation('common');
+  // The package names the modes; what a picker calls them is NIAC's copy.
+  const layoutModeCopy: Record<LayoutMode, { label: string; description: string }> = {
+    hierarchical: {
+      label: t('topology.header.layoutModes.hierarchical.label'),
+      description: t('topology.header.layoutModes.hierarchical.description'),
+    },
+    grid: {
+      label: t('topology.header.layoutModes.grid.label'),
+      description: t('topology.header.layoutModes.grid.description'),
+    },
+  };
   const navigate = useNavigate();
   const { sessionId } = useAppContext();
 
@@ -592,24 +606,25 @@ export function TopologyPage() {
                       which uses tablist; we use aria-pressed instead so
                       either pattern (radio or toggle) reads cleanly. */}
                   <div className="inline-flex rounded-lg border border-surface-border bg-bg-base/40 p-0.5">
-                    {LAYOUT_MODES.map((entry) => {
-                      const active = layoutMode === entry.mode;
+                    {LAYOUT_MODES.map((mode) => {
+                      const active = layoutMode === mode;
+                      const copy = layoutModeCopy[mode];
                       return (
-                        <Tooltip text={entry.description} key={entry.mode}>
+                        <Tooltip text={copy.description} key={mode}>
                           <button
                             type="button"
                             aria-pressed={active}
                             aria-label={t('topology.header.layoutModeAriaLabel', {
-                              label: entry.label,
+                              label: copy.label,
                             })}
-                            onClick={() => handleLayoutModeChange(entry.mode)}
+                            onClick={() => handleLayoutModeChange(mode)}
                             className={`rounded px-2.5 py-compact text-xs font-medium transition-colors ${
                               active
                                 ? 'bg-status-info/20 text-status-info-strong'
                                 : 'text-text-muted hover:bg-surface-hover hover:text-text-primary'
                             }`}
                           >
-                            {entry.label}
+                            {copy.label}
                           </button>
                         </Tooltip>
                       );

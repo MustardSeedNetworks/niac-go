@@ -1,5 +1,5 @@
+import type { DeviceNode, LinkEdge } from '@mustardseednetworks/topology-map';
 import { useEffect, useMemo, useState } from 'react';
-import type { DeviceNode, LinkEdge } from './types';
 
 /** Nodes added to the canvas per frame while a graph first appears. */
 const REVEAL_PER_FRAME = 60;

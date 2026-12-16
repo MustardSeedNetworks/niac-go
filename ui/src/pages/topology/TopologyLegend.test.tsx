@@ -1,8 +1,8 @@
 /**
  * TopologyLegend.test.tsx — PR 3f-2: the legend must document every
  * visual encoding the graph actually renders (TrunkEdge.tsx line
- * style/color/arrowheads, layout.ts utilization tiers, DeviceNode.tsx
- * status dots, and the focus/dimming behavior wired in TopologyPage).
+ * style/color/arrowheads, the package layout's utilization tiers,
+ * DeviceNode.tsx status dots, and the focus/dimming behavior wired in TopologyPage).
  * This locks the new entries so a future edit to the legend can't
  * silently drop one of them.
  */
@@ -42,14 +42,14 @@ describe('TopologyLegend — complete encoding coverage', () => {
     expect(screen.getByText('Discovered (LLDP/CDP)')).toBeInTheDocument();
   });
 
-  it('documents the amber/red utilization tiers (layout.ts utilizationStyle)', () => {
+  it('documents the amber/red utilization tiers (topology-map utilizationStyle)', () => {
     renderLegend();
     expect(screen.getByText('Utilization')).toBeInTheDocument();
     expect(screen.getByText('High (60–84%)')).toBeInTheDocument();
     expect(screen.getByText('Critical (85%+)')).toBeInTheDocument();
   });
 
-  it('documents single vs double arrowhead directionality (layout.ts bidirectional)', () => {
+  it('documents single vs double arrowhead directionality (topology-map bidirectional)', () => {
     renderLegend();
     expect(screen.getByText('Direction')).toBeInTheDocument();
     expect(screen.getByText('Single (access link)')).toBeInTheDocument();

@@ -7,14 +7,6 @@ export { ContextMenu, type ContextMenuItem } from './ContextMenu';
 export { type ContextMenuTarget, contextMenuItems } from './contextMenuItems';
 export { DeviceDetailsPanel } from './DeviceDetailsPanel';
 export { DeviceNode } from './DeviceNode';
-export {
-  createEdges,
-  DEFAULT_LAYOUT_MODE,
-  LAYOUT_MODES,
-  type LayoutMode,
-  layoutNodes,
-  pairKey,
-} from './layout';
 export { NeighborsView } from './NeighborsView';
 export {
   clearSavedPositions,
@@ -26,6 +18,4 @@ export {
 } from './persistence';
 export { TierBands } from './TierBands';
 export { TopologyLegend } from './TopologyLegend';
-export { deriveTiers, type Tier, type TierExtent, useTierBands } from './tiers';
-export type { DeviceNode as DeviceNodeType, DeviceNodeData, LinkEdge, LinkEdgeData } from './types';
 export { type TopologyExport, useTopologyExport } from './useTopologyExport';

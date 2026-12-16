@@ -1,3 +1,4 @@
+import { IN_FOCUS_CLASS, type LinkEdgeData } from '@mustardseednetworks/topology-map';
 import {
   BaseEdge,
   EdgeLabelRenderer,
@@ -7,8 +8,6 @@ import {
   type ViewportStore,
 } from '@xyflow/react';
 import { useTranslation } from 'react-i18next';
-import { IN_FOCUS_CLASS } from './labelPlacement';
-import type { LinkEdgeData } from './types';
 
 /**
  * TrunkEdge is the custom ReactFlow edge used for every topology

@@ -1,4 +1,10 @@
 import {
+  createEdges,
+  type DeviceNode as DeviceNodeType,
+  type LinkEdge,
+  layoutNodes,
+} from '@mustardseednetworks/topology-map';
+import {
   Background,
   BackgroundVariant,
   type Connection,
@@ -25,13 +31,7 @@ import { iconSizes } from '../../constants/sizes';
 import { useActionFailure } from '../../hooks/useActionFailure';
 import { useApiResource } from '../../hooks/useApiResource';
 import { useTheme } from '../../hooks/useTheme';
-import {
-  createEdges,
-  DeviceNode,
-  type DeviceNodeType,
-  type LinkEdge,
-  layoutNodes,
-} from '../../pages/topology';
+import { DeviceNode } from '../../pages/topology';
 import { TrunkEdge } from '../../pages/topology/TrunkEdge';
 import { Button } from '../../shared/Button';
 import { ActionFailure } from '../../ui/ActionFailure';

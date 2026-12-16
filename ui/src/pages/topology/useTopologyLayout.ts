@@ -1,9 +1,15 @@
+import {
+  filterGraph,
+  type LayoutMode,
+  type LayoutReply,
+  type LayoutRequest,
+  mergeLinks,
+  type TopologyFilter,
+  type TopologyLayout,
+} from '@mustardseednetworks/topology-map';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { NeighborRecord, TopologyGraph } from '../../api/types';
-import type { TopologyLayout } from './buildLayout';
-import { filterGraph, mergeLinks, type TopologyFilter } from './graph';
-import type { LayoutMode } from './layout';
-import { createLayoutWorker, type LayoutReply, type LayoutRequest } from './layoutWorker';
+import { createLayoutWorker } from './layoutWorker';
 
 interface TopologyLayoutInput {
   topology: TopologyGraph | null;

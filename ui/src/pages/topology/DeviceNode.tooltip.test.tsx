@@ -1,10 +1,10 @@
+import type { DeviceNodeData } from '@mustardseednetworks/topology-map';
 import { render, screen } from '@testing-library/react';
 import { ReactFlowProvider } from '@xyflow/react';
 import { I18nextProvider } from 'react-i18next';
 import { describe, expect, it } from 'vitest';
 import i18n from '../../i18n';
 import { DeviceNode } from './DeviceNode';
-import type { DeviceNodeData } from './types';
 
 function renderNode(data: Partial<DeviceNodeData>) {
   // ReactFlow's Handle component requires ReactFlowProvider in context.

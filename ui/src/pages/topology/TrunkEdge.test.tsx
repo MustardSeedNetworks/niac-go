@@ -25,10 +25,10 @@ vi.mock('@xyflow/react', async () => {
   };
 });
 
+import type { LinkEdgeData } from '@mustardseednetworks/topology-map';
+import { IN_FOCUS_CLASS } from '@mustardseednetworks/topology-map';
 import i18n from '../../i18n';
-import { IN_FOCUS_CLASS } from './labelPlacement';
 import { TrunkEdge } from './TrunkEdge';
-import type { LinkEdgeData } from './types';
 
 const REALISTIC_EDGE = { sourceX: 0, sourceY: 0, targetX: 200, targetY: 600 };
 

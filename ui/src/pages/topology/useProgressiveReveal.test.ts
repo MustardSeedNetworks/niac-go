@@ -1,6 +1,6 @@
+import type { DeviceNode, LinkEdge } from '@mustardseednetworks/topology-map';
 import { renderHook, waitFor } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import type { DeviceNode, LinkEdge } from './types';
 import { useProgressiveReveal } from './useProgressiveReveal';
 
 const nodes = (count: number): DeviceNode[] =>
