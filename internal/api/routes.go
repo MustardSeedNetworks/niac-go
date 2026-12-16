@@ -677,14 +677,11 @@ func (s *Server) startBackgroundTasks() {
 	s.logger.Info("[SSE] Server-Sent Events hub started")
 
 	// Tee slog into the SSE hub so the Protocol Debug Console gets
-	// real-time daemon logs. Idempotent: the first call installs a
-	// single global wrapper around the then-current slog.Default; later
-	// calls (e.g. a second daemon in tests, hot reload) just rotate the
-	// active hub via an atomic pointer. That avoids the handler-chain-
-	// growth deadlock from the old SetDefault-on-every-Start design.
-	// The wrapper filters out "[SSE]"-prefixed records so the hub's
-	// own log lines don't recurse.
-	sse.InstallLogTee(s.sseHub)
+	// real-time daemon logs: the process tee main installed broadcasts on
+	// this hub from now on. A second daemon (tests) just rotates the hub.
+	// The tee filters out "[SSE]"-prefixed records so the hub's own log
+	// lines don't recurse.
+	sse.SetLogHub(s.sseHub)
 }
 
 // startWorkers runs the SSE hub and the alert check

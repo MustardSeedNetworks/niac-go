@@ -3,23 +3,18 @@ package sse
 import (
 	"context"
 	"log/slog"
-	"os"
 	"strings"
-	"sync"
 	"sync/atomic"
-
-	"github.com/MustardSeedNetworks/foundation/pkg/redact"
 )
 
 // logHandler is a slog.Handler that tees every record through the
 // upstream handler AND broadcasts it on the SSE logs stream so the
 // Protocol Debug Console page sees daemon logs in real time.
 //
-// The handler is installed exactly once per process via InstallLogTee.
-// Subsequent calls (a second daemon in tests, hot reload, etc.) rotate
-// the active hub via an atomic pointer instead of wrapping slog.Default
-// again. That keeps the handler chain shallow no matter how many daemons
-// the test suite spins up.
+// The process builds it once, inside its redactor, with LogTee; daemons
+// point it at their hub with SetLogHub. Rotating the hub instead of wrapping
+// slog.Default again keeps the handler chain shallow no matter how many
+// daemons the test suite spins up.
 //
 // The stack's own diagnostics go through internal/logging, which writes to
 // its own io.Writer rather than slog, so they still do not appear here.
@@ -29,70 +24,34 @@ import (
 // routes through slog.Default, which is most of the newer code.
 type logHandler struct {
 	next slog.Handler
-	// hub is read via atomic.Pointer so daemon shutdown / re-init can
-	// swap or clear the active broadcast target without rebuilding the
-	// slog handler chain.
-	hub atomic.Pointer[Hub]
+	// hub is shared by every handler derived from this one, so a logger
+	// derived via slog.With(...) follows SetLogHub instead of freezing the hub
+	// it saw when it was derived.
+	hub *atomic.Pointer[Hub]
 }
 
-// getLogTee is a package-global because slog.SetDefault is itself a
-// process-global. The install-once + atomic hub rotation pattern is
-// what prevents the test-suite deadlock described on InstallLogTee; any
-// alternative that stuffs state somewhere else would either duplicate
-// the chain (the original bug) or hide globals inside an unexported
-// singleton with no practical difference.
+// logHub is the hub the process tee broadcasts on: one per process, because
+// the tee is the process logger's.
 //
-//nolint:gochecknoglobals // process-global tee paired with slog.SetDefault.
-var getLogTee = sync.OnceValue(func() *logHandler {
-	h := &logHandler{
-		next: slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelInfo}),
-	}
-	slog.SetDefault(slog.New(redact.NewHandler(h)))
-	return h
-})
+//nolint:gochecknoglobals // the process logger's tee target; see SetLogHub.
+var logHub atomic.Pointer[Hub]
 
-// InstallLogTee makes sure a single logHandler is wrapped around
-// the slog default and points its broadcast target at hub. Safe to call
-// multiple times — subsequent calls just rotate the active hub. Pass
-// nil to detach (e.g. on daemon shutdown).
-//
-// The "next" handler is intentionally a fresh text handler writing
-// straight to stderr rather than the existing slog default. Reason:
-// Go's log/log.go patches the standard log package at init so its
-// output writer routes through slog.Default().Handler. If sseLogTee
-// preserved slog.Default()'s prior handler (which is the package
-// default — defaultHandler), every log it emits would run:
-//
-//	slog.* → sseLogTee → defaultHandler → log.Output → log writer
-//	  → slog.Default()  ← which is sseLogTee again
-//
-// Same-goroutine recursion on log.mu, deadlocking the hub goroutine
-// during shutdown. Writing straight to stderr breaks the cycle and
-// preserves the operator-log behaviour callers expect.
-//
-// Idempotent + atomic-rotation is also the reentrancy strategy.
-// The previous design re-wrapped slog.Default on every daemon.Start(),
-// which in the test suite produced a chain that grew one layer per
-// test and eventually hung shutdown.
-func InstallLogTee(hub *Hub) {
-	getLogTee().hub.Store(hub)
+// LogTee returns the process tee in front of next, for the command to place
+// inside its redactor (logsetup.Encoder's design) before slog.SetDefault.
+// next must write to its sink directly, never through slog.Default: the
+// standard log package routes through slog.Default, so a next that did would
+// recurse on log.mu and deadlock the hub goroutine during shutdown.
+func LogTee(next slog.Handler) slog.Handler {
+	return newLogTee(&logHub, next)
 }
 
-// NewLogHandler is retained for callers / tests that want a fresh
-// wrapper without touching the process-wide default. The returned
-// handler has its own internal hub pointer; callers can update it via
-// SetHub. A nil hub falls through to next.
-//
-// Production code should prefer InstallLogTee — it makes sure the
-// process has exactly one tee no matter how many times the daemon
-// restarts.
-func NewLogHandler(hub *Hub, next slog.Handler) slog.Handler {
-	if next == nil {
-		next = slog.Default().Handler()
-	}
-	h := &logHandler{next: next}
-	h.hub.Store(hub)
-	return h
+func newLogTee(hub *atomic.Pointer[Hub], next slog.Handler) *logHandler {
+	return &logHandler{next: next, hub: hub}
+}
+
+// SetLogHub points the process tee at hub; nil detaches it (daemon shutdown).
+func SetLogHub(hub *Hub) {
+	logHub.Store(hub)
 }
 
 func (h *logHandler) Enabled(ctx context.Context, level slog.Level) bool {
@@ -118,20 +77,12 @@ func (h *logHandler) Handle(ctx context.Context, rec slog.Record) error {
 	return h.next.Handle(ctx, rec)
 }
 
-// WithAttrs and WithGroup intentionally return a fresh wrapper that
-// SHARES the same hub atomic pointer, not a copy of it. Otherwise
-// loggers derived via slog.With(...) would freeze the hub at the
-// moment of derivation and miss subsequent rotations.
 func (h *logHandler) WithAttrs(attrs []slog.Attr) slog.Handler {
-	clone := &logHandler{next: h.next.WithAttrs(attrs)}
-	clone.hub.Store(h.hub.Load())
-	return clone
+	return &logHandler{next: h.next.WithAttrs(attrs), hub: h.hub}
 }
 
 func (h *logHandler) WithGroup(name string) slog.Handler {
-	clone := &logHandler{next: h.next.WithGroup(name)}
-	clone.hub.Store(h.hub.Load())
-	return clone
+	return &logHandler{next: h.next.WithGroup(name), hub: h.hub}
 }
 
 func levelString(l slog.Level) string {

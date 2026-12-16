@@ -3,8 +3,12 @@ package sse
 import (
 	"log/slog"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/MustardSeedNetworks/foundation/pkg/logsetup"
+	"github.com/MustardSeedNetworks/foundation/pkg/redact"
 )
 
 // TestSSELogHandlerTeesNonSSE verifies that a normal log line (not
@@ -27,7 +31,7 @@ func TestSSELogHandlerTeesNonSSE(t *testing.T) {
 
 	// Install the tee using a discard next-handler so the test output
 	// stays clean.
-	logger := slog.New(NewLogHandler(hub, slog.NewTextHandler(&strings.Builder{}, nil)))
+	logger := slog.New(teeOn(hub, slog.NewTextHandler(&strings.Builder{}, nil)))
 	logger.Info("device created", "host", "router-1")
 
 	select {
@@ -60,7 +64,7 @@ func TestSSELogHandlerFiltersInternal(t *testing.T) {
 	defer func() { hub.unregister <- client }()
 	waitForClient(t, hub, StreamLogs, 1)
 
-	logger := slog.New(NewLogHandler(hub, slog.NewTextHandler(&strings.Builder{}, nil)))
+	logger := slog.New(teeOn(hub, slog.NewTextHandler(&strings.Builder{}, nil)))
 	logger.Info("[SSE] Client connected to stream", "stream", "logs")
 
 	// The tee should NOT have fed this back to the hub.
@@ -82,7 +86,7 @@ func TestSSELogHandlerForwardsToNext(t *testing.T) {
 
 	var captured strings.Builder
 	next := slog.NewTextHandler(&captured, nil)
-	logger := slog.New(NewLogHandler(hub, next))
+	logger := slog.New(teeOn(hub, next))
 
 	logger.Info("normal record")
 	logger.Info("[SSE] internal record")
@@ -102,7 +106,7 @@ func TestSSELogHandlerForwardsToNext(t *testing.T) {
 func TestSSELogHandlerNilHubFallsThrough(t *testing.T) {
 	var captured strings.Builder
 	next := slog.NewTextHandler(&captured, nil)
-	logger := slog.New(NewLogHandler(nil, next))
+	logger := slog.New(teeOn(nil, next))
 
 	logger.Info("hello")
 
@@ -140,10 +144,18 @@ func waitForClient(t *testing.T, hub *Hub, stream Stream, want int) {
 	t.Fatalf("hub did not register %d clients on %s within 200ms", want, stream)
 }
 
-// TestInstalledLogTeeRedacts: the process logger InstallLogTee installs
-// redacts before the tee, so neither the logs stream nor stderr sees a
-// secret.
-func TestInstalledLogTeeRedacts(t *testing.T) {
+// teeOn is a tee with its own hub pointer, so parallel tests do not share
+// the process tee's.
+func teeOn(hub *Hub, next slog.Handler) slog.Handler {
+	ptr := new(atomic.Pointer[Hub])
+	ptr.Store(hub)
+	return newLogTee(ptr, next)
+}
+
+// TestProcessLogTeeRedacts: the chain main installs, the redactor in front
+// of LogTee, keeps a secret off both the logs stream and stderr, and a logger
+// derived before SetLogHub still reaches the hub it is pointed at later.
+func TestProcessLogTeeRedacts(t *testing.T) {
 	hub := NewHub(Config{MaxMsgPerSec: 1000})
 	go hub.Run()
 	defer hub.Stop()
@@ -154,9 +166,12 @@ func TestInstalledLogTeeRedacts(t *testing.T) {
 	defer func() { hub.unregister <- client }()
 	waitForClient(t, hub, StreamLogs, 1)
 
-	InstallLogTee(hub)
-	defer InstallLogTee(nil)
-	slog.Info("agent refused", "community", "tee-secret", "detail", "password=tee-secret")
+	var stderr strings.Builder
+	derived := slog.New(redact.NewHandler(LogTee(logsetup.Encoder(&stderr, logsetup.Text, nil)))).
+		With("component", "agent")
+	SetLogHub(hub)
+	defer SetLogHub(nil)
+	derived.Info("agent refused", "community", "tee-secret", "detail", "password=tee-secret")
 
 	select {
 	case msg := <-client.send:
@@ -168,5 +183,8 @@ func TestInstalledLogTeeRedacts(t *testing.T) {
 		}
 	case <-time.After(500 * time.Millisecond):
 		t.Fatal("expected hub broadcast within 500ms, got nothing")
+	}
+	if strings.Contains(stderr.String(), "tee-secret") {
+		t.Errorf("stderr carries the secret: %s", stderr.String())
 	}
 }
