@@ -806,6 +806,16 @@
       "labelsButtonTitle": "Alternar las etiquetas de interfaz / VLAN / velocidad en los enlaces. Se muestran a partir de la mitad del zoom.",
       "labelsButtonLabel": "Etiquetas de enlace",
       "layoutModeAriaLabel": "Modo de diseño: {{label}}",
+      "layoutModes": {
+        "grid": {
+          "description": "Cuadrícula de paso fijo; ignora la conectividad",
+          "label": "Cuadrícula"
+        },
+        "hierarchical": {
+          "description": "Capas de arriba abajo: núcleo arriba, acceso abajo",
+          "label": "Jerárquico"
+        }
+      },
       "searchPlaceholder": "Buscar dispositivos por nombre…",
       "allSites": "Todos los sitios",
       "siteFilterAriaLabel": "Mostrar un solo sitio",

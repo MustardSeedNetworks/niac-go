@@ -10,9 +10,9 @@
  * can never absorb a click meant for a device.
  */
 
+import type { Tier } from '@mustardseednetworks/topology-map';
 import { ViewportPortal } from '@xyflow/react';
 import { useTranslation } from 'react-i18next';
-import type { Tier } from './tiers';
 
 /** i18n key per band, so the label is translated rather than drawn from the enum. */
 const LABEL_KEYS = {

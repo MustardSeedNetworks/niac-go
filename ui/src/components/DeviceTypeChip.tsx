@@ -1,4 +1,5 @@
-import { deviceTypeIcons, normalizeDeviceType } from '../constants/device-types';
+import { normalizeDeviceType } from '@mustardseednetworks/topology-map';
+import { deviceTypeIcons } from '@mustardseednetworks/topology-map/react';
 import { useDeviceTypeLabels } from '../hooks/useDeviceTypeLabels';
 import { CategoryChip } from '../shared/CategoryChip';
 

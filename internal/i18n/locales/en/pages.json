@@ -1221,6 +1221,16 @@
       "labelsButtonLabel": "Link labels",
       "labelsButtonTitle": "Toggle interface / VLAN / speed labels on edges. They show from half zoom up.",
       "layoutModeAriaLabel": "Layout mode: {{label}}",
+      "layoutModes": {
+        "grid": {
+          "description": "Fixed-pitch grid; ignores connectivity",
+          "label": "Grid"
+        },
+        "hierarchical": {
+          "description": "Layered top-down — core at top, access at bottom",
+          "label": "Hierarchical"
+        }
+      },
       "neighborsTabLabel": "Neighbors",
       "neighborsTabTitle": "Show LLDP/CDP neighbor relationships as a sortable table grouped by device",
       "resetButtonLabel": "Reset layout",

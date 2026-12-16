@@ -7,9 +7,9 @@
  * asserted for every one.
  */
 
+import type { DeviceNode, LinkEdge } from '@mustardseednetworks/topology-map';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { DeviceNode, LinkEdge } from './types';
 import { useTopologyExport } from './useTopologyExport';
 
 const exportTopology = vi.fn();

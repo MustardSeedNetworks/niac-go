@@ -8,9 +8,9 @@
  * because TopologyPage is over the file-size red flag without them.
  */
 
+import type { DeviceNode, LinkEdge } from '@mustardseednetworks/topology-map';
 import { useCallback, useState } from 'react';
 import { exportTopology } from '../../api/client';
-import type { DeviceNode, LinkEdge } from './types';
 
 /** Filename stem; the caller-visible date makes exports self-identifying. */
 function fileName(extension: string): string {

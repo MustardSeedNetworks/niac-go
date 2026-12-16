@@ -1,9 +1,9 @@
+import type { Tier } from '@mustardseednetworks/topology-map';
 import { render, screen } from '@testing-library/react';
 import { I18nextProvider } from 'react-i18next';
 import { describe, expect, it } from 'vitest';
 import i18n from '../../i18n';
 import { TierBand } from './TierBands';
-import type { Tier } from './tiers';
 
 function renderBands(tiers: Tier[]) {
   return render(

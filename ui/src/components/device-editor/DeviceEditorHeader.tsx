@@ -1,6 +1,7 @@
+import { normalizeDeviceType } from '@mustardseednetworks/topology-map';
+import { deviceTypeIcons } from '@mustardseednetworks/topology-map/react';
 import { AlertCircle, ArrowLeft, Check, RefreshCw, Save, Trash2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { deviceTypeIcons, normalizeDeviceType } from '../../constants/device-types';
 import { iconSizes } from '../../constants/sizes';
 import { Button } from '../../shared/Button';
 import { Card } from '../../shared/Card';

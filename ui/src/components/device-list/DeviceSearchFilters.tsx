@@ -1,7 +1,7 @@
+import { normalizeDeviceType } from '@mustardseednetworks/topology-map';
 import { LayoutGrid, LayoutList } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { DeviceType } from '../../api/types';
-import { normalizeDeviceType } from '../../constants/device-types';
 import { useDeviceTypeLabels } from '../../hooks/useDeviceTypeLabels';
 import { SearchInput } from '../../shared/SearchInput';
 import { SegmentedControl } from '../../shared/SegmentedControl';

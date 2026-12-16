@@ -1,8 +1,8 @@
+import type { LinkEdge } from '@mustardseednetworks/topology-map';
 import type { useNavigate } from 'react-router';
 import type { TopologyNode } from '../../api/types';
 import type { TFunction } from '../../i18n';
 import type { ContextMenuItem } from './ContextMenu';
-import type { LinkEdge } from './types';
 
 /**
  * Discriminated union of context-menu targets. Render-time exhaustive

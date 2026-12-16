@@ -6,20 +6,21 @@
  * discovered-vs-declared line style, utilization color/width tiers,
  * arrowhead directionality, and the neighborhood-focus dimming
  * behavior. Kept in sync with the rendering logic in DeviceNode.tsx,
- * TrunkEdge.tsx, and layout.ts — when one of those changes a visual
+ * TrunkEdge.tsx, and the topology-map package's layout — when one of those changes a visual
  * encoding, this legend needs the matching update.
  */
 
+import {
+  getTopologyDeviceColor,
+  normalizeDeviceType,
+  UTILIZATION_CRITICAL_COLOR,
+  UTILIZATION_HIGH_COLOR,
+} from '@mustardseednetworks/topology-map';
+import { getTopologyDeviceIcon } from '@mustardseednetworks/topology-map/react';
 import { Eye, EyeOff } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { DEVICE_TYPES as SCHEMA_DEVICE_TYPES } from '../../components/device-editor/generated/sections.generated';
-import {
-  getTopologyDeviceColor,
-  getTopologyDeviceIcon,
-  normalizeDeviceType,
-} from '../../constants/device-types';
 import { useDeviceTypeLabels } from '../../hooks/useDeviceTypeLabels';
-import { UTILIZATION_CRITICAL_COLOR, UTILIZATION_HIGH_COLOR } from './layout';
 
 interface TopologyLegendProps {
   show: boolean;
@@ -34,7 +35,7 @@ const LEGEND_DEVICE_TYPES: readonly string[] = SCHEMA_DEVICE_TYPES.filter((type)
 // Matches DeviceNode.tsx's statusColor map (bg-status-success /
 // bg-bg-muted / bg-status-warning) — kept as CSS custom properties so
 // the legend swatches track the same theme tokens as the live dots.
-// Matches layout.ts's linkSpeedColors / getEdgeColor.
+// Matches the topology-map package's linkSpeedColors / getEdgeColor.
 const LINK_SPEEDS = [
   { label: '100M', color: 'var(--color-link-100m)' },
   { label: '1G', color: 'var(--color-link-1g)' },
@@ -42,7 +43,7 @@ const LINK_SPEEDS = [
   { label: 'Trunk/LAG', color: 'var(--color-link-trunk)' },
 ];
 
-// Matches layout.ts's utilizationStyle buckets (25-59 % keeps the
+// Matches the topology-map package's utilizationStyle buckets (25-59 % keeps the
 // base color; only the amber/red tiers are visually distinct enough
 // to document).
 const UTILIZATION_TIERS = [

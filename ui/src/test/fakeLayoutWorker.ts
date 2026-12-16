@@ -1,5 +1,8 @@
-import { buildLayout } from '../pages/topology/buildLayout';
-import type { LayoutReply, LayoutRequest } from '../pages/topology/layoutWorker';
+import {
+  buildLayout,
+  type LayoutReply,
+  type LayoutRequest,
+} from '@mustardseednetworks/topology-map';
 
 /** jsdom has no Worker: answer each request on a later task, as a worker does. */
 export class FakeLayoutWorker extends EventTarget {

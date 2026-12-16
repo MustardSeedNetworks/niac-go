@@ -6,6 +6,8 @@
 @import "./theme/product-niac.css";
 @import "./theme/niac-theme.css";
 @source "../**/*.{js,ts,jsx,tsx}";
+/* Tailwind skips node_modules; the shared map's components use theme utilities. */
+@source "../node_modules/@mustardseednetworks/topology-map/dist";
 
 /* Tokens live in theme/: msn-shared.css (fleet canonical), product-niac.css
  * (NIAC's per-theme values) and niac-theme.css (the Tailwind @theme). Light
