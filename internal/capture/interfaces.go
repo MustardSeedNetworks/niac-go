@@ -44,7 +44,7 @@ var ErrInterfaceNotFound = errors.New("interface not found")
 
 // InterfaceExists checks if a network interface exists.
 func InterfaceExists(name string) bool {
-	devices, err := pcap.FindAllDevs()
+	devices, err := findAllDevs()
 	if err != nil {
 		logger := slog.Default()
 		logger.Error("Error finding devices", "error", err)
@@ -59,7 +59,7 @@ func InterfaceExists(name string) bool {
 
 // ListInterfaces writes all available network interfaces to w.
 func ListInterfaces(w io.Writer) {
-	devices, err := pcap.FindAllDevs()
+	devices, err := findAllDevs()
 	if err != nil {
 		logger := slog.Default()
 		logger.Error("Error finding devices", "error", err)
@@ -96,9 +96,9 @@ func ListInterfaces(w io.Writer) {
 
 // GetInterface returns information about a specific interface.
 func GetInterface(name string) (*pcap.Interface, error) {
-	devices, err := pcap.FindAllDevs()
+	devices, err := findAllDevs()
 	if err != nil {
-		return nil, fmt.Errorf("error finding devices: %w", err)
+		return nil, err
 	}
 
 	for _, device := range devices {
@@ -112,12 +112,7 @@ func GetInterface(name string) (*pcap.Interface, error) {
 
 // GetAllInterfaces returns all available network interfaces.
 func GetAllInterfaces() ([]pcap.Interface, error) {
-	devices, err := pcap.FindAllDevs()
-	if err != nil {
-		return nil, fmt.Errorf("error finding devices: %w", err)
-	}
-
-	return devices, nil
+	return findAllDevs()
 }
 
 // getUsableInterfacePrefixes returns prefixes for usable network interfaces.

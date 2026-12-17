@@ -580,7 +580,7 @@ func (s *Server) handleInterfaces(w http.ResponseWriter, r *http.Request) {
 	// daemon started (a feth or veth pair) is listed as soon as it exists.
 	ifaces, err := capture.GetAllInterfaces()
 	if err != nil {
-		writeAPIError(w, r, internalFault(err, "The network interfaces could not be listed."))
+		writeAPIError(w, r, HostInterfaceListFailure(err))
 
 		return
 	}

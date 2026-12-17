@@ -12,6 +12,7 @@ import (
 	"github.com/MustardSeedNetworks/foundation/pkg/redact"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/api"
+	"github.com/MustardSeedNetworks/niac-go/internal/capture"
 	"github.com/MustardSeedNetworks/niac-go/internal/config"
 	"github.com/MustardSeedNetworks/niac-go/internal/fabric"
 	"github.com/MustardSeedNetworks/niac-go/internal/support"
@@ -25,14 +26,14 @@ import (
 // host, or nil when it can. A dry run has no host interface to check.
 // requireLink also refuses an interface that is up with no link; recovery at
 // daemon start passes false, so a session whose cable is plugged in later
-// still comes back.
-func hostInterfaceRefusal(name string, dryRun, requireLink bool) error {
+// still comes back. listInterfaces is hostInterfaceNames outside tests.
+func hostInterfaceRefusal(listInterfaces func() ([]string, error), name string, dryRun, requireLink bool) error {
 	if dryRun {
 		return nil
 	}
-	names, err := hostInterfaceNames()
+	names, err := listInterfaces()
 	if err != nil {
-		return fmt.Errorf("list host interfaces: %w", err)
+		return hostInterfaceListRefusal(err)
 	}
 	if !slices.Contains(names, name) {
 		return interfaceNotFound(name, names, nil)
@@ -48,6 +49,16 @@ func hostInterfaceRefusal(name string, dryRun, requireLink bool) error {
 		}
 	}
 	return nil
+}
+
+// hostInterfaceListRefusal is why the host's capture interfaces could not be
+// listed: a refusal naming Npcap when it is missing, which preflight shows as
+// a diagnostic, and the plain error otherwise.
+func hostInterfaceListRefusal(err error) error {
+	if errors.Is(err, capture.ErrCaptureLibraryMissing) {
+		return api.HostInterfaceListFailure(err).WithField("interface")
+	}
+	return fmt.Errorf("list host interfaces: %w", err)
 }
 
 func interfaceNotFound(name string, available []string, cause error) *apierr.Error {

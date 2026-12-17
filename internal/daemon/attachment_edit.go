@@ -1,7 +1,6 @@
 package daemon
 
 import (
-	"fmt"
 	"slices"
 
 	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
@@ -62,7 +61,7 @@ func (d *Daemon) ChangeAttachment(request api.AttachmentChange) ([]string, error
 	}
 	names, err := d.listInterfaces()
 	if err != nil {
-		return nil, fmt.Errorf("list host interfaces: %w", err)
+		return nil, hostInterfaceListRefusal(err)
 	}
 	if !slices.Contains(names, to.Interface) {
 		return nil, interfaceNotFound(to.Interface, names, nil)

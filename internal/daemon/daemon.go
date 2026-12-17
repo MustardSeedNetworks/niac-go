@@ -664,7 +664,7 @@ func (d *Daemon) prepareSessionStart(req api.SimulationRequest, recovering bool)
 	if err := d.sessions.validateBinding(sessionID, binding); err != nil {
 		return "", fabric.Binding{}, err
 	}
-	if err := hostInterfaceRefusal(req.Interface, e2eDryRunSimulation(), !recovering); err != nil {
+	if err := hostInterfaceRefusal(hostInterfaceNames, req.Interface, e2eDryRunSimulation(), !recovering); err != nil {
 		return "", fabric.Binding{}, err
 	}
 	return sessionID, binding, nil

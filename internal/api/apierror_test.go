@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -11,6 +12,8 @@ import (
 	"testing"
 
 	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
+
+	captureengine "github.com/MustardSeedNetworks/niac-go/internal/capture"
 )
 
 // decodeAPIError reads a failed response's apierr body, failing the test
@@ -89,6 +92,21 @@ func TestWriteAPIErrorAnswersTheCodeAndLogsTheCause(t *testing.T) {
 			wantInBody: []string{"The library could not be read.", "request ID"},
 			wantInLog:  []string{"level=ERROR", "disk on fire"},
 			notInBody:  []string{"disk on fire", "/var/lib/niac"},
+		},
+		{
+			name: "a host without Npcap is a precondition naming where to get it",
+			err: HostInterfaceListFailure(fmt.Errorf("%w: couldn't load wpcap.dll",
+				captureengine.ErrCaptureLibraryMissing)),
+			wantStatus: http.StatusUnprocessableEntity, wantCode: apierr.Precondition,
+			wantInBody: []string{"Npcap is not installed", "https://npcap.com/"},
+			wantInLog:  []string{"wpcap.dll"},
+		},
+		{
+			name:       "any other interface listing failure stays an internal fault",
+			err:        HostInterfaceListFailure(errors.New("pcap_findalldevs: socket failed")),
+			wantStatus: http.StatusInternalServerError, wantCode: apierr.Internal,
+			wantInBody: []string{"The network interfaces could not be listed."},
+			wantInLog:  []string{"socket failed"},
 		},
 		{
 			name:       "a plain error is an internal fault with a generic message",

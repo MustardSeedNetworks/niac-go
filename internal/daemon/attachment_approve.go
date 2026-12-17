@@ -38,7 +38,7 @@ func (d *Daemon) ApproveAttachment(request api.AttachmentApproval) ([]string, er
 	}
 	names, err := d.listInterfaces()
 	if err != nil {
-		return nil, fmt.Errorf("list host interfaces: %w", err)
+		return nil, hostInterfaceListRefusal(err)
 	}
 	if !slices.Contains(names, policy.Interface) {
 		return nil, interfaceNotFound(policy.Interface, names, nil)

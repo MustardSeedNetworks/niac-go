@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -75,7 +76,7 @@ administrator when a scenario first starts on it.`,
 func runListInterfaces() error {
 	devices, err := capture.GetAllInterfaces()
 	if err != nil {
-		return err
+		return interfaceListError(err)
 	}
 
 	if len(devices) == 0 {
@@ -95,6 +96,14 @@ func runListInterfaces() error {
 		}
 	}
 	return nil
+}
+
+// interfaceListError adds the remedy to a failure the operator can fix.
+func interfaceListError(err error) error {
+	if errors.Is(err, capture.ErrCaptureLibraryMissing) {
+		return fmt.Errorf("%w. %s", err, capture.CaptureLibraryHint)
+	}
+	return err
 }
 
 func newListScenariosCmd(options *listOptions) *cobra.Command {
