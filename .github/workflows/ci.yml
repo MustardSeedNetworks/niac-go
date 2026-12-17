@@ -65,7 +65,7 @@ jobs:
       contents: read
       pull-requests: read
       id-token: write
-    uses: MustardSeedNetworks/.github/.github/workflows/ci-changes.yml@685d595a9e28c1e746e5725d1ff4f23f0b782ca6 # v1.16.3
+    uses: MustardSeedNetworks/.github/.github/workflows/ci-changes.yml@930db53e51713d3ec308d2396f5a2d9675bb77b6 # v1.19.2
     with:
       filters: |
         # Paths that run the PR-skipped jobs (race, E2E) without the full-ci
@@ -219,9 +219,8 @@ jobs:
     permissions:
       contents: read
       actions: read
-    uses: MustardSeedNetworks/.github/.github/workflows/ci-backend.yml@685d595a9e28c1e746e5725d1ff4f23f0b782ca6 # v1.16.3
+    uses: MustardSeedNetworks/.github/.github/workflows/ci-backend.yml@930db53e51713d3ec308d2396f5a2d9675bb77b6 # v1.19.2
     with:
-      install-libpcap: true
       lint-windows: false
       golangci-lint-version: v2.15.0
       golangci-lint-args: --timeout=5m
@@ -294,9 +293,6 @@ jobs:
         # fails here. Refresh locally with `make cli-docs`.
         go run ./cmd/niac docs --check
         echo "CLI documentation is up to date."
-
-        # Output-escaping / XSS gate (#742)
-        ./scripts/check-output-escaping.sh
 
         # HTTPS-only listener gate (#1037)
         ./scripts/check-https-only.sh
@@ -521,9 +517,8 @@ jobs:
     permissions:
       contents: read
       actions: read
-    uses: MustardSeedNetworks/.github/.github/workflows/ci-race.yml@685d595a9e28c1e746e5725d1ff4f23f0b782ca6 # v1.16.3
+    uses: MustardSeedNetworks/.github/.github/workflows/ci-race.yml@930db53e51713d3ec308d2396f5a2d9675bb77b6 # v1.19.2
     with:
-      install-libpcap: true
       skip-network-tests: false
       timeout-minutes: 20
       test-command: scripts/race-shard.sh 1
@@ -536,9 +531,8 @@ jobs:
     permissions:
       contents: read
       actions: read
-    uses: MustardSeedNetworks/.github/.github/workflows/ci-race.yml@685d595a9e28c1e746e5725d1ff4f23f0b782ca6 # v1.16.3
+    uses: MustardSeedNetworks/.github/.github/workflows/ci-race.yml@930db53e51713d3ec308d2396f5a2d9675bb77b6 # v1.19.2
     with:
-      install-libpcap: true
       skip-network-tests: false
       timeout-minutes: 20
       test-command: scripts/race-shard.sh 2
@@ -551,9 +545,8 @@ jobs:
     permissions:
       contents: read
       actions: read
-    uses: MustardSeedNetworks/.github/.github/workflows/ci-race.yml@685d595a9e28c1e746e5725d1ff4f23f0b782ca6 # v1.16.3
+    uses: MustardSeedNetworks/.github/.github/workflows/ci-race.yml@930db53e51713d3ec308d2396f5a2d9675bb77b6 # v1.19.2
     with:
-      install-libpcap: true
       skip-network-tests: false
       timeout-minutes: 20
       test-command: scripts/race-shard.sh 3
@@ -593,7 +586,7 @@ jobs:
         uses: ./.github/actions/setup-go
 
       - name: Install libpcap-dev
-        uses: MustardSeedNetworks/.github/.github/actions/apt-install@685d595a9e28c1e746e5725d1ff4f23f0b782ca6 # v1.16.3
+        uses: MustardSeedNetworks/.github/.github/actions/apt-install@930db53e51713d3ec308d2396f5a2d9675bb77b6 # v1.19.2
         # 20 rather than 10: the release path may now take three attempts with
         # 90s then 180s between them. A backstop, not a wait -- raising it
         # costs an ordinary run nothing.
@@ -670,7 +663,7 @@ jobs:
         uses: ./.github/actions/setup-go
 
       - name: Install libpcap-dev
-        uses: MustardSeedNetworks/.github/.github/actions/apt-install@685d595a9e28c1e746e5725d1ff4f23f0b782ca6 # v1.16.3
+        uses: MustardSeedNetworks/.github/.github/actions/apt-install@930db53e51713d3ec308d2396f5a2d9675bb77b6 # v1.19.2
         timeout-minutes: 20
         with:
           attempts: ${{ startsWith(github.head_ref, 'release-please') && '3' || '2' }}
@@ -713,7 +706,7 @@ jobs:
         uses: ./.github/actions/setup-go
 
       - name: Install libpcap-dev
-        uses: MustardSeedNetworks/.github/.github/actions/apt-install@685d595a9e28c1e746e5725d1ff4f23f0b782ca6 # v1.16.3
+        uses: MustardSeedNetworks/.github/.github/actions/apt-install@930db53e51713d3ec308d2396f5a2d9675bb77b6 # v1.19.2
         timeout-minutes: 20
         with:
           attempts: ${{ startsWith(github.head_ref, 'release-please') && '3' || '2' }}
@@ -767,7 +760,7 @@ jobs:
 
       - name: Install libpcap-dev
         if: runner.os == 'Linux'
-        uses: MustardSeedNetworks/.github/.github/actions/apt-install@685d595a9e28c1e746e5725d1ff4f23f0b782ca6 # v1.16.3
+        uses: MustardSeedNetworks/.github/.github/actions/apt-install@930db53e51713d3ec308d2396f5a2d9675bb77b6 # v1.19.2
         timeout-minutes: 20
         with:
           attempts: ${{ startsWith(github.head_ref, 'release-please') && '3' || '2' }}
@@ -901,7 +894,7 @@ jobs:
     if: needs.changes.outputs.frontend == 'true' || needs.changes.outputs.ci_infra == 'true'
     permissions:
       contents: read
-    uses: MustardSeedNetworks/.github/.github/workflows/ci-frontend.yml@685d595a9e28c1e746e5725d1ff4f23f0b782ca6 # v1.16.3
+    uses: MustardSeedNetworks/.github/.github/workflows/ci-frontend.yml@930db53e51713d3ec308d2396f5a2d9675bb77b6 # v1.19.2
     with:
       timeout-minutes: 15
       extra-command: ../scripts/check-token-discipline.sh
@@ -912,17 +905,17 @@ jobs:
   # ===========================================================================
   # Storybook interactions and accessibility — fleet-shared ci-storybook.yml
   # ===========================================================================
-  # Chromium's apt half goes through the shared apt-install action, pinned
-  # inside that workflow. The download retries three times. The contract
-  # script still plants an interaction defect and an a11y defect and asserts
-  # each one fails the gate.
+  # Runs in the same pinned Playwright image as E2E, which ships Chromium and
+  # its OS packages. The contract script still plants an interaction defect
+  # and an a11y defect and asserts each one fails the gate.
   storybook:
     needs: changes
     if: needs.changes.outputs.frontend == 'true' || needs.changes.outputs.ci_infra == 'true'
     permissions:
       contents: read
-    uses: MustardSeedNetworks/.github/.github/workflows/ci-storybook.yml@685d595a9e28c1e746e5725d1ff4f23f0b782ca6 # v1.16.3
+    uses: MustardSeedNetworks/.github/.github/workflows/ci-storybook.yml@930db53e51713d3ec308d2396f5a2d9675bb77b6 # v1.19.2
     with:
+      playwright-image: mcr.microsoft.com/playwright:v1.65.2-noble@sha256:d25b33f3d4d72b7cdc149823ebe8ced8df5d9cd2ceb543cfc92e1bfac071d2e5
       timeout-minutes: 25
 
   # ===========================================================================
@@ -959,7 +952,7 @@ jobs:
         uses: ./.github/actions/setup-go
 
       - name: Install libpcap-dev
-        uses: MustardSeedNetworks/.github/.github/actions/apt-install@685d595a9e28c1e746e5725d1ff4f23f0b782ca6 # v1.16.3
+        uses: MustardSeedNetworks/.github/.github/actions/apt-install@930db53e51713d3ec308d2396f5a2d9675bb77b6 # v1.19.2
         # 20 rather than 10: the release path may now take three attempts with
         # 90s then 180s between them. A backstop, not a wait -- raising it
         # costs an ordinary run nothing.
@@ -1109,7 +1102,7 @@ jobs:
   # ci-complete still needs: [dependency-review].
   dependency-review:
     if: github.event_name == 'pull_request'
-    uses: MustardSeedNetworks/.github/.github/workflows/dependency-review.yml@685d595a9e28c1e746e5725d1ff4f23f0b782ca6 # v1.16.3
+    uses: MustardSeedNetworks/.github/.github/workflows/dependency-review.yml@930db53e51713d3ec308d2396f5a2d9675bb77b6 # v1.19.2
     permissions:
       contents: read
       # Only to post the findings comment when it fails.
@@ -1127,7 +1120,7 @@ jobs:
   # of .github@main (a canonical change there reaches this repo only when this
   # pin moves).
   ci-conformance:
-    uses: MustardSeedNetworks/.github/.github/workflows/ci-conformance.yml@685d595a9e28c1e746e5725d1ff4f23f0b782ca6 # v1.16.3
+    uses: MustardSeedNetworks/.github/.github/workflows/ci-conformance.yml@930db53e51713d3ec308d2396f5a2d9675bb77b6 # v1.19.2
     permissions:
       contents: read
       id-token: write
@@ -1150,17 +1143,18 @@ jobs:
       # MustardSeedNetworks/.github (`python3 scripts/ui_shared.py copy .`). A
       # local edit fails here by sha256, the way the theme file does.
       - name: Verify shared UI copies
-        uses: MustardSeedNetworks/.github/.github/actions/ui-shared-verify@685d595a9e28c1e746e5725d1ff4f23f0b782ca6 # v1.16.3
+        uses: MustardSeedNetworks/.github/.github/actions/ui-shared-verify@930db53e51713d3ec308d2396f5a2d9675bb77b6 # v1.19.2
 
       # The fleet's shared gates, one copy in .github (G-21): the vocabulary
       # policy, variants on `@layer components` classes (Tailwind compiles
-      # `sm:` on one to nothing, .github#80) and the TypeScript strictness
-      # contract. scripts/shared-check.sh reads this pin to run the same copy
-      # locally.
+      # `sm:` on one to nothing, .github#80), output escaping (G-42; this
+      # repo's audited sites are in scripts/output-escaping-allowlist.txt) and
+      # the TypeScript strictness contract. scripts/shared-check.sh reads this
+      # pin to run the same copy locally.
       - name: Shared repo checks
-        uses: MustardSeedNetworks/.github/.github/actions/repo-checks@685d595a9e28c1e746e5725d1ff4f23f0b782ca6 # v1.16.3
+        uses: MustardSeedNetworks/.github/.github/actions/repo-checks@930db53e51713d3ec308d2396f5a2d9675bb77b6 # v1.19.2
         with:
-          checks: banned-vocabulary component-variants playwright-pin tsconfig-flags
+          checks: banned-vocabulary component-variants output-escaping playwright-pin tsconfig-flags
 
       - name: Check file sizes
         run: |
@@ -1383,7 +1377,7 @@ jobs:
       # checks there, the data files here. See scripts/i18n/README.md and
       # msn-docs-internal/05-Engineering/I18N_CONVENTIONS.md.
       - name: Validate i18n (parity, glossary, banned vocab, etc.)
-        uses: MustardSeedNetworks/.github/.github/actions/i18n-validate@685d595a9e28c1e746e5725d1ff4f23f0b782ca6 # v1.16.3
+        uses: MustardSeedNetworks/.github/.github/actions/i18n-validate@930db53e51713d3ec308d2396f5a2d9675bb77b6 # v1.19.2
 
   # ===========================================================================
   # Documentation Checks
@@ -1474,7 +1468,7 @@ jobs:
         uses: ./.github/actions/setup-go
 
       - name: Install libpcap-dev
-        uses: MustardSeedNetworks/.github/.github/actions/apt-install@685d595a9e28c1e746e5725d1ff4f23f0b782ca6 # v1.16.3
+        uses: MustardSeedNetworks/.github/.github/actions/apt-install@930db53e51713d3ec308d2396f5a2d9675bb77b6 # v1.19.2
         # 20 rather than 10: the release path may now take three attempts with
         # 90s then 180s between them. A backstop, not a wait -- raising it
         # costs an ordinary run nothing.
@@ -1609,7 +1603,7 @@ jobs:
     permissions:
       contents: read
       actions: write
-    uses: MustardSeedNetworks/.github/.github/workflows/ci-e2e.yml@685d595a9e28c1e746e5725d1ff4f23f0b782ca6 # v1.16.3
+    uses: MustardSeedNetworks/.github/.github/workflows/ci-e2e.yml@930db53e51713d3ec308d2396f5a2d9675bb77b6 # v1.19.2
     with:
       backend-result: ${{ needs.backend.result }}
       playwright-image: mcr.microsoft.com/playwright:v1.65.2-noble@sha256:d25b33f3d4d72b7cdc149823ebe8ced8df5d9cd2ceb543cfc92e1bfac071d2e5
@@ -1676,7 +1670,7 @@ jobs:
     permissions:
       contents: read
       id-token: write
-    uses: MustardSeedNetworks/.github/.github/workflows/actionable-errors.yml@685d595a9e28c1e746e5725d1ff4f23f0b782ca6 # v1.16.3
+    uses: MustardSeedNetworks/.github/.github/workflows/actionable-errors.yml@930db53e51713d3ec308d2396f5a2d9675bb77b6 # v1.19.2
     with:
       ui-dir: ui/src
       go-dir: internal
@@ -1717,7 +1711,7 @@ jobs:
     permissions:
       contents: read
       id-token: write
-    uses: MustardSeedNetworks/.github/.github/workflows/phone-width.yml@685d595a9e28c1e746e5725d1ff4f23f0b782ca6 # v1.16.3
+    uses: MustardSeedNetworks/.github/.github/workflows/phone-width.yml@930db53e51713d3ec308d2396f5a2d9675bb77b6 # v1.19.2
     with:
       base-url: https://127.0.0.1:8445
       prepare-command: ./scripts/build-backend-e2e.sh
@@ -1729,7 +1723,7 @@ jobs:
 
   codeql-alert-gate:
     name: CodeQL Alert Gate
-    uses: MustardSeedNetworks/.github/.github/workflows/codeql-alert-gate.yml@685d595a9e28c1e746e5725d1ff4f23f0b782ca6 # v1.16.3
+    uses: MustardSeedNetworks/.github/.github/workflows/codeql-alert-gate.yml@930db53e51713d3ec308d2396f5a2d9675bb77b6 # v1.19.2
     permissions:
       security-events: read
 
