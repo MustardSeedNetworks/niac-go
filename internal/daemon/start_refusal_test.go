@@ -2,6 +2,7 @@ package daemon
 
 import (
 	"errors"
+	"fmt"
 	"net"
 	"net/http"
 	"strings"
@@ -16,7 +17,7 @@ import (
 )
 
 func TestHostInterfaceRefusalNamesTheAlternatives(t *testing.T) {
-	err := hostInterfaceRefusal("feth-missing-niac0", false, true)
+	err := hostInterfaceRefusal(hostInterfaceNames, "feth-missing-niac0", false, true)
 	refusal, ok := apierr.As(err)
 	if !ok {
 		t.Fatalf("hostInterfaceRefusal() = %v, want an operator refusal", err)
@@ -30,7 +31,7 @@ func TestHostInterfaceRefusalNamesTheAlternatives(t *testing.T) {
 	if name := availableInterface(t); !strings.Contains(refusal.Hint, name) {
 		t.Errorf("hint = %q, want it to list %s", refusal.Hint, name)
 	}
-	if hostInterfaceRefusal("feth-missing-niac0", true, true) != nil {
+	if hostInterfaceRefusal(hostInterfaceNames, "feth-missing-niac0", true, true) != nil {
 		t.Error("a dry run has no host interface to check")
 	}
 }
@@ -153,11 +154,11 @@ func TestNoLinkRefusesAStartButNotARecovery(t *testing.T) {
 	t.Setenv(e2eDryRunEnv, "")
 	name := upInterfaceWithoutLink(t)
 
-	if refusal, ok := apierr.As(hostInterfaceRefusal(name, false, true)); !ok ||
+	if refusal, ok := apierr.As(hostInterfaceRefusal(hostInterfaceNames, name, false, true)); !ok ||
 		refusal.Code != apierr.InterfaceDown {
 		t.Fatalf("start on %s = %v, want interface_down", name, refusal)
 	}
-	if err := hostInterfaceRefusal(name, false, false); err != nil {
+	if err := hostInterfaceRefusal(hostInterfaceNames, name, false, false); err != nil {
 		t.Fatalf("recovery on %s = %v, want no refusal", name, err)
 	}
 }
@@ -176,4 +177,38 @@ func upInterfaceWithoutLink(t *testing.T) string {
 	}
 	t.Skip("this host has no interface that is up without a link")
 	return ""
+}
+
+// TestHostInterfaceRefusalNamesNpcap guards #3565: a Windows host without
+// Npcap must be told to install it, on preflight, start and approval alike,
+// not shown a config error or an internal fault.
+func TestHostInterfaceRefusalNamesNpcap(t *testing.T) {
+	t.Setenv(e2eDryRunEnv, "")
+	missing := fmt.Errorf("error finding devices: %w",
+		errors.Join(capture.ErrCaptureLibraryMissing, errors.New("couldn't load wpcap.dll")))
+	failing := func() ([]string, error) { return nil, missing }
+	d := &Daemon{listInterfaces: failing}
+
+	assertNpcapRefusal := func(what string, err error) {
+		t.Helper()
+		if refusal, ok := apierr.As(err); !ok || refusal.Code != apierr.Precondition {
+			t.Errorf("%s = %v, want a %s refusal", what, err, apierr.Precondition)
+		}
+	}
+	refusalErr := hostInterfaceRefusal(failing, "en10", false, true)
+	assertNpcapRefusal("hostInterfaceRefusal()", refusalErr)
+	approval := api.AttachmentApproval{Interface: "en10", Mode: "direct"}
+	_, approveErr := d.ApproveAttachment(approval)
+	assertNpcapRefusal("ApproveAttachment()", approveErr)
+
+	refusal, _ := apierr.As(refusalErr)
+	if diagnostic := hostInterfaceDiagnostic(refusal); diagnostic.Field != "interface" ||
+		!strings.Contains(diagnostic.Message, "Npcap") || !strings.Contains(diagnostic.Hint, "https://npcap.com/") {
+		t.Errorf("preflight diagnostic = %+v, want it to name Npcap and where to get it", diagnostic)
+	}
+
+	other := func() ([]string, error) { return nil, errors.New("pcap_findalldevs: socket failed") }
+	if _, classified := apierr.As(hostInterfaceRefusal(other, "en10", false, true)); classified {
+		t.Error("an unclassified listing failure must stay a plain error")
+	}
 }

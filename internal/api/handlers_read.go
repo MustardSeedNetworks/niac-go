@@ -580,12 +580,24 @@ func (s *Server) handleInterfaces(w http.ResponseWriter, r *http.Request) {
 	// daemon started (a feth or veth pair) is listed as soon as it exists.
 	ifaces, err := capture.GetAllInterfaces()
 	if err != nil {
-		writeAPIError(w, r, internalFault(err, "The network interfaces could not be listed."))
+		writeAPIError(w, r, HostInterfaceListFailure(err))
 
 		return
 	}
 
 	resolver().WriteJSON(w, r, http.StatusOK, map[string]any{"interfaces": hostInterfaces(ifaces, s.attachmentPolicies(), filter == "usable")})
+}
+
+// HostInterfaceListFailure classifies a failure to list the host's capture
+// interfaces. A host without Npcap is the operator's to fix, so it is a
+// precondition naming Npcap; anything else is an internal fault.
+func HostInterfaceListFailure(err error) *apierr.Error {
+	if errors.Is(err, capture.ErrCaptureLibraryMissing) {
+		return apierr.Wrap(err, apierr.Precondition,
+			"The network interfaces could not be listed because Npcap is not installed.",
+			capture.CaptureLibraryHint)
+	}
+	return internalFault(err, "The network interfaces could not be listed.")
 }
 
 // HostInterface is one interface a simulation could bind, with what the
