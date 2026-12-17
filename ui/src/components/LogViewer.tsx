@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import type { LogEntry, LogLevel } from '../api/types';
 import { iconSizes } from '../constants/sizes';
 import { Tooltip } from '../shared/Tooltip';
+import { warnOnce } from '../utils/diagnostics';
 import { copyToClipboard } from '../utils/file';
 
 /**
@@ -163,10 +164,14 @@ const LogEntryRow = memo(function LogEntryRow({
     const fullLog = `[${log.timestamp}] [${log.level}] [${log.protocol}] ${log.message}${log.details ? `\n${formatDetails(log.details)}` : ''}`;
     try {
       await copyToClipboard(fullLog);
-    } finally {
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
+    } catch (error) {
+      // A refused clipboard (permission, insecure context) leaves the line
+      // selectable by hand; "copied" would claim otherwise.
+      warnOnce('log-copy', error);
+      return;
     }
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
   }, [log]);
 
   const handleCopy = useCallback(
@@ -300,8 +305,11 @@ const LogEntryRow = memo(function LogEntryRow({
                     type="button"
                     onClick={async (e) => {
                       e.stopPropagation();
-                      if (log.details) {
-                        await navigator.clipboard.writeText(formatDetails(log.details));
+                      if (!log.details) return;
+                      try {
+                        await copyToClipboard(formatDetails(log.details));
+                      } catch (error) {
+                        warnOnce('log-copy', error);
                       }
                     }}
                     className="p-1 rounded hover:bg-surface-hover text-text-muted hover:text-text-secondary transition-colors"

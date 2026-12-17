@@ -43,13 +43,15 @@ func setHeaders(w http.ResponseWriter) {
 // layer's single entry point into the hub's per-connection lifecycle: it sets
 // up the stream, registers the client (non-blocking if the hub is shutting
 // down), pumps events until the client disconnects or the max-duration cap
-// fires, then unregisters. writeErr renders the unavailable / setup-failure
-// responses.
+// fires, then unregisters. clientIP is the address the transport keys
+// security decisions on (the TCP peer, or what a trusted proxy forwarded for).
+// writeErr renders the unavailable / setup-failure responses.
 func Serve(
 	hub *Hub,
 	stream Stream,
 	w http.ResponseWriter,
 	r *http.Request,
+	clientIP string,
 	logger *slog.Logger,
 	writeErr ErrorFunc,
 ) {
@@ -59,7 +61,7 @@ func Serve(
 		return
 	}
 
-	sc, err := setupConnection(hub, w, r, stream, logger)
+	sc, err := setupConnection(hub, w, r, clientIP, stream, logger)
 	if err != nil {
 		writeErr(w, r, apierr.Wrap(err, apierr.Internal, "The live-update stream could not be opened.",
 			"Reload the page. If it fails again, report the request ID shown with this error."))
@@ -96,6 +98,7 @@ func setupConnection(
 	hub *Hub,
 	w http.ResponseWriter,
 	r *http.Request,
+	clientIP string,
 	stream Stream,
 	logger *slog.Logger,
 ) (*streamContext, error) {
@@ -116,7 +119,7 @@ func setupConnection(
 		send:     make(chan []byte, hub.config.BufferSize),
 		stream:   stream,
 		scope:    r.URL.Query().Get("sessionId"),
-		clientIP: r.RemoteAddr,
+		clientIP: clientIP,
 	}
 
 	return &streamContext{

@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/MustardSeedNetworks/foundation/pkg/csrf"
+	"github.com/MustardSeedNetworks/foundation/pkg/httpserver/route"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/api/auth"
 	"github.com/MustardSeedNetworks/niac-go/internal/api/tokenstore"
@@ -109,7 +110,8 @@ func addSecurityHeaders(w http.ResponseWriter, r *http.Request) {
 		if origin == "http://"+host || origin == "https://"+host {
 			w.Header().Set("Access-Control-Allow-Origin", origin)
 			w.Header().Set("Access-Control-Allow-Credentials", "true")
-			w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Csrf-Token, X-Request-ID")
+			w.Header().
+				Set("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Csrf-Token, "+route.RequestIDHeader)
 			w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS")
 		}
 	}

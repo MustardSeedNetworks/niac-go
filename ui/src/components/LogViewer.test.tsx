@@ -215,6 +215,18 @@ describe('copy', () => {
     await waitFor(() => expect(writeText).toHaveBeenCalled());
     expect(row.getAttribute('aria-expanded')).toBe('false');
   });
+
+  // A refused clipboard (permission, insecure context) must not surface as an
+  // uncaught rejection; Vitest fails the run on one.
+  it('swallows a refused clipboard write', async () => {
+    const writeText = vi.fn().mockRejectedValue(new DOMException('Write permission denied.'));
+    vi.stubGlobal('navigator', { clipboard: { writeText } });
+
+    renderViewer([log({ message: 'agent responded' })]);
+    fireEvent.click(screen.getByLabelText(/copy/i));
+
+    await waitFor(() => expect(writeText).toHaveBeenCalled());
+  });
 });
 
 describe('auto-scroll', () => {

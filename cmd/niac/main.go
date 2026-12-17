@@ -6,12 +6,16 @@ import (
 	"os"
 
 	"github.com/MustardSeedNetworks/foundation/pkg/logsetup"
+	"github.com/MustardSeedNetworks/foundation/pkg/redact"
+
+	"github.com/MustardSeedNetworks/niac-go/internal/api/sse"
 )
 
 func main() {
-	// Redact from the first record: loggers captured before the daemon tees
-	// slog into the SSE hub (api.Server's among them) keep this handler.
-	slog.SetDefault(slog.New(logsetup.NewHandler(os.Stderr, logsetup.Text, nil)))
+	// Redact from the first record, before the SSE tee, so neither stderr nor
+	// the logs stream sees a secret. The tee broadcasts once a daemon points
+	// it at its hub.
+	slog.SetDefault(slog.New(redact.NewHandler(sse.LogTee(logsetup.Encoder(os.Stderr, logsetup.Text, nil)))))
 
 	info := readVersionInfo()
 	services := new(serviceOptions)
