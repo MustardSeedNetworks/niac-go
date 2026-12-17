@@ -59,8 +59,11 @@ describe('AuthGate', () => {
     for (const mock of Object.values(mocks)) mock.mockReset();
     mocks.getRecoveryStatus.mockResolvedValue({
       active: false,
-      triggerFile: '/data/auth-recovery/recover',
-      triggerCommand: 'sudo -u niac touch /data/auth-recovery/recover',
+      triggerStep: {
+        file: '/data/auth-recovery/recover',
+        command: 'sudo -u niac touch /data/auth-recovery/recover',
+        shell: 'posix',
+      },
     });
   });
 
@@ -121,9 +124,13 @@ describe('AuthGate', () => {
     mocks.fetchSession.mockResolvedValueOnce(null);
     mocks.getSetupStatus.mockResolvedValueOnce({
       needsSetup: true,
-      setupCodeFile: '/var/lib/niac/auth-setup/setup-code',
-      setupCodeCommand: 'sudo -u niac cat /var/lib/niac/auth-setup/setup-code',
+      setupCodeStep: {
+        file: '/var/lib/niac/auth-setup/setup-code',
+        command: 'sudo -u niac cat /var/lib/niac/auth-setup/setup-code',
+        shell: 'posix',
+      },
       defaultUsername: 'admin',
+      expiresAt: '2026-12-17T18:30:00Z',
     });
     mocks.completeSetup.mockResolvedValueOnce({
       scope: 'admin',
@@ -137,6 +144,12 @@ describe('AuthGate', () => {
       'sudo -u niac cat /var/lib/niac/auth-setup/setup-code',
     );
     expect(screen.getByTestId('setup-code-command-copy')).toBeVisible();
+    expect(screen.getByTestId('setup-code-command-shell')).toHaveTextContent(
+      'auth.hostCommand.posix',
+    );
+    expect(screen.getByTestId('setup-code-command-file')).toHaveTextContent(
+      'auth.hostCommand.file',
+    );
     expect(screen.getByTestId('setup-username')).toHaveValue('admin');
     type('setup-code', '  code-123 ');
     type('new-password', PASSWORD);
@@ -147,14 +160,18 @@ describe('AuthGate', () => {
     fireEvent.click(screen.getByTestId('setup-submit'));
 
     expect(await screen.findByText('protected content')).toBeVisible();
-    expect(mocks.completeSetup).toHaveBeenCalledWith('code-123', 'admin', PASSWORD);
+    expect(mocks.completeSetup).toHaveBeenCalledWith({
+      code: 'code-123',
+      username: 'admin',
+      password: PASSWORD,
+    });
   });
 
   it('shows the policy reason when setup rejects the password', async () => {
     mocks.fetchSession.mockResolvedValueOnce(null);
     mocks.getSetupStatus.mockResolvedValueOnce({
       needsSetup: true,
-      setupCodeFile: '/f',
+      setupCodeStep: { file: '/f', command: 'sudo cat /f', shell: 'posix' },
     });
     mocks.completeSetup.mockRejectedValueOnce(
       new ApiError('Use at least 12 characters.', 400, 'invalid_input'),
@@ -177,8 +194,17 @@ describe('AuthGate', () => {
     mocks.getSetupStatus.mockResolvedValueOnce({ needsSetup: false });
     mocks.getRecoveryStatus.mockResolvedValueOnce({
       active: true,
-      tokenFile: '/data/auth-recovery/recovery-token',
-      tokenCommand: 'sudo -u niac cat /data/auth-recovery/recovery-token',
+      triggerStep: {
+        file: 'C:\\ProgramData\\NiAC\\auth-recovery\\recover',
+        command: "New-Item -ItemType File -Path 'C:\\ProgramData\\NiAC\\auth-recovery\\recover'",
+        shell: 'powershell-admin',
+      },
+      tokenStep: {
+        file: 'C:\\ProgramData\\NiAC\\auth-recovery\\recovery-token',
+        command: "Get-Content -LiteralPath 'C:\\ProgramData\\NiAC\\auth-recovery\\recovery-token'",
+        shell: 'powershell-admin',
+      },
+      expiresAt: '2026-12-17T18:30:00Z',
     });
     mocks.completeRecovery.mockResolvedValueOnce(undefined);
     renderGate();
@@ -186,7 +212,11 @@ describe('AuthGate', () => {
     fireEvent.click(await screen.findByTestId('forgot-password'));
     expect(await screen.findByTestId('recovery-title')).toBeVisible();
     expect(screen.getByTestId('recovery-token-command')).toHaveTextContent(
-      'sudo -u niac cat /data/auth-recovery/recovery-token',
+      'Get-Content -LiteralPath',
+    );
+    // A Windows host's step runs in PowerShell as administrator, not a terminal.
+    expect(screen.getByTestId('recovery-token-command-shell')).toHaveTextContent(
+      'auth.hostCommand.powershellAdmin',
     );
     type('recovery-token', 'tok');
     type('new-password', PASSWORD);
@@ -194,7 +224,7 @@ describe('AuthGate', () => {
     fireEvent.click(screen.getByTestId('recovery-submit'));
 
     expect(await screen.findByTestId('login-notice')).toHaveTextContent('auth.recovery.done');
-    expect(mocks.completeRecovery).toHaveBeenCalledWith('tok', PASSWORD);
+    expect(mocks.completeRecovery).toHaveBeenCalledWith({ token: 'tok', password: PASSWORD });
   });
 
   it('tells the operator how to ask for recovery when none is outstanding', async () => {
@@ -329,8 +359,7 @@ describe('AuthGate', () => {
     mocks.getSetupStatus.mockResolvedValue({ needsSetup: false });
     mocks.getRecoveryStatus.mockResolvedValue({
       active: false,
-      triggerFile: '/x',
-      triggerCommand: 'sudo touch /x',
+      triggerStep: { file: '/x', command: 'sudo touch /x', shell: 'posix' },
     });
     fireEvent.click(screen.getByTestId('action-error-retry'));
 

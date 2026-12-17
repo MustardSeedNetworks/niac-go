@@ -13,6 +13,7 @@ import (
 	"github.com/MustardSeedNetworks/foundation/pkg/instance"
 	"github.com/MustardSeedNetworks/foundation/pkg/password"
 	"github.com/MustardSeedNetworks/foundation/pkg/securedir"
+	"github.com/MustardSeedNetworks/foundation/pkg/setupcode"
 	"github.com/spf13/cobra"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/api/account"
@@ -62,7 +63,7 @@ func TestSetupCommandGeneratesAndPrintsThePasswordOnce(t *testing.T) {
 		t.Fatalf("no password in output: %q", out)
 	}
 	acct := storedAccount(t, dir)
-	if acct.Username != account.DefaultUsername {
+	if acct.Username != setupcode.DefaultUsername {
 		t.Errorf("username = %q", acct.Username)
 	}
 	matched, err := password.Verify(acct.PasswordHash, strings.TrimSpace(printed))

@@ -37,6 +37,11 @@ function failureMessage(
   return byCode[err.code] ?? t('auth.connectionFailed');
 }
 
+/** The local time an RFC 3339 expiry falls at, for the code and token hints. */
+function expiryTime(expiresAt: string | undefined): string {
+  return expiresAt ? new Date(expiresAt).toLocaleTimeString() : '';
+}
+
 function PasswordFields({
   password,
   confirm,
@@ -177,10 +182,10 @@ export function LoginForm({
           >
             {t('auth.login.forgotPassword')}
           </button>
-        ) : recovery?.triggerCommand ? (
+        ) : recovery?.triggerStep ? (
           <div data-testid="recovery-how-to" className="flex flex-col gap-2">
             <p className="text-xs text-text-muted">{t('auth.recovery.howTo')}</p>
-            <HostCommand command={recovery.triggerCommand} testId="recovery-trigger-command" />
+            <HostCommand step={recovery.triggerStep} testId="recovery-trigger-command" />
           </div>
         ) : null}
       </form>
@@ -210,7 +215,7 @@ export function SetupForm({ status, onSetUp }: SetupFormProps): ReactElement {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const mismatch = confirm !== '' && confirm !== password;
-  const expires = status.expiresAt ? new Date(status.expiresAt).toLocaleTimeString() : '';
+  const expires = expiryTime(status.expiresAt);
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -218,7 +223,7 @@ export function SetupForm({ status, onSetUp }: SetupFormProps): ReactElement {
     setBusy(true);
     setError('');
     try {
-      await completeSetup(code.trim(), username, password);
+      await completeSetup({ code: code.trim(), username, password });
       onSetUp();
     } catch (err: unknown) {
       setError(
@@ -244,8 +249,8 @@ export function SetupForm({ status, onSetUp }: SetupFormProps): ReactElement {
       titleTestId="setup-title"
     >
       <form className="mt-6 flex flex-col gap-4" onSubmit={submit}>
-        {status.setupCodeCommand && (
-          <HostCommand command={status.setupCodeCommand} testId="setup-code-command" />
+        {status.setupCodeStep && (
+          <HostCommand step={status.setupCodeStep} testId="setup-code-command" />
         )}
         <FormField
           label={t('auth.setup.codeLabel')}
@@ -315,6 +320,7 @@ export function RecoveryForm({ status, onRecovered, onBack }: RecoveryFormProps)
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const mismatch = confirm !== '' && confirm !== password;
+  const expires = expiryTime(status.expiresAt);
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -322,7 +328,7 @@ export function RecoveryForm({ status, onRecovered, onBack }: RecoveryFormProps)
     setBusy(true);
     setError('');
     try {
-      await completeRecovery(token.trim(), password);
+      await completeRecovery({ token: token.trim(), password });
       onRecovered();
     } catch (err: unknown) {
       setError(
@@ -340,12 +346,12 @@ export function RecoveryForm({ status, onRecovered, onBack }: RecoveryFormProps)
       titleTestId="recovery-title"
     >
       <form className="mt-6 flex flex-col gap-4" onSubmit={submit}>
-        {status.tokenCommand && (
-          <HostCommand command={status.tokenCommand} testId="recovery-token-command" />
+        {status.tokenStep && (
+          <HostCommand step={status.tokenStep} testId="recovery-token-command" />
         )}
         <FormField
           label={t('auth.recovery.tokenLabel')}
-          hint={t('auth.recovery.tokenHint')}
+          hint={t('auth.recovery.tokenHint', { time: expires })}
           required
         >
           {(control) => (

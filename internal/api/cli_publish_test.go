@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
+	"github.com/MustardSeedNetworks/foundation/pkg/recovery"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/cliclient"
 )
@@ -43,18 +44,18 @@ func (h *accountHarness) scopeWithBearer(token string) *httptest.ResponseRecorde
 func (h *accountHarness) recoverAccount(newPassword string) {
 	h.t.Helper()
 	rec := h.do(http.MethodGet, "/api/v1/recovery/status", "", nil, nil)
-	var status RecoveryStatusResponse
+	var status recovery.Status
 	if err := json.Unmarshal(rec.Body.Bytes(), &status); err != nil {
 		h.t.Fatal(err)
 	}
-	if err := os.WriteFile(status.TriggerFile, nil, 0o600); err != nil {
+	if err := os.WriteFile(status.TriggerStep.File, nil, 0o600); err != nil {
 		h.t.Fatal(err)
 	}
 	rec = h.do(http.MethodGet, "/api/v1/recovery/status", "", nil, nil)
 	if err := json.Unmarshal(rec.Body.Bytes(), &status); err != nil {
 		h.t.Fatal(err)
 	}
-	token, err := os.ReadFile(status.TokenFile)
+	token, err := os.ReadFile(status.TokenStep.File)
 	if err != nil {
 		h.t.Fatal(err)
 	}

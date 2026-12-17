@@ -77,12 +77,5 @@ func writeOutput(path string, doc []byte) error {
 // generate renders the OpenAPI document. Both inputs are explicit so the
 // generator is testable without a file or a live server.
 func generate(sourceData []byte, routes []route.Policy) ([]byte, error) {
-	errSchema, err := errorSchema()
-	if err != nil {
-		return nil, err
-	}
-	return openapi.Generate(sourceData, routes, openapi.Options{
-		Header:      header,
-		ErrorSchema: errSchema,
-	})
+	return openapi.Generate(sourceData, routes, openapi.Options{Header: header})
 }

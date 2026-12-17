@@ -52,7 +52,10 @@
     "connectionFailed": "NIAC could not be reached. Check the daemon and try again.",
     "hostCommand": {
       "copied": "Copied",
-      "copy": "Copy"
+      "copy": "Copy",
+      "file": "File: {{file}}",
+      "posix": "In a terminal on the NIAC host, run:",
+      "powershellAdmin": "In PowerShell run as administrator on the NIAC host, run:"
     },
     "login": {
       "forgotPassword": "Forgot password?",
@@ -68,19 +71,19 @@
     "recovery": {
       "back": "Back to sign in",
       "done": "Password reset. Sign in with the new password.",
-      "howTo": "Only someone who runs the NIAC host can reset the password. Run this command in a terminal on that computer, then reload this page.",
+      "howTo": "Only someone who runs the NIAC host can reset the password. Run this command there, then reload this page.",
       "submit": "Reset password",
       "submitting": "Resetting...",
       "subtitle": "Choose a new administrator password. Second factors and every open session are cleared.",
       "title": "Reset password",
-      "tokenHint": "Run the command above in a terminal on the NIAC host to show the recovery token.",
+      "tokenHint": "The command above shows the recovery token on the NIAC host. It works until {{time}}.",
       "tokenInvalid": "That recovery token does not match or has expired.",
       "tokenLabel": "Recovery token"
     },
     "sessionExpired": "Your session has ended. Sign in again.",
     "setup": {
       "alreadySetUp": "NIAC is already set up. Sign in instead.",
-      "codeHint": "Only someone who runs the NIAC host can claim NIAC. Run the command above in a terminal on that computer to show the one-time code. It works until {{time}}.",
+      "codeHint": "Only someone who runs the NIAC host can claim NIAC. The command above shows the one-time code. It works until {{time}}.",
       "codeInvalid": "That setup code does not match or has expired. Read the file again.",
       "codeLabel": "Setup code",
       "headlessHint": "No browser on the host? Run niac setup --generate-password there instead.",
