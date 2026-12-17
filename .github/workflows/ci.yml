@@ -65,7 +65,7 @@ jobs:
       contents: read
       pull-requests: read
       id-token: write
-    uses: MustardSeedNetworks/.github/.github/workflows/ci-changes.yml@12df47700b547f97a047cdb62374ecd9be3938a7 # v1.19.3
+    uses: MustardSeedNetworks/.github/.github/workflows/ci-changes.yml@5ddf2cae78f9c3a5a1434fe3f5ae5321de1ac400 # v1.19.4
     with:
       filters: |
         # Paths that run the PR-skipped jobs (race, E2E) without the full-ci
@@ -218,7 +218,7 @@ jobs:
     permissions:
       contents: read
       actions: read
-    uses: MustardSeedNetworks/.github/.github/workflows/ci-backend.yml@12df47700b547f97a047cdb62374ecd9be3938a7 # v1.19.3
+    uses: MustardSeedNetworks/.github/.github/workflows/ci-backend.yml@5ddf2cae78f9c3a5a1434fe3f5ae5321de1ac400 # v1.19.4
     with:
       lint-windows: false
       golangci-lint-version: v2.15.0
@@ -513,7 +513,7 @@ jobs:
     permissions:
       contents: read
       actions: read
-    uses: MustardSeedNetworks/.github/.github/workflows/ci-race.yml@12df47700b547f97a047cdb62374ecd9be3938a7 # v1.19.3
+    uses: MustardSeedNetworks/.github/.github/workflows/ci-race.yml@5ddf2cae78f9c3a5a1434fe3f5ae5321de1ac400 # v1.19.4
     with:
       skip-network-tests: false
       timeout-minutes: 20
@@ -527,7 +527,7 @@ jobs:
     permissions:
       contents: read
       actions: read
-    uses: MustardSeedNetworks/.github/.github/workflows/ci-race.yml@12df47700b547f97a047cdb62374ecd9be3938a7 # v1.19.3
+    uses: MustardSeedNetworks/.github/.github/workflows/ci-race.yml@5ddf2cae78f9c3a5a1434fe3f5ae5321de1ac400 # v1.19.4
     with:
       skip-network-tests: false
       timeout-minutes: 20
@@ -541,7 +541,7 @@ jobs:
     permissions:
       contents: read
       actions: read
-    uses: MustardSeedNetworks/.github/.github/workflows/ci-race.yml@12df47700b547f97a047cdb62374ecd9be3938a7 # v1.19.3
+    uses: MustardSeedNetworks/.github/.github/workflows/ci-race.yml@5ddf2cae78f9c3a5a1434fe3f5ae5321de1ac400 # v1.19.4
     with:
       skip-network-tests: false
       timeout-minutes: 20
@@ -582,7 +582,7 @@ jobs:
         uses: ./.github/actions/setup-go
 
       - name: Install libpcap-dev
-        uses: MustardSeedNetworks/.github/.github/actions/apt-install@12df47700b547f97a047cdb62374ecd9be3938a7 # v1.19.3
+        uses: MustardSeedNetworks/.github/.github/actions/apt-install@5ddf2cae78f9c3a5a1434fe3f5ae5321de1ac400 # v1.19.4
         # 20 rather than 10: the release path may now take three attempts with
         # 90s then 180s between them. A backstop, not a wait -- raising it
         # costs an ordinary run nothing.
@@ -659,7 +659,7 @@ jobs:
         uses: ./.github/actions/setup-go
 
       - name: Install libpcap-dev
-        uses: MustardSeedNetworks/.github/.github/actions/apt-install@12df47700b547f97a047cdb62374ecd9be3938a7 # v1.19.3
+        uses: MustardSeedNetworks/.github/.github/actions/apt-install@5ddf2cae78f9c3a5a1434fe3f5ae5321de1ac400 # v1.19.4
         timeout-minutes: 20
         with:
           attempts: ${{ startsWith(github.head_ref, 'release-please') && '3' || '2' }}
@@ -702,7 +702,7 @@ jobs:
         uses: ./.github/actions/setup-go
 
       - name: Install libpcap-dev
-        uses: MustardSeedNetworks/.github/.github/actions/apt-install@12df47700b547f97a047cdb62374ecd9be3938a7 # v1.19.3
+        uses: MustardSeedNetworks/.github/.github/actions/apt-install@5ddf2cae78f9c3a5a1434fe3f5ae5321de1ac400 # v1.19.4
         timeout-minutes: 20
         with:
           attempts: ${{ startsWith(github.head_ref, 'release-please') && '3' || '2' }}
@@ -756,7 +756,7 @@ jobs:
 
       - name: Install libpcap-dev
         if: runner.os == 'Linux'
-        uses: MustardSeedNetworks/.github/.github/actions/apt-install@12df47700b547f97a047cdb62374ecd9be3938a7 # v1.19.3
+        uses: MustardSeedNetworks/.github/.github/actions/apt-install@5ddf2cae78f9c3a5a1434fe3f5ae5321de1ac400 # v1.19.4
         timeout-minutes: 20
         with:
           attempts: ${{ startsWith(github.head_ref, 'release-please') && '3' || '2' }}
@@ -890,7 +890,7 @@ jobs:
     if: needs.changes.outputs.frontend == 'true' || needs.changes.outputs.ci_infra == 'true'
     permissions:
       contents: read
-    uses: MustardSeedNetworks/.github/.github/workflows/ci-frontend.yml@12df47700b547f97a047cdb62374ecd9be3938a7 # v1.19.3
+    uses: MustardSeedNetworks/.github/.github/workflows/ci-frontend.yml@5ddf2cae78f9c3a5a1434fe3f5ae5321de1ac400 # v1.19.4
     with:
       timeout-minutes: 15
       extra-command: ../scripts/check-token-discipline.sh
@@ -909,7 +909,7 @@ jobs:
     if: needs.changes.outputs.frontend == 'true' || needs.changes.outputs.ci_infra == 'true'
     permissions:
       contents: read
-    uses: MustardSeedNetworks/.github/.github/workflows/ci-storybook.yml@12df47700b547f97a047cdb62374ecd9be3938a7 # v1.19.3
+    uses: MustardSeedNetworks/.github/.github/workflows/ci-storybook.yml@5ddf2cae78f9c3a5a1434fe3f5ae5321de1ac400 # v1.19.4
     with:
       playwright-image: mcr.microsoft.com/playwright:v1.65.2-noble@sha256:d25b33f3d4d72b7cdc149823ebe8ced8df5d9cd2ceb543cfc92e1bfac071d2e5
       timeout-minutes: 25
@@ -948,7 +948,7 @@ jobs:
         uses: ./.github/actions/setup-go
 
       - name: Install libpcap-dev
-        uses: MustardSeedNetworks/.github/.github/actions/apt-install@12df47700b547f97a047cdb62374ecd9be3938a7 # v1.19.3
+        uses: MustardSeedNetworks/.github/.github/actions/apt-install@5ddf2cae78f9c3a5a1434fe3f5ae5321de1ac400 # v1.19.4
         # 20 rather than 10: the release path may now take three attempts with
         # 90s then 180s between them. A backstop, not a wait -- raising it
         # costs an ordinary run nothing.
@@ -1098,7 +1098,7 @@ jobs:
   # ci-complete still needs: [dependency-review].
   dependency-review:
     if: github.event_name == 'pull_request'
-    uses: MustardSeedNetworks/.github/.github/workflows/dependency-review.yml@12df47700b547f97a047cdb62374ecd9be3938a7 # v1.19.3
+    uses: MustardSeedNetworks/.github/.github/workflows/dependency-review.yml@5ddf2cae78f9c3a5a1434fe3f5ae5321de1ac400 # v1.19.4
     permissions:
       contents: read
       # Only to post the findings comment when it fails.
@@ -1116,7 +1116,7 @@ jobs:
   # of .github@main (a canonical change there reaches this repo only when this
   # pin moves).
   ci-conformance:
-    uses: MustardSeedNetworks/.github/.github/workflows/ci-conformance.yml@12df47700b547f97a047cdb62374ecd9be3938a7 # v1.19.3
+    uses: MustardSeedNetworks/.github/.github/workflows/ci-conformance.yml@5ddf2cae78f9c3a5a1434fe3f5ae5321de1ac400 # v1.19.4
     permissions:
       contents: read
       id-token: write
@@ -1142,7 +1142,7 @@ jobs:
       # the TypeScript strictness contract. scripts/shared-check.sh reads this
       # pin to run the same copy locally.
       - name: Shared repo checks
-        uses: MustardSeedNetworks/.github/.github/actions/repo-checks@12df47700b547f97a047cdb62374ecd9be3938a7 # v1.19.3
+        uses: MustardSeedNetworks/.github/.github/actions/repo-checks@5ddf2cae78f9c3a5a1434fe3f5ae5321de1ac400 # v1.19.4
         with:
           checks: banned-vocabulary component-variants output-escaping playwright-pin tsconfig-flags
 
@@ -1367,7 +1367,7 @@ jobs:
       # checks there, the data files here. See scripts/i18n/README.md and
       # msn-docs-internal/05-Engineering/I18N_CONVENTIONS.md.
       - name: Validate i18n (parity, glossary, banned vocab, etc.)
-        uses: MustardSeedNetworks/.github/.github/actions/i18n-validate@12df47700b547f97a047cdb62374ecd9be3938a7 # v1.19.3
+        uses: MustardSeedNetworks/.github/.github/actions/i18n-validate@5ddf2cae78f9c3a5a1434fe3f5ae5321de1ac400 # v1.19.4
 
   # ===========================================================================
   # Documentation Checks
@@ -1458,7 +1458,7 @@ jobs:
         uses: ./.github/actions/setup-go
 
       - name: Install libpcap-dev
-        uses: MustardSeedNetworks/.github/.github/actions/apt-install@12df47700b547f97a047cdb62374ecd9be3938a7 # v1.19.3
+        uses: MustardSeedNetworks/.github/.github/actions/apt-install@5ddf2cae78f9c3a5a1434fe3f5ae5321de1ac400 # v1.19.4
         # 20 rather than 10: the release path may now take three attempts with
         # 90s then 180s between them. A backstop, not a wait -- raising it
         # costs an ordinary run nothing.
@@ -1593,7 +1593,7 @@ jobs:
     permissions:
       contents: read
       actions: write
-    uses: MustardSeedNetworks/.github/.github/workflows/ci-e2e.yml@12df47700b547f97a047cdb62374ecd9be3938a7 # v1.19.3
+    uses: MustardSeedNetworks/.github/.github/workflows/ci-e2e.yml@5ddf2cae78f9c3a5a1434fe3f5ae5321de1ac400 # v1.19.4
     with:
       backend-result: ${{ needs.backend.result }}
       playwright-image: mcr.microsoft.com/playwright:v1.65.2-noble@sha256:d25b33f3d4d72b7cdc149823ebe8ced8df5d9cd2ceb543cfc92e1bfac071d2e5
@@ -1660,7 +1660,7 @@ jobs:
     permissions:
       contents: read
       id-token: write
-    uses: MustardSeedNetworks/.github/.github/workflows/actionable-errors.yml@12df47700b547f97a047cdb62374ecd9be3938a7 # v1.19.3
+    uses: MustardSeedNetworks/.github/.github/workflows/actionable-errors.yml@5ddf2cae78f9c3a5a1434fe3f5ae5321de1ac400 # v1.19.4
     with:
       ui-dir: ui/src
       go-dir: internal
@@ -1701,7 +1701,7 @@ jobs:
     permissions:
       contents: read
       id-token: write
-    uses: MustardSeedNetworks/.github/.github/workflows/phone-width.yml@12df47700b547f97a047cdb62374ecd9be3938a7 # v1.19.3
+    uses: MustardSeedNetworks/.github/.github/workflows/phone-width.yml@5ddf2cae78f9c3a5a1434fe3f5ae5321de1ac400 # v1.19.4
     with:
       base-url: https://127.0.0.1:8445
       prepare-command: ./scripts/build-backend-e2e.sh
@@ -1713,7 +1713,7 @@ jobs:
 
   codeql-alert-gate:
     name: CodeQL Alert Gate
-    uses: MustardSeedNetworks/.github/.github/workflows/codeql-alert-gate.yml@12df47700b547f97a047cdb62374ecd9be3938a7 # v1.19.3
+    uses: MustardSeedNetworks/.github/.github/workflows/codeql-alert-gate.yml@5ddf2cae78f9c3a5a1434fe3f5ae5321de1ac400 # v1.19.4
     permissions:
       security-events: read
 
