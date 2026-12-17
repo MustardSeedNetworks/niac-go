@@ -120,10 +120,16 @@ sudo -u niac niac setup --data-dir /var/lib/niac/.niac --generate-password   # p
 sudo systemctl start niac
 ```
 
-`--data-dir` must be the daemon's data directory from the table above. The
-setup page is the way to claim the Windows service: `niac setup` creates files
-owned by the account that ran it, which the service, running as SYSTEM,
-refuses to trust.
+`--data-dir` must be the daemon's data directory from the table above. On
+Windows, run it from an elevated PowerShell with the service stopped; it writes
+the credential store so that only SYSTEM and Administrators can reach it, which
+is what the service trusts:
+
+```powershell
+niac service stop
+niac setup --generate-password   # prints the password once
+niac service start
+```
 
 `--password-stdin` reads the password from standard input for provisioning
 scripts. Passwords need at least 12 characters and must not be easy to guess.
