@@ -7,16 +7,20 @@ import (
 	"encoding/json"
 	"fmt"
 	"log/slog"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
 
 	"github.com/MustardSeedNetworks/foundation/pkg/password"
+	"github.com/MustardSeedNetworks/foundation/pkg/recovery"
 	"github.com/MustardSeedNetworks/foundation/pkg/securedir"
+	"github.com/MustardSeedNetworks/foundation/pkg/setupcode"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/api/account"
 	"github.com/MustardSeedNetworks/niac-go/internal/api/ratelimit"
@@ -96,7 +100,7 @@ func (h *accountHarness) setupCode() string {
 	if err != nil {
 		h.t.Fatal(err)
 	}
-	b, err := os.ReadFile(status.CodeFile)
+	b, err := os.ReadFile(status.SetupCodeStep.File)
 	if err != nil {
 		h.t.Fatal(err)
 	}
@@ -136,25 +140,46 @@ func cookieNamed(cookies []*http.Cookie, name string) *http.Cookie {
 	return nil
 }
 
-func TestSetupStatusNamesTheCodeFile(t *testing.T) {
+// jsonKeys is the set of top-level keys in a JSON object.
+func jsonKeys(t *testing.T, data []byte) []string {
+	t.Helper()
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		t.Fatalf("%s: %v", data, err)
+	}
+	return slices.Sorted(maps.Keys(fields))
+}
+
+// The setup status is foundation's setupcode.Status: while pending it says how
+// to read the code on the host; once claimed it is exactly {"needsSetup":false},
+// so an unauthenticated caller never learns the administrator's name.
+func TestSetupStatusShapes(t *testing.T) {
 	h := newAccountHarness(t)
 	rec := h.do(http.MethodGet, "/api/v1/setup/status", "", nil, nil)
-	var body SetupStatusResponse
-	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil || rec.Code != http.StatusOK {
-		t.Fatalf("status: %d %s %v", rec.Code, rec.Body, err)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status: %d %s", rec.Code, rec.Body)
 	}
-	if !body.NeedsSetup || body.SetupCodeFile == "" || body.DefaultUsername != "admin" || body.ExpiresAt == nil {
-		t.Fatalf("status = %+v", body)
+	if got, want := jsonKeys(t, rec.Body.Bytes()),
+		[]string{"defaultUsername", "expiresAt", "needsSetup", "setupCodeStep"}; !slices.Equal(got, want) {
+		t.Fatalf("pending keys = %v, want %v", got, want)
 	}
-	// The page shows the exact command, which names the file it reads.
-	if body.SetupCodeCommand != securedir.ReadCommand(body.SetupCodeFile) {
-		t.Fatalf("setupCodeCommand = %q, want the read command for %s", body.SetupCodeCommand, body.SetupCodeFile)
+	var body setupcode.Status
+	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+		t.Fatal(err)
 	}
+	if !body.NeedsSetup || body.DefaultUsername != setupcode.DefaultUsername || body.ExpiresAt == nil ||
+		body.SetupCodeStep == nil {
+		t.Fatalf("pending status = %s", rec.Body)
+	}
+	// The page shows the exact step, which names the file it reads.
+	if want := securedir.ReadStep(body.SetupCodeStep.File); *body.SetupCodeStep != want {
+		t.Fatalf("setupCodeStep = %+v, want %+v", *body.SetupCodeStep, want)
+	}
+
 	h.setUp()
 	rec = h.do(http.MethodGet, "/api/v1/setup/status", "", nil, nil)
-	if !strings.Contains(rec.Body.String(), `"needsSetup":false`) ||
-		strings.Contains(rec.Body.String(), "setupCodeFile") {
-		t.Fatalf("status after setup = %s", rec.Body)
+	if got := strings.TrimSpace(rec.Body.String()); rec.Code != http.StatusOK || got != `{"needsSetup":false}` {
+		t.Fatalf("claimed status = %d %s, want exactly {\"needsSetup\":false}", rec.Code, got)
 	}
 }
 
@@ -174,6 +199,10 @@ func TestSetupComplete(t *testing.T) {
 		{"bad username", func(c string) string {
 			return `{"code":"` + c + `","username":"a b","password":"` + accountTestPassword + `"}`
 		}, http.StatusBadRequest, `"code":"invalid_input","message":"That username is not valid.`},
+		// The code is checked before the username rule.
+		{"wrong code and bad username", func(string) string {
+			return `{"code":"nope","username":"a b","password":"` + accountTestPassword + `"}`
+		}, http.StatusForbidden, `"code":"permission_denied","message":"The setup code does not match`},
 		{"unknown field", func(c string) string {
 			return `{"code":"` + c + `","username":"admin","password":"x","role":"root"}`
 		}, http.StatusBadRequest, ""},
@@ -181,9 +210,16 @@ func TestSetupComplete(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			h := newAccountHarness(t)
-			rec := h.do(http.MethodPost, "/api/v1/setup/complete", tt.body(h.setupCode()), nil, nil)
+			code := h.setupCode()
+			rec := h.do(http.MethodPost, "/api/v1/setup/complete", tt.body(code), nil, nil)
 			if rec.Code != tt.wantCode || !strings.Contains(rec.Body.String(), tt.wantErr) {
 				t.Fatalf("setup = %d %s; want %d %q", rec.Code, rec.Body, tt.wantCode, tt.wantErr)
+			}
+			// A refused setup leaves the code valid for another try.
+			rec = h.do(http.MethodPost, "/api/v1/setup/complete",
+				`{"code":"`+code+`","username":"admin","password":"`+accountTestPassword+`"}`, nil, nil)
+			if rec.Code != http.StatusOK {
+				t.Fatalf("retry with the same code = %d %s", rec.Code, rec.Body)
 			}
 		})
 	}
@@ -299,25 +335,40 @@ func TestRefreshRotatesAndRefusesReplay(t *testing.T) {
 	}
 }
 
+// Before setup there is nothing to recover: the status is exactly
+// {"active":false}, naming no trigger file.
+func TestRecoveryStatusBeforeSetup(t *testing.T) {
+	h := newAccountHarness(t)
+	rec := h.do(http.MethodGet, "/api/v1/recovery/status", "", nil, nil)
+	if got := strings.TrimSpace(rec.Body.String()); rec.Code != http.StatusOK || got != `{"active":false}` {
+		t.Fatalf("recovery status before setup = %d %s, want exactly {\"active\":false}", rec.Code, got)
+	}
+}
+
 func TestRecoveryResetsPasswordEndsSessionsKeepsAPITokens(t *testing.T) {
 	h := newAccountHarness(t)
 	cookies := h.setUp()
 
 	rec := h.do(http.MethodGet, "/api/v1/recovery/status", "", nil, nil)
-	var status RecoveryStatusResponse
-	if err := json.Unmarshal(rec.Body.Bytes(), &status); err != nil || status.Active || status.TriggerFile == "" ||
-		status.TriggerCommand != securedir.CreateCommand(status.TriggerFile) || status.TokenCommand != "" {
+	if got, want := jsonKeys(t, rec.Body.Bytes()), []string{"active", "triggerStep"}; !slices.Equal(got, want) {
+		t.Fatalf("recovery status keys = %v, want %v (%s)", got, want, rec.Body)
+	}
+	var status recovery.Status
+	if err := json.Unmarshal(rec.Body.Bytes(), &status); err != nil || status.Active || status.TriggerStep == nil ||
+		*status.TriggerStep != securedir.CreateStep(status.TriggerStep.File) {
 		t.Fatalf("recovery status = %d %s %v", rec.Code, rec.Body, err)
 	}
-	if err := os.WriteFile(status.TriggerFile, nil, 0o600); err != nil {
+	if err := os.WriteFile(status.TriggerStep.File, nil, 0o600); err != nil {
 		t.Fatal(err)
 	}
 	rec = h.do(http.MethodGet, "/api/v1/recovery/status", "", nil, nil)
-	if err := json.Unmarshal(rec.Body.Bytes(), &status); err != nil || !status.Active || status.TokenFile == "" ||
-		status.TokenCommand != securedir.ReadCommand(status.TokenFile) {
+	status = recovery.Status{}
+	if err := json.Unmarshal(rec.Body.Bytes(), &status); err != nil || !status.Active || status.TokenStep == nil ||
+		*status.TokenStep != securedir.ReadStep(status.TokenStep.File) || status.ExpiresAt == nil ||
+		status.TriggerStep == nil {
 		t.Fatalf("recovery status after trigger = %s %v", rec.Body, err)
 	}
-	token, err := os.ReadFile(status.TokenFile)
+	token, err := os.ReadFile(status.TokenStep.File)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -28,7 +28,7 @@ type setupOptions struct {
 // provisioning script. It writes the same credential store the setup page
 // does, holding the single-instance lock so it cannot race a running daemon.
 func addSetupCommand(root *cobra.Command) {
-	opts := setupOptions{username: account.DefaultUsername, dataDir: "", generate: false, passwordStdin: false}
+	opts := setupOptions{username: setupcode.DefaultUsername, dataDir: "", generate: false, passwordStdin: false}
 
 	cmd := &cobra.Command{
 		Use:   "setup",

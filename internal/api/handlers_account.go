@@ -17,10 +17,10 @@ import (
 	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
 
 	"github.com/MustardSeedNetworks/foundation/pkg/authlog"
+	"github.com/MustardSeedNetworks/foundation/pkg/credstore"
 	"github.com/MustardSeedNetworks/foundation/pkg/lockout"
 	"github.com/MustardSeedNetworks/foundation/pkg/passwordpolicy"
 	"github.com/MustardSeedNetworks/foundation/pkg/recovery"
-	"github.com/MustardSeedNetworks/foundation/pkg/securedir"
 	"github.com/MustardSeedNetworks/foundation/pkg/session"
 	"github.com/MustardSeedNetworks/foundation/pkg/setupcode"
 
@@ -32,72 +32,25 @@ import (
 // password of at most 1 KiB and a code.
 const maxAuthBodySize = 4 << 10
 
-// SetupStatusResponse is the body of GET /api/v1/setup/status.
-type SetupStatusResponse struct {
-	NeedsSetup bool `json:"needsSetup"`
-	// SetupCodeFile is where the operator reads the one-time setup code on
-	// the daemon's host. Empty once set up.
-	SetupCodeFile string `json:"setupCodeFile,omitempty"`
-	// SetupCodeCommand prints the code on the host, for this platform and the
-	// daemon's account (sudo, sudo -u, or an administrator PowerShell).
-	SetupCodeCommand string     `json:"setupCodeCommand,omitempty"`
-	ExpiresAt        *time.Time `json:"expiresAt,omitempty"`
-	DefaultUsername  string     `json:"defaultUsername,omitempty"`
-}
-
-// SetupCompleteRequest is the body of POST /api/v1/setup/complete.
-type SetupCompleteRequest struct {
-	Code     string `json:"code"`
-	Username string `json:"username"`
-	Password string `json:"password"`
-}
-
 // LoginRequest is the body of POST /api/v1/auth/login.
 type LoginRequest struct {
 	Username string `json:"username"`
 	Password string `json:"password"`
 }
 
-// RecoveryStatusResponse is the body of GET /api/v1/recovery/status.
-type RecoveryStatusResponse struct {
-	Active bool `json:"active"`
-	// TokenFile is where the operator reads the recovery token, while one is
-	// outstanding.
-	TokenFile string `json:"tokenFile,omitempty"`
-	// TokenCommand prints the token on the host.
-	TokenCommand string `json:"tokenCommand,omitempty"`
-	// TriggerFile is the file the operator creates on the host to ask for a
-	// token. Empty before setup, when there is nothing to recover.
-	TriggerFile string `json:"triggerFile,omitempty"`
-	// TriggerCommand creates the trigger file on the host.
-	TriggerCommand string     `json:"triggerCommand,omitempty"`
-	ExpiresAt      *time.Time `json:"expiresAt,omitempty"`
-}
-
-// RecoveryCompleteRequest is the body of POST /api/v1/recovery/complete.
-type RecoveryCompleteRequest struct {
-	Token    string `json:"token"`
-	Password string `json:"password"`
-}
-
+// handleSetupStatus answers setupcode.Status: how to read the code while
+// setup is pending, and only {"needsSetup":false} once claimed.
 func (s *Server) handleSetupStatus(w http.ResponseWriter, r *http.Request) {
 	status, err := s.account.SetupStatus()
 	if err != nil {
 		s.accountFailure(w, r, err)
 		return
 	}
-	resp := SetupStatusResponse{
-		NeedsSetup: status.NeedsSetup, SetupCodeFile: "", SetupCodeCommand: "", ExpiresAt: nil, DefaultUsername: "",
-	}
-	if status.NeedsSetup {
-		resp.SetupCodeFile, resp.ExpiresAt, resp.DefaultUsername = status.CodeFile, &status.ExpiresAt, account.DefaultUsername
-		resp.SetupCodeCommand = securedir.ReadCommand(status.CodeFile)
-	}
-	resolver().WriteJSON(w, r, http.StatusOK, resp)
+	resolver().WriteJSON(w, r, http.StatusOK, status)
 }
 
 func (s *Server) handleSetupComplete(w http.ResponseWriter, r *http.Request) {
-	var req SetupCompleteRequest
+	var req setupcode.CompleteRequest
 	if !decodeJSONStrict(w, r, &req, maxAuthBodySize) {
 		return
 	}
@@ -185,26 +138,11 @@ func (s *Server) handleRecoveryStatus(w http.ResponseWriter, r *http.Request) {
 		s.accountFailure(w, r, err)
 		return
 	}
-	resp := RecoveryStatusResponse{
-		Active:         status.Active,
-		TokenFile:      "",
-		TokenCommand:   "",
-		TriggerFile:    status.TriggerFile,
-		TriggerCommand: "",
-		ExpiresAt:      nil,
-	}
-	if status.TriggerFile != "" {
-		resp.TriggerCommand = securedir.CreateCommand(status.TriggerFile)
-	}
-	if status.Active {
-		resp.TokenFile, resp.ExpiresAt = status.TokenFile, &status.ExpiresAt
-		resp.TokenCommand = securedir.ReadCommand(status.TokenFile)
-	}
-	resolver().WriteJSON(w, r, http.StatusOK, resp)
+	resolver().WriteJSON(w, r, http.StatusOK, status)
 }
 
 func (s *Server) handleRecoveryComplete(w http.ResponseWriter, r *http.Request) {
-	var req RecoveryCompleteRequest
+	var req recovery.CompleteRequest
 	if !decodeJSONStrict(w, r, &req, maxAuthBodySize) {
 		return
 	}
@@ -265,7 +203,7 @@ func (s *Server) accountFailure(w http.ResponseWriter, r *http.Request, err erro
 		return
 	}
 	switch {
-	case errors.Is(err, account.ErrUsername):
+	case errors.Is(err, credstore.ErrUsername):
 		writeAPIError(w, r, apierr.Wrap(err, apierr.InvalidInput, "That username is not valid.",
 			"Use 1 to 64 characters without spaces.").WithField("username"))
 	case errors.Is(err, lockout.ErrBusy):

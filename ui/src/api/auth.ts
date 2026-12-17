@@ -1,3 +1,11 @@
+import {
+  isRecoveryStatus,
+  isSetupStatus,
+  type RecoveryCompleteRequest,
+  type RecoveryStatus,
+  type SetupCompleteRequest,
+  type SetupStatus,
+} from '@mustardseednetworks/auth-ui/firstrun';
 import { pageFetch } from './pageFetch';
 import { parseApiError } from './parseApiError';
 import { buildUrl, resetSession } from './requestCore';
@@ -10,23 +18,7 @@ import type { SessionInfo } from './session';
  * host. Sign-in and setup answer with the session cookies.
  */
 
-export interface SetupStatus {
-  needsSetup: boolean;
-  setupCodeFile?: string;
-  /** Prints the code on the host: sudo, sudo -u <account>, or administrator PowerShell. */
-  setupCodeCommand?: string;
-  expiresAt?: string;
-  defaultUsername?: string;
-}
-
-export interface RecoveryStatus {
-  active: boolean;
-  tokenFile?: string;
-  tokenCommand?: string;
-  triggerFile?: string;
-  triggerCommand?: string;
-  expiresAt?: string;
-}
+export type { RecoveryStatus, SetupStatus };
 
 async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
   const response = await pageFetch(buildUrl(path), {
@@ -41,14 +33,21 @@ async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
   return (await response.json()) as T;
 }
 
-export const getSetupStatus = () => call<SetupStatus>('/api/v1/setup/status');
+/** A status body the shared first-run contract does not describe is a daemon fault. */
+async function status<T>(path: string, valid: (value: unknown) => value is T): Promise<T> {
+  const body = await call<unknown>(path);
+  if (!valid(body)) throw new Error(`NIAC answered ${path} with an unexpected body.`);
+  return body;
+}
 
-export const getRecoveryStatus = () => call<RecoveryStatus>('/api/v1/recovery/status');
+export const getSetupStatus = () => status('/api/v1/setup/status', isSetupStatus);
 
-export async function completeSetup(code: string, username: string, password: string) {
+export const getRecoveryStatus = () => status('/api/v1/recovery/status', isRecoveryStatus);
+
+export async function completeSetup(request: SetupCompleteRequest) {
   const session = await call<SessionInfo>('/api/v1/setup/complete', {
     method: 'POST',
-    body: JSON.stringify({ code, username, password }),
+    body: JSON.stringify(request),
   });
   resetSession();
   return session;
@@ -63,8 +62,8 @@ export async function login(username: string, password: string) {
   return session;
 }
 
-export const completeRecovery = (token: string, password: string) =>
+export const completeRecovery = (request: RecoveryCompleteRequest) =>
   call<void>('/api/v1/recovery/complete', {
     method: 'POST',
-    body: JSON.stringify({ token, password }),
+    body: JSON.stringify(request),
   });

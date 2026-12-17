@@ -40,6 +40,10 @@ test('first-run setup, sign-out and sign-in with the administrator account', asy
     const command = page.getByTestId('setup-code-command');
     await expect(command).toContainText(codeFile);
     await expect(command).toContainText('cat ');
+    await expect(page.getByTestId('setup-code-command-shell')).toHaveText(
+      'In a terminal on the NIAC host, run:',
+    );
+    await expect(page.getByTestId('setup-code-command-file')).toContainText(codeFile);
     const code = (await readFile(codeFile, 'utf8')).trim();
 
     await page.getByTestId('setup-code').fill('not-the-code');
@@ -48,8 +52,14 @@ test('first-run setup, sign-out and sign-in with the administrator account', asy
     await page.getByTestId('setup-submit').click();
     await expect(page.getByTestId('setup-error')).toBeVisible();
 
+    // A refused username leaves the code valid for the next try.
     await page.getByTestId('setup-code').fill(code);
     await expect(page.getByTestId('setup-username')).toHaveValue(TEST_CREDENTIALS.username);
+    await page.getByTestId('setup-username').fill('two words');
+    await page.getByTestId('setup-submit').click();
+    await expect(page.getByTestId('setup-error')).toContainText('That username is not valid.');
+
+    await page.getByTestId('setup-username').fill(TEST_CREDENTIALS.username);
     await page.getByTestId('setup-submit').click();
   } else {
     await signIn(page, TEST_CREDENTIALS.password);

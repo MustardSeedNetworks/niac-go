@@ -18,8 +18,6 @@ import (
 	"path/filepath"
 	"sync"
 	"time"
-	"unicode"
-	"unicode/utf8"
 
 	"github.com/MustardSeedNetworks/foundation/pkg/credstore"
 	"github.com/MustardSeedNetworks/foundation/pkg/csrf"
@@ -37,8 +35,6 @@ import (
 // account for fifteen minutes, and Argon2id's 64 MiB per hash caps concurrent
 // verifies at two per client and eight in all.
 const (
-	// DefaultUsername is offered by the setup form and `niac setup`.
-	DefaultUsername = "admin"
 	// SessionLifetime is the absolute life of a browser session: a working
 	// day, so an operator is not signed out in the middle of a simulation.
 	SessionLifetime = 12 * time.Hour
@@ -52,7 +48,6 @@ const (
 	maxVerifiesPerClient  = 2
 	maxConcurrentVerifies = 8
 	verifyWait            = 2 * time.Second
-	maxUsernameRunes      = 64
 	cookiePrefix          = "niac"
 )
 
@@ -62,9 +57,6 @@ var (
 	ErrClaimed = errors.New("account: the administrator account is already set up")
 	// ErrUnclaimed means recovery was attempted before setup.
 	ErrUnclaimed = errors.New("account: the administrator account is not set up yet")
-	// ErrUsername means the username is empty, too long, or holds spaces or
-	// control characters.
-	ErrUsername = errors.New("account: username must be 1 to 64 characters without spaces")
 )
 
 // Dirs are the private directories under niac's data directory. Each is
@@ -94,23 +86,6 @@ type Config struct {
 	// CSRF is the server's CSRF manager; sessions retire their tokens in it.
 	CSRF   *csrf.Manager
 	Logger *slog.Logger
-}
-
-// SetupStatus says whether the daemon still needs its administrator and, if
-// so, where the operator reads the setup code.
-type SetupStatus struct {
-	NeedsSetup bool
-	CodeFile   string
-	ExpiresAt  time.Time
-}
-
-// RecoveryStatus says whether a recovery token is outstanding and where the
-// operator creates the trigger to ask for one.
-type RecoveryStatus struct {
-	Active      bool
-	TokenFile   string
-	TriggerFile string
-	ExpiresAt   time.Time
 }
 
 // Account is the daemon's administrator and everything that admits it.
@@ -201,13 +176,14 @@ func (a *Account) epoch(account string) uint64 {
 	return acct.Epoch
 }
 
-// SetupStatus reports whether setup is pending, issuing a fresh code when the
-// last one expired or none was issued.
-func (a *Account) SetupStatus() (SetupStatus, error) {
+// SetupStatus is the body of GET /api/v1/setup/status: how to read the setup
+// code while setup is pending, issuing a fresh code when the last one expired
+// or none was issued, and only NeedsSetup false once claimed.
+func (a *Account) SetupStatus() (setupcode.Status, error) {
 	if _, err := a.store.Account(); err == nil {
-		return SetupStatus{NeedsSetup: false, CodeFile: "", ExpiresAt: time.Time{}}, nil
+		return setupcode.Status{NeedsSetup: false, DefaultUsername: "", SetupCodeStep: nil, ExpiresAt: nil}, nil
 	} else if !errors.Is(err, credstore.ErrUnclaimed) {
-		return SetupStatus{}, fmt.Errorf("read the administrator account: %w", err)
+		return setupcode.Status{}, fmt.Errorf("read the administrator account: %w", err)
 	}
 	a.issueMu.Lock()
 	defer a.issueMu.Unlock()
@@ -215,12 +191,12 @@ func (a *Account) SetupStatus() (SetupStatus, error) {
 	if !ok {
 		var err error
 		if issued, err = a.setup.Issue(); err != nil {
-			return SetupStatus{}, fmt.Errorf("write the setup code: %w", err)
+			return setupcode.Status{}, fmt.Errorf("write the setup code: %w", err)
 		}
 		a.logger.Info("Setup pending: enter the setup code from this file on the setup page, or run `niac setup`",
 			"event", "auth.setup.code_issued", "path", issued.Path, "expires", issued.ExpiresAt)
 	}
-	return SetupStatus{NeedsSetup: true, CodeFile: issued.Path, ExpiresAt: issued.ExpiresAt}, nil
+	return setupcode.PendingStatus(issued), nil
 }
 
 // Unclaimed reports a daemon with no administrator yet. A store that cannot
@@ -252,14 +228,14 @@ func (a *Account) IssueLocal() (session.Local, error) {
 
 // Setup claims the daemon for username with password, proved by the setup
 // code, and opens the first session. The code is checked first, in constant
-// time; only a caller holding it reaches the password policy and the hash, and
-// the hash runs under the login guard's concurrency caps. A rejected password
-// leaves the code valid for another try.
+// time; only a caller holding it reaches the username rule, the password
+// policy and the hash, and the hash runs under the login guard's concurrency
+// caps. A refused username or password leaves the code valid for another try.
 func (a *Account) Setup(ctx context.Context, client, code, username, plaintext string) (session.Tokens, error) {
-	if !validUsername(username) {
-		return session.Tokens{}, ErrUsername
-	}
 	err := a.setup.Redeem(ctx, code, func(ctx context.Context) error {
+		if err := credstore.ValidateUsername(username); err != nil {
+			return err
+		}
 		hash, err := a.guardedHash(ctx, client, username, plaintext)
 		if err != nil {
 			return err
@@ -299,36 +275,31 @@ func (a *Account) IsUsername(name string) bool {
 	return err == nil && subtle.ConstantTimeCompare([]byte(name), []byte(acct.Username)) == 1
 }
 
-// RecoveryStatus polls for the operator's trigger file and reports any
-// outstanding token. An unclaimed daemon has nothing to recover and names no
-// trigger file.
-func (a *Account) RecoveryStatus() (RecoveryStatus, error) {
+// RecoveryStatus is the body of GET /api/v1/recovery/status. It polls for the
+// operator's trigger file, logging a token it issues, and reports how to ask
+// for a token and any outstanding one. An unclaimed daemon has nothing to
+// recover and answers inactive with no steps.
+func (a *Account) RecoveryStatus() (recovery.Status, error) {
 	if _, err := a.store.Account(); err != nil {
 		if errors.Is(err, credstore.ErrUnclaimed) {
-			return RecoveryStatus{Active: false, TokenFile: "", TriggerFile: "", ExpiresAt: time.Time{}}, nil
+			return recovery.Status{Active: false, TriggerStep: nil, TokenStep: nil, ExpiresAt: nil}, nil
 		}
-		return RecoveryStatus{}, fmt.Errorf("read the administrator account: %w", err)
+		return recovery.Status{}, fmt.Errorf("read the administrator account: %w", err)
 	}
-	status := RecoveryStatus{
-		Active:      false,
-		TokenFile:   "",
-		TriggerFile: a.recovery.TriggerPath(),
-		ExpiresAt:   time.Time{},
-	}
+	// Poll here, before Status polls again, so the token this request issues
+	// is logged; Status leaves an outstanding token alone.
 	issued, fresh, err := a.recovery.Poll()
 	if err != nil {
-		return RecoveryStatus{}, fmt.Errorf("poll for password recovery: %w", err)
+		return recovery.Status{}, fmt.Errorf("poll for password recovery: %w", err)
 	}
 	if fresh {
 		a.logger.Warn("Password recovery requested: the token is in this file",
 			"event", "auth.recovery.token_issued", "path", issued.Path, "expires", issued.ExpiresAt)
-	} else {
-		var live bool
-		if issued, live = a.recovery.Outstanding(); !live {
-			return status, nil
-		}
 	}
-	status.Active, status.TokenFile, status.ExpiresAt = true, issued.Path, issued.ExpiresAt
+	status, err := a.recovery.Status()
+	if err != nil {
+		return recovery.Status{}, fmt.Errorf("poll for password recovery: %w", err)
+	}
 	return status, nil
 }
 
@@ -401,8 +372,8 @@ func (a *Account) guardedHash(ctx context.Context, client, username, plaintext s
 // HashPassword validates the username, runs the password policy and hashes
 // the password, for `niac setup` on the host.
 func HashPassword(ctx context.Context, username, plaintext string) (string, error) {
-	if !validUsername(username) {
-		return "", ErrUsername
+	if err := credstore.ValidateUsername(username); err != nil {
+		return "", err
 	}
 	if err := checkPolicy(ctx, username, plaintext); err != nil {
 		return "", err
@@ -423,16 +394,4 @@ func checkPolicy(ctx context.Context, username, plaintext string) error {
 		Breach:     nil,
 	})
 	return err
-}
-
-func validUsername(s string) bool {
-	if s == "" || !utf8.ValidString(s) || utf8.RuneCountInString(s) > maxUsernameRunes {
-		return false
-	}
-	for _, r := range s {
-		if unicode.IsSpace(r) || unicode.IsControl(r) {
-			return false
-		}
-	}
-	return true
 }

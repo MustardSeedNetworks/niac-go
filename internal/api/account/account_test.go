@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"reflect"
 	"runtime"
 	"strings"
 	"testing"
@@ -89,8 +90,8 @@ func claimed(t *testing.T) (*account.Account, string) {
 	if _, err = a.Setup(
 		t.Context(),
 		"192.0.2.1",
-		readFile(t, status.CodeFile),
-		account.DefaultUsername,
+		readFile(t, status.SetupCodeStep.File),
+		setupcode.DefaultUsername,
 		goodPassword,
 	); err != nil {
 		t.Fatalf("Setup: %v", err)
@@ -108,11 +109,12 @@ func TestOpenUnclaimedIssuesPrivateSetupCode(t *testing.T) {
 	if !status.NeedsSetup {
 		t.Fatal("NeedsSetup = false on an empty data directory")
 	}
-	if want := filepath.Join(account.DirsUnder(dir).Setup, setupcode.DefaultFileName); status.CodeFile != want {
-		t.Errorf("CodeFile = %q, want %q", status.CodeFile, want)
+	want := filepath.Join(account.DirsUnder(dir).Setup, setupcode.DefaultFileName)
+	if status.SetupCodeStep.File != want {
+		t.Errorf("SetupCodeStep.File = %q, want %q", status.SetupCodeStep.File, want)
 	}
 	if runtime.GOOS != "windows" {
-		fi, statErr := os.Stat(status.CodeFile)
+		fi, statErr := os.Stat(status.SetupCodeStep.File)
 		if statErr != nil || fi.Mode().Perm() != 0o600 {
 			t.Errorf("setup code file mode = %v, %v; want 0600", fi, statErr)
 		}
@@ -131,7 +133,7 @@ func TestSetup(t *testing.T) {
 		{
 			"wrong code",
 			func(string) string { return "not-the-code" },
-			account.DefaultUsername,
+			setupcode.DefaultUsername,
 			goodPassword,
 			setupcode.ErrMismatch,
 		},
@@ -140,32 +142,40 @@ func TestSetup(t *testing.T) {
 			// without it learns nothing about the password and costs no hash.
 			"wrong code with a weak password",
 			func(string) string { return "not-the-code" },
-			account.DefaultUsername,
+			setupcode.DefaultUsername,
 			"short",
+			setupcode.ErrMismatch,
+		},
+		{
+			// The username rule runs only for a caller holding the code too.
+			"wrong code with a refused username",
+			func(string) string { return "not-the-code" },
+			"ad min",
+			goodPassword,
 			setupcode.ErrMismatch,
 		},
 		{
 			"weak password",
 			func(c string) string { return c },
-			account.DefaultUsername,
+			setupcode.DefaultUsername,
 			"short",
 			passwordpolicy.ErrTooShort,
 		},
 		{
 			"guessable password",
 			func(c string) string { return c },
-			account.DefaultUsername,
+			setupcode.DefaultUsername,
 			"passwordpassword",
 			passwordpolicy.ErrTooWeak,
 		},
-		{"empty username", func(c string) string { return c }, "", goodPassword, account.ErrUsername},
-		{"username with a space", func(c string) string { return c }, "ad min", goodPassword, account.ErrUsername},
+		{"empty username", func(c string) string { return c }, "", goodPassword, credstore.ErrUsername},
+		{"username with a space", func(c string) string { return c }, "ad min", goodPassword, credstore.ErrUsername},
 		{
 			"username too long",
 			func(c string) string { return c },
 			strings.Repeat("a", 65),
 			goodPassword,
-			account.ErrUsername,
+			credstore.ErrUsername,
 		},
 	}
 	for _, tt := range tests {
@@ -176,7 +186,7 @@ func TestSetup(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			code := readFile(t, status.CodeFile)
+			code := readFile(t, status.SetupCodeStep.File)
 			if _, err = a.Setup(t.Context(), "192.0.2.1", tt.code(code), tt.username, tt.password); !errors.Is(
 				err,
 				tt.want,
@@ -184,7 +194,7 @@ func TestSetup(t *testing.T) {
 				t.Fatalf("Setup = %v, want %v", err, tt.want)
 			}
 			// A refused setup leaves the code valid for another try.
-			if _, err = a.Setup(t.Context(), "192.0.2.1", code, account.DefaultUsername, goodPassword); err != nil {
+			if _, err = a.Setup(t.Context(), "192.0.2.1", code, setupcode.DefaultUsername, goodPassword); err != nil {
 				t.Fatalf("retry with the same code: %v", err)
 			}
 		})
@@ -199,7 +209,7 @@ func TestSetupOpensSessionAndSpendsCode(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	code := readFile(t, status.CodeFile)
+	code := readFile(t, status.SetupCodeStep.File)
 	tokens, err := a.Setup(t.Context(), "192.0.2.1", code, "operator", goodPassword)
 	if err != nil {
 		t.Fatal(err)
@@ -232,7 +242,7 @@ func TestAccountSurvivesRestart(t *testing.T) {
 	if status, err := restarted.SetupStatus(); err != nil || status.NeedsSetup {
 		t.Fatalf("SetupStatus after restart = %+v, %v", status, err)
 	}
-	if _, err := restarted.Login(t.Context(), "192.0.2.1", account.DefaultUsername, goodPassword); err != nil {
+	if _, err := restarted.Login(t.Context(), "192.0.2.1", setupcode.DefaultUsername, goodPassword); err != nil {
 		t.Fatalf("Login after restart: %v", err)
 	}
 }
@@ -242,10 +252,10 @@ func TestAccountSurvivesRestart(t *testing.T) {
 func TestEpochIsPerAccount(t *testing.T) {
 	t.Parallel()
 	a, _ := claimed(t)
-	if a.Epoch(account.DefaultUsername) == 0 {
+	if a.Epoch(setupcode.DefaultUsername) == 0 {
 		t.Fatal("the administrator's epoch is 0 on a claimed account")
 	}
-	for _, name := range []string{"", "intruder", strings.ToUpper(account.DefaultUsername)} {
+	for _, name := range []string{"", "intruder", strings.ToUpper(setupcode.DefaultUsername)} {
 		if got := a.Epoch(name); got != 0 {
 			t.Errorf("Epoch(%q) = %d, want 0", name, got)
 		}
@@ -260,10 +270,10 @@ func TestLogin(t *testing.T) {
 		password string
 		want     error
 	}{
-		{"correct", account.DefaultUsername, goodPassword, nil},
-		{"wrong password", account.DefaultUsername, otherPassword, lockout.ErrInvalidCredentials},
+		{"correct", setupcode.DefaultUsername, goodPassword, nil},
+		{"wrong password", setupcode.DefaultUsername, otherPassword, lockout.ErrInvalidCredentials},
 		{"unknown user", "root", goodPassword, lockout.ErrInvalidCredentials},
-		{"empty password", account.DefaultUsername, "", lockout.ErrInvalidCredentials},
+		{"empty password", setupcode.DefaultUsername, "", lockout.ErrInvalidCredentials},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -285,7 +295,7 @@ func TestLogin(t *testing.T) {
 func TestLoginBeforeSetupIsRefused(t *testing.T) {
 	t.Parallel()
 	a := open(t, dataDir(t))
-	if _, err := a.Login(t.Context(), "192.0.2.1", account.DefaultUsername, goodPassword); !errors.Is(
+	if _, err := a.Login(t.Context(), "192.0.2.1", setupcode.DefaultUsername, goodPassword); !errors.Is(
 		err,
 		lockout.ErrInvalidCredentials,
 	) {
@@ -297,11 +307,11 @@ func TestRepeatedFailuresLockTheAccount(t *testing.T) {
 	t.Parallel()
 	a, _ := claimed(t)
 	for range 5 {
-		if _, err := a.Login(t.Context(), "192.0.2.1", account.DefaultUsername, otherPassword); err == nil {
+		if _, err := a.Login(t.Context(), "192.0.2.1", setupcode.DefaultUsername, otherPassword); err == nil {
 			t.Fatal("wrong password accepted")
 		}
 	}
-	if _, err := a.Login(t.Context(), "192.0.2.1", account.DefaultUsername, goodPassword); !errors.Is(
+	if _, err := a.Login(t.Context(), "192.0.2.1", setupcode.DefaultUsername, goodPassword); !errors.Is(
 		err,
 		lockout.ErrLocked,
 	) {
@@ -312,7 +322,7 @@ func TestRepeatedFailuresLockTheAccount(t *testing.T) {
 func TestRecovery(t *testing.T) {
 	t.Parallel()
 	a, dir := claimed(t)
-	before, err := a.Login(t.Context(), "192.0.2.1", account.DefaultUsername, goodPassword)
+	before, err := a.Login(t.Context(), "192.0.2.1", setupcode.DefaultUsername, goodPassword)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -321,10 +331,10 @@ func TestRecovery(t *testing.T) {
 	if err != nil || status.Active {
 		t.Fatalf("RecoveryStatus without trigger = %+v, %v", status, err)
 	}
-	if want := filepath.Join(account.DirsUnder(dir).Recovery, recovery.TriggerName); status.TriggerFile != want {
-		t.Errorf("TriggerFile = %q, want %q", status.TriggerFile, want)
+	if want := filepath.Join(account.DirsUnder(dir).Recovery, recovery.TriggerName); status.TriggerStep.File != want {
+		t.Errorf("TriggerStep.File = %q, want %q", status.TriggerStep.File, want)
 	}
-	if err = os.WriteFile(status.TriggerFile, nil, 0o600); err != nil {
+	if err = os.WriteFile(status.TriggerStep.File, nil, 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if status, err = a.RecoveryStatus(); err != nil || !status.Active {
@@ -332,10 +342,10 @@ func TestRecovery(t *testing.T) {
 	}
 	// A later poll keeps offering the same token.
 	again, err := a.RecoveryStatus()
-	if err != nil || again != status {
+	if err != nil || !reflect.DeepEqual(again, status) {
 		t.Fatalf("second RecoveryStatus = %+v, %v; want %+v", again, err, status)
 	}
-	token := readFile(t, status.TokenFile)
+	token := readFile(t, status.TokenStep.File)
 
 	// The token is checked before the policy and the hash.
 	if err = a.Recover(t.Context(), "192.0.2.1", "wrong", "short"); !errors.Is(err, recovery.ErrMismatch) {
@@ -353,10 +363,10 @@ func TestRecovery(t *testing.T) {
 	if _, err = a.Sessions().Authenticate(before.Access); err == nil {
 		t.Error("a session from before recovery is still honoured")
 	}
-	if _, err = a.Login(t.Context(), "192.0.2.1", account.DefaultUsername, goodPassword); err == nil {
+	if _, err = a.Login(t.Context(), "192.0.2.1", setupcode.DefaultUsername, goodPassword); err == nil {
 		t.Error("the old password still works after recovery")
 	}
-	if _, err = a.Login(t.Context(), "192.0.2.1", account.DefaultUsername, otherPassword); err != nil {
+	if _, err = a.Login(t.Context(), "192.0.2.1", setupcode.DefaultUsername, otherPassword); err != nil {
 		t.Errorf("the new password is refused: %v", err)
 	}
 	if status, err = a.RecoveryStatus(); err != nil || status.Active {
@@ -381,13 +391,13 @@ func TestRecoveryClearsSecondFactors(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err = os.WriteFile(status.TriggerFile, nil, 0o600); err != nil {
+	if err = os.WriteFile(status.TriggerStep.File, nil, 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if status, err = a.RecoveryStatus(); err != nil {
 		t.Fatal(err)
 	}
-	if err = a.Recover(t.Context(), "192.0.2.1", readFile(t, status.TokenFile), otherPassword); err != nil {
+	if err = a.Recover(t.Context(), "192.0.2.1", readFile(t, status.TokenStep.File), otherPassword); err != nil {
 		t.Fatal(err)
 	}
 	reopened, err := credstore.Open(account.DirsUnder(dir).Store, credstore.Options{Trust: trust(t)})
@@ -404,8 +414,8 @@ func TestRecoveryBeforeSetup(t *testing.T) {
 	t.Parallel()
 	a := open(t, dataDir(t))
 	status, err := a.RecoveryStatus()
-	if err != nil || status.Active {
-		t.Fatalf("RecoveryStatus = %+v, %v", status, err)
+	if err != nil || !reflect.DeepEqual(status, recovery.Status{}) {
+		t.Fatalf("RecoveryStatus = %+v, %v; want the zero status", status, err)
 	}
 	if err = a.Recover(t.Context(), "192.0.2.1", "anything", goodPassword); !errors.Is(err, account.ErrUnclaimed) {
 		t.Fatalf("Recover = %v, want ErrUnclaimed", err)

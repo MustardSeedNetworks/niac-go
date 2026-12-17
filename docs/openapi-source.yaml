@@ -77,10 +77,14 @@ operations:
   GET /api/v1/setup/status:
     summary: Whether first-run setup is pending
     description: >
-      Before the administrator account exists, names the file on the daemon's
-      host that holds the one-time setup code, and `setupCodeCommand`, the
-      exact command that prints it there (`sudo cat`, `sudo -u <account> cat`,
-      or administrator PowerShell on Windows). Public, rate limited.
+      The shared first-run contract (foundation `setupcode.Status`). While
+      setup is pending: `{needsSetup: true, defaultUsername, setupCodeStep,
+      expiresAt}`, where `setupCodeStep` is `{file, command, shell}`: the file
+      on the daemon's host that holds the one-time setup code, the exact
+      command that prints it (`sudo cat`, `sudo -u <account> cat`, or
+      PowerShell), and `shell` (`posix` or `powershell-admin`). Once the
+      administrator exists the body is exactly `{"needsSetup": false}`.
+      Public, rate limited.
     tags: [Authentication]
   GET /api/v1/certificate:
     summary: Download NIAC's certificate for the browser's computer to trust
@@ -96,9 +100,11 @@ operations:
   POST /api/v1/setup/complete:
     summary: Create the administrator account
     description: >
-      Body `{code, username, password}`. The setup code is checked first; the
-      password must pass the fleet policy (12+ characters, not easily
-      guessed). Sets the session cookies. Public, rate limited.
+      Body `{code, username, password}`. The setup code is checked first,
+      then the username (1 to 64 characters, no whitespace or control
+      characters), then the password against the fleet policy (12+
+      characters, not easily guessed). A refused username or password leaves
+      the code valid. Sets the session cookies. Public, rate limited.
     tags: [Authentication]
   POST /api/v1/auth/login:
     summary: Sign in with username and password
@@ -180,10 +186,12 @@ operations:
   GET /api/v1/recovery/status:
     summary: Whether a password-recovery token is outstanding
     description: >
-      Names the trigger file an operator creates on the host to request a
-      recovery token and `triggerCommand`, the exact command that creates it;
-      while a token is outstanding, the token file and `tokenCommand`, which
-      prints it.
+      The shared recovery contract (foundation `recovery.Status`):
+      `{active, triggerStep, tokenStep, expiresAt}`. `triggerStep` (`{file,
+      command, shell}`) creates the trigger file an operator puts on the host
+      to request a recovery token; while a token is outstanding, `active` is
+      true and `tokenStep` prints it until `expiresAt`. Before setup there is
+      nothing to recover and the body is exactly `{"active": false}`.
     tags: [Authentication]
   POST /api/v1/recovery/complete:
     summary: Reset the password with a recovery token

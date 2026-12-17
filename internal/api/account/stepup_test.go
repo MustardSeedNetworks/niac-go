@@ -9,13 +9,14 @@ import (
 
 	"github.com/MustardSeedNetworks/foundation/pkg/lockout"
 	"github.com/MustardSeedNetworks/foundation/pkg/session"
+	"github.com/MustardSeedNetworks/foundation/pkg/setupcode"
 	"github.com/MustardSeedNetworks/foundation/pkg/stepup"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/api/account"
 )
 
 func browser(id string) session.Claims {
-	return session.Claims{Username: account.DefaultUsername, SessionID: id, Kind: session.KindBrowser}
+	return session.Claims{Username: setupcode.DefaultUsername, SessionID: id, Kind: session.KindBrowser}
 }
 
 func TestStepUpTokenIsSingleUseAndBoundToItsSession(t *testing.T) {
@@ -109,7 +110,7 @@ func TestStepUpSuccessDoesNotForgiveEarlierFailures(t *testing.T) {
 func TestStepUpRefusesAnythingButABrowserSession(t *testing.T) {
 	t.Parallel()
 	a, _ := claimed(t)
-	local := session.Claims{Username: account.DefaultUsername, SessionID: "local", Kind: session.KindLocal}
+	local := session.Claims{Username: setupcode.DefaultUsername, SessionID: "local", Kind: session.KindLocal}
 	if _, _, err := a.StepUp(t.Context(), "192.0.2.1", local, goodPassword); !errors.Is(err, stepup.ErrBrowserOnly) {
 		t.Fatalf("local credential: got %v, want ErrBrowserOnly", err)
 	}
