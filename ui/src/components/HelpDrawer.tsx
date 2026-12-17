@@ -14,6 +14,9 @@
  * The frame is the shared RightDrawer and the sections are SettingsTabs.
  */
 
+import { RightDrawer } from '@mustardseednetworks/ui-shared/RightDrawer';
+import { SearchInput } from '@mustardseednetworks/ui-shared/SearchInput';
+import { SettingsTabs } from '@mustardseednetworks/ui-shared/SettingsTabs';
 import {
   Book,
   Boxes,
@@ -28,9 +31,6 @@ import type { ReactElement, ReactNode } from 'react';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useBuildVersion } from '../hooks/useBuildVersion';
-import { RightDrawer } from '../shared/RightDrawer';
-import { SearchInput } from '../shared/SearchInput';
-import { SettingsTabs } from '../shared/SettingsTabs';
 import { FAQSection } from './help-drawer/FAQSection';
 import { GlossarySection } from './help-drawer/GlossarySection';
 import { ItemListSection } from './help-drawer/ItemListSection';

@@ -4,6 +4,7 @@ import {
   type LinkEdge,
   layoutNodes,
 } from '@mustardseednetworks/topology-map';
+import { Button } from '@mustardseednetworks/ui-shared/Button';
 import {
   Background,
   BackgroundVariant,
@@ -33,7 +34,6 @@ import { useApiResource } from '../../hooks/useApiResource';
 import { useTheme } from '../../hooks/useTheme';
 import { DeviceNode } from '../../pages/topology';
 import { TrunkEdge } from '../../pages/topology/TrunkEdge';
-import { Button } from '../../shared/Button';
 import { ActionFailure } from '../../ui/ActionFailure';
 import { SmallText } from '../../ui/Typography';
 import {

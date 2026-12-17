@@ -1,7 +1,7 @@
+import { Card } from '@mustardseednetworks/ui-shared/Card';
+import { FormField } from '@mustardseednetworks/ui-shared/FormField';
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Card } from '../../shared/Card';
-import { FormField } from '../../shared/FormField';
 import { SmallText } from '../../ui/Typography';
 import { spliceConfigSection } from '../../utils/config-section';
 import {

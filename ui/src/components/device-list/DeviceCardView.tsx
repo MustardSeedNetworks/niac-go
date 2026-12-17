@@ -1,9 +1,9 @@
+import { Card } from '@mustardseednetworks/ui-shared/Card';
 import { Copy, Pencil, Trash2 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Device } from '../../api/types';
 import { useDeviceList } from '../../contexts/DeviceListContext';
-import { Card } from '../../shared/Card';
 import { ActionButton } from '../../ui/ActionButton';
 import { DeviceTypeChip } from '../DeviceTypeChip';
 import { ProtocolChips } from '../ProtocolChips';

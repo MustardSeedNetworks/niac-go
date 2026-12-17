@@ -1,10 +1,10 @@
+import { cx } from '@mustardseednetworks/ui-shared/cx';
+import { Tooltip } from '@mustardseednetworks/ui-shared/Tooltip';
 import { ArrowRight, Filter, X } from 'lucide-react';
 import { type RefObject, useId, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { iconSizes } from '../../constants/sizes';
 import { parseFilter } from '../../hooks/useDisplayFilter';
-import { cx } from '../../shared/cx';
-import { Tooltip } from '../../shared/Tooltip';
 import { applySuggestion, getAutocompleteSuggestions } from '../../utils/filter/autocomplete';
 import { isMacPlatform, shortcutLabels } from './shortcuts';
 

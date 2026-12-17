@@ -1,3 +1,9 @@
+import { Button } from '@mustardseednetworks/ui-shared/Button';
+import { Card } from '@mustardseednetworks/ui-shared/Card';
+import { CategoryChip } from '@mustardseednetworks/ui-shared/CategoryChip';
+import { ConfirmDialog } from '@mustardseednetworks/ui-shared/ConfirmDialog';
+import { Modal } from '@mustardseednetworks/ui-shared/Modal';
+import { StatusPill } from '@mustardseednetworks/ui-shared/StatusPill';
 import {
   AlertCircle,
   ChevronLeft,
@@ -10,12 +16,6 @@ import {
 import { useCallback, useId, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { iconSizes } from '../../constants/sizes';
-import { Button } from '../../shared/Button';
-import { Card } from '../../shared/Card';
-import { CategoryChip } from '../../shared/CategoryChip';
-import { ConfirmDialog } from '../../shared/ConfirmDialog';
-import { Modal } from '../../shared/Modal';
-import { StatusPill } from '../../shared/StatusPill';
 import { useCloseLabel, useDialogLabels } from '../../ui/dialogLabels';
 import { H2, SmallText } from '../../ui/Typography';
 import { copyToClipboard } from '../../utils/file';

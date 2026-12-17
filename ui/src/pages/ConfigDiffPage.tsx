@@ -1,3 +1,4 @@
+import { Card } from '@mustardseednetworks/ui-shared/Card';
 import { AlertCircle, FileCheck, GitCompare, Layers, X } from 'lucide-react';
 import { useCallback, useMemo, useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
@@ -11,7 +12,6 @@ import {
 } from '../components/config/DiffViewer';
 import { MergeControls, MergePreviewModal } from '../components/config/MergeControls';
 import { iconSizes } from '../constants/sizes';
-import { Card } from '../shared/Card';
 import { ActionButton } from '../ui/ActionButton';
 import { H2, P, SmallText } from '../ui/Typography';
 import { FileUploadZone, type UploadedFile } from './config-diff/FileUploadZone';
@@ -388,6 +388,6 @@ export function ConfigDiffPage() {
   );
 }
 
+import { CategoryChip } from '@mustardseednetworks/ui-shared/CategoryChip';
+import { StatusPill } from '@mustardseednetworks/ui-shared/StatusPill';
 import { useActionPermission } from '../contexts/ScopeContext';
-import { CategoryChip } from '../shared/CategoryChip';
-import { StatusPill } from '../shared/StatusPill';

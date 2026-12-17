@@ -1,9 +1,9 @@
+import { Button } from '@mustardseednetworks/ui-shared/Button';
+import { Card } from '@mustardseednetworks/ui-shared/Card';
 import { PartyPopper } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { iconSizes } from '../../constants/sizes';
-import { Button } from '../../shared/Button';
-import { Card } from '../../shared/Card';
 import { H2, SmallText } from '../../ui/Typography';
 
 export function FinishStep({

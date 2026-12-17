@@ -1,7 +1,7 @@
+import { CollapsibleSection } from '@mustardseednetworks/ui-shared/CollapsibleSection';
+import { FormField } from '@mustardseednetworks/ui-shared/FormField';
+import { StatusPill } from '@mustardseednetworks/ui-shared/StatusPill';
 import { useTranslation } from 'react-i18next';
-import { CollapsibleSection } from '../../shared/CollapsibleSection';
-import { FormField } from '../../shared/FormField';
-import { StatusPill } from '../../shared/StatusPill';
 import { FieldHelp } from '../../ui/FieldHelp';
 import type { AuthoredDevice, AuthoredValue } from './generated/authored-device.generated';
 import { DEVICE_TYPES } from './generated/sections.generated';

@@ -1,7 +1,7 @@
+import { Button, type ButtonProps } from '@mustardseednetworks/ui-shared/Button';
+import { Tooltip } from '@mustardseednetworks/ui-shared/Tooltip';
 import type { Action } from '../contexts/permissions';
 import { useActionPermission } from '../contexts/ScopeContext';
-import { Button, type ButtonProps } from '../shared/Button';
-import { Tooltip } from '../shared/Tooltip';
 
 type ActionButtonProps = ButtonProps & { action?: Action | undefined };
 

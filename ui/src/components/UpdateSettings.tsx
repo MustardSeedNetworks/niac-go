@@ -1,3 +1,6 @@
+import { Button } from '@mustardseednetworks/ui-shared/Button';
+import { Modal } from '@mustardseednetworks/ui-shared/Modal';
+import { Toggle } from '@mustardseednetworks/ui-shared/Toggle';
 import type { TFunction } from 'i18next';
 import { type ReactElement, useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -12,9 +15,6 @@ import {
   type UpdateState,
 } from '../api/update';
 import { useScope } from '../contexts/ScopeContext';
-import { Button } from '../shared/Button';
-import { Modal } from '../shared/Modal';
-import { Toggle } from '../shared/Toggle';
 import { ActionFailure } from '../ui/ActionFailure';
 import { useDialogLabels } from '../ui/dialogLabels';
 import { StepUpPasswordField } from '../ui/StepUpPasswordField';

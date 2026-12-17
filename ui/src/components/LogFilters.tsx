@@ -1,9 +1,9 @@
+import { Button } from '@mustardseednetworks/ui-shared/Button';
 import { Download, Pause, Play, Search, Trash2 } from 'lucide-react';
 import { type ChangeEvent, memo } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { LogLevel, Protocol } from '../api/types';
 import { iconSizes } from '../constants/sizes';
-import { Button } from '../shared/Button';
 import { SmallText } from '../ui/Typography';
 
 const LOG_LEVELS: Array<LogLevel | 'All'> = ['All', 'ERROR', 'WARN', 'INFO', 'DEBUG'];

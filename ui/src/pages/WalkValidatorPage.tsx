@@ -1,3 +1,8 @@
+import { Card } from '@mustardseednetworks/ui-shared/Card';
+import { ConfirmDialog } from '@mustardseednetworks/ui-shared/ConfirmDialog';
+import { DataTable, type DataTableColumn } from '@mustardseednetworks/ui-shared/DataTable';
+import { StatusPill } from '@mustardseednetworks/ui-shared/StatusPill';
+import { Tooltip } from '@mustardseednetworks/ui-shared/Tooltip';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import { fixWalk, validateAllWalks, validateWalk } from '../api/client';
@@ -11,11 +16,6 @@ import type {
 import { GlossaryPopover } from '../components/GlossaryPopover';
 import { useSimulationStatus } from '../hooks/useSimulationStatus';
 import { useToast } from '../hooks/useToast';
-import { Card } from '../shared/Card';
-import { ConfirmDialog } from '../shared/ConfirmDialog';
-import { DataTable, type DataTableColumn } from '../shared/DataTable';
-import { StatusPill } from '../shared/StatusPill';
-import { Tooltip } from '../shared/Tooltip';
 import { ActionButton } from '../ui/ActionButton';
 import { useDialogLabels } from '../ui/dialogLabels';
 import { useTableLabels } from '../ui/tableLabels';

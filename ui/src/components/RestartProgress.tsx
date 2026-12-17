@@ -1,8 +1,8 @@
 import { waitForRestart } from '@mustardseednetworks/auth-ui/restart';
+import { Button } from '@mustardseednetworks/ui-shared/Button';
 import { type ReactElement, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { probeVersion } from '../api/restart';
-import { Button } from '../shared/Button';
 import { ActionFailure } from '../ui/ActionFailure';
 
 /** How often /__version is asked while NIAC restarts. */

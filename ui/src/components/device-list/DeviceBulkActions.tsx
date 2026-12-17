@@ -1,6 +1,6 @@
+import { Button } from '@mustardseednetworks/ui-shared/Button';
 import { Trash2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { Button } from '../../shared/Button';
 import { ActionButton } from '../../ui/ActionButton';
 
 interface DeviceBulkActionsProps {

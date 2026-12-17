@@ -1,3 +1,4 @@
+import { ButtonLink } from '@mustardseednetworks/ui-shared/Button';
 import { Play } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { DeviceActionPanel } from '../components/DeviceActionPanel';
@@ -6,7 +7,6 @@ import { ErrorInjectionPanel } from '../components/ErrorInjectionPanel';
 import { ReplayControlPanel } from '../components/ReplayControlPanel';
 import { iconSizes } from '../constants/sizes';
 import { useSimulationStatus } from '../hooks/useSimulationStatus';
-import { ButtonLink } from '../shared/Button';
 import { linkTo } from '../ui/linkTo';
 import { StatusRollup } from '../ui/StatusRollup';
 

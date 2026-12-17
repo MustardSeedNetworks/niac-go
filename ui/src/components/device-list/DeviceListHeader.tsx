@@ -1,10 +1,10 @@
+import { Button } from '@mustardseednetworks/ui-shared/Button';
 import { ChevronDown, Download, Plus, RefreshCw, Server } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 import type { Device } from '../../api/types';
 import { iconSizes } from '../../constants/sizes';
-import { Button } from '../../shared/Button';
 import { ActionButton } from '../../ui/ActionButton';
 import { exportDevicesAsCSV, exportDevicesAsJSON, exportDevicesAsYAML } from '../../utils/export';
 

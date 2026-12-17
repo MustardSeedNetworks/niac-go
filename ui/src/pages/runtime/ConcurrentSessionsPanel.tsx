@@ -1,9 +1,9 @@
+import { Button } from '@mustardseednetworks/ui-shared/Button';
+import { DataTable, type DataTableColumn } from '@mustardseednetworks/ui-shared/DataTable';
+import { StatusPill } from '@mustardseednetworks/ui-shared/StatusPill';
 import { useTranslation } from 'react-i18next';
 import type { SimulationStatus } from '../../api/types';
 import { TableSection } from '../../components/TableSection';
-import { Button } from '../../shared/Button';
-import { DataTable, type DataTableColumn } from '../../shared/DataTable';
-import { StatusPill } from '../../shared/StatusPill';
 import { ActionButton } from '../../ui/ActionButton';
 import { SmallText } from '../../ui/Typography';
 import { useTableLabels } from '../../ui/tableLabels';

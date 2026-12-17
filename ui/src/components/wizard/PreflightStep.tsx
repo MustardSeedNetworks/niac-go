@@ -1,3 +1,4 @@
+import { Card } from '@mustardseednetworks/ui-shared/Card';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { type ActionErrorWire, toActionError } from '../../api/actionError';
@@ -16,7 +17,6 @@ import type {
 import type { SimulationRequest } from '../../api/types';
 import { useScope } from '../../contexts/ScopeContext';
 import { useActionFailure } from '../../hooks/useActionFailure';
-import { Card } from '../../shared/Card';
 import { ActionButton } from '../../ui/ActionButton';
 import { ActionFailure } from '../../ui/ActionFailure';
 import { H2, SmallText } from '../../ui/Typography';

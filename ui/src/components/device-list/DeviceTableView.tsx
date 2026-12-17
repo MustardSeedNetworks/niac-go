@@ -1,8 +1,8 @@
+import { DataTable, type DataTableColumn } from '@mustardseednetworks/ui-shared/DataTable';
 import { Copy, Pencil, Trash2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { Device } from '../../api/types';
 import { useDeviceList } from '../../contexts/DeviceListContext';
-import { DataTable, type DataTableColumn } from '../../shared/DataTable';
 import { ActionButton } from '../../ui/ActionButton';
 import { useTableLabels } from '../../ui/tableLabels';
 import { DeviceTypeChip } from '../DeviceTypeChip';

@@ -1,7 +1,7 @@
+import { Card } from '@mustardseednetworks/ui-shared/Card';
+import { CollapsibleSection } from '@mustardseednetworks/ui-shared/CollapsibleSection';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Card } from '../../shared/Card';
-import { CollapsibleSection } from '../../shared/CollapsibleSection';
 import { SmallText } from '../../ui/Typography';
 import { parseAuthoredDevice, serializeAuthoredDevice } from '../../utils/authored-device-yaml';
 import {

@@ -1,11 +1,11 @@
+import { Card } from '@mustardseednetworks/ui-shared/Card';
+import { CategoryChip } from '@mustardseednetworks/ui-shared/CategoryChip';
+import { StatusPill } from '@mustardseednetworks/ui-shared/StatusPill';
 import { ArrowRightLeft, BarChart3, Clock, FileText, Network, Server } from 'lucide-react';
 import { memo } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { PcapStats as PcapStatsType } from '../../api/types';
 import { iconSizes } from '../../constants/sizes';
-import { Card } from '../../shared/Card';
-import { CategoryChip } from '../../shared/CategoryChip';
-import { StatusPill } from '../../shared/StatusPill';
 import { H2, SmallText } from '../../ui/Typography';
 import { formatBytes, formatDurationMs, useFormatTime } from '../../utils/format';
 

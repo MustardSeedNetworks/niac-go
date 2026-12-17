@@ -1,7 +1,7 @@
+import { Button } from '@mustardseednetworks/ui-shared/Button';
+import { Card } from '@mustardseednetworks/ui-shared/Card';
 import { AlertCircle } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { Button } from '../../shared/Button';
-import { Card } from '../../shared/Card';
 import { SmallText } from '../../ui/Typography';
 
 export interface DeviceEditorStatusViewProps {

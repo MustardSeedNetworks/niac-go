@@ -1,3 +1,4 @@
+import { Tooltip } from '@mustardseednetworks/ui-shared/Tooltip';
 import { Activity } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -7,7 +8,6 @@ import type { DebugLevel } from '../../api/types';
 import { iconSizes } from '../../constants/sizes';
 import { useActionPermission } from '../../contexts/ScopeContext';
 import { useSimulationStatus } from '../../hooks/useSimulationStatus';
-import { Tooltip } from '../../shared/Tooltip';
 import { H2, SmallText } from '../../ui/Typography';
 import { getErrorMessage } from '../../utils/format';
 

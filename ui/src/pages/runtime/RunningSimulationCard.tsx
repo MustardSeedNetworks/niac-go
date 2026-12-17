@@ -1,9 +1,9 @@
+import { Card } from '@mustardseednetworks/ui-shared/Card';
+import { StatusPill } from '@mustardseednetworks/ui-shared/StatusPill';
+import { Tooltip } from '@mustardseednetworks/ui-shared/Tooltip';
 import { useTranslation } from 'react-i18next';
 import type { SimulationStatus } from '../../api/types';
 import type { TFunction } from '../../i18n';
-import { Card } from '../../shared/Card';
-import { StatusPill } from '../../shared/StatusPill';
-import { Tooltip } from '../../shared/Tooltip';
 import { HostWarnings } from '../../ui/HostWarnings';
 import { SmallText } from '../../ui/Typography';
 import { WhatsHappeningNow } from './WhatsHappeningNow';

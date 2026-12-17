@@ -1,9 +1,9 @@
+import { Card } from '@mustardseednetworks/ui-shared/Card';
 import { FileCog, Save } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { ScenarioDraft } from '../../api/library-client';
 import { iconSizes } from '../../constants/sizes';
-import { Card } from '../../shared/Card';
 import { ActionButton } from '../../ui/ActionButton';
 import { SmallText } from '../../ui/Typography';
 import { YamlEditor } from '../config/YamlEditor';

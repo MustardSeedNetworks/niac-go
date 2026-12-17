@@ -1,8 +1,8 @@
+import { ConfirmDialog } from '@mustardseednetworks/ui-shared/ConfirmDialog';
+import { Modal } from '@mustardseednetworks/ui-shared/Modal';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
-import { ConfirmDialog } from '../shared/ConfirmDialog';
-import { Modal } from '../shared/Modal';
 
 /**
  * Guards #1465.

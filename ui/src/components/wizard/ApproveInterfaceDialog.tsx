@@ -1,10 +1,10 @@
+import { Button } from '@mustardseednetworks/ui-shared/Button';
+import { Modal } from '@mustardseednetworks/ui-shared/Modal';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { ActionErrorWire } from '../../api/actionError';
 import type { AttachmentMode, AttachmentPolicy } from '../../api/fabric-types';
 import { stepUpRefusal } from '../../api/stepUp';
-import { Button } from '../../shared/Button';
-import { Modal } from '../../shared/Modal';
 import { ActionFailure } from '../../ui/ActionFailure';
 import { useDialogLabels } from '../../ui/dialogLabels';
 import { StepUpPasswordField } from '../../ui/StepUpPasswordField';

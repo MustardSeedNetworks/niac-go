@@ -1,11 +1,11 @@
+import { Button } from '@mustardseednetworks/ui-shared/Button';
+import { FormField } from '@mustardseednetworks/ui-shared/FormField';
+import { Input } from '@mustardseednetworks/ui-shared/Input';
+import { Select } from '@mustardseednetworks/ui-shared/Select';
 import { Trash2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { DraftBehaviorPhase, DraftBehaviorTraffic } from '../../api/library-client';
 import { iconSizes } from '../../constants/sizes';
-import { Button } from '../../shared/Button';
-import { FormField } from '../../shared/FormField';
-import { Input } from '../../shared/Input';
-import { Select } from '../../shared/Select';
 import { BehaviorFaultAction } from './BehaviorFaultAction';
 import { BehaviorOneShotActions } from './BehaviorOneShotActions';
 import { BehaviorRoams } from './BehaviorRoams';

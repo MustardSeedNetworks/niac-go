@@ -1,3 +1,7 @@
+import { Alert } from '@mustardseednetworks/ui-shared/Alert';
+import { Button, ButtonLink } from '@mustardseednetworks/ui-shared/Button';
+import { Card, CardRow } from '@mustardseednetworks/ui-shared/Card';
+import { Skeleton } from '@mustardseednetworks/ui-shared/Skeleton';
 import { useQueryClient } from '@tanstack/react-query';
 import { FileCog } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
@@ -24,10 +28,6 @@ import {
   useDevicesResource,
   useLibraryResource,
 } from '../hooks/usePageResources';
-import { Alert } from '../shared/Alert';
-import { Button, ButtonLink } from '../shared/Button';
-import { Card, CardRow } from '../shared/Card';
-import { Skeleton } from '../shared/Skeleton';
 import { ActionButton } from '../ui/ActionButton';
 import { ActionFailure } from '../ui/ActionFailure';
 import { linkTo } from '../ui/linkTo';

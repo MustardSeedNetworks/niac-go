@@ -1,3 +1,8 @@
+import { Alert } from '@mustardseednetworks/ui-shared/Alert';
+import { Card } from '@mustardseednetworks/ui-shared/Card';
+import { FormField } from '@mustardseednetworks/ui-shared/FormField';
+import { Input } from '@mustardseednetworks/ui-shared/Input';
+import { Skeleton } from '@mustardseednetworks/ui-shared/Skeleton';
 import { type ReactNode, useEffect, useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import { updateAlerts } from '../api/client';
@@ -6,11 +11,6 @@ import { useAppState } from '../contexts/AppContext';
 import { useAlertsResource } from '../hooks/usePageResources';
 import { useResourceError } from '../hooks/useResourceError';
 import { useToast } from '../hooks/useToast';
-import { Alert } from '../shared/Alert';
-import { Card } from '../shared/Card';
-import { FormField } from '../shared/FormField';
-import { Input } from '../shared/Input';
-import { Skeleton } from '../shared/Skeleton';
 import { ActionButton } from '../ui/ActionButton';
 import { P, SmallText } from '../ui/Typography';
 

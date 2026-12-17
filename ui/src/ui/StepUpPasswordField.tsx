@@ -1,6 +1,6 @@
+import { FormField } from '@mustardseednetworks/ui-shared/FormField';
+import { Input } from '@mustardseednetworks/ui-shared/Input';
 import { useTranslation } from 'react-i18next';
-import { FormField } from '../shared/FormField';
-import { Input } from '../shared/Input';
 
 interface StepUpPasswordFieldProps {
   value: string;

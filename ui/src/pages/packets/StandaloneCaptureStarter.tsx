@@ -1,3 +1,7 @@
+import { Card } from '@mustardseednetworks/ui-shared/Card';
+import { FormField } from '@mustardseednetworks/ui-shared/FormField';
+import { Input } from '@mustardseednetworks/ui-shared/Input';
+import { Select } from '@mustardseednetworks/ui-shared/Select';
 import { Activity } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -6,10 +10,6 @@ import { iconSizes } from '../../constants/sizes';
 import { useActionFailure } from '../../hooks/useActionFailure';
 import { useUsableInterfacesResource } from '../../hooks/usePageResources';
 import { useResourceError } from '../../hooks/useResourceError';
-import { Card } from '../../shared/Card';
-import { FormField } from '../../shared/FormField';
-import { Input } from '../../shared/Input';
-import { Select } from '../../shared/Select';
 import { ActionButton } from '../../ui/ActionButton';
 import { ActionFailure } from '../../ui/ActionFailure';
 import { SmallText } from '../../ui/Typography';

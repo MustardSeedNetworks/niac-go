@@ -1,3 +1,4 @@
+import { Card } from '@mustardseednetworks/ui-shared/Card';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -8,7 +9,6 @@ import {
   type WalkProfileReview,
 } from '../../api/walk-profile-client';
 import { useActionFailure } from '../../hooks/useActionFailure';
-import { Card } from '../../shared/Card';
 import { ActionFailure } from '../../ui/ActionFailure';
 import { WalkProfileReviewForm } from './WalkProfileReviewForm';
 import { WalkProfileSource } from './WalkProfileSource';

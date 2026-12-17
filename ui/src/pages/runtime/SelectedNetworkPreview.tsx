@@ -1,3 +1,6 @@
+import { Button } from '@mustardseednetworks/ui-shared/Button';
+import { Card } from '@mustardseednetworks/ui-shared/Card';
+import { CategoryChip } from '@mustardseednetworks/ui-shared/CategoryChip';
 import { Eye, Router, Server, Wifi } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -6,9 +9,6 @@ import { fetchLibraryNetworkContent } from '../../api/library-client';
 import type { DeviceSummary } from '../../api/types';
 import { DeviceTable } from '../../components/DeviceTable';
 import { iconSizes } from '../../constants/sizes';
-import { Button } from '../../shared/Button';
-import { Card } from '../../shared/Card';
-import { CategoryChip } from '../../shared/CategoryChip';
 import type { ConfigSource } from '../../stores/ui-store';
 import { H2, SmallText } from '../../ui/Typography';
 

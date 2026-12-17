@@ -1,6 +1,7 @@
 import { getTopologyDeviceColor } from '@mustardseednetworks/topology-map';
 import { getTopologyDeviceIcon } from '@mustardseednetworks/topology-map/react';
-import { Tooltip } from '../../shared/Tooltip';
+import { Tooltip } from '@mustardseednetworks/ui-shared/Tooltip';
+
 /**
  * Device Details Panel Component
  *
@@ -8,11 +9,11 @@ import { Tooltip } from '../../shared/Tooltip';
  * in the topology visualization.
  */
 
+import { Button } from '@mustardseednetworks/ui-shared/Button';
+import { CategoryChip } from '@mustardseednetworks/ui-shared/CategoryChip';
 import { useTranslation } from 'react-i18next';
 import type { TopologyNode } from '../../api/types';
 import { useAppContext } from '../../contexts/AppContext';
-import { Button } from '../../shared/Button';
-import { CategoryChip } from '../../shared/CategoryChip';
 import { sessionPool } from '../runtime/sessionPool';
 import { DeviceAttachmentPool } from './DeviceAttachmentPool';
 

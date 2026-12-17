@@ -1,10 +1,10 @@
+import { CategoryChip } from '@mustardseednetworks/ui-shared/CategoryChip';
+import { Tooltip } from '@mustardseednetworks/ui-shared/Tooltip';
 import { Check, FolderOpen, HardDrive, Star } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { toActionError } from '../../api/actionError';
 import { TimeoutError } from '../../api/errors';
 import { iconSizes } from '../../constants/sizes';
-import { CategoryChip } from '../../shared/CategoryChip';
-import { Tooltip } from '../../shared/Tooltip';
 import { ActionFailure } from '../../ui/ActionFailure';
 import { SmallText } from '../../ui/Typography';
 import type { ConfigItem, ViewMode } from './ConfigPicker.types';

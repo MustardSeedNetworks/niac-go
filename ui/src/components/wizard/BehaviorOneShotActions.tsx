@@ -1,3 +1,6 @@
+import { Button } from '@mustardseednetworks/ui-shared/Button';
+import { FormField } from '@mustardseednetworks/ui-shared/FormField';
+import { Select } from '@mustardseednetworks/ui-shared/Select';
 import { Trash2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -6,9 +9,6 @@ import {
   validBehaviorActions,
 } from '../../api/behavior-timeline-types';
 import { iconSizes } from '../../constants/sizes';
-import { Button } from '../../shared/Button';
-import { FormField } from '../../shared/FormField';
-import { Select } from '../../shared/Select';
 import { SmallText } from '../../ui/Typography';
 import type { DraftTopologyModel } from './draft-topology';
 

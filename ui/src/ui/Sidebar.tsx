@@ -10,6 +10,9 @@
  * via callback props so the actual drawer components stay mounted at
  * AppShell level alongside the existing test/state plumbing.
  */
+
+import { RailFooter, type RailFooterProps } from '@mustardseednetworks/ui-shared/RailFooter';
+import { Tooltip } from '@mustardseednetworks/ui-shared/Tooltip';
 import { ChevronDown, type LucideIcon, Menu, X } from 'lucide-react';
 import { createElement, type ReactNode, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -17,8 +20,6 @@ import { useLocation, useNavigate } from 'react-router';
 import msnLogo from '../assets/msn-logo.svg';
 import { iconSizes } from '../constants/sizes';
 import { accessibleNameIncluding } from '../lib/accessibleName';
-import { RailFooter, type RailFooterProps } from '../shared/RailFooter';
-import { Tooltip } from '../shared/Tooltip';
 import { safeGetItem, safeSetItem } from '../utils/storage';
 import { ProductMark } from './ProductMark';
 

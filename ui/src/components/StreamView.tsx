@@ -1,8 +1,8 @@
+import { Button } from '@mustardseednetworks/ui-shared/Button';
+import { Modal } from '@mustardseednetworks/ui-shared/Modal';
 import { memo, useId, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { CapturePacket } from '../api/packet-types';
-import { Button } from '../shared/Button';
-import { Modal } from '../shared/Modal';
 import { useCloseLabel } from '../ui/dialogLabels';
 import { SmallText } from '../ui/Typography';
 import { sourceEndpoint } from '../utils/conversations';

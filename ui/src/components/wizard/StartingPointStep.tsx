@@ -1,3 +1,4 @@
+import { Card } from '@mustardseednetworks/ui-shared/Card';
 import { Network } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -5,7 +6,6 @@ import { fetchHistory, fetchUsableInterfaces } from '../../api/client';
 import type { ScenarioPack } from '../../api/scenario-client';
 import type { LibraryNetwork, NetworkInterface, SimulationStatus } from '../../api/types';
 import { iconSizes } from '../../constants/sizes';
-import { Card } from '../../shared/Card';
 import { SmallText } from '../../ui/Typography';
 import { ConfigPicker } from '../simulation/ConfigPicker';
 import { FleetGeneratorCard } from './FleetGeneratorCard';

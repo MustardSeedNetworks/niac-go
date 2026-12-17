@@ -1,7 +1,7 @@
+import { Button } from '@mustardseednetworks/ui-shared/Button';
 import { ChevronDown, Download } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button } from '../../shared/Button';
 
 /**
  * ActionsMenu is the small "Export ▾" dropdown in the topology

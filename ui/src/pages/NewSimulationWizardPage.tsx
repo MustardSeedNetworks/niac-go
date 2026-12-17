@@ -1,3 +1,4 @@
+import { Button } from '@mustardseednetworks/ui-shared/Button';
 import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { startSimulation } from '../api/client';
@@ -30,7 +31,6 @@ import {
 } from '../components/wizard/wizard-types';
 import { useActionFailure } from '../hooks/useActionFailure';
 import { useSimulationStatus } from '../hooks/useSimulationStatus';
-import { Button } from '../shared/Button';
 import { ActionButton } from '../ui/ActionButton';
 import { ActionFailure } from '../ui/ActionFailure';
 import { reportError } from '../utils/error-reporter';

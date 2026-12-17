@@ -1,7 +1,7 @@
+import { Button } from '@mustardseednetworks/ui-shared/Button';
 import type { ChangeEvent, MutableRefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { WalkCaptureCredentials } from '../../api/walk-profile-client';
-import { Button } from '../../shared/Button';
 import { ActionButton } from '../../ui/ActionButton';
 import { WalkProfileCaptureForm } from './WalkProfileCaptureForm';
 

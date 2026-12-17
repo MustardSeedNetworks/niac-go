@@ -1,3 +1,7 @@
+import { ButtonLink } from '@mustardseednetworks/ui-shared/Button';
+import { Card } from '@mustardseednetworks/ui-shared/Card';
+import { CategoryChip } from '@mustardseednetworks/ui-shared/CategoryChip';
+import { ConfirmDialog } from '@mustardseednetworks/ui-shared/ConfirmDialog';
 import type { TFunction } from 'i18next';
 import {
   Activity,
@@ -19,10 +23,6 @@ import { iconSizes } from '../constants/sizes';
 import { useAppContext, useAppState } from '../contexts/AppContext';
 import { useSimulationStatus } from '../hooks/useSimulationStatus';
 import { useStopSimulation } from '../hooks/useStopSimulation';
-import { ButtonLink } from '../shared/Button';
-import { Card } from '../shared/Card';
-import { CategoryChip } from '../shared/CategoryChip';
-import { ConfirmDialog } from '../shared/ConfirmDialog';
 import { ActionButton } from '../ui/ActionButton';
 import { ActionFailure } from '../ui/ActionFailure';
 import { useDialogLabels } from '../ui/dialogLabels';

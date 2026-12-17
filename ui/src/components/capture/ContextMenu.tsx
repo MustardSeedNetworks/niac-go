@@ -1,5 +1,5 @@
+import { cx } from '@mustardseednetworks/ui-shared/cx';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { cx } from '../../shared/cx';
 
 export interface MenuItem {
   label: string;

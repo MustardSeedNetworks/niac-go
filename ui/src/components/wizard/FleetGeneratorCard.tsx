@@ -1,3 +1,5 @@
+import { Button } from '@mustardseednetworks/ui-shared/Button';
+import { Card } from '@mustardseednetworks/ui-shared/Card';
 import { Network } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -8,8 +10,6 @@ import {
   type ScenarioGenerateRequest,
 } from '../../api/scenario-client';
 import { iconSizes } from '../../constants/sizes';
-import { Button } from '../../shared/Button';
-import { Card } from '../../shared/Card';
 import { SmallText } from '../../ui/Typography';
 
 interface FleetGeneratorCardProps {

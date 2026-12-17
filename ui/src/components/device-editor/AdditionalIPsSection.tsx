@@ -1,8 +1,8 @@
+import { Button } from '@mustardseednetworks/ui-shared/Button';
+import { CollapsibleSection } from '@mustardseednetworks/ui-shared/CollapsibleSection';
 import { Plus, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { iconSizes } from '../../constants/sizes';
-import { Button } from '../../shared/Button';
-import { CollapsibleSection } from '../../shared/CollapsibleSection';
 import { SmallText } from '../../ui/Typography';
 import type { AuthoredDevice, AuthoredValue } from './generated/authored-device.generated';
 import { smallInputClassName } from './types';

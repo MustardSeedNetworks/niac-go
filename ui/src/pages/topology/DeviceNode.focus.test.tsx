@@ -1,10 +1,15 @@
 import type { DeviceNodeData } from '@mustardseednetworks/topology-map';
+import {
+  bubble,
+  hover,
+  installTooltipHarness,
+  shown,
+} from '@mustardseednetworks/ui-shared/test/tooltipTestUtils';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { ReactFlowProvider } from '@xyflow/react';
 import { I18nextProvider } from 'react-i18next';
 import { describe, expect, it } from 'vitest';
 import i18n from '../../i18n';
-import { bubble, hover, installTooltipHarness, shown } from '../../shared/test/tooltipTestUtils';
 import { DeviceNode } from './DeviceNode';
 
 installTooltipHarness();

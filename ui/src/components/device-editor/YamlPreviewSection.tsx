@@ -1,6 +1,6 @@
+import { Card } from '@mustardseednetworks/ui-shared/Card';
+import { CategoryChip } from '@mustardseednetworks/ui-shared/CategoryChip';
 import { useTranslation } from 'react-i18next';
-import { Card } from '../../shared/Card';
-import { CategoryChip } from '../../shared/CategoryChip';
 import { H2 } from '../../ui/Typography';
 import { YamlEditor } from '../config/YamlEditor';
 

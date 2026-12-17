@@ -14,6 +14,12 @@
  * The frame is the shared RightDrawer and the sections are SettingsTabs.
  */
 
+import type { ActionErrorValue } from '@mustardseednetworks/ui-shared/ActionError';
+import { FormField } from '@mustardseednetworks/ui-shared/FormField';
+import { RightDrawer } from '@mustardseednetworks/ui-shared/RightDrawer';
+import { SegmentedControl } from '@mustardseednetworks/ui-shared/SegmentedControl';
+import { Select } from '@mustardseednetworks/ui-shared/Select';
+import { SettingsTabs } from '@mustardseednetworks/ui-shared/SettingsTabs';
 import { ChevronRight, Info, Monitor, Moon, Network, Palette, Server, Sun } from 'lucide-react';
 import type { ReactElement, ReactNode } from 'react';
 import { useState } from 'react';
@@ -21,12 +27,6 @@ import { useTranslation } from 'react-i18next';
 import type { ConnectionState } from '../hooks/useConnectionStatus';
 import { type Theme, useTheme } from '../hooks/useTheme';
 import { languages } from '../i18n';
-import type { ActionErrorValue } from '../shared/ActionError';
-import { FormField } from '../shared/FormField';
-import { RightDrawer } from '../shared/RightDrawer';
-import { SegmentedControl } from '../shared/SegmentedControl';
-import { Select } from '../shared/Select';
-import { SettingsTabs } from '../shared/SettingsTabs';
 import { layout } from '../styles/themeLayout';
 import { cn } from '../styles/themeUtils';
 import { ActionFailure } from '../ui/ActionFailure';

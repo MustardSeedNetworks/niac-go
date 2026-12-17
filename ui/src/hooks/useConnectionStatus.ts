@@ -1,8 +1,8 @@
+import type { ActionErrorValue } from '@mustardseednetworks/ui-shared/ActionError';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { toActionError } from '../api/actionError';
 import { TimeoutError } from '../api/errors';
 import { request } from '../api/requestCore';
-import type { ActionErrorValue } from '../shared/ActionError';
 
 export type ConnectionState = 'connected' | 'disconnected' | 'checking';
 

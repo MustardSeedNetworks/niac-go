@@ -2,16 +2,18 @@
  * @fontsource-variable — imported from src/main.tsx. Space Grotesk dropped
  * per 2026-05-22 brand audit; Inter now covers both display and body. */
 @import "tailwindcss";
-@import "./theme/msn-shared.css";
+@import "@mustardseednetworks/ui-shared/theme.css";
 @import "./theme/product-niac.css";
 @import "./theme/niac-theme.css";
 @source "../**/*.{js,ts,jsx,tsx}";
-/* Tailwind skips node_modules; the shared map's components use theme utilities. */
+/* Tailwind skips node_modules; the shared packages' components use theme utilities. */
 @source "../node_modules/@mustardseednetworks/topology-map/dist";
+@source "../node_modules/@mustardseednetworks/ui-shared/dist";
 
-/* Tokens live in theme/: msn-shared.css (fleet canonical), product-niac.css
- * (NIAC's per-theme values) and niac-theme.css (the Tailwind @theme). Light
- * is the :root default; useTheme puts .dark on <html>. */
+/* Tokens: @mustardseednetworks/ui-shared/theme.css (fleet canonical),
+ * theme/product-niac.css (NIAC's per-theme values) and theme/niac-theme.css
+ * (the Tailwind @theme). Light is the :root default; useTheme puts .dark on
+ * <html>. */
 :root {
   color: var(--color-text-primary);
   background-color: var(--color-surface-base);

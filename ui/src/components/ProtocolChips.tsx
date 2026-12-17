@@ -1,5 +1,5 @@
+import { CategoryChip } from '@mustardseednetworks/ui-shared/CategoryChip';
 import { useTranslation } from 'react-i18next';
-import { CategoryChip } from '../shared/CategoryChip';
 
 const VISIBLE = 4;
 

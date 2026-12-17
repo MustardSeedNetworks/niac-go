@@ -1,3 +1,6 @@
+import { Button } from '@mustardseednetworks/ui-shared/Button';
+import { cx } from '@mustardseednetworks/ui-shared/cx';
+import { Tooltip } from '@mustardseednetworks/ui-shared/Tooltip';
 import {
   ChevronDown,
   ChevronFirst,
@@ -11,9 +14,6 @@ import {
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { iconSizes } from '../../constants/sizes';
-import { Button } from '../../shared/Button';
-import { cx } from '../../shared/cx';
-import { Tooltip } from '../../shared/Tooltip';
 import { TIME_DISPLAY_MODES, type TimeDisplayMode } from '../../utils/time-display';
 import { isMacPlatform, shortcutLabels } from './shortcuts';
 

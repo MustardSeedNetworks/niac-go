@@ -1,4 +1,11 @@
 import { valibotResolver } from '@hookform/resolvers/valibot';
+import { Alert } from '@mustardseednetworks/ui-shared/Alert';
+import { Card } from '@mustardseednetworks/ui-shared/Card';
+import { ConfirmDialog } from '@mustardseednetworks/ui-shared/ConfirmDialog';
+import { DataTable, type DataTableColumn } from '@mustardseednetworks/ui-shared/DataTable';
+import { FormField } from '@mustardseednetworks/ui-shared/FormField';
+import { Input } from '@mustardseednetworks/ui-shared/Input';
+import { Select } from '@mustardseednetworks/ui-shared/Select';
 import { useEffect, useState } from 'react';
 import { type SubmitHandler, useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
@@ -8,13 +15,6 @@ import { clearAllErrors, clearError, injectError } from '../api/client';
 import type { ErrorType } from '../api/types';
 import { useAppState } from '../contexts/AppContext';
 import { type ErrorInjectionFormFields, ErrorInjectionSchema } from '../schemas/forms';
-import { Alert } from '../shared/Alert';
-import { Card } from '../shared/Card';
-import { ConfirmDialog } from '../shared/ConfirmDialog';
-import { DataTable, type DataTableColumn } from '../shared/DataTable';
-import { FormField } from '../shared/FormField';
-import { Input } from '../shared/Input';
-import { Select } from '../shared/Select';
 import { ActionButton } from '../ui/ActionButton';
 import { useDialogLabels } from '../ui/dialogLabels';
 import { SmallText } from '../ui/Typography';
@@ -441,5 +441,5 @@ export function ErrorInjectionPanel() {
   );
 }
 
+import { StatusPill } from '@mustardseednetworks/ui-shared/StatusPill';
 import { useActionPermission } from '../contexts/ScopeContext';
-import { StatusPill } from '../shared/StatusPill';

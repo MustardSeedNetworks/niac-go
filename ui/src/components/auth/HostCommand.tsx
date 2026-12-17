@@ -1,7 +1,7 @@
 import type { HostStep } from '@mustardseednetworks/auth-ui/hoststep';
+import { Button } from '@mustardseednetworks/ui-shared/Button';
 import { type ReactElement, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button } from '../../shared/Button';
 
 interface HostCommandProps {
   /** The exact step for the daemon's platform and account, from the daemon. */

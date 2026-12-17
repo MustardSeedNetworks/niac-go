@@ -1,15 +1,15 @@
+import { Alert } from '@mustardseednetworks/ui-shared/Alert';
+import { CategoryChip } from '@mustardseednetworks/ui-shared/CategoryChip';
+import { DataTable, type DataTableColumn } from '@mustardseednetworks/ui-shared/DataTable';
+import { EmptyState } from '@mustardseednetworks/ui-shared/EmptyState';
+import { SearchInput } from '@mustardseednetworks/ui-shared/SearchInput';
+import { SegmentedControl } from '@mustardseednetworks/ui-shared/SegmentedControl';
+import { Skeleton } from '@mustardseednetworks/ui-shared/Skeleton';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { POLL_INTERVALS } from '../../constants/polling';
 import { useAppState } from '../../contexts/AppContext';
 import type { TFunction } from '../../i18n';
-import { Alert } from '../../shared/Alert';
-import { CategoryChip } from '../../shared/CategoryChip';
-import { DataTable, type DataTableColumn } from '../../shared/DataTable';
-import { EmptyState } from '../../shared/EmptyState';
-import { SearchInput } from '../../shared/SearchInput';
-import { SegmentedControl } from '../../shared/SegmentedControl';
-import { Skeleton } from '../../shared/Skeleton';
 import { useTableLabels } from '../../ui/tableLabels';
 
 /**

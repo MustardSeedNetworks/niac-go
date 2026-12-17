@@ -1,3 +1,4 @@
+import type { ActionErrorValue } from '@mustardseednetworks/ui-shared/ActionError';
 import { type ReactElement, type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toActionError } from '../api/actionError';
@@ -10,7 +11,6 @@ import {
 import { AUTH_DISCONNECT_EVENT, AUTH_FAILURE_EVENT, resetSession } from '../api/requestCore';
 import { RESTART_ABANDONED_EVENT, RESTART_PENDING_EVENT, RESTARTING_EVENT } from '../api/restart';
 import { type DisconnectDetail, fetchSession } from '../api/session';
-import type { ActionErrorValue } from '../shared/ActionError';
 import { ActionFailure } from '../ui/ActionFailure';
 import { warnOnce } from '../utils/diagnostics';
 import { LoginForm, RecoveryForm, SetupForm } from './auth/AuthForms';
