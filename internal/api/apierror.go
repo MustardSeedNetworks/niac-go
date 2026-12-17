@@ -14,7 +14,6 @@ import (
 	"github.com/MustardSeedNetworks/foundation/pkg/redact"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/api/auth"
-	"github.com/MustardSeedNetworks/niac-go/internal/capture"
 )
 
 // Every failed request is answered through foundation apierr (ADR 0006): a
@@ -175,18 +174,6 @@ func internalFault(cause error, message string) *apierr.Error {
 	return apierr.Wrap(cause, apierr.Internal, message,
 		"Retry once. If it fails again, report the request ID shown with this error; "+
 			"the daemon log (niac.error.log) records the cause under it.")
-}
-
-// HostInterfaceListFailure classifies a failure to list the host's capture
-// interfaces. A host without Npcap is the operator's to fix, so it is a
-// precondition naming Npcap; anything else is an internal fault.
-func HostInterfaceListFailure(err error) *apierr.Error {
-	if errors.Is(err, capture.ErrCaptureLibraryMissing) {
-		return apierr.Wrap(err, apierr.Precondition,
-			"The network interfaces could not be listed because Npcap is not installed.",
-			capture.CaptureLibraryHint)
-	}
-	return internalFault(err, "The network interfaces could not be listed.")
 }
 
 // sessionIDHint is the rule a scenario (session) ID must follow.

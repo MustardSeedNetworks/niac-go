@@ -588,6 +588,18 @@ func (s *Server) handleInterfaces(w http.ResponseWriter, r *http.Request) {
 	resolver().WriteJSON(w, r, http.StatusOK, map[string]any{"interfaces": hostInterfaces(ifaces, s.attachmentPolicies(), filter == "usable")})
 }
 
+// HostInterfaceListFailure classifies a failure to list the host's capture
+// interfaces. A host without Npcap is the operator's to fix, so it is a
+// precondition naming Npcap; anything else is an internal fault.
+func HostInterfaceListFailure(err error) *apierr.Error {
+	if errors.Is(err, capture.ErrCaptureLibraryMissing) {
+		return apierr.Wrap(err, apierr.Precondition,
+			"The network interfaces could not be listed because Npcap is not installed.",
+			capture.CaptureLibraryHint)
+	}
+	return internalFault(err, "The network interfaces could not be listed.")
+}
+
 // HostInterface is one interface a simulation could bind, with what the
 // operator needs to choose it: whether policy approves it and whether it can
 // carry traffic right now.
