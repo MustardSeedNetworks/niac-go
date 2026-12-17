@@ -64,7 +64,7 @@ func (d *Daemon) reraiseUpdateRequest() {
 	if d.runLock == nil {
 		return
 	}
-	pending, err := update.PendingRequest(d.cfg.DataDir)
+	_, pending, err := update.PendingRequest(d.cfg.DataDir)
 	if err != nil {
 		logging.Warningf("read the waiting update request: %v", err)
 		return
