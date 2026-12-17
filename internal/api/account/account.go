@@ -57,6 +57,9 @@ var (
 	ErrClaimed = errors.New("account: the administrator account is already set up")
 	// ErrUnclaimed means recovery was attempted before setup.
 	ErrUnclaimed = errors.New("account: the administrator account is not set up yet")
+	// ErrSetupCode means setup is pending but the setup code file could not
+	// be written, so the setup page has no code to offer.
+	ErrSetupCode = errors.New("account: could not write the setup code")
 )
 
 // Dirs are the private directories under niac's data directory. Each is
@@ -191,7 +194,7 @@ func (a *Account) SetupStatus() (setupcode.Status, error) {
 	if !ok {
 		var err error
 		if issued, err = a.setup.Issue(); err != nil {
-			return setupcode.Status{}, fmt.Errorf("write the setup code: %w", err)
+			return setupcode.Status{}, fmt.Errorf("%w: %w", ErrSetupCode, err)
 		}
 		a.logger.Info("Setup pending: enter the setup code from this file on the setup page, or run `niac setup`",
 			"event", "auth.setup.code_issued", "path", issued.Path, "expires", issued.ExpiresAt)

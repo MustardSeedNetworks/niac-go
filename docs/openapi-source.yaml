@@ -84,7 +84,9 @@ operations:
       command that prints it (`sudo cat`, `sudo -u <account> cat`, or
       PowerShell), and `shell` (`posix` or `powershell-admin`). Once the
       administrator exists the body is exactly `{"needsSetup": false}`.
-      Public, rate limited.
+      While setup is pending but the setup code cannot be written, 503
+      `unavailable` (foundation `setupcode.Unavailable`), whose hint names the
+      log and `niac setup --generate-password`. Public, rate limited.
     tags: [Authentication]
   GET /api/v1/certificate:
     summary: Download NIAC's certificate for the browser's computer to trust

@@ -3421,7 +3421,7 @@ paths:
     /api/v1/setup/status:
         get:
             description: |
-                The shared first-run contract (foundation `setupcode.Status`). While setup is pending: `{needsSetup: true, defaultUsername, setupCodeStep, expiresAt}`, where `setupCodeStep` is `{file, command, shell}`: the file on the daemon's host that holds the one-time setup code, the exact command that prints it (`sudo cat`, `sudo -u <account> cat`, or PowerShell), and `shell` (`posix` or `powershell-admin`). Once the administrator exists the body is exactly `{"needsSetup": false}`. Public, rate limited.
+                The shared first-run contract (foundation `setupcode.Status`). While setup is pending: `{needsSetup: true, defaultUsername, setupCodeStep, expiresAt}`, where `setupCodeStep` is `{file, command, shell}`: the file on the daemon's host that holds the one-time setup code, the exact command that prints it (`sudo cat`, `sudo -u <account> cat`, or PowerShell), and `shell` (`posix` or `powershell-admin`). Once the administrator exists the body is exactly `{"needsSetup": false}`. While setup is pending but the setup code cannot be written, 503 `unavailable` (foundation `setupcode.Unavailable`), whose hint names the log and `niac setup --generate-password`. Public, rate limited.
             operationId: getApiV1SetupStatus
             responses:
                 "405":

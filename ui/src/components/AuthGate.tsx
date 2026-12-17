@@ -151,8 +151,15 @@ export function AuthGate({ children }: AuthGateProps): ReactElement {
       return (
         <main className="grid min-h-screen place-items-center bg-surface-base px-4 text-text-primary">
           <div className="w-full max-w-md" data-testid="auth-unreachable">
+            {/* A daemon that answered "unavailable" says why in its own words
+                (setup with no setup code names the log and `niac setup`);
+                anything else is worded as a failed connection. */}
             <ActionFailure
-              error={{ ...state.error, message: t('auth.connectionFailed') }}
+              error={
+                state.error.code === 'unavailable'
+                  ? state.error
+                  : { ...state.error, message: t('auth.connectionFailed') }
+              }
               onRetry={() => {
                 setState({ step: 'checking' });
                 void showSignIn();

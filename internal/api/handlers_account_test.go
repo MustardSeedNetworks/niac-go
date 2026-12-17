@@ -183,6 +183,27 @@ func TestSetupStatusShapes(t *testing.T) {
 	}
 }
 
+// A daemon that cannot write its setup code answers setup/status with the
+// fleet's 503, naming the log and the headless claim; the cause stays in the log.
+func TestSetupStatusCodeUnwritable(t *testing.T) {
+	h := newAccountHarness(t)
+	rec := httptest.NewRecorder()
+	cause := fmt.Errorf("%w: setupcode: write code: read-only file system", account.ErrSetupCode)
+	h.server.accountFailure(rec, httptest.NewRequest(http.MethodGet, "/api/v1/setup/status", nil), cause)
+	if rec.Code != http.StatusServiceUnavailable {
+		t.Fatalf("status = %d %s, want 503", rec.Code, rec.Body)
+	}
+	body := rec.Body.String()
+	for _, want := range []string{`"code":"unavailable"`, "`niac setup --generate-password`"} {
+		if !strings.Contains(body, want) {
+			t.Fatalf("body = %s, want %s", body, want)
+		}
+	}
+	if strings.Contains(body, "read-only") {
+		t.Fatalf("body = %s leaks the cause", body)
+	}
+}
+
 func TestSetupComplete(t *testing.T) {
 	tests := []struct {
 		name     string

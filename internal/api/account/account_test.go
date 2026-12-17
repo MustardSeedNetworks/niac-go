@@ -456,3 +456,14 @@ func TestOpenRefusesCorruptStore(t *testing.T) {
 		t.Fatal("Open accepted a corrupt store; it must refuse rather than offer setup")
 	}
 }
+
+// A pending daemon that cannot write its setup code says so, rather than
+// offering a step that names a file with no code in it.
+func TestSetupStatusCodeUnwritable(t *testing.T) {
+	t.Parallel()
+	a := open(t, dataDir(t))
+	a.BreakSetupCode(t)
+	if _, err := a.SetupStatus(); !errors.Is(err, account.ErrSetupCode) {
+		t.Fatalf("SetupStatus error = %v, want ErrSetupCode", err)
+	}
+}
