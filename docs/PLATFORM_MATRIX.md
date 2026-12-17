@@ -22,7 +22,7 @@ taken against `v0.152.0` (commit `d6ef151d`).
 | Ubuntu 24.04 (x86_64) | `linux-amd64.tar.gz`, `.deb` | yes | yes | yes | yes |
 | Fedora 44 (`v0.112.1`) | `x86_64.rpm` | yes | yes | yes | simulation on a dummy link |
 | Windows 11 (x86_64) | `windows-amd64.zip` | yes | yes | yes | not taken — no Npcap |
-| Windows 11 ARM64 (`v0.152.0`) | `windows-arm64.zip` | yes | yes | yes | not taken — Npcap not yet installed |
+| Windows 11 ARM64 (`v0.152.0`) | `windows-arm64.zip` | yes | yes | yes | yes — Npcap 1.90, simulation answers ARP and ICMP on the wire |
 | Docker (`v0.111.0`) | `deploy/docker` image | yes | yes | yes | simulation on a dummy link |
 
 "Embedded UI" is a non-empty `uiBuildHash` in `/__version`, which is what
@@ -262,9 +262,37 @@ service PID unchanged over 30 s, Running; the admin sign-in still works
 
 The service binding after `niac setup` is the retake of #3489, fixed by #3494.
 
-**Capture is not taken yet.** Without Npcap, interface listing fails on
-`couldn't load wpcap.dll` (#3565), and the free Npcap installer has no silent
-mode, so installing it is an operator click in the VM console.
+Without Npcap, interface listing fails on `couldn't load wpcap.dll` with no
+install hint (#3565). The free Npcap installer has no silent mode, so the
+owner installed Npcap 1.90 from the VM console in WinPcap API-compatible
+mode. Capture and simulation on that Npcap device, with the Mac on the UTM
+shared network (`bridge100`, 192.168.66.1) as the peer:
+
+```text
+PS> niac list interfaces
+\Device\NPF_{AEDEAEBC-C9E5-4FD8-92FE-BB32B5242B8B} Red Hat VirtIO Ethernet Adapter
+  IP: 192.168.66.3
+\Device\NPF_Loopback     Adapter for loopback traffic capture
+
+PS> niac attachment-policy add '\Device\NPF_{AEDEAEBC-C9E5-4FD8-92FE-BB32B5242B8B}=direct'
+PS> curl.exe … -X POST /api/v1/simulation/preflight   # one router, 192.168.66.250, MAC 02:00:5e:66:00:fa
+{"safe":true,"topology":{"binding":{"interface":"\\Device\\NPF_{AEDEAEBC-…}","mode":"direct",…},"diagnostics":[]}
+PS> curl.exe … -X POST /api/v1/simulation             # HTTP 201
+{"running":true,"interface":"\\Device\\NPF_{AEDEAEBC-…}","attachmentMode":"direct","deviceCount":1,…}
+
+mac$ ping -c 4 192.168.66.250
+4 packets transmitted, 4 packets received, 0.0% packet loss
+mac$ arp -an | grep 192.168.66.250
+? (192.168.66.250) at 2:0:5e:66:0:fa on bridge100 ifscope [bridge]
+
+PS> curl.exe … /api/v1/stats
+"stack":{"packetsSent":6,"packetsReceived":408,"arpReplies":2,"icmpRequests":4,"icmpReplies":4,"errors":0,…}
+PS> curl.exe … -X DELETE /api/v1/simulation           # {"status":"stopped"}
+```
+
+The start accepting the `\Device\NPF_{GUID}` name is the retake of #3491,
+fixed by #3505. The Windows release ships no built-in scenarios (#3567), so
+the session ran inline configuration.
 
 ## Docker
 
@@ -298,6 +326,4 @@ separately in the v1 plan and is an owner-run check, not an automated one.
 
 ## What closing this row still needs
 
-1. Npcap on a Windows host, then capture there (dev-win11 has Npcap; the
-   ARM64 VM above does not yet).
-2. The `.pkg` cell: install the signed, notarized package from a release and record it.
+1. The `.pkg` cell: install the signed, notarized package from a release and record it.
