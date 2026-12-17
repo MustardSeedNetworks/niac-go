@@ -29,7 +29,7 @@ them: `build-ui` (the shared frontend workflow does not produce the production
 bundle), `lint-windows` (`only-new-issues`, pull requests only), the raw-socket
 boundary, security scanning, quality, release notes, workflow lint, i18n, docs,
 the release-shaped build, the Docker image check, and `ci-complete`.
-`phone-width`, `semgrep`, `dependency-review`, `ci-conformance`, and
+`phone-width`, `dependency-review`, `ci-conformance`, and
 `codeql-alert-gate` were already callers of other shared workflows and are
 unchanged.
 
@@ -64,7 +64,6 @@ gets feedback sooner and the full suite still runs once, on the exact commit tha
 | `frontend` | React/TS checks | Shared `ci-frontend.yml`: tsc, Biome, Vitest coverage, token discipline, Storybook build |
 | `storybook` | Storybook | Shared `ci-storybook.yml`: interactions, accessibility, injected-defect contract |
 | `security` | Security scans | govulncheck (hard gate), gosec, npm audit, gitleaks, Trivy |
-| `semgrep` | SAST | Semgrep rules |
 | `ci-conformance` | Fleet CI conformance | Reusable workflow from `MustardSeedNetworks/.github` |
 | `quality` | Code quality gates | banned vocabulary, file size ratchet, output escaping, sensitive files |
 | `workflow-lint` | Workflow static analysis | actionlint; zizmor (blocks on High) |
@@ -149,6 +148,24 @@ the linked issue.
 
 The npm version is still declared in the composite; `packageManager` in
 `package.json` is what `engines` checks it against.
+
+## Releases
+
+release-please opens the release PR and arms it at most once a day: only
+when the latest release is at least 20 hours old. Until then the PR keeps
+accumulating merged changes.
+
+To ship a security fix sooner, merge the release PR by hand once its checks
+are green:
+
+```bash
+pr=$(gh pr list --head release-please--branches--main \
+  --json number --jq '.[0].number')
+gh pr merge --auto "$pr"
+```
+
+To hold a release, label the release PR `release: hold`; the daily arm step
+then leaves it alone.
 
 ## CI Must Pass Before Merge
 
