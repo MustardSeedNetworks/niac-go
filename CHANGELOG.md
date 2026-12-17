@@ -5,6 +5,18 @@ All notable changes to NIAC will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.152.0](https://github.com/MustardSeedNetworks/niac-go/compare/v0.151.0...v0.152.0) (2026-12-17)
+
+
+### Features
+
+* **deps:** foundation v0.53.0, per-account session epoch, update request under the run lock ([#3557](https://github.com/MustardSeedNetworks/niac-go/issues/3557)) ([5e3ee14](https://github.com/MustardSeedNetworks/niac-go/commit/5e3ee1475420b65a37c1e59c98735cd188051876))
+
+
+### Code Refactoring
+
+* **ui:** draw the topology map from @mustardseednetworks/topology-map ([#3555](https://github.com/MustardSeedNetworks/niac-go/issues/3555)) ([58b99e8](https://github.com/MustardSeedNetworks/niac-go/commit/58b99e88f648f0bdb7caad0dd30ff1c10f6499e7)), closes [#2218](https://github.com/MustardSeedNetworks/niac-go/issues/2218)
+
 ## [0.151.0](https://github.com/MustardSeedNetworks/niac-go/compare/v0.150.5...v0.151.0) (2026-12-16)
 
 
