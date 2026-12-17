@@ -26,7 +26,7 @@
    * toward it, so the bare hue drops under 4.5:1 as 12px text on a /20 wash.
    * The brand value is the same hue, darkened by the smallest step to 4.6:1
    * on its /5-/20 wash over every surface; pillText.test.ts measures it. The
-   * status four live in msn-shared.css. A pill's wash is always
+   * status four live in the ui-shared theme.css. A pill's wash is always
    * brand-primary, never brand-accent: this token is measured on
    * brand-primary's wash only. */
   --color-brand-primary-strong: #633b9e;

@@ -1,4 +1,6 @@
 import { valibotResolver } from '@hookform/resolvers/valibot';
+import { Button } from '@mustardseednetworks/ui-shared/Button';
+import { Modal } from '@mustardseednetworks/ui-shared/Modal';
 import { Copy } from 'lucide-react';
 import { useId } from 'react';
 import { type SubmitHandler, useForm } from 'react-hook-form';
@@ -6,8 +8,6 @@ import { useTranslation } from 'react-i18next';
 import { iconSizes } from '../../constants/sizes';
 import { useActionPermission } from '../../contexts/ScopeContext';
 import { type CloneDeviceFormFields, CloneDeviceSchema } from '../../schemas/forms';
-import { Button } from '../../shared/Button';
-import { Modal } from '../../shared/Modal';
 import { ActionButton } from '../../ui/ActionButton';
 import { useCloseLabel } from '../../ui/dialogLabels';
 

@@ -1,12 +1,12 @@
+import { Alert } from '@mustardseednetworks/ui-shared/Alert';
+import { Card } from '@mustardseednetworks/ui-shared/Card';
+import { FormField } from '@mustardseednetworks/ui-shared/FormField';
+import { Select } from '@mustardseednetworks/ui-shared/Select';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { executeDeviceAction } from '../api/client';
 import { useAppState } from '../contexts/AppContext';
 import { useActionPermission } from '../contexts/ScopeContext';
-import { Alert } from '../shared/Alert';
-import { Card } from '../shared/Card';
-import { FormField } from '../shared/FormField';
-import { Select } from '../shared/Select';
 import { ActionButton } from '../ui/ActionButton';
 import { SmallText } from '../ui/Typography';
 import { getErrorMessage } from '../utils/format';

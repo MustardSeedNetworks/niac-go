@@ -1,8 +1,8 @@
+import { Button } from '@mustardseednetworks/ui-shared/Button';
+import { FormField } from '@mustardseednetworks/ui-shared/FormField';
 import { Plus, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { iconSizes } from '../../constants/sizes';
-import { Button } from '../../shared/Button';
-import { FormField } from '../../shared/FormField';
 import { FieldHelp } from '../../ui/FieldHelp';
 import type { AuthoredValue } from './generated/authored-device.generated';
 import type { FieldDescriptor, SectionDescriptor } from './generated/sections.generated';

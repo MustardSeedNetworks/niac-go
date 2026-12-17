@@ -1,5 +1,5 @@
+import { type UseActionError, useActionError } from '@mustardseednetworks/ui-shared/useActionError';
 import { toActionError } from '../api/actionError';
-import { type UseActionError, useActionError } from '../shared/useActionError';
 
 export interface UseActionFailure extends UseActionError {
   /** Records what a handler's own `catch` caught, for handlers that cannot use `run`. */

@@ -4,11 +4,12 @@
  * Needs React Router for navigation actions. Open state is held by
  * the story so the open/closed variants render as themselves.
  */
+
+import { Button } from '@mustardseednetworks/ui-shared/Button';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { Cog, Layers, Network } from 'lucide-react';
 import { useState } from 'react';
 import { MemoryRouter } from 'react-router';
-import { Button } from '../shared/Button';
 import { CommandPalette } from './CommandPalette';
 import type { SidebarNavGroup } from './Sidebar';
 

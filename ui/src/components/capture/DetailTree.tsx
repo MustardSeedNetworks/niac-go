@@ -1,8 +1,8 @@
+import { cx } from '@mustardseednetworks/ui-shared/cx';
 import { ChevronDown, ChevronRight } from 'lucide-react';
 import { type RefObject, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { iconSizes } from '../../constants/sizes';
-import { cx } from '../../shared/cx';
 import type { NodePath, VisibleRow } from '../../utils/dissection';
 
 interface DetailTreeProps {

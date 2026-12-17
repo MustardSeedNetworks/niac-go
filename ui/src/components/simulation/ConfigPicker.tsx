@@ -1,3 +1,4 @@
+import { Tooltip } from '@mustardseednetworks/ui-shared/Tooltip';
 import { FileUp, LayoutGrid, List, Search } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -8,7 +9,6 @@ import { iconSizes } from '../../constants/sizes';
 import { useActionPermission } from '../../contexts/ScopeContext';
 import { useActionFailure } from '../../hooks/useActionFailure';
 import { useFavorites } from '../../hooks/useFavorites';
-import { Tooltip } from '../../shared/Tooltip';
 import { ActionFailure } from '../../ui/ActionFailure';
 import { SmallText } from '../../ui/Typography';
 import {

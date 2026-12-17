@@ -1,9 +1,9 @@
+import { Button } from '@mustardseednetworks/ui-shared/Button';
+import { CategoryChip } from '@mustardseednetworks/ui-shared/CategoryChip';
 import { ChevronLeft, ChevronRight, ChevronsLeftRight } from 'lucide-react';
 import { memo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { iconSizes } from '../../../constants/sizes';
-import { Button } from '../../../shared/Button';
-import { CategoryChip } from '../../../shared/CategoryChip';
 import { SmallText } from '../../../ui/Typography';
 import { DiffLineComponent } from './DiffLine';
 import type { DiffBlock, DiffLine, MergeDecision } from './types';

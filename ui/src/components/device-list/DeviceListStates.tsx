@@ -1,12 +1,12 @@
+import { Alert } from '@mustardseednetworks/ui-shared/Alert';
+import { Button } from '@mustardseednetworks/ui-shared/Button';
+import { Card } from '@mustardseednetworks/ui-shared/Card';
+import { DataTable } from '@mustardseednetworks/ui-shared/DataTable';
+import { EmptyState } from '@mustardseednetworks/ui-shared/EmptyState';
+import { Skeleton } from '@mustardseednetworks/ui-shared/Skeleton';
 import { Plus, Search, Server } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
-import { Alert } from '../../shared/Alert';
-import { Button } from '../../shared/Button';
-import { Card } from '../../shared/Card';
-import { DataTable } from '../../shared/DataTable';
-import { EmptyState } from '../../shared/EmptyState';
-import { Skeleton } from '../../shared/Skeleton';
 import { useTableLabels } from '../../ui/tableLabels';
 
 interface LoadingStateProps {

@@ -1,10 +1,10 @@
+import { FormField } from '@mustardseednetworks/ui-shared/FormField';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { fetchSynthesizeWalkModels, synthesizeWalk } from '../../api/client';
 import { isApiError } from '../../api/errors';
 import type { ModelDescriptor } from '../../api/types';
 import { useApiResource } from '../../hooks/useApiResource';
-import { FormField } from '../../shared/FormField';
 import { ActionButton } from '../../ui/ActionButton';
 import { FieldHelp } from '../../ui/FieldHelp';
 import { getErrorMessage } from '../../utils/format';

@@ -1,9 +1,9 @@
+import { StatusPill } from '@mustardseednetworks/ui-shared/StatusPill';
+import { Tooltip } from '@mustardseednetworks/ui-shared/Tooltip';
 import { AlignJustify, Columns2 } from 'lucide-react';
 import { useCallback, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { iconSizes } from '../../constants/sizes';
-import { StatusPill } from '../../shared/StatusPill';
-import { Tooltip } from '../../shared/Tooltip';
 import { SmallText } from '../../ui/Typography';
 import { DiffBlockComponent } from './diff-viewer/DiffBlock';
 import { DiffBlockOverlayComponent } from './diff-viewer/DiffBlockOverlay';

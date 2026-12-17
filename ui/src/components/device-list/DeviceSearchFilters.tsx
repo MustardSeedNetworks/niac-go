@@ -1,11 +1,11 @@
 import { normalizeDeviceType } from '@mustardseednetworks/topology-map';
+import { SearchInput } from '@mustardseednetworks/ui-shared/SearchInput';
+import { SegmentedControl } from '@mustardseednetworks/ui-shared/SegmentedControl';
+import { Select } from '@mustardseednetworks/ui-shared/Select';
 import { LayoutGrid, LayoutList } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { DeviceType } from '../../api/types';
 import { useDeviceTypeLabels } from '../../hooks/useDeviceTypeLabels';
-import { SearchInput } from '../../shared/SearchInput';
-import { SegmentedControl } from '../../shared/SegmentedControl';
-import { Select } from '../../shared/Select';
 
 interface DeviceSearchFiltersProps {
   searchQuery: string;

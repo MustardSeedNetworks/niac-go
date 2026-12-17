@@ -1,3 +1,5 @@
+import { CollapsibleSection } from '@mustardseednetworks/ui-shared/CollapsibleSection';
+import { ConfirmDialog } from '@mustardseednetworks/ui-shared/ConfirmDialog';
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { fetchConfigDevices } from '../api/client';
@@ -18,8 +20,6 @@ import {
   DeviceListLoadingState,
 } from '../components/device-list/DeviceListStates';
 import { useApiResource } from '../hooks/useApiResource';
-import { CollapsibleSection } from '../shared/CollapsibleSection';
-import { ConfirmDialog } from '../shared/ConfirmDialog';
 import { ActionFailure } from '../ui/ActionFailure';
 import { useDialogLabels } from '../ui/dialogLabels';
 

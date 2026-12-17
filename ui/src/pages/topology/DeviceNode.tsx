@@ -1,8 +1,8 @@
 import type { DeviceNodeData } from '@mustardseednetworks/topology-map';
 import { DeviceSymbolNode } from '@mustardseednetworks/topology-map/react';
+import { Tooltip } from '@mustardseednetworks/ui-shared/Tooltip';
 import { memo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Tooltip } from '../../shared/Tooltip';
 
 interface DeviceNodeProps {
   data: DeviceNodeData;

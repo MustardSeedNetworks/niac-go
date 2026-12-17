@@ -1,7 +1,8 @@
 /* NIAC's Tailwind @theme: registers every --color-* utility and holds the
  * theme-neutral values (device, link, protocol, chart, neutral ramps). Values
- * that change with the theme live in product-niac.css and msn-shared.css and
- * are mapped here by name; hex lives only in this directory. */
+ * that change with the theme live in product-niac.css and the fleet theme
+ * (@mustardseednetworks/ui-shared/theme.css) and are mapped here by name;
+ * NIAC's own hex lives only in this directory. */
 
 @theme {
   /* ========================================
@@ -165,9 +166,10 @@
   /* ========================================
    * Log Level Colors (Syslog/RFC 5424)
    * ======================================== */
-  /* Shared, not NIAC's: the values live in theme/msn-shared.css. These were
-   * literal copies that only lost to the canonical because the @import sits
-   * above this block — three of the six (debug, info, warn) already disagreed
+  /* Shared, not NIAC's: the values live in the fleet theme
+   * (@mustardseednetworks/ui-shared/theme.css). These were literal copies
+   * that only lost to the canonical because the @import sits above this
+   * block — three of the six (debug, info, warn) already disagreed
    * with it. Map them like every other shared token so there is one source. */
   --color-log-trace: var(--color-log-trace);
   --color-log-debug: var(--color-log-debug);

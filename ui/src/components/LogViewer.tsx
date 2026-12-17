@@ -1,9 +1,9 @@
+import { Tooltip } from '@mustardseednetworks/ui-shared/Tooltip';
 import { AlertCircle, Check, ChevronDown, ChevronRight, Copy, Terminal } from 'lucide-react';
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { LogEntry, LogLevel } from '../api/types';
 import { iconSizes } from '../constants/sizes';
-import { Tooltip } from '../shared/Tooltip';
 import { warnOnce } from '../utils/diagnostics';
 import { copyToClipboard } from '../utils/file';
 

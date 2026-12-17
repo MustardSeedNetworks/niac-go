@@ -1,3 +1,4 @@
+import { Card } from '@mustardseednetworks/ui-shared/Card';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toActionError } from '../../api/actionError';
@@ -9,7 +10,6 @@ import { useActionFailure } from '../../hooks/useActionFailure';
 import { useApiResource } from '../../hooks/useApiResource';
 import { useUsableInterfacesResource } from '../../hooks/usePageResources';
 import { useSimulationStatus } from '../../hooks/useSimulationStatus';
-import { Card } from '../../shared/Card';
 import { useUIStore } from '../../stores/ui-store';
 import { ActionButton } from '../../ui/ActionButton';
 import { ActionFailure } from '../../ui/ActionFailure';

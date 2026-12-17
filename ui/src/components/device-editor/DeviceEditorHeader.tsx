@@ -1,12 +1,12 @@
 import { normalizeDeviceType } from '@mustardseednetworks/topology-map';
 import { deviceTypeIcons } from '@mustardseednetworks/topology-map/react';
+import { Button } from '@mustardseednetworks/ui-shared/Button';
+import { Card } from '@mustardseednetworks/ui-shared/Card';
+import { StatusPill } from '@mustardseednetworks/ui-shared/StatusPill';
+import { Tooltip } from '@mustardseednetworks/ui-shared/Tooltip';
 import { AlertCircle, ArrowLeft, Check, RefreshCw, Save, Trash2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { iconSizes } from '../../constants/sizes';
-import { Button } from '../../shared/Button';
-import { Card } from '../../shared/Card';
-import { StatusPill } from '../../shared/StatusPill';
-import { Tooltip } from '../../shared/Tooltip';
 import { ActionButton } from '../../ui/ActionButton';
 import { H2, SmallText } from '../../ui/Typography';
 import type { AuthoredDevice } from './generated/authored-device.generated';

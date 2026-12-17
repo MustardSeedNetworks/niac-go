@@ -1,10 +1,10 @@
+import { Card } from '@mustardseednetworks/ui-shared/Card';
+import { ConfirmDialog } from '@mustardseednetworks/ui-shared/ConfirmDialog';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { forgetSavedSession } from '../../api/client';
 import type { FailedRecoverySession, SimulationRecovery } from '../../api/types';
 import { useActionFailure } from '../../hooks/useActionFailure';
-import { Card } from '../../shared/Card';
-import { ConfirmDialog } from '../../shared/ConfirmDialog';
 import { ActionButton } from '../../ui/ActionButton';
 import { ActionFailure } from '../../ui/ActionFailure';
 import { useDialogLabels } from '../../ui/dialogLabels';

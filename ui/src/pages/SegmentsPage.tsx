@@ -1,3 +1,7 @@
+import { Alert } from '@mustardseednetworks/ui-shared/Alert';
+import { CategoryChip } from '@mustardseednetworks/ui-shared/CategoryChip';
+import { EmptyState } from '@mustardseednetworks/ui-shared/EmptyState';
+import { Skeleton } from '@mustardseednetworks/ui-shared/Skeleton';
 import { Layers } from 'lucide-react';
 import { memo } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -6,10 +10,6 @@ import { DeviceTable } from '../components/DeviceTable';
 import { TableSection } from '../components/TableSection';
 import { useAppContext } from '../contexts/AppContext';
 import { useSegmentsResource } from '../hooks/usePageResources';
-import { Alert } from '../shared/Alert';
-import { CategoryChip } from '../shared/CategoryChip';
-import { EmptyState } from '../shared/EmptyState';
-import { Skeleton } from '../shared/Skeleton';
 
 /**
  * Segments Page

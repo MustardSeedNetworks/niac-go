@@ -1,11 +1,11 @@
+import { Button } from '@mustardseednetworks/ui-shared/Button';
+import { Modal } from '@mustardseednetworks/ui-shared/Modal';
 import { type ReactElement, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { type ActionErrorWire, toActionError } from '../api/actionError';
 import { restartNiac } from '../api/restart';
 import { stepUpRefusal } from '../api/stepUp';
 import { useScope } from '../contexts/ScopeContext';
-import { Button } from '../shared/Button';
-import { Modal } from '../shared/Modal';
 import { ActionFailure } from '../ui/ActionFailure';
 import { useDialogLabels } from '../ui/dialogLabels';
 import { StepUpPasswordField } from '../ui/StepUpPasswordField';

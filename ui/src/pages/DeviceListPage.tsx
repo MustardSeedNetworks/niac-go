@@ -1,3 +1,4 @@
+import { ConfirmDialog } from '@mustardseednetworks/ui-shared/ConfirmDialog';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 import { CloneDeviceModal } from '../components/device-list/CloneDeviceModal';
@@ -16,7 +17,6 @@ import { DeviceStatusMessage } from '../components/device-list/DeviceStatusMessa
 import { DeviceTableView } from '../components/device-list/DeviceTableView';
 import { useDeviceListState } from '../components/device-list/useDeviceListState';
 import { DeviceListProvider } from '../contexts/DeviceListContext';
-import { ConfirmDialog } from '../shared/ConfirmDialog';
 import { useDialogLabels } from '../ui/dialogLabels';
 
 export function DeviceListPage() {

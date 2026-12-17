@@ -1,6 +1,6 @@
+import { Button } from '@mustardseednetworks/ui-shared/Button';
+import { Modal } from '@mustardseednetworks/ui-shared/Modal';
 import { useTranslation } from 'react-i18next';
-import { Button } from '../../shared/Button';
-import { Modal } from '../../shared/Modal';
 import { ActionButton } from '../../ui/ActionButton';
 import { useCloseLabel } from '../../ui/dialogLabels';
 import { SmallText } from '../../ui/Typography';

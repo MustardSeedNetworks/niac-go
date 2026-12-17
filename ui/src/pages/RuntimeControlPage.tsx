@@ -1,3 +1,5 @@
+import { Card } from '@mustardseednetworks/ui-shared/Card';
+import { ConfirmDialog } from '@mustardseednetworks/ui-shared/ConfirmDialog';
 import { BellRing } from 'lucide-react';
 import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -8,8 +10,6 @@ import { iconSizes } from '../constants/sizes';
 import { useAppContext } from '../contexts/AppContext';
 import { useSimulationStatus } from '../hooks/useSimulationStatus';
 import { useStopSimulation } from '../hooks/useStopSimulation';
-import { Card } from '../shared/Card';
-import { ConfirmDialog } from '../shared/ConfirmDialog';
 import { useUIStore } from '../stores/ui-store';
 import { ActionFailure } from '../ui/ActionFailure';
 import { useDialogLabels } from '../ui/dialogLabels';

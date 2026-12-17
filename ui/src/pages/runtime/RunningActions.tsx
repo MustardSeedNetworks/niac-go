@@ -1,10 +1,10 @@
+import { Button } from '@mustardseednetworks/ui-shared/Button';
 import { Activity, Download, FileCog } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 import { fetchConfig } from '../../api/client';
 import { iconSizes } from '../../constants/sizes';
 import { useActionFailure } from '../../hooks/useActionFailure';
-import { Button } from '../../shared/Button';
 import { ActionButton } from '../../ui/ActionButton';
 import { ActionFailure } from '../../ui/ActionFailure';
 

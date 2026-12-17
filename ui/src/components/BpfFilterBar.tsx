@@ -1,10 +1,10 @@
+import { Input } from '@mustardseednetworks/ui-shared/Input';
 import { AlertCircle, CheckCircle2, Filter, X } from 'lucide-react';
 import { memo, useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { clearCaptureFilter, getCaptureFilter, setCaptureFilter } from '../api/capture';
 import { isApiError } from '../api/errors';
 import { iconSizes } from '../constants/sizes';
-import { Input } from '../shared/Input';
 import { ActionButton } from '../ui/ActionButton';
 import { SmallText } from '../ui/Typography';
 import { getErrorMessage } from '../utils/format';

@@ -1,6 +1,6 @@
+import { Card } from '@mustardseednetworks/ui-shared/Card';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '../../api/errors';
-import { Card } from '../../shared/Card';
 
 export function WizardStatusNotice({ loading, error }: { loading: boolean; error: Error | null }) {
   const { t } = useTranslation('pages');

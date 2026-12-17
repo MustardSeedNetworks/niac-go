@@ -1,5 +1,5 @@
+import { Alert } from '@mustardseednetworks/ui-shared/Alert';
 import { useTranslation } from 'react-i18next';
-import { Alert } from '../../shared/Alert';
 
 export interface StatusMessage {
   type: 'success' | 'error';

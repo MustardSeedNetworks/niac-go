@@ -1,10 +1,10 @@
+import { Button } from '@mustardseednetworks/ui-shared/Button';
+import { Modal } from '@mustardseednetworks/ui-shared/Modal';
+import { Tooltip } from '@mustardseednetworks/ui-shared/Tooltip';
 import { ArrowDown, ArrowUp, Plus, RotateCcw, Trash2 } from 'lucide-react';
 import { memo, useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { iconSizes } from '../constants/sizes';
-import { Button } from '../shared/Button';
-import { Modal } from '../shared/Modal';
-import { Tooltip } from '../shared/Tooltip';
 import { NEW_RULE_COLORS } from '../theme/coloringRuleSwatches';
 import { useCloseLabel } from '../ui/dialogLabels';
 import { SmallText } from '../ui/Typography';

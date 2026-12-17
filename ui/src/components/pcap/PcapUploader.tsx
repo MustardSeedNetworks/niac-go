@@ -1,11 +1,11 @@
+import { Button } from '@mustardseednetworks/ui-shared/Button';
+import { Card } from '@mustardseednetworks/ui-shared/Card';
+import { CategoryChip } from '@mustardseednetworks/ui-shared/CategoryChip';
 import { AlertCircle, CheckCircle, FileUp, Upload, X } from 'lucide-react';
 import { useCallback, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { iconSizes } from '../../constants/sizes';
 import type { TFunction } from '../../i18n';
-import { Button } from '../../shared/Button';
-import { Card } from '../../shared/Card';
-import { CategoryChip } from '../../shared/CategoryChip';
 import { ActionButton } from '../../ui/ActionButton';
 import { SmallText } from '../../ui/Typography';
 import { formatBytes } from '../../utils/format';

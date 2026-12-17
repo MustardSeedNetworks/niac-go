@@ -1,5 +1,5 @@
+import { ActionError, type ActionErrorValue } from '@mustardseednetworks/ui-shared/ActionError';
 import { useTranslation } from 'react-i18next';
-import { ActionError, type ActionErrorValue } from '../shared/ActionError';
 
 interface ActionFailureProps {
   /** From `useActionFailure`; null renders nothing. */

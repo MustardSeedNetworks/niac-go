@@ -1,12 +1,12 @@
+import { Alert } from '@mustardseednetworks/ui-shared/Alert';
+import { DataTable, type DataTableColumn } from '@mustardseednetworks/ui-shared/DataTable';
+import { EmptyState } from '@mustardseednetworks/ui-shared/EmptyState';
 import { useTranslation } from 'react-i18next';
 import { fetchSessionClients } from '../../api/client';
 import type { ObservedClient, SimulationStatus } from '../../api/types';
 import { TableSection } from '../../components/TableSection';
 import { POLL_INTERVALS } from '../../constants/polling';
 import { useApiResource } from '../../hooks/useApiResource';
-import { Alert } from '../../shared/Alert';
-import { DataTable, type DataTableColumn } from '../../shared/DataTable';
-import { EmptyState } from '../../shared/EmptyState';
 import { useTableLabels } from '../../ui/tableLabels';
 import { useFormatRelativeTime } from '../../utils/format';
 import { AttachedClientMove } from './AttachedClientMove';

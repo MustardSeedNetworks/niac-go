@@ -1,9 +1,9 @@
+import { Button } from '@mustardseednetworks/ui-shared/Button';
 import { Boxes } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { fetchScenarioPacks, type ScenarioPack } from '../../api/scenario-client';
 import { iconSizes } from '../../constants/sizes';
 import { useApiResource } from '../../hooks/useApiResource';
-import { Button } from '../../shared/Button';
 import { SmallText } from '../../ui/Typography';
 
 // packAccessPoints counts the radios a pack generates. It is derived here

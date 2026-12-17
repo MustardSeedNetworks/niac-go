@@ -1,9 +1,9 @@
+import type { ActionErrorValue } from '@mustardseednetworks/ui-shared/ActionError';
+import { Button } from '@mustardseednetworks/ui-shared/Button';
 import { type ReactElement, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toActionError } from '../api/actionError';
 import { downloadCertificate } from '../api/client';
-import type { ActionErrorValue } from '../shared/ActionError';
-import { Button } from '../shared/Button';
 import { ActionFailure } from '../ui/ActionFailure';
 
 type Format = 'macos' | 'crt';

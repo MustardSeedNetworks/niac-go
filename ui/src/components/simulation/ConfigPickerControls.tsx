@@ -1,5 +1,5 @@
+import { Tooltip } from '@mustardseednetworks/ui-shared/Tooltip';
 import type { ReactNode } from 'react';
-import { Tooltip } from '../../shared/Tooltip';
 
 /**
  * One half of the grid/list view-density toggle. Two of these live

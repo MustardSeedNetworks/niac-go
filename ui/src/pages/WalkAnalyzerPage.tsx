@@ -1,3 +1,9 @@
+import { Card, CardRow, CardValue } from '@mustardseednetworks/ui-shared/Card';
+import { CategoryChip } from '@mustardseednetworks/ui-shared/CategoryChip';
+import { DataTable, type DataTableColumn } from '@mustardseednetworks/ui-shared/DataTable';
+import { EmptyState } from '@mustardseednetworks/ui-shared/EmptyState';
+import { StatusPill } from '@mustardseednetworks/ui-shared/StatusPill';
+import { Tooltip } from '@mustardseednetworks/ui-shared/Tooltip';
 import { type ReactNode, useCallback, useEffect, useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import { analyzeWalk } from '../api/client';
@@ -5,12 +11,6 @@ import { fetchLibraryWalks, type LibraryFileEntry } from '../api/library-client'
 import type { WalkAnalyzeResponse } from '../api/types';
 import { TableSection } from '../components/TableSection';
 import { WalkProfileCreator } from '../components/walk/WalkProfileCreator';
-import { Card, CardRow, CardValue } from '../shared/Card';
-import { CategoryChip } from '../shared/CategoryChip';
-import { DataTable, type DataTableColumn } from '../shared/DataTable';
-import { EmptyState } from '../shared/EmptyState';
-import { StatusPill } from '../shared/StatusPill';
-import { Tooltip } from '../shared/Tooltip';
 import { ActionButton } from '../ui/ActionButton';
 import { useTableLabels } from '../ui/tableLabels';
 import { formatBitsPerSecond } from '../utils/format';

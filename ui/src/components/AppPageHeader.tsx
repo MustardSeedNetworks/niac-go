@@ -1,9 +1,12 @@
+import type {
+  BreadcrumbItem,
+  BreadcrumbLinkProps,
+} from '@mustardseednetworks/ui-shared/Breadcrumbs';
+import { PageHeader } from '@mustardseednetworks/ui-shared/PageHeader';
 import type { ReactNode, Ref } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useLocation } from 'react-router';
 import { usePages } from '../pageRegistry';
-import type { BreadcrumbItem, BreadcrumbLinkProps } from '../shared/Breadcrumbs';
-import { PageHeader } from '../shared/PageHeader';
 
 /**
  * Path prefixes that group routes without serving one themselves. `/library`

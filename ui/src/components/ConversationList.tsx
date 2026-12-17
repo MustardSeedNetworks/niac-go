@@ -1,10 +1,10 @@
+import { Card } from '@mustardseednetworks/ui-shared/Card';
+import { CategoryChip } from '@mustardseednetworks/ui-shared/CategoryChip';
+import { DataTable, type DataTableColumn } from '@mustardseednetworks/ui-shared/DataTable';
+import { EmptyState } from '@mustardseednetworks/ui-shared/EmptyState';
 import { memo, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { CapturePacket } from '../api/packet-types';
-import { Card } from '../shared/Card';
-import { CategoryChip } from '../shared/CategoryChip';
-import { DataTable, type DataTableColumn } from '../shared/DataTable';
-import { EmptyState } from '../shared/EmptyState';
 import { SmallText } from '../ui/Typography';
 import { useTableLabels } from '../ui/tableLabels';
 import {

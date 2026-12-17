@@ -1,8 +1,8 @@
+import { cx } from '@mustardseednetworks/ui-shared/cx';
+import { useVirtualWindow } from '@mustardseednetworks/ui-shared/useVirtualWindow';
 import { type CSSProperties, type RefObject, useEffect, useLayoutEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { CapturePacket } from '../../api/packet-types';
-import { cx } from '../../shared/cx';
-import { useVirtualWindow } from '../../shared/useVirtualWindow';
 import { endpoints } from '../../utils/dissection';
 import { packetFields } from '../../utils/filter/evaluator';
 import { formatPacketTime, type TimeDisplayMode } from '../../utils/time-display';

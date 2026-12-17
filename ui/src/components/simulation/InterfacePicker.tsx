@@ -1,9 +1,9 @@
+import { Tooltip } from '@mustardseednetworks/ui-shared/Tooltip';
 import { Network } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { AttachmentPolicy } from '../../api/fabric-types';
 import type { NetworkInterface } from '../../api/types';
 import { iconSizes } from '../../constants/sizes';
-import { Tooltip } from '../../shared/Tooltip';
 import { SmallText } from '../../ui/Typography';
 
 interface InterfacePickerProps {

@@ -1,7 +1,7 @@
+import { ButtonLink } from '@mustardseednetworks/ui-shared/Button';
+import { Card } from '@mustardseednetworks/ui-shared/Card';
+import { EmptyState } from '@mustardseednetworks/ui-shared/EmptyState';
 import { useTranslation } from 'react-i18next';
-import { ButtonLink } from '../../shared/Button';
-import { Card } from '../../shared/Card';
-import { EmptyState } from '../../shared/EmptyState';
 import { linkTo } from '../../ui/linkTo';
 
 export function DeviceConfigurationRequired() {

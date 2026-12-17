@@ -1,3 +1,4 @@
+import type { ActionErrorValue } from '@mustardseednetworks/ui-shared/ActionError';
 import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -15,7 +16,6 @@ import type { DeviceDetailResponse } from '../../api/types';
 import { useActionFailure } from '../../hooks/useActionFailure';
 import { useApiResource } from '../../hooks/useApiResource';
 import { AuthoredDeviceSchema } from '../../schemas/forms';
-import type { ActionErrorValue } from '../../shared/ActionError';
 import { parseAuthoredDevice, serializeAuthoredDevice } from '../../utils/authored-device-yaml';
 import type { StatusMessage } from './DeviceEditorHeader';
 import type { AuthoredDevice, AuthoredValue } from './generated/authored-device.generated';

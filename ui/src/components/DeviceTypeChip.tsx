@@ -1,7 +1,7 @@
 import { normalizeDeviceType } from '@mustardseednetworks/topology-map';
 import { deviceTypeIcons } from '@mustardseednetworks/topology-map/react';
+import { CategoryChip } from '@mustardseednetworks/ui-shared/CategoryChip';
 import { useDeviceTypeLabels } from '../hooks/useDeviceTypeLabels';
-import { CategoryChip } from '../shared/CategoryChip';
 
 /**
  * A device's type as a neutral chip with its glyph. The type is a category,

@@ -1,3 +1,6 @@
+import { Button } from '@mustardseednetworks/ui-shared/Button';
+import { FormField } from '@mustardseednetworks/ui-shared/FormField';
+import { Input } from '@mustardseednetworks/ui-shared/Input';
 import type { TFunction } from 'i18next';
 import { type FormEvent, type ReactElement, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -9,9 +12,6 @@ import {
   type SetupStatus,
 } from '../../api/auth';
 import { ApiError } from '../../api/errors';
-import { Button } from '../../shared/Button';
-import { FormField } from '../../shared/FormField';
-import { Input } from '../../shared/Input';
 import { TrustCertificate } from '../TrustCertificate';
 import { AuthCard, AuthError } from './AuthCard';
 import { HostCommand } from './HostCommand';

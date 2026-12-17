@@ -1,6 +1,6 @@
+import { Button } from '@mustardseednetworks/ui-shared/Button';
+import { FormField } from '@mustardseednetworks/ui-shared/FormField';
 import { useTranslation } from 'react-i18next';
-import { Button } from '../../shared/Button';
-import { FormField } from '../../shared/FormField';
 import { SmallText } from '../../ui/Typography';
 import type {
   AuthoredAttachment,
