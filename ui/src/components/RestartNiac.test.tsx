@@ -47,7 +47,7 @@ describe('RestartNiac', () => {
     await waitFor(() => expect(restartNiac).toHaveBeenCalledWith(password));
   });
 
-  it('keeps the dialog open with a wrong password inline and the field cleared', async () => {
+  it('keeps the dialog open with a wrong password on the field and the field cleared', async () => {
     const user = userEvent.setup();
     restartNiac.mockRejectedValue(
       new ApiError(
@@ -65,10 +65,11 @@ describe('RestartNiac', () => {
     await user.type(screen.getByTestId('step-up-password'), password);
     await user.click(screen.getByTestId('restart-niac-confirm'));
 
-    expect(await screen.findByTestId('restart-niac-error')).toHaveTextContent(
-      'That password is not correct.',
+    await waitFor(() => expect(screen.getByTestId('step-up-password')).toHaveValue(''));
+    expect(screen.getByTestId('step-up-password')).toHaveAccessibleDescription(
+      /That password is not correct\./,
     );
-    expect(screen.getByTestId('step-up-password')).toHaveValue('');
+    expect(screen.queryByTestId('restart-niac-error')).toBeNull();
   });
 
   it('offers no restart to anyone but an administrator', () => {

@@ -35,6 +35,19 @@ describe('toActionError', () => {
     });
   });
 
+  it('keeps the field a refusal names, so a step-up refusal lands on its input', () => {
+    const wrongPassword = JSON.stringify({
+      code: 'permission_denied',
+      message: 'That password is not correct.',
+      field: 'password',
+    });
+
+    expect(toActionError(parseApiError(wrongPassword, 403))).toMatchObject({
+      code: 'permission_denied',
+      field: 'password',
+    });
+  });
+
   it('keeps the daemon-specific code on the ApiError for callers that branch on it', () => {
     expect(parseApiError(apierr, 404).code).toBe('interface_not_found');
     expect(parseApiError(JSON.stringify({ code: 'precondition', message: 'x' }), 422).code).toBe(

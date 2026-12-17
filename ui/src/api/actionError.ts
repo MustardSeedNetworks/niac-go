@@ -59,6 +59,7 @@ function fromApiError(err: ApiError): ActionErrorWire {
     code: err.code,
     message: err.message,
     hint: err.hint,
+    field: err.field,
     requestId: err.requestId,
     details: err.details.map((detail) => ({
       field: detail.field,
