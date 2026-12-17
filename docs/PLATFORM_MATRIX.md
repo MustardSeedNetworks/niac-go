@@ -11,7 +11,8 @@ build. A cell with no recorded output is not a cell that passed; it says
 **Release under test:** each section names its own release. The macOS and
 Ubuntu cells were taken against `v0.95.53` (commit `45bd8e14`); the Fedora,
 Windows and Docker cells were taken later against the releases named in the
-summary table and in each transcript.
+summary table and in each transcript. The Windows 11 ARM64 cell was
+taken against `v0.152.0` (commit `d6ef151d`).
 
 ## Summary
 
@@ -21,6 +22,7 @@ summary table and in each transcript.
 | Ubuntu 24.04 (x86_64) | `linux-amd64.tar.gz`, `.deb` | yes | yes | yes | yes |
 | Fedora 44 (`v0.112.1`) | `x86_64.rpm` | yes | yes | yes | simulation on a dummy link |
 | Windows 11 (x86_64) | `windows-amd64.zip` | yes | yes | yes | not taken — no Npcap |
+| Windows 11 ARM64 (`v0.152.0`) | `windows-arm64.zip` | yes | yes | yes | not taken — Npcap not yet installed |
 | Docker (`v0.111.0`) | `deploy/docker` image | yes | yes | yes | simulation on a dummy link |
 
 "Embedded UI" is a non-empty `uiBuildHash` in `/__version`, which is what
@@ -202,6 +204,68 @@ one. Until that happens this cell covers install, start and serve only.
 
 `dev-win11` (10.44.30.70) did not answer SSH when this was taken.
 
+## Windows 11, ARM64 (`utm-win11`)
+
+Taken 2026-12-17 on a fresh Windows 11 Pro ARM64 VM (UTM on Apple Silicon,
+build 26300, nothing else installed) against `v0.152.0`. The checksum manifest
+was verified on the Mac and the archive hashed on the VM:
+
+```text
+$ cosign verify-blob --bundle checksums.txt.cosign.bundle \
+    --certificate-identity-regexp '^https://github.com/MustardSeedNetworks/niac-go/\.github/workflows/release\.yml@' \
+    --certificate-oidc-issuer https://token.actions.githubusercontent.com checksums.txt
+Verified OK
+$ grep windows-arm64.zip checksums.txt
+0d7d87c46832e2c2757013fc004646df7bb5bb24fc4c03e327dcfed8e2c61bfa  niac-0.152.0-windows-arm64.zip
+
+PS> (Get-FileHash niac-0.152.0-windows-arm64.zip -Algorithm SHA256).Hash
+0D7D87C46832E2C2757013FC004646DF7BB5BB24FC4C03E327DCFED8E2C61BFA
+PS> .\niac.exe version
+niac 0.152.0 (commit: d6ef151d20c16a51f290901a4fbd5b262e69d139, built: 2026-12-17T15:49:12Z)
+```
+
+Install, first-run setup from an elevated shell, sign-in, and a same-version
+reinstall over the configuration the first install left:
+
+```text
+PS> .\install.ps1            # exit 0
+Service installed successfully. It starts automatically on boot.
+  Listener is loopback only; no firewall rule needed.
+Service started.
+  Updates are off: NiAC makes no update request. ...
+Trusted C:\ProgramData\NiAC\certs\server.crt
+  SHA-256:     06:88:D0:25:AD:CB:92:2F:AF:66:8F:C1:D1:6C:37:ED:3F:A6:59:0A:64:A3:41:7A:D3:E5:FC:66:00:65:9D:07
+Installation complete!
+
+PS> Get-NetTCPConnection -LocalPort 8445 -State Listen
+127.0.0.1         8445
+PS> curl.exe -sk https://127.0.0.1:8445/__version
+{"buildTime":"2026-12-17T15:49:12Z","commit":"d6ef151","platform":"windows/arm64",
+ "tlsFingerprint":"06:88:D0:25:…:65:9D:07","uiBuildHash":"de4d7b098ca9061895fe3a01c841c46f","version":"0.152.0"}
+
+PS> niac service stop; niac setup --generate-password; niac service start
+Administrator account "admin" created in C:\ProgramData\NiAC.
+PS> icacls C:\ProgramData\NiAC\auth\credential.key
+NT AUTHORITY\SYSTEM:(F)
+BUILTIN\Administrators:(F)
+PS> curl.exe … -X POST /api/v1/auth/login        # HTTP 200
+PS> curl.exe … /api/v1/auth/scope                # {"scope":"admin","username":"admin"}
+PS> curl.exe -sk /api/v1/auth/scope (no cookie)  # HTTP 401
+service PID unchanged over 30 s, Running
+
+PS> .\install.ps1            # reinstall, exit 0
+  Stopping existing Windows service...
+Service started.
+version 0.152.0, platform windows/arm64, TLS fingerprint unchanged
+service PID unchanged over 30 s, Running; the admin sign-in still works
+```
+
+The service binding after `niac setup` is the retake of #3489, fixed by #3494.
+
+**Capture is not taken yet.** Without Npcap, interface listing fails on
+`couldn't load wpcap.dll` (#3565), and the free Npcap installer has no silent
+mode, so installing it is an operator click in the VM console.
+
 ## Docker
 
 Taken 2026-10-05 on `dev-srv-ubuntu` (Docker 29.1.3) against `v0.111.0`,
@@ -234,5 +298,6 @@ separately in the v1 plan and is an owner-run check, not an automated one.
 
 ## What closing this row still needs
 
-1. Npcap on a Windows host, then capture there.
+1. Npcap on a Windows host, then capture there (dev-win11 has Npcap; the
+   ARM64 VM above does not yet).
 2. The `.pkg` cell: install the signed, notarized package from a release and record it.
