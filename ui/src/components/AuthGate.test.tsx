@@ -11,14 +11,14 @@ const mocks = vi.hoisted(() => ({
   completeSetup: vi.fn(),
   login: vi.fn(),
   completeRecovery: vi.fn(),
-  daemonStartedAt: vi.fn(),
+  probeVersion: vi.fn<(signal: AbortSignal) => Promise<Response>>(),
 }));
 
 vi.mock('../api/restart', () => ({
   RESTART_PENDING_EVENT: 'niac:restart-pending',
   RESTART_ABANDONED_EVENT: 'niac:restart-abandoned',
   RESTARTING_EVENT: 'niac:restarting',
-  daemonStartedAt: mocks.daemonStartedAt,
+  probeVersion: mocks.probeVersion,
 }));
 
 vi.mock('../api/requestCore', () => ({
@@ -211,7 +211,9 @@ describe('AuthGate', () => {
   it('shows the restart screen, not "session expired", then sign-in once NIAC is back', async () => {
     mocks.fetchSession.mockResolvedValueOnce({ scope: 'admin' });
     mocks.getSetupStatus.mockResolvedValue({ needsSetup: false });
-    mocks.daemonStartedAt.mockResolvedValue('2026-12-09T12:00:09Z');
+    mocks.probeVersion.mockImplementation(() =>
+      Promise.resolve(Response.json({ startedAt: '2026-12-09T12:00:09Z' })),
+    );
     renderGate();
     await screen.findByText('protected content');
 
@@ -230,7 +232,9 @@ describe('AuthGate', () => {
   it('keeps the restart notice when a request from before the restart is refused late', async () => {
     mocks.fetchSession.mockResolvedValueOnce({ scope: 'admin' });
     mocks.getSetupStatus.mockResolvedValue({ needsSetup: false });
-    mocks.daemonStartedAt.mockResolvedValue('2026-12-09T12:00:09Z');
+    mocks.probeVersion.mockImplementation(() =>
+      Promise.resolve(Response.json({ startedAt: '2026-12-09T12:00:09Z' })),
+    );
     renderGate();
     await screen.findByText('protected content');
 

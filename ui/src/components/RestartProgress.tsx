@@ -1,6 +1,7 @@
+import { waitForRestart } from '@mustardseednetworks/auth-ui/restart';
 import { type ReactElement, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { daemonStartedAt } from '../api/restart';
+import { probeVersion } from '../api/restart';
 import { Button } from '../shared/Button';
 import { ActionFailure } from '../ui/ActionFailure';
 
@@ -8,6 +9,8 @@ import { ActionFailure } from '../ui/ActionFailure';
 const POLL_INTERVAL_MS = 1000;
 /** After this long without the restarted daemon, the operator is told what to check. */
 const GIVE_UP_AFTER_MS = 120_000;
+/** The abort reason the deadline gives the wait. */
+const GAVE_UP = Symbol('gave up');
 
 interface RestartProgressProps {
   /** The startedAt of the daemon that was asked to restart. */
@@ -28,25 +31,19 @@ export function RestartProgress({ since, onBack }: RestartProgressProps): ReactE
   useEffect(() => {
     if (gaveUp) return;
     const controller = new AbortController();
-    const deadline = Date.now() + GIVE_UP_AFTER_MS;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const poll = async () => {
-      const startedAt = await daemonStartedAt(controller.signal);
-      if (controller.signal.aborted) return;
-      if (startedAt !== null && startedAt !== since) {
-        onBack();
-        return;
-      }
-      if (Date.now() >= deadline) {
-        setGaveUp(true);
-        return;
-      }
-      timer = setTimeout(() => void poll(), POLL_INTERVAL_MS);
-    };
-    void poll();
+    const deadline = setTimeout(() => controller.abort(GAVE_UP), GIVE_UP_AFTER_MS);
+    waitForRestart({
+      since,
+      probe: probeVersion,
+      signal: controller.signal,
+      intervalMs: POLL_INTERVAL_MS,
+    }).then(onBack, (reason: unknown) => {
+      // Unmounting aborts too; only the deadline gives up.
+      if (reason === GAVE_UP) setGaveUp(true);
+    });
     return () => {
+      clearTimeout(deadline);
       controller.abort();
-      clearTimeout(timer);
     };
   }, [since, onBack, gaveUp]);
 

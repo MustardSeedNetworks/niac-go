@@ -1,9 +1,9 @@
 import { type ReactElement, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { toActionError } from '../api/actionError';
+import { type ActionErrorWire, toActionError } from '../api/actionError';
 import { restartNiac } from '../api/restart';
+import { stepUpRefusal } from '../api/stepUp';
 import { useScope } from '../contexts/ScopeContext';
-import type { ActionErrorValue } from '../shared/ActionError';
 import { Button } from '../shared/Button';
 import { Modal } from '../shared/Modal';
 import { ActionFailure } from '../ui/ActionFailure';
@@ -22,7 +22,7 @@ export function RestartNiac(): ReactElement {
   const [open, setOpen] = useState(false);
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<ActionErrorValue | null>(null);
+  const [error, setError] = useState<ActionErrorWire | null>(null);
 
   const close = () => {
     setPassword('');
@@ -89,12 +89,16 @@ export function RestartNiac(): ReactElement {
         <div className="stack">
           <p data-testid="restart-niac-warning">{t('restart.signsEveryoneOut')}</p>
           <StepUpPasswordField
+            error={stepUpRefusal(error)}
             value={password}
             onChange={setPassword}
             disabled={busy}
             onSubmit={() => void confirm()}
           />
-          <ActionFailure error={error} data-testid="restart-niac-error" />
+          <ActionFailure
+            error={stepUpRefusal(error) === undefined ? error : null}
+            data-testid="restart-niac-error"
+          />
         </div>
       </Modal>
     </div>

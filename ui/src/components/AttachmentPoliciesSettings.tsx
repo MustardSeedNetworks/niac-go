@@ -1,6 +1,6 @@
 import { type ReactElement, useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { toActionError } from '../api/actionError';
+import { type ActionErrorWire, toActionError } from '../api/actionError';
 import {
   approveAttachment,
   changeAttachment,
@@ -13,8 +13,8 @@ import type {
   AttachmentApprovalResponse,
   AttachmentPolicy,
 } from '../api/fabric-types';
+import { stepUpRefusal } from '../api/stepUp';
 import { useScope } from '../contexts/ScopeContext';
-import type { ActionErrorValue } from '../shared/ActionError';
 import { Button } from '../shared/Button';
 import { Modal } from '../shared/Modal';
 import { ActionFailure } from '../ui/ActionFailure';
@@ -45,11 +45,11 @@ export function AttachmentPoliciesSettings(): ReactElement {
   const { t } = useTranslation('settings');
   const { isAdmin } = useScope();
   const [policies, setPolicies] = useState<ApprovedAttachment[] | null>(null);
-  const [loadError, setLoadError] = useState<ActionErrorValue | null>(null);
+  const [loadError, setLoadError] = useState<ActionErrorWire | null>(null);
   const [editing, setEditing] = useState<Editing>(null);
   const [dialogKey, setDialogKey] = useState(0);
   const [busy, setBusy] = useState(false);
-  const [actionError, setActionError] = useState<ActionErrorValue | null>(null);
+  const [actionError, setActionError] = useState<ActionErrorWire | null>(null);
   const [password, setPassword] = useState('');
 
   const load = useCallback(() => {
@@ -251,7 +251,7 @@ interface RemoveApprovalDialogProps {
   password: string;
   onPasswordChange: (value: string) => void;
   busy: boolean;
-  error: ActionErrorValue | null;
+  error: ActionErrorWire | null;
   onConfirm: () => void;
   onCancel: () => void;
 }
@@ -297,12 +297,16 @@ function RemoveApprovalDialog({
       <div className="stack">
         <p>{t('interfaces.removeQuestion', { interface: policy.interface, policy: entry })}</p>
         <StepUpPasswordField
+          error={stepUpRefusal(error)}
           value={password}
           onChange={onPasswordChange}
           disabled={busy}
           onSubmit={onConfirm}
         />
-        <ActionFailure error={error} data-testid="remove-approval-error" />
+        <ActionFailure
+          error={stepUpRefusal(error) === undefined ? error : null}
+          data-testid="remove-approval-error"
+        />
       </div>
     </Modal>
   );

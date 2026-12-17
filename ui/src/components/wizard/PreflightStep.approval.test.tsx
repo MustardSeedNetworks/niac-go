@@ -77,13 +77,27 @@ describe('PreflightStep on an interface no policy approves', () => {
     );
   });
 
-  it.each([
-    [
-      'the daemon refusal',
+  it('keeps the dialog open with the daemon refusal inline', async () => {
+    const user = userEvent.setup();
+    approveAttachment.mockRejectedValue(
       new ApiError('This daemon cannot record the approval.', 403, 'permission_denied', []),
-    ],
-    [
-      'a wrong password',
+    );
+
+    render(<PreflightStep request={request} onStart={vi.fn()} />);
+    await user.click(await screen.findByTestId('wizard-preflight-start'));
+    await user.type(screen.getByTestId('step-up-password'), password);
+    await user.click(screen.getByTestId('approve-interface-confirm'));
+
+    expect(await screen.findByTestId('approve-interface-error')).toHaveTextContent(
+      'This daemon cannot record the approval.',
+    );
+    expect(screen.getByTestId('approve-interface-dialog')).toBeInTheDocument();
+    expect(preflightSimulation).not.toHaveBeenCalled();
+  });
+
+  it('keeps the dialog open with a wrong password on the field', async () => {
+    const user = userEvent.setup();
+    approveAttachment.mockRejectedValue(
       new ApiError(
         'That password is not correct.',
         403,
@@ -93,17 +107,19 @@ describe('PreflightStep on an interface no policy approves', () => {
         'Re-enter your NIAC password.',
         'password',
       ),
-    ],
-  ])('keeps the dialog open with %s inline', async (_, refusal) => {
-    const user = userEvent.setup();
-    approveAttachment.mockRejectedValue(refusal);
+    );
 
     render(<PreflightStep request={request} onStart={vi.fn()} />);
     await user.click(await screen.findByTestId('wizard-preflight-start'));
     await user.type(screen.getByTestId('step-up-password'), password);
     await user.click(screen.getByTestId('approve-interface-confirm'));
 
-    expect(await screen.findByTestId('approve-interface-error')).toHaveTextContent(refusal.message);
+    await waitFor(() =>
+      expect(screen.getByTestId('step-up-password')).toHaveAccessibleDescription(
+        /That password is not correct\./,
+      ),
+    );
+    expect(screen.queryByTestId('approve-interface-error')).toBeNull();
     expect(screen.getByTestId('approve-interface-dialog')).toBeInTheDocument();
     expect(preflightSimulation).not.toHaveBeenCalled();
   });

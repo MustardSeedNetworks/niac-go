@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import type { ActionErrorWire } from '../../api/actionError';
 import type { AttachmentMode, AttachmentPolicy } from '../../api/fabric-types';
-import type { ActionErrorValue } from '../../shared/ActionError';
+import { stepUpRefusal } from '../../api/stepUp';
 import { Button } from '../../shared/Button';
 import { Modal } from '../../shared/Modal';
 import { ActionFailure } from '../../ui/ActionFailure';
@@ -28,7 +29,7 @@ interface ApproveInterfaceDialogProps {
   currentApprovals: readonly string[];
   approving: boolean;
   /** Why the last approval was refused; shown inside the dialog. */
-  error: ActionErrorValue | null;
+  error: ActionErrorWire | null;
   /** The approval and the administrator's password that confirms it (ADR 0010). */
   onApprove: (policy: AttachmentPolicy, password: string) => void;
   onCancel: () => void;
@@ -208,12 +209,16 @@ export function ApproveInterfaceDialog({
           </label>
         )}
         <StepUpPasswordField
+          error={stepUpRefusal(error)}
           value={password}
           onChange={setPassword}
           disabled={approving}
           onSubmit={confirm}
         />
-        <ActionFailure error={error} data-testid="approve-interface-error" />
+        <ActionFailure
+          error={stepUpRefusal(error) === undefined ? error : null}
+          data-testid="approve-interface-error"
+        />
       </div>
     </Modal>
   );

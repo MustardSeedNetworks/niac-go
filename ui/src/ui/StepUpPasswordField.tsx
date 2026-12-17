@@ -6,6 +6,8 @@ interface StepUpPasswordFieldProps {
   value: string;
   onChange: (value: string) => void;
   disabled?: boolean;
+  /** The step-up refusal to show on the field (`stepUpRefusal`). */
+  error?: string;
   /** Enter in the field confirms, like the dialog's primary button. */
   onSubmit: () => void;
 }
@@ -19,11 +21,12 @@ export function StepUpPasswordField({
   value,
   onChange,
   disabled,
+  error,
   onSubmit,
 }: StepUpPasswordFieldProps) {
   const { t } = useTranslation('common');
   return (
-    <FormField label={t('auth.stepUp.label')} hint={t('auth.stepUp.hint')} required>
+    <FormField label={t('auth.stepUp.label')} hint={t('auth.stepUp.hint')} error={error} required>
       {(control) => (
         <Input
           {...control}

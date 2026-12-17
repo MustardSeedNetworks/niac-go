@@ -1,3 +1,4 @@
+import { startedAtFrom } from '@mustardseednetworks/auth-ui/restart';
 import { warnOnce } from '../utils/diagnostics';
 import { NetworkError, TimeoutError } from './errors';
 import { pageFetch } from './pageFetch';
@@ -37,7 +38,7 @@ export async function restartNiac(password: string): Promise<void> {
   try {
     // Read before asking: if NIAC goes away before its 202 reaches this
     // browser, the restart is recognised by a different startedAt.
-    const since = await daemonStartedAt(new AbortController().signal);
+    const since = await daemonStartedAt();
     if (since === null) throw new NetworkError();
     const headers = await stepUpHeaders(password);
     try {
@@ -60,7 +61,7 @@ export async function restartNiac(password: string): Promise<void> {
       // closed under it can be resent to the new process, which refuses the
       // ended session, and a reply cut off mid-body does not parse. Only the
       // daemon that was asked can refuse the restart, so ask which one is up.
-      if ((await daemonStartedAt(new AbortController().signal)) !== since) {
+      if ((await daemonStartedAt()) !== since) {
         restarting(since);
         return;
       }
@@ -72,26 +73,24 @@ export async function restartNiac(password: string): Promise<void> {
   }
 }
 
+/** One GET of the public /__version, for the restart wait and its reads. */
+export function probeVersion(signal: AbortSignal): Promise<Response> {
+  return pageFetch(buildUrl('/__version'), { cache: 'no-store', signal });
+}
+
 /**
  * The running daemon's startedAt from /__version, or null while nothing
  * answers: mid-restart a refused connection is the expected answer, not an
  * error to show. /__version is public, so this works with the session already
- * gone. An aborted wait also answers null; the caller checks its signal.
+ * gone.
  */
-export async function daemonStartedAt(signal: AbortSignal): Promise<string | null> {
-  let response: Response;
+async function daemonStartedAt(): Promise<string | null> {
   try {
-    // Each probe gives up on its own: a connection to the process that just
-    // went away must not hold the wait until the browser's own timeout.
-    response = await pageFetch(buildUrl('/__version'), {
-      cache: 'no-store',
-      signal: AbortSignal.any([signal, AbortSignal.timeout(PROBE_TIMEOUT_MS)]),
-    });
+    // A connection to the process that just went away must not hold the read
+    // until the browser's own timeout.
+    return await startedAtFrom(await probeVersion(AbortSignal.timeout(PROBE_TIMEOUT_MS)));
   } catch (err) {
     warnOnce('restart-poll', err);
     return null;
   }
-  if (!response.ok) return null;
-  const body = (await response.json()) as { startedAt?: string };
-  return body.startedAt ?? null;
 }

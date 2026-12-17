@@ -119,7 +119,7 @@ describe('AttachmentPoliciesSettings', () => {
     expect(await screen.findByTestId('attachment-policy-eth1=direct')).toBeVisible();
   });
 
-  it('keeps the dialog open with the refusal inline and the field cleared', async () => {
+  it('keeps the dialog open with a wrong password on the field and the field cleared', async () => {
     const user = userEvent.setup();
     api.removeAttachment.mockRejectedValue(
       new ApiError(
@@ -137,10 +137,11 @@ describe('AttachmentPoliciesSettings', () => {
     await user.type(screen.getByTestId('step-up-password'), password);
     await user.click(screen.getByTestId('remove-approval-confirm'));
 
-    expect(await screen.findByTestId('remove-approval-error')).toHaveTextContent(
-      'That password is not correct.',
+    await waitFor(() => expect(screen.getByTestId('step-up-password')).toHaveValue(''));
+    expect(screen.getByTestId('step-up-password')).toHaveAccessibleDescription(
+      /That password is not correct\./,
     );
-    expect(screen.getByTestId('step-up-password')).toHaveValue('');
+    expect(screen.queryByTestId('remove-approval-error')).toBeNull();
     expect(screen.getByTestId('attachment-policy-en10=access:200')).toBeVisible();
   });
 

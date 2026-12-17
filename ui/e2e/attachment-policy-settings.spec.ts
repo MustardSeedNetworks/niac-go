@@ -81,9 +81,11 @@ test('an administrator approves, changes and removes an interface in Settings', 
       await page.getByTestId('approve-interface-vlans').fill('300');
       await page.getByTestId('step-up-password').fill('not the password at all');
       await page.getByTestId('approve-interface-confirm').click();
-      await expect(page.getByTestId('approve-interface-error')).toContainText(
-        'That password is not correct.',
+      // The refusal is shown on the password field, not as a failed action.
+      await expect(page.getByTestId('step-up-password')).toHaveAccessibleDescription(
+        /That password is not correct\./,
       );
+      await expect(page.getByTestId('approve-interface-error')).toHaveCount(0);
       expect(await approved(request, baseURL)).toContain(`${loopback}=direct`);
 
       await confirmWithPassword(page, 'approve-interface-confirm');
