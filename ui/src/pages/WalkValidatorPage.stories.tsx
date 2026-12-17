@@ -93,9 +93,18 @@ export const Loaded: Story = {
     const canvas = within(canvasElement);
     await userEvent.click(await canvas.findByRole('button', { name: 'Validate' }));
     await expect(await canvas.findByText('malformed subnet mask')).toBeInTheDocument();
-    // The table's scroll frame becomes a focusable group once it has been measured,
-    // a frame after it renders; axe runs next and needs it there.
-    await canvas.findByRole('group', { name: 'Result' });
+    // The table's scroll frame becomes a focusable group a frame after it renders,
+    // once measured, and only if it overflows; axe runs next and needs the two to
+    // agree. Whether it overflows depends on the browser's font metrics, so the
+    // play asserts the pairing rather than assuming overflow.
+    const frame = (await canvas.findByRole('table')).parentElement;
+    await waitFor(() => {
+      expect(frame).toBeInstanceOf(HTMLElement);
+      const overflows =
+        frame !== null &&
+        (frame.scrollWidth > frame.clientWidth || frame.scrollHeight > frame.clientHeight);
+      expect(frame?.getAttribute('role') ?? null).toBe(overflows ? 'group' : null);
+    });
   },
 };
 

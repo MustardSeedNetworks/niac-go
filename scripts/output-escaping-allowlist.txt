@@ -1,0 +1,14 @@
+# Output-escaping allow-list for the shared repo check (MustardSeedNetworks/.github
+# scripts/repo-checks/check-output-escaping.py). Each line is `path | reason`
+# and excuses that file's value-interpolating fmt.Fprintf sites only; a raw
+# inner-HTML prop in the UI is never excusable. An entry that matches no site
+# fails the check, so remove it when the code goes.
+
+cmd/niac/neighbors.go | CLI: neighbor table to a tabwriter on stdout
+cmd/niac/scenario_packs.go | CLI: scenario pack list to an io.Writer (stdout)
+internal/api/handlers_metrics.go | Prometheus exposition, Content-Type text/plain, metric names are server constants (audited 2026-05-28, #742)
+internal/api/sse/serve.go | SSE frame interpolating the fixed SSEStream enum (packets/logs/stats), never user input (audited 2026-05-28, #742)
+internal/capture/interfaces.go | CLI: interface list to an io.Writer (stdout)
+internal/converter/converter.go | CLI: conversion summary to a bufio.Writer
+internal/library/network_checks.go | feeds file names and sizes into a hash for the library change stamp, not an HTTP response
+internal/protocols/snmp/synth/format.go | SNMP walk-file generation to an io.Writer, not an HTTP response

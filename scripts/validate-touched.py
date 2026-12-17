@@ -141,7 +141,6 @@ GATES = (
     Gate("scripts/check-json-casing.sh", ("internal/api/*",)),
     Gate("scripts/check-layering.py", ("internal/*.go",)),
     Gate("scripts/check-library-stdout.sh", ("internal/*.go",)),
-    Gate("scripts/check-output-escaping.sh", ("internal/api/*", "ui/src/*")),
     Gate("scripts/check-race-shards.sh", ("*.go", "go.mod", "scripts/race-shard.sh")),
     Gate(
         "scripts/check-page-stories.py",
@@ -159,6 +158,7 @@ GATES = (
 SHARED_GATES = (
     SharedGate("banned-vocabulary", ("*",)),
     SharedGate("component-variants", ("ui/src/*",)),
+    SharedGate("output-escaping", ("*.go", "ui/src/*")),
     SharedGate("package-reachability", ("*.go", "go.mod")),
     SharedGate("tsconfig-flags", ("ui/tsconfig*.json",)),
 )
