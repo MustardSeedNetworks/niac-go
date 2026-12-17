@@ -12,7 +12,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"path/filepath"
+	"path"
 	"slices"
 	"sort"
 	"strings"
@@ -210,11 +210,11 @@ func Exists(name string) bool {
 	})
 }
 
-// loadTemplate loads template content from embedded filesystem.
+// loadTemplate loads template content from embedded filesystem. An embed.FS
+// path is always slash-separated: filepath.Join made it builtin\name.yaml on
+// Windows, where every built-in then failed to open (#3567).
 func loadTemplate(name string) (string, error) {
-	path := filepath.Join("builtin", name+".yaml")
-
-	file, err := builtinFS.Open(path)
+	file, err := builtinFS.Open(path.Join("builtin", name+".yaml"))
 	if err != nil {
 		return "", fmt.Errorf("failed to load template %s: %w", name, err)
 	}

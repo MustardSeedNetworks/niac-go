@@ -136,6 +136,17 @@ function Assert-Installed {
     if (-not $answer.uiBuildHash) { throw "/__version reports an empty uiBuildHash" }
     Write-Host "ok: /__version answers $($answer.version) (uiBuildHash $($answer.uiBuildHash))"
 
+    # The built-in scenarios are embedded in the binary. On Windows they once
+    # failed to open (#3567), and `niac list scenarios` listed none.
+    $ErrorActionPreference = "Continue"
+    $scenarios = & $InstalledBinary list scenarios 2>&1 | Out-String
+    $code = $LASTEXITCODE
+    $ErrorActionPreference = "Stop"
+    if ($code -ne 0 -or $scenarios -notmatch '(?m)^\s+basic-network\s') {
+        throw "niac list scenarios does not list basic-network (exit $code):`n$scenarios"
+    }
+    Write-Host "ok: niac list scenarios lists basic-network"
+
     $operators = @($Sid.System, $Sid.Admins)
     Assert-Acl -Path $DataDir -ExpectedSids $operators -Protected $true -AllowedOwners @($Sid.Admins)
     Assert-Acl -Path (Join-Path $DataDir "attachment-policy.conf") `
