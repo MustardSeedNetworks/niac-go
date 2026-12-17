@@ -177,6 +177,7 @@ jobs:
           - 'internal/daemon/schema_migration*'
           - 'internal/attachpolicy/**'
           - 'internal/api/tokenstore/**'
+          - 'internal/templates/**'
           - 'go.mod'
           - 'go.sum'
           - '.github/workflows/ci.yml'
@@ -453,6 +454,7 @@ jobs:
           CGO_ENABLED: "0"
         run: |
           go test -count=1 -v ./internal/attachpolicy
+          go test -count=1 -v ./internal/templates
           go test -count=1 -v ./internal/api/tokenstore -run 'OnWindows$'
           go test -count=1 -v ./internal/daemon -run '^TestSavedScenarioRootsIncludeTheInlineConfigDir$'
           go test -count=1 -v ./cmd/niac -run '^(TestRequireWithin|TestPrepareServiceDirs.*|TestResolveServiceDirs.*|TestCertLocator|TestInstallCATrustsOnlyConstrainedCertificates|TestInstallCAAcceptsTheGeneratedCertificate|TestSetupTrust.*)$'
