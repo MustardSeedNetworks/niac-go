@@ -346,6 +346,26 @@ describe('AuthGate', () => {
     await waitFor(() => expect(screen.getByTestId('auth-unreachable')).toBeVisible());
   });
 
+  it("shows the daemon's own words when setup is unavailable", async () => {
+    mocks.fetchSession.mockResolvedValueOnce(null);
+    mocks.getSetupStatus.mockRejectedValueOnce(
+      new ApiError(
+        'Setup is unavailable: the service could not write the one-time setup code.',
+        503,
+        'unavailable',
+        [],
+        'REQ-503',
+        'Fix it and restart the service, or run `niac setup --generate-password`.',
+      ),
+    );
+    renderGate();
+
+    const shown = await screen.findByTestId('auth-unreachable-error');
+    expect(shown).toHaveTextContent('could not write the one-time setup code');
+    expect(shown).toHaveTextContent('niac setup --generate-password');
+    expect(shown).not.toHaveTextContent('auth.connectionFailed');
+  });
+
   it('says why the daemon could not be reached, and tries again on Retry', async () => {
     mocks.fetchSession.mockRejectedValueOnce(
       new ApiError('Bad gateway', 502, 'unreachable', [], 'REQ-GW'),

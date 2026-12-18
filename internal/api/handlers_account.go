@@ -206,6 +206,8 @@ func (s *Server) accountFailure(w http.ResponseWriter, r *http.Request, err erro
 	case errors.Is(err, credstore.ErrUsername):
 		writeAPIError(w, r, apierr.Wrap(err, apierr.InvalidInput, "That username is not valid.",
 			"Use 1 to 64 characters without spaces.").WithField("username"))
+	case errors.Is(err, account.ErrSetupCode):
+		writeAPIError(w, r, setupcode.Unavailable("niac", err))
 	case errors.Is(err, lockout.ErrBusy):
 		writeAPIError(w, r, apierr.Wrap(err, apierr.RateLimited, "Too many sign-in attempts at once.",
 			"Wait a moment, then try again.").WithRetryAfter(lockoutBusyRetry))

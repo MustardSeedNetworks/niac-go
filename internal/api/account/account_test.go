@@ -456,3 +456,33 @@ func TestOpenRefusesCorruptStore(t *testing.T) {
 		t.Fatal("Open accepted a corrupt store; it must refuse rather than offer setup")
 	}
 }
+
+// A pending daemon that cannot write its setup code says so, rather than
+// offering a step that names a file with no code in it.
+func TestSetupStatusCodeUnwritable(t *testing.T) {
+	t.Parallel()
+	a := open(t, dataDir(t))
+	a.BreakSetupCode(t)
+	if _, err := a.SetupStatus(); !errors.Is(err, account.ErrSetupCode) {
+		t.Fatalf("SetupStatus error = %v, want ErrSetupCode", err)
+	}
+}
+
+// A setup code directory that cannot be prepared does not stop the daemon:
+// the account opens, and setup status and setup itself report ErrSetupCode.
+func TestOpenWithUnusableSetupDir(t *testing.T) {
+	t.Parallel()
+	dir := dataDir(t)
+	// A file where the private directory belongs is refused by securedir.
+	if err := os.WriteFile(account.DirsUnder(dir).Setup, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	a := open(t, dir)
+	if _, err := a.SetupStatus(); !errors.Is(err, account.ErrSetupCode) {
+		t.Fatalf("SetupStatus error = %v, want ErrSetupCode", err)
+	}
+	if _, err := a.Setup(t.Context(), "192.0.2.1", "x", setupcode.DefaultUsername, goodPassword); !errors.Is(
+		err, account.ErrSetupCode) {
+		t.Fatalf("Setup error = %v, want ErrSetupCode", err)
+	}
+}
