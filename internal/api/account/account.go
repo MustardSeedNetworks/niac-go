@@ -93,8 +93,10 @@ type Config struct {
 
 // Account is the daemon's administrator and everything that admits it.
 type Account struct {
-	store    *credstore.Store
-	setup    *setupcode.Manager
+	store *credstore.Store
+	setup *setupcode.Manager
+	// setupErr is why setup is nil: its directory could not be prepared.
+	setupErr error
 	recovery *recovery.Manager
 	sessions *session.Manager
 	guard    *lockout.Guard
@@ -118,10 +120,13 @@ func Open(cfg Config) (*Account, error) {
 	if err != nil {
 		return nil, fmt.Errorf("open the credential store: %w", err)
 	}
-	setup, err := setupcode.New(dirs.Setup, setupcode.DefaultTTL, setupcode.Options{Trust: cfg.Trust, FileName: ""})
-	if err != nil {
-		return nil, fmt.Errorf("prepare the setup code directory: %w", err)
-	}
+	// A setup directory that cannot be prepared does not stop the daemon: setup
+	// answers ErrSetupCode, which the setup page explains.
+	setup, setupErr := setupcode.New(
+		dirs.Setup,
+		setupcode.DefaultTTL,
+		setupcode.Options{Trust: cfg.Trust, FileName: ""},
+	)
 	rec, err := recovery.New(dirs.Recovery, recovery.DefaultTTL, recovery.Options{Trust: cfg.Trust})
 	if err != nil {
 		return nil, fmt.Errorf("prepare the recovery directory: %w", err)
@@ -143,7 +148,7 @@ func Open(cfg Config) (*Account, error) {
 		return nil, fmt.Errorf("generate the session key: %w", err)
 	}
 	a := &Account{
-		store: store, setup: setup, recovery: rec, guard: guard, logger: cfg.Logger,
+		store: store, setup: setup, setupErr: setupErr, recovery: rec, guard: guard, logger: cfg.Logger,
 		now: time.Now,
 	}
 	a.stepUps = stepup.New(guard, func() time.Time { return a.now() })
@@ -159,7 +164,10 @@ func Open(cfg Config) (*Account, error) {
 	if err != nil {
 		return nil, fmt.Errorf("build the session manager: %w", err)
 	}
-	if _, err = a.SetupStatus(); err != nil {
+	if _, err = a.SetupStatus(); errors.Is(err, ErrSetupCode) {
+		a.logger.Error("Setup cannot complete: the setup code could not be written",
+			"event", "auth.setup.code_failed", "error", err)
+	} else if err != nil {
 		return nil, err
 	}
 	return a, nil
@@ -187,6 +195,9 @@ func (a *Account) SetupStatus() (setupcode.Status, error) {
 		return setupcode.Status{NeedsSetup: false, DefaultUsername: "", SetupCodeStep: nil, ExpiresAt: nil}, nil
 	} else if !errors.Is(err, credstore.ErrUnclaimed) {
 		return setupcode.Status{}, fmt.Errorf("read the administrator account: %w", err)
+	}
+	if a.setup == nil {
+		return setupcode.Status{}, fmt.Errorf("%w: %w", ErrSetupCode, a.setupErr)
 	}
 	a.issueMu.Lock()
 	defer a.issueMu.Unlock()
@@ -235,6 +246,12 @@ func (a *Account) IssueLocal() (session.Local, error) {
 // policy and the hash, and the hash runs under the login guard's concurrency
 // caps. A refused username or password leaves the code valid for another try.
 func (a *Account) Setup(ctx context.Context, client, code, username, plaintext string) (session.Tokens, error) {
+	if a.setup == nil {
+		if _, err := a.store.Account(); err == nil {
+			return session.Tokens{}, ErrClaimed
+		}
+		return session.Tokens{}, fmt.Errorf("%w: %w", ErrSetupCode, a.setupErr)
+	}
 	err := a.setup.Redeem(ctx, code, func(ctx context.Context) error {
 		if err := credstore.ValidateUsername(username); err != nil {
 			return err
