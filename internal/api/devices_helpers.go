@@ -12,7 +12,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
+	"github.com/MustardSeedNetworks/roots/pkg/apierr"
 
 	"gopkg.in/yaml.v3"
 

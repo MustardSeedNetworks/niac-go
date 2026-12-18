@@ -4,7 +4,7 @@ package account
 
 // Step-up: an administrator who is already signed in re-enters the password
 // before an action that changes the host (ADR 0010). The mechanism is
-// foundation's pkg/stepup; this binds it to the account's password and its
+// roots' pkg/stepup; this binds it to the account's password and its
 // login guard, so failures count toward the same lock as failed sign-ins.
 
 import (
@@ -12,8 +12,8 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/MustardSeedNetworks/foundation/pkg/session"
-	"github.com/MustardSeedNetworks/foundation/pkg/stepup"
+	"github.com/MustardSeedNetworks/roots/pkg/session"
+	"github.com/MustardSeedNetworks/roots/pkg/stepup"
 )
 
 // StepUpLifetime is how long a step-up token stays redeemable.

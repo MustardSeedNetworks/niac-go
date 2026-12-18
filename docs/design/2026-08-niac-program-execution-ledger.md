@@ -15,7 +15,7 @@ scope, attachment isolation, output encoding, and offline operation.
 | M0-3 | Review scenario and Link-Live comparator changes | 5-8 | M0-1 | Authored-truth fixtures pass |
 | M0-4 | Run local quality and full-build gates | 5-8 | M0-2, M0-3 | Recorded clean command output |
 
-Checkpoint: merge a stable foundation before licensing or API surgery. Do not
+Checkpoint: merge a stable roots before licensing or API surgery. Do not
 combine the current dirty work with the later milestones.
 
 ## Milestone 1 — session-scoped control plane

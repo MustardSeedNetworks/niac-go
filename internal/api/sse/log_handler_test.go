@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/MustardSeedNetworks/foundation/pkg/logsetup"
-	"github.com/MustardSeedNetworks/foundation/pkg/redact"
+	"github.com/MustardSeedNetworks/roots/pkg/logsetup"
+	"github.com/MustardSeedNetworks/roots/pkg/redact"
 )
 
 // TestSSELogHandlerTeesNonSSE verifies that a normal log line (not

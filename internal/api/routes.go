@@ -5,10 +5,10 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
+	"github.com/MustardSeedNetworks/roots/pkg/apierr"
 
-	"github.com/MustardSeedNetworks/foundation/pkg/httpserver/route"
-	"github.com/MustardSeedNetworks/foundation/pkg/supervise"
+	"github.com/MustardSeedNetworks/roots/pkg/httpserver/route"
+	"github.com/MustardSeedNetworks/roots/pkg/supervise"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/api/sse"
 )
@@ -18,7 +18,7 @@ import (
 // Every route — the SPA shell and the introspection endpoints included — is
 // installed through the capability registry, which composes its policy (rate
 // limiting, auth, method gate, CSRF, admin scope, body cap) in one canonical
-// order so a route cannot ship without it. foundation's check-route-policy.sh
+// order so a route cannot ship without it. roots' check-route-policy.sh
 // enforces this. /__version, /__capabilities and the /health probes are
 // deliberately unauthenticated deployment introspection, and
 // /api/v1/certificate serves the public certificate for the browser to trust. The SPA shell is also

@@ -1,7 +1,7 @@
 package support
 
 import (
-	"github.com/MustardSeedNetworks/foundation/pkg/redact"
+	"github.com/MustardSeedNetworks/roots/pkg/redact"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/config"
 )

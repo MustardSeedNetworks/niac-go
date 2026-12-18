@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/MustardSeedNetworks/foundation/pkg/ifpolicy"
+	"github.com/MustardSeedNetworks/roots/pkg/ifpolicy"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/attachpolicy"
 	"github.com/MustardSeedNetworks/niac-go/internal/fabric"

@@ -22,7 +22,7 @@ Actions that change the host, rather than NIAC's own configuration, need a
 
 1. The browser sends the administrator's password to
    `POST /api/v1/auth/step-up` (session, CSRF, auth rate limiter, admin
-   scope). The check is foundation's lockout guard, the same one sign-in uses,
+   scope). The check is roots' lockout guard, the same one sign-in uses,
    so wrong passwords count toward the same five-failure, fifteen-minute lock.
 2. A correct password returns a random 256-bit token, held by the daemon only
    as its SHA-256, **bound to the calling session**, valid for **five
@@ -54,7 +54,7 @@ public certificate that the browser's own computer installs.
 Ordinary configuration (devices, scenarios, simulation start and stop) is not
 guarded: it changes NIAC, not the host.
 
-The mechanism is foundation's `pkg/stepup` (F-24, foundation v0.44.0), which
+The mechanism is roots' `pkg/stepup` (F-24, roots v0.44.0), which
 seed, stem and trellis adopt too; `internal/api/account` binds it to the
 account's password and login guard, and the list of guarded routes, the
 `X-Niac-Step-Up` header and the copy stay in NIAC. A correct step-up password

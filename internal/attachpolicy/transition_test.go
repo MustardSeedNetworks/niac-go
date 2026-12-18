@@ -11,7 +11,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/MustardSeedNetworks/foundation/pkg/ifpolicy"
+	"github.com/MustardSeedNetworks/roots/pkg/ifpolicy"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/attachpolicy"
 )

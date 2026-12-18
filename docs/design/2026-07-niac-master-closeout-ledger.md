@@ -44,7 +44,7 @@ Update it when work merges or a disposition changes.
 | #1042 off-link notifications | High | Delivered in #1101 | Stage 3 evidence retained |
 | #1051 first-class browsers | High | CI contract delivered in #1109; installed-browser evidence pending | Stage 5 acceptance |
 | #1075 transactional simulation replacement | High | Delivered in #1100 | Stage 3 evidence retained |
-| [foundation#2](https://github.com/MustardSeedNetworks/foundation/issues/2) fingerprint stability | High | Delivered in foundation#3 and NIAC #1086 | Foundation v0.2.1 |
+| [roots#2](https://github.com/MustardSeedNetworks/roots/issues/2) fingerprint stability | High | Delivered in roots#3 and NIAC #1086 | Roots v0.2.1 |
 | #1038 duplicate segment tags | Medium | Delivered in #1093 | Stage 3 evidence retained |
 | #1039 stale API topology | Medium | Delivered in #1102 | Stage 3 evidence retained |
 | #1040 missing stats publisher | Medium | Delivered in #1111 | Stage 4 evidence retained |
@@ -89,7 +89,7 @@ one root cause and acceptance contract are absorbed into the linked issue.
 | NIAC-DEF-035 | Root cause fixed | Absorbed into Stage 5 route-MIB live acceptance |
 | NIAC-DEF-036 | Catalog rebuilt | Absorbed into Stage 5 routed live acceptance |
 | NIAC-DEF-037 | Deprecated extractor replaced | Delivered in #1089 |
-| NIAC-DEF-038 | Foundation fingerprint race fixed | Delivered in foundation#3, v0.2.1, and NIAC #1086 |
+| NIAC-DEF-038 | Roots fingerprint race fixed | Delivered in roots#3, v0.2.1, and NIAC #1086 |
 | NIAC-DEF-046 | MIB-II work landed | Absorbed into Stage 5/6 CyberScope acceptance |
 | NIAC-DEF-050 | Markdown backlog reproduced | Retain as low maintenance debt |
 
@@ -103,7 +103,7 @@ one root cause and acceptance contract are absorbed into the linked issue.
 | Defect-hunting plan/register | Archived; high/medium findings reconciled into this ledger and #1053 |
 | [Local-plan intake](2026-07-local-plan-intake.md) | Maintenance and positioning reconciled; nearest-switch live acceptance remains |
 | Multi-VLAN acceptance #882 | Implementation delivered; tagged live evidence remains |
-| Fleet-drift epic #1004 | Closed; shared Renovate, foundation, and security gates delivered; product release pipelines remain intentionally local |
+| Fleet-drift epic #1004 | Closed; shared Renovate, roots, and security gates delivered; product release pipelines remain intentionally local |
 
 ## Stage 0 exit checklist
 

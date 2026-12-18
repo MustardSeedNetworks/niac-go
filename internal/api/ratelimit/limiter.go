@@ -1,5 +1,5 @@
 // Package ratelimit is niac's rate-limit policy: the per-endpoint middleware
-// wrappers, their error codes and logs, over the shared limiter in foundation
+// wrappers, their error codes and logs, over the shared limiter in roots
 // pkg/ratelimit. It is a leaf of internal/api (see ADR-0006): it never
 // imports the api package, so the boundary is enforced by depguard.
 package ratelimit
@@ -10,7 +10,7 @@ import (
 	"strconv"
 	"time"
 
-	frl "github.com/MustardSeedNetworks/foundation/pkg/ratelimit"
+	frl "github.com/MustardSeedNetworks/roots/pkg/ratelimit"
 )
 
 // Limiter is the shared per-key token bucket.

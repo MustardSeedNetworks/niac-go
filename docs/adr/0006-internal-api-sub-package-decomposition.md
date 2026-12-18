@@ -28,7 +28,7 @@ Extract the cohesive concerns into sibling leaf packages under
   `internal/api` transport layer;
 - is composed inward by the `Server` (and, where relevant, `internal/daemon`),
   which holds the concrete manager and wires it into the declarative route
-  registry (foundation's `route.Registrar`, configured in `route.go`, tables
+  registry (roots' `route.Registrar`, configured in `route.go`, tables
   in `routes.go`). The
   registry, `/__capabilities`, and the middleware composition order are
   unchanged — only _where the building blocks live_ changes.
@@ -63,7 +63,7 @@ the package directly.
 
 Seven leaves exist under `internal/api/`: `tokenstore`, `ratelimit`, `sse`,
 `capture`, `templates`, `auth` and — until the 2026-07-10 move to
-`foundation/pkg/csrf` — `csrf`. `capture` and `templates` were extracted after
+`roots/pkg/csrf` — `csrf`. `capture` and `templates` were extracted after
 this ADR and are isolated by depguard like the others; `auth` deliberately has
 no isolation rule (see the `.golangci.yml` comment). The `api-csrf-isolated`
 rule still targets `internal/api/csrf/**`, a directory that no longer exists,

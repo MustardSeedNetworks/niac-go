@@ -50,7 +50,7 @@ behaviors required by test, demonstration, reproduction, and training workflows.
 
 ## Feature and market gates
 
-### Feature verdict: build a smaller foundation
+### Feature verdict: build a smaller roots
 
 - **User and pain:** network-tool developers, QA teams, field engineers, and
   trainers need one appliance to look like a routed enterprise network. The
@@ -274,7 +274,7 @@ change made through one interface is reflected through the others. MIMIC does
 this with protocol and command simulation rather than vendor images. That model
 fits NIAC better than introducing GNS3-style appliances.
 
-NIAC should add the following after the forwarding foundation:
+NIAC should add the following after the forwarding roots:
 
 1. **One authoritative device state**
    - Interfaces, addresses, routes, VLAN membership, hostname, administrative
@@ -328,7 +328,7 @@ workflow before implementation.
 | --- | --- | --- |
 | SSH and first IOS-like CLI profile | Built | High-value device interaction without images |
 | Additional NX-OS-like and JUNOS-like profiles | Evaluate after operator acceptance | Expand only when a named workflow needs vendor-specific commands |
-| Cross-protocol shared state | Build as foundation | Prevents contradictory CLI, SNMP, and forwarding views |
+| Cross-protocol shared state | Build as roots | Prevents contradictory CLI, SNMP, and forwarding views |
 | Running/startup config and reset | Build | Required for reproducible labs and training |
 | SYSLOG and SNMP notifications | Build | Supports monitoring and failure demonstrations |
 | Guided exercises | Build after stateful CLI | Reuses scenarios without changing the packet core |

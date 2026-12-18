@@ -3,7 +3,7 @@ package api
 import (
 	"net/http"
 
-	frl "github.com/MustardSeedNetworks/foundation/pkg/ratelimit"
+	frl "github.com/MustardSeedNetworks/roots/pkg/ratelimit"
 )
 
 // TrustedProxiesEnv names the environment variable carrying the trusted-proxy
@@ -13,7 +13,7 @@ import (
 const TrustedProxiesEnv = "NIAC_TRUSTED_PROXIES"
 
 // loopbackProxies is niac's standing trust: the single-host reverse-proxy
-// deployment. foundation trusts nothing implicitly, so the policy lives here.
+// deployment. roots trusts nothing implicitly, so the policy lives here.
 const loopbackProxies = "127.0.0.0/8,::1"
 
 // ParseTrustedProxies parses the operator's list on top of loopback.

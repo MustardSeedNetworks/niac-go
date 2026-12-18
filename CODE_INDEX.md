@@ -6,9 +6,9 @@ parallel implementation. It is intentionally organized by purpose.
 ## Authentication
 
 Credential storage, setup codes, recovery, login lockout, password policy,
-sessions and TOTP come from foundation (`pkg/credstore`, `pkg/setupcode`,
+sessions and TOTP come from roots (`pkg/credstore`, `pkg/setupcode`,
 `pkg/recovery`, `pkg/lockout`, `pkg/passwordpolicy`, `pkg/session`,
-`pkg/totp`, `pkg/authlog`; foundation ADR 0005). Do not add a NIAC copy.
+`pkg/totp`, `pkg/authlog`; roots ADR 0005). Do not add a NIAC copy.
 
 ## Configuration loading and validation
 
@@ -20,7 +20,7 @@ sessions and TOTP come from foundation (`pkg/credstore`, `pkg/setupcode`,
 | Runtime config loading | `internal/config/yaml_load.go` | One file/bytes conversion pipeline |
 | Daemon runtime recovery | `internal/daemon/runtime_generation.go` + `runtime_state.go` | Generation-qualified snapshots are staged before the launch manifest commit; replacement cannot recover a previous run's faults |
 | Daemon state-file containment | `internal/daemon/state_file.go` + `inline_config.go` | Atomic state writes and staged rollback use directory capabilities; request paths never select cleanup roots |
-| Certificate location and install-ca trust | `internal/api/tls_fingerprint.go` `CertLocator` + `cmd/niac/cli_client.go` `daemonCertSearch` + `cmd/niac/cert_trust_*.go` | One foundation `httpserver.Locator` for daemon and CLI; NIAC's owner walk, service-account rule and fd read on top; trust-store writes are foundation `pkg/truststore` |
+| Certificate location and install-ca trust | `internal/api/tls_fingerprint.go` `CertLocator` + `cmd/niac/cli_client.go` `daemonCertSearch` + `cmd/niac/cert_trust_*.go` | One roots `httpserver.Locator` for daemon and CLI; NIAC's owner walk, service-account rule and fd read on top; trust-store writes are roots `pkg/truststore` |
 | Vendor-authored MAC identity | `internal/converter/types.go` + `internal/config/yaml_device.go` | `vendor` plus optional `mac_suffix` is resolved through the embedded IEEE registry while preserving the authored form on export |
 | Routed YAML adapters | `internal/config/yaml_fabric.go` | Converts authoring DTOs into runtime config |
 | Complete-config validation | `internal/config/validator.go` | Existing device validation; not routed semantics |

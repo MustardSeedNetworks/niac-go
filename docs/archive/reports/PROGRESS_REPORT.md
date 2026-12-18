@@ -270,7 +270,7 @@ NIAC-Go has reached significant maturity with:
 - Superior performance
 - Clean architecture
 
-The foundation is solid. Remaining work focuses on device-specific behavior and traffic generation to achieve full feature parity with the Java version.
+The roots is solid. Remaining work focuses on device-specific behavior and traffic generation to achieve full feature parity with the Java version.
 
 **Time invested**: ~6-8 hours of focused development
 **Lines of code**: ~6,000 (vs ~23,000 in Java)

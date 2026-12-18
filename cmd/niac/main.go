@@ -5,8 +5,8 @@ import (
 	"log/slog"
 	"os"
 
-	"github.com/MustardSeedNetworks/foundation/pkg/logsetup"
-	"github.com/MustardSeedNetworks/foundation/pkg/redact"
+	"github.com/MustardSeedNetworks/roots/pkg/logsetup"
+	"github.com/MustardSeedNetworks/roots/pkg/redact"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/api/sse"
 )

@@ -24,7 +24,7 @@ stable machine contracts, reset, seeded time, and assertions.
 
 ## Current implementation
 
-The current branch already adds the correct data-plane foundation:
+The current branch already adds the correct data-plane roots:
 
 - `internal/daemon/session_registry.go` owns multiple simulation runtimes.
 - `internal/daemon/trunk_capture.go` owns shared tagged ingress and enforced
@@ -137,7 +137,7 @@ an installed air-gapped runtime stop working.
 Remove `internal/license`, `niac license`, license API/UI surfaces, `TierGate`,
 trial state, feature middleware, and `SimulationEntitlements`. Replace
 `FreeTierDeviceCount` with aggregate resource validation plus the existing
-absolute safety ceiling. Keep the shared foundation dependency where used for
+absolute safety ceiling. Keep the shared roots dependency where used for
 CSRF. First move `ResolveConfigHome`, which SSH host-key storage also uses, to a
 neutral operator-config package so license deletion cannot break key persistence.
 
@@ -152,7 +152,7 @@ license placement sections in the July routed-lab and authoring plans.
 
 | Milestone | Outcome | Hours | Cumulative |
 | --- | --- | ---: | ---: |
-| 0. Stabilize current branch | Reviewable concurrent runtime foundation | 20-32 | 20-32 |
+| 0. Stabilize current branch | Reviewable concurrent runtime roots | 20-32 | 20-32 |
 | 1. Session control plane | Explicit routes, events, health, aggregate limits | 32-50 | 52-82 |
 | 2. Licensing simplification | One complete binary, legal terms retained | 30-50 | 82-132 |
 | 3. Behavior/state extension | Deterministic transitions, reset, faults | 27-44 | 109-176 |

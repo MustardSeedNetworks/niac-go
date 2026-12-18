@@ -9,14 +9,14 @@ import (
 	"strings"
 	"syscall"
 
-	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
-	"github.com/MustardSeedNetworks/foundation/pkg/apierr/classify"
-	"github.com/MustardSeedNetworks/foundation/pkg/redact"
+	"github.com/MustardSeedNetworks/roots/pkg/apierr"
+	"github.com/MustardSeedNetworks/roots/pkg/apierr/classify"
+	"github.com/MustardSeedNetworks/roots/pkg/redact"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/api/auth"
 )
 
-// Every failed request is answered through foundation apierr (ADR 0006): a
+// Every failed request is answered through roots apierr (ADR 0006): a
 // code from the fleet's closed set, what happened, the next step, and the
 // request ID of the log line that holds the cause. writeAPIError is the only
 // way a handler answers a failure; errorFunc is the same for the registrar,

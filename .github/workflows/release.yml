@@ -386,7 +386,7 @@ jobs:
         run: dpkg --add-architecture arm64
 
       - name: Install libpcap headers for amd64 + arm64
-        uses: MustardSeedNetworks/.github/.github/actions/apt-install@5ddf2cae78f9c3a5a1434fe3f5ae5321de1ac400 # v1.19.4
+        uses: MustardSeedNetworks/.github/.github/actions/apt-install@4c1fa78cdf9e3003d5fef9a85e60f20e73b0e06c # v1.19.5
         timeout-minutes: 10
         # goreleaser-cross ships compilers but not libpcap headers. gopacket/pcap
         # needs pcap.h + libpcap.so (and its transitive link deps: libdbus-1-3,
@@ -960,7 +960,7 @@ jobs:
 
       - name: Install corpus-checkout + bundle prerequisites
         if: env.HAS_CONTENT_KEY == 'true'
-        uses: MustardSeedNetworks/.github/.github/actions/apt-install@5ddf2cae78f9c3a5a1434fe3f5ae5321de1ac400 # v1.19.4
+        uses: MustardSeedNetworks/.github/.github/actions/apt-install@4c1fa78cdf9e3003d5fef9a85e60f20e73b0e06c # v1.19.5
         timeout-minutes: 10
         # goreleaser-cross is Go-focused; make sure ssh (deploy-key checkout),
         # python3 and make (bundle generation) are present.

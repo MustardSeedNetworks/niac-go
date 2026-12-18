@@ -13,11 +13,11 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
-	"github.com/MustardSeedNetworks/foundation/pkg/authlog"
-	"github.com/MustardSeedNetworks/foundation/pkg/lockout"
-	"github.com/MustardSeedNetworks/foundation/pkg/session"
-	"github.com/MustardSeedNetworks/foundation/pkg/stepup"
+	"github.com/MustardSeedNetworks/roots/pkg/apierr"
+	"github.com/MustardSeedNetworks/roots/pkg/authlog"
+	"github.com/MustardSeedNetworks/roots/pkg/lockout"
+	"github.com/MustardSeedNetworks/roots/pkg/session"
+	"github.com/MustardSeedNetworks/roots/pkg/stepup"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/api/account"
 )
@@ -90,7 +90,7 @@ func (s *Server) handleStepUp(w http.ResponseWriter, r *http.Request) {
 }
 
 // requireStepUp guards a handler whose mutating methods change the host
-// (foundation stepup.Store.Require). Safe methods pass. A browser session must
+// (roots stepup.Store.Require). Safe methods pass. A browser session must
 // present a step-up token minted for it; the token is spent whether or not the
 // action then succeeds. The local CLI credential passes without one: reading
 // it needs the daemon's account or root on the host, the same proof

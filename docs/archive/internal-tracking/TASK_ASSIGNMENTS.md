@@ -499,7 +499,7 @@ Week 25-34: ALL [Advanced features (remote, plugins), final QA]
 
 ## 🎯 WEEKLY MILESTONES
 
-### Week 1-2: Foundation
+### Week 1-2: Roots
 - ✅ IPC server/client complete
 - ✅ `niac status` working
 - ✅ `niac inject` working
@@ -520,7 +520,7 @@ Week 25-34: ALL [Advanced features (remote, plugins), final QA]
 - ✅ Topology view
 - ✅ Run history
 
-### Week 10-12: WebUI Foundation
+### Week 10-12: WebUI Roots
 - ✅ SSE infrastructure
 - ✅ Packet Inspector page
 

@@ -57,9 +57,9 @@ The chain today is `recover → auth → rateLimit → csrf → admin → method
 bodyLimit → handler` and `apiRoute` is `{path, handler, methods, maxBodyBytes,
 rl, csrf, admin}` (`internal/api/route.go`). Everything else stands.
 
-## Amendment 2026-09-24 — the registry is foundation's
+## Amendment 2026-09-24 — the registry is roots'
 
-The registrar now lives once for the fleet in foundation
+The registrar now lives once for the fleet in roots
 `pkg/httpserver/route` (#2257). NIAC declares `route.Route{Path, Handler,
 Methods, MaxBodyBytes, Auth, CSRF, Scope, Limiter, Hidden}` values in
 `internal/api/routes.go`; `internal/api/route.go` supplies only NIAC's error
@@ -73,14 +73,14 @@ demanded, and every request gets one INFO access log line.
 
 Every route goes through the registrar, including `/__version`,
 `/__capabilities` (`Auth: false`) and the SPA shell (`Auth: false`,
-`Hidden: true`). `/__capabilities` serves foundation's `route.Policy`, so an
+`Hidden: true`). `/__capabilities` serves roots' `route.Policy`, so an
 admin route reports `"scope": "admin"` rather than `"admin": true`, and `auth`
-and `hidden` are new keys. `cmd/niac-openapi` renders through foundation's
+and `hidden` are new keys. `cmd/niac-openapi` renders through roots'
 emitter, and `docs/openapi.yaml` is byte-identical to before.
 `scripts/check-route-policy.sh` now fails on any ServeMux or literal-pattern
 registration under `internal/api`, not only `/api/` ones.
 
 **Amended 2026-09-25 (#2257):** NIAC's copy of the gate is deleted. CI
-runs foundation's `pkg/httpserver/route/check-route-policy.sh` from the pinned
-module copy (foundation v0.6.1, which anchors the registration pattern to a
-string literal so `slog.Handler.Handle` no longer matches, foundation#70).
+runs roots' `pkg/httpserver/route/check-route-policy.sh` from the pinned
+module copy (roots v0.6.1, which anchors the registration pattern to a
+string literal so `slog.Handler.Handle` no longer matches, roots#70).

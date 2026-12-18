@@ -28,7 +28,7 @@ This document provides **complete, actionable implementation specifications** fo
 
 ## 📋 IMPLEMENTATION ROADMAP
 
-### Phase 1: Foundation (Weeks 1-4) - **CRITICAL PATH**
+### Phase 1: Roots (Weeks 1-4) - **CRITICAL PATH**
 
 #### Feature 1.1: IPC Socket Infrastructure ⚡ IN PROGRESS
 **Files:** `pkg/ipc/socket.go`, `pkg/ipc/client.go`  
@@ -888,7 +888,7 @@ Brief description of changes
 
 ## ⏱️ TIME ESTIMATES SUMMARY
 
-### Phase 1: Foundation (Weeks 1-4)
+### Phase 1: Roots (Weeks 1-4)
 - IPC Socket Infrastructure: 5 days ⚡ IN PROGRESS
 - `niac status` Command: 2 days
 - `niac inject` Command: 3 days

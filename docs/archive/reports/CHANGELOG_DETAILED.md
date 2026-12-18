@@ -1414,7 +1414,7 @@ Minor enhancements and improvements to existing functionality.
 
 ## [1.15.0] - 2025-01-07
 
-### 🎯 MILESTONE: Testing Foundation!
+### 🎯 MILESTONE: Testing Roots!
 
 First step toward comprehensive test coverage. Establishes testing patterns and increases coverage for critical packages.
 
@@ -1444,7 +1444,7 @@ First step toward comprehensive test coverage. Establishes testing patterns and 
 ### Impact
 - pkg/logging: 0% → 61.4% coverage ✅
 - Integration test framework established
-- Foundation for v1.16.0 test expansion
+- Roots for v1.16.0 test expansion
 
 ### Notes
 - This is a focused release establishing testing patterns
@@ -1494,7 +1494,7 @@ Automated testing, comprehensive documentation, and contributor-ready infrastruc
 - Coverage tracking enabled
 
 ### Infrastructure
-This release establishes the foundation for community contributions and ensures code quality through automation.
+This release establishes the roots for community contributions and ensures code quality through automation.
 
 ## [1.13.1] - 2025-01-07
 

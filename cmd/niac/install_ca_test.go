@@ -21,8 +21,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/MustardSeedNetworks/foundation/pkg/httpserver"
-	"github.com/MustardSeedNetworks/foundation/pkg/truststore"
+	"github.com/MustardSeedNetworks/roots/pkg/httpserver"
+	"github.com/MustardSeedNetworks/roots/pkg/truststore"
 	"github.com/spf13/cobra"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/api"
@@ -77,7 +77,7 @@ func writeFixtureCertWith(t *testing.T, shape func(*x509.Certificate)) (string, 
 }
 
 // writeGeneratedCert writes a certificate the way the daemon generates it
-// (api.ServerCertOptions through foundation), the only kind install-ca
+// (api.ServerCertOptions through roots), the only kind install-ca
 // trusts, and returns its path and fingerprint. Each call is a new pair.
 func writeGeneratedCert(t *testing.T) (string, string) {
 	t.Helper()
@@ -476,7 +476,7 @@ func TestInstallCANotFoundSaysWhatToDo(t *testing.T) {
 }
 
 // The certificate the daemon generates (server.go's options) is one install-ca
-// accepts: foundation constrains it to its own names.
+// accepts: roots constrains it to its own names.
 func TestInstallCAAcceptsTheGeneratedCertificate(t *testing.T) {
 	pair, err := httpserver.SelfSignedCertificate(api.ServerCertOptions())
 	if err != nil {
@@ -634,7 +634,7 @@ func TestInstallCAIgnoresARecordThatIsNotNiacs(t *testing.T) {
 	}
 }
 
-// realTempDir is a temp directory with its links resolved: foundation's
+// realTempDir is a temp directory with its links resolved: roots'
 // securedir refuses a link anywhere on a path, and macOS temp is under /var.
 func realTempDir(t *testing.T) string {
 	t.Helper()
