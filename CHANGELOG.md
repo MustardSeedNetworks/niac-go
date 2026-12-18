@@ -5,6 +5,45 @@ All notable changes to NIAC will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.153.0](https://github.com/MustardSeedNetworks/niac-go/compare/v0.152.1...v0.153.0) (2026-12-18)
+
+
+### Features
+
+* **setup:** serve the shared first-run and recovery contract ([#3575](https://github.com/MustardSeedNetworks/niac-go/issues/3575)) ([5049cbf](https://github.com/MustardSeedNetworks/niac-go/commit/5049cbf7653b78908d190f198aa9b7b83e962c61))
+
+
+### Bug Fixes
+
+* **setup:** shared 503 when the setup code cannot be written ([#3582](https://github.com/MustardSeedNetworks/niac-go/issues/3582)) ([6a863d4](https://github.com/MustardSeedNetworks/niac-go/commit/6a863d4098ec7842d1c29c6d0d279df47c454dc8))
+* **windows:** name Npcap when the capture library is missing ([#3572](https://github.com/MustardSeedNetworks/niac-go/issues/3572)) ([e8aa6db](https://github.com/MustardSeedNetworks/niac-go/commit/e8aa6dbebce669f4030481f385f8223bcab18904))
+* **windows:** open the embedded built-in scenarios with slash paths ([#3571](https://github.com/MustardSeedNetworks/niac-go/issues/3571)) ([3ba87a5](https://github.com/MustardSeedNetworks/niac-go/commit/3ba87a53ebd4c2d9cc269f3d384b62ac16d62abe)), closes [#3567](https://github.com/MustardSeedNetworks/niac-go/issues/3567)
+
+
+### Code Refactoring
+
+* **api:** request-ID header, SSE log tee and client IP from foundation ([#3562](https://github.com/MustardSeedNetworks/niac-go/issues/3562)) ([320ba36](https://github.com/MustardSeedNetworks/niac-go/commit/320ba36fbd1c0e36c532beca5330f73f6ae0ea2c))
+* **ui:** import shared components from the foundation package ([#3580](https://github.com/MustardSeedNetworks/niac-go/issues/3580)) ([7642ad1](https://github.com/MustardSeedNetworks/niac-go/commit/7642ad1c840363fd0996f1c371fb2d5cdcfa1b41)), closes [#3579](https://github.com/MustardSeedNetworks/niac-go/issues/3579)
+
+
+### Documentation
+
+* record the Windows 11 ARM64 install cell and fix the Windows setup guidance ([#3566](https://github.com/MustardSeedNetworks/niac-go/issues/3566)) ([7dc1374](https://github.com/MustardSeedNetworks/niac-go/commit/7dc1374bbefca2a175f0fd49ebca0030c90b3dac))
+* record the Windows 11 ARM64 Npcap capture cell ([#3568](https://github.com/MustardSeedNetworks/niac-go/issues/3568)) ([5d25a3c](https://github.com/MustardSeedNetworks/niac-go/commit/5d25a3cc07824918e46966e0f8c05307a2ba9076))
+
+
+### Continuous Integration
+
+* drop Semgrep and document the same-day release override ([#3574](https://github.com/MustardSeedNetworks/niac-go/issues/3574)) ([aba1a27](https://github.com/MustardSeedNetworks/niac-go/commit/aba1a270c81292f0b908d31f935e73b49313448e)), closes [#3573](https://github.com/MustardSeedNetworks/niac-go/issues/3573)
+* pin every .github ref to the v1.16.3 release ([#3530](https://github.com/MustardSeedNetworks/niac-go/issues/3530)) ([c52ec6d](https://github.com/MustardSeedNetworks/niac-go/commit/c52ec6d972822e3c7603615d6843cc117bceec22))
+* pull goreleaser-cross from the ghcr.io mirror ([#3570](https://github.com/MustardSeedNetworks/niac-go/issues/3570)) ([90b1e59](https://github.com/MustardSeedNetworks/niac-go/commit/90b1e59a00c3f71b6ca415ffac9566486a10187a))
+* run the output-escaping gate from the shared repo checks ([#3578](https://github.com/MustardSeedNetworks/niac-go/issues/3578)) ([7808440](https://github.com/MustardSeedNetworks/niac-go/commit/7808440c6a1d7be3ac507618048071110331e70d))
+
+
+### Miscellaneous
+
+* **deps:** update mustardseednetworks/.github action to v1.19.4 ([#3581](https://github.com/MustardSeedNetworks/niac-go/issues/3581)) ([123f9b0](https://github.com/MustardSeedNetworks/niac-go/commit/123f9b0787ec8c97de0a3ef5ed64e23050fbe8b5))
+
 ## [0.152.1](https://github.com/MustardSeedNetworks/niac-go/compare/v0.152.0...v0.152.1) (2026-12-17)
 
 
