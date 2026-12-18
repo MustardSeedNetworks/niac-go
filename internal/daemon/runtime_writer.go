@@ -4,7 +4,7 @@ import (
 	"context"
 	"time"
 
-	"github.com/MustardSeedNetworks/foundation/pkg/supervise"
+	"github.com/MustardSeedNetworks/roots/pkg/supervise"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/logging"
 	"github.com/MustardSeedNetworks/niac-go/internal/protocols"

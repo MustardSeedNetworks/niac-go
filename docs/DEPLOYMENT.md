@@ -241,7 +241,7 @@ NIAC**, confirmed with the NIAC password (a step-up, ADR 0010). The daemon
 shuts down gracefully, keeping the simulation recovery record above, then
 starts again:
 
-- **macOS and Linux:** it re-executes its own binary in place (foundation
+- **macOS and Linux:** it re-executes its own binary in place (roots
   `pkg/reexec`). The process ID does not change, so launchd and systemd see a
   service that kept running: no restart is counted (`NRestarts` stays 0) and
   nothing exits non-zero. After a package upgrade the new binary is the one
@@ -262,7 +262,7 @@ cannot restart NIAC.
 NIAC can check for a newer release and install it in place. Both settings are
 **off by default**, and while they are off NIAC makes no update request: an
 air-gapped install never calls out. The decision record is
-[ADR 0012](adr/0012-in-place-update.md); the mechanism is foundation
+[ADR 0012](adr/0012-in-place-update.md); the mechanism is roots
 `pkg/update`.
 
 | Setting | What it does |

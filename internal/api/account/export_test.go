@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/MustardSeedNetworks/foundation/pkg/credstore"
-	"github.com/MustardSeedNetworks/foundation/pkg/setupcode"
+	"github.com/MustardSeedNetworks/roots/pkg/credstore"
+	"github.com/MustardSeedNetworks/roots/pkg/setupcode"
 )
 
 // SetClock replaces the clock step-up grants are judged by.

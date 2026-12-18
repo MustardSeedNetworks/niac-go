@@ -9,7 +9,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/MustardSeedNetworks/foundation/pkg/ifpolicy"
+	"github.com/MustardSeedNetworks/roots/pkg/ifpolicy"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/attachpolicy"
 )
@@ -29,7 +29,7 @@ func testRecorder(t *testing.T) (ifpolicy.Recorder[attachpolicy.Policy], string)
 }
 
 // The root helper's decisions in niac's grammar, carried over unchanged from
-// the helper niac had before it adopted foundation ifpolicy.
+// the helper niac had before it adopted roots ifpolicy.
 func TestDecide(t *testing.T) {
 	tests := []struct {
 		name     string

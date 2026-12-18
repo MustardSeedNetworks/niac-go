@@ -1,7 +1,7 @@
 package main
 
 // install_ca.go wires the `niac install-ca` cobra subcommand. The trust-store
-// mutation is foundation's pkg/truststore; niac keeps the part foundation
+// mutation is roots' pkg/truststore; niac keeps the part roots
 // does not yet provide: finding the certificate under niac's own trust rules
 // (findDaemonCert) and handing the store exactly the bytes those rules read.
 //
@@ -27,8 +27,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/MustardSeedNetworks/foundation/pkg/httpserver"
-	"github.com/MustardSeedNetworks/foundation/pkg/truststore"
+	"github.com/MustardSeedNetworks/roots/pkg/httpserver"
+	"github.com/MustardSeedNetworks/roots/pkg/truststore"
 	"github.com/spf13/cobra"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/api"
@@ -265,7 +265,7 @@ func resolveCertPath(p string) (string, error) {
 
 // checkTrustable refuses a certificate that trusting would not help or that
 // would trust too much: install-ca makes a root of nothing but exactly the
-// certificate the daemon generates for this host (foundation's
+// certificate the daemon generates for this host (roots'
 // CheckTrustAnchor: its name, this host's names, loopback, and the
 // name-constrained CA shape), so its key cannot vouch for any other site.
 func checkTrustable(path string, cert *x509.Certificate, now time.Time) error {
@@ -355,7 +355,7 @@ func runInstallCA(cmd *cobra.Command, store trustStoreOps) error {
 }
 
 // trustRecord is install-ca's record of the certificate it trusted, kept by
-// foundation in a directory only root can write (never beside the
+// roots in a directory only root can write (never beside the
 // service-writable certificate). Uninstall removes what was trusted, not only
 // what is served now: the daemon replaces its pair on expiry, or to replace a
 // CA from before name constraints, and the old root would otherwise stay

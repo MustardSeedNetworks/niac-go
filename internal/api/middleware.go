@@ -4,8 +4,8 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/MustardSeedNetworks/foundation/pkg/csrf"
-	"github.com/MustardSeedNetworks/foundation/pkg/httpserver/route"
+	"github.com/MustardSeedNetworks/roots/pkg/csrf"
+	"github.com/MustardSeedNetworks/roots/pkg/httpserver/route"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/api/auth"
 	"github.com/MustardSeedNetworks/niac-go/internal/api/tokenstore"

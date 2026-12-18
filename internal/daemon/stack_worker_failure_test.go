@@ -91,8 +91,8 @@ func TestSessionWithFailedStackWorkersIsDegraded(t *testing.T) {
 		t.Fatalf("healthy session reported degraded: %q", status.DegradedReason)
 	}
 
-	// Armed after Start returns: foundation v0.7.4 does not survive a worker
-	// failing while the supervisor is still launching (foundation#164).
+	// Armed after Start returns: roots v0.7.4 does not survive a worker
+	// failing while the supervisor is still launching (roots#164).
 	transport.armed.Store(true)
 	deadline := time.Now().Add(5 * time.Second)
 	for stack.WorkerFailure() == "" {

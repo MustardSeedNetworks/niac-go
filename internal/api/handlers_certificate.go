@@ -12,9 +12,9 @@ package api
 import (
 	"net/http"
 
-	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
-	"github.com/MustardSeedNetworks/foundation/pkg/httpserver"
-	"github.com/MustardSeedNetworks/foundation/pkg/truststore"
+	"github.com/MustardSeedNetworks/roots/pkg/apierr"
+	"github.com/MustardSeedNetworks/roots/pkg/httpserver"
+	"github.com/MustardSeedNetworks/roots/pkg/truststore"
 )
 
 // certificateProduct names the macOS profile and its identifiers.

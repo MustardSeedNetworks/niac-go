@@ -9,7 +9,7 @@
 // The registry supplies every path, its methods and its policy — auth, CSRF,
 // admin scope, rate limiting and the body cap — which is exactly the part a
 // hand-written spec got wrong. Prose, path parameter names and bodies come
-// from the source file. The document itself is rendered by foundation's
+// from the source file. The document itself is rendered by roots'
 // shared emitter; this command supplies only what is niac's: the registry,
 // the source, the error envelope and the header.
 package main
@@ -20,8 +20,8 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/MustardSeedNetworks/foundation/pkg/httpserver/route"
-	"github.com/MustardSeedNetworks/foundation/pkg/httpserver/route/openapi"
+	"github.com/MustardSeedNetworks/roots/pkg/httpserver/route"
+	"github.com/MustardSeedNetworks/roots/pkg/httpserver/route/openapi"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/api"
 )

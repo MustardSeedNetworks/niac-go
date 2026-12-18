@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/MustardSeedNetworks/foundation/pkg/instance"
+	"github.com/MustardSeedNetworks/roots/pkg/instance"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/daemon"
 )

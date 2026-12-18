@@ -6,7 +6,7 @@ import { warnOnce } from '../utils/diagnostics';
 import { ApiError, type ApiErrorDetail } from './errors';
 
 /**
- * Server error payloads are foundation apierr bodies: `{code, message, hint,
+ * Server error payloads are roots apierr bodies: `{code, message, hint,
  * field, details: [{field, reason}], requestId}` (ADR 0006). auth-ui's
  * `apiErrorFromBody` normalises them; this keeps the message as the
  * throwable's .message so callers don't render the raw JSON blob, and reads

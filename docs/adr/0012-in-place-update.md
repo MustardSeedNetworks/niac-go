@@ -5,7 +5,7 @@
 ## Context
 
 Plan row U1 (owner decision 2026-12-14) gives NIAC the fleet's in-place update
-on foundation `pkg/update` (foundation ADR 0009): opt-in at install time and
+on roots `pkg/update` (roots ADR 0009): opt-in at install time and
 in Settings, default off, and with both settings off NIAC makes no update
 request. Installing restarts the service, and a restart ends every running
 simulation. Seed and Stem name a "run" (a test or a capture) that an update
@@ -13,7 +13,7 @@ must not interrupt. NIAC needs the same decision for its own runs.
 
 ## Decision
 
-1. **A running simulation is the run.** Starting one takes foundation's run
+1. **A running simulation is the run.** Starting one takes roots' run
    lock (`update.RunGuard` in the data directory); stopping it releases the
    lock. A simulation cannot start while an update holds it, and the API says
    an update is installing.
@@ -39,7 +39,7 @@ must not interrupt. NIAC needs the same decision for its own runs.
 
 The request names no version and no source. The root updater installs only a
 release newer than the running one, from the source saved in `update.json`,
-after verifying its signature and provenance (foundation ADR 0009).
+after verifying its signature and provenance (roots ADR 0009).
 
 ## Consequences
 

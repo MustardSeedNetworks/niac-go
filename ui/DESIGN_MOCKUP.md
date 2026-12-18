@@ -661,7 +661,7 @@ Consider a collapsible sidebar for better navigation:
 
 ## Implementation Priority
 
-### Phase 1: Foundation (High Impact)
+### Phase 1: Roots (High Impact)
 
 1. ✅ Update color palette and spacing
 2. ✅ Improve navigation (grouping, overflow handling)

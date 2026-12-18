@@ -9,7 +9,7 @@ import (
 	"fmt"
 	"path/filepath"
 
-	"github.com/MustardSeedNetworks/foundation/pkg/update"
+	"github.com/MustardSeedNetworks/roots/pkg/update"
 	"golang.org/x/sys/windows"
 )
 

@@ -11,7 +11,7 @@ import (
 	"sync"
 	"sync/atomic"
 
-	"github.com/MustardSeedNetworks/foundation/pkg/supervise"
+	"github.com/MustardSeedNetworks/roots/pkg/supervise"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/behavior"
 	"github.com/MustardSeedNetworks/niac-go/internal/capture"

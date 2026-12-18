@@ -5,7 +5,7 @@ package attachpolicy
 import (
 	"slices"
 
-	"github.com/MustardSeedNetworks/foundation/pkg/ifpolicy"
+	"github.com/MustardSeedNetworks/roots/pkg/ifpolicy"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/fabric"
 )
@@ -44,7 +44,7 @@ func unionVLANs(a, b []uint16) []uint16 {
 	return slices.Compact(union)
 }
 
-// Codec is niac's grammar as foundation's ifpolicy reads it: one policy per
+// Codec is niac's grammar as roots' ifpolicy reads it: one policy per
 // line in the --attachment-policy syntax, contradictions refused, and
 // approvals reconciled the way [Transition] decides.
 type Codec struct{}

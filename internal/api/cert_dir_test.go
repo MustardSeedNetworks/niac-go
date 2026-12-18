@@ -7,10 +7,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/MustardSeedNetworks/foundation/pkg/httpserver"
+	"github.com/MustardSeedNetworks/roots/pkg/httpserver"
 )
 
-// foundation's listener refuses a relative certificate directory, but the
+// roots' listener refuses a relative certificate directory, but the
 // default is "certs" under the working directory, which a developer running
 // the daemon from a checkout relies on.
 func TestStartDefaultsCertDirToCertsUnderWorkingDirectory(t *testing.T) {

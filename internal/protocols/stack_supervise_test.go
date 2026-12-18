@@ -18,8 +18,8 @@ import (
 
 // panickingTransport idles until armed, then panics on its next panics reads,
 // delivers frame once, and idles again. Arming after Start returns keeps the
-// panics out of the supervisor's launch, which foundation v0.7.4 does not
-// survive (foundation#164).
+// panics out of the supervisor's launch, which roots v0.7.4 does not
+// survive (roots#164).
 type panickingTransport struct {
 	armed     atomic.Bool
 	panics    atomic.Int64

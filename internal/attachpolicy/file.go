@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 	"runtime"
 
-	"github.com/MustardSeedNetworks/foundation/pkg/ifpolicy"
+	"github.com/MustardSeedNetworks/roots/pkg/ifpolicy"
 )
 
 // FileName is the policy file's name inside its directory.
@@ -40,7 +40,7 @@ func DefaultPath() string {
 	}
 }
 
-// File is the policy file at path, read and edited through foundation's
+// File is the policy file at path, read and edited through roots'
 // ifpolicy with niac's grammar: trust check, comment-keeping locked atomic
 // edits, and the outcome of each.
 func File(path string, trust ifpolicy.Trust) ifpolicy.File[Policy] {

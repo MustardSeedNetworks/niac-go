@@ -4,7 +4,7 @@ import (
 	"net/http"
 	"slices"
 
-	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
+	"github.com/MustardSeedNetworks/roots/pkg/apierr"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/api/auth"
 )

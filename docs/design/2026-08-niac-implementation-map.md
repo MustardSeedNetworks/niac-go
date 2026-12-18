@@ -60,7 +60,7 @@ later architecture work.
     explicit authorization.
 11. `protocols/ssh_host_key.go` imports `internal/license` only for
     `ResolveConfigHome`. Move that helper and its tests to neutral ownership
-    before deleting licensing. Keep `foundation` because CSRF still uses it.
+    before deleting licensing. Keep `roots` because CSRF still uses it.
 12. Runtime-license removal contradicts the currently locked company strategy.
     Do not start Milestone 2 until the owner updates `LICENSE_STRATEGY.md`.
 

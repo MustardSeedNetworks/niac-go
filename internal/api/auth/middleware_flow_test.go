@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	frl "github.com/MustardSeedNetworks/foundation/pkg/ratelimit"
+	frl "github.com/MustardSeedNetworks/roots/pkg/ratelimit"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/api/auth"
 	"github.com/MustardSeedNetworks/niac-go/internal/api/tokenstore"

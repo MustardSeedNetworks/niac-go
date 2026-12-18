@@ -165,7 +165,7 @@ Achieve **100% feature parity** across all three NiAC interfaces (CLI, TUI, WebU
 
 ```
 ┌─────────────────────────────────────────────────────┐
-│ Phase 1: Foundation (Weeks 1-4)                     │
+│ Phase 1: Roots (Weeks 1-4)                     │
 │ - IPC + CLI status + inject commands                │
 │ - All 3 devs can work in parallel                   │
 ├─────────────────────────────────────────────────────┤

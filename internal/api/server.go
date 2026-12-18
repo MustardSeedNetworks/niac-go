@@ -36,12 +36,12 @@ import (
 
 	"github.com/MustardSeedNetworks/niac-go/internal/api/capture"
 
-	"github.com/MustardSeedNetworks/foundation/pkg/csrf"
-	"github.com/MustardSeedNetworks/foundation/pkg/httpserver"
-	frl "github.com/MustardSeedNetworks/foundation/pkg/ratelimit"
-	"github.com/MustardSeedNetworks/foundation/pkg/securedir"
-	"github.com/MustardSeedNetworks/foundation/pkg/supervise"
-	"github.com/MustardSeedNetworks/foundation/pkg/update"
+	"github.com/MustardSeedNetworks/roots/pkg/csrf"
+	"github.com/MustardSeedNetworks/roots/pkg/httpserver"
+	frl "github.com/MustardSeedNetworks/roots/pkg/ratelimit"
+	"github.com/MustardSeedNetworks/roots/pkg/securedir"
+	"github.com/MustardSeedNetworks/roots/pkg/supervise"
+	"github.com/MustardSeedNetworks/roots/pkg/update"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/api/account"
 	"github.com/MustardSeedNetworks/niac-go/internal/api/ratelimit"
@@ -773,7 +773,7 @@ func (s *Server) checkStartupPreconditions() error {
 	return nil
 }
 
-// startAPIListener binds foundation's HTTPS listener (port fallback per #69,
+// startAPIListener binds roots' HTTPS listener (port fallback per #69,
 // TLS 1.3, the self-signed default and the same-port plaintext redirect) and
 // serves on it. The bind is synchronous so a fatal error (permission denied,
 // every fallback port taken, an unusable certificate) reaches Start's caller

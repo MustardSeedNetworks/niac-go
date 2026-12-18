@@ -96,8 +96,8 @@ func TestAPIWorkersRestartAPanickingWorkerAndKeepServing(t *testing.T) {
 	server.startWorkers(200 * time.Millisecond)
 	waitForCondition(t, "the SSE hub to run", func() bool { return sseHubRunning(t, server) })
 
-	// Faults are armed after startWorkers returns: foundation v0.7.4's Start
-	// does not survive a worker failing during launch (foundation#164).
+	// Faults are armed after startWorkers returns: roots v0.7.4's Start
+	// does not survive a worker failing during launch (roots#164).
 	setStack(server, &protocols.Stack{})
 	waitForCondition(t, "the alert worker's restart to be logged", func() bool {
 		return logs.contains("supervised worker failed, restarting") && logs.contains("worker=api-alerts")

@@ -13,9 +13,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
+	"github.com/MustardSeedNetworks/roots/pkg/apierr"
 
-	"github.com/MustardSeedNetworks/foundation/pkg/httpserver/route"
+	"github.com/MustardSeedNetworks/roots/pkg/httpserver/route"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/api/ratelimit"
 	"github.com/MustardSeedNetworks/niac-go/internal/api/sse"
@@ -23,7 +23,7 @@ import (
 
 // TestRoutePolicyManifest verifies the capability registry exposes every route
 // via /__capabilities and records each route's policy correctly. The registry
-// is the single source of truth that foundation's check-route-policy.sh enforces.
+// is the single source of truth that roots' check-route-policy.sh enforces.
 func TestRoutePolicyManifest(t *testing.T) {
 	server, _, _ := newTestServerWithAuth(t)
 	server.writeLimiter = ratelimit.New(WriteRateLimit, WriteBurst)

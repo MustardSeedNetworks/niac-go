@@ -108,7 +108,7 @@ binary as the backend.
 - Whole-configuration replacement and other destructive operations require
   admin authorization.
 - The browser session lives in HttpOnly, Secure, SameSite=Strict cookies
-  (foundation `pkg/session`); no credential is placed in URLs or browser
+  (roots `pkg/session`); no credential is placed in URLs or browser
   storage. API tokens are for automation.
 - Managed file operations are root-contained and reject traversal or symlink
   escape.

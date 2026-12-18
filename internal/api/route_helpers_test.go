@@ -3,7 +3,7 @@ package api
 import (
 	"net/http"
 
-	"github.com/MustardSeedNetworks/foundation/pkg/httpserver/route"
+	"github.com/MustardSeedNetworks/roots/pkg/httpserver/route"
 )
 
 // throughRegistrar serves h as the only route of a registrar built with niac's

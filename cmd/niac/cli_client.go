@@ -11,7 +11,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/MustardSeedNetworks/foundation/pkg/httpserver"
+	"github.com/MustardSeedNetworks/roots/pkg/httpserver"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/api"
 	"github.com/MustardSeedNetworks/niac-go/internal/cliclient"
@@ -189,7 +189,7 @@ func findDaemonCert() (daemonCert, error) {
 // The Locator moves past a candidate it cannot stat, so a candidate tried
 // before the one it chose must be absent outright.
 //
-// foundation's securedir, which Locator.Find applies, trusts only root and the
+// roots' securedir, which Locator.Find applies, trusts only root and the
 // effective user on unix. The packaged Linux daemon runs as its own account
 // and owns /var/lib/niac, so a refusal there is overruled when certTrust, which
 // knows that account and confines it to that directory, accepts the file.

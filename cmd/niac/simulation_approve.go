@@ -10,7 +10,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
+	"github.com/MustardSeedNetworks/roots/pkg/apierr"
 	"github.com/mattn/go-isatty"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/attachpolicy"

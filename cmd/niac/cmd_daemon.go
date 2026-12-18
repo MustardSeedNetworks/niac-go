@@ -12,10 +12,10 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/MustardSeedNetworks/foundation/pkg/reexec"
+	"github.com/MustardSeedNetworks/roots/pkg/reexec"
 	"github.com/spf13/cobra"
 
-	frl "github.com/MustardSeedNetworks/foundation/pkg/ratelimit"
+	frl "github.com/MustardSeedNetworks/roots/pkg/ratelimit"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/api"
 	"github.com/MustardSeedNetworks/niac-go/internal/attachpolicy"

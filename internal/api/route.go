@@ -1,12 +1,12 @@
 package api
 
 // route.go wires niac's policy into the fleet's capability registry
-// (foundation pkg/httpserver/route). Routes are declared as data in routes.go
+// (roots pkg/httpserver/route). Routes are declared as data in routes.go
 // and the shared Registrar composes each one's policy — limiter, auth, method
 // gate, CSRF, admin scope, body cap — in its one canonical order, wrapped in
 // request ID, access log and panic recovery. This file only supplies what the
 // order does not decide: niac's error hook (errorFunc, apierr's shape), its auth middleware, what the
-// admin scope means, and its four limiters. foundation's check-route-policy.sh
+// admin scope means, and its four limiters. roots' check-route-policy.sh
 // (a CI gate) enforces that every route goes through the Registrar.
 
 import (
@@ -14,8 +14,8 @@ import (
 	"log/slog"
 	"net/http"
 
-	"github.com/MustardSeedNetworks/foundation/pkg/csrf"
-	"github.com/MustardSeedNetworks/foundation/pkg/httpserver/route"
+	"github.com/MustardSeedNetworks/roots/pkg/csrf"
+	"github.com/MustardSeedNetworks/roots/pkg/httpserver/route"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/api/auth"
 	"github.com/MustardSeedNetworks/niac-go/internal/api/ratelimit"

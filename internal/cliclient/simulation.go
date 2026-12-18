@@ -10,7 +10,7 @@ import (
 	"net/http"
 	"net/url"
 
-	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
+	"github.com/MustardSeedNetworks/roots/pkg/apierr"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/fabric"
 )
@@ -218,7 +218,7 @@ func responseError(resp *http.Response, path string, body []byte, apiErr *APIErr
 	return fmt.Errorf("%w: %s returned %s: %s", ErrRequestFailed, path, resp.Status, body)
 }
 
-// parseAPIError reads the daemon's error body (foundation apierr), or returns
+// parseAPIError reads the daemon's error body (roots apierr), or returns
 // nil when the body is not one.
 func parseAPIError(status int, body []byte) *APIError {
 	var parsed apierr.Body
@@ -228,7 +228,7 @@ func parseAPIError(status int, body []byte) *APIError {
 	return nil
 }
 
-// APIError is the daemon's account of a refused request (foundation apierr's
+// APIError is the daemon's account of a refused request (roots apierr's
 // body): a code from the fleet's closed set, what happened, the findings, the
 // operator's next step and the request ID the daemon logged the cause under.
 type APIError struct {

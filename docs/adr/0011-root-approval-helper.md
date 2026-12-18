@@ -47,7 +47,7 @@ to the file on the daemon's behalf.
   no verb and the helper could only append; the amendment below adds replace,
   remove and change.)
 - The helper re-checks everything it can on its own, whatever the daemon
-  already checked (`Recorder.Decide`, now foundation `pkg/ifpolicy`):
+  already checked (`Recorder.Decide`, now roots `pkg/ifpolicy`):
   - the peer's `SO_PEERCRED` uid is the `niac` account;
   - the line parses and is already in canonical form;
   - the interface exists on this host (`net.Interfaces`);
@@ -173,10 +173,10 @@ unchanged: the file stays root-owned and is the only store, other local
 accounts cannot connect, and every write goes through the same parser and
 consistency check the daemon applies when it loads the file.
 
-## Moved to foundation (2026-12-15)
+## Moved to roots (2026-12-15)
 
 The file, its trust check and the helper's protocol and decision now live once
-in foundation `pkg/ifpolicy` (support row F-29), which seed and stem also use.
+in roots `pkg/ifpolicy` (support row F-29), which seed and stem also use.
 NIAC keeps its grammar as `attachpolicy.Codec`, plus the path, socket, service
 account, CLI, routes and copy. Nothing on the wire changed: the request line,
 the verbs, the JSON `outcome` key and its values are as above. One defect is
@@ -189,4 +189,4 @@ no longer lose one of them (#3500).
 - #3343, #3352 (owner decision §28: approve an interface at start)
 - #3351 (this decision)
 - #3378 (the 2026-12-14 amendment: approvals managed in Settings)
-- #3500, #3512 (mechanism moved to foundation `pkg/ifpolicy`, edits locked)
+- #3500, #3512 (mechanism moved to roots `pkg/ifpolicy`, edits locked)

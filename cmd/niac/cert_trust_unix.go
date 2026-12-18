@@ -28,7 +28,7 @@ const serviceAccount = "niac"
 // file is someone the caller already trusts. The only links on the way that
 // are followed are root's.
 //
-// foundation's securedir makes the same judgement but trusts only root and the
+// roots' securedir makes the same judgement but trusts only root and the
 // effective user on unix, while the packaged Linux daemon runs as its own
 // account and owns /var/lib/niac: under securedir `sudo niac install-ca` would
 // refuse the very certificate it exists to install.

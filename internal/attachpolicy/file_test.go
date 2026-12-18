@@ -12,12 +12,12 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/MustardSeedNetworks/foundation/pkg/ifpolicy"
+	"github.com/MustardSeedNetworks/roots/pkg/ifpolicy"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/attachpolicy"
 )
 
-// The trust check, locking and atomic write are foundation's (ifpolicy has
+// The trust check, locking and atomic write are roots' (ifpolicy has
 // their tests); these pin niac's grammar through them.
 
 // trustSelf makes the files a test creates count as the operator's.

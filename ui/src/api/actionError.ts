@@ -10,10 +10,10 @@ export type { ActionErrorWire };
 import { ApiError } from './errors';
 
 /**
- * Normalises whatever a failed action threw into foundation's one error shape,
+ * Normalises whatever a failed action threw into roots' one error shape,
  * for `ActionError`. The daemon answers with apierr's `{code, details[{field,
  * reason}]}`; `parseApiError` has already read it into an `ApiError`, and this
- * hands its fields to foundation's `apiErrorFromBody` so the code, details and
+ * hands its fields to roots' `apiErrorFromBody` so the code, details and
  * request id are normalised in one place.
  *
  * Failures that never reached the daemon (no response, a timeout, a cancelled

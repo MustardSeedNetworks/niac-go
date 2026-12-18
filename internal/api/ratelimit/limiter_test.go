@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	frl "github.com/MustardSeedNetworks/foundation/pkg/ratelimit"
+	frl "github.com/MustardSeedNetworks/roots/pkg/ratelimit"
 )
 
 func peerIP(r *http.Request) string { return r.RemoteAddr }

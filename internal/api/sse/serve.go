@@ -10,7 +10,7 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/MustardSeedNetworks/foundation/pkg/apierr"
+	"github.com/MustardSeedNetworks/roots/pkg/apierr"
 )
 
 // ErrorFunc answers a failure (an *apierr.Error) on the fleet's error shape

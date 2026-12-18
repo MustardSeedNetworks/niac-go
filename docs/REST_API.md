@@ -124,7 +124,7 @@ named draft; it does not apply or restart the running simulation.
 ## Errors
 
 Every failed request, whatever the endpoint, answers one JSON body (the fleet's
-error shape, foundation `pkg/apierr`):
+error shape, roots `pkg/apierr`):
 
 ```json
 {

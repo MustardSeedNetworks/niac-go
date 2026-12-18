@@ -15,7 +15,7 @@ report_matches() {
   fi
 }
 
-# The one listener is foundation's httpserver.Listen, which only ever returns a
+# The one listener is roots' httpserver.Listen, which only ever returns a
 # TLS listener (a plaintext request gets a 308 to https and nothing else). Any
 # other bind in these files is a second, plaintext way in.
 report_matches \
