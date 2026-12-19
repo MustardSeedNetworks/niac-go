@@ -2,11 +2,11 @@ import { Card } from '@mustardseednetworks/ui-shared/Card';
 import { CategoryChip } from '@mustardseednetworks/ui-shared/CategoryChip';
 import { DataTable, type DataTableColumn } from '@mustardseednetworks/ui-shared/DataTable';
 import { EmptyState } from '@mustardseednetworks/ui-shared/EmptyState';
+import { useTableLabels } from '@mustardseednetworks/ui-shared/useTableLabels';
 import { memo, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { CapturePacket } from '../api/packet-types';
 import { SmallText } from '../ui/Typography';
-import { useTableLabels } from '../ui/tableLabels';
 import {
   type Conversation,
   extractConversations,
@@ -32,7 +32,9 @@ export const ConversationList = memo(function ConversationList({
 }: ConversationListProps) {
   const { t } = useTranslation('common');
   const { t: tPages } = useTranslation('pages');
-  const labels = useTableLabels<Conversation>(t('labels.conversations'));
+  const labels = useTableLabels<Conversation>({
+    loading: t('table.loading', { subject: t('labels.conversations') }),
+  });
   const conversations = useMemo(() => extractConversations(packets), [packets]);
 
   const columns: DataTableColumn<Conversation>[] = [

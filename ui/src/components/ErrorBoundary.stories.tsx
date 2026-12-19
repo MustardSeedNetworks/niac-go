@@ -65,7 +65,9 @@ function ratio(a: Rgb, b: Rgb): number {
 
 /** Every text-bearing element in the panel clears WCAG AA (1.4.3). */
 async function assertReadable(): Promise<void> {
-  const panel = document.querySelector('[data-testid="error-boundary-fallback"], .rounded-lg');
+  const panel = document.querySelector(
+    '[data-testid="error-boundary-fallback"], [data-testid="page-error-boundary-fallback"]',
+  );
   expect(panel, 'the fallback rendered').not.toBeNull();
   const scope = panel as Element;
   const texts = [scope, ...scope.querySelectorAll('*')].filter((el) =>

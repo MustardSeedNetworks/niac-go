@@ -1,4 +1,8 @@
-import { expect, type Page, test } from '@playwright/test';
+import {
+  findHorizontalOverflow,
+  measureHeaderFootprint,
+} from '@mustardseednetworks/ui-shared/e2e/density';
+import { expect, test } from '@playwright/test';
 
 /**
  * Desktop clarity and density (UI-NIAC-19, niac-go#2227).
@@ -62,85 +66,6 @@ const ROUTES = [
  */
 const MAX_PAGE_HEADER_FOOTPRINT_PX = 80;
 
-interface Overflow {
-  selector: string;
-  scrollWidth: number;
-  clientWidth: number;
-}
-
-/**
- * Elements whose content is wider than the box that holds it. Rounding in
- * fractional layout widths costs a pixel or two, so only a real overflow
- * counts.
- */
-async function findHorizontalOverflow(page: Page): Promise<Overflow[]> {
-  return page.evaluate(() => {
-    const TOLERANCE_PX = 2;
-    // A visually-hidden element is clipped to a 1 px box on purpose, so its
-    // text always "overflows" — that is the technique, not a defect.
-    const VISUALLY_HIDDEN_PX = 2;
-    const found: { selector: string; scrollWidth: number; clientWidth: number }[] = [];
-
-    const describe = (el: Element): string => {
-      const testId = el.getAttribute('data-testid');
-      if (testId) return `[data-testid="${testId}"]`;
-      const cls = el.className;
-      const classes = typeof cls === 'string' ? cls.split(/\s+/).slice(0, 3).join('.') : '';
-      return classes ? `${el.tagName.toLowerCase()}.${classes}` : el.tagName.toLowerCase();
-    };
-
-    for (const el of Array.from(document.body.querySelectorAll('*'))) {
-      // The fleet attribute from UI-FLEET-2 — a region that scrolls sideways
-      // by design says so in the markup.
-      if (el.closest('[data-phone-width-exempt]')) continue;
-
-      const rect = el.getBoundingClientRect();
-      if (rect.width === 0 || rect.height === 0) continue;
-      if (rect.width <= VISUALLY_HIDDEN_PX || rect.height <= VISUALLY_HIDDEN_PX) continue;
-
-      // Truncation is the prescribed fit for a cell too long for its column,
-      // and a truncated cell overflows its box by construction.
-      if (getComputedStyle(el).textOverflow === 'ellipsis') continue;
-
-      // A control that extends its tap target past its box (the help button's
-      // ::after) says so, and scrolls by that pseudo-element, which paints and
-      // clips nothing.
-      if (el.hasAttribute('data-touch-target-overflow')) continue;
-
-      if (el.scrollWidth > el.clientWidth + TOLERANCE_PX) {
-        found.push({
-          selector: describe(el),
-          scrollWidth: el.scrollWidth,
-          clientWidth: el.clientWidth,
-        });
-      }
-    }
-    return found;
-  });
-}
-
-interface Density {
-  /** Height of the page header block itself, excluding the shell above it. */
-  headerFootprint: number;
-  /** Full scroll height of the document — the before/after density figure. */
-  documentHeight: number;
-}
-
-async function measureDensity(page: Page): Promise<Density> {
-  return page.evaluate(() => {
-    const title = document.querySelector('[data-testid="page-header-title"]');
-    const block = title?.closest('[data-testid="page-header"]') ?? null;
-    // The budget is the title block (kicker, title, subtitle). The breadcrumb
-    // trail above it is its own row, with the 4px that separates them.
-    const trail = block?.querySelector('[data-testid="breadcrumbs"]');
-    const trailHeight = trail ? trail.getBoundingClientRect().height + 4 : 0;
-    return {
-      headerFootprint: block ? Math.round(block.getBoundingClientRect().height - trailHeight) : -1,
-      documentHeight: document.documentElement.scrollHeight,
-    };
-  });
-}
-
 test.describe('Desktop clarity and density', () => {
   for (const width of DESKTOP_WIDTHS) {
     test(`content fits its container at ${width}px on every route`, async ({ page }) => {
@@ -170,14 +95,23 @@ test.describe('Desktop clarity and density', () => {
     test.slow();
     await page.setViewportSize({ width: 1440, height: VIEWPORT_HEIGHT });
 
-    const measured: Record<string, Density> = {};
+    const measured: Record<string, { headerFootprint: number; documentHeight: number }> = {};
     const tooTall: string[] = [];
 
     for (const route of ROUTES) {
       await page.goto(route);
       await expect(page.getByTestId('page-header-title')).toBeVisible();
 
-      const density = await measureDensity(page);
+      // The budget is the title block (kicker, title, subtitle). The breadcrumb
+      // trail above it is its own row, with the 4px that separates them.
+      const density = {
+        headerFootprint: await measureHeaderFootprint(page, {
+          trailSelector: '[data-testid="breadcrumbs"]',
+          trailGapPx: 4,
+        }),
+        // The full scroll height: the before/after density figure in the attachment.
+        documentHeight: await page.evaluate(() => document.documentElement.scrollHeight),
+      };
       measured[route] = density;
 
       expect(density.headerFootprint, `${route} should render a page header`).toBeGreaterThan(0);

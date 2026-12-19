@@ -7,12 +7,12 @@
  * order through the page, control sizes and containment, and the native
  * `color-scheme` the stylesheet sets.
  */
+import { setSystemColorScheme } from '@mustardseednetworks/ui-shared/test/browserStubs';
 import { configure, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import App from './App';
 import { ScopeProvider } from './contexts/ScopeContext';
-import { resetThemeStore } from './hooks/useTheme';
 import { MemoryDataRouter } from './test/MemoryDataRouter';
 import { isTooltipShown, tooltipOf } from './test/tooltipDom';
 
@@ -48,19 +48,6 @@ configure({ asyncUtilTimeout: 5000 });
 // takes most of vitest's 5 s default on a loaded runner (see App.primaryAction.test.tsx).
 vi.setConfig({ testTimeout: 20_000 });
 
-const originalMatchMedia = window.matchMedia;
-
-/** Makes the operating system report a colour scheme; the theme store reads it. */
-function stubOperatingSystem(scheme: 'light' | 'dark') {
-  window.matchMedia = ((query: string) => ({
-    matches: scheme === 'dark',
-    media: query,
-    addEventListener: () => undefined,
-    removeEventListener: () => undefined,
-  })) as unknown as typeof window.matchMedia;
-  resetThemeStore();
-}
-
 beforeEach(() => {
   window.localStorage.clear();
   vi.stubGlobal(
@@ -75,7 +62,7 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.unstubAllGlobals();
-  window.matchMedia = originalMatchMedia;
+  setSystemColorScheme('light');
   window.localStorage.clear();
   document.documentElement.classList.remove('dark');
 });
@@ -104,7 +91,7 @@ async function chooseSession(
 
 describe('theme', () => {
   it('is one choice: Settings and the rail toggle share the visible theme', async () => {
-    stubOperatingSystem('dark');
+    setSystemColorScheme('dark');
     const user = userEvent.setup();
     renderShell();
     const rail = await desktopRail();
@@ -124,7 +111,7 @@ describe('theme', () => {
   it.each(['light', 'dark'] as const)(
     'follows an OS set to %s until the operator picks a side, and keeps the pick after a reload',
     async (scheme) => {
-      stubOperatingSystem(scheme);
+      setSystemColorScheme(scheme);
       const user = userEvent.setup();
       const own = scheme === 'dark';
       const first = renderShell();
@@ -135,7 +122,6 @@ describe('theme', () => {
 
       // A reload: the page is gone, the stored choice and the OS are not.
       first.unmount();
-      resetThemeStore();
       renderShell();
       await desktopRail();
       expect(document.documentElement.classList.contains('dark')).toBe(!own);
@@ -143,7 +129,7 @@ describe('theme', () => {
   );
 
   it('is shared by the phone drawer, which keeps its controls after the desktop rail collapsed', async () => {
-    stubOperatingSystem('dark');
+    setSystemColorScheme('dark');
     window.localStorage.setItem('niac-sidebar-collapsed', 'true');
     const user = userEvent.setup();
     renderShell();
@@ -176,7 +162,7 @@ describe.each([false, true])('desktop rail, collapsed=%s', (collapsed) => {
   });
 
   it('reads the connection as a verdict, toggles the theme by keyboard, and switches scenario', async () => {
-    stubOperatingSystem('dark');
+    setSystemColorScheme('dark');
     const user = userEvent.setup();
     renderShell();
     const rail = await desktopRail();

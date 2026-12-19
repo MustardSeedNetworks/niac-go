@@ -22,9 +22,9 @@
  * inside a Zustand store callback) can use the pure functions.
  */
 
+import { useLocale } from '@mustardseednetworks/ui-shared/useLocale';
 import { useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useLocale } from '../hooks/useLocale';
 import i18n from '../i18n';
 
 // ---------------------------------------------------------------------------

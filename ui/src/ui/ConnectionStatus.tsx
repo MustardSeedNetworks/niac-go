@@ -1,7 +1,7 @@
+import { accessibleNameIncluding } from '@mustardseednetworks/ui-shared/accessibleName';
 import { Tooltip } from '@mustardseednetworks/ui-shared/Tooltip';
+import type { ConnectionState } from '@mustardseednetworks/ui-shared/useConnectionStatus';
 import { useTranslation } from 'react-i18next';
-import type { ConnectionState } from '../hooks/useConnectionStatus';
-import { accessibleNameIncluding } from '../lib/accessibleName';
 
 const STATUS_STYLES: Record<ConnectionState, string> = {
   connected: 'bg-status-success',

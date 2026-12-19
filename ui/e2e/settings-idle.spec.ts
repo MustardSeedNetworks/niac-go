@@ -9,7 +9,12 @@ test('settings with nothing running shows Appearance, Daemon, Interfaces and Abo
     await page.goto(`${baseURL}/runtime`);
     await page.getByTestId('sidebar-desktop').getByTestId('rail-settings').click();
     const drawer = page.getByTestId('settings-drawer');
-    await expect(drawer.getByRole('tab')).toHaveText(['Appearance', 'Daemon', 'Interfaces', 'About']);
+    await expect(drawer.getByRole('tab')).toHaveText([
+      'Appearance',
+      'Daemon',
+      'Interfaces',
+      'About',
+    ]);
     await expect(drawer.getByRole('tab', { name: 'Appearance' })).toHaveAttribute(
       'aria-selected',
       'true',

@@ -1,7 +1,7 @@
+import { expectNoAxeViolations } from '@mustardseednetworks/ui-shared/test/a11y';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
-import { expectNoAxeViolations } from '../test/a11y';
 import { InfoPopover } from './InfoPopover';
 
 describe('InfoPopover', () => {

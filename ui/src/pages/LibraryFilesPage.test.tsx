@@ -168,7 +168,7 @@ describe('LibraryFilesPage (walks)', () => {
     await waitFor(() => expect(sanitizeWalk).toHaveBeenCalledWith(cleanWalk.name));
     await waitFor(() => expect(fetchLibraryWalks).toHaveBeenCalledTimes(2));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-    expect(await screen.findByRole('alert')).toHaveTextContent('Walk sanitized');
+    expect(await screen.findByTestId('toast')).toHaveTextContent('Walk sanitized');
   });
 
   it('does not call sanitizeWalk when the sanitize confirmation is cancelled', async () => {
@@ -241,7 +241,7 @@ describe('LibraryFilesPage (walks)', () => {
       expect(sanitizeWalksBatch).toHaveBeenCalledWith([cleanWalk.name, editedWalk.name]),
     );
     await waitFor(() => expect(fetchLibraryWalks).toHaveBeenCalledTimes(2));
-    expect(await screen.findByRole('alert')).toHaveTextContent('2 sanitized, 0 failed');
+    expect(await screen.findByTestId('toast')).toHaveTextContent('2 sanitized, 0 failed');
     // Selection clears after a successful batch.
     expect(screen.queryByTestId('sanitize-selected-walks')).not.toBeInTheDocument();
   });

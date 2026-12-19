@@ -1,7 +1,10 @@
-import { useCallback, useContext } from 'react';
+import {
+  type ToastContextValue,
+  useToast as useSharedToast,
+} from '@mustardseednetworks/ui-shared/toastContext';
+import { useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { isApiError } from '../api/errors';
-import { ToastContext, type ToastContextValue } from '../ui/toastContext';
 import { getErrorMessage } from '../utils/format';
 
 export interface UseToastResult extends ToastContextValue {
@@ -14,11 +17,7 @@ export interface UseToastResult extends ToastContextValue {
 }
 
 export function useToast(): UseToastResult {
-  const context = useContext(ToastContext);
-  if (!context) {
-    throw new Error('useToast must be used within a ToastProvider');
-  }
-  const { addToast, removeToast } = context;
+  const { addToast, removeToast } = useSharedToast();
   const { t } = useTranslation('common');
 
   const showError = useCallback(
@@ -32,7 +31,7 @@ export function useToast(): UseToastResult {
         type: 'error',
         title: title ?? t('toast.requestFailedTitle'),
         message: getErrorMessage(err),
-        details: details.length > 0 ? details : undefined,
+        ...(details.length > 0 ? { details } : {}),
       });
     },
     [addToast, t],

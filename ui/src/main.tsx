@@ -8,14 +8,14 @@ import { RouterProvider } from 'react-router/dom';
 import App from './App.tsx';
 import { AuthGate } from './components/AuthGate';
 import { ScopeProvider } from './contexts/ScopeContext';
-import { initThemeFromStorage } from './hooks/useTheme';
+import { themeStore } from './hooks/useTheme';
 import './i18n';
 import './i18n/types';
 import './index.css';
 
-// Apply persisted/default theme before first paint to avoid a flash of
-// the wrong palette. Defaults to dark when no preference is stored.
-initThemeFromStorage();
+// Apply the stored (or OS) theme before first paint, so the sign-in screen is
+// themed too and no load flashes the wrong palette.
+themeStore.applyStoredTheme();
 
 const rootElement = document.getElementById('root');
 

@@ -1,6 +1,6 @@
+import { disableAnimations } from '@mustardseednetworks/ui-shared/e2e/auth';
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import { buildScalePack, packResponses, SCALE_PACK_DEVICE_COUNT } from './fixtures/scale-pack';
-import { disableAnimations } from './helpers/auth';
 
 /**
  * Scenario-pack scale (AUD-10).

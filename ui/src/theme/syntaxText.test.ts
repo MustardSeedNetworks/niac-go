@@ -6,8 +6,9 @@
  */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { contrast, rgb, SURFACES } from '@mustardseednetworks/ui-shared/test/palette';
 import { describe, expect, it } from 'vitest';
-import { contrast, palette, rgb, SURFACES, src } from '../test/palette';
+import { palette, src } from '../test/palette';
 
 // Every token the editor paints with, read from the editor itself.
 const editor = readFileSync(join(src, 'components/config/YamlEditor.tsx'), 'utf8');

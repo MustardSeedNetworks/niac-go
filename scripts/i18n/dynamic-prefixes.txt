@@ -269,3 +269,9 @@ pages:dashboard.quickActions.viewTopologyDescription
 # enforces exact catalog membership and locale parity (no orphaned terms).
 help:glossary.
 help:glossaryCategories.
+
+# common:table.* — the DataTable's fixed strings (selectAll, selectRow,
+# actions, pagination, previousPage, nextPage, loading, pageStatus) are read
+# by useTableLabels in @mustardseednetworks/ui-shared, which the extractor
+# does not scan (it skips node_modules).
+common:table.

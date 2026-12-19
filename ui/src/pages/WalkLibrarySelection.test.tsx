@@ -1,8 +1,8 @@
+import { renderWithToasts } from '@mustardseednetworks/ui-shared/test/renderWithToasts';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { LibraryFileEntry } from '../api/library-client';
-import { renderWithToasts } from '../test/renderWithToasts';
 import { WalkAnalyzerPage } from './WalkAnalyzerPage';
 import { WalkValidatorPage } from './WalkValidatorPage';
 

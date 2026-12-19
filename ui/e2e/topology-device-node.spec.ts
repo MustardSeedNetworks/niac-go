@@ -1,5 +1,5 @@
+import { disableAnimations } from '@mustardseednetworks/ui-shared/e2e/auth';
 import { expect, test } from '@playwright/test';
-import { disableAnimations } from './helpers/auth';
 
 /**
  * Topology DeviceNode — what needs a real React Flow canvas.

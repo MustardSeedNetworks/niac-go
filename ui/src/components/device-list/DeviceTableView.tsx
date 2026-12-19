@@ -1,10 +1,10 @@
 import { DataTable, type DataTableColumn } from '@mustardseednetworks/ui-shared/DataTable';
+import { useTableLabels } from '@mustardseednetworks/ui-shared/useTableLabels';
 import { Copy, Pencil, Trash2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { Device } from '../../api/types';
 import { useDeviceList } from '../../contexts/DeviceListContext';
 import { ActionButton } from '../../ui/ActionButton';
-import { useTableLabels } from '../../ui/tableLabels';
 import { DeviceTypeChip } from '../DeviceTypeChip';
 import { ProtocolChips } from '../ProtocolChips';
 
@@ -27,9 +27,10 @@ export function DeviceTableView() {
     onDelete,
     getDeviceProtocols,
   } = useDeviceList();
-  const labels = useTableLabels<Device>(tCommon('labels.devices').toLowerCase(), (device) =>
-    t('list.selectDeviceAria', { hostname: device.hostname }),
-  );
+  const labels = useTableLabels<Device>({
+    loading: tCommon('table.loading', { subject: tCommon('labels.devices').toLowerCase() }),
+    selectRow: (device) => t('list.selectDeviceAria', { hostname: device.hostname }),
+  });
 
   const columns: DataTableColumn<Device>[] = [
     {

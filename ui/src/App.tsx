@@ -1,3 +1,4 @@
+import { PageLoader } from '@mustardseednetworks/ui-shared/PageLoader';
 import { Layers, Wrench } from 'lucide-react';
 import { memo, type ReactNode, type RefObject, Suspense, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -18,7 +19,6 @@ import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts';
 import { useTheme } from './hooks/useTheme';
 import { useNavGroups } from './navGroups';
 import { DeviceEditorPageRef, type PageConfig, usePages } from './pageRegistry';
-import { PageLoader } from './ui/PageLoader';
 import { type SidebarFooterProps, SidebarLayout } from './ui/Sidebar';
 import './App.css';
 
@@ -135,7 +135,7 @@ function AppShell() {
           the mobile shell spec clicking a layout that was about to move
           (#2151). A newly mounted boundary shows its fallback instead, so the
           shell commits at the new location and only the page body waits. */}
-      <Suspense key={pathname} fallback={<PageLoader />}>
+      <Suspense key={pathname} fallback={<PageLoader label={tCommon('status.loading')} />}>
         <Routes>
           {pages.map((page) => (
             <Route

@@ -13,8 +13,9 @@
  */
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
+import { contrast, type Rgb, rgb, SURFACES } from '@mustardseednetworks/ui-shared/test/palette';
 import { describe, expect, it } from 'vitest';
-import { contrast, palette, type Rgb, rgb, SURFACES, src } from '../test/palette';
+import { palette, src } from '../test/palette';
 
 // The strongest wash a pill may use. Every site in the tree is at /20 or below.
 const MAX_WASH = 0.2;

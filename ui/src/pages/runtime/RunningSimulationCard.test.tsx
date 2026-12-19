@@ -2,7 +2,7 @@ import { screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import '../../i18n';
-import { renderWithToasts } from '../../test/renderWithToasts';
+import { renderWithToasts } from '@mustardseednetworks/ui-shared/test/renderWithToasts';
 import { RunningSimulationCard } from './RunningSimulationCard';
 
 const fetchConfig = vi.fn();

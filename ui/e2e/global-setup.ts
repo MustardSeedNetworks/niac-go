@@ -1,6 +1,6 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
-import { AUTH_STORAGE_STATE } from './helpers/auth';
+import { AUTH_STORAGE_STATE } from '@mustardseednetworks/ui-shared/e2e/auth';
 
 /**
  * Playwright globalSetup — runs ONCE per test process before any

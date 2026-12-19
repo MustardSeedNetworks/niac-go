@@ -6,9 +6,9 @@ vi.mock('../../contexts/ScopeContext', () => ({
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import '../../i18n';
+import { renderWithToasts } from '@mustardseednetworks/ui-shared/test/renderWithToasts';
 import { ApiError } from '../../api/errors';
 import { installContentBundleWithProgress } from '../../api/library-client';
-import { renderWithToasts } from '../../test/renderWithToasts';
 import { ContentBundleUploader } from './ContentBundleUploader';
 
 vi.mock('../../api/library-client', () => ({
@@ -58,7 +58,7 @@ describe('ContentBundleUploader', () => {
 
     await waitFor(() => expect(installContentBundleWithProgress).toHaveBeenCalledTimes(1));
 
-    const toast = await screen.findByRole('alert');
+    const toast = await screen.findByTestId('toast');
     expect(toast).toHaveTextContent('Content bundle installed');
     expect(toast).toHaveTextContent('1 networks, 1 walks, 1 pcaps');
 

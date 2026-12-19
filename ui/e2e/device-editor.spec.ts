@@ -113,7 +113,10 @@ test.describe('Device Editor API wiring', () => {
 
     await expect(page).toHaveURL(/\/device-config\/edge-switch-01$/);
     await expect(page.getByRole('textbox', { name: 'Hostname' })).toHaveValue('edge-switch-01');
-    expect(Object.keys(createPayload ?? {}).sort((a, b) => a.localeCompare(b))).toEqual(['hostname', 'rawYaml']);
+    expect(Object.keys(createPayload ?? {}).sort((a, b) => a.localeCompare(b))).toEqual([
+      'hostname',
+      'rawYaml',
+    ]);
     expect(createPayload?.hostname).toBe('edge-switch-01');
     // The document is the daemon's own YAML — snake_case keys, and only the
     // fields the author actually set.

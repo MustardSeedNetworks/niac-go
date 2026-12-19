@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../../api/errors';
 import type { SimulationRecovery } from '../../api/types';
 import '../../i18n';
-import { renderWithToasts } from '../../test/renderWithToasts';
+import { renderWithToasts } from '@mustardseednetworks/ui-shared/test/renderWithToasts';
 import { SavedSessionRecoveryCard } from './SavedSessionRecoveryCard';
 
 const forgetSavedSession = vi.fn<(sessionId: string) => Promise<{ status: string }>>();

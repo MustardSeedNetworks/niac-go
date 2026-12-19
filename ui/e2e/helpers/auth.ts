@@ -1,5 +1,3 @@
-import type { Page } from '@playwright/test';
-
 /**
  * Shared E2E helpers — niac flavor.
  *
@@ -8,11 +6,8 @@ import type { Page } from '@playwright/test';
  * end to end against a daemon of its own. Every other suite authenticates the
  * way automation does: the daemons the configs start load an admin-scoped API
  * token, and the browser presents it as a bearer on every request, so a spec
- * about the topology page does not also test sign-in. The file shape
- * (TEST_CREDENTIALS, AUTH_STORAGE_STATE, disableAnimations) is kept parallel
- * to seed and stem.
- *
- * Each repo owns its own copy — do not import from seed/stem.
+ * about the topology page does not also test sign-in. AUTH_STORAGE_STATE
+ * and disableAnimations come from @mustardseednetworks/ui-shared/e2e/auth.
  */
 
 /** The administrator auth.e2e.ts creates on a fresh daemon. */
@@ -39,28 +34,4 @@ export function tokenFileShell(rootVar: string): { setup: string; flag: string }
     setup: `printf '%s' '${json}' > ${file} && chmod 600 ${file} && `,
     flag: ` --token-file ${file}`,
   };
-}
-
-/**
- * Path (relative to `ui/`) where global-setup persists the (empty) storage
- * state. Mirrors the seed/stem path so per-spec storageState overrides use
- * the same literal.
- */
-export const AUTH_STORAGE_STATE = 'playwright/.auth/user.json';
-
-/**
- * Disable CSS transitions/animations on the page. The dropdown,
- * drawer, and topology-graph transitions otherwise race Playwright's
- * scroll-into-view + actionability checks under parallel CI load,
- * causing intermittent click failures on deep elements. Must be
- * called before `page.goto()` so the style installs on every
- * navigation.
- */
-export async function disableAnimations(page: Page): Promise<void> {
-  await page.addInitScript(() => {
-    const style = document.createElement('style');
-    style.textContent =
-      '*,*::before,*::after{transition:none!important;animation:none!important;scroll-behavior:auto!important}';
-    document.documentElement.appendChild(style);
-  });
 }

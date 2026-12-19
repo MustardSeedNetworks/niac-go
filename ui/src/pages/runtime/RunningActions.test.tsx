@@ -4,7 +4,7 @@ import { MemoryRouter } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../../api/errors';
 import '../../i18n';
-import { renderWithToasts } from '../../test/renderWithToasts';
+import { renderWithToasts } from '@mustardseednetworks/ui-shared/test/renderWithToasts';
 import { RunningActions } from './RunningActions';
 
 const fetchConfig = vi.fn();

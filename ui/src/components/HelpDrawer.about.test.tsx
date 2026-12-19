@@ -17,10 +17,7 @@ describe('HelpDrawer — About / version surface', () => {
       buildTime: '2026-05-29T00:00:00Z',
       uiBuildHash: 'abc123',
     };
-    vi.spyOn(globalThis, 'fetch').mockImplementation((async () => ({
-      ok: true,
-      json: async () => payload,
-    })) as unknown as typeof fetch);
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async () => Response.json(payload));
 
     render(<HelpDrawer isOpen={true} onClose={() => undefined} />);
     const badge = await screen.findByTestId('help-drawer-version');
@@ -31,7 +28,7 @@ describe('HelpDrawer — About / version surface', () => {
     expect(badge).toHaveTextContent(/NIAC/);
   });
 
-  it('renders a fallback version when /__version is unreachable', async () => {
+  it('reads unknown, not dev, when /__version is unreachable', async () => {
     vi.spyOn(globalThis, 'fetch').mockImplementation((async () => {
       throw new Error('network');
     }) as unknown as typeof fetch);
@@ -39,6 +36,8 @@ describe('HelpDrawer — About / version surface', () => {
     render(<HelpDrawer isOpen={true} onClose={() => undefined} />);
     const badge = await screen.findByTestId('help-drawer-version');
     expect(badge).toBeInTheDocument();
-    expect(badge).toHaveTextContent(/NIAC v/);
+    await waitFor(() => {
+      expect(badge).toHaveTextContent('NIAC vunknown');
+    });
   });
 });
