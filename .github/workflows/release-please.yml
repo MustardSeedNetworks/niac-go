@@ -379,20 +379,23 @@ jobs:
       # commit that lands between arming and the queue taking the PR. CI's
       # `Release Notes` job closes that window by running the same check on
       # the merge-queue tree; this is the last word, on the tag itself.
-      - name: Verify the tag's contents match its changelog entry
+      - name: Fetch the tagged tree
         if: steps.release.outputs.release_created
         env:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
-          TAG_NAME: ${{ steps.release.outputs.tag_name }}
         run: |
           set -euo pipefail
           # This job deliberately performs no checkout (see the workflow_run
           # note above), so fetch just what the check reads.
-          tmp="$(mktemp -d)"
-          git clone --quiet --filter=blob:none "https://github.com/${GITHUB_REPOSITORY}.git" "${tmp}/repo"
-          cd "${tmp}/repo"
+          git clone --quiet --filter=blob:none "https://github.com/${GITHUB_REPOSITORY}.git" .
           git fetch --quiet --tags
-          python3 scripts/check-release-notes.py "${TAG_NAME}"
+
+      - name: Verify the tag's contents match its changelog entry
+        if: steps.release.outputs.release_created
+        uses: MustardSeedNetworks/.github/.github/actions/repo-checks@4f238e92acb99cd36a35254fe299ba7bdae45d28 # v1.19.7
+        with:
+          checks: release-notes
+          args: ${{ steps.release.outputs.tag_name }}
 
       - name: Output release info
         if: steps.release.outputs.release_created

@@ -142,7 +142,7 @@ jobs:
       - name: Set up Node.js
         # The Node/npm pin lives in the composite action, same as ci.yml, so
         # the release path cannot drift from what CI tested against.
-        uses: ./.github/actions/setup-node
+        uses: MustardSeedNetworks/.github/.github/actions/setup-node@4f238e92acb99cd36a35254fe299ba7bdae45d28 # v1.19.7
         with:
           # No npm cache on the release path. This job's output is published
           # and attested, so a poisoned cache entry restored from a branch
@@ -269,7 +269,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: ./.github/actions/setup-go
+      - uses: MustardSeedNetworks/.github/.github/actions/setup-go@4f238e92acb99cd36a35254fe299ba7bdae45d28 # v1.19.7
 
       - name: Download UI dist
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -344,7 +344,12 @@ jobs:
           # CGO_ENABLED=0 (e.g. a go.mod change reintroducing a pure-Go pcap
           # shim).
           go version -m niac.exe | grep -q 'CGO_ENABLED=1'
-          scripts/assert-release-go.sh niac.exe
+
+      - name: Assert niac.exe was built with the go.mod toolchain
+        uses: MustardSeedNetworks/.github/.github/actions/repo-checks@4f238e92acb99cd36a35254fe299ba7bdae45d28 # v1.19.7
+        with:
+          checks: release-go
+          args: niac.exe
 
       - name: Upload niac.exe
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -386,7 +391,7 @@ jobs:
         run: dpkg --add-architecture arm64
 
       - name: Install libpcap headers for amd64 + arm64
-        uses: MustardSeedNetworks/.github/.github/actions/apt-install@4c1fa78cdf9e3003d5fef9a85e60f20e73b0e06c # v1.19.5
+        uses: MustardSeedNetworks/.github/.github/actions/apt-install@4f238e92acb99cd36a35254fe299ba7bdae45d28 # v1.19.7
         timeout-minutes: 10
         # goreleaser-cross ships compilers but not libpcap headers. gopacket/pcap
         # needs pcap.h + libpcap.so (and its transitive link deps: libdbus-1-3,
@@ -542,8 +547,9 @@ jobs:
           rm -rf /tmp/gh.tar.gz "/tmp/gh_${GH_CLI_VERSION}_linux_amd64"
 
       - name: Assert release toolchain matches go.mod
-        shell: bash
-        run: scripts/assert-release-go.sh
+        uses: MustardSeedNetworks/.github/.github/actions/repo-checks@4f238e92acb99cd36a35254fe299ba7bdae45d28 # v1.19.7
+        with:
+          checks: release-go
 
       - name: Run goreleaser (snapshot/dry-run)
         if: ${{ github.event_name == 'workflow_dispatch' }}
@@ -560,8 +566,10 @@ jobs:
         run: goreleaser release --clean
 
       - name: Assert release binaries were built with the go.mod toolchain
-        shell: bash
-        run: scripts/assert-release-go.sh dist
+        uses: MustardSeedNetworks/.github/.github/actions/repo-checks@4f238e92acb99cd36a35254fe299ba7bdae45d28 # v1.19.7
+        with:
+          checks: release-go
+          args: dist
 
       - name: Package Windows archives
         # goreleaser can't build these (see .goreleaser.yml), so replicate
@@ -960,7 +968,7 @@ jobs:
 
       - name: Install corpus-checkout + bundle prerequisites
         if: env.HAS_CONTENT_KEY == 'true'
-        uses: MustardSeedNetworks/.github/.github/actions/apt-install@4c1fa78cdf9e3003d5fef9a85e60f20e73b0e06c # v1.19.5
+        uses: MustardSeedNetworks/.github/.github/actions/apt-install@4f238e92acb99cd36a35254fe299ba7bdae45d28 # v1.19.7
         timeout-minutes: 10
         # goreleaser-cross is Go-focused; make sure ssh (deploy-key checkout),
         # python3 and make (bundle generation) are present.
