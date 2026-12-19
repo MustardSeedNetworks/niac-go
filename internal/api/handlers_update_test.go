@@ -44,21 +44,31 @@ func newReleaseMirror(t *testing.T, latest string) *releaseMirror {
 	return m
 }
 
-// useUpdates gives server a checker over dataDir that reaches the mirror.
+// useUpdates gives server a checker over dataDir that reaches the mirror, on
+// a daemon whose administrator is set up.
 func useUpdates(t *testing.T, server *Server, mirror *releaseMirror) string {
+	t.Helper()
+	return useUpdatesWith(t, server, mirror, func() (bool, error) { return true, nil })
+}
+
+func useUpdatesWith(t *testing.T, server *Server, mirror *releaseMirror, setupComplete func() (bool, error)) string {
 	t.Helper()
 	dataDir := server.cfg.DataDir
 	if dataDir == "" {
 		dataDir = t.TempDir()
 		server.cfg.DataDir = dataDir
 	}
-	server.updates = &update.Checker{
-		Product: updatepolicy.Product(),
-		DataDir: dataDir,
-		Running: "1.2.3",
-		Client:  mirror.server.Client(),
-		Log:     slog.New(slog.DiscardHandler),
+	checker, err := update.NewChecker(updatepolicy.Product(), dataDir, "1.2.3", setupComplete)
+	if err != nil {
+		t.Fatal(err)
 	}
+	transport, ok := mirror.server.Client().Transport.(*http.Transport)
+	if !ok {
+		t.Fatal("the mirror's client has no *http.Transport")
+	}
+	checker.Transport = transport
+	checker.Log = slog.New(slog.DiscardHandler)
+	server.updates = checker
 	return dataDir
 }
 
@@ -299,6 +309,19 @@ func TestUpdateCheckNeedsCheckingOn(t *testing.T) {
 	mux.ServeHTTP(rec, req)
 	if rec.Code != http.StatusConflict || mirror.requests.Load() != 0 {
 		t.Fatalf("check with checking off: %d, %d requests; want 409 and none", rec.Code, mirror.requests.Load())
+	}
+}
+
+// TestUpdateCheckWaitsForSetup: with checking on, a daemon whose administrator
+// is not set up asks no release source (FR-F1).
+func TestUpdateCheckWaitsForSetup(t *testing.T) {
+	server, _, _ := newLibraryInstallServer(t, tokenstore.ScopeAdmin)
+	mirror := newReleaseMirror(t, "v1.3.0")
+	dataDir := useUpdatesWith(t, server, mirror, func() (bool, error) { return false, nil })
+	saveUpdateSettings(t, dataDir, update.Settings{Check: true, Source: mirror.server.URL})
+	_, _ = server.updates.Check(context.Background())
+	if n := mirror.requests.Load(); n != 0 {
+		t.Fatalf("unclaimed daemon made %d release requests", n)
 	}
 }
 

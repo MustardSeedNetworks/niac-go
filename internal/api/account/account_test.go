@@ -433,7 +433,7 @@ func TestClaimRefusesAClaimedStore(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err = account.Claim(store, "intruder", hash); !errors.Is(err, account.ErrClaimed) {
+	if err = store.Claim("intruder", hash); !errors.Is(err, credstore.ErrClaimed) {
 		t.Fatalf("Claim = %v, want ErrClaimed", err)
 	}
 }

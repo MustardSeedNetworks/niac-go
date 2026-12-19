@@ -57,3 +57,13 @@ const SocketPath = "/run/niac-attachment-approve.sock"
 
 // ServiceAccount is the account whose requests the root helper accepts.
 const ServiceAccount = "niac"
+
+// Product is niac's policy file and root helper, for roots' ifpolicy.
+func Product() ifpolicy.Product[Policy] {
+	return ifpolicy.Product[Policy]{
+		Codec:          Codec{},
+		Path:           DefaultPath(),
+		SocketPath:     SocketPath,
+		ServiceAccount: ServiceAccount,
+	}
+}

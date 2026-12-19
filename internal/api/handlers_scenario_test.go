@@ -34,7 +34,7 @@ func TestScenarioGenerateRefusals(t *testing.T) {
 		},
 		{
 			name: "unknown field", body: `{"sitez":1}`, wantStatus: http.StatusBadRequest,
-			wantCode: apierr.InvalidInput, wantText: `"sitez"`,
+			wantCode: apierr.InvalidInput, wantText: "sitez",
 		},
 	}
 	for _, tt := range tests {

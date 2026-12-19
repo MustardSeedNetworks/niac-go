@@ -298,7 +298,7 @@ func (d *Daemon) Start() error {
 		DataDir:             d.cfg.DataDir,
 		InstallPack:         d.InstallPack,
 		RequestRestart:      d.RequestRestart,
-		Updates:             d.updateChecker(),
+		UpdateProduct:       updatepolicy.Product(),
 		StartUpdateTrigger:  updatepolicy.StartTrigger,
 		// Stack, Config, etc. will be nil until simulation starts
 	}

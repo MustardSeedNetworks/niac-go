@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"time"
 
+	"github.com/MustardSeedNetworks/roots/pkg/atomicfile"
+
 	"github.com/MustardSeedNetworks/niac-go/internal/config"
 	"github.com/MustardSeedNetworks/niac-go/internal/protocols"
 	"github.com/MustardSeedNetworks/niac-go/internal/topology"
@@ -59,6 +61,10 @@ func (s *Server) readConfigDocument() (*configDocument, int, error) {
 	}, http.StatusOK, nil
 }
 
+// configFileMode is owner-only: the config can carry SNMP communities and
+// other device secrets.
+const configFileMode = 0o600
+
 func (s *Server) writeConfigFile(content string) error {
 	// SECURITY FIX #161: Thread-safe access to ConfigPath
 	cfgPath := s.configPath()
@@ -69,42 +75,8 @@ func (s *Server) writeConfigFile(content string) error {
 		return fmt.Errorf("create config directory: %w", mkdirErr)
 	}
 
-	tmp, createErr := os.CreateTemp(dir, ".niac-config-*")
-	if createErr != nil {
-		return fmt.Errorf("create temp file: %w", createErr)
-	}
-
-	tmpPath := tmp.Name()
-
-	defer func() { _ = os.Remove(tmpPath) }()
-
-	_, writeErr := tmp.WriteString(content)
-	if writeErr != nil {
-		_ = tmp.Close()
-
-		return fmt.Errorf("write temp file: %w", writeErr)
-	}
-
-	syncErr := tmp.Sync()
-	if syncErr != nil {
-		_ = tmp.Close()
-
-		return fmt.Errorf("sync temp file: %w", syncErr)
-	}
-
-	closeErr := tmp.Close()
-	if closeErr != nil {
-		return fmt.Errorf("close temp file: %w", closeErr)
-	}
-
-	chmodErr := os.Chmod(tmpPath, 0o600)
-	if chmodErr != nil {
-		return fmt.Errorf("chmod temp file: %w", chmodErr)
-	}
-
-	renameErr := os.Rename(tmpPath, cfgPath)
-	if renameErr != nil {
-		return fmt.Errorf("replace config: %w", renameErr)
+	if writeErr := atomicfile.WriteFile(cfgPath, []byte(content), configFileMode); writeErr != nil {
+		return fmt.Errorf("replace config: %w", writeErr)
 	}
 
 	return nil

@@ -65,7 +65,7 @@ func (s *Server) handleSetupComplete(w http.ResponseWriter, r *http.Request) {
 			"The setup code does not match or has expired.",
 			"Reload the setup page and run the command it shows to read the current code; "+
 				"a code that expired is replaced when the page reloads.").WithField("code"))
-	case errors.Is(err, setupcode.ErrNoCode), errors.Is(err, account.ErrClaimed):
+	case errors.Is(err, setupcode.ErrNoCode), errors.Is(err, credstore.ErrClaimed):
 		writeAPIError(w, r, apierr.New(apierr.Conflict, "NIAC is already set up.", "Sign in instead."))
 	default:
 		s.accountFailure(w, r, err)
@@ -80,8 +80,7 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 	tokens, err := s.account.Login(r.Context(), s.clientIP(r), req.Username, req.Password)
 	switch {
 	case err == nil:
-		s.logger.InfoContext(r.Context(), "Signed in", "event", "auth.login", "username", req.Username,
-			"clientIP", s.clientIP(r))
+		authlog.Succeeded(r.Context(), s.logger, r, authlog.EventLogin, s.clientIP(r), req.Username)
 		s.startSession(w, r, req.Username, tokens)
 	case errors.Is(err, lockout.ErrLocked):
 		authlog.Forbidden(
@@ -127,7 +126,7 @@ func (s *Server) handleRefresh(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) handleLogout(w http.ResponseWriter, r *http.Request) {
 	if username := s.account.Sessions().Logout(w, r); username != "" {
-		s.logger.InfoContext(r.Context(), "Signed out", "event", "auth.logout", "username", username)
+		authlog.Succeeded(r.Context(), s.logger, r, authlog.EventLogout, s.clientIP(r), username)
 	}
 	w.WriteHeader(http.StatusNoContent)
 }

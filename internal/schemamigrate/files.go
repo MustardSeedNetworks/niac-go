@@ -7,6 +7,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/MustardSeedNetworks/roots/pkg/atomicfile"
 )
 
 // maxScenarioBytes bounds what one migration reads into memory. The largest
@@ -83,7 +85,7 @@ func File(path, backupDir string) (bool, error) {
 	if backupErr := Backup(path, source, info.Mode().Perm(), backupDir); backupErr != nil {
 		return false, backupErr
 	}
-	return true, Replace(path, migrated, info.Mode().Perm())
+	return true, atomicfile.WriteFile(path, migrated, info.Mode().Perm())
 }
 
 // Backup writes the pre-migration bytes of path below backupDir.
@@ -108,24 +110,4 @@ func Backup(path string, source []byte, mode fs.FileMode, backupDir string) erro
 		return fmt.Errorf("back up %s: %w", path, err)
 	}
 	return nil
-}
-
-// Replace swaps path's content for data in one rename, so a crash leaves
-// either the old file or the new one.
-func Replace(path string, data []byte, mode fs.FileMode) error {
-	temp, err := os.CreateTemp(filepath.Dir(path), "."+filepath.Base(path)+".migrate-*")
-	if err != nil {
-		return err
-	}
-	name := temp.Name()
-	_, writeErr := temp.Write(data)
-	closeErr := temp.Close()
-	if err = errors.Join(writeErr, closeErr, os.Chmod(name, mode)); err != nil {
-		_ = os.Remove(name)
-		return err
-	}
-	if err = os.Rename(name, path); err != nil {
-		_ = os.Remove(name)
-	}
-	return err
 }

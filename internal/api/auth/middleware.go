@@ -103,15 +103,9 @@ func Middleware(d Deps, next http.HandlerFunc) http.HandlerFunc {
 					"for the command line or a browser."
 			}
 			d.WriteErr(w, r, http.StatusUnauthorized, code, message)
-			d.Logger.WarnContext(r.Context(),
-				"[API] Unauthorized request",
-				"event", "auth.unauthorized",
-				"requestID", requestID,
-				"clientIP", clientIP,
-				"userAgent", r.UserAgent(),
-				"path", r.URL.Path,
-				"tokenPresent", token != "",
-			)
+			authlog.Forbidden(r.Context(),
+				d.Logger.With("requestID", requestID, "userAgent", r.UserAgent(), "tokenPresent", token != ""),
+				r, authlog.ReasonCredentials, clientIP, "")
 
 			return
 		}

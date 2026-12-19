@@ -16,20 +16,6 @@ import (
 	"github.com/MustardSeedNetworks/niac-go/internal/updatepolicy"
 )
 
-// updateChecker is the API's look for a newer release (ADR 0012), over the
-// data directory the update verb reads. Nil without one.
-func (d *Daemon) updateChecker() *update.Checker {
-	if d.cfg.DataDir == "" {
-		return nil
-	}
-	return &update.Checker{
-		Product: updatepolicy.Product(),
-		DataDir: d.cfg.DataDir,
-		Running: d.cfg.Version,
-		Log:     slog.Default(),
-	}
-}
-
 // reraisedBy names the daemon in an install request it raises again once the
 // simulation that held the update back has stopped.
 const reraisedBy = "niac (after the simulation stopped)"
