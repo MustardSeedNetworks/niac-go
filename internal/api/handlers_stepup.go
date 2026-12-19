@@ -75,8 +75,7 @@ func (s *Server) handleStepUp(w http.ResponseWriter, r *http.Request) {
 	token, expires, err := s.account.StepUp(r.Context(), s.clientIP(r), claims, req.Password)
 	switch {
 	case err == nil:
-		s.logger.InfoContext(r.Context(), "Password re-entered to confirm a sensitive action",
-			"event", "auth.step_up", "username", claims.Username, "clientIP", s.clientIP(r))
+		authlog.Succeeded(r.Context(), s.logger, r, authlog.EventStepUp, s.clientIP(r), claims.Username)
 		resolver().WriteJSON(w, r, http.StatusOK, StepUpResponse{Token: token, ExpiresAt: expires})
 	case errors.Is(err, lockout.ErrLocked):
 		authlog.Forbidden(r.Context(), s.logger, r, authlog.ReasonLocked, s.clientIP(r), claims.Username)

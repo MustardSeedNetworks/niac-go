@@ -3,7 +3,7 @@ module github.com/MustardSeedNetworks/niac-go
 go 1.27.5
 
 require (
-	github.com/MustardSeedNetworks/roots v0.59.0
+	github.com/MustardSeedNetworks/roots v0.61.0
 	github.com/fatih/color v1.19.0
 	github.com/go-playground/validator/v10 v10.30.6
 	github.com/gopacket/gopacket v1.8.1
@@ -115,6 +115,7 @@ require (
 	google.golang.org/genproto/googleapis/rpc v0.0.0-20261019180522-ce908d29299b // indirect
 	google.golang.org/grpc v1.85.0 // indirect
 	google.golang.org/protobuf v1.36.12 // indirect
+	gopkg.in/natefinch/lumberjack.v2 v2.2.1 // indirect
 	honnef.co/go/tools v0.8.2 // indirect
 	k8s.io/klog/v2 v2.140.0 // indirect
 )

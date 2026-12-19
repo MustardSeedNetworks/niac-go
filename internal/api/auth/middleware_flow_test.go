@@ -118,28 +118,28 @@ func TestMiddleware_Flow(t *testing.T) {
 		{
 			name: "no credentials is refused", tokens: store,
 			want:     outcome{status: 401, code: "unauthorized"},
-			wantLogs: []string{"auth.unauthorized"},
+			wantLogs: []string{"auth.forbidden"},
 		},
 		{
 			name: "unknown bearer is refused the same way as none", tokens: store, header: "Bearer nope",
 			want:     outcome{status: 401, code: "unauthorized"},
-			wantLogs: []string{"auth.unauthorized"},
+			wantLogs: []string{"auth.forbidden"},
 		},
 		{
 			name: "authorization without Bearer prefix is treated as a raw token", tokens: store, header: "Basic rw",
 			want:     outcome{status: 401, code: "unauthorized"},
-			wantLogs: []string{"auth.unauthorized"},
+			wantLogs: []string{"auth.forbidden"},
 		},
 		{
 			name: "nil token store refuses instead of panicking", header: "Bearer rw",
 			want:     outcome{status: 401, code: "unauthorized"},
-			wantLogs: []string{"auth.unauthorized"},
+			wantLogs: []string{"auth.forbidden"},
 		},
 		{
 			name: "a daemon with no administrator says setup is required", tokens: store, unclaimed: true,
 			header:   "Bearer nope",
 			want:     outcome{status: 401, code: auth.CodeSetupRequired},
-			wantLogs: []string{"auth.unauthorized"},
+			wantLogs: []string{"auth.forbidden"},
 		},
 		{
 			name: "an API token still works before setup", tokens: store, unclaimed: true, header: "Bearer rw",
@@ -213,7 +213,7 @@ func TestMiddleware_UnauthorizedLogNeverContainsToken(t *testing.T) {
 
 	var found bool
 	for _, r := range records {
-		if r["event"] != "auth.unauthorized" {
+		if r["event"] != "auth.forbidden" || r["reason"] != "credentials" {
 			continue
 		}
 		found = true
@@ -227,7 +227,7 @@ func TestMiddleware_UnauthorizedLogNeverContainsToken(t *testing.T) {
 		}
 	}
 	if !found {
-		t.Fatal("no auth.unauthorized record")
+		t.Fatal("no auth.forbidden reason=credentials record")
 	}
 }
 

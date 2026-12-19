@@ -17,12 +17,14 @@ import (
 	"strings"
 	"time"
 
+	"github.com/MustardSeedNetworks/roots/pkg/credstore"
 	"github.com/MustardSeedNetworks/roots/pkg/instance"
 	"github.com/MustardSeedNetworks/roots/pkg/release"
 	"github.com/MustardSeedNetworks/roots/pkg/update"
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
 
+	"github.com/MustardSeedNetworks/niac-go/internal/api/account"
 	"github.com/MustardSeedNetworks/niac-go/internal/updatepolicy"
 )
 
@@ -126,7 +128,7 @@ func runUpdateCommand(
 	case settingsFlags:
 		return changeUpdateSettings(out, log, dataDir, opts, set)
 	case opts.scheduled:
-		return scheduledUpdate(ctx, log, dataDir, func(source string) error {
+		return scheduledUpdate(ctx, log, dataDir, setupComplete(dataDir), func(source string) error {
 			return installUpdate(ctx, log, dataDir, info.version, source)
 		})
 	default:
@@ -249,15 +251,30 @@ func ensureUpdateDataDir(dataDir string) error {
 	return update.ShareWithDataDir(dataDir, filepath.Dir(dataDir))
 }
 
+// setupComplete is the update gate's setup predicate for the verb, which runs
+// as root beside the daemon: it reads the credential store under dataDir on
+// every call, so it sees a claim the daemon made after the verb started, and
+// never creates the store.
+func setupComplete(dataDir string) func() (bool, error) {
+	return func() (bool, error) {
+		trust, err := setupTrust(dataDir, windowsDataDir(), credstore.ProcessTrust)
+		if err != nil {
+			return false, err
+		}
+		return credstore.ClaimedAt(account.DirsUnder(dataDir).Store, credstore.Options{Trust: trust})
+	}
+}
+
 // scheduledUpdate is what the triggers run. It decides from the data
 // directory alone, before any network call, whether anything is due. The
 // updater takes a due request only once it holds the run lock, so a request
 // made while a simulation runs is left in place: the daemon raises it again
 // when the last simulation stops, so it installs then.
 func scheduledUpdate(
-	ctx context.Context, log *slog.Logger, dataDir string, install func(source string) error,
+	ctx context.Context, log *slog.Logger, dataDir string,
+	setupComplete func() (bool, error), install func(source string) error,
 ) error {
-	trigger, settings, dropped, err := update.Due(dataDir)
+	trigger, settings, dropped, err := update.Due(dataDir, setupComplete)
 	if dropped {
 		log.InfoContext(ctx, "an install request was dropped: checking for updates is off",
 			"event", "update.skipped", "reason", "off")
@@ -319,7 +336,13 @@ func newUpdater(ctx context.Context, log *slog.Logger, dataDir, running, source 
 	if err != nil {
 		return nil, err
 	}
-	src, err := release.ParseSource(source, updatepolicy.Product().Repository, http.DefaultClient)
+	gate, err := update.CalloutGate(dataDir, setupComplete(dataDir))
+	if err != nil {
+		return nil, err
+	}
+	src, err := release.ParseSource(
+		source, updatepolicy.Product().Repository, &http.Client{Transport: gate.Transport(nil)},
+	)
 	if err != nil {
 		return nil, err
 	}

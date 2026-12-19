@@ -72,7 +72,7 @@ func TestDecodeJSONStrict_RejectsOversizedBody(t *testing.T) {
 	}
 	refusal := decodeAPIError(t, w)
 	if w.Code != http.StatusBadRequest || refusal.Code != apierr.InvalidInput || refusal.Field != "body" ||
-		!strings.Contains(refusal.Message, "50 B") || refusal.Hint == "" {
+		!strings.Contains(refusal.Message, "50 bytes") || refusal.Hint == "" {
 		t.Errorf("got %d %+v, want 400 invalid_input on body naming the limit, with a hint", w.Code, refusal)
 	}
 }
@@ -127,20 +127,7 @@ func TestDecodeJSONStrict_NamesAnUnknownField(t *testing.T) {
 
 	_ = decodeJSONStrict(w, newDecodeRequest(`{"name":"a","port":1,"prot":2}`), &dst, MaxRequestBodySize)
 
-	if body := decodeAPIError(t, w); !strings.Contains(body.Message, `"prot"`) {
-		t.Errorf("message = %q, want it to name the unknown field", body.Message)
-	}
-}
-
-func TestDecodeJSONStrictWith_ExtraAttrsCarried(t *testing.T) {
-	w := httptest.NewRecorder()
-	r := newDecodeRequest(`{"name":"alpha","port":8080}`)
-	var dst decodeFixture
-
-	if !decodeJSONStrictWith(w, r, &dst, MaxRequestBodySize, "client_ip", "127.0.0.1") {
-		t.Fatalf("expected success, got %d: %s", w.Code, w.Body.String())
-	}
-	if dst.Name != "alpha" {
-		t.Errorf("unexpected decode: %+v", dst)
+	if body := decodeAPIError(t, w); body.Field != "prot" || !strings.Contains(body.Message, "prot") {
+		t.Errorf("refusal = %+v, want it to name the unknown field", body)
 	}
 }

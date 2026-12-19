@@ -326,9 +326,10 @@ type ServerConfig struct {
 	// login keeps its credential store, setup code and recovery token in
 	// private directories under it. Start refuses to run without it.
 	DataDir string
-	// Updates looks for a newer release over DataDir while the operator has
-	// turned checking on (ADR 0012). Nil serves no update surface.
-	Updates *update.Checker
+	// UpdateProduct is the release this daemon looks for once the
+	// administrator is set up and the operator turned checking on (ADR 0012).
+	// The zero Product serves no update surface.
+	UpdateProduct update.Product
 	// StartUpdateTrigger runs the update trigger once an install request is
 	// saved, where no file watch does (Windows). Nil leaves it to the watch.
 	StartUpdateTrigger func(context.Context) error
@@ -584,7 +585,6 @@ func NewServer(cfg ServerConfig) *Server {
 		simulations:   make(map[string]simulationAPIState),
 	}
 	srv.tokens, srv.tokenFileErr = initialTokenStore(cfg)
-	srv.updates = cfg.Updates
 	srv.startUpdateTrigger = cfg.StartUpdateTrigger
 	return srv
 }
@@ -708,6 +708,9 @@ func (s *Server) Start() error {
 		return s.tokenFileErr
 	}
 	if err := s.openAccount(); err != nil {
+		return err
+	}
+	if err := s.openUpdateChecker(); err != nil {
 		return err
 	}
 	if s.cfg.Addr != "" {

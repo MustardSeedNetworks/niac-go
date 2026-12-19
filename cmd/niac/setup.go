@@ -119,9 +119,10 @@ func runSetup(cmd *cobra.Command, opts setupOptions) error {
 	if err != nil {
 		return fmt.Errorf("open the credential store: %w", err)
 	}
-	if err = account.Claim(store, opts.username, hash); err != nil {
-		if errors.Is(err, account.ErrClaimed) {
-			return fmt.Errorf("%w; reset a forgotten password with the recovery file instead", err)
+	if err = store.Claim(opts.username, hash); err != nil {
+		if errors.Is(err, credstore.ErrClaimed) {
+			return fmt.Errorf("the administrator account is already set up; "+
+				"reset a forgotten password with the recovery file instead: %w", err)
 		}
 		return err
 	}

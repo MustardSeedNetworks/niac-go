@@ -12,8 +12,6 @@ package api
 import (
 	"net/http"
 
-	"github.com/MustardSeedNetworks/roots/pkg/apierr"
-	"github.com/MustardSeedNetworks/roots/pkg/httpserver"
 	"github.com/MustardSeedNetworks/roots/pkg/truststore"
 )
 
@@ -26,36 +24,12 @@ const certificateProduct = "NIAC"
 // trusted through its CA, and making its leaf a root would trust the wrong
 // thing.
 func (s *Server) handleCertificateDownload(w http.ResponseWriter, r *http.Request) {
-	format := r.URL.Query().Get("format")
-	if format != "macos" && format != "crt" {
-		writeAPIError(w, r, apierr.New(apierr.InvalidInput, "Choose which download you want.",
-			"Ask for format=macos (a profile for macOS) or format=crt (a certificate for Windows and Linux).").
-			WithField("format"))
-		return
-	}
-	path := s.activeCertPath()
-	cert, err := truststore.ValidateCertFile(path)
-	if err != nil {
-		writeAPIError(w, r, internalFault(err, "NIAC could not read the certificate it serves."))
-		return
-	}
-	if err = httpserver.CheckTrustAnchor(cert, ServerCertOptions()); err != nil {
-		writeAPIError(w, r, apierr.Wrap(
-			err,
-			apierr.Precondition,
-			"This NIAC serves a certificate it did not generate, so there is nothing for this download to trust.",
-			"Trust the authority that issued that certificate instead; your browser already does if it is a public one.",
-		))
-		return
-	}
-	body, contentType, name := truststore.PEM(cert), truststore.CertificateContentType, "niac.crt"
-	if format == "macos" {
-		body, contentType, name = truststore.MobileConfig(cert, certificateProduct),
-			truststore.MobileConfigContentType, "niac.mobileconfig"
-	}
-	w.Header().Set("Content-Type", contentType)
-	w.Header().Set("Content-Disposition", `attachment; filename="`+name+`"`)
-	w.Header().Set("Cache-Control", "no-store")
-	w.WriteHeader(http.StatusOK)
-	_, _ = w.Write(body)
+	truststore.DownloadHandler(truststore.DownloadRoute{
+		Product:    certificateProduct,
+		CertPath:   s.activeCertPath,
+		Options:    ServerCertOptions(),
+		WriteError: writeAPIError,
+		LogHint: "Retry once. If it fails again, report the request ID shown with this error; " +
+			"the daemon log (niac.error.log) records the cause under it.",
+	}).ServeHTTP(w, r)
 }

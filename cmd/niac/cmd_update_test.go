@@ -103,6 +103,7 @@ func scheduledRun(t *testing.T, dataDir string, installErr error) (bool, error) 
 	t.Helper()
 	installed := false
 	err := scheduledUpdate(context.Background(), slog.New(slog.DiscardHandler), dataDir,
+		func() (bool, error) { return true, nil },
 		func(string) error {
 			release, err := update.NewRunGuard(dataDir).Acquire()
 			if errors.Is(err, update.ErrRunLockHeld) {

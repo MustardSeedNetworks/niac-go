@@ -10,6 +10,8 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/MustardSeedNetworks/roots/pkg/atomicfile"
+
 	"github.com/MustardSeedNetworks/niac-go/internal/sanitize"
 	"github.com/MustardSeedNetworks/niac-go/internal/walkmeta"
 )
@@ -326,22 +328,19 @@ func loadMapping(filename string, mapping *sanitize.Mapping) error {
 	return nil
 }
 
+// mappingFileMode is owner-only: the mapping turns sanitized output back into
+// the real addresses and names.
+const mappingFileMode = 0o600
+
 func saveMapping(filename string, mapping *sanitize.Mapping) error {
 	data, err := json.MarshalIndent(mapping, "", "  ")
 	if err != nil {
 		return fmt.Errorf("failed to marshal mapping: %w", err)
 	}
 
-	// Fix #68: Atomic write for mapping file
-	tempFile := filename + ".tmp"
-	writeErr := os.WriteFile(tempFile, data, 0o600)
-	if writeErr != nil {
-		return fmt.Errorf("failed to write temp mapping file: %w", writeErr)
-	}
-
-	renameErr := os.Rename(tempFile, filename)
-	if renameErr != nil {
-		return fmt.Errorf("failed to rename mapping file: %w", renameErr)
+	// Fix #68: a crash leaves the old mapping or the new one, never half.
+	if writeErr := atomicfile.WriteFile(filename, data, mappingFileMode); writeErr != nil {
+		return fmt.Errorf("failed to write mapping file: %w", writeErr)
 	}
 	return nil
 }

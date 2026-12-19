@@ -4,6 +4,7 @@ package api
 
 import (
 	"errors"
+	"fmt"
 	"net/http"
 	"time"
 
@@ -43,6 +44,22 @@ type UpdateState struct {
 	LastAttempt    *update.Status       `json:"lastAttempt"`
 	RequestPending bool                 `json:"requestPending"`
 	RunActive      bool                 `json:"runActive"`
+}
+
+// openUpdateChecker builds the look for a newer release (ADR 0012) over the
+// data directory the update verb reads. It asks no source while checking is
+// off or before the administrator is set up.
+func (s *Server) openUpdateChecker() error {
+	if s.cfg.UpdateProduct.Name == "" {
+		return nil
+	}
+	checker, err := update.NewChecker(s.cfg.UpdateProduct, s.cfg.DataDir, s.cfg.Version, s.account.Claimed)
+	if err != nil {
+		return fmt.Errorf("update checker: %w", err)
+	}
+	checker.Log = s.logger
+	s.updates = checker
+	return nil
 }
 
 func (s *Server) registerUpdateRoutes(reg *route.Registrar) {

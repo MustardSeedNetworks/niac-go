@@ -128,7 +128,7 @@ func TestSetupCommandRefusesAClaimedDaemon(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, err := runSetupCmd(t, "", "--generate-password", "--data-dir", dir)
-	if !errors.Is(err, account.ErrClaimed) {
+	if !errors.Is(err, credstore.ErrClaimed) {
 		t.Fatalf("second setup = %v, want ErrClaimed", err)
 	}
 }

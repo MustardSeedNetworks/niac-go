@@ -52,9 +52,6 @@ const (
 )
 
 var (
-	// ErrClaimed means setup was attempted on a daemon that already has its
-	// administrator. Recovery, not setup, replaces a lost password.
-	ErrClaimed = errors.New("account: the administrator account is already set up")
 	// ErrUnclaimed means recovery was attempted before setup.
 	ErrUnclaimed = errors.New("account: the administrator account is not set up yet")
 	// ErrSetupCode means setup is pending but the setup code file could not
@@ -221,6 +218,16 @@ func (a *Account) Unclaimed() bool {
 	return errors.Is(err, credstore.ErrUnclaimed)
 }
 
+// Claimed reports whether first-run setup is complete, for roots' callout
+// gate: an unreadable store is an error, so the gate stays closed.
+func (a *Account) Claimed() (bool, error) {
+	claimed, err := a.store.Claimed()
+	if err != nil {
+		return false, fmt.Errorf("read the credential store: %w", err)
+	}
+	return claimed, nil
+}
+
 // IssueLocal mints the daemon's credential for its own command line: a
 // pkg/session local credential for the administrator, bound to the account
 // epoch, so recovery ends it. ErrUnclaimed before setup: there is no
@@ -248,7 +255,7 @@ func (a *Account) IssueLocal() (session.Local, error) {
 func (a *Account) Setup(ctx context.Context, client, code, username, plaintext string) (session.Tokens, error) {
 	if a.setup == nil {
 		if _, err := a.store.Account(); err == nil {
-			return session.Tokens{}, ErrClaimed
+			return session.Tokens{}, credstore.ErrClaimed
 		}
 		return session.Tokens{}, fmt.Errorf("%w: %w", ErrSetupCode, a.setupErr)
 	}
@@ -260,7 +267,7 @@ func (a *Account) Setup(ctx context.Context, client, code, username, plaintext s
 		if err != nil {
 			return err
 		}
-		return Claim(a.store, username, hash)
+		return a.store.Claim(username, hash)
 	})
 	if err != nil && !errors.Is(err, setupcode.ErrLeftover) {
 		return session.Tokens{}, err
@@ -343,10 +350,7 @@ func (a *Account) Recover(ctx context.Context, client, token, plaintext string) 
 		if hashErr != nil {
 			return hashErr
 		}
-		return a.store.Update(func(acc *credstore.Account) error {
-			acc.PasswordHash, acc.TOTPSecret, acc.Passkeys = hash, "", nil
-			return nil
-		})
+		return a.store.ResetPassword(hash)
 	})
 	if err != nil && !errors.Is(err, recovery.ErrLeftover) {
 		return err
@@ -356,18 +360,6 @@ func (a *Account) Recover(ctx context.Context, client, token, plaintext string) 
 	a.logger.WarnContext(ctx, "Administrator password reset by recovery token",
 		"event", "auth.recovery.completed", "username", acct.Username)
 	return nil
-}
-
-// Claim writes the administrator into an unclaimed store. It is the one claim
-// path for the setup page and `niac setup`.
-func Claim(store *credstore.Store, username, passwordHash string) error {
-	return store.Update(func(acc *credstore.Account) error {
-		if acc.PasswordHash != "" {
-			return ErrClaimed
-		}
-		acc.Username, acc.PasswordHash = username, passwordHash
-		return nil
-	})
 }
 
 // guardedHash is HashPassword with the derivation under the login guard's
