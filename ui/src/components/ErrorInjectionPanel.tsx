@@ -6,6 +6,7 @@ import { DataTable, type DataTableColumn } from '@mustardseednetworks/ui-shared/
 import { FormField } from '@mustardseednetworks/ui-shared/FormField';
 import { Input } from '@mustardseednetworks/ui-shared/Input';
 import { Select } from '@mustardseednetworks/ui-shared/Select';
+import { useTableLabels } from '@mustardseednetworks/ui-shared/useTableLabels';
 import { useEffect, useState } from 'react';
 import { type SubmitHandler, useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
@@ -18,7 +19,6 @@ import { type ErrorInjectionFormFields, ErrorInjectionSchema } from '../schemas/
 import { ActionButton } from '../ui/ActionButton';
 import { useDialogLabels } from '../ui/dialogLabels';
 import { SmallText } from '../ui/Typography';
-import { useTableLabels } from '../ui/tableLabels';
 import { getErrorMessage } from '../utils/format';
 import { TableSection } from './TableSection';
 
@@ -27,6 +27,7 @@ export function ErrorInjectionPanel() {
   const permission = useActionPermission('inject');
   const { t } = useTranslation('errors');
   const { t: tPages } = useTranslation('pages');
+  const { t: tCommon } = useTranslation('common');
   const { data: errorInfo, error, refetch: refetchErrors } = useAppState('errorTypes');
   // Deep-link support: the Dashboard's Error Injection quick action links
   // here with ?errorType=<type> so a specific error type arrives
@@ -173,7 +174,9 @@ export function ErrorInjectionPanel() {
 
   const busy = isSubmitting || clearingBusy;
 
-  const labels = useTableLabels(t('injection.activeErrorsTitle').toLowerCase());
+  const labels = useTableLabels<(typeof activeRows)[number]>({
+    loading: tCommon('table.loading', { subject: t('injection.activeErrorsTitle').toLowerCase() }),
+  });
   const activeErrorColumns: DataTableColumn<(typeof activeRows)[number]>[] = [
     {
       key: 'deviceIp',

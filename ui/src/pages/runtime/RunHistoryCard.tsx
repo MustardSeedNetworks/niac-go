@@ -1,12 +1,12 @@
 import { Button } from '@mustardseednetworks/ui-shared/Button';
 import { Card } from '@mustardseednetworks/ui-shared/Card';
 import { CategoryChip } from '@mustardseednetworks/ui-shared/CategoryChip';
+import { useLocale } from '@mustardseednetworks/ui-shared/useLocale';
 import { History } from 'lucide-react';
 import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLocation } from 'react-router';
 import { iconSizes } from '../../constants/sizes';
-import { useLocale } from '../../hooks/useLocale';
 import { useRunHistory } from '../../hooks/useRunHistory';
 import { H2, SmallText } from '../../ui/Typography';
 import { formatDuration, formatNumber, formatTime } from '../../utils/format';

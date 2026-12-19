@@ -3,6 +3,7 @@ import { ConfirmDialog } from '@mustardseednetworks/ui-shared/ConfirmDialog';
 import { DataTable, type DataTableColumn } from '@mustardseednetworks/ui-shared/DataTable';
 import { StatusPill } from '@mustardseednetworks/ui-shared/StatusPill';
 import { Tooltip } from '@mustardseednetworks/ui-shared/Tooltip';
+import { useTableLabels } from '@mustardseednetworks/ui-shared/useTableLabels';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import { fixWalk, validateAllWalks, validateWalk } from '../api/client';
@@ -18,7 +19,6 @@ import { useSimulationStatus } from '../hooks/useSimulationStatus';
 import { useToast } from '../hooks/useToast';
 import { ActionButton } from '../ui/ActionButton';
 import { useDialogLabels } from '../ui/dialogLabels';
-import { useTableLabels } from '../ui/tableLabels';
 
 type Severity = 'error' | 'warning' | 'info';
 
@@ -146,7 +146,11 @@ export function WalkValidatorPage() {
     [batchResponse],
   );
 
-  const labels = useTableLabels(t('walkValidator.issuesTable.message').toLowerCase());
+  const labels = useTableLabels({
+    loading: tCommon('table.loading', {
+      subject: t('walkValidator.issuesTable.message').toLowerCase(),
+    }),
+  });
   const issueColumns: DataTableColumn<WalkValidationIssue>[] = [
     {
       key: 'line',

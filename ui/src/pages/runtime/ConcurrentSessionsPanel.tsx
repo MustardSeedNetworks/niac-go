@@ -1,12 +1,12 @@
 import { Button } from '@mustardseednetworks/ui-shared/Button';
 import { DataTable, type DataTableColumn } from '@mustardseednetworks/ui-shared/DataTable';
 import { StatusPill } from '@mustardseednetworks/ui-shared/StatusPill';
+import { useTableLabels } from '@mustardseednetworks/ui-shared/useTableLabels';
 import { useTranslation } from 'react-i18next';
 import type { SimulationStatus } from '../../api/types';
 import { TableSection } from '../../components/TableSection';
 import { ActionButton } from '../../ui/ActionButton';
 import { SmallText } from '../../ui/Typography';
-import { useTableLabels } from '../../ui/tableLabels';
 import { formatNumber } from '../../utils/format';
 
 interface ConcurrentSessionsPanelProps {
@@ -26,7 +26,10 @@ export function ConcurrentSessionsPanel({
   onStop,
 }: ConcurrentSessionsPanelProps) {
   const { t } = useTranslation('pages');
-  const labels = useTableLabels<SimulationStatus>(t('runtime.sessions.title').toLowerCase());
+  const { t: tCommon } = useTranslation('common');
+  const labels = useTableLabels<SimulationStatus>({
+    loading: tCommon('table.loading', { subject: t('runtime.sessions.title').toLowerCase() }),
+  });
 
   const columns: DataTableColumn<SimulationStatus>[] = [
     {

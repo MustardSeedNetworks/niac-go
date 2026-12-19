@@ -2,6 +2,7 @@ import { ButtonLink } from '@mustardseednetworks/ui-shared/Button';
 import { Card } from '@mustardseednetworks/ui-shared/Card';
 import { CategoryChip } from '@mustardseednetworks/ui-shared/CategoryChip';
 import { ConfirmDialog } from '@mustardseednetworks/ui-shared/ConfirmDialog';
+import type { RollupState } from '@mustardseednetworks/ui-shared/StatusRollup';
 import type { TFunction } from 'i18next';
 import {
   Activity,
@@ -27,7 +28,7 @@ import { ActionButton } from '../ui/ActionButton';
 import { ActionFailure } from '../ui/ActionFailure';
 import { useDialogLabels } from '../ui/dialogLabels';
 import { linkTo } from '../ui/linkTo';
-import { type RollupState, StatusRollup } from '../ui/StatusRollup';
+import { StatusRollup } from '../ui/StatusRollup';
 import { AccentLink, H2 } from '../ui/Typography';
 import { formatNumber, formatTime, formatUptime } from '../utils/format';
 import { WhatsHappeningNow } from './runtime/WhatsHappeningNow';

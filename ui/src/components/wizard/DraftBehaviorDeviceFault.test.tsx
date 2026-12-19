@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, expect, it, vi } from 'vitest';
 import type { DraftBehaviorTimeline, ScenarioDraft } from '../../api/library-client';
 import '../../i18n';
-import { renderWithToasts } from '../../test/renderWithToasts';
+import { renderWithToasts } from '@mustardseednetworks/ui-shared/test/renderWithToasts';
 import { DraftBehaviorComposer } from './DraftBehaviorComposer';
 
 vi.mock('../../contexts/ScopeContext', () => ({

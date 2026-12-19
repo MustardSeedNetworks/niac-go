@@ -1,5 +1,5 @@
+import { disableAnimations } from '@mustardseednetworks/ui-shared/e2e/auth';
 import { expect, test } from '@playwright/test';
-import { disableAnimations } from './helpers/auth';
 
 /**
  * AP-4 slice 4. The topology page is the primary attachment surface: click a

@@ -16,7 +16,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-it('checks once per interval and reports recovery', async () => {
+it('probes the versioned API, retries a failure after 5 s and reports recovery', async () => {
   mockedRequest.mockRejectedValueOnce(new Error('offline'));
   const { result } = renderHook(useConnectionStatus);
   const initialCheck: Promise<void> = act(async () => {
@@ -24,9 +24,11 @@ it('checks once per interval and reports recovery', async () => {
   });
   await initialCheck;
   expect(result.current.status).toBe('disconnected');
+  expect(result.current.error?.message).toBe('offline');
+  expect(mockedRequest).toHaveBeenCalledWith('/api/v1/version', expect.anything());
   expect(mockedRequest).toHaveBeenCalledTimes(1);
   const nextCheck: Promise<void> = act(async () => {
-    await vi.advanceTimersByTimeAsync(15_000);
+    await vi.advanceTimersByTimeAsync(5_000);
   });
   await nextCheck;
   expect(result.current.status).toBe('connected');

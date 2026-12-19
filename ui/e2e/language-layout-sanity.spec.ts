@@ -1,4 +1,9 @@
-import { expect, type Page, test } from '@playwright/test';
+import {
+  expectNoClippedText,
+  expectNoHorizontalScroll,
+  setLanguage,
+} from '@mustardseednetworks/ui-shared/e2e/languageLayout';
+import { test } from '@playwright/test';
 
 /**
  * Language layout sanity (ES overflow detection)
@@ -28,64 +33,28 @@ import { expect, type Page, test } from '@playwright/test';
 
 const LOCAL_STORAGE_KEY = 'niac-language';
 
-const setLanguage = async (page: Page, lang: 'en' | 'es'): Promise<void> => {
-  await page.addInitScript(
-    ({ key, value }) => {
-      localStorage.setItem(key, value);
-    },
-    { key: LOCAL_STORAGE_KEY, value: lang },
-  );
-};
-
-const noHorizontalScroll = async (page: Page): Promise<void> => {
-  const { scrollWidth, clientWidth } = await page.evaluate(() => ({
-    scrollWidth: document.documentElement.scrollWidth,
-    clientWidth: document.documentElement.clientWidth,
-  }));
-  // Allow 1px tolerance for subpixel rendering. Anything more is a
-  // real overflow that produces a horizontal scrollbar.
-  expect(scrollWidth - clientWidth).toBeLessThan(2);
-};
-
-const noClippedText = async (page: Page, selector: string): Promise<void> => {
-  // For each matching element, compare scroll width to client width.
-  // If scrollWidth > clientWidth, the text is wider than its container
-  // and is being clipped (typically by `text-overflow: ellipsis` or
-  // `overflow: hidden`).
-  const clipped = await page.locator(selector).evaluateAll((els: Element[]) =>
-    els
-      .filter((el) => {
-        const e = el as HTMLElement;
-        // Only count elements that actually have visible text.
-        return e.scrollWidth > e.clientWidth && e.innerText.trim().length > 0;
-      })
-      .map((el) => (el as HTMLElement).innerText.trim().slice(0, 80)),
-  );
-  expect(clipped, `${selector} elements with clipped text:\n  ${clipped.join('\n  ')}`).toEqual([]);
-};
-
 test.describe('Language layout sanity', () => {
   for (const lang of ['en', 'es'] as const) {
     test.describe(`${lang.toUpperCase()} dashboard`, () => {
       test.beforeEach(async ({ page }) => {
-        await setLanguage(page, lang);
+        await setLanguage(page, LOCAL_STORAGE_KEY, lang);
         await page.goto('/');
         await page.waitForLoadState('domcontentloaded');
       });
 
       test('no horizontal scrollbar on dashboard', async ({ page }) => {
-        await noHorizontalScroll(page);
+        await expectNoHorizontalScroll(page);
       });
 
       test("sidebar nav labels don't get clipped", async ({ page }) => {
         // Nav labels are the highest-risk surface for ES overflow:
         // "Fix SNMP walks" → "Corregir walks de SNMP" (~45% wider),
         // "Walks" → "Recorridos" (~70% wider).
-        await noClippedText(page, 'nav a, aside a, [role="navigation"] a');
+        await expectNoClippedText(page, 'nav a, aside a, [role="navigation"] a');
       });
 
       test("page header h1/h2 don't get clipped", async ({ page }) => {
-        await noClippedText(page, 'h1, h2');
+        await expectNoClippedText(page, 'h1, h2');
       });
     });
   }

@@ -1,8 +1,9 @@
+import type { RollupFigure, RollupState } from '@mustardseednetworks/ui-shared/StatusRollup';
 import type { TFunction } from 'i18next';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { SimulationStatus } from '../../api/types';
-import { type RollupFigure, type RollupState, StatusRollup } from '../../ui/StatusRollup';
+import { StatusRollup } from '../../ui/StatusRollup';
 import { formatUptime } from '../../utils/format';
 
 export interface RuntimeRollupProps {

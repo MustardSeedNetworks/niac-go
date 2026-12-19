@@ -11,6 +11,7 @@
  * AppShell level alongside the existing test/state plumbing.
  */
 
+import { accessibleNameIncluding } from '@mustardseednetworks/ui-shared/accessibleName';
 import { RailFooter, type RailFooterProps } from '@mustardseednetworks/ui-shared/RailFooter';
 import { Tooltip } from '@mustardseednetworks/ui-shared/Tooltip';
 import { ChevronDown, type LucideIcon, Menu, X } from 'lucide-react';
@@ -19,7 +20,6 @@ import { useTranslation } from 'react-i18next';
 import { useLocation, useNavigate } from 'react-router';
 import msnLogo from '../assets/msn-logo.svg';
 import { iconSizes } from '../constants/sizes';
-import { accessibleNameIncluding } from '../lib/accessibleName';
 import { safeGetItem, safeSetItem } from '../utils/storage';
 import { ProductMark } from './ProductMark';
 

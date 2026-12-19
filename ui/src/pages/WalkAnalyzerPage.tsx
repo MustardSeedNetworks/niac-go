@@ -4,6 +4,7 @@ import { DataTable, type DataTableColumn } from '@mustardseednetworks/ui-shared/
 import { EmptyState } from '@mustardseednetworks/ui-shared/EmptyState';
 import { StatusPill } from '@mustardseednetworks/ui-shared/StatusPill';
 import { Tooltip } from '@mustardseednetworks/ui-shared/Tooltip';
+import { useTableLabels } from '@mustardseednetworks/ui-shared/useTableLabels';
 import { type ReactNode, useCallback, useEffect, useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import { analyzeWalk } from '../api/client';
@@ -12,7 +13,6 @@ import type { WalkAnalyzeResponse } from '../api/types';
 import { TableSection } from '../components/TableSection';
 import { WalkProfileCreator } from '../components/walk/WalkProfileCreator';
 import { ActionButton } from '../ui/ActionButton';
-import { useTableLabels } from '../ui/tableLabels';
 import { formatBitsPerSecond } from '../utils/format';
 
 const STATUS_TONE: Record<string, 'success' | 'error' | 'warning'> = {
@@ -77,7 +77,11 @@ export function WalkAnalyzerPage() {
   const interfaces = result?.interfaces ?? [];
   const neighbors = result?.neighbors ?? [];
 
-  const labels = useTableLabels(t('walkAnalyzer.interfacesHeading').toLowerCase());
+  const labels = useTableLabels({
+    loading: tCommon('table.loading', {
+      subject: t('walkAnalyzer.interfacesHeading').toLowerCase(),
+    }),
+  });
   const interfaceColumns: DataTableColumn<(typeof interfaces)[number]>[] = [
     {
       key: 'index',

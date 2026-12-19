@@ -4,10 +4,10 @@ import { Card } from '@mustardseednetworks/ui-shared/Card';
 import { DataTable } from '@mustardseednetworks/ui-shared/DataTable';
 import { EmptyState } from '@mustardseednetworks/ui-shared/EmptyState';
 import { Skeleton } from '@mustardseednetworks/ui-shared/Skeleton';
+import { useTableLabels } from '@mustardseednetworks/ui-shared/useTableLabels';
 import { Plus, Search, Server } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
-import { useTableLabels } from '../../ui/tableLabels';
 
 interface LoadingStateProps {
   viewMode: 'cards' | 'table';
@@ -18,7 +18,9 @@ const CARD_SKELETONS = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'] as const;
 export function DeviceListLoadingState({ viewMode }: LoadingStateProps) {
   const { t } = useTranslation('devices');
   const { t: tCommon } = useTranslation('common');
-  const labels = useTableLabels<never>(tCommon('labels.devices').toLowerCase());
+  const labels = useTableLabels<never>({
+    loading: tCommon('table.loading', { subject: tCommon('labels.devices').toLowerCase() }),
+  });
 
   if (viewMode === 'table') {
     return (

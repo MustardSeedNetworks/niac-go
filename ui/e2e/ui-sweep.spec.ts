@@ -85,6 +85,7 @@ function guard(page: Page): Guard {
 async function expectNoBoundary(page: Page, where: string) {
   const boundary = page
     .getByTestId('page-error-boundary')
+    .or(page.getByTestId('page-error-boundary-fallback'))
     .or(page.getByTestId('error-boundary-fallback'));
   await expect(boundary, `error boundary on ${where}`).toHaveCount(0);
 }

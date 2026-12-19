@@ -6,6 +6,7 @@ import { EmptyState } from '@mustardseednetworks/ui-shared/EmptyState';
 import { SearchInput } from '@mustardseednetworks/ui-shared/SearchInput';
 import { Skeleton } from '@mustardseednetworks/ui-shared/Skeleton';
 import { StatusPill } from '@mustardseednetworks/ui-shared/StatusPill';
+import { useTableLabels } from '@mustardseednetworks/ui-shared/useTableLabels';
 import { RefreshCw, RotateCcw, Sparkles } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -18,7 +19,6 @@ import { useToast } from '../hooks/useToast';
 import { useWalkSanitize } from '../hooks/useWalkSanitize';
 import { ActionButton } from '../ui/ActionButton';
 import { useDialogLabels } from '../ui/dialogLabels';
-import { useTableLabels } from '../ui/tableLabels';
 
 /**
  * LibraryFilesPage is the shared browser for the read-only library
@@ -86,9 +86,10 @@ function LibraryFilesView({ kind }: Props) {
     kind === 'walks'
       ? tPages('libraryFiles.walksEmptyHint')
       : tPages('libraryFiles.pcapsEmptyHint');
-  const labels = useTableLabels<LibraryFileEntry>(kindLabel, (entry) =>
-    tPages('libraryFiles.selectRowAriaLabel', { name: entry.name }),
-  );
+  const labels = useTableLabels<LibraryFileEntry>({
+    loading: tCommon('table.loading', { subject: kindLabel }),
+    selectRow: (entry) => tPages('libraryFiles.selectRowAriaLabel', { name: entry.name }),
+  });
 
   const columns: DataTableColumn<LibraryFileEntry>[] = [
     {

@@ -1,9 +1,9 @@
 import { DataTable, type DataTableColumn } from '@mustardseednetworks/ui-shared/DataTable';
 import { EmptyState } from '@mustardseednetworks/ui-shared/EmptyState';
+import { useTableLabels } from '@mustardseednetworks/ui-shared/useTableLabels';
 import { memo } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { DeviceSummary } from '../api/types';
-import { useTableLabels } from '../ui/tableLabels';
 import { DeviceTypeChip } from './DeviceTypeChip';
 import { ProtocolChips } from './ProtocolChips';
 
@@ -32,7 +32,9 @@ const VIRTUAL_HEIGHT = 480;
 export const DeviceTable = memo(({ devices, selectedName, onSelect }: DeviceTableProps) => {
   const { t } = useTranslation('pages');
   const { t: tCommon } = useTranslation('common');
-  const labels = useTableLabels<DeviceSummary>(tCommon('labels.devices').toLowerCase());
+  const labels = useTableLabels<DeviceSummary>({
+    loading: tCommon('table.loading', { subject: tCommon('labels.devices').toLowerCase() }),
+  });
 
   const columns: DataTableColumn<DeviceSummary>[] = [
     {

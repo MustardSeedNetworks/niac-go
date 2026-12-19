@@ -10,8 +10,7 @@
  *
  * Implementation note: both useNavGroups() and usePages() call
  * useTranslation('pages') internally. Importing '../i18n' initialises
- * i18next synchronously (see useLocale.test.ts for the same pattern),
- * so renderHook works without a wrapper.
+ * i18next synchronously, so renderHook works without a wrapper.
  */
 
 import { renderHook } from '@testing-library/react';

@@ -1,13 +1,13 @@
 import { Alert } from '@mustardseednetworks/ui-shared/Alert';
 import { DataTable, type DataTableColumn } from '@mustardseednetworks/ui-shared/DataTable';
 import { EmptyState } from '@mustardseednetworks/ui-shared/EmptyState';
+import { useTableLabels } from '@mustardseednetworks/ui-shared/useTableLabels';
 import { useTranslation } from 'react-i18next';
 import { fetchSessionClients } from '../../api/client';
 import type { ObservedClient, SimulationStatus } from '../../api/types';
 import { TableSection } from '../../components/TableSection';
 import { POLL_INTERVALS } from '../../constants/polling';
 import { useApiResource } from '../../hooks/useApiResource';
-import { useTableLabels } from '../../ui/tableLabels';
 import { useFormatRelativeTime } from '../../utils/format';
 import { AttachedClientMove } from './AttachedClientMove';
 import { sessionPool } from './sessionPool';
@@ -36,7 +36,9 @@ export function AttachedClientsCard({ sessionId, fabric }: AttachedClientsCardPr
 
   const pool = sessionPool(fabric);
   const notPlaced = t('runtime.clients.notPlaced');
-  const labels = useTableLabels<ObservedClient>(t('runtime.clients.title').toLowerCase());
+  const labels = useTableLabels<ObservedClient>({
+    loading: tCommon('table.loading', { subject: t('runtime.clients.title').toLowerCase() }),
+  });
   const columns: DataTableColumn<ObservedClient>[] = [
     {
       key: 'mac',

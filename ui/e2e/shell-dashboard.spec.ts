@@ -5,7 +5,7 @@ import { expectPageFirst } from './support/shell-layout';
  * The dashboard boots in each stored theme at desktop and phone width with its
  * page header first in the frame. `expectPageFirst` measures a bounding box, so
  * it needs a real layout engine; the stored-theme-to-<html> mapping is also
- * unit-tested in src/hooks/useTheme.stored.test.ts. This spec used to write a
+ * unit-tested in src/hooks/useTheme.test.ts. This spec used to write a
  * full-page screenshot and attach it per theme and width with no comparison —
  * evidence nobody asserted on, so it was dropped.
  */

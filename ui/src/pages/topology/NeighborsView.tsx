@@ -5,12 +5,12 @@ import { EmptyState } from '@mustardseednetworks/ui-shared/EmptyState';
 import { SearchInput } from '@mustardseednetworks/ui-shared/SearchInput';
 import { SegmentedControl } from '@mustardseednetworks/ui-shared/SegmentedControl';
 import { Skeleton } from '@mustardseednetworks/ui-shared/Skeleton';
+import { useTableLabels } from '@mustardseednetworks/ui-shared/useTableLabels';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { POLL_INTERVALS } from '../../constants/polling';
 import { useAppState } from '../../contexts/AppContext';
 import type { TFunction } from '../../i18n';
-import { useTableLabels } from '../../ui/tableLabels';
 
 /**
  * NeighborsView renders the live CDP / LLDP / EDP / FDP discovery table —
@@ -130,7 +130,9 @@ export function NeighborsView() {
     return counts;
   }, [neighbors]);
 
-  const labels = useTableLabels<(typeof filtered)[number]>(t('topology.neighbors.tableCaption'));
+  const labels = useTableLabels<(typeof filtered)[number]>({
+    loading: tCommon('table.loading', { subject: t('topology.neighbors.tableCaption') }),
+  });
   const columns: DataTableColumn<(typeof filtered)[number]>[] = [
     {
       key: 'protocol',

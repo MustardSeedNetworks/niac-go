@@ -1,8 +1,8 @@
+import type { ToastType } from '@mustardseednetworks/ui-shared/toastContext';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useEffect } from 'react';
 import { useToast } from '../hooks/useToast';
 import { ToastProvider } from './Toast';
-import type { ToastType } from './toastContext';
 
 function SeededToasts({ kinds }: { kinds: ToastType[] }) {
   const { addToast } = useToast();

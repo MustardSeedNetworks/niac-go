@@ -13,10 +13,10 @@ vi.mock('../contexts/ScopeContext', () => ({
  * confirms — never on the click itself.
  */
 
+import { renderWithToasts } from '@mustardseednetworks/ui-shared/test/renderWithToasts';
 import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import i18n from '../i18n';
-import { renderWithToasts } from '../test/renderWithToasts';
 import { required } from '../test/required';
 import { WalkValidatorPage } from './WalkValidatorPage';
 
