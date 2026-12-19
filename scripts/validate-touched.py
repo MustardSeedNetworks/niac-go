@@ -163,12 +163,9 @@ SHARED_GATES = (
     SharedGate("tsconfig-flags", ("ui/tsconfig*.json",)),
 )
 
-# Gates with no file inputs to select on. check-release-notes compares CHANGELOG.md with
-# the commits since a tag, which only means something on the release branch;
-# check-webkit-libsoup inspects the installed Playwright WebKit, and only the
-# e2e CI job runs it (temporary, #2141).
+# Gates with no file inputs to select on. check-webkit-libsoup inspects the
+# installed Playwright WebKit, and only the e2e CI job runs it (temporary, #2141).
 NOT_INPUT_DRIVEN = {
-    "scripts/check-release-notes.py",
     "scripts/check-webkit-libsoup.sh",
 }
 

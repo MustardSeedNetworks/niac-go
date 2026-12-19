@@ -129,7 +129,8 @@ opts out by passing `cache: ""` to the `setup-node` composite action.
 ## The Node.js pin lives in one file
 
 `.nvmrc` is the single source of truth for the Node version. Every workflow that
-needs Node uses `./.github/actions/setup-node`, and that composite reads
+needs Node uses the shared `MustardSeedNetworks/.github/.github/actions/setup-node`,
+and that composite reads
 `.nvmrc` via `node-version-file` — it has **no `node-version` input**, so no
 caller can override it and no second copy of the version can exist.
 
