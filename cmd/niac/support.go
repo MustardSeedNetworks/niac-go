@@ -61,11 +61,16 @@ func addRestoreCommand(root *cobra.Command, _ *serviceOptions) {
 		Short: "Restore a content library from a backup",
 		Long: `Restore a content library from an archive written by 'niac backup'.
 
-The archive is expanded beside the library and swapped in only once every
-entry has landed, so a truncated or refused archive leaves the existing
-library exactly as it was.
+Every file is staged beside the one it replaces and swapped in only once the
+whole archive has been read and accepted, so a truncated or refused archive
+leaves the existing library exactly as it was. The archive may hold only
+regular files with plain relative names; a link, a device, a directory entry,
+a name that climbs out of the library, or more than 20,000 entries, 2 GiB in
+one file or 16 GiB in all is refused before anything changes. Each file is
+written with the mode the library gives it: drafts stay private to their owner.
 
-Restoring replaces the whole library. An existing library that is not empty
+Restoring replaces the whole library: a file the archive does not carry is
+removed. An existing library that is not empty
 is refused unless --force is given. Stop the daemon first: a restore under a
 running daemon replaces content it holds open.`,
 		Example: `  # Restore into an empty or missing library

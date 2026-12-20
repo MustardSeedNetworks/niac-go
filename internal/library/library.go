@@ -25,6 +25,7 @@ package library
 import (
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -172,6 +173,34 @@ func (l *Library) ensureLayout() error {
 	// that name, so bootstrap has nothing to reserve up front.
 	l.draftRoot = draftRoot
 	return nil
+}
+
+// FileMode is the mode the library writes the file at rel (slash-separated,
+// library-relative) with, for a restore to put it back the same way: drafts
+// and the bundle index are private to the owner, everything else is readable
+// by a daemon running as another user.
+func FileMode(rel string) fs.FileMode {
+	switch {
+	case rel == BundleIndexName:
+		return bundleIndexMode
+	case isDraftPath(rel):
+		return draftFileMode
+	default:
+		return libraryFileMode
+	}
+}
+
+// DirMode is FileMode for the directory at rel.
+func DirMode(rel string) fs.FileMode {
+	if isDraftPath(rel) {
+		return draftDirMode
+	}
+	return libraryDirMode
+}
+
+func isDraftPath(rel string) bool {
+	first, _, _ := strings.Cut(rel, "/")
+	return first == draftsDirName
 }
 
 // libraryDirMode is the default mode for created library directories.

@@ -2,8 +2,10 @@ package support_test
 
 import (
 	"bytes"
+	"errors"
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/support"
@@ -132,6 +134,46 @@ func TestRestoreLeavesTargetIntactOnFailure(t *testing.T) {
 	for name, content := range before {
 		if after[name] != content {
 			t.Errorf("%s: now %q, want %q", name, after[name], content)
+		}
+	}
+}
+
+// Restore makes the library the backup's: a file the archive does not carry is
+// removed, and each restored file and directory gets the mode the library
+// writes it with, so drafts stay private to their owner.
+func TestRestoreReplacesTheLibrary(t *testing.T) {
+	source := libraryFixture(t)
+	var archive bytes.Buffer
+	if err := support.Backup(source, &archive); err != nil {
+		t.Fatalf("Backup: %v", err)
+	}
+
+	target := libraryFixture(t)
+	stale := filepath.Join(target, "networks", "stale.yaml")
+	if err := os.WriteFile(stale, []byte("devices: []\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := support.Restore(bytes.NewReader(archive.Bytes()), target); err != nil {
+		t.Fatalf("Restore: %v", err)
+	}
+	if _, err := os.Stat(stale); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("a file the backup does not carry survived the restore: %v", err)
+	}
+	if runtime.GOOS == "windows" {
+		return
+	}
+	for name, want := range map[string]os.FileMode{
+		"networks/office.yaml":       0o644,
+		"walks/cisco":                0o755,
+		"drafts":                     0o700,
+		"drafts/office.yaml.partial": 0o600,
+	} {
+		info, err := os.Stat(filepath.Join(target, filepath.FromSlash(name)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := info.Mode().Perm(); got != want {
+			t.Errorf("%s mode = %o, want %o", name, got, want)
 		}
 	}
 }

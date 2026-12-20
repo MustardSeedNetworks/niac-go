@@ -12,6 +12,8 @@ import (
 	"strings"
 	"testing"
 
+	"gopkg.in/yaml.v3"
+
 	"github.com/MustardSeedNetworks/niac-go/internal/support"
 )
 
@@ -184,6 +186,29 @@ func TestBundleKeepsDiagnosticContent(t *testing.T) {
 	}
 	if !strings.Contains(entries["manifest.json"], runtime.GOOS) {
 		t.Error("manifest does not record the platform")
+	}
+}
+
+// The bundle's final redaction pass must leave a structurally redacted
+// configuration a YAML document support can load: a credential-named key whose
+// value is a nested block (community_includes) keeps its block, and a key that
+// only looks like a credential (auth_protocol) keeps its diagnostic value.
+func TestBundleConfigStaysValidYAML(t *testing.T) {
+	configPath, _ := writeBundleFixture(t)
+
+	var archive bytes.Buffer
+	if err := support.WriteBundle(support.BundleOptions{Configs: []string{configPath}}, &archive); err != nil {
+		t.Fatalf("WriteBundle: %v", err)
+	}
+	config := archiveEntries(t, archive.Bytes())["configs/office.yaml"]
+	var document map[string]any
+	if err := yaml.Unmarshal([]byte(config), &document); err != nil {
+		t.Fatalf("bundled config no longer parses: %v\n%s", err, config)
+	}
+	for _, want := range []string{"community_includes:\n", "auth_protocol: sha"} {
+		if !strings.Contains(config, want) {
+			t.Errorf("bundled config lost %q:\n%s", want, config)
+		}
 	}
 }
 
