@@ -81,7 +81,7 @@ Complete command-line reference for NIAC-Go.
 - [`niac support-bundle`](#niac-support-bundle) — collect redacted diagnostics for support
 - [`niac topology`](#niac-topology) — network topology management commands
 - [`niac topology export`](#niac-topology-export) — export current network topology
-- [`niac update`](#niac-update) — install the newest NIAC release in place, or set the update opt-ins
+- [`niac update`](#niac-update) — install the newest NIAC release in place, or set the update mode
 - [`niac validate`](#niac-validate) — validate a NIAC configuration file
 - [`niac version`](#niac-version) — print the version, commit and build metadata
 
@@ -1767,6 +1767,11 @@ Exactly one password source is required:
   --generate-password  generate a strong password and print it once
   --password-stdin     read the password from the first line of standard input
 
+--updates takes the choice the setup page asks for: "on" (the default) lets
+NIAC look for new releases and show them in Settings; "off" makes no update
+request at all, for an air-gapped network. Change it later in Settings or
+with "niac update --mode".
+
 The password must pass the same policy as the setup page (at least 12
 characters, not easily guessed). It is never checked against an online breach
 list. Once an account exists this command refuses; reset a forgotten password
@@ -1779,6 +1784,7 @@ Flags:
       --data-dir niac daemon             NIAC data directory (default: the installed service's, else the one niac daemon uses for this user)
       --generate-password[=true|false]   Generate a strong password and print it once
       --password-stdin[=true|false]      Read the password from the first line of standard input
+      --updates string                   Look for new releases ("on") or make no update request ("off") (default "on")
       --username string                  Administrator username (default "admin")
 ```
 
@@ -1795,8 +1801,8 @@ sudo launchctl unload /Library/LaunchDaemons/com.niac.plist
 sudo /usr/local/niac/niac setup --generate-password
 sudo launchctl load -w /Library/LaunchDaemons/com.niac.plist
 
-# From a secret store, with a chosen username
-printf '%s\n' "$NIAC_ADMIN_PASSWORD" | niac setup --username ops --password-stdin
+# From a secret store, with a chosen username, on an air-gapped network
+printf '%s\n' "$NIAC_ADMIN_PASSWORD" | niac setup --username ops --password-stdin --updates off
 ```
 
 ### `niac setup link`
@@ -2199,22 +2205,23 @@ niac topology export --format json | jq '.nodes[] | .name'
 
 ### `niac update`
 
-Install the newest NIAC release in place, or set the update opt-ins.
+Install the newest NIAC release in place, or set the update mode.
 
 ```text
 niac update [flags]
 ```
 
 ```text
-Install the newest NIAC release in place, or turn update checking and
-automatic installs on or off. Run it as root (Administrator on Windows).
+Install the newest NIAC release in place, or set the update mode. Run it
+as root (Administrator on Windows).
 
-Both opt-ins are off on a new install, and while both are off NIAC makes no
-update request at all:
-  --check on       the daemon looks for a newer release every 6 hours and
-                   Settings > About shows it, with an Install button
-  --automatic on   the daily update timer installs a newer release unattended;
-                   it needs --check on
+NIAC makes no update request before first-run setup is complete; setup asks
+whether updates are on (check) or off. Afterwards --mode sets one of:
+  off         no update request at all: the air-gapped choice
+  check       the daemon looks for a newer release every 6 hours and
+              Settings > About shows it, with an Install button (the default)
+  automatic   as check, and the daily update timer also installs a newer
+              release unattended
 
 Every release is verified offline against its signature, checksum and build
 provenance before anything is touched; no flag skips a check. The running
@@ -2230,8 +2237,8 @@ automatic install waits for the next daily run.
 
 --scheduled is what the update triggers run (the niac-update timer and path
 units on Linux, com.niac.update on macOS, the scheduled task on Windows). It
-installs only when an administrator pressed Install or automatic installs are
-on, and otherwise exits before any network call.
+installs only when an administrator pressed Install or the mode is automatic,
+and otherwise exits before any network call.
 
 Sources:
   github                  this product's GitHub releases (default)
@@ -2243,8 +2250,7 @@ Sources:
 Flags:
 
 ```text
-      --automatic string         Turn automatic installs "on" or "off"; on needs checking on
-      --check string             Turn update checking "on" or "off"; off also turns automatic installs off
+      --mode string              Set the update mode: "off", "check" or "automatic"
       --scheduled[=true|false]   Run as the update triggers do: install only what is due, from the saved source
       --source string            Where releases come from: "github", an https:// mirror, or an absolute directory
 ```
@@ -2253,13 +2259,13 @@ Examples:
 
 ```bash
 # Look for new releases and show them in Settings
-sudo niac update --check on
+sudo niac update --mode check
 
 # Also install them automatically, daily
-sudo niac update --check on --automatic on
+sudo niac update --mode automatic
 
-# Turn both off
-sudo niac update --check off
+# Make no update request at all
+sudo niac update --mode off
 
 # Install the newest release now
 sudo niac update

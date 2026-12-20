@@ -203,10 +203,10 @@ cat > "$BUILD_DIR/autoupdate-scripts/postinstall" << 'SCRIPT'
 if [ -L /usr/local/niac/.niac ] || [ -e /usr/local/niac/.niac/update.json ] || [ -L /usr/local/niac/.niac/update.json ]; then
     # A saved choice wins; a link in place of the data directory means hands off.
     echo "Keeping the update setting already saved."
-elif /usr/local/niac/niac update --check on --automatic on >/dev/null; then
-    echo "Updates are on: NiAC checks every 6 hours and installs new releases daily."
+elif /usr/local/niac/niac update --mode automatic >/dev/null; then
+    echo "Updates are automatic: NiAC checks every 6 hours and installs new releases daily."
 else
-    echo "Could not turn updates on; turn them on in the web UI under Settings."
+    echo "Could not turn automatic updates on; choose them in the web UI under Settings."
 fi
 exit 0
 SCRIPT
@@ -278,7 +278,7 @@ cat > "$BUILD_DIR/distribution.xml" << XML
     <choice id="trust-cert" title="Trust NiAC's certificate" description="Adds NiAC's self-signed certificate, limited to this host's names, to the System keychain so browsers open https://localhost:8445 without a warning." start_selected="true">
         <pkg-ref id="$PKG_ID.trust-cert"/>
     </choice>
-    <choice id="autoupdate" title="Automatic updates" description="NiAC looks for a newer release every 6 hours and shows it in Settings, and once a day, around 03:00, installs it after verifying its signature and provenance. It never updates while a simulation is running, and a failed update rolls back. Leave this off on a network without internet access; change it later in Settings." start_selected="false">
+    <choice id="autoupdate" title="Automatic updates" description="NiAC looks for a newer release every 6 hours and shows it in Settings, and once a day, around 03:00, installs it after verifying its signature and provenance. It never updates while a simulation is running, and a failed update rolls back. Leave this off on a network without internet access; first-run setup asks whether NiAC looks for releases at all, and Settings changes either later." start_selected="false">
         <pkg-ref id="$PKG_ID.autoupdate"/>
     </choice>
     <choice id="open-setup" title="Open the setup page" visible="false" start_selected="true" start_enabled="false">

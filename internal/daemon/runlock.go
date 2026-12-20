@@ -43,14 +43,15 @@ func (d *Daemon) holdRunLock() (func(), error) {
 	return release, nil
 }
 
-// reraiseUpdateRequest rewrites an install request that waited for the last
+// reraiseUpdateRequest rewrites a request that waited for the last
 // simulation to stop, so the root-owned trigger that watches the file runs
-// the update now. The verb leaves a request in place while a simulation runs.
+// it now. The verb leaves a request in place while a simulation runs; the
+// rewrite keeps its action, so a waiting rollback stays a rollback.
 func (d *Daemon) reraiseUpdateRequest() {
 	if d.runLock == nil {
 		return
 	}
-	_, pending, err := update.PendingRequest(d.cfg.DataDir)
+	req, pending, err := update.PendingRequest(d.cfg.DataDir)
 	if err != nil {
 		logging.Warningf("read the waiting update request: %v", err)
 		return
@@ -58,13 +59,13 @@ func (d *Daemon) reraiseUpdateRequest() {
 	if !pending {
 		return
 	}
-	req := update.Request{RequestedAt: time.Now().UTC(), By: reraisedBy}
+	req.RequestedAt, req.By = time.Now().UTC(), reraisedBy
 	if err = update.SaveRequest(d.cfg.DataDir, req); err != nil {
 		logging.Warningf("raise the waiting update request again: %v", err)
 		return
 	}
-	slog.Info("the simulation stopped; the waiting update installs now",
-		"event", "update.requested", "user", reraisedBy)
+	slog.Info("the simulation stopped; the waiting update request runs now",
+		"event", "update.requested", "user", reraisedBy, "action", string(req.Action))
 	if err = updatepolicy.StartTrigger(context.Background()); err != nil {
 		logging.Warningf("start the update trigger; its daily run takes the request: %v", err)
 	}

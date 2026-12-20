@@ -3409,7 +3409,7 @@ paths:
     /api/v1/setup/complete:
         post:
             description: |
-                Body `{code, username, password}`. The setup code is checked first, then the username (1 to 64 characters, no whitespace or control characters), then the password against the fleet policy (12+ characters, not easily guessed). A refused username or password leaves the code valid. Sets the session cookies. Public, rate limited.
+                Body `{code, username, password, updates}`. `updates` is required: `on` checks for new releases (update mode check), `off` makes no update request (mode off); anything else is 400 with field `updates`. The setup code is checked next, then the username (1 to 64 characters, no whitespace or control characters), then the password against the fleet policy (12+ characters, not easily guessed). The update choice is saved before the install is claimed. A refused update choice, username or password leaves the code valid. Sets the session cookies. Public, rate limited.
             operationId: postApiV1SetupComplete
             responses:
                 "405":
@@ -3443,7 +3443,7 @@ paths:
     /api/v1/setup/status:
         get:
             description: |
-                The shared first-run contract (roots `setupcode.Status`). While setup is pending: `{needsSetup: true, defaultUsername, setupCodeStep, expiresAt}`, where `setupCodeStep` is `{file, command, shell}`: the file on the daemon's host that holds the one-time setup code, the exact command that prints it (`sudo cat`, `sudo -u <account> cat`, or PowerShell), and `shell` (`posix` or `powershell-admin`). Once the administrator exists the body is exactly `{"needsSetup": false}`. While setup is pending but the setup code cannot be written, 503 `unavailable` (roots `setupcode.Unavailable`), whose hint names the log and `niac setup --generate-password`. Public, rate limited.
+                The shared first-run contract (roots `setupcode.Status`). While setup is pending: `{needsSetup: true, defaultUsername, setupCodeStep, expiresAt, defaultUpdates}`, where `setupCodeStep` is `{file, command, shell}`: the file on the daemon's host that holds the one-time setup code, the exact command that prints it (`sudo cat`, `sudo -u <account> cat`, or PowerShell), and `shell` (`posix` or `powershell-admin`); `defaultUpdates` is the update choice the page pre-selects (`on`). Once the administrator exists the body is exactly `{"needsSetup": false}`. While setup is pending but the setup code cannot be written, 503 `unavailable` (roots `setupcode.Unavailable`), whose hint names the log and `niac setup --generate-password`. Public, rate limited.
             operationId: getApiV1SetupStatus
             responses:
                 "405":
@@ -3955,7 +3955,7 @@ paths:
     /api/v1/update:
         get:
             description: |
-                Any authenticated caller (ADR 0012). Returns `{settings: {check, automatic, source}, availability, lastAttempt, requestPending, runActive}`. `availability` (`{checkedAt, running, latest, available, notesUrl, error}`) is null while checking is off or before the first check; `lastAttempt` (`{at, outcome, from, to, error}`) is null until `niac update` has run. `runActive` is a running simulation, which an update waits for rather than stopping.
+                Any authenticated caller (ADR 0012). Returns `{settings: {mode, source}, availability, lastAttempt, requestPending, runActive}`, where `mode` is `off`, `check` or `automatic`. `availability` (`{checkedAt, running, latest, available, notesUrl, error}`) is null while the mode is off or before the first check; `lastAttempt` (`{at, outcome, from, to, error}`) is null until `niac update` has run; its `outcome` is `installed`, `up_to_date`, `rolled_back`, `failed`, `run_active`, `reverted` or `held`. `runActive` is a running simulation, which an update waits for rather than stopping.
             operationId: getApiV1Update
             responses:
                 "401":
@@ -3976,13 +3976,13 @@ paths:
                             schema:
                                 $ref: '#/components/schemas/Error'
                     description: Internal error.
-            summary: Read the update opt-ins, any newer release, and the last attempt
+            summary: Read the update mode, any newer release, and the last attempt
             tags:
                 - Updates
     /api/v1/update/check:
         post:
             description: |
-                Admin scope and a CSRF token; 409 while checking is off, in which case no request is made. A source that cannot be reached is not an error here: the state answers 200 with `availability.error` set.
+                Admin scope and a CSRF token; 409 while the mode is off, in which case no request is made. A source that cannot be reached is not an error here: the state answers 200 with `availability.error` set.
             operationId: postApiV1UpdateCheck
             responses:
                 "401":
@@ -4030,7 +4030,7 @@ paths:
     /api/v1/update/install:
         post:
             description: |
-                Admin scope, a CSRF token and, from a browser session, a step-up token in `X-Niac-Step-Up` (ADR 0010); an API token is refused. 409 unless checking is on and the last check found a newer release. Writes `update-request.json` for the root-owned trigger, which verifies and installs the newest release; a running simulation holds it until the last one stops. Answers 202 with the state. Logged as event=update.requested.
+                Admin scope, a CSRF token and, from a browser session, a step-up token in `X-Niac-Step-Up` (ADR 0010); an API token is refused. 409 unless the mode is check or automatic and the last check found a newer release. Writes `update-request.json` for the root-owned trigger, which verifies and installs the newest release; a running simulation holds it until the last one stops. Answers 202 with the state. Logged as event=update.requested.
             operationId: postApiV1UpdateInstall
             responses:
                 "401":
@@ -4078,7 +4078,7 @@ paths:
     /api/v1/update/settings:
         put:
             description: |
-                Admin scope and a CSRF token. Body `{check, automatic}`, both required; `automatic: true` with `check: false` is 400. The source is kept: it is set only on the host with `niac update --source`. Answers the state as GET does. Logged as event=update.settings_changed.
+                Admin scope and a CSRF token. Body `{mode}`, one of `off`, `check` or `automatic`; anything else is 400 with field `mode`. The source is kept: it is set only on the host with `niac update --source`. Answers the state as GET does. Logged as event=update.settings_changed.
             operationId: putApiV1UpdateSettings
             responses:
                 "401":
@@ -4120,7 +4120,7 @@ paths:
             security:
                 - BearerAuth: []
                   CsrfToken: []
-            summary: Turn update checking and automatic installs on or off
+            summary: Set the update mode
             tags:
                 - Updates
     /api/v1/version:

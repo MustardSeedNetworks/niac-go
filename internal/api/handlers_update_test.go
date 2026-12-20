@@ -115,7 +115,7 @@ func TestUpdateScopes(t *testing.T) {
 			tokenstore.ScopeReadOnly: http.StatusOK, tokenstore.ScopeReadWrite: http.StatusOK,
 			tokenstore.ScopeAdmin: http.StatusOK,
 		}},
-		{http.MethodPut, "/api/v1/update/settings", `{"check":true,"automatic":false}`, map[tokenstore.TokenScope]int{
+		{http.MethodPut, "/api/v1/update/settings", `{"mode":"check"}`, map[tokenstore.TokenScope]int{
 			tokenstore.ScopeReadOnly: refused, tokenstore.ScopeReadWrite: refused, tokenstore.ScopeAdmin: http.StatusOK,
 		}},
 		{http.MethodPost, "/api/v1/update/check", "", map[tokenstore.TokenScope]int{
@@ -131,7 +131,7 @@ func TestUpdateScopes(t *testing.T) {
 				server, mux, token := newLibraryInstallServer(t, scope)
 				mirror := newReleaseMirror(t, "v1.3.0")
 				dataDir := useUpdates(t, server, mirror)
-				saveUpdateSettings(t, dataDir, update.Settings{Check: true, Source: mirror.server.URL})
+				saveUpdateSettings(t, dataDir, update.Settings{Mode: update.ModeCheck, Source: mirror.server.URL})
 				if _, err := server.updates.Check(context.Background()); err != nil {
 					t.Fatal(err)
 				}
@@ -154,8 +154,9 @@ func TestUpdateScopes(t *testing.T) {
 func TestUpdateSettingsNeedCSRF(t *testing.T) {
 	server, mux, token := newLibraryInstallServer(t, tokenstore.ScopeAdmin)
 	dataDir := useUpdates(t, server, newReleaseMirror(t, "v1.3.0"))
+	saveUpdateSettings(t, dataDir, update.Settings{Mode: update.ModeOff})
 	req := httptest.NewRequest(http.MethodPut, "/api/v1/update/settings",
-		strings.NewReader(`{"check":true,"automatic":true}`))
+		strings.NewReader(`{"mode":"automatic"}`))
 	req.Header.Set("Authorization", "Bearer "+token)
 	rec := httptest.NewRecorder()
 	mux.ServeHTTP(rec, req)
@@ -168,6 +169,7 @@ func TestUpdateSettingsNeedCSRF(t *testing.T) {
 }
 
 func TestUpdateSettingsRoundTrip(t *testing.T) {
+	kept := update.Settings{Mode: update.ModeOff, Source: "/srv/niac-releases"}
 	tests := []struct {
 		name       string
 		body       string
@@ -175,29 +177,17 @@ func TestUpdateSettingsRoundTrip(t *testing.T) {
 		want       update.Settings
 	}{
 		{
-			"both on", `{"check":true,"automatic":true}`, http.StatusOK,
-			update.Settings{Check: true, Automatic: true, Source: "/srv/niac-releases"},
+			"automatic",
+			`{"mode":"automatic"}`,
+			http.StatusOK,
+			update.Settings{Mode: update.ModeAutomatic, Source: kept.Source},
 		},
-		{
-			"check only", `{"check":true,"automatic":false}`, http.StatusOK,
-			update.Settings{Check: true, Source: "/srv/niac-releases"},
-		},
-		{
-			"both off", `{"check":false,"automatic":false}`, http.StatusOK,
-			update.Settings{Source: "/srv/niac-releases"},
-		},
-		{
-			"automatic without check", `{"check":false,"automatic":true}`, http.StatusBadRequest,
-			update.Settings{Source: "/srv/niac-releases"},
-		},
-		{
-			"check missing", `{"automatic":false}`, http.StatusBadRequest,
-			update.Settings{Source: "/srv/niac-releases"},
-		},
-		{
-			"unknown field", `{"check":true,"automatic":false,"source":"https://evil"}`, http.StatusBadRequest,
-			update.Settings{Source: "/srv/niac-releases"},
-		},
+		{"check", `{"mode":"check"}`, http.StatusOK, update.Settings{Mode: update.ModeCheck, Source: kept.Source}},
+		{"off", `{"mode":"off"}`, http.StatusOK, kept},
+		{"not a mode", `{"mode":"on"}`, http.StatusBadRequest, kept},
+		{"mode missing", `{}`, http.StatusBadRequest, kept},
+		{"old shape", `{"check":true,"automatic":false}`, http.StatusBadRequest, kept},
+		{"unknown field", `{"mode":"check","source":"https://evil"}`, http.StatusBadRequest, kept},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -205,7 +195,7 @@ func TestUpdateSettingsRoundTrip(t *testing.T) {
 			mirror := newReleaseMirror(t, "v1.3.0")
 			dataDir := useUpdates(t, server, mirror)
 			// The source is only set from the host; the toggles keep it.
-			saveUpdateSettings(t, dataDir, update.Settings{Source: "/srv/niac-releases"})
+			saveUpdateSettings(t, dataDir, kept)
 			req := httptest.NewRequest(http.MethodPut, "/api/v1/update/settings", strings.NewReader(tt.body))
 			req.Header.Set("Authorization", "Bearer "+token)
 			req.Header.Set("X-Csrf-Token", testCSRFToken(t, server, token))
@@ -220,8 +210,7 @@ func TestUpdateSettingsRoundTrip(t *testing.T) {
 			}
 			if rec.Code == http.StatusOK {
 				state := decodeUpdateState(t, rec)
-				if state.Settings.Check != tt.want.Check || state.Settings.Automatic != tt.want.Automatic ||
-					state.Settings.Source != "/srv/niac-releases" {
+				if state.Settings != (UpdateSettings{Mode: tt.want.Mode, Source: kept.Source}) {
 					t.Fatalf("answered %+v, want %+v", state.Settings, tt.want)
 				}
 			}
@@ -246,11 +235,23 @@ func TestUpdateChecker(t *testing.T) {
 		wantError     bool
 		wantNull      bool
 	}{
-		{name: "newer", latest: "v1.3.0", settings: update.Settings{Check: true}, wantRequests: 1, wantAvailable: true},
-		{name: "same", latest: "v1.2.3", settings: update.Settings{Check: true}, wantRequests: 1},
-		{name: "older", latest: "v1.2.2", settings: update.Settings{Check: true}, wantRequests: 1},
-		{name: "network down", latest: "v1.3.0", settings: update.Settings{Check: true}, down: true, wantError: true},
-		{name: "disabled", latest: "v1.3.0", settings: update.Settings{}, wantNull: true},
+		{
+			name:          "newer",
+			latest:        "v1.3.0",
+			settings:      update.Settings{Mode: update.ModeCheck},
+			wantRequests:  1,
+			wantAvailable: true,
+		},
+		{name: "same", latest: "v1.2.3", settings: update.Settings{Mode: update.ModeCheck}, wantRequests: 1},
+		{name: "older", latest: "v1.2.2", settings: update.Settings{Mode: update.ModeCheck}, wantRequests: 1},
+		{
+			name:      "network down",
+			latest:    "v1.3.0",
+			settings:  update.Settings{Mode: update.ModeCheck},
+			down:      true,
+			wantError: true,
+		},
+		{name: "disabled", latest: "v1.3.0", settings: update.Settings{Mode: update.ModeOff}, wantNull: true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -301,7 +302,8 @@ func assertAvailability(t *testing.T, got *update.Availability, wantNull, wantAv
 func TestUpdateCheckNeedsCheckingOn(t *testing.T) {
 	server, mux, token := newLibraryInstallServer(t, tokenstore.ScopeAdmin)
 	mirror := newReleaseMirror(t, "v1.3.0")
-	useUpdates(t, server, mirror)
+	dataDir := useUpdates(t, server, mirror)
+	saveUpdateSettings(t, dataDir, update.Settings{Mode: update.ModeOff, Source: mirror.server.URL})
 	req := httptest.NewRequest(http.MethodPost, "/api/v1/update/check", nil)
 	req.Header.Set("Authorization", "Bearer "+token)
 	req.Header.Set("X-Csrf-Token", testCSRFToken(t, server, token))
@@ -318,7 +320,7 @@ func TestUpdateCheckWaitsForSetup(t *testing.T) {
 	server, _, _ := newLibraryInstallServer(t, tokenstore.ScopeAdmin)
 	mirror := newReleaseMirror(t, "v1.3.0")
 	dataDir := useUpdatesWith(t, server, mirror, func() (bool, error) { return false, nil })
-	saveUpdateSettings(t, dataDir, update.Settings{Check: true, Source: mirror.server.URL})
+	saveUpdateSettings(t, dataDir, update.Settings{Mode: update.ModeCheck, Source: mirror.server.URL})
 	_, _ = server.updates.Check(context.Background())
 	if n := mirror.requests.Load(); n != 0 {
 		t.Fatalf("unclaimed daemon made %d release requests", n)
@@ -334,7 +336,7 @@ func updateStepUpHarness(t *testing.T, latest string, settings update.Settings) 
 	dataDir := useUpdates(t, h.server, mirror)
 	settings.Source = mirror.server.URL
 	saveUpdateSettings(t, dataDir, settings)
-	if settings.Check {
+	if settings.CallsOut() {
 		if _, err := h.server.updates.Check(context.Background()); err != nil {
 			t.Fatal(err)
 		}
@@ -361,10 +363,10 @@ func TestUpdateInstall(t *testing.T) {
 		wantStatus  int
 		wantRequest bool
 	}{
-		{"requested", "v1.3.0", update.Settings{Check: true}, true, http.StatusAccepted, true},
-		{"needs a step-up", "v1.3.0", update.Settings{Check: true}, false, http.StatusForbidden, false},
-		{"checking off", "v1.3.0", update.Settings{}, true, http.StatusConflict, false},
-		{"nothing newer", "v1.2.3", update.Settings{Check: true}, true, http.StatusConflict, false},
+		{"requested", "v1.3.0", update.Settings{Mode: update.ModeCheck}, true, http.StatusAccepted, true},
+		{"needs a step-up", "v1.3.0", update.Settings{Mode: update.ModeCheck}, false, http.StatusForbidden, false},
+		{"checking off", "v1.3.0", update.Settings{Mode: update.ModeOff}, true, http.StatusConflict, false},
+		{"nothing newer", "v1.2.3", update.Settings{Mode: update.ModeCheck}, true, http.StatusConflict, false},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -379,6 +381,9 @@ func TestUpdateInstall(t *testing.T) {
 			}
 			if !tt.wantRequest {
 				return
+			}
+			if req, _, _ := update.PendingRequest(dataDir); req.Action != update.ActionInstall {
+				t.Fatalf("request = %+v, want an install", req)
 			}
 			if state := decodeUpdateState(t, rec); !state.RequestPending {
 				t.Fatalf("state = %+v, want requestPending", state)
@@ -398,8 +403,8 @@ func TestUpdateInstallStartsTheTrigger(t *testing.T) {
 		settings update.Settings
 		want     int
 	}{
-		{"requested", update.Settings{Check: true}, 1},
-		{"checking off", update.Settings{}, 0},
+		{"requested", update.Settings{Mode: update.ModeCheck}, 1},
+		{"checking off", update.Settings{Mode: update.ModeOff}, 0},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			h, _ := updateStepUpHarness(t, "v1.3.0", tt.settings)
@@ -419,7 +424,7 @@ func TestUpdateInstallStartsTheTrigger(t *testing.T) {
 // TestUpdateInstallTriggerFails: the request stands when the trigger does not
 // start, because the trigger's daily run still takes it.
 func TestUpdateInstallTriggerFails(t *testing.T) {
-	h, dataDir := updateStepUpHarness(t, "v1.3.0", update.Settings{Check: true})
+	h, dataDir := updateStepUpHarness(t, "v1.3.0", update.Settings{Mode: update.ModeCheck})
 	h.server.startUpdateTrigger = func(context.Context) error {
 		return errors.New("schtasks: access denied")
 	}
@@ -438,7 +443,7 @@ func TestUpdateInstallTriggerFails(t *testing.T) {
 // TestUpdateStateReportsARunAndTheLastAttempt: the notice says when a running
 // simulation holds the update back, and what the last attempt did.
 func TestUpdateStateReportsARunAndTheLastAttempt(t *testing.T) {
-	h, dataDir := updateStepUpHarness(t, "v1.3.0", update.Settings{Check: true})
+	h, dataDir := updateStepUpHarness(t, "v1.3.0", update.Settings{Mode: update.ModeCheck})
 	h.daemon.status.Running = true
 	attempt := update.StatusFor(time.Date(2026, 12, 14, 3, 0, 0, 0, time.UTC), "1.2.3", "", update.ErrRunActive)
 	if err := update.SaveStatus(dataDir, attempt); err != nil {

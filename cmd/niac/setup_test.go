@@ -14,6 +14,7 @@ import (
 	"github.com/MustardSeedNetworks/roots/pkg/password"
 	"github.com/MustardSeedNetworks/roots/pkg/securedir"
 	"github.com/MustardSeedNetworks/roots/pkg/setupcode"
+	"github.com/MustardSeedNetworks/roots/pkg/update"
 	"github.com/spf13/cobra"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/api/account"
@@ -106,6 +107,12 @@ func TestSetupCommandRefusals(t *testing.T) {
 			args:    []string{"--generate-password", "--password-stdin"},
 			wantErr: "none of the others",
 		},
+		{
+			name:    "updates not on or off",
+			args:    []string{"--generate-password", "--updates", "check"},
+			wantErr: `updates must be "on" or "off"`,
+		},
+		{name: "updates empty", args: []string{"--generate-password", "--updates", ""}, wantErr: "--updates"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -117,19 +124,69 @@ func TestSetupCommandRefusals(t *testing.T) {
 			if _, statErr := os.Stat(filepath.Join(dir, "auth", "credentials.sealed")); statErr == nil {
 				t.Error("a refused setup wrote an account")
 			}
+			if _, statErr := os.Lstat(filepath.Join(dir, update.SettingsName)); statErr == nil {
+				t.Error("a refused setup saved an update choice")
+			}
 		})
 	}
 }
 
+func TestSetupCommandSavesTheUpdateChoice(t *testing.T) {
+	password.UseTestCost()
+	tests := []struct {
+		name string
+		args []string
+		want update.Mode
+	}{
+		{name: "default is on", args: nil, want: update.ModeCheck},
+		{name: "on", args: []string{"--updates", "on"}, want: update.ModeCheck},
+		{name: "off", args: []string{"--updates", "off"}, want: update.ModeOff},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			dir := t.TempDir()
+			args := append([]string{"--generate-password", "--data-dir", dir}, tt.args...)
+			if out, err := runSetupCmd(t, "", args...); err != nil {
+				t.Fatalf("setup: %v (%s)", err, out)
+			}
+			if got, err := update.LoadSettings(dir); err != nil || got.Mode != tt.want {
+				t.Fatalf("saved = %+v (%v), want mode %s", got, err, tt.want)
+			}
+		})
+	}
+}
+
+// TestSetupCommandSavesTheUpdateChoiceBeforeTheClaim: a choice that cannot be
+// saved leaves the install unclaimed. A missing update.json reads as updates
+// on, so a claim first would let an Off install call out.
+func TestSetupCommandSavesTheUpdateChoiceBeforeTheClaim(t *testing.T) {
+	password.UseTestCost()
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, update.SettingsName), []byte(`{"check":true}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := runSetupCmd(t, "", "--generate-password", "--updates", "off", "--data-dir", dir); err == nil {
+		t.Fatal("setup succeeded although the update choice was not saved")
+	}
+	if _, err := os.Stat(filepath.Join(dir, "auth", "credentials.sealed")); err == nil {
+		t.Fatal("the install was claimed before the update choice was saved")
+	}
+}
+
+// TestSetupCommandRefusesAClaimedDaemon: a second setup is refused before it
+// saves anything, so its default "on" never overrides an install set up Off.
 func TestSetupCommandRefusesAClaimedDaemon(t *testing.T) {
 	password.UseTestCost()
 	dir := t.TempDir()
-	if _, err := runSetupCmd(t, "", "--generate-password", "--data-dir", dir); err != nil {
+	if _, err := runSetupCmd(t, "", "--generate-password", "--updates", "off", "--data-dir", dir); err != nil {
 		t.Fatal(err)
 	}
 	_, err := runSetupCmd(t, "", "--generate-password", "--data-dir", dir)
 	if !errors.Is(err, credstore.ErrClaimed) {
 		t.Fatalf("second setup = %v, want ErrClaimed", err)
+	}
+	if got, loadErr := update.LoadSettings(dir); loadErr != nil || got.Mode != update.ModeOff {
+		t.Fatalf("saved = %+v (%v), want the first setup's off", got, loadErr)
 	}
 }
 

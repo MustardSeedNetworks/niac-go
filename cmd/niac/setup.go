@@ -11,6 +11,7 @@ import (
 	"github.com/MustardSeedNetworks/roots/pkg/instance"
 	"github.com/MustardSeedNetworks/roots/pkg/securedir"
 	"github.com/MustardSeedNetworks/roots/pkg/setupcode"
+	"github.com/MustardSeedNetworks/roots/pkg/update"
 	"github.com/spf13/cobra"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/api/account"
@@ -19,6 +20,7 @@ import (
 type setupOptions struct {
 	username      string
 	dataDir       string
+	updates       string
 	generate      bool
 	passwordStdin bool
 }
@@ -28,7 +30,13 @@ type setupOptions struct {
 // provisioning script. It writes the same credential store the setup page
 // does, holding the single-instance lock so it cannot race a running daemon.
 func addSetupCommand(root *cobra.Command) {
-	opts := setupOptions{username: setupcode.DefaultUsername, dataDir: "", generate: false, passwordStdin: false}
+	opts := setupOptions{
+		username:      setupcode.DefaultUsername,
+		dataDir:       "",
+		updates:       string(setupcode.UpdatesOn),
+		generate:      false,
+		passwordStdin: false,
+	}
 
 	cmd := &cobra.Command{
 		Use:   "setup",
@@ -43,6 +51,11 @@ host, as the account the daemon runs as, while the daemon is stopped.
 Exactly one password source is required:
   --generate-password  generate a strong password and print it once
   --password-stdin     read the password from the first line of standard input
+
+--updates takes the choice the setup page asks for: "on" (the default) lets
+NIAC look for new releases and show them in Settings; "off" makes no update
+request at all, for an air-gapped network. Change it later in Settings or
+with "niac update --mode".
 
 The password must pass the same policy as the setup page (at least 12
 characters, not easily guessed). It is never checked against an online breach
@@ -59,8 +72,8 @@ with the recovery file described in docs/DEPLOYMENT.md.`,
   sudo /usr/local/niac/niac setup --generate-password
   sudo launchctl load -w /Library/LaunchDaemons/com.niac.plist
 
-  # From a secret store, with a chosen username
-  printf '%s\n' "$NIAC_ADMIN_PASSWORD" | niac setup --username ops --password-stdin`,
+  # From a secret store, with a chosen username, on an air-gapped network
+  printf '%s\n' "$NIAC_ADMIN_PASSWORD" | niac setup --username ops --password-stdin --updates off`,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			return runSetup(cmd, opts)
 		},
@@ -68,6 +81,8 @@ with the recovery file described in docs/DEPLOYMENT.md.`,
 	cmd.Flags().StringVar(&opts.username, "username", opts.username, "Administrator username")
 	cmd.Flags().StringVar(&opts.dataDir, "data-dir", "",
 		"NIAC data directory (default: the installed service's, else the one `niac daemon` uses for this user)")
+	cmd.Flags().StringVar(&opts.updates, "updates", opts.updates,
+		`Look for new releases ("on") or make no update request ("off")`)
 	cmd.Flags().BoolVar(&opts.generate, "generate-password", false, "Generate a strong password and print it once")
 	cmd.Flags().BoolVar(&opts.passwordStdin, "password-stdin", false,
 		"Read the password from the first line of standard input")
@@ -78,6 +93,10 @@ with the recovery file described in docs/DEPLOYMENT.md.`,
 }
 
 func runSetup(cmd *cobra.Command, opts setupOptions) error {
+	updates := setupcode.Updates(opts.updates)
+	if err := updates.Validate(); err != nil {
+		return fmt.Errorf("--updates: %w", err)
+	}
 	dataDir := opts.dataDir
 	if dataDir == "" {
 		dataDir = adminDataDir()
@@ -120,11 +139,7 @@ func runSetup(cmd *cobra.Command, opts setupOptions) error {
 	if err != nil {
 		return fmt.Errorf("open the credential store: %w", err)
 	}
-	if err = store.Claim(opts.username, hash); err != nil {
-		if errors.Is(err, credstore.ErrClaimed) {
-			return fmt.Errorf("the administrator account is already set up; "+
-				"reset a forgotten password with the recovery file instead: %w", err)
-		}
+	if err = claimWithUpdateChoice(store, dataDir, opts.username, hash, updates); err != nil {
 		return err
 	}
 	// Opening the setup code directory removes a code an earlier daemon left;
@@ -143,6 +158,30 @@ func runSetup(cmd *cobra.Command, opts setupOptions) error {
 	}
 	if opts.generate {
 		_, err = fmt.Fprintf(out, "Password (shown once, store it now): %s\n", plaintext)
+	}
+	return err
+}
+
+// claimWithUpdateChoice saves the update choice, then claims the store. The
+// order matters: a missing update.json reads as updates on, so a claim first
+// would let an Off install call out until the choice landed. A store already
+// claimed is refused before the save, so a repeated setup never rewrites the
+// choice of an install already set up.
+func claimWithUpdateChoice(
+	store *credstore.Store, dataDir, username, hash string, updates setupcode.Updates,
+) error {
+	_, err := store.Account()
+	if err == nil {
+		err = credstore.ErrClaimed
+	} else if errors.Is(err, credstore.ErrUnclaimed) {
+		if err = update.SaveSetupChoice(dataDir, updates); err != nil {
+			return fmt.Errorf("save the update choice: %w", err)
+		}
+		err = store.Claim(username, hash)
+	}
+	if errors.Is(err, credstore.ErrClaimed) {
+		return fmt.Errorf("the administrator account is already set up; "+
+			"reset a forgotten password with the recovery file instead: %w", err)
 	}
 	return err
 }

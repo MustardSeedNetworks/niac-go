@@ -22,38 +22,38 @@ func TestApplyUpdateFlags(t *testing.T) {
 		opts    updateOptions
 		set     []string
 		want    update.Settings
-		wantErr string
+		wantErr error
 	}{
 		{
-			name: "check on", opts: updateOptions{check: "on"}, set: []string{"check"},
-			want: update.Settings{Check: true},
+			name: "off", start: update.DefaultSettings(), opts: updateOptions{mode: "off"}, set: []string{"mode"},
+			want: update.Settings{Mode: update.ModeOff},
 		},
 		{
-			name: "both on", opts: updateOptions{check: "on", automatic: "on"}, set: []string{"check", "automatic"},
-			want: update.Settings{Check: true, Automatic: true},
+			name: "check", start: update.Settings{Mode: update.ModeOff}, opts: updateOptions{mode: "check"},
+			set: []string{"mode"}, want: update.Settings{Mode: update.ModeCheck},
 		},
 		{
-			name: "check off turns automatic off", start: update.Settings{Check: true, Automatic: true},
-			opts: updateOptions{check: "off"}, set: []string{"check"}, want: update.Settings{},
+			name: "automatic", start: update.DefaultSettings(), opts: updateOptions{mode: "automatic"},
+			set: []string{"mode"}, want: update.Settings{Mode: update.ModeAutomatic},
 		},
 		{
-			name: "automatic needs check", opts: updateOptions{automatic: "on"}, set: []string{"automatic"},
-			wantErr: "--check on",
+			name: "source kept", start: update.Settings{Mode: update.ModeCheck, Source: "/srv/niac"},
+			opts: updateOptions{mode: "off"}, set: []string{"mode"},
+			want: update.Settings{Mode: update.ModeOff, Source: "/srv/niac"},
 		},
 		{
-			name: "automatic on with check saved", start: update.Settings{Check: true},
-			opts: updateOptions{automatic: "on"}, set: []string{"automatic"},
-			want: update.Settings{Check: true, Automatic: true},
+			name: "source set, mode kept", start: update.Settings{Mode: update.ModeAutomatic},
+			opts: updateOptions{source: "/srv/niac"}, set: []string{"source"},
+			want: update.Settings{Mode: update.ModeAutomatic, Source: "/srv/niac"},
 		},
 		{
-			name: "source kept", start: update.Settings{Source: "/srv/niac"}, opts: updateOptions{check: "on"},
-			set: []string{"check"}, want: update.Settings{Check: true, Source: "/srv/niac"},
+			name: "on is not a mode", start: update.DefaultSettings(), opts: updateOptions{mode: "on"},
+			set: []string{"mode"}, wantErr: update.ErrMode,
 		},
 		{
-			name: "source set", opts: updateOptions{check: "on", source: "/srv/niac"}, set: []string{"check", "source"},
-			want: update.Settings{Check: true, Source: "/srv/niac"},
+			name: "empty is not a mode", start: update.DefaultSettings(), opts: updateOptions{mode: ""},
+			set: []string{"mode"}, wantErr: update.ErrMode,
 		},
-		{name: "not on or off", opts: updateOptions{check: "yes"}, set: []string{"check"}, wantErr: `"on" or "off"`},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -62,14 +62,32 @@ func TestApplyUpdateFlags(t *testing.T) {
 				set[name] = true
 			}
 			got, err := applyUpdateFlags(tt.start, tt.opts, set)
-			if tt.wantErr != "" {
-				if err == nil || !strings.Contains(err.Error(), tt.wantErr) {
-					t.Fatalf("err = %v, want it to mention %s", err, tt.wantErr)
+			if tt.wantErr != nil {
+				if !errors.Is(err, tt.wantErr) {
+					t.Fatalf("err = %v, want %v", err, tt.wantErr)
 				}
 				return
 			}
 			if err != nil || got != tt.want {
 				t.Fatalf("got %+v (%v), want %+v", got, err, tt.want)
+			}
+		})
+	}
+}
+
+func TestDescribeUpdateSettings(t *testing.T) {
+	tests := []struct {
+		settings update.Settings
+		want     string
+	}{
+		{update.Settings{Mode: update.ModeOff}, "Updates are off"},
+		{update.Settings{Mode: update.ModeCheck}, "checks github and shows new releases"},
+		{update.Settings{Mode: update.ModeAutomatic, Source: "/srv/niac"}, "checks /srv/niac and installs"},
+	}
+	for _, tt := range tests {
+		t.Run(string(tt.settings.Mode), func(t *testing.T) {
+			if got := describeUpdateSettings(tt.settings); !strings.Contains(got, tt.want) {
+				t.Fatalf("describeUpdateSettings = %q, want it to contain %q", got, tt.want)
 			}
 		})
 	}
@@ -82,26 +100,32 @@ func TestUpdateCommandFlags(t *testing.T) {
 	if err != nil || cmd.Name() != "update" {
 		t.Fatalf("update not registered: %v", err)
 	}
-	for _, name := range []string{"check", "automatic", "source", "scheduled"} {
+	for _, name := range []string{"mode", "source", "scheduled"} {
 		if cmd.Flags().Lookup(name) == nil {
 			t.Errorf("update has no --%s", name)
 		}
 	}
 	err = runUpdateCommand(context.Background(), new(bytes.Buffer), versionInfo{},
-		updateOptions{scheduled: true, check: "on"}, map[string]bool{"scheduled": true, "check": true})
+		updateOptions{scheduled: true, mode: "check"}, map[string]bool{"scheduled": true, "mode": true})
 	if err == nil || !strings.Contains(err.Error(), "--scheduled takes no other flag") {
-		t.Fatalf("--scheduled with --check: %v", err)
+		t.Fatalf("--scheduled with --mode: %v", err)
+	}
+	for _, removed := range []string{"check", "automatic"} {
+		if cmd.Flags().Lookup(removed) != nil {
+			t.Errorf("update still has --%s; --mode replaced it", removed)
+		}
 	}
 }
 
 // scheduledRun runs the scheduled verb over dataDir and reports whether it
-// went as far as installing, which is the first step that touches the
-// network. The install stands in for Updater.Run: it answers ErrRunActive
-// while a simulation holds the run lock, and otherwise takes the request
-// under the lock.
-func scheduledRun(t *testing.T, dataDir string, installErr error) (bool, error) {
+// went as far as running the updater, and which action it took: the request's,
+// or "" for an automatic run with no request. The install stands in for
+// Updater.Run: it answers ErrRunActive while a simulation holds the run lock,
+// and otherwise takes the request under the lock.
+func scheduledRun(t *testing.T, dataDir string, installErr error) (bool, update.Action, error) {
 	t.Helper()
-	installed := false
+	ran := false
+	var action update.Action
 	err := scheduledUpdate(context.Background(), slog.New(slog.DiscardHandler), dataDir,
 		func() (bool, error) { return true, nil },
 		func(string) error {
@@ -113,48 +137,73 @@ func scheduledRun(t *testing.T, dataDir string, installErr error) (bool, error) 
 				return err
 			}
 			defer release()
-			installed = true
-			_, _, err = update.TakeRequest(dataDir)
+			ran = true
+			req, _, err := update.TakeRequest(dataDir)
+			action = req.Action
 			return errors.Join(err, installErr)
 		})
-	return installed, err
+	return ran, action, err
 }
 
 func TestScheduledUpdate(t *testing.T) {
-	asked := update.Request{RequestedAt: time.Date(2026, 12, 14, 9, 0, 0, 0, time.UTC), By: "admin"}
+	at := time.Date(2026, 12, 14, 9, 0, 0, 0, time.UTC)
+	off := update.Settings{Mode: update.ModeOff}
+	check := update.Settings{Mode: update.ModeCheck}
+	automatic := update.Settings{Mode: update.ModeAutomatic}
 	tests := []struct {
 		name          string
 		settings      update.Settings
-		request       bool
+		request       update.Action
 		runActive     bool
-		wantInstall   bool
+		wantRun       bool
+		wantAction    update.Action
 		wantRequest   bool
 		wantNoAttempt bool
 	}{
-		{name: "both off: nothing, no network", wantNoAttempt: true},
-		{name: "a request with checking off is dropped", request: true, wantNoAttempt: true},
-		{name: "checking alone installs nothing", settings: update.Settings{Check: true}, wantNoAttempt: true},
-		{name: "Install pressed", settings: update.Settings{Check: true}, request: true, wantInstall: true},
-		{name: "automatic", settings: update.Settings{Check: true, Automatic: true}, wantInstall: true},
+		{name: "off: nothing, no network", settings: off, wantNoAttempt: true},
 		{
-			name: "Install pressed during a simulation waits", settings: update.Settings{Check: true},
-			request: true, runActive: true, wantRequest: true,
+			name: "an install request with updates off is dropped", settings: off, request: update.ActionInstall,
+			wantNoAttempt: true,
+		},
+		{name: "checking alone installs nothing", settings: check, wantNoAttempt: true},
+		{
+			name: "Install pressed", settings: check, request: update.ActionInstall, wantRun: true,
+			wantAction: update.ActionInstall,
+		},
+		{name: "automatic", settings: automatic, wantRun: true},
+		{
+			name: "Install pressed during a simulation waits", settings: check,
+			request: update.ActionInstall, runActive: true, wantRequest: true,
+		},
+		{name: "automatic during a simulation waits", settings: automatic, runActive: true},
+		// A rollback makes no network request, so the update mode never holds it.
+		{
+			name: "rollback with updates off runs", settings: off, request: update.ActionRollback, wantRun: true,
+			wantAction: update.ActionRollback,
 		},
 		{
-			name: "automatic during a simulation waits", settings: update.Settings{Check: true, Automatic: true},
-			runActive: true,
+			name: "rollback with checking runs", settings: check, request: update.ActionRollback, wantRun: true,
+			wantAction: update.ActionRollback,
+		},
+		{
+			name: "rollback during a simulation waits", settings: off,
+			request: update.ActionRollback, runActive: true, wantRequest: true,
 		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			dataDir := t.TempDir()
-			prepareScheduled(t, dataDir, tt.settings, tt.request, tt.runActive, asked)
-			installed, err := scheduledRun(t, dataDir, nil)
+			var asked *update.Request
+			if tt.request != "" {
+				asked = &update.Request{Action: tt.request, RequestedAt: at, By: "admin"}
+			}
+			prepareScheduled(t, dataDir, tt.settings, asked, tt.runActive)
+			ran, action, err := scheduledRun(t, dataDir, nil)
 			if err != nil {
 				t.Fatal(err)
 			}
-			if installed != tt.wantInstall {
-				t.Fatalf("installed = %v, want %v", installed, tt.wantInstall)
+			if ran != tt.wantRun || action != tt.wantAction {
+				t.Fatalf("ran = %v with %q, want %v with %q", ran, action, tt.wantRun, tt.wantAction)
 			}
 			if _, pending, _ := update.PendingRequest(dataDir); pending != tt.wantRequest {
 				t.Fatalf("request pending = %v, want %v", pending, tt.wantRequest)
@@ -178,17 +227,17 @@ func assertNoAttempt(t *testing.T, dataDir string, wantNoAttempt bool) {
 }
 
 // prepareScheduled lays out the data directory one scheduled run finds: the
-// saved settings, a waiting Install request, and a simulation holding the run
-// lock until the test ends.
+// saved settings, a waiting request when asked is set, and a simulation
+// holding the run lock until the test ends.
 func prepareScheduled(
-	t *testing.T, dataDir string, settings update.Settings, request, runActive bool, asked update.Request,
+	t *testing.T, dataDir string, settings update.Settings, asked *update.Request, runActive bool,
 ) {
 	t.Helper()
 	if err := update.SaveSettings(dataDir, settings); err != nil {
 		t.Fatal(err)
 	}
-	if request {
-		if err := update.SaveRequest(dataDir, asked); err != nil {
+	if asked != nil {
+		if err := update.SaveRequest(dataDir, *asked); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -201,18 +250,21 @@ func prepareScheduled(
 	}
 }
 
-// TestScheduledUpdateIsQuietAboutANothingNewerResult: a daily run that finds
-// nothing newer is not a failure of the timer.
-func TestScheduledUpdateIsQuietAboutANothingNewerResult(t *testing.T) {
+// TestScheduledUpdateIsQuietAboutNothingToInstall: a daily run that finds
+// nothing newer, or only the release an administrator rolled back, is not a
+// failure of the timer.
+func TestScheduledUpdateIsQuietAboutNothingToInstall(t *testing.T) {
 	dataDir := t.TempDir()
-	if err := update.SaveSettings(dataDir, update.Settings{Check: true, Automatic: true}); err != nil {
+	if err := update.SaveSettings(dataDir, update.Settings{Mode: update.ModeAutomatic}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := scheduledRun(t, dataDir, update.ErrNotNewer); err != nil {
-		t.Fatalf("nothing newer: %v", err)
+	for _, quiet := range []error{update.ErrNotNewer, update.ErrHeld} {
+		if _, _, err := scheduledRun(t, dataDir, quiet); err != nil {
+			t.Fatalf("%v: %v", quiet, err)
+		}
 	}
 	failed := errors.New("verify niac_1.3.0_amd64.deb: bad signature")
-	if _, err := scheduledRun(t, dataDir, failed); !errors.Is(err, failed) {
+	if _, _, err := scheduledRun(t, dataDir, failed); !errors.Is(err, failed) {
 		t.Fatalf("a failed install must fail the run: %v", err)
 	}
 }
@@ -234,7 +286,7 @@ func TestCheckBuild(t *testing.T) {
 // request would outlive the attempt that answered it.
 func TestRunUpdaterSetupFailureTakesTheRequest(t *testing.T) {
 	dataDir := t.TempDir()
-	if err := update.SaveRequest(dataDir, update.Request{By: "admin"}); err != nil {
+	if err := update.SaveRequest(dataDir, update.Request{Action: update.ActionInstall, By: "admin"}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := runUpdater(t.Context(), slog.New(slog.DiscardHandler), dataDir, "1.2.3", "not a source"); err == nil {

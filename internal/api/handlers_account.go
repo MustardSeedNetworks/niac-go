@@ -54,11 +54,15 @@ func (s *Server) handleSetupComplete(w http.ResponseWriter, r *http.Request) {
 	if !decodeJSONStrict(w, r, &req, maxAuthBodySize) {
 		return
 	}
-	tokens, err := s.account.Setup(r.Context(), s.clientIP(r), req.Code, req.Username, req.Password)
+	tokens, err := s.account.Setup(r.Context(), s.clientIP(r), req.Code, req.Username, req.Password, req.Updates)
 	switch {
 	case err == nil:
 		s.republishCLITokenAfter(r.Context(), "setup")
 		s.startSession(w, r, req.Username, tokens)
+	case errors.Is(err, setupcode.ErrUpdates):
+		writeAPIError(w, r, apierr.Wrap(err, apierr.InvalidInput,
+			`Choose whether updates are on or off.`,
+			`Send "updates": "on" or "off".`).WithField("updates"))
 	case errors.Is(err, setupcode.ErrMismatch), errors.Is(err, setupcode.ErrExpired):
 		authlog.Forbidden(r.Context(), s.logger, r, authlog.ReasonCredentials, s.clientIP(r), "")
 		writeAPIError(w, r, apierr.New(apierr.PermissionDenied,

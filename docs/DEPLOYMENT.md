@@ -259,27 +259,31 @@ cannot restart NIAC.
 
 ## Updating
 
-NIAC can check for a newer release and install it in place. Both settings are
-**off by default**, and while they are off NIAC makes no update request: an
-air-gapped install never calls out. The decision record is
-[ADR 0012](adr/0012-in-place-update.md); the mechanism is roots
+NIAC can check for a newer release and install it in place. Nothing calls out
+before first-run setup is complete, and setup asks whether updates are on:
+**on** (the default) checks and shows new releases, **off** makes no update
+request at all, so an air-gapped install never calls out. The decision record
+is [ADR 0012](adr/0012-in-place-update.md); the mechanism is roots
 `pkg/update`.
 
-| Setting | What it does |
+| Mode | What it does |
 | --- | --- |
-| Check for updates | Every 6 hours the daemon asks the release source for the newest release and shows it in **Settings > About > Updates**, with its release notes. |
-| Install updates automatically | Once a day, around 03:00, the host installs a newer release. Needs checking on. |
+| Off | No update request at all. |
+| Check and notify | Every 6 hours the daemon asks the release source for the newest release and shows it in **Settings > About > Updates**, with its release notes and an **Install** button. The default once setup is complete. |
+| Install automatically | As Check and notify, and once a day, around 03:00, the host installs a newer release. |
 
-**Turning it on.** At install, the `.deb` asks once (debconf, default no; preseed
-`niac/automatic-updates` for an unattended install), the macOS `.pkg` has an
-unselected **Automatic updates** choice under Customize, and on Windows the
-switches are in Settings after install. The `.rpm` prints where to turn them on. Afterwards an
-administrator uses the two switches in Settings, or on the host:
+**Choosing.** Setup asks on or off (the setup page, or `niac setup
+--updates on|off` for a headless claim). Installing automatically is a separate
+opt-in: the `.deb` asks once at install (debconf, default no; preseed
+`niac/automatic-updates` for an unattended install), and the macOS `.pkg` has an
+unselected **Automatic updates** choice under Customize. Setup's **on** sets
+Check and notify. Afterwards an administrator picks the mode in Settings, or on
+the host:
 
 ```bash
-sudo niac update --check on                  # check, and show new releases
-sudo niac update --check on --automatic on   # also install them daily
-sudo niac update --check off                 # no update request at all
+sudo niac update --mode check       # check, and show new releases
+sudo niac update --mode automatic   # also install them daily
+sudo niac update --mode off         # no update request at all
 sudo niac update --source https://mirror.example/niac   # or a local directory
 ```
 
