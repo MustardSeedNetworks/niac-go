@@ -73,6 +73,7 @@ with the recovery file described in docs/DEPLOYMENT.md.`,
 		"Read the password from the first line of standard input")
 	cmd.MarkFlagsMutuallyExclusive("generate-password", "password-stdin")
 	cmd.MarkFlagsOneRequired("generate-password", "password-stdin")
+	addSetupInstallerCommands(cmd)
 	root.AddCommand(cmd)
 }
 
