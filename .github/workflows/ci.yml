@@ -169,6 +169,8 @@ jobs:
           - 'scripts/tests/package-firewall-ownership-test.sh'
           - 'scripts/tests/release-content-integrity-test.sh'
           - 'scripts/tests/file-size-gate-test.sh'
+          - 'scripts/tests/gitleaks-config-test.sh'
+          - '.gitleaks.toml'
           - 'scripts/check-file-size.sh'
         # What the Windows install job exercises: the installer, the service
         # registration and the trust check on the policy file. Read through
@@ -1047,6 +1049,7 @@ jobs:
           echo "${GITLEAKS_SHA256}  gitleaks.tar.gz" | sha256sum -c -
           tar -xzf gitleaks.tar.gz gitleaks
           ./gitleaks git . --config .gitleaks.toml --redact --no-banner --exit-code 1
+          GITLEAKS=./gitleaks ./scripts/tests/gitleaks-config-test.sh
 
       - name: Run Trivy vulnerability scanner
         # Trivy moved to v-prefixed tags between 0.35 and 0.36; the bare
