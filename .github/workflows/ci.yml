@@ -468,7 +468,9 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "go build failed" }
           "exe=$exe" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
           "msi=$(Join-Path $env:RUNNER_TEMP 'niac-windows-amd64.msi')" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
-          "version=$version" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          # A shallow checkout describes as a bare commit; an MSI version is x.y.z.
+          $msiVersion = if ($version -match '^v?\d+\.\d+\.\d+') { $version } else { "0.0.0" }
+          "version=$msiVersion" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
 
       - name: Build the MSI
         uses: MustardSeedNetworks/.github/.github/actions/windows-msi@0c5eafa9e3599a08bd73bdb5c0f2b2bf7c182fbc # FR-F3
