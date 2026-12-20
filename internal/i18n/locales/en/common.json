@@ -281,6 +281,9 @@
     "label": "Scenario",
     "none": "No scenario running"
   },
+  "shell": {
+    "apps": "Mustard Seed apps"
+  },
   "status": {
     "loading": "Loading...",
     "ready": "Ready",

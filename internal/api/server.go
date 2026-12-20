@@ -37,6 +37,7 @@ import (
 	"github.com/MustardSeedNetworks/niac-go/internal/api/capture"
 
 	"github.com/MustardSeedNetworks/roots/pkg/csrf"
+	"github.com/MustardSeedNetworks/roots/pkg/fleet"
 	"github.com/MustardSeedNetworks/roots/pkg/httpserver"
 	frl "github.com/MustardSeedNetworks/roots/pkg/ratelimit"
 	"github.com/MustardSeedNetworks/roots/pkg/securedir"
@@ -543,6 +544,7 @@ type Server struct {
 	// the settings and install-request writes.
 	updates            *update.Checker
 	startUpdateTrigger func(context.Context) error
+	siblings           *fleet.Directory
 	updateMu           sync.Mutex
 }
 
@@ -584,6 +586,8 @@ func NewServer(cfg ServerConfig) *Server {
 		pcapCache:     capture.NewCache(),
 		simulations:   make(map[string]simulationAPIState),
 	}
+	// NIAC is in the fleet table, so NewDirectory cannot fail.
+	srv.siblings, _ = fleet.NewDirectory(fleet.NIAC)
 	srv.tokens, srv.tokenFileErr = initialTokenStore(cfg)
 	srv.startUpdateTrigger = cfg.StartUpdateTrigger
 	return srv

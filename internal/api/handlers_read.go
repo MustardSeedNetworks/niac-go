@@ -15,6 +15,7 @@ import (
 	"github.com/MustardSeedNetworks/roots/pkg/apierr"
 	"github.com/MustardSeedNetworks/roots/pkg/apierr/classify"
 	"github.com/MustardSeedNetworks/roots/pkg/buildinfo"
+	"github.com/MustardSeedNetworks/roots/pkg/fleet"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/capture"
 	"github.com/MustardSeedNetworks/niac-go/internal/config"
@@ -514,6 +515,7 @@ func (s *Server) buildVersionHandler() http.Handler {
 	return buildinfo.Handler(
 		func() buildinfo.Info {
 			return buildinfo.Info{
+				Product:     fleet.NIAC,
 				Version:     s.cfg.Version,
 				Commit:      s.cfg.Commit[:min(len(s.cfg.Commit), shortCommitLen)],
 				BuildTime:   s.cfg.BuildTime,
