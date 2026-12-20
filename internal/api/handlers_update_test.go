@@ -10,6 +10,8 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -218,6 +220,29 @@ func TestUpdateSettingsRoundTrip(t *testing.T) {
 				t.Fatalf("saving the settings made %d update requests", n)
 			}
 		})
+	}
+}
+
+// TestUpdateSettingsReplaceAnUnreadableFile: an update.json saved before the
+// update mode existed cannot be read, and choosing a mode replaces it rather
+// than leaving the host stuck on the error.
+func TestUpdateSettingsReplaceAnUnreadableFile(t *testing.T) {
+	server, mux, token := newLibraryInstallServer(t, tokenstore.ScopeAdmin)
+	dataDir := useUpdates(t, server, newReleaseMirror(t, "v1.3.0"))
+	old := []byte(`{"check":true,"automatic":false,"source":"/srv/niac-releases"}`)
+	if err := os.WriteFile(filepath.Join(dataDir, update.SettingsName), old, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	req := httptest.NewRequest(http.MethodPut, "/api/v1/update/settings", strings.NewReader(`{"mode":"off"}`))
+	req.Header.Set("Authorization", "Bearer "+token)
+	req.Header.Set("X-Csrf-Token", testCSRFToken(t, server, token))
+	rec := httptest.NewRecorder()
+	mux.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200; body=%s", rec.Code, rec.Body)
+	}
+	if saved, err := update.LoadSettings(dataDir); err != nil || saved != (update.Settings{Mode: update.ModeOff}) {
+		t.Fatalf("saved = %+v (%v), want off", saved, err)
 	}
 }
 

@@ -7,6 +7,8 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -14,6 +16,15 @@ import (
 	"github.com/MustardSeedNetworks/roots/pkg/update"
 	"github.com/spf13/cobra"
 )
+
+// flagsSet is the set of flags a command line named, as RunE passes it.
+func flagsSet(names []string) map[string]bool {
+	set := map[string]bool{}
+	for _, name := range names {
+		set[name] = true
+	}
+	return set
+}
 
 func TestApplyUpdateFlags(t *testing.T) {
 	tests := []struct {
@@ -57,11 +68,7 @@ func TestApplyUpdateFlags(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			set := map[string]bool{}
-			for _, name := range tt.set {
-				set[name] = true
-			}
-			got, err := applyUpdateFlags(tt.start, tt.opts, set)
+			got, err := applyUpdateFlags(tt.start, tt.opts, flagsSet(tt.set))
 			if tt.wantErr != nil {
 				if !errors.Is(err, tt.wantErr) {
 					t.Fatalf("err = %v, want %v", err, tt.wantErr)
@@ -88,6 +95,58 @@ func TestDescribeUpdateSettings(t *testing.T) {
 		t.Run(string(tt.settings.Mode), func(t *testing.T) {
 			if got := describeUpdateSettings(tt.settings); !strings.Contains(got, tt.want) {
 				t.Fatalf("describeUpdateSettings = %q, want it to contain %q", got, tt.want)
+			}
+		})
+	}
+}
+
+// TestChangeUpdateSettingsOverAnUnreadableFile: an update.json saved before
+// the update mode existed cannot be read. --mode replaces it; anything else
+// says to give --mode rather than guessing one.
+func TestChangeUpdateSettingsOverAnUnreadableFile(t *testing.T) {
+	tests := []struct {
+		name    string
+		opts    updateOptions
+		set     []string
+		want    update.Settings
+		wantErr string
+	}{
+		{
+			name: "mode replaces it", opts: updateOptions{mode: "check"}, set: []string{"mode"},
+			want: update.Settings{Mode: update.ModeCheck},
+		},
+		{
+			name: "mode and source",
+			opts: updateOptions{mode: "off", source: "/srv/niac"},
+			set:  []string{"mode", "source"},
+			want: update.Settings{Mode: update.ModeOff, Source: "/srv/niac"},
+		},
+		{
+			name: "source alone needs a mode", opts: updateOptions{source: "/srv/niac"}, set: []string{"source"},
+			wantErr: "--mode",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			dataDir := t.TempDir()
+			old := []byte(`{"check":true,"automatic":true}`)
+			if err := os.WriteFile(filepath.Join(dataDir, update.SettingsName), old, 0o600); err != nil {
+				t.Fatal(err)
+			}
+			err := changeUpdateSettings(
+				new(bytes.Buffer), slog.New(slog.DiscardHandler), dataDir, tt.opts, flagsSet(tt.set),
+			)
+			if tt.wantErr != "" {
+				if err == nil || !strings.Contains(err.Error(), tt.wantErr) {
+					t.Fatalf("err = %v, want it to mention %s", err, tt.wantErr)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got, loadErr := update.LoadSettings(dataDir); loadErr != nil || got != tt.want {
+				t.Fatalf("saved = %+v (%v), want %+v", got, loadErr, tt.want)
 			}
 		})
 	}

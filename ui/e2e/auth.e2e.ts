@@ -27,22 +27,16 @@ test('first-run setup, sign-out and sign-in with the administrator account', asy
   request,
 }) => {
   expect(root, 'playwright.auth.config.ts sets NIAC_AUTH_E2E_ROOT').not.toBe('');
-  await page.goto('/');
+  // Arrive the way `niac setup link` sends an operator: the code rides in the
+  // fragment, which is cleared, and the app starts at /.
+  await page.goto('/setup#code=not-the-code');
 
   const setup = page.getByTestId('setup-title');
   const login = page.getByTestId('login-title');
   await expect(setup.or(login)).toBeVisible();
+  await expect(page).toHaveURL(/\/$/);
 
   if (await setup.isVisible()) {
-    // The setup page shows the exact command that prints the file on this
-    // host; the code itself never crosses the network.
-    const codeFile = join(root, 'auth-setup', 'setup-code');
-    const command = page.getByTestId('setup-code-command');
-    await expect(command).toContainText(codeFile);
-    await expect(command).toContainText('cat ');
-    await expect(command).toContainText('In a terminal on the NIAC host, run:');
-    const code = (await readFile(codeFile, 'utf8')).trim();
-
     // The Updates step's submit is the claim; a test daemon never looks for
     // releases, so it takes Off.
     const claim = async () => {
@@ -51,15 +45,26 @@ test('first-run setup, sign-out and sign-in with the administrator account', asy
       await page.getByTestId('setup-submit').click();
     };
 
-    await page.getByTestId('setup-code').fill('not-the-code');
+    // The link carried the code, so there is no field for it.
+    await expect(page.getByTestId('setup-code')).toHaveCount(0);
     await expect(page.getByTestId('setup-username')).toHaveValue(TEST_CREDENTIALS.username);
     await page.getByTestId('setup-password').fill(TEST_CREDENTIALS.password);
     await page.getByTestId('setup-continue').click();
     await expect(page.getByTestId('setup-updates-on')).toBeChecked();
     await page.getByTestId('setup-back').click();
     await claim();
-    // A refused code returns to the Account step with the reason on the field.
+    // A refused code returns to the Account step with the reason on the field,
+    // which now asks for the code.
     await expect(page.getByText('The setup code does not match or has expired.')).toBeVisible();
+
+    // The field shows the exact command that prints the file on this host;
+    // the code itself never crosses the network.
+    const codeFile = join(root, 'auth-setup', 'setup-code');
+    const command = page.getByTestId('setup-code-command');
+    await expect(command).toContainText(codeFile);
+    await expect(command).toContainText('cat ');
+    await expect(command).toContainText('In a terminal on the NIAC host, run:');
+    const code = (await readFile(codeFile, 'utf8')).trim();
 
     // A refused username leaves the code valid for the next try.
     await page.getByTestId('setup-code').fill(code);

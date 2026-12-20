@@ -276,9 +276,11 @@ is [ADR 0012](adr/0012-in-place-update.md); the mechanism is roots
 --updates on|off` for a headless claim). Installing automatically is a separate
 opt-in: the `.deb` asks once at install (debconf, default no; preseed
 `niac/automatic-updates` for an unattended install), and the macOS `.pkg` has an
-unselected **Automatic updates** choice under Customize. Setup's **on** sets
-Check and notify. Afterwards an administrator picks the mode in Settings, or on
-the host:
+unselected **Automatic updates** choice under Customize. Setup's choice
+replaces the installer's: **on** sets Check and notify, so on a new install
+choose **Install automatically** in Settings after setup. An upgrade of an
+install already set up keeps its saved mode. Afterwards an administrator picks
+the mode in Settings, or on the host:
 
 ```bash
 sudo niac update --mode check       # check, and show new releases
@@ -286,6 +288,10 @@ sudo niac update --mode automatic   # also install them daily
 sudo niac update --mode off         # no update request at all
 sudo niac update --source https://mirror.example/niac   # or a local directory
 ```
+
+An `update.json` saved before the update mode existed cannot be read: Settings
+then reports the update settings as unreadable, and `sudo niac update --mode
+check` (or `off`, or `automatic`) on the host replaces it.
 
 **Installing.** An administrator presses **Install** in the notice and
 confirms with the password (a step-up, ADR 0010). The daemon writes

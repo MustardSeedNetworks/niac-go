@@ -128,9 +128,12 @@ func (s *Server) handleUpdateSettings(w http.ResponseWriter, r *http.Request) {
 	s.updateMu.Lock()
 	settings, err := update.LoadSettings(s.cfg.DataDir)
 	if err != nil {
-		s.updateMu.Unlock()
-		writeAPIError(w, r, updateFileUnreadable(err))
-		return
+		// An update.json this release cannot read (one saved before the update
+		// mode existed, or damaged) is replaced by the mode the operator chose;
+		// a source it named is lost and is set again on the host.
+		s.logger.WarnContext(r.Context(), "replacing an unreadable update.json",
+			"event", "update.settings_replaced", "error", err)
+		settings = update.Settings{}
 	}
 	previous := settings
 	settings.Mode = req.Mode
@@ -273,5 +276,6 @@ var errUpdateCheckOff = apierr.New(apierr.Conflict, "Updates are off.",
 
 func updateFileUnreadable(err error) error {
 	return apierr.Wrap(err, apierr.Internal, "The update settings or status could not be read.",
-		"The service log names the file; deleting a damaged update.json restores the default (check and notify).")
+		"The service log names the file. Run `sudo niac update --mode check` (or off, or automatic) on the host "+
+			"to replace an unreadable update.json; deleting it restores the default, check and notify.")
 }

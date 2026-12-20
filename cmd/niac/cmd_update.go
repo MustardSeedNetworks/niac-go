@@ -172,8 +172,15 @@ func changeUpdateSettings(
 		return err
 	}
 	previous, err := update.LoadSettings(dataDir)
+	if err != nil && !set["mode"] {
+		return fmt.Errorf("%w; run it again with --mode to replace the file", err)
+	}
 	if err != nil {
-		return err
+		// A file this release cannot read (saved before the update mode
+		// existed, or damaged) is replaced by the mode given; a source it named
+		// is lost unless --source is given too.
+		log.Warn("replacing an unreadable update.json", "event", "update.settings_replaced", "error", err)
+		previous = update.Settings{}
 	}
 	settings, err := applyUpdateFlags(previous, opts, set)
 	if err != nil {
