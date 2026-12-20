@@ -8,6 +8,7 @@
 @source "../**/*.{js,ts,jsx,tsx}";
 /* Tailwind skips node_modules; the shared packages' components use theme utilities. */
 @source "../node_modules/@mustardseednetworks/topology-map/dist";
+@source "../node_modules/@mustardseednetworks/auth-ui/dist";
 @source "../node_modules/@mustardseednetworks/ui-shared/dist";
 
 /* Tokens: @mustardseednetworks/ui-shared/theme.css (fleet canonical),

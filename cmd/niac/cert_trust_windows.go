@@ -19,6 +19,10 @@ import (
 // LocalSystem, so its certificate directory is already inside that set.
 type certTrust struct{ opts securedir.Options }
 
+// readerTrust is trust unchanged: the Windows service runs as LocalSystem,
+// which securedir already trusts.
+func readerTrust(_ string, trust securedir.Options) securedir.Options { return trust }
+
 func localCertTrust() certTrust {
 	var trust certTrust
 	if tokenUser, err := windows.GetCurrentProcessToken().GetTokenUser(); err == nil {

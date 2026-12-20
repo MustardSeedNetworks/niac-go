@@ -152,6 +152,7 @@ type installCAFlags struct {
 	certPath         string
 	uninstall        bool
 	printFingerprint bool
+	wait             time.Duration
 }
 
 func addInstallCACommand(root *cobra.Command) {
@@ -218,6 +219,8 @@ The two values must match.`,
 		"Remove NIAC's certificate from the OS trust store")
 	installCACmd.Flags().Bool("print-fingerprint", false,
 		"Print the SHA-256 fingerprint of the certificate and exit without modifying the trust store")
+	installCACmd.Flags().Duration("wait", 0,
+		"How long to wait for the service to generate its certificate (for an installer that has just started it)")
 	return installCACmd
 }
 
@@ -237,7 +240,44 @@ func parseInstallCAFlags(cmd *cobra.Command) (installCAFlags, error) {
 	if err != nil {
 		return flags, fmt.Errorf("getting print-fingerprint flag: %w", err)
 	}
+	flags.wait, err = cmd.Flags().GetDuration("wait")
+	if err != nil {
+		return flags, fmt.Errorf("getting wait flag: %w", err)
+	}
 	return flags, nil
+}
+
+// certPollInterval is how often --wait looks for the certificate.
+const certPollInterval = 500 * time.Millisecond
+
+// waitForDaemonCert returns once the service has generated its certificate or
+// wait has passed; installCACert then reports whatever is still wrong.
+func waitForDaemonCert(
+	ctx context.Context,
+	wait time.Duration,
+	find func() (daemonCert, error),
+	sleep func(context.Context, time.Duration) error,
+) error {
+	for remaining := wait; remaining > 0; remaining -= certPollInterval {
+		if _, err := find(); !errors.Is(err, errNoDaemonCert) {
+			return nil
+		}
+		if err := sleep(ctx, certPollInterval); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func sleepContext(ctx context.Context, d time.Duration) error {
+	t := time.NewTimer(d)
+	defer t.Stop()
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-t.C:
+		return nil
+	}
 }
 
 // resolveCertPath returns the absolute path to the cert file, or an error
@@ -295,6 +335,11 @@ func runInstallCA(cmd *cobra.Command, store trustStoreOps) error {
 		return err
 	}
 
+	if flags.certPath == "" && !flags.uninstall {
+		if err = waitForDaemonCert(cmd.Context(), flags.wait, findDaemonCert, sleepContext); err != nil {
+			return err
+		}
+	}
 	cert, err := installCACert(flags.certPath)
 	if err != nil {
 		return err

@@ -91,6 +91,7 @@ mkdir -p "$BUILD_DIR/payload/Library/LaunchDaemons"
 mkdir -p "$BUILD_DIR/scripts"
 mkdir -p "$BUILD_DIR/trust-scripts"
 mkdir -p "$BUILD_DIR/autoupdate-scripts"
+mkdir -p "$BUILD_DIR/open-scripts"
 mkdir -p "$BUILD_DIR/components"
 
 # Copy binary
@@ -145,6 +146,10 @@ POLICY
     chmod 644 "$POLICY_FILE"
 fi
 
+# Clear the setup-code directory so the service creates it afresh, owned and
+# locked down as it requires, even after an earlier manual run left it wrong.
+/usr/local/niac/niac setup reset || true
+
 # Load the launchd service
 launchctl load -w /Library/LaunchDaemons/com.niac.plist 2>/dev/null || true
 
@@ -155,10 +160,6 @@ launchctl load -w /Library/LaunchDaemons/com.niac.update.plist 2>/dev/null || tr
 
 echo "NiAC installed successfully."
 echo "Web UI: https://localhost:8445"
-if [ ! -e /usr/local/niac/.niac/auth/credentials.sealed ]; then
-    echo "First sign-in: the setup page asks for a one-time code. Read it with:"
-    echo "  sudo cat /usr/local/niac/.niac/auth-setup/setup-code"
-fi
 SCRIPT
 chmod 755 "$BUILD_DIR/scripts/postinstall"
 
@@ -170,27 +171,30 @@ exit 0
 SCRIPT
 chmod 755 "$BUILD_DIR/scripts/preinstall"
 
-# The optional trust choice. The service writes its certificate, or replaces
-# one from before name constraints, when it starts, so install-ca is retried
-# while it reports nothing to trust yet. It never fails the install.
+# The trust choice, selected by default. The service writes its certificate
+# when it starts, so install-ca waits for it. It never fails the install.
 cat > "$BUILD_DIR/trust-scripts/postinstall" << 'SCRIPT'
 #!/bin/bash
-for _ in $(seq 1 30); do
-    if output=$(/usr/local/niac/niac install-ca 2>&1); then
-        echo "$output"
-        exit 0
-    fi
-    case "$output" in
-        *"no daemon certificate was found"* | *"without name constraints"*) sleep 1 ;;
-        *) break ;;
-    esac
-done
-echo "$output"
-echo "NiAC's certificate was not trusted. For your browser, open Settings > Daemon > Trust this certificate in the web UI."
-echo "For command-line clients on this Mac: sudo /usr/local/niac/niac install-ca"
+if ! /usr/local/niac/niac install-ca --wait 60s; then
+    echo "NiAC's certificate was not trusted. For your browser, open Settings > Daemon > Trust this certificate in the web UI."
+fi
 exit 0
 SCRIPT
 chmod 755 "$BUILD_DIR/trust-scripts/postinstall"
+
+# The last component, always installed: open the first-run page, code filled
+# in, in the browser of the user at the console. It runs after the trust
+# choice, so the page opens without a certificate warning. A command-line
+# install (installer -pkg, MDM) opens nothing, and neither does a host that is
+# already set up.
+cat > "$BUILD_DIR/open-scripts/postinstall" << 'SCRIPT'
+#!/bin/bash
+if [ -z "${COMMAND_LINE_INSTALL:-}" ]; then
+    /usr/local/niac/niac setup link --open --wait 60s || true
+fi
+exit 0
+SCRIPT
+chmod 755 "$BUILD_DIR/open-scripts/postinstall"
 
 # The optional "Automatic updates" choice, unselected. A choice already saved
 # from Settings or the CLI wins over it on an upgrade.
@@ -199,10 +203,10 @@ cat > "$BUILD_DIR/autoupdate-scripts/postinstall" << 'SCRIPT'
 if [ -L /usr/local/niac/.niac ] || [ -e /usr/local/niac/.niac/update.json ] || [ -L /usr/local/niac/.niac/update.json ]; then
     # A saved choice wins; a link in place of the data directory means hands off.
     echo "Keeping the update setting already saved."
-elif /usr/local/niac/niac update --check on --automatic on >/dev/null; then
-    echo "Updates are on: NiAC checks every 6 hours and installs new releases daily."
+elif /usr/local/niac/niac update --mode automatic >/dev/null; then
+    echo "Updates are automatic: NiAC checks every 6 hours and installs new releases daily."
 else
-    echo "Could not turn updates on; run: sudo /usr/local/niac/niac update --check on --automatic on"
+    echo "Could not turn automatic updates on; choose them in the web UI under Settings."
 fi
 exit 0
 SCRIPT
@@ -249,6 +253,13 @@ pkgbuild \
     --scripts "$BUILD_DIR/autoupdate-scripts" \
     "$BUILD_DIR/components/niac-autoupdate.pkg"
 
+pkgbuild \
+    --nopayload \
+    --identifier "$PKG_ID.open-setup" \
+    --version "$VERSION" \
+    --scripts "$BUILD_DIR/open-scripts" \
+    "$BUILD_DIR/components/niac-open-setup.pkg"
+
 cat > "$BUILD_DIR/distribution.xml" << XML
 <?xml version="1.0" encoding="utf-8"?>
 <installer-gui-script minSpecVersion="2">
@@ -259,6 +270,7 @@ cat > "$BUILD_DIR/distribution.xml" << XML
         <line choice="niac"/>
         <line choice="trust-cert"/>
         <line choice="autoupdate"/>
+        <line choice="open-setup"/>
     </choices-outline>
     <choice id="niac" title="NiAC" description="The NiAC service and command line." start_selected="true" start_enabled="false">
         <pkg-ref id="$PKG_ID.pkg"/>
@@ -266,12 +278,16 @@ cat > "$BUILD_DIR/distribution.xml" << XML
     <choice id="trust-cert" title="Trust NiAC's certificate" description="Adds NiAC's self-signed certificate, limited to this host's names, to the System keychain so browsers open https://localhost:8445 without a warning." start_selected="true">
         <pkg-ref id="$PKG_ID.trust-cert"/>
     </choice>
-    <choice id="autoupdate" title="Automatic updates" description="NiAC looks for a newer release every 6 hours and shows it in Settings, and once a day, around 03:00, installs it after verifying its signature and provenance. It never updates while a simulation is running, and a failed update rolls back. Leave this off on a network without internet access; change it later in Settings or with &quot;sudo niac update --check on|off&quot;." start_selected="false">
+    <choice id="autoupdate" title="Automatic updates" description="NiAC looks for a newer release every 6 hours and shows it in Settings, and once a day, around 03:00, installs it after verifying its signature and provenance. It never updates while a simulation is running, and a failed update rolls back. Leave this off on a network without internet access; first-run setup asks whether NiAC looks for releases at all, and Settings changes either later." start_selected="false">
         <pkg-ref id="$PKG_ID.autoupdate"/>
+    </choice>
+    <choice id="open-setup" title="Open the setup page" visible="false" start_selected="true" start_enabled="false">
+        <pkg-ref id="$PKG_ID.open-setup"/>
     </choice>
     <pkg-ref id="$PKG_ID.pkg" version="$VERSION">niac.pkg</pkg-ref>
     <pkg-ref id="$PKG_ID.trust-cert" version="$VERSION">niac-trust-cert.pkg</pkg-ref>
     <pkg-ref id="$PKG_ID.autoupdate" version="$VERSION">niac-autoupdate.pkg</pkg-ref>
+    <pkg-ref id="$PKG_ID.open-setup" version="$VERSION">niac-open-setup.pkg</pkg-ref>
 </installer-gui-script>
 XML
 

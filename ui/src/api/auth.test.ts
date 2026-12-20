@@ -25,6 +25,7 @@ describe('first-run and recovery wire', () => {
         shell: 'posix',
       },
       expiresAt: '2026-12-17T18:30:00Z',
+      defaultUpdates: 'on',
     };
     mockFetch.mockResolvedValueOnce(json(pending));
     await expect(getSetupStatus()).resolves.toEqual(pending);
@@ -51,13 +52,13 @@ describe('first-run and recovery wire', () => {
 
   it('posts the shared complete requests', async () => {
     mockFetch.mockResolvedValueOnce(json({ scope: 'admin', username: 'ops' }));
-    await completeSetup({ code: 'ABCD-EFGH', username: 'ops', password: 'pw' });
+    await completeSetup({ code: 'ABCD-EFGH', username: 'ops', password: 'pw', updates: 'off' });
     mockFetch.mockResolvedValueOnce(new Response(null, { status: 204 }));
     await completeRecovery({ token: 'tok', password: 'pw' });
 
     const bodies = mockFetch.mock.calls.map(([, init]) => JSON.parse(String(init?.body)));
     expect(bodies).toEqual([
-      { code: 'ABCD-EFGH', username: 'ops', password: 'pw' },
+      { code: 'ABCD-EFGH', username: 'ops', password: 'pw', updates: 'off' },
       { token: 'tok', password: 'pw' },
     ]);
   });

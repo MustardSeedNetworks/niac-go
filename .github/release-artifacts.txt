@@ -10,6 +10,7 @@ niac-{version}-darwin-arm64.pkg
 niac-{version}-linux-amd64.tar.gz
 niac-{version}-linux-arm64.tar.gz
 niac-{version}-windows-amd64.zip
+niac-{version}-windows-amd64.msi
 niac-{version}-windows-arm64.zip
 niac_{version}_amd64.deb
 niac_{version}_arm64.deb

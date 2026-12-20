@@ -48,8 +48,8 @@ import { AuthGate } from './AuthGate';
 
 const PASSWORD = 'correct horse battery staple 42';
 
-const renderGate = (children: ReactNode = <div>protected content</div>) =>
-  render(<AuthGate>{children}</AuthGate>);
+const renderGate = (children: ReactNode = <div>protected content</div>, setupCode?: string) =>
+  render(<AuthGate setupCode={setupCode}>{children}</AuthGate>);
 
 const type = (testId: string, value: string) =>
   fireEvent.change(screen.getByTestId(testId), { target: { value } });
@@ -120,73 +120,113 @@ describe('AuthGate', () => {
     expect(screen.queryByText('protected content')).toBeNull();
   });
 
-  it('runs first-run setup with the code from the host', async () => {
+  const pending = {
+    needsSetup: true,
+    setupCodeStep: {
+      file: '/var/lib/niac/auth-setup/setup-code',
+      command: 'sudo -u niac cat /var/lib/niac/auth-setup/setup-code',
+      shell: 'posix',
+    },
+    defaultUsername: 'admin',
+    expiresAt: '2026-12-17T18:30:00Z',
+    defaultUpdates: 'on',
+  } as const;
+
+  /** The Account step, filled in and continued to the Updates step. */
+  const fillAccount = async (code?: string) => {
+    expect(await screen.findByTestId('setup-title')).toBeVisible();
+    await screen.findByTestId('setup-username');
+    if (code !== undefined) type('setup-code', code);
+    type('setup-password', PASSWORD);
+    fireEvent.click(screen.getByTestId('setup-continue'));
+    await screen.findByTestId('setup-submit');
+  };
+
+  it('runs first-run setup with the code from the host and the update choice', async () => {
     mocks.fetchSession.mockResolvedValueOnce(null);
-    mocks.getSetupStatus.mockResolvedValueOnce({
-      needsSetup: true,
-      setupCodeStep: {
-        file: '/var/lib/niac/auth-setup/setup-code',
-        command: 'sudo -u niac cat /var/lib/niac/auth-setup/setup-code',
-        shell: 'posix',
-      },
-      defaultUsername: 'admin',
-      expiresAt: '2026-12-17T18:30:00Z',
-    });
-    mocks.completeSetup.mockResolvedValueOnce({
-      scope: 'admin',
-      username: 'admin',
-    });
+    mocks.getSetupStatus.mockResolvedValue(pending);
+    mocks.completeSetup.mockResolvedValueOnce({ scope: 'admin', username: 'admin' });
     renderGate();
 
-    expect(await screen.findByTestId('setup-title')).toBeVisible();
-    // The exact command to run on the host, not just the path.
-    expect(screen.getByTestId('setup-code-command')).toHaveTextContent(
+    expect(await screen.findByTestId('setup-code-command')).toHaveTextContent(
       'sudo -u niac cat /var/lib/niac/auth-setup/setup-code',
     );
-    expect(screen.getByTestId('setup-code-command-copy')).toBeVisible();
-    expect(screen.getByTestId('setup-code-command-shell')).toHaveTextContent(
-      'auth.hostCommand.posix',
-    );
-    expect(screen.getByTestId('setup-code-command-file')).toHaveTextContent(
-      'auth.hostCommand.file',
-    );
     expect(screen.getByTestId('setup-username')).toHaveValue('admin');
-    type('setup-code', '  code-123 ');
-    type('new-password', PASSWORD);
-    type('confirm-password', `${PASSWORD}x`);
-    expect(screen.getByTestId('setup-submit')).toBeDisabled();
-    expect(screen.getByText('auth.passwordMismatch')).toBeVisible();
-    type('confirm-password', PASSWORD);
+    await fillAccount('  code-123 ');
+    // On is pre-selected; an air-gapped operator picks Off before the claim.
+    expect(screen.getByTestId('setup-updates-on')).toBeChecked();
+    fireEvent.click(screen.getByTestId('setup-updates-off'));
     fireEvent.click(screen.getByTestId('setup-submit'));
 
     expect(await screen.findByText('protected content')).toBeVisible();
-    expect(mocks.completeSetup).toHaveBeenCalledWith({
-      code: 'code-123',
-      username: 'admin',
-      password: PASSWORD,
-    });
+    expect(mocks.completeSetup).toHaveBeenCalledWith(
+      { code: 'code-123', username: 'admin', password: PASSWORD, updates: 'off' },
+      expect.any(AbortSignal),
+    );
   });
 
-  it('shows the policy reason when setup rejects the password', async () => {
+  it('takes the code from a first-run link instead of asking for it', async () => {
     mocks.fetchSession.mockResolvedValueOnce(null);
-    mocks.getSetupStatus.mockResolvedValueOnce({
-      needsSetup: true,
-      setupCodeStep: { file: '/f', command: 'sudo cat /f', shell: 'posix' },
-    });
-    mocks.completeSetup.mockRejectedValueOnce(
-      new ApiError('Use at least 12 characters.', 400, 'invalid_input'),
-    );
-    renderGate();
+    mocks.getSetupStatus.mockResolvedValue(pending);
+    mocks.completeSetup.mockResolvedValueOnce({ scope: 'admin', username: 'admin' });
+    renderGate(<div>protected content</div>, 'LINK-CODE');
 
-    await screen.findByTestId('setup-title');
-    type('setup-code', 'code');
-    type('new-password', 'short');
-    type('confirm-password', 'short');
+    await fillAccount();
+    expect(screen.queryByTestId('setup-code')).toBeNull();
     fireEvent.click(screen.getByTestId('setup-submit'));
 
-    expect(await screen.findByTestId('setup-error')).toHaveTextContent(
-      'Use at least 12 characters.',
+    expect(await screen.findByText('protected content')).toBeVisible();
+    expect(mocks.completeSetup).toHaveBeenCalledWith(
+      { code: 'LINK-CODE', username: 'admin', password: PASSWORD, updates: 'on' },
+      expect.any(AbortSignal),
     );
+  });
+
+  it.each([
+    [
+      'code',
+      new ApiError(
+        'The setup code does not match or has expired.',
+        403,
+        'permission_denied',
+        [],
+        undefined,
+        undefined,
+        'code',
+      ),
+    ],
+    [
+      'password',
+      new ApiError(
+        'Use at least 12 characters.',
+        400,
+        'invalid_input',
+        [],
+        undefined,
+        undefined,
+        'password',
+      ),
+    ],
+  ])('puts a refused %s back on its field', async (_, refusal) => {
+    mocks.fetchSession.mockResolvedValueOnce(null);
+    mocks.getSetupStatus.mockResolvedValue(pending);
+    mocks.completeSetup.mockRejectedValueOnce(refusal);
+    renderGate();
+
+    await fillAccount('code');
+    fireEvent.click(screen.getByTestId('setup-submit'));
+
+    expect(await screen.findByText(refusal.message)).toBeVisible();
+    expect(screen.getByTestId('setup-continue')).toBeVisible();
+    expect(screen.queryByText('protected content')).toBeNull();
+  });
+
+  it('sends the operator to sign-in when setup finished elsewhere', async () => {
+    mocks.fetchSession.mockResolvedValueOnce(null);
+    mocks.getSetupStatus.mockResolvedValueOnce(pending).mockResolvedValue({ needsSetup: false });
+    renderGate();
+
+    expect(await screen.findByTestId('login-title')).toBeVisible();
   });
 
   it('offers recovery once a token is outstanding, then returns to sign-in', async () => {

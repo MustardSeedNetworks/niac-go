@@ -1,6 +1,6 @@
 import { Button } from '@mustardseednetworks/ui-shared/Button';
 import { Modal } from '@mustardseednetworks/ui-shared/Modal';
-import { Toggle } from '@mustardseednetworks/ui-shared/Toggle';
+import { RadioGroup } from '@mustardseednetworks/ui-shared/RadioGroup';
 import type { TFunction } from 'i18next';
 import { type ReactElement, useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -10,8 +10,9 @@ import {
   checkForUpdate,
   fetchUpdateState,
   installUpdate,
-  saveUpdateSettings,
+  saveUpdateMode,
   type UpdateAttempt,
+  type UpdateMode,
   type UpdateState,
 } from '../api/update';
 import { useScope } from '../contexts/ScopeContext';
@@ -19,12 +20,19 @@ import { ActionFailure } from '../ui/ActionFailure';
 import { useDialogLabels } from '../ui/dialogLabels';
 import { StepUpPasswordField } from '../ui/StepUpPasswordField';
 
+const MODES: readonly UpdateMode[] = ['off', 'check', 'automatic'];
+
+function isUpdateMode(value: string): value is UpdateMode {
+  return (MODES as readonly string[]).includes(value);
+}
+
 /**
- * Settings > About > Updates (ADR 0012). Both opt-ins start off, and while
- * they are off NIAC makes no update request. With checking on, a newer
- * release shows here with its notes and, for an administrator, an Install
- * button. NIAC is usually running a simulation, and an update never stops
- * one: the notice says the install waits for it.
+ * Settings > About > Updates (ADR 0012). The mode is Off (no update request
+ * at all), Check and notify (the default once setup is complete), or Install
+ * automatically. Unless it is off, a newer release shows here with its notes
+ * and, for an administrator, an Install button. NIAC is usually running a
+ * simulation, and an update never stops one: the notice says the install
+ * waits for it.
  */
 export function UpdateSettings(): ReactElement {
   const { t } = useTranslation('settings');
@@ -56,13 +64,13 @@ export function UpdateSettings(): ReactElement {
     }
   };
 
-  const setCheck = (check: boolean) =>
+  const setMode = (mode: UpdateMode) =>
     run(async () => {
-      const saved = await saveUpdateSettings(check, check && (state?.settings.automatic ?? false));
-      // Turning checking on looks at once rather than at the next 6-hour round.
-      return check ? checkForUpdate() : saved;
+      const wasOff = state?.settings.mode === 'off';
+      const saved = await saveUpdateMode(mode);
+      // Turning updates on looks at once rather than at the next 6-hour round.
+      return wasOff && mode !== 'off' ? checkForUpdate() : saved;
     });
-  const setAutomatic = (automatic: boolean) => run(() => saveUpdateSettings(true, automatic));
 
   const closeInstall = () => {
     setPassword('');
@@ -86,6 +94,7 @@ export function UpdateSettings(): ReactElement {
   };
 
   const settings = state?.settings;
+  const checking = settings !== undefined && settings.mode !== 'off';
   const availability = state?.availability ?? null;
   const attempt = state?.lastAttempt ?? null;
 
@@ -94,21 +103,35 @@ export function UpdateSettings(): ReactElement {
       <p className="text-xs text-text-muted">{t('updates.what')}</p>
       {settings && (
         <>
-          <Toggle
-            label={t('updates.check')}
-            description={t('updates.checkDescription')}
-            checked={settings.check}
+          <RadioGroup
+            label={t('updates.modeLabel')}
+            name="update-mode"
+            value={settings.mode}
+            onValueChange={(mode) => {
+              if (isUpdateMode(mode)) void setMode(mode);
+            }}
             disabled={!isAdmin || busy}
-            onChange={(checked) => void setCheck(checked)}
-            data-testid="update-check-toggle"
-          />
-          <Toggle
-            label={t('updates.automatic')}
-            description={t('updates.automaticDescription')}
-            checked={settings.automatic}
-            disabled={!isAdmin || busy || !settings.check}
-            onChange={(checked) => void setAutomatic(checked)}
-            data-testid="update-automatic-toggle"
+            options={[
+              {
+                value: 'off',
+                label: t('updates.off'),
+                description: t('updates.offDescription'),
+                'data-testid': 'update-mode-off',
+              },
+              {
+                value: 'check',
+                label: t('updates.check'),
+                description: t('updates.checkDescription'),
+                'data-testid': 'update-mode-check',
+              },
+              {
+                value: 'automatic',
+                label: t('updates.automatic'),
+                description: t('updates.automaticDescription'),
+                'data-testid': 'update-mode-automatic',
+              },
+            ]}
+            data-testid="update-mode"
           />
           {!isAdmin && (
             <p className="text-xs text-text-muted" data-testid="update-admin-only">
@@ -123,7 +146,7 @@ export function UpdateSettings(): ReactElement {
         </>
       )}
 
-      {settings?.check && availability?.available && (
+      {checking && availability?.available && (
         <div
           className="stack-sm rounded-lg border border-surface-border bg-surface-hover p-3"
           data-testid="update-notice"
@@ -169,17 +192,17 @@ export function UpdateSettings(): ReactElement {
         </div>
       )}
 
-      {settings?.check && availability && !availability.available && !availability.error && (
+      {checking && availability && !availability.available && !availability.error && (
         <p className="text-xs text-text-muted" data-testid="update-up-to-date">
           {t('updates.upToDate', { running: availability.running })}
         </p>
       )}
-      {settings?.check && availability?.error && (
+      {checking && availability?.error && (
         <p className="text-xs text-status-warning" data-testid="update-check-error">
           {t('updates.checkFailed', { error: availability.error })}
         </p>
       )}
-      {settings?.check && isAdmin && (
+      {checking && isAdmin && (
         <Button
           variant="secondary"
           size="sm"
@@ -262,5 +285,9 @@ function attemptText(t: TFunction<'settings'>, attempt: UpdateAttempt): string {
       return t('updates.outcome.failed', values);
     case 'run_active':
       return t('updates.outcome.run_active', values);
+    case 'reverted':
+      return t('updates.outcome.reverted', values);
+    case 'held':
+      return t('updates.outcome.held', values);
   }
 }

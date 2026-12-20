@@ -60,11 +60,11 @@
   },
   "updates": {
     "adminOnly": "Only an administrator can change these.",
-    "automatic": "Install updates automatically",
-    "automaticDescription": "Install a newer release daily, around 03:00. Needs checking on.",
+    "automatic": "Install automatically",
+    "automaticDescription": "As Check and notify, and also install a newer release daily, around 03:00.",
     "available": "NIAC {{latest}} is available. This is {{running}}.",
-    "check": "Check for updates",
-    "checkDescription": "Look for a newer release every 6 hours and show it here.",
+    "check": "Check and notify",
+    "checkDescription": "Look for a newer release every 6 hours and show it here for an administrator to install.",
     "checkFailed": "The last check failed: {{error}}",
     "checkNow": "Check now",
     "confirmRestarts": "NIAC restarts to install it, which signs everyone out. If the new version does not come up, the previous one is restored.",
@@ -72,10 +72,15 @@
     "confirmWaits": "A simulation is running, so the update waits until it is stopped. It then restarts NIAC, which signs everyone out.",
     "install": "Install",
     "installAdminOnly": "An administrator can install it.",
+    "modeLabel": "Update mode",
     "notes": "Release notes",
+    "off": "Off",
+    "offDescription": "No update request at all, for a network without internet access.",
     "outcome": {
       "failed": "Last update failed, {{at}}.",
+      "held": "Last automatic update skipped the release an administrator rolled back, {{at}}.",
       "installed": "Last update: {{from}} to {{to}}, {{at}}.",
+      "reverted": "Rolled back from {{from}} to {{to}}, {{at}}.",
       "rolled_back": "Last update failed and {{from}} was restored, {{at}}.",
       "run_active": "Last update waited: a simulation was running, {{at}}.",
       "up_to_date": "Last update check by the host: already up to date, {{at}}."
@@ -86,6 +91,6 @@
     "source": "Releases come from {{source}}.",
     "title": "Updates",
     "upToDate": "NIAC {{running}} is the newest release.",
-    "what": "Off until you turn it on: while both switches are off, NIAC makes no update request. Every release is verified against its signature and provenance before it is installed, and a failed update rolls back."
+    "what": "Every release is verified against its signature and provenance before it is installed, and a failed update rolls back."
   }
 }

@@ -7,7 +7,7 @@ import { UpdateSettings } from './UpdateSettings';
 
 const api = vi.hoisted(() => ({
   fetchUpdateState: vi.fn(),
-  saveUpdateSettings: vi.fn(),
+  saveUpdateMode: vi.fn(),
   checkForUpdate: vi.fn(),
   installUpdate: vi.fn(),
 }));
@@ -18,7 +18,7 @@ vi.mock('../contexts/ScopeContext', () => ({ useScope: () => scope }));
 const password = 'correct horse battery staple 42';
 
 const off: UpdateState = {
-  settings: { check: false, automatic: false, source: 'github' },
+  settings: { mode: 'off', source: 'github' },
   availability: null,
   lastAttempt: null,
   requestPending: false,
@@ -26,7 +26,7 @@ const off: UpdateState = {
 };
 
 const available: UpdateState = {
-  settings: { check: true, automatic: false, source: 'github' },
+  settings: { mode: 'check', source: 'github' },
   availability: {
     checkedAt: '2026-12-14T10:00:00Z',
     running: '1.4.0',
@@ -45,39 +45,48 @@ describe('UpdateSettings', () => {
     scope.isAdmin = true;
   });
 
-  it('starts off and, turned on, saves the setting and looks at once', async () => {
-    const user = userEvent.setup();
-    api.fetchUpdateState.mockResolvedValue(off);
-    api.saveUpdateSettings.mockResolvedValue({
-      ...off,
-      settings: { ...off.settings, check: true },
-    });
-    api.checkForUpdate.mockResolvedValue(available);
+  it('shows the saved mode as one of three choices', async () => {
+    api.fetchUpdateState.mockResolvedValue(available);
     render(<UpdateSettings />);
 
-    const check = await screen.findByTestId('update-check-toggle');
-    expect(check).not.toBeChecked();
-    expect(screen.getByTestId('update-automatic-toggle')).toBeDisabled();
-    await user.click(check);
-
-    await waitFor(() => expect(api.saveUpdateSettings).toHaveBeenCalledWith(true, false));
-    expect(api.checkForUpdate).toHaveBeenCalledTimes(1);
-    expect(await screen.findByTestId('update-notice')).toHaveTextContent('NIAC 1.5.0 is available');
+    expect(await screen.findByTestId('update-mode-check')).toBeChecked();
+    expect(screen.getByTestId('update-mode-off')).not.toBeChecked();
+    expect(screen.getByTestId('update-mode-automatic')).not.toBeChecked();
+    expect(screen.getByTestId('update-mode')).toHaveTextContent('Install automatically');
   });
 
-  it('turning checking off turns automatic installs off with it', async () => {
+  it.each([
+    ['off', 'check', true],
+    ['off', 'automatic', true],
+    ['check', 'automatic', false],
+    ['automatic', 'check', false],
+    ['check', 'off', false],
+  ] as const)('from %s, choosing %s saves it (looks at once: %s)', async (from, to, looks) => {
     const user = userEvent.setup();
-    api.fetchUpdateState.mockResolvedValue({
-      ...available,
-      settings: { ...available.settings, automatic: true },
-    });
-    api.saveUpdateSettings.mockResolvedValue(off);
+    const start: UpdateState = { ...available, settings: { mode: from, source: 'github' } };
+    const saved: UpdateState = { ...available, settings: { mode: to, source: 'github' } };
+    api.fetchUpdateState.mockResolvedValue(start);
+    api.saveUpdateMode.mockResolvedValue(saved);
+    api.checkForUpdate.mockResolvedValue(saved);
     render(<UpdateSettings />);
 
-    await user.click(await screen.findByTestId('update-check-toggle'));
-    await waitFor(() => expect(api.saveUpdateSettings).toHaveBeenCalledWith(false, false));
-    expect(api.checkForUpdate).not.toHaveBeenCalled();
+    await user.click(await screen.findByTestId(`update-mode-${to}`));
+    await waitFor(() => expect(api.saveUpdateMode).toHaveBeenCalledWith(to));
+    // Turning updates on looks at once rather than at the next 6-hour round.
+    await waitFor(() => expect(api.checkForUpdate).toHaveBeenCalledTimes(looks ? 1 : 0));
+    expect(await screen.findByTestId(`update-mode-${to}`)).toBeChecked();
+  });
+
+  it('turning updates off hides the notice and the check', async () => {
+    const user = userEvent.setup();
+    api.fetchUpdateState.mockResolvedValue(available);
+    api.saveUpdateMode.mockResolvedValue({ ...off, availability: available.availability });
+    render(<UpdateSettings />);
+
+    await user.click(await screen.findByTestId('update-mode-off'));
     await waitFor(() => expect(screen.queryByTestId('update-notice')).toBeNull());
+    expect(screen.queryByTestId('update-check-now')).toBeNull();
+    expect(api.checkForUpdate).not.toHaveBeenCalled();
   });
 
   it('shows the notice with notes and installs after the password', async () => {
@@ -115,7 +124,9 @@ describe('UpdateSettings', () => {
     expect(await screen.findByTestId('update-notice')).toBeVisible();
     expect(screen.queryByTestId('update-install-open')).toBeNull();
     expect(screen.getByTestId('update-install-admin-only')).toBeVisible();
-    expect(screen.getByTestId('update-check-toggle')).toBeDisabled();
+    for (const mode of ['off', 'check', 'automatic']) {
+      expect(screen.getByTestId(`update-mode-${mode}`)).toBeDisabled();
+    }
     expect(screen.queryByTestId('update-check-now')).toBeNull();
   });
 
@@ -134,5 +145,17 @@ describe('UpdateSettings', () => {
     expect(await screen.findByTestId('update-last-attempt')).toHaveTextContent(
       /1\.4\.0 was restored.*health check failed/,
     );
+  });
+
+  it.each([
+    ['reverted', /Rolled back from 1\.5\.0 to 1\.4\.0/],
+    ['held', /skipped the release an administrator rolled back/],
+  ] as const)('reports a %s attempt', async (outcome, text) => {
+    api.fetchUpdateState.mockResolvedValue({
+      ...available,
+      lastAttempt: { at: '2026-12-13T03:10:00Z', outcome, from: '1.5.0', to: '1.4.0' },
+    });
+    render(<UpdateSettings />);
+    expect(await screen.findByTestId('update-last-attempt')).toHaveTextContent(text);
   });
 });

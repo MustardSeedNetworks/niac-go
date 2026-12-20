@@ -26,6 +26,8 @@ await runPhoneWidthSetup(async (context) => {
       code,
       username: TEST_CREDENTIALS.username,
       password: TEST_CREDENTIALS.password,
+      // A test daemon never looks for releases.
+      updates: 'off',
     },
   });
   if (!response.ok()) {

@@ -9,8 +9,11 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"testing"
+
+	"github.com/MustardSeedNetworks/roots/pkg/securedir"
 )
 
 // A higher-priority location that holds a certificate it cannot vouch for ends
@@ -232,5 +235,28 @@ func TestCertTrustVouchesOnlyForTheServiceDirectory(t *testing.T) {
 		if got := tt.trust.vouchesFor(tt.path); got != tt.want {
 			t.Errorf("vouchesFor(%s) with service=%v = %v, want %v", tt.path, tt.trust.hasService, got, tt.want)
 		}
+	}
+}
+
+func TestReaderTrustAddsTheServiceAccountForItsDirectoryOnly(t *testing.T) {
+	service := certTrust{serviceUID: 990, hasService: true, serviceRoot: "/var/lib/niac"}
+	tests := []struct {
+		name    string
+		trust   certTrust
+		dataDir string
+		want    []int
+	}{
+		{"packaged data directory", service, "/var/lib/niac/.niac", []int{990}},
+		{"the state directory itself", service, "/var/lib/niac", []int{990}},
+		{"a sibling with the same prefix", service, "/var/lib/niacx", nil},
+		{"a user's data directory", service, "/home/op/.niac", nil},
+		{"no service account", certTrust{serviceRoot: "/var/lib/niac"}, "/var/lib/niac/.niac", nil},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := tt.trust.reader(tt.dataDir, securedir.Options{}).ExtraTrustedUIDs; !slices.Equal(got, tt.want) {
+				t.Errorf("reader(%q) trusts %v, want %v", tt.dataDir, got, tt.want)
+			}
+		})
 	}
 }

@@ -11,11 +11,11 @@ import (
 )
 
 // windowsDataDir is where the Windows service keeps its certificates and the
-// operator's attachment policy. install.ps1 creates it with a protected DACL
-// that admits only SYSTEM and Administrators. ProgramData comes from the Known
-// Folder API, as install.ps1's does: an environment variable is whatever the
-// launching session says. The variable is only the fallback when the API
-// fails, matching roots' httpserver.ServiceCertDirs.
+// operator's attachment policy. The MSI creates it with a protected DACL that
+// admits only SYSTEM and Administrators. ProgramData comes from the Known
+// Folder API, as the MSI's CommonAppDataFolder does: an environment variable
+// is whatever the launching session says. The variable is only the fallback
+// when the API fails, matching roots' httpserver.ServiceCertDirs.
 func windowsDataDir() string {
 	programData, err := windows.KnownFolderPath(windows.FOLDERID_ProgramData, 0)
 	if err != nil {

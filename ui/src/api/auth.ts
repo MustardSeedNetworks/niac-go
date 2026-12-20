@@ -34,20 +34,26 @@ async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
 }
 
 /** A status body the shared first-run contract does not describe is a daemon fault. */
-async function status<T>(path: string, valid: (value: unknown) => value is T): Promise<T> {
-  const body = await call<unknown>(path);
+async function status<T>(
+  path: string,
+  valid: (value: unknown) => value is T,
+  signal?: AbortSignal,
+): Promise<T> {
+  const body = await call<unknown>(path, { signal });
   if (!valid(body)) throw new Error(`NIAC answered ${path} with an unexpected body.`);
   return body;
 }
 
-export const getSetupStatus = () => status('/api/v1/setup/status', isSetupStatus);
+export const getSetupStatus = (signal?: AbortSignal) =>
+  status('/api/v1/setup/status', isSetupStatus, signal);
 
 export const getRecoveryStatus = () => status('/api/v1/recovery/status', isRecoveryStatus);
 
-export async function completeSetup(request: SetupCompleteRequest) {
+export async function completeSetup(request: SetupCompleteRequest, signal?: AbortSignal) {
   const session = await call<SessionInfo>('/api/v1/setup/complete', {
     method: 'POST',
     body: JSON.stringify(request),
+    signal,
   });
   resetSession();
   return session;

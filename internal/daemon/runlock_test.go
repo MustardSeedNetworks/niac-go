@@ -90,24 +90,32 @@ func TestNoSimulationStartsDuringAnUpdate(t *testing.T) {
 	}
 }
 
-// TestStoppingTheLastSimulationRaisesAWaitingInstall: an Install pressed while
-// a simulation ran is left queued by the verb; the daemon rewrites it when the
-// last simulation stops, which fires the trigger watching the file.
-func TestStoppingTheLastSimulationRaisesAWaitingInstall(t *testing.T) {
-	d, dataDir := runLockDaemon(t)
-	if err := d.StartSimulation(trunkSessionRequest("hospital", 200)); err != nil {
-		t.Fatal(err)
-	}
-	asked := time.Date(2026, 12, 14, 9, 0, 0, 0, time.UTC)
-	if err := update.SaveRequest(dataDir, update.Request{RequestedAt: asked, By: "admin"}); err != nil {
-		t.Fatal(err)
-	}
-	if err := d.StopSimulation("hospital"); err != nil {
-		t.Fatal(err)
-	}
-	req, ok, err := update.TakeRequest(dataDir)
-	if err != nil || !ok || !req.RequestedAt.After(asked) || req.By != reraisedBy {
-		t.Fatalf("request after the stop = %+v %v %v, want a fresh one from the daemon", req, ok, err)
+// TestStoppingTheLastSimulationRaisesAWaitingRequest: a request made while a
+// simulation ran is left queued by the verb; the daemon rewrites it when the
+// last simulation stops, which fires the trigger watching the file. The
+// rewrite keeps the action: a waiting rollback must not become an install.
+func TestStoppingTheLastSimulationRaisesAWaitingRequest(t *testing.T) {
+	for _, action := range []update.Action{update.ActionInstall, update.ActionRollback} {
+		t.Run(string(action), func(t *testing.T) {
+			d, dataDir := runLockDaemon(t)
+			if err := d.StartSimulation(trunkSessionRequest("hospital", 200)); err != nil {
+				t.Fatal(err)
+			}
+			asked := time.Date(2026, 12, 14, 9, 0, 0, 0, time.UTC)
+			if err := update.SaveRequest(
+				dataDir,
+				update.Request{Action: action, RequestedAt: asked, By: "admin"},
+			); err != nil {
+				t.Fatal(err)
+			}
+			if err := d.StopSimulation("hospital"); err != nil {
+				t.Fatal(err)
+			}
+			req, ok, err := update.TakeRequest(dataDir)
+			if err != nil || !ok || !req.RequestedAt.After(asked) || req.By != reraisedBy || req.Action != action {
+				t.Fatalf("request after the stop = %+v %v %v, want a fresh %s from the daemon", req, ok, err, action)
+			}
+		})
 	}
 }
 
@@ -119,7 +127,10 @@ func TestShutdownDoesNotRaiseAWaitingInstall(t *testing.T) {
 		t.Fatal(err)
 	}
 	asked := time.Date(2026, 12, 14, 9, 0, 0, 0, time.UTC)
-	if err := update.SaveRequest(dataDir, update.Request{RequestedAt: asked, By: "admin"}); err != nil {
+	if err := update.SaveRequest(
+		dataDir,
+		update.Request{Action: update.ActionInstall, RequestedAt: asked, By: "admin"},
+	); err != nil {
 		t.Fatal(err)
 	}
 	d.mu.Lock()

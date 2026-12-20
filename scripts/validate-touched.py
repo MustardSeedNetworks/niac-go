@@ -131,7 +131,6 @@ GATES = (
             "internal/api/*",
             "internal/daemon/*",
             "deploy/macos/build-pkg.sh",
-            "deploy/windows/build.ps1",
             "docs/*.md",
             "docs/openapi.yaml",
             "tests/smoke/run_smoke_tests.sh",

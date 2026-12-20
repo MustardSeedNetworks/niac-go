@@ -151,6 +151,7 @@ test-hooks: ## Run repository script regression tests
 	@./scripts/tests/release-content-integrity-test.sh
 	@./scripts/tests/package-firewall-ownership-test.sh
 	@./scripts/tests/file-size-gate-test.sh
+	@./scripts/tests/gitleaks-config-test.sh
 
 # =============================================================================
 # Recording corpus replay

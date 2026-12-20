@@ -29,6 +29,7 @@ import (
 	"github.com/MustardSeedNetworks/roots/pkg/session"
 	"github.com/MustardSeedNetworks/roots/pkg/setupcode"
 	"github.com/MustardSeedNetworks/roots/pkg/stepup"
+	"github.com/MustardSeedNetworks/roots/pkg/update"
 )
 
 // niac's login policy. The guard limits match stem's: five failures lock the
@@ -90,8 +91,10 @@ type Config struct {
 
 // Account is the daemon's administrator and everything that admits it.
 type Account struct {
-	store *credstore.Store
-	setup *setupcode.Manager
+	// dataDir holds update.json, which setup writes before the claim.
+	dataDir string
+	store   *credstore.Store
+	setup   *setupcode.Manager
 	// setupErr is why setup is nil: its directory could not be prepared.
 	setupErr error
 	recovery *recovery.Manager
@@ -145,8 +148,14 @@ func Open(cfg Config) (*Account, error) {
 		return nil, fmt.Errorf("generate the session key: %w", err)
 	}
 	a := &Account{
-		store: store, setup: setup, setupErr: setupErr, recovery: rec, guard: guard, logger: cfg.Logger,
-		now: time.Now,
+		dataDir:  cfg.DataDir,
+		store:    store,
+		setup:    setup,
+		setupErr: setupErr,
+		recovery: rec,
+		guard:    guard,
+		logger:   cfg.Logger,
+		now:      time.Now,
 	}
 	a.stepUps = stepup.New(guard, func() time.Time { return a.now() })
 	a.sessions, err = session.New(session.Config{
@@ -248,11 +257,17 @@ func (a *Account) IssueLocal() (session.Local, error) {
 }
 
 // Setup claims the daemon for username with password, proved by the setup
-// code, and opens the first session. The code is checked first, in constant
-// time; only a caller holding it reaches the username rule, the password
-// policy and the hash, and the hash runs under the login guard's concurrency
-// caps. A refused username or password leaves the code valid for another try.
-func (a *Account) Setup(ctx context.Context, client, code, username, plaintext string) (session.Tokens, error) {
+// code, saves the operator's update choice, and opens the first session. The
+// code is checked first, in constant time; only a caller holding it reaches
+// the username rule, the password policy, the hash and the update choice,
+// and the hash runs under the login guard's concurrency caps. A refused
+// update choice, username or password leaves the code valid for another try.
+func (a *Account) Setup(
+	ctx context.Context, client, code, username, plaintext string, updates setupcode.Updates,
+) (session.Tokens, error) {
+	if err := updates.Validate(); err != nil {
+		return session.Tokens{}, err
+	}
 	if a.setup == nil {
 		if _, err := a.store.Account(); err == nil {
 			return session.Tokens{}, credstore.ErrClaimed
@@ -266,6 +281,18 @@ func (a *Account) Setup(ctx context.Context, client, code, username, plaintext s
 		hash, err := a.guardedHash(ctx, client, username, plaintext)
 		if err != nil {
 			return err
+		}
+		// The choice is saved before the claim: a missing update.json reads as
+		// updates on, so an install claimed first could call out before an Off
+		// choice landed. A claimed store is refused before the save, so a
+		// replayed setup never rewrites the choice of an install already set up.
+		if _, err = a.store.Account(); err == nil {
+			return credstore.ErrClaimed
+		} else if !errors.Is(err, credstore.ErrUnclaimed) {
+			return fmt.Errorf("read the administrator account: %w", err)
+		}
+		if err = update.SaveSetupChoice(a.dataDir, updates); err != nil {
+			return fmt.Errorf("save the update choice: %w", err)
 		}
 		return a.store.Claim(username, hash)
 	})

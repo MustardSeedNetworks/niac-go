@@ -11,15 +11,16 @@ case "${1:-}" in
     1) fresh_install=yes ;;
 esac
 
-# The .deb asks at install whether to turn updates on (debconf-config.sh,
-# docs/adr/0012-in-place-update.md). A choice already saved from Settings or
+# The .deb asks at install whether to install updates automatically
+# (debconf-config.sh, docs/adr/0012-in-place-update.md); whether NIAC looks
+# for them at all is asked by first-run setup. A choice already saved from Settings or
 # the CLI wins, in either data directory the service may use. Load the
 # confmodule before anything is echoed: until db_stop, stdout is the debconf
 # protocol.
 # The data directories belong to the niac account, so this root script never
 # writes into them itself: `niac update` writes through a root-confined open
 # that follows no link, and a link in place of either directory means hands off.
-updates=off
+updates=unsaved
 for f in /var/lib/niac/update.json /var/lib/niac/.niac/update.json; do
     if [ -e "$f" ] || [ -L "$f" ]; then
         updates=saved
@@ -35,11 +36,11 @@ if [ "${1:-}" = configure ] && [ -e /usr/share/debconf/confmodule ]; then
         answer="$RET"
     fi
     db_stop
-    if [ "$answer" = true ] && [ "$updates" = off ]; then
-        if "$BINARY" update --check on --automatic on >/dev/null; then
-            updates=on
+    if [ "$answer" = true ] && [ "$updates" = unsaved ]; then
+        if "$BINARY" update --mode automatic >/dev/null; then
+            updates=automatic
         else
-            echo "warning: could not turn updates on; run: sudo niac update --check on --automatic on"
+            echo "warning: could not turn automatic updates on; choose them in the web UI under Settings."
         fi
     fi
 fi
@@ -86,11 +87,12 @@ open_firewall() {
     fi
 }
 
-firewall_hint() {
+# The active firewall, if any, for the note that the port is not open.
+active_firewall() {
     if command -v ufw >/dev/null 2>&1 && ufw status 2>/dev/null | grep -q "Status: active"; then
-        echo "  sudo ufw allow ${PORT}/tcp"
+        echo "ufw"
     elif command -v firewall-cmd >/dev/null 2>&1 && systemctl is-active --quiet firewalld 2>/dev/null; then
-        echo "  sudo firewall-cmd --permanent --add-port=${PORT}/tcp && sudo firewall-cmd --reload"
+        echo "firewalld"
     fi
 }
 
@@ -130,17 +132,20 @@ if command -v systemctl >/dev/null 2>&1; then
     # The root helper records an administrator's interface approval for the
     # daemon, which runs as niac (docs/adr/0011-root-approval-helper.md).
     systemctl enable --now niac-attachment-approve.socket >/dev/null 2>&1 ||
-        echo "warning: could not start niac-attachment-approve.socket; approve interfaces with sudo niac attachment-policy add"
+        echo "warning: could not start niac-attachment-approve.socket; interface approval in the web UI needs it"
     systemctl enable niac.service >/dev/null 2>&1 || true
-    # The update triggers exit before any network call until an operator turns
-    # updates on, so they are always enabled: Settings then needs no root.
+    # The update triggers exit before any network call unless an install is
+    # due, so they are always enabled: Settings then needs no root.
     systemctl enable --now niac-update.timer niac-update.path >/dev/null 2>&1 ||
-        echo "warning: could not enable the update triggers; Install in Settings waits for: sudo systemctl enable --now niac-update.path"
+        echo "warning: could not enable the update triggers; Install in Settings waits for niac-update.path"
     if systemctl is-active --quiet niac.service 2>/dev/null; then
-        systemctl restart niac.service || true
-    else
-        systemctl start niac.service || true
+        systemctl stop niac.service || true
     fi
+    # The service creates its setup-code directory afresh, under its own
+    # account, when it starts: this repairs one an earlier manual run left
+    # with the wrong owner.
+    "$BINARY" setup reset >/dev/null || true
+    systemctl start niac.service || true
 fi
 
 cat <<'EOF'
@@ -149,39 +154,45 @@ cat <<'EOF'
   NIAC installed successfully
 ==========================================
 
-Web interface: https://localhost:8445
+EOF
 
-First sign-in: the setup page asks for a one-time code. It is in
-  <data dir>/auth-setup/setup-code
-where <data dir> is /var/lib/niac/.niac (or /var/lib/niac once
-/var/lib/niac/library exists); the setup page shows the command that prints
-it. Or create the account without a browser, with the service stopped:
-  sudo -u niac niac setup --data-dir /var/lib/niac/.niac --generate-password
+# The first-run link carries the one-time setup code, which only root and the
+# niac account can read, so the operator never has to. Once the account exists
+# there is nothing to set up: point at the sign-in page instead.
+status=0
+link=$("$BINARY" setup link --wait 30s 2>/dev/null) || status=$?
+case "$status" in
+    0)
+        echo "Finish setup in your browser (the link works once, for 15 minutes):"
+        echo "  $link"
+        echo "From another computer, use this host's name or address in place of localhost."
+        ;;
+    3) echo "Sign in at https://localhost:8445" ;;
+    *)
+        echo "Web interface: https://localhost:8445"
+        echo "The setup page explains how to finish setup once the niac service is running."
+        ;;
+esac
+cat <<'EOF'
 
 Browser warns the connection is not private? In the web UI open
 Settings > Daemon > Trust this certificate (or the link under the sign-in
 form) on the computer you browse from, and install the download there.
 
-Commands:
-  View logs:  journalctl -u niac -f
-  Restart:    web UI, Settings > Daemon > Restart NIAC (no sudo)
-  Status:     sudo systemctl status niac
-  Stop:       sudo systemctl stop niac
+Logs: journalctl -u niac -f    Restart: web UI, Settings > Daemon > Restart NIAC
 
 EOF
 
 case "$updates" in
-    on)
-        echo "Updates are on: NIAC checks every 6 hours and installs new releases daily."
-        echo "  Turn them off in Settings or with: sudo niac update --check off"
+    automatic)
+        echo "Updates are automatic: NIAC checks every 6 hours and installs new releases daily."
+        echo "  Change this in the web UI under Settings."
         echo ""
         ;;
-    off)
+    unsaved)
         if [ "$fresh_install" = yes ]; then
-            echo "Updates are off: NIAC makes no update request. To check for new releases"
-            echo "(and show them in Settings), or also install them automatically:"
-            echo "  sudo niac update --check on"
-            echo "  sudo niac update --check on --automatic on"
+            echo "First-run setup asks whether NIAC looks for updates; nothing is requested"
+            echo "before then. Change it later in the web UI under Settings."
             echo ""
         fi
         ;;
@@ -191,12 +202,11 @@ esac
 case "${NIAC_OPEN_FIREWALL:-0}" in
     1 | true | yes | TRUE | YES) : ;;
     *)
-        hint=$(firewall_hint)
-        if [ -n "$hint" ]; then
-            echo "An active firewall was detected; TCP ${PORT} is NOT open to the network."
-            echo "To allow remote access to the web interface, run:"
-            echo "$hint"
-            echo "(or re-install with NIAC_OPEN_FIREWALL=1 to open it automatically)"
+        firewall=$(active_firewall)
+        if [ -n "$firewall" ]; then
+            echo "$firewall is active and TCP ${PORT} is NOT open to the network. To reach the"
+            echo "web interface from another computer, allow TCP ${PORT} in $firewall, or"
+            echo "reinstall with NIAC_OPEN_FIREWALL=1 to open it automatically."
             echo ""
         fi
         ;;

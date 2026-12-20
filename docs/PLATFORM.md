@@ -153,18 +153,12 @@ Windows provides full functionality with Npcap dependency.
 
 ### Installation
 
-1. **Install Npcap**:
-   - Download from https://npcap.com/#download
-   - Run installer with **"Install Npcap in WinPcap API-compatible Mode"** checked
-   - Reboot if prompted
+1. **Install the MSI** (`niac-<version>-windows-amd64.msi`) from the release.
+   It starts the official Npcap installer when Npcap is missing; keep
+   **"Install Npcap in WinPcap API-compatible Mode"** checked.
 
-2. **Install a release archive** from an elevated PowerShell session:
-
-   ```powershell
-   Expand-Archive niac-<version>-windows-<arch>.zip -DestinationPath .
-   cd niac-<version>-windows-<arch>
-   .\install.ps1
-   ```
+2. **Silent install**: `msiexec /i niac-<version>-windows-amd64.msi /qn`, with
+   Npcap installed separately from https://npcap.com/#download.
 
 3. **Or build from source**:
 
