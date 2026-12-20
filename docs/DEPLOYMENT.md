@@ -272,8 +272,8 @@ air-gapped install never calls out. The decision record is
 
 **Turning it on.** At install, the `.deb` asks once (debconf, default no; preseed
 `niac/automatic-updates` for an unattended install), the macOS `.pkg` has an
-unselected **Automatic updates** choice under Customize, and `install.ps1`
-takes `-AutomaticUpdates`. The `.rpm` prints the command. Afterwards an
+unselected **Automatic updates** choice under Customize, and on Windows the
+switches are in Settings after install. The `.rpm` prints where to turn them on. Afterwards an
 administrator uses the two switches in Settings, or on the host:
 
 ```bash
@@ -302,13 +302,13 @@ simulation cannot start while an update is installing.
 | --- | --- | --- |
 | Linux (`.deb`, `.rpm`) | `/var/lib/niac/.niac`, or `/var/lib/niac` once `/var/lib/niac/library` exists | `niac-update.timer` (daily), `niac-update.path` (Install) |
 | macOS (`.pkg`) | `/usr/local/niac/.niac` | `com.niac.update` (daily and Install) |
-| Windows (zip) | `%ProgramData%\NiAC` | the `NiAC Update` scheduled task (daily, and started by the service on Install) |
+| Windows (MSI) | `%ProgramData%\NiAC` | the `NiAC Update` scheduled task (daily, and started by the service on Install) |
 
 Known limits:
 
-- **Windows:** the update replaces `niac.exe` only. What `install.ps1` set up
-  (the scheduled task, folder permissions) changes only when it is run again
-  from a newer archive (#3551).
+- **Windows:** the update replaces `niac.exe` only. What the MSI set up (the
+  scheduled task, folder permissions, firewall rule) changes only when a newer
+  MSI is installed (#3551).
 - **Archives:** the `.tar.gz` archives carry no update triggers, so nothing
   installs on its own. On Linux `niac update` refuses a binary that neither
   dpkg nor rpm owns; on macOS a manual `sudo niac update` installs the `.pkg`.
@@ -334,31 +334,37 @@ exit cleanly.
 
 ## Windows
 
-Download and extract the Windows zip for your architecture from the GitHub
-release. From an elevated PowerShell session, run the bundled installer:
+Download `niac-<version>-windows-amd64.msi` from the GitHub release and open
+it. The MSI copies `niac.exe` under `%ProgramFiles%\NiAC`, adds it to the
+machine `PATH`, installs and starts the `NiACSimulator` service, registers the
+daily `NiAC Update` task, trusts NIAC's certificate in `LocalMachine\Root`, and
+opens the setup page in your browser with the one-time code filled in. When
+Npcap is missing it then starts the official Npcap installer, fetched from
+npcap.com (NIAC never bundles Npcap). On arm64 Windows, use the zip.
+
+A silent install takes the same defaults but opens no browser and does not
+install Npcap (its free edition has no silent mode):
 
 ```powershell
-.\install.ps1
+msiexec /i niac-<version>-windows-amd64.msi /qn
+niac setup link    # elevated: prints the first-run link
 ```
 
-The installer validates that the archive-local `niac.exe` is present, copies it
-under Program Files, adds NIAC to the machine `PATH`, installs the service, and
-starts it. You can instead run `niac.exe` directly from the extracted folder.
+Properties: `TRUSTCERT=0` leaves the trust store alone, `FIREWALL=0` adds no
+firewall rule, `OPENSETUP=0` opens no browser. Uninstall from Settings > Apps,
+or `msiexec /x <msi> /qn`; it removes the service, task, firewall rule and
+certificate trust and keeps `%ProgramData%\NiAC`. Add `PURGE=1` to delete that
+too.
 
 The service keeps its certificates and the attachment policy in
-`%ProgramData%\NiAC`. The installer creates that directory with a protected
-ACL that admits only SYSTEM and Administrators, and refuses to install when it
-already exists but is owned by anyone else or contains a junction or symbolic
-link; remove or review the directory and run the installer again. The service
-registers only a `niac.exe` that sits under `%ProgramFiles%\NiAC`, so run
-`service install` from the installed copy, not from the archive. Because
-only Administrators can read the certificate directory, run `niac` commands
-that talk to the service from an elevated shell.
+`%ProgramData%\NiAC`. The MSI gives that directory a protected ACL that admits
+only SYSTEM and Administrators. Because only Administrators can read it, run
+`niac` commands that talk to the service from an elevated shell.
 
 The service listens on loopback (`127.0.0.1:8445`) unless the machine-level
-`NIAC_LISTEN_ADDR` says otherwise. The installer opens the firewall for the
-Domain and Private profiles only when that address is not loopback, and removes
-a rule left by an earlier install when it is.
+`NIAC_LISTEN_ADDR` says otherwise. The MSI adds an inbound rule for TCP 8445 on
+the Domain and Private profiles, never Public; while the service listens on
+loopback it admits nothing.
 
 Never put the API token in a machine-level `NIAC_API_TOKEN` variable: machine
 environment variables live under `HKLM` and every local user can read them.
@@ -380,11 +386,10 @@ $json = '{"tokens":[{"value":"<random token>","scope":"read-write"}]}'
 [IO.File]::WriteAllText("$dir\tokens.json", $json, (New-Object Text.UTF8Encoding $false))
 [Environment]::SetEnvironmentVariable("NIAC_API_TOKEN_FILE", "$dir\tokens.json", "Machine")
 [Environment]::SetEnvironmentVariable("NIAC_LISTEN_ADDR", "0.0.0.0:8445", "Machine")
-.\install.ps1
+Restart-Service NiACSimulator
 ```
 
-Rerunning `install.ps1` opens the firewall for the new address and restarts the
-service. A token file another account can write, such as one granted to Users or
+The service reads both at start. A token file another account can write, such as one granted to Users or
 copied from a user's profile, is refused: the service logs why and serves
 nothing. The check judges who can change the file, not who can read it, so keep
 the file in `%ProgramData%\NiAC`, whose ACL admits only SYSTEM and

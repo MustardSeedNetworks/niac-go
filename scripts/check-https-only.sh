@@ -42,7 +42,7 @@ report_matches \
 report_matches \
   "Plaintext or obsolete API endpoint found in packaging or smoke tests:" \
   'http://localhost:8080|NIAC_PORT=8080|NIAC_SCHEME="http"|LocalPort 8080' \
-  deploy/macos/build-pkg.sh deploy/windows/build.ps1 tests/smoke/run_smoke_tests.sh
+  deploy/macos/build-pkg.sh tests/smoke/run_smoke_tests.sh
 
 report_matches \
   "Plaintext development API proxy found:" \

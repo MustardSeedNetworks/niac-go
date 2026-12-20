@@ -8,8 +8,8 @@ package updatepolicy
 
 import "github.com/MustardSeedNetworks/roots/pkg/update"
 
-// WindowsUpdateTask is the scheduled task deploy/windows/install.ps1
-// registers to run `niac update --scheduled` as SYSTEM.
+// WindowsUpdateTask is the scheduled task the MSI registers to run
+// `niac update --scheduled` as SYSTEM (update-task-name in release.yml).
 const WindowsUpdateTask = "NiAC Update"
 
 // Product is NIAC's update policy. Only the niac package is updated: the

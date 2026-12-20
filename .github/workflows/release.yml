@@ -358,6 +358,54 @@ jobs:
           path: niac.exe
           retention-days: 1
 
+      # The installer (FR-F3), from the fleet WiX source. x64 only: the fleet
+      # source builds an x64 package, so arm64 Windows ships the zip alone.
+      - name: MSI version
+        if: ${{ matrix.goarch == 'amd64' }}
+        id: msi
+        shell: bash
+        env:
+          REF_NAME: ${{ github.ref_name }}
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' }}
+        run: |
+          set -euo pipefail
+          if [ "${DRY_RUN}" = "true" ]; then
+            version="0.0.0-dryrun-$(git rev-parse --short HEAD)"
+          else
+            version="${REF_NAME#v}"
+          fi
+          echo "version=${version}" >> "$GITHUB_OUTPUT"
+          echo "file=niac-${version}-windows-amd64.msi" >> "$GITHUB_OUTPUT"
+
+      - name: Build the MSI
+        if: ${{ matrix.goarch == 'amd64' }}
+        uses: MustardSeedNetworks/.github/.github/actions/windows-msi@0c5eafa9e3599a08bd73bdb5c0f2b2bf7c182fbc # FR-F3
+        with:
+          product-name: NiAC
+          version: ${{ steps.msi.outputs.version }}
+          upgrade-code: EFE13CD1-D0A3-4C3F-8472-45E4B792E7BE
+          binary: niac.exe
+          binary-name: niac.exe
+          install-dir-name: NiAC
+          data-dir-name: NiAC
+          service-name: NiACSimulator
+          service-display-name: NiAC Network Simulator Service
+          service-description: Network device simulation service by Mustard Seed Networks
+          port: '8445'
+          npcap: 'true'
+          update-task-name: NiAC Update
+          update-task-args: update --scheduled
+          output: ${{ steps.msi.outputs.file }}
+
+      - name: Upload the MSI
+        if: ${{ matrix.goarch == 'amd64' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: niac-windows-msi
+          path: ${{ steps.msi.outputs.file }}
+          if-no-files-found: error
+          retention-days: 1
+
   # =========================================================================
   # goreleaser build + publish — runs inside goreleaser-cross container
   # so all cross-compile toolchains are present.
@@ -598,10 +646,10 @@ jobs:
             cp "windows-raw/niac-windows-${goarch}/niac.exe" "${stage}/niac.exe"
             cp README.md LICENSE "${stage}/"
             cp -r cmd/niac/templates/. "${stage}/templates/"
-            cp deploy/windows/install.ps1 "${stage}/install.ps1"
             ( cd "${stage}" && zip -qr "../dist/${stage}.zip" . )
             rm -rf "${stage}"
           done
+          cp "windows-raw/niac-windows-msi/niac-${version}-windows-amd64.msi" dist/
 
       - name: Add prebuilt niac-content packages
         if: needs.niac-content.outputs.has_content == 'true'
@@ -632,6 +680,7 @@ jobs:
           artifacts=(
             "niac-${version}-windows-amd64.zip"
             "niac-${version}-windows-arm64.zip"
+            "niac-${version}-windows-amd64.msi"
           )
           content_packages=(niac-content*.deb niac-content*.rpm)
           if [ -e "${content_packages[0]}" ]; then

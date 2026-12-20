@@ -10,15 +10,17 @@ import (
 	"github.com/MustardSeedNetworks/niac-go/internal/updatepolicy"
 )
 
-// StartTrigger runs the task by name, so the installer must register that
-// same name.
+// StartTrigger runs the task by name, so the MSI must register that same
+// name, in CI and in the release.
 func TestInstallerRegistersTheUpdateTask(t *testing.T) {
-	script, err := os.ReadFile("../../deploy/windows/install.ps1")
-	if err != nil {
-		t.Fatal(err)
-	}
-	want := `$UpdateTaskName = "` + updatepolicy.WindowsUpdateTask + `"`
-	if !strings.Contains(string(script), want) {
-		t.Fatalf("install.ps1 does not set %s", want)
+	want := "update-task-name: " + updatepolicy.WindowsUpdateTask + "\n"
+	for _, workflow := range []string{"ci.yml", "release.yml"} {
+		raw, err := os.ReadFile("../../.github/workflows/" + workflow)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(string(raw), want) {
+			t.Fatalf("%s does not build the MSI with %q", workflow, want)
+		}
 	}
 }
