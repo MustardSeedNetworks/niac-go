@@ -327,28 +327,49 @@ func (s *Stack) sendLoop(ctx context.Context) error {
 func (s *Stack) sendPacket(pkt *Packet) {
 	prepared, err := s.prepareHostEgress(pkt)
 	if err != nil {
+		s.reloadMu.RLock()
 		s.recordSendError(pkt, err)
+		s.reloadMu.RUnlock()
 		return
 	}
 	if prepared == nil && pkt != nil {
 		return
 	}
 	pkt = prepared
+	if s.transmit(pkt) && pkt.LoopTime > 0 {
+		s.scheduleResend(pkt)
+	}
+}
+
+// transmit finalizes pkt and writes it to the wire, reporting whether it went
+// out. Finalizing and recording read the fabric, the device tables and the
+// SNMP agents that a reload on the running stack replaces, so both hold
+// reloadMu for reading, as decodePacket does (#3541). The wire write does not:
+// the transport is not reloaded, and a write that blocks must not stall a
+// waiting reload and, behind it, every reader. prepareHostEgress takes and
+// releases the same lock itself, so it runs before this, never inside it.
+func (s *Stack) transmit(pkt *Packet) bool {
+	s.reloadMu.RLock()
 	frame, wireVLAN, err := s.finalizeEgressFrame(pkt)
 	if err != nil {
 		if errors.Is(err, errDiscoveryOffAttachment) {
 			s.recordDiscoveryEgressDrop(pkt)
-			return
+		} else {
+			s.recordSendError(pkt, err)
 		}
-		s.recordSendError(pkt, err)
-		return
+		s.reloadMu.RUnlock()
+		return false
 	}
+	s.reloadMu.RUnlock()
 
 	err = s.capture.SendPacket(frame)
+
+	s.reloadMu.RLock()
+	defer s.reloadMu.RUnlock()
 	if err != nil {
 		s.sendHealth.fail(err)
 		s.recordSendError(pkt, err)
-		return
+		return false
 	}
 	s.sendHealth.ok()
 
@@ -366,10 +387,7 @@ func (s *Stack) sendPacket(pkt *Packet) {
 	if s.debugConfig.GetGlobal() >= DebugLevelVerbose {
 		logging.Debugf("Sent packet sn=%d length=%d", pkt.SerialNumber, pkt.Length)
 	}
-
-	if pkt.LoopTime > 0 {
-		s.scheduleResend(pkt)
-	}
+	return true
 }
 
 // scheduleResend queues pkt again after its LoopTime. The wait is tracked by
