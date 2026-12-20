@@ -18,6 +18,7 @@ import (
 	"io/fs"
 	"os"
 	"path"
+	"strings"
 
 	"github.com/MustardSeedNetworks/roots/pkg/supportbundle"
 
@@ -64,10 +65,19 @@ func Backup(root string, w io.Writer) error {
 //
 // Every member is staged beside the file it replaces and nothing live changes
 // until the whole archive has been read and accepted, so a refused or
-// truncated archive leaves the operator's library exactly as it was. A file
-// the archive does not carry is removed: the library afterwards is the
-// backup's.
+// truncated archive leaves the operator's library exactly as it was, and a
+// library that did not exist is not left behind empty. A file the archive does
+// not carry is removed: the library afterwards is the backup's.
 func Restore(r io.Reader, root string) error {
+	_, statErr := os.Stat(root)
+	err := restore(r, root)
+	if err != nil && errors.Is(statErr, fs.ErrNotExist) {
+		_ = os.Remove(root) // removes it only while it is still empty
+	}
+	return err
+}
+
+func restore(r io.Reader, root string) error {
 	if err := os.MkdirAll(root, library.DirMode(".")); err != nil {
 		return fmt.Errorf("create library %s: %w", root, err)
 	}
@@ -80,16 +90,19 @@ func Restore(r io.Reader, root string) error {
 	var swap supportbundle.Swap
 	defer swap.Abort()
 	restored := map[string]bool{}
+	byFold := map[string][]string{}
 	if readErr := supportbundle.Read(r, supportbundle.Limits{
 		Entries: restoreMaxEntries, EntryBytes: restoreMaxEntryBytes, TotalBytes: restoreMaxTotalBytes,
 	}, func(entry supportbundle.Entry) error {
 		restored[entry.Name] = true
+		byFold[strings.ToLower(entry.Name)] = append(byFold[strings.ToLower(entry.Name)], entry.Name)
 		return swap.Write(dir, entry.Name, entry.Body, library.FileMode(entry.Name))
 	}); readErr != nil {
 		return fmt.Errorf("restore %s: %w", root, readErr)
 	}
 	if walkErr := fs.WalkDir(dir.FS(), ".", func(name string, entry fs.DirEntry, err error) error {
-		if err != nil || entry.IsDir() || restored[name] || supportbundle.SideFile(name) {
+		if err != nil || entry.IsDir() || restored[name] || supportbundle.SideFile(name) ||
+			restoredUnderOtherCase(dir, name, byFold) {
 			return err
 		}
 		return swap.Remove(dir, name)
@@ -100,6 +113,22 @@ func Restore(r io.Reader, root string) error {
 		return fmt.Errorf("restore %s: %w", root, commitErr)
 	}
 	return fixDirModes(dir, restored)
+}
+
+// restoredUnderOtherCase reports whether name is a file the archive restores
+// under a name differing only in case, which a case-insensitive filesystem
+// (macOS, Windows) holds as the same file: it is being replaced, not left over.
+func restoredUnderOtherCase(dir *os.Root, name string, byFold map[string][]string) bool {
+	live, err := dir.Lstat(name)
+	if err != nil {
+		return false
+	}
+	for _, other := range byFold[strings.ToLower(name)] {
+		if info, statErr := dir.Lstat(other); statErr == nil && os.SameFile(live, info) {
+			return true
+		}
+	}
+	return false
 }
 
 // fixDirModes gives every directory a restored file sits in the library's own

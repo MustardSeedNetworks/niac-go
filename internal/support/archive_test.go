@@ -143,6 +143,9 @@ func TestRestoreLeavesTargetIntactOnFailure(t *testing.T) {
 // writes it with, so drafts stay private to their owner.
 func TestRestoreReplacesTheLibrary(t *testing.T) {
 	source := libraryFixture(t)
+	if err := os.WriteFile(filepath.Join(source, ".bundle-installed"), []byte("{}\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
 	var archive bytes.Buffer
 	if err := support.Backup(source, &archive); err != nil {
 		t.Fatalf("Backup: %v", err)
@@ -167,6 +170,7 @@ func TestRestoreReplacesTheLibrary(t *testing.T) {
 		"walks/cisco":                0o755,
 		"drafts":                     0o700,
 		"drafts/office.yaml.partial": 0o600,
+		".bundle-installed":          0o600,
 	} {
 		info, err := os.Stat(filepath.Join(target, filepath.FromSlash(name)))
 		if err != nil {
@@ -174,6 +178,58 @@ func TestRestoreReplacesTheLibrary(t *testing.T) {
 		}
 		if got := info.Mode().Perm(); got != want {
 			t.Errorf("%s mode = %o, want %o", name, got, want)
+		}
+	}
+}
+
+// A restore into a library that did not exist leaves nothing behind when the
+// archive is refused.
+func TestRestoreRefusedLeavesNoLibrary(t *testing.T) {
+	target := filepath.Join(t.TempDir(), "library")
+	if err := support.Restore(bytes.NewReader(traversalArchive(t, "../escaped.yaml")), target); err == nil {
+		t.Fatal("Restore accepted an entry outside the root")
+	}
+	if _, err := os.Stat(target); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("a refused restore left the library directory behind: %v", err)
+	}
+}
+
+// A file the archive carries under a name differing only in case is the same
+// file on a case-insensitive filesystem (macOS, Windows): it is replaced, not
+// removed as left over. On a case-sensitive one the old name goes.
+func TestRestoreReplacesAFileRenamedByCase(t *testing.T) {
+	source := t.TempDir()
+	writeTree(t, source, map[string]string{"networks/Office.yaml": "new"})
+	var archive bytes.Buffer
+	if err := support.Backup(source, &archive); err != nil {
+		t.Fatalf("Backup: %v", err)
+	}
+	target := t.TempDir()
+	writeTree(t, target, map[string]string{"networks/office.yaml": "old"})
+
+	if err := support.Restore(bytes.NewReader(archive.Bytes()), target); err != nil {
+		t.Fatalf("Restore: %v", err)
+	}
+	got := treeContents(t, target)
+	if len(got) != 1 {
+		t.Fatalf("library after restore = %v, want only the restored file", got)
+	}
+	for _, content := range got {
+		if content != "new" {
+			t.Fatalf("library after restore = %v, want the archive's content", got)
+		}
+	}
+}
+
+func writeTree(t *testing.T, root string, files map[string]string) {
+	t.Helper()
+	for name, content := range files {
+		path := filepath.Join(root, filepath.FromSlash(name))
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+			t.Fatal(err)
 		}
 	}
 }
