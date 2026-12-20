@@ -138,6 +138,8 @@
     "dismissMessage": "Descartar mensaje",
     "dismissNotification": "Descartar notificación",
     "home": "Inicio",
+    "navigationMenu": "Menú de navegación",
+    "navigationRail": "Navegación",
     "sectionCollapsed": "Sección {{title}}, contraída",
     "sectionExpanded": "Sección {{title}}, expandida",
     "notifications": "Notificaciones",

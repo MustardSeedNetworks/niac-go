@@ -376,6 +376,9 @@ export function SidebarLayout({ groups, footer, children }: SidebarLayoutProps) 
       <aside
         id="sidebar-mobile"
         data-testid="sidebar-mobile"
+        // Both asides are landmarks in the DOM; distinct names keep them apart
+        // wherever both are exposed (CSS shows only one in a browser).
+        aria-label={t('accessibility.navigationMenu')}
         className={`lg:hidden fixed top-0 left-0 z-50 h-full w-72 bg-surface-raised/95 backdrop-blur-xl border-r border-surface-border transform transition-[transform,visibility] duration-300 ease-in-out ${
           mobileOpen ? 'translate-x-0' : '-translate-x-full invisible'
         }`}
@@ -385,6 +388,7 @@ export function SidebarLayout({ groups, footer, children }: SidebarLayoutProps) 
 
       <aside
         data-testid="sidebar-desktop"
+        aria-label={t('accessibility.navigationRail')}
         /* 224px. The width and main's left offset below are one Tailwind step
            (w-56 / pl-56) so they cannot drift — they were 252px against 256px
            before the density pass (UI-NIAC-19). */

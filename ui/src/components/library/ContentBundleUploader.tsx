@@ -1,7 +1,7 @@
 import { Button } from '@mustardseednetworks/ui-shared/Button';
 import { Card } from '@mustardseednetworks/ui-shared/Card';
 import { AlertCircle, FileArchive, PackageCheck, Upload, X } from 'lucide-react';
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { isApiError } from '../../api/errors';
 import { installContentBundleWithProgress } from '../../api/library-client';
@@ -51,6 +51,7 @@ function validateFile(file: File, invalidTypeMsg: string, tooLargeMsg: string, e
 export function ContentBundleUploader() {
   const { t } = useTranslation('pages');
   const { t: tCommon } = useTranslation('common');
+  const titleId = useId();
   const { addToast } = useToast();
 
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
@@ -138,9 +139,10 @@ export function ContentBundleUploader() {
     <Card data-testid="content-bundle-uploader">
       <div className="stack-lg">
         <div>
-          <h3 className="text-sm font-medium text-text-primary">
+          {/* The first section under the page's h1. */}
+          <h2 id={titleId} className="text-sm font-medium text-text-primary">
             {t('libraryFiles.installBundle.title')}
-          </h3>
+          </h2>
           <SmallText className="text-text-muted">
             {t('libraryFiles.installBundle.description')}
           </SmallText>
@@ -150,6 +152,7 @@ export function ContentBundleUploader() {
           ref={fileInputRef}
           type="file"
           accept=".tar.gz,.tgz"
+          aria-labelledby={titleId}
           onChange={handleFileChange}
           className="hidden"
           data-testid="content-bundle-file-input"
