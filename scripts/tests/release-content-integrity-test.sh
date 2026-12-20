@@ -130,7 +130,7 @@ require_text "$GORELEASER_JOB" \
   "needs: [build-ui, build-windows, niac-content]" \
   "the core release must wait for the content build"
 require_text "$GORELEASER_JOB" \
-  'cp "windows-raw/niac-windows-msi/niac-${version}-windows-amd64.msi" dist/' \
+  'cp "${msis[0]}" "dist/niac-${version}-windows-amd64.msi"' \
   "the release must publish the Windows MSI built by build-windows"
 require_text "$GORELEASER_JOB" \
   '"niac-${version}-windows-amd64.msi"' \

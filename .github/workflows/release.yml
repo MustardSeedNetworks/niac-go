@@ -649,7 +649,14 @@ jobs:
             ( cd "${stage}" && zip -qr "../dist/${stage}.zip" . )
             rm -rf "${stage}"
           done
-          cp "windows-raw/niac-windows-msi/niac-${version}-windows-amd64.msi" dist/
+          # One MSI, named here: build-windows names it from its own checkout,
+          # whose short SHA can differ in length on a dry run.
+          msis=(windows-raw/niac-windows-msi/*.msi)
+          if [ "${#msis[@]}" -ne 1 ]; then
+            echo "::error::expected one MSI from build-windows, found ${#msis[@]}"
+            exit 1
+          fi
+          cp "${msis[0]}" "dist/niac-${version}-windows-amd64.msi"
 
       - name: Add prebuilt niac-content packages
         if: needs.niac-content.outputs.has_content == 'true'
