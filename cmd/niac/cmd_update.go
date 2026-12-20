@@ -254,13 +254,15 @@ func ensureUpdateDataDir(dataDir string) error {
 // setupComplete is the update gate's setup predicate for the verb, which runs
 // as root beside the daemon: it reads the credential store under dataDir on
 // every call, so it sees a claim the daemon made after the verb started, and
-// never creates the store.
+// never creates the store. The packaged Linux daemon owns its data directory
+// as its own account, which the read trusts as well.
 func setupComplete(dataDir string) func() (bool, error) {
 	return func() (bool, error) {
 		trust, err := setupTrust(dataDir, windowsDataDir(), credstore.ProcessTrust)
 		if err != nil {
 			return false, err
 		}
+		trust = readerTrust(dataDir, trust)
 		return credstore.ClaimedAt(account.DirsUnder(dataDir).Store, credstore.Options{Trust: trust})
 	}
 }
