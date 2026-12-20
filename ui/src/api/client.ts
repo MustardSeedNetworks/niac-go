@@ -1,3 +1,4 @@
+import { SIBLINGS_PATH } from '@mustardseednetworks/ui-shared/AppSwitcher';
 import type { InterfaceFaultPayload } from './api-response-types';
 import type {
   AttachmentApproval,
@@ -116,6 +117,12 @@ export const fetchReplayStatus = () => deduplicatedGet<ReplayState>('/api/v1/rep
 export const startReplay = (payload: ReplayRequest) =>
   requestJson<ReplayState>('/api/v1/replay', payload, { method: 'POST' });
 export const stopReplay = () => request<ReplayState>('/api/v1/replay', { method: 'DELETE' });
+
+// =====================================================================
+// Fleet
+// =====================================================================
+
+export const fetchSiblings = () => deduplicatedGet<unknown>(SIBLINGS_PATH);
 
 // =====================================================================
 // Alerts

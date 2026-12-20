@@ -99,6 +99,9 @@
     "none": "Sin escenario en ejecución",
     "label": "Escenario"
   },
+  "shell": {
+    "apps": "Aplicaciones de Mustard Seed"
+  },
   "status": {
     "loading": "Cargando...",
     "saving": "Guardando...",
