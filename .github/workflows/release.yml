@@ -379,7 +379,7 @@ jobs:
 
       - name: Build the MSI
         if: ${{ matrix.goarch == 'amd64' }}
-        uses: MustardSeedNetworks/.github/.github/actions/windows-msi@ee8edb0391e33b5fd342c132751d27f212b2a705 # FR-F3
+        uses: MustardSeedNetworks/.github/.github/actions/windows-msi@cdf41927adf1a004feb2065c545a476d8ec55277 # v1.20.0
         with:
           product-name: NiAC
           version: ${{ steps.msi.outputs.version }}
