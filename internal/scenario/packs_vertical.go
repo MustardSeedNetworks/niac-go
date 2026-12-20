@@ -38,7 +38,7 @@ func manufacturingScenarioPack() Pack {
 		packSites(industrialSiteOctet, packSite{code: "PLT", location: "Production Plant"}),
 		packCounts(manufacturingAccessSwitches, manufacturingAccessPointsPerAccess,
 			manufacturingWorkstationsPerAccess),
-		ringSegmentFCSErrors()...,
+		append(ringSegmentFCSErrors(), plcPortHalfDuplex()...)...,
 	)
 	// A plant runs its cells off a fiber ring, not a home run per closet.
 	pack.Request.AccessLayer = AccessLayerRing

@@ -1,25 +1,26 @@
 package scenario_test
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/scenario"
 )
 
-// Every pack but the stress bed ships exactly one finding, because a map that
-// renders uniformly healthy gives an engineer nothing to find and proves
-// nothing about a discovery tool. enterprise-scale stays clean on purpose: it
-// is a scale bed, and a fault there is noise in a 543-device sweep.
-func TestEveryPackShipsItsOneFinding(t *testing.T) {
+// Every pack but the stress bed ships its findings, because a map that renders
+// uniformly healthy gives an engineer nothing to find and proves nothing about
+// a discovery tool. enterprise-scale stays clean on purpose: it is a scale bed,
+// and a fault there is noise in a 543-device sweep.
+func TestEveryPackShipsItsFindings(t *testing.T) {
 	t.Parallel()
 
-	want := map[string]string{
-		"hospital":         "high_utilization",
-		"warehouse":        "poe_loss",
-		"manufacturing":    "fcs_errors",
-		"retail":           "dhcp_no_offer",
-		"campus":           "packet_discards",
-		"service-provider": "latency",
+	want := map[string][]string{
+		"hospital":         {"high_utilization"},
+		"warehouse":        {"poe_loss"},
+		"manufacturing":    {"fcs_errors", "half_duplex"},
+		"retail":           {"dhcp_no_offer"},
+		"campus":           {"packet_discards"},
+		"service-provider": {"latency"},
 	}
 
 	for _, pack := range scenario.Packs() {
@@ -37,16 +38,41 @@ func TestEveryPackShipsItsOneFinding(t *testing.T) {
 
 			continue
 		}
-		if len(pack.Request.Faults) == 0 {
-			t.Errorf("%s authors no finding, want %s", pack.ID, expected)
-
-			continue
-		}
+		authored := make(map[string]bool)
 		for _, fault := range pack.Request.Faults {
-			if fault.Type != expected {
-				t.Errorf("%s authors %s, want %s", pack.ID, fault.Type, expected)
+			if !slices.Contains(expected, fault.Type) {
+				t.Errorf("%s authors %s, want only %v", pack.ID, fault.Type, expected)
+			}
+			authored[fault.Type] = true
+		}
+		for _, finding := range expected {
+			if !authored[finding] {
+				t.Errorf("%s authors no %s finding", pack.ID, finding)
 			}
 		}
+	}
+}
+
+// seed's snmp-half-duplex rule needs one up ethernet port that reports half
+// duplex (seed S6-3). The finding is the port's configuration, so it is checked
+// where the agent reads it: the generated config.
+func TestManufacturingServesOneHalfDuplexPort(t *testing.T) {
+	t.Parallel()
+
+	result, err := scenario.Generate(packRequest(t, "manufacturing"))
+	if err != nil {
+		t.Fatalf("generate manufacturing: %v", err)
+	}
+	var half []string
+	for _, device := range result.Config.Devices {
+		for _, iface := range device.Interfaces {
+			if iface.Duplex == "half" {
+				half = append(half, device.Name+" "+iface.Name+" "+iface.OperStatus)
+			}
+		}
+	}
+	if want := []string{"PLT-ACC-SW01 GigabitEthernet1/0/10 up"}; !slices.Equal(half, want) {
+		t.Errorf("half-duplex ports = %v, want %v", half, want)
 	}
 }
 
@@ -66,6 +92,9 @@ func testEachFindingReachesTheAuthoredConfig(t *testing.T, fixture *packFixture)
 			armed += len(cfg.Devices[index].Faults)
 			for _, iface := range cfg.Devices[index].Interfaces {
 				armed += len(iface.Faults)
+				if iface.Duplex == "half" {
+					armed++
+				}
 			}
 		}
 		if armed != len(pack.Request.Faults) {
@@ -103,6 +132,9 @@ func TestAFindingMustNameSomethingReal(t *testing.T) {
 			Type: "high_utilization",
 		},
 		"device": {Device: "MED-NOPE-01", Type: "dhcp_no_offer"},
+		"half duplex off ethernet": {
+			Device: "MED-ACC-SW02", Interface: "Vlan200", Type: "half_duplex",
+		},
 	}
 
 	for name, fault := range cases {
