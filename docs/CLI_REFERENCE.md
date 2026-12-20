@@ -69,6 +69,8 @@ Complete command-line reference for NIAC-Go.
 - [`niac scenario show`](#niac-scenario-show) — show scenario contents
 - [`niac scenario use`](#niac-scenario-use) — copy scenario to a new file
 - [`niac setup`](#niac-setup) — create the administrator account without the web setup page
+- [`niac setup link`](#niac-setup-link) — print or open the first-run link for the installed service
+- [`niac setup reset`](#niac-setup-reset) — remove the installed service's setup-code directory
 - [`niac simulation`](#niac-simulation) — control scenarios through the running NIAC daemon
 - [`niac simulation forget`](#niac-simulation-forget) — forget a saved scenario that failed to restart
 - [`niac simulation preflight`](#niac-simulation-preflight) — validate a scenario through the daemon
@@ -964,6 +966,7 @@ Flags:
       --cert string                      Path to the PEM-encoded certificate to install (default: the local daemon's certificate)
       --print-fingerprint[=true|false]   Print the SHA-256 fingerprint of the certificate and exit without modifying the trust store
       --uninstall[=true|false]           Remove NIAC's certificate from the OS trust store
+      --wait duration                    How long to wait for the service to generate its certificate (for an installer that has just started it)
 ```
 
 Examples:
@@ -1794,6 +1797,56 @@ sudo launchctl load -w /Library/LaunchDaemons/com.niac.plist
 
 # From a secret store, with a chosen username
 printf '%s\n' "$NIAC_ADMIN_PASSWORD" | niac setup --username ops --password-stdin
+```
+
+### `niac setup link`
+
+Print or open the first-run link for the installed service.
+
+```text
+niac setup link [--open] [--wait DURATION] [--host HOST] [--port PORT]
+```
+
+```text
+Print the first-run link, https://localhost:8445/setup#code=<code>, for the
+installed service, reading its one-time setup code so the operator never has
+to. With --open it shows the page in the browser of the user at the console
+instead and prints no code. --wait gives a service that has just started time
+to write its code. Run it as the account that can read the code: root, or an
+elevated prompt on Windows.
+
+Exit status: 0 done, 2 bad command line, 3 the administrator account already
+exists (nothing to open), 4 no current code (the service is not running or its
+code expired), 5 nobody is signed in at the console.
+```
+
+Examples:
+
+```bash
+sudo niac setup link --wait 30s
+niac setup link --open --wait 60s   # elevated prompt on Windows
+```
+
+### `niac setup reset`
+
+Remove the installed service's setup-code directory.
+
+```text
+niac setup reset
+```
+
+```text
+Remove the installed service's setup-code directory, so the service creates it
+afresh, under its own account, when it next starts. The packages run it before
+starting the service, which repairs a directory an earlier manual run left with
+the wrong owner. The directory holds only the one-time setup code, which the
+service replaces when it starts.
+```
+
+Examples:
+
+```bash
+sudo niac setup reset
 ```
 
 ### `niac simulation`

@@ -41,6 +41,8 @@ elevated prompt on Windows.
 Exit status: 0 done, 2 bad command line, 3 the administrator account already
 exists (nothing to open), 4 no current code (the service is not running or its
 code expired), 5 nobody is signed in at the console.`,
+		Example: `  sudo niac setup link --wait 30s
+  niac setup link --open --wait 60s   # elevated prompt on Windows`,
 		DisableFlagParsing: true,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			err := installerSetupCLI().Link(cmd.Context(), cmd.OutOrStdout(), args)
@@ -55,6 +57,7 @@ afresh, under its own account, when it next starts. The packages run it before
 starting the service, which repairs a directory an earlier manual run left with
 the wrong owner. The directory holds only the one-time setup code, which the
 service replaces when it starts.`,
+		Example:            `  sudo niac setup reset`,
 		DisableFlagParsing: true,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			err := installerSetupCLI().Reset(cmd.Context(), cmd.OutOrStdout(), args)
