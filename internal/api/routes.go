@@ -86,7 +86,7 @@ func (s *Server) registerAPIRoutes(reg *route.Registrar) {
 	// would otherwise document as one.
 	reg.Register(route.Route{
 		Path:    "/",
-		Handler: withSecurityHeaders(s.serveSPA()),
+		Handler: s.serveSPA(),
 		Methods: []string{http.MethodGet, http.MethodHead},
 		Hidden:  true,
 	})

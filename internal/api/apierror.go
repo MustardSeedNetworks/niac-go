@@ -11,6 +11,7 @@ import (
 
 	"github.com/MustardSeedNetworks/roots/pkg/apierr"
 	"github.com/MustardSeedNetworks/roots/pkg/apierr/classify"
+	"github.com/MustardSeedNetworks/roots/pkg/httpserver/route"
 	"github.com/MustardSeedNetworks/roots/pkg/redact"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/api/auth"
@@ -52,6 +53,11 @@ func errorFunc(w http.ResponseWriter, r *http.Request, status int, code, message
 		writeAPIError(w, r, apierr.Wrap(errors.New("middleware code "+code), apierr.PermissionDenied, message,
 			"Fetch a fresh token from /api/v1/csrf-token and retry; reloading the page does this.").
 			WithField(csrfHeader))
+		return
+	}
+	if code == route.CodeCORSRefused {
+		writeAPIError(w, r, apierr.Wrap(errors.New("middleware code "+code), apierr.PermissionDenied, message,
+			"Open the web UI at the daemon's own address: NIAC answers no page from another origin."))
 		return
 	}
 	if code == auth.CodeSetupRequired {
