@@ -34,12 +34,11 @@ type ClientIPFunc func(*http.Request) string
 type Deps struct {
 	// Tokens returns the currently-active token store. A getter (not a value)
 	// so token rotation via SetTokens is reflected per request.
-	Tokens          func() *tokenstore.TokenStore
-	RateLimiter     *ratelimit.Limiter
-	Logger          *slog.Logger
-	SecurityHeaders func(http.ResponseWriter, *http.Request)
-	ClientIP        ClientIPFunc
-	WriteErr        ErrorFunc
+	Tokens      func() *tokenstore.TokenStore
+	RateLimiter *ratelimit.Limiter
+	Logger      *slog.Logger
+	ClientIP    ClientIPFunc
+	WriteErr    ErrorFunc
 	// Session reports the administrator a request's session speaks for: a
 	// browser session (cookie, or the same access token as a bearer) or the
 	// daemon's local command-line credential (a bearer only). Either is admin
@@ -50,7 +49,7 @@ type Deps struct {
 	SetupRequired func() bool
 }
 
-// Middleware wraps a handler with security headers, per-IP rate limiting,
+// Middleware wraps a handler with per-IP rate limiting,
 // bearer-token authentication, and scope enforcement. It stashes
 // the resolved scope on the request context (see WithScope) for downstream
 // gates like AdminProtect. Logic is unchanged from the previous *Server method;
@@ -60,8 +59,6 @@ func Middleware(d Deps, next http.HandlerFunc) http.HandlerFunc {
 		// The registrar assigned the request ID (and set X-Request-ID) before
 		// this middleware runs; log lines quote the same one the client got.
 		requestID := route.RequestID(r.Context())
-
-		d.SecurityHeaders(w, r)
 
 		// FEATURE #104: per-IP rate limiting.
 		clientIP := d.ClientIP(r)

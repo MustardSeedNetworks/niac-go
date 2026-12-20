@@ -107,6 +107,9 @@ export default defineConfig(({ mode }) => {
           target: proxyTarget,
           changeOrigin: true,
           secure: false,
+          // changeOrigin rewrites Host but not Origin, and the daemon refuses a
+          // page from another origin; present the dev page as the daemon's own.
+          headers: { origin: proxyTarget },
         },
       },
     },

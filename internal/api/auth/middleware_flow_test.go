@@ -51,10 +51,9 @@ func runFlow(t *testing.T, tc flowCase) (outcome, []map[string]any) {
 		handler := auth.Middleware(auth.Deps{
 			Tokens: func() *tokenstore.TokenStore { return tc.tokens },
 			// One token an hour: the burst is the whole budget for the test.
-			RateLimiter:     frl.New(frl.Config{Limit: 1, Window: time.Hour, Burst: burst}),
-			Logger:          logger,
-			SecurityHeaders: func(http.ResponseWriter, *http.Request) {},
-			ClientIP:        testClientIP,
+			RateLimiter: frl.New(frl.Config{Limit: 1, Window: time.Hour, Burst: burst}),
+			Logger:      logger,
+			ClientIP:    testClientIP,
 			WriteErr: func(w http.ResponseWriter, _ *http.Request, status int, code, _ string) {
 				got.status, got.code = status, code
 				w.WriteHeader(status)

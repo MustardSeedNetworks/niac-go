@@ -80,7 +80,7 @@ func (s *Server) newRegistrar() *route.Registrar {
 func (s *Server) apiHandler() http.Handler {
 	reg := s.newRegistrar()
 	s.registerAPIRoutes(reg)
-	return reg.Handler()
+	return browserPolicy(reg.Handler())
 }
 
 // RouteManifest walks the capability registry out of process and returns every
