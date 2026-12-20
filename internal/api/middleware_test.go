@@ -9,6 +9,7 @@ import (
 	"github.com/MustardSeedNetworks/niac-go/internal/api/auth"
 
 	"github.com/MustardSeedNetworks/roots/pkg/csrf"
+	"github.com/MustardSeedNetworks/roots/pkg/fleet"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/api/ratelimit"
 
@@ -40,7 +41,8 @@ devices:
 			Stack:  stack,
 			Config: cfg,
 		},
-		logger: slog.Default(),
+		logger:   slog.Default(),
+		siblings: mustSiblings(t),
 		// auth() applies per-IP rate limiting before the token check, so
 		// any test that exercises auth() needs a non-nil limiter.
 		rateLimiter: ratelimit.New(DefaultRateLimit, DefaultBurst),
@@ -383,4 +385,13 @@ func TestAuth_NoTokenRefusesEveryBind(t *testing.T) {
 			}
 		})
 	}
+}
+
+func mustSiblings(t *testing.T) *fleet.Directory {
+	t.Helper()
+	d, err := fleet.NewDirectory(fleet.NIAC)
+	if err != nil {
+		t.Fatalf("fleet directory: %v", err)
+	}
+	return d
 }

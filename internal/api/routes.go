@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/MustardSeedNetworks/roots/pkg/apierr"
+	"github.com/MustardSeedNetworks/roots/pkg/fleet"
 
 	"github.com/MustardSeedNetworks/roots/pkg/httpserver/route"
 	"github.com/MustardSeedNetworks/roots/pkg/supervise"
@@ -42,6 +43,10 @@ func (s *Server) registerAPIRoutes(reg *route.Registrar) {
 	reg.RegisterAll([]route.Route{
 		{Path: "/api/v1/csrf-token", Handler: s.handleCSRFToken, Auth: true, Methods: []string{http.MethodGet}},
 		{Path: "/api/v1/stats", Handler: s.handleStats, Auth: true, Methods: []string{http.MethodGet}},
+		{
+			Path: fleet.SiblingsPath, Handler: s.siblings.Handler().ServeHTTP,
+			Auth: true, Methods: []string{http.MethodGet},
+		},
 		{Path: "/api/v1/devices", Handler: s.handleDevices, Auth: true, Methods: []string{http.MethodGet}},
 		{Path: "/api/v1/history", Handler: s.handleHistory, Auth: true, Methods: []string{http.MethodGet}},
 	})
