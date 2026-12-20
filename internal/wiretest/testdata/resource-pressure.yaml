@@ -1,10 +1,12 @@
 # Resource Pressure
-# Two application servers with independent resource telemetry.
+# Three application servers with independent resource telemetry.
 # Use Case: demonstrate CPU, memory and disk alerts with a healthy control.
 # Includes: two processors, 16 GiB RAM, 256 GiB disk, timed faults and reset.
-# All inventory is authored, not captured. Both servers start at 25% storage use.
+# All inventory is authored, not captured. Every server starts at 25% storage use.
 # After five seconds APP01 runs at 95% CPU, 90% RAM and 95% disk for 15 seconds.
-# Clearing restores the exact baseline; APP02 stays healthy throughout.
+# Clearing restores the exact baseline; APP02 and APP03 stay healthy throughout.
+# Two healthy peers give a consumer a quorum for the segment's prefix, so a
+# mask fault on APP01 is outvoted rather than tied.
 
 networks:
   - name: resource-lan
@@ -128,6 +130,19 @@ devices:
       enabled: true
       community: resource_demo
       sysname: DEMO-APP02
+      add_mibs: *resources
+  - name: DEMO-APP03
+    type: server
+    mac: "02:00:00:00:ab:03"
+    interfaces:
+      - name: Ethernet1
+        type: ethernet
+        network: resource-lan
+        address: 10.254.200.13/24
+    snmp_agent:
+      enabled: true
+      community: resource_demo
+      sysname: DEMO-APP03
       add_mibs: *resources
 behavior_timelines:
   - name: application-resource-pressure
