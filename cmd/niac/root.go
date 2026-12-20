@@ -6,6 +6,7 @@ import (
 	"os"
 	"strings"
 
+	"github.com/MustardSeedNetworks/roots/pkg/truststore"
 	"github.com/spf13/cobra"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/storage"
@@ -160,7 +161,7 @@ func exitCodeForError(err error) int {
 		return coded.code
 	}
 
-	if isUsageError(err) {
+	if errors.Is(err, truststore.ErrUsage) || isUsageError(err) {
 		return exitUsage
 	}
 

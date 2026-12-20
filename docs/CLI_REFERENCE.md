@@ -945,7 +945,11 @@ with --cert. If nothing is found, start the niac service once so it generates
 its certificate.
 
 It prints what it trusted: the path, subject, SANs, SHA-256 fingerprint and
-the trust store.
+the trust store. It records the service's certificate in a directory only root
+can write, so --uninstall removes the root it trusted even after the service
+has replaced its pair. --wait gives the service that long to write its
+certificate first, for an installer that starts the service and trusts its
+certificate in one step.
 
 Supported platforms:
   macOS    System Keychain (requires sudo)
@@ -961,9 +965,10 @@ The two values must match.
 Flags:
 
 ```text
-      --cert string                      Path to the PEM-encoded certificate to install (default: the local daemon's certificate)
-      --print-fingerprint[=true|false]   Print the SHA-256 fingerprint of the certificate and exit without modifying the trust store
-      --uninstall[=true|false]           Remove NIAC's certificate from the OS trust store
+      --cert string         the PEM certificate to use (default: the one the product's service generated)
+      --print-fingerprint   print the certificate's SHA-256 fingerprint and change nothing
+      --uninstall           remove the certificate from the trust store
+      --wait duration       how long to wait for the service to write its certificate before trusting it (default 0s)
 ```
 
 Examples:
@@ -977,6 +982,9 @@ niac install-ca --print-fingerprint
 
 # Remove the previously installed root from the OS trust store
 sudo niac install-ca --uninstall
+
+# Start the service and trust its certificate once it is written
+sudo systemctl start niac && sudo niac install-ca --wait 30s
 
 # Install a non-default certificate file
 sudo niac install-ca --cert /var/lib/niac/certs/server.crt
