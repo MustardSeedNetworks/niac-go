@@ -115,6 +115,33 @@ describe('settings drawer', () => {
   });
 });
 
+describe('command palette', () => {
+  it('opens on Ctrl+K and runs a page jump and the Settings action', async () => {
+    const user = userEvent.setup();
+    await renderShell();
+
+    await user.keyboard('{Control>}k{/Control}');
+    const palette = within(await screen.findByRole('dialog', { name: 'Command palette' }));
+    await user.click(palette.getByRole('option', { name: /Topology/ }));
+    expect(screen.queryByRole('dialog', { name: 'Command palette' })).not.toBeInTheDocument();
+    expect(
+      await screen.findByRole(
+        'heading',
+        { level: 1, name: /Topology/ },
+        { timeout: SLOW_ROUTE_MS },
+      ),
+    ).toBeInTheDocument();
+
+    await user.keyboard('{Control>}k{/Control}');
+    await user.click(
+      within(await screen.findByRole('dialog', { name: 'Command palette' })).getByRole('option', {
+        name: 'Open Settings',
+      }),
+    );
+    expect(await screen.findByTestId('settings-drawer')).toBeVisible();
+  });
+});
+
 describe('help drawer', () => {
   it('opens from the rail, shows the NIAC version badge, and closes from its close button', async () => {
     const user = userEvent.setup();

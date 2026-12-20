@@ -1,5 +1,5 @@
+import { expectNoAxeViolations } from '@mustardseednetworks/ui-shared/test/a11y';
 import { act, configure, render, screen } from '@testing-library/react';
-import axe from 'axe-core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import App from './App';
 import { ScopeProvider } from './contexts/ScopeContext';
@@ -110,40 +110,29 @@ const routes = [
 ];
 
 describe('tooltips and control names', () => {
-  it.each(routes)('%s uses native title only to repeat visible text', async (path) => {
-    const { container } = render(
-      <MemoryDataRouter initialEntries={[path]}>
-        <ScopeProvider>
-          <App />
-        </ScopeProvider>
-      </MemoryDataRouter>,
-    );
-    await screen.findByTestId('page-header-title');
-    await Promise.resolve(act(async () => {}));
+  it.each(routes)(
+    '%s uses native title only to repeat visible text and passes axe',
+    async (path) => {
+      const { container } = render(
+        <MemoryDataRouter initialEntries={[path]}>
+          <ScopeProvider>
+            <App />
+          </ScopeProvider>
+        </MemoryDataRouter>,
+      );
+      await screen.findByTestId('page-header-title');
+      await Promise.resolve(act(async () => {}));
 
-    const stranded = [...container.querySelectorAll('[title]')].filter((el) => !repeatsOwnText(el));
-    expect(stranded.map(describe_), `${path}: title on an element no keyboard can reach`).toEqual(
-      [],
-    );
-    // The naming rules only. Over the whole shell the shared gate's full rule
-    // set also reports landmark-unique (jsdom draws both the desktop and the
-    // mobile rail, as no CSS hides one) and, on the library pages,
-    // heading-order and label; those need their own fix, not this test's.
-    const { violations } = await axe.run(container, {
-      runOnly: {
-        type: 'rule',
-        values: [
-          'button-name',
-          'link-name',
-          'aria-allowed-attr',
-          'aria-valid-attr',
-          'aria-valid-attr-value',
-          'aria-required-attr',
-        ],
-      },
-    });
-    expect(violations.map((violation) => violation.id)).toEqual([]);
-  });
+      const stranded = [...container.querySelectorAll('[title]')].filter(
+        (el) => !repeatsOwnText(el),
+      );
+      expect(stranded.map(describe_), `${path}: title on an element no keyboard can reach`).toEqual(
+        [],
+      );
+      // The shared gate's full rule set over the whole shell.
+      await expectNoAxeViolations(container);
+    },
+  );
 
   it.each(routes)('%s connects each tooltip to a named control', async (path) => {
     const { container } = render(

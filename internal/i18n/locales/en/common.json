@@ -14,6 +14,8 @@
     "expandSidebar": "Expand sidebar",
     "fieldHelp": "Help: {{field}}",
     "home": "Home",
+    "navigationMenu": "Navigation menu",
+    "navigationRail": "Navigation",
     "notifications": "Notifications",
     "openDrawer": "Open drawer",
     "openHelp": "Open help",
