@@ -5,6 +5,47 @@ All notable changes to NIAC will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.154.0](https://github.com/MustardSeedNetworks/niac-go/compare/v0.153.1...v0.154.0) (2026-12-20)
+
+
+### Features
+
+* adopt the shared roots mechanisms and the setup gate ([#3592](https://github.com/MustardSeedNetworks/niac-go/issues/3592)) ([253e0be](https://github.com/MustardSeedNetworks/niac-go/commit/253e0be16a55412aca04662793e0d0425b17d9df))
+* list sibling Mustard Seed apps in the rail (SW-NIAC) ([#3609](https://github.com/MustardSeedNetworks/niac-go/issues/3609)) ([cfd308a](https://github.com/MustardSeedNetworks/niac-go/commit/cfd308a3df693cbf9dbd90de12f56e3db0b9bf42))
+* **packs:** author a half-duplex PLC port as a manufacturing finding ([#3595](https://github.com/MustardSeedNetworks/niac-go/issues/3595)) ([5053080](https://github.com/MustardSeedNetworks/niac-go/commit/5053080768b3431fce3984d9b496062f72c78817)), closes [#3497](https://github.com/MustardSeedNetworks/niac-go/issues/3497)
+* **ui:** adopt the ui-shared shell kit (F-63, F-65, F-69, F-70) ([#3591](https://github.com/MustardSeedNetworks/niac-go/issues/3591)) ([1b556f2](https://github.com/MustardSeedNetworks/niac-go/commit/1b556f2c55827537a893fcf4ad0e39defa9fd375))
+
+
+### Bug Fixes
+
+* **protocols:** hold the reload lock while the send worker transmits ([#3605](https://github.com/MustardSeedNetworks/niac-go/issues/3605)) ([7f9eb76](https://github.com/MustardSeedNetworks/niac-go/commit/7f9eb768c5b4cd1d243a543fe0c3948be1f08690)), closes [#3541](https://github.com/MustardSeedNetworks/niac-go/issues/3541)
+* **protocols:** read the fabric for rejected sends without reloadMu ([#3611](https://github.com/MustardSeedNetworks/niac-go/issues/3611)) ([3718c9f](https://github.com/MustardSeedNetworks/niac-go/commit/3718c9f41e9b2e5cb25e56e8aebef05ecdf15fa6)), closes [#3610](https://github.com/MustardSeedNetworks/niac-go/issues/3610)
+* **ui:** pass the full axe gate on every page and mount the command palette ([#3599](https://github.com/MustardSeedNetworks/niac-go/issues/3599)) ([abc3c65](https://github.com/MustardSeedNetworks/niac-go/commit/abc3c65eb4697c7ba2c1bb7a845af5fc9b48cce3))
+
+
+### Code Refactoring
+
+* **api:** serve hardening headers and the CORS gate from roots route (F-30) ([#3601](https://github.com/MustardSeedNetworks/niac-go/issues/3601)) ([fe22dea](https://github.com/MustardSeedNetworks/niac-go/commit/fe22dea3dc56567b8c65daa48cc7bef8511b2f1a))
+
+
+### Tests
+
+* **wiretest:** add a third healthy server to resource-pressure ([#3612](https://github.com/MustardSeedNetworks/niac-go/issues/3612)) ([4a27bc5](https://github.com/MustardSeedNetworks/niac-go/commit/4a27bc5e779276aedd99bda044fbadcad8fb80c9))
+
+
+### Continuous Integration
+
+* adopt shared setup composites and repo-check tools ([#3587](https://github.com/MustardSeedNetworks/niac-go/issues/3587)) ([7972f84](https://github.com/MustardSeedNetworks/niac-go/commit/7972f8417b691e3cca76dfb7cf76e7262d02ba33))
+* cancel PR runs only on push and lint install.ps1 with the image's analyzer ([#3597](https://github.com/MustardSeedNetworks/niac-go/issues/3597)) ([a3b6fa5](https://github.com/MustardSeedNetworks/niac-go/commit/a3b6fa58d89506fbe0c3b65819e22c3640e8e066))
+* pin .github v1.19.11 and warm main's caches on lockfile changes ([#3606](https://github.com/MustardSeedNetworks/niac-go/issues/3606)) ([d0016a9](https://github.com/MustardSeedNetworks/niac-go/commit/d0016a9984bf28af9c0edd8b66f23632f7e0c8d3))
+* pin .github v1.19.8 ([#3594](https://github.com/MustardSeedNetworks/niac-go/issues/3594)) ([f0e34d4](https://github.com/MustardSeedNetworks/niac-go/commit/f0e34d46ea688b0b5c1ca9cd9ffb16e5705c1874))
+
+
+### Miscellaneous
+
+* **deps:** update mustardseednetworks/.github action to v1.19.11 ([#3588](https://github.com/MustardSeedNetworks/niac-go/issues/3588)) ([3320886](https://github.com/MustardSeedNetworks/niac-go/commit/3320886dcd55e5be434be36a1148794114f04b5e))
+* **deps:** update mustardseednetworks/.github action to v1.20.0 ([#3607](https://github.com/MustardSeedNetworks/niac-go/issues/3607)) ([4a13afe](https://github.com/MustardSeedNetworks/niac-go/commit/4a13afe67a155cde7dabc26e3798283f67af20a7))
+
 ## [0.153.1](https://github.com/MustardSeedNetworks/niac-go/compare/v0.153.0...v0.153.1) (2026-12-19)
 
 
