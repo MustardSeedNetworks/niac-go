@@ -2,14 +2,16 @@ import { request, requestJson } from './requestCore';
 import { NO_RETRY, requestWithStepUp } from './stepUp';
 
 /**
- * The in-place update (ADR 0012). The daemon saves the two opt-ins, looks for
- * a newer release while checking is on, and queues an install; a root-owned
+ * The in-place update (ADR 0012). The daemon saves the update mode, looks for
+ * a newer release unless the mode is off, and queues an install; a root-owned
  * trigger on the host verifies and installs it.
  */
 
+/** off: no update request at all; check: look and show; automatic: also install daily. */
+export type UpdateMode = 'off' | 'check' | 'automatic';
+
 export interface UpdateSettings {
-  check: boolean;
-  automatic: boolean;
+  mode: UpdateMode;
   /** "github", an https:// mirror, or an air-gapped directory; set on the host. */
   source: string;
 }
@@ -25,7 +27,16 @@ export interface UpdateAvailability {
   error?: string;
 }
 
-export type UpdateOutcome = 'installed' | 'up_to_date' | 'rolled_back' | 'failed' | 'run_active';
+export type UpdateOutcome =
+  | 'installed'
+  | 'up_to_date'
+  | 'rolled_back'
+  | 'failed'
+  | 'run_active'
+  /** An administrator's rollback. */
+  | 'reverted'
+  /** An automatic run found only the release an administrator rolled back. */
+  | 'held';
 
 export interface UpdateAttempt {
   at: string;
@@ -37,7 +48,7 @@ export interface UpdateAttempt {
 
 export interface UpdateState {
   settings: UpdateSettings;
-  /** Null while checking is off or before the first check. */
+  /** Null while the mode is off or before the first check. */
   availability: UpdateAvailability | null;
   /** Null until the update has run once. */
   lastAttempt: UpdateAttempt | null;
@@ -50,13 +61,8 @@ const UPDATE_PATH = '/api/v1/update';
 
 export const fetchUpdateState = () => request<UpdateState>(UPDATE_PATH);
 
-export const saveUpdateSettings = (check: boolean, automatic: boolean) =>
-  requestJson<UpdateState>(
-    `${UPDATE_PATH}/settings`,
-    { check, automatic },
-    { method: 'PUT' },
-    NO_RETRY,
-  );
+export const saveUpdateMode = (mode: UpdateMode) =>
+  requestJson<UpdateState>(`${UPDATE_PATH}/settings`, { mode }, { method: 'PUT' }, NO_RETRY);
 
 export const checkForUpdate = () =>
   request<UpdateState>(`${UPDATE_PATH}/check`, { method: 'POST' }, NO_RETRY);

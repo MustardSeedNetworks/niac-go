@@ -2,28 +2,26 @@ import type { ActionErrorValue } from '@mustardseednetworks/ui-shared/ActionErro
 import { type ReactElement, type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toActionError } from '../api/actionError';
-import {
-  getRecoveryStatus,
-  getSetupStatus,
-  type RecoveryStatus,
-  type SetupStatus,
-} from '../api/auth';
+import { getRecoveryStatus, getSetupStatus, type RecoveryStatus } from '../api/auth';
 import { AUTH_DISCONNECT_EVENT, AUTH_FAILURE_EVENT, resetSession } from '../api/requestCore';
 import { RESTART_ABANDONED_EVENT, RESTART_PENDING_EVENT, RESTARTING_EVENT } from '../api/restart';
 import { type DisconnectDetail, fetchSession } from '../api/session';
 import { ActionFailure } from '../ui/ActionFailure';
 import { warnOnce } from '../utils/diagnostics';
-import { LoginForm, RecoveryForm, SetupForm } from './auth/AuthForms';
+import { LoginForm, RecoveryForm } from './auth/AuthForms';
+import { SetupPage } from './auth/SetupPage';
 import { RestartProgress } from './RestartProgress';
 
 interface AuthGateProps {
   children: ReactNode;
+  /** The setup code a first-run link carried (`/setup#code=`), taken before render. */
+  setupCode?: string | undefined;
 }
 
 type GateState =
   | { step: 'checking' }
   | { step: 'unreachable'; error: ActionErrorValue }
-  | { step: 'setup'; setup: SetupStatus }
+  | { step: 'setup' }
   | { step: 'login'; recovery: RecoveryStatus | null }
   | { step: 'recovery'; recovery: RecoveryStatus }
   | { step: 'restarting'; since: string }
@@ -36,7 +34,7 @@ type GateState =
  * asked for a token on the host. The session is an HttpOnly cookie, so the
  * gate only ever learns whether one exists.
  */
-export function AuthGate({ children }: AuthGateProps): ReactElement {
+export function AuthGate({ children, setupCode }: AuthGateProps): ReactElement {
   const { t } = useTranslation('common');
   const [state, setState] = useState<GateState>({ step: 'checking' });
   const [notice, setNotice] = useState('');
@@ -48,7 +46,7 @@ export function AuthGate({ children }: AuthGateProps): ReactElement {
     try {
       const setup = await getSetupStatus();
       if (setup.needsSetup) {
-        setState({ step: 'setup', setup });
+        setState({ step: 'setup' });
         return;
       }
       const recovery = await getRecoveryStatus().catch((err: unknown) => {
@@ -170,7 +168,9 @@ export function AuthGate({ children }: AuthGateProps): ReactElement {
         </main>
       );
     case 'setup':
-      return <SetupForm status={state.setup} onSetUp={signedIn} />;
+      return (
+        <SetupPage code={setupCode} onSetUp={signedIn} onAlreadySetUp={() => void showSignIn()} />
+      );
     case 'recovery':
       return (
         <RecoveryForm

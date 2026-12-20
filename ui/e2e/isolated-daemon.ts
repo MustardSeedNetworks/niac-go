@@ -48,10 +48,14 @@ export async function withIsolatedDaemon(
     await seed?.(root);
     if (withAdministrator) {
       // The data directory is the library root's parent, as the daemon derives it.
-      execFileSync(resolve('../niac'), ['setup', '--data-dir', root, '--password-stdin'], {
-        input: `${TEST_CREDENTIALS.password}\n`,
-        stdio: ['pipe', 'ignore', 'inherit'],
-      });
+      execFileSync(
+        resolve('../niac'),
+        ['setup', '--data-dir', root, '--password-stdin', '--updates', 'off'],
+        {
+          input: `${TEST_CREDENTIALS.password}\n`,
+          stdio: ['pipe', 'ignore', 'inherit'],
+        },
+      );
     }
     // The admin token the request fixture and the browser already present.
     const tokenFile = resolve(root, 'tokens.json');

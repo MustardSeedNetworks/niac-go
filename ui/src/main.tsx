@@ -1,6 +1,7 @@
 import '@fontsource-variable/manrope';
 import '@fontsource-variable/inter';
 import '@fontsource-variable/jetbrains-mono';
+import { takeSetupCode } from '@mustardseednetworks/auth-ui/firstrun';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { createBrowserRouter } from 'react-router';
@@ -23,11 +24,20 @@ if (!rootElement) {
   throw new Error('Root element not found');
 }
 
+// A first-run link opens /setup#code=<code>. The code is taken once, before
+// the router starts: it clears the fragment, and StrictMode renders twice.
+// AuthGate shows setup on any path, so the app then starts at / rather than
+// at a /setup page it does not have.
+const setupCode = takeSetupCode(window.location, window.history);
+if (window.location.pathname === '/setup') {
+  window.history.replaceState(window.history.state, '', '/');
+}
+
 const router = createBrowserRouter([
   {
     path: '*',
     element: (
-      <AuthGate>
+      <AuthGate setupCode={setupCode}>
         <ScopeProvider>
           <App />
         </ScopeProvider>
