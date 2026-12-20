@@ -181,7 +181,7 @@ func (l *Library) ensureLayout() error {
 // by a daemon running as another user.
 func FileMode(rel string) fs.FileMode {
 	switch {
-	case rel == BundleIndexName:
+	case strings.HasPrefix(rel, BundleIndexName): // the index and its dated copies
 		return bundleIndexMode
 	case isDraftPath(rel):
 		return draftFileMode
