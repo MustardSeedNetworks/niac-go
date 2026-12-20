@@ -77,10 +77,14 @@ type Stack struct {
 	reloadLifecycleMu sync.Mutex
 	devices           *DeviceTable
 	fabric            *fabricRuntime
-	segmentTables     map[int]*DeviceTable // multi-VLAN mode (ADR 0008): tag -> that segment's isolated device set; nil when running flat
-	vlanMode          bool                 // any device is VLAN-tagged: ignore untagged frames (no native/default replay)
-	serialNumber      int
-	mu                sync.Mutex
+	// rejectFabric mirrors fabric for send's rejected path, which must not take
+	// reloadMu: LLDP, CDP, EDP and FDP send while holding it for reading. That
+	// path reads only attachmentNetwork and binding, fixed at construction.
+	rejectFabric  atomic.Pointer[fabricRuntime]
+	segmentTables map[int]*DeviceTable // multi-VLAN mode (ADR 0008): tag -> that segment's isolated device set; nil when running flat
+	vlanMode      bool                 // any device is VLAN-tagged: ignore untagged frames (no native/default replay)
+	serialNumber  int
+	mu            sync.Mutex
 
 	// Packet queues
 	sendQueue chan *Packet
@@ -337,6 +341,7 @@ func newStack(
 func (s *Stack) ConfigureFabric(topology *fabric.Topology) {
 	s.configureDeviceStates(topology)
 	s.fabric = newFabricRuntime(topology, s.config)
+	s.rejectFabric.Store(s.fabric)
 	if s.fabric == nil {
 		return
 	}
@@ -445,19 +450,7 @@ func (s *Stack) send(pkt *Packet) error {
 	s.lifecycleMu.RLock()
 	if s.stopped {
 		s.lifecycleMu.RUnlock()
-		s.stats.mu.Lock()
-		s.stats.RejectedSends++
-		if s.fabric != nil {
-			s.stats.fabricDropLocked(fabricRejectionStackStopped)
-		}
-		s.stats.mu.Unlock()
-		if s.fabric != nil && pkt != nil {
-			pkt.fabricTrace.IngressNetwork = s.fabric.attachmentNetwork
-			pkt.fabricTrace.PhysicalVLAN = s.fabric.binding.AccessVLAN
-			pkt.fabricTrace.RouteDecision = fabricRouteDecisionDropped
-			pkt.fabricTrace.RejectionReason = fabricRejectionStackStopped
-			s.notifyObservers("tx", pkt)
-		}
+		s.rejectSend(pkt, fabricRejectionStackStopped)
 		return ErrStackStopped
 	}
 	select {
@@ -466,24 +459,32 @@ func (s *Stack) send(pkt *Packet) error {
 		return nil
 	default:
 		s.lifecycleMu.RUnlock()
-		s.stats.mu.Lock()
-		s.stats.RejectedSends++
-		s.stats.mu.Unlock()
-		if s.fabric != nil && pkt != nil {
-			pkt.fabricTrace.IngressNetwork = s.fabric.attachmentNetwork
-			pkt.fabricTrace.PhysicalVLAN = s.fabric.binding.AccessVLAN
-			pkt.fabricTrace.RouteDecision = fabricRouteDecisionDropped
-			pkt.fabricTrace.RejectionReason = fabricRejectionSendQueueFull
-			s.stats.mu.Lock()
-			s.stats.fabricDropLocked(fabricRejectionSendQueueFull)
-			s.stats.mu.Unlock()
-			s.notifyObservers("tx", pkt)
-		}
+		s.rejectSend(pkt, fabricRejectionSendQueueFull)
 		if s.debugConfig.GetGlobal() >= DebugLevelInfo {
 			logging.Debugf("Send queue full, dropping packet")
 		}
 		return ErrSendQueueFull
 	}
+}
+
+// rejectSend counts a send that never reached the queue and, on a fabric
+// stack, reports it to observers as a drop.
+func (s *Stack) rejectSend(pkt *Packet, reason string) {
+	rt := s.rejectFabric.Load()
+	s.stats.mu.Lock()
+	s.stats.RejectedSends++
+	if rt != nil {
+		s.stats.fabricDropLocked(reason)
+	}
+	s.stats.mu.Unlock()
+	if rt == nil || pkt == nil {
+		return
+	}
+	pkt.fabricTrace.IngressNetwork = rt.attachmentNetwork
+	pkt.fabricTrace.PhysicalVLAN = rt.binding.AccessVLAN
+	pkt.fabricTrace.RouteDecision = fabricRouteDecisionDropped
+	pkt.fabricTrace.RejectionReason = reason
+	s.notifyObservers("tx", pkt)
 }
 
 // SendRawPacket queues raw bytes as a packet for sending (untagged).
@@ -616,6 +617,7 @@ func (s *Stack) replaceConfig(cfg *config.Config, replacementTopology *fabric.To
 	if replacementTopology != nil {
 		s.configureDeviceStates(replacementTopology)
 		s.fabric = newFabricRuntime(replacementTopology, cfg)
+		s.rejectFabric.Store(s.fabric)
 		s.fabric.bindDeviceStates(s.deviceStates)
 		s.configureRelayedDHCP()
 	} else {

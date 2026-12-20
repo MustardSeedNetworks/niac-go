@@ -19,6 +19,13 @@ func TestReloadWhileTheSendWorkerRuns(t *testing.T) {
 	}
 	defer stack.Stop()
 
+	sendWhileReloading(t, stack)
+}
+
+// sendWhileReloading sends from one goroutine while the test goroutine
+// reloads the configuration, so -race sees both sides.
+func sendWhileReloading(t *testing.T, stack *Stack) {
+	t.Helper()
 	device := stack.AllDevices()[0]
 	done := make(chan struct{})
 	var wg sync.WaitGroup
@@ -44,4 +51,40 @@ func TestReloadWhileTheSendWorkerRuns(t *testing.T) {
 	}
 	close(done)
 	wg.Wait()
+}
+
+// A send that never reaches the queue still records a fabric drop, and that
+// path runs without reloadMu because some callers already hold it (#3610).
+// Under -race this test fails if it reads the fabric a reload is replacing.
+func TestReloadWhileSendsAreRejected(t *testing.T) {
+	tests := []struct {
+		name    string
+		prepare func(t *testing.T, stack *Stack)
+	}{
+		// With no worker draining it, a full queue refuses every later send.
+		{name: "queue full", prepare: func(_ *testing.T, stack *Stack) {
+			for stack.Send(arpRequestFrame(clientMAC())) {
+			}
+		}},
+		{name: "stack stopped", prepare: func(t *testing.T, stack *Stack) {
+			if err := stack.Start(); err != nil {
+				t.Fatal(err)
+			}
+			stack.Stop()
+		}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			cfg, topology, _ := forwardingFixture(t)
+			stack := newStack(lifecycleCapture{}, cfg, logging.NewDebugConfig(0))
+			stack.ConfigureFabric(topology)
+			tt.prepare(t, stack)
+
+			sendWhileReloading(t, stack)
+
+			if stack.GetStats().RejectedSends == 0 {
+				t.Fatal("no send was rejected, so the drop path never ran")
+			}
+		})
+	}
 }
