@@ -486,3 +486,50 @@ func TestCSRFWiring_LibraryNetworks(t *testing.T) {
 		})
 	}
 }
+
+// Every response, an unauthenticated one included, carries the fleet's
+// hardening headers, and a page on another origin is refused rather than
+// answered without CORS headers (roots route.SecurityHeaders and route.CORS).
+func TestBrowserPolicyCoversEveryResponse(t *testing.T) {
+	server, _, _ := newTestServerWithAuth(t)
+	mux := server.apiHandler()
+
+	cases := []struct {
+		name   string
+		origin string
+		want   int
+	}{
+		{"no origin", "", http.StatusUnauthorized},
+		{"same origin", "http://example.com", http.StatusUnauthorized},
+		{"other origin", "http://attacker.example", http.StatusForbidden},
+		{"sandboxed frame", "null", http.StatusForbidden},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			req := httptest.NewRequest(http.MethodGet, "/api/v1/config", nil)
+			if tc.origin != "" {
+				req.Header.Set("Origin", tc.origin)
+			}
+			rec := httptest.NewRecorder()
+			mux.ServeHTTP(rec, req)
+
+			if rec.Code != tc.want {
+				t.Errorf("status = %d, want %d", rec.Code, tc.want)
+			}
+			for header, want := range map[string]string{
+				"Content-Security-Policy": contentSecurityPolicy,
+				"X-Content-Type-Options":  "nosniff",
+				"X-Frame-Options":         "DENY",
+				"Referrer-Policy":         "no-referrer",
+				"Cache-Control":           "no-store",
+			} {
+				if got := rec.Header().Get(header); got != want {
+					t.Errorf("%s = %q, want %q", header, got, want)
+				}
+			}
+			if got := rec.Header().Get("Access-Control-Allow-Origin"); got != "" {
+				t.Errorf("Access-Control-Allow-Origin = %q, want none: niac admits no other origin", got)
+			}
+		})
+	}
+}

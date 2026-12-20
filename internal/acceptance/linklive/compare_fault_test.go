@@ -87,20 +87,25 @@ func TestCompareAcceptsWarningOnCounterFault(t *testing.T) {
 	cases := []struct {
 		name         string
 		counterFault bool
+		duplex       string
 		want         bool
 	}{
-		{"interface authored with a counter fault", true, false},
-		{"clean interface", false, true},
+		{"interface authored with a counter fault", true, "Full", false},
+		{"interface authored half duplex", false, "Half", false},
+		{"clean interface", false, "Full", true},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			authored := authoredPair(t)
 			authored.Devices[0].Interfaces[0].CounterFault = tc.counterFault
 			authored.Devices[0].Interfaces[0].ExpectZeroErrors = !tc.counterFault
-			observed := observedPair("Switch", "Full", "100 Gb")
+			authored.Devices[0].Interfaces[0].Duplex = tc.duplex
+			observed := observedPair("Switch", tc.duplex, "100 Gb")
 			observed.Hosts[0].WorstProblem = "Warning(s)"
 			observed.Hosts[0].Interfaces[0].WorstProblem = "Warning(s)"
-			observed.Hosts[0].Interfaces[0].Interface.Errors.Percent = 0.01
+			if tc.duplex == "Full" {
+				observed.Hosts[0].Interfaces[0].Interface.Errors.Percent = 0.01
+			}
 
 			warnings := []linklive.FindingKind{
 				linklive.FindingProblemConflict,

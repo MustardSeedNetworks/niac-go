@@ -106,14 +106,13 @@ func TestMiddleware_EmitsForbiddenEventForReadOnlyWrite(t *testing.T) {
 	records := captureLogs(t, func(logger *slog.Logger) {
 		store := tokenstore.NewTokenStore([]tokenstore.ScopedToken{{Value: token, Scope: tokenstore.ScopeReadOnly}})
 		gated := auth.Middleware(auth.Deps{
-			Tokens:          func() *tokenstore.TokenStore { return store },
-			RateLimiter:     ratelimit.New(100, 100),
-			Logger:          logger,
-			SecurityHeaders: func(http.ResponseWriter, *http.Request) {},
-			ClientIP:        testClientIP,
-			WriteErr:        recordErr(&status),
-			SetupRequired:   func() bool { return false },
-			Session:         func(*http.Request) (string, bool) { return "", false },
+			Tokens:        func() *tokenstore.TokenStore { return store },
+			RateLimiter:   ratelimit.New(100, 100),
+			Logger:        logger,
+			ClientIP:      testClientIP,
+			WriteErr:      recordErr(&status),
+			SetupRequired: func() bool { return false },
+			Session:       func(*http.Request) (string, bool) { return "", false },
 		}, func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) })
 
 		req := httptest.NewRequest(http.MethodPost, "/api/v1/simulation", nil)

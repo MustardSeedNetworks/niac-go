@@ -19,6 +19,7 @@ import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts';
 import { useTheme } from './hooks/useTheme';
 import { useNavGroups } from './navGroups';
 import { DeviceEditorPageRef, type PageConfig, usePages } from './pageRegistry';
+import { CommandPalette } from './ui/CommandPalette';
 import { type SidebarFooterProps, SidebarLayout } from './ui/Sidebar';
 import './App.css';
 
@@ -57,6 +58,9 @@ function AppShell() {
   // Route the (?) was clicked on, cleared on close so the next click re-applies.
   const [helpPath, setHelpPath] = useState<string | undefined>(undefined);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  // Cmd+K on macOS, Ctrl+K elsewhere: every rail page plus Settings, Help and
+  // the theme, as in the other products.
+  const [paletteOpen, setPaletteOpen] = useState(false);
   // Held here rather than inside PageWithErrorBoundary: that subtree is keyed
   // on the pathname, so anything living in it is remounted by the very
   // navigation it would have to remember.
@@ -201,6 +205,15 @@ function AppShell() {
         isOpen={settingsOpen}
         onClose={() => setSettingsOpen(false)}
         version={version}
+      />
+      <CommandPalette
+        open={paletteOpen}
+        onOpenChange={setPaletteOpen}
+        groups={navGroups}
+        onOpenSettings={() => setSettingsOpen(true)}
+        onOpenHelp={() => setHelpOpen(true)}
+        onToggleTheme={toggleTheme}
+        isDark={isDark}
       />
       <HelpDrawer
         isOpen={helpOpen || helpPath !== undefined}

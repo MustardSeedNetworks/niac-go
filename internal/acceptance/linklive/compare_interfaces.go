@@ -140,13 +140,15 @@ func problemMatchesAuthoredState(expected AuthoredInterface, problem string) boo
 		return true
 	}
 
-	// A pack that authors an interface above the warning line, or starts it
-	// with an error or discard fault, is asking for the warning - that is the
-	// story a guided demo walks an engineer through, and
-	// reporting the amber icon as a mismatch would fail the run for the one
+	// A pack that authors an interface above the warning line, starts it
+	// with an error or discard fault, or sets it to half duplex, is asking for
+	// the warning - that is the story a guided demo walks an engineer through,
+	// and reporting the amber icon as a mismatch would fail the run for the one
 	// thing the pack got right. A warning anywhere else is still a finding.
-	return (expected.CounterFault || expected.UtilizationPercent >= utilizationWarningPercent) &&
-		strings.Contains(strings.ToLower(problem), "warning")
+	asksForWarning := expected.CounterFault ||
+		expected.UtilizationPercent >= utilizationWarningPercent ||
+		(interfaceHasDuplex(expected) && strings.EqualFold(expected.Duplex, "half"))
+	return asksForWarning && strings.Contains(strings.ToLower(problem), "warning")
 }
 
 // expectsProblem reports whether any authored interface on the device is meant
