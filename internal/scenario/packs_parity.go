@@ -56,7 +56,7 @@ func packParity() map[string]Parity {
 			DeviceNamesSHA256:    "713efcb0918c6424f9cc1c33b0e64da0dc26a5dd66409873634eb25ef866f045",
 			NetworksSHA256:       "5e016f6257a2c9900646295432bcddb2004cfabde36627d765ed8ba582571e60",
 			LinksSHA256:          "23bdabfa2dd407ab04334a2e4c17861bbb5ec6383f7c2bdc14f3a09c71d3c64b",
-			InterfacesSHA256:     "26912fdc2c0e0b92cc0acf47ab64c81c55db4c89fca3ca39970a0f550029b3de",
+			InterfacesSHA256:     "84c8562c19b1575006005bca74d38c3303dab53db01a0fa2f06f4725ecb928eb",
 			ProtocolConfigSHA256: "c46392abc9e003f4422625f2010bc976fceaaa0f70f477e079d7b23b4b46af64",
 		},
 		"service-provider": {

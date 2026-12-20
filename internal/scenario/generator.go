@@ -348,6 +348,11 @@ func buildInterfaceTruth(authored *converter.Config) InterfaceTruth {
 			lines = append(lines, fmt.Sprintf("%s|%s|%s|%d|%s|%s|%s|%d",
 				device.Name, iface.Name, iface.Type, iface.Speed, iface.Duplex,
 				iface.AdminStatus, iface.OperStatus, iface.MTU))
+			if iface.Duplex == "half" {
+				faults = append(faults, PackFault{
+					Device: device.Name, Interface: iface.Name, Type: faultHalfDuplex,
+				})
+			}
 			for _, fault := range iface.Faults {
 				faults = append(faults, PackFault{
 					Device: device.Name, Interface: iface.Name,
@@ -561,6 +566,17 @@ func applyFaults(authored *converter.Config, faults []PackFault) error {
 			return fmt.Errorf(
 				"authored fault interface %s %s does not exist", fault.Device, fault.Interface,
 			)
+		}
+		// Duplex is served from the port's configuration (dot3StatsDuplexStatus,
+		// ethernet only), so the finding authors the port rather than a fault.
+		if fault.Type == faultHalfDuplex {
+			if iface.Type != "ethernet" {
+				return fmt.Errorf("half_duplex on %s %s: duplex is served on ethernet ports only",
+					fault.Device, fault.Interface)
+			}
+			iface.Duplex = "half"
+
+			continue
 		}
 		iface.Faults = append(iface.Faults, converter.InterfaceFault{
 			Type: fault.Type, Value: fault.Value,
