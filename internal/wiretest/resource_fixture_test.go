@@ -12,9 +12,9 @@ import (
 	"github.com/MustardSeedNetworks/niac-go/internal/protocols/snmp"
 )
 
-// resourcePressureScenario is two application servers with authored
+// resourcePressureScenario is three application servers with authored
 // host-resources telemetry, one driven to 95% CPU, 90% RAM and 95% disk by a
-// timeline while the other stays at its baseline as the control.
+// timeline while the other two stay at their baseline as the control.
 func resourcePressureScenario(t *testing.T) string {
 	t.Helper()
 	data, err := os.ReadFile(filepath.Join("testdata", "resource-pressure.yaml"))
@@ -31,8 +31,8 @@ func TestResourcePressureScenario(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(cfg.Devices) != 2 || len(cfg.BehaviorTimelines) != 1 {
-		t.Fatal("missing peer or timeline")
+	if len(cfg.Devices) != 3 || len(cfg.BehaviorTimelines) != 1 {
+		t.Fatal("missing peers or timeline")
 	}
 	if validation := config.NewValidator("resource-pressure").Validate(cfg); validation.HasErrors() {
 		t.Fatal(validation)
