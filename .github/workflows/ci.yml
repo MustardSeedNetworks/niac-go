@@ -473,7 +473,7 @@ jobs:
           "version=$msiVersion" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
 
       - name: Build the MSI
-        uses: MustardSeedNetworks/.github/.github/actions/windows-msi@0c5eafa9e3599a08bd73bdb5c0f2b2bf7c182fbc # FR-F3
+        uses: MustardSeedNetworks/.github/.github/actions/windows-msi@ee8edb0391e33b5fd342c132751d27f212b2a705 # FR-F3
         with:
           product-name: NiAC
           version: ${{ steps.build.outputs.version }}
@@ -492,7 +492,7 @@ jobs:
           output: ${{ steps.build.outputs.msi }}
 
       - name: Install, check, uninstall
-        uses: MustardSeedNetworks/.github/.github/actions/windows-msi-smoke@0c5eafa9e3599a08bd73bdb5c0f2b2bf7c182fbc # FR-F3
+        uses: MustardSeedNetworks/.github/.github/actions/windows-msi-smoke@ee8edb0391e33b5fd342c132751d27f212b2a705 # FR-F3
         with:
           msi: ${{ steps.build.outputs.msi }}
           product-name: NiAC
@@ -501,6 +501,7 @@ jobs:
           data-dir-name: NiAC
           service-name: NiACSimulator
           port: '8445'
+          update-task-name: NiAC Update
 
   # ===========================================================================
   # Go race detector — fleet-shared ci-race.yml
