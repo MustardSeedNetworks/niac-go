@@ -24,10 +24,7 @@ test('lists a running sibling in the rail and links to it', async ({ page }) => 
 
   const link = rail.getByTestId('rail-apps-stem');
   const hostname = new URL(page.url()).hostname;
-  await expect(link).toHaveAttribute(
-    'href',
-    new RegExp(`//${hostname.replace('.', '\\.')}:8444/$`),
-  );
+  await expect(link).toHaveAttribute('href', `https://${hostname}:8444/`);
   await expect(link).toHaveAttribute('target', '_blank');
 });
 

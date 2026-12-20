@@ -29,7 +29,13 @@ var (
 // Build is the running binary's build metadata: the ldflags values, with what
 // they left empty filled from the Go toolchain.
 func Build() buildinfo.Info {
-	return buildinfo.Info{Product: fleet.NIAC, Version: Version, Commit: Commit, BuildTime: BuildTime, UIBuildHash: UIBuildHash}.Resolve()
+	return buildinfo.Info{
+		Product:     fleet.NIAC,
+		Version:     Version,
+		Commit:      Commit,
+		BuildTime:   BuildTime,
+		UIBuildHash: UIBuildHash,
+	}.Resolve()
 }
 
 // GetVersion returns the semantic version.
