@@ -39,8 +39,16 @@ concurrency:
   # gated on workflow_run success, skipped the commit.
   #
   # Superseded PR runs are still waste and still get cancelled.
+  #
+  # On a PR only a push (`synchronize`) cancels, because only a push makes the
+  # running commit stale. `opened` and `reopened` carry the same commit: the
+  # full-ci close/reopen used to start a reopened run in the same second as
+  # the delayed opened run, one cancelled the other, and the cancelled
+  # `CI Complete` on the head commit kept the PR out of the merge queue until
+  # someone reran it (support plan G-60). Those runs now queue behind each
+  # other and both finish.
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}${{ github.ref == 'refs/heads/main' && format('-{0}', github.sha) || '' }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  cancel-in-progress: ${{ (github.event_name == 'pull_request' && github.event.action == 'synchronize') || (github.event_name != 'pull_request' && github.ref != 'refs/heads/main') }}
 
 # Least-privilege default: read-only contents. The changes caller adds
 # pull-requests: read and id-token: write so the shared path filter can list
@@ -434,7 +442,11 @@ jobs:
         shell: powershell
         run: |
           $ErrorActionPreference = "Stop"
-          Install-Module -Name PSScriptAnalyzer -RequiredVersion 1.24.0 -Scope CurrentUser -Force -SkipPublisherCheck
+          # The windows-latest image ships PSScriptAnalyzer. Installing it from
+          # PSGallery on every run made the gate depend on the gallery being
+          # reachable, and seed's merge queue ejected a PR when it was not.
+          Import-Module PSScriptAnalyzer -MinimumVersion 1.24.0
+          Write-Host "PSScriptAnalyzer $((Get-Module PSScriptAnalyzer).Version)"
           # Write-Host is the installer's console output, not data for a pipeline.
           $findings = @(Invoke-ScriptAnalyzer -Path deploy/windows/install.ps1 -Severity Error, Warning -ExcludeRule PSAvoidUsingWriteHost)
           $findings | Format-List RuleName, Severity, Line, Message
