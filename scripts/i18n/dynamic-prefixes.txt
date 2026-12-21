@@ -72,11 +72,6 @@ common:emptyState.
 # in a render-prop pattern that doesn't show as a literal t() call.
 common:errorBoundary.
 
-# common.table.* — table shell (selectAll/selected/showingResults)
-# rendered by a generic DataTable component that takes labels as
-# props from the t() helper.
-common:table.
-
 # common.footer.* — footer chrome reads version/copyright from t()
 # but the call site is an HOC the static analyzer can't trace.
 common:footer.
@@ -269,9 +264,3 @@ pages:dashboard.quickActions.viewTopologyDescription
 # enforces exact catalog membership and locale parity (no orphaned terms).
 help:glossary.
 help:glossaryCategories.
-
-# common:table.* — the DataTable's fixed strings (selectAll, selectRow,
-# actions, pagination, previousPage, nextPage, loading, pageStatus) are read
-# by useTableLabels in @mustardseednetworks/ui-shared, which the extractor
-# does not scan (it skips node_modules).
-common:table.

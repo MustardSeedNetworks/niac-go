@@ -219,10 +219,8 @@
     "notFoundHome": "Volver al panel"
   },
   "table": {
-    "showingResults": "Mostrando {{shown}} de {{total}} resultados",
     "selectAll": "Seleccionar todo",
     "selectRow": "Seleccionar fila",
-    "selected": "{{count}} seleccionados",
     "actions": "Acciones de la fila",
     "loading": "Cargando {{subject}}",
     "nextPage": "Página siguiente",
@@ -231,6 +229,7 @@
     "previousPage": "Página anterior"
   },
   "errorBoundary": {
+    "details": "Detalles del error",
     "title": "Algo salió mal",
     "defaultMessage": "Ocurrió un error inesperado",
     "reload": "Recargar la página",

@@ -221,6 +221,7 @@
   "errorBoundary": {
     "defaultMessage": "An unexpected error occurred",
     "description": "An unexpected error occurred. Reload the page to recover.",
+    "details": "Error details",
     "pageDescription": "Reload the page. If it fails again, the NIAC log records the cause as a \"[UI] client error\" entry naming this page.",
     "pageTitle": "This page stopped working",
     "reload": "Reload Page",
@@ -351,9 +352,7 @@
     "pagination": "Table pagination",
     "previousPage": "Previous page",
     "selectAll": "Select all",
-    "selected": "{{count}} selected",
-    "selectRow": "Select row",
-    "showingResults": "Showing {{shown}} of {{total}} results"
+    "selectRow": "Select row"
   },
   "toast": {
     "requestFailedTitle": "Request failed",
