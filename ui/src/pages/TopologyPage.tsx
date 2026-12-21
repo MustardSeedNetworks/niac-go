@@ -106,7 +106,10 @@ export function TopologyPage() {
   const { effectiveTheme } = useTheme();
   const [nodes, setNodes, onNodesChange] = useNodesState<TopologyCanvasNode>([]);
   const [edges, setEdges, onEdgesChange] = useEdgesState<LinkEdge>([]);
-  const revealed = useProgressiveReveal(nodes, edges);
+  // A fit owed to a new graph holds its reveal: the canvas culls what is off
+  // screen, so slices revealed before the fit mount all at once when it lands.
+  const [fitOwed, setFitOwed] = useState(false);
+  const revealed = useProgressiveReveal(nodes, edges, !fitOwed);
   const latestNodes = useRef(nodes);
   latestNodes.current = nodes;
   const [selectedDevice, setSelectedDevice] = useState<TopologyNode | null>(null);
@@ -219,6 +222,7 @@ export function TopologyPage() {
   // are instant: animating out from there mounts and culls nodes every frame.
   const fitOnNextLayout = useCallback((duration: number) => {
     pendingFit.current = duration;
+    setFitOwed(true);
   }, []);
   const fitIfPending = useCallback(() => {
     const duration = pendingFit.current;
@@ -230,6 +234,7 @@ export function TopologyPage() {
     // cancels this frame must still find the fit owed.
     return reframeAfterPaint(() => {
       pendingFit.current = null;
+      setFitOwed(false);
       // The bounds of every node, not React Flow's fitView: while the graph is
       // still being revealed, React Flow holds only part of it.
       instance.fitBounds(getNodesBounds(latestNodes.current), { padding: '8%', duration });

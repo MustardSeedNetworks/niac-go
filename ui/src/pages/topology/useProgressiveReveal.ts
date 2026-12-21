@@ -12,10 +12,16 @@ const REVEAL_PER_FRAME = 60;
  * keeps every commit short. Only an empty canvas reveals this way: a canvas
  * already showing the graph (a poll, a focus click, a refresh) takes every
  * change at once, so nothing on it flickers.
+ *
+ * The reveal holds at its first slice until `framed`. React Flow culls nodes
+ * outside the viewport, so slices revealed before the canvas is fitted stay
+ * unmounted and then mount together when the fit lands: one commit of the
+ * whole graph, which is what revealing in slices exists to avoid.
  */
 export function useProgressiveReveal(
   nodes: TopologyCanvasNode[],
   edges: LinkEdge[],
+  framed: boolean,
 ): { nodes: TopologyCanvasNode[]; edges: LinkEdge[] } {
   const [shown, setShown] = useState(0);
   const [wasEmpty, setWasEmpty] = useState(true);
@@ -28,12 +34,12 @@ export function useProgressiveReveal(
 
   const complete = shown >= nodes.length;
   useEffect(() => {
-    if (complete) {
+    if (complete || !framed) {
       return;
     }
     const frame = window.requestAnimationFrame(() => setShown((n) => n + REVEAL_PER_FRAME));
     return () => window.cancelAnimationFrame(frame);
-  }, [complete, shown]);
+  }, [complete, framed, shown]);
 
   return useMemo(() => {
     if (complete) {
