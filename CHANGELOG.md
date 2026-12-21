@@ -5,6 +5,42 @@ All notable changes to NIAC will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.155.0](https://github.com/MustardSeedNetworks/niac-go/compare/v0.154.0...v0.155.0) (2026-12-21)
+
+
+### ⚠ BREAKING CHANGES
+
+* **installer:** windows MSI, first-run link, setup reset, and roots v0.63.0 update modes ([#3604](https://github.com/MustardSeedNetworks/niac-go/issues/3604))
+
+### Features
+
+* **installer:** windows MSI, first-run link, setup reset, and roots v0.63.0 update modes ([#3604](https://github.com/MustardSeedNetworks/niac-go/issues/3604)) ([9a606a0](https://github.com/MustardSeedNetworks/niac-go/commit/9a606a090c4eabd9db74e879286bb07c8ce11533))
+* **topology:** open every pack on a grouped overview with readable names ([#3628](https://github.com/MustardSeedNetworks/niac-go/issues/3628)) ([ddd5e8c](https://github.com/MustardSeedNetworks/niac-go/commit/ddd5e8c4dada7047809ff1393767d72e2a3c704e))
+
+
+### Bug Fixes
+
+* **ci:** scan only the tested commit range for secrets ([#3620](https://github.com/MustardSeedNetworks/niac-go/issues/3620)) ([39da12f](https://github.com/MustardSeedNetworks/niac-go/commit/39da12f124b59735305f60a361d74f7ad96961a9))
+* **daemon:** remove old-format inline spills and hide spills from the library ([#3621](https://github.com/MustardSeedNetworks/niac-go/issues/3621)) ([4546241](https://github.com/MustardSeedNetworks/niac-go/commit/4546241380b8faf9db15a8bc0da4c79271e84085)), closes [#3615](https://github.com/MustardSeedNetworks/niac-go/issues/3615)
+* **lab:** deploy-validate starts the first library network the daemon marks valid ([#3616](https://github.com/MustardSeedNetworks/niac-go/issues/3616)) ([cf93848](https://github.com/MustardSeedNetworks/niac-go/commit/cf93848e4e920f819a37ad79cc23ff7c20f8d450))
+* **ui:** show error details in dev builds again; drop the table key allowlist ([#3603](https://github.com/MustardSeedNetworks/niac-go/issues/3603)) ([c8d6e99](https://github.com/MustardSeedNetworks/niac-go/commit/c8d6e99b461b512d42761f359afc5443cf31ef3c))
+
+
+### Continuous Integration
+
+* scan for secrets with the fleet's reusable gitleaks workflow ([#3626](https://github.com/MustardSeedNetworks/niac-go/issues/3626)) ([02e8489](https://github.com/MustardSeedNetworks/niac-go/commit/02e84893352edfacb10fef71497dcf362040b52f))
+
+
+### Miscellaneous
+
+* **deps:** lock file maintenance ([#3638](https://github.com/MustardSeedNetworks/niac-go/issues/3638)) ([fceb143](https://github.com/MustardSeedNetworks/niac-go/commit/fceb1432df6a3ec43cadb656ac6b79719e7b3e69))
+* **deps:** update golangci-lint to v2.16.0 ([#3633](https://github.com/MustardSeedNetworks/niac-go/issues/3633)) ([6b0f059](https://github.com/MustardSeedNetworks/niac-go/commit/6b0f059ef4db7ffe87467590a51860218153e4e3))
+* **deps:** update module github.com/golangci/golangci-lint/v2/cmd/golangci-lint to v2.16.0 ([#3634](https://github.com/MustardSeedNetworks/niac-go/issues/3634)) ([49a0fce](https://github.com/MustardSeedNetworks/niac-go/commit/49a0fceb0d1e875c67e41bc8a74c922523d445b3))
+* **deps:** update module golang.org/x/vuln to v1.11.0 ([#3635](https://github.com/MustardSeedNetworks/niac-go/issues/3635)) ([8d82087](https://github.com/MustardSeedNetworks/niac-go/commit/8d820878622017a3ed690565524d817f60bf286f))
+* **deps:** update mustardseednetworks/.github action to v1.21.0 ([#3618](https://github.com/MustardSeedNetworks/niac-go/issues/3618)) ([950d996](https://github.com/MustardSeedNetworks/niac-go/commit/950d9963ea21766d447c92d977f28be5d36f8001))
+* **deps:** update mustardseednetworks/.github action to v1.22.0 ([#3627](https://github.com/MustardSeedNetworks/niac-go/issues/3627)) ([0073e51](https://github.com/MustardSeedNetworks/niac-go/commit/0073e511bf8ecc92add9e3513b1055ce59b08e21))
+* **deps:** update roots to v0.65.0 and auth-ui to 0.15.0 ([#3624](https://github.com/MustardSeedNetworks/niac-go/issues/3624)) ([b08e6a5](https://github.com/MustardSeedNetworks/niac-go/commit/b08e6a5002194be5d15f46b1b63c616e618a5141))
+
 ## [0.154.0](https://github.com/MustardSeedNetworks/niac-go/compare/v0.153.1...v0.154.0) (2026-12-20)
 
 
