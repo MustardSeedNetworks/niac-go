@@ -35,6 +35,7 @@ const base = {
   neighbors,
   filter: allSites,
   layoutMode: 'hierarchical' as const,
+  expanded: new Set<string>() as ReadonlySet<string>,
   revision: 0,
 };
 
@@ -67,7 +68,7 @@ describe('useTopologyLayout', () => {
     expect(FakeLayoutWorker.created).toHaveLength(1);
   });
 
-  it('lays out again when a filter, the layout mode or the revision changes', async () => {
+  it('lays out again when a filter, the layout mode, the expanded groups or the revision changes', async () => {
     const { result, rerender } = render();
     await waitFor(() => expect(layoutRuns()).toBe(1));
 
@@ -91,6 +92,17 @@ describe('useTopologyLayout', () => {
       revision: 1,
     });
     await waitFor(() => expect(layoutRuns()).toBe(4));
+
+    const expanded = new Set(['group:COS-A']);
+    rerender({
+      ...base,
+      filter: { ...allSites, site: 'COS' },
+      layoutMode: 'grid',
+      revision: 1,
+      expanded,
+    });
+    await waitFor(() => expect(layoutRuns()).toBe(5));
+    expect(vi.mocked(buildLayout).mock.calls[4]?.[3]).toBe(expanded);
   });
 
   it('keeps only the answer to the latest request', async () => {

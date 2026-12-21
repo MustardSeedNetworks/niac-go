@@ -1168,6 +1168,7 @@
       "exportPng": "Export as PNG"
     },
     "contextMenu": {
+      "collapseGroup": "Collapse clients",
       "copyInterfacePair": "Copy device/interface pair",
       "copyName": "Copy name",
       "copyVlanList_one": "Copy VLAN list ({{count}})",
@@ -1213,6 +1214,12 @@
       "workstation": "Workstation"
     },
     "eyebrow": "Live view",
+    "groupNode": {
+      "description_one": "{{count}} client of {{parent}}. Select to show it.",
+      "description_other": "{{count}} clients of {{parent}}. Select to show them.",
+      "label_one": "{{count}} client",
+      "label_other": "{{count}} clients"
+    },
     "header": {
       "allSites": "All sites",
       "clearTypeFiltersTitle": "Remove all device-type filters and show every device in the topology",

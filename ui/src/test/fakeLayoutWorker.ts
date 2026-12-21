@@ -23,7 +23,7 @@ export class FakeLayoutWorker extends EventTarget {
       }
       const reply: LayoutReply = {
         id: request.id,
-        layout: buildLayout(request.nodes, request.links, request.mode),
+        layout: buildLayout(request.nodes, request.links, request.mode, request.expanded),
       };
       this.dispatchEvent(new MessageEvent('message', { data: reply }));
     }, 0);

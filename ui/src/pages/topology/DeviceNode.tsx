@@ -1,10 +1,12 @@
 import type { DeviceNodeData } from '@mustardseednetworks/topology-map';
 import { DeviceSymbolNode } from '@mustardseednetworks/topology-map/react';
 import { Tooltip } from '@mustardseednetworks/ui-shared/Tooltip';
-import { memo } from 'react';
+import { memo, useContext } from 'react';
 import { useTranslation } from 'react-i18next';
+import { TopologyCanvasContext } from './canvasContext';
 
 interface DeviceNodeProps {
+  id: string;
   data: DeviceNodeData;
   selected?: boolean;
 }
@@ -14,8 +16,9 @@ interface DeviceNodeProps {
  * words. The symbol and its name are all the canvas draws (#2056), so the IPs
  * and protocols live on the tooltip and the accessible name, one hover away.
  */
-export const DeviceNode = memo(function DeviceNode({ data, selected }: DeviceNodeProps) {
+export const DeviceNode = memo(function DeviceNode({ id, data, selected }: DeviceNodeProps) {
   const { t } = useTranslation('pages');
+  const { visibleNames } = useContext(TopologyCanvasContext);
 
   const tooltipLines: string[] = [
     t('topology.deviceNode.tooltipSummary', { label: data.label, type: data.type }),
@@ -32,7 +35,12 @@ export const DeviceNode = memo(function DeviceNode({ data, selected }: DeviceNod
 
   return (
     <Tooltip text={tooltip}>
-      <DeviceSymbolNode data={data} selected={selected} description={tooltip} />
+      <DeviceSymbolNode
+        data={data}
+        selected={selected}
+        description={tooltip}
+        nameVisible={visibleNames?.has(id) ?? true}
+      />
     </Tooltip>
   );
 });

@@ -1,5 +1,4 @@
 import {
-  type DeviceNode as DeviceNodeType,
   decorateEdges,
   LAYOUT_MODES,
   type LayoutMode,
@@ -7,6 +6,7 @@ import {
   neighbourhood,
   normalizeDeviceType,
   sitesOf,
+  type TopologyCanvasNode,
   type TopologyFilter,
   type TopologyLayout,
 } from '@mustardseednetworks/topology-map';
@@ -16,10 +16,8 @@ import {
   BackgroundVariant,
   type Connection,
   Controls,
-  type EdgeTypes,
   getNodesBounds,
   type Node,
-  type NodeTypes,
   Panel,
   ReactFlow,
   type ReactFlowInstance,
@@ -49,7 +47,6 @@ import {
   ContextMenu,
   contextMenuItems,
   DeviceDetailsPanel,
-  DeviceNode,
   NeighborsView,
   readSavedLayoutMode,
   TierBands,
@@ -58,25 +55,13 @@ import {
   writeSavedLayoutMode,
 } from './topology';
 import { CanvasState } from './topology/CanvasState';
+import { TopologyCanvasContext } from './topology/canvasContext';
+import { edgeTypes, nodeTypes } from './topology/canvasTypes';
 import { reframeAfterPaint } from './topology/reframe';
-import { TrunkEdge } from './topology/TrunkEdge';
+import { useCanvasNames } from './topology/useCanvasNames';
+import { useExpandedGroups } from './topology/useExpandedGroups';
 import { useProgressiveReveal } from './topology/useProgressiveReveal';
 import { useTopologyLayout } from './topology/useTopologyLayout';
-
-/**
- * nodeTypes is the ReactFlow lookup that maps a node.type string onto
- * a React component. We register exactly one — every node is a device.
- * Kept here (not in topology/) because nodeTypes is consumed only by
- * the page-level ReactFlow instance and including it in the barrel
- * would force everyone who imports a single helper to pull DeviceNode.
- */
-const nodeTypes: NodeTypes = {
-  device: DeviceNode,
-};
-
-const edgeTypes: EdgeTypes = {
-  trunk: TrunkEdge,
-};
 
 /**
  * TopologyPage renders the network graph with the device-node and
@@ -100,7 +85,7 @@ export function TopologyPage() {
     },
   };
   const navigate = useNavigate();
-  const { sessionId } = useAppContext();
+  const { sessionId, selectedSession } = useAppContext();
 
   // Runtime reads name their session; nothing to read before one runs.
   const {
@@ -119,13 +104,17 @@ export function TopologyPage() {
   useResourceError(neighborsError, t('topology.page.neighborsFailed'));
 
   const { effectiveTheme } = useTheme();
-  const [nodes, setNodes, onNodesChange] = useNodesState<DeviceNodeType>([]);
+  const [nodes, setNodes, onNodesChange] = useNodesState<TopologyCanvasNode>([]);
   const [edges, setEdges, onEdgesChange] = useEdgesState<LinkEdge>([]);
-  const revealed = useProgressiveReveal(nodes, edges);
+  // A fit owed to a new graph holds its reveal: the canvas culls what is off
+  // screen, so slices revealed before the fit mount all at once when it lands.
+  const [fitOwed, setFitOwed] = useState(false);
+  const revealed = useProgressiveReveal(nodes, edges, !fitOwed);
   const latestNodes = useRef(nodes);
   latestNodes.current = nodes;
   const [selectedDevice, setSelectedDevice] = useState<TopologyNode | null>(null);
-  const [showLegend, setShowLegend] = useState(true);
+  // Open, the legend covers a third of a fitted pack; it opens on request.
+  const [showLegend, setShowLegend] = useState(false);
   // showLabels controls whether TrunkEdge renders its per-side interface
   // labels + the middle VLAN/speed label. On by default for clarity.
   const [showLabels, setShowLabels] = useState(true);
@@ -195,7 +184,7 @@ export function TopologyPage() {
   // Without this, switching scenarios left the canvas zoomed in
   // on wherever the prior layout had pushed the viewport, and
   // operators interpreted that as a stale render.
-  const rfInstance = useRef<ReactFlowInstance<DeviceNodeType, LinkEdge> | null>(null);
+  const rfInstance = useRef<ReactFlowInstance<TopologyCanvasNode, LinkEdge> | null>(null);
   // Bumped by handleResetLayout (declared later) to force the
   // build-graph useEffect to re-run immediately instead of waiting
   // for the next 15-second data poll. Declared up here so the
@@ -213,13 +202,16 @@ export function TopologyPage() {
   );
   // resetCounter is the layout revision: Reset and Refresh bump it to force a
   // fresh layout over data that has not changed.
+  const groups = useExpandedGroups(selectedSession?.configName ?? '');
   const { layout, error: layoutError } = useTopologyLayout({
     topology,
     neighbors,
     filter,
     layoutMode,
+    expanded: groups.expanded,
     revision: resetCounter,
   });
+  const names = useCanvasNames(nodes);
 
   // A re-frame waits for the layout that answers the change, and for the
   // canvas: the layout comes back from a worker, and the canvas mounts only once
@@ -230,6 +222,7 @@ export function TopologyPage() {
   // are instant: animating out from there mounts and culls nodes every frame.
   const fitOnNextLayout = useCallback((duration: number) => {
     pendingFit.current = duration;
+    setFitOwed(true);
   }, []);
   const fitIfPending = useCallback(() => {
     const duration = pendingFit.current;
@@ -241,6 +234,7 @@ export function TopologyPage() {
     // cancels this frame must still find the fit owed.
     return reframeAfterPaint(() => {
       pendingFit.current = null;
+      setFitOwed(false);
       // The bounds of every node, not React Flow's fitView: while the graph is
       // still being revealed, React Flow holds only part of it.
       instance.fitBounds(getNodesBounds(latestNodes.current), { padding: '8%', duration });
@@ -255,6 +249,10 @@ export function TopologyPage() {
   // The layout the canvas's nodes and edges were last built from.
   const nodesFrom = useRef<TopologyLayout | null>(null);
   const edgesFrom = useRef<TopologyLayout | null>(null);
+  const canvasState = useMemo(
+    () => ({ visibleNames: names.visible, expandGroup: groups.expand }),
+    [names.visible, groups.expand],
+  );
 
   // Rebuilt on every data poll and filter change; see placeNodes for what
   // carries over. Saved positions come from localStorage so drags survive a
@@ -267,16 +265,17 @@ export function TopologyPage() {
     // edges alike.
     const adjacent = focusedNodeId ? neighbourhood(layout.links, focusedNodeId) : null;
     const sameLayout = nodesFrom.current === layout;
+    const regrouped = !sameLayout && groups.takeRegrouped();
     nodesFrom.current = layout;
     setNodes((current) =>
       placeNodes(layout.nodes, {
-        current,
+        current: regrouped ? [] : current,
         adjacent,
         saved: layoutPersistence.loadPositions(),
         sameLayout,
       }),
     );
-  }, [layout, focusedNodeId, setNodes, layoutPersistence]);
+  }, [layout, focusedNodeId, setNodes, layoutPersistence, groups.takeRegrouped]);
 
   // Edges re-decorate on hover and focus without re-placing a label.
   useEffect(() => {
@@ -291,14 +290,15 @@ export function TopologyPage() {
         layout.edges,
         layout.placements,
         {
-          showLabels,
+          // Edge labels scale with the canvas, so below zoom 1 they are too small to read.
+          showLabels: showLabels && (names.step ?? 0) >= 1,
           inFocus: (source, target) => adjacent?.has(source) === true && adjacent.has(target),
           hoveredEdgeId,
         },
         sameLayout ? new Map(current.map((edge) => [edge.id, edge])) : undefined,
       ),
     );
-  }, [layout, focusedNodeId, showLabels, hoveredEdgeId, setEdges]);
+  }, [layout, focusedNodeId, showLabels, names.step, hoveredEdgeId, setEdges]);
 
   // Persist node positions when the user stops dragging so layouts
   // survive page reloads. Keyed by device name; stored (debounced) as
@@ -335,6 +335,7 @@ export function TopologyPage() {
   // did nothing.
   const handleResetLayout = useCallback(() => {
     layoutPersistence.resetPositions();
+    groups.reset();
     setFocusedNodeId(null);
     setSearch('');
     setActiveTypes(new Set());
@@ -344,7 +345,7 @@ export function TopologyPage() {
     setEdges([]);
     setResetCounter((n) => n + 1);
     fitOnNextLayout(0);
-  }, [setNodes, setEdges, layoutPersistence, fitOnNextLayout]);
+  }, [setNodes, setEdges, layoutPersistence, fitOnNextLayout, groups.reset]);
 
   // The set of unique device types currently in the graph — drives the
   // filter chip row. Sorted for stable button order.
@@ -414,6 +415,8 @@ export function TopologyPage() {
   // every OS-native context menu behaves.
   const handleNodeContextMenu = useCallback((event: React.MouseEvent, node: Node) => {
     event.preventDefault();
+    // A group has one action, expanding, and its click does that.
+    if (node.type === 'deviceGroup') return;
     setContextMenu({ kind: 'node', x: event.clientX, y: event.clientY, nodeId: node.id });
   }, []);
 
@@ -714,13 +717,11 @@ export function TopologyPage() {
         </div>
       </Card>
 
-      {/* Topology Visualization — sized to fill the available viewport
-          minus the page chrome (header card + breadcrumbs + page header
-          ≈ 240 px on this layout). Gives much more room for the graph
-          on standard 1080p+ displays. */}
+      {/* The canvas is a viewport tall, so scrolled to it a whole pack fits at
+          a zoom where the grouped overview's names still have room. */}
       {view === 'graph' && (
         <Card className="relative z-0 overflow-hidden">
-          <div className="h-[calc(100vh-260px)] min-h-[520px] relative">
+          <div ref={names.canvasRef} className="h-[calc(100dvh-2rem)] min-h-[520px] relative">
             {!canvasShown ? (
               <CanvasState loading={loading} error={loadError} onRetry={handleRefresh} />
             ) : (
@@ -741,74 +742,79 @@ export function TopologyPage() {
                     </SmallText>
                   </div>
                 )}
-                <ReactFlow
-                  nodes={revealed.nodes}
-                  edges={revealed.edges}
-                  onNodesChange={onNodesChange}
-                  onEdgesChange={onEdgesChange}
-                  onConnect={onConnect}
-                  onNodeDragStop={handleNodeDragStop}
-                  onEdgeMouseEnter={(_, edge) => setHoveredEdgeId(edge.id)}
-                  onEdgeMouseLeave={() => setHoveredEdgeId(null)}
-                  onNodeContextMenu={handleNodeContextMenu}
-                  onEdgeContextMenu={handleEdgeContextMenu}
-                  onPaneContextMenu={handlePaneContextMenu}
-                  // Left-click anywhere closes any open context menu;
-                  // right-clicking again on a different target opens
-                  // its menu in place.
-                  onPaneClick={closeContextMenu}
-                  onNodeClick={(_, node) => {
-                    closeContextMenu();
-                    handleNodeClick(node.id);
-                  }}
-                  onInit={(instance) => {
-                    rfInstance.current = instance;
-                    fitIfPending();
-                  }}
-                  nodeTypes={nodeTypes}
-                  edgeTypes={edgeTypes}
-                  onlyRenderVisibleElements
-                  className={focusedNodeId ? 'topology-focus-active' : undefined}
-                  minZoom={0.2}
-                  maxZoom={2}
-                  defaultEdgeOptions={{
-                    type: 'smoothstep',
-                  }}
-                  proOptions={{ hideAttribution: true }}
-                  forceColorMode={effectiveTheme}
-                >
-                  <TierBands tiers={tiers} left={tierExtent.left} width={tierExtent.width} />
-                  <Background
-                    variant={BackgroundVariant.Dots}
-                    gap={20}
-                    size={1}
-                    color="color-mix(in srgb, var(--color-text-primary) 12%, transparent)"
-                  />
-                  <Controls showZoom={true} showFitView={true} showInteractive={false} />
+                <TopologyCanvasContext value={canvasState}>
+                  <ReactFlow
+                    nodes={revealed.nodes}
+                    edges={revealed.edges}
+                    onNodesChange={onNodesChange}
+                    onEdgesChange={onEdgesChange}
+                    onConnect={onConnect}
+                    onNodeDragStop={handleNodeDragStop}
+                    onEdgeMouseEnter={(_, edge) => setHoveredEdgeId(edge.id)}
+                    onEdgeMouseLeave={() => setHoveredEdgeId(null)}
+                    onNodeContextMenu={handleNodeContextMenu}
+                    onEdgeContextMenu={handleEdgeContextMenu}
+                    onPaneContextMenu={handlePaneContextMenu}
+                    // Left-click anywhere closes any open context menu;
+                    // right-clicking again on a different target opens
+                    // its menu in place.
+                    onPaneClick={closeContextMenu}
+                    onNodeClick={(_, node) => {
+                      closeContextMenu();
+                      if (node.type === 'device') handleNodeClick(node.id);
+                    }}
+                    onInit={(instance) => {
+                      rfInstance.current = instance;
+                      names.onZoom(instance.getZoom());
+                      fitIfPending();
+                    }}
+                    onMove={(_, viewport) => names.onZoom(viewport.zoom)}
+                    nodeTypes={nodeTypes}
+                    edgeTypes={edgeTypes}
+                    onlyRenderVisibleElements
+                    className={focusedNodeId ? 'topology-focus-active' : undefined}
+                    // A whole pack fits at about 0.17-0.32; names stay 11 px whatever the zoom.
+                    minZoom={0.1}
+                    maxZoom={2}
+                    defaultEdgeOptions={{
+                      type: 'smoothstep',
+                    }}
+                    proOptions={{ hideAttribution: true }}
+                    forceColorMode={effectiveTheme}
+                  >
+                    <TierBands tiers={tiers} left={tierExtent.left} width={tierExtent.width} />
+                    <Background
+                      variant={BackgroundVariant.Dots}
+                      gap={20}
+                      size={1}
+                      color="color-mix(in srgb, var(--color-text-primary) 12%, transparent)"
+                    />
+                    <Controls showZoom={true} showFitView={true} showInteractive={false} />
 
-                  {/* Legend Panel — only meaningful when there are edges
+                    {/* Legend Panel — only meaningful when there are edges
                       to colour. With zero edges the link-speed key is
                       just noise. */}
-                  {edges.length > 0 && (
-                    <Panel position="top-left">
-                      <TopologyLegend
-                        show={showLegend}
-                        onToggle={() => setShowLegend(!showLegend)}
-                      />
-                    </Panel>
-                  )}
+                    {edges.length > 0 && (
+                      <Panel position="top-left">
+                        <TopologyLegend
+                          show={showLegend}
+                          onToggle={() => setShowLegend(!showLegend)}
+                        />
+                      </Panel>
+                    )}
 
-                  {/* Selected Device Panel */}
-                  {selectedDevice && (
-                    <DeviceDetailsPanel
-                      device={selectedDevice}
-                      onClose={() => setSelectedDevice(null)}
-                      onEdit={(device) => {
-                        navigate(`/device-config/${device.name}`);
-                      }}
-                    />
-                  )}
-                </ReactFlow>
+                    {/* Selected Device Panel */}
+                    {selectedDevice && (
+                      <DeviceDetailsPanel
+                        device={selectedDevice}
+                        onClose={() => setSelectedDevice(null)}
+                        onEdit={(device) => {
+                          navigate(`/device-config/${device.name}`);
+                        }}
+                      />
+                    )}
+                  </ReactFlow>
+                </TopologyCanvasContext>
                 {/* Right-click context menu. Coordinates are in the
                     canvas-parent's local space (already offset from
                     the bounding rect in the open handlers). */}
@@ -828,6 +834,8 @@ export function TopologyPage() {
                       handleResetLayout,
                       handleExport,
                       copyToClipboard,
+                      expandedGroups: groups.expanded,
+                      collapseGroup: groups.collapse,
                     })}
                   />
                 )}

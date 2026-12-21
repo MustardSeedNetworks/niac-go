@@ -852,7 +852,8 @@
       "copyVlanList_one": "Copiar lista de VLAN ({{count}})",
       "copyVlanList_other": "Copiar lista de VLAN ({{count}})",
       "resetLayout": "Restablecer diseño",
-      "resetLayoutHint": "borra arrastres / filtros"
+      "resetLayoutHint": "borra arrastres / filtros",
+      "collapseGroup": "Contraer clientes"
     },
     "trunkEdge": {
       "rowVlans": "VLANs",
@@ -878,7 +879,13 @@
       "voip-phone": "Teléfono VoIP",
       "workstation": "Estación de trabajo"
     },
-    "eyebrow": "Vista en vivo"
+    "eyebrow": "Vista en vivo",
+    "groupNode": {
+      "label_one": "{{count}} cliente",
+      "label_other": "{{count}} clientes",
+      "description_one": "{{count}} cliente de {{parent}}. Seleccione para mostrarlo.",
+      "description_other": "{{count}} clientes de {{parent}}. Seleccione para mostrarlos."
+    }
   },
   "alerts": {
     "label": "Alertas",

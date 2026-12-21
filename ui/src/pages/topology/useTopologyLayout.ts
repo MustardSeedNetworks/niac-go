@@ -16,6 +16,8 @@ interface TopologyLayoutInput {
   neighbors: NeighborRecord[] | null;
   filter: TopologyFilter;
   layoutMode: LayoutMode;
+  /** Groups drawn expanded; its identity changes only when one opens or closes. */
+  expanded: ReadonlySet<string>;
   /** Bumped to force a fresh layout over unchanged data (Reset, Refresh). */
   revision: number;
 }
@@ -30,7 +32,8 @@ interface TopologyLayoutState {
  *
  * Dagre over 543 devices is hundreds of milliseconds, so it runs in a worker
  * and the canvas keeps the previous layout until the new one arrives. Only a
- * change to the data, the filters, the mode or the revision posts a request;
+ * change to the data, the filters, the mode, the expanded groups or the
+ * revision posts a request;
  * what changes often (the focused node, the hovered edge, the label toggle)
  * never reaches it. A reply to a request that has since been superseded is
  * dropped.
@@ -40,6 +43,7 @@ export function useTopologyLayout({
   neighbors,
   filter,
   layoutMode,
+  expanded,
   revision,
 }: TopologyLayoutInput): TopologyLayoutState {
   const links = useMemo(
@@ -94,9 +98,10 @@ export function useTopologyLayout({
       nodes: visible.nodes,
       links: visible.links,
       mode: layoutMode,
+      expanded,
     };
     worker.current.postMessage(request);
-  }, [visible, layoutMode, revision]);
+  }, [visible, layoutMode, expanded, revision]);
 
   return state;
 }

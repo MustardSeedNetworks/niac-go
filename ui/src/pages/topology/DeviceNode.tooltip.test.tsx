@@ -12,6 +12,7 @@ function renderNode(data: Partial<DeviceNodeData>) {
     <I18nextProvider i18n={i18n}>
       <ReactFlowProvider>
         <DeviceNode
+          id="edge-router-01"
           data={
             {
               label: 'edge-router-01',
