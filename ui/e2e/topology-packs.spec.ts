@@ -152,7 +152,11 @@ for (const pack of PACKS) {
     const unlinked = new Set(
       expected.nodes.filter((node) => !linked.has(node.id)).map((node) => node.id),
     );
+    // WAN-R1 is in every pack: in the core of some, one rank below the lab
+    // edge router in the rest. The operator orients on it either way.
     const named = new Set([...groups, ...core].map((node) => node.id));
+    named.add('WAN-R1');
+    expect(expected.nodes.some((node) => node.id === 'WAN-R1')).toBe(true);
     expect(groups.length).toBeGreaterThan(0);
     expect(core.length).toBeGreaterThan(0);
 
