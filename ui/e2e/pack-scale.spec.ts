@@ -132,8 +132,20 @@ async function pageJumps(page: Page, list: Locator): Promise<number[]> {
   const byPage = new Map<number, number>();
   let current = 0;
   const step = async (button: Locator, delta: number) => {
+    // The click is dispatched in the page, as scrollJumps sets scrollTop:
+    // Playwright's own click runs its actionability checks, scroll into view
+    // and hit test on the page thread inside the sample, which on WebKit was
+    // half of every figure and pushed CI's slower runner past the budget.
+    // The sample ends after the next frame, so the new page's layout counts.
+    await expect(button).toBeEnabled();
     await resetBlock(page);
-    await button.click();
+    await button.evaluate(
+      (el: HTMLElement) =>
+        new Promise<void>((resolve) => {
+          el.click();
+          requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+        }),
+    );
     current += delta;
     byPage.set(
       current,
