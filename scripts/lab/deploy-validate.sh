@@ -276,8 +276,10 @@ probe_interface() {
 	PROBE_INTERFACES+=("$iface")
 }
 
-# The first scenario the daemon itself offers, so this script never needs to
-# know where the library lives. Starting one needs an administrator: a fresh
+# The first scenario the daemon itself offers and marks valid, so this script
+# never needs to know where the library lives. A host's library can carry files
+# an older build left that the daemon lists as invalid; starting one proves
+# nothing about the release. Starting one needs an administrator: a fresh
 # install has none until it is claimed, and the daemon then answers with an
 # error object whose message and hint are the operator's next step (#3440).
 library_scenario() {
@@ -296,10 +298,11 @@ if isinstance(entries, dict):
     hint = entries.get("hint")
     print(f"cannot list scenarios to start: {reason}" + (f" Next: {hint}" if hint else ""))
     sys.exit(1)
-if not entries:
-    print("the daemon offers no library scenario to start")
+valid = [e["name"] for e in entries if e.get("valid")]
+if not valid:
+    print(f"the daemon offers no valid library scenario to start ({len(entries)} listed, none valid)")
     sys.exit(1)
-print(entries[0]["name"])
+print(valid[0])
 ')" || die "${out:-the scenario list request to ${API_URL} failed}; then re-run deploy-validate"
 	printf '%s' "$out"
 }
