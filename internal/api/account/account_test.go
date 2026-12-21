@@ -20,6 +20,7 @@ import (
 	"github.com/MustardSeedNetworks/roots/pkg/recovery"
 	"github.com/MustardSeedNetworks/roots/pkg/securedir"
 	"github.com/MustardSeedNetworks/roots/pkg/setupcode"
+	"github.com/MustardSeedNetworks/roots/pkg/update"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/api/account"
 )
@@ -93,6 +94,7 @@ func claimed(t *testing.T) (*account.Account, string) {
 		readFile(t, status.SetupCodeStep.File),
 		setupcode.DefaultUsername,
 		goodPassword,
+		setupcode.UpdatesOn,
 	); err != nil {
 		t.Fatalf("Setup: %v", err)
 	}
@@ -128,6 +130,7 @@ func TestSetup(t *testing.T) {
 		code     func(issued string) string
 		username string
 		password string
+		updates  setupcode.Updates
 		want     error
 	}{
 		{
@@ -135,6 +138,7 @@ func TestSetup(t *testing.T) {
 			func(string) string { return "not-the-code" },
 			setupcode.DefaultUsername,
 			goodPassword,
+			setupcode.UpdatesOn,
 			setupcode.ErrMismatch,
 		},
 		{
@@ -144,6 +148,7 @@ func TestSetup(t *testing.T) {
 			func(string) string { return "not-the-code" },
 			setupcode.DefaultUsername,
 			"short",
+			setupcode.UpdatesOn,
 			setupcode.ErrMismatch,
 		},
 		{
@@ -152,6 +157,7 @@ func TestSetup(t *testing.T) {
 			func(string) string { return "not-the-code" },
 			"ad min",
 			goodPassword,
+			setupcode.UpdatesOn,
 			setupcode.ErrMismatch,
 		},
 		{
@@ -159,6 +165,7 @@ func TestSetup(t *testing.T) {
 			func(c string) string { return c },
 			setupcode.DefaultUsername,
 			"short",
+			setupcode.UpdatesOn,
 			passwordpolicy.ErrTooShort,
 		},
 		{
@@ -166,35 +173,61 @@ func TestSetup(t *testing.T) {
 			func(c string) string { return c },
 			setupcode.DefaultUsername,
 			"passwordpassword",
+			setupcode.UpdatesOn,
 			passwordpolicy.ErrTooWeak,
 		},
-		{"empty username", func(c string) string { return c }, "", goodPassword, credstore.ErrUsername},
-		{"username with a space", func(c string) string { return c }, "ad min", goodPassword, credstore.ErrUsername},
+		{
+			"empty username",
+			func(c string) string { return c },
+			"",
+			goodPassword,
+			setupcode.UpdatesOn,
+			credstore.ErrUsername,
+		},
+		{
+			"username with a space", func(c string) string { return c }, "ad min", goodPassword, setupcode.UpdatesOn,
+			credstore.ErrUsername,
+		},
 		{
 			"username too long",
 			func(c string) string { return c },
 			strings.Repeat("a", 65),
 			goodPassword,
+			setupcode.UpdatesOn,
 			credstore.ErrUsername,
+		},
+		// The update choice is required, and refused before the code is spent.
+		{
+			"no update choice", func(c string) string { return c }, setupcode.DefaultUsername, goodPassword, "",
+			setupcode.ErrUpdates,
+		},
+		{
+			"update choice not on or off", func(c string) string { return c }, setupcode.DefaultUsername,
+			goodPassword, "check", setupcode.ErrUpdates,
 		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			a := open(t, dataDir(t))
+			dir := dataDir(t)
+			a := open(t, dir)
 			status, err := a.SetupStatus()
 			if err != nil {
 				t.Fatal(err)
 			}
 			code := readFile(t, status.SetupCodeStep.File)
-			if _, err = a.Setup(t.Context(), "192.0.2.1", tt.code(code), tt.username, tt.password); !errors.Is(
-				err,
-				tt.want,
-			) {
+			_, err = a.Setup(t.Context(), "192.0.2.1", tt.code(code), tt.username, tt.password, tt.updates)
+			if !errors.Is(err, tt.want) {
 				t.Fatalf("Setup = %v, want %v", err, tt.want)
 			}
-			// A refused setup leaves the code valid for another try.
-			if _, err = a.Setup(t.Context(), "192.0.2.1", code, setupcode.DefaultUsername, goodPassword); err != nil {
+			// A refused setup saves no update choice and leaves the code valid
+			// for another try.
+			if _, statErr := os.Lstat(filepath.Join(dir, update.SettingsName)); !errors.Is(statErr, os.ErrNotExist) {
+				t.Fatalf("a refused setup wrote %s: %v", update.SettingsName, statErr)
+			}
+			if _, err = a.Setup(
+				t.Context(), "192.0.2.1", code, setupcode.DefaultUsername, goodPassword, setupcode.UpdatesOn,
+			); err != nil {
 				t.Fatalf("retry with the same code: %v", err)
 			}
 		})
@@ -210,7 +243,7 @@ func TestSetupOpensSessionAndSpendsCode(t *testing.T) {
 		t.Fatal(err)
 	}
 	code := readFile(t, status.SetupCodeStep.File)
-	tokens, err := a.Setup(t.Context(), "192.0.2.1", code, "operator", goodPassword)
+	tokens, err := a.Setup(t.Context(), "192.0.2.1", code, "operator", goodPassword, setupcode.UpdatesOn)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -218,7 +251,7 @@ func TestSetupOpensSessionAndSpendsCode(t *testing.T) {
 	if err != nil || claims.Username != "operator" {
 		t.Fatalf("Authenticate = %+v, %v", claims, err)
 	}
-	if _, err = a.Setup(t.Context(), "192.0.2.1", code, "operator", goodPassword); !errors.Is(
+	if _, err = a.Setup(t.Context(), "192.0.2.1", code, "operator", goodPassword, setupcode.UpdatesOn); !errors.Is(
 		err,
 		setupcode.ErrNoCode,
 	) {
@@ -232,6 +265,96 @@ func TestSetupOpensSessionAndSpendsCode(t *testing.T) {
 		os.ErrNotExist,
 	) {
 		t.Errorf("setup code file survived setup: %v", err)
+	}
+}
+
+// TestSetupSavesTheUpdateChoice: setup records the operator's choice as the
+// update mode, keeping a source already set on the host.
+func TestSetupSavesTheUpdateChoice(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name    string
+		before  *update.Settings
+		updates setupcode.Updates
+		want    update.Settings
+	}{
+		{"on", nil, setupcode.UpdatesOn, update.Settings{Mode: update.ModeCheck}},
+		{"off", nil, setupcode.UpdatesOff, update.Settings{Mode: update.ModeOff}},
+		{
+			"off keeps a mirror", &update.Settings{Mode: update.ModeCheck, Source: "/srv/niac"},
+			setupcode.UpdatesOff,
+			update.Settings{Mode: update.ModeOff, Source: "/srv/niac"},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			dir := dataDir(t)
+			if tt.before != nil {
+				if err := update.SaveSettings(dir, *tt.before); err != nil {
+					t.Fatal(err)
+				}
+			}
+			setUpWith(t, open(t, dir), tt.updates)
+			if got, err := update.LoadSettings(dir); err != nil || got != tt.want {
+				t.Fatalf("saved = %+v (%v), want %+v", got, err, tt.want)
+			}
+		})
+	}
+}
+
+// setUpWith completes setup with the update choice, after checking the
+// status pre-selects on.
+func setUpWith(t *testing.T, a *account.Account, updates setupcode.Updates) {
+	t.Helper()
+	status, err := a.SetupStatus()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if status.DefaultUpdates != setupcode.UpdatesOn {
+		t.Fatalf("DefaultUpdates = %q, want on", status.DefaultUpdates)
+	}
+	code := readFile(t, status.SetupCodeStep.File)
+	if _, err = a.Setup(t.Context(), "192.0.2.1", code, setupcode.DefaultUsername, goodPassword, updates); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// TestSetupSavesTheUpdateChoiceBeforeTheClaim: a choice that cannot be saved
+// stops the claim. A missing update.json reads as updates on, so claiming
+// first would let an Off install call out until the choice landed.
+func TestSetupSavesTheUpdateChoiceBeforeTheClaim(t *testing.T) {
+	t.Parallel()
+	dir := dataDir(t)
+	a := open(t, dir)
+	status, err := a.SetupStatus()
+	if err != nil {
+		t.Fatal(err)
+	}
+	code := readFile(t, status.SetupCodeStep.File)
+	// An update.json the update package refuses makes the save fail.
+	damaged := filepath.Join(dir, update.SettingsName)
+	if err = os.WriteFile(damaged, []byte(`{"check":true}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = a.Setup(
+		t.Context(), "192.0.2.1", code, setupcode.DefaultUsername, goodPassword, setupcode.UpdatesOff,
+	); err == nil {
+		t.Fatal("Setup claimed the install although the update choice was not saved")
+	}
+	if !a.Unclaimed() {
+		t.Fatal("the install was claimed before the update choice was saved")
+	}
+	if err = os.Remove(damaged); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = a.Setup(
+		t.Context(), "192.0.2.1", code, setupcode.DefaultUsername, goodPassword, setupcode.UpdatesOff,
+	); err != nil {
+		t.Fatalf("retry with the same code: %v", err)
+	}
+	if got, loadErr := update.LoadSettings(dir); loadErr != nil || got.Mode != update.ModeOff {
+		t.Fatalf("saved = %+v (%v), want off", got, loadErr)
 	}
 }
 
@@ -481,7 +604,9 @@ func TestOpenWithUnusableSetupDir(t *testing.T) {
 	if _, err := a.SetupStatus(); !errors.Is(err, account.ErrSetupCode) {
 		t.Fatalf("SetupStatus error = %v, want ErrSetupCode", err)
 	}
-	if _, err := a.Setup(t.Context(), "192.0.2.1", "x", setupcode.DefaultUsername, goodPassword); !errors.Is(
+	if _, err := a.Setup(
+		t.Context(), "192.0.2.1", "x", setupcode.DefaultUsername, goodPassword, setupcode.UpdatesOn,
+	); !errors.Is(
 		err, account.ErrSetupCode) {
 		t.Fatalf("Setup error = %v, want ErrSetupCode", err)
 	}

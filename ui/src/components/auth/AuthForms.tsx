@@ -4,13 +4,7 @@ import { Input } from '@mustardseednetworks/ui-shared/Input';
 import type { TFunction } from 'i18next';
 import { type FormEvent, type ReactElement, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  completeRecovery,
-  completeSetup,
-  login,
-  type RecoveryStatus,
-  type SetupStatus,
-} from '../../api/auth';
+import { completeRecovery, login, type RecoveryStatus } from '../../api/auth';
 import { ApiError } from '../../api/errors';
 import { TrustCertificate } from '../TrustCertificate';
 import { AuthCard, AuthError } from './AuthCard';
@@ -197,111 +191,6 @@ export function LoginForm({
           <TrustCertificate />
         </div>
       </details>
-    </AuthCard>
-  );
-}
-
-interface SetupFormProps {
-  status: SetupStatus;
-  onSetUp: () => void;
-}
-
-export function SetupForm({ status, onSetUp }: SetupFormProps): ReactElement {
-  const { t } = useTranslation('common');
-  const [code, setCode] = useState('');
-  const [username, setUsername] = useState(status.defaultUsername ?? 'admin');
-  const [password, setPassword] = useState('');
-  const [confirm, setConfirm] = useState('');
-  const [error, setError] = useState('');
-  const [busy, setBusy] = useState(false);
-  const mismatch = confirm !== '' && confirm !== password;
-  const expires = expiryTime(status.expiresAt);
-
-  const submit = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    if (mismatch) return;
-    setBusy(true);
-    setError('');
-    try {
-      await completeSetup({ code: code.trim(), username, password });
-      onSetUp();
-    } catch (err: unknown) {
-      setError(
-        failureMessage(
-          err,
-          t,
-          {
-            permission_denied: t('auth.setup.codeInvalid'),
-            conflict: t('auth.setup.alreadySetUp'),
-          },
-          'code',
-        ),
-      );
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  return (
-    <AuthCard
-      title={t('auth.setup.title')}
-      subtitle={t('auth.setup.subtitle')}
-      titleTestId="setup-title"
-    >
-      <form className="mt-6 flex flex-col gap-4" onSubmit={submit}>
-        {status.setupCodeStep && (
-          <HostCommand step={status.setupCodeStep} testId="setup-code-command" />
-        )}
-        <FormField
-          label={t('auth.setup.codeLabel')}
-          hint={t('auth.setup.codeHint', { time: expires })}
-          required
-        >
-          {(control) => (
-            <Input
-              {...control}
-              data-testid="setup-code"
-              autoComplete="one-time-code"
-              spellCheck={false}
-              className="font-mono"
-              value={code}
-              onChange={(e) => setCode(e.target.value)}
-            />
-          )}
-        </FormField>
-        <FormField label={t('auth.username')} required>
-          {(control) => (
-            <Input
-              {...control}
-              data-testid="setup-username"
-              autoComplete="username"
-              autoCapitalize="none"
-              spellCheck={false}
-              value={username}
-              onChange={(e) => setUsername(e.target.value)}
-            />
-          )}
-        </FormField>
-        <PasswordFields
-          password={password}
-          confirm={confirm}
-          onPassword={setPassword}
-          onConfirm={setConfirm}
-          mismatch={mismatch}
-        />
-        <AuthError message={error} testId="setup-error" />
-        <Button
-          type="submit"
-          variant="primary"
-          data-testid="setup-submit"
-          className="w-full"
-          loading={busy}
-          disabled={!code.trim() || !username || !password || confirm !== password}
-        >
-          {busy ? t('auth.setup.submitting') : t('auth.setup.submit')}
-        </Button>
-        <p className="text-xs text-text-muted">{t('auth.setup.headlessHint')}</p>
-      </form>
     </AuthCard>
   );
 }

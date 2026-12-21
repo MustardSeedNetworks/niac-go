@@ -10,7 +10,6 @@ CORE_CONFIG="$REPO_ROOT/.goreleaser.yml"
 RELEASE_PLEASE_CONFIG="$REPO_ROOT/.github/release-please-config.json"
 POSTINSTALL="$REPO_ROOT/deploy/nfpm/postinstall.sh"
 POSTREMOVE="$REPO_ROOT/deploy/nfpm/postremove.sh"
-WINDOWS_INSTALLER="$REPO_ROOT/deploy/windows/install.ps1"
 
 job_block() {
   local job=$1
@@ -131,40 +130,15 @@ require_text "$GORELEASER_JOB" \
   "needs: [build-ui, build-windows, niac-content]" \
   "the core release must wait for the content build"
 require_text "$GORELEASER_JOB" \
-  'cp deploy/windows/install.ps1 "${stage}/install.ps1"' \
-  "Windows archives must contain the dedicated installer"
-if grep -Fq 'cp deploy/windows/build.ps1 "${stage}/install.ps1"' <<<"$GORELEASER_JOB"; then
-  echo "Windows archives must not rename the distribution builder as install.ps1"
+  'cp "${msis[0]}" "dist/niac-${version}-windows-amd64.msi"' \
+  "the release must publish the Windows MSI built by build-windows"
+require_text "$GORELEASER_JOB" \
+  '"niac-${version}-windows-amd64.msi"' \
+  "the Windows MSI must get the same SBOM, signature and checksum as the archives"
+if grep -Fq 'install.ps1' <<<"$GORELEASER_JOB"; then
+  echo "Windows archives no longer carry install.ps1: the MSI installs NIAC (FR-F3)"
   exit 1
 fi
-require_text "$(<"$WINDOWS_INSTALLER")" \
-  '$SourceBinary = Join-Path $ScriptDir $BinaryName' \
-  "the Windows installer must resolve niac.exe relative to its own archive location"
-require_text "$(<"$WINDOWS_INSTALLER")" \
-  '[Security.Principal.WindowsBuiltInRole]::Administrator' \
-  "the Windows installer must require an elevated PowerShell session"
-require_text "$(<"$WINDOWS_INSTALLER")" \
-  'service install' \
-  "the Windows installer must install the NIAC service"
-require_text "$(<"$WINDOWS_INSTALLER")" \
-  'if ($LASTEXITCODE -ne 0)' \
-  "the Windows installer must fail when native service commands fail"
-require_text "$(<"$WINDOWS_INSTALLER")" \
-  'Get-Service -Name $ServiceName' \
-  "the Windows installer must detect an existing service before replacing the binary"
-require_text "$(<"$WINDOWS_INSTALLER")" \
-  'Stop-Service -Name $ServiceName' \
-  "the Windows installer must stop an existing service before replacing the binary"
-if grep -Fq 'sc.exe config' "$WINDOWS_INSTALLER"; then
-  echo "the Windows installer must not reconfigure the service through sc.exe: PowerShell 5.1 breaks the quoted binPath (niac-go#2699)"
-  exit 1
-fi
-require_text "$(<"$WINDOWS_INSTALLER")" \
-  '-Arguments @{ PathName = "`"$InstalledBinary`" service run" }' \
-  "the Windows installer must rebind an existing service to the installed binary"
-require_text "$(<"$WINDOWS_INSTALLER")" \
-  'Get-NetFirewallRule -DisplayName "NiAC Simulator"' \
-  "the Windows installer must preserve a single firewall rule across upgrades"
 require_text "$GORELEASER_JOB" \
   "name: niac-content-packages" \
   "the core release must download the content packages"

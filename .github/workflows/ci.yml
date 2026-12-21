@@ -73,7 +73,7 @@ jobs:
       contents: read
       pull-requests: read
       id-token: write
-    uses: MustardSeedNetworks/.github/.github/workflows/ci-changes.yml@cdf41927adf1a004feb2065c545a476d8ec55277 # v1.20.0
+    uses: MustardSeedNetworks/.github/.github/workflows/ci-changes.yml@68586147295bbdb3a4b3358d2dda77df0e74f319 # v1.21.0
     with:
       filters: |
         # Paths that run the PR-skipped jobs (race, E2E) without the full-ci
@@ -165,11 +165,12 @@ jobs:
           - '.goreleaser.yml'
           - '.goreleaser.content.yml'
           - 'deploy/nfpm/**'
-          - 'deploy/windows/install.ps1'
           - 'scripts/tests/pre-commit-config-test.sh'
           - 'scripts/tests/package-firewall-ownership-test.sh'
           - 'scripts/tests/release-content-integrity-test.sh'
           - 'scripts/tests/file-size-gate-test.sh'
+          - 'scripts/tests/gitleaks-config-test.sh'
+          - '.gitleaks.toml'
           - 'scripts/check-file-size.sh'
         # What the Windows install job exercises: the installer, the service
         # registration and the trust check on the policy file. Read through
@@ -226,7 +227,7 @@ jobs:
     permissions:
       contents: read
       actions: read
-    uses: MustardSeedNetworks/.github/.github/workflows/ci-backend.yml@cdf41927adf1a004feb2065c545a476d8ec55277 # v1.20.0
+    uses: MustardSeedNetworks/.github/.github/workflows/ci-backend.yml@68586147295bbdb3a4b3358d2dda77df0e74f319 # v1.21.0
     with:
       lint-windows: false
       golangci-lint-version: v2.15.0
@@ -398,7 +399,7 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
 
-      - uses: MustardSeedNetworks/.github/.github/actions/setup-go@cdf41927adf1a004feb2065c545a476d8ec55277 # v1.20.0
+      - uses: MustardSeedNetworks/.github/.github/actions/setup-go@68586147295bbdb3a4b3358d2dda77df0e74f319 # v1.21.0
 
       - name: Run golangci-lint for GOOS=windows
         uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9.3.0
@@ -415,12 +416,12 @@ jobs:
   # ===========================================================================
   # Windows installer
   # ===========================================================================
-  # Nothing else runs install.ps1: the backend job's Windows leg builds and
-  # runs a handful of unit tests. This one lays out the release archive, runs
-  # the installer elevated under Windows PowerShell 5.1, and checks what the
-  # audit cared about: the data directory's ACL, the refusals, the policy
-  # file's protected ACL, and that the service answers. On merge_group every
-  # filter is true, so the queue runs it.
+  # Builds the MSI from the fleet WiX source (.github windows-msi, FR-F3) the
+  # way release.yml does, then the fleet smoke test installs it silently,
+  # checks the service, firewall rule, data-directory ACL, certificate trust
+  # and first-run link, uninstalls, and fails unless the trust store, firewall,
+  # services, tasks and PATH are back as they were. On merge_group every filter
+  # is true, so the queue runs it.
   #
   # CGO_ENABLED=0 with no Npcap SDK: the release link is CGO against that SDK
   # (release.yml build-windows), which this job does not need to prove the
@@ -430,27 +431,13 @@ jobs:
     needs: changes
     if: fromJSON(needs.changes.outputs.filters).windows_install == 'true'
     runs-on: windows-latest
-    timeout-minutes: 25
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - uses: MustardSeedNetworks/.github/.github/actions/setup-go@cdf41927adf1a004feb2065c545a476d8ec55277 # v1.20.0
-
-      - name: PSScriptAnalyzer on install.ps1
-        shell: powershell
-        run: |
-          $ErrorActionPreference = "Stop"
-          # The windows-latest image ships PSScriptAnalyzer. Installing it from
-          # PSGallery on every run made the gate depend on the gallery being
-          # reachable, and seed's merge queue ejected a PR when it was not.
-          Import-Module PSScriptAnalyzer -MinimumVersion 1.24.0
-          Write-Host "PSScriptAnalyzer $((Get-Module PSScriptAnalyzer).Version)"
-          # Write-Host is the installer's console output, not data for a pipeline.
-          $findings = @(Invoke-ScriptAnalyzer -Path deploy/windows/install.ps1 -Severity Error, Warning -ExcludeRule PSAvoidUsingWriteHost)
-          $findings | Format-List RuleName, Severity, Line, Message
-          if ($findings.Count -gt 0) { throw "PSScriptAnalyzer reported $($findings.Count) finding(s)" }
+      - uses: MustardSeedNetworks/.github/.github/actions/setup-go@68586147295bbdb3a4b3358d2dda77df0e74f319 # v1.21.0
 
       - name: Windows-only unit tests
         shell: bash
@@ -463,8 +450,8 @@ jobs:
           go test -count=1 -v ./internal/daemon -run '^TestSavedScenarioRootsIncludeTheInlineConfigDir$'
           go test -count=1 -v ./cmd/niac -run '^(TestRequireWithin|TestPrepareServiceDirs.*|TestResolveServiceDirs.*|TestCertLocator|TestInstallCATrustsOnlyConstrainedCertificates|TestInstallCAAcceptsTheGeneratedCertificate|TestSetupTrust.*)$'
 
-      - name: Build niac.exe and lay out the release archive
-        id: archive
+      - name: Build niac.exe
+        id: build
         shell: powershell
         env:
           CGO_ENABLED: "0"
@@ -486,29 +473,45 @@ jobs:
           $pkg = "github.com/MustardSeedNetworks/niac-go/internal/version"
           $ldflags = "-s -w -X $pkg.Version=$version -X $pkg.Commit=$commit -X $pkg.BuildTime=$buildTime -X $pkg.UIBuildHash=$uiHash"
 
-          $stage = Join-Path $env:RUNNER_TEMP "niac-archive-src"
-          New-Item -ItemType Directory -Force -Path $stage | Out-Null
-          go build -trimpath -buildvcs=false -ldflags $ldflags -o (Join-Path $stage "niac.exe") ./cmd/niac
+          $exe = Join-Path $env:RUNNER_TEMP "niac.exe"
+          go build -trimpath -buildvcs=false -ldflags $ldflags -o $exe ./cmd/niac
           if ($LASTEXITCODE -ne 0) { throw "go build failed" }
+          "exe=$exe" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "msi=$(Join-Path $env:RUNNER_TEMP 'niac-windows-amd64.msi')" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          # A shallow checkout describes as a bare commit; an MSI version is x.y.z.
+          $msiVersion = if ($version -match '^v?\d+\.\d+\.\d+') { $version } else { "0.0.0" }
+          "version=$msiVersion" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
 
-          # The release zip's file set: binary, installer, README, LICENSE, templates.
-          Copy-Item deploy/windows/install.ps1, README.md, LICENSE -Destination $stage
-          Copy-Item cmd/niac/templates -Destination (Join-Path $stage "templates") -Recurse
-          $zip = Join-Path $env:RUNNER_TEMP "niac-windows-amd64.zip"
-          Compress-Archive -Path "$stage\*" -DestinationPath $zip -Force
-          $extracted = Join-Path $env:RUNNER_TEMP "niac-archive"
-          Expand-Archive -Path $zip -DestinationPath $extracted -Force
-          "archive=$extracted" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
-          "version=$version" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+      - name: Build the MSI
+        uses: MustardSeedNetworks/.github/.github/actions/windows-msi@68586147295bbdb3a4b3358d2dda77df0e74f319 # v1.21.0
+        with:
+          product-name: NiAC
+          version: ${{ steps.build.outputs.version }}
+          upgrade-code: EFE13CD1-D0A3-4C3F-8472-45E4B792E7BE
+          binary: ${{ steps.build.outputs.exe }}
+          binary-name: niac.exe
+          install-dir-name: NiAC
+          data-dir-name: NiAC
+          service-name: NiACSimulator
+          service-display-name: NiAC Network Simulator Service
+          service-description: Network device simulation service by Mustard Seed Networks
+          port: '8445'
+          npcap: 'true'
+          update-task-name: NiAC Update
+          update-task-args: update --scheduled
+          output: ${{ steps.build.outputs.msi }}
 
-      - name: Install, assert, uninstall
-        shell: powershell
-        env:
-          ARCHIVE: ${{ steps.archive.outputs.archive }}
-          EXPECTED_VERSION: ${{ steps.archive.outputs.version }}
-        run: |
-          $ErrorActionPreference = "Stop"
-          & deploy/windows/ci-install-test.ps1 -Archive $env:ARCHIVE -ExpectedVersion $env:EXPECTED_VERSION
+      - name: Install, check, uninstall
+        uses: MustardSeedNetworks/.github/.github/actions/windows-msi-smoke@68586147295bbdb3a4b3358d2dda77df0e74f319 # v1.21.0
+        with:
+          msi: ${{ steps.build.outputs.msi }}
+          product-name: NiAC
+          binary-name: niac.exe
+          install-dir-name: NiAC
+          data-dir-name: NiAC
+          service-name: NiACSimulator
+          port: '8445'
+          update-task-name: NiAC Update
 
   # ===========================================================================
   # Go race detector — fleet-shared ci-race.yml
@@ -525,7 +528,7 @@ jobs:
     permissions:
       contents: read
       actions: read
-    uses: MustardSeedNetworks/.github/.github/workflows/ci-race.yml@cdf41927adf1a004feb2065c545a476d8ec55277 # v1.20.0
+    uses: MustardSeedNetworks/.github/.github/workflows/ci-race.yml@68586147295bbdb3a4b3358d2dda77df0e74f319 # v1.21.0
     with:
       skip-network-tests: false
       timeout-minutes: 20
@@ -539,7 +542,7 @@ jobs:
     permissions:
       contents: read
       actions: read
-    uses: MustardSeedNetworks/.github/.github/workflows/ci-race.yml@cdf41927adf1a004feb2065c545a476d8ec55277 # v1.20.0
+    uses: MustardSeedNetworks/.github/.github/workflows/ci-race.yml@68586147295bbdb3a4b3358d2dda77df0e74f319 # v1.21.0
     with:
       skip-network-tests: false
       timeout-minutes: 20
@@ -553,7 +556,7 @@ jobs:
     permissions:
       contents: read
       actions: read
-    uses: MustardSeedNetworks/.github/.github/workflows/ci-race.yml@cdf41927adf1a004feb2065c545a476d8ec55277 # v1.20.0
+    uses: MustardSeedNetworks/.github/.github/workflows/ci-race.yml@68586147295bbdb3a4b3358d2dda77df0e74f319 # v1.21.0
     with:
       skip-network-tests: false
       timeout-minutes: 20
@@ -591,10 +594,10 @@ jobs:
           persist-credentials: false
 
       - name: Set up Go
-        uses: MustardSeedNetworks/.github/.github/actions/setup-go@cdf41927adf1a004feb2065c545a476d8ec55277 # v1.20.0
+        uses: MustardSeedNetworks/.github/.github/actions/setup-go@68586147295bbdb3a4b3358d2dda77df0e74f319 # v1.21.0
 
       - name: Install libpcap-dev
-        uses: MustardSeedNetworks/.github/.github/actions/apt-install@cdf41927adf1a004feb2065c545a476d8ec55277 # v1.20.0
+        uses: MustardSeedNetworks/.github/.github/actions/apt-install@68586147295bbdb3a4b3358d2dda77df0e74f319 # v1.21.0
         # 20 rather than 10: the release path may now take three attempts with
         # 90s then 180s between them. A backstop, not a wait -- raising it
         # costs an ordinary run nothing.
@@ -668,10 +671,10 @@ jobs:
           persist-credentials: false
 
       - name: Set up Go
-        uses: MustardSeedNetworks/.github/.github/actions/setup-go@cdf41927adf1a004feb2065c545a476d8ec55277 # v1.20.0
+        uses: MustardSeedNetworks/.github/.github/actions/setup-go@68586147295bbdb3a4b3358d2dda77df0e74f319 # v1.21.0
 
       - name: Install libpcap-dev
-        uses: MustardSeedNetworks/.github/.github/actions/apt-install@cdf41927adf1a004feb2065c545a476d8ec55277 # v1.20.0
+        uses: MustardSeedNetworks/.github/.github/actions/apt-install@68586147295bbdb3a4b3358d2dda77df0e74f319 # v1.21.0
         timeout-minutes: 20
         with:
           attempts: ${{ startsWith(github.head_ref, 'release-please') && '3' || '2' }}
@@ -711,10 +714,10 @@ jobs:
           persist-credentials: false
 
       - name: Set up Go
-        uses: MustardSeedNetworks/.github/.github/actions/setup-go@cdf41927adf1a004feb2065c545a476d8ec55277 # v1.20.0
+        uses: MustardSeedNetworks/.github/.github/actions/setup-go@68586147295bbdb3a4b3358d2dda77df0e74f319 # v1.21.0
 
       - name: Install libpcap-dev
-        uses: MustardSeedNetworks/.github/.github/actions/apt-install@cdf41927adf1a004feb2065c545a476d8ec55277 # v1.20.0
+        uses: MustardSeedNetworks/.github/.github/actions/apt-install@68586147295bbdb3a4b3358d2dda77df0e74f319 # v1.21.0
         timeout-minutes: 20
         with:
           attempts: ${{ startsWith(github.head_ref, 'release-please') && '3' || '2' }}
@@ -764,11 +767,11 @@ jobs:
           persist-credentials: false
 
       - name: Set up Go
-        uses: MustardSeedNetworks/.github/.github/actions/setup-go@cdf41927adf1a004feb2065c545a476d8ec55277 # v1.20.0
+        uses: MustardSeedNetworks/.github/.github/actions/setup-go@68586147295bbdb3a4b3358d2dda77df0e74f319 # v1.21.0
 
       - name: Install libpcap-dev
         if: runner.os == 'Linux'
-        uses: MustardSeedNetworks/.github/.github/actions/apt-install@cdf41927adf1a004feb2065c545a476d8ec55277 # v1.20.0
+        uses: MustardSeedNetworks/.github/.github/actions/apt-install@68586147295bbdb3a4b3358d2dda77df0e74f319 # v1.21.0
         timeout-minutes: 20
         with:
           attempts: ${{ startsWith(github.head_ref, 'release-please') && '3' || '2' }}
@@ -873,7 +876,7 @@ jobs:
           persist-credentials: false
 
       - name: Set up Node.js
-        uses: MustardSeedNetworks/.github/.github/actions/setup-node@cdf41927adf1a004feb2065c545a476d8ec55277 # v1.20.0
+        uses: MustardSeedNetworks/.github/.github/actions/setup-node@68586147295bbdb3a4b3358d2dda77df0e74f319 # v1.21.0
 
       - name: Install dependencies
         run: npm ci
@@ -902,7 +905,7 @@ jobs:
     if: needs.changes.outputs.frontend == 'true' || needs.changes.outputs.ci_infra == 'true'
     permissions:
       contents: read
-    uses: MustardSeedNetworks/.github/.github/workflows/ci-frontend.yml@cdf41927adf1a004feb2065c545a476d8ec55277 # v1.20.0
+    uses: MustardSeedNetworks/.github/.github/workflows/ci-frontend.yml@68586147295bbdb3a4b3358d2dda77df0e74f319 # v1.21.0
     with:
       timeout-minutes: 15
       extra-command: ../scripts/check-token-discipline.sh
@@ -921,7 +924,7 @@ jobs:
     if: needs.changes.outputs.frontend == 'true' || needs.changes.outputs.ci_infra == 'true'
     permissions:
       contents: read
-    uses: MustardSeedNetworks/.github/.github/workflows/ci-storybook.yml@cdf41927adf1a004feb2065c545a476d8ec55277 # v1.20.0
+    uses: MustardSeedNetworks/.github/.github/workflows/ci-storybook.yml@68586147295bbdb3a4b3358d2dda77df0e74f319 # v1.21.0
     with:
       playwright-image: mcr.microsoft.com/playwright:v1.65.2-noble@sha256:d25b33f3d4d72b7cdc149823ebe8ced8df5d9cd2ceb543cfc92e1bfac071d2e5
       timeout-minutes: 25
@@ -957,10 +960,10 @@ jobs:
           fetch-depth: 0
 
       - name: Set up Go
-        uses: MustardSeedNetworks/.github/.github/actions/setup-go@cdf41927adf1a004feb2065c545a476d8ec55277 # v1.20.0
+        uses: MustardSeedNetworks/.github/.github/actions/setup-go@68586147295bbdb3a4b3358d2dda77df0e74f319 # v1.21.0
 
       - name: Install libpcap-dev
-        uses: MustardSeedNetworks/.github/.github/actions/apt-install@cdf41927adf1a004feb2065c545a476d8ec55277 # v1.20.0
+        uses: MustardSeedNetworks/.github/.github/actions/apt-install@68586147295bbdb3a4b3358d2dda77df0e74f319 # v1.21.0
         # 20 rather than 10: the release path may now take three attempts with
         # 90s then 180s between them. A backstop, not a wait -- raising it
         # costs an ordinary run nothing.
@@ -1011,7 +1014,7 @@ jobs:
           sarif_file: gosec-results.sarif
 
       - name: Set up Node.js
-        uses: MustardSeedNetworks/.github/.github/actions/setup-node@cdf41927adf1a004feb2065c545a476d8ec55277 # v1.20.0
+        uses: MustardSeedNetworks/.github/.github/actions/setup-node@68586147295bbdb3a4b3358d2dda77df0e74f319 # v1.21.0
 
       - name: Install npm dependencies
         working-directory: ui
@@ -1046,6 +1049,7 @@ jobs:
           echo "${GITLEAKS_SHA256}  gitleaks.tar.gz" | sha256sum -c -
           tar -xzf gitleaks.tar.gz gitleaks
           ./gitleaks git . --config .gitleaks.toml --redact --no-banner --exit-code 1
+          GITLEAKS=./gitleaks ./scripts/tests/gitleaks-config-test.sh
 
       - name: Run Trivy vulnerability scanner
         # Trivy moved to v-prefixed tags between 0.35 and 0.36; the bare
@@ -1110,7 +1114,7 @@ jobs:
   # ci-complete still needs: [dependency-review].
   dependency-review:
     if: github.event_name == 'pull_request'
-    uses: MustardSeedNetworks/.github/.github/workflows/dependency-review.yml@cdf41927adf1a004feb2065c545a476d8ec55277 # v1.20.0
+    uses: MustardSeedNetworks/.github/.github/workflows/dependency-review.yml@68586147295bbdb3a4b3358d2dda77df0e74f319 # v1.21.0
     permissions:
       contents: read
       # Only to post the findings comment when it fails.
@@ -1128,7 +1132,7 @@ jobs:
   # of .github@main (a canonical change there reaches this repo only when this
   # pin moves).
   ci-conformance:
-    uses: MustardSeedNetworks/.github/.github/workflows/ci-conformance.yml@cdf41927adf1a004feb2065c545a476d8ec55277 # v1.20.0
+    uses: MustardSeedNetworks/.github/.github/workflows/ci-conformance.yml@68586147295bbdb3a4b3358d2dda77df0e74f319 # v1.21.0
     permissions:
       contents: read
       id-token: write
@@ -1154,7 +1158,7 @@ jobs:
       # the TypeScript strictness contract. scripts/shared-check.sh reads this
       # pin to run the same copy locally.
       - name: Shared repo checks
-        uses: MustardSeedNetworks/.github/.github/actions/repo-checks@cdf41927adf1a004feb2065c545a476d8ec55277 # v1.20.0
+        uses: MustardSeedNetworks/.github/.github/actions/repo-checks@68586147295bbdb3a4b3358d2dda77df0e74f319 # v1.21.0
         with:
           checks: banned-vocabulary component-variants output-escaping playwright-pin tsconfig-flags
 
@@ -1164,7 +1168,7 @@ jobs:
           ./scripts/check-file-size.sh
 
       - name: Set up Go
-        uses: MustardSeedNetworks/.github/.github/actions/setup-go@cdf41927adf1a004feb2065c545a476d8ec55277 # v1.20.0
+        uses: MustardSeedNetworks/.github/.github/actions/setup-go@68586147295bbdb3a4b3358d2dda77df0e74f319 # v1.21.0
 
       - name: Race shards cover every package exactly once
         run: ./scripts/check-race-shards.sh
@@ -1289,7 +1293,7 @@ jobs:
       # the PR stays red with a stale failure (#2635).
       - name: An untagged release must list every commit it would ship
         if: github.event_name == 'merge_group'
-        uses: MustardSeedNetworks/.github/.github/actions/repo-checks@cdf41927adf1a004feb2065c545a476d8ec55277 # v1.20.0
+        uses: MustardSeedNetworks/.github/.github/actions/repo-checks@68586147295bbdb3a4b3358d2dda77df0e74f319 # v1.21.0
         with:
           checks: release-notes
 
@@ -1299,7 +1303,7 @@ jobs:
       # each PR's body, the way release-please will, and eject the PR instead
       # of losing the entry.
       # The script needs Node alone, so no npm cache is restored.
-      - uses: MustardSeedNetworks/.github/.github/actions/setup-node@cdf41927adf1a004feb2065c545a476d8ec55277 # v1.20.0
+      - uses: MustardSeedNetworks/.github/.github/actions/setup-node@68586147295bbdb3a4b3358d2dda77df0e74f319 # v1.21.0
         with:
           cache: ''
 
@@ -1326,7 +1330,7 @@ jobs:
           persist-credentials: false
 
       - name: Set up Go
-        uses: MustardSeedNetworks/.github/.github/actions/setup-go@cdf41927adf1a004feb2065c545a476d8ec55277 # v1.20.0
+        uses: MustardSeedNetworks/.github/.github/actions/setup-go@68586147295bbdb3a4b3358d2dda77df0e74f319 # v1.21.0
 
       - name: Run actionlint
         run: |
@@ -1366,7 +1370,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: MustardSeedNetworks/.github/.github/actions/setup-node@cdf41927adf1a004feb2065c545a476d8ec55277 # v1.20.0
+      - uses: MustardSeedNetworks/.github/.github/actions/setup-node@68586147295bbdb3a4b3358d2dda77df0e74f319 # v1.21.0
 
       - name: Install frontend dependencies
         working-directory: ui
@@ -1381,7 +1385,7 @@ jobs:
       # checks there, the data files here. See scripts/i18n/README.md and
       # msn-docs-internal/05-Engineering/I18N_CONVENTIONS.md.
       - name: Validate i18n (parity, glossary, banned vocab, etc.)
-        uses: MustardSeedNetworks/.github/.github/actions/i18n-validate@cdf41927adf1a004feb2065c545a476d8ec55277 # v1.20.0
+        uses: MustardSeedNetworks/.github/.github/actions/i18n-validate@68586147295bbdb3a4b3358d2dda77df0e74f319 # v1.21.0
 
   # ===========================================================================
   # Documentation Checks
@@ -1469,10 +1473,10 @@ jobs:
           persist-credentials: false
 
       - name: Set up Go
-        uses: MustardSeedNetworks/.github/.github/actions/setup-go@cdf41927adf1a004feb2065c545a476d8ec55277 # v1.20.0
+        uses: MustardSeedNetworks/.github/.github/actions/setup-go@68586147295bbdb3a4b3358d2dda77df0e74f319 # v1.21.0
 
       - name: Install libpcap-dev
-        uses: MustardSeedNetworks/.github/.github/actions/apt-install@cdf41927adf1a004feb2065c545a476d8ec55277 # v1.20.0
+        uses: MustardSeedNetworks/.github/.github/actions/apt-install@68586147295bbdb3a4b3358d2dda77df0e74f319 # v1.21.0
         # 20 rather than 10: the release path may now take three attempts with
         # 90s then 180s between them. A backstop, not a wait -- raising it
         # costs an ordinary run nothing.
@@ -1607,7 +1611,7 @@ jobs:
     permissions:
       contents: read
       actions: write
-    uses: MustardSeedNetworks/.github/.github/workflows/ci-e2e.yml@cdf41927adf1a004feb2065c545a476d8ec55277 # v1.20.0
+    uses: MustardSeedNetworks/.github/.github/workflows/ci-e2e.yml@68586147295bbdb3a4b3358d2dda77df0e74f319 # v1.21.0
     with:
       backend-result: ${{ needs.backend.result }}
       playwright-image: mcr.microsoft.com/playwright:v1.65.2-noble@sha256:d25b33f3d4d72b7cdc149823ebe8ced8df5d9cd2ceb543cfc92e1bfac071d2e5
@@ -1674,7 +1678,7 @@ jobs:
     permissions:
       contents: read
       id-token: write
-    uses: MustardSeedNetworks/.github/.github/workflows/actionable-errors.yml@cdf41927adf1a004feb2065c545a476d8ec55277 # v1.20.0
+    uses: MustardSeedNetworks/.github/.github/workflows/actionable-errors.yml@68586147295bbdb3a4b3358d2dda77df0e74f319 # v1.21.0
     with:
       ui-dir: ui/src
       go-dir: internal
@@ -1715,7 +1719,7 @@ jobs:
     permissions:
       contents: read
       id-token: write
-    uses: MustardSeedNetworks/.github/.github/workflows/phone-width.yml@cdf41927adf1a004feb2065c545a476d8ec55277 # v1.20.0
+    uses: MustardSeedNetworks/.github/.github/workflows/phone-width.yml@68586147295bbdb3a4b3358d2dda77df0e74f319 # v1.21.0
     with:
       base-url: https://127.0.0.1:8445
       prepare-command: ./scripts/build-backend-e2e.sh
@@ -1727,7 +1731,7 @@ jobs:
 
   codeql-alert-gate:
     name: CodeQL Alert Gate
-    uses: MustardSeedNetworks/.github/.github/workflows/codeql-alert-gate.yml@cdf41927adf1a004feb2065c545a476d8ec55277 # v1.20.0
+    uses: MustardSeedNetworks/.github/.github/workflows/codeql-alert-gate.yml@68586147295bbdb3a4b3358d2dda77df0e74f319 # v1.21.0
     permissions:
       security-events: read
 

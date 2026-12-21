@@ -16,22 +16,21 @@ import (
 )
 
 // The in-place update surface (ADR 0012). The daemon runs unprivileged and
-// never installs: it saves the operator's two opt-ins, looks for a newer
-// release while checking is on, and writes the install request a root-owned
-// trigger hands to `niac update --scheduled`.
+// never installs: it saves the operator's update mode, looks for a newer
+// release while the mode allows it, and writes the install request a
+// root-owned trigger hands to `niac update --scheduled`.
 
-// UpdateSettings is the persisted opt-in: checking for a newer release, and
-// installing it unattended, each off until an operator turns it on.
+// UpdateSettings is the persisted update mode: off, check (the default once
+// setup is complete) or automatic, and where releases come from.
 type UpdateSettings struct {
-	Check     bool   `json:"check"`
-	Automatic bool   `json:"automatic"`
-	Source    string `json:"source"`
+	Mode   update.Mode `json:"mode"`
+	Source string      `json:"source"`
 }
 
-// UpdateSettingsRequest changes both opt-ins at once. Automatic needs Check.
+// UpdateSettingsRequest sets the update mode. The source is set only on the
+// host, with `niac update --source`.
 type UpdateSettingsRequest struct {
-	Check     *bool `json:"check"`
-	Automatic *bool `json:"automatic"`
+	Mode update.Mode `json:"mode"`
 }
 
 // UpdateState is everything the Settings notice shows. Availability is null
@@ -119,28 +118,25 @@ func (s *Server) handleUpdateSettings(w http.ResponseWriter, r *http.Request) {
 	if !decodeJSONStrict(w, r, &req, MaxRequestBodySize) {
 		return
 	}
-	switch {
-	case req.Check == nil || req.Automatic == nil:
-		writeAPIError(w, r, apierr.New(apierr.InvalidInput,
-			"The update settings need both check and automatic.",
-			`Send {"check": true|false, "automatic": true|false}.`).WithField("body"))
-		return
-	case *req.Automatic && !*req.Check:
-		writeAPIError(w, r, apierr.New(apierr.InvalidInput,
-			"Installing updates automatically needs checking for updates on.",
-			"Turn on checking for updates as well, or leave automatic installs off.").WithField("automatic"))
+	if err := (update.Settings{Mode: req.Mode}).Validate(); err != nil {
+		writeAPIError(w, r, apierr.Wrap(err, apierr.InvalidInput,
+			`The update mode must be "off", "check" or "automatic".`,
+			`Send {"mode": "off"|"check"|"automatic"}.`).WithField("mode"))
 		return
 	}
 
 	s.updateMu.Lock()
 	settings, err := update.LoadSettings(s.cfg.DataDir)
 	if err != nil {
-		s.updateMu.Unlock()
-		writeAPIError(w, r, updateFileUnreadable(err))
-		return
+		// An update.json this release cannot read (one saved before the update
+		// mode existed, or damaged) is replaced by the mode the operator chose;
+		// a source it named is lost and is set again on the host.
+		s.logger.WarnContext(r.Context(), "replacing an unreadable update.json",
+			"event", "update.settings_replaced", "error", err)
+		settings = update.Settings{}
 	}
 	previous := settings
-	settings.Check, settings.Automatic = *req.Check, *req.Automatic
+	settings.Mode = req.Mode
 	err = update.SaveSettings(s.cfg.DataDir, settings)
 	s.updateMu.Unlock()
 	if err != nil {
@@ -151,8 +147,7 @@ func (s *Server) handleUpdateSettings(w http.ResponseWriter, r *http.Request) {
 	s.logger.InfoContext(r.Context(), "update settings changed",
 		"event", "update.settings_changed",
 		"user", auth.UserFromContext(r.Context()),
-		"check", settings.Check, "automatic", settings.Automatic,
-		"previous_check", previous.Check, "previous_automatic", previous.Automatic,
+		"mode", string(settings.Mode), "previous_mode", string(previous.Mode),
 		"source", settings.SourceSpec())
 	s.writeUpdateState(w, r, http.StatusOK)
 }
@@ -170,7 +165,7 @@ func (s *Server) handleUpdateCheck(w http.ResponseWriter, r *http.Request) {
 		writeAPIError(w, r, updateFileUnreadable(err))
 		return
 	}
-	if !settings.Check {
+	if !settings.CallsOut() {
 		writeAPIError(w, r, errUpdateCheckOff)
 		return
 	}
@@ -199,7 +194,7 @@ func (s *Server) handleUpdateInstall(w http.ResponseWriter, r *http.Request) {
 	}
 	avail, checked := s.updates.Last()
 	switch {
-	case !settings.Check:
+	case !settings.CallsOut():
 		s.updateMu.Unlock()
 		writeAPIError(w, r, errUpdateCheckOff)
 		return
@@ -210,7 +205,11 @@ func (s *Server) handleUpdateInstall(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	user := auth.UserFromContext(r.Context())
-	err = update.SaveRequest(s.cfg.DataDir, update.Request{RequestedAt: time.Now().UTC(), By: user})
+	err = update.SaveRequest(s.cfg.DataDir, update.Request{
+		Action:      update.ActionInstall,
+		RequestedAt: time.Now().UTC(),
+		By:          user,
+	})
 	s.updateMu.Unlock()
 	if err != nil {
 		writeAPIError(w, r, apierr.Wrap(err, apierr.Internal, "The install request could not be saved.",
@@ -245,16 +244,12 @@ func (s *Server) updateState() (UpdateState, error) {
 		return UpdateState{}, updateFileUnreadable(err)
 	}
 	state := UpdateState{
-		Settings: UpdateSettings{
-			Check:     settings.Check,
-			Automatic: settings.Automatic,
-			Source:    settings.SourceSpec(),
-		},
+		Settings:  UpdateSettings{Mode: settings.Mode, Source: settings.SourceSpec()},
 		RunActive: s.runActive(),
 	}
 	// The checker keeps its last answer until its next round; once checking
 	// is off that answer is no longer the operator's to see.
-	if avail, ok := s.updates.Last(); ok && settings.Check {
+	if avail, ok := s.updates.Last(); ok && settings.CallsOut() {
 		state.Availability = &avail
 	}
 	status, attempted, err := update.LoadStatus(dataDir)
@@ -276,10 +271,11 @@ func (s *Server) runActive() bool {
 	return s.daemon != nil && s.daemon.GetStatus().Running
 }
 
-var errUpdateCheckOff = apierr.New(apierr.Conflict, "Checking for updates is off.",
-	"Turn on checking for updates in Settings > About, or run `sudo niac update --check on` on the host.")
+var errUpdateCheckOff = apierr.New(apierr.Conflict, "Updates are off.",
+	"Choose Check and notify in Settings > About, or run `sudo niac update --mode check` on the host.")
 
 func updateFileUnreadable(err error) error {
 	return apierr.Wrap(err, apierr.Internal, "The update settings or status could not be read.",
-		"The service log names the file; deleting a damaged update.json restores the default (both opt-ins off).")
+		"The service log names the file. Run `sudo niac update --mode check` (or off, or automatic) on the host "+
+			"to replace an unreadable update.json; deleting it restores the default, check and notify.")
 }

@@ -279,7 +279,7 @@ func requireWithin(root, path string) error {
 	if err != nil || rel == "." || filepath.IsAbs(rel) ||
 		rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
 		return fmt.Errorf(
-			"refusing to register %s: it is not inside %s; run install.ps1 from the release archive",
+			"refusing to register %s: it is not inside %s; install NIAC with the MSI",
 			path,
 			root,
 		)

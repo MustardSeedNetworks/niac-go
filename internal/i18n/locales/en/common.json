@@ -84,15 +84,65 @@
     },
     "sessionExpired": "Your session has ended. Sign in again.",
     "setup": {
-      "alreadySetUp": "NIAC is already set up. Sign in instead.",
-      "codeHint": "Only someone who runs the NIAC host can claim NIAC. The command above shows the one-time code. It works until {{time}}.",
-      "codeInvalid": "That setup code does not match or has expired. Read the file again.",
-      "codeLabel": "Setup code",
+      "account": {
+        "code": "Setup code",
+        "codeFromLink": "The setup code came with your link.",
+        "expires": "The setup code works until {{time}}.",
+        "intro": "Only someone who runs the NIAC host can claim NIAC. The command below shows the one-time setup code.",
+        "required": "Required.",
+        "title": "Account"
+      },
+      "back": "Back",
+      "continue": "Continue",
       "headlessHint": "No browser on the host? Run niac setup --generate-password there instead.",
+      "progress": "Setup steps",
+      "rateLimited": "Too many attempts. Try again in {{seconds}} seconds.",
+      "readiness": {
+        "allReady": "The host is ready.",
+        "approve": "Approve",
+        "approveSubmit": "Confirm",
+        "consentOn": "On {{os}}:",
+        "installer": "Installer:",
+        "intro": "What the NIAC host still needs.",
+        "openSettings": "Open Settings",
+        "pending": "Open items stay in Settings.",
+        "recheck": "Check again",
+        "state": {
+          "approve": "Needs approval",
+          "consent": "Needs consent",
+          "missing": "Missing",
+          "ready": "Ready"
+        },
+        "title": "Host readiness"
+      },
+      "retry": "Try again",
+      "secure": {
+        "intro": "Add a second factor to the administrator account.",
+        "passkey": "Passkey",
+        "passkeyCancelled": "The passkey prompt closed without creating a passkey.",
+        "passkeyDone": "Passkey added.",
+        "passkeyUnsupported": "This browser cannot create a passkey.",
+        "skip": "Skip for now",
+        "title": "Secure your account",
+        "totp": "Authenticator app",
+        "totpCode": "Code from the app",
+        "totpConfirm": "Verify",
+        "totpDone": "Authenticator app added.",
+        "totpSecret": "Or enter this key in the app:"
+      },
+      "statusError": "Setup cannot start",
+      "stepOf": "Step {{step}} of {{total}}",
       "submit": "Create account",
-      "submitting": "Creating account...",
       "subtitle": "Create the administrator account. NIAC has no default password.",
-      "title": "Set up NIAC"
+      "title": "Set up NIAC",
+      "updates": {
+        "label": "Updates",
+        "off": "Off",
+        "offDescription": "NIAC makes no update request at all. Choose this on a network without internet access.",
+        "on": "On (recommended)",
+        "onDescription": "NIAC looks for a newer release every 6 hours and shows it in Settings for an administrator to install. Every release is verified before it is installed.",
+        "title": "Updates"
+      }
     },
     "signOut": "Sign out",
     "signOutUnconfirmed": "Sign-out could not be confirmed with NIAC. Close the browser to end the session, or sign in and sign out again.",

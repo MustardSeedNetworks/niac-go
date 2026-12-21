@@ -59,15 +59,65 @@
     },
     "sessionExpired": "Su sesión ha terminado. Vuelva a iniciar sesión.",
     "setup": {
-      "alreadySetUp": "NIAC ya está configurado. Inicie sesión.",
-      "codeHint": "Solo quien administra el equipo de NIAC puede configurarlo. El comando de arriba muestra el código de un solo uso. Es válido hasta las {{time}}.",
-      "codeInvalid": "Ese código de configuración no coincide o ha caducado. Vuelva a leer el archivo.",
-      "codeLabel": "Código de configuración",
+      "account": {
+        "code": "Código de configuración",
+        "codeFromLink": "El código de configuración llegó con su enlace.",
+        "expires": "El código de configuración es válido hasta las {{time}}.",
+        "intro": "Solo quien administra el equipo de NIAC puede configurarlo. El comando de abajo muestra el código de un solo uso.",
+        "required": "Obligatorio.",
+        "title": "Cuenta"
+      },
+      "back": "Atrás",
+      "continue": "Continuar",
       "headlessHint": "¿No hay navegador en el equipo? Ejecute allí niac setup --generate-password.",
+      "progress": "Pasos de la configuración",
+      "rateLimited": "Demasiados intentos. Vuelva a intentarlo en {{seconds}} segundos.",
+      "readiness": {
+        "allReady": "El equipo está listo.",
+        "approve": "Aprobar",
+        "approveSubmit": "Confirmar",
+        "consentOn": "En {{os}}:",
+        "installer": "Instalador:",
+        "intro": "Lo que aún necesita el equipo de NIAC.",
+        "openSettings": "Abrir Configuración",
+        "pending": "Los puntos pendientes siguen en Configuración.",
+        "recheck": "Comprobar de nuevo",
+        "state": {
+          "approve": "Requiere aprobación",
+          "consent": "Requiere consentimiento",
+          "missing": "Falta",
+          "ready": "Listo"
+        },
+        "title": "Preparación del equipo"
+      },
+      "retry": "Reintentar",
+      "secure": {
+        "intro": "Añada un segundo factor a la cuenta de administrador.",
+        "passkey": "Llave de acceso",
+        "passkeyCancelled": "El aviso de la llave de acceso se cerró sin crear ninguna.",
+        "passkeyDone": "Llave de acceso añadida.",
+        "passkeyUnsupported": "Este navegador no puede crear llaves de acceso.",
+        "skip": "Omitir por ahora",
+        "title": "Proteja su cuenta",
+        "totp": "Aplicación de autenticación",
+        "totpCode": "Código de la aplicación",
+        "totpConfirm": "Verificar",
+        "totpDone": "Aplicación de autenticación añadida.",
+        "totpSecret": "O introduzca esta clave en la aplicación:"
+      },
+      "statusError": "La configuración no puede empezar",
+      "stepOf": "Paso {{step}} de {{total}}",
       "submit": "Crear cuenta",
-      "submitting": "Creando la cuenta...",
       "subtitle": "Cree la cuenta de administrador. NIAC no tiene contraseña predeterminada.",
-      "title": "Configurar NIAC"
+      "title": "Configurar NIAC",
+      "updates": {
+        "label": "Actualizaciones",
+        "off": "Desactivadas",
+        "offDescription": "NIAC no hace ninguna solicitud de actualización. Elija esto en una red sin acceso a internet.",
+        "on": "Activadas (recomendado)",
+        "onDescription": "NIAC busca una versión más reciente cada 6 horas y la muestra en Configuración para que un administrador la instale. Cada versión se verifica antes de instalarse.",
+        "title": "Actualizaciones"
+      }
     },
     "signOut": "Cerrar sesión",
     "signOutUnconfirmed": "No se pudo confirmar el cierre de sesión con NIAC. Cierre el navegador para terminar la sesión, o inicie sesión y vuelva a cerrarla.",

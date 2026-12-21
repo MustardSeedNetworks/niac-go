@@ -21,6 +21,7 @@ import (
 	"github.com/MustardSeedNetworks/roots/pkg/recovery"
 	"github.com/MustardSeedNetworks/roots/pkg/securedir"
 	"github.com/MustardSeedNetworks/roots/pkg/setupcode"
+	"github.com/MustardSeedNetworks/roots/pkg/update"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/api/account"
 	"github.com/MustardSeedNetworks/niac-go/internal/api/ratelimit"
@@ -110,8 +111,13 @@ func (h *accountHarness) setupCode() string {
 // setUp completes first-run setup and returns the session cookies.
 func (h *accountHarness) setUp() []*http.Cookie {
 	h.t.Helper()
-	rec := h.do(http.MethodPost, "/api/v1/setup/complete",
-		`{"code":"`+h.setupCode()+`","username":"admin","password":"`+accountTestPassword+`"}`, nil, nil)
+	rec := h.do(
+		http.MethodPost,
+		"/api/v1/setup/complete",
+		`{"code":"`+h.setupCode()+`","username":"admin","password":"`+accountTestPassword+`","updates":"off"}`,
+		nil,
+		nil,
+	)
 	if rec.Code != http.StatusOK {
 		h.t.Fatalf("setup: %d %s", rec.Code, rec.Body)
 	}
@@ -160,7 +166,10 @@ func TestSetupStatusShapes(t *testing.T) {
 		t.Fatalf("status: %d %s", rec.Code, rec.Body)
 	}
 	if got, want := jsonKeys(t, rec.Body.Bytes()),
-		[]string{"defaultUsername", "expiresAt", "needsSetup", "setupCodeStep"}; !slices.Equal(got, want) {
+		[]string{"defaultUpdates", "defaultUsername", "expiresAt", "needsSetup", "setupCodeStep"}; !slices.Equal(
+		got,
+		want,
+	) {
 		t.Fatalf("pending keys = %v, want %v", got, want)
 	}
 	var body setupcode.Status
@@ -168,7 +177,7 @@ func TestSetupStatusShapes(t *testing.T) {
 		t.Fatal(err)
 	}
 	if !body.NeedsSetup || body.DefaultUsername != setupcode.DefaultUsername || body.ExpiresAt == nil ||
-		body.SetupCodeStep == nil {
+		body.SetupCodeStep == nil || body.DefaultUpdates != setupcode.UpdatesOn {
 		t.Fatalf("pending status = %s", rec.Body)
 	}
 	// The page shows the exact step, which names the file it reads.
@@ -212,20 +221,27 @@ func TestSetupComplete(t *testing.T) {
 		wantErr  string
 	}{
 		{"wrong code", func(string) string {
-			return `{"code":"nope","username":"admin","password":"` + accountTestPassword + `"}`
+			return `{"code":"nope","username":"admin","password":"` + accountTestPassword + `","updates":"off"}`
 		}, http.StatusForbidden, `"code":"permission_denied","message":"The setup code does not match`},
 		{"weak password", func(c string) string {
-			return `{"code":"` + c + `","username":"admin","password":"short"}`
+			return `{"code":"` + c + `","username":"admin","password":"short","updates":"off"}`
 		}, http.StatusBadRequest, `"code":"invalid_input","message":"Use at least`},
 		{"bad username", func(c string) string {
-			return `{"code":"` + c + `","username":"a b","password":"` + accountTestPassword + `"}`
+			return `{"code":"` + c + `","username":"a b","password":"` + accountTestPassword + `","updates":"off"}`
 		}, http.StatusBadRequest, `"code":"invalid_input","message":"That username is not valid.`},
 		// The code is checked before the username rule.
 		{"wrong code and bad username", func(string) string {
-			return `{"code":"nope","username":"a b","password":"` + accountTestPassword + `"}`
+			return `{"code":"nope","username":"a b","password":"` + accountTestPassword + `","updates":"off"}`
 		}, http.StatusForbidden, `"code":"permission_denied","message":"The setup code does not match`},
+		// The update choice is required; refusing it leaves the code valid.
+		{"no update choice", func(c string) string {
+			return `{"code":"` + c + `","username":"admin","password":"` + accountTestPassword + `"}`
+		}, http.StatusBadRequest, `"code":"invalid_input","message":"Choose whether updates are on or off.`},
+		{"update choice not on or off", func(c string) string {
+			return `{"code":"` + c + `","username":"admin","password":"` + accountTestPassword + `","updates":"check"}`
+		}, http.StatusBadRequest, `"field":"updates"`},
 		{"unknown field", func(c string) string {
-			return `{"code":"` + c + `","username":"admin","password":"x","role":"root"}`
+			return `{"code":"` + c + `","username":"admin","password":"x","updates":"off","role":"root"}`
 		}, http.StatusBadRequest, ""},
 	}
 	for _, tt := range tests {
@@ -238,9 +254,30 @@ func TestSetupComplete(t *testing.T) {
 			}
 			// A refused setup leaves the code valid for another try.
 			rec = h.do(http.MethodPost, "/api/v1/setup/complete",
-				`{"code":"`+code+`","username":"admin","password":"`+accountTestPassword+`"}`, nil, nil)
+				`{"code":"`+code+`","username":"admin","password":"`+accountTestPassword+`","updates":"off"}`, nil, nil)
 			if rec.Code != http.StatusOK {
 				t.Fatalf("retry with the same code = %d %s", rec.Code, rec.Body)
+			}
+		})
+	}
+}
+
+// TestSetupCompleteSavesTheUpdateChoice: the choice lands in the update.json
+// the update handlers read, as the mode it maps to.
+func TestSetupCompleteSavesTheUpdateChoice(t *testing.T) {
+	for _, tt := range []struct {
+		updates string
+		want    update.Mode
+	}{{"on", update.ModeCheck}, {"off", update.ModeOff}} {
+		t.Run(tt.updates, func(t *testing.T) {
+			h := newAccountHarness(t)
+			rec := h.do(http.MethodPost, "/api/v1/setup/complete", `{"code":"`+h.setupCode()+
+				`","username":"admin","password":"`+accountTestPassword+`","updates":"`+tt.updates+`"}`, nil, nil)
+			if rec.Code != http.StatusOK {
+				t.Fatalf("setup = %d %s", rec.Code, rec.Body)
+			}
+			if got, err := update.LoadSettings(h.server.cfg.DataDir); err != nil || got.Mode != tt.want {
+				t.Fatalf("saved = %+v (%v), want mode %s", got, err, tt.want)
 			}
 		})
 	}
@@ -263,7 +300,7 @@ func TestSetupSetsSecureSessionCookies(t *testing.T) {
 	if rec = h.do(
 		http.MethodPost,
 		"/api/v1/setup/complete",
-		`{"code":"x","username":"admin","password":"`+accountTestPassword+`"}`,
+		`{"code":"x","username":"admin","password":"`+accountTestPassword+`","updates":"off"}`,
 		nil,
 		nil,
 	); rec.Code != http.StatusConflict {

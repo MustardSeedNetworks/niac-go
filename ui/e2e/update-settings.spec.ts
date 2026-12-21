@@ -1,14 +1,15 @@
 import { expect, type Page, test } from '@playwright/test';
 
 /**
- * ADR 0012: Settings > About > Updates. Both opt-ins start off; a newer
- * release shows its version and notes, and an administrator can install it.
+ * ADR 0012: Settings > About > Updates. The mode is Off, Check and notify, or
+ * Install automatically; a newer release shows its version and notes, and an
+ * administrator can install it.
  * The update API is mocked here: the browser must never reach a real release
  * server, and the daemon's side is covered by internal/api's update tests.
  */
 
 interface MockState {
-  settings: { check: boolean; automatic: boolean; source: string };
+  settings: { mode: 'off' | 'check' | 'automatic'; source: string };
   availability: {
     checkedAt: string;
     running: string;
@@ -35,12 +36,9 @@ async function mockUpdates(page: Page, initial: MockState) {
   const state = structuredClone(initial);
   await page.route('**/api/v1/update', (route) => route.fulfill({ json: state }));
   await page.route('**/api/v1/update/settings', async (route) => {
-    const body = route.request().postDataJSON() as {
-      check: boolean;
-      automatic: boolean;
-    };
-    state.settings = { ...state.settings, ...body };
-    if (!body.check) state.availability = null;
+    const body = route.request().postDataJSON() as { mode: MockState['settings']['mode'] };
+    state.settings = { ...state.settings, mode: body.mode };
+    if (body.mode === 'off') state.availability = null;
     await route.fulfill({ json: state });
   });
   await page.route('**/api/v1/update/check', async (route) => {
@@ -58,45 +56,43 @@ async function openUpdates(page: Page) {
 }
 
 const OFF: MockState = {
-  settings: { check: false, automatic: false, source: 'github' },
+  settings: { mode: 'off', source: 'github' },
   availability: null,
   lastAttempt: null,
   requestPending: false,
   runActive: false,
 };
 
-test('the update toggles round-trip and survive a reload', async ({ page }) => {
+test('the update mode round-trips and survives a reload', async ({ page }) => {
   await page.route('**/api/v1/auth/scope', (route) => route.fulfill({ json: { scope: 'admin' } }));
   const state = await mockUpdates(page, OFF);
   await openUpdates(page);
 
-  const check = page.getByTestId('update-check-toggle');
-  const automatic = page.getByTestId('update-automatic-toggle');
-  await expect(check).not.toBeChecked();
-  await expect(automatic).toBeDisabled();
+  await expect(page.getByTestId('update-mode-off')).toBeChecked();
 
-  await check.click();
-  await expect(check).toBeChecked();
-  await automatic.click();
-  await expect(automatic).toBeChecked();
-  expect(state.settings).toMatchObject({ check: true, automatic: true });
+  // The radios are controlled: each shows checked once the daemon saved it.
+  await page.getByTestId('update-mode-check').click();
+  await expect(page.getByTestId('update-notice')).toContainText('NIAC 99.0.0 is available');
+  await page.getByTestId('update-mode-automatic').click();
+  await expect(page.getByTestId('update-mode-automatic')).toBeChecked();
+  expect(state.settings.mode).toBe('automatic');
 
   await page.reload();
   await page.getByTestId('sidebar-desktop').getByTestId('rail-settings').click();
   await page.getByTestId('settings-drawer').getByRole('tab', { name: 'About' }).click();
-  await expect(page.getByTestId('update-check-toggle')).toBeChecked();
-  await expect(page.getByTestId('update-automatic-toggle')).toBeChecked();
+  await expect(page.getByTestId('update-mode-automatic')).toBeChecked();
 
-  await page.getByTestId('update-check-toggle').click();
-  await expect(page.getByTestId('update-automatic-toggle')).not.toBeChecked();
-  expect(state.settings).toMatchObject({ check: false, automatic: false });
+  await page.getByTestId('update-mode-off').click();
+  await expect(page.getByTestId('update-mode-off')).toBeChecked();
+  await expect(page.getByTestId('update-notice')).toHaveCount(0);
+  expect(state.settings.mode).toBe('off');
 });
 
 test('an administrator sees the new version, its notes and Install', async ({ page }) => {
   await page.route('**/api/v1/auth/scope', (route) => route.fulfill({ json: { scope: 'admin' } }));
   await mockUpdates(page, {
     ...OFF,
-    settings: { ...OFF.settings, check: true },
+    settings: { ...OFF.settings, mode: 'check' },
     availability: AVAILABLE,
   });
   await openUpdates(page);
@@ -113,7 +109,7 @@ test('anyone else sees the notice but no Install', async ({ page }) => {
   );
   await mockUpdates(page, {
     ...OFF,
-    settings: { ...OFF.settings, check: true },
+    settings: { ...OFF.settings, mode: 'check' },
     availability: AVAILABLE,
   });
   await openUpdates(page);
@@ -121,5 +117,5 @@ test('anyone else sees the notice but no Install', async ({ page }) => {
   await expect(page.getByTestId('update-notice')).toContainText('NIAC 99.0.0 is available');
   await expect(page.getByTestId('update-install-open')).toHaveCount(0);
   await expect(page.getByTestId('update-install-admin-only')).toBeVisible();
-  await expect(page.getByTestId('update-check-toggle')).toBeDisabled();
+  await expect(page.getByTestId('update-mode-check')).toBeDisabled();
 });

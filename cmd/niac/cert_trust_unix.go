@@ -13,6 +13,8 @@ import (
 	"strconv"
 	"strings"
 	"syscall"
+
+	"github.com/MustardSeedNetworks/roots/pkg/securedir"
 )
 
 // writableByOthers is any group or world write bit.
@@ -216,4 +218,19 @@ func withinDir(path, dir string) bool {
 // certTrust alone.
 func (t certTrust) vouchesFor(path string) bool {
 	return t.hasService && withinDir(path, t.serviceRoot)
+}
+
+// readerTrust adds the packaged service account to trust when dataDir is that
+// account's state directory, for a root verb that only reads it, such as the
+// setup-complete check. It must not reach anything that writes there: a file
+// root created would be one the daemon cannot read.
+func readerTrust(dataDir string, trust securedir.Options) securedir.Options {
+	return localCertTrust().reader(dataDir, trust)
+}
+
+func (t certTrust) reader(dataDir string, trust securedir.Options) securedir.Options {
+	if t.hasService && withinDir(filepath.Clean(dataDir), t.serviceRoot) {
+		trust.ExtraTrustedUIDs = append(slices.Clone(trust.ExtraTrustedUIDs), t.serviceUID)
+	}
+	return trust
 }

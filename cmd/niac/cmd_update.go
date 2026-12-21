@@ -32,8 +32,7 @@ import (
 const updateCommandName = "update"
 
 type updateOptions struct {
-	check     string
-	automatic string
+	mode      string
 	source    string
 	scheduled bool
 }
@@ -43,16 +42,17 @@ func addUpdateCommand(root *cobra.Command, info versionInfo) {
 	var opts updateOptions
 	cmd := &cobra.Command{
 		Use:   updateCommandName,
-		Short: "Install the newest NIAC release in place, or set the update opt-ins",
-		Long: `Install the newest NIAC release in place, or turn update checking and
-automatic installs on or off. Run it as root (Administrator on Windows).
+		Short: "Install the newest NIAC release in place, or set the update mode",
+		Long: `Install the newest NIAC release in place, or set the update mode. Run it
+as root (Administrator on Windows).
 
-Both opt-ins are off on a new install, and while both are off NIAC makes no
-update request at all:
-  --check on       the daemon looks for a newer release every 6 hours and
-                   Settings > About shows it, with an Install button
-  --automatic on   the daily update timer installs a newer release unattended;
-                   it needs --check on
+NIAC makes no update request before first-run setup is complete; setup asks
+whether updates are on (check) or off. Afterwards --mode sets one of:
+  off         no update request at all: the air-gapped choice
+  check       the daemon looks for a newer release every 6 hours and
+              Settings > About shows it, with an Install button (the default)
+  automatic   as check, and the daily update timer also installs a newer
+              release unattended
 
 Every release is verified offline against its signature, checksum and build
 provenance before anything is touched; no flag skips a check. The running
@@ -68,8 +68,8 @@ automatic install waits for the next daily run.
 
 --scheduled is what the update triggers run (the niac-update timer and path
 units on Linux, com.niac.update on macOS, the scheduled task on Windows). It
-installs only when an administrator pressed Install or automatic installs are
-on, and otherwise exits before any network call.
+installs only when an administrator pressed Install or the mode is automatic,
+and otherwise exits before any network call.
 
 Sources:
   github                  this product's GitHub releases (default)
@@ -78,13 +78,13 @@ Sources:
   /srv/niac-releases      an air-gapped directory with the same layout`,
 		Args: cobra.NoArgs,
 		Example: `  # Look for new releases and show them in Settings
-  sudo niac update --check on
+  sudo niac update --mode check
 
   # Also install them automatically, daily
-  sudo niac update --check on --automatic on
+  sudo niac update --mode automatic
 
-  # Turn both off
-  sudo niac update --check off
+  # Make no update request at all
+  sudo niac update --mode off
 
   # Install the newest release now
   sudo niac update
@@ -97,10 +97,8 @@ Sources:
 			return runUpdateCommand(cmd.Context(), cmd.OutOrStdout(), info, opts, set)
 		},
 	}
-	cmd.Flags().StringVar(&opts.check, "check", "",
-		`Turn update checking "on" or "off"; off also turns automatic installs off`)
-	cmd.Flags().StringVar(&opts.automatic, "automatic", "",
-		`Turn automatic installs "on" or "off"; on needs checking on`)
+	cmd.Flags().StringVar(&opts.mode, "mode", "",
+		`Set the update mode: "off", "check" or "automatic"`)
 	cmd.Flags().StringVar(&opts.source, "source", "",
 		`Where releases come from: "github", an https:// mirror, or an absolute directory`)
 	cmd.Flags().BoolVar(&opts.scheduled, "scheduled", false,
@@ -111,7 +109,7 @@ Sources:
 func runUpdateCommand(
 	ctx context.Context, out io.Writer, info versionInfo, opts updateOptions, set map[string]bool,
 ) error {
-	settingsFlags := set["check"] || set["automatic"]
+	settingsFlags := set["mode"]
 	switch {
 	case opts.scheduled && (settingsFlags || set["source"]):
 		return errors.New("--scheduled takes no other flag: it installs from the saved source")
@@ -148,14 +146,16 @@ func runUpdateCommand(
 		case errors.Is(err, update.ErrRunActive):
 			return errors.New("a simulation is running; stop it (Stop on the Simulation page, " +
 				"or `niac simulation stop`) and run the update again")
+		case errors.Is(err, update.ErrHeld):
+			return fmt.Errorf("%w: an administrator rolled it back; press Install in Settings > About "+
+				"to install it again", err)
 		}
 		return err
 	}
 }
 
-// changeUpdateSettings saves the opt-ins. Automatic installs need checking on;
-// turning checking off turns them off too, so the saved pair is always one
-// the daemon and the triggers agree on.
+// changeUpdateSettings saves the update mode, and the source when --source is
+// given with it.
 func changeUpdateSettings(
 	out io.Writer, log *slog.Logger, dataDir string, opts updateOptions, set map[string]bool,
 ) error {
@@ -172,8 +172,15 @@ func changeUpdateSettings(
 		return err
 	}
 	previous, err := update.LoadSettings(dataDir)
+	if err != nil && !set["mode"] {
+		return fmt.Errorf("%w; run it again with --mode to replace the file", err)
+	}
 	if err != nil {
-		return err
+		// A file this release cannot read (saved before the update mode
+		// existed, or damaged) is replaced by the mode given; a source it named
+		// is lost unless --source is given too.
+		log.Warn("replacing an unreadable update.json", "event", "update.settings_replaced", "error", err)
+		previous = update.Settings{}
 	}
 	settings, err := applyUpdateFlags(previous, opts, set)
 	if err != nil {
@@ -183,33 +190,19 @@ func changeUpdateSettings(
 		return err
 	}
 	log.Info("update settings changed", "event", "update.settings_changed", "user", "root",
-		"check", settings.Check, "automatic", settings.Automatic,
-		"previous_check", previous.Check, "previous_automatic", previous.Automatic,
+		"mode", string(settings.Mode), "previous_mode", string(previous.Mode),
 		"source", settings.SourceSpec())
 	_, _ = fmt.Fprintln(out, describeUpdateSettings(settings))
 	return nil
 }
 
 func applyUpdateFlags(settings update.Settings, opts updateOptions, set map[string]bool) (update.Settings, error) {
-	if set["check"] {
-		on, err := parseOnOff("--check", opts.check)
-		if err != nil {
-			return settings, err
+	if set["mode"] {
+		mode := update.Mode(opts.mode)
+		if err := (update.Settings{Mode: mode}).Validate(); err != nil {
+			return settings, fmt.Errorf("--mode: %w", err)
 		}
-		settings.Check = on
-		if !on {
-			settings.Automatic = false
-		}
-	}
-	if set["automatic"] {
-		on, err := parseOnOff("--automatic", opts.automatic)
-		if err != nil {
-			return settings, err
-		}
-		settings.Automatic = on
-	}
-	if settings.Automatic && !settings.Check {
-		return settings, errors.New("automatic installs need checking on: add --check on")
+		settings.Mode = mode
 	}
 	if set["source"] {
 		settings.Source = opts.source
@@ -217,24 +210,14 @@ func applyUpdateFlags(settings update.Settings, opts updateOptions, set map[stri
 	return settings, nil
 }
 
-func parseOnOff(flag, value string) (bool, error) {
-	switch value {
-	case "on":
-		return true, nil
-	case "off":
-		return false, nil
-	}
-	return false, fmt.Errorf(`%s takes "on" or "off", not %q`, flag, value)
-}
-
 func describeUpdateSettings(settings update.Settings) string {
-	switch {
-	case settings.Automatic:
-		return "Update checking and automatic installs are on, from " + settings.SourceSpec() + "."
-	case settings.Check:
-		return "Update checking is on, from " + settings.SourceSpec() + "; automatic installs are off."
+	if settings.Automatic() {
+		return "Updates are automatic: NIAC checks " + settings.SourceSpec() + " and installs new releases daily."
 	}
-	return "Update checking and automatic installs are off: NIAC makes no update request."
+	if settings.CallsOut() {
+		return "Updates are on: NIAC checks " + settings.SourceSpec() + " and shows new releases in Settings."
+	}
+	return "Updates are off: NIAC makes no update request."
 }
 
 // ensureUpdateDataDir creates a data directory the service has not created
@@ -254,19 +237,23 @@ func ensureUpdateDataDir(dataDir string) error {
 // setupComplete is the update gate's setup predicate for the verb, which runs
 // as root beside the daemon: it reads the credential store under dataDir on
 // every call, so it sees a claim the daemon made after the verb started, and
-// never creates the store.
+// never creates the store. The packaged Linux daemon owns its data directory
+// as its own account, which the read trusts as well.
 func setupComplete(dataDir string) func() (bool, error) {
 	return func() (bool, error) {
 		trust, err := setupTrust(dataDir, windowsDataDir(), credstore.ProcessTrust)
 		if err != nil {
 			return false, err
 		}
+		trust = readerTrust(dataDir, trust)
 		return credstore.ClaimedAt(account.DirsUnder(dataDir).Store, credstore.Options{Trust: trust})
 	}
 }
 
 // scheduledUpdate is what the triggers run. It decides from the data
-// directory alone, before any network call, whether anything is due. The
+// directory alone, before any network call, whether anything is due. A
+// rollback request is due whatever the update mode, because it makes no
+// network request; the updater dispatches on the request's action. The
 // updater takes a due request only once it holds the run lock, so a request
 // made while a simulation runs is left in place: the daemon raises it again
 // when the last simulation stops, so it installs then.
@@ -276,7 +263,7 @@ func scheduledUpdate(
 ) error {
 	trigger, settings, dropped, err := update.Due(dataDir, setupComplete)
 	if dropped {
-		log.InfoContext(ctx, "an install request was dropped: checking for updates is off",
+		log.InfoContext(ctx, "an install request was dropped: updates are off",
 			"event", "update.skipped", "reason", "off")
 	}
 	if err != nil || trigger == update.TriggerNone {
@@ -286,6 +273,10 @@ func scheduledUpdate(
 	err = install(settings.SourceSpec())
 	switch {
 	case errors.Is(err, update.ErrNotNewer):
+		return nil
+	case errors.Is(err, update.ErrHeld):
+		log.InfoContext(ctx, "the newest release was rolled back; it installs again only on request",
+			"event", "update.skipped", "reason", "held")
 		return nil
 	case errors.Is(err, update.ErrRunActive):
 		log.InfoContext(ctx, "a simulation is running; the update waits for it to stop",
@@ -308,9 +299,11 @@ func installUpdate(ctx context.Context, log *slog.Logger, dataDir, running, sour
 	return err
 }
 
-// runUpdater runs the updater, which takes the install request once it holds
-// the run lock. A failure before that point takes the request too, so a
-// request still causes at most one attempt.
+// runUpdater runs the updater, which takes the request once it holds the run
+// lock and installs or rolls back as it asks. A failure before that point
+// takes the request too, so a request still causes at most one attempt.
+// newUpdater makes no network request, so a rollback never needs the saved
+// source to be reachable.
 func runUpdater(ctx context.Context, log *slog.Logger, dataDir, running, source string) (string, error) {
 	updater, err := newUpdater(ctx, log, dataDir, running, source)
 	if err != nil {
@@ -318,7 +311,11 @@ func runUpdater(ctx context.Context, log *slog.Logger, dataDir, running, source 
 		return "", errors.Join(err, takeErr)
 	}
 	installed, err := updater.Run(ctx)
-	if err == nil {
+	switch {
+	case err != nil:
+	case update.Newer(running, installed):
+		log.InfoContext(ctx, "NIAC rolled back", "event", "update.reverted", "to", installed)
+	default:
 		log.InfoContext(ctx, "NIAC updated", "event", "update.installed", "to", installed)
 	}
 	return installed, err
