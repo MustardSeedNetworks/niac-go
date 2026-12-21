@@ -96,6 +96,7 @@
         "passkey": "Llave de acceso",
         "passkeyCancelled": "El aviso de la llave de acceso se cerró sin crear ninguna.",
         "passkeyDone": "Llave de acceso añadida.",
+        "passkeyRecovers": "Esta llave de acceso también puede restablecer su contraseña si la olvida.",
         "passkeyUnsupported": "Este navegador no puede crear llaves de acceso.",
         "skip": "Omitir por ahora",
         "title": "Proteja su cuenta",

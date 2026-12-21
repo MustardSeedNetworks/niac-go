@@ -151,6 +151,7 @@ describe('AuthGate', () => {
     expect(await screen.findByTestId('setup-code-command')).toHaveTextContent(
       'sudo -u niac cat /var/lib/niac/auth-setup/setup-code',
     );
+    expect(screen.getByTestId('setup-code-command-copy')).toHaveTextContent('auth.hostCommand.copy');
     expect(screen.getByTestId('setup-username')).toHaveValue('admin');
     await fillAccount('  code-123 ');
     // On is pre-selected; an air-gapped operator picks Off before the claim.
