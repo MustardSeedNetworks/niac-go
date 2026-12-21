@@ -1,6 +1,6 @@
 # ADR 0010: Password step-up for actions that change the host
 
-**Status:** Accepted (2026-12-09)
+**Status:** Amended (2026-12-09; 2026-12-21 by ADR 0013)
 
 ## Context
 
@@ -48,7 +48,10 @@ Actions that change the host, rather than NIAC's own configuration, need a
 **Guarded today:** interface approval (`POST /api/v1/attachment-policies`),
 changing an approval's mode (`PUT /api/v1/attachment-policies`), removing an
 approval (`DELETE /api/v1/attachment-policies`) and restarting NIAC
-(`POST /api/v1/service/restart`). Each later host action is added to this list
+(`POST /api/v1/service/restart`). Adding or removing the authenticator
+app (`POST /api/v1/auth/totp/begin`, `POST /api/v1/auth/totp/disable`) is
+guarded too, though it changes the account rather than the host: a stolen
+session must not be able to swap the second factor (ADR 0013). Each later host action is added to this list
 when it lands. Trusting the certificate needs no step-up: it is a download of the
 public certificate that the browser's own computer installs.
 Ordinary configuration (devices, scenarios, simulation start and stop) is not

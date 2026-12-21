@@ -15,9 +15,10 @@ people and the diffs. Format matches the sibling repos (seed/stem).
 | [0007](0007-json-wire-casing-convention.md) | JSON wire-casing convention (camelCase API, no exceptions) | Accepted |
 | [0008](0008-multi-vlan-segment-playback.md) | Multi-VLAN segment playback (tagged + untagged, per-segment config) | Amended |
 | [0009](0009-routed-fabric-and-physical-attachments.md) | Routed fabric separated from physical attachments | Amended |
-| [0010](0010-password-step-up-for-host-actions.md) | Password step-up for actions that change the host | Accepted |
+| [0010](0010-password-step-up-for-host-actions.md) | Password step-up for actions that change the host | Amended |
 | [0011](0011-root-approval-helper.md) | Root helper records interface approvals for the Linux service account | Accepted |
 | [0012](0012-in-place-update.md) | In-place update waits for the simulation to stop | Accepted |
+| [0013](0013-second-factor-and-password-change.md) | Authenticator second factor and password change | Accepted |
 
 Status values: Proposed · Accepted · Amended · Superseded.
 
