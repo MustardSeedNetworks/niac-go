@@ -2366,6 +2366,11 @@ niac version --json
 `niac service` registers only on Windows, so it is absent from the generated
 reference above, which is produced on Linux and macOS. It manages the Windows
 service: `niac service install`, `uninstall`, `start`, `stop` and `status`.
+`install` registers only the binary under `%ProgramFiles%\NiAC`, where the
+MSI puts it, and run again it updates the existing registration. `start`, `stop`
+and `uninstall` wait until the service manager reports the change, and
+`uninstall` leaves the data directory in place. Run them from an elevated
+prompt.
 
 ## Commands that need root
 

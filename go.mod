@@ -10,7 +10,6 @@ require (
 	github.com/gopacket/gopacket v1.8.1
 	github.com/gosnmp/gosnmp v1.47.0
 	github.com/invopop/jsonschema v0.14.0
-	github.com/kardianos/service v1.3.0
 	github.com/mattn/go-isatty v0.0.24
 	github.com/pquerna/otp v1.5.0
 	github.com/spf13/cobra v1.10.2
