@@ -225,12 +225,19 @@ for (const pack of PACKS) {
 test('a group opens in place and stays open across a reload', async ({ page }) => {
   const pack = 'campus';
   const topology = readPack(pack);
+  // The canvas reveals the overview as it mounts, so the group count is read
+  // from the layout it opens on, not from the canvas partway through.
+  const before = buildLayout(
+    topology.nodes,
+    mergeLinks(topology.links, []),
+    'hierarchical',
+    new Set(),
+  ).nodes.filter((node) => node.type === 'deviceGroup').length;
   await disableAnimations(page);
   await servePack(page, pack, topology);
   await page.goto('/topology');
   const groups = page.getByTestId('topology-group-node');
-  await expect(groups.first()).toBeVisible({ timeout: 30_000 });
-  const before = await groups.count();
+  await expect(groups).toHaveCount(before, { timeout: 30_000 });
   const members = Number(await groups.first().getByTestId('topology-group-count').textContent());
 
   const opened = await groups
@@ -247,7 +254,6 @@ test('a group opens in place and stays open across a reload', async ({ page }) =
   await expect(groups).toHaveCount(before - 1);
 
   await page.reload();
-  await expect(groups.first()).toBeVisible({ timeout: 30_000 });
-  await expect(groups).toHaveCount(before - 1);
+  await expect(groups).toHaveCount(before - 1, { timeout: 30_000 });
   await expect(page.locator(`.react-flow__node[data-id="${opened}"]`)).toHaveCount(0);
 });
