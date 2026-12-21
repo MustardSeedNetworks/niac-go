@@ -160,7 +160,9 @@
       "hint": "This changes the host, so NIAC asks for your password again.",
       "label": "Your NIAC password"
     },
-    "username": "Username"
+    "username": "Username",
+    "passkeyWrongOrigin": "Passkeys work only at {{origin}}. Open NIAC at that address to use one, or start the daemon with --public-origin (or NIAC_PUBLIC_ORIGIN) set to the address you use.",
+    "passkeyDefaultName": "My passkey"
   },
   "buttons": {
     "apply": "Apply",

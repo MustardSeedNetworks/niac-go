@@ -25,6 +25,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net"
 	"net/http"
 	"sync"
 	"time"
@@ -39,6 +40,7 @@ import (
 	"github.com/MustardSeedNetworks/roots/pkg/csrf"
 	"github.com/MustardSeedNetworks/roots/pkg/fleet"
 	"github.com/MustardSeedNetworks/roots/pkg/httpserver"
+	"github.com/MustardSeedNetworks/roots/pkg/passkey"
 	frl "github.com/MustardSeedNetworks/roots/pkg/ratelimit"
 	"github.com/MustardSeedNetworks/roots/pkg/securedir"
 	"github.com/MustardSeedNetworks/roots/pkg/supervise"
@@ -334,6 +336,10 @@ type ServerConfig struct {
 	// StartUpdateTrigger runs the update trigger once an install request is
 	// saved, where no file watch does (Windows). Nil leaves it to the watch.
 	StartUpdateTrigger func(context.Context) error
+	// PublicOrigin is the HTTPS origin operators browse to, from
+	// ResolvePublicOrigin; passkeys are bound to it. Empty is
+	// https://localhost on the bound port.
+	PublicOrigin string
 }
 
 // SimulationRequest represents a request to start a simulation.
@@ -796,6 +802,15 @@ func (s *Server) startAPIListener() error {
 	})
 	if err != nil {
 		return fmt.Errorf("API server listen: %w", err)
+	}
+	// The default origin names the port actually bound, which a fallback
+	// may have moved.
+	var port int
+	if addr, isTCP := ln.Addr().(*net.TCPAddr); isTCP {
+		port = addr.Port
+	}
+	if err = s.account.EnablePasskeys(passkey.ConfigFor(s.cfg.PublicOrigin, port, passkeyDisplayName)); err != nil {
+		s.logger.Warn("Passkeys are off", "event", "auth.passkey.disabled", "error", err)
 	}
 	s.httpServer = newSecureHTTPServer(ln.Addr().String(), s.loopbackHostGuard(s.apiHandler()))
 	go func() {

@@ -6,8 +6,20 @@ import {
 import type { TFunction } from 'i18next';
 import type { ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
-import { beginTotp, changePassword, confirmTotp, disableTotp, totpEnabled } from '../api/account';
+import {
+  beginPasskey,
+  beginTotp,
+  changePassword,
+  confirmTotp,
+  disableTotp,
+  finishPasskey,
+  listPasskeys,
+  removePasskey,
+  renamePasskey,
+  totpEnabled,
+} from '../api/account';
 import { signOut } from '../api/session';
+import { usePasskeyOrigin } from '../hooks/usePasskeyOrigin';
 
 const ACCOUNT_TEST_IDS: AccountTestIds = {
   page: 'account-security',
@@ -31,8 +43,17 @@ const ACCOUNT_TEST_IDS: AccountTestIds = {
   signOut: 'account-sign-out',
 };
 
-function accountAdapter(t: TFunction<'settings'>): AccountAdapter {
+function accountAdapter(t: TFunction<'settings'>, passkeys: boolean): AccountAdapter {
   return {
+    passkeys: passkeys
+      ? {
+          list: (signal) => listPasskeys(signal),
+          begin: (password, signal) => beginPasskey(password, signal),
+          finish: (credential, name, signal) => finishPasskey(credential, name, signal),
+          rename: (id, name, signal) => renamePasskey(id, name, signal),
+          remove: (id, password, signal) => removePasskey(id, password, signal),
+        }
+      : undefined,
     changePassword: ({ currentPassword, newPassword }, signal) =>
       changePassword(currentPassword, newPassword, signal),
     signOut: async () => {
@@ -60,8 +81,8 @@ function accountAdapter(t: TFunction<'settings'>): AccountAdapter {
         save: t('account.password.save'),
         saved: t('account.password.saved'),
       },
-      // NIAC has no passkeys yet; the section is not shown without the
-      // capability, but the copy is part of the contract.
+      // The section shows only with the passkeys capability, which is set on
+      // the origin passkeys are bound to.
       passkeys: {
         heading: t('account.passkeys.heading'),
         intro: t('account.passkeys.intro'),
@@ -104,11 +125,25 @@ function accountAdapter(t: TFunction<'settings'>): AccountAdapter {
 }
 
 /**
- * The administrator's own security: the password, the authenticator app and
- * sign-out. Signing out raises the disconnect event, which the auth gate
- * answers by showing sign-in.
+ * The administrator's own security: the password, passkeys, the authenticator
+ * app and sign-out. Passkeys are offered only on the origin they are bound
+ * to; elsewhere the section says where they work. Signing out raises the
+ * disconnect event, which the auth gate answers by showing sign-in.
  */
 export function AccountSettings(): ReactElement {
   const { t } = useTranslation('settings');
-  return <AccountSecurity adapter={accountAdapter(t)} onSignedOut={() => undefined} />;
+  const passkeys = usePasskeyOrigin();
+  return (
+    <>
+      {passkeys.status === 'wrong-origin' ? (
+        <p data-testid="account-passkey-wrong-origin" className="text-sm text-text-muted">
+          {t('account.passkeys.wrongOrigin', { origin: passkeys.origin })}
+        </p>
+      ) : null}
+      <AccountSecurity
+        adapter={accountAdapter(t, passkeys.status === 'available')}
+        onSignedOut={() => undefined}
+      />
+    </>
+  );
 }

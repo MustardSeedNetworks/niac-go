@@ -19,6 +19,7 @@ import (
 	"github.com/MustardSeedNetworks/roots/pkg/ifpolicy"
 	"github.com/MustardSeedNetworks/roots/pkg/securedir"
 
+	"github.com/MustardSeedNetworks/niac-go/internal/api"
 	"github.com/MustardSeedNetworks/niac-go/internal/attachpolicy"
 	"github.com/MustardSeedNetworks/niac-go/internal/daemon"
 	"github.com/MustardSeedNetworks/niac-go/internal/logging"
@@ -118,7 +119,14 @@ func (p *niacProgram) runOnce() bool {
 		return false
 	}
 
+	publicOrigin, originErr := api.ResolvePublicOrigin("")
+	if originErr != nil {
+		logging.Errorf("Refusing to start: %v", originErr)
+		return false
+	}
+
 	d, err := daemon.NewDaemon(daemon.Config{
+		PublicOrigin: publicOrigin,
 		ListenAddr:   listen,
 		Token:        resolveAPIToken(""),
 		TokenFile:    os.Getenv("NIAC_API_TOKEN_FILE"),

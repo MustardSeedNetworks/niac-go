@@ -35,6 +35,8 @@ vi.mock('../api/session', () => ({ fetchSession: mocks.fetchSession }));
 vi.mock('../api/account', () => ({
   beginTotp: mocks.beginTotp,
   confirmTotp: mocks.confirmTotp,
+  beginPasskey: vi.fn(),
+  finishPasskey: vi.fn(),
 }));
 
 vi.mock('../api/auth', () => ({
@@ -44,6 +46,7 @@ vi.mock('../api/auth', () => ({
   login: mocks.login,
   loginTotp: mocks.loginTotp,
   completeRecovery: mocks.completeRecovery,
+  getPasskeyOrigin: () => Promise.resolve(''),
 }));
 
 vi.mock('react-i18next', () => ({

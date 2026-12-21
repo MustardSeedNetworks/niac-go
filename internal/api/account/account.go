@@ -22,6 +22,7 @@ import (
 	"github.com/MustardSeedNetworks/roots/pkg/credstore"
 	"github.com/MustardSeedNetworks/roots/pkg/csrf"
 	"github.com/MustardSeedNetworks/roots/pkg/lockout"
+	"github.com/MustardSeedNetworks/roots/pkg/passkey"
 	"github.com/MustardSeedNetworks/roots/pkg/password"
 	"github.com/MustardSeedNetworks/roots/pkg/passwordchange"
 	"github.com/MustardSeedNetworks/roots/pkg/passwordpolicy"
@@ -112,6 +113,11 @@ type Account struct {
 	stepUps *stepup.Store
 	totp    *totp.Authenticator
 	changer *passwordchange.Changer
+
+	// passkeys is nil while passkeys are off (EnablePasskeys).
+	passkeys      *passkey.Service
+	passkeyOrigin string
+	ceremonies    *passkey.Store
 }
 
 // Open opens the credential store and prepares setup, recovery, sessions and
@@ -160,6 +166,8 @@ func Open(cfg Config) (*Account, error) {
 		guard:    guard,
 		logger:   cfg.Logger,
 		now:      time.Now,
+
+		ceremonies: passkey.NewStore(),
 	}
 	a.stepUps = stepup.New(guard, func() time.Time { return a.now() })
 	a.sessions, err = session.New(session.Config{
@@ -404,6 +412,9 @@ func (a *Account) Recover(ctx context.Context, client, token, plaintext string) 
 	if err != nil && !errors.Is(err, recovery.ErrLeftover) {
 		return err
 	}
+	// The reset removed every passkey; a ceremony begun before it must not
+	// finish after it.
+	a.ceremonies.Clear()
 	a.sessions.RevokeAll()
 	a.guard.Reset()
 	a.logger.WarnContext(ctx, "Administrator password reset by recovery token",

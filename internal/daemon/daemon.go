@@ -101,6 +101,9 @@ type Config struct {
 	// the per-IP rate limiter counts against (#2174). Empty leaves loopback
 	// as the only trusted hop.
 	TrustedProxies frl.TrustedProxies
+	// PublicOrigin is the HTTPS origin operators browse to
+	// (api.ResolvePublicOrigin); empty is https://localhost on the bound port.
+	PublicOrigin string
 	// AttachmentPolicies are operator-owned permissions for routed physical
 	// bindings. An administrator's approval adds to them at run time, so the
 	// daemon reads them only through Daemon.AttachmentPolicies.
@@ -295,6 +298,7 @@ func (d *Daemon) Start() error {
 		CertFile:            d.cfg.CertFile,
 		KeyFile:             d.cfg.KeyFile,
 		TrustedProxies:      d.cfg.TrustedProxies,
+		PublicOrigin:        d.cfg.PublicOrigin,
 		DataDir:             d.cfg.DataDir,
 		InstallPack:         d.InstallPack,
 		RequestRestart:      d.RequestRestart,

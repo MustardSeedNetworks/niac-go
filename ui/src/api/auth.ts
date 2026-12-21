@@ -99,3 +99,29 @@ export const completeRecovery = (request: RecoveryCompleteRequest) =>
     method: 'POST',
     body: JSON.stringify(request),
   });
+
+/** GET /api/v1/auth/passkey: the origin passkeys work on, empty while they are off. */
+export async function getPasskeyOrigin(signal?: AbortSignal): Promise<string> {
+  const body = await call<{ origin?: unknown }>('/api/v1/auth/passkey', { signal });
+  return typeof body.origin === 'string' ? body.origin : '';
+}
+
+/** Begin a username-free passkey sign-in. */
+export const beginPasskeySignIn = (signal: AbortSignal) =>
+  call<PublicKeyCredentialRequestOptionsJSON>('/api/v1/auth/passkey/login/begin', {
+    method: 'POST',
+    signal,
+  });
+
+/** Finish a passkey sign-in; the answer carries the session cookies. */
+export async function finishPasskeySignIn(
+  credential: AuthenticationResponseJSON,
+  signal: AbortSignal,
+): Promise<void> {
+  await call<SessionInfo>('/api/v1/auth/passkey/login/finish', {
+    method: 'POST',
+    body: JSON.stringify(credential),
+    signal,
+  });
+  resetSession();
+}

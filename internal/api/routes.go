@@ -11,6 +11,7 @@ import (
 	"github.com/MustardSeedNetworks/roots/pkg/httpserver/route"
 	"github.com/MustardSeedNetworks/roots/pkg/supervise"
 
+	"github.com/MustardSeedNetworks/niac-go/internal/api/account"
 	"github.com/MustardSeedNetworks/niac-go/internal/api/sse"
 )
 
@@ -174,6 +175,39 @@ func (s *Server) registerAccountRoutes(reg *route.Registrar) {
 		{
 			Path: "/api/v1/auth/password", Handler: s.handleChangePassword, Auth: true, Methods: post,
 			MaxBodyBytes: maxAuthBodySize, CSRF: true, Limiter: limitAuth, Scope: scopeAdmin,
+		},
+		// Passkeys: the origin they work on and sign-in are public like login;
+		// the administrator's own passkeys are like the authenticator app's.
+		{Path: "/api/v1/auth/passkey", Handler: s.handlePasskeyConfig, Methods: get, Limiter: limitAuth},
+		{
+			Path:    "/api/v1/auth/passkey/login/begin",
+			Handler: s.handlePasskeyLoginBegin,
+			Methods: post,
+			Limiter: limitAuth,
+		},
+		{
+			Path: account.WebAuthnLoginFinishPath, Handler: s.handlePasskeyLoginFinish, Methods: post,
+			MaxBodyBytes: maxPasskeyBodySize, Limiter: limitAuth,
+		},
+		{
+			Path: "/api/v1/auth/passkeys", Handler: s.handlePasskeys, Auth: true, Methods: get,
+			Limiter: limitAuth, Scope: scopeAdmin,
+		},
+		{
+			Path: "/api/v1/auth/passkeys/begin", Handler: s.requireStepUp(s.handlePasskeyBegin), Auth: true,
+			Methods: post, MaxBodyBytes: maxAuthBodySize, CSRF: true, Limiter: limitAuth, Scope: scopeAdmin,
+		},
+		{
+			Path: account.WebAuthnRegisterFinishPath, Handler: s.handlePasskeyFinish, Auth: true, Methods: post,
+			MaxBodyBytes: maxPasskeyBodySize, CSRF: true, Limiter: limitAuth, Scope: scopeAdmin,
+		},
+		{
+			Path: "/api/v1/auth/passkeys/rename", Handler: s.handlePasskeyRename, Auth: true, Methods: post,
+			MaxBodyBytes: maxAuthBodySize, CSRF: true, Limiter: limitAuth, Scope: scopeAdmin,
+		},
+		{
+			Path: "/api/v1/auth/passkeys/remove", Handler: s.requireStepUp(s.handlePasskeyRemove), Auth: true,
+			Methods: post, MaxBodyBytes: maxAuthBodySize, CSRF: true, Limiter: limitAuth, Scope: scopeAdmin,
 		},
 		{Path: "/api/v1/recovery/status", Handler: s.handleRecoveryStatus, Methods: get, Limiter: limitAuth},
 		{Path: "/api/v1/recovery/complete", Handler: s.handleRecoveryComplete, Methods: post, Limiter: limitAuth},

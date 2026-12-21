@@ -6,7 +6,14 @@ import {
 import type { TFunction } from 'i18next';
 import type { ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
-import { login, loginTotp, type RecoveryStatus } from '../../api/auth';
+import {
+  beginPasskeySignIn,
+  finishPasskeySignIn,
+  login,
+  loginTotp,
+  type RecoveryStatus,
+} from '../../api/auth';
+import { usePasskeyOrigin } from '../../hooks/usePasskeyOrigin';
 import { ProductMark } from '../../ui/ProductMark';
 import { TrustCertificate } from '../TrustCertificate';
 import { HostCommand } from './HostCommand';
@@ -27,10 +34,11 @@ const SIGN_IN_TEST_IDS: SignInTestIds = {
   error: 'login-error',
 };
 
-function signInAdapter(t: TFunction<'common'>): SignInAdapter {
+function signInAdapter(t: TFunction<'common'>, passkeys: boolean): SignInAdapter {
   return {
     password: ({ username, password }, signal) => login(username, password, signal),
     totp: ({ challenge, code }, signal) => loginTotp(challenge, code, signal),
+    passkey: passkeys ? { begin: beginPasskeySignIn, finish: finishPasskeySignIn } : undefined,
     copy: {
       title: t('auth.login.title'),
       username: t('auth.username'),
@@ -66,7 +74,8 @@ interface SignInPageProps {
 
 /**
  * Sign-in: the shared form, with NIAC's recovery how-to and certificate trust
- * link under it. "Forgot password" shows only once the operator has asked for
+ * link under it. The passkey button shows only on the origin passkeys are
+ * bound to; at any other address the page says where they work. "Forgot password" shows only once the operator has asked for
  * a recovery token on the host; until then the page says how to ask.
  */
 export function SignInPage({
@@ -76,6 +85,7 @@ export function SignInPage({
   onRecover,
 }: SignInPageProps): ReactElement {
   const { t } = useTranslation('common');
+  const passkeys = usePasskeyOrigin();
   return (
     <main className="grid min-h-screen place-items-center bg-surface-base px-4 text-text-primary">
       <div className="flex w-full max-w-md flex-col gap-6">
@@ -85,12 +95,17 @@ export function SignInPage({
           <p className="text-sm text-text-muted">{t('app.tagline')}</p>
         </div>
         <SignIn
-          adapter={signInAdapter(t)}
+          adapter={signInAdapter(t, passkeys.status === 'available')}
           onSignedIn={onSignedIn}
           onForgotPassword={recovery?.active ? onRecover : undefined}
           notice={notice || undefined}
           extras={
             <>
+              {passkeys.status === 'wrong-origin' ? (
+                <p data-testid="login-passkey-wrong-origin" className="text-xs text-text-muted">
+                  {t('auth.passkeyWrongOrigin', { origin: passkeys.origin })}
+                </p>
+              ) : null}
               {!recovery?.active && recovery?.triggerStep ? (
                 <div data-testid="recovery-how-to" className="flex flex-col gap-2">
                   <p className="text-xs text-text-muted">{t('auth.recovery.howTo')}</p>

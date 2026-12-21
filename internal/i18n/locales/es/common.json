@@ -135,7 +135,9 @@
       "hint": "Esto cambia el equipo anfitrión, así que NIAC vuelve a pedir su contraseña.",
       "label": "Su contraseña de NIAC"
     },
-    "username": "Usuario"
+    "username": "Usuario",
+    "passkeyWrongOrigin": "Las llaves de acceso solo funcionan en {{origin}}. Abra NIAC en esa dirección para usar una, o inicie el daemon con --public-origin (o NIAC_PUBLIC_ORIGIN) con la dirección que utiliza.",
+    "passkeyDefaultName": "Mi llave de acceso"
   },
   "buttons": {
     "save": "Guardar",

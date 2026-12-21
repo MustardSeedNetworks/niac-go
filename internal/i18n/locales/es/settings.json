@@ -127,7 +127,8 @@
       "renamed": "Llave de acceso renombrada.",
       "removed": "Llave de acceso quitada.",
       "cancelled": "La ventana de la llave de acceso se cerró sin crear ninguna.",
-      "unsupported": "Este navegador no puede usar llaves de acceso."
+      "unsupported": "Este navegador no puede usar llaves de acceso.",
+      "wrongOrigin": "Las llaves de acceso solo funcionan en {{origin}}. Abra NIAC en esa dirección para añadir o usar una, o inicie el daemon con --public-origin (o NIAC_PUBLIC_ORIGIN) con la dirección que utiliza."
     },
     "totp": {
       "heading": "Aplicación de autenticación",
