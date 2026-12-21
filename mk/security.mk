@@ -76,9 +76,9 @@ security-secrets: ## Scan for secrets in codebase (gitleaks)
 		GITLEAKS="$$(go env GOPATH)/bin/gitleaks"; \
 	fi; \
 	if [ -f .gitleaks.toml ]; then \
-		$$GITLEAKS detect --source . --config .gitleaks.toml --verbose; \
+		$$GITLEAKS git . --log-opts=HEAD --config .gitleaks.toml --verbose; \
 	else \
-		$$GITLEAKS detect --source . --verbose; \
+		$$GITLEAKS git . --log-opts=HEAD --verbose; \
 	fi
 	@printf "$(GREEN)✓ Secret scan complete$(RESET)\n"
 
@@ -90,9 +90,9 @@ security-secrets-quiet:
 	fi; \
 	printf "   Scanning for secrets...\n"; \
 	if [ -f .gitleaks.toml ]; then \
-		OUTPUT=$$($$GITLEAKS detect --source . --config .gitleaks.toml 2>&1); \
+		OUTPUT=$$($$GITLEAKS git . --log-opts=HEAD --config .gitleaks.toml 2>&1); \
 	else \
-		OUTPUT=$$($$GITLEAKS detect --source . 2>&1); \
+		OUTPUT=$$($$GITLEAKS git . --log-opts=HEAD 2>&1); \
 	fi; \
 	STATUS=$$?; \
 	echo "$$OUTPUT" | grep -E "(leaks found|no leaks)" || printf "   No secrets found\n"; \
