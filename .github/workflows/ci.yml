@@ -493,16 +493,21 @@ jobs:
               if ($LASTEXITCODE -ne 0) { throw "niac $arguments exited $LASTEXITCODE" }
           }
 
-          # Its refusal goes to stderr, which must not stop the script.
-          $ErrorActionPreference = "Continue"
-          & $env:EXE service install
-          $refused = $LASTEXITCODE -ne 0
-          $ErrorActionPreference = "Stop"
-          if (-not $refused) { throw "install from outside the install directory was accepted" }
-          Query "1060"
-
           $dir = Join-Path $env:ProgramFiles "NiAC"
           New-Item -ItemType Directory -Force -Path $dir | Out-Null
+
+          # The install directory exists, and this binary is outside it. Its
+          # refusal goes to stderr, which must not stop the script.
+          $ErrorActionPreference = "Continue"
+          $refusal = & $env:EXE service install 2>&1 | Out-String
+          $refused = $LASTEXITCODE -ne 0
+          $ErrorActionPreference = "Stop"
+          Write-Host $refusal
+          if (-not $refused -or $refusal -notmatch "outside the install directory") {
+              throw "install from outside the install directory was not refused as such"
+          }
+          Query "1060"
+
           $niac = Join-Path $dir "niac.exe"
           Copy-Item $env:EXE $niac
           Niac @("service", "install")
