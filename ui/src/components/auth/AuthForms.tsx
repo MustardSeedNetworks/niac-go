@@ -4,9 +4,8 @@ import { Input } from '@mustardseednetworks/ui-shared/Input';
 import type { TFunction } from 'i18next';
 import { type FormEvent, type ReactElement, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { completeRecovery, login, type RecoveryStatus } from '../../api/auth';
+import { completeRecovery, type RecoveryStatus } from '../../api/auth';
 import { ApiError } from '../../api/errors';
-import { TrustCertificate } from '../TrustCertificate';
 import { AuthCard, AuthError } from './AuthCard';
 import { HostCommand } from './HostCommand';
 
@@ -81,117 +80,6 @@ function PasswordFields({
         )}
       </FormField>
     </>
-  );
-}
-
-interface LoginFormProps {
-  /** A notice to show above the form (a reset password, an ended session). */
-  notice: string;
-  recovery: RecoveryStatus | null;
-  onSignedIn: () => void;
-  onRecover: () => void;
-}
-
-export function LoginForm({
-  notice,
-  recovery,
-  onSignedIn,
-  onRecover,
-}: LoginFormProps): ReactElement {
-  const { t } = useTranslation('common');
-  const [username, setUsername] = useState('');
-  const [password, setPassword] = useState('');
-  const [error, setError] = useState('');
-  const [busy, setBusy] = useState(false);
-
-  const submit = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    setBusy(true);
-    setError('');
-    try {
-      await login(username, password);
-      setPassword('');
-      onSignedIn();
-    } catch (err: unknown) {
-      setError(failureMessage(err, t, { unauthenticated: t('auth.login.invalid') }));
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  return (
-    <AuthCard
-      title={t('auth.login.title')}
-      subtitle={t('auth.login.subtitle')}
-      titleTestId="login-title"
-    >
-      <form className="mt-6 flex flex-col gap-4" onSubmit={submit}>
-        {notice ? (
-          <p role="status" data-testid="login-notice" className="text-sm text-text-secondary">
-            {notice}
-          </p>
-        ) : null}
-        <FormField label={t('auth.username')} required>
-          {(control) => (
-            <Input
-              {...control}
-              data-testid="login-username"
-              autoComplete="username"
-              autoCapitalize="none"
-              spellCheck={false}
-              value={username}
-              onChange={(e) => setUsername(e.target.value)}
-            />
-          )}
-        </FormField>
-        <FormField label={t('auth.password')} required>
-          {(control) => (
-            <Input
-              {...control}
-              data-testid="login-password"
-              type="password"
-              autoComplete="current-password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-            />
-          )}
-        </FormField>
-        <AuthError message={error} testId="login-error" />
-        <Button
-          type="submit"
-          variant="primary"
-          data-testid="login-submit"
-          className="w-full"
-          loading={busy}
-          disabled={!username || !password}
-        >
-          {busy ? t('auth.login.submitting') : t('auth.login.submit')}
-        </Button>
-        {recovery?.active ? (
-          <button
-            type="button"
-            data-testid="forgot-password"
-            onClick={onRecover}
-            className="text-sm text-text-muted hover:text-brand-primary"
-          >
-            {t('auth.login.forgotPassword')}
-          </button>
-        ) : recovery?.triggerStep ? (
-          <div data-testid="recovery-how-to" className="flex flex-col gap-2">
-            <p className="text-xs text-text-muted">{t('auth.recovery.howTo')}</p>
-            <HostCommand step={recovery.triggerStep} testId="recovery-trigger-command" />
-          </div>
-        ) : null}
-      </form>
-      <details className="mt-4 text-xs text-text-muted" data-testid="sign-in-trust-certificate">
-        <summary className="cursor-pointer hover:text-brand-primary">
-          {t('trustCertificate.signInLink')}
-        </summary>
-        <div className="mt-2">
-          <TrustCertificate />
-        </div>
-      </details>
-    </AuthCard>
   );
 }
 

@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => ({
   getRecoveryStatus: vi.fn(),
   completeSetup: vi.fn(),
   login: vi.fn(),
+  loginTotp: vi.fn(),
   completeRecovery: vi.fn(),
   probeVersion: vi.fn<(signal: AbortSignal) => Promise<Response>>(),
 }));
@@ -34,6 +35,7 @@ vi.mock('../api/auth', () => ({
   getRecoveryStatus: mocks.getRecoveryStatus,
   completeSetup: mocks.completeSetup,
   login: mocks.login,
+  loginTotp: mocks.loginTotp,
   completeRecovery: mocks.completeRecovery,
 }));
 
@@ -91,7 +93,7 @@ describe('AuthGate', () => {
   it('signs in with username and password', async () => {
     mocks.fetchSession.mockResolvedValueOnce(null);
     mocks.getSetupStatus.mockResolvedValueOnce({ needsSetup: false });
-    mocks.login.mockResolvedValueOnce({ scope: 'admin', username: 'admin' });
+    mocks.login.mockResolvedValueOnce({ status: 'signed-in' });
     renderGate();
 
     await screen.findByTestId('login-title');
@@ -100,7 +102,26 @@ describe('AuthGate', () => {
     fireEvent.click(screen.getByTestId('login-submit'));
 
     expect(await screen.findByText('protected content')).toBeVisible();
-    expect(mocks.login).toHaveBeenCalledWith('admin', PASSWORD);
+    expect(mocks.login).toHaveBeenCalledWith('admin', PASSWORD, expect.any(AbortSignal));
+  });
+
+  it('asks for the authenticator code when the password is not enough', async () => {
+    mocks.fetchSession.mockResolvedValueOnce(null);
+    mocks.getSetupStatus.mockResolvedValueOnce({ needsSetup: false });
+    mocks.login.mockResolvedValueOnce({ status: 'totp-required', challenge: 'challenge-1' });
+    mocks.loginTotp.mockResolvedValueOnce(undefined);
+    renderGate();
+
+    await screen.findByTestId('login-title');
+    type('login-username', 'admin');
+    type('login-password', PASSWORD);
+    fireEvent.click(screen.getByTestId('login-submit'));
+    await screen.findByTestId('login-totp-code');
+    type('login-totp-code', '123456');
+    fireEvent.click(screen.getByTestId('login-totp-submit'));
+
+    expect(await screen.findByText('protected content')).toBeVisible();
+    expect(mocks.loginTotp).toHaveBeenCalledWith('challenge-1', '123456', expect.any(AbortSignal));
   });
 
   it('says only "invalid username or password" for a refused sign-in', async () => {
@@ -252,7 +273,7 @@ describe('AuthGate', () => {
     mocks.completeRecovery.mockResolvedValueOnce(undefined);
     renderGate();
 
-    fireEvent.click(await screen.findByTestId('forgot-password'));
+    fireEvent.click(await screen.findByTestId('login-forgot'));
     expect(await screen.findByTestId('recovery-title')).toBeVisible();
     expect(screen.getByTestId('recovery-token-command')).toHaveTextContent(
       'Get-Content -LiteralPath',
@@ -278,7 +299,7 @@ describe('AuthGate', () => {
     expect(await screen.findByTestId('recovery-trigger-command')).toHaveTextContent(
       'sudo -u niac touch /data/auth-recovery/recover',
     );
-    expect(screen.queryByTestId('forgot-password')).toBeNull();
+    expect(screen.queryByTestId('login-forgot')).toBeNull();
   });
 
   it('shows the restart screen, not "session expired", then sign-in once NIAC is back', async () => {

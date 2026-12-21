@@ -6,6 +6,7 @@ import {
   type SetupCompleteRequest,
   type SetupStatus,
 } from '@mustardseednetworks/auth-ui/firstrun';
+import type { PasswordSignIn } from '@mustardseednetworks/auth-ui/signin';
 import { pageFetch } from './pageFetch';
 import { parseApiError } from './parseApiError';
 import { buildUrl, resetSession } from './requestCore';
@@ -59,13 +60,38 @@ export async function completeSetup(request: SetupCompleteRequest, signal?: Abor
   return session;
 }
 
-export async function login(username: string, password: string) {
-  const session = await call<SessionInfo>('/api/v1/auth/login', {
+/**
+ * Sign in with a password. With an authenticator app enrolled the daemon
+ * sets no session yet: it answers a one-time challenge for loginTotp.
+ */
+export async function login(
+  username: string,
+  password: string,
+  signal?: AbortSignal,
+): Promise<PasswordSignIn> {
+  const body = await call<{ totpRequired?: unknown; challenge?: unknown }>('/api/v1/auth/login', {
     method: 'POST',
     body: JSON.stringify({ username, password }),
+    signal,
+  });
+  if (body.totpRequired === true) {
+    if (typeof body.challenge !== 'string') {
+      throw new Error('NIAC asked for a code without a sign-in challenge.');
+    }
+    return { status: 'totp-required', challenge: body.challenge };
+  }
+  resetSession();
+  return { status: 'signed-in' };
+}
+
+/** Finish a sign-in with the code for the challenge login returned. */
+export async function loginTotp(challenge: string, code: string, signal?: AbortSignal) {
+  await call<SessionInfo>('/api/v1/auth/login/totp', {
+    method: 'POST',
+    body: JSON.stringify({ challenge, code }),
+    signal,
   });
   resetSession();
-  return session;
 }
 
 export const completeRecovery = (request: RecoveryCompleteRequest) =>
