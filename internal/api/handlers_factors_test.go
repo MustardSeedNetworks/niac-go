@@ -4,6 +4,7 @@ package api
 
 import (
 	"encoding/json"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -44,9 +45,7 @@ func (h *factorsHarness) as(
 ) *httptest.ResponseRecorder {
 	h.t.Helper()
 	header := map[string]string{"X-Csrf-Token": h.csrfFor(cookies)}
-	for k, v := range extra {
-		header[k] = v
-	}
+	maps.Copy(header, extra)
 	return h.do(method, path, body, cookies, header)
 }
 
@@ -81,7 +80,8 @@ func (h *factorsHarness) beginTOTP(cookies []*http.Cookie) string {
 func (h *factorsHarness) enrolTOTP() string {
 	h.t.Helper()
 	secret := h.beginTOTP(h.cookies)
-	rec := h.as(h.cookies, http.MethodPost, "/api/v1/auth/totp/confirm", `{"code":"`+totpCode(h.t, secret, -1)+`"}`, nil)
+	body := `{"code":"` + totpCode(h.t, secret, -1) + `"}`
+	rec := h.as(h.cookies, http.MethodPost, "/api/v1/auth/totp/confirm", body, nil)
 	if rec.Code != http.StatusNoContent {
 		h.t.Fatalf("totp confirm: %d %s", rec.Code, rec.Body)
 	}
@@ -105,7 +105,8 @@ func (h *factorsHarness) challenge() string {
 		h.t.Fatal(err)
 	}
 	if !due.TOTPRequired || due.Challenge == "" || len(rec.Result().Cookies()) != 0 {
-		h.t.Fatalf("password with TOTP on: %s, cookies %v; want a challenge and no session", rec.Body, rec.Result().Cookies())
+		h.t.Fatalf("password with TOTP on: %s, cookies %v; want a challenge and no session",
+			rec.Body, rec.Result().Cookies())
 	}
 	return due.Challenge
 }

@@ -332,9 +332,9 @@ func (a *Account) Login(ctx context.Context, client, username, plaintext string)
 		return SignIn{}, err
 	}
 	if acct.TOTPSecret != "" {
-		pending, err := a.sessions.BeginSecondFactor(acct.Username)
-		if err != nil {
-			return SignIn{}, fmt.Errorf("begin the second factor: %w", err)
+		pending, beginErr := a.sessions.BeginSecondFactor(acct.Username)
+		if beginErr != nil {
+			return SignIn{}, fmt.Errorf("begin the second factor: %w", beginErr)
 		}
 		return SignIn{Tokens: session.Tokens{}, Challenge: &pending}, nil
 	}
