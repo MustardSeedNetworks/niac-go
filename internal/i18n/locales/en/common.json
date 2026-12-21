@@ -72,7 +72,7 @@
       "totpCode": "Code",
       "totpExpired": "This sign-in has expired. Sign in again.",
       "totpIntro": "Enter the 6-digit code from your authenticator app.",
-      "totpInvalid": "That code is not correct. Sign in again to get another try.",
+      "totpInvalid": "That code was wrong. Enter your password and a new code.",
       "totpSubmit": "Verify",
       "totpTitle": "Enter your code"
     },

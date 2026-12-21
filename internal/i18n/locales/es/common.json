@@ -47,7 +47,7 @@
       "totpCode": "Código",
       "totpExpired": "Este inicio de sesión ha caducado. Inicie sesión de nuevo.",
       "totpIntro": "Introduzca el código de 6 dígitos de su aplicación de autenticación.",
-      "totpInvalid": "Ese código no es correcto. Inicie sesión de nuevo para otro intento.",
+      "totpInvalid": "Ese código era incorrecto. Introduzca su contraseña y un código nuevo.",
       "totpSubmit": "Verificar",
       "totpTitle": "Introduzca su código"
     },
