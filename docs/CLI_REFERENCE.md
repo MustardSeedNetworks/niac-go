@@ -846,16 +846,15 @@ Exit codes:
 Flags:
 
 ```text
-      --api string              Daemon API address (default: https://127.0.0.1:8445, or NIAC_API_URL)
-      --cacert string           Daemon certificate to trust (default: the local daemon's own, when visible)
-      --count int               Maximum number of packets to display (0 = all)
-      --device string           Filter by device name
-      --filter string           BPF expression applied to the exported frames (--pcap only)
-      --insecure[=true|false]   Skip TLS verification, for a daemon whose certificate this host cannot see
-      --interface string        Filter by interface name
-      --json[=true|false]       Output packets as JSON
-      --pcap string             Write the session's retained frames to this pcapng file instead of hex-dumping the live stream
-      --session string          Session to export with --pcap (default: the only running session)
+      --api string          Daemon API address (default: https://127.0.0.1:8445, or NIAC_API_URL)
+      --cacert string       Daemon certificate to trust (default: the local daemon's own, when visible)
+      --count int           Maximum number of packets to display (0 = all)
+      --device string       Filter by device name
+      --filter string       BPF expression applied to the exported frames (--pcap only)
+      --interface string    Filter by interface name
+      --json[=true|false]   Output packets as JSON
+      --pcap string         Write the session's retained frames to this pcapng file instead of hex-dumping the live stream
+      --session string      Session to export with --pcap (default: the only running session)
 ```
 
 Examples:
@@ -1184,14 +1183,13 @@ The --filter option performs case-insensitive substring matching on log messages
 Flags:
 
 ```text
-      --api string              Daemon API address (default: https://127.0.0.1:8445, or NIAC_API_URL)
-      --cacert string           Daemon certificate to trust (default: the local daemon's own, when visible)
-  -n, --count int               Number of recent logs to display (default: 100) (default 100)
-      --filter string           Filter logs by text pattern (case-insensitive)
-  -f, --follow[=true|false]     Continuously stream new logs (like tail -f)
-      --insecure[=true|false]   Skip TLS verification, for a daemon whose certificate this host cannot see
-      --json[=true|false]       Output logs as JSON (one object per line)
-  -l, --level string            Minimum log level: debug, info, warn, error (default "info")
+      --api string            Daemon API address (default: https://127.0.0.1:8445, or NIAC_API_URL)
+      --cacert string         Daemon certificate to trust (default: the local daemon's own, when visible)
+  -n, --count int             Number of recent logs to display (default: 100) (default 100)
+      --filter string         Filter logs by text pattern (case-insensitive)
+  -f, --follow[=true|false]   Continuously stream new logs (like tail -f)
+      --json[=true|false]     Output logs as JSON (one object per line)
+  -l, --level string          Minimum log level: debug, info, warn, error (default "info")
 ```
 
 Examples:
@@ -1369,12 +1367,11 @@ JSON and CSV formats append new lines for pipe-friendly output.
 Flags:
 
 ```text
-      --api string              Daemon API address (default: https://127.0.0.1:8445, or NIAC_API_URL)
-      --cacert string           Daemon certificate to trust (default: the local daemon's own, when visible)
-      --format string           Output format: table, json, or csv (default "table")
-      --insecure[=true|false]   Skip TLS verification, for a daemon whose certificate this host cannot see
-      --interval string         Update interval (e.g., 1s, 500ms, 2s) (default "1s")
-      --session string          Scenario session to watch (default: whichever the daemon has selected)
+      --api string        Daemon API address (default: https://127.0.0.1:8445, or NIAC_API_URL)
+      --cacert string     Daemon certificate to trust (default: the local daemon's own, when visible)
+      --format string     Output format: table, json, or csv (default "table")
+      --interval string   Update interval (e.g., 1s, 500ms, 2s) (default "1s")
+      --session string    Scenario session to watch (default: whichever the daemon has selected)
 ```
 
 Examples:
@@ -1427,12 +1424,11 @@ Use the 'watch' subcommand for continuous live updates.
 Flags:
 
 ```text
-      --api string              Daemon API address (default: https://127.0.0.1:8445, or NIAC_API_URL)
-      --cacert string           Daemon certificate to trust (default: the local daemon's own, when visible)
-      --device string           Filter by device name
-      --insecure[=true|false]   Skip TLS verification, for a daemon whose certificate this host cannot see
-      --json[=true|false]       Output in JSON format
-      --protocol string         Filter by protocol: lldp, cdp, or all (default "all")
+      --api string          Daemon API address (default: https://127.0.0.1:8445, or NIAC_API_URL)
+      --cacert string       Daemon certificate to trust (default: the local daemon's own, when visible)
+      --device string       Filter by device name
+      --json[=true|false]   Output in JSON format
+      --protocol string     Filter by protocol: lldp, cdp, or all (default "all")
 ```
 
 Examples:
@@ -1665,12 +1661,11 @@ start will pass preflight.
 Flags:
 
 ```text
-      --api string              Daemon API address (default: https://127.0.0.1:8445, or NIAC_API_URL)
-      --cacert string           Daemon certificate to trust (default: the local daemon's own, when visible)
-      --force[=true|false]      With --save, replace a library network of the same name
-      --insecure[=true|false]   Skip TLS verification, for a daemon whose certificate this host cannot see
-  -o, --output string           Write the YAML to this file instead of stdout
-      --save string             Save into the running daemon's library under this name
+      --api string           Daemon API address (default: https://127.0.0.1:8445, or NIAC_API_URL)
+      --cacert string        Daemon certificate to trust (default: the local daemon's own, when visible)
+      --force[=true|false]   With --save, replace a library network of the same name
+  -o, --output string        Write the YAML to this file instead of stdout
+      --save string          Save into the running daemon's library under this name
 ```
 
 Examples:
@@ -1878,9 +1873,8 @@ Preflight, start, select, stop, and forget scenarios through the running NIAC da
 Flags:
 
 ```text
-      --api string              Daemon API address (default: https://127.0.0.1:8445, or NIAC_API_URL)
-      --cacert string           Daemon certificate to trust (default: the local daemon's own, when visible)
-      --insecure[=true|false]   Skip TLS verification, for a daemon whose certificate this host cannot see
+      --api string      Daemon API address (default: https://127.0.0.1:8445, or NIAC_API_URL)
+      --cacert string   Daemon certificate to trust (default: the local daemon's own, when visible)
 ```
 
 Examples:
@@ -2047,10 +2041,9 @@ Exit codes:
 Flags:
 
 ```text
-      --api string              Daemon API address (default: https://127.0.0.1:8445, or NIAC_API_URL)
-      --cacert string           Daemon certificate to trust (default: the local daemon's own, when visible)
-      --insecure[=true|false]   Skip TLS verification, for a daemon whose certificate this host cannot see
-      --json[=true|false]       Output status as JSON
+      --api string          Daemon API address (default: https://127.0.0.1:8445, or NIAC_API_URL)
+      --cacert string       Daemon certificate to trust (default: the local daemon's own, when visible)
+      --json[=true|false]   Output status as JSON
 ```
 
 Examples:
@@ -2178,11 +2171,10 @@ Exit codes:
 Flags:
 
 ```text
-      --api string              Daemon API address (default: https://127.0.0.1:8445, or NIAC_API_URL)
-      --cacert string           Daemon certificate to trust (default: the local daemon's own, when visible)
-  -f, --format string           Output format: dot, json, yaml (default "dot")
-      --insecure[=true|false]   Skip TLS verification, for a daemon whose certificate this host cannot see
-  -o, --output string           Output file path (default: stdout)
+      --api string      Daemon API address (default: https://127.0.0.1:8445, or NIAC_API_URL)
+      --cacert string   Daemon certificate to trust (default: the local daemon's own, when visible)
+  -f, --format string   Output format: dot, json, yaml (default "dot")
+  -o, --output string   Output file path (default: stdout)
 ```
 
 Examples:

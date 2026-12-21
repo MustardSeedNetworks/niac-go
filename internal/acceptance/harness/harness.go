@@ -14,12 +14,16 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"time"
 
+	"github.com/MustardSeedNetworks/roots/pkg/httpserver"
+
+	"github.com/MustardSeedNetworks/niac-go/internal/api"
 	"github.com/MustardSeedNetworks/niac-go/internal/cliclient"
 	"github.com/MustardSeedNetworks/niac-go/internal/pathconfine"
 )
@@ -49,6 +53,8 @@ type Daemon struct {
 	Client  *cliclient.Client
 	BaseURL string
 	Token   string
+	// Pin is the fingerprint of the certificate the daemon serves.
+	Pin string
 
 	command *exec.Cmd
 	logPath string
@@ -89,6 +95,16 @@ func Start(ctx context.Context, options Options) (*Daemon, error) {
 		return nil, err
 	}
 
+	// The daemon serves the pair already in its certificate directory, so
+	// making it here gives the client a fingerprint to pin before the daemon
+	// starts.
+	certDir := filepath.Join(root, "certs")
+	certPath, keyPath := api.DefaultCertPaths(certDir)
+	cert, err := httpserver.EnsureCertificate(slog.New(slog.DiscardHandler), certPath, keyPath, api.ServerCertOptions())
+	if err != nil {
+		return nil, fmt.Errorf("create the daemon certificate: %w", err)
+	}
+
 	address := fmt.Sprintf("127.0.0.1:%d", port)
 	logPath := filepath.Join(root, "daemon.log")
 	logFile, err := os.Create(logPath)
@@ -101,7 +117,7 @@ func Start(ctx context.Context, options Options) (*Daemon, error) {
 		"daemon",
 		"--listen", address,
 		"--storage", "disabled",
-		"--cert-dir", filepath.Join(root, "certs"),
+		"--cert-dir", certDir,
 	}
 	for _, policy := range options.AttachmentPolicies {
 		arguments = append(arguments, "--attachment-policy", policy)
@@ -121,14 +137,12 @@ func Start(ctx context.Context, options Options) (*Daemon, error) {
 	daemon := &Daemon{
 		BaseURL: "https://" + address,
 		Token:   token,
+		Pin:     httpserver.Fingerprint(cert.Certificate[0]),
 		command: command,
 		logPath: logPath,
 	}
-	// The daemon generates its own certificate on first run, so there is
-	// nothing to trust before it starts; the listener is on loopback and the
-	// token is minted here, so skipping verification exposes nothing.
 	daemon.Client, err = cliclient.New(cliclient.Config{
-		BaseURL: daemon.BaseURL, Token: token, Insecure: true,
+		BaseURL: daemon.BaseURL, Token: token, Pin: daemon.Pin,
 	})
 	if err != nil {
 		_ = daemon.Stop()

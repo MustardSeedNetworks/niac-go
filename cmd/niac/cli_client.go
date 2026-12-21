@@ -22,21 +22,20 @@ import (
 //
 // The local credential is sent only to the daemon that published it: the
 // connection is pinned to the certificate fingerprint published beside it,
-// whatever --cacert or --insecure say, so it holds for the self-signed pair and
-// an operator's certificate alike. Any other token is verified the usual way.
+// whatever --cacert says, so it holds for the self-signed pair and an
+// operator's certificate alike. Any other token is verified the usual way:
 // --cacert names the certificate outright; otherwise, for a daemon on this host
-// only, the places a local daemon keeps it are searched. --insecure remains for
-// a daemon whose certificate this host cannot see, and has to be asked for.
-func newCLIClient(apiURL, caCert string, insecure bool) (*cliclient.Client, error) {
+// only, the places a local daemon keeps it are searched. Verification is never
+// skipped.
+func newCLIClient(apiURL, caCert string) (*cliclient.Client, error) {
 	auth := resolveCLIAuth(apiURL)
-	cfg := cliclient.Config{BaseURL: apiURL, Token: auth.token, Insecure: insecure}
+	cfg := cliclient.Config{BaseURL: apiURL, Token: auth.token}
 	if auth.dir != "" {
 		cfg.Reload = func() string { return reloadLocalCredential(auth.dir) }
 	}
 	switch {
 	case auth.pin != "":
-		cfg.Pin, cfg.Insecure = auth.pin, false
-	case insecure:
+		cfg.Pin = auth.pin
 	case caCert != "":
 		pem, err := os.ReadFile(caCert) // #nosec G304 -- the operator's own --cacert path
 		if err != nil {

@@ -10,7 +10,6 @@ package cliclient
 
 import (
 	"context"
-	"crypto/subtle"
 	"crypto/tls"
 	"crypto/x509"
 	"encoding/json"
@@ -70,9 +69,6 @@ type Config struct {
 	// hostname is not checked: an operator's certificate names the host as the
 	// network knows it, not the loopback address the CLI dials.
 	Pin string
-	// Insecure skips verification. It exists for a daemon whose certificate
-	// this host cannot see, and says so on the command line.
-	Insecure bool
 	// Reload re-reads the local credential a daemon on this host publishes.
 	// The daemon replaces it on a schedule and a restart ends it, so a
 	// command that is refused re-reads it once and retries. Nil for a token
@@ -126,18 +122,11 @@ func New(cfg Config) (*Client, error) {
 func (c *Client) BaseURL() string { return c.baseURL }
 
 func newTransport(cfg Config) (*http.Transport, error) {
+	if cfg.Pin != "" {
+		return &http.Transport{TLSClientConfig: httpserver.PinnedClientConfig(cfg.Pin)}, nil
+	}
 	tlsConfig := &tls.Config{MinVersion: tls.VersionTLS12}
-	switch {
-	case cfg.Insecure:
-		// Explicitly asked for on the command line: the daemon's certificate is
-		// not visible from this host.
-		tlsConfig.InsecureSkipVerify = true
-	case cfg.Pin != "":
-		// The chain and name checks are replaced, not skipped:
-		// VerifyConnection accepts exactly the one published certificate.
-		tlsConfig.InsecureSkipVerify = true
-		tlsConfig.VerifyConnection = pinnedLeaf(cfg.Pin)
-	case len(cfg.CertPEM) > 0:
+	if len(cfg.CertPEM) > 0 {
 		pool := x509.NewCertPool()
 		if !pool.AppendCertsFromPEM(cfg.CertPEM) {
 			return nil, fmt.Errorf("%w: %s holds no certificate", ErrRequestFailed, cfg.CertSource)
@@ -146,25 +135,6 @@ func newTransport(cfg Config) (*http.Transport, error) {
 	}
 
 	return &http.Transport{TLSClientConfig: tlsConfig}, nil
-}
-
-// errPinMismatch reports a daemon serving a certificate other than the one
-// published on this host.
-var errPinMismatch = errors.New("the daemon's certificate does not match the fingerprint it published on this host")
-
-// pinnedLeaf accepts a connection only when the leaf certificate's
-// fingerprint is pin.
-func pinnedLeaf(pin string) func(tls.ConnectionState) error {
-	return func(state tls.ConnectionState) error {
-		if len(state.PeerCertificates) == 0 {
-			return errPinMismatch
-		}
-		got := httpserver.Fingerprint(state.PeerCertificates[0].Raw)
-		if subtle.ConstantTimeCompare([]byte(got), []byte(pin)) != 1 {
-			return fmt.Errorf("%w (served %s)", errPinMismatch, got)
-		}
-		return nil
-	}
 }
 
 // get fetches one JSON document from the daemon into out.
@@ -238,7 +208,7 @@ func (c *Client) openOnce(ctx context.Context, path string) (io.ReadCloser, erro
 }
 
 func (c *Client) transportError(path string, err error) error {
-	if errors.Is(err, errPinMismatch) {
+	if errors.Is(err, httpserver.ErrPinMismatch) {
 		return fmt.Errorf("%w at %s: %w; the credential was not sent. Restart the daemon so it republishes "+
 			"its credential, or run `niac setup` again", ErrRequestFailed, c.baseURL, err)
 	}

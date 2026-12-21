@@ -156,7 +156,7 @@ probe_interface() {
 # Started through the CLI inside the container, which is the operator's path.
 start_simulation() {
 	docker exec -e "NIAC_API_URL=https://127.0.0.1:$PORT" "$CONTAINER" \
-		niac simulation start -i "$1" --attachment-mode direct --config "$SCENARIO.yaml" --session "$2" --insecure >/dev/null ||
+		niac simulation start -i "$1" --attachment-mode direct --config "$SCENARIO.yaml" --session "$2" >/dev/null ||
 		die "starting $SCENARIO on $1 failed"
 }
 

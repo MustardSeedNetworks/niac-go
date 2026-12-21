@@ -27,6 +27,7 @@ import (
 	"log/slog"
 	"net/http"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/libraryroot"
@@ -514,9 +515,11 @@ type Server struct {
 	fileLimiter   *ratelimit.Limiter
 	authLimiter   *ratelimit.Limiter
 	// workers supervises the long-lived background loops (startWorkers).
-	workers        *supervise.Group
-	library        *library.Library
-	tlsFingerprint httpserver.FingerprintCache
+	workers *supervise.Group
+	library *library.Library
+	// listener is the HTTPS listener startAPIListener bound; nil before it.
+	// It serves, and fingerprints, the certificate it reloads on its own.
+	listener atomic.Pointer[httpserver.Listener]
 	// tokens is the active bearer-token store. Seeded from
 	// ServerConfig.TokenFile (preferred) or ServerConfig.Token at
 	// construction time, then rotated by Server.ReloadTokensFromFile or
@@ -800,6 +803,7 @@ func (s *Server) startAPIListener() error {
 	if err != nil {
 		return fmt.Errorf("API server listen: %w", err)
 	}
+	s.listener.Store(ln)
 	s.httpServer = newSecureHTTPServer(ln.Addr().String(), s.loopbackHostGuard(s.apiHandler()))
 	go func() {
 		if serveErr := s.httpServer.Serve(ln); serveErr != nil &&

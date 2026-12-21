@@ -44,7 +44,7 @@ func TestStatsCarriesThePerProtocolCounters(t *testing.T) {
 // The old failure told an operator "no NIAC simulation running" while several
 // were running. Say what was actually tried instead.
 func TestUnreachableDaemonNamesTheAddress(t *testing.T) {
-	client, err := cliclient.New(cliclient.Config{BaseURL: "http://127.0.0.1:1", Insecure: true})
+	client, err := cliclient.New(cliclient.Config{BaseURL: "http://127.0.0.1:1"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -169,8 +169,7 @@ func TestPinRefusesAnotherCertificateWithoutSendingTheBearer(t *testing.T) {
 	if len(*bearers) != 0 {
 		t.Errorf("bearers sent to a mismatched daemon = %q, want none", *bearers)
 	}
-	if !errors.Is(err, cliclient.ErrRequestFailed) ||
-		!strings.Contains(err.Error(), "does not match the fingerprint") ||
+	if !errors.Is(err, cliclient.ErrRequestFailed) || !errors.Is(err, httpserver.ErrPinMismatch) ||
 		!strings.Contains(err.Error(), "Restart the daemon") {
 		t.Errorf("err = %v, want the mismatch named with what to do", err)
 	}

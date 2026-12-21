@@ -65,7 +65,7 @@ func TestReleasedBinaryReportsItsBuild(t *testing.T) {
 func TestReleasedBinaryRefusesAnUnauthenticatedMutation(t *testing.T) {
 	daemon := startDaemon(t)
 
-	anonymous, err := cliclient.New(cliclient.Config{BaseURL: daemon.BaseURL, Insecure: true})
+	anonymous, err := cliclient.New(cliclient.Config{BaseURL: daemon.BaseURL, Pin: daemon.Pin})
 	if err != nil {
 		t.Fatal(err)
 	}

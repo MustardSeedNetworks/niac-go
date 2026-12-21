@@ -103,7 +103,7 @@ func (s *Server) republishCLIToken() error {
 	if err != nil {
 		return fmt.Errorf("mint the CLI credential: %w", err)
 	}
-	pin, err := s.tlsFingerprint.Get(s.activeCertPath())
+	pin, err := s.servedFingerprint()
 	if err != nil {
 		return fmt.Errorf("fingerprint the served certificate for the CLI credential: %w", err)
 	}

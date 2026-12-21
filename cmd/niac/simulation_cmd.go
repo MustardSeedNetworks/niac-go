@@ -9,7 +9,7 @@ import (
 type simulationCLIOptions struct {
 	api, caCert, iface, config, scenario, session, attachment, mode string
 	accessVLAN                                                      uint16
-	insecure, approveInterface                                      bool
+	approveInterface                                                bool
 }
 
 func addSimulationCommand(root *cobra.Command, _ *serviceOptions) {
@@ -37,8 +37,6 @@ func addSimulationConnectionFlags(command *cobra.Command, options *simulationCLI
 		"Daemon API address (default: "+cliclient.DefaultBaseURL+", or NIAC_API_URL)")
 	command.PersistentFlags().StringVar(&options.caCert, "cacert", "",
 		"Daemon certificate to trust (default: the local daemon's own, when visible)")
-	command.PersistentFlags().BoolVar(&options.insecure, "insecure", false,
-		"Skip TLS verification, for a daemon whose certificate this host cannot see")
 }
 
 func newSimulationPreflightCommand(options *simulationCLIOptions) *cobra.Command {

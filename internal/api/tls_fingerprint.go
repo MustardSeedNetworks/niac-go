@@ -57,11 +57,21 @@ func (s *Server) activeCertPath() string {
 	return cert
 }
 
-// tlsFingerprintForResponse is the active certificate's fingerprint, or empty
+// servedFingerprint is the fingerprint of the certificate being served. The
+// listener's is authoritative, because it reloads a replaced pair without a
+// restart; before it binds, it is the file the listener would serve.
+func (s *Server) servedFingerprint() (string, error) {
+	if ln := s.listener.Load(); ln != nil {
+		return ln.Fingerprint(), nil
+	}
+	return httpserver.FingerprintFile(s.activeCertPath())
+}
+
+// tlsFingerprintForResponse is the served certificate's fingerprint, or empty
 // when it is missing or unreadable, so /__version keeps one shape and an empty
 // value tells the operator to investigate.
 func (s *Server) tlsFingerprintForResponse() string {
-	fp, err := s.tlsFingerprint.Get(s.activeCertPath())
+	fp, err := s.servedFingerprint()
 	if err != nil {
 		return ""
 	}

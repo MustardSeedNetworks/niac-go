@@ -150,7 +150,7 @@ func installThroughDaemon(args contentInstallArgs, holder instance.Info) error {
 		return fmt.Errorf("open --bundle %s: %w", args.bundlePath, err)
 	}
 
-	client, err := newCLIClient(fmt.Sprintf("https://127.0.0.1:%d", holder.Port), "", false)
+	client, err := newCLIClient(fmt.Sprintf("https://127.0.0.1:%d", holder.Port), "")
 	if err != nil {
 		return fmt.Errorf("reach the running daemon: %w", err)
 	}
