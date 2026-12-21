@@ -233,7 +233,8 @@ func TestTOTPDisableNeedsACurrentCode(t *testing.T) {
 		t.Fatalf("wrong code: %d %+v, want 403 on field code", rec.Code, failed)
 	}
 	body := `{"code":"` + totpCode(t, secret, 0) + `"}`
-	if rec = h.as(h.cookies, http.MethodPost, "/api/v1/auth/totp/disable", body, h.grant()); rec.Code != http.StatusNoContent {
+	rec = h.as(h.cookies, http.MethodPost, "/api/v1/auth/totp/disable", body, h.grant())
+	if rec.Code != http.StatusNoContent {
 		t.Fatalf("disable: %d %s", rec.Code, rec.Body)
 	}
 	if rec = h.login(accountTestPassword); rec.Code != http.StatusOK || len(rec.Result().Cookies()) == 0 {
