@@ -12,8 +12,8 @@ import (
 	"github.com/MustardSeedNetworks/niac-go/internal/topology"
 )
 
-var updatePackTopologies = flag.Bool("update-pack-topologies", false,
-	"rewrite the pack topologies the browser E2E suite lays out")
+// updatePackTopologiesFlag is registered by the package's TestMain.
+const updatePackTopologiesFlag = "update-pack-topologies"
 
 const packTopologyDir = "../../ui/e2e/fixtures/pack-topologies"
 
@@ -25,40 +25,18 @@ const packTopologyDir = "../../ui/e2e/fixtures/pack-topologies"
 //
 //	go test ./internal/api -run TestPackTopologyFixtures -update-pack-topologies
 func TestPackTopologyFixtures(t *testing.T) {
-	packs := scenario.Packs()
-	if *updatePackTopologies {
+	update, _ := flag.Lookup(updatePackTopologiesFlag).Value.(flag.Getter).Get().(bool)
+	if update {
 		if err := os.MkdirAll(packTopologyDir, 0o750); err != nil {
 			t.Fatal(err)
 		}
 	}
 	want := map[string]bool{}
-	for _, pack := range packs {
+	for _, pack := range scenario.Packs() {
 		file := pack.ID + ".generated.json"
 		want[file] = true
 		t.Run(pack.ID, func(t *testing.T) {
-			result, err := scenario.Generate(pack.Request)
-			if err != nil {
-				t.Fatal(err)
-			}
-			body, err := json.Marshal(newTopologyResponse(result.Config, topology.Build(result.Config)))
-			if err != nil {
-				t.Fatal(err)
-			}
-			body = append(body, '\n')
-			path := filepath.Join(packTopologyDir, file)
-			if *updatePackTopologies {
-				if err := os.WriteFile(path, body, 0o600); err != nil {
-					t.Fatal(err)
-				}
-				return
-			}
-			got, err := os.ReadFile(path)
-			if err != nil {
-				t.Fatalf("%v; regenerate with -update-pack-topologies", err)
-			}
-			if !bytes.Equal(got, body) {
-				t.Fatalf("%s is stale; regenerate with -update-pack-topologies", path)
-			}
+			checkPackTopology(t, pack.Request, filepath.Join(packTopologyDir, file), update)
 		})
 	}
 
@@ -71,5 +49,33 @@ func TestPackTopologyFixtures(t *testing.T) {
 		if !want[entry.Name()] {
 			t.Errorf("%s has no pack; delete it", entry.Name())
 		}
+	}
+}
+
+// checkPackTopology compares the topology response for one pack with its
+// fixture, or rewrites the fixture when update is set.
+func checkPackTopology(t *testing.T, request scenario.Request, path string, update bool) {
+	t.Helper()
+	result, err := scenario.Generate(request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, err := json.Marshal(newTopologyResponse(result.Config, topology.Build(result.Config)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	body = append(body, '\n')
+	if update {
+		if err = os.WriteFile(path, body, 0o600); err != nil {
+			t.Fatal(err)
+		}
+		return
+	}
+	got, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatalf("%v; regenerate with -update-pack-topologies", err)
+	}
+	if !bytes.Equal(got, body) {
+		t.Fatalf("%s is stale; regenerate with -update-pack-topologies", path)
 	}
 }

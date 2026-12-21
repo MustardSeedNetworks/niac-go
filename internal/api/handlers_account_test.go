@@ -5,6 +5,7 @@ package api
 import (
 	"bytes"
 	"encoding/json"
+	"flag"
 	"fmt"
 	"log/slog"
 	"maps"
@@ -30,6 +31,8 @@ import (
 const accountTestPassword = "correct horse battery staple 42"
 
 func TestMain(m *testing.M) {
+	flag.Bool(updatePackTopologiesFlag, false,
+		"rewrite the pack topologies the browser E2E suite lays out")
 	password.UseTestCost()
 	os.Exit(runIsolated(m))
 }
