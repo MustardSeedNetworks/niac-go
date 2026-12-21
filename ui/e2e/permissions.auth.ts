@@ -10,7 +10,7 @@ async function connect(page: Page, scope: string) {
   const response = await page.request.get('/api/v1/auth/scope', {
     headers: { Authorization: `Bearer niac-scope-test-${scope}` },
   });
-  expect(await response.json()).toEqual({ scope });
+  expect(await response.json()).toEqual({ scope, browser: false });
 }
 
 test('viewer can filter and navigate but cannot prepare or start a simulation', async ({
