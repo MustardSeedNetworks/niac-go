@@ -44,12 +44,6 @@ var (
 	ErrNoSimulationRunning     = api.ErrNoSimulationRunning
 	ErrScenarioNotFound        = errors.New("built-in scenario not found")
 	ErrInvalidSimulationConfig = fmt.Errorf("%w: semantic validation failed", api.ErrSimulationConfigInvalid)
-	// ErrOperatorCertPair reports a certificate without its key or a key
-	// without its certificate. roots httpserver serves the self-signed pair
-	// unless both are set, so half a pair would serve the wrong certificate.
-	ErrOperatorCertPair = errors.New(
-		"the operator certificate and key (--tls-cert/--tls-key, NIAC_TLS_CERT/NIAC_TLS_KEY) are set together or not at all",
-	)
 
 	// errInvalidInlineSessionID rejects a session id that would be
 	// interpolated into the inline config filename. Unexported: callers reach
@@ -100,8 +94,7 @@ type Config struct {
 	// CertFile/KeyFile are not explicitly set.
 	CertDir string
 	// CertFile / KeyFile are an operator's PEM pair, set together or not at
-	// all; both empty serves the self-signed pair under CertDir. The pair is
-	// read once at start: a renewed certificate takes a restart.
+	// all; both empty serves the self-signed pair under CertDir.
 	CertFile string
 	KeyFile  string
 	// TrustedProxies are the CIDRs whose X-Forwarded-For may name the client
