@@ -1179,7 +1179,8 @@
       "hideFromViewHint": "until Reset",
       "resetLayout": "Reset layout",
       "resetLayoutHint": "clears drags / filters",
-      "viewDetails": "View details"
+      "viewDetails": "View details",
+      "collapseGroup": "Collapse clients"
     },
     "description": "Visual graph of the configured network plus the live {{protocols}} neighbor table.",
     "deviceDetails": {
@@ -1313,6 +1314,12 @@
       "rowVlans": "VLANs",
       "sourceDeclared": "Declared (trunk_ports)",
       "sourceDiscovered": "Discovered (LLDP/CDP/EDP/FDP)"
+    },
+    "groupNode": {
+      "label_one": "{{count}} client",
+      "label_other": "{{count}} clients",
+      "description_one": "{{count}} client of {{parent}}. Select to show it.",
+      "description_other": "{{count}} clients of {{parent}}. Select to show them."
     }
   },
   "traffic": {

@@ -40,7 +40,7 @@ function renderNodes(...devices: DeviceNodeData[]) {
     <I18nextProvider i18n={i18n}>
       <ReactFlowProvider>
         {devices.map((data) => (
-          <DeviceNode key={data.label} data={data} />
+          <DeviceNode key={data.label} id={data.label} data={data} />
         ))}
       </ReactFlowProvider>
     </I18nextProvider>,

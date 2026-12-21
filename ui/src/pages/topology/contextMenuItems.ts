@@ -1,4 +1,4 @@
-import type { LinkEdge } from '@mustardseednetworks/topology-map';
+import { groupId, type LinkEdge } from '@mustardseednetworks/topology-map';
 import type { useNavigate } from 'react-router';
 import type { TopologyNode } from '../../api/types';
 import type { TFunction } from '../../i18n';
@@ -30,6 +30,9 @@ export interface ContextMenuCtx {
   handleResetLayout: () => void;
   handleExport: () => void;
   copyToClipboard: (text: string) => void;
+  /** Groups the operator expanded; a parent of one offers to collapse it. */
+  expandedGroups: ReadonlySet<string>;
+  collapseGroup: (id: string) => void;
 }
 
 /**
@@ -58,6 +61,16 @@ export function contextMenuItems(menu: ContextMenuTarget, ctx: ContextMenuCtx): 
 
 function nodeMenuItems(nodeId: string, ctx: ContextMenuCtx): ContextMenuItem[] {
   const device = ctx.devices?.find((d) => d.name === nodeId);
+  const group = groupId(nodeId);
+  const collapse: ContextMenuItem[] = ctx.expandedGroups.has(group)
+    ? [
+        {
+          key: 'collapse-group',
+          label: ctx.t('topology.contextMenu.collapseGroup'),
+          onSelect: () => ctx.collapseGroup(group),
+        },
+      ]
+    : [];
   return [
     {
       key: 'view',
@@ -79,6 +92,7 @@ function nodeMenuItems(nodeId: string, ctx: ContextMenuCtx): ContextMenuItem[] {
       onSelect: () =>
         ctx.setFocusedNodeId((curr: string | null) => (curr === nodeId ? null : nodeId)),
     },
+    ...collapse,
     {
       key: 'copy-name',
       label: ctx.t('topology.contextMenu.copyName'),

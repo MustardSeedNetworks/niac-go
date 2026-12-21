@@ -1,4 +1,4 @@
-import type { DeviceNode, LinkEdge } from '@mustardseednetworks/topology-map';
+import type { LinkEdge, TopologyCanvasNode } from '@mustardseednetworks/topology-map';
 import { useEffect, useMemo, useState } from 'react';
 
 /** Nodes added to the canvas per frame while a graph first appears. */
@@ -14,9 +14,9 @@ const REVEAL_PER_FRAME = 60;
  * change at once, so nothing on it flickers.
  */
 export function useProgressiveReveal(
-  nodes: DeviceNode[],
+  nodes: TopologyCanvasNode[],
   edges: LinkEdge[],
-): { nodes: DeviceNode[]; edges: LinkEdge[] } {
+): { nodes: TopologyCanvasNode[]; edges: LinkEdge[] } {
   const [shown, setShown] = useState(0);
   const [wasEmpty, setWasEmpty] = useState(true);
   // Decided during render, not in an effect: an effect would run after React

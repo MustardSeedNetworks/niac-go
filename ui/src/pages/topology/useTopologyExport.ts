@@ -8,7 +8,7 @@
  * because TopologyPage is over the file-size red flag without them.
  */
 
-import type { DeviceNode, LinkEdge } from '@mustardseednetworks/topology-map';
+import type { LinkEdge, TopologyCanvasNode } from '@mustardseednetworks/topology-map';
 import { useCallback, useState } from 'react';
 import { exportTopology } from '../../api/client';
 
@@ -56,18 +56,23 @@ export interface TopologyExport {
   exportPNG: () => void;
 }
 
-export function useTopologyExport(nodes: DeviceNode[], edges: LinkEdge[]): TopologyExport {
+export function useTopologyExport(nodes: TopologyCanvasNode[], edges: LinkEdge[]): TopologyExport {
   const [error, setError] = useState<string | null>(null);
 
   const exportJSON = useCallback(() => {
     const snapshot = {
-      nodes: nodes.map((n) => ({
-        name: n.id,
-        type: n.data.type,
-        ips: n.data.ips,
-        protocols: n.data.protocols,
-        position: n.position,
-      })),
+      // A collapsed group exports as itself, with its members' names.
+      nodes: nodes.map((n) =>
+        n.type === 'deviceGroup'
+          ? { group: n.id, type: n.data.type, members: n.data.members, position: n.position }
+          : {
+              name: n.id,
+              type: n.data.type,
+              ips: n.data.ips,
+              protocols: n.data.protocols,
+              position: n.position,
+            },
+      ),
       edges: edges.map((e) => ({
         source: e.source,
         target: e.target,

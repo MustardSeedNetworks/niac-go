@@ -1,3 +1,4 @@
+import { buildLayout, mergeLinks } from '@mustardseednetworks/topology-map';
 import { disableAnimations } from '@mustardseednetworks/ui-shared/e2e/auth';
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import { buildScalePack, packResponses, SCALE_PACK_DEVICE_COUNT } from './fixtures/scale-pack';
@@ -387,7 +388,17 @@ for (const viewport of VIEWPORTS) {
         loadSamples: loadBlocks,
         focusSamples: focusBlocks,
       });
-      expect(mounted).toBeLessThan(SCALE_PACK_DEVICE_COUNT);
+      // The pack opens on the grouped overview: one node per collapsed group,
+      // never a node per device.
+      const { topology } = packResponses();
+      const overview = buildLayout(
+        topology.nodes,
+        mergeLinks(topology.links, []),
+        'hierarchical',
+        new Set(),
+      ).nodes.length;
+      expect(overview).toBeLessThan(SCALE_PACK_DEVICE_COUNT / 2);
+      expect(mounted).toBeLessThanOrEqual(overview);
       expect(blockMs).toBeLessThanOrEqual(BLOCK_BUDGET_MS);
       expect(focusBlockMs).toBeLessThanOrEqual(BLOCK_BUDGET_MS);
 
