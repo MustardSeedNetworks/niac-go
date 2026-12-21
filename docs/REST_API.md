@@ -17,6 +17,7 @@ Flags:
 | `--api-token` | Daemon bearer token (prefer `NIAC_API_TOKEN`) |
 | `--cert-dir` | Directory containing the generated HTTPS certificate and key |
 | `--tls-cert` / `--tls-key` | Operator certificate chain and key (PEM) to serve instead; both or neither (`NIAC_TLS_CERT` / `NIAC_TLS_KEY`) |
+| `--public-origin` | HTTPS origin operators browse to (prefer `NIAC_PUBLIC_ORIGIN`); passkeys work only there (default: `https://localhost` on the bound port) |
 | `--storage` | BoltDB location for run history (default: `~/.niac/niac.db`, set to `disabled` to opt out) |
 
 Prometheus metrics share the daemon's HTTPS listener at `/metrics`; there is no separate metrics listener.

@@ -48,6 +48,7 @@ type daemonOptions struct {
 	certDir              string
 	tlsCert              string
 	tlsKey               string
+	publicOrigin         string
 	apiToken             string
 	debugLevel           int
 	// Wave 2 (SIGHUP rotation + scoped tokens) options. tokenFile is the
@@ -178,6 +179,10 @@ func addDaemonCommand(root *cobra.Command, info versionInfo) {
 		StringVar(&options.tlsKey, "tls-key", "",
 			"Private key (PEM) for --tls-cert (default: NIAC_TLS_KEY)")
 	daemonCmd.Flags().
+		StringVar(&options.publicOrigin, "public-origin", "",
+			"HTTPS origin operators browse to, such as https://niac.example.com:8445; passkeys work only there "+
+				"(default: NIAC_PUBLIC_ORIGIN, else https://localhost on the bound port)")
+	daemonCmd.Flags().
 		StringVar(&options.apiToken, "api-token", "", "API bearer token for automation (preferred: NIAC_API_TOKEN).")
 	daemonCmd.Flags().
 		StringVar(&options.tokenFile, "token-file", "",
@@ -261,6 +266,20 @@ func resolveDaemonListen(o *daemonOptions) string {
 	return listen
 }
 
+// resolveDaemonReach is how clients reach the daemon: the proxies whose
+// forwarding headers it believes, and the origin operators browse to.
+func resolveDaemonReach(o *daemonOptions) (frl.TrustedProxies, string, error) {
+	trustedProxies, err := resolveDaemonTrustedProxies()
+	if err != nil {
+		return frl.TrustedProxies{}, "", err
+	}
+	publicOrigin, err := api.ResolvePublicOrigin(o.publicOrigin)
+	if err != nil {
+		return frl.TrustedProxies{}, "", err
+	}
+	return trustedProxies, publicOrigin, nil
+}
+
 // resolveDaemonCertDir returns the certificate directory api.CertLocator
 // chooses: --cert-dir, else NIAC_CERT_DIR, else the installed service's
 // directory if it holds a certificate, else certs/ under the working
@@ -313,9 +332,9 @@ func runDaemon(options *daemonOptions, info versionInfo) error {
 		return policyErr
 	}
 
-	trustedProxies, proxyErr := resolveDaemonTrustedProxies()
-	if proxyErr != nil {
-		return proxyErr
+	trustedProxies, publicOrigin, reachErr := resolveDaemonReach(options)
+	if reachErr != nil {
+		return reachErr
 	}
 
 	logging.Infof("Starting NIAC Daemon %s", info.version)
@@ -346,6 +365,7 @@ func runDaemon(options *daemonOptions, info versionInfo) error {
 		AttachmentPolicyFlags: flagPolicies,
 		DebugLevel:            options.debugLevel,
 		TrustedProxies:        trustedProxies,
+		PublicOrigin:          publicOrigin,
 	}
 
 	d, newErr := daemon.NewDaemon(cfg)

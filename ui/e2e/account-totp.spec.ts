@@ -69,11 +69,11 @@ test('an administrator enrols an authenticator and signs in with its code', asyn
       expect((await context.cookies()).some((c) => c.name === 'niac_access')).toBe(false);
 
       // One password buys one guess: a wrong code spends the challenge, so the
-      // operator goes back and enters the password again.
+      // page asks for the password again.
       await page.getByTestId('login-totp-code').fill('000000');
       await page.getByTestId('login-totp-submit').click();
       await expect(page.getByTestId('login-error')).toBeVisible();
-      await page.getByTestId('login-totp-back').click();
+      await expect(page.getByTestId('login-totp-code')).toHaveCount(0);
       await page.getByTestId('login-password').fill(TEST_CREDENTIALS.password);
       await page.getByTestId('login-submit').click();
 

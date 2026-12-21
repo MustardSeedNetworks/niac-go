@@ -778,6 +778,7 @@ Flags:
       --duration duration               With --once, how long to run before stopping (0 runs until interrupted)
       --listen string                   Address to listen on for the HTTPS API and web UI (default: 127.0.0.1:8445)
       --once[=true|false]               Run one session in the foreground and exit with a JSON summary
+      --public-origin string            HTTPS origin operators browse to, such as https://niac.example.com:8445; passkeys work only there (default: NIAC_PUBLIC_ORIGIN, else https://localhost on the bound port)
       --session-id string               With --once, the session identifier to run under (default "once")
       --storage string                  Path to run history database (use 'disabled' to disable) (default "~/.niac/niac.db")
       --storage-keep int                Run history records to keep, pruned oldest first on start (0 keeps every run) (default 500)

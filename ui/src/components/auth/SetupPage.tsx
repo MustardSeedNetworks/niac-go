@@ -7,13 +7,14 @@ import {
 import type { TFunction } from 'i18next';
 import type { ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
-import { beginTotp, confirmTotp } from '../../api/account';
+import { beginPasskey, beginTotp, confirmTotp, finishPasskey } from '../../api/account';
 import { completeSetup, getSetupStatus } from '../../api/auth';
+import { usePasskeyOrigin } from '../../hooks/usePasskeyOrigin';
 import { ProductMark } from '../../ui/ProductMark';
 
 /**
- * Every test ID the shared wizard renders. NIAC offers no passkeys or host
- * readiness yet, so those IDs never appear on the page.
+ * Every test ID the shared wizard renders. NIAC offers no host readiness
+ * yet, so those IDs never appear on the page.
  */
 const SETUP_TEST_IDS: SetupTestIds = {
   wizard: 'setup-wizard',
@@ -136,11 +137,13 @@ interface SetupPageProps {
  * First-run setup: the shared wizard's Account, Updates and Secure steps. The
  * Updates step's submit is the claim, so the update choice is saved before
  * NIAC can call out. setup/complete answers with the session cookies, so the
- * claim ends signed in, and the Secure step's authenticator enrolment trades
- * the claim password for a step-up as Settings does.
+ * claim ends signed in, and the Secure step's authenticator and passkey
+ * enrolments trade the claim password for a step-up as Settings does. A
+ * passkey is offered only on the origin passkeys are bound to.
  */
 export function SetupPage({ code, onSetUp, onAlreadySetUp }: SetupPageProps): ReactElement {
   const { t } = useTranslation('common');
+  const passkeys = usePasskeyOrigin();
   const adapter: SetupAdapter = {
     status: (signal) => getSetupStatus(signal),
     complete: async (request, signal) => {
@@ -151,6 +154,14 @@ export function SetupPage({ code, onSetUp, onAlreadySetUp }: SetupPageProps): Re
       begin: (password, signal) => beginTotp(password, signal),
       confirm: (code, signal) => confirmTotp(code, signal),
     },
+    passkey:
+      passkeys.status === 'available'
+        ? {
+            begin: (password, signal) => beginPasskey(password, signal),
+            finish: (credential, signal) =>
+              finishPasskey(credential, t('auth.passkeyDefaultName'), signal),
+          }
+        : undefined,
     onAlreadySetUp,
     onComplete: onSetUp,
     copy: setupCopy(t),

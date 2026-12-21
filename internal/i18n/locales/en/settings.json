@@ -32,7 +32,8 @@
       "rename": "Rename",
       "renamed": "Passkey renamed.",
       "save": "Save",
-      "unsupported": "This browser cannot use passkeys."
+      "unsupported": "This browser cannot use passkeys.",
+      "wrongOrigin": "Passkeys work only at {{origin}}. Open NIAC at that address to add or use one, or start the daemon with --public-origin (or NIAC_PUBLIC_ORIGIN) set to the address you use."
     },
     "password": {
       "change": "Change password",
