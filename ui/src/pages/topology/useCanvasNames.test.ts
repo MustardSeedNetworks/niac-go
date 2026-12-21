@@ -17,11 +17,6 @@ const group: GroupNode = {
   data: { rank: 1, type: 'host', parent: 'core-rtr', members: ['a', 'b', 'c'] },
 };
 
-const links = [
-  { source: 'core-rtr', target: 'access-sw', label: '' },
-  { source: 'core-rtr', target: group.id, label: '' },
-];
-
 describe('useCanvasNames', () => {
   it('shows no name until the canvas reports its zoom, then the ones that fit', () => {
     // At zoom 0.25 the two devices' names would overlap; the core claims the spot.
@@ -30,7 +25,7 @@ describe('useCanvasNames', () => {
       device('access-sw', 120, 2),
       group,
     ];
-    const { result } = renderHook(() => useCanvasNames(nodes, links));
+    const { result } = renderHook(() => useCanvasNames(nodes));
     expect(result.current.visible.size).toBe(0);
 
     act(() => result.current.onZoom(0.25));
@@ -42,7 +37,7 @@ describe('useCanvasNames', () => {
 
   it('keeps the visible set when a move changes nothing it shows', () => {
     const { result, rerender } = renderHook(
-      ({ nodes }: { nodes: TopologyCanvasNode[] }) => useCanvasNames(nodes, links),
+      ({ nodes }: { nodes: TopologyCanvasNode[] }) => useCanvasNames(nodes),
       { initialProps: { nodes: [device('core-rtr', 0, 0), group] } },
     );
     act(() => result.current.onZoom(1));
@@ -52,7 +47,7 @@ describe('useCanvasNames', () => {
   });
 
   it('recomputes only when the zoom crosses a step', () => {
-    const { result } = renderHook(() => useCanvasNames([group], links));
+    const { result } = renderHook(() => useCanvasNames([group]));
     act(() => result.current.onZoom(0.5));
     const step = result.current.step;
     act(() => result.current.onZoom(0.51));
@@ -62,7 +57,7 @@ describe('useCanvasNames', () => {
   });
 
   it('sets the canvas zoom variable on every move', () => {
-    const { result } = renderHook(() => useCanvasNames([group], links));
+    const { result } = renderHook(() => useCanvasNames([group]));
     const canvas = document.createElement('div');
     result.current.canvasRef.current = canvas;
     act(() => result.current.onZoom(0.37));

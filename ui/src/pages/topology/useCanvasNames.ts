@@ -1,7 +1,6 @@
 import {
   nameZoom,
   type TopologyCanvasNode,
-  type TopologyLink,
   visibleNames,
   ZOOM_VARIABLE,
 } from '@mustardseednetworks/topology-map';
@@ -20,7 +19,7 @@ function sameSet(a: ReadonlySet<string>, b: ReadonlySet<string>): boolean {
  * canvas, set on every move without a render; the visible set is recomputed
  * only when the zoom crosses a `nameZoom` step or the nodes move.
  */
-export function useCanvasNames(nodes: TopologyCanvasNode[], links: readonly TopologyLink[]) {
+export function useCanvasNames(nodes: TopologyCanvasNode[]) {
   const { t } = useTranslation('pages');
   const canvasRef = useRef<HTMLDivElement>(null);
   const [step, setStep] = useState<number | null>(null);
@@ -44,12 +43,12 @@ export function useCanvasNames(nodes: TopologyCanvasNode[], links: readonly Topo
   // or hides.
   const last = useRef<ReadonlySet<string>>(NONE);
   const visible = useMemo(() => {
-    const next = step === null ? NONE : visibleNames(nodes, links, step, nameOf);
+    const next = step === null ? NONE : visibleNames(nodes, step, nameOf);
     if (!sameSet(next, last.current)) {
       last.current = next;
     }
     return last.current;
-  }, [nodes, links, step, nameOf]);
+  }, [nodes, step, nameOf]);
 
   return { canvasRef, onZoom, step, visible };
 }

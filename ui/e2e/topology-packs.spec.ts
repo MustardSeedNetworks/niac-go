@@ -229,12 +229,21 @@ test('a group opens in place and stays open across a reload', async ({ page }) =
   const before = await groups.count();
   const members = Number(await groups.first().getByTestId('topology-group-count').textContent());
 
+  const opened = await groups
+    .first()
+    .evaluate((node) => node.closest('.react-flow__node')?.getAttribute('data-id') ?? '');
   await groups.first().evaluate((node: HTMLElement) => node.click());
-  await expect(groups).toHaveCount(before - 1);
+  await expect(page.locator(`.react-flow__node[data-id="${opened}"]`)).toHaveCount(0);
   const devices = page.getByTestId('topology-device-node');
   await expect.poll(() => devices.count()).toBeGreaterThanOrEqual(members);
+  // The expanded graph outgrows the view, and the canvas mounts only the nodes
+  // in view; once it is laid out, fitting it again puts every group back on
+  // the canvas to count.
+  await page.locator('.react-flow__controls-fitview').click();
+  await expect(groups).toHaveCount(before - 1);
 
   await page.reload();
   await expect(groups.first()).toBeVisible({ timeout: 30_000 });
   await expect(groups).toHaveCount(before - 1);
+  await expect(page.locator(`.react-flow__node[data-id="${opened}"]`)).toHaveCount(0);
 });

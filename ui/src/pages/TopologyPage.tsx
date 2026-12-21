@@ -9,7 +9,6 @@ import {
   type TopologyCanvasNode,
   type TopologyFilter,
   type TopologyLayout,
-  type TopologyLink,
 } from '@mustardseednetworks/topology-map';
 import { placeNodes, useTierBands } from '@mustardseednetworks/topology-map/react';
 import {
@@ -63,8 +62,6 @@ import { useCanvasNames } from './topology/useCanvasNames';
 import { useExpandedGroups } from './topology/useExpandedGroups';
 import { useProgressiveReveal } from './topology/useProgressiveReveal';
 import { useTopologyLayout } from './topology/useTopologyLayout';
-
-const NO_LINKS: TopologyLink[] = [];
 
 /**
  * TopologyPage renders the network graph with the device-node and
@@ -211,7 +208,7 @@ export function TopologyPage() {
     expanded: groups.expanded,
     revision: resetCounter,
   });
-  const names = useCanvasNames(nodes, layout?.links ?? NO_LINKS);
+  const names = useCanvasNames(nodes);
 
   // A re-frame waits for the layout that answers the change, and for the
   // canvas: the layout comes back from a worker, and the canvas mounts only once
