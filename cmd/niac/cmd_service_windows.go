@@ -129,6 +129,8 @@ func (p *niacProgram) runOnce() bool {
 		ReleaseTrain: p.info.releaseTrain,
 		UIBuildHash:  p.info.uiBuildHash,
 		CertDir:      dirs.cert,
+		CertFile:     os.Getenv("NIAC_TLS_CERT"),
+		KeyFile:      os.Getenv("NIAC_TLS_KEY"),
 		DataDir:      dirs.data,
 		DebugLevel:   daemon.DefaultDebugLevel,
 

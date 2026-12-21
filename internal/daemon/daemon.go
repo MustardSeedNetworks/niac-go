@@ -93,8 +93,8 @@ type Config struct {
 	// CertDir is the directory holding the self-signed cert+key when
 	// CertFile/KeyFile are not explicitly set.
 	CertDir string
-	// CertFile / KeyFile are explicit PEM paths; empty triggers
-	// auto-generation under CertDir.
+	// CertFile / KeyFile are an operator's PEM pair, set together or not at
+	// all; both empty serves the self-signed pair under CertDir.
 	CertFile string
 	KeyFile  string
 	// TrustedProxies are the CIDRs whose X-Forwarded-For may name the client
@@ -228,6 +228,9 @@ type simulationStarter func(
 
 // NewDaemon creates a new daemon instance.
 func NewDaemon(cfg Config) (*Daemon, error) {
+	if (cfg.CertFile == "") != (cfg.KeyFile == "") {
+		return nil, ErrOperatorCertPair
+	}
 	daemon := &Daemon{
 		cfg:                    cfg,
 		listInterfaces:         hostInterfaceNames,

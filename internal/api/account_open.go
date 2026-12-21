@@ -51,5 +51,5 @@ func (s *Server) openAccount() error {
 	if err != nil {
 		return fmt.Errorf("open the administrator account: %w", err)
 	}
-	return s.publishCLIToken(dataDir, trust)
+	return s.prepareCLIToken(dataDir, trust)
 }

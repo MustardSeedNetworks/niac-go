@@ -45,22 +45,24 @@ func TestCLITokenAttachesTheLocalCredentialOnlyForThisHost(t *testing.T) {
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(path, []byte("local-credential\n"), 0o600); err != nil {
+	published := `{"token":"local-credential","tlsFingerprint":"AA:BB"}`
+	if err := os.WriteFile(path, []byte(published), 0o600); err != nil {
 		t.Fatal(err)
 	}
 
-	if got := cliToken(""); got != "local-credential" {
-		t.Errorf("default loopback address: token = %q, want the local credential", got)
+	local := cliAuth{token: "local-credential", pin: "AA:BB", dir: filepath.Join(home, ".niac")}
+	if got := resolveCLIAuth(""); got != local {
+		t.Errorf("default loopback address: %+v, want the local credential with its pin", got)
 	}
-	if got := cliToken("https://10.44.40.22:8445"); got != "" {
-		t.Errorf("remote address: token = %q, want none", got)
+	if got := resolveCLIAuth("https://10.44.40.22:8445"); got != (cliAuth{}) {
+		t.Errorf("remote address: %+v, want nothing", got)
 	}
 	t.Setenv("NIAC_API_URL", "https://niac.example.com:8445")
-	if got := cliToken(""); got != "" {
-		t.Errorf("remote NIAC_API_URL: token = %q, want none", got)
+	if got := resolveCLIAuth(""); got != (cliAuth{}) {
+		t.Errorf("remote NIAC_API_URL: %+v, want nothing", got)
 	}
 	t.Setenv("NIAC_API_TOKEN", "operator-token")
-	if got := cliToken(""); got != "operator-token" {
-		t.Errorf("NIAC_API_TOKEN set: token = %q, want it", got)
+	if got := resolveCLIAuth(""); got != (cliAuth{token: "operator-token"}) {
+		t.Errorf("NIAC_API_TOKEN set: %+v, want it alone", got)
 	}
 }

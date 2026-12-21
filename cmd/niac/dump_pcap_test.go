@@ -60,7 +60,7 @@ func TestDumpPcapWritesAReadableCaptureForTheOnlyRunningSession(t *testing.T) {
 	stub := daemonStub(t, `{"sessions":[{"sessionId":"hospital"}]}`, samplePcapng(t), &requested)
 	path := filepath.Join(t.TempDir(), "out.pcapng")
 
-	options := &dumpOptions{api: stub.URL, insecure: true, pcapFile: path, filter: "arp", count: 5}
+	options := &dumpOptions{api: stub.URL, pcapFile: path, filter: "arp", count: 5}
 	if err := runDump(context.Background(), options); err != nil {
 		t.Fatalf("runDump: %v", err)
 	}
@@ -91,7 +91,7 @@ func TestDumpPcapRefusesToGuessBetweenSeveralSessions(t *testing.T) {
 	stub := daemonStub(t, `{"sessions":[{"sessionId":"a"},{"sessionId":"b"}]}`, nil, nil)
 	path := filepath.Join(t.TempDir(), "out.pcapng")
 
-	err := runDump(context.Background(), &dumpOptions{api: stub.URL, insecure: true, pcapFile: path})
+	err := runDump(context.Background(), &dumpOptions{api: stub.URL, pcapFile: path})
 	if err == nil {
 		t.Fatal("expected an error naming the ambiguity")
 	}
@@ -114,7 +114,7 @@ func TestDumpPcapReportsTheWriteAsJSON(t *testing.T) {
 	}
 	os.Stdout = write
 	runErr := runDump(context.Background(), &dumpOptions{
-		api: stub.URL, insecure: true, pcapFile: path, jsonOutput: true,
+		api: stub.URL, pcapFile: path, jsonOutput: true,
 	})
 	_ = write.Close()
 	os.Stdout = stdout
@@ -138,7 +138,7 @@ func TestDumpPcapReportsTheWriteAsJSON(t *testing.T) {
 func TestExportCaptureSendsNoQueryWhenNothingIsNarrowed(t *testing.T) {
 	var requested string
 	stub := daemonStub(t, "", samplePcapng(t), &requested)
-	client, err := cliclient.New(cliclient.Config{BaseURL: stub.URL, Insecure: true})
+	client, err := cliclient.New(cliclient.Config{BaseURL: stub.URL})
 	if err != nil {
 		t.Fatalf("new client: %v", err)
 	}

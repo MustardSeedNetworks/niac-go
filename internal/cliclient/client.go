@@ -22,6 +22,8 @@ import (
 	"os"
 	"strings"
 	"time"
+
+	"github.com/MustardSeedNetworks/roots/pkg/httpserver"
 )
 
 // DefaultBaseURL is where the daemon listens unless it was told otherwise.
@@ -60,9 +62,13 @@ type Config struct {
 	// TrustNote explains why CertPEM is empty - what the search for the
 	// daemon's certificate found - and is quoted when verification then fails.
 	TrustNote string
-	// Insecure skips verification. It exists for a daemon whose certificate
-	// this host cannot see, and says so on the command line.
-	Insecure bool
+	// Pin is the SHA-256 fingerprint, in httpserver.Fingerprint's form, of the
+	// leaf certificate a daemon on this host serves. The daemon publishes it
+	// beside its local credential, so the connection is verified whether it
+	// serves its self-signed pair or an operator's certificate, and the
+	// hostname is not checked: an operator's certificate names the host as the
+	// network knows it, not the loopback address the CLI dials.
+	Pin string
 	// Reload re-reads the local credential a daemon on this host publishes.
 	// The daemon replaces it on a schedule and a restart ends it, so a
 	// command that is refused re-reads it once and retries. Nil for a token
@@ -116,13 +122,11 @@ func New(cfg Config) (*Client, error) {
 func (c *Client) BaseURL() string { return c.baseURL }
 
 func newTransport(cfg Config) (*http.Transport, error) {
+	if cfg.Pin != "" {
+		return &http.Transport{TLSClientConfig: httpserver.PinnedClientConfig(cfg.Pin)}, nil
+	}
 	tlsConfig := &tls.Config{MinVersion: tls.VersionTLS12}
-	switch {
-	case cfg.Insecure:
-		// Explicitly asked for on the command line: the daemon's certificate is
-		// not visible from this host.
-		tlsConfig.InsecureSkipVerify = true
-	case len(cfg.CertPEM) > 0:
+	if len(cfg.CertPEM) > 0 {
 		pool := x509.NewCertPool()
 		if !pool.AppendCertsFromPEM(cfg.CertPEM) {
 			return nil, fmt.Errorf("%w: %s holds no certificate", ErrRequestFailed, cfg.CertSource)
@@ -204,6 +208,10 @@ func (c *Client) openOnce(ctx context.Context, path string) (io.ReadCloser, erro
 }
 
 func (c *Client) transportError(path string, err error) error {
+	if errors.Is(err, httpserver.ErrPinMismatch) {
+		return fmt.Errorf("%w at %s: %w; the credential was not sent. Restart the daemon so it republishes "+
+			"its credential, or run `niac setup` again", ErrRequestFailed, c.baseURL, err)
+	}
 	if _, ok := errors.AsType[*net.OpError](err); ok {
 		return fmt.Errorf("%w at %s: is the daemon running?", ErrDaemonUnreachable, c.baseURL)
 	}

@@ -248,7 +248,6 @@ func TestCLIClientTrustErrors(t *testing.T) {
 		name      string
 		caCert    string
 		certDir   string
-		insecure  bool
 		wantErr   bool
 		wantParts []string
 	}{
@@ -277,12 +276,11 @@ func TestCLIClientTrustErrors(t *testing.T) {
 			name: "mismatched cacert names the file", caCert: mismatched, wantErr: true,
 			wantParts: []string{mismatched, "does not match", "sudo niac install-ca", "--cacert"},
 		},
-		{name: "insecure is the only way to skip", insecure: true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Setenv("NIAC_CERT_DIR", tt.certDir)
-			client, err := newCLIClient(server.URL, tt.caCert, tt.insecure)
+			client, err := newCLIClient(server.URL, tt.caCert)
 			if err != nil {
 				t.Fatal(err)
 			}

@@ -171,8 +171,8 @@ func TestAddMonitorCommandFlags(t *testing.T) {
 	if cmd.Flags().Lookup("api") == nil {
 		t.Error("Expected --api flag")
 	}
-	if cmd.Flags().Lookup("insecure") == nil {
-		t.Error("Expected --insecure flag")
+	if cmd.Flags().Lookup("insecure") != nil {
+		t.Error("--insecure is back: the CLI never skips verification")
 	}
 	if cmd.Flags().Lookup("socket") != nil {
 		t.Error("--socket outlived the transport it addressed")

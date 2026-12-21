@@ -14,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	apipkg "github.com/MustardSeedNetworks/niac-go/internal/api"
 	"github.com/MustardSeedNetworks/niac-go/internal/cliclient"
 )
 
@@ -75,21 +76,15 @@ func TestRealDaemon_GeneratedPackRunsOnLoopback(t *testing.T) {
 	}
 
 	// The CLI found the daemon's local credential on its own; this client reads
-	// the same file (api.CLITokenPath under the daemon's data directory).
-	credential, err := os.ReadFile(filepath.Join(home, "cli", "token"))
+	// the same file and pins the same certificate it names.
+	credential, err := apipkg.ReadCLICredential(home)
 	if err != nil {
 		t.Fatalf("read the daemon's local credential: %v", err)
 	}
-	certPath := filepath.Join(certDir, "server.crt")
-	certPEM, err := os.ReadFile(certPath)
-	if err != nil {
-		t.Fatalf("read the daemon's certificate: %v", err)
-	}
 	client, err := cliclient.New(cliclient.Config{
-		BaseURL:    api,
-		Token:      strings.TrimSpace(string(credential)),
-		CertPEM:    certPEM,
-		CertSource: certPath,
+		BaseURL: api,
+		Token:   credential.Token,
+		Pin:     credential.TLSFingerprint,
 	})
 	if err != nil {
 		t.Fatalf("api client: %v", err)

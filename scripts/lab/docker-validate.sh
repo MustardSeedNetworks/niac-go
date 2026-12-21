@@ -114,7 +114,7 @@ run_container() {
 api() {
 	local token
 	# Absent until the daemon has started; /__version needs none.
-	token="$(docker exec "$CONTAINER" sh -c 'd=/var/lib/niac; [ -d $d/library ] || d=$d/.niac; cat $d/cli/token' 2>/dev/null || true)"
+	token="$(docker exec "$CONTAINER" sh -c 'd=/var/lib/niac; [ -d $d/library ] || d=$d/.niac; cut -d\" -f4 $d/cli/token' 2>/dev/null || true)"
 	printf 'Authorization: Bearer %s\n' "$token" |
 		curl -sk --max-time 10 -H @- "https://127.0.0.1:${PORT}$1"
 }
@@ -156,7 +156,7 @@ probe_interface() {
 # Started through the CLI inside the container, which is the operator's path.
 start_simulation() {
 	docker exec -e "NIAC_API_URL=https://127.0.0.1:$PORT" "$CONTAINER" \
-		niac simulation start -i "$1" --attachment-mode direct --config "$SCENARIO.yaml" --session "$2" --insecure >/dev/null ||
+		niac simulation start -i "$1" --attachment-mode direct --config "$SCENARIO.yaml" --session "$2" >/dev/null ||
 		die "starting $SCENARIO on $1 failed"
 }
 

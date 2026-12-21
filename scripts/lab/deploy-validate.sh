@@ -99,7 +99,7 @@ API_URL=""
 on_host_api() {
 	printf '%s\n' "${NIAC_API_TOKEN:-}" |
 		on_host "read -r NIAC_API_TOKEN; [ -n \"\$NIAC_API_TOKEN\" ] ||
-			{ d=/var/lib/niac; [ -d \$d/library ] || d=\$d/.niac; NIAC_API_TOKEN=\$(sudo cat \$d/cli/token 2>/dev/null); }; export NIAC_API_TOKEN NIAC_API_URL='$API_URL'; $1"
+			{ d=/var/lib/niac; [ -d \$d/library ] || d=\$d/.niac; NIAC_API_TOKEN=\$(sudo cut -d'\"' -f4 \$d/cli/token 2>/dev/null); }; export NIAC_API_TOKEN NIAC_API_URL='$API_URL'; $1"
 }
 
 # curl reads the header from stdin (-H @-), so the token stays out of argv here
@@ -238,7 +238,7 @@ restore_release() {
 release_probes() {
 	local session iface
 	for session in ${PROBE_SESSIONS+"${PROBE_SESSIONS[@]}"}; do
-		on_host_api "niac simulation stop '$session' --insecure" >/dev/null 2>&1 || true
+		on_host_api "niac simulation stop '$session'" >/dev/null 2>&1 || true
 	done
 	for iface in ${PROBE_INTERFACES+"${PROBE_INTERFACES[@]}"}; do
 		on_host "sudo ip link delete '$iface'" >/dev/null 2>&1 || true
@@ -317,7 +317,7 @@ print(valid[0])
 # scenario an operator can name is not shippable.
 start_simulation() {
 	local iface="$1" session="$2" scenario="$3" out
-	if out="$(on_host_api "niac simulation start -i '$iface' --attachment-mode direct --config '$scenario.yaml' --session '$session' --insecure" 2>&1)"; then
+	if out="$(on_host_api "niac simulation start -i '$iface' --attachment-mode direct --config '$scenario.yaml' --session '$session'" 2>&1)"; then
 		PROBE_SESSIONS+=("$session")
 		return 0
 	fi

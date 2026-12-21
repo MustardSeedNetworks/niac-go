@@ -16,7 +16,7 @@ import (
 var errUnsafePreflight = errors.New("scenario preflight is unsafe")
 
 func simulationClient(options *simulationCLIOptions) (*cliclient.Client, error) {
-	return newCLIClient(options.api, options.caCert, options.insecure)
+	return newCLIClient(options.api, options.caCert)
 }
 
 func simulationRequest(options *simulationCLIOptions) cliclient.SimulationRequest {

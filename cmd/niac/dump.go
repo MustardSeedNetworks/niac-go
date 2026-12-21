@@ -22,7 +22,6 @@ type dumpOptions struct {
 	count      int
 	api        string
 	caCert     string
-	insecure   bool
 	jsonOutput bool
 	// pcapFile writes the daemon's retained frames to a pcapng file instead
 	// of hex-dumping the live stream. The two are different reads: the stream
@@ -96,8 +95,6 @@ func addDumpFlags(cmd *cobra.Command, options *dumpOptions) {
 		"Daemon API address (default: "+cliclient.DefaultBaseURL+", or NIAC_API_URL)")
 	cmd.Flags().StringVar(&options.caCert, "cacert", "",
 		"Daemon certificate to trust (default: the local daemon's own, when visible)")
-	cmd.Flags().BoolVar(&options.insecure, "insecure", false,
-		"Skip TLS verification, for a daemon whose certificate this host cannot see")
 	cmd.Flags().BoolVar(&options.jsonOutput, "json", false, "Output packets as JSON")
 	cmd.Flags().StringVar(&options.pcapFile, "pcap", "",
 		"Write the session's retained frames to this pcapng file instead of hex-dumping the live stream")
@@ -124,7 +121,7 @@ type PacketDump struct {
 // so this waits for the requested count rather than asking for history that
 // does not exist. A quiet simulation yields nothing, and says so.
 func runDump(ctx context.Context, options *dumpOptions) error {
-	client, err := newCLIClient(options.api, options.caCert, options.insecure)
+	client, err := newCLIClient(options.api, options.caCert)
 	if err != nil {
 		return handleDumpError(err, options.jsonOutput)
 	}

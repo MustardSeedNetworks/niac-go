@@ -26,7 +26,6 @@ type topologyOptions struct {
 	outputFile string
 	api        string
 	caCert     string
-	insecure   bool
 }
 
 // topologyCmd is the parent command for topology operations.
@@ -109,8 +108,6 @@ Exit codes:
 		"Daemon API address (default: "+cliclient.DefaultBaseURL+", or NIAC_API_URL)")
 	topologyExportCmd.Flags().StringVar(&options.caCert, "cacert", "",
 		"Daemon certificate to trust (default: the local daemon's own, when visible)")
-	topologyExportCmd.Flags().BoolVar(&options.insecure, "insecure", false,
-		"Skip TLS verification, for a daemon whose certificate this host cannot see")
 
 	topologyCmd.AddCommand(topologyExportCmd)
 	root.AddCommand(topologyCmd)
@@ -130,7 +127,7 @@ func runTopologyExport(ctx context.Context, options *topologyOptions) error {
 		)
 	}
 
-	client, err := newCLIClient(options.api, options.caCert, options.insecure)
+	client, err := newCLIClient(options.api, options.caCert)
 	if err != nil {
 		return fmt.Errorf("connecting to daemon: %w", err)
 	}

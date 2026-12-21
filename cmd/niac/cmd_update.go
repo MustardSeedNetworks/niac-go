@@ -376,7 +376,7 @@ func daemonHealth(dataDir string) func(context.Context, string) error {
 		case !running || holder.Port == 0:
 			return errors.New("the service is not serving its API yet")
 		}
-		client, err := newCLIClient(fmt.Sprintf("https://127.0.0.1:%d", holder.Port), "", false)
+		client, err := newCLIClient(fmt.Sprintf("https://127.0.0.1:%d", holder.Port), "")
 		if err != nil {
 			return err
 		}
