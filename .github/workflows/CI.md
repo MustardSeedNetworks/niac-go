@@ -195,7 +195,7 @@ make test-e2e  # Build and run frontend E2E tests against the HTTPS daemon
 ### Backend
 
 ```bash
-make lint-backend      # golangci-lint v2.13.2 (the version ci.yml pins)
+make lint-backend      # golangci-lint at ci.yml's golangci-lint-version
 make test-backend      # Go tests
 make test-coverage     # Coverage report
 make security-backend  # govulncheck

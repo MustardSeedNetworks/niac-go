@@ -230,7 +230,7 @@ jobs:
       actions: read
     uses: MustardSeedNetworks/.github/.github/workflows/ci-backend.yml@2065bae10967839c456f58d2ff9d47dc84fbf885 # v1.23.2
     with:
-      golangci-lint-version: v2.15.0
+      golangci-lint-version: v2.16.0
       golangci-lint-args: --timeout=5m
       fetch-depth: 1
       native-fetch-depth: 1

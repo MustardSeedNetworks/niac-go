@@ -315,10 +315,12 @@ func (l *Library) WriteFile(kind Kind, relPath string, content []byte) error {
 	}
 
 	dest := filepath.Join(l.SubDir(kind), filepath.FromSlash(relPath))
+	// #nosec G301 -- non-secret library content the daemon reads as another user (/var/lib/niac/library)
 	if mkErr := os.MkdirAll(filepath.Dir(dest), libraryDirMode); mkErr != nil {
 		return fmt.Errorf("create dir for %s: %w", dest, mkErr)
 	}
 
+	// #nosec G306 -- non-secret library content the daemon reads as another user (/var/lib/niac/library)
 	return os.WriteFile(dest, content, libraryFileMode)
 }
 
