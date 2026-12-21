@@ -13,10 +13,9 @@ import { iconSizes } from '../constants/sizes';
 import { reportError } from '../utils/error-reporter';
 import { PageLoadError } from '../utils/lazy-page';
 
-// No `showDetails`: the shared details block is an unfocusable horizontal
-// scroller, which a long message turns into an axe scrollable-region-focusable
-// failure (the Storybook gate). A workaround until ui-shared fixes the block;
-// the error still reaches reportError and the console.
+// The message can name internals, so only a development build shows it.
+const showDetails = import.meta.env.DEV;
+
 function report(error: Error): void {
   reportError(error, 'ErrorBoundary');
 }
@@ -30,8 +29,10 @@ export function ErrorBoundary({ children }: { children: ReactNode }) {
         title: t('errorBoundary.title'),
         description: t('errorBoundary.description'),
         reload: t('errorBoundary.reload'),
+        details: t('errorBoundary.details'),
       }}
       onError={report}
+      showDetails={showDetails}
     >
       {children}
     </SharedErrorBoundary>
@@ -89,9 +90,11 @@ export function PageErrorBoundary({ children }: { children: ReactNode }) {
         description: t('errorBoundary.pageDescription'),
         retry: t('errorBoundary.retry'),
         reload: t('buttons.reload'),
+        details: t('errorBoundary.details'),
       }}
       onError={report}
       fallback={staleBuildFallback}
+      showDetails={showDetails}
     >
       {children}
     </SharedErrorBoundary>

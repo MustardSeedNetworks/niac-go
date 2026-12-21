@@ -11,8 +11,8 @@
 # `make test` / `make verify`; scripts/tests/pre-commit-config-test.sh fails if
 # one of them comes back here.
 #
-# Every rev is an exact tag. gitleaks, actionlint, zizmor and markdownlint-cli2
-# match the versions ci.yml pins.
+# Every rev is an exact tag. actionlint, zizmor and markdownlint-cli2 match the
+# versions ci.yml pins; gitleaks matches the shared .github gitleaks.yml.
 #
 # =============================================================================
 

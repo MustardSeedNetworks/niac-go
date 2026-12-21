@@ -14,7 +14,9 @@ const repositoryDynamicPatterns = readFileSync(
 export default defineConfig({
   locales: ['en'],
   extract: {
-    input: ['src/**/*.{ts,tsx}'],
+    // ui-shared's hooks call t() themselves (useTableLabels reads common:table.*),
+    // so its shipped modules are scanned like the app's own source.
+    input: ['src/**/*.{ts,tsx}', 'node_modules/@mustardseednetworks/ui-shared/dist/**/*.js'],
     output:
       process.env.I18NEXT_OUTPUT ?? '../internal/i18n/locales/{{language}}/{{namespace}}.json',
     ignore: [

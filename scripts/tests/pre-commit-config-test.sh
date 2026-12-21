@@ -1,6 +1,7 @@
 #!/bin/bash
 # Guards .pre-commit-config.yaml: it must parse, every rev must be an exact
-# tag, the tools CI also runs must stay on CI's versions, and nothing slow
+# tag, the tools CI also runs must stay on CI's versions (gitleaks excepted:
+# CI's comes from the shared .github gitleaks.yml), and nothing slow
 # (full test suites, the build, whole-tree gosec) may come back into a hook.
 
 set -euo pipefail
@@ -32,13 +33,10 @@ rev_of() {
     grep -A1 -F "repo: $1" "$config" | sed -nE 's/^[[:space:]]*rev:[[:space:]]*v?([^[:space:]]+).*/\1/p'
 }
 
-gitleaks_ci=$(sed -nE 's/^[[:space:]]*GITLEAKS_VERSION:[[:space:]]*"?([0-9.]+)"?.*/\1/p' "$ci")
 actionlint_ci=$(sed -nE 's/.*rhysd\/actionlint\/cmd\/actionlint@v([0-9.]+).*/\1/p' "$ci")
 zizmor_ci=$(sed -nE 's/.*pipx install zizmor==([0-9.]+).*/\1/p' "$ci")
 markdownlint_mk=$(sed -nE 's/^MARKDOWNLINT_CLI2_VERSION := ([0-9.]+)/\1/p' mk/lint.mk)
 
-[ "$(rev_of https://github.com/gitleaks/gitleaks)" = "$gitleaks_ci" ] ||
-    fail "gitleaks rev differs from ci.yml ($gitleaks_ci)"
 [ "$(rev_of https://github.com/rhysd/actionlint)" = "$actionlint_ci" ] ||
     fail "actionlint rev differs from ci.yml ($actionlint_ci)"
 [ "$(rev_of https://github.com/zizmorcore/zizmor-pre-commit)" = "$zizmor_ci" ] ||

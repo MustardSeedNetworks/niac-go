@@ -96,6 +96,7 @@
         "passkey": "Llave de acceso",
         "passkeyCancelled": "El aviso de la llave de acceso se cerró sin crear ninguna.",
         "passkeyDone": "Llave de acceso añadida.",
+        "passkeyRecovers": "Esta llave de acceso también puede restablecer su contraseña si la olvida.",
         "passkeyUnsupported": "Este navegador no puede crear llaves de acceso.",
         "skip": "Omitir por ahora",
         "title": "Proteja su cuenta",
@@ -219,10 +220,8 @@
     "notFoundHome": "Volver al panel"
   },
   "table": {
-    "showingResults": "Mostrando {{shown}} de {{total}} resultados",
     "selectAll": "Seleccionar todo",
     "selectRow": "Seleccionar fila",
-    "selected": "{{count}} seleccionados",
     "actions": "Acciones de la fila",
     "loading": "Cargando {{subject}}",
     "nextPage": "Página siguiente",
@@ -231,6 +230,7 @@
     "previousPage": "Página anterior"
   },
   "errorBoundary": {
+    "details": "Detalles del error",
     "title": "Algo salió mal",
     "defaultMessage": "Ocurrió un error inesperado",
     "reload": "Recargar la página",
