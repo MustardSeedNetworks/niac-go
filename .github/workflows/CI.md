@@ -70,7 +70,7 @@ gets feedback sooner and the full suite still runs once, on the exact commit tha
 | `i18n` | Internationalization | Catalog completeness, no translated standard terms |
 | `docs` | Documentation | Markdown lint (blocking, scoped to changed files) |
 | `build` | Build verification | Multi-arch binaries with full ldflags, UIBuildHash verified |
-| `e2e` | Browser tests | Shared `ci-e2e.yml`: sharded chromium and webkit, plus `@smoke` and the auth, history, query, permissions, and unsaved suites, in the Playwright 1.64 image |
+| `e2e` | Browser tests | Shared `ci-e2e.yml`: chromium and webkit in four shards each, plus `@smoke` and the auth, history, query, permissions, and unsaved suites, in the Playwright 1.65 image. Needs only `build-ui`, so it runs beside `backend` |
 | `codeql-alert-gate` | CodeQL alert gate | Fails on open High/Critical CodeQL alerts; reusable from `.github` |
 | `ci-complete` | Aggregate gate | Local job named `CI Complete`. The required status check |
 
