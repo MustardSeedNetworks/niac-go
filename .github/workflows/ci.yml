@@ -186,6 +186,7 @@ jobs:
           - 'internal/attachpolicy/**'
           - 'internal/api/tokenstore/**'
           - 'internal/templates/**'
+          - 'internal/support/**'
           - 'go.mod'
           - 'go.sum'
           - '.github/workflows/ci.yml'
@@ -446,6 +447,7 @@ jobs:
         run: |
           go test -count=1 -v ./internal/attachpolicy
           go test -count=1 -v ./internal/templates
+          go test -count=1 -v ./internal/support
           go test -count=1 -v ./internal/api/tokenstore -run 'OnWindows$'
           go test -count=1 -v ./internal/daemon -run '^TestSavedScenarioRootsIncludeTheInlineConfigDir$'
           go test -count=1 -v ./cmd/niac -run '^(TestRequireWithin|TestPrepareServiceDirs.*|TestResolveServiceDirs.*|TestCertLocator|TestInstallCATrustsOnlyConstrainedCertificates|TestInstallCAAcceptsTheGeneratedCertificate|TestSetupTrust.*)$'
