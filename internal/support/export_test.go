@@ -1,0 +1,17 @@
+package support
+
+import (
+	"io"
+
+	"github.com/MustardSeedNetworks/roots/pkg/supportbundle"
+)
+
+// BackupWithLimits and RestoreWithLimits let the hostile-archive tests reach
+// the caps without writing gigabytes.
+func BackupWithLimits(root string, w io.Writer, lim supportbundle.Limits) error {
+	return backup(root, w, lim)
+}
+
+func RestoreWithLimits(r io.Reader, root string, lim supportbundle.Limits) error {
+	return restore(r, root, lim)
+}

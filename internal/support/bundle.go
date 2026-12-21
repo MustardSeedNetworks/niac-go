@@ -1,9 +1,7 @@
 package support
 
 import (
-	"archive/tar"
 	"bytes"
-	"compress/gzip"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -14,7 +12,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/MustardSeedNetworks/roots/pkg/redact"
+	"github.com/MustardSeedNetworks/roots/pkg/supportbundle"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/config"
 	"github.com/MustardSeedNetworks/niac-go/internal/version"
@@ -65,32 +63,21 @@ type manifest struct {
 // WriteBundle collects diagnostics into a gzipped tar on w.
 //
 // Nothing reaches the archive without passing the redactor: configurations are
-// stripped structurally over their typed credential fields, and the log tail
-// is scrubbed of those same values plus anything else shaped like a
+// stripped structurally over their typed credential fields, and every member
+// is then scrubbed of those same values plus anything else shaped like a
 // credential. Private key material is never read at all.
 func WriteBundle(options BundleOptions, w io.Writer) error {
-	gz, err := gzip.NewWriterLevel(w, gzip.BestCompression)
-	if err != nil {
-		return fmt.Errorf("open gzip writer: %w", err)
+	bundle := supportbundle.NewBundle(w, nil)
+	if err := collect(bundle, options); err != nil {
+		return err
 	}
-	tw := tar.NewWriter(gz)
-
-	if collectErr := collect(tw, options); collectErr != nil {
-		return collectErr
-	}
-	if closeErr := tw.Close(); closeErr != nil {
-		return fmt.Errorf("close tar: %w", closeErr)
-	}
-	if closeErr := gz.Close(); closeErr != nil {
-		return fmt.Errorf("close gzip: %w", closeErr)
-	}
-	return nil
+	return bundle.Close()
 }
 
-// collect writes every file the bundle carries into tw. Configurations are
-// read first because the credentials they declare are what the log scrub then
-// removes from free text.
-func collect(tw *tar.Writer, options BundleOptions) error {
+// collect queues every file the bundle carries. Configurations are read first
+// because the credentials they declare are what the scrub then removes from
+// free text.
+func collect(bundle *supportbundle.Bundle, options BundleOptions) error {
 	summary := manifest{
 		CollectedAt: time.Now().UTC().Format(time.RFC3339),
 		Version:     version.Info(),
@@ -98,17 +85,17 @@ func collect(tw *tar.Writer, options BundleOptions) error {
 		Arch:        runtime.GOARCH,
 		GoVersion:   runtime.Version(),
 	}
-	secrets := []string{options.Token}
+	bundle.Secrets(options.Token)
 
 	for _, source := range options.Configs {
 		scenario, redactErr := redactConfigFile(source)
 		if redactErr != nil {
 			return redactErr
 		}
-		secrets = append(secrets, scenario.secrets...)
+		bundle.Secrets(scenario.secrets...)
 		summary.Configs = append(summary.Configs, scenario.name)
-		if writeErr := writeBundleFile(tw, path.Join("configs", scenario.name), scenario.content); writeErr != nil {
-			return writeErr
+		if addErr := bundle.Add(path.Join("configs", scenario.name), string(scenario.content)); addErr != nil {
+			return addErr
 		}
 	}
 
@@ -118,16 +105,19 @@ func collect(tw *tar.Writer, options BundleOptions) error {
 	}
 	summary.Certificates = certificates
 
-	if manifestErr := writeManifest(tw, summary); manifestErr != nil {
-		return manifestErr
+	encoded, err := json.MarshalIndent(summary, "", "  ")
+	if err != nil {
+		return fmt.Errorf("render manifest: %w", err)
+	}
+	if addErr := bundle.Add("manifest.json", string(encoded)+"\n"); addErr != nil {
+		return addErr
 	}
 	if len(options.Interfaces) > 0 {
-		inventory := strings.Join(options.Interfaces, "\n") + "\n"
-		if writeErr := writeBundleFile(tw, "interfaces.txt", []byte(inventory)); writeErr != nil {
-			return writeErr
+		if addErr := bundle.Add("interfaces.txt", strings.Join(options.Interfaces, "\n")+"\n"); addErr != nil {
+			return addErr
 		}
 	}
-	return writeLogTail(tw, options.LogPath, secrets)
+	return addLogTail(bundle, options.LogPath)
 }
 
 // redactedConfig is one scenario as the bundle carries it: the credential-free
@@ -180,15 +170,7 @@ func listCertificates(certDir string) ([]string, error) {
 	return names, nil
 }
 
-func writeManifest(tw *tar.Writer, summary manifest) error {
-	encoded, err := json.MarshalIndent(summary, "", "  ")
-	if err != nil {
-		return fmt.Errorf("render manifest: %w", err)
-	}
-	return writeBundleFile(tw, "manifest.json", append(encoded, '\n'))
-}
-
-func writeLogTail(tw *tar.Writer, logPath string, secrets []string) error {
+func addLogTail(bundle *supportbundle.Bundle, logPath string) error {
 	if logPath == "" {
 		return nil
 	}
@@ -199,8 +181,7 @@ func writeLogTail(tw *tar.Writer, logPath string, secrets []string) error {
 	if readErr != nil {
 		return readErr
 	}
-	scrubbed := redact.String(redact.Values(string(tail), secrets))
-	return writeBundleFile(tw, path.Join("logs", filepath.Base(logPath)), []byte(scrubbed))
+	return bundle.Add(path.Join("logs", filepath.Base(logPath)), string(tail))
 }
 
 // readTail returns the last limit bytes of path, starting at the first newline
@@ -232,21 +213,4 @@ func readTail(path string, limit int64) ([]byte, error) {
 		}
 	}
 	return data, nil
-}
-
-func writeBundleFile(tw *tar.Writer, name string, content []byte) error {
-	header := &tar.Header{
-		Name:     name,
-		Mode:     archiveFileMode,
-		Size:     int64(len(content)),
-		Typeflag: tar.TypeReg,
-		Format:   tar.FormatPAX,
-	}
-	if err := tw.WriteHeader(header); err != nil {
-		return fmt.Errorf("write header %s: %w", name, err)
-	}
-	if _, err := tw.Write(content); err != nil {
-		return fmt.Errorf("write %s: %w", name, err)
-	}
-	return nil
 }
