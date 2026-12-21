@@ -408,7 +408,7 @@ jobs:
           go test -count=1 -v ./internal/support
           go test -count=1 -v ./internal/api/tokenstore -run 'OnWindows$'
           go test -count=1 -v ./internal/daemon -run '^TestSavedScenarioRootsIncludeTheInlineConfigDir$'
-          go test -count=1 -v ./cmd/niac -run '^(TestRequireWithin|TestPrepareServiceDirs.*|TestResolveServiceDirs.*|TestCertLocator|TestInstallCATrustsOnlyConstrainedCertificates|TestInstallCAAcceptsTheGeneratedCertificate|TestSetupTrust.*)$'
+          go test -count=1 -v ./cmd/niac -run '^(TestPrepareServiceDirs.*|TestResolveServiceDirs.*|TestCertLocator|TestInstallCATrustsOnlyConstrainedCertificates|TestInstallCAAcceptsTheGeneratedCertificate|TestSetupTrust.*)$'
 
       - name: Build niac.exe
         id: build
@@ -472,6 +472,60 @@ jobs:
           service-name: NiACSimulator
           port: '8445'
           update-task-name: NiAC Update
+
+      # The CLI's own service commands (roots winservice), after the MSI has
+      # removed its registration: refuse a binary outside %ProgramFiles%\NiAC,
+      # then install, start, stop and uninstall the one inside it, with the
+      # SCM's own view (sc.exe query) after each step.
+      - name: niac service install, start, stop, uninstall
+        shell: powershell
+        env:
+          EXE: ${{ steps.build.outputs.exe }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          function Query([string]$want) {
+              $out = & sc.exe query NiACSimulator | Out-String
+              Write-Host $out
+              if ($out -notmatch $want) { throw "sc.exe query: want $want" }
+          }
+          function Niac([string[]]$arguments) {
+              & $niac @arguments
+              if ($LASTEXITCODE -ne 0) { throw "niac $arguments exited $LASTEXITCODE" }
+          }
+
+          $dir = Join-Path $env:ProgramFiles "NiAC"
+          New-Item -ItemType Directory -Force -Path $dir | Out-Null
+
+          # The install directory exists, and this binary is outside it. Its
+          # refusal goes to stderr, which must not stop the script.
+          $ErrorActionPreference = "Continue"
+          $refusal = & $env:EXE service install 2>&1 | Out-String
+          $refused = $LASTEXITCODE -ne 0
+          $ErrorActionPreference = "Stop"
+          Write-Host $refusal
+          if (-not $refused -or $refusal -notmatch "outside the install directory") {
+              throw "install from outside the install directory was not refused as such"
+          }
+          Query "1060"
+
+          $niac = Join-Path $dir "niac.exe"
+          Copy-Item $env:EXE $niac
+          Niac @("service", "install")
+          Query "STOPPED"
+          Niac @("service", "install")
+          Query "STOPPED"
+          Niac @("service", "start")
+          Query "RUNNING"
+          Niac @("service", "status")
+          Niac @("service", "stop")
+          Query "STOPPED"
+          Niac @("service", "start")
+          Query "RUNNING"
+          Niac @("service", "uninstall")
+          Query "1060"
+          Remove-Item -Recurse -Force $dir
+          # The runner exits with the last native exit code, sc.exe's 1060.
+          exit 0
 
   # ===========================================================================
   # Go race detector — fleet-shared ci-race.yml
