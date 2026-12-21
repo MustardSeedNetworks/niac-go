@@ -290,9 +290,18 @@ func TestChangePassword(t *testing.T) {
 		wantField           string
 		wantCode            apierr.Code
 	}{
-		{"wrong current", "not the password at all 99", next, http.StatusForbidden, "password", apierr.PermissionDenied},
-		{"policy refusal", accountTestPassword, "short", http.StatusBadRequest, "newPassword", apierr.InvalidInput},
-		{"same password", accountTestPassword, accountTestPassword, http.StatusBadRequest, "newPassword", apierr.InvalidInput},
+		{
+			"wrong current", "not the password at all 99", next,
+			http.StatusForbidden, "password", apierr.PermissionDenied,
+		},
+		{
+			"policy refusal", accountTestPassword, "short",
+			http.StatusBadRequest, "newPassword", apierr.InvalidInput,
+		},
+		{
+			"same password", accountTestPassword, accountTestPassword,
+			http.StatusBadRequest, "newPassword", apierr.InvalidInput,
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -316,7 +325,13 @@ func TestChangePassword(t *testing.T) {
 		}
 		fresh := rec.Result().Cookies()
 		for name, cookies := range map[string][]*http.Cookie{"old": h.cookies, "other": other} {
-			if got := h.do(http.MethodGet, "/api/v1/auth/scope", "", cookies, nil).Code; got != http.StatusUnauthorized {
+			if got := h.do(
+				http.MethodGet,
+				"/api/v1/auth/scope",
+				"",
+				cookies,
+				nil,
+			).Code; got != http.StatusUnauthorized {
 				t.Errorf("%s session after the change: %d, want 401", name, got)
 			}
 		}
@@ -337,7 +352,8 @@ func TestFactorRoutePolicy(t *testing.T) {
 	for _, path := range []string{
 		"/api/v1/auth/totp/begin", "/api/v1/auth/totp/confirm", "/api/v1/auth/totp/disable", "/api/v1/auth/password",
 	} {
-		if p := manifest[path]; !p.CSRF || !p.RateLimited || p.Scope != scopeAdmin || p.MaxBodyBytes != maxAuthBodySize {
+		if p := manifest[path]; !p.CSRF || !p.RateLimited || p.Scope != scopeAdmin ||
+			p.MaxBodyBytes != maxAuthBodySize {
 			t.Errorf("%s policy = %+v, want csrf + rate limit + admin scope + auth body cap", path, p)
 		}
 	}

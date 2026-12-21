@@ -219,7 +219,10 @@ describe('AuthGate', () => {
     mocks.fetchSession.mockResolvedValueOnce(null);
     mocks.getSetupStatus.mockResolvedValue(pending);
     mocks.completeSetup.mockResolvedValueOnce({ scope: 'admin', username: 'admin' });
-    mocks.beginTotp.mockResolvedValueOnce({ secret: 'SECRETKEY', uri: 'otpauth://totp/NIAC:admin' });
+    mocks.beginTotp.mockResolvedValueOnce({
+      secret: 'SECRETKEY',
+      uri: 'otpauth://totp/NIAC:admin',
+    });
     mocks.confirmTotp.mockResolvedValueOnce(undefined);
     renderGate(<div>protected content</div>, 'LINK-CODE');
 
