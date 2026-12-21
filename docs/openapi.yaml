@@ -524,6 +524,327 @@ paths:
             summary: Sign out
             tags:
                 - Authentication
+    /api/v1/auth/passkey:
+        get:
+            description: |
+                Public. Returns `{origin}`: the HTTPS origin passkeys are bound to (`--public-origin`, else https://localhost on the bound port), or an empty string when passkeys are off. A page served from another origin cannot use them.
+            operationId: getApiV1AuthPasskey
+            responses:
+                "405":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Method not allowed; the Allow header lists the accepted set.
+                "429":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Rate limit exceeded for this route class.
+                "500":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Internal error.
+            security: []
+            summary: The origin passkeys work on
+            tags:
+                - Authentication
+    /api/v1/auth/passkey/login/begin:
+        post:
+            description: |
+                Public, behind the auth limiter. Returns the WebAuthn request options for a discoverable credential and sets an HttpOnly, Secure, SameSite=Strict ceremony cookie scoped to the finish route. 503 when passkeys are off.
+            operationId: postApiV1AuthPasskeyLoginBegin
+            responses:
+                "405":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Method not allowed; the Allow header lists the accepted set.
+                "413":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Request body larger than 1048576 bytes.
+                "429":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Rate limit exceeded for this route class.
+                "500":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Internal error.
+            security: []
+            summary: Begin a passkey sign-in
+            tags:
+                - Authentication
+    /api/v1/auth/passkey/login/finish:
+        post:
+            description: |
+                Public, behind the auth limiter. Body: the browser's assertion JSON. A verified passkey opens a session (cookies as login) and clears the sign-in lock. A refused or expired one is 401 unauthenticated and does not count toward the lock. The ceremony cookie is expired either way.
+            operationId: postApiV1AuthPasskeyLoginFinish
+            responses:
+                "405":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Method not allowed; the Allow header lists the accepted set.
+                "413":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Request body larger than 65536 bytes.
+                "429":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Rate limit exceeded for this route class.
+                "500":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Internal error.
+            security: []
+            summary: Finish a passkey sign-in
+            tags:
+                - Authentication
+    /api/v1/auth/passkeys:
+        get:
+            description: |
+                Browser sessions only. Returns `[{id, name, createdAt, lastUsedAt?}]`.
+            operationId: getApiV1AuthPasskeys
+            responses:
+                "401":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Missing or invalid bearer token.
+                "405":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Method not allowed; the Allow header lists the accepted set.
+                "429":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Rate limit exceeded for this route class.
+                "500":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Internal error.
+            summary: List passkeys
+            tags:
+                - Authentication
+    /api/v1/auth/passkeys/begin:
+        post:
+            description: |
+                Browser sessions only, with a step-up token in `X-Niac-Step-Up`. Returns the WebAuthn creation options and sets a ceremony cookie bound to the calling session.
+            operationId: postApiV1AuthPasskeysBegin
+            responses:
+                "401":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Missing or invalid bearer token.
+                "403":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Admin scope required, or CSRF token missing or invalid.
+                "405":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Method not allowed; the Allow header lists the accepted set.
+                "413":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Request body larger than 4096 bytes.
+                "429":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Rate limit exceeded for this route class.
+                "500":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Internal error.
+            security:
+                - BearerAuth: []
+                  CsrfToken: []
+            summary: Begin adding a passkey
+            tags:
+                - Authentication
+    /api/v1/auth/passkeys/finish:
+        post:
+            description: |
+                Browser sessions only. Body `{name, credential}`: the name (1 to 64 characters) and the browser's attestation JSON. Only the session that began the ceremony can finish it. Returns the saved passkey.
+            operationId: postApiV1AuthPasskeysFinish
+            responses:
+                "401":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Missing or invalid bearer token.
+                "403":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Admin scope required, or CSRF token missing or invalid.
+                "405":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Method not allowed; the Allow header lists the accepted set.
+                "413":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Request body larger than 65536 bytes.
+                "429":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Rate limit exceeded for this route class.
+                "500":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Internal error.
+            security:
+                - BearerAuth: []
+                  CsrfToken: []
+            summary: Save a new passkey
+            tags:
+                - Authentication
+    /api/v1/auth/passkeys/remove:
+        post:
+            description: |
+                Browser sessions only, with a step-up token in `X-Niac-Step-Up`. Body `{id}`. 404 for an unknown ID. Answers 204.
+            operationId: postApiV1AuthPasskeysRemove
+            responses:
+                "401":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Missing or invalid bearer token.
+                "403":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Admin scope required, or CSRF token missing or invalid.
+                "405":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Method not allowed; the Allow header lists the accepted set.
+                "413":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Request body larger than 4096 bytes.
+                "429":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Rate limit exceeded for this route class.
+                "500":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Internal error.
+            security:
+                - BearerAuth: []
+                  CsrfToken: []
+            summary: Remove a passkey
+            tags:
+                - Authentication
+    /api/v1/auth/passkeys/rename:
+        post:
+            description: |
+                Browser sessions only. Body `{id, name}`. 404 for an unknown ID, 400 with field `name` for an invalid name. Answers 204.
+            operationId: postApiV1AuthPasskeysRename
+            responses:
+                "401":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Missing or invalid bearer token.
+                "403":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Admin scope required, or CSRF token missing or invalid.
+                "405":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Method not allowed; the Allow header lists the accepted set.
+                "413":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Request body larger than 4096 bytes.
+                "429":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Rate limit exceeded for this route class.
+                "500":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Internal error.
+            security:
+                - BearerAuth: []
+                  CsrfToken: []
+            summary: Rename a passkey
+            tags:
+                - Authentication
     /api/v1/auth/password:
         post:
             description: |
