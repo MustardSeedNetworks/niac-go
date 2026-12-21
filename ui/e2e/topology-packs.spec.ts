@@ -178,17 +178,17 @@ for (const pack of PACKS) {
     // (a) every node is on the canvas.
     expect(nodes.filter((node) => !inside(node.rect, canvas)).map((node) => node.id)).toEqual([]);
 
-    // The unlinked block sits wholly below the lowest row of the wired graph.
-    if (unlinked.size > 0) {
-      const lowestWired = Math.max(
-        ...nodes.filter((node) => !unlinked.has(node.id)).map((node) => node.rect.bottom),
-      );
-      expect(
-        nodes
-          .filter((node) => unlinked.has(node.id) && node.rect.top < lowestWired)
-          .map((node) => node.id),
-      ).toEqual([]);
-    }
+    // (d) every pack has devices with no link (12 to 78 of them), and their
+    // block sits wholly below the lowest row of the wired graph.
+    expect(unlinked.size).toBeGreaterThan(0);
+    const lowestWired = Math.max(
+      ...nodes.filter((node) => !unlinked.has(node.id)).map((node) => node.rect.bottom),
+    );
+    expect(
+      nodes
+        .filter((node) => unlinked.has(node.id) && node.rect.top < lowestWired)
+        .map((node) => node.id),
+    ).toEqual([]);
 
     // (b) a shown name is readable, on the canvas and clear of every other.
     const shown = names.filter((name) => name.visible);
