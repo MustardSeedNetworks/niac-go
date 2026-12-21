@@ -362,7 +362,7 @@ func runDaemon(options *daemonOptions, info versionInfo) error {
 	publishBoundPort(lock, d.BoundAddr())
 
 	logging.Successf("✓ Daemon started successfully")
-	logging.Infof("Press Ctrl+C to stop (SIGHUP rotates tokens without restart)")
+	logging.Infof("Press Ctrl+C to stop (SIGHUP reloads the certificate and rotates tokens without restart)")
 
 	// Wave 2 (#91): SIGHUP rotates the bearer-token set without
 	// restart. Operators can edit the token file or update
@@ -440,7 +440,8 @@ func runDaemonRestarting(options *daemonOptions, info versionInfo) error {
 // loop closes it on shutdown so this handler never outlives the daemon).
 //
 // On each SIGHUP we ask the daemon to re-read its attachment policy file
-// (which it also watches) and its configured token source. The daemon returns (count, error); we log either outcome
+// (which it also watches), its TLS certificate (which it also watches) and
+// its configured token source. The daemon returns (count, error); we log either outcome
 // with the scope breakdown but never log the token values themselves.
 // On error the previous tokens stay active — a broken token file must
 // not lock the operator out of their running daemon.
@@ -452,6 +453,9 @@ func handleSIGHUP(hupChan <-chan os.Signal, done <-chan struct{}, d *daemon.Daem
 		case <-hupChan:
 			if err := d.ReloadAttachmentPolicies(); err != nil {
 				logging.Errorf("SIGHUP: %v", err)
+			}
+			if err := d.ReloadCertificate(context.Background()); err != nil {
+				logging.Errorf("SIGHUP: %v; the previous certificate is still served", err)
 			}
 			count, err := d.ReloadTokens()
 			if err != nil {

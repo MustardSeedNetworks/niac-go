@@ -538,6 +538,9 @@ type Server struct {
 	cliMu        sync.Mutex
 	cliTokenPath string
 	cliTrust     securedir.Options
+	// cliPin is the fingerprint in the published credential; empty while
+	// none is published.
+	cliPin string
 	// pcapCache holds recent PCAP analyses (capture leaf, ADR-0006). It
 	// replaces the former package-global cache so the store is owned by the
 	// Server and isolated per instance in tests.

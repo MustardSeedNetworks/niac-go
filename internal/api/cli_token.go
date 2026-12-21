@@ -98,6 +98,7 @@ func (s *Server) republishCLIToken() error {
 	}
 	local, err := s.account.IssueLocal()
 	if errors.Is(err, account.ErrUnclaimed) {
+		s.cliPin = ""
 		return removeIfPresent(s.cliTokenPath)
 	}
 	if err != nil {
@@ -114,6 +115,7 @@ func (s *Server) republishCLIToken() error {
 	if err = securedir.WriteFile(s.cliTokenPath, published, s.cliTrust); err != nil {
 		return fmt.Errorf("write the CLI credential: %w", err)
 	}
+	s.cliPin = pin
 	return nil
 }
 
