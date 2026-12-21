@@ -5,6 +5,14 @@ All notable changes to NIAC will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.156.1](https://github.com/MustardSeedNetworks/niac-go/compare/v0.156.0...v0.156.1) (2026-12-21)
+
+
+### Continuous Integration
+
+* lint the darwin and Windows trees and stop stale release PRs (G-68, G-69) ([#3643](https://github.com/MustardSeedNetworks/niac-go/issues/3643)) ([fdfc072](https://github.com/MustardSeedNetworks/niac-go/commit/fdfc072e8b116fa83cc0c1923ccbae13b706176f))
+* start e2e and build beside backend, four E2E shards per browser (G-70) ([#3647](https://github.com/MustardSeedNetworks/niac-go/issues/3647)) ([bdf92cb](https://github.com/MustardSeedNetworks/niac-go/commit/bdf92cb0aff427a67fd80b50db8fa5e0aa8db920))
+
 ## [0.156.0](https://github.com/MustardSeedNetworks/niac-go/compare/v0.155.0...v0.156.0) (2026-12-21)
 
 
