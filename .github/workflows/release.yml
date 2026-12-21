@@ -524,11 +524,13 @@ jobs:
         # build-windows compiled these on real Windows runners with CGO +
         # the Npcap SDK — goreleaser-cross can't produce them (see
         # .goreleaser.yml), so they're packaged by hand below instead of
-        # through a goreleaser build/archive pipe.
+        # through a goreleaser build/archive pipe. They land outside the
+        # checkout: an untracked windows-raw/ fails GoReleaser's clean-tree
+        # check.
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: niac-windows-*
-          path: windows-raw/
+          path: ${{ runner.temp }}/windows-raw/
 
       - name: Download prebuilt niac-content packages
         # Download before publication so transfer failures cannot leave a
@@ -643,7 +645,7 @@ jobs:
             stage="niac-${version}-windows-${goarch}"
             rm -rf "${stage}"
             mkdir -p "${stage}/templates"
-            cp "windows-raw/niac-windows-${goarch}/niac.exe" "${stage}/niac.exe"
+            cp "${RUNNER_TEMP}/windows-raw/niac-windows-${goarch}/niac.exe" "${stage}/niac.exe"
             cp README.md LICENSE "${stage}/"
             cp -r cmd/niac/templates/. "${stage}/templates/"
             ( cd "${stage}" && zip -qr "../dist/${stage}.zip" . )
@@ -651,7 +653,7 @@ jobs:
           done
           # One MSI, named here: build-windows names it from its own checkout,
           # whose short SHA can differ in length on a dry run.
-          msis=(windows-raw/niac-windows-msi/*.msi)
+          msis=("${RUNNER_TEMP}"/windows-raw/niac-windows-msi/*.msi)
           if [ "${#msis[@]}" -ne 1 ]; then
             echo "::error::expected one MSI from build-windows, found ${#msis[@]}"
             exit 1

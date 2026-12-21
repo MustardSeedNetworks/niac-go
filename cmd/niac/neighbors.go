@@ -31,7 +31,6 @@ type neighborsOptions struct {
 	protocol   string
 	api        string
 	caCert     string
-	insecure   bool
 	jsonOutput bool
 }
 
@@ -122,8 +121,6 @@ Press Ctrl+C to stop watching.`,
 		"Daemon API address (default: "+cliclient.DefaultBaseURL+", or NIAC_API_URL)")
 	neighborsCmd.PersistentFlags().StringVar(&options.caCert, "cacert", "",
 		"Daemon certificate to trust (default: the local daemon's own, when visible)")
-	neighborsCmd.PersistentFlags().BoolVar(&options.insecure, "insecure", false,
-		"Skip TLS verification, for a daemon whose certificate this host cannot see")
 	neighborsCmd.PersistentFlags().BoolVar(&options.jsonOutput, "json", false,
 		"Output in JSON format")
 
@@ -139,7 +136,7 @@ func runNeighbors(cmd *cobra.Command, options *neighborsOptions) error {
 		return err
 	}
 
-	client, err := newCLIClient(options.api, options.caCert, options.insecure)
+	client, err := newCLIClient(options.api, options.caCert)
 	if err != nil {
 		return err
 	}
@@ -165,7 +162,7 @@ func runNeighborsWatch(_ *cobra.Command, _ []string, options *neighborsOptions) 
 		return err
 	}
 
-	client, err := newCLIClient(options.api, options.caCert, options.insecure)
+	client, err := newCLIClient(options.api, options.caCert)
 	if err != nil {
 		return err
 	}

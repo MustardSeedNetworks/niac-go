@@ -22,7 +22,6 @@ type logsOptions struct {
 	filter     string
 	api        string
 	caCert     string
-	insecure   bool
 	jsonOutput bool
 	count      int
 }
@@ -108,8 +107,6 @@ The --filter option performs case-insensitive substring matching on log messages
 		"Daemon API address (default: "+cliclient.DefaultBaseURL+", or NIAC_API_URL)")
 	logsTailCmd.Flags().StringVar(&options.caCert, "cacert", "",
 		"Daemon certificate to trust (default: the local daemon's own, when visible)")
-	logsTailCmd.Flags().BoolVar(&options.insecure, "insecure", false,
-		"Skip TLS verification, for a daemon whose certificate this host cannot see")
 	logsTailCmd.Flags().BoolVar(&options.jsonOutput, "json", false,
 		"Output logs as JSON (one object per line)")
 	logsTailCmd.Flags().IntVarP(&options.count, "count", "n", maxLogEntries,
@@ -128,7 +125,7 @@ func runLogsTail(options *logsOptions) error {
 		return fmt.Errorf("invalid log level %q: must be debug, info, warn, or error", options.level)
 	}
 
-	client, err := newCLIClient(options.api, options.caCert, options.insecure)
+	client, err := newCLIClient(options.api, options.caCert)
 	if err != nil {
 		return err
 	}

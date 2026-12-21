@@ -56,7 +56,7 @@ ctx.verify_mode = ssl.CERT_NONE
 
 import os
 data = "/var/lib/niac" if os.path.isdir("/var/lib/niac/library") else "/var/lib/niac/.niac"
-token = open(data + "/cli/token").read().strip()
+token = json.load(open(data + "/cli/token"))["token"]
 
 def get(path):
     req = urllib.request.Request("https://127.0.0.1:8445" + path, headers={"Authorization": "Bearer " + token})

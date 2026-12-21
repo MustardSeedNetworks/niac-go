@@ -19,7 +19,6 @@ type statusOptions struct {
 	jsonOutput bool
 	api        string
 	caCert     string
-	insecure   bool
 }
 
 func addStatusCommand(root *cobra.Command, _ *serviceOptions) {
@@ -70,8 +69,6 @@ Exit codes:
 		"Daemon API address (default: "+cliclient.DefaultBaseURL+", or NIAC_API_URL)")
 	statusCmd.Flags().StringVar(&options.caCert, "cacert", "",
 		"Daemon certificate to trust (default: the local daemon's own, when visible)")
-	statusCmd.Flags().BoolVar(&options.insecure, "insecure", false,
-		"Skip TLS verification, for a daemon whose certificate this host cannot see")
 
 	root.AddCommand(statusCmd)
 }
@@ -111,7 +108,7 @@ func runStatus(ctx context.Context, options *statusOptions) error {
 // It used to open a unix socket whose server was removed in #1012, so this
 // command reported NOT RUNNING no matter how many simulations were up.
 func checkStatus(ctx context.Context, options *statusOptions) statusResult {
-	client, err := newCLIClient(options.api, options.caCert, options.insecure)
+	client, err := newCLIClient(options.api, options.caCert)
 	if err != nil {
 		return statusResult{exitCode: exitCodeError, err: err}
 	}

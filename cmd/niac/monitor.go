@@ -55,7 +55,6 @@ type monitorOptions struct {
 	api      string
 	caCert   string
 	session  string
-	insecure bool
 }
 
 func addMonitorCommand(root *cobra.Command, _ *serviceOptions) {
@@ -108,8 +107,6 @@ JSON and CSV formats append new lines for pipe-friendly output.`,
 		"Scenario session to watch (default: whichever the daemon has selected)")
 	monitorCmd.Flags().StringVar(&options.caCert, "cacert", "",
 		"Daemon certificate to trust (default: the local daemon's own, when visible)")
-	monitorCmd.Flags().BoolVar(&options.insecure, "insecure", false,
-		"Skip TLS verification, for a daemon whose certificate this host cannot see")
 
 	root.AddCommand(monitorCmd)
 }
@@ -134,7 +131,7 @@ func runMonitor(options *monitorOptions) error {
 		return fmt.Errorf("invalid format %q: must be table, json, or csv", options.format)
 	}
 
-	client, err := newCLIClient(options.api, options.caCert, options.insecure)
+	client, err := newCLIClient(options.api, options.caCert)
 	if err != nil {
 		return err
 	}

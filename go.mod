@@ -3,9 +3,10 @@ module github.com/MustardSeedNetworks/niac-go
 go 1.27.5
 
 require (
-	github.com/MustardSeedNetworks/roots v0.66.0
+	github.com/MustardSeedNetworks/roots v0.67.0
 	github.com/fatih/color v1.19.0
 	github.com/go-playground/validator/v10 v10.30.6
+	github.com/go-webauthn/webauthn v0.18.2
 	github.com/gopacket/gopacket v1.8.1
 	github.com/gosnmp/gosnmp v1.47.0
 	github.com/invopop/jsonschema v0.14.0
@@ -61,7 +62,6 @@ require (
 	github.com/go-playground/locales v0.14.2 // indirect
 	github.com/go-playground/universal-translator v0.18.2 // indirect
 	github.com/go-viper/mapstructure/v2 v2.5.0 // indirect
-	github.com/go-webauthn/webauthn v0.18.2 // indirect
 	github.com/go-webauthn/x v0.4.1 // indirect
 	github.com/golang-jwt/jwt/v5 v5.4.0 // indirect
 	github.com/google/certificate-transparency-go v1.4.0 // indirect

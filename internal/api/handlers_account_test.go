@@ -17,6 +17,7 @@ import (
 	"testing"
 
 	"github.com/MustardSeedNetworks/roots/pkg/apierr"
+	"github.com/MustardSeedNetworks/roots/pkg/httpserver"
 
 	"github.com/MustardSeedNetworks/roots/pkg/password"
 	"github.com/MustardSeedNetworks/roots/pkg/recovery"
@@ -70,8 +71,19 @@ func newAccountHarness(t *testing.T) *accountHarness {
 	server.authLimiter = ratelimit.New(DefaultRateLimit, DefaultBurst)
 	server.writeLimiter = ratelimit.New(WriteRateLimit, WriteBurst)
 	server.cfg.DataDir = t.TempDir()
+	// Start publishes the CLI credential once the listener has its
+	// certificate; the harness has no listener, so it makes the certificate
+	// and publishes the way Start does.
+	server.cfg.CertDir = t.TempDir()
+	certPath, keyPath := DefaultCertPaths(server.cfg.CertDir)
+	if _, err := httpserver.EnsureCertificate(server.logger, certPath, keyPath, ServerCertOptions()); err != nil {
+		t.Fatalf("certificate: %v", err)
+	}
 	if err := server.openAccount(); err != nil {
 		t.Fatalf("openAccount: %v", err)
+	}
+	if err := server.republishCLIToken(); err != nil {
+		t.Fatalf("publish the CLI credential: %v", err)
 	}
 	return &accountHarness{t: t, server: server, mux: server.apiHandler(), bearer: bearer}
 }

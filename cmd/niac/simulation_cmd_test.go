@@ -26,10 +26,13 @@ func TestSimulationCommandExposesDaemonLifecycle(t *testing.T) {
 			t.Errorf("simulation %s is not registered", name)
 		}
 	}
-	for _, name := range []string{"api", "cacert", "insecure"} {
+	for _, name := range []string{"api", "cacert"} {
 		if command.PersistentFlags().Lookup(name) == nil {
 			t.Errorf("simulation command has no --%s flag", name)
 		}
+	}
+	if command.PersistentFlags().Lookup("insecure") != nil {
+		t.Error("simulation command still has --insecure: the CLI never skips verification")
 	}
 }
 

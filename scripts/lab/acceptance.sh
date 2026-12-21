@@ -15,7 +15,8 @@
 # Environment:
 #   NIAC_URL        daemon base URL           (default https://10.44.40.22:8445)
 #   NIAC_API_TOKEN  daemon API token          (required; on the daemon's host the
-#                   local credential in <data dir>/cli/token works too)
+#                   local credential, the token field of <data dir>/cli/token,
+#                   works too)
 #   The CSRF token is fetched from the daemon; nothing to set.
 #   LAB_OUT         where configs/reports go  (default ./.lab)
 set -euo pipefail

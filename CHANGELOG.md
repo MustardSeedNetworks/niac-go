@@ -5,6 +5,18 @@ All notable changes to NIAC will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.157.0](https://github.com/MustardSeedNetworks/niac-go/compare/v0.156.1...v0.157.0) (2026-12-21)
+
+
+### Features
+
+* **auth:** authenticator second factor and password change over roots ([#3646](https://github.com/MustardSeedNetworks/niac-go/issues/3646)) ([7e55adc](https://github.com/MustardSeedNetworks/niac-go/commit/7e55adc833242d18f6b83d25dad4b1979263de2a))
+
+
+### Bug Fixes
+
+* **release:** download the Windows build outside the checkout ([#3651](https://github.com/MustardSeedNetworks/niac-go/issues/3651)) ([cd5741d](https://github.com/MustardSeedNetworks/niac-go/commit/cd5741de877736fc6d0b8ef8b90c46c06d103c4d))
+
 ## [0.156.1](https://github.com/MustardSeedNetworks/niac-go/compare/v0.156.0...v0.156.1) (2026-12-21)
 
 
