@@ -729,6 +729,9 @@ func (s *Server) startWorkers(alertEvery time.Duration) {
 	s.workers.Add("api-cli-credential", restart, func(ctx context.Context) error {
 		return s.cliCredentialLoop(ctx, cliRepublishEvery)
 	})
+	s.workers.Add("api-cli-pin", restart, func(ctx context.Context) error {
+		return s.cliPinLoop(ctx, cliPinCheckEvery)
+	})
 	if s.libraryReady() {
 		s.workers.Add("api-library-warm", restart, s.warmLibraryList)
 	}

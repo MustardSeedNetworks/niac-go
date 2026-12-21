@@ -171,8 +171,12 @@ run them with `sudo` or `sudo -u niac`. The file also names the certificate the
 daemon serves, and the commands send the credential only to a daemon serving
 that certificate, so they work unchanged when the daemon serves an operator
 certificate (`--tls-cert`/`--tls-key`, or `NIAC_TLS_CERT`/`NIAC_TLS_KEY`) that
-names the host rather than the loopback address. The daemon reads that
-certificate at start; restart it after renewing the certificate. The credential is never sent to a daemon
+names the host rather than the loopback address. A renewed certificate needs
+no restart: the daemon serves the new pair within a few seconds of both files
+changing on disk, or at once on `SIGHUP`, and republishes the credential to
+name it. A pair that does not load is logged and the previous one keeps
+serving. On Windows, replacing a file by rename can be refused while the daemon
+is reading it, so a renewal there should retry. The credential is never sent to a daemon
 on another host. It speaks for the administrator, so a daemon publishes it only
 once the administrator is set up: before that, these commands are refused with
 the next step (stop the service, run `niac setup --generate-password`, start
@@ -336,10 +340,11 @@ Known limits:
 the two modes have different things worth reloading without a restart:
 
 - **Daemon mode** (`niac daemon`, including the systemd unit) — `SIGHUP`
-  rotates the API bearer-token set: it re-reads the configured token file (or
-  `NIAC_API_TOKEN`) and swaps in the new tokens without dropping connections
-  or restarting the simulation. See `cmd/niac/cmd_daemon.go`'s `handleSIGHUP`
-  and `internal/daemon.Daemon.ReloadTokens`.
+  re-reads the attachment policy file, reloads the TLS certificate (open
+  connections keep the one they started with) and rotates the API
+  bearer-token set from the configured token file (or `NIAC_API_TOKEN`),
+  without dropping connections or restarting the simulation. See
+  `cmd/niac/cmd_daemon.go`'s `handleSIGHUP`.
 - **Single-shot mode** (`niac daemon --once <interface> <config-file>`) — the
   same runtime with no listener, so there is nothing to rotate; it runs for
   `--duration` or until interrupted, then prints a JSON summary.
