@@ -85,14 +85,14 @@ func (s *Server) handlePasskeyLoginBegin(w http.ResponseWriter, r *http.Request)
 		s.passkeyFailure(w, r, err)
 		return
 	}
-	http.SetCookie(w, cookie)
+	setCeremonyCookie(w, cookie)
 	resolver().WriteJSON(w, r, http.StatusOK, options.Response)
 }
 
 func (s *Server) handlePasskeyLoginFinish(w http.ResponseWriter, r *http.Request) {
 	username, tokens, cookie, err := s.account.FinishPasskeyLogin(r)
 	if cookie != nil {
-		http.SetCookie(w, cookie)
+		setCeremonyCookie(w, cookie)
 	}
 	switch {
 	case err == nil:
@@ -144,7 +144,7 @@ func (s *Server) handlePasskeyBegin(w http.ResponseWriter, r *http.Request) {
 		s.passkeyFailure(w, r, err)
 		return
 	}
-	http.SetCookie(w, cookie)
+	setCeremonyCookie(w, cookie)
 	resolver().WriteJSON(w, r, http.StatusOK, options.Response)
 }
 
@@ -162,7 +162,7 @@ func (s *Server) handlePasskeyFinish(w http.ResponseWriter, r *http.Request) {
 	attestation.Body = io.NopCloser(bytes.NewReader(req.Credential))
 	added, cookie, err := s.account.FinishPasskeyRegistration(claims, attestation, req.Name)
 	if cookie != nil {
-		http.SetCookie(w, cookie)
+		setCeremonyCookie(w, cookie)
 	}
 	switch {
 	case err == nil:
@@ -232,4 +232,20 @@ func (s *Server) passkeyFailure(w http.ResponseWriter, r *http.Request, err erro
 	default:
 		s.accountFailure(w, r, err)
 	}
+}
+
+// setCeremonyCookie writes a WebAuthn ceremony cookie from roots' passkey
+// store. The attributes that keep it to this origin's pages over HTTPS are
+// stated here, where it leaves the daemon, rather than trusted from the value.
+func setCeremonyCookie(w http.ResponseWriter, c *http.Cookie) {
+	http.SetCookie(w, &http.Cookie{
+		Name:     c.Name,
+		Value:    c.Value,
+		Path:     c.Path,
+		Expires:  c.Expires,
+		MaxAge:   c.MaxAge,
+		HttpOnly: true,
+		Secure:   true,
+		SameSite: http.SameSiteStrictMode,
+	})
 }
