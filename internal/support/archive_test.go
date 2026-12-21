@@ -1,16 +1,30 @@
 package support_test
 
 import (
+	"archive/tar"
 	"bytes"
+	"compress/gzip"
+	"errors"
+	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
+	"runtime"
+	"slices"
+	"strings"
 	"testing"
+
+	"github.com/MustardSeedNetworks/roots/pkg/supportbundle"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/support"
 )
 
-// libraryFixture builds a tree shaped like a content library: the three kinds,
-// a nested walk, and a file whose mode matters.
+// draftLock is a runtime file the library keeps beside drafts. It is not
+// content: a backup leaves it out and a restore leaves it alone.
+const draftLock = "drafts/.office.yaml.lock"
+
+// libraryFixture builds a tree shaped like a content library: the kinds, a
+// nested walk, a draft and a draft lock.
 func libraryFixture(t *testing.T) string {
 	t.Helper()
 	root := t.TempDir()
@@ -19,6 +33,7 @@ func libraryFixture(t *testing.T) string {
 		"walks/cisco/c2960.walk":     ".1.3.6.1.2.1.1.1.0 = STRING: sw1\n",
 		"pcaps/capture.pcap":         "\xd4\xc3\xb2\xa1binary",
 		"drafts/office.yaml.partial": "devices: []\n",
+		draftLock:                    "",
 	}
 	for name, content := range files {
 		path := filepath.Join(root, filepath.FromSlash(name))
@@ -33,24 +48,26 @@ func libraryFixture(t *testing.T) string {
 }
 
 // treeContents reads a directory into a path→content map so two trees can be
-// compared as values rather than by walking twice.
+// compared as values. A link is recorded by its target, never followed.
 func treeContents(t *testing.T, root string) map[string]string {
 	t.Helper()
 	out := map[string]string{}
-	err := filepath.Walk(root, func(path string, info os.FileInfo, err error) error {
-		if err != nil || info.IsDir() {
+	err := filepath.WalkDir(root, func(path string, entry fs.DirEntry, err error) error {
+		if err != nil || entry.IsDir() {
 			return err
 		}
 		rel, relErr := filepath.Rel(root, path)
 		if relErr != nil {
 			return relErr
 		}
-		data, readErr := os.ReadFile(path)
-		if readErr != nil {
-			return readErr
+		if entry.Type()&fs.ModeSymlink != 0 {
+			target, linkErr := os.Readlink(path)
+			out[filepath.ToSlash(rel)] = "-> " + target
+			return linkErr
 		}
+		data, readErr := os.ReadFile(path)
 		out[filepath.ToSlash(rel)] = string(data)
-		return nil
+		return readErr
 	})
 	if err != nil {
 		t.Fatalf("walk %s: %v", root, err)
@@ -58,27 +75,97 @@ func treeContents(t *testing.T, root string) map[string]string {
 	return out
 }
 
-func TestBackupRestoreRoundTrip(t *testing.T) {
-	source := libraryFixture(t)
+func assertTree(t *testing.T, root string, want map[string]string) {
+	t.Helper()
+	got := treeContents(t, root)
+	for name, content := range want {
+		if got[name] != content {
+			t.Errorf("%s: now %q, want %q", name, got[name], content)
+		}
+	}
+	for name := range got {
+		if _, ok := want[name]; !ok {
+			t.Errorf("%s appeared", name)
+		}
+	}
+}
 
+func backupOf(t *testing.T, root string) []byte {
+	t.Helper()
 	var archive bytes.Buffer
-	if err := support.Backup(source, &archive); err != nil {
+	if err := support.Backup(root, &archive); err != nil {
 		t.Fatalf("Backup: %v", err)
 	}
+	return archive.Bytes()
+}
 
+func symlinkOrSkip(t *testing.T, target, link string) {
+	t.Helper()
+	if err := os.Symlink(target, link); err != nil {
+		t.Skipf("cannot create a symlink here: %v", err)
+	}
+}
+
+// The archive format a restore depends on: regular-file members only, in
+// lexical order, with no time, owner or source mode, and no runtime files.
+func TestBackupFormatIsPinned(t *testing.T) {
+	gz, err := gzip.NewReader(bytes.NewReader(backupOf(t, libraryFixture(t))))
+	if err != nil {
+		t.Fatalf("gzip: %v", err)
+	}
+	tr := tar.NewReader(gz)
+	var names []string
+	for {
+		header, nextErr := tr.Next()
+		if errors.Is(nextErr, io.EOF) {
+			break
+		}
+		if nextErr != nil {
+			t.Fatalf("tar: %v", nextErr)
+		}
+		names = append(names, header.Name)
+		if header.Typeflag != tar.TypeReg || header.Mode != 0o600 || header.ModTime.Unix() != 0 ||
+			header.Uid != 0 || header.Gid != 0 || header.Uname != "" || header.Gname != "" {
+			t.Errorf("%s: header %+v carries more than a name and size", header.Name, header)
+		}
+	}
+	want := []string{
+		"drafts/office.yaml.partial",
+		"networks/office.yaml",
+		"pcaps/capture.pcap",
+		"walks/cisco/c2960.walk",
+	}
+	if !slices.Equal(names, want) {
+		t.Errorf("members %q, want %q", names, want)
+	}
+}
+
+func TestBackupRestoreRoundTrip(t *testing.T) {
+	source := libraryFixture(t)
 	target := filepath.Join(t.TempDir(), "library")
-	if err := support.Restore(bytes.NewReader(archive.Bytes()), target); err != nil {
+	if err := support.Restore(bytes.NewReader(backupOf(t, source)), target); err != nil {
 		t.Fatalf("Restore: %v", err)
 	}
 
 	want := treeContents(t, source)
-	got := treeContents(t, target)
-	if len(want) != len(got) {
-		t.Fatalf("restored %d files, want %d\n got: %v\nwant: %v", len(got), len(want), got, want)
+	delete(want, draftLock)
+	assertTree(t, target, want)
+
+	if runtime.GOOS == "windows" {
+		return
 	}
-	for name, content := range want {
-		if got[name] != content {
-			t.Errorf("%s: restored %q, want %q", name, got[name], content)
+	for name, mode := range map[string]fs.FileMode{
+		"networks/office.yaml":       0o644,
+		"drafts/office.yaml.partial": 0o600,
+		"drafts":                     fs.ModeDir | 0o700,
+		"walks/cisco":                fs.ModeDir | 0o755,
+	} {
+		info, err := os.Stat(filepath.Join(target, filepath.FromSlash(name)))
+		if err != nil {
+			t.Fatalf("stat %s: %v", name, err)
+		}
+		if info.Mode() != mode {
+			t.Errorf("%s: mode %v, want %v", name, info.Mode(), mode)
 		}
 	}
 }
@@ -87,51 +174,160 @@ func TestBackupRestoreRoundTrip(t *testing.T) {
 // operator can tell a real content change from archive noise.
 func TestBackupIsDeterministic(t *testing.T) {
 	source := libraryFixture(t)
-
-	var first, second bytes.Buffer
-	if err := support.Backup(source, &first); err != nil {
-		t.Fatalf("Backup (first): %v", err)
-	}
-	if err := support.Backup(source, &second); err != nil {
-		t.Fatalf("Backup (second): %v", err)
-	}
-	if !bytes.Equal(first.Bytes(), second.Bytes()) {
-		t.Errorf("two backups of the same tree differ: %d vs %d bytes", first.Len(), second.Len())
+	if !bytes.Equal(backupOf(t, source), backupOf(t, source)) {
+		t.Error("two backups of the same tree differ")
 	}
 }
 
-// Restore must refuse an entry that escapes the target root rather than
-// writing outside it.
-func TestRestoreRefusesPathTraversal(t *testing.T) {
-	archive := traversalArchive(t, "../escaped.yaml")
-
-	target := filepath.Join(t.TempDir(), "library")
-	err := support.Restore(bytes.NewReader(archive), target)
-	if err == nil {
-		t.Fatal("Restore accepted an entry outside the root")
-	}
-	if _, statErr := os.Stat(filepath.Join(filepath.Dir(target), "escaped.yaml")); statErr == nil {
-		t.Error("Restore wrote outside the target root")
-	}
-}
-
-// A failed restore must leave the existing library untouched.
-func TestRestoreLeavesTargetIntactOnFailure(t *testing.T) {
+// Restore replaces the library: a content file the archive lacks is removed,
+// and a runtime file is left where it is.
+func TestRestoreReplacesTheLibrary(t *testing.T) {
+	archive := backupOf(t, libraryFixture(t))
 	target := libraryFixture(t)
-	before := treeContents(t, target)
-
-	err := support.Restore(bytes.NewReader(traversalArchive(t, "../escaped.yaml")), target)
-	if err == nil {
-		t.Fatal("Restore accepted an entry outside the root")
+	stale := filepath.Join(target, "networks", "retired.yaml")
+	if err := os.WriteFile(stale, []byte("devices: []\n"), 0o644); err != nil {
+		t.Fatalf("write %s: %v", stale, err)
 	}
-
-	after := treeContents(t, target)
-	if len(after) != len(before) {
-		t.Fatalf("failed restore changed the target: %d files, want %d", len(after), len(before))
+	if err := support.Restore(bytes.NewReader(archive), target); err != nil {
+		t.Fatalf("Restore: %v", err)
 	}
-	for name, content := range before {
-		if after[name] != content {
-			t.Errorf("%s: now %q, want %q", name, after[name], content)
-		}
+	if _, err := os.Stat(stale); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("%s survived a restore that does not carry it (%v)", stale, err)
+	}
+	if _, err := os.Stat(filepath.Join(target, filepath.FromSlash(draftLock))); err != nil {
+		t.Errorf("restore removed the draft lock: %v", err)
+	}
+}
+
+// Every archive here is one no honest Backup writes. Each is refused before
+// anything live changes, and nothing lands beside the library.
+func TestRestoreRefusesHostileArchives(t *testing.T) {
+	cases := map[string][]member{
+		"zip-slip parent": {{name: "../escaped.yaml", body: "x"}},
+		"zip-slip nested": {{name: "networks/../../escaped.yaml", body: "x"}},
+		"absolute path":   {{name: "/tmp/escaped.yaml", body: "x"}},
+		"backslash climb": {{name: `..\escaped.yaml`, body: "x"}},
+		"drive letter":    {{name: "C:/escaped.yaml", body: "x"}},
+		"symlink escape": {{
+			name: "networks/office.yaml", typeflag: tar.TypeSymlink, linkname: "../../escaped.yaml",
+		}},
+		"symlink then write": {
+			{name: "networks", typeflag: tar.TypeSymlink, linkname: ".."},
+			{name: "networks/escaped.yaml", body: "x"},
+		},
+		"hard link":       {{name: "networks/office.yaml", typeflag: tar.TypeLink, linkname: "/etc/passwd"}},
+		"directory entry": {{name: "networks/", typeflag: tar.TypeDir}},
+		"case-folded duplicate": {
+			{name: "networks/office.yaml", body: "a"},
+			{name: "networks/OFFICE.yaml", body: "b"},
+		},
+		"file under a file": {{name: "notes", body: "a"}, {name: "notes/office.yaml", body: "b"}},
+		"restore side file": {{name: "networks/.office.yaml.restore-ABCDEFGHIJKLMNOPQRSTUVWXYZ", body: "x"}},
+		"valid then hostile": {
+			{name: "networks/office.yaml", body: "replaced"},
+			{name: "../escaped.yaml", body: "x"},
+		},
+	}
+	for name, members := range cases {
+		t.Run(name, func(t *testing.T) {
+			parent := t.TempDir()
+			target := filepath.Join(parent, "library")
+			if err := os.CopyFS(target, os.DirFS(libraryFixture(t))); err != nil {
+				t.Fatalf("copy fixture: %v", err)
+			}
+			before := treeContents(t, target)
+
+			err := support.Restore(bytes.NewReader(craftArchive(t, members...)), target)
+			if !errors.Is(err, supportbundle.ErrArchive) {
+				t.Fatalf("Restore = %v, want ErrArchive", err)
+			}
+			assertTree(t, target, before)
+			if _, statErr := os.Lstat(filepath.Join(parent, "escaped.yaml")); statErr == nil {
+				t.Error("Restore wrote beside the library")
+			}
+		})
+	}
+}
+
+// The caps stop a crafted archive before it fills the disk. Small limits stand
+// in for the real ones, which are gigabytes.
+func TestRestoreRefusesOversizedArchives(t *testing.T) {
+	lim := supportbundle.Limits{Entries: 3, EntryBytes: 1 << 10, TotalBytes: 2 << 10}
+	kib := strings.Repeat("x", 1000)
+	cases := map[string][]member{
+		"size bomb":  {{name: "pcaps/big.pcap", body: strings.Repeat("\x00", 1<<20)}},
+		"total bomb": {{name: "a", body: kib}, {name: "b", body: kib}, {name: "c", body: kib}},
+		"count bomb": {{name: "a"}, {name: "b"}, {name: "c"}, {name: "d"}},
+	}
+	for name, members := range cases {
+		t.Run(name, func(t *testing.T) {
+			target := libraryFixture(t)
+			before := treeContents(t, target)
+			err := support.RestoreWithLimits(bytes.NewReader(craftArchive(t, members...)), target, lim)
+			if !errors.Is(err, supportbundle.ErrArchive) {
+				t.Fatalf("Restore = %v, want ErrArchive", err)
+			}
+			assertTree(t, target, before)
+		})
+	}
+}
+
+// A link already in the library is refused, not written through: an honest
+// archive must not be the way to reach a file outside it.
+func TestRestoreRefusesALinkInTheLibrary(t *testing.T) {
+	for name, link := range map[string]string{
+		"over an archived file": "networks/office.yaml",
+		"beside the archive":    "networks/elsewhere.yaml",
+	} {
+		t.Run(name, func(t *testing.T) {
+			archive := backupOf(t, libraryFixture(t))
+			outside := filepath.Join(t.TempDir(), "outside.yaml")
+			if err := os.WriteFile(outside, []byte("operator data\n"), 0o644); err != nil {
+				t.Fatalf("write %s: %v", outside, err)
+			}
+			target := libraryFixture(t)
+			linkPath := filepath.Join(target, filepath.FromSlash(link))
+			if err := os.Remove(linkPath); err != nil && !errors.Is(err, fs.ErrNotExist) {
+				t.Fatalf("remove %s: %v", linkPath, err)
+			}
+			symlinkOrSkip(t, outside, linkPath)
+			before := treeContents(t, target)
+
+			err := support.Restore(bytes.NewReader(archive), target)
+			if !errors.Is(err, supportbundle.ErrUnsafeTarget) {
+				t.Fatalf("Restore = %v, want ErrUnsafeTarget", err)
+			}
+			assertTree(t, target, before)
+			if data, _ := os.ReadFile(outside); string(data) != "operator data\n" {
+				t.Errorf("the file outside the library is now %q", data)
+			}
+		})
+	}
+}
+
+// A link in the library fails the backup rather than leaving the operator an
+// archive that silently lacks part of it.
+func TestBackupRefusesALink(t *testing.T) {
+	source := libraryFixture(t)
+	symlinkOrSkip(t, filepath.Join(source, "networks", "office.yaml"),
+		filepath.Join(source, "networks", "alias.yaml"))
+	if err := support.Backup(source, io.Discard); err == nil {
+		t.Fatal("Backup skipped a link instead of refusing it")
+	}
+}
+
+// A backup the restore would refuse fails when it is taken, not on the day
+// the operator needs it.
+func TestBackupRefusesWhatRestoreWould(t *testing.T) {
+	for name, lim := range map[string]supportbundle.Limits{
+		"entries": {Entries: 3, EntryBytes: 1 << 10, TotalBytes: 1 << 20},
+		"entry":   {Entries: 10, EntryBytes: 16, TotalBytes: 1 << 20},
+		"total":   {Entries: 10, EntryBytes: 1 << 10, TotalBytes: 40},
+	} {
+		t.Run(name, func(t *testing.T) {
+			if err := support.BackupWithLimits(libraryFixture(t), io.Discard, lim); err == nil {
+				t.Fatal("Backup took a library its restore would refuse")
+			}
+		})
 	}
 }

@@ -7,26 +7,42 @@ import (
 	"testing"
 )
 
-// traversalArchive builds a gzipped tar holding one entry under the given
-// name, so a test can hand Restore a name no honest Backup would produce.
-func traversalArchive(t *testing.T, name string) []byte {
+// member is one entry of a crafted archive.
+type member struct {
+	name     string
+	body     string
+	typeflag byte
+	linkname string
+}
+
+// craftArchive builds a gzipped tar holding exactly the given members, so a
+// test can hand Restore what no honest Backup would produce.
+func craftArchive(t *testing.T, members ...member) []byte {
 	t.Helper()
 
 	var buf bytes.Buffer
 	gz := gzip.NewWriter(&buf)
 	tw := tar.NewWriter(gz)
-	body := []byte("devices: []\n")
-	header := &tar.Header{
-		Name:     name,
-		Mode:     0o644,
-		Size:     int64(len(body)),
-		Typeflag: tar.TypeReg,
-	}
-	if err := tw.WriteHeader(header); err != nil {
-		t.Fatalf("write header: %v", err)
-	}
-	if _, err := tw.Write(body); err != nil {
-		t.Fatalf("write body: %v", err)
+	for _, m := range members {
+		header := &tar.Header{
+			Name:     m.name,
+			Mode:     0o644,
+			Size:     int64(len(m.body)),
+			Typeflag: m.typeflag,
+			Linkname: m.linkname,
+		}
+		if header.Typeflag == 0 {
+			header.Typeflag = tar.TypeReg
+		}
+		if header.Typeflag != tar.TypeReg {
+			header.Size = 0
+		}
+		if err := tw.WriteHeader(header); err != nil {
+			t.Fatalf("write header %s: %v", m.name, err)
+		}
+		if _, err := tw.Write([]byte(m.body)); err != nil {
+			t.Fatalf("write body %s: %v", m.name, err)
+		}
 	}
 	if err := tw.Close(); err != nil {
 		t.Fatalf("close tar: %v", err)

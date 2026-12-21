@@ -308,6 +308,10 @@ key onto whatever machine restores it.
 
 Two backups of an unchanged library are byte-identical, so a diff of the
 archives is a diff of the content.
+
+A link or any other non-regular file in the library fails the backup rather
+than being left out, and so does a library larger than a restore accepts:
+100,000 files, 1 GiB each, 16 GiB in all.
 ```
 
 Flags:
@@ -1499,9 +1503,11 @@ niac restore <archive.tar.gz> [flags]
 ```text
 Restore a content library from an archive written by 'niac backup'.
 
-The archive is expanded beside the library and swapped in only once every
-entry has landed, so a truncated or refused archive leaves the existing
-library exactly as it was.
+Every entry is checked and staged beside the file it replaces before anything
+live changes, and a failed swap puts every original back, so a truncated or
+refused archive leaves the existing library's files as they were. An archive
+holding a link, a path outside the library, or more than a backup can carry
+is refused, and so is a restore over a link in the library.
 
 Restoring replaces the whole library. An existing library that is not empty
 is refused unless --force is given. Stop the daemon first: a restore under a
