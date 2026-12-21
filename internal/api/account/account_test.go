@@ -407,7 +407,7 @@ func TestLogin(t *testing.T) {
 				t.Fatalf("Login = %v, want %v", err, tt.want)
 			}
 			if tt.want == nil {
-				if _, err = a.Sessions().Authenticate(tokens.Access); err != nil {
+				if _, err = a.Sessions().Authenticate(tokens.Tokens.Access); err != nil {
 					t.Fatalf("Authenticate: %v", err)
 				}
 			}
@@ -483,7 +483,7 @@ func TestRecovery(t *testing.T) {
 	if err = a.Recover(t.Context(), "192.0.2.1", token, otherPassword); err != nil {
 		t.Fatalf("Recover: %v", err)
 	}
-	if _, err = a.Sessions().Authenticate(before.Access); err == nil {
+	if _, err = a.Sessions().Authenticate(before.Tokens.Access); err == nil {
 		t.Error("a session from before recovery is still honoured")
 	}
 	if _, err = a.Login(t.Context(), "192.0.2.1", setupcode.DefaultUsername, goodPassword); err == nil {

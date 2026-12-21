@@ -23,12 +23,14 @@ import (
 	"github.com/MustardSeedNetworks/roots/pkg/csrf"
 	"github.com/MustardSeedNetworks/roots/pkg/lockout"
 	"github.com/MustardSeedNetworks/roots/pkg/password"
+	"github.com/MustardSeedNetworks/roots/pkg/passwordchange"
 	"github.com/MustardSeedNetworks/roots/pkg/passwordpolicy"
 	"github.com/MustardSeedNetworks/roots/pkg/recovery"
 	"github.com/MustardSeedNetworks/roots/pkg/securedir"
 	"github.com/MustardSeedNetworks/roots/pkg/session"
 	"github.com/MustardSeedNetworks/roots/pkg/setupcode"
 	"github.com/MustardSeedNetworks/roots/pkg/stepup"
+	"github.com/MustardSeedNetworks/roots/pkg/totp"
 	"github.com/MustardSeedNetworks/roots/pkg/update"
 )
 
@@ -108,6 +110,8 @@ type Account struct {
 
 	now     func() time.Time
 	stepUps *stepup.Store
+	totp    *totp.Authenticator
+	changer *passwordchange.Changer
 }
 
 // Open opens the credential store and prepares setup, recovery, sessions and
@@ -169,6 +173,15 @@ func Open(cfg Config) (*Account, error) {
 	})
 	if err != nil {
 		return nil, fmt.Errorf("build the session manager: %w", err)
+	}
+	a.totp = totp.New(store, totpIssuer, func() time.Time { return a.now() })
+	host, _ := os.Hostname()
+	a.changer = &passwordchange.Changer{
+		Guard:      guard,
+		Store:      store,
+		Sessions:   a.sessions,
+		UserInputs: []string{"niac", host},
+		Breach:     nil,
 	}
 	if _, err = a.SetupStatus(); errors.Is(err, ErrSetupCode) {
 		a.logger.Error("Setup cannot complete: the setup code could not be written",
@@ -304,21 +317,30 @@ func (a *Account) Setup(
 	return a.sessions.Start(username)
 }
 
-// Login checks a password and opens a session. Every refusal other than
-// lockout.ErrBusy is reported to the client as invalid credentials; the
-// caller logs which one it was.
-func (a *Account) Login(ctx context.Context, client, username, plaintext string) (session.Tokens, error) {
+// Login checks a password. With no second factor enrolled it opens a
+// session; with one, it returns the challenge FinishTOTPSignIn redeems and
+// leaves the failure count alone, because the sign-in is not complete. Every
+// refusal other than lockout.ErrBusy is reported to the client as invalid
+// credentials; the caller logs which one it was.
+func (a *Account) Login(ctx context.Context, client, username, plaintext string) (SignIn, error) {
 	acct, err := a.store.Account()
 	if err != nil && !errors.Is(err, credstore.ErrUnclaimed) {
-		return session.Tokens{}, fmt.Errorf("read the administrator account: %w", err)
+		return SignIn{}, fmt.Errorf("read the administrator account: %w", err)
 	}
 	isAccount := err == nil && subtle.ConstantTimeCompare([]byte(username), []byte(acct.Username)) == 1
 	if err = a.guard.CheckPassword(ctx, client, isAccount, acct.PasswordHash, plaintext); err != nil {
-		return session.Tokens{}, err
+		return SignIn{}, err
 	}
-	// niac has no second factor, so a correct password completes the login.
+	if acct.TOTPSecret != "" {
+		pending, beginErr := a.sessions.BeginSecondFactor(acct.Username)
+		if beginErr != nil {
+			return SignIn{}, fmt.Errorf("begin the second factor: %w", beginErr)
+		}
+		return SignIn{Tokens: session.Tokens{}, Challenge: &pending}, nil
+	}
 	a.guard.Reset()
-	return a.sessions.Start(acct.Username)
+	tokens, err := a.sessions.Start(acct.Username)
+	return SignIn{Tokens: tokens, Challenge: nil}, err
 }
 
 // IsUsername reports, in constant time, whether name is the administrator's
@@ -362,8 +384,8 @@ func (a *Account) RecoveryStatus() (recovery.Status, error) {
 // included. As with setup,
 // the token is checked before the policy and the guarded hash run. API
 // tokens are automation credentials, not the human account's, and survive.
-// niac stages no TOTP or passkey enrolment in memory, so there is none to
-// discard.
+// A TOTP enrolment staged in memory belongs to a session RevokeAll ends, so
+// nothing can confirm it.
 func (a *Account) Recover(ctx context.Context, client, token, plaintext string) error {
 	acct, err := a.store.Account()
 	if err != nil {

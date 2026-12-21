@@ -5,6 +5,8 @@ package api
 import (
 	"net/http"
 
+	"github.com/MustardSeedNetworks/roots/pkg/session"
+
 	"github.com/MustardSeedNetworks/niac-go/internal/api/auth"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/api/tokenstore"
@@ -23,9 +25,12 @@ import (
 // dev sessions out of admin controls they'd previously had access to.
 type AuthScopeResponse struct {
 	Scope string `json:"scope"`
-	// Username is the signed-in administrator for a browser session, empty
-	// for a bearer token.
+	// Username is the signed-in administrator for a browser session or the
+	// local CLI credential, empty for an API token.
 	Username string `json:"username,omitempty"`
+	// Browser is true for a browser session, the only caller the account
+	// settings admit.
+	Browser bool `json:"browser"`
 }
 
 // handleAuthScope reports the caller's resolved bearer-token scope so
@@ -36,9 +41,15 @@ type AuthScopeResponse struct {
 func (s *Server) handleAuthScope(w http.ResponseWriter, r *http.Request) {
 	scope, ok := auth.ScopeFromContext(r.Context())
 	if !ok {
-		resolver().WriteJSON(w, r, http.StatusOK, AuthScopeResponse{Scope: tokenstore.ScopeReadOnly.String(), Username: ""})
+		resolver().WriteJSON(w, r, http.StatusOK,
+			AuthScopeResponse{Scope: tokenstore.ScopeReadOnly.String(), Username: "", Browser: false})
 
 		return
 	}
-	resolver().WriteJSON(w, r, http.StatusOK, AuthScopeResponse{Scope: scope.String(), Username: auth.UserFromContext(r.Context())})
+	claims, signedIn := s.requestSession(r)
+	resolver().WriteJSON(w, r, http.StatusOK, AuthScopeResponse{
+		Scope:    scope.String(),
+		Username: auth.UserFromContext(r.Context()),
+		Browser:  signedIn && claims.Kind == session.KindBrowser,
+	})
 }

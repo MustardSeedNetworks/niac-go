@@ -37,10 +37,19 @@
     "login": {
       "forgotPassword": "¿Olvidó la contraseña?",
       "invalid": "Usuario o contraseña no válidos.",
+      "passkey": "Iniciar sesión con una llave de acceso",
+      "passkeyCancelled": "La ventana de la llave de acceso se cerró sin iniciar sesión.",
+      "passkeyUnknown": "Esa llave de acceso no pertenece a este NIAC.",
+      "required": "Complete este campo.",
       "submit": "Iniciar sesión",
-      "submitting": "Iniciando sesión...",
-      "subtitle": "Inicie sesión con la cuenta de administrador de NIAC.",
-      "title": "Iniciar sesión"
+      "title": "Iniciar sesión",
+      "totpBack": "Atrás",
+      "totpCode": "Código",
+      "totpExpired": "Este inicio de sesión ha caducado. Inicie sesión de nuevo.",
+      "totpIntro": "Introduzca el código de 6 dígitos de su aplicación de autenticación.",
+      "totpInvalid": "Ese código no es correcto. Inicie sesión de nuevo para otro intento.",
+      "totpSubmit": "Verificar",
+      "totpTitle": "Introduzca su código"
     },
     "password": "Contraseña",
     "passwordHint": "Al menos 12 caracteres. Una frase de varias palabras funciona bien.",

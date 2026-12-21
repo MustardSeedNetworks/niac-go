@@ -98,7 +98,7 @@ id = "hardcoded-password"
 description = "Hardcoded Password in Code"
 regex = '''(?i)password\s*[:=]\s*['"]([^'"]{8,})['"]'''
 secretGroup = 1
-[rules.allowlist]
+[[rules.allowlists]]
 paths = [
     '''.*_test\.go$''',
     '''.*\.spec\.ts$''',
@@ -108,8 +108,18 @@ paths = [
 # wizard's test-id map holds `readinessPassword: 'setup-readiness-password'`.
 # Only a kebab-case setup test id passes; scripts/tests/gitleaks-config-test.sh
 # proves a real password literal still fails.
+[[rules.allowlists]]
 regexes = [
     '''^setup-[a-z-]+$''',
+]
+# auth-ui's SignInTestIds requires a `forgotPassword` key. The rule matches from
+# "Password", so the allowlist reads the line to see the key; it is
+# keyed on that key, not its value, so every other *password assignment
+# (dbPassword = "...") still trips; the config test proves both.
+[[rules.allowlists]]
+regexTarget = "line"
+regexes = [
+    '''(?i)\bforgotPassword\s*:''',
 ]
 
 [[rules]]

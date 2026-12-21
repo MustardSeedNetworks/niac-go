@@ -4,6 +4,10 @@ import { afterEach, expect, it, vi } from 'vitest';
 import i18n from '../i18n';
 import { SettingsDrawer } from './SettingsDrawer';
 
+vi.mock('../contexts/ScopeContext', () => ({
+  useScope: () => ({ isAdmin: true, signedIn: true }),
+}));
+
 afterEach(async () => {
   await i18n.changeLanguage('en');
   window.localStorage.removeItem('niac-language');

@@ -74,6 +74,9 @@ test('first-run setup, sign-out and sign-in with the administrator account', asy
 
     await page.getByTestId('setup-username').fill(TEST_CREDENTIALS.username);
     await claim();
+    // The claim signed in; the Secure step offers an authenticator app, which
+    // account-totp.spec.ts enrols. Skipping it opens the app.
+    await page.getByTestId('setup-secure-skip').click();
     await expect(page.getByTestId('sidebar-desktop')).toBeVisible();
     const update = await page.request.get('/api/v1/update');
     expect(((await update.json()) as { settings: { mode: string } }).settings.mode).toBe('off');

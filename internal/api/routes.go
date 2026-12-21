@@ -149,6 +149,32 @@ func (s *Server) registerAccountRoutes(reg *route.Registrar) {
 			Path: "/api/v1/auth/step-up", Handler: s.handleStepUp, Auth: true, Methods: post,
 			MaxBodyBytes: maxAuthBodySize, CSRF: true, Limiter: limitAuth, Scope: scopeAdmin,
 		},
+		// The code step of a sign-in: proved by the challenge a correct password
+		// returned, so it is public like login.
+		{Path: "/api/v1/auth/login/totp", Handler: s.handleLoginTOTP, Methods: post, Limiter: limitAuth},
+		// The administrator's own factors and password: a session, its CSRF
+		// token and the auth limiter; the handlers admit only a browser session.
+		// Adding or removing a factor also takes a step-up (ADR 0010).
+		{
+			Path: "/api/v1/auth/totp", Handler: s.handleTOTP, Auth: true, Methods: get,
+			MaxBodyBytes: maxAuthBodySize, Limiter: limitAuth, Scope: scopeAdmin,
+		},
+		{
+			Path: "/api/v1/auth/totp/begin", Handler: s.requireStepUp(s.handleTOTPBegin), Auth: true, Methods: post,
+			MaxBodyBytes: maxAuthBodySize, CSRF: true, Limiter: limitAuth, Scope: scopeAdmin,
+		},
+		{
+			Path: "/api/v1/auth/totp/confirm", Handler: s.handleTOTPConfirm, Auth: true, Methods: post,
+			MaxBodyBytes: maxAuthBodySize, CSRF: true, Limiter: limitAuth, Scope: scopeAdmin,
+		},
+		{
+			Path: "/api/v1/auth/totp/disable", Handler: s.requireStepUp(s.handleTOTPDisable), Auth: true, Methods: post,
+			MaxBodyBytes: maxAuthBodySize, CSRF: true, Limiter: limitAuth, Scope: scopeAdmin,
+		},
+		{
+			Path: "/api/v1/auth/password", Handler: s.handleChangePassword, Auth: true, Methods: post,
+			MaxBodyBytes: maxAuthBodySize, CSRF: true, Limiter: limitAuth, Scope: scopeAdmin,
+		},
 		{Path: "/api/v1/recovery/status", Handler: s.handleRecoveryStatus, Methods: get, Limiter: limitAuth},
 		{Path: "/api/v1/recovery/complete", Handler: s.handleRecoveryComplete, Methods: post, Limiter: limitAuth},
 	})

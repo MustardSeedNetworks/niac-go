@@ -8,8 +8,9 @@ import { RESTART_ABANDONED_EVENT, RESTART_PENDING_EVENT, RESTARTING_EVENT } from
 import { type DisconnectDetail, fetchSession } from '../api/session';
 import { ActionFailure } from '../ui/ActionFailure';
 import { warnOnce } from '../utils/diagnostics';
-import { LoginForm, RecoveryForm } from './auth/AuthForms';
+import { RecoveryForm } from './auth/AuthForms';
 import { SetupPage } from './auth/SetupPage';
+import { SignInPage } from './auth/SignInPage';
 import { RestartProgress } from './RestartProgress';
 
 interface AuthGateProps {
@@ -184,7 +185,7 @@ export function AuthGate({ children, setupCode }: AuthGateProps): ReactElement {
       );
     case 'login':
       return (
-        <LoginForm
+        <SignInPage
           notice={notice}
           recovery={state.recovery}
           onSignedIn={signedIn}

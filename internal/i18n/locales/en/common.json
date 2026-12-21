@@ -62,10 +62,19 @@
     "login": {
       "forgotPassword": "Forgot password?",
       "invalid": "Invalid username or password.",
+      "passkey": "Sign in with a passkey",
+      "passkeyCancelled": "The passkey prompt closed without signing in.",
+      "passkeyUnknown": "That passkey does not belong to this NIAC.",
+      "required": "Enter this field.",
       "submit": "Sign in",
-      "submitting": "Signing in...",
-      "subtitle": "Sign in with the NIAC administrator account.",
-      "title": "Sign in"
+      "title": "Sign in",
+      "totpBack": "Back",
+      "totpCode": "Code",
+      "totpExpired": "This sign-in has expired. Sign in again.",
+      "totpIntro": "Enter the 6-digit code from your authenticator app.",
+      "totpInvalid": "That code is not correct. Sign in again to get another try.",
+      "totpSubmit": "Verify",
+      "totpTitle": "Enter your code"
     },
     "password": "Password",
     "passwordHint": "At least 12 characters. A passphrase of a few words works well.",

@@ -3,7 +3,7 @@
 package api
 
 // The human login surface: first-run setup, password login, refresh, logout
-// and recovery. The account leaf owns the mechanism; these handlers own the
+// and recovery (the second factor and password change are handlers_factors.go). The account leaf owns the mechanism; these handlers own the
 // wire. Every refusal of a password is "invalid credentials" on the wire,
 // whatever the cause; the log line (event=auth.forbidden) says which.
 
@@ -81,11 +81,15 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 	if !decodeJSONStrict(w, r, &req, maxAuthBodySize) {
 		return
 	}
-	tokens, err := s.account.Login(r.Context(), s.clientIP(r), req.Username, req.Password)
+	signIn, err := s.account.Login(r.Context(), s.clientIP(r), req.Username, req.Password)
 	switch {
+	case err == nil && signIn.Challenge != nil:
+		resolver().WriteJSON(w, r, http.StatusOK, TOTPRequiredResponse{
+			TOTPRequired: true, Challenge: signIn.Challenge.Token, ExpiresAt: signIn.Challenge.Expires,
+		})
 	case err == nil:
 		authlog.Succeeded(r.Context(), s.logger, r, authlog.EventLogin, s.clientIP(r), req.Username)
-		s.startSession(w, r, req.Username, tokens)
+		s.startSession(w, r, req.Username, signIn.Tokens)
 	case errors.Is(err, lockout.ErrLocked):
 		authlog.Forbidden(
 			r.Context(),

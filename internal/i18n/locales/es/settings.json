@@ -56,7 +56,8 @@
     "about": "Acerca de",
     "appearance": "Apariencia",
     "daemon": "Daemon",
-    "interfaces": "Interfaces"
+    "interfaces": "Interfaces",
+    "account": "Cuenta"
   },
   "updates": {
     "adminOnly": "Solo un administrador puede cambiar esto.",
@@ -92,5 +93,58 @@
     "title": "Actualizaciones",
     "upToDate": "NIAC {{running}} es la versión más reciente.",
     "what": "Cada versión se verifica con su firma y su procedencia antes de instalarse, y una actualización fallida se revierte."
+  },
+  "account": {
+    "title": "Seguridad de la cuenta",
+    "currentPassword": "Contraseña actual",
+    "required": "Complete este campo.",
+    "cancel": "Cancelar",
+    "rateLimited": "Demasiados intentos. Espere un momento e inténtelo de nuevo.",
+    "rateLimitedFor": "Demasiados intentos. Inténtelo de nuevo en {{seconds}} segundos.",
+    "passwordWrong": "Esa contraseña no es correcta.",
+    "password": {
+      "heading": "Contraseña",
+      "newPassword": "Nueva contraseña",
+      "hint": "Use una frase de contraseña larga. Al cambiarla se cierra la sesión en los demás navegadores y en la CLI local.",
+      "change": "Cambiar contraseña",
+      "save": "Guardar contraseña",
+      "saved": "Contraseña cambiada. Se cerraron las demás sesiones."
+    },
+    "passkeys": {
+      "heading": "Llaves de acceso",
+      "intro": "Inicie sesión con su dispositivo en lugar de una contraseña.",
+      "none": "Aún no hay llaves de acceso.",
+      "add": "Añadir una llave de acceso",
+      "name": "Nombre",
+      "defaultName": "Mi llave de acceso",
+      "save": "Guardar",
+      "created": "Añadida el {{date}}",
+      "lastUsed": "Último uso el {{date}}",
+      "rename": "Cambiar nombre",
+      "remove": "Quitar",
+      "removeConfirm": "¿Quitar {{name}}? Podrá seguir iniciando sesión con su contraseña.",
+      "added": "Llave de acceso añadida.",
+      "renamed": "Llave de acceso renombrada.",
+      "removed": "Llave de acceso quitada.",
+      "cancelled": "La ventana de la llave de acceso se cerró sin crear ninguna.",
+      "unsupported": "Este navegador no puede usar llaves de acceso."
+    },
+    "totp": {
+      "heading": "Aplicación de autenticación",
+      "on": "Activada",
+      "off": "Desactivada",
+      "setUp": "Configurar",
+      "secret": "O introduzca esta clave en la aplicación:",
+      "code": "Código de la aplicación",
+      "verify": "Verificar",
+      "remove": "Quitar",
+      "enabled": "Aplicación de autenticación añadida. El inicio de sesión ahora pide un código.",
+      "removed": "Aplicación de autenticación quitada.",
+      "codeWrong": "Ese código no es correcto."
+    },
+    "signOut": {
+      "heading": "Cerrar sesión",
+      "button": "Cerrar sesión"
+    }
   }
 }

@@ -6,9 +6,10 @@ import '../i18n';
 import { SettingsDrawer } from './SettingsDrawer';
 
 vi.mock('../api/requestCore', () => ({ request: vi.fn().mockResolvedValue({}) }));
-vi.mock('../contexts/ScopeContext', () => ({ useScope: () => ({ isAdmin: true }) }));
+const scope = vi.hoisted(() => ({ isAdmin: true, signedIn: true }));
+vi.mock('../contexts/ScopeContext', () => ({ useScope: () => scope }));
 
-it('offers exactly Appearance, Daemon and About, opening on Appearance', () => {
+function renderDrawer() {
   render(
     <MemoryRouter>
       <SettingsDrawer
@@ -20,13 +21,28 @@ it('offers exactly Appearance, Daemon and About, opening on Appearance', () => {
       />
     </MemoryRouter>,
   );
+}
+
+it('offers exactly Appearance, Account, Daemon, Interfaces and About, opening on Appearance', () => {
+  renderDrawer();
   expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
     'Appearance',
+    'Account',
     'Daemon',
     'Interfaces',
     'About',
   ]);
   expect(screen.getByRole('tab', { name: 'Appearance' })).toHaveAttribute('aria-selected', 'true');
+});
+
+it('offers no Account tab to the CLI credential or an API token, which have no account settings', () => {
+  scope.signedIn = false;
+  try {
+    renderDrawer();
+    expect(screen.queryByRole('tab', { name: 'Account' })).toBeNull();
+  } finally {
+    scope.signedIn = true;
+  }
 });
 
 it('uses the shell connection state without starting another health poll', () => {
