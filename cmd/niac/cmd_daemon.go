@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -45,6 +46,8 @@ type daemonOptions struct {
 	attachmentPolicies   []string
 	attachmentPolicyFile string
 	certDir              string
+	tlsCert              string
+	tlsKey               string
 	apiToken             string
 	debugLevel           int
 	// Wave 2 (SIGHUP rotation + scoped tokens) options. tokenFile is the
@@ -168,6 +171,12 @@ func addDaemonCommand(root *cobra.Command, info versionInfo) {
 
 	daemonCmd.Flags().
 		StringVar(&options.certDir, "cert-dir", "", "Directory holding the self-signed cert and key (default: NIAC_CERT_DIR, else the installed service's certs directory, else certs/ in the working directory)")
+	daemonCmd.Flags().
+		StringVar(&options.tlsCert, "tls-cert", "",
+			"Operator certificate chain (PEM) to serve instead of the self-signed one; needs --tls-key (default: NIAC_TLS_CERT)")
+	daemonCmd.Flags().
+		StringVar(&options.tlsKey, "tls-key", "",
+			"Private key (PEM) for --tls-cert (default: NIAC_TLS_KEY)")
 	daemonCmd.Flags().
 		StringVar(&options.apiToken, "api-token", "", "API bearer token for automation (preferred: NIAC_API_TOKEN).")
 	daemonCmd.Flags().
@@ -328,6 +337,8 @@ func runDaemon(options *daemonOptions, info versionInfo) error {
 		UIBuildHash:           info.uiBuildHash,
 		WebhookAllowedHosts:   options.webhookAllowedHosts,
 		CertDir:               certDir,
+		CertFile:              cmp.Or(options.tlsCert, os.Getenv("NIAC_TLS_CERT")),
+		KeyFile:               cmp.Or(options.tlsKey, os.Getenv("NIAC_TLS_KEY")),
 		AttachmentPolicies:    attachmentPolicies,
 		AttachmentPolicyFile:  policyFile.path,
 		AttachmentPolicyTrust: policyFile.trust,

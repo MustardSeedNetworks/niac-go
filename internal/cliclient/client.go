@@ -10,6 +10,7 @@ package cliclient
 
 import (
 	"context"
+	"crypto/subtle"
 	"crypto/tls"
 	"crypto/x509"
 	"encoding/json"
@@ -22,6 +23,8 @@ import (
 	"os"
 	"strings"
 	"time"
+
+	"github.com/MustardSeedNetworks/roots/pkg/httpserver"
 )
 
 // DefaultBaseURL is where the daemon listens unless it was told otherwise.
@@ -60,6 +63,13 @@ type Config struct {
 	// TrustNote explains why CertPEM is empty - what the search for the
 	// daemon's certificate found - and is quoted when verification then fails.
 	TrustNote string
+	// Pin is the SHA-256 fingerprint, in httpserver.Fingerprint's form, of the
+	// leaf certificate a daemon on this host serves. The daemon publishes it
+	// beside its local credential, so the connection is verified whether it
+	// serves its self-signed pair or an operator's certificate, and the
+	// hostname is not checked: an operator's certificate names the host as the
+	// network knows it, not the loopback address the CLI dials.
+	Pin string
 	// Insecure skips verification. It exists for a daemon whose certificate
 	// this host cannot see, and says so on the command line.
 	Insecure bool
@@ -122,6 +132,11 @@ func newTransport(cfg Config) (*http.Transport, error) {
 		// Explicitly asked for on the command line: the daemon's certificate is
 		// not visible from this host.
 		tlsConfig.InsecureSkipVerify = true
+	case cfg.Pin != "":
+		// The chain and name checks are replaced, not skipped:
+		// VerifyConnection accepts exactly the one published certificate.
+		tlsConfig.InsecureSkipVerify = true
+		tlsConfig.VerifyConnection = pinnedLeaf(cfg.Pin)
 	case len(cfg.CertPEM) > 0:
 		pool := x509.NewCertPool()
 		if !pool.AppendCertsFromPEM(cfg.CertPEM) {
@@ -131,6 +146,25 @@ func newTransport(cfg Config) (*http.Transport, error) {
 	}
 
 	return &http.Transport{TLSClientConfig: tlsConfig}, nil
+}
+
+// errPinMismatch reports a daemon serving a certificate other than the one
+// published on this host.
+var errPinMismatch = errors.New("the daemon's certificate does not match the fingerprint it published on this host")
+
+// pinnedLeaf accepts a connection only when the leaf certificate's
+// fingerprint is pin.
+func pinnedLeaf(pin string) func(tls.ConnectionState) error {
+	return func(state tls.ConnectionState) error {
+		if len(state.PeerCertificates) == 0 {
+			return errPinMismatch
+		}
+		got := httpserver.Fingerprint(state.PeerCertificates[0].Raw)
+		if subtle.ConstantTimeCompare([]byte(got), []byte(pin)) != 1 {
+			return fmt.Errorf("%w (served %s)", errPinMismatch, got)
+		}
+		return nil
+	}
 }
 
 // get fetches one JSON document from the daemon into out.

@@ -44,6 +44,12 @@ var (
 	ErrNoSimulationRunning     = api.ErrNoSimulationRunning
 	ErrScenarioNotFound        = errors.New("built-in scenario not found")
 	ErrInvalidSimulationConfig = fmt.Errorf("%w: semantic validation failed", api.ErrSimulationConfigInvalid)
+	// ErrOperatorCertPair reports a certificate without its key or a key
+	// without its certificate. roots httpserver serves the self-signed pair
+	// unless both are set, so half a pair would serve the wrong certificate.
+	ErrOperatorCertPair = errors.New(
+		"the operator certificate and key (--tls-cert/--tls-key, NIAC_TLS_CERT/NIAC_TLS_KEY) are set together or not at all",
+	)
 
 	// errInvalidInlineSessionID rejects a session id that would be
 	// interpolated into the inline config filename. Unexported: callers reach
@@ -93,8 +99,9 @@ type Config struct {
 	// CertDir is the directory holding the self-signed cert+key when
 	// CertFile/KeyFile are not explicitly set.
 	CertDir string
-	// CertFile / KeyFile are explicit PEM paths; empty triggers
-	// auto-generation under CertDir.
+	// CertFile / KeyFile are an operator's PEM pair, set together or not at
+	// all; both empty serves the self-signed pair under CertDir. The pair is
+	// read once at start: a renewed certificate takes a restart.
 	CertFile string
 	KeyFile  string
 	// TrustedProxies are the CIDRs whose X-Forwarded-For may name the client
@@ -228,6 +235,9 @@ type simulationStarter func(
 
 // NewDaemon creates a new daemon instance.
 func NewDaemon(cfg Config) (*Daemon, error) {
+	if (cfg.CertFile == "") != (cfg.KeyFile == "") {
+		return nil, ErrOperatorCertPair
+	}
 	daemon := &Daemon{
 		cfg:                    cfg,
 		listInterfaces:         hostInterfaceNames,

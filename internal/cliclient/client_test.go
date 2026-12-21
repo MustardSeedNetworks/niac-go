@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/MustardSeedNetworks/roots/pkg/httpserver"
+
 	"github.com/MustardSeedNetworks/niac-go/internal/cliclient"
 )
 
@@ -120,5 +122,41 @@ func TestNewRefusesCertPEMWithoutACertificate(t *testing.T) {
 	})
 	if !errors.Is(err, cliclient.ErrRequestFailed) || !strings.Contains(err.Error(), "/var/lib/niac/certs/server.crt") {
 		t.Fatalf("err = %v, want a refusal naming the certificate's source", err)
+	}
+}
+
+// A pinned daemon is trusted by the certificate it published, not by its
+// name: an operator's certificate names the host as the network knows it, and
+// the CLI dials loopback. The test server's certificate does not name
+// localhost.
+func TestPinTrustsThePublishedCertificateOnly(t *testing.T) {
+	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(`{"interface":"eth0"}`))
+	}))
+	defer server.Close()
+	viaLocalhost := strings.Replace(server.URL, "127.0.0.1", "localhost", 1)
+
+	tests := []struct {
+		name    string
+		pin     string
+		wantErr bool
+	}{
+		{name: "the served certificate", pin: httpserver.Fingerprint(server.Certificate().Raw)},
+		{name: "another certificate", pin: httpserver.Fingerprint([]byte("another certificate")), wantErr: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			client, err := cliclient.New(cliclient.Config{BaseURL: viaLocalhost, Pin: tt.pin})
+			if err != nil {
+				t.Fatal(err)
+			}
+			_, err = client.Stats(context.Background())
+			if tt.wantErr != (err != nil) {
+				t.Fatalf("err = %v, wantErr %v", err, tt.wantErr)
+			}
+			if tt.wantErr && !strings.Contains(err.Error(), "does not match the fingerprint") {
+				t.Errorf("err = %v, want the pin mismatch named", err)
+			}
+		})
 	}
 }
