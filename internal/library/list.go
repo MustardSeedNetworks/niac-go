@@ -59,7 +59,8 @@ type FileEntry struct {
 	Provenance walkmeta.Provenance `json:"provenance,omitempty"`
 }
 
-// ListNetworks enumerates every YAML in networks/, parses metadata
+// ListNetworks enumerates every YAML in networks/ but a session's staged
+// configuration (IsSessionSpill), parses metadata
 // from each file's header comment block, adds the shipped examples no file
 // shadows, and returns the rows sorted by name. A file `niac validate` would
 // refuse gets Valid=false with its first error instead of crashing the whole
@@ -81,7 +82,7 @@ func (l *Library) ListNetworks() ([]NetworkEntry, error) {
 	onDisk := make(map[string]bool, len(entries))
 	out := make([]NetworkEntry, 0, len(entries))
 	for _, entry := range entries {
-		if entry.IsDir() || !isYAMLFilename(entry.Name()) {
+		if entry.IsDir() || !isYAMLFilename(entry.Name()) || IsSessionSpill(entry.Name()) {
 			continue
 		}
 		onDisk[trimYAMLExt(entry.Name())] = true

@@ -323,6 +323,7 @@ func (d *Daemon) Start() error {
 	}
 
 	d.recoverActiveSimulation()
+	d.removeStaleInlineConfigs()
 	d.startAttachmentPolicyWatch()
 
 	return nil
