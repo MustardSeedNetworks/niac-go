@@ -5,6 +5,17 @@ All notable changes to NIAC will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.156.0](https://github.com/MustardSeedNetworks/niac-go/compare/v0.155.0...v0.156.0) (2026-12-21)
+
+
+### ⚠ BREAKING CHANGES
+
+* **support:** archives written by earlier versions carry directory entries and are refused by restore; take a fresh backup. Hidden runtime files (draft locks) are no longer backed up.
+
+### Bug Fixes
+
+* **support:** restore and back up the library through roots supportbundle ([#3640](https://github.com/MustardSeedNetworks/niac-go/issues/3640)) ([313912a](https://github.com/MustardSeedNetworks/niac-go/commit/313912a3bc3cb4e415e31a1454569caf19bc4c88))
+
 ## [0.155.0](https://github.com/MustardSeedNetworks/niac-go/compare/v0.154.0...v0.155.0) (2026-12-21)
 
 
