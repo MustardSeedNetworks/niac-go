@@ -13,11 +13,13 @@
 package support
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"io/fs"
 	"os"
 	"path"
+	"path/filepath"
 	"strings"
 
 	"github.com/MustardSeedNetworks/roots/pkg/supportbundle"
@@ -47,6 +49,7 @@ const (
 const (
 	libraryDirMode  = 0o755
 	libraryFileMode = 0o644
+	ancestorDirMode = 0o750
 	draftsDir       = "drafts"
 	draftDirMode    = 0o700
 	draftFileMode   = 0o600
@@ -121,8 +124,8 @@ func backup(root string, w io.Writer, lim supportbundle.Limits) error {
 func Restore(r io.Reader, root string) error { return restore(r, root, archiveLimits()) }
 
 func restore(r io.Reader, root string, lim supportbundle.Limits) error {
-	if err := os.MkdirAll(root, libraryDirMode); err != nil {
-		return fmt.Errorf("create library %s: %w", root, err)
+	if err := createLibrary(root); err != nil {
+		return err
 	}
 	dir, err := os.OpenRoot(root)
 	if err != nil {
@@ -154,6 +157,25 @@ func restore(r io.Reader, root string, lim supportbundle.Limits) error {
 	}
 	if commitErr := swap.Commit(); commitErr != nil {
 		return fmt.Errorf("restore into %s: %w", root, commitErr)
+	}
+	return nil
+}
+
+// createLibrary makes root, if it is missing, readable by a daemon that runs
+// as another user. Ancestors are the installer's to set up; any missing ones
+// are created private.
+func createLibrary(root string) error {
+	parent, base := filepath.Split(filepath.Clean(root))
+	if err := os.MkdirAll(parent, ancestorDirMode); err != nil {
+		return fmt.Errorf("create %s: %w", parent, err)
+	}
+	dir, err := os.OpenRoot(parent)
+	if err != nil {
+		return fmt.Errorf("open %s: %w", parent, err)
+	}
+	defer func() { _ = dir.Close() }()
+	if err = dir.Mkdir(base, libraryDirMode); err != nil && !errors.Is(err, fs.ErrExist) {
+		return fmt.Errorf("create library %s: %w", root, err)
 	}
 	return nil
 }
