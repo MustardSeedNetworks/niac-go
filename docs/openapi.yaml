@@ -420,7 +420,7 @@ paths:
     /api/v1/auth/login:
         post:
             description: |
-                Body `{username, password}`. Sets HttpOnly, Secure, SameSite=Strict session cookies; a session is admin scope. Every refusal is the same 401 `unauthenticated`. Five failures lock the account for 15 minutes.
+                Body `{username, password}`. Sets HttpOnly, Secure, SameSite=Strict session cookies; a session is admin scope. With an authenticator app enrolled, a correct password sets no cookies and answers `{totpRequired: true, challenge, expiresAt}` for POST /api/v1/auth/login/totp. Every refusal is the same 401 `unauthenticated`. Five failures lock the account for 15 minutes.
             operationId: postApiV1AuthLogin
             responses:
                 "405":
@@ -449,6 +449,40 @@ paths:
                     description: Internal error.
             security: []
             summary: Sign in with username and password
+            tags:
+                - Authentication
+    /api/v1/auth/login/totp:
+        post:
+            description: |
+                Body `{challenge, code}`. The challenge is the one a correct password returned as `{totpRequired: true, challenge, expiresAt}`; it is good for one code within five minutes and is spent whatever the answer. A wrong, replayed or locked-out code is 401 unauthenticated with field `code`; a spent or expired challenge is 401 with no field. Code failures count toward the same lock as wrong passwords. Answers like login.
+            operationId: postApiV1AuthLoginTotp
+            responses:
+                "405":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Method not allowed; the Allow header lists the accepted set.
+                "413":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Request body larger than 1048576 bytes.
+                "429":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Rate limit exceeded for this route class.
+                "500":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Internal error.
+            security: []
+            summary: Finish a sign-in with an authenticator code
             tags:
                 - Authentication
     /api/v1/auth/logout:
@@ -488,6 +522,54 @@ paths:
                     description: Internal error.
             security: []
             summary: Sign out
+            tags:
+                - Authentication
+    /api/v1/auth/password:
+        post:
+            description: |
+                Browser sessions only. Body `{currentPassword, newPassword}`; the current password is the re-proof, so no step-up token is needed. A wrong current password is 403 permission_denied with field `password` and counts toward the sign-in lock; a refused new password is 400 with field `newPassword`. Every other session and the local CLI credential end; the answer is the caller's new session, like login. 204 with the session cookies cleared means the password changed but no new session could be started: sign in again.
+            operationId: postApiV1AuthPassword
+            responses:
+                "401":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Missing or invalid bearer token.
+                "403":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Admin scope required, or CSRF token missing or invalid.
+                "405":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Method not allowed; the Allow header lists the accepted set.
+                "413":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Request body larger than 4096 bytes.
+                "429":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Rate limit exceeded for this route class.
+                "500":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Internal error.
+            security:
+                - BearerAuth: []
+                  CsrfToken: []
+            summary: Change the password
             tags:
                 - Authentication
     /api/v1/auth/refresh:
@@ -592,6 +674,183 @@ paths:
                 - BearerAuth: []
                   CsrfToken: []
             summary: Re-enter the password to confirm a sensitive action
+            tags:
+                - Authentication
+    /api/v1/auth/totp:
+        get:
+            description: |
+                Browser sessions only. Returns `{enabled}`.
+            operationId: getApiV1AuthTotp
+            responses:
+                "401":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Missing or invalid bearer token.
+                "405":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Method not allowed; the Allow header lists the accepted set.
+                "429":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Rate limit exceeded for this route class.
+                "500":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Internal error.
+            summary: Whether an authenticator app is enrolled
+            tags:
+                - Authentication
+    /api/v1/auth/totp/begin:
+        post:
+            description: |
+                Browser sessions only, with a step-up token in `X-Niac-Step-Up`. Returns `{secret, uri}`: the base32 secret and its otpauth URI. Nothing is saved until the same session confirms a code within ten minutes. 409 when an app is already enrolled.
+            operationId: postApiV1AuthTotpBegin
+            responses:
+                "401":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Missing or invalid bearer token.
+                "403":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Admin scope required, or CSRF token missing or invalid.
+                "405":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Method not allowed; the Allow header lists the accepted set.
+                "413":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Request body larger than 4096 bytes.
+                "429":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Rate limit exceeded for this route class.
+                "500":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Internal error.
+            security:
+                - BearerAuth: []
+                  CsrfToken: []
+            summary: Begin enrolling an authenticator app
+            tags:
+                - Authentication
+    /api/v1/auth/totp/confirm:
+        post:
+            description: |
+                Browser sessions only. Body `{code}`. Saves the enrolment the calling session began; another session's is refused with 409 and kept. A wrong code is 403 permission_denied with field `code`. Answers 204.
+            operationId: postApiV1AuthTotpConfirm
+            responses:
+                "401":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Missing or invalid bearer token.
+                "403":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Admin scope required, or CSRF token missing or invalid.
+                "405":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Method not allowed; the Allow header lists the accepted set.
+                "413":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Request body larger than 4096 bytes.
+                "429":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Rate limit exceeded for this route class.
+                "500":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Internal error.
+            security:
+                - BearerAuth: []
+                  CsrfToken: []
+            summary: Confirm an authenticator app enrolment
+            tags:
+                - Authentication
+    /api/v1/auth/totp/disable:
+        post:
+            description: |
+                Browser sessions only, with a step-up token in `X-Niac-Step-Up`. Body `{code}`, a current code from the app; a wrong one is 403 permission_denied with field `code` and counts toward the sign-in lock. Answers 204.
+            operationId: postApiV1AuthTotpDisable
+            responses:
+                "401":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Missing or invalid bearer token.
+                "403":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Admin scope required, or CSRF token missing or invalid.
+                "405":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Method not allowed; the Allow header lists the accepted set.
+                "413":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Request body larger than 4096 bytes.
+                "429":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Rate limit exceeded for this route class.
+                "500":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Internal error.
+            security:
+                - BearerAuth: []
+                  CsrfToken: []
+            summary: Remove the authenticator app
             tags:
                 - Authentication
     /api/v1/behaviors:

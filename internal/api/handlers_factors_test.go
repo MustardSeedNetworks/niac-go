@@ -329,3 +329,20 @@ func TestChangePassword(t *testing.T) {
 		}
 	})
 }
+
+func TestFactorRoutePolicy(t *testing.T) {
+	manifest := fetchRouteManifest(t)
+	for _, path := range []string{
+		"/api/v1/auth/totp/begin", "/api/v1/auth/totp/confirm", "/api/v1/auth/totp/disable", "/api/v1/auth/password",
+	} {
+		if p := manifest[path]; !p.CSRF || !p.RateLimited || p.Scope != scopeAdmin || p.MaxBodyBytes != maxAuthBodySize {
+			t.Errorf("%s policy = %+v, want csrf + rate limit + admin scope + auth body cap", path, p)
+		}
+	}
+	if p := manifest["/api/v1/auth/totp"]; !p.RateLimited || p.Scope != scopeAdmin {
+		t.Errorf("/api/v1/auth/totp policy = %+v, want rate limit + admin scope", p)
+	}
+	if p := manifest["/api/v1/auth/login/totp"]; !p.RateLimited || p.CSRF || p.Scope != "" {
+		t.Errorf("/api/v1/auth/login/totp policy = %+v, want a public, rate-limited route like login", p)
+	}
+}
