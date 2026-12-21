@@ -167,7 +167,12 @@ address, rather than running without the tokens.
 daemon use `NIAC_API_TOKEN` when it is set, and otherwise, for a daemon on
 this host only, the credential the daemon writes to `<data dir>/cli/token`.
 Reading that file needs the daemon's account or root, so on a packaged install
-run them with `sudo` or `sudo -u niac`. The credential is never sent to a daemon
+run them with `sudo` or `sudo -u niac`. The file also names the certificate the
+daemon serves, and the commands send the credential only to a daemon serving
+that certificate, so they work unchanged when the daemon serves an operator
+certificate (`--tls-cert`/`--tls-key`, or `NIAC_TLS_CERT`/`NIAC_TLS_KEY`) that
+names the host rather than the loopback address. The daemon reads that
+certificate at start; restart it after renewing the certificate. The credential is never sent to a daemon
 on another host. It speaks for the administrator, so a daemon publishes it only
 once the administrator is set up: before that, these commands are refused with
 the next step (stop the service, run `niac setup --generate-password`, start

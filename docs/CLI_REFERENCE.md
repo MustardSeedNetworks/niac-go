@@ -781,6 +781,8 @@ Flags:
       --session-id string               With --once, the session identifier to run under (default "once")
       --storage string                  Path to run history database (use 'disabled' to disable) (default "~/.niac/niac.db")
       --storage-keep int                Run history records to keep, pruned oldest first on start (0 keeps every run) (default 500)
+      --tls-cert string                 Operator certificate chain (PEM) to serve instead of the self-signed one; needs --tls-key (default: NIAC_TLS_CERT)
+      --tls-key string                  Private key (PEM) for --tls-cert (default: NIAC_TLS_KEY)
       --token-file string               Path to a 0600 JSON file with scoped tokens (overrides --api-token / NIAC_API_TOKEN). Schema: {"tokens":[{"value":"...","scope":"read-only|read-write"}]}. Re-read on SIGHUP.
       --webhook-allowed-host strings    Hostname allowed as alert webhook destination (repeatable; if any are set, all webhook URLs must match exactly). When unset, the existing private-IP/blocked-hostname filter is used.
 ```
@@ -2558,6 +2560,8 @@ NIAC-Go reads the following environment variables:
 - `NIAC_LISTEN_ADDR` - Default listen address for `niac daemon`
 - `NIAC_STORAGE_PATH` - Default run-history database path
 - `NIAC_CERT_DIR` - Directory holding the TLS certificate and key
+- `NIAC_TLS_CERT` / `NIAC_TLS_KEY` - An operator certificate chain and its key
+  (PEM) to serve instead of the self-signed pair; set both or neither
 - `NIAC_TRUSTED_PROXIES` - Comma-separated CIDRs whose forwarded-for header is
   believed
 - Per-device SSH password variables named by `devices[].ssh.password_env`

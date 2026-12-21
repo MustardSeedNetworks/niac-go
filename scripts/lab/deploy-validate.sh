@@ -99,7 +99,7 @@ API_URL=""
 on_host_api() {
 	printf '%s\n' "${NIAC_API_TOKEN:-}" |
 		on_host "read -r NIAC_API_TOKEN; [ -n \"\$NIAC_API_TOKEN\" ] ||
-			{ d=/var/lib/niac; [ -d \$d/library ] || d=\$d/.niac; NIAC_API_TOKEN=\$(sudo cat \$d/cli/token 2>/dev/null); }; export NIAC_API_TOKEN NIAC_API_URL='$API_URL'; $1"
+			{ d=/var/lib/niac; [ -d \$d/library ] || d=\$d/.niac; NIAC_API_TOKEN=\$(sudo cut -d'\"' -f4 \$d/cli/token 2>/dev/null); }; export NIAC_API_TOKEN NIAC_API_URL='$API_URL'; $1"
 }
 
 # curl reads the header from stdin (-H @-), so the token stays out of argv here

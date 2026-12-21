@@ -13,9 +13,15 @@ package api
 // setup and after recovery; a restart ends it with every other session. A
 // daemon with no administrator has no identity to speak for and publishes
 // nothing: setup publishes the first one.
+//
+// The file also carries the fingerprint of the certificate the daemon serves.
+// The CLI dials loopback, where an operator's certificate names no address it
+// dialled, so it trusts the daemon by that fingerprint instead, read from the
+// same file under the same permission as the bearer it is about to send.
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -40,9 +46,38 @@ func CLITokenPath(dataDir string) string {
 	return filepath.Join(dataDir, "cli", "token")
 }
 
-// publishCLIToken secures the credential's directory and publishes the first
-// credential.
-func (s *Server) publishCLIToken(dataDir string, trust securedir.Options) error {
+// CLICredential is the published file: the local credential and the
+// fingerprint (httpserver.Fingerprint) of the leaf certificate it is to be
+// sent to.
+type CLICredential struct {
+	Token          string `json:"token"`
+	TLSFingerprint string `json:"tlsFingerprint"`
+}
+
+// errCLICredentialIncomplete reports a published file missing either half.
+var errCLICredentialIncomplete = errors.New("the CLI credential file is missing its token or certificate fingerprint")
+
+// ReadCLICredential reads the credential a daemon with this data directory
+// publishes. A file with either half missing is refused: a token without its
+// pin could only be sent to an unverified daemon.
+func ReadCLICredential(dataDir string) (CLICredential, error) {
+	b, err := os.ReadFile(CLITokenPath(dataDir))
+	if err != nil {
+		return CLICredential{}, err
+	}
+	var cred CLICredential
+	if err = json.Unmarshal(b, &cred); err != nil {
+		return CLICredential{}, fmt.Errorf("read %s: %w", CLITokenPath(dataDir), err)
+	}
+	if cred.Token == "" || cred.TLSFingerprint == "" {
+		return CLICredential{}, fmt.Errorf("%s: %w", CLITokenPath(dataDir), errCLICredentialIncomplete)
+	}
+	return cred, nil
+}
+
+// prepareCLIToken secures the credential's directory. Start publishes the
+// first credential once the listener has settled the certificate it pins.
+func (s *Server) prepareCLIToken(dataDir string, trust securedir.Options) error {
 	path := CLITokenPath(dataDir)
 	if err := securedir.Ensure(filepath.Dir(path), trust); err != nil {
 		return fmt.Errorf("secure the CLI credential directory: %w", err)
@@ -50,7 +85,7 @@ func (s *Server) publishCLIToken(dataDir string, trust securedir.Options) error 
 	s.cliMu.Lock()
 	s.cliTokenPath, s.cliTrust = path, trust
 	s.cliMu.Unlock()
-	return s.republishCLIToken()
+	return nil
 }
 
 // republishCLIToken mints a fresh credential and replaces the published file
@@ -68,7 +103,15 @@ func (s *Server) republishCLIToken() error {
 	if err != nil {
 		return fmt.Errorf("mint the CLI credential: %w", err)
 	}
-	if err = securedir.WriteFile(s.cliTokenPath, []byte(local.Token+"\n"), s.cliTrust); err != nil {
+	pin, err := s.tlsFingerprint.Get(s.activeCertPath())
+	if err != nil {
+		return fmt.Errorf("fingerprint the served certificate for the CLI credential: %w", err)
+	}
+	published, err := json.Marshal(CLICredential{Token: local.Token, TLSFingerprint: pin})
+	if err != nil {
+		return fmt.Errorf("encode the CLI credential: %w", err)
+	}
+	if err = securedir.WriteFile(s.cliTokenPath, published, s.cliTrust); err != nil {
 		return fmt.Errorf("write the CLI credential: %w", err)
 	}
 	return nil

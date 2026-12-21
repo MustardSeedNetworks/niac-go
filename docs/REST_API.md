@@ -16,6 +16,7 @@ Flags:
 | `--listen` | HTTPS address for REST API & Web UI (default: `127.0.0.1:8445`) |
 | `--api-token` | Daemon bearer token (prefer `NIAC_API_TOKEN`) |
 | `--cert-dir` | Directory containing the generated HTTPS certificate and key |
+| `--tls-cert` / `--tls-key` | Operator certificate chain and key (PEM) to serve instead; both or neither (`NIAC_TLS_CERT` / `NIAC_TLS_KEY`) |
 | `--storage` | BoltDB location for run history (default: `~/.niac/niac.db`, set to `disabled` to opt out) |
 
 Prometheus metrics share the daemon's HTTPS listener at `/metrics`; there is no separate metrics listener.

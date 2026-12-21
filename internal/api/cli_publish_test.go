@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/MustardSeedNetworks/roots/pkg/apierr"
+	"github.com/MustardSeedNetworks/roots/pkg/httpserver"
 	"github.com/MustardSeedNetworks/roots/pkg/recovery"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/cliclient"
@@ -25,14 +26,14 @@ import (
 // there is none.
 func (h *accountHarness) cliCredential() string {
 	h.t.Helper()
-	b, err := os.ReadFile(CLITokenPath(h.server.cfg.DataDir))
+	cred, err := ReadCLICredential(h.server.cfg.DataDir)
 	if errors.Is(err, fs.ErrNotExist) {
 		return ""
 	}
 	if err != nil {
 		h.t.Fatal(err)
 	}
-	return strings.TrimSpace(string(b))
+	return cred.Token
 }
 
 func (h *accountHarness) scopeWithBearer(token string) *httptest.ResponseRecorder {
@@ -91,6 +92,33 @@ func TestCLICredentialIsPublishedBySetup(t *testing.T) {
 	if err := json.Unmarshal(rec.Body.Bytes(), &scope); err != nil || rec.Code != http.StatusOK ||
 		scope.Scope != "admin" || scope.Username != "admin" || scope.Browser {
 		t.Fatalf("CLI credential = %d %+v %v; want admin for the administrator, not a browser", rec.Code, scope, err)
+	}
+}
+
+// The credential names the certificate the daemon serves, so the CLI can
+// verify a daemon whose certificate names no loopback address before it
+// sends the bearer.
+func TestCLICredentialPinsTheServedCertificate(t *testing.T) {
+	h := newAccountHarness(t)
+	h.setUp()
+	cred, err := ReadCLICredential(h.server.cfg.DataDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	served, err := httpserver.FingerprintFile(h.server.activeCertPath())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cred.TLSFingerprint != served {
+		t.Errorf("published pin = %q, want the served certificate %q", cred.TLSFingerprint, served)
+	}
+	// scripts/lab reads the token as the file's fourth "-separated field.
+	raw, err := os.ReadFile(CLITokenPath(h.server.cfg.DataDir))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := `{"token":"` + cred.Token + `"`; !strings.HasPrefix(string(raw), want) {
+		t.Errorf("published file = %s, want it to open with %s", raw, want)
 	}
 }
 

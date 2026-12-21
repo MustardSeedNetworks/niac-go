@@ -20,18 +20,22 @@ import (
 
 // newCLIClient builds the API client the read-only commands share.
 //
-// The daemon self-signs its certificate on first start, so a CLI on the same
-// host verifies the connection by trusting that certificate rather than
-// skipping the check. --cacert names it outright; otherwise, for a daemon on
-// this host only, the places a local daemon keeps it are searched. --insecure
-// remains for a daemon whose certificate this host cannot see, and has to be
-// asked for.
+// The local credential is sent only to the daemon that published it: the
+// connection is pinned to the certificate fingerprint published beside it,
+// whatever --cacert or --insecure say, so it holds for the self-signed pair and
+// an operator's certificate alike. Any other token is verified the usual way.
+// --cacert names the certificate outright; otherwise, for a daemon on this host
+// only, the places a local daemon keeps it are searched. --insecure remains for
+// a daemon whose certificate this host cannot see, and has to be asked for.
 func newCLIClient(apiURL, caCert string, insecure bool) (*cliclient.Client, error) {
-	cfg := cliclient.Config{BaseURL: apiURL, Token: cliToken(apiURL), Insecure: insecure}
-	if usesLocalCredential(apiURL) {
-		cfg.Reload = findLocalCredential
+	auth := resolveCLIAuth(apiURL)
+	cfg := cliclient.Config{BaseURL: apiURL, Token: auth.token, Insecure: insecure}
+	if auth.dir != "" {
+		cfg.Reload = func() string { return reloadLocalCredential(auth.dir) }
 	}
 	switch {
+	case auth.pin != "":
+		cfg.Pin, cfg.Insecure = auth.pin, false
 	case insecure:
 	case caCert != "":
 		pem, err := os.ReadFile(caCert) // #nosec G304 -- the operator's own --cacert path
@@ -68,24 +72,27 @@ func localTrustAnchor(apiURL string) (daemonCert, string) {
 	return cert, ""
 }
 
-// cliToken is NIAC_API_TOKEN, or else the local credential when the daemon
-// address is on this host.
-func cliToken(apiURL string) string {
-	if token := os.Getenv("NIAC_API_TOKEN"); token != "" {
-		return token
-	}
-	if usesLocalCredential(apiURL) {
-		return findLocalCredential()
-	}
-	return ""
+// cliAuth is the bearer the CLI sends. For the local credential it also
+// carries the pin published with it and the directory both came from.
+type cliAuth struct {
+	token, pin, dir string
 }
 
-// usesLocalCredential reports whether the CLI authenticates with the
-// credential a daemon on this host publishes: no NIAC_API_TOKEN, and a daemon
-// address on this machine. Only then is the credential re-read when refused.
-func usesLocalCredential(apiURL string) bool {
-	return os.Getenv("NIAC_API_TOKEN") == "" &&
-		isLoopbackURL(cmp.Or(apiURL, os.Getenv("NIAC_API_URL"), cliclient.DefaultBaseURL))
+// resolveCLIAuth is NIAC_API_TOKEN, or else the local credential when the
+// daemon address is on this host. Only the local credential is re-read when
+// refused.
+func resolveCLIAuth(apiURL string) cliAuth {
+	if token := os.Getenv("NIAC_API_TOKEN"); token != "" {
+		return cliAuth{token: token}
+	}
+	if !isLoopbackURL(cmp.Or(apiURL, os.Getenv("NIAC_API_URL"), cliclient.DefaultBaseURL)) {
+		return cliAuth{}
+	}
+	cred, dir, found := findLocalCredential()
+	if !found {
+		return cliAuth{}
+	}
+	return cliAuth{token: cred.Token, pin: cred.TLSFingerprint, dir: dir}
 }
 
 // isLoopbackURL reports whether a daemon address is on this host. The local
@@ -105,20 +112,30 @@ func isLoopbackURL(raw string) bool {
 }
 
 // findLocalCredential reads the credential a daemon on this host publishes for
-// its command line (api.CLITokenPath) from the places a daemon keeps its data:
+// its command line (api.CLITokenPath), with the directory it came from, from
+// the places a daemon keeps its data:
 // this user's data directory, the packaged Linux service's (which is
 // /var/lib/niac/.niac unless /var/lib/niac/library exists, see
 // libraryroot.Default), the macOS package's and the Windows service's. A file
 // this user cannot read is skipped: the request then fails with a hint to run
 // as the daemon's account or set NIAC_API_TOKEN.
-func findLocalCredential() string {
+func findLocalCredential() (api.CLICredential, string, bool) {
 	for _, dir := range localCredentialDirs() {
-		b, err := os.ReadFile(api.CLITokenPath(dir))
-		if err == nil {
-			return strings.TrimSpace(string(b))
+		if cred, err := api.ReadCLICredential(dir); err == nil {
+			return cred, dir, true
 		}
 	}
-	return ""
+	return api.CLICredential{}, "", false
+}
+
+// reloadLocalCredential re-reads the credential from the directory the pin
+// came from, so a refreshed bearer is never paired with another daemon's pin.
+func reloadLocalCredential(dir string) string {
+	cred, err := api.ReadCLICredential(dir)
+	if err != nil {
+		return ""
+	}
+	return cred.Token
 }
 
 func localCredentialDirs() []string {

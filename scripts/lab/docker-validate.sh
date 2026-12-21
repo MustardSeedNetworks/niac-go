@@ -114,7 +114,7 @@ run_container() {
 api() {
 	local token
 	# Absent until the daemon has started; /__version needs none.
-	token="$(docker exec "$CONTAINER" sh -c 'd=/var/lib/niac; [ -d $d/library ] || d=$d/.niac; cat $d/cli/token' 2>/dev/null || true)"
+	token="$(docker exec "$CONTAINER" sh -c 'd=/var/lib/niac; [ -d $d/library ] || d=$d/.niac; cut -d\" -f4 $d/cli/token' 2>/dev/null || true)"
 	printf 'Authorization: Bearer %s\n' "$token" |
 		curl -sk --max-time 10 -H @- "https://127.0.0.1:${PORT}$1"
 }

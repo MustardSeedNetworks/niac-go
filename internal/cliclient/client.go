@@ -238,6 +238,10 @@ func (c *Client) openOnce(ctx context.Context, path string) (io.ReadCloser, erro
 }
 
 func (c *Client) transportError(path string, err error) error {
+	if errors.Is(err, errPinMismatch) {
+		return fmt.Errorf("%w at %s: %w; the credential was not sent. Restart the daemon so it republishes "+
+			"its credential, or run `niac setup` again", ErrRequestFailed, c.baseURL, err)
+	}
 	if _, ok := errors.AsType[*net.OpError](err); ok {
 		return fmt.Errorf("%w at %s: is the daemon running?", ErrDaemonUnreachable, c.baseURL)
 	}

@@ -721,6 +721,9 @@ func (s *Server) Start() error {
 		if err := s.startAPIListener(); err != nil {
 			return err
 		}
+		if err := s.republishCLIToken(); err != nil {
+			return err
+		}
 	}
 
 	s.startBackgroundTasks()

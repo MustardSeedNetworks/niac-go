@@ -125,38 +125,53 @@ func TestNewRefusesCertPEMWithoutACertificate(t *testing.T) {
 	}
 }
 
-// A pinned daemon is trusted by the certificate it published, not by its
-// name: an operator's certificate names the host as the network knows it, and
-// the CLI dials loopback. The test server's certificate does not name
-// localhost.
-func TestPinTrustsThePublishedCertificateOnly(t *testing.T) {
-	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+// pinnedServer records the bearer of every request that reaches it.
+func pinnedServer(t *testing.T) (*httptest.Server, string, *[]string) {
+	t.Helper()
+	var bearers []string
+	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		bearers = append(bearers, r.Header.Get("Authorization"))
 		_, _ = w.Write([]byte(`{"interface":"eth0"}`))
 	}))
-	defer server.Close()
-	viaLocalhost := strings.Replace(server.URL, "127.0.0.1", "localhost", 1)
+	t.Cleanup(server.Close)
+	// The test server's certificate names 127.0.0.1, not localhost: the pin,
+	// not the name, is what admits it.
+	return server, strings.Replace(server.URL, "127.0.0.1", "localhost", 1), &bearers
+}
 
-	tests := []struct {
-		name    string
-		pin     string
-		wantErr bool
-	}{
-		{name: "the served certificate", pin: httpserver.Fingerprint(server.Certificate().Raw)},
-		{name: "another certificate", pin: httpserver.Fingerprint([]byte("another certificate")), wantErr: true},
+func statsWithPin(baseURL, pin string) error {
+	client, err := cliclient.New(cliclient.Config{BaseURL: baseURL, Token: "local-credential", Pin: pin})
+	if err != nil {
+		return err
 	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			client, err := cliclient.New(cliclient.Config{BaseURL: viaLocalhost, Pin: tt.pin})
-			if err != nil {
-				t.Fatal(err)
-			}
-			_, err = client.Stats(context.Background())
-			if tt.wantErr != (err != nil) {
-				t.Fatalf("err = %v, wantErr %v", err, tt.wantErr)
-			}
-			if tt.wantErr && !strings.Contains(err.Error(), "does not match the fingerprint") {
-				t.Errorf("err = %v, want the pin mismatch named", err)
-			}
-		})
+	_, err = client.Stats(context.Background())
+	return err
+}
+
+// A pinned daemon is trusted by the certificate it published, not by its
+// name: an operator's certificate names the host as the network knows it, and
+// the CLI dials loopback.
+func TestPinTrustsThePublishedCertificate(t *testing.T) {
+	server, viaLocalhost, bearers := pinnedServer(t)
+	if err := statsWithPin(viaLocalhost, httpserver.Fingerprint(server.Certificate().Raw)); err != nil {
+		t.Fatal(err)
+	}
+	if len(*bearers) != 1 || (*bearers)[0] != "Bearer local-credential" {
+		t.Errorf("bearers sent = %q, want the credential once", *bearers)
+	}
+}
+
+// Any other certificate fails the handshake, before a request is written, so
+// the credential never leaves the host.
+func TestPinRefusesAnotherCertificateWithoutSendingTheBearer(t *testing.T) {
+	_, viaLocalhost, bearers := pinnedServer(t)
+	err := statsWithPin(viaLocalhost, httpserver.Fingerprint([]byte("another certificate")))
+	if len(*bearers) != 0 {
+		t.Errorf("bearers sent to a mismatched daemon = %q, want none", *bearers)
+	}
+	if !errors.Is(err, cliclient.ErrRequestFailed) ||
+		!strings.Contains(err.Error(), "does not match the fingerprint") ||
+		!strings.Contains(err.Error(), "Restart the daemon") {
+		t.Errorf("err = %v, want the mismatch named with what to do", err)
 	}
 }
