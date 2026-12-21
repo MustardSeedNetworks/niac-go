@@ -1,6 +1,6 @@
 # ADR 0013: Authenticator second factor and password change
 
-**Status:** Accepted (2026-12-21)
+**Status:** Accepted (2026-12-21); amended the same day for passkeys
 
 ## Context
 
@@ -44,7 +44,34 @@ follow in their own change, which amends this ADR.
    the local CLI credential included, and answers with a new session for the
    caller.
 5. The UI is auth-ui's `SignIn` (with its code step) and `AccountSecurity`
-   in Settings → Account, plus the setup wizard's Secure step.
+   in Settings → Account, plus the setup wizard's Secure step. Settings →
+   Account is shown only to a browser session (`/api/v1/auth/scope` answers
+   `browser`), since the routes refuse anything else.
+6. **Passkeys (amendment).** `pkg/passkey` runs the ceremonies, the
+   credential store keeps the passkeys, and `passkey.Store` keeps each
+   ceremony server-side behind an HttpOnly, Secure, SameSite=Strict cookie
+   scoped to its finish route.
+   - **Origin.** A passkey is bound to one origin. NIAC has no config file,
+     so it is the daemon flag `--public-origin` (or `NIAC_PUBLIC_ORIGIN`),
+     checked at start-up with `passkey.New`. An origin passkeys cannot use
+     (not HTTPS, an IP address, a path) stops the daemon. Unset, it is
+     `https://localhost` on the bound port. `GET /api/v1/auth/passkey`
+     names it, and a page served from any other origin offers no passkeys
+     and says where they work.
+   - **Enrolment** (`POST /api/v1/auth/passkeys/begin`, `…/finish`) needs a
+     browser session and, to begin, a step-up; the ceremony is bound to the
+     session that began it. Listing and renaming need the session; removing
+     needs a step-up.
+   - **Sign-in** (`POST /api/v1/auth/passkey/login/begin`, `…/finish`) is
+     discoverable and public, behind `limitAuth`, and opens a session with no
+     code step: a passkey with user verification is two factors. It never
+     takes a slot from the password guard. A refused assertion is logged as
+     `auth.forbidden` (reason `credentials`) and does not count toward the
+     lock, since a passkey cannot be guessed; a verified one resets the
+     guard, a lock included. The sign counter is saved before the session
+     opens.
+   - File-trigger recovery removes every passkey (unchanged) and now also
+     drops ceremonies in progress.
 
 ## Consequences
 
@@ -53,6 +80,10 @@ follow in their own change, which amends this ADR.
   factor (unchanged since design B).
 - A thief with the password can still lock the administrator out for fifteen
   minutes, the exposure ADR 0010 already accepts.
+- A password lockout does not stop a passkey sign-in, and a passkey sign-in
+  ends the lockout.
+- Operators who browse to NIAC by IP address, or by a name other than the
+  public origin, see no passkeys until they use that address.
 - Factor enrolment, removal and password change are not yet logged as their
   own events. They wait on roots authlog events (F-100) and are wired when
   that release lands.
