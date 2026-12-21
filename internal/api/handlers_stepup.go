@@ -63,9 +63,8 @@ var errStepUpPassword = apierr.New(apierr.PermissionDenied, "That password is no
 // handleStepUp re-checks the administrator's password for the caller's
 // browser session and returns a step-up token. The password is never logged.
 func (s *Server) handleStepUp(w http.ResponseWriter, r *http.Request) {
-	claims, ok := s.requestSession(r)
-	if !ok || claims.Kind != session.KindBrowser {
-		writeAPIError(w, r, errStepUpBrowserOnly)
+	claims, ok := s.requireBrowserSession(w, r)
+	if !ok {
 		return
 	}
 	var req StepUpRequest
