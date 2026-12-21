@@ -8,7 +8,7 @@ import { SettingsDrawer } from './SettingsDrawer';
 vi.mock('../api/requestCore', () => ({ request: vi.fn().mockResolvedValue({}) }));
 vi.mock('../contexts/ScopeContext', () => ({ useScope: () => ({ isAdmin: true }) }));
 
-it('offers exactly Appearance, Daemon and About, opening on Appearance', () => {
+it('offers exactly Appearance, Account, Daemon, Interfaces and About, opening on Appearance', () => {
   render(
     <MemoryRouter>
       <SettingsDrawer
@@ -22,6 +22,7 @@ it('offers exactly Appearance, Daemon and About, opening on Appearance', () => {
   );
   expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
     'Appearance',
+    'Account',
     'Daemon',
     'Interfaces',
     'About',

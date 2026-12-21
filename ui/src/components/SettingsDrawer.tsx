@@ -7,6 +7,7 @@
  *
  * Features:
  * - Appearance settings (theme, language)
+ * - Account: the administrator's password, authenticator app and sign-out
  * - Daemon connection (backend address and live connection state)
  * - Interfaces: the approved host interfaces, managed by an administrator
  * - About/version information and updates
@@ -22,7 +23,17 @@ import { Select } from '@mustardseednetworks/ui-shared/Select';
 import { SettingsTabs } from '@mustardseednetworks/ui-shared/SettingsTabs';
 import type { Theme } from '@mustardseednetworks/ui-shared/themeStore';
 import type { ConnectionState } from '@mustardseednetworks/ui-shared/useConnectionStatus';
-import { ChevronRight, Info, Monitor, Moon, Network, Palette, Server, Sun } from 'lucide-react';
+import {
+  ChevronRight,
+  Info,
+  KeyRound,
+  Monitor,
+  Moon,
+  Network,
+  Palette,
+  Server,
+  Sun,
+} from 'lucide-react';
 import type { ReactElement, ReactNode } from 'react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -32,6 +43,7 @@ import { layout } from '../styles/themeLayout';
 import { cn } from '../styles/themeUtils';
 import { ActionFailure } from '../ui/ActionFailure';
 import { ConnectionStatus } from '../ui/ConnectionStatus';
+import { AccountSettings } from './AccountSettings';
 import { AttachmentPoliciesSettings } from './AttachmentPoliciesSettings';
 import { RestartNiac } from './RestartNiac';
 import { TrustCertificate } from './TrustCertificate';
@@ -47,7 +59,7 @@ interface SettingsDrawerProps {
   version?: string;
 }
 
-type SettingsTab = 'appearance' | 'daemon' | 'interfaces' | 'about';
+type SettingsTab = 'appearance' | 'account' | 'daemon' | 'interfaces' | 'about';
 
 interface TabConfig {
   id: SettingsTab;
@@ -59,6 +71,7 @@ interface TabConfig {
 // the i18n hook supply the locale-aware label.
 const TABS: TabConfig[] = [
   { id: 'appearance', icon: <Palette className="w-4 h-4" /> },
+  { id: 'account', icon: <KeyRound className="w-4 h-4" /> },
   { id: 'daemon', icon: <Server className="w-4 h-4" /> },
   { id: 'interfaces', icon: <Network className="w-4 h-4" /> },
   { id: 'about', icon: <Info className="w-4 h-4" /> },
@@ -94,6 +107,7 @@ export function SettingsDrawer({
       >
         <div className="stack-xl">
           {activeTab === 'appearance' && <AppearanceSection />}
+          {activeTab === 'account' && <AccountSettings />}
           {activeTab === 'daemon' && (
             <>
               <DaemonSection

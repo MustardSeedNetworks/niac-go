@@ -56,7 +56,8 @@
     "about": "About",
     "appearance": "Appearance",
     "daemon": "Daemon",
-    "interfaces": "Interfaces"
+    "interfaces": "Interfaces",
+    "account": "Account"
   },
   "updates": {
     "adminOnly": "Only an administrator can change these.",
@@ -92,5 +93,58 @@
     "title": "Updates",
     "upToDate": "NIAC {{running}} is the newest release.",
     "what": "Every release is verified against its signature and provenance before it is installed, and a failed update rolls back."
+  },
+  "account": {
+    "title": "Account security",
+    "currentPassword": "Current password",
+    "required": "Enter this field.",
+    "cancel": "Cancel",
+    "rateLimited": "Too many attempts. Wait a moment, then try again.",
+    "rateLimitedFor": "Too many attempts. Try again in {{seconds}} seconds.",
+    "passwordWrong": "That password is not correct.",
+    "password": {
+      "heading": "Password",
+      "newPassword": "New password",
+      "hint": "Use a long passphrase. Changing it signs out every other browser and the local CLI.",
+      "change": "Change password",
+      "save": "Save password",
+      "saved": "Password changed. Other sessions were signed out."
+    },
+    "passkeys": {
+      "heading": "Passkeys",
+      "intro": "Sign in with your device instead of a password.",
+      "none": "No passkeys yet.",
+      "add": "Add a passkey",
+      "name": "Name",
+      "defaultName": "My passkey",
+      "save": "Save",
+      "created": "Added {{date}}",
+      "lastUsed": "Last used {{date}}",
+      "rename": "Rename",
+      "remove": "Remove",
+      "removeConfirm": "Remove {{name}}? You can still sign in with your password.",
+      "added": "Passkey added.",
+      "renamed": "Passkey renamed.",
+      "removed": "Passkey removed.",
+      "cancelled": "The passkey prompt closed without a passkey.",
+      "unsupported": "This browser cannot use passkeys."
+    },
+    "totp": {
+      "heading": "Authenticator app",
+      "on": "On",
+      "off": "Off",
+      "setUp": "Set up",
+      "secret": "Or enter this key in the app:",
+      "code": "Code from the app",
+      "verify": "Verify",
+      "remove": "Remove",
+      "enabled": "Authenticator app added. Sign-in now asks for a code.",
+      "removed": "Authenticator app removed.",
+      "codeWrong": "That code is not correct."
+    },
+    "signOut": {
+      "heading": "Sign out",
+      "button": "Sign out"
+    }
   }
 }

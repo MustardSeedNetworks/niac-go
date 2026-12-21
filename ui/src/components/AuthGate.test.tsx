@@ -12,6 +12,8 @@ const mocks = vi.hoisted(() => ({
   login: vi.fn(),
   loginTotp: vi.fn(),
   completeRecovery: vi.fn(),
+  beginTotp: vi.fn(),
+  confirmTotp: vi.fn(),
   probeVersion: vi.fn<(signal: AbortSignal) => Promise<Response>>(),
 }));
 
@@ -29,6 +31,11 @@ vi.mock('../api/requestCore', () => ({
 }));
 
 vi.mock('../api/session', () => ({ fetchSession: mocks.fetchSession }));
+
+vi.mock('../api/account', () => ({
+  beginTotp: mocks.beginTotp,
+  confirmTotp: mocks.confirmTotp,
+}));
 
 vi.mock('../api/auth', () => ({
   getSetupStatus: mocks.getSetupStatus,
@@ -181,6 +188,7 @@ describe('AuthGate', () => {
     expect(screen.getByTestId('setup-updates-on')).toBeChecked();
     fireEvent.click(screen.getByTestId('setup-updates-off'));
     fireEvent.click(screen.getByTestId('setup-submit'));
+    fireEvent.click(await screen.findByTestId('setup-secure-skip'));
 
     expect(await screen.findByText('protected content')).toBeVisible();
     expect(mocks.completeSetup).toHaveBeenCalledWith(
@@ -198,12 +206,34 @@ describe('AuthGate', () => {
     await fillAccount();
     expect(screen.queryByTestId('setup-code')).toBeNull();
     fireEvent.click(screen.getByTestId('setup-submit'));
+    fireEvent.click(await screen.findByTestId('setup-secure-skip'));
 
     expect(await screen.findByText('protected content')).toBeVisible();
     expect(mocks.completeSetup).toHaveBeenCalledWith(
       { code: 'LINK-CODE', username: 'admin', password: PASSWORD, updates: 'on' },
       expect.any(AbortSignal),
     );
+  });
+
+  it('enrols an authenticator app at setup with the claim password', async () => {
+    mocks.fetchSession.mockResolvedValueOnce(null);
+    mocks.getSetupStatus.mockResolvedValue(pending);
+    mocks.completeSetup.mockResolvedValueOnce({ scope: 'admin', username: 'admin' });
+    mocks.beginTotp.mockResolvedValueOnce({ secret: 'SECRETKEY', uri: 'otpauth://totp/NIAC:admin' });
+    mocks.confirmTotp.mockResolvedValueOnce(undefined);
+    renderGate(<div>protected content</div>, 'LINK-CODE');
+
+    await fillAccount();
+    fireEvent.click(screen.getByTestId('setup-submit'));
+    fireEvent.click(await screen.findByTestId('setup-totp-start'));
+    expect(await screen.findByTestId('setup-totp-secret')).toHaveTextContent('SECRETKEY');
+    type('setup-totp-code', '123456');
+    fireEvent.click(screen.getByTestId('setup-totp-confirm'));
+    fireEvent.click(await screen.findByTestId('setup-secure-continue'));
+
+    expect(await screen.findByText('protected content')).toBeVisible();
+    expect(mocks.beginTotp).toHaveBeenCalledWith(PASSWORD, expect.any(AbortSignal));
+    expect(mocks.confirmTotp).toHaveBeenCalledWith('123456', expect.any(AbortSignal));
   });
 
   it.each([
