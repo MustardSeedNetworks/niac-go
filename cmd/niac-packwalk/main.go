@@ -39,7 +39,7 @@ const (
 	exitUsage  = 2
 
 	defaultOut = "internal/packwalks/walks"
-	walkMode   = 0o644
+	walkMode   = 0o600
 	// maxRecordingBytes bounds an expanded recording. The largest source a pack
 	// uses is well under 4 MiB; a decompression bomb is not.
 	maxRecordingBytes = 64 << 20

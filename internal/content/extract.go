@@ -115,6 +115,7 @@ func Extract(r io.Reader, libRoot string, opts ExtractOptions) (Manifest, error)
 	// Open the library root as an os.Root so every write below is
 	// contained by the kernel, not a string prefix check. The directory
 	// must exist to be opened, so create it first (idempotent).
+	// #nosec G301 -- non-secret library content the daemon reads as another user (/var/lib/niac/library)
 	if mkErr := os.MkdirAll(abs, libraryDirMode); mkErr != nil {
 		return Manifest{}, fmt.Errorf("create library root: %w", mkErr)
 	}

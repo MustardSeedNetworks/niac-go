@@ -9,7 +9,7 @@ Thanks for your interest in contributing.
 | Go | 1.27.5+ | All backend code (CGO + libpcap) |
 | Node.js | 26.15.0 | UI build (vite, biome); pinned in `.nvmrc` |
 | libpcap-dev | latest | `gopacket/pcap` requires it. `apt install libpcap-dev` (Linux), `brew install libpcap` (macOS) |
-| golangci-lint | v2.15.0 | Pinned in CI; `make tools` installs it locally |
+| golangci-lint | `.github/workflows/ci.yml` (`golangci-lint-version`) | The Makefile reads that pin; `make tools` installs it locally |
 | pre-commit | 4.x | Git hooks. `pipx install pre-commit` or `uv tool install pre-commit` |
 
 ## First-time setup

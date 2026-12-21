@@ -62,6 +62,7 @@ func writeToSecureTempFile(data []byte) (string, func(), error) {
 	}
 
 	// Ensure directory permissions are correct even if it already exists
+	// #nosec G302 -- a directory: 0o700 is owner-only, the execute bit is traversal
 	if err := os.Chmod(dir, dirPermSecure); err != nil {
 		return "", nil, fmt.Errorf("secure temp dir: %w", err)
 	}
