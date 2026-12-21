@@ -55,3 +55,14 @@ func TestHandleAuthScope_EchoesContextScope(t *testing.T) {
 		})
 	}
 }
+
+// A browser session is told it is one; the account settings are offered on that.
+func TestAuthScopeNamesABrowserSession(t *testing.T) {
+	h := newStepUpHarness(t)
+	rec := h.do(http.MethodGet, "/api/v1/auth/scope", "", h.cookies, nil)
+	var got AuthScopeResponse
+	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil || rec.Code != http.StatusOK ||
+		!got.Browser || got.Username != "admin" {
+		t.Fatalf("browser session scope = %d %+v %v; want browser for admin", rec.Code, got, err)
+	}
+}

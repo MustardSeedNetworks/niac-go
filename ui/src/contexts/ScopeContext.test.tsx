@@ -53,6 +53,18 @@ describe('ScopeContext / useScope', () => {
     expect(result.current.isAdmin).toBe(true);
   });
 
+  it('a browser session is signed in; the CLI credential and a token are not', async () => {
+    mockGet.mockResolvedValueOnce({ scope: 'admin', username: 'admin', browser: true });
+    const session = renderHook(() => useScope(), { wrapper });
+    await waitFor(() => expect(session.result.current.loading).toBe(false));
+    expect(session.result.current.signedIn).toBe(true);
+
+    mockGet.mockResolvedValueOnce({ scope: 'admin', username: 'admin', browser: false });
+    const token = renderHook(() => useScope(), { wrapper });
+    await waitFor(() => expect(token.result.current.loading).toBe(false));
+    expect(token.result.current.signedIn).toBe(false);
+  });
+
   it('fails closed on fetch error: canWrite=false, error surfaced', async () => {
     mockGet.mockRejectedValueOnce(new Error('boom'));
     const { result } = renderHook(() => useScope(), { wrapper });

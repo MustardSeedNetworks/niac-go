@@ -89,8 +89,8 @@ func TestCLICredentialIsPublishedBySetup(t *testing.T) {
 	rec = h.scopeWithBearer(credential)
 	var scope AuthScopeResponse
 	if err := json.Unmarshal(rec.Body.Bytes(), &scope); err != nil || rec.Code != http.StatusOK ||
-		scope.Scope != "admin" || scope.Username != "admin" {
-		t.Fatalf("CLI credential = %d %+v %v; want admin for the administrator", rec.Code, scope, err)
+		scope.Scope != "admin" || scope.Username != "admin" || scope.Browser {
+		t.Fatalf("CLI credential = %d %+v %v; want admin for the administrator, not a browser", rec.Code, scope, err)
 	}
 }
 

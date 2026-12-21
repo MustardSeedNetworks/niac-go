@@ -37,6 +37,7 @@ import {
 import type { ReactElement, ReactNode } from 'react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useScope } from '../contexts/ScopeContext';
 import { useTheme } from '../hooks/useTheme';
 import { languages } from '../i18n';
 import { layout } from '../styles/themeLayout';
@@ -86,7 +87,10 @@ export function SettingsDrawer({
   version = '0.0.0',
 }: SettingsDrawerProps): ReactElement {
   const { t } = useTranslation('settings');
+  const { signedIn } = useScope();
   const [activeTab, setActiveTab] = useState<SettingsTab>('appearance');
+  // Account settings belong to a signed-in person; an API token has none.
+  const tabs = TABS.filter((tab) => tab.id !== 'account' || signedIn);
 
   return (
     <RightDrawer
@@ -97,17 +101,17 @@ export function SettingsDrawer({
       data-testid="settings-drawer"
     >
       <SettingsTabs
-        tabs={TABS.map((tab) => ({ id: tab.id, label: t(`tabs.${tab.id}`), icon: tab.icon }))}
+        tabs={tabs.map((tab) => ({ id: tab.id, label: t(`tabs.${tab.id}`), icon: tab.icon }))}
         value={activeTab}
         onChange={(id) => {
-          const tab = TABS.find((candidate) => candidate.id === id);
+          const tab = tabs.find((candidate) => candidate.id === id);
           if (tab) setActiveTab(tab.id);
         }}
         label={t('drawer.tabsLabel')}
       >
         <div className="stack-xl">
           {activeTab === 'appearance' && <AppearanceSection />}
-          {activeTab === 'account' && <AccountSettings />}
+          {activeTab === 'account' && signedIn && <AccountSettings />}
           {activeTab === 'daemon' && (
             <>
               <DaemonSection

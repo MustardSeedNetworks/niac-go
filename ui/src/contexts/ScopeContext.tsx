@@ -42,6 +42,8 @@ const SCOPE_RANK: Record<Scope, number> = {
 
 interface AuthScopeResponse {
   scope: Scope;
+  /** True for a browser session, false for the CLI credential or an API token. */
+  browser?: boolean;
 }
 
 interface ScopeContextValue {
@@ -64,6 +66,11 @@ interface ScopeContextValue {
    * surfaces such as /api/v1/config/import (#743).
    */
   isAdmin: boolean;
+  /**
+   * True iff the caller is a signed-in browser session, the only caller the
+   * account settings admit (not the CLI credential or an API token).
+   */
+  signedIn: boolean;
 }
 
 const ScopeContext = createContext<ScopeContextValue | null>(null);
@@ -74,16 +81,19 @@ interface ScopeProviderProps {
 
 export function ScopeProvider({ children }: ScopeProviderProps): ReactElement {
   const [scope, setScope] = useState<Scope | null>(null);
+  const [signedIn, setSignedIn] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   const refresh = useCallback(async (): Promise<void> => {
     setLoading(true);
     setScope(null);
+    setSignedIn(false);
     setError(null);
     try {
       const fresh = await deduplicatedGet<AuthScopeResponse>('/api/v1/auth/scope');
       setScope(fresh.scope);
+      setSignedIn(fresh.browser === true);
     } catch (err) {
       setScope(null);
       setError(err instanceof Error ? err.message : String(err));
@@ -101,7 +111,9 @@ export function ScopeProvider({ children }: ScopeProviderProps): ReactElement {
   const can = useCallback((action: Action) => canPerform(scope, action), [scope]);
 
   return (
-    <ScopeContext.Provider value={{ scope, loading, error, refresh, canWrite, isAdmin, can }}>
+    <ScopeContext.Provider
+      value={{ scope, loading, error, refresh, canWrite, isAdmin, signedIn, can }}
+    >
       {children}
     </ScopeContext.Provider>
   );
