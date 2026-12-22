@@ -31,14 +31,14 @@ async function text(download: Download): Promise<string> {
 }
 
 /** Starts a scenario on the dry-run interface and reads its devices back. */
-async function runs(request: APIRequestContext, baseURL: string, configData: string) {
+async function runs(request: APIRequestContext, baseURL: string, configData: string, binding = {}) {
   const { token } = (await (await request.get(`${baseURL}/api/v1/csrf-token`)).json()) as {
     token: string;
   };
   const headers = { 'X-Csrf-Token': token };
   const start = await request.post(`${baseURL}/api/v1/simulation`, {
     headers,
-    data: { interface: 'e2e-dry-run0', configData },
+    data: { interface: 'e2e-dry-run0', configData, ...binding },
   });
   expect(start.ok(), await start.text()).toBe(true);
   const devices = (await (await request.get(`${baseURL}/api/v1/devices`)).json()) as {
@@ -125,10 +125,12 @@ test('a server merge keeps the networks of both sides, and refuses two owners of
     for (const kept of ['subnet: 10.1.0.0/24', 'subnet: 10.2.0.0/24', 'connect: users']) {
       expect(yaml).toContain(kept);
     }
-    expect(Object.keys(await runs(request, baseURL, yaml)).sort()).toEqual([
-      'merge-core',
-      'merge-guest',
-    ]);
+    // The merged scenario starts on the attachment the first file defined.
+    const binding = { attachment: 'tester', attachmentMode: 'access', accessVlan: 200 };
+    const devices = await runs(request, baseURL, yaml, binding);
+    expect(Object.keys(devices)).toHaveLength(2);
+    expect(devices).toHaveProperty('merge-core');
+    expect(devices).toHaveProperty('merge-guest');
 
     // Two devices cannot both answer for 192.0.2.1.
     await page.goto(`${baseURL}/config-diff`);
