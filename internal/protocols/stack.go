@@ -106,6 +106,7 @@ type Stack struct {
 	mdnsHandler        *MDNSHandler
 	stpHandler         *STPHandler
 	spanningTree       map[*config.Device]stpPosition
+	cabling            *stackCabling
 	joinedAPs          map[string][]*config.Device // wireless controller name -> the APs that joined it
 	lldpHandler        *LLDPHandler
 	cdpHandler         *CDPHandler
@@ -346,6 +347,7 @@ func (s *Stack) ConfigureFabric(topology *fabric.Topology) {
 		return
 	}
 	s.fabric.bindDeviceStates(s.deviceStates)
+	s.fabric.bindCabling(s.cabling.Graph)
 	s.configureRelayedDHCP()
 }
 
@@ -619,6 +621,7 @@ func (s *Stack) replaceConfig(cfg *config.Config, replacementTopology *fabric.To
 		s.fabric = newFabricRuntime(replacementTopology, cfg)
 		s.rejectFabric.Store(s.fabric)
 		s.fabric.bindDeviceStates(s.deviceStates)
+		s.fabric.bindCabling(s.cabling.Graph)
 		s.configureRelayedDHCP()
 	} else {
 		s.configureDeviceStates(nil)

@@ -29,9 +29,12 @@ func (port discoveryPort) hasNeighbour() bool {
 }
 
 // HasDiscoveryNeighbour reports whether a device's LLDP and CDP remote tables
-// hold a row, which they do for each trunk port that names a neighbour.
-func HasDiscoveryNeighbour(device *config.Device) bool {
-	return slices.ContainsFunc(discoveryPorts(device), discoveryPort.hasNeighbour)
+// hold a row, which they do for each trunk port that names a neighbour and is
+// not in dead.
+func HasDiscoveryNeighbour(device *config.Device, dead map[string]bool) bool {
+	return slices.ContainsFunc(discoveryPorts(device), func(port discoveryPort) bool {
+		return port.hasNeighbour() && !dead[port.trunk.Interface]
+	})
 }
 
 func discoveryPorts(device *config.Device) []discoveryPort {

@@ -76,6 +76,7 @@ type Agent struct {
 	// joined are the APs that joined this device as their wireless
 	// controller; empty on anything that is not one.
 	joined []joinedAccessPoint
+	links  linkState
 }
 
 // NewAgent creates a new SNMP agent for a device using the device's community.

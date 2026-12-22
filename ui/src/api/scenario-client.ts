@@ -118,6 +118,10 @@ export interface ScenarioManifest extends ScenarioParity {
     neighborsStableAfterSeconds: number;
   };
   baselineConditions: ScenarioBaselineCondition[];
+  /** Described, enabled ports that read down from the first poll. */
+  downInterfaces: { device: string; interface: string }[];
+  /** Devices a pack's own findings cut off, which answer nothing. */
+  silentDevices: string[];
 }
 
 export interface ScenarioGenerateResponse {

@@ -184,8 +184,16 @@ func (s *Store) ClearAllFaults() {
 func (s *Store) recordCarrierTransitions(previous map[interfaceFaultKey]InterfaceFault) {
 	before := slices.Clone(s.running.network.Interfaces)
 	applyCarrierFaults(before, previous)
+	applyCarrierLoss(before, s.carrierLost)
+	s.recordCarrierChange(before)
+}
+
+// recordCarrierChange records an interface event for every interface whose
+// effective operational state is no longer what it was in before.
+func (s *Store) recordCarrierChange(before []Interface) {
 	after := slices.Clone(s.running.network.Interfaces)
 	applyCarrierFaults(after, s.faults)
+	applyCarrierLoss(after, s.carrierLost)
 	for index := range after {
 		if before[index].OperUp != after[index].OperUp {
 			s.version++

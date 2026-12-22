@@ -208,6 +208,20 @@ func (p *clientPlacement) advertisedPort(usable portUsable) (fabric.AttachmentPo
 }
 
 // reset unplugs every client and returns the ports they were plugged into.
+func (p *clientPlacement) occupiedPorts() []fabric.AttachmentPort {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if len(p.assigned) == 0 {
+		return slices.Clone(p.ports)
+	}
+	ports := make([]fabric.AttachmentPort, 0, len(p.assigned))
+	for _, index := range p.assigned {
+		ports = append(ports, p.ports[index])
+	}
+
+	return ports
+}
+
 func (p *clientPlacement) reset() []fabric.AttachmentPort {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -238,6 +252,7 @@ func (s *Stack) placeObservedClient(mac net.HardwareAddr) {
 	if !assigned {
 		return
 	}
+	s.fabric.plugTesters()
 
 	device := s.fabric.devicesByName[port.Device]
 	if device == nil {
@@ -280,6 +295,7 @@ func (s *Stack) RepinAttachedClient(topology *fabric.Topology, mac net.HardwareA
 		return nil
 	}
 
+	s.fabric.plugTesters()
 	// Every pool port lands on one network, so the client keeps its lease. On
 	// the same switch placing it rewrites its port in the entry keyed by its
 	// VLAN; a move to another switch also takes it out of the old switch's
@@ -310,6 +326,7 @@ func (s *Stack) unplugPoolClients() {
 			s.setPoolPortCable(device, port.Interface, false)
 		}
 	}
+	s.fabric.plugTesters()
 }
 
 // setPoolPortCable plugs a cable into a pool port or pulls it out. Carrier

@@ -26,7 +26,10 @@ func (s *Stack) registerDeviceState(device *config.Device, table *DeviceTable) {
 	}
 	s.deviceStates[device] = store
 	dhcp := s.dhcpHandlers[device]
+	wiring := s.cabling
+	wiring.stores[device] = store
 	store.SetChangeObserver(func(snapshot devicestate.Snapshot) {
+		wiring.observe(device, snapshot.DarkPorts)
 		s.indexDeviceIPv4(table, device, snapshot.Network)
 		if dhcp != nil && device.DHCPConfig.ServerIdentifier == nil {
 			dhcp.updateDerivedServerIP(device, dhcpStateAddress(snapshot.Network))
@@ -54,6 +57,8 @@ func (s *Stack) deviceHostname(device *config.Device) string {
 }
 
 func (s *Stack) configureDeviceStates(topology *fabric.Topology) {
+	release := s.cabling.hold()
+	defer release()
 	for device, state := range s.deviceStates {
 		if topology == nil {
 			state.ReplaceNetwork(flatDeviceNetworkState(device))

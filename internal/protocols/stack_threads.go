@@ -350,6 +350,10 @@ func (s *Stack) sendPacket(pkt *Packet) {
 // releases the same lock itself, so it runs before this, never inside it.
 func (s *Stack) transmit(pkt *Packet) bool {
 	s.reloadMu.RLock()
+	if pkt != nil && s.cutOffSender(pkt) {
+		s.reloadMu.RUnlock()
+		return false
+	}
 	frame, wireVLAN, err := s.finalizeEgressFrame(pkt)
 	if err != nil {
 		if errors.Is(err, errDiscoveryOffAttachment) {

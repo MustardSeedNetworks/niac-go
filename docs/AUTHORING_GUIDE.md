@@ -658,6 +658,14 @@ devices:
 rates and take a `value` of 1 to 100. `link_down` and `poe_loss` take none: a
 dead link has no magnitude, and writing a number there would invent one.
 
+`link_down` and `poe_loss` take the whole cable down. The port at the far end
+reads `ifOperStatus` down as well, both ends drop the LLDP or CDP neighbour and
+the MAC address learned there, and each sends its own linkDown trap. A device
+with no other path to the tester falls silent on every protocol, so an access
+point that loses PoE stops answering. A device with a second uplink stays
+reachable. Cables are read from `trunk_ports`; a device that names none is never
+cut off. Clearing the fault brings both ends back together.
+
 `poe_loss` arms only on a port whose POWER-ETHERNET-MIB row NIAC synthesizes:
 an Ethernet port of a device with `poe:` that has no capture, or whose capture
 carries no POWER-ETHERNET-MIB of its own. A port that supplies no power is

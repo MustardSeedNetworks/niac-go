@@ -6,6 +6,7 @@ import (
 	"net/netip"
 	"slices"
 
+	"github.com/MustardSeedNetworks/niac-go/internal/cabling"
 	"github.com/MustardSeedNetworks/niac-go/internal/config"
 	"github.com/MustardSeedNetworks/niac-go/internal/deviceclass"
 	"github.com/MustardSeedNetworks/niac-go/internal/devicestate"
@@ -34,6 +35,8 @@ type fabricRuntime struct {
 	// cable. Its kernel talks on that link too, and libpcap reports those
 	// frames like any client's.
 	hostMAC net.HardwareAddr
+	// cabling says which devices a dead link has cut off from the tester.
+	cabling *cabling.Graph
 	// interfacesByAddrV6 is kept apart from interfacesByAddr, whose readers
 	// all mean an IPv4 address that device state can renumber.
 	interfacesByAddrV6 map[netip.Addr]fabricEndpoint
@@ -496,7 +499,30 @@ func (r *fabricRuntime) bindDeviceStates(states map[*config.Device]*devicestate.
 	r.deviceStates = states
 }
 
+func (r *fabricRuntime) bindCabling(wiring *cabling.Graph) {
+	r.cabling = wiring
+	r.plugTesters()
+}
+
+// plugTesters tells the cabling which switches the clients hang off: those
+// with a client on them, or every pool switch until one is seen.
+func (r *fabricRuntime) plugTesters() {
+	if r.cabling == nil || r.placement == nil {
+		return
+	}
+	var testers []*config.Device
+	for _, port := range r.placement.occupiedPorts() {
+		if device := r.devicesByName[port.Device]; device != nil && !slices.Contains(testers, device) {
+			testers = append(testers, device)
+		}
+	}
+	r.cabling.PlugInto(testers)
+}
+
 func (r *fabricRuntime) interfaceAvailable(device *config.Device, name string) bool {
+	if r.cabling.CutOff(device) {
+		return false
+	}
 	if r.deviceStates == nil {
 		return true
 	}

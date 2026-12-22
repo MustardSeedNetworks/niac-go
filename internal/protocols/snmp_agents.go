@@ -174,6 +174,19 @@ func (g *snmpAgentGroup) SynthesizePeerTopologyAll(resolve snmp.PeerResolver) {
 	}
 }
 
+func (g *snmpAgentGroup) setDeadLinks(dead map[string]bool) {
+	if g == nil {
+		return
+	}
+
+	g.baseAgent.SetDeadLinks(dead)
+	for _, agent := range g.agents {
+		if agent != g.baseAgent {
+			agent.SetDeadLinks(dead)
+		}
+	}
+}
+
 func (g *snmpAgentGroup) SynthesizeSpanningTreeAll(position snmp.SpanningTreePosition) {
 	if g == nil {
 		return

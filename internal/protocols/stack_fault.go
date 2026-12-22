@@ -83,6 +83,7 @@ func (s *Stack) setInterfaceFaultNoLock(
 		return ErrFaultNoPSEPort
 	}
 	s.advanceDeviceFaultTelemetry(device, now)
+	defer s.cabling.settle()
 	return store.SetInterfaceFault(interfaceName, faultType, value)
 }
 
@@ -95,6 +96,7 @@ func (s *Stack) ClearInterfaceFaults(deviceIP, interfaceName string) error {
 		return err
 	}
 	s.advanceDeviceFaultTelemetry(device, time.Now())
+	defer s.cabling.settle()
 	return store.ClearInterfaceFaults(interfaceName)
 }
 
@@ -102,6 +104,8 @@ func (s *Stack) ClearInterfaceFaults(deviceIP, interfaceName string) error {
 func (s *Stack) ClearAllInterfaceFaults() {
 	s.reloadMu.RLock()
 	defer s.reloadMu.RUnlock()
+	release := s.cabling.hold()
+	defer release()
 	now := time.Now()
 	for device, store := range s.deviceStates {
 		s.advanceDeviceFaultTelemetry(device, now)

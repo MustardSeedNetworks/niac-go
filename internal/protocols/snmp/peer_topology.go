@@ -85,10 +85,11 @@ func (a *Agent) SynthesizePeerTopology(resolve PeerResolver) {
 			continue
 		}
 
-		a.addLearnedFDBEntry(peer.MAC, bridgePort)
-		if vlan := forwardingVLAN(trunk); vlan > 0 {
-			a.addLearnedQBridgeFDBEntry(vlan, peer.MAC, bridgePort)
+		learned := learnedPeer{
+			port: trunk.Interface, mac: peer.MAC, vlan: forwardingVLAN(trunk), bridgePort: bridgePort,
 		}
+		a.learnPeer(learned)
+		a.links.peers = append(a.links.peers, learned)
 
 		maxPort = max(maxPort, bridgePort)
 

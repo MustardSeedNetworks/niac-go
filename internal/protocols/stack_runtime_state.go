@@ -68,6 +68,8 @@ func (s *Stack) RestoreDeviceStates(states map[string]devicestate.State) ([]Disc
 		}
 		restorable = append(restorable, name)
 	}
+	release := s.cabling.hold()
+	defer release()
 	for _, name := range restorable {
 		if err := byName[name].RestoreState(states[name]); err != nil {
 			return discarded, fmt.Errorf("restore %s: %w", name, err)

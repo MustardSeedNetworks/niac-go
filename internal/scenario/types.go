@@ -197,8 +197,9 @@ type Request struct {
 // needs to assert against a running scenario without operating it by hand;
 // version 5 adds the protocol-config digest; version 6 adds the baseline
 // conditions, without which a consumer cannot tell a walk-backed device's own
-// state from a reading no fault explains.
-const ManifestSchemaVersion = 6
+// state from a reading no fault explains; version 7 adds the ports a pack's
+// findings hold down and the devices they leave silent.
+const ManifestSchemaVersion = 7
 
 // SEED's collector names. These are the strings SEED's snmp.Collector.Name()
 // returns and the keys its polling_targets.collector_chain uses — four of them
@@ -285,6 +286,12 @@ type Timing struct {
 	NeighborsStableAfterSeconds int `json:"neighborsStableAfterSeconds"`
 }
 
+// InterfaceRef names one port.
+type InterfaceRef struct {
+	Device    string `json:"device"`
+	Interface string `json:"interface"`
+}
+
 // Manifest is the authored truth a consumer checks a running scenario against.
 // The parity fields stay inline at the top level so existing readers of
 // deviceCount and the digests are unaffected by the version 4 additions.
@@ -306,6 +313,13 @@ type Manifest struct {
 	Observations map[string]Observation `json:"expectedObservations"`
 	Timing       Timing                 `json:"timing"`
 	Baseline     []BaselineCondition    `json:"baselineConditions"`
+	// Down is the described, enabled ports that read down from the first poll. A
+	// port that never went down in view raises no alert, so this is state to
+	// expect and not a condition to detect.
+	Down []InterfaceRef `json:"downInterfaces"`
+	// Silent names the devices a pack's findings cut off from the tester. They
+	// answer nothing, so no observation or condition counts them.
+	Silent []string `json:"silentDevices"`
 }
 
 // Parity returns the frozen subset a pack pins.
