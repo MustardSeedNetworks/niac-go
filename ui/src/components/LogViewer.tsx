@@ -160,6 +160,13 @@ const LogEntryRow = memo(function LogEntryRow({
 
   const hasDetails = log.details && Object.keys(log.details).length > 0;
 
+  // A row leaves the list as new logs push it out, often inside two seconds.
+  useEffect(() => {
+    if (!copied) return;
+    const timer = setTimeout(() => setCopied(false), 2000);
+    return () => clearTimeout(timer);
+  }, [copied]);
+
   const copyLog = useCallback(async () => {
     const fullLog = `[${log.timestamp}] [${log.level}] [${log.protocol}] ${log.message}${log.details ? `\n${formatDetails(log.details)}` : ''}`;
     try {
@@ -171,7 +178,6 @@ const LogEntryRow = memo(function LogEntryRow({
       return;
     }
     setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
   }, [log]);
 
   const handleCopy = useCallback(
