@@ -31,7 +31,7 @@ jobs:
     permissions:
       pull-requests: read
     steps:
-      - uses: MustardSeedNetworks/.github/.github/actions/pr-lint@063b9202b97e606e12c2254e8f492118cf0cd3b5 # v1.33.0
+      - uses: MustardSeedNetworks/.github/.github/actions/pr-lint@8e8b0e42254a572bd4aefb1fbb0c271e4aa6aacf # v1.34.0
         with:
           rule: title
 
@@ -44,7 +44,7 @@ jobs:
     permissions:
       pull-requests: read
     steps:
-      - uses: MustardSeedNetworks/.github/.github/actions/pr-lint@063b9202b97e606e12c2254e8f492118cf0cd3b5 # v1.33.0
+      - uses: MustardSeedNetworks/.github/.github/actions/pr-lint@8e8b0e42254a572bd4aefb1fbb0c271e4aa6aacf # v1.34.0
         with:
           rule: body
 
@@ -56,7 +56,7 @@ jobs:
       contents: read
       issues: write
       pull-requests: write
-    uses: MustardSeedNetworks/.github/.github/workflows/pr-hygiene.yml@063b9202b97e606e12c2254e8f492118cf0cd3b5 # v1.33.0
+    uses: MustardSeedNetworks/.github/.github/workflows/pr-hygiene.yml@8e8b0e42254a572bd4aefb1fbb0c271e4aa6aacf # v1.34.0
     with:
       component-map: |
         {
