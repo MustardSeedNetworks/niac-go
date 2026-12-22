@@ -81,7 +81,7 @@ sudo -H ./niac daemon
 | `niac daemon` | Run NIAC in daemon mode with web UI control |
 | `niac dump` | Dump captured packets from a running NIAC simulation |
 | `niac init [output-file]` | Interactive scenario wizard for quick configuration setup |
-| `niac install-ca` | Install NIAC's self-signed root certificate into the OS trust store |
+| `niac install-ca` | Trust NIAC's certificate in the OS trust store |
 | `niac list` | List interfaces and demo content |
 | `niac logs` | View and stream simulation logs |
 | `niac man` | Generate man pages |
