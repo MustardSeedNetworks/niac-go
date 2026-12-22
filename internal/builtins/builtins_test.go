@@ -1,4 +1,4 @@
-package builtins
+package builtins_test
 
 import (
 	"io/fs"
@@ -7,11 +7,12 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/MustardSeedNetworks/niac-go/internal/builtins"
 	"github.com/MustardSeedNetworks/niac-go/internal/config"
 )
 
 func TestShippedScenariosAreValid(t *testing.T) {
-	scenarioRoot, err := filepath.Abs(filepath.Join("..", "..", "..", "cmd", "niac", "templates"))
+	scenarioRoot, err := filepath.Abs(filepath.Join("..", "..", "cmd", "niac", "templates"))
 	if err != nil {
 		t.Fatalf("resolve shipped scenario path: %v", err)
 	}
@@ -47,8 +48,8 @@ func validateShippedScenarios(t *testing.T, scenarioRoot string) (int, error) {
 
 func validateShippedScenario(t *testing.T, name, scenarioPath string) {
 	t.Helper()
-	if found := Find(name); found != scenarioPath {
-		t.Fatalf("Find(%q) = %q, want %q", name, found, scenarioPath)
+	if found := builtins.Find(name); found != scenarioPath {
+		t.Fatalf("builtins.Find(%q) = %q, want %q", name, found, scenarioPath)
 	}
 	content, err := os.ReadFile(filepath.Clean(scenarioPath))
 	if err != nil {
@@ -109,7 +110,7 @@ func TestFind(t *testing.T) {
 	t.Setenv("NIAC_TEMPLATES_DIR", dir)
 
 	// case-insensitive match
-	found := Find("MyRouter")
+	found := builtins.Find("MyRouter")
 	if found == "" {
 		t.Fatal("Find returned empty for existing scenario")
 	}
@@ -117,7 +118,7 @@ func TestFind(t *testing.T) {
 		t.Errorf("Find = %q, want myrouter.yaml", found)
 	}
 
-	if Find("nonexistent") != "" {
+	if builtins.Find("nonexistent") != "" {
 		t.Error("Find returned non-empty for missing scenario")
 	}
 }

@@ -7,7 +7,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/MustardSeedNetworks/niac-go/internal/api/builtins"
+	"github.com/MustardSeedNetworks/niac-go/internal/builtins"
 )
 
 // Under lists the scenario directories of a daemon whose content library is at
