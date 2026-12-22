@@ -85,6 +85,16 @@
       "back": "Back to sign in",
       "done": "Password reset. Sign in with the new password.",
       "howTo": "Only someone who runs the NIAC host can reset the password. Run this command there, then reload this page.",
+      "passkey": {
+        "cancelled": "The passkey prompt closed before it finished. Try again, or go back to sign in to see how to reset the password from the NIAC host.",
+        "grantExpired": "The passkey proof has expired. Use your passkey again.",
+        "intro": "Use a passkey you added to this NIAC to choose a new password. Your passkeys and authenticator app stay; every open session ends.",
+        "noPasskey": "That passkey does not belong to this NIAC. Go back to sign in to see how to reset the password from the NIAC host.",
+        "password": "New password",
+        "required": "Enter a new password.",
+        "start": "Use a passkey",
+        "unsupported": "This browser cannot use passkeys. Go back to sign in to see how to reset the password from the NIAC host."
+      },
       "submit": "Reset password",
       "submitting": "Resetting...",
       "subtitle": "Choose a new administrator password. Second factors and every open session are cleared.",

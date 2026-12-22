@@ -150,7 +150,11 @@ minutes, and the per-address rate limit applies on top.
 
 ### Forgotten password
 
-Recovery needs the host. Create the trigger file in the recovery directory,
+With a passkey, press **Forgot password?** on the sign-in page (at the address
+passkeys work on), use the passkey and choose a new password. The passkeys and
+authenticator app stay, and every session ends.
+
+Without one, recovery needs the host. Create the trigger file in the recovery directory,
 then reload the sign-in page:
 
 ```bash

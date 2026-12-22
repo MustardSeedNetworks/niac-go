@@ -70,22 +70,27 @@ interface SignInPageProps {
   recovery: RecoveryStatus | null;
   onSignedIn: () => void;
   onRecover: () => void;
+  onPasskeyRecover: () => void;
 }
 
 /**
  * Sign-in: the shared form, with NIAC's recovery how-to and certificate trust
  * link under it. The passkey button shows only on the origin passkeys are
- * bound to; at any other address the page says where they work. "Forgot password" shows only once the operator has asked for
- * a recovery token on the host; until then the page says how to ask.
+ * bound to; at any other address the page says where they work. "Forgot password" takes the
+ * recovery token once the operator has asked for one on the host, and otherwise
+ * a passkey where the page can use one. Until a token is asked for, the page
+ * says how to.
  */
 export function SignInPage({
   notice,
   recovery,
   onSignedIn,
   onRecover,
+  onPasskeyRecover,
 }: SignInPageProps): ReactElement {
   const { t } = useTranslation('common');
   const passkeys = usePasskeyOrigin();
+  const passkeyRecover = passkeys.status === 'available' ? onPasskeyRecover : undefined;
   return (
     <main className="grid min-h-screen place-items-center bg-surface-base px-4 text-text-primary">
       <div className="flex w-full max-w-md flex-col gap-6">
@@ -97,7 +102,7 @@ export function SignInPage({
         <SignIn
           adapter={signInAdapter(t, passkeys.status === 'available')}
           onSignedIn={onSignedIn}
-          onForgotPassword={recovery?.active ? onRecover : undefined}
+          onForgotPassword={recovery?.active ? onRecover : passkeyRecover}
           notice={notice || undefined}
           extras={
             <>

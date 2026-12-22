@@ -317,6 +317,32 @@ operations:
       Body `{token, password}`. Replaces the password, clears any second
       factors and ends every browser session. API tokens are unaffected.
     tags: [Authentication]
+  POST /api/v1/recovery/passkey/begin:
+    summary: Begin a password recovery with a passkey
+    description: >
+      Public, for an administrator who forgot the password. Returns the
+      WebAuthn request options of a discoverable passkey prompt, and an
+      HttpOnly cookie that ties the three recovery steps to this browser. 503
+      when passkeys are off.
+    tags: [Authentication]
+  POST /api/v1/recovery/passkey/finish:
+    summary: Prove the passkey for a password recovery
+    description: >
+      Body: the browser's assertion. Answers `{grant, expiresAt}`, which buys
+      one new password within 5 minutes; no session is opened. 401 for a
+      passkey this daemon does not hold or an expired prompt, which does not
+      count toward the sign-in lock.
+    tags: [Authentication]
+  POST /api/v1/recovery/passkey/complete:
+    summary: Set a new password with a recovery grant
+    description: >
+      Body `{grant, password}`. Replaces the password, keeps the passkeys and
+      authenticator app, and ends every browser session and the local CLI
+      credential. API tokens are unaffected. 401 for a grant that is spent,
+      expired, another browser's or older than the last password change; 400
+      with field `password` for a refused password, which leaves the grant
+      usable. Answers 204; sign in with the new password.
+    tags: [Authentication]
   GET /api/v1/csrf-token:
     summary: Issue a CSRF token
     description: >

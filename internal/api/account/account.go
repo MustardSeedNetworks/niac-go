@@ -116,6 +116,8 @@ type Account struct {
 	passkeys      *passkey.Service
 	passkeyOrigin string
 	ceremonies    *passkey.Store
+	// grants are what recovery ceremonies earned: one new password each.
+	grants *recovery.Grants
 }
 
 // Open opens the credential store and prepares setup, recovery, sessions and
@@ -169,6 +171,7 @@ func Open(cfg Config) (*Account, error) {
 		now:      time.Now,
 
 		ceremonies: passkey.NewStore(),
+		grants:     recovery.NewGrants(),
 	}
 	a.stepUps = stepup.New(guard, func() time.Time { return a.now() })
 	a.sessions, err = session.New(session.Config{
@@ -404,9 +407,7 @@ func (a *Account) Recover(ctx context.Context, client, token, plaintext string) 
 	if err != nil && !errors.Is(err, recovery.ErrLeftover) {
 		return "", err
 	}
-	// The reset removed every passkey; a ceremony begun before it must not
-	// finish after it.
-	a.ceremonies.Clear()
+	a.passwordReplaced()
 	a.sessions.RevokeAll()
 	a.guard.Reset()
 	return acct.Username, nil

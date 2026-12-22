@@ -3505,6 +3505,108 @@ paths:
             summary: Reset the password with a recovery token
             tags:
                 - Authentication
+    /api/v1/recovery/passkey/begin:
+        post:
+            description: |
+                Public, for an administrator who forgot the password. Returns the WebAuthn request options of a discoverable passkey prompt, and an HttpOnly cookie that ties the three recovery steps to this browser. 503 when passkeys are off.
+            operationId: postApiV1RecoveryPasskeyBegin
+            responses:
+                "405":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Method not allowed; the Allow header lists the accepted set.
+                "413":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Request body larger than 4096 bytes.
+                "429":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Rate limit exceeded for this route class.
+                "500":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Internal error.
+            security: []
+            summary: Begin a password recovery with a passkey
+            tags:
+                - Authentication
+    /api/v1/recovery/passkey/complete:
+        post:
+            description: |
+                Body `{grant, password}`. Replaces the password, keeps the passkeys and authenticator app, and ends every browser session and the local CLI credential. API tokens are unaffected. 401 for a grant that is spent, expired, another browser's or older than the last password change; 400 with field `password` for a refused password, which leaves the grant usable. Answers 204; sign in with the new password.
+            operationId: postApiV1RecoveryPasskeyComplete
+            responses:
+                "405":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Method not allowed; the Allow header lists the accepted set.
+                "413":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Request body larger than 4096 bytes.
+                "429":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Rate limit exceeded for this route class.
+                "500":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Internal error.
+            security: []
+            summary: Set a new password with a recovery grant
+            tags:
+                - Authentication
+    /api/v1/recovery/passkey/finish:
+        post:
+            description: |
+                Body: the browser's assertion. Answers `{grant, expiresAt}`, which buys one new password within 5 minutes; no session is opened. 401 for a passkey this daemon does not hold or an expired prompt, which does not count toward the sign-in lock.
+            operationId: postApiV1RecoveryPasskeyFinish
+            responses:
+                "405":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Method not allowed; the Allow header lists the accepted set.
+                "413":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Request body larger than 65536 bytes.
+                "429":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Rate limit exceeded for this route class.
+                "500":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Internal error.
+            security: []
+            summary: Prove the passkey for a password recovery
+            tags:
+                - Authentication
     /api/v1/recovery/status:
         get:
             description: |
