@@ -64,6 +64,9 @@ if [ -d /Applications/NiAC.app ]; then
     echo "NiAC.app removed."
 fi
 
+# Where install-ca records what it trusted; empty once that trust is gone.
+rmdir "/Library/Application Support/NiAC" 2>/dev/null || true
+
 # Forget the package receipts, or macOS still lists NiAC as installed.
 for id in com.niac.pkg com.niac.trust-cert com.niac.autoupdate com.niac.open-setup; do
     pkgutil --forget "$id" >/dev/null 2>&1 || true
