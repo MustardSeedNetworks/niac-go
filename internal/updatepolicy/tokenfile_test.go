@@ -10,6 +10,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -18,6 +19,7 @@ import (
 	"github.com/MustardSeedNetworks/roots/pkg/release"
 	"github.com/MustardSeedNetworks/roots/pkg/update"
 
+	"github.com/MustardSeedNetworks/niac-go/internal/api/tokenstore"
 	"github.com/MustardSeedNetworks/niac-go/internal/updatepolicy"
 )
 
@@ -56,6 +58,8 @@ type install struct {
 	t       *testing.T
 	dataDir string
 	updater *update.Updater
+	// finish is what the verb asks when the update has ended.
+	finish func() error
 }
 
 func newInstall(t *testing.T, fake fakeRelease) install {
@@ -79,9 +83,9 @@ func newInstall(t *testing.T, fake fakeRelease) install {
 		Health: fake.health, HealthTimeout: 50 * time.Millisecond, Log: slog.New(slog.DiscardHandler),
 	}
 	// As the update verb does.
-	updatepolicy.Extend(t.Context(), updater)
+	finish := updatepolicy.Extend(t.Context(), updater)
 
-	return install{t: t, dataDir: dataDir, updater: updater}
+	return install{t: t, dataDir: dataDir, updater: updater, finish: finish}
 }
 
 func (i install) write(name, content string) {
@@ -231,6 +235,93 @@ func TestUndoneUpdateKeepsTheTokenFile(t *testing.T) {
 	}
 	if got := i.read("tokens.json"); got != "current" {
 		t.Errorf("token file = %q", got)
+	}
+	if err := i.finish(); err != nil {
+		t.Errorf("the update reports %v", err)
+	}
+}
+
+// wantNoTokens checks the token file loads, as the daemon refuses to start on
+// one that does not, and holds no token.
+func (i install) wantNoTokens(name string) {
+	i.t.Helper()
+	if got := i.read(name); got != `{"tokens":[]}`+"\n" {
+		i.t.Errorf("token file = %q, want no tokens", got)
+	}
+	if runtime.GOOS == "windows" {
+		return // the daemon's owner check refuses a file in the test's folder
+	}
+	tokens, err := tokenstore.LoadTokenFile(filepath.Join(i.dataDir, name))
+	if err != nil || len(tokens) != 0 {
+		i.t.Errorf("token file = %d tokens, %v; want a valid file with none", len(tokens), err)
+	}
+}
+
+const revokedToken = `{"tokens":[{"value":"revoked-since-the-update","scope":"admin"}]}`
+
+// The older token file must not stand in for one that could not be kept: a
+// token in it may have been removed since. The way back still finishes.
+func TestRollbackDropsTokensItCannotKeep(t *testing.T) {
+	i := newInstall(t, fakeRelease{})
+	i.write("tokens.json", revokedToken)
+	i.record("tokens.json")
+	i.update()
+	i.write("tokens.json", strings.Repeat(" ", 1<<20)+"x")
+
+	i.rollBack()
+
+	i.wantNoTokens("tokens.json")
+	err := i.finish()
+	if !errors.Is(err, updatepolicy.ErrTokensDropped) || !strings.Contains(err.Error(), "tokens.json") {
+		t.Errorf("the rollback reports %v, want the dropped tokens and their file", err)
+	}
+}
+
+func TestRollbackKeepsATokenFileOfExactlyTheLimit(t *testing.T) {
+	i := newInstall(t, fakeRelease{})
+	i.write("tokens.json", "older")
+	i.record("tokens.json")
+	i.update()
+	current := strings.Repeat("x", 1<<20)
+	i.write("tokens.json", current)
+
+	i.rollBack()
+
+	if got := i.read("tokens.json"); got != current {
+		t.Errorf("token file has %d bytes, want all %d", len(got), len(current))
+	}
+	if err := i.finish(); err != nil {
+		t.Errorf("the rollback reports %v", err)
+	}
+}
+
+// An update that fails while the disk is full, say, is undone without a copy
+// of the newer state.
+func TestUndoneUpdateWithoutTheNewerStateDropsTheTokens(t *testing.T) {
+	for name, tc := range map[string]struct {
+		recorded bool
+		want     string
+	}{
+		"the file is known":              {recorded: true, want: "add tokens to tokens.json again"},
+		"the older release records none": {want: "check it for tokens you removed"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			i := newInstall(t, fakeRelease{})
+			i.write("tokens.json", revokedToken)
+			if tc.recorded {
+				i.record("tokens.json")
+			}
+			if err := i.updater.AfterRestore(t.Context(), "", i.dataDir); err != nil {
+				t.Fatalf("AfterRestore = %v; the way back must finish", err)
+			}
+			if tc.recorded {
+				i.wantNoTokens("tokens.json")
+			}
+			err := i.finish()
+			if !errors.Is(err, updatepolicy.ErrTokensDropped) || !strings.Contains(err.Error(), tc.want) {
+				t.Errorf("the update reports %v, want %q", err, tc.want)
+			}
+		})
 	}
 }
 

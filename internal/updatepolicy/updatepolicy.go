@@ -8,6 +8,7 @@ package updatepolicy
 
 import (
 	"context"
+	"errors"
 
 	"github.com/MustardSeedNetworks/roots/pkg/update"
 )
@@ -42,9 +43,19 @@ func Product() update.Product {
 }
 
 // Extend adds NIAC's own work to an update: the niac-content package follows it,
-// and the API token file stays as it is when the update is taken back.
+// and the API token file stays as it is when the update is taken back. The
+// function it returns says what of that could not be done.
 func Extend(ctx context.Context, u *update.Updater) func() error {
-	u.AfterRestore = KeepTokenFile
+	var dropped error
+	u.AfterRestore = func(ctx context.Context, current, dataDir string) error {
+		err := KeepTokenFile(ctx, current, dataDir)
+		if dropped = nil; errors.Is(err, ErrTokensDropped) {
+			dropped, err = err, nil
+		}
 
-	return FollowWithContent(ctx, u)
+		return err
+	}
+	content := FollowWithContent(ctx, u)
+
+	return func() error { return errors.Join(dropped, content()) }
 }
