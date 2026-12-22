@@ -11,11 +11,11 @@ import { withIsolatedDaemon } from './isolated-daemon';
  */
 const WEBHOOK = 'https://hooks.example.com/niac';
 
-test('refuses a private webhook, then saves a policy that survives a reload', async ({
+test('refuses a private webhook, then saves a policy that survives a restart', async ({
   page,
   request,
 }) => {
-  await withIsolatedDaemon(request, async (baseURL) => {
+  await withIsolatedDaemon(request, async (baseURL, restart) => {
     const policy = async () =>
       (await (await request.get(`${baseURL}/api/v1/alerts`)).json()) as {
         packetsThreshold: number;
@@ -44,6 +44,8 @@ test('refuses a private webhook, then saves a policy that survives a reload', as
     await expect(page.getByTestId('alert-saved')).toBeVisible();
     expect(await policy()).toMatchObject({ packetsThreshold: 5000, webhookUrl: WEBHOOK });
 
+    await restart();
+    expect(await policy()).toMatchObject({ packetsThreshold: 5000, webhookUrl: WEBHOOK });
     await page.reload();
     await expect(threshold).toHaveValue('5000');
     await expect(webhook).toHaveValue(WEBHOOK);

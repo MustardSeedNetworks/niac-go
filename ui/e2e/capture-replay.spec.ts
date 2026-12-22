@@ -73,7 +73,9 @@ test('installs a capture from a bundle, replays it, and shows its frames', async
       await page.getByTestId('replay-rate-mode').selectOption('pps');
       await page.getByTestId('replay-pps').fill('20');
       await page.getByTestId('replay-start').click();
-      await expect(page.getByTestId('replay-progress')).toContainText(` / ${FRAMES.length} packets`);
+      await expect(page.getByTestId('replay-progress')).toContainText(
+        ` / ${FRAMES.length} packets`,
+      );
 
       await page.goto(`${baseURL}/packets`);
       const filter = page.getByTestId('display-filter-input');
@@ -89,6 +91,23 @@ test('installs a capture from a bundle, replays it, and shows its frames', async
       await page.getByTestId('replay-stop').click();
       await expect(page.getByTestId('replay-progress')).toHaveCount(0);
       await expect(page.getByTestId('replay-start')).toBeVisible();
+
+      // Played once, it ends by itself: nobody presses Stop.
+      await page.getByTestId('replay-file').selectOption(CAPTURE);
+      await page.getByTestId('replay-loop-interval').fill('0');
+      await page.getByTestId('replay-rate-mode').selectOption('pps');
+      await page.getByTestId('replay-pps').fill('5');
+      await page.getByTestId('replay-start').click();
+      await expect(page.getByTestId('replay-stop')).toBeVisible();
+      await expect(page.getByTestId('replay-start')).toBeVisible();
+      const ended = await (await request.get(`${baseURL}/api/v1/replay`)).json();
+      expect(ended).toMatchObject({
+        running: false,
+        file: expect.stringContaining(CAPTURE),
+        packetsSent: FRAMES.length,
+        packetsTotal: FRAMES.length,
+      });
+      expect(ended).not.toHaveProperty('error');
     },
     `${LIVE_INTERFACE ?? 'e2e-dry-run0'}=direct`,
     undefined,
