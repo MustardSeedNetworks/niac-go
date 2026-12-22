@@ -18,6 +18,8 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+
+	"github.com/MustardSeedNetworks/roots/pkg/atomicfile"
 )
 
 //go:embed walks/*.walk
@@ -87,7 +89,7 @@ func installOne(root *os.Root, name string, data []byte) error {
 	info, err := root.Lstat(name)
 	switch {
 	case errors.Is(err, fs.ErrNotExist):
-		return root.WriteFile(name, data, fileMode)
+		return atomicfile.WriteFileIn(root, name, data, fileMode)
 	case err != nil:
 		return err
 	}
@@ -100,10 +102,6 @@ func installOne(root *os.Root, name string, data []byte) error {
 			return nil
 		}
 	}
-	// Removing first means a link in the walk's place is replaced, never
-	// written through.
-	if removeErr := root.Remove(name); removeErr != nil {
-		return removeErr
-	}
-	return root.WriteFile(name, data, fileMode)
+	// A link in the walk's place is replaced, never written through.
+	return atomicfile.WriteFileIn(root, name, data, fileMode)
 }

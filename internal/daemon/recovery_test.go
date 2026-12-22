@@ -284,6 +284,33 @@ func TestRecoverActiveSimulationReportsInvalidState(t *testing.T) {
 	}
 }
 
+// TestStartKeepsAnUnusableRecoveryFile covers #3670: a file that could not be
+// read when a simulation started was replaced, and the saved sessions with it.
+func TestStartKeepsAnUnusableRecoveryFile(t *testing.T) {
+	recoveryPath := filepath.Join(t.TempDir(), "active-simulation.json")
+	daemon := recoveryTestDaemon(t, recoveryPath)
+	for _, unusable := range []string{`{"schemaVersion": 99, "a": 1}`, `{"schemaVersion": 99, "b": 2}`} {
+		if err := os.WriteFile(recoveryPath, []byte(unusable), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		requests, err := daemon.persistedSimulationRequests()
+		if err != nil || len(requests) != 0 {
+			t.Fatalf("persistedSimulationRequests() = %v, %v", requests, err)
+		}
+		if _, err = os.Stat(recoveryPath); !errors.Is(err, fs.ErrNotExist) {
+			t.Errorf("the unusable file is still in the way: %v", err)
+		}
+	}
+
+	matches, err := filepath.Glob(recoveryPath + ".unusable-*")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(matches) != 2 {
+		t.Fatalf("set aside = %v, want both files kept", matches)
+	}
+}
+
 func recoveryTestDaemon(t *testing.T, recoveryPath string) *Daemon {
 	t.Helper()
 	daemon, newErr := NewDaemon(Config{

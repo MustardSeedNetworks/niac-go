@@ -1,7 +1,6 @@
 package snmp
 
 import (
-	"bufio"
 	"bytes"
 	"encoding/binary"
 	"fmt"
@@ -17,6 +16,7 @@ import (
 
 	"github.com/gosnmp/gosnmp"
 
+	"github.com/MustardSeedNetworks/niac-go/internal/pathconfine"
 	"github.com/MustardSeedNetworks/niac-go/internal/safeconv"
 )
 
@@ -697,28 +697,12 @@ func CompressMibZipFile(inputFile, outputFile string) error {
 		return fmt.Errorf("failed to compress: %w", compressErr)
 	}
 
-	// SECURITY FIX #163: Create file with restricted permissions (owner-only)
-	outFile, openErr := os.OpenFile(
-		filepath.Clean(outputFile),
-		os.O_WRONLY|os.O_CREATE|os.O_TRUNC,
-		0o600,
-	)
-	if openErr != nil {
-		return fmt.Errorf("failed to create output file: %w", openErr)
+	var archive bytes.Buffer
+	if _, writeErr := writer.WriteTo(&archive); writeErr != nil {
+		return fmt.Errorf("failed to encode: %w", writeErr)
 	}
-
-	defer func() { _ = outFile.Close() }()
-
-	bufWriter := bufio.NewWriter(outFile)
-
-	_, writeErr := writer.WriteTo(bufWriter)
-	if writeErr != nil {
-		return fmt.Errorf("failed to write: %w", writeErr)
-	}
-
-	flushErr := bufWriter.Flush()
-	if flushErr != nil {
-		return fmt.Errorf("failed to flush buffer: %w", flushErr)
+	if writeErr := pathconfine.WriteFile(outputFile, archive.Bytes(), 0o600); writeErr != nil {
+		return fmt.Errorf("failed to write output file: %w", writeErr)
 	}
 
 	return nil

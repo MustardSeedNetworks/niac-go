@@ -218,7 +218,7 @@ func writeGraphvizOutput(content, target string) error {
 		_, _ = os.Stdout.WriteString(content)
 		return nil
 	}
-	if err := os.WriteFile(target, []byte(content), 0o600); err != nil {
+	if err := writeSafeFile(target, []byte(content)); err != nil {
 		return fmt.Errorf("failed to write DOT file: %w", err)
 	}
 	return nil

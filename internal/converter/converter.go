@@ -16,6 +16,8 @@ import (
 	"strings"
 
 	"gopkg.in/yaml.v3"
+
+	"github.com/MustardSeedNetworks/niac-go/internal/pathconfine"
 )
 
 // validateNoTraversal cleans path and rejects any residual ".." element,
@@ -81,7 +83,7 @@ func ConvertFile(inputPath, outputPath string, verbose bool) error {
 	}
 
 	// Write output file
-	if writeErr := os.WriteFile(cleanOutput, yamlData, 0o600); writeErr != nil {
+	if writeErr := pathconfine.WriteFile(cleanOutput, yamlData, 0o600); writeErr != nil {
 		return fmt.Errorf("error writing output file: %w", writeErr)
 	}
 

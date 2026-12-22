@@ -5,9 +5,10 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
-	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/MustardSeedNetworks/roots/pkg/atomicfile"
 )
 
 // originalSuffix names the pristine-copy sidecar preserved on the
@@ -60,15 +61,9 @@ func (l *Library) PreserveOriginal(kind Kind, relPath string) error {
 		return fmt.Errorf("read %s: %w", leaf, readErr)
 	}
 
-	dst, err := root.OpenFile(origLeaf, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, libraryFileMode)
-	if err != nil {
-		return fmt.Errorf("write %s: %w", origLeaf, err)
-	}
-	if _, writeErr := dst.Write(content); writeErr != nil {
-		_ = dst.Close()
-		return fmt.Errorf("write %s: %w", origLeaf, writeErr)
-	}
-	return dst.Close()
+	// All or nothing: a partial copy here would pass for the preserved
+	// original on the next call, and a revert would restore it.
+	return atomicfile.WriteFileIn(root, origLeaf, content, libraryFileMode)
 }
 
 // HasOriginal reports whether {relPath}.orig exists — i.e. whether
@@ -125,16 +120,8 @@ func (l *Library) RevertToOriginal(kind Kind, relPath string) error {
 		return fmt.Errorf("read %s: %w", origLeaf, readErr)
 	}
 
-	dst, err := root.OpenFile(leaf, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, libraryFileMode)
-	if err != nil {
+	if err = atomicfile.WriteFileIn(root, leaf, content, libraryFileMode); err != nil {
 		return fmt.Errorf("restore %s: %w", leaf, err)
-	}
-	if _, writeErr := dst.Write(content); writeErr != nil {
-		_ = dst.Close()
-		return fmt.Errorf("restore %s: %w", leaf, writeErr)
-	}
-	if closeErr := dst.Close(); closeErr != nil {
-		return fmt.Errorf("restore %s: %w", leaf, closeErr)
 	}
 	if rmErr := root.Remove(origLeaf); rmErr != nil {
 		return fmt.Errorf("remove %s: %w", origLeaf, rmErr)
