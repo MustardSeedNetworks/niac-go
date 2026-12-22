@@ -23,6 +23,7 @@ import { type DisconnectDetail, fetchSession } from '../api/session';
 import { ActionFailure } from '../ui/ActionFailure';
 import { warnOnce } from '../utils/diagnostics';
 import { RecoveryForm } from './auth/AuthForms';
+import { PasskeyRecoveryPage } from './auth/PasskeyRecoveryPage';
 import { SetupPage } from './auth/SetupPage';
 import { SignInPage } from './auth/SignInPage';
 
@@ -38,14 +39,15 @@ type GateState =
   | { step: 'setup' }
   | { step: 'login'; recovery: RecoveryStatus | null }
   | { step: 'recovery'; recovery: RecoveryStatus }
+  | { step: 'passkey-recovery' }
   | { step: 'restarting'; since: string }
   | { step: 'authenticated' };
 
 /**
  * AuthGate shows the app only to a signed-in administrator. A daemon with no
  * account yet shows first-run setup (proved by the setup code on the host);
- * otherwise sign-in, with password recovery offered once the operator has
- * asked for a token on the host. The session is an HttpOnly cookie, so the
+ * otherwise sign-in, with password recovery offered by passkey, or once the
+ * operator has asked for a token on the host. The session is an HttpOnly cookie, so the
  * gate only ever learns whether one exists.
  */
 export function AuthGate({ children, setupCode }: AuthGateProps): ReactElement {
@@ -213,6 +215,15 @@ export function AuthGate({ children, setupCode }: AuthGateProps): ReactElement {
           onBack={() => setState({ step: 'login', recovery: state.recovery })}
         />
       );
+    case 'passkey-recovery':
+      return (
+        <PasskeyRecoveryPage
+          onSignIn={() => {
+            setNotice('');
+            void showSignIn();
+          }}
+        />
+      );
     case 'login':
       return (
         <SignInPage
@@ -222,6 +233,7 @@ export function AuthGate({ children, setupCode }: AuthGateProps): ReactElement {
           onRecover={() => {
             if (state.recovery) setState({ step: 'recovery', recovery: state.recovery });
           }}
+          onPasskeyRecover={() => setState({ step: 'passkey-recovery' })}
         />
       );
   }

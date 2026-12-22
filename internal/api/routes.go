@@ -234,6 +234,21 @@ func (s *Server) registerAccountRoutes(reg *route.Registrar) {
 		},
 		{Path: "/api/v1/recovery/status", Handler: s.handleRecoveryStatus, Methods: get, Limiter: limitAuth},
 		{Path: "/api/v1/recovery/complete", Handler: s.handleRecoveryComplete, Methods: post, Limiter: limitAuth},
+		// Recovery with a passkey: public, because the caller forgot the
+		// password. Proved by the assertion, then by the grant it earned in the
+		// same browser; a session the request carries is never looked at.
+		{
+			Path: account.PasskeyRecoveryPath + "begin", Handler: s.handlePasskeyRecoveryBegin, Methods: post,
+			MaxBodyBytes: maxAuthBodySize, Limiter: limitAuth,
+		},
+		{
+			Path: account.PasskeyRecoveryPath + "finish", Handler: s.handlePasskeyRecoveryFinish, Methods: post,
+			MaxBodyBytes: maxPasskeyBodySize, Limiter: limitAuth,
+		},
+		{
+			Path: account.PasskeyRecoveryPath + "complete", Handler: s.handlePasskeyRecoveryComplete, Methods: post,
+			MaxBodyBytes: maxAuthBodySize, Limiter: limitAuth,
+		},
 	})
 }
 

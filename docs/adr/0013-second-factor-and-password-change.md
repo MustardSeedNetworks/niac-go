@@ -72,12 +72,32 @@ follow in their own change, which amends this ADR.
      opens.
    - File-trigger recovery removes every passkey (unchanged) and now also
      drops ceremonies in progress.
+7. **Passkey recovery (amendment).** "Forgot password" on the sign-in page
+   resets the password with a passkey (`POST /api/v1/recovery/passkey/begin`,
+   `…/finish`, `…/complete`, roots `pkg/recovery`).
+   - The routes are public behind `limitAuth`, with no CSRF token, because the
+     caller has no session. One it does carry is ignored. The new password is
+     hashed under the login guard's caps.
+   - `finish` opens no session. It answers a grant, held in memory for five
+     minutes, that only the same browser can spend on one new password. The
+     HttpOnly, Secure, SameSite=Strict cookie that proves the browser is
+     scoped to these three routes.
+   - `complete` ends every session and the local CLI credential, and keeps
+     the passkeys and authenticator app: the operator has just proved one.
+   - A password change, either recovery, or a restart voids outstanding
+     grants. A grant also names the account epoch, so one being spent while
+     the password changes is refused.
+   - A refused proof or grant is logged as `auth.forbidden` and does not count
+     toward the password lock; a completed recovery clears it.
 
 ## Consequences
 
 - A stolen password alone no longer signs in once the factor is on.
 - Losing the authenticator means file-trigger recovery, which clears the
-  factor (unchanged since design B).
+  factor (unchanged since design B). It stays the fallback for an account
+  with no passkey.
+- A passkey alone can now replace the password, as it could already sign in
+  alone.
 - A thief with the password can still lock the administrator out for fifteen
   minutes, the exposure ADR 0010 already accepts.
 - A password lockout does not stop a passkey sign-in, and a passkey sign-in
@@ -86,5 +106,5 @@ follow in their own change, which amends this ADR.
   public origin, see no passkeys until they use that address.
 - Factor enrolment and removal are logged as `auth.factor.enrolled` and
   `auth.factor.removed` with `factor` `totp` or `passkey`; a password change
-  as `auth.password_changed`; a recovery-token reset as `auth.recovery`
+  as `auth.password_changed`; either recovery as `auth.recovery`
   (roots authlog, F-100).

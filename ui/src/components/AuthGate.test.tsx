@@ -15,6 +15,10 @@ const mocks = vi.hoisted(() => ({
   beginTotp: vi.fn(),
   confirmTotp: vi.fn(),
   probeVersion: vi.fn<(signal: AbortSignal) => Promise<Response>>(),
+  getPasskeyOrigin: vi.fn(),
+  beginPasskeyRecovery: vi.fn(),
+  finishPasskeyRecovery: vi.fn(),
+  completePasskeyRecovery: vi.fn(),
 }));
 
 vi.mock('../api/restart', () => ({
@@ -51,7 +55,12 @@ vi.mock('../api/auth', () => ({
   login: mocks.login,
   loginTotp: mocks.loginTotp,
   completeRecovery: mocks.completeRecovery,
-  getPasskeyOrigin: () => Promise.resolve(''),
+  getPasskeyOrigin: mocks.getPasskeyOrigin,
+  beginPasskeySignIn: vi.fn(),
+  finishPasskeySignIn: vi.fn(),
+  beginPasskeyRecovery: mocks.beginPasskeyRecovery,
+  finishPasskeyRecovery: mocks.finishPasskeyRecovery,
+  completePasskeyRecovery: mocks.completePasskeyRecovery,
 }));
 
 vi.mock('react-i18next', () => ({
@@ -74,6 +83,7 @@ const type = (testId: string, value: string) =>
 describe('AuthGate', () => {
   beforeEach(() => {
     for (const mock of Object.values(mocks)) mock.mockReset();
+    mocks.getPasskeyOrigin.mockResolvedValue('');
     mocks.getRecoveryStatus.mockResolvedValue({
       active: false,
       triggerStep: {
@@ -333,6 +343,19 @@ describe('AuthGate', () => {
 
     expect(await screen.findByTestId('login-notice')).toHaveTextContent('auth.recovery.done');
     expect(mocks.completeRecovery).toHaveBeenCalledWith({ token: 'tok', password: PASSWORD });
+  });
+
+  it('offers a passkey for a forgotten password where the page can use one', async () => {
+    mocks.fetchSession.mockResolvedValueOnce(null);
+    mocks.getSetupStatus.mockResolvedValue({ needsSetup: false });
+    mocks.getPasskeyOrigin.mockResolvedValue(window.location.origin);
+    renderGate();
+
+    fireEvent.click(await screen.findByTestId('login-forgot'));
+    expect(await screen.findByTestId('passkey-recovery-title')).toBeVisible();
+    // Without a passkey the way back still names the host command.
+    fireEvent.click(screen.getByTestId('passkey-recovery-cancel'));
+    expect(await screen.findByTestId('recovery-trigger-command')).toBeVisible();
   });
 
   it('tells the operator how to ask for recovery when none is outstanding', async () => {

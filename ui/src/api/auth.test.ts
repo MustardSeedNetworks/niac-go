@@ -1,5 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { completeRecovery, completeSetup, getRecoveryStatus, getSetupStatus } from './auth';
+import {
+  completeRecovery,
+  completeSetup,
+  finishPasskeyRecovery,
+  getRecoveryStatus,
+  getSetupStatus,
+} from './auth';
 
 const mockFetch = vi.fn<typeof fetch>();
 const json = (body: unknown) =>
@@ -48,6 +54,13 @@ describe('first-run and recovery wire', () => {
   it('refuses a recovery status that is not the shared shape', async () => {
     mockFetch.mockResolvedValueOnce(json({ active: 'yes' }));
     await expect(getRecoveryStatus()).rejects.toThrow('unexpected body');
+  });
+
+  it('refuses a passkey recovery answer that is not a grant', async () => {
+    mockFetch.mockResolvedValueOnce(json({ scope: 'admin', username: 'ops' }));
+    await expect(
+      finishPasskeyRecovery({} as AuthenticationResponseJSON, new AbortController().signal),
+    ).rejects.toThrow('unexpected body');
   });
 
   it('posts the shared complete requests', async () => {

@@ -137,45 +137,62 @@ func (a *Account) RemovePasskey(id string) error { return a.store.RemovePasskey(
 
 // BeginPasskeyLogin issues a discoverable assertion challenge and its cookie.
 func (a *Account) BeginPasskeyLogin() (*protocol.CredentialAssertion, *http.Cookie, error) {
+	return a.beginAssertion(loginScope())
+}
+
+// FinishPasskeyLogin verifies the assertion in r's body and opens a session.
+// Success clears the login guard, a lock included; a refusal leaves the guard
+// alone. A non-nil cookie expires the ceremony's; set it whatever the outcome.
+func (a *Account) FinishPasskeyLogin(r *http.Request) (string, session.Tokens, *http.Cookie, error) {
+	acct, spent, err := a.finishAssertion(r, loginScope())
+	if err != nil {
+		return "", session.Tokens{}, spent, err
+	}
+	a.guard.Reset()
+	tokens, err := a.sessions.Start(acct.Username)
+	return acct.Username, tokens, spent, err
+}
+
+// beginAssertion starts a username-free ceremony for sign-in or recovery.
+func (a *Account) beginAssertion(scope passkey.CookieScope) (*protocol.CredentialAssertion, *http.Cookie, error) {
 	if a.passkeys == nil {
 		return nil, nil, ErrPasskeysOff
 	}
 	options, ceremony, err := a.passkeys.BeginLogin()
 	if err != nil {
-		return nil, nil, fmt.Errorf("begin passkey sign-in: %w", err)
+		return nil, nil, fmt.Errorf("begin the passkey ceremony: %w", err)
 	}
-	cookie, err := a.ceremonies.Begin(*ceremony, "", "", loginScope())
+	cookie, err := a.ceremonies.Begin(*ceremony, "", "", scope)
 	if err != nil {
 		return nil, nil, fmt.Errorf("keep the passkey ceremony: %w", err)
 	}
 	return options, cookie, nil
 }
 
-// FinishPasskeyLogin verifies the assertion in r's body and opens a session.
-// The passkey's new sign counter is saved before the session is issued, so a
-// cloned authenticator cannot replay after a restart. Success clears the
-// login guard, a lock included; a refusal leaves the guard alone. A non-nil
-// cookie expires the ceremony's; set it whatever the outcome.
-func (a *Account) FinishPasskeyLogin(r *http.Request) (string, session.Tokens, *http.Cookie, error) {
+// finishAssertion verifies the assertion in r's body against scope's ceremony
+// and returns the account whose passkey answered. The passkey's new sign
+// counter is saved before the proof counts for anything, so a cloned
+// authenticator cannot replay after a restart.
+func (a *Account) finishAssertion(
+	r *http.Request, scope passkey.CookieScope,
+) (credstore.Account, *http.Cookie, error) {
 	if a.passkeys == nil {
-		return "", session.Tokens{}, nil, ErrPasskeysOff
+		return credstore.Account{}, nil, ErrPasskeysOff
 	}
-	ceremony, spent, ok := a.ceremonies.Finish(r.Header, "", "", loginScope())
+	ceremony, spent, ok := a.ceremonies.Finish(r.Header, "", "", scope)
 	if !ok {
-		return "", session.Tokens{}, spent, ErrNoCeremony
+		return credstore.Account{}, spent, ErrNoCeremony
 	}
 	_, credential, err := a.passkeys.FinishLogin(a.store.ResolvePasskey, ceremony, r)
 	if err != nil {
-		return "", session.Tokens{}, spent, fmt.Errorf("%w: %w", ErrPasskeyRejected, err)
+		return credstore.Account{}, spent, fmt.Errorf("%w: %w", ErrPasskeyRejected, err)
 	}
 	if err = a.store.UsePasskey(*credential, a.now()); err != nil {
-		return "", session.Tokens{}, spent, fmt.Errorf("save the passkey's sign-in: %w", err)
+		return credstore.Account{}, spent, fmt.Errorf("save the passkey's use: %w", err)
 	}
 	acct, err := a.store.Account()
 	if err != nil {
-		return "", session.Tokens{}, spent, fmt.Errorf("read the administrator account: %w", err)
+		return credstore.Account{}, spent, fmt.Errorf("read the administrator account: %w", err)
 	}
-	a.guard.Reset()
-	tokens, err := a.sessions.Start(acct.Username)
-	return acct.Username, tokens, spent, err
+	return acct, spent, nil
 }

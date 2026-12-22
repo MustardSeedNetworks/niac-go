@@ -1,6 +1,9 @@
 import {
+  isPasskeyRecoveryGrant,
   isRecoveryStatus,
   isSetupStatus,
+  type PasskeyRecoveryCompleteRequest,
+  type PasskeyRecoveryGrant,
   type RecoveryCompleteRequest,
   type RecoveryStatus,
   type SetupCompleteRequest,
@@ -121,6 +124,42 @@ export async function finishPasskeySignIn(
   await call<SessionInfo>('/api/v1/auth/passkey/login/finish', {
     method: 'POST',
     body: JSON.stringify(credential),
+    signal,
+  });
+  resetSession();
+}
+
+/** Begin a password recovery: a username-free prompt whose proof opens no session. */
+export const beginPasskeyRecovery = (signal: AbortSignal) =>
+  call<PublicKeyCredentialRequestOptionsJSON>('/api/v1/recovery/passkey/begin', {
+    method: 'POST',
+    signal,
+  });
+
+/** Trade the passkey's proof for the grant to set a new password. */
+export async function finishPasskeyRecovery(
+  credential: AuthenticationResponseJSON,
+  signal: AbortSignal,
+): Promise<PasskeyRecoveryGrant> {
+  const body = await call<unknown>('/api/v1/recovery/passkey/finish', {
+    method: 'POST',
+    body: JSON.stringify(credential),
+    signal,
+  });
+  if (!isPasskeyRecoveryGrant(body)) {
+    throw new Error('NIAC answered a passkey recovery with an unexpected body.');
+  }
+  return body;
+}
+
+/** Spend the grant on the new password. Every session ends, this browser's included. */
+export async function completePasskeyRecovery(
+  request: PasskeyRecoveryCompleteRequest,
+  signal: AbortSignal,
+): Promise<void> {
+  await call<void>('/api/v1/recovery/passkey/complete', {
+    method: 'POST',
+    body: JSON.stringify(request),
     signal,
   });
   resetSession();
