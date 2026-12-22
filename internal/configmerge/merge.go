@@ -69,7 +69,10 @@ func (e *ConflictError) Error() string {
 //
 // outputDir is the directory the result will be written to, for documents
 // loaded by absolute path; it is empty for documents that have no location.
-func Merge(base, overlay *config.Config, outputDir string) (*Result, error) {
+// roots confine the files the result names, as in config.LoadYAMLBytesManaged:
+// an include path from one document and a walk from the other can lead where
+// neither does alone.
+func Merge(base, overlay *config.Config, outputDir string, roots []string) (*Result, error) {
 	merged, replaced, err := layer(base, overlay)
 	if err != nil {
 		return nil, err
@@ -81,7 +84,7 @@ func Merge(base, overlay *config.Config, outputDir string) (*Result, error) {
 	}
 	// The limits that hold for one document (one playback, 64 timelines,
 	// phases that do not overlap) are the loader's to judge.
-	if _, err = config.LoadYAMLBytesManaged(data, outputDir, nil); err != nil {
+	if _, err = config.LoadYAMLBytesManaged(data, outputDir, roots); err != nil {
 		return nil, &ConflictError{Conflicts: []Conflict{{Message: err.Error()}}}
 	}
 	if conflicts := introducedFindings(base, overlay, merged); len(conflicts) > 0 {

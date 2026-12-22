@@ -90,7 +90,7 @@ func (s *Server) handleLibraryDraftBehaviorsReplace(
 		s.writeDraftStoreError(w, r, "saved with the new behaviors", name, library.ErrRevisionMismatch)
 		return
 	}
-	cfg, err := config.LoadYAMLBytes([]byte(draft.Content))
+	cfg, err := s.loadCallerScenario([]byte(draft.Content), "")
 	if err != nil {
 		writeAPIError(w, r, errDraftConfigInvalid(err))
 		return

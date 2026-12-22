@@ -21,8 +21,8 @@ import (
 // one refuses is refused everywhere with the same codes (P1b-4). Surfaces used
 // to disagree: the library accepted whatever parsed, and `niac validate` never
 // ran the compiler at all.
-func validateScenarioYAML(content []byte) []apierr.Detail {
-	cfg, err := config.LoadYAMLBytes(content)
+func (s *Server) validateScenarioYAML(content []byte) []apierr.Detail {
+	cfg, err := s.loadCallerScenario(content, "")
 	if err != nil {
 		if details := structTagDetails(err); details != nil {
 			return details

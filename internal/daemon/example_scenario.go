@@ -5,7 +5,7 @@ import (
 	"sync"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/api"
-	"github.com/MustardSeedNetworks/niac-go/internal/api/builtins"
+	"github.com/MustardSeedNetworks/niac-go/internal/builtins"
 	"github.com/MustardSeedNetworks/niac-go/internal/config"
 	"github.com/MustardSeedNetworks/niac-go/internal/library"
 )

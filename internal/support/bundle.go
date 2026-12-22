@@ -26,6 +26,10 @@ type BundleOptions struct {
 	// credentials and written back as YAML.
 	Configs []string
 
+	// Roots confine the files Configs name, for a bundle an API caller asked
+	// for. Nil confines nothing.
+	Roots []string
+
 	// SkipUnreadable leaves out a scenario that does not load, naming it in the
 	// manifest, instead of failing the bundle. What it holds is not written:
 	// credentials in a file that does not parse cannot be found and removed.
@@ -99,7 +103,7 @@ func collect(bundle *supportbundle.Bundle, options BundleOptions) error {
 	bundle.Secrets(options.Token)
 
 	for _, source := range options.Configs {
-		scenario, redactErr := redactConfigFile(source)
+		scenario, redactErr := redactConfigFile(source, options.Roots)
 		if redactErr != nil && options.SkipUnreadable {
 			summary.Unreadable = append(summary.Unreadable, filepath.Base(source))
 			continue
@@ -152,8 +156,8 @@ type redactedConfig struct {
 // redactConfigFile loads one scenario, removes its credentials and renders it
 // back through the canonical YAML writer, so the bundle carries the same
 // document the loader would read rather than a text-mangled copy.
-func redactConfigFile(source string) (redactedConfig, error) {
-	cfg, loadErr := config.Load(source)
+func redactConfigFile(source string, roots []string) (redactedConfig, error) {
+	cfg, loadErr := loadConfig(source, roots)
 	if loadErr != nil {
 		return redactedConfig{}, fmt.Errorf("load %s: %w", source, loadErr)
 	}
@@ -165,6 +169,14 @@ func redactConfigFile(source string) (redactedConfig, error) {
 		return redactedConfig{}, fmt.Errorf("render %s: %w", source, marshalErr)
 	}
 	return redactedConfig{name: filepath.Base(source), content: content, secrets: secrets}, nil
+}
+
+func loadConfig(source string, roots []string) (*config.Config, error) {
+	if roots == nil {
+		return config.Load(source)
+	}
+	cfg, _, err := config.LoadYAMLManaged(source, roots)
+	return cfg, err
 }
 
 // listCertificates records which certificates exist without reading any of

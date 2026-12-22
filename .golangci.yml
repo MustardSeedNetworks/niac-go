@@ -280,7 +280,7 @@ linters:
               desc: "capture is a leaf — the PCAP analysis engine + structure validation over stdlib+gopacket only; the Server composes it inward (s.pcapCache, capture.Analyze/ValidateStructure), never the reverse"
         "api-builtins-isolated":
           files:
-            - "**/internal/api/builtins/**"
+            - "**/internal/builtins/**"
           deny:
             - pkg: github.com/MustardSeedNetworks/niac-go/internal/api
               desc: "builtins is a leaf — the on-disk built-in scenario discovery/parse/load engine over stdlib only; the Server composes it inward, never the reverse"

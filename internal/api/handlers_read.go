@@ -251,7 +251,11 @@ func (s *Server) handleConfigUpdate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	newCfg, valid := s.validateConfigContent(w, r, content)
+	configDir := ""
+	if path := s.configPath(); path != "" {
+		configDir = filepath.Dir(path)
+	}
+	newCfg, valid := s.validateConfigContent(w, r, content, configDir)
 	if !valid {
 		return
 	}
@@ -325,9 +329,9 @@ func (s *Server) parseConfigUpdateRequest(w http.ResponseWriter, r *http.Request
 }
 
 func (s *Server) validateConfigContent(
-	w http.ResponseWriter, r *http.Request, content string,
+	w http.ResponseWriter, r *http.Request, content, configDir string,
 ) (*config.Config, bool) {
-	newCfg, err := config.LoadYAMLBytes([]byte(content))
+	newCfg, err := s.loadCallerScenario([]byte(content), configDir)
 	if err != nil {
 		writeAPIError(w, r, apierr.Wrap(err, apierr.ConfigInvalid,
 			"The configuration could not be parsed or validated.",

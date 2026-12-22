@@ -130,24 +130,15 @@ func tryPcapInDir(cleanPath, filename, allowedDir string) (string, bool, error) 
 	}
 	absPath = filepath.Clean(absPath)
 
-	// Inline barrier on the EvalSymlinks/Stat sinks below so static
+	// Inline barrier on the Stat sink below so static
 	// analysers see the absolute path is bounded before any filesystem
 	// access.
 	if !filepath.IsAbs(absPath) || strings.Contains(absPath, "..") {
 		return "", true, errors.New("pcap file path failed safety check")
 	}
 
-	realPath, evalErr := filepath.EvalSymlinks(absPath)
-	if evalErr != nil {
-		realPath = absPath
-	}
-	realAllowedDir, evalDirErr := filepath.EvalSymlinks(allowedDir)
-	if evalDirErr != nil {
-		realAllowedDir = allowedDir
-	}
-	if !strings.HasPrefix(realPath, realAllowedDir+string(filepath.Separator)) &&
-		realPath != realAllowedDir {
-		return "", false, fmt.Errorf("access denied: file must be within %s", allowedDir)
+	if err := ensurePathWithin(absPath, allowedDir); err != nil {
+		return "", false, err
 	}
 
 	info, statErr := os.Stat(absPath)

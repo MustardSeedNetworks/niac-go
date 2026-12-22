@@ -117,8 +117,22 @@ func GenerateMAC() net.HardwareAddr {
 	return mac
 }
 
+// walkBase is what a document's walk files resolve against.
+type walkBase struct {
+	// dir is the resolved include path, or empty for a document with no
+	// location.
+	dir   string
+	scope *pathScope
+}
+
+// ResolveWalkFile resolves and checks a walk file named for one device exactly
+// as loading a document in dir does, confined to roots.
+func ResolveWalkFile(dir string, roots []string, walkFile, deviceName string) (string, error) {
+	return validateWalkFilePath(walkBase{dir: dir, scope: newPathScope(roots)}, walkFile, deviceName)
+}
+
 // validateWalkFilePath validates and resolves an SNMP walk file path against
-// basePath, refusing traversal, a path outside the base, a symlink and a file
+// base.dir, refusing traversal, a path outside the base, a symlink and a file
 // that is not there.
 //
 // A walk NIAC ships for the scenario packs, named bare, is the one exception
@@ -126,7 +140,10 @@ func GenerateMAC() net.HardwareAddr {
 // library's copy, which library.Open installs. A generated pack is loaded from
 // wherever it was saved or staged, and from no directory at all while it is
 // being generated, so the library is the one place all of them can reach.
-func validateWalkFilePath(basePath, walkFile, deviceName string) (string, error) {
+//
+// base.scope is where the resolved file may be. The base alone does not confine
+// an API caller, who authors include_path as well as the walk.
+func validateWalkFilePath(base walkBase, walkFile, deviceName string) (string, error) {
 	cleanPath := filepath.Clean(walkFile)
 
 	if strings.Contains(cleanPath, "..") {
@@ -140,10 +157,16 @@ func validateWalkFilePath(basePath, walkFile, deviceName string) (string, error)
 		return shippedWalkPath(name, deviceName)
 	}
 
-	fullPath := resolveWalkFilePath(basePath, cleanPath)
+	fullPath := resolveWalkFilePath(base.dir, cleanPath)
 
-	if err := verifyPathWithinBase(basePath, fullPath, walkFile, deviceName); err != nil {
+	if err := verifyPathWithinBase(base.dir, fullPath, walkFile, deviceName); err != nil {
 		return "", err
+	}
+	if err := base.scope.confine(fullPath); err != nil {
+		if packwalks.Has(walkFile) {
+			return shippedWalkPath(walkFile, deviceName)
+		}
+		return "", fmt.Errorf("device %s: walk file %s: %w", deviceName, walkFile, err)
 	}
 
 	resolved, err := verifyWalkFileAccess(fullPath, deviceName)

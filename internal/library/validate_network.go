@@ -23,17 +23,18 @@ type networkCheck struct {
 	segments bool
 }
 
-// checkNetwork loads path exactly as `niac validate` does.
+// checkNetwork loads path as the daemon does when it starts it: the check of
+// `niac validate`, with the files it names confined to roots.
 //
 // The list used to decode only enough YAML to count devices, so a network the
 // strict loader rejected was listed as ok and failed on start (#2202). A file
 // that loads is counted from what the loader built, which has one device per
 // authored top-level entry; only a file the loader refuses is parsed a second
 // time to count, so a valid multi-megabyte pack is parsed once.
-func checkNetwork(path string, data []byte) networkCheck {
+func checkNetwork(path string, data []byte, roots []string) networkCheck {
 	description, useCase := parseHeaderMetadata(data)
 	check := networkCheck{description: description, useCase: useCase}
-	cfg, err := config.Load(path)
+	cfg, _, err := config.LoadYAMLManaged(path, roots)
 	if err != nil {
 		check.devices = countDevices(data)
 		check.problem = firstLoadError(err)

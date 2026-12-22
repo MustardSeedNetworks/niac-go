@@ -177,7 +177,7 @@ func copyIPSlice(ips []net.IP) []net.IP {
 func (s *Server) createAndSaveDevice(
 	w http.ResponseWriter, r *http.Request, cfg *config.Config, req DeviceCreateRequest,
 ) (*config.Device, error) {
-	newDevice, err := createDeviceFromRequest(req, s.authoredIncludeDir())
+	newDevice, err := createDeviceFromRequest(req, s.authoredBase())
 	if err != nil {
 		writeAPIError(w, r, invalid("The device could not be created from this request.",
 			"Fix the finding listed and add the device again.", yamlFinding("", err)))
@@ -199,6 +199,26 @@ func (s *Server) createAndSaveDevice(
 	}
 
 	return newDevice, nil
+}
+
+// authoredBase is what the paths in a device sent to the editor resolve against
+// and are confined to.
+type authoredBase struct {
+	dir   string
+	roots []string
+}
+
+func (s *Server) authoredBase() authoredBase {
+	return authoredBase{dir: s.authoredIncludeDir(), roots: s.scenarioRoots()}
+}
+
+func (b authoredBase) resolveWalk(walkFile, deviceName string) (string, error) {
+	walkFile = strings.TrimSpace(walkFile)
+	if walkFile == "" {
+		return "", nil
+	}
+
+	return config.ResolveWalkFile(b.dir, b.roots, walkFile, deviceName)
 }
 
 // authoredIncludeDir is the directory a device document's relative paths --
@@ -246,16 +266,16 @@ func findDeviceIndex(devices []config.Device, hostname string) int {
 }
 
 // updateDeviceFromYAML updates a device from raw YAML content.
-func updateDeviceFromYAML(rawYAML, hostname, includeDir string) (*config.Device, error) {
+func updateDeviceFromYAML(rawYAML, hostname string, base authoredBase) (*config.Device, error) {
 	if validateErr := validateYAMLInput(rawYAML); validateErr != nil {
 		return nil, validateErr
 	}
 
-	return parseDeviceFromYAML(rawYAML, hostname, includeDir)
+	return parseDeviceFromYAML(rawYAML, hostname, base)
 }
 
 // applyPartialDeviceUpdate applies partial updates to a device.
-func applyPartialDeviceUpdate(dev *config.Device, req DeviceUpdateRequest) error {
+func applyPartialDeviceUpdate(dev *config.Device, req DeviceUpdateRequest, base authoredBase) error {
 	if req.Type != "" {
 		dev.Type = req.Type
 	}
@@ -291,7 +311,9 @@ func applyPartialDeviceUpdate(dev *config.Device, req DeviceUpdateRequest) error
 		dev.Interfaces = interfaces
 	}
 	if req.SNMPAgent != nil {
-		applySNMPAgentRequest(&dev.SNMPConfig, req.SNMPAgent)
+		if err := applySNMPAgentRequest(dev, req.SNMPAgent, base); err != nil {
+			return err
+		}
 	}
 	applyManagementRequests(dev, req.SSH, req.Syslog)
 	applyDiscoveryProtocolRequests(dev, req.LLDP, req.CDP, req.EDP, req.FDP, req.STP)
@@ -310,14 +332,30 @@ func applyPartialDeviceUpdate(dev *config.Device, req DeviceUpdateRequest) error
 	return nil
 }
 
-func applySNMPAgentRequest(dst *config.SNMPConfig, src *SNMPAgentRequest) {
+// applySNMPAgentRequest resolves the walks as loading the device's document
+// does: the agent opens whatever path is stored here.
+func applySNMPAgentRequest(dev *config.Device, src *SNMPAgentRequest, base authoredBase) error {
+	walkFile, err := base.resolveWalk(src.WalkFile, dev.Name)
+	if err != nil {
+		return err
+	}
+	walkFiles := make([]string, 0, len(src.WalkFiles))
+	for _, walk := range src.WalkFiles {
+		resolved, walkErr := base.resolveWalk(walk, dev.Name)
+		if walkErr != nil {
+			return walkErr
+		}
+		walkFiles = append(walkFiles, resolved)
+	}
+
+	dst := &dev.SNMPConfig
 	dst.Community = strings.TrimSpace(src.Community)
 	dst.SysName = strings.TrimSpace(src.SysName)
 	dst.SysDescr = strings.TrimSpace(src.SysDescr)
 	dst.SysContact = strings.TrimSpace(src.SysContact)
 	dst.SysLocation = strings.TrimSpace(src.SysLocation)
-	dst.WalkFile = strings.TrimSpace(src.WalkFile)
-	dst.WalkFiles = append([]string(nil), src.WalkFiles...)
+	dst.WalkFile = walkFile
+	dst.WalkFiles = walkFiles
 	dst.AddMibs = make([]config.AddMib, 0, len(src.AddMibs))
 	for _, mib := range src.AddMibs {
 		dst.AddMibs = append(
@@ -325,6 +363,8 @@ func applySNMPAgentRequest(dst *config.SNMPConfig, src *SNMPAgentRequest) {
 			config.AddMib{OID: mib.OID, Type: mib.Type, Value: mib.Value},
 		)
 	}
+
+	return nil
 }
 
 func applyManagementRequests(
@@ -513,7 +553,7 @@ func (s *Server) saveConfig(cfg *config.Config) error {
 	return nil
 }
 
-func createDeviceFromRequest(req DeviceCreateRequest, includeDir string) (*config.Device, error) {
+func createDeviceFromRequest(req DeviceCreateRequest, base authoredBase) (*config.Device, error) {
 	dev := &config.Device{
 		Name: req.Hostname,
 		Type: req.Type,
@@ -550,7 +590,9 @@ func createDeviceFromRequest(req DeviceCreateRequest, includeDir string) (*confi
 		dev.Interfaces = interfaces
 	}
 	if req.SNMPAgent != nil {
-		applySNMPAgentRequest(&dev.SNMPConfig, req.SNMPAgent)
+		if err := applySNMPAgentRequest(dev, req.SNMPAgent, base); err != nil {
+			return nil, err
+		}
 	}
 	applyManagementRequests(dev, req.SSH, req.Syslog)
 	applyDiscoveryProtocolRequests(dev, req.LLDP, req.CDP, req.EDP, req.FDP, req.STP)
@@ -567,7 +609,7 @@ func createDeviceFromRequest(req DeviceCreateRequest, includeDir string) (*confi
 	}
 
 	if req.RawYAML != "" {
-		parsed, err := parseDeviceFromYAML(req.RawYAML, req.Hostname, includeDir)
+		parsed, err := parseDeviceFromYAML(req.RawYAML, req.Hostname, base)
 		if err != nil {
 			return nil, err
 		}
@@ -601,7 +643,7 @@ func parseIP(s string) (net.IP, error) {
 // an operator who edited one line in the device editor got a device with its
 // addresses, agent and interfaces silently dropped - the read path serializes
 // all of them and the write path threw them away.
-func parseDeviceFromYAML(yamlStr, hostname, includeDir string) (*config.Device, error) {
+func parseDeviceFromYAML(yamlStr, hostname string, base authoredBase) (*config.Device, error) {
 	// SECURITY FIX #153: Validate YAML input before parsing
 	if validateErr := validateYAMLInput(yamlStr); validateErr != nil {
 		return nil, fmt.Errorf("YAML validation failed: %w", validateErr)
@@ -633,7 +675,7 @@ func parseDeviceFromYAML(yamlStr, hostname, includeDir string) (*config.Device, 
 	if marshalErr != nil {
 		return nil, fmt.Errorf("re-encode device: %w", marshalErr)
 	}
-	loaded, loadErr := config.LoadYAMLBytesManaged(document, includeDir, nil)
+	loaded, loadErr := config.LoadYAMLBytesManaged(document, base.dir, base.roots)
 	if loadErr != nil {
 		return nil, fmt.Errorf("invalid device: %w", loadErr)
 	}

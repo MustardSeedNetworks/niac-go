@@ -75,6 +75,7 @@ func apiDomainImports() map[string][]string {
 		"handlers_walk_profile_resume.go": {"internal/library", "internal/protocols/snmp", "internal/walkprofile"},
 		"interface_fault_types.go":        {"internal/devicestate", "internal/protocols"},
 		"library_install.go":              {"internal/content", "internal/library"},
+		"scenario_scope.go":               {"internal/config", "internal/libraryroot", "internal/scenarioroots"},
 		"server.go": {
 			"internal/capacity",
 			"internal/config",

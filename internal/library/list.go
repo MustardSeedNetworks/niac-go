@@ -17,6 +17,7 @@ import (
 	"github.com/MustardSeedNetworks/roots/pkg/atomicfile"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/packwalks"
+	"github.com/MustardSeedNetworks/niac-go/internal/scenarioroots"
 	"github.com/MustardSeedNetworks/niac-go/internal/walkmeta"
 )
 
@@ -128,7 +129,7 @@ func (l *Library) networkEntryFor(filename string, info os.FileInfo, stamps netw
 		if err != nil {
 			return NetworkEntry{}, err
 		}
-		check = checkNetwork(path, data)
+		check = checkNetwork(path, data, scenarioroots.Under(l.root))
 		l.checks.loads++
 		l.checks.store(filename, info, stamps, check)
 	}

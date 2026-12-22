@@ -153,7 +153,7 @@ func TestMergedDocumentKeepsEveryAuthoredField(t *testing.T) {
 	for side, inputs := range map[string][2]*config.Config{
 		"base": {full, small}, "overlay": {small, full},
 	} {
-		result, mergeErr := Merge(inputs[0], inputs[1], "")
+		result, mergeErr := Merge(inputs[0], inputs[1], "", nil)
 		if mergeErr != nil {
 			t.Fatalf("full document as %s: %v", side, mergeErr)
 		}
@@ -240,7 +240,7 @@ devices:
 	// The base router must agree with the widened voice subnet.
 	base := strings.Replace(baseScenario, "10.2.0.1/24", "10.2.0.1/23", 1)
 
-	result, err := Merge(parse(t, base), parse(t, overlay), "")
+	result, err := Merge(parse(t, base), parse(t, overlay), "", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -273,7 +273,7 @@ devices:
 }
 
 func TestMergeOverItselfReplacesNothing(t *testing.T) {
-	result, err := Merge(parse(t, baseScenario), parse(t, baseScenario), "")
+	result, err := Merge(parse(t, baseScenario), parse(t, baseScenario), "", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -312,7 +312,7 @@ devices:
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			result, err := Merge(parse(t, tt.base), parse(t, tt.overlay), "")
+			result, err := Merge(parse(t, tt.base), parse(t, tt.overlay), "", nil)
 			if _, isConflict := errors.AsType[*ConflictError](err); !isConflict {
 				t.Fatalf("Merge() = %v, %v, want a ConflictError", result, err)
 			}
@@ -334,7 +334,7 @@ func TestMergeSegments(t *testing.T) {
 	overlay := parse(t, "segments:\n"+
 		"  - {tag: 30, devices: ["+device("guest", 3)+"]}\n"+
 		"  - {tag: 20, devices: ["+device("voice", 4)+", "+device("phone", 5)+"]}\n")
-	result, err := Merge(segmented, overlay, "")
+	result, err := Merge(segmented, overlay, "", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -349,7 +349,7 @@ func TestMergeSegments(t *testing.T) {
 	}
 
 	flat := parse(t, "devices: ["+device("extra", 6)+"]")
-	result, err = Merge(segmented, flat, "")
+	result, err = Merge(segmented, flat, "", nil)
 	if err != nil {
 		t.Fatal(err)
 	}

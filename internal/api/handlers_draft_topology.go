@@ -44,7 +44,7 @@ func (s *Server) handleLibraryDraftTopologyMutation(
 		writeDraftTopologyError(w, r, sourceErr)
 		return
 	}
-	cfg, err := config.LoadYAMLBytes([]byte(draft.Content))
+	cfg, err := s.loadCallerScenario([]byte(draft.Content), "")
 	if errors.Is(err, config.ErrNoDevicesDefined) {
 		// The draft this mutation is about to add the first device to. The
 		// loader refuses a device-less config because a runnable one must

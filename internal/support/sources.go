@@ -10,6 +10,7 @@ import (
 
 	"github.com/MustardSeedNetworks/niac-go/internal/capture"
 	"github.com/MustardSeedNetworks/niac-go/internal/library"
+	"github.com/MustardSeedNetworks/niac-go/internal/scenarioroots"
 )
 
 // LibraryScenarios lists the scenarios a default bundle carries. A library
@@ -74,6 +75,7 @@ func WriteLibraryBundle(options BundleOptions, root string, out io.Writer) error
 			return err
 		}
 		options.Configs = scenarios
+		options.Roots = scenarioroots.Under(root)
 	}
 	return WriteBundle(options, out)
 }

@@ -207,11 +207,11 @@ func (s *Server) validateDraftContent(w http.ResponseWriter, r *http.Request, co
 	// path. Refusing it here instead made "author a network from empty"
 	// impossible -- the wizard could not create the draft it was about to fill
 	// in.
-	if _, err := config.LoadYAMLBytes([]byte(content)); errors.Is(err, config.ErrNoDevicesDefined) {
+	if _, err := s.loadCallerScenario([]byte(content), ""); errors.Is(err, config.ErrNoDevicesDefined) {
 		return true
 	}
 
-	cfg, ok := s.validateConfigContent(w, r, content)
+	cfg, ok := s.validateConfigContent(w, r, content, "")
 	return ok && s.authorizeConfigEntitlements(w, r, cfg)
 }
 

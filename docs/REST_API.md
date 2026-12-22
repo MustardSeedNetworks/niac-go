@@ -386,6 +386,18 @@ Saving a config immediately reloads the running simulator—no CLI restart requi
 reload fails for any reason, the change is rejected and the previous configuration remains
 active.
 
+A scenario sent to any endpoint may name files (a segment's `config:`, `include_path`,
+walks, a capture) only inside the directories NIAC manages, with symbolic links resolved:
+
+- the content library's `networks/`, `walks/` and `pcaps/`
+- `NIAC_CONFIGS_DIR`, or without it `/var/lib/niac/configs`, `~/.niac/configs` and `configs/`
+  in the daemon's working directory
+- the scenario template directories, including `NIAC_TEMPLATES_DIR`
+- the directory of the configuration that is running
+
+A path outside them is refused with the same message whether or not the file exists. The CLI
+(`niac validate`, `niac config merge`) reads the files its operator names, wherever they are.
+
 ### Packet replay
 
 `GET /api/v1/replay` returns:

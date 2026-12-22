@@ -257,7 +257,7 @@ func runConfigMerge(args []string) error {
 		return fmt.Errorf("resolving output directory: %w", err)
 	}
 
-	result, err := configmerge.Merge(base, overlay, outputDir)
+	result, err := configmerge.Merge(base, overlay, outputDir, nil)
 	if err != nil {
 		return fmt.Errorf("merging %s over %s: %w", overlayFile, baseFile, err)
 	}

@@ -149,7 +149,7 @@ func (s *Server) handleLibraryNetworkUpload(w http.ResponseWriter, r *http.Reque
 	// The library used to accept anything that was non-empty, so a scenario
 	// `niac validate` rejects could sit in the library until a start failed
 	// on it. Refuse it at the door, with the codes every other surface uses.
-	if details := validateScenarioYAML([]byte(req.Content)); len(details) > 0 {
+	if details := s.validateScenarioYAML([]byte(req.Content)); len(details) > 0 {
 		writeAPIError(w, r, apierr.New(apierr.ConfigInvalid,
 			fmt.Sprintf("Network %q was not saved: the configuration is invalid.", req.Name),
 			"Fix the problems listed (`niac validate` reports the same list), then save again.").

@@ -126,7 +126,7 @@ devices:
 			t.Errorf("merged document lost %q:\n%s", want, resp.Merged)
 		}
 	}
-	if details := validateScenarioYAML([]byte(resp.Merged)); len(details) > 0 {
+	if details := (&Server{}).validateScenarioYAML([]byte(resp.Merged)); len(details) > 0 {
 		t.Errorf("merged document does not validate: %v", details)
 	}
 	if len(resp.Replaced) != 1 || resp.Replaced[0].String() != "devices r1" {

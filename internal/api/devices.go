@@ -172,7 +172,7 @@ func (s *Server) handleDeviceUpdate(w http.ResponseWriter, r *http.Request, host
 	newCfg := *deepCopyConfig(cfg)
 
 	if req.RawYAML != "" {
-		updatedDevice, parseErr := updateDeviceFromYAML(req.RawYAML, hostname, s.authoredIncludeDir())
+		updatedDevice, parseErr := updateDeviceFromYAML(req.RawYAML, hostname, s.authoredBase())
 		if parseErr != nil {
 			writeAPIError(w, r, invalid("The device YAML could not be parsed.",
 				"Fix the line shown and save again.", yamlFinding("", parseErr)))
@@ -182,7 +182,7 @@ func (s *Server) handleDeviceUpdate(w http.ResponseWriter, r *http.Request, host
 
 		newCfg.Devices[deviceIdx] = *updatedDevice
 	} else {
-		if err := applyPartialDeviceUpdate(&newCfg.Devices[deviceIdx], req); err != nil {
+		if err := applyPartialDeviceUpdate(&newCfg.Devices[deviceIdx], req, s.authoredBase()); err != nil {
 			writeAPIError(w, r, invalid("The device update was not accepted.",
 				"Fix the problem listed and save again.", updateFinding(err)))
 
