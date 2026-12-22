@@ -434,10 +434,32 @@ jobs:
           icon: deploy/windows/niac.ico
           output: ${{ steps.build.outputs.msi }}
 
+      - name: Build a newer MSI to upgrade to
+        uses: MustardSeedNetworks/.github/.github/actions/windows-msi@b6fde21531ff8018d67002eb6570220a6104cc04 # v1.34.1
+        with:
+          product-name: NiAC
+          version: '255.0.0'
+          upgrade-code: EFE13CD1-D0A3-4C3F-8472-45E4B792E7BE
+          binary: ${{ steps.build.outputs.exe }}
+          binary-name: niac.exe
+          install-dir-name: NiAC
+          data-dir-name: NiAC
+          service-name: NiACSimulator
+          service-display-name: NiAC Network Simulator Service
+          service-description: Network device simulation service by Mustard Seed Networks
+          port: '8445'
+          npcap: 'true'
+          update-task-name: NiAC Update
+          update-task-args: update --scheduled
+          shortcut-args: open
+          icon: deploy/windows/niac.ico
+          output: ${{ runner.temp }}/niac-newer.msi
+
       - name: Install, check, uninstall
         uses: MustardSeedNetworks/.github/.github/actions/windows-msi-smoke@b6fde21531ff8018d67002eb6570220a6104cc04 # v1.34.1
         with:
           msi: ${{ steps.build.outputs.msi }}
+          newer-msi: ${{ runner.temp }}/niac-newer.msi
           product-name: NiAC
           binary-name: niac.exe
           install-dir-name: NiAC
