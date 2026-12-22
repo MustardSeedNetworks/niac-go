@@ -96,7 +96,7 @@ func TestDaemonCertSearch(t *testing.T) {
 			for i, c := range tt.candidates {
 				candidates[i] = filepath.Join(root, c)
 			}
-			got, err := daemonCertSearch(installedLocator(candidates...), localCertTrust())
+			got, err := daemonCertSearch(installedLocator(candidates...))
 			want := ""
 			if tt.wantRel != "" {
 				want = filepath.Join(root, tt.wantRel)
@@ -142,8 +142,8 @@ func TestDaemonCertSearchHonorsCertDir(t *testing.T) {
 	writeCert(t, filepath.Join(installed, "server.crt"), server)
 
 	locator := installedLocator(installed)
-	locator.Dir = dir
-	got, err := daemonCertSearch(locator, localCertTrust())
+	locator.Getenv = func(string) string { return dir }
+	got, err := daemonCertSearch(locator)
 	if err != nil || got.path != filepath.Join(dir, "server.crt") {
 		t.Fatalf("path = %q, err = %v", got.path, err)
 	}
@@ -160,6 +160,9 @@ func TestCertLocator(t *testing.T) {
 	locator := api.CertLocator("/flag")
 	if locator.Dir != "/flag" || locator.EnvVar != "NIAC_CERT_DIR" {
 		t.Fatalf("locator = %+v, want Dir /flag and EnvVar NIAC_CERT_DIR", locator)
+	}
+	if locator.ServiceAccount != "niac" {
+		t.Errorf("service account = %q, want niac", locator.ServiceAccount)
 	}
 	switch runtime.GOOS {
 	case "windows":

@@ -171,10 +171,6 @@ var (
 	errDaemonCertRefused = errors.New("refused the daemon certificate")
 )
 
-// maxCertBytes bounds what is read as a certificate; a daemon's self-signed
-// PEM is well under 4 KiB.
-const maxCertBytes = 1 << 20
-
 // daemonCert is the local daemon's certificate, read once from path. Callers
 // use pem, never path again: the bytes are what was vetted, and the file at
 // path could be different by the time it was reopened.
@@ -189,11 +185,10 @@ type daemonCert struct {
 // certificate directory with, so the two cannot name different files, and it
 // never includes the working directory.
 func findDaemonCert() (daemonCert, error) {
-	return daemonCertSearch(api.CertLocator(""), localCertTrust())
+	return daemonCertSearch(api.CertLocator(""))
 }
 
-// daemonCertSearch asks locator where the certificate is and accepts it only
-// if certTrust does too, reading it through the same open that certTrust
+// daemonCertSearch returns the certificate locator finds, as the bytes it
 // judged.
 //
 // The search fails closed. A location that exists but is refused ends it with
@@ -201,12 +196,7 @@ func findDaemonCert() (daemonCert, error) {
 // authoritative one, which is exactly where a planted certificate would sit.
 // The Locator moves past a candidate it cannot stat, so a candidate tried
 // before the one it chose must be absent outright.
-//
-// roots' securedir, which Locator.Find applies, trusts only root and the
-// effective user on unix. The packaged Linux daemon runs as its own account
-// and owns /var/lib/niac, so a refusal there is overruled when certTrust, which
-// knows that account and confines it to that directory, accepts the file.
-func daemonCertSearch(locator httpserver.Locator, trust certTrust) (daemonCert, error) {
+func daemonCertSearch(locator httpserver.Locator) (daemonCert, error) {
 	loc, err := locator.Find()
 	if notFound, ok := errors.AsType[*httpserver.NotFoundError](err); ok {
 		return daemonCert{}, daemonCertNotFoundError{notFound}
@@ -220,19 +210,14 @@ func daemonCertSearch(locator httpserver.Locator, trust certTrust) (daemonCert, 
 				cmp.Or(statErr, errors.New("it exists but is not a certificate file")))
 		}
 	}
-	untrusted, isUntrusted := errors.AsType[*httpserver.UntrustedError](err)
-	if err != nil && !isUntrusted {
-		return daemonCert{}, refusedAt(loc.CertPath, err)
+	if untrusted, ok := errors.AsType[*httpserver.UntrustedError](err); ok {
+		err = untrusted.Err
 	}
-	pem, err := trust.read(loc.CertPath)
 	if err != nil {
 		return daemonCert{}, refusedAt(loc.CertPath, err)
 	}
-	if isUntrusted && !trust.vouchesFor(loc.CertPath) {
-		return daemonCert{}, refusedAt(loc.CertPath, untrusted.Err)
-	}
 
-	return daemonCert{path: loc.CertPath, pem: pem}, nil
+	return daemonCert{path: loc.CertPath, pem: loc.Cert}, nil
 }
 
 // daemonCertNotFoundError is errNoDaemonCert naming where the search looked. It

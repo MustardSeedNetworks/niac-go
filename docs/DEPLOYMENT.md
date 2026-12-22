@@ -33,6 +33,20 @@ The DEB and RPM packages do not open TCP 8445 by default. Set
 `NIAC_OPEN_FIREWALL=1` during installation to add a UFW or firewalld rule. The
 package records ownership only when it creates that rule; purge removes a
 package-created rule but preserves any matching rule that existed beforehand.
+Removing the RPM removes a package-created rule too.
+
+`sudo apt remove niac` and `sudo dnf remove niac` keep the data in
+`/var/lib/niac`, the settings in `/etc/niac` and the logs in `/var/log/niac`,
+and a later install picks them up again. To delete them too:
+
+```bash
+# Debian / Ubuntu
+sudo apt purge niac
+
+# RHEL / Fedora: rpm has no purge, so after `sudo dnf remove niac`
+sudo rm -rf /etc/niac /var/lib/niac /var/log/niac
+sudo userdel niac
+```
 
 ## macOS
 
@@ -46,6 +60,10 @@ release and double-click it. The package is signed and notarized. It installs
 Windows Start Menu shortcut each run `niac open`, which opens the web UI in the
 default browser on whichever port the daemon bound. Removing NIAC removes the
 entry.
+
+To remove NIAC from macOS, run `sudo /usr/local/niac/uninstall.sh`. It keeps your
+data, certificates and settings in `/usr/local/niac`; add `--purge` to delete
+them.
 
 The `.tar.gz` is the alternative. Download the macOS archive for your architecture from the GitHub release:
 

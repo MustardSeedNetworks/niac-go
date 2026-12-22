@@ -131,6 +131,23 @@ touch "$TEST_ROOT/firewalld-rule" "$TEST_ROOT/package-state/firewall-firewalld-o
 run_script none 0 "$TEST_ROOT/postremove.sh" purge
 test ! -e "$TEST_ROOT/firewalld-rule"
 
+# An rpm removal (0) deletes the package's rule but keeps the data, the
+# settings and the logs, and so does an rpm upgrade (1), which says nothing.
+mkdir -p "$TEST_ROOT/state" "$TEST_ROOT/etc" "$TEST_ROOT/log" "$TEST_ROOT/package-state"
+touch "$TEST_ROOT/state/keep" "$TEST_ROOT/etc/keep" "$TEST_ROOT/log/keep"
+touch "$TEST_ROOT/ufw-rule" "$TEST_ROOT/package-state/firewall-ufw-owned"
+test -z "$(run_script ufw 0 "$TEST_ROOT/postremove.sh" 1)"
+test -e "$TEST_ROOT/ufw-rule"
+run_script ufw 0 "$TEST_ROOT/postremove.sh" 0 | grep -q "kept in /var/lib/niac"
+test ! -e "$TEST_ROOT/ufw-rule"
+test -e "$TEST_ROOT/state/keep"
+test -e "$TEST_ROOT/etc/keep"
+test -e "$TEST_ROOT/log/keep"
+run_script none 0 "$TEST_ROOT/postremove.sh" purge
+test ! -e "$TEST_ROOT/state"
+test ! -e "$TEST_ROOT/etc"
+test ! -e "$TEST_ROOT/log"
+
 # Hosts without an active supported firewall create no ownership state.
 mkdir -p "$TEST_ROOT/state"
 run_script none 1 "$TEST_ROOT/postinstall.sh"
@@ -140,6 +157,7 @@ test ! -e "$TEST_ROOT/package-state/firewall-firewalld-owned"
 # The attachment policy file is created on first install with the permissions
 # the daemon's trust check requires, and an upgrade never overwrites it.
 policy="$TEST_ROOT/etc/attachment-policy.conf"
+mkdir -p "$TEST_ROOT/etc"
 rm -f "$policy"
 run_script none 0 "$TEST_ROOT/postinstall.sh"
 test -f "$policy"

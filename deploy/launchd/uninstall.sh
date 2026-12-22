@@ -1,11 +1,24 @@
 #!/bin/bash
 # =============================================================================
 # NiAC - macOS launchd Service Uninstallation
+#
+#   sudo /usr/local/niac/uninstall.sh [--purge]
+#
+# Without --purge the service and the binary are removed, and the data,
+# certificates and settings in /usr/local/niac stay for a later install.
 # =============================================================================
 set -e
 
 PLIST_DST="/Library/LaunchDaemons/com.niac.plist"
 INSTALL_DIR="/usr/local/niac"
+
+PURGE=false
+case "${1:-}" in
+    "") ;;
+    --purge) PURGE=true ;;
+    --help | -h) echo "Usage: sudo $0 [--purge]"; exit 0 ;;
+    *) echo "Error: unknown option: $1" >&2; exit 1 ;;
+esac
 
 # Check for root
 if [ "$(id -u)" -ne 0 ]; then
@@ -16,6 +29,7 @@ fi
 # Remove the trust install-ca (or the installer) gave NiAC's certificate,
 # while the certificate and its trust record are still on disk.
 if [ -x "${INSTALL_DIR}/niac" ] && [ -f "/Library/Application Support/niac/trust/trusted-root.crt" ]; then
+    echo "Removing NiAC's certificate from the System keychain; if it is the last one this Mac trusts, macOS asks for an administrator's password in a window."
     "${INSTALL_DIR}/niac" install-ca --uninstall ||
         echo "NiAC's certificate is still trusted; remove it in Keychain Access (System keychain)."
 fi
@@ -51,15 +65,21 @@ if [ -d /Applications/NiAC.app ]; then
     echo "NiAC.app removed."
 fi
 
-# Ask before removing files
-echo ""
-read -p "Remove installation directory ${INSTALL_DIR}? [y/N] " -n 1 -r
-echo ""
-if [[ $REPLY =~ ^[Yy]$ ]]; then
+# Where install-ca records what it trusted; empty once that trust is gone.
+rmdir "/Library/Application Support/NiAC" 2>/dev/null || true
+
+# Forget the package receipts, or macOS still lists NiAC as installed.
+for id in com.niac.pkg com.niac.trust-cert com.niac.autoupdate com.niac.open-setup; do
+    pkgutil --forget "$id" >/dev/null 2>&1 || true
+done
+
+if [ "$PURGE" = true ]; then
     rm -rf "${INSTALL_DIR}"
-    echo "Installation directory removed."
+    echo "Removed ${INSTALL_DIR}, including data, certificates and settings."
 else
-    echo "Installation directory preserved."
+    rm -f "${INSTALL_DIR}/niac"
+    echo "Data, certificates and settings are kept in ${INSTALL_DIR}."
+    echo "To delete them, run: sudo $0 --purge"
 fi
 
 echo ""
