@@ -59,8 +59,9 @@ provenance before anything is touched; no flag skips a check. The running
 version's release is verified too, so a failed update rolls back without the
 network: the data directory is copied first and restored with the previous
 version if the new one does not report itself healthy within 60 seconds. Only
-a newer version is ever installed. Only the niac package is updated; an
-installed niac-content package keeps its version.
+a newer version is ever installed. An installed niac-content package is
+updated to the same release; if that fails, niac is still updated, the
+content stays as it was, and the outcome says why.
 
 An update never stops a running simulation. It waits: an Install request
 stays queued and runs as soon as the last simulation is stopped, and an
@@ -289,11 +290,16 @@ func scheduledUpdate(
 // installUpdate runs one verified in-place update from source and records
 // its outcome for the Settings notice.
 func installUpdate(ctx context.Context, log *slog.Logger, dataDir, running, source string) error {
-	installed, err := runUpdater(ctx, log, dataDir, running, source)
-	if statusErr := update.SaveStatus(
-		dataDir,
-		update.StatusFor(time.Now(), running, installed, err),
-	); statusErr != nil {
+	installed, contentErr, err := runUpdater(ctx, log, dataDir, running, source)
+	status := update.StatusFor(time.Now(), running, installed, err)
+	if contentErr != nil {
+		log.ErrorContext(ctx, "the content package was not updated",
+			"event", "update.content_failed", "error", contentErr)
+		if err == nil {
+			status.Error = contentErr.Error()
+		}
+	}
+	if statusErr := update.SaveStatus(dataDir, status); statusErr != nil {
 		log.WarnContext(ctx, "could not record the update outcome", "error", statusErr)
 	}
 	return err
@@ -303,12 +309,15 @@ func installUpdate(ctx context.Context, log *slog.Logger, dataDir, running, sour
 // lock and installs or rolls back as it asks. A failure before that point
 // takes the request too, so a request still causes at most one attempt.
 // newUpdater makes no network request, so a rollback never needs the saved
-// source to be reachable.
-func runUpdater(ctx context.Context, log *slog.Logger, dataDir, running, source string) (string, error) {
-	updater, err := newUpdater(ctx, log, dataDir, running, source)
+// source to be reachable. The first error is what kept the content package
+// from following an attempt; the second is the attempt's own.
+func runUpdater(
+	ctx context.Context, log *slog.Logger, dataDir, running, source string,
+) (string, error, error) {
+	updater, content, err := newUpdater(ctx, log, dataDir, running, source)
 	if err != nil {
 		_, _, takeErr := update.TakeRequest(dataDir)
-		return "", errors.Join(err, takeErr)
+		return "", nil, errors.Join(err, takeErr)
 	}
 	installed, err := updater.Run(ctx)
 	switch {
@@ -318,50 +327,53 @@ func runUpdater(ctx context.Context, log *slog.Logger, dataDir, running, source 
 	default:
 		log.InfoContext(ctx, "NIAC updated", "event", "update.installed", "to", installed)
 	}
-	return installed, err
+	return installed, content.Err(), err
 }
 
-func newUpdater(ctx context.Context, log *slog.Logger, dataDir, running, source string) (*update.Updater, error) {
+func newUpdater(
+	ctx context.Context, log *slog.Logger, dataDir, running, source string,
+) (*update.Updater, *updatepolicy.ContentUpdate, error) {
 	exe, err := os.Executable()
 	if err == nil {
 		exe, err = filepath.EvalSymlinks(exe)
 	}
 	if err != nil {
-		return nil, fmt.Errorf("locate this binary: %w", err)
+		return nil, nil, fmt.Errorf("locate this binary: %w", err)
 	}
 	method, err := update.Detect(ctx, update.ExecRunner, updatepolicy.Product(), runtime.GOOS, exe)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	gate, err := update.CalloutGate(dataDir, setupComplete(dataDir))
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	src, err := release.ParseSource(
 		source, updatepolicy.Product().Repository, &http.Client{Transport: gate.Transport(nil)},
 	)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	verifier, err := release.NewVerifier(updatepolicy.Product().Policy())
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	health := daemonHealth(dataDir)
 	if runtime.GOOS == "windows" && !update.HasService(method) {
 		health = binaryHealth(exe)
 	}
+	content := updatepolicy.NewContentUpdate(ctx, method, update.ExecRunner)
 	return &update.Updater{
 		Product:  updatepolicy.Product(),
-		Verifier: verifier,
+		Verifier: content.Fetcher(verifier),
 		Source:   src,
-		Method:   method,
+		Method:   content.Method(method),
 		DataDir:  dataDir,
 		Running:  running,
 		GOARCH:   runtime.GOARCH,
 		Health:   health,
 		Log:      log,
-	}, nil
+	}, content, nil
 }
 
 // daemonHealth asks the restarted service, at the port it published in its

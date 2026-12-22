@@ -356,7 +356,13 @@ func TestRunUpdaterSetupFailureTakesTheRequest(t *testing.T) {
 	); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := runUpdater(t.Context(), slog.New(slog.DiscardHandler), dataDir, "1.2.3", "not a source"); err == nil {
+	if _, _, err := runUpdater(
+		t.Context(),
+		slog.New(slog.DiscardHandler),
+		dataDir,
+		"1.2.3",
+		"not a source",
+	); err == nil {
 		t.Fatal("runUpdater with an unusable source succeeded")
 	}
 	if _, pending, err := update.PendingRequest(dataDir); err != nil || pending {
