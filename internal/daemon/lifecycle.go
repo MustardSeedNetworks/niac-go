@@ -32,11 +32,12 @@ func (d *Daemon) Shutdown(ctx context.Context) error {
 
 	d.stopAttachmentPolicyWatch(ctx)
 
-	// Shutdown API server
+	// A request that outlives ctx is reported, but must not keep the storage
+	// below from closing.
+	var shutdownErr error
 	if d.apiServer != nil {
-		shutdownErr := d.apiServer.Shutdown(ctx)
-		if shutdownErr != nil {
-			return fmt.Errorf("shutdown API server: %w", shutdownErr)
+		if err := d.apiServer.Shutdown(ctx); err != nil {
+			shutdownErr = fmt.Errorf("shutdown API server: %w", err)
 		}
 	}
 
@@ -48,7 +49,7 @@ func (d *Daemon) Shutdown(ctx context.Context) error {
 		}
 	}
 
-	return nil
+	return shutdownErr
 }
 
 // RequestRestart asks the process that runs this daemon to restart it: shut
@@ -67,3 +68,13 @@ func (d *Daemon) RequestRestart() {
 // RestartRequested delivers a value when an administrator asked for a
 // restart; the process loop that started the daemon waits on it.
 func (d *Daemon) RestartRequested() <-chan struct{} { return d.restart }
+
+// ServeFailed delivers the error that stopped the API listener while the
+// daemon ran. The process loop waits on it beside its stop signals, so a daemon
+// that can no longer be reached ends and its service manager starts it again.
+func (d *Daemon) ServeFailed() <-chan error {
+	if d.apiServer == nil {
+		return nil
+	}
+	return d.apiServer.ServeFailed()
+}

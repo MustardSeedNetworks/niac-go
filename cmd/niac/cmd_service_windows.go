@@ -107,7 +107,8 @@ type serviceDaemon struct {
 // cannot replace a running process image, so an administrator's restart runs
 // the daemon again inside the service: the service stays RUNNING, every
 // session ends and saved simulations come back, as on macOS and Linux. A
-// restart that fails returns its error, which the SCM's recovery acts on.
+// restart that fails returns its error, which the SCM's recovery acts on, and
+// so does an API listener that fails.
 func serveUntilStopped(ctx context.Context, info versionInfo, running serviceDaemon) error {
 	for {
 		restart := false
@@ -115,6 +116,10 @@ func serveUntilStopped(ctx context.Context, info versionInfo, running serviceDae
 		case <-ctx.Done():
 		case <-running.daemon.RestartRequested():
 			restart = true
+		case serveErr := <-running.daemon.ServeFailed():
+			logging.Errorf("The web server stopped: %v", serveErr)
+			running.stop()
+			return fmt.Errorf("the web server stopped: %w", serveErr)
 		}
 		running.stop()
 		if !restart {
