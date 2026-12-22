@@ -38,7 +38,13 @@ package-created rule but preserves any matching rule that existed beforehand.
 
 Apple silicon: download `niac-<version>-darwin-arm64.pkg` from the GitHub
 release and double-click it. The package is signed and notarized. It installs
-`/usr/local/niac/niac` and the `com.niac` launchd service.
+`/usr/local/niac/niac` and the `com.niac` launchd service, and puts
+`NiAC.app` in `/Applications`.
+
+`NiAC.app`, the app-menu entry from the `.deb` and `.rpm`, and its
+Windows Start Menu shortcut each run `niac open`, which opens the web UI in the
+default browser on whichever port the daemon bound. Removing NIAC removes the
+entry.
 
 The `.tar.gz` is the alternative. Download the macOS archive for your architecture from the GitHub release:
 
@@ -356,8 +362,8 @@ exit cleanly.
 
 Download `niac-<version>-windows-amd64.msi` from the GitHub release and open
 it. The MSI copies `niac.exe` under `%ProgramFiles%\NiAC`, adds it to the
-machine `PATH`, installs and starts the `NiACSimulator` service, registers the
-daily `NiAC Update` task, trusts NIAC's certificate in `LocalMachine\Root`, and
+machine `PATH`, installs and starts the `NiACSimulator` service, gives it a
+Start Menu shortcut, registers the daily `NiAC Update` task, trusts NIAC's certificate in `LocalMachine\Root`, and
 opens the setup page in your browser with the one-time code filled in. When
 Npcap is missing it then starts the official Npcap installer, fetched from
 npcap.com (NIAC never bundles Npcap). On arm64 Windows, use the zip.

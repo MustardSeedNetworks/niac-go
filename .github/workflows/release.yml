@@ -395,6 +395,8 @@ jobs:
           npcap: 'true'
           update-task-name: NiAC Update
           update-task-args: update --scheduled
+          shortcut-args: open
+          icon: deploy/windows/niac.ico
           output: ${{ steps.msi.outputs.file }}
 
       - name: Upload the MSI
@@ -872,6 +874,14 @@ jobs:
           codesign -dvv "${daemon}" 2>&1 | grep -F "Authority=Developer ID Application"
           codesign -dv "${daemon}" 2>&1 | grep -F "flags=0x10000(runtime)"
           lipo -archs "${daemon}" | grep -Fx arm64
+          # NiAC.app is the Launchpad entry; it runs `niac open`.
+          pkgutil --payload-files "dist/${PKG}" | grep -Fx "./Applications/NiAC.app"
+          launcher="$(find "${expanded}" -type d -path '*/Applications/NiAC.app')"
+          test "$(echo "${launcher}" | wc -l)" -eq 1
+          test -x "${launcher}/Contents/MacOS/niac-open"
+          test -f "${launcher}/Contents/Resources/NiAC.icns"
+          codesign --verify --strict "${launcher}"
+          codesign -dvv "${launcher}" 2>&1 | grep -F "Authority=Developer ID Application"
 
       - name: Notarize and staple the .pkg
         if: ${{ env.SIGN == 'true' }}

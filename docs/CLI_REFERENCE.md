@@ -60,6 +60,7 @@ Complete command-line reference for NIAC-Go.
 - [`niac monitor`](#niac-monitor) — stream real-time statistics from a running NIAC simulation
 - [`niac neighbors`](#niac-neighbors) — display neighbor discovery table from LLDP/CDP protocols
 - [`niac neighbors watch`](#niac-neighbors-watch) — watch neighbor table for live updates
+- [`niac open`](#niac-open) — open the running NIAC in the default browser
 - [`niac restore`](#niac-restore) — restore a content library from a backup
 - [`niac sanitize`](#niac-sanitize) — sanitize SNMP walk files with NIAC branding
 - [`niac scenario`](#niac-scenario) — manage built-in scenarios
@@ -1489,6 +1490,40 @@ niac neighbors watch --device router-1
 
 # Watch only LLDP neighbors
 niac neighbors watch --protocol lldp
+```
+
+### `niac open`
+
+Open the running NIAC in the default browser.
+
+```text
+niac open
+```
+
+```text
+Find the NIAC running on this computer and open its page in the default
+browser, on whichever port it bound (8445, or the next free port up to 8454).
+Before the administrator account exists the page is first-run setup.
+
+NIAC's entry in the app menu, Start Menu or Applications folder runs this.
+
+From a terminal it reports what it found. From a menu, where printed output
+goes unseen, it always opens the browser: at the running NIAC, or at NIAC's
+default address, where the browser shows that the page cannot be reached or
+that its certificate is not trusted.
+
+Exit codes:
+  0 - Opened, or printed the address when there is no browser to open it in
+  1 - NIAC is not running, or the browser did not start
+  2 - Could not tell: a service answered with a certificate this computer does
+      not trust
+```
+
+Examples:
+
+```bash
+# Open the web UI
+niac open
 ```
 
 ### `niac restore`
