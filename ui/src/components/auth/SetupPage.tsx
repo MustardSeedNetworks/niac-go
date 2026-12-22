@@ -11,10 +11,10 @@ import { beginPasskey, beginTotp, confirmTotp, finishPasskey } from '../../api/a
 import { completeSetup, getSetupStatus } from '../../api/auth';
 import { usePasskeyOrigin } from '../../hooks/usePasskeyOrigin';
 import { ProductMark } from '../../ui/ProductMark';
+import { interfaceReadiness } from './interfaceReadiness';
 
 /**
- * Every test ID the shared wizard renders. NIAC offers no host readiness
- * yet, so those IDs never appear on the page.
+ * Every test ID the shared wizard renders.
  */
 const SETUP_TEST_IDS: SetupTestIds = {
   wizard: 'setup-wizard',
@@ -134,7 +134,8 @@ interface SetupPageProps {
 }
 
 /**
- * First-run setup: the shared wizard's Account, Updates and Secure steps. The
+ * First-run setup: the shared wizard's Account, Updates, Secure and Host
+ * readiness steps. The
  * Updates step's submit is the claim, so the update choice is saved before
  * NIAC can call out. setup/complete answers with the session cookies, so the
  * claim ends signed in, and the Secure step's authenticator and passkey
@@ -162,6 +163,10 @@ export function SetupPage({ code, onSetUp, onAlreadySetUp }: SetupPageProps): Re
               finishPasskey(credential, t('auth.passkeyDefaultName'), signal),
           }
         : undefined,
+    readiness: interfaceReadiness({
+      title: (name) => t('auth.setup.readiness.interface', { name }),
+      detail: t('auth.setup.readiness.interfaceDetail'),
+    }),
     onAlreadySetUp,
     onComplete: onSetUp,
     copy: setupCopy(t),

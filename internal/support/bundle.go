@@ -26,6 +26,15 @@ type BundleOptions struct {
 	// credentials and written back as YAML.
 	Configs []string
 
+	// SkipUnreadable leaves out a scenario that does not load, naming it in the
+	// manifest, instead of failing the bundle. What it holds is not written:
+	// credentials in a file that does not parse cannot be found and removed.
+	SkipUnreadable bool
+
+	// Log is the end of the daemon's own log, when the daemon collects the
+	// bundle itself.
+	Log []byte
+
 	// LogPath is the daemon log to include. Only its tail is taken.
 	LogPath string
 
@@ -51,13 +60,15 @@ const bundleLogTailBytes = 4 << 20
 
 // manifest is the bundle's first file: what was running, on what, when.
 type manifest struct {
-	CollectedAt  string            `json:"collectedAt"`
-	Version      map[string]string `json:"version"`
-	OS           string            `json:"os"`
-	Arch         string            `json:"arch"`
-	GoVersion    string            `json:"goVersion"`
-	Configs      []string          `json:"configs"`
-	Certificates []string          `json:"certificates,omitempty"`
+	CollectedAt string            `json:"collectedAt"`
+	Version     map[string]string `json:"version"`
+	OS          string            `json:"os"`
+	Arch        string            `json:"arch"`
+	GoVersion   string            `json:"goVersion"`
+	Configs     []string          `json:"configs"`
+	// Unreadable names the scenarios left out because they do not load.
+	Unreadable   []string `json:"unreadable,omitempty"`
+	Certificates []string `json:"certificates,omitempty"`
 }
 
 // WriteBundle collects diagnostics into a gzipped tar on w.
@@ -89,6 +100,10 @@ func collect(bundle *supportbundle.Bundle, options BundleOptions) error {
 
 	for _, source := range options.Configs {
 		scenario, redactErr := redactConfigFile(source)
+		if redactErr != nil && options.SkipUnreadable {
+			summary.Unreadable = append(summary.Unreadable, filepath.Base(source))
+			continue
+		}
 		if redactErr != nil {
 			return redactErr
 		}
@@ -114,6 +129,11 @@ func collect(bundle *supportbundle.Bundle, options BundleOptions) error {
 	}
 	if len(options.Interfaces) > 0 {
 		if addErr := bundle.Add("interfaces.txt", strings.Join(options.Interfaces, "\n")+"\n"); addErr != nil {
+			return addErr
+		}
+	}
+	if len(options.Log) > 0 {
+		if addErr := bundle.Add(path.Join("logs", "niac.log"), string(options.Log)); addErr != nil {
 			return addErr
 		}
 	}

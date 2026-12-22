@@ -30,6 +30,11 @@ vi.mock('../api/requestCore', () => ({
   resetSession: mocks.resetSession,
 }));
 
+// The wizard's last step lists the host's interfaces; none needs approval here.
+vi.mock('../api/client', () => ({
+  fetchInterfaces: () => Promise.resolve({ interfaces: [] }),
+  approveAttachment: vi.fn(),
+}));
 vi.mock('../api/session', () => ({ fetchSession: mocks.fetchSession }));
 
 vi.mock('../api/account', () => ({
@@ -192,6 +197,7 @@ describe('AuthGate', () => {
     fireEvent.click(screen.getByTestId('setup-updates-off'));
     fireEvent.click(screen.getByTestId('setup-submit'));
     fireEvent.click(await screen.findByTestId('setup-secure-skip'));
+    fireEvent.click(await screen.findByTestId('setup-readiness-continue'));
 
     expect(await screen.findByText('protected content')).toBeVisible();
     expect(mocks.completeSetup).toHaveBeenCalledWith(
@@ -210,6 +216,7 @@ describe('AuthGate', () => {
     expect(screen.queryByTestId('setup-code')).toBeNull();
     fireEvent.click(screen.getByTestId('setup-submit'));
     fireEvent.click(await screen.findByTestId('setup-secure-skip'));
+    fireEvent.click(await screen.findByTestId('setup-readiness-continue'));
 
     expect(await screen.findByText('protected content')).toBeVisible();
     expect(mocks.completeSetup).toHaveBeenCalledWith(
@@ -236,6 +243,7 @@ describe('AuthGate', () => {
     type('setup-totp-code', '123456');
     fireEvent.click(screen.getByTestId('setup-totp-confirm'));
     fireEvent.click(await screen.findByTestId('setup-secure-continue'));
+    fireEvent.click(await screen.findByTestId('setup-readiness-continue'));
 
     expect(await screen.findByText('protected content')).toBeVisible();
     expect(mocks.beginTotp).toHaveBeenCalledWith(PASSWORD, expect.any(AbortSignal));

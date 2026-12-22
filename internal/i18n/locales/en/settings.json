@@ -76,6 +76,19 @@
     "sectionTitle": "Theme",
     "system": "System"
   },
+  "backup": {
+    "adminOnly": "Only an administrator can back up or restore the library.",
+    "download": "Back up library",
+    "file": "Backup file",
+    "reload": "Reload",
+    "restore": "Restore library…",
+    "restoreConfirm": "Restore",
+    "restoreTitle": "Restore the library?",
+    "restoreWarning": "This replaces every network, walk, capture and draft in the library with the ones in the backup. Stop any running simulation first.",
+    "restored": "The library is restored. Reload NIAC to see it.",
+    "title": "Library backup",
+    "what": "Saves networks, walks, captures and drafts to a file. The file holds the SNMP and FTP credentials your scenarios simulate, so keep it safe."
+  },
   "daemon": {
     "backendUrl": "Backend URL",
     "backendUrlDescription": "NIAC backend server address",
@@ -88,6 +101,18 @@
     "closeAriaLabel": "Close settings",
     "tabsLabel": "Settings sections",
     "title": "Settings"
+  },
+  "health": {
+    "bundleDownload": "Download support bundle",
+    "bundleWhat": "A support bundle holds the version, interfaces, scenarios and recent log, with credentials removed. Device names and addresses stay in it. NIAC doesn't send it anywhere.",
+    "failed": "Failed",
+    "idle": "Idle",
+    "library": "The content library is open.",
+    "libraryFailed": "The content library could not be opened. The daemon log says why.",
+    "noScenario": "No scenario is loaded. Start one on the Simulation page.",
+    "ok": "OK",
+    "scenario": "A scenario is loaded.",
+    "title": "Health"
   },
   "interfaces": {
     "adminOnly": "Only an administrator can approve, change or remove an interface.",

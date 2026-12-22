@@ -24,6 +24,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"net"
 	"net/http"
@@ -318,6 +319,11 @@ type ServerConfig struct {
 	// libraryroot.Default(). InstallPack writes to it — see PackInstallFunc.
 	LibraryRoot string
 	InstallPack PackInstallFunc
+	// RestoreLibrary replaces the library at root with a backup. Like
+	// InstallPack it is the daemon's, which queues the library's writers.
+	RestoreLibrary func(archive io.Reader, root string) error
+	// RecentLog is the end of the process log, already redacted; nil without one.
+	RecentLog func() []byte
 	// RequestRestart asks the process to shut down gracefully and start the
 	// daemon again (re-exec in place on macOS and Linux, inside the service
 	// on Windows). Simulations come back; every session ends. Nil without a

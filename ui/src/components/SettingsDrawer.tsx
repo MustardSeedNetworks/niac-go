@@ -46,6 +46,8 @@ import { ActionFailure } from '../ui/ActionFailure';
 import { ConnectionStatus } from '../ui/ConnectionStatus';
 import { AccountSettings } from './AccountSettings';
 import { AttachmentPoliciesSettings } from './AttachmentPoliciesSettings';
+import { HealthSettings } from './HealthSettings';
+import { LibraryBackupSettings } from './LibraryBackupSettings';
 import { RestartNiac } from './RestartNiac';
 import { TrustCertificate } from './TrustCertificate';
 import { UpdateSettings } from './UpdateSettings';
@@ -119,6 +121,8 @@ export function SettingsDrawer({
                 error={connectionError}
                 onRecheck={onRecheckConnection}
               />
+              <HealthSection />
+              <LibraryBackupSection />
               <TrustCertificateSection />
               <RestartSection />
             </>
@@ -247,6 +251,24 @@ function DaemonSection({
         onRetry={onRecheck}
         data-testid="daemon-connection-error"
       />
+    </Section>
+  );
+}
+
+function HealthSection(): ReactElement {
+  const { t } = useTranslation('settings');
+  return (
+    <Section title={t('health.title')}>
+      <HealthSettings />
+    </Section>
+  );
+}
+
+function LibraryBackupSection(): ReactElement {
+  const { t } = useTranslation('settings');
+  return (
+    <Section title={t('backup.title')}>
+      <LibraryBackupSettings />
     </Section>
   );
 }

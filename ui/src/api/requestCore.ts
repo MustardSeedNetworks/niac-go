@@ -530,9 +530,13 @@ export async function requestText(path: string, init: RequestInit = {}): Promise
  * file rather than JSON, through the same headers and error handling as
  * request(), so a rejected session signs the operator out here too.
  */
-export async function requestBlob(path: string, init: RequestInit = {}): Promise<Blob> {
+export async function requestBlob(
+  path: string,
+  init: RequestInit = {},
+  timeoutMs = REQUEST_TIMEOUT_MS,
+): Promise<Blob> {
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+  const timeout = setTimeout(() => controller.abort(), timeoutMs);
 
   try {
     const response = await fetchRefreshing(path, init, controller.signal);

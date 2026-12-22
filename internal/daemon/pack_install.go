@@ -4,6 +4,7 @@ import (
 	"io"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/content"
+	"github.com/MustardSeedNetworks/niac-go/internal/support"
 )
 
 // InstallPack extracts a content bundle into root. It is the one production
@@ -32,4 +33,13 @@ func (d *Daemon) InstallPack(bundle io.Reader, root string, opts content.Extract
 	defer d.packInstallMu.Unlock()
 
 	return InstallPack(bundle, root, opts)
+}
+
+// RestoreLibrary replaces the library at root with a backup, queued with the
+// bundle installs that write the same tree.
+func (d *Daemon) RestoreLibrary(archive io.Reader, root string) error {
+	d.packInstallMu.Lock()
+	defer d.packInstallMu.Unlock()
+
+	return support.Restore(archive, root)
 }

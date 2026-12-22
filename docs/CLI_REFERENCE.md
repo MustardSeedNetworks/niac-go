@@ -313,6 +313,8 @@ archives is a diff of the content.
 A link or any other non-regular file in the library fails the backup rather
 than being left out, and so does a library larger than a restore accepts:
 100,000 files, 1 GiB each, 16 GiB in all.
+
+In the web UI: Settings > Daemon > Back up library.
 ```
 
 Flags:
@@ -1545,7 +1547,8 @@ is refused, and so is a restore over a link in the library.
 
 Restoring replaces the whole library. An existing library that is not empty
 is refused unless --force is given. Stop the daemon first: a restore under a
-running daemon replaces content it holds open.
+running daemon replaces content it holds open. Settings > Daemon > Restore
+library in the web UI needs no stop, only that no simulation is running.
 ```
 
 Flags:
@@ -2122,6 +2125,9 @@ by name only; no key material is read.
 
 Read the bundle before sending it. It is your content, redacted, not
 anonymised: device names, addresses and topology are all still in it.
+
+Settings > Daemon > Download support bundle in the web UI collects the same,
+with the end of the daemon's own log.
 ```
 
 Flags:
