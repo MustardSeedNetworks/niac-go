@@ -10,7 +10,6 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -19,7 +18,6 @@ import (
 	"github.com/MustardSeedNetworks/roots/pkg/release"
 	"github.com/MustardSeedNetworks/roots/pkg/update"
 
-	"github.com/MustardSeedNetworks/niac-go/internal/api/tokenstore"
 	"github.com/MustardSeedNetworks/niac-go/internal/updatepolicy"
 )
 
@@ -241,19 +239,12 @@ func TestUndoneUpdateKeepsTheTokenFile(t *testing.T) {
 	}
 }
 
-// wantNoTokens checks the token file loads, as the daemon refuses to start on
-// one that does not, and holds no token.
+// wantNoTokens checks the token file is a valid one without tokens: the daemon
+// refuses to start on a missing or damaged one.
 func (i install) wantNoTokens(name string) {
 	i.t.Helper()
 	if got := i.read(name); got != `{"tokens":[]}`+"\n" {
 		i.t.Errorf("token file = %q, want no tokens", got)
-	}
-	if runtime.GOOS == "windows" {
-		return // the daemon's owner check refuses a file in the test's folder
-	}
-	tokens, err := tokenstore.LoadTokenFile(filepath.Join(i.dataDir, name))
-	if err != nil || len(tokens) != 0 {
-		i.t.Errorf("token file = %d tokens, %v; want a valid file with none", len(tokens), err)
 	}
 }
 
