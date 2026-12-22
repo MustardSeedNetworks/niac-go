@@ -67,7 +67,7 @@ func (s *Server) handleLibraryDraftBehaviorsReplace(
 	r *http.Request,
 	name string,
 ) {
-	revision, ok := requireDraftIfMatch(w, r)
+	revision, ok := requireIfMatch(w, r, "draft")
 	if !ok {
 		return
 	}

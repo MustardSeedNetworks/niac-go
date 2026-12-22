@@ -189,6 +189,8 @@ export interface ConfigDocument {
   sizeBytes: number;
   deviceCount: number;
   content: string;
+  /** Sent back in If-Match, so a save made from an old copy is refused. */
+  revision: string;
 }
 
 export interface ConfigUpdateRequest {
@@ -245,6 +247,11 @@ export interface FileEntry {
 export interface AlertConfig {
   packetsThreshold: number;
   webhookUrl: string;
+}
+
+/** The saved alert policy, with the revision a save sends back in If-Match. */
+export interface AlertPolicy extends AlertConfig {
+  revision: string;
 }
 
 export interface VersionInfo {

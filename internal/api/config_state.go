@@ -21,6 +21,8 @@ type configDocument struct {
 	SizeBytes   int64     `json:"sizeBytes"`
 	DeviceCount int       `json:"deviceCount"`
 	Content     string    `json:"content"`
+	// Revision is sent back in If-Match to save an edit of this version.
+	Revision string `json:"revision"`
 }
 
 func (s *Server) readConfigDocument() (*configDocument, int, error) {
@@ -58,6 +60,7 @@ func (s *Server) readConfigDocument() (*configDocument, int, error) {
 		SizeBytes:   info.Size(),
 		DeviceCount: deviceCount,
 		Content:     string(data),
+		Revision:    revisionOf(data),
 	}, http.StatusOK, nil
 }
 

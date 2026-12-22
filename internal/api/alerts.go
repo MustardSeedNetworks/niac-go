@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net"
 	"net/http"
 	"net/url"
@@ -20,8 +21,12 @@ func (s *Server) handleAlerts(w http.ResponseWriter, r *http.Request) {
 			writeAPIError(w, r, alertPolicyUnreadable(err))
 			return
 		}
-		resolver().WriteJSON(w, r, http.StatusOK, s.getAlertConfig())
+		s.writeAlertPolicy(w, r)
 	case http.MethodPut, http.MethodPost:
+		revision, ok := requireIfMatchOrAny(w, r, "alert policy")
+		if !ok {
+			return
+		}
 		var req AlertConfig
 		if !decodeJSONStrict(w, r, &req, MaxRequestBodySize) {
 			return
@@ -35,16 +40,35 @@ func (s *Server) handleAlerts(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 
-		if err := s.saveAlertPolicy(req); err != nil {
+		err := s.saveAlertPolicy(req, revision)
+		if errors.Is(err, errAlertPolicyChanged) {
+			writeAPIError(w, r, staleSave("alert policy"))
+			return
+		}
+		if err != nil {
 			writeAPIError(w, r, apierr.Wrap(err, apierr.Internal, "The alert policy could not be saved.",
 				"Check that the service account can write its data directory; the service log names the file."))
 			return
 		}
-		resolver().WriteJSON(w, r, http.StatusOK, s.getAlertConfig())
+		s.writeAlertPolicy(w, r)
 	default:
 		w.Header().Set("Allow", "GET, PUT, POST")
 		methodNotAllowed(w, r)
 	}
+}
+
+// alertPolicyResponse is the policy with the revision a save sends in If-Match.
+type alertPolicyResponse struct {
+	AlertConfig
+
+	Revision string `json:"revision"`
+}
+
+func (s *Server) writeAlertPolicy(w http.ResponseWriter, r *http.Request) {
+	policy := s.getAlertConfig()
+	revision := alertPolicyRevision(policy)
+	w.Header().Set("ETag", quoteETag(revision))
+	resolver().WriteJSON(w, r, http.StatusOK, alertPolicyResponse{AlertConfig: policy, Revision: revision})
 }
 
 // alertLoop checks the packet threshold every tick for as long as the server

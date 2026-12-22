@@ -12,7 +12,7 @@
  */
 import type { LibraryFileEntry } from '../../api/library-client';
 import type {
-  AlertConfig,
+  AlertPolicy,
   ConfigDocument,
   DebugLevelResponse,
   DeviceSummary,
@@ -246,7 +246,11 @@ export const errorTypes: ErrorInjectionInfo = {
   activeErrors: { 'core-sw-01': { 'GigabitEthernet1/0/1': { crc: { value: 42 } } } },
 };
 
-export const alerts: AlertConfig = { packetsThreshold: 10_000, webhookUrl: '' };
+export const alerts: AlertPolicy = {
+  packetsThreshold: 10_000,
+  webhookUrl: '',
+  revision: 'a1',
+};
 
 export const version: VersionInfo = { version: '0.95.22' };
 
@@ -297,6 +301,7 @@ export const configDocument: ConfigDocument = {
   sizeBytes: 4_096,
   deviceCount: 3,
   content: 'devices:\n  - hostname: core-sw-01\n    type: switch\n',
+  revision: 'c1',
 };
 
 export const captureStatus: StandaloneCaptureStatus = {

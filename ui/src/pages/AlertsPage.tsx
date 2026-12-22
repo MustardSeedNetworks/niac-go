@@ -6,6 +6,7 @@ import { Skeleton } from '@mustardseednetworks/ui-shared/Skeleton';
 import { type ReactNode, useEffect, useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import { updateAlerts } from '../api/client';
+import { isApiError } from '../api/errors';
 import type { AlertConfig } from '../api/types';
 import { useAppState } from '../contexts/AppContext';
 import { useAlertsResource } from '../hooks/usePageResources';
@@ -43,6 +44,10 @@ function AlertConfigCard({ recentErrors }: { recentErrors: number }) {
   const { data, loading, error, refetch } = useAlertsResource();
   const [threshold, setThreshold] = useState('');
   const [webhook, setWebhook] = useState('');
+  // The version these fields were filled from. A background refetch moves
+  // `data` on while the operator types, so its revision would let a stale edit
+  // overwrite a newer policy.
+  const [revision, setRevision] = useState('');
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
   // Success-only: save failures are surfaced as toasts, not a page banner.
@@ -53,6 +58,7 @@ function AlertConfigCard({ recentErrors }: { recentErrors: number }) {
     if (data && !dirty) {
       setThreshold(data.packetsThreshold ? String(data.packetsThreshold) : '');
       setWebhook(data.webhookUrl ?? '');
+      setRevision(data.revision);
     }
   }, [data, dirty]);
 
@@ -67,12 +73,14 @@ function AlertConfigCard({ recentErrors }: { recentErrors: number }) {
         packetsThreshold: threshold ? Number(threshold) : 0,
         webhookUrl: webhook.trim(),
       };
-      await updateAlerts(payload);
+      await updateAlerts(payload, revision);
       await refetch();
       setDirty(false);
       setSavedMessage(t('alerts.page.saved'));
     } catch (err) {
       showError(err);
+      // Reset then loads the policy that is in force, not the one that is gone.
+      if (isApiError(err) && err.code === 'conflict') await refetch();
     } finally {
       setSaving(false);
     }
@@ -84,6 +92,7 @@ function AlertConfigCard({ recentErrors }: { recentErrors: number }) {
     }
     setThreshold(data.packetsThreshold ? String(data.packetsThreshold) : '');
     setWebhook(data.webhookUrl ?? '');
+    setRevision(data.revision);
     setDirty(false);
     setSavedMessage(null);
   };
@@ -172,6 +181,7 @@ function AlertConfigCard({ recentErrors }: { recentErrors: number }) {
                 variant="secondary"
                 disabled={!dirty || saving}
                 onClick={reset}
+                data-testid="alert-reset"
                 title={t('alerts.page.resetHelp')}
               >
                 {t('alerts.page.resetButton')}

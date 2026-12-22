@@ -51,6 +51,7 @@ func TestHandleAlertsPutValid(t *testing.T) {
 	body := `{"packetsThreshold":5000,"webhookUrl":"https://hooks.example.com/alert"}`
 	rec := httptest.NewRecorder()
 	req := httptest.NewRequest(http.MethodPut, "/api/v1/alerts", strings.NewReader(body))
+	req.Header.Set("If-Match", anyRevision)
 	server.handleAlerts(rec, req)
 
 	if rec.Code != http.StatusOK {
@@ -75,6 +76,7 @@ func TestHandleAlertsPostValid(t *testing.T) {
 	body := `{"packetsThreshold":1000,"webhookUrl":"https://example.com/hook"}`
 	rec := httptest.NewRecorder()
 	req := httptest.NewRequest(http.MethodPost, "/api/v1/alerts", strings.NewReader(body))
+	req.Header.Set("If-Match", anyRevision)
 	server.handleAlerts(rec, req)
 
 	if rec.Code != http.StatusOK {
@@ -99,6 +101,7 @@ func TestHandleAlertsBadJSON(t *testing.T) {
 
 	rec := httptest.NewRecorder()
 	req := httptest.NewRequest(http.MethodPut, "/api/v1/alerts", strings.NewReader("not json"))
+	req.Header.Set("If-Match", anyRevision)
 	server.handleAlerts(rec, req)
 
 	if rec.Code != http.StatusBadRequest {
@@ -113,6 +116,7 @@ func TestHandleAlertsValidationFailed(t *testing.T) {
 	body := `{"packetsThreshold":100,"webhookUrl":"http://192.168.1.1/hook"}`
 	rec := httptest.NewRecorder()
 	req := httptest.NewRequest(http.MethodPut, "/api/v1/alerts", strings.NewReader(body))
+	req.Header.Set("If-Match", anyRevision)
 	server.handleAlerts(rec, req)
 
 	if rec.Code != http.StatusBadRequest {
@@ -178,7 +182,9 @@ func startAlertServer(t *testing.T, dataDir string) (*Server, func()) {
 
 func callAlerts(server *Server, method, body string) *httptest.ResponseRecorder {
 	rec := httptest.NewRecorder()
-	server.handleAlerts(rec, httptest.NewRequest(method, "/api/v1/alerts", strings.NewReader(body)))
+	req := httptest.NewRequest(method, "/api/v1/alerts", strings.NewReader(body))
+	req.Header.Set("If-Match", anyRevision)
+	server.handleAlerts(rec, req)
 	return rec
 }
 
@@ -200,8 +206,8 @@ func TestAlertPolicySurvivesRestart(t *testing.T) {
 	restarted, stopRestarted := startAlertServer(t, dataDir)
 	defer stopRestarted()
 	rec := callAlerts(restarted, http.MethodGet, "")
-	if got := strings.TrimSpace(rec.Body.String()); rec.Code != http.StatusOK || got != saved {
-		t.Errorf("GET /alerts after a restart = %d %s, want %s", rec.Code, got, saved)
+	if got := strings.TrimSuffix(saved, "}"); rec.Code != http.StatusOK || !strings.HasPrefix(rec.Body.String(), got) {
+		t.Errorf("GET /alerts after a restart = %d %s, want %s", rec.Code, rec.Body, saved)
 	}
 
 	info, err := os.Stat(filepath.Join(dataDir, alertPolicyName))

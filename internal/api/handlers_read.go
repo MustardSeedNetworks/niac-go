@@ -235,6 +235,11 @@ func (s *Server) handleConfigGet(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	writeConfigDocument(w, r, doc)
+}
+
+func writeConfigDocument(w http.ResponseWriter, r *http.Request, doc *configDocument) {
+	w.Header().Set("ETag", quoteETag(doc.Revision))
 	resolver().WriteJSON(w, r, http.StatusOK, doc)
 }
 
@@ -246,6 +251,10 @@ func (s *Server) handleConfigUpdate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	revision, ok := requireIfMatchOrAny(w, r, "configuration")
+	if !ok {
+		return
+	}
 	content, ok := s.parseConfigUpdateRequest(w, r)
 	if !ok {
 		return
@@ -263,6 +272,9 @@ func (s *Server) handleConfigUpdate(w http.ResponseWriter, r *http.Request) {
 	s.configMutationMu.Lock()
 	defer s.configMutationMu.Unlock()
 
+	if !s.configIsAt(w, r, revision) {
+		return
+	}
 	if !s.authorizeConfigReplacement(w, r, newCfg) {
 		return
 	}
@@ -276,7 +288,26 @@ func (s *Server) handleConfigUpdate(w http.ResponseWriter, r *http.Request) {
 		writeAPIError(w, r, configReadFailure(err, "The configuration was saved but could not be read back."))
 		return
 	}
-	resolver().WriteJSON(w, r, http.StatusOK, doc)
+	writeConfigDocument(w, r, doc)
+}
+
+// configIsAt refuses a save made from another version of the file than the one
+// on disk. The caller holds configMutationMu, so the answer stands until its
+// own write.
+func (s *Server) configIsAt(w http.ResponseWriter, r *http.Request, revision string) bool {
+	if revision == anyRevision {
+		return true
+	}
+	current, _, err := s.readConfigDocument()
+	if err != nil {
+		writeAPIError(w, r, configReadFailure(err, "The configuration could not be read."))
+		return false
+	}
+	if current.Revision != revision {
+		writeAPIError(w, r, staleSave("configuration"))
+		return false
+	}
+	return true
 }
 
 func (s *Server) authorizeConfigReplacement(w http.ResponseWriter, r *http.Request, cfg *config.Config) bool {

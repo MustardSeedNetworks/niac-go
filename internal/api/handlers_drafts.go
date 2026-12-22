@@ -151,7 +151,7 @@ func (s *Server) handleLibraryDraftRead(w http.ResponseWriter, r *http.Request, 
 }
 
 func (s *Server) handleLibraryDraftReplace(w http.ResponseWriter, r *http.Request, name string) {
-	revision, ok := requireDraftIfMatch(w, r)
+	revision, ok := requireIfMatch(w, r, "draft")
 	if !ok {
 		return
 	}
@@ -177,7 +177,7 @@ func (s *Server) handleLibraryDraftReplace(w http.ResponseWriter, r *http.Reques
 }
 
 func (s *Server) handleLibraryDraftDelete(w http.ResponseWriter, r *http.Request, name string) {
-	revision, ok := requireDraftIfMatch(w, r)
+	revision, ok := requireIfMatch(w, r, "draft")
 	if !ok {
 		return
 	}
@@ -215,30 +215,9 @@ func (s *Server) validateDraftContent(w http.ResponseWriter, r *http.Request, co
 	return ok && s.authorizeConfigEntitlements(w, r, cfg)
 }
 
-func quoteDraftETag(revision string) string {
-	return `"` + revision + `"`
-}
-
-func requireDraftIfMatch(w http.ResponseWriter, r *http.Request) (string, bool) {
-	raw := strings.TrimSpace(r.Header.Get("If-Match"))
-	if raw == "" {
-		writeAPIError(w, r, apierr.Invalid("revision",
-			"This change needs the draft revision it was made against, and the If-Match header is missing.",
-			"Reload the draft and send its ETag in If-Match."))
-		return "", false
-	}
-	if len(raw) < 3 || raw[0] != '"' || raw[len(raw)-1] != '"' || strings.Contains(raw[1:len(raw)-1], `"`) {
-		writeAPIError(w, r, apierr.Invalid("revision",
-			"The If-Match header must hold exactly one quoted strong ETag.",
-			"Send the draft's ETag unchanged, including its quotes."))
-		return "", false
-	}
-	return raw[1 : len(raw)-1], true
-}
-
 func (s *Server) writeDraft(w http.ResponseWriter, status int, draft *library.Draft) {
 	w.Header().Set("Content-Type", "application/json")
-	w.Header().Set("ETag", quoteDraftETag(draft.Revision))
+	w.Header().Set("ETag", quoteETag(draft.Revision))
 	w.WriteHeader(status)
 	_ = json.NewEncoder(w).Encode(draft)
 }

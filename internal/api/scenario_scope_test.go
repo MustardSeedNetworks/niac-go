@@ -43,6 +43,7 @@ func scopeRequests(t *testing.T, server *Server) map[string]func(document string
 		}
 		req := httptest.NewRequest(method, target, strings.NewReader(string(data)))
 		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("If-Match", anyRevision)
 		rec := httptest.NewRecorder()
 		handler(rec, req)
 		return rec

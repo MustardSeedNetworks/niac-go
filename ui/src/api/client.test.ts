@@ -184,13 +184,14 @@ describe('API Client', () => {
         });
 
       const { updateAlerts } = await import('./client');
-      await updateAlerts({ packetsThreshold: 100, webhookUrl: '' });
+      await updateAlerts({ packetsThreshold: 100, webhookUrl: '' }, 'r1');
 
       expect(mockFetch).toHaveBeenCalledTimes(2);
       expect(mockFetch.mock.calls[0]?.[0]).toContain('/api/v1/csrf-token');
 
       const headers = mockFetch.mock.calls[1]?.[1]?.headers as Headers;
       expect(headers.get('X-Csrf-Token')).toBe('csrf-token');
+      expect(headers.get('If-Match')).toBe('"r1"');
     });
   });
 

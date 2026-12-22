@@ -52,3 +52,37 @@ test('refuses a private webhook, then saves a policy that survives a restart', a
     await expect(save).toBeDisabled();
   });
 });
+
+test('refuses a save from a tab that has an older policy open', async ({
+  context,
+  page,
+  request,
+}) => {
+  await withIsolatedDaemon(request, async (baseURL) => {
+    const other = await context.newPage();
+    for (const tab of [page, other]) {
+      await tab.goto(`${baseURL}/alerts`);
+      await expect(tab.getByTestId('alert-packet-threshold')).toBeEditable();
+    }
+    await other.getByTestId('alert-packet-threshold').fill('7');
+    await page.getByTestId('alert-packet-threshold').fill('5000');
+    await page.getByTestId('alert-save').click();
+    await expect(page.getByTestId('alert-saved')).toBeVisible();
+
+    const refused = other.waitForResponse(
+      (r) => r.url().endsWith('/api/v1/alerts') && r.request().method() === 'PUT',
+    );
+    await other.getByTestId('alert-save').click();
+    expect((await refused).status()).toBe(409);
+    await expect(other.getByText(/Someone else changed the alert policy/)).toBeVisible();
+    const kept = await (await request.get(`${baseURL}/api/v1/alerts`)).json();
+    expect(kept).toMatchObject({ packetsThreshold: 5000 });
+
+    // Reset shows the saved policy, and a save made from it is accepted.
+    await other.getByTestId('alert-reset').click();
+    await expect(other.getByTestId('alert-packet-threshold')).toHaveValue('5000');
+    await other.getByTestId('alert-packet-threshold').fill('7');
+    await other.getByTestId('alert-save').click();
+    await expect(other.getByTestId('alert-saved')).toBeVisible();
+  });
+});
