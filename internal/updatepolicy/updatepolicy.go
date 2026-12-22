@@ -21,8 +21,8 @@ const WindowsUpdateTask = "NiAC Update"
 // it when the request file changes.
 func StartTrigger(ctx context.Context) error { return update.StartWindowsTask(ctx, WindowsUpdateTask) }
 
-// Product is NIAC's update policy. Only the niac package is updated: the
-// niac-content package is separate and keeps the version it was installed at.
+// Product is NIAC's update policy. The niac-content package follows it where it
+// is installed (see FollowWithContent).
 func Product() update.Product {
 	return update.Product{
 		Name:           "niac",

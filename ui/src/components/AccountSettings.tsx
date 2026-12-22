@@ -20,6 +20,7 @@ import {
 } from '../api/account';
 import { signOut } from '../api/session';
 import { usePasskeyOrigin } from '../hooks/usePasskeyOrigin';
+import { formatDay } from '../utils/format';
 
 const ACCOUNT_TEST_IDS: AccountTestIds = {
   page: 'account-security',
@@ -91,8 +92,8 @@ function accountAdapter(t: TFunction<'settings'>, passkeys: boolean): AccountAda
         name: t('account.passkeys.name'),
         defaultName: t('account.passkeys.defaultName'),
         save: t('account.passkeys.save'),
-        created: (at) => t('account.passkeys.created', { date: at.toLocaleDateString() }),
-        lastUsed: (at) => t('account.passkeys.lastUsed', { date: at.toLocaleDateString() }),
+        created: (at) => t('account.passkeys.created', { date: formatDay(at) }),
+        lastUsed: (at) => t('account.passkeys.lastUsed', { date: formatDay(at) }),
         rename: t('account.passkeys.rename'),
         remove: t('account.passkeys.remove'),
         removeConfirm: (name) => t('account.passkeys.removeConfirm', { name }),

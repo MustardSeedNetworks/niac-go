@@ -11,14 +11,18 @@
 # `make test` / `make verify`; scripts/tests/pre-commit-config-test.sh fails if
 # one of them comes back here.
 #
-# Every rev is an exact tag. actionlint, zizmor and markdownlint-cli2 match the
-# versions ci.yml pins; gitleaks matches the shared .github gitleaks.yml.
+# Every rev is an exact tag. markdownlint-cli2 matches mk/lint.mk; gitleaks,
+# actionlint and zizmor match the shared .github workflows.
 #
 # =============================================================================
 
 default_install_hook_types: [pre-commit, commit-msg, pre-push]
 default_stages: [pre-commit]
 minimum_pre_commit_version: "4.0.0"
+# The Node in .nvmrc. Unset, pre-commit installs the newest one published for
+# markdownlint-cli2, prereleases included, and nodeenv cannot install those.
+default_language_version:
+  node: "26.15.0"
 
 repos:
   # ===========================================================================
@@ -53,7 +57,7 @@ repos:
         args: [-ignore, SC2129]
 
   - repo: https://github.com/zizmorcore/zizmor-pre-commit
-    rev: v1.30.1
+    rev: v1.33.1
     hooks:
       - id: zizmor
         args: [--no-progress, --min-severity, high]

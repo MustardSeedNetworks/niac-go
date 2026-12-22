@@ -22,7 +22,7 @@ esac
 # a host that never trusted the certificate is left alone.
 if [ -x /usr/bin/niac ] && [ -f /var/lib/niac-trust/trusted-root.crt ]; then
     /usr/bin/niac install-ca --uninstall ||
-        echo "NIAC's certificate is still in the system trust store; remove /usr/local/share/ca-certificates/niac.crt (or the update-ca-trust anchor) by hand." >&2
+        echo "NIAC's certificate is still in the system trust store; remove /usr/local/share/ca-certificates/niac-root.crt (or the update-ca-trust anchor) by hand." >&2
 fi
 
 if command -v systemctl >/dev/null 2>&1; then

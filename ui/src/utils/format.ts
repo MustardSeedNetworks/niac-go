@@ -22,21 +22,34 @@
  * inside a Zustand store callback) can use the pure functions.
  */
 
-import { useLocale } from '@mustardseednetworks/ui-shared/useLocale';
+import { localeFor, useLocale } from '@mustardseednetworks/ui-shared/useLocale';
 import { useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import i18n from '../i18n';
 
 // ---------------------------------------------------------------------------
-// Pure formatters (English fallback)
+// Pure formatters. The locale defaults to the language the operator picked in
+// NIAC, which can differ from the browser's.
 // ---------------------------------------------------------------------------
 
-export function formatNumber(value: number, locale?: string): string {
+export const activeLocale = (): string => localeFor(i18n.language);
+
+export function formatNumber(value: number, locale = activeLocale()): string {
   return value.toLocaleString(locale);
 }
 
-export function formatTime(value: string, locale?: string): string {
+export function formatTime(value: string | Date, locale = activeLocale()): string {
   return new Date(value).toLocaleString(locale);
+}
+
+/** The day only. */
+export function formatDay(value: string | Date, locale = activeLocale()): string {
+  return new Date(value).toLocaleDateString(locale);
+}
+
+/** The time of day only. */
+export function formatClock(value: string | Date, locale = activeLocale()): string {
+  return new Date(value).toLocaleTimeString(locale);
 }
 
 /**

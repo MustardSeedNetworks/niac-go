@@ -37,35 +37,19 @@ security: ## Run all security scans
 
 security-backend: ## Run Go vulnerability scan (govulncheck)
 	@printf "$(BOLD)🔒 Running Go vulnerability scan...$(RESET)\n"
-	@go tool govulncheck ./...
+	@./scripts/shared-check.sh govulncheck
 	@printf "$(GREEN)✓ Go vulnerability scan complete$(RESET)\n"
 
 security-backend-quiet:
-	@printf "   Scanning Go dependencies...\n"
-	@OUTPUT=$$(go tool govulncheck ./... 2>&1); \
-	STATUS=$$?; \
-	echo "$$OUTPUT" | grep -E "(Vulnerability|No vulnerabilities)" | head -5 || printf "   No vulnerabilities found\n"; \
-	if [ $$STATUS -ne 0 ]; then \
-		echo ""; \
-		echo "$$OUTPUT" | tail -60; \
-		exit $$STATUS; \
-	fi
+	@./scripts/shared-check.sh govulncheck
 
 security-frontend: ## Run frontend security scan (npm audit)
 	@printf "$(BOLD)🔒 Running npm audit...$(RESET)\n"
-	@cd $(UI_DIR) && ../scripts/npm-audit.sh
+	@./scripts/shared-check.sh npm-audit
 	@printf "$(GREEN)✓ npm audit complete$(RESET)\n"
 
 security-frontend-quiet:
-	@printf "   Auditing npm packages...\n"
-	@OUTPUT=$$(cd $(UI_DIR) && ../scripts/npm-audit.sh 2>&1); \
-	STATUS=$$?; \
-	echo "$$OUTPUT" | grep -E "(found|vulnerabilities)" | head -3 || printf "   No vulnerabilities found\n"; \
-	if [ $$STATUS -ne 0 ]; then \
-		echo ""; \
-		echo "$$OUTPUT" | tail -60; \
-		exit $$STATUS; \
-	fi
+	@./scripts/shared-check.sh npm-audit
 
 security-secrets: ## Scan for secrets in codebase (gitleaks)
 	@printf "$(BOLD)🔒 Running gitleaks...$(RESET)\n"

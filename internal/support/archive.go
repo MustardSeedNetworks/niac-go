@@ -165,7 +165,8 @@ func restore(r io.Reader, root string, lim supportbundle.Limits) error {
 // as another user. Ancestors are the installer's to set up; any missing ones
 // are created private.
 func createLibrary(root string) error {
-	parent, base := filepath.Split(filepath.Clean(root))
+	root = filepath.Clean(root)
+	parent, base := filepath.Dir(root), filepath.Base(root)
 	if err := os.MkdirAll(parent, ancestorDirMode); err != nil {
 		return fmt.Errorf("create %s: %w", parent, err)
 	}

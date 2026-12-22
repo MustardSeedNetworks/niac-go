@@ -39,7 +39,8 @@ package-created rule but preserves any matching rule that existed beforehand.
 Apple silicon: download `niac-<version>-darwin-arm64.pkg` from the GitHub
 release and double-click it. The package is signed and notarized. It installs
 `/usr/local/niac/niac` and the `com.niac` launchd service, and puts
-`NiAC.app` in `/Applications`.
+`NiAC.app` in `/Applications`. It links `/usr/local/bin/niac` to the binary, so
+`niac` works in a terminal; a file you put there yourself stays.
 
 `NiAC.app`, the app-menu entry from the `.deb` and `.rpm`, and its
 Windows Start Menu shortcut each run `niac open`, which opens the web UI in the
@@ -323,6 +324,15 @@ checks that `/__version` reports the new version with a non-empty
 `uiBuildHash`, and rolls back if not. The result shows as the last attempt in
 Settings.
 
+**Content.** Where the `niac-content` package is installed, an update brings it
+to the same release, verified the same way, before the service starts. The
+daemon then takes in the new device packs and keeps every file you added or
+edited. If the content cannot be fetched, verified or installed, NIAC is still
+updated, the installed content keeps working, and the last attempt in Settings
+says what failed. It is tried again with the next release, or install the
+package with `dpkg -i` or `rpm -U` yourself. A rollback puts the previous
+content package back too.
+
 **Simulations.** An update never stops a running simulation. With one running,
 the install waits, and it starts once the last simulation is stopped. A
 simulation cannot start while an update is installing.
@@ -343,8 +353,6 @@ Known limits:
 - **Archives:** the `.tar.gz` archives carry no update triggers, so nothing
   installs on its own. On Linux `niac update` refuses a binary that neither
   dpkg nor rpm owns; on macOS a manual `sudo niac update` installs the `.pkg`.
-- **Content:** only the `niac` package updates. `niac-content` keeps the
-  version first installed; update it with the package manager (#3552).
 
 ## Signal Handling
 

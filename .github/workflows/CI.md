@@ -12,7 +12,7 @@ without adding it to `ci-complete`'s `needs:` list makes that job advisory.
 reusable workflows in `MustardSeedNetworks/.github`, pinned to one
 release commit (the `# vX.Y.Z` comment on each `uses:` line). Caller jobs grant the permissions
 those workflows declare (`id-token: write` for path filters, `actions: read`
-to download an artifact, `actions: write` for the Playwright reports). That
+to download an artifact). That
 commit pins `apt-install` and `flake-budget` to the called repository, so this
 repo does not vendor them. Jobs that already call `apt-install` keep the remote
 `v1.13.0` ref.
@@ -61,12 +61,12 @@ gets feedback sooner and the full suite still runs once, on the exact commit tha
 | `race` | Go race detector | Shared `ci-race.yml`. `go test -race` |
 | `capture-rawsocket` | Raw-socket boundary (Linux) | Local. `rawsocket`-tagged capture tests, which need CAP_NET_RAW |
 | `build-ui` | Build UI (shared artifact) | Local. Builds the frontend once; `build` and `e2e` consume the artifact |
-| `frontend` | React/TS checks | Shared `ci-frontend.yml`: tsc, Biome, Vitest coverage, token discipline, Storybook build |
+| `frontend` | React/TS checks | Shared `ci-frontend.yml`: tsc, Biome, Vitest coverage, Storybook build |
 | `storybook` | Storybook | Shared `ci-storybook.yml`: interactions, accessibility, injected-defect contract |
-| `security` | Security scans | govulncheck (hard gate), gosec, npm audit, gitleaks, Trivy |
+| `security` | Security scans | Shared `ci-security.yml`: govulncheck, npm audit over every lockfile, and Trivy all gate; gosec reports to code scanning (the gosec that gates runs inside golangci-lint) |
 | `ci-conformance` | Fleet CI conformance | Reusable workflow from `MustardSeedNetworks/.github` |
-| `quality` | Code quality gates | banned vocabulary, file size ratchet, output escaping, sensitive files |
-| `workflow-lint` | Workflow static analysis | actionlint; zizmor (blocks on High) |
+| `quality` | Code quality gates | The shared repo checks listed on the job (vocabulary, file size, token discipline, JSON casing, untracked TODOs and others), sensitive files |
+| `workflow-lint` | Workflow static analysis | Shared `ci-workflow-lint.yml`: actionlint; zizmor (blocks on High) |
 | `i18n` | Internationalization | Catalog completeness, no translated standard terms |
 | `docs` | Documentation | Markdown lint (blocking, scoped to changed files) |
 | `build` | Build verification | Multi-arch binaries with full ldflags, UIBuildHash verified |
@@ -80,7 +80,6 @@ gets feedback sooner and the full suite still runs once, on the exact commit tha
 | ---------------------- | ----------------------------------------------------- |
 | `cache-npcap-sdk.yml` | Cache the Npcap SDK for Windows builds |
 | `codeql.yml` | CodeQL security analysis (Go, JS/TS) |
-| `dead-code.yml` | Weekly dead code detection |
 | `docs-link-check.yml` | Weekly external link check (split out of `ci.yml`) |
 | `label-sync.yml` | Sync label definitions |
 | `license-check.yml` | Verify dependency licenses |

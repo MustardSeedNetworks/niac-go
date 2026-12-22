@@ -42,6 +42,7 @@ export function useNavGroups(): SidebarNavGroup[] {
   return useMemo(
     () => [
       {
+        id: 'run',
         label: t('groups.run'),
         items: [
           { path: '/', label: t('dashboard.label'), icon: Activity },
@@ -52,6 +53,7 @@ export function useNavGroups(): SidebarNavGroup[] {
         ],
       },
       {
+        id: 'inspect',
         label: t('groups.inspect'),
         items: [
           { path: '/packets', label: t('packets.label'), icon: ScanSearch },
@@ -61,6 +63,7 @@ export function useNavGroups(): SidebarNavGroup[] {
         ],
       },
       {
+        id: 'build',
         label: t('groups.build'),
         collapsible: true,
         items: [

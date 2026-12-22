@@ -79,7 +79,7 @@ with the recovery file described in docs/DEPLOYMENT.md.
 
   # macOS package (data in /usr/local/niac/.niac, runs as root)
   sudo launchctl unload /Library/LaunchDaemons/com.niac.plist
-  sudo /usr/local/niac/niac setup --generate-password
+  sudo niac setup --generate-password
   sudo launchctl load -w /Library/LaunchDaemons/com.niac.plist
 
   # From a secret store, with a chosen username, on an air-gapped network

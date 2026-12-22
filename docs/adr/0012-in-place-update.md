@@ -48,4 +48,5 @@ after verifying its signature and provenance (roots ADR 0009).
 - Run records and captures do not record the NIAC version that produced them
   (`storage.RunRecord` has no version field), so after an update a result
   cannot be traced to the version that made it. Not addressed here.
-- Only the `niac` package updates; `niac-content` keeps its version (#3552).
+- An installed `niac-content` package follows to the same release. A content
+  failure is reported and never undoes the `niac` update (#3552).

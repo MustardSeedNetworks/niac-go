@@ -6,6 +6,7 @@ import { type FormEvent, type ReactElement, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { completeRecovery, type RecoveryStatus } from '../../api/auth';
 import { ApiError } from '../../api/errors';
+import { formatClock } from '../../utils/format';
 import { AuthCard, AuthError } from './AuthCard';
 import { HostCommand } from './HostCommand';
 
@@ -32,7 +33,7 @@ function failureMessage(
 
 /** The local time an RFC 3339 expiry falls at, for the code and token hints. */
 function expiryTime(expiresAt: string | undefined): string {
-  return expiresAt ? new Date(expiresAt).toLocaleTimeString() : '';
+  return expiresAt ? formatClock(expiresAt) : '';
 }
 
 function PasswordFields({

@@ -19,7 +19,11 @@ function Editor() {
         open={paletteOpen}
         onOpenChange={setPaletteOpen}
         groups={[
-          { label: 'Navigation', items: [{ path: '/next', label: 'Next page', icon: Search }] },
+          {
+            id: 'navigation',
+            label: 'Navigation',
+            items: [{ path: '/next', label: 'Next page', icon: Search }],
+          },
         ]}
       />
       <span data-testid="selection">{selected}</span>

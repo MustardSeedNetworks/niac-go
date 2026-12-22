@@ -7,6 +7,7 @@ import type { LogEntry, LogLevel } from '../api/types';
 import { iconSizes } from '../constants/sizes';
 import { warnOnce } from '../utils/diagnostics';
 import { copyToClipboard } from '../utils/file';
+import { activeLocale } from '../utils/format';
 
 /**
  * LogViewer Component
@@ -68,7 +69,7 @@ const LEVEL_BADGE_COLORS: Record<LogLevelKey, string> = {
 function formatTimestamp(timestamp: string): string {
   try {
     const date = new Date(timestamp);
-    return date.toLocaleTimeString('en-US', {
+    return date.toLocaleTimeString(activeLocale(), {
       hour12: false,
       hour: '2-digit',
       minute: '2-digit',
@@ -83,7 +84,7 @@ function formatTimestamp(timestamp: string): string {
 function formatFullTimestamp(timestamp: string): string {
   try {
     const date = new Date(timestamp);
-    return date.toLocaleString('en-US', {
+    return date.toLocaleString(activeLocale(), {
       year: 'numeric',
       month: 'short',
       day: '2-digit',

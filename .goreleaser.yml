@@ -346,11 +346,15 @@ signs:
     artifacts: all
     output: true
 
+# release.yml writes the page from CHANGELOG.md (docs/upgrade-notes/README.md),
+# so goreleaser adds no commit list.
+changelog:
+  disable: true
+
 release:
   github:
     owner: MustardSeedNetworks
     name: niac-go
-  # Use release-please's CHANGELOG.md section as the release body. The
   # `replace_existing_artifacts: true` lets a re-run overwrite a partial
   # earlier failure cleanly.
   replace_existing_artifacts: true
@@ -359,12 +363,7 @@ release:
   # have succeeded. The provenance job publishes this draft as its final step.
   draft: true
   prerelease: auto
-  mode: replace
-  header: |
-    NIAC {{ .Tag }} — Network In A Can, by Mustard Seed Networks.
-
-    See [CHANGELOG.md](https://github.com/MustardSeedNetworks/niac-go/blob/main/CHANGELOG.md)
-    for the full release notes.
+  mode: keep-existing
 
 snapshot:
   version_template: "0.0.0-dryrun-{{ .ShortCommit }}"

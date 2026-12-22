@@ -962,7 +962,11 @@ with --cert. If nothing is found, start the niac service once so it generates
 its certificate.
 
 It prints what it trusted: the path, subject, SANs, SHA-256 fingerprint and
-the trust store.
+the trust store. An older NIAC root still trusted is removed first, and
+--uninstall removes every NIAC root the trust store holds, even after the
+service has replaced its certificate. --wait gives the service that long to
+write its certificate first, for an installer that starts the service and
+trusts its certificate in one step.
 
 Supported platforms:
   macOS    System Keychain (requires sudo)
@@ -978,10 +982,10 @@ The two values must match.
 Flags:
 
 ```text
-      --cert string                      Path to the PEM-encoded certificate to install (default: the local daemon's certificate)
-      --print-fingerprint[=true|false]   Print the SHA-256 fingerprint of the certificate and exit without modifying the trust store
-      --uninstall[=true|false]           Remove NIAC's certificate from the OS trust store
-      --wait duration                    How long to wait for the service to generate its certificate (for an installer that has just started it)
+      --cert string         the PEM certificate to use (default: the one the product's service generated)
+      --print-fingerprint   print the certificate's SHA-256 fingerprint and change nothing
+      --uninstall           remove the certificate from the trust store
+      --wait duration       how long to wait for the service to write its certificate before trusting it (default 0s)
 ```
 
 Examples:
@@ -995,6 +999,9 @@ niac install-ca --print-fingerprint
 
 # Remove the previously installed root from the OS trust store
 sudo niac install-ca --uninstall
+
+# Start the service and trust its certificate once it is written
+sudo systemctl start niac && sudo niac install-ca --wait 30s
 
 # Install a non-default certificate file
 sudo niac install-ca --cert /var/lib/niac/certs/server.crt
@@ -1845,7 +1852,7 @@ sudo systemctl start niac
 
 # macOS package (data in /usr/local/niac/.niac, runs as root)
 sudo launchctl unload /Library/LaunchDaemons/com.niac.plist
-sudo /usr/local/niac/niac setup --generate-password
+sudo niac setup --generate-password
 sudo launchctl load -w /Library/LaunchDaemons/com.niac.plist
 
 # From a secret store, with a chosen username, on an air-gapped network
@@ -2285,8 +2292,9 @@ provenance before anything is touched; no flag skips a check. The running
 version's release is verified too, so a failed update rolls back without the
 network: the data directory is copied first and restored with the previous
 version if the new one does not report itself healthy within 60 seconds. Only
-a newer version is ever installed. Only the niac package is updated; an
-installed niac-content package keeps its version.
+a newer version is ever installed. An installed niac-content package is
+updated to the same release; if that fails, niac is still updated, the
+content stays as it was, and the outcome says why.
 
 An update never stops a running simulation. Run by hand, it says so and
 installs nothing. An Install request or an automatic install waits, and runs

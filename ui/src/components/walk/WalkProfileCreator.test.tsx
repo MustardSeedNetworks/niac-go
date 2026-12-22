@@ -88,7 +88,7 @@ describe('WalkProfileCreator', () => {
     captureWalkProfile.mockResolvedValue(review);
     render(<WalkProfileCreator />);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Capture from device' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Capture from device' }));
     fireEvent.change(screen.getByLabelText('Target IP address'), {
       target: { value: '192.0.2.10' },
     });
@@ -113,7 +113,7 @@ describe('WalkProfileCreator', () => {
     captureWalkProfile.mockResolvedValue(review);
     render(<WalkProfileCreator />);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Capture from device' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Capture from device' }));
     fireEvent.change(screen.getByLabelText('Target IP address'), {
       target: { value: '192.0.2.10' },
     });
@@ -151,7 +151,7 @@ describe('WalkProfileCreator capture failures', () => {
     );
     render(<WalkProfileCreator />);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Capture from device' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Capture from device' }));
     fireEvent.change(screen.getByLabelText('Target IP address'), {
       target: { value: '10.44.99.250' },
     });
