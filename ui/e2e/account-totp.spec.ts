@@ -52,9 +52,10 @@ test('an administrator enrols an authenticator and signs in with its code', asyn
       await page.getByTestId('account-confirm').click();
       await expect(page.getByTestId('account-totp-code')).toHaveAttribute('aria-invalid', 'true');
 
-      // The previous step's code, so the sign-in below can use the current one:
-      // a code is accepted once.
-      await page.getByTestId('account-totp-code').fill(totpCode(secret, -1));
+      // A code is accepted once, so the sign-in below uses the next step's. Both
+      // stay in the server's window if a step ends before it checks them; the
+      // previous step's code would not.
+      await page.getByTestId('account-totp-code').fill(totpCode(secret, 0));
       await page.getByTestId('account-confirm').click();
       await expect(page.getByTestId('account-totp-status')).toContainText('On');
 
@@ -77,7 +78,7 @@ test('an administrator enrols an authenticator and signs in with its code', asyn
       await page.getByTestId('login-password').fill(TEST_CREDENTIALS.password);
       await page.getByTestId('login-submit').click();
 
-      await page.getByTestId('login-totp-code').fill(totpCode(secret, 0));
+      await page.getByTestId('login-totp-code').fill(totpCode(secret, 1));
       await page.getByTestId('login-totp-submit').click();
       await expect(page.getByTestId('sidebar-desktop')).toBeVisible();
       await expect(page.getByTestId('login-title')).toHaveCount(0);

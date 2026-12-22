@@ -35,6 +35,13 @@ function ReplayProgress({
   const { t } = useTranslation('pages');
   const hasTotal = packetsTotal > 0 && percentComplete !== undefined;
   const percent = hasTotal ? Math.min(PERCENT_MAX, Math.max(0, percentComplete)) : 0;
+  const progress = hasTotal
+    ? t('traffic.page.replayProgressLabel', {
+        sent: packetsSent,
+        total: packetsTotal,
+        percent: percent.toFixed(0),
+      })
+    : t('traffic.page.replayProgressUnknown');
 
   return (
     <div className="mt-tight" data-testid="replay-progress">
@@ -44,11 +51,7 @@ function ReplayProgress({
         aria-valuenow={hasTotal ? percent : undefined}
         aria-valuemin={0}
         aria-valuemax={PERCENT_MAX}
-        aria-label={t('traffic.page.replayProgressLabel', {
-          sent: packetsSent,
-          total: packetsTotal,
-          percent: percent.toFixed(0),
-        })}
+        aria-label={progress}
       >
         <div
           className="h-full bg-status-info transition-[width] duration-300"
@@ -56,13 +59,7 @@ function ReplayProgress({
         />
       </div>
       <SmallText className="text-text-muted">
-        {hasTotal
-          ? t('traffic.page.replayProgressLabel', {
-              sent: packetsSent,
-              total: packetsTotal,
-              percent: percent.toFixed(0),
-            })
-          : t('traffic.page.replayProgressUnknown')}
+        {progress}
         {' • '}
         {t('traffic.page.replayProgressBytes', { bytes: formatBytes(bytesSent) })}
       </SmallText>
