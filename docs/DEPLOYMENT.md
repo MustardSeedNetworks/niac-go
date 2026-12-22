@@ -301,7 +301,7 @@ the mode in Settings, or on the host:
 sudo niac update --mode check       # check, and show new releases
 sudo niac update --mode automatic   # also install them daily
 sudo niac update --mode off         # no update request at all
-sudo niac update --source https://mirror.example/niac   # or a local directory
+sudo niac update --mode check --source https://mirror.example/niac   # or a local directory
 ```
 
 An `update.json` saved before the update mode existed cannot be read: Settings
