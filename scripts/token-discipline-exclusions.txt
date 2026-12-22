@@ -1,15 +1,9 @@
 # Exceptions to the shared token-discipline check: `<rule> <path under ui/src>  # <why>`.
 # An entry that no longer matches anything fails the check, so remove it with
 # the code it covers.
-opacity-dim components/ColoringRulesPanel.tsx  # disabled control; the shared controls replace it
 opacity-dim components/debug/DebugLevelControl.tsx  # disabled control; the shared controls replace it
 opacity-dim components/pcap/PcapUploader.tsx  # upload area while a capture is analysed
 opacity-dim components/simulation/ConfigPicker.tsx  # picker while a config is converted
-opacity-dim components/simulation/ConfigPickerList.tsx  # disabled control; the shared controls replace it
-opacity-dim components/simulation/InterfacePicker.tsx  # disabled control; the shared controls replace it
-opacity-dim components/wizard/StartingPointStep.tsx  # disabled control; the shared controls replace it
 opacity-dim pages/DashboardPage.tsx  # decorative icon, carries no text
-opacity-dim pages/WalkAnalyzerPage.tsx  # disabled control; the shared controls replace it
-opacity-dim pages/WalkValidatorPage.tsx  # disabled control; the shared controls replace it
 opacity-dim pages/config-diff/FileUploadZone.tsx  # disabled control; the shared controls replace it
 opacity-dim styles/themeComponents.ts  # disabled control; the shared controls replace it
