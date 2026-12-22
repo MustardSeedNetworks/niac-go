@@ -1,10 +1,7 @@
 package tokenstore
 
 import (
-	"errors"
 	"net/http"
-	"os"
-	"path/filepath"
 	"strconv"
 	"sync"
 	"testing"
@@ -122,88 +119,6 @@ func TestTokenStore_EmptyStore(t *testing.T) {
 	}
 	if _, ok := store.Lookup("anything"); ok {
 		t.Errorf("empty store accepted lookup")
-	}
-}
-
-// TestTokenStore_LoadTokenFile_HappyPath covers the canonical
-// successful load: 0o600 file, two entries (RO + RW), correctly
-// decoded into ScopedToken values that the auth middleware can use.
-func TestTokenStore_LoadTokenFile_HappyPath(t *testing.T) {
-	tmpDir := t.TempDir()
-	path := filepath.Join(tmpDir, "tokens.json")
-
-	body := `{"tokens":[
-		{"value":"ro-secret","scope":"read-only"},
-		{"value":"rw-secret","scope":"read-write"}
-	]}`
-	if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
-		t.Fatalf("write token file: %v", err)
-	}
-
-	tokens, err := LoadTokenFile(path)
-	if err != nil {
-		t.Fatalf("LoadTokenFile: %v", err)
-	}
-	if len(tokens) != 2 {
-		t.Fatalf("decoded token count = %d, want 2", len(tokens))
-	}
-	wantScopes := map[string]TokenScope{
-		"ro-secret": ScopeReadOnly,
-		"rw-secret": ScopeReadWrite,
-	}
-	for _, tok := range tokens {
-		want, ok := wantScopes[tok.Value]
-		if !ok {
-			t.Errorf("unexpected token %q", tok.Value)
-			continue
-		}
-		if tok.Scope != want {
-			t.Errorf("token %q scope = %v, want %v", tok.Value, tok.Scope, want)
-		}
-	}
-}
-
-// TestTokenStore_LoadTokenFile_RejectsEmptyValue asserts an empty
-// "value" field is a load error — an empty-token entry would silently
-// degrade the auth check to always-pass.
-func TestTokenStore_LoadTokenFile_RejectsEmptyValue(t *testing.T) {
-	tmpDir := t.TempDir()
-	path := filepath.Join(tmpDir, "tokens.json")
-
-	body := `{"tokens":[{"value":"","scope":"read-write"}]}`
-	if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
-		t.Fatalf("write token file: %v", err)
-	}
-
-	_, err := LoadTokenFile(path)
-	if err == nil {
-		t.Fatal("LoadTokenFile accepted an empty value; expected refusal")
-	}
-	if !errors.Is(err, ErrEmptyTokenValue) {
-		t.Errorf("LoadTokenFile returned %v, want ErrEmptyTokenValue", err)
-	}
-}
-
-// TestTokenStore_LoadTokenFile_RejectsInvalidScope asserts an unknown
-// scope literal is rejected at load time so operators get a clear
-// error instead of a token that silently downgrades to RO.
-func TestTokenStore_LoadTokenFile_RejectsInvalidScope(t *testing.T) {
-	tmpDir := t.TempDir()
-	path := filepath.Join(tmpDir, "tokens.json")
-
-	// "admin" became a valid scope in #743; "superuser" remains
-	// unknown and exercises the reject path.
-	body := `{"tokens":[{"value":"x","scope":"superuser"}]}`
-	if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
-		t.Fatalf("write token file: %v", err)
-	}
-
-	_, err := LoadTokenFile(path)
-	if err == nil {
-		t.Fatal("LoadTokenFile accepted an unknown scope; expected refusal")
-	}
-	if !errors.Is(err, ErrInvalidTokenScope) {
-		t.Errorf("LoadTokenFile returned %v, want ErrInvalidTokenScope", err)
 	}
 }
 

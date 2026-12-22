@@ -53,3 +53,7 @@ func readPrivateFile(path string, opts securedir.Options) ([]byte, error) {
 	}
 	return raw, nil
 }
+
+// ownLikeDirectory has nothing to do: the file inherits the access list of its
+// directory.
+func ownLikeDirectory(*os.Root, string) error { return nil }

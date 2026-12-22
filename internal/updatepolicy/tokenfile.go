@@ -14,6 +14,8 @@ import (
 	"path/filepath"
 
 	"github.com/MustardSeedNetworks/roots/pkg/atomicfile"
+
+	"github.com/MustardSeedNetworks/niac-go/internal/api/tokenstore"
 )
 
 // The API token file is configured on the daemon, which the update verb is not:
@@ -181,7 +183,8 @@ func reportDropped(ctx context.Context, dropped error) error {
 	return dropped
 }
 
-// keepFile makes name in to what it is in from. Both roots refuse a path that
+// keepFile makes name in to what it is in from, less what the restored release
+// could not read ([tokenstore.ForRestored]). Both roots refuse a path that
 // leaves them, by a link too.
 func keepFile(from, to *os.Root, name string) error {
 	data, err := readCapped(from, name)
@@ -200,7 +203,12 @@ func keepFile(from, to *os.Root, name string) error {
 	// Written in place, so a file that is there keeps its owner and access
 	// list. Half a file is never read: the service is stopped, and an update
 	// that is cut short here starts over from whole copies of both states.
-	_, statErr := to.Stat(name)
+	restored, statErr := readCapped(to, name)
+	if statErr == nil {
+		if data, err = tokenstore.ForRestored(data, restored); err != nil {
+			return err
+		}
+	}
 	if err = to.WriteFile(name, data, tokenRecordMode); err != nil || statErr == nil {
 		return err
 	}
@@ -252,4 +260,26 @@ func readCapped(root *os.Root, name string) ([]byte, error) {
 	}
 
 	return data, nil
+}
+
+// RecordedTokenFile is the token file the daemon last recorded in dataDir, or
+// "". Only a file directly in dataDir is returned: the service account can write
+// there, and a caller running as root must not be led through a link of its
+// making.
+func RecordedTokenFile(dataDir string) string {
+	root, err := os.OpenRoot(dataDir)
+	if err != nil {
+		return ""
+	}
+	defer func() { _ = root.Close() }()
+	data, err := readCapped(root, recordName)
+	if err != nil {
+		return ""
+	}
+	var record tokenRecord
+	if json.Unmarshal(data, &record) != nil || record.Path == "" || record.Path != filepath.Base(record.Path) {
+		return ""
+	}
+
+	return filepath.Join(dataDir, record.Path)
 }

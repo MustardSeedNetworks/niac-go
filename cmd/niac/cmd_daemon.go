@@ -109,7 +109,7 @@ func addDaemonCommand(root *cobra.Command, services *serviceOptions, info versio
   export NIAC_API_TOKEN=$(openssl rand -base64 32)
   niac daemon
 
-  # Use a token file with scoped tokens (read-only / read-write)
+  # Use a token file with scoped tokens (see 'niac token')
   niac daemon --token-file /etc/niac/tokens.json
 
   # Permit routed labs on an operator-managed access port
@@ -189,8 +189,7 @@ func addDaemonCommand(root *cobra.Command, services *serviceOptions, info versio
 	daemonCmd.Flags().
 		StringVar(&options.tokenFile, "token-file", "",
 			"Path to a 0600 JSON file with scoped tokens (overrides --api-token / NIAC_API_TOKEN). "+
-				"Schema: {\"tokens\":[{\"value\":\"...\",\"scope\":\"read-only|read-write\"}]}. "+
-				"Re-read on SIGHUP.")
+				"Manage it with 'niac token'; a change takes effect within seconds.")
 
 	root.AddCommand(daemonCmd)
 }

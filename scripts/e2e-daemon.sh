@@ -39,7 +39,8 @@ if [ "$#" -eq 2 ]; then
 else
   data_root=$(mktemp -d)
 fi
-printf '%s' '{"tokens":[{"value":"niac-e2e-admin-token","scope":"admin"}]}' >"$data_root/tokens.json"
+# The SHA-256 of niac-e2e-admin-token.
+printf '%s' '{"tokens":[{"name":"e2e","sha256":"772876ab72fd8b70ccfb50ad310d740d86e2b88f62e970d82c1c277dae56bc69","scope":"admin"}]}' >"$data_root/tokens.json"
 chmod 600 "$data_root/tokens.json"
 
 NIAC_E2E_DRY_RUN_SIMULATION=1 \

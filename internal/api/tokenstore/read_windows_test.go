@@ -12,7 +12,8 @@ import (
 	"github.com/MustardSeedNetworks/roots/pkg/securedir"
 )
 
-const tokenBody = `{"tokens":[{"value":"rw-secret","scope":"read-write"}]}`
+const tokenBody = `{"tokens":[{"name":"rw","sha256":"` +
+	`0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef","scope":"read-write"}]}`
 
 func currentUserSID(t testing.TB) string {
 	t.Helper()
@@ -29,10 +30,13 @@ func trustedOptions(t testing.TB) securedir.Options {
 	return securedir.Options{ExtraTrustedSIDs: []string{currentUserSID(t)}}
 }
 
-func loadTokens(t *testing.T, path string) ([]ScopedToken, error) {
+func loadTokens(t *testing.T, path string) (File, error) {
 	t.Helper()
-	opts := trustedOptions(t)
-	return loadTokenFile(path, func(path string) ([]byte, error) { return readPrivateFile(path, opts) })
+	raw, err := readPrivateFile(path, trustedOptions(t))
+	if err != nil {
+		return File{}, err
+	}
+	return ParseFile(raw)
 }
 
 // setDACL replaces the file's DACL with a protected one written in SDDL.
@@ -59,12 +63,12 @@ func TestLoadTokenFileAcceptsPrivateFileOnWindows(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	tokens, err := loadTokens(t, path)
+	file, err := loadTokens(t, path)
 	if err != nil {
 		t.Fatalf("loadTokens refused a private file: %v", err)
 	}
-	if len(tokens) != 1 || tokens[0].Value != "rw-secret" || tokens[0].Scope != ScopeReadWrite {
-		t.Fatalf("tokens = %+v", tokens)
+	if tokens, old := file.Accepted(); len(tokens) != 1 || old != 0 || tokens[0].Scope != ScopeReadWrite {
+		t.Fatalf("file = %+v", file)
 	}
 }
 

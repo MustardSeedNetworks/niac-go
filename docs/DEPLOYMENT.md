@@ -192,6 +192,14 @@ read-only, read-write and admin scopes) are for automation and work as before.
 A configured token file that does not load (missing, malformed, or with
 permissions anyone else could change) stops the daemon at start, on any listen
 address, rather than running without the tokens.
+
+The token file holds each token's name, scope and SHA-256 digest, not the token.
+`niac token create` makes one and prints it once, `niac token list` shows the
+names and scopes, and `niac token revoke --name <name>` removes one. The running
+daemon applies a change within seconds. Tokens in the format of releases before
+this one, which held the token itself, are not accepted: see
+[BREAKING_CHANGES.md](BREAKING_CHANGES.md#api-tokens-are-kept-as-digests).
+
 `niac status`, `niac simulation` and the other commands that talk to a running
 daemon use `NIAC_API_TOKEN` when it is set, and otherwise, for a daemon on
 this host only, the credential the daemon writes to `<data dir>/cli/token`.
@@ -452,20 +460,19 @@ The service loads the token file only if SYSTEM or Administrators own it and
 every directory above it, no other account can write, delete or re-ACL it, and
 nothing on the path is a symbolic link or junction. Windows has no permission
 bits, so that ACL check replaces the mode check Linux and macOS use. Create the
-file inside the installer's directory, as UTF-8 without a byte-order mark (the
-default encoding of Windows PowerShell 5.1's `Out-File` and `Set-Content` is
-not), so it inherits that directory's ACL. From an elevated shell:
+file inside the installer's directory, so it inherits that directory's ACL. The
+command prints the token once. From an elevated shell:
 
 ```powershell
 $dir = "$env:ProgramData\NiAC"
-$json = '{"tokens":[{"value":"<random token>","scope":"read-write"}]}'
-[IO.File]::WriteAllText("$dir\tokens.json", $json, (New-Object Text.UTF8Encoding $false))
+niac token create --name backup-script --scope read-write --token-file "$dir\tokens.json"
 [Environment]::SetEnvironmentVariable("NIAC_API_TOKEN_FILE", "$dir\tokens.json", "Machine")
 [Environment]::SetEnvironmentVariable("NIAC_LISTEN_ADDR", "0.0.0.0:8445", "Machine")
 Restart-Service NiACSimulator
 ```
 
-The service reads both at start. A token file another account can write, such as one granted to Users or
+The service reads both variables at start, and a later change to the file within
+seconds. A token file another account can write, such as one granted to Users or
 copied from a user's profile, is refused: the service logs why and serves
 nothing. The check judges who can change the file, not who can read it, so keep
 the file in `%ProgramData%\NiAC`, whose ACL admits only SYSTEM and

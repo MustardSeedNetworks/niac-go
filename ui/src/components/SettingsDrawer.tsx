@@ -45,6 +45,7 @@ import { cn } from '../styles/themeUtils';
 import { ActionFailure } from '../ui/ActionFailure';
 import { ConnectionStatus } from '../ui/ConnectionStatus';
 import { AccountSettings } from './AccountSettings';
+import { ApiTokenNotice } from './ApiTokenNotice';
 import { AttachmentPoliciesSettings } from './AttachmentPoliciesSettings';
 import { HealthSettings } from './HealthSettings';
 import { LibraryBackupSettings } from './LibraryBackupSettings';
@@ -112,6 +113,7 @@ export function SettingsDrawer({
         label={t('drawer.tabsLabel')}
       >
         <div className="stack-xl">
+          <ApiTokenNotice />
           {activeTab === 'appearance' && <AppearanceSection />}
           {activeTab === 'account' && signedIn && <AccountSettings />}
           {activeTab === 'daemon' && (

@@ -6,6 +6,9 @@ import '../i18n';
 import { SettingsDrawer } from './SettingsDrawer';
 
 vi.mock('../api/requestCore', () => ({ request: vi.fn().mockResolvedValue({}) }));
+vi.mock('../api/api-tokens', () => ({
+  fetchApiTokenStatus: vi.fn().mockResolvedValue({ notAccepted: 0 }),
+}));
 const scope = vi.hoisted(() => ({ isAdmin: true, signedIn: true }));
 vi.mock('../contexts/ScopeContext', () => ({ useScope: () => scope }));
 

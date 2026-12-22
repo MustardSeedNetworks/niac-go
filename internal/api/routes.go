@@ -642,6 +642,7 @@ func (s *Server) registerTopologyReadOnlyRoutes(reg *route.Registrar) {
 		{Path: "/api/v1/neighbors", Handler: s.handleNeighbors, Auth: true, Methods: []string{http.MethodGet}},
 		// #762: scope discovery — safe GET, no CSRF / write wrappers needed.
 		{Path: "/api/v1/auth/scope", Handler: s.handleAuthScope, Auth: true, Methods: []string{http.MethodGet}},
+		{Path: "/api/v1/api-tokens", Handler: s.handleAPITokens, Auth: true, Methods: []string{http.MethodGet}},
 	})
 }
 
@@ -804,6 +805,11 @@ func (s *Server) startWorkers(alertEvery time.Duration) {
 	s.workers.Add("api-cli-pin", restart, func(ctx context.Context) error {
 		return s.cliPinLoop(ctx, cliPinCheckEvery)
 	})
+	if s.cfg.TokenFile != "" {
+		s.workers.Add("api-token-file", restart, func(ctx context.Context) error {
+			return s.tokenFileLoop(ctx, tokenFileCheckEvery)
+		})
+	}
 	if s.libraryReady() {
 		s.workers.Add("api-library-warm", restart, s.warmLibraryList)
 	}

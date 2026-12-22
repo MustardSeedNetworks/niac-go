@@ -26,7 +26,7 @@ func writeTokenFile(t *testing.T, dir, value, scope string) string {
 	t.Helper()
 	path := filepath.Join(dir, "tokens.json")
 	body, err := json.Marshal(map[string]any{
-		"tokens": []map[string]string{{"value": value, "scope": scope}},
+		"tokens": []tokenstore.Entry{testEntry(t, value, scope)},
 	})
 	if err != nil {
 		t.Fatalf("marshal token file body: %v", err)
@@ -214,10 +214,20 @@ func TestDaemon_ReloadTokens_PreservesPreviousTokensOnBadFile(t *testing.T) {
 func mustMarshalSingleToken(t *testing.T, value, scope string) []byte {
 	t.Helper()
 	body, err := json.Marshal(map[string]any{
-		"tokens": []map[string]string{{"value": value, "scope": scope}},
+		"tokens": []tokenstore.Entry{testEntry(t, value, scope)},
 	})
 	if err != nil {
 		t.Fatalf("marshal token file body: %v", err)
 	}
 	return body
+}
+
+func testEntry(t *testing.T, value, scope string) tokenstore.Entry {
+	t.Helper()
+	entry, err := tokenstore.NewEntry("test", value, scope)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	return entry
 }

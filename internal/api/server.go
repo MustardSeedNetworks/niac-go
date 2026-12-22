@@ -282,10 +282,11 @@ type ServerConfig struct {
 	// at tokenstore.ScopeReadWrite (back-compat with the pre-Wave-2 contract).
 	Token string
 	// TokenFile, when non-empty, points at a 0o600 JSON file with the
-	// shape `{"tokens":[{"value":"...","scope":"read-only|read-write"}]}`.
+	// shape `{"tokens":[{"name":"...","sha256":"...","scope":"read-only"}]}`,
+	// which `niac token` writes.
 	// If both Token and TokenFile are set, TokenFile wins and a one-shot
 	// INFO is logged so the operator knows the env var was ignored. The
-	// file is re-read on SIGHUP via Server.ReloadTokensFromFile.
+	// file is re-read when it changes, and on SIGHUP.
 	TokenFile    string
 	Stack        *protocols.Stack
 	Config       *config.Config
@@ -553,6 +554,8 @@ type Server struct {
 	// tokenFileErr is why ServerConfig.TokenFile did not load; Start refuses
 	// to serve with it set.
 	tokenFileErr error
+	// oldTokens counts the token file's entries that are not accepted.
+	oldTokens atomic.Int64
 	// account is the human login: the administrator, setup, recovery and
 	// browser sessions. Opened by Start; nil before it.
 	account *account.Account
@@ -620,7 +623,7 @@ func NewServer(cfg ServerConfig) *Server {
 	srv.sseHub.SetMask(srv.streamMask())
 	// NIAC is in the fleet table, so NewDirectory cannot fail.
 	srv.siblings, _ = fleet.NewDirectory(fleet.NIAC)
-	srv.tokens, srv.tokenFileErr = initialTokenStore(cfg)
+	srv.tokens, srv.tokenFileErr = srv.initialTokenStore(cfg)
 	srv.startUpdateTrigger = cfg.StartUpdateTrigger
 	return srv
 }
@@ -648,37 +651,6 @@ func bootstrapLibraryContent(lib *library.Library) {
 	}
 }
 
-// initialTokenStore seeds the bearer-token store at construction time.
-// Precedence (matches the daemon flag help):
-//  1. cfg.TokenFile non-empty: load the JSON file. A file that does not load
-//     is an error Start returns: an operator who configured tokens never gets
-//     a daemon running without them, on any bind.
-//  2. cfg.Token non-empty: a single read-write token.
-//  3. Neither: empty store. Browser sessions and the local CLI credential
-//     still authenticate; no request is let through without one.
-//
-// If both are set we honour the file and log INFO so the operator
-// knows NIAC_API_TOKEN was ignored.
-func initialTokenStore(cfg ServerConfig) (*tokenstore.TokenStore, error) {
-	if cfg.TokenFile != "" {
-		tokens, err := tokenstore.LoadTokenFile(cfg.TokenFile)
-		if err != nil {
-			return tokenstore.NewTokenStore(nil), fmt.Errorf("load the API token file %s: %w", cfg.TokenFile, err)
-		}
-		if cfg.Token != "" {
-			slog.Info("[API] Token file overrides NIAC_API_TOKEN; the env var value will be ignored",
-				"path", cfg.TokenFile, "entries", len(tokens))
-		}
-		return tokenstore.NewTokenStore(tokens), nil
-	}
-	if cfg.Token != "" {
-		return tokenstore.NewTokenStore(
-			[]tokenstore.ScopedToken{{Value: cfg.Token, Scope: tokenstore.ScopeReadWrite}},
-		), nil
-	}
-	return tokenstore.NewTokenStore(nil), nil
-}
-
 // SetTokens atomically rotates the active bearer-token set. Used by
 // the SIGHUP handler when an operator updates the underlying token
 // source (file or env var). In-flight requests under the old token
@@ -691,25 +663,6 @@ func (s *Server) SetTokens(tokens []tokenstore.ScopedToken) {
 		return
 	}
 	s.tokens.Replace(tokens)
-}
-
-// ReloadTokensFromFile re-reads the configured token file and applies
-// the result. Returns (count, error). On error the previous tokens
-// remain active (the caller should log and continue serving).
-//
-// If ServerConfig.TokenFile is empty this is a no-op that returns 0
-// with no error — the daemon's SIGHUP handler distinguishes the
-// file-mode and env-mode paths.
-func (s *Server) ReloadTokensFromFile() (int, error) {
-	if s.cfg.TokenFile == "" {
-		return 0, nil
-	}
-	tokens, err := tokenstore.LoadTokenFile(s.cfg.TokenFile)
-	if err != nil {
-		return 0, err
-	}
-	s.SetTokens(tokens)
-	return len(tokens), nil
 }
 
 // TokenScopeCounts exposes the active token-store breakdown for the

@@ -5,6 +5,7 @@ package tokenstore
 import (
 	"fmt"
 	"os"
+	"syscall"
 )
 
 // readTokenFile refuses a file with any group or other permission bit, then
@@ -23,4 +24,19 @@ func readTokenFile(path string) ([]byte, error) {
 		return nil, fmt.Errorf("read token file %q: %w", path, err)
 	}
 	return raw, nil
+}
+
+// ownLikeDirectory gives a new token file the owner of its directory: in the
+// data directory that is the account the service runs as.
+func ownLikeDirectory(dir *os.Root, name string) error {
+	info, err := dir.Stat(".")
+	if err != nil {
+		return err
+	}
+	stat, ok := info.Sys().(*syscall.Stat_t)
+	if !ok || int(stat.Uid) == os.Geteuid() {
+		return nil
+	}
+
+	return dir.Lchown(name, int(stat.Uid), int(stat.Gid))
 }
