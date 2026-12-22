@@ -721,13 +721,7 @@ export function TopologyPage() {
           a zoom where the grouped overview's names still have room. */}
       {view === 'graph' && (
         <Card className="relative z-0 overflow-hidden">
-          <div
-            ref={names.canvasRef}
-            className="h-[calc(100dvh-2rem)] min-h-[520px] relative"
-            // For the page-thread budget specs: every node handed to the
-            // canvas and the fit landed, so no mount work is still to come.
-            data-settled={revealed.complete && !fitOwed}
-          >
+          <div ref={names.canvasRef} className="h-[calc(100dvh-2rem)] min-h-[520px] relative">
             {!canvasShown ? (
               <CanvasState loading={loading} error={loadError} onRetry={handleRefresh} />
             ) : (
@@ -779,12 +773,12 @@ export function TopologyPage() {
                     edgeTypes={edgeTypes}
                     onlyRenderVisibleElements
                     className={focusedNodeId ? 'topology-focus-active' : undefined}
+                    // Every node handed over and the fit landed (pack-scale specs).
+                    data-settled={revealed.complete && !fitOwed}
                     // A whole pack fits at about 0.17-0.32; names stay 11 px whatever the zoom.
                     minZoom={0.1}
                     maxZoom={2}
-                    defaultEdgeOptions={{
-                      type: 'smoothstep',
-                    }}
+                    defaultEdgeOptions={{ type: 'smoothstep' }}
                     proOptions={{ hideAttribution: true }}
                     forceColorMode={effectiveTheme}
                   >
