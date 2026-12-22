@@ -100,7 +100,7 @@ func (s *Server) handleLibraryDraftList(w http.ResponseWriter, r *http.Request) 
 	}
 	if hidesCredentials(r) {
 		for i := range entries {
-			entries[i].Revision = ""
+			entries[i].Revision, entries[i].SizeBytes = "", 0
 		}
 	}
 	resolver().WriteJSON(w, r, http.StatusOK, entries)

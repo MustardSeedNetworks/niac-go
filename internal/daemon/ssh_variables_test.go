@@ -38,7 +38,7 @@ func TestUpgradedScenariosWithAnOldSSHVariable(t *testing.T) {
 	} {
 		writeScenario(t, path, content)
 	}
-	const rename = "rename it to NIAC_SSH_EDGE_PASSWORD"
+	const rename = "a new variable, such as NIAC_SSH_EDGE_PASSWORD,"
 	for root, want := range map[string]string{libraryRoot: "library-old.yaml", configDir: "old.yaml"} {
 		findings := sshVariableFindings(root)
 		if len(findings) != 1 {

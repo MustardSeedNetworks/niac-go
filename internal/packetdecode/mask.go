@@ -25,8 +25,8 @@ var (
 )
 
 // MaskFrame returns a copy of frame without the credentials it carries: the
-// fields that hold one (an SNMP community, an FTP password, an HTTP
-// Authorization header) and every one of secrets are overwritten. Lengths and
+// fields that hold one or let a guess be tested (see maskSNMP, an FTP password,
+// an HTTP Authorization header) and every one of secrets are overwritten. Lengths and
 // offsets do not change, so the copy dissects like the original. Its transport
 // checksum becomes zero, since the real one would confirm a guess.
 func MaskFrame(frame []byte, link layers.LinkType, secrets []string) []byte {
@@ -55,6 +55,11 @@ func MaskText(text string, secrets []string) string {
 
 func maskFrame(frame []byte, tree []Node, secrets []string) ([]byte, bool) {
 	masked := slices.Clone(frame)
+	onSNMPPort := slices.ContainsFunc(tree, func(node Node) bool { return node.Field == "snmp" })
+	for _, start := range udpPayloads(tree) {
+		maskSNMP(masked, start, onSNMPPort)
+	}
+	// A preview is cut short, but its tree was read from the whole frame.
 	fillNodes(masked, tree, maskByte, func(node Node) bool { return node.Field == fieldSNMPCommunity })
 	if usesPort(tree, ftpControlPort) {
 		maskMatches(masked, ftpPassword)

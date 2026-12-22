@@ -33,18 +33,24 @@ const SSHEnvPrefix = "NIAC_SSH_"
 var sshEnv = regexp.MustCompile(`^` + SSHEnvPrefix + `[A-Za-z0-9_]+$`)
 
 // CheckSSHEnv refuses a variable a scenario may not take an SSH password from,
-// and says what to rename it to.
+// and says what to do instead. It never says to rename the variable: another
+// program, or NIAC itself, may read it.
 func CheckSSHEnv(name string) error {
 	if sshEnv.MatchString(name) {
 		return nil
 	}
-	renamed := SSHEnvPrefix + strings.TrimPrefix(name, "NIAC_")
-	if !sshEnv.MatchString(renamed) {
+	suggested := SSHEnvPrefix + strings.TrimPrefix(name, "NIAC_")
+	if name == "" || !sshEnv.MatchString(suggested) {
 		return fmt.Errorf("ssh.password_env must name an environment variable that starts with %s", SSHEnvPrefix)
 	}
+	if name == "NIAC_API_TOKEN" {
+		return fmt.Errorf("ssh.password_env is %s, the daemon's own API token: give the device a password of its "+
+			"own in a new variable, such as %sPASSWORD, in the daemon's environment and name that here",
+			name, SSHEnvPrefix)
+	}
 
-	return fmt.Errorf("ssh.password_env is %s, and its name must start with %s: rename it to %s "+
-		"here and in the daemon's environment", name, SSHEnvPrefix, renamed)
+	return fmt.Errorf("ssh.password_env is %s, and its name must start with %s: put the password in a new "+
+		"variable, such as %s, in the daemon's environment and name that here", name, SSHEnvPrefix, suggested)
 }
 
 // JSONSchemaExtend makes username and password_env a pair: a login needs both.

@@ -128,19 +128,20 @@ func (s *Server) publishSecrets() {
 	retain(&s.configSecrets, found)
 }
 
-// maxRetainedSecrets bounds what retain keeps.
-const maxRetainedSecrets = 4096
+// maxRetainedSecrets bounds the replaced credentials retain keeps: each is
+// searched for in every packet a read-only client is sent.
+const maxRetainedSecrets = 256
 
 // retain adds found to the credentials kept in known. One that is replaced
 // stays: captured frames and log lines from before the change still carry it,
 // and they last until the daemon stops. The oldest go when there are too many.
 func retain(known *atomic.Pointer[[]string], found []string) {
-	var all []string
+	var replaced []string
 	if held := known.Load(); held != nil {
-		all = slices.DeleteFunc(slices.Clone(*held), func(old string) bool { return slices.Contains(found, old) })
+		replaced = slices.DeleteFunc(slices.Clone(*held), func(old string) bool { return slices.Contains(found, old) })
+		replaced = replaced[max(0, len(replaced)-maxRetainedSecrets):]
 	}
-	all = append(all, found...)
-	all = all[max(0, len(all)-maxRetainedSecrets):]
+	all := slices.Concat(replaced, found)
 	known.Store(&all)
 }
 

@@ -97,7 +97,8 @@ func scenarioSecrets() []string {
 }
 
 func plantedSecrets() []string {
-	return append(scenarioSecrets(), "plantedcomment", "plantedwebhook", "plantedretired")
+	return slices.Concat(scenarioSecrets(), usmSecrets(),
+		[]string{"plantedcomment", "plantedwebhook", "plantedretired"})
 }
 
 // credentialServer holds a credential everywhere NIAC can: a running scenario,
@@ -207,7 +208,31 @@ func plantedFrames(t *testing.T) [][]byte {
 		plantedFrame(t, &layers.UDP{SrcPort: 40000, DstPort: 161}, snmpGet(t, "plantedcommunity")),
 		plantedFrame(t, &layers.UDP{SrcPort: 40000, DstPort: 161}, snmpGet(t, "plantedcomment")),
 		plantedFrame(t, &layers.TCP{SrcPort: 40001, DstPort: 21, PSH: true, ACK: true}, []byte("PASS plantedftp\r\n")),
+		plantedFrame(t, &layers.UDP{SrcPort: 40000, DstPort: 161}, snmpV3("plantedengine")),
+		plantedFrame(t, &layers.UDP{SrcPort: 40000, DstPort: 1162}, snmpV3("plantedengine")),
 	}
+}
+
+// usmSecrets are the parts of an SNMPv3 message a password guess can be tested
+// against: the digest, the salt, and more than one block of the encrypted PDU.
+func usmSecrets() []string {
+	return []string{"planteddigst", "plantslt", "plantedencryptedpayload"}
+}
+
+// snmpV3 is an authenticated and encrypted SNMPv3 message.
+func snmpV3(engineID string) []byte {
+	tlv := func(tag byte, parts ...[]byte) []byte {
+		value := bytes.Join(parts, nil)
+		return append([]byte{tag, byte(len(value))}, value...)
+	}
+	number := func(v byte) []byte { return tlv(0x02, []byte{v}) }
+	text := func(v string) []byte { return tlv(0x04, []byte(v)) }
+	secrets := usmSecrets()
+	usm := tlv(0x30, text(engineID), number(1), number(1), text("ops"), text(secrets[0]), text(secrets[1]))
+
+	header := tlv(0x30, number(1), number(1), text("\x03"), number(3))
+
+	return tlv(0x30, number(3), header, tlv(0x04, usm), text(secrets[2]))
 }
 
 func snmpGet(t *testing.T, community string) []byte {
@@ -383,7 +408,7 @@ func TestReadOnlyTokenSeesNoCredentials(t *testing.T) {
 	}
 
 	// Without this the test would pass on a server that holds nothing.
-	want := append(scenarioSecrets(), "plantedcomment", "plantedwebhook")
+	want := slices.Concat(scenarioSecrets(), usmSecrets(), []string{"plantedcomment", "plantedwebhook"})
 	if found := exposed(editorSaw.String(), want); len(found) != len(want) {
 		t.Errorf("a read-write token saw only %v of %v, so the rest were not planted", found, want)
 	}
@@ -517,7 +542,8 @@ func TestReadOnlyCaptureFilterCannotProbe(t *testing.T) {
 	// The first letters of plantedcommunity in the first frame, and its checksum.
 	frame := plantedFrames(t)[0]
 	at := bytes.Index(frame, []byte("plantedcommunity"))
-	const udpChecksum = 40
+	const udpChecksum, tcpChecksum = 40, 50
+	ftp := plantedFrames(t)[2]
 	count := func(token, filter string) string {
 		req := httptest.NewRequest(http.MethodGet,
 			"/api/v1/sessions/default/capture/export?filter="+url.QueryEscape(filter), nil)
@@ -530,8 +556,9 @@ func TestReadOnlyCaptureFilterCannotProbe(t *testing.T) {
 		return rec.Header().Get("X-Niac-Frame-Count")
 	}
 	for name, filter := range map[string]string{
-		"the community": fmt.Sprintf("ether[%d:4] = 0x%x", at, frame[at:at+4]),
-		"the checksum":  fmt.Sprintf("ether[%d:2] = 0x%x", udpChecksum, frame[udpChecksum:udpChecksum+2]),
+		"the community":    fmt.Sprintf("ether[%d:4] = 0x%x", at, frame[at:at+4]),
+		"the UDP checksum": fmt.Sprintf("udp and ether[%d:2] = 0x%x", udpChecksum, frame[udpChecksum:udpChecksum+2]),
+		"the TCP checksum": fmt.Sprintf("tcp and ether[%d:2] = 0x%x", tcpChecksum, ftp[tcpChecksum:tcpChecksum+2]),
 	} {
 		if got := count(editorToken, filter); got == "0" {
 			t.Errorf("%s: a read-write token matched nothing, so the filter is wrong", name)
@@ -540,8 +567,8 @@ func TestReadOnlyCaptureFilterCannotProbe(t *testing.T) {
 			t.Errorf("%s: a read-only token learned that %s frames match", name, got)
 		}
 	}
-	if got := count(viewerToken, "udp port 161"); got != "2" {
-		t.Errorf("a filter on what is shown matched %s frames, want 2", got)
+	if got := count(viewerToken, "udp port 161"); got != "3" {
+		t.Errorf("a filter on what is shown matched %s frames, want 3", got)
 	}
 }
 
@@ -577,13 +604,22 @@ func TestMaskKnowsShortAndReplacedCredentials(t *testing.T) {
 	}
 }
 
+// The engine ID is public, so it stays: a masked message still says whose it is.
+func TestMaskKeepsTheEngineID(t *testing.T) {
+	frame := plantedFrame(t, &layers.UDP{SrcPort: 40000, DstPort: 162}, snmpV3("engine-1"))
+	got := credentialServer(t).streamMask().Frame(frame, layers.LinkTypeEthernet)
+	if !bytes.Contains(got, []byte("engine-1")) || len(got) != len(frame) {
+		t.Errorf("masked frame = %q", got)
+	}
+}
+
 func TestRetainIsBounded(t *testing.T) {
 	var known atomic.Pointer[[]string]
 	for i := range maxRetainedSecrets + 10 {
 		retain(&known, []string{strconv.Itoa(i), "current"})
 	}
 	got := *known.Load()
-	if len(got) != maxRetainedSecrets || got[len(got)-1] != "current" || slices.Contains(got, "0") {
+	if len(got) != maxRetainedSecrets+2 || got[len(got)-1] != "current" || slices.Contains(got, "0") {
 		t.Errorf("%d credentials are held, ending in %q", len(got), got[len(got)-1])
 	}
 }

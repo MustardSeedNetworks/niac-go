@@ -2,6 +2,7 @@ package daemon
 
 import (
 	"bytes"
+	"errors"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -25,40 +26,82 @@ func warnSSHVariables() {
 func sshVariableFindings(root string) map[string]string {
 	findings := map[string]string{}
 	dir, err := os.OpenRoot(root)
-	if err != nil {
+	if errors.Is(err, fs.ErrNotExist) {
 		return findings // most installs lack most of these directories
 	}
+	if err != nil {
+		logUnchecked(root, err)
+		return findings
+	}
 	defer func() { _ = dir.Close() }()
-	_ = fs.WalkDir(dir.FS(), ".", func(path string, entry fs.DirEntry, err error) error {
-		ext := strings.ToLower(filepath.Ext(path))
-		if err != nil || !entry.Type().IsRegular() || (ext != ".yaml" && ext != ".yml") {
-			return nil //nolint:nilerr // the migration has already reported what cannot be read
-		}
-		content, readErr := dir.ReadFile(path)
-		if readErr != nil || !bytes.Contains(content, []byte("password_env")) {
-			return nil //nolint:nilerr // as above
-		}
-		scenario, parseErr := converter.ParseYAMLConfig(content)
-		if parseErr != nil {
-			return nil //nolint:nilerr // a scenario that does not parse says so where it is used
-		}
-		var devices []string
-		eachScenarioDevice(scenario, func(device converter.Device) {
-			if device.SSH == nil || device.SSH.PasswordEnv == "" {
-				return
-			}
-			if checkErr := converter.CheckSSHEnv(device.SSH.PasswordEnv); checkErr != nil {
-				devices = append(devices, "device "+device.Name+": "+checkErr.Error())
-			}
-		})
-		if len(devices) > 0 {
-			findings[filepath.Join(root, path)] = strings.Join(devices, "; ")
-		}
 
-		return nil
-	})
+	for _, name := range scenarioFiles(root, dir) {
+		path := filepath.Join(root, name)
+		devices, checkErr := devicesWithOldSSHVariable(dir, name)
+		if checkErr != nil {
+			logUnchecked(path, checkErr)
+		}
+		if len(devices) > 0 {
+			findings[path] = strings.Join(devices, "; ")
+		}
+	}
 
 	return findings
+}
+
+func logUnchecked(path string, err error) {
+	logging.Warningf("Could not check %s for SSH variables to change: %v", path, err)
+}
+
+// scenarioFiles lists the YAML files below root, logging what it cannot list.
+func scenarioFiles(root string, dir *os.Root) []string {
+	var names []string
+	err := fs.WalkDir(dir.FS(), ".", func(name string, entry fs.DirEntry, err error) error {
+		if err != nil {
+			logUnchecked(filepath.Join(root, name), err)
+			if entry != nil && entry.IsDir() {
+				return fs.SkipDir
+			}
+			return nil
+		}
+		ext := strings.ToLower(filepath.Ext(name))
+		if entry.Type().IsRegular() && (ext == ".yaml" || ext == ".yml") {
+			names = append(names, name)
+		}
+		return nil
+	})
+	if err != nil {
+		logUnchecked(root, err)
+	}
+
+	return names
+}
+
+// devicesWithOldSSHVariable says, for each device of a scenario whose SSH
+// variable is refused, what to change.
+func devicesWithOldSSHVariable(dir *os.Root, name string) ([]string, error) {
+	content, err := dir.ReadFile(name)
+	if err != nil {
+		return nil, err
+	}
+	if !bytes.Contains(content, []byte("password_env")) {
+		return nil, nil
+	}
+	scenario, err := converter.ParseYAMLConfig(content)
+	if err != nil {
+		return nil, err
+	}
+	var devices []string
+	eachScenarioDevice(scenario, func(device converter.Device) {
+		if device.SSH == nil || device.SSH.PasswordEnv == "" {
+			return
+		}
+		if checkErr := converter.CheckSSHEnv(device.SSH.PasswordEnv); checkErr != nil {
+			devices = append(devices, "device "+device.Name+": "+checkErr.Error())
+		}
+	})
+
+	return devices, nil
 }
 
 func eachScenarioDevice(scenario *converter.Config, visit func(converter.Device)) {

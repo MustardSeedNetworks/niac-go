@@ -105,6 +105,8 @@ func (s *Server) handleLibraryNetworksList(w http.ResponseWriter, r *http.Reques
 	}
 	if hidesCredentials(r) {
 		for i := range entries {
+			// The size of the file counts the credentials that are not shown.
+			entries[i].SizeBytes = 0
 			if entries[i].Error != "" {
 				// A parse error quotes the text it stopped at.
 				entries[i].Error = "This scenario does not load."
