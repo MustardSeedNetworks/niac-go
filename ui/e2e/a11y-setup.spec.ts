@@ -44,6 +44,11 @@ test('sets NIAC up from the keyboard alone', async ({ page, request, browserName
     await tabTo(page, control('setup-secure-skip'));
     await page.keyboard.press('Enter');
 
+    await expect(control('setup-readiness-continue')).toBeVisible();
+    expect(await axeViolations(page), 'readiness').toEqual([]);
+    await tabTo(page, control('setup-readiness-continue'));
+    await page.keyboard.press('Enter');
+
     await expect(control('page-header-title')).toBeVisible();
     await tabTo(page, control('sidebar-desktop').getByTestId('rail-sign-out'));
     await page.keyboard.press('Enter');

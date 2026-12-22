@@ -115,14 +115,19 @@ test.describe('keyboard', () => {
 
   for (const route of ROUTES) {
     test(`${route} reaches every control with a visible focus ring`, async ({ page }) => {
-      // Each log line has a copy button, and other specs keep the log growing.
-      await page.route('**/api/v1/stream/logs', (stream) =>
-        stream.fulfill({
+      // Each log line has a copy button, so the log must not grow during the
+      // walk: the page gets one line, and its reconnects get no answer.
+      let answered = false;
+      await page.route('**/api/v1/stream/logs', async (stream) => {
+        if (answered) return;
+        answered = true;
+        await stream.fulfill({
           contentType: 'text/event-stream',
           body: 'data: {"level":"info","message":"one line"}\n\n',
-        }),
-      );
+        });
+      });
       await gotoRoute(page, route);
+      if (route === '/debug') await expect(page.getByText('one line')).toBeVisible();
       const { reached, ...problems } = await keyboardReport(page);
       expect(problems).toEqual({ withoutRing: [], unreached: [] });
       expect(reached).toBeGreaterThan(5);
