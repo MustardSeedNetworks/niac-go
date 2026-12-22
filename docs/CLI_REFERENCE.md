@@ -2155,9 +2155,12 @@ Examples:
 # Bundle the library's scenarios and the host inventory
 niac support-bundle niac-support.tar.gz
 
-# Include a log captured from the service
+# Include a log captured from the service (Linux)
 journalctl -u niac --no-pager > /tmp/niac.log
 niac support-bundle niac-support.tar.gz --log /tmp/niac.log
+
+# Include the service's log file (Windows, elevated)
+niac support-bundle niac-support.tar.gz --log C:\ProgramData\NiAC\logs\niac.log
 
 # Bundle one scenario instead of the whole library
 niac support-bundle niac-support.tar.gz --config office.yaml

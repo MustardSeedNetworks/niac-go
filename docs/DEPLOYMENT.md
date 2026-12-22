@@ -387,6 +387,17 @@ The service keeps its certificates and the attachment policy in
 only SYSTEM and Administrators. Because only Administrators can read it, run
 `niac` commands that talk to the service from an elevated shell.
 
+The service logs to `%ProgramData%\NiAC\logs\niac.log`. The file rotates at
+10 MB; five older ones are kept, compressed, for up to 30 days. To follow it from
+an elevated shell:
+
+```powershell
+Get-Content "$env:ProgramData\NiAC\logs\niac.log" -Tail 50 -Wait
+```
+
+If the service refuses to start before it can open that file, the reason is in
+Event Viewer under Windows Logs > Application, source `NiACSimulator`.
+
 The service listens on loopback (`127.0.0.1:8445`) unless the machine-level
 `NIAC_LISTEN_ADDR` says otherwise. The MSI adds an inbound rule for TCP 8445 on
 the Domain and Private profiles, never Public; while the service listens on
