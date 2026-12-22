@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"io"
+	"maps"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -76,18 +77,10 @@ type scenarioDiff struct {
 }
 
 func (d *scenarioDiff) mappings(path string, first, second map[string]any) {
-	keys := make([]string, 0, len(first)+len(second))
-	for key := range first {
-		keys = append(keys, key)
-	}
-	for key := range second {
-		if _, both := first[key]; !both {
-			keys = append(keys, key)
-		}
-	}
+	keys := slices.AppendSeq(slices.Collect(maps.Keys(first)), maps.Keys(second))
 	slices.Sort(keys)
 
-	for _, key := range keys {
+	for _, key := range slices.Compact(keys) {
 		at := strings.TrimPrefix(path+"."+key, ".")
 		before, inFirst := first[key]
 		after, inSecond := second[key]
