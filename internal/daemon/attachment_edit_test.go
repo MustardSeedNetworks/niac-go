@@ -3,8 +3,10 @@
 package daemon
 
 import (
+	"fmt"
 	"os"
 	"slices"
+	"sync"
 	"testing"
 
 	"github.com/MustardSeedNetworks/roots/pkg/ifpolicy"
@@ -248,4 +250,33 @@ func TestEditsGoThroughTheHelper(t *testing.T) {
 
 func wirePol(policy fabric.PhysicalAttachmentPolicy) api.AttachmentPolicy {
 	return wire(policy).AttachmentPolicy
+}
+
+// TestChangeAttachmentSurvivesReload covers #3734: the watcher read the file,
+// the change landed, and the watcher then put the old approval back, so the
+// change was answered with the approval it had replaced.
+func TestChangeAttachmentSurvivesReload(t *testing.T) {
+	access := func(vlan uint16) api.AttachmentPolicy {
+		return wirePol(fabric.PhysicalAttachmentPolicy{Interface: "en10", Mode: fabric.ModeAccess, AccessVLAN: vlan})
+	}
+	d, _ := editingDaemon(t, "en10=access:200\n")
+	from, to := uint16(200), uint16(300)
+	for range 100 {
+		var watcher sync.WaitGroup
+		watcher.Go(func() {
+			if err := d.ReloadAttachmentPolicies(); err != nil {
+				t.Error(err)
+			}
+		})
+		_, err := d.ChangeAttachment(api.AttachmentChange{From: access(from), To: access(to)})
+		watcher.Wait()
+		if err != nil {
+			t.Fatal(err)
+		}
+		want := []string{fmt.Sprintf("en10=access:%d", to)}
+		if got := approvedEntries(d); !slices.Equal(got, want) {
+			t.Fatalf("approved = %v, want %v", got, want)
+		}
+		from, to = to, from
+	}
 }

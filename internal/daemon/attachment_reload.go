@@ -32,6 +32,11 @@ func (d *Daemon) ReloadAttachmentPolicies() error {
 	if path == "" {
 		return nil
 	}
+	// Held from the read on: an administrator's change writes the file and the
+	// approvals under this lock, and one made after an unlocked read would be
+	// overwritten with what the file held before it.
+	d.policyMu.Lock()
+	defer d.policyMu.Unlock()
 	fromFile, err := attachpolicy.File(path, d.cfg.AttachmentPolicyTrust).Load()
 	if err != nil {
 		return fmt.Errorf("reload %s: %w; the daemon keeps its current approvals", path, err)
@@ -41,9 +46,7 @@ func (d *Daemon) ReloadAttachmentPolicies() error {
 		return fmt.Errorf("reload %s: it contradicts the --attachment-policy flags: %w; "+
 			"the daemon keeps its current approvals", path, err)
 	}
-	d.policyMu.Lock()
 	d.cfg.AttachmentPolicies = merged
-	d.policyMu.Unlock()
 	entries := make([]string, len(merged))
 	for i, policy := range merged {
 		entries[i] = attachpolicy.Format(policy)
