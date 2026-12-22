@@ -210,22 +210,36 @@ func parseWalk(reader io.Reader) ([]WalkEntry, error) {
 	if contentIsSnmprec(buffered) {
 		return parseSnmprec(buffered)
 	}
+	walk, err := parseWalkText(buffered)
+	if err != nil {
+		return nil, err
+	}
+	walk.drops.warn(walk.physicalLines)
 
-	var entries []WalkEntry
+	return walk.entries, nil
+}
 
-	scanner := bufio.NewScanner(buffered)
+// parsedWalk is a net-snmp walk's bindings and the line each one starts on.
+type parsedWalk struct {
+	entries       []WalkEntry
+	lines         []int
+	drops         walkDrops
+	physicalLines int
+}
+
+func parseWalkText(reader io.Reader) (*parsedWalk, error) {
+	walk := &parsedWalk{}
+
+	scanner := bufio.NewScanner(reader)
 	// net-snmp wraps long Hex-STRING and multi-line octet-string values across
 	// several lines; a 30k-OID switch walk can carry lines well over the 64KiB
 	// default token size, so grow the buffer to avoid a mid-walk scan error.
 	scanner.Buffer(make([]byte, 0, walkScanBufInitial), walkScanBufMax)
 
-	lineNum := 0
-	var drops walkDrops
 	lastWasHex := false // previous entry came from a Hex-STRING (may continue)
 
 	records := walkRecordScanner{scanner: scanner}
 	for records.Scan() {
-		lineNum = records.line
 		line := records.text
 
 		// Skip empty lines and comments
@@ -240,31 +254,31 @@ func parseWalk(reader io.Reader) ([]WalkEntry, error) {
 		// carry only whitespace-separated hex octets (no "OID = TYPE:" prefix).
 		// Fold such a line into the previous entry instead of dropping it —
 		// otherwise the parent value is silently truncated and the line lost.
-		if lastWasHex && len(entries) > 0 && isHexContinuation(line) {
-			appendHexContinuation(&entries[len(entries)-1], line)
+		if lastWasHex && len(walk.entries) > 0 && isHexContinuation(line) {
+			appendHexContinuation(&walk.entries[len(walk.entries)-1], line)
 
 			continue
 		}
 
 		entry, parseErr := parseWalkLine(line)
 		if parseErr != nil {
-			drops.add(lineNum, parseErr)
+			walk.drops.add(records.line, parseErr)
 
 			continue
 		}
 
 		lastWasHex = isHexStringLine(line)
-		entries = append(entries, *entry)
+		walk.entries = append(walk.entries, *entry)
+		walk.lines = append(walk.lines, records.line)
 	}
 
 	scanErr := records.Err()
 	if scanErr != nil {
 		return nil, fmt.Errorf("error reading walk file: %w", scanErr)
 	}
+	walk.physicalLines = records.physicalLine
 
-	drops.warn(records.physicalLine)
-
-	return entries, nil
+	return walk, nil
 }
 
 // walkDrops counts the rows a walk parse refuses. They are reported once per

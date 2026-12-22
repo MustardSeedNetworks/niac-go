@@ -64,6 +64,10 @@ Use `niac snmp-walk --help` as the source for current flags. Do not copy old
 command examples into scripts without verifying them against the installed
 binary.
 
+`validate` also compares each binding with the standard MIB modules and warns
+where the value, type or table index contradicts them. See
+[MIB_FACTS.md](MIB_FACTS.md).
+
 ## Sanitization
 
 Run the supported sanitizer before review:

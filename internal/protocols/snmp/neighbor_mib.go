@@ -83,8 +83,8 @@ const (
 	ipRouteProto   = ipRouteEntry + ".9" // Protocol (1=other,2=local,3=netmgmt,4=icmp,etc.)
 	ipRouteAge     = ipRouteEntry + ".10"
 	ipRouteMask    = ipRouteEntry + ".11" // Subnet mask
-	ipRouteInfo    = ipRouteEntry + ".12"
-	ipRouteMetric5 = ipRouteEntry + ".13"
+	ipRouteMetric5 = ipRouteEntry + ".12"
+	ipRouteInfo    = ipRouteEntry + ".13"
 
 	// ipCidrRouteTable (1.3.6.1.2.1.4.24.4), RFC 2096. The table a real
 	// consumer reads: seed's routing collector walks exactly this prefix, and

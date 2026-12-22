@@ -49,7 +49,6 @@ const (
 	defaultIPTTL         = 64   // ipDefaultTTL
 	dot1dBaseTypeTrans   = 2    // dot1dBaseType: transparent-only
 	lldpChassisIDMAC     = 4    // lldpLocChassisIdSubtype: macAddress(4)
-	lldpPortIDIfName     = 5    // lldpLocPortIdSubtype: interfaceName(5)
 	mbpsToBps            = 1_000_000
 )
 
@@ -141,11 +140,10 @@ func emitInterfaces(buf *bytes.Buffer, p Profile, dev DeviceInput, opts BuildOpt
 		emitString(buf, fmt.Sprintf("%s.2.%d", base, i), name)                  // ifDescr
 		emitInteger(buf, fmt.Sprintf("%s.3.%d", base, i), ifTypeEthernetCsmacd) // ifType: ethernetCsmacd
 		emitInteger(buf, fmt.Sprintf("%s.4.%d", base, i), defaultMTU)           // ifMtu
-		// p.IfSpeedMbps is a small literal from the profile table
-		// (max speed100G = 100_000). safeconv.Uint32 clamps + does the
-		// conversion in one place that gosec's flow analysis follows.
-		speedBps := safeconv.Uint32(p.IfSpeedMbps) * mbpsToBps
-		emitGauge32(buf, fmt.Sprintf("%s.5.%d", base, i), speedBps)
+		// ifSpeed cannot express more than 2^32-1 bit/s. RFC 2863 has a faster
+		// interface report that maximum and give its rate in ifHighSpeed.
+		emitGauge32(buf, fmt.Sprintf("%s.5.%d", base, i), safeconv.Uint32(p.IfSpeedMbps*mbpsToBps))
+		emitGauge32(buf, fmt.Sprintf("1.3.6.1.2.1.31.1.1.1.15.%d", i), safeconv.Uint32(p.IfSpeedMbps))
 		emitPhysAddress(buf, fmt.Sprintf("%s.6.%d", base, i), syntheticMAC(dev.Hostname, i))
 		emitInteger(buf, fmt.Sprintf("%s.7.%d", base, i), ifStatusUp) // ifAdminStatus: up
 		emitInteger(buf, fmt.Sprintf("%s.8.%d", base, i), ifStatusUp) // ifOperStatus: up
@@ -175,9 +173,9 @@ func emitIPMIB(buf *bytes.Buffer, p Profile, dev DeviceInput) {
 	ips = append(ips, dev.AdditionalIPs...)
 	for idx, ip := range ips {
 		base := "1.3.6.1.2.1.4.20.1"
-		emitIPAddress(buf, fmt.Sprintf("%s.1.%s", base, ip), ip)           // ipAdEntAddr
-		emitInteger(buf, fmt.Sprintf("%s.2.%s", base, ip), idx+1)          // ipAdEntIfIndex → wraps onto if 1
-		emitString(buf, fmt.Sprintf("%s.3.%s", base, ip), "255.255.255.0") // ipAdEntNetMask
+		emitIPAddress(buf, fmt.Sprintf("%s.1.%s", base, ip), ip)              // ipAdEntAddr
+		emitInteger(buf, fmt.Sprintf("%s.2.%s", base, ip), idx+1)             // ipAdEntIfIndex → wraps onto if 1
+		emitIPAddress(buf, fmt.Sprintf("%s.3.%s", base, ip), "255.255.255.0") // ipAdEntNetMask
 	}
 }
 
@@ -185,19 +183,19 @@ func emitBridgeGroup(buf *bytes.Buffer, p Profile) {
 	// 1.3.6.1.2.1.17.* — BRIDGE-MIB dot1dBase group. Minimal coverage:
 	// just the base address + number of ports. The simulator's
 	// BRIDGE-MIB module fills in the dynamic FDB at runtime.
-	emitString(buf, "1.3.6.1.2.1.17.1.1.0", "00:00:00:00:00:00") // dot1dBaseBridgeAddress
-	emitInteger(buf, "1.3.6.1.2.1.17.1.2.0", p.DefaultIfCount)   // dot1dBaseNumPorts
-	emitInteger(buf, "1.3.6.1.2.1.17.1.3.0", dot1dBaseTypeTrans) // dot1dBaseType: transparent-only
+	emitPhysAddress(buf, "1.3.6.1.2.1.17.1.1.0", "00:00:00:00:00:00") // dot1dBaseBridgeAddress
+	emitInteger(buf, "1.3.6.1.2.1.17.1.2.0", p.DefaultIfCount)        // dot1dBaseNumPorts
+	emitInteger(buf, "1.3.6.1.2.1.17.1.3.0", dot1dBaseTypeTrans)      // dot1dBaseType: transparent-only
 }
 
-func emitLLDPMinimal(buf *bytes.Buffer, _ Profile, dev DeviceInput) {
+func emitLLDPMinimal(buf *bytes.Buffer, p Profile, dev DeviceInput) {
 	// 1.0.8802.1.1.2.* — LLDP-MIB. Just the local-system group; the
 	// runtime LLDP responder populates the remote table when peers
 	// announce themselves.
-	emitInteger(buf, "1.0.8802.1.1.2.1.3.1.0", lldpChassisIDMAC) // lldpLocChassisIdSubtype: macAddress
-	emitString(buf, "1.0.8802.1.1.2.1.3.2.0", syntheticMAC(dev.Hostname, 1))
-	emitInteger(buf, "1.0.8802.1.1.2.1.3.3.0", lldpPortIDIfName) // lldpLocPortIdSubtype: interfaceName
-	emitString(buf, "1.0.8802.1.1.2.1.3.4.0", dev.Hostname)
+	emitInteger(buf, "1.0.8802.1.1.2.1.3.1.0", lldpChassisIDMAC)                  // lldpLocChassisIdSubtype: macAddress
+	emitPhysAddress(buf, "1.0.8802.1.1.2.1.3.2.0", syntheticMAC(dev.Hostname, 1)) // lldpLocChassisId
+	emitString(buf, "1.0.8802.1.1.2.1.3.3.0", dev.Hostname)                       // lldpLocSysName
+	emitString(buf, "1.0.8802.1.1.2.1.3.4.0", p.SysDescr)                         // lldpLocSysDesc
 }
 
 // syntheticMAC derives a deterministic synthetic MAC from the

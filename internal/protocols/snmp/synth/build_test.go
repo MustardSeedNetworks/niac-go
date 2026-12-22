@@ -151,8 +151,7 @@ func TestSyntheticMACIsDeterministicAndLocallyAdministered(t *testing.T) {
 		if !strings.Contains(line, ".1.3.6.1.2.1.2.2.1.6.") {
 			continue
 		}
-		// Line looks like: .1.3.6.1.2.1.2.2.1.6.1 = STRING: "02:AB:CD:..."
-		if !strings.Contains(line, "\"02:") {
+		if !strings.Contains(line, "= Hex-STRING: 02 ") {
 			t.Errorf("synthetic MAC should start with 02 (locally administered), got line: %s", line)
 		}
 	}

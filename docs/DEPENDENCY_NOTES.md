@@ -17,3 +17,6 @@ metadata warnings when install, audit, typecheck, build, and browser tests all p
 
 Go modules should follow Go's minimal version selection. Update direct and meaningful indirect modules through `go
 get` and `go mod tidy`, but avoid pinning unused transitive modules only to make `go list -m -u all` silent.
+
+`github.com/sleepinggenius2/gosmi` is used only by `cmd/niac-mib-facts`, which generates checked-in data. It is not
+linked into the `niac` binary. See [MIB_FACTS.md](MIB_FACTS.md).

@@ -142,7 +142,6 @@ func TestFDBOnlyAttachmentLearnsMACWithoutInventingNeighbor(t *testing.T) {
 	assertMIBValue(t, agent, lldpLocPortTable+".1.3.1", "FastEthernet0/5")
 	assertMIBValue(t, agent, dot1dTpFdbPort+"."+macBytesToOIDIndex(pcMAC), 1)
 	qBridgeIndex := "210." + macBytesToOIDIndex(pcMAC)
-	assertMIBValue(t, agent, dot1qTpFDBAddress+"."+qBridgeIndex, []byte(pcMAC))
 	assertMIBValue(t, agent, dot1qTpFDBPort+"."+qBridgeIndex, 1)
 	assertMIBValue(t, agent, dot1qTpFDBStatus+"."+qBridgeIndex, FDBStatusLearned)
 	assertMIBValue(t, agent, dot1qFDBDynamicCount+".210", uint32(1))

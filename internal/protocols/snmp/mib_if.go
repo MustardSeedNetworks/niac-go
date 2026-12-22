@@ -363,10 +363,17 @@ func (a *Agent) registerIfTableCounters(interfaceName, idxStr string) {
 			}
 		})
 	}
-	for _, oid := range []string{ifInUnknownProtos, ifOutQLen} {
-		fullOID := oid + "." + idxStr
+	idle := []struct {
+		oid  string
+		kind gosnmp.Asn1BER
+	}{
+		{ifInUnknownProtos, gosnmp.Counter32},
+		{ifOutQLen, gosnmp.Gauge32},
+	}
+	for _, column := range idle {
+		fullOID := column.oid + "." + idxStr
 		if a.mib.Get(fullOID) == nil {
-			a.mib.Set(fullOID, &OIDValue{Type: gosnmp.Counter32, Value: uint32(0)})
+			a.mib.Set(fullOID, &OIDValue{Type: column.kind, Value: uint32(0)})
 		}
 	}
 }

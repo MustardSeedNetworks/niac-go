@@ -1,0 +1,412 @@
+[
+  {
+    "module": "SNMPv2-SMI",
+    "url": "https://www.rfc-editor.org/rfc/rfc2578.txt",
+    "sha256": "77ff4095516641cd3cedac996380b8cf442f3a8727a1ea4b27f03f4871d9bdbf"
+  },
+  {
+    "module": "SNMPv2-TC",
+    "url": "https://www.rfc-editor.org/rfc/rfc2579.txt",
+    "sha256": "1bde590451bdd6441af9dc4648ed02529816ea11f5f42b52a5f5d42066ea7440"
+  },
+  {
+    "module": "SNMPv2-CONF",
+    "url": "https://www.rfc-editor.org/rfc/rfc2580.txt",
+    "sha256": "b5ca6c4466c80125a39d7a5f6274cb7711cd7cffc0b4bf015386ca299f0061d1"
+  },
+  {
+    "module": "SNMPv2-MIB",
+    "url": "https://www.rfc-editor.org/rfc/rfc3418.txt",
+    "sha256": "7f3313e0581b841e25ed6785f97d392e2718c51a137018e9e8c8773df20895bf"
+  },
+  {
+    "module": "SNMPv2-TM",
+    "url": "https://www.rfc-editor.org/rfc/rfc3417.txt",
+    "sha256": "874be9c26a2ae30bb1ae17405ca53fa493dc40a0a8bda98fa659b82985e943c0"
+  },
+  {
+    "module": "IF-MIB",
+    "url": "https://www.rfc-editor.org/rfc/rfc2863.txt",
+    "sha256": "3611f3f0accb11f7aacadc37576cce280bfaf0f4d32df38d4efe86a63bac7d64"
+  },
+  {
+    "module": "IP-MIB",
+    "url": "https://www.rfc-editor.org/rfc/rfc4293.txt",
+    "sha256": "88d9bd93fd092b7eeb2db9a9a380d5e07301e58d7ec2d36c90247daf2392deff"
+  },
+  {
+    "module": "IP-FORWARD-MIB",
+    "url": "https://www.rfc-editor.org/rfc/rfc4292.txt",
+    "sha256": "42eed325204a0daae824ca3fc94060d0e66576f7fe6b47764714824e901b43d6"
+  },
+  {
+    "module": "INET-ADDRESS-MIB",
+    "url": "https://www.rfc-editor.org/rfc/rfc4001.txt",
+    "sha256": "b5b990cf15e632b83d4540c9f559e4a6fed87e877d130b647ae8b81e9d579b60"
+  },
+  {
+    "module": "TCP-MIB",
+    "url": "https://www.rfc-editor.org/rfc/rfc4022.txt",
+    "sha256": "f25fd129e01a2096c9352dd2ea3f4216d05a22b8ea4e03756550cbcbaa9d3eaf"
+  },
+  {
+    "module": "UDP-MIB",
+    "url": "https://www.rfc-editor.org/rfc/rfc4113.txt",
+    "sha256": "8387ccefd510e102ccfe0918d1d9572d294afe002710f1d09ff4d5354cc83218"
+  },
+  {
+    "module": "EtherLike-MIB",
+    "url": "https://www.rfc-editor.org/rfc/rfc3635.txt",
+    "sha256": "a863d05343336da19b3a533c8c24794bbb35bc333d0c75af0869b50a8f97650b"
+  },
+  {
+    "module": "OSPF-MIB",
+    "url": "https://www.rfc-editor.org/rfc/rfc4750.txt",
+    "sha256": "6ab343f206a98ee3e2a6228a47b054e5e8c129ea4490cf07f0aabcc8eb8102dc"
+  },
+  {
+    "module": "BGP4-MIB",
+    "url": "https://www.rfc-editor.org/rfc/rfc4273.txt",
+    "sha256": "37f00aaf19f391230e74d1540f0dfdd19d6eacc64e0580d8bec1a1b349a9837e"
+  },
+  {
+    "module": "RMON-MIB",
+    "url": "https://www.rfc-editor.org/rfc/rfc2819.txt",
+    "sha256": "d930bc98c81a62d28e55c9dade724289b4c3d320e564c1cbcae9c7fef780f57d"
+  },
+  {
+    "module": "RMON2-MIB",
+    "url": "https://www.rfc-editor.org/rfc/rfc4502.txt",
+    "sha256": "c4fe41cc1e8a63ee448e6e2263d54ffcd1a607bba2f9f2714f201f66e79cdaf5"
+  },
+  {
+    "module": "TOKEN-RING-RMON-MIB",
+    "url": "https://www.rfc-editor.org/rfc/rfc1513.txt",
+    "sha256": "54f39fffa952865ecb74d710c1661f6cb035c6932aa832d537c459c027e896eb",
+    "rewrite": [
+      [
+        "RFC1271-MIB",
+        "RMON-MIB"
+      ]
+    ]
+  },
+  {
+    "module": "BRIDGE-MIB",
+    "url": "https://www.rfc-editor.org/rfc/rfc4188.txt",
+    "sha256": "f85ce6fb0b5829a4aadc05d94b50c7e44c65dd9caa6936b3cd2ac48eb0b7af5a"
+  },
+  {
+    "module": "P-BRIDGE-MIB",
+    "url": "https://www.rfc-editor.org/rfc/rfc4363.txt",
+    "sha256": "2abcfd71569fc8788644faa0e91a3bc6602e76c7c9e49c5e04c43f91cdcb3183"
+  },
+  {
+    "module": "Q-BRIDGE-MIB",
+    "url": "https://www.rfc-editor.org/rfc/rfc4363.txt",
+    "sha256": "2abcfd71569fc8788644faa0e91a3bc6602e76c7c9e49c5e04c43f91cdcb3183"
+  },
+  {
+    "module": "RSTP-MIB",
+    "url": "https://www.rfc-editor.org/rfc/rfc4318.txt",
+    "sha256": "01edb7558bc81c465649824e1dc9a71495cd5357bca938e4f3a74f73c63d38b9"
+  },
+  {
+    "module": "RIPv2-MIB",
+    "url": "https://www.rfc-editor.org/rfc/rfc1724.txt",
+    "sha256": "48df37c8726485d35e8a0a4d80a8f599a3a6745ff9c27619460d680e93ca7da2"
+  },
+  {
+    "module": "HOST-RESOURCES-MIB",
+    "url": "https://www.rfc-editor.org/rfc/rfc2790.txt",
+    "sha256": "8243d7412aa30c5c975ca15bb222e265f84ecaf590e5327e7c965375bdbcb747"
+  },
+  {
+    "module": "HOST-RESOURCES-TYPES",
+    "url": "https://www.rfc-editor.org/rfc/rfc2790.txt",
+    "sha256": "8243d7412aa30c5c975ca15bb222e265f84ecaf590e5327e7c965375bdbcb747"
+  },
+  {
+    "module": "MTA-MIB",
+    "url": "https://www.rfc-editor.org/rfc/rfc2789.txt",
+    "sha256": "10595f82f244ec03522a40b9b0d8ec45a49b519405016bf732efaaa65e54e138"
+  },
+  {
+    "module": "NETWORK-SERVICES-MIB",
+    "url": "https://www.rfc-editor.org/rfc/rfc2788.txt",
+    "sha256": "cccec3bbb62d89c15de219de4142d740f3684dfa98916b0a9b5b651555bd4a35"
+  },
+  {
+    "module": "UPS-MIB",
+    "url": "https://www.rfc-editor.org/rfc/rfc1628.txt",
+    "sha256": "128903c5a37841e94ec0ddc5d5e6957a5351de1c837ae1bd3dd559febd547b97",
+    "rewrite": [
+      [
+        "OBJECT-IDENTITY, Counter32,",
+        "OBJECT-IDENTITY, mib-2, Counter32,"
+      ]
+    ]
+  },
+  {
+    "module": "ENTITY-MIB",
+    "url": "https://www.rfc-editor.org/rfc/rfc6933.txt",
+    "sha256": "abc183a1bc88af1e9aaeecbfb4a265b2b1f368bfe3d477ca6a117628cd7013fd"
+  },
+  {
+    "module": "UUID-TC-MIB",
+    "url": "https://www.rfc-editor.org/rfc/rfc6933.txt",
+    "sha256": "abc183a1bc88af1e9aaeecbfb4a265b2b1f368bfe3d477ca6a117628cd7013fd"
+  },
+  {
+    "module": "ENTITY-SENSOR-MIB",
+    "url": "https://www.rfc-editor.org/rfc/rfc3433.txt",
+    "sha256": "b5c78f14dbeb8ca93fedd4542a10272a996e13f890d59246ac7860df1a9e8be3"
+  },
+  {
+    "module": "SYSAPPL-MIB",
+    "url": "https://www.rfc-editor.org/rfc/rfc2287.txt",
+    "sha256": "8fed4ef0d75cceb22f1b884247c95a8e0760459df748a1cbb44f8551ecb6dec8"
+  },
+  {
+    "module": "IPV6-MIB",
+    "url": "https://www.rfc-editor.org/rfc/rfc2465.txt",
+    "sha256": "515ba7d76e6a3d74e764c4e9a0eb2696a9ae89a5bcf5838016452f0bdb3dfd16"
+  },
+  {
+    "module": "IPV6-TC",
+    "url": "https://www.rfc-editor.org/rfc/rfc2465.txt",
+    "sha256": "515ba7d76e6a3d74e764c4e9a0eb2696a9ae89a5bcf5838016452f0bdb3dfd16"
+  },
+  {
+    "module": "IPV6-ICMP-MIB",
+    "url": "https://www.rfc-editor.org/rfc/rfc2466.txt",
+    "sha256": "72e0e3cc65bb7ad27622ef7282f72930acc0c72cf1128ab2e9d0f0e94be4364e"
+  },
+  {
+    "module": "DISMAN-PING-MIB",
+    "url": "https://www.rfc-editor.org/rfc/rfc4560.txt",
+    "sha256": "a37145b4af0493dfd083f87abcc1691e1a2bb7b507552007ad5fe3230169bfef"
+  },
+  {
+    "module": "IPMROUTE-STD-MIB",
+    "url": "https://www.rfc-editor.org/rfc/rfc2932.txt",
+    "sha256": "9e9006469df090caa6da2394d45ed48a72642f5a6998f31b9af93491b93904f3"
+  },
+  {
+    "module": "IGMP-STD-MIB",
+    "url": "https://www.rfc-editor.org/rfc/rfc2933.txt",
+    "sha256": "483b0abfbf8a376f1820df2392f8007cc57489a2e14211b029ae509375de04f7"
+  },
+  {
+    "module": "PIM-MIB",
+    "url": "https://www.rfc-editor.org/rfc/rfc2934.txt",
+    "sha256": "e121ea97c4c98e70d21552bafd1e40acbaedcf0611b7da3ba6ae4ddb3dcd5554"
+  },
+  {
+    "module": "MSDP-MIB",
+    "url": "https://www.rfc-editor.org/rfc/rfc4624.txt",
+    "sha256": "c203bafed33f3495e0ca6ad011c64923f73d11ab4957f8f45acb643cfa0ff80f"
+  },
+  {
+    "module": "NOTIFICATION-LOG-MIB",
+    "url": "https://www.rfc-editor.org/rfc/rfc3014.txt",
+    "sha256": "020d2d4bc0ca103b80acad82f4436084e74540e22d0fe794acbff662fcf27719"
+  },
+  {
+    "module": "POWER-ETHERNET-MIB",
+    "url": "https://www.rfc-editor.org/rfc/rfc3621.txt",
+    "sha256": "ed0afcda8d0d91561a2fa93c294a75cb85b9fe65f90c091f8789a53f14a4df29"
+  },
+  {
+    "module": "SNMP-FRAMEWORK-MIB",
+    "url": "https://www.rfc-editor.org/rfc/rfc3411.txt",
+    "sha256": "5cae3a3d7ab2013b5ba9e285e3fc3c9001b7ccba8fafda48bd04b04e0e366016"
+  },
+  {
+    "module": "SNMP-MPD-MIB",
+    "url": "https://www.rfc-editor.org/rfc/rfc3412.txt",
+    "sha256": "f424f12923974b94a49ad62343c2d18b1bf6134e3916097e75f14590f793002e"
+  },
+  {
+    "module": "SNMP-TARGET-MIB",
+    "url": "https://www.rfc-editor.org/rfc/rfc3413.txt",
+    "sha256": "bfe91c30cc727b4a8ce2138544f225c4a3b9e2b919079ac1d0b52241da7d4ccc"
+  },
+  {
+    "module": "SNMP-NOTIFICATION-MIB",
+    "url": "https://www.rfc-editor.org/rfc/rfc3413.txt",
+    "sha256": "bfe91c30cc727b4a8ce2138544f225c4a3b9e2b919079ac1d0b52241da7d4ccc"
+  },
+  {
+    "module": "SNMP-PROXY-MIB",
+    "url": "https://www.rfc-editor.org/rfc/rfc3413.txt",
+    "sha256": "bfe91c30cc727b4a8ce2138544f225c4a3b9e2b919079ac1d0b52241da7d4ccc"
+  },
+  {
+    "module": "SNMP-USER-BASED-SM-MIB",
+    "url": "https://www.rfc-editor.org/rfc/rfc3414.txt",
+    "sha256": "636ffdf3f44222d4295e52a846075a3fea826604cd8ba88ae8e69d87664cbb5f"
+  },
+  {
+    "module": "SNMP-VIEW-BASED-ACM-MIB",
+    "url": "https://www.rfc-editor.org/rfc/rfc3415.txt",
+    "sha256": "b1f997fd36eb82c49bcc9a3b6faf64f040272401853d3d1ea8fd5e3cce579da9"
+  },
+  {
+    "module": "SNMP-COMMUNITY-MIB",
+    "url": "https://www.rfc-editor.org/rfc/rfc3584.txt",
+    "sha256": "010ec4b0a85aa8d6901fac6f8d61e1d6f9a5d999d98a46031b949e42009dad09"
+  },
+  {
+    "module": "Printer-MIB",
+    "url": "https://www.rfc-editor.org/rfc/rfc3805.txt",
+    "sha256": "65d5e95ea411563e94fcbb7f2514ca837cffb8d6f8e9d272d0df9caba73e332c"
+  },
+  {
+    "module": "HCNUM-TC",
+    "url": "https://www.rfc-editor.org/rfc/rfc2856.txt",
+    "sha256": "8801cc0d6bc82822da043e948e1a3c0774dae5e4110b76434172bbc26a2e969d"
+  },
+  {
+    "module": "MAU-MIB",
+    "url": "https://www.rfc-editor.org/rfc/rfc4836.txt",
+    "sha256": "59897c006c06ab220a495a03b4b33ddcaa7ad17441f755f05b38ea92623eb8c5"
+  },
+  {
+    "module": "VRRP-MIB",
+    "url": "https://www.rfc-editor.org/rfc/rfc2787.txt",
+    "sha256": "a6f95e8dd32bd4855ab3747889564b00100173ad2ed802a3ddc0c24db832ea16"
+  },
+  {
+    "module": "PerfHist-TC-MIB",
+    "url": "https://www.rfc-editor.org/rfc/rfc3593.txt",
+    "sha256": "6314e5c578868275ff83246d3899f7ed4f46a1276cad759a1afc973fa6cce4f8"
+  },
+  {
+    "module": "HC-RMON-MIB",
+    "url": "https://www.rfc-editor.org/rfc/rfc3273.txt",
+    "sha256": "864254faeaed047676ad49841a2cc0964ae50deba9b08a3b2fcc52eaeee18660"
+  },
+  {
+    "module": "IPV6-FLOW-LABEL-MIB",
+    "url": "https://www.rfc-editor.org/rfc/rfc3595.txt",
+    "sha256": "0ac0a26134eb42e09e472cfbcaedb05a0af6d7d7cc68f66d904189c34a896049"
+  },
+  {
+    "module": "TUNNEL-MIB",
+    "url": "https://www.rfc-editor.org/rfc/rfc4087.txt",
+    "sha256": "c543e376d2e563ba1d38817ccde80ccf7b0fab26c658decbf29267251cc0cd2e"
+  },
+  {
+    "module": "SNMP-REPEATER-MIB",
+    "url": "https://www.rfc-editor.org/rfc/rfc2108.txt",
+    "sha256": "840ce79afde48ef6a8f8f16ef27158722e3587497d869f103e14bfac6975ad85"
+  },
+  {
+    "module": "DISMAN-EVENT-MIB",
+    "url": "https://www.rfc-editor.org/rfc/rfc2981.txt",
+    "sha256": "ec0c902380f304241193359acf0ddf4ff35ea86e73fe1046b2e6e338cf234405"
+  },
+  {
+    "module": "RFC1155-SMI",
+    "url": "https://www.rfc-editor.org/rfc/rfc1155.txt",
+    "sha256": "f38eead109607f99301b3608e189a6dcf3e0fbdc77f55b6e282dda4264698717"
+  },
+  {
+    "module": "IANAifType-MIB",
+    "url": "https://www.iana.org/assignments/ianaiftype-mib/ianaiftype-mib",
+    "sha256": "17b4d02e998ea023dea1fb85ebe73d65ed44dfc7180dffc286a15f956d6cec2f"
+  },
+  {
+    "module": "IANA-RTPROTO-MIB",
+    "url": "https://www.iana.org/assignments/ianaiprouteprotocol-mib/ianaiprouteprotocol-mib",
+    "sha256": "899410c559dd2e7ca9846ec8cc3c0e84c5f9f4c66c8b43db09d2178912eba677"
+  },
+  {
+    "module": "IANA-ADDRESS-FAMILY-NUMBERS-MIB",
+    "url": "https://www.iana.org/assignments/ianaaddressfamilynumbers-mib/ianaaddressfamilynumbers-mib",
+    "sha256": "199cb8484daf5a99e1ca01ce7dfc169f4221d1eccdf5ce712e293786d80753fa"
+  },
+  {
+    "module": "IANA-ENTITY-MIB",
+    "url": "https://www.iana.org/assignments/ianaentity-mib/ianaentity-mib",
+    "sha256": "545cf9190c57fc58fc8bb87ab41b260a25635c0a0c0a5d0c8095eaabae77952e"
+  },
+  {
+    "module": "IANA-MAU-MIB",
+    "url": "https://www.iana.org/assignments/ianamau-mib/ianamau-mib",
+    "sha256": "310758ff69da3ea184fc35f86a9d9f94592f644c0e4aece33ec78bbced971bdc"
+  },
+  {
+    "module": "IANA-PRINTER-MIB",
+    "url": "https://www.iana.org/assignments/ianaprinter-mib/ianaprinter-mib",
+    "sha256": "2c14edf82df3644292faabf825db91bdd9e335a5596ade9a7e0d51d3f96fe5c4"
+  },
+  {
+    "module": "IANA-CHARSET-MIB",
+    "url": "https://www.iana.org/assignments/ianacharset-mib/ianacharset-mib",
+    "sha256": "55d3553194e108eb3f036e1cc6f8ebd10695a0301255f99b7b0308274ccc70cc"
+  },
+  {
+    "module": "LLDP-MIB",
+    "url": "https://www.ieee802.org/1/files/public/MIBs/LLDP-MIB-200505060000Z.mib",
+    "sha256": "f6f6d1f00632bfccde4afabc6fd7d94fb47fa29665d9df175ced60b509e77695",
+    "rewrite": [
+      [
+        "{ iso std(0) iso8802(8802) ieee802dot1(1) ieee802dot1mibs(1) 2 }",
+        "{ iso 0 8802 1 1 2 }"
+      ]
+    ]
+  },
+  {
+    "module": "LLDP-EXT-DOT1-MIB",
+    "url": "https://www.ieee802.org/1/files/public/MIBs/LLDP-EXT-DOT1-MIB-200505060000Z.mib",
+    "sha256": "730a51485cd342ffba2dfdc270b8621080729e178cafe8cf391410a69f74e337"
+  },
+  {
+    "module": "LLDP-EXT-DOT3-MIB",
+    "url": "https://www.ieee802.org/1/files/public/MIBs/LLDP-EXT-DOT3-MIB-200505060000Z.mib",
+    "sha256": "f25645cd3ba80b9351425dd7890e5df236aa3566c72d8ed3c6f9a808bdf3dbd2"
+  },
+  {
+    "module": "LLDP-V2-MIB",
+    "url": "https://www.ieee802.org/1/files/public/MIBs/LLDP-V2-MIB-201603110000Z.mib",
+    "sha256": "5b49889e990b403ec0f9c8fb9d5cffff443a26b2633254647fe8240b06a94a4b"
+  },
+  {
+    "module": "LLDP-V2-TC-MIB",
+    "url": "https://www.ieee802.org/1/files/public/MIBs/LLDP-V2-TC-MIB-201603110000Z.mib",
+    "sha256": "4a7f2451a02faae7096bea2efe1ada1bc725bd03d345a49a8d455f60e56c1783"
+  },
+  {
+    "module": "IEEE8021-TC-MIB",
+    "url": "https://www.ieee802.org/1/files/public/MIBs/IEEE8021-TC-MIB-201412150000Z.mib",
+    "sha256": "006d54af0af7babf32235f17d1feda48e82fa3f7b7b60928791b29731a1fd12f"
+  },
+  {
+    "module": "IEEE8021-PAE-MIB",
+    "url": "https://www.ieee802.org/1/files/public/MIBs/IEEE8021-PAE-MIB-200406220000Z.mib",
+    "sha256": "bf10a6d7e327d42de20324973da7cc10f84425d111de286b4d4e4f7cffdbaa7b",
+    "rewrite": [
+      [
+        "iso std(0) iso8802(8802) ieee802dot1(1)\n          ieee802dot1mibs(1) 1 }",
+        "iso 0 8802 1 1 1 }"
+      ]
+    ]
+  },
+  {
+    "module": "IEEE8023-LAG-MIB",
+    "url": "https://www.ieee802.org/1/files/public/MIBs/IEEE8023-LAG-MIB-201610120000Z.mib",
+    "sha256": "868ed397822745ba53abdf0ba7076b68ba2b39f381d1df50f1e31894d42af2bc"
+  },
+  {
+    "module": "IEEE802dot11-MIB",
+    "url": "https://www.ieee802.org/11/MIB/802.11-2020mib.txt",
+    "sha256": "caab567ea9dfae02ec47dd447afc9637c1337a598869b28a6e98fa643eb9a315",
+    "retaggedInteger": true
+  },
+  {
+    "module": "RFC1213-MIB",
+    "url": "https://www.rfc-editor.org/rfc/rfc1213.txt",
+    "sha256": "88056a4c7c3385ffa9c1bab173342ab4fd98834995269145eb7c2a4b38d80bac"
+  }
+]
