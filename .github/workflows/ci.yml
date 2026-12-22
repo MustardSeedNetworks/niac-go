@@ -73,7 +73,7 @@ jobs:
       contents: read
       pull-requests: read
       id-token: write
-    uses: MustardSeedNetworks/.github/.github/workflows/ci-changes.yml@2065bae10967839c456f58d2ff9d47dc84fbf885 # v1.23.2
+    uses: MustardSeedNetworks/.github/.github/workflows/ci-changes.yml@dd626205b4d7dea1e86718d810764b33dce491fb # v1.25.0
     with:
       filters: |
         # Paths that run the PR-skipped jobs (race, E2E) without the full-ci
@@ -228,7 +228,7 @@ jobs:
     permissions:
       contents: read
       actions: read
-    uses: MustardSeedNetworks/.github/.github/workflows/ci-backend.yml@2065bae10967839c456f58d2ff9d47dc84fbf885 # v1.23.2
+    uses: MustardSeedNetworks/.github/.github/workflows/ci-backend.yml@dd626205b4d7dea1e86718d810764b33dce491fb # v1.25.0
     with:
       golangci-lint-version: v2.16.0
       golangci-lint-args: --timeout=5m
@@ -396,7 +396,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: MustardSeedNetworks/.github/.github/actions/setup-go@2065bae10967839c456f58d2ff9d47dc84fbf885 # v1.23.2
+      - uses: MustardSeedNetworks/.github/.github/actions/setup-go@dd626205b4d7dea1e86718d810764b33dce491fb # v1.25.0
 
       - name: Windows-only unit tests
         shell: bash
@@ -443,7 +443,7 @@ jobs:
           "version=$msiVersion" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
 
       - name: Build the MSI
-        uses: MustardSeedNetworks/.github/.github/actions/windows-msi@2065bae10967839c456f58d2ff9d47dc84fbf885 # v1.23.2
+        uses: MustardSeedNetworks/.github/.github/actions/windows-msi@dd626205b4d7dea1e86718d810764b33dce491fb # v1.25.0
         with:
           product-name: NiAC
           version: ${{ steps.build.outputs.version }}
@@ -462,7 +462,7 @@ jobs:
           output: ${{ steps.build.outputs.msi }}
 
       - name: Install, check, uninstall
-        uses: MustardSeedNetworks/.github/.github/actions/windows-msi-smoke@2065bae10967839c456f58d2ff9d47dc84fbf885 # v1.23.2
+        uses: MustardSeedNetworks/.github/.github/actions/windows-msi-smoke@dd626205b4d7dea1e86718d810764b33dce491fb # v1.25.0
         with:
           msi: ${{ steps.build.outputs.msi }}
           product-name: NiAC
@@ -542,7 +542,7 @@ jobs:
     permissions:
       contents: read
       actions: read
-    uses: MustardSeedNetworks/.github/.github/workflows/ci-race.yml@2065bae10967839c456f58d2ff9d47dc84fbf885 # v1.23.2
+    uses: MustardSeedNetworks/.github/.github/workflows/ci-race.yml@dd626205b4d7dea1e86718d810764b33dce491fb # v1.25.0
     with:
       skip-network-tests: false
       timeout-minutes: 20
@@ -556,7 +556,7 @@ jobs:
     permissions:
       contents: read
       actions: read
-    uses: MustardSeedNetworks/.github/.github/workflows/ci-race.yml@2065bae10967839c456f58d2ff9d47dc84fbf885 # v1.23.2
+    uses: MustardSeedNetworks/.github/.github/workflows/ci-race.yml@dd626205b4d7dea1e86718d810764b33dce491fb # v1.25.0
     with:
       skip-network-tests: false
       timeout-minutes: 20
@@ -570,7 +570,7 @@ jobs:
     permissions:
       contents: read
       actions: read
-    uses: MustardSeedNetworks/.github/.github/workflows/ci-race.yml@2065bae10967839c456f58d2ff9d47dc84fbf885 # v1.23.2
+    uses: MustardSeedNetworks/.github/.github/workflows/ci-race.yml@dd626205b4d7dea1e86718d810764b33dce491fb # v1.25.0
     with:
       skip-network-tests: false
       timeout-minutes: 20
@@ -608,10 +608,10 @@ jobs:
           persist-credentials: false
 
       - name: Set up Go
-        uses: MustardSeedNetworks/.github/.github/actions/setup-go@2065bae10967839c456f58d2ff9d47dc84fbf885 # v1.23.2
+        uses: MustardSeedNetworks/.github/.github/actions/setup-go@dd626205b4d7dea1e86718d810764b33dce491fb # v1.25.0
 
       - name: Install libpcap-dev
-        uses: MustardSeedNetworks/.github/.github/actions/apt-install@2065bae10967839c456f58d2ff9d47dc84fbf885 # v1.23.2
+        uses: MustardSeedNetworks/.github/.github/actions/apt-install@dd626205b4d7dea1e86718d810764b33dce491fb # v1.25.0
         # 20 rather than 10: the release path may now take three attempts with
         # 90s then 180s between them. A backstop, not a wait -- raising it
         # costs an ordinary run nothing.
@@ -685,10 +685,10 @@ jobs:
           persist-credentials: false
 
       - name: Set up Go
-        uses: MustardSeedNetworks/.github/.github/actions/setup-go@2065bae10967839c456f58d2ff9d47dc84fbf885 # v1.23.2
+        uses: MustardSeedNetworks/.github/.github/actions/setup-go@dd626205b4d7dea1e86718d810764b33dce491fb # v1.25.0
 
       - name: Install libpcap-dev
-        uses: MustardSeedNetworks/.github/.github/actions/apt-install@2065bae10967839c456f58d2ff9d47dc84fbf885 # v1.23.2
+        uses: MustardSeedNetworks/.github/.github/actions/apt-install@dd626205b4d7dea1e86718d810764b33dce491fb # v1.25.0
         timeout-minutes: 20
         with:
           attempts: ${{ startsWith(github.head_ref, 'release-please') && '3' || '2' }}
@@ -728,10 +728,10 @@ jobs:
           persist-credentials: false
 
       - name: Set up Go
-        uses: MustardSeedNetworks/.github/.github/actions/setup-go@2065bae10967839c456f58d2ff9d47dc84fbf885 # v1.23.2
+        uses: MustardSeedNetworks/.github/.github/actions/setup-go@dd626205b4d7dea1e86718d810764b33dce491fb # v1.25.0
 
       - name: Install libpcap-dev
-        uses: MustardSeedNetworks/.github/.github/actions/apt-install@2065bae10967839c456f58d2ff9d47dc84fbf885 # v1.23.2
+        uses: MustardSeedNetworks/.github/.github/actions/apt-install@dd626205b4d7dea1e86718d810764b33dce491fb # v1.25.0
         timeout-minutes: 20
         with:
           attempts: ${{ startsWith(github.head_ref, 'release-please') && '3' || '2' }}
@@ -781,11 +781,11 @@ jobs:
           persist-credentials: false
 
       - name: Set up Go
-        uses: MustardSeedNetworks/.github/.github/actions/setup-go@2065bae10967839c456f58d2ff9d47dc84fbf885 # v1.23.2
+        uses: MustardSeedNetworks/.github/.github/actions/setup-go@dd626205b4d7dea1e86718d810764b33dce491fb # v1.25.0
 
       - name: Install libpcap-dev
         if: runner.os == 'Linux'
-        uses: MustardSeedNetworks/.github/.github/actions/apt-install@2065bae10967839c456f58d2ff9d47dc84fbf885 # v1.23.2
+        uses: MustardSeedNetworks/.github/.github/actions/apt-install@dd626205b4d7dea1e86718d810764b33dce491fb # v1.25.0
         timeout-minutes: 20
         with:
           attempts: ${{ startsWith(github.head_ref, 'release-please') && '3' || '2' }}
@@ -890,7 +890,7 @@ jobs:
           persist-credentials: false
 
       - name: Set up Node.js
-        uses: MustardSeedNetworks/.github/.github/actions/setup-node@2065bae10967839c456f58d2ff9d47dc84fbf885 # v1.23.2
+        uses: MustardSeedNetworks/.github/.github/actions/setup-node@dd626205b4d7dea1e86718d810764b33dce491fb # v1.25.0
 
       - name: Install dependencies
         run: npm ci
@@ -919,7 +919,7 @@ jobs:
     if: needs.changes.outputs.frontend == 'true' || needs.changes.outputs.ci_infra == 'true'
     permissions:
       contents: read
-    uses: MustardSeedNetworks/.github/.github/workflows/ci-frontend.yml@2065bae10967839c456f58d2ff9d47dc84fbf885 # v1.23.2
+    uses: MustardSeedNetworks/.github/.github/workflows/ci-frontend.yml@dd626205b4d7dea1e86718d810764b33dce491fb # v1.25.0
     with:
       timeout-minutes: 15
       extra-command: ../scripts/check-token-discipline.sh
@@ -938,7 +938,7 @@ jobs:
     if: needs.changes.outputs.frontend == 'true' || needs.changes.outputs.ci_infra == 'true'
     permissions:
       contents: read
-    uses: MustardSeedNetworks/.github/.github/workflows/ci-storybook.yml@2065bae10967839c456f58d2ff9d47dc84fbf885 # v1.23.2
+    uses: MustardSeedNetworks/.github/.github/workflows/ci-storybook.yml@dd626205b4d7dea1e86718d810764b33dce491fb # v1.25.0
     with:
       playwright-image: mcr.microsoft.com/playwright:v1.65.2-noble@sha256:d25b33f3d4d72b7cdc149823ebe8ced8df5d9cd2ceb543cfc92e1bfac071d2e5
       timeout-minutes: 25
@@ -970,10 +970,10 @@ jobs:
           persist-credentials: false
 
       - name: Set up Go
-        uses: MustardSeedNetworks/.github/.github/actions/setup-go@2065bae10967839c456f58d2ff9d47dc84fbf885 # v1.23.2
+        uses: MustardSeedNetworks/.github/.github/actions/setup-go@dd626205b4d7dea1e86718d810764b33dce491fb # v1.25.0
 
       - name: Install libpcap-dev
-        uses: MustardSeedNetworks/.github/.github/actions/apt-install@2065bae10967839c456f58d2ff9d47dc84fbf885 # v1.23.2
+        uses: MustardSeedNetworks/.github/.github/actions/apt-install@dd626205b4d7dea1e86718d810764b33dce491fb # v1.25.0
         # 20 rather than 10: the release path may now take three attempts with
         # 90s then 180s between them. A backstop, not a wait -- raising it
         # costs an ordinary run nothing.
@@ -1024,7 +1024,7 @@ jobs:
           sarif_file: gosec-results.sarif
 
       - name: Set up Node.js
-        uses: MustardSeedNetworks/.github/.github/actions/setup-node@2065bae10967839c456f58d2ff9d47dc84fbf885 # v1.23.2
+        uses: MustardSeedNetworks/.github/.github/actions/setup-node@dd626205b4d7dea1e86718d810764b33dce491fb # v1.25.0
 
       - name: Install npm dependencies
         working-directory: ui
@@ -1106,7 +1106,7 @@ jobs:
   # ci-complete still needs: [dependency-review].
   dependency-review:
     if: github.event_name == 'pull_request'
-    uses: MustardSeedNetworks/.github/.github/workflows/dependency-review.yml@2065bae10967839c456f58d2ff9d47dc84fbf885 # v1.23.2
+    uses: MustardSeedNetworks/.github/.github/workflows/dependency-review.yml@dd626205b4d7dea1e86718d810764b33dce491fb # v1.25.0
     permissions:
       contents: read
       # Only to post the findings comment when it fails.
@@ -1124,7 +1124,7 @@ jobs:
   # of .github@main (a canonical change there reaches this repo only when this
   # pin moves).
   ci-conformance:
-    uses: MustardSeedNetworks/.github/.github/workflows/ci-conformance.yml@2065bae10967839c456f58d2ff9d47dc84fbf885 # v1.23.2
+    uses: MustardSeedNetworks/.github/.github/workflows/ci-conformance.yml@dd626205b4d7dea1e86718d810764b33dce491fb # v1.25.0
     permissions:
       contents: read
       id-token: write
@@ -1150,7 +1150,7 @@ jobs:
       # the TypeScript strictness contract. scripts/shared-check.sh reads this
       # pin to run the same copy locally.
       - name: Shared repo checks
-        uses: MustardSeedNetworks/.github/.github/actions/repo-checks@2065bae10967839c456f58d2ff9d47dc84fbf885 # v1.23.2
+        uses: MustardSeedNetworks/.github/.github/actions/repo-checks@dd626205b4d7dea1e86718d810764b33dce491fb # v1.25.0
         with:
           checks: banned-vocabulary component-variants output-escaping playwright-pin tsconfig-flags
 
@@ -1160,7 +1160,7 @@ jobs:
           ./scripts/check-file-size.sh
 
       - name: Set up Go
-        uses: MustardSeedNetworks/.github/.github/actions/setup-go@2065bae10967839c456f58d2ff9d47dc84fbf885 # v1.23.2
+        uses: MustardSeedNetworks/.github/.github/actions/setup-go@dd626205b4d7dea1e86718d810764b33dce491fb # v1.25.0
 
       - name: Race shards cover every package exactly once
         run: ./scripts/check-race-shards.sh
@@ -1285,7 +1285,7 @@ jobs:
       # the PR stays red with a stale failure (#2635).
       - name: An untagged release must list every commit it would ship
         if: github.event_name == 'merge_group'
-        uses: MustardSeedNetworks/.github/.github/actions/repo-checks@2065bae10967839c456f58d2ff9d47dc84fbf885 # v1.23.2
+        uses: MustardSeedNetworks/.github/.github/actions/repo-checks@dd626205b4d7dea1e86718d810764b33dce491fb # v1.25.0
         with:
           checks: release-notes
 
@@ -1295,7 +1295,7 @@ jobs:
       # each PR's body, the way release-please will, and eject the PR instead
       # of losing the entry.
       # The script needs Node alone, so no npm cache is restored.
-      - uses: MustardSeedNetworks/.github/.github/actions/setup-node@2065bae10967839c456f58d2ff9d47dc84fbf885 # v1.23.2
+      - uses: MustardSeedNetworks/.github/.github/actions/setup-node@dd626205b4d7dea1e86718d810764b33dce491fb # v1.25.0
         with:
           cache: ''
 
@@ -1322,7 +1322,7 @@ jobs:
           persist-credentials: false
 
       - name: Set up Go
-        uses: MustardSeedNetworks/.github/.github/actions/setup-go@2065bae10967839c456f58d2ff9d47dc84fbf885 # v1.23.2
+        uses: MustardSeedNetworks/.github/.github/actions/setup-go@dd626205b4d7dea1e86718d810764b33dce491fb # v1.25.0
 
       - name: Run actionlint
         run: |
@@ -1362,7 +1362,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: MustardSeedNetworks/.github/.github/actions/setup-node@2065bae10967839c456f58d2ff9d47dc84fbf885 # v1.23.2
+      - uses: MustardSeedNetworks/.github/.github/actions/setup-node@dd626205b4d7dea1e86718d810764b33dce491fb # v1.25.0
 
       - name: Install frontend dependencies
         working-directory: ui
@@ -1377,7 +1377,7 @@ jobs:
       # checks there, the data files here. See scripts/i18n/README.md and
       # msn-docs-internal/05-Engineering/I18N_CONVENTIONS.md.
       - name: Validate i18n (parity, glossary, banned vocab, etc.)
-        uses: MustardSeedNetworks/.github/.github/actions/i18n-validate@2065bae10967839c456f58d2ff9d47dc84fbf885 # v1.23.2
+        uses: MustardSeedNetworks/.github/.github/actions/i18n-validate@dd626205b4d7dea1e86718d810764b33dce491fb # v1.25.0
 
   # ===========================================================================
   # Documentation Checks
@@ -1463,10 +1463,10 @@ jobs:
           persist-credentials: false
 
       - name: Set up Go
-        uses: MustardSeedNetworks/.github/.github/actions/setup-go@2065bae10967839c456f58d2ff9d47dc84fbf885 # v1.23.2
+        uses: MustardSeedNetworks/.github/.github/actions/setup-go@dd626205b4d7dea1e86718d810764b33dce491fb # v1.25.0
 
       - name: Install libpcap-dev
-        uses: MustardSeedNetworks/.github/.github/actions/apt-install@2065bae10967839c456f58d2ff9d47dc84fbf885 # v1.23.2
+        uses: MustardSeedNetworks/.github/.github/actions/apt-install@dd626205b4d7dea1e86718d810764b33dce491fb # v1.25.0
         # 20 rather than 10: the release path may now take three attempts with
         # 90s then 180s between them. A backstop, not a wait -- raising it
         # costs an ordinary run nothing.
@@ -1603,7 +1603,7 @@ jobs:
     permissions:
       contents: read
       actions: write
-    uses: MustardSeedNetworks/.github/.github/workflows/ci-e2e.yml@2065bae10967839c456f58d2ff9d47dc84fbf885 # v1.23.2
+    uses: MustardSeedNetworks/.github/.github/workflows/ci-e2e.yml@dd626205b4d7dea1e86718d810764b33dce491fb # v1.25.0
     with:
       shards: "[1, 2, 3, 4]"
       shard-count: "4"
@@ -1671,7 +1671,7 @@ jobs:
     permissions:
       contents: read
       id-token: write
-    uses: MustardSeedNetworks/.github/.github/workflows/actionable-errors.yml@2065bae10967839c456f58d2ff9d47dc84fbf885 # v1.23.2
+    uses: MustardSeedNetworks/.github/.github/workflows/actionable-errors.yml@dd626205b4d7dea1e86718d810764b33dce491fb # v1.25.0
     with:
       ui-dir: ui/src
       go-dir: internal
@@ -1712,7 +1712,7 @@ jobs:
     permissions:
       contents: read
       id-token: write
-    uses: MustardSeedNetworks/.github/.github/workflows/phone-width.yml@2065bae10967839c456f58d2ff9d47dc84fbf885 # v1.23.2
+    uses: MustardSeedNetworks/.github/.github/workflows/phone-width.yml@dd626205b4d7dea1e86718d810764b33dce491fb # v1.25.0
     with:
       base-url: https://127.0.0.1:8445
       prepare-command: ./scripts/build-backend-e2e.sh
@@ -1724,7 +1724,7 @@ jobs:
 
   codeql-alert-gate:
     name: CodeQL Alert Gate
-    uses: MustardSeedNetworks/.github/.github/workflows/codeql-alert-gate.yml@2065bae10967839c456f58d2ff9d47dc84fbf885 # v1.23.2
+    uses: MustardSeedNetworks/.github/.github/workflows/codeql-alert-gate.yml@dd626205b4d7dea1e86718d810764b33dce491fb # v1.25.0
     permissions:
       security-events: read
 
@@ -1755,7 +1755,7 @@ jobs:
     name: Gitleaks
     permissions:
       contents: read
-    uses: MustardSeedNetworks/.github/.github/workflows/gitleaks.yml@2065bae10967839c456f58d2ff9d47dc84fbf885 # v1.23.2
+    uses: MustardSeedNetworks/.github/.github/workflows/gitleaks.yml@dd626205b4d7dea1e86718d810764b33dce491fb # v1.25.0
     with:
       config-test: scripts/tests/gitleaks-config-test.sh
 
@@ -1766,7 +1766,7 @@ jobs:
     permissions:
       contents: read
       pull-requests: read
-    uses: MustardSeedNetworks/.github/.github/workflows/release-pr-freshness.yml@2065bae10967839c456f58d2ff9d47dc84fbf885 # v1.23.2
+    uses: MustardSeedNetworks/.github/.github/workflows/release-pr-freshness.yml@dd626205b4d7dea1e86718d810764b33dce491fb # v1.25.0
     secrets:
       APP_CLIENT_ID: ${{ secrets.APP_CLIENT_ID }}
       APP_PRIVATE_KEY: ${{ secrets.APP_PRIVATE_KEY }}
