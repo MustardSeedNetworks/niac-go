@@ -61,6 +61,10 @@ Windows Start Menu shortcut each run `niac open`, which opens the web UI in the
 default browser on whichever port the daemon bound. Removing NIAC removes the
 entry.
 
+To remove NIAC from macOS, run `sudo /usr/local/niac/uninstall.sh`. It keeps your
+data, certificates and settings in `/usr/local/niac`; add `--purge` to delete
+them.
+
 The `.tar.gz` is the alternative. Download the macOS archive for your architecture from the GitHub release:
 
 ```bash
