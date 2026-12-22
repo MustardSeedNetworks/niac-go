@@ -248,21 +248,8 @@ jobs:
         go test ./internal/packetdecode/ -v
         go test ./internal/protocols/snmp -run '^TestRecording' -v
         go test ./internal/daemon/ -run 'Test(StateWriteCannotTraverseOutsideRoot|InlineFinishRetainsOriginalDirectoryCapability|RuntimeCleanupCannotFollowEscapedDirectory)$' -count=1 -v
+      # ripgrep comes with the fleet CI image the Linux leg runs in.
       pre-command: |
-        if ! command -v rg >/dev/null 2>&1; then
-          attempt=1
-          while [ "$attempt" -le 2 ]; do
-            if sudo apt-get update && sudo apt-get install -y ripgrep; then
-              break
-            fi
-            if [ "$attempt" -eq 2 ]; then
-              echo "::error::ripgrep failed to install"
-              exit 1
-            fi
-            sleep 10
-            attempt=$((attempt + 1))
-          done
-        fi
         go mod download
         go mod verify
       build-command: |
