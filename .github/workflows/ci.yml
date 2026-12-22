@@ -530,6 +530,15 @@ jobs:
           NIAC_TEST_MSI_NEWER: ${{ runner.temp }}\niac-0.0.2.msi
         run: go test -count=1 -v ./internal/updatepolicy
 
+      # An administrator's commands write into the data directory the service
+      # verifies at every start, so what they leave there must be the service's.
+      # Git Bash is the harder shell: Windows gives the files of a process it
+      # starts to the administrator's own account, not to Administrators.
+      - name: The service starts after administrator commands write its data
+        shell: pwsh
+        timeout-minutes: 8
+        run: ./scripts/windows-admin-files-check.ps1 -Msi "${{ steps.build.outputs.msi }}"
+
       # The CLI's own service commands (roots winservice), after the MSI has
       # removed its registration: refuse a binary outside %ProgramFiles%\NiAC,
       # then install, start, stop and uninstall the one inside it, with the
