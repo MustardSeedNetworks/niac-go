@@ -27,18 +27,17 @@ not separate `needs` entries.
 These jobs stay in this file because the shared workflows have no input for
 them: `build-ui` (the shared frontend workflow does not produce the production
 bundle), `lint-windows` (`only-new-issues`, pull requests only), the raw-socket
-boundary, security scanning, quality, release notes, workflow lint, i18n, docs,
-the release-shaped build, the Docker image check, and `ci-complete`.
-`phone-width`, `dependency-review`, `ci-conformance`, and
-`codeql-alert-gate` were already callers of other shared workflows and are
+boundary, security scanning, `short-checks`, the release-shaped build, the
+Docker image check, and `ci-complete`.
+`phone-width`, `dependency-review`, and `codeql-alert-gate` were already callers of other shared workflows and are
 unchanged.
 
 ## Light PR runs, full suite in the queue
 
 A pull request runs lint, typecheck, unit tests, the required security scans, build verification and
 the PR title/body lint. `race-1`, `race-2` and `race-3` (the race detector, sharded by
-`scripts/race-shard.sh`) and `e2e` (browser tests and smoke) run only in the merge queue, so a PR
-gets feedback sooner and the full suite still runs once, on the exact commit that lands.
+`scripts/race-shard.sh`) and the `e2e` browser shards run only in the merge queue; a PR that changes
+the UI runs E2E Smoke alone. A PR gets feedback sooner and the full suite still runs once, on the exact commit that lands.
 
 - On a PR those jobs show as skipped, and `CI Complete` treats a skip as success.
 - In the merge queue `CI Complete` requires them to have succeeded. A skip there
@@ -64,11 +63,7 @@ gets feedback sooner and the full suite still runs once, on the exact commit tha
 | `frontend` | React/TS checks | Shared `ci-frontend.yml`: tsc, Biome, Vitest coverage, Storybook build |
 | `storybook` | Storybook | Shared `ci-storybook.yml`: interactions, accessibility, injected-defect contract |
 | `security` | Security scans | Shared `ci-security.yml`: govulncheck, npm audit over every lockfile, and Trivy all gate; gosec reports to code scanning (the gosec that gates runs inside golangci-lint) |
-| `ci-conformance` | Fleet CI conformance | Reusable workflow from `MustardSeedNetworks/.github` |
-| `quality` | Code quality gates | The shared repo checks listed on the job (vocabulary, file size, token discipline, JSON casing, untracked TODOs and others), sensitive files |
-| `workflow-lint` | Workflow static analysis | Shared `ci-workflow-lint.yml`: actionlint; zizmor (blocks on High) |
-| `i18n` | Internationalization | Catalog completeness, no translated standard terms |
-| `docs` | Documentation | Markdown lint (blocking, scoped to changed files) |
+| `short-checks` | Short Linux gates | Local. One job for the gates that each take seconds: secret scan, actionable errors, actionlint, zizmor (blocks on High), CI conformance, the shared repo checks, release notes, Markdown lint (changed files), i18n. Every step runs even if an earlier one failed |
 | `build` | Build verification | Multi-arch binaries with full ldflags, UIBuildHash verified |
 | `e2e` | Browser tests | Shared `ci-e2e.yml`: chromium and webkit in four shards each, plus `@smoke` and the auth, history, query, permissions, and unsaved suites, in the Playwright 1.65 image. Needs only `build-ui`, so it runs beside `backend` |
 | `codeql-alert-gate` | CodeQL alert gate | Fails on open High/Critical CodeQL alerts; reusable from `.github` |
@@ -104,13 +99,13 @@ check exists to catch.
 
 ## Workflow security
 
-`workflow-lint` runs two scanners over `.github/workflows/` itself:
+`short-checks` runs two scanners over `.github/workflows/` itself:
 
 - **actionlint** — syntax, expression and shell errors inside `run:` blocks.
   It catches things a plain YAML parse does not, including duplicate `with:`
   keys, which `yaml.safe_load` accepts silently by keeping the last one.
   `SC2129` is ignored as a pure style preference; every correctness rule stays on.
-- **zizmor** (pinned 1.29.0) — Actions security scanner. **Blocks on High
+- **zizmor** (pinned in the shared `short-checks` action) — Actions security scanner. **Blocks on High
   findings.** The repo sits at zero High. One finding survived review and
   carries a `# zizmor: ignore[...]` comment with the reasoning inline (in
   `release-please.yml`); anything else that reaches High fails the build.
