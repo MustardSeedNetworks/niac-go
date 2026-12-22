@@ -38,6 +38,13 @@ if [ -f "${UPDATE_PLIST}" ]; then
     echo "Update trigger removed."
 fi
 
+# The link the installer made, and not a file someone else put there.
+COMMAND_LINK="/usr/local/bin/niac"
+if [ "$(readlink "${COMMAND_LINK}")" = "${INSTALL_DIR}/niac" ]; then
+    rm -f "${COMMAND_LINK}"
+    echo "${COMMAND_LINK} removed."
+fi
+
 # The Applications entry the .pkg installs, which runs `niac open`.
 if [ -d /Applications/NiAC.app ]; then
     rm -rf /Applications/NiAC.app

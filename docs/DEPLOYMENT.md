@@ -39,7 +39,8 @@ package-created rule but preserves any matching rule that existed beforehand.
 Apple silicon: download `niac-<version>-darwin-arm64.pkg` from the GitHub
 release and double-click it. The package is signed and notarized. It installs
 `/usr/local/niac/niac` and the `com.niac` launchd service, and puts
-`NiAC.app` in `/Applications`.
+`NiAC.app` in `/Applications`. It links `/usr/local/bin/niac` to the binary, so
+`niac` works in a terminal; a file you put there yourself stays.
 
 `NiAC.app`, the app-menu entry from the `.deb` and `.rpm`, and its
 Windows Start Menu shortcut each run `niac open`, which opens the web UI in the

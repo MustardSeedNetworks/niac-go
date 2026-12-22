@@ -158,6 +158,17 @@ set -e
 mkdir -p /usr/local/niac/logs
 mkdir -p /usr/local/niac/data
 
+# Put `niac` on the PATH, as the Linux and Windows packages do: the commands
+# the UI and the docs show are `sudo niac ...`. A file someone else put there
+# stays.
+COMMAND_LINK=/usr/local/bin/niac
+mkdir -p /usr/local/bin
+if [ ! -e "$COMMAND_LINK" ] && [ ! -L "$COMMAND_LINK" ]; then
+    ln -s /usr/local/niac/niac "$COMMAND_LINK"
+elif [ "$(readlink "$COMMAND_LINK")" != /usr/local/niac/niac ]; then
+    echo "Warning: $COMMAND_LINK is not this package's; run /usr/local/niac/niac instead"
+fi
+
 # The operator's attachment policy file: created once, root-owned, and never
 # touched again so an upgrade keeps what the operator approved. The daemon
 # ignores it unless only root can write it.

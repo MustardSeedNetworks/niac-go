@@ -27,6 +27,18 @@ if [ -n "$1" ] && [ -f "$1" ]; then
     chmod 755 "${INSTALL_DIR}/niac"
 fi
 
+# As the .pkg does (deploy/macos/build-pkg.sh): `niac` on the PATH, and a file
+# someone else put there stays.
+COMMAND_LINK="/usr/local/bin/niac"
+if [ -x "${INSTALL_DIR}/niac" ]; then
+    mkdir -p "$(dirname "${COMMAND_LINK}")"
+    if [ ! -e "${COMMAND_LINK}" ] && [ ! -L "${COMMAND_LINK}" ]; then
+        ln -s "${INSTALL_DIR}/niac" "${COMMAND_LINK}"
+    elif [ "$(readlink "${COMMAND_LINK}")" != "${INSTALL_DIR}/niac" ]; then
+        echo "Warning: ${COMMAND_LINK} is not this install's; run ${INSTALL_DIR}/niac instead"
+    fi
+fi
+
 # The operator's attachment policy file: created once, never overwritten, so a
 # reinstall keeps what the operator approved. The daemon ignores it unless only
 # root can write it.
