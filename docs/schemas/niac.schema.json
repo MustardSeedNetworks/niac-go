@@ -303,11 +303,11 @@
       "properties": {
         "file_name": {
           "type": "string",
-          "description": "FileName is the pcap or pcapng file to replay, resolved against\n`include_path` when relative."
+          "description": "FileName is the pcap or pcapng file to replay. A relative path is\nrelative to this config file, not to `include_path`."
         },
         "loop_time": {
           "type": "integer",
-          "description": "LoopTime is the seconds to wait before replaying the file again.\n0 replays it once."
+          "description": "LoopTime is the milliseconds from the start of one replay to the start\nof the next. 0 replays the file once."
         },
         "scale_time": {
           "type": "number",
