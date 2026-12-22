@@ -1,4 +1,5 @@
 import { Button } from '@mustardseednetworks/ui-shared/Button';
+import { Checkbox } from '@mustardseednetworks/ui-shared/Checkbox';
 import { FormField } from '@mustardseednetworks/ui-shared/FormField';
 import { Input } from '@mustardseednetworks/ui-shared/Input';
 import { Activity, Plus, Save, Trash2 } from 'lucide-react';
@@ -326,19 +327,16 @@ export function DraftBehaviorComposer({
                   )}
                 </FormField>
                 <div className="flex items-end justify-between gap-default">
-                  <label className="flex min-h-11 items-center gap-tight text-sm text-text-secondary">
-                    <input
-                      type="checkbox"
-                      checked={phase.reset}
-                      onChange={(event) =>
-                        updatePhase(timelineIndex, phaseIndex, (current) => ({
-                          ...current,
-                          reset: event.target.checked,
-                        }))
-                      }
-                    />
-                    {t('newSimWizard.behaviors.reset')}
-                  </label>
+                  <Checkbox
+                    label={t('newSimWizard.behaviors.reset')}
+                    checked={phase.reset}
+                    onChange={(reset) =>
+                      updatePhase(timelineIndex, phaseIndex, (current) => ({
+                        ...current,
+                        reset,
+                      }))
+                    }
+                  />
                   <Button
                     variant="destructive"
                     aria-label={t('newSimWizard.behaviors.removePhase')}

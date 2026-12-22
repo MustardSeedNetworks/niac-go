@@ -1,4 +1,6 @@
+import { Button } from '@mustardseednetworks/ui-shared/Button';
 import { Card } from '@mustardseednetworks/ui-shared/Card';
+import { Select } from '@mustardseednetworks/ui-shared/Select';
 import { Network } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -113,13 +115,12 @@ export function StartingPointStep({
               <label htmlFor="wizard-interface" className="block text-xs text-text-muted">
                 {t('newSimWizard.start.interfaceLabel')}
               </label>
-              <select
+              <Select
                 id="wizard-interface"
                 data-testid="wizard-interface-select"
                 value={state.selectedInterface}
                 onChange={(e) => onInterfaceChange(e.target.value)}
                 disabled={loading || interfaces.length === 0}
-                className="w-full rounded border border-surface-border bg-bg-elevated py-row px-3 text-sm text-text-primary focus:border-brand-accent focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {loading && <option value="">{t('runtime.interfaceLoadingOption')}</option>}
                 {!loading && interfaces.length === 0 && (
@@ -134,22 +135,17 @@ export function StartingPointStep({
                     {iface.addresses.length > 0 ? ` (${iface.addresses[0]})` : ''}
                   </option>
                 ))}
-              </select>
+              </Select>
             </div>
-            <button
-              type="button"
+            <Button
+              variant={state.source === 'empty' ? 'primary' : 'secondary'}
               data-testid="wizard-start-empty"
               data-wizard-source="empty"
               aria-pressed={state.source === 'empty'}
               onClick={onSelectEmpty}
-              className={`rounded border px-3 py-row text-xs font-medium ${
-                state.source === 'empty'
-                  ? 'border-brand-accent bg-brand-primary/20 text-brand-primary-strong'
-                  : 'border-surface-border bg-bg-surface/60 text-text-primary hover:bg-surface-hover'
-              }`}
             >
               {t('newSimWizard.start.startEmpty')}
-            </button>
+            </Button>
           </div>
           {holders.length > 0 && (
             <SmallText
@@ -168,6 +164,7 @@ export function StartingPointStep({
         </div>
       </Card>
 
+      {/* Raw tabs: SettingsTabs and SegmentedControl take no per-option data-testid, which the e2e specs address. */}
       <div
         role="tablist"
         aria-label={t('newSimWizard.start.startingPoint')}
@@ -221,6 +218,7 @@ export function StartingPointStep({
               onSelectPack={onSelectPack}
             />
             {selection.source && (
+              // A selectable card: no shared control renders a block of text as a toggle.
               <button
                 type="button"
                 data-wizard-source="library"

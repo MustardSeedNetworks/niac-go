@@ -56,14 +56,13 @@ export function DeviceEditorHeader({
         <div className="flex flex-wrap items-center justify-between gap-comfortable">
           <div className="flex items-center gap-default">
             <Tooltip text={t('editor.header.backTitle')}>
-              <button
-                type="button"
+              <Button
+                variant="ghost"
+                iconOnly
+                icon={<ArrowLeft className={iconSizes.md} />}
                 onClick={onNavigateBack}
-                className="pad-xs text-text-muted hover:text-text-primary hover:bg-surface-hover rounded-lg transition-colors"
                 aria-label={t('editor.header.backTitle')}
-              >
-                <ArrowLeft className={iconSizes.lg} />
-              </button>
+              />
             </Tooltip>
             <DeviceIcon className={`${iconSizes.xl} text-brand-accent`} />
             <div>

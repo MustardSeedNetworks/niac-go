@@ -1,5 +1,7 @@
 import { Button } from '@mustardseednetworks/ui-shared/Button';
 import { Card } from '@mustardseednetworks/ui-shared/Card';
+import { FormField } from '@mustardseednetworks/ui-shared/FormField';
+import { Input } from '@mustardseednetworks/ui-shared/Input';
 import { Network } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -31,9 +33,6 @@ const countFields: Array<keyof ScenarioCounts> = [
   'workstationsPerAccess',
   'wirelessControllers',
 ];
-
-const inputClass =
-  'min-h-11 w-full rounded border border-surface-border bg-bg-elevated px-3 py-row text-sm text-text-primary focus:border-brand-accent focus:outline-none focus:ring-2 focus:ring-brand-primary/60';
 
 const countLimits: Record<keyof ScenarioCounts, { min: number; max: number; step?: number }> = {
   siteWanRouters: { min: 1, max: 2 },
@@ -133,16 +132,17 @@ export function FleetGeneratorCard({
           </summary>
           <div className="grid gap-default md:grid-cols-3">
             {(['domain', 'snmpCommunity', 'attachmentName'] as const).map((field) => (
-              <label key={field} className="stack-xs text-xs text-text-muted">
-                {t(`newSimWizard.fleet.${field}`)}
-                <input
-                  data-testid={`fleet-${field}`}
-                  className={inputClass}
-                  value={request[field]}
-                  maxLength={field === 'domain' ? 237 : field === 'snmpCommunity' ? 255 : 64}
-                  onChange={(event) => onChange({ ...request, [field]: event.target.value })}
-                />
-              </label>
+              <FormField key={field} label={t(`newSimWizard.fleet.${field}`)}>
+                {(control) => (
+                  <Input
+                    {...control}
+                    data-testid={`fleet-${field}`}
+                    value={request[field]}
+                    maxLength={field === 'domain' ? 237 : field === 'snmpCommunity' ? 255 : 64}
+                    onChange={(event) => onChange({ ...request, [field]: event.target.value })}
+                  />
+                )}
+              </FormField>
             ))}
           </div>
 
@@ -183,65 +183,69 @@ export function FleetGeneratorCard({
             </div>
             {request.sites.map((site, index) => (
               <div key={index} className="grid gap-default md:grid-cols-[1fr_8rem_2fr]">
-                <label className="stack-xs text-xs text-text-muted">
-                  {t('newSimWizard.fleet.siteCode')}
-                  <input
-                    className={inputClass}
-                    value={site.code}
-                    onChange={(event) =>
-                      updateSite(index, 'code', event.target.value.toUpperCase())
-                    }
-                  />
-                </label>
-                <label className="stack-xs text-xs text-text-muted">
-                  {t('newSimWizard.fleet.siteOctet')}
-                  <input
-                    className={inputClass}
-                    type="number"
-                    min={1}
-                    max={253}
-                    value={site.octet}
-                    onChange={(event) => updateSite(index, 'octet', Number(event.target.value))}
-                  />
-                </label>
-                <label className="stack-xs text-xs text-text-muted">
-                  {t('newSimWizard.fleet.siteLocation')}
-                  <input
-                    className={inputClass}
-                    value={site.location}
-                    onChange={(event) => updateSite(index, 'location', event.target.value)}
-                  />
-                </label>
+                <FormField label={t('newSimWizard.fleet.siteCode')}>
+                  {(control) => (
+                    <Input
+                      {...control}
+                      value={site.code}
+                      onChange={(event) =>
+                        updateSite(index, 'code', event.target.value.toUpperCase())
+                      }
+                    />
+                  )}
+                </FormField>
+                <FormField label={t('newSimWizard.fleet.siteOctet')}>
+                  {(control) => (
+                    <Input
+                      {...control}
+                      type="number"
+                      min={1}
+                      max={253}
+                      value={site.octet}
+                      onChange={(event) => updateSite(index, 'octet', Number(event.target.value))}
+                    />
+                  )}
+                </FormField>
+                <FormField label={t('newSimWizard.fleet.siteLocation')}>
+                  {(control) => (
+                    <Input
+                      {...control}
+                      value={site.location}
+                      onChange={(event) => updateSite(index, 'location', event.target.value)}
+                    />
+                  )}
+                </FormField>
               </div>
             ))}
           </div>
 
           <div className="grid gap-default sm:grid-cols-2 lg:grid-cols-3">
             {countFields.map((field) => (
-              <label key={field} className="stack-xs text-xs text-text-muted">
-                {t(`newSimWizard.fleet.counts.${field}`)}
-                <input
-                  className={inputClass}
-                  type="number"
-                  min={countLimits[field].min}
-                  max={
-                    field === 'accessPointsPerAccess'
-                      ? Math.min(
-                          countLimits[field].max,
-                          Math.floor(maxSiteAccessPoints / request.counts.accessSwitches),
-                        )
-                      : field === 'workstationsPerAccess'
+              <FormField key={field} label={t(`newSimWizard.fleet.counts.${field}`)}>
+                {(control) => (
+                  <Input
+                    {...control}
+                    type="number"
+                    min={countLimits[field].min}
+                    max={
+                      field === 'accessPointsPerAccess'
                         ? Math.min(
                             countLimits[field].max,
-                            Math.floor(maxSiteWorkstations / request.counts.accessSwitches),
+                            Math.floor(maxSiteAccessPoints / request.counts.accessSwitches),
                           )
-                        : countLimits[field].max
-                  }
-                  step={countLimits[field].step}
-                  value={request.counts[field]}
-                  onChange={(event) => updateCount(field, Number(event.target.value))}
-                />
-              </label>
+                        : field === 'workstationsPerAccess'
+                          ? Math.min(
+                              countLimits[field].max,
+                              Math.floor(maxSiteWorkstations / request.counts.accessSwitches),
+                            )
+                          : countLimits[field].max
+                    }
+                    step={countLimits[field].step}
+                    value={request.counts[field]}
+                    onChange={(event) => updateCount(field, Number(event.target.value))}
+                  />
+                )}
+              </FormField>
             ))}
           </div>
           {!isScenarioRequestValid(request) && (

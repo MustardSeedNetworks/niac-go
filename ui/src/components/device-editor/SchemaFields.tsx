@@ -1,12 +1,14 @@
 import { Button } from '@mustardseednetworks/ui-shared/Button';
+import { Checkbox } from '@mustardseednetworks/ui-shared/Checkbox';
 import { FormField } from '@mustardseednetworks/ui-shared/FormField';
+import { Input } from '@mustardseednetworks/ui-shared/Input';
+import { Select } from '@mustardseednetworks/ui-shared/Select';
 import { Plus, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { iconSizes } from '../../constants/sizes';
 import { FieldHelp } from '../../ui/FieldHelp';
 import type { AuthoredValue } from './generated/authored-device.generated';
 import type { FieldDescriptor, SectionDescriptor } from './generated/sections.generated';
-import { checkboxClassName, inputClassName, selectClassName } from './types';
 
 /**
  * Renders one field of the generated device-editor manifest.
@@ -52,18 +54,7 @@ export function SchemaField({ field, path, value, onChange, suggestions }: Schem
   const id = `device-${path.replace(/[.[\]]/g, '-')}`;
 
   if (field.kind === 'boolean') {
-    return (
-      <label htmlFor={id} className="flex items-center gap-compact text-sm text-text-secondary">
-        <input
-          id={id}
-          type="checkbox"
-          checked={value === true}
-          onChange={(e) => onChange(e.target.checked)}
-          className={checkboxClassName}
-        />
-        {label}
-      </label>
-    );
+    return <Checkbox id={id} checked={value === true} onChange={onChange} label={label} />;
   }
 
   if (field.kind === 'enum') {
@@ -73,11 +64,10 @@ export function SchemaField({ field, path, value, onChange, suggestions }: Schem
         labelAccessory={help ? <FieldHelp field={label} text={help} /> : undefined}
         id={id}
       >
-        <select
+        <Select
           id={id}
           value={typeof value === 'string' ? value : ''}
           onChange={(e) => onChange(e.target.value)}
-          className={selectClassName}
         >
           <option value="">{t('editor.fields.unset')}</option>
           {(field.options ?? []).map((option) => (
@@ -85,7 +75,7 @@ export function SchemaField({ field, path, value, onChange, suggestions }: Schem
               {option}
             </option>
           ))}
-        </select>
+        </Select>
       </FormField>
     );
   }
@@ -97,7 +87,7 @@ export function SchemaField({ field, path, value, onChange, suggestions }: Schem
         labelAccessory={help ? <FieldHelp field={label} text={help} /> : undefined}
         id={id}
       >
-        <input
+        <Input
           id={id}
           type="number"
           value={typeof value === 'number' ? value : ''}
@@ -107,7 +97,6 @@ export function SchemaField({ field, path, value, onChange, suggestions }: Schem
           // An emptied number input means "unset", not zero: emitting 0 would
           // write a real value the author never chose.
           onChange={(e) => onChange(e.target.value === '' ? undefined : e.target.valueAsNumber)}
-          className={inputClassName}
         />
       </FormField>
     );
@@ -121,14 +110,13 @@ export function SchemaField({ field, path, value, onChange, suggestions }: Schem
         labelAccessory={help ? <FieldHelp field={label} text={help} /> : undefined}
         id={id}
       >
-        <input
+        <Input
           id={id}
           type="text"
           value={typeof value === 'string' ? value : ''}
           pattern={field.pattern}
           list={suggested ? `${id}-suggestions` : undefined}
           onChange={(e) => onChange(e.target.value === '' ? undefined : e.target.value)}
-          className={inputClassName}
         />
         {suggested && (
           <datalist id={`${id}-suggestions`}>
@@ -183,7 +171,8 @@ export function SchemaField({ field, path, value, onChange, suggestions }: Schem
                   />
                 </div>
               ) : (
-                <input
+                <Input
+                  size="sm"
                   type={field.itemKind === 'integer' ? 'number' : 'text'}
                   value={typeof entry === 'string' || typeof entry === 'number' ? entry : ''}
                   onChange={(e) =>
@@ -192,7 +181,6 @@ export function SchemaField({ field, path, value, onChange, suggestions }: Schem
                       field.itemKind === 'integer' ? e.target.valueAsNumber : e.target.value,
                     )
                   }
-                  className={inputClassName}
                   aria-label={`${label} ${index + 1}`}
                 />
               )}
@@ -242,7 +230,8 @@ function MapField({
       {entries.map(([key, entryValue], index) => (
         // The key is editable, so it cannot also be the React identity.
         <div key={index} className="flex gap-compact items-center">
-          <input
+          <Input
+            size="sm"
             type="text"
             value={key}
             aria-label={t('editor.fields.mapKey')}
@@ -253,9 +242,9 @@ function MapField({
                 ),
               )
             }
-            className={inputClassName}
           />
-          <input
+          <Input
+            size="sm"
             type="text"
             value={typeof entryValue === 'string' ? entryValue : ''}
             aria-label={t('editor.fields.mapValue')}
@@ -266,7 +255,6 @@ function MapField({
                 ),
               )
             }
-            className={inputClassName}
           />
           <Button
             variant="ghost"
