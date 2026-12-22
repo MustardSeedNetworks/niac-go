@@ -25,9 +25,25 @@ const HEARTBEAT_MS = 20;
  * Longest main-thread block tolerated anywhere in these specs: the AUD-10
  * acceptance ("interactive, no long task over 200 ms at 543 devices"). The
  * topology's layout runs in a worker, so its page-thread cost is mounting the
- * nodes in view.
+ * nodes in view. Chromium's long tasks measure the page thread itself, so it is
+ * held to the acceptance as written.
  */
-const BLOCK_BUDGET_MS = 200;
+const LONG_TASK_BUDGET_MS = 200;
+/**
+ * WebKit's own limit. Its heartbeat reads wall-clock lateness, so it measures
+ * the runner's load as well as the page. Over 25 WebKit CI runs (2026-12-22)
+ * the least-blocked topology load read 70-312 ms (398 ms the worst single
+ * load) and the slowest table page 73-223 ms, with no change to the page
+ * between them; Chromium's long tasks read 0-124 ms. 450 ms clears the worst
+ * budgeted reading by about 40%.
+ *
+ * At that size the budget catches a page that freezes, not the layout moving
+ * back to the page thread: that reads about 170 ms on a Mac. The
+ * assertion that the layout worker is running catches it, on both engines.
+ */
+const HEARTBEAT_BUDGET_MS = 450;
+const blockBudgetMs = (browserName: string) =>
+  browserName === 'webkit' ? HEARTBEAT_BUDGET_MS : LONG_TASK_BUDGET_MS;
 /** DOM ceiling: a window plus overscan, far below the 543-device pack. */
 const MAX_MOUNTED_ROWS = 60;
 /**
@@ -204,15 +220,20 @@ async function servePack(page: Page) {
 }
 
 /**
- * The canvas has framed the graph and measured every node it mounted: React
- * Flow keeps a node `visibility: hidden` until it has measured it, and the fit
- * moves the viewport off its default transform.
+ * The canvas has framed the whole graph and measured every node it mounted:
+ * the page marks the canvas settled once the progressive reveal has handed
+ * over every node and the fit has landed, the fit moves the viewport off its
+ * default transform, and React Flow keeps a node `visibility: hidden` until it
+ * has measured it. Without the page's mark a
+ * load sample ended mid-reveal, the rest of the mount landed in the first
+ * focus sample, and the node set changed under the focus clicks.
  */
 const canvasSettled = (page: Page) =>
   page.evaluate(() => {
     const viewport = document.querySelector<HTMLElement>('.react-flow__viewport');
     const mounted = [...document.querySelectorAll('.react-flow__node')];
     return (
+      document.querySelector('[data-settled="true"]') !== null &&
       viewport !== null &&
       viewport.style.transform !== 'translate(0px, 0px) scale(1)' &&
       mounted.length > 0 &&
@@ -269,7 +290,10 @@ for (const viewport of VIEWPORTS) {
     });
 
     for (const mode of ['table', 'cards'] as const) {
-      test(`device list (${mode}) mounts a window and reaches the whole pack`, async ({ page }) => {
+      test(`device list (${mode}) mounts a window and reaches the whole pack`, async ({
+        page,
+        browserName,
+      }) => {
         // The table pages through all 11 pages of the pack, twice over.
         test.slow(mode === 'table');
         const { devices } = buildScalePack();
@@ -337,13 +361,14 @@ for (const viewport of VIEWPORTS) {
           scrollSamples: jumps,
           searchSamples: searchBlocks,
         });
-        expect(scrollBlockMs).toBeLessThanOrEqual(BLOCK_BUDGET_MS);
-        expect(searchBlockMs).toBeLessThanOrEqual(BLOCK_BUDGET_MS);
+        expect(scrollBlockMs).toBeLessThanOrEqual(blockBudgetMs(browserName));
+        expect(searchBlockMs).toBeLessThanOrEqual(blockBudgetMs(browserName));
       });
     }
 
     test('topology lays out the pack off the page thread and stays interactive', async ({
       page,
+      browserName,
     }) => {
       // Three loads, each one sample; a click toggles focus on and off, each
       // click one sample. The least-blocked sample is budgeted, as for the list.
@@ -363,7 +388,17 @@ for (const viewport of VIEWPORTS) {
 
       // Selecting a node fades everything outside its neighbourhood. A script
       // click: at 390 px the legend panel sits over the first node, which is a
-      // layout matter this spec does not own.
+      // layout matter this spec does not own. Every click goes to one node,
+      // named by its id: "the first node" is whichever the canvas has mounted
+      // first, and that changes while it mounts the rest, so a later click
+      // could focus another node instead of clearing the first.
+      const focusId = await nodes
+        .first()
+        .evaluate((node) => node.closest('.react-flow__node')?.getAttribute('data-id') ?? '');
+      expect(focusId).not.toBe('');
+      const focusNode = page
+        .locator(`.react-flow__node[data-id="${focusId}"]`)
+        .getByTestId('topology-device-node');
       const opacities = () =>
         page
           .locator('.react-flow__node')
@@ -371,7 +406,7 @@ for (const viewport of VIEWPORTS) {
       const focusBlocks: number[] = [];
       for (let click = 0; click < BLOCK_SAMPLES; click++) {
         await resetBlock(page);
-        await nodes.first().evaluate((node) => node.click());
+        await focusNode.evaluate((node) => node.click());
         // Even clicks focus the node and fade the rest; odd clicks clear it.
         const focused = click % 2 === 0;
         await expect.poll(async () => (await opacities()).includes('0.15')).toBe(focused);
@@ -380,14 +415,14 @@ for (const viewport of VIEWPORTS) {
 
       // The focus fades every node outside the clicked node's neighbourhood,
       // and a second click on it brings them all back.
-      await nodes.first().evaluate((node) => node.click());
+      await focusNode.evaluate((node) => node.click());
       await expect
         .poll(async () => (await opacities()).filter((o) => o === '1').length)
         .toBeGreaterThan(0);
       await expect
         .poll(async () => (await opacities()).filter((o) => o === '0.15').length)
         .toBeGreaterThan(0);
-      await nodes.first().evaluate((node) => node.click());
+      await focusNode.evaluate((node) => node.click());
       await expect.poll(async () => (await opacities()).every((o) => o === '1')).toBe(true);
 
       const blockMs = Math.min(...loadBlocks);
@@ -400,6 +435,11 @@ for (const viewport of VIEWPORTS) {
         loadSamples: loadBlocks,
         focusSamples: focusBlocks,
       });
+      // Layout back on the page thread fits inside WebKit's budget, so the
+      // worker is asserted, not inferred from the block.
+      expect(page.workers().map((worker) => worker.url())).toContainEqual(
+        expect.stringContaining('layout.worker'),
+      );
       // The pack opens on the grouped overview: one node per collapsed group,
       // never a node per device.
       const { topology } = packResponses();
@@ -411,8 +451,8 @@ for (const viewport of VIEWPORTS) {
       ).nodes.length;
       expect(overview).toBeLessThan(SCALE_PACK_DEVICE_COUNT / 2);
       expect(mounted).toBeLessThanOrEqual(overview);
-      expect(blockMs).toBeLessThanOrEqual(BLOCK_BUDGET_MS);
-      expect(focusBlockMs).toBeLessThanOrEqual(BLOCK_BUDGET_MS);
+      expect(blockMs).toBeLessThanOrEqual(blockBudgetMs(browserName));
+      expect(focusBlockMs).toBeLessThanOrEqual(blockBudgetMs(browserName));
 
       // One site is one readable graph; the pack's other sites leave the canvas.
       await page.getByTestId('topology-site-filter').selectOption('EVT');

@@ -17,12 +17,14 @@ const REVEAL_PER_FRAME = 60;
  * outside the viewport, so slices revealed before the canvas is fitted stay
  * unmounted and then mount together when the fit lands: one commit of the
  * whole graph, which is what revealing in slices exists to avoid.
+ *
+ * `complete` is true once every node has been handed over.
  */
 export function useProgressiveReveal(
   nodes: TopologyCanvasNode[],
   edges: LinkEdge[],
   framed: boolean,
-): { nodes: TopologyCanvasNode[]; edges: LinkEdge[] } {
+): { nodes: TopologyCanvasNode[]; edges: LinkEdge[]; complete: boolean } {
   const [shown, setShown] = useState(0);
   const [wasEmpty, setWasEmpty] = useState(true);
   // Decided during render, not in an effect: an effect would run after React
@@ -43,13 +45,14 @@ export function useProgressiveReveal(
 
   return useMemo(() => {
     if (complete) {
-      return { nodes, edges };
+      return { nodes, edges, complete };
     }
     const revealed = nodes.slice(0, shown);
     const ids = new Set(revealed.map((node) => node.id));
     return {
       nodes: revealed,
       edges: edges.filter((edge) => ids.has(edge.source) && ids.has(edge.target)),
+      complete,
     };
   }, [complete, nodes, edges, shown]);
 }
