@@ -226,6 +226,7 @@ func (s *Server) writeDraft(w http.ResponseWriter, r *http.Request, status int, 
 	w.Header().Set("Content-Type", "application/json")
 	if hidesCredentials(r) {
 		draft.Content, draft.Revision = s.readableScenario(r, "draft "+draft.Name, draft.Content), ""
+		draft.SizeBytes = int64(len(draft.Content))
 	} else {
 		w.Header().Set("ETag", quoteETag(draft.Revision))
 	}

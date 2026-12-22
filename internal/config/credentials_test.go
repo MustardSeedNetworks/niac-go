@@ -44,7 +44,7 @@ func TestEveryCredentialFieldIsKnown(t *testing.T) {
 	}
 	slices.Sort(found)
 	if !slices.Equal(found, known) {
-		t.Errorf("credential fields = %v, want %v: add a new one to credentialFields", found, known)
+		t.Errorf("credential fields = %v, want %v: add a new one to eachCredential", found, known)
 	}
 }
 
@@ -128,4 +128,65 @@ func TestWithoutCredentialsLeavesUnsetFieldsAlone(t *testing.T) {
 	if device.SNMPConfig.Community != "" || device.SNMPConfig.SysName != "sw1" {
 		t.Errorf("SNMP config = %+v, want it unchanged", device.SNMPConfig)
 	}
+}
+
+// Each credential on its own: what the support bundle's redactor removed before
+// this list replaced it, and the properties it did not know.
+func TestEachCredentialIsHiddenCollectedAndGuarded(t *testing.T) {
+	const secret = "planted-secret"
+	for name, field := range map[string]string{
+		"SNMP community":       "snmp_agent: {community: planted-secret}",
+		"community include":    "snmp_agent: {community_includes: [{community: planted-secret, walk_file: a.walk}]}",
+		"trap community":       `snmp_agent: {traps: {enabled: true, receivers: ["192.0.2.9:162"], community: planted-secret}}`,
+		"SNMPv3 auth":          "snmpv3: {enabled: true, users: [{username: u, auth_protocol: sha, auth_password: planted-secret}]}",
+		"SNMPv3 privacy":       "snmpv3: {enabled: true, users: [{username: u, priv_protocol: aes, priv_password: planted-secret}]}",
+		"FTP password":         "ftp: {enabled: true, users: [{username: u, password: planted-secret}]}",
+		"property and no more": "properties: {api_token: planted-secret, site: lab}",
+	} {
+		device := "- name: sw1\n  type: switch\n  mac: \"02:00:00:00:00:01\"\n  ips: [\"192.0.2.1\"]\n  " + field + "\n"
+		for place, text := range map[string]string{
+			"devices":  "devices:\n" + device,
+			"segments": "segments:\n  - tag: 10\n    devices:\n" + indent(device, "      "),
+		} {
+			t.Run(name+" in "+place, func(t *testing.T) { assertHidden(t, text, secret) })
+		}
+	}
+}
+
+// assertHidden checks everything that goes through eachCredential for a
+// scenario whose one credential is secret.
+func assertHidden(t *testing.T, text, secret string) {
+	t.Helper()
+	dir := t.TempDir()
+	walk := []byte(".1.3.6.1.2.1.1.5.0 = STRING: a\n")
+	if err := os.WriteFile(filepath.Join(dir, "a.walk"), walk, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := LoadYAMLBytesManaged([]byte(text), dir, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := cfg.Credentials(); !slices.Equal(got, []string{secret}) {
+		t.Errorf("Credentials = %v", got)
+	}
+	copied, err := MarshalConfigYAML(cfg.WithoutCredentials())
+	if err != nil {
+		t.Fatal(err)
+	}
+	hidden, err := TextWithoutCredentials(text)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for form, out := range map[string]string{"copy": string(copied), "text": hidden} {
+		if strings.Contains(out, secret) || !strings.Contains(out, redact.Placeholder) {
+			t.Errorf("%s =\n%s", form, out)
+		}
+	}
+	if _, err = LoadYAMLBytesManaged([]byte(hidden), dir, nil); !errors.Is(err, ErrCredentialsRemoved) {
+		t.Errorf("saving the hidden text = %v, want ErrCredentialsRemoved", err)
+	}
+}
+
+func indent(text, by string) string {
+	return by + strings.ReplaceAll(strings.TrimSuffix(text, "\n"), "\n", "\n"+by) + "\n"
 }

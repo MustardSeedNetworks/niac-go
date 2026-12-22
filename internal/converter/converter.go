@@ -247,7 +247,7 @@ func validateDeviceConfig(device Device, index int) error {
 		return fmt.Errorf("%w: device %d", ErrDeviceMACSourceConflict, index)
 	}
 	if err := validateSSHConfig(device.SSH); err != nil {
-		return fmt.Errorf("device %d: %w", index, err)
+		return fmt.Errorf("device %d (%s): %w", index, device.Name, err)
 	}
 	if err := validateSyslogConfig(device.Syslog); err != nil {
 		return fmt.Errorf("device %d: %w", index, err)
@@ -268,20 +268,21 @@ func validateDeviceConfig(device Device, index int) error {
 }
 
 func validateSSHConfig(config *SSHConfig) error {
-	if config == nil || !config.Enabled {
+	if config == nil {
 		return nil
 	}
-	if config.Username == "" && config.PasswordEnv == "" {
+	if config.PasswordEnv != "" {
+		if err := CheckSSHEnv(config.PasswordEnv); err != nil {
+			return err
+		}
+	}
+	if !config.Enabled || (config.Username == "" && config.PasswordEnv == "") {
 		return nil
 	}
 	if strings.TrimSpace(config.Username) == "" {
 		return errors.New("ssh.username is required when ssh.password_env is set")
 	}
-	if !ValidSSHEnv(config.PasswordEnv) {
-		return fmt.Errorf("ssh.password_env must name an environment variable that starts with %s "+
-			"when ssh.username is set", SSHEnvPrefix)
-	}
-	return nil
+	return CheckSSHEnv(config.PasswordEnv)
 }
 
 func validateSyslogConfig(config *SyslogConfig) error {

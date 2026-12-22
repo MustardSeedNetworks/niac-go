@@ -243,6 +243,7 @@ func (s *Server) handleConfigGet(w http.ResponseWriter, r *http.Request) {
 func (s *Server) writeConfigDocument(w http.ResponseWriter, r *http.Request, doc *configDocument) {
 	if hidesCredentials(r) {
 		doc.Content, doc.Revision = s.readableScenario(r, doc.Path, doc.Content), ""
+		doc.SizeBytes = int64(len(doc.Content))
 	} else {
 		w.Header().Set("ETag", quoteETag(doc.Revision))
 	}

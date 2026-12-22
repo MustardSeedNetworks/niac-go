@@ -1,7 +1,9 @@
 package converter
 
 import (
+	"fmt"
 	"regexp"
+	"strings"
 
 	"github.com/invopop/jsonschema"
 )
@@ -30,8 +32,20 @@ const SSHEnvPrefix = "NIAC_SSH_"
 
 var sshEnv = regexp.MustCompile(`^` + SSHEnvPrefix + `[A-Za-z0-9_]+$`)
 
-// ValidSSHEnv reports whether a scenario may name this variable.
-func ValidSSHEnv(name string) bool { return sshEnv.MatchString(name) }
+// CheckSSHEnv refuses a variable a scenario may not take an SSH password from,
+// and says what to rename it to.
+func CheckSSHEnv(name string) error {
+	if sshEnv.MatchString(name) {
+		return nil
+	}
+	renamed := SSHEnvPrefix + strings.TrimPrefix(name, "NIAC_")
+	if !sshEnv.MatchString(renamed) {
+		return fmt.Errorf("ssh.password_env must name an environment variable that starts with %s", SSHEnvPrefix)
+	}
+
+	return fmt.Errorf("ssh.password_env is %s, and its name must start with %s: rename it to %s "+
+		"here and in the daemon's environment", name, SSHEnvPrefix, renamed)
+}
 
 // JSONSchemaExtend makes username and password_env a pair: a login needs both.
 func (SSHConfig) JSONSchemaExtend(schema *jsonschema.Schema) {

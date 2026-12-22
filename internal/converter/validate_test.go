@@ -266,6 +266,9 @@ func TestValidateConfig_SSHCredentialsArePaired(t *testing.T) {
 		{name: "blank username", ssh: &SSHConfig{
 			Enabled: true, Username: " ", PasswordEnv: "NIAC_SSH_PASSWORD",
 		}, wantErr: true},
+		{name: "a variable of the daemon, disabled", ssh: &SSHConfig{
+			Username: "admin", PasswordEnv: "NIAC_API_TOKEN",
+		}, wantErr: true},
 		{name: "a variable of the daemon", ssh: &SSHConfig{
 			Enabled: true, Username: "admin", PasswordEnv: "NIAC_API_TOKEN",
 		}, wantErr: true},

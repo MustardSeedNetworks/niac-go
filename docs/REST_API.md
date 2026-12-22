@@ -178,7 +178,8 @@ credentials on it. SNMP communities, SNMPv3 and FTP passwords, and device
 properties named like a secret read `[REDACTED]` in scenario text and device
 views. Scenario text also loses its comments. Captured packets, `capture/export`
 and the live streams have the same values overwritten with `*`, along with every
-SNMP community. Revisions and `ETag`s are left out, since only a save needs one.
+SNMP community, FTP password and HTTP `Authorization` header. A filter on
+`capture/export` applies to the overwritten bytes. Revisions and `ETag`s are left out, since only a save needs one.
 
 NIAC refuses to save or start a scenario in which a credential is `[REDACTED]`,
 so a copy made this way cannot replace the real one.

@@ -21,14 +21,10 @@ var ErrCredentialsRemoved = errors.New("this copy was read without its credentia
 func (c *Config) Credentials() []string {
 	var out []string
 	c.eachDevice(func(device *Device) {
-		for _, field := range device.credentialFields() {
-			out = append(out, *field)
-		}
-		for key, value := range device.Properties {
-			if value != "" && redact.Key(key) {
-				out = append(out, value)
-			}
-		}
+		device.eachCredential(func(value string) string {
+			out = append(out, value)
+			return value
+		})
 	})
 	slices.Sort(out)
 
@@ -51,17 +47,27 @@ func (c *Config) WithoutCredentials() *Config {
 	}
 	copied.eachDevice(func(device *Device) {
 		device.cloneCredentialHolders()
-		for _, field := range device.credentialFields() {
-			*field = redact.Placeholder
-		}
-		for key, value := range device.Properties {
-			if value != "" && redact.Key(key) {
-				device.Properties[key] = redact.Placeholder
-			}
-		}
+		device.eachCredential(func(string) string { return redact.Placeholder })
 	})
 
 	return &copied
+}
+
+// checkCredentialsPresent refuses a scenario in which a credential is the
+// placeholder [Config.WithoutCredentials] and [TextWithoutCredentials] write.
+func (c *Config) checkCredentialsPresent() error {
+	var err error
+	c.eachDevice(func(device *Device) {
+		device.eachCredential(func(value string) string {
+			if value == redact.Placeholder && err == nil {
+				err = fmt.Errorf("%w: device %q has %s where a credential belongs",
+					ErrCredentialsRemoved, device.Name, redact.Placeholder)
+			}
+			return value
+		})
+	})
+
+	return err
 }
 
 func (c *Config) eachDevice(visit func(*Device)) {
@@ -78,33 +84,49 @@ func (c *Config) eachDevice(visit func(*Device)) {
 	}
 }
 
-// credentialFields points at every credential the device has set. It is the
-// one list of them: a new credential field in the schema is added here.
-func (d *Device) credentialFields() []*string {
-	fields := []*string{&d.SNMPConfig.Community}
+// eachCredential calls visit with every credential the device has set and
+// stores what it returns. It is the one list of them: hiding, collecting and
+// checking all go through it, and a new credential field is added here.
+func (d *Device) eachCredential(visit func(value string) string) {
+	field := func(value *string) {
+		if *value == "" {
+			return
+		}
+		// Only a change is written, since a running scenario is read by others.
+		if next := visit(*value); next != *value {
+			*value = next
+		}
+	}
+	field(&d.SNMPConfig.Community)
 	for i := range d.SNMPConfig.CommunityIncludes {
-		fields = append(fields, &d.SNMPConfig.CommunityIncludes[i].Community)
+		field(&d.SNMPConfig.CommunityIncludes[i].Community)
 	}
 	if d.SNMPConfig.Traps != nil {
-		fields = append(fields, &d.SNMPConfig.Traps.Community)
+		field(&d.SNMPConfig.Traps.Community)
 	}
 	if d.SNMPv3Config != nil {
 		for i := range d.SNMPv3Config.Users {
-			user := &d.SNMPv3Config.Users[i]
-			fields = append(fields, &user.AuthPassword, &user.PrivPassword)
+			field(&d.SNMPv3Config.Users[i].AuthPassword)
+			field(&d.SNMPv3Config.Users[i].PrivPassword)
 		}
 	}
 	if d.FTPConfig != nil {
 		for i := range d.FTPConfig.Users {
-			fields = append(fields, &d.FTPConfig.Users[i].Password)
+			field(&d.FTPConfig.Users[i].Password)
 		}
 	}
-
-	return slices.DeleteFunc(fields, func(field *string) bool { return *field == "" })
+	for key, value := range d.Properties {
+		if value == "" || !redact.Key(key) {
+			continue
+		}
+		if next := visit(value); next != value {
+			d.Properties[key] = next
+		}
+	}
 }
 
-// cloneCredentialHolders gives d its own copy of everything credentialFields
-// points into, so changing one leaves the device d was copied from alone.
+// cloneCredentialHolders gives d its own copy of everything eachCredential
+// reaches, so changing one leaves the device d was copied from alone.
 func (d *Device) cloneCredentialHolders() {
 	d.Properties = maps.Clone(d.Properties)
 	d.SNMPConfig.CommunityIncludes = slices.Clone(d.SNMPConfig.CommunityIncludes)
@@ -122,25 +144,6 @@ func (d *Device) cloneCredentialHolders() {
 		ftp.Users = slices.Clone(ftp.Users)
 		d.FTPConfig = &ftp
 	}
-}
-
-// checkCredentialsPresent refuses a scenario in which a credential is the
-// placeholder [Config.WithoutCredentials] and [TextWithoutCredentials] write.
-func (c *Config) checkCredentialsPresent() error {
-	var err error
-	c.eachDevice(func(device *Device) {
-		if err != nil {
-			return
-		}
-		for _, field := range device.credentialFields() {
-			if *field == redact.Placeholder {
-				err = fmt.Errorf("%w: device %q has %s where a credential belongs",
-					ErrCredentialsRemoved, device.Name, redact.Placeholder)
-			}
-		}
-	})
-
-	return err
 }
 
 // TextWithoutCredentials returns scenario YAML with [redact.Placeholder] for

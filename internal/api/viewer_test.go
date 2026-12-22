@@ -16,11 +16,14 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -46,9 +49,10 @@ const (
 	editorToken = "editor-token"
 	adminToken  = "admin-token"
 
-	plantedDevice  = "planted-sw"
-	plantedWebhook = "https://hooks.example.com/services/T0/B0/plantedwebhook"
-	retiredWebhook = "https://hooks.example.com/services/T0/B0/plantedretired"
+	plantedDevice    = "planted-sw"
+	segmentedSession = "segmented"
+	plantedWebhook   = "https://hooks.example.com/services/T0/B0/plantedwebhook"
+	retiredWebhook   = "https://hooks.example.com/services/T0/B0/plantedretired"
 )
 
 // plantedScenario is completed with the directory its walk is in.
@@ -88,7 +92,7 @@ devices:
 func scenarioSecrets() []string {
 	return []string{
 		"plantedproperty", "plantedcommunity", "plantedinclude", "plantedtrap",
-		"plantedauth", "plantedpriv", "plantedftp",
+		"plantedauth", "plantedpriv", "plantedftp", "plantedsegment", "plantedsegmentproperty",
 	}
 }
 
@@ -160,6 +164,7 @@ func credentialServer(t *testing.T) *Server {
 	for _, frame := range plantedFrames(t) {
 		server.simulations["default"].capture.OnPacket("rx", plantedPacket(frame))
 	}
+	runSegmented(t, server, root)
 	analysis, err := capture.Analyze(plantedPcap(t), "planted.pcap")
 	if err != nil {
 		t.Fatal(err)
@@ -169,27 +174,54 @@ func credentialServer(t *testing.T) *Server {
 	return server
 }
 
+// runSegmented starts a second scenario whose devices are under a segment.
+func runSegmented(t *testing.T, server *Server, root string) {
+	t.Helper()
+	const text = `segments:
+  - tag: 10
+    devices:
+      - name: segment-sw
+        type: switch
+        mac: "02:00:00:00:00:02"
+        ips: ["10.98.0.2"]
+        properties: {api_token: plantedsegmentproperty}
+        snmp_agent: {community: plantedsegment}
+`
+	path := filepath.Join(server.library.SubDir(library.KindNetworks), "segmented.yaml")
+	if err := os.WriteFile(path, []byte(text), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	cfg, _, err := config.LoadYAMLManaged(path, []string{root})
+	if err != nil {
+		t.Fatal(err)
+	}
+	stack := protocols.NewStack(nil, cfg, logging.NewDebugConfig(0))
+	server.UpdateSimulationSession(segmentedSession, stack, cfg, path, "lo1", nil)
+}
+
 // plantedFrames are a GET with the device's community, one with a community no
 // scenario holds, and an FTP login.
 func plantedFrames(t *testing.T) [][]byte {
 	t.Helper()
-	snmp := func(community string) []byte {
-		request := gosnmp.SnmpPacket{
-			Version: gosnmp.Version2c, Community: community, PDUType: gosnmp.GetRequest,
-			Variables: []gosnmp.SnmpPDU{{Name: ".1.3.6.1.2.1.1.5.0", Type: gosnmp.Null}},
-		}
-		payload, err := request.MarshalMsg()
-		if err != nil {
-			t.Fatal(err)
-		}
-		return payload
-	}
-
 	return [][]byte{
-		plantedFrame(t, &layers.UDP{SrcPort: 40000, DstPort: 161}, snmp("plantedcommunity")),
-		plantedFrame(t, &layers.UDP{SrcPort: 40000, DstPort: 161}, snmp("plantedcomment")),
+		plantedFrame(t, &layers.UDP{SrcPort: 40000, DstPort: 161}, snmpGet(t, "plantedcommunity")),
+		plantedFrame(t, &layers.UDP{SrcPort: 40000, DstPort: 161}, snmpGet(t, "plantedcomment")),
 		plantedFrame(t, &layers.TCP{SrcPort: 40001, DstPort: 21, PSH: true, ACK: true}, []byte("PASS plantedftp\r\n")),
 	}
+}
+
+func snmpGet(t *testing.T, community string) []byte {
+	t.Helper()
+	request := gosnmp.SnmpPacket{
+		Version: gosnmp.Version2c, Community: community, PDUType: gosnmp.GetRequest,
+		Variables: []gosnmp.SnmpPDU{{Name: ".1.3.6.1.2.1.1.5.0", Type: gosnmp.Null}},
+	}
+	payload, err := request.MarshalMsg()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	return payload
 }
 
 func plantedFrame(t *testing.T, transport gopacket.SerializableLayer, payload []byte) []byte {
@@ -255,12 +287,13 @@ func getPaths(t *testing.T, server *Server, pattern string) []string {
 		"/api/v1/device-schemas/":   {"switch"},
 		"/api/v1/devices/":          {plantedDevice + "/interfaces"},
 		"/api/v1/library/drafts/":   {"planted"},
-		"/api/v1/library/networks/": {"planted", "broken", "basic-network"},
+		"/api/v1/library/networks/": {"planted", "broken", "segmented", "basic-network"},
 		"/api/v1/pcap/":             {"planted", "planted?offset=1&limit=1"},
 		"/api/v1/sessions/":         {},
 	}
 	for resource := range maps.Keys(server.sessionResources()) {
-		under["/api/v1/sessions/"] = append(under["/api/v1/sessions/"], "default/"+resource)
+		under["/api/v1/sessions/"] = append(under["/api/v1/sessions/"],
+			"default/"+resource, segmentedSession+"/"+resource)
 	}
 	queries := map[string][]string{
 		"/api/v1/config/devices": {"", "?details=true&yaml=true"},
@@ -476,6 +509,85 @@ func TestHiddenScenarioFollowsItsSource(t *testing.T) {
 	}
 }
 
+// A capture filter runs over the masked frames, so what it matches says nothing
+// about the bytes a read-only token is not shown.
+func TestReadOnlyCaptureFilterCannotProbe(t *testing.T) {
+	server := credentialServer(t)
+	handler := server.apiHandler()
+	// The first letters of plantedcommunity in the first frame, and its checksum.
+	frame := plantedFrames(t)[0]
+	at := bytes.Index(frame, []byte("plantedcommunity"))
+	const udpChecksum = 40
+	count := func(token, filter string) string {
+		req := httptest.NewRequest(http.MethodGet,
+			"/api/v1/sessions/default/capture/export?filter="+url.QueryEscape(filter), nil)
+		req.Header.Set("Authorization", "Bearer "+token)
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec, req)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("export with %q = %d: %s", filter, rec.Code, rec.Body)
+		}
+		return rec.Header().Get("X-Niac-Frame-Count")
+	}
+	for name, filter := range map[string]string{
+		"the community": fmt.Sprintf("ether[%d:4] = 0x%x", at, frame[at:at+4]),
+		"the checksum":  fmt.Sprintf("ether[%d:2] = 0x%x", udpChecksum, frame[udpChecksum:udpChecksum+2]),
+	} {
+		if got := count(editorToken, filter); got == "0" {
+			t.Errorf("%s: a read-write token matched nothing, so the filter is wrong", name)
+		}
+		if got := count(viewerToken, filter); got != "0" {
+			t.Errorf("%s: a read-only token learned that %s frames match", name, got)
+		}
+	}
+	if got := count(viewerToken, "udp port 161"); got != "2" {
+		t.Errorf("a filter on what is shown matched %s frames, want 2", got)
+	}
+}
+
+// Fields that hold a credential are masked by their place in the protocol, and
+// a value that was replaced is masked for as long as the daemon runs.
+func TestMaskKnowsShortAndReplacedCredentials(t *testing.T) {
+	server := credentialServer(t)
+	mask := server.streamMask()
+	tcp := func(port layers.TCPPort) *layers.TCP {
+		return &layers.TCP{SrcPort: 40002, DstPort: port, PSH: true, ACK: true}
+	}
+	for name, frame := range map[string][]byte{
+		"short FTP password": plantedFrame(t, tcp(21), []byte("PASS qz\r\n")),
+		"short community":    plantedFrame(t, &layers.UDP{SrcPort: 40000, DstPort: 161}, snmpGet(t, "qz")),
+		"basic auth":         plantedFrame(t, tcp(80), []byte("GET / HTTP/1.1\r\nAuthorization: Basic qzqz\r\n\r\n")),
+	} {
+		if !bytes.Contains(frame, []byte("qz")) {
+			t.Fatalf("%s: nothing planted", name)
+		}
+		got := mask.Frame(frame, layers.LinkTypeEthernet)
+		if bytes.Contains(got, []byte("qz")) || len(got) != len(frame) {
+			t.Errorf("%s is shown: %q", name, got)
+		}
+	}
+
+	server.updateAlertConfig(AlertConfig{PacketsThreshold: 5, WebhookURL: "https://other.example.com/new"})
+	server.ClearSimulation()
+	if got := mask.Text("retry " + plantedWebhook + " with plantedcommunity"); strings.Contains(got, "planted") {
+		t.Errorf("a replaced credential is shown: %s", got)
+	}
+	if got := mask.Frame(plantedFrames(t)[2], layers.LinkTypeEthernet); bytes.Contains(got, []byte("planted")) {
+		t.Errorf("a replaced credential is shown: %q", got)
+	}
+}
+
+func TestRetainIsBounded(t *testing.T) {
+	var known atomic.Pointer[[]string]
+	for i := range maxRetainedSecrets + 10 {
+		retain(&known, []string{strconv.Itoa(i), "current"})
+	}
+	got := *known.Load()
+	if len(got) != maxRetainedSecrets || got[len(got)-1] != "current" || slices.Contains(got, "0") {
+		t.Errorf("%d credentials are held, ending in %q", len(got), got[len(got)-1])
+	}
+}
+
 func waitFor(t *testing.T, ready func() bool) {
 	t.Helper()
 	for range 3000 {
@@ -519,6 +631,10 @@ func saveAttempts(t *testing.T, handler http.Handler) []saveAttempt {
 		{"new draft", http.MethodPost, "/api/v1/library/drafts", named("copy")},
 		{"draft", http.MethodPut, "/api/v1/library/drafts/planted", scenario},
 		{"device YAML", http.MethodPut, devicePath, map[string]string{"rawYaml": device.RawYAML}},
+		{"properties only", http.MethodPut, "/api/v1/library/drafts/planted", map[string]string{
+			"content": "devices:\n  - name: sw\n    type: switch\n    mac: \"02:00:00:00:00:03\"\n" +
+				"    ips: [\"10.97.0.2\"]\n    properties: {api_token: \"[REDACTED]\"}\n",
+		}},
 		{"device fields", http.MethodPut, devicePath, map[string]any{
 			"snmpAgent": map[string]string{"community": device.SNMPAgent.Community},
 		}},
@@ -564,7 +680,7 @@ func TestScenarioWithoutCredentialsIsNotSaved(t *testing.T) {
 			req.Header.Set("Authorization", "Bearer "+adminToken)
 			req.Header.Set("X-Csrf-Token", testCSRFToken(t, server, adminToken))
 			req.Header.Set("If-Match", anyRevision)
-			if save.name == "draft" {
+			if strings.HasSuffix(save.path, "/drafts/planted") {
 				req.Header.Set("If-Match", quoteETag(draft.Revision))
 			}
 			rec := httptest.NewRecorder()

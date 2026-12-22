@@ -15,6 +15,9 @@ func (d *Daemon) supportBundle(root string, out io.Writer) error {
 		Token:      d.cfg.Token,
 		WebhookURL: api.SavedAlertWebhook(d.cfg.DataDir),
 	}
+	if d.apiServer != nil {
+		options.Secrets = d.apiServer.CredentialsInUse()
+	}
 	if d.cfg.RecentLog != nil {
 		options.Log = d.cfg.RecentLog()
 	}

@@ -6,7 +6,9 @@ import (
 	"net/http"
 	"slices"
 	"sync"
+	"sync/atomic"
 
+	"github.com/MustardSeedNetworks/roots/pkg/redact"
 	"github.com/gopacket/gopacket/layers"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/api/auth"
@@ -123,19 +125,33 @@ func (s *Server) publishSecrets() {
 		found = append(found, cfg.Credentials()...)
 	}
 	s.hiddenConfigs.Store(&hidden)
-	slices.Sort(found)
-	found = slices.Compact(found)
-	s.configSecrets.Store(&found)
+	retain(&s.configSecrets, found)
+}
+
+// maxRetainedSecrets bounds what retain keeps.
+const maxRetainedSecrets = 4096
+
+// retain adds found to the credentials kept in known. One that is replaced
+// stays: captured frames and log lines from before the change still carry it,
+// and they last until the daemon stops. The oldest go when there are too many.
+func retain(known *atomic.Pointer[[]string], found []string) {
+	var all []string
+	if held := known.Load(); held != nil {
+		all = slices.DeleteFunc(slices.Clone(*held), func(old string) bool { return slices.Contains(found, old) })
+	}
+	all = append(all, found...)
+	all = all[max(0, len(all)-maxRetainedSecrets):]
+	known.Store(&all)
 }
 
 // publishWebhookSecrets records the credential in the alert webhook for
 // secrets. The caller holds alertMu.
 func (s *Server) publishWebhookSecrets() {
-	found := support.WebhookSecrets(s.alert.WebhookURL)
-	s.webhookSecrets.Store(&found)
+	retain(&s.webhookSecrets, support.WebhookSecrets(s.alert.WebhookURL))
 }
 
-// secrets lists the credentials in use, to mask in packets and log lines. It
+// secrets lists the credentials in use since the daemon started, to mask in
+// packets and log lines. It
 // takes no lock: a log line can be written while any of them is held.
 func (s *Server) secrets() []string {
 	var all []string
@@ -149,9 +165,13 @@ func (s *Server) secrets() []string {
 	return all
 }
 
+// CredentialsInUse is secrets for the support bundle, which scrubs them from
+// the log.
+func (s *Server) CredentialsInUse() []string { return s.secrets() }
+
 func (s *Server) streamMask() sse.Mask {
 	return sse.Mask{
-		Text: func(message string) string { return packetdecode.MaskText(message, s.secrets()) },
+		Text: func(message string) string { return redact.Values(message, s.secrets()) },
 		Frame: func(frame []byte, link layers.LinkType) []byte {
 			return packetdecode.MaskFrame(frame, link, s.secrets())
 		},

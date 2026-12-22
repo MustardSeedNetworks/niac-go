@@ -56,6 +56,10 @@ type BundleOptions struct {
 	// Token it is never written, only scrubbed from the log by value.
 	WebhookURL string
 
+	// Secrets are credentials in use that no scenario in Configs holds, such as
+	// those of a scenario that was only started. They are scrubbed by value.
+	Secrets []string
+
 	// Interfaces is the host's interface inventory as the operator would see
 	// it, one entry per line.
 	Interfaces []string
@@ -106,6 +110,7 @@ func collect(bundle *supportbundle.Bundle, options BundleOptions) error {
 	}
 	bundle.Secrets(options.Token)
 	bundle.Secrets(WebhookSecrets(options.WebhookURL)...)
+	bundle.Secrets(options.Secrets...)
 
 	for _, source := range options.Configs {
 		scenario, redactErr := redactConfigFile(source, options.Roots)

@@ -26,7 +26,8 @@ One change needs an edit on the host, because NIAC does not own the variable:
 `ssh.password_env` accepts only names that start with `NIAC_SSH_`. Rename the
 variable in the daemon's environment and in each scenario that names it, for
 example `NIAC_EDGE_ROUTER_PASSWORD` to `NIAC_SSH_EDGE_ROUTER_PASSWORD`. A
-scenario with another name does not load, and the message names the field.
+scenario with another name does not load. The daemon still starts and runs the
+others; its log names each such scenario, the device and the new name to use.
 
 A scenario that no release ships any more is removed from the library the same
 way: the daemon backs up and deletes `<library>/networks/<name>.yaml` (or

@@ -191,15 +191,20 @@ func (v *Validator) validateSSH(device *Device, prefix string) {
 			"SSH banner must be an RFC 4253 version string such as SSH-2.0-Cisco-1.25")
 	}
 	ssh := device.SSHConfig
+	if ssh != nil && ssh.PasswordEnv != "" {
+		if err := converter.CheckSSHEnv(ssh.PasswordEnv); err != nil {
+			v.addError(prefix+".ssh.password_env", err.Error())
+			return
+		}
+	}
 	if ssh == nil || !ssh.Enabled || (ssh.Username == "" && ssh.PasswordEnv == "") {
 		return
 	}
 	if strings.TrimSpace(ssh.Username) == "" {
 		v.addError(prefix+".ssh.username", "SSH password_env needs an explicit username")
 	}
-	if !converter.ValidSSHEnv(ssh.PasswordEnv) {
-		v.addError(prefix+".ssh.password_env",
-			"SSH username needs a password environment variable whose name starts with "+converter.SSHEnvPrefix)
+	if ssh.PasswordEnv == "" {
+		v.addError(prefix+".ssh.password_env", converter.CheckSSHEnv("").Error())
 	}
 }
 

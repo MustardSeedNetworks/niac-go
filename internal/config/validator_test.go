@@ -399,6 +399,9 @@ func TestValidate_SSHCredentialsArePaired(t *testing.T) {
 		{name: "invalid password reference", ssh: &SSHConfig{
 			Enabled: true, Username: "admin", PasswordEnv: "not-valid",
 		}},
+		{name: "a variable of the daemon, disabled", ssh: &SSHConfig{
+			Username: "admin", PasswordEnv: "NIAC_API_TOKEN",
+		}},
 		{name: "a variable of the daemon", ssh: &SSHConfig{
 			Enabled: true, Username: "admin", PasswordEnv: "NIAC_API_TOKEN",
 		}},
