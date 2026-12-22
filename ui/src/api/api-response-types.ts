@@ -219,6 +219,8 @@ export interface ReplayState {
   passes: number;
   /** Packets skipped by bpfFilter in the current pass. */
   packetsFiltered: number;
+  /** Why the last replay ended before its last pass. */
+  error?: string;
 }
 
 export interface ReplayRequest {

@@ -83,6 +83,10 @@ type State struct {
 	Passes uint64
 	// PacketsFiltered counts packets skipped by BPFFilter in the current pass.
 	PacketsFiltered uint64
+
+	// Error is why the last replay ended before its last pass. Empty while one
+	// runs, and after one that finished or was stopped.
+	Error string
 }
 
 // Controller drives capture.PlaybackEngine for the API's ReplayManager
@@ -92,9 +96,9 @@ type Controller struct {
 	debugLevel int
 
 	mu      sync.Mutex
-	current *capture.PlaybackEngine
+	current *capture.PlaybackEngine // nil unless a replay is running
 	state   State
-	cleanup string // path to delete when the next Start/Stop runs (uploaded files only)
+	cleanup string // path to delete when the replay ends (uploaded files only)
 }
 
 // New returns a Controller bound to the given capture engine. debugLevel is
@@ -109,18 +113,46 @@ func (c *Controller) Status() State {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 
-	state := c.state
 	if c.current != nil {
-		progress := c.current.Progress()
-		state.PacketsSent = progress.PacketsSent
-		state.BytesSent = progress.BytesSent
-		state.PacketsTotal = progress.TotalPackets
-		state.BytesTotal = progress.TotalBytes
-		state.PercentComplete = percentComplete(progress.PacketsSent, progress.TotalPackets)
-		state.Passes = progress.Passes
-		state.PacketsFiltered = progress.PacketsFiltered
+		c.readProgress()
 	}
-	return state
+	return c.state
+}
+
+// readProgress copies the current engine's counters into the state.
+func (c *Controller) readProgress() {
+	progress := c.current.Progress()
+	c.state.PacketsSent = progress.PacketsSent
+	c.state.BytesSent = progress.BytesSent
+	c.state.PacketsTotal = progress.TotalPackets
+	c.state.BytesTotal = progress.TotalBytes
+	c.state.PercentComplete = percentComplete(progress.PacketsSent, progress.TotalPackets)
+	c.state.Passes = progress.Passes
+	c.state.PacketsFiltered = progress.PacketsFiltered
+}
+
+// watch ends the replay in the state once player has ended by itself. A
+// replay ended by Start or Stop is no longer current by the time watch sees it.
+func (c *Controller) watch(player *capture.PlaybackEngine) {
+	err := player.Wait()
+
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.current == player {
+		c.end(err)
+	}
+}
+
+// end retires the current replay, keeping its last counters readable. The
+// caller holds mu and has seen the engine finish.
+func (c *Controller) end(err error) {
+	c.readProgress()
+	c.state.Running = false
+	if err != nil {
+		c.state.Error = err.Error()
+	}
+	c.current = nil
+	c.cleanupTempFile()
 }
 
 // percentScale converts a fraction to a percentage; percentRoundingFactor
@@ -159,11 +191,7 @@ func (c *Controller) Start(req Request) (State, error) {
 		return c.state, ErrFileRequired
 	}
 
-	if c.current != nil {
-		c.current.Stop()
-		c.current = nil
-	}
-	c.cleanupTempFile()
+	c.stopCurrent()
 
 	cfg := &config.CapturePlayback{
 		FileName:      req.File,
@@ -208,6 +236,8 @@ func (c *Controller) Start(req Request) (State, error) {
 	} else {
 		c.cleanup = ""
 	}
+	go c.watch(player)
+
 	return c.state, nil
 }
 
@@ -217,13 +247,19 @@ func (c *Controller) Stop() (State, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 
-	if c.current != nil {
-		c.current.Stop()
-		c.current = nil
-	}
-	c.state.Running = false
-	c.cleanupTempFile()
+	c.stopCurrent()
+
 	return c.state, nil
+}
+
+// stopCurrent stops the replay in progress, if there is one. The caller holds
+// mu.
+func (c *Controller) stopCurrent() {
+	if c.current == nil {
+		return
+	}
+	c.current.Stop()
+	c.end(c.current.Wait())
 }
 
 func (c *Controller) cleanupTempFile() {

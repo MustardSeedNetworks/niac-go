@@ -434,7 +434,9 @@ func TestPlaybackEngine_Progress_AfterPlayOnce(t *testing.T) {
 
 	// playOnce is synchronous, so no polling/timing is needed to observe the
 	// final counters.
-	pb.playOnce()
+	if err := pb.playOnce(); err != nil {
+		t.Fatalf("playOnce() = %v", err)
+	}
 
 	progress := pb.Progress()
 	if progress.TotalPackets != packetCount {
@@ -469,7 +471,9 @@ func TestPlaybackEngine_PlayOnce_SendFailureIsNotCounted(t *testing.T) {
 		RateMode: config.RateTopspeed,
 	}, 0)
 
-	pb.playOnce()
+	if err := pb.playOnce(); err != nil {
+		t.Fatalf("playOnce() = %v", err)
+	}
 
 	progress := pb.Progress()
 	if progress.PacketsSent != 2 {
@@ -485,3 +489,57 @@ func TestPlaybackEngine_PlayOnce_SendFailureIsNotCounted(t *testing.T) {
 
 // errSendRefused stands in for a driver rejecting a frame.
 var errSendRefused = errors.New("send refused")
+
+// TestPlaybackEngine_EndsByItself covers a replay nobody stops: once its last
+// pass is sent, or a pass fails, the engine is no longer running and can be
+// started again.
+func TestPlaybackEngine_EndsByItself(t *testing.T) {
+	pcapFile := createTestPCAP(t, 3)
+	tests := []struct {
+		name       string
+		cfg        config.CapturePlayback
+		wantPasses uint64
+	}{
+		{"once", config.CapturePlayback{}, 1},
+		{"counted, back to back", config.CapturePlayback{LoopCount: 3}, 3},
+		{"counted, with an interval", config.CapturePlayback{LoopCount: 2, LoopTime: 1}, 2},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			tt.cfg.FileName, tt.cfg.RateMode = pcapFile, config.RateTopspeed
+			pb := NewPlaybackEngine(&recordingSender{}, &tt.cfg, 0)
+			for range 2 {
+				if err := pb.Start(); err != nil {
+					t.Fatalf("Start() = %v", err)
+				}
+				if err := pb.Wait(); err != nil {
+					t.Fatalf("Wait() = %v", err)
+				}
+				if pb.IsRunning() || pb.Progress().Passes != tt.wantPasses {
+					t.Fatalf("running = %v, passes = %d, want ended after %d",
+						pb.IsRunning(), pb.Progress().Passes, tt.wantPasses)
+				}
+			}
+			pb.Stop()
+		})
+	}
+}
+
+func TestPlaybackEngine_EndsWhenThePassFails(t *testing.T) {
+	pcapFile := createTestPCAP(t, 3)
+	pb := NewPlaybackEngine(&recordingSender{}, &config.CapturePlayback{
+		FileName: pcapFile, RateMode: config.RateTopspeed, LoopTime: 20,
+	}, 0)
+	if err := pb.Start(); err != nil {
+		t.Fatalf("Start() = %v", err)
+	}
+	if err := os.Remove(pcapFile); err != nil {
+		t.Fatal(err)
+	}
+	if err := pb.Wait(); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("Wait() = %v, want the missing capture reported", err)
+	}
+	if pb.IsRunning() {
+		t.Error("still running after a failed pass")
+	}
+}
