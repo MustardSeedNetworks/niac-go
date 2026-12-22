@@ -22,6 +22,7 @@ interface FileUploadZoneProps {
   onFileUpload: (file: UploadedFile) => void;
   onClear: () => void;
   disabled?: boolean;
+  inputTestId?: string;
 }
 
 const MAX_FILE_SIZE = 1024 * 1024; // 1 MB
@@ -38,6 +39,7 @@ export function FileUploadZone({
   onFileUpload,
   onClear,
   disabled,
+  inputTestId,
 }: FileUploadZoneProps) {
   const { t } = useTranslation('pages');
   const [dragOver, setDragOver] = useState(false);
@@ -153,6 +155,7 @@ export function FileUploadZone({
         <input
           type="file"
           accept=".yaml,.yml"
+          data-testid={inputTestId}
           onChange={handleInputChange}
           disabled={disabled}
           className="hidden"
