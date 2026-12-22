@@ -25,7 +25,3 @@ export interface SNMPSectionProps extends ProtocolSectionProps {
   /** True for an unsaved device — gates the synthesize-walk control, which 404s until the device exists server-side. */
   isNewDevice: boolean;
 }
-
-/** Retained for the runtime pages' selects until they move to the shared Select. */
-export const selectClassName =
-  'w-full rounded-lg border border-surface-border bg-bg-base/60 pad-sm text-sm text-text-primary focus:border-brand-accent focus:outline-none';

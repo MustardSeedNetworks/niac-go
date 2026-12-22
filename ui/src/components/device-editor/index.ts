@@ -14,7 +14,6 @@ export { SchemaField, SchemaFieldList, SchemaSectionBody } from './SchemaFields'
 export type { SynthesizeWalkControlProps } from './SynthesizeWalkControl';
 export { SynthesizeWalkControl } from './SynthesizeWalkControl';
 // Types
-export { selectClassName } from './types';
 export type { DeviceFieldErrors, UseDeviceEditorReturn } from './useDeviceEditor';
 
 // Hooks
