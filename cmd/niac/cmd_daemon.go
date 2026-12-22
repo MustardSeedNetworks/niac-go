@@ -403,8 +403,20 @@ func runDaemon(options *daemonOptions, info versionInfo) error {
 	sigChan := make(chan os.Signal, 1)
 	signal.Notify(sigChan, os.Interrupt, syscall.SIGTERM)
 	defer signal.Stop(sigChan)
-	restart := awaitStop(sigChan, d.RestartRequested())
+	restart, serveErr := awaitStop(sigChan, d.RestartRequested(), d.ServeFailed())
 
+	if stopErr := stopDaemon(d, serveErr); stopErr != nil {
+		return stopErr
+	}
+	if restart {
+		return errRestart
+	}
+	return nil
+}
+
+// stopDaemon shuts the daemon down gracefully. serveErr is the listener failure
+// that ended the run, if one did.
+func stopDaemon(d *daemon.Daemon, serveErr error) error {
 	logging.Infof("\nShutting down daemon...")
 
 	ctx, cancel := context.WithTimeout(context.Background(), statsTickerInterval*time.Second)
@@ -412,24 +424,26 @@ func runDaemon(options *daemonOptions, info versionInfo) error {
 
 	if shutdownErr := d.Shutdown(ctx); shutdownErr != nil {
 		logging.Errorf("Error during shutdown: %v", shutdownErr)
-		return fmt.Errorf("failed to shutdown daemon: %w", shutdownErr)
+		return errors.Join(serveErr, fmt.Errorf("failed to shutdown daemon: %w", shutdownErr))
 	}
-
+	if serveErr != nil {
+		return serveErr
+	}
 	logging.Successf("✓ Daemon stopped gracefully")
-	if restart {
-		return errRestart
-	}
 	return nil
 }
 
 // awaitStop blocks until a stop signal or an administrator's restart request
-// arrives, and reports whether it was a restart.
-func awaitStop(stop <-chan os.Signal, restart <-chan struct{}) bool {
+// arrives, and reports whether it was a restart, or until the API listener
+// fails, and returns that failure.
+func awaitStop(stop <-chan os.Signal, restart <-chan struct{}, failed <-chan error) (bool, error) {
 	select {
 	case <-stop:
-		return false
+		return false, nil
 	case <-restart:
-		return true
+		return true, nil
+	case err := <-failed:
+		return false, fmt.Errorf("the web server stopped: %w", err)
 	}
 }
 

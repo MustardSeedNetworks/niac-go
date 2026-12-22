@@ -26,7 +26,6 @@ import (
 	"fmt"
 	"log/slog"
 	"net"
-	"net/http"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -497,7 +496,7 @@ type Server struct {
 	// Read it through deviceBudget.
 	maxDevices         int
 	logger             *slog.Logger
-	httpServer         *http.Server
+	serving            *httpserver.Serving
 	lastAlert          uint64
 	alertFiring        bool
 	lastAlertAt        time.Time
@@ -709,10 +708,20 @@ func (s *Server) TokenScopeCounts() (int, int, int) {
 // tests that need to issue HTTP requests against a randomly-bound
 // daemon.
 func (s *Server) BoundAddr() string {
-	if s.httpServer == nil {
+	ln := s.listener.Load()
+	if ln == nil {
 		return ""
 	}
-	return s.httpServer.Addr
+	return ln.Addr().String()
+}
+
+// ServeFailed delivers the error that stopped the API listener after a
+// successful Start. It is nil, and so never ready, when there is no listener.
+func (s *Server) ServeFailed() <-chan error {
+	if s.serving == nil {
+		return nil
+	}
+	return s.serving.Err()
 }
 
 // Start boots the HTTPS listener.
@@ -765,8 +774,8 @@ func (s *Server) Shutdown(ctx context.Context) error {
 		s.csrf.Stop()
 	}
 
-	if s.httpServer != nil {
-		if err := s.httpServer.Shutdown(ctx); err != nil {
+	if s.serving != nil {
+		if err := s.serving.Drain(ctx); err != nil {
 			s.logger.ErrorContext(ctx, "Error shutting down HTTP server", "error", err)
 			errs = append(errs, err)
 		}
@@ -822,13 +831,7 @@ func (s *Server) startAPIListener() error {
 	if err = s.account.EnablePasskeys(passkey.ConfigFor(s.cfg.PublicOrigin, port, passkeyDisplayName)); err != nil {
 		s.logger.Warn("Passkeys are off", "event", "auth.passkey.disabled", "error", err)
 	}
-	s.httpServer = newSecureHTTPServer(ln.Addr().String(), s.loopbackHostGuard(s.apiHandler()))
-	go func() {
-		if serveErr := s.httpServer.Serve(ln); serveErr != nil &&
-			!errors.Is(serveErr, http.ErrServerClosed) {
-			s.logger.Error("API server (TLS) stopped", "error", serveErr)
-		}
-	}()
+	s.serving = httpserver.Start(newSecureHTTPServer(ln.Addr().String(), s.loopbackHostGuard(s.apiHandler())), ln)
 	return nil
 }
 
