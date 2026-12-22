@@ -77,6 +77,7 @@ describe('ReplayControlPanel — live progress', () => {
 
     const bar = await screen.findByRole('progressbar');
     expect(bar).not.toHaveAttribute('aria-valuenow');
+    expect(bar).toHaveAccessibleName(/total unknown/i);
     expect(screen.getByText(/total unknown/i)).toBeInTheDocument();
   });
 
