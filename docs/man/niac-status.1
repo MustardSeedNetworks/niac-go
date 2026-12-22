@@ -25,9 +25,10 @@ current status information including:
 
 .PP
 Exit codes:
-  0 - Simulation is running
-  1 - Simulation is not running (socket not found or connection refused)
-  2 - Error occurred (socket error, parse error, etc.)
+  0 - A simulation is running
+  1 - No simulation is running, or no daemon answers
+  2 - The daemon could not be asked (certificate, credential or server error),
+      so whether one is running is not known
 
 
 .SH OPTIONS
@@ -64,15 +65,13 @@ Exit codes:
   # Output status as JSON
   niac status --json
 
-  # Use a custom socket path
-  niac status --socket /var/run/niac.sock
-
   # Use in scripts
-  if niac status > /dev/null 2>&1; then
-    echo "NIAC is running"
-  else
-    echo "NIAC is not running"
-  fi
+  niac status > /dev/null 2>&1
+  case $? in
+    0) echo "a simulation is running" ;;
+    1) echo "nothing is running" ;;
+    *) echo "could not tell" ;;
+  esac
 .EE
 
 

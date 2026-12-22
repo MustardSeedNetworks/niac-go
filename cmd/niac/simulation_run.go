@@ -32,6 +32,13 @@ func runSimulationPreflight(ctx context.Context, options *simulationCLIOptions) 
 	if err != nil {
 		return err
 	}
+	policies, err := client.AttachmentPolicies(ctx)
+	if err != nil {
+		return err
+	}
+	if err = defaultInterface(options, policies); err != nil {
+		return err
+	}
 	report, err := client.PreflightSimulation(ctx, simulationRequest(options))
 	if err != nil {
 		return err

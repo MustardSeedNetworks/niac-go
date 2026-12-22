@@ -6,7 +6,7 @@ niac-simulation-preflight - Validate a scenario through the daemon
 
 
 .SH SYNOPSIS
-\fBniac simulation preflight [flags]\fP
+\fBniac simulation preflight [scenario] [flags]\fP
 
 
 .SH DESCRIPTION
@@ -35,15 +35,15 @@ Compile and validate a managed scenario without changing daemon state.
 
 .PP
 \fB-i\fP, \fB--interface\fP=""
-	Physical network interface
+	Physical network interface (default: the only one the daemon approves)
 
 .PP
 \fB--scenario\fP=""
-	Built-in scenario name
+	Scenario, pack or library network name
 
 .PP
 \fB--session\fP=""
-	Scenario session ID
+	Scenario session ID (default: default)
 
 
 .SH OPTIONS INHERITED FROM PARENT COMMANDS
@@ -65,6 +65,7 @@ Compile and validate a managed scenario without changing daemon state.
 
 .SH EXAMPLE
 .EX
+  niac simulation preflight hospital -i eth0
   niac simulation preflight -i eth0 --config clinic.yaml --session clinic
 .EE
 

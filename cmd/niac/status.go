@@ -40,24 +40,23 @@ current status information including:
   - Active error injections
 
 Exit codes:
-  0 - Simulation is running
-  1 - Simulation is not running (socket not found or connection refused)
-  2 - Error occurred (socket error, parse error, etc.)`,
+  0 - A simulation is running
+  1 - No simulation is running, or no daemon answers
+  2 - The daemon could not be asked (certificate, credential or server error),
+      so whether one is running is not known`,
 		Example: `  # Check simulation status
   niac status
 
   # Output status as JSON
   niac status --json
 
-  # Use a custom socket path
-  niac status --socket /var/run/niac.sock
-
   # Use in scripts
-  if niac status > /dev/null 2>&1; then
-    echo "NIAC is running"
-  else
-    echo "NIAC is not running"
-  fi`,
+  niac status > /dev/null 2>&1
+  case $? in
+    0) echo "a simulation is running" ;;
+    1) echo "nothing is running" ;;
+    *) echo "could not tell" ;;
+  esac`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			return runStatus(cmd.Context(), options)
@@ -86,21 +85,20 @@ type statusResult struct {
 	err      error
 }
 
-// errStatusReported marks a status result that has already been printed.
-var errStatusReported = errors.New("simulation is not running")
-
 func runStatus(ctx context.Context, options *statusOptions) error {
 	result := checkStatus(ctx, options)
 
 	outputResult(result, options.jsonOutput)
 
-	if result.exitCode == exitCodeSuccess {
+	switch {
+	case result.exitCode == exitCodeSuccess:
 		return nil
+	case result.exitCode == exitCodeNotRunning || options.jsonOutput:
+		return withExitCode(result.exitCode, errReported)
+	default:
+		// Whether anything runs is not known, so the error is the whole answer.
+		return withExitCode(result.exitCode, result.err)
 	}
-
-	// outputResult has already reported the detail; the error exists to carry
-	// the exit code, and cobra's usage text would be noise on top of it.
-	return withExitCode(result.exitCode, errStatusReported)
 }
 
 // checkStatus asks the daemon what it is running.
@@ -140,21 +138,22 @@ func outputResult(result statusResult, jsonOutput bool) {
 	outputSuccess(result.status, jsonOutput)
 }
 
-// outputError outputs an error in the appropriate format.
+// outputError reports why there is no status. In text, an error that leaves the
+// status unknown is left to the command's own error.
 func outputError(err error, exitCode int, jsonOutput bool) {
+	known := exitCode == exitCodeNotRunning
 	if jsonOutput {
-		outputStatusJSON(map[string]any{
-			"running": false,
-			"error":   err.Error(),
-		})
+		status := map[string]any{"running": nil, "error": err.Error()}
+		if known {
+			status["running"] = false
+		}
+		outputStatusJSON(status)
 		return
 	}
 
-	if exitCode == exitCodeNotRunning {
+	if known {
 		fmt.Fprintln(os.Stdout, "Status: NOT RUNNING")
 		fmt.Fprintf(os.Stdout, "%v\n", err)
-	} else {
-		fmt.Fprintf(os.Stderr, "Error: %v\n", err)
 	}
 }
 
