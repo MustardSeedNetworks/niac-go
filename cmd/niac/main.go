@@ -3,6 +3,7 @@ package main
 
 import (
 	"log/slog"
+	"os"
 
 	"github.com/MustardSeedNetworks/roots/pkg/logsetup"
 	"github.com/MustardSeedNetworks/roots/pkg/redact"
