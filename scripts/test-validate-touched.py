@@ -122,7 +122,7 @@ def check_gate_table() -> list[str]:
     shared = {s.label for s in plan_for(["ui/tsconfig.app.json"]).steps}
     if "gate tsconfig-flags" not in shared:
         failures.append("a tsconfig change must select the shared tsconfig-flags gate")
-    gates = {s.label for s in plan_for(["scripts/json-casing-baseline.txt"]).steps}
+    gates = {s.label for s in plan_for(["scripts/json-casing-dirs.txt"]).steps}
     if "gate json-casing" not in gates:
         failures.append("a gate's own baseline must select the gate")
     return failures
