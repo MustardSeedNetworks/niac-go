@@ -569,7 +569,7 @@ func (a *Agent) registerIfXTableOIDs(ifIdx int, idxStr, interfaceName string, sp
 	a.registerIfXTable64BitCounters(ifIdx, idxStr)
 
 	// Register extended properties
-	a.registerIfXTableProperties(idxStr, interfaceName, speedBps)
+	a.registerIfXTableProperties(idxStr, speedBps)
 }
 
 // registerIfXTable32BitCounters registers 32-bit ifXTable counters.
@@ -635,7 +635,7 @@ func (a *Agent) registerIfXTable64BitCounters(ifIdx int, idxStr string) {
 }
 
 // registerIfXTableProperties registers ifXTable static properties.
-func (a *Agent) registerIfXTableProperties(idxStr, interfaceName string, speedBps uint64) {
+func (a *Agent) registerIfXTableProperties(idxStr string, speedBps uint64) {
 	// ifLinkUpDownTrapEnable (1 = enabled)
 	a.mib.Set(ifLinkUpDownTrapEnable+"."+idxStr, &OIDValue{Type: gosnmp.Integer, Value: 1})
 
@@ -649,8 +649,8 @@ func (a *Agent) registerIfXTableProperties(idxStr, interfaceName string, speedBp
 	// ifPromiscuousMode (2 = false)
 	a.mib.Set(ifPromiscuousMode+"."+idxStr, &OIDValue{Type: gosnmp.Integer, Value: TruthValueFalse})
 
-	// ifAlias - interface description/alias
-	a.mib.Set(ifAlias+"."+idxStr, &OIDValue{Type: gosnmp.OctetString, Value: interfaceName})
+	// ifAlias is empty until an administrator describes the port.
+	a.mib.Set(ifAlias+"."+idxStr, &OIDValue{Type: gosnmp.OctetString, Value: ""})
 
 	// ifCounterDiscontinuityTime
 	a.mib.Set(

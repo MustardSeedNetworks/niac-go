@@ -203,7 +203,7 @@ func assertAuthoredInterfacesAndLinks(t *testing.T, cfg *config.Config) {
 // one it places a client on up. Asserting that shape here rather than
 // exempting it keeps the invariant a statement about the whole pack.
 func isSparePort(iface config.Interface) bool {
-	return iface.Description == "Spare access port"
+	return scenario.IsSparePort(iface.Name)
 }
 
 func assertSparePortIsNotConnected(t *testing.T, device string, iface config.Interface) {
@@ -211,6 +211,10 @@ func assertSparePortIsNotConnected(t *testing.T, device string, iface config.Int
 	if iface.OperStatus != "down" {
 		t.Errorf("%s %s is a spare port reporting oper %q, want down: %+v",
 			device, iface.Name, iface.OperStatus, iface)
+	}
+	if iface.Description != "" {
+		t.Errorf("%s %s is a spare port described as %q; nobody labels an unused port",
+			device, iface.Name, iface.Description)
 	}
 	if iface.InUtilization != 0 || iface.OutUtilization != 0 {
 		t.Errorf("%s %s is a spare port carrying traffic: %+v", device, iface.Name, iface)
