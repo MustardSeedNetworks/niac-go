@@ -207,6 +207,7 @@ func (s *Server) handleUpdateInstall(w http.ResponseWriter, r *http.Request) {
 	user := auth.UserFromContext(r.Context())
 	err = update.SaveRequest(s.cfg.DataDir, update.Request{
 		Action:      update.ActionInstall,
+		Trigger:     update.TriggerRequest,
 		RequestedAt: time.Now().UTC(),
 		By:          user,
 	})

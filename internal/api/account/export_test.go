@@ -4,6 +4,7 @@ package account
 
 import (
 	"os"
+	"path/filepath"
 	"testing"
 	"time"
 
@@ -17,7 +18,7 @@ func (a *Account) SetClock(now func() time.Time) { a.now = now }
 // Epoch is the epoch the session manager binds sessions for name to.
 func (a *Account) Epoch(name string) uint64 { return a.epoch(name) }
 
-// BreakSetupCode leaves a with a setup-code manager whose directory is gone,
+// BreakSetupCode leaves a with a setup-code manager whose directory is a file,
 // so the next code it issues cannot be written.
 func (a *Account) BreakSetupCode(t *testing.T) {
 	t.Helper()
@@ -25,12 +26,12 @@ func (a *Account) BreakSetupCode(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	dir := t.TempDir()
+	dir := filepath.Join(t.TempDir(), "setup")
 	m, err := setupcode.New(dir, setupcode.DefaultTTL, setupcode.Options{Trust: trust})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err = os.RemoveAll(dir); err != nil {
+	if err = os.WriteFile(dir, nil, 0o600); err != nil {
 		t.Fatal(err)
 	}
 	a.setup = m

@@ -592,22 +592,26 @@ func TestSetupStatusCodeUnwritable(t *testing.T) {
 }
 
 // A setup code directory that cannot be prepared does not stop the daemon:
-// the account opens, and setup status and setup itself report ErrSetupCode.
-func TestOpenWithUnusableSetupDir(t *testing.T) {
+// setup status reports ErrSetupCode, and issues a code as soon as the directory
+// is repaired, with no restart (FR-F6).
+func TestSetupDirRepairedWithoutARestart(t *testing.T) {
 	t.Parallel()
 	dir := dataDir(t)
 	// A file where the private directory belongs is refused by securedir.
-	if err := os.WriteFile(account.DirsUnder(dir).Setup, nil, 0o600); err != nil {
+	setupDir := account.DirsUnder(dir).Setup
+	if err := os.WriteFile(setupDir, nil, 0o600); err != nil {
 		t.Fatal(err)
 	}
 	a := open(t, dir)
 	if _, err := a.SetupStatus(); !errors.Is(err, account.ErrSetupCode) {
 		t.Fatalf("SetupStatus error = %v, want ErrSetupCode", err)
 	}
-	if _, err := a.Setup(
-		t.Context(), "192.0.2.1", "x", setupcode.DefaultUsername, goodPassword, setupcode.UpdatesOn,
-	); !errors.Is(
-		err, account.ErrSetupCode) {
-		t.Fatalf("Setup error = %v, want ErrSetupCode", err)
+
+	if err := os.Remove(setupDir); err != nil {
+		t.Fatal(err)
+	}
+	status, err := a.SetupStatus()
+	if err != nil || !status.NeedsSetup || status.SetupCodeStep == nil {
+		t.Fatalf("SetupStatus after the repair = %+v, %v; want a code to read", status, err)
 	}
 }
