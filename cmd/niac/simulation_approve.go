@@ -43,6 +43,9 @@ func approveInterfaceForStart(
 	if err != nil {
 		return err
 	}
+	if err = defaultInterface(options, policies); err != nil {
+		return err
+	}
 	if slices.ContainsFunc(policies, func(p cliclient.AttachmentPolicy) bool { return covers(p, options) }) {
 		return nil
 	}
@@ -76,6 +79,32 @@ func approveInterfaceForStart(
 	_, _ = fmt.Fprintf(os.Stderr, "Approved %s.\n", entry)
 	options.mode = policy.Mode
 	return nil
+}
+
+// defaultInterface fills in a missing --interface when the daemon approves
+// exactly one, and says which.
+func defaultInterface(options *simulationCLIOptions, policies []cliclient.AttachmentPolicy) error {
+	if options.iface != "" {
+		return nil
+	}
+	var approved []string
+	for _, policy := range policies {
+		if !slices.Contains(approved, policy.Interface) {
+			approved = append(approved, policy.Interface)
+		}
+	}
+	switch len(approved) {
+	case 0:
+		return apierr.Invalid("interface", "The daemon approves no interface yet, so there is none to default to.",
+			"Name one with --interface; `niac list interfaces` shows them.")
+	case 1:
+		options.iface = approved[0]
+		_, _ = fmt.Fprintf(os.Stderr, "Using interface %s, the only one the daemon approves.\n", options.iface)
+		return nil
+	default:
+		return apierr.Invalid("interface", "The daemon approves several interfaces: "+strings.Join(approved, ", ")+".",
+			"Name one with --interface.")
+	}
 }
 
 // covers reports whether policy already approves what the start asks for.

@@ -1,5 +1,11 @@
 package main
 
+import "errors"
+
+// errReported is the error of a command that has already told the operator
+// what happened. It carries an exit code; nothing prints it.
+var errReported = errors.New("already reported")
+
 // codedError carries a specific process exit code out to the single exit point.
 //
 // Most commands only need to distinguish success from failure, and a plain

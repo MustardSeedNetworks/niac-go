@@ -6,11 +6,17 @@ niac-simulation-start - Start a scenario through the daemon
 
 
 .SH SYNOPSIS
-\fBniac simulation start [flags]\fP
+\fBniac simulation start [scenario] [flags]\fP
 
 
 .SH DESCRIPTION
 Start a managed scenario through the daemon's simulation registry.
+
+.PP
+Name a scenario, a pack or a library network ("niac list scenarios" shows
+them), or give a configuration file with --config. Without --session it runs as
+the session "default". Without --interface it runs on the interface the daemon
+approves, when that is only one.
 
 .PP
 An interface the daemon's attachment policy does not approve yet must be
@@ -49,15 +55,15 @@ after re-entering the password. An API token cannot approve one.
 
 .PP
 \fB-i\fP, \fB--interface\fP=""
-	Physical network interface
+	Physical network interface (default: the only one the daemon approves)
 
 .PP
 \fB--scenario\fP=""
-	Built-in scenario name
+	Scenario, pack or library network name
 
 .PP
 \fB--session\fP=""
-	Scenario session ID
+	Scenario session ID (default: default)
 
 
 .SH OPTIONS INHERITED FROM PARENT COMMANDS
@@ -79,9 +85,10 @@ after re-entering the password. An API token cannot approve one.
 
 .SH EXAMPLE
 .EX
+  niac simulation start hospital
+  niac simulation start hospital -i en10 --approve-interface
   niac simulation start -i eth0 --config clinic.yaml --session clinic
   niac simulation start -i eth0 --config clinic.yaml --attachment-mode access --access-vlan 200
-  niac simulation start -i en10 --scenario clinic --approve-interface
 .EE
 
 
