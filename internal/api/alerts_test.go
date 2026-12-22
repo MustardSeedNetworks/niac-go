@@ -5,6 +5,9 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -120,9 +123,7 @@ func TestHandleAlertsValidationFailed(t *testing.T) {
 
 func TestGetAlertConfigThreadSafe(t *testing.T) {
 	server := &Server{
-		cfg: ServerConfig{
-			Alert: AlertConfig{PacketsThreshold: 999, WebhookURL: "https://example.com"},
-		},
+		alert:  AlertConfig{PacketsThreshold: 999, WebhookURL: "https://example.com"},
 		logger: slog.Default(),
 	}
 
@@ -158,4 +159,99 @@ func TestUpdateAlertConfigIdempotent(_ *testing.T) {
 	server.updateAlertConfig(AlertConfig{PacketsThreshold: 200})
 	server.updateAlertConfig(AlertConfig{PacketsThreshold: 0})
 	server.updateAlertConfig(AlertConfig{PacketsThreshold: 0})
+}
+
+// startAlertServer runs a server on dataDir until the returned stop is called.
+func startAlertServer(t *testing.T, dataDir string) (*Server, func()) {
+	t.Helper()
+	server := NewServer(ServerConfig{Addr: "127.0.0.1:0", CertDir: t.TempDir(), DataDir: dataDir})
+	server.SetDaemonController(&nilDaemonController{})
+	if err := server.Start(); err != nil {
+		t.Fatalf("Start() = %v", err)
+	}
+	return server, func() {
+		if err := server.Shutdown(t.Context()); err != nil {
+			t.Errorf("Shutdown() = %v", err)
+		}
+	}
+}
+
+func callAlerts(server *Server, method, body string) *httptest.ResponseRecorder {
+	rec := httptest.NewRecorder()
+	server.handleAlerts(rec, httptest.NewRequest(method, "/api/v1/alerts", strings.NewReader(body)))
+	return rec
+}
+
+func TestAlertPolicySurvivesRestart(t *testing.T) {
+	dataDir := t.TempDir()
+	const saved = `{"packetsThreshold":5000,"webhookUrl":"https://hooks.example.com/niac"}`
+
+	server, stop := startAlertServer(t, dataDir)
+	if rec := callAlerts(server, http.MethodPut, saved); rec.Code != http.StatusOK {
+		t.Fatalf("PUT /alerts = %d: %s", rec.Code, rec.Body)
+	}
+	// A refused policy must not reach the disk either.
+	refused := callAlerts(server, http.MethodPut, `{"webhookUrl":"http://127.0.0.1/x"}`)
+	if refused.Code != http.StatusBadRequest {
+		t.Fatalf("PUT /alerts with a private webhook = %d", refused.Code)
+	}
+	stop()
+
+	restarted, stopRestarted := startAlertServer(t, dataDir)
+	defer stopRestarted()
+	rec := callAlerts(restarted, http.MethodGet, "")
+	if got := strings.TrimSpace(rec.Body.String()); rec.Code != http.StatusOK || got != saved {
+		t.Errorf("GET /alerts after a restart = %d %s, want %s", rec.Code, got, saved)
+	}
+
+	info, err := os.Stat(filepath.Join(dataDir, alertPolicyName))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if runtime.GOOS != "windows" && info.Mode().Perm() != alertPolicyMode {
+		t.Errorf("mode = %v, want %v: the webhook address can hold a credential", info.Mode().Perm(), alertPolicyMode)
+	}
+}
+
+func TestUnusableAlertPolicyIsReported(t *testing.T) {
+	for name, content := range map[string]string{
+		"damaged":         `{"packetsThreshold":`,
+		"private webhook": `{"packetsThreshold":5,"webhookUrl":"http://127.0.0.1/x"}`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			dataDir := t.TempDir()
+			if err := os.WriteFile(filepath.Join(dataDir, alertPolicyName), []byte(content), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			server, stop := startAlertServer(t, dataDir)
+			defer stop()
+
+			if rec := callAlerts(server, http.MethodGet, ""); rec.Code != http.StatusInternalServerError ||
+				!strings.Contains(rec.Body.String(), "could not be read") {
+				t.Errorf("GET /alerts = %d %s, want the failure reported", rec.Code, rec.Body)
+			}
+			if got := server.getAlertConfig(); got != (AlertConfig{}) {
+				t.Errorf("policy in force = %+v, want none", got)
+			}
+			if rec := callAlerts(server, http.MethodPut, `{"packetsThreshold":7}`); rec.Code != http.StatusOK {
+				t.Fatalf("PUT /alerts = %d: %s", rec.Code, rec.Body)
+			}
+			if rec := callAlerts(server, http.MethodGet, ""); rec.Code != http.StatusOK {
+				t.Errorf("GET /alerts after saving again = %d: %s", rec.Code, rec.Body)
+			}
+		})
+	}
+}
+
+func TestAlertPolicyThatCannotBeSavedIsNotApplied(t *testing.T) {
+	server, _ := newTestServer(t)
+	server.updateAlertConfig(AlertConfig{PacketsThreshold: 1})
+	server.cfg.DataDir = filepath.Join(t.TempDir(), "gone")
+
+	if rec := callAlerts(server, http.MethodPut, `{"packetsThreshold":7}`); rec.Code != http.StatusInternalServerError {
+		t.Fatalf("PUT /alerts = %d: %s", rec.Code, rec.Body)
+	}
+	if got := server.getAlertConfig().PacketsThreshold; got != 1 {
+		t.Errorf("threshold in force = %d after a failed save, want 1", got)
+	}
 }

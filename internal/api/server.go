@@ -295,7 +295,6 @@ type ServerConfig struct {
 	ReleaseTrain string
 	UIBuildHash  string
 	Topology     topology.Graph
-	Alert        AlertConfig
 	// CertDir is the directory the self-signed cert+key default to when
 	// CertFile and KeyFile are not explicitly set. Empty is resolved by
 	// CertLocator.
@@ -502,6 +501,9 @@ type Server struct {
 	alertFiring        bool
 	lastAlertAt        time.Time
 	alertMu            sync.RWMutex
+	alert              AlertConfig
+	alertPolicyErr     error // why alerts.json could not be used; nil once a policy is saved
+	alertSaveMu        sync.Mutex
 	configMu           sync.RWMutex
 	configMutationMu   sync.Mutex
 	simulations        map[string]simulationAPIState
@@ -729,6 +731,7 @@ func (s *Server) Start() error {
 	if err := s.openUpdateChecker(); err != nil {
 		return err
 	}
+	s.openAlertPolicy()
 	if s.cfg.Addr != "" {
 		if err := s.startAPIListener(); err != nil {
 			return err
@@ -739,7 +742,6 @@ func (s *Server) Start() error {
 	}
 
 	s.startBackgroundTasks()
-	s.updateAlertConfig(s.cfg.Alert)
 
 	return nil
 }
