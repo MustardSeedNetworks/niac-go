@@ -1,11 +1,11 @@
 import { Button } from '@mustardseednetworks/ui-shared/Button';
 import { CollapsibleSection } from '@mustardseednetworks/ui-shared/CollapsibleSection';
+import { Input } from '@mustardseednetworks/ui-shared/Input';
 import { Plus, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { iconSizes } from '../../constants/sizes';
 import { SmallText } from '../../ui/Typography';
 import type { AuthoredDevice, AuthoredValue } from './generated/authored-device.generated';
-import { smallInputClassName } from './types';
 import type { DeviceFieldErrors } from './useDeviceEditor';
 
 export interface AdditionalIPsSectionProps {
@@ -50,15 +50,16 @@ export function AdditionalIPsSection({
             // Positional and reorderable by removal, and an entry being edited is
             // not unique, so the index is the identity.
             <div key={index} className="flex gap-compact">
-              <input
+              <Input
                 type="text"
+                size="sm"
+                className="font-mono"
                 value={ip}
                 aria-label={t('editor.sections.additionalIps.entryLabel', { index: index + 1 })}
                 onChange={(e) =>
                   replace(ips.map((entry, i) => (i === index ? e.target.value : entry)))
                 }
                 placeholder={t('editor.sections.additionalIps.placeholder')}
-                className={smallInputClassName}
               />
               <Button
                 variant="destructive"

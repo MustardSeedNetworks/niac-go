@@ -12,6 +12,7 @@
  */
 
 import { accessibleNameIncluding } from '@mustardseednetworks/ui-shared/accessibleName';
+import { Button } from '@mustardseednetworks/ui-shared/Button';
 import { RailFooter, type RailFooterProps } from '@mustardseednetworks/ui-shared/RailFooter';
 import { Tooltip } from '@mustardseednetworks/ui-shared/Tooltip';
 import { ChevronDown, type LucideIcon, Menu, X } from 'lucide-react';
@@ -65,6 +66,7 @@ function badgeClass(badge: string): string {
 }
 
 function NavItemButton({ item, active, collapsed, onNavigate }: NavItemButtonProps) {
+  // The rail's own item chrome (active bar, 44px target, badge); no shared Button variant draws it.
   return (
     <Tooltip text={collapsed ? item.label : undefined}>
       <button
@@ -158,12 +160,13 @@ function NavGroup({ group, label, collapsed, isActive, onNavigate }: NavGroupPro
   const holdsCurrent = group.items.some((item) => isActive(item.path));
   const [opened, setOpened] = useState(false);
   const open = !group.collapsible || collapsed || opened || holdsCurrent;
-  const headingClass = 'px-3 mb-2 text-xs font-semibold text-text-muted uppercase tracking-wider';
+  const headingClass = 'section-title px-3 mb-2';
   return (
     <div>
       {/* While one of its pages is current the group stays open, so its
           heading is plain text rather than a toggle that does nothing. */}
       {!collapsed && label && group.collapsible && !holdsCurrent ? (
+        // A heading-styled disclosure toggle in the rail.
         <button
           type="button"
           className={`${headingClass} flex w-full items-center justify-between text-left`}
@@ -272,17 +275,17 @@ function MobileTopBar({ mobileOpen, toggleMobile }: MobileTopBarProps) {
         <span className="font-display font-bold text-text-primary">{t('app.title')}</span>
       </div>
       <Tooltip text={mobileOpen ? t('accessibility.closeMenu') : t('accessibility.openMenu')}>
-        <button
-          type="button"
+        <Button
+          variant="ghost"
+          size="md"
+          iconOnly
           onClick={toggleMobile}
           data-testid="mobile-menu-toggle"
           aria-expanded={mobileOpen}
           aria-controls="sidebar-mobile"
-          className="pad-xs rounded-lg text-text-muted hover:text-text-primary hover:bg-surface-hover transition-colors"
           aria-label={mobileOpen ? t('accessibility.closeMenu') : t('accessibility.openMenu')}
-        >
-          {mobileOpen ? <X className={iconSizes.lg} /> : <Menu className={iconSizes.lg} />}
-        </button>
+          icon={mobileOpen ? <X className={iconSizes.lg} /> : <Menu className={iconSizes.lg} />}
+        />
       </Tooltip>
     </header>
   );
@@ -360,6 +363,7 @@ export function SidebarLayout({ groups, footer, children }: SidebarLayoutProps) 
       <MobileTopBar mobileOpen={mobileOpen} toggleMobile={() => setMobileOpen(!mobileOpen)} />
 
       {mobileOpen ? (
+        // A full-screen scrim that closes the drawer, not a labelled control.
         <button
           type="button"
           className="lg:hidden fixed inset-0 z-40 bg-scrim/60 backdrop-blur-sm"

@@ -1,4 +1,5 @@
 import { Button } from '@mustardseednetworks/ui-shared/Button';
+import { Checkbox } from '@mustardseednetworks/ui-shared/Checkbox';
 import { FormField } from '@mustardseednetworks/ui-shared/FormField';
 import { Input } from '@mustardseednetworks/ui-shared/Input';
 import { Modal } from '@mustardseednetworks/ui-shared/Modal';
@@ -251,14 +252,11 @@ export function LinkEditorModal({
               )}
             </FormField>
           </div>
-          <label className="flex min-h-11 items-center gap-default text-sm text-text-secondary">
-            <input
-              type="checkbox"
-              checked={state.fdbOnly}
-              onChange={(event) => onChange({ ...state, fdbOnly: event.target.checked })}
-            />
-            {t('newSimWizard.topology.fdbOnly')}
-          </label>
+          <Checkbox
+            label={t('newSimWizard.topology.fdbOnly')}
+            checked={state.fdbOnly}
+            onChange={(fdbOnly) => onChange({ ...state, fdbOnly })}
+          />
         </div>
       )}
     </Modal>

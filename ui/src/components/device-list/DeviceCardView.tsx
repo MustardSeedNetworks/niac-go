@@ -1,4 +1,5 @@
 import { Card } from '@mustardseednetworks/ui-shared/Card';
+import { Checkbox } from '@mustardseednetworks/ui-shared/Checkbox';
 import { Copy, Pencil, Trash2 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -64,12 +65,11 @@ export function DeviceCardView() {
         <Card className={`h-full ${selected ? 'border-brand-primary' : ''}`}>
           <div className="stack">
             <div className="flex items-center justify-between gap-2">
-              <input
-                type="checkbox"
+              <Checkbox
                 checked={selected}
                 onChange={() => onSelectDevice(device.hostname)}
-                className="h-4 w-4 accent-brand-primary"
-                aria-label={t('list.selectDeviceAria', { hostname: device.hostname })}
+                label={t('list.selectDeviceAria', { hostname: device.hostname })}
+                hideLabel
               />
               <DeviceTypeChip type={device.type} />
             </div>

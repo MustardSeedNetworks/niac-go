@@ -1,0 +1,12 @@
+/*
+ * index.css gives every element a 150ms colour transition. In a story that
+ * toggles the theme, the a11y colour-contrast check and the play functions
+ * would read a colour mid-transition, so stories render with transitions off.
+ * Unlayered and loaded last, this outranks the layered Tailwind utilities and
+ * ties single-class rules, which it follows.
+ */
+:root *,
+:root *::before,
+:root *::after {
+  transition: none;
+}

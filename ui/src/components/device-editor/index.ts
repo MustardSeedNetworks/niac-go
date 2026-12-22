@@ -14,13 +14,6 @@ export { SchemaField, SchemaFieldList, SchemaSectionBody } from './SchemaFields'
 export type { SynthesizeWalkControlProps } from './SynthesizeWalkControl';
 export { SynthesizeWalkControl } from './SynthesizeWalkControl';
 // Types
-export {
-  checkboxClassName,
-  inputClassName,
-  monoInputClassName,
-  selectClassName,
-  smallInputClassName,
-} from './types';
 export type { DeviceFieldErrors, UseDeviceEditorReturn } from './useDeviceEditor';
 
 // Hooks

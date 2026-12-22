@@ -65,15 +65,16 @@ function ratio(a: Rgb, b: Rgb): number {
 
 /** Every text-bearing element in the panel clears WCAG AA (1.4.3). */
 async function assertReadable(): Promise<void> {
-  // The story before this one may have been dark. Measure the colours the
-  // switch settles on, not one it is still fading through.
-  const fades = document.getAnimations().filter((a) => a instanceof CSSTransition);
-  await Promise.allSettled(fades.map((fade) => fade.finished));
   const panel = document.querySelector(
     '[data-testid="error-boundary-fallback"], [data-testid="page-error-boundary-fallback"]',
   );
   expect(panel, 'the fallback rendered').not.toBeNull();
   const scope = panel as Element;
+  // .storybook/preview.css turns transitions off, so the colours read here are
+  // settled ones, not a frame of the previous story's theme fading out.
+  expect(getComputedStyle(scope).transitionDuration, 'stories render without transitions').toBe(
+    '0s',
+  );
   const texts = [scope, ...scope.querySelectorAll('*')].filter((el) =>
     [...el.childNodes].some((n) => n.nodeType === Node.TEXT_NODE && n.textContent?.trim()),
   );

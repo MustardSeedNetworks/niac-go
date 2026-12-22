@@ -1,3 +1,4 @@
+import { Button } from '@mustardseednetworks/ui-shared/Button';
 /**
  * niac's render-error boundaries over the shared one: its labels, its error
  * reporter, and the stale-build notice for a page whose code is gone.
@@ -51,21 +52,19 @@ function StaleBuildNotice({ reload }: { reload: () => void }) {
       <div className="flex items-start gap-comfortable">
         <AlertCircle className={`${iconSizes.xl} flex-shrink-0 text-status-error`} />
         <div className="flex-1">
-          <h3 className="text-sm font-medium text-status-error-strong">
-            {t('errorBoundary.updatedTitle')}
-          </h3>
+          <h3 className="heading-4 text-status-error-strong">{t('errorBoundary.updatedTitle')}</h3>
           <p className="mt-tight text-sm text-status-error-strong">
             {t('errorBoundary.updatedDescription')}
           </p>
           <div className="mt-content flex gap-compact">
-            <button
-              type="button"
+            <Button
+              variant="destructive"
+              size="sm"
               data-testid="page-error-reload"
               onClick={reload}
-              className="text-sm font-medium text-status-error hover:underline"
             >
               {t('buttons.reload')}
-            </button>
+            </Button>
           </div>
         </div>
       </div>

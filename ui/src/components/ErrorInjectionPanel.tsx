@@ -354,6 +354,7 @@ export function ErrorInjectionPanel() {
                   })}
                   id="error-value"
                 >
+                  {/* A range slider has no shared control. */}
                   <input
                     id="error-value"
                     type="range"

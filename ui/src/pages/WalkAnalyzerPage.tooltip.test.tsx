@@ -55,7 +55,7 @@ describe('walk analyzer tooltips', () => {
     const user = userEvent.setup();
     renderPage();
     const path = await screen.findByTestId('walk-analyzer-path-input');
-    const label = path.closest('label')?.textContent?.trim();
+    const label = document.querySelector(`label[for="${path.id}"]`)?.textContent?.trim();
     expect(label).toBeTruthy();
     const bubble = tooltipOf(path);
 

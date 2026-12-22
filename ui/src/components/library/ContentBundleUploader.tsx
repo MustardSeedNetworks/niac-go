@@ -140,7 +140,7 @@ export function ContentBundleUploader() {
       <div className="stack-lg">
         <div>
           {/* The first section under the page's h1. */}
-          <h2 id={titleId} className="text-sm font-medium text-text-primary">
+          <h2 id={titleId} className="heading-4">
             {t('libraryFiles.installBundle.title')}
           </h2>
           <SmallText className="text-text-muted">
@@ -148,6 +148,7 @@ export function ContentBundleUploader() {
           </SmallText>
         </div>
 
+        {/* The native file picker; there is no shared file input. */}
         <input
           ref={fileInputRef}
           type="file"

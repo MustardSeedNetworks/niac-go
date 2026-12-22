@@ -85,6 +85,7 @@ export function DetailTree({
             style={{ paddingLeft: `${row.depth * 1.1 + 0.25}rem` }}
           >
             {row.expandable ? (
+              // The glyph inside a row that is already the focus target.
               <button
                 type="button"
                 tabIndex={-1}

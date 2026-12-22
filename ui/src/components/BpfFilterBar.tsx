@@ -1,3 +1,4 @@
+import { Button } from '@mustardseednetworks/ui-shared/Button';
 import { Input } from '@mustardseednetworks/ui-shared/Input';
 import { AlertCircle, CheckCircle2, Filter, X } from 'lucide-react';
 import { memo, useCallback, useEffect, useState } from 'react';
@@ -209,14 +210,14 @@ export const BpfFilterBar = memo(function BpfFilterBar() {
       {/* Presets */}
       <div className="flex flex-wrap gap-1.5 px-1">
         {BPF_PRESETS.map((preset) => (
-          <button
+          <Button
             key={preset.filter}
-            type="button"
+            variant="secondary"
+            size="xs"
             onClick={() => handlePreset(preset.filter)}
-            className="px-cell py-0.5 text-xs rounded bg-bg-elevated/60 text-text-muted hover:text-text-primary hover:bg-bg-elevated/60 border border-surface-border transition-colors"
           >
             {tPages(preset.labelKey)}
-          </button>
+          </Button>
         ))}
       </div>
     </div>

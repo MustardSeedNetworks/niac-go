@@ -1,6 +1,9 @@
 import { Button } from '@mustardseednetworks/ui-shared/Button';
-import { Download, Pause, Play, Search, Trash2 } from 'lucide-react';
-import { type ChangeEvent, memo } from 'react';
+import { Checkbox } from '@mustardseednetworks/ui-shared/Checkbox';
+import { SearchInput } from '@mustardseednetworks/ui-shared/SearchInput';
+import { Select } from '@mustardseednetworks/ui-shared/Select';
+import { Download, Pause, Play, Trash2 } from 'lucide-react';
+import { memo } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { LogLevel, Protocol } from '../api/types';
 import { iconSizes } from '../constants/sizes';
@@ -58,22 +61,6 @@ export const LogFilters = memo(function LogFilters({
 }: LogFiltersProps) {
   const { t } = useTranslation('common');
   const { t: tPages } = useTranslation('pages');
-  const handleLevelChange = (e: ChangeEvent<HTMLSelectElement>) => {
-    onLevelChange(e.target.value as LogLevel | 'All');
-  };
-
-  const handleProtocolChange = (e: ChangeEvent<HTMLSelectElement>) => {
-    onProtocolChange(e.target.value as Protocol | 'All');
-  };
-
-  const handleSearchChange = (e: ChangeEvent<HTMLInputElement>) => {
-    onSearchChange(e.target.value);
-  };
-
-  const handleAutoScrollChange = (e: ChangeEvent<HTMLInputElement>) => {
-    onAutoScrollChange(e.target.checked);
-  };
-
   return (
     <div className="stack">
       {/* Filter Controls Row */}
@@ -83,11 +70,11 @@ export const LogFilters = memo(function LogFilters({
           <label htmlFor="level-filter" className="text-sm text-text-muted">
             {tPages('debug.levelFilterLabel')}
           </label>
-          <select
+          <Select
             id="level-filter"
+            size="sm"
             value={levelFilter}
-            onChange={handleLevelChange}
-            className="rounded-lg border border-surface-border bg-bg-base/60 px-3 py-compact-md text-sm text-text-primary focus:border-brand-accent focus:outline-none"
+            onValueChange={(level) => onLevelChange(level as LogLevel | 'All')}
             aria-label={tPages('debug.filterByLevelAriaLabel')}
           >
             {LOG_LEVELS.map((level) => (
@@ -95,7 +82,7 @@ export const LogFilters = memo(function LogFilters({
                 {level}
               </option>
             ))}
-          </select>
+          </Select>
         </div>
 
         {/* Protocol Filter */}
@@ -103,11 +90,11 @@ export const LogFilters = memo(function LogFilters({
           <label htmlFor="protocol-filter" className="text-sm text-text-muted">
             {tPages('debug.protocolFilterLabel')}
           </label>
-          <select
+          <Select
             id="protocol-filter"
+            size="sm"
             value={protocolFilter}
-            onChange={handleProtocolChange}
-            className="rounded-lg border border-surface-border bg-bg-base/60 px-3 py-compact-md text-sm text-text-primary focus:border-brand-accent focus:outline-none"
+            onValueChange={(protocol) => onProtocolChange(protocol as Protocol | 'All')}
             aria-label={tPages('debug.filterByProtocolAriaLabel')}
           >
             {PROTOCOLS.map((protocol) => (
@@ -115,26 +102,20 @@ export const LogFilters = memo(function LogFilters({
                 {protocol}
               </option>
             ))}
-          </select>
+          </Select>
         </div>
 
         {/* Search Input */}
         <div className="flex flex-1 items-center gap-compact">
-          <label htmlFor="log-search" className="text-sm text-text-muted">
-            {tPages('debug.searchFilterLabel')}
-          </label>
-          <div className="relative flex-1 max-w-md">
-            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-text-muted" />
-            <input
-              id="log-search"
-              type="text"
-              value={searchQuery}
-              onChange={handleSearchChange}
-              placeholder={tPages('debug.filterLogsPlaceholder')}
-              className="w-full rounded-lg border border-surface-border bg-bg-base/60 py-compact-md pl-9 pr-3 text-sm text-text-primary placeholder:text-text-muted focus:border-brand-accent focus:outline-none"
-              aria-label={tPages('debug.searchLogsAriaLabel')}
-            />
-          </div>
+          <SearchInput
+            size="sm"
+            value={searchQuery}
+            onValueChange={onSearchChange}
+            label={tPages('debug.searchLogsAriaLabel')}
+            clearLabel={t('accessibility.clearSearch')}
+            placeholder={tPages('debug.filterLogsPlaceholder')}
+            className="flex-1"
+          />
         </div>
       </div>
 
@@ -142,15 +123,11 @@ export const LogFilters = memo(function LogFilters({
       <div className="flex flex-wrap items-center justify-between gap-comfortable">
         <div className="flex items-center gap-comfortable">
           {/* Auto-scroll Toggle */}
-          <label className="flex cursor-pointer items-center gap-compact">
-            <input
-              type="checkbox"
-              checked={autoScroll}
-              onChange={handleAutoScrollChange}
-              className="h-4 w-4 rounded border-border-muted bg-bg-elevated text-brand-primary focus:ring-brand-primary focus:ring-offset-surface-base"
-            />
-            <span className="text-sm text-text-secondary">{tPages('debug.autoScrollLabel')}</span>
-          </label>
+          <Checkbox
+            checked={autoScroll}
+            onChange={onAutoScrollChange}
+            label={tPages('debug.autoScrollLabel')}
+          />
 
           {/* Log Count */}
           <SmallText className="text-text-muted">

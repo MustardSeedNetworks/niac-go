@@ -56,6 +56,7 @@ export function WalkProfileSource(props: Props) {
           >
             {t('walkAnalyzer.profile.walkFile')}
           </label>
+          {/* The native file picker; there is no shared file input. */}
           <input
             id="walk-profile-file"
             data-testid="walk-profile-file"

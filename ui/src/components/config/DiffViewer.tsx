@@ -1,5 +1,5 @@
+import { SegmentedControl } from '@mustardseednetworks/ui-shared/SegmentedControl';
 import { StatusPill } from '@mustardseednetworks/ui-shared/StatusPill';
-import { Tooltip } from '@mustardseednetworks/ui-shared/Tooltip';
 import { AlignJustify, Columns2 } from 'lucide-react';
 import { useCallback, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -87,43 +87,23 @@ function ViewModeToggle({
 }) {
   const { t } = useTranslation('pages');
   return (
-    <fieldset
-      className="flex rounded border border-surface-border bg-bg-surface/60 p-0.5"
-      aria-label={t('configDiff.viewModeLabel')}
-    >
-      <Tooltip text={t('configDiff.blockViewOption')}>
-        <button
-          type="button"
-          data-testid="diff-view-mode-block"
-          aria-pressed={viewMode === 'block'}
-          onClick={() => onChange('block')}
-          className={`flex items-center gap-tight rounded px-cell py-compact text-xs transition-colors ${
-            viewMode === 'block'
-              ? 'bg-brand-primary/20 text-brand-primary-strong'
-              : 'text-text-muted hover:bg-surface-hover hover:text-text-primary'
-          }`}
-        >
-          <Columns2 className={iconSizes.xs} />
-          {t('configDiff.blockViewOption')}
-        </button>
-      </Tooltip>
-      <Tooltip text={t('configDiff.overlayViewOption')}>
-        <button
-          type="button"
-          data-testid="diff-view-mode-overlay"
-          aria-pressed={viewMode === 'overlay'}
-          onClick={() => onChange('overlay')}
-          className={`flex items-center gap-tight rounded px-cell py-compact text-xs transition-colors ${
-            viewMode === 'overlay'
-              ? 'bg-brand-primary/20 text-brand-primary-strong'
-              : 'text-text-muted hover:bg-surface-hover hover:text-text-primary'
-          }`}
-        >
-          <AlignJustify className={iconSizes.xs} />
-          {t('configDiff.overlayViewOption')}
-        </button>
-      </Tooltip>
-    </fieldset>
+    <SegmentedControl
+      label={t('configDiff.viewModeLabel')}
+      value={viewMode}
+      onChange={(mode) => onChange(mode === 'overlay' ? 'overlay' : 'block')}
+      options={[
+        {
+          value: 'block',
+          label: t('configDiff.blockViewOption'),
+          icon: <Columns2 className={iconSizes.xs} />,
+        },
+        {
+          value: 'overlay',
+          label: t('configDiff.overlayViewOption'),
+          icon: <AlignJustify className={iconSizes.xs} />,
+        },
+      ]}
+    />
   );
 }
 

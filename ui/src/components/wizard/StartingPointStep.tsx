@@ -1,4 +1,7 @@
+import { Button } from '@mustardseednetworks/ui-shared/Button';
 import { Card } from '@mustardseednetworks/ui-shared/Card';
+import { SegmentedControl } from '@mustardseednetworks/ui-shared/SegmentedControl';
+import { Select } from '@mustardseednetworks/ui-shared/Select';
 import { Network } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -53,15 +56,18 @@ export function StartingPointStep({
   const [defaultInterface, setDefaultInterface] = useState('');
   const defaulted = useRef(false);
   const [tab, setTab] = useState<'start' | 'library'>('start');
-  const startTab = useRef<HTMLButtonElement>(null);
-  const libraryTab = useRef<HTMLButtonElement>(null);
+  const sourceSwitch = useRef<HTMLDivElement>(null);
+  // Switching from inside the panel moves focus to the chosen option, so a
+  // keyboard user lands where the view changed.
+  const focusSource = (value: 'start' | 'library') =>
+    sourceSwitch.current?.querySelector<HTMLInputElement>(`input[value="${value}"]`)?.focus();
   const returnToStart = () => {
     setTab('start');
-    startTab.current?.focus();
+    focusSource('start');
   };
   const openLibrary = () => {
     setTab('library');
-    libraryTab.current?.focus();
+    focusSource('library');
   };
 
   useEffect(() => {
@@ -113,13 +119,12 @@ export function StartingPointStep({
               <label htmlFor="wizard-interface" className="block text-xs text-text-muted">
                 {t('newSimWizard.start.interfaceLabel')}
               </label>
-              <select
+              <Select
                 id="wizard-interface"
                 data-testid="wizard-interface-select"
                 value={state.selectedInterface}
                 onChange={(e) => onInterfaceChange(e.target.value)}
                 disabled={loading || interfaces.length === 0}
-                className="w-full rounded border border-surface-border bg-bg-elevated py-row px-3 text-sm text-text-primary focus:border-brand-accent focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {loading && <option value="">{t('runtime.interfaceLoadingOption')}</option>}
                 {!loading && interfaces.length === 0 && (
@@ -134,22 +139,17 @@ export function StartingPointStep({
                     {iface.addresses.length > 0 ? ` (${iface.addresses[0]})` : ''}
                   </option>
                 ))}
-              </select>
+              </Select>
             </div>
-            <button
-              type="button"
+            <Button
+              variant={state.source === 'empty' ? 'primary' : 'secondary'}
               data-testid="wizard-start-empty"
               data-wizard-source="empty"
               aria-pressed={state.source === 'empty'}
               onClick={onSelectEmpty}
-              className={`rounded border px-3 py-row text-xs font-medium ${
-                state.source === 'empty'
-                  ? 'border-brand-accent bg-brand-primary/20 text-brand-primary-strong'
-                  : 'border-surface-border bg-bg-surface/60 text-text-primary hover:bg-surface-hover'
-              }`}
             >
               {t('newSimWizard.start.startEmpty')}
-            </button>
+            </Button>
           </div>
           {holders.length > 0 && (
             <SmallText
@@ -168,52 +168,26 @@ export function StartingPointStep({
         </div>
       </Card>
 
-      <div
-        role="tablist"
-        aria-label={t('newSimWizard.start.startingPoint')}
-        className="flex gap-compact"
-      >
-        {(['start', 'library'] as const).map((value) => (
-          <button
-            key={value}
-            ref={value === 'start' ? startTab : libraryTab}
-            type="button"
-            id={`wizard-source-tab-${value}`}
-            data-testid={`wizard-source-tab-${value}`}
-            role="tab"
-            aria-selected={tab === value}
-            aria-controls="wizard-source-panel"
-            tabIndex={tab === value ? 0 : -1}
-            onClick={() => setTab(value)}
-            onKeyDown={(event) => {
-              if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
-              event.preventDefault();
-              const next =
-                event.key === 'Home'
-                  ? 'start'
-                  : event.key === 'End'
-                    ? 'library'
-                    : tab === 'start'
-                      ? 'library'
-                      : 'start';
-              if (next === 'start') returnToStart();
-              else openLibrary();
-            }}
-            className={`min-h-11 rounded border px-4 py-row text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-primary ${tab === value ? 'border-brand-accent text-brand-primary-strong bg-brand-primary/10' : 'border-surface-border text-text-primary'}`}
-          >
-            {value === 'start'
-              ? t('newSimWizard.start.startingPoint')
-              : t('newSimWizard.start.browseLibrary')}
-          </button>
-        ))}
+      <div ref={sourceSwitch}>
+        <SegmentedControl
+          label={t('newSimWizard.start.startingPoint')}
+          value={tab}
+          onChange={(value) => setTab(value === 'library' ? 'library' : 'start')}
+          options={[
+            {
+              value: 'start',
+              label: t('newSimWizard.start.startingPoint'),
+              'data-testid': 'wizard-source-tab-start',
+            },
+            {
+              value: 'library',
+              label: t('newSimWizard.start.browseLibrary'),
+              'data-testid': 'wizard-source-tab-library',
+            },
+          ]}
+        />
       </div>
-      <div
-        id="wizard-source-panel"
-        role="tabpanel"
-        aria-labelledby={`wizard-source-tab-${tab}`}
-        data-testid="wizard-source-panel"
-        className="stack-lg"
-      >
+      <div id="wizard-source-panel" data-testid="wizard-source-panel" className="stack-lg">
         {tab === 'start' ? (
           <>
             <ScenarioPackPicker
@@ -221,6 +195,7 @@ export function StartingPointStep({
               onSelectPack={onSelectPack}
             />
             {selection.source && (
+              // A selectable card: no shared control renders a block of text as a toggle.
               <button
                 type="button"
                 data-wizard-source="library"

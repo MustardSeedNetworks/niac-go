@@ -1,3 +1,4 @@
+import { Button } from '@mustardseednetworks/ui-shared/Button';
 import { cx } from '@mustardseednetworks/ui-shared/cx';
 import { Tooltip } from '@mustardseednetworks/ui-shared/Tooltip';
 import { ArrowRight, Filter, X } from 'lucide-react';
@@ -96,6 +97,7 @@ export function DisplayFilterBar({
             className={cx(iconSizes.sm, 'flex-shrink-0 text-text-muted')}
             aria-hidden="true"
           />
+          {/* A combobox inside the filter bar's own bordered frame, so the shared Input's border and height do not apply. */}
           <input
             id={`${listId}-input`}
             ref={inputRef}
@@ -125,36 +127,31 @@ export function DisplayFilterBar({
             data-testid="display-filter-input"
           />
           {draft && (
-            <button
-              type="button"
+            <Button
+              variant="ghost"
+              size="xs"
+              iconOnly
               onClick={() => {
                 onDraftChange('');
                 onApply('');
                 inputRef.current?.focus();
               }}
-              className="rounded p-0.5 text-text-muted hover:bg-surface-hover hover:text-text-primary"
               aria-label={t('capture.filter.clear')}
-            >
-              <X className={iconSizes.sm} />
-            </button>
+              icon={<X className={iconSizes.sm} />}
+            />
           )}
         </div>
         <Tooltip text={t('capture.filter.apply')}>
-          <button
-            type="button"
+          <Button
+            variant={pending && state.status !== 'invalid' ? 'primary' : 'secondary'}
+            size="sm"
+            iconOnly
             onClick={apply}
             disabled={state.status === 'invalid'}
-            className={cx(
-              'flex items-center rounded border px-2 disabled:cursor-not-allowed disabled:text-text-disabled',
-              pending && state.status !== 'invalid'
-                ? 'border-brand-primary bg-brand-primary text-on-brand'
-                : 'border-surface-border bg-surface-raised text-text-secondary hover:bg-surface-hover',
-            )}
             aria-label={t('capture.filter.apply')}
             data-testid="display-filter-apply"
-          >
-            <ArrowRight className={iconSizes.md} />
-          </button>
+            icon={<ArrowRight className={iconSizes.md} />}
+          />
         </Tooltip>
       </div>
       {state.status === 'invalid' && (

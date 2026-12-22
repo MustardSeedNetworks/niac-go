@@ -277,17 +277,17 @@ export function DebugConsolePage() {
                 <CategoryChip label={t('debug.protocolTag', { protocol: protocolFilter })} />
               )}
               {searchQuery && <CategoryChip label={t('debug.searchTag', { query: searchQuery })} />}
-              <button
-                type="button"
+              <Button
+                variant="link"
+                size="sm"
                 onClick={() => {
                   setLevelFilter('All');
                   setProtocolFilter('All');
                   setSearchQuery('');
                 }}
-                className="text-brand-accent hover:text-brand-accent underline"
               >
                 {t('debug.clearFiltersButton')}
-              </button>
+              </Button>
             </div>
           )}
 

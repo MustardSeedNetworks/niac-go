@@ -174,7 +174,7 @@ test('selects a versioned scenario pack and creates an editable draft', async ({
   await page.getByTestId('wizard-next-button').click();
 
   await expect.poll(routes.generated).toBe(true);
-  await expect(page.getByRole('tab', { name: 'Visual topology', exact: true })).toBeVisible();
+  await expect(page.getByTestId('wizard-view-visual')).toBeVisible();
 });
 
 test('starts a scenario pack as-is on the connection step', async ({ page }) => {

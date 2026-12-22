@@ -1,5 +1,8 @@
 import { Button } from '@mustardseednetworks/ui-shared/Button';
+import { FormField } from '@mustardseednetworks/ui-shared/FormField';
+import { Input } from '@mustardseednetworks/ui-shared/Input';
 import { Modal } from '@mustardseednetworks/ui-shared/Modal';
+import { Select } from '@mustardseednetworks/ui-shared/Select';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { ActionErrorWire } from '../../api/actionError';
@@ -34,9 +37,6 @@ interface ApproveInterfaceDialogProps {
   onApprove: (policy: AttachmentPolicy, password: string) => void;
   onCancel: () => void;
 }
-
-const inputClass =
-  'rounded border border-surface-border bg-bg-elevated px-3 py-row text-sm text-text-primary';
 
 /** VLANs as the operator types them: "200" or "200,201"; null when any is invalid. */
 function parseVlans(text: string): number[] | null {
@@ -138,21 +138,22 @@ export function ApproveInterfaceDialog({
     >
       <div className="stack">
         {interfaceOptions && (
-          <label className="grid gap-compact text-xs text-text-muted">
-            {t('runtime.approveInterface.interfaceLabel')}
-            <select
-              data-testid="approve-interface-name"
-              value={iface}
-              onChange={(event) => setIface(event.target.value)}
-              className={inputClass}
-            >
-              {interfaceOptions.map((name) => (
-                <option key={name} value={name}>
-                  {name}
-                </option>
-              ))}
-            </select>
-          </label>
+          <FormField label={t('runtime.approveInterface.interfaceLabel')}>
+            {(control) => (
+              <Select
+                {...control}
+                data-testid="approve-interface-name"
+                value={iface}
+                onChange={(event) => setIface(event.target.value)}
+              >
+                {interfaceOptions.map((name) => (
+                  <option key={name} value={name}>
+                    {name}
+                  </option>
+                ))}
+              </Select>
+            )}
+          </FormField>
         )}
         {purpose === 'change' ? (
           <p data-testid="approve-interface-replaces">
@@ -174,39 +175,44 @@ export function ApproveInterfaceDialog({
             )}
           </>
         )}
-        <label className="grid gap-compact text-xs text-text-muted">
-          {t('runtime.approveInterface.modeLabel')}
-          <select
-            data-testid="approve-interface-mode"
-            value={mode}
-            onChange={(event) => setMode(event.target.value as AttachmentMode)}
-            className={inputClass}
-          >
-            <option value="direct">{t('newSimWizard.preflight.directMode')}</option>
-            <option value="access">{t('newSimWizard.preflight.accessMode')}</option>
-            <option value="trunk">{t('newSimWizard.preflight.trunkMode')}</option>
-          </select>
-        </label>
+        <FormField label={t('runtime.approveInterface.modeLabel')}>
+          {(control) => (
+            <Select
+              {...control}
+              data-testid="approve-interface-mode"
+              value={mode}
+              onChange={(event) => setMode(event.target.value as AttachmentMode)}
+            >
+              <option value="direct">{t('newSimWizard.preflight.directMode')}</option>
+              <option value="access">{t('newSimWizard.preflight.accessMode')}</option>
+              <option value="trunk">{t('newSimWizard.preflight.trunkMode')}</option>
+            </Select>
+          )}
+        </FormField>
         {mode !== 'direct' && (
-          <label className="grid gap-compact text-xs text-text-muted">
-            {mode === 'access'
-              ? t('runtime.approveInterface.accessVlanLabel')
-              : t('runtime.approveInterface.trunkVlansLabel')}
-            <input
-              data-testid="approve-interface-vlans"
-              value={vlanText}
-              onChange={(event) => setVlanText(event.target.value)}
-              aria-invalid={vlanInvalid}
-              className={inputClass}
-            />
-            {vlanInvalid && (
-              <span className="text-status-error-strong">
-                {mode === 'access'
+          <FormField
+            label={
+              mode === 'access'
+                ? t('runtime.approveInterface.accessVlanLabel')
+                : t('runtime.approveInterface.trunkVlansLabel')
+            }
+            error={
+              vlanInvalid
+                ? mode === 'access'
                   ? t('runtime.approveInterface.accessVlanInvalid')
-                  : t('runtime.approveInterface.trunkVlansInvalid')}
-              </span>
+                  : t('runtime.approveInterface.trunkVlansInvalid')
+                : undefined
+            }
+          >
+            {(control) => (
+              <Input
+                {...control}
+                data-testid="approve-interface-vlans"
+                value={vlanText}
+                onChange={(event) => setVlanText(event.target.value)}
+              />
             )}
-          </label>
+          </FormField>
         )}
         <StepUpPasswordField
           error={stepUpRefusal(error)}
