@@ -3,8 +3,8 @@ import { Button } from '@mustardseednetworks/ui-shared/Button';
 import { Card } from '@mustardseednetworks/ui-shared/Card';
 import { CategoryChip } from '@mustardseednetworks/ui-shared/CategoryChip';
 import { EmptyState } from '@mustardseednetworks/ui-shared/EmptyState';
+import { SegmentedControl } from '@mustardseednetworks/ui-shared/SegmentedControl';
 import { StatusPill } from '@mustardseednetworks/ui-shared/StatusPill';
-import { Tooltip } from '@mustardseednetworks/ui-shared/Tooltip';
 import { Download, FileSearch, Info, Trash2 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -23,6 +23,9 @@ import { ActionFailure } from '../ui/ActionFailure';
 import { H2, SmallText } from '../ui/Typography';
 import { fileToBase64 } from '../utils/file';
 import { exportDissectionsJson } from './packets/useCaptureExport';
+
+const VIEW_MODES = ['packets', 'stats', 'conversations'] as const;
+type ViewMode = (typeof VIEW_MODES)[number];
 
 /**
  * The analyzer's rows as capture packets: Wireshark's No. is the file order
@@ -88,7 +91,7 @@ export function PcapAnalyzerPage() {
   }, []);
 
   // View mode state
-  const [viewMode, setViewMode] = useState<'packets' | 'stats' | 'conversations'>('packets');
+  const [viewMode, setViewMode] = useState<ViewMode>('packets');
   // Set when a conversation is chosen, so the packet list opens filtered to it.
   const [conversationFilter, setConversationFilter] = useState<string | undefined>(undefined);
 
@@ -250,47 +253,22 @@ export function PcapAnalyzerPage() {
                 {/* Control buttons */}
                 <div className="flex flex-wrap items-center gap-compact">
                   {/* View Mode Toggle */}
-                  <div className="flex rounded-lg border border-surface-border bg-bg-base/50 p-1">
-                    <Tooltip text={tPages('libraryPcaps.analyzer.tabPacketsTitle')}>
-                      <button
-                        type="button"
-                        onClick={() => setViewMode('packets')}
-                        className={`px-3 py-compact-md text-sm rounded-md transition-colors ${
-                          viewMode === 'packets'
-                            ? 'bg-brand-primary text-text-primary'
-                            : 'text-text-muted hover:text-text-primary'
-                        }`}
-                      >
-                        {tPages('libraryPcaps.analyzer.tabPackets')}
-                      </button>
-                    </Tooltip>
-                    <Tooltip text={tPages('libraryPcaps.analyzer.tabStatsTitle')}>
-                      <button
-                        type="button"
-                        onClick={() => setViewMode('stats')}
-                        className={`px-3 py-compact-md text-sm rounded-md transition-colors ${
-                          viewMode === 'stats'
-                            ? 'bg-brand-primary text-text-primary'
-                            : 'text-text-muted hover:text-text-primary'
-                        }`}
-                      >
-                        {tPages('libraryPcaps.analyzer.tabStats')}
-                      </button>
-                    </Tooltip>
-                    <Tooltip text={tPages('libraryPcaps.analyzer.tabConversationsTitle')}>
-                      <button
-                        type="button"
-                        onClick={() => setViewMode('conversations')}
-                        className={`px-3 py-compact-md text-sm rounded-md transition-colors ${
-                          viewMode === 'conversations'
-                            ? 'bg-brand-primary text-text-primary'
-                            : 'text-text-muted hover:text-text-primary'
-                        }`}
-                      >
-                        {tPages('libraryPcaps.analyzer.tabConversations')}
-                      </button>
-                    </Tooltip>
-                  </div>
+                  <SegmentedControl
+                    label={tPages('packets.inspector.viewTabsAriaLabel')}
+                    value={viewMode}
+                    onChange={(mode) => {
+                      const next = VIEW_MODES.find((candidate) => candidate === mode);
+                      if (next) setViewMode(next);
+                    }}
+                    options={[
+                      { value: 'packets', label: tPages('libraryPcaps.analyzer.tabPackets') },
+                      { value: 'stats', label: tPages('libraryPcaps.analyzer.tabStats') },
+                      {
+                        value: 'conversations',
+                        label: tPages('libraryPcaps.analyzer.tabConversations'),
+                      },
+                    ]}
+                  />
 
                   <Button
                     variant="ghost"

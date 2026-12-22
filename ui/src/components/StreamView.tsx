@@ -1,5 +1,6 @@
 import { Button } from '@mustardseednetworks/ui-shared/Button';
 import { Modal } from '@mustardseednetworks/ui-shared/Modal';
+import { SegmentedControl } from '@mustardseednetworks/ui-shared/SegmentedControl';
 import { memo, useId, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { CapturePacket } from '../api/packet-types';
@@ -114,30 +115,16 @@ export const StreamView = memo(function StreamView({
               </span>
             </SmallText>
           </div>
-          <div className="ml-auto flex rounded-lg border border-surface-border bg-bg-base/50 p-1">
-            <button
-              type="button"
-              onClick={() => setDisplayMode('ascii')}
-              className={`px-3 py-compact text-xs rounded-md transition-colors ${
-                displayMode === 'ascii'
-                  ? 'bg-brand-primary text-text-primary'
-                  : 'text-text-muted hover:text-text-primary'
-              }`}
-            >
-              {t('packets.streamView.asciiToggle')}
-            </button>
-            <button
-              type="button"
-              onClick={() => setDisplayMode('hex')}
-              className={`px-3 py-compact text-xs rounded-md transition-colors ${
-                displayMode === 'hex'
-                  ? 'bg-brand-primary text-text-primary'
-                  : 'text-text-muted hover:text-text-primary'
-              }`}
-            >
-              {t('packets.streamView.hexToggle')}
-            </button>
-          </div>
+          <SegmentedControl
+            className="ml-auto"
+            label={t('packets.inspector.followStreamTitle')}
+            value={displayMode}
+            onChange={(mode) => setDisplayMode(mode === 'hex' ? 'hex' : 'ascii')}
+            options={[
+              { value: 'ascii', label: t('packets.streamView.asciiToggle') },
+              { value: 'hex', label: t('packets.streamView.hexToggle') },
+            ]}
+          />
         </>
       }
       footer={

@@ -31,11 +31,8 @@ describe('DiffViewer — Block/Overlay view mode toggle', () => {
   it('defaults to Block mode with left/right column headers', () => {
     renderDiffViewer();
 
-    const blockToggle = screen.getByTestId('diff-view-mode-block');
-    const overlayToggle = screen.getByTestId('diff-view-mode-overlay');
-
-    expect(blockToggle).toHaveAttribute('aria-pressed', 'true');
-    expect(overlayToggle).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getByRole('radio', { name: 'Block' })).toBeChecked();
+    expect(screen.getByRole('radio', { name: 'Overlay' })).not.toBeChecked();
     expect(screen.getByText('left.yaml')).toBeInTheDocument();
     expect(screen.getByText('right.yaml')).toBeInTheDocument();
   });
@@ -44,10 +41,10 @@ describe('DiffViewer — Block/Overlay view mode toggle', () => {
     const user = userEvent.setup();
     renderDiffViewer();
 
-    await user.click(screen.getByTestId('diff-view-mode-overlay'));
+    await user.click(screen.getByRole('radio', { name: 'Overlay' }));
 
-    expect(screen.getByTestId('diff-view-mode-overlay')).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByTestId('diff-view-mode-block')).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getByRole('radio', { name: 'Overlay' })).toBeChecked();
+    expect(screen.getByRole('radio', { name: 'Block' })).not.toBeChecked();
     expect(screen.queryByText('left.yaml')).not.toBeInTheDocument();
     expect(screen.queryByText('right.yaml')).not.toBeInTheDocument();
 

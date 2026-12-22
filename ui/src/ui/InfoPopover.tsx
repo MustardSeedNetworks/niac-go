@@ -57,6 +57,7 @@ export function InfoPopover({ label, title, children, className = '' }: InfoPopo
     };
   }, [open]);
 
+  // An inline help glyph beside a label; the shared Button is block-height.
   return (
     <span ref={wrapperRef} className={`relative inline-flex ${className}`}>
       <button

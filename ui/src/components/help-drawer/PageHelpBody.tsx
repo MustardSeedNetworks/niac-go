@@ -71,7 +71,7 @@ export function PageHelpBody({ blocks }: PageHelpBodyProps): ReactElement {
         }
         if (block.kind === 'heading') {
           return (
-            <h4 key={key} className="text-sm font-semibold text-text-primary">
+            <h4 key={key} className="label">
               {richText(block.text)}
             </h4>
           );

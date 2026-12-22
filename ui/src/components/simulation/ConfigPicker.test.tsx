@@ -118,7 +118,7 @@ describe('ConfigPicker', () => {
     expect(screen.getAllByTestId(/^config-item-/)).toHaveLength(13);
     expect(screen.queryByTestId('config-picker-family')).not.toBeInTheDocument();
 
-    const search = screen.getByTestId('config-picker-search');
+    const search = screen.getByRole('searchbox');
     for (const query of ['SMALL', 'branch']) {
       await user.clear(search);
       await user.type(search, query);
@@ -135,8 +135,8 @@ describe('ConfigPicker', () => {
     fetchLibraryNetworks.mockResolvedValue([network('small-office', 'Branch office')]);
     renderPicker();
     await screen.findByTestId('config-item-saved:small-office');
-    expect(screen.queryByTestId('config-picker-search')).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Compact list' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('searchbox')).not.toBeInTheDocument();
+    expect(screen.queryByRole('radio', { name: 'Compact list' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Select' })).not.toBeInTheDocument();
     expect(screen.getByTestId('config-select-saved:small-office')).toHaveAttribute(
       'aria-pressed',
@@ -245,7 +245,7 @@ describe('ConfigPicker', () => {
       renderPicker();
 
       await screen.findByTestId('config-item-saved:basic-network');
-      await user.click(screen.getByRole('button', { name: 'Compact list' }));
+      await user.click(screen.getByRole('radio', { name: 'Compact list' }));
 
       expect(screen.getByTestId('config-example-badge-basic-network')).toBeVisible();
       expect(screen.getByTestId('config-duplicate-basic-network')).toBeVisible();
@@ -340,7 +340,7 @@ describe('ConfigPicker', () => {
       renderPicker();
       await screen.findByTestId('config-item-saved:small-office');
 
-      await user.type(screen.getByTestId('config-picker-search'), 'no-such-network');
+      await user.type(screen.getByRole('searchbox'), 'no-such-network');
 
       expect(screen.getByTestId('config-picker-empty')).toHaveTextContent(/^Nothing matches/);
     });

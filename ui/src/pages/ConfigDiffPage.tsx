@@ -1,3 +1,4 @@
+import { Button } from '@mustardseednetworks/ui-shared/Button';
 import { Card } from '@mustardseednetworks/ui-shared/Card';
 import { AlertCircle, FileCheck, GitCompare, Layers, X } from 'lucide-react';
 import { useCallback, useMemo, useState } from 'react';
@@ -194,14 +195,15 @@ export function ConfigDiffPage() {
                 <AlertCircle className={iconSizes.md} />
               )}
               <span>{message.text}</span>
-              <button
-                type="button"
+              <Button
+                variant="ghost"
+                size="sm"
+                iconOnly
+                className="ml-auto"
                 onClick={() => setMessage(null)}
-                className="ml-auto text-current hover:opacity-70"
                 aria-label={t('configDiff.dismissMessage')}
-              >
-                <X className={iconSizes.md} />
-              </button>
+                icon={<X className={iconSizes.md} />}
+              />
             </div>
           )}
         </div>

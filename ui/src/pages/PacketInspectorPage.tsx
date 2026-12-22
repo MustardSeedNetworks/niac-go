@@ -3,6 +3,7 @@ import { CollapsibleSection } from '@mustardseednetworks/ui-shared/CollapsibleSe
 import { ConfirmDialog } from '@mustardseednetworks/ui-shared/ConfirmDialog';
 import { cx } from '@mustardseednetworks/ui-shared/cx';
 import { EmptyState } from '@mustardseednetworks/ui-shared/EmptyState';
+import { SegmentedControl } from '@mustardseednetworks/ui-shared/SegmentedControl';
 import { Tooltip } from '@mustardseednetworks/ui-shared/Tooltip';
 import { ArrowDownToLine, FileBox, FileDown, Pause, Play, Radio, Trash2 } from 'lucide-react';
 import { useCallback, useState } from 'react';
@@ -102,24 +103,6 @@ export function PacketInspectorPage() {
     ),
   });
 
-  const tab = (id: 'live' | 'files', label: string, icon: React.ReactNode) => (
-    <button
-      type="button"
-      role="tab"
-      aria-selected={view === id}
-      onClick={() => setSearchParams(id === 'files' ? { view: 'files' } : {}, { replace: true })}
-      className={cx(
-        'flex items-center gap-1.5 rounded px-3 py-compact-md text-xs font-medium transition-colors',
-        view === id
-          ? 'bg-brand-primary/20 text-brand-primary-strong'
-          : 'text-text-muted hover:bg-surface-hover hover:text-text-primary',
-      )}
-    >
-      {icon}
-      {label}
-    </button>
-  );
-
   const toolbar = (
     <>
       <Button
@@ -211,14 +194,25 @@ export function PacketInspectorPage() {
 
   return (
     <div className="stack-lg">
-      <div
-        className="inline-flex rounded-lg border border-surface-border bg-bg-base/40 p-0.5"
-        role="tablist"
-        aria-label={t('packets.inspector.viewTabsAriaLabel')}
-      >
-        {tab('live', t('packets.inspector.liveCaptureTab'), <Radio className="h-3.5 w-3.5" />)}
-        {tab('files', t('packets.inspector.pcapFilesTab'), <FileBox className="h-3.5 w-3.5" />)}
-      </div>
+      <SegmentedControl
+        label={t('packets.inspector.viewTabsAriaLabel')}
+        value={view}
+        onChange={(id) =>
+          setSearchParams(id === 'files' ? { view: 'files' } : {}, { replace: true })
+        }
+        options={[
+          {
+            value: 'live',
+            label: t('packets.inspector.liveCaptureTab'),
+            icon: <Radio className={iconSizes.sm} />,
+          },
+          {
+            value: 'files',
+            label: t('packets.inspector.pcapFilesTab'),
+            icon: <FileBox className={iconSizes.sm} />,
+          },
+        ]}
+      />
 
       {view === 'files' && <PcapAnalyzerPage />}
 

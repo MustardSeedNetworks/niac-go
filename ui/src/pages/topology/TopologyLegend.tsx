@@ -1,3 +1,4 @@
+import { Button } from '@mustardseednetworks/ui-shared/Button';
 /**
  * Topology Legend Component
  *
@@ -20,6 +21,7 @@ import { getTopologyDeviceIcon } from '@mustardseednetworks/topology-map/react';
 import { Eye, EyeOff } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { DEVICE_TYPES as SCHEMA_DEVICE_TYPES } from '../../components/device-editor/generated/sections.generated';
+import { iconSizes } from '../../constants/sizes';
 import { useDeviceTypeLabels } from '../../hooks/useDeviceTypeLabels';
 
 interface TopologyLegendProps {
@@ -61,14 +63,14 @@ export function TopologyLegend({ show, onToggle }: TopologyLegendProps) {
   const deviceTypeLabels = useDeviceTypeLabels();
   if (!show) {
     return (
-      <button
-        type="button"
+      <Button
+        variant="secondary"
+        size="sm"
         onClick={onToggle}
-        className="flex items-center gap-compact px-3 py-row rounded-lg bg-bg-elevated/90 border border-surface-border text-sm text-text-secondary hover:bg-bg-elevated/90 transition-colors"
+        icon={<Eye className={iconSizes.md} />}
       >
-        <Eye className="w-4 h-4" />
         {t('topology.legend.showLegend')}
-      </button>
+      </Button>
     );
   }
 
@@ -78,20 +80,20 @@ export function TopologyLegend({ show, onToggle }: TopologyLegendProps) {
         <span className="text-sm font-semibold text-text-primary">
           {t('topology.legend.legendHeading')}
         </span>
-        <button
-          type="button"
+        <Button
+          variant="ghost"
+          size="xs"
+          iconOnly
           onClick={onToggle}
           aria-label={t('topology.legend.hideLegend')}
-          className="text-text-muted hover:text-text-primary"
-        >
-          <EyeOff className="w-4 h-4" />
-        </button>
+          icon={<EyeOff className={iconSizes.md} />}
+        />
       </div>
 
       <div className="stack-lg">
         {/* Nodes */}
         <div>
-          <div className="text-[11px] font-semibold text-text-primary uppercase tracking-wide mb-2">
+          <div className="text-xs font-semibold text-text-primary uppercase tracking-wide mb-2">
             {t('topology.legend.nodesHeading')}
           </div>
           <div className="stack-sm">
@@ -129,7 +131,7 @@ export function TopologyLegend({ show, onToggle }: TopologyLegendProps) {
 
         {/* Edges */}
         <div>
-          <div className="text-[11px] font-semibold text-text-primary uppercase tracking-wide mb-2">
+          <div className="text-xs font-semibold text-text-primary uppercase tracking-wide mb-2">
             {t('topology.legend.edgesHeading')}
           </div>
           <div className="stack-sm">

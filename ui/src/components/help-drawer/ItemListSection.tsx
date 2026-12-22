@@ -39,7 +39,7 @@ export function ItemListSection({ categoryId, searchQuery }: ItemListSectionProp
     <div className="stack">
       {category && (
         <section>
-          <h3 className="text-sm font-semibold text-text-primary">{category.fullName}</h3>
+          <h3 className="heading-4">{category.fullName}</h3>
           <p className="text-xs text-text-muted mt-tight leading-relaxed">{category.description}</p>
         </section>
       )}

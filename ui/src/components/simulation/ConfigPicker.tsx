@@ -1,5 +1,8 @@
+import { Button } from '@mustardseednetworks/ui-shared/Button';
+import { SearchInput } from '@mustardseednetworks/ui-shared/SearchInput';
+import { SegmentedControl } from '@mustardseednetworks/ui-shared/SegmentedControl';
 import { Tooltip } from '@mustardseednetworks/ui-shared/Tooltip';
-import { FileUp, LayoutGrid, List, Search } from 'lucide-react';
+import { FileUp, LayoutGrid, List } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { importConfig } from '../../api/client';
@@ -20,7 +23,6 @@ import {
   type ViewMode,
   writePref,
 } from './ConfigPicker.types';
-import { ViewToggle } from './ConfigPickerControls';
 import { ConfigsList } from './ConfigPickerList';
 
 export type { ConfigPickerProps } from './ConfigPicker.types';
@@ -45,6 +47,7 @@ export function ConfigPicker({
   uploadFile,
 }: ConfigPickerProps) {
   const { t } = useTranslation('pages');
+  const { t: tCommon } = useTranslation('common');
   const [userConfigs, setUserConfigs] = useState<LibraryNetwork[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<unknown>(null);
@@ -236,6 +239,7 @@ export function ConfigPicker({
                 : uploadFile
                   ? t('configPicker.replaceLocalFile')
                   : t('configPicker.uploadLocalFile')}
+              {/* The native file picker, laid over its label. */}
               <input
                 {...description}
                 id="config-upload"
@@ -250,13 +254,9 @@ export function ConfigPicker({
           )}
         </Tooltip>
         {uploadFile && (
-          <button
-            type="button"
-            onClick={handleClearLocal}
-            className="text-xs font-medium text-status-error hover:text-status-error"
-          >
+          <Button variant="destructive" size="xs" onClick={handleClearLocal}>
             {t('configPicker.clearButton')}
-          </button>
+          </Button>
         )}
       </div>
       <ActionFailure error={convertFailure.error} data-testid="config-convert-error" />
@@ -276,34 +276,32 @@ export function ConfigPicker({
           the shipped library is eight scenarios, which read best as cards. */}
       {!few && (
         <div className="flex flex-wrap items-center gap-compact">
-          <div className="relative min-w-48 flex-1">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-text-muted" />
-            <input
-              type="text"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder={t('configPicker.searchPlaceholder')}
-              data-testid="config-picker-search"
-              className="w-full rounded border border-surface-border bg-bg-surface/60 py-row pl-9 pr-3 text-sm text-text-primary placeholder:text-text-muted focus:border-brand-accent focus:outline-none"
-            />
-          </div>
-          <fieldset
-            className="flex rounded border border-surface-border bg-bg-surface/60 p-0.5"
-            aria-label={t('configPicker.viewDensityLabel')}
-          >
-            <ViewToggle
-              active={viewMode === 'grid'}
-              onClick={() => updateViewMode('grid')}
-              icon={<LayoutGrid className={iconSizes.md} />}
-              label={t('configPicker.cardView')}
-            />
-            <ViewToggle
-              active={viewMode === 'list'}
-              onClick={() => updateViewMode('list')}
-              icon={<List className={iconSizes.md} />}
-              label={t('configPicker.compactList')}
-            />
-          </fieldset>
+          <SearchInput
+            size="sm"
+            value={search}
+            onValueChange={setSearch}
+            label={t('configPicker.searchPlaceholder')}
+            clearLabel={tCommon('accessibility.clearSearch')}
+            placeholder={t('configPicker.searchPlaceholder')}
+            className="min-w-48 flex-1"
+          />
+          <SegmentedControl
+            label={t('configPicker.viewDensityLabel')}
+            value={viewMode}
+            onChange={(next) => updateViewMode(next === 'list' ? 'list' : 'grid')}
+            options={[
+              {
+                value: 'grid',
+                label: t('configPicker.cardView'),
+                icon: <LayoutGrid className={iconSizes.md} />,
+              },
+              {
+                value: 'list',
+                label: t('configPicker.compactList'),
+                icon: <List className={iconSizes.md} />,
+              },
+            ]}
+          />
         </div>
       )}
 

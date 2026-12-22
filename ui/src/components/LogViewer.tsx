@@ -1,3 +1,4 @@
+import { Button } from '@mustardseednetworks/ui-shared/Button';
 import { Tooltip } from '@mustardseednetworks/ui-shared/Tooltip';
 import { AlertCircle, Check, ChevronDown, ChevronRight, Copy, Terminal } from 'lucide-react';
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -207,6 +208,7 @@ const LogEntryRow = memo(function LogEntryRow({
       <div
         className={`flex items-start gap-compact px-3 py-row font-mono text-sm ${colors.bg} hover:bg-surface-hover transition-colors`}
       >
+        {/* A whole log row is the disclosure target, which a shared Button cannot lay out. */}
         <button
           type="button"
           onClick={toggleExpand}
@@ -259,18 +261,20 @@ const LogEntryRow = memo(function LogEntryRow({
 
         {/* Copy button */}
         <Tooltip text={t('debug.copyLogEntry')}>
-          <button
-            type="button"
+          <Button
+            variant="ghost"
+            size="xs"
+            iconOnly
             onClick={handleCopy}
-            className="shrink-0 p-1 rounded hover:bg-surface-hover text-text-muted hover:text-text-secondary transition-colors"
             aria-label={t('debug.copyLogEntry')}
-          >
-            {copied ? (
-              <Check className={`${iconSizes.sm} text-status-success`} />
-            ) : (
-              <Copy className={iconSizes.sm} />
-            )}
-          </button>
+            icon={
+              copied ? (
+                <Check className={`${iconSizes.sm} text-status-success`} />
+              ) : (
+                <Copy className={iconSizes.sm} />
+              )
+            }
+          />
         </Tooltip>
       </div>
 
@@ -301,8 +305,10 @@ const LogEntryRow = memo(function LogEntryRow({
                   {t('debug.detailsLabel')}
                 </span>
                 <Tooltip text={t('debug.copyDetailsJson')}>
-                  <button
-                    type="button"
+                  <Button
+                    variant="ghost"
+                    size="xs"
+                    iconOnly
                     onClick={async (e) => {
                       e.stopPropagation();
                       if (!log.details) return;
@@ -312,11 +318,9 @@ const LogEntryRow = memo(function LogEntryRow({
                         warnOnce('log-copy', error);
                       }
                     }}
-                    className="p-1 rounded hover:bg-surface-hover text-text-muted hover:text-text-secondary transition-colors"
                     aria-label={t('debug.copyDetailsJson')}
-                  >
-                    <Copy className={iconSizes.xs} />
-                  </button>
+                    icon={<Copy className={iconSizes.xs} />}
+                  />
                 </Tooltip>
               </div>
               <pre className="pad-sm text-xs font-mono text-text-secondary overflow-x-auto">

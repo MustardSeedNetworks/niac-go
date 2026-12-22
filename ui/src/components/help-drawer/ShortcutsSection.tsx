@@ -56,7 +56,7 @@ export function ShortcutsSection({ searchQuery }: ShortcutsSectionProps): ReactE
         groupedShortcuts.map(([category, shortcuts]) =>
           shortcuts.length > 0 ? (
             <div key={category} className="stack-sm">
-              <h3 className="text-sm font-semibold text-text-primary flex items-center gap-compact">
+              <h3 className="heading-4 flex items-center gap-compact">
                 <Command className="w-4 h-4 text-brand-accent" />
                 {categoryLabels[category]}
               </h3>

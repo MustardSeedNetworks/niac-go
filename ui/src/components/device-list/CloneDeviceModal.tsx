@@ -1,5 +1,6 @@
 import { valibotResolver } from '@hookform/resolvers/valibot';
 import { Button } from '@mustardseednetworks/ui-shared/Button';
+import { Input } from '@mustardseednetworks/ui-shared/Input';
 import { Modal } from '@mustardseednetworks/ui-shared/Modal';
 import { Copy } from 'lucide-react';
 import { useId } from 'react';
@@ -84,12 +85,7 @@ export function CloneDeviceModal({ hostname, onClone, onCancel }: CloneDeviceMod
           >
             {t('list.cloneModal.newHostnameLabel')}
           </label>
-          <input
-            id="new-hostname"
-            type="text"
-            {...register('newHostname')}
-            className="w-full rounded-lg border border-surface-border bg-bg-base/60 pad-sm text-sm text-text-primary placeholder:text-text-muted focus:border-brand-accent focus:outline-none"
-          />
+          <Input id="new-hostname" type="text" {...register('newHostname')} />
           {errors.newHostname ? (
             <p className="mt-inline text-xs text-status-error">{errors.newHostname.message}</p>
           ) : null}

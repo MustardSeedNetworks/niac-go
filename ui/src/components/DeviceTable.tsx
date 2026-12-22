@@ -1,3 +1,4 @@
+import { Button } from '@mustardseednetworks/ui-shared/Button';
 import { DataTable, type DataTableColumn } from '@mustardseednetworks/ui-shared/DataTable';
 import { EmptyState } from '@mustardseednetworks/ui-shared/EmptyState';
 import { useTableLabels } from '@mustardseednetworks/ui-shared/useTableLabels';
@@ -46,15 +47,16 @@ export const DeviceTable = memo(({ devices, selectedName, onSelect }: DeviceTabl
           // A real button rather than a click handler on the row: the list is
           // the navigation half of a list + detail, so the target has to be
           // reachable by keyboard and announce itself as actionable.
-          <button
-            type="button"
+          <Button
+            variant="link"
+            size="sm"
             onClick={() => onSelect(device)}
             aria-pressed={device.name === selectedName}
             data-testid={`device-select-${device.name}`}
-            className="max-w-64 truncate rounded font-semibold text-text-primary hover:text-brand-primary-strong focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-primary"
+            className="max-w-64 truncate"
           >
             {device.name}
-          </button>
+          </Button>
         ) : (
           <span className="font-semibold text-text-primary">{device.name}</span>
         ),

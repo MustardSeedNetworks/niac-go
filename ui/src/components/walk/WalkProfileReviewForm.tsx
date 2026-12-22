@@ -42,7 +42,7 @@ export function WalkProfileReviewForm({ review, setReview, creating, createProfi
       data-testid="walk-profile-review"
     >
       <div>
-        <h3 className="font-semibold text-text-primary">{t('walkAnalyzer.profile.reviewTitle')}</h3>
+        <h3 className="heading-4">{t('walkAnalyzer.profile.reviewTitle')}</h3>
         <p className="text-sm text-text-muted">
           {t('walkAnalyzer.profile.reviewEvidence', {
             interfaces: review.profile.interfaceCount ?? 0,

@@ -83,36 +83,39 @@ export function DeviceListHeader({
           </ActionButton>
           {exportMenuOpen && (
             <div className="absolute right-0 z-10 mt-1 w-56 rounded-lg border border-surface-border bg-surface-raised shadow-lg">
-              <button
-                type="button"
+              <Button
+                variant="ghost"
+                size="sm"
+                className="w-full justify-start"
                 onClick={() => {
                   exportDevicesAsYAML(filteredDevices);
                   setExportMenuOpen(false);
                 }}
-                className="block w-full px-3 py-row text-left text-sm text-text-primary hover:bg-surface-hover"
               >
                 {t('list.exportYaml')}
-              </button>
-              <button
-                type="button"
+              </Button>
+              <Button
+                variant="ghost"
+                size="sm"
+                className="w-full justify-start"
                 onClick={() => {
                   exportDevicesAsJSON(filteredDevices);
                   setExportMenuOpen(false);
                 }}
-                className="block w-full px-3 py-row text-left text-sm text-text-primary hover:bg-surface-hover"
               >
                 {t('list.exportJson')}
-              </button>
-              <button
-                type="button"
+              </Button>
+              <Button
+                variant="ghost"
+                size="sm"
+                className="w-full justify-start"
                 onClick={() => {
                   exportDevicesAsCSV(filteredDevices);
                   setExportMenuOpen(false);
                 }}
-                className="block w-full px-3 py-row text-left text-sm text-text-primary hover:bg-surface-hover"
               >
                 {t('list.exportCsv')}
-              </button>
+              </Button>
             </div>
           )}
         </div>

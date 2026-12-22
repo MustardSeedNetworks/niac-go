@@ -1,4 +1,7 @@
+import { Button } from '@mustardseednetworks/ui-shared/Button';
 import { Card } from '@mustardseednetworks/ui-shared/Card';
+import { Checkbox } from '@mustardseednetworks/ui-shared/Checkbox';
+import { Select } from '@mustardseednetworks/ui-shared/Select';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toActionError } from '../../api/actionError';
@@ -53,9 +56,6 @@ export function defaultScenario(networks: LibraryNetwork[], lastUsed: string): s
     valid[0];
   return pick?.name ?? '';
 }
-
-const selectClass =
-  'w-full rounded border border-surface-border bg-bg-elevated px-3 py-row text-sm text-text-primary';
 
 export interface StartPanelProps {
   /** `dashboard` adds the way to the Simulation page; `page` is that page. */
@@ -197,15 +197,12 @@ export function StartPanel({ variant, upload = null, onClearUpload, onStarted }:
               }}
               canApprove={isAdmin}
             />
-            <label className="flex items-center gap-compact text-xs text-text-muted">
-              <input
-                type="checkbox"
-                checked={showAllInterfaces}
-                onChange={(event) => setShowAllInterfaces(event.target.checked)}
-                data-testid="start-panel-show-all-interfaces"
-              />
-              {t('startPanel.showAllInterfaces')}
-            </label>
+            <Checkbox
+              checked={showAllInterfaces}
+              onChange={setShowAllInterfaces}
+              label={t('startPanel.showAllInterfaces')}
+              data-testid="start-panel-show-all-interfaces"
+            />
             {interfaces.data && interfaceList.length === 0 && (
               <SmallText className="text-status-warning-strong">
                 {t('startPanel.noInterfaces')}
@@ -222,16 +219,12 @@ export function StartPanel({ variant, upload = null, onClearUpload, onStarted }:
                 <span className="min-w-0 truncate text-sm text-text-primary">
                   {t('startPanel.uploadOption', { name: upload.name })}
                 </span>
-                <button
-                  type="button"
-                  className="text-sm text-brand-accent underline"
-                  onClick={onClearUpload}
-                >
+                <Button variant="link" size="sm" onClick={onClearUpload}>
                   {t('startPanel.clearUpload')}
-                </button>
+                </Button>
               </div>
             ) : (
-              <select
+              <Select
                 id="start-panel-scenario"
                 data-testid="start-panel-scenario"
                 value={scenario}
@@ -243,7 +236,6 @@ export function StartPanel({ variant, upload = null, onClearUpload, onStarted }:
                   });
                   setStartError(undefined);
                 }}
-                className={selectClass}
               >
                 {networkList.map((network) => (
                   <option key={network.name} value={network.name}>
@@ -258,7 +250,7 @@ export function StartPanel({ variant, upload = null, onClearUpload, onStarted }:
                         })}
                   </option>
                 ))}
-              </select>
+              </Select>
             )}
             <SmallText
               className="line-clamp-2 text-text-muted"

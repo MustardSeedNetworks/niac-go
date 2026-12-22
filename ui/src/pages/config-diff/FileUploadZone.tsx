@@ -1,3 +1,4 @@
+import { Button } from '@mustardseednetworks/ui-shared/Button';
 import { AlertCircle, FileCode, Upload, X } from 'lucide-react';
 import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -124,15 +125,15 @@ export function FileUploadZone({
               </SmallText>
             </div>
           </div>
-          <button
-            type="button"
+          <Button
+            variant="ghost"
+            size="sm"
+            iconOnly
             onClick={onClear}
             disabled={disabled}
-            className="rounded-lg p-1.5 text-text-muted hover:bg-surface-hover hover:text-text-primary transition-colors disabled:opacity-50"
             aria-label={t('configDiff.removeFileLabel', { fileName: file.name })}
-          >
-            <X className={iconSizes.md} />
-          </button>
+            icon={<X className={iconSizes.md} />}
+          />
         </div>
       </div>
     );
@@ -150,6 +151,7 @@ export function FileUploadZone({
         onDragLeave={handleDragLeave}
         onDrop={handleDrop}
       >
+        {/* The drop zone is the visible control; the native picker has no shared equivalent. */}
         <input
           type="file"
           accept=".yaml,.yml"
