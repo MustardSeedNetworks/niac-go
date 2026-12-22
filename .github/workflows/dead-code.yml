@@ -51,10 +51,10 @@ jobs:
         # Uses the repo's setup-go composite (not the bare actions/setup-go)
         # because setup-go's built-in cache only keys on go.sum and misses the
         # build cache; the composite manages both explicitly.
-        uses: MustardSeedNetworks/.github/.github/actions/setup-go@21fb8e637eacffe08ebd833cbe0da2a859636c1b # v1.27.0
+        uses: MustardSeedNetworks/.github/.github/actions/setup-go@394db4f83dd0dc42abb7bd4e307a6e2a175167e7 # v1.31.0
 
       - name: Install libpcap-dev
-        uses: MustardSeedNetworks/.github/.github/actions/apt-install@21fb8e637eacffe08ebd833cbe0da2a859636c1b # v1.27.0
+        uses: MustardSeedNetworks/.github/.github/actions/apt-install@394db4f83dd0dc42abb7bd4e307a6e2a175167e7 # v1.31.0
         timeout-minutes: 10
         # A stalled Ubuntu mirror can hang apt for the whole job budget
         # without running a check, because apt waits forever on a dead
@@ -75,7 +75,7 @@ jobs:
       # identifiers inside a package being compiled, and a package nobody
       # imports still looks used from within its own tests.
       - name: Check package reachability
-        uses: MustardSeedNetworks/.github/.github/actions/repo-checks@21fb8e637eacffe08ebd833cbe0da2a859636c1b # v1.27.0
+        uses: MustardSeedNetworks/.github/.github/actions/repo-checks@394db4f83dd0dc42abb7bd4e307a6e2a175167e7 # v1.31.0
         with:
           checks: package-reachability
 
@@ -129,7 +129,7 @@ jobs:
           persist-credentials: false
 
       - name: Set up Node.js
-        uses: MustardSeedNetworks/.github/.github/actions/setup-node@21fb8e637eacffe08ebd833cbe0da2a859636c1b # v1.27.0
+        uses: MustardSeedNetworks/.github/.github/actions/setup-node@394db4f83dd0dc42abb7bd4e307a6e2a175167e7 # v1.31.0
 
       - name: Install dependencies
         working-directory: ui
