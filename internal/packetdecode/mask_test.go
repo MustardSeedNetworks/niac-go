@@ -18,7 +18,9 @@ func usmMessage() []byte {
 // However much of a message there is, what is there of a secret is not shown.
 func TestMaskedSNMPShowsNoSecretAtAnyLength(t *testing.T) {
 	for name, message := range map[string][]byte{
-		"v3":  usmMessage(),
+		"v3": usmMessage(),
+		"v1": tlv(0x30, berInt(0), tlv(0x04, []byte("public")),
+			tlv(0xa0, tlv(0x02, []byte{1}), berInt(0), berInt(0), varbindList(tlv(0x05)))),
 		"v2c": snmpV2c(0xa0, tlv(0x02, []byte{1}), berInt(0), berInt(0), varbindList(tlv(0x05))),
 	} {
 		for _, port := range []uint16{161, 1162} {
