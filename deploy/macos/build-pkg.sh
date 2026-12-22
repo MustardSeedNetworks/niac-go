@@ -119,6 +119,35 @@ log_step "3/5 Copying launchd configuration..."
 cp "$REPO_ROOT/deploy/launchd/com.niac.plist" "$BUILD_DIR/payload/Library/LaunchDaemons/"
 cp "$REPO_ROOT/deploy/launchd/com.niac.update.plist" "$BUILD_DIR/payload/Library/LaunchDaemons/"
 
+# /Applications/NiAC.app, the Launchpad and Finder entry, runs `niac open`. The
+# icon is the UI's own; the largest source is 512 px, so the iconset stops at
+# 512x512 (256@2x).
+log_step "3b/5 Building NiAC.app..."
+LAUNCHER_APP="$BUILD_DIR/payload/Applications/NiAC.app"
+mkdir -p "$LAUNCHER_APP/Contents/MacOS" "$LAUNCHER_APP/Contents/Resources"
+sed -e "s|<string>0\.0\.0</string>|<string>$VERSION</string>|g" \
+    "$SCRIPT_DIR/launcher/Info.plist" > "$LAUNCHER_APP/Contents/Info.plist"
+plutil -lint "$LAUNCHER_APP/Contents/Info.plist" > /dev/null
+cp "$SCRIPT_DIR/launcher/niac-open" "$LAUNCHER_APP/Contents/MacOS/niac-open"
+chmod 755 "$LAUNCHER_APP/Contents/MacOS/niac-open"
+ICONSET="$BUILD_DIR/NiAC.iconset"
+mkdir -p "$ICONSET"
+for spec in 16x16:16 16x16@2x:32 32x32:32 32x32@2x:64 128x128:128 128x128@2x:256 \
+    256x256:256 256x256@2x:512 512x512:512; do
+    px="${spec#*:}"
+    sips -z "$px" "$px" "$REPO_ROOT/ui/public/android-chrome-512x512.png" \
+        --out "$ICONSET/icon_${spec%:*}.png" > /dev/null
+done
+iconutil -c icns "$ICONSET" -o "$LAUNCHER_APP/Contents/Resources/NiAC.icns"
+rm -rf "$ICONSET"
+if security find-identity -v -p codesigning | grep -q "$SIGN_IDENTITY"; then
+    codesign --force --timestamp --options runtime \
+        --identifier net.mustardseed.niac.open \
+        --sign "$SIGN_IDENTITY" \
+        "$LAUNCHER_APP"
+    codesign --verify --strict "$LAUNCHER_APP"
+fi
+
 # Create install scripts
 log_step "4/5 Preparing installation scripts..."
 cat > "$BUILD_DIR/scripts/postinstall" << 'SCRIPT'
@@ -226,8 +255,13 @@ if [[ -n "${NIAC_INSTALLER_IDENTITY:-}" ]]; then
     SIGN_PKG=(--sign "${NIAC_INSTALLER_IDENTITY}" --timestamp)
 fi
 
+# NiAC.app belongs in /Applications, so the installer must not update a copy it
+# finds elsewhere.
+pkgbuild --analyze --root "$BUILD_DIR/payload" "$BUILD_DIR/component.plist"
+plutil -replace 0.BundleIsRelocatable -bool NO "$BUILD_DIR/component.plist"
 pkgbuild \
     --root "$BUILD_DIR/payload" \
+    --component-plist "$BUILD_DIR/component.plist" \
     --identifier "$PKG_ID.pkg" \
     --version "$VERSION" \
     --scripts "$BUILD_DIR/scripts" \

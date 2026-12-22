@@ -30,8 +30,10 @@ describe('useProgressiveReveal', () => {
 
     expect(result.current.nodes).toHaveLength(60);
     expect(result.current.edges).toHaveLength(59);
+    expect(result.current.complete).toBe(false);
     await waitFor(() => expect(result.current.nodes).toBe(graph.nodes));
     expect(result.current.edges).toBe(graph.edges);
+    expect(result.current.complete).toBe(true);
   });
 
   it('hands a change to a graph already on the canvas over whole', async () => {

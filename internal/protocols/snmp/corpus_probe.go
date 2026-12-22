@@ -61,10 +61,11 @@ func replayGetBatchInto(agent *Agent, entries []WalkEntry, receipt *ReplayReceip
 	}
 
 	contract := agent.WalkContract()
-	for i := range min(len(decoded.Variables), len(entries), len(response)) {
+	n := min(len(decoded.Variables), len(entries), len(response))
+	for i, entry := range entries[:n] {
 		receipt.ProbeBindings++
-		kept := contract.Classify(entries[i].OID) == BucketKept
-		replayCheckBinding(kept, entries[i], response[i], decoded.Variables[i], receipt)
+		kept := contract.Classify(entry.OID) == BucketKept
+		replayCheckBinding(kept, entry, response[:n][i], decoded.Variables[:n][i], receipt)
 	}
 }
 

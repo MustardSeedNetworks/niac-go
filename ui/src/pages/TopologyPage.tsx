@@ -773,12 +773,12 @@ export function TopologyPage() {
                     edgeTypes={edgeTypes}
                     onlyRenderVisibleElements
                     className={focusedNodeId ? 'topology-focus-active' : undefined}
+                    // Every node handed over and the fit landed (pack-scale specs).
+                    data-settled={revealed.complete && !fitOwed}
                     // A whole pack fits at about 0.17-0.32; names stay 11 px whatever the zoom.
                     minZoom={0.1}
                     maxZoom={2}
-                    defaultEdgeOptions={{
-                      type: 'smoothstep',
-                    }}
+                    defaultEdgeOptions={{ type: 'smoothstep' }}
                     proOptions={{ hideAttribution: true }}
                     forceColorMode={effectiveTheme}
                   >

@@ -50,6 +50,7 @@ func (l *Library) bootstrapWalks() error {
 			return fmt.Errorf("read starter walk %s: %w", entry.Name(), readErr)
 		}
 		dst := filepath.Join(walksDir, entry.Name())
+		// #nosec G306 -- non-secret library content the daemon reads as another user (/var/lib/niac/library)
 		if writeErr := os.WriteFile(dst, data, libraryFileMode); writeErr != nil {
 			return fmt.Errorf("write starter walk %s: %w", dst, writeErr)
 		}

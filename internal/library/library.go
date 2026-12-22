@@ -130,6 +130,7 @@ func (l *Library) SubDir(kind Kind) string {
 // ensureLayout makes sure all three subdirectories exist with safe
 // permissions. Existing dirs are left alone.
 func (l *Library) ensureLayout() error {
+	// #nosec G301 -- non-secret library content the daemon reads as another user (/var/lib/niac/library)
 	if err := os.MkdirAll(l.root, libraryDirMode); err != nil {
 		return fmt.Errorf("create library root %s: %w", l.root, err)
 	}

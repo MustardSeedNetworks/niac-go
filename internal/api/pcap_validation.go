@@ -211,6 +211,7 @@ func (s *Server) writeUploadedFile(data []byte) (string, error) {
 
 	const secureDirPerm = 0o700
 
+	// #nosec G302 -- a directory: 0o700 is owner-only, the execute bit is traversal
 	chmodErr := os.Chmod(dir, secureDirPerm)
 	if chmodErr != nil {
 		return "", fmt.Errorf("secure upload dir: %w", chmodErr)

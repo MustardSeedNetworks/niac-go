@@ -88,6 +88,7 @@ sudo -H ./niac daemon
 | `niac mibzip` | Convert SNMP walk files to and from MibZip format |
 | `niac monitor` | Stream real-time statistics from a running NIAC simulation |
 | `niac neighbors` | Display neighbor discovery table from LLDP/CDP protocols |
+| `niac open` | Open the running NIAC in the default browser |
 | `niac restore <archive.tar.gz>` | Restore a content library from a backup |
 | `niac sanitize <input-walk> <output-walk>` | Sanitize SNMP walk files with NIAC branding |
 | `niac scenario` | Manage built-in scenarios |
@@ -183,7 +184,8 @@ See [`docs/SHARED_DEMO_CATALOG.md`](docs/SHARED_DEMO_CATALOG.md).
 | `make fmt-all` | Auto-format everything |
 | `make schema` | Regenerate JSON schema from `Config` struct |
 
-Verified versions: **Go 1.27.5**, Node.js 26.13.0, golangci-lint v2.15.0.
+Verified versions: **Go 1.27.5**, Node.js 26.13.0. golangci-lint is the version
+`.github/workflows/ci.yml` pins; `make tools` installs it.
 All release artifacts are built in GitHub Actions by the pinned `release.yml`
 pipeline after release-please creates a `v*` tag. Linux and Apple Silicon macOS
 use GoReleaser Cross; Windows uses native GitHub runners with CGO and the Npcap
