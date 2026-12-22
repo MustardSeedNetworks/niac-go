@@ -84,7 +84,6 @@ gets feedback sooner and the full suite still runs once, on the exact commit tha
 | `docs-link-check.yml` | Weekly external link check (split out of `ci.yml`) |
 | `label-sync.yml` | Sync label definitions |
 | `license-check.yml` | Verify dependency licenses |
-| `main-retry.yml` | Retry a failed main run once (see the file header) |
 | `merge-queue-ejection.yml` | Stop a PR the merge queue keeps ejecting |
 | `pr-hygiene.yml` | Title lint, PR body template, auto-labels |
 | `release-please.yml` | Automated version management and release PRs |
