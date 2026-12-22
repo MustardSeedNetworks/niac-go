@@ -123,6 +123,7 @@ export function AccentLink({
       </a>
     );
   }
+  // The same link styling as the anchor branches, so the three read as one.
   return (
     <button type="button" onClick={onClick} className={linkClass} {...props}>
       {children}

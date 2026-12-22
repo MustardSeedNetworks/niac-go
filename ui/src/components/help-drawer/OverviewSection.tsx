@@ -43,16 +43,12 @@ export function OverviewSection({ searchQuery }: OverviewSectionProps): ReactEle
   return (
     <div className="stack-xl">
       <section>
-        <h3 className="text-sm font-semibold text-text-primary mb-2">
-          {t('overview.whatNiacDoesTitle')}
-        </h3>
+        <h3 className="heading-4 mb-2">{t('overview.whatNiacDoesTitle')}</h3>
         <p className="text-xs text-text-muted leading-relaxed">{t('overview.whatNiacDoesBody')}</p>
       </section>
 
       <section>
-        <h3 className="text-sm font-semibold text-text-primary mb-2">
-          {t('overview.categoriesTitle')}
-        </h3>
+        <h3 className="heading-4 mb-2">{t('overview.categoriesTitle')}</h3>
         {filteredCategories.length === 0 ? (
           <p className="text-sm text-text-muted py-row">{t('overview.categoriesEmpty')}</p>
         ) : (
@@ -73,9 +69,7 @@ export function OverviewSection({ searchQuery }: OverviewSectionProps): ReactEle
       </section>
 
       <section>
-        <h3 className="text-sm font-semibold text-text-primary mb-2">
-          {t('overview.webUiQuickRefTitle')}
-        </h3>
+        <h3 className="heading-4 mb-2">{t('overview.webUiQuickRefTitle')}</h3>
         {filteredFeatures.length === 0 ? (
           <p className="text-sm text-text-muted py-row">{t('overview.featuresEmpty')}</p>
         ) : (

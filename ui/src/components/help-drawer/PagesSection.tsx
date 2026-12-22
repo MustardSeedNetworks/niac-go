@@ -1,3 +1,4 @@
+import { Button } from '@mustardseednetworks/ui-shared/Button';
 /**
  * PagesSection Component
  *
@@ -14,7 +15,6 @@ import type { ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
 import { getPageHelp, type PageHelpBlock } from '../../data/page-help';
 import { usePages } from '../../pageRegistry';
-import { cn } from '../../styles/themeUtils';
 import { PageHelpBody } from './PageHelpBody';
 
 interface PagesSectionProps {
@@ -69,25 +69,20 @@ export function PagesSection({
     <div className="stack-lg">
       <nav className="flex flex-wrap gap-tight" aria-label={t('pages.contents')}>
         {matches.map((page) => (
-          <button
+          <Button
             key={page.path}
-            type="button"
+            variant={page.path === current.path ? 'secondary' : 'ghost'}
+            size="xs"
             onClick={() => onSelectPath(page.path)}
             aria-current={page.path === current.path ? 'true' : undefined}
-            className={cn(
-              'px-3 py-1.5 rounded-lg text-xs font-medium transition-colors',
-              page.path === current.path
-                ? 'bg-brand-primary/10 text-brand-primary-strong'
-                : 'text-text-muted hover:bg-surface-hover hover:text-text-primary',
-            )}
           >
             {page.title}
-          </button>
+          </Button>
         ))}
       </nav>
 
       <section>
-        <h3 className="text-sm font-semibold text-text-primary mb-2">{current.title}</h3>
+        <h3 className="heading-4 mb-2">{current.title}</h3>
         <PageHelpBody blocks={pageHelp[current.path] ?? []} />
       </section>
     </div>

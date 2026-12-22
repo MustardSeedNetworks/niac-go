@@ -1,4 +1,6 @@
 import { Button } from '@mustardseednetworks/ui-shared/Button';
+import { Checkbox } from '@mustardseednetworks/ui-shared/Checkbox';
+import { Input } from '@mustardseednetworks/ui-shared/Input';
 import { Modal } from '@mustardseednetworks/ui-shared/Modal';
 import { Tooltip } from '@mustardseednetworks/ui-shared/Tooltip';
 import { ArrowDown, ArrowUp, Plus, RotateCcw, Trash2 } from 'lucide-react';
@@ -45,11 +47,11 @@ const RuleRow = memo(function RuleRow({
   return (
     <div className="flex items-center gap-compact py-row px-cell rounded-lg bg-bg-base/40 border border-surface-border">
       {/* Enable toggle */}
-      <input
-        type="checkbox"
+      <Checkbox
         checked={rule.enabled}
-        onChange={(e) => onChange({ ...rule, enabled: e.target.checked })}
-        className="rounded border-border-muted bg-bg-elevated text-brand-primary focus:ring-brand-accent focus:ring-offset-surface-base flex-shrink-0"
+        onChange={(enabled) => onChange({ ...rule, enabled })}
+        label={rule.name}
+        hideLabel
       />
 
       {/* Color preview */}
@@ -61,27 +63,25 @@ const RuleRow = memo(function RuleRow({
       </div>
 
       {/* Name */}
-      <input
-        type="text"
+      <Input
+        size="sm"
         value={rule.name}
         onChange={(e) => onChange({ ...rule, name: e.target.value })}
-        className="w-24 bg-transparent border-b border-surface-border text-sm text-text-primary focus:outline-none focus:border-brand-accent px-1"
+        className="w-32"
         placeholder={t('coloringRules.namePlaceholder')}
       />
 
       {/* Filter expression */}
-      <input
-        type="text"
+      <Input
+        size="sm"
         value={rule.filter}
         onChange={(e) => onChange({ ...rule, filter: e.target.value })}
-        className={`flex-1 bg-transparent border-b text-sm font-mono text-text-primary focus:outline-none px-1 ${
-          filterError
-            ? 'border-status-error/60 focus:border-status-error'
-            : 'border-surface-border focus:border-brand-accent'
-        }`}
+        aria-invalid={filterError ? true : undefined}
+        className="flex-1 font-mono"
         placeholder={t('coloringRules.filterPlaceholder')}
       />
 
+      {/* No shared colour picker exists; the native one is the control. */}
       {/* Foreground color */}
       <Tooltip text={t('coloringRules.textColor')}>
         <input
@@ -106,38 +106,38 @@ const RuleRow = memo(function RuleRow({
 
       {/* Move buttons */}
       <Tooltip text={t('coloringRules.moveUp')}>
-        <button
-          type="button"
+        <Button
+          variant="ghost"
+          size="xs"
+          iconOnly
           onClick={onMoveUp}
           disabled={isFirst}
-          className="p-1 text-text-muted hover:text-text-primary disabled:opacity-30 disabled:cursor-not-allowed"
           aria-label={t('coloringRules.moveUp')}
-        >
-          <ArrowUp className={iconSizes.sm} />
-        </button>
+          icon={<ArrowUp className={iconSizes.sm} />}
+        />
       </Tooltip>
       <Tooltip text={t('coloringRules.moveDown')}>
-        <button
-          type="button"
+        <Button
+          variant="ghost"
+          size="xs"
+          iconOnly
           onClick={onMoveDown}
           disabled={isLast}
-          className="p-1 text-text-muted hover:text-text-primary disabled:opacity-30 disabled:cursor-not-allowed"
           aria-label={t('coloringRules.moveDown')}
-        >
-          <ArrowDown className={iconSizes.sm} />
-        </button>
+          icon={<ArrowDown className={iconSizes.sm} />}
+        />
       </Tooltip>
 
       {/* Delete */}
       <Tooltip text={t('coloringRules.deleteRule')}>
-        <button
-          type="button"
+        <Button
+          variant="ghost"
+          size="xs"
+          iconOnly
           onClick={onDelete}
-          className="p-1 text-text-muted hover:text-status-error"
           aria-label={t('coloringRules.deleteRule')}
-        >
-          <Trash2 className="h-3.5 w-3.5" />
-        </button>
+          icon={<Trash2 className={iconSizes.sm} />}
+        />
       </Tooltip>
     </div>
   );

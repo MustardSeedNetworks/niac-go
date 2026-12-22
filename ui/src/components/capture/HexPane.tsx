@@ -57,6 +57,7 @@ export function HexPane({
 
   const cell = (index: number, text: string, extraClass?: string) => {
     const lit = isLit(index);
+    // One byte cell in a monospaced grid, not a labelled action.
     return (
       <button
         key={index}

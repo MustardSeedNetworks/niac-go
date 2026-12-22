@@ -81,42 +81,46 @@ export function ActionsMenu({
           role="menu"
           className="absolute right-0 mt-tight min-w-[180px] rounded-md border border-surface-border bg-bg-base/95 py-compact text-xs text-text-primary shadow-xl backdrop-blur z-50"
         >
-          <button
-            type="button"
+          <Button
+            variant="ghost"
+            size="sm"
             role="menuitem"
+            className="w-full justify-between"
             onClick={handle(onExportPNG)}
-            className="flex w-full items-center justify-between gap-default px-3 py-compact-md text-left transition-colors hover:bg-surface-hover hover:text-text-primary"
           >
             <span>{t('topology.actionsMenu.exportPng')}</span>
-            <span className="text-[10px] text-text-muted">image</span>
-          </button>
-          <button
-            type="button"
+            <span className="text-xs text-text-muted">image</span>
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
             role="menuitem"
+            className="w-full justify-between"
             onClick={handle(onExportJSON)}
-            className="flex w-full items-center justify-between gap-default px-3 py-compact-md text-left transition-colors hover:bg-surface-hover hover:text-text-primary"
           >
             <span>{t('topology.actionsMenu.exportJson')}</span>
-            <span className="text-[10px] text-text-muted">data</span>
-          </button>
-          <button
-            type="button"
+            <span className="text-xs text-text-muted">data</span>
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
             role="menuitem"
+            className="w-full justify-between"
             onClick={handle(onExportDOT)}
-            className="flex w-full items-center justify-between gap-default px-3 py-compact-md text-left transition-colors hover:bg-surface-hover hover:text-text-primary"
           >
             <span>{t('topology.actionsMenu.exportDot')}</span>
-            <span className="text-[10px] text-text-muted">graphviz</span>
-          </button>
-          <button
-            type="button"
+            <span className="text-xs text-text-muted">graphviz</span>
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
             role="menuitem"
+            className="w-full justify-between"
             onClick={handle(onExportGraphML)}
-            className="flex w-full items-center justify-between gap-default px-3 py-compact-md text-left transition-colors hover:bg-surface-hover hover:text-text-primary"
           >
             <span>{t('topology.actionsMenu.exportGraphml')}</span>
-            <span className="text-[10px] text-text-muted">graphml</span>
-          </button>
+            <span className="text-xs text-text-muted">graphml</span>
+          </Button>
         </div>
       )}
     </div>

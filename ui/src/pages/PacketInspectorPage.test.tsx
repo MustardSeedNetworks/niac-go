@@ -288,7 +288,7 @@ describe('PacketInspectorPage — live capture', () => {
       </MemoryRouter>,
     );
 
-    await userEvent.click(await screen.findByRole('tab', { name: 'PCAP files' }));
+    await userEvent.click(await screen.findByRole('radio', { name: 'PCAP files' }));
 
     expect(screen.getByText('Drag & drop PCAP file')).toBeInTheDocument();
   });
@@ -303,10 +303,7 @@ describe('PacketInspectorPage — live capture', () => {
     );
 
     expect(await screen.findByText('Drag & drop PCAP file')).toBeInTheDocument();
-    expect(screen.getByRole('tab', { name: 'PCAP files' })).toHaveAttribute(
-      'aria-selected',
-      'true',
-    );
+    expect(screen.getByRole('radio', { name: 'PCAP files' })).toBeChecked();
   });
 });
 

@@ -1,5 +1,6 @@
 import { Button } from '@mustardseednetworks/ui-shared/Button';
 import { cx } from '@mustardseednetworks/ui-shared/cx';
+import { Select } from '@mustardseednetworks/ui-shared/Select';
 import { Tooltip } from '@mustardseednetworks/ui-shared/Tooltip';
 import {
   ChevronDown,
@@ -152,12 +153,13 @@ export function CaptureToolbar({
           {t('capture.toolbar.export')}
         </Button>
       </Tooltip>
-      <label className="ml-auto flex items-center gap-1 text-xs text-text-muted">
-        <span>{t('capture.toolbar.timeFormat')}</span>
-        <select
+      <div className="ml-auto flex items-center gap-1 text-xs text-text-muted">
+        <label htmlFor="time-format">{t('capture.toolbar.timeFormat')}</label>
+        <Select
+          id="time-format"
+          size="sm"
           value={timeMode}
           onChange={(event) => onTimeMode(event.target.value as TimeDisplayMode)}
-          className="rounded border border-surface-border bg-surface-raised px-1 py-0.5 text-xs text-text-primary"
           data-testid="time-format"
         >
           {TIME_DISPLAY_MODES.map((mode) => (
@@ -165,8 +167,8 @@ export function CaptureToolbar({
               {timeLabels[mode]}
             </option>
           ))}
-        </select>
-      </label>
+        </Select>
+      </div>
     </div>
   );
 }

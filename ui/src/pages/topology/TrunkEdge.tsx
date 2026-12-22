@@ -166,7 +166,7 @@ const LABEL_MIN_ZOOM = 0.5;
 const labelsLegible = (state: ViewportStore) => state.transform[2] >= LABEL_MIN_ZOOM;
 
 const labelBoxStyle =
-  'topology-edge-label absolute pointer-events-none px-1.5 py-0.5 rounded text-[10px] font-medium ' +
+  'topology-edge-label absolute pointer-events-none px-1.5 py-0.5 rounded text-xs font-medium ' +
   'border border-surface-border bg-bg-base/90 text-text-primary shadow-sm whitespace-nowrap';
 
 function EndLabel({

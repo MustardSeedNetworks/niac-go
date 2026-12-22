@@ -1,3 +1,4 @@
+import { Button } from '@mustardseednetworks/ui-shared/Button';
 import { CategoryChip } from '@mustardseednetworks/ui-shared/CategoryChip';
 import { Tooltip } from '@mustardseednetworks/ui-shared/Tooltip';
 import { Check, FolderOpen, HardDrive, Star } from 'lucide-react';
@@ -120,9 +121,7 @@ export function ConfigsList({
     return (
       <section className="stack-sm" key={label}>
         <header className="flex items-baseline gap-compact">
-          <h3 className="text-xs font-semibold uppercase tracking-wider text-text-muted">
-            {label}
-          </h3>
+          <h3 className="section-title">{label}</h3>
           <span className="text-xs text-text-muted">· {items.length}</span>
         </header>
         {viewMode === 'grid' ? (
@@ -196,25 +195,24 @@ function FavoriteStar({
     : t('configPicker.addToFavorites');
   return (
     <Tooltip text={label}>
-      <button
-        type="button"
+      <Button
+        variant="ghost"
+        size="xs"
+        iconOnly
         onClick={(e) => {
           e.stopPropagation();
           onToggle(itemKey);
         }}
         aria-pressed={favorited}
         aria-label={label}
-        className={`rounded p-1 transition-colors ${
-          favorited
-            ? 'text-status-warning hover:text-status-warning'
-            : 'text-text-muted hover:text-status-warning'
-        } ${compact ? '' : 'hover:bg-surface-hover'}`}
-      >
-        <Star
-          className={compact ? iconSizes.sm : iconSizes.md}
-          fill={favorited ? 'currentColor' : 'none'}
-        />
-      </button>
+        className={favorited ? 'text-status-warning' : undefined}
+        icon={
+          <Star
+            className={compact ? iconSizes.sm : iconSizes.md}
+            fill={favorited ? 'currentColor' : 'none'}
+          />
+        }
+      />
     </Tooltip>
   );
 }
@@ -246,18 +244,18 @@ function DuplicateButton({
   const { t } = useTranslation('pages');
   return (
     <Tooltip text={t('configPicker.duplicateTitle', { name })}>
-      <button
-        type="button"
+      <Button
+        variant="secondary"
+        size="xs"
         data-testid={`config-duplicate-${name}`}
         disabled={disabled}
         onClick={(e) => {
           e.stopPropagation();
           onDuplicate(name);
         }}
-        className="rounded border border-surface-border bg-bg-surface/60 px-cell py-compact-md text-xs font-medium text-text-primary hover:bg-surface-hover disabled:cursor-not-allowed disabled:opacity-50"
       >
         {busy ? t('configPicker.duplicating') : t('configPicker.duplicateButton')}
-      </button>
+      </Button>
     </Tooltip>
   );
 }
@@ -301,6 +299,7 @@ function ConfigCard({
       </div>
       {/* The whole card picks the scenario: this button's overlay covers it,
           and the star and Duplicate sit above the overlay. */}
+      {/* A card-wide select target; the shared Button cannot stretch its overlay over the card. */}
       <button
         type="button"
         onClick={() => onSelect(item)}
@@ -337,13 +336,9 @@ function ConfigCard({
         )}
         {item.kind === 'local' && (
           <Tooltip text={t('configPicker.dropLocalFileTitle')}>
-            <button
-              type="button"
-              onClick={onClearLocal}
-              className="rounded border border-status-error/30 bg-status-error/10 px-cell py-compact-md text-xs font-medium text-status-error-strong hover:bg-status-error/20"
-            >
+            <Button variant="destructive" size="xs" onClick={onClearLocal}>
               {t('configPicker.clearButton')}
-            </button>
+            </Button>
           </Tooltip>
         )}
       </div>
@@ -379,6 +374,7 @@ function ConfigRow({
         />
       )}
       <Tooltip text={t('configPicker.selectItemTitle', { name: item.name })}>
+        {/* The row's two-line name and description is the select target. */}
         <button type="button" onClick={() => onSelect(item)} className="flex-1 text-left">
           <div className="flex items-center gap-compact">
             <span className="font-medium text-text-primary">{item.name}</span>
@@ -391,7 +387,7 @@ function ConfigRow({
           {item.description && (
             <SmallText
               className={`mt-0.5 line-clamp-1 text-text-muted ${
-                item.kind === 'saved' ? 'font-mono text-[11px] text-text-muted' : ''
+                item.kind === 'saved' ? 'font-mono text-xs text-text-muted' : ''
               }`}
             >
               {item.description}
@@ -409,13 +405,9 @@ function ConfigRow({
       )}
       {item.kind === 'local' && (
         <Tooltip text={t('configPicker.dropLocalFileTitle')}>
-          <button
-            type="button"
-            onClick={onClearLocal}
-            className="text-xs font-medium text-status-error hover:text-status-error"
-          >
+          <Button variant="destructive" size="xs" onClick={onClearLocal}>
             {t('configPicker.clearButton')}
-          </button>
+          </Button>
         </Tooltip>
       )}
     </li>

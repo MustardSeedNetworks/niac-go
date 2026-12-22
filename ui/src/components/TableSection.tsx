@@ -25,7 +25,7 @@ export function TableSection({
     <section className="stack" data-testid={testId}>
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
-          <h2 className="text-base font-semibold text-text-primary">{title}</h2>
+          <h2 className="heading-3">{title}</h2>
           {description ? <p className="text-sm text-text-muted">{description}</p> : null}
         </div>
         {aside}

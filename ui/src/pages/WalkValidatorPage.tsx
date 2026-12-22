@@ -1,6 +1,9 @@
 import { Card } from '@mustardseednetworks/ui-shared/Card';
 import { ConfirmDialog } from '@mustardseednetworks/ui-shared/ConfirmDialog';
 import { DataTable, type DataTableColumn } from '@mustardseednetworks/ui-shared/DataTable';
+import { FormField } from '@mustardseednetworks/ui-shared/FormField';
+import { Input } from '@mustardseednetworks/ui-shared/Input';
+import { Select } from '@mustardseednetworks/ui-shared/Select';
 import { StatusPill } from '@mustardseednetworks/ui-shared/StatusPill';
 import { Tooltip } from '@mustardseednetworks/ui-shared/Tooltip';
 import { useTableLabels } from '@mustardseednetworks/ui-shared/useTableLabels';
@@ -218,7 +221,7 @@ export function WalkValidatorPage() {
       <Card>
         <div className="stack-lg">
           <header>
-            <h2 className="flex items-center gap-compact text-2xl font-semibold text-text-primary">
+            <h2 className="heading-2 flex items-center gap-compact">
               {t('walkValidator.pageTitle')}
               <GlossaryPopover term="snmpWalk" />
             </h2>
@@ -235,44 +238,44 @@ export function WalkValidatorPage() {
           </header>
 
           <div className="grid gap-comfortable md:grid-cols-2">
-            <label className="block text-sm">
-              <span className="text-text-secondary">{t('walkValidator.fromWalksDir')}</span>
-              <Tooltip text={t('walkValidator.fromWalksDirHelp')}>
-                <select
-                  data-testid="walk-validator-picker"
-                  value={selectedFile}
-                  onChange={(e) => setSelectedFile(e.target.value)}
-                  disabled={filesLoading || files.length === 0}
-                  className="mt-tight w-full rounded border border-surface-border bg-bg-base/60 px-3 py-row text-sm text-text-primary focus:border-status-info focus:outline-none disabled:opacity-50"
-                >
-                  {filesLoading && <option>{tCommon('status.loading')}</option>}
-                  {!filesLoading && files.length === 0 && (
-                    <option>{t('walkValidator.noWalksFound')}</option>
-                  )}
-                  {files.map((f) => (
-                    <option key={f.name} value={f.name}>
-                      {f.name} ({Math.round(f.sizeBytes / 1024)} KB)
-                    </option>
-                  ))}
-                </select>
-              </Tooltip>
-              {filesError && (
-                <span className="mt-tight block text-xs text-status-error">{filesError}</span>
+            <FormField label={t('walkValidator.fromWalksDir')} error={filesError}>
+              {(control) => (
+                <Tooltip text={t('walkValidator.fromWalksDirHelp')}>
+                  <Select
+                    {...control}
+                    data-testid="walk-validator-picker"
+                    value={selectedFile}
+                    onChange={(e) => setSelectedFile(e.target.value)}
+                    disabled={filesLoading || files.length === 0}
+                  >
+                    {filesLoading && <option>{tCommon('status.loading')}</option>}
+                    {!filesLoading && files.length === 0 && (
+                      <option>{t('walkValidator.noWalksFound')}</option>
+                    )}
+                    {files.map((f) => (
+                      <option key={f.name} value={f.name}>
+                        {f.name} ({Math.round(f.sizeBytes / 1024)} KB)
+                      </option>
+                    ))}
+                  </Select>
+                </Tooltip>
               )}
-            </label>
+            </FormField>
 
-            <label className="block text-sm">
-              <span className="text-text-secondary">{t('walkValidator.pastePathLabel')}</span>
-              <Tooltip text={t('walkValidator.pastePathHelp')}>
-                <input
-                  type="text"
-                  value={customPath}
-                  onChange={(e) => setCustomPath(e.target.value)}
-                  placeholder="/srv/niac/walks/cisco-c9300.walk"
-                  className="mt-tight w-full rounded border border-surface-border bg-bg-base/60 px-3 py-row font-mono text-xs text-text-primary placeholder:text-text-muted focus:border-status-info focus:outline-none"
-                />
-              </Tooltip>
-            </label>
+            <FormField label={t('walkValidator.pastePathLabel')}>
+              {(control) => (
+                <Tooltip text={t('walkValidator.pastePathHelp')}>
+                  <Input
+                    {...control}
+                    className="font-mono"
+                    type="text"
+                    value={customPath}
+                    onChange={(e) => setCustomPath(e.target.value)}
+                    placeholder="/srv/niac/walks/cisco-c9300.walk"
+                  />
+                </Tooltip>
+              )}
+            </FormField>
           </div>
 
           <div className="flex flex-wrap items-center gap-default">
@@ -359,18 +362,20 @@ export function WalkValidatorPage() {
             </header>
 
             {issues.length > 0 && (
-              <label className="block text-sm">
-                <span className="text-text-secondary">{t('walkValidator.oidFilterLabel')}</span>
-                <Tooltip text={t('walkValidator.oidFilterHelp')}>
-                  <input
-                    type="text"
-                    value={oidFilter}
-                    onChange={(e) => setOidFilter(e.target.value)}
-                    placeholder={t('walkValidator.oidFilterPlaceholder')}
-                    className="mt-tight w-full max-w-sm rounded border border-surface-border bg-bg-base/60 px-3 py-row font-mono text-xs text-text-primary placeholder:text-text-muted focus:border-status-info focus:outline-none"
-                  />
-                </Tooltip>
-              </label>
+              <FormField label={t('walkValidator.oidFilterLabel')}>
+                {(control) => (
+                  <Tooltip text={t('walkValidator.oidFilterHelp')}>
+                    <Input
+                      {...control}
+                      className="font-mono"
+                      type="text"
+                      value={oidFilter}
+                      onChange={(e) => setOidFilter(e.target.value)}
+                      placeholder={t('walkValidator.oidFilterPlaceholder')}
+                    />
+                  </Tooltip>
+                )}
+              </FormField>
             )}
 
             {issues.length === 0 ? (

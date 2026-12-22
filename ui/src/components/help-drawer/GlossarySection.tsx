@@ -48,7 +48,7 @@ export function GlossarySection({ searchQuery }: GlossarySectionProps): ReactEle
         Object.entries(groupedEntries).map(([category, entries]) =>
           entries.length > 0 ? (
             <div key={category} className="stack-sm">
-              <h3 className="text-sm font-semibold text-text-primary flex items-center gap-compact">
+              <h3 className="heading-4 flex items-center gap-compact">
                 <Network className="w-4 h-4 text-brand-accent" />
                 {t(`glossaryCategories.${category as GlossaryEntry['category']}`)}
               </h3>

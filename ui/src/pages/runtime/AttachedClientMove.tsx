@@ -1,8 +1,8 @@
+import { Select } from '@mustardseednetworks/ui-shared/Select';
 import { type FormEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { pinSessionClient } from '../../api/client';
 import type { AttachmentPort, CompiledAttachment, ObservedClient } from '../../api/types';
-import { selectClassName } from '../../components/device-editor/types';
 import { useActionFailure } from '../../hooks/useActionFailure';
 import { ActionButton } from '../../ui/ActionButton';
 import { ActionFailure } from '../../ui/ActionFailure';
@@ -97,10 +97,10 @@ export function AttachedClientMove({
           <label htmlFor="attached-client-move-mac" className="block text-xs text-text-muted">
             {t('runtime.clients.move.client')}
           </label>
-          <select
+          <Select
             id="attached-client-move-mac"
             data-testid="attached-client-move-mac"
-            className={`${selectClassName} font-mono`}
+            className="font-mono"
             value={selectedMac}
             onChange={(event) => {
               setMac(event.target.value);
@@ -112,16 +112,15 @@ export function AttachedClientMove({
                 {client.mac}
               </option>
             ))}
-          </select>
+          </Select>
         </div>
         <div className="min-w-[16rem]">
           <label htmlFor="attached-client-move-port" className="block text-xs text-text-muted">
             {t('runtime.clients.move.port')}
           </label>
-          <select
+          <Select
             id="attached-client-move-port"
             data-testid="attached-client-move-port"
-            className={selectClassName}
             value={target ? port : ''}
             onChange={(event) => setPort(event.target.value)}
             disabled={ports.length === 0}
@@ -139,7 +138,7 @@ export function AttachedClientMove({
                 {candidate.device} {candidate.interface}
               </option>
             ))}
-          </select>
+          </Select>
         </div>
         <ActionButton
           variant="primary"

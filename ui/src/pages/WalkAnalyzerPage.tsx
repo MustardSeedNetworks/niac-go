@@ -2,6 +2,9 @@ import { Card, CardRow, CardValue } from '@mustardseednetworks/ui-shared/Card';
 import { CategoryChip } from '@mustardseednetworks/ui-shared/CategoryChip';
 import { DataTable, type DataTableColumn } from '@mustardseednetworks/ui-shared/DataTable';
 import { EmptyState } from '@mustardseednetworks/ui-shared/EmptyState';
+import { FormField } from '@mustardseednetworks/ui-shared/FormField';
+import { Input } from '@mustardseednetworks/ui-shared/Input';
+import { Select } from '@mustardseednetworks/ui-shared/Select';
 import { StatusPill } from '@mustardseednetworks/ui-shared/StatusPill';
 import { Tooltip } from '@mustardseednetworks/ui-shared/Tooltip';
 import { useTableLabels } from '@mustardseednetworks/ui-shared/useTableLabels';
@@ -179,54 +182,52 @@ export function WalkAnalyzerPage() {
       <Card>
         <div className="stack-lg">
           <header>
-            <h2 className="text-2xl font-semibold text-text-primary">
-              {t('walkAnalyzer.pageTitle')}
-            </h2>
+            <h2 className="heading-2">{t('walkAnalyzer.pageTitle')}</h2>
             <p className="text-sm text-text-muted">
               <Trans i18nKey="walkAnalyzer.engineNote" ns="pages" components={{ code: <code /> }} />
             </p>
           </header>
 
           <div className="grid gap-comfortable md:grid-cols-2">
-            <label className="block text-sm">
-              <span className="text-text-secondary">{t('walkAnalyzer.fromWalksDir')}</span>
-              <Tooltip text={t('walkAnalyzer.fromWalksDirHelp')}>
-                <select
-                  value={selectedFile}
-                  onChange={(e) => setSelectedFile(e.target.value)}
-                  disabled={filesLoading || files.length === 0}
-                  data-testid="walk-analyzer-picker"
-                  className="mt-tight w-full rounded border border-surface-border bg-bg-base/60 px-3 py-row text-sm text-text-primary focus:border-status-info focus:outline-none disabled:opacity-50"
-                >
-                  {filesLoading && <option>{tCommon('status.loading')}</option>}
-                  {!filesLoading && files.length === 0 && (
-                    <option>{t('walkAnalyzer.noWalksFound')}</option>
-                  )}
-                  {files.map((f) => (
-                    <option key={f.name} value={f.name}>
-                      {f.name} ({Math.round(f.sizeBytes / 1024)} KB)
-                    </option>
-                  ))}
-                </select>
-              </Tooltip>
-              {filesError && (
-                <span className="mt-tight block text-xs text-status-error">{filesError}</span>
+            <FormField label={t('walkAnalyzer.fromWalksDir')} error={filesError}>
+              {(control) => (
+                <Tooltip text={t('walkAnalyzer.fromWalksDirHelp')}>
+                  <Select
+                    {...control}
+                    value={selectedFile}
+                    onChange={(e) => setSelectedFile(e.target.value)}
+                    disabled={filesLoading || files.length === 0}
+                    data-testid="walk-analyzer-picker"
+                  >
+                    {filesLoading && <option>{tCommon('status.loading')}</option>}
+                    {!filesLoading && files.length === 0 && (
+                      <option>{t('walkAnalyzer.noWalksFound')}</option>
+                    )}
+                    {files.map((f) => (
+                      <option key={f.name} value={f.name}>
+                        {f.name} ({Math.round(f.sizeBytes / 1024)} KB)
+                      </option>
+                    ))}
+                  </Select>
+                </Tooltip>
               )}
-            </label>
+            </FormField>
 
-            <label className="block text-sm">
-              <span className="text-text-secondary">{t('walkAnalyzer.pastePathLabel')}</span>
-              <Tooltip text={t('walkAnalyzer.pastePathHelp')}>
-                <input
-                  type="text"
-                  value={customPath}
-                  onChange={(e) => setCustomPath(e.target.value)}
-                  placeholder="/srv/niac/walks/cisco-c9300.walk"
-                  data-testid="walk-analyzer-path-input"
-                  className="mt-tight w-full rounded border border-surface-border bg-bg-base/60 px-3 py-row font-mono text-xs text-text-primary placeholder:text-text-muted focus:border-status-info focus:outline-none"
-                />
-              </Tooltip>
-            </label>
+            <FormField label={t('walkAnalyzer.pastePathLabel')}>
+              {(control) => (
+                <Tooltip text={t('walkAnalyzer.pastePathHelp')}>
+                  <Input
+                    {...control}
+                    className="font-mono"
+                    type="text"
+                    value={customPath}
+                    onChange={(e) => setCustomPath(e.target.value)}
+                    placeholder="/srv/niac/walks/cisco-c9300.walk"
+                    data-testid="walk-analyzer-path-input"
+                  />
+                </Tooltip>
+              )}
+            </FormField>
           </div>
 
           <div className="flex flex-wrap items-center gap-default">

@@ -31,7 +31,7 @@ export function FAQSection({ searchQuery }: FAQSectionProps): ReactElement {
 
   return (
     <div className="stack">
-      <h3 className="text-sm font-semibold text-text-primary">{t('faq.title')}</h3>
+      <h3 className="heading-4">{t('faq.title')}</h3>
       {filtered.length === 0 ? (
         <p className="text-sm text-text-muted py-4 text-center">{t('search.noEntries')}</p>
       ) : (
@@ -54,6 +54,7 @@ function FAQItem({ entry }: FAQItemProps): ReactElement {
 
   return (
     <div className="bg-surface-hover rounded-lg overflow-hidden">
+      {/* The whole card header, heading included, is the disclosure target. */}
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}

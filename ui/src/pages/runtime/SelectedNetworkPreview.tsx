@@ -292,7 +292,7 @@ export function SelectedNetworkPreview({
                     <CategoryChip label={d.type} />
                   </div>
                   {(d.mac || d.ips.length > 0) && (
-                    <div className="mt-tight font-mono text-[11px] text-text-muted">
+                    <div className="mt-tight font-mono text-xs text-text-muted">
                       {d.mac && <span>{d.mac}</span>}
                       {d.mac && d.ips.length > 0 && <span> · </span>}
                       {d.ips.length > 0 && <span>{d.ips.join(', ')}</span>}

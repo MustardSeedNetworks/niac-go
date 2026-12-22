@@ -367,6 +367,7 @@ const ErrorTypeCatalog = memo(
     const { t } = useTranslation('pages');
     return (
       <div className="mt-content rounded-xl border border-status-warning/20 bg-status-warning/10 pad">
+        {/* The whole warning header, with its text blocks, is the disclosure target. */}
         <button
           type="button"
           onClick={onToggle}

@@ -139,6 +139,7 @@ export function DebugLevelControl() {
               <Tooltip key={opt.value} text={permission.title ?? opt.hint}>
                 {(description) => (
                   <label className="cursor-pointer">
+                    {/* Radios drawn as pills with a tooltip each; the shared RadioGroup has neither. */}
                     <input
                       {...description}
                       type="radio"
