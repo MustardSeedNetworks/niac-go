@@ -4,13 +4,14 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
 
 	"github.com/spf13/cobra"
 
-	"github.com/MustardSeedNetworks/roots/pkg/atomicfile"
+	"github.com/MustardSeedNetworks/roots/pkg/securedir"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/sanitize"
 	"github.com/MustardSeedNetworks/niac-go/internal/walkmeta"
@@ -284,10 +285,9 @@ func loadMapping(filename string, mapping *sanitize.Mapping) error {
 	return nil
 }
 
-// mappingFileMode is owner-only: the mapping turns sanitized output back into
-// the real addresses and names.
-const mappingFileMode = 0o600
-
+// saveMapping writes the mapping where only the operator and the system's
+// administrators can read it: it turns sanitized output back into the real
+// addresses and names.
 func saveMapping(filename string, mapping *sanitize.Mapping) error {
 	data, err := json.MarshalIndent(mapping, "", "  ")
 	if err != nil {
@@ -295,7 +295,10 @@ func saveMapping(filename string, mapping *sanitize.Mapping) error {
 	}
 
 	// Fix #68: a crash leaves the old mapping or the new one, never half.
-	if writeErr := atomicfile.WriteFile(filename, data, mappingFileMode); writeErr != nil {
+	if writeErr := securedir.ReplaceFile(filename, func(w io.Writer) error {
+		_, copyErr := w.Write(data)
+		return copyErr
+	}); writeErr != nil {
 		return fmt.Errorf("failed to write mapping file: %w", writeErr)
 	}
 	return nil
