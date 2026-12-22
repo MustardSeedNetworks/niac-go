@@ -15,7 +15,7 @@ test('an administrator backs up and restores the library from Settings', async (
   context,
   request,
 }, testInfo) => {
-  await withIsolatedDaemon(request, async (baseURL) => {
+  const check = async (baseURL: string) => {
     await signInAsAdministrator(context, baseURL);
     await page.goto(`${baseURL}/runtime`);
     const openDaemonTab = async () => {
@@ -43,5 +43,6 @@ test('an administrator backs up and restores the library from Settings', async (
 
     await openDaemonTab();
     await expect(page.getByTestId('health-library')).toContainText('OK');
-  });
+  };
+  await withIsolatedDaemon(request, check, undefined, undefined, true, false, true);
 });
