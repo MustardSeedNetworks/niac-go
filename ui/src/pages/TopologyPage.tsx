@@ -721,7 +721,13 @@ export function TopologyPage() {
           a zoom where the grouped overview's names still have room. */}
       {view === 'graph' && (
         <Card className="relative z-0 overflow-hidden">
-          <div ref={names.canvasRef} className="h-[calc(100dvh-2rem)] min-h-[520px] relative">
+          <div
+            ref={names.canvasRef}
+            className="h-[calc(100dvh-2rem)] min-h-[520px] relative"
+            // For the page-thread budget specs: every node handed to the
+            // canvas and the fit landed, so no mount work is still to come.
+            data-settled={revealed.complete && !fitOwed}
+          >
             {!canvasShown ? (
               <CanvasState loading={loading} error={loadError} onRetry={handleRefresh} />
             ) : (

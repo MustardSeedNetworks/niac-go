@@ -204,15 +204,20 @@ async function servePack(page: Page) {
 }
 
 /**
- * The canvas has framed the graph and measured every node it mounted: React
- * Flow keeps a node `visibility: hidden` until it has measured it, and the fit
- * moves the viewport off its default transform.
+ * The canvas has framed the whole graph and measured every node it mounted:
+ * the page marks the canvas settled once the progressive reveal has handed
+ * over every node and the fit has landed, the fit moves the viewport off its
+ * default transform, and React Flow keeps a node `visibility: hidden` until it
+ * has measured it. Without the page's mark a
+ * load sample ended mid-reveal, the rest of the mount landed in the first
+ * focus sample, and the node set changed under the focus clicks.
  */
 const canvasSettled = (page: Page) =>
   page.evaluate(() => {
     const viewport = document.querySelector<HTMLElement>('.react-flow__viewport');
     const mounted = [...document.querySelectorAll('.react-flow__node')];
     return (
+      document.querySelector('[data-settled="true"]') !== null &&
       viewport !== null &&
       viewport.style.transform !== 'translate(0px, 0px) scale(1)' &&
       mounted.length > 0 &&
@@ -363,7 +368,17 @@ for (const viewport of VIEWPORTS) {
 
       // Selecting a node fades everything outside its neighbourhood. A script
       // click: at 390 px the legend panel sits over the first node, which is a
-      // layout matter this spec does not own.
+      // layout matter this spec does not own. Every click goes to one node,
+      // named by its id: "the first node" is whichever the canvas has mounted
+      // first, and that changes while it mounts the rest, so a later click
+      // could focus another node instead of clearing the first.
+      const focusId = await nodes
+        .first()
+        .evaluate((node) => node.closest('.react-flow__node')?.getAttribute('data-id') ?? '');
+      expect(focusId).not.toBe('');
+      const focusNode = page
+        .locator(`.react-flow__node[data-id="${focusId}"]`)
+        .getByTestId('topology-device-node');
       const opacities = () =>
         page
           .locator('.react-flow__node')
@@ -371,7 +386,7 @@ for (const viewport of VIEWPORTS) {
       const focusBlocks: number[] = [];
       for (let click = 0; click < BLOCK_SAMPLES; click++) {
         await resetBlock(page);
-        await nodes.first().evaluate((node) => node.click());
+        await focusNode.evaluate((node) => node.click());
         // Even clicks focus the node and fade the rest; odd clicks clear it.
         const focused = click % 2 === 0;
         await expect.poll(async () => (await opacities()).includes('0.15')).toBe(focused);
@@ -380,14 +395,14 @@ for (const viewport of VIEWPORTS) {
 
       // The focus fades every node outside the clicked node's neighbourhood,
       // and a second click on it brings them all back.
-      await nodes.first().evaluate((node) => node.click());
+      await focusNode.evaluate((node) => node.click());
       await expect
         .poll(async () => (await opacities()).filter((o) => o === '1').length)
         .toBeGreaterThan(0);
       await expect
         .poll(async () => (await opacities()).filter((o) => o === '0.15').length)
         .toBeGreaterThan(0);
-      await nodes.first().evaluate((node) => node.click());
+      await focusNode.evaluate((node) => node.click());
       await expect.poll(async () => (await opacities()).every((o) => o === '1')).toBe(true);
 
       const blockMs = Math.min(...loadBlocks);
