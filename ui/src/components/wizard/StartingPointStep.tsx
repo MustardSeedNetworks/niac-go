@@ -187,11 +187,7 @@ export function StartingPointStep({
           ]}
         />
       </div>
-      <div
-        id="wizard-source-panel"
-        data-testid="wizard-source-panel"
-        className="stack-lg"
-      >
+      <div id="wizard-source-panel" data-testid="wizard-source-panel" className="stack-lg">
         {tab === 'start' ? (
           <>
             <ScenarioPackPicker
