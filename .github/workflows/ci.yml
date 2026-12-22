@@ -1030,7 +1030,7 @@ jobs:
       contents: read
     uses: MustardSeedNetworks/.github/.github/workflows/ci-storybook.yml@b6fde21531ff8018d67002eb6570220a6104cc04 # v1.34.1
     with:
-      playwright-image: mcr.microsoft.com/playwright:v1.65.2-noble@sha256:d25b33f3d4d72b7cdc149823ebe8ced8df5d9cd2ceb543cfc92e1bfac071d2e5
+      playwright-image: mcr.microsoft.com/playwright:v1.66.1-noble@sha256:6e51ecafc37cbc4a35e851b5610767561f89e7f0de7d2e91032b74a24f854199
       timeout-minutes: 25
 
   # Merge-queue UI gate (UI-C-GATE-FLEET): every Storybook story's controls
@@ -1042,7 +1042,7 @@ jobs:
       contents: read
     uses: MustardSeedNetworks/.github/.github/workflows/ui-visual.yml@b6fde21531ff8018d67002eb6570220a6104cc04 # v1.34.1
     with:
-      playwright-image: mcr.microsoft.com/playwright:v1.65.2-noble@sha256:d25b33f3d4d72b7cdc149823ebe8ced8df5d9cd2ceb543cfc92e1bfac071d2e5
+      playwright-image: mcr.microsoft.com/playwright:v1.66.1-noble@sha256:6e51ecafc37cbc4a35e851b5610767561f89e7f0de7d2e91032b74a24f854199
       snapshot-dir: e2e-visual/__screenshots__
       update-snapshots: ${{ github.event_name == 'workflow_dispatch' && inputs.update-snapshots }}
 
@@ -1557,7 +1557,7 @@ jobs:
     with:
       shards: "[1, 2, 3, 4]"
       shard-count: "4"
-      playwright-image: mcr.microsoft.com/playwright:v1.65.2-noble@sha256:d25b33f3d4d72b7cdc149823ebe8ced8df5d9cd2ceb543cfc92e1bfac071d2e5
+      playwright-image: mcr.microsoft.com/playwright:v1.66.1-noble@sha256:6e51ecafc37cbc4a35e851b5610767561f89e7f0de7d2e91032b74a24f854199
       ui-artifact: frontend-dist
       fetch-depth: 0
       build-daemon: true
