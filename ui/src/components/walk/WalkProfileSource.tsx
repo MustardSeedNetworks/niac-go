@@ -1,4 +1,5 @@
 import { Button } from '@mustardseednetworks/ui-shared/Button';
+import { SegmentedControl } from '@mustardseednetworks/ui-shared/SegmentedControl';
 import type { ChangeEvent, MutableRefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { WalkCaptureCredentials } from '../../api/walk-profile-client';
@@ -31,23 +32,15 @@ export function WalkProfileSource(props: Props) {
 
   return (
     <>
-      <div className="flex flex-wrap gap-default">
-        {(['import', 'capture'] as const).map((mode) => (
-          <Button
-            key={mode}
-            type="button"
-            // A segmented control, not an action: the selected segment is
-            // filled surface, not the page's primary. It used to render
-            // solid, which made two primaries on this page.
-            variant={props.mode === mode ? 'secondary' : 'ghost'}
-            aria-pressed={props.mode === mode}
-            size="sm"
-            onClick={() => props.setMode(mode)}
-          >
-            {t(`walkAnalyzer.profile.${mode}Tab`)}
-          </Button>
-        ))}
-      </div>
+      <SegmentedControl
+        label={t('walkAnalyzer.profile.sourceLabel')}
+        value={props.mode}
+        onChange={(value) => props.setMode(value === 'capture' ? 'capture' : 'import')}
+        options={[
+          { value: 'import', label: t('walkAnalyzer.profile.importTab') },
+          { value: 'capture', label: t('walkAnalyzer.profile.captureTab') },
+        ]}
+      />
       {props.mode === 'import' ? (
         <div className="stack">
           <label

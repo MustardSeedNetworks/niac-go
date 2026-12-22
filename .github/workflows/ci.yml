@@ -1018,7 +1018,7 @@ jobs:
   ui-visual:
     permissions:
       contents: read
-    uses: MustardSeedNetworks/.github/.github/workflows/ui-visual.yml@d70e7a20496ee628136af8da7fb7532181e47bf8 # v1.31.2
+    uses: MustardSeedNetworks/.github/.github/workflows/ui-visual.yml@b6fde21531ff8018d67002eb6570220a6104cc04 # v1.34.1
     with:
       playwright-image: mcr.microsoft.com/playwright:v1.65.2-noble@sha256:d25b33f3d4d72b7cdc149823ebe8ced8df5d9cd2ceb543cfc92e1bfac071d2e5
       snapshot-dir: e2e-visual/__screenshots__

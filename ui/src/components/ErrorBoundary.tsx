@@ -1,18 +1,18 @@
-import { Button } from '@mustardseednetworks/ui-shared/Button';
 /**
  * niac's render-error boundaries over the shared one: its labels, its error
  * reporter, and the stale-build notice for a page whose code is gone.
  */
+import { Button } from '@mustardseednetworks/ui-shared/Button';
 import {
   type ErrorFallbackProps,
   ErrorBoundary as SharedErrorBoundary,
 } from '@mustardseednetworks/ui-shared/ErrorBoundary';
+import { PageLoadError } from '@mustardseednetworks/ui-shared/lazyPage';
 import { AlertCircle } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { iconSizes } from '../constants/sizes';
 import { reportError } from '../utils/error-reporter';
-import { PageLoadError } from '../utils/lazy-page';
 
 // The message can name internals, so only a development build shows it.
 const showDetails = import.meta.env.DEV;

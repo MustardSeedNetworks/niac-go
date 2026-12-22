@@ -16,7 +16,11 @@ function renderLayout() {
     <MemoryDataRouter>
       <SidebarLayout
         groups={[
-          { label: 'Simulate', items: [{ path: '/devices', label: 'Devices', icon: Boxes }] },
+          {
+            id: 'simulate',
+            label: 'Simulate',
+            items: [{ path: '/devices', label: 'Devices', icon: Boxes }],
+          },
         ]}
         footer={testFooter}
       >
@@ -71,8 +75,13 @@ describe('SidebarLayout collapsible group', () => {
       <MemoryDataRouter initialEntries={[path]}>
         <SidebarLayout
           groups={[
-            { label: 'Run', items: [{ path: '/devices', label: 'Devices', icon: Boxes }] },
             {
+              id: 'run',
+              label: 'Run',
+              items: [{ path: '/devices', label: 'Devices', icon: Boxes }],
+            },
+            {
+              id: 'build',
               label: 'Build',
               collapsible: true,
               items: [{ path: '/library/walks', label: 'Walks', icon: Boxes }],

@@ -13,6 +13,7 @@ import { SidebarLayout, type SidebarNavGroup } from './Sidebar';
 
 const sampleGroups: SidebarNavGroup[] = [
   {
+    id: 'network',
     label: 'Network',
     items: [
       { path: '/devices', label: 'Devices', icon: Network },
@@ -20,6 +21,7 @@ const sampleGroups: SidebarNavGroup[] = [
     ],
   },
   {
+    id: 'protocols',
     label: 'Protocols',
     items: [
       { path: '/protocols/dhcp', label: 'DHCP', icon: Layers },
@@ -28,6 +30,7 @@ const sampleGroups: SidebarNavGroup[] = [
     ],
   },
   {
+    id: 'operations',
     label: 'Operations',
     items: [
       { path: '/simulation', label: 'Simulation', icon: Activity },

@@ -1445,6 +1445,7 @@
       "reviewTitle": "Review inferred profile",
       "role": "Profile role",
       "software": "Software",
+      "sourceLabel": "Walk source",
       "target": "Target IP address",
       "title": "Create profile from a walk",
       "username": "Username",
