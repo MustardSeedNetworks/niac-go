@@ -19,16 +19,30 @@ export function ApiTokenNotice(): ReactElement | null {
     return () => controller.abort();
   }, []);
 
-  if (!status || !(status.notAccepted || status.problem)) return null;
+  const components = { code: <code className="break-all" /> };
+  if (status?.problem) {
+    return (
+      <Alert tone="error" data-testid="api-token-notice">
+        <Trans
+          i18nKey="apiTokens.unreadable"
+          ns="settings"
+          t={t}
+          values={{ file: status.file, problem: status.problem }}
+          components={components}
+        />
+      </Alert>
+    );
+  }
+  if (!status?.notAccepted) return null;
   return (
-    <Alert tone={status.problem ? 'error' : 'warning'} data-testid="api-token-notice">
+    <Alert tone="warning" data-testid="api-token-notice">
       <Trans
-        i18nKey={status.problem ? 'apiTokens.unreadable' : 'apiTokens.notAccepted'}
+        i18nKey="apiTokens.notAccepted"
         ns="settings"
         t={t}
         count={status.notAccepted}
-        values={{ file: status.file, problem: status.problem }}
-        components={{ code: <code className="break-all" /> }}
+        values={{ file: status.file }}
+        components={components}
       />
     </Alert>
   );
