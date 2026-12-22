@@ -71,11 +71,12 @@ func newConfigDiffCmd() *cobra.Command {
 		Short: "Compare two configurations",
 		Long: `Compare two NIAC configuration files and show differences.
 
-Compares:
-- Device additions/removals
-- Device name changes
-- MAC/IP address changes
-- Protocol configuration changes`,
+The whole scenario is compared: devices, networks, attachments, segments,
+behavior timelines, the capture playback and discovery defaults. Entries are
+paired by name (a segment by its tag). Each difference is one line:
+- "-" is only in the first file
+- "+" is only in the second file
+- "~" changed; a password or community is named without its value`,
 		Example: `  # Compare two configs
   niac config diff prod.yaml staging.yaml
 
@@ -159,75 +160,6 @@ func runConfigExport(args []string) error {
 	fmt.Fprintf(os.Stdout, "Devices: %d\n", cfg.DeviceCount())
 
 	return nil
-}
-
-func runConfigDiff(args []string) error {
-	cfg1, cfg2, err := loadConfigPair(args[0], args[1])
-	if err != nil {
-		return err
-	}
-
-	devices1 := buildDeviceMap(cfg1)
-	devices2 := buildDeviceMap(cfg2)
-
-	if !compareDeviceMaps(devices1, devices2) {
-		fmt.Fprintln(os.Stdout, "No differences found")
-	}
-
-	return nil
-}
-
-func loadConfigPair(file1, file2 string) (*config.Config, *config.Config, error) {
-	cfg1, err := config.Load(file1)
-	if err != nil {
-		return nil, nil, fmt.Errorf("loading %s: %w", file1, err)
-	}
-
-	cfg2, err := config.Load(file2)
-	if err != nil {
-		return nil, nil, fmt.Errorf("loading %s: %w", file2, err)
-	}
-
-	return cfg1, cfg2, nil
-}
-
-func buildDeviceMap(cfg *config.Config) map[string]*config.Device {
-	devices := make(map[string]*config.Device)
-	for i := range cfg.Devices {
-		devices[cfg.Devices[i].Name] = &cfg.Devices[i]
-	}
-	return devices
-}
-
-func compareDeviceMaps(devices1, devices2 map[string]*config.Device) bool {
-	hasChanges := false
-	for name := range devices1 {
-		if _, exists := devices2[name]; !exists {
-			fmt.Fprintf(os.Stdout, "- Device removed: %s\n", name)
-			hasChanges = true
-		}
-	}
-	for name := range devices2 {
-		if _, exists := devices1[name]; !exists {
-			fmt.Fprintf(os.Stdout, "+ Device added: %s\n", name)
-			hasChanges = true
-		}
-	}
-	for name, dev1 := range devices1 {
-		if dev2, exists := devices2[name]; exists {
-			if dev1.MACAddress.String() != dev2.MACAddress.String() {
-				fmt.Fprintf(os.Stdout, "~ Device %s: MAC changed from %s to %s\n",
-					name, dev1.MACAddress, dev2.MACAddress)
-				hasChanges = true
-			}
-			if dev1.Type != dev2.Type {
-				fmt.Fprintf(os.Stdout, "~ Device %s: Type changed from %s to %s\n",
-					name, dev1.Type, dev2.Type)
-				hasChanges = true
-			}
-		}
-	}
-	return hasChanges
 }
 
 func runConfigMerge(args []string) error {
