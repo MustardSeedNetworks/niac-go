@@ -549,7 +549,7 @@
       "discoveryTitle": "Valores predeterminados de protocolos de descubrimiento",
       "fileName": "Archivo de captura",
       "interval": "Intervalo (s)",
-      "loopTime": "Tiempo de bucle (s)",
+      "loopTime": "Tiempo de bucle (ms)",
       "scaleTime": "Escala de tiempo"
     },
     "label": "Crear un escenario",

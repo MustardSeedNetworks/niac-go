@@ -218,12 +218,12 @@ type ProtocolConfig struct {
 
 // CapturePlayback represents PCAP playback configuration.
 type CapturePlayback struct {
-	// FileName is the pcap or pcapng file to replay, resolved against
-	// `include_path` when relative.
+	// FileName is the pcap or pcapng file to replay. A relative path is
+	// relative to this config file, not to `include_path`.
 	FileName string `yaml:"file_name" validate:"required"`
 
-	// LoopTime is the seconds to wait before replaying the file again.
-	// 0 replays it once.
+	// LoopTime is the milliseconds from the start of one replay to the start
+	// of the next. 0 replays the file once.
 	LoopTime int `yaml:"loop_time,omitempty" validate:"omitempty,gte=0"`
 
 	// ScaleTime multiplies the capture's inter-packet gaps: 2.0 replays at
