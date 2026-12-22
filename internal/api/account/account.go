@@ -381,18 +381,18 @@ func (a *Account) RecoveryStatus() (recovery.Status, error) {
 
 // Recover replaces the password with the recovery token, clears the second
 // factors in the same write and ends every session, the local CLI credential
-// included. As with setup,
+// included. It returns the administrator's username for the audit record. As with setup,
 // the token is checked before the policy and the guarded hash run. API
 // tokens are automation credentials, not the human account's, and survive.
 // A TOTP enrolment staged in memory belongs to a session RevokeAll ends, so
 // nothing can confirm it.
-func (a *Account) Recover(ctx context.Context, client, token, plaintext string) error {
+func (a *Account) Recover(ctx context.Context, client, token, plaintext string) (string, error) {
 	acct, err := a.store.Account()
 	if err != nil {
 		if errors.Is(err, credstore.ErrUnclaimed) {
-			return ErrUnclaimed
+			return "", ErrUnclaimed
 		}
-		return fmt.Errorf("read the administrator account: %w", err)
+		return "", fmt.Errorf("read the administrator account: %w", err)
 	}
 	err = a.recovery.Recover(ctx, token, func(ctx context.Context) error {
 		hash, hashErr := a.guardedHash(ctx, client, acct.Username, plaintext)
@@ -402,16 +402,14 @@ func (a *Account) Recover(ctx context.Context, client, token, plaintext string) 
 		return a.store.ResetPassword(hash)
 	})
 	if err != nil && !errors.Is(err, recovery.ErrLeftover) {
-		return err
+		return "", err
 	}
 	// The reset removed every passkey; a ceremony begun before it must not
 	// finish after it.
 	a.ceremonies.Clear()
 	a.sessions.RevokeAll()
 	a.guard.Reset()
-	a.logger.WarnContext(ctx, "Administrator password reset by recovery token",
-		"event", "auth.recovery.completed", "username", acct.Username)
-	return nil
+	return acct.Username, nil
 }
 
 // guardedHash is HashPassword with the derivation under the login guard's

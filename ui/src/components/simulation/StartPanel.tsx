@@ -1,4 +1,7 @@
+import { Button } from '@mustardseednetworks/ui-shared/Button';
 import { Card } from '@mustardseednetworks/ui-shared/Card';
+import { Checkbox } from '@mustardseednetworks/ui-shared/Checkbox';
+import { Select } from '@mustardseednetworks/ui-shared/Select';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toActionError } from '../../api/actionError';
@@ -53,9 +56,6 @@ export function defaultScenario(networks: LibraryNetwork[], lastUsed: string): s
     valid[0];
   return pick?.name ?? '';
 }
-
-const selectClass =
-  'w-full rounded border border-surface-border bg-bg-elevated px-3 py-row text-sm text-text-primary';
 
 export interface StartPanelProps {
   /** `dashboard` adds the way to the Simulation page; `page` is that page. */
@@ -197,15 +197,12 @@ export function StartPanel({ variant, upload = null, onClearUpload, onStarted }:
               }}
               canApprove={isAdmin}
             />
-            <label className="flex items-center gap-compact text-xs text-text-muted">
-              <input
-                type="checkbox"
-                checked={showAllInterfaces}
-                onChange={(event) => setShowAllInterfaces(event.target.checked)}
-                data-testid="start-panel-show-all-interfaces"
-              />
-              {t('startPanel.showAllInterfaces')}
-            </label>
+            <Checkbox
+              checked={showAllInterfaces}
+              onChange={setShowAllInterfaces}
+              label={t('startPanel.showAllInterfaces')}
+              data-testid="start-panel-show-all-interfaces"
+            />
             {interfaces.data && interfaceList.length === 0 && (
               <SmallText className="text-status-warning-strong">
                 {t('startPanel.noInterfaces')}
@@ -222,16 +219,12 @@ export function StartPanel({ variant, upload = null, onClearUpload, onStarted }:
                 <span className="min-w-0 truncate text-sm text-text-primary">
                   {t('startPanel.uploadOption', { name: upload.name })}
                 </span>
-                <button
-                  type="button"
-                  className="text-sm text-brand-accent underline"
-                  onClick={onClearUpload}
-                >
+                <Button variant="link" size="sm" onClick={onClearUpload}>
                   {t('startPanel.clearUpload')}
-                </button>
+                </Button>
               </div>
             ) : (
-              <select
+              <Select
                 id="start-panel-scenario"
                 data-testid="start-panel-scenario"
                 value={scenario}
@@ -243,7 +236,6 @@ export function StartPanel({ variant, upload = null, onClearUpload, onStarted }:
                   });
                   setStartError(undefined);
                 }}
-                className={selectClass}
               >
                 {networkList.map((network) => (
                   <option key={network.name} value={network.name}>
@@ -258,7 +250,7 @@ export function StartPanel({ variant, upload = null, onClearUpload, onStarted }:
                         })}
                   </option>
                 ))}
-              </select>
+              </Select>
             )}
             <SmallText
               className="line-clamp-2 text-text-muted"
@@ -285,27 +277,34 @@ export function StartPanel({ variant, upload = null, onClearUpload, onStarted }:
         />
         <ActionFailure error={readFailure.error} data-testid="start-panel-upload-error" />
 
-        {loading ? (
-          <SmallText>{t('startPanel.loading')}</SmallText>
-        ) : !mayStart ? (
-          // A token that may not start sees Start and why, without the
-          // binding lookup it is not allowed to make.
-          <ActionButton variant="primary" action="start" data-testid="wizard-preflight-start">
-            {t('newSimWizard.preflight.startLabel')}
-          </ActionButton>
-        ) : request ? (
-          <PreflightStep
-            key={`${iface}/${upload ? upload.name : scenario}`}
-            layout="quick"
-            request={request}
-            onStart={(payload) => void start(payload)}
-            starting={starting}
-            startError={startError}
-            onBindingChange={() => setStartError(undefined)}
-          />
-        ) : (
-          <SmallText>{t('startPanel.pickBoth')}</SmallText>
-        )}
+        {/* On a phone the interface and scenario notes can run long; Start
+            stays in a bar at the bottom of the screen while the card shows. */}
+        <div
+          className="max-sm:sticky max-sm:bottom-0 max-sm:z-10 max-sm:border-t max-sm:border-hairline max-sm:bg-surface-raised max-sm:py-3"
+          data-testid="start-panel-actions"
+        >
+          {loading ? (
+            <SmallText>{t('startPanel.loading')}</SmallText>
+          ) : !mayStart ? (
+            // A token that may not start sees Start and why, without the
+            // binding lookup it is not allowed to make.
+            <ActionButton variant="primary" action="start" data-testid="wizard-preflight-start">
+              {t('newSimWizard.preflight.startLabel')}
+            </ActionButton>
+          ) : request ? (
+            <PreflightStep
+              key={`${iface}/${upload ? upload.name : scenario}`}
+              layout="quick"
+              request={request}
+              onStart={(payload) => void start(payload)}
+              starting={starting}
+              startError={startError}
+              onBindingChange={() => setStartError(undefined)}
+            />
+          ) : (
+            <SmallText>{t('startPanel.pickBoth')}</SmallText>
+          )}
+        </div>
 
         {variant === 'dashboard' && (
           <AccentLink to="/runtime" className="text-sm" data-testid="start-panel-more">

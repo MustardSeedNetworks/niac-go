@@ -172,6 +172,7 @@ export function PcapUploader({
     <Card>
       <div className="stack-lg">
         {/* Drag and Drop Zone */}
+        {/* The native file picker, opened by the drop zone below. */}
         <input
           ref={fileInputRef}
           type="file"
@@ -179,6 +180,7 @@ export function PcapUploader({
           onChange={handleFileChange}
           className="hidden"
         />
+        {/* The whole drop zone is the target, with drag handlers, which the shared Button does not carry. */}
         <button
           type="button"
           onClick={handleClick}
@@ -304,13 +306,8 @@ export function PcapUploader({
           className="w-full"
           onClick={onAnalyze}
           disabled={!selectedFile || isAnalyzing}
-          icon={
-            isAnalyzing ? (
-              <div className="h-5 w-5 animate-spin rounded-full border-2 border-surface-border border-t-white" />
-            ) : (
-              <FileUp className={iconSizes.lg} />
-            )
-          }
+          loading={isAnalyzing}
+          icon={<FileUp className={iconSizes.lg} />}
         >
           {isAnalyzing
             ? t('libraryPcaps.uploader.analyzing')

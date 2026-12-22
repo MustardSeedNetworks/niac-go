@@ -13,8 +13,9 @@ import (
 	"github.com/MustardSeedNetworks/roots/pkg/passkey"
 	"github.com/go-webauthn/webauthn/protocol"
 
+	"github.com/MustardSeedNetworks/roots/pkg/passkey/passkeytest"
+
 	"github.com/MustardSeedNetworks/niac-go/internal/api/account"
-	"github.com/MustardSeedNetworks/niac-go/internal/api/account/passkeytest"
 )
 
 const (
@@ -188,6 +189,8 @@ func TestPasskeyEnrolListRenameRemoveAndSignIn(t *testing.T) {
 		t.Fatalf("list: %d %s", rec.Code, rec.Body)
 	}
 	id := listed[0].ID
+	requireLogLine(t, h.logs.String(), "event=auth.factor.enrolled", "factor=passkey", "passkey=laptop",
+		"username=admin")
 
 	// A sign-in with an existing session ignores it and answers a new one.
 	rec = h.passkeySignIn(auth, h.cookies)
@@ -224,6 +227,7 @@ func TestPasskeyEnrolListRenameRemoveAndSignIn(t *testing.T) {
 	); rec.Code != http.StatusNoContent {
 		t.Fatalf("remove: %d %s", rec.Code, rec.Body)
 	}
+	requireLogLine(t, h.logs.String(), "event=auth.factor.removed", "factor=passkey", "username=admin")
 	if rec = h.as(
 		h.cookies,
 		http.MethodPost,

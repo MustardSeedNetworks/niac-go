@@ -22,6 +22,13 @@ const (
 	alertPolicyMode = 0o600
 )
 
+var errAlertPolicyChanged = errors.New("the alert policy changed after it was loaded")
+
+// alertPolicyRevision identifies a policy by its two fields.
+func alertPolicyRevision(policy AlertConfig) string {
+	return revisionOf(fmt.Appendf(nil, "%d\n%s", policy.PacketsThreshold, policy.WebhookURL))
+}
+
 // openAlertPolicy applies the policy saved by an earlier run. A file that
 // cannot be used does not stop the daemon, whose simulations do not depend on
 // it: alerting stays off, and the Alerts page says why instead of showing a
@@ -65,8 +72,9 @@ func loadAlertPolicy(dataDir string) (AlertConfig, error) {
 }
 
 // saveAlertPolicy stores the policy, then applies it, so a policy in force is
-// always one the next start will load.
-func (s *Server) saveAlertPolicy(policy AlertConfig) error {
+// always one the next start will load. A save made from another version than the
+// one in force is errAlertPolicyChanged.
+func (s *Server) saveAlertPolicy(policy AlertConfig, revision string) error {
 	data, err := json.MarshalIndent(policy, "", "  ")
 	if err != nil {
 		return fmt.Errorf("encode the alert policy: %w", err)
@@ -74,6 +82,9 @@ func (s *Server) saveAlertPolicy(policy AlertConfig) error {
 
 	s.alertSaveMu.Lock()
 	defer s.alertSaveMu.Unlock()
+	if revision != anyRevision && revision != alertPolicyRevision(s.getAlertConfig()) {
+		return errAlertPolicyChanged
+	}
 
 	root, err := os.OpenRoot(s.cfg.DataDir)
 	if err != nil {

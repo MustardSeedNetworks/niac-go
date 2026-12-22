@@ -1,6 +1,8 @@
 import { Button } from '@mustardseednetworks/ui-shared/Button';
 import { Card } from '@mustardseednetworks/ui-shared/Card';
 import { FormField } from '@mustardseednetworks/ui-shared/FormField';
+import { Input } from '@mustardseednetworks/ui-shared/Input';
+import { Select } from '@mustardseednetworks/ui-shared/Select';
 import { Network, Plus, Trash2, Wand2 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -24,9 +26,6 @@ interface NetworksStepProps {
   content: string;
   onChange: (content: string) => void;
 }
-
-const inputClassName =
-  'w-full rounded border border-surface-border bg-bg-surface px-3 py-row text-sm text-text-primary';
 
 /**
  * Step 3 authors the routed networks, the attachments that expose them, and
@@ -154,9 +153,8 @@ export function NetworksStep({ content, onChange }: NetworksStepProps) {
                   className="grid gap-comfortable md:grid-cols-5 items-end"
                 >
                   <FormField label={t('newSimWizard.networks.name')} id={`network-name-${index}`}>
-                    <input
+                    <Input
                       id={`network-name-${index}`}
-                      className={inputClassName}
                       value={network.name}
                       onChange={(event) => updateNetwork(index, { name: event.target.value })}
                     />
@@ -165,9 +163,8 @@ export function NetworksStep({ content, onChange }: NetworksStepProps) {
                     label={t('newSimWizard.networks.subnet')}
                     id={`network-subnet-${index}`}
                   >
-                    <input
+                    <Input
                       id={`network-subnet-${index}`}
-                      className={inputClassName}
                       value={network.subnet}
                       onChange={(event) => updateNetwork(index, { subnet: event.target.value })}
                     />
@@ -176,9 +173,8 @@ export function NetworksStep({ content, onChange }: NetworksStepProps) {
                     label={t('newSimWizard.networks.subnetV6')}
                     id={`network-subnet-v6-${index}`}
                   >
-                    <input
+                    <Input
                       id={`network-subnet-v6-${index}`}
-                      className={inputClassName}
                       value={network.subnetV6 ?? ''}
                       onChange={(event) =>
                         updateNetwork(index, { subnetV6: event.target.value || undefined })
@@ -189,9 +185,8 @@ export function NetworksStep({ content, onChange }: NetworksStepProps) {
                     label={t('newSimWizard.networks.virtualVlan')}
                     id={`network-vlan-${index}`}
                   >
-                    <input
+                    <Input
                       id={`network-vlan-${index}`}
-                      className={inputClassName}
                       inputMode="numeric"
                       value={network.virtualVlan ?? ''}
                       onChange={(event) =>
@@ -251,9 +246,8 @@ export function NetworksStep({ content, onChange }: NetworksStepProps) {
                 label={t('newSimWizard.networks.attachmentName')}
                 id={`attachment-name-${index}`}
               >
-                <input
+                <Input
                   id={`attachment-name-${index}`}
-                  className={inputClassName}
                   value={attachment.name}
                   onChange={(event) => updateAttachment(index, { name: event.target.value })}
                 />
@@ -262,10 +256,9 @@ export function NetworksStep({ content, onChange }: NetworksStepProps) {
                 label={t('newSimWizard.networks.attachmentForm')}
                 id={`attachment-form-${index}`}
               >
-                <select
+                <Select
                   id={`attachment-form-${index}`}
                   data-testid={`attachment-form-${index}`}
-                  className={inputClassName}
                   value={poolOf(index, attachment) ? 'ports' : 'network'}
                   onChange={(event) => selectAttachmentForm(index, event.target.value)}
                 >
@@ -273,16 +266,15 @@ export function NetworksStep({ content, onChange }: NetworksStepProps) {
                     {t('newSimWizard.networks.attachmentFormNetwork')}
                   </option>
                   <option value="ports">{t('newSimWizard.networks.attachmentFormPorts')}</option>
-                </select>
+                </Select>
               </FormField>
               {poolOf(index, attachment) === undefined && (
                 <FormField
                   label={t('newSimWizard.networks.attachmentConnect')}
                   id={`attachment-connect-${index}`}
                 >
-                  <select
+                  <Select
                     id={`attachment-connect-${index}`}
-                    className={inputClassName}
                     value={attachment.connect}
                     onChange={(event) => updateAttachment(index, { connect: event.target.value })}
                   >
@@ -291,7 +283,7 @@ export function NetworksStep({ content, onChange }: NetworksStepProps) {
                         {network.name}
                       </option>
                     ))}
-                  </select>
+                  </Select>
                 </FormField>
               )}
               <Button
@@ -307,7 +299,6 @@ export function NetworksStep({ content, onChange }: NetworksStepProps) {
                   attachment={attachmentWithDraft(index, attachment)}
                   devices={model.devices}
                   onChange={(patch) => updateAttachmentPool(index, patch)}
-                  inputClassName={inputClassName}
                 />
               )}
             </div>
@@ -346,10 +337,9 @@ export function NetworksStep({ content, onChange }: NetworksStepProps) {
                   >
                     {entry.address ?? t('newSimWizard.networks.unaddressed')}
                   </SmallText>
-                  <select
+                  <Select
                     aria-label={t('newSimWizard.networks.assignTo', { device: entry.device })}
                     data-testid={`addressing-network-${entry.device}`}
-                    className={inputClassName}
                     value={entry.network ?? ''}
                     onChange={(event) => assign(entry.device, event.target.value)}
                   >
@@ -359,7 +349,7 @@ export function NetworksStep({ content, onChange }: NetworksStepProps) {
                         {network.name}
                       </option>
                     ))}
-                  </select>
+                  </Select>
                 </div>
               ))}
             </div>

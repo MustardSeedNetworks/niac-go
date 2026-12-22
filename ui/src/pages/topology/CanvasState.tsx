@@ -1,5 +1,6 @@
 import { Button } from '@mustardseednetworks/ui-shared/Button';
-import { AlertTriangle, Network, RefreshCw } from 'lucide-react';
+import { Spinner } from '@mustardseednetworks/ui-shared/Spinner';
+import { AlertTriangle, Network } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { SmallText } from '../../ui/Typography';
 
@@ -28,7 +29,7 @@ export function CanvasState({
     return (
       <Centered>
         <div className="flex flex-col items-center gap-default">
-          <RefreshCw className="w-8 h-8 text-brand-accent animate-spin" />
+          <Spinner size="lg" />
           <SmallText className="text-text-muted">{t('topology.page.loadingTopology')}</SmallText>
         </div>
       </Centered>

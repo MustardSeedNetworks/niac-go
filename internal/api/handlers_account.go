@@ -153,9 +153,10 @@ func (s *Server) handleRecoveryComplete(w http.ResponseWriter, r *http.Request) 
 	if !decodeJSONStrict(w, r, &req, maxAuthBodySize) {
 		return
 	}
-	err := s.account.Recover(r.Context(), s.clientIP(r), req.Token, req.Password)
+	username, err := s.account.Recover(r.Context(), s.clientIP(r), req.Token, req.Password)
 	switch {
 	case err == nil:
+		authlog.Succeeded(r.Context(), s.logger, r, authlog.EventRecovery, s.clientIP(r), username)
 		s.republishCLITokenAfter(r.Context(), "recovery")
 		w.WriteHeader(http.StatusNoContent)
 	case errors.Is(err, recovery.ErrMismatch), errors.Is(err, recovery.ErrExpired),

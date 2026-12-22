@@ -112,7 +112,7 @@ export function AttachmentPoliciesSettings(): ReactElement {
   return (
     <div className="stack" data-testid="attachment-policies">
       <div>
-        <h3 className="text-sm font-semibold text-text-primary">{t('interfaces.title')}</h3>
+        <h3 className="heading-4">{t('interfaces.title')}</h3>
         <p className="text-xs text-text-muted mt-0.5">{t('interfaces.description')}</p>
       </div>
       <ActionFailure error={loadError} onRetry={load} data-testid="attachment-policies-error" />

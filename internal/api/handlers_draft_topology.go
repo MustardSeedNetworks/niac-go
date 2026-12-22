@@ -17,7 +17,7 @@ func (s *Server) handleLibraryDraftTopologyMutation(
 	r *http.Request,
 	name string,
 ) {
-	revision, ok := requireDraftIfMatch(w, r)
+	revision, ok := requireIfMatch(w, r, "draft")
 	if !ok {
 		return
 	}

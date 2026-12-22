@@ -301,7 +301,7 @@ the mode in Settings, or on the host:
 sudo niac update --mode check       # check, and show new releases
 sudo niac update --mode automatic   # also install them daily
 sudo niac update --mode off         # no update request at all
-sudo niac update --source https://mirror.example/niac   # or a local directory
+sudo niac update --mode check --source https://mirror.example/niac   # or a local directory
 ```
 
 An `update.json` saved before the update mode existed cannot be read: Settings
@@ -329,11 +329,13 @@ simulation cannot start while an update is installing.
 | macOS (`.pkg`) | `/usr/local/niac/.niac` | `com.niac.update` (daily and Install) |
 | Windows (MSI) | `%ProgramData%\NiAC` | the `NiAC Update` scheduled task (daily, and started by the service on Install) |
 
+On Windows an update installs the release's MSI, so the service, the scheduled
+task, folder permissions and every shipped file move to the new version. It
+keeps your firewall choice. An install from the `.zip` takes every file the new
+`.zip` ships.
+
 Known limits:
 
-- **Windows:** the update replaces `niac.exe` only. What the MSI set up (the
-  scheduled task, folder permissions, firewall rule) changes only when a newer
-  MSI is installed (#3551).
 - **Archives:** the `.tar.gz` archives carry no update triggers, so nothing
   installs on its own. On Linux `niac update` refuses a binary that neither
   dpkg nor rpm owns; on macOS a manual `sudo niac update` installs the `.pkg`.
@@ -386,6 +388,17 @@ The service keeps its certificates and the attachment policy in
 `%ProgramData%\NiAC`. The MSI gives that directory a protected ACL that admits
 only SYSTEM and Administrators. Because only Administrators can read it, run
 `niac` commands that talk to the service from an elevated shell.
+
+The service logs to `%ProgramData%\NiAC\logs\niac.log`. The file rotates at
+10 MB; five older ones are kept, compressed, for up to 30 days. To follow it from
+an elevated shell:
+
+```powershell
+Get-Content "$env:ProgramData\NiAC\logs\niac.log" -Tail 50 -Wait
+```
+
+If the service refuses to start before it can open that file, the reason is in
+Event Viewer under Windows Logs > Application, source `NiACSimulator`.
 
 The service listens on loopback (`127.0.0.1:8445`) unless the machine-level
 `NIAC_LISTEN_ADDR` says otherwise. The MSI adds an inbound rule for TCP 8445 on

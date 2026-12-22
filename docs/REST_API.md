@@ -279,8 +279,8 @@ with a finding on `mode` (preflight reports it as an `invalid_attachment_mode`
 diagnostic). Preflight reports a missing or down
 interface as a `host_interface_unavailable` diagnostic, with the same message
 and `hint`. `500 internal` is reserved for faults inside the daemon; its hint
-points at the request ID under which
-`niac.error.log` records the cause, scrubbed of the configuration's secrets.
+names the daemon log, which records the cause under the request ID, scrubbed of
+the configuration's secrets.
 
 A preflight that passes can still carry `warnings`, each a diagnostic with a
 `hint`: something on the host interferes with the session without blocking it.
@@ -372,11 +372,16 @@ interface displays:
   "modified_at": "2025-01-07T22:18:24Z",
   "size_bytes": 18432,
   "device_count": 42,
-  "content": "include_path: walks/\ndevices:\n  - name: core1\n    ..."
+  "content": "include_path: walks/\ndevices:\n  - name: core1\n    ...",
+  "revision": "9f2c..."
 }
 ```
 
-`PUT /api/v1/config` expects JSON `{ "content": "<yaml here>" }`. NIAC runs the same
+`PUT /api/v1/config` expects JSON `{ "content": "<yaml here>" }` and the revision the edit
+was made from, quoted, in `If-Match`. The `ETag` of the GET is that value. If the file has
+changed since, by another tab, another client or an edit on disk, the save answers
+`409 conflict` and nothing is written: reload, then make the change again. A missing
+`If-Match` answers `400 invalid_input`; `If-Match: *` replaces whatever is there. NIAC runs the same
 validation pipeline as `niac validate` before swapping the on-disk file. On success the
 response mirrors the GET payload and the Web UI automatically refreshes. Validation errors
 (malformed YAML, missing fields, etc.) are surfaced with HTTP 400 and a descriptive message
@@ -443,13 +448,15 @@ replay requests without shelling into the host.
 
 ```json
 {
-  "packets_threshold": 100000,
-  "webhook_url": "https://hooks.example.com/niac"
+  "packetsThreshold": 100000,
+  "webhookUrl": "https://hooks.example.com/niac",
+  "revision": "31e9..."
 }
 ```
 
-`PUT /api/v1/alerts` expects the same payload to update the alert loop at runtime. Setting
-`packets_threshold` to `0` disables alerts.
+`PUT /api/v1/alerts` expects `packetsThreshold` and `webhookUrl`, and `If-Match` as
+`PUT /api/v1/config` does, and updates the alert loop at runtime. Setting
+`packetsThreshold` to `0` disables alerts.
 
 ### Error Injection
 

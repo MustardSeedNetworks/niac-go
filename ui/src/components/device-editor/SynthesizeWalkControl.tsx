@@ -1,4 +1,5 @@
 import { FormField } from '@mustardseednetworks/ui-shared/FormField';
+import { Select } from '@mustardseednetworks/ui-shared/Select';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { fetchSynthesizeWalkModels, synthesizeWalk } from '../../api/client';
@@ -8,7 +9,6 @@ import { useApiResource } from '../../hooks/useApiResource';
 import { ActionButton } from '../../ui/ActionButton';
 import { FieldHelp } from '../../ui/FieldHelp';
 import { getErrorMessage } from '../../utils/format';
-import { selectClassName } from './types';
 
 export interface SynthesizeWalkControlProps {
   /** Canonical device name — the POST target and the synthesized walk's filename. */
@@ -123,7 +123,7 @@ export function SynthesizeWalkControl({
     >
       <div className="stack-sm" data-testid="synthesize-walk-control">
         <div className="flex flex-wrap items-center gap-default">
-          <select
+          <Select
             id="synthesize-walk-model"
             value={selected}
             onChange={(e) => {
@@ -133,7 +133,6 @@ export function SynthesizeWalkControl({
             }}
             disabled={disabled || generating || !models}
             data-testid="synthesize-walk-model-select"
-            className={selectClassName}
           >
             <option value="">{t('editor.sections.synthesizeWalk.selectPrompt')}</option>
             {groups.map((group) => (
@@ -145,7 +144,7 @@ export function SynthesizeWalkControl({
                 ))}
               </optgroup>
             ))}
-          </select>
+          </Select>
           <ActionButton
             variant="primary"
             action="edit"

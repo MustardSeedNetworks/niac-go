@@ -50,6 +50,53 @@ for (const viewport of [
   });
 }
 
+// On a host with only a loopback port, the note that the approved interface
+// is missing pushed Start off a phone's screen. Start stays in a bar at the
+// bottom while the note shows.
+test('Start stays on a phone screen while the missing-interface note shows', async ({
+  page,
+  request,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await withIsolatedDaemon(request, async (baseURL) => {
+    await page.route('**/api/v1/interfaces?filter=usable', (route) =>
+      route.fulfill({
+        json: {
+          interfaces: [
+            {
+              name: 'lo',
+              description: '',
+              addresses: ['127.0.0.1'],
+              approved: [],
+              present: true,
+              up: true,
+              link: true,
+              kind: 'loopback',
+            },
+            {
+              name: 'eth1',
+              description: '',
+              addresses: [],
+              approved: [{ interface: 'eth1', mode: 'access', accessVlan: 1 }],
+              present: false,
+              up: false,
+              link: false,
+            },
+          ],
+        },
+      }),
+    );
+    await page.goto(baseURL);
+    await page.getByTestId('runtime-interface').selectOption('eth1');
+    await expect(page.getByTestId('runtime-interface-hint')).toContainText(
+      'does not exist on this host',
+    );
+    await expect(
+      page.getByTestId('start-panel').getByTestId('wizard-preflight-start'),
+    ).toBeInViewport({ timeout: 30_000 });
+  });
+});
+
 // Owner 2026-12-10 could not find Topology: on a laptop screen it sat below
 // the sidebar's fold. Every running-scenario page has to be in view.
 test('the running-scenario pages are in the sidebar without scrolling at 1322x876', async ({
@@ -82,7 +129,9 @@ async function seedHospital(root: string): Promise<number> {
   await mkdir(networks, { recursive: true });
   const file = resolve(networks, 'hospital.yaml');
   await run(resolve('../niac'), ['scenario', 'generate', 'hospital', '-o', file]);
-  const { devices } = parse(await readFile(file, 'utf8')) as { devices: unknown[] };
+  const { devices } = parse(await readFile(file, 'utf8')) as {
+    devices: unknown[];
+  };
   return devices.length;
 }
 

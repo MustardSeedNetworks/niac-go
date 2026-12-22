@@ -1,5 +1,8 @@
 import { Button } from '@mustardseednetworks/ui-shared/Button';
+import { Checkbox } from '@mustardseednetworks/ui-shared/Checkbox';
 import { FormField } from '@mustardseednetworks/ui-shared/FormField';
+import { Input } from '@mustardseednetworks/ui-shared/Input';
+import { Select } from '@mustardseednetworks/ui-shared/Select';
 import { useTranslation } from 'react-i18next';
 import { SmallText } from '../../ui/Typography';
 import type {
@@ -13,7 +16,6 @@ interface AttachmentPoolEditorProps {
   attachment: AuthoredAttachment;
   devices: DeviceAddressing[];
   onChange: (patch: Partial<AuthoredAttachment>) => void;
-  inputClassName: string;
 }
 
 const portKey = (device: string, port: string) => `${device}|${port}`;
@@ -33,7 +35,6 @@ export function AttachmentPoolEditor({
   attachment,
   devices,
   onChange,
-  inputClassName,
 }: AttachmentPoolEditorProps) {
   const { t } = useTranslation('pages');
   const groups = attachment.at ?? [{ device: '', ports: [] }];
@@ -81,10 +82,9 @@ export function AttachmentPoolEditor({
                 label={t('newSimWizard.networks.attachmentDevice')}
                 id={`attachment-device-${id}`}
               >
-                <select
+                <Select
                   id={`attachment-device-${id}`}
                   data-testid={`attachment-device-${id}`}
-                  className={inputClassName}
                   value={group.device}
                   onChange={(event) => setDevice(groupIndex, event.target.value)}
                 >
@@ -99,7 +99,7 @@ export function AttachmentPoolEditor({
                         {candidate.device}
                       </option>
                     ))}
-                </select>
+                </Select>
               </FormField>
               {groups.length > 1 && (
                 <Button
@@ -124,22 +124,21 @@ export function AttachmentPoolEditor({
                   {t('newSimWizard.networks.attachmentPortsHelp')}
                 </SmallText>
                 {free.map((port) => (
-                  <label
-                    key={port.name}
-                    data-testid={`attachment-port-row-${id}-${port.name}`}
-                    className="flex items-center gap-default text-sm text-text-primary"
-                  >
-                    <input
-                      type="checkbox"
+                  <div key={port.name} data-testid={`attachment-port-row-${id}-${port.name}`}>
+                    <Checkbox
                       data-testid={`attachment-port-${id}-${port.name}`}
                       checked={group.ports.includes(port.name)}
                       onChange={() => togglePort(groupIndex, port.name)}
+                      label={
+                        <>
+                          {port.name}{' '}
+                          <span className="text-text-muted">
+                            {t('newSimWizard.networks.attachmentPortVlan', { vlan: port.vlan })}
+                          </span>
+                        </>
+                      }
                     />
-                    <span>{port.name}</span>
-                    <SmallText className="text-text-muted">
-                      {t('newSimWizard.networks.attachmentPortVlan', { vlan: port.vlan })}
-                    </SmallText>
-                  </label>
+                  </div>
                 ))}
               </div>
             )}
@@ -190,10 +189,9 @@ export function AttachmentPoolEditor({
                 label={t('newSimWizard.networks.attachmentPinMac')}
                 id={`attachment-pin-mac-${index}-${pinIndex}`}
               >
-                <input
+                <Input
                   id={`attachment-pin-mac-${index}-${pinIndex}`}
                   data-testid={`attachment-pin-mac-${index}-${pinIndex}`}
-                  className={inputClassName}
                   value={pin.mac}
                   onChange={(event) =>
                     onChange({
@@ -208,10 +206,9 @@ export function AttachmentPoolEditor({
                 label={t('newSimWizard.networks.attachmentPinPort')}
                 id={`attachment-pin-port-${index}-${pinIndex}`}
               >
-                <select
+                <Select
                   id={`attachment-pin-port-${index}-${pinIndex}`}
                   data-testid={`attachment-pin-port-${index}-${pinIndex}`}
-                  className={inputClassName}
                   value={portKey(pin.device, pin.interface)}
                   onChange={(event) => {
                     const target = poolPorts.find(
@@ -236,7 +233,7 @@ export function AttachmentPoolEditor({
                       {candidate.device} {candidate.port}
                     </option>
                   ))}
-                </select>
+                </Select>
               </FormField>
               <Button
                 variant="secondary"

@@ -77,24 +77,44 @@ func niacService() (winservice.Service, error) {
 // runWindowsService is what the SCM executes. The first start runs before the
 // service reports Running, so a refusal fails the `niac service start` that
 // asked for it.
-func runWindowsService(info versionInfo) error {
+func runWindowsService(info versionInfo, log *logging.ProcessLog) error {
 	service, err := niacService()
 	if err != nil {
 		return err
 	}
 	logging.InitColors(false)
 	err = service.Run(func() (func(context.Context) error, error) {
-		running, startErr := startServiceDaemon(info)
+		if logErr := openServiceLog(log); logErr != nil {
+			return nil, logErr // roots records a refused start in the event log.
+		}
+		running, startErr := startServiceDaemon(info, log)
 		if startErr != nil {
 			logging.Errorf("Refusing to start: %v", startErr)
 			return nil, startErr
 		}
-		return func(ctx context.Context) error { return serveUntilStopped(ctx, info, running) }, nil
+		return func(ctx context.Context) error { return serveUntilStopped(ctx, info, log, running) }, nil
 	})
 	if errors.Is(err, winservice.ErrNotService) {
 		return errors.New("only the Service Control Manager runs this; use `niac service start`")
 	}
 	return err
+}
+
+// openServiceLog gives the service a log file: the SCM discards what it writes
+// to standard output and standard error. The process holds it open to its end.
+func openServiceLog(log *logging.ProcessLog) error {
+	dirs, err := prepareServiceDirs(windowsDataDir(), securedir.Options{})
+	if err != nil {
+		return err
+	}
+	file, err := logging.OpenServiceFile(dirs.data, securedir.Options{})
+	if err != nil {
+		return err
+	}
+	log.Redirect(file)
+	logging.UseSlog()
+
+	return nil
 }
 
 // serviceDaemon is a started daemon and the instance lock it holds.
@@ -109,7 +129,9 @@ type serviceDaemon struct {
 // session ends and saved simulations come back, as on macOS and Linux. A
 // restart that fails returns its error, which the SCM's recovery acts on, and
 // so does an API listener that fails.
-func serveUntilStopped(ctx context.Context, info versionInfo, running serviceDaemon) error {
+func serveUntilStopped(
+	ctx context.Context, info versionInfo, log *logging.ProcessLog, running serviceDaemon,
+) error {
 	for {
 		restart := false
 		select {
@@ -127,7 +149,7 @@ func serveUntilStopped(ctx context.Context, info versionInfo, running serviceDae
 		}
 		logging.Infof("Restarting NiAC daemon")
 		var err error
-		if running, err = startServiceDaemon(info); err != nil {
+		if running, err = startServiceDaemon(info, log); err != nil {
 			logging.Errorf("Refusing to start: %v", err)
 			return err
 		}
@@ -136,7 +158,7 @@ func serveUntilStopped(ctx context.Context, info versionInfo, running serviceDae
 
 // startServiceDaemon checks the data directory and configuration and starts
 // the daemon on them.
-func startServiceDaemon(info versionInfo) (serviceDaemon, error) {
+func startServiceDaemon(info versionInfo, log *logging.ProcessLog) (serviceDaemon, error) {
 	listen := os.Getenv("NIAC_LISTEN_ADDR")
 	if listen == "" {
 		listen = "127.0.0.1:8445"
@@ -156,7 +178,7 @@ func startServiceDaemon(info versionInfo) (serviceDaemon, error) {
 	if err != nil {
 		return serviceDaemon{}, err
 	}
-	d, err := newServiceDaemon(info, listen, storagePath)
+	d, err := newServiceDaemon(info, log, listen, storagePath)
 	if err == nil {
 		err = d.Start()
 	}
@@ -169,7 +191,9 @@ func startServiceDaemon(info versionInfo) (serviceDaemon, error) {
 	return serviceDaemon{daemon: d, lock: lock}, nil
 }
 
-func newServiceDaemon(info versionInfo, listen, storagePath string) (*daemon.Daemon, error) {
+func newServiceDaemon(
+	info versionInfo, log *logging.ProcessLog, listen, storagePath string,
+) (*daemon.Daemon, error) {
 	dirs, err := prepareServiceDirs(windowsDataDir(), securedir.Options{})
 	if err != nil {
 		return nil, err
@@ -199,6 +223,7 @@ func newServiceDaemon(info versionInfo, listen, storagePath string) (*daemon.Dae
 		KeyFile:      os.Getenv("NIAC_TLS_KEY"),
 		DataDir:      dirs.data,
 		DebugLevel:   daemon.DefaultDebugLevel,
+		RecentLog:    log.Bytes,
 
 		AttachmentPolicies:    policies,
 		AttachmentPolicyFile:  policyFile,
@@ -221,7 +246,7 @@ func (s serviceDaemon) stop() {
 	logging.Infof("NiAC daemon stopped")
 }
 
-func addServiceCommand(root *cobra.Command, _ *serviceOptions) {
+func addServiceCommand(root *cobra.Command, services *serviceOptions) {
 	info := readVersionInfo()
 
 	serviceCmd := &cobra.Command{
@@ -236,7 +261,7 @@ func addServiceCommand(root *cobra.Command, _ *serviceOptions) {
 		Short: "Run as Windows service (internal use)",
 		Long:  `This command is called by the Windows Service Manager. Do not run directly.`,
 		RunE: func(_ *cobra.Command, _ []string) error {
-			return runWindowsService(info)
+			return runWindowsService(info, &services.log)
 		},
 	}
 

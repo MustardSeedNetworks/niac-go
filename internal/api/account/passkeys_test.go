@@ -16,8 +16,9 @@ import (
 	"github.com/MustardSeedNetworks/roots/pkg/setupcode"
 	"github.com/go-webauthn/webauthn/protocol"
 
+	"github.com/MustardSeedNetworks/roots/pkg/passkey/passkeytest"
+
 	"github.com/MustardSeedNetworks/niac-go/internal/api/account"
-	"github.com/MustardSeedNetworks/niac-go/internal/api/account/passkeytest"
 )
 
 const (
@@ -258,7 +259,7 @@ func recoverWithToken(t *testing.T, a *account.Account) {
 	if status, err = a.RecoveryStatus(); err != nil || !status.Active {
 		t.Fatalf("RecoveryStatus after trigger = %+v, %v", status, err)
 	}
-	if err = a.Recover(t.Context(), "192.0.2.1", readFile(t, status.TokenStep.File), otherPassword); err != nil {
+	if _, err = a.Recover(t.Context(), "192.0.2.1", readFile(t, status.TokenStep.File), otherPassword); err != nil {
 		t.Fatalf("Recover: %v", err)
 	}
 }

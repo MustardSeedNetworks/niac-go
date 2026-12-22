@@ -84,6 +84,7 @@ follow in their own change, which amends this ADR.
   ends the lockout.
 - Operators who browse to NIAC by IP address, or by a name other than the
   public origin, see no passkeys until they use that address.
-- Factor enrolment, removal and password change are not yet logged as their
-  own events. They wait on roots authlog events (F-100) and are wired when
-  that release lands.
+- Factor enrolment and removal are logged as `auth.factor.enrolled` and
+  `auth.factor.removed` with `factor` `totp` or `passkey`; a password change
+  as `auth.password_changed`; a recovery-token reset as `auth.recovery`
+  (roots authlog, F-100).

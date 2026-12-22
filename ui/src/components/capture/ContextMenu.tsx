@@ -108,6 +108,7 @@ export function ContextMenu({ x, y, label, groups, onClose }: ContextMenuProps) 
             </div>
           )}
           {group.items.map((item) => (
+            // A right-click menu item; the menu owns the focus and hover styling.
             <button
               key={item.label}
               type="button"

@@ -142,7 +142,7 @@ function renderWizard() {
 }
 
 async function openYamlEditor(user: ReturnType<typeof userEvent.setup>) {
-  await user.click(await screen.findByRole('tab', { name: 'YAML' }));
+  await user.click(await screen.findByRole('radio', { name: 'YAML' }));
   await waitFor(() => expect(screen.getByTestId('wizard-draft-editor')).toBeInTheDocument());
 }
 
@@ -559,7 +559,7 @@ describe('NewSimulationWizardPage — step navigation', () => {
     }
 
     expect(await screen.findByTestId('wizard-interface-select')).toHaveValue('lo0');
-    expect(screen.getByTestId('wizard-start-empty')).toHaveClass('border-brand-accent');
+    expect(screen.getByTestId('wizard-start-empty')).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByTestId('wizard-next-button')).not.toBeDisabled();
 
     await user.click(screen.getByTestId('wizard-next-button'));

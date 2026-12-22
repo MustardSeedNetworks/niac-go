@@ -113,6 +113,7 @@ export function ContextMenu({ x, y, items, onClose }: Props) {
           {item.separatorBefore && idx > 0 && (
             <hr className="my-1 h-px border-0 bg-surface-hover" />
           )}
+          {/* A right-click menu item; the menu owns the focus and hover styling. */}
           <button
             type="button"
             role="menuitem"
@@ -127,7 +128,7 @@ export function ContextMenu({ x, y, items, onClose }: Props) {
             }`}
           >
             <span>{item.label}</span>
-            {item.hint && <span className="text-[10px] text-text-muted">{item.hint}</span>}
+            {item.hint && <span className="text-xs text-text-muted">{item.hint}</span>}
           </button>
         </div>
       ))}

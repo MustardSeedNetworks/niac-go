@@ -23,10 +23,12 @@ import (
 func (s *Server) libraryReady() bool { return s.library != nil }
 
 func (s *Server) writeLibraryUnavailable(w http.ResponseWriter, r *http.Request) {
-	writeAPIError(w, r, apierr.New(apierr.Unavailable,
+	writeAPIError(w, r, apierr.New(
+		apierr.Unavailable,
 		"The content library failed to open when the daemon started, so it cannot be read or changed.",
-		"The daemon log (niac.error.log) says why at startup; fix that (usually the library directory's "+
-			"permissions or a full disk), then restart the daemon."))
+		"The "+daemonLog()+" says why at startup; fix that (usually the library directory's "+
+			"permissions or a full disk), then restart the daemon.",
+	))
 }
 
 // libraryRefusal answers a library operation on name that failed: a name the

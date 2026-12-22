@@ -1,4 +1,7 @@
 import { Card } from '@mustardseednetworks/ui-shared/Card';
+import { FormField } from '@mustardseednetworks/ui-shared/FormField';
+import { Input } from '@mustardseednetworks/ui-shared/Input';
+import { Select } from '@mustardseednetworks/ui-shared/Select';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { type ActionErrorWire, toActionError } from '../../api/actionError';
@@ -61,11 +64,8 @@ const ACCESS_VLAN_DEFAULT = 200;
 const START_CLASS: Record<'card' | 'bar' | 'quick', string | undefined> = {
   card: undefined,
   bar: undefined,
-  quick: 'w-full px-8 py-3 text-base sm:w-auto',
+  quick: 'w-full sm:w-auto',
 };
-
-const inputClass =
-  'rounded border border-surface-border bg-bg-elevated px-3 py-row text-sm text-text-primary';
 
 export function PreflightStep({
   request,
@@ -356,7 +356,7 @@ export function PreflightStep({
         <label htmlFor="preflight-attachment" className="grid gap-compact text-xs text-text-muted">
           {t('newSimWizard.preflight.attachmentLabel')}
           {attachmentNames === null ? (
-            <input
+            <Input
               id="preflight-attachment"
               data-testid="wizard-attachment-name"
               value={attachment}
@@ -364,10 +364,9 @@ export function PreflightStep({
                 setAttachment(event.target.value);
                 invalidate();
               }}
-              className={inputClass}
             />
           ) : (
-            <select
+            <Select
               id="preflight-attachment"
               data-testid="wizard-attachment-name"
               value={attachment}
@@ -375,52 +374,53 @@ export function PreflightStep({
                 setAttachment(event.target.value);
                 invalidate();
               }}
-              className={inputClass}
             >
               {attachmentNames.map((name) => (
                 <option key={name} value={name}>
                   {name}
                 </option>
               ))}
-            </select>
+            </Select>
           )}
         </label>
       )}
       {!resolving && (
-        <label className="grid gap-compact text-xs text-text-muted">
-          {t('newSimWizard.preflight.modeLabel')}
-          <select
-            data-testid="wizard-attachment-mode"
-            value={mode}
-            onChange={(event) => selectMode(event.target.value as AttachmentMode)}
-            className={inputClass}
-          >
-            {ALL_MODES.map((available) => (
-              <option key={available} value={available}>
-                {modeLabel(available)}
-              </option>
-            ))}
-          </select>
-        </label>
+        <FormField label={t('newSimWizard.preflight.modeLabel')}>
+          {(control) => (
+            <Select
+              {...control}
+              data-testid="wizard-attachment-mode"
+              value={mode}
+              onChange={(event) => selectMode(event.target.value as AttachmentMode)}
+            >
+              {ALL_MODES.map((available) => (
+                <option key={available} value={available}>
+                  {modeLabel(available)}
+                </option>
+              ))}
+            </Select>
+          )}
+        </FormField>
       )}
       {!resolving && mode === 'trunk' && (
-        <label className="grid gap-compact text-xs text-text-muted">
-          {t('newSimWizard.preflight.sessionIdLabel')}
-          <input
-            data-testid="wizard-session-id"
-            value={sessionId}
-            onChange={(event) => {
-              setSessionId(event.target.value);
-              invalidate();
-            }}
-            className={inputClass}
-          />
-        </label>
+        <FormField label={t('newSimWizard.preflight.sessionIdLabel')}>
+          {(control) => (
+            <Input
+              {...control}
+              data-testid="wizard-session-id"
+              value={sessionId}
+              onChange={(event) => {
+                setSessionId(event.target.value);
+                invalidate();
+              }}
+            />
+          )}
+        </FormField>
       )}
       {!resolving && (mode === 'access' || mode === 'trunk') && (
         <label htmlFor="preflight-vlan" className="grid gap-compact text-xs text-text-muted">
           {t('newSimWizard.preflight.vlanLabel')}
-          <input
+          <Input
             type="number"
             min={1}
             max={4094}
@@ -432,7 +432,6 @@ export function PreflightStep({
               selectVlan(event.target.valueAsNumber);
               invalidate();
             }}
-            className={inputClass}
           />
           <datalist id="preflight-approved-vlans">
             {approvedVlans.map((vlan) => (

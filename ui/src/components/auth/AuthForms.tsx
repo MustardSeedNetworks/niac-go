@@ -161,13 +161,9 @@ export function RecoveryForm({ status, onRecovered, onBack }: RecoveryFormProps)
         >
           {busy ? t('auth.recovery.submitting') : t('auth.recovery.submit')}
         </Button>
-        <button
-          type="button"
-          onClick={onBack}
-          className="text-sm text-text-muted hover:text-brand-primary"
-        >
+        <Button variant="link" size="sm" onClick={onBack}>
           {t('auth.recovery.back')}
-        </button>
+        </Button>
       </form>
     </AuthCard>
   );

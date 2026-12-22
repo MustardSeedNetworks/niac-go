@@ -2156,9 +2156,12 @@ Examples:
 # Bundle the library's scenarios and the host inventory
 niac support-bundle niac-support.tar.gz
 
-# Include a log captured from the service
+# Include a log captured from the service (Linux)
 journalctl -u niac --no-pager > /tmp/niac.log
 niac support-bundle niac-support.tar.gz --log /tmp/niac.log
+
+# Include the service's log file (Windows, elevated)
+niac support-bundle niac-support.tar.gz --log C:\ProgramData\NiAC\logs\niac.log
 
 # Bundle one scenario instead of the whole library
 niac support-bundle niac-support.tar.gz --config office.yaml
@@ -2285,9 +2288,12 @@ version if the new one does not report itself healthy within 60 seconds. Only
 a newer version is ever installed. Only the niac package is updated; an
 installed niac-content package keeps its version.
 
-An update never stops a running simulation. It waits: an Install request
-stays queued and runs as soon as the last simulation is stopped, and an
-automatic install waits for the next daily run.
+An update never stops a running simulation. Run by hand, it says so and
+installs nothing. An Install request or an automatic install waits, and runs
+as soon as the last simulation is stopped.
+
+A release that was rolled back is not installed again automatically. Running
+the update by hand installs it anyway, and says so.
 
 --scheduled is what the update triggers run (the niac-update timer and path
 units on Linux, com.niac.update on macOS, the scheduled task on Windows). It

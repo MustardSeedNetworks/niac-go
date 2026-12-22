@@ -1,5 +1,7 @@
 import { Card } from '@mustardseednetworks/ui-shared/Card';
+import { Checkbox } from '@mustardseednetworks/ui-shared/Checkbox';
 import { FormField } from '@mustardseednetworks/ui-shared/FormField';
+import { Input } from '@mustardseednetworks/ui-shared/Input';
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { SmallText } from '../../ui/Typography';
@@ -16,9 +18,6 @@ interface FleetDefaultsEditorProps {
   content: string;
   onChange: (content: string) => void;
 }
-
-const inputClassName =
-  'w-full rounded border border-surface-border bg-bg-surface px-3 py-row text-sm text-text-primary';
 
 const DISCOVERY_PROTOCOLS = ['lldp', 'cdp', 'edp', 'fdp'] as const;
 
@@ -68,33 +67,23 @@ export function FleetDefaultsEditor({ content, onChange }: FleetDefaultsEditorPr
             const current = model.discoveryProtocols[protocol];
             return (
               <div key={protocol} className="grid gap-comfortable md:grid-cols-3 items-end">
-                <label
-                  htmlFor={`discovery-${protocol}-enabled`}
-                  className="flex items-center gap-compact text-sm text-text-secondary"
-                >
-                  <input
-                    id={`discovery-${protocol}-enabled`}
-                    type="checkbox"
-                    className="w-4 h-4 rounded border-border-muted bg-bg-elevated text-brand-primary"
-                    checked={current?.enabled === true}
-                    onChange={(event) =>
-                      writeDiscovery({
-                        ...model.discoveryProtocols,
-                        [protocol]: event.target.checked
-                          ? { ...current, enabled: true }
-                          : undefined,
-                      })
-                    }
-                  />
-                  {protocol.toUpperCase()}
-                </label>
+                <Checkbox
+                  id={`discovery-${protocol}-enabled`}
+                  label={protocol.toUpperCase()}
+                  checked={current?.enabled === true}
+                  onChange={(checked) =>
+                    writeDiscovery({
+                      ...model.discoveryProtocols,
+                      [protocol]: checked ? { ...current, enabled: true } : undefined,
+                    })
+                  }
+                />
                 <FormField
                   label={t('newSimWizard.fleetDefaults.interval')}
                   id={`discovery-${protocol}-interval`}
                 >
-                  <input
+                  <Input
                     id={`discovery-${protocol}-interval`}
-                    className={inputClassName}
                     inputMode="numeric"
                     disabled={current?.enabled !== true}
                     value={current?.interval ?? ''}
@@ -129,9 +118,8 @@ export function FleetDefaultsEditor({ content, onChange }: FleetDefaultsEditorPr
               label={t('newSimWizard.fleetDefaults.fileName')}
               id="capture-playback-file-name"
             >
-              <input
+              <Input
                 id="capture-playback-file-name"
-                className={inputClassName}
                 value={playback?.fileName ?? ''}
                 onChange={(event) => updatePlayback({ fileName: event.target.value })}
               />
@@ -140,9 +128,8 @@ export function FleetDefaultsEditor({ content, onChange }: FleetDefaultsEditorPr
               label={t('newSimWizard.fleetDefaults.loopTime')}
               id="capture-playback-loop-time"
             >
-              <input
+              <Input
                 id="capture-playback-loop-time"
-                className={inputClassName}
                 inputMode="numeric"
                 disabled={!playback}
                 value={playback?.loopTime ?? ''}
@@ -157,9 +144,8 @@ export function FleetDefaultsEditor({ content, onChange }: FleetDefaultsEditorPr
               label={t('newSimWizard.fleetDefaults.scaleTime')}
               id="capture-playback-scale-time"
             >
-              <input
+              <Input
                 id="capture-playback-scale-time"
-                className={inputClassName}
                 inputMode="decimal"
                 disabled={!playback}
                 value={playback?.scaleTime ?? ''}

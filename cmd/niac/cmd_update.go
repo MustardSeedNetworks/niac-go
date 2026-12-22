@@ -4,25 +4,16 @@ package main
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"log/slog"
-	"net/http"
-	"os"
-	"os/signal"
-	"path/filepath"
-	"runtime"
-	"strings"
-	"time"
 
 	"github.com/MustardSeedNetworks/roots/pkg/credstore"
 	"github.com/MustardSeedNetworks/roots/pkg/instance"
-	"github.com/MustardSeedNetworks/roots/pkg/release"
+	"github.com/MustardSeedNetworks/roots/pkg/securedir"
 	"github.com/MustardSeedNetworks/roots/pkg/update"
 	"github.com/spf13/cobra"
-	"github.com/spf13/pflag"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/api/account"
 	"github.com/MustardSeedNetworks/niac-go/internal/updatepolicy"
@@ -31,15 +22,12 @@ import (
 // updateCommandName is the verb the update triggers run.
 const updateCommandName = "update"
 
-type updateOptions struct {
-	mode      string
-	source    string
-	scheduled bool
-}
-
 // addUpdateCommand registers `niac update` (ADR 0012).
 func addUpdateCommand(root *cobra.Command, info versionInfo) {
-	var opts updateOptions
+	var (
+		args update.Args
+		mode string
+	)
 	cmd := &cobra.Command{
 		Use:   updateCommandName,
 		Short: "Install the newest NIAC release in place, or set the update mode",
@@ -62,9 +50,12 @@ version if the new one does not report itself healthy within 60 seconds. Only
 a newer version is ever installed. Only the niac package is updated; an
 installed niac-content package keeps its version.
 
-An update never stops a running simulation. It waits: an Install request
-stays queued and runs as soon as the last simulation is stopped, and an
-automatic install waits for the next daily run.
+An update never stops a running simulation. Run by hand, it says so and
+installs nothing. An Install request or an automatic install waits, and runs
+as soon as the last simulation is stopped.
+
+A release that was rolled back is not installed again automatically. Running
+the update by hand installs it anyway, and says so.
 
 --scheduled is what the update triggers run (the niac-update timer and path
 units on Linux, com.niac.update on macOS, the scheduled task on Windows). It
@@ -92,122 +83,43 @@ Sources:
   # Install from an air-gapped directory
   sudo niac update --source /srv/niac-releases`,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			set := map[string]bool{}
-			cmd.Flags().Visit(func(f *pflag.Flag) { set[f.Name] = true })
-			return runUpdateCommand(cmd.Context(), cmd.OutOrStdout(), info, opts, set)
+			args.Mode, args.ModeSet = update.Mode(mode), cmd.Flags().Changed("mode")
+			args.SourceSet = cmd.Flags().Changed("source")
+			dataDir := adminDataDir()
+			trust, err := dataDirTrust(dataDir)
+			if err != nil {
+				return err
+			}
+			return updateCLI(cmd.OutOrStdout(), info, dataDir, trust).Run(cmd.Context(), args)
 		},
 	}
-	cmd.Flags().StringVar(&opts.mode, "mode", "",
+	cmd.Flags().StringVar(&mode, "mode", "",
 		`Set the update mode: "off", "check" or "automatic"`)
-	cmd.Flags().StringVar(&opts.source, "source", "",
+	cmd.Flags().StringVar(&args.Source, "source", "",
 		`Where releases come from: "github", an https:// mirror, or an absolute directory`)
-	cmd.Flags().BoolVar(&opts.scheduled, "scheduled", false,
+	cmd.Flags().BoolVar(&args.Scheduled, "scheduled", false,
 		"Run as the update triggers do: install only what is due, from the saved source")
 	root.AddCommand(cmd)
 }
 
-func runUpdateCommand(
-	ctx context.Context, out io.Writer, info versionInfo, opts updateOptions, set map[string]bool,
-) error {
-	settingsFlags := set["mode"]
-	switch {
-	case opts.scheduled && (settingsFlags || set["source"]):
-		return errors.New("--scheduled takes no other flag: it installs from the saved source")
-	case !update.Privileged():
-		return errors.New("run this as root (Administrator on Windows): " +
-			"the update installs a package and restarts the service, and the triggers run as root")
+// updateCLI is NIAC's half of the update verb; roots runs it.
+func updateCLI(out io.Writer, info versionInfo, dataDir string, trust securedir.Options) update.CLI {
+	return update.CLI{
+		Product:       updatepolicy.Product(),
+		Running:       info.version,
+		DataDir:       dataDir,
+		DataDirTrust:  trust,
+		SetupComplete: setupComplete(dataDir),
+		DaemonHealth:  daemonHealth(dataDir),
+		Log:           slog.Default(),
+		Out:           out,
+		Messages: update.Messages{
+			RunActive: "a simulation is running; stop it (Stop on the Simulation page, " +
+				"or `niac simulation stop`) and run the update again",
+			ReplaceSettings: "run `niac update --mode` with off, check or automatic",
+			Describe:        describeUpdateSettings,
+		},
 	}
-	dataDir := adminDataDir()
-	log := slog.Default()
-	ctx, stop := signal.NotifyContext(ctx, os.Interrupt)
-	defer stop()
-
-	switch {
-	case settingsFlags:
-		return changeUpdateSettings(out, log, dataDir, opts, set)
-	case opts.scheduled:
-		return scheduledUpdate(ctx, log, dataDir, setupComplete(dataDir), func(source string) error {
-			return installUpdate(ctx, log, dataDir, info.version, source)
-		})
-	default:
-		source := opts.source
-		if source == "" {
-			settings, err := update.LoadSettings(dataDir)
-			if err != nil {
-				return err
-			}
-			source = settings.SourceSpec()
-		}
-		err := installUpdate(ctx, log, dataDir, info.version, source)
-		switch {
-		case errors.Is(err, update.ErrNotNewer):
-			_, _ = fmt.Fprintf(out, "Already up to date: %v\n", err)
-			return nil
-		case errors.Is(err, update.ErrRunActive):
-			return errors.New("a simulation is running; stop it (Stop on the Simulation page, " +
-				"or `niac simulation stop`) and run the update again")
-		case errors.Is(err, update.ErrHeld):
-			return fmt.Errorf("%w: an administrator rolled it back; press Install in Settings > About "+
-				"to install it again", err)
-		}
-		return err
-	}
-}
-
-// changeUpdateSettings saves the update mode, and the source when --source is
-// given with it.
-func changeUpdateSettings(
-	out io.Writer, log *slog.Logger, dataDir string, opts updateOptions, set map[string]bool,
-) error {
-	if set["source"] {
-		if _, err := release.ParseSource(
-			opts.source,
-			updatepolicy.Product().Repository,
-			http.DefaultClient,
-		); err != nil {
-			return err
-		}
-	}
-	if err := ensureUpdateDataDir(dataDir); err != nil {
-		return err
-	}
-	previous, err := update.LoadSettings(dataDir)
-	if err != nil && !set["mode"] {
-		return fmt.Errorf("%w; run it again with --mode to replace the file", err)
-	}
-	if err != nil {
-		// A file this release cannot read (saved before the update mode
-		// existed, or damaged) is replaced by the mode given; a source it named
-		// is lost unless --source is given too.
-		log.Warn("replacing an unreadable update.json", "event", "update.settings_replaced", "error", err)
-		previous = update.Settings{}
-	}
-	settings, err := applyUpdateFlags(previous, opts, set)
-	if err != nil {
-		return err
-	}
-	if err = update.SaveSettings(dataDir, settings); err != nil {
-		return err
-	}
-	log.Info("update settings changed", "event", "update.settings_changed", "user", "root",
-		"mode", string(settings.Mode), "previous_mode", string(previous.Mode),
-		"source", settings.SourceSpec())
-	_, _ = fmt.Fprintln(out, describeUpdateSettings(settings))
-	return nil
-}
-
-func applyUpdateFlags(settings update.Settings, opts updateOptions, set map[string]bool) (update.Settings, error) {
-	if set["mode"] {
-		mode := update.Mode(opts.mode)
-		if err := (update.Settings{Mode: mode}).Validate(); err != nil {
-			return settings, fmt.Errorf("--mode: %w", err)
-		}
-		settings.Mode = mode
-	}
-	if set["source"] {
-		settings.Source = opts.source
-	}
-	return settings, nil
 }
 
 func describeUpdateSettings(settings update.Settings) string {
@@ -220,148 +132,29 @@ func describeUpdateSettings(settings update.Settings) string {
 	return "Updates are off: NIAC makes no update request."
 }
 
-// ensureUpdateDataDir creates a data directory the service has not created
-// yet, as the install scripts can run before its first start. It is given
-// its parent's owner, the service account's /var/lib/niac on Linux, so the
-// daemon can still write it.
-func ensureUpdateDataDir(dataDir string) error {
-	if _, err := os.Lstat(dataDir); err == nil || !errors.Is(err, os.ErrNotExist) {
-		return err
+// dataDirTrust is the trust the update verb reads and creates dataDir under.
+// The packaged Linux daemon owns its data directory as its own account, which
+// is trusted as well.
+func dataDirTrust(dataDir string) (securedir.Options, error) {
+	trust, err := setupTrust(dataDir, windowsDataDir(), credstore.ProcessTrust)
+	if err != nil {
+		return securedir.Options{}, err
 	}
-	if err := os.Mkdir(dataDir, 0o700); err != nil {
-		return fmt.Errorf("create the data directory %s: %w", dataDir, err)
-	}
-	return update.ShareWithDataDir(dataDir, filepath.Dir(dataDir))
+	return readerTrust(dataDir, trust), nil
 }
 
 // setupComplete is the update gate's setup predicate for the verb, which runs
 // as root beside the daemon: it reads the credential store under dataDir on
 // every call, so it sees a claim the daemon made after the verb started, and
-// never creates the store. The packaged Linux daemon owns its data directory
-// as its own account, which the read trusts as well.
+// never creates the store.
 func setupComplete(dataDir string) func() (bool, error) {
 	return func() (bool, error) {
-		trust, err := setupTrust(dataDir, windowsDataDir(), credstore.ProcessTrust)
+		trust, err := dataDirTrust(dataDir)
 		if err != nil {
 			return false, err
 		}
-		trust = readerTrust(dataDir, trust)
 		return credstore.ClaimedAt(account.DirsUnder(dataDir).Store, credstore.Options{Trust: trust})
 	}
-}
-
-// scheduledUpdate is what the triggers run. It decides from the data
-// directory alone, before any network call, whether anything is due. A
-// rollback request is due whatever the update mode, because it makes no
-// network request; the updater dispatches on the request's action. The
-// updater takes a due request only once it holds the run lock, so a request
-// made while a simulation runs is left in place: the daemon raises it again
-// when the last simulation stops, so it installs then.
-func scheduledUpdate(
-	ctx context.Context, log *slog.Logger, dataDir string,
-	setupComplete func() (bool, error), install func(source string) error,
-) error {
-	trigger, settings, dropped, err := update.Due(dataDir, setupComplete)
-	if dropped {
-		log.InfoContext(ctx, "an install request was dropped: updates are off",
-			"event", "update.skipped", "reason", "off")
-	}
-	if err != nil || trigger == update.TriggerNone {
-		return err
-	}
-	log.InfoContext(ctx, "update due", "event", "update.due", "trigger", string(trigger))
-	err = install(settings.SourceSpec())
-	switch {
-	case errors.Is(err, update.ErrNotNewer):
-		return nil
-	case errors.Is(err, update.ErrHeld):
-		log.InfoContext(ctx, "the newest release was rolled back; it installs again only on request",
-			"event", "update.skipped", "reason", "held")
-		return nil
-	case errors.Is(err, update.ErrRunActive):
-		log.InfoContext(ctx, "a simulation is running; the update waits for it to stop",
-			"event", "update.skipped", "reason", "run_active")
-		return nil
-	}
-	return err
-}
-
-// installUpdate runs one verified in-place update from source and records
-// its outcome for the Settings notice.
-func installUpdate(ctx context.Context, log *slog.Logger, dataDir, running, source string) error {
-	installed, err := runUpdater(ctx, log, dataDir, running, source)
-	if statusErr := update.SaveStatus(
-		dataDir,
-		update.StatusFor(time.Now(), running, installed, err),
-	); statusErr != nil {
-		log.WarnContext(ctx, "could not record the update outcome", "error", statusErr)
-	}
-	return err
-}
-
-// runUpdater runs the updater, which takes the request once it holds the run
-// lock and installs or rolls back as it asks. A failure before that point
-// takes the request too, so a request still causes at most one attempt.
-// newUpdater makes no network request, so a rollback never needs the saved
-// source to be reachable.
-func runUpdater(ctx context.Context, log *slog.Logger, dataDir, running, source string) (string, error) {
-	updater, err := newUpdater(ctx, log, dataDir, running, source)
-	if err != nil {
-		_, _, takeErr := update.TakeRequest(dataDir)
-		return "", errors.Join(err, takeErr)
-	}
-	installed, err := updater.Run(ctx)
-	switch {
-	case err != nil:
-	case update.Newer(running, installed):
-		log.InfoContext(ctx, "NIAC rolled back", "event", "update.reverted", "to", installed)
-	default:
-		log.InfoContext(ctx, "NIAC updated", "event", "update.installed", "to", installed)
-	}
-	return installed, err
-}
-
-func newUpdater(ctx context.Context, log *slog.Logger, dataDir, running, source string) (*update.Updater, error) {
-	exe, err := os.Executable()
-	if err == nil {
-		exe, err = filepath.EvalSymlinks(exe)
-	}
-	if err != nil {
-		return nil, fmt.Errorf("locate this binary: %w", err)
-	}
-	method, err := update.Detect(ctx, update.ExecRunner, updatepolicy.Product(), runtime.GOOS, exe)
-	if err != nil {
-		return nil, err
-	}
-	gate, err := update.CalloutGate(dataDir, setupComplete(dataDir))
-	if err != nil {
-		return nil, err
-	}
-	src, err := release.ParseSource(
-		source, updatepolicy.Product().Repository, &http.Client{Transport: gate.Transport(nil)},
-	)
-	if err != nil {
-		return nil, err
-	}
-	verifier, err := release.NewVerifier(updatepolicy.Product().Policy())
-	if err != nil {
-		return nil, err
-	}
-	health := daemonHealth(dataDir)
-	if runtime.GOOS == "windows" && !update.HasService(method) {
-		health = binaryHealth(exe)
-	}
-	return &update.Updater{
-		Product:  updatepolicy.Product(),
-		Verifier: verifier,
-		Source:   src,
-		Method:   method,
-		DataDir:  dataDir,
-		Running:  running,
-		GOARCH:   runtime.GOARCH,
-		Health:   health,
-		Log:      log,
-	}, nil
 }
 
 // daemonHealth asks the restarted service, at the port it published in its
@@ -384,35 +177,6 @@ func daemonHealth(dataDir string) func(context.Context, string) error {
 		if err != nil {
 			return err
 		}
-		return checkBuild(want, build.Version, build.UIBuildHash)
+		return update.CheckBuild(want, build.Version, build.UIBuildHash)
 	}
-}
-
-// binaryHealth reads the installed binary's own version: a Windows install
-// with no service has no daemon to ask.
-func binaryHealth(exe string) func(context.Context, string) error {
-	return func(ctx context.Context, want string) error {
-		out, err := update.ExecRunner(ctx, exe, "version", "--json")
-		if err != nil {
-			return err
-		}
-		var build struct {
-			Version     string `json:"version"`
-			UIBuildHash string `json:"uiBuildHash"`
-		}
-		if err = json.Unmarshal(out, &build); err != nil {
-			return fmt.Errorf("read the installed binary's version: %w", err)
-		}
-		return checkBuild(want, build.Version, build.UIBuildHash)
-	}
-}
-
-func checkBuild(want, version, uiBuildHash string) error {
-	if got := strings.TrimPrefix(version, "v"); got != want {
-		return fmt.Errorf("NIAC reports version %q, not %q", got, want)
-	}
-	if uiBuildHash == "" {
-		return errors.New("NIAC reports no uiBuildHash: its web UI is not embedded")
-	}
-	return nil
 }

@@ -11,8 +11,10 @@ import { Tooltip } from '@mustardseednetworks/ui-shared/Tooltip';
 
 import { Button } from '@mustardseednetworks/ui-shared/Button';
 import { CategoryChip } from '@mustardseednetworks/ui-shared/CategoryChip';
+import { X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { TopologyNode } from '../../api/types';
+import { iconSizes } from '../../constants/sizes';
 import { useAppContext } from '../../contexts/AppContext';
 import { sessionPool } from '../runtime/sessionPool';
 import { DeviceAttachmentPool } from './DeviceAttachmentPool';
@@ -54,19 +56,19 @@ export function DeviceDetailsPanel({ device, onClose, onEdit }: DeviceDetailsPan
             <Icon className="w-6 h-6" />
           </div>
           <div>
-            <h3 className="font-semibold text-text-primary">{device.name}</h3>
+            <h3 className="heading-4">{device.name}</h3>
             <p className="text-sm text-text-muted capitalize">{device.type}</p>
           </div>
         </div>
         <Tooltip text={t('topology.deviceDetails.closeTitle')}>
-          <button
-            type="button"
+          <Button
+            variant="ghost"
+            size="sm"
+            iconOnly
             onClick={onClose}
-            className="text-text-muted hover:text-text-primary text-xl"
             aria-label={t('topology.deviceDetails.closeAriaLabel')}
-          >
-            &times;
-          </button>
+            icon={<X className={iconSizes.md} />}
+          />
         </Tooltip>
       </div>
 

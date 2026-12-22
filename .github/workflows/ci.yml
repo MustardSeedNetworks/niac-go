@@ -448,6 +448,69 @@ jobs:
           shortcut-args: open
           icon: 'true'
 
+      # The in-place update against real packages: two versions of the MSI, the
+      # older installed, then updated and rolled back through roots pkg/update.
+      - name: Build two versions of niac.exe
+        shell: bash
+        env:
+          CGO_ENABLED: "0"
+        run: |
+          pkg=github.com/MustardSeedNetworks/niac-go/internal/version
+          for version in 0.0.1 0.0.2; do
+            go build -trimpath -buildvcs=false -ldflags "-s -w -X ${pkg}.Version=${version}" \
+              -o "$(cygpath -u "${RUNNER_TEMP}")/${version}/niac.exe" ./cmd/niac
+          done
+
+      - name: Build the older MSI
+        uses: MustardSeedNetworks/.github/.github/actions/windows-msi@d70e7a20496ee628136af8da7fb7532181e47bf8 # v1.31.2
+        with:
+          product-name: NiAC
+          version: 0.0.1
+          upgrade-code: EFE13CD1-D0A3-4C3F-8472-45E4B792E7BE
+          binary: ${{ runner.temp }}/0.0.1/niac.exe
+          binary-name: niac.exe
+          install-dir-name: NiAC
+          data-dir-name: NiAC
+          service-name: NiACSimulator
+          service-display-name: NiAC Network Simulator Service
+          service-description: Network device simulation service by Mustard Seed Networks
+          port: '8445'
+          npcap: 'true'
+          update-task-name: NiAC Update
+          update-task-args: update --scheduled
+          shortcut-args: open
+          icon: deploy/windows/niac.ico
+          output: ${{ runner.temp }}/niac-0.0.1.msi
+
+      - name: Build the newer MSI
+        uses: MustardSeedNetworks/.github/.github/actions/windows-msi@d70e7a20496ee628136af8da7fb7532181e47bf8 # v1.31.2
+        with:
+          product-name: NiAC
+          version: 0.0.2
+          upgrade-code: EFE13CD1-D0A3-4C3F-8472-45E4B792E7BE
+          binary: ${{ runner.temp }}/0.0.2/niac.exe
+          binary-name: niac.exe
+          install-dir-name: NiAC
+          data-dir-name: NiAC
+          service-name: NiACSimulator
+          service-display-name: NiAC Network Simulator Service
+          service-description: Network device simulation service by Mustard Seed Networks
+          port: '8445'
+          npcap: 'true'
+          update-task-name: NiAC Update
+          update-task-args: update --scheduled
+          shortcut-args: open
+          icon: deploy/windows/niac.ico
+          output: ${{ runner.temp }}/niac-0.0.2.msi
+
+      - name: Update and roll back an installed MSI
+        shell: bash
+        env:
+          CGO_ENABLED: "0"
+          NIAC_TEST_MSI_OLDER: ${{ runner.temp }}\niac-0.0.1.msi
+          NIAC_TEST_MSI_NEWER: ${{ runner.temp }}\niac-0.0.2.msi
+        run: go test -count=1 -v ./internal/updatepolicy
+
       # The CLI's own service commands (roots winservice), after the MSI has
       # removed its registration: refuse a binary outside %ProgramFiles%\NiAC,
       # then install, start, stop and uninstall the one inside it, with the
@@ -494,6 +557,23 @@ jobs:
           Niac @("service", "status")
           Niac @("service", "stop")
           Query "STOPPED"
+
+          # The SCM discards what a service prints, so its log file is all an
+          # operator has: it holds this run, and only SYSTEM and
+          # Administrators can read it.
+          $log = Join-Path $env:ProgramData "NiAC\logs\niac.log"
+          $lines = @(Get-Content $log)
+          $lines | Write-Host
+          foreach ($want in "daemon started as Windows service", "daemon stopped") {
+              if (-not ($lines -match $want)) { throw "$log has no line with '$want'" }
+          }
+          $allowed = "S-1-5-18", "S-1-5-32-544"
+          foreach ($path in $log, (Split-Path $log)) {
+              foreach ($rule in (Get-Acl $path).Access) {
+                  $sid = $rule.IdentityReference.Translate([System.Security.Principal.SecurityIdentifier]).Value
+                  if ($sid -notin $allowed) { throw "$path admits $($rule.IdentityReference)" }
+              }
+          }
           Niac @("service", "start")
           Query "RUNNING"
           Niac @("service", "uninstall")

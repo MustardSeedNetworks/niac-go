@@ -123,10 +123,7 @@ for (const theme of ['light', 'dark']) {
 test('the starting point stays compact', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/new-simulation');
-  await expect(page.getByTestId('wizard-source-tab-start')).toHaveAttribute(
-    'aria-selected',
-    'true',
-  );
+  await expect(page.getByTestId('wizard-source-tab-start')).toBeChecked();
   await expect(page.getByTestId('scenario-pack-hospital')).toBeVisible();
   await expect(page.getByTestId('fleet-domain')).toBeHidden();
   const height = await page

@@ -4,15 +4,15 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/MustardSeedNetworks/niac-go/internal/logtail"
+	"github.com/MustardSeedNetworks/niac-go/internal/logging"
 )
 
 type serviceOptions struct {
 	storagePath string
 	// storageKeep bounds the run history. 0 keeps everything.
 	storageKeep int
-	// log is the end of this process's own log.
-	log logtail.Tail
+	// log is where this process's own log goes.
+	log logging.ProcessLog
 }
 
 func defaultStoragePath() string {

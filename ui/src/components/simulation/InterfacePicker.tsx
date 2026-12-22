@@ -1,9 +1,8 @@
+import { Select } from '@mustardseednetworks/ui-shared/Select';
 import { Tooltip } from '@mustardseednetworks/ui-shared/Tooltip';
-import { Network } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { AttachmentPolicy } from '../../api/fabric-types';
 import type { NetworkInterface } from '../../api/types';
-import { iconSizes } from '../../constants/sizes';
 import { SmallText } from '../../ui/Typography';
 
 interface InterfacePickerProps {
@@ -71,18 +70,14 @@ export function InterfacePicker({
       <label htmlFor="rc-interface" className="block text-xs text-text-muted">
         {t('runtime.interfaceLabel')}
       </label>
-      <div className="relative">
-        <Network
-          className={`absolute left-3 top-1/2 -translate-y-1/2 ${iconSizes.md} text-text-muted`}
-        />
+      <div>
         <Tooltip text={t('runtime.interfaceTitle')}>
-          <select
+          <Select
             id="rc-interface"
             data-testid="runtime-interface"
             value={value}
             onChange={onChange}
             disabled={loading || interfaces.length === 0}
-            className="w-full rounded border border-surface-border bg-bg-elevated py-row pl-10 pr-3 text-sm text-text-primary focus:border-brand-accent focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
           >
             {loading && <option value="">{t('runtime.interfaceLoadingOption')}</option>}
             {!loading && interfaces.length === 0 && (
@@ -103,7 +98,7 @@ export function InterfacePicker({
                 </option>
               );
             })}
-          </select>
+          </Select>
         </Tooltip>
       </div>
       {hint && (

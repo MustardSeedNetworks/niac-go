@@ -5,6 +5,46 @@ All notable changes to NIAC will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.159.0](https://github.com/MustardSeedNetworks/niac-go/compare/v0.158.0...v0.159.0) (2026-12-22)
+
+
+### ⚠ BREAKING CHANGES
+
+* **fabric:** link_down, poe_loss and an admin shutdown now take the far end of the cable down too, and devices reachable only through it go silent. The scenario manifest is version 7: downInterfaces lists the ports a pack serves down from the start, and silentDevices names the devices its findings cut off, which the expected observations no longer count.
+* **snmp:** devices answer these objects differently from older releases. All devices: ifOutQLen is Gauge32, and ipRouteMetric5 and ipRouteInfo are no longer swapped. Switches: the not-accessible dot1qTpFdbAddress is gone. Synthesised walks and the nine generated starter walks: ports of 10G and faster report ifSpeed 4294967295 with the rate in ifHighSpeed. Synthesised walks: MAC addresses are octets, ipAdEntNetMask is an IpAddress, and lldpLocSysName and lldpLocSysDesc carry the name and description.
+
+### Features
+
+* **setup:** recover the setup code without a restart ([#3687](https://github.com/MustardSeedNetworks/niac-go/issues/3687)) ([31f2264](https://github.com/MustardSeedNetworks/niac-go/commit/31f2264d476b84d7d7d1070c4fa9c3a504171825))
+* **snmp:** check walks against the standard MIB modules ([#3679](https://github.com/MustardSeedNetworks/niac-go/issues/3679)) ([8c1bab1](https://github.com/MustardSeedNetworks/niac-go/commit/8c1bab1ef71027f73e551fb907d22ae3b099c75e))
+* **ui:** adopt the shared type and spacing scale (UI-C-NIAC-1) ([#3660](https://github.com/MustardSeedNetworks/niac-go/issues/3660)) ([097c441](https://github.com/MustardSeedNetworks/niac-go/commit/097c44121cf285878cda416597bddb7aa706c1a3))
+
+
+### Bug Fixes
+
+* **cli:** make config diff compare the whole scenario ([#3723](https://github.com/MustardSeedNetworks/niac-go/issues/3723)) ([45049f9](https://github.com/MustardSeedNetworks/niac-go/commit/45049f905d345fc548d363dff29a6d01e6303981))
+* **config:** apply one path rule to every scenario the API loads ([#3716](https://github.com/MustardSeedNetworks/niac-go/issues/3716)) ([af078f7](https://github.com/MustardSeedNetworks/niac-go/commit/af078f70a9bcc7f427aa2034d371e7002b4d4fcc))
+* **config:** keep what a segment's config file declares ([#3727](https://github.com/MustardSeedNetworks/niac-go/issues/3727)) ([abbe031](https://github.com/MustardSeedNetworks/niac-go/commit/abbe031beae26dbf2f9581949e5be2a853d9576a))
+* **fabric:** silence what a dead port cuts off ([#3709](https://github.com/MustardSeedNetworks/niac-go/issues/3709)) ([78c55f6](https://github.com/MustardSeedNetworks/niac-go/commit/78c55f62257aed002820a103caa92dd819f0f552))
+* **ui:** tell a screen reader the replay total is unknown, and end two test races ([#3717](https://github.com/MustardSeedNetworks/niac-go/issues/3717)) ([8e26198](https://github.com/MustardSeedNetworks/niac-go/commit/8e26198cd60773e24c050e9e5fb376cfbaeefc13))
+
+
+### Documentation
+
+* **platform:** record the macOS package cell and why x86_64 Windows is open ([#3719](https://github.com/MustardSeedNetworks/niac-go/issues/3719)) ([a64b68f](https://github.com/MustardSeedNetworks/niac-go/commit/a64b68f412bc9b3b0b4cf0a7f9bb2eb238f4a240))
+* **schema:** correct loop_time and file_name, and check the man pages ([#3724](https://github.com/MustardSeedNetworks/niac-go/issues/3724)) ([ab7854e](https://github.com/MustardSeedNetworks/niac-go/commit/ab7854e7c14bbac8418be485afd6e11d36ef3ae7))
+
+
+### Tests
+
+* **e2e:** cover scenario merge, replay end and alert policy restart ([#3707](https://github.com/MustardSeedNetworks/niac-go/issues/3707)) ([bf12acc](https://github.com/MustardSeedNetworks/niac-go/commit/bf12accc3380dda72fedd4845bae130a4adbceb3))
+* **e2e:** pick the device list view by its label in pack-scale ([#3704](https://github.com/MustardSeedNetworks/niac-go/issues/3704)) ([a31d24f](https://github.com/MustardSeedNetworks/niac-go/commit/a31d24f6e644266d05d658d5274fca53a2204adc))
+
+
+### Miscellaneous
+
+* **hooks:** fail loudly when git would run no hooks ([#3725](https://github.com/MustardSeedNetworks/niac-go/issues/3725)) ([a39fd0c](https://github.com/MustardSeedNetworks/niac-go/commit/a39fd0c9d388761ddad1ab1f394fe8d083ec25a4))
+
 ## [0.158.0](https://github.com/MustardSeedNetworks/niac-go/compare/v0.157.0...v0.158.0) (2026-12-22)
 
 

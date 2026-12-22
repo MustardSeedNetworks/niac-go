@@ -6,6 +6,7 @@ import (
 	"io/fs"
 	"log/slog"
 	"net/http"
+	"runtime"
 	"strings"
 	"syscall"
 
@@ -15,6 +16,7 @@ import (
 	"github.com/MustardSeedNetworks/roots/pkg/redact"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/api/auth"
+	"github.com/MustardSeedNetworks/niac-go/internal/logging"
 )
 
 // Every failed request is answered through roots apierr (ADR 0006): a
@@ -173,13 +175,18 @@ var errNoSimulation = apierr.New(
 	"Start a scenario on the Simulation page or with `niac simulation start -i <interface> --scenario <name>`, then retry.",
 )
 
+// daemonLog names the daemon's log and where it is on this platform.
+func daemonLog() string {
+	return "daemon log (" + logging.DaemonLogPlace(runtime.GOOS) + ")"
+}
+
 // internalFault is a fault inside the daemon, said in the operator's terms:
 // what could not be done. The cause is logged under the request ID the
 // response quotes, never sent.
 func internalFault(cause error, message string) *apierr.Error {
 	return apierr.Wrap(cause, apierr.Internal, message,
 		"Retry once. If it fails again, report the request ID shown with this error; "+
-			"the daemon log (niac.error.log) records the cause under it.")
+			"the "+daemonLog()+" records the cause under it.")
 }
 
 // sessionIDHint is the rule a scenario (session) ID must follow.

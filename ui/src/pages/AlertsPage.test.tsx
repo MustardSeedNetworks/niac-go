@@ -6,19 +6,28 @@
  * to `error.message`, and the two alert inputs are reachable by their visible
  * labels rather than only by placeholder.
  */
-import { screen, waitFor } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { act, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { ApiError } from '../api/errors';
 import i18n from '../i18n';
 import { renderWithResources as render } from '../test/renderWithResources';
 import { AlertsPage } from './AlertsPage';
 
 const fetchAlerts = vi.fn();
 const fetchStats = vi.fn();
+const updateAlerts = vi.fn();
 
 vi.mock('../api/client', () => ({
   fetchAlerts: () => fetchAlerts(),
   fetchStats: (sessionId: string) => fetchStats(sessionId),
-  updateAlerts: vi.fn(),
+  updateAlerts: (...args: unknown[]) => updateAlerts(...args),
+}));
+
+// This isolated page fixture represents an authenticated operator.
+vi.mock('../contexts/ScopeContext', () => ({
+  useActionPermission: () => ({ disabled: false }),
 }));
 
 vi.mock('../contexts/AppContext', () => ({
@@ -29,11 +38,16 @@ describe('AlertsPage', () => {
   beforeEach(async () => {
     fetchAlerts.mockReset();
     fetchStats.mockReset();
+    updateAlerts.mockReset();
     await i18n.changeLanguage('en');
   });
 
   it('labels the threshold and webhook inputs', async () => {
-    fetchAlerts.mockResolvedValue({ packetsThreshold: 100, webhookUrl: 'https://x.test/h' });
+    fetchAlerts.mockResolvedValue({
+      packetsThreshold: 100,
+      webhookUrl: 'https://x.test/h',
+      revision: 'r1',
+    });
     render(<AlertsPage />);
 
     // The inputs render as soon as the fetch resolves; their values are
@@ -58,7 +72,7 @@ describe('AlertsPage', () => {
   });
 
   it('localizes the actions, the field help and the intro link (niac-go#2403)', async () => {
-    fetchAlerts.mockResolvedValue({ packetsThreshold: 100, webhookUrl: '' });
+    fetchAlerts.mockResolvedValue({ packetsThreshold: 100, webhookUrl: '', revision: 'r1' });
     await i18n.changeLanguage('es');
     render(<AlertsPage />);
 
@@ -71,5 +85,38 @@ describe('AlertsPage', () => {
     );
     expect(screen.getByText('--webhook-allowed-host').tagName).toBe('CODE');
     expect(screen.queryByText(/Save alerts|Reset/)).not.toBeInTheDocument();
+  });
+
+  it('saves against the version it was filled from, not one fetched while typing', async () => {
+    const opened = { packetsThreshold: 100, webhookUrl: '', revision: 'opened' };
+    const theirs = { packetsThreshold: 900, webhookUrl: '', revision: 'theirs' };
+    fetchAlerts.mockResolvedValue(opened);
+    updateAlerts.mockRejectedValue(new ApiError('Someone else changed it', 409, 'conflict'));
+    const client = new QueryClient();
+    const user = userEvent.setup();
+    render(
+      <QueryClientProvider client={client}>
+        <AlertsPage />
+      </QueryClientProvider>,
+    );
+    const threshold = await screen.findByTestId('alert-packet-threshold');
+    await waitFor(() => expect(threshold).toHaveValue(100));
+    await user.clear(threshold);
+    await user.type(threshold, '200');
+
+    fetchAlerts.mockResolvedValue(theirs);
+    await act(() => client.refetchQueries());
+    await user.click(screen.getByTestId('alert-save'));
+
+    await waitFor(() =>
+      expect(updateAlerts).toHaveBeenCalledWith(
+        { packetsThreshold: 200, webhookUrl: '' },
+        'opened',
+      ),
+    );
+    // The typed value stays until the operator resets to the saved policy.
+    expect(threshold).toHaveValue(200);
+    await user.click(screen.getByRole('button', { name: 'Reset' }));
+    expect(threshold).toHaveValue(900);
   });
 });

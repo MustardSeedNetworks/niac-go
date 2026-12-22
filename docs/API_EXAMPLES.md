@@ -123,6 +123,7 @@ curl -X PUT \
   -H "Authorization: Bearer $NIAC_API_TOKEN" \
   -H "X-CSRF-Token: $CSRF_TOKEN" \
   -H "Content-Type: application/json" \
+  -H 'If-Match: *' \
   -d '{
     "content": "devices:\n  - name: router1\n    type: router\n    ip_addresses:\n      - 192.168.1.1"
   }' \
@@ -194,9 +195,10 @@ curl -X PUT \
   -H "Authorization: Bearer $NIAC_API_TOKEN" \
   -H "X-CSRF-Token: $CSRF_TOKEN" \
   -H "Content-Type: application/json" \
+  -H 'If-Match: *' \
   -d '{
-    "packets_threshold": 100000,
-    "webhook_url": "http://alertmanager:9093/api/v1/alerts"
+    "packetsThreshold": 100000,
+    "webhookUrl": "https://hooks.example.com/niac"
   }' \
   https://localhost:8445/api/v1/alerts
 ```
@@ -262,6 +264,9 @@ def update_config(yaml_content):
     headers_with_csrf = headers.copy()
     headers_with_csrf["X-CSRF-Token"] = csrf_token
     headers_with_csrf["Content-Type"] = "application/json"
+    # Replaces the configuration whatever it is now. To refuse the save when
+    # someone else changed it, send the ETag of the GET you started from.
+    headers_with_csrf["If-Match"] = "*"
 
     payload = {"content": yaml_content}
 
@@ -427,7 +432,8 @@ async function updateConfig(yamlContent) {
     method: 'PUT',
     headers: {
       ...headers,
-      'X-CSRF-Token': csrfToken
+      'X-CSRF-Token': csrfToken,
+      'If-Match': '*'
     },
     body: JSON.stringify({ content: yamlContent })
   });
@@ -580,6 +586,7 @@ $csrfToken = $csrfResponse.token
 $headersWithCsrf = $headers + @{
     "X-CSRF-Token" = $csrfToken
     "Content-Type" = "application/json"
+    "If-Match" = "*"
 }
 
 $configContent = Get-Content -Path "config.yaml" -Raw

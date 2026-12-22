@@ -47,8 +47,8 @@ describe('DevicesStep', () => {
     );
 
     expect(screen.getByTestId('yaml-editor')).toBeInTheDocument();
-    expect(screen.getByRole('tab', { name: 'Visual topology' })).toBeDisabled();
-    expect(screen.getByRole('tab', { name: 'Behaviors' })).toBeDisabled();
+    expect(screen.getByRole('radio', { name: 'Visual topology' })).toBeDisabled();
+    expect(screen.getByRole('radio', { name: 'Behaviors' })).toBeDisabled();
     expect(screen.getByText(/must be edited in YAML/)).toBeVisible();
   });
 
@@ -70,17 +70,17 @@ describe('DevicesStep', () => {
     );
 
     expect(screen.getByTestId('topology-composer')).toBeInTheDocument();
-    await user.click(screen.getByRole('tab', { name: 'YAML' }));
+    await user.click(screen.getByRole('radio', { name: 'YAML' }));
     expect(screen.getByTestId('yaml-editor')).toBeInTheDocument();
     expect(onSave).not.toHaveBeenCalled();
 
-    await user.click(screen.getByRole('tab', { name: 'Behaviors' }));
+    await user.click(screen.getByRole('radio', { name: 'Behaviors' }));
     expect(onSave).toHaveBeenCalledTimes(1);
     expect(screen.getByTestId('behavior-composer')).toBeInTheDocument();
-    await user.click(screen.getByRole('tab', { name: 'YAML' }));
+    await user.click(screen.getByRole('radio', { name: 'YAML' }));
     expect(screen.getByTestId('yaml-editor')).toBeInTheDocument();
 
-    await user.click(screen.getByRole('tab', { name: 'Visual topology' }));
+    await user.click(screen.getByRole('radio', { name: 'Visual topology' }));
     expect(onSave).toHaveBeenCalledTimes(2);
     expect(screen.getByTestId('topology-composer')).toBeInTheDocument();
   });

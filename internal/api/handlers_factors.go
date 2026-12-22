@@ -145,6 +145,8 @@ func (s *Server) handleTOTPConfirm(w http.ResponseWriter, r *http.Request) {
 	err := s.account.ConfirmTOTP(claims, req.Code)
 	switch {
 	case err == nil:
+		authlog.FactorChanged(r.Context(), s.logger, r, authlog.EventFactorEnrolled, authlog.FactorTOTP,
+			s.clientIP(r), claims.Username)
 		w.WriteHeader(http.StatusNoContent)
 	case errors.Is(err, totp.ErrInvalidCode):
 		writeAPIError(w, r, errTOTPCode)
@@ -169,6 +171,8 @@ func (s *Server) handleTOTPDisable(w http.ResponseWriter, r *http.Request) {
 	err := s.account.DisableTOTP(req.Code)
 	switch {
 	case err == nil:
+		authlog.FactorChanged(r.Context(), s.logger, r, authlog.EventFactorRemoved, authlog.FactorTOTP,
+			s.clientIP(r), claims.Username)
 		w.WriteHeader(http.StatusNoContent)
 	case errors.Is(err, lockout.ErrLocked):
 		authlog.Forbidden(r.Context(), s.logger, r, authlog.ReasonLocked, s.clientIP(r), claims.Username)
@@ -198,6 +202,7 @@ func (s *Server) handleChangePassword(w http.ResponseWriter, r *http.Request) {
 	}
 	tokens, err := s.account.ChangePassword(r.Context(), s.clientIP(r), claims, req.CurrentPassword, req.NewPassword)
 	if err == nil || errors.Is(err, passwordchange.ErrSignInAgain) {
+		authlog.Succeeded(r.Context(), s.logger, r, authlog.EventPasswordChanged, s.clientIP(r), claims.Username)
 		s.republishCLITokenAfter(r.Context(), "password")
 	}
 	if rejection, isPolicy := errors.AsType[*passwordpolicy.Rejection](err); isPolicy {

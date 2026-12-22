@@ -93,6 +93,7 @@ func TestServerHandleConfigUpdateReloadsStack(t *testing.T) {
 		"/api/v1/config",
 		strings.NewReader(`{"content":`+strconvJSON(updatedConfigYAML)+`}`),
 	)
+	req.Header.Set("If-Match", anyRevision)
 
 	server.handleConfig(rec, req)
 
@@ -144,6 +145,7 @@ func TestServerHandleAlertsLifecycle(t *testing.T) {
 	rec = httptest.NewRecorder()
 	body := `{"packetsThreshold":12345,"webhookUrl":"https://hooks.example.com"}`
 	req = httptest.NewRequest(http.MethodPut, "/api/v1/alerts", strings.NewReader(body))
+	req.Header.Set("If-Match", anyRevision)
 	server.handleAlerts(rec, req)
 
 	if rec.Code != http.StatusOK {

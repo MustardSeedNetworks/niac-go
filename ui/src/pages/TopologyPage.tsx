@@ -31,9 +31,13 @@ import { useDeviceTypeLabels } from '../hooks/useDeviceTypeLabels';
 import '@xyflow/react/dist/style.css';
 import { Button } from '@mustardseednetworks/ui-shared/Button';
 import { Card } from '@mustardseednetworks/ui-shared/Card';
+import { SearchInput } from '@mustardseednetworks/ui-shared/SearchInput';
+import { SegmentedControl } from '@mustardseednetworks/ui-shared/SegmentedControl';
+import { Select } from '@mustardseednetworks/ui-shared/Select';
 import { Tooltip } from '@mustardseednetworks/ui-shared/Tooltip';
 import { Network, Radar, RefreshCw } from 'lucide-react';
 import type { TopologyNode } from '../api/types';
+import { iconSizes } from '../constants/sizes';
 import { useAppContext, useAppState } from '../contexts/AppContext';
 import { useTopologyResource } from '../hooks/usePageResources';
 import { useResourceError } from '../hooks/useResourceError';
@@ -511,44 +515,23 @@ export function TopologyPage() {
             </div>
 
             <div className="flex flex-wrap items-center gap-compact">
-              <div
-                className="inline-flex rounded-lg border border-surface-border bg-bg-base/40 p-0.5"
-                role="tablist"
-                aria-label={t('topology.header.viewTabsAriaLabel')}
-              >
-                <Tooltip text={t('topology.header.graphTabTitle')}>
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={view === 'graph'}
-                    onClick={() => setView('graph')}
-                    className={`flex items-center gap-1.5 rounded px-3 py-compact text-xs font-medium transition-colors ${
-                      view === 'graph'
-                        ? 'bg-status-info/20 text-status-info-strong'
-                        : 'text-text-muted hover:bg-surface-hover hover:text-text-primary'
-                    }`}
-                  >
-                    <Network className="w-3.5 h-3.5" />
-                    {t('topology.header.graphTabLabel')}
-                  </button>
-                </Tooltip>
-                <Tooltip text={t('topology.header.neighborsTabTitle')}>
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={view === 'neighbors'}
-                    onClick={() => setView('neighbors')}
-                    className={`flex items-center gap-1.5 rounded px-3 py-compact text-xs font-medium transition-colors ${
-                      view === 'neighbors'
-                        ? 'bg-status-info/20 text-status-info-strong'
-                        : 'text-text-muted hover:bg-surface-hover hover:text-text-primary'
-                    }`}
-                  >
-                    <Radar className="w-3.5 h-3.5" />
-                    {t('topology.header.neighborsTabLabel')}
-                  </button>
-                </Tooltip>
-              </div>
+              <SegmentedControl
+                label={t('topology.header.viewTabsAriaLabel')}
+                value={view}
+                onChange={(next) => setView(next === 'neighbors' ? 'neighbors' : 'graph')}
+                options={[
+                  {
+                    value: 'graph',
+                    label: t('topology.header.graphTabLabel'),
+                    icon: <Network className={iconSizes.sm} />,
+                  },
+                  {
+                    value: 'neighbors',
+                    label: t('topology.header.neighborsTabLabel'),
+                    icon: <Radar className={iconSizes.sm} />,
+                  },
+                ]}
+              />
               <Button
                 variant="primary"
                 size="sm"
@@ -602,37 +585,20 @@ export function TopologyPage() {
                       pill is highlighted; clicking another re-runs the
                       layout and persists the choice. Hierarchical is the
                       default (rings get hard to read past ~6 devices). */}
-                  {/* role/aria-pressed pattern (not radiogroup) — biome's
-                      a11y rule says role="radio" wants a real <input
-                      type="radio">. The interaction here is the same as
-                      the existing Graph/Neighbors view picker above,
-                      which uses tablist; we use aria-pressed instead so
-                      either pattern (radio or toggle) reads cleanly. */}
-                  <div className="inline-flex rounded-lg border border-surface-border bg-bg-base/40 p-0.5">
-                    {LAYOUT_MODES.map((mode) => {
-                      const active = layoutMode === mode;
-                      const copy = layoutModeCopy[mode];
-                      return (
-                        <Tooltip text={copy.description} key={mode}>
-                          <button
-                            type="button"
-                            aria-pressed={active}
-                            aria-label={t('topology.header.layoutModeAriaLabel', {
-                              label: copy.label,
-                            })}
-                            onClick={() => handleLayoutModeChange(mode)}
-                            className={`rounded px-2.5 py-compact text-xs font-medium transition-colors ${
-                              active
-                                ? 'bg-status-info/20 text-status-info-strong'
-                                : 'text-text-muted hover:bg-surface-hover hover:text-text-primary'
-                            }`}
-                          >
-                            {copy.label}
-                          </button>
-                        </Tooltip>
-                      );
+                  <SegmentedControl
+                    label={t('topology.header.layoutModeAriaLabel', {
+                      label: layoutModeCopy[layoutMode].label,
                     })}
-                  </div>
+                    value={layoutMode}
+                    onChange={(next) => {
+                      const mode = LAYOUT_MODES.find((candidate) => candidate === next);
+                      if (mode) handleLayoutModeChange(mode);
+                    }}
+                    options={LAYOUT_MODES.map((mode) => ({
+                      value: mode,
+                      label: layoutModeCopy[mode].label,
+                    }))}
+                  />
                 </>
               )}
             </div>
@@ -644,21 +610,23 @@ export function TopologyPage() {
               groups visually with the title/buttons row above. */}
           {view === 'graph' && (
             <div className="mt-heading flex flex-col gap-compact sm:flex-row sm:items-center">
-              <input
-                type="search"
+              <SearchInput
+                size="sm"
                 value={search}
-                onChange={(e) => setSearch(e.target.value)}
+                onValueChange={setSearch}
+                label={t('topology.header.searchAriaLabel')}
+                clearLabel={tCommon('accessibility.clearSearch')}
                 placeholder={t('topology.header.searchPlaceholder')}
-                aria-label={t('topology.header.searchAriaLabel')}
-                className="w-full sm:w-64 rounded-md border border-surface-border bg-bg-base/40 px-3 py-compact-md text-xs text-text-primary placeholder:text-text-muted focus:border-status-info/40 focus:outline-none focus:ring-1 focus:ring-status-info/30"
+                className="sm:w-64"
               />
               {availableSites.length > 1 && (
-                <select
+                <Select
+                  size="sm"
                   value={activeSite ?? ''}
                   onChange={(e) => handleSiteChange(e.target.value || null)}
                   aria-label={t('topology.header.siteFilterAriaLabel')}
                   data-testid="topology-site-filter"
-                  className="w-full sm:w-auto rounded-md border border-surface-border bg-bg-base/40 px-3 py-compact-md text-xs text-text-primary focus:border-status-info/40 focus:outline-none focus:ring-1 focus:ring-status-info/30"
+                  className="sm:w-auto"
                 >
                   <option value="">{t('topology.header.allSites')}</option>
                   {availableSites.map((site) => (
@@ -666,7 +634,7 @@ export function TopologyPage() {
                       {site}
                     </option>
                   ))}
-                </select>
+                </Select>
               )}
               {availableTypes.length > 0 && (
                 <div className="flex flex-wrap items-center gap-1.5">
@@ -684,30 +652,22 @@ export function TopologyPage() {
                         }
                         key={type}
                       >
-                        <button
-                          type="button"
-                          onClick={() => toggleType(type)}
+                        <Button
+                          variant={active ? 'secondary' : 'ghost'}
+                          size="xs"
                           aria-pressed={active}
-                          className={`rounded-full border px-2.5 py-0.5 text-[11px] font-medium transition-colors ${
-                            active
-                              ? 'border-status-info/40 bg-status-info/20 text-status-info-strong'
-                              : 'border-surface-border bg-bg-base/40 text-text-muted hover:bg-surface-hover hover:text-text-primary'
-                          }`}
+                          onClick={() => toggleType(type)}
                         >
                           {deviceTypeLabels[normalizeDeviceType(type)]}
-                        </button>
+                        </Button>
                       </Tooltip>
                     );
                   })}
                   {activeTypes.size > 0 && (
                     <Tooltip text={t('topology.header.clearTypeFiltersTitle')}>
-                      <button
-                        type="button"
-                        onClick={() => setActiveTypes(new Set())}
-                        className="rounded-full px-cell py-0.5 text-[11px] font-medium text-text-muted hover:text-text-primary underline-offset-2 hover:underline"
-                      >
+                      <Button variant="link" size="xs" onClick={() => setActiveTypes(new Set())}>
                         {tCommon('buttons.clear')}
-                      </button>
+                      </Button>
                     </Tooltip>
                   )}
                 </div>
