@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=NiAC
+GenericName=Network Device Simulator
+Comment=Open the NiAC network device simulator page in your browser
+Exec=niac open
+Icon=niac
+Terminal=false
+Categories=Network;Monitor;
+Keywords=network;simulator;snmp;lldp;

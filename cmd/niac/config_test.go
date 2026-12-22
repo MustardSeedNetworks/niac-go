@@ -2,12 +2,15 @@ package main
 
 import (
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/spf13/cobra"
+
+	"github.com/MustardSeedNetworks/niac-go/internal/config"
 )
 
 func newTestRootCommand() *cobra.Command {
@@ -247,6 +250,49 @@ func TestConfigMergeCommand(t *testing.T) {
 	}
 	// Verify base MAC (:55) for router-1 is replaced
 	// (switch-1 keeps its original MAC which also ends in a different value)
+}
+
+// The three files of a merge can sit in three directories. The walks and the
+// capture the inputs name have to be found from the output's.
+func TestConfigMergeKeepsFilesReachable(t *testing.T) {
+	root := t.TempDir()
+	document := func(name string, id int) string {
+		return fmt.Sprintf(`capture_playbacks: [{file_name: %s.pcap}]
+devices:
+  - name: %s
+    type: router
+    mac: "02:00:00:00:00:0%d"
+    ips: [10.0.0.%d]
+    snmp_agent: {community: lab, walk_file: walks/%s.walk}
+`, name, name, id, id, name)
+	}
+	inputs := make([]string, 0, 3)
+	for id, name := range []string{"one", "two"} {
+		walks := filepath.Join(root, name, "walks")
+		if err := os.MkdirAll(walks, 0o750); err != nil {
+			t.Fatal(err)
+		}
+		writeFile(t, walks, name+".walk", ".1.3.6.1.2.1.1.1.0 = STRING: "+name+"\n")
+		inputs = append(inputs, writeFile(t, filepath.Join(root, name), "net.yaml", document(name, id+1)))
+	}
+	output := filepath.Join(root, "merged.yaml")
+
+	if err := runConfigMerge(append(inputs, output)); err != nil {
+		t.Fatal(err)
+	}
+	merged, err := config.Load(output)
+	if err != nil {
+		t.Fatalf("the merged file does not load: %v", err)
+	}
+	for i, name := range []string{"one", "two"} {
+		want := filepath.Join(root, name, "walks", name+".walk")
+		if got := merged.Devices[i].SNMPConfig.WalkFile; got != want {
+			t.Errorf("%s walk = %q, want %q", name, got, want)
+		}
+	}
+	if got := merged.CapturePlayback.FileName; got != filepath.Join("two", "two.pcap") {
+		t.Errorf("capture = %q, want it relative to the output", got)
+	}
 }
 
 // Merge shares checkOutputNotExists with export; it gets its own test because

@@ -155,7 +155,7 @@ func runTopologyExport(ctx context.Context, options *topologyOptions) error {
 
 	// Write output
 	if options.outputFile != "" {
-		if writeErr := os.WriteFile(options.outputFile, []byte(output), 0o600); writeErr != nil {
+		if writeErr := writeSafeFile(options.outputFile, []byte(output)); writeErr != nil {
 			return fmt.Errorf("failed to write to file %s: %w", options.outputFile, writeErr)
 		}
 		fmt.Fprintf(os.Stderr, "Topology exported to %s\n", options.outputFile)

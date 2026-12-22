@@ -100,7 +100,7 @@ func runMibZipExpand(inputFile, outputFile string) error {
 	}
 
 	content := formatWalkEntries(entries)
-	if writeErr := os.WriteFile(filepath.Clean(outputFile), []byte(content), 0o600); writeErr != nil {
+	if writeErr := writeSafeFile(outputFile, []byte(content)); writeErr != nil {
 		return fmt.Errorf("failed to write expanded walk file: %w", writeErr)
 	}
 

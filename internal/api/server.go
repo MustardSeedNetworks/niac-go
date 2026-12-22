@@ -24,9 +24,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"net"
-	"net/http"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -262,6 +262,9 @@ type ReplayState struct {
 	Passes uint64 `json:"passes"`
 	// PacketsFiltered counts packets skipped by bpfFilter in the current pass.
 	PacketsFiltered uint64 `json:"packetsFiltered"`
+	// Error is why the last replay ended before its last pass; omitted while
+	// one runs and after one that finished or was stopped.
+	Error string `json:"error,omitempty"`
 }
 
 // ReplayManager controls PCAP playback from the API server.
@@ -295,7 +298,6 @@ type ServerConfig struct {
 	ReleaseTrain string
 	UIBuildHash  string
 	Topology     topology.Graph
-	Alert        AlertConfig
 	// CertDir is the directory the self-signed cert+key default to when
 	// CertFile and KeyFile are not explicitly set. Empty is resolved by
 	// CertLocator.
@@ -318,6 +320,14 @@ type ServerConfig struct {
 	// libraryroot.Default(). InstallPack writes to it — see PackInstallFunc.
 	LibraryRoot string
 	InstallPack PackInstallFunc
+	// SupportBundle writes redacted diagnostics for the library at root, or for
+	// the daemon alone when root is empty. BackupLibrary writes the library at
+	// root as an archive RestoreLibrary accepts.
+	SupportBundle func(root string, out io.Writer) error
+	BackupLibrary func(root string, out io.Writer) error
+	// RestoreLibrary replaces the library at root with a backup. Like
+	// InstallPack it is the daemon's, which queues the library's writers.
+	RestoreLibrary func(archive io.Reader, root string) error
 	// RequestRestart asks the process to shut down gracefully and start the
 	// daemon again (re-exec in place on macOS and Linux, inside the service
 	// on Windows). Simulations come back; every session ends. Nil without a
@@ -497,11 +507,14 @@ type Server struct {
 	// Read it through deviceBudget.
 	maxDevices         int
 	logger             *slog.Logger
-	httpServer         *http.Server
+	serving            *httpserver.Serving
 	lastAlert          uint64
 	alertFiring        bool
 	lastAlertAt        time.Time
 	alertMu            sync.RWMutex
+	alert              AlertConfig
+	alertPolicyErr     error // why alerts.json could not be used; nil once a policy is saved
+	alertSaveMu        sync.Mutex
 	configMu           sync.RWMutex
 	configMutationMu   sync.Mutex
 	simulations        map[string]simulationAPIState
@@ -709,10 +722,20 @@ func (s *Server) TokenScopeCounts() (int, int, int) {
 // tests that need to issue HTTP requests against a randomly-bound
 // daemon.
 func (s *Server) BoundAddr() string {
-	if s.httpServer == nil {
+	ln := s.listener.Load()
+	if ln == nil {
 		return ""
 	}
-	return s.httpServer.Addr
+	return ln.Addr().String()
+}
+
+// ServeFailed delivers the error that stopped the API listener after a
+// successful Start. It is nil, and so never ready, when there is no listener.
+func (s *Server) ServeFailed() <-chan error {
+	if s.serving == nil {
+		return nil
+	}
+	return s.serving.Err()
 }
 
 // Start boots the HTTPS listener.
@@ -729,6 +752,7 @@ func (s *Server) Start() error {
 	if err := s.openUpdateChecker(); err != nil {
 		return err
 	}
+	s.openAlertPolicy()
 	if s.cfg.Addr != "" {
 		if err := s.startAPIListener(); err != nil {
 			return err
@@ -739,7 +763,6 @@ func (s *Server) Start() error {
 	}
 
 	s.startBackgroundTasks()
-	s.updateAlertConfig(s.cfg.Alert)
 
 	return nil
 }
@@ -765,8 +788,8 @@ func (s *Server) Shutdown(ctx context.Context) error {
 		s.csrf.Stop()
 	}
 
-	if s.httpServer != nil {
-		if err := s.httpServer.Shutdown(ctx); err != nil {
+	if s.serving != nil {
+		if err := s.serving.Drain(ctx); err != nil {
 			s.logger.ErrorContext(ctx, "Error shutting down HTTP server", "error", err)
 			errs = append(errs, err)
 		}
@@ -822,13 +845,7 @@ func (s *Server) startAPIListener() error {
 	if err = s.account.EnablePasskeys(passkey.ConfigFor(s.cfg.PublicOrigin, port, passkeyDisplayName)); err != nil {
 		s.logger.Warn("Passkeys are off", "event", "auth.passkey.disabled", "error", err)
 	}
-	s.httpServer = newSecureHTTPServer(ln.Addr().String(), s.loopbackHostGuard(s.apiHandler()))
-	go func() {
-		if serveErr := s.httpServer.Serve(ln); serveErr != nil &&
-			!errors.Is(serveErr, http.ErrServerClosed) {
-			s.logger.Error("API server (TLS) stopped", "error", serveErr)
-		}
-	}()
+	s.serving = httpserver.Start(newSecureHTTPServer(ln.Addr().String(), s.loopbackHostGuard(s.apiHandler())), ln)
 	return nil
 }
 

@@ -113,10 +113,14 @@ func (d *Daemon) persistedSimulationRequests() (map[string]activeSimulationEntry
 		return requests, nil
 	}
 	if errors.Is(err, errUnusableRecoveryState) {
-		// Startup sets this aside, so reaching here means something wrote an
-		// unusable file afterwards. A start must still succeed: the whole
-		// defect in #2092 was a stale file turning every start into a 500.
-		logging.Warningf("ignoring unusable recovery state %s: %v", d.cfg.RecoveryPath, err)
+		// Startup could not set it aside, or something wrote it since. A start
+		// must still succeed (#2092), and the caller is about to replace the
+		// file, which can hold the operator's only list of saved sessions.
+		aside, asideErr := quarantineRecoveryState(d.cfg.RecoveryPath)
+		if asideErr != nil {
+			return nil, fmt.Errorf("%w; and it could not be set aside: %w", err, asideErr)
+		}
+		logging.Warningf("unusable recovery state set aside as %s: %v", aside, err)
 
 		return requests, nil
 	}
@@ -385,7 +389,7 @@ func migrateRecoveryState(state *activeSimulationState) error {
 // quarantineRecoveryState renames unusable state aside, keeping the bytes for
 // diagnosis while leaving nothing behind that a later start would read.
 func quarantineRecoveryState(path string) (string, error) {
-	aside := fmt.Sprintf("%s.unusable-%s", path, time.Now().UTC().Format("20060102T150405Z"))
+	aside := fmt.Sprintf("%s.unusable-%s", path, time.Now().UTC().Format("20060102T150405.000000000Z"))
 	if err := os.Rename(path, aside); err != nil {
 		return "", err
 	}

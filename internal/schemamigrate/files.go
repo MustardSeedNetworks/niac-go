@@ -106,7 +106,7 @@ func Backup(path string, source []byte, mode fs.FileMode, backupDir string) erro
 	if err = root.MkdirAll(filepath.Dir(relative), backupDirMode); err != nil {
 		return fmt.Errorf("back up %s: %w", path, err)
 	}
-	if err = root.WriteFile(relative, source, mode); err != nil {
+	if err = atomicfile.WriteFileIn(root, relative, source, mode); err != nil {
 		return fmt.Errorf("back up %s: %w", path, err)
 	}
 	return nil

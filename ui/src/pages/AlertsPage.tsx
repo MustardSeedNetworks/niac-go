@@ -140,6 +140,7 @@ function AlertConfigCard({ recentErrors }: { recentErrors: number }) {
                 {(control) => (
                   <Input
                     {...control}
+                    data-testid="alert-webhook-url"
                     placeholder="https://hooks.example.com/niac"
                     value={webhook}
                     onChange={(event) => {
@@ -151,13 +152,18 @@ function AlertConfigCard({ recentErrors }: { recentErrors: number }) {
                 )}
               </FormField>
             </div>
-            {savedMessage && <Alert tone="success">{savedMessage}</Alert>}
+            {savedMessage && (
+              <Alert tone="success" data-testid="alert-saved">
+                {savedMessage}
+              </Alert>
+            )}
             <div className="flex flex-wrap gap-2">
               <ActionButton
                 action="edit"
                 variant="primary"
                 disabled={!dirty || saving}
                 onClick={commit}
+                data-testid="alert-save"
                 title={t('alerts.page.saveHelp')}
               >
                 {saving ? t('alerts.page.savingButton') : t('alerts.page.saveButton')}

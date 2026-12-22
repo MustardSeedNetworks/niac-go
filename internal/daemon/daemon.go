@@ -12,6 +12,8 @@ import (
 	"sync"
 	"time"
 
+	"github.com/MustardSeedNetworks/niac-go/internal/support"
+
 	"github.com/MustardSeedNetworks/roots/pkg/ifpolicy"
 	frl "github.com/MustardSeedNetworks/roots/pkg/ratelimit"
 	"github.com/MustardSeedNetworks/roots/pkg/supervise"
@@ -30,7 +32,6 @@ import (
 	"github.com/MustardSeedNetworks/niac-go/internal/libraryroot"
 	"github.com/MustardSeedNetworks/niac-go/internal/logging"
 	"github.com/MustardSeedNetworks/niac-go/internal/protocols"
-	"github.com/MustardSeedNetworks/niac-go/internal/replay"
 	"github.com/MustardSeedNetworks/niac-go/internal/storage"
 	"github.com/MustardSeedNetworks/niac-go/internal/updatepolicy"
 )
@@ -74,6 +75,9 @@ type Config struct {
 	// api.ServerConfig.TokenFile. When non-empty, the daemon's SIGHUP
 	// handler re-reads this path on each signal.
 	TokenFile string
+	// RecentLog is the end of the process log, for a support bundle; nil when
+	// the process keeps none.
+	RecentLog func() []byte
 	// DataDir is where the API keeps the human login's private files
 	// (api.ServerConfig.DataDir).
 	DataDir     string
@@ -304,6 +308,9 @@ func (d *Daemon) Start() error {
 		PublicOrigin:        d.cfg.PublicOrigin,
 		DataDir:             d.cfg.DataDir,
 		InstallPack:         d.InstallPack,
+		SupportBundle:       d.supportBundle,
+		BackupLibrary:       support.Backup,
+		RestoreLibrary:      d.restoreLibrary,
 		RequestRestart:      d.RequestRestart,
 		UpdateProduct:       updatepolicy.Product(),
 		StartUpdateTrigger:  updatepolicy.StartTrigger,
@@ -932,44 +939,6 @@ func expandPath(path string) string {
 	}
 	// Clean the path to remove any .. or . elements
 	return filepath.Clean(path)
-}
-
-// newReplayController returns the API's replay manager over a
-// replay.Controller bound to engine.
-func newReplayController(engine capture.PacketSender, debugLevel int) api.ReplayManager {
-	return replayManager{controller: replay.New(engine, debugLevel)}
-}
-
-// replayManager serves a replay.Controller as api.ReplayManager. The replay
-// package owns its request and state types and the API owns the wire DTOs;
-// the daemon maps between them so neither imports the other (#2434).
-type replayManager struct {
-	controller *replay.Controller
-}
-
-func (m replayManager) Status() api.ReplayState {
-	return api.ReplayState(m.controller.Status())
-}
-
-func (m replayManager) Start(req api.ReplayRequest) (api.ReplayState, error) {
-	state, err := m.controller.Start(replay.Request{
-		File:      req.File,
-		LoopMs:    req.LoopMs,
-		Scale:     req.Scale,
-		RateMode:  req.RateMode,
-		Pps:       req.Pps,
-		MbpsCap:   req.MbpsCap,
-		LoopCount: req.LoopCount,
-		BPFFilter: req.BPFFilter,
-		RootDir:   req.RootDir,
-		Uploaded:  req.Uploaded,
-	})
-	return api.ReplayState(state), err
-}
-
-func (m replayManager) Stop() (api.ReplayState, error) {
-	state, err := m.controller.Stop()
-	return api.ReplayState(state), err
 }
 
 // compiledFabricFromReport turns a compiler report into the daemon's internal

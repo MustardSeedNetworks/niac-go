@@ -1,0 +1,6 @@
+#!/bin/sh
+#
+# /Applications/NiAC.app: open the running service's page in the browser. An
+# app started from Finder or Launchpad gets no shell PATH, so the binary is
+# named by its install path.
+exec /usr/local/niac/niac open

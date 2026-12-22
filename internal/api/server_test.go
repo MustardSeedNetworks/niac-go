@@ -63,6 +63,7 @@ func newTestServer(t *testing.T) (*Server, string) {
 			ConfigPath: configPath,
 			Interface:  "lo0",
 			Version:    "test",
+			DataDir:    tmpDir,
 		},
 		logger:    slog.Default(),
 		pcapCache: capture.NewCache(),

@@ -251,6 +251,24 @@ nfpms:
         dst: /usr/lib/systemd/system/niac-update.path
         file_info:
           mode: 0o644
+      # The app-menu entry runs `niac open` (LS-NIAC). Package-owned, so
+      # removing the package removes it.
+      - src: ./deploy/nfpm/niac.desktop
+        dst: /usr/share/applications/niac.desktop
+        file_info:
+          mode: 0o644
+      - src: ./ui/public/favicon.svg
+        dst: /usr/share/icons/hicolor/scalable/apps/niac.svg
+        file_info:
+          mode: 0o644
+      - src: ./ui/public/android-chrome-192x192.png
+        dst: /usr/share/icons/hicolor/192x192/apps/niac.png
+        file_info:
+          mode: 0o644
+      - src: ./ui/public/android-chrome-512x512.png
+        dst: /usr/share/icons/hicolor/512x512/apps/niac.png
+        file_info:
+          mode: 0o644
       # root:niac, so the service account reads the attachment policy but
       # cannot replace or remove it; postinstall corrects an older install's
       # niac:niac directory.

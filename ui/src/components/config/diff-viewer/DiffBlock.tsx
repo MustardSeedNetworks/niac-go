@@ -57,6 +57,7 @@ export function DiffBlockMergeControls({
         size="sm"
         variant={decision?.choice === 'left' ? 'primary' : 'secondary'}
         onClick={() => onDecision('left')}
+        data-testid="merge-choose-left"
         icon={<ChevronLeft className={iconSizes.xs} />}
       >
         {choiceLabels.left}
@@ -65,6 +66,7 @@ export function DiffBlockMergeControls({
         size="sm"
         variant={decision?.choice === 'both' ? 'primary' : 'secondary'}
         onClick={() => onDecision('both')}
+        data-testid="merge-choose-both"
         icon={<ChevronsLeftRight className={iconSizes.xs} />}
       >
         {choiceLabels.both}
@@ -73,6 +75,7 @@ export function DiffBlockMergeControls({
         size="sm"
         variant={decision?.choice === 'right' ? 'primary' : 'secondary'}
         onClick={() => onDecision('right')}
+        data-testid="merge-choose-right"
         icon={<ChevronRight className={iconSizes.xs} />}
       >
         {choiceLabels.right}

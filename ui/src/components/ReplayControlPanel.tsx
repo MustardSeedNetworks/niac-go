@@ -193,6 +193,7 @@ export function ReplayControlPanel() {
                 action="stop"
                 variant="secondary"
                 onClick={handleStop}
+                data-testid="replay-stop"
                 disabled={isSubmitting}
               >
                 {t('traffic.page.replayStopButton')}
@@ -217,6 +218,7 @@ export function ReplayControlPanel() {
             >
               <Select
                 id="replay-file"
+                data-testid="replay-file"
                 value={selectedFile}
                 onChange={(e) => setSelectedFile(e.target.value)}
                 disabled={replayStatus?.running}
@@ -237,6 +239,7 @@ export function ReplayControlPanel() {
             <FormField label={t('traffic.page.replayLoopIntervalLabel')} id="replay-loop">
               <Input
                 id="replay-loop"
+                data-testid="replay-loop-interval"
                 type="number"
                 min="0"
                 step="1000"
@@ -271,6 +274,7 @@ export function ReplayControlPanel() {
             <FormField label={t('traffic.page.replayRateModeLabel')} id="replay-rate-mode">
               <Select
                 id="replay-rate-mode"
+                data-testid="replay-rate-mode"
                 value={rateMode}
                 onChange={(e) => setRateMode(e.target.value as ReplayRateMode)}
                 disabled={replayStatus?.running}
@@ -290,6 +294,7 @@ export function ReplayControlPanel() {
               <FormField label={t('traffic.page.replayPpsLabel')} id="replay-pps">
                 <Input
                   id="replay-pps"
+                  data-testid="replay-pps"
                   type="number"
                   min="1"
                   step="100"
@@ -352,6 +357,15 @@ export function ReplayControlPanel() {
             </FormField>
           </div>
 
+          {replayStatus?.error && (
+            <Alert tone="error">
+              {t('traffic.page.replayEndedEarly', {
+                file: replayStatus.file,
+                error: replayStatus.error,
+              })}
+            </Alert>
+          )}
+
           {/* Message Display */}
           {message && <Alert tone={message.type}>{message.text}</Alert>}
 
@@ -361,6 +375,7 @@ export function ReplayControlPanel() {
               action="start"
               variant="secondary"
               onClick={handleStart}
+              data-testid="replay-start"
               disabled={isSubmitting}
               className="w-full"
             >

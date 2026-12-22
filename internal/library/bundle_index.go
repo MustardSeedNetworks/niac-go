@@ -7,6 +7,8 @@ import (
 	"os"
 	"path/filepath"
 	"sync"
+
+	"github.com/MustardSeedNetworks/roots/pkg/atomicfile"
 )
 
 // BundleIndexName is the file recording which library entries arrived in a
@@ -113,5 +115,5 @@ func RecordBundleInstall(root, version string, files map[string]string) error {
 		return err
 	}
 
-	return os.WriteFile(filepath.Join(root, BundleIndexName), append(encoded, '\n'), bundleIndexMode)
+	return atomicfile.WriteFile(filepath.Join(root, BundleIndexName), append(encoded, '\n'), bundleIndexMode)
 }

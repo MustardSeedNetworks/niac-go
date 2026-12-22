@@ -268,51 +268,7 @@ func sanitizeFile(inputFile, outputFile string, mapping *sanitize.Mapping, opts 
 	// what there is to sanitize. Declare it at the write boundary, so the
 	// catalog's provenance column is emitted by the tool rather than typed in
 	// by hand. A file that already says what it is keeps its own answer.
-	return writeSanitizedAtomic(outputFile, walkmeta.Ensure(sanitized, walkmeta.Captured))
-}
-
-// sanitizedFileMode is the permission for sanitized walk output: owner
-// read/write only, since walks can carry pre-scrub network detail on disk
-// during the write.
-const sanitizedFileMode = 0o600
-
-// writeSanitizedAtomic writes content to outputFile via a same-directory
-// ".tmp" sibling and an atomic rename, so a failed run never leaves a
-// partial file. The write and rename go through an os.Root opened on the
-// output directory: every leaf operation is confined to that directory by
-// the OS (openat2 RESOLVE_BENEATH semantics), which is what makes path
-// traversal impossible by construction — the same structural containment
-// the library package relies on, and what lets gosec's taint analysis see
-// the write target as bounded rather than an arbitrary sink.
-func writeSanitizedAtomic(outputFile string, content []byte) error {
-	dir := filepath.Dir(outputFile)
-	root, err := os.OpenRoot(dir)
-	if err != nil {
-		return fmt.Errorf("failed to open output directory: %w", err)
-	}
-	defer func() { _ = root.Close() }()
-
-	tmpLeaf := filepath.Base(outputFile) + ".tmp"
-	f, err := root.OpenFile(tmpLeaf, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, sanitizedFileMode)
-	if err != nil {
-		return fmt.Errorf("failed to create output file: %w", err)
-	}
-	if _, writeErr := f.Write(content); writeErr != nil {
-		_ = f.Close()
-		_ = root.Remove(tmpLeaf)
-		return fmt.Errorf("failed to write output file: %w", writeErr)
-	}
-	if closeErr := f.Close(); closeErr != nil {
-		_ = root.Remove(tmpLeaf)
-		return fmt.Errorf("failed to close output file: %w", closeErr)
-	}
-
-	if renameErr := root.Rename(tmpLeaf, filepath.Base(outputFile)); renameErr != nil {
-		_ = root.Remove(tmpLeaf)
-		return fmt.Errorf("failed to rename temp file: %w", renameErr)
-	}
-
-	return nil
+	return writeSafeFile(outputFile, walkmeta.Ensure(sanitized, walkmeta.Captured))
 }
 
 func loadMapping(filename string, mapping *sanitize.Mapping) error {

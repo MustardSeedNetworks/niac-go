@@ -24,9 +24,13 @@
 package pathconfine
 
 import (
+	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
+
+	"github.com/MustardSeedNetworks/roots/pkg/atomicfile"
 )
 
 // Open resolves path to an absolute location, then opens it through an
@@ -82,8 +86,10 @@ func Stat(path string) (os.FileInfo, error) {
 	return root.Stat(name)
 }
 
-// WriteFile resolves path to an absolute location and writes data to it
-// through an os.Root rooted at its parent directory.
+// WriteFile resolves path to an absolute location and replaces it with data
+// through an os.Root rooted at its parent directory. The old file stays whole
+// until the new one is on disk, so a full disk or a crash loses neither. A
+// file that exists keeps its permissions; perm is for a new one.
 func WriteFile(path string, data []byte, perm os.FileMode) error {
 	dir, name, err := split(path)
 	if err != nil {
@@ -96,7 +102,47 @@ func WriteFile(path string, data []byte, perm os.FileMode) error {
 	}
 	defer func() { _ = root.Close() }()
 
-	return root.WriteFile(name, data, perm)
+	info, err := root.Stat(name)
+	switch {
+	case errors.Is(err, fs.ErrNotExist):
+	case err != nil:
+		return err
+	case !info.Mode().IsRegular():
+		// A pipe or a device such as /dev/stdout has no old contents to keep
+		// and cannot be renamed over.
+		return root.WriteFile(name, data, perm)
+	default:
+		perm = info.Mode().Perm()
+	}
+	if name, err = followLinks(root, name); err != nil {
+		return err
+	}
+
+	return atomicfile.WriteFileIn(root, name, data, perm)
+}
+
+// maxLinks is more links than any system follows for one name.
+const maxLinks = 255
+
+// followLinks returns the file name leads to inside root. Renaming over a link
+// would replace the operator's link and leave its target with the old content.
+func followLinks(root *os.Root, name string) (string, error) {
+	for range maxLinks {
+		info, err := root.Lstat(name)
+		if errors.Is(err, fs.ErrNotExist) || (err == nil && info.Mode()&os.ModeSymlink == 0) {
+			return name, nil
+		}
+		if err != nil {
+			return "", err
+		}
+		target, err := root.Readlink(name)
+		if err != nil {
+			return "", err
+		}
+		name = filepath.Join(filepath.Dir(name), target)
+	}
+
+	return "", fmt.Errorf("too many links at %s", name)
 }
 
 // split resolves path to an absolute location and separates it into the

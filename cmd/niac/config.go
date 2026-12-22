@@ -4,10 +4,12 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
 
 	"github.com/spf13/cobra"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/config"
+	"github.com/MustardSeedNetworks/niac-go/internal/configmerge"
 )
 
 func addConfigCommand(root *cobra.Command, _ *serviceOptions) {
@@ -95,10 +97,15 @@ func newConfigMergeCmd() *cobra.Command {
 		Short: "Merge two configurations",
 		Long: `Merge two NIAC configuration files.
 
-The overlay file takes precedence:
-- Devices with same name are replaced
-- New devices are added
-- Base devices not in overlay are kept`,
+Every device, network, attachment, segment, behavior timeline, capture
+playback and discovery default of both files is kept. The overlay file takes
+precedence:
+- An entry with the same name (a segment: the same tag) is replaced, and listed
+- New entries are added after the base's, in the overlay's order
+- Base entries not in the overlay are kept
+
+Files that do not combine, such as two devices with one address, are refused
+with the reason and nothing is written.`,
 		Example: `  # Merge overlay into base
   niac config merge base.yaml overlay.yaml merged.yaml
 
@@ -130,9 +137,9 @@ func runConfigExport(args []string) error {
 		return err
 	}
 
-	cfg, err := config.Load(inputFile)
+	cfg, err := loadForRewrite(inputFile, "configuration")
 	if err != nil {
-		return fmt.Errorf("loading configuration: %w", err)
+		return err
 	}
 
 	// Validate
@@ -235,22 +242,30 @@ func runConfigMerge(args []string) error {
 		return err
 	}
 
-	base, err := loadLabelledConfig(baseFile, "base")
+	base, err := loadForRewrite(baseFile, "base")
 	if err != nil {
 		return err
 	}
 
-	overlay, err := loadLabelledConfig(overlayFile, "overlay")
+	overlay, err := loadForRewrite(overlayFile, "overlay")
 	if err != nil {
 		return err
 	}
 
-	merged := mergeConfigs(base, overlay)
-	if writeErr := writeConfigFile(merged, outputFile); writeErr != nil {
-		return writeErr
+	outputDir, err := filepath.Abs(filepath.Dir(outputFile))
+	if err != nil {
+		return fmt.Errorf("resolving output directory: %w", err)
 	}
 
-	printMergeStats(base, overlay, merged, outputFile)
+	result, err := configmerge.Merge(base, overlay, outputDir)
+	if err != nil {
+		return fmt.Errorf("merging %s over %s: %w", overlayFile, baseFile, err)
+	}
+	if writeErr := writeSafeFile(outputFile, result.YAML); writeErr != nil {
+		return fmt.Errorf("writing file: %w", writeErr)
+	}
+
+	printMergeStats(base, overlay, result, outputFile)
 
 	return nil
 }
@@ -266,35 +281,32 @@ func checkOutputNotExists(path string) error {
 	return nil
 }
 
-func loadLabelledConfig(path, label string) (*config.Config, error) {
-	cfg, err := config.Load(path)
+// loadForRewrite loads a configuration that will be written to another file.
+// Loading it by absolute path makes the files it names absolute, so they are
+// still found from wherever the output goes.
+func loadForRewrite(path, label string) (*config.Config, error) {
+	absolute, err := filepath.Abs(path)
+	if err != nil {
+		return nil, fmt.Errorf("resolving %s: %w", label, err)
+	}
+	cfg, err := config.Load(absolute)
 	if err != nil {
 		return nil, fmt.Errorf("loading %s: %w", label, err)
+	}
+	if capture := cfg.CapturePlayback; capture != nil && capture.FileName != "" &&
+		!filepath.IsAbs(capture.FileName) {
+		capture.FileName = filepath.Join(filepath.Dir(absolute), capture.FileName)
 	}
 
 	return cfg, nil
 }
 
-func mergeConfigs(base, overlay *config.Config) *config.Config {
-	merged := &config.Config{Devices: make([]config.Device, 0)}
-	overlayDevices := buildDeviceMap(overlay)
-
-	for _, dev := range base.Devices {
-		if overlayDev, exists := overlayDevices[dev.Name]; exists {
-			merged.Devices = append(merged.Devices, *overlayDev)
-			delete(overlayDevices, dev.Name)
-		} else {
-			merged.Devices = append(merged.Devices, dev)
-		}
-	}
-	for _, dev := range overlayDevices {
-		merged.Devices = append(merged.Devices, *dev)
-	}
-	return merged
-}
-
 func writeConfigFile(cfg *config.Config, path string) error {
-	data, err := config.MarshalConfigYAML(cfg)
+	dir, err := filepath.Abs(filepath.Dir(path))
+	if err != nil {
+		return fmt.Errorf("resolving output directory: %w", err)
+	}
+	data, err := config.MarshalConfigYAMLIn(cfg, dir)
 	if err != nil {
 		return fmt.Errorf("marshaling configuration: %w", err)
 	}
@@ -306,9 +318,12 @@ func writeConfigFile(cfg *config.Config, path string) error {
 	return nil
 }
 
-func printMergeStats(base, overlay, merged *config.Config, output string) {
+func printMergeStats(base, overlay *config.Config, result *configmerge.Result, output string) {
 	fmt.Fprintf(os.Stdout, "Merged configuration written to %s\n", output)
-	fmt.Fprintf(os.Stdout, "Base devices: %d\n", len(base.Devices))
-	fmt.Fprintf(os.Stdout, "Overlay devices: %d\n", len(overlay.Devices))
-	fmt.Fprintf(os.Stdout, "Merged devices: %d\n", len(merged.Devices))
+	fmt.Fprintf(os.Stdout, "Base devices: %d\n", base.DeviceCount())
+	fmt.Fprintf(os.Stdout, "Overlay devices: %d\n", overlay.DeviceCount())
+	fmt.Fprintf(os.Stdout, "Merged devices: %d\n", result.Config.DeviceCount())
+	for _, replaced := range result.Replaced {
+		fmt.Fprintf(os.Stdout, "Replaced by the overlay: %s\n", replaced)
+	}
 }

@@ -1,0 +1,291 @@
+include_path: testdata/every_field
+capture_playbacks:
+  - {file_name: traffic.pcap, loop_time: 1000, scale_time: 2}
+behavior_timelines:
+  - name: morning
+    start_offset_ms: 1000
+    repeat_count: 2
+    phases:
+      - name: busy
+        start_offset_ms: 500
+        duration_ms: 1000
+        reset: true
+        traffic:
+          - {device: edge, interface: Gi0/0, utilization: 40}
+        faults:
+          - {device: edge, interface: Gi0/1, type: packet_discards, value: 5}
+          - {device: edge, interface: Gi0/0, type: duplicate_ip, address: 10.10.0.77}
+          - {device: pc1, interface: eth0, type: bad_mask, prefix_bits: 16}
+        actions:
+          - {device: edge, type: reboot}
+        roams:
+          - {station: "02:00:00:00:00:aa", from: ap1, to: ap2, cause: tx_power_drop, tx_power_dbm: 3}
+discovery_protocols:
+  lldp: {enabled: true, interval: 31}
+  cdp: {enabled: true, interval: 61}
+  edp: {enabled: true, interval: 32}
+  fdp: {enabled: true, interval: 62}
+networks:
+  - {name: access, subnet: 10.10.0.0/24, subnet_v6: "2001:db8:10::/64", virtual_vlan: 10}
+attachments:
+  - {name: tester, connect: access}
+  - name: pool
+    at:
+      - {device: edge, ports: [Gi0/2]}
+    pins:
+      - {mac: "02:00:00:00:00:bb", device: edge, interface: Gi0/2}
+devices:
+  - name: edge
+    type: router
+    mac: "02:00:00:00:00:01"
+    ips: [10.10.0.1]
+    vlan: 10
+    map_to_ip: 192.0.2.10
+    babble: true
+    ttl: {ttl: 2, ip: 10.240.0.1, mask: 255.255.255.0}
+    snmp_agent:
+      enabled: true
+      community: lab
+      sysname: edge.example
+      sysdescr: Edge router
+      syscontact: noc@example.test
+      syslocation: Rack 1
+      walk_file: walks/main.walk
+      walk_files: [walks/extra.walk]
+      add_mibs:
+        - {oid: .1.3.6.1.2.1.1.5.0, type: STRING, value: edge}
+      community_includes:
+        - {community: guest, walk_file: walks/guest.walk}
+      access_list: [10.10.0.50]
+      snmp_addr: 10.10.0.1
+      dot1d_fdb_table: {port: 7, vlan: 10}
+      dot1q_fdb_table: {port: 8, vlan: 11}
+      traps:
+        enabled: true
+        receivers: ["10.10.0.50:162"]
+        community: traps
+        version: v3
+        security_user: notify
+        inform: true
+        inform_retries: 4
+        inform_timeout_seconds: 7
+        cold_start: {enabled: true, on_startup: true}
+        link_state: {enabled: true, link_down: true, link_up: true}
+    dhcp:
+      client_leases:
+        - {client_ip: 10.10.0.20, mac_addr_value: "02:00:00:00:00:20", mac_addr_mask: "ff:ff:ff:ff:ff:00"}
+      subnet_mask: 255.255.255.0
+      router: 10.10.0.1
+      domain_name_servers: [10.10.0.53]
+      next_server_ip: 10.10.0.3
+      server_identifier: 10.10.0.1
+      pool_start: 10.10.0.100
+      pool_end: 10.10.0.150
+      ntp_servers: [10.10.0.123]
+      domain_search: [example.test]
+      tftp_server_name: boot.example.test
+      bootfile_name: pxelinux.0
+      vendor_specific: vendor
+      sntp_servers_v6: ["2001:db8:10::1"]
+      ntp_servers_v6: ["2001:db8:10::2"]
+      sip_servers_v6: ["2001:db8:10::3"]
+      sip_domains_v6: [sip.example.test]
+      scopes:
+        - {pool_start: 10.20.0.100, pool_end: 10.20.0.150, router: 10.20.0.1}
+    dns:
+      forward_records:
+        - {name: edge.example.test, ip: 10.10.0.1, ttl: 300, rcode: 3}
+      reverse_records:
+        - {name: 1.0.10.10.in-addr.arpa, ip: 10.10.0.1, ttl: 300}
+      forwarders: [192.0.2.53]
+    lldp:
+      enabled: true
+      advertise_interval: 31
+      ttl: 121
+      system_description: Edge
+      port_description: uplink
+      chassis_id_type: local
+      med:
+        device_type: network_connectivity
+        network_policies:
+          - {application: voice, unknown: true, tagged: true, vlan_id: 20, priority: 5, dscp: 46}
+        power: {device_type: pse, source: primary, priority: high, value_tenth_watts: 154}
+        inventory:
+          hardware_revision: "1"
+          firmware_revision: "2"
+          software_revision: "3"
+          serial_number: SN1
+          manufacturer: Example
+          model_name: M1
+          asset_id: A1
+    cdp: {enabled: true, advertise_interval: 61, holdtime: 181, version: 1, software_version: "15", platform: C9300, port_id: Gi0/0}
+    edp: {enabled: true, advertise_interval: 31, version_string: "1", display_string: edge}
+    fdp: {enabled: true, advertise_interval: 61, holdtime: 181, software_version: "8", platform: ICX, port_id: e1}
+    stp: {enabled: true, bridge_priority: 4096, hello_time: 3, max_age: 21, forward_delay: 16, version: rstp}
+    poe: {budget_watts: 370, usage_threshold_percent: 65}
+    http:
+      enabled: true
+      server_name: edge
+      endpoints:
+        - {path: /, method: POST, status_code: 201, content_type: text/plain, body: ok}
+    ftp:
+      enabled: true
+      welcome_banner: ready
+      system_type: UNIX
+      allow_anonymous: true
+      users:
+        - {username: demo, password: test, home_dir: /srv}
+    netbios:
+      enabled: true
+      name: EDGE
+      workgroup: LAB
+      node_type: H
+      services: [workstation]
+      ttl: 301
+      names:
+        - {name: EDGE, suffix: "32", group: true}
+      msbrowse: true
+    mdns:
+      enabled: true
+      hostname: edge
+      services:
+        - {type: _http._tcp, port: 80, txt: [path=/]}
+      ttl: 121
+    snmpv3:
+      enabled: true
+      engine_id: "8000000001"
+      users:
+        - {username: monitor, auth_protocol: sha256, auth_password: authpass123, priv_protocol: aes, priv_password: privpass123}
+    icmp:
+      enabled: true
+      ttl: 65
+      rate_limit: 10
+      address_mask_reply: 255.255.255.0
+      router_advertisement:
+        period: 30
+        lifetime: 1800
+        routers:
+          - {address: 10.10.0.1, preference: 1}
+    icmpv6:
+      enabled: true
+      hop_limit: 65
+      rate_limit: 10
+      router_advertisement:
+        period: 30
+        cur_hop_limit: 63
+        managed: 1
+        other: 1
+        lifetime: 1800
+        reachable_time: 5
+        retrans_timer: 6
+        mtu: 1500
+        prefix_info:
+          - {prefix_length: 64, onlink: 1, auto: 1, valid_lifetime: 7200, preferred_lifetime: 3600, prefix: "2001:db8:10::"}
+    dhcpv6:
+      enabled: true
+      pools:
+        - {network: "2001:db8:10::/64", range_start: "2001:db8:10::100", range_end: "2001:db8:10::1ff"}
+      preferred_lifetime: 3600
+      valid_lifetime: 7200
+      preference: 1
+      dns_servers: ["2001:db8:10::53"]
+      domain_list: [example.test]
+      sntp_servers: ["2001:db8:10::1"]
+      ntp_servers: ["2001:db8:10::2"]
+      sip_servers: ["2001:db8:10::3"]
+      sip_domains: [sip.example.test]
+    os_fingerprint:
+      os_type: cisco-ios
+      ttl: 254
+      window_size: 4128
+      window_scale: 2
+      mss: 1460
+      ssh_banner: SSH-2.0-Cisco-1.25
+      http_server: cisco-IOS
+      ftp_banner: ftp
+      smtp_banner: smtp
+      telnet_banner: telnet
+      dont_fragment: true
+    ssh: {enabled: true, username: admin, password_env: NIAC_TEST_SSH_PASSWORD}
+    sip: {enabled: true, user_agent: Cisco-CP8841/12.8.1}
+    onvif: {enabled: true, name: AXIS P3265-LVE, hardware: P3265-LVE}
+    jetdirect: {enabled: true, pjl_id: HP LaserJet}
+    dicom: {enabled: true}
+    hl7: {enabled: true}
+    modbus: {enabled: true, holding_registers: 100, input_registers: 10}
+    ethernet_ip:
+      enabled: true
+      vendor_id: 1
+      device_type: 14
+      product_code: 166
+      revision_major: 33
+      revision_minor: 11
+      serial_number: 77
+      product_name: 1756-L83E/B
+    syslog: {enabled: true, receivers: ["192.0.2.50:514"]}
+    iperf3: {enabled: true, port: 5202, download_mbps: 250}
+    reflector: {latency_ms: 5, jitter_ms: 1, dscp: true}
+    interfaces:
+      - name: Gi0/0
+        type: ethernet
+        network: access
+        address: 10.10.0.1/24
+        address_v6: "2001:db8:10::1/64"
+        dhcp_relay: 10.10.0.2
+        mtu: 9000
+        speed: 1000
+        duplex: full
+        admin_status: up
+        oper_status: up
+        description: uplink
+        in_utilization: 12.5
+        out_utilization: 7.25
+        vlans: [10]
+        faults:
+          - {type: fcs_errors, value: 5}
+      - name: Gi0/1
+      - name: Gi0/2
+    faults:
+      - {type: latency, value: 250}
+    routes:
+      - {destination: 10.240.0.0/16, via: Gi0/0, next_hop: 10.10.0.2}
+    trunk_ports:
+      - {interface: Gi0/1, vlans: [10, 20], native_vlan: 10, remote_device: ap1, remote_interface: eth0, fdb_only: true}
+    port_channels:
+      - {id: 1, members: [Gi0/1], mode: active}
+    properties: {model: C9300}
+  - name: ap1
+    type: ap
+    vendor: Cisco
+    snmp_agent: {community: lab, sysname: ap}
+    mac_suffix: 17
+    vlan: 10
+    interfaces:
+      - name: radio0
+      - {name: eth0, network: access, address: 10.10.0.77/24}
+    wifi:
+      controller: edge
+      radios:
+        - interface: radio0
+          ssid: lab
+          bssid: "02:00:00:00:01:01"
+          band: 5GHz
+          channel: 36
+          tx_power_dbm: 20
+          clients:
+            - {mac: "02:00:00:00:00:aa", ip_address: 10.10.0.60, associated_seconds: 30, signal_dbm: -50, signal_quality_pct: 90}
+  - name: ap2
+    type: ap
+    vendor: Cisco
+    snmp_agent: {community: lab, sysname: ap}
+    mac_suffix: 18
+    interfaces:
+      - name: radio0
+    wifi:
+      radios:
+        - {interface: radio0, ssid: lab, bssid: "02:00:00:00:01:02", band: 5GHz, channel: 40, tx_power_dbm: 20}
+  - name: pc1
+    type: workstation
+    mac: "02:00:00:00:00:41"
+    interfaces:
+      - {name: eth0, network: access, address: 10.10.0.41/24}

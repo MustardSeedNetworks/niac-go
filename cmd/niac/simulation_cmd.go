@@ -1,6 +1,8 @@
 package main
 
 import (
+	"errors"
+
 	"github.com/spf13/cobra"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/cliclient"
@@ -18,7 +20,8 @@ func addSimulationCommand(root *cobra.Command, _ *serviceOptions) {
 		Use:   "simulation",
 		Short: "Control scenarios through the running NIAC daemon",
 		Long:  "Preflight, start, select, stop, and forget scenarios through the running NIAC daemon.",
-		Example: `  niac simulation start -i eth0 --config clinic.yaml --session clinic
+		Example: `  niac simulation start hospital -i eth0
+  niac simulation start -i eth0 --config clinic.yaml --session clinic
   niac simulation stop clinic
   niac simulation forget clinic`,
 		Args: cobra.NoArgs,
@@ -41,13 +44,17 @@ func addSimulationConnectionFlags(command *cobra.Command, options *simulationCLI
 
 func newSimulationPreflightCommand(options *simulationCLIOptions) *cobra.Command {
 	command := &cobra.Command{
-		Use: "preflight", Short: "Validate a scenario through the daemon",
-		Long:    "Compile and validate a managed scenario without changing daemon state.",
-		Example: "  niac simulation preflight -i eth0 --config clinic.yaml --session clinic",
-		Args:    cobra.NoArgs,
+		Use: "preflight [scenario]", Short: "Validate a scenario through the daemon",
+		Long: "Compile and validate a managed scenario without changing daemon state.",
+		Example: "  niac simulation preflight hospital -i eth0\n" +
+			"  niac simulation preflight -i eth0 --config clinic.yaml --session clinic",
+		Args: cobra.MaximumNArgs(1),
 	}
 	addSimulationRequestFlags(command, options)
-	command.RunE = func(cmd *cobra.Command, _ []string) error {
+	command.RunE = func(cmd *cobra.Command, args []string) error {
+		if err := nameScenario(options, args); err != nil {
+			return err
+		}
 		return runSimulationPreflight(cmd.Context(), options)
 	}
 	return command
@@ -55,8 +62,13 @@ func newSimulationPreflightCommand(options *simulationCLIOptions) *cobra.Command
 
 func newSimulationStartCommand(options *simulationCLIOptions) *cobra.Command {
 	command := &cobra.Command{
-		Use: "start", Short: "Start a scenario through the daemon",
+		Use: "start [scenario]", Short: "Start a scenario through the daemon",
 		Long: `Start a managed scenario through the daemon's simulation registry.
+
+Name a scenario, a pack or a library network ("niac list scenarios" shows
+them), or give a configuration file with --config. Without --session it runs as
+the session "default". Without --interface it runs on the interface the daemon
+approves, when that is only one.
 
 An interface the daemon's attachment policy does not approve yet must be
 approved by an administrator first. On a terminal you are asked once; a script
@@ -66,30 +78,47 @@ policy file, and it holds across restarts. Only the administrator can approve
 an interface: this command on the daemon's host (it uses the daemon's own
 credential, which only its account or root can read), or the Simulation page
 after re-entering the password. An API token cannot approve one.`,
-		Example: `  niac simulation start -i eth0 --config clinic.yaml --session clinic
-  niac simulation start -i eth0 --config clinic.yaml --attachment-mode access --access-vlan 200
-  niac simulation start -i en10 --scenario clinic --approve-interface`,
-		Args: cobra.NoArgs,
+		Example: `  niac simulation start hospital
+  niac simulation start hospital -i en10 --approve-interface
+  niac simulation start -i eth0 --config clinic.yaml --session clinic
+  niac simulation start -i eth0 --config clinic.yaml --attachment-mode access --access-vlan 200`,
+		Args: cobra.MaximumNArgs(1),
 	}
 	addSimulationRequestFlags(command, options)
 	command.Flags().BoolVar(&options.approveInterface, "approve-interface", false,
 		"Approve the interface for simulated traffic if the daemon does not yet (run on the daemon's host; an API token cannot)")
-	command.RunE = func(cmd *cobra.Command, _ []string) error {
+	command.RunE = func(cmd *cobra.Command, args []string) error {
+		if err := nameScenario(options, args); err != nil {
+			return err
+		}
 		return runSimulationStart(cmd.Context(), options)
 	}
 	return command
 }
 
 func addSimulationRequestFlags(command *cobra.Command, options *simulationCLIOptions) {
-	command.Flags().StringVarP(&options.iface, "interface", "i", "", "Physical network interface")
+	command.Flags().StringVarP(&options.iface, "interface", "i", "",
+		"Physical network interface (default: the only one the daemon approves)")
 	command.Flags().StringVar(&options.config, "config", "", "Managed scenario configuration path")
-	command.Flags().StringVar(&options.scenario, "scenario", "", "Built-in scenario name")
-	command.Flags().StringVar(&options.session, "session", "", "Scenario session ID")
+	command.Flags().StringVar(&options.scenario, "scenario", "", "Scenario, pack or library network name")
+	command.Flags().StringVar(&options.session, "session", "", "Scenario session ID (default: default)")
 	command.Flags().StringVar(&options.attachment, "attachment", "", "Attachment name from the scenario")
 	command.Flags().StringVar(&options.mode, "attachment-mode", "",
 		"Physical binding mode: direct, access, or trunk (default: the interface's only approved policy)")
 	command.Flags().Uint16Var(&options.accessVLAN, "access-vlan", 0, "The VLAN for access or trunk mode")
-	_ = command.MarkFlagRequired("interface")
+}
+
+// nameScenario takes the scenario given as an argument. It is the same choice
+// as --scenario and --config, so only one of the three may be made.
+func nameScenario(options *simulationCLIOptions, args []string) error {
+	if len(args) == 0 {
+		return nil
+	}
+	if options.scenario != "" || options.config != "" {
+		return withExitCode(exitUsage, errors.New("name the scenario once: as an argument, --scenario or --config"))
+	}
+	options.scenario = args[0]
+	return nil
 }
 
 func newSimulationSelectCommand(options *simulationCLIOptions) *cobra.Command {

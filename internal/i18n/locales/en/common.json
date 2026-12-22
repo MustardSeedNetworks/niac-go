@@ -114,6 +114,8 @@
         "approveSubmit": "Confirm",
         "consentOn": "On {{os}}:",
         "installer": "Installer:",
+        "interface": "Simulated traffic on {{name}}",
+        "interfaceDetail": "Simulated devices answer on the network this interface is connected to. Approve one that is on a lab network.",
         "intro": "What the NIAC host still needs.",
         "openSettings": "Open Settings",
         "pending": "Open items stay in Settings.",

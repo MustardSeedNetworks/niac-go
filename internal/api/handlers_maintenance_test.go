@@ -1,0 +1,187 @@
+// SPDX-License-Identifier: BUSL-1.1
+
+package api
+
+import (
+	"archive/tar"
+	"bytes"
+	"compress/gzip"
+	"errors"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/MustardSeedNetworks/niac-go/internal/api/ratelimit"
+	"github.com/MustardSeedNetworks/niac-go/internal/library"
+	"github.com/MustardSeedNetworks/niac-go/internal/support"
+)
+
+const labNetwork = "devices:\n  - name: lab-switch\n    type: switch\n    mac: \"00:11:22:33:44:55\"\n" +
+	"    ips: [\"10.0.0.1\"]\n    snmp_agent:\n      community: hunter2community\n"
+
+// maintenanceHarness is a signed-in administrator over a library holding one
+// network, with the daemon's restore behind the route.
+func maintenanceHarness(t *testing.T) (*stepUpHarness, string) {
+	t.Helper()
+	h := newStepUpHarness(t)
+	root := t.TempDir()
+	lib, err := library.Open(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	network := filepath.Join(lib.SubDir(library.KindNetworks), "lab.yaml")
+	if err = os.WriteFile(network, []byte(labNetwork), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	h.server.library = lib
+	h.server.fileLimiter = ratelimit.New(FileRateLimit, FileBurst)
+	h.server.cfg.RestoreLibrary = support.Restore
+	h.server.cfg.BackupLibrary = support.Backup
+	h.server.cfg.SupportBundle = func(root string, out io.Writer) error {
+		log := []byte("level=INFO msg=\"daemon started\"\n")
+		return support.WriteLibraryBundle(support.BundleOptions{Log: log}, root, out)
+	}
+	// The routes take their limiters when they are built.
+	h.mux = h.server.apiHandler()
+	return h, network
+}
+
+func (h *stepUpHarness) post(path, body string, stepUp bool) *httptest.ResponseRecorder {
+	h.t.Helper()
+	header := map[string]string{"X-Csrf-Token": h.csrf}
+	if stepUp {
+		_, grant, _ := h.stepUp(accountTestPassword)
+		header[StepUpHeader] = grant.Token
+	}
+	return h.do(http.MethodPost, path, body, h.cookies, header)
+}
+
+func TestLibraryBackupRestoresWhatItSaved(t *testing.T) {
+	h, network := maintenanceHarness(t)
+
+	backup := h.post("/api/v1/library/backup", "", false)
+	if backup.Code != http.StatusOK {
+		t.Fatalf("backup = %d %s", backup.Code, backup.Body)
+	}
+	if name := backup.Header().Get("Content-Disposition"); !strings.Contains(name, `filename="niac-library-`) {
+		t.Fatalf("Content-Disposition = %q", name)
+	}
+	if left, _ := filepath.Glob(filepath.Join(h.server.cfg.DataDir, "library-backup-*")); len(left) != 0 {
+		t.Fatalf("the backup left %v behind", left)
+	}
+	if err := os.WriteFile(network, []byte("devices: []\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	refused := h.post("/api/v1/library/restore", backup.Body.String(), false)
+	if failed := decodeAPIError(t, refused); refused.Code != http.StatusForbidden || failed.Field != StepUpHeader {
+		t.Fatalf("restore without a step-up = %d %+v", refused.Code, failed)
+	}
+	restored := h.post("/api/v1/library/restore", backup.Body.String(), true)
+	if restored.Code != http.StatusOK {
+		t.Fatalf("restore = %d %s", restored.Code, restored.Body)
+	}
+	if got, err := os.ReadFile(network); err != nil || string(got) != labNetwork {
+		t.Fatalf("network after the restore = %q, %v", got, err)
+	}
+	if logs := h.logs.String(); !containsAll(logs, "event=library.backed_up", "event=library.restored", "user=admin") {
+		t.Fatalf("backup and restore must be audited:\n%s", logs)
+	}
+}
+
+func TestLibraryRestoreRefusals(t *testing.T) {
+	for name, tt := range map[string]struct {
+		running bool
+		restore func(io.Reader, string) error
+		want    int
+		field   string
+	}{
+		"not a backup":         {restore: support.Restore, want: http.StatusBadRequest, field: "file"},
+		"a running simulation": {running: true, restore: support.Restore, want: http.StatusConflict},
+		"an unwritable library": {
+			restore: func(io.Reader, string) error { return errors.New("disk full") },
+			want:    http.StatusInternalServerError,
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			h, network := maintenanceHarness(t)
+			h.daemon.status.Sessions = []SimulationStatus{{Running: tt.running}}
+			h.server.cfg.RestoreLibrary = tt.restore
+
+			rec := h.post("/api/v1/library/restore", "not an archive", true)
+			if failed := decodeAPIError(t, rec); rec.Code != tt.want || failed.Field != tt.field {
+				t.Fatalf("restore = %d %s, want %d on field %q", rec.Code, rec.Body, tt.want, tt.field)
+			}
+			if got, err := os.ReadFile(network); err != nil || string(got) != labNetwork {
+				t.Fatalf("a refused restore changed the library: %q, %v", got, err)
+			}
+		})
+	}
+}
+
+func TestSupportBundleIsRedactedAndCarriesTheLog(t *testing.T) {
+	h, network := maintenanceHarness(t)
+	broken := filepath.Join(filepath.Dir(network), "broken.yaml")
+	if err := os.WriteFile(broken, []byte("devices: [unclosed"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	rec := h.do(http.MethodGet, "/api/v1/support-bundle", "", h.cookies, nil)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("support bundle = %d %s", rec.Code, rec.Body)
+	}
+	files := untar(t, rec.Body)
+	if !strings.Contains(files["logs/niac.log"], "daemon started") {
+		t.Errorf("logs/niac.log = %q, want the daemon's log", files["logs/niac.log"])
+	}
+	if !strings.Contains(files["configs/lab.yaml"], "lab-switch") {
+		t.Errorf("configs/lab.yaml = %q, want the scenario", files["configs/lab.yaml"])
+	}
+	if !strings.Contains(files["manifest.json"], "broken.yaml") {
+		t.Errorf("manifest = %s, want the unreadable scenario named", files["manifest.json"])
+	}
+	for name, content := range files {
+		if strings.Contains(content, "hunter2community") {
+			t.Errorf("%s carries the SNMP community", name)
+		}
+	}
+}
+
+func TestMaintenanceRoutePolicies(t *testing.T) {
+	manifest := fetchRouteManifest(t)
+	for _, path := range []string{"/api/v1/library/backup", "/api/v1/library/restore"} {
+		if policy := manifest[path]; !policy.Auth || !policy.CSRF || !policy.RateLimited || policy.Scope != scopeAdmin {
+			t.Errorf("%s policy = %+v, want auth + csrf + rate limit + admin scope", path, policy)
+		}
+	}
+	if policy := manifest["/api/v1/support-bundle"]; !policy.Auth || !policy.RateLimited {
+		t.Errorf("support bundle policy = %+v, want auth + rate limit", policy)
+	}
+}
+
+func untar(t *testing.T, archive *bytes.Buffer) map[string]string {
+	t.Helper()
+	gz, err := gzip.NewReader(archive)
+	if err != nil {
+		t.Fatal(err)
+	}
+	files := map[string]string{}
+	for reader := tar.NewReader(gz); ; {
+		header, nextErr := reader.Next()
+		if errors.Is(nextErr, io.EOF) {
+			return files
+		}
+		if nextErr != nil {
+			t.Fatal(nextErr)
+		}
+		content, readErr := io.ReadAll(reader)
+		if readErr != nil {
+			t.Fatal(readErr)
+		}
+		files[header.Name] = string(content)
+	}
+}

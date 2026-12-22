@@ -78,24 +78,27 @@ func newRootCommand(
 		Short: "Network In A Can - Network device simulator",
 		Long: `NIAC (Network In A Can) simulates network devices on a local interface.
 
-It responds to ARP, ICMP, LLDP, CDP, SNMP, HTTP, and other protocols,
-making simulated devices appear real on the network.
+Each device answers ARP, ICMP, LLDP, CDP, SNMP, HTTP and other protocols, so
+a network management system or a tester on that network finds it like a real one.
 
-Perfect for testing network management systems, monitoring tools,
-and network discovery without physical hardware.`,
-		Example: `  # Quick start with scenario
-  niac scenario use router router.yaml
-  niac validate router.yaml
-  sudo niac daemon --once en0 router.yaml --attachment-policy en0=direct --duration 60s
-
-  # Validate configuration
-  niac validate config.yaml
-
-  # Serve the web UI and API
+First run: start the daemon, run "niac open" and complete setup.
+An installed package already runs the daemon as a service. Then start a
+scenario from the Simulation page, or with "niac simulation start".`,
+		Example: `  # Serve the web UI and API
   sudo niac daemon
 
-  # List available scenarios
-  niac scenario list
+  # Open the web UI in a browser
+  niac open
+
+  # List the scenarios and packs that can be started
+  niac list scenarios
+
+  # Start one on an interface, then see what is running
+  sudo niac simulation start hospital -i en10
+  niac status
+
+  # Check a configuration file of your own
+  niac validate config.yaml
 
   # Generate shell completion
   niac completion bash > /etc/bash_completion.d/niac`,
@@ -137,7 +140,9 @@ func executeRootCommand(cmd *cobra.Command) {
 		return
 	}
 
-	fmt.Fprintln(os.Stderr, err)
+	if !errors.Is(err, errReported) {
+		fmt.Fprintln(os.Stderr, err)
+	}
 
 	if code := exitCodeForError(err); code != 0 {
 		os.Exit(code)

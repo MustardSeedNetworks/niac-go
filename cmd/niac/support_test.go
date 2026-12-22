@@ -5,6 +5,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/MustardSeedNetworks/niac-go/internal/support"
 )
 
 // supportLibrary builds a library holding one scenario, so a round trip has
@@ -105,7 +107,7 @@ func TestLibraryScenariosListsOnlyScenarioFiles(t *testing.T) {
 		}
 	}
 
-	scenarios, err := libraryScenarios(root)
+	scenarios, err := support.LibraryScenarios(root)
 	if err != nil {
 		t.Fatalf("libraryScenarios: %v", err)
 	}
@@ -126,7 +128,7 @@ func TestLibraryScenariosListsOnlyScenarioFiles(t *testing.T) {
 // A library that has never been populated still produces a bundle: the
 // manifest and the interface inventory are the part support asks for first.
 func TestLibraryScenariosOnAMissingLibrary(t *testing.T) {
-	scenarios, err := libraryScenarios(filepath.Join(t.TempDir(), "absent"))
+	scenarios, err := support.LibraryScenarios(filepath.Join(t.TempDir(), "absent"))
 	if err != nil {
 		t.Fatalf("libraryScenarios: %v", err)
 	}

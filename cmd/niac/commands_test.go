@@ -347,7 +347,7 @@ func TestAddServiceCommand(t *testing.T) {
 func TestAddDaemonCommand(t *testing.T) {
 	root := &cobra.Command{Use: "niac"}
 	info := versionInfo{version: "test", commit: "abc", date: "now"}
-	addDaemonCommand(root, info)
+	addDaemonCommand(root, new(serviceOptions), info)
 
 	cmd := findSubcommand(root, "daemon")
 	if cmd == nil {

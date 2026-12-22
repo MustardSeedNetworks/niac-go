@@ -40,6 +40,7 @@ type PlaybackEngine struct {
 	config     *config.CapturePlayback
 	debugLevel int
 	running    bool
+	err        error // why the last run ended early; written by the playback goroutine, read after wg.Wait
 	stopChan   chan struct{}
 	wg         sync.WaitGroup
 	mu         sync.Mutex
@@ -167,6 +168,7 @@ func (p *PlaybackEngine) Start() error {
 	// Recreate stopChan so Start→Stop→Start is safe.
 	p.stopChan = make(chan struct{})
 	p.passes.Store(0)
+	p.err = nil
 	p.bpfVM = filterVM
 	p.mu.Unlock()
 
@@ -212,6 +214,14 @@ func (p *PlaybackEngine) Stop() {
 	}
 }
 
+// Wait blocks until playback has ended, by itself or through Stop, and returns
+// the error that ended it early.
+func (p *PlaybackEngine) Wait() error {
+	p.wg.Wait()
+
+	return p.err
+}
+
 // playbackLoop is the main playback loop. LoopTime>0 replays at that interval
 // cadence; otherwise passes run back-to-back. LoopCount bounds the total passes
 // (0 = unbounded when an interval is set, single-shot otherwise).
@@ -219,34 +229,37 @@ func (p *PlaybackEngine) playbackLoop() {
 	defer p.wg.Done()
 
 	if p.config.LoopTime > 0 {
-		p.loopWithInterval()
-
-		return
+		p.err = p.loopWithInterval()
+	} else {
+		p.err = p.loopBackToBack()
+	}
+	if p.err != nil {
+		slog.Error("PCAP playback ended early", "file", p.config.FileName, "error", p.err)
 	}
 
-	p.loopBackToBack()
+	p.mu.Lock()
+	p.running = false
+	p.mu.Unlock()
 }
 
 // loopWithInterval replays once immediately, then on each LoopTime tick, until
-// stopped or LoopCount passes have run.
-func (p *PlaybackEngine) loopWithInterval() {
+// stopped, LoopCount passes have run, or a pass fails.
+func (p *PlaybackEngine) loopWithInterval() error {
 	ticker := time.NewTicker(time.Duration(p.config.LoopTime) * time.Millisecond)
 	defer ticker.Stop()
 
-	p.playOnce()
-	if p.recordPassDone() {
-		return
-	}
-
 	for {
+		if err := p.playOnce(); err != nil {
+			return err
+		}
+		if p.isStopped() || p.recordPassDone() {
+			return nil
+		}
+
 		select {
 		case <-ticker.C:
-			p.playOnce()
-			if p.recordPassDone() {
-				return
-			}
 		case <-p.stopChan:
-			return
+			return nil
 		}
 	}
 }
@@ -254,16 +267,13 @@ func (p *PlaybackEngine) loopWithInterval() {
 // loopBackToBack replays with no inter-pass gap. With LoopCount==0 this is a
 // single pass (the historical no-interval behavior); LoopCount>0 replays that
 // many passes.
-func (p *PlaybackEngine) loopBackToBack() {
+func (p *PlaybackEngine) loopBackToBack() error {
 	for {
-		if p.isStopped() {
-			return
+		if err := p.playOnce(); err != nil {
+			return err
 		}
-
-		p.playOnce()
-		reached := p.recordPassDone()
-		if p.config.LoopCount == 0 || reached {
-			return
+		if p.isStopped() || p.recordPassDone() || p.config.LoopCount == 0 {
+			return nil
 		}
 	}
 }
@@ -277,8 +287,9 @@ func (p *PlaybackEngine) recordPassDone() bool {
 }
 
 // playOnce streams the PCAP file once, sending each packet as it is read so
-// the whole capture is never held in memory (multi-hundred-MB demo corpus).
-func (p *PlaybackEngine) playOnce() {
+// the whole capture is never held in memory (multi-hundred-MB demo corpus). It
+// fails when the file can no longer be opened or read as a capture.
+func (p *PlaybackEngine) playOnce() error {
 	// Reset per-iteration progress. The total isn't known until this pass
 	// finishes reading, so seed it from the previous pass's observed counts
 	// (0 on the first pass → Progress omits percentComplete).
@@ -323,13 +334,16 @@ func (p *PlaybackEngine) playOnce() {
 		return false
 	})
 	if err != nil {
-		p.logError("Error loading PCAP", "error", err)
-		return
+		return err
+	}
+	if p.isStopped() {
+		// The counts cover the part played, not the capture's total.
+		return nil
 	}
 
 	if read == 0 {
 		p.logBasic("No packets found in PCAP file")
-		return
+		return nil
 	}
 
 	// Publish the observed totals so this (and any subsequent looped) pass can
@@ -340,6 +354,8 @@ func (p *PlaybackEngine) playOnce() {
 	p.totalBytes.Store(readBytes)
 
 	p.logPlaybackComplete(startTime, read)
+
+	return nil
 }
 
 // isStopped checks if the playback should stop.

@@ -60,6 +60,7 @@ Complete command-line reference for NIAC-Go.
 - [`niac monitor`](#niac-monitor) — stream real-time statistics from a running NIAC simulation
 - [`niac neighbors`](#niac-neighbors) — display neighbor discovery table from LLDP/CDP protocols
 - [`niac neighbors watch`](#niac-neighbors-watch) — watch neighbor table for live updates
+- [`niac open`](#niac-open) — open the running NIAC in the default browser
 - [`niac restore`](#niac-restore) — restore a content library from a backup
 - [`niac sanitize`](#niac-sanitize) — sanitize SNMP walk files with NIAC branding
 - [`niac scenario`](#niac-scenario) — manage built-in scenarios
@@ -312,6 +313,8 @@ archives is a diff of the content.
 A link or any other non-regular file in the library fails the backup rather
 than being left out, and so does a library larger than a restore accepts:
 100,000 files, 1 GiB each, 16 GiB in all.
+
+In the web UI: Settings > Daemon > Back up library.
 ```
 
 Flags:
@@ -596,10 +599,15 @@ niac config merge <base-file> <overlay-file> <output-file>
 ```text
 Merge two NIAC configuration files.
 
-The overlay file takes precedence:
-- Devices with same name are replaced
-- New devices are added
-- Base devices not in overlay are kept
+Every device, network, attachment, segment, behavior timeline, capture
+playback and discovery default of both files is kept. The overlay file takes
+precedence:
+- An entry with the same name (a segment: the same tag) is replaced, and listed
+- New entries are added after the base's, in the overlay's order
+- Base entries not in the overlay are kept
+
+Files that do not combine, such as two devices with one address, are refused
+with the reason and nothing is written.
 ```
 
 Examples:
@@ -1000,9 +1008,8 @@ niac list
 ```
 
 ```text
-List the same operator-facing resources the legacy Java demo
-wrapper exposed: network interfaces, runnable scenarios, SNMP walks, and
-packet captures.
+List what this host can simulate with: network interfaces, runnable
+scenarios, SNMP walks, and packet captures.
 
 Scenario output includes built-in scenarios and installed library networks.
 Walk and capture output reads the on-disk content library.
@@ -1491,6 +1498,40 @@ niac neighbors watch --device router-1
 niac neighbors watch --protocol lldp
 ```
 
+### `niac open`
+
+Open the running NIAC in the default browser.
+
+```text
+niac open
+```
+
+```text
+Find the NIAC running on this computer and open its page in the default
+browser, on whichever port it bound (8445, or the next free port up to 8454).
+Before the administrator account exists the page is first-run setup.
+
+NIAC's entry in the app menu, Start Menu or Applications folder runs this.
+
+From a terminal it reports what it found. From a menu, where printed output
+goes unseen, it always opens the browser: at the running NIAC, or at NIAC's
+default address, where the browser shows that the page cannot be reached or
+that its certificate is not trusted.
+
+Exit codes:
+  0 - Opened, or printed the address when there is no browser to open it in
+  1 - NIAC is not running, or the browser did not start
+  2 - Could not tell: a service answered with a certificate this computer does
+      not trust
+```
+
+Examples:
+
+```bash
+# Open the web UI
+niac open
+```
+
 ### `niac restore`
 
 Restore a content library from a backup.
@@ -1510,7 +1551,8 @@ is refused, and so is a restore over a link in the library.
 
 Restoring replaces the whole library. An existing library that is not empty
 is refused unless --force is given. Stop the daemon first: a restore under a
-running daemon replaces content it holds open.
+running daemon replaces content it holds open. Settings > Daemon > Restore
+library in the web UI needs no stop, only that no simulation is running.
 ```
 
 Flags:
@@ -1881,6 +1923,7 @@ Flags:
 Examples:
 
 ```bash
+niac simulation start hospital -i eth0
 niac simulation start -i eth0 --config clinic.yaml --session clinic
 niac simulation stop clinic
 niac simulation forget clinic
@@ -1909,7 +1952,7 @@ niac simulation forget modern
 Validate a scenario through the daemon.
 
 ```text
-niac simulation preflight [flags]
+niac simulation preflight [scenario] [flags]
 ```
 
 ```text
@@ -1923,14 +1966,15 @@ Flags:
       --attachment string        Attachment name from the scenario
       --attachment-mode string   Physical binding mode: direct, access, or trunk (default: the interface's only approved policy)
       --config string            Managed scenario configuration path
-  -i, --interface string         Physical network interface
-      --scenario string          Built-in scenario name
-      --session string           Scenario session ID
+  -i, --interface string         Physical network interface (default: the only one the daemon approves)
+      --scenario string          Scenario, pack or library network name
+      --session string           Scenario session ID (default: default)
 ```
 
 Examples:
 
 ```bash
+niac simulation preflight hospital -i eth0
 niac simulation preflight -i eth0 --config clinic.yaml --session clinic
 ```
 
@@ -1957,11 +2001,16 @@ niac simulation select clinic
 Start a scenario through the daemon.
 
 ```text
-niac simulation start [flags]
+niac simulation start [scenario] [flags]
 ```
 
 ```text
 Start a managed scenario through the daemon's simulation registry.
+
+Name a scenario, a pack or a library network ("niac list scenarios" shows
+them), or give a configuration file with --config. Without --session it runs as
+the session "default". Without --interface it runs on the interface the daemon
+approves, when that is only one.
 
 An interface the daemon's attachment policy does not approve yet must be
 approved by an administrator first. On a terminal you are asked once; a script
@@ -1981,17 +2030,18 @@ Flags:
       --attachment string                Attachment name from the scenario
       --attachment-mode string           Physical binding mode: direct, access, or trunk (default: the interface's only approved policy)
       --config string                    Managed scenario configuration path
-  -i, --interface string                 Physical network interface
-      --scenario string                  Built-in scenario name
-      --session string                   Scenario session ID
+  -i, --interface string                 Physical network interface (default: the only one the daemon approves)
+      --scenario string                  Scenario, pack or library network name
+      --session string                   Scenario session ID (default: default)
 ```
 
 Examples:
 
 ```bash
+niac simulation start hospital
+niac simulation start hospital -i en10 --approve-interface
 niac simulation start -i eth0 --config clinic.yaml --session clinic
 niac simulation start -i eth0 --config clinic.yaml --attachment-mode access --access-vlan 200
-niac simulation start -i en10 --scenario clinic --approve-interface
 ```
 
 ### `niac simulation stop`
@@ -2034,9 +2084,10 @@ current status information including:
   - Active error injections
 
 Exit codes:
-  0 - Simulation is running
-  1 - Simulation is not running (socket not found or connection refused)
-  2 - Error occurred (socket error, parse error, etc.)
+  0 - A simulation is running
+  1 - No simulation is running, or no daemon answers
+  2 - The daemon could not be asked (certificate, credential or server error),
+      so whether one is running is not known
 ```
 
 Flags:
@@ -2056,15 +2107,13 @@ niac status
 # Output status as JSON
 niac status --json
 
-# Use a custom socket path
-niac status --socket /var/run/niac.sock
-
 # Use in scripts
-if niac status > /dev/null 2>&1; then
-  echo "NIAC is running"
-else
-  echo "NIAC is not running"
-fi
+niac status > /dev/null 2>&1
+case $? in
+  0) echo "a simulation is running" ;;
+  1) echo "nothing is running" ;;
+  *) echo "could not tell" ;;
+esac
 ```
 
 ### `niac support-bundle`
@@ -2087,6 +2136,9 @@ by name only; no key material is read.
 
 Read the bundle before sending it. It is your content, redacted, not
 anonymised: device names, addresses and topology are all still in it.
+
+Settings > Daemon > Download support bundle in the web UI collects the same,
+with the end of the daemon's own log.
 ```
 
 Flags:

@@ -28,9 +28,8 @@ func addListCommand(root *cobra.Command, _ *serviceOptions) {
 	listCmd := &cobra.Command{
 		Use:   "list",
 		Short: "List interfaces and demo content",
-		Long: `List the same operator-facing resources the legacy Java demo
-wrapper exposed: network interfaces, runnable scenarios, SNMP walks, and
-packet captures.
+		Long: `List what this host can simulate with: network interfaces, runnable
+scenarios, SNMP walks, and packet captures.
 
 Scenario output includes built-in scenarios and installed library networks.
 Walk and capture output reads the on-disk content library.`,
