@@ -333,6 +333,13 @@ says what failed. It is tried again with the next release, or install the
 package with `dpkg -i` or `rpm -U` yourself. A rollback puts the previous
 content package back too.
 
+**API tokens.** A rollback leaves a token file in the data directory as it is
+now, so a token you removed since the update stays removed. The daemon records
+where the file is when it starts: after you point `--token-file` or
+`NIAC_API_TOKEN_FILE` at another file, restart NIAC before you update or roll
+back. If the file cannot be kept, NIAC still goes back, but with an empty token
+file: no API token works until you add tokens again, and the host's log says so.
+
 **Simulations.** An update never stops a running simulation. With one running,
 the install waits, and it starts once the last simulation is stopped. A
 simulation cannot start while an update is installing.
