@@ -71,3 +71,21 @@ func newAuthoredFaultStack(
 
 	return NewStack(nil, cfg, logging.NewDebugConfig(0)), &cfg.Devices[0]
 }
+
+// A device in a segment starts in its authored condition like any other.
+func TestAuthoredFaultArmsInsideASegment(t *testing.T) {
+	device := config.Device{
+		Name: "edge-1", IPAddresses: []net.IP{{192, 0, 2, 1}},
+		Interfaces: []config.Interface{{
+			Name: "Gi0/1", Address: "192.0.2.1/24", Speed: 100,
+			Faults: []config.InterfaceFault{{Type: "fcs_errors", Value: 25}},
+		}},
+		SNMPConfig: config.SNMPConfig{Community: "public"},
+	}
+	cfg := &config.Config{Segments: []config.Segment{{Tag: 20, Devices: []config.Device{device}}}}
+	stack := NewStack(nil, cfg, logging.NewDebugConfig(0))
+
+	if got := stack.ActiveInterfaceFaults()[device.Name]["Gi0/1"][devicestate.FaultFCS]; got != 25 {
+		t.Errorf("fcs_errors = %d, want the authored 25", got)
+	}
+}

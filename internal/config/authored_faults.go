@@ -16,17 +16,27 @@ var ErrAuthoredFaultValue = errors.New("authored fault value exceeds its type's 
 // ceilings are read from the runtime's own catalogs rather than restated, so a
 // fault type whose ceiling changes needs no edit here.
 func validateAuthoredFaults(cfg *Config) error {
-	for _, device := range cfg.Devices {
-		for _, fault := range device.Faults {
-			if err := checkAuthoredCeiling(device.Name, fault.Type, fault.Value); err != nil {
+	for _, segment := range cfg.NormalizedSegments() {
+		for i := range segment.Devices {
+			if err := validateDeviceFaults(&segment.Devices[i]); err != nil {
 				return err
 			}
 		}
-		for _, iface := range device.Interfaces {
-			for _, fault := range iface.Faults {
-				if err := checkAuthoredCeiling(device.Name, fault.Type, fault.Value); err != nil {
-					return err
-				}
+	}
+
+	return nil
+}
+
+func validateDeviceFaults(device *Device) error {
+	for _, fault := range device.Faults {
+		if err := checkAuthoredCeiling(device.Name, fault.Type, fault.Value); err != nil {
+			return err
+		}
+	}
+	for _, iface := range device.Interfaces {
+		for _, fault := range iface.Faults {
+			if err := checkAuthoredCeiling(device.Name, fault.Type, fault.Value); err != nil {
+				return err
 			}
 		}
 	}

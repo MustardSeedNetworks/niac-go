@@ -869,6 +869,8 @@ These are the ones that are not guessable from the field name.
 | NetBIOS names are short | a 20-character name | 15 characters or fewer |
 | Only one capture playback | two entries | one |
 | `segments` and `devices` are exclusive | both populated | one or the other |
+| A segment's `config:` file is not routed | it declares `networks`, `attachments` or `segments` | run that scenario as its own session |
+| A scenario holds one of each default | a segment's file states a different capture, discovery default or timeline of the same name | state it once |
 
 The `dhcpv6: {}` case is worth calling out. An empty block is not "no DHCPv6" —
 it is a DHCPv6 server that picks up the default lifetimes on the next load, so

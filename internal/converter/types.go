@@ -183,8 +183,10 @@ type Segment struct {
 
 	// Devices is an inline device set for this segment.
 	Devices []Device `yaml:"devices,omitempty" validate:"omitempty,dive"`
-	// Config is a path to a config file whose devices form this segment
-	// (resolved by the loader). Mutually exclusive with Devices.
+	// Config is a path to a config file whose devices form this segment,
+	// relative to this file. Its behavior timelines, discovery defaults and
+	// capture join this scenario's own. A file that declares networks,
+	// attachments or segments is refused. Mutually exclusive with Devices.
 	Config string `yaml:"config,omitempty"`
 }
 
@@ -216,12 +218,12 @@ type ProtocolConfig struct {
 
 // CapturePlayback represents PCAP playback configuration.
 type CapturePlayback struct {
-	// FileName is the pcap or pcapng file to replay, resolved against
-	// `include_path` when relative.
+	// FileName is the pcap or pcapng file to replay. A relative path is
+	// relative to this config file, not to `include_path`.
 	FileName string `yaml:"file_name" validate:"required"`
 
-	// LoopTime is the seconds to wait before replaying the file again.
-	// 0 replays it once.
+	// LoopTime is the milliseconds from the start of one replay to the start
+	// of the next. 0 replays the file once.
 	LoopTime int `yaml:"loop_time,omitempty" validate:"omitempty,gte=0"`
 
 	// ScaleTime multiplies the capture's inter-packet gaps: 2.0 replays at

@@ -418,11 +418,12 @@ niac config diff <file1> <file2>
 ```text
 Compare two NIAC configuration files and show differences.
 
-Compares:
-- Device additions/removals
-- Device name changes
-- MAC/IP address changes
-- Protocol configuration changes
+The whole scenario is compared: devices, networks, attachments, segments,
+behavior timelines, the capture playback and discovery defaults. Entries are
+paired by name (a segment by its tag). Each difference is one line:
+- "-" is only in the first file
+- "+" is only in the second file
+- "~" changed; a password or community is named without its value
 ```
 
 Examples:

@@ -25,7 +25,7 @@
 check-stale-tests:
 	@./scripts/shared-check.sh stale-tests
 
-test: check-stale-tests ## Run unit tests (backend + frontend)
+test: check-git-hooks check-stale-tests ## Run unit tests (backend + frontend)
 	@printf "$(BOLD)$(CYAN)┌─ Unit Tests ─────────────────────────────────────────────────────────────────┐$(RESET)\n"
 	@printf "$(CYAN)│$(RESET) $(BOLD)[1/3]$(RESET) Backend (Go)                                                          $(CYAN)│$(RESET)\n"
 	$(call timer-start,test-backend)
@@ -147,6 +147,7 @@ test-frontend-quiet:
 	fi
 
 test-hooks: ## Run repository script regression tests
+	@./scripts/tests/git-hooks-test.sh
 	@./scripts/tests/pre-commit-config-test.sh
 	@./scripts/tests/release-content-integrity-test.sh
 	@./scripts/tests/package-firewall-ownership-test.sh

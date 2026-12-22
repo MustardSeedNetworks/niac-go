@@ -730,7 +730,7 @@
       "discoveryTitle": "Discovery protocol defaults",
       "fileName": "Capture file",
       "interval": "Interval (s)",
-      "loopTime": "Loop time (s)",
+      "loopTime": "Loop time (ms)",
       "scaleTime": "Time scale"
     },
     "label": "Build a scenario",

@@ -292,4 +292,4 @@ pre-commit: ## Run pre-commit hooks manually
 	fi
 
 pre-commit-install: ## Install the git hooks (pre-commit, commit-msg, pre-push)
-	@pre-commit install
+	@./scripts/check-git-hooks.sh --install

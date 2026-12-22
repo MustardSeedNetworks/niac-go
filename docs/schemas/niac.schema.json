@@ -303,11 +303,11 @@
       "properties": {
         "file_name": {
           "type": "string",
-          "description": "FileName is the pcap or pcapng file to replay, resolved against\n`include_path` when relative."
+          "description": "FileName is the pcap or pcapng file to replay. A relative path is\nrelative to this config file, not to `include_path`."
         },
         "loop_time": {
           "type": "integer",
-          "description": "LoopTime is the seconds to wait before replaying the file again.\n0 replays it once."
+          "description": "LoopTime is the milliseconds from the start of one replay to the start\nof the next. 0 replays the file once."
         },
         "scale_time": {
           "type": "number",
@@ -2265,7 +2265,7 @@
         },
         "config": {
           "type": "string",
-          "description": "Config is a path to a config file whose devices form this segment\n(resolved by the loader). Mutually exclusive with Devices."
+          "description": "Config is a path to a config file whose devices form this segment,\nrelative to this file. Its behavior timelines, discovery defaults and\ncapture join this scenario's own. A file that declares networks,\nattachments or segments is refused. Mutually exclusive with Devices."
         }
       },
       "additionalProperties": false,
