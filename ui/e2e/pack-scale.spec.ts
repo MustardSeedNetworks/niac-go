@@ -25,9 +25,25 @@ const HEARTBEAT_MS = 20;
  * Longest main-thread block tolerated anywhere in these specs: the AUD-10
  * acceptance ("interactive, no long task over 200 ms at 543 devices"). The
  * topology's layout runs in a worker, so its page-thread cost is mounting the
- * nodes in view.
+ * nodes in view. Chromium's long tasks measure the page thread itself, so it is
+ * held to the acceptance as written.
  */
-const BLOCK_BUDGET_MS = 200;
+const LONG_TASK_BUDGET_MS = 200;
+/**
+ * WebKit's own limit. Its heartbeat reads wall-clock lateness, so it measures
+ * the runner's load as well as the page. Over 25 WebKit CI runs (2026-12-22)
+ * the least-blocked topology load read 70-312 ms (398 ms the worst single
+ * load) and the slowest table page 73-223 ms, with no change to the page
+ * between them; Chromium's long tasks read 0-124 ms. 450 ms clears the worst
+ * budgeted reading by about 40%.
+ *
+ * At that size the budget catches a page that freezes, not the layout moving
+ * back to the page thread: that reads about 170 ms on a Mac. The
+ * assertion that the layout worker is running catches it, on both engines.
+ */
+const HEARTBEAT_BUDGET_MS = 450;
+const blockBudgetMs = (browserName: string) =>
+  browserName === 'webkit' ? HEARTBEAT_BUDGET_MS : LONG_TASK_BUDGET_MS;
 /** DOM ceiling: a window plus overscan, far below the 543-device pack. */
 const MAX_MOUNTED_ROWS = 60;
 /**
@@ -274,7 +290,10 @@ for (const viewport of VIEWPORTS) {
     });
 
     for (const mode of ['table', 'cards'] as const) {
-      test(`device list (${mode}) mounts a window and reaches the whole pack`, async ({ page }) => {
+      test(`device list (${mode}) mounts a window and reaches the whole pack`, async ({
+        page,
+        browserName,
+      }) => {
         // The table pages through all 11 pages of the pack, twice over.
         test.slow(mode === 'table');
         const { devices } = buildScalePack();
@@ -342,13 +361,14 @@ for (const viewport of VIEWPORTS) {
           scrollSamples: jumps,
           searchSamples: searchBlocks,
         });
-        expect(scrollBlockMs).toBeLessThanOrEqual(BLOCK_BUDGET_MS);
-        expect(searchBlockMs).toBeLessThanOrEqual(BLOCK_BUDGET_MS);
+        expect(scrollBlockMs).toBeLessThanOrEqual(blockBudgetMs(browserName));
+        expect(searchBlockMs).toBeLessThanOrEqual(blockBudgetMs(browserName));
       });
     }
 
     test('topology lays out the pack off the page thread and stays interactive', async ({
       page,
+      browserName,
     }) => {
       // Three loads, each one sample; a click toggles focus on and off, each
       // click one sample. The least-blocked sample is budgeted, as for the list.
@@ -415,6 +435,11 @@ for (const viewport of VIEWPORTS) {
         loadSamples: loadBlocks,
         focusSamples: focusBlocks,
       });
+      // Layout back on the page thread fits inside WebKit's budget, so the
+      // worker is asserted, not inferred from the block.
+      expect(page.workers().map((worker) => worker.url())).toContainEqual(
+        expect.stringContaining('layout.worker'),
+      );
       // The pack opens on the grouped overview: one node per collapsed group,
       // never a node per device.
       const { topology } = packResponses();
@@ -426,8 +451,8 @@ for (const viewport of VIEWPORTS) {
       ).nodes.length;
       expect(overview).toBeLessThan(SCALE_PACK_DEVICE_COUNT / 2);
       expect(mounted).toBeLessThanOrEqual(overview);
-      expect(blockMs).toBeLessThanOrEqual(BLOCK_BUDGET_MS);
-      expect(focusBlockMs).toBeLessThanOrEqual(BLOCK_BUDGET_MS);
+      expect(blockMs).toBeLessThanOrEqual(blockBudgetMs(browserName));
+      expect(focusBlockMs).toBeLessThanOrEqual(blockBudgetMs(browserName));
 
       // One site is one readable graph; the pack's other sites leave the canvas.
       await page.getByTestId('topology-site-filter').selectOption('EVT');
