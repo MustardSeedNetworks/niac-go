@@ -149,7 +149,7 @@ func dnsRecordsToYAML(records []DNSRecord) []converter.DNSRecord {
 }
 
 func lldpToYAML(cfg *LLDPConfig) *converter.LldpConfig {
-	if cfg == nil {
+	if cfg == nil || cfg.Inherited {
 		return nil
 	}
 
@@ -208,27 +208,47 @@ func lldpMEDToYAML(cfg *LLDPMEDConfig) *converter.LldpMedConfig {
 }
 
 func cdpToYAML(cfg *CDPConfig) *converter.CdpConfig {
-	if cfg == nil {
+	if cfg == nil || cfg.Inherited {
 		return nil
 	}
-	out := converter.CdpConfig(*cfg)
-	return &out
+
+	return &converter.CdpConfig{
+		Enabled:           cfg.Enabled,
+		AdvertiseInterval: cfg.AdvertiseInterval,
+		Holdtime:          cfg.Holdtime,
+		Version:           cfg.Version,
+		SoftwareVersion:   cfg.SoftwareVersion,
+		Platform:          cfg.Platform,
+		PortID:            cfg.PortID,
+	}
 }
 
 func edpToYAML(cfg *EDPConfig) *converter.EdpConfig {
-	if cfg == nil {
+	if cfg == nil || cfg.Inherited {
 		return nil
 	}
-	out := converter.EdpConfig(*cfg)
-	return &out
+
+	return &converter.EdpConfig{
+		Enabled:           cfg.Enabled,
+		AdvertiseInterval: cfg.AdvertiseInterval,
+		VersionString:     cfg.VersionString,
+		DisplayString:     cfg.DisplayString,
+	}
 }
 
 func fdpToYAML(cfg *FDPConfig) *converter.FdpConfig {
-	if cfg == nil {
+	if cfg == nil || cfg.Inherited {
 		return nil
 	}
-	out := converter.FdpConfig(*cfg)
-	return &out
+
+	return &converter.FdpConfig{
+		Enabled:           cfg.Enabled,
+		AdvertiseInterval: cfg.AdvertiseInterval,
+		Holdtime:          cfg.Holdtime,
+		SoftwareVersion:   cfg.SoftwareVersion,
+		Platform:          cfg.Platform,
+		PortID:            cfg.PortID,
+	}
 }
 
 func stpToYAML(cfg *STPConfig) *converter.StpConfig {

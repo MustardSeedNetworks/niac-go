@@ -18,7 +18,7 @@ const (
 	FDPMulticastMAC = "01:E0:52:CC:CC:CC"
 
 	// FDPAdvertiseInterval is the default FDP advertisement interval.
-	FDPAdvertiseInterval = 60 * time.Second
+	FDPAdvertiseInterval = config.DefaultFDPAdvertiseInterval * time.Second
 
 	// FDPHoldtime is the FDP holdtime in seconds.
 	FDPHoldtime = 180
@@ -102,8 +102,8 @@ func NewFDPHandler(stack *Stack) *FDPHandler {
 	}
 }
 
-// advertise sends FDP advertisements for every device now and then every
-// FDPAdvertiseInterval until ctx ends. The stack runs it as a supervised worker.
+// advertise sends FDP advertisements for every device now and then at the
+// device's own interval until ctx ends. The stack runs it as a supervised worker.
 func (h *FDPHandler) advertise(ctx context.Context) error {
 	if h.stack.GetDebugLevel() >= 1 {
 		logging.ProtocolLogf(
@@ -115,64 +115,65 @@ func (h *FDPHandler) advertise(ctx context.Context) error {
 		)
 	}
 
-	h.sendAdvertisements()
-	ticker := time.NewTicker(FDPAdvertiseInterval)
-	defer ticker.Stop()
-	for {
-		select {
-		case <-ticker.C:
-			h.sendAdvertisements()
-		case <-ctx.Done():
-			return nil
-		}
-	}
+	var schedule advertiseSchedule
+
+	return schedule.run(ctx, h.sendDue)
 }
 
-// sendAdvertisements sends FDP advertisements for all devices.
-func (h *FDPHandler) sendAdvertisements() {
+// sendDue sends FDP advertisements for the devices whose interval has passed and
+// returns how long until the next one is due.
+func (h *FDPHandler) sendDue(schedule *advertiseSchedule, now time.Time) time.Duration {
 	h.stack.reloadMu.RLock()
 	defer h.stack.reloadMu.RUnlock()
+
+	return schedule.pass(h.stack.AllDevices(), now, FDPAdvertiseInterval, h.interval, h.sendAdvertisement)
+}
+
+// interval is how often a device advertises FDP, or zero when it does not.
+func (h *FDPHandler) interval(device *config.Device) time.Duration {
+	if len(device.MACAddress) == 0 {
+		return 0
+	}
+
+	// FDP is Foundry/Brocade-proprietary. Like EDP, real-world
+	// gear from any other vendor doesn't speak it, so we require
+	// explicit opt-in (FDPConfig != nil && Enabled) to avoid
+	// every simulated device spamming FDP advertisements regardless
+	// of vendor. Closes the "every device emits FDP" bug observed
+	// via the Neighbors page in v0.67.x.
+	if device.FDPConfig == nil || !device.FDPConfig.Enabled {
+		return 0
+	}
+
+	return advertiseEvery(device.FDPConfig.AdvertiseInterval, FDPAdvertiseInterval)
+}
+
+// sendAdvertisement sends one device's FDP advertisement.
+func (h *FDPHandler) sendAdvertisement(device *config.Device) {
 	debugLevel := h.stack.GetDebugLevel()
 
-	devices := h.stack.AllDevices()
-	for _, device := range devices {
-		if len(device.MACAddress) == 0 {
-			continue
-		}
-
-		// FDP is Foundry/Brocade-proprietary. Like EDP, real-world
-		// gear from any other vendor doesn't speak it, so we require
-		// explicit opt-in (FDPConfig != nil && Enabled) to avoid
-		// every simulated device spamming FDP advertisements regardless
-		// of vendor. Closes the "every device emits FDP" bug observed
-		// via the Neighbors page in v0.67.x.
-		if device.FDPConfig == nil || !device.FDPConfig.Enabled {
-			continue
-		}
-
-		// Build and send FDP frame
-		frame := h.buildFDPFrame(device)
-		if frame != nil {
-			err := h.sendFrame(device, frame)
-			if err != nil && debugLevel >= DebugLevelInfo {
-				logging.ProtocolLogf(
-					context.Background(),
-					"FDP",
-					logging.LevelError,
-					"Error sending advertisement for %s: %v",
-					device.Name,
-					err,
-				)
-			} else if debugLevel >= DebugLevelVerbose {
-				logging.ProtocolLogf(
-					context.Background(),
-					"FDP",
-					logging.LevelInfo,
-					"Sent advertisement for %s (%d bytes)",
-					device.Name,
-					len(frame),
-				)
-			}
+	// Build and send FDP frame
+	frame := h.buildFDPFrame(device)
+	if frame != nil {
+		err := h.sendFrame(device, frame)
+		if err != nil && debugLevel >= DebugLevelInfo {
+			logging.ProtocolLogf(
+				context.Background(),
+				"FDP",
+				logging.LevelError,
+				"Error sending advertisement for %s: %v",
+				device.Name,
+				err,
+			)
+		} else if debugLevel >= DebugLevelVerbose {
+			logging.ProtocolLogf(
+				context.Background(),
+				"FDP",
+				logging.LevelInfo,
+				"Sent advertisement for %s (%d bytes)",
+				device.Name,
+				len(frame),
+			)
 		}
 	}
 }

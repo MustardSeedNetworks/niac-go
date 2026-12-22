@@ -75,15 +75,17 @@ export function parseFleetDefaults(configText: string): FleetDefaults {
   };
 }
 
-/** Serializes the discovery defaults, or '' when no protocol is enabled — the
- * caller splices '' as a removal rather than authoring an empty block. */
+/** Serializes the discovery defaults, or '' when no protocol states one: the
+ * caller splices '' as a removal rather than authoring an empty block. A
+ * protocol stated as off is kept, because it silences LLDP for the devices that
+ * advertise it unasked. */
 export function serializeDiscoveryProtocols(defaults: DiscoveryDefaults): string {
   const lines: string[] = [];
   for (const protocol of ['lldp', 'cdp', 'edp', 'fdp'] as const) {
     const entry = defaults[protocol];
-    if (!entry?.enabled) continue;
+    if (entry?.enabled === undefined) continue;
     lines.push(`  ${protocol}:`);
-    lines.push('    enabled: true');
+    lines.push(`    enabled: ${entry.enabled}`);
     if (entry.interval !== undefined && !Number.isNaN(entry.interval)) {
       lines.push(`    interval: ${entry.interval}`);
     }

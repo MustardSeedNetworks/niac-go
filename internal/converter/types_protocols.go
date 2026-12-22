@@ -145,8 +145,8 @@ type LldpConfig struct {
 	// `discovery_protocols.lldp`.
 	Enabled bool `yaml:"enabled,omitempty"`
 
-	// AdvertiseInterval is the seconds between advertisements. Omit for 30.
-	AdvertiseInterval int `yaml:"advertise_interval,omitempty"`
+	// AdvertiseInterval is the seconds between advertisements. Omit for 15.
+	AdvertiseInterval int `yaml:"advertise_interval,omitempty" validate:"omitempty,gte=1,lte=3600"`
 
 	// TTL is the seconds a neighbour should hold this advertisement.
 	TTL int `yaml:"ttl,omitempty"`
@@ -261,8 +261,8 @@ type CdpConfig struct {
 	// `discovery_protocols.cdp`.
 	Enabled bool `yaml:"enabled,omitempty"`
 
-	// AdvertiseInterval is the seconds between advertisements. Omit for 60.
-	AdvertiseInterval int `yaml:"advertise_interval,omitempty"`
+	// AdvertiseInterval is the seconds between advertisements. Omit for 15.
+	AdvertiseInterval int `yaml:"advertise_interval,omitempty" validate:"omitempty,gte=1,lte=3600"`
 
 	// Holdtime is the seconds a neighbour should hold this advertisement.
 	Holdtime int `yaml:"holdtime,omitempty"`
@@ -286,8 +286,8 @@ type EdpConfig struct {
 	// Enabled advertises EDP (Extreme) from this device.
 	Enabled bool `yaml:"enabled,omitempty"`
 
-	// AdvertiseInterval is the seconds between advertisements.
-	AdvertiseInterval int `yaml:"advertise_interval,omitempty"`
+	// AdvertiseInterval is the seconds between advertisements. Omit for 30.
+	AdvertiseInterval int `yaml:"advertise_interval,omitempty" validate:"omitempty,gte=1,lte=3600"`
 
 	// VersionString is the advertised software version.
 	VersionString string `yaml:"version_string,omitempty"`
@@ -301,8 +301,8 @@ type FdpConfig struct {
 	// Enabled advertises FDP (Foundry) from this device.
 	Enabled bool `yaml:"enabled,omitempty"`
 
-	// AdvertiseInterval is the seconds between advertisements.
-	AdvertiseInterval int `yaml:"advertise_interval,omitempty"`
+	// AdvertiseInterval is the seconds between advertisements. Omit for 60.
+	AdvertiseInterval int `yaml:"advertise_interval,omitempty" validate:"omitempty,gte=1,lte=3600"`
 
 	// Holdtime is the seconds a neighbour should hold this advertisement.
 	Holdtime int `yaml:"holdtime,omitempty"`

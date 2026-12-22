@@ -11,22 +11,27 @@ var (
 	ErrNoDevicesDefined         = errors.New("no devices defined in configuration")
 
 	ErrSegmentsAndTopLevelDevices = errors.New("use either top-level devices or segments, not both")
-	ErrSegmentDevicesXORConfig    = errors.New("segment must set exactly one of devices or config")
-	ErrInvalidSegmentTag          = errors.New("invalid segment tag")
-	ErrDuplicateSegmentTag        = errors.New("duplicate segment tag")
-	ErrInvalidMapToIP             = errors.New("invalid map_to_ip")
-	ErrInvalidTTLIP               = errors.New("invalid ttl ip")
-	ErrInvalidTTLMask             = errors.New("invalid ttl mask")
-	ErrInvalidIPAddress           = errors.New("invalid IP address")
-	ErrInvalidSNMPAddr            = errors.New("invalid snmp_addr")
-	ErrDNSTTLNegative             = errors.New("DNS record TTL cannot be negative")
-	ErrDNSTTLExceedsMax           = errors.New("DNS record TTL exceeds maximum (2147483647)")
-	ErrInsufficientFields         = errors.New("insufficient fields")
-	ErrPathTraversalDetected      = errors.New("path traversal detected")
-	ErrPathOutsideBaseDir         = errors.New("path outside base directory")
-	ErrWalkFileNotFound           = errors.New("walk file not found")
-	ErrWalkFileIsSymlink          = errors.New("walk file is a symlink (not allowed)")
-	ErrWalkFileNotRegular         = errors.New("walk file is not a regular file")
+	// ErrSegmentsAndNetworks refuses a segmented scenario with a routed fabric:
+	// ADR 0009 keeps independent physical VLANs and internal networks apart.
+	ErrSegmentsAndNetworks = errors.New("segments are physical VLANs of their own and are not routed, " +
+		"so they cannot be used with networks or attachments; move the segments' devices to the top level " +
+		"to route them, or run the segments as a scenario of their own")
+	ErrSegmentDevicesXORConfig = errors.New("segment must set exactly one of devices or config")
+	ErrInvalidSegmentTag       = errors.New("invalid segment tag")
+	ErrDuplicateSegmentTag     = errors.New("duplicate segment tag")
+	ErrInvalidMapToIP          = errors.New("invalid map_to_ip")
+	ErrInvalidTTLIP            = errors.New("invalid ttl ip")
+	ErrInvalidTTLMask          = errors.New("invalid ttl mask")
+	ErrInvalidIPAddress        = errors.New("invalid IP address")
+	ErrInvalidSNMPAddr         = errors.New("invalid snmp_addr")
+	ErrDNSTTLNegative          = errors.New("DNS record TTL cannot be negative")
+	ErrDNSTTLExceedsMax        = errors.New("DNS record TTL exceeds maximum (2147483647)")
+	ErrInsufficientFields      = errors.New("insufficient fields")
+	ErrPathTraversalDetected   = errors.New("path traversal detected")
+	ErrPathOutsideBaseDir      = errors.New("path outside base directory")
+	ErrWalkFileNotFound        = errors.New("walk file not found")
+	ErrWalkFileIsSymlink       = errors.New("walk file is a symlink (not allowed)")
+	ErrWalkFileNotRegular      = errors.New("walk file is not a regular file")
 )
 
 // LLDP Chassis ID Type constants.
@@ -38,12 +43,16 @@ const (
 
 // Default configuration values.
 const (
-	// DefaultLLDPAdvertiseInterval is the default LLDP advertisement interval in seconds.
-	DefaultLLDPAdvertiseInterval = 30
+	// DefaultLLDPAdvertiseInterval is the default LLDP advertisement interval in
+	// seconds. IEEE 802.1AB recommends 30, but a discovery tool learns the switch
+	// it is connected to from frames it hears in a short passive listen, which
+	// often falls between beacons at that rate.
+	DefaultLLDPAdvertiseInterval = 15
 	// DefaultLLDPTTL is the default LLDP time-to-live in seconds.
 	DefaultLLDPTTL = 120
-	// DefaultCDPAdvertiseInterval is the default CDP advertisement interval in seconds.
-	DefaultCDPAdvertiseInterval = 60
+	// DefaultCDPAdvertiseInterval is the default CDP advertisement interval in
+	// seconds. Cisco's is 60; it is shorter here for the same reason as LLDP's.
+	DefaultCDPAdvertiseInterval = 15
 	// DefaultCDPHoldtime is the default CDP holdtime in seconds.
 	DefaultCDPHoldtime = 180
 	// DefaultCDPVersion is the default CDP protocol version.
@@ -517,6 +526,9 @@ type LLDPConfig struct {
 	// advertises. Nil means the device sends plain 802.1AB, which is what a
 	// switch or router does.
 	MED *LLDPMEDConfig
+	// Inherited marks a block the device did not author: it holds the fleet's
+	// `discovery_protocols` default, and a save leaves it out.
+	Inherited bool `json:"-"`
 }
 
 // LLDPMEDConfig holds the LLDP-MED (TIA-1057) extensions.
@@ -596,6 +608,9 @@ type CDPConfig struct {
 	SoftwareVersion   string
 	Platform          string
 	PortID            string
+	// Inherited marks a block the device did not author: it holds the fleet's
+	// `discovery_protocols` default, and a save leaves it out.
+	Inherited bool `json:"-"`
 }
 
 // EDPConfig holds EDP (Extreme Discovery Protocol) configuration.
@@ -604,6 +619,9 @@ type EDPConfig struct {
 	AdvertiseInterval int // seconds
 	VersionString     string
 	DisplayString     string
+	// Inherited marks a block the device did not author: it holds the fleet's
+	// `discovery_protocols` default, and a save leaves it out.
+	Inherited bool `json:"-"`
 }
 
 // FDPConfig holds FDP (Foundry Discovery Protocol) configuration.
@@ -614,6 +632,9 @@ type FDPConfig struct {
 	SoftwareVersion   string
 	Platform          string
 	PortID            string
+	// Inherited marks a block the device did not author: it holds the fleet's
+	// `discovery_protocols` default, and a save leaves it out.
+	Inherited bool `json:"-"`
 }
 
 // STPConfig holds STP (Spanning Tree Protocol) configuration.

@@ -34,8 +34,11 @@ func stateField(t *testing.T, value reflect.Value) {
 		value.Set(reflect.MakeMap(value.Type()))
 		value.SetMapIndex(key, entry)
 	case kind == reflect.Struct:
-		for _, field := range value.Fields() {
-			stateField(t, field)
+		for field, stated := range value.Fields() {
+			// A block marked Inherited is the fleet's, which is compared there.
+			if field.Name != "Inherited" {
+				stateField(t, stated)
+			}
 		}
 	case kind == reflect.String:
 		value.SetString("x")

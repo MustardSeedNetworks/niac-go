@@ -419,6 +419,12 @@ walks, a capture) only inside the directories NIAC manages, with symbolic links 
 - the scenario template directories, including `NIAC_TEMPLATES_DIR`
 - the directory of the configuration that is running
 
+A relative path is resolved from the folder the scenario is saved in. A scenario that is
+not saved yet (an upload, a draft, a merge or an import) resolves from the library's
+`networks/`, so `include_path: ../walks` names the library's walks. So does a relative path
+that leads out of these directories from the scenario's own folder, as `../walks` does for
+one pasted into the wizard.
+
 A path outside them is refused with the same message whether or not the file exists. The CLI
 (`niac validate`, `niac config merge`) reads the files its operator names, wherever they are.
 

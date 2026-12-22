@@ -77,6 +77,7 @@ func apiDomainImports() map[string][]string {
 		"interface_fault_types.go":        {"internal/devicestate", "internal/protocols"},
 		"library_install.go":              {"internal/content", "internal/library"},
 		"scenario_scope.go":               {"internal/config", "internal/libraryroot", "internal/scenarioroots"},
+		"schema.go":                       {"internal/config"},
 		"server.go": {
 			"internal/capacity",
 			"internal/config",

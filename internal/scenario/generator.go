@@ -1,6 +1,7 @@
 package scenario
 
 import (
+	"cmp"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -11,13 +12,11 @@ import (
 	"sort"
 	"strconv"
 	"strings"
-	"time"
 
 	"gopkg.in/yaml.v3"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/config"
 	"github.com/MustardSeedNetworks/niac-go/internal/converter"
-	"github.com/MustardSeedNetworks/niac-go/internal/protocols"
 	"github.com/MustardSeedNetworks/niac-go/internal/protocols/snmp"
 )
 
@@ -492,22 +491,22 @@ func learnedFDBPorts(device *config.Device, roster, dead map[string]bool) int {
 // and CDP settles in two 15s cycles; one that authors FDP needs two 60s cycles.
 func buildTiming(authored *converter.Config) Timing {
 	var timing Timing
-	slowest := time.Duration(0)
 	for _, device := range authored.Devices {
 		if device.Lldp != nil && device.Lldp.Enabled {
-			timing.LLDPIntervalSeconds = int(protocols.LLDPAdvertiseInterval.Seconds())
-			slowest = max(slowest, protocols.LLDPAdvertiseInterval)
+			timing.LLDPIntervalSeconds = max(timing.LLDPIntervalSeconds,
+				cmp.Or(device.Lldp.AdvertiseInterval, config.DefaultLLDPAdvertiseInterval))
 		}
 		if device.Cdp != nil && device.Cdp.Enabled {
-			timing.CDPIntervalSeconds = int(protocols.CDPAdvertiseInterval.Seconds())
-			slowest = max(slowest, protocols.CDPAdvertiseInterval)
+			timing.CDPIntervalSeconds = max(timing.CDPIntervalSeconds,
+				cmp.Or(device.Cdp.AdvertiseInterval, config.DefaultCDPAdvertiseInterval))
 		}
 		if device.Fdp != nil && device.Fdp.Enabled {
-			timing.FDPIntervalSeconds = int(protocols.FDPAdvertiseInterval.Seconds())
-			slowest = max(slowest, protocols.FDPAdvertiseInterval)
+			timing.FDPIntervalSeconds = max(timing.FDPIntervalSeconds,
+				cmp.Or(device.Fdp.AdvertiseInterval, config.DefaultFDPAdvertiseInterval))
 		}
 	}
-	timing.NeighborsStableAfterSeconds = int(slowest.Seconds()) * neighborSettleCycles
+	slowest := max(timing.LLDPIntervalSeconds, timing.CDPIntervalSeconds, timing.FDPIntervalSeconds)
+	timing.NeighborsStableAfterSeconds = slowest * neighborSettleCycles
 
 	return timing
 }

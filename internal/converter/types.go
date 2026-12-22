@@ -207,13 +207,13 @@ type DiscoveryProtocols struct {
 
 // ProtocolConfig configures a discovery protocol.
 type ProtocolConfig struct {
-	// Enabled turns the protocol on for every device that does not override
-	// it with its own block.
+	// Enabled turns the protocol on, or off, for every device that does not
+	// override it with its own block.
 	Enabled bool `yaml:"enabled"`
 
 	// Interval is the advertisement interval in seconds. Omit for the
-	// protocol's own default (30 s for LLDP, 60 s for CDP).
-	Interval int `yaml:"interval,omitempty"`
+	// protocol's own default: 15 for LLDP and CDP, 30 for EDP, 60 for FDP.
+	Interval int `yaml:"interval,omitempty" validate:"omitempty,gte=1,lte=3600"`
 }
 
 // CapturePlayback represents PCAP playback configuration.

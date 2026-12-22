@@ -30,7 +30,7 @@ func MarshalConfigYAML(cfg *Config) ([]byte, error) {
 // MarshalConfigYAMLIn serializes a configuration that was loaded by absolute
 // path for a file in dir. The loader resolves relative paths against the
 // document's own directory, so each one is written relative to dir when it
-// lies below it, and absolute otherwise.
+// lies below it, and absolute otherwise. The include path may also lie beside it.
 func MarshalConfigYAMLIn(cfg *Config, dir string) ([]byte, error) {
 	if cfg == nil {
 		return nil, errors.New("config is nil")
@@ -40,7 +40,7 @@ func MarshalConfigYAMLIn(cfg *Config, dir string) ([]byte, error) {
 	if cfg.IncludePath != "" {
 		walksRelativeTo(cfg.IncludePath, &out)
 	}
-	out.IncludePath = below(dir, out.IncludePath)
+	out.IncludePath = includeRelativeTo(dir, out.IncludePath)
 	if out.IncludePath == "." {
 		out.IncludePath = ""
 	}
@@ -122,6 +122,19 @@ func below(dir, path string) string {
 	}
 
 	return path
+}
+
+// includeRelativeTo is an include path relative to dir when it lies under dir
+// or beside it, as the library's walks folder lies beside its networks folder.
+func includeRelativeTo(dir, path string) string {
+	if beside, err := filepath.Rel(filepath.Dir(dir), path); err == nil && filepath.IsLocal(beside) && beside != "." {
+		if under := below(dir, path); under != path {
+			return under
+		}
+		return "../" + filepath.ToSlash(beside)
+	}
+
+	return below(dir, path)
 }
 
 func networksToYAML(networks []Network) []converter.Network {

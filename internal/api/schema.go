@@ -4,50 +4,52 @@ import (
 	"encoding/json"
 	"maps"
 	"net/http"
+
+	"github.com/MustardSeedNetworks/niac-go/internal/config"
 )
 
 // Schema validation constants.
 const (
-	maxHostnameLen          = 253     // RFC 1035 max domain name length
-	lldpDefaultAdvertise    = 30      // LLDP default advertise interval seconds
-	lldpDefaultTTL          = 120     // LLDP default TTL seconds
-	cdpDefaultAdvertise     = 60      // CDP default advertise interval seconds
-	cdpDefaultHoldtime      = 180     // CDP default holdtime seconds
-	minHoldtime             = 10      // minimum holdtime seconds
-	maxHoldtime             = 255     // maximum holdtime (byte max)
-	maxAdvertiseInterval    = 3600    // max advertise interval (1 hour)
-	maxTTLValue             = 65535   // max TTL value (uint16 max)
-	stpDefaultHelloTime     = 2       // STP hello time default
-	stpMaxHelloTime         = 10      // STP max hello time
-	stpDefaultMaxAge        = 20      // STP max age default
-	stpMinMaxAge            = 6       // STP min max age
-	stpMaxMaxAge            = 40      // STP max max age
-	stpDefaultForwardDelay  = 15      // STP forward delay default
-	stpMinForwardDelay      = 4       // STP min forward delay
-	stpMaxForwardDelay      = 30      // STP max forward delay
-	stpDefaultPriority      = 32768   // STP default bridge priority
-	httpDefaultStatusCode   = 200     // HTTP OK status
-	httpMinStatusCode       = 100     // HTTP min status code
-	httpMaxStatusCode       = 599     // HTTP max status code
-	netbiosMaxNameLen       = 15      // NetBIOS name max length
-	sipUserAgentMaxLen      = 128     // matches the config validator
-	onvifScopeMaxLen        = 64      // matches the config validator
-	pjlIDMaxLen             = 64      // matches the config validator
-	netbiosDefaultTTL       = 300     // NetBIOS default TTL seconds
-	maxServerPreference     = 255     // max DHCPv6 server preference
-	maxIPTTL                = 255     // max IP TTL value
-	maxTCPWindowScale       = 14      // max TCP window scale option
-	cdpDefaultVersion       = 2       // CDP default version
-	edpDefaultAdvertise     = 30      // EDP default advertise interval
-	fdpDefaultAdvertise     = 60      // FDP default advertise interval
-	fdpDefaultHoldtime      = 180     // FDP default holdtime
-	defaultDNSTTL           = 3600    // DNS default TTL (1 hour)
-	defaultICMPTTL          = 64      // default ICMP TTL
-	dhcpv6PreferredLifetime = 604800  // DHCPv6 preferred lifetime (7 days)
-	dhcpv6ValidLifetime     = 2592000 // DHCPv6 valid lifetime (30 days)
-	defaultIperfPort        = 5201    // default iperf port
-	defaultBandwidthMbps    = 100     // default bandwidth in Mbps
-	maxReflectorDelayMs     = 60000   // max reflector latency/jitter (60s)
+	maxHostnameLen          = 253                                 // RFC 1035 max domain name length
+	lldpDefaultAdvertise    = config.DefaultLLDPAdvertiseInterval // LLDP default advertise interval seconds
+	lldpDefaultTTL          = 120                                 // LLDP default TTL seconds
+	cdpDefaultAdvertise     = config.DefaultCDPAdvertiseInterval  // CDP default advertise interval seconds
+	cdpDefaultHoldtime      = 180                                 // CDP default holdtime seconds
+	minHoldtime             = 10                                  // minimum holdtime seconds
+	maxHoldtime             = 255                                 // maximum holdtime (byte max)
+	maxAdvertiseInterval    = 3600                                // max advertise interval (1 hour)
+	maxTTLValue             = 65535                               // max TTL value (uint16 max)
+	stpDefaultHelloTime     = 2                                   // STP hello time default
+	stpMaxHelloTime         = 10                                  // STP max hello time
+	stpDefaultMaxAge        = 20                                  // STP max age default
+	stpMinMaxAge            = 6                                   // STP min max age
+	stpMaxMaxAge            = 40                                  // STP max max age
+	stpDefaultForwardDelay  = 15                                  // STP forward delay default
+	stpMinForwardDelay      = 4                                   // STP min forward delay
+	stpMaxForwardDelay      = 30                                  // STP max forward delay
+	stpDefaultPriority      = 32768                               // STP default bridge priority
+	httpDefaultStatusCode   = 200                                 // HTTP OK status
+	httpMinStatusCode       = 100                                 // HTTP min status code
+	httpMaxStatusCode       = 599                                 // HTTP max status code
+	netbiosMaxNameLen       = 15                                  // NetBIOS name max length
+	sipUserAgentMaxLen      = 128                                 // matches the config validator
+	onvifScopeMaxLen        = 64                                  // matches the config validator
+	pjlIDMaxLen             = 64                                  // matches the config validator
+	netbiosDefaultTTL       = 300                                 // NetBIOS default TTL seconds
+	maxServerPreference     = 255                                 // max DHCPv6 server preference
+	maxIPTTL                = 255                                 // max IP TTL value
+	maxTCPWindowScale       = 14                                  // max TCP window scale option
+	cdpDefaultVersion       = 2                                   // CDP default version
+	edpDefaultAdvertise     = 30                                  // EDP default advertise interval
+	fdpDefaultAdvertise     = 60                                  // FDP default advertise interval
+	fdpDefaultHoldtime      = 180                                 // FDP default holdtime
+	defaultDNSTTL           = 3600                                // DNS default TTL (1 hour)
+	defaultICMPTTL          = 64                                  // default ICMP TTL
+	dhcpv6PreferredLifetime = 604800                              // DHCPv6 preferred lifetime (7 days)
+	dhcpv6ValidLifetime     = 2592000                             // DHCPv6 valid lifetime (30 days)
+	defaultIperfPort        = 5201                                // default iperf port
+	defaultBandwidthMbps    = 100                                 // default bandwidth in Mbps
+	maxReflectorDelayMs     = 60000                               // max reflector latency/jitter (60s)
 )
 
 // SchemaProperty represents a JSON Schema property definition.

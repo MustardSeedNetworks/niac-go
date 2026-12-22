@@ -78,6 +78,8 @@ func Merge(base, overlay *config.Config, outputDir string, roots []string) (*Res
 		return nil, err
 	}
 
+	merged.ApplyDiscoveryDefaults()
+
 	data, err := marshal(merged, outputDir)
 	if err != nil {
 		return nil, fmt.Errorf("serialize merged configuration: %w", err)

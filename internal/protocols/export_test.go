@@ -656,3 +656,23 @@ func (s *Stack) SentPacketForTest() *Packet {
 		return nil
 	}
 }
+
+// sendAdvertisements sends LLDP advertisements for every device that runs it.
+func (h *LLDPHandler) sendAdvertisements() {
+	h.sendDue(new(advertiseSchedule), time.Now())
+}
+
+// sendAdvertisements sends CDP advertisements for every device that runs it.
+func (h *CDPHandler) sendAdvertisements() {
+	h.sendDue(new(advertiseSchedule), time.Now())
+}
+
+// sendAdvertisements sends EDP advertisements for every device that runs it.
+func (h *EDPHandler) sendAdvertisements() {
+	h.sendDue(new(advertiseSchedule), time.Now())
+}
+
+// sendAdvertisements sends FDP advertisements for every device that runs it.
+func (h *FDPHandler) sendAdvertisements() {
+	h.sendDue(new(advertiseSchedule), time.Now())
+}
