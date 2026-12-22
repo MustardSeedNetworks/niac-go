@@ -40,7 +40,7 @@ describe('consumeEventStream', () => {
   });
 
   it('raises the shared authentication event on a 401', async () => {
-    mockFetch.mockResolvedValueOnce(new Response('Unauthorized', { status: 401 }));
+    mockFetch.mockImplementation(async () => new Response('Unauthorized', { status: 401 }));
     const listener = vi.fn();
     window.addEventListener('niac:authentication-required', listener);
 

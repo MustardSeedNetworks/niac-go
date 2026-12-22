@@ -100,6 +100,7 @@ function accountAdapter(t: TFunction<'settings'>, passkeys: boolean): AccountAda
         renamed: t('account.passkeys.renamed'),
         removed: t('account.passkeys.removed'),
         cancelled: t('account.passkeys.cancelled'),
+        needsHostName: t('account.passkeys.needsHostName'),
         unsupported: t('account.passkeys.unsupported'),
       },
       totp: {

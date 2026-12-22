@@ -1,3 +1,4 @@
+import { createSessionRefresh } from '@mustardseednetworks/auth-ui/refresh';
 import i18n from '../i18n';
 import { warnOnce } from '../utils/diagnostics';
 import { ApiError, NetworkError, TimeoutError } from './errors';
@@ -75,7 +76,6 @@ const BASE_DELAY_MS = 1_000;
 const CSRF_TOKEN_PATH = '/api/v1/csrf-token';
 
 let csrfTokenPromise: Promise<string> | null = null;
-let refreshPromise: Promise<boolean> | null = null;
 
 /**
  * The signed-in identity changed (sign in, sign out, a rejected session): a
@@ -88,31 +88,18 @@ export function resetSession() {
 }
 
 /**
- * Redeems the refresh cookie once for new session cookies. Concurrent callers
- * share one attempt: a refresh token works once, and replaying a rotated one
- * ends the session on the server.
+ * Sends a request, and when it answers 401 refreshes the session once and
+ * sends it again. Every request that needs a session goes through this one
+ * function: a refresh token works once, so concurrent refusals must share the
+ * refresh, and a late one must not start another.
  */
-export function refreshSession(): Promise<boolean> {
-  if (refreshPromise) return refreshPromise;
-  refreshPromise = (async () => {
-    try {
-      const response = await pageFetch(buildUrl(REFRESH_PATH), {
-        method: 'POST',
-        headers: { Accept: 'application/json' },
-        credentials: 'same-origin',
-      });
-      // The CSRF token is keyed to the access token the refresh replaced.
-      csrfTokenPromise = null;
-      return response.ok;
-    } catch (error) {
-      warnOnce('session-refresh', error);
-      return false;
-    } finally {
-      refreshPromise = null;
-    }
-  })();
-  return refreshPromise;
-}
+export const withSession = createSessionRefresh({
+  url: buildUrl(REFRESH_PATH),
+  onSessionChanged: () => {
+    // The CSRF token is keyed to the access token the refresh replaced.
+    csrfTokenPromise = null;
+  },
+});
 
 export function notifyAuthenticationRequired() {
   if (typeof window !== 'undefined') {
@@ -147,15 +134,14 @@ export async function fetchCSRFToken() {
   if (csrfTokenPromise) return csrfTokenPromise;
 
   const pending = (async () => {
-    const fetchToken = () =>
+    // The first write after the access cookie expired meets the 401 here, and
+    // the second fetch gets a token bound to the new access token.
+    const response = await withSession(() =>
       pageFetch(buildUrl(CSRF_TOKEN_PATH), {
         headers: { Accept: 'application/json' },
         credentials: 'same-origin',
-      });
-    let response = await fetchToken();
-    // The first write after the access cookie expired: refresh, then ask again
-    // for a token bound to the new access token.
-    if (response.status === 401 && (await refreshSession())) response = await fetchToken();
+      }),
+    );
     if (!response.ok) {
       const text = await response.text();
       throw new ApiError(text || response.statusText, response.status);
@@ -244,12 +230,8 @@ function refreshable(path: string) {
   return path !== REFRESH_PATH && path !== LOGOUT_PATH && !path.startsWith('/api/v1/auth/login');
 }
 
-/**
- * fetchRefreshing sends one request with the shared headers and, when it
- * answers 401 because the access cookie expired, refreshes the session and
- * sends it once more. requestText and requestBlob go through it.
- */
-async function fetchRefreshing(path: string, init: RequestInit, signal: AbortSignal) {
+/** fetchRefreshing sends one request with the shared headers, through withSession. */
+function fetchRefreshing(path: string, init: RequestInit, signal: AbortSignal) {
   const send = async () =>
     pageFetch(buildUrl(path), {
       ...init,
@@ -257,13 +239,7 @@ async function fetchRefreshing(path: string, init: RequestInit, signal: AbortSig
       credentials: 'same-origin',
       signal,
     });
-  const response = await send();
-  return (await refreshedAfter(response.status, path)) ? send() : response;
-}
-
-/** refreshedAfter refreshes the session for a 401 and reports whether it worked. */
-async function refreshedAfter(status: number, path: string) {
-  return status === 401 && refreshable(path) && (await refreshSession());
+  return refreshable(path) ? withSession(send) : send();
 }
 
 /**
@@ -332,7 +308,6 @@ export async function request<T>(
   const externalSignal = init.signal;
   let networkRetries = 0;
   let csrfRetries = 0;
-  let refreshed = false;
   let retryDelay = 0;
 
   while (true) {
@@ -354,14 +329,7 @@ export async function request<T>(
     externalSignal?.addEventListener('abort', onExternalAbort);
 
     try {
-      const headers = await buildRequestHeaders(path, init);
-
-      const response = await pageFetch(buildUrl(path), {
-        ...init,
-        headers,
-        credentials: 'same-origin',
-        signal: controller.signal,
-      });
+      const response = await fetchRefreshing(path, init, controller.signal);
 
       clearTimeout(timeout);
 
@@ -374,10 +342,6 @@ export async function request<T>(
         ) {
           retryDelay = retry.baseDelay * 2 ** networkRetries;
           networkRetries += 1;
-          continue;
-        }
-        if (!refreshed && (await refreshedAfter(response.status, path))) {
-          refreshed = true;
           continue;
         }
         const text = await response.text();

@@ -50,6 +50,7 @@ function signInAdapter(t: TFunction<'common'>, passkeys: boolean): SignInAdapter
       passkey: t('auth.login.passkey'),
       passkeyUnknown: t('auth.login.passkeyUnknown'),
       passkeyCancelled: t('auth.login.passkeyCancelled'),
+      passkeyNeedsHostName: t('auth.login.passkeyNeedsHostName'),
       totpTitle: t('auth.login.totpTitle'),
       totpIntro: t('auth.login.totpIntro'),
       totpCode: t('auth.login.totpCode'),

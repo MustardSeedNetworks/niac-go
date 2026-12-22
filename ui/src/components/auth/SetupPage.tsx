@@ -101,6 +101,7 @@ function setupCopy(t: TFunction<'common'>): SetupCopy {
       passkeyRecovers: t('auth.setup.secure.passkeyRecovers'),
       passkeyUnsupported: t('auth.setup.secure.passkeyUnsupported'),
       passkeyCancelled: t('auth.setup.secure.passkeyCancelled'),
+      passkeyNeedsHostName: t('auth.setup.secure.passkeyNeedsHostName'),
     },
     readiness: {
       title: t('auth.setup.readiness.title'),

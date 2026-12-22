@@ -19,6 +19,7 @@
       "add": "Add a passkey",
       "added": "Passkey added.",
       "cancelled": "The passkey prompt closed without a passkey.",
+      "needsHostName": "Passkeys work only at NIAC's own host name. Open NIAC at its public origin (--public-origin), or use localhost in the address on this computer.",
       "created": "Added {{date}}",
       "defaultName": "My passkey",
       "heading": "Passkeys",
