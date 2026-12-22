@@ -5,6 +5,62 @@ All notable changes to NIAC will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.158.0](https://github.com/MustardSeedNetworks/niac-go/compare/v0.157.0...v0.158.0) (2026-12-22)
+
+
+### ⚠ BREAKING CHANGES
+
+* **snmp:** ifAlias is empty on every device port with no description, including the spare ports of pack access and server switches.
+* **daemon:** --insecure is removed from every CLI command.
+
+### Features
+
+* **auth:** passkeys over roots, bound to the public origin ([#3649](https://github.com/MustardSeedNetworks/niac-go/issues/3649)) ([aac00aa](https://github.com/MustardSeedNetworks/niac-go/commit/aac00aa8ca92207f48e942239a699cd6791e5030))
+* **daemon:** reload a renewed TLS certificate without a restart ([#3653](https://github.com/MustardSeedNetworks/niac-go/issues/3653)) ([0dc79f2](https://github.com/MustardSeedNetworks/niac-go/commit/0dc79f2c3c2040e92a0a9cb08ef6a3d09160332a))
+* **daemon:** serve an operator TLS certificate; the CLI pins it and drops --insecure ([#3639](https://github.com/MustardSeedNetworks/niac-go/issues/3639)) ([4731bc6](https://github.com/MustardSeedNetworks/niac-go/commit/4731bc6ccb4b822a5805b442684270fe475bfde0))
+* **install:** open NIAC from the app menu with niac open (LS-NIAC) ([#3671](https://github.com/MustardSeedNetworks/niac-go/issues/3671)) ([3539c65](https://github.com/MustardSeedNetworks/niac-go/commit/3539c6537b790b90ed7ee8578f2a7ca461c790ad))
+* **service:** host the Windows service on roots winservice (F-51) ([#3656](https://github.com/MustardSeedNetworks/niac-go/issues/3656)) ([722a67e](https://github.com/MustardSeedNetworks/niac-go/commit/722a67e1dd3e75dab086d2c8a0550862cead4929))
+* **settings:** approve an interface at setup, back up the library from the browser ([#3691](https://github.com/MustardSeedNetworks/niac-go/issues/3691)) ([62c2b8b](https://github.com/MustardSeedNetworks/niac-go/commit/62c2b8bbda63343498d6d17b343462018cd724c2))
+
+
+### Bug Fixes
+
+* **alerts:** keep the alert policy across a restart ([#3684](https://github.com/MustardSeedNetworks/niac-go/issues/3684)) ([8f5cbad](https://github.com/MustardSeedNetworks/niac-go/commit/8f5cbad6226bdaabceb85f2740577f0216e29171)), closes [#3676](https://github.com/MustardSeedNetworks/niac-go/issues/3676)
+* **cli:** status reports only what it knows, start has defaults ([#3699](https://github.com/MustardSeedNetworks/niac-go/issues/3699)) ([28bc4b0](https://github.com/MustardSeedNetworks/niac-go/commit/28bc4b0338ae27c643323be527b1ef036bf235d3)), closes [#3371](https://github.com/MustardSeedNetworks/niac-go/issues/3371)
+* **config:** keep every section when merging two scenarios ([#3683](https://github.com/MustardSeedNetworks/niac-go/issues/3683)) ([3cd56fe](https://github.com/MustardSeedNetworks/niac-go/commit/3cd56fe5c91c210a66c37ec692f370da2e64338d))
+* **daemon:** apply a policy edit made before the watcher's first stamp ([#3673](https://github.com/MustardSeedNetworks/niac-go/issues/3673)) ([240c435](https://github.com/MustardSeedNetworks/niac-go/commit/240c43525ac7f2c4cce980bc98ca6b990a7d6917)), closes [#3498](https://github.com/MustardSeedNetworks/niac-go/issues/3498)
+* **generate:** write the keys the loader reads ([#3701](https://github.com/MustardSeedNetworks/niac-go/issues/3701)) ([e8daf28](https://github.com/MustardSeedNetworks/niac-go/commit/e8daf28c452e8564b4092aed744d3bbd58b9094c)), closes [#3424](https://github.com/MustardSeedNetworks/niac-go/issues/3424)
+* **install:** keep the Windows installer from restarting the machine ([#3702](https://github.com/MustardSeedNetworks/niac-go/issues/3702)) ([d500412](https://github.com/MustardSeedNetworks/niac-go/commit/d5004127d7880d7e9f2fd1067547613815a40635))
+* **library:** keep the old file when a save fails ([#3698](https://github.com/MustardSeedNetworks/niac-go/issues/3698)) ([1df40ee](https://github.com/MustardSeedNetworks/niac-go/commit/1df40ee4ce25b007cbae1bf329dee3ce65d8dee1)), closes [#3670](https://github.com/MustardSeedNetworks/niac-go/issues/3670)
+* **replay:** end a replay when its last pass is sent ([#3697](https://github.com/MustardSeedNetworks/niac-go/issues/3697)) ([76a15f4](https://github.com/MustardSeedNetworks/niac-go/commit/76a15f4c1340e5e0173b2aec0010edcc5bc10821)), closes [#3678](https://github.com/MustardSeedNetworks/niac-go/issues/3678)
+* **snmp:** serve an empty ifAlias on ports nobody described ([#3682](https://github.com/MustardSeedNetworks/niac-go/issues/3682)) ([42f94e8](https://github.com/MustardSeedNetworks/niac-go/commit/42f94e8c8ba89c2645cfbee1a9e13f520026223e))
+* **ui:** cancel the copied tick when its log row goes ([#3689](https://github.com/MustardSeedNetworks/niac-go/issues/3689)) ([f56245c](https://github.com/MustardSeedNetworks/niac-go/commit/f56245c0a72ec5b9478df2ffb5840022a839d793))
+
+
+### Code Refactoring
+
+* **daemon:** run the API listener on the roots serve lifecycle ([#3693](https://github.com/MustardSeedNetworks/niac-go/issues/3693)) ([5a2d242](https://github.com/MustardSeedNetworks/niac-go/commit/5a2d242faa9c322c669f3c8276b881ee72d5a342))
+
+
+### Tests
+
+* **e2e:** apply one filter in the capture replay spec ([#3706](https://github.com/MustardSeedNetworks/niac-go/issues/3706)) ([071f8c7](https://github.com/MustardSeedNetworks/niac-go/commit/071f8c7cd20a8317c4d96bd845b2cf026ebd659a))
+* **e2e:** cover capture replay, config merge and alert policy ([#3680](https://github.com/MustardSeedNetworks/niac-go/issues/3680)) ([ba313d6](https://github.com/MustardSeedNetworks/niac-go/commit/ba313d67f4b6559e5926af9ea48ea090b377c533))
+* **e2e:** wait for the topology reveal before sampling pack-scale blocks ([#3672](https://github.com/MustardSeedNetworks/niac-go/issues/3672)) ([e89f9ce](https://github.com/MustardSeedNetworks/niac-go/commit/e89f9ce9b2c88d37ac8d2bde8f51dc85096313e4))
+
+
+### Continuous Integration
+
+* **backend:** drop the ripgrep install fallback (G-30) ([#3664](https://github.com/MustardSeedNetworks/niac-go/issues/3664)) ([13f913a](https://github.com/MustardSeedNetworks/niac-go/commit/13f913a9d9a8d72f343476cb435aeb3949c3b59d))
+* bump MustardSeedNetworks/.github actions to v1.27.0 ([#3666](https://github.com/MustardSeedNetworks/niac-go/issues/3666)) ([3af7a05](https://github.com/MustardSeedNetworks/niac-go/commit/3af7a05fca74892f7f09d208466d046448a9552d)), closes [#3665](https://github.com/MustardSeedNetworks/niac-go/issues/3665)
+* **main:** delete Main Retry ([#3662](https://github.com/MustardSeedNetworks/niac-go/issues/3662)) ([1985093](https://github.com/MustardSeedNetworks/niac-go/commit/1985093cfe0678ccf7d836062fa227330a945dc5))
+
+
+### Miscellaneous
+
+* **deps:** update mustardseednetworks/.github action to v1.25.0 ([#3654](https://github.com/MustardSeedNetworks/niac-go/issues/3654)) ([fe80674](https://github.com/MustardSeedNetworks/niac-go/commit/fe80674fdc9b63412029a9e99061f0d591228331))
+* **deps:** update mustardseednetworks/.github action to v1.31.0 ([#3667](https://github.com/MustardSeedNetworks/niac-go/issues/3667)) ([788b66c](https://github.com/MustardSeedNetworks/niac-go/commit/788b66cd03ef251bdfa3d724b4c4621e6841eb45))
+
 ## [0.157.0](https://github.com/MustardSeedNetworks/niac-go/compare/v0.156.1...v0.157.0) (2026-12-21)
 
 
