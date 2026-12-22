@@ -471,16 +471,16 @@ func TestRecovery(t *testing.T) {
 	token := readFile(t, status.TokenStep.File)
 
 	// The token is checked before the policy and the hash.
-	if err = a.Recover(t.Context(), "192.0.2.1", "wrong", "short"); !errors.Is(err, recovery.ErrMismatch) {
+	if _, err = a.Recover(t.Context(), "192.0.2.1", "wrong", "short"); !errors.Is(err, recovery.ErrMismatch) {
 		t.Fatalf("Recover with a wrong token and a weak password = %v, want ErrMismatch", err)
 	}
-	if err = a.Recover(t.Context(), "192.0.2.1", "wrong", otherPassword); !errors.Is(err, recovery.ErrMismatch) {
+	if _, err = a.Recover(t.Context(), "192.0.2.1", "wrong", otherPassword); !errors.Is(err, recovery.ErrMismatch) {
 		t.Fatalf("Recover with a wrong token = %v", err)
 	}
-	if err = a.Recover(t.Context(), "192.0.2.1", token, "short"); !errors.Is(err, passwordpolicy.ErrTooShort) {
+	if _, err = a.Recover(t.Context(), "192.0.2.1", token, "short"); !errors.Is(err, passwordpolicy.ErrTooShort) {
 		t.Fatalf("Recover with a weak password = %v", err)
 	}
-	if err = a.Recover(t.Context(), "192.0.2.1", token, otherPassword); err != nil {
+	if _, err = a.Recover(t.Context(), "192.0.2.1", token, otherPassword); err != nil {
 		t.Fatalf("Recover: %v", err)
 	}
 	if _, err = a.Sessions().Authenticate(before.Tokens.Access); err == nil {
@@ -520,7 +520,7 @@ func TestRecoveryClearsSecondFactors(t *testing.T) {
 	if status, err = a.RecoveryStatus(); err != nil {
 		t.Fatal(err)
 	}
-	if err = a.Recover(t.Context(), "192.0.2.1", readFile(t, status.TokenStep.File), otherPassword); err != nil {
+	if _, err = a.Recover(t.Context(), "192.0.2.1", readFile(t, status.TokenStep.File), otherPassword); err != nil {
 		t.Fatal(err)
 	}
 	reopened, err := credstore.Open(account.DirsUnder(dir).Store, credstore.Options{Trust: trust(t)})
@@ -540,7 +540,7 @@ func TestRecoveryBeforeSetup(t *testing.T) {
 	if err != nil || !reflect.DeepEqual(status, recovery.Status{}) {
 		t.Fatalf("RecoveryStatus = %+v, %v; want the zero status", status, err)
 	}
-	if err = a.Recover(t.Context(), "192.0.2.1", "anything", goodPassword); !errors.Is(err, account.ErrUnclaimed) {
+	if _, err = a.Recover(t.Context(), "192.0.2.1", "anything", goodPassword); !errors.Is(err, account.ErrUnclaimed) {
 		t.Fatalf("Recover = %v, want ErrUnclaimed", err)
 	}
 }

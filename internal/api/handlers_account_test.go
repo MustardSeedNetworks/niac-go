@@ -420,6 +420,9 @@ func TestRecoveryStatusBeforeSetup(t *testing.T) {
 
 func TestRecoveryResetsPasswordEndsSessionsKeepsAPITokens(t *testing.T) {
 	h := newAccountHarness(t)
+	var logs bytes.Buffer
+	h.server.logger = slog.New(slog.NewTextHandler(&logs, nil))
+	h.mux = h.server.apiHandler()
 	cookies := h.setUp()
 
 	rec := h.do(http.MethodGet, "/api/v1/recovery/status", "", nil, nil)
@@ -462,6 +465,7 @@ func TestRecoveryResetsPasswordEndsSessionsKeepsAPITokens(t *testing.T) {
 	); rec.Code != http.StatusNoContent {
 		t.Fatalf("recovery = %d %s", rec.Code, rec.Body)
 	}
+	requireLogLine(t, logs.String(), "event=auth.recovery", "username=admin")
 	if rec = h.do(http.MethodGet, "/api/v1/auth/scope", "", cookies, nil); rec.Code != http.StatusUnauthorized {
 		t.Fatalf("pre-recovery session = %d, want 401", rec.Code)
 	}

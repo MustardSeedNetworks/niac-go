@@ -7,6 +7,7 @@ import (
 	"maps"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -224,9 +225,30 @@ func TestTOTPBeginAndDisableNeedAStepUp(t *testing.T) {
 	}
 }
 
+// requireLogLine fails the test unless one line of logs carries every
+// fragment, so attributes of different records are not mistaken for one.
+func requireLogLine(t *testing.T, logs string, fragments ...string) {
+	t.Helper()
+	for line := range strings.SplitSeq(logs, "\n") {
+		if !slices.ContainsFunc(fragments, func(f string) bool { return !strings.Contains(line, f) }) {
+			return
+		}
+	}
+	t.Errorf("no log line with %q in:\n%s", fragments, logs)
+}
+
+// requireNoLogLine fails the test if any line of logs carries fragment.
+func requireNoLogLine(t *testing.T, logs, fragment string) {
+	t.Helper()
+	if strings.Contains(logs, fragment) {
+		t.Errorf("unexpected %q in:\n%s", fragment, logs)
+	}
+}
+
 func TestTOTPDisableNeedsACurrentCode(t *testing.T) {
 	h := newFactorsHarness(t)
 	secret := h.enrolTOTP()
+	requireLogLine(t, h.logs.String(), "event=auth.factor.enrolled", "factor=totp", "username=admin")
 
 	rec := h.as(h.cookies, http.MethodPost, "/api/v1/auth/totp/disable", `{"code":"000000"}`, h.grant())
 	if failed := decodeFailure(t, rec); rec.Code != http.StatusForbidden || failed.Field != "code" {
@@ -237,6 +259,7 @@ func TestTOTPDisableNeedsACurrentCode(t *testing.T) {
 	if rec.Code != http.StatusNoContent {
 		t.Fatalf("disable: %d %s", rec.Code, rec.Body)
 	}
+	requireLogLine(t, h.logs.String(), "event=auth.factor.removed", "factor=totp", "username=admin")
 	if rec = h.login(accountTestPassword); rec.Code != http.StatusOK || len(rec.Result().Cookies()) == 0 {
 		t.Fatalf("password sign-in after disable: %d %s", rec.Code, rec.Body)
 	}
@@ -311,6 +334,7 @@ func TestChangePassword(t *testing.T) {
 			if rec.Code != tt.want || failed.Field != tt.wantField || failed.Code != tt.wantCode {
 				t.Fatalf("%d %+v, want %d %s on %s", rec.Code, failed, tt.want, tt.wantCode, tt.wantField)
 			}
+			requireNoLogLine(t, h.logs.String(), "event=auth.password_changed")
 		})
 	}
 
@@ -344,6 +368,7 @@ func TestChangePassword(t *testing.T) {
 		if got := h.login(next).Code; got != http.StatusOK {
 			t.Errorf("new password: %d, want 200", got)
 		}
+		requireLogLine(t, h.logs.String(), "event=auth.password_changed", "username=admin")
 	})
 }
 

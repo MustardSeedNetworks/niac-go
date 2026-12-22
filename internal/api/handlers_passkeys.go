@@ -166,8 +166,8 @@ func (s *Server) handlePasskeyFinish(w http.ResponseWriter, r *http.Request) {
 	}
 	switch {
 	case err == nil:
-		s.logger.InfoContext(r.Context(), "Passkey added", "event", "auth.passkey.added",
-			"username", claims.Username, "passkey", added.Name)
+		authlog.FactorChanged(r.Context(), s.logger.With("passkey", added.Name), r,
+			authlog.EventFactorEnrolled, authlog.FactorPasskey, s.clientIP(r), claims.Username)
 		resolver().WriteJSON(w, r, http.StatusOK, PasskeyResponse{
 			ID: added.ID(), Name: added.Name, CreatedAt: added.CreatedAt, LastUsedAt: nil,
 		})
@@ -203,8 +203,8 @@ func (s *Server) handlePasskeyRemove(w http.ResponseWriter, r *http.Request) {
 	}
 	err := s.account.RemovePasskey(req.ID)
 	if err == nil {
-		s.logger.InfoContext(r.Context(), "Passkey removed", "event", "auth.passkey.removed",
-			"username", claims.Username)
+		authlog.FactorChanged(r.Context(), s.logger, r, authlog.EventFactorRemoved, authlog.FactorPasskey,
+			s.clientIP(r), claims.Username)
 	}
 	s.passkeyEdit(w, r, err)
 }
