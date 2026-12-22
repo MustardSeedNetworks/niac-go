@@ -108,7 +108,7 @@ test('device switching and wizard navigation preserve edits until explicitly res
   );
   await page.getByTestId('wizard-next-button').click();
   const draft = (await (await created).json()) as { name: string };
-  await page.getByRole('tab', { name: 'YAML', exact: true }).click();
+  await page.getByTestId('wizard-view-yaml').click();
   const draftEditor = page.getByTestId('wizard-step-panel').getByRole('textbox');
   await draftEditor.fill('devices: []\n# preserved wizard edit');
   await page.getByRole('heading', { level: 1 }).click();
