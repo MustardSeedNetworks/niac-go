@@ -103,14 +103,15 @@ func TestStatus_ReportsProgress(t *testing.T) {
 	}
 
 	// Playback of a 5-packet, sub-millisecond-spaced PCAP finishes almost
-	// immediately; poll on the observable counter rather than sleeping.
+	// immediately; poll on the observable counter rather than sleeping. The
+	// total is the last to arrive: it is known once the whole file is read.
 	deadline := time.Now().Add(5 * time.Second)
 
 	var state replay.State
 
 	for time.Now().Before(deadline) {
 		state = c.Status()
-		if state.PacketsSent >= packetCount {
+		if state.PacketsSent >= packetCount && state.PacketsTotal >= packetCount {
 			break
 		}
 		time.Sleep(2 * time.Millisecond)
