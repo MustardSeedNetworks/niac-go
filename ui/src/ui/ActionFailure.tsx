@@ -26,6 +26,7 @@ export function ActionFailure({ error, onRetry, className, ...rest }: ActionFail
     requestIdLabel: t('actionError.requestId'),
     copyLabel: t('actionError.copy'),
     copiedLabel: t('actionError.copied'),
+    copyFailedLabel: t('actionError.copyFailed'),
   };
   return onRetry ? (
     <ActionError {...common} onRetry={onRetry} retryLabel={t('actionError.retry')} />

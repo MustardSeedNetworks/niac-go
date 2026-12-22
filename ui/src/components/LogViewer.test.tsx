@@ -183,7 +183,7 @@ describe('copy', () => {
 
     renderViewer([log({ message: 'agent responded' })]);
 
-    fireEvent.click(screen.getByLabelText(/copy/i));
+    fireEvent.click(screen.getByRole('button', { name: 'Copy' }));
 
     await waitFor(() => expect(writeText).toHaveBeenCalled());
     const copied = writeText.mock.calls[0]?.[0] as string;
@@ -197,7 +197,7 @@ describe('copy', () => {
     vi.stubGlobal('navigator', { clipboard: { writeText } });
 
     renderViewer([log({ details: { retries: 3 } })]);
-    fireEvent.click(screen.getByLabelText(/copy/i));
+    fireEvent.click(screen.getByRole('button', { name: 'Copy' }));
 
     await waitFor(() => expect(writeText).toHaveBeenCalled());
     expect(writeText.mock.calls[0]?.[0]).toContain('retries');
@@ -210,36 +210,20 @@ describe('copy', () => {
     renderViewer([log({ details: { retries: 3 } })]);
     const row = screen.getAllByRole('button')[0] as HTMLElement;
 
-    fireEvent.click(screen.getByLabelText(/copy/i));
+    fireEvent.click(screen.getByRole('button', { name: 'Copy' }));
 
     await waitFor(() => expect(writeText).toHaveBeenCalled());
     expect(row.getAttribute('aria-expanded')).toBe('false');
   });
 
-  it('cancels the copied tick when the row leaves the list', async () => {
-    vi.stubGlobal('navigator', { clipboard: { writeText: vi.fn().mockResolvedValue(undefined) } });
-    const set = vi.spyOn(globalThis, 'setTimeout');
-    const clear = vi.spyOn(globalThis, 'clearTimeout');
-
-    const { unmount } = renderViewer([log()]);
-    fireEvent.click(screen.getByLabelText(/copy/i));
-    const tick = () => set.mock.calls.findIndex(([, ms]) => ms === 2000);
-    await waitFor(() => expect(tick()).toBeGreaterThan(-1));
-
-    unmount();
-    expect(clear).toHaveBeenCalledWith(set.mock.results[tick()]?.value);
-  });
-
-  // A refused clipboard (permission, insecure context) must not surface as an
-  // uncaught rejection; Vitest fails the run on one.
-  it('swallows a refused clipboard write', async () => {
+  it('says so when the clipboard refuses', async () => {
     const writeText = vi.fn().mockRejectedValue(new DOMException('Write permission denied.'));
     vi.stubGlobal('navigator', { clipboard: { writeText } });
 
     renderViewer([log({ message: 'agent responded' })]);
-    fireEvent.click(screen.getByLabelText(/copy/i));
+    fireEvent.click(screen.getByRole('button', { name: 'Copy' }));
 
-    await waitFor(() => expect(writeText).toHaveBeenCalled());
+    expect(await screen.findByRole('button', { name: 'Copy failed' })).toBeInTheDocument();
   });
 });
 

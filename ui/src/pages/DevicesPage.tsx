@@ -1,6 +1,7 @@
 import { Alert } from '@mustardseednetworks/ui-shared/Alert';
 import { Button, ButtonLink } from '@mustardseednetworks/ui-shared/Button';
 import { Card, CardRow } from '@mustardseednetworks/ui-shared/Card';
+import { CopyButton } from '@mustardseednetworks/ui-shared/CopyButton';
 import { Skeleton } from '@mustardseednetworks/ui-shared/Skeleton';
 import { useQueryClient } from '@tanstack/react-query';
 import { FileCog } from 'lucide-react';
@@ -8,7 +9,6 @@ import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { parseDocument } from 'yaml';
-import { toActionError } from '../api/actionError';
 import { fetchConfig, updateConfig, updateDevice } from '../api/client';
 import { isApiError } from '../api/errors';
 import type { LibraryFileEntry } from '../api/library-client';
@@ -24,6 +24,7 @@ import { TableSection } from '../components/TableSection';
 import { POLL_INTERVALS } from '../constants/polling';
 import { useAppContext } from '../contexts/AppContext';
 import { useActionFailure } from '../hooks/useActionFailure';
+import { useCopyLabels } from '../hooks/useCopy';
 import {
   useConfigResource,
   useDevicesResource,
@@ -34,7 +35,6 @@ import { ActionFailure } from '../ui/ActionFailure';
 import { linkTo } from '../ui/linkTo';
 import { SmallText } from '../ui/Typography';
 import { findDeviceFragment } from '../utils/device-fragment';
-import { copyToClipboard } from '../utils/file';
 import { formatBytes, formatTime } from '../utils/format';
 
 /**
@@ -288,15 +288,6 @@ function ConfigEditorCard({
     }
   };
 
-  const handleWalkCopy = async (name: string) => {
-    try {
-      await copyToClipboard(name);
-      setStatus(t('devices.walkCopied', { name }));
-    } catch (err) {
-      saveFailure.setError({ ...toActionError(err), message: t('devices.walkCopyError') });
-    }
-  };
-
   // No scenario running is a normal empty state, not an error worth
   // surfacing: render a clean prompt to go pick one. A run that stopped after
   // the status poll answers precondition (422) and reads the same way. A real
@@ -410,7 +401,7 @@ function ConfigEditorCard({
               {t('devices.saveHelpTextPrefix')} <code>niac validate</code>
               {t('devices.saveHelpTextSuffix')}
             </SmallText>
-            <WalkFileBrowser files={walkFiles ?? []} onCopy={handleWalkCopy} />
+            <WalkFileBrowser files={walkFiles ?? []} />
           </>
         ) : null}
       </Card>
@@ -421,14 +412,9 @@ function ConfigEditorCard({
 /**
  * Walk File Browser - Browse available SNMP walks
  */
-function WalkFileBrowser({
-  files,
-  onCopy,
-}: {
-  files: LibraryFileEntry[];
-  onCopy: (path: string) => void;
-}) {
+function WalkFileBrowser({ files }: { files: LibraryFileEntry[] }) {
   const { t } = useTranslation('pages');
+  const copyLabels = useCopyLabels(t('devices.copyNameButton'));
   if (files.length === 0) {
     return null;
   }
@@ -446,14 +432,7 @@ function WalkFileBrowser({
               <SourceBadge source={file.source} />
             </div>
             <div className="flex flex-wrap items-center gap-compact">
-              <ActionButton
-                action="edit"
-                variant="secondary"
-                size="sm"
-                onClick={() => onCopy(file.name)}
-              >
-                {t('devices.copyNameButton')}
-              </ActionButton>
+              <CopyButton text={file.name} labels={copyLabels} />
               <Link
                 to="/device-config/new#snmp"
                 className="text-sm text-brand-accent hover:underline whitespace-nowrap"

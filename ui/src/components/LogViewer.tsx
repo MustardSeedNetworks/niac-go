@@ -1,12 +1,11 @@
-import { Button } from '@mustardseednetworks/ui-shared/Button';
-import { Tooltip } from '@mustardseednetworks/ui-shared/Tooltip';
-import { AlertCircle, Check, ChevronDown, ChevronRight, Copy, Terminal } from 'lucide-react';
+import { CopyButton } from '@mustardseednetworks/ui-shared/CopyButton';
+import { AlertCircle, ChevronDown, ChevronRight, Terminal } from 'lucide-react';
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { LogEntry, LogLevel } from '../api/types';
 import { iconSizes } from '../constants/sizes';
+import { useCopyLabels } from '../hooks/useCopy';
 import { warnOnce } from '../utils/diagnostics';
-import { copyToClipboard } from '../utils/file';
 import { activeLocale } from '../utils/format';
 
 /**
@@ -64,6 +63,8 @@ const LEVEL_BADGE_COLORS: Record<LogLevelKey, string> = {
   info: 'bg-status-info/20 text-status-info-strong border-status-info/30',
   debug: 'bg-bg-muted/20 text-text-muted border-border-muted/30',
 };
+
+const reportCopy = (error: unknown) => warnOnce('log-copy', error);
 
 // Format timestamp for display
 function formatTimestamp(timestamp: string): string {
@@ -154,7 +155,6 @@ const LogEntryRow = memo(function LogEntryRow({
 }) {
   const { t } = useTranslation('pages');
   const [expanded, setExpanded] = useState(false);
-  const [copied, setCopied] = useState(false);
 
   const levelKey = toLogLevelKey(log.level);
   const colors = LEVEL_COLORS[levelKey] || LEVEL_COLORS.info;
@@ -162,33 +162,8 @@ const LogEntryRow = memo(function LogEntryRow({
 
   const hasDetails = log.details && Object.keys(log.details).length > 0;
 
-  // A row leaves the list as new logs push it out, often inside two seconds.
-  useEffect(() => {
-    if (!copied) return;
-    const timer = setTimeout(() => setCopied(false), 2000);
-    return () => clearTimeout(timer);
-  }, [copied]);
-
-  const copyLog = useCallback(async () => {
-    const fullLog = `[${log.timestamp}] [${log.level}] [${log.protocol}] ${log.message}${log.details ? `\n${formatDetails(log.details)}` : ''}`;
-    try {
-      await copyToClipboard(fullLog);
-    } catch (error) {
-      // A refused clipboard (permission, insecure context) leaves the line
-      // selectable by hand; "copied" would claim otherwise.
-      warnOnce('log-copy', error);
-      return;
-    }
-    setCopied(true);
-  }, [log]);
-
-  const handleCopy = useCallback(
-    (e: React.MouseEvent) => {
-      e.stopPropagation();
-      void copyLog();
-    },
-    [copyLog],
-  );
+  const copyLabels = useCopyLabels();
+  const fullLog = `[${log.timestamp}] [${log.level}] [${log.protocol}] ${log.message}${log.details ? `\n${formatDetails(log.details)}` : ''}`;
 
   const toggleExpand = useCallback(() => {
     if (hasDetails) {
@@ -266,23 +241,13 @@ const LogEntryRow = memo(function LogEntryRow({
           )}
         </button>
 
-        {/* Copy button */}
-        <Tooltip text={t('debug.copyLogEntry')}>
-          <Button
-            variant="ghost"
-            size="xs"
-            iconOnly
-            onClick={handleCopy}
-            aria-label={t('debug.copyLogEntry')}
-            icon={
-              copied ? (
-                <Check className={`${iconSizes.sm} text-status-success`} />
-              ) : (
-                <Copy className={iconSizes.sm} />
-              )
-            }
-          />
-        </Tooltip>
+        <CopyButton
+          text={fullLog}
+          labels={copyLabels}
+          variant="ghost"
+          size="xs"
+          onError={reportCopy}
+        />
       </div>
 
       {/* Expanded details */}
@@ -311,24 +276,13 @@ const LogEntryRow = memo(function LogEntryRow({
                 <span className="text-xs font-medium text-text-muted">
                   {t('debug.detailsLabel')}
                 </span>
-                <Tooltip text={t('debug.copyDetailsJson')}>
-                  <Button
-                    variant="ghost"
-                    size="xs"
-                    iconOnly
-                    onClick={async (e) => {
-                      e.stopPropagation();
-                      if (!log.details) return;
-                      try {
-                        await copyToClipboard(formatDetails(log.details));
-                      } catch (error) {
-                        warnOnce('log-copy', error);
-                      }
-                    }}
-                    aria-label={t('debug.copyDetailsJson')}
-                    icon={<Copy className={iconSizes.xs} />}
-                  />
-                </Tooltip>
+                <CopyButton
+                  text={formatDetails(log.details ?? {})}
+                  labels={copyLabels}
+                  variant="ghost"
+                  size="xs"
+                  onError={reportCopy}
+                />
               </div>
               <pre className="pad-sm text-xs font-mono text-text-secondary whitespace-pre-wrap break-words">
                 {formatDetails(log.details ?? {})}
