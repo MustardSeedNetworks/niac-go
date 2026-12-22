@@ -6,13 +6,24 @@ UFW_MARKER="$PACKAGE_STATE_DIR/firewall-ufw-owned"
 FIREWALLD_MARKER="$PACKAGE_STATE_DIR/firewall-firewalld-owned"
 
 is_purge=0
+is_final_remove=0
+close_firewall=0
 case "$1" in
-    purge|0)
+    purge)
         is_purge=1
+        close_firewall=1
+        ;;
+    remove)
+        is_final_remove=1
+        ;;
+    # rpm has no purge, so its removal keeps the data, as dpkg's remove does.
+    0)
+        is_final_remove=1
+        close_firewall=1
         ;;
 esac
 
-if [ "$is_purge" -eq 1 ]; then
+if [ "$close_firewall" -eq 1 ]; then
     if [ -f "$UFW_MARKER" ] && command -v ufw >/dev/null 2>&1; then
         if ufw delete allow 8445/tcp >/dev/null 2>&1; then
             rm -f "$UFW_MARKER"
@@ -30,7 +41,9 @@ if [ "$is_purge" -eq 1 ]; then
         fi
     fi
     rmdir "$PACKAGE_STATE_DIR" 2>/dev/null || true
+fi
 
+if [ "$is_purge" -eq 1 ]; then
     if getent passwd niac >/dev/null 2>&1; then
         userdel niac >/dev/null 2>&1 || true
     fi
@@ -46,6 +59,6 @@ if [ "$is_purge" -eq 1 ]; then
         db_purge || true
         db_stop || true
     fi
-else
-    echo "NIAC removed. Data preserved in /var/lib/niac"
+elif [ "$is_final_remove" -eq 1 ]; then
+    echo "NIAC removed. Its data is kept in /var/lib/niac, its settings in /etc/niac and its logs in /var/log/niac."
 fi
