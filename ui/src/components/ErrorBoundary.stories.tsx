@@ -65,9 +65,10 @@ function ratio(a: Rgb, b: Rgb): number {
 
 /** Every text-bearing element in the panel clears WCAG AA (1.4.3). */
 async function assertReadable(): Promise<void> {
-  // index.css transitions colour on every element, so a theme toggle from the
-  // previous story is still animating; measure the settled colours.
-  await Promise.allSettled(document.getAnimations().map((a) => a.finished));
+  // The story before this one may have been dark. Measure the colours the
+  // switch settles on, not one it is still fading through.
+  const fades = document.getAnimations().filter((a) => a instanceof CSSTransition);
+  await Promise.allSettled(fades.map((fade) => fade.finished));
   const panel = document.querySelector(
     '[data-testid="error-boundary-fallback"], [data-testid="page-error-boundary-fallback"]',
   );
