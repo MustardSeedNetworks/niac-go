@@ -251,6 +251,8 @@ test('the rail controls do what they say', async ({ page, request }) => {
   // authenticate with the automation token.
   await withIsolatedDaemon(request, async (baseURL) => {
     const watch = guard(page);
+    // Settings shows readiness, and a daemon with no configuration loaded answers 503.
+    watch.allow(/^503 GET \/health\/ready$/);
     await page.goto(`${baseURL}/runtime`);
     const rail = page.getByTestId('sidebar-desktop');
 

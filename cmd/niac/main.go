@@ -2,6 +2,7 @@
 package main
 
 import (
+	"io"
 	"log/slog"
 	"os"
 
@@ -15,10 +16,12 @@ func main() {
 	// Redact from the first record, before the SSE tee, so neither stderr nor
 	// the logs stream sees a secret. The tee broadcasts once a daemon points
 	// it at its hub.
-	slog.SetDefault(slog.New(redact.NewHandler(sse.LogTee(logsetup.Encoder(os.Stderr, logsetup.Text, nil)))))
+	// The log tail sits behind the same redactor, for the daemon's support bundle.
+	services := new(serviceOptions)
+	output := io.MultiWriter(os.Stderr, &services.log)
+	slog.SetDefault(slog.New(redact.NewHandler(sse.LogTee(logsetup.Encoder(output, logsetup.Text, nil)))))
 
 	info := readVersionInfo()
-	services := new(serviceOptions)
 
 	executeRootCommand(newRootCommand(info, services, commandBuilders(info)))
 }

@@ -3,15 +3,10 @@ package main
 import (
 	"fmt"
 	"os"
-	"path/filepath"
-	"sort"
-	"strings"
 
 	"github.com/spf13/cobra"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/api"
-	"github.com/MustardSeedNetworks/niac-go/internal/capture"
-	"github.com/MustardSeedNetworks/niac-go/internal/library"
 	"github.com/MustardSeedNetworks/niac-go/internal/libraryroot"
 	"github.com/MustardSeedNetworks/niac-go/internal/support"
 )
@@ -42,7 +37,9 @@ archives is a diff of the content.
 
 A link or any other non-regular file in the library fails the backup rather
 than being left out, and so does a library larger than a restore accepts:
-100,000 files, 1 GiB each, 16 GiB in all.`,
+100,000 files, 1 GiB each, 16 GiB in all.
+
+In the web UI: Settings > Daemon > Back up library.`,
 		Example: `  # Back the library up
   niac backup niac-library.tar.gz
 
@@ -73,7 +70,8 @@ is refused, and so is a restore over a link in the library.
 
 Restoring replaces the whole library. An existing library that is not empty
 is refused unless --force is given. Stop the daemon first: a restore under a
-running daemon replaces content it holds open.`,
+running daemon replaces content it holds open. Settings > Daemon > Restore
+library in the web UI needs no stop, only that no simulation is running.`,
 		Example: `  # Restore into an empty or missing library
   niac restore niac-library.tar.gz
 
@@ -106,7 +104,10 @@ plus anything else shaped like a token or a password. Certificates are listed
 by name only; no key material is read.
 
 Read the bundle before sending it. It is your content, redacted, not
-anonymised: device names, addresses and topology are all still in it.`,
+anonymised: device names, addresses and topology are all still in it.
+
+Settings > Daemon > Download support bundle in the web UI collects the same,
+with the end of the daemon's own log.`,
 		Example: `  # Bundle the library's scenarios and the host inventory
   niac support-bundle niac-support.tar.gz
 
@@ -207,73 +208,27 @@ func runSupportBundle(target string, options *supportOptions) error {
 		return existsErr
 	}
 
-	configs := options.configs
+	configs, skipUnreadable := options.configs, false
 	if len(configs) == 0 {
-		if configs, err = libraryScenarios(options.root()); err != nil {
+		skipUnreadable = true
+		if configs, err = support.LibraryScenarios(options.root()); err != nil {
 			return err
 		}
 	}
 
 	bundle := support.BundleOptions{
-		Configs:    configs,
-		LogPath:    options.logPath,
-		CertDir:    api.CertLocator("").Resolve().Dir,
-		Token:      os.Getenv("NIAC_TOKEN"),
-		Interfaces: interfaceInventory(),
+		Configs: configs,
+		// A scenario named with --config must be in the bundle; one the library
+		// merely holds must not cost support the rest of it.
+		SkipUnreadable: skipUnreadable,
+		LogPath:        options.logPath,
+		CertDir:        api.CertLocator("").Resolve().Dir,
+		Token:          os.Getenv("NIAC_TOKEN"),
+		Interfaces:     support.InterfaceInventory(),
 	}
 	return writeArchiveFile(output, func(file *os.File) error {
 		return support.WriteBundle(bundle, file)
 	}, fmt.Sprintf("Support bundle written to %s (%d scenarios)\n", output, len(configs)))
-}
-
-// libraryScenarios lists the scenarios a default bundle carries. A library
-// with none is not an error: the manifest and the interface inventory are
-// still worth sending.
-func libraryScenarios(root string) ([]string, error) {
-	dir := filepath.Join(root, string(library.KindNetworks))
-	entries, err := os.ReadDir(dir)
-	if os.IsNotExist(err) {
-		return nil, nil
-	}
-	if err != nil {
-		return nil, fmt.Errorf("list %s: %w", dir, err)
-	}
-
-	var scenarios []string
-	for _, entry := range entries {
-		if entry.IsDir() {
-			continue
-		}
-		switch filepath.Ext(entry.Name()) {
-		case ".yaml", ".yml":
-			scenarios = append(scenarios, filepath.Join(dir, entry.Name()))
-		}
-	}
-	sort.Strings(scenarios)
-	return scenarios, nil
-}
-
-// interfaceInventory renders what NIAC itself can see, which is the question
-// support asks when a simulation binds nothing. A host where libpcap refuses
-// to enumerate still produces a bundle, carrying the refusal.
-func interfaceInventory() []string {
-	devices, err := capture.GetAllInterfaces()
-	if err != nil {
-		return []string{"interface enumeration failed: " + err.Error()}
-	}
-
-	inventory := make([]string, 0, len(devices))
-	for _, device := range devices {
-		fields := []string{device.Name}
-		if device.Description != "" {
-			fields = append(fields, device.Description)
-		}
-		for _, addr := range device.Addresses {
-			fields = append(fields, addr.IP.String())
-		}
-		inventory = append(inventory, strings.Join(fields, " "))
-	}
-	return inventory
 }
 
 // writeArchiveFile creates the output file, hands it to write, and removes a

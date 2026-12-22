@@ -31,6 +31,8 @@ const (
 )
 
 type daemonOptions struct {
+	// recentLog reads the end of this process's own log.
+	recentLog            func() []byte
 	listen               string
 	storagePath          string
 	storageKeep          int
@@ -90,8 +92,8 @@ simulation start --approve-interface'); a daemon running as root records that
 in the policy file and applies it at once. A policy file that anyone but root
 could have written is ignored with an error in the log.`
 
-func addDaemonCommand(root *cobra.Command, info versionInfo) {
-	options := new(daemonOptions)
+func addDaemonCommand(root *cobra.Command, services *serviceOptions, info versionInfo) {
+	options := &daemonOptions{recentLog: services.log.Bytes}
 
 	daemonCmd := &cobra.Command{
 		Use:   "daemon",
@@ -349,6 +351,7 @@ func runDaemon(options *daemonOptions, info versionInfo) error {
 		StorageKeep:           options.storageKeep,
 		RecoveryPath:          daemon.DefaultRecoveryPath(),
 		DataDir:               daemon.DefaultDataDir(),
+		RecentLog:             options.recentLog,
 		Version:               info.version,
 		Commit:                info.commit,
 		BuildTime:             info.date,

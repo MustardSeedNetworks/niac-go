@@ -62,6 +62,7 @@ func (s *Server) registerAPIRoutes(reg *route.Registrar) {
 	s.registerPcapRoutes(reg)
 	s.registerSSERoutes(reg)
 	s.registerUpdateRoutes(reg)
+	s.registerMaintenanceRoutes(reg)
 
 	// Metrics require auth (#172).
 	reg.RegisterAll([]route.Route{
@@ -95,6 +96,28 @@ func (s *Server) registerAPIRoutes(reg *route.Registrar) {
 		Handler: s.serveSPA(),
 		Methods: []string{http.MethodGet, http.MethodHead},
 		Hidden:  true,
+	})
+}
+
+// registerMaintenanceRoutes installs what Settings > Daemon offers an operator
+// without a shell on the host. A backup carries the credentials the scenarios
+// simulate and a restore replaces the whole library, so both take the admin
+// scope, and the restore a password step-up (ADR 0010).
+func (s *Server) registerMaintenanceRoutes(reg *route.Registrar) {
+	reg.RegisterAll([]route.Route{
+		{
+			Path: "/api/v1/support-bundle", Handler: s.handleSupportBundle, Auth: true,
+			Methods: []string{http.MethodGet}, Limiter: limitFile,
+		},
+		{
+			Path: "/api/v1/library/backup", Handler: s.handleLibraryBackup, Auth: true,
+			Methods: []string{http.MethodPost}, Limiter: limitWrite, CSRF: true, Scope: scopeAdmin,
+		},
+		{
+			Path: "/api/v1/library/restore", Handler: s.requireStepUp(s.handleLibraryRestore), Auth: true,
+			Methods: []string{http.MethodPost}, MaxBodyBytes: maxLibraryArchiveBytes,
+			Limiter: limitWrite, CSRF: true, Scope: scopeAdmin,
+		},
 	})
 }
 

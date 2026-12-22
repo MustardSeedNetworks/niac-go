@@ -147,5 +147,30 @@
       "heading": "Cerrar sesión",
       "button": "Cerrar sesión"
     }
+  },
+  "health": {
+    "title": "Estado",
+    "ok": "Correcto",
+    "failed": "Error",
+    "idle": "Inactivo",
+    "library": "La biblioteca de contenido está abierta.",
+    "libraryFailed": "No se pudo abrir la biblioteca de contenido. El registro del daemon indica el motivo.",
+    "scenario": "Hay un escenario cargado.",
+    "noScenario": "No hay ningún escenario cargado. Inicie uno en la página Simulación.",
+    "bundleWhat": "Un paquete de soporte contiene la versión, las interfaces, los escenarios y el registro reciente, sin credenciales. Los nombres y direcciones de los dispositivos permanecen en él. NIAC no lo envía a ningún sitio.",
+    "bundleDownload": "Descargar paquete de soporte"
+  },
+  "backup": {
+    "title": "Copia de seguridad de la biblioteca",
+    "what": "Guarda redes, walks, capturas y borradores en un archivo. El archivo contiene las credenciales SNMP y FTP que simulan sus escenarios, así que guárdelo en un lugar seguro.",
+    "adminOnly": "Solo un administrador puede guardar o restaurar la biblioteca.",
+    "download": "Guardar biblioteca",
+    "restore": "Restaurar biblioteca…",
+    "restoreTitle": "¿Restaurar la biblioteca?",
+    "restoreWarning": "Esto sustituye cada red, walk, captura y borrador de la biblioteca por los de la copia. Detenga antes cualquier simulación en curso.",
+    "file": "Archivo de copia",
+    "restoreConfirm": "Restaurar",
+    "restored": "La biblioteca se ha restaurado. Recargue NIAC para verla.",
+    "reload": "Recargar"
   }
 }

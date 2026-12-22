@@ -97,7 +97,9 @@
           "missing": "Falta",
           "ready": "Listo"
         },
-        "title": "Preparación del equipo"
+        "title": "Preparación del equipo",
+        "interface": "Tráfico simulado en {{name}}",
+        "interfaceDetail": "Los dispositivos simulados responden en la red a la que está conectada esta interfaz. Apruebe una que esté en una red de laboratorio."
       },
       "retry": "Reintentar",
       "secure": {
