@@ -132,6 +132,7 @@ describe('useDeviceEditor — loading an existing device', () => {
       mac: '00:00:0c:00:01:01',
       type: 'router',
       rawYaml: RAW_YAML,
+      revision: 'opened',
     });
   });
 
@@ -152,10 +153,42 @@ describe('useDeviceEditor — loading an existing device', () => {
     expect(mockUpdateDevice).toHaveBeenCalledWith(
       'LAB-EDGE-R1',
       expect.stringContaining('192.0.2.10'),
+      'opened',
     );
     expect(result.current.device.ips).toEqual(['192.0.2.10']);
     expect(result.current.originalDevice?.ips).toEqual(['192.0.2.10']);
     expect(result.current.isDirty).toBe(false);
+  });
+
+  it('saves against the version it was filled from, and discard loads the newer one', async () => {
+    const { useDeviceEditor } = await import('./useDeviceEditor');
+    const { fetchConfigDevice } = await import('../../api/client');
+    const { ApiError } = await import('../../api/errors');
+    mockUpdateDevice.mockReset();
+    mockUpdateDevice.mockRejectedValue(new ApiError('Someone else changed it', 409, 'conflict'));
+    const { result } = renderHook(() => useDeviceEditor(), { wrapper });
+    await waitFor(() => expect(result.current.device.name).toBe('LAB-EDGE-R1'));
+    act(() => result.current.updateField('ips', ['192.0.2.10']));
+    vi.mocked(fetchConfigDevice).mockResolvedValue({
+      hostname: 'LAB-EDGE-R1',
+      mac: '00:00:0c:00:01:01',
+      type: 'router',
+      rawYaml: RAW_YAML.replace('type: router', 'type: firewall'),
+      revision: 'theirs',
+    });
+
+    await act(() => result.current.handleSave());
+
+    expect(mockUpdateDevice.mock.calls.map((call) => call[2])).toEqual(['opened']);
+    expect(result.current.device.ips).toEqual(['192.0.2.10']);
+
+    act(() => result.current.handleDiscard());
+    await waitFor(() => expect(result.current.device.type).toBe('firewall'));
+
+    // An edit of the newer version is saved against that version.
+    act(() => result.current.updateField('ips', ['192.0.2.11']));
+    await act(() => result.current.handleSave());
+    expect(mockUpdateDevice.mock.calls.map((call) => call[2])).toEqual(['opened', 'theirs']);
   });
 
   it('populates the form from the authored document', async () => {

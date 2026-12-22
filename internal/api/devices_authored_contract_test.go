@@ -200,6 +200,7 @@ func TestDeviceEditorLoopPreservesTheDocument(t *testing.T) {
 			}
 			rec := httptest.NewRecorder()
 			req := httptest.NewRequest(http.MethodPut, "/api/v1/config/devices/"+name, bytes.NewReader(body))
+			req.Header.Set("If-Match", anyRevision)
 			server.handleDevicesV2(rec, asEditor(req))
 			if rec.Code != http.StatusOK {
 				t.Fatalf("save answered %d: %s", rec.Code, rec.Body.String())
@@ -268,6 +269,7 @@ func TestDeviceEditorLoopAppliesOneEdit(t *testing.T) {
 	}
 	rec := httptest.NewRecorder()
 	req := httptest.NewRequest(http.MethodPut, "/api/v1/config/devices/"+name, bytes.NewReader(body))
+	req.Header.Set("If-Match", anyRevision)
 	server.handleDevicesV2(rec, asEditor(req))
 	if rec.Code != http.StatusOK {
 		t.Fatalf("save answered %d: %s", rec.Code, rec.Body.String())

@@ -104,8 +104,7 @@ func (s *Server) handleDeviceGet(w http.ResponseWriter, r *http.Request, hostnam
 
 	for _, dev := range cfg.Devices {
 		if dev.Name == hostname {
-			resp := deviceToResponse(&dev, true, true)
-			resolver().WriteJSON(w, r, http.StatusOK, resp)
+			writeDevice(w, r, &dev, true)
 
 			return
 		}
@@ -149,6 +148,10 @@ func (s *Server) handleDeviceCreate(w http.ResponseWriter, r *http.Request) {
 // validateDeviceCreatePreconditions checks config and device limits.
 
 func (s *Server) handleDeviceUpdate(w http.ResponseWriter, r *http.Request, hostname string) {
+	revision, ok := requireIfMatchOrAny(w, r, "device")
+	if !ok {
+		return
+	}
 	var req DeviceUpdateRequest
 	if !decodeJSONStrict(w, r, &req, MaxRequestBodySize) {
 		return
@@ -166,6 +169,10 @@ func (s *Server) handleDeviceUpdate(w http.ResponseWriter, r *http.Request, host
 	deviceIdx := findDeviceIndex(cfg.Devices, hostname)
 	if deviceIdx == -1 {
 		writeAPIError(w, r, deviceNotFound(hostname))
+		return
+	}
+	if !s.deviceIsAt(&cfg.Devices[deviceIdx], revision) {
+		writeAPIError(w, r, staleSave("device"))
 		return
 	}
 
@@ -214,8 +221,42 @@ func (s *Server) handleDeviceUpdate(w http.ResponseWriter, r *http.Request, host
 		s.sseHub.BroadcastLog("info", "Device updated: "+hostname)
 	}
 
-	resp := deviceToResponse(&newCfg.Devices[deviceIdx], true, false)
+	writeDevice(w, r, &newCfg.Devices[deviceIdx], false)
+}
+
+// writeDevice answers with one device and the revision a save of it needs.
+func writeDevice(w http.ResponseWriter, r *http.Request, dev *config.Device, includeYAML bool) {
+	resp := deviceToResponse(dev, true, includeYAML)
+	resp.Revision = deviceRevision(dev)
+	if resp.Revision != "" {
+		w.Header().Set("ETag", quoteETag(resp.Revision))
+	}
 	resolver().WriteJSON(w, r, http.StatusOK, resp)
+}
+
+// deviceRevision identifies one version of a device by its document, so a change
+// to another device leaves it alone. It is empty for a device that does not
+// serialize, which no save can name.
+func deviceRevision(dev *config.Device) string {
+	document, err := serializeDeviceToYAML(dev)
+	if err != nil {
+		return ""
+	}
+
+	return revisionOf(document)
+}
+
+// deviceIsAt reports whether a save made from revision may replace dev. The
+// configuration's own revision will do as well: the Configuration page edits a
+// device in the text of the whole file, and while that has not changed neither
+// has the device. The caller holds configMutationMu.
+func (s *Server) deviceIsAt(dev *config.Device, revision string) bool {
+	if revision == anyRevision || revision == deviceRevision(dev) {
+		return true
+	}
+	current, _, err := s.readConfigDocument()
+
+	return err == nil && current.Revision == revision
 }
 
 // removeDeviceByHostname returns devices with the named device removed and

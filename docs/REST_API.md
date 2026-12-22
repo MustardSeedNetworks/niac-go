@@ -406,6 +406,10 @@ response mirrors the GET payload and the Web UI automatically refreshes. Validat
 (malformed YAML, missing fields, etc.) are surfaced with HTTP 400 and a descriptive message
 so editors can fix issues without leaving the browser.
 
+`PUT /api/v1/config/devices/{name}` saves one device in the same way. `GET` on the same path
+answers the device's own `revision`, also as the `ETag`, which changes only when that device
+does. The revision of the whole configuration is accepted too.
+
 Saving a config immediately reloads the running simulator—no CLI restart required. If the
 reload fails for any reason, the change is rejected and the previous configuration remains
 active.

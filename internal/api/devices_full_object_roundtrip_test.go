@@ -91,6 +91,7 @@ func TestDeviceUpdateFullObjectPersistsFields(t *testing.T) {
 		strings.NewReader(body),
 	)
 	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("If-Match", anyRevision)
 	server.handleDevicesV2(rec, req)
 
 	if rec.Code != http.StatusOK {
@@ -136,6 +137,7 @@ func TestDeviceUpdateFullObjectPersistsFields(t *testing.T) {
 		strings.NewReader(second),
 	)
 	req2.Header.Set("Content-Type", "application/json")
+	req2.Header.Set("If-Match", anyRevision)
 	server.handleDevicesV2(rec2, req2)
 
 	if rec2.Code != http.StatusOK {
