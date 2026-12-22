@@ -162,9 +162,11 @@ SHARED_GATES = (
     SharedGate("tsconfig-flags", ("ui/tsconfig*.json",)),
 )
 
-# Gates with no file inputs to select on. check-webkit-libsoup inspects the
-# installed Playwright WebKit, and only the e2e CI job runs it (temporary, #2141).
+# Gates with no file inputs to select on. check-git-hooks inspects this clone's
+# git configuration. check-webkit-libsoup inspects the installed Playwright
+# WebKit, and only the e2e CI job runs it (temporary, #2141).
 NOT_INPUT_DRIVEN = {
+    "scripts/check-git-hooks.sh",
     "scripts/check-webkit-libsoup.sh",
 }
 
