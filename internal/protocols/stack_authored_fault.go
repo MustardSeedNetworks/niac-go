@@ -25,15 +25,20 @@ func (s *Stack) applyAuthoredFaults(cfg *config.Config) {
 	if cfg == nil {
 		return
 	}
-	for index := range cfg.Devices {
-		device := &cfg.Devices[index]
-		for _, fault := range device.Faults {
-			s.armAuthoredFault(device.Name, "", fault.Type, fault.Value)
+	for _, segment := range cfg.NormalizedSegments() {
+		for index := range segment.Devices {
+			s.armDeviceFaults(&segment.Devices[index])
 		}
-		for _, iface := range device.Interfaces {
-			for _, fault := range iface.Faults {
-				s.armAuthoredFault(device.Name, iface.Name, fault.Type, fault.Value)
-			}
+	}
+}
+
+func (s *Stack) armDeviceFaults(device *config.Device) {
+	for _, fault := range device.Faults {
+		s.armAuthoredFault(device.Name, "", fault.Type, fault.Value)
+	}
+	for _, iface := range device.Interfaces {
+		for _, fault := range iface.Faults {
+			s.armAuthoredFault(device.Name, iface.Name, fault.Type, fault.Value)
 		}
 	}
 }
