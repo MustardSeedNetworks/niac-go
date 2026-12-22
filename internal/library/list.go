@@ -14,6 +14,8 @@ import (
 
 	"gopkg.in/yaml.v3"
 
+	"github.com/MustardSeedNetworks/roots/pkg/atomicfile"
+
 	"github.com/MustardSeedNetworks/niac-go/internal/packwalks"
 	"github.com/MustardSeedNetworks/niac-go/internal/walkmeta"
 )
@@ -255,15 +257,7 @@ func (l *Library) WriteNetwork(name, content string) error {
 	}
 	defer func() { _ = root.Close() }()
 
-	f, err := root.OpenFile(leaf, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, libraryFileMode)
-	if err != nil {
-		return err
-	}
-	if _, writeErr := f.WriteString(content); writeErr != nil {
-		_ = f.Close()
-		return writeErr
-	}
-	return f.Close()
+	return atomicfile.WriteFileIn(root, leaf, []byte(content), libraryFileMode)
 }
 
 // DeleteNetwork removes a single network. A shipped example has no file to
@@ -314,14 +308,18 @@ func (l *Library) WriteFile(kind Kind, relPath string, content []byte) error {
 		return err
 	}
 
-	dest := filepath.Join(l.SubDir(kind), filepath.FromSlash(relPath))
-	// #nosec G301 -- non-secret library content the daemon reads as another user (/var/lib/niac/library)
-	if mkErr := os.MkdirAll(filepath.Dir(dest), libraryDirMode); mkErr != nil {
-		return fmt.Errorf("create dir for %s: %w", dest, mkErr)
+	root, err := l.openKindRoot(kind)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = root.Close() }()
+
+	leaf := filepath.FromSlash(relPath)
+	if err = root.MkdirAll(filepath.Dir(leaf), libraryDirMode); err != nil {
+		return fmt.Errorf("create dir for %s: %w", relPath, err)
 	}
 
-	// #nosec G306 -- non-secret library content the daemon reads as another user (/var/lib/niac/library)
-	return os.WriteFile(dest, content, libraryFileMode)
+	return atomicfile.WriteFileIn(root, leaf, content, libraryFileMode)
 }
 
 // ReadFile returns the raw content of {kind}/{relPath}. Used by the

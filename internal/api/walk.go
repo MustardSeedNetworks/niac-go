@@ -210,7 +210,12 @@ func (s *Server) runWalkValidation(
 		// contract synthesize-walk uses. Walks resolved from the legacy
 		// config-dir allow-list aren't library entries and have no
 		// "edited" badge to maintain, so this is a no-op for them.
-		s.preserveLibraryWalkOriginal(r, validatedPath)
+		if err := s.preserveLibraryWalkOriginal(validatedPath); err != nil {
+			writeAPIError(w, r, libraryWriteFault(err,
+				fmt.Sprintf("The original of walk %s could not be kept, so the walk was left unchanged.",
+					filepath.Base(validatedPath))))
+			return nil, false
+		}
 
 		result, err := snmp.AutoFixWalkFile(validatedPath, "")
 		if err != nil {
@@ -244,21 +249,18 @@ func (s *Server) runWalkValidation(
 
 // preserveLibraryWalkOriginal snapshots the pristine copy of a
 // library-tracked walk before AutoFixWalkFile overwrites it in place.
-// Best-effort: a preserve failure is logged, not fatal, since the fix
-// the caller asked for is the primary operation and a lost preserve
-// opportunity shouldn't block it.
-func (s *Server) preserveLibraryWalkOriginal(r *http.Request, validatedPath string) {
+// The caller must not write the walk when this fails: it would be the
+// only copy.
+func (s *Server) preserveLibraryWalkOriginal(validatedPath string) error {
 	if !s.libraryReady() {
-		return
+		return nil
 	}
 	relPath, ok := libraryRelPath(s.library.SubDir(library.KindWalks), validatedPath)
 	if !ok {
-		return
+		return nil
 	}
-	if err := s.library.PreserveOriginal(library.KindWalks, relPath); err != nil {
-		s.logger.WarnContext(r.Context(), "[API] walk fix: preserve original failed",
-			"path", relPath, "error", err)
-	}
+
+	return s.library.PreserveOriginal(library.KindWalks, relPath)
 }
 
 // libraryRelPath returns absPath relative to dir, and whether absPath
