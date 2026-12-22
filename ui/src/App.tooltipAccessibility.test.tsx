@@ -84,6 +84,10 @@ function describe_(el: Element): string {
   return `<${el.tagName.toLowerCase()}${id ? ` data-testid="${id}"` : ''} title="${el.getAttribute('title')}">`;
 }
 
+// Pages load on first visit. Load their code with the test file, so the wait for
+// a page's title measures the page and not Vite compiling it.
+import.meta.glob('./pages/*Page.tsx', { eager: true });
+
 configure({ asyncUtilTimeout: 5000 });
 
 afterEach(() => {

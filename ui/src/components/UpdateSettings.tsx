@@ -19,6 +19,7 @@ import { useScope } from '../contexts/ScopeContext';
 import { ActionFailure } from '../ui/ActionFailure';
 import { useDialogLabels } from '../ui/dialogLabels';
 import { StepUpPasswordField } from '../ui/StepUpPasswordField';
+import { formatTime } from '../utils/format';
 
 const MODES: readonly UpdateMode[] = ['off', 'check', 'automatic'];
 
@@ -272,7 +273,7 @@ function attemptText(t: TFunction<'settings'>, attempt: UpdateAttempt): string {
   const values = {
     from: attempt.from,
     to: attempt.to ?? '',
-    at: new Date(attempt.at).toLocaleString(),
+    at: formatTime(attempt.at),
   };
   switch (attempt.outcome) {
     case 'installed':

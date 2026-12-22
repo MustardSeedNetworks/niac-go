@@ -1,0 +1,6 @@
+[
+  "ui-commandpalette--open: button[aria-label=\"Close command palette\"] is 800px",
+  "ui-commandpalette--open: input is 20px",
+  "ui-commandpalette--with-extra-actions: button[aria-label=\"Close command palette\"] is 800px",
+  "ui-commandpalette--with-extra-actions: input is 20px"
+]

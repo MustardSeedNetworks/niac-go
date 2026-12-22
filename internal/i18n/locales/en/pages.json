@@ -273,6 +273,7 @@
     "description": "What is running, what a tester plugged into it sees, and how to stop it.",
     "errorPanel": {
       "clickHint": "Select a type to inject it on the Fault Injection page.",
+      "info": "Fault injection updates SNMP interface counters.",
       "title": "Error Injection Types"
     },
     "eyebrow": "Overview",
@@ -1163,6 +1164,15 @@
       "exportGraphml": "Export as GraphML",
       "exportJson": "Export topology JSON",
       "exportPng": "Export as PNG"
+    },
+    "canvas": {
+      "controls": "Map controls",
+      "edgeHint": "Press Enter or Space to select a link. You can then press Delete to remove it or Escape to cancel.",
+      "fitView": "Fit view",
+      "nodeHint": "Press Enter or Space to select a node. Press Delete to remove it and Escape to cancel.",
+      "nodeMoved": "Moved the selected node to x {{x}}, y {{y}}.",
+      "zoomIn": "Zoom in",
+      "zoomOut": "Zoom out"
     },
     "contextMenu": {
       "collapseGroup": "Collapse clients",

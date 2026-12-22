@@ -59,7 +59,7 @@ type Story = StoryObj<typeof SidebarLayout>;
 
 const PageContent = ({ title }: { title: string }) => (
   <div className="p-8">
-    <h1 className="text-2xl font-bold text-text-primary">{title}</h1>
+    <h1 className="heading-1">{title}</h1>
     <p className="text-text-muted mt-2">Routed page content goes here.</p>
   </div>
 );

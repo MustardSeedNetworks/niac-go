@@ -31,7 +31,7 @@ export function WalkProfileSource(props: Props) {
 
   return (
     <>
-      <div className="flex gap-default">
+      <div className="flex flex-wrap gap-default">
         {(['import', 'capture'] as const).map((mode) => (
           <Button
             key={mode}

@@ -203,9 +203,9 @@ export function DebugConsolePage() {
       <Card>
         <div className="stack-lg">
           {/* Header with Connection Status */}
-          <div className="flex-between">
+          <div className="flex flex-wrap items-center justify-between gap-default">
             <h2 className="heading-2 text-text-primary">{t('debug.title')}</h2>
-            <div className="flex items-center gap-default">
+            <div className="flex flex-wrap items-center gap-default">
               {/* Debug Settings Toggle */}
               <Button
                 variant="secondary"

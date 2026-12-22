@@ -145,6 +145,7 @@
       "viewAll": "Ver todo el historial →"
     },
     "errorPanel": {
+      "info": "La inyección de fallos actualiza los contadores SNMP de las interfaces.",
       "title": "Tipos de inyección de errores",
       "clickHint": "Seleccione un tipo para inyectarlo en la página de Inyección de fallos."
     },
@@ -883,6 +884,15 @@
       "label_other": "{{count}} clientes",
       "description_one": "{{count}} cliente de {{parent}}. Seleccione para mostrarlo.",
       "description_other": "{{count}} clientes de {{parent}}. Seleccione para mostrarlos."
+    },
+    "canvas": {
+      "controls": "Controles del mapa",
+      "edgeHint": "Pulse Intro o Espacio para seleccionar un enlace. Después puede pulsar Supr para eliminarlo o Escape para cancelar.",
+      "fitView": "Ajustar a la vista",
+      "nodeHint": "Pulse Intro o Espacio para seleccionar un nodo. Pulse Supr para eliminarlo y Escape para cancelar.",
+      "nodeMoved": "El nodo seleccionado se movió a x {{x}}, y {{y}}.",
+      "zoomIn": "Acercar",
+      "zoomOut": "Alejar"
     }
   },
   "alerts": {

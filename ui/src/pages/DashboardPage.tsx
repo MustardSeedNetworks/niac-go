@@ -218,7 +218,6 @@ export function DashboardPage() {
               {errorInfo && (
                 <ErrorTypeCatalog
                   errorTypes={errorInfo.availableTypes}
-                  info={errorInfo.info}
                   expanded={showErrorCatalog}
                   onToggle={() => setShowErrorCatalog(!showErrorCatalog)}
                 />
@@ -355,12 +354,10 @@ function describeRollup(
 const ErrorTypeCatalog = memo(
   ({
     errorTypes,
-    info,
     expanded,
     onToggle,
   }: {
     errorTypes: ErrorType[];
-    info: string;
     expanded: boolean;
     onToggle: () => void;
   }) => {
@@ -372,6 +369,7 @@ const ErrorTypeCatalog = memo(
           type="button"
           onClick={onToggle}
           aria-expanded={expanded}
+          data-control-scale-exempt={true}
           className="flex w-full items-start gap-compact text-left focus:outline-none focus:ring-2 focus:ring-brand-primary rounded-lg"
         >
           {expanded ? (
@@ -383,7 +381,7 @@ const ErrorTypeCatalog = memo(
             <p className="font-semibold text-status-warning-strong">
               {t('dashboard.errorPanel.title')}
             </p>
-            <p className="text-sm text-status-warning-strong">{info}</p>
+            <p className="text-sm text-status-warning-strong">{t('dashboard.errorPanel.info')}</p>
             <p className="text-xs text-status-warning-strong mt-tight">
               {t('dashboard.errorPanel.clickHint')}
             </p>

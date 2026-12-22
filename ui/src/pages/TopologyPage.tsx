@@ -39,6 +39,7 @@ import { Network, Radar, RefreshCw } from 'lucide-react';
 import type { TopologyNode } from '../api/types';
 import { iconSizes } from '../constants/sizes';
 import { useAppContext, useAppState } from '../contexts/AppContext';
+import { useCanvasLabels } from '../hooks/useCanvasLabels';
 import { useTopologyResource } from '../hooks/usePageResources';
 import { useResourceError } from '../hooks/useResourceError';
 import { useTheme } from '../hooks/useTheme';
@@ -188,6 +189,7 @@ export function TopologyPage() {
   // Without this, switching scenarios left the canvas zoomed in
   // on wherever the prior layout had pushed the viewport, and
   // operators interpreted that as a stale render.
+  const canvasLabels = useCanvasLabels();
   const rfInstance = useRef<ReactFlowInstance<TopologyCanvasNode, LinkEdge> | null>(null);
   // Bumped by handleResetLayout (declared later) to force the
   // build-graph useEffect to re-run immediately instead of waiting
@@ -732,6 +734,9 @@ export function TopologyPage() {
                     nodeTypes={nodeTypes}
                     edgeTypes={edgeTypes}
                     onlyRenderVisibleElements
+                    ariaLabelConfig={canvasLabels}
+                    // Devices on the map are buttons, but they zoom with it.
+                    data-control-scale-exempt={true}
                     className={focusedNodeId ? 'topology-focus-active' : undefined}
                     // Every node handed over and the fit landed (pack-scale specs).
                     data-settled={revealed.complete && !fitOwed}

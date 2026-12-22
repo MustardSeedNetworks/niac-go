@@ -7,7 +7,7 @@ import type { SimulationStatus } from '../../api/types';
 import { TableSection } from '../../components/TableSection';
 import { ActionButton } from '../../ui/ActionButton';
 import { SmallText } from '../../ui/Typography';
-import { formatNumber } from '../../utils/format';
+import { formatNumber, formatTime } from '../../utils/format';
 
 interface ConcurrentSessionsPanelProps {
   sessions: SimulationStatus[];
@@ -58,8 +58,7 @@ export function ConcurrentSessionsPanel({
     {
       key: 'started',
       header: t('runtime.sessions.started'),
-      cell: (session) =>
-        session.startedAt ? new Date(session.startedAt).toLocaleString() : '\u2014',
+      cell: (session) => (session.startedAt ? formatTime(session.startedAt) : '\u2014'),
     },
     {
       key: 'packets',

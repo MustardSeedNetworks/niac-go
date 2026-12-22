@@ -12,7 +12,7 @@ import { fetchLibraryPcaps } from '../api/library-client';
 import { useApiResource } from '../hooks/useApiResource';
 import { ActionButton } from '../ui/ActionButton';
 import { SmallText } from '../ui/Typography';
-import { formatBytes, getErrorMessage } from '../utils/format';
+import { formatBytes, formatTime, getErrorMessage } from '../utils/format';
 
 const PERCENT_MAX = 100;
 
@@ -160,7 +160,7 @@ export function ReplayControlPanel() {
                 <SmallText className="text-text-muted">
                   {t('traffic.page.replayStarted', {
                     time: replayStatus.startedAt
-                      ? new Date(replayStatus.startedAt).toLocaleString()
+                      ? formatTime(replayStatus.startedAt)
                       : t('traffic.page.replayStartedUnknown'),
                   })}
                   {replayStatus.loopMs > 0 &&

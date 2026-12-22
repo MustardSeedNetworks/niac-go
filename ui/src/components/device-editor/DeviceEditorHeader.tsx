@@ -75,7 +75,7 @@ export function DeviceEditorHeader({
             </div>
             {isDirty && <StatusPill tone="warning" label={t('editor.header.unsavedBadge')} />}
           </div>
-          <div className="flex gap-compact">
+          <div className="flex flex-wrap gap-compact">
             <Button variant="secondary" onClick={onToggleYamlPreview}>
               {showYamlPreview ? t('editor.header.hideYaml') : t('editor.header.showYaml')}
             </Button>

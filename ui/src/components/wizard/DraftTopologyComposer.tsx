@@ -117,6 +117,7 @@ export function DraftTopologyComposer({
   // Why the daemon refused the last topology change; kept until the draft moves on.
   const failure = useActionFailure([draft.revision]);
   const [deviceEditor, setDeviceEditor] = useState<DeviceEditorState | null>(null);
+  const canvasLabels = useCanvasLabels();
   const flowRef = useRef<ReactFlowInstance<DeviceNodeType, LinkEdge> | null>(null);
   const deviceCountRef = useRef(0);
   const [linkEditor, setLinkEditor] = useState<LinkEditorState | null>(null);
@@ -404,6 +405,7 @@ export function DraftTopologyComposer({
           nodesConnectable={!busy && !permission.disabled}
           nodesDraggable={!busy && !permission.disabled}
           elementsSelectable={!busy}
+          ariaLabelConfig={canvasLabels}
           nodeTypes={nodeTypes}
           edgeTypes={edgeTypes}
           onInit={(instance) => {
@@ -448,3 +450,4 @@ export function DraftTopologyComposer({
 }
 
 import { useActionPermission } from '../../contexts/ScopeContext';
+import { useCanvasLabels } from '../../hooks/useCanvasLabels';
