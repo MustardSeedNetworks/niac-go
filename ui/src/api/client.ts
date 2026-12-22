@@ -22,6 +22,7 @@ import { requestJsonWithProgress } from './requestUpload';
 import { requestWithStepUp } from './stepUp';
 import type {
   AlertConfig,
+  AlertPolicy,
   CloneDeviceRequest,
   ConfigDocument,
   ConfigSchema,
@@ -106,8 +107,11 @@ export const fetchSessionClients = (sessionId: string) =>
 export const pinSessionClient = (sessionId: string, pin: AttachmentPin) =>
   requestJsonCamelCase<AttachmentPin>(sessionPath(sessionId, 'pins'), pin, { method: 'POST' });
 export const fetchConfig = () => deduplicatedGet<ConfigDocument>('/api/v1/config');
-export const updateConfig = (payload: ConfigUpdateRequest) =>
-  requestJson<ConfigDocument>('/api/v1/config', payload, { method: 'PUT' });
+export const updateConfig = (payload: ConfigUpdateRequest, revision: string) =>
+  requestJson<ConfigDocument>('/api/v1/config', payload, {
+    method: 'PUT',
+    headers: { 'If-Match': `"${revision}"` },
+  });
 
 // =====================================================================
 // PCAP replay
@@ -128,9 +132,12 @@ export const fetchSiblings = () => deduplicatedGet<unknown>(SIBLINGS_PATH);
 // Alerts
 // =====================================================================
 
-export const fetchAlerts = () => deduplicatedGet<AlertConfig>('/api/v1/alerts');
-export const updateAlerts = (payload: AlertConfig) =>
-  requestJson<AlertConfig>('/api/v1/alerts', payload, { method: 'PUT' });
+export const fetchAlerts = () => deduplicatedGet<AlertPolicy>('/api/v1/alerts');
+export const updateAlerts = (payload: AlertConfig, revision: string) =>
+  requestJson<AlertPolicy>('/api/v1/alerts', payload, {
+    method: 'PUT',
+    headers: { 'If-Match': `"${revision}"` },
+  });
 
 // =====================================================================
 // Files + SNMP walks

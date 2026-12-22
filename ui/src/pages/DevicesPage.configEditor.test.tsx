@@ -32,6 +32,7 @@ const configDocument = {
   path: '/tmp/config.yaml',
   modifiedAt: '2026-01-01T00:00:00Z',
   sizeBytes: 12,
+  revision: 'opened',
 };
 const fetchConfig = vi.fn();
 
@@ -171,5 +172,35 @@ describe('DevicesPage — config editor structured parse errors', () => {
     await user.type(editor, 'y');
     expect(latestErrorLine).toBeNull();
     expect(screen.queryByTestId('config-save-error')).not.toBeInTheDocument();
+  });
+
+  it('saves against the version it was filled from, not one fetched while typing', async () => {
+    const theirs = { ...configDocument, content: 'devices: []\n# theirs', revision: 'theirs' };
+    updateConfig.mockRejectedValue(new ApiError('Someone else changed it', 409, 'conflict'));
+    const client = new QueryClient();
+    const user = userEvent.setup();
+    render(
+      <QueryClientProvider client={client}>
+        <MemoryDataRouter>
+          <DevicesPage />
+        </MemoryDataRouter>
+      </QueryClientProvider>,
+    );
+    const editor = await screen.findByLabelText('yaml-editor-stub');
+    await waitFor(() => expect(editor).toHaveValue(configDocument.content));
+    await user.type(editor, '\n# mine');
+
+    fetchConfig.mockResolvedValue(theirs);
+    await act(() => client.refetchQueries({ queryKey: ['config'], exact: true }));
+    await user.click(screen.getByRole('button', { name: /save & reload simulation/i }));
+
+    expect(await screen.findByTestId('config-save-error')).toHaveTextContent(
+      'Someone else changed it',
+    );
+    expect(updateConfig).toHaveBeenCalledWith(
+      { content: `${configDocument.content}\n# mine` },
+      configDocument.revision,
+    );
+    expect(editor).toHaveValue(`${configDocument.content}\n# mine`);
   });
 });

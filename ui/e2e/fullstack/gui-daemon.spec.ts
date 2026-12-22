@@ -54,7 +54,7 @@ test.describe('daemon-served GUI', () => {
     expect(token).toBeTruthy();
 
     const update = await request.put('/api/v1/alerts', {
-      headers: { 'X-Csrf-Token': token },
+      headers: { 'X-Csrf-Token': token, 'If-Match': '*' },
       data: { packetsThreshold: 2500, webhookUrl: '' },
     });
     expect(update.ok()).toBe(true);

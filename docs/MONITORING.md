@@ -288,7 +288,7 @@ Configure via REST API:
 ```bash
 # Set alert threshold
 curl -X PUT https://localhost:8445/api/v1/alerts \
-  -H "Content-Type: application/json" \
+  -H "Content-Type: application/json" -H 'If-Match: *' \
   -d '{
     "packetsThreshold": 100000,
     "webhookUrl": "https://hooks.slack.com/services/YOUR/WEBHOOK/URL"
@@ -299,7 +299,7 @@ curl https://localhost:8445/api/v1/alerts
 
 # Disable alerts by clearing the threshold
 curl -X PUT https://localhost:8445/api/v1/alerts \
-  -H "Content-Type: application/json" \
+  -H "Content-Type: application/json" -H 'If-Match: *' \
   -d '{"packetsThreshold": 0, "webhookUrl": ""}'
 ```
 

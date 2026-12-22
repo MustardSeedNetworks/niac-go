@@ -162,6 +162,10 @@ function ConfigEditorCard({
     errorToast: { title: t('devices.walkListFailed') },
   });
   const [value, setValue] = useState('');
+  // The version `value` was filled from. A background refetch moves `data` on
+  // while the operator types, so its revision would let a stale edit overwrite
+  // a newer configuration.
+  const [revision, setRevision] = useState('');
   const [saving, setSaving] = useState(false);
   const [status, setStatus] = useState<string | null>(null);
   // Why the last save (or walk copy) failed, with the daemon's findings and
@@ -185,6 +189,7 @@ function ConfigEditorCard({
   useEffect(() => {
     if (data && !dirty) {
       setValue(sourceText);
+      setRevision(data.revision);
     }
   }, [data, dirty, sourceText]);
 
@@ -205,6 +210,7 @@ function ConfigEditorCard({
   const handleReset = () => {
     if (data) {
       setValue(sourceText);
+      setRevision(data.revision);
       setDirty(false);
       setStatus(null);
       setErrorLine(null);
@@ -239,12 +245,13 @@ function ConfigEditorCard({
         // The device pane keeps the edited block; the daemon reserialises the
         // file, so there is no whole-file response to show here.
       } else {
-        const updated = await updateConfig({ content: value });
+        const updated = await updateConfig({ content: value }, revision);
         await queryClient.cancelQueries({ queryKey: ['config'], exact: true });
         queryClient.setQueryData(['config'], updated);
         await queryClient.invalidateQueries({ queryKey: ['config-devices'] });
         await queryClient.invalidateQueries({ queryKey: ['config-device'] });
         setValue(updated.content);
+        setRevision(updated.revision);
       }
       setDirty(false);
       setStatus(fragment ? t('devices.deviceSaved') : t('devices.configSaved'));
@@ -252,6 +259,10 @@ function ConfigEditorCard({
     } catch (err) {
       setErrorLine(isApiError(err) ? (err.details[0]?.line ?? null) : null);
       saveFailure.fail(err);
+      // Reset then loads the version that is saved now.
+      if (isApiError(err) && err.code === 'conflict') {
+        await queryClient.invalidateQueries({ queryKey: ['config'], exact: true });
+      }
       return false;
     } finally {
       setSaving(false);

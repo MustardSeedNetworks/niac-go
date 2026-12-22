@@ -74,6 +74,7 @@ func TestCSRF_TokenValidation(t *testing.T) {
 	// Test valid CSRF token on protected endpoint
 	reqBody := strings.NewReader(`{"packetsThreshold":1000}`)
 	req := httptest.NewRequest(http.MethodPut, "/api/v1/alerts", reqBody)
+	req.Header.Set("If-Match", anyRevision)
 	req.Header.Set("Authorization", "Bearer "+token)
 	req.Header.Set("X-Csrf-Token", testCSRFToken(t, server, token))
 	req.Header.Set("Content-Type", "application/json")
@@ -97,6 +98,7 @@ func TestCSRF_InvalidTokenRejection(t *testing.T) {
 	// Try to use an invalid CSRF token
 	reqBody := strings.NewReader(`{"packetsThreshold":1000}`)
 	req := httptest.NewRequest(http.MethodPut, "/api/v1/alerts", reqBody)
+	req.Header.Set("If-Match", anyRevision)
 	req.Header.Set("Authorization", "Bearer "+token)
 	req.Header.Set("X-Csrf-Token", "invalid-token-12345")
 	req.Header.Set("Content-Type", "application/json")
@@ -120,6 +122,7 @@ func TestCSRF_MissingTokenRejection(t *testing.T) {
 	// Try to make a state-changing request without CSRF token
 	reqBody := strings.NewReader(`{"packetsThreshold":1000}`)
 	req := httptest.NewRequest(http.MethodPut, "/api/v1/alerts", reqBody)
+	req.Header.Set("If-Match", anyRevision)
 	req.Header.Set("Authorization", "Bearer "+token)
 	// Deliberately omit X-CSRF-Token header
 	req.Header.Set("Content-Type", "application/json")
@@ -284,6 +287,7 @@ func TestAlertConfig_ConcurrentUpdates(t *testing.T) {
 
 			reqBody := fmt.Sprintf(`{"packetsThreshold":%d}`, threshold*1000)
 			req := httptest.NewRequest(http.MethodPut, "/api/v1/alerts", strings.NewReader(reqBody))
+			req.Header.Set("If-Match", anyRevision)
 			req.Header.Set("Authorization", "Bearer "+token)
 			req.Header.Set("X-Csrf-Token", testCSRFToken(t, server, token))
 			req.Header.Set("Content-Type", "application/json")
@@ -324,6 +328,7 @@ func TestAlertConfig_NoDoubleClose(t *testing.T) {
 	// Enable alerts
 	reqBody := `{"packetsThreshold":1000}`
 	req := httptest.NewRequest(http.MethodPut, "/api/v1/alerts", strings.NewReader(reqBody))
+	req.Header.Set("If-Match", anyRevision)
 	req.Header.Set("Authorization", "Bearer "+token)
 	req.Header.Set("X-Csrf-Token", testCSRFToken(t, server, token))
 	req.Header.Set("Content-Type", "application/json")
@@ -341,6 +346,7 @@ func TestAlertConfig_NoDoubleClose(t *testing.T) {
 	for i := range 5 {
 		reqBody = fmt.Sprintf(`{"packetsThreshold":%d}`, (i+1)*1000)
 		req = httptest.NewRequest(http.MethodPut, "/api/v1/alerts", strings.NewReader(reqBody))
+		req.Header.Set("If-Match", anyRevision)
 		req.Header.Set("Authorization", "Bearer "+token)
 		req.Header.Set("X-Csrf-Token", testCSRFToken(t, server, token))
 		req.Header.Set("Content-Type", "application/json")
@@ -357,6 +363,7 @@ func TestAlertConfig_NoDoubleClose(t *testing.T) {
 	// Disable alerts (should cleanly close channel)
 	reqBody = `{"packetsThreshold":0}`
 	req = httptest.NewRequest(http.MethodPut, "/api/v1/alerts", strings.NewReader(reqBody))
+	req.Header.Set("If-Match", anyRevision)
 	req.Header.Set("Authorization", "Bearer "+token)
 	req.Header.Set("X-Csrf-Token", testCSRFToken(t, server, token))
 	req.Header.Set("Content-Type", "application/json")
@@ -384,6 +391,7 @@ func TestAlertConfig_GoroutineCleanup(t *testing.T) {
 		// Enable
 		reqBody := `{"packetsThreshold":1000}`
 		req := httptest.NewRequest(http.MethodPut, "/api/v1/alerts", strings.NewReader(reqBody))
+		req.Header.Set("If-Match", anyRevision)
 		req.Header.Set("Authorization", "Bearer "+token)
 		req.Header.Set("X-Csrf-Token", testCSRFToken(t, server, token))
 		req.Header.Set("Content-Type", "application/json")
@@ -400,6 +408,7 @@ func TestAlertConfig_GoroutineCleanup(t *testing.T) {
 		// Disable
 		reqBody = `{"packetsThreshold":0}`
 		req = httptest.NewRequest(http.MethodPut, "/api/v1/alerts", strings.NewReader(reqBody))
+		req.Header.Set("If-Match", anyRevision)
 		req.Header.Set("Authorization", "Bearer "+token)
 		req.Header.Set("X-Csrf-Token", testCSRFToken(t, server, token))
 		req.Header.Set("Content-Type", "application/json")

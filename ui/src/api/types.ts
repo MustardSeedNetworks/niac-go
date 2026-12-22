@@ -16,6 +16,7 @@
 // API Response Types
 export type {
   AlertConfig,
+  AlertPolicy,
   ConfigDocument,
   ConfigUpdateRequest,
   DeviceSummary,

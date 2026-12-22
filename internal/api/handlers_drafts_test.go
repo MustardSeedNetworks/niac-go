@@ -31,7 +31,7 @@ func draftRequest(method, target, body, revision string) *http.Request {
 	req := httptest.NewRequest(method, target, strings.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
 	if revision != "" {
-		req.Header.Set("If-Match", quoteDraftETag(revision))
+		req.Header.Set("If-Match", quoteETag(revision))
 	}
 	return req
 }
@@ -65,8 +65,8 @@ func TestDraftHandlersLifecycleAndRuntimeIsolation(t *testing.T) {
 		t.Fatalf("create status = %d, body=%s", createRec.Code, createRec.Body.String())
 	}
 	created := decodeDraftResponse(t, createRec)
-	if got := createRec.Header().Get("ETag"); got != quoteDraftETag(created.Revision) {
-		t.Fatalf("create ETag = %q, want %q", got, quoteDraftETag(created.Revision))
+	if got := createRec.Header().Get("ETag"); got != quoteETag(created.Revision) {
+		t.Fatalf("create ETag = %q, want %q", got, quoteETag(created.Revision))
 	}
 	listRec := httptest.NewRecorder()
 	server.handleLibraryDrafts(listRec, draftRequest(http.MethodGet, "/api/v1/library/drafts", "", ""))
