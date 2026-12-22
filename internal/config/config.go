@@ -4,6 +4,7 @@ package config
 import (
 	"errors"
 	"fmt"
+	"io/fs"
 	"net"
 	"os"
 	"path/filepath"
@@ -12,6 +13,7 @@ import (
 
 	"github.com/MustardSeedNetworks/niac-go/internal/libraryroot"
 	"github.com/MustardSeedNetworks/niac-go/internal/packwalks"
+	"github.com/MustardSeedNetworks/niac-go/internal/pathconfine"
 )
 
 // Load reads and parses a configuration file
@@ -201,16 +203,14 @@ func verifyPathWithinBase(basePath, fullPath, walkFile, deviceName string) error
 
 // verifyWalkFileAccess checks that the walk file exists, is not a symlink, and is a regular file.
 func verifyWalkFileAccess(fullPath, deviceName string) (string, error) {
-	// Inline barrier: callers (validateWalkFilePath / verifyPathWithinBase)
-	// have already cleaned and prefix-checked the path, but make the
-	// constraint explicit at the Lstat sink for static analysers.
-	cleanedFull := filepath.Clean(fullPath)
-	if strings.Contains(cleanedFull, "..") {
+	// The include path is authored too, so it can climb where the walk's own
+	// name was refused.
+	if strings.Contains(filepath.Clean(fullPath), "..") {
 		return "", fmt.Errorf("device %s: %w: %s", deviceName, ErrPathTraversalDetected, fullPath)
 	}
-	info, err := os.Lstat(cleanedFull)
+	info, err := pathconfine.Lstat(fullPath)
 	if err != nil {
-		if os.IsNotExist(err) {
+		if errors.Is(err, fs.ErrNotExist) {
 			return "", fmt.Errorf("device %s: %w: %s", deviceName, ErrWalkFileNotFound, fullPath)
 		}
 
