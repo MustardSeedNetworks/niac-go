@@ -66,11 +66,16 @@ beforeEach(() => {
   window.localStorage.clear();
 });
 
+/** The radio behind a source option; its test id sits on the clickable label. */
+function source(value: 'start' | 'library'): HTMLElement {
+  return within(screen.getByTestId(`wizard-source-tab-${value}`)).getByRole('radio');
+}
+
 describe('starting point and library tabs', () => {
   it('opens on the starting point, with the library and its search out of the way', async () => {
     renderWithResources(<Harness />);
 
-    expect(screen.getByTestId('wizard-source-tab-start')).toHaveAttribute('aria-selected', 'true');
+    expect(source('start')).toBeChecked();
     expect(await screen.findByTestId('wizard-source-panel')).toBeVisible();
     expect(screen.queryByTestId('config-picker-search')).not.toBeInTheDocument();
     expect(screen.queryByTestId(/^config-item-/)).not.toBeInTheDocument();
@@ -79,14 +84,14 @@ describe('starting point and library tabs', () => {
   it('moves to the library with the arrow key, lists every saved network, and offers the upload next', async () => {
     const user = userEvent.setup();
     renderWithResources(<Harness />);
-    const start = screen.getByTestId('wizard-source-tab-start');
-    const library = screen.getByTestId('wizard-source-tab-library');
+    const start = source('start');
+    const library = source('library');
 
     start.focus();
     await user.keyboard('{ArrowRight}');
     expect(library).toHaveFocus();
-    expect(library).toHaveAttribute('aria-selected', 'true');
-    expect(start).toHaveAttribute('aria-selected', 'false');
+    expect(library).toBeChecked();
+    expect(start).not.toBeChecked();
 
     const cards = await screen.findAllByTestId(/^config-item-/);
     const byName = (a: string | null, b: string | null) => (a ?? '').localeCompare(b ?? '');
@@ -107,8 +112,8 @@ describe('starting point and library tabs', () => {
 
     await user.click(await screen.findByTestId('config-select-saved:basic-network'));
 
-    const start = screen.getByTestId('wizard-source-tab-start');
-    expect(start).toHaveAttribute('aria-selected', 'true');
+    const start = source('start');
+    expect(start).toBeChecked();
     expect(start).toHaveFocus();
     const selected = screen.getByTestId('wizard-selected-library');
     expect(selected).toHaveTextContent('basic-network');

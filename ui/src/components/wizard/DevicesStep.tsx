@@ -1,4 +1,5 @@
 import { Card } from '@mustardseednetworks/ui-shared/Card';
+import { SegmentedControl } from '@mustardseednetworks/ui-shared/SegmentedControl';
 import { FileCog, Save } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -24,6 +25,8 @@ interface DevicesStepProps {
 }
 
 /** Step 2 edits the saved draft without touching the active runtime. */
+const VIEWS = ['visual', 'behaviors', 'yaml'] as const;
+
 export function DevicesStep({
   draftName,
   draft,
@@ -65,31 +68,20 @@ export function DevicesStep({
             <SmallText className="text-text-muted">{t('newSimWizard.devices.help')}</SmallText>
           </div>
         </div>
-        {/* Raw tabs: SegmentedControl takes no per-option data-testid or disabled, which the e2e specs and the visual-support gate need. */}
-        <div
-          role="tablist"
-          aria-label={t('newSimWizard.devices.viewLabel')}
-          className="inline-flex w-fit rounded-lg border border-surface-border bg-bg-base/60 p-1"
-        >
-          {(['visual', 'behaviors', 'yaml'] as const).map((tab) => (
-            <button
-              key={tab}
-              type="button"
-              role="tab"
-              data-testid={`wizard-view-${tab}`}
-              aria-selected={view === tab}
-              disabled={tab !== 'yaml' && !visualSupported}
-              className={`min-h-11 rounded-md px-4 text-sm font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-brand-primary ${
-                view === tab
-                  ? 'bg-brand-primary text-on-brand'
-                  : 'text-text-secondary hover:bg-surface-hover'
-              }`}
-              onClick={() => void switchView(tab)}
-            >
-              {t(`newSimWizard.devices.${tab}Label`)}
-            </button>
-          ))}
-        </div>
+        <SegmentedControl
+          label={t('newSimWizard.devices.viewLabel')}
+          value={view}
+          onChange={(next) => {
+            const chosen = VIEWS.find((v) => v === next);
+            if (chosen) void switchView(chosen);
+          }}
+          options={VIEWS.map((tab) => ({
+            value: tab,
+            label: t(`newSimWizard.devices.${tab}Label`),
+            disabled: tab !== 'yaml' && !visualSupported,
+            'data-testid': `wizard-view-${tab}`,
+          }))}
+        />
         {!visualSupported && (
           <SmallText className="text-status-warning">
             {t('newSimWizard.topology.configBackedYamlOnly')}

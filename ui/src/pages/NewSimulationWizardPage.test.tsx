@@ -142,7 +142,7 @@ function renderWizard() {
 }
 
 async function openYamlEditor(user: ReturnType<typeof userEvent.setup>) {
-  await user.click(await screen.findByRole('tab', { name: 'YAML' }));
+  await user.click(await screen.findByRole('radio', { name: 'YAML' }));
   await waitFor(() => expect(screen.getByTestId('wizard-draft-editor')).toBeInTheDocument());
 }
 

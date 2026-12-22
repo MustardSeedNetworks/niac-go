@@ -100,7 +100,7 @@ test('authors and saves a deterministic behavior timeline', async ({ page }) => 
   const behaviorsTab = page.getByTestId('wizard-view-behaviors');
   await expect(behaviorsTab).toBeEnabled();
   await behaviorsTab.click();
-  await expect(behaviorsTab).toHaveAttribute('aria-selected', 'true');
+  await expect(behaviorsTab).toBeChecked();
   await page.getByTestId('add-timeline').click();
   await page.getByTestId('add-device-fault').click();
   await page.getByLabel('Latency (milliseconds)').fill('60001');

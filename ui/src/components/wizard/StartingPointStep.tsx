@@ -1,5 +1,6 @@
 import { Button } from '@mustardseednetworks/ui-shared/Button';
 import { Card } from '@mustardseednetworks/ui-shared/Card';
+import { SegmentedControl } from '@mustardseednetworks/ui-shared/SegmentedControl';
 import { Select } from '@mustardseednetworks/ui-shared/Select';
 import { Network } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
@@ -55,15 +56,18 @@ export function StartingPointStep({
   const [defaultInterface, setDefaultInterface] = useState('');
   const defaulted = useRef(false);
   const [tab, setTab] = useState<'start' | 'library'>('start');
-  const startTab = useRef<HTMLButtonElement>(null);
-  const libraryTab = useRef<HTMLButtonElement>(null);
+  const sourceSwitch = useRef<HTMLDivElement>(null);
+  // Switching from inside the panel moves focus to the chosen option, so a
+  // keyboard user lands where the view changed.
+  const focusSource = (value: 'start' | 'library') =>
+    sourceSwitch.current?.querySelector<HTMLInputElement>(`input[value="${value}"]`)?.focus();
   const returnToStart = () => {
     setTab('start');
-    startTab.current?.focus();
+    focusSource('start');
   };
   const openLibrary = () => {
     setTab('library');
-    libraryTab.current?.focus();
+    focusSource('library');
   };
 
   useEffect(() => {
@@ -164,50 +168,27 @@ export function StartingPointStep({
         </div>
       </Card>
 
-      {/* Raw tabs: SettingsTabs and SegmentedControl take no per-option data-testid, which the e2e specs address. */}
-      <div
-        role="tablist"
-        aria-label={t('newSimWizard.start.startingPoint')}
-        className="flex gap-compact"
-      >
-        {(['start', 'library'] as const).map((value) => (
-          <button
-            key={value}
-            ref={value === 'start' ? startTab : libraryTab}
-            type="button"
-            id={`wizard-source-tab-${value}`}
-            data-testid={`wizard-source-tab-${value}`}
-            role="tab"
-            aria-selected={tab === value}
-            aria-controls="wizard-source-panel"
-            tabIndex={tab === value ? 0 : -1}
-            onClick={() => setTab(value)}
-            onKeyDown={(event) => {
-              if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
-              event.preventDefault();
-              const next =
-                event.key === 'Home'
-                  ? 'start'
-                  : event.key === 'End'
-                    ? 'library'
-                    : tab === 'start'
-                      ? 'library'
-                      : 'start';
-              if (next === 'start') returnToStart();
-              else openLibrary();
-            }}
-            className={`min-h-11 rounded border px-4 py-row text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-primary ${tab === value ? 'border-brand-accent text-brand-primary-strong bg-brand-primary/10' : 'border-surface-border text-text-primary'}`}
-          >
-            {value === 'start'
-              ? t('newSimWizard.start.startingPoint')
-              : t('newSimWizard.start.browseLibrary')}
-          </button>
-        ))}
+      <div ref={sourceSwitch}>
+        <SegmentedControl
+          label={t('newSimWizard.start.startingPoint')}
+          value={tab}
+          onChange={(value) => setTab(value === 'library' ? 'library' : 'start')}
+          options={[
+            {
+              value: 'start',
+              label: t('newSimWizard.start.startingPoint'),
+              'data-testid': 'wizard-source-tab-start',
+            },
+            {
+              value: 'library',
+              label: t('newSimWizard.start.browseLibrary'),
+              'data-testid': 'wizard-source-tab-library',
+            },
+          ]}
+        />
       </div>
       <div
         id="wizard-source-panel"
-        role="tabpanel"
-        aria-labelledby={`wizard-source-tab-${tab}`}
         data-testid="wizard-source-panel"
         className="stack-lg"
       >
