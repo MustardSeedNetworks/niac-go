@@ -64,6 +64,7 @@ permissions:
   contents: read
 
 jobs:
+
   # ===========================================================================
   # Path filter — classifies which areas changed so downstream jobs can skip
   # ===========================================================================
@@ -78,7 +79,7 @@ jobs:
       contents: read
       pull-requests: read
       id-token: write
-    uses: MustardSeedNetworks/.github/.github/workflows/ci-changes.yml@b6fde21531ff8018d67002eb6570220a6104cc04 # v1.34.1
+    uses: MustardSeedNetworks/.github/.github/workflows/ci-changes.yml@7dcf1e8826e438886da45370b6d37f58eb53d6f0 # v1.34.3
     with:
       filters: |
         # Paths that run the PR-skipped jobs (race, E2E) without the full-ci
@@ -235,7 +236,7 @@ jobs:
     permissions:
       contents: read
       actions: read
-    uses: MustardSeedNetworks/.github/.github/workflows/ci-backend.yml@b6fde21531ff8018d67002eb6570220a6104cc04 # v1.34.1
+    uses: MustardSeedNetworks/.github/.github/workflows/ci-backend.yml@7dcf1e8826e438886da45370b6d37f58eb53d6f0 # v1.34.3
     with:
       golangci-lint-version: v2.16.0
       golangci-lint-args: --timeout=5m
@@ -372,7 +373,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: MustardSeedNetworks/.github/.github/actions/setup-go@b6fde21531ff8018d67002eb6570220a6104cc04 # v1.34.1
+      - uses: MustardSeedNetworks/.github/.github/actions/setup-go@7dcf1e8826e438886da45370b6d37f58eb53d6f0 # v1.34.3
 
       - name: Windows-only unit tests
         shell: bash
@@ -419,7 +420,7 @@ jobs:
           "version=$msiVersion" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
 
       - name: Build the MSI
-        uses: MustardSeedNetworks/.github/.github/actions/windows-msi@b6fde21531ff8018d67002eb6570220a6104cc04 # v1.34.1
+        uses: MustardSeedNetworks/.github/.github/actions/windows-msi@7dcf1e8826e438886da45370b6d37f58eb53d6f0 # v1.34.3
         with:
           product-name: NiAC
           version: ${{ steps.build.outputs.version }}
@@ -440,7 +441,7 @@ jobs:
           output: ${{ steps.build.outputs.msi }}
 
       - name: Build a newer MSI to upgrade to
-        uses: MustardSeedNetworks/.github/.github/actions/windows-msi@b6fde21531ff8018d67002eb6570220a6104cc04 # v1.34.1
+        uses: MustardSeedNetworks/.github/.github/actions/windows-msi@7dcf1e8826e438886da45370b6d37f58eb53d6f0 # v1.34.3
         with:
           product-name: NiAC
           version: '255.0.0'
@@ -461,7 +462,7 @@ jobs:
           output: ${{ runner.temp }}/niac-newer.msi
 
       - name: Install, check, uninstall
-        uses: MustardSeedNetworks/.github/.github/actions/windows-msi-smoke@b6fde21531ff8018d67002eb6570220a6104cc04 # v1.34.1
+        uses: MustardSeedNetworks/.github/.github/actions/windows-msi-smoke@7dcf1e8826e438886da45370b6d37f58eb53d6f0 # v1.34.3
         with:
           msi: ${{ steps.build.outputs.msi }}
           newer-msi: ${{ runner.temp }}/niac-newer.msi
@@ -489,7 +490,7 @@ jobs:
           done
 
       - name: Build the older MSI
-        uses: MustardSeedNetworks/.github/.github/actions/windows-msi@b6fde21531ff8018d67002eb6570220a6104cc04 # v1.34.1
+        uses: MustardSeedNetworks/.github/.github/actions/windows-msi@7dcf1e8826e438886da45370b6d37f58eb53d6f0 # v1.34.3
         with:
           product-name: NiAC
           version: 0.0.1
@@ -510,7 +511,7 @@ jobs:
           output: ${{ runner.temp }}/niac-0.0.1.msi
 
       - name: Build the newer MSI
-        uses: MustardSeedNetworks/.github/.github/actions/windows-msi@b6fde21531ff8018d67002eb6570220a6104cc04 # v1.34.1
+        uses: MustardSeedNetworks/.github/.github/actions/windows-msi@7dcf1e8826e438886da45370b6d37f58eb53d6f0 # v1.34.3
         with:
           product-name: NiAC
           version: 0.0.2
@@ -633,7 +634,7 @@ jobs:
     permissions:
       contents: read
       actions: read
-    uses: MustardSeedNetworks/.github/.github/workflows/ci-race.yml@b6fde21531ff8018d67002eb6570220a6104cc04 # v1.34.1
+    uses: MustardSeedNetworks/.github/.github/workflows/ci-race.yml@7dcf1e8826e438886da45370b6d37f58eb53d6f0 # v1.34.3
     with:
       skip-network-tests: false
       timeout-minutes: 20
@@ -647,7 +648,7 @@ jobs:
     permissions:
       contents: read
       actions: read
-    uses: MustardSeedNetworks/.github/.github/workflows/ci-race.yml@b6fde21531ff8018d67002eb6570220a6104cc04 # v1.34.1
+    uses: MustardSeedNetworks/.github/.github/workflows/ci-race.yml@7dcf1e8826e438886da45370b6d37f58eb53d6f0 # v1.34.3
     with:
       skip-network-tests: false
       timeout-minutes: 20
@@ -661,7 +662,7 @@ jobs:
     permissions:
       contents: read
       actions: read
-    uses: MustardSeedNetworks/.github/.github/workflows/ci-race.yml@b6fde21531ff8018d67002eb6570220a6104cc04 # v1.34.1
+    uses: MustardSeedNetworks/.github/.github/workflows/ci-race.yml@7dcf1e8826e438886da45370b6d37f58eb53d6f0 # v1.34.3
     with:
       skip-network-tests: false
       timeout-minutes: 20
@@ -699,10 +700,10 @@ jobs:
           persist-credentials: false
 
       - name: Set up Go
-        uses: MustardSeedNetworks/.github/.github/actions/setup-go@b6fde21531ff8018d67002eb6570220a6104cc04 # v1.34.1
+        uses: MustardSeedNetworks/.github/.github/actions/setup-go@7dcf1e8826e438886da45370b6d37f58eb53d6f0 # v1.34.3
 
       - name: Install libpcap-dev
-        uses: MustardSeedNetworks/.github/.github/actions/apt-install@b6fde21531ff8018d67002eb6570220a6104cc04 # v1.34.1
+        uses: MustardSeedNetworks/.github/.github/actions/apt-install@7dcf1e8826e438886da45370b6d37f58eb53d6f0 # v1.34.3
         # 20 rather than 10: the release path may now take three attempts with
         # 90s then 180s between them. A backstop, not a wait -- raising it
         # costs an ordinary run nothing.
@@ -776,10 +777,10 @@ jobs:
           persist-credentials: false
 
       - name: Set up Go
-        uses: MustardSeedNetworks/.github/.github/actions/setup-go@b6fde21531ff8018d67002eb6570220a6104cc04 # v1.34.1
+        uses: MustardSeedNetworks/.github/.github/actions/setup-go@7dcf1e8826e438886da45370b6d37f58eb53d6f0 # v1.34.3
 
       - name: Install libpcap-dev
-        uses: MustardSeedNetworks/.github/.github/actions/apt-install@b6fde21531ff8018d67002eb6570220a6104cc04 # v1.34.1
+        uses: MustardSeedNetworks/.github/.github/actions/apt-install@7dcf1e8826e438886da45370b6d37f58eb53d6f0 # v1.34.3
         timeout-minutes: 20
         with:
           attempts: ${{ startsWith(github.head_ref, 'release-please') && '3' || '2' }}
@@ -819,10 +820,10 @@ jobs:
           persist-credentials: false
 
       - name: Set up Go
-        uses: MustardSeedNetworks/.github/.github/actions/setup-go@b6fde21531ff8018d67002eb6570220a6104cc04 # v1.34.1
+        uses: MustardSeedNetworks/.github/.github/actions/setup-go@7dcf1e8826e438886da45370b6d37f58eb53d6f0 # v1.34.3
 
       - name: Install libpcap-dev
-        uses: MustardSeedNetworks/.github/.github/actions/apt-install@b6fde21531ff8018d67002eb6570220a6104cc04 # v1.34.1
+        uses: MustardSeedNetworks/.github/.github/actions/apt-install@7dcf1e8826e438886da45370b6d37f58eb53d6f0 # v1.34.3
         timeout-minutes: 20
         with:
           attempts: ${{ startsWith(github.head_ref, 'release-please') && '3' || '2' }}
@@ -872,11 +873,11 @@ jobs:
           persist-credentials: false
 
       - name: Set up Go
-        uses: MustardSeedNetworks/.github/.github/actions/setup-go@b6fde21531ff8018d67002eb6570220a6104cc04 # v1.34.1
+        uses: MustardSeedNetworks/.github/.github/actions/setup-go@7dcf1e8826e438886da45370b6d37f58eb53d6f0 # v1.34.3
 
       - name: Install libpcap-dev
         if: runner.os == 'Linux'
-        uses: MustardSeedNetworks/.github/.github/actions/apt-install@b6fde21531ff8018d67002eb6570220a6104cc04 # v1.34.1
+        uses: MustardSeedNetworks/.github/.github/actions/apt-install@7dcf1e8826e438886da45370b6d37f58eb53d6f0 # v1.34.3
         timeout-minutes: 20
         with:
           attempts: ${{ startsWith(github.head_ref, 'release-please') && '3' || '2' }}
@@ -981,7 +982,7 @@ jobs:
           persist-credentials: false
 
       - name: Set up Node.js
-        uses: MustardSeedNetworks/.github/.github/actions/setup-node@b6fde21531ff8018d67002eb6570220a6104cc04 # v1.34.1
+        uses: MustardSeedNetworks/.github/.github/actions/setup-node@7dcf1e8826e438886da45370b6d37f58eb53d6f0 # v1.34.3
 
       - name: Install dependencies
         run: npm ci
@@ -1010,7 +1011,7 @@ jobs:
     if: needs.changes.outputs.frontend == 'true' || needs.changes.outputs.ci_infra == 'true'
     permissions:
       contents: read
-    uses: MustardSeedNetworks/.github/.github/workflows/ci-frontend.yml@b6fde21531ff8018d67002eb6570220a6104cc04 # v1.34.1
+    uses: MustardSeedNetworks/.github/.github/workflows/ci-frontend.yml@7dcf1e8826e438886da45370b6d37f58eb53d6f0 # v1.34.3
     with:
       timeout-minutes: 15
       test-command: |
@@ -1028,7 +1029,7 @@ jobs:
     if: needs.changes.outputs.frontend == 'true' || needs.changes.outputs.ci_infra == 'true'
     permissions:
       contents: read
-    uses: MustardSeedNetworks/.github/.github/workflows/ci-storybook.yml@b6fde21531ff8018d67002eb6570220a6104cc04 # v1.34.1
+    uses: MustardSeedNetworks/.github/.github/workflows/ci-storybook.yml@7dcf1e8826e438886da45370b6d37f58eb53d6f0 # v1.34.3
     with:
       playwright-image: mcr.microsoft.com/playwright:v1.65.2-noble@sha256:d25b33f3d4d72b7cdc149823ebe8ced8df5d9cd2ceb543cfc92e1bfac071d2e5
       timeout-minutes: 25
@@ -1040,7 +1041,7 @@ jobs:
   ui-visual:
     permissions:
       contents: read
-    uses: MustardSeedNetworks/.github/.github/workflows/ui-visual.yml@b6fde21531ff8018d67002eb6570220a6104cc04 # v1.34.1
+    uses: MustardSeedNetworks/.github/.github/workflows/ui-visual.yml@7dcf1e8826e438886da45370b6d37f58eb53d6f0 # v1.34.3
     with:
       playwright-image: mcr.microsoft.com/playwright:v1.65.2-noble@sha256:d25b33f3d4d72b7cdc149823ebe8ced8df5d9cd2ceb543cfc92e1bfac071d2e5
       snapshot-dir: e2e-visual/__screenshots__
@@ -1055,7 +1056,7 @@ jobs:
       contents: read
       security-events: write
       actions: read
-    uses: MustardSeedNetworks/.github/.github/workflows/ci-security.yml@b6fde21531ff8018d67002eb6570220a6104cc04 # v1.34.1
+    uses: MustardSeedNetworks/.github/.github/workflows/ci-security.yml@7dcf1e8826e438886da45370b6d37f58eb53d6f0 # v1.34.3
     with:
       apt-packages: libpcap-dev
       gosec: true
@@ -1081,47 +1082,51 @@ jobs:
   # ci-complete still needs: [dependency-review].
   dependency-review:
     if: github.event_name == 'pull_request'
-    uses: MustardSeedNetworks/.github/.github/workflows/dependency-review.yml@b6fde21531ff8018d67002eb6570220a6104cc04 # v1.34.1
+    uses: MustardSeedNetworks/.github/.github/workflows/dependency-review.yml@7dcf1e8826e438886da45370b6d37f58eb53d6f0 # v1.34.3
     permissions:
       contents: read
       # Only to post the findings comment when it fails.
       pull-requests: write
 
-  # Asserts this repo's own gates are wired to gate: every job below is either
-  # in ci-complete's needs or documented in .github/ci-advisory-jobs.txt, the
-  # enabled linters meet the declared tier, and tool installs are pinned. Two
-  # such gaps were found by hand on 2026-08-16; both arrived via a merge, which
-  # is why this runs per PR rather than on a schedule.
-  # Defined once in MustardSeedNetworks/.github (fleet-shared); ci-complete
-  # still needs: [ci-conformance].
-  # `id-token: write` is how the reusable workflow learns which commit of
-  # itself is running, so its policy checkout reads the pinned commit instead
-  # of .github@main (a canonical change there reaches this repo only when this
-  # pin moves).
-  ci-conformance:
-    uses: MustardSeedNetworks/.github/.github/workflows/ci-conformance.yml@b6fde21531ff8018d67002eb6570220a6104cc04 # v1.34.1
+  # ============================================================================
+  # Short Linux checks
+  # ============================================================================
+  # Gates that each run for seconds, in one job: apart, every one waited for its
+  # own runner and set up its own tools (.github#536). Every step runs even if an
+  # earlier one failed, so one run shows every failure. A step keeps the path
+  # filter its own job had.
+  #
+  # The i18n steps come last: the file scans above must not walk node_modules.
+  short-checks:
+    name: Short Checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    needs: changes
     permissions:
       contents: read
-      id-token: write
-
-  # ===========================================================================
-  # Quality Checks
-  # ===========================================================================
-  quality:
-    name: Quality Checks
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    needs: changes
-    if: needs.changes.outputs.backend == 'true' || needs.changes.outputs.frontend == 'true' || needs.changes.outputs.c == 'true' || needs.changes.outputs.ci_infra == 'true' || needs.changes.outputs.hooks == 'true' || needs.changes.outputs.docs == 'true'
+      # The commit parse gate reads the queued pull requests.
+      pull-requests: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # The secret scan and the release-notes check read history and tags.
+          fetch-depth: 0
+
+      # Secret scan, opaque errors, actionlint, zizmor and CI conformance, one
+      # copy for the fleet. The secret scan covers only the commits this run
+      # tests, so an unmerged branch with a finding cannot fail every other PR.
+      - name: Fleet checks
+        uses: MustardSeedNetworks/.github/.github/actions/short-checks@7dcf1e8826e438886da45370b6d37f58eb53d6f0 # v1.34.3
+        with:
+          gitleaks-config-test: scripts/tests/gitleaks-config-test.sh
+          workflow-lint: ${{ needs.changes.outputs.ci_infra }}
 
       # Reachability and the race shards run `go list`, so they need the
       # go.mod toolchain.
       - name: Set up Go
-        uses: MustardSeedNetworks/.github/.github/actions/setup-go@b6fde21531ff8018d67002eb6570220a6104cc04 # v1.34.1
+        if: ${{ !cancelled() && (needs.changes.outputs.backend == 'true' || needs.changes.outputs.frontend == 'true' || needs.changes.outputs.c == 'true' || needs.changes.outputs.ci_infra == 'true' || needs.changes.outputs.hooks == 'true' || needs.changes.outputs.docs == 'true') }}
+        uses: MustardSeedNetworks/.github/.github/actions/setup-go@7dcf1e8826e438886da45370b6d37f58eb53d6f0 # v1.34.3
 
       # The fleet's shared gates, one copy in .github (G-21): the vocabulary
       # policy, variants on `@layer components` classes (Tailwind compiles
@@ -1130,7 +1135,8 @@ jobs:
       # the TypeScript strictness contract. scripts/shared-check.sh reads this
       # pin to run the same copy locally.
       - name: Shared repo checks
-        uses: MustardSeedNetworks/.github/.github/actions/repo-checks@b6fde21531ff8018d67002eb6570220a6104cc04 # v1.34.1
+        if: ${{ !cancelled() && (needs.changes.outputs.backend == 'true' || needs.changes.outputs.frontend == 'true' || needs.changes.outputs.c == 'true' || needs.changes.outputs.ci_infra == 'true' || needs.changes.outputs.hooks == 'true' || needs.changes.outputs.docs == 'true') }}
+        uses: MustardSeedNetworks/.github/.github/actions/repo-checks@7dcf1e8826e438886da45370b6d37f58eb53d6f0 # v1.34.3
         with:
           checks: >-
             banned-vocabulary component-variants file-size filename-policy
@@ -1138,27 +1144,34 @@ jobs:
             token-discipline tsconfig-flags untracked-todo
 
       - name: Race shards cover every package exactly once
+        if: ${{ !cancelled() && (needs.changes.outputs.backend == 'true' || needs.changes.outputs.frontend == 'true' || needs.changes.outputs.c == 'true' || needs.changes.outputs.ci_infra == 'true' || needs.changes.outputs.hooks == 'true' || needs.changes.outputs.docs == 'true') }}
         run: ./scripts/check-race-shards.sh
 
       # The `docs` path filter had no consumer before this: no job ran on a
       # docs-only change, so the gate this step calls would never have fired
       # for exactly the edits it guards.
       - name: Docs-truth gate — documented env vars, links and examples/ paths exist
+        if: ${{ !cancelled() && (needs.changes.outputs.backend == 'true' || needs.changes.outputs.frontend == 'true' || needs.changes.outputs.c == 'true' || needs.changes.outputs.ci_infra == 'true' || needs.changes.outputs.hooks == 'true' || needs.changes.outputs.docs == 'true') }}
         run: python3 scripts/check-docs-truth.py
 
       - name: Test pre-commit config
+        if: ${{ !cancelled() && (needs.changes.outputs.backend == 'true' || needs.changes.outputs.frontend == 'true' || needs.changes.outputs.c == 'true' || needs.changes.outputs.ci_infra == 'true' || needs.changes.outputs.hooks == 'true' || needs.changes.outputs.docs == 'true') }}
         run: ./scripts/tests/pre-commit-config-test.sh
 
       - name: Test git hook installation
+        if: ${{ !cancelled() && (needs.changes.outputs.backend == 'true' || needs.changes.outputs.frontend == 'true' || needs.changes.outputs.c == 'true' || needs.changes.outputs.ci_infra == 'true' || needs.changes.outputs.hooks == 'true' || needs.changes.outputs.docs == 'true') }}
         run: ./scripts/tests/git-hooks-test.sh
 
       - name: Test release content integrity contract
+        if: ${{ !cancelled() && (needs.changes.outputs.backend == 'true' || needs.changes.outputs.frontend == 'true' || needs.changes.outputs.c == 'true' || needs.changes.outputs.ci_infra == 'true' || needs.changes.outputs.hooks == 'true' || needs.changes.outputs.docs == 'true') }}
         run: ./scripts/tests/release-content-integrity-test.sh
 
       - name: Test package firewall ownership lifecycle
+        if: ${{ !cancelled() && (needs.changes.outputs.backend == 'true' || needs.changes.outputs.frontend == 'true' || needs.changes.outputs.c == 'true' || needs.changes.outputs.ci_infra == 'true' || needs.changes.outputs.hooks == 'true' || needs.changes.outputs.docs == 'true') }}
         run: ./scripts/tests/package-firewall-ownership-test.sh
 
       - name: Check for sensitive files
+        if: ${{ !cancelled() && (needs.changes.outputs.backend == 'true' || needs.changes.outputs.frontend == 'true' || needs.changes.outputs.c == 'true' || needs.changes.outputs.ci_infra == 'true' || needs.changes.outputs.hooks == 'true' || needs.changes.outputs.docs == 'true') }}
         run: |
           SENSITIVE_FILES=$(find . -type f \( \
             -name "*.env" -o \
@@ -1175,6 +1188,7 @@ jobs:
           echo "No sensitive files found"
 
       - name: Check for unsafe logging patterns
+        if: ${{ !cancelled() && (needs.changes.outputs.backend == 'true' || needs.changes.outputs.frontend == 'true' || needs.changes.outputs.c == 'true' || needs.changes.outputs.ci_infra == 'true' || needs.changes.outputs.hooks == 'true' || needs.changes.outputs.docs == 'true') }}
         run: |
           echo "Checking for dangerous logging patterns..."
           DANGEROUS_PATTERNS=(
@@ -1201,54 +1215,18 @@ jobs:
           fi
           echo "No unsafe logging patterns detected"
 
-  # ===========================================================================
-  # Documentation Checks
-  # ===========================================================================
-  # Internationalization (i18n) Checks
-  # ===========================================================================
-  # Workflow Linting
-  # ===========================================================================
-  # Static analysis of the workflows themselves. Kept out of `quality` so it
-  # runs in parallel and only when workflow files actually change.
-  #   actionlint — syntax, expression and shell errors inside run: blocks.
-  #                It caught a duplicated `with:` key that PyYAML accepts
-  #                silently by keeping the last occurrence.
-  #   zizmor     — Actions security scanner. Blocks on High findings only.
-  #                The repo is at zero High; the one that survives review carries
-  #                a `# zizmor: ignore[...]` comment with the reasoning inline
-  #                (release-please.yml:21).
-  #                Low/Informational (~29) are reported but not yet enforced.
-  # ===========================================================================
-  # Release notes — a release PR must still describe the tree it will tag
-  # ===========================================================================
-  # The post-tag check in release-please.yml reports a short changelog; it
-  # cannot prevent one, because by then the tag exists and the next release
-  # compares against it (niac#1817). This runs the same comparison before the
-  # merge, on the merge-queue tree, so a commit that landed while the release
-  # PR was open ejects the PR instead of shipping unlisted inside its tag.
-  # release-please regenerates the PR on its next tick.
-  #
-  # Not path-gated and not gated on `changes`: a release PR touches only
-  # CHANGELOG.md and the version files, and this is the one job that has to
-  # judge exactly that PR.
-  release-notes:
-    name: Release Notes
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    # The parse gate reads each queued PR's body: release-please takes a
-    # commit's message from its BEGIN_COMMIT_OVERRIDE block (niac-go#2509).
-    permissions:
-      contents: read
-      pull-requests: read
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-          # The check compares against the previous tag, so it needs the tags
-          # and the commits between them.
-          fetch-depth: 0
-
+      # The post-tag check in release-please.yml reports a short changelog; it
+      # cannot prevent one, because by then the tag exists and the next release
+      # compares against it (niac#1817). This runs the same comparison before the
+      # merge, on the merge-queue tree, so a commit that landed while the release
+      # PR was open ejects the PR instead of shipping unlisted inside its tag.
+      # release-please regenerates the PR on its next tick.
+      #
+      # Not path-gated: a release PR touches only
+      # CHANGELOG.md and the version files, and this is the one check that has to
+      # judge exactly that PR.
       - name: Release PR enqueue self-test
+        if: ${{ !cancelled() }}
         run: python3 scripts/test-release-please-workflow.py
 
       # Only judge the tree that is about to land. On a push to main the
@@ -1259,8 +1237,8 @@ jobs:
       # unsquashed commits, and nothing reruns it once the release ships, so
       # the PR stays red with a stale failure (#2635).
       - name: An untagged release must list every commit it would ship
-        if: github.event_name == 'merge_group'
-        uses: MustardSeedNetworks/.github/.github/actions/repo-checks@b6fde21531ff8018d67002eb6570220a6104cc04 # v1.34.1
+        if: ${{ !cancelled() && github.event_name == 'merge_group' }}
+        uses: MustardSeedNetworks/.github/.github/actions/repo-checks@7dcf1e8826e438886da45370b6d37f58eb53d6f0 # v1.34.3
         with:
           checks: release-notes
 
@@ -1270,91 +1248,23 @@ jobs:
       # each PR's body, the way release-please will, and eject the PR instead
       # of losing the entry.
       # The script needs Node alone, so no npm cache is restored.
-      - uses: MustardSeedNetworks/.github/.github/actions/setup-node@b6fde21531ff8018d67002eb6570220a6104cc04 # v1.34.1
-        with:
-          cache: ''
+      - uses: MustardSeedNetworks/.github/.github/actions/setup-node@7dcf1e8826e438886da45370b6d37f58eb53d6f0 # v1.34.3
+        if: ${{ !cancelled() }}
 
       - name: Commit parse gate self-test
+        if: ${{ !cancelled() }}
         run: node --test ui/scripts/check-commit-parse.test.ts
 
       - name: Every queued commit parses as release-please parses it
-        if: github.event_name == 'merge_group'
+        if: ${{ !cancelled() && github.event_name == 'merge_group' }}
         env:
           BASE_SHA: ${{ github.event.merge_group.base_sha }}
           HEAD_SHA: ${{ github.event.merge_group.head_sha }}
           GITHUB_TOKEN: ${{ github.token }}
         run: node ui/scripts/check-commit-parse.ts "$BASE_SHA" "$HEAD_SHA"
 
-  workflow-lint:
-    needs: changes
-    if: needs.changes.outputs.ci_infra == 'true'
-    permissions:
-      contents: read
-    uses: MustardSeedNetworks/.github/.github/workflows/ci-workflow-lint.yml@b6fde21531ff8018d67002eb6570220a6104cc04 # v1.34.1
-
-
-  # ===========================================================================
-  # Validates the translation locale files in internal/i18n/locales/ against
-  # the cross-repo conventions in msn-docs-internal/05-Engineering/. The checks
-  # live once in MustardSeedNetworks/.github; this repo keeps only its own
-  # glossary, banned vocabulary, glossary exceptions and dynamic-prefix
-  # allow-list. The extractor-drift check below is niac-only and stays here.
-  i18n:
-    name: i18n Validation
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    needs: changes
-    if: |
-      needs.changes.outputs.frontend == 'true'
-      || needs.changes.outputs.ci_infra == 'true'
-
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - uses: MustardSeedNetworks/.github/.github/actions/setup-node@b6fde21531ff8018d67002eb6570220a6104cc04 # v1.34.1
-
-      - name: Install frontend dependencies
-        working-directory: ui
-        run: npm ci
-
-      - name: Check extracted keys and extractor fixtures
-        working-directory: ui
-        run: npm run i18n:lint && npm run i18n:check && npm run i18n:test
-
-      # The shared gate: installs semgrep, self-tests the key checker, then
-      # validates. Defined once in MustardSeedNetworks/.github — edit the
-      # checks there, the data files here. See scripts/i18n/README.md and
-      # msn-docs-internal/05-Engineering/I18N_CONVENTIONS.md.
-      - name: Validate i18n (parity, glossary, banned vocab, etc.)
-        uses: MustardSeedNetworks/.github/.github/actions/i18n-validate@b6fde21531ff8018d67002eb6570220a6104cc04 # v1.34.1
-
-  # ===========================================================================
-  # Documentation Checks
-  # ===========================================================================
-  # Markdown lint + link check. Mirrors seed's docs job (#56). Both substeps
-  # are advisory (continue-on-error) — they surface issues without blocking
-  # the build, matching seed's stance that doc quality is a ratcheting goal.
-  docs:
-    name: Documentation Quality
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    # External link checking is NOT here: it walked every URL in every .md file
-    # and measured ~6 min — the longest job in this workflow and, on a
-    # backend-only change, the entire critical path. It also failed on
-    # third-party link rot rather than on the change under review, which is why
-    # it was pinned to continue-on-error and enforced nothing.
-    # It now runs on a schedule: .github/workflows/docs-link-check.yml
-
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-          # Needed to diff against the base ref for changed-file scoping.
-          fetch-depth: 0
-
       - name: Collect changed markdown files
+        if: ${{ !cancelled() }}
         id: changed-md
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before }}
@@ -1379,10 +1289,29 @@ jobs:
       # continue-on-error) enforced nothing. Scoping ratchets the debt down as
       # files are touched, matching the file-size gate's baseline approach.
       - name: Lint changed markdown files
-        if: steps.changed-md.outputs.empty != 'true'
+        if: ${{ !cancelled() && steps.changed-md.outputs.empty != 'true' }}
         uses: DavidAnson/markdownlint-cli2-action@3ce8f712b5d8f31acd8e201be6d97e3d2bb23eb7 # v25.1.0
         with:
           globs: ${{ steps.changed-md.outputs.files }}
+
+      - name: Install frontend dependencies
+        if: ${{ !cancelled() && (needs.changes.outputs.frontend == 'true' || needs.changes.outputs.ci_infra == 'true') }}
+        working-directory: ui
+        run: npm ci
+
+      - name: Check extracted keys and extractor fixtures
+        if: ${{ !cancelled() && (needs.changes.outputs.frontend == 'true' || needs.changes.outputs.ci_infra == 'true') }}
+        working-directory: ui
+        run: npm run i18n:lint && npm run i18n:check && npm run i18n:test
+
+      # The shared gate: installs semgrep, self-tests the key checker, then
+      # validates. Defined once in MustardSeedNetworks/.github — edit the
+      # checks there, the data files here. See scripts/i18n/README.md and
+      # msn-docs-internal/05-Engineering/I18N_CONVENTIONS.md.
+      - name: Validate i18n (parity, glossary, banned vocab, etc.)
+        if: ${{ !cancelled() && (needs.changes.outputs.frontend == 'true' || needs.changes.outputs.ci_infra == 'true') }}
+        uses: MustardSeedNetworks/.github/.github/actions/i18n-validate@7dcf1e8826e438886da45370b6d37f58eb53d6f0 # v1.34.3
+
 
   # ===========================================================================
   # Build
@@ -1414,10 +1343,10 @@ jobs:
           persist-credentials: false
 
       - name: Set up Go
-        uses: MustardSeedNetworks/.github/.github/actions/setup-go@b6fde21531ff8018d67002eb6570220a6104cc04 # v1.34.1
+        uses: MustardSeedNetworks/.github/.github/actions/setup-go@7dcf1e8826e438886da45370b6d37f58eb53d6f0 # v1.34.3
 
       - name: Install libpcap-dev
-        uses: MustardSeedNetworks/.github/.github/actions/apt-install@b6fde21531ff8018d67002eb6570220a6104cc04 # v1.34.1
+        uses: MustardSeedNetworks/.github/.github/actions/apt-install@7dcf1e8826e438886da45370b6d37f58eb53d6f0 # v1.34.3
         # 20 rather than 10: the release path may now take three attempts with
         # 90s then 180s between them. A backstop, not a wait -- raising it
         # costs an ordinary run nothing.
@@ -1548,13 +1477,16 @@ jobs:
     needs: [changes, build-ui]
     if: |
       !cancelled() &&
-      (github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'full-ci') || fromJSON(needs.changes.outputs.filters).full_ci == 'true') &&
+      (github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'full-ci') || fromJSON(needs.changes.outputs.filters).full_ci == 'true' || needs.changes.outputs.frontend == 'true') &&
       (github.event_name != 'pull_request' || github.event.pull_request.draft == false) &&
       needs.build-ui.result == 'success'
     permissions:
       contents: read
-    uses: MustardSeedNetworks/.github/.github/workflows/ci-e2e.yml@b6fde21531ff8018d67002eb6570220a6104cc04 # v1.34.1
+    uses: MustardSeedNetworks/.github/.github/workflows/ci-e2e.yml@7dcf1e8826e438886da45370b6d37f58eb53d6f0 # v1.34.3
     with:
+      # A pull request that changes the UI outside the full_ci paths runs the
+      # smoke tests alone; the merge queue always runs every shard.
+      run-shards: ${{ github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'full-ci') || fromJSON(needs.changes.outputs.filters).full_ci == 'true' }}
       shards: "[1, 2, 3, 4]"
       shard-count: "4"
       playwright-image: mcr.microsoft.com/playwright:v1.65.2-noble@sha256:d25b33f3d4d72b7cdc149823ebe8ced8df5d9cd2ceb543cfc92e1bfac071d2e5
@@ -1611,22 +1543,6 @@ jobs:
         npm run test:e2e:permissions
         npm run test:e2e:unsaved
 
-  # Reports error handling that tells the user nothing: empty and opaque
-  # catches, String(err), toast-only failures, and Go handlers that write a 5xx
-  # without logging the cause (ADR 0006). The UI findings are at zero; the Go
-  # half belongs to the apierr adoption, which turns `strict` on once it lands.
-  actionable-errors:
-    needs: [changes]
-    if: needs.changes.outputs.frontend == 'true' || needs.changes.outputs.backend == 'true' || needs.changes.outputs.ci_infra == 'true'
-    permissions:
-      contents: read
-      id-token: write
-    uses: MustardSeedNetworks/.github/.github/workflows/actionable-errors.yml@b6fde21531ff8018d67002eb6570220a6104cc04 # v1.34.1
-    with:
-      ui-dir: ui/src
-      go-dir: internal
-      strict: true
-
   # ===========================================================================
   # CI Complete — dispatcher / branch-protection aggregator
   # ===========================================================================
@@ -1662,7 +1578,7 @@ jobs:
     permissions:
       contents: read
       id-token: write
-    uses: MustardSeedNetworks/.github/.github/workflows/phone-width.yml@b6fde21531ff8018d67002eb6570220a6104cc04 # v1.34.1
+    uses: MustardSeedNetworks/.github/.github/workflows/phone-width.yml@7dcf1e8826e438886da45370b6d37f58eb53d6f0 # v1.34.3
     with:
       base-url: https://127.0.0.1:8445
       prepare-command: ./scripts/build-backend-e2e.sh
@@ -1674,7 +1590,7 @@ jobs:
 
   codeql-alert-gate:
     name: CodeQL Alert Gate
-    uses: MustardSeedNetworks/.github/.github/workflows/codeql-alert-gate.yml@b6fde21531ff8018d67002eb6570220a6104cc04 # v1.34.1
+    uses: MustardSeedNetworks/.github/.github/workflows/codeql-alert-gate.yml@7dcf1e8826e438886da45370b6d37f58eb53d6f0 # v1.34.3
     permissions:
       security-events: read
 
@@ -1698,17 +1614,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: scripts/lab/docker-validate.sh
 
-  # The fleet's secret scan (.github gitleaks.yml, G-66). It scans only the
-  # commits this run tests, so one unmerged branch with a finding cannot fail
-  # every other PR. Always runs: a secret can land in any file.
-  gitleaks:
-    name: Gitleaks
-    permissions:
-      contents: read
-    uses: MustardSeedNetworks/.github/.github/workflows/gitleaks.yml@b6fde21531ff8018d67002eb6570220a6104cc04 # v1.34.1
-    with:
-      config-test: scripts/tests/gitleaks-config-test.sh
-
   # A release PR queued behind a releasable commit would merge with a stale
   # changelog (roots v0.65.3 shipped F-96 without one). merge_group only;
   # skipped on pull_request (support plan G-69).
@@ -1716,7 +1621,7 @@ jobs:
     permissions:
       contents: read
       pull-requests: read
-    uses: MustardSeedNetworks/.github/.github/workflows/release-pr-freshness.yml@b6fde21531ff8018d67002eb6570220a6104cc04 # v1.34.1
+    uses: MustardSeedNetworks/.github/.github/workflows/release-pr-freshness.yml@7dcf1e8826e438886da45370b6d37f58eb53d6f0 # v1.34.3
     secrets:
       APP_CLIENT_ID: ${{ secrets.APP_CLIENT_ID }}
       APP_PRIVATE_KEY: ${{ secrets.APP_PRIVATE_KEY }}
@@ -1743,18 +1648,11 @@ jobs:
       - build-ui
       - frontend
       - security
-      - gitleaks
       - dependency-review
-      - ci-conformance
-      - quality
-      - release-notes
-      - workflow-lint
-      - docs
+      - short-checks
       - build
       - e2e
       - phone-width
-      - actionable-errors
-      - i18n
       - storybook
       - ui-visual
       - codeql-alert-gate
