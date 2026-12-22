@@ -41,10 +41,6 @@ const (
 	maxArchiveEntries    = 100_000
 	maxArchiveEntryBytes = 1 << 30
 	maxArchiveBytes      = 16 << 30
-
-	// MaxArchiveBytes bounds an uploaded archive: a gzipped tar of a library a
-	// restore accepts is not larger than the library plus its tar headers.
-	MaxArchiveBytes = maxArchiveBytes + maxArchiveEntries*1024
 )
 
 // The modes a restore writes with. Drafts are private to the account that

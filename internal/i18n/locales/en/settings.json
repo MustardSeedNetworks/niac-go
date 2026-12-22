@@ -83,9 +83,9 @@
     "reload": "Reload",
     "restore": "Restore library…",
     "restoreConfirm": "Restore",
+    "restored": "The library is restored. Reload NIAC to see it.",
     "restoreTitle": "Restore the library?",
     "restoreWarning": "This replaces every network, walk, capture and draft in the library with the ones in the backup. Stop any running simulation first.",
-    "restored": "The library is restored. Reload NIAC to see it.",
     "title": "Library backup",
     "what": "Saves networks, walks, captures and drafts to a file. The file holds the SNMP and FTP credentials your scenarios simulate, so keep it safe."
   },

@@ -12,6 +12,8 @@ import (
 	"sync"
 	"time"
 
+	"github.com/MustardSeedNetworks/niac-go/internal/support"
+
 	"github.com/MustardSeedNetworks/roots/pkg/ifpolicy"
 	frl "github.com/MustardSeedNetworks/roots/pkg/ratelimit"
 	"github.com/MustardSeedNetworks/roots/pkg/supervise"
@@ -306,8 +308,9 @@ func (d *Daemon) Start() error {
 		PublicOrigin:        d.cfg.PublicOrigin,
 		DataDir:             d.cfg.DataDir,
 		InstallPack:         d.InstallPack,
-		RestoreLibrary:      d.RestoreLibrary,
-		RecentLog:           d.cfg.RecentLog,
+		SupportBundle:       d.supportBundle,
+		BackupLibrary:       support.Backup,
+		RestoreLibrary:      d.restoreLibrary,
 		RequestRestart:      d.RequestRestart,
 		UpdateProduct:       updatepolicy.Product(),
 		StartUpdateTrigger:  updatepolicy.StartTrigger,

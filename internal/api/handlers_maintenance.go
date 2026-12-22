@@ -15,12 +15,15 @@ import (
 	"github.com/MustardSeedNetworks/roots/pkg/supportbundle"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/api/auth"
-	"github.com/MustardSeedNetworks/niac-go/internal/support"
 )
 
 // archiveTransferTimeout replaces the server's ordinary read and write
 // timeouts for a library archive, which can hold gigabytes of captures.
 const archiveTransferTimeout = 30 * time.Minute
+
+// maxLibraryArchiveBytes bounds an uploaded backup: the 16 GiB of content a
+// restore accepts, with room for the archive's own headers.
+const maxLibraryArchiveBytes = 17 << 30
 
 // downloadStamp dates a downloaded file's name.
 const downloadStamp = "20060102-150405"
@@ -34,28 +37,19 @@ type LibraryRestoreResponse struct {
 // from inside the daemon and with the end of its own log. Everything in it is
 // redacted, and nothing is sent anywhere.
 func (s *Server) handleSupportBundle(w http.ResponseWriter, r *http.Request) {
+	if s.cfg.SupportBundle == nil {
+		writeAPIError(w, r, errDaemonRequired)
+		return
+	}
 	allowSlowResponse(w)
-	options := support.BundleOptions{
-		SkipUnreadable: true,
-		CertDir:        s.cfg.CertDir,
-		Token:          s.cfg.Token,
-		Interfaces:     support.InterfaceInventory(),
-	}
-	if s.cfg.RecentLog != nil {
-		options.Log = s.cfg.RecentLog()
-	}
+	var root string
 	if s.library != nil {
-		scenarios, err := support.LibraryScenarios(s.library.Root())
-		if err != nil {
-			writeAPIError(w, r, internalFault(err, "The support bundle could not be collected."))
-			return
-		}
-		options.Configs = scenarios
+		root = s.library.Root()
 	}
 	// Collected before the first byte is sent, so a failure is still an error
 	// response and not a damaged download.
 	var bundle bytes.Buffer
-	if err := support.WriteBundle(options, &bundle); err != nil {
+	if err := s.cfg.SupportBundle(root, &bundle); err != nil {
 		writeAPIError(w, r, internalFault(err, "The support bundle could not be collected."))
 		return
 	}
@@ -75,6 +69,10 @@ func (s *Server) handleLibraryBackup(w http.ResponseWriter, r *http.Request) {
 		s.writeLibraryUnavailable(w, r)
 		return
 	}
+	if s.cfg.BackupLibrary == nil {
+		writeAPIError(w, r, errDaemonRequired)
+		return
+	}
 	extendTransfer(w)
 	// Written to disk first, so a library that cannot be archived is an error
 	// response and not a damaged download. The data directory, not the system
@@ -88,7 +86,7 @@ func (s *Server) handleLibraryBackup(w http.ResponseWriter, r *http.Request) {
 		_ = spool.Close()
 		_ = os.Remove(spool.Name())
 	}()
-	if err = support.Backup(s.library.Root(), spool); err == nil {
+	if err = s.cfg.BackupLibrary(s.library.Root(), spool); err == nil {
 		_, err = spool.Seek(0, io.SeekStart)
 	}
 	if err != nil {

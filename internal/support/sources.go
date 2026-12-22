@@ -2,6 +2,7 @@ package support
 
 import (
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"sort"
@@ -59,4 +60,20 @@ func InterfaceInventory() []string {
 		inventory = append(inventory, strings.Join(fields, " "))
 	}
 	return inventory
+}
+
+// WriteLibraryBundle writes a bundle of this host and every scenario in the
+// library at root, or of the host alone when root is empty. A scenario that
+// does not load is named in the manifest instead of stopping the bundle.
+func WriteLibraryBundle(options BundleOptions, root string, out io.Writer) error {
+	options.SkipUnreadable = true
+	options.Interfaces = InterfaceInventory()
+	if root != "" {
+		scenarios, err := LibraryScenarios(root)
+		if err != nil {
+			return err
+		}
+		options.Configs = scenarios
+	}
+	return WriteBundle(options, out)
 }

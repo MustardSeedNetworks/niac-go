@@ -3204,7 +3204,7 @@ paths:
                         application/json:
                             schema:
                                 $ref: '#/components/schemas/Error'
-                    description: Request body larger than 17282269184 bytes.
+                    description: Request body larger than 18253611008 bytes.
                 "429":
                     content:
                         application/json:

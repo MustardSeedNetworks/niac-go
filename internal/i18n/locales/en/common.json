@@ -309,10 +309,10 @@
   "plurals": {
     "conversationCount_one": "{{count}} conversation",
     "conversationCount_other": "{{count}} conversations",
-    "deviceCountSelected_one": "{{count}} device selected",
-    "deviceCountSelected_other": "{{count}} devices selected",
     "deviceCount_one": "{{count}} device",
     "deviceCount_other": "{{count}} devices",
+    "deviceCountSelected_one": "{{count}} device selected",
+    "deviceCountSelected_other": "{{count}} devices selected",
     "itemCount_one": "{{count}} item",
     "itemCount_other": "{{count}} items",
     "logCount_one": "{{count}} log buffered",

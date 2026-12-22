@@ -40,7 +40,11 @@ func maintenanceHarness(t *testing.T) (*stepUpHarness, string) {
 	h.server.library = lib
 	h.server.fileLimiter = ratelimit.New(FileRateLimit, FileBurst)
 	h.server.cfg.RestoreLibrary = support.Restore
-	h.server.cfg.RecentLog = func() []byte { return []byte("level=INFO msg=\"daemon started\"\n") }
+	h.server.cfg.BackupLibrary = support.Backup
+	h.server.cfg.SupportBundle = func(root string, out io.Writer) error {
+		log := []byte("level=INFO msg=\"daemon started\"\n")
+		return support.WriteLibraryBundle(support.BundleOptions{Log: log}, root, out)
+	}
 	// The routes take their limiters when they are built.
 	h.mux = h.server.apiHandler()
 	return h, network

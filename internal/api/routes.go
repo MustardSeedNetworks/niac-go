@@ -13,7 +13,6 @@ import (
 
 	"github.com/MustardSeedNetworks/niac-go/internal/api/account"
 	"github.com/MustardSeedNetworks/niac-go/internal/api/sse"
-	"github.com/MustardSeedNetworks/niac-go/internal/support"
 )
 
 // registerAPIRoutes registers every endpoint on reg.
@@ -116,7 +115,7 @@ func (s *Server) registerMaintenanceRoutes(reg *route.Registrar) {
 		},
 		{
 			Path: "/api/v1/library/restore", Handler: s.requireStepUp(s.handleLibraryRestore), Auth: true,
-			Methods: []string{http.MethodPost}, MaxBodyBytes: support.MaxArchiveBytes,
+			Methods: []string{http.MethodPost}, MaxBodyBytes: maxLibraryArchiveBytes,
 			Limiter: limitWrite, CSRF: true, Scope: scopeAdmin,
 		},
 	})
