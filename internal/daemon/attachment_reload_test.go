@@ -75,15 +75,16 @@ func TestReloadAttachmentPolicies(t *testing.T) {
 	}
 }
 
-func TestWatchAppliesAnEditWithoutARestart(t *testing.T) {
-	d, path := reloadingDaemon(t, "")
-	ctx := t.Context()
-	go d.watchAttachmentPolicyFile(ctx, 10*time.Millisecond)
-
+func addAccessPolicy(t *testing.T, path string) {
+	t.Helper()
 	policy := fabric.PhysicalAttachmentPolicy{Interface: "en10", Mode: fabric.ModeAccess, AccessVLAN: 200}
 	if _, err := attachpolicy.File(path, ifpolicy.ProcessTrust()).Add(policy); err != nil {
 		t.Fatal(err)
 	}
+}
+
+func waitForAccessPolicy(t *testing.T, d *Daemon) {
+	t.Helper()
 	deadline := time.Now().Add(5 * time.Second)
 	for !slices.Equal(formatted(d.AttachmentPolicies()), []string{"lo0=direct", "en10=access:200"}) {
 		if time.Now().After(deadline) {
@@ -91,4 +92,20 @@ func TestWatchAppliesAnEditWithoutARestart(t *testing.T) {
 		}
 		time.Sleep(10 * time.Millisecond)
 	}
+}
+
+func TestWatchAppliesAnEditWithoutARestart(t *testing.T) {
+	d, path := reloadingDaemon(t, "")
+	go d.watchAttachmentPolicyFile(t.Context(), 10*time.Millisecond)
+	addAccessPolicy(t, path)
+	waitForAccessPolicy(t, d)
+}
+
+// The file changed after the daemon loaded it but before the watcher's first
+// stamp, which then already describes the edited file (#3498).
+func TestWatchAppliesAnEditMadeBeforeItsFirstStamp(t *testing.T) {
+	d, path := reloadingDaemon(t, "")
+	addAccessPolicy(t, path)
+	go d.watchAttachmentPolicyFile(t.Context(), 10*time.Millisecond)
+	waitForAccessPolicy(t, d)
 }
