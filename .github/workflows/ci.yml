@@ -513,6 +513,23 @@ jobs:
           Niac @("service", "status")
           Niac @("service", "stop")
           Query "STOPPED"
+
+          # The SCM discards what a service prints, so its log file is all an
+          # operator has: it holds this run, and only SYSTEM and
+          # Administrators can read it.
+          $log = Join-Path $env:ProgramData "NiAC\logs\niac.log"
+          $lines = @(Get-Content $log)
+          $lines | Write-Host
+          foreach ($want in "daemon started as Windows service", "daemon stopped") {
+              if (-not ($lines -match $want)) { throw "$log has no line with '$want'" }
+          }
+          $allowed = "S-1-5-18", "S-1-5-32-544"
+          foreach ($path in $log, (Split-Path $log)) {
+              foreach ($rule in (Get-Acl $path).Access) {
+                  $sid = $rule.IdentityReference.Translate([System.Security.Principal.SecurityIdentifier]).Value
+                  if ($sid -notin $allowed) { throw "$path admits $($rule.IdentityReference)" }
+              }
+          }
           Niac @("service", "start")
           Query "RUNNING"
           Niac @("service", "uninstall")

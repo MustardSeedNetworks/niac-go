@@ -30,6 +30,6 @@ func (s *Server) handleCertificateDownload(w http.ResponseWriter, r *http.Reques
 		Options:    ServerCertOptions(),
 		WriteError: writeAPIError,
 		LogHint: "Retry once. If it fails again, report the request ID shown with this error; " +
-			"the daemon log (niac.error.log) records the cause under it.",
+			"the " + daemonLog() + " records the cause under it.",
 	}).ServeHTTP(w, r)
 }

@@ -272,7 +272,7 @@ func TestHandleSimulationStartLogsCauseNotResponse(t *testing.T) {
 	}
 	if !strings.Contains(
 		rec.Body.String(),
-		`report the request ID shown with this error; the daemon log (niac.error.log) records the cause`,
+		"report the request ID shown with this error; the "+daemonLog()+" records the cause",
 	) {
 		t.Fatalf("response does not point at the log entry: %s", rec.Body.String())
 	}

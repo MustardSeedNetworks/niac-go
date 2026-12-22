@@ -279,8 +279,8 @@ with a finding on `mode` (preflight reports it as an `invalid_attachment_mode`
 diagnostic). Preflight reports a missing or down
 interface as a `host_interface_unavailable` diagnostic, with the same message
 and `hint`. `500 internal` is reserved for faults inside the daemon; its hint
-points at the request ID under which
-`niac.error.log` records the cause, scrubbed of the configuration's secrets.
+names the daemon log, which records the cause under the request ID, scrubbed of
+the configuration's secrets.
 
 A preflight that passes can still carry `warnings`, each a diagnostic with a
 `hint`: something on the host interferes with the session without blocking it.
