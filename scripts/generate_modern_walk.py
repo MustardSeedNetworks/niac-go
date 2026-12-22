@@ -414,12 +414,13 @@ def generate_walk_file(vendor, model, output_file, hostname="niac-device-01"):
     lines.extend(generate_system_mib(device_info, hostname))
     lines.append("")
     lines.extend(generate_interface_mib(device_info))
-    lines.append("")
 
     # Vendor-specific MIBs
     if vendor == "cisco":
+        lines.append("")
         lines.extend(generate_cisco_enterprise_mib(device_info))
     elif vendor == "juniper":
+        lines.append("")
         lines.extend(generate_juniper_enterprise_mib(device_info))
 
     # Write to file
