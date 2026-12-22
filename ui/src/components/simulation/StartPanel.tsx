@@ -277,27 +277,34 @@ export function StartPanel({ variant, upload = null, onClearUpload, onStarted }:
         />
         <ActionFailure error={readFailure.error} data-testid="start-panel-upload-error" />
 
-        {loading ? (
-          <SmallText>{t('startPanel.loading')}</SmallText>
-        ) : !mayStart ? (
-          // A token that may not start sees Start and why, without the
-          // binding lookup it is not allowed to make.
-          <ActionButton variant="primary" action="start" data-testid="wizard-preflight-start">
-            {t('newSimWizard.preflight.startLabel')}
-          </ActionButton>
-        ) : request ? (
-          <PreflightStep
-            key={`${iface}/${upload ? upload.name : scenario}`}
-            layout="quick"
-            request={request}
-            onStart={(payload) => void start(payload)}
-            starting={starting}
-            startError={startError}
-            onBindingChange={() => setStartError(undefined)}
-          />
-        ) : (
-          <SmallText>{t('startPanel.pickBoth')}</SmallText>
-        )}
+        {/* On a phone the interface and scenario notes can run long; Start
+            stays in a bar at the bottom of the screen while the card shows. */}
+        <div
+          className="max-sm:sticky max-sm:bottom-0 max-sm:z-10 max-sm:border-t max-sm:border-hairline max-sm:bg-surface-raised max-sm:py-3"
+          data-testid="start-panel-actions"
+        >
+          {loading ? (
+            <SmallText>{t('startPanel.loading')}</SmallText>
+          ) : !mayStart ? (
+            // A token that may not start sees Start and why, without the
+            // binding lookup it is not allowed to make.
+            <ActionButton variant="primary" action="start" data-testid="wizard-preflight-start">
+              {t('newSimWizard.preflight.startLabel')}
+            </ActionButton>
+          ) : request ? (
+            <PreflightStep
+              key={`${iface}/${upload ? upload.name : scenario}`}
+              layout="quick"
+              request={request}
+              onStart={(payload) => void start(payload)}
+              starting={starting}
+              startError={startError}
+              onBindingChange={() => setStartError(undefined)}
+            />
+          ) : (
+            <SmallText>{t('startPanel.pickBoth')}</SmallText>
+          )}
+        </div>
 
         {variant === 'dashboard' && (
           <AccentLink to="/runtime" className="text-sm" data-testid="start-panel-more">
