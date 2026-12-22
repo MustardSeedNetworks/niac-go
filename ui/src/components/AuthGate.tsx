@@ -1,17 +1,30 @@
+import { RestartProgress } from '@mustardseednetworks/auth-ui/restart-progress';
 import type { ActionErrorValue } from '@mustardseednetworks/ui-shared/ActionError';
-import { type ReactElement, type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
+import {
+  type ReactElement,
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { useTranslation } from 'react-i18next';
 import { toActionError } from '../api/actionError';
 import { getRecoveryStatus, getSetupStatus, type RecoveryStatus } from '../api/auth';
 import { AUTH_DISCONNECT_EVENT, AUTH_FAILURE_EVENT, resetSession } from '../api/requestCore';
-import { RESTART_ABANDONED_EVENT, RESTART_PENDING_EVENT, RESTARTING_EVENT } from '../api/restart';
+import {
+  probeVersion,
+  RESTART_ABANDONED_EVENT,
+  RESTART_PENDING_EVENT,
+  RESTARTING_EVENT,
+} from '../api/restart';
 import { type DisconnectDetail, fetchSession } from '../api/session';
 import { ActionFailure } from '../ui/ActionFailure';
 import { warnOnce } from '../utils/diagnostics';
 import { RecoveryForm } from './auth/AuthForms';
 import { SetupPage } from './auth/SetupPage';
 import { SignInPage } from './auth/SignInPage';
-import { RestartProgress } from './RestartProgress';
 
 interface AuthGateProps {
   children: ReactNode;
@@ -106,6 +119,16 @@ export function AuthGate({ children, setupCode }: AuthGateProps): ReactElement {
     setNotice(t('restart.done'));
     void showSignIn();
   }, [showSignIn, t]);
+  const restartCopy = useMemo(
+    () => ({
+      restarting: t('restart.restarting'),
+      restartingDetail: t('restart.restartingDetail'),
+      slowMessage: t('restart.slowMessage'),
+      slowHint: t('restart.slowHint'),
+      keepWaiting: t('restart.keepWaiting'),
+    }),
+    [t],
+  );
 
   useEffect(() => {
     const expired = () => {
@@ -139,7 +162,14 @@ export function AuthGate({ children, setupCode }: AuthGateProps): ReactElement {
     case 'authenticated':
       return <>{children}</>;
     case 'restarting':
-      return <RestartProgress since={state.since} onBack={restarted} />;
+      return (
+        <RestartProgress
+          since={state.since}
+          probe={probeVersion}
+          onBack={restarted}
+          copy={restartCopy}
+        />
+      );
     case 'checking':
       return (
         <main className="grid min-h-screen place-items-center bg-surface-base text-text-primary">
