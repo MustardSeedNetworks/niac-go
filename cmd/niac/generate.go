@@ -12,7 +12,10 @@ import (
 
 	"github.com/fatih/color"
 	"github.com/spf13/cobra"
+	"gopkg.in/yaml.v3"
 
+	"github.com/MustardSeedNetworks/niac-go/internal/config"
+	"github.com/MustardSeedNetworks/niac-go/internal/converter"
 	"github.com/MustardSeedNetworks/niac-go/internal/safeconv"
 )
 
@@ -47,24 +50,13 @@ The generator will ask you for:
 	configCmd.AddCommand(generateCmd)
 }
 
+// generatedConfig is the scenario being built, plus the answers that only its
+// header and the summary show. The scenario is the loader's own model, so what
+// is written is spelled the way the loader reads it.
 type generatedConfig struct {
 	networkName string
 	subnet      string
-	devices     []generatedDevice
-	includePath string
-}
-
-type generatedDevice struct {
-	name      string
-	devType   string
-	ip        string
-	mac       string
-	protocols map[string]protocolConfig
-}
-
-type protocolConfig struct {
-	enabled bool
-	params  map[string]string
+	scenario    converter.Config
 }
 
 const defaultGenerateOutputFile = "config.yaml"
@@ -101,7 +93,7 @@ func runGenerate(args []string) error {
 	if err != nil {
 		return stopIfCancelled(err)
 	}
-	cfg.devices = devices
+	cfg.scenario.Devices = devices
 
 	outputFile, err := chooseOutputFile(args, reader)
 	if err != nil {
@@ -124,7 +116,7 @@ func printGeneratorHeader() {
 	_, _ = color.New(color.Bold, color.FgCyan).
 		Println("\n╔════════════════════════════════════════════════════════════╗")
 	_, _ = color.New(color.Bold, color.FgCyan).
-		Println("║      NIAC Configuration Generator (v1.19.0)               ║")
+		Println("║      NIAC Configuration Generator                         ║")
 	_, _ = color.New(color.Bold, color.FgCyan).
 		Print("╚════════════════════════════════════════════════════════════╝\n\n")
 
@@ -137,7 +129,6 @@ func collectNetworkInfo(reader *bufio.Reader) (*generatedConfig, error) {
 	color.White("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n")
 
 	cfg := new(generatedConfig)
-	cfg.devices = make([]generatedDevice, 0)
 
 	var err error
 	cfg.networkName, err = promptString(reader, color.CyanString("Network name: "), "simulation-network")
@@ -152,7 +143,7 @@ func collectNetworkInfo(reader *bufio.Reader) (*generatedConfig, error) {
 	if err != nil {
 		return nil, err
 	}
-	cfg.includePath, err = promptString(
+	cfg.scenario.IncludePath, err = promptString(
 		reader, color.CyanString("Path for SNMP walk files (leave empty for none): "), "",
 	)
 	if err != nil {
@@ -163,7 +154,7 @@ func collectNetworkInfo(reader *bufio.Reader) (*generatedConfig, error) {
 	return cfg, nil
 }
 
-func collectDevices(reader *bufio.Reader, cfg *generatedConfig) ([]generatedDevice, error) {
+func collectDevices(reader *bufio.Reader, cfg *generatedConfig) ([]converter.Device, error) {
 	_, _ = color.New(color.Bold, color.FgCyan).Println("Step 2: Device Configuration")
 	color.White("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n")
 
@@ -173,35 +164,32 @@ func collectDevices(reader *bufio.Reader, cfg *generatedConfig) ([]generatedDevi
 	}
 	fmt.Fprintln(os.Stdout)
 
-	devices := make([]generatedDevice, 0, deviceCount)
+	devices := make([]converter.Device, 0, deviceCount)
 	for i := range deviceCount {
 		_, _ = color.New(color.Bold, color.FgYellow).Printf("Device %d/%d:\n", i+1, deviceCount)
 		color.White("──────────────────────────────────────────────────────────────\n")
 
-		device := generatedDevice{
-			protocols: make(map[string]protocolConfig),
-		}
-
-		device.devType, err = promptDeviceType(reader)
+		var device converter.Device
+		device.Type, err = promptDeviceType(reader)
 		if err != nil {
 			return nil, err
 		}
-		device.name, err = promptDeviceName(reader, device.devType, i+1)
+		device.Name, err = promptDeviceName(reader, device.Type, i+1)
 		if err != nil {
 			return nil, err
 		}
-		device.ip, err = promptDeviceIP(reader, cfg.subnet, i+1)
-		if err != nil {
-			return nil, err
+		address, addressErr := promptDeviceIP(reader, cfg.subnet, i+1)
+		if addressErr != nil {
+			return nil, addressErr
 		}
-		device.mac, err = promptDeviceMAC(reader, i+1)
+		device.IPs = []string{address}
+		device.MAC, err = promptDeviceMAC(reader, i+1)
 		if err != nil {
 			return nil, err
 		}
 
-		color.Cyan("Select protocols to enable for %s:\n", device.name)
-		device.protocols, err = selectProtocols(reader, device.devType)
-		if err != nil {
+		color.Cyan("Select protocols to enable for %s:\n", device.Name)
+		if err = selectProtocols(reader, &device); err != nil {
 			return nil, err
 		}
 
@@ -258,10 +246,16 @@ func generateDefaultMAC(deviceNum int) string {
 	return fmt.Sprintf("02:00:00:00:00:%02x", deviceNum)
 }
 
-func selectProtocols(reader *bufio.Reader, devType string) (map[string]protocolConfig, error) {
-	protocols := make(map[string]protocolConfig)
+// The settings a selected protocol starts with; the file is there to edit.
+const (
+	generatedDNSTTL        = 3600
+	generatedDHCPMask      = "255.255.255.0"
+	generatedHTTPServer    = "NIAC-Go/1.0.0"
+	generatedSNMPCommunity = "public"
+)
 
-	sections := []func(*bufio.Reader, string, map[string]protocolConfig) error{
+func selectProtocols(reader *bufio.Reader, device *converter.Device) error {
+	sections := []func(*bufio.Reader, *converter.Device) error{
 		selectDiscoveryProtocols,
 		selectManagementProtocols,
 		selectNetworkServices,
@@ -269,16 +263,16 @@ func selectProtocols(reader *bufio.Reader, devType string) (map[string]protocolC
 	}
 
 	for _, section := range sections {
-		if err := section(reader, devType, protocols); err != nil {
-			return nil, err
+		if err := section(reader, device); err != nil {
+			return err
 		}
 	}
 
-	return protocols, nil
+	return nil
 }
 
 // selectDiscoveryProtocols prompts for LLDP/CDP.
-func selectDiscoveryProtocols(reader *bufio.Reader, _ string, protocols map[string]protocolConfig) error {
+func selectDiscoveryProtocols(reader *bufio.Reader, device *converter.Device) error {
 	fmt.Fprintln(os.Stdout)
 	color.Yellow("Discovery Protocols:")
 	lldp, err := mustPromptYesNo(reader, "  Enable LLDP? (y/n): ")
@@ -286,12 +280,11 @@ func selectDiscoveryProtocols(reader *bufio.Reader, _ string, protocols map[stri
 		return err
 	}
 	if lldp {
-		protocols["lldp"] = protocolConfig{
-			enabled: true,
-			params: map[string]string{
-				"advertise_interval": "30",
-				"ttl":                "120",
-			},
+		device.Lldp = &converter.LldpConfig{
+			Enabled:           true,
+			AdvertiseInterval: config.DefaultLLDPAdvertiseInterval,
+			TTL:               config.DefaultLLDPTTL,
+			SystemDescription: device.Type + " on " + device.Name,
 		}
 	}
 	cdp, err := mustPromptYesNo(reader, "  Enable CDP? (y/n): ")
@@ -299,12 +292,11 @@ func selectDiscoveryProtocols(reader *bufio.Reader, _ string, protocols map[stri
 		return err
 	}
 	if cdp {
-		protocols["cdp"] = protocolConfig{
-			enabled: true,
-			params: map[string]string{
-				"advertise_interval": "60",
-				"holdtime":           "180",
-			},
+		device.Cdp = &converter.CdpConfig{
+			Enabled:           true,
+			AdvertiseInterval: config.DefaultCDPAdvertiseInterval,
+			Holdtime:          config.DefaultCDPHoldtime,
+			Platform:          "NIAC " + device.Type,
 		}
 	}
 
@@ -312,227 +304,101 @@ func selectDiscoveryProtocols(reader *bufio.Reader, _ string, protocols map[stri
 }
 
 // selectManagementProtocols prompts for SNMP.
-func selectManagementProtocols(reader *bufio.Reader, _ string, protocols map[string]protocolConfig) error {
+func selectManagementProtocols(reader *bufio.Reader, device *converter.Device) error {
 	fmt.Fprintln(os.Stdout)
 	color.Yellow("Management Protocols:")
 	snmp, err := mustPromptYesNo(reader, "  Enable SNMP? (y/n): ")
+	if err != nil || !snmp {
+		return err
+	}
+	community, err := promptString(reader, "    SNMP community [public]: ", generatedSNMPCommunity)
 	if err != nil {
 		return err
 	}
-	if snmp {
-		community, promptErr := promptString(reader, "    SNMP community [public]: ", "public")
-		if promptErr != nil {
-			return promptErr
-		}
-		walkFile, walkErr := promptString(reader, "    Walk file (leave empty for none): ", "")
-		if walkErr != nil {
-			return walkErr
-		}
-		protocols["snmp"] = protocolConfig{
-			enabled: true,
-			params: map[string]string{
-				"community": community,
-				"walk_file": walkFile,
-			},
-		}
+	walkFile, err := promptString(reader, "    Walk file (leave empty for none): ", "")
+	if err != nil {
+		return err
 	}
+	device.SnmpAgent = &converter.SnmpAgent{Community: community, WalkFile: walkFile}
 
 	return nil
 }
 
 // selectNetworkServices prompts for DHCP/DNS on routers and servers.
-func selectNetworkServices(reader *bufio.Reader, devType string, protocols map[string]protocolConfig) error {
+func selectNetworkServices(reader *bufio.Reader, device *converter.Device) error {
 	fmt.Fprintln(os.Stdout)
 	color.Yellow("Network Services:")
-	if devType == "router" || devType == "server" {
-		dhcp, promptErr := mustPromptYesNo(reader, "  Enable DHCP server? (y/n): ")
-		if promptErr != nil {
-			return promptErr
-		}
-		if dhcp {
-			protocols["dhcp"] = protocolConfig{
-				enabled: true,
-				params: map[string]string{
-					"subnet_mask": "255.255.255.0",
-					"router":      "",
-				},
-			}
-		}
-		dns, err := mustPromptYesNo(reader, "  Enable DNS server? (y/n): ")
-		if err != nil {
-			return err
-		}
-		if dns {
-			protocols["dns"] = protocolConfig{
-				enabled: true,
-				params:  make(map[string]string),
-			}
-		}
+	if device.Type != "router" && device.Type != "server" {
+		return nil
+	}
+	dhcp, err := mustPromptYesNo(reader, "  Enable DHCP server? (y/n): ")
+	if err != nil {
+		return err
+	}
+	if dhcp {
+		device.Dhcp = &converter.DhcpServer{SubnetMask: generatedDHCPMask}
+	}
+	dns, err := mustPromptYesNo(reader, "  Enable DNS server? (y/n): ")
+	if err != nil {
+		return err
+	}
+	if dns {
+		device.DNS = &converter.DNSServer{ForwardRecords: []converter.DNSRecord{
+			{Name: device.Name + ".local", IP: device.IPs[0], TTL: generatedDNSTTL},
+		}}
 	}
 
 	return nil
 }
 
 // selectApplicationProtocols prompts for HTTP/FTP on servers and workstations.
-func selectApplicationProtocols(reader *bufio.Reader, devType string, protocols map[string]protocolConfig) error {
-	if devType == "server" || devType == "workstation" {
-		fmt.Fprintln(os.Stdout)
-		color.Yellow("Application Protocols:")
-		httpEnabled, promptErr := mustPromptYesNo(reader, "  Enable HTTP server? (y/n): ")
-		if promptErr != nil {
-			return promptErr
-		}
-		if httpEnabled {
-			protocols["http"] = protocolConfig{
-				enabled: true,
-				params: map[string]string{
-					"server_name": "NIAC-Go/1.0.0",
-				},
-			}
-		}
-		ftpEnabled, err := mustPromptYesNo(reader, "  Enable FTP server? (y/n): ")
-		if err != nil {
-			return err
-		}
-		if ftpEnabled {
-			protocols["ftp"] = protocolConfig{
-				enabled: true,
-				params: map[string]string{
-					"allow_anonymous": "true",
-				},
-			}
-		}
+func selectApplicationProtocols(reader *bufio.Reader, device *converter.Device) error {
+	if device.Type != "server" && device.Type != "workstation" {
+		return nil
+	}
+	fmt.Fprintln(os.Stdout)
+	color.Yellow("Application Protocols:")
+	http, err := mustPromptYesNo(reader, "  Enable HTTP server? (y/n): ")
+	if err != nil {
+		return err
+	}
+	if http {
+		device.HTTP = &converter.HTTPConfig{Enabled: true, ServerName: generatedHTTPServer}
+	}
+	ftp, err := mustPromptYesNo(reader, "  Enable FTP server? (y/n): ")
+	if err != nil {
+		return err
+	}
+	if ftp {
+		device.Ftp = &converter.FtpConfig{Enabled: true, AllowAnonymous: true}
 	}
 
 	return nil
 }
 
-func generateYAML(cfg *generatedConfig) string {
-	var sb strings.Builder
+func generateYAML(cfg *generatedConfig) ([]byte, error) {
+	document, err := yaml.Marshal(cfg.scenario)
+	if err != nil {
+		return nil, fmt.Errorf("encoding configuration: %w", err)
+	}
+	header := fmt.Sprintf("# NIAC Configuration File\n# Network: %s\n# Generated: %s\n\n",
+		cfg.networkName, time.Now().Format(time.DateTime))
 
-	writeYAMLHeader(&sb, cfg)
-	writeYAMLDevices(&sb, cfg.devices)
-
-	return sb.String()
+	return append([]byte(header), document...), nil
 }
 
-func writeYAMLHeader(sb *strings.Builder, cfg *generatedConfig) {
-	sb.WriteString("# NIAC Configuration File\n")
-	_, _ = fmt.Fprintf(sb, "# Network: %s\n", cfg.networkName)
-	_, _ = fmt.Fprintf(sb, "# Generated: %s\n", time.Now().Format("2006-01-02 15:04:05"))
-	sb.WriteString("# NIAC version: v1.19.0\n\n")
-
-	if cfg.includePath != "" {
-		_, _ = fmt.Fprintf(sb, "includePath: \"%s\"\n\n", cfg.includePath)
-	}
-}
-
-func writeYAMLDevices(sb *strings.Builder, devices []generatedDevice) {
-	sb.WriteString("devices:\n")
-	for _, dev := range devices {
-		_, _ = fmt.Fprintf(sb, "  - name: \"%s\"\n", dev.name)
-		_, _ = fmt.Fprintf(sb, "    mac: \"%s\"\n", dev.mac)
-		_, _ = fmt.Fprintf(sb, "    ips:\n      - \"%s\"\n", dev.ip)
-
-		writeYAMLSNMP(sb, dev.protocols)
-		writeYAMLLLDP(sb, dev)
-		writeYAMLCDP(sb, dev)
-		writeYAMLDHCP(sb, dev.protocols)
-		writeYAMLDNS(sb, dev)
-		writeYAMLHTTP(sb, dev.protocols)
-		writeYAMLFTP(sb, dev.protocols)
-
-		sb.WriteString("\n")
-	}
-}
-
-func writeYAMLSNMP(sb *strings.Builder, protocols map[string]protocolConfig) {
-	proto, ok := protocols["snmp"]
-	if !ok || !proto.enabled {
-		return
-	}
-	sb.WriteString("    snmpAgent:\n")
-	_, _ = fmt.Fprintf(sb, "      community: \"%s\"\n", proto.params["community"])
-	if proto.params["walk_file"] != "" {
-		_, _ = fmt.Fprintf(sb, "      walkFile: \"%s\"\n", proto.params["walk_file"])
-	}
-}
-
-func writeYAMLLLDP(sb *strings.Builder, dev generatedDevice) {
-	proto, ok := dev.protocols["lldp"]
-	if !ok || !proto.enabled {
-		return
-	}
-	sb.WriteString("    lldp:\n")
-	sb.WriteString("      enabled: true\n")
-	_, _ = fmt.Fprintf(sb, "      advertiseInterval: %s\n", proto.params["advertise_interval"])
-	_, _ = fmt.Fprintf(sb, "      ttl: %s\n", proto.params["ttl"])
-	_, _ = fmt.Fprintf(sb, "      systemDescription: \"%s on %s\"\n", dev.devType, dev.name)
-}
-
-func writeYAMLCDP(sb *strings.Builder, dev generatedDevice) {
-	proto, ok := dev.protocols["cdp"]
-	if !ok || !proto.enabled {
-		return
-	}
-	sb.WriteString("    cdp:\n")
-	sb.WriteString("      enabled: true\n")
-	_, _ = fmt.Fprintf(sb, "      advertiseInterval: %s\n", proto.params["advertise_interval"])
-	_, _ = fmt.Fprintf(sb, "      holdtime: %s\n", proto.params["holdtime"])
-	_, _ = fmt.Fprintf(sb, "      platform: \"NIAC %s\"\n", dev.devType)
-}
-
-func writeYAMLDHCP(sb *strings.Builder, protocols map[string]protocolConfig) {
-	proto, ok := protocols["dhcp"]
-	if !ok || !proto.enabled {
-		return
-	}
-	sb.WriteString("    dhcp:\n")
-	_, _ = fmt.Fprintf(sb, "      subnetMask: \"%s\"\n", proto.params["subnet_mask"])
-	if proto.params["router"] != "" {
-		_, _ = fmt.Fprintf(sb, "      router: \"%s\"\n", proto.params["router"])
-	}
-}
-
-func writeYAMLDNS(sb *strings.Builder, dev generatedDevice) {
-	proto, ok := dev.protocols["dns"]
-	if !ok || !proto.enabled {
-		return
-	}
-	sb.WriteString("    dns:\n")
-	sb.WriteString("      forwardRecords:\n")
-	_, _ = fmt.Fprintf(sb, "        - name: \"%s.local\"\n", dev.name)
-	_, _ = fmt.Fprintf(sb, "          ip: \"%s\"\n", dev.ip)
-	sb.WriteString("          ttl: 3600\n")
-}
-
-func writeYAMLHTTP(sb *strings.Builder, protocols map[string]protocolConfig) {
-	proto, ok := protocols["http"]
-	if !ok || !proto.enabled {
-		return
-	}
-	sb.WriteString("    http:\n")
-	sb.WriteString("      enabled: true\n")
-	_, _ = fmt.Fprintf(sb, "      serverName: \"%s\"\n", proto.params["server_name"])
-}
-
-func writeYAMLFTP(sb *strings.Builder, protocols map[string]protocolConfig) {
-	proto, ok := protocols["ftp"]
-	if !ok || !proto.enabled {
-		return
-	}
-	sb.WriteString("    ftp:\n")
-	sb.WriteString("      enabled: true\n")
-	_, _ = fmt.Fprintf(sb, "      allowAnonymous: %s\n", proto.params["allow_anonymous"])
-}
-
-func countEnabledProtocols(protocols map[string]protocolConfig) int {
+// countEnabledProtocols counts what the generator can turn on.
+func countEnabledProtocols(device *converter.Device) int {
 	count := 0
-	for _, proto := range protocols {
-		if proto.enabled {
+	for _, enabled := range []bool{
+		device.Lldp != nil, device.Cdp != nil, device.SnmpAgent != nil, device.Dhcp != nil,
+		device.DNS != nil, device.HTTP != nil, device.Ftp != nil,
+	} {
+		if enabled {
 			count++
 		}
 	}
+
 	return count
 }
 
@@ -587,8 +453,11 @@ func writeConfiguration(outputFile string, cfg *generatedConfig) error {
 		return fmt.Errorf("invalid output path: %w", err)
 	}
 
-	yaml := generateYAML(cfg)
-	if err := writeSafeFile(outputFile, []byte(yaml)); err != nil {
+	document, err := generateYAML(cfg)
+	if err != nil {
+		return err
+	}
+	if err = writeSafeFile(outputFile, document); err != nil {
 		return fmt.Errorf("writing configuration: %w", err)
 	}
 
@@ -600,14 +469,14 @@ func printSummary(outputFile string, cfg *generatedConfig) {
 	color.Green("✓ Configuration generated: %s", outputFile)
 	fmt.Fprintf(os.Stdout, "  Network: %s\n", cfg.networkName)
 	fmt.Fprintf(os.Stdout, "  Subnet: %s\n", cfg.subnet)
-	fmt.Fprintf(os.Stdout, "  Devices: %d\n", len(cfg.devices))
-	if cfg.includePath != "" {
-		fmt.Fprintf(os.Stdout, "  SNMP walk path: %s\n", cfg.includePath)
+	fmt.Fprintf(os.Stdout, "  Devices: %d\n", len(cfg.scenario.Devices))
+	if cfg.scenario.IncludePath != "" {
+		fmt.Fprintf(os.Stdout, "  SNMP walk path: %s\n", cfg.scenario.IncludePath)
 	}
 
 	totalProtocols := 0
-	for _, device := range cfg.devices {
-		totalProtocols += countEnabledProtocols(device.protocols)
+	for i := range cfg.scenario.Devices {
+		totalProtocols += countEnabledProtocols(&cfg.scenario.Devices[i])
 	}
 	fmt.Fprintf(os.Stdout, "  Enabled protocols: %d\n", totalProtocols)
 	fmt.Fprintln(os.Stdout)
