@@ -19,7 +19,6 @@ const (
 	dot1qFDBTable              = qBridgeMIBObjects + ".2.1"
 	dot1qFDBDynamicCount       = qBridgeMIBObjects + ".2.1.1.2"
 	dot1qTpFDBTable            = qBridgeMIBObjects + ".2.2"
-	dot1qTpFDBAddress          = qBridgeMIBObjects + ".2.2.1.1"
 	dot1qTpFDBPort             = qBridgeMIBObjects + ".2.2.1.2"
 	dot1qTpFDBStatus           = qBridgeMIBObjects + ".2.2.1.3"
 	dot1qVlanFDBID             = qBridgeMIBObjects + ".4.2.1.3"
@@ -133,7 +132,6 @@ func (a *Agent) removeLearnedQBridgeFDBEntry(vlan int, mac []byte) {
 			Type: gosnmp.Counter32, Value: safeconv.Uint32FromUint64(count - 1),
 		})
 	}
-	a.mib.Delete(dot1qTpFDBAddress + "." + index)
 	a.mib.Delete(portOID)
 	a.mib.Delete(dot1qTpFDBStatus + "." + index)
 }
@@ -148,9 +146,6 @@ func (a *Agent) addLearnedQBridgeFDBEntry(vlan int, mac []byte, bridgePort int) 
 			Type: gosnmp.Counter32, Value: safeconv.Uint32FromUint64(count + 1),
 		})
 	}
-	a.mib.Set(dot1qTpFDBAddress+"."+index, &OIDValue{
-		Type: gosnmp.OctetString, Value: mac,
-	})
 	a.mib.Set(portOID, &OIDValue{Type: gosnmp.Integer, Value: bridgePort})
 	a.mib.Set(dot1qTpFDBStatus+"."+index, &OIDValue{
 		Type: gosnmp.Integer, Value: FDBStatusLearned,

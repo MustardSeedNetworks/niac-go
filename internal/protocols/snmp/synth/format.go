@@ -3,6 +3,7 @@ package synth
 import (
 	"fmt"
 	"io"
+	"strings"
 )
 
 // Walk-file line emission helpers. The format the simulator's walk
@@ -42,9 +43,8 @@ func emitIPAddress(w io.Writer, oid, value string) {
 	fmt.Fprintf(w, ".%s = IpAddress: %s\n", oid, value)
 }
 
+// emitPhysAddress writes a colon-separated MAC as the six octets it stands for.
+// As a STRING it would replay as 17 characters of text.
 func emitPhysAddress(w io.Writer, oid, value string) {
-	// Walk format is "Hex-STRING: aa bb cc dd ee ff" but most tools
-	// (including the niac validator) accept the MAC literal too. Keep
-	// it simple.
-	fmt.Fprintf(w, ".%s = STRING: %q\n", oid, value)
+	fmt.Fprintf(w, ".%s = Hex-STRING: %s\n", oid, strings.ReplaceAll(value, ":", " "))
 }

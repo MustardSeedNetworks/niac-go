@@ -1,0 +1,42 @@
+# Where a shipped capture contradicts the MIB module it implements. Each row is
+# what the device really answered, so the capture stays as recorded. Counts are
+# exact: a new deviation fails the gate, and so does a listed one that is gone.
+# A generated walk may not be listed. Its defects get fixed.
+#
+# walk	kind	field	bindings	what the device does
+3com-superstack-03.walk	index	P-BRIDGE-MIB::dot1dBasePort	150	SuperStack puts the ifIndex, from 4227626 up, where a bridge port number of at most 65535 belongs
+3com-superstack-03.walk	index	Q-BRIDGE-MIB::dot1dBasePort	312	SuperStack puts the ifIndex, from 4227626 up, where a bridge port number of at most 65535 belongs
+3com-superstack-03.walk	value	BRIDGE-MIB::dot1dStpPortPathCost	50	a path cost above 65535 (802.1t scale) in the object that stops there
+cisco-c3560-01-r58.walk	index	LLDP-MIB::lldpLocPortNum	96	IOS uses the ifIndex as the LLDP port number, above the 4096 LLDP-MIB allows
+cisco-c3560-01-r58.walk	index	LLDP-MIB::lldpRemLocalPortNum	48	IOS uses the ifIndex as the LLDP port number, above the 4096 LLDP-MIB allows
+cisco-c3560-01-r58.walk	size	BRIDGE-MIB::dot1dBaseBridgeAddress	1	IOS answers an empty string for the bridge address
+cisco-c3560-01-r58.walk	size	IEEE8021-PAE-MIB::dot1xAuthLastEapolFrameSource	24	IOS spells the MAC address out as text
+cisco-c3560-01-r58.walk	value	BGP4-MIB::bgpPeerMinASOriginationInterval	2	IOS reports 0 for a timer the module starts at 1
+cisco-c3560-01-r58.walk	value	BGP4-MIB::bgpPeerMinRouteAdvertisementInterval	2	IOS reports 0 for a timer the module starts at 1
+cisco-c3560-01-r58.walk	value	IEEE8023-LAG-MIB::dot3adAggPortAttachedAggID	28	0 for a port in no aggregator: the object's description allows it, its syntax starts at 1
+cisco-c3560-01-r58.walk	value	IEEE8023-LAG-MIB::dot3adAggPortSelectedAggID	28	0 for a port in no aggregator: the object's description allows it, its syntax starts at 1
+cisco-c3560-01-r58.walk	value	POWER-ETHERNET-MIB::pethMainPseUsageThreshold	1	IOS reports 0 for a percentage the module starts at 1
+cisco-c3750-02-r64.walk	index	LLDP-MIB::lldpLocPortNum	99	IOS uses the ifIndex as the LLDP port number, above the 4096 LLDP-MIB allows
+cisco-c3750-02-r64.walk	index	LLDP-MIB::lldpRemLocalPortNum	60	IOS uses the ifIndex as the LLDP port number, above the 4096 LLDP-MIB allows
+cisco-c3750-02-r64.walk	size	BRIDGE-MIB::dot1dBaseBridgeAddress	1	IOS answers an empty string for the bridge address
+cisco-c3750-02-r64.walk	size	IEEE8021-PAE-MIB::dot1xAuthLastEapolFrameSource	22	IOS spells the MAC address out as text
+cisco-c3750-02-r64.walk	value	IEEE8023-LAG-MIB::dot3adAggPortAttachedAggID	28	0 for a port in no aggregator: the object's description allows it, its syntax starts at 1
+cisco-c3750-02-r64.walk	value	IEEE8023-LAG-MIB::dot3adAggPortSelectedAggID	28	0 for a port in no aggregator: the object's description allows it, its syntax starts at 1
+cisco-c3750-02-r64.walk	value	POWER-ETHERNET-MIB::pethMainPseUsageThreshold	1	IOS reports 0 for a percentage the module starts at 1
+cisco-c3750-03.walk	index	LLDP-MIB::lldpLocPortNum	336	IOS uses the ifIndex as the LLDP port number, above the 4096 LLDP-MIB allows
+cisco-c3750-03.walk	index	LLDP-MIB::lldpRemLocalPortNum	78	IOS uses the ifIndex as the LLDP port number, above the 4096 LLDP-MIB allows
+cisco-c3750-03.walk	size	IEEE8021-PAE-MIB::dot1xAuthLastEapolFrameSource	77	IOS spells the MAC address out as text
+cisco-c3750-03.walk	value	BGP4-MIB::bgpPeerMinASOriginationInterval	1	IOS reports 0 for a timer the module starts at 1
+cisco-c3750-03.walk	value	BGP4-MIB::bgpPeerMinRouteAdvertisementInterval	1	IOS reports 0 for a timer the module starts at 1
+cisco-c3750-03.walk	value	IEEE8023-LAG-MIB::dot3adAggPortAttachedAggID	104	0 for a port in no aggregator: the object's description allows it, its syntax starts at 1
+cisco-c3750-03.walk	value	IEEE8023-LAG-MIB::dot3adAggPortSelectedAggID	104	0 for a port in no aggregator: the object's description allows it, its syntax starts at 1
+cisco-c3750-03.walk	value	POWER-ETHERNET-MIB::pethMainPseUsageThreshold	2	IOS reports 0 for a percentage the module starts at 1
+huawei-versatile-01.walk	value	BRIDGE-MIB::dot1dStpPortPathCost	33	a path cost above 65535 (802.1t scale) in the object that stops there
+mikrotik-routeros-7161-chr.walk	access	ENTITY-MIB::entPhysicalIndex	8	RouterOS answers the not-accessible index column
+mikrotik-routeros-7161-chr.walk	value	IPV6-MIB::ipv6AddrAnycastFlag	2	RouterOS encodes false as 0; TruthValue has it as 2
+netgear-gsm7212-managed-01.walk	value	IEEE8023-LAG-MIB::dot3adAggPortAttachedAggID	12	0 for a port in no aggregator: the object's description allows it, its syntax starts at 1
+netgear-gsm7212-managed-01.walk	value	IEEE8023-LAG-MIB::dot3adAggPortSelectedAggID	12	0 for a port in no aggregator: the object's description allows it, its syntax starts at 1
+oracle-linux-01.walk	value	HOST-RESOURCES-MIB::hrPartitionFSIndex	2	net-snmp reports -1 where it has no figure for a partition
+oracle-linux-01.walk	value	HOST-RESOURCES-MIB::hrPartitionSize	2	net-snmp reports -1 where it has no figure for a partition
+voip-device-01.walk	size	HOST-RESOURCES-MIB::hrSWRunParameters	1	a command line longer than the 128 octets the module allows
+voip-device-01.walk	size	SNMP-PROXY-MIB::snmpProxyContextEngineID	1	a 2-octet engine ID, below the 5 an SnmpEngineID needs

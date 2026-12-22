@@ -15,6 +15,8 @@ import (
 	"github.com/MustardSeedNetworks/niac-go/internal/pathconfine"
 )
 
+const severityWarning = "warning"
+
 // ValidationIssue represents a single issue found in a walk file.
 type ValidationIssue struct {
 	Line       int    `json:"line"`
@@ -44,20 +46,29 @@ func ValidateWalkFile(filename string) (*ValidationResult, error) {
 		return nil, err
 	}
 
-	file, err := os.Open(absPath)
+	content, err := os.ReadFile(absPath)
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrFailedToOpenWalkFile, err)
 	}
-	defer func() { _ = file.Close() }()
 
-	return scanWalkFile(filename, file)
+	return ValidateWalkContent(filename, content)
 }
 
 // ValidateWalkContent validates in-memory content before it enters the walk
 // library. Callers handling sensitive imports should not return Issues because
 // they contain the original input lines.
 func ValidateWalkContent(filename string, content []byte) (*ValidationResult, error) {
-	return scanWalkFile(filename, bytes.NewReader(content))
+	result, err := scanWalkFile(filename, bytes.NewReader(content))
+	if err != nil {
+		return nil, err
+	}
+	declared, err := declarationIssues(content)
+	if err != nil {
+		return nil, err
+	}
+	result.Issues = append(result.Issues, declared...)
+
+	return result, nil
 }
 
 // writeValidatedFile writes data with 0600 perms to a path that has already been
@@ -290,7 +301,7 @@ func validateOID(lineNum int, oid, originalLine string) []ValidationIssue {
 				if trimmedOID, found := strings.CutSuffix(oid, "."); found {
 					issues = append(issues, ValidationIssue{
 						Line:       lineNum,
-						Severity:   "warning",
+						Severity:   severityWarning,
 						Message:    "OID ends with a trailing dot",
 						Original:   originalLine,
 						Suggestion: trimmedOID,
@@ -307,7 +318,7 @@ func validateOID(lineNum int, oid, originalLine string) []ValidationIssue {
 		// Check if it looks like a malformed OID
 		issues = append(issues, ValidationIssue{
 			Line:     lineNum,
-			Severity: "warning",
+			Severity: severityWarning,
 			Message:  "OID format is unusual - expected numeric (.1.3.6...) or named (MIB::name) format",
 			Original: originalLine,
 			AutoFix:  false,
@@ -344,7 +355,7 @@ func symbolicOIDIssue(lineNum int, oid, originalLine string) ValidationIssue {
 
 	return ValidationIssue{
 		Line:       lineNum,
-		Severity:   "warning",
+		Severity:   severityWarning,
 		Message:    "OID is named rather than numeric; capture with `snmpwalk -On`",
 		Original:   originalLine,
 		Suggestion: strings.Replace(originalLine, oid, numeric, 1),
@@ -373,7 +384,7 @@ func validateType(lineNum int, typeStr, _ /*valueStr*/, originalLine string) []V
 	// Unknown type - will be treated as STRING
 	return []ValidationIssue{{
 		Line:     lineNum,
-		Severity: "warning",
+		Severity: severityWarning,
 		Message:  fmt.Sprintf("Unknown type '%s' - will be treated as STRING", typeStr),
 		Original: originalLine,
 		AutoFix:  false,
@@ -412,7 +423,7 @@ func checkCaseMismatch(lineNum int, typeStr, upperType, originalLine string) *Va
 	if typeStr != upperType && isValidSNMPType(upperType) {
 		return &ValidationIssue{
 			Line:       lineNum,
-			Severity:   "warning",
+			Severity:   severityWarning,
 			Message:    fmt.Sprintf("Type '%s' should be uppercase '%s'", typeStr, upperType),
 			Original:   originalLine,
 			Suggestion: strings.Replace(originalLine, typeStr+":", upperType+":", 1),
@@ -440,7 +451,7 @@ func checkMisspelling(lineNum int, typeStr, upperType, originalLine string) *Val
 	if correction, ok := corrections[upperType]; ok {
 		return &ValidationIssue{
 			Line:     lineNum,
-			Severity: "warning",
+			Severity: severityWarning,
 			Message: fmt.Sprintf(
 				"Type '%s' appears to be misspelled, did you mean '%s'?",
 				typeStr,
@@ -605,7 +616,7 @@ func validateIPAddressValue(lineNum int, valueStr, originalLine string) []Valida
 	if !ipPattern.MatchString(valueStr) {
 		return []ValidationIssue{{
 			Line:     lineNum,
-			Severity: "warning",
+			Severity: severityWarning,
 			Message:  fmt.Sprintf("IP address '%s' may be malformed", valueStr),
 			Original: originalLine,
 			AutoFix:  false,
@@ -628,7 +639,7 @@ func validateOIDValue(lineNum int, valueStr, originalLine string) []ValidationIs
 
 	return []ValidationIssue{{
 		Line:       lineNum,
-		Severity:   "warning",
+		Severity:   severityWarning,
 		Message:    "OID value should start with '.'",
 		Original:   originalLine,
 		Suggestion: strings.Replace(originalLine, ": "+valueStr, ": ."+valueStr, 1),
@@ -749,7 +760,7 @@ func ValidateAndSummarize(filename string) (string, error) {
 			switch issue.Severity {
 			case "error":
 				errorCount++
-			case "warning":
+			case severityWarning:
 				warningCount++
 			case "info":
 				infoCount++

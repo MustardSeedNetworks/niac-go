@@ -327,7 +327,7 @@ func (s *Stack) updateDeviceFDBTables(device *config.Device, decMac, hexMac stri
 	baseCommunity := s.getBaseCommunity(device)
 
 	s.updateDot1DFdbTable(device, group, baseCommunity, decMac, hexMac, debugLevel)
-	s.updateDot1QFdbTable(device, group, baseCommunity, decMac, hexMac, debugLevel)
+	s.updateDot1QFdbTable(device, group, baseCommunity, decMac, debugLevel)
 }
 
 // ensureSNMPAgentGroup ensures an SNMP agent group exists for a device.
@@ -375,11 +375,13 @@ func (s *Stack) updateDot1DFdbTable(
 	_ = agent.AddMib(statusMib, "INTEGER", "fixed(3)")
 }
 
-// updateDot1QFdbTable updates the dot1q FDB table for a device.
+// updateDot1QFdbTable updates the dot1q FDB table for a device. The address is
+// the row's index alone: unlike dot1dTpFdbAddress, dot1qTpFdbAddress is
+// not-accessible.
 func (s *Stack) updateDot1QFdbTable(
 	device *config.Device,
 	group *snmpAgentGroup,
-	baseCommunity, decMac, hexMac string,
+	baseCommunity, decMac string,
 	debugLevel int,
 ) {
 	if device.SNMPConfig.Dot1QFdbTable == nil {
@@ -393,12 +395,10 @@ func (s *Stack) updateDot1QFdbTable(
 		return
 	}
 
-	addressMib := fmt.Sprintf(".1.3.6.1.2.1.17.7.1.2.2.1.1.%d%s", vlan, decMac)
 	portMib := fmt.Sprintf(".1.3.6.1.2.1.17.7.1.2.2.1.2.%d%s", vlan, decMac)
 	statusMib := fmt.Sprintf(".1.3.6.1.2.1.17.7.1.2.2.1.3.%d%s", vlan, decMac)
 
 	agent := group.Ensure(baseCommunity, device, debugLevel)
-	_ = agent.AddMib(addressMib, "STRING", "fixed("+hexMac+")")
 	_ = agent.AddMib(portMib, "INTEGER", fmt.Sprintf("fixed(%d)", port))
 	_ = agent.AddMib(statusMib, "INTEGER", "fixed(3)")
 }
