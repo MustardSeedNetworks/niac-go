@@ -121,7 +121,9 @@ func TestDeviceRoutesRefuseWithTheNextStep(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			server := newDeviceTestServer(t)
 			rec := httptest.NewRecorder()
-			server.handleDevicesV2(rec, httptest.NewRequest(test.method, test.target, strings.NewReader(test.body)))
+			req := httptest.NewRequest(test.method, test.target, strings.NewReader(test.body))
+			req.Header.Set("If-Match", anyRevision)
+			server.handleDevicesV2(rec, req)
 			assertFailure(t, rec, test.want)
 		})
 	}
@@ -130,8 +132,10 @@ func TestDeviceRoutesRefuseWithTheNextStep(t *testing.T) {
 func TestDeviceYAMLEditFailureKeepsTheSourceLine(t *testing.T) {
 	server := newDeviceTestServer(t)
 	rec := httptest.NewRecorder()
-	server.handleDevicesV2(rec, httptest.NewRequest(http.MethodPut, "/api/v1/config/devices/router1",
-		strings.NewReader(`{"rawYaml":"name: router1\ntype: [unterminated"}`)))
+	req := httptest.NewRequest(http.MethodPut, "/api/v1/config/devices/router1",
+		strings.NewReader(`{"rawYaml":"name: router1\ntype: [unterminated"}`))
+	req.Header.Set("If-Match", anyRevision)
+	server.handleDevicesV2(rec, req)
 
 	body := assertFailure(t, rec, failureWant{
 		status: http.StatusBadRequest, code: apierr.InvalidInput,

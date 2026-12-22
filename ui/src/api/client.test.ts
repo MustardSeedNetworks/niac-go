@@ -333,11 +333,12 @@ describe('API Client', () => {
 
     it('updateDevice sends only the authored document, named by the URL', async () => {
       const { updateDevice } = await import('./client');
-      await updateDevice('sw1', 'name: sw1\nmac: 00:11:22:33:44:55\n');
+      await updateDevice('sw1', 'name: sw1\nmac: 00:11:22:33:44:55\n', 'r1');
 
       const [url, options] = required(mockFetch.mock.calls[0], 'the updateDevice fetch call');
       const sent = JSON.parse((options as RequestInit).body as string);
       expect(url).toContain('/api/v1/config/devices/sw1');
+      expect(new Headers((options as RequestInit).headers).get('If-Match')).toBe('"r1"');
       expect(sent).toEqual({ rawYaml: 'name: sw1\nmac: 00:11:22:33:44:55\n' });
     });
   });

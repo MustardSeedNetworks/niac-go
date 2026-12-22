@@ -11,6 +11,7 @@ import {
   fetchDeviceEditorSchema,
   updateDevice,
 } from '../../api/client';
+import { isApiError } from '../../api/errors';
 import { fetchLibraryWalks, type LibraryFileEntry } from '../../api/library-client';
 import type { DeviceDetailResponse } from '../../api/types';
 import { useActionFailure } from '../../hooks/useActionFailure';
@@ -113,6 +114,10 @@ export const useDeviceEditor = (): UseDeviceEditorReturn => {
 
   const [device, setDevice] = useState<AuthoredDevice>(createEmptyDevice);
   const [originalDevice, setOriginalDevice] = useState<AuthoredDevice | null>(null);
+  // The version `device` was filled from. A background refetch moves `fetched` on
+  // while the operator edits, so its revision would let a stale edit overwrite a
+  // newer device.
+  const [revision, setRevision] = useState('');
   const [savedDestination, setSavedDestination] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<DeviceFieldErrors>({});
   const [saving, setSaving] = useState(false);
@@ -187,6 +192,7 @@ export const useDeviceEditor = (): UseDeviceEditorReturn => {
     }
     setDevice(loaded);
     setOriginalDevice(loaded);
+    setRevision(fetched.revision ?? '');
   }, [fetched, isDirty, t]);
 
   // Deep-link support: the Running Devices walk browser links here with
@@ -262,12 +268,14 @@ export const useDeviceEditor = (): UseDeviceEditorReturn => {
           setSaving(false);
           return;
         }
-        await updateDevice(hostname, yaml);
+        const saved = await updateDevice(hostname, yaml, revision);
         await queryClient.cancelQueries({ queryKey: ['config-device', hostname] });
         queryClient.setQueryData<DeviceDetailResponse>(
           ['config-device', hostname, false],
-          (previous) => (previous ? { ...previous, rawYaml: yaml } : undefined),
+          (previous) =>
+            previous ? { ...previous, rawYaml: yaml, revision: saved.revision } : undefined,
         );
+        setRevision(saved.revision ?? '');
         await queryClient.invalidateQueries({ queryKey: ['config-device', hostname] });
         await queryClient.invalidateQueries({ queryKey: ['config-devices'] });
         await queryClient.invalidateQueries({ queryKey: ['config'] });
@@ -276,10 +284,14 @@ export const useDeviceEditor = (): UseDeviceEditorReturn => {
       }
     } catch (err) {
       failure.fail(err);
+      // Discard then loads the version that is saved now.
+      if (isApiError(err) && err.code === 'conflict') {
+        await queryClient.invalidateQueries({ queryKey: ['config-device', hostname] });
+      }
     } finally {
       setSaving(false);
     }
-  }, [device, yaml, hostname, isNewDevice, queryClient, t, failure.clear, failure.fail]);
+  }, [device, yaml, revision, hostname, isNewDevice, queryClient, t, failure.clear, failure.fail]);
 
   const handleDelete = useCallback(async () => {
     if (!hostname || isNewDevice) {
