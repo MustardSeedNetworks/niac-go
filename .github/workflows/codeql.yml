@@ -12,48 +12,14 @@ concurrency:
 
 jobs:
   analyze:
-    # Skip CodeQL on private repos unless explicitly enabled.
-    # release-please's own PR changes only CHANGELOG.md, the manifest and
-    # version strings, so a fresh analysis there repeats main's; it ran on
-    # every regeneration of that branch. Analyze is not a required check. A
-    # fork can name a branch the same, so the skip also requires the head to
-    # be this repository.
     if: >-
       github.event.repository.visibility == 'public' &&
       !(github.head_ref == 'release-please--branches--main' &&
         github.event.pull_request.head.repo.full_name == github.repository)
-    name: Analyze
-    runs-on: ubuntu-latest
     permissions:
       actions: read
       contents: read
       security-events: write
-
-    strategy:
-      fail-fast: false
-      matrix:
-        language: [go, javascript-typescript]
-
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Initialize CodeQL
-        uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
-        with:
-          languages: ${{ matrix.language }}
-
-      - name: Autobuild
-        uses: github/codeql-action/autobuild@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
-
-      - name: Perform CodeQL Analysis
-        uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
-        with:
-          category: "/language:${{ matrix.language }}"
-          # Analysis still runs. The SARIF upload is what fails once a merge
-          # queue has deleted refs/heads/gh-readonly-queue/... (CI run
-          # 38978937411). This workflow does not trigger on merge_group; the
-          # input keeps a future trigger from failing the job on the upload.
-          upload: ${{ github.event_name == 'merge_group' && 'never' || 'always' }}
+    uses: MustardSeedNetworks/.github/.github/workflows/codeql.yml@063b9202b97e606e12c2254e8f492118cf0cd3b5 # v1.33.0
+    with:
+      languages: '["go", "javascript-typescript"]'

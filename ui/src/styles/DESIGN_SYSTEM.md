@@ -19,7 +19,7 @@ Component   index.css @layer components + the TS class-token
             objects in styles/                                   ← consume semantic tokens
 ```
 
-**Two invariants (enforced by `scripts/check-token-discipline.sh`):**
+**Two invariants (enforced by `scripts/shared-check.sh token-discipline`):**
 
 1. **Values flow one direction** — defined once in `theme/`, everything else
    references them. Never hand-copy a hex sideways into a `.ts`/`.tsx` file.

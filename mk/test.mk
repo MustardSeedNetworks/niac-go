@@ -150,7 +150,6 @@ test-hooks: ## Run repository script regression tests
 	@./scripts/tests/pre-commit-config-test.sh
 	@./scripts/tests/release-content-integrity-test.sh
 	@./scripts/tests/package-firewall-ownership-test.sh
-	@./scripts/tests/file-size-gate-test.sh
 	@./scripts/tests/gitleaks-config-test.sh
 
 # =============================================================================

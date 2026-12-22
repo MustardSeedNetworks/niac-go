@@ -122,8 +122,6 @@ GATES = (
     ),
     Gate("scripts/check-docs-truth.py", ("docs/*", "examples/*", "*.go")),
     Gate("scripts/check-fetch-error-states.py", ("ui/src/*",)),
-    Gate("scripts/check-file-size.sh", ("*.go", "ui/src/*")),
-    Gate("scripts/check-filename-policy.sh", ("*.go",)),
     Gate(
         "scripts/check-https-only.sh",
         (
@@ -137,7 +135,6 @@ GATES = (
             "ui/vite.config.ts",
         ),
     ),
-    Gate("scripts/check-json-casing.sh", ("internal/api/*",)),
     Gate("scripts/check-layering.py", ("internal/*.go",)),
     Gate("scripts/check-library-stdout.sh", ("internal/*.go",)),
     Gate("scripts/check-race-shards.sh", ("*.go", "go.mod", "scripts/race-shard.sh")),
@@ -150,16 +147,21 @@ GATES = (
         ("internal/api/*", "internal/cliclient/*", "cmd/*", "ui/src/*"),
     ),
     Gate("scripts/check-starter-walks.sh", ("internal/library/starter/walks/*",)),
-    Gate("scripts/check-token-discipline.sh", ("ui/src/*",)),
 )
 
 # stale-tests is not here: it is a precondition the make target runs first.
 SHARED_GATES = (
     SharedGate("banned-vocabulary", ("*",)),
     SharedGate("component-variants", ("ui/src/*",)),
+    SharedGate("file-size", ("*.go", "ui/src/*")),
+    SharedGate("filename-policy", ("*.go",)),
+    SharedGate("json-casing", ("internal/api/*",)),
     SharedGate("output-escaping", ("*.go", "ui/src/*")),
     SharedGate("package-reachability", ("*.go", "go.mod")),
+    SharedGate("token-discipline", ("ui/src/*",)),
     SharedGate("tsconfig-flags", ("ui/tsconfig*.json",)),
+    SharedGate("npm-deps", ("ui/*", "package.json", "package-lock.json")),
+    SharedGate("untracked-todo", ("*",)),
 )
 
 # Gates with no file inputs to select on. check-webkit-libsoup inspects the

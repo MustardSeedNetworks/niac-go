@@ -214,6 +214,11 @@ if [ -z "$ATTACH_LINE" ] || [ -z "$PUBLISH_LINE" ] || [ "$ATTACH_LINE" -ge "$PUB
   echo "the release must remain draft until provenance attachment completes"
   exit 1
 fi
+PAGE_LINE=$(grep -n "actions/release-page@" "$WORKFLOW" | cut -d: -f1 || true)
+if [ -z "$PAGE_LINE" ] || [ "$PAGE_LINE" -ge "$PUBLISH_LINE" ]; then
+  echo "the release page must be written before the release is published"
+  exit 1
+fi
 
 for marker in firewall-ufw-owned firewall-firewalld-owned; do
   require_text "$(<"$POSTINSTALL")" "$marker" \

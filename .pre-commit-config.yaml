@@ -11,8 +11,8 @@
 # `make test` / `make verify`; scripts/tests/pre-commit-config-test.sh fails if
 # one of them comes back here.
 #
-# Every rev is an exact tag. actionlint, zizmor and markdownlint-cli2 match the
-# versions ci.yml pins; gitleaks matches the shared .github gitleaks.yml.
+# Every rev is an exact tag. markdownlint-cli2 matches mk/lint.mk; gitleaks,
+# actionlint and zizmor match the shared .github workflows.
 #
 # =============================================================================
 
@@ -53,7 +53,7 @@ repos:
         args: [-ignore, SC2129]
 
   - repo: https://github.com/zizmorcore/zizmor-pre-commit
-    rev: v1.30.1
+    rev: v1.33.1
     hooks:
       - id: zizmor
         args: [--no-progress, --min-severity, high]

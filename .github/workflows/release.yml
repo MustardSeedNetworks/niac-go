@@ -142,7 +142,7 @@ jobs:
       - name: Set up Node.js
         # The Node/npm pin lives in the composite action, same as ci.yml, so
         # the release path cannot drift from what CI tested against.
-        uses: MustardSeedNetworks/.github/.github/actions/setup-node@d70e7a20496ee628136af8da7fb7532181e47bf8 # v1.31.2
+        uses: MustardSeedNetworks/.github/.github/actions/setup-node@063b9202b97e606e12c2254e8f492118cf0cd3b5 # v1.33.0
         with:
           # No npm cache on the release path. This job's output is published
           # and attested, so a poisoned cache entry restored from a branch
@@ -269,7 +269,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: MustardSeedNetworks/.github/.github/actions/setup-go@d70e7a20496ee628136af8da7fb7532181e47bf8 # v1.31.2
+      - uses: MustardSeedNetworks/.github/.github/actions/setup-go@063b9202b97e606e12c2254e8f492118cf0cd3b5 # v1.33.0
 
       - name: Download UI dist
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -346,7 +346,7 @@ jobs:
           go version -m niac.exe | grep -q 'CGO_ENABLED=1'
 
       - name: Assert niac.exe was built with the go.mod toolchain
-        uses: MustardSeedNetworks/.github/.github/actions/repo-checks@d70e7a20496ee628136af8da7fb7532181e47bf8 # v1.31.2
+        uses: MustardSeedNetworks/.github/.github/actions/repo-checks@063b9202b97e606e12c2254e8f492118cf0cd3b5 # v1.33.0
         with:
           checks: release-go
           args: niac.exe
@@ -379,7 +379,7 @@ jobs:
 
       - name: Build the MSI
         if: ${{ matrix.goarch == 'amd64' }}
-        uses: MustardSeedNetworks/.github/.github/actions/windows-msi@d70e7a20496ee628136af8da7fb7532181e47bf8 # v1.31.2
+        uses: MustardSeedNetworks/.github/.github/actions/windows-msi@063b9202b97e606e12c2254e8f492118cf0cd3b5 # v1.33.0
         with:
           product-name: NiAC
           version: ${{ steps.msi.outputs.version }}
@@ -441,7 +441,7 @@ jobs:
         run: dpkg --add-architecture arm64
 
       - name: Install libpcap headers for amd64 + arm64
-        uses: MustardSeedNetworks/.github/.github/actions/apt-install@d70e7a20496ee628136af8da7fb7532181e47bf8 # v1.31.2
+        uses: MustardSeedNetworks/.github/.github/actions/apt-install@063b9202b97e606e12c2254e8f492118cf0cd3b5 # v1.33.0
         timeout-minutes: 10
         # goreleaser-cross ships compilers but not libpcap headers. gopacket/pcap
         # needs pcap.h + libpcap.so (and its transitive link deps: libdbus-1-3,
@@ -580,6 +580,9 @@ jobs:
           install -m 0755 /tmp/cosign /usr/local/bin/cosign
           rm -f /tmp/cosign
 
+      - name: Retry signing when Sigstore answers slowly
+        uses: MustardSeedNetworks/.github/.github/actions/cosign-retry@063b9202b97e606e12c2254e8f492118cf0cd3b5 # v1.33.0
+
       - name: Install GitHub CLI inside container
         if: ${{ github.event_name == 'push' }}
         # goreleaser-cross has no gh CLI; needed below to upload the
@@ -599,7 +602,7 @@ jobs:
           rm -rf /tmp/gh.tar.gz "/tmp/gh_${GH_CLI_VERSION}_linux_amd64"
 
       - name: Assert release toolchain matches go.mod
-        uses: MustardSeedNetworks/.github/.github/actions/repo-checks@d70e7a20496ee628136af8da7fb7532181e47bf8 # v1.31.2
+        uses: MustardSeedNetworks/.github/.github/actions/repo-checks@063b9202b97e606e12c2254e8f492118cf0cd3b5 # v1.33.0
         with:
           checks: release-go
 
@@ -618,7 +621,7 @@ jobs:
         run: goreleaser release --clean
 
       - name: Assert release binaries were built with the go.mod toolchain
-        uses: MustardSeedNetworks/.github/.github/actions/repo-checks@d70e7a20496ee628136af8da7fb7532181e47bf8 # v1.31.2
+        uses: MustardSeedNetworks/.github/.github/actions/repo-checks@063b9202b97e606e12c2254e8f492118cf0cd3b5 # v1.33.0
         with:
           checks: release-go
           args: dist
@@ -950,6 +953,10 @@ jobs:
           chmod 0755 "${bin}/syft" "${bin}/cosign"
           echo "${bin}" >> "$GITHUB_PATH"
 
+      - name: Retry signing when Sigstore answers slowly
+        if: ${{ github.event_name == 'push' }}
+        uses: MustardSeedNetworks/.github/.github/actions/cosign-retry@063b9202b97e606e12c2254e8f492118cf0cd3b5 # v1.33.0
+
       - name: SBOM, sign, and publish the .pkg
         if: ${{ github.event_name == 'push' }}
         shell: bash
@@ -1036,7 +1043,7 @@ jobs:
 
       - name: Install corpus-checkout + bundle prerequisites
         if: env.HAS_CONTENT_KEY == 'true'
-        uses: MustardSeedNetworks/.github/.github/actions/apt-install@d70e7a20496ee628136af8da7fb7532181e47bf8 # v1.31.2
+        uses: MustardSeedNetworks/.github/.github/actions/apt-install@063b9202b97e606e12c2254e8f492118cf0cd3b5 # v1.33.0
         timeout-minutes: 10
         # goreleaser-cross is Go-focused; make sure ssh (deploy-key checkout),
         # python3 and make (bundle generation) are present.
@@ -1196,6 +1203,14 @@ jobs:
              niac-slsa-provenance.intoto.jsonl
           gh release upload "$TARGET_TAG" \
              niac-slsa-provenance.intoto.jsonl --clobber --repo "${GITHUB_REPOSITORY}"
+
+      # Fails when a breaking change is not on the page, which leaves the
+      # release a draft.
+      - name: Write the release page
+        if: ${{ github.event_name == 'push' }}
+        uses: MustardSeedNetworks/.github/.github/actions/release-page@063b9202b97e606e12c2254e8f492118cf0cd3b5 # v1.33.0
+        with:
+          tag: ${{ github.ref_name }}
 
       - name: Publish completed release
         if: ${{ github.event_name == 'push' }}

@@ -26,6 +26,6 @@ jobs:
   warm:
     permissions:
       contents: read
-    uses: MustardSeedNetworks/.github/.github/workflows/ci-cache-warm.yml@d70e7a20496ee628136af8da7fb7532181e47bf8 # v1.31.2
+    uses: MustardSeedNetworks/.github/.github/workflows/ci-cache-warm.yml@063b9202b97e606e12c2254e8f492118cf0cd3b5 # v1.33.0
     with:
       apt-packages: libpcap-dev

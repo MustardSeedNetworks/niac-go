@@ -1,3 +1,6 @@
 internal/acceptance/harness          # test-only — drives the built binary as a subprocess (make test-acceptance)
 internal/device                      # unwired — nothing imports it
 tests/integration                    # test-only by design — _test.go files only; the real-daemon suite runs under -tags realdaemon (ci.yml real-daemon job)
+internal/api/account/passkeytest     # test helper: only _test.go files import it
+internal/wiretest                    # test helper: only _test.go files import it
+internal/fulldisk                    # test helper: only _test.go files import it

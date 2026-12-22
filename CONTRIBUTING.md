@@ -47,6 +47,9 @@ issue rather than `--no-verify`-ing past it.
 - PR titles follow the same Conventional Commits format. The
   `Lint PR Title` check (`pr-hygiene.yml`) fails PRs that don't match.
 
+When an upgrade needs the operator to do something, add a note to
+`docs/upgrade-notes/`; the release page shows it first.
+
 ## Git hooks
 
 The [pre-commit](https://pre-commit.com) framework is the only hook system,
@@ -76,8 +79,8 @@ The hooks run on the files you commit or push, never the whole tree:
   changed, and the Playwright pin guard.
 
 The full Go and Vitest suites, the build, gosec and the file-size gate
-(`scripts/check-file-size.sh`: Go files 800 lines hard, TS files 500) run in
-CI and in `make test` / `make verify`, not in hooks. If a hook fails, fix the file.
+(`scripts/shared-check.sh file-size`: Go files 900 lines, Go tests 1000, TS
+files 600) run in CI and in `make test` / `make verify`, not in hooks. If a hook fails, fix the file.
 Don't commit with `--no-verify` unless you've discussed it.
 
 ## Local quality gates
