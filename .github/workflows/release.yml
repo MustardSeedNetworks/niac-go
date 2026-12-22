@@ -142,7 +142,7 @@ jobs:
       - name: Set up Node.js
         # The Node/npm pin lives in the composite action, same as ci.yml, so
         # the release path cannot drift from what CI tested against.
-        uses: MustardSeedNetworks/.github/.github/actions/setup-node@dd626205b4d7dea1e86718d810764b33dce491fb # v1.25.0
+        uses: MustardSeedNetworks/.github/.github/actions/setup-node@21fb8e637eacffe08ebd833cbe0da2a859636c1b # v1.27.0
         with:
           # No npm cache on the release path. This job's output is published
           # and attested, so a poisoned cache entry restored from a branch
@@ -269,7 +269,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: MustardSeedNetworks/.github/.github/actions/setup-go@dd626205b4d7dea1e86718d810764b33dce491fb # v1.25.0
+      - uses: MustardSeedNetworks/.github/.github/actions/setup-go@21fb8e637eacffe08ebd833cbe0da2a859636c1b # v1.27.0
 
       - name: Download UI dist
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -346,7 +346,7 @@ jobs:
           go version -m niac.exe | grep -q 'CGO_ENABLED=1'
 
       - name: Assert niac.exe was built with the go.mod toolchain
-        uses: MustardSeedNetworks/.github/.github/actions/repo-checks@dd626205b4d7dea1e86718d810764b33dce491fb # v1.25.0
+        uses: MustardSeedNetworks/.github/.github/actions/repo-checks@21fb8e637eacffe08ebd833cbe0da2a859636c1b # v1.27.0
         with:
           checks: release-go
           args: niac.exe
@@ -379,7 +379,7 @@ jobs:
 
       - name: Build the MSI
         if: ${{ matrix.goarch == 'amd64' }}
-        uses: MustardSeedNetworks/.github/.github/actions/windows-msi@dd626205b4d7dea1e86718d810764b33dce491fb # v1.25.0
+        uses: MustardSeedNetworks/.github/.github/actions/windows-msi@21fb8e637eacffe08ebd833cbe0da2a859636c1b # v1.27.0
         with:
           product-name: NiAC
           version: ${{ steps.msi.outputs.version }}
@@ -439,7 +439,7 @@ jobs:
         run: dpkg --add-architecture arm64
 
       - name: Install libpcap headers for amd64 + arm64
-        uses: MustardSeedNetworks/.github/.github/actions/apt-install@dd626205b4d7dea1e86718d810764b33dce491fb # v1.25.0
+        uses: MustardSeedNetworks/.github/.github/actions/apt-install@21fb8e637eacffe08ebd833cbe0da2a859636c1b # v1.27.0
         timeout-minutes: 10
         # goreleaser-cross ships compilers but not libpcap headers. gopacket/pcap
         # needs pcap.h + libpcap.so (and its transitive link deps: libdbus-1-3,
@@ -597,7 +597,7 @@ jobs:
           rm -rf /tmp/gh.tar.gz "/tmp/gh_${GH_CLI_VERSION}_linux_amd64"
 
       - name: Assert release toolchain matches go.mod
-        uses: MustardSeedNetworks/.github/.github/actions/repo-checks@dd626205b4d7dea1e86718d810764b33dce491fb # v1.25.0
+        uses: MustardSeedNetworks/.github/.github/actions/repo-checks@21fb8e637eacffe08ebd833cbe0da2a859636c1b # v1.27.0
         with:
           checks: release-go
 
@@ -616,7 +616,7 @@ jobs:
         run: goreleaser release --clean
 
       - name: Assert release binaries were built with the go.mod toolchain
-        uses: MustardSeedNetworks/.github/.github/actions/repo-checks@dd626205b4d7dea1e86718d810764b33dce491fb # v1.25.0
+        uses: MustardSeedNetworks/.github/.github/actions/repo-checks@21fb8e637eacffe08ebd833cbe0da2a859636c1b # v1.27.0
         with:
           checks: release-go
           args: dist
@@ -1026,7 +1026,7 @@ jobs:
 
       - name: Install corpus-checkout + bundle prerequisites
         if: env.HAS_CONTENT_KEY == 'true'
-        uses: MustardSeedNetworks/.github/.github/actions/apt-install@dd626205b4d7dea1e86718d810764b33dce491fb # v1.25.0
+        uses: MustardSeedNetworks/.github/.github/actions/apt-install@21fb8e637eacffe08ebd833cbe0da2a859636c1b # v1.27.0
         timeout-minutes: 10
         # goreleaser-cross is Go-focused; make sure ssh (deploy-key checkout),
         # python3 and make (bundle generation) are present.
