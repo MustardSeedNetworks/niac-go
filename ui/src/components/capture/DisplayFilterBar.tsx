@@ -123,7 +123,7 @@ export function DisplayFilterBar({
             onSelect={(event) => setCursor(event.currentTarget.selectionStart ?? 0)}
             onKeyDown={onKeyDown}
             onBlur={() => setShowSuggestions(false)}
-            className="min-w-0 flex-1 bg-transparent py-1 font-mono text-xs text-text-primary placeholder:text-text-muted focus:outline-none"
+            className="min-w-0 flex-1 bg-transparent py-1 font-mono text-xs text-text-primary placeholder:text-text-muted"
             data-testid="display-filter-input"
           />
           {draft && (
