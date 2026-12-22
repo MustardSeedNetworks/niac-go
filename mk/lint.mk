@@ -22,7 +22,7 @@ ifneq ($(words $(GOLANGCI_LINT_VERSION)),1)
 $(error .github/workflows/ci.yml must set golangci-lint-version exactly once, got "$(GOLANGCI_LINT_VERSION)")
 endif
 
-.PHONY: lint lint-backend lint-backend-quiet lint-frontend lint-frontend-quiet lint-md \
+.PHONY: check-git-hooks lint lint-backend lint-backend-quiet lint-frontend lint-frontend-quiet lint-md \
         fix fix-backend fix-backend-quiet fix-frontend fix-frontend-quiet fix-md fix-all \
         fmt fmt-frontend fmt-md fmt-all fmt-check
 
@@ -30,7 +30,10 @@ endif
 # Linting
 # =============================================================================
 
-lint: ## Run all linters
+check-git-hooks: ## Fail when git would run no hooks in this clone
+	@./scripts/check-git-hooks.sh
+
+lint: check-git-hooks ## Run all linters
 	@printf "$(BOLD)$(CYAN)┌─ Linting ────────────────────────────────────────────────────────────────────┐$(RESET)\n"
 	@printf "$(CYAN)│$(RESET) $(BOLD)[1/2]$(RESET) Backend (golangci-lint)                                               $(CYAN)│$(RESET)\n"
 	$(call timer-start,lint-backend)

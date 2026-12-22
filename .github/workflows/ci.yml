@@ -165,6 +165,8 @@ jobs:
           - '.goreleaser.yml'
           - '.goreleaser.content.yml'
           - 'deploy/nfpm/**'
+          - 'scripts/check-git-hooks.sh'
+          - 'scripts/tests/git-hooks-test.sh'
           - 'scripts/tests/pre-commit-config-test.sh'
           - 'scripts/tests/package-firewall-ownership-test.sh'
           - 'scripts/tests/release-content-integrity-test.sh'
@@ -1165,6 +1167,9 @@ jobs:
 
       - name: Test pre-commit config
         run: ./scripts/tests/pre-commit-config-test.sh
+
+      - name: Test git hook installation
+        run: ./scripts/tests/git-hooks-test.sh
 
       - name: Test release content integrity contract
         run: ./scripts/tests/release-content-integrity-test.sh
