@@ -1,11 +1,13 @@
 import { CollapsibleSection } from '@mustardseednetworks/ui-shared/CollapsibleSection';
 import { FormField } from '@mustardseednetworks/ui-shared/FormField';
+import { Input } from '@mustardseednetworks/ui-shared/Input';
+import { RadioGroup } from '@mustardseednetworks/ui-shared/RadioGroup';
+import { Select } from '@mustardseednetworks/ui-shared/Select';
 import { StatusPill } from '@mustardseednetworks/ui-shared/StatusPill';
 import { useTranslation } from 'react-i18next';
 import { FieldHelp } from '../../ui/FieldHelp';
 import type { AuthoredDevice, AuthoredValue } from './generated/authored-device.generated';
 import { DEVICE_TYPES } from './generated/sections.generated';
-import { inputClassName, monoInputClassName, selectClassName } from './types';
 import type { DeviceFieldErrors } from './useDeviceEditor';
 
 export interface BasicSettingsSectionProps {
@@ -83,14 +85,13 @@ export function BasicSettingsSection({
             id="device-hostname"
             error={errors?.name}
           >
-            <input
+            <Input
               id="device-hostname"
               type="text"
               value={device.name ?? ''}
               readOnly={!isNewDevice}
               onChange={(e) => onUpdate('name', e.target.value)}
               placeholder={t('editor.sections.basic.hostnamePlaceholder')}
-              className={inputClassName}
             />
           </FormField>
 
@@ -104,11 +105,10 @@ export function BasicSettingsSection({
             }
             id="device-type"
           >
-            <select
+            <Select
               id="device-type"
               value={device.type ?? ''}
               onChange={(e) => onUpdate('type', e.target.value === '' ? undefined : e.target.value)}
-              className={selectClassName}
             >
               <option value="">{t('editor.fields.unset')}</option>
               {DEVICE_TYPES.map((type) => (
@@ -116,40 +116,21 @@ export function BasicSettingsSection({
                   {type}
                 </option>
               ))}
-            </select>
+            </Select>
           </FormField>
 
-          <fieldset className="md:col-span-2 stack">
-            <legend className="label">{t('editor.sections.basic.identityLabel')}</legend>
-            <div className="flex gap-comfortable">
-              <label
-                htmlFor="device-identity-mac"
-                className="flex items-center gap-compact text-sm"
-              >
-                <input
-                  id="device-identity-mac"
-                  type="radio"
-                  name="device-identity"
-                  checked={identity === 'mac'}
-                  onChange={() => selectIdentity('mac')}
-                />
-                {t('editor.sections.basic.identityMac')}
-              </label>
-              <label
-                htmlFor="device-identity-vendor"
-                className="flex items-center gap-compact text-sm"
-              >
-                <input
-                  id="device-identity-vendor"
-                  type="radio"
-                  name="device-identity"
-                  checked={identity === 'vendor'}
-                  onChange={() => selectIdentity('vendor')}
-                />
-                {t('editor.sections.basic.identityVendor')}
-              </label>
-            </div>
-          </fieldset>
+          <RadioGroup
+            className="md:col-span-2"
+            label={t('editor.sections.basic.identityLabel')}
+            name="device-identity"
+            orientation="horizontal"
+            value={identity}
+            onValueChange={(next) => selectIdentity(next === 'mac' ? 'mac' : 'vendor')}
+            options={[
+              { value: 'mac', label: t('editor.sections.basic.identityMac') },
+              { value: 'vendor', label: t('editor.sections.basic.identityVendor') },
+            ]}
+          />
 
           {identity === 'mac' ? (
             <FormField
@@ -164,13 +145,13 @@ export function BasicSettingsSection({
               id="device-mac"
               error={errors?.mac}
             >
-              <input
+              <Input
                 id="device-mac"
                 type="text"
                 value={device.mac ?? ''}
                 onChange={(e) => onUpdate('mac', e.target.value.toUpperCase())}
                 placeholder={t('editor.sections.basic.macPlaceholder')}
-                className={monoInputClassName}
+                className="font-mono"
               />
             </FormField>
           ) : (
@@ -187,13 +168,12 @@ export function BasicSettingsSection({
                 id="device-vendor"
                 error={errors?.vendor ?? errors?.mac}
               >
-                <input
+                <Input
                   id="device-vendor"
                   type="text"
                   value={device.vendor ?? ''}
                   onChange={(e) => onUpdate('vendor', e.target.value)}
                   placeholder={t('editor.sections.basic.vendorPlaceholder')}
-                  className={inputClassName}
                 />
               </FormField>
 
@@ -210,7 +190,7 @@ export function BasicSettingsSection({
                 }
                 id="device-mac-suffix"
               >
-                <input
+                <Input
                   id="device-mac-suffix"
                   type="number"
                   min={0}
@@ -221,7 +201,7 @@ export function BasicSettingsSection({
                       e.target.value === '' ? undefined : e.target.valueAsNumber,
                     )
                   }
-                  className={monoInputClassName}
+                  className="font-mono"
                 />
               </FormField>
             </>

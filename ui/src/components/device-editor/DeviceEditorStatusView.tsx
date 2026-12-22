@@ -1,5 +1,6 @@
 import { Button } from '@mustardseednetworks/ui-shared/Button';
 import { Card } from '@mustardseednetworks/ui-shared/Card';
+import { Spinner } from '@mustardseednetworks/ui-shared/Spinner';
 import { AlertCircle } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { SmallText } from '../../ui/Typography';
@@ -26,7 +27,7 @@ export function DeviceEditorStatusView({
         <Card>
           <div className="flex-center">
             <div className="flex items-center gap-default text-text-muted">
-              <div className="h-5 w-5 animate-spin rounded-full border-2 border-brand-primary border-t-transparent" />
+              <Spinner size="sm" />
               <span>{t('editor.statusView.loadingDevice')}</span>
             </div>
           </div>

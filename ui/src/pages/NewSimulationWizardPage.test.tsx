@@ -559,7 +559,7 @@ describe('NewSimulationWizardPage — step navigation', () => {
     }
 
     expect(await screen.findByTestId('wizard-interface-select')).toHaveValue('lo0');
-    expect(screen.getByTestId('wizard-start-empty')).toHaveClass('border-brand-accent');
+    expect(screen.getByTestId('wizard-start-empty')).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByTestId('wizard-next-button')).not.toBeDisabled();
 
     await user.click(screen.getByTestId('wizard-next-button'));

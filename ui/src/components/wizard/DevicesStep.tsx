@@ -65,6 +65,7 @@ export function DevicesStep({
             <SmallText className="text-text-muted">{t('newSimWizard.devices.help')}</SmallText>
           </div>
         </div>
+        {/* Raw tabs: SegmentedControl takes no per-option data-testid or disabled, which the e2e specs and the visual-support gate need. */}
         <div
           role="tablist"
           aria-label={t('newSimWizard.devices.viewLabel')}
