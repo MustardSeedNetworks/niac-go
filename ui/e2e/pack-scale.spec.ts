@@ -299,11 +299,14 @@ for (const viewport of VIEWPORTS) {
         const { devices } = buildScalePack();
         const started = Date.now();
         await page.goto('/device-config');
-        await page
-          .getByRole('radio', { name: mode === 'table' ? 'Table view' : 'Card view' })
-          .check({
-            force: true,
-          });
+        // The radio itself is a visually hidden pixel; its label is the control.
+        // Clicking the label waits for it to stop moving while the page loads,
+        // where a forced click on the pixel could land beside it.
+        const view = page.getByRole('radio', {
+          name: mode === 'table' ? 'Table view' : 'Card view',
+        });
+        await page.locator('label').filter({ has: view }).click();
+        await expect(view).toBeChecked();
         const list = page.getByTestId('device-list-rows');
         // Table rows are the shared DataTable's body rows (its spacer rows carry
         // no aria-selected); cards are the windowed card grid's cards.
