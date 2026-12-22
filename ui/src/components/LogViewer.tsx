@@ -329,7 +329,7 @@ const LogEntryRow = memo(function LogEntryRow({
                   />
                 </Tooltip>
               </div>
-              <pre className="pad-sm text-xs font-mono text-text-secondary overflow-x-auto">
+              <pre className="pad-sm text-xs font-mono text-text-secondary whitespace-pre-wrap break-words">
                 {formatDetails(log.details ?? {})}
               </pre>
             </div>

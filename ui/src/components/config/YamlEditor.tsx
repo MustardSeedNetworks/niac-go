@@ -247,7 +247,9 @@ export function YamlEditor({
       exts.push(EditorView.contentAttributes.of({ 'aria-placeholder': placeholder }));
     }
 
-    exts.push(EditorView.contentAttributes.of({ 'aria-label': ariaLabel }));
+    // A read-only editor is not contenteditable, so without the tabindex it could
+    // not take focus, and the arrow keys are how it scrolls without a pointer.
+    exts.push(EditorView.contentAttributes.of({ 'aria-label': ariaLabel, tabindex: '0' }));
 
     return exts;
   }, [readOnly, placeholder, ariaLabel, showLineNumbers, showFoldGutter, lineWrapping]);

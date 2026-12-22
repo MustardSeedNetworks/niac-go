@@ -25,9 +25,7 @@ export const DiffLineComponent = memo(function DiffLineComponent({
       <span className="px-1 py-0.5 text-xs text-text-muted select-none w-4">
         {line.type === 'added' ? '+' : line.type === 'removed' ? '-' : ' '}
       </span>
-      <pre
-        className={`flex-1 px-cell py-0.5 text-sm font-mono ${styles.text} overflow-x-auto whitespace-pre`}
-      >
+      <pre className={`flex-1 px-cell py-0.5 text-sm font-mono ${styles.text} whitespace-pre`}>
         {line.content || ' '}
       </pre>
     </div>
