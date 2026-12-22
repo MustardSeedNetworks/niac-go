@@ -18,10 +18,11 @@ taken against `v0.152.0` (commit `d6ef151d`).
 
 | Platform | Artifact | Runs | Serves HTTPS | Embedded UI | Capture |
 | --- | --- | --- | --- | --- | --- |
-| macOS 26 (Apple Silicon) | `darwin-arm64.tar.gz` | yes | yes | yes | not taken |
+| macOS 26 (Apple Silicon) | `darwin-arm64.tar.gz` | yes | yes | yes | see the `.pkg` cell |
+| macOS 27 (Apple Silicon, `v0.153.1`) | `darwin-arm64.pkg` | yes | yes | yes | simulation on a `feth` pair |
 | Ubuntu 24.04 (x86_64) | `linux-amd64.tar.gz`, `.deb` | yes | yes | yes | yes |
 | Fedora 44 (`v0.112.1`) | `x86_64.rpm` | yes | yes | yes | simulation on a dummy link |
-| Windows 11 (x86_64) | `windows-amd64.zip` | yes | yes | yes | not taken — no Npcap |
+| Windows 11 (x86_64) | `windows-amd64.zip` | yes | yes | yes | not taken — [no host](#windows-11-x86_64-dev-win11-02); taken on ARM64 |
 | Windows 11 ARM64 (`v0.152.0`) | `windows-arm64.zip` | yes | yes | yes | yes — Npcap 1.90, simulation answers ARP and ICMP on the wire |
 | Docker (`v0.111.0`) | `deploy/docker` image | yes | yes | yes | simulation on a dummy link |
 
@@ -51,10 +52,30 @@ $ curl -sk https://127.0.0.1:18448/__version
 }
 ```
 
-This run installed the archive. The release pipeline also publishes a signed,
-notarized `.pkg`, built by the release workflow's `macos-pkg` job and attached
-to each release (see [DISTRIBUTION.md](DISTRIBUTION.md)); installing it is not
-recorded here. Capture was not exercised here.
+This run installed the archive. The signed, notarized `.pkg` is the next cell.
+
+## macOS 27, Apple Silicon, `.pkg`
+
+Taken 2026-12-20 against `v0.153.1` (commit `0dc8c8b`). The package, built by
+the release workflow's `macos-pkg` job (see [DISTRIBUTION.md](DISTRIBUTION.md)),
+is notarized by Apple and matched `checksums.txt`:
+
+```text
+$ grep 'darwin-arm64.pkg$' checksums.txt
+aaf916c9e85331afc81c17ae5a7b460186243470f9dba442178cd13179886dd4  niac-0.153.1-darwin-arm64.pkg
+```
+
+It upgraded an installed `0.146.1` in place:
+
+- the installer reported "The upgrade was successful"
+- launchd's `com.niac` was running, on its first run, and had not exited
+- `/__version` reported `0.153.1`, commit `0dc8c8b`, with a `uiBuildHash`
+- setup status reported `needsSetup: false`, so the account was kept
+
+Capture was exercised the same day on that install. With `feth0` and `feth1`
+peered and `feth0` approved as an access port, the Hospital pack started on
+`feth0`, and `tcpdump -eni feth1 -c 40` captured 40 of 40 frames with none
+dropped: spanning tree from `MED-ACC-SW01` every 2 s, LLDP and CDPv2 every 15 s.
 
 ## Ubuntu 24.04, x86_64 (`dev-srv-ubuntu`)
 
@@ -198,11 +219,13 @@ PS> curl.exe -sk https://127.0.0.1:18447/__version
 Note the Windows artifact has its own `buildTime` — it is built separately from
 the goreleaser-cross job, with the Npcap SDK.
 
-**Capture is not verified on Windows.** `dev-win11-02` has no Npcap installed,
-and installing it is an operator action on a shared host rather than a driver
-one. Until that happens this cell covers install, start and serve only.
-
-`dev-win11` (10.44.30.70) did not answer SSH when this was taken.
+**Capture is not verified on x86_64 Windows.** `dev-win11-02` had no Npcap when
+this was taken. `dev-win11` has had it since 2026-10-16, but the storage that
+holds its disk has been offline since 2026-12-16, so there is no x86_64 Windows
+host to take the cell on. The ARM64 cell below covers capture and simulation
+through Npcap; the two builds share all of that code and differ in the target
+architecture. Until an x86_64 host is back, this cell covers install, start and
+serve only.
 
 ## Windows 11, ARM64 (`utm-win11`)
 
@@ -324,6 +347,6 @@ The browser matrix is exercised per-PR by the Playwright suite on Chromium
 and WebKit, the fleet policy. Native Safari and Edge acceptance is recorded
 separately in the v1 plan and is an owner-run check, not an automated one.
 
-## What closing this row still needs
+## What is still open
 
-1. The `.pkg` cell: install the signed, notarized package from a release and record it.
+Capture on x86_64 Windows, once a host with Npcap is available.
