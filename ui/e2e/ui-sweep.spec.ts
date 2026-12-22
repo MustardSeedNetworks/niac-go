@@ -1,4 +1,5 @@
-import { type APIRequestContext, expect, type Locator, type Page, test } from '@playwright/test';
+import { expect, type Locator, type Page, test } from '@playwright/test';
+import { startHospital } from './helpers/hospital';
 import { withIsolatedDaemon } from './isolated-daemon';
 
 /**
@@ -43,8 +44,6 @@ const RAIL_PAGES = [
 const NOT_CRAWLED =
   /\b(stop|sign out|delete|remove|forget|discard|revoke|uninstall|replace|restore|export|download|install|apply|inject|start|send|save|run)\b/i;
 
-const SIM_INTERFACE = 'e2e-dry-run0';
-
 interface Guard {
   problems: string[];
   /** Uncaught errors a page is known to report, matched on the message. */
@@ -88,36 +87,6 @@ async function expectNoBoundary(page: Page, where: string) {
     .or(page.getByTestId('page-error-boundary-fallback'))
     .or(page.getByTestId('error-boundary-fallback'));
   await expect(boundary, `error boundary on ${where}`).toHaveCount(0);
-}
-
-async function startHospital(request: APIRequestContext, baseURL: string): Promise<number> {
-  const packs = (await (await request.get(`${baseURL}/api/v1/scenario/packs`)).json()) as {
-    id: string;
-    request: { attachmentName: string };
-  }[];
-  const hospital = packs.find((pack) => pack.id === 'hospital');
-  if (!hospital) throw new Error('the hospital pack is no longer shipped');
-  const { token } = (await (await request.get(`${baseURL}/api/v1/csrf-token`)).json()) as {
-    token: string;
-  };
-  const generated = await request.post(`${baseURL}/api/v1/scenario/generate`, {
-    headers: { 'X-Csrf-Token': token },
-    data: hospital.request,
-  });
-  expect(generated.ok(), await generated.text()).toBe(true);
-  const { content } = (await generated.json()) as { content: string };
-  const start = await request.post(`${baseURL}/api/v1/simulation`, {
-    headers: { 'X-Csrf-Token': token },
-    data: {
-      interface: SIM_INTERFACE,
-      attachment: hospital.request.attachmentName,
-      attachmentMode: 'access',
-      accessVlan: 200,
-      configData: content,
-    },
-  });
-  expect(start.ok(), await start.text()).toBe(true);
-  return ((await start.json()) as { deviceCount: number }).deviceCount;
 }
 
 /**

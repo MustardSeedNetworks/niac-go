@@ -241,6 +241,9 @@ export function YamlEditor({
     if (readOnly) {
       exts.push(EditorState.readOnly.of(true));
       exts.push(EditorView.editable.of(false));
+      // Not editable is not focusable, and the arrow keys are the only way to
+      // scroll it without a pointer.
+      exts.push(EditorView.contentAttributes.of({ tabindex: '0' }));
     }
 
     if (placeholder) {
