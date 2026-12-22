@@ -183,8 +183,10 @@ type Segment struct {
 
 	// Devices is an inline device set for this segment.
 	Devices []Device `yaml:"devices,omitempty" validate:"omitempty,dive"`
-	// Config is a path to a config file whose devices form this segment
-	// (resolved by the loader). Mutually exclusive with Devices.
+	// Config is a path to a config file whose devices form this segment,
+	// relative to this file. Its behavior timelines, discovery defaults and
+	// capture join this scenario's own. A file that declares networks,
+	// attachments or segments is refused. Mutually exclusive with Devices.
 	Config string `yaml:"config,omitempty"`
 }
 
