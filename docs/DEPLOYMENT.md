@@ -329,11 +329,13 @@ simulation cannot start while an update is installing.
 | macOS (`.pkg`) | `/usr/local/niac/.niac` | `com.niac.update` (daily and Install) |
 | Windows (MSI) | `%ProgramData%\NiAC` | the `NiAC Update` scheduled task (daily, and started by the service on Install) |
 
+On Windows an update installs the release's MSI, so the service, the scheduled
+task, folder permissions and every shipped file move to the new version. It
+keeps your firewall choice. An install from the `.zip` takes every file the new
+`.zip` ships.
+
 Known limits:
 
-- **Windows:** the update replaces `niac.exe` only. What the MSI set up (the
-  scheduled task, folder permissions, firewall rule) changes only when a newer
-  MSI is installed (#3551).
 - **Archives:** the `.tar.gz` archives carry no update triggers, so nothing
   installs on its own. On Linux `niac update` refuses a binary that neither
   dpkg nor rpm owns; on macOS a manual `sudo niac update` installs the `.pkg`.
