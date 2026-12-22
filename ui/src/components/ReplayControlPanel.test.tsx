@@ -100,6 +100,24 @@ describe('ReplayControlPanel — live progress', () => {
     expect(screen.queryByTestId('replay-progress')).not.toBeInTheDocument();
   });
 
+  it('frees the form and says why when a replay ended early', async () => {
+    fetchReplayStatus.mockResolvedValue({
+      ...runningWithProgress,
+      running: false,
+      error: 'open PCAP file sample.pcap: no such file',
+    });
+
+    render(<ReplayControlPanel />);
+
+    expect(
+      await screen.findByText(
+        'The replay of sample.pcap ended early: open PCAP file sample.pcap: no such file',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByTestId('replay-progress')).not.toBeInTheDocument();
+    expect(screen.getByLabelText('PCAP File')).toBeEnabled();
+  });
+
   it('sends the rate/loop/filter fields on start', async () => {
     fetchReplayStatus.mockResolvedValue({
       running: false,

@@ -261,6 +261,9 @@ type ReplayState struct {
 	Passes uint64 `json:"passes"`
 	// PacketsFiltered counts packets skipped by bpfFilter in the current pass.
 	PacketsFiltered uint64 `json:"packetsFiltered"`
+	// Error is why the last replay ended before its last pass; omitted while
+	// one runs and after one that finished or was stopped.
+	Error string `json:"error,omitempty"`
 }
 
 // ReplayManager controls PCAP playback from the API server.

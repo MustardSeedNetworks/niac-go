@@ -357,6 +357,15 @@ export function ReplayControlPanel() {
             </FormField>
           </div>
 
+          {replayStatus?.error && (
+            <Alert tone="error">
+              {t('traffic.page.replayEndedEarly', {
+                file: replayStatus.file,
+                error: replayStatus.error,
+              })}
+            </Alert>
+          )}
+
           {/* Message Display */}
           {message && <Alert tone={message.type}>{message.text}</Alert>}
 
