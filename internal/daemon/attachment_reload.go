@@ -70,9 +70,12 @@ func stampOf(path string) fileStamp {
 	return fileStamp{exists: true, size: info.Size(), modTime: info.ModTime()}
 }
 
-// watchAttachmentPolicyFile reloads the policy file whenever its stamp changes.
+// watchAttachmentPolicyFile reloads the policy file when it starts and whenever
+// the file's stamp changes. The first reload picks up an edit made between the
+// daemon's own load and the first stamp, or while a faulted watcher was down.
 func (d *Daemon) watchAttachmentPolicyFile(ctx context.Context, interval time.Duration) {
 	last := stampOf(d.cfg.AttachmentPolicyFile)
+	d.reloadWatchedPolicies()
 	ticker := time.NewTicker(interval)
 	defer ticker.Stop()
 	for {
@@ -85,19 +88,24 @@ func (d *Daemon) watchAttachmentPolicyFile(ctx context.Context, interval time.Du
 				continue
 			}
 			last = stamp
-			if err := d.ReloadAttachmentPolicies(); err != nil {
-				if errors.Is(err, fs.ErrPermission) {
-					logging.Warningf("%v", err)
-					continue
-				}
-				logging.Errorf("%v", err)
-			}
+			d.reloadWatchedPolicies()
 		}
 	}
 }
 
+func (d *Daemon) reloadWatchedPolicies() {
+	err := d.ReloadAttachmentPolicies()
+	switch {
+	case err == nil:
+	case errors.Is(err, fs.ErrPermission):
+		logging.Warningf("%v", err)
+	default:
+		logging.Errorf("%v", err)
+	}
+}
+
 // policyWatchRestarts is how many times a faulted watcher is restarted; a
-// restart only re-reads the stamp.
+// restart reloads the file, so an edit made meanwhile is not lost.
 const policyWatchRestarts = 3
 
 func (d *Daemon) startAttachmentPolicyWatch() {
