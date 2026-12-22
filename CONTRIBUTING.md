@@ -21,7 +21,7 @@ make tools           # golangci-lint, npm deps, and the git hooks
 make build           # frontend + backend
 ```
 
-`make tools` ends with `pre-commit install`, which wires all three hook
+`make tools` ends with `make pre-commit-install`, which wires all three hook
 stages (see [Git hooks](#git-hooks)). If a hook fails, fix the underlying
 issue rather than `--no-verify`-ing past it.
 
@@ -50,19 +50,21 @@ issue rather than `--no-verify`-ing past it.
 ## Git hooks
 
 The [pre-commit](https://pre-commit.com) framework is the only hook system,
-configured in `.pre-commit-config.yaml`. Install it once per clone:
+configured in `.pre-commit-config.yaml`. Install it once per clone; every
+worktree of the clone then uses it:
 
 ```sh
-pre-commit install
+make pre-commit-install
 ```
 
-A clone that used the old husky hooks still has `core.hooksPath=.husky/_`
-set locally, and `pre-commit install` refuses to run while it is. Clear it
-once:
+This also installs commitlint for the commit-msg hook, and clears the
+`core.hooksPath=.husky/_` that a clone from the husky days still carries. With
+a machine-wide `core.hooksPath`, `pre-commit install` refuses to run and the
+hooks in that directory run instead; they must call `pre-commit hook-impl`.
+Your global git configuration is never changed.
 
-```sh
-git config --unset core.hooksPath
-```
+Git runs no hooks, and says nothing, while they are not installed. `make lint`
+and `make test` fail in such a clone and name the fix.
 
 The hooks run on the files you commit or push, never the whole tree:
 
