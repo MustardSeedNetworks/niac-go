@@ -399,9 +399,14 @@ func TestRefreshRotatesAndRefusesReplay(t *testing.T) {
 	if rec.Code != http.StatusOK || cookieNamed(rec.Result().Cookies(), "niac_access") == nil {
 		t.Fatalf("refresh = %d %s", rec.Code, rec.Body)
 	}
-	// The rotated-away token is theft once replayed, and ends the session.
-	if rec = h.do(http.MethodPost, "/api/v1/auth/refresh", "", refresh, nil); rec.Code != http.StatusUnauthorized {
-		t.Fatalf("replayed refresh = %d, want 401", rec.Code)
+	// Two tabs share the cookie: the one that comes second gets no session, and
+	// must not delete the first one's.
+	rec = h.do(http.MethodPost, "/api/v1/auth/refresh", "", refresh, nil)
+	if rec.Code != http.StatusConflict {
+		t.Fatalf("refresh with a token just spent = %d, want 409", rec.Code)
+	}
+	if set := rec.Result().Cookies(); len(set) != 0 {
+		t.Errorf("refresh with a token just spent set cookies: %v", set)
 	}
 	if rec = h.do(http.MethodPost, "/api/v1/auth/refresh", "", nil, nil); rec.Code != http.StatusUnauthorized {
 		t.Fatalf("refresh without a cookie = %d, want 401", rec.Code)
@@ -540,6 +545,9 @@ func TestLogoutWithOnlyTheRefreshCookieRevokesIt(t *testing.T) {
 	}
 	if rec = h.do(http.MethodPost, "/api/v1/auth/refresh", "", refresh, nil); rec.Code != http.StatusUnauthorized {
 		t.Fatalf("refresh after logout = %d, want 401", rec.Code)
+	}
+	if c := cookieNamed(rec.Result().Cookies(), "niac_refresh"); c == nil || c.MaxAge >= 0 {
+		t.Errorf("a dead refresh token's cookie was not cleared: %+v", c)
 	}
 }
 

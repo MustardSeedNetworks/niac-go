@@ -44,6 +44,13 @@ type GateState =
   | { step: 'authenticated' };
 
 /**
+ * Refusals the daemon explains in its own words: setup with no setup code names
+ * the log and `niac setup`, and a session refresh can be limited or lose to
+ * another tab. Anything else is worded as a failed connection.
+ */
+const EXPLAINED_CODES: ReadonlySet<string> = new Set(['unavailable', 'rate_limited', 'conflict']);
+
+/**
  * AuthGate shows the app only to a signed-in administrator. A daemon with no
  * account yet shows first-run setup (proved by the setup code on the host);
  * otherwise sign-in, with password recovery offered by passkey, or once the
@@ -76,21 +83,19 @@ export function AuthGate({ children, setupCode }: AuthGateProps): ReactElement {
     }
   }, []);
 
-  useEffect(() => {
-    let cancelled = false;
-    fetchSession()
-      .then((session) => {
-        if (cancelled) return;
-        if (session) setState({ step: 'authenticated' });
-        else void showSignIn();
-      })
-      .catch((err: unknown) => {
-        if (!cancelled) setState({ step: 'unreachable', error: toActionError(err) });
-      });
-    return () => {
-      cancelled = true;
-    };
+  const checkSession = useCallback(async () => {
+    try {
+      if (await fetchSession()) setState({ step: 'authenticated' });
+      else await showSignIn();
+    } catch (err) {
+      // Nothing was decided about the session, so Retry asks about it again.
+      setState({ step: 'unreachable', error: toActionError(err) });
+    }
   }, [showSignIn]);
+
+  useEffect(() => {
+    void checkSession();
+  }, [checkSession]);
 
   useEffect(() => {
     const restartAccepted = (event: Event) => {
@@ -182,18 +187,15 @@ export function AuthGate({ children, setupCode }: AuthGateProps): ReactElement {
       return (
         <main className="grid min-h-screen place-items-center bg-surface-base px-4 text-text-primary">
           <div className="w-full max-w-md" data-testid="auth-unreachable">
-            {/* A daemon that answered "unavailable" says why in its own words
-                (setup with no setup code names the log and `niac setup`);
-                anything else is worded as a failed connection. */}
             <ActionFailure
               error={
-                state.error.code === 'unavailable'
+                state.error.code !== undefined && EXPLAINED_CODES.has(state.error.code)
                   ? state.error
                   : { ...state.error, message: t('auth.connectionFailed') }
               }
               onRetry={() => {
                 setState({ step: 'checking' });
-                void showSignIn();
+                void checkSession();
               }}
               data-testid="auth-unreachable-error"
             />

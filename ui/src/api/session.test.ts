@@ -1,3 +1,4 @@
+import { SessionUndecidedError } from '@mustardseednetworks/auth-ui/refresh';
 import { waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -102,37 +103,83 @@ describe('cookie session', () => {
       )
       .mockResolvedValueOnce(
         json({ code: 'unauthenticated', message: 'The session has ended.', requestId: 'R' }, 401),
-      );
+      )
+      .mockResolvedValueOnce(
+        json({ code: 'unauthenticated', message: 'The session has ended.', requestId: 'R' }, 401),
+      ); // sent once more: another tab may have refreshed
     const { request } = await import('./requestCore');
 
     await expect(request('/api/v1/devices')).rejects.toThrow('The session has ended.');
-    expect(mockFetch).toHaveBeenCalledTimes(2);
+    expect(mockFetch).toHaveBeenCalledTimes(3);
     expect(authRequired).toHaveBeenCalledOnce();
   });
 
   it('shares one refresh between concurrent 401s: a refresh token works once', async () => {
-    let finishRefresh: ((response: Response) => void) | undefined;
+    let live = false;
+    let finishRefresh: (() => void) | undefined;
     mockFetch.mockImplementation((url: string) => {
       if (url.includes('/api/v1/auth/refresh')) {
         return new Promise<Response>((resolve) => {
-          finishRefresh = resolve;
+          finishRefresh = () => {
+            live = true;
+            resolve(json({}));
+          };
         });
       }
-      return Promise.resolve(
-        json({ code: 'unauthenticated', message: 'The session has ended.', requestId: 'R' }, 401),
-      );
+      return Promise.resolve(live ? json({ ok: true }) : json({ code: 'unauthenticated' }, 401));
     });
-    const { refreshSession } = await import('./requestCore');
-    const a = refreshSession();
-    const b = refreshSession();
-    expect(b).toBe(a);
-    finishRefresh?.(json({}));
-    await expect(a).resolves.toBe(true);
-    expect(mockFetch.mock.calls.filter((c) => urlOf(c).includes('/auth/refresh'))).toHaveLength(1);
+    const { request } = await import('./requestCore');
+    const both = Promise.all([request('/api/v1/devices'), request('/api/v1/alerts')]);
+    await waitFor(() => expect(finishRefresh).toBeDefined());
+    finishRefresh?.();
+
+    await expect(both).resolves.toEqual([{ ok: true }, { ok: true }]);
+    const refreshes = mockFetch.mock.calls.filter((c) => urlOf(c).includes('/auth/refresh'));
+    expect(refreshes).toHaveLength(1);
+    // Leaving the page must not lose the next refresh token (#3744).
+    expect(refreshes[0]?.[1]).toMatchObject({ keepalive: true });
+  });
+
+  it('keeps the session another tab renewed when its own refresh is refused', async () => {
+    mockFetch
+      .mockResolvedValueOnce(
+        json({ code: 'unauthenticated', message: 'The session has ended.', requestId: 'R' }, 401),
+      )
+      .mockResolvedValueOnce(
+        json({ code: 'unauthenticated', message: 'The session has ended.', requestId: 'R' }, 401),
+      )
+      .mockResolvedValueOnce(json({ devices: [] }));
+    const { request } = await import('./requestCore');
+
+    await expect(request('/api/v1/devices')).resolves.toEqual({ devices: [] });
+    expect(authRequired).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['limited', () => json({ code: 'rate_limited', message: 'Slow down.' }, 429)],
+    ['failing', () => json({ code: 'unavailable', message: 'Starting up.' }, 503)],
+    ['beaten by another tab', () => json({ code: 'conflict', message: 'Renewed.' }, 409)],
+    ['unreachable', () => Promise.reject(new TypeError('offline'))],
+  ])('keeps the operator signed in when the refresh is %s', async (_name, refresh) => {
+    mockFetch.mockImplementation(async (url: string) =>
+      url.includes('/auth/refresh') ? refresh() : json({ code: 'unauthenticated' }, 401),
+    );
+    const { request } = await import('./requestCore');
+    const { fetchSession } = await import('./session');
+
+    await expect(request('/api/v1/devices')).rejects.toThrow(SessionUndecidedError);
+    await expect(request('/api/v1/alerts', { method: 'PUT' })).rejects.toThrow(
+      SessionUndecidedError,
+    );
+    await expect(fetchSession()).rejects.toThrow(SessionUndecidedError);
+    expect(authRequired).not.toHaveBeenCalled();
   });
 
   it('reports no session on first load without raising session expiry', async () => {
     mockFetch
+      .mockResolvedValueOnce(
+        json({ code: 'unauthenticated', message: 'The session has ended.', requestId: 'R' }, 401),
+      )
       .mockResolvedValueOnce(
         json({ code: 'unauthenticated', message: 'The session has ended.', requestId: 'R' }, 401),
       )
@@ -203,11 +250,14 @@ describe('cookie session', () => {
       .mockResolvedValueOnce(
         json({ code: 'unauthenticated', message: 'The session has ended.', requestId: 'R' }, 401),
       ) // refresh
+      .mockResolvedValueOnce(
+        json({ code: 'unauthenticated', message: 'The session has ended.', requestId: 'R' }, 401),
+      ) // CSRF token again
       .mockResolvedValueOnce(new Response(null, { status: 204 })); // logout, no CSRF
     const { signOut } = await import('./session');
     await expect(signOut()).resolves.toBe(true);
 
-    const [url, init] = mockFetch.mock.calls[2] as [string, RequestInit];
+    const [url, init] = mockFetch.mock.calls[3] as [string, RequestInit];
     expect(url).toContain('/api/v1/auth/logout');
     expect((init.headers as Headers).get('X-Csrf-Token')).toBeNull();
   });
@@ -284,8 +334,8 @@ describe('cookie session', () => {
   });
 
   it('raises the authentication event when CSRF retrieval is unauthorized', async () => {
-    mockFetch.mockResolvedValueOnce(
-      new Response('Unauthorized', { status: 401, statusText: 'Unauthorized' }),
+    mockFetch.mockImplementation(
+      async () => new Response('Unauthorized', { status: 401, statusText: 'Unauthorized' }),
     );
     const { request } = await import('./requestCore');
 

@@ -6,8 +6,8 @@ import {
   buildUrl,
   fetchCSRFToken,
   LOGOUT_PATH,
-  refreshSession,
   resetSession,
+  withSession,
 } from './requestCore';
 
 /**
@@ -28,20 +28,16 @@ export interface SessionInfo {
  * authentication-required event the way a rejected request does.
  */
 export async function fetchSession(): Promise<SessionInfo | null> {
-  const path = '/api/v1/auth/scope';
-  for (let attempt = 0; attempt < 2; attempt += 1) {
-    const response = await pageFetch(buildUrl(path), {
+  const response = await withSession(() =>
+    pageFetch(buildUrl('/api/v1/auth/scope'), {
       headers: { Accept: 'application/json' },
       credentials: 'same-origin',
-    });
-    // A 200 is a session; an unreadable body does not undo that.
-    if (response.ok) return (await response.json().catch(() => ({ scope: '' }))) as SessionInfo;
-    if (response.status !== 401) {
-      throw parseApiError(await response.text(), response.status, response.statusText);
-    }
-    if (attempt === 0 && !(await refreshSession())) return null;
-  }
-  return null;
+    }),
+  );
+  // A 200 is a session; an unreadable body does not undo that.
+  if (response.ok) return (await response.json().catch(() => ({ scope: '' }))) as SessionInfo;
+  if (response.status === 401) return null;
+  throw parseApiError(await response.text(), response.status, response.statusText);
 }
 
 /** The detail of AUTH_DISCONNECT_EVENT: whether the server ended the session. */

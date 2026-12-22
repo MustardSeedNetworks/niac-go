@@ -72,13 +72,14 @@ describe('client error reporter', () => {
     const authFailure = vi.fn();
     window.addEventListener(AUTH_FAILURE_EVENT, authFailure);
     let finishCSRF: ((response: Response) => void) | undefined;
+    // The session is gone: the refresh and the second token fetch are refused too.
     mockFetch.mockImplementation(async (url: string) => {
-      if (String(url).includes('/api/v1/csrf-token')) {
+      if (String(url).includes('/api/v1/csrf-token') && !finishCSRF) {
         return new Promise<Response>((resolve) => {
           finishCSRF = resolve;
         });
       }
-      return new Response('', { status: 204 });
+      return new Response('unauthorized', { status: 401 });
     });
 
     try {

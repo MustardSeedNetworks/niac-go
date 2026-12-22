@@ -145,6 +145,31 @@ test('first-run setup, sign-out and sign-in with the administrator account', asy
   await expect(page.getByTestId('login-title')).toHaveCount(0);
 });
 
+// A refresh token works once, so a reload that loses the renewal's answer
+// used to leave the page with a spent one and sign the operator out (#3744).
+test('a reload keeps the session when the access cookie has expired, during a renewal too', async ({
+  page,
+  context,
+}) => {
+  await page.goto('/');
+  await signIn(page, TEST_CREDENTIALS.password);
+  const title = page.getByTestId('page-header-title');
+  await expect(title).toHaveText('Dashboard');
+
+  await context.clearCookies({ name: 'niac_access' });
+  await page.reload();
+  await expect(title).toHaveText('Dashboard');
+
+  // Reload again before the renewal's answer is in.
+  await context.clearCookies({ name: 'niac_access' });
+  const renewing = page.waitForRequest('**/api/v1/auth/refresh');
+  await page.reload({ waitUntil: 'commit' });
+  await renewing;
+  await page.reload();
+  await expect(title).toHaveText('Dashboard');
+  await expect(page.getByTestId('login-title')).toHaveCount(0);
+});
+
 // Owner report 2026-11-30 (Safari, 0.131.1): every Start click was refused
 // with csrf_token_invalid and shown as a flash. Signed in the way an operator
 // is -- session cookies, no bearer -- each write of the start journey

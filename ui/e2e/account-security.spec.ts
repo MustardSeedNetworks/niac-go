@@ -71,6 +71,7 @@ test('five wrong passwords refuse the right one and leave an open session alone'
       expect(await submit(form, `wrong-password-${attempt}`)).toBe(401);
       await expect(refusal).toBeVisible();
     }
+    await expect(refusal).toContainText('Repeated failures lock sign-in for a while.');
     const wrong = await refusal.textContent();
     // A locked account answers as a wrong password does, so nobody learns from
     // it which username exists (ADR 0006).
@@ -111,6 +112,64 @@ test('a session that ran out returns to sign-in, and a save without one is refus
     expect(await submit(page, TEST_CREDENTIALS.password)).toBe(200);
     await page.goto(`${baseURL}/alerts`);
     await expect(threshold).toHaveValue(before);
+  });
+});
+
+test('two tabs that renew one session at the same moment both stay signed in', async ({
+  page,
+  context,
+  request,
+}) => {
+  await withAdministrator(request, async (baseURL) => {
+    await signInAsAdministrator(context, baseURL);
+    const tabs = [page, await context.newPage()];
+    await Promise.all(tabs.map((tab) => tab.goto(`${baseURL}/runtime`)));
+    for (const tab of tabs) await expect(tab.getByTestId('sidebar-desktop')).toBeVisible();
+
+    // Neither renewal leaves until both tabs have sent one, so both carry the
+    // same refresh token and only one of them can be given a session for it.
+    const held: (() => void)[] = [];
+    await context.route('**/api/v1/auth/refresh', async (route) => {
+      await new Promise<void>((go) => {
+        held.push(go);
+        if (held.length >= tabs.length) for (const release of held) release();
+      });
+      await route.continue();
+    });
+    await context.clearCookies({ name: 'niac_access' });
+    await Promise.all(tabs.map((tab) => tab.reload()));
+    for (const tab of tabs) await expect(tab.getByTestId('sidebar-desktop')).toBeVisible();
+    await context.unroute('**/api/v1/auth/refresh');
+
+    // The session itself survived, not only what the tabs show.
+    await page.reload();
+    await expect(page.getByTestId('sidebar-desktop')).toBeVisible();
+    expect(await sessionStatus(context, baseURL)).toBe(200);
+  });
+});
+
+test('a renewal the daemon is too busy for says so, and Retry keeps the session', async ({
+  page,
+  context,
+  request,
+}) => {
+  await withAdministrator(request, async (baseURL) => {
+    await signInAsAdministrator(context, baseURL);
+    await context.clearCookies({ name: 'niac_access' });
+    await context.route('**/api/v1/auth/refresh', (route) =>
+      route.fulfill({
+        status: 429,
+        headers: { 'Retry-After': '1' },
+        json: { code: 'rate_limited', message: 'Too many attempts from this address.' },
+      }),
+    );
+    await page.goto(`${baseURL}/runtime`);
+    await expect(page.getByTestId('auth-unreachable-error')).toContainText('Too many attempts');
+    await expect(page.getByTestId('login-title')).toHaveCount(0);
+
+    await context.unroute('**/api/v1/auth/refresh');
+    await page.getByTestId('action-error-retry').click();
+    await expect(page.getByTestId('sidebar-desktop')).toBeVisible();
   });
 });
 

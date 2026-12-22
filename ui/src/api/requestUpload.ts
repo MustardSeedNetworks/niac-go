@@ -5,8 +5,8 @@ import {
   buildUrl,
   invalidatePendingReads,
   notifyIfAuthenticationFailed,
-  refreshSession,
   toCamelCase,
+  withSession,
 } from './requestCore';
 
 /**
@@ -26,94 +26,83 @@ import {
 // this is just how long the client waits for that transfer to complete.
 const UPLOAD_TIMEOUT_MS = 5 * 60_000;
 
-export function requestJsonWithProgress<T>(
+interface UploadAnswer {
+  status: number;
+  statusText: string;
+  text: string;
+}
+
+export async function requestJsonWithProgress<T>(
   path: string,
   payload: unknown,
   onProgress: (percent: number) => void,
   signal?: AbortSignal,
 ): Promise<T> {
-  return upload<T>(path, payload, onProgress, signal, false);
+  // An upload refused because the access cookie expired mid-session is sent
+  // once more after a refresh; the progress bar restarts with it.
+  const answer = await withSession(
+    () => send(path, payload, onProgress, signal),
+    (outcome) => outcome.status === 'fulfilled' && outcome.value.status === 401,
+  );
+  if (answer.status < 200 || answer.status >= 300) {
+    notifyIfAuthenticationFailed(answer.status);
+    throw parseApiError(answer.text, answer.status, answer.statusText);
+  }
+  invalidatePendingReads();
+  try {
+    return toCamelCase(JSON.parse(answer.text) as T);
+  } catch {
+    throw new ApiError('Invalid JSON response', answer.status);
+  }
 }
 
-// An upload refused 401 because the access cookie expired mid-session is sent
-// once more after a refresh; the progress bar restarts with it.
-function upload<T>(
+async function send(
   path: string,
   payload: unknown,
   onProgress: (percent: number) => void,
   signal: AbortSignal | undefined,
-  refreshed: boolean,
-): Promise<T> {
-  return new Promise<T>((resolve, reject) => {
-    if (signal?.aborted) {
+): Promise<UploadAnswer> {
+  if (signal?.aborted) {
+    throw new DOMException('Request aborted', 'AbortError');
+  }
+  const headers = await buildRequestHeaders(path, { method: 'POST' });
+  headers.set('Content-Type', 'application/json');
+
+  return new Promise<UploadAnswer>((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', buildUrl(path));
+    xhr.withCredentials = true;
+    xhr.timeout = UPLOAD_TIMEOUT_MS;
+    headers.forEach((value, key) => {
+      xhr.setRequestHeader(key, value);
+    });
+
+    const onAbort = () => xhr.abort();
+    signal?.addEventListener('abort', onAbort);
+    const cleanup = () => signal?.removeEventListener('abort', onAbort);
+
+    xhr.upload.onprogress = (event) => {
+      if (event.lengthComputable) {
+        onProgress(Math.round((event.loaded / event.total) * 100));
+      }
+    };
+    xhr.onload = () => {
+      cleanup();
+      resolve({ status: xhr.status, statusText: xhr.statusText, text: xhr.responseText });
+    };
+    xhr.onerror = () => {
+      cleanup();
+      reject(new NetworkError());
+    };
+    xhr.ontimeout = () => {
+      cleanup();
+      reject(new TimeoutError());
+    };
+    xhr.onabort = () => {
+      cleanup();
       reject(new DOMException('Request aborted', 'AbortError'));
-      return;
-    }
+    };
 
-    buildRequestHeaders(path, { method: 'POST' })
-      .then((headers) => {
-        headers.set('Content-Type', 'application/json');
-
-        const xhr = new XMLHttpRequest();
-        xhr.open('POST', buildUrl(path));
-        xhr.withCredentials = true;
-        xhr.timeout = UPLOAD_TIMEOUT_MS;
-        headers.forEach((value, key) => {
-          xhr.setRequestHeader(key, value);
-        });
-
-        const onAbort = () => xhr.abort();
-        signal?.addEventListener('abort', onAbort);
-        const cleanup = () => signal?.removeEventListener('abort', onAbort);
-
-        xhr.upload.onprogress = (event) => {
-          if (event.lengthComputable) {
-            onProgress(Math.round((event.loaded / event.total) * 100));
-          }
-        };
-
-        xhr.onload = () => {
-          cleanup();
-          if (xhr.status >= 200 && xhr.status < 300) {
-            invalidatePendingReads();
-            try {
-              resolve(toCamelCase(JSON.parse(xhr.responseText) as T));
-            } catch {
-              reject(new ApiError('Invalid JSON response', xhr.status));
-            }
-            return;
-          }
-          const failure = parseApiError(xhr.responseText, xhr.status, xhr.statusText);
-          if (xhr.status === 401 && !refreshed) {
-            void refreshSession().then((ok) => {
-              if (ok) {
-                upload<T>(path, payload, onProgress, signal, true).then(resolve, reject);
-                return;
-              }
-              notifyIfAuthenticationFailed(401);
-              reject(failure);
-            });
-            return;
-          }
-          notifyIfAuthenticationFailed(xhr.status);
-          reject(failure);
-        };
-
-        xhr.onerror = () => {
-          cleanup();
-          reject(new NetworkError());
-        };
-        xhr.ontimeout = () => {
-          cleanup();
-          reject(new TimeoutError());
-        };
-        xhr.onabort = () => {
-          cleanup();
-          reject(new DOMException('Request aborted', 'AbortError'));
-        };
-
-        xhr.send(JSON.stringify(payload));
-      })
-      .catch(reject);
+    xhr.send(JSON.stringify(payload));
   });
 }

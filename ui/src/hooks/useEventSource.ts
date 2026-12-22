@@ -1,3 +1,4 @@
+import { SessionUndecidedError } from '@mustardseednetworks/auth-ui/refresh';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { pageFetch } from '../api/pageFetch';
 import { parseApiError } from '../api/parseApiError';
@@ -5,7 +6,7 @@ import {
   buildRequestHeaders,
   buildUrl,
   notifyIfAuthenticationFailed,
-  refreshSession,
+  withSession,
 } from '../api/requestCore';
 
 export interface UseEventSourceOptions {
@@ -24,6 +25,8 @@ export interface UseEventSourceResult {
   close: () => void;
   reconnect: () => void;
 }
+
+const RECONNECT_MS = 1_000;
 
 interface StreamCallbacks {
   onOpen: () => void;
@@ -63,11 +66,7 @@ export async function consumeEventStream(
     headers.set('Accept', 'text/event-stream');
     return pageFetch(buildUrl(url), { headers, credentials: 'same-origin', signal });
   };
-  let response = await open();
-  // An access cookie that expired while the page was idle is refreshed once.
-  if (response.status === 401 && (await refreshSession())) {
-    response = await open();
-  }
+  const response = await withSession(open);
   if (!response.ok) {
     notifyIfAuthenticationFailed(response.status);
     throw parseApiError(await response.text(), response.status, response.statusText);
@@ -127,6 +126,7 @@ export function useEventSource(options: UseEventSourceOptions): UseEventSourceRe
 
     const controller = new AbortController();
     controllerRef.current = controller;
+    let reconnectDelay = RECONNECT_MS;
     void consumeEventStream(url, controller.signal, {
       onOpen: () => {
         if (!mountedRef.current || controller.signal.aborted) return;
@@ -140,7 +140,12 @@ export function useEventSource(options: UseEventSourceOptions): UseEventSourceRe
         callbacksRef.current.onMessage?.(message);
       },
     })
-      .catch(() => {
+      .catch((err: unknown) => {
+        // Every reconnect may cost a session refresh, and those share sign-in's
+        // rate limit, so wait as long as the daemon asked.
+        if (err instanceof SessionUndecidedError && err.retryAfter !== undefined) {
+          reconnectDelay = Math.max(RECONNECT_MS, err.retryAfter * 1_000);
+        }
         if (!mountedRef.current || controller.signal.aborted) return;
         const event = new Event('error');
         setError(event);
@@ -152,7 +157,7 @@ export function useEventSource(options: UseEventSourceOptions): UseEventSourceRe
         if (!mountedRef.current || controller.signal.aborted) return;
         setConnected(false);
         callbacksRef.current.onDisconnect?.();
-        reconnectTimerRef.current = setTimeout(connect, 1_000);
+        reconnectTimerRef.current = setTimeout(connect, reconnectDelay);
       });
   }, [url]);
 

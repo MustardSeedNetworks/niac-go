@@ -1,6 +1,7 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { renderHook } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { resetSession } from '../api/requestCore';
-import { consumeEventStream } from './useEventSource';
+import { consumeEventStream, useEventSource } from './useEventSource';
 
 const mockFetch = vi.fn();
 vi.stubGlobal('fetch', mockFetch);
@@ -40,7 +41,7 @@ describe('consumeEventStream', () => {
   });
 
   it('raises the shared authentication event on a 401', async () => {
-    mockFetch.mockResolvedValueOnce(new Response('Unauthorized', { status: 401 }));
+    mockFetch.mockImplementation(async () => new Response('Unauthorized', { status: 401 }));
     const listener = vi.fn();
     window.addEventListener('niac:authentication-required', listener);
 
@@ -53,5 +54,30 @@ describe('consumeEventStream', () => {
 
     expect(listener).toHaveBeenCalledOnce();
     window.removeEventListener('niac:authentication-required', listener);
+  });
+});
+
+describe('useEventSource', () => {
+  afterEach(() => vi.useRealTimers());
+
+  it('waits as long as the daemon asked before it tries a limited refresh again', async () => {
+    vi.useFakeTimers();
+    mockFetch.mockReset().mockImplementation(async (url: string) =>
+      url.includes('/auth/refresh')
+        ? new Response(JSON.stringify({ code: 'rate_limited', message: 'Slow down.' }), {
+            status: 429,
+            headers: { 'Retry-After': '5' },
+          })
+        : new Response('{}', { status: 401 }),
+    );
+    const refreshes = () =>
+      mockFetch.mock.calls.filter(([url]) => String(url).includes('/auth/refresh')).length;
+    const { unmount } = renderHook(() => useEventSource({ url: '/api/v1/stream/logs' }));
+
+    await vi.advanceTimersByTimeAsync(4_900);
+    expect(refreshes()).toBe(1);
+    await vi.advanceTimersByTimeAsync(200);
+    expect(refreshes()).toBe(2);
+    unmount();
   });
 });

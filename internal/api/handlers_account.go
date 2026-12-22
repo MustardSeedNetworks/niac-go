@@ -109,27 +109,36 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// handleRefresh trades the refresh cookie for a new session pair. Two tabs share
+// one cookie, so the slower one can present a token the other has just spent.
+// That is a conflict to retry, not an ended session: a 401 would show it
+// sign-in, and clearing the cookies would delete the pair the winner was given.
 func (s *Server) handleRefresh(w http.ResponseWriter, r *http.Request) {
 	sessions := s.account.Sessions()
-	refresh, ok := sessions.RefreshToken(r)
-	if !ok {
+	tokens, err := sessions.RefreshCookies(w, r)
+	switch {
+	case err == nil:
+	case errors.Is(err, session.ErrRotated):
+		writeAPIError(w, r, apierr.New(apierr.Conflict,
+			"Another tab has just renewed this session.", "Try again."))
+		return
+	case errors.Is(err, session.ErrNoToken):
 		writeAPIError(w, r, errSessionEnded)
 		return
-	}
-	tokens, err := sessions.Refresh(refresh)
-	if err != nil {
-		sessions.ClearCookies(w)
+	case errors.Is(err, session.ErrInvalidToken):
 		authlog.Forbidden(r.Context(), s.logger, r, authlog.ReasonCredentials, s.clientIP(r), "")
 		writeAPIError(w, r, errSessionEnded)
+		return
+	default:
+		s.accountFailure(w, r, err)
 		return
 	}
 	claims, err := sessions.Authenticate(tokens.Access)
 	if err != nil {
-		sessions.ClearCookies(w)
-		writeAPIError(w, r, errSessionEnded)
+		s.accountFailure(w, r, err)
 		return
 	}
-	s.startSession(w, r, claims.Username, tokens)
+	writeSession(w, r, claims.Username)
 }
 
 func (s *Server) handleLogout(w http.ResponseWriter, r *http.Request) {
@@ -175,6 +184,10 @@ func (s *Server) handleRecoveryComplete(w http.ResponseWriter, r *http.Request) 
 // shape GET /api/v1/auth/scope uses.
 func (s *Server) startSession(w http.ResponseWriter, r *http.Request, username string, tokens session.Tokens) {
 	s.account.Sessions().SetCookies(w, tokens)
+	writeSession(w, r, username)
+}
+
+func writeSession(w http.ResponseWriter, r *http.Request, username string) {
 	resolver().WriteJSON(w, r, http.StatusOK, AuthScopeResponse{Scope: tokenstore.ScopeAdmin.String(), Username: username})
 }
 
