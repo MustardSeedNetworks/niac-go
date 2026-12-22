@@ -12,10 +12,11 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"github.com/MustardSeedNetworks/roots/pkg/atomicfile"
 
-	"github.com/MustardSeedNetworks/niac-go/internal/api/tokenstore"
+	"github.com/MustardSeedNetworks/niac-go/internal/tokenfile"
 )
 
 // The API token file is configured on the daemon, which the update verb is not:
@@ -88,9 +89,9 @@ func within(dir, file string) (string, bool) {
 	return filepath.ToSlash(rel), true
 }
 
-// ErrTokensDropped reports an API token file that could not be kept. The host
-// went back to the older release without it.
-var ErrTokensDropped = errors.New("the API tokens were not kept")
+// ErrTokensDropped reports API tokens that could not be kept. The host went back
+// to the older release without them.
+var ErrTokensDropped = errors.New("not every API token was kept")
 
 // noTokens is a token file every release loads and that accepts no token. An
 // empty or missing one would stop the daemon at start.
@@ -125,8 +126,14 @@ func KeepTokenFile(ctx context.Context, current, dataDir string) error {
 	if err != nil {
 		return err
 	}
-	if err = keepFile(from, to, name); err != nil {
+	lost, err := keepFile(from, to, name)
+	if err != nil {
 		return emptyTokenFile(ctx, to, name, err)
+	}
+	if len(lost) > 0 {
+		return reportDropped(ctx, fmt.Errorf(
+			"%w: the older release cannot read those made since the update, so these stopped working: %s",
+			ErrTokensDropped, strings.Join(lost, ", ")))
 	}
 
 	return nil
@@ -173,47 +180,56 @@ func emptyTokenFile(ctx context.Context, to *os.Root, name string, cause error) 
 	}
 
 	return reportDropped(ctx, fmt.Errorf(
-		"%w: %w. No API token works until you add tokens to %s again", ErrTokensDropped, cause, name))
+		"%w: %w. None works until you add tokens to %s again", ErrTokensDropped, cause, name))
 }
 
 func reportDropped(ctx context.Context, dropped error) error {
-	slog.Default().ErrorContext(ctx, "the API tokens were not kept",
+	slog.Default().ErrorContext(ctx, "not every API token was kept",
 		"event", "update.token_file_not_kept", "error", dropped)
 
 	return dropped
 }
 
 // keepFile makes name in to what it is in from, less what the restored release
-// could not read ([tokenstore.ForRestored]). Both roots refuse a path that
-// leaves them, by a link too.
-func keepFile(from, to *os.Root, name string) error {
+// could not read ([tokenfile.ForRestored]), and returns the names of the tokens
+// that leaves out. Both roots refuse a path that leaves them, by a link too.
+func keepFile(from, to *os.Root, name string) ([]string, error) {
 	data, err := readCapped(from, name)
-	if errors.Is(err, fs.ErrNotExist) {
-		if err = to.Remove(name); errors.Is(err, fs.ErrNotExist) {
-			return nil
-		}
-		return err
+	removed := errors.Is(err, fs.ErrNotExist)
+	if err != nil && !removed {
+		return nil, err
 	}
+	restored, err := readCapped(to, name)
+	isNew := errors.Is(err, fs.ErrNotExist)
+	switch {
+	case err != nil && !isNew:
+		return nil, err
+	case removed && isNew:
+		return nil, nil
+	case removed:
+		// Without a file, an older daemon that is set to read one would not start.
+		data = []byte(noTokens)
+	}
+	data, lost, err := tokenfile.ForRestored(data, restored)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	if err = makeParents(from, to, filepath.Dir(name)); err != nil {
-		return err
+	if isNew {
+		if err = makeParents(from, to, filepath.Dir(name)); err != nil {
+			return nil, err
+		}
 	}
 	// Written in place, so a file that is there keeps its owner and access
 	// list. Half a file is never read: the service is stopped, and an update
 	// that is cut short here starts over from whole copies of both states.
-	restored, statErr := readCapped(to, name)
-	if statErr == nil {
-		if data, err = tokenstore.ForRestored(data, restored); err != nil {
-			return err
-		}
+	if err = to.WriteFile(name, data, tokenRecordMode); err != nil {
+		return nil, err
 	}
-	if err = to.WriteFile(name, data, tokenRecordMode); err != nil || statErr == nil {
-		return err
+	if isNew {
+		err = copyOwner(from, to, name)
 	}
 
-	return copyOwner(from, to, name)
+	return lost, err
 }
 
 func makeParents(from, to *os.Root, dir string) error {
@@ -272,14 +288,10 @@ func RecordedTokenFile(dataDir string) string {
 		return ""
 	}
 	defer func() { _ = root.Close() }()
-	data, err := readCapped(root, recordName)
-	if err != nil {
-		return ""
-	}
-	var record tokenRecord
-	if json.Unmarshal(data, &record) != nil || record.Path == "" || record.Path != filepath.Base(record.Path) {
+	name, err := recordedName(root)
+	if err != nil || name == "" || name != filepath.Base(name) {
 		return ""
 	}
 
-	return filepath.Join(dataDir, record.Path)
+	return filepath.Join(dataDir, name)
 }

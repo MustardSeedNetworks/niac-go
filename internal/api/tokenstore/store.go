@@ -6,11 +6,11 @@ package tokenstore
 import (
 	"crypto/sha256"
 	"crypto/subtle"
-	"errors"
-	"fmt"
 	"strings"
 	"sync"
 	"sync/atomic"
+
+	"github.com/MustardSeedNetworks/niac-go/internal/tokenfile"
 )
 
 // TokenScope is a coarse permission level applied to bearer tokens.
@@ -86,15 +86,6 @@ type TokenStore struct {
 	cur atomic.Pointer[tokenSnapshot]
 	mu  sync.Mutex
 }
-
-// ErrTokenFileWorldReadable is returned when the configured token file
-// has mode bits wider than 0o600. Loading is refused to avoid a token
-// disclosure via other local users.
-var ErrTokenFileWorldReadable = errors.New("token file has wider-than-0600 permissions; refusing to load")
-
-// ErrInvalidTokenScope is returned when a token-file entry declares a
-// scope value the daemon does not understand.
-var ErrInvalidTokenScope = errors.New("invalid token scope")
 
 // NewTokenStore returns a store seeded with the provided tokens. Pass
 // nil or an empty slice for an unauthenticated server (the auth
@@ -210,24 +201,20 @@ func (s *TokenStore) Replace(tokens []ScopedToken) {
 	s.cur.Store(buildSnapshot(tokens))
 }
 
-// parseScope normalises the JSON scope field to a TokenScope. Hyphen
-// and underscore forms are both accepted because operators frequently
-// transcribe the value by hand.
-func parseScope(s string) (TokenScope, error) {
-	switch strings.ToLower(strings.TrimSpace(s)) {
-	case "read-only", "readonly", "read_only", "ro":
-		return ScopeReadOnly, nil
-	case "read-write", "readwrite", "read_write", "rw", "":
-		// Empty defaults to read-write for back-compat with the Wave 1
-		// single-token model — an operator hand-crafting the file who
-		// forgets the scope key should get the safer, Wave-1-equivalent
-		// behaviour rather than a load failure.
-		return ScopeReadWrite, nil
-	case "admin":
-		return ScopeAdmin, nil
-	default:
-		return 0, fmt.Errorf("%w: %q", ErrInvalidTokenScope, s)
+// FromFile returns the tokens of file that NIAC admits, and how many entries it
+// does not because they are in the format of earlier releases.
+func FromFile(file tokenfile.File) ([]ScopedToken, int) {
+	accepted, old := file.Accepted()
+	tokens := make([]ScopedToken, 0, len(accepted))
+	for _, token := range accepted {
+		for _, scope := range []TokenScope{ScopeReadOnly, ScopeReadWrite, ScopeAdmin} {
+			if token.Scope == scope.String() {
+				tokens = append(tokens, ScopedToken{Digest: token.Digest, Scope: scope})
+			}
+		}
 	}
+
+	return tokens, old
 }
 
 // RequiredScopeForMethod returns the minimum scope needed to serve a

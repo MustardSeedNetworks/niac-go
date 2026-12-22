@@ -479,8 +479,8 @@ func runDaemonRestarting(options *daemonOptions, info versionInfo) error {
 // (which it also watches), its TLS certificate (which it also watches) and
 // its configured token source. The daemon returns (count, error); we log either outcome
 // with the scope breakdown but never log the token values themselves.
-// On error the previous tokens stay active — a broken token file must
-// not lock the operator out of their running daemon.
+// On error no API token is accepted; the operator still gets in with a browser
+// session or the local command line.
 func handleSIGHUP(hupChan <-chan os.Signal, done <-chan struct{}, d *daemon.Daemon) {
 	for {
 		select {
@@ -496,7 +496,7 @@ func handleSIGHUP(hupChan <-chan os.Signal, done <-chan struct{}, d *daemon.Daem
 			count, err := d.ReloadTokens()
 			if err != nil {
 				logging.Errorf(
-					"SIGHUP: token reload failed (%v); previous tokens remain active",
+					"SIGHUP: token reload failed (%v); no API token is accepted until the file loads",
 					err,
 				)
 				continue

@@ -21,6 +21,19 @@ describe('ApiTokenNotice', () => {
     expect(notice).toHaveTextContent('niac token hash --save');
   });
 
+  it('says that no token works when the file does not load, and why', async () => {
+    fetchApiTokenStatus.mockResolvedValue({
+      notAccepted: 0,
+      file: '/etc/niac/tokens.json',
+      problem: 'no such file or directory',
+    });
+    render(<ApiTokenNotice />);
+    const notice = await screen.findByTestId('api-token-notice');
+    expect(notice).toHaveTextContent('no API token works');
+    expect(notice).toHaveTextContent('/etc/niac/tokens.json');
+    expect(notice).toHaveTextContent('no such file or directory');
+  });
+
   it.each([
     ['every token is accepted', () => Promise.resolve({ notAccepted: 0 })],
     ['the check fails', () => Promise.reject(new Error('offline'))],

@@ -356,9 +356,10 @@ func (d *Daemon) BoundAddr() string {
 
 // ReloadTokens re-reads the configured token source (file or env) and
 // publishes the new token set to the API server. Returns the rotated
-// token count and any error encountered while loading. On error the
-// previously-active tokens stay in effect — the caller (typically the
-// SIGHUP handler in cmd/niac) should log and keep serving.
+// token count and any error encountered while loading. On error no API
+// token is accepted — the caller (typically the SIGHUP handler in
+// cmd/niac) should log and keep serving: a browser session and the local
+// command line still sign in.
 //
 // Sources, in precedence order — same as initialTokenStore:
 //  1. TokenFile non-empty: re-read the JSON file.

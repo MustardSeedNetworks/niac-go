@@ -196,7 +196,9 @@ address, rather than running without the tokens.
 The token file holds each token's name, scope and SHA-256 digest, not the token.
 `niac token create` makes one and prints it once, `niac token list` shows the
 names and scopes, and `niac token revoke --name <name>` removes one. The running
-daemon applies a change within seconds. Tokens in the format of releases before
+daemon applies a change within seconds. If the file is deleted, or no longer
+loads, while the daemon runs, no API token works until it loads again; the log
+and Settings say so. Tokens in the format of releases before
 this one, which held the token itself, are not accepted: see
 [BREAKING_CHANGES.md](BREAKING_CHANGES.md#api-tokens-are-kept-as-digests).
 

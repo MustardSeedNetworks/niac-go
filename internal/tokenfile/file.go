@@ -1,8 +1,12 @@
 // SPDX-License-Identifier: BUSL-1.1
 
-package tokenstore
+// Package tokenfile reads and changes the file that lists the API tokens the
+// daemon accepts. The daemon, `niac token` and the update that puts back an
+// older release share it.
+package tokenfile
 
 import (
+	"cmp"
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/base64"
@@ -10,9 +14,11 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strings"
 )
 
 // The token file lists API tokens by name, scope and SHA-256 digest, never the
@@ -25,8 +31,15 @@ var (
 	// ErrTokenExists is returned when a name or a token is already in the file.
 	ErrTokenExists = errors.New("the token file already has it")
 	// ErrTokenTooShort is returned for a token too short to be kept as a digest.
-	ErrTokenTooShort = errors.New("the token is too short to be safe; make a new one with `niac token create`")
-	errTokenDigest   = errors.New("sha256 must be 64 hexadecimal digits")
+	ErrTokenTooShort = errors.New("the token has fewer than 32 characters, too few to be safe: " +
+		"make a new one with `niac token create`")
+	// ErrWorldReadable is returned for a file other accounts can open: it is not
+	// loaded.
+	ErrWorldReadable = errors.New("token file has wider-than-0600 permissions; refusing to load")
+	// ErrScope is returned for a scope the daemon does not know.
+	ErrScope = errors.New("invalid token scope")
+	// ErrTokenDigest is returned for an entry without a usable digest.
+	ErrTokenDigest = errors.New("sha256 must be 64 hexadecimal digits")
 )
 
 const (
@@ -34,7 +47,9 @@ const (
 	newTokenBytes = 32
 	// minTokenLength is the shortest existing token accepted for hashing. A
 	// digest of a short one could be reversed by trying them all.
-	minTokenLength = 16
+	minTokenLength = 32
+	// maxTokenFileBytes bounds what is read; a token file is a few short lines.
+	maxTokenFileBytes = 1 << 20
 )
 
 var tokenName = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$`)
@@ -74,6 +89,8 @@ func (e Entry) digest() string {
 // File is the content of a token file.
 type File struct {
 	Tokens []Entry `json:"tokens"`
+	// Version tells one content of the file from another.
+	Version [sha256.Size]byte `json:"-"`
 }
 
 func hash(token string) string {
@@ -102,8 +119,21 @@ func ReadFile(path string) (File, error) {
 	if err != nil {
 		return File{}, fmt.Errorf("token file %q: %w", path, err)
 	}
+	file.Version = sha256.Sum256(raw)
 
 	return file, nil
+}
+
+func readAll(from io.Reader, path string) ([]byte, error) {
+	raw, err := io.ReadAll(io.LimitReader(from, maxTokenFileBytes+1))
+	if err != nil {
+		return nil, fmt.Errorf("read token file %q: %w", path, err)
+	}
+	if len(raw) > maxTokenFileBytes {
+		return nil, fmt.Errorf("token file %q is larger than %d bytes", path, maxTokenFileBytes)
+	}
+
+	return raw, nil
 }
 
 // ParseFile decodes the content of a token file.
@@ -122,37 +152,60 @@ func ParseFile(raw []byte) (File, error) {
 }
 
 func (e Entry) validate() error {
-	if _, err := parseScope(e.Scope); err != nil {
+	if _, err := canonicalScope(e.Scope); err != nil {
 		return err
 	}
 	if e.Old() {
 		return nil
 	}
 	if e.Scope == "" {
-		return fmt.Errorf("%w: %q has none", ErrInvalidTokenScope, e.Name)
+		return fmt.Errorf("%w: %q has none", ErrScope, e.Name)
 	}
 	if !tokenName.MatchString(e.Name) {
 		return fmt.Errorf("%w: %q", ErrTokenName, e.Name)
 	}
 	if sum, err := hex.DecodeString(e.SHA256); err != nil || len(sum) != sha256.Size {
-		return fmt.Errorf("%q: %w", e.Name, errTokenDigest)
+		return fmt.Errorf("%q: %w", e.Name, ErrTokenDigest)
 	}
 
 	return nil
 }
 
+// canonicalScope is the one spelling of a scope. Hyphen and underscore forms are
+// accepted because operators often write the value by hand.
+func canonicalScope(scope string) (string, error) {
+	switch strings.ToLower(strings.TrimSpace(scope)) {
+	case "read-only", "readonly", "read_only", "ro":
+		return "read-only", nil
+	case "read-write", "readwrite", "read_write", "rw", "":
+		// Only an entry in the earlier format may leave it out.
+		return "read-write", nil
+	case "admin":
+		return "admin", nil
+	default:
+		return "", fmt.Errorf("%w: %q", ErrScope, scope)
+	}
+}
+
+// Token is an entry the daemon admits.
+type Token struct {
+	Digest [sha256.Size]byte
+	// Scope is read-only, read-write or admin.
+	Scope string
+}
+
 // Accepted returns the tokens the daemon admits, and how many entries it does
 // not because they are in the earlier format.
-func (f *File) Accepted() ([]ScopedToken, int) {
-	var tokens []ScopedToken
+func (f *File) Accepted() ([]Token, int) {
+	var tokens []Token
 	old := 0
 	for _, entry := range f.Tokens {
 		if entry.Old() {
 			old++
 			continue
 		}
-		token := ScopedToken{}
-		token.Scope, _ = parseScope(entry.Scope) // ParseFile checked both
+		token := Token{}
+		token.Scope, _ = canonicalScope(entry.Scope) // ParseFile checked both
 		_, _ = hex.Decode(token.Digest[:], []byte(entry.SHA256))
 		tokens = append(tokens, token)
 	}
@@ -206,34 +259,38 @@ func (f *File) Encode() ([]byte, error) {
 }
 
 // ForRestored is what the token file must hold once an update has put back the
-// data directory of an older release. That is current, unless restored is in the
-// earlier format: the release that wrote it reads no other, so then it is
-// restored without the tokens current no longer has.
-func ForRestored(current, restored []byte) ([]byte, error) {
-	// A restored file that does not parse has no old entry to keep.
-	if older, err := ParseFile(restored); err == nil && slices.ContainsFunc(older.Tokens, Entry.Old) {
-		return withoutRevoked(older, current)
-	}
-
-	return current, nil
-}
-
-// withoutRevoked is older without the tokens current no longer has.
-func withoutRevoked(older File, current []byte) ([]byte, error) {
+// data directory of an older release, and the names of the tokens of current that
+// stop working with it. restored is the file that release had, nil for none.
+//
+// A release that kept digests gets current. Only a digest in restored shows
+// that, since the releases before cannot read one: they get their own entries,
+// less the tokens current no longer has, and otherwise a file without tokens.
+func ForRestored(current, restored []byte) ([]byte, []string, error) {
 	now, err := ParseFile(current)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	scopes := make(map[string]string, len(now.Tokens))
-	for _, entry := range now.Tokens {
-		scopes[entry.digest()] = entry.Scope
+	// One that is missing or does not parse has no entry to keep.
+	older, _ := ParseFile(restored)
+	if slices.ContainsFunc(older.Tokens, func(entry Entry) bool { return !entry.Old() }) {
+		return current, nil, nil
 	}
-	var kept File
+	values := make(map[string]string, len(older.Tokens))
 	for _, entry := range older.Tokens {
-		if scope, ok := scopes[entry.digest()]; ok && entry.Old() {
-			kept.Tokens = append(kept.Tokens, Entry{Value: entry.Value, Scope: scope})
+		values[entry.digest()] = entry.Value
+	}
+	var (
+		kept File
+		lost []string
+	)
+	for _, entry := range now.Tokens {
+		if value, ok := values[entry.digest()]; ok {
+			kept.Tokens = append(kept.Tokens, Entry{Value: value, Scope: entry.Scope})
+		} else {
+			lost = append(lost, cmp.Or(entry.Name, "a token without a name"))
 		}
 	}
+	raw, err := kept.Encode()
 
-	return kept.Encode()
+	return raw, lost, err
 }

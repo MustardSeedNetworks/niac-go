@@ -15,7 +15,7 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/MustardSeedNetworks/niac-go/internal/api/tokenstore"
+	"github.com/MustardSeedNetworks/niac-go/internal/tokenfile"
 	"github.com/MustardSeedNetworks/niac-go/internal/updatepolicy"
 )
 
@@ -66,13 +66,13 @@ func tokenFilePath(flag string) (string, error) {
 }
 
 // addToFile puts one entry in the token file.
-func addToFile(flag string, entry tokenstore.Entry) (string, error) {
+func addToFile(flag string, entry tokenfile.Entry) (string, error) {
 	path, err := tokenFilePath(flag)
 	if err != nil {
 		return "", err
 	}
 
-	return path, tokenstore.EditFile(path, func(file *tokenstore.File) error { return file.Add(entry) })
+	return path, tokenfile.EditFile(path, func(file *tokenfile.File) error { return file.Add(entry) })
 }
 
 func addTokenFlags(cmd *cobra.Command, name, scope *string) {
@@ -92,8 +92,8 @@ It is printed this once: NIAC keeps only the digest.`,
 		Example: `  sudo niac token create --name backup-script --scope read-write`,
 		Args:    cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			token := tokenstore.NewToken()
-			entry, err := tokenstore.NewEntry(name, token, scope)
+			token := tokenfile.NewToken()
+			entry, err := tokenfile.NewEntry(name, token, scope)
 			if err != nil {
 				return err
 			}
@@ -126,7 +126,8 @@ token file holds for it. With --save, put the entry in the token file instead.
 
 Use it to keep a token that scripts already have. --save replaces an entry for
 the same token in the format of earlier releases, which held the token itself,
-so the scripts go on working. The token is never taken from the command line,
+so the scripts go on working. A token of fewer than 32 characters is refused:
+make a new one with 'niac token create'. The token is never taken from the command line,
 where other accounts could see it.`,
 		Example: `  # Keep a token scripts already use
   sudo niac token hash --name backup-script --scope read-write --save < token.txt`,
@@ -136,7 +137,7 @@ where other accounts could see it.`,
 			if err != nil {
 				return err
 			}
-			entry, err := tokenstore.NewEntry(name, token, scope)
+			entry, err := tokenfile.NewEntry(name, token, scope)
 			if err != nil {
 				return err
 			}
@@ -184,8 +185,10 @@ func firstLine(in io.Reader) (string, error) {
 
 func newTokenListCmd(file *string) *cobra.Command {
 	return &cobra.Command{
-		Use:     "list",
-		Short:   "List the tokens in the token file by name and scope",
+		Use:   "list",
+		Short: "List the tokens in the token file by name and scope",
+		Long: `List the tokens in the token file by name and scope, and whether the daemon
+accepts each one. The tokens themselves are not in the file.`,
 		Example: `  sudo niac token list`,
 		Args:    cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
@@ -193,7 +196,7 @@ func newTokenListCmd(file *string) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			held, err := tokenstore.ReadFile(path)
+			held, err := tokenfile.ReadFile(path)
 			if err != nil {
 				return err
 			}
@@ -216,8 +219,10 @@ func newTokenListCmd(file *string) *cobra.Command {
 func newTokenRevokeCmd(file *string) *cobra.Command {
 	var name string
 	cmd := &cobra.Command{
-		Use:     "revoke",
-		Short:   "Remove a token from the token file",
+		Use:   "revoke",
+		Short: "Remove a token from the token file",
+		Long: `Remove a token from the token file. The daemon stops accepting it within
+seconds, without a restart.`,
 		Example: `  sudo niac token revoke --name backup-script`,
 		Args:    cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
@@ -225,7 +230,7 @@ func newTokenRevokeCmd(file *string) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			err = tokenstore.EditFile(path, func(held *tokenstore.File) error {
+			err = tokenfile.EditFile(path, func(held *tokenfile.File) error {
 				if !held.Revoke(name) {
 					return fmt.Errorf("%s has no token named %q; `niac token list` shows the names", path, name)
 				}

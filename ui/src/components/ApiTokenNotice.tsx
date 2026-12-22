@@ -4,10 +4,10 @@ import { Trans, useTranslation } from 'react-i18next';
 import { type ApiTokenStatus, fetchApiTokenStatus } from '../api/api-tokens';
 
 /**
- * Shown on every Settings tab while the API token file holds tokens in the
- * format of earlier releases. The daemon runs without them after an upgrade, so
- * the scripts that use them fail until an administrator converts them. A failed
- * check shows nothing: it is not what the operator opened Settings for.
+ * Shown to an administrator on every Settings tab while the daemon accepts fewer
+ * API tokens than expected, so scripts fail: the token file does not load, or it
+ * holds tokens in the format of earlier releases. A failed check shows nothing:
+ * it is not what the operator opened Settings for.
  */
 export function ApiTokenNotice(): ReactElement | null {
   const { t } = useTranslation('settings');
@@ -19,15 +19,15 @@ export function ApiTokenNotice(): ReactElement | null {
     return () => controller.abort();
   }, []);
 
-  if (!status?.notAccepted) return null;
+  if (!status || !(status.notAccepted || status.problem)) return null;
   return (
-    <Alert tone="warning" data-testid="api-token-notice">
+    <Alert tone={status.problem ? 'error' : 'warning'} data-testid="api-token-notice">
       <Trans
-        i18nKey="apiTokens.notAccepted"
+        i18nKey={status.problem ? 'apiTokens.unreadable' : 'apiTokens.notAccepted'}
         ns="settings"
         t={t}
         count={status.notAccepted}
-        values={{ file: status.file }}
+        values={{ file: status.file, problem: status.problem }}
         components={{ code: <code className="break-all" /> }}
       />
     </Alert>

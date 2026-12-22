@@ -12,6 +12,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/api/tokenstore"
+	"github.com/MustardSeedNetworks/niac-go/internal/tokenfile"
 )
 
 func runToken(t *testing.T, stdin string, args ...string) (string, error) {
@@ -30,7 +31,7 @@ func runToken(t *testing.T, stdin string, args ...string) (string, error) {
 
 func TestTokenCommands(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "tokens.json")
-	const existing = "existing-token-0123456789"
+	const existing = "existing-token-0123456789-0123456789"
 	old := `{"tokens":[{"value":"` + existing + `","scope":"read-write"}]}`
 	if err := os.WriteFile(path, []byte(old), 0o600); err != nil {
 		t.Fatal(err)
@@ -61,11 +62,11 @@ func TestTokenCommands(t *testing.T) {
 	if strings.Contains(string(raw), existing) || strings.Contains(string(raw), created) {
 		t.Errorf("the file holds a token itself: %s", raw)
 	}
-	file, err := tokenstore.ReadFile(path)
+	file, err := tokenfile.ReadFile(path)
 	if err != nil {
 		t.Fatal(err)
 	}
-	tokens, refused := file.Accepted()
+	tokens, refused := tokenstore.FromFile(file)
 	store := tokenstore.NewTokenStore(tokens)
 	if scope, ok := store.Lookup(existing); !ok || scope != tokenstore.ScopeReadWrite || refused != 0 {
 		t.Errorf("the existing token: %v %v, %d not accepted", scope, ok, refused)

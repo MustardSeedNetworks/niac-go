@@ -554,8 +554,8 @@ type Server struct {
 	// tokenFileErr is why ServerConfig.TokenFile did not load; Start refuses
 	// to serve with it set.
 	tokenFileErr error
-	// oldTokens counts the token file's entries that are not accepted.
-	oldTokens atomic.Int64
+	// tokenFile is what the server last made of ServerConfig.TokenFile.
+	tokenFile tokenFileState
 	// account is the human login: the administrator, setup, recovery and
 	// browser sessions. Opened by Start; nil before it.
 	account *account.Account

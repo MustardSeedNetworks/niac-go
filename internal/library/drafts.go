@@ -13,6 +13,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/MustardSeedNetworks/niac-go/internal/filelock"
 )
 
 const (
@@ -323,48 +325,10 @@ func (l *Library) createDraftTemp() (string, *os.File, error) {
 // safe to embed directly in the lock file's name.
 func (l *Library) acquireDraftLock(trimmed string, exclusive bool) (func(), error) {
 	leaf := "." + trimmed + ".lock"
-	file, err := l.openOrCreateDraftLockFile(leaf)
+	release, err := filelock.Acquire(l.draftRoot, leaf, exclusive)
 	if err != nil {
-		return nil, fmt.Errorf("open draft lock: %w", err)
+		return nil, fmt.Errorf("lock draft: %w", err)
 	}
-	unlock, err := lockDraftFile(file, exclusive)
-	if err != nil {
-		_ = file.Close()
-		return nil, fmt.Errorf("lock drafts: %w", err)
-	}
-	return func() {
-		unlock()
-		_ = file.Close()
-	}, nil
-}
 
-// openOrCreateDraftLockFile opens a per-draft lock file, creating it on
-// first use.
-//
-// os.Root.OpenFile(O_CREATE) is not safe to call concurrently from two
-// separate *os.Root handles on the same not-yet-existing path: on the very
-// first creation it can spuriously fail with ErrNotExist instead of either
-// creating the file or finding it already created (reproduced directly
-// against os.Root outside this package — two Root handles opened on the
-// same directory, racing O_CREATE on a name neither has created yet). This
-// only affects the first-ever open of a given lock file; once it exists,
-// concurrent O_CREATE opens are fine. The old single library-wide ".lock"
-// never hit this because bootstrap created it once, synchronously, before
-// any operation could race for it — the per-name lock files created here
-// have no such upfront moment, so callers retry through the transient
-// ErrNotExist instead.
-func (l *Library) openOrCreateDraftLockFile(leaf string) (*os.File, error) {
-	const attempts = 20
-	var lastErr error
-	for range attempts {
-		file, err := l.draftRoot.OpenFile(leaf, os.O_RDWR|os.O_CREATE, draftFileMode)
-		if err == nil {
-			return file, nil
-		}
-		if !errors.Is(err, fs.ErrNotExist) {
-			return nil, err
-		}
-		lastErr = err
-	}
-	return nil, fmt.Errorf("after %d attempts: %w", attempts, lastErr)
+	return release, nil
 }

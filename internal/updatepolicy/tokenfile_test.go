@@ -18,6 +18,7 @@ import (
 	"github.com/MustardSeedNetworks/roots/pkg/release"
 	"github.com/MustardSeedNetworks/roots/pkg/update"
 
+	"github.com/MustardSeedNetworks/niac-go/internal/tokenfile"
 	"github.com/MustardSeedNetworks/niac-go/internal/updatepolicy"
 )
 
@@ -158,55 +159,117 @@ func (i install) carries(text string) []string {
 	return found
 }
 
+// secret is the token called name in these tests.
+func secret(name string) string { return name + strings.Repeat("-0123456789", 3) }
+
+// digestFile is a token file of this release, oldFile one of those before it,
+// which held the tokens themselves.
+func digestFile(t *testing.T, names ...string) string {
+	t.Helper()
+	var file tokenfile.File
+	for _, name := range names {
+		entry, err := tokenfile.NewEntry(name, secret(name), "admin")
+		if err == nil {
+			err = file.Add(entry)
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	return encode(t, file)
+}
+
+func oldFile(t *testing.T, names ...string) string {
+	t.Helper()
+	var file tokenfile.File
+	for _, name := range names {
+		file.Tokens = append(file.Tokens, tokenfile.Entry{Value: secret(name), Scope: "admin"})
+	}
+	return encode(t, file)
+}
+
+func encode(t *testing.T, file tokenfile.File) string {
+	t.Helper()
+	raw, err := file.Encode()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(raw)
+}
+
 func TestRollbackKeepsTheCurrentTokenFile(t *testing.T) {
 	for _, name := range []string{"tokens.json", "Automation Tokens.JSON", filepath.Join("private", "api", "tokens.json")} {
 		t.Run(name, func(t *testing.T) {
 			i := newInstall(t, fakeRelease{})
-			i.write(name, "kept removed")
+			before, current := digestFile(t, "kept", "removed"), digestFile(t, "kept", "added")
+			i.write(name, before)
 			i.write("niac.db", "before")
 			i.record(name)
 			i.update()
-			i.write(name, "kept added")
+			i.write(name, current)
 			i.write("niac.db", "after")
 
 			i.rollBack()
 
-			if got := i.read(name); got != "kept added" {
+			if got := i.read(name); got != current {
 				t.Errorf("token file = %q, want the current one", got)
 			}
 			if got := i.read("niac.db"); got != "before" {
 				t.Errorf("database = %q, want the restored one", got)
 			}
-			if found := i.carries("removed"); len(found) > 0 {
+			if found := i.carries(`"removed"`); len(found) > 0 {
 				t.Errorf("a removed token is still in %v", found)
 			}
+			if err := i.finish(); err != nil {
+				t.Errorf("the rollback reports %v", err)
+			}
 		})
+	}
+}
+
+// A release from before digests gets its own entries back, less the removed
+// ones, and the rollback names the tokens it cannot read.
+func TestRollbackToAReleaseFromBeforeDigests(t *testing.T) {
+	i := newInstall(t, fakeRelease{})
+	i.write("tokens.json", oldFile(t, "kept", "removed"))
+	i.record("tokens.json")
+	i.update()
+	i.write("tokens.json", digestFile(t, "kept", "added", "second"))
+
+	i.rollBack()
+
+	if got := i.read("tokens.json"); got != oldFile(t, "kept") {
+		t.Errorf("token file = %s", got)
+	}
+	err := i.finish()
+	if !errors.Is(err, updatepolicy.ErrTokensDropped) || !strings.HasSuffix(err.Error(), ": added, second") {
+		t.Errorf("the rollback reports %v, want the tokens that stopped working", err)
 	}
 }
 
 func TestRollbackFollowsATokenFileMadeOrDeletedSinceTheUpdate(t *testing.T) {
 	name := filepath.Join("private", "tokens.json")
 
+	// Nothing shows that the older release reads digests, so it gets none.
 	made := newInstall(t, fakeRelease{})
 	made.update()
-	made.write(name, "added")
+	made.write(name, digestFile(t, "added"))
 	made.record(name)
 	made.rollBack()
-	if got := made.read(name); got != "added" {
-		t.Errorf("a token file made since the update = %q after the rollback", got)
+	made.wantNoTokens(name)
+	if err := made.finish(); !errors.Is(err, updatepolicy.ErrTokensDropped) || !strings.Contains(err.Error(), "added") {
+		t.Errorf("the rollback reports %v, want the token that stopped working", err)
 	}
 
 	deleted := newInstall(t, fakeRelease{})
-	deleted.write(name, "removed")
+	deleted.write(name, oldFile(t, "removed"))
 	deleted.record(name)
 	deleted.update()
 	if err := os.Remove(filepath.Join(deleted.dataDir, name)); err != nil {
 		t.Fatal(err)
 	}
 	deleted.rollBack()
-	if got := deleted.read(name); got != "" {
-		t.Errorf("a deleted token file came back as %q", got)
-	}
+	deleted.wantNoTokens(name)
 }
 
 func TestRollbackLeavesTheLogAlone(t *testing.T) {
@@ -226,12 +289,13 @@ func TestRollbackLeavesTheLogAlone(t *testing.T) {
 // A failed update is undone within the minute, but the same rule holds.
 func TestUndoneUpdateKeepsTheTokenFile(t *testing.T) {
 	i := newInstall(t, fakeRelease{fail: "0.2.0"})
-	i.write("tokens.json", "current")
+	current := digestFile(t, "current")
+	i.write("tokens.json", current)
 	i.record("tokens.json")
 	if _, err := i.updater.Run(t.Context()); !errors.Is(err, update.ErrRolledBack) {
 		t.Fatalf("update = %v, want ErrRolledBack", err)
 	}
-	if got := i.read("tokens.json"); got != "current" {
+	if got := i.read("tokens.json"); got != current {
 		t.Errorf("token file = %q", got)
 	}
 	if err := i.finish(); err != nil {
@@ -239,22 +303,22 @@ func TestUndoneUpdateKeepsTheTokenFile(t *testing.T) {
 	}
 }
 
-// wantNoTokens checks the token file is a valid one without tokens: the daemon
-// refuses to start on a missing or damaged one.
+// wantNoTokens checks the token file loads, as the daemon refuses to start on
+// one that does not, and holds no token.
 func (i install) wantNoTokens(name string) {
 	i.t.Helper()
-	if got := i.read(name); got != `{"tokens":[]}`+"\n" {
-		i.t.Errorf("token file = %q, want no tokens", got)
+	raw := i.read(name)
+	file, err := tokenfile.ParseFile([]byte(raw))
+	if err != nil || len(file.Tokens) != 0 {
+		i.t.Errorf("token file = %q, %v; want a valid one without tokens", raw, err)
 	}
 }
-
-const revokedToken = `{"tokens":[{"value":"revoked-since-the-update","scope":"admin"}]}`
 
 // The older token file must not stand in for one that could not be kept: a
 // token in it may have been removed since. The way back still finishes.
 func TestRollbackDropsTokensItCannotKeep(t *testing.T) {
 	i := newInstall(t, fakeRelease{})
-	i.write("tokens.json", revokedToken)
+	i.write("tokens.json", oldFile(t, "revoked"))
 	i.record("tokens.json")
 	i.update()
 	i.write("tokens.json", strings.Repeat(" ", 1<<20)+"x")
@@ -270,10 +334,11 @@ func TestRollbackDropsTokensItCannotKeep(t *testing.T) {
 
 func TestRollbackKeepsATokenFileOfExactlyTheLimit(t *testing.T) {
 	i := newInstall(t, fakeRelease{})
-	i.write("tokens.json", "older")
+	i.write("tokens.json", digestFile(t, "older"))
 	i.record("tokens.json")
 	i.update()
-	current := strings.Repeat("x", 1<<20)
+	current := digestFile(t, "current")
+	current += strings.Repeat(" ", 1<<20-len(current))
 	i.write("tokens.json", current)
 
 	i.rollBack()
@@ -298,7 +363,7 @@ func TestUndoneUpdateWithoutTheNewerStateDropsTheTokens(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			i := newInstall(t, fakeRelease{})
-			i.write("tokens.json", revokedToken)
+			i.write("tokens.json", oldFile(t, "revoked"))
 			if tc.recorded {
 				i.record("tokens.json")
 			}

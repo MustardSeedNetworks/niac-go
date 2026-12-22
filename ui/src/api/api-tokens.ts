@@ -1,8 +1,11 @@
 import { request } from './requestCore';
 
-/** Tokens in the token file that the daemon does not accept, and which file. */
+/** API tokens the daemon does not accept, and the file they are in. */
 export interface ApiTokenStatus {
+  /** Entries in the format of an earlier release. */
   notAccepted: number;
+  /** Why the file does not load; no token in it works. */
+  problem?: string;
   file?: string;
 }
 

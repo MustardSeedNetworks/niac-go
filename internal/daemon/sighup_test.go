@@ -16,7 +16,7 @@ import (
 	"time"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/api"
-	"github.com/MustardSeedNetworks/niac-go/internal/api/tokenstore"
+	"github.com/MustardSeedNetworks/niac-go/internal/tokenfile"
 )
 
 // writeTokenFile drops a single-token JSON document on disk with the
@@ -26,7 +26,7 @@ func writeTokenFile(t *testing.T, dir, value, scope string) string {
 	t.Helper()
 	path := filepath.Join(dir, "tokens.json")
 	body, err := json.Marshal(map[string]any{
-		"tokens": []tokenstore.Entry{testEntry(t, value, scope)},
+		"tokens": []tokenfile.Entry{testEntry(t, value, scope)},
 	})
 	if err != nil {
 		t.Fatalf("marshal token file body: %v", err)
@@ -137,8 +137,8 @@ func newRotationDaemon(t *testing.T, tokenFile string) (*Daemon, string, *http.C
 //   - ReloadTokens returns the count of active tokens after the swap.
 func TestDaemon_ReloadTokens_RotatesTokenFile(t *testing.T) {
 	tmpDir := t.TempDir()
-	const initialToken = "initial-rw-12345"
-	const rotatedToken = "rotated-rw-67890"
+	const initialToken = "initial-rw-12345-0123456789-0123456789"
+	const rotatedToken = "rotated-rw-67890-0123456789-0123456789"
 
 	tokenPath := writeTokenFile(t, tmpDir, initialToken, "read-write")
 	d, addr, client := newRotationDaemon(t, tokenPath)
@@ -175,18 +175,16 @@ func TestDaemon_ReloadTokens_RotatesTokenFile(t *testing.T) {
 	}
 }
 
-// TestDaemon_ReloadTokens_PreservesPreviousTokensOnBadFile pins the
-// fail-safe behaviour ReloadTokens promises in its doc comment:
-// "On error the previously-active tokens stay in effect — the caller
-// (typically the SIGHUP handler in cmd/niac) should log and keep
-// serving."
+// TestDaemon_ReloadTokens_RefusesTheTokensOfABadFile pins what
+// ReloadTokens promises in its doc comment: on error no API token is
+// accepted, and the daemon keeps serving.
 //
 // We trigger a load failure by widening the token file's permissions
 // past 0o077 (LoadTokenFile refuses anything broader than 0o600) and
-// confirm the original token still unlocks /api/v1/stats afterwards.
-func TestDaemon_ReloadTokens_PreservesPreviousTokensOnBadFile(t *testing.T) {
+// confirm the original token no longer unlocks /api/v1/stats.
+func TestDaemon_ReloadTokens_RefusesTheTokensOfABadFile(t *testing.T) {
 	tmpDir := t.TempDir()
-	const originalToken = "kept-after-bad-reload"
+	const originalToken = "kept-after-bad-reload-0123456789-0123456789"
 
 	tokenPath := writeTokenFile(t, tmpDir, originalToken, "read-write")
 	d, addr, client := newRotationDaemon(t, tokenPath)
@@ -202,19 +200,19 @@ func TestDaemon_ReloadTokens_PreservesPreviousTokensOnBadFile(t *testing.T) {
 	if err == nil {
 		t.Fatal("ReloadTokens accepted a world-readable file; expected refusal")
 	}
-	if !errors.Is(err, tokenstore.ErrTokenFileWorldReadable) {
+	if !errors.Is(err, tokenfile.ErrWorldReadable) {
 		t.Errorf("ReloadTokens returned %v, want ErrTokenFileWorldReadable", err)
 	}
 
-	if got := authedRequest(t, client, addr, originalToken); got != http.StatusOK {
-		t.Errorf("post-failed-reload: GET /api/v1/csrf-token = %d, want 200 (prior token must still work)", got)
+	if got := authedRequest(t, client, addr, originalToken); got != http.StatusUnauthorized {
+		t.Errorf("post-failed-reload: GET /api/v1/csrf-token = %d, want 401", got)
 	}
 }
 
 func mustMarshalSingleToken(t *testing.T, value, scope string) []byte {
 	t.Helper()
 	body, err := json.Marshal(map[string]any{
-		"tokens": []tokenstore.Entry{testEntry(t, value, scope)},
+		"tokens": []tokenfile.Entry{testEntry(t, value, scope)},
 	})
 	if err != nil {
 		t.Fatalf("marshal token file body: %v", err)
@@ -222,9 +220,9 @@ func mustMarshalSingleToken(t *testing.T, value, scope string) []byte {
 	return body
 }
 
-func testEntry(t *testing.T, value, scope string) tokenstore.Entry {
+func testEntry(t *testing.T, value, scope string) tokenfile.Entry {
 	t.Helper()
-	entry, err := tokenstore.NewEntry("test", value, scope)
+	entry, err := tokenfile.NewEntry("test", value, scope)
 	if err != nil {
 		t.Fatal(err)
 	}

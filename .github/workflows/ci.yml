@@ -253,6 +253,7 @@ jobs:
       windows-vet-only-command: go vet ./internal/api/...
       windows-test-command: |
         go test ./internal/api/ -run '^TestStartServesHTTP2AndRedirectsPlaintext$' -v
+        go test ./internal/tokenfile/ -count=1 -v
         go test ./internal/packetdecode/ -v
         go test ./internal/updatepolicy/ -run 'Token|LeavesTheLog' -count=1 -v
         go test ./internal/protocols/snmp -run '^TestRecording' -v

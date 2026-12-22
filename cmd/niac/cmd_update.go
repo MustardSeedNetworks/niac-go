@@ -64,8 +64,9 @@ as soon as the last simulation is stopped.
 
 A rollback puts the data directory back as it was before the update, except for
 the log and the API token file, which stay as they are now: a token removed
-since the update stays removed. The next update deletes the copy the last one
-kept.
+since the update stays removed. One made since stops working if the older release
+cannot read it, and the outcome names it. The next update deletes the copy the
+last one kept.
 
 A release that was rolled back is not installed again automatically. Running
 the update by hand installs it anyway, and says so.

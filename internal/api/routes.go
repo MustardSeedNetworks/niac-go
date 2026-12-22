@@ -12,6 +12,7 @@ import (
 	"github.com/MustardSeedNetworks/roots/pkg/supervise"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/api/account"
+	"github.com/MustardSeedNetworks/niac-go/internal/api/auth"
 	"github.com/MustardSeedNetworks/niac-go/internal/api/sse"
 )
 
@@ -534,6 +535,13 @@ func (s *Server) registerReadOnlyRoutes(reg *route.Registrar) {
 		},
 	})
 	s.registerTopologyReadOnlyRoutes(reg)
+	// A route's Scope leaves its reads to any token; these are an administrator's.
+	reg.Register(route.Route{
+		Path:    "/api/v1/api-tokens",
+		Handler: auth.RequireAdmin(s.logger, s.clientIP, errorFunc, s.handleAPITokens),
+		Auth:    true,
+		Methods: []string{http.MethodGet},
+	})
 }
 
 func (s *Server) registerTopologyReadOnlyRoutes(reg *route.Registrar) {
@@ -642,7 +650,6 @@ func (s *Server) registerTopologyReadOnlyRoutes(reg *route.Registrar) {
 		{Path: "/api/v1/neighbors", Handler: s.handleNeighbors, Auth: true, Methods: []string{http.MethodGet}},
 		// #762: scope discovery — safe GET, no CSRF / write wrappers needed.
 		{Path: "/api/v1/auth/scope", Handler: s.handleAuthScope, Auth: true, Methods: []string{http.MethodGet}},
-		{Path: "/api/v1/api-tokens", Handler: s.handleAPITokens, Auth: true, Methods: []string{http.MethodGet}},
 	})
 }
 

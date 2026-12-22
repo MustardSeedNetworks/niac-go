@@ -84,6 +84,9 @@ $f = "$env:ProgramData\NiAC\tokens.json"
   niac token hash --name backup-script --scope read-write --save --token-file $f
 ```
 
+A token of fewer than 32 characters is refused, since its digest could be
+guessed: make a new one with `niac token create` and put it in the scripts.
+
 Each run converts one token; run it again, with the next name, until
 `niac token list` shows no token that is not accepted. The daemon accepts a
 converted token within seconds, without a restart.
@@ -91,7 +94,8 @@ converted token within seconds, without a restart.
 Two limits when going back to an earlier release:
 
 - An update's rollback keeps the older file, without the tokens removed since.
-  A token made after the update is not in it.
+  The earlier release cannot read a token made after the update, so it stops
+  working; the outcome in Settings and the host's log name each one.
 - A token file outside the data directory, such as `/etc/niac/tokens.json`, is
   not part of an update or its rollback, and the earlier release cannot read a
   converted one. Keep a copy of the old file until you are sure you will not go

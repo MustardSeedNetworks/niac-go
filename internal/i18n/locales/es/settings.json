@@ -176,6 +176,7 @@
   },
   "apiTokens": {
     "notAccepted_one": "{{count}} token de API en <code>{{file}}</code> tiene el formato de una versión anterior y no se acepta, por lo que los scripts que lo usan no pueden iniciar sesión. Conviértalo con <code>niac token hash --save</code>.",
-    "notAccepted_other": "{{count}} tokens de API en <code>{{file}}</code> tienen el formato de una versión anterior y no se aceptan, por lo que los scripts que los usan no pueden iniciar sesión. Convierta cada uno con <code>niac token hash --save</code>."
+    "notAccepted_other": "{{count}} tokens de API en <code>{{file}}</code> tienen el formato de una versión anterior y no se aceptan, por lo que los scripts que los usan no pueden iniciar sesión. Convierta cada uno con <code>niac token hash --save</code>.",
+    "unreadable": "El archivo de tokens de API <code>{{file}}</code> no se puede cargar, así que ningún token de API funciona y los scripts no pueden iniciar sesión: {{problem}}"
   }
 }

@@ -5,6 +5,8 @@ import (
 	"strconv"
 	"sync"
 	"testing"
+
+	"github.com/MustardSeedNetworks/niac-go/internal/tokenfile"
 )
 
 // TestTokenStore_LookupAndReplace exercises both the lock-free read
@@ -151,20 +153,37 @@ func TestRequiredScopeForMethod(t *testing.T) {
 	}
 }
 
-// TestParseScope_Admin proves the admin scope round-trips through the
-// JSON parser. The hyphen / underscore / case variants exercised by the
-// read-only and read-write cases don't apply here — there's only one
-// canonical spelling for the admin tier.
-func TestParseScope_Admin(t *testing.T) {
+// Every scope of the file must reach the store as itself, and a digest must not
+// work as a token.
+func TestFromFile(t *testing.T) {
 	t.Parallel()
-	scope, err := parseScope("admin")
-	if err != nil {
-		t.Fatalf("parseScope(admin): %v", err)
+	const old = "old-format-token-0123456789-0123456789"
+	file := tokenfile.File{Tokens: []tokenfile.Entry{{Value: old, Scope: "admin"}}}
+	want := map[string]TokenScope{}
+	for _, scope := range []TokenScope{ScopeReadOnly, ScopeReadWrite, ScopeAdmin} {
+		token := tokenfile.NewToken()
+		entry, err := tokenfile.NewEntry(scope.String(), token, scope.String())
+		if err == nil {
+			err = file.Add(entry)
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		want[token] = scope
 	}
-	if scope != ScopeAdmin {
-		t.Errorf("parseScope(admin) = %v, want ScopeAdmin", scope)
+	tokens, notAccepted := FromFile(file)
+	if notAccepted != 1 {
+		t.Errorf("not accepted = %d, want 1", notAccepted)
 	}
-	if got := ScopeAdmin.String(); got != "admin" {
-		t.Errorf("ScopeAdmin.String() = %q, want %q", got, "admin")
+	store := NewTokenStore(tokens)
+	for token, scope := range want {
+		if got, ok := store.Lookup(token); !ok || got != scope {
+			t.Errorf("Lookup = %v, %v; want %v", got, ok, scope)
+		}
+	}
+	for _, refused := range []string{old, file.Tokens[0].SHA256, file.Tokens[1].SHA256, ""} {
+		if _, ok := store.Lookup(refused); ok {
+			t.Errorf("%q signs in", refused)
+		}
 	}
 }

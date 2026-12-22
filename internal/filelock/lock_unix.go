@@ -1,6 +1,6 @@
 //go:build darwin || linux
 
-package library
+package filelock
 
 import (
 	"os"
@@ -8,7 +8,7 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-func lockDraftFile(file *os.File, exclusive bool) (func(), error) {
+func lock(file *os.File, exclusive bool) (func(), error) {
 	mode := unix.LOCK_SH
 	if exclusive {
 		mode = unix.LOCK_EX

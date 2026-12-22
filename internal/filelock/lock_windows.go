@@ -1,6 +1,6 @@
 //go:build windows
 
-package library
+package filelock
 
 import (
 	"os"
@@ -8,7 +8,7 @@ import (
 	"golang.org/x/sys/windows"
 )
 
-func lockDraftFile(file *os.File, exclusive bool) (func(), error) {
+func lock(file *os.File, exclusive bool) (func(), error) {
 	overlapped := &windows.Overlapped{}
 	handle := windows.Handle(file.Fd())
 	var flags uint32

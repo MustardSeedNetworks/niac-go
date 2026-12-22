@@ -26,7 +26,7 @@ Prometheus metrics share the daemon's HTTPS listener at `/metrics`; there is no 
 
 | Method | Path | Description |
 | - | - | - |
-| `GET` | `/api/v1/api-tokens` | How many tokens in the token file are not accepted because of their format |
+| `GET` | `/api/v1/api-tokens` | Why the token file does not load, and how many of its tokens are not accepted because of their format. Administrators only |
 | `GET` | `/api/v1/stats` | Live packet counters, interface info, NIAC version |
 | `GET` | `/api/v1/devices` | Device inventory (type, IPs, enabled protocols) |
 | `GET` | `/api/v1/history` | Recent runs persisted to BoltDB |

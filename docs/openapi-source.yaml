@@ -507,6 +507,17 @@ operations:
   GET /api/v1/topology/export:
     summary: Export the topology
     tags: [Topology]
+  GET /api/v1/api-tokens:
+    summary: Which API tokens NIAC does not accept
+    description: Requires an admin-scoped token.
+    tags: [Authentication]
+    responses:
+      "403":
+        description: Admin scope required.
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Error"
   GET /api/v1/replay:
     summary: PCAP replay status
     tags: [Replay]
