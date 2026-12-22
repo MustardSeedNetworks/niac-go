@@ -8,6 +8,12 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"os/user"
+	"path/filepath"
+	"runtime"
+	"slices"
+	"strconv"
+	"strings"
 
 	"github.com/MustardSeedNetworks/roots/pkg/credstore"
 	"github.com/MustardSeedNetworks/roots/pkg/instance"
@@ -15,6 +21,7 @@ import (
 	"github.com/MustardSeedNetworks/roots/pkg/update"
 	"github.com/spf13/cobra"
 
+	"github.com/MustardSeedNetworks/niac-go/internal/api"
 	"github.com/MustardSeedNetworks/niac-go/internal/api/account"
 	"github.com/MustardSeedNetworks/niac-go/internal/updatepolicy"
 )
@@ -143,6 +150,29 @@ func dataDirTrust(dataDir string) (securedir.Options, error) {
 		return securedir.Options{}, err
 	}
 	return readerTrust(dataDir, trust), nil
+}
+
+// readerTrust adds the packaged service account to trust when dataDir is that
+// account's state directory, for a root verb that only reads it, such as the
+// setup-complete check. It must not reach anything that writes there: a file
+// root created would be one the daemon cannot read. Only the Linux package
+// creates an account.
+func readerTrust(dataDir string, trust securedir.Options) securedir.Options {
+	if runtime.GOOS != "linux" || !withinDir(filepath.Clean(dataDir), packagedDataDir) {
+		return trust
+	}
+	account, err := user.Lookup(api.ServiceAccount)
+	if err != nil {
+		return trust
+	}
+	if uid, parseErr := strconv.Atoi(account.Uid); parseErr == nil {
+		trust.ExtraTrustedUIDs = append(slices.Clone(trust.ExtraTrustedUIDs), uid)
+	}
+	return trust
+}
+
+func withinDir(path, dir string) bool {
+	return path == dir || strings.HasPrefix(path, dir+string(filepath.Separator))
 }
 
 // setupComplete is the update gate's setup predicate for the verb, which runs

@@ -2,9 +2,8 @@ package main
 
 // install_ca.go wires the `niac install-ca` cobra subcommand onto roots'
 // truststore.CLI, which owns the flags, the trust-store change and what is
-// printed. niac keeps its policy, and the one thing roots cannot do for it:
-// finding the certificate under niac's own trust rules (findDaemonCert), which
-// accept the packaged Linux service account that roots' securedir refuses.
+// printed. niac keeps its policy, and the search the CLI client shares with it
+// (findDaemonCert).
 //
 // Usage:
 //

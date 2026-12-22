@@ -23,16 +23,21 @@ func ServiceDirNames() httpserver.ServiceDirNames {
 	return httpserver.ServiceDirNames{Darwin: "niac", Linux: "niac", Windows: "NiAC"}
 }
 
+// ServiceAccount is the account the Linux package creates and runs the daemon
+// as (deploy/nfpm/preinstall.sh, deploy/systemd/niac.service).
+const ServiceAccount = "niac"
+
 // CertLocator is the one rule for where niac's certificate lives. The daemon
 // resolves its certificate directory with it and the CLI finds the
 // certificate to pin or trust with it, so they cannot name different files.
 // dir is --cert-dir; empty defers to NIAC_CERT_DIR, then the installed
 // service's directory. The Windows service starts in System32, so on Windows
 // a first run generates its pair in the service directory rather than the
-// working directory.
+// working directory. The packaged Linux service owns its directory as its own
+// account, which Find accepts there beside root and this user.
 func CertLocator(dir string) httpserver.Locator {
 	installed := httpserver.ServiceCertDirs(ServiceDirNames())
-	locator := httpserver.Locator{Dir: dir, EnvVar: CertDirEnv, Candidates: installed}
+	locator := httpserver.Locator{Dir: dir, EnvVar: CertDirEnv, Candidates: installed, ServiceAccount: ServiceAccount}
 	if runtime.GOOS == "windows" && len(installed) > 0 {
 		locator.FirstRun = installed[0]
 	}
