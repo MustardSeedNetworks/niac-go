@@ -1,13 +1,8 @@
 import type { LinkEdge, TopologyCanvasNode } from '@mustardseednetworks/topology-map';
 import { useEffect, useMemo, useState } from 'react';
 
-/**
- * Nodes added to the canvas per frame while a graph first appears. With
- * slices of 60, WebKit's CI page thread blocked 218-348 ms while a pack
- * appeared (pack-scale), over the 200 ms budget; a smaller slice is a shorter
- * commit, at the cost of a few more frames.
- */
-const REVEAL_PER_FRAME = 20;
+/** Nodes added to the canvas per frame while a graph first appears. */
+const REVEAL_PER_FRAME = 60;
 
 /**
  * The nodes and edges to hand React Flow while a graph first appears.

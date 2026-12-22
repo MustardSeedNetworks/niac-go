@@ -28,8 +28,8 @@ describe('useProgressiveReveal', () => {
     const graph = { nodes: nodes(150), edges: chain(150) };
     rerender(graph);
 
-    expect(result.current.nodes).toHaveLength(20);
-    expect(result.current.edges).toHaveLength(19);
+    expect(result.current.nodes).toHaveLength(60);
+    expect(result.current.edges).toHaveLength(59);
     expect(result.current.complete).toBe(false);
     await waitFor(() => expect(result.current.nodes).toBe(graph.nodes));
     expect(result.current.edges).toBe(graph.edges);
@@ -69,7 +69,7 @@ describe('useProgressiveReveal', () => {
           requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
         ),
     );
-    expect(result.current.nodes).toHaveLength(20);
+    expect(result.current.nodes).toHaveLength(60);
 
     rerender({ ...graph, framed: true });
     await waitFor(() => expect(result.current.nodes).toBe(graph.nodes));
