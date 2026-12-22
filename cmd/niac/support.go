@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 
+	"github.com/MustardSeedNetworks/roots/pkg/securedir"
 	"github.com/spf13/cobra"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/api"
@@ -234,11 +235,12 @@ func runSupportBundle(target string, options *supportOptions) error {
 	}, fmt.Sprintf("Support bundle written to %s (%d scenarios)\n", output, len(configs)))
 }
 
-// writeArchiveFile creates the output file, hands it to write, and removes a
+// writeArchiveFile creates the output file, which only the operator and the
+// system's administrators can open, hands it to write, and removes a
 // half-written archive if write fails -- an operator must never mail a
 // truncated bundle believing it complete.
 func writeArchiveFile(output string, write func(*os.File) error, success string) error {
-	file, err := os.OpenFile(output, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+	file, err := securedir.CreateFile(output)
 	if err != nil {
 		return fmt.Errorf("create %s: %w", output, err)
 	}
