@@ -216,6 +216,20 @@ describe('copy', () => {
     expect(row.getAttribute('aria-expanded')).toBe('false');
   });
 
+  it('cancels the copied tick when the row leaves the list', async () => {
+    vi.stubGlobal('navigator', { clipboard: { writeText: vi.fn().mockResolvedValue(undefined) } });
+    const set = vi.spyOn(globalThis, 'setTimeout');
+    const clear = vi.spyOn(globalThis, 'clearTimeout');
+
+    const { unmount } = renderViewer([log()]);
+    fireEvent.click(screen.getByLabelText(/copy/i));
+    const tick = () => set.mock.calls.findIndex(([, ms]) => ms === 2000);
+    await waitFor(() => expect(tick()).toBeGreaterThan(-1));
+
+    unmount();
+    expect(clear).toHaveBeenCalledWith(set.mock.results[tick()]?.value);
+  });
+
   // A refused clipboard (permission, insecure context) must not surface as an
   // uncaught rejection; Vitest fails the run on one.
   it('swallows a refused clipboard write', async () => {
