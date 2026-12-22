@@ -7,10 +7,14 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+
+	"github.com/MustardSeedNetworks/niac-go/internal/pathconfine"
 )
 
 // ErrPathOutsideManagedRoots identifies an API/runtime path outside NIAC-owned storage.
-var ErrPathOutsideManagedRoots = errors.New("configuration path is outside managed roots")
+// It never says whether the path exists.
+var ErrPathOutsideManagedRoots = errors.New(
+	"the scenario, or a file it names, is outside NIAC-managed storage")
 
 // ResolveManagedConfigPath resolves a configuration file and permits it only
 // when its real path remains inside one of the supplied managed roots.
@@ -25,25 +29,13 @@ func ResolveManagedConfigPath(path string, roots []string) (string, error) {
 	if bare, ok := resolveBareNameInRoots(path, roots); ok {
 		absPath = bare
 	}
-	// The roots are operator-trusted, so resolving them here touches nothing
-	// the caller named. Accepting the resolved root as well lets this
-	// function's own result (a real path) pass again when a root is reached
-	// through a symlink, which is how the daemon reloads a recovered session.
-	if !pathWithinAnyRoot(absPath, roots, false) && !pathWithinAnyRoot(absPath, roots, true) {
+	scope := newPathScope(roots)
+	if scope == nil {
 		return "", ErrPathOutsideManagedRoots
 	}
-	realPath, err := filepath.EvalSymlinks(absPath)
+	realPath, err := scope.resolve(absPath)
 	if err != nil {
-		return "", fmt.Errorf("resolve configuration path: %w", err)
-	}
-	// Containment is re-checked here, after symlink resolution and before any
-	// further filesystem call. The earlier check saw only the literal path; a
-	// symlink inside a managed root can point anywhere, so until this passes the
-	// resolved path is still untrusted. Statting first would touch an escaped
-	// path and let its result -- "not a regular file" versus a stat error --
-	// describe something outside the roots.
-	if !pathWithinAnyRoot(realPath, roots, true) {
-		return "", ErrPathOutsideManagedRoots
+		return "", err
 	}
 	info, err := os.Stat(realPath)
 	if err != nil {
@@ -149,30 +141,115 @@ func hasParentTraversal(path string) bool {
 	return slices.Contains(components, "..")
 }
 
-func pathWithinAnyRoot(path string, roots []string, resolveSymlinks bool) bool {
-	for _, root := range roots {
-		if pathWithinManagedRoot(path, root, resolveSymlinks) {
-			return true
-		}
-	}
-	return false
+// pathScope is the set of directories a scenario loaded for an API caller may
+// name files in. A nil scope confines nothing: it is the CLI, run by an
+// operator on files they can read anyway.
+type pathScope struct {
+	// literal holds the roots as spelled and with links resolved. The roots are
+	// operator-trusted, so resolving them says nothing about the caller's path.
+	literal []string
+	real    []string
 }
 
-func pathWithinManagedRoot(path, root string, resolveSymlinks bool) bool {
-	absRoot, err := filepath.Abs(filepath.Clean(root))
-	if err != nil {
-		return false
+func newPathScope(roots []string) *pathScope {
+	if roots == nil {
+		return nil
 	}
-	checkedRoot := absRoot
-	if resolveSymlinks {
-		checkedRoot, err = filepath.EvalSymlinks(absRoot)
-		if err != nil {
-			return false
+	scope := &pathScope{}
+	for _, root := range roots {
+		absRoot, err := filepath.Abs(root)
+		if root == "" || err != nil {
+			continue
+		}
+		scope.literal = append(scope.literal, absRoot)
+		if realRoot, evalErr := filepath.EvalSymlinks(absRoot); evalErr == nil {
+			scope.real = append(scope.real, realRoot)
 		}
 	}
-	relative, err := filepath.Rel(checkedRoot, path)
+	return scope
+}
+
+// resolve returns the real path of a file inside the scope. A path that leads
+// outside is ErrPathOutsideManagedRoots whether or not anything is there, so
+// the answer never describes a file the caller may not name.
+func (s *pathScope) resolve(path string) (string, error) {
+	absPath, err := filepath.Abs(path)
 	if err != nil {
-		return false
+		return "", fmt.Errorf("resolve configuration path: %w", err)
 	}
-	return relative != ".." && !strings.HasPrefix(relative, ".."+string(filepath.Separator))
+	// The literal path is judged before anything touches it. A resolved root is
+	// accepted too, so a real path handed back by an earlier call passes again
+	// when its root is reached through a link.
+	if !within(absPath, s.literal) && !within(absPath, s.real) {
+		return "", ErrPathOutsideManagedRoots
+	}
+	realPath, evalErr := filepath.EvalSymlinks(absPath)
+	if evalErr == nil {
+		if !within(realPath, s.real) {
+			return "", ErrPathOutsideManagedRoots
+		}
+		return realPath, nil
+	}
+	// The path does not resolve. That may be said only when the part that does
+	// resolve is still inside and no link hides where the rest leads.
+	for current := absPath; ; {
+		if info, lstatErr := pathconfine.Lstat(current); lstatErr == nil && info.Mode()&os.ModeSymlink != 0 {
+			return "", ErrPathOutsideManagedRoots
+		}
+		parent := filepath.Dir(current)
+		if realParent, parentErr := filepath.EvalSymlinks(parent); parentErr == nil {
+			if !within(realParent, s.real) {
+				return "", ErrPathOutsideManagedRoots
+			}
+			return "", fmt.Errorf("resolve configuration path: %w", evalErr)
+		}
+		if parent == current {
+			return "", ErrPathOutsideManagedRoots
+		}
+		current = parent
+	}
+}
+
+// confine refuses a path that leads outside the scope. A file missing inside it
+// is the reader's to report.
+func (s *pathScope) confine(path string) error {
+	if s == nil {
+		return nil
+	}
+	if _, err := s.resolve(path); errors.Is(err, ErrPathOutsideManagedRoots) {
+		return err
+	}
+	return nil
+}
+
+// ConfinePath refuses a path that leads outside roots, links resolved, without
+// saying whether anything is there. A file missing inside them passes.
+func ConfinePath(path string, roots []string) error {
+	return newPathScope(append([]string{}, roots...)).confine(path)
+}
+
+// confineReference confines a path the document in configDir names. A relative
+// path in a document with no location leads nowhere until the document is
+// loaded from one, and is judged then.
+func (s *pathScope) confineReference(field, configDir, path string) error {
+	if s == nil || path == "" {
+		return nil
+	}
+	if !filepath.IsAbs(path) {
+		if configDir == "" {
+			return nil
+		}
+		path = filepath.Join(configDir, path)
+	}
+	if err := s.confine(path); err != nil {
+		return fmt.Errorf("%s: %w", field, err)
+	}
+	return nil
+}
+
+func within(path string, roots []string) bool {
+	return slices.ContainsFunc(roots, func(root string) bool {
+		relative, err := filepath.Rel(root, path)
+		return err == nil && relative != ".." && !strings.HasPrefix(relative, ".."+string(filepath.Separator))
+	})
 }

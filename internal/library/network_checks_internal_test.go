@@ -217,7 +217,7 @@ func TestCheckNetworkCountsLikeTheListUsedTo(t *testing.T) {
 		if err = os.WriteFile(path, data, 0o600); err != nil {
 			t.Fatal(err)
 		}
-		check := checkNetwork(path, data)
+		check := checkNetwork(path, data, []string{filepath.Dir(path)})
 		if check.devices != countDevices(data) {
 			t.Errorf("%s: loader counts %d devices, YAML has %d", shipped.name, check.devices, countDevices(data))
 		}

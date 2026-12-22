@@ -441,6 +441,12 @@ live beside it in `walks/`, so a template that wants a captured walk declares
 shifts the base for every relative path in the document; it does not lift the
 containment rule.
 
+The base alone does not confine an API caller, who authors `include_path` too.
+Every document the daemon loads is therefore also confined to the managed
+directories (`internal/scenarioroots`): its segment `config:` files,
+`include_path`, walks and capture, with links resolved. The CLI loads the
+operator's own files and confines none of this.
+
 The editor is the one surface whose input is not the authored text: it posts
 back the document the daemon serialized for it, and that document carries the
 _resolved_ walk path with no `include_path` of its own. Its base therefore has
@@ -453,12 +459,11 @@ base at all, which refused `walk_file: walks/x.walk` — the spelling every conf
 file and template uses — as "walk file not found", and accepted an absolute path
 outside the config directory that the other two surfaces reject.
 
-Two gaps remain, both pre-existing and neither in this row's scope:
+The field-level device request (`SNMPAgentRequest.walkFile`, used when a request
+carries no `rawYaml`) resolves and checks its walks the same way.
 
-- The **field-level device DTO** (`SNMPAgentRequest.walkFile`, used when a
-  request carries no `rawYaml`) stores the path verbatim — no resolution, no
-  containment, no existence check. The UI does not use this route; the API
-  accepts it.
+One gap remains, pre-existing and not in this row's scope:
+
 - The wizard's `configData` resolves against `inlineConfigDir()`, so a template
   **pasted** into the wizard resolves `include_path: ../walks` relative to the
   configs directory rather than the library. Starting the same template _by

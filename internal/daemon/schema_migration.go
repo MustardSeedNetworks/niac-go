@@ -8,6 +8,7 @@ import (
 
 	"github.com/MustardSeedNetworks/niac-go/internal/libraryroot"
 	"github.com/MustardSeedNetworks/niac-go/internal/logging"
+	"github.com/MustardSeedNetworks/niac-go/internal/scenarioroots"
 	"github.com/MustardSeedNetworks/niac-go/internal/schemamigrate"
 )
 
@@ -71,7 +72,7 @@ func savedScenarioRoots() []string {
 		return append(roots, custom)
 	}
 	roots = append(roots, "/var/lib/niac/configs")
-	if home, ok := homeConfigsDir(); ok {
+	if home, ok := scenarioroots.HomeConfigs(); ok {
 		roots = append(roots, home)
 	}
 	return roots

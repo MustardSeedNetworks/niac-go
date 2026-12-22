@@ -199,8 +199,8 @@ func TestStartRejectsAnUnknownScenarioName(t *testing.T) {
 // A content pack installs its networks into the library and names its captures
 // relative to the library (`include_path: ../walks`). Sent by name, the
 // daemon loads the file in place and the walk resolves; sent as inline data,
-// the same text resolves against the configs directory and the walk is "not
-// found". The Simulation page used to send pack networks inline, so no pack
+// the same text resolves against the configs directory, where ../walks is
+// outside every managed directory. The Simulation page used to send pack networks inline, so no pack
 // scenario could start from it (#3154).
 func TestStartResolvesAPackNetworkWalkOnlyByName(t *testing.T) {
 	libraryRoot := exampleTestHost(t)
@@ -235,8 +235,8 @@ func TestStartResolvesAPackNetworkWalkOnlyByName(t *testing.T) {
 	t.Run("inline loses the library context", func(t *testing.T) {
 		d := newExampleTestDaemon(t)
 		startErr := d.StartSimulation(api.SimulationRequest{Interface: exampleTestInterface, ConfigData: pack})
-		if !errors.Is(startErr, config.ErrWalkFileNotFound) {
-			t.Fatalf("StartSimulation(inline) = %v, want ErrWalkFileNotFound", startErr)
+		if !errors.Is(startErr, config.ErrPathOutsideManagedRoots) {
+			t.Fatalf("StartSimulation(inline) = %v, want ErrPathOutsideManagedRoots", startErr)
 		}
 	})
 }

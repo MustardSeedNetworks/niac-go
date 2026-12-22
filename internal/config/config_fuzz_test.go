@@ -184,7 +184,7 @@ func FuzzValidateWalkFilePath(f *testing.F) {
 		}()
 
 		// Try to validate - should not panic
-		result, err := validateWalkFilePath(basePath, walkFile, deviceName)
+		result, err := validateWalkFilePath(walkBase{dir: basePath}, walkFile, deviceName)
 
 		// If successful, validate the result
 		if err == nil {

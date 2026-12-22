@@ -21,17 +21,16 @@ import (
 	"github.com/gopacket/gopacket"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/api"
-	"github.com/MustardSeedNetworks/niac-go/internal/api/builtins"
 	"github.com/MustardSeedNetworks/niac-go/internal/api/tokenstore"
 	"github.com/MustardSeedNetworks/niac-go/internal/attachpolicy"
 	"github.com/MustardSeedNetworks/niac-go/internal/capacity"
 	"github.com/MustardSeedNetworks/niac-go/internal/capture"
 	"github.com/MustardSeedNetworks/niac-go/internal/config"
 	"github.com/MustardSeedNetworks/niac-go/internal/fabric"
-	"github.com/MustardSeedNetworks/niac-go/internal/library"
 	"github.com/MustardSeedNetworks/niac-go/internal/libraryroot"
 	"github.com/MustardSeedNetworks/niac-go/internal/logging"
 	"github.com/MustardSeedNetworks/niac-go/internal/protocols"
+	"github.com/MustardSeedNetworks/niac-go/internal/scenarioroots"
 	"github.com/MustardSeedNetworks/niac-go/internal/storage"
 	"github.com/MustardSeedNetworks/niac-go/internal/updatepolicy"
 )
@@ -454,22 +453,9 @@ func loadSimulationConfig(req api.SimulationRequest) (*config.Config, string, er
 }
 
 // simulationConfigRoots lists the directories a simulation config may be
-// named out of. NIAC_CONFIGS_DIR replaces the built-in configs locations
-// instead of preceding them, so a daemon started against isolated directories
-// cannot resolve a config out of the invoking user's $HOME (P1-16). The
-// library root and the template search path are governed by their own
-// settings and stay in the list either way.
+// named out of, and may name files in.
 func simulationConfigRoots() []string {
-	roots := []string{filepath.Join(libraryroot.Default(), string(library.KindNetworks))}
-	if custom := os.Getenv("NIAC_CONFIGS_DIR"); custom != "" {
-		roots = append([]string{custom}, roots...)
-	} else {
-		roots = append(roots, "configs", "/var/lib/niac/configs")
-		if home, ok := homeConfigsDir(); ok {
-			roots = append(roots, home)
-		}
-	}
-	return append(roots, builtins.Dirs()...)
+	return scenarioroots.Under(libraryroot.Default())
 }
 
 func loadValidSimulationConfig(req api.SimulationRequest) (*config.Config, string, error) {
@@ -509,23 +495,12 @@ func (d *Daemon) compileSimulationFabric(
 // defaultSessionID names the unnamed session.
 const defaultSessionID = "default"
 
-// homeConfigsDir is <home>/.niac/configs, where an inline scenario is staged.
-// The home comes from os.UserHomeDir rather than $HOME: the Windows service
-// runs as SYSTEM with no HOME set, and its home is the system profile (#3492).
-func homeConfigsDir() (string, bool) {
-	home, err := os.UserHomeDir()
-	if err != nil {
-		return "", false
-	}
-	return filepath.Join(home, ".niac", "configs"), true
-}
-
 func inlineConfigDir() (string, error) {
 	rawDir := os.Getenv("NIAC_CONFIGS_DIR")
 	if rawDir == "" {
 		// Prefer the home configs directory over CWD so daemon restarts find it.
 		rawDir = "configs"
-		if home, ok := homeConfigsDir(); ok {
+		if home, ok := scenarioroots.HomeConfigs(); ok {
 			rawDir = home
 		}
 	}

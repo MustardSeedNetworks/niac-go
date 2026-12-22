@@ -170,7 +170,7 @@ func TestAuthoringSurfacesReplayIdentically(t *testing.T) {
 	if err != nil {
 		t.Fatalf("serialize for the editor: %v", err)
 	}
-	editorDevice, err := parseDeviceFromYAML(string(readBack), "f8-edge-sw1", base)
+	editorDevice, err := parseDeviceFromYAML(string(readBack), "f8-edge-sw1", authoredBase{dir: base})
 	if err != nil {
 		t.Fatalf("editor surface: %v", err)
 	}
@@ -243,7 +243,7 @@ func TestTheEditorRefusesAWalkOutsideTheConfigDirectory(t *testing.T) {
 	document := "name: f8-escape\ntype: switch\nmac: 02:00:00:00:0f:0a\nips:\n  - 192.0.2.81\n" +
 		"snmp_agent:\n  community: public\n  walk_file: " + elsewhere + "\n"
 
-	_, err := parseDeviceFromYAML(document, "f8-escape", base)
+	_, err := parseDeviceFromYAML(document, "f8-escape", authoredBase{dir: base})
 	if err == nil {
 		t.Fatal("the editor accepted a walk file outside the config directory")
 	}
@@ -299,7 +299,7 @@ func assertEditorRoundTrip(t *testing.T, device *config.Device, includeDir strin
 	if err != nil {
 		t.Fatalf("%s: serialize: %v", device.Name, err)
 	}
-	saved, err := parseDeviceFromYAML(string(readBack), device.Name, includeDir)
+	saved, err := parseDeviceFromYAML(string(readBack), device.Name, authoredBase{dir: includeDir})
 	if err != nil {
 		t.Fatalf("%s: the daemon cannot save the device it just served: %v", device.Name, err)
 	}

@@ -12,7 +12,7 @@ import (
 	"github.com/MustardSeedNetworks/niac-go/internal/oui"
 )
 
-func convertYAMLDevice(yamlDevice converter.Device, includePath string, registry *oui.Registry) (Device, error) {
+func convertYAMLDevice(yamlDevice converter.Device, base walkBase, registry *oui.Registry) (Device, error) {
 	device := createBaseDevice(yamlDevice)
 
 	if err := parseDeviceMACAddress(&device, &yamlDevice, registry); err != nil {
@@ -33,7 +33,7 @@ func convertYAMLDevice(yamlDevice converter.Device, includePath string, registry
 		return device, err
 	}
 
-	if err := parseDeviceSNMPConfig(&device, &yamlDevice, includePath); err != nil {
+	if err := parseDeviceSNMPConfig(&device, &yamlDevice, base); err != nil {
 		return device, err
 	}
 
@@ -286,7 +286,7 @@ func parseDeviceIPAddresses(device *Device, yamlDevice *converter.Device) error 
 }
 
 // parseDeviceSNMPConfig parses SNMP configuration for a device.
-func parseDeviceSNMPConfig(device *Device, yamlDevice *converter.Device, includePath string) error {
+func parseDeviceSNMPConfig(device *Device, yamlDevice *converter.Device, base walkBase) error {
 	if yamlDevice.SnmpAgent == nil {
 		return nil
 	}
@@ -307,13 +307,13 @@ func parseDeviceSNMPConfig(device *Device, yamlDevice *converter.Device, include
 	device.SNMPConfig.SysContact = snmpAgent.SysContact
 	device.SNMPConfig.SysLocation = snmpAgent.SysLocation
 
-	if err := parseSNMPWalkFiles(device, snmpAgent, includePath, yamlDevice.Name); err != nil {
+	if err := parseSNMPWalkFiles(device, snmpAgent, base, yamlDevice.Name); err != nil {
 		return err
 	}
 
 	parseSNMPAddMibs(device, snmpAgent)
 
-	if err := parseSNMPCommunityIncludes(device, snmpAgent, includePath, yamlDevice.Name); err != nil {
+	if err := parseSNMPCommunityIncludes(device, snmpAgent, base, yamlDevice.Name); err != nil {
 		return err
 	}
 
@@ -333,9 +333,9 @@ func parseDeviceSNMPConfig(device *Device, yamlDevice *converter.Device, include
 }
 
 // parseSNMPWalkFiles parses and validates SNMP walk files.
-func parseSNMPWalkFiles(device *Device, snmpAgent *converter.SnmpAgent, includePath, deviceName string) error {
+func parseSNMPWalkFiles(device *Device, snmpAgent *converter.SnmpAgent, base walkBase, deviceName string) error {
 	if snmpAgent.WalkFile != "" {
-		walkFile, err := validateWalkFilePath(includePath, snmpAgent.WalkFile, deviceName)
+		walkFile, err := validateWalkFilePath(base, snmpAgent.WalkFile, deviceName)
 		if err != nil {
 			return err
 		}
@@ -345,7 +345,7 @@ func parseSNMPWalkFiles(device *Device, snmpAgent *converter.SnmpAgent, includeP
 	}
 
 	for _, walk := range snmpAgent.WalkFiles {
-		walkFile, err := validateWalkFilePath(includePath, walk, deviceName)
+		walkFile, err := validateWalkFilePath(base, walk, deviceName)
 		if err != nil {
 			return err
 		}
@@ -374,9 +374,11 @@ func parseSNMPAddMibs(device *Device, snmpAgent *converter.SnmpAgent) {
 }
 
 // parseSNMPCommunityIncludes parses community-specific walk includes.
-func parseSNMPCommunityIncludes(device *Device, snmpAgent *converter.SnmpAgent, includePath, deviceName string) error {
+func parseSNMPCommunityIncludes(
+	device *Device, snmpAgent *converter.SnmpAgent, base walkBase, deviceName string,
+) error {
 	for _, include := range snmpAgent.CommunityIncludes {
-		walkFile, err := validateWalkFilePath(includePath, include.WalkFile, deviceName)
+		walkFile, err := validateWalkFilePath(base, include.WalkFile, deviceName)
 		if err != nil {
 			return err
 		}

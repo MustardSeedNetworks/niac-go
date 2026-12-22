@@ -11,15 +11,17 @@ import (
 	"github.com/MustardSeedNetworks/niac-go/internal/oui"
 )
 
-// LoadYAML reads and parses a network topology config from filename, without
-// confining it to a managed root — use LoadYAMLManaged for config paths that
-// come from an untrusted caller (e.g. an HTTP request).
+// LoadYAML reads and parses a network topology config from filename. It confines
+// nothing the document names: it is for the CLI, run by an operator on their
+// own files. A document from an API caller goes through LoadYAMLManaged or
+// LoadYAMLBytesManaged.
 func LoadYAML(filename string) (*Config, error) {
 	return loadYAML(filename, nil)
 }
 
-// LoadYAMLManaged loads a configuration while confining it and every nested
-// segment configuration to the supplied managed roots.
+// LoadYAMLManaged loads a configuration while confining it and every file it
+// names (segment configurations, the include path, walks and the capture) to
+// the supplied managed roots.
 func LoadYAMLManaged(filename string, roots []string) (*Config, string, error) {
 	managedPath, err := ResolveManagedConfigPath(filename, roots)
 	if err != nil {
@@ -39,7 +41,8 @@ func loadYAML(filename string, roots []string) (*Config, error) {
 	return buildConfigFromYAML(yamlConfig, filepath.Dir(filepath.Clean(filename)), roots)
 }
 
-// LoadYAMLBytes builds a runtime config from in-memory YAML data.
+// LoadYAMLBytes builds a runtime config from in-memory YAML data that NIAC or
+// the operator wrote. Like LoadYAML, it confines nothing.
 func LoadYAMLBytes(data []byte) (*Config, error) {
 	yamlConfig, err := loadYAMLBytes(data)
 	if err != nil {
@@ -49,9 +52,10 @@ func LoadYAMLBytes(data []byte) (*Config, error) {
 	return buildConfigFromYAML(yamlConfig, "", nil)
 }
 
-// LoadYAMLBytesManaged builds an in-memory configuration while resolving
-// nested segment configurations relative to configDir and confining them to
-// the supplied managed roots.
+// LoadYAMLBytesManaged builds an in-memory configuration while resolving the
+// files it names relative to configDir and confining them to the supplied
+// managed roots. configDir is empty for a document with no location; nil roots
+// confine nothing.
 func LoadYAMLBytesManaged(data []byte, configDir string, roots []string) (*Config, error) {
 	yamlConfig, err := loadYAMLBytes(data)
 	if err != nil {
@@ -99,10 +103,21 @@ func buildConfigFromYAML(yamlConfig *converter.Config, configDir string, roots [
 		}
 	}
 	cfg := createBaseConfig(yamlConfig)
+	scope := newPathScope(roots)
+	if err := scope.confineReference("include_path", configDir, cfg.IncludePath); err != nil {
+		return nil, err
+	}
+	if cfg.CapturePlayback != nil {
+		err := scope.confineReference("capture_playbacks[0].file_name", configDir, cfg.CapturePlayback.FileName)
+		if err != nil {
+			return nil, err
+		}
+	}
 	cfg.IncludePath = resolveIncludePath(configDir, cfg.IncludePath)
+	base := walkBase{dir: cfg.IncludePath, scope: scope}
 
 	for _, yamlDevice := range yamlConfig.Devices {
-		device, deviceErr := convertYAMLDevice(yamlDevice, cfg.IncludePath, registry)
+		device, deviceErr := convertYAMLDevice(yamlDevice, base, registry)
 		if deviceErr != nil {
 			return nil, deviceErr
 		}
@@ -110,7 +125,7 @@ func buildConfigFromYAML(yamlConfig *converter.Config, configDir string, roots [
 		cfg.Devices = append(cfg.Devices, device)
 	}
 
-	segments, err := buildSegments(yamlConfig, cfg.IncludePath, configDir, roots, registry)
+	segments, err := buildSegments(yamlConfig, base, configDir, roots, registry)
 	if err != nil {
 		return nil, err
 	}
@@ -147,7 +162,8 @@ func usesVendorIdentity(cfg *converter.Config) bool {
 // 0008). Segments and a top-level device list are mutually exclusive.
 func buildSegments(
 	yamlConfig *converter.Config,
-	includePath, configDir string,
+	base walkBase,
+	configDir string,
 	roots []string,
 	registry *oui.Registry,
 ) ([]Segment, error) {
@@ -178,7 +194,7 @@ func buildSegments(
 		}
 		segmentTags[tag] = index
 
-		seg, err := buildSegment(ySeg, tag, includePath, configDir, roots, registry)
+		seg, err := buildSegment(ySeg, tag, base, configDir, roots, registry)
 		if err != nil {
 			return nil, err
 		}
@@ -192,7 +208,8 @@ func buildSegments(
 func buildSegment(
 	ySeg converter.Segment,
 	tag int,
-	includePath, configDir string,
+	base walkBase,
+	configDir string,
 	roots []string,
 	registry *oui.Registry,
 ) (Segment, error) {
@@ -210,7 +227,7 @@ func buildSegment(
 	}
 
 	for _, yamlDevice := range ySeg.Devices {
-		device, convErr := convertYAMLDevice(yamlDevice, includePath, registry)
+		device, convErr := convertYAMLDevice(yamlDevice, base, registry)
 		if convErr != nil {
 			return Segment{}, convErr
 		}
@@ -234,7 +251,7 @@ func resolveSegmentConfig(seg Segment, path, configDir string, roots []string) (
 		loaded *Config
 		err    error
 	)
-	if len(roots) > 0 {
+	if roots != nil {
 		loaded, _, err = LoadYAMLManaged(path, roots)
 	} else {
 		loaded, err = LoadYAML(path)

@@ -73,7 +73,7 @@ func (s *Server) validateWalkFilePath(filename string) (string, error) {
 		}
 		absPath = filepath.Clean(absPath)
 
-		if traversalErr := ensureWalkPathWithin(absPath, allowedDir, filename); traversalErr != nil {
+		if traversalErr := ensurePathWithin(absPath, allowedDir); traversalErr != nil {
 			// "access denied" against THIS dir doesn't preclude finding
 			// the file under a different dir. Keep going.
 			lastNotFound = traversalErr
@@ -128,27 +128,10 @@ func (s *Server) resolveWalkAllowedDirs() ([]string, error) {
 	return dirs, nil
 }
 
-// ensureWalkPathWithin verifies that absPath resolves under allowedDir (following symlinks).
-func ensureWalkPathWithin(absPath, allowedDir, filename string) error {
-	// Inline barrier on the EvalSymlinks/Stat sinks below so static analysers
-	// see the path is bounded before any filesystem access.
-	if !filepath.IsAbs(absPath) || strings.Contains(absPath, "..") {
-		return errors.New("walk file path failed safety check")
-	}
-	realPath, err := filepath.EvalSymlinks(absPath)
-	if err != nil {
-		if os.IsNotExist(err) {
-			return fmt.Errorf("walk file not found: %s", filename)
-		}
-		realPath = absPath
-	}
-
-	realAllowedDir, err := filepath.EvalSymlinks(allowedDir)
-	if err != nil {
-		realAllowedDir = allowedDir
-	}
-
-	if !strings.HasPrefix(realPath, realAllowedDir+string(filepath.Separator)) && realPath != realAllowedDir {
+// ensurePathWithin refuses a path that leads outside allowedDir, links
+// resolved. It answers alike whether or not the file exists.
+func ensurePathWithin(absPath, allowedDir string) error {
+	if err := config.ConfinePath(absPath, []string{allowedDir}); err != nil {
 		return fmt.Errorf("access denied: file must be within %s", allowedDir)
 	}
 	return nil

@@ -255,3 +255,45 @@ func TestResolveManagedConfigPath_BareNameRejectsNonPlainNames(t *testing.T) {
 		})
 	}
 }
+
+// A path that does not resolve is reported missing only inside the roots. Where
+// a link hides the rest of the path, saying so would describe what the link
+// leads to.
+func TestConfinePathAnswersAlikeForWhatALinkHides(t *testing.T) {
+	root, outside := t.TempDir(), t.TempDir()
+	writeFile(t, filepath.Join(outside, "present.yaml"))
+	writeFile(t, filepath.Join(root, "present.yaml"))
+	for link, target := range map[string]string{
+		"dir":      outside,
+		"dangling": filepath.Join(outside, "absent.yaml"),
+	} {
+		if err := os.Symlink(target, filepath.Join(root, link)); err != nil {
+			t.Skipf("symlinks unsupported on this platform: %v", err)
+		}
+	}
+
+	for path, inside := range map[string]bool{
+		"present.yaml":          true,
+		"absent.yaml":           true,
+		"absent/deep.yaml":      true,
+		"dir/present.yaml":      false,
+		"dir/absent.yaml":       false,
+		"dir/absent/deep.yaml":  false,
+		"dangling":              false,
+		"../elsewhere/file.txt": false,
+	} {
+		t.Run(path, func(t *testing.T) {
+			err := config.ConfinePath(filepath.Join(root, filepath.FromSlash(path)), []string{root})
+			if inside && err != nil {
+				t.Errorf("a path inside the root was refused: %v", err)
+			}
+			if !inside && !errors.Is(err, config.ErrPathOutsideManagedRoots) {
+				t.Errorf("error = %v, want ErrPathOutsideManagedRoots", err)
+			}
+		})
+	}
+
+	if err := config.ConfinePath(filepath.Join(root, "present.yaml"), nil); err == nil {
+		t.Error("no roots confined nothing")
+	}
+}

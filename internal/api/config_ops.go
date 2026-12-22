@@ -67,18 +67,18 @@ func (s *Server) handleConfigMerge(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	base, err := config.LoadYAMLBytes([]byte(req.Base))
+	base, err := s.loadCallerScenario([]byte(req.Base), "")
 	if err != nil {
 		writeAPIError(w, r, configLoadRefusal(err, "base", "The base configuration does not load."))
 		return
 	}
-	overlay, err := config.LoadYAMLBytes([]byte(req.Overlay))
+	overlay, err := s.loadCallerScenario([]byte(req.Overlay), "")
 	if err != nil {
 		writeAPIError(w, r, configLoadRefusal(err, "overlay", "The overlay configuration does not load."))
 		return
 	}
 
-	result, err := configmerge.Merge(base, overlay, "")
+	result, err := configmerge.Merge(base, overlay, "", s.scenarioRoots())
 	if err != nil {
 		writeAPIError(w, r, mergeRefusal(err))
 		return
@@ -131,7 +131,7 @@ func (s *Server) handleConfigImport(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	cfg, err := loadAnyFormatBytes(req.Format, req.Content)
+	cfg, err := s.loadAnyFormatBytes(req.Format, req.Content)
 	if err != nil {
 		writeAPIError(w, r, importRefusal(err))
 		return
@@ -155,10 +155,10 @@ func (s *Server) handleConfigImport(w http.ResponseWriter, r *http.Request) {
 // loadAnyFormatBytes dispatches to the appropriate parser based on `format`.
 // "yaml" parses in-memory; "java-dsl" writes to a sandboxed temp file and
 // uses config.LoadLegacy (which only accepts paths) before unlinking.
-func loadAnyFormatBytes(format, content string) (*config.Config, error) {
+func (s *Server) loadAnyFormatBytes(format, content string) (*config.Config, error) {
 	switch strings.ToLower(strings.TrimSpace(format)) {
 	case "", "yaml", "yml":
-		return config.LoadYAMLBytes([]byte(content))
+		return s.loadCallerScenario([]byte(content), "")
 	case "java-dsl", "legacy", "cfg":
 		return loadLegacyFromBytes([]byte(content))
 	default:

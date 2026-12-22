@@ -306,7 +306,7 @@ func writeManagedConfigPathError(w http.ResponseWriter, r *http.Request, err err
 		return false
 	}
 	writeAPIError(w, r, apierr.Invalid("config_path",
-		"The configuration path is outside NIAC-managed storage.",
+		"The configuration, or a file it names, is outside NIAC-managed storage.",
 		"Pick a configuration from the library (`niac list scenarios`), or import the file first."))
 	return true
 }
