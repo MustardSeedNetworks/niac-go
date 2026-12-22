@@ -85,6 +85,19 @@ test('the pages of a running network have no axe violations', async ({ page, req
   });
 });
 
+test('a comparison of two files with long lines has no axe violations', async ({ page }) => {
+  await gotoRoute(page, '/config-diff');
+  const network = (name: string) => ({
+    name: `${name}.yaml`,
+    mimeType: 'application/yaml',
+    buffer: Buffer.from(`devices:\n  - name: ${name.repeat(40)}\n`),
+  });
+  await page.locator('input[type="file"]').first().setInputFiles(network('before'));
+  await page.locator('input[type="file"]').last().setInputFiles(network('after'));
+  await expect(page.getByRole('group', { name: 'Original File' }).first()).toBeVisible();
+  expect(await axeViolations(page)).toEqual([]);
+});
+
 test.describe('200% zoom', () => {
   // Browser zoom halves the CSS viewport: this is a 1280×800 window at 200%.
   test.use({ viewport: { width: 640, height: 400 } });
@@ -102,6 +115,13 @@ test.describe('keyboard', () => {
 
   for (const route of ROUTES) {
     test(`${route} reaches every control with a visible focus ring`, async ({ page }) => {
+      // Each log line has a copy button, and other specs keep the log growing.
+      await page.route('**/api/v1/stream/logs', (stream) =>
+        stream.fulfill({
+          contentType: 'text/event-stream',
+          body: 'data: {"level":"info","message":"one line"}\n\n',
+        }),
+      );
       await gotoRoute(page, route);
       const { reached, ...problems } = await keyboardReport(page);
       expect(problems).toEqual({ withoutRing: [], unreached: [] });

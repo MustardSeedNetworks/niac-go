@@ -241,16 +241,15 @@ export function YamlEditor({
     if (readOnly) {
       exts.push(EditorState.readOnly.of(true));
       exts.push(EditorView.editable.of(false));
-      // Not editable is not focusable, and the arrow keys are the only way to
-      // scroll it without a pointer.
-      exts.push(EditorView.contentAttributes.of({ tabindex: '0' }));
     }
 
     if (placeholder) {
       exts.push(EditorView.contentAttributes.of({ 'aria-placeholder': placeholder }));
     }
 
-    exts.push(EditorView.contentAttributes.of({ 'aria-label': ariaLabel }));
+    // A read-only editor is not contenteditable, so without the tabindex it could
+    // not take focus, and the arrow keys are how it scrolls without a pointer.
+    exts.push(EditorView.contentAttributes.of({ 'aria-label': ariaLabel, tabindex: '0' }));
 
     return exts;
   }, [readOnly, placeholder, ariaLabel, showLineNumbers, showFoldGutter, lineWrapping]);

@@ -1,5 +1,6 @@
 import { Button } from '@mustardseednetworks/ui-shared/Button';
 import { CategoryChip } from '@mustardseednetworks/ui-shared/CategoryChip';
+import { useScrollable } from '@mustardseednetworks/ui-shared/useScrollable';
 import { ChevronLeft, ChevronRight, ChevronsLeftRight } from 'lucide-react';
 import { memo } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -86,6 +87,36 @@ export function DiffBlockMergeControls({
 }
 
 /**
+ * One file's side of a block. Long lines scroll the whole side, and a side that
+ * scrolls takes focus so the arrow keys can pan it.
+ */
+function DiffColumn({
+  blockId,
+  side,
+  lines,
+}: {
+  blockId: DiffBlock['id'];
+  side: 'left' | 'right';
+  lines: DiffLine[];
+}) {
+  const { t } = useTranslation('pages');
+  const [ref, { scrolls }] = useScrollable<HTMLDivElement>();
+  const label =
+    side === 'left' ? t('configDiff.originalFileTitle') : t('configDiff.modifiedFileTitle');
+  return (
+    <div
+      ref={ref}
+      {...(scrolls ? { tabIndex: 0, role: 'group', 'aria-label': label } : {})}
+      className="overflow-x-auto focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-brand-primary"
+    >
+      {lines.map((line, idx) => (
+        <DiffLineComponent key={`${side}-${blockId}-${idx}`} line={line} side={side} />
+      ))}
+    </div>
+  );
+}
+
+/**
  * Diff block with merge controls
  */
 export const DiffBlockComponent = memo(function DiffBlockComponent({
@@ -111,19 +142,8 @@ export const DiffBlockComponent = memo(function DiffBlockComponent({
 
       {/* Side-by-side diff display */}
       <div className="grid grid-cols-2 divide-x divide-knob/10">
-        {/* Left panel */}
-        <div className="overflow-x-auto">
-          {paddedLeftLines.map((line, idx) => (
-            <DiffLineComponent key={`left-${block.id}-${idx}`} line={line} side="left" />
-          ))}
-        </div>
-
-        {/* Right panel */}
-        <div className="overflow-x-auto">
-          {paddedRightLines.map((line, idx) => (
-            <DiffLineComponent key={`right-${block.id}-${idx}`} line={line} side="right" />
-          ))}
-        </div>
+        <DiffColumn blockId={block.id} side="left" lines={paddedLeftLines} />
+        <DiffColumn blockId={block.id} side="right" lines={paddedRightLines} />
       </div>
     </div>
   );
