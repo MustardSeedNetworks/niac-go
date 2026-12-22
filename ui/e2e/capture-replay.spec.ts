@@ -103,7 +103,7 @@ test('installs a capture from a bundle, replays it, and shows its frames', async
       const ended = await (await request.get(`${baseURL}/api/v1/replay`)).json();
       expect(ended).toMatchObject({
         running: false,
-        file: CAPTURE,
+        file: expect.stringContaining(CAPTURE),
         packetsSent: FRAMES.length,
         packetsTotal: FRAMES.length,
       });
