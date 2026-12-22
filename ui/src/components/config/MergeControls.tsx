@@ -235,6 +235,7 @@ export function MergeControls({
             variant="primary"
             disabled={disabled || stats.totalChanges === 0 || !stats.isComplete}
             onClick={onPreview}
+            data-testid="merge-preview"
             icon={<FileCheck className={iconSizes.md} />}
           >
             {t('configDiff.previewMergedButton')}
@@ -244,6 +245,7 @@ export function MergeControls({
             variant="primary"
             disabled={disabled || !stats.isComplete}
             onClick={onExport}
+            data-testid="merge-export"
             icon={<Download className={iconSizes.md} />}
           >
             {t('configDiff.exportResultButton')}

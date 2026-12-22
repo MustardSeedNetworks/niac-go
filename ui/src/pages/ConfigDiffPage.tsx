@@ -187,6 +187,7 @@ export function ConfigDiffPage() {
                   : 'border border-status-error/30 bg-status-error/10 text-status-error-strong'
               }`}
               role="alert"
+              data-testid="config-diff-message"
             >
               {message.type === 'success' ? (
                 <FileCheck className={iconSizes.md} />
@@ -219,6 +220,7 @@ export function ConfigDiffPage() {
             </div>
             <FileUploadZone
               label={t('configDiff.uploadOriginalLabel')}
+              inputTestId="config-diff-original"
               file={leftFile}
               onFileUpload={handleLeftFileUpload}
               onClear={() => {
@@ -239,6 +241,7 @@ export function ConfigDiffPage() {
             </div>
             <FileUploadZone
               label={t('configDiff.uploadModifiedLabel')}
+              inputTestId="config-diff-modified"
               file={rightFile}
               onFileUpload={handleRightFileUpload}
               onClear={() => {
@@ -305,6 +308,7 @@ export function ConfigDiffPage() {
                 <ActionButton
                   variant="primary"
                   action="edit"
+                  data-testid="config-diff-server-merge"
                   onClick={async () => {
                     if (permission.disabled) return;
                     if (!(leftFile && rightFile)) return;
