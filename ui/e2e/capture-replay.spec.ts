@@ -77,14 +77,12 @@ test('installs a capture from a bundle, replays it, and shows its frames', async
 
       await page.goto(`${baseURL}/packets`);
       const filter = page.getByTestId('display-filter-input');
-      await filter.fill('cdp');
+      await filter.fill('cdp or arp');
       await filter.press('Enter');
       await expect(
         page.getByText('Device ID: sim-router-01  Port ID: GigabitEthernet0/1').first(),
       ).toBeVisible();
       // The capture asks for 192.0.2.10; the simulated device answers it.
-      await filter.fill('arp');
-      await filter.press('Enter');
       await expect(page.getByText('192.0.2.10 is at 02:00:00:00:e2:01').first()).toBeVisible();
 
       await page.goto(`${baseURL}/traffic`);
