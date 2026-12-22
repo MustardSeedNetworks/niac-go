@@ -604,7 +604,7 @@ export const DEVICE_SECTIONS: readonly SectionDescriptor[] = [
       {
         "name": "advertise_interval",
         "title": "Advertise interval",
-        "description": "AdvertiseInterval is the seconds between advertisements. Omit for 30.",
+        "description": "AdvertiseInterval is the seconds between advertisements. Omit for 15.",
         "kind": "integer"
       },
       {
@@ -821,7 +821,7 @@ export const DEVICE_SECTIONS: readonly SectionDescriptor[] = [
       {
         "name": "advertise_interval",
         "title": "Advertise interval",
-        "description": "AdvertiseInterval is the seconds between advertisements. Omit for 60.",
+        "description": "AdvertiseInterval is the seconds between advertisements. Omit for 15.",
         "kind": "integer"
       },
       {
@@ -870,7 +870,7 @@ export const DEVICE_SECTIONS: readonly SectionDescriptor[] = [
       {
         "name": "advertise_interval",
         "title": "Advertise interval",
-        "description": "AdvertiseInterval is the seconds between advertisements.",
+        "description": "AdvertiseInterval is the seconds between advertisements. Omit for 30.",
         "kind": "integer"
       },
       {
@@ -901,7 +901,7 @@ export const DEVICE_SECTIONS: readonly SectionDescriptor[] = [
       {
         "name": "advertise_interval",
         "title": "Advertise interval",
-        "description": "AdvertiseInterval is the seconds between advertisements.",
+        "description": "AdvertiseInterval is the seconds between advertisements. Omit for 60.",
         "kind": "integer"
       },
       {

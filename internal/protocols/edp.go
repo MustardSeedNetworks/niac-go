@@ -19,7 +19,7 @@ const (
 	EDPMulticastMAC = "00:E0:2B:00:00:00"
 
 	// EDPAdvertiseInterval is the default EDP advertisement interval.
-	EDPAdvertiseInterval = 30 * time.Second
+	EDPAdvertiseInterval = config.DefaultEDPAdvertiseInterval * time.Second
 
 	// EDPDefaultTTL is the default neighbor aging in seconds.
 	EDPDefaultTTL = 120
@@ -94,8 +94,8 @@ func NewEDPHandler(stack *Stack) *EDPHandler {
 	}
 }
 
-// advertise sends EDP advertisements for every device now and then every
-// EDPAdvertiseInterval until ctx ends. The stack runs it as a supervised worker.
+// advertise sends EDP advertisements for every device now and then at the
+// device's own interval until ctx ends. The stack runs it as a supervised worker.
 func (h *EDPHandler) advertise(ctx context.Context) error {
 	if h.stack.GetDebugLevel() >= 1 {
 		logging.ProtocolLogf(
@@ -107,56 +107,57 @@ func (h *EDPHandler) advertise(ctx context.Context) error {
 		)
 	}
 
-	h.sendAdvertisements()
-	ticker := time.NewTicker(EDPAdvertiseInterval)
-	defer ticker.Stop()
-	for {
-		select {
-		case <-ticker.C:
-			h.sendAdvertisements()
-		case <-ctx.Done():
-			return nil
-		}
-	}
+	var schedule advertiseSchedule
+
+	return schedule.run(ctx, h.sendDue)
 }
 
-// sendAdvertisements sends EDP advertisements for all devices.
-func (h *EDPHandler) sendAdvertisements() {
+// sendDue sends EDP advertisements for the devices whose interval has passed and
+// returns how long until the next one is due.
+func (h *EDPHandler) sendDue(schedule *advertiseSchedule, now time.Time) time.Duration {
 	h.stack.reloadMu.RLock()
 	defer h.stack.reloadMu.RUnlock()
+
+	return schedule.pass(h.stack.AllDevices(), now, EDPAdvertiseInterval, h.interval, h.sendAdvertisement)
+}
+
+// interval is how often a device advertises EDP, or zero when it does not.
+func (h *EDPHandler) interval(device *config.Device) time.Duration {
+	if len(device.MACAddress) == 0 {
+		return 0
+	}
+
+	// EDP is Extreme-proprietary. Most real-world devices don't
+	// emit it — only ExtremeWare/EXOS hardware does. We require
+	// explicit opt-in (EDPConfig != nil && Enabled) so Cisco /
+	// Juniper / generic devices in mixed-vendor configs don't
+	// announce themselves on a protocol they'd never actually run.
+	// Closes the "every device emits EDP" bug observed via the
+	// Neighbors page in v0.67.x.
+	if device.EDPConfig == nil || !device.EDPConfig.Enabled {
+		return 0
+	}
+
+	return advertiseEvery(device.EDPConfig.AdvertiseInterval, EDPAdvertiseInterval)
+}
+
+// sendAdvertisement sends one device's EDP advertisement.
+func (h *EDPHandler) sendAdvertisement(device *config.Device) {
 	debugLevel := h.stack.GetDebugLevel()
 
-	devices := h.stack.AllDevices()
-	for _, device := range devices {
-		if len(device.MACAddress) == 0 {
-			continue
-		}
-
-		// EDP is Extreme-proprietary. Most real-world devices don't
-		// emit it — only ExtremeWare/EXOS hardware does. We require
-		// explicit opt-in (EDPConfig != nil && Enabled) so Cisco /
-		// Juniper / generic devices in mixed-vendor configs don't
-		// announce themselves on a protocol they'd never actually run.
-		// Closes the "every device emits EDP" bug observed via the
-		// Neighbors page in v0.67.x.
-		if device.EDPConfig == nil || !device.EDPConfig.Enabled {
-			continue
-		}
-
-		// Build and send EDP frame
-		frame := h.buildEDPFrame(device)
-		if frame != nil {
-			h.sendFrame(device, frame)
-			if debugLevel >= DebugLevelVerbose {
-				logging.ProtocolLogf(
-					context.Background(),
-					"EDP",
-					logging.LevelInfo,
-					"Sent advertisement for %s (%d bytes)",
-					device.Name,
-					len(frame),
-				)
-			}
+	// Build and send EDP frame
+	frame := h.buildEDPFrame(device)
+	if frame != nil {
+		h.sendFrame(device, frame)
+		if debugLevel >= DebugLevelVerbose {
+			logging.ProtocolLogf(
+				context.Background(),
+				"EDP",
+				logging.LevelInfo,
+				"Sent advertisement for %s (%d bytes)",
+				device.Name,
+				len(frame),
+			)
 		}
 	}
 }

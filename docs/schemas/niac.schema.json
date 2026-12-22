@@ -329,7 +329,7 @@
         },
         "advertise_interval": {
           "type": "integer",
-          "description": "AdvertiseInterval is the seconds between advertisements. Omit for 60."
+          "description": "AdvertiseInterval is the seconds between advertisements. Omit for 15."
         },
         "holdtime": {
           "type": "integer",
@@ -1042,7 +1042,7 @@
         },
         "advertise_interval": {
           "type": "integer",
-          "description": "AdvertiseInterval is the seconds between advertisements."
+          "description": "AdvertiseInterval is the seconds between advertisements. Omit for 30."
         },
         "version_string": {
           "type": "string",
@@ -1143,7 +1143,7 @@
         },
         "advertise_interval": {
           "type": "integer",
-          "description": "AdvertiseInterval is the seconds between advertisements."
+          "description": "AdvertiseInterval is the seconds between advertisements. Omit for 60."
         },
         "holdtime": {
           "type": "integer",
@@ -1638,7 +1638,7 @@
         },
         "advertise_interval": {
           "type": "integer",
-          "description": "AdvertiseInterval is the seconds between advertisements. Omit for 30."
+          "description": "AdvertiseInterval is the seconds between advertisements. Omit for 15."
         },
         "ttl": {
           "type": "integer",
@@ -2141,11 +2141,11 @@
       "properties": {
         "enabled": {
           "type": "boolean",
-          "description": "Enabled turns the protocol on for every device that does not override\nit with its own block."
+          "description": "Enabled turns the protocol on, or off, for every device that does not\noverride it with its own block."
         },
         "interval": {
           "type": "integer",
-          "description": "Interval is the advertisement interval in seconds. Omit for the\nprotocol's own default (30 s for LLDP, 60 s for CDP)."
+          "description": "Interval is the advertisement interval in seconds. Omit for the\nprotocol's own default: 15 for LLDP and CDP, 30 for EDP, 60 for FDP."
         }
       },
       "additionalProperties": false,

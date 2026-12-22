@@ -2,6 +2,7 @@ package config
 
 import (
 	"fmt"
+	"math"
 	"net"
 	"strconv"
 	"strings"
@@ -529,7 +530,7 @@ func parseLLDPConfig(yamlLldp *converter.LldpConfig) *LLDPConfig {
 	}
 
 	if lldpCfg.TTL == 0 {
-		lldpCfg.TTL = DefaultLLDPTTL
+		lldpCfg.TTL = holdFor(lldpCfg.AdvertiseInterval, DefaultLLDPTTL, maxLLDPTTL)
 	}
 
 	if lldpCfg.ChassisIDType == "" {
@@ -560,7 +561,7 @@ func parseCDPConfig(yamlCdp *converter.CdpConfig) *CDPConfig {
 	}
 
 	if cdpCfg.Holdtime == 0 {
-		cdpCfg.Holdtime = DefaultCDPHoldtime
+		cdpCfg.Holdtime = holdFor(cdpCfg.AdvertiseInterval, DefaultCDPHoldtime, math.MaxUint8)
 	}
 
 	if cdpCfg.Version == 0 {
@@ -610,7 +611,7 @@ func parseFDPConfig(yamlFdp *converter.FdpConfig) *FDPConfig {
 	}
 
 	if fdpCfg.Holdtime == 0 {
-		fdpCfg.Holdtime = DefaultFDPHoldtime
+		fdpCfg.Holdtime = holdFor(fdpCfg.AdvertiseInterval, DefaultFDPHoldtime, math.MaxUint8)
 	}
 
 	return fdpCfg

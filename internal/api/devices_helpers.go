@@ -527,6 +527,9 @@ func sameDeviceNames(spliced string, cfg *config.Config) bool {
 }
 
 func (s *Server) saveConfig(cfg *config.Config) error {
+	// A device added or edited here may leave a discovery protocol to the fleet.
+	cfg.ApplyDiscoveryDefaults()
+
 	// Serialize to YAML
 	yamlContent, err := serializeConfigToYAML(cfg)
 	if err != nil {

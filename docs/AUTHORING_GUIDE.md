@@ -574,8 +574,9 @@ serve any combination.
 | `os_fingerprint` | TCP/IP stack shaping | For fingerprinting scanners |
 | `syslog` | RFC 5424 state messages | Needs at least one receiver |
 
-Fleet-wide discovery defaults go at the top level and a device's own block
-overrides them:
+Fleet-wide discovery defaults go at the top level. A device without its own
+`lldp`, `cdp`, `edp` or `fdp` block takes the default for that protocol; its
+own block overrides the default whole, `enabled: false` included:
 
 ```yaml
 discovery_protocols:
@@ -583,6 +584,11 @@ discovery_protocols:
     enabled: true
     interval: 30
 ```
+
+`interval`, and `advertise_interval` in a device's block, is the seconds between
+advertisements, from 1 to 3600. Without one, LLDP and CDP advertise every 15
+seconds, EDP every 30 and FDP every 60. A `ttl` or `holdtime` that is not set
+grows with the interval, so a neighbor does not drop the device in between.
 
 ### One DHCP server for several networks
 
@@ -869,6 +875,7 @@ These are the ones that are not guessable from the field name.
 | NetBIOS names are short | a 20-character name | 15 characters or fewer |
 | Only one capture playback | two entries | one |
 | `segments` and `devices` are exclusive | both populated | one or the other |
+| Segments are not routed | `segments` next to `networks` or `attachments` | move the devices to the top level to route them, or run the segments as their own scenario |
 | A segment's `config:` file is not routed | it declares `networks`, `attachments` or `segments` | run that scenario as its own session |
 | A scenario holds one of each default | a segment's file states a different capture, discovery default or timeline of the same name | state it once |
 

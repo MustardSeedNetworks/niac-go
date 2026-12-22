@@ -108,6 +108,9 @@ With mapping file (recommended for consistency):
 niac sanitize --mapping-file mapping.json input.walk output.walk
 ```
 
+The mapping file is the only way to turn sanitized walks back, so a run never starts
+over one it cannot read: it stops before sanitizing anything and leaves the file as it is.
+
 ### Batch Mode
 
 Sanitize all walk files in a directory:

@@ -248,7 +248,7 @@ func (a *Agent) initializeCDPMIB() {
 	// cdpGlobalMessageInterval
 	interval := cdp.AdvertiseInterval
 	if interval == 0 {
-		interval = 60
+		interval = config.DefaultCDPAdvertiseInterval
 	}
 
 	a.mib.Set(cdpGlobalMessageInterval, &OIDValue{

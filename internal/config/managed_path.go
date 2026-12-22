@@ -8,13 +8,15 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/MustardSeedNetworks/niac-go/internal/libraryroot"
 	"github.com/MustardSeedNetworks/niac-go/internal/pathconfine"
 )
 
 // ErrPathOutsideManagedRoots identifies an API/runtime path outside NIAC-owned storage.
 // It never says whether the path exists.
 var ErrPathOutsideManagedRoots = errors.New(
-	"the scenario, or a file it names, is outside NIAC-managed storage")
+	"the scenario, or a file it names, is outside NIAC-managed storage; put scenarios in the content library's " +
+		"networks folder, walks in its walks folder and captures in its pcaps folder")
 
 // ResolveManagedConfigPath resolves a configuration file and permits it only
 // when its real path remains inside one of the supplied managed roots.
@@ -180,7 +182,7 @@ func (s *pathScope) resolve(path string) (string, error) {
 	// The literal path is judged before anything touches it. A resolved root is
 	// accepted too, so a real path handed back by an earlier call passes again
 	// when its root is reached through a link.
-	if !within(absPath, s.literal) && !within(absPath, s.real) {
+	if !s.contains(absPath) {
 		return "", ErrPathOutsideManagedRoots
 	}
 	realPath, evalErr := filepath.EvalSymlinks(absPath)
@@ -245,6 +247,31 @@ func (s *pathScope) confineReference(field, configDir, path string) error {
 		return fmt.Errorf("%s: %w", field, err)
 	}
 	return nil
+}
+
+// relocate reads a relative path that leads out of the scope from configDir as
+// one written for the content library's networks folder instead. That is where
+// the shipped scenarios live, so `include_path: ../walks` names the library's
+// walks wherever a copy of one is loaded from. The answer depends on the words
+// alone, never on what exists, and confineReference still judges it.
+func (s *pathScope) relocate(configDir, path string) string {
+	if s == nil || path == "" || configDir == "" || filepath.IsAbs(path) {
+		return path
+	}
+	own, err := filepath.Abs(filepath.Join(configDir, path))
+	if err != nil || s.contains(own) {
+		return path
+	}
+	inLibrary, err := filepath.Abs(filepath.Join(libraryroot.Networks(libraryroot.Default()), path))
+	if err != nil || !s.contains(inLibrary) {
+		return path
+	}
+	return inLibrary
+}
+
+// contains judges an absolute path by its spelling alone.
+func (s *pathScope) contains(path string) bool {
+	return within(path, s.literal) || within(path, s.real)
 }
 
 func within(path string, roots []string) bool {

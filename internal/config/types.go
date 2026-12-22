@@ -11,22 +11,27 @@ var (
 	ErrNoDevicesDefined         = errors.New("no devices defined in configuration")
 
 	ErrSegmentsAndTopLevelDevices = errors.New("use either top-level devices or segments, not both")
-	ErrSegmentDevicesXORConfig    = errors.New("segment must set exactly one of devices or config")
-	ErrInvalidSegmentTag          = errors.New("invalid segment tag")
-	ErrDuplicateSegmentTag        = errors.New("duplicate segment tag")
-	ErrInvalidMapToIP             = errors.New("invalid map_to_ip")
-	ErrInvalidTTLIP               = errors.New("invalid ttl ip")
-	ErrInvalidTTLMask             = errors.New("invalid ttl mask")
-	ErrInvalidIPAddress           = errors.New("invalid IP address")
-	ErrInvalidSNMPAddr            = errors.New("invalid snmp_addr")
-	ErrDNSTTLNegative             = errors.New("DNS record TTL cannot be negative")
-	ErrDNSTTLExceedsMax           = errors.New("DNS record TTL exceeds maximum (2147483647)")
-	ErrInsufficientFields         = errors.New("insufficient fields")
-	ErrPathTraversalDetected      = errors.New("path traversal detected")
-	ErrPathOutsideBaseDir         = errors.New("path outside base directory")
-	ErrWalkFileNotFound           = errors.New("walk file not found")
-	ErrWalkFileIsSymlink          = errors.New("walk file is a symlink (not allowed)")
-	ErrWalkFileNotRegular         = errors.New("walk file is not a regular file")
+	// ErrSegmentsAndNetworks refuses a segmented scenario with a routed fabric:
+	// ADR 0009 keeps independent physical VLANs and internal networks apart.
+	ErrSegmentsAndNetworks = errors.New("segments are physical VLANs of their own and are not routed, " +
+		"so they cannot be used with networks or attachments; move the segments' devices to the top level " +
+		"to route them, or run the segments as a scenario of their own")
+	ErrSegmentDevicesXORConfig = errors.New("segment must set exactly one of devices or config")
+	ErrInvalidSegmentTag       = errors.New("invalid segment tag")
+	ErrDuplicateSegmentTag     = errors.New("duplicate segment tag")
+	ErrInvalidMapToIP          = errors.New("invalid map_to_ip")
+	ErrInvalidTTLIP            = errors.New("invalid ttl ip")
+	ErrInvalidTTLMask          = errors.New("invalid ttl mask")
+	ErrInvalidIPAddress        = errors.New("invalid IP address")
+	ErrInvalidSNMPAddr         = errors.New("invalid snmp_addr")
+	ErrDNSTTLNegative          = errors.New("DNS record TTL cannot be negative")
+	ErrDNSTTLExceedsMax        = errors.New("DNS record TTL exceeds maximum (2147483647)")
+	ErrInsufficientFields      = errors.New("insufficient fields")
+	ErrPathTraversalDetected   = errors.New("path traversal detected")
+	ErrPathOutsideBaseDir      = errors.New("path outside base directory")
+	ErrWalkFileNotFound        = errors.New("walk file not found")
+	ErrWalkFileIsSymlink       = errors.New("walk file is a symlink (not allowed)")
+	ErrWalkFileNotRegular      = errors.New("walk file is not a regular file")
 )
 
 // LLDP Chassis ID Type constants.
@@ -38,12 +43,16 @@ const (
 
 // Default configuration values.
 const (
-	// DefaultLLDPAdvertiseInterval is the default LLDP advertisement interval in seconds.
-	DefaultLLDPAdvertiseInterval = 30
+	// DefaultLLDPAdvertiseInterval is the default LLDP advertisement interval in
+	// seconds. IEEE 802.1AB recommends 30, but a discovery tool learns the switch
+	// it is connected to from frames it hears in a short passive listen, which
+	// often falls between beacons at that rate.
+	DefaultLLDPAdvertiseInterval = 15
 	// DefaultLLDPTTL is the default LLDP time-to-live in seconds.
 	DefaultLLDPTTL = 120
-	// DefaultCDPAdvertiseInterval is the default CDP advertisement interval in seconds.
-	DefaultCDPAdvertiseInterval = 60
+	// DefaultCDPAdvertiseInterval is the default CDP advertisement interval in
+	// seconds. Cisco's is 60; it is shorter here for the same reason as LLDP's.
+	DefaultCDPAdvertiseInterval = 15
 	// DefaultCDPHoldtime is the default CDP holdtime in seconds.
 	DefaultCDPHoldtime = 180
 	// DefaultCDPVersion is the default CDP protocol version.
@@ -244,20 +253,6 @@ type CapturePlayback struct {
 	// BPFFilter, when set, replays only packets matching this tcpdump-style
 	// filter (e.g. "udp port 53"). Empty replays every packet.
 	BPFFilter string
-}
-
-// DiscoveryProtocols configures discovery protocol behavior.
-type DiscoveryProtocols struct {
-	LLDP *ProtocolConfig
-	CDP  *ProtocolConfig
-	EDP  *ProtocolConfig
-	FDP  *ProtocolConfig
-}
-
-// ProtocolConfig configures a discovery protocol.
-type ProtocolConfig struct {
-	Enabled  bool
-	Interval int // Advertisement interval in seconds
 }
 
 // Device represents a simulated network device.
@@ -503,117 +498,6 @@ type TTLConfig struct {
 	TTL  int
 	IP   net.IP
 	Mask net.IPMask
-}
-
-// LLDPConfig holds LLDP (Link Layer Discovery Protocol) configuration.
-type LLDPConfig struct {
-	Enabled           bool
-	AdvertiseInterval int // seconds
-	TTL               int // seconds
-	SystemDescription string
-	PortDescription   string
-	ChassisIDType     string // "mac", "local", "network_address"
-	// MED carries the TIA-1057 extensions a phone, camera or access point
-	// advertises. Nil means the device sends plain 802.1AB, which is what a
-	// switch or router does.
-	MED *LLDPMEDConfig
-}
-
-// LLDPMEDConfig holds the LLDP-MED (TIA-1057) extensions.
-//
-// These are what a discovery tool reads to tell a phone from a printer and to
-// learn the voice VLAN it should be on. Without them an IP phone appears as an
-// anonymous endpoint, so a tester checking that NIAC's hospital pack looks like
-// a hospital sees a rack of unidentified MAC addresses.
-type LLDPMEDConfig struct {
-	// DeviceType is the MED device class: "endpoint_class1" (generic),
-	// "endpoint_class2" (media), "endpoint_class3" (communication device, e.g.
-	// a phone) or "network_connectivity" (the switch side).
-	DeviceType string
-	// NetworkPolicies are the per-application VLAN/priority/DSCP assignments
-	// the device advertises or expects.
-	NetworkPolicies []LLDPMEDNetworkPolicy
-	// Power is the extended power-via-MDI advertisement. Nil when the device
-	// says nothing about power.
-	Power *LLDPMEDPower
-	// Inventory is the hardware inventory set. Nil when the device advertises
-	// none of it.
-	Inventory *LLDPMEDInventory
-}
-
-// LLDPMEDNetworkPolicy is one TIA-1057 Network Policy TLV.
-type LLDPMEDNetworkPolicy struct {
-	// Application is the traffic class: "voice", "voice_signaling",
-	// "guest_voice", "guest_voice_signaling", "softphone_voice",
-	// "video_conferencing", "streaming_video" or "video_signaling".
-	Application string
-	// Unknown marks the policy as not yet known to the endpoint, which is how a
-	// phone asks the switch what VLAN to use.
-	Unknown bool
-	// Tagged reports whether the application's frames carry an 802.1Q tag.
-	Tagged bool
-	// VLANID is the VLAN the application uses; 0 with Tagged false means the
-	// device uses the port's untagged VLAN.
-	VLANID int
-	// Priority is the 802.1p user priority, 0-7.
-	Priority int
-	// DSCP is the DiffServ code point, 0-63.
-	DSCP int
-}
-
-// LLDPMEDPower is the TIA-1057 Extended Power-via-MDI TLV.
-type LLDPMEDPower struct {
-	// DeviceType is "pse" (the switch supplying power) or "pd" (the powered
-	// device drawing it).
-	DeviceType string
-	// Source is "unknown", "primary", "backup", "pse", "local" or "pse_local".
-	Source string
-	// Priority is "unknown", "critical", "high" or "low".
-	Priority string
-	// ValueTenthWatts is the power value in tenths of a watt, matching the
-	// TLV's own unit so a config value and a captured frame read the same.
-	ValueTenthWatts int
-}
-
-// LLDPMEDInventory is the TIA-1057 inventory set. Empty fields are omitted from
-// the advertisement rather than sent blank.
-type LLDPMEDInventory struct {
-	HardwareRevision string
-	FirmwareRevision string
-	SoftwareRevision string
-	SerialNumber     string
-	Manufacturer     string
-	ModelName        string
-	AssetID          string
-}
-
-// CDPConfig holds CDP (Cisco Discovery Protocol) configuration.
-type CDPConfig struct {
-	Enabled           bool
-	AdvertiseInterval int // seconds
-	Holdtime          int // seconds
-	Version           int // 1 or 2
-	SoftwareVersion   string
-	Platform          string
-	PortID            string
-}
-
-// EDPConfig holds EDP (Extreme Discovery Protocol) configuration.
-type EDPConfig struct {
-	Enabled           bool
-	AdvertiseInterval int // seconds
-	VersionString     string
-	DisplayString     string
-}
-
-// FDPConfig holds FDP (Foundry Discovery Protocol) configuration.
-type FDPConfig struct {
-	Enabled           bool
-	AdvertiseInterval int // seconds
-	Holdtime          int // seconds
-	SoftwareVersion   string
-	Platform          string
-	PortID            string
 }
 
 // STPConfig holds STP (Spanning Tree Protocol) configuration.

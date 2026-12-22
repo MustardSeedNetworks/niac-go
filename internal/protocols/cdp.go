@@ -35,7 +35,7 @@ const (
 	// cadence the tool's window frequently falls between beacons and shows no
 	// connected switch. The niac-java reference "babbles" every 15s so the frame
 	// is always caught; we match that so the simulator is reliably discovered.
-	CDPAdvertiseInterval = 15 * time.Second
+	CDPAdvertiseInterval = config.DefaultCDPAdvertiseInterval * time.Second
 
 	// CDPHoldtime is the CDP holdtime in seconds.
 	CDPHoldtime = 180
@@ -122,65 +122,66 @@ func NewCDPHandler(stack *Stack) *CDPHandler {
 	}
 }
 
-// advertise sends CDP advertisements for every device now and then every
-// CDPAdvertiseInterval until ctx ends. The stack runs it as a supervised worker.
+// advertise sends CDP advertisements for every device now and then at the
+// device's own interval until ctx ends. The stack runs it as a supervised worker.
 func (h *CDPHandler) advertise(ctx context.Context) error {
 	if h.stack.GetDebugLevel() >= 1 {
 		slog.InfoContext(ctx, "CDP: Starting periodic advertisements", "interval", CDPAdvertiseInterval)
 	}
 
-	h.sendAdvertisements()
-	ticker := time.NewTicker(CDPAdvertiseInterval)
-	defer ticker.Stop()
-	for {
-		select {
-		case <-ticker.C:
-			h.sendAdvertisements()
-		case <-ctx.Done():
-			return nil
-		}
-	}
+	var schedule advertiseSchedule
+
+	return schedule.run(ctx, h.sendDue)
 }
 
-// sendAdvertisements sends CDP advertisements for all devices.
-func (h *CDPHandler) sendAdvertisements() {
+// sendDue sends CDP advertisements for the devices whose interval has passed and
+// returns how long until the next one is due.
+func (h *CDPHandler) sendDue(schedule *advertiseSchedule, now time.Time) time.Duration {
 	h.stack.reloadMu.RLock()
 	defer h.stack.reloadMu.RUnlock()
+
+	return schedule.pass(h.stack.AllDevices(), now, CDPAdvertiseInterval, h.interval, h.sendAdvertisement)
+}
+
+// interval is how often a device advertises CDP, or zero when it does not.
+func (h *CDPHandler) interval(device *config.Device) time.Duration {
+	if len(device.MACAddress) == 0 {
+		return 0
+	}
+
+	// CDP is Cisco-proprietary. We require explicit opt-in
+	// (CDPConfig != nil && Enabled) so non-Cisco devices in
+	// mixed-vendor configs don't announce themselves on a
+	// protocol they'd never actually run. Closes the
+	// "every device emits CDP" bug observed via the Neighbors
+	// page in v0.67.x. (LLDP — the IEEE standard — still
+	// defaults on for switch/router/AP via lldp.go.)
+	if device.CDPConfig == nil || !device.CDPConfig.Enabled {
+		return 0
+	}
+
+	return advertiseEvery(device.CDPConfig.AdvertiseInterval, CDPAdvertiseInterval)
+}
+
+// sendAdvertisement sends one device's CDP advertisement.
+func (h *CDPHandler) sendAdvertisement(device *config.Device) {
 	logger := slog.Default()
 	debugLevel := h.stack.GetDebugLevel()
 
-	devices := h.stack.AllDevices()
-	for _, device := range devices {
-		if len(device.MACAddress) == 0 {
-			continue
-		}
-
-		// CDP is Cisco-proprietary. We require explicit opt-in
-		// (CDPConfig != nil && Enabled) so non-Cisco devices in
-		// mixed-vendor configs don't announce themselves on a
-		// protocol they'd never actually run. Closes the
-		// "every device emits CDP" bug observed via the Neighbors
-		// page in v0.67.x. (LLDP — the IEEE standard — still
-		// defaults on for switch/router/AP via lldp.go.)
-		if device.CDPConfig == nil || !device.CDPConfig.Enabled {
-			continue
-		}
-
-		// Build and send CDP frame
-		frame := h.buildCDPFrame(device)
-		if frame != nil {
-			err := h.sendFrame(device, frame)
-			if err != nil && debugLevel >= DebugLevelInfo {
-				logger.Debug(
-					"CDP: Error sending advertisement",
-					"device",
-					device.Name,
-					"error",
-					err,
-				)
-			} else if debugLevel >= DebugLevelVerbose {
-				logger.Debug("CDP: Sent advertisement", "device", device.Name, "bytes", len(frame))
-			}
+	// Build and send CDP frame
+	frame := h.buildCDPFrame(device)
+	if frame != nil {
+		err := h.sendFrame(device, frame)
+		if err != nil && debugLevel >= DebugLevelInfo {
+			logger.Debug(
+				"CDP: Error sending advertisement",
+				"device",
+				device.Name,
+				"error",
+				err,
+			)
+		} else if debugLevel >= DebugLevelVerbose {
+			logger.Debug("CDP: Sent advertisement", "device", device.Name, "bytes", len(frame))
 		}
 	}
 }
