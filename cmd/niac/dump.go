@@ -6,11 +6,14 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"strings"
 	"time"
 
 	"github.com/spf13/cobra"
+
+	"github.com/MustardSeedNetworks/roots/pkg/securedir"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/cliclient"
 )
@@ -175,21 +178,17 @@ func runDumpPcap(ctx context.Context, client *cliclient.Client, options *dumpOpt
 		return handleDumpError(err, options.jsonOutput)
 	}
 
-	file, err := os.OpenFile(options.pcapFile, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o600)
-	if err != nil {
-		return handleDumpError(fmt.Errorf("create %s: %w", options.pcapFile, err), options.jsonOutput)
-	}
-	defer file.Close()
-
-	written, err := client.ExportCapture(ctx, sessionID, cliclient.CaptureExportOptions{
-		Filter: options.filter,
-		Last:   options.count,
-	}, file)
+	var written int64
+	err = securedir.ReplaceFile(options.pcapFile, func(w io.Writer) error {
+		var exportErr error
+		written, exportErr = client.ExportCapture(ctx, sessionID, cliclient.CaptureExportOptions{
+			Filter: options.filter,
+			Last:   options.count,
+		}, w)
+		return exportErr
+	})
 	if err != nil {
 		return handleDumpError(err, options.jsonOutput)
-	}
-	if err = file.Close(); err != nil {
-		return handleDumpError(fmt.Errorf("close %s: %w", options.pcapFile, err), options.jsonOutput)
 	}
 
 	if options.jsonOutput {
