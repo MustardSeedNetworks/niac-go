@@ -77,6 +77,9 @@ func (s *Stack) initializeDevices(cfg *config.Config) {
 
 	s.resetDeviceState()
 	s.joinedAPs = joinedAccessPoints(cfg)
+	s.cabling = newStackCabling(cfg)
+	release := s.cabling.hold()
+	defer release()
 
 	if len(cfg.Segments) > 0 {
 		s.initializeSegments(cfg)
@@ -90,6 +93,7 @@ func (s *Stack) initializeDevices(cfg *config.Config) {
 		s.applySNMPAddrMappings(cfg.Devices, s.devices)
 	}
 	s.bindWirelessControllers()
+	s.cabling.agents = maps.Clone(s.snmpAgents)
 
 	s.configMu.Lock()
 	s.config = cfg

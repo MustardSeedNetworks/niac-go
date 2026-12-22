@@ -102,7 +102,7 @@ func loadShippedPack(t *testing.T, pack scenario.Pack) shippedPack {
 // collectors read them (niac-go#2353).
 func checkManifestObservationsMatchTheServedTables(t *testing.T, pack shippedPack) {
 	t.Helper()
-	served := servedObservations(pack.stack, pack.cfg)
+	served := servedObservations(pack)
 	promised := pack.manifest.Observations
 	for _, collector := range slices.Sorted(maps.Keys(served)) {
 		if got, want := served[collector], promised[collector]; got != want {
@@ -120,7 +120,8 @@ func checkManifestObservationsMatchTheServedTables(t *testing.T, pack shippedPac
 // device counts when the collector finds at least one row there. Collectors
 // that report only a device count (sys_info and the neighbour tables) carry no
 // rows, matching the manifest's shape.
-func servedObservations(stack *protocols.Stack, cfg *config.Config) map[string]scenario.Observation {
+func servedObservations(pack shippedPack) map[string]scenario.Observation {
+	stack, cfg := pack.stack, pack.cfg
 	observations := map[string]scenario.Observation{}
 	tally := func(collector string, rows int, withRows bool) {
 		if rows == 0 {
@@ -140,7 +141,7 @@ func servedObservations(stack *protocols.Stack, cfg *config.Config) map[string]s
 			oids, _ := stack.SNMPWalk(device, prefix)
 			return oids
 		}
-		if _, ok := stack.SNMPWalk(device, ifTablePrefix); !ok {
+		if _, ok := stack.SNMPWalk(device, ifTablePrefix); !ok || slices.Contains(pack.manifest.Silent, device.Name) {
 			continue
 		}
 

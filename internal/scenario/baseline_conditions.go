@@ -54,7 +54,7 @@ type BaselineCondition struct {
 // buildBaselineConditions reads every hrStorage row the shipped walks give a
 // pack's SNMP agents and declares each volume at or past SEED's threshold.
 // An empty list is a claim too: the baseline must raise nothing.
-func buildBaselineConditions(runtime *config.Config) ([]BaselineCondition, error) {
+func buildBaselineConditions(runtime *config.Config, links baselineLinks) ([]BaselineCondition, error) {
 	conditions := []BaselineCondition{}
 	rowsByWalk := make(map[string][]storageRow)
 	for i := range runtime.Devices {
@@ -62,6 +62,9 @@ func buildBaselineConditions(runtime *config.Config) ([]BaselineCondition, error
 		walk := filepath.Base(device.SNMPConfig.WalkFile)
 		if device.SNMPConfig.WalkFile == "" || !packwalks.Has(walk) ||
 			(!config.SNMPv2Enabled(device.SNMPConfig) && !config.SNMPv3Enabled(device.SNMPv3Config)) {
+			continue
+		}
+		if links.silent(device) {
 			continue
 		}
 		rows, read := rowsByWalk[walk]

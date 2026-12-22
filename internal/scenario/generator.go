@@ -212,7 +212,8 @@ func buildManifest(authored *converter.Config, runtime *config.Config) (Manifest
 	if err != nil {
 		return Manifest{}, err
 	}
-	conditions, err := buildBaselineConditions(runtime)
+	links := deadLinksAtBaseline(runtime)
+	conditions, err := buildBaselineConditions(runtime, links)
 	if err != nil {
 		return Manifest{}, err
 	}
@@ -222,9 +223,11 @@ func buildManifest(authored *converter.Config, runtime *config.Config) (Manifest
 		DeviceCount:   len(authored.Devices), NetworkCount: len(authored.Networks), LinkCount: len(edges),
 		DeviceNamesSHA256: hashLines(names), NetworksSHA256: hashLines(networks), LinksSHA256: hashLines(edges),
 		Interfaces:   buildInterfaceTruth(authored),
-		Observations: buildObservations(runtime),
+		Observations: buildObservations(runtime, links),
 		Timing:       buildTiming(authored),
 		Baseline:     conditions,
+		Down:         links.downInterfaces(),
+		Silent:       links.silentDevices(),
 
 		ProtocolConfigSHA256: protocols,
 	}, nil
@@ -388,7 +391,7 @@ func buildInterfaceTruth(authored *converter.Config) InterfaceTruth {
 // recorded as zero -- see the Observation doc comment for why those differ.
 // TestPackManifestObservationsMatchTheServedTables walks the served tables of
 // every pack and holds this to them.
-func buildObservations(runtime *config.Config) map[string]Observation {
+func buildObservations(runtime *config.Config, links baselineLinks) map[string]Observation {
 	observations := make(map[string]Observation)
 	roster := make(map[string]bool, len(runtime.Devices))
 	for i := range runtime.Devices {
@@ -400,11 +403,14 @@ func buildObservations(runtime *config.Config) map[string]Observation {
 		if !config.SNMPv2Enabled(device.SNMPConfig) && !config.SNMPv3Enabled(device.SNMPv3Config) {
 			continue
 		}
+		if links.silent(device) {
+			continue
+		}
 		observe(observations, CollectorSysInfo, 1, false)
 		observe(observations, CollectorIfTable, len(device.Interfaces), true)
 		observe(observations, CollectorRouting, servedRoutes(device), true)
-		observe(observations, CollectorFDB, learnedFDBPorts(device, roster), true)
-		hasNeighbour := snmp.HasDiscoveryNeighbour(device)
+		observe(observations, CollectorFDB, learnedFDBPorts(device, roster, links.dead[device]), true)
+		hasNeighbour := snmp.HasDiscoveryNeighbour(device, links.dead[device])
 		observe(observations, CollectorLLDP, present(hasNeighbour && device.LLDPConfig != nil &&
 			device.LLDPConfig.Enabled), false)
 		observe(observations, CollectorCDP, present(hasNeighbour && device.CDPConfig != nil &&
@@ -467,13 +473,13 @@ func servedRoutes(device *config.Device) int {
 
 // learnedFDBPorts counts the bridge ports a switch serves a learned MAC on:
 // every switched trunk port whose peer is in the scenario, fdb_only or not.
-func learnedFDBPorts(device *config.Device, roster map[string]bool) int {
+func learnedFDBPorts(device *config.Device, roster, dead map[string]bool) int {
 	if !snmp.SynthesizesBridgeMIB(device) {
 		return 0
 	}
 	ports := make(map[string]bool)
 	for _, port := range device.TrunkPorts {
-		if roster[port.RemoteDevice] && !config.IsRoutedTopologyLink(device.Type, port) {
+		if roster[port.RemoteDevice] && !dead[port.Interface] && !config.IsRoutedTopologyLink(device.Type, port) {
 			ports[port.Interface] = true
 		}
 	}

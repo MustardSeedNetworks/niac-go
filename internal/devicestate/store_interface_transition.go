@@ -23,6 +23,7 @@ func (s *Store) InterfaceLastChange(name string) time.Time {
 func (s *Store) updateInterfaceTransitions() {
 	interfaces := slices.Clone(s.running.network.Interfaces)
 	applyCarrierFaults(interfaces, s.faults)
+	applyCarrierLoss(interfaces, s.carrierLost)
 	next := make(map[string]interfaceTransition, len(interfaces))
 	var changedAt time.Time
 	for _, iface := range interfaces {

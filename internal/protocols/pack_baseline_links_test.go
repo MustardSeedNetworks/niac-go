@@ -2,6 +2,7 @@ package protocols_test
 
 import (
 	"fmt"
+	"slices"
 	"testing"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/config"
@@ -33,7 +34,7 @@ func TestPacksServeADescribedPortDownOnlyWhereAFindingSaysSo(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			cut := portsAFindingTakesDown(pack)
+			cut := portsThePackDeclaresDown(generated)
 			stack := protocols.NewStack(nil, generated.Config, logging.NewDebugConfig(0))
 			checked := 0
 			for i := range generated.Config.Devices {
@@ -49,11 +50,18 @@ func TestPacksServeADescribedPortDownOnlyWhereAFindingSaysSo(t *testing.T) {
 	}
 }
 
-func portsAFindingTakesDown(pack scenario.Pack) map[string]bool {
+// portsThePackDeclaresDown are the ports the manifest tells SEED to expect
+// down, and every port of a device the findings leave silent.
+func portsThePackDeclaresDown(result scenario.Result) map[string]bool {
 	cut := map[string]bool{}
-	for _, fault := range pack.Request.Faults {
-		if fault.Type == "link_down" || fault.Type == "poe_loss" {
-			cut[fault.Device+" "+fault.Interface] = true
+	for _, port := range result.Manifest.Down {
+		cut[port.Device+" "+port.Interface] = true
+	}
+	for _, device := range result.Config.Devices {
+		for _, port := range device.TrunkPorts {
+			if slices.Contains(result.Manifest.Silent, device.Name) {
+				cut[device.Name+" "+port.Interface] = true
+			}
 		}
 	}
 
@@ -76,10 +84,10 @@ func assertBaselinePorts(t *testing.T, agent *snmp.Agent, device *config.Device,
 		}
 		down := servedText(t, agent, ifOperStatusColumn, index) != ifOperStatusUp
 		if down && alias != "" && !cut[port] {
-			t.Errorf("%s, described as %q, is down and no finding of the pack says so", port, alias)
+			t.Errorf("%s, described as %q, is down and the manifest does not say so", port, alias)
 		}
 		if cut[port] && !down {
-			t.Errorf("%s is up, though the pack's finding takes it down", port)
+			t.Errorf("%s is up, though the manifest declares it down", port)
 		}
 	}
 

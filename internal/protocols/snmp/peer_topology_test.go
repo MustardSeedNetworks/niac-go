@@ -158,11 +158,11 @@ func TestFDBOnlyAttachmentLearnsMACWithoutInventingNeighbor(t *testing.T) {
 			}
 		}
 	}
-	if HasDiscoveryNeighbour(dev) {
+	if HasDiscoveryNeighbour(dev, nil) {
 		t.Error("HasDiscoveryNeighbour = true for a device whose only port is FDB-only")
 	}
 	dev.TrunkPorts[0].FDBOnly = false
-	if !HasDiscoveryNeighbour(dev) {
+	if !HasDiscoveryNeighbour(dev, nil) {
 		t.Error("HasDiscoveryNeighbour = false for a trunk port naming a neighbour")
 	}
 }

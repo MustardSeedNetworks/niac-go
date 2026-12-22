@@ -29,7 +29,10 @@ type Snapshot struct {
 	DeviceFaults []DeviceFault
 	// Stations are the wireless clients associated to this device's radios.
 	Stations []Station
-	Version  uint64
+	// DarkPorts are the interfaces that offer no carrier of their own: shut,
+	// unplugged or faulted here, whatever the far end of the cable is doing.
+	DarkPorts []string
+	Version   uint64
 }
 
 type configuration struct {
@@ -47,6 +50,7 @@ type Store struct {
 	events               []Event
 	checkpoints          map[string]checkpoint
 	faults               map[interfaceFaultKey]InterfaceFault
+	carrierLost          map[string]bool
 	addressFaults        map[interfaceAddressFaultKey]InterfaceAddressFault
 	prefixFaults         map[interfacePrefixFaultKey]InterfacePrefixFault
 	deviceFaults         map[DeviceFaultType]DeviceFault
@@ -117,6 +121,8 @@ func (s *Store) snapshot(source configuration) Snapshot {
 	// state means clearing the fault restores the interface with no bookkeeping
 	// to get wrong, and every consumer sees it because they all read a snapshot.
 	applyCarrierFaults(network.Interfaces, s.faults)
+	dark := darkPorts(network.Interfaces)
+	applyCarrierLoss(network.Interfaces, s.carrierLost)
 	return Snapshot{
 		Identity: source.identity, Network: network,
 		Faults:        sortedInterfaceFaults(s.faults),
@@ -124,6 +130,7 @@ func (s *Store) snapshot(source configuration) Snapshot {
 		PrefixFaults:  sortedPrefixFaults(s.prefixFaults),
 		DeviceFaults:  sortedDeviceFaults(s.deviceFaults),
 		Stations:      sortedStations(s.stations),
+		DarkPorts:     dark,
 		Version:       s.version,
 	}
 }

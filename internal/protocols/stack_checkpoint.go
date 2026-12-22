@@ -47,6 +47,8 @@ func (s *Stack) RestoreCheckpoint(name string) error {
 		return fmt.Errorf("%w on %v", devicestate.ErrCheckpointNotFound, missing)
 	}
 
+	release := s.cabling.hold()
+	defer release()
 	for _, store := range s.deviceStates {
 		if err := store.RestoreCheckpoint(name); err != nil {
 			return err

@@ -19,7 +19,7 @@ func generateHospital(t *testing.T, fixture *packFixture) scenario.Manifest {
 }
 
 func testManifestDeclaresItsSchemaVersion(t *testing.T, fixture *packFixture) {
-	if got := generateHospital(t, fixture).SchemaVersion; got != 6 {
+	if got := generateHospital(t, fixture).SchemaVersion; got != 7 {
 		t.Errorf("schema version = %d, want 6", got)
 	}
 }
@@ -150,8 +150,8 @@ func TestPackManifestKeepsItsPublishedShape(t *testing.T) {
 	if err = json.Unmarshal(encoded, &decoded); err != nil {
 		t.Fatal(err)
 	}
-	if decoded.ManifestVersion != 6 {
-		t.Errorf("manifestVersion = %d, want 6", decoded.ManifestVersion)
+	if decoded.ManifestVersion != 7 {
+		t.Errorf("manifestVersion = %d, want 7", decoded.ManifestVersion)
 	}
 	want := []string{
 		"deviceCount", "networkCount", "linkCount",
@@ -171,6 +171,7 @@ func TestPackManifestKeepsItsPublishedShape(t *testing.T) {
 // Every pack with a VMware host carries the recording's four datastores past
 // SEED's threshold, and a pack without one declares an empty list rather than
 // omitting the key: an absent key would read as "no claim", not "raise nothing".
+// Only the warehouse holds a port down, and its unpowered AP answers nothing.
 func testManifestDeclaresTheRecordedDatastoresAsBaseline(t *testing.T, fixture *packFixture) {
 	for _, pack := range scenario.Packs() {
 		t.Run(pack.ID, func(t *testing.T) {
@@ -183,6 +184,17 @@ func testManifestDeclaresTheRecordedDatastoresAsBaseline(t *testing.T, fixture *
 				t.Fatalf("manifest has no baselineConditions list: %s", encoded)
 			}
 			want := recordedDatastores(fixture.config(t, pack))
+			down, silent := []scenario.InterfaceRef{}, []string{}
+			if pack.ID == "warehouse" {
+				down = []scenario.InterfaceRef{{Device: "FUL-ACC-SW01", Interface: "TenGigabitEthernet1/0/1"}}
+				silent = []string{"FUL-WAP-B01-F01-01"}
+			}
+			if !slices.Equal(manifest.Down, down) {
+				t.Errorf("downInterfaces = %+v, want %+v", manifest.Down, down)
+			}
+			if !slices.Equal(manifest.Silent, silent) {
+				t.Errorf("silentDevices = %v, want %v", manifest.Silent, silent)
+			}
 			if !slices.Equal(manifest.Baseline, want) {
 				t.Errorf("baselineConditions = %+v, want %+v", manifest.Baseline, want)
 			}

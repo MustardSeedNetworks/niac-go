@@ -2,6 +2,7 @@ package devicestate
 
 import (
 	"errors"
+	"maps"
 	"slices"
 )
 
@@ -41,14 +42,17 @@ type State struct {
 	Running         Configuration
 	Startup         Configuration
 	InterfaceFaults []InterfaceFault
-	AddressFaults   []InterfaceAddressFault
-	PrefixFaults    []InterfacePrefixFault
-	DeviceFaults    []DeviceFault
-	Stations        []Station
-	RadioTxPowers   []RadioTxPower
-	Checkpoints     []Checkpoint
-	Events          []Event
-	Version         uint64
+	// CarrierLost are the interfaces whose cable was dead at its far end, so a
+	// restart does not report the outage to a consumer a second time.
+	CarrierLost   []string
+	AddressFaults []InterfaceAddressFault
+	PrefixFaults  []InterfacePrefixFault
+	DeviceFaults  []DeviceFault
+	Stations      []Station
+	RadioTxPowers []RadioTxPower
+	Checkpoints   []Checkpoint
+	Events        []Event
+	Version       uint64
 }
 
 // Version returns the store's current transaction counter. It is the cheap
@@ -77,6 +81,7 @@ func (s *Store) ExportState() State {
 		Running:         exportConfiguration(s.running),
 		Startup:         exportConfiguration(s.startup),
 		InterfaceFaults: sortedInterfaceFaults(s.faults),
+		CarrierLost:     slices.Sorted(maps.Keys(s.carrierLost)),
 		AddressFaults:   sortedAddressFaults(s.addressFaults),
 		PrefixFaults:    sortedPrefixFaults(s.prefixFaults),
 		DeviceFaults:    sortedDeviceFaults(s.deviceFaults),
@@ -104,6 +109,7 @@ func (s *Store) RestoreState(state State) error {
 	s.running = importConfiguration(state.Running)
 	s.startup = importConfiguration(state.Startup)
 	s.faults = importInterfaceFaults(state.InterfaceFaults)
+	s.carrierLost = importCarrierLost(state.CarrierLost)
 	s.addressFaults = importAddressFaults(state.AddressFaults)
 	s.prefixFaults = importPrefixFaults(state.PrefixFaults)
 	s.deviceFaults = importDeviceFaults(state.DeviceFaults)
