@@ -596,10 +596,15 @@ niac config merge <base-file> <overlay-file> <output-file>
 ```text
 Merge two NIAC configuration files.
 
-The overlay file takes precedence:
-- Devices with same name are replaced
-- New devices are added
-- Base devices not in overlay are kept
+Every device, network, attachment, segment, behavior timeline, capture
+playback and discovery default of both files is kept. The overlay file takes
+precedence:
+- An entry with the same name (a segment: the same tag) is replaced, and listed
+- New entries are added after the base's, in the overlay's order
+- Base entries not in the overlay are kept
+
+Files that do not combine, such as two devices with one address, are refused
+with the reason and nothing is written.
 ```
 
 Examples:

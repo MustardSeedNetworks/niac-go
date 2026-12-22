@@ -439,7 +439,7 @@
           "term": "Block-by-block (top of page)"
         },
         "item1": {
-          "description": "same semantics as `niac config merge`: overlay devices REPLACE base devices with the same name; new devices are appended; base-only devices are kept. Best when applying a patch to a base config.",
+          "description": "same semantics as `niac config merge`: every section of both files is kept; an overlay entry REPLACES the base entry with the same name and is listed; files that conflict are refused. Best when applying a patch to a base config.",
           "term": "Server-side overlay merge (bottom card)"
         }
       }

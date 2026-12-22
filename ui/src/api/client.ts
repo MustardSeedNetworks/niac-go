@@ -162,9 +162,9 @@ export const analyzeWalk = (filename: string) =>
 // =====================================================================
 
 /**
- * Merge two YAML configs (overlay devices with same name as base devices
- * REPLACE the base entry; overlay-only devices are appended; base-only
- * devices kept). Mirrors `niac config merge` on the CLI.
+ * Merge two YAML configs with the same code as `niac config merge`. Every
+ * section of both is kept; `replaced` lists the base entries whose content the
+ * overlay replaced. Configs that do not combine are refused with a 409.
  */
 export const mergeConfigs = (payload: { base: string; overlay: string }) =>
   requestJson<{
@@ -172,6 +172,7 @@ export const mergeConfigs = (payload: { base: string; overlay: string }) =>
     baseDevices: number;
     overlayDevices: number;
     mergedDevices: number;
+    replaced: { section: string; name: string }[];
   }>('/api/v1/config/merge', payload, { method: 'POST' });
 
 /**

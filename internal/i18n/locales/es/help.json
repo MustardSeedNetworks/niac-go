@@ -635,7 +635,7 @@
         },
         "item1": {
           "term": "Combinación por superposición en el servidor (tarjeta inferior)",
-          "description": "usa las mismas reglas que `niac config merge`: los dispositivos de la superposición SUSTITUYEN a los de la base con el mismo nombre; los nuevos se añaden y los exclusivos de la base se conservan. Útil para aplicar un parche a una configuración base."
+          "description": "usa las mismas reglas que `niac config merge`: se conservan todas las secciones de ambos archivos; una entrada de la superposición SUSTITUYE a la de la base con el mismo nombre y se enumera; los archivos en conflicto se rechazan. Útil para aplicar un parche a una configuración base."
         }
       }
     },

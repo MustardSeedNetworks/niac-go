@@ -3,6 +3,7 @@ package config
 import (
 	"errors"
 	"net"
+	"path/filepath"
 	"slices"
 	"strconv"
 
@@ -18,7 +19,36 @@ func MarshalConfigYAML(cfg *Config) ([]byte, error) {
 		return nil, errors.New("config is nil")
 	}
 
-	return yaml.Marshal(configToYAML(cfg))
+	out := configToYAML(cfg)
+	if cfg.IncludePath != "" && !filepath.IsAbs(cfg.IncludePath) {
+		walksRelativeTo(cfg.IncludePath, &out)
+	}
+
+	return yaml.Marshal(out)
+}
+
+// MarshalConfigYAMLIn serializes a configuration that was loaded by absolute
+// path for a file in dir. The loader resolves relative paths against the
+// document's own directory, so each one is written relative to dir when it
+// lies below it, and absolute otherwise.
+func MarshalConfigYAMLIn(cfg *Config, dir string) ([]byte, error) {
+	if cfg == nil {
+		return nil, errors.New("config is nil")
+	}
+
+	out := configToYAML(cfg)
+	if cfg.IncludePath != "" {
+		walksRelativeTo(cfg.IncludePath, &out)
+	}
+	out.IncludePath = below(dir, out.IncludePath)
+	if out.IncludePath == "." {
+		out.IncludePath = ""
+	}
+	for i := range out.CapturePlaybacks {
+		out.CapturePlaybacks[i].FileName = below(dir, out.CapturePlaybacks[i].FileName)
+	}
+
+	return yaml.Marshal(out)
 }
 
 // MarshalDeviceYAML serializes a single device through the same canonical DTO
@@ -53,6 +83,45 @@ func configToYAML(cfg *Config) converter.Config {
 		out.DiscoveryProtocols = discoveryProtocolsToYAML(cfg.DiscoveryProtocols)
 	}
 	return out
+}
+
+// walksRelativeTo strips the include path back off the walk files the loader
+// joined it to. Written with it, a relative one would be joined twice by the
+// next load, which would look for walks/walks/router.walk.
+func walksRelativeTo(includePath string, cfg *converter.Config) {
+	walksInDevicesRelativeTo(includePath, cfg.Devices)
+	for i := range cfg.Segments {
+		walksInDevicesRelativeTo(includePath, cfg.Segments[i].Devices)
+	}
+}
+
+func walksInDevicesRelativeTo(includePath string, devices []converter.Device) {
+	for i := range devices {
+		agent := devices[i].SnmpAgent
+		if agent == nil {
+			continue
+		}
+		agent.WalkFile = below(includePath, agent.WalkFile)
+		for j := range agent.WalkFiles {
+			agent.WalkFiles[j] = below(includePath, agent.WalkFiles[j])
+		}
+		for j := range agent.CommunityIncludes {
+			agent.CommunityIncludes[j].WalkFile = below(includePath, agent.CommunityIncludes[j].WalkFile)
+		}
+	}
+}
+
+// below is path relative to dir when it lies under dir, and path itself when
+// it does not.
+func below(dir, path string) string {
+	if path == "" {
+		return ""
+	}
+	if rel, err := filepath.Rel(dir, path); err == nil && filepath.IsLocal(rel) {
+		return rel
+	}
+
+	return path
 }
 
 func networksToYAML(networks []Network) []converter.Network {
@@ -168,6 +237,7 @@ func deviceToYAML(device *Device) converter.Device {
 		IPerf3:        iperf3ToYAML(device.IPerf3),
 		Reflector:     reflectorToYAML(device.ReflectorConfig),
 		Interfaces:    interfacesToYAML(device.Interfaces),
+		Faults:        deviceFaultsToYAML(device.Faults),
 		Routes:        routesToYAML(device.Routes),
 		TrunkPorts:    trunkPortsToYAML(device.TrunkPorts),
 		PortChannels:  portChannelsToYAML(device.PortChannels),
@@ -208,7 +278,24 @@ func interfacesToYAML(interfaces []Interface) []converter.Interface {
 			Speed: iface.Speed, Duplex: iface.Duplex, AdminStatus: iface.AdminStatus,
 			OperStatus: iface.OperStatus, Description: iface.Description,
 			InUtilization: iface.InUtilization, OutUtilization: iface.OutUtilization, VLANs: iface.VLANs,
+			Faults: interfaceFaultsToYAML(iface.Faults),
 		}
+	}
+	return out
+}
+
+func interfaceFaultsToYAML(faults []InterfaceFault) []converter.InterfaceFault {
+	out := make([]converter.InterfaceFault, len(faults))
+	for i, fault := range faults {
+		out[i] = converter.InterfaceFault{Type: fault.Type, Value: new(fault.Value)}
+	}
+	return out
+}
+
+func deviceFaultsToYAML(faults []DeviceFault) []converter.DeviceFault {
+	out := make([]converter.DeviceFault, len(faults))
+	for i, fault := range faults {
+		out[i] = converter.DeviceFault{Type: fault.Type, Value: new(fault.Value)}
 	}
 	return out
 }

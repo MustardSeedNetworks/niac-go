@@ -3056,7 +3056,7 @@ export const faq: FAQEntry[] = [
     id: 'faq-merge-configs',
     question: 'Can I merge two configs?',
     answer:
-      'Yes — `niac config merge <base> <overlay> <output>` (CLI) or use the merge action in the web UI Compare & Merge page. The overlay’s fields win over the base’s. Useful for layering environment-specific tweaks on top of a shared baseline.',
+      'Yes — `niac config merge <base> <overlay> <output>` (CLI) or use the merge action in the web UI Compare & Merge page. Every section of both files is kept, and an overlay entry replaces the base entry with the same name. Useful for layering environment-specific tweaks on top of a shared baseline.',
     tags: ['merge', 'config'],
   },
   {
