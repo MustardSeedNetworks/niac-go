@@ -48,6 +48,7 @@ export function PasskeyRecoveryPage({ onSignIn }: { onSignIn: () => void }): Rea
         signIn: t('auth.login.submit'),
         noPasskey: t('auth.recovery.passkey.noPasskey'),
         cancelled: t('auth.recovery.passkey.cancelled'),
+        needsHostName: t('auth.recovery.passkey.needsHostName'),
         unsupported: t('auth.recovery.passkey.unsupported'),
         grantExpired: t('auth.recovery.passkey.grantExpired'),
         rateLimited: (seconds) =>

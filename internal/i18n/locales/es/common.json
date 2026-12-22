@@ -63,6 +63,7 @@
         "cancelled": "La ventana de la llave de acceso se cerró antes de terminar. Inténtelo de nuevo, o vuelva a iniciar sesión para ver cómo restablecer la contraseña desde el equipo de NIAC.",
         "grantExpired": "La verificación con la llave de acceso ha caducado. Use de nuevo su llave de acceso.",
         "intro": "Use una llave de acceso que haya añadido a este NIAC para elegir una nueva contraseña. Se conservan las llaves de acceso y la aplicación de autenticación; se cierran todas las sesiones abiertas.",
+        "needsHostName": "Las llaves de acceso solo funcionan en el nombre de host propio de NIAC. Abra NIAC en su origen público (--public-origin) o use localhost en la dirección en este equipo. También puede volver a iniciar sesión para ver cómo restablecer la contraseña desde el equipo de NIAC.",
         "noPasskey": "Esa llave de acceso no pertenece a este NIAC. Vuelva a iniciar sesión para ver cómo restablecer la contraseña desde el equipo de NIAC.",
         "password": "Nueva contraseña",
         "required": "Introduzca una nueva contraseña.",
