@@ -336,6 +336,7 @@ func (d *Daemon) Start() error {
 		return fmt.Errorf("start API server: %w", err)
 	}
 
+	d.recordTokenFile()
 	d.recoverActiveSimulation()
 	d.removeStaleInlineConfigs()
 	d.startAttachmentPolicyWatch()
