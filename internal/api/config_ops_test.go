@@ -86,6 +86,63 @@ func TestMergeConfigsByName(t *testing.T) {
 	}
 }
 
+func postMerge(t *testing.T, base, overlay string) *httptest.ResponseRecorder {
+	t.Helper()
+	server, _ := newTestServer(t)
+	body, err := json.Marshal(MergeConfigsRequest{Base: base, Overlay: overlay})
+	if err != nil {
+		t.Fatal(err)
+	}
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/config/merge", bytes.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
+	rec := httptest.NewRecorder()
+	server.handleConfigMerge(rec, req)
+	return rec
+}
+
+// TestMergeConfigsKeepsNetworksAndAttachments covers #3675: the response held
+// the devices of both scenarios and nothing else.
+func TestMergeConfigsKeepsNetworksAndAttachments(t *testing.T) {
+	const routed = `networks: [{name: users, subnet: 10.1.0.0/24}]
+attachments: [{name: tester, connect: users}]
+devices:
+  - {name: r1, type: router, mac: "02:00:00:00:00:01", interfaces: [{name: g0, network: users, address: 10.1.0.1/24}]}
+`
+	const guest = `networks: [{name: guest, subnet: 10.2.0.0/24}]
+devices:
+  - {name: r1, type: router, mac: "02:00:00:00:00:02", interfaces: [{name: g0, network: users, address: 10.1.0.1/24}]}
+  - {name: g1, type: host, mac: "02:00:00:00:00:03", interfaces: [{name: g0, network: guest, address: 10.2.0.1/24}]}
+`
+	rec := postMerge(t, routed, guest)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d: %s", rec.Code, rec.Body)
+	}
+	var resp MergeConfigsResponse
+	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"subnet: 10.1.0.0/24", "subnet: 10.2.0.0/24", "connect: users"} {
+		if !strings.Contains(resp.Merged, want) {
+			t.Errorf("merged document lost %q:\n%s", want, resp.Merged)
+		}
+	}
+	if details := validateScenarioYAML([]byte(resp.Merged)); len(details) > 0 {
+		t.Errorf("merged document does not validate: %v", details)
+	}
+	if len(resp.Replaced) != 1 || resp.Replaced[0].String() != "devices r1" {
+		t.Errorf("replaced = %v, want devices r1", resp.Replaced)
+	}
+}
+
+func TestMergeConfigsRefusesConflict(t *testing.T) {
+	rec := postMerge(t,
+		`devices: [{name: a, type: host, mac: "02:00:00:00:00:01", ips: [10.0.0.1]}]`,
+		`devices: [{name: b, type: host, mac: "02:00:00:00:00:02", ips: [10.0.0.1]}]`)
+	if rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), "10.0.0.1") {
+		t.Fatalf("status = %d, body %s, want 409 naming the address", rec.Code, rec.Body)
+	}
+}
+
 func TestMergeConfigs_BadInput(t *testing.T) {
 	server, _ := newTestServer(t)
 

@@ -23,7 +23,7 @@ func apiDomainImports() map[string][]string {
 		"capture/analyze.go":          {"internal/packetdecode"},
 		"capture/capture.go":          {"internal/packetdecode"},
 		"config_diagnostics.go":       {"internal/config", "internal/converter", "internal/fabric"},
-		"config_ops.go":               {"internal/config"},
+		"config_ops.go":               {"internal/config", "internal/configmerge"},
 		"config_state.go":             {"internal/config", "internal/protocols", "internal/topology"},
 		"debug_level.go":              {"internal/protocols"},
 		"devices.go":                  {"internal/config"},

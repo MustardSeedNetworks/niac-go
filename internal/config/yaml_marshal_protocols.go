@@ -2,6 +2,7 @@ package config
 
 import (
 	"net"
+	"slices"
 	"strconv"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/converter"
@@ -31,7 +32,7 @@ func snmpToYAML(cfg *SNMPConfig) *converter.SnmpAgent {
 	out := &converter.SnmpAgent{
 		Enabled: cfg.Enabled, Community: cfg.Community, SysName: cfg.SysName,
 		SysDescr: cfg.SysDescr, SysContact: cfg.SysContact, SysLocation: cfg.SysLocation,
-		WalkFile: cfg.WalkFile, WalkFiles: cfg.WalkFiles, AccessList: ipStrings(cfg.AccessList),
+		WalkFile: cfg.WalkFile, WalkFiles: additionalWalkFiles(cfg), AccessList: ipStrings(cfg.AccessList),
 		SnmpAddr: ipString(cfg.SnmpAddr), Dot1DFdbTable: fdbToYAML(cfg.Dot1DFdbTable),
 		Dot1QFdbTable: fdbToYAML(cfg.Dot1QFdbTable), Traps: trapsToYAML(cfg.Traps),
 	}
@@ -47,6 +48,16 @@ func snmpToYAML(cfg *SNMPConfig) *converter.SnmpAgent {
 		})
 	}
 	return out
+}
+
+// additionalWalkFiles is the authored walk_files list. The loader puts
+// walk_file at its head, so writing that entry back would add one copy of it
+// on every save.
+func additionalWalkFiles(cfg *SNMPConfig) []string {
+	if cfg.WalkFile != "" && len(cfg.WalkFiles) > 0 && cfg.WalkFiles[0] == cfg.WalkFile {
+		return slices.Clone(cfg.WalkFiles[1:])
+	}
+	return slices.Clone(cfg.WalkFiles)
 }
 
 func fdbToYAML(cfg *FdbTableConfig) *converter.FdbTableConfig {

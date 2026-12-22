@@ -3,6 +3,7 @@ import { AlertCircle, FileCheck, GitCompare, Layers, X } from 'lucide-react';
 import { useCallback, useMemo, useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import { mergeConfigs as apiMergeConfigs } from '../api/client';
+import { isApiError } from '../api/errors';
 import {
   computeDiff,
   type DiffBlock,
@@ -325,19 +326,28 @@ export function ConfigDiffPage() {
                       link.download = `${baseName}-overlay-merged.yaml`;
                       link.click();
                       URL.revokeObjectURL(url);
+                      const summary = t('configDiff.serverMergeSuccessMessage', {
+                        baseDevices: result.baseDevices,
+                        overlayDevices: result.overlayDevices,
+                        mergedDevices: result.mergedDevices,
+                      });
+                      const entries = result.replaced
+                        .map(({ section, name }) => `${section} ${name}`.trim())
+                        .join(', ');
                       setMessage({
                         type: 'success',
-                        text: t('configDiff.serverMergeSuccessMessage', {
-                          baseDevices: result.baseDevices,
-                          overlayDevices: result.overlayDevices,
-                          mergedDevices: result.mergedDevices,
-                        }),
+                        text: entries
+                          ? `${summary}. ${t('configDiff.serverMergeReplacedMessage', { entries })}`
+                          : summary,
                       });
                     } catch (err) {
+                      const findings = isApiError(err)
+                        ? err.details.map((detail) => detail.issue)
+                        : [];
                       setMessage({
                         type: 'error',
                         text: t('configDiff.serverMergeFailedMessage', {
-                          error: (err as Error).message,
+                          error: [(err as Error).message, ...findings].join(' '),
                         }),
                       });
                     }

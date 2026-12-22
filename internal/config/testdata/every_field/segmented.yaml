@@ -1,0 +1,9 @@
+include_path: testdata/every_field
+devices: []
+segments:
+  - tag: untagged
+    devices:
+      - {name: native, type: switch, mac: "02:00:00:00:00:31", ips: [10.30.0.1]}
+  - tag: "20"
+    devices:
+      - {name: voice, type: switch, mac: "02:00:00:00:00:32", ips: [10.20.0.1]}

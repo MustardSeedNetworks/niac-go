@@ -11,17 +11,13 @@ import (
 	"github.com/MustardSeedNetworks/roots/pkg/apierr"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/config"
+	"github.com/MustardSeedNetworks/niac-go/internal/configmerge"
 )
 
 // MergeConfigsRequest is the body for POST /api/v1/config/merge.
 //
-// Both fields hold raw YAML text. The merge follows the same semantics as
-// `niac config merge` on the CLI:
-//
-//   - Devices in `Overlay` with the same name as a device in `Base` REPLACE
-//     the base entry entirely (whole-record replacement, no field-level merge).
-//   - Devices that exist only in `Base` are kept.
-//   - Devices that exist only in `Overlay` are appended.
+// Both fields hold raw YAML text. configmerge.Merge states the rules; the CLI's
+// `niac config merge` runs the same code.
 type MergeConfigsRequest struct {
 	Base    string `json:"base"`
 	Overlay string `json:"overlay"`
@@ -33,6 +29,8 @@ type MergeConfigsResponse struct {
 	BaseDevices int    `json:"baseDevices"`
 	OverlayDevs int    `json:"overlayDevices"`
 	MergedDevs  int    `json:"mergedDevices"`
+	// Replaced lists the base entries whose content the overlay replaced.
+	Replaced []configmerge.Replacement `json:"replaced"`
 }
 
 // ConfigImportRequest is the body for POST /api/v1/config/import.
@@ -80,48 +78,40 @@ func (s *Server) handleConfigMerge(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	merged := mergeConfigsByName(base, overlay)
-	if !s.authorizeConfigEntitlements(w, r, merged) {
+	result, err := configmerge.Merge(base, overlay, "")
+	if err != nil {
+		writeAPIError(w, r, mergeRefusal(err))
 		return
 	}
-	yamlBytes, err := config.MarshalConfigYAML(merged)
-	if err != nil {
-		writeAPIError(w, r, internalFault(err, "The merged configuration could not be rendered as YAML."))
+	if !s.authorizeConfigEntitlements(w, r, result.Config) {
 		return
 	}
 
+	replaced := result.Replaced
+	if replaced == nil {
+		replaced = []configmerge.Replacement{}
+	}
 	resolver().WriteJSON(w, r, http.StatusOK, MergeConfigsResponse{
-		Merged:      string(yamlBytes),
-		BaseDevices: len(base.Devices),
-		OverlayDevs: len(overlay.Devices),
-		MergedDevs:  len(merged.Devices),
+		Merged:      string(result.YAML),
+		BaseDevices: base.DeviceCount(),
+		OverlayDevs: overlay.DeviceCount(),
+		MergedDevs:  result.Config.DeviceCount(),
+		Replaced:    replaced,
 	})
 }
 
-// mergeConfigsByName replaces base devices whose name appears in overlay with
-// the overlay version, then appends any overlay-only devices. Mirrors the
-// semantics of cmd/niac/config.go's mergeConfigs(); duplicated here so the API
-// doesn't depend on the cmd/ binary package.
-func mergeConfigsByName(base, overlay *config.Config) *config.Config {
-	merged := &config.Config{Devices: make([]config.Device, 0, len(base.Devices)+len(overlay.Devices))}
-
-	overlayByName := make(map[string]*config.Device, len(overlay.Devices))
-	for i := range overlay.Devices {
-		overlayByName[overlay.Devices[i].Name] = &overlay.Devices[i]
+// mergeRefusal lists why two configurations do not combine.
+func mergeRefusal(err error) *apierr.Error {
+	conflict, found := errors.AsType[*configmerge.ConflictError](err)
+	if !found {
+		return internalFault(err, "The merged configuration could not be rendered as YAML.")
 	}
-
-	for _, dev := range base.Devices {
-		if replacement, present := overlayByName[dev.Name]; present {
-			merged.Devices = append(merged.Devices, *replacement)
-			delete(overlayByName, dev.Name)
-		} else {
-			merged.Devices = append(merged.Devices, dev)
-		}
+	details := make([]apierr.Detail, 0, len(conflict.Conflicts))
+	for _, finding := range conflict.Conflicts {
+		details = append(details, apierr.Detail{Field: finding.Field, Reason: finding.Message})
 	}
-	for _, remaining := range overlayByName {
-		merged.Devices = append(merged.Devices, *remaining)
-	}
-	return merged
+	return apierr.Wrap(err, apierr.Conflict, "The two configurations conflict, so they were not merged.",
+		"Resolve the conflicts listed in either file, then merge again.").WithDetails(details...)
 }
 
 // handleConfigImport converts a non-YAML config (currently: legacy Java DSL)
