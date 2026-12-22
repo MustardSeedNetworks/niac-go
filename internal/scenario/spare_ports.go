@@ -45,6 +45,9 @@ func sparePortNames(prefix string) []string {
 // place, then overrides what a patched port has and a spare one does not. It carries
 // no load either: the baseline pass skips a port that is not up.
 //
+// It carries no description. Nobody labels a port they have not used, and a
+// monitor may read an ifAlias on a down port as a link that should be up.
+//
 // It carries no network and no address, which is not an omission: a layer-2
 // access port on a switch that owns only its management SVI has no address of
 // its own, and naming a network on it would both duplicate and contradict the
@@ -54,7 +57,7 @@ func sparePortNames(prefix string) []string {
 func sparePorts(prefix string, vlan, speed int) []converter.Interface {
 	ports := make([]converter.Interface, 0, sparePortCount)
 	for _, name := range sparePortNames(prefix) {
-		port := newInterface(name, "", "", speed, "Spare access port")
+		port := newInterface(name, "", "", speed, "")
 		port.OperStatus = "down"
 		port.VLANs = []int{vlan}
 		ports = append(ports, port)
