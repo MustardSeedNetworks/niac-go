@@ -150,7 +150,11 @@ function AlertConfigCard({ recentErrors }: { recentErrors: number }) {
                   <Input
                     {...control}
                     data-testid="alert-webhook-url"
-                    placeholder="https://hooks.example.com/niac"
+                    placeholder={
+                      data.webhookSet && !data.webhookUrl
+                        ? `https://${data.webhookHost}/…`
+                        : 'https://hooks.example.com/niac'
+                    }
                     value={webhook}
                     onChange={(event) => {
                       setWebhook(event.target.value);

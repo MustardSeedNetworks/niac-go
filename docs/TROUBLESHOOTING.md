@@ -486,10 +486,10 @@ snmp_agent:
        ssh:
          enabled: true
          username: "admin"
-         password_env: "NIAC_EDGE_ROUTER_PASSWORD"
+         password_env: "NIAC_SSH_EDGE_ROUTER_PASSWORD"
    ```
 
-   Set `NIAC_EDGE_ROUTER_PASSWORD` in the NIAC process or service environment,
+   Set `NIAC_SSH_EDGE_ROUTER_PASSWORD` in the NIAC process or service environment,
    then start or restart NIAC. From a client shell:
 
    ```text

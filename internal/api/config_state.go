@@ -112,6 +112,7 @@ func (s *Server) replaceConfig(cfg *config.Config) {
 		state.config = cfg
 		s.simulations[s.selectedSimulation] = state
 	}
+	s.publishSecrets()
 	s.configMu.Unlock()
 }
 

@@ -1,6 +1,10 @@
 package converter
 
-import "github.com/invopop/jsonschema"
+import (
+	"regexp"
+
+	"github.com/invopop/jsonschema"
+)
 
 // SSHConfig enables authenticated vendor-like command sessions.
 type SSHConfig struct {
@@ -14,11 +18,20 @@ type SSHConfig struct {
 	Username string `yaml:"username,omitempty"`
 
 	// PasswordEnv names the environment variable holding the password — the
-	// password itself is never written in the config. When set, that
-	// variable must be set in the daemon's environment or the device fails
-	// to start.
-	PasswordEnv string `yaml:"password_env,omitempty" jsonschema:"pattern=^[A-Za-z_][A-Za-z0-9_]*$"`
+	// password itself is never written in the config. Its name starts with
+	// NIAC_SSH_. When set, that variable must be set in the daemon's
+	// environment or the device fails to start.
+	PasswordEnv string `yaml:"password_env,omitempty" jsonschema:"pattern=^NIAC_SSH_[A-Za-z0-9_]+$"`
 }
+
+// SSHEnvPrefix starts the name of every variable a scenario may take
+// an SSH password from, so a scenario cannot name one of the daemon's own.
+const SSHEnvPrefix = "NIAC_SSH_"
+
+var sshEnv = regexp.MustCompile(`^` + SSHEnvPrefix + `[A-Za-z0-9_]+$`)
+
+// ValidSSHEnv reports whether a scenario may name this variable.
+func ValidSSHEnv(name string) bool { return sshEnv.MatchString(name) }
 
 // JSONSchemaExtend makes username and password_env a pair: a login needs both.
 func (SSHConfig) JSONSchemaExtend(schema *jsonschema.Schema) {

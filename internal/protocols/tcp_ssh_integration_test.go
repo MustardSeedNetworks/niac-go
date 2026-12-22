@@ -19,14 +19,14 @@ import (
 )
 
 func TestSSHAuthenticatesAndRunsCLIThroughVirtualPacketStack(t *testing.T) {
-	t.Setenv("NIAC_TEST_SSH_PASSWORD", "test-password")
+	t.Setenv("NIAC_SSH_TEST_PASSWORD", "test-password")
 	deviceMAC := mustForwardingMAC(t, "02:00:00:00:00:01")
 	clientMAC := mustForwardingMAC(t, "02:00:00:00:00:fe")
 	cfg := &config.Config{Devices: []config.Device{{
 		Name: "edge-1", Type: "router", MACAddress: deviceMAC,
 		IPAddresses: []net.IP{net.ParseIP("10.0.0.1")},
 		SSHConfig: &config.SSHConfig{
-			Enabled: true, Username: "admin", PasswordEnv: "NIAC_TEST_SSH_PASSWORD",
+			Enabled: true, Username: "admin", PasswordEnv: "NIAC_SSH_TEST_PASSWORD",
 		},
 	}}}
 	stack := NewStack(nil, cfg, logging.NewDebugConfig(0))

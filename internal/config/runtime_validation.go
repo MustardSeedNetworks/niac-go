@@ -38,5 +38,9 @@ func ValidateDeviceManagementRequirements(device *Device) error {
 	if validation := validator.errors; validation.HasErrors() {
 		return validation
 	}
-	return ValidateRuntimeRequirements(&Config{Devices: []Device{*device}})
+	cfg := &Config{Devices: []Device{*device}}
+	if err := cfg.checkCredentialsPresent(); err != nil {
+		return err
+	}
+	return ValidateRuntimeRequirements(cfg)
 }

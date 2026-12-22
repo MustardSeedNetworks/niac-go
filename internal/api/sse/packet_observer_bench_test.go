@@ -39,6 +39,6 @@ func BenchmarkPacketToWire(b *testing.B) {
 	pkt := &protocols.Packet{Buffer: buf.Bytes(), Length: len(buf.Bytes()), VLAN: -1}
 	b.ReportAllocs()
 	for b.Loop() {
-		packetToWire("tx", pkt)
+		packetToWire("tx", pkt, pkt.Buffer)
 	}
 }

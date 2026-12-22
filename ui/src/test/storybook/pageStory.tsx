@@ -108,7 +108,7 @@ export const EMPTY_ROUTES: ApiRoutes = {
   '/api/v1/library/pcaps': [],
   '/api/v1/library/networks': [],
   '/api/v1/errors': { info: '', availableTypes: [], targets: [] },
-  '/api/v1/alerts': { packetsThreshold: 0, webhookUrl: '', revision: 'a0' },
+  '/api/v1/alerts': { packetsThreshold: 0, webhookUrl: '', webhookSet: false, revision: 'a0' },
   [sessionResource('devices')]: [],
   [sessionResource('segments')]: [],
   [sessionResource('neighbors')]: [],

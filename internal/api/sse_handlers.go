@@ -11,12 +11,12 @@ import (
 
 // handleSSEPackets streams live capture packets.
 func (s *Server) handleSSEPackets(w http.ResponseWriter, r *http.Request) {
-	sse.Serve(s.sseHub, sse.StreamPackets, w, r, s.clientIP(r), s.logger, writeAPIError)
+	sse.Serve(s.sseHub, sse.StreamPackets, w, r, s.clientIP(r), hidesCredentials(r), s.logger, writeAPIError)
 }
 
 // handleSSELogs streams server logs.
 func (s *Server) handleSSELogs(w http.ResponseWriter, r *http.Request) {
-	sse.Serve(s.sseHub, sse.StreamLogs, w, r, s.clientIP(r), s.logger, writeAPIError)
+	sse.Serve(s.sseHub, sse.StreamLogs, w, r, s.clientIP(r), hidesCredentials(r), s.logger, writeAPIError)
 }
 
 // handleSSEStatus returns SSE hub status: running state, per-stream client

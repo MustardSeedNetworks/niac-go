@@ -109,7 +109,7 @@ func (s *Server) handleLibraryDraftBehaviorsReplace(
 		s.writeDraftStoreError(w, r, "saved with the new behaviors", name, err)
 		return
 	}
-	s.writeDraft(w, http.StatusOK, updated)
+	s.writeDraft(w, r, http.StatusOK, updated)
 }
 
 func behaviorTimelinesFromRequest(authored []draftBehaviorTimeline) []config.BehaviorTimeline {

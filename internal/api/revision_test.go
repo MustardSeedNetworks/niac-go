@@ -28,7 +28,7 @@ func (d savedDocument) call(method, body, ifMatch string) *httptest.ResponseReco
 		req.Header.Set("If-Match", ifMatch)
 	}
 	rec := httptest.NewRecorder()
-	d.handler(rec, req)
+	d.handler(rec, asEditor(req))
 
 	return rec
 }

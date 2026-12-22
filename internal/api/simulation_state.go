@@ -31,6 +31,7 @@ func (s *Server) SelectSimulation(sessionID string) bool {
 	}
 	s.selectedSimulation = sessionID
 	s.applySimulationState(state)
+	s.publishSecrets()
 	return true
 }
 
@@ -41,6 +42,7 @@ func (s *Server) RemoveSimulation(sessionID string) {
 	s.configMu.Lock()
 	defer s.configMu.Unlock()
 	delete(s.simulations, sessionID)
+	defer s.publishSecrets()
 	if s.selectedSimulation != sessionID {
 		return
 	}

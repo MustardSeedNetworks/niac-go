@@ -253,7 +253,7 @@ devices:
     ssh:
       enabled: true
       username: admin
-      password_env: NIAC_MISSING_SSH_PASSWORD
+      password_env: NIAC_SSH_MISSING_PASSWORD
 `}
 
 	_, _, err := (&Daemon{maxDevices: 1}).loadAuthorizedSimulationConfig(req)

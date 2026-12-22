@@ -22,7 +22,7 @@ func TestPacketToWirePreservesSimulationDirection(t *testing.T) {
 
 	for _, direction := range []string{"rx", "tx"} {
 		t.Run(direction, func(t *testing.T) {
-			wire := packetToWire(direction, packet)
+			wire := packetToWire(direction, packet, packet.Buffer)
 			if wire["direction"] != direction {
 				t.Errorf("direction = %v, want %q", wire["direction"], direction)
 			}
@@ -73,7 +73,7 @@ func TestPacketToWireNeverEmitsTheZeroTimestamp(t *testing.T) {
 		t.Fatal("precondition: a bare Packet literal should carry the zero time")
 	}
 
-	got, _ := packetToWire("tx", pkt)["timestamp"].(string)
+	got, _ := packetToWire("tx", pkt, pkt.Buffer)["timestamp"].(string)
 	if strings.HasPrefix(got, "0001-01-01") {
 		t.Errorf("timestamp = %q, want an observation time, not the zero value", got)
 	}
@@ -85,7 +85,7 @@ func TestPacketToWirePreservesARealTimestamp(t *testing.T) {
 	when := time.Date(2026, 8, 23, 14, 30, 15, 0, time.UTC)
 	pkt := &protocols.Packet{Buffer: []byte{0x01}, Length: 1, Timestamp: when}
 
-	got, _ := packetToWire("rx", pkt)["timestamp"].(string)
+	got, _ := packetToWire("rx", pkt, pkt.Buffer)["timestamp"].(string)
 	if want := "2026-08-23T14:30:15.000Z"; got != want {
 		t.Errorf("timestamp = %q, want %q", got, want)
 	}

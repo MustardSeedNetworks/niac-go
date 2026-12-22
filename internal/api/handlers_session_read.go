@@ -30,7 +30,7 @@ func (s *Server) handleSessionDevices(w http.ResponseWriter, r *http.Request, se
 	if !requireGet(w, r) {
 		return
 	}
-	cfg := session.config()
+	cfg := s.readableConfig(r, session.config())
 	if cfg == nil {
 		resolver().WriteJSON(w, r, http.StatusOK, []map[string]any{})
 		return
@@ -46,7 +46,7 @@ func (s *Server) handleSessionSegments(w http.ResponseWriter, r *http.Request, s
 	if !requireGet(w, r) {
 		return
 	}
-	cfg := session.config()
+	cfg := s.readableConfig(r, session.config())
 	if cfg == nil {
 		resolver().WriteJSON(w, r, http.StatusOK, []segmentResponse{})
 		return

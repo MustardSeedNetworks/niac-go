@@ -171,6 +171,18 @@ A method an endpoint does not serve answers `405` with code `invalid_input`.
 The CLI prints the same text: the message, each finding, `Next step:` with the
 hint, and the request ID, then exits non-zero.
 
+## What a read-only token sees
+
+A read-only token can read every route a read-write token can, without the
+credentials on it. SNMP communities, SNMPv3 and FTP passwords, and device
+properties named like a secret read `[REDACTED]` in scenario text and device
+views. Scenario text also loses its comments. Captured packets, `capture/export`
+and the live streams have the same values overwritten with `*`, along with every
+SNMP community. Revisions and `ETag`s are left out, since only a save needs one.
+
+NIAC refuses to save or start a scenario in which a credential is `[REDACTED]`,
+so a copy made this way cannot replace the real one.
+
 ## Session-scoped runtime
 
 NIAC can run several scenarios at once, one per physical VLAN behind a shared
@@ -450,9 +462,14 @@ replay requests without shelling into the host.
 {
   "packetsThreshold": 100000,
   "webhookUrl": "https://hooks.example.com/niac",
+  "webhookSet": true,
+  "webhookHost": "hooks.example.com",
   "revision": "31e9..."
 }
 ```
+
+A read-only token gets `webhookSet` and `webhookHost`, with `webhookUrl` and
+`revision` empty.
 
 `PUT /api/v1/alerts` expects `packetsThreshold` and `webhookUrl`, and `If-Match` as
 `PUT /api/v1/config` does, and updates the alert loop at runtime. Setting

@@ -55,7 +55,7 @@ func apiDomainImports() map[string][]string {
 		},
 		"handlers_scenario.go":            {"internal/scenario"},
 		"handlers_segments.go":            {"internal/config"},
-		"handlers_session_capture.go":     {"internal/capture", "internal/capturering"},
+		"handlers_session_capture.go":     {"internal/capture", "internal/capturering", "internal/packetdecode"},
 		"handlers_session_checkpoints.go": {"internal/devicestate", "internal/protocols"},
 		"handlers_session_read.go":        {"internal/protocols"},
 		"handlers_simulation.go":          {"internal/capacity", "internal/config", "internal/fabric"},
@@ -110,6 +110,7 @@ func apiDomainImports() map[string][]string {
 			"internal/fabric",
 			"internal/safeconv",
 		},
+		"viewer.go":       {"internal/config", "internal/packetdecode", "internal/support"},
 		"walk.go":         {"internal/config", "internal/library", "internal/protocols/snmp"},
 		"walk_analyze.go": {"internal/walkanalysis"},
 	}

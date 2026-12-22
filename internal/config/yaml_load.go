@@ -62,7 +62,15 @@ func LoadYAMLBytesManaged(data []byte, configDir string, roots []string) (*Confi
 		return nil, err
 	}
 
-	return buildConfigFromYAML(yamlConfig, configDir, roots)
+	cfg, err := buildConfigFromYAML(yamlConfig, configDir, roots)
+	if err != nil {
+		return nil, err
+	}
+	if err = cfg.checkCredentialsPresent(); err != nil {
+		return nil, err
+	}
+
+	return cfg, nil
 }
 
 // loadYAMLFile loads and validates a YAML configuration file.

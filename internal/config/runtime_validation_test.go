@@ -6,8 +6,8 @@ import (
 )
 
 func TestValidateRuntimeRequirementsSSHPassword(t *testing.T) {
-	t.Setenv("NIAC_PRESENT_SSH_PASSWORD", "secret")
-	t.Setenv("NIAC_EMPTY_SSH_PASSWORD", "")
+	t.Setenv("NIAC_SSH_PRESENT_PASSWORD", "secret")
+	t.Setenv("NIAC_SSH_EMPTY_PASSWORD", "")
 
 	tests := []struct {
 		name    string
@@ -17,13 +17,13 @@ func TestValidateRuntimeRequirementsSSHPassword(t *testing.T) {
 		{name: "disabled", ssh: &SSHConfig{Enabled: false}},
 		{name: "no account needs no secret", ssh: &SSHConfig{Enabled: true}},
 		{name: "available", ssh: &SSHConfig{
-			Enabled: true, Username: "admin", PasswordEnv: "NIAC_PRESENT_SSH_PASSWORD",
+			Enabled: true, Username: "admin", PasswordEnv: "NIAC_SSH_PRESENT_PASSWORD",
 		}},
 		{name: "missing", ssh: &SSHConfig{
-			Enabled: true, Username: "admin", PasswordEnv: "NIAC_MISSING_SSH_PASSWORD",
+			Enabled: true, Username: "admin", PasswordEnv: "NIAC_SSH_MISSING_PASSWORD",
 		}, wantErr: true},
 		{name: "empty", ssh: &SSHConfig{
-			Enabled: true, Username: "admin", PasswordEnv: "NIAC_EMPTY_SSH_PASSWORD",
+			Enabled: true, Username: "admin", PasswordEnv: "NIAC_SSH_EMPTY_PASSWORD",
 		}, wantErr: true},
 	}
 
@@ -42,7 +42,7 @@ func TestValidateRuntimeRequirementsSSHPassword(t *testing.T) {
 }
 
 func TestValidateDeviceManagementRequirements(t *testing.T) {
-	t.Setenv("NIAC_PRESENT_SSH_PASSWORD", "secret")
+	t.Setenv("NIAC_SSH_PRESENT_PASSWORD", "secret")
 
 	tests := []struct {
 		name    string
@@ -50,10 +50,10 @@ func TestValidateDeviceManagementRequirements(t *testing.T) {
 		wantErr bool
 	}{
 		{name: "valid", device: Device{SSHConfig: &SSHConfig{
-			Enabled: true, Username: "admin", PasswordEnv: "NIAC_PRESENT_SSH_PASSWORD",
+			Enabled: true, Username: "admin", PasswordEnv: "NIAC_SSH_PRESENT_PASSWORD",
 		}, SyslogConfig: &SyslogConfig{Enabled: true, Receivers: []string{"192.0.2.50:514"}}}},
 		{name: "missing username", device: Device{SSHConfig: &SSHConfig{
-			Enabled: true, PasswordEnv: "NIAC_PRESENT_SSH_PASSWORD",
+			Enabled: true, PasswordEnv: "NIAC_SSH_PRESENT_PASSWORD",
 		}}, wantErr: true},
 		{name: "invalid receiver", device: Device{SyslogConfig: &SyslogConfig{
 			Enabled: true, Receivers: []string{"192.0.2.50"},

@@ -567,11 +567,11 @@ session connects.
 ssh:
   enabled: true
   username: "admin"
-  password_env: "NIAC_EDGE_ROUTER_PASSWORD"
+  password_env: "NIAC_SSH_EDGE_ROUTER_PASSWORD"
 ```
 
-Set `NIAC_EDGE_ROUTER_PASSWORD` before starting NIAC. The variable must exist
-and contain a non-empty value. Do not put the password in YAML.
+Set `NIAC_SSH_EDGE_ROUTER_PASSWORD` before starting NIAC. The variable must exist
+and contain a non-empty value, and its name must start with `NIAC_SSH_`. Do not put the password in YAML.
 
 ## Topology Configuration
 

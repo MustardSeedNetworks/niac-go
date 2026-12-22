@@ -103,6 +103,14 @@ func (s *Server) handleLibraryNetworksList(w http.ResponseWriter, r *http.Reques
 		writeAPIError(w, r, hostFailure(err, "The library's networks could not be listed."))
 		return
 	}
+	if hidesCredentials(r) {
+		for i := range entries {
+			if entries[i].Error != "" {
+				// A parse error quotes the text it stopped at.
+				entries[i].Error = "This scenario does not load."
+			}
+		}
+	}
 	resolver().WriteJSON(w, r, http.StatusOK, entries)
 }
 
@@ -112,6 +120,7 @@ func (s *Server) handleLibraryNetworkRead(w http.ResponseWriter, r *http.Request
 		writeAPIError(w, r, libraryRefusal(err, "network", name, fmt.Sprintf("Network %q could not be read.", name)))
 		return
 	}
+	doc.Content = s.readableScenario(r, "network "+doc.Name, doc.Content)
 	resolver().WriteJSON(w, r, http.StatusOK, doc)
 }
 

@@ -391,13 +391,16 @@ func TestValidate_SSHCredentialsArePaired(t *testing.T) {
 		{
 			name: "explicit credentials",
 			ssh: &SSHConfig{
-				Enabled: true, Username: "admin", PasswordEnv: "NIAC_TEST_SSH_PASSWORD",
+				Enabled: true, Username: "admin", PasswordEnv: "NIAC_SSH_TEST_PASSWORD",
 			}, valid: true,
 		},
-		{name: "missing username", ssh: &SSHConfig{Enabled: true, PasswordEnv: "NIAC_TEST_SSH_PASSWORD"}},
+		{name: "missing username", ssh: &SSHConfig{Enabled: true, PasswordEnv: "NIAC_SSH_TEST_PASSWORD"}},
 		{name: "missing password reference", ssh: &SSHConfig{Enabled: true, Username: "admin"}},
 		{name: "invalid password reference", ssh: &SSHConfig{
 			Enabled: true, Username: "admin", PasswordEnv: "not-valid",
+		}},
+		{name: "a variable of the daemon", ssh: &SSHConfig{
+			Enabled: true, Username: "admin", PasswordEnv: "NIAC_API_TOKEN",
 		}},
 	}
 	for _, tt := range tests {

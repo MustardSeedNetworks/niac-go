@@ -11,7 +11,6 @@ import (
 	"net/netip"
 	"os"
 	"path/filepath"
-	"regexp"
 	"strconv"
 	"strings"
 
@@ -171,11 +170,9 @@ func LoadYAMLConfig(filename string) (*Config, error) {
 	return LoadYAMLConfigFromBytes(data)
 }
 
-// LoadYAMLConfigFromBytes converts in-memory YAML data into a Go config
-// structure. Returns the parsed Config and any validation error so callers
-// that need the partially-loaded Config (e.g., for diagnostics) can still
-// access it.
-func LoadYAMLConfigFromBytes(data []byte) (*Config, error) {
+// ParseYAMLConfig reads one YAML document into the scenario model, refusing
+// unknown fields. It does not validate what it read.
+func ParseYAMLConfig(data []byte) (*Config, error) {
 	if len(data) > MaxYAMLConfigSize {
 		return nil, fmt.Errorf(
 			"YAML config too large: %d bytes (max %d)", len(data), MaxYAMLConfigSize)
@@ -196,11 +193,20 @@ func LoadYAMLConfigFromBytes(data []byte) (*Config, error) {
 		return nil, errors.New("error parsing YAML: multiple documents are not allowed")
 	}
 
-	if validateErr := ValidateConfig(&config); validateErr != nil {
-		return &config, validateErr
+	return &config, nil
+}
+
+// LoadYAMLConfigFromBytes converts in-memory YAML data into a Go config
+// structure. Returns the parsed Config and any validation error so callers
+// that need the partially-loaded Config (e.g., for diagnostics) can still
+// access it.
+func LoadYAMLConfigFromBytes(data []byte) (*Config, error) {
+	config, err := ParseYAMLConfig(data)
+	if err != nil {
+		return nil, err
 	}
 
-	return &config, nil
+	return config, ValidateConfig(config)
 }
 
 // ValidateConfig validates a Config. The legacy sentinel-error checks
@@ -271,9 +277,9 @@ func validateSSHConfig(config *SSHConfig) error {
 	if strings.TrimSpace(config.Username) == "" {
 		return errors.New("ssh.username is required when ssh.password_env is set")
 	}
-	valid, _ := regexp.MatchString(`^[A-Za-z_][A-Za-z0-9_]*$`, config.PasswordEnv)
-	if !valid {
-		return errors.New("ssh.password_env must name an environment variable when ssh.username is set")
+	if !ValidSSHEnv(config.PasswordEnv) {
+		return fmt.Errorf("ssh.password_env must name an environment variable that starts with %s "+
+			"when ssh.username is set", SSHEnvPrefix)
 	}
 	return nil
 }

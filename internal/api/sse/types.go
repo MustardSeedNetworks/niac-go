@@ -26,6 +26,8 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+
+	"github.com/gopacket/gopacket/layers"
 )
 
 const (
@@ -104,6 +106,16 @@ type Client struct {
 	scope    string
 	closed   atomic.Bool
 	clientIP string
+	// readOnly marks a client that gets the masked form of every message.
+	readOnly bool
+}
+
+// Mask removes credentials from what read-only clients are sent.
+type Mask struct {
+	// Text masks a log message.
+	Text func(message string) string
+	// Frame masks a captured frame without changing its length.
+	Frame func(frame []byte, link layers.LinkType) []byte
 }
 
 // Hub manages SSE clients and message broadcasting. Methods live
@@ -119,6 +131,7 @@ type Hub struct {
 	stopOnce     sync.Once
 	running      atomic.Bool
 	eventID      atomic.Uint64 // Global event ID counter
+	mask         atomic.Pointer[Mask]
 	config       Config
 }
 
@@ -128,4 +141,7 @@ type streamMessage struct {
 	stream Stream
 	scope  string
 	data   []byte
+	// masked is what read-only clients get. It is nil when there was no such
+	// client, or no Mask, when the message was sent: they then get nothing.
+	masked []byte
 }

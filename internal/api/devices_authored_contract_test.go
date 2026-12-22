@@ -200,7 +200,7 @@ func TestDeviceEditorLoopPreservesTheDocument(t *testing.T) {
 			}
 			rec := httptest.NewRecorder()
 			req := httptest.NewRequest(http.MethodPut, "/api/v1/config/devices/"+name, bytes.NewReader(body))
-			server.handleDevicesV2(rec, req)
+			server.handleDevicesV2(rec, asEditor(req))
 			if rec.Code != http.StatusOK {
 				t.Fatalf("save answered %d: %s", rec.Code, rec.Body.String())
 			}
@@ -231,7 +231,7 @@ func TestDeviceEditorLoopCreatesFromDocument(t *testing.T) {
 			}
 			rec := httptest.NewRecorder()
 			req := httptest.NewRequest(http.MethodPost, "/api/v1/config/devices", bytes.NewReader(body))
-			server.handleDevicesV2(rec, req)
+			server.handleDevicesV2(rec, asEditor(req))
 			if rec.Code != http.StatusCreated {
 				t.Fatalf("create answered %d: %s", rec.Code, rec.Body.String())
 			}
@@ -268,7 +268,7 @@ func TestDeviceEditorLoopAppliesOneEdit(t *testing.T) {
 	}
 	rec := httptest.NewRecorder()
 	req := httptest.NewRequest(http.MethodPut, "/api/v1/config/devices/"+name, bytes.NewReader(body))
-	server.handleDevicesV2(rec, req)
+	server.handleDevicesV2(rec, asEditor(req))
 	if rec.Code != http.StatusOK {
 		t.Fatalf("save answered %d: %s", rec.Code, rec.Body.String())
 	}
@@ -334,7 +334,7 @@ func getDeviceRawYAML(t *testing.T, server *Server, name string) string {
 
 	rec := httptest.NewRecorder()
 	req := httptest.NewRequest(http.MethodGet, "/api/v1/config/devices/"+name, nil)
-	server.handleDevicesV2(rec, req)
+	server.handleDevicesV2(rec, asEditor(req))
 	if rec.Code != http.StatusOK {
 		t.Fatalf("GET answered %d: %s", rec.Code, rec.Body.String())
 	}

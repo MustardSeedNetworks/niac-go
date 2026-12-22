@@ -19,7 +19,7 @@ type segmentResponse struct {
 // handleSegments enumerates the VLAN segments the current config describes.
 // Route: GET /api/v1/segments.
 func (s *Server) handleSegments(w http.ResponseWriter, r *http.Request) {
-	cfg := s.currentConfig()
+	cfg := s.readableConfig(r, s.currentConfig())
 	if cfg == nil {
 		resolver().WriteJSON(w, r, http.StatusOK, []segmentResponse{})
 

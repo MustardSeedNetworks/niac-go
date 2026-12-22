@@ -20,7 +20,7 @@ import (
 //   - NewHub() builds the hub. Call Run() in a goroutine.
 //   - HTTP handlers send on hub.register / hub.unregister.
 //   - Producers (packet observer, future log tee) call
-//     Broadcast / BroadcastPacket / BroadcastLog.
+//     BroadcastCapture / BroadcastLog.
 //   - Stop() closes stopChan; Run drains and unregisters every client.
 
 // NewHub creates a new SSE hub with the given configuration. Zero
@@ -161,8 +161,16 @@ func (h *Hub) broadcastMessage(msg *streamMessage) {
 			continue
 		}
 
+		data := msg.data
+		if client.readOnly {
+			data = msg.masked
+		}
+		if data == nil {
+			continue
+		}
+
 		select {
-		case client.send <- msg.data:
+		case client.send <- data:
 		default:
 			// Buffer full, drop message
 		}
@@ -190,67 +198,90 @@ func (h *Hub) closeAllClients() {
 	slog.Default().Info("[SSE] All clients disconnected")
 }
 
-// Broadcast sends a message to all clients of a stream. Messages are
-// dropped if either the broadcast channel or the per-stream rate
-// limiter is saturated — the hub favours liveness over delivery
-// guarantees, since SSE clients auto-reconnect and can refetch state.
-func (h *Hub) Broadcast(stream Stream, data any) {
-	h.broadcastScoped(stream, "", data)
+// SetMask sets how messages are masked for read-only clients. Until it is set
+// they are sent nothing.
+func (h *Hub) SetMask(mask Mask) { h.mask.Store(&mask) }
+
+// readOnlyMask is the mask to build the read-only form of a message with, or
+// nil when no read-only client of stream is there to receive it.
+func (h *Hub) readOnlyMask(stream Stream) *Mask {
+	h.mu.RLock()
+	defer h.mu.RUnlock()
+	for client := range h.clients[stream] {
+		if client.readOnly {
+			return h.mask.Load()
+		}
+	}
+
+	return nil
 }
 
-func (h *Hub) broadcastScoped(stream Stream, scope string, data any) {
-	logger := slog.Default()
+// send sends data to the clients of a stream that follow scope, and masked
+// (nil for nothing) to the read-only ones. Messages are dropped if either the
+// broadcast channel or the per-stream rate limiter is saturated — the hub
+// favours liveness over delivery guarantees, since SSE clients auto-reconnect
+// and can refetch state.
+func (h *Hub) send(stream Stream, scope string, data, masked any) {
 	if !h.running.Load() {
 		return
 	}
 
-	// Increment event ID
+	msg := &streamMessage{stream: stream, scope: scope}
 	eventID := h.eventID.Add(1)
-
-	// Format as SSE
-	jsonData, err := json.Marshal(data)
-	if err != nil {
-		logger.Error("[SSE] Failed to marshal message", "error", err)
-
+	msg.data = encodeEvent(eventID, data)
+	if masked != nil {
+		msg.masked = encodeEvent(eventID, masked)
+	}
+	if msg.data == nil {
 		return
 	}
 
-	// SSE format: "id: N\ndata: {json}\n\n"
-	sseData := fmt.Sprintf("id: %d\ndata: %s\n\n", eventID, jsonData)
-
 	select {
-	case h.broadcast <- &streamMessage{stream: stream, scope: scope, data: []byte(sseData)}:
+	case h.broadcast <- msg:
 	default:
 		// Broadcast channel full
 	}
 }
 
-// BroadcastPacket sends a packet to all packet stream subscribers.
-func (h *Hub) BroadcastPacket(data any) {
-	h.Broadcast(StreamPackets, PacketEvent{
-		Type:      "packet",
-		Data:      data,
-		Timestamp: time.Now().UTC(),
-	})
+// encodeEvent is data as one SSE event: "id: N\ndata: {json}\n\n".
+func encodeEvent(eventID uint64, data any) []byte {
+	jsonData, err := json.Marshal(data)
+	if err != nil {
+		slog.Default().Error("[SSE] Failed to marshal message", "error", err)
+
+		return nil
+	}
+
+	return fmt.Appendf(nil, "id: %d\ndata: %s\n\n", eventID, jsonData)
 }
 
-// BroadcastPacketForSession sends a packet only to clients following one simulation.
-func (h *Hub) BroadcastPacketForSession(sessionID string, data any) {
-	h.broadcastScoped(StreamPackets, sessionID, PacketEvent{
-		Type:      "packet",
-		Data:      data,
-		Timestamp: time.Now().UTC(),
-	})
+// packetEvent wraps a packet in its wire envelope, or is nil for no packet.
+func packetEvent(packet map[string]any, at time.Time) any {
+	if packet == nil {
+		return nil
+	}
+
+	return PacketEvent{Type: "packet", Data: packet, Timestamp: at}
+}
+
+// sendPacket sends a packet to the clients following sessionID ("" for the
+// unscoped stream), and masked to the read-only ones.
+func (h *Hub) sendPacket(sessionID string, packet, masked map[string]any) {
+	now := time.Now().UTC()
+	h.send(StreamPackets, sessionID, packetEvent(packet, now), packetEvent(masked, now))
 }
 
 // BroadcastLog sends a log message to all log stream subscribers.
 func (h *Hub) BroadcastLog(level, message string) {
-	h.Broadcast(StreamLogs, map[string]any{
-		"type":      "log",
-		"level":     level,
-		"message":   message,
-		"timestamp": time.Now().UTC(),
-	})
+	now := time.Now().UTC()
+	event := func(text string) any {
+		return map[string]any{"type": "log", "level": level, "message": text, "timestamp": now}
+	}
+	var masked any
+	if mask := h.readOnlyMask(StreamLogs); mask != nil {
+		masked = event(mask.Text(message))
+	}
+	h.send(StreamLogs, "", event(message), masked)
 }
 
 // ClientCount returns the number of clients for a stream.
