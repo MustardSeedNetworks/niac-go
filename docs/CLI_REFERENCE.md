@@ -2292,8 +2292,9 @@ provenance before anything is touched; no flag skips a check. The running
 version's release is verified too, so a failed update rolls back without the
 network: the data directory is copied first and restored with the previous
 version if the new one does not report itself healthy within 60 seconds. Only
-a newer version is ever installed. Only the niac package is updated; an
-installed niac-content package keeps its version.
+a newer version is ever installed. An installed niac-content package is
+updated to the same release; if that fails, niac is still updated, the
+content stays as it was, and the outcome says why.
 
 An update never stops a running simulation. Run by hand, it says so and
 installs nothing. An Install request or an automatic install waits, and runs
