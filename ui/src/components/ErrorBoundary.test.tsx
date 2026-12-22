@@ -3,10 +3,10 @@
  * reporter, and the stale-build notice. The boundary mechanism is tested in
  * ui-shared.
  */
+import { PageLoadError } from '@mustardseednetworks/ui-shared/lazyPage';
 import { render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { reportError } from '../utils/error-reporter';
-import { PageLoadError } from '../utils/lazy-page';
 import { ErrorBoundary, PageErrorBoundary } from './ErrorBoundary';
 
 vi.mock('../utils/error-reporter', () => ({ reportError: vi.fn() }));

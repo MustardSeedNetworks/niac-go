@@ -34,7 +34,8 @@
     "build-storybook": "storybook build",
     "test:storybook:run": "node --disable-warning=DEP0205 ./node_modules/vitest/vitest.mjs run --config vitest.storybook.config.ts --project=storybook",
     "test:storybook": "npm run test:storybook:run",
-    "test:storybook:contract": "../scripts/test-storybook-contract.sh"
+    "test:storybook:contract": "../scripts/test-storybook-contract.sh",
+    "test:ui-visual": "NO_COLOR= node --disable-warning=DEP0205 ./node_modules/playwright/cli.js test --config=playwright.visual.config.ts"
   },
   "dependencies": {
     "@codemirror/commands": "6.11.2",
@@ -49,7 +50,7 @@
     "@lezer/highlight": "1.2.5",
     "@mustardseednetworks/auth-ui": "https://github.com/MustardSeedNetworks/roots/releases/download/auth-ui-v0.19.0/mustardseednetworks-auth-ui-0.19.0.tgz",
     "@mustardseednetworks/topology-map": "https://github.com/MustardSeedNetworks/roots/releases/download/topology-map-v0.3.0/mustardseednetworks-topology-map-0.3.0.tgz",
-    "@mustardseednetworks/ui-shared": "https://github.com/MustardSeedNetworks/roots/releases/download/ui-shared-v0.10.0/mustardseednetworks-ui-shared-0.10.0.tgz",
+    "@mustardseednetworks/ui-shared": "https://github.com/MustardSeedNetworks/roots/releases/download/ui-shared-v0.11.0/mustardseednetworks-ui-shared-0.11.0.tgz",
     "@tailwindcss/postcss": "4.3.5",
     "@tanstack/react-query": "5.108.7",
     "@xyflow/react": "13.0.3",

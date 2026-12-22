@@ -7,7 +7,7 @@ import { useTranslation } from 'react-i18next';
 import type { PcapStats as PcapStatsType } from '../../api/types';
 import { iconSizes } from '../../constants/sizes';
 import { H2, SmallText } from '../../ui/Typography';
-import { formatBytes, formatDurationMs, useFormatTime } from '../../utils/format';
+import { formatBytes, formatDurationMs, formatNumber, useFormatTime } from '../../utils/format';
 
 interface PcapStatsProps {
   stats: PcapStatsType | null;
@@ -73,7 +73,7 @@ const ProtocolBreakdown = memo(function ProtocolBreakdown({
             <div className="flex-between">
               <div className="flex items-center gap-compact">
                 <CategoryChip label={protocol} />
-                <SmallText className="text-text-muted">{count.toLocaleString()}</SmallText>
+                <SmallText className="text-text-muted">{formatNumber(count)}</SmallText>
               </div>
               <SmallText className="text-text-muted">{percentage.toFixed(1)}%</SmallText>
             </div>
@@ -121,7 +121,7 @@ const TopEndpoints = memo(function TopEndpoints({
                 className="flex-between rounded-lg border border-surface-border bg-bg-base/50 px-3 py-row"
               >
                 <span className="font-mono text-sm text-text-primary">{item.ip}</span>
-                <CategoryChip label={item.count.toLocaleString()} />
+                <CategoryChip label={formatNumber(item.count)} />
               </div>
             ))}
           </div>
@@ -146,7 +146,7 @@ const TopEndpoints = memo(function TopEndpoints({
                 className="flex-between rounded-lg border border-surface-border bg-bg-base/50 px-3 py-row"
               >
                 <span className="font-mono text-sm text-text-primary">{item.ip}</span>
-                <StatusPill tone="success" label={item.count.toLocaleString()} />
+                <StatusPill tone="success" label={formatNumber(item.count)} />
               </div>
             ))}
           </div>
@@ -212,14 +212,14 @@ export const PcapStats = memo(function PcapStats({ stats, filename, fileSize }: 
             <StatBlock
               icon={<ArrowRightLeft className={`${iconSizes.md} text-brand-accent`} />}
               label={t('packets.stats.totalPackets')}
-              value={stats.totalPackets.toLocaleString()}
+              value={formatNumber(stats.totalPackets)}
             />
             <StatBlock
               icon={<FileText className={`${iconSizes.md} text-status-info`} />}
               label={t('packets.stats.totalBytes')}
               value={formatBytes(stats.totalBytes)}
               helper={t('packets.stats.totalBytesHelper', {
-                value: stats.totalBytes.toLocaleString(),
+                value: formatNumber(stats.totalBytes),
               })}
             />
             <StatBlock

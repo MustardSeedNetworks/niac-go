@@ -13,6 +13,7 @@ import { SidebarLayout, type SidebarNavGroup } from './Sidebar';
 
 const sampleGroups: SidebarNavGroup[] = [
   {
+    id: 'network',
     label: 'Network',
     items: [
       { path: '/devices', label: 'Devices', icon: Network },
@@ -20,6 +21,7 @@ const sampleGroups: SidebarNavGroup[] = [
     ],
   },
   {
+    id: 'protocols',
     label: 'Protocols',
     items: [
       { path: '/protocols/dhcp', label: 'DHCP', icon: Layers },
@@ -28,6 +30,7 @@ const sampleGroups: SidebarNavGroup[] = [
     ],
   },
   {
+    id: 'operations',
     label: 'Operations',
     items: [
       { path: '/simulation', label: 'Simulation', icon: Activity },
@@ -59,7 +62,7 @@ type Story = StoryObj<typeof SidebarLayout>;
 
 const PageContent = ({ title }: { title: string }) => (
   <div className="p-8">
-    <h1 className="text-2xl font-bold text-text-primary">{title}</h1>
+    <h1 className="heading-1">{title}</h1>
     <p className="text-text-muted mt-2">Routed page content goes here.</p>
   </div>
 );

@@ -11,6 +11,7 @@ import { beginPasskey, beginTotp, confirmTotp, finishPasskey } from '../../api/a
 import { completeSetup, getSetupStatus } from '../../api/auth';
 import { usePasskeyOrigin } from '../../hooks/usePasskeyOrigin';
 import { ProductMark } from '../../ui/ProductMark';
+import { formatClock } from '../../utils/format';
 import { interfaceReadiness } from './interfaceReadiness';
 
 /**
@@ -72,7 +73,7 @@ function setupCopy(t: TFunction<'common'>): SetupCopy {
       copy: t('auth.hostCommand.copy'),
       copied: t('auth.hostCommand.copied'),
       codeFromLink: t('auth.setup.account.codeFromLink'),
-      expires: (at) => t('auth.setup.account.expires', { time: at.toLocaleTimeString() }),
+      expires: (at) => t('auth.setup.account.expires', { time: formatClock(at) }),
       username: t('auth.username'),
       password: t('auth.password'),
       passwordHint: t('auth.passwordHint'),

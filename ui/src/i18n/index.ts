@@ -15,7 +15,7 @@
  *
  * function MyComponent() {
  *   const { t } = useTranslation('common');
- *   return <button>{t('buttons.save')}</button>;
+ *   return <Button>{t('buttons.save')}</Button>;
  * }
  * ```
  */

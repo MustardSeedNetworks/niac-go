@@ -1,3 +1,4 @@
+import { lazyPage } from '@mustardseednetworks/ui-shared/lazyPage';
 import type { LucideIcon } from 'lucide-react';
 import {
   Activity,
@@ -19,7 +20,6 @@ import {
 } from 'lucide-react';
 import { type ComponentType, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { lazyPage } from './utils/lazy-page';
 
 // Lazy loaded pages.
 // Kept here next to the registry so the route list, the lazy-import,

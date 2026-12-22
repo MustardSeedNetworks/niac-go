@@ -32,6 +32,7 @@ export interface SidebarNavItem {
 }
 
 export interface SidebarNavGroup {
+  id: string;
   label: string;
   items: SidebarNavItem[];
   /** Folded under its heading until opened, or while one of its pages is current. */
@@ -231,9 +232,9 @@ function SidebarBody({
     <>
       <SidebarHeader collapsed={collapsed} />
       <nav className="flex-1 overflow-y-auto py-4 px-cell stack-xl">
-        {groups.map((group, groupIndex) => (
+        {groups.map((group) => (
           <NavGroup
-            key={group.label || `nav-group-${String(groupIndex)}`}
+            key={group.id}
             group={group}
             label={translateLabel(group.label)}
             collapsed={collapsed}

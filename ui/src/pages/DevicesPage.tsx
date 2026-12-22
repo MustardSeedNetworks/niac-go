@@ -19,6 +19,7 @@ import {
   type UnsavedChangesGuard,
   useUnsavedChangesGuard,
 } from '../components/device-editor/useUnsavedChangesGuard';
+import { SourceBadge } from '../components/library/SourceBadge';
 import { TableSection } from '../components/TableSection';
 import { POLL_INTERVALS } from '../constants/polling';
 import { useAppContext } from '../contexts/AppContext';
@@ -420,13 +421,13 @@ function WalkFileBrowser({
         {files.map((file) => (
           <div
             key={file.name}
-            className="flex-between gap-compact rounded-lg border border-surface-border bg-bg-surface/50 px-3 py-row"
+            className="flex flex-wrap items-center justify-between gap-compact rounded-lg border border-surface-border bg-bg-surface/50 px-3 py-row"
           >
             <div>
               <p className="text-text-primary">{file.name}</p>
-              <SmallText className="text-text-muted capitalize">{file.source}</SmallText>
+              <SourceBadge source={file.source} />
             </div>
-            <div className="flex items-center gap-tight">
+            <div className="flex flex-wrap items-center gap-compact">
               <ActionButton
                 action="edit"
                 variant="secondary"

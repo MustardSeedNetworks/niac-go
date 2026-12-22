@@ -89,7 +89,7 @@ export function FleetGeneratorCard({
       <div className="stack-lg">
         <div className="flex flex-wrap items-start justify-between gap-default">
           <div className="flex items-start gap-default">
-            <Network className={`${iconSizes.lg} text-brand-accent`} />
+            <Network className={`${iconSizes.lg} shrink-0 text-brand-accent`} />
             <div>
               <div className="font-medium text-text-primary">{t('newSimWizard.fleet.title')}</div>
               <SmallText className="text-text-muted">{t('newSimWizard.fleet.help')}</SmallText>

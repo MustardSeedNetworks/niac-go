@@ -83,6 +83,7 @@ export function StandaloneCaptureStarter({
               <button
                 type="button"
                 onClick={navigateToSim}
+                data-control-scale-exempt={true}
                 className="text-brand-accent underline hover:text-brand-accent"
               >
                 {t('packets.inspector.standaloneStartSimLink')}

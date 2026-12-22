@@ -1,5 +1,4 @@
 import { Alert } from '@mustardseednetworks/ui-shared/Alert';
-import { CategoryChip } from '@mustardseednetworks/ui-shared/CategoryChip';
 import { ConfirmDialog } from '@mustardseednetworks/ui-shared/ConfirmDialog';
 import { DataTable, type DataTableColumn } from '@mustardseednetworks/ui-shared/DataTable';
 import { EmptyState } from '@mustardseednetworks/ui-shared/EmptyState';
@@ -13,12 +12,14 @@ import { useTranslation } from 'react-i18next';
 import { type LibraryFileEntry, revertWalk, type WalkProvenance } from '../api/library-client';
 import { GlossaryPopover } from '../components/GlossaryPopover';
 import { ContentBundleUploader } from '../components/library/ContentBundleUploader';
+import { SourceBadge } from '../components/library/SourceBadge';
 import { RequireScope } from '../components/ui/RequireScope';
 import { useLibraryResource } from '../hooks/usePageResources';
 import { useToast } from '../hooks/useToast';
 import { useWalkSanitize } from '../hooks/useWalkSanitize';
 import { ActionButton } from '../ui/ActionButton';
 import { useDialogLabels } from '../ui/dialogLabels';
+import { formatTime } from '../utils/format';
 
 /**
  * LibraryFilesPage is the shared browser for the read-only library
@@ -132,7 +133,7 @@ function LibraryFilesView({ kind }: Props) {
       sortValue: (entry) => entry.modifiedAt,
       cell: (entry) => (
         <span className="whitespace-nowrap text-xs text-text-muted">
-          {new Date(entry.modifiedAt).toLocaleString()}
+          {formatTime(entry.modifiedAt)}
         </span>
       ),
     },
@@ -311,16 +312,6 @@ function LibraryFilesView({ kind }: Props) {
       )}
     </div>
   );
-}
-
-function SourceBadge({ source }: { source: LibraryFileEntry['source'] }) {
-  const { t } = useTranslation('pages');
-  const labels: Record<LibraryFileEntry['source'], string> = {
-    starter: t('libraryFiles.sourceStarter'),
-    bundle: t('libraryFiles.sourceBundle'),
-    user: t('libraryFiles.sourceUser'),
-  };
-  return <CategoryChip label={labels[source]} />;
 }
 
 /**

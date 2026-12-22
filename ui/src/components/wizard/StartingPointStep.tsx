@@ -113,8 +113,8 @@ export function StartingPointStep({
     <div className="stack-lg">
       <Card>
         <div className="stack">
-          <div className="flex items-center gap-default">
-            <Network className={`${iconSizes.lg} text-brand-accent`} />
+          <div className="flex flex-wrap items-center gap-default">
+            <Network className={`${iconSizes.lg} shrink-0 text-brand-accent`} />
             <div className="min-w-[14rem] flex-1">
               <label htmlFor="wizard-interface" className="block text-xs text-text-muted">
                 {t('newSimWizard.start.interfaceLabel')}
@@ -155,7 +155,7 @@ export function StartingPointStep({
             <SmallText
               data-testid="wizard-interface-in-use"
               role="status"
-              className="text-status-warning"
+              className="block text-status-warning"
             >
               {t('newSimWizard.start.interfaceInUse', {
                 interface: state.selectedInterface,
@@ -164,7 +164,7 @@ export function StartingPointStep({
               })}
             </SmallText>
           )}
-          <SmallText className="text-text-muted">{t('newSimWizard.start.help')}</SmallText>
+          <SmallText className="block text-text-muted">{t('newSimWizard.start.help')}</SmallText>
         </div>
       </Card>
 
