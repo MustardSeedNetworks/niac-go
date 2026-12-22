@@ -181,9 +181,6 @@ const maxCertBytes = 1 << 20
 type daemonCert struct {
 	path string
 	pem  []byte
-	// private is true when the certificate was found in the service's own
-	// directory under niac's trust rules, not named with --cert.
-	private bool
 }
 
 // findDaemonCert is the one place the local daemon's certificate is looked
@@ -212,8 +209,7 @@ func findDaemonCert() (daemonCert, error) {
 func daemonCertSearch(locator httpserver.Locator, trust certTrust) (daemonCert, error) {
 	loc, err := locator.Find()
 	if notFound, ok := errors.AsType[*httpserver.NotFoundError](err); ok {
-		return daemonCert{}, fmt.Errorf("%w in %s", errNoDaemonCert,
-			strings.Join(slices.Compact(slices.Clone(notFound.Tried)), ", "))
+		return daemonCert{}, daemonCertNotFoundError{notFound}
 	}
 	for _, earlier := range loc.Tried {
 		if earlier == loc.CertPath {
@@ -238,6 +234,17 @@ func daemonCertSearch(locator httpserver.Locator, trust certTrust) (daemonCert, 
 
 	return daemonCert{path: loc.CertPath, pem: pem}, nil
 }
+
+// daemonCertNotFoundError is errNoDaemonCert naming where the search looked. It
+// is also the Locator's *httpserver.NotFoundError, which install-ca reports as
+// "not generated yet" and its --wait polls for.
+type daemonCertNotFoundError struct{ *httpserver.NotFoundError }
+
+func (e daemonCertNotFoundError) Error() string {
+	return fmt.Sprintf("%v in %s", errNoDaemonCert, strings.Join(slices.Compact(slices.Clone(e.Tried)), ", "))
+}
+
+func (e daemonCertNotFoundError) Unwrap() []error { return []error{errNoDaemonCert, e.NotFoundError} }
 
 func refusedAt(path string, err error) error {
 	return fmt.Errorf("%w %s: %w; the search stopped there rather than "+

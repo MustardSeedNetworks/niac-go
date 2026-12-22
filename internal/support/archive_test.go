@@ -172,6 +172,24 @@ func TestBackupRestoreRoundTrip(t *testing.T) {
 
 // A backup taken twice from an unchanged tree must be byte-identical, so an
 // operator can tell a real content change from archive noise.
+// --library takes a path as the operator types it: a bare name, a trailing
+// slash and the working directory itself all name a library.
+func TestRestoreIntoARelativeLibrary(t *testing.T) {
+	source := libraryFixture(t)
+	archive := backupOf(t, source)
+	want := treeContents(t, source)
+	delete(want, draftLock)
+	for _, root := range []string{"library", "library/", "./nested/library", "."} {
+		t.Run(root, func(t *testing.T) {
+			t.Chdir(t.TempDir())
+			if err := support.Restore(bytes.NewReader(archive), root); err != nil {
+				t.Fatalf("Restore(%q): %v", root, err)
+			}
+			assertTree(t, root, want)
+		})
+	}
+}
+
 func TestBackupIsDeterministic(t *testing.T) {
 	source := libraryFixture(t)
 	if !bytes.Equal(backupOf(t, source), backupOf(t, source)) {
