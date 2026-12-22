@@ -6,9 +6,11 @@ import (
 	"strconv"
 
 	"github.com/MustardSeedNetworks/roots/pkg/apierr"
+	"github.com/gopacket/gopacket/layers"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/capture"
 	"github.com/MustardSeedNetworks/niac-go/internal/capturering"
+	"github.com/MustardSeedNetworks/niac-go/internal/packetdecode"
 )
 
 // maxExportLast bounds the ?last= parameter. Anything larger is the ring's
@@ -49,7 +51,16 @@ func (s *Server) handleSessionCaptureExport(
 		return
 	}
 
-	frames := filterFrames(session.captureFrames(last), match)
+	// Masked before they are filtered: a filter over the real bytes would tell a
+	// read-only token, by what it matches, the bytes it is not shown.
+	frames := session.captureFrames(last)
+	if hidesCredentials(r) {
+		secrets := s.secrets()
+		for i := range frames {
+			frames[i].Data = packetdecode.MaskFrame(frames[i].Data, layers.LinkTypeEthernet, secrets)
+		}
+	}
+	frames = filterFrames(frames, match)
 
 	w.Header().Set("Content-Type", "application/x-pcapng")
 	w.Header().Set("Content-Disposition",

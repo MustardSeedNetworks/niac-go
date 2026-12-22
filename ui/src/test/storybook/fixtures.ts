@@ -249,6 +249,7 @@ export const errorTypes: ErrorInjectionInfo = {
 export const alerts: AlertPolicy = {
   packetsThreshold: 10_000,
   webhookUrl: '',
+  webhookSet: false,
   revision: 'a1',
 };
 

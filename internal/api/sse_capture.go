@@ -5,8 +5,6 @@ package api
 import (
 	"github.com/gopacket/gopacket"
 	"github.com/gopacket/gopacket/layers"
-
-	"github.com/MustardSeedNetworks/niac-go/internal/api/sse"
 )
 
 // BroadcastCapturePacket ships a standalone-captured gopacket onto the SSE
@@ -19,5 +17,5 @@ func (s *Server) BroadcastCapturePacket(pkt gopacket.Packet, link layers.LinkTyp
 	if s == nil || s.sseHub == nil || pkt == nil {
 		return
 	}
-	s.sseHub.BroadcastPacket(sse.GopacketToWire(pkt, link))
+	s.sseHub.BroadcastCapture(pkt, link)
 }

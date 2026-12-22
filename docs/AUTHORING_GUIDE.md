@@ -175,8 +175,8 @@ devices:
 ### A server with SSH
 
 The SSH password is never written in the config. `password_env` names an
-environment variable, which must be set in the daemon's environment or the
-device will not start. `username` and `password_env` come as a pair.
+environment variable whose name starts with `NIAC_SSH_`, which must be set in
+the daemon's environment or the device will not start. `username` and `password_env` come as a pair.
 
 `ssh: {enabled: true}` with neither serves SSH with no account: a client
 completes key exchange, sees the host key and the `os_fingerprint.ssh_banner`

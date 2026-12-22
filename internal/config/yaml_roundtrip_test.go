@@ -212,7 +212,7 @@ func completeRoundTripDevice(walk string, enabled *bool) Device {
 			SSHBanner: "SSH-2.0-Cisco",
 		},
 		SSHConfig: &SSHConfig{
-			Enabled: true, Username: "admin", PasswordEnv: "NIAC_TEST_SSH_PASSWORD",
+			Enabled: true, Username: "admin", PasswordEnv: "NIAC_SSH_TEST_PASSWORD",
 		},
 		SIPConfig:       &SIPConfig{Enabled: true, UserAgent: "Cisco-CP8841/12.8.1"},
 		ONVIFConfig:     &ONVIFConfig{Enabled: true, Name: "AXIS P3265-LVE", Hardware: "P3265-LVE"},
@@ -296,7 +296,7 @@ func assertAuthoredProtocols(t *testing.T, device *converter.Device) {
 		device.Ftp.Users[0].Username != "demo" || device.Icmp.TTL != 64 ||
 		device.Icmpv6.RouterAdvertisement.PrefixInfo[0].Prefix != "2001:db8:200::" ||
 		device.Dhcpv6.Pools[0].Network != "2001:db8:200::/64" || device.Netbios.Names[0].Suffix != "32" ||
-		device.SSH.Username != "admin" || device.SSH.PasswordEnv != "NIAC_TEST_SSH_PASSWORD" {
+		device.SSH.Username != "admin" || device.SSH.PasswordEnv != "NIAC_SSH_TEST_PASSWORD" {
 		t.Fatalf("protocol surface lost: %#v", device)
 	}
 }
@@ -330,7 +330,7 @@ func assertCompleteRuntimeConfig(t *testing.T, cfg *Config, walk string) {
 		t.Fatalf("protocol round trip lost: %#v", device)
 	}
 	if device.SSHConfig == nil || device.SSHConfig.Username != "admin" ||
-		device.SSHConfig.PasswordEnv != "NIAC_TEST_SSH_PASSWORD" {
+		device.SSHConfig.PasswordEnv != "NIAC_SSH_TEST_PASSWORD" {
 		t.Fatalf("SSH round trip lost: %#v", device.SSHConfig)
 	}
 	if device.SyslogConfig == nil || len(device.SyslogConfig.Receivers) != 1 ||

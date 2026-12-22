@@ -15,7 +15,6 @@ import (
 	"github.com/MustardSeedNetworks/niac-go/internal/capture"
 	"github.com/MustardSeedNetworks/niac-go/internal/config"
 	"github.com/MustardSeedNetworks/niac-go/internal/fabric"
-	"github.com/MustardSeedNetworks/niac-go/internal/support"
 )
 
 // The daemon is the only place that knows why a start failed in the
@@ -172,5 +171,5 @@ func scrubConfigSecrets(err error, cfg *config.Config) error {
 	if refusal, ok := apierr.As(err); ok {
 		return refusal.WithCause(scrubConfigSecrets(refusal.Cause(), cfg))
 	}
-	return api.NewScrubbedError(err, redact.Cause(redact.Values(err.Error(), support.Secrets(cfg))))
+	return api.NewScrubbedError(err, redact.Cause(redact.Values(err.Error(), cfg.Credentials())))
 }

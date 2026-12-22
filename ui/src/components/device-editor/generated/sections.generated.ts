@@ -1794,8 +1794,8 @@ export const DEVICE_SECTIONS: readonly SectionDescriptor[] = [
       {
         "name": "password_env",
         "title": "Password env",
-        "description": "PasswordEnv names the environment variable holding the password \u2014 the\npassword itself is never written in the config. When set, that\nvariable must be set in the daemon's environment or the device fails\nto start.",
-        "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
+        "description": "PasswordEnv names the environment variable holding the password \u2014 the\npassword itself is never written in the config. Its name starts with\nNIAC_SSH_. When set, that variable must be set in the daemon's\nenvironment or the device fails to start.",
+        "pattern": "^NIAC_SSH_[A-Za-z0-9_]+$",
         "kind": "string"
       }
     ],

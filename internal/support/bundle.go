@@ -52,6 +52,14 @@ type BundleOptions struct {
 	// scrubbed by value.
 	Token string
 
+	// WebhookURL is the saved alert webhook, if the caller can read it. Like
+	// Token it is never written, only scrubbed from the log by value.
+	WebhookURL string
+
+	// Secrets are credentials in use that no scenario in Configs holds, such as
+	// those of a scenario that was only started. They are scrubbed by value.
+	Secrets []string
+
 	// Interfaces is the host's interface inventory as the operator would see
 	// it, one entry per line.
 	Interfaces []string
@@ -101,6 +109,8 @@ func collect(bundle *supportbundle.Bundle, options BundleOptions) error {
 		GoVersion:   runtime.Version(),
 	}
 	bundle.Secrets(options.Token)
+	bundle.Secrets(WebhookSecrets(options.WebhookURL)...)
+	bundle.Secrets(options.Secrets...)
 
 	for _, source := range options.Configs {
 		scenario, redactErr := redactConfigFile(source, options.Roots)
@@ -137,7 +147,7 @@ func collect(bundle *supportbundle.Bundle, options BundleOptions) error {
 		}
 	}
 	if len(options.Log) > 0 {
-		if addErr := bundle.Add(path.Join("logs", "niac.log"), string(options.Log)); addErr != nil {
+		if addErr := bundle.Add(path.Join("logs", "niac.log"), scrubWebhookLog(string(options.Log))); addErr != nil {
 			return addErr
 		}
 	}
@@ -161,14 +171,11 @@ func redactConfigFile(source string, roots []string) (redactedConfig, error) {
 	if loadErr != nil {
 		return redactedConfig{}, fmt.Errorf("load %s: %w", source, loadErr)
 	}
-	secrets := Secrets(cfg)
-	Redact(cfg)
-
-	content, marshalErr := config.MarshalConfigYAML(cfg)
+	content, marshalErr := config.MarshalConfigYAML(cfg.WithoutCredentials())
 	if marshalErr != nil {
 		return redactedConfig{}, fmt.Errorf("render %s: %w", source, marshalErr)
 	}
-	return redactedConfig{name: filepath.Base(source), content: content, secrets: secrets}, nil
+	return redactedConfig{name: filepath.Base(source), content: content, secrets: cfg.Credentials()}, nil
 }
 
 func loadConfig(source string, roots []string) (*config.Config, error) {
@@ -213,7 +220,7 @@ func addLogTail(bundle *supportbundle.Bundle, logPath string) error {
 	if readErr != nil {
 		return readErr
 	}
-	return bundle.Add(path.Join("logs", filepath.Base(logPath)), string(tail))
+	return bundle.Add(path.Join("logs", filepath.Base(logPath)), scrubWebhookLog(string(tail)))
 }
 
 // readTail returns the last limit bytes of path, starting at the first newline

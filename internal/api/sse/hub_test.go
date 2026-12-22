@@ -136,8 +136,7 @@ func TestSSEHubRunAndStop(t *testing.T) {
 func TestSSEHubBroadcastWhenNotRunning(_ *testing.T) {
 	hub := NewHub(Config{})
 	// Should not panic when not running
-	hub.Broadcast(StreamPackets, map[string]string{"test": "data"})
-	hub.BroadcastPacket(map[string]string{"test": "data"})
+	hub.sendPacket("", map[string]any{"test": "data"}, nil)
 	hub.BroadcastLog("info", "test message")
 }
 
@@ -241,7 +240,7 @@ func TestSSEHubBroadcastToClients(t *testing.T) {
 	hub.register <- client
 	time.Sleep(10 * time.Millisecond)
 
-	hub.Broadcast(StreamPackets, map[string]string{"test": "data"})
+	hub.sendPacket("", map[string]any{"test": "data"}, nil)
 	time.Sleep(10 * time.Millisecond)
 
 	select {
@@ -267,10 +266,10 @@ func TestSSEHubBroadcastPacketWireEnvelope(t *testing.T) {
 	}
 	hub.register <- client
 
-	hub.BroadcastPacket(map[string]any{
+	hub.sendPacket("", map[string]any{
 		"protocol":  "TCP",
 		"source_ip": "192.0.2.10",
-	})
+	}, nil)
 
 	select {
 	case msg := <-client.send:
@@ -308,7 +307,7 @@ func TestSSEHubScopesPacketsToOneSimulationSession(t *testing.T) {
 	warehouse := &Client{hub: hub, send: make(chan []byte, 1), stream: StreamPackets, scope: "warehouse"}
 	hub.register <- hospital
 	hub.register <- warehouse
-	hub.BroadcastPacketForSession("hospital", map[string]string{"protocol": "ARP"})
+	hub.sendPacket("hospital", map[string]any{"protocol": "ARP"}, nil)
 
 	select {
 	case <-hospital.send:

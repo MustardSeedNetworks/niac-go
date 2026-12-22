@@ -79,7 +79,7 @@ func (s *Server) handleLibraryDraftTopologyMutation(
 		s.writeDraftStoreError(w, r, "saved with the topology change", name, err)
 		return
 	}
-	s.writeDraft(w, http.StatusOK, updated)
+	s.writeDraft(w, r, http.StatusOK, updated)
 }
 
 func writeDraftTopologyError(w http.ResponseWriter, r *http.Request, err error) {

@@ -33,7 +33,7 @@ func draftRequest(method, target, body, revision string) *http.Request {
 	if revision != "" {
 		req.Header.Set("If-Match", quoteETag(revision))
 	}
-	return req
+	return asEditor(req)
 }
 
 func decodeDraftResponse(t *testing.T, rec *httptest.ResponseRecorder) library.Draft {

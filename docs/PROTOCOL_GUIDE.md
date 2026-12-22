@@ -1321,10 +1321,10 @@ devices:
     ssh:
       enabled: true
       username: "admin"
-      password_env: "NIAC_EDGE_ROUTER_PASSWORD"
+      password_env: "NIAC_SSH_EDGE_ROUTER_PASSWORD"
 ```
 
-Set `NIAC_EDGE_ROUTER_PASSWORD` in the environment that launches NIAC, or in
+Set `NIAC_SSH_EDGE_ROUTER_PASSWORD` in the environment that launches NIAC, or in
 the NIAC service environment, then start or restart NIAC. From a client shell,
 connect with `ssh -T admin@10.10.200.1`. The first command profile uses the
 client terminal's line handling and does not allocate a remote PTY.

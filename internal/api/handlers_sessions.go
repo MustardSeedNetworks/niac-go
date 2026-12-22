@@ -119,7 +119,7 @@ func (s *Server) dispatchSessionSubpath(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
-	handler, ok := s.sessionResourceHandler(resource)
+	handler, ok := s.sessionResources()[resource]
 	if !ok {
 		writeAPIError(w, r, apierr.New(apierr.NotFound,
 			fmt.Sprintf("Scenarios have no resource named %q.", resource),
@@ -132,11 +132,11 @@ func (s *Server) dispatchSessionSubpath(w http.ResponseWriter, r *http.Request) 
 
 type sessionHandler func(http.ResponseWriter, *http.Request, sessionRuntime)
 
-// sessionResourceHandler maps a resource segment to its handler. Adding a
+// sessionResources maps a resource segment to its handler. Adding a
 // runtime surface means adding it here, which is also the list a reviewer
 // checks to confirm nothing still reads global state.
-func (s *Server) sessionResourceHandler(resource string) (sessionHandler, bool) {
-	handlers := map[string]sessionHandler{
+func (s *Server) sessionResources() map[string]sessionHandler {
+	return map[string]sessionHandler{
 		"topology":      s.handleSessionTopology,
 		"devices":       s.handleSessionDevices,
 		"interfaces":    s.handleSessionInterfaces,
@@ -154,8 +154,6 @@ func (s *Server) sessionResourceHandler(resource string) (sessionHandler, bool) 
 		"checkpoints":         s.handleSessionCheckpoints,
 		"checkpoints/restore": s.handleSessionCheckpointRestore,
 	}
-	handler, ok := handlers[resource]
-	return handler, ok
 }
 
 func (s *Server) writeSessionLookupError(

@@ -1,6 +1,12 @@
 package converter
 
-import "github.com/invopop/jsonschema"
+import (
+	"fmt"
+	"regexp"
+	"strings"
+
+	"github.com/invopop/jsonschema"
+)
 
 // SSHConfig enables authenticated vendor-like command sessions.
 type SSHConfig struct {
@@ -14,10 +20,37 @@ type SSHConfig struct {
 	Username string `yaml:"username,omitempty"`
 
 	// PasswordEnv names the environment variable holding the password — the
-	// password itself is never written in the config. When set, that
-	// variable must be set in the daemon's environment or the device fails
-	// to start.
-	PasswordEnv string `yaml:"password_env,omitempty" jsonschema:"pattern=^[A-Za-z_][A-Za-z0-9_]*$"`
+	// password itself is never written in the config. Its name starts with
+	// NIAC_SSH_. When set, that variable must be set in the daemon's
+	// environment or the device fails to start.
+	PasswordEnv string `yaml:"password_env,omitempty" jsonschema:"pattern=^NIAC_SSH_[A-Za-z0-9_]+$"`
+}
+
+// SSHEnvPrefix starts the name of every variable a scenario may take
+// an SSH password from, so a scenario cannot name one of the daemon's own.
+const SSHEnvPrefix = "NIAC_SSH_"
+
+var sshEnv = regexp.MustCompile(`^` + SSHEnvPrefix + `[A-Za-z0-9_]+$`)
+
+// CheckSSHEnv refuses a variable a scenario may not take an SSH password from,
+// and says what to do instead. It never says to rename the variable: another
+// program, or NIAC itself, may read it.
+func CheckSSHEnv(name string) error {
+	if sshEnv.MatchString(name) {
+		return nil
+	}
+	suggested := SSHEnvPrefix + strings.TrimPrefix(name, "NIAC_")
+	if name == "" || !sshEnv.MatchString(suggested) {
+		return fmt.Errorf("ssh.password_env must name an environment variable that starts with %s", SSHEnvPrefix)
+	}
+	if name == "NIAC_API_TOKEN" {
+		return fmt.Errorf("ssh.password_env is %s, the daemon's own API token: give the device a password of its "+
+			"own in a new variable, such as %sPASSWORD, in the daemon's environment and name that here",
+			name, SSHEnvPrefix)
+	}
+
+	return fmt.Errorf("ssh.password_env is %s, and its name must start with %s: put the password in a new "+
+		"variable, such as %s, in the daemon's environment and name that here", name, SSHEnvPrefix, suggested)
 }
 
 // JSONSchemaExtend makes username and password_env a pair: a login needs both.

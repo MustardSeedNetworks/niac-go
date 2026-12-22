@@ -2629,7 +2629,7 @@ NIAC-Go reads the following environment variables:
   (PEM) to serve instead of the self-signed pair; set both or neither
 - `NIAC_TRUSTED_PROXIES` - Comma-separated CIDRs whose forwarded-for header is
   believed
-- Per-device SSH password variables named by `devices[].ssh.password_env`
+- `NIAC_SSH_*` - Per-device SSH passwords, each named by a `devices[].ssh.password_env`
 
 Debug level and interface are flags, not environment variables: `--debug` on
 `niac daemon`, and `--interface` on `niac simulation start` and `niac dump`.
@@ -2647,7 +2647,7 @@ niac daemon --listen 0.0.0.0:8445
 
 When a device enables `ssh`, connect to any of its simulated IPv4 addresses
 with the configured username. The password is read from the environment
-variable named by `password_env`; passwords are never stored in the scenario.
+variable named by `password_env`, whose name starts with `NIAC_SSH_`; passwords are never stored in the scenario.
 A device with no `username` and `password_env` refuses every login.
 
 The IOS-like profile supports `enable`, `configure terminal`, `show ip interface

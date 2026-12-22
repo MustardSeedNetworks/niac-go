@@ -811,7 +811,7 @@ func TestDeviceCRUDPersistsManagementConfiguration(t *testing.T) {
 	dev, err := createDeviceFromRequest(DeviceCreateRequest{
 		Hostname: "edge-1",
 		SSH: &SSHConfigRequest{
-			Enabled: true, Username: " admin ", PasswordEnv: " NIAC_TEST_SSH_PASSWORD ",
+			Enabled: true, Username: " admin ", PasswordEnv: " NIAC_SSH_TEST_PASSWORD ",
 		},
 		Syslog: &SyslogConfigRequest{Enabled: true, Receivers: []string{"192.0.2.50:514"}},
 	}, authoredBase{dir: "."})
@@ -819,7 +819,7 @@ func TestDeviceCRUDPersistsManagementConfiguration(t *testing.T) {
 		t.Fatalf("createDeviceFromRequest: %v", err)
 	}
 	if dev.SSHConfig == nil || dev.SSHConfig.Username != "admin" ||
-		dev.SSHConfig.PasswordEnv != "NIAC_TEST_SSH_PASSWORD" {
+		dev.SSHConfig.PasswordEnv != "NIAC_SSH_TEST_PASSWORD" {
 		t.Fatalf("SSH config not persisted: %+v", dev.SSHConfig)
 	}
 	if dev.SyslogConfig == nil || len(dev.SyslogConfig.Receivers) != 1 {
@@ -922,7 +922,7 @@ func TestDeviceToResponseWithDetails(t *testing.T) {
 		LLDPConfig: &config.LLDPConfig{Enabled: true, TTL: 120},
 		CDPConfig:  &config.CDPConfig{Enabled: true, Platform: "cisco"},
 		SSHConfig: &config.SSHConfig{
-			Enabled: true, Username: "admin", PasswordEnv: "NIAC_TEST_SSH_PASSWORD",
+			Enabled: true, Username: "admin", PasswordEnv: "NIAC_SSH_TEST_PASSWORD",
 		},
 		SyslogConfig: &config.SyslogConfig{Enabled: true, Receivers: []string{"192.0.2.50:514"}},
 	}
@@ -938,7 +938,7 @@ func TestDeviceToResponseWithDetails(t *testing.T) {
 	if resp.CDP == nil {
 		t.Error("CDP should not be nil")
 	}
-	if resp.SSH == nil || resp.SSH.PasswordEnv != "NIAC_TEST_SSH_PASSWORD" {
+	if resp.SSH == nil || resp.SSH.PasswordEnv != "NIAC_SSH_TEST_PASSWORD" {
 		t.Fatalf("SSH = %+v", resp.SSH)
 	}
 	if resp.Syslog == nil || len(resp.Syslog.Receivers) != 1 {

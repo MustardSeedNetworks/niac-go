@@ -321,7 +321,7 @@ func (p *snmpParser) message(msg berTLV) []Node {
 		return kids
 	}
 	text := octetText(comm.val.b)
-	kids = append(kids, comm.val.node("snmp.community", "community: "+text, text))
+	kids = append(kids, comm.val.node(fieldSNMPCommunity, "community: "+text, text))
 
 	pdu, ok := p.next(r)
 	if !ok {

@@ -110,7 +110,7 @@ func deviceSummary(dev *config.Device) map[string]any {
 }
 
 func (s *Server) handleDevices(w http.ResponseWriter, r *http.Request) {
-	cfg := s.currentConfig()
+	cfg := s.readableConfig(r, s.currentConfig())
 	if cfg == nil {
 		resolver().WriteJSON(w, r, http.StatusOK, []map[string]any{})
 
@@ -235,11 +235,18 @@ func (s *Server) handleConfigGet(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	writeConfigDocument(w, r, doc)
+	s.writeConfigDocument(w, r, doc)
 }
 
-func writeConfigDocument(w http.ResponseWriter, r *http.Request, doc *configDocument) {
-	w.Header().Set("ETag", quoteETag(doc.Revision))
+// writeConfigDocument answers with the document. A read-only token gets no
+// revision: it cannot save, and one is a digest of the text it is not shown.
+func (s *Server) writeConfigDocument(w http.ResponseWriter, r *http.Request, doc *configDocument) {
+	if hidesCredentials(r) {
+		doc.Content, doc.Revision = s.readableScenario(r, doc.Path, doc.Content), ""
+		doc.SizeBytes = int64(len(doc.Content))
+	} else {
+		w.Header().Set("ETag", quoteETag(doc.Revision))
+	}
 	resolver().WriteJSON(w, r, http.StatusOK, doc)
 }
 
@@ -288,7 +295,7 @@ func (s *Server) handleConfigUpdate(w http.ResponseWriter, r *http.Request) {
 		writeAPIError(w, r, configReadFailure(err, "The configuration was saved but could not be read back."))
 		return
 	}
-	writeConfigDocument(w, r, doc)
+	s.writeConfigDocument(w, r, doc)
 }
 
 // configIsAt refuses a save made from another version of the file than the one

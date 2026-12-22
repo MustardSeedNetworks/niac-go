@@ -505,16 +505,21 @@ type Server struct {
 	cfg ServerConfig
 	// maxDevices is the host's device budget, read once (internal/capacity).
 	// Read it through deviceBudget.
-	maxDevices         int
-	logger             *slog.Logger
-	serving            *httpserver.Serving
-	lastAlert          uint64
-	alertFiring        bool
-	lastAlertAt        time.Time
-	alertMu            sync.RWMutex
-	alert              AlertConfig
-	alertPolicyErr     error // why alerts.json could not be used; nil once a policy is saved
-	alertSaveMu        sync.Mutex
+	maxDevices     int
+	logger         *slog.Logger
+	serving        *httpserver.Serving
+	lastAlert      uint64
+	alertFiring    bool
+	lastAlertAt    time.Time
+	alertMu        sync.RWMutex
+	alert          AlertConfig
+	alertPolicyErr error // why alerts.json could not be used; nil once a policy is saved
+	alertSaveMu    sync.Mutex
+	// What a read-only token is shown instead of a credential; see viewer.go.
+	configSecrets      atomic.Pointer[[]string]
+	webhookSecrets     atomic.Pointer[[]string]
+	hiddenConfigs      atomic.Pointer[map[*config.Config]*config.Config]
+	hiddenTexts        hiddenTexts
 	configMu           sync.RWMutex
 	configMutationMu   sync.Mutex
 	simulations        map[string]simulationAPIState
@@ -611,6 +616,8 @@ func NewServer(cfg ServerConfig) *Server {
 		pcapCache:     capture.NewCache(),
 		simulations:   make(map[string]simulationAPIState),
 	}
+	srv.publishSecrets()
+	srv.sseHub.SetMask(srv.streamMask())
 	// NIAC is in the fleet table, so NewDirectory cannot fail.
 	srv.siblings, _ = fleet.NewDirectory(fleet.NIAC)
 	srv.tokens, srv.tokenFileErr = initialTokenStore(cfg)
@@ -885,6 +892,7 @@ func (s *Server) UpdateSimulationSession(
 		stack: stack, config: cfg, configPath: configPath, iface: iface,
 		replay: replay, capture: ring,
 	}
+	s.publishSecrets()
 }
 
 // ClearSimulation clears simulation components (for daemon mode).
@@ -894,4 +902,5 @@ func (s *Server) ClearSimulation() {
 	s.simulations = make(map[string]simulationAPIState)
 	s.selectedSimulation = ""
 	s.applySimulationState(simulationAPIState{})
+	s.publishSecrets()
 }

@@ -558,9 +558,9 @@ func TestFabricRoutesTCPRepliesWithGatewayMAC(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			cfg, topology, routerMAC := forwardingFixture(t)
 			if tt.ssh {
-				t.Setenv("NIAC_TEST_SSH_PASSWORD", "test-password")
+				t.Setenv("NIAC_SSH_TEST_PASSWORD", "test-password")
 				cfg.Devices[1].SSHConfig = &config.SSHConfig{
-					Enabled: true, Username: "admin", PasswordEnv: "NIAC_TEST_SSH_PASSWORD",
+					Enabled: true, Username: "admin", PasswordEnv: "NIAC_SSH_TEST_PASSWORD",
 				}
 			}
 			stack := NewStack(nil, cfg, logging.NewDebugConfig(0))

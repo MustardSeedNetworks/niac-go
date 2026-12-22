@@ -68,7 +68,7 @@ func (s *Server) handleDevicesV2(w http.ResponseWriter, r *http.Request) {
 
 // handleDeviceList returns all devices with full details.
 func (s *Server) handleDeviceList(w http.ResponseWriter, r *http.Request) {
-	cfg := s.currentConfig()
+	cfg := s.readableConfig(r, s.currentConfig())
 	if cfg == nil {
 		resolver().WriteJSON(w, r, http.StatusOK, DeviceListResponse{Devices: []DeviceResponse{}, TotalCount: 0})
 
@@ -95,7 +95,7 @@ func (s *Server) handleDeviceList(w http.ResponseWriter, r *http.Request) {
 
 // handleDeviceGet returns a single device by hostname.
 func (s *Server) handleDeviceGet(w http.ResponseWriter, r *http.Request, hostname string) {
-	cfg := s.currentConfig()
+	cfg := s.readableConfig(r, s.currentConfig())
 	if cfg == nil {
 		writeAPIError(w, r, errNoConfigLoaded)
 

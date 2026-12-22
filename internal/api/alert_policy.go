@@ -43,6 +43,18 @@ func (s *Server) openAlertPolicy() {
 	s.alertMu.Lock()
 	defer s.alertMu.Unlock()
 	s.alert, s.alertPolicyErr = policy, err
+	s.publishWebhookSecrets()
+}
+
+// SavedAlertWebhook is the webhook URL saved under dataDir, or "" when there is
+// none or it cannot be read. The support bundle scrubs it from the log.
+func SavedAlertWebhook(dataDir string) string {
+	policy, err := loadAlertPolicy(dataDir)
+	if err != nil {
+		return ""
+	}
+
+	return policy.WebhookURL
 }
 
 func loadAlertPolicy(dataDir string) (AlertConfig, error) {

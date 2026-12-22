@@ -98,6 +98,11 @@ func (s *Server) handleLibraryDraftList(w http.ResponseWriter, r *http.Request) 
 		writeAPIError(w, r, internalFault(err, "The drafts could not be listed."))
 		return
 	}
+	if hidesCredentials(r) {
+		for i := range entries {
+			entries[i].Revision, entries[i].SizeBytes = "", 0
+		}
+	}
 	resolver().WriteJSON(w, r, http.StatusOK, entries)
 }
 
@@ -117,7 +122,7 @@ func (s *Server) handleLibraryDraftCreate(w http.ResponseWriter, r *http.Request
 		return
 	}
 	w.Header().Set("Location", "/api/v1/library/drafts/"+draft.Name)
-	s.writeDraft(w, http.StatusCreated, draft)
+	s.writeDraft(w, r, http.StatusCreated, draft)
 }
 
 func (s *Server) prepareDraftContent(
@@ -147,7 +152,7 @@ func (s *Server) handleLibraryDraftRead(w http.ResponseWriter, r *http.Request, 
 		return
 	}
 	draft.SizeBytes = int64(len(draft.Content))
-	s.writeDraft(w, http.StatusOK, draft)
+	s.writeDraft(w, r, http.StatusOK, draft)
 }
 
 func (s *Server) handleLibraryDraftReplace(w http.ResponseWriter, r *http.Request, name string) {
@@ -173,7 +178,7 @@ func (s *Server) handleLibraryDraftReplace(w http.ResponseWriter, r *http.Reques
 		s.writeDraftStoreError(w, r, "saved", name, err)
 		return
 	}
-	s.writeDraft(w, http.StatusOK, draft)
+	s.writeDraft(w, r, http.StatusOK, draft)
 }
 
 func (s *Server) handleLibraryDraftDelete(w http.ResponseWriter, r *http.Request, name string) {
@@ -215,9 +220,16 @@ func (s *Server) validateDraftContent(w http.ResponseWriter, r *http.Request, co
 	return ok && s.authorizeConfigEntitlements(w, r, cfg)
 }
 
-func (s *Server) writeDraft(w http.ResponseWriter, status int, draft *library.Draft) {
+// writeDraft answers with the draft, and like writeConfigDocument gives a
+// read-only token no revision.
+func (s *Server) writeDraft(w http.ResponseWriter, r *http.Request, status int, draft *library.Draft) {
 	w.Header().Set("Content-Type", "application/json")
-	w.Header().Set("ETag", quoteETag(draft.Revision))
+	if hidesCredentials(r) {
+		draft.Content, draft.Revision = s.readableScenario(r, "draft "+draft.Name, draft.Content), ""
+		draft.SizeBytes = int64(len(draft.Content))
+	} else {
+		w.Header().Set("ETag", quoteETag(draft.Revision))
+	}
 	w.WriteHeader(status)
 	_ = json.NewEncoder(w).Encode(draft)
 }

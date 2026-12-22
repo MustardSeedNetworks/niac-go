@@ -227,7 +227,8 @@ func runSupportBundle(target string, options *supportOptions) error {
 		SkipUnreadable: skipUnreadable,
 		LogPath:        options.logPath,
 		CertDir:        api.CertLocator("").Resolve().Dir,
-		Token:          os.Getenv("NIAC_TOKEN"),
+		Token:          os.Getenv("NIAC_API_TOKEN"),
+		WebhookURL:     api.SavedAlertWebhook(adminDataDir()),
 		Interfaces:     support.InterfaceInventory(),
 	}
 	return writeArchiveFile(output, func(file *os.File) error {

@@ -6,6 +6,7 @@ import (
 	"github.com/gopacket/gopacket"
 	"github.com/gopacket/gopacket/layers"
 
+	"github.com/MustardSeedNetworks/niac-go/internal/packetdecode"
 	"github.com/MustardSeedNetworks/niac-go/internal/protocols"
 )
 
@@ -37,8 +38,27 @@ func BenchmarkPacketToWire(b *testing.B) {
 		b.Fatal(err)
 	}
 	pkt := &protocols.Packet{Buffer: buf.Bytes(), Length: len(buf.Bytes()), VLAN: -1}
-	b.ReportAllocs()
-	for b.Loop() {
-		packetToWire("tx", pkt)
+	b.Run("dissect", func(b *testing.B) {
+		b.ReportAllocs()
+		for b.Loop() {
+			packetToWire("tx", pkt, pkt.Buffer)
+		}
+	})
+	// What the stack pays per packet while one browser watches, and while a
+	// read-only client does, which also gets a masked copy.
+	for name, readOnly := range map[string]bool{"one viewer": false, "one read-only viewer": true} {
+		b.Run(name, func(b *testing.B) {
+			hub := NewHub(Config{})
+			hub.running.Store(true)
+			hub.SetMask(Mask{Frame: func(frame []byte, link layers.LinkType) []byte {
+				return packetdecode.MaskFrame(frame, link, []string{"public", "another", "third"})
+			}})
+			hub.clients[StreamPackets][&Client{hub: hub, stream: StreamPackets, readOnly: readOnly}] = true
+			observer := NewPacketObserver(hub)
+			b.ReportAllocs()
+			for b.Loop() {
+				observer.OnPacket("tx", pkt)
+			}
+		})
 	}
 }

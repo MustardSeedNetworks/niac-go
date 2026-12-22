@@ -58,11 +58,21 @@ func (o *hubPacketObserver) OnPacket(direction string, pkt *protocols.Packet) {
 	if o.hub.ClientCount(StreamPackets) == 0 {
 		return
 	}
-	if o.sessionID == "" {
-		o.hub.BroadcastPacket(packetToWire(direction, pkt))
-		return
+	var masked map[string]any
+	if mask := o.hub.readOnlyMask(StreamPackets); mask != nil {
+		masked = packetToWire(direction, pkt, mask.Frame(pkt.Buffer, layers.LinkTypeEthernet))
 	}
-	o.hub.BroadcastPacketForSession(o.sessionID, packetToWire(direction, pkt))
+	o.hub.sendPacket(o.sessionID, packetToWire(direction, pkt, pkt.Buffer), masked)
+}
+
+// BroadcastCapture sends a frame sniffed by the standalone capture to the
+// unscoped packet stream.
+func (h *Hub) BroadcastCapture(pkt gopacket.Packet, link layers.LinkType) {
+	var masked map[string]any
+	if mask := h.readOnlyMask(StreamPackets); mask != nil {
+		masked = gopacketToWire(pkt, link, mask.Frame(pkt.Data(), link))
+	}
+	h.sendPacket("", GopacketToWire(pkt, link), masked)
 }
 
 // GopacketToWire is the standalone-capture cousin of packetToWire. It
@@ -72,8 +82,12 @@ func (o *hubPacketObserver) OnPacket(direction string, pkt *protocols.Packet) {
 // metadata that the protocols stack injects, which a sniff-only
 // session doesn't have anyway.
 func GopacketToWire(pkt gopacket.Packet, link layers.LinkType) map[string]any {
+	return gopacketToWire(pkt, link, pkt.Data())
+}
+
+func gopacketToWire(pkt gopacket.Packet, link layers.LinkType, frame []byte) map[string]any {
 	md := pkt.Metadata()
-	raw := pkt.Data()
+	raw := frame
 	size := len(raw)
 	truncated := false
 	if size > maxRawPacketBytes {
@@ -94,15 +108,16 @@ func GopacketToWire(pkt gopacket.Packet, link layers.LinkType) map[string]any {
 		"protocol":  "Unknown",
 		"summary":   "",
 	}
-	packetdecode.Enrich(out, pkt.Data(), link)
+	packetdecode.Enrich(out, frame, link)
 	return out
 }
 
 // packetToWire flattens a Packet into a map suitable for SSE JSON.
 // Fields use snake_case to match the UI's existing fallback path —
-// SSE payloads don't go through the camelCase converter.
-func packetToWire(direction string, pkt *protocols.Packet) map[string]any {
-	raw := pkt.Buffer
+// SSE payloads don't go through the camelCase converter. frame is the packet's
+// buffer, or the masked copy of it read-only clients get.
+func packetToWire(direction string, pkt *protocols.Packet, frame []byte) map[string]any {
+	raw := frame
 	if pkt.Length > 0 && pkt.Length <= len(raw) {
 		raw = raw[:pkt.Length]
 	}
@@ -145,6 +160,6 @@ func packetToWire(direction string, pkt *protocols.Packet) map[string]any {
 		out["egress_rejection_reason"] = trace.RejectionReason
 	}
 	// The simulation stack builds and receives Ethernet frames only.
-	packetdecode.Enrich(out, pkt.Buffer, layers.LinkTypeEthernet)
+	packetdecode.Enrich(out, frame, layers.LinkTypeEthernet)
 	return out
 }

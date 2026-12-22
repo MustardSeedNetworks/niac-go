@@ -144,7 +144,7 @@ func (s *Server) handlePcapAnalysis(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	resolver().WriteJSON(w, r, http.StatusOK, pageResult(result, r.URL.Query()))
+	resolver().WriteJSON(w, r, http.StatusOK, s.readableAnalysis(r, pageResult(result, r.URL.Query())))
 }
 
 // pageResult applies ?offset= and ?limit= to the packet list.

@@ -9,6 +9,8 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+
+	"github.com/MustardSeedNetworks/niac-go/internal/converter"
 )
 
 // Sentinel errors for validation.
@@ -189,14 +191,20 @@ func (v *Validator) validateSSH(device *Device, prefix string) {
 			"SSH banner must be an RFC 4253 version string such as SSH-2.0-Cisco-1.25")
 	}
 	ssh := device.SSHConfig
+	if ssh != nil && ssh.PasswordEnv != "" {
+		if err := converter.CheckSSHEnv(ssh.PasswordEnv); err != nil {
+			v.addError(prefix+".ssh.password_env", err.Error())
+			return
+		}
+	}
 	if ssh == nil || !ssh.Enabled || (ssh.Username == "" && ssh.PasswordEnv == "") {
 		return
 	}
 	if strings.TrimSpace(ssh.Username) == "" {
 		v.addError(prefix+".ssh.username", "SSH password_env needs an explicit username")
 	}
-	if !validEnvironmentVariable(ssh.PasswordEnv) {
-		v.addError(prefix+".ssh.password_env", "SSH username needs a valid password environment variable")
+	if ssh.PasswordEnv == "" {
+		v.addError(prefix+".ssh.password_env", converter.CheckSSHEnv("").Error())
 	}
 }
 
@@ -219,11 +227,6 @@ func validSSHVersion(version string) bool {
 	}
 	software, _, _ = strings.Cut(software, " ")
 	return software != ""
-}
-
-func validEnvironmentVariable(name string) bool {
-	matched, _ := regexp.MatchString(`^[A-Za-z_][A-Za-z0-9_]*$`, name)
-	return matched
 }
 
 func (v *Validator) validateSyslog(device *Device, prefix string) {

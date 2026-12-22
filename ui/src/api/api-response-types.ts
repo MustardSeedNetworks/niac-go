@@ -251,6 +251,9 @@ export interface AlertConfig {
 
 /** The saved alert policy, with the revision a save sends back in If-Match. */
 export interface AlertPolicy extends AlertConfig {
+  webhookSet: boolean;
+  /** Where alerts go; all a read-only token is told of the webhook. */
+  webhookHost?: string;
   revision: string;
 }
 

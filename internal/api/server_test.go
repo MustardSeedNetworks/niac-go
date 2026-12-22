@@ -125,7 +125,7 @@ func TestServerHandleAlertsLifecycle(t *testing.T) {
 	// GET default
 	rec := httptest.NewRecorder()
 	req := httptest.NewRequest(http.MethodGet, "/api/v1/alerts", nil)
-	server.handleAlerts(rec, req)
+	server.handleAlerts(rec, asEditor(req))
 
 	if rec.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d", rec.Code)
@@ -146,7 +146,7 @@ func TestServerHandleAlertsLifecycle(t *testing.T) {
 	body := `{"packetsThreshold":12345,"webhookUrl":"https://hooks.example.com"}`
 	req = httptest.NewRequest(http.MethodPut, "/api/v1/alerts", strings.NewReader(body))
 	req.Header.Set("If-Match", anyRevision)
-	server.handleAlerts(rec, req)
+	server.handleAlerts(rec, asEditor(req))
 
 	if rec.Code != http.StatusOK {
 		t.Fatalf("expected 200 on update, got %d: %s", rec.Code, rec.Body.String())

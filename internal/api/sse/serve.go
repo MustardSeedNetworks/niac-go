@@ -45,13 +45,15 @@ func setHeaders(w http.ResponseWriter) {
 // down), pumps events until the client disconnects or the max-duration cap
 // fires, then unregisters. clientIP is the address the transport keys
 // security decisions on (the TCP peer, or what a trusted proxy forwarded for).
-// writeErr renders the unavailable / setup-failure responses.
+// readOnly clients get each message masked (see Mask). writeErr renders the
+// unavailable / setup-failure responses.
 func Serve(
 	hub *Hub,
 	stream Stream,
 	w http.ResponseWriter,
 	r *http.Request,
 	clientIP string,
+	readOnly bool,
 	logger *slog.Logger,
 	writeErr ErrorFunc,
 ) {
@@ -61,13 +63,14 @@ func Serve(
 		return
 	}
 
-	sc, err := setupConnection(hub, w, r, clientIP, stream, logger)
+	sc, err := setupConnection(hub, w, r, stream, logger)
 	if err != nil {
 		writeErr(w, r, apierr.Wrap(err, apierr.Internal, "The live-update stream could not be opened.",
 			"Reload the page. If it fails again, report the request ID shown with this error."))
 		return
 	}
 	defer sc.heartbeat.Stop()
+	sc.client.clientIP, sc.client.readOnly = clientIP, readOnly
 
 	// Register without blocking if the hub is shutting down.
 	select {
@@ -98,7 +101,6 @@ func setupConnection(
 	hub *Hub,
 	w http.ResponseWriter,
 	r *http.Request,
-	clientIP string,
 	stream Stream,
 	logger *slog.Logger,
 ) (*streamContext, error) {
@@ -115,11 +117,10 @@ func setupConnection(
 	}
 
 	client := &Client{
-		hub:      hub,
-		send:     make(chan []byte, hub.config.BufferSize),
-		stream:   stream,
-		scope:    r.URL.Query().Get("sessionId"),
-		clientIP: clientIP,
+		hub:    hub,
+		send:   make(chan []byte, hub.config.BufferSize),
+		stream: stream,
+		scope:  r.URL.Query().Get("sessionId"),
 	}
 
 	return &streamContext{

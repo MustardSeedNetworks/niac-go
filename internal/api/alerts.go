@@ -61,14 +61,37 @@ func (s *Server) handleAlerts(w http.ResponseWriter, r *http.Request) {
 type alertPolicyResponse struct {
 	AlertConfig
 
+	// WebhookSet and WebhookHost say where alerts go. A read-only token gets
+	// only them: the rest of the URL is the receiver's credential.
+	WebhookSet  bool   `json:"webhookSet"`
+	WebhookHost string `json:"webhookHost,omitempty"`
+	// Revision is empty for a read-only token, which cannot save.
 	Revision string `json:"revision"`
 }
 
 func (s *Server) writeAlertPolicy(w http.ResponseWriter, r *http.Request) {
 	policy := s.getAlertConfig()
-	revision := alertPolicyRevision(policy)
-	w.Header().Set("ETag", quoteETag(revision))
-	resolver().WriteJSON(w, r, http.StatusOK, alertPolicyResponse{AlertConfig: policy, Revision: revision})
+	response := alertPolicyResponse{
+		AlertConfig: policy,
+		WebhookSet:  policy.WebhookURL != "",
+		WebhookHost: webhookHost(policy.WebhookURL),
+		Revision:    alertPolicyRevision(policy),
+	}
+	if hidesCredentials(r) {
+		response.WebhookURL, response.Revision = "", ""
+	} else {
+		w.Header().Set("ETag", quoteETag(response.Revision))
+	}
+	resolver().WriteJSON(w, r, http.StatusOK, response)
+}
+
+func webhookHost(webhookURL string) string {
+	parsed, err := url.Parse(webhookURL)
+	if err != nil {
+		return ""
+	}
+
+	return parsed.Hostname()
 }
 
 // alertLoop checks the packet threshold every tick for as long as the server
@@ -203,7 +226,7 @@ func (s *Server) postAlertWebhook(webhookURL string, body []byte) {
 
 	parsedURL, err := url.Parse(webhookURL)
 	if err != nil {
-		s.logger.Error("Invalid alert webhook URL", "error", err)
+		s.logger.Error("Alert webhook URL does not parse")
 		return
 	}
 
@@ -256,7 +279,7 @@ func (s *Server) postAlertWebhook(webhookURL string, body []byte) {
 		ctx, http.MethodPost, sanitizedURL, strings.NewReader(string(body)),
 	)
 	if err != nil {
-		s.logger.Error("Alert webhook error", "error", err)
+		s.logger.Error("Alert webhook error", "host", host, "error", withoutURL(err))
 
 		return
 	}
@@ -272,12 +295,22 @@ func (s *Server) postAlertWebhook(webhookURL string, body []byte) {
 
 	resp, doErr := client.Do(req)
 	if doErr != nil {
-		s.logger.Error("Alert webhook request failed", "error", doErr)
+		s.logger.Error("Alert webhook request failed", "host", host, "error", withoutURL(doErr))
 
 		return
 	}
 
 	_ = resp.Body.Close()
+}
+
+// withoutURL is the reason a request failed without the address net/http and
+// net/url quote around it, which for a webhook is its credential.
+func withoutURL(err error) error {
+	if urlErr, ok := errors.AsType[*url.Error](err); ok {
+		return urlErr.Err
+	}
+
+	return err
 }
 
 func (s *Server) getAlertConfig() AlertConfig {
@@ -299,6 +332,7 @@ func (s *Server) updateAlertConfig(cfg AlertConfig) {
 	defer s.alertMu.Unlock()
 
 	s.alert = cfg
+	s.publishWebhookSecrets()
 	s.alertPolicyErr = nil
 	s.lastAlert = 0
 	s.alertFiring = false

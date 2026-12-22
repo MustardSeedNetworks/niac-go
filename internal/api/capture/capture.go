@@ -9,7 +9,11 @@
 // precedent in the sibling repos.
 package capture
 
-import "github.com/MustardSeedNetworks/niac-go/internal/packetdecode"
+import (
+	"encoding/hex"
+
+	"github.com/MustardSeedNetworks/niac-go/internal/packetdecode"
+)
 
 // Packet represents a single packet from a PCAP file.
 type Packet struct {
@@ -67,4 +71,19 @@ type AnalysisResult struct {
 	TreesTruncated bool   `json:"treesTruncated,omitempty"`
 	Stats          Stats  `json:"stats"`
 	CreatedAt      string `json:"createdAt"`
+}
+
+// Masked returns the packet without the credentials it carries: its SNMP
+// community and any of secrets. A packet analyzed without a tree loses its
+// bytes too, since where its community sits is then unknown.
+func (p Packet) Masked(secrets []string) Packet {
+	raw, err := hex.DecodeString(p.RawData)
+	if err != nil || p.Tree == nil {
+		raw = nil
+	}
+	raw, p.Tree = packetdecode.MaskPreview(raw, p.Tree, secrets)
+	p.RawData = hex.EncodeToString(raw)
+	p.Info = packetdecode.MaskText(p.Info, secrets)
+
+	return p
 }

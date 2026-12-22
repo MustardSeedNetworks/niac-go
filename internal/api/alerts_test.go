@@ -27,7 +27,7 @@ func TestHandleAlertsGetDefault(t *testing.T) {
 
 	rec := httptest.NewRecorder()
 	req := httptest.NewRequest(http.MethodGet, "/api/v1/alerts", nil)
-	server.handleAlerts(rec, req)
+	server.handleAlerts(rec, asEditor(req))
 
 	if rec.Code != http.StatusOK {
 		t.Fatalf("GET /alerts: status = %d, want %d", rec.Code, http.StatusOK)
@@ -52,7 +52,7 @@ func TestHandleAlertsPutValid(t *testing.T) {
 	rec := httptest.NewRecorder()
 	req := httptest.NewRequest(http.MethodPut, "/api/v1/alerts", strings.NewReader(body))
 	req.Header.Set("If-Match", anyRevision)
-	server.handleAlerts(rec, req)
+	server.handleAlerts(rec, asEditor(req))
 
 	if rec.Code != http.StatusOK {
 		t.Fatalf("PUT /alerts: status = %d, want %d: %s", rec.Code, http.StatusOK, rec.Body.String())
@@ -77,7 +77,7 @@ func TestHandleAlertsPostValid(t *testing.T) {
 	rec := httptest.NewRecorder()
 	req := httptest.NewRequest(http.MethodPost, "/api/v1/alerts", strings.NewReader(body))
 	req.Header.Set("If-Match", anyRevision)
-	server.handleAlerts(rec, req)
+	server.handleAlerts(rec, asEditor(req))
 
 	if rec.Code != http.StatusOK {
 		t.Fatalf("POST /alerts: status = %d, want %d: %s", rec.Code, http.StatusOK, rec.Body.String())
@@ -89,7 +89,7 @@ func TestHandleAlertsInvalidMethod(t *testing.T) {
 
 	rec := httptest.NewRecorder()
 	req := httptest.NewRequest(http.MethodDelete, "/api/v1/alerts", nil)
-	server.handleAlerts(rec, req)
+	server.handleAlerts(rec, asEditor(req))
 
 	if rec.Code != http.StatusMethodNotAllowed {
 		t.Errorf("DELETE /alerts: status = %d, want %d", rec.Code, http.StatusMethodNotAllowed)
@@ -102,7 +102,7 @@ func TestHandleAlertsBadJSON(t *testing.T) {
 	rec := httptest.NewRecorder()
 	req := httptest.NewRequest(http.MethodPut, "/api/v1/alerts", strings.NewReader("not json"))
 	req.Header.Set("If-Match", anyRevision)
-	server.handleAlerts(rec, req)
+	server.handleAlerts(rec, asEditor(req))
 
 	if rec.Code != http.StatusBadRequest {
 		t.Errorf("PUT /alerts bad json: status = %d, want %d", rec.Code, http.StatusBadRequest)
@@ -117,7 +117,7 @@ func TestHandleAlertsValidationFailed(t *testing.T) {
 	rec := httptest.NewRecorder()
 	req := httptest.NewRequest(http.MethodPut, "/api/v1/alerts", strings.NewReader(body))
 	req.Header.Set("If-Match", anyRevision)
-	server.handleAlerts(rec, req)
+	server.handleAlerts(rec, asEditor(req))
 
 	if rec.Code != http.StatusBadRequest {
 		t.Errorf("PUT /alerts validation: status = %d, want %d: %s",
@@ -184,7 +184,7 @@ func callAlerts(server *Server, method, body string) *httptest.ResponseRecorder 
 	rec := httptest.NewRecorder()
 	req := httptest.NewRequest(method, "/api/v1/alerts", strings.NewReader(body))
 	req.Header.Set("If-Match", anyRevision)
-	server.handleAlerts(rec, req)
+	server.handleAlerts(rec, asEditor(req))
 	return rec
 }
 

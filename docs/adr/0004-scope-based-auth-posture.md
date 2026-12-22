@@ -60,3 +60,13 @@ local `CSRFManager` keyed by `sha256(bearer)` is now
 `github.com/MustardSeedNetworks/roots/pkg/csrf` (fleet shared security
 core, 2026-07-10), imported by `internal/api/server.go`; the posture is
 unchanged.
+
+## Amendment 2026-12-22 — a read-only token sees no credentials
+
+A `ReadOnly` token reads every page a `ReadWrite` one does, but the credentials
+a scenario simulates, and the alert webhook's address, are left out of the
+answer (`internal/api/viewer.go`). Scenario text and device views carry
+`[REDACTED]` in their place, packets have them overwritten, and saves refuse a
+scenario that carries the placeholder. Reading them needs `ReadWrite`.
+`TestReadOnlyTokenSeesNoCredentials` reads every GET route in the registry, so
+a new route is covered when it is registered.
