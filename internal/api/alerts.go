@@ -9,11 +9,17 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"github.com/MustardSeedNetworks/roots/pkg/apierr"
 )
 
 func (s *Server) handleAlerts(w http.ResponseWriter, r *http.Request) {
 	switch r.Method {
 	case http.MethodGet:
+		if err := s.alertPolicyError(); err != nil {
+			writeAPIError(w, r, alertPolicyUnreadable(err))
+			return
+		}
 		resolver().WriteJSON(w, r, http.StatusOK, s.getAlertConfig())
 	case http.MethodPut, http.MethodPost:
 		var req AlertConfig
@@ -29,7 +35,11 @@ func (s *Server) handleAlerts(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 
-		s.updateAlertConfig(req)
+		if err := s.saveAlertPolicy(req); err != nil {
+			writeAPIError(w, r, apierr.Wrap(err, apierr.Internal, "The alert policy could not be saved.",
+				"Check that the service account can write its data directory; the service log names the file."))
+			return
+		}
 		resolver().WriteJSON(w, r, http.StatusOK, s.getAlertConfig())
 	default:
 		w.Header().Set("Allow", "GET, PUT, POST")
@@ -250,14 +260,22 @@ func (s *Server) getAlertConfig() AlertConfig {
 	s.alertMu.RLock()
 	defer s.alertMu.RUnlock()
 
-	return s.cfg.Alert
+	return s.alert
+}
+
+func (s *Server) alertPolicyError() error {
+	s.alertMu.RLock()
+	defer s.alertMu.RUnlock()
+
+	return s.alertPolicyErr
 }
 
 func (s *Server) updateAlertConfig(cfg AlertConfig) {
 	s.alertMu.Lock()
 	defer s.alertMu.Unlock()
 
-	s.cfg.Alert = cfg
+	s.alert = cfg
+	s.alertPolicyErr = nil
 	s.lastAlert = 0
 	s.alertFiring = false
 	s.lastAlertAt = time.Time{}
