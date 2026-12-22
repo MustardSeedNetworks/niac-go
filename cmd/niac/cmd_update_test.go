@@ -254,7 +254,12 @@ func TestScheduledUpdate(t *testing.T) {
 			dataDir := t.TempDir()
 			var asked *update.Request
 			if tt.request != "" {
-				asked = &update.Request{Action: tt.request, RequestedAt: at, By: "admin"}
+				asked = &update.Request{
+					Action:      tt.request,
+					Trigger:     update.TriggerRequest,
+					RequestedAt: at,
+					By:          "admin",
+				}
 			}
 			prepareScheduled(t, dataDir, tt.settings, asked, tt.runActive)
 			ran, action, err := scheduledRun(t, dataDir, nil)
@@ -345,7 +350,10 @@ func TestCheckBuild(t *testing.T) {
 // request would outlive the attempt that answered it.
 func TestRunUpdaterSetupFailureTakesTheRequest(t *testing.T) {
 	dataDir := t.TempDir()
-	if err := update.SaveRequest(dataDir, update.Request{Action: update.ActionInstall, By: "admin"}); err != nil {
+	if err := update.SaveRequest(
+		dataDir,
+		update.Request{Action: update.ActionInstall, Trigger: update.TriggerRequest, By: "admin"},
+	); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := runUpdater(t.Context(), slog.New(slog.DiscardHandler), dataDir, "1.2.3", "not a source"); err == nil {

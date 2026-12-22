@@ -104,7 +104,7 @@ func TestStoppingTheLastSimulationRaisesAWaitingRequest(t *testing.T) {
 			asked := time.Date(2026, 12, 14, 9, 0, 0, 0, time.UTC)
 			if err := update.SaveRequest(
 				dataDir,
-				update.Request{Action: action, RequestedAt: asked, By: "admin"},
+				update.Request{Action: action, Trigger: update.TriggerRequest, RequestedAt: asked, By: "admin"},
 			); err != nil {
 				t.Fatal(err)
 			}
@@ -129,7 +129,7 @@ func TestShutdownDoesNotRaiseAWaitingInstall(t *testing.T) {
 	asked := time.Date(2026, 12, 14, 9, 0, 0, 0, time.UTC)
 	if err := update.SaveRequest(
 		dataDir,
-		update.Request{Action: update.ActionInstall, RequestedAt: asked, By: "admin"},
+		update.Request{Action: update.ActionInstall, Trigger: update.TriggerRequest, RequestedAt: asked, By: "admin"},
 	); err != nil {
 		t.Fatal(err)
 	}

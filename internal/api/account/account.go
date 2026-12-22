@@ -95,11 +95,9 @@ type Config struct {
 // Account is the daemon's administrator and everything that admits it.
 type Account struct {
 	// dataDir holds update.json, which setup writes before the claim.
-	dataDir string
-	store   *credstore.Store
-	setup   *setupcode.Manager
-	// setupErr is why setup is nil: its directory could not be prepared.
-	setupErr error
+	dataDir  string
+	store    *credstore.Store
+	setup    *setupcode.Manager
 	recovery *recovery.Manager
 	sessions *session.Manager
 	guard    *lockout.Guard
@@ -131,12 +129,16 @@ func Open(cfg Config) (*Account, error) {
 		return nil, fmt.Errorf("open the credential store: %w", err)
 	}
 	// A setup directory that cannot be prepared does not stop the daemon: setup
-	// answers ErrSetupCode, which the setup page explains.
-	setup, setupErr := setupcode.New(
+	// status answers ErrSetupCode, which the setup page explains, until its
+	// Retry finds the directory repaired.
+	setup, err := setupcode.New(
 		dirs.Setup,
 		setupcode.DefaultTTL,
 		setupcode.Options{Trust: cfg.Trust, FileName: ""},
 	)
+	if err != nil {
+		return nil, fmt.Errorf("build the setup code manager: %w", err)
+	}
 	rec, err := recovery.New(dirs.Recovery, recovery.DefaultTTL, recovery.Options{Trust: cfg.Trust})
 	if err != nil {
 		return nil, fmt.Errorf("prepare the recovery directory: %w", err)
@@ -161,7 +163,6 @@ func Open(cfg Config) (*Account, error) {
 		dataDir:  cfg.DataDir,
 		store:    store,
 		setup:    setup,
-		setupErr: setupErr,
 		recovery: rec,
 		guard:    guard,
 		logger:   cfg.Logger,
@@ -222,9 +223,6 @@ func (a *Account) SetupStatus() (setupcode.Status, error) {
 		return setupcode.Status{NeedsSetup: false, DefaultUsername: "", SetupCodeStep: nil, ExpiresAt: nil}, nil
 	} else if !errors.Is(err, credstore.ErrUnclaimed) {
 		return setupcode.Status{}, fmt.Errorf("read the administrator account: %w", err)
-	}
-	if a.setup == nil {
-		return setupcode.Status{}, fmt.Errorf("%w: %w", ErrSetupCode, a.setupErr)
 	}
 	a.issueMu.Lock()
 	defer a.issueMu.Unlock()
@@ -288,12 +286,6 @@ func (a *Account) Setup(
 ) (session.Tokens, error) {
 	if err := updates.Validate(); err != nil {
 		return session.Tokens{}, err
-	}
-	if a.setup == nil {
-		if _, err := a.store.Account(); err == nil {
-			return session.Tokens{}, credstore.ErrClaimed
-		}
-		return session.Tokens{}, fmt.Errorf("%w: %w", ErrSetupCode, a.setupErr)
 	}
 	err := a.setup.Redeem(ctx, code, func(ctx context.Context) error {
 		if err := credstore.ValidateUsername(username); err != nil {

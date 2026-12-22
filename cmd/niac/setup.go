@@ -142,13 +142,17 @@ func runSetup(cmd *cobra.Command, opts setupOptions) error {
 	if err = claimWithUpdateChoice(store, dataDir, opts.username, hash, updates); err != nil {
 		return err
 	}
-	// Opening the setup code directory removes a code an earlier daemon left;
+	// Preparing the setup code directory removes a code an earlier daemon left;
 	// it can no longer claim anything.
-	if _, err = setupcode.New(
+	codes, err := setupcode.New(
 		dirs.Setup,
 		setupcode.DefaultTTL,
 		setupcode.Options{Trust: trust, FileName: ""},
-	); err != nil {
+	)
+	if err == nil {
+		err = codes.Prepare()
+	}
+	if err != nil {
 		return fmt.Errorf("clear the setup code: %w", err)
 	}
 
