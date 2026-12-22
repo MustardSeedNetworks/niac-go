@@ -125,7 +125,7 @@ func buildConfigFromYAML(yamlConfig *converter.Config, configDir string, roots [
 		cfg.Devices = append(cfg.Devices, device)
 	}
 
-	segments, err := buildSegments(yamlConfig, base, configDir, roots, registry)
+	segments, err := buildSegments(cfg, yamlConfig, base, configDir, roots, registry)
 	if err != nil {
 		return nil, err
 	}
@@ -161,6 +161,7 @@ func usesVendorIdentity(cfg *converter.Config) bool {
 // buildSegments converts and validates the multi-VLAN segment bindings (ADR
 // 0008). Segments and a top-level device list are mutually exclusive.
 func buildSegments(
+	cfg *Config,
 	yamlConfig *converter.Config,
 	base walkBase,
 	configDir string,
@@ -194,7 +195,7 @@ func buildSegments(
 		}
 		segmentTags[tag] = index
 
-		seg, err := buildSegment(ySeg, tag, base, configDir, roots, registry)
+		seg, err := buildSegment(cfg, ySeg, tag, base, configDir, roots, registry)
 		if err != nil {
 			return nil, err
 		}
@@ -206,6 +207,7 @@ func buildSegments(
 }
 
 func buildSegment(
+	cfg *Config,
 	ySeg converter.Segment,
 	tag int,
 	base walkBase,
@@ -223,7 +225,7 @@ func buildSegment(
 	seg := Segment{Tag: tag}
 
 	if hasConfig {
-		return resolveSegmentConfig(seg, ySeg.Config, configDir, roots)
+		return resolveSegmentConfig(cfg, seg, ySeg.Config, configDir, roots)
 	}
 
 	for _, yamlDevice := range ySeg.Devices {
@@ -238,11 +240,10 @@ func buildSegment(
 	return seg, nil
 }
 
-// resolveSegmentConfig loads a segment's `config:` file (a whole demo) and uses
-// its devices as the segment's device set. The path is relative to the parent
-// config's directory. A segment config that itself declares segments is
-// rejected — nesting demos is out of scope.
-func resolveSegmentConfig(seg Segment, path, configDir string, roots []string) (Segment, error) {
+// resolveSegmentConfig loads a segment's `config:` file (a whole demo), uses its
+// devices as the segment's device set and gives the rest to cfg, the scenario
+// being loaded. The path is relative to the parent config's directory.
+func resolveSegmentConfig(cfg *Config, seg Segment, path, configDir string, roots []string) (Segment, error) {
 	if !filepath.IsAbs(path) && configDir != "" {
 		path = filepath.Join(configDir, path)
 	}
@@ -260,13 +261,8 @@ func resolveSegmentConfig(seg Segment, path, configDir string, roots []string) (
 		return Segment{}, fmt.Errorf("segment tag %d config %q: %w", seg.Tag, path, err)
 	}
 
-	if len(loaded.Segments) > 0 {
-		return Segment{}, fmt.Errorf(
-			"%w: segment tag %d config %q declares its own segments",
-			ErrInvalidSegmentTag,
-			seg.Tag,
-			path,
-		)
+	if err = cfg.adoptSegmentConfig(loaded, path); err != nil {
+		return Segment{}, fmt.Errorf("segment tag %d config %q: %w", seg.Tag, path, err)
 	}
 
 	seg.Devices = loaded.Devices
