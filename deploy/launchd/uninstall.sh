@@ -38,6 +38,12 @@ if [ -f "${UPDATE_PLIST}" ]; then
     echo "Update trigger removed."
 fi
 
+# The Applications entry the .pkg installs, which runs `niac open`.
+if [ -d /Applications/NiAC.app ]; then
+    rm -rf /Applications/NiAC.app
+    echo "NiAC.app removed."
+fi
+
 # Ask before removing files
 echo ""
 read -p "Remove installation directory ${INSTALL_DIR}? [y/N] " -n 1 -r

@@ -179,6 +179,7 @@ jobs:
         windows_install:
           - 'deploy/windows/**'
           - 'cmd/niac/cmd_service*'
+          - 'cmd/niac/open*'
           - 'cmd/niac/datadir*'
           - 'cmd/niac/setup*'
           - 'cmd/niac/cert_dir.go'
@@ -446,6 +447,8 @@ jobs:
           npcap: 'true'
           update-task-name: NiAC Update
           update-task-args: update --scheduled
+          shortcut-args: open
+          icon: deploy/windows/niac.ico
           output: ${{ steps.build.outputs.msi }}
 
       - name: Install, check, uninstall
@@ -459,6 +462,8 @@ jobs:
           service-name: NiACSimulator
           port: '8445'
           update-task-name: NiAC Update
+          shortcut-args: open
+          icon: 'true'
 
       # The CLI's own service commands (roots winservice), after the MSI has
       # removed its registration: refuse a binary outside %ProgramFiles%\NiAC,

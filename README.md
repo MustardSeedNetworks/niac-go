@@ -88,6 +88,7 @@ sudo -H ./niac daemon
 | `niac mibzip` | Convert SNMP walk files to and from MibZip format |
 | `niac monitor` | Stream real-time statistics from a running NIAC simulation |
 | `niac neighbors` | Display neighbor discovery table from LLDP/CDP protocols |
+| `niac open` | Open the running NIAC in the default browser |
 | `niac restore <archive.tar.gz>` | Restore a content library from a backup |
 | `niac sanitize <input-walk> <output-walk>` | Sanitize SNMP walk files with NIAC branding |
 | `niac scenario` | Manage built-in scenarios |

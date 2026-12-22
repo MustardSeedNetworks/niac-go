@@ -19,6 +19,7 @@ func commandBuilders(info versionInfo) []func(*cobra.Command, *serviceOptions) {
 		addDumpCommand,
 		addInitCommand,
 		func(root *cobra.Command, _ *serviceOptions) { addInstallCACommand(root) },
+		func(root *cobra.Command, _ *serviceOptions) { addOpenCommand(root) },
 		addListCommand,
 		addLogsCommand,
 		func(root *cobra.Command, _ *serviceOptions) { addManCommand(root, info) },
