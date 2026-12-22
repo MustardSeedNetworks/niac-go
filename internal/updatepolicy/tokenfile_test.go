@@ -1,0 +1,299 @@
+// SPDX-License-Identifier: BUSL-1.1
+
+package updatepolicy_test
+
+import (
+	"context"
+	"errors"
+	"io"
+	"io/fs"
+	"log/slog"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/MustardSeedNetworks/roots/pkg/credstore"
+	"github.com/MustardSeedNetworks/roots/pkg/release"
+	"github.com/MustardSeedNetworks/roots/pkg/update"
+
+	"github.com/MustardSeedNetworks/niac-go/internal/updatepolicy"
+)
+
+// fakeRelease is a release source, verifier and package manager that installs
+// nothing. fail makes the installed release unhealthy.
+type fakeRelease struct{ fail string }
+
+func (fakeRelease) Latest(context.Context) (string, error) { return "v0.2.0", nil }
+
+func (fakeRelease) Open(context.Context, string, string) (io.ReadCloser, error) {
+	return nil, errors.New("not used")
+}
+
+func (fakeRelease) Verify(string, string, string) error { return nil }
+
+func (fakeRelease) Fetch(_ context.Context, _ release.Source, tag, asset, dir string) (string, error) {
+	path := filepath.Join(dir, asset)
+	return path, os.WriteFile(path, []byte(tag), 0o600)
+}
+
+func (fakeRelease) Name() string                            { return "fake" }
+func (fakeRelease) Asset(version, _ string) (string, error) { return "niac_" + version, nil }
+func (fakeRelease) Apply(context.Context, string) error     { return nil }
+func (fakeRelease) Reapply(context.Context, string) error   { return nil }
+func (fakeRelease) Stop(context.Context) error              { return nil }
+func (fakeRelease) Start(context.Context) error             { return nil }
+func (fakeRelease) Restarts(context.Context) (int, error)   { return 0, nil }
+func (f fakeRelease) health(_ context.Context, v string) error {
+	if v == f.fail {
+		return errors.New("not healthy")
+	}
+	return nil
+}
+
+type install struct {
+	t       *testing.T
+	dataDir string
+	updater *update.Updater
+}
+
+func newInstall(t *testing.T, fake fakeRelease) install {
+	t.Helper()
+	parent, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	dataDir := filepath.Join(parent, "niac")
+	if err = os.Mkdir(dataDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	trust, err := credstore.ProcessTrust()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	updater := &update.Updater{
+		Product: updatepolicy.Product(), Verifier: fake, Source: fake, Method: fake,
+		DataDir: dataDir, DataDirTrust: trust, Running: "0.1.0", GOARCH: "amd64",
+		Health: fake.health, HealthTimeout: 50 * time.Millisecond, Log: slog.New(slog.DiscardHandler),
+	}
+	// As the update verb does.
+	updatepolicy.Extend(t.Context(), updater)
+
+	return install{t: t, dataDir: dataDir, updater: updater}
+}
+
+func (i install) write(name, content string) {
+	i.t.Helper()
+	path := filepath.Join(i.dataDir, name)
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		i.t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+		i.t.Fatal(err)
+	}
+}
+
+func (i install) read(name string) string {
+	i.t.Helper()
+	content, err := os.ReadFile(filepath.Join(i.dataDir, name))
+	if errors.Is(err, fs.ErrNotExist) {
+		return ""
+	}
+	if err != nil {
+		i.t.Fatal(err)
+	}
+	return string(content)
+}
+
+// record is what the daemon does at each start.
+func (i install) record(name string) {
+	i.t.Helper()
+	if err := updatepolicy.RecordTokenFile(i.dataDir, filepath.Join(i.dataDir, name)); err != nil {
+		i.t.Fatal(err)
+	}
+}
+
+func (i install) update() {
+	i.t.Helper()
+	if _, err := i.updater.Run(i.t.Context()); err != nil {
+		i.t.Fatalf("update: %v", err)
+	}
+	i.updater.Running = "0.2.0"
+}
+
+func (i install) rollBack() {
+	i.t.Helper()
+	request := update.Request{
+		Action: update.ActionRollback, Trigger: update.TriggerRequest, RequestedAt: time.Now(), By: "admin",
+	}
+	if err := update.SaveRequest(i.dataDir, request); err != nil {
+		i.t.Fatal(err)
+	}
+	if got, err := i.updater.Run(i.t.Context()); err != nil || got != "0.1.0" {
+		i.t.Fatalf("rollback = %q, %v; want 0.1.0", got, err)
+	}
+}
+
+// carries reports whether any file beside or in the data directory holds text.
+func (i install) carries(text string) []string {
+	i.t.Helper()
+	var found []string
+	err := filepath.WalkDir(filepath.Dir(i.dataDir), func(path string, entry fs.DirEntry, err error) error {
+		if err != nil || !entry.Type().IsRegular() {
+			return err
+		}
+		content, err := os.ReadFile(path)
+		if strings.Contains(string(content), text) {
+			found = append(found, path)
+		}
+		return err
+	})
+	if err != nil {
+		i.t.Fatal(err)
+	}
+	return found
+}
+
+func TestRollbackKeepsTheCurrentTokenFile(t *testing.T) {
+	for _, name := range []string{"tokens.json", "Automation Tokens.JSON", filepath.Join("private", "api", "tokens.json")} {
+		t.Run(name, func(t *testing.T) {
+			i := newInstall(t, fakeRelease{})
+			i.write(name, "kept removed")
+			i.write("niac.db", "before")
+			i.record(name)
+			i.update()
+			i.write(name, "kept added")
+			i.write("niac.db", "after")
+
+			i.rollBack()
+
+			if got := i.read(name); got != "kept added" {
+				t.Errorf("token file = %q, want the current one", got)
+			}
+			if got := i.read("niac.db"); got != "before" {
+				t.Errorf("database = %q, want the restored one", got)
+			}
+			if found := i.carries("removed"); len(found) > 0 {
+				t.Errorf("a removed token is still in %v", found)
+			}
+		})
+	}
+}
+
+func TestRollbackFollowsATokenFileMadeOrDeletedSinceTheUpdate(t *testing.T) {
+	name := filepath.Join("private", "tokens.json")
+
+	made := newInstall(t, fakeRelease{})
+	made.update()
+	made.write(name, "added")
+	made.record(name)
+	made.rollBack()
+	if got := made.read(name); got != "added" {
+		t.Errorf("a token file made since the update = %q after the rollback", got)
+	}
+
+	deleted := newInstall(t, fakeRelease{})
+	deleted.write(name, "removed")
+	deleted.record(name)
+	deleted.update()
+	if err := os.Remove(filepath.Join(deleted.dataDir, name)); err != nil {
+		t.Fatal(err)
+	}
+	deleted.rollBack()
+	if got := deleted.read(name); got != "" {
+		t.Errorf("a deleted token file came back as %q", got)
+	}
+}
+
+func TestRollbackLeavesTheLogAlone(t *testing.T) {
+	i := newInstall(t, fakeRelease{})
+	log := filepath.Join("logs", "niac.log")
+	i.write(log, "before\n")
+	i.update()
+	i.write(log, "before\nafter\n")
+
+	i.rollBack()
+
+	if got := i.read(log); got != "before\nafter\n" {
+		t.Errorf("log = %q, want every line", got)
+	}
+}
+
+// A failed update is undone within the minute, but the same rule holds.
+func TestUndoneUpdateKeepsTheTokenFile(t *testing.T) {
+	i := newInstall(t, fakeRelease{fail: "0.2.0"})
+	i.write("tokens.json", "current")
+	i.record("tokens.json")
+	if _, err := i.updater.Run(t.Context()); !errors.Is(err, update.ErrRolledBack) {
+		t.Fatalf("update = %v, want ErrRolledBack", err)
+	}
+	if got := i.read("tokens.json"); got != "current" {
+		t.Errorf("token file = %q", got)
+	}
+}
+
+// The next update deletes the previous copy, and the tokens in it.
+func TestOldCopiesOfTheTokenFileAreDeleted(t *testing.T) {
+	i := newInstall(t, fakeRelease{})
+	i.write("tokens.json", "first")
+	i.record("tokens.json")
+	i.update()
+	if len(i.carries("first")) == 0 {
+		t.Fatal("no copy was taken, so there is nothing to test")
+	}
+	i.write("tokens.json", "second")
+
+	// The fake source offers 0.2.0, so run the older version once more.
+	i.updater.Running = "0.1.0"
+	i.update()
+
+	if found := i.carries("first"); len(found) > 0 {
+		t.Errorf("the replaced token is still in %v", found)
+	}
+}
+
+func TestRecordTokenFile(t *testing.T) {
+	i := newInstall(t, fakeRelease{})
+	const record = "api-token-file.json"
+	i.record("tokens.json")
+	if got := i.read(record); got != `{"path":"tokens.json"}`+"\n" {
+		t.Errorf("record = %q", got)
+	}
+	for name, tokenFile := range map[string]string{
+		"outside the data directory": filepath.Join(filepath.Dir(i.dataDir), "tokens.json"),
+		"none":                       "",
+	} {
+		t.Run(name, func(t *testing.T) {
+			i.record("tokens.json")
+			if err := updatepolicy.RecordTokenFile(i.dataDir, tokenFile); err != nil {
+				t.Fatal(err)
+			}
+			if got := i.read(record); got != "" {
+				t.Errorf("record = %q, want none", got)
+			}
+		})
+	}
+}
+
+// The service account owns the data directory and the verb runs as root, so a
+// record must not lead the verb out of it.
+func TestKeepTokenFileStaysInTheDataDirectory(t *testing.T) {
+	i := newInstall(t, fakeRelease{})
+	outside := filepath.Join(filepath.Dir(i.dataDir), "outside")
+	if err := os.WriteFile(outside, []byte("untouched"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	current := t.TempDir()
+	record := filepath.Join(current, "api-token-file.json")
+	if err := os.WriteFile(record, []byte(`{"path":"../outside"}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := updatepolicy.KeepTokenFile(t.Context(), current, i.dataDir); err == nil {
+		t.Error("a record that leaves the data directory was followed")
+	}
+	if got, err := os.ReadFile(outside); err != nil || string(got) != "untouched" {
+		t.Errorf("the file outside = %q, %v", got, err)
+	}
+}

@@ -2300,6 +2300,11 @@ An update never stops a running simulation. Run by hand, it says so and
 installs nothing. An Install request or an automatic install waits, and runs
 as soon as the last simulation is stopped.
 
+A rollback puts the data directory back as it was before the update, except for
+the log and the API token file, which stay as they are now: a token removed
+since the update stays removed. The next update deletes the copy the last one
+kept.
+
 A release that was rolled back is not installed again automatically. Running
 the update by hand installs it anyway, and says so.
 
