@@ -52,7 +52,8 @@ layout.
 - **Running devices** — inspect the authoritative state of the active devices.
 - **Device library** — create and edit saved device configurations.
 - **Topology** — view authored and observed links and discovery data.
-- **Alerts** — configure observable runtime notifications.
+- **Alerts** — configure observable runtime notifications. The policy is kept in
+  `alerts.json` in the data directory and survives a restart.
 - **Fault injection** — inject and clear supported interface or protocol
   faults and control PCAP replay.
 - **Logs** — inspect the live structured log stream.
