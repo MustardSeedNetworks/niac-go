@@ -49,7 +49,7 @@
     "@lezer/highlight": "1.2.5",
     "@mustardseednetworks/auth-ui": "https://github.com/MustardSeedNetworks/roots/releases/download/auth-ui-v0.18.1/mustardseednetworks-auth-ui-0.18.1.tgz",
     "@mustardseednetworks/topology-map": "https://github.com/MustardSeedNetworks/roots/releases/download/topology-map-v0.3.0/mustardseednetworks-topology-map-0.3.0.tgz",
-    "@mustardseednetworks/ui-shared": "https://github.com/MustardSeedNetworks/roots/releases/download/ui-shared-v0.4.1/mustardseednetworks-ui-shared-0.4.1.tgz",
+    "@mustardseednetworks/ui-shared": "https://github.com/MustardSeedNetworks/roots/releases/download/ui-shared-v0.6.0/mustardseednetworks-ui-shared-0.6.0.tgz",
     "@tailwindcss/postcss": "4.3.5",
     "@tanstack/react-query": "5.108.7",
     "@xyflow/react": "13.0.3",

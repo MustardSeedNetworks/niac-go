@@ -39,7 +39,7 @@ interface TypographyProps extends HTMLAttributes<HTMLElement> {
 
 export function H1({ children, className = '', ...props }: TypographyProps) {
   return (
-    <h1 className={`heading-1 text-text-primary ${className}`} {...props}>
+    <h1 className={`heading-1 ${className}`} {...props}>
       {children}
     </h1>
   );
@@ -47,7 +47,7 @@ export function H1({ children, className = '', ...props }: TypographyProps) {
 
 export function H2({ children, className = '', ...props }: TypographyProps) {
   return (
-    <h2 className={`heading-2 text-text-primary ${className}`} {...props}>
+    <h2 className={`heading-2 ${className}`} {...props}>
       {children}
     </h2>
   );
@@ -55,7 +55,7 @@ export function H2({ children, className = '', ...props }: TypographyProps) {
 
 export function H3({ children, className = '', ...props }: TypographyProps) {
   return (
-    <h3 className={`heading-3 text-text-primary ${className}`} {...props}>
+    <h3 className={`heading-3 ${className}`} {...props}>
       {children}
     </h3>
   );
@@ -63,7 +63,7 @@ export function H3({ children, className = '', ...props }: TypographyProps) {
 
 export function H4({ children, className = '', ...props }: TypographyProps) {
   return (
-    <h4 className={`text-sm font-semibold text-text-primary ${className}`} {...props}>
+    <h4 className={`heading-4 ${className}`} {...props}>
       {children}
     </h4>
   );
