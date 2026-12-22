@@ -1,3 +1,4 @@
+import { SessionUndecidedError } from '@mustardseednetworks/auth-ui/refresh';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -515,5 +516,21 @@ describe('AuthGate', () => {
     fireEvent.click(screen.getByTestId('action-error-retry'));
 
     expect(await screen.findByTestId('login-username')).toBeVisible();
+  });
+
+  it('says why the session could not be checked, and Retry checks it again', async () => {
+    mocks.fetchSession.mockRejectedValueOnce(
+      new SessionUndecidedError({ code: 'rate_limited', message: 'Too many attempts.' }),
+    );
+    renderGate();
+
+    const shown = await screen.findByTestId('auth-unreachable-error');
+    expect(shown).toHaveTextContent('Too many attempts.');
+
+    mocks.fetchSession.mockResolvedValueOnce({ scope: 'admin', username: 'admin' });
+    fireEvent.click(screen.getByTestId('action-error-retry'));
+
+    expect(await screen.findByText('protected content')).toBeVisible();
+    expect(mocks.getSetupStatus).not.toHaveBeenCalled();
   });
 });

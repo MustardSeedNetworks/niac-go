@@ -1,3 +1,4 @@
+import { SessionUndecidedError } from '@mustardseednetworks/auth-ui/refresh';
 import { waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -151,6 +152,26 @@ describe('cookie session', () => {
     const { request } = await import('./requestCore');
 
     await expect(request('/api/v1/devices')).resolves.toEqual({ devices: [] });
+    expect(authRequired).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['limited', () => json({ code: 'rate_limited', message: 'Slow down.' }, 429)],
+    ['failing', () => json({ code: 'unavailable', message: 'Starting up.' }, 503)],
+    ['beaten by another tab', () => json({ code: 'conflict', message: 'Renewed.' }, 409)],
+    ['unreachable', () => Promise.reject(new TypeError('offline'))],
+  ])('keeps the operator signed in when the refresh is %s', async (_name, refresh) => {
+    mockFetch.mockImplementation(async (url: string) =>
+      url.includes('/auth/refresh') ? refresh() : json({ code: 'unauthenticated' }, 401),
+    );
+    const { request } = await import('./requestCore');
+    const { fetchSession } = await import('./session');
+
+    await expect(request('/api/v1/devices')).rejects.toThrow(SessionUndecidedError);
+    await expect(request('/api/v1/alerts', { method: 'PUT' })).rejects.toThrow(
+      SessionUndecidedError,
+    );
+    await expect(fetchSession()).rejects.toThrow(SessionUndecidedError);
     expect(authRequired).not.toHaveBeenCalled();
   });
 

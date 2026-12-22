@@ -3,6 +3,7 @@ import {
   apiErrorFromBody,
   toApiError,
 } from '@mustardseednetworks/auth-ui/errors';
+import { SessionUndecidedError } from '@mustardseednetworks/auth-ui/refresh';
 import i18n from '../i18n';
 
 export type { ActionErrorWire };
@@ -22,6 +23,9 @@ import { ApiError } from './errors';
  */
 export function toActionError(err: unknown): ActionErrorWire {
   if (err instanceof ApiError) return fromApiError(err);
+  if (err instanceof SessionUndecidedError) {
+    return err.code === 'network' ? unreachable('network') : err;
+  }
   if (isAbort(err)) {
     return { code: 'aborted', message: i18n.t('common:actionError.aborted') };
   }

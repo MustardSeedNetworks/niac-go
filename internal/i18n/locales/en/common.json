@@ -61,7 +61,7 @@
     },
     "login": {
       "forgotPassword": "Forgot password?",
-      "invalid": "Invalid username or password.",
+      "invalid": "Invalid username or password. Repeated failures lock sign-in for a while.",
       "passkey": "Sign in with a passkey",
       "passkeyCancelled": "The passkey prompt closed without signing in.",
       "passkeyNeedsHostName": "Passkeys work only at NIAC's own host name. Open NIAC at its public origin (--public-origin), or use localhost in the address on this computer.",
