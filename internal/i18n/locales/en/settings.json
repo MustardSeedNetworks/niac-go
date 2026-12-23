@@ -171,8 +171,8 @@
       "reverted": "Rolled back from {{from}} to {{to}}, {{at}}.",
       "rolled_back": "Last update failed and {{from}} was restored, {{at}}.",
       "run_active": "Last update waited: a simulation was running, {{at}}.",
-      "up_to_date": "Last update check by the host: already up to date, {{at}}.",
-      "unsettled": "An update to {{to}} is under way since {{at}}."
+      "unsettled": "An update to {{to}} is under way since {{at}}.",
+      "up_to_date": "Last update check by the host: already up to date, {{at}}."
     },
     "requested": "Install requested. The host installs it shortly; NIAC restarts and everyone signs in again.",
     "requestedWaiting": "Install requested. It installs once the simulation is stopped.",
