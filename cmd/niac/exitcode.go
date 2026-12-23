@@ -6,6 +6,21 @@ import "errors"
 // what happened. It carries an exit code; nothing prints it.
 var errReported = errors.New("already reported")
 
+// exitNeedsOperator is how the daemon ends when starting again would fail the
+// same way until someone acts (EX_CONFIG in sysexits.h). niac.service names it
+// in RestartPreventExitStatus.
+const exitNeedsOperator = 78
+
+// needsOperatorStatus is exitNeedsOperator, but 0 for the job in
+// com.niac.plist: launchd has no such list, and starts the daemon again after
+// every other status. launchd gives a job its label in XPC_SERVICE_NAME.
+func needsOperatorStatus(launchdJob string) int {
+	if launchdJob == "com.niac" {
+		return 0
+	}
+	return exitNeedsOperator
+}
+
 // codedError carries a specific process exit code out to the single exit point.
 //
 // Most commands only need to distinguish success from failure, and a plain

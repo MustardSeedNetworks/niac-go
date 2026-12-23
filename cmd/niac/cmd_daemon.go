@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/MustardSeedNetworks/roots/pkg/reexec"
+	"github.com/MustardSeedNetworks/roots/pkg/update"
 	"github.com/spf13/cobra"
 
 	frl "github.com/MustardSeedNetworks/roots/pkg/ratelimit"
@@ -318,6 +319,9 @@ func runDaemon(options *daemonOptions, info versionInfo) error {
 	// this data directory would otherwise bind a fallback port and then write
 	// the first one's database, library and recovery record.
 	lock, err := acquireInstanceLock()
+	if errors.Is(err, update.ErrStateMixed) {
+		return withExitCode(needsOperatorStatus(os.Getenv("XPC_SERVICE_NAME")), err)
+	}
 	if err != nil {
 		return err
 	}

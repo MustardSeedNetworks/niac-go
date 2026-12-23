@@ -1,18 +1,19 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
 
+	"github.com/MustardSeedNetworks/roots/pkg/instance"
 	"github.com/MustardSeedNetworks/roots/pkg/securedir"
-	"github.com/MustardSeedNetworks/roots/pkg/update"
 	"github.com/spf13/cobra"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/api"
 	"github.com/MustardSeedNetworks/niac-go/internal/daemon"
 	"github.com/MustardSeedNetworks/niac-go/internal/libraryroot"
 	"github.com/MustardSeedNetworks/niac-go/internal/support"
-	"github.com/MustardSeedNetworks/niac-go/internal/updatepolicy"
 )
 
 type supportOptions struct {
@@ -157,10 +158,12 @@ func runBackup(target string, options *supportOptions) error {
 	if existsErr := checkOutputNotExists(output); existsErr != nil {
 		return existsErr
 	}
-	if stateErr := update.CheckState(updatepolicy.Product(), daemon.DefaultDataDir()); stateErr != nil {
-		return stateErr
-	}
 	source := options.root()
+	if dataDir, ok := dataDirOf(source); ok {
+		if stateErr := checkWholeData(dataDir); stateErr != nil {
+			return stateErr
+		}
+	}
 	if _, statErr := os.Stat(source); statErr != nil {
 		return fmt.Errorf("library %s: %w", source, statErr)
 	}
@@ -175,10 +178,18 @@ func runRestore(source string, options *supportOptions) error {
 	if err != nil {
 		return fmt.Errorf("invalid archive path: %w", err)
 	}
-	if stateErr := update.CheckState(updatepolicy.Product(), daemon.DefaultDataDir()); stateErr != nil {
-		return stateErr
-	}
 	target := options.root()
+	if dataDir, ok := dataDirOf(target); ok {
+		lock, lockErr := lockForChange(dataDir)
+		if _, held := errors.AsType[*instance.HeldError](lockErr); held {
+			return fmt.Errorf("%w: stop the daemon first, or use Settings > Daemon > Restore library in the web UI",
+				lockErr)
+		}
+		if lockErr != nil {
+			return lockErr
+		}
+		defer func() { _ = lock.Release() }()
+	}
 	if targetErr := checkRestoreTarget(target, options.force); targetErr != nil {
 		return targetErr
 	}
@@ -194,6 +205,21 @@ func runRestore(source string, options *supportOptions) error {
 	}
 	fmt.Fprintf(os.Stdout, "Library restored from %s into %s\n", input, target)
 	return nil
+}
+
+// dataDirOf returns the data directory library is in, if NIAC runs on it here.
+// A library kept anywhere else has no daemon and no update to wait for.
+func dataDirOf(library string) (string, bool) {
+	library, err := filepath.Abs(library)
+	if err != nil {
+		return "", false
+	}
+	for _, dataDir := range []string{daemon.DefaultDataDir(), adminDataDir()} {
+		if withinDir(library, filepath.Clean(dataDir)) {
+			return dataDir, true
+		}
+	}
+	return "", false
 }
 
 // checkRestoreTarget refuses to overwrite content the operator did not ask to

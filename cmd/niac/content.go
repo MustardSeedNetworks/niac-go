@@ -182,7 +182,7 @@ func installThroughDaemon(args contentInstallArgs, holder instance.Info) error {
 // lock for the whole extraction so a daemon cannot start into the tree
 // half-way through it.
 func installLocally(args contentInstallArgs) error {
-	lock, err := acquireInstanceLock()
+	lock, err := lockForChange(daemon.DefaultDataDir())
 	if err != nil {
 		return fmt.Errorf("take the instance lock: %w", err)
 	}

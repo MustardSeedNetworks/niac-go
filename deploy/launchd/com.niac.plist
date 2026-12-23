@@ -17,6 +17,8 @@
     <key>RunAtLoad</key>
     <true/>
 
+    <!-- Restart after a failure. A start that would fail the same way until
+         someone acts exits 0 under launchd, so this leaves it stopped. -->
     <key>KeepAlive</key>
     <dict>
         <key>SuccessfulExit</key>

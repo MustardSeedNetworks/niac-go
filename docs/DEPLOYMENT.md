@@ -63,7 +63,8 @@ entry.
 
 To remove NIAC from macOS, run `sudo /usr/local/niac/uninstall.sh`. It keeps your
 data, certificates and settings in `/usr/local/niac`; add `--purge` to delete
-them.
+them. An update that was cut off is finished first; if that fails, nothing is removed
+and the script says what to do.
 
 The `.tar.gz` is the alternative. Download the macOS archive for your architecture from the GitHub release:
 

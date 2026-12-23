@@ -26,6 +26,40 @@ if [ "$(id -u)" -ne 0 ]; then
     exit 1
 fi
 
+# An update that was cut off, by a power failure say, can leave the data of two
+# versions, and only the installed niac can put that right. So it does that
+# first, while the update's files and the service are still here. If it cannot,
+# nothing is removed: the data would be no use to a later install.
+finish_update() {
+    [[ -x "$INSTALL_DIR/niac" ]] || return 0
+    if pgrep -f "(^|/)niac update( |$)" >/dev/null; then
+        echo >&2 Error: "an update of NiAC is running. Nothing was removed; try again when it is done."
+        exit 1
+    fi
+    launchctl bootout system/com.niac.update 2>/dev/null || true
+    launchctl bootout system/com.niac.update-boot 2>/dev/null || true
+    # A running service can hold the update up. It stays loaded, because
+    # finishing the update starts it again.
+    launchctl kill SIGTERM system/com.niac 2>/dev/null || true
+    for _ in $(seq 30); do
+        pgrep -f "^$INSTALL_DIR/niac( |$)" >/dev/null || break
+        sleep 1
+    done
+    if HOME="$INSTALL_DIR" "$INSTALL_DIR/niac" update --settle; then
+        return 0
+    fi
+    if [[ "$PURGE" == true ]]; then
+        echo Warning: "an update that was cut off could not be finished; removing everything all the same."
+        return 0
+    fi
+    launchctl bootstrap system /Library/LaunchDaemons/com.niac.update.plist 2>/dev/null || true
+    launchctl kickstart system/com.niac 2>/dev/null || true
+    echo >&2 Error: "an update that was cut off could not be finished (shown above). Nothing was removed."
+    echo >&2 "Run 'sudo niac update', then uninstall again. To delete NiAC and all its data instead, run: sudo $0 --purge"
+    exit 1
+}
+finish_update
+
 # Remove the trust install-ca (or the installer) gave NiAC's certificate,
 # while the certificate and its trust record are still on disk.
 if [ -x "${INSTALL_DIR}/niac" ] && [ -f "/Library/Application Support/niac/trust/trusted-root.crt" ]; then
