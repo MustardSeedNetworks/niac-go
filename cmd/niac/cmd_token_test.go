@@ -141,3 +141,37 @@ func TestTokenCommandsKeepWhatTheyWereNotAskedAbout(t *testing.T) {
 		t.Errorf("with the typo corrected: %+v, %v; want the token back", mended.Tokens, err)
 	}
 }
+
+// A token in the old format cannot be used or repaired, and must not stay readable.
+func TestTokenCommandsRemoveTheOldFormat(t *testing.T) {
+	const value = "old-secret-0123456789-0123456789"
+	for name, args := range map[string][]string{
+		"create": {"create", "--name", "lab", "--scope", "admin"},
+		"revoke": {"revoke", "--name", "good"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "tokens.json")
+			good, err := tokenfile.NewEntry("good", tokenfile.NewToken(), "admin")
+			if err != nil {
+				t.Fatal(err)
+			}
+			raw, err := (&tokenfile.File{Tokens: []tokenfile.Entry{good}}).Encode()
+			if err != nil {
+				t.Fatal(err)
+			}
+			const list = `"tokens": [`
+			old := strings.Replace(string(raw), list,
+				list+`{"value":"`+value+`","scope":"admin"},{"name":"typo","scope":"admin"},`, 1)
+			if err = os.WriteFile(path, []byte(old), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			if _, err = runToken(t, append(args, "--token-file", path)...); err != nil {
+				t.Fatal(err)
+			}
+			raw, err = os.ReadFile(path)
+			if err != nil || strings.Contains(string(raw), value) || !strings.Contains(string(raw), `"typo"`) {
+				t.Errorf("token file = %s, %v; want the old token gone and the typo left", raw, err)
+			}
+		})
+	}
+}

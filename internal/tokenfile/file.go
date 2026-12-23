@@ -41,8 +41,8 @@ var (
 	ErrEntryShape = errors.New("a token entry is an object, and its fields are text")
 	// ErrTokenDigest is returned for an entry without a usable digest.
 	ErrTokenDigest = errors.New("sha256 must be 64 hexadecimal digits")
-	// ErrNoDigest is returned for an entry without a digest.
-	ErrNoDigest = errors.New("an entry without a digest is the format from before 0.160.0; " +
+	// ErrOldFormat is returned for an entry that holds the token itself.
+	ErrOldFormat = errors.New("an entry with the token itself is the format from before 0.160.0; " +
 		"0.161.0 is the last release whose `niac token hash` converts it")
 )
 
@@ -156,28 +156,32 @@ func ParseFile(raw []byte) (File, error) {
 	}
 	var file File
 	for i, rawEntry := range held.Tokens {
-		var entry Entry
+		var entry struct {
+			Entry
+
+			Value json.RawMessage `json:"value"`
+		}
 		err := ErrEntryShape
 		// A field of the wrong type does not keep the others from being read.
 		if json.Unmarshal(rawEntry, &entry) == nil {
 			err = entry.validate()
 		}
 		if err != nil {
+			if entry.Value != nil {
+				err = ErrOldFormat
+			}
 			file.Unusable = append(file.Unusable,
 				Unusable{Name: entry.Name, position: i + 1, reason: err, raw: rawEntry})
 			continue
 		}
 		entry.SHA256 = strings.ToLower(entry.SHA256) // Narrow compares them
-		file.Tokens = append(file.Tokens, entry)
+		file.Tokens = append(file.Tokens, entry.Entry)
 	}
 
 	return file, nil
 }
 
 func (e Entry) validate() error {
-	if e.SHA256 == "" {
-		return ErrNoDigest
-	}
 	if sum, err := hex.DecodeString(e.SHA256); err != nil || len(sum) != sha256.Size {
 		return ErrTokenDigest
 	}
@@ -247,6 +251,17 @@ func (f *File) dropUnusable(name string) bool {
 	f.Unusable = slices.DeleteFunc(f.Unusable, func(entry Unusable) bool { return entry.Name == name })
 
 	return len(f.Unusable) < before
+}
+
+// DropOldFormat removes the entries that hold the token itself and returns how
+// many there were. NIAC cannot repair them, and a token should not stay readable.
+func (f *File) DropOldFormat() int {
+	before := len(f.Unusable)
+	f.Unusable = slices.DeleteFunc(f.Unusable, func(entry Unusable) bool {
+		return errors.Is(entry.reason, ErrOldFormat)
+	})
+
+	return before - len(f.Unusable)
 }
 
 // Encode is the file as it is stored, less its unusable entries: other releases
