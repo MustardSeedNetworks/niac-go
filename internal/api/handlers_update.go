@@ -221,7 +221,7 @@ func (s *Server) handleUpdateInstall(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	user := auth.UserFromContext(r.Context())
-	err = s.saveUpdateRequest(update.ActionInstall, user)
+	err = s.saveUpdateRequest(update.Request{Action: update.ActionInstall, By: user})
 	s.updateMu.Unlock()
 	if err != nil {
 		writeAPIError(w, r, err)
@@ -252,14 +252,14 @@ func (s *Server) handleUpdateRollback(w http.ResponseWriter, r *http.Request) {
 			"NIAC keeps the previous version after an update, until it is used."))
 		return
 	case s.runActive():
-		// It would wait like an install, and discard what was saved meanwhile.
+		// The updater refuses it too, but only this can say so at once.
 		writeAPIError(w, r, apierr.New(apierr.Conflict, "A simulation is running.",
 			"Stop the simulation, then roll back."))
 		return
 	}
 	user := auth.UserFromContext(r.Context())
 	s.updateMu.Lock()
-	err = s.saveUpdateRequest(update.ActionRollback, user)
+	err = s.saveUpdateRequest(update.Request{Action: update.ActionRollback, By: user, Version: point.Version})
 	s.updateMu.Unlock()
 	if err != nil {
 		writeAPIError(w, r, err)
@@ -272,12 +272,18 @@ func (s *Server) handleUpdateRollback(w http.ResponseWriter, r *http.Request) {
 	s.writeUpdateState(w, r, http.StatusAccepted)
 }
 
-// saveUpdateRequest leaves a request for the update trigger. The caller holds
-// updateMu.
-func (s *Server) saveUpdateRequest(action update.Action, user string) error {
-	err := update.SaveRequest(s.cfg.DataDir, update.Request{
-		Action: action, Trigger: update.TriggerRequest, RequestedAt: time.Now().UTC(), By: user,
-	})
+// saveUpdateRequest leaves a request for the update trigger, unless one waits
+// already: it would be lost. The caller holds updateMu.
+func (s *Server) saveUpdateRequest(req update.Request) error {
+	_, waiting, err := update.PendingRequest(s.cfg.DataDir)
+	if err != nil {
+		return updateFileUnreadable(err)
+	}
+	if waiting {
+		return errUpdateWaiting
+	}
+	req.Trigger, req.RequestedAt = update.TriggerRequest, time.Now().UTC()
+	err = update.SaveRequest(s.cfg.DataDir, req)
 	if err != nil {
 		return apierr.Wrap(err, apierr.Internal, "The update request could not be saved.",
 			"Check that the service account can write its data directory; the service log names the file.")
@@ -349,6 +355,9 @@ func (s *Server) updateState() (UpdateState, error) {
 func (s *Server) runActive() bool {
 	return s.daemon != nil && s.daemon.GetStatus().Running
 }
+
+var errUpdateWaiting = apierr.New(apierr.Conflict, "An update or roll back is already waiting.",
+	"It runs once no simulation is running. Settings > About shows how it went; then ask again.")
 
 var errUpdateCheckOff = apierr.New(apierr.Conflict, "Updates are off.",
 	"Choose Check and notify in Settings > About, or run `sudo niac update --mode check` on the host.")

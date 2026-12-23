@@ -90,39 +90,49 @@ func TestNoSimulationStartsDuringAnUpdate(t *testing.T) {
 	}
 }
 
-// TestStoppingTheLastSimulationRaisesAWaitingRequest: a request made while a
-// simulation ran is left queued by the verb; the daemon rewrites it when the
-// last simulation stops, which fires the trigger watching the file. The
-// rewrite keeps the action: a waiting rollback must not become an install.
-func TestStoppingTheLastSimulationRaisesAWaitingRequest(t *testing.T) {
-	for _, action := range []update.Action{update.ActionInstall, update.ActionRollback} {
-		t.Run(string(action), func(t *testing.T) {
-			d, dataDir := runLockDaemon(t)
-			if err := d.StartSimulation(trunkSessionRequest("hospital", 200)); err != nil {
-				t.Fatal(err)
-			}
-			asked := time.Date(2026, 12, 14, 9, 0, 0, 0, time.UTC)
-			if err := update.SaveRequest(
-				dataDir,
-				update.Request{
-					Action:      action,
-					Version:     "0.1.0",
-					Trigger:     update.TriggerRequest,
-					RequestedAt: asked,
-					By:          "admin",
-				},
-			); err != nil {
-				t.Fatal(err)
-			}
-			if err := d.StopSimulation("hospital"); err != nil {
-				t.Fatal(err)
-			}
-			req, ok, err := update.TakeRequest(dataDir)
-			if err != nil || !ok || !req.RequestedAt.After(asked) || req.By != reraisedBy || req.Action != action ||
-				req.Version != "0.1.0" {
-				t.Fatalf("request after the stop = %+v %v %v, want a fresh %s from the daemon", req, ok, err, action)
-			}
-		})
+// askDuringARun leaves request in dataDir and then starts and stops a simulation.
+func askDuringARun(t *testing.T, request update.Request) string {
+	t.Helper()
+	d, dataDir := runLockDaemon(t)
+	if err := update.SaveRequest(dataDir, request); err != nil {
+		t.Fatal(err)
+	}
+	if err := d.StartSimulation(trunkSessionRequest("hospital", 200)); err != nil {
+		t.Fatal(err)
+	}
+	if err := d.StopSimulation("hospital"); err != nil {
+		t.Fatal(err)
+	}
+	return dataDir
+}
+
+// TestStoppingTheLastSimulationRaisesAnInstall: an install asked for while a
+// simulation ran is left queued by the verb; the daemon rewrites it when the last
+// simulation stops, which fires the trigger watching the file.
+func TestStoppingTheLastSimulationRaisesAnInstall(t *testing.T) {
+	asked := time.Date(2026, 12, 14, 9, 0, 0, 0, time.UTC)
+	dataDir := askDuringARun(t, update.Request{
+		Action: update.ActionInstall, Trigger: update.TriggerRequest, RequestedAt: asked, By: "admin",
+	})
+	req, waits, err := update.PendingRequest(dataDir)
+	raised := req.Action == update.ActionInstall && req.By == "admin" && req.RequestedAt.After(asked)
+	if err != nil || !waits || !raised {
+		t.Fatalf("request after the stop = %+v %v %v, want the install raised again", req, waits, err)
+	}
+}
+
+// TestARollbackDoesNotOutliveASimulation: it would discard what the simulation
+// saved, so it is dropped, and Settings says so.
+func TestARollbackDoesNotOutliveASimulation(t *testing.T) {
+	dataDir := askDuringARun(t, update.Request{
+		Action: update.ActionRollback, Trigger: update.TriggerRequest, RequestedAt: time.Now(),
+		By: "admin", Version: "1.2.2",
+	})
+	if req, waits, err := update.PendingRequest(dataDir); err != nil || waits {
+		t.Fatalf("request after the stop = %+v %v, want none", req, err)
+	}
+	if status, _, err := update.LoadStatus(dataDir); err != nil || status.Outcome != update.OutcomeRollbackRefused {
+		t.Fatalf("status = %+v (%v), want the rollback refused", status, err)
 	}
 }
 

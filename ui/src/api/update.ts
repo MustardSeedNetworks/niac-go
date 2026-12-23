@@ -35,6 +35,8 @@ export type UpdateOutcome =
   | 'run_active'
   /** An administrator's rollback. */
   | 'reverted'
+  /** A rollback that could not run at once; it does not wait. */
+  | 'rollback_refused'
   /** An automatic run found only the release an administrator rolled back. */
   | 'held'
   /** Under way, or cut off: see UpdateState.cutShort. */
