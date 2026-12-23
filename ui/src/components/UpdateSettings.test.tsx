@@ -1,6 +1,7 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { ApiError } from '../api/errors';
 import type { UpdateState } from '../api/update';
 import '../i18n';
 import { UpdateSettings } from './UpdateSettings';
@@ -145,10 +146,31 @@ describe('UpdateSettings', () => {
     expect(screen.getByTestId('update-rollback-confirm')).toBeDisabled();
     await user.type(screen.getByTestId('step-up-password'), `${password}{Enter}`);
 
-    await waitFor(() => expect(api.rollBackUpdate).toHaveBeenCalledWith(password));
+    await waitFor(() => expect(api.rollBackUpdate).toHaveBeenCalledWith(password, '1.3.0'));
     expect(api.installUpdate).not.toHaveBeenCalled();
     expect(await screen.findByTestId('update-rollback-requested')).toBeVisible();
     expect(screen.queryByTestId('update-rollback-open')).toBeNull();
+  });
+
+  it('shows the version kept now when another update ran since the page was loaded', async () => {
+    const user = userEvent.setup();
+    api.fetchUpdateState.mockResolvedValueOnce(kept).mockResolvedValue({
+      ...off,
+      rollback: { version: '1.4.0', replacedBy: '1.5.0', at: '2026-12-14T03:10:00Z' },
+    });
+    api.rollBackUpdate.mockRejectedValue(
+      new ApiError('NIAC would go back to 1.4.0 now, not the confirmed version.', 409, 'conflict'),
+    );
+    render(<UpdateSettings />);
+
+    await user.click(await screen.findByTestId('update-rollback-open'));
+    await user.type(screen.getByTestId('step-up-password'), `${password}{Enter}`);
+
+    expect(await screen.findByTestId('update-error')).toHaveTextContent('go back to 1.4.0 now');
+    expect(screen.queryByTestId('update-rollback-dialog')).toBeNull();
+    await waitFor(() =>
+      expect(screen.getByTestId('update-rollback-open')).toHaveTextContent('1.4.0'),
+    );
   });
 
   it('offers the rollback only to an administrator, with no simulation or request', async () => {

@@ -386,7 +386,11 @@ func (h *stepUpHarness) askUpdate(what string, withStepUp bool) *httptest.Respon
 		_, grant, _ := h.stepUp(accountTestPassword)
 		header[StepUpHeader] = grant.Token
 	}
-	return h.do(http.MethodPost, "/api/v1/update/"+what, "", h.cookies, header)
+	body := ""
+	if what == "rollback" {
+		body = `{"version":"1.2.2"}`
+	}
+	return h.do(http.MethodPost, "/api/v1/update/"+what, body, h.cookies, header)
 }
 
 func TestUpdateInstall(t *testing.T) {
@@ -446,7 +450,10 @@ func rollbackHarness(t *testing.T, point string) (*stepUpHarness, string, *int) 
 	return h, dataDir, started
 }
 
-const keptUpdate = `{"version":"1.2.2","replacedBy":"1.2.3","at":"2026-12-14T03:00:00Z"}`
+const (
+	keptUpdate = `{"version":"1.2.2","replacedBy":"1.2.3","at":"2026-12-14T03:00:00Z"}`
+	keptLater  = `{"version":"1.2.3","replacedBy":"1.2.4","at":"2026-12-15T03:00:00Z"}`
+)
 
 // TestUpdateRollback: an administrator can take a kept update back, with updates
 // off too.
@@ -484,6 +491,7 @@ func TestUpdateRollbackRefused(t *testing.T) {
 		{"needs a step-up", keptUpdate, false, false, http.StatusForbidden},
 		{"nothing kept", "", true, false, http.StatusConflict},
 		{"a running simulation", keptUpdate, true, true, http.StatusConflict},
+		{"another version kept since the page was loaded", keptLater, true, false, http.StatusConflict},
 		{"a damaged record", "{", true, false, http.StatusInternalServerError},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
@@ -494,6 +502,34 @@ func TestUpdateRollbackRefused(t *testing.T) {
 			}
 			if _, pending, err := update.PendingRequest(dataDir); err != nil || pending || *started != 0 {
 				t.Fatalf("pending = %v (%v), trigger started %d times", pending, err, *started)
+			}
+		})
+	}
+}
+
+// TestUpdateRollbackNamesTheVersion: an administrator who confirmed one version
+// is told which one is kept now, and a request without one is refused too.
+func TestUpdateRollbackNamesTheVersion(t *testing.T) {
+	for body, wantStatus := range map[string]int{
+		`{"version":"1.2.2"}`: http.StatusConflict,
+		`{}`:                  http.StatusConflict,
+		"":                    http.StatusBadRequest,
+		`{"version":"1.2.3"}`: http.StatusAccepted,
+	} {
+		t.Run(body, func(t *testing.T) {
+			h, dataDir, _ := rollbackHarness(t, keptLater)
+			_, grant, _ := h.stepUp(accountTestPassword)
+			rec := h.do(http.MethodPost, "/api/v1/update/rollback", body, h.cookies,
+				map[string]string{"X-Csrf-Token": h.csrf, StepUpHeader: grant.Token})
+			if rec.Code != wantStatus {
+				t.Fatalf("status = %d, want %d; body=%s", rec.Code, wantStatus, rec.Body)
+			}
+			if wantStatus == http.StatusConflict && !strings.Contains(rec.Body.String(), "go back to 1.2.3 now") {
+				t.Errorf("body = %s, want the version kept now", rec.Body)
+			}
+			accepted := wantStatus == http.StatusAccepted
+			if _, pending, err := update.PendingRequest(dataDir); err != nil || pending != accepted {
+				t.Errorf("pending = %v (%v), want %v", pending, err, accepted)
 			}
 		})
 	}

@@ -189,9 +189,10 @@ operations:
     summary: Ask the host to go back to the previous version
     description: >
       Admin scope, a CSRF token and, from a browser session, a step-up token
-      in `X-Niac-Step-Up` (ADR 0010); an API token is refused. 409 when no
-      update can be taken back (`rollback` in the state is null) or while a
-      simulation runs. Works with updates off. The root-owned trigger restores
+      in `X-Niac-Step-Up` (ADR 0010); an API token is refused. Body
+      `{version}`, the version in `rollback` that the administrator confirmed.
+      409 when that is not the version kept now, when no update can be taken
+      back (`rollback` in the state is null) or while a simulation runs. Works with updates off. The root-owned trigger restores
       the release and the data it kept. Answers 202 with the state. Logged as
       event=update.rollback_requested.
     tags: [Updates]
