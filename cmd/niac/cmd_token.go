@@ -10,9 +10,11 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 	"strings"
 	"text/tabwriter"
 
+	"github.com/MustardSeedNetworks/roots/pkg/update"
 	"github.com/spf13/cobra"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/tokenfile"
@@ -65,14 +67,27 @@ func tokenFilePath(flag string) (string, error) {
 	return path, nil
 }
 
-// addToFile puts one entry in the token file.
-func addToFile(flag string, entry tokenfile.Entry) (string, error) {
+// editTokenFile changes the token file a command works on and returns its path.
+// In a data directory that an update left half replaced it changes nothing:
+// finishing the update would undo it, and could bring a revoked token back.
+func editTokenFile(flag string, edit func(path string, file *tokenfile.File) error) (string, error) {
 	path, err := tokenFilePath(flag)
 	if err != nil {
 		return "", err
 	}
+	dataDir := adminDataDir()
+	if inside, relErr := filepath.Rel(dataDir, path); relErr == nil && filepath.IsLocal(inside) {
+		if err = update.CheckState(updatepolicy.Product(), dataDir); err != nil {
+			return "", err
+		}
+	}
 
-	return path, tokenfile.EditFile(path, func(file *tokenfile.File) error { return file.Add(entry) })
+	return path, tokenfile.EditFile(path, func(file *tokenfile.File) error { return edit(path, file) })
+}
+
+// addToFile puts one entry in the token file.
+func addToFile(flag string, entry tokenfile.Entry) (string, error) {
+	return editTokenFile(flag, func(_ string, file *tokenfile.File) error { return file.Add(entry) })
 }
 
 func addTokenFlags(cmd *cobra.Command, name, scope *string) {
@@ -226,11 +241,7 @@ seconds, without a restart.`,
 		Example: `  sudo niac token revoke --name backup-script`,
 		Args:    cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			path, err := tokenFilePath(*file)
-			if err != nil {
-				return err
-			}
-			err = tokenfile.EditFile(path, func(held *tokenfile.File) error {
+			_, err := editTokenFile(*file, func(path string, held *tokenfile.File) error {
 				if !held.Revoke(name) {
 					return fmt.Errorf("%s has no token named %q; `niac token list` shows the names", path, name)
 				}

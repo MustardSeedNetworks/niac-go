@@ -175,6 +175,9 @@ func runRestore(source string, options *supportOptions) error {
 	if err != nil {
 		return fmt.Errorf("invalid archive path: %w", err)
 	}
+	if stateErr := update.CheckState(updatepolicy.Product(), daemon.DefaultDataDir()); stateErr != nil {
+		return stateErr
+	}
 	target := options.root()
 	if targetErr := checkRestoreTarget(target, options.force); targetErr != nil {
 		return targetErr

@@ -13,6 +13,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/daemon"
+	"github.com/MustardSeedNetworks/niac-go/internal/tokenfile"
 )
 
 // isolateDataDir points NIAC's data directory at a temporary one for the test,
@@ -132,7 +133,14 @@ func TestNothingStartsOnHalfReplacedData(t *testing.T) {
 			_, err := acquireInstanceLock()
 			return err
 		},
-		"setup":  func() error { return runSetup(setup, setupOptions{dataDir: dataDir, updates: "off"}) },
+		"setup": func() error { return runSetup(setup, setupOptions{dataDir: dataDir, updates: "off"}) },
+		"restore": func() error {
+			return runRestore(filepath.Join(t.TempDir(), "b.tar.gz"), &supportOptions{force: true})
+		},
+		"token create": func() error {
+			_, err := addToFile(filepath.Join(dataDir, "tokens.json"), tokenfile.Entry{Name: "a"})
+			return err
+		},
 		"backup": func() error { return runBackup(filepath.Join(t.TempDir(), "b.tar.gz"), &supportOptions{}) },
 	} {
 		err := open()

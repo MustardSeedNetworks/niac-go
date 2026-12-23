@@ -34,11 +34,24 @@ import (
 // Data that an update left half replaced is refused first. Entries can be
 // missing from it, which a start would read as a new install.
 func acquireInstanceLock() (*instance.Lock, error) {
-	dataDir := daemon.DefaultDataDir()
+	return lockWholeData(daemon.DefaultDataDir())
+}
+
+// lockWholeData takes the instance lock on dataDir if its data is whole. It
+// looks before, so that a refusal leaves nothing there, and again under the
+// lock, since an update can begin to replace the data in between.
+func lockWholeData(dataDir string) (*instance.Lock, error) {
 	if err := update.CheckState(updatepolicy.Product(), dataDir); err != nil {
 		return nil, err
 	}
-	return instance.Acquire(dataDir)
+	lock, err := instance.Acquire(dataDir)
+	if err != nil {
+		return nil, err
+	}
+	if err = update.CheckState(updatepolicy.Product(), dataDir); err != nil {
+		return nil, errors.Join(err, lock.Release())
+	}
+	return lock, nil
 }
 
 // onceInstanceLock is acquireInstanceLock for a one-shot run, which reports a

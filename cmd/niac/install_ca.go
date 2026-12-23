@@ -96,8 +96,10 @@ host names and the loopback addresses, and its private key was discarded once
 it had signed, so trusting it cannot vouch for any other site; install-ca
 refuses a CA certificate without those constraints.
 
-To replace both, use --new-certificate and restart the service. Every computer
-that trusted the old certificate then has to trust the new one.
+To replace both, run install-ca --new-certificate, restart the service, and run
+install-ca again, which also ends this host's trust in the old authority. The
+service keeps its private key. Every other computer goes on trusting the old
+authority until you remove it there, and has to trust the new one.
 
 Without --cert, install-ca uses the certificate the local service uses, found
 the same way the daemon finds it: NIAC_CERT_DIR, else the installed service's

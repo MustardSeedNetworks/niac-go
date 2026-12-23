@@ -15,7 +15,6 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/api/account"
-	"github.com/MustardSeedNetworks/niac-go/internal/updatepolicy"
 )
 
 type setupOptions struct {
@@ -112,10 +111,7 @@ func runSetup(cmd *cobra.Command, opts setupOptions) error {
 	if dataDir, err = securedir.Canonical(dataDir, trust); err != nil {
 		return fmt.Errorf("resolve the data directory: %w", err)
 	}
-	if err = update.CheckState(updatepolicy.Product(), dataDir); err != nil {
-		return err
-	}
-	lock, err := instance.Acquire(dataDir)
+	lock, err := lockWholeData(dataDir)
 	if err != nil {
 		if _, held := errors.AsType[*instance.HeldError](err); held {
 			return fmt.Errorf("%w: stop the daemon before running `niac setup`", err)
