@@ -136,13 +136,9 @@ func KeepTokenFile(ctx context.Context, current, prepared string, again bool) er
 		return emptyTokenFile(ctx, to, name, err)
 	}
 	if len(lost) > 0 {
-		why := "the older release cannot read those made since the update"
-		if again {
-			why = "the rollback was cut short, and those made before it finished are not carried over"
-		}
-
 		return reportDropped(ctx, fmt.Errorf(
-			"%w: %s, so these stopped working: %s", ErrTokensDropped, why, strings.Join(lost, ", ")))
+			"%w: the rollback was cut short, and those made before it finished are not carried over, "+
+				"so these stopped working: %s", ErrTokensDropped, strings.Join(lost, ", ")))
 	}
 
 	return nil
@@ -293,38 +289,34 @@ func reportDropped(ctx context.Context, dropped error) error {
 	return dropped
 }
 
-// keepFile makes name in to what it is in from, less what the restored release
-// could not read ([tokenfile.ForRestored]), and returns the names of the tokens
-// that leaves out. Again, it only narrows what the first run left in to. Both
-// roots refuse a path that leaves them, by a link too.
+// keepFile makes name in to what it is in from. Again, it only narrows what the
+// first run left in to, and returns the names of the tokens that leaves out.
+// Both roots refuse a path that leaves them, by a link too.
 func keepFile(from, to *os.Root, name string, again bool) ([]string, error) {
 	data, err := readCapped(from, name)
 	removed := errors.Is(err, fs.ErrNotExist)
 	if err != nil && !removed {
 		return nil, err
 	}
-	restored, err := readCapped(to, name)
+	prepared, err := readCapped(to, name)
 	isNew := errors.Is(err, fs.ErrNotExist)
 	switch {
-	case err != nil && !isNew:
+	case err != nil && !isNew && again:
 		return nil, err
 	case removed && isNew:
 		return nil, nil
 	case removed:
-		// Without a file, an older daemon that is set to read one would not start.
+		// Without a file, a daemon that is set to read one would not start.
 		data = []byte(noTokens)
 	}
 	var lost []string
-	switch {
-	case !again:
-		data, lost, err = tokenfile.ForRestored(data, restored)
-	case isNew:
-		data, lost, err = tokenfile.Narrow([]byte(noTokens), data)
-	default:
-		data, lost, err = tokenfile.Narrow(restored, data)
-	}
-	if err != nil {
-		return nil, err
+	if again {
+		if isNew {
+			prepared = []byte(noTokens)
+		}
+		if data, lost, err = tokenfile.Narrow(prepared, data); err != nil {
+			return nil, err
+		}
 	}
 	if isNew {
 		if err = makeParents(from, to, filepath.Dir(name)); err != nil {
@@ -332,8 +324,8 @@ func keepFile(from, to *os.Root, name string, again bool) ([]string, error) {
 		}
 	}
 	// Written in place, so a file that is there keeps its owner and access
-	// list. Half a file is never read: the service is stopped, and an update
-	// that is cut short here starts over from whole copies of both states.
+	// list. Half a file is never read: nothing uses this directory yet, and an
+	// update that is cut short here starts over from whole copies.
 	if err = to.WriteFile(name, data, tokenRecordMode); err != nil {
 		return nil, err
 	}

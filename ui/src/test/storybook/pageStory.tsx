@@ -43,7 +43,7 @@ export const sessionResource = (resource: string) =>
  */
 export const CHROME_ROUTES: ApiRoutes = {
   '/api/v1/auth/scope': { scope: 'admin' },
-  '/api/v1/api-tokens': { notAccepted: 0 },
+  '/api/v1/api-tokens': {},
   '/api/v1/csrf-token': { token: 'story' },
   '/api/v1/version': fixtures.version,
   '/api/v1/sessions': fixtures.sessions,

@@ -201,10 +201,9 @@ func (s *TokenStore) Replace(tokens []ScopedToken) {
 	s.cur.Store(buildSnapshot(tokens))
 }
 
-// FromFile returns the tokens of file that NIAC admits, and how many entries it
-// does not because they are in the format of earlier releases.
-func FromFile(file tokenfile.File) ([]ScopedToken, int) {
-	accepted, old := file.Accepted()
+// FromFile returns the tokens of file.
+func FromFile(file tokenfile.File) []ScopedToken {
+	accepted := file.Accepted()
 	tokens := make([]ScopedToken, 0, len(accepted))
 	for _, token := range accepted {
 		for _, scope := range []TokenScope{ScopeReadOnly, ScopeReadWrite, ScopeAdmin} {
@@ -214,7 +213,7 @@ func FromFile(file tokenfile.File) ([]ScopedToken, int) {
 		}
 	}
 
-	return tokens, old
+	return tokens
 }
 
 // RequiredScopeForMethod returns the minimum scope needed to serve a

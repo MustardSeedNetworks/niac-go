@@ -162,8 +162,7 @@ func (i install) carries(text string) []string {
 // secret is the token called name in these tests.
 func secret(name string) string { return name + strings.Repeat("-0123456789", 3) }
 
-// digestFile is a token file of this release, oldFile one of those before it,
-// which held the tokens themselves.
+// digestFile is a token file with the tokens called names.
 func digestFile(t *testing.T, names ...string) string {
 	t.Helper()
 	var file tokenfile.File
@@ -175,15 +174,6 @@ func digestFile(t *testing.T, names ...string) string {
 		if err != nil {
 			t.Fatal(err)
 		}
-	}
-	return encode(t, file)
-}
-
-func oldFile(t *testing.T, names ...string) string {
-	t.Helper()
-	var file tokenfile.File
-	for _, name := range names {
-		file.Tokens = append(file.Tokens, tokenfile.Entry{Value: secret(name), Scope: "admin"})
 	}
 	return encode(t, file)
 }
@@ -227,42 +217,21 @@ func TestRollbackKeepsTheCurrentTokenFile(t *testing.T) {
 	}
 }
 
-// A release from before digests gets its own entries back, less the removed
-// ones, and the rollback names the tokens it cannot read.
-func TestRollbackToAReleaseFromBeforeDigests(t *testing.T) {
-	i := newInstall(t, fakeRelease{})
-	i.write("tokens.json", oldFile(t, "kept", "removed"))
-	i.record("tokens.json")
-	i.update()
-	i.write("tokens.json", digestFile(t, "kept", "added", "second"))
-
-	i.rollBack()
-
-	if got := i.read("tokens.json"); got != oldFile(t, "kept") {
-		t.Errorf("token file = %s", got)
-	}
-	err := i.finish()
-	if !errors.Is(err, updatepolicy.ErrTokensDropped) || !strings.HasSuffix(err.Error(), ": added, second") {
-		t.Errorf("the rollback reports %v, want the tokens that stopped working", err)
-	}
-}
-
 func TestRollbackFollowsATokenFileMadeOrDeletedSinceTheUpdate(t *testing.T) {
 	name := filepath.Join("private", "tokens.json")
 
-	// Nothing shows that the older release reads digests, so it gets none.
 	made := newInstall(t, fakeRelease{})
+	added := digestFile(t, "added")
 	made.update()
-	made.write(name, digestFile(t, "added"))
+	made.write(name, added)
 	made.record(name)
 	made.rollBack()
-	made.wantNoTokens(name)
-	if err := made.finish(); !errors.Is(err, updatepolicy.ErrTokensDropped) || !strings.Contains(err.Error(), "added") {
-		t.Errorf("the rollback reports %v, want the token that stopped working", err)
+	if got := made.read(name); got != added {
+		t.Errorf("a token file made since the update = %q after the rollback", got)
 	}
 
 	deleted := newInstall(t, fakeRelease{})
-	deleted.write(name, oldFile(t, "removed"))
+	deleted.write(name, digestFile(t, "removed"))
 	deleted.record(name)
 	deleted.update()
 	if err := os.Remove(filepath.Join(deleted.dataDir, name)); err != nil {
@@ -318,7 +287,7 @@ func (i install) wantNoTokens(name string) {
 // token in it may have been removed since. The way back still finishes.
 func TestRollbackDropsTokensItCannotKeep(t *testing.T) {
 	i := newInstall(t, fakeRelease{})
-	i.write("tokens.json", oldFile(t, "revoked"))
+	i.write("tokens.json", digestFile(t, "revoked"))
 	i.record("tokens.json")
 	i.update()
 	i.write("tokens.json", strings.Repeat(" ", 1<<20)+"x")
@@ -363,7 +332,7 @@ func TestUndoneUpdateWithoutTheNewerStateDropsTheTokens(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			i := newInstall(t, fakeRelease{})
-			i.write("tokens.json", oldFile(t, "revoked"))
+			i.write("tokens.json", digestFile(t, "revoked"))
 			if tc.recorded {
 				i.record("tokens.json")
 			}
@@ -418,10 +387,6 @@ func TestSecondRunKeepsWhatTheFirstTookAway(t *testing.T) {
 			older: digestFile(t, "kept", "removed"), current: digestFile(t, "kept"),
 			live: digestFile(t, "kept", "removed"), want: digestFile(t, "kept"), dropped: ": removed",
 		},
-		"a removed token, from before digests": {
-			older: oldFile(t, "kept", "removed"), current: digestFile(t, "kept"),
-			live: digestFile(t, "kept", "removed"), want: oldFile(t, "kept"), dropped: ": removed",
-		},
 		"a token removed in between": {
 			older: digestFile(t, "kept", "removed"), current: digestFile(t, "kept", "removed"),
 			live: digestFile(t, "kept"), want: digestFile(t, "kept"),
@@ -431,10 +396,6 @@ func TestSecondRunKeepsWhatTheFirstTookAway(t *testing.T) {
 		},
 		"a scope narrowed in between": {
 			older: digestFile(t, "kept"), current: digestFile(t, "kept"), live: readOnly, want: readOnly,
-		},
-		"the first run could not keep a token": {
-			older: oldFile(t, "kept"), current: digestFile(t, "kept", "added"),
-			live: oldFile(t, "kept"), want: oldFile(t, "kept"), dropped: ": added",
 		},
 		"the first run could not read the token file": {
 			older: digestFile(t, "removed"), current: strings.Repeat(" ", 1<<20) + "x",

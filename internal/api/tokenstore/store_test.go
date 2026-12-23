@@ -157,8 +157,7 @@ func TestRequiredScopeForMethod(t *testing.T) {
 // work as a token.
 func TestFromFile(t *testing.T) {
 	t.Parallel()
-	const old = "old-format-token-0123456789-0123456789"
-	file := tokenfile.File{Tokens: []tokenfile.Entry{{Value: old, Scope: "admin"}}}
+	file := tokenfile.File{}
 	want := map[string]TokenScope{}
 	for _, scope := range []TokenScope{ScopeReadOnly, ScopeReadWrite, ScopeAdmin} {
 		token := tokenfile.NewToken()
@@ -171,17 +170,13 @@ func TestFromFile(t *testing.T) {
 		}
 		want[token] = scope
 	}
-	tokens, notAccepted := FromFile(file)
-	if notAccepted != 1 {
-		t.Errorf("not accepted = %d, want 1", notAccepted)
-	}
-	store := NewTokenStore(tokens)
+	store := NewTokenStore(FromFile(file))
 	for token, scope := range want {
 		if got, ok := store.Lookup(token); !ok || got != scope {
 			t.Errorf("Lookup = %v, %v; want %v", got, ok, scope)
 		}
 	}
-	for _, refused := range []string{old, file.Tokens[0].SHA256, file.Tokens[1].SHA256, ""} {
+	for _, refused := range []string{file.Tokens[0].SHA256, file.Tokens[2].SHA256, ""} {
 		if _, ok := store.Lookup(refused); ok {
 			t.Errorf("%q signs in", refused)
 		}
