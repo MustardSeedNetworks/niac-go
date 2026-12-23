@@ -95,7 +95,9 @@ func TestUpdateRoutePolicy(t *testing.T) {
 	if read := manifest["/api/v1/update"]; !read.Auth || read.CSRF || read.Scope != "" {
 		t.Fatalf("GET /api/v1/update policy = %+v, want any authenticated caller", read)
 	}
-	for _, path := range []string{"/api/v1/update/settings", "/api/v1/update/check", "/api/v1/update/install"} {
+	for _, path := range []string{
+		"/api/v1/update/settings", "/api/v1/update/check", "/api/v1/update/install", "/api/v1/update/rollback",
+	} {
 		policy := manifest[path]
 		if !policy.Auth || !policy.CSRF || !policy.RateLimited || policy.Scope != scopeAdmin {
 			t.Errorf("%s policy = %+v, want auth + csrf + rate limit + admin scope", path, policy)
@@ -124,6 +126,9 @@ func TestUpdateScopes(t *testing.T) {
 			tokenstore.ScopeReadOnly: refused, tokenstore.ScopeReadWrite: refused, tokenstore.ScopeAdmin: http.StatusOK,
 		}},
 		{http.MethodPost, "/api/v1/update/install", "", map[tokenstore.TokenScope]int{
+			tokenstore.ScopeReadOnly: refused, tokenstore.ScopeReadWrite: refused, tokenstore.ScopeAdmin: refused,
+		}},
+		{http.MethodPost, "/api/v1/update/rollback", "", map[tokenstore.TokenScope]int{
 			tokenstore.ScopeReadOnly: refused, tokenstore.ScopeReadWrite: refused, tokenstore.ScopeAdmin: refused,
 		}},
 	}
@@ -371,12 +376,17 @@ func updateStepUpHarness(t *testing.T, latest string, settings update.Settings) 
 
 func (h *stepUpHarness) install(withStepUp bool) *httptest.ResponseRecorder {
 	h.t.Helper()
+	return h.askUpdate("install", withStepUp)
+}
+
+func (h *stepUpHarness) askUpdate(what string, withStepUp bool) *httptest.ResponseRecorder {
+	h.t.Helper()
 	header := map[string]string{"X-Csrf-Token": h.csrf}
 	if withStepUp {
 		_, grant, _ := h.stepUp(accountTestPassword)
 		header[StepUpHeader] = grant.Token
 	}
-	return h.do(http.MethodPost, "/api/v1/update/install", "", h.cookies, header)
+	return h.do(http.MethodPost, "/api/v1/update/"+what, "", h.cookies, header)
 }
 
 func TestUpdateInstall(t *testing.T) {
@@ -415,6 +425,71 @@ func TestUpdateInstall(t *testing.T) {
 			}
 			if logs := h.logs.String(); !containsAll(logs, "event=update.requested", "user=admin") {
 				t.Fatalf("the request must be audited:\n%s", logs)
+			}
+		})
+	}
+}
+
+// rollbackHarness is a signed-in administrator with updates off and point as the
+// record of the last update. It counts how often the trigger was started.
+func rollbackHarness(t *testing.T, point string) (*stepUpHarness, string, *int) {
+	t.Helper()
+	h, dataDir := updateStepUpHarness(t, "v1.2.3", update.Settings{Mode: update.ModeOff})
+	if point != "" {
+		if err := os.WriteFile(filepath.Join(dataDir, update.RollbackName), []byte(point), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	started := new(int)
+	h.server.startUpdateTrigger = func(context.Context) error { *started++; return nil }
+
+	return h, dataDir, started
+}
+
+const keptUpdate = `{"version":"1.2.2","replacedBy":"1.2.3","at":"2026-12-14T03:00:00Z"}`
+
+// TestUpdateRollback: an administrator can take a kept update back, with updates
+// off too.
+func TestUpdateRollback(t *testing.T) {
+	h, dataDir, started := rollbackHarness(t, keptUpdate)
+	rec := h.askUpdate("rollback", true)
+	if rec.Code != http.StatusAccepted {
+		t.Fatalf("status = %d; body=%s", rec.Code, rec.Body)
+	}
+	req, _, err := update.PendingRequest(dataDir)
+	if err != nil || req.Action != update.ActionRollback || req.By != "admin" || *started != 1 {
+		t.Fatalf("request = %+v (%v), trigger started %d times; want one rollback by admin", req, err, *started)
+	}
+	state := decodeUpdateState(t, rec)
+	if !state.RollbackPending || state.Rollback == nil || state.Rollback.Version != "1.2.2" {
+		t.Fatalf("state = %+v, want the rollback to 1.2.2 pending", state)
+	}
+	if logs := h.logs.String(); !containsAll(logs, "event=update.rollback_requested", "user=admin", "restores=1.2.2") {
+		t.Fatalf("the request must be audited:\n%s", logs)
+	}
+}
+
+func TestUpdateRollbackRefused(t *testing.T) {
+	for _, tt := range []struct {
+		name       string
+		point      string
+		stepUp     bool
+		running    bool
+		wantStatus int
+	}{
+		{"needs a step-up", keptUpdate, false, false, http.StatusForbidden},
+		{"nothing kept", "", true, false, http.StatusConflict},
+		{"a running simulation", keptUpdate, true, true, http.StatusConflict},
+		{"a damaged record", "{", true, false, http.StatusInternalServerError},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			h, dataDir, started := rollbackHarness(t, tt.point)
+			h.daemon.status.Running = tt.running
+			if rec := h.askUpdate("rollback", tt.stepUp); rec.Code != tt.wantStatus {
+				t.Fatalf("status = %d, want %d; body=%s", rec.Code, tt.wantStatus, rec.Body)
+			}
+			if _, pending, err := update.PendingRequest(dataDir); err != nil || pending || *started != 0 {
+				t.Fatalf("pending = %v (%v), trigger started %d times", pending, err, *started)
 			}
 		})
 	}
