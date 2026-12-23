@@ -52,8 +52,13 @@ if [ "$is_purge" -eq 1 ]; then
     fi
 
     rm -rf /etc/niac /var/lib/niac /var/log/niac
-    # What the updater keeps beside the data, copies of it included.
-    rm -rf /var/lib/.niac-rollback /var/lib/.niac-update-* /var/lib/.niac-taken-* /var/lib/.niac-moving /var/lib/.niac-updating
+    # What the updater keeps beside the data, copies of it included: only its exact
+    # names, only root's own and no links, and nothing on another file system.
+    LC_ALL=C find /var/lib -regextype posix-extended -mindepth 1 -maxdepth 1 -user 0 \
+        \( -type d -regex '.*/\.niac-(rollback|moving|updating|update-([A-Z2-7]{26}|[0-9]{1,10})|taken-[0-9a-f]{16}-old)' \
+        -o -type f -regex '.*/\.niac-taken-[0-9a-f]{16}' \) \
+        -exec rm -rf --one-file-system --preserve-root=all {} + ||
+        echo "warning: could not delete everything the updater kept in /var/lib (shown above)" >&2
 
     # Forget the install-time update answer, so a reinstall asks again.
     if [ "$1" = purge ] && [ -e /usr/share/debconf/confmodule ]; then

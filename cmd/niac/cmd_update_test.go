@@ -97,14 +97,15 @@ func TestRollbackKeepsTheAccountDirectories(t *testing.T) {
 	}
 }
 
-// The package scripts refuse a removal on this status alone, so nothing else
-// may end with it.
+// The package scripts refuse a removal on statuses 3 and 4 alone, so nothing else
+// may end with either.
 func TestUpdateStatusTellsAnUnfinishedUpdate(t *testing.T) {
 	for _, tc := range []struct {
 		err  error
 		want int
 	}{
 		{fmt.Errorf("%w: finish it", update.ErrUnfinished), 3},
+		{fmt.Errorf("%w: damaged", update.ErrCannotTell), 4},
 		{errors.New("no space left"), 1},
 		{errors.New("unknown flag: --unfinished"), exitUsage},
 		{nil, 0},

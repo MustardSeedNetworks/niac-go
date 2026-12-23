@@ -104,8 +104,11 @@ Sources:
 			args.SourceSet = cmd.Flags().Changed("source")
 			dataDir := adminDataDir()
 			trust, err := dataDirTrust(dataDir)
+			if err != nil && args.Unfinished {
+				err = fmt.Errorf("%w: %w", update.ErrCannotTell, err)
+			}
 			if err != nil {
-				return err
+				return updateStatus(err)
 			}
 			return updateStatus(updateCLI(cmd.OutOrStdout(), info, dataDir, trust).Run(cmd.Context(), args))
 		},
@@ -119,17 +122,21 @@ Sources:
 	cmd.Flags().BoolVar(&args.Settle, "settle", false,
 		"Run as the boot trigger does: finish an update that was cut off, and nothing else")
 	cmd.Flags().BoolVar(&args.Unfinished, "unfinished", false,
-		"Only say whether an update or a rollback was cut off: exit 3 when one has to be finished, 0 when none has")
+		"Only say whether an update or a rollback was cut off: exit 3 when one has to be finished, 4 when that cannot be told, 0 when none has")
 	root.AddCommand(cmd)
 }
 
-// updateStatus gives an unfinished update the exit status the package scripts
-// refuse a removal on.
+// updateStatus gives an unfinished update, and one that cannot be told, the exit
+// statuses the package scripts refuse a removal on.
 func updateStatus(err error) error {
-	if errors.Is(err, update.ErrUnfinished) {
+	switch {
+	case errors.Is(err, update.ErrUnfinished):
 		return codedError{code: update.ExitUnfinished, err: err}
+	case errors.Is(err, update.ErrCannotTell):
+		return codedError{code: update.ExitCannotTell, err: err}
+	default:
+		return err
 	}
-	return err
 }
 
 // updateCLI is NIAC's half of the update verb; roots runs it.

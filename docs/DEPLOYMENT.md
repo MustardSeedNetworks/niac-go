@@ -45,7 +45,10 @@ sudo apt purge niac
 
 # RHEL / Fedora: rpm has no purge, so after `sudo dnf remove niac`
 sudo rm -rf /etc/niac /var/lib/niac /var/log/niac
-sudo rm -rf /var/lib/.niac-rollback /var/lib/.niac-update-* /var/lib/.niac-taken-* /var/lib/.niac-moving /var/lib/.niac-updating
+sudo env LC_ALL=C find /var/lib -regextype posix-extended -mindepth 1 -maxdepth 1 -user 0 \
+  \( -type d -regex '.*/\.niac-(rollback|moving|updating|update-([A-Z2-7]{26}|[0-9]{1,10})|taken-[0-9a-f]{16}-old)' \
+  -o -type f -regex '.*/\.niac-taken-[0-9a-f]{16}' \) \
+  -exec rm -rf --one-file-system --preserve-root=all {} +
 sudo userdel niac
 ```
 
