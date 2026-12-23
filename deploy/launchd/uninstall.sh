@@ -113,6 +113,10 @@ done
 
 if [ "$PURGE" = true ]; then
     rm -rf "${INSTALL_DIR}"
+    # What the updater keeps beside the data, copies of it included.
+    for dir in /usr/local /var/db; do
+        rm -rf "$dir/.niac-rollback" "$dir/.niac-moving" "$dir"/.niac-update-* "$dir"/.niac-taken-*
+    done
     echo "Removed ${INSTALL_DIR}, including data, certificates and settings."
 else
     rm -f "${INSTALL_DIR}/niac"

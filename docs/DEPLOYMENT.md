@@ -45,8 +45,13 @@ sudo apt purge niac
 
 # RHEL / Fedora: rpm has no purge, so after `sudo dnf remove niac`
 sudo rm -rf /etc/niac /var/lib/niac /var/log/niac
+sudo rm -rf /var/lib/.niac-rollback /var/lib/.niac-update-* /var/lib/.niac-taken-* /var/lib/.niac-moving
 sudo userdel niac
 ```
+
+NIAC refuses to be removed while an update or a rollback is unfinished, because only
+the installed version can finish it. It names the command that does, and says how to
+remove NIAC anyway.
 
 ## macOS
 
