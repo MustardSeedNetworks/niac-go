@@ -88,13 +88,16 @@ func prepareServiceDirs(dataDir string, opts securedir.Options) (serviceDirs, er
 // the way that service finds it, so `sudo niac setup` reaches it whatever HOME
 // sudo kept. On macOS sudo keeps the caller's HOME, and resolving through it
 // named the caller's ~/.niac, which securedir then refused as not root's.
-// NIAC_LIBRARY_ROOT still moves it, as it moves the daemon's; with no
-// installed service it is the directory `niac daemon` uses for this user.
+// NIAC_LIBRARY_ROOT moves it as it moves that daemon's: not on Windows, where
+// the service has one directory. With no installed service it is the directory `niac daemon` uses for this user.
 func adminDataDir() string {
-	return resolveAdminDataDir(os.Getenv("NIAC_LIBRARY_ROOT"), runtime.GOOS, windowsDataDir(), isDir)
+	return resolveAdminDataDir(os.Getenv("NIAC_LIBRARY_ROOT"), runtime.GOOS, libraryroot.WindowsServiceDir(), isDir)
 }
 
 func resolveAdminDataDir(libraryRoot, goos, windowsDir string, isDir func(string) bool) string {
+	if goos == "windows" && windowsDir != "" && isDir(windowsDir) {
+		return windowsDir
+	}
 	if libraryRoot != "" {
 		return filepath.Dir(libraryRoot)
 	}
@@ -104,10 +107,7 @@ func resolveAdminDataDir(libraryRoot, goos, windowsDir string, isDir func(string
 		if isDir(macOSInstallDir) {
 			return macOSPackagedDataDir
 		}
-	case "windows":
-		if windowsDir != "" && isDir(windowsDir) {
-			return windowsDir
-		}
+	case "windows": // No service: this user's own.
 	default:
 		// The systemd service has HOME=/var/lib/niac, and libraryroot.Default
 		// prefers /var/lib/niac/library when it exists.
@@ -133,8 +133,8 @@ func resolveCommandDataDir(euid int, service, own string, isDir func(string) boo
 	switch {
 	case euid == 0 && isDir(filepath.Dir(service)):
 		return service
-	case euid == windowsHasNone && isDir(filepath.Join(service, "library")):
-		// Only an elevated prompt sees into it.
+	case euid == windowsHasNone && isDir(filepath.Join(service, "certs")):
+		// Only an elevated prompt sees into it. The library may be elsewhere.
 		return service
 	default:
 		return own
@@ -164,7 +164,7 @@ func commandLibrary(named string, use libraryUse) (string, error) {
 	case library != own:
 		// Root would otherwise start to work in a directory it has never used.
 		use = writesLibrary
-	case runtime.GOOS == "windows" && isDir(windowsDataDir()):
+	case runtime.GOOS == "windows" && isDir(libraryroot.WindowsServiceDir()):
 		fmt.Fprintf(os.Stderr, "Using your own library, %s. For the installed service's, "+
 			"run this command from an elevated prompt.\n", own)
 	}

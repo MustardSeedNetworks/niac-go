@@ -279,7 +279,8 @@ func NewDaemon(cfg Config) (*Daemon, error) {
 
 		daemon.storage, err = storage.Open(storagePath, cfg.StorageKeep)
 		if err != nil {
-			return nil, fmt.Errorf("open storage: %w", err)
+			return nil, fmt.Errorf("open the run history %s: %w. If the file is damaged, move it to another "+
+				"folder and start NIAC again: it then begins a new one", storagePath, err)
 		}
 	}
 

@@ -16,6 +16,7 @@ import (
 	"github.com/MustardSeedNetworks/niac-go/internal/api"
 	"github.com/MustardSeedNetworks/niac-go/internal/cliclient"
 	"github.com/MustardSeedNetworks/niac-go/internal/daemon"
+	"github.com/MustardSeedNetworks/niac-go/internal/libraryroot"
 )
 
 // newCLIClient builds the API client the read-only commands share.
@@ -145,7 +146,7 @@ func localCredentialDirs() []string {
 		packagedDataDir + "/.niac",
 		macOSPackagedDataDir,
 	}
-	if dir := windowsDataDir(); dir != "" {
+	if dir := libraryroot.WindowsServiceDir(); dir != "" {
 		dirs = append(dirs, dir)
 	}
 	return dirs

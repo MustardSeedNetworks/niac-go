@@ -23,6 +23,7 @@ import (
 
 	"github.com/MustardSeedNetworks/niac-go/internal/api"
 	"github.com/MustardSeedNetworks/niac-go/internal/api/account"
+	"github.com/MustardSeedNetworks/niac-go/internal/libraryroot"
 	"github.com/MustardSeedNetworks/niac-go/internal/updatepolicy"
 )
 
@@ -156,7 +157,7 @@ func describeUpdateSettings(settings update.Settings) string {
 // The packaged Linux daemon owns its data directory as its own account, which
 // is trusted as well.
 func dataDirTrust(dataDir string) (securedir.Options, error) {
-	trust, err := setupTrust(dataDir, windowsDataDir(), credstore.ProcessTrust)
+	trust, err := setupTrust(dataDir, libraryroot.WindowsServiceDir(), credstore.ProcessTrust)
 	if err != nil {
 		return securedir.Options{}, err
 	}

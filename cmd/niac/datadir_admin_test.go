@@ -1,12 +1,15 @@
 package main
 
 import (
+	"cmp"
 	"os"
 	"path/filepath"
 	"runtime"
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/MustardSeedNetworks/niac-go/internal/libraryroot"
 )
 
 // Owner report 2026-12-09: `sudo niac setup` on macOS resolved the caller's
@@ -40,6 +43,11 @@ func TestResolveAdminDataDir(t *testing.T) {
 			dirs: []string{`C:\ProgramData\NiAC`}, want: `C:\ProgramData\NiAC`,
 		},
 		{
+			name: "NIAC_LIBRARY_ROOT does not move the Windows service's", goos: "windows",
+			windowsDir: `C:\ProgramData\NiAC`, libraryRoot: "/srv/niac/library",
+			dirs: []string{`C:\ProgramData\NiAC`}, want: `C:\ProgramData\NiAC`,
+		},
+		{
 			name: "NIAC_LIBRARY_ROOT moves it, as it moves the daemon's", goos: "darwin",
 			libraryRoot: "/srv/niac/library", dirs: []string{"/usr/local/niac"}, want: "/srv/niac",
 		},
@@ -55,6 +63,30 @@ func TestResolveAdminDataDir(t *testing.T) {
 	}
 }
 
+// The Windows service kept its lock, run history and library in the system
+// account's profile, while the updater and every command looked in ProgramData
+// (niac-go#3798).
+func TestTheWindowsServiceAndItsUpdaterUseOneDirectory(t *testing.T) {
+	const service = "/ProgramData/NiAC"
+	for _, libraryRoot := range []string{"", "/srv/niac/library"} {
+		process := libraryroot.Process{
+			LibraryRoot: libraryRoot, ServiceDir: service,
+			XDGDataHome: "/profile/data", Home: "/Windows/system32/config/systemprofile",
+		}
+		updater := resolveAdminDataDir(libraryRoot, "windows", service, func(string) bool { return true })
+		for what, got := range map[string]string{"data": process.Data(), "run history": process.Own()} {
+			if filepath.Clean(got) != filepath.Clean(updater) {
+				t.Errorf("NIAC_LIBRARY_ROOT=%q: the service's %s is in %s, the updater looks in %s",
+					libraryRoot, what, got, updater)
+			}
+		}
+		want := cmp.Or(libraryRoot, filepath.Join(service, "library"))
+		if got := process.Library(); got != want {
+			t.Errorf("NIAC_LIBRARY_ROOT=%q: the library is %s, want %s", libraryRoot, got, want)
+		}
+	}
+}
+
 // An administrator's own home holds another library than the installed
 // service's. A backup of that one lacked every scenario.
 func TestResolveCommandDataDir(t *testing.T) {
@@ -67,7 +99,7 @@ func TestResolveCommandDataDir(t *testing.T) {
 	}{
 		"sudo on macOS keeps HOME":       {0, macOS, []string{"/usr/local/niac"}, macOS},
 		"a user on macOS":                {501, macOS, []string{"/usr/local/niac"}, own},
-		"an elevated prompt on Windows":  {-1, windows, []string{"/ProgramData", windows, windows + "/library"}, windows},
+		"an elevated prompt on Windows":  {-1, windows, []string{"/ProgramData", windows, windows + "/certs"}, windows},
 		"an ordinary prompt on Windows":  {-1, windows, []string{"/ProgramData", windows}, own},
 		"sudo on Linux":                  {0, linux, []string{"/var/lib/niac"}, linux},
 		"a user on Linux":                {1000, linux, []string{"/var/lib/niac"}, own},
@@ -118,7 +150,7 @@ func makeInstalledLibrary(t *testing.T) {
 	t.Setenv("HOME", home)
 	t.Setenv("USERPROFILE", home)
 	service := filepath.Join(packagedDataDir, ".niac")
-	if dir := windowsDataDir(); dir != "" {
+	if dir := libraryroot.WindowsServiceDir(); dir != "" {
 		service = dir
 	}
 	if isDir(service) {
@@ -126,7 +158,7 @@ func makeInstalledLibrary(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = os.RemoveAll(service) })
 	networks := filepath.Join(service, "library", "networks")
-	for _, dir := range []string{filepath.Join(home, ".niac", "library", "walks"), networks} {
+	for _, dir := range []string{filepath.Join(home, ".niac", "library", "walks"), networks, filepath.Join(service, "certs")} {
 		if err := os.MkdirAll(dir, 0o755); err != nil {
 			t.Fatal(err)
 		}
