@@ -309,6 +309,10 @@ func keepFile(from, to *os.Root, name string, again bool) ([]string, error) {
 		// Without a file, a daemon that is set to read one would not start.
 		data = []byte(noTokens)
 	}
+	// A daemon does not start on a file that does not load.
+	if _, err = tokenfile.ParseFile(data); err != nil {
+		return nil, err
+	}
 	var lost []string
 	if again {
 		if isNew {

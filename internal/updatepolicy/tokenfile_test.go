@@ -286,18 +286,25 @@ func (i install) wantNoTokens(name string) {
 // The older token file must not stand in for one that could not be kept: a
 // token in it may have been removed since. The way back still finishes.
 func TestRollbackDropsTokensItCannotKeep(t *testing.T) {
-	i := newInstall(t, fakeRelease{})
-	i.write("tokens.json", digestFile(t, "revoked"))
-	i.record("tokens.json")
-	i.update()
-	i.write("tokens.json", strings.Repeat(" ", 1<<20)+"x")
+	for name, current := range map[string]string{
+		"too large": strings.Repeat(" ", 1<<20) + "x",
+		"damaged":   "{",
+	} {
+		t.Run(name, func(t *testing.T) {
+			i := newInstall(t, fakeRelease{})
+			i.write("tokens.json", digestFile(t, "revoked"))
+			i.record("tokens.json")
+			i.update()
+			i.write("tokens.json", current)
 
-	i.rollBack()
+			i.rollBack()
 
-	i.wantNoTokens("tokens.json")
-	err := i.finish()
-	if !errors.Is(err, updatepolicy.ErrTokensDropped) || !strings.Contains(err.Error(), "tokens.json") {
-		t.Errorf("the rollback reports %v, want the dropped tokens and their file", err)
+			i.wantNoTokens("tokens.json")
+			err := i.finish()
+			if !errors.Is(err, updatepolicy.ErrTokensDropped) || !strings.Contains(err.Error(), "tokens.json") {
+				t.Errorf("the rollback reports %v, want the dropped tokens and their file", err)
+			}
+		})
 	}
 }
 

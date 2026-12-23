@@ -201,9 +201,7 @@ func (f *File) Encode() ([]byte, error) {
 }
 
 // Narrow is the token file raw, less the tokens that by does not have and each
-// with the narrower of its two scopes, and the names of those only by has. So a
-// token that a release from before digests could not hold in by is not in the
-// result either.
+// with the narrower of its two scopes, and the names of those only by has.
 func Narrow(raw, by []byte) ([]byte, []string, error) {
 	file, err := ParseFile(raw)
 	if err != nil {
