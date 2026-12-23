@@ -164,7 +164,11 @@ func ForwardTokens(ctx context.Context, older, prepared string) error {
 		return nil
 	}
 	if err != nil {
-		return err
+		// The older release reads the same file, and recorded it at its start.
+		var olderErr error
+		if name, olderErr = recordedNameIn(older); olderErr != nil {
+			return reportUnknown(ctx, errors.Join(err, olderErr))
+		}
 	}
 	made, err := limitTokens(older, to, name)
 	if err != nil {
@@ -180,8 +184,9 @@ func ForwardTokens(ctx context.Context, older, prepared string) error {
 }
 
 // limitTokens takes from the token file name in to what the one in older does
-// not have. A file that is gone from older had every token removed. It returns
-// the names of the tokens only older has.
+// not have, and returns the names of the tokens only older has. A file in older
+// that is gone or does not load is an error: every token was removed with it, so
+// the caller empties the one in to.
 func limitTokens(older string, to *os.Root, name string) ([]string, error) {
 	newer, err := readCapped(to, name)
 	if errors.Is(err, fs.ErrNotExist) {
@@ -225,15 +230,23 @@ func recordedName(root *os.Root) (string, error) {
 	return filepath.FromSlash(record.Path), nil
 }
 
+func recordedNameIn(dir string) (string, error) {
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		return "", err
+	}
+	defer func() { _ = root.Close() }()
+
+	return recordedName(root)
+}
+
 // dropTokens empties the token file the older state itself records.
 func dropTokens(ctx context.Context, to *os.Root, cause error) error {
 	name, err := recordedName(to)
 	if errors.Is(err, fs.ErrNotExist) {
 		// The older release records none: it has no token file here, or it is
 		// from before the record and only the operator knows which file it is.
-		return reportDropped(ctx, fmt.Errorf(
-			"%w: %w. If NIAC uses a token file, check it for tokens you removed during the update",
-			ErrTokensDropped, cause))
+		return reportUnknown(ctx, cause)
 	}
 	if err != nil {
 		return err
@@ -253,6 +266,14 @@ func emptyTokenFile(ctx context.Context, to *os.Root, name string, cause error) 
 
 	return reportDropped(ctx, fmt.Errorf(
 		"%w: %w. None works until you add tokens to %s again", ErrTokensDropped, cause, name))
+}
+
+// reportUnknown is for a token file that nothing names, so that only the operator
+// can check it.
+func reportUnknown(ctx context.Context, cause error) error {
+	return reportDropped(ctx, fmt.Errorf(
+		"%w: %w. If NIAC uses a token file, check it for tokens you removed during the update",
+		ErrTokensDropped, cause))
 }
 
 func reportDropped(ctx context.Context, dropped error) error {

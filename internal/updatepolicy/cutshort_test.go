@@ -12,6 +12,7 @@ import (
 
 	"github.com/MustardSeedNetworks/roots/pkg/update"
 
+	"github.com/MustardSeedNetworks/niac-go/internal/tokenfile"
 	"github.com/MustardSeedNetworks/niac-go/internal/updatepolicy"
 )
 
@@ -248,4 +249,46 @@ func TestTokensAreDroppedWhenNothingSaysWhichToKeep(t *testing.T) {
 		t.Errorf("ForwardTokens without an older state = %v, want the tokens dropped", err)
 	}
 	newer.wantNoTokens("tokens.json")
+}
+
+// The rollback failed and the newer state's record is damaged. The older state
+// names the same file; without either, the operator has to look.
+func TestForwardTokensWithADamagedRecord(t *testing.T) {
+	const record = "api-token-file.json"
+	for name, tc := range map[string]struct {
+		older, olderRecord, want, report string
+	}{
+		"the older record names the file": {older: digestFile(t, "kept"), want: digestFile(t, "kept")},
+		"and the older file is gone":      {want: digestFile(t), report: "None works until"},
+		"both records are damaged": {
+			older: digestFile(t, "kept"), olderRecord: "{",
+			want: digestFile(t, "kept", "revoked"), report: "check it for tokens",
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			older, newer := newInstall(t, fakeRelease{}), newInstall(t, fakeRelease{})
+			older.record("tokens.json")
+			if tc.older != "" {
+				older.write("tokens.json", tc.older)
+			}
+			if tc.olderRecord != "" {
+				older.write(record, tc.olderRecord)
+			}
+			newer.write("tokens.json", digestFile(t, "kept", "revoked"))
+			newer.write(record, "{")
+
+			err := updatepolicy.ForwardTokens(t.Context(), older.dataDir, newer.dataDir)
+			if tc.report == "" && err != nil {
+				t.Errorf("ForwardTokens = %v", err)
+			}
+			if tc.report != "" &&
+				(!errors.Is(err, updatepolicy.ErrTokensDropped) || !strings.Contains(err.Error(), tc.report)) {
+				t.Errorf("ForwardTokens = %v, want %q reported", err, tc.report)
+			}
+			got, err := tokenfile.ParseFile([]byte(newer.read("tokens.json")))
+			if err != nil || encode(t, got) != tc.want {
+				t.Errorf("token file = %s, %v; want %s", newer.read("tokens.json"), err, tc.want)
+			}
+		})
+	}
 }
