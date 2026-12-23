@@ -523,3 +523,83 @@ func TestKeepTokenFileStaysInTheDataDirectory(t *testing.T) {
 		t.Errorf("the file outside = %q, %v", got, err)
 	}
 }
+
+// The older release comes up, an administrator changes the tokens on it, and it
+// is then found unhealthy.
+func TestFailedRollbackKeepsWhatChangedMeanwhile(t *testing.T) {
+	i := newInstall(t, fakeRelease{})
+	i.write("tokens.json", digestFile(t, "kept", "revoked"))
+	i.record("tokens.json")
+	i.update()
+	i.write("tokens.json", digestFile(t, "kept", "revoked", "since"))
+	i.updater.Health = func(_ context.Context, version string) error {
+		if version != "0.1.0" {
+			return nil
+		}
+		i.write("tokens.json", digestFile(t, "kept", "made"))
+		return errors.New("not healthy")
+	}
+	request := update.Request{
+		Action: update.ActionRollback, Trigger: update.TriggerRequest, RequestedAt: time.Now(), By: "admin",
+	}
+	if err := update.SaveRequest(i.dataDir, request); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := i.updater.Run(t.Context()); err == nil {
+		t.Fatal("the rollback did not fail")
+	}
+	if got := i.read("tokens.json"); got != digestFile(t, "kept") {
+		t.Errorf("token file = %s, want only the token nobody removed", got)
+	}
+	if err := i.finish(); !errors.Is(err, updatepolicy.ErrTokensDropped) || !strings.HasSuffix(err.Error(), ": made") {
+		t.Errorf("the rollback reports %v, want the token that stopped working", err)
+	}
+}
+
+// A rollback failed after the older release was up. What an administrator took
+// away there stays away on the newer release.
+func TestForwardTokens(t *testing.T) {
+	const name = "tokens.json"
+	readOnly := func(names ...string) string {
+		return strings.ReplaceAll(digestFile(t, names...), `"admin"`, `"read-only"`)
+	}
+	for test, tc := range map[string]struct {
+		older, newer, want string
+		dropped            string // in the report, "" for none
+	}{
+		"nothing changed":          {older: digestFile(t, "a", "b"), newer: digestFile(t, "a", "b"), want: digestFile(t, "a", "b")},
+		"one removed":              {older: digestFile(t, "a"), newer: digestFile(t, "a", "b"), want: digestFile(t, "a")},
+		"every one removed":        {older: digestFile(t), newer: digestFile(t, "a"), want: digestFile(t)},
+		"a lower scope":            {older: readOnly("a"), newer: digestFile(t, "a"), want: readOnly("a")},
+		"a higher scope":           {older: digestFile(t, "a"), newer: readOnly("a"), want: readOnly("a")},
+		"the file is gone":         {newer: digestFile(t, "a"), want: `{"tokens":[]}` + "\n", dropped: "None works until"},
+		"the file is damaged":      {older: "{", newer: digestFile(t, "a"), want: `{"tokens":[]}` + "\n", dropped: "None works until"},
+		"the newer one is damaged": {older: digestFile(t, "a"), newer: "{", want: `{"tokens":[]}` + "\n", dropped: "None works until"},
+		"one made on the older release": {
+			older: digestFile(t, "a", "made"), newer: digestFile(t, "a", "b"), want: digestFile(t, "a"), dropped: ": made",
+		},
+		"no token file at all": {},
+	} {
+		t.Run(test, func(t *testing.T) {
+			older, newer := newInstall(t, fakeRelease{}), newInstall(t, fakeRelease{})
+			if tc.older != "" {
+				older.write(name, tc.older)
+			}
+			if tc.newer != "" {
+				newer.write(name, tc.newer)
+				newer.record(name)
+			}
+			err := updatepolicy.ForwardTokens(t.Context(), older.dataDir, newer.dataDir)
+			if tc.dropped == "" && err != nil {
+				t.Errorf("ForwardTokens = %v", err)
+			}
+			if tc.dropped != "" &&
+				(!errors.Is(err, updatepolicy.ErrTokensDropped) || !strings.Contains(err.Error(), tc.dropped)) {
+				t.Errorf("ForwardTokens = %v, want %q reported", err, tc.dropped)
+			}
+			if got := newer.read(name); got != tc.want {
+				t.Errorf("token file = %s, want %s", got, tc.want)
+			}
+		})
+	}
+}

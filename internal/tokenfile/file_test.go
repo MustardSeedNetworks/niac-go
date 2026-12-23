@@ -185,3 +185,45 @@ func TestForRestored(t *testing.T) {
 		t.Error("a damaged current file was accepted")
 	}
 }
+
+// Narrowing only takes away, also when a hand-written file has a token twice.
+func TestNarrow(t *testing.T) {
+	admin, viewer := mustEntry(t, "a", keptToken, "admin"), mustEntry(t, "viewer", keptToken, "read-only")
+	other := mustEntry(t, "b", removedToken, "admin")
+	readOnly, readWrite := admin, admin
+	readOnly.Scope, readWrite.Scope = "read-only", "read-write"
+	for name, tt := range map[string]struct {
+		file, by, want []tokenfile.Entry
+		missing        []string
+	}{
+		"the same":         {file: []tokenfile.Entry{admin, other}, by: []tokenfile.Entry{other, admin}, want: []tokenfile.Entry{admin, other}},
+		"a token fewer":    {file: []tokenfile.Entry{admin, other}, by: []tokenfile.Entry{admin}, want: []tokenfile.Entry{admin}},
+		"a token more":     {file: []tokenfile.Entry{admin}, by: []tokenfile.Entry{admin, other}, want: []tokenfile.Entry{admin}, missing: []string{"b"}},
+		"a narrower scope": {file: []tokenfile.Entry{admin}, by: []tokenfile.Entry{viewer}, want: []tokenfile.Entry{readOnly}},
+		"a wider scope":    {file: []tokenfile.Entry{viewer}, by: []tokenfile.Entry{admin}, want: []tokenfile.Entry{viewer}},
+		"an old one without a scope": {
+			file: []tokenfile.Entry{admin}, by: []tokenfile.Entry{{Value: keptToken}}, want: []tokenfile.Entry{readWrite},
+		},
+		"twice in the file": {file: []tokenfile.Entry{admin, viewer}, by: []tokenfile.Entry{admin}, want: []tokenfile.Entry{admin, viewer}},
+		"twice in the other": {
+			file: []tokenfile.Entry{admin}, by: []tokenfile.Entry{viewer, admin}, want: []tokenfile.Entry{readOnly},
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			raw, missing, err := tokenfile.Narrow(mustEncode(t, tt.file...), mustEncode(t, tt.by...))
+			if err != nil {
+				t.Fatal(err)
+			}
+			got, err := tokenfile.ParseFile(raw)
+			if err != nil || !slices.Equal(got.Tokens, tt.want) || !slices.Equal(missing, tt.missing) {
+				t.Errorf("tokens = %+v, missing %q, %v; want %+v, missing %q",
+					got.Tokens, missing, err, tt.want, tt.missing)
+			}
+		})
+	}
+	for _, damaged := range [][2]string{{"{", `{"tokens":[]}`}, {`{"tokens":[]}`, "{"}} {
+		if _, _, err := tokenfile.Narrow([]byte(damaged[0]), []byte(damaged[1])); err == nil {
+			t.Errorf("Narrow(%q, %q) accepted a damaged file", damaged[0], damaged[1])
+		}
+	}
+}
