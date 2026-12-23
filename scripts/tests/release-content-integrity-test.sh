@@ -201,15 +201,26 @@ require_text "$(<"$RELEASE_PLEASE_CONFIG")" \
   '"force-tag-creation": true' \
   "Release Please must create the tag that triggers artifact builds"
 
-PROVENANCE_JOB=$(job_block "provenance")
-require_text "$PROVENANCE_JOB" \
-  "Publish completed release" \
-  "provenance must publish the release only after attaching its bundle"
-require_text "$PROVENANCE_JOB" \
-  'gh release edit "$TARGET_TAG" --draft=false --repo "${GITHUB_REPOSITORY}"' \
-  "the final release step must publish the completed draft"
+require_text "$(job_block "acceptance")" \
+  "needs: [provenance]" \
+  "the acceptance run must test the draft after its bundle is attached"
+require_text "$(job_block "acceptance")" \
+  "uses: MustardSeedNetworks/.github/.github/workflows/release-gate.yml@" \
+  "the draft's files must go through the release gate"
+PUBLISH_JOB=$(job_block "publish-release")
+for text in "needs: [acceptance]" \
+  "if: \${{ !cancelled() && github.event_name == 'push' && needs.acceptance.result == 'success' }}" \
+  "uses: MustardSeedNetworks/.github/.github/actions/publish-tested-release@" \
+  "assets: \${{ needs.acceptance.outputs.assets }}"; do
+  require_text "$PUBLISH_JOB" "$text" \
+    "only the files that passed the acceptance run may be published: $text"
+done
+if grep -Fq -- '--draft=false' "$WORKFLOW"; then
+  echo "publish-tested-release must be the only thing that publishes"
+  exit 1
+fi
 ATTACH_LINE=$(grep -n "Attach attestation bundle to release" "$WORKFLOW" | cut -d: -f1)
-PUBLISH_LINE=$(grep -n "Publish completed release" "$WORKFLOW" | cut -d: -f1)
+PUBLISH_LINE=$(grep -n "actions/publish-tested-release@" "$WORKFLOW" | cut -d: -f1)
 if [ -z "$ATTACH_LINE" ] || [ -z "$PUBLISH_LINE" ] || [ "$ATTACH_LINE" -ge "$PUBLISH_LINE" ]; then
   echo "the release must remain draft until provenance attachment completes"
   exit 1
