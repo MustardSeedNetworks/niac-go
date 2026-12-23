@@ -13,7 +13,6 @@ import (
 
 	"github.com/MustardSeedNetworks/niac-go/internal/api"
 	"github.com/MustardSeedNetworks/niac-go/internal/daemon"
-	"github.com/MustardSeedNetworks/niac-go/internal/libraryroot"
 	"github.com/MustardSeedNetworks/niac-go/internal/support"
 )
 
@@ -45,9 +44,15 @@ A link or any other non-regular file in the library fails the backup rather
 than being left out, and so does a library larger than a restore accepts:
 100,000 files, 1 GiB each, 16 GiB in all.
 
+The installed service has a library of its own. On Linux run this as the
+service's account, which has to be able to write where the archive goes.
+
 In the web UI: Settings > Daemon > Back up library.`,
 		Example: `  # Back the library up
   niac backup niac-library.tar.gz
+
+  # Back up the installed service's library (Linux)
+  sudo -u niac niac backup /tmp/niac-library.tar.gz
 
   # Back up a library somewhere other than the default
   niac backup niac-library.tar.gz --library /var/lib/niac/library`,
@@ -82,7 +87,11 @@ library in the web UI needs no stop, only that no simulation is running.`,
   niac restore niac-library.tar.gz
 
   # Replace an existing library
-  niac restore niac-library.tar.gz --force`,
+  niac restore niac-library.tar.gz --force
+
+  # Replace the installed service's library (Linux)
+  sudo systemctl stop niac
+  sudo -u niac niac restore /tmp/niac-library.tar.gz --force`,
 		Args: cobra.ExactArgs(1),
 		RunE: func(_ *cobra.Command, args []string) error {
 			return runRestore(args[0], options)
@@ -141,14 +150,14 @@ with the end of the daemon's own log.`,
 
 func addLibraryFlag(cmd *cobra.Command, options *supportOptions) {
 	cmd.Flags().StringVar(&options.libraryRoot, "library", "",
-		"Content library directory (default: the library NIAC would use)")
+		"Content library directory (default: the installed service's for an administrator, else your own)")
 }
 
-func (o *supportOptions) root() string {
+func (o *supportOptions) root() (string, error) {
 	if o.libraryRoot != "" {
-		return o.libraryRoot
+		return o.libraryRoot, nil
 	}
-	return libraryroot.Default()
+	return commandLibrary()
 }
 
 func runBackup(target string, options *supportOptions) error {
@@ -159,7 +168,10 @@ func runBackup(target string, options *supportOptions) error {
 	if existsErr := checkOutputNotExists(output); existsErr != nil {
 		return existsErr
 	}
-	source := options.root()
+	source, err := options.root()
+	if err != nil {
+		return fmt.Errorf("%w. Or use Settings > Daemon > Back up library in the web UI", err)
+	}
 	dataDir, inside, err := dataDirOf(source)
 	if err != nil {
 		return err
@@ -183,7 +195,10 @@ func runRestore(source string, options *supportOptions) error {
 	if err != nil {
 		return fmt.Errorf("invalid archive path: %w", err)
 	}
-	target := options.root()
+	target, err := options.root()
+	if err != nil {
+		return fmt.Errorf("%w. Or use Settings > Daemon > Restore library in the web UI", err)
+	}
 	dataDir, inside, err := dataDirOf(target)
 	if err != nil {
 		return err
@@ -310,7 +325,11 @@ func runSupportBundle(target string, options *supportOptions) error {
 	configs, skipUnreadable := options.configs, false
 	if len(configs) == 0 {
 		skipUnreadable = true
-		if configs, err = support.LibraryScenarios(options.root()); err != nil {
+		library, rootErr := options.root()
+		if rootErr != nil {
+			return fmt.Errorf("%w. Or use Settings > Daemon > Download support bundle in the web UI", rootErr)
+		}
+		if configs, err = support.LibraryScenarios(library); err != nil {
 			return err
 		}
 	}

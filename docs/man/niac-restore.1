@@ -36,7 +36,7 @@ library in the web UI needs no stop, only that no simulation is running.
 
 .PP
 \fB--library\fP=""
-	Content library directory (default: the library NIAC would use)
+	Content library directory (default: the installed service's for an administrator, else your own)
 
 
 .SH OPTIONS INHERITED FROM PARENT COMMANDS
@@ -55,6 +55,10 @@ library in the web UI needs no stop, only that no simulation is running.
 
   # Replace an existing library
   niac restore niac-library.tar.gz --force
+
+  # Replace the installed service's library (Linux)
+  sudo systemctl stop niac
+  sudo -u niac niac restore /tmp/niac-library.tar.gz --force
 .EE
 
 

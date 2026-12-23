@@ -14,7 +14,6 @@ import (
 	"github.com/MustardSeedNetworks/niac-go/internal/content"
 	"github.com/MustardSeedNetworks/niac-go/internal/daemon"
 	"github.com/MustardSeedNetworks/niac-go/internal/library"
-	"github.com/MustardSeedNetworks/niac-go/internal/libraryroot"
 	"github.com/MustardSeedNetworks/niac-go/internal/logging"
 )
 
@@ -30,8 +29,11 @@ func addContentCommand(root *cobra.Command, _ *serviceOptions) {
 		Short: "Install and inspect the on-disk content library",
 		Long: `Manage the content library that the daemon serves to the UI.
 
-The library lives at ~/.niac/library by default (or /var/lib/niac/library
-on packaged installs) and contains three sibling directories:
+The library lives at ~/.niac/library by default. The installed service keeps its
+own in its data directory: /var/lib/niac/.niac/library on Linux,
+/usr/local/niac/.niac/library on macOS, %ProgramData%\NiAC\library on Windows.
+On Linux run the command as the service's account, with sudo -u niac. The
+library contains three sibling directories:
 
   networks/   YAML network configs
   walks/      SNMP walk files
@@ -94,7 +96,7 @@ half-installed library.`,
 		},
 	}
 	cmd.Flags().StringVar(&root, "root", "",
-		"Library root when no daemon is running (default: NIAC_LIBRARY_ROOT or ~/.niac/library)")
+		"Library root when no daemon is running (default: the installed service's for an administrator, else your own)")
 	cmd.Flags().StringVar(&bundlePath, "bundle", "", "Local bundle file to install (required)")
 	cmd.Flags().BoolVar(&dryRun, "dry-run", false, "Print what would be installed without writing files")
 	cmd.Flags().BoolVar(&force, "force", false,
@@ -122,23 +124,27 @@ type contentInstallArgs struct {
 // Only this process refuses while an update is unfinished (lockForChange). What
 // the daemon installs then goes with the update if that is undone.
 func runContentInstall(args contentInstallArgs) error {
-	holder, running, err := instance.Probe(daemon.DefaultDataDir())
+	dataDir := commandDataDir()
+	if args.root != "" {
+		dataDir = daemon.DefaultDataDir()
+	}
+	holder, running, err := instance.Probe(dataDir)
 	if err != nil {
 		return fmt.Errorf("check for a running instance: %w", err)
 	}
 	if running {
-		return installThroughDaemon(args, holder)
+		return installThroughDaemon(args, dataDir, holder)
 	}
 
-	return installLocally(args)
+	return installLocally(args, dataDir)
 }
 
 // installThroughDaemon hands the bundle to the instance that owns the data
 // directory. A holder that has published no port is not serving an API —
 // `niac daemon --once` is one — and guessing a port would send the bundle to
 // whatever else is listening, so the refusal names what is in the way.
-func installThroughDaemon(args contentInstallArgs, holder instance.Info) error {
-	held := &instance.HeldError{Dir: daemon.DefaultDataDir(), PID: holder.PID, Port: holder.Port}
+func installThroughDaemon(args contentInstallArgs, dataDir string, holder instance.Info) error {
+	held := &instance.HeldError{Dir: dataDir, PID: holder.PID, Port: holder.Port}
 	if holder.Port == 0 {
 		return fmt.Errorf("%w: it is not serving an API, so the bundle cannot be handed to it", held)
 	}
@@ -184,8 +190,15 @@ func installThroughDaemon(args contentInstallArgs, holder instance.Info) error {
 // installLocally does the work in this process, holding the single-instance
 // lock for the whole extraction so a daemon cannot start into the tree
 // half-way through it.
-func installLocally(args contentInstallArgs) error {
-	lock, err := lockForChange(daemon.DefaultDataDir())
+func installLocally(args contentInstallArgs, dataDir string) error {
+	libRoot := args.root
+	if libRoot == "" {
+		var err error
+		if libRoot, err = commandLibrary(); err != nil {
+			return fmt.Errorf("%w. Or start NIAC first: it then installs the bundle itself", err)
+		}
+	}
+	lock, err := lockForChange(dataDir)
 	if err != nil {
 		return fmt.Errorf("take the instance lock: %w", err)
 	}
@@ -195,10 +208,6 @@ func installLocally(args contentInstallArgs) error {
 		}
 	}()
 
-	libRoot := args.root
-	if libRoot == "" {
-		libRoot = libraryroot.Default()
-	}
 	if _, openErr := library.Open(libRoot); openErr != nil {
 		return fmt.Errorf("prepare library at %s: %w", libRoot, openErr)
 	}
@@ -275,7 +284,10 @@ along with the file count and on-disk size for each, plus a TOTAL row.`,
 		RunE: func(_ *cobra.Command, _ []string) error {
 			libRoot := root
 			if libRoot == "" {
-				libRoot = libraryroot.Default()
+				var err error
+				if libRoot, err = commandLibrary(); err != nil {
+					return err
+				}
 			}
 			inv, err := content.Scan(libRoot)
 			if err != nil {
@@ -291,6 +303,7 @@ along with the file count and on-disk size for each, plus a TOTAL row.`,
 			return nil
 		},
 	}
-	cmd.Flags().StringVar(&root, "root", "", "Library root (default: NIAC_LIBRARY_ROOT or ~/.niac/library)")
+	cmd.Flags().StringVar(&root, "root", "",
+		"Library root (default: the installed service's for an administrator, else your own)")
 	return cmd
 }

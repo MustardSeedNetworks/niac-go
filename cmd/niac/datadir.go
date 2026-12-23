@@ -10,6 +10,7 @@ import (
 
 	"github.com/MustardSeedNetworks/niac-go/internal/api"
 	"github.com/MustardSeedNetworks/niac-go/internal/daemon"
+	"github.com/MustardSeedNetworks/niac-go/internal/libraryroot"
 )
 
 // serviceDirs are the service's data and certificate directories, resolved
@@ -116,6 +117,43 @@ func resolveAdminDataDir(libraryRoot, goos, windowsDir string, isDir func(string
 		}
 	}
 	return daemon.DefaultDataDir()
+}
+
+// commandDataDir is the data directory a command on the library works in when
+// none is named: the installed service's for an administrator, whose own home
+// holds another one, and otherwise the caller's.
+func commandDataDir() string {
+	return resolveCommandDataDir(os.Geteuid(), adminDataDir(), daemon.DefaultDataDir(), isDir)
+}
+
+func resolveCommandDataDir(euid int, service, own string, isDir func(string) bool) string {
+	const windowsHasNone = -1
+	switch {
+	case euid == 0 && isDir(filepath.Dir(service)):
+		return service
+	case euid == windowsHasNone && isDir(filepath.Join(service, "library")):
+		// Only an elevated prompt sees into it.
+		return service
+	default:
+		return own
+	}
+}
+
+// commandLibrary is the library in commandDataDir. Root is refused where it
+// belongs to the service's own account: what root writes there, the service
+// could not replace.
+func commandLibrary() (string, error) {
+	own := libraryroot.Default()
+	library := filepath.Join(commandDataDir(), "library")
+	if os.Getenv("NIAC_LIBRARY_ROOT") != "" || library == own {
+		return own, nil
+	}
+	if owner := otherOwner(filepath.Dir(library)); owner != "" {
+		return "", fmt.Errorf("the library of the installed service, %s, belongs to %s: run this command as "+
+			"`sudo -u %s niac ...`, with the files it reads or writes where %s can reach them, such as /tmp",
+			library, owner, owner, owner)
+	}
+	return library, nil
 }
 
 func isDir(path string) bool {
