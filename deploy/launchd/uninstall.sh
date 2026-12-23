@@ -65,15 +65,14 @@ start_again() {
 }
 
 # The updates that run: root's processes of the installed program, or of one an
-# update has since replaced, with "update" as their first argument. Others can have
-# the same words somewhere in their arguments.
+# update has since replaced, with "update" as an argument; options may come before
+# it. The updater refuses to run from anywhere else. Other programs can have the same
+# words somewhere in their arguments.
 updaters() {
-    local pid first program
-    for pid in $(pgrep -U 0 -f '(^|/)niac update( |$)'); do
+    local pid program
+    for pid in $(pgrep -U 0 -f '(^|/)niac (.* )?update( |$)'); do
         [[ "$(ps -o ucomm= -p "$pid" | tr -d ' ')" == niac ]] || continue
-        read -r _ first _ < <(ps -ww -o args= -p "$pid") || continue
         program=$(lsof -a -p "$pid" -d txt -Fn 2>/dev/null | sed -n '/^n/{s///p;q;}') || true
-        [[ "$first" == update ]] || continue
         [[ "$program" == "$INSTALL_DIR/niac" || ! -e "$program" ]] && echo "$pid"
     done
     return 0
@@ -82,7 +81,7 @@ updaters() {
 # An installer with one of the updater's packages, or a downloaded one, or that
 # package's own scripts, which outlive the installer.
 installing() {
-    pgrep -U 0 -f '^([^ ]*/)?installer .*(/\.niac-(update-|rollback/)|[/ ]niac-[0-9][^/ ]*\.pkg( |$))|^/bin/[a-z]*sh ([^ ]+ )*[^ ]*/com\.niac[^/ ]*/(pre|post)install( |$)' >/dev/null
+    pgrep -U 0 -f '^([^ ]*/)?installer .*(/\.niac-(update-|rollback/)|[/ ]niac-[0-9][^/ ]*\.pkg( |$))|^([^ ]*/)?[a-z]*sh ([^ ]+ )*[^ ]*/com\.niac[^/ ]*/(pre|post)install( |$)' >/dev/null
 }
 
 updating() {
@@ -118,7 +117,7 @@ end_update() {
         fi
         sleep 1
     done
-    echo "Error: the update of NiAC that is running does not end. Nothing was removed; try again when it is done." >&2
+    echo "Error: the update of NiAC that is running does not end. Nothing was removed; run this again with --purge, or restart the Mac." >&2
     exit 1
 }
 
@@ -128,7 +127,7 @@ end_update() {
 # nothing is removed: the data would be no use to a later install.
 finish_update() {
     if [[ "$PURGE" != true ]] && updating; then
-        echo "Error: an update of NiAC is running. Nothing was removed; try again when it is done." >&2
+        echo "Error: an update of NiAC is running. Nothing was removed; try again when it is done. If it does not end, restart the Mac." >&2
         exit 1
     fi
     trap start_again EXIT
@@ -144,7 +143,7 @@ finish_update() {
 settle_update() {
     stop_update_jobs
     if updating; then # started since the first look
-        echo "Error: an update of NiAC is running. Nothing was removed; try again when it is done." >&2
+        echo "Error: an update of NiAC is running. Nothing was removed; try again when it is done. If it does not end, restart the Mac." >&2
         exit 1
     fi
     if launchctl print system/com.niac 2>/dev/null | grep -E '^[[:space:]]*pid = ' >/dev/null; then
@@ -239,7 +238,13 @@ if [ "$PURGE" = true ]; then
     # names, only root's own and no links, in a folder only root can change, and
     # nothing on another file system.
     for dir in /usr/local /var/db; do
-        read -r owner mode < <(stat -f '%u %Lp' "$dir")
+        [[ -e "$dir" ]] || continue
+        owner="" mode=""
+        read -r owner mode < <(stat -f '%u %Lp' "$dir") || true
+        if [[ -z "$mode" ]]; then
+            echo "Warning: could not look in $dir for what the updater keeps there" >&2
+            continue
+        fi
         LC_ALL=C find -E "$dir" -mindepth 1 -maxdepth 1 -user 0 \
             \( -type d -regex '.*/\.niac-(rollback|moving|updating|update-([A-Z2-7]{26}|[0-9]{1,10}|replaced-data(\.new)?)|taken-[0-9a-f]{16}-old)' \
             -o -type f -regex '.*/\.(niac-taken-[0-9a-f]{16}|\.niac-taken-[0-9a-f]{16}\.tmp-[A-Z2-7]{26})' \) -print |

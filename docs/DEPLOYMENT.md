@@ -48,7 +48,7 @@ sudo rm -rf /etc/niac /var/lib/niac /var/log/niac
 sudo env LC_ALL=C find /var/lib -regextype posix-extended -mindepth 1 -maxdepth 1 -user 0 \
   \( -type d -regex '.*/\.niac-(rollback|moving|updating|update-([A-Z2-7]{26}|[0-9]{1,10}|replaced-data(\.new)?)|taken-[0-9a-f]{16}-old)' \
   -o -type f -regex '.*/\.(niac-taken-[0-9a-f]{16}|\.niac-taken-[0-9a-f]{16}\.tmp-[A-Z2-7]{26})' \) \
-  ! -exec grep -q ' {}[/ ]' /proc/self/mountinfo \; \
+  -exec grep -q / /proc/self/mountinfo \; ! -exec grep -q ' {}[/ ]' /proc/self/mountinfo \; \
   -exec rm -rf --one-file-system --preserve-root=all {} +
 sudo userdel niac
 ```
