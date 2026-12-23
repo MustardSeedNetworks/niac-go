@@ -5,6 +5,60 @@ All notable changes to NIAC will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.160.0](https://github.com/MustardSeedNetworks/niac-go/compare/v0.159.0...v0.160.0) (2026-12-23)
+
+
+### ⚠ BREAKING CHANGES
+
+* **auth:** tokens in an existing token file are not accepted until they are converted with niac token hash --save. docs/BREAKING_CHANGES.md has the command.
+
+### Features
+
+* **auth:** keep API tokens as digests and manage them with niac token ([#3780](https://github.com/MustardSeedNetworks/niac-go/issues/3780)) ([077c01b](https://github.com/MustardSeedNetworks/niac-go/commit/077c01b48dd5046fb7cee2d36b9d6c66bd9c3d9f))
+* **auth:** log factor and password changes with roots authlog ([#3668](https://github.com/MustardSeedNetworks/niac-go/issues/3668)) ([3f33dee](https://github.com/MustardSeedNetworks/niac-go/commit/3f33dee74746a326a3be629ee1139bb06754f232))
+* **auth:** reset a forgotten password with a passkey ([#3735](https://github.com/MustardSeedNetworks/niac-go/issues/3735)) ([7acae38](https://github.com/MustardSeedNetworks/niac-go/commit/7acae38bf180cdfb15a83eab6ae0cb84e52b6e84))
+* **ui:** move niac onto the shared controls and scale (UI-C-NIAC-2) ([#3722](https://github.com/MustardSeedNetworks/niac-go/issues/3722)) ([dc2f8b7](https://github.com/MustardSeedNetworks/niac-go/commit/dc2f8b7c34db1c6b4e6f9b33274bcb4132c62235))
+
+
+### Bug Fixes
+
+* **api:** leave credentials out of what read-only tokens read ([#3765](https://github.com/MustardSeedNetworks/niac-go/issues/3765)) ([780cf76](https://github.com/MustardSeedNetworks/niac-go/commit/780cf76d2d4147470ce71124484c78b6396e33b0))
+* **api:** refuse a device save made from an old copy ([#3782](https://github.com/MustardSeedNetworks/niac-go/issues/3782)) ([3175c13](https://github.com/MustardSeedNetworks/niac-go/commit/3175c13f0f99da4a162d5cd3ea6a8fd1b7462108))
+* **api:** refuse a save made from an old configuration or alert policy ([#3748](https://github.com/MustardSeedNetworks/niac-go/issues/3748)) ([38a4db8](https://github.com/MustardSeedNetworks/niac-go/commit/38a4db8541f9c23d6e257b5edc38c74ad2d4076d))
+* **auth:** keep the session across reloads, tabs and a busy daemon ([#3754](https://github.com/MustardSeedNetworks/niac-go/issues/3754)) ([7539d7f](https://github.com/MustardSeedNetworks/niac-go/commit/7539d7f69ffd59de6127c7424c29e6916b03252a)), closes [#3755](https://github.com/MustardSeedNetworks/niac-go/issues/3755) [#3759](https://github.com/MustardSeedNetworks/niac-go/issues/3759)
+* **cli:** write the mapping and capture files as private files ([#3743](https://github.com/MustardSeedNetworks/niac-go/issues/3743)) ([0226df3](https://github.com/MustardSeedNetworks/niac-go/commit/0226df3ddb5653ef96668c4ab9b52452033b4c1c))
+* **config:** make scenario settings that did nothing take effect ([#3781](https://github.com/MustardSeedNetworks/niac-go/issues/3781)) ([8158649](https://github.com/MustardSeedNetworks/niac-go/commit/815864989e0eb2688c4a3c4d3ab9d2ba4fa58363))
+* **daemon:** keep an approval change the file watcher races with ([#3736](https://github.com/MustardSeedNetworks/niac-go/issues/3736)) ([cab07e6](https://github.com/MustardSeedNetworks/niac-go/commit/cab07e6a9fac03f810f7940e82fff7595039bc9c))
+* **install:** keep data on removal, uninstall on macOS, trust the service's own certificate ([#3776](https://github.com/MustardSeedNetworks/niac-go/issues/3776)) ([c856644](https://github.com/MustardSeedNetworks/niac-go/commit/c85664493c51c18761e1298a2a5eba619b632af3))
+* **library:** end generated starter walks with one newline ([#3729](https://github.com/MustardSeedNetworks/niac-go/issues/3729)) ([2be34c9](https://github.com/MustardSeedNetworks/niac-go/commit/2be34c93d7f2acac1dfe141e0d157b845dcdebea))
+* **macos:** put the niac command on the PATH ([#3756](https://github.com/MustardSeedNetworks/niac-go/issues/3756)) ([dc9cb2c](https://github.com/MustardSeedNetworks/niac-go/commit/dc9cb2c068cf4fe9aad732931f8a289905165dfb))
+* **service:** start after an administrator's commands in any shell ([#3740](https://github.com/MustardSeedNetworks/niac-go/issues/3740)) ([e0dd257](https://github.com/MustardSeedNetworks/niac-go/commit/e0dd257eb0fdecd4e68657c742df0348d4473365))
+* **ui:** keep quick-start Start on a phone screen; adopt shared pieces ([#3751](https://github.com/MustardSeedNetworks/niac-go/issues/3751)) ([79d3592](https://github.com/MustardSeedNetworks/niac-go/commit/79d35927fb1f6c1e2cb31a908827412925b19048)), closes [#3749](https://github.com/MustardSeedNetworks/niac-go/issues/3749)
+* **update:** bring the niac-content package along with an update ([#3761](https://github.com/MustardSeedNetworks/niac-go/issues/3761)) ([ea3f056](https://github.com/MustardSeedNetworks/niac-go/commit/ea3f056b810704b812c3a39cde2841cdf4b7c329))
+* **update:** install the release's MSI on Windows (D-NIAC-107) ([#3737](https://github.com/MustardSeedNetworks/niac-go/issues/3737)) ([bdf7ec7](https://github.com/MustardSeedNetworks/niac-go/commit/bdf7ec7e898cdcc9da2e78b3b1072a86b9f1a331)), closes [#3551](https://github.com/MustardSeedNetworks/niac-go/issues/3551)
+* **windows:** keep a log file when NIAC runs as a service ([#3732](https://github.com/MustardSeedNetworks/niac-go/issues/3732)) ([5500984](https://github.com/MustardSeedNetworks/niac-go/commit/5500984981ba7203b452716f3906b3975cf046eb))
+
+
+### Code Refactoring
+
+* run install-ca on the shared truststore command ([#3750](https://github.com/MustardSeedNetworks/niac-go/issues/3750)) ([1dc2990](https://github.com/MustardSeedNetworks/niac-go/commit/1dc2990dd26ddcbafcc51c690f13b961a37d280c))
+* **update:** run the update verb on the roots CLI runner ([#3733](https://github.com/MustardSeedNetworks/niac-go/issues/3733)) ([b28b09e](https://github.com/MustardSeedNetworks/niac-go/commit/b28b09ec18c0478deb62513c6c376e219bfbd954))
+
+
+### Tests
+
+* **api:** run the slow-response tests on a fake clock ([#3779](https://github.com/MustardSeedNetworks/niac-go/issues/3779)) ([b05de16](https://github.com/MustardSeedNetworks/niac-go/commit/b05de1626d2a71ed92d2195c15837d5990313ea1))
+* **e2e:** cover lockout, session end, password change and host reset ([#3764](https://github.com/MustardSeedNetworks/niac-go/issues/3764)) ([4848c1d](https://github.com/MustardSeedNetworks/niac-go/commit/4848c1d3f5960c4768372ae944dba3f552fd0d8c))
+* **ui:** check contrast, 200% zoom and keyboard use on every page ([#3753](https://github.com/MustardSeedNetworks/niac-go/issues/3753)) ([a8fe998](https://github.com/MustardSeedNetworks/niac-go/commit/a8fe9984568d27de5fa2504b334e527a2fed9194))
+
+
+### Continuous Integration
+
+* call the fleet's shared workflows, security gate and repo checks ([#3696](https://github.com/MustardSeedNetworks/niac-go/issues/3696)) ([4179d92](https://github.com/MustardSeedNetworks/niac-go/commit/4179d92d138165371c20f560f7d1f55f26053536))
+* run the short Linux checks in one job ([#3775](https://github.com/MustardSeedNetworks/niac-go/issues/3775)) ([77b4b6b](https://github.com/MustardSeedNetworks/niac-go/commit/77b4b6b30aac0125b38c4a501f2d3f3883f58bea))
+* test upgrading the Windows MSI ([#3738](https://github.com/MustardSeedNetworks/niac-go/issues/3738)) ([0489e78](https://github.com/MustardSeedNetworks/niac-go/commit/0489e7848546aa5b544ef87e44057e6b54174bf1))
+* **ui:** gate niac's UI on the shared controls and scale (UI-C-GATE-FLEET) ([#3762](https://github.com/MustardSeedNetworks/niac-go/issues/3762)) ([3d27c64](https://github.com/MustardSeedNetworks/niac-go/commit/3d27c64e302f1ccf6bb5fd374f567b971adb096f))
+
 ## [0.159.0](https://github.com/MustardSeedNetworks/niac-go/compare/v0.158.0...v0.159.0) (2026-12-22)
 
 
