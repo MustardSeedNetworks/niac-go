@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/builtins"
+	"github.com/MustardSeedNetworks/niac-go/internal/libraryroot"
 )
 
 // Under lists the scenario directories of a daemon whose content library is at
@@ -33,13 +34,9 @@ func Under(libraryRoot string) []string {
 	return append(roots, filepath.Join(libraryRoot, "walks"), filepath.Join(libraryRoot, "pcaps"))
 }
 
-// HomeConfigs is <home>/.niac/configs, where an inline scenario is staged.
-// The home comes from os.UserHomeDir rather than $HOME: the Windows service
-// runs as SYSTEM with no HOME set, and its home is the system profile (#3492).
+// HomeConfigs is where an inline scenario is staged: configs below
+// [libraryroot.Own], which needs no HOME. The Windows service has none (#3492).
 func HomeConfigs() (string, bool) {
-	home, err := os.UserHomeDir()
-	if err != nil {
-		return "", false
-	}
-	return filepath.Join(home, ".niac", "configs"), true
+	own := libraryroot.Own()
+	return filepath.Join(own, "configs"), own != ""
 }

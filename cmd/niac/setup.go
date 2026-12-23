@@ -15,6 +15,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/api/account"
+	"github.com/MustardSeedNetworks/niac-go/internal/libraryroot"
 )
 
 type setupOptions struct {
@@ -104,7 +105,7 @@ func runSetup(cmd *cobra.Command, opts setupOptions) error {
 	if err := os.MkdirAll(dataDir, 0o700); err != nil {
 		return fmt.Errorf("create the data directory: %w", err)
 	}
-	trust, err := setupTrust(dataDir, windowsDataDir(), credstore.ProcessTrust)
+	trust, err := setupTrust(dataDir, libraryroot.WindowsServiceDir(), credstore.ProcessTrust)
 	if err != nil {
 		return fmt.Errorf("resolve the process identity: %w", err)
 	}

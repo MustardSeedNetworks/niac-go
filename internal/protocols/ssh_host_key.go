@@ -13,12 +13,16 @@ import (
 
 	"golang.org/x/crypto/ssh"
 
+	"github.com/MustardSeedNetworks/niac-go/internal/libraryroot"
 	"github.com/MustardSeedNetworks/niac-go/internal/userdir"
 )
 
 const sshHostKeyDirectory = "ssh-host-keys"
 
 func loadOrCreateSSHHostSigner(deviceName string) (ssh.Signer, error) {
+	if libraryroot.InWindowsService() {
+		return loadOrCreateSSHHostSignerIn(filepath.Join(libraryroot.Own(), sshHostKeyDirectory), deviceName)
+	}
 	configDir, err := os.UserConfigDir()
 	if err != nil {
 		return nil, fmt.Errorf("resolve user config directory: %w", err)

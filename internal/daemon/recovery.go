@@ -48,12 +48,11 @@ type activeSimulationEntry struct {
 	ConfigName string `json:"configName,omitempty"`
 }
 
-// DefaultDataDir returns the directory NIAC keeps its state under: the
-// library's parent. It is the single-instance lock's key, so every process
+// DefaultDataDir returns the directory NIAC keeps its state under. It is the single-instance lock's key, so every process
 // that builds a runtime -- the daemon, the Windows service and a `--once` run
 // -- derives it the same way and cannot disagree about who is alone.
 func DefaultDataDir() string {
-	return filepath.Dir(libraryroot.Default())
+	return libraryroot.Data()
 }
 
 // DefaultRecoveryPath returns the platform-aware daemon recovery record path.
