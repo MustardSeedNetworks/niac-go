@@ -379,7 +379,7 @@ describe('refresh on the paths that do not go through request()', () => {
       const core = await import('./requestCore');
 
       const result = await core[name]('/api/v1/topology/export?format=dot');
-      expect(result instanceof Blob ? await result.text() : result).toBe('digraph {}');
+      expect(typeof result === 'string' ? result : await result.text()).toBe('digraph {}');
       expect(urlOf(mockFetch.mock.calls[1])).toContain('/api/v1/auth/refresh');
     },
   );

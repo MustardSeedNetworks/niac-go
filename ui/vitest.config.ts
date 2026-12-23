@@ -34,6 +34,8 @@ process.env.NODE_OPTIONS = [process.env.NODE_OPTIONS, '--no-experimental-webstor
   .filter(Boolean)
   .join(' ');
 
+const BROWSER_MATRIX = 'src/test/browserMatrix.test.ts';
+
 export default defineConfig({
   plugins: [react()],
   resolve: {
@@ -45,9 +47,35 @@ export default defineConfig({
   test: {
     globals: true,
     environment: 'jsdom',
-    setupFiles: ['./src/test/setup.ts'],
-    include: ['src/**/*.{test,spec}.{ts,tsx}'],
+    // One jsdom per worker instead of one per file; each file still gets a
+    // context of its own.
+    pool: 'vmThreads',
     maxWorkers: 4,
+    // Above what one findBy may take (src/test/setup.ts), so that a failure
+    // names the element and not the clock.
+    testTimeout: 30_000,
+    projects: [
+      {
+        extends: true,
+        test: {
+          name: 'app',
+          setupFiles: ['./src/test/setup.ts'],
+          include: ['src/**/*.{test,spec}.{ts,tsx}'],
+          exclude: [BROWSER_MATRIX],
+        },
+      },
+      {
+        // Loading the Playwright configs patches Node's process, which the
+        // app's test files share, so this one gets a worker of its own.
+        extends: true,
+        test: {
+          name: 'playwright-config',
+          environment: 'node',
+          pool: 'threads',
+          include: [BROWSER_MATRIX],
+        },
+      },
+    ],
     coverage: {
       provider: 'v8',
       reporter: ['text', 'json', 'html', 'lcov'],

@@ -4,7 +4,7 @@
  * i18n/i18n.detection.test.ts; the switch itself by
  * components/SettingsDrawer.language.test.tsx.
  */
-import { configure, render, screen, within } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import App from './App';
 import { ScopeProvider } from './contexts/ScopeContext';
@@ -33,11 +33,6 @@ vi.mock('./api/requestCore', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   deduplicatedGet: vi.fn(async () => ({ scope: 'admin' })),
 }));
-
-configure({ asyncUtilTimeout: 5000 });
-// The first render of the whole shell resolves its lazy chunks under coverage, which
-// takes most of vitest's 5 s default on a loaded runner (see App.primaryAction.test.tsx).
-vi.setConfig({ testTimeout: 20_000 });
 
 afterEach(async () => {
   await i18n.changeLanguage('en');
