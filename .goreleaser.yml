@@ -31,7 +31,7 @@
 #     macos-pkg job's outputs.hashes (base64 of the final checksums.txt,
 #     after the Windows, content-package and .pkg entries are appended)
 #     and produces a signed in-toto attestation uploaded as
-#     niac-slsa-provenance.intoto.jsonl
+#     niac-provenance.intoto.jsonl
 #
 # Not produced from this config:
 #   - launchd install scripts are bundled into the darwin archive instead of
