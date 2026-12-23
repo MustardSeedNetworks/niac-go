@@ -3,8 +3,7 @@ package main
 import (
 	"errors"
 	"fmt"
-	"net"
-	"strconv"
+	"net/netip"
 
 	"github.com/MustardSeedNetworks/roots/pkg/instance"
 	"github.com/MustardSeedNetworks/roots/pkg/update"
@@ -101,21 +100,17 @@ func onceInstanceLock() (*instance.Lock, error) {
 	return nil, withExitCode(onceExitRuntime, err)
 }
 
-// publishBoundPort records the port the listener settled on in the lock file,
-// so the next start names where the holder actually answers rather than where
-// it was asked to. A record that cannot be written is not worth failing a
-// started daemon over: the lock itself is held either way, and the port is
-// only ever a courtesy to the process that loses the race.
-func publishBoundPort(lock *instance.Lock, boundAddr string) {
-	_, port, err := net.SplitHostPort(boundAddr)
-	if err != nil {
-		return
+// publishBoundAddr records where the listener settled in the lock file, so the
+// next start names where the holder actually answers rather than where it was
+// asked to, and an update asks the new release there. A record that cannot be
+// written is not worth failing a started daemon over: the lock itself is held
+// either way.
+func publishBoundAddr(lock *instance.Lock, boundAddr string) {
+	addr, err := netip.ParseAddrPort(boundAddr)
+	if err == nil {
+		err = lock.SetAddr(addr)
 	}
-	number, err := strconv.Atoi(port)
 	if err != nil {
-		return
-	}
-	if setErr := lock.SetPort(number); setErr != nil {
-		logging.Warningf("could not record the listening port in the instance lock: %v", setErr)
+		logging.Warningf("could not record the listen address in the instance lock: %v", err)
 	}
 }

@@ -95,7 +95,7 @@ func addDumpFlags(cmd *cobra.Command, options *dumpOptions) {
 	cmd.Flags().StringVar(&options.iface, "interface", "", "Filter by interface name")
 	cmd.Flags().IntVar(&options.count, "count", 0, "Maximum number of packets to display (0 = all)")
 	cmd.Flags().StringVar(&options.api, "api", "",
-		"Daemon API address (default: "+cliclient.DefaultBaseURL+", or NIAC_API_URL)")
+		"Daemon API address (default: NIAC_API_URL, or the daemon on this host)")
 	cmd.Flags().StringVar(&options.caCert, "cacert", "",
 		"Daemon certificate to trust (default: the local daemon's own, when visible)")
 	cmd.Flags().BoolVar(&options.jsonOutput, "json", false, "Output packets as JSON")

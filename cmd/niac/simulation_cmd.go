@@ -4,8 +4,6 @@ import (
 	"errors"
 
 	"github.com/spf13/cobra"
-
-	"github.com/MustardSeedNetworks/niac-go/internal/cliclient"
 )
 
 type simulationCLIOptions struct {
@@ -37,7 +35,7 @@ func addSimulationCommand(root *cobra.Command, _ *serviceOptions) {
 
 func addSimulationConnectionFlags(command *cobra.Command, options *simulationCLIOptions) {
 	command.PersistentFlags().StringVar(&options.api, "api", "",
-		"Daemon API address (default: "+cliclient.DefaultBaseURL+", or NIAC_API_URL)")
+		"Daemon API address (default: NIAC_API_URL, or the daemon on this host)")
 	command.PersistentFlags().StringVar(&options.caCert, "cacert", "",
 		"Daemon certificate to trust (default: the local daemon's own, when visible)")
 }

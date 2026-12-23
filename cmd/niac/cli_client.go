@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	"github.com/MustardSeedNetworks/roots/pkg/httpserver"
+	"github.com/MustardSeedNetworks/roots/pkg/instance"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/api"
 	"github.com/MustardSeedNetworks/niac-go/internal/cliclient"
@@ -28,6 +29,7 @@ import (
 // only, the places a local daemon keeps it are searched. Verification is never
 // skipped.
 func newCLIClient(apiURL, caCert string) (*cliclient.Client, error) {
+	apiURL = daemonURL(apiURL)
 	auth := resolveCLIAuth(apiURL)
 	cfg := cliclient.Config{BaseURL: apiURL, Token: auth.token}
 	if auth.dir != "" {
@@ -53,13 +55,13 @@ func newCLIClient(apiURL, caCert string) (*cliclient.Client, error) {
 }
 
 // localTrustAnchor is the certificate to pin for the daemon at apiURL (the
-// --api value, else NIAC_API_URL, else the default), or why there is none. A
+// --api value, else what daemonURL finds), or why there is none. A
 // certificate found on this host vouches only for a daemon on this host:
 // pinning it for a remote address would trust whatever this host happens to
 // hold. Without a pin the system trust store decides, and the note is quoted
 // if it then refuses the daemon.
 func localTrustAnchor(apiURL string) (daemonCert, string) {
-	if !isLoopbackURL(cmp.Or(apiURL, os.Getenv("NIAC_API_URL"), cliclient.DefaultBaseURL)) {
+	if !isLocalURL(daemonURL(apiURL)) {
 		return daemonCert{}, "the daemon is not on this host, so no local certificate was pinned " +
 			"and the system trust store was used"
 	}
@@ -84,7 +86,7 @@ func resolveCLIAuth(apiURL string) cliAuth {
 	if token := os.Getenv("NIAC_API_TOKEN"); token != "" {
 		return cliAuth{token: token}
 	}
-	if !isLoopbackURL(cmp.Or(apiURL, os.Getenv("NIAC_API_URL"), cliclient.DefaultBaseURL)) {
+	if !isLocalURL(daemonURL(apiURL)) {
 		return cliAuth{}
 	}
 	cred, dir, found := findLocalCredential()
@@ -94,9 +96,48 @@ func resolveCLIAuth(apiURL string) cliAuth {
 	return cliAuth{token: cred.Token, pin: cred.TLSFingerprint, dir: dir}
 }
 
-// isLoopbackURL reports whether a daemon address is on this host. The local
-// credential is an admin bearer for the daemon that published it; it is never
-// sent to an address off this machine.
+// daemonURL is the address of the daemon to talk to: the --api value, else
+// NIAC_API_URL, else where the daemon on this host published that it listens,
+// which may be one address only, else the default.
+func daemonURL(apiURL string) string {
+	if set := cmp.Or(apiURL, os.Getenv("NIAC_API_URL")); set != "" {
+		return set
+	}
+	if _, holder, found := localDaemon(); found {
+		return urlOf(holder)
+	}
+	return cliclient.DefaultBaseURL
+}
+
+func urlOf(holder instance.Info) string {
+	return (&url.URL{Scheme: "https", Host: holder.Dial()}).String()
+}
+
+// localDaemon is the running daemon on this host that this user can see, with
+// its data directory.
+func localDaemon() (string, instance.Info, bool) {
+	for _, dir := range localCredentialDirs() {
+		if holder, running, err := instance.Probe(dir); err == nil && running && holder.Port != 0 {
+			return dir, holder, true
+		}
+	}
+	return "", instance.Info{}, false
+}
+
+// isLocalURL reports whether a daemon address is on this host: loopback, or
+// where the running daemon published that it listens. The local credential is an
+// admin bearer for the daemon that published it; it is never sent to an address
+// off this machine.
+func isLocalURL(raw string) bool {
+	if isLoopbackURL(raw) {
+		return true
+	}
+	u, err := url.Parse(raw)
+	_, holder, found := localDaemon()
+	return err == nil && found && u.Host == holder.Dial()
+}
+
+// isLoopbackURL reports whether a daemon address is this host's loopback.
 func isLoopbackURL(raw string) bool {
 	u, err := url.Parse(raw)
 	if err != nil {
@@ -119,7 +160,12 @@ func isLoopbackURL(raw string) bool {
 // this user cannot read is skipped: the request then fails with a hint to run
 // as the daemon's account or set NIAC_API_TOKEN.
 func findLocalCredential() (api.CLICredential, string, bool) {
-	for _, dir := range localCredentialDirs() {
+	dirs := localCredentialDirs()
+	if running, _, ok := localDaemon(); ok {
+		// A stopped daemon may have left a credential in an earlier place.
+		dirs = append([]string{running}, dirs...)
+	}
+	for _, dir := range dirs {
 		if cred, err := api.ReadCLICredential(dir); err == nil {
 			return cred, dir, true
 		}
