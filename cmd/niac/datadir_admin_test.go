@@ -138,22 +138,69 @@ func makeInstalledLibrary(t *testing.T) {
 
 func wantSentToTheServicesAccount(t *testing.T, archive string) {
 	t.Helper()
-	if err := os.Chown(filepath.Join(packagedDataDir, ".niac"), 12345, 12345); err != nil {
-		t.Fatal(err)
-	}
 	bundle := writeBundleFile(t, t.TempDir())
-	for name, run := range map[string]func() error{
-		"backup":          func() error { return runBackup(archive, &supportOptions{}) },
-		"restore":         func() error { return runRestore(bundle, &supportOptions{force: true}) },
-		"support-bundle":  func() error { return runSupportBundle(archive, &supportOptions{}) },
-		"content install": func() error { return runContentInstall(contentInstallArgs{bundlePath: bundle}) },
-		"list":            func() error { _, err := openListLibrary(""); return err },
-	} {
-		if err := run(); err == nil || !strings.Contains(err.Error(), "sudo -u #12345 niac") {
-			t.Errorf("%s = %v, want it to name the service's account", name, err)
+	writing := func(options *supportOptions) map[string]func() error {
+		return map[string]func() error{
+			"restore": func() error {
+				return runRestore(bundle, &supportOptions{force: true, libraryRoot: options.libraryRoot})
+			},
+			"content install": func() error {
+				return runContentInstall(contentInstallArgs{bundlePath: bundle, root: options.libraryRoot})
+			},
+			"list": func() error { _, err := openListLibrary(options.libraryRoot); return err },
 		}
 	}
-	if _, err := os.Stat(archive); err == nil {
-		t.Error("a refused command left an archive")
+	reading := map[string]func() error{
+		"backup":         func() error { return runBackup(archive, &supportOptions{}) },
+		"support-bundle": func() error { return runSupportBundle(archive, &supportOptions{}) },
+	}
+	refused := func(when string, commands map[string]func() error) {
+		t.Helper()
+		for name, run := range commands {
+			if err := run(); err == nil || !strings.Contains(err.Error(), asAccount("#12345")) {
+				t.Errorf("%s: %s = %v, want it to name the service's account", when, name, err)
+			}
+		}
+		if _, err := os.Stat(archive); err == nil {
+			t.Errorf("%s: a refused command left an archive", when)
+		}
+	}
+
+	state := filepath.Join(packagedDataDir, ".niac")
+	library := filepath.Join(state, "library")
+	chown(t, packagedDataDir, state, library)
+	refused("installed", writing(&supportOptions{}))
+	refused("installed", reading)
+	refused("named", writing(&supportOptions{libraryRoot: library}))
+
+	// In the container image HOME is the service's, so root finds its library too.
+	home := os.Getenv("HOME")
+	t.Setenv("HOME", packagedDataDir)
+	refused("the service's HOME", writing(&supportOptions{}))
+	if err := reading["backup"](); err != nil {
+		t.Errorf("the service's HOME: backup = %v; reading does no harm", err)
+	}
+	t.Setenv("HOME", home)
+	must(t, os.Remove(archive))
+
+	must(t, os.RemoveAll(state))
+	refused("before the first start", writing(&supportOptions{}))
+	refused("before the first start", reading)
+	if isDir(state) {
+		t.Error("a refused command made the service's data directory")
+	}
+}
+
+func must(t *testing.T, err error) {
+	t.Helper()
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+func chown(t *testing.T, paths ...string) {
+	t.Helper()
+	for _, path := range paths {
+		must(t, os.Chown(path, 12345, 12345))
 	}
 }

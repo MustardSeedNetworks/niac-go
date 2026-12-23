@@ -58,7 +58,7 @@ library in the web UI needs no stop, only that no simulation is running.
 
   # Replace the installed service's library (Linux)
   sudo systemctl stop niac
-  sudo -u niac niac restore /tmp/niac-library.tar.gz --force
+  sudo -H -u niac niac restore /tmp/niac-library.tar.gz --force
 .EE
 
 

@@ -60,7 +60,7 @@ In the web UI: Settings > Daemon > Back up library.
   niac backup niac-library.tar.gz
 
   # Back up the installed service's library (Linux)
-  sudo -u niac niac backup /tmp/niac-library.tar.gz
+  sudo -H -u niac niac backup /tmp/niac-library.tar.gz
 
   # Back up a library somewhere other than the default
   niac backup niac-library.tar.gz --library /var/lib/niac/library

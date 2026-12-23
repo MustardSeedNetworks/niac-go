@@ -338,7 +338,7 @@ Examples:
 niac backup niac-library.tar.gz
 
 # Back up the installed service's library (Linux)
-sudo -u niac niac backup /tmp/niac-library.tar.gz
+sudo -H -u niac niac backup /tmp/niac-library.tar.gz
 
 # Back up a library somewhere other than the default
 niac backup niac-library.tar.gz --library /var/lib/niac/library
@@ -649,7 +649,7 @@ Manage the content library that the daemon serves to the UI.
 The library lives at ~/.niac/library by default. The installed service keeps its
 own in its data directory: /var/lib/niac/.niac/library on Linux,
 /usr/local/niac/.niac/library on macOS, %ProgramData%\NiAC\library on Windows.
-On Linux run the command as the service's account, with sudo -u niac. The
+On Linux run the command as the service's account, with sudo -H -u niac. The
 library contains three sibling directories:
 
   networks/   YAML network configs
@@ -1602,7 +1602,7 @@ niac restore niac-library.tar.gz --force
 
 # Replace the installed service's library (Linux)
 sudo systemctl stop niac
-sudo -u niac niac restore /tmp/niac-library.tar.gz --force
+sudo -H -u niac niac restore /tmp/niac-library.tar.gz --force
 ```
 
 ### `niac sanitize`
@@ -1872,7 +1872,7 @@ Examples:
 ```bash
 # Packaged Linux service (runs as niac; data in /var/lib/niac/.niac)
 sudo systemctl stop niac
-sudo -u niac niac setup --generate-password
+sudo -H -u niac niac setup --generate-password
 sudo systemctl start niac
 
 # macOS package (data in /usr/local/niac/.niac, runs as root)

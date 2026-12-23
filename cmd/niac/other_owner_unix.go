@@ -7,13 +7,18 @@ package main
 import (
 	"os"
 	"os/user"
+	"path/filepath"
 	"strconv"
 	"syscall"
 )
 
-// otherOwner is the account dir belongs to, or "" if it is the caller's.
-func otherOwner(dir string) string {
-	info, err := os.Stat(dir)
+// otherOwner is the account path belongs to, or "" if it is the caller's. A path
+// that does not exist yet will belong to whoever owns the directory it goes in.
+func otherOwner(path string) string {
+	info, err := os.Stat(path)
+	for ; err != nil && path != filepath.Dir(path); info, err = os.Stat(path) {
+		path = filepath.Dir(path)
+	}
 	if err != nil {
 		return ""
 	}

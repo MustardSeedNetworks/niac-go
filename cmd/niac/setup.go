@@ -64,7 +64,7 @@ with the recovery file described in docs/DEPLOYMENT.md.`,
 		Args: cobra.NoArgs,
 		Example: `  # Packaged Linux service (runs as niac; data in /var/lib/niac/.niac)
   sudo systemctl stop niac
-  sudo -u niac niac setup --generate-password
+  sudo -H -u niac niac setup --generate-password
   sudo systemctl start niac
 
   # macOS package (data in /usr/local/niac/.niac, runs as root)

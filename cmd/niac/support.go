@@ -52,7 +52,7 @@ In the web UI: Settings > Daemon > Back up library.`,
   niac backup niac-library.tar.gz
 
   # Back up the installed service's library (Linux)
-  sudo -u niac niac backup /tmp/niac-library.tar.gz
+  sudo -H -u niac niac backup /tmp/niac-library.tar.gz
 
   # Back up a library somewhere other than the default
   niac backup niac-library.tar.gz --library /var/lib/niac/library`,
@@ -91,7 +91,7 @@ library in the web UI needs no stop, only that no simulation is running.`,
 
   # Replace the installed service's library (Linux)
   sudo systemctl stop niac
-  sudo -u niac niac restore /tmp/niac-library.tar.gz --force`,
+  sudo -H -u niac niac restore /tmp/niac-library.tar.gz --force`,
 		Args: cobra.ExactArgs(1),
 		RunE: func(_ *cobra.Command, args []string) error {
 			return runRestore(args[0], options)
@@ -153,13 +153,6 @@ func addLibraryFlag(cmd *cobra.Command, options *supportOptions) {
 		"Content library directory (default: the installed service's for an administrator, else your own)")
 }
 
-func (o *supportOptions) root() (string, error) {
-	if o.libraryRoot != "" {
-		return o.libraryRoot, nil
-	}
-	return commandLibrary()
-}
-
 func runBackup(target string, options *supportOptions) error {
 	output, err := validateCLIPath(target)
 	if err != nil {
@@ -168,7 +161,7 @@ func runBackup(target string, options *supportOptions) error {
 	if existsErr := checkOutputNotExists(output); existsErr != nil {
 		return existsErr
 	}
-	source, err := options.root()
+	source, err := commandLibrary(options.libraryRoot, readsLibrary)
 	if err != nil {
 		return fmt.Errorf("%w. Or use Settings > Daemon > Back up library in the web UI", err)
 	}
@@ -195,7 +188,7 @@ func runRestore(source string, options *supportOptions) error {
 	if err != nil {
 		return fmt.Errorf("invalid archive path: %w", err)
 	}
-	target, err := options.root()
+	target, err := commandLibrary(options.libraryRoot, writesLibrary)
 	if err != nil {
 		return fmt.Errorf("%w. Or use Settings > Daemon > Restore library in the web UI", err)
 	}
@@ -325,7 +318,7 @@ func runSupportBundle(target string, options *supportOptions) error {
 	configs, skipUnreadable := options.configs, false
 	if len(configs) == 0 {
 		skipUnreadable = true
-		library, rootErr := options.root()
+		library, rootErr := commandLibrary(options.libraryRoot, readsLibrary)
 		if rootErr != nil {
 			return fmt.Errorf("%w. Or use Settings > Daemon > Download support bundle in the web UI", rootErr)
 		}

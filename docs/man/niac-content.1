@@ -16,7 +16,7 @@ Manage the content library that the daemon serves to the UI.
 The library lives at ~/.niac/library by default. The installed service keeps its
 own in its data directory: /var/lib/niac/.niac/library on Linux,
 /usr/local/niac/.niac/library on macOS, %ProgramData%\\NiAC\\library on Windows.
-On Linux run the command as the service's account, with sudo -u niac. The
+On Linux run the command as the service's account, with sudo -H -u niac. The
 library contains three sibling directories:
 
 .PP

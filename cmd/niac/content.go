@@ -32,7 +32,7 @@ func addContentCommand(root *cobra.Command, _ *serviceOptions) {
 The library lives at ~/.niac/library by default. The installed service keeps its
 own in its data directory: /var/lib/niac/.niac/library on Linux,
 /usr/local/niac/.niac/library on macOS, %ProgramData%\NiAC\library on Windows.
-On Linux run the command as the service's account, with sudo -u niac. The
+On Linux run the command as the service's account, with sudo -H -u niac. The
 library contains three sibling directories:
 
   networks/   YAML network configs
@@ -191,12 +191,9 @@ func installThroughDaemon(args contentInstallArgs, dataDir string, holder instan
 // lock for the whole extraction so a daemon cannot start into the tree
 // half-way through it.
 func installLocally(args contentInstallArgs, dataDir string) error {
-	libRoot := args.root
-	if libRoot == "" {
-		var err error
-		if libRoot, err = commandLibrary(); err != nil {
-			return fmt.Errorf("%w. Or start NIAC first: it then installs the bundle itself", err)
-		}
+	libRoot, err := commandLibrary(args.root, writesLibrary)
+	if err != nil {
+		return fmt.Errorf("%w. Or start NIAC first: it then installs the bundle itself", err)
 	}
 	lock, err := lockForChange(dataDir)
 	if err != nil {
@@ -282,12 +279,9 @@ along with the file count and on-disk size for each, plus a TOTAL row.`,
   # Inspect a non-default library
   niac content list --root /var/lib/niac/library`,
 		RunE: func(_ *cobra.Command, _ []string) error {
-			libRoot := root
-			if libRoot == "" {
-				var err error
-				if libRoot, err = commandLibrary(); err != nil {
-					return err
-				}
+			libRoot, err := commandLibrary(root, readsLibrary)
+			if err != nil {
+				return err
 			}
 			inv, err := content.Scan(libRoot)
 			if err != nil {
