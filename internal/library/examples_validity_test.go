@@ -79,7 +79,7 @@ func TestPackExamplesGenerateTheirManifest(t *testing.T) {
 			continue
 		}
 		t.Run(pack.ID, func(t *testing.T) {
-			data, err := library.ExampleContent(pack.ID)
+			data, err := new(library.Examples).Content(pack.ID)
 			if err != nil {
 				t.Fatalf("ExampleContent: %v", err)
 			}

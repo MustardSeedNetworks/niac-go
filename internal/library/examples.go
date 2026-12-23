@@ -1,10 +1,12 @@
 package library
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"os"
 	"sort"
+	"sync"
 	"time"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/scenario"
@@ -30,7 +32,7 @@ type example struct {
 	useCase     string
 	deviceCount int
 	// sizeBytes is the YAML size for a template, and zero for a pack, whose
-	// document is generated on demand (a second or more for the larger ones)
+	// document is generated on first use (a second or more for the larger ones)
 	// and so is not known when the library is listed.
 	sizeBytes int64
 	modified  time.Time
@@ -74,9 +76,37 @@ func exampleCatalog() []example {
 	return out
 }
 
-// packContent generates a pack's scenario document. Generation is deterministic
-// and takes a second or more for the larger packs, which is why it happens on
-// request rather than when the library is listed.
+// Examples serves the shipped examples' documents and keeps each generated one
+// after its first use. Generating a pack takes a second or more, and it depends
+// only on the binary, so it never goes stale. The zero value is ready to use.
+type Examples struct {
+	mu     sync.Mutex
+	loaded map[string]func() ([]byte, error)
+}
+
+// Content returns a copy of a shipped example's unmodified document. Callers
+// that ask for a pack at once share one generation.
+func (e *Examples) Content(name string) ([]byte, error) {
+	found, ok := findExample(name)
+	if !ok {
+		return nil, fmt.Errorf("%w: %s", ErrNotFound, trimYAMLExt(name))
+	}
+	e.mu.Lock()
+	load, ok := e.loaded[found.name]
+	if !ok {
+		load = sync.OnceValues(found.content)
+		if e.loaded == nil {
+			e.loaded = make(map[string]func() ([]byte, error))
+		}
+		e.loaded[found.name] = load
+	}
+	e.mu.Unlock()
+	document, err := load()
+
+	return bytes.Clone(document), err
+}
+
+// packContent generates a pack's scenario document.
 func packContent(pack scenario.Pack) func() ([]byte, error) {
 	return func() ([]byte, error) {
 		result, err := scenario.Generate(pack.Request)
@@ -116,15 +146,6 @@ func findExample(name string) (example, bool) {
 func IsExample(name string) bool {
 	_, ok := findExample(name)
 	return ok
-}
-
-// ExampleContent returns the unmodified document of a shipped example.
-func ExampleContent(name string) ([]byte, error) {
-	found, ok := findExample(name)
-	if !ok {
-		return nil, fmt.Errorf("%w: %s", ErrNotFound, trimYAMLExt(name))
-	}
-	return found.content()
 }
 
 // exampleEntries lists the examples of catalog that no file in the library
@@ -173,7 +194,7 @@ func (l *Library) DuplicateExample(example, newName string) (string, error) {
 	if !IsExample(example) {
 		return "", fmt.Errorf("%w: %s", ErrNotFound, trimYAMLExt(example))
 	}
-	data, err := ExampleContent(example)
+	data, err := l.examples.Content(example)
 	if err != nil {
 		return "", err
 	}

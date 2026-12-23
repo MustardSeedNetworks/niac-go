@@ -250,24 +250,3 @@ func TestStartResolvesAPackNetworkWalk(t *testing.T) {
 		}
 	})
 }
-
-// The pack is built once per daemon; each caller gets a copy of its own.
-func TestExampleDocsBuildEachDocumentOnce(t *testing.T) {
-	exampleTestHost(t)
-	var docs exampleDocs
-	first, err := docs.startContent("hospital")
-	if err != nil {
-		t.Fatal(err)
-	}
-	first[0] = '#'
-	second, err := docs.startContent("hospital")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if second[0] == '#' {
-		t.Fatal("a caller's edit reached the next caller")
-	}
-	if len(docs.docs) != 1 {
-		t.Fatalf("built %d documents for one example, want 1", len(docs.docs))
-	}
-}

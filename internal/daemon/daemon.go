@@ -27,6 +27,7 @@ import (
 	"github.com/MustardSeedNetworks/niac-go/internal/capture"
 	"github.com/MustardSeedNetworks/niac-go/internal/config"
 	"github.com/MustardSeedNetworks/niac-go/internal/fabric"
+	"github.com/MustardSeedNetworks/niac-go/internal/library"
 	"github.com/MustardSeedNetworks/niac-go/internal/libraryroot"
 	"github.com/MustardSeedNetworks/niac-go/internal/logging"
 	"github.com/MustardSeedNetworks/niac-go/internal/protocols"
@@ -140,7 +141,7 @@ type Daemon struct {
 
 	// packInstallMu serialises library-content installs; see InstallPack.
 	packInstallMu sync.Mutex
-	examples      exampleDocs // shipped examples' start documents, each built once
+	examples      library.Examples // the generated scenario packs that were started
 
 	// policyMu guards cfg.AttachmentPolicies, which an administrator's
 	// approval extends at run time. It also serialises approvals, so two
