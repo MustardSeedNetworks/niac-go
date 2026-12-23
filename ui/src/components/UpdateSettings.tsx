@@ -11,9 +11,11 @@ import {
   checkForUpdate,
   fetchUpdateState,
   installUpdate,
+  rollBackUpdate,
   saveUpdateMode,
   type UpdateAttempt,
   type UpdateMode,
+  type UpdateRollback,
   type UpdateState,
 } from '../api/update';
 import { useScope } from '../contexts/ScopeContext';
@@ -43,9 +45,9 @@ export function UpdateSettings(): ReactElement {
   const [state, setState] = useState<UpdateState | null>(null);
   const [error, setError] = useState<ActionErrorWire | null>(null);
   const [busy, setBusy] = useState(false);
-  const [installing, setInstalling] = useState(false);
+  const [asking, setAsking] = useState<'install' | 'rollback' | null>(null);
   const [password, setPassword] = useState('');
-  const [installError, setInstallError] = useState<ActionErrorWire | null>(null);
+  const [askError, setAskError] = useState<ActionErrorWire | null>(null);
 
   const load = useCallback(() => {
     fetchUpdateState()
@@ -74,22 +76,22 @@ export function UpdateSettings(): ReactElement {
       return wasOff && mode !== 'off' ? checkForUpdate() : saved;
     });
 
-  const closeInstall = () => {
+  const close = () => {
     setPassword('');
-    setInstallError(null);
-    setInstalling(false);
+    setAskError(null);
+    setAsking(null);
   };
-  const confirmInstall = async () => {
+  const confirm = async () => {
     if (password === '' || busy) return;
     const entered = password;
     setPassword('');
     setBusy(true);
-    setInstallError(null);
+    setAskError(null);
     try {
-      setState(await installUpdate(entered));
-      setInstalling(false);
+      setState(await (asking === 'rollback' ? rollBackUpdate(entered) : installUpdate(entered)));
+      setAsking(null);
     } catch (err) {
-      setInstallError(toActionError(err));
+      setAskError(toActionError(err));
     } finally {
       setBusy(false);
     }
@@ -99,6 +101,7 @@ export function UpdateSettings(): ReactElement {
   const checking = settings !== undefined && settings.mode !== 'off';
   const availability = state?.availability ?? null;
   const attempt = state?.lastAttempt ?? null;
+  const rollback = state?.rollback ?? null;
 
   return (
     <div className="stack-sm" data-testid="update-settings">
@@ -172,7 +175,7 @@ export function UpdateSettings(): ReactElement {
               {t('updates.runActive')}
             </p>
           )}
-          {state?.requestPending ? (
+          {state?.requestPending && !state.rollbackPending ? (
             <p className="text-xs text-text-muted" data-testid="update-requested">
               {state.runActive ? t('updates.requestedWaiting') : t('updates.requested')}
             </p>
@@ -180,8 +183,8 @@ export function UpdateSettings(): ReactElement {
             <Button
               variant="primary"
               size="sm"
-              onClick={() => setInstalling(true)}
-              disabled={busy}
+              onClick={() => setAsking('install')}
+              disabled={busy || state?.rollbackPending}
               data-testid="update-install-open"
             >
               {t('updates.install')}
@@ -226,50 +229,118 @@ export function UpdateSettings(): ReactElement {
           {attempt.error ? ` ${attempt.error}` : ''}
         </p>
       )}
+      {state?.rollback && (
+        <Rollback
+          state={state}
+          rollback={state.rollback}
+          canAsk={isAdmin}
+          busy={busy}
+          onAsk={() => setAsking('rollback')}
+        />
+      )}
       <ActionFailure error={error} data-testid="update-error" />
 
       <Modal
-        open={installing}
-        onClose={closeInstall}
-        title={t('updates.confirmTitle')}
+        open={asking !== null}
+        onClose={close}
+        title={
+          asking === 'rollback'
+            ? t('updates.rollbackConfirmTitle', { version: rollback?.version ?? '' })
+            : t('updates.confirmTitle')
+        }
         closeLabel={dialogLabels.closeLabel}
         busy={busy}
         closeOnBackdrop={false}
-        data-testid="update-install-dialog"
+        data-testid={asking === 'rollback' ? 'update-rollback-dialog' : 'update-install-dialog'}
         footer={
           <>
-            <Button onClick={closeInstall} disabled={busy} data-autofocus="">
+            <Button onClick={close} disabled={busy} data-autofocus="">
               {dialogLabels.cancelLabel}
             </Button>
             <Button
-              variant="primary"
-              onClick={() => void confirmInstall()}
+              variant={asking === 'rollback' ? 'destructive' : 'primary'}
+              onClick={() => void confirm()}
               loading={busy}
               disabled={password === ''}
-              data-testid="update-install-confirm"
+              data-testid={
+                asking === 'rollback' ? 'update-rollback-confirm' : 'update-install-confirm'
+              }
             >
-              {t('updates.install')}
+              {asking === 'rollback'
+                ? t('updates.rollback', { version: rollback?.version ?? '' })
+                : t('updates.install')}
             </Button>
           </>
         }
       >
         <div className="stack">
-          <p data-testid="update-install-warning">
-            {state?.runActive ? t('updates.confirmWaits') : t('updates.confirmRestarts')}
-          </p>
+          {asking === 'rollback' ? (
+            <Alert tone="warning" data-testid="update-rollback-warning">
+              <p>{t('updates.rollbackWarning', rollbackValues(rollback))}</p>
+              <p>{t('updates.rollbackLeaked')}</p>
+            </Alert>
+          ) : (
+            <p data-testid="update-install-warning">
+              {state?.runActive ? t('updates.confirmWaits') : t('updates.confirmRestarts')}
+            </p>
+          )}
           <StepUpPasswordField
-            error={stepUpRefusal(installError)}
+            error={stepUpRefusal(askError)}
             value={password}
             onChange={setPassword}
             disabled={busy}
-            onSubmit={() => void confirmInstall()}
+            onSubmit={() => void confirm()}
           />
           <ActionFailure
-            error={stepUpRefusal(installError) === undefined ? installError : null}
+            error={stepUpRefusal(askError) === undefined ? askError : null}
             data-testid="update-install-error"
           />
         </div>
       </Modal>
+    </div>
+  );
+}
+
+function rollbackValues(rollback: UpdateRollback | null) {
+  return { version: rollback?.version ?? '', at: rollback ? formatTime(rollback.at) : '' };
+}
+
+/** The last update, which an administrator can take back while none waits. */
+function Rollback(props: {
+  state: UpdateState;
+  rollback: UpdateRollback;
+  canAsk: boolean;
+  busy: boolean;
+  onAsk: () => void;
+}): ReactElement {
+  const { t } = useTranslation('settings');
+  const { state, busy } = props;
+  const values = rollbackValues(props.rollback);
+  return (
+    <div className="stack-sm" data-testid="update-rollback">
+      <p className="text-xs text-text-muted">{t('updates.rollbackWhat', values)}</p>
+      {state.rollbackPending ? (
+        <p className="text-xs text-text-muted" data-testid="update-rollback-requested">
+          {t('updates.rollbackRequested')}
+        </p>
+      ) : (
+        props.canAsk && (
+          <Button
+            variant="destructive"
+            size="sm"
+            onClick={props.onAsk}
+            disabled={busy || state.runActive || state.requestPending}
+            data-testid="update-rollback-open"
+          >
+            {t('updates.rollback', values)}
+          </Button>
+        )
+      )}
+      {props.canAsk && state.runActive && !state.rollbackPending && (
+        <p className="text-xs text-text-muted" data-testid="update-rollback-run-active">
+          {t('updates.rollbackRunActive')}
+        </p>
+      )}
     </div>
   );
 }

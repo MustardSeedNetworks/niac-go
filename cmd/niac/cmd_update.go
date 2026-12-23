@@ -62,7 +62,8 @@ An update never stops a running simulation. Run by hand, it says so and
 installs nothing. An Install request or an automatic install waits, and runs
 as soon as the last simulation is stopped.
 
-The previous version comes back only when an update fails or was cut off. The
+The previous version comes back when an update fails or was cut off, or when an
+administrator presses Roll back in Settings > About. The
 data directory is then as it was before the update, except for the log, the
 administrator's sign-in, the API token file and, on Windows, the approved
 interfaces: a password changed or a token removed since the update stays that
@@ -70,8 +71,8 @@ way. The next update deletes the copy the last one kept.
 
 --scheduled is what the update triggers run (the niac-update timer and path
 units on Linux, com.niac.update on macOS, the scheduled task on Windows). It
-installs only when an administrator pressed Install or the mode is automatic,
-and otherwise exits before any network call.
+acts only when an administrator pressed Install or Roll back or the mode is
+automatic, and otherwise exits before any network call.
 
 A power failure can cut an update off. --settle is what the boot trigger runs
 after the next start: it finishes the update or puts the previous version back,

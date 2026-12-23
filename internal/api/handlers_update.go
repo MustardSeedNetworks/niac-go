@@ -3,6 +3,7 @@
 package api
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"net/http"
@@ -44,7 +45,11 @@ type UpdateState struct {
 	// CutShort is an attempt that began and never ended, by a power failure say.
 	CutShort       bool `json:"cutShort"`
 	RequestPending bool `json:"requestPending"`
-	RunActive      bool `json:"runActive"`
+	// RollbackPending is a pending request to go back, not to install.
+	RollbackPending bool `json:"rollbackPending"`
+	// Rollback is the last update, while it can be taken back.
+	Rollback  *update.RollbackPoint `json:"rollback"`
+	RunActive bool                  `json:"runActive"`
 }
 
 // openUpdateChecker builds the look for a newer release (ADR 0012) over the
@@ -84,11 +89,20 @@ func (s *Server) registerUpdateRoutes(reg *route.Registrar) {
 			CSRF:    true,
 			Scope:   scopeAdmin,
 		},
-		// Installing changes the host, so it takes a password step-up like
+		// Installing and going back change the host, so they take a password step-up like
 		// every other host action (ADR 0010).
 		{
 			Path:    "/api/v1/update/install",
 			Handler: s.requireStepUp(s.handleUpdateInstall),
+			Auth:    true,
+			Methods: []string{http.MethodPost},
+			Limiter: limitWrite,
+			CSRF:    true,
+			Scope:   scopeAdmin,
+		},
+		{
+			Path:    "/api/v1/update/rollback",
+			Handler: s.requireStepUp(s.handleUpdateRollback),
 			Auth:    true,
 			Methods: []string{http.MethodPost},
 			Limiter: limitWrite,
@@ -207,28 +221,79 @@ func (s *Server) handleUpdateInstall(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	user := auth.UserFromContext(r.Context())
-	err = update.SaveRequest(s.cfg.DataDir, update.Request{
-		Action:      update.ActionInstall,
-		Trigger:     update.TriggerRequest,
-		RequestedAt: time.Now().UTC(),
-		By:          user,
-	})
+	err = s.saveUpdateRequest(update.ActionInstall, user)
 	s.updateMu.Unlock()
 	if err != nil {
-		writeAPIError(w, r, apierr.Wrap(err, apierr.Internal, "The install request could not be saved.",
-			"Check that the service account can write its data directory; the service log names the file."))
+		writeAPIError(w, r, err)
 		return
 	}
 	s.logger.InfoContext(r.Context(), "update requested",
 		"event", "update.requested", "user", user, "running", avail.Running, "latest", avail.Latest,
 		"run_active", s.runActive())
-	if s.startUpdateTrigger != nil {
-		if err = s.startUpdateTrigger(r.Context()); err != nil {
-			s.logger.WarnContext(r.Context(), "the update trigger did not start; its daily run takes the request",
-				"event", "update.trigger_failed", "error", err)
-		}
-	}
+	s.triggerUpdate(r.Context())
 	s.writeUpdateState(w, r, http.StatusAccepted)
+}
+
+// handleUpdateRollback asks the root-owned update trigger to restore the release,
+// and the data, from before the last update. The verb restores only what it kept
+// itself; the request names nothing. It needs no network, so updates may be off.
+func (s *Server) handleUpdateRollback(w http.ResponseWriter, r *http.Request) {
+	if s.updates == nil {
+		writeAPIError(w, r, errDaemonRequired)
+		return
+	}
+	point, found, err := update.LoadRollbackPoint(s.cfg.DataDir)
+	switch {
+	case err != nil:
+		writeAPIError(w, r, updateFileUnreadable(err))
+		return
+	case !found:
+		writeAPIError(w, r, apierr.New(apierr.Conflict, "There is no update to take back.",
+			"NIAC keeps the previous version after an update, until it is used."))
+		return
+	case s.runActive():
+		// It would wait like an install, and discard what was saved meanwhile.
+		writeAPIError(w, r, apierr.New(apierr.Conflict, "A simulation is running.",
+			"Stop the simulation, then roll back."))
+		return
+	}
+	user := auth.UserFromContext(r.Context())
+	s.updateMu.Lock()
+	err = s.saveUpdateRequest(update.ActionRollback, user)
+	s.updateMu.Unlock()
+	if err != nil {
+		writeAPIError(w, r, err)
+		return
+	}
+	s.logger.InfoContext(r.Context(), "update rollback requested",
+		"event", "update.rollback_requested", "user", user,
+		"running", point.ReplacedBy, "restores", point.Version, "since", point.At)
+	s.triggerUpdate(r.Context())
+	s.writeUpdateState(w, r, http.StatusAccepted)
+}
+
+// saveUpdateRequest leaves a request for the update trigger. The caller holds
+// updateMu.
+func (s *Server) saveUpdateRequest(action update.Action, user string) error {
+	err := update.SaveRequest(s.cfg.DataDir, update.Request{
+		Action: action, Trigger: update.TriggerRequest, RequestedAt: time.Now().UTC(), By: user,
+	})
+	if err != nil {
+		return apierr.Wrap(err, apierr.Internal, "The update request could not be saved.",
+			"Check that the service account can write its data directory; the service log names the file.")
+	}
+
+	return nil
+}
+
+func (s *Server) triggerUpdate(ctx context.Context) {
+	if s.startUpdateTrigger == nil {
+		return
+	}
+	if err := s.startUpdateTrigger(ctx); err != nil {
+		s.logger.WarnContext(ctx, "the update trigger did not start; its daily run takes the request",
+			"event", "update.trigger_failed", "error", err)
+	}
 }
 
 func (s *Server) writeUpdateState(w http.ResponseWriter, r *http.Request, status int) {
@@ -263,8 +328,18 @@ func (s *Server) updateState() (UpdateState, error) {
 		state.LastAttempt = &status
 		state.CutShort = status.CutShort(time.Now())
 	}
-	if _, state.RequestPending, err = update.PendingRequest(dataDir); err != nil {
+	pending, requested, err := update.PendingRequest(dataDir)
+	if err != nil {
 		return UpdateState{}, updateFileUnreadable(err)
+	}
+	state.RequestPending = requested
+	state.RollbackPending = requested && pending.Action == update.ActionRollback
+	point, kept, err := update.LoadRollbackPoint(dataDir)
+	if err != nil {
+		return UpdateState{}, updateFileUnreadable(err)
+	}
+	if kept {
+		state.Rollback = &point
 	}
 	return state, nil
 }

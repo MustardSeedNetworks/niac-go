@@ -3,7 +3,7 @@ import { expect, type Page, test } from '@playwright/test';
 /**
  * ADR 0012: Settings > About > Updates. The mode is Off, Check and notify, or
  * Install automatically; a newer release shows its version and notes, and an
- * administrator can install it.
+ * administrator can install it, or roll the last update back.
  * The update API is mocked here: the browser must never reach a real release
  * server, and the daemon's side is covered by internal/api's update tests.
  */
@@ -19,6 +19,8 @@ interface MockState {
   } | null;
   lastAttempt: null;
   requestPending: boolean;
+  rollbackPending: boolean;
+  rollback: { version: string; replacedBy: string; at: string } | null;
   runActive: boolean;
 }
 
@@ -61,6 +63,8 @@ const OFF: MockState = {
   lastAttempt: null,
   cutShort: false,
   requestPending: false,
+  rollbackPending: false,
+  rollback: null,
   runActive: false,
 };
 
@@ -119,4 +123,28 @@ test('anyone else sees the notice but no Install', async ({ page }) => {
   await expect(page.getByTestId('update-install-open')).toHaveCount(0);
   await expect(page.getByTestId('update-install-admin-only')).toBeVisible();
   await expect(page.getByTestId('update-mode-check')).toBeDisabled();
+});
+
+test('an administrator rolls the last update back with the password', async ({ page }) => {
+  await page.route('**/api/v1/auth/scope', (route) => route.fulfill({ json: { scope: 'admin' } }));
+  const state = await mockUpdates(page, {
+    ...OFF,
+    rollback: { version: '0.9.0', replacedBy: '1.0.0', at: '2026-12-14T03:00:00Z' },
+  });
+  await page.route('**/api/v1/auth/step-up', (route) =>
+    route.fulfill({ json: { token: 'step-up', expiresAt: '2026-12-15T11:00:00Z' } }),
+  );
+  await page.route('**/api/v1/update/rollback', async (route) => {
+    expect(route.request().headers()['x-niac-step-up']).toBe('step-up');
+    Object.assign(state, { requestPending: true, rollbackPending: true });
+    await route.fulfill({ status: 202, json: state });
+  });
+  await openUpdates(page);
+
+  await page.getByTestId('update-rollback-open').click();
+  const dialog = page.getByTestId('update-rollback-dialog');
+  await expect(dialog.getByTestId('update-rollback-warning')).toContainText('discarded');
+  await dialog.getByTestId('step-up-password').fill('correct horse battery staple 42');
+  await dialog.getByTestId('update-rollback-confirm').click();
+  await expect(page.getByTestId('update-rollback-requested')).toBeVisible();
 });
