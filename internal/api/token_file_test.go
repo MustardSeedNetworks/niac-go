@@ -1,0 +1,259 @@
+// SPDX-License-Identifier: BUSL-1.1
+
+package api
+
+import (
+	"bytes"
+	"context"
+	"log/slog"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/MustardSeedNetworks/niac-go/internal/api/tokenstore"
+	"github.com/MustardSeedNetworks/niac-go/internal/tokenfile"
+)
+
+const oldFormatToken = "old-format-token-0123456789-0123456789"
+
+func oldFormatFile(t *testing.T) string {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "tokens.json")
+	old := `{"tokens":[{"value":"` + oldFormatToken + `","scope":"admin"}]}`
+	if err := os.WriteFile(path, []byte(old), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	return path
+}
+
+// An update onto a file from an earlier release must come up, or it would roll
+// back every time. It comes up without that token, never without protection.
+func TestOldTokenFileStartsWithoutItsTokens(t *testing.T) {
+	path := oldFormatFile(t)
+	server := NewServer(ServerConfig{
+		DataDir: t.TempDir(), CertDir: t.TempDir(), LibraryRoot: t.TempDir(),
+		TokenFile: path, Token: "env-token-0123456789",
+	})
+	t.Cleanup(server.csrf.Stop)
+	if server.tokenFileErr != nil {
+		t.Fatalf("Start would refuse: %v", server.tokenFileErr)
+	}
+	handler := server.apiHandler()
+	for _, token := range []string{oldFormatToken, "env-token-0123456789", "", "niac"} {
+		if code := getWith(handler, "/api/v1/stats", token).Code; code != http.StatusUnauthorized {
+			t.Errorf("a request with %q = %d, want 401", token, code)
+		}
+	}
+	server.SetTokens([]tokenstore.ScopedToken{
+		{Value: "writer-token", Scope: tokenstore.ScopeReadWrite}, {Value: "admin-token", Scope: tokenstore.ScopeAdmin},
+	})
+	if code := getWith(handler, "/api/v1/api-tokens", "writer-token").Code; code != http.StatusForbidden {
+		t.Errorf("a read-write token reads which tokens are not accepted: %d, want 403", code)
+	}
+	body := getWith(handler, "/api/v1/api-tokens", "admin-token").Body.String()
+	if !containsAll(body, `"notAccepted":1`, "tokens.json") || strings.Contains(body, oldFormatToken) {
+		t.Errorf("api-tokens = %s", body)
+	}
+}
+
+func getWith(handler http.Handler, path, token string) *httptest.ResponseRecorder {
+	req := httptest.NewRequest(http.MethodGet, path, nil)
+	req.Header.Set("Authorization", "Bearer "+token)
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec, req)
+
+	return rec
+}
+
+// watchedServer is a server that has loaded the token file at path and checks it
+// every few milliseconds until the test ends.
+func watchedServer(t *testing.T, path string, logs *syncBuffer) *Server {
+	t.Helper()
+	server := &Server{cfg: ServerConfig{TokenFile: path}, logger: slog.New(slog.NewTextHandler(logs, nil))}
+	if _, err := server.ReloadTokensFromFile(); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	done := make(chan error, 1)
+	go func() { done <- server.tokenFileLoop(ctx, 5*time.Millisecond) }()
+	t.Cleanup(func() {
+		cancel()
+		if err := <-done; err != nil {
+			t.Error(err)
+		}
+	})
+
+	return server
+}
+
+type syncBuffer struct {
+	mu  sync.Mutex
+	buf bytes.Buffer
+}
+
+func (b *syncBuffer) Write(p []byte) (int, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.buf.Write(p)
+}
+
+func (b *syncBuffer) String() string {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.buf.String()
+}
+
+func (s *Server) tokenFileProblem() string {
+	s.tokenFile.mu.Lock()
+	defer s.tokenFile.mu.Unlock()
+	return s.tokenFile.problem
+}
+
+func editTokens(t *testing.T, path string, change func(*tokenfile.File) error) {
+	t.Helper()
+	if err := tokenfile.EditFile(path, change); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func labEntry(t *testing.T) tokenfile.Entry {
+	t.Helper()
+	entry, err := tokenfile.NewEntry("lab", oldFormatToken, "read-write")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	return entry
+}
+
+// restoreTokenFile puts a good file with the lab token at path, however it was
+// spoiled.
+func restoreTokenFile(t *testing.T, path string) {
+	t.Helper()
+	if err := os.RemoveAll(path); err != nil {
+		t.Fatal(err)
+	}
+	editTokens(t, path, func(f *tokenfile.File) error { return f.Add(labEntry(t)) })
+}
+
+// A file that is deleted, damaged or open to others while the server runs stops
+// working, and works again once it loads.
+func TestTokenFileChangesApplyWithoutARestart(t *testing.T) {
+	for name, spoil := range map[string]func(path string) error{
+		"deleted":        os.Remove,
+		"damaged":        func(path string) error { return os.WriteFile(path, []byte("{"), 0o600) },
+		"open to others": func(path string) error { return os.Chmod(path, 0o644) },
+	} {
+		t.Run(name, func(t *testing.T) {
+			path := oldFormatFile(t)
+			var logs syncBuffer
+			server := watchedServer(t, path, &logs)
+			accepts := func() bool { _, ok := server.tokens.Lookup(oldFormatToken); return ok }
+
+			editTokens(t, path, func(f *tokenfile.File) error { return f.Add(labEntry(t)) })
+			eventually(t, "the converted token signs in", accepts)
+
+			if err := spoil(path); err != nil {
+				t.Fatal(err)
+			}
+			eventually(t, "the token stops working", func() bool { return !accepts() })
+			if server.tokenFileProblem() == "" {
+				t.Error("Settings does not say why")
+			}
+
+			restoreTokenFile(t, path)
+			eventually(t, "the token works again", accepts)
+			if problem := server.tokenFileProblem(); problem != "" {
+				t.Errorf("Settings still says %q", problem)
+			}
+			editTokens(t, path, func(f *tokenfile.File) error { f.Revoke("lab"); return nil })
+			eventually(t, "the revoked token stops working", func() bool { return !accepts() })
+
+			got := logs.String()
+			if !strings.Contains(got, "auth.token_file.refused") || strings.Contains(got, oldFormatToken) {
+				t.Errorf("logs = %s", got)
+			}
+		})
+	}
+}
+
+// Replacing the file, however often, is never taken for deleting it, and
+// neither is one check that finds it missing.
+func TestReplacingTheTokenFileKeepsItsTokens(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "tokens.json")
+	editTokens(t, path, func(f *tokenfile.File) error { return f.Add(labEntry(t)) })
+	var logs syncBuffer
+	server := watchedServer(t, path, &logs)
+	for i := range 100 {
+		editTokens(t, path, func(f *tokenfile.File) error {
+			entry, err := tokenfile.NewEntry("t"+strconv.Itoa(i), tokenfile.NewToken(), "read-only")
+			if err != nil {
+				return err
+			}
+			return f.Add(entry)
+		})
+		if _, ok := server.tokens.Lookup(oldFormatToken); !ok {
+			t.Fatalf("the token stopped working at edit %d: %s", i, logs.String())
+		}
+	}
+
+	still := &Server{cfg: ServerConfig{TokenFile: path}, logger: slog.New(slog.DiscardHandler)}
+	if _, err := still.ReloadTokensFromFile(); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(path, path+".moved"); err != nil {
+		t.Fatal(err)
+	}
+	still.checkTokenFile()
+	if _, ok := still.tokens.Lookup(oldFormatToken); !ok {
+		t.Error("one check that missed the file revoked its tokens")
+	}
+	still.checkTokenFile()
+	if _, ok := still.tokens.Lookup(oldFormatToken); ok {
+		t.Error("the tokens of a file that is gone still work")
+	}
+}
+
+// A change with the size and time of the file before it, or made before the
+// loop starts, still counts.
+func TestTokenFileChangeIsSeenByItsContent(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "tokens.json")
+	editTokens(t, path, func(f *tokenfile.File) error { return f.Add(labEntry(t)) })
+	server := &Server{cfg: ServerConfig{TokenFile: path}, logger: slog.New(slog.DiscardHandler)}
+	if _, err := server.ReloadTokensFromFile(); err != nil {
+		t.Fatal(err)
+	}
+	info, err := os.Stat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	editTokens(t, path, func(f *tokenfile.File) error { f.Tokens[0].Scope = "read-only "; return nil })
+	if err = os.Chtimes(path, info.ModTime(), info.ModTime()); err != nil {
+		t.Fatal(err)
+	}
+	if after, statErr := os.Stat(path); statErr != nil || after.Size() != info.Size() {
+		t.Fatalf("the test's edit changed the size: %v", statErr)
+	}
+	server.checkTokenFile()
+	if scope, ok := server.tokens.Lookup(oldFormatToken); !ok || scope != tokenstore.ScopeReadOnly {
+		t.Errorf("scope = %v, %v; want the new one", scope, ok)
+	}
+}
+
+func eventually(t *testing.T, what string, ready func() bool) {
+	t.Helper()
+	for range 1000 {
+		if ready() {
+			return
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	t.Fatalf("timed out waiting: %s", what)
+}

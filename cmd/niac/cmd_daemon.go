@@ -109,7 +109,7 @@ func addDaemonCommand(root *cobra.Command, services *serviceOptions, info versio
   export NIAC_API_TOKEN=$(openssl rand -base64 32)
   niac daemon
 
-  # Use a token file with scoped tokens (read-only / read-write)
+  # Use a token file with scoped tokens (see 'niac token')
   niac daemon --token-file /etc/niac/tokens.json
 
   # Permit routed labs on an operator-managed access port
@@ -189,8 +189,7 @@ func addDaemonCommand(root *cobra.Command, services *serviceOptions, info versio
 	daemonCmd.Flags().
 		StringVar(&options.tokenFile, "token-file", "",
 			"Path to a 0600 JSON file with scoped tokens (overrides --api-token / NIAC_API_TOKEN). "+
-				"Schema: {\"tokens\":[{\"value\":\"...\",\"scope\":\"read-only|read-write\"}]}. "+
-				"Re-read on SIGHUP.")
+				"Manage it with 'niac token'; a change takes effect within seconds.")
 
 	root.AddCommand(daemonCmd)
 }
@@ -480,8 +479,8 @@ func runDaemonRestarting(options *daemonOptions, info versionInfo) error {
 // (which it also watches), its TLS certificate (which it also watches) and
 // its configured token source. The daemon returns (count, error); we log either outcome
 // with the scope breakdown but never log the token values themselves.
-// On error the previous tokens stay active — a broken token file must
-// not lock the operator out of their running daemon.
+// On error no API token is accepted; the operator still gets in with a browser
+// session or the local command line.
 func handleSIGHUP(hupChan <-chan os.Signal, done <-chan struct{}, d *daemon.Daemon) {
 	for {
 		select {
@@ -497,7 +496,7 @@ func handleSIGHUP(hupChan <-chan os.Signal, done <-chan struct{}, d *daemon.Daem
 			count, err := d.ReloadTokens()
 			if err != nil {
 				logging.Errorf(
-					"SIGHUP: token reload failed (%v); previous tokens remain active",
+					"SIGHUP: token reload failed (%v); no API token is accepted until the file loads",
 					err,
 				)
 				continue

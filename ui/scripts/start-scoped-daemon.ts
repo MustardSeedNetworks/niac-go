@@ -1,4 +1,5 @@
 import { spawn } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -6,8 +7,9 @@ import { join } from 'node:path';
 const directory = mkdtempSync(join(tmpdir(), 'niac-scope-e2e-'));
 const tokenFile = join(directory, 'tokens.json');
 const tokens = ['read-only', 'read-write', 'admin'].map((scope) => ({
+  name: scope,
+  sha256: createHash('sha256').update(`niac-scope-test-${scope}`).digest('hex'),
   scope,
-  value: `niac-scope-test-${scope}`,
 }));
 writeFileSync(tokenFile, JSON.stringify({ tokens }), { mode: 0o600 });
 const child = spawn(

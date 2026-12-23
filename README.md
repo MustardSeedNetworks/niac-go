@@ -96,6 +96,7 @@ sudo -H ./niac daemon
 | `niac simulation` | Control scenarios through the running NIAC daemon |
 | `niac status` | Query the status of a running NIAC simulation |
 | `niac support-bundle <bundle.tar.gz>` | Collect redacted diagnostics for support |
+| `niac token` | Manage API tokens for scripts |
 | `niac topology` | Network topology management commands |
 | `niac update` | Install the newest NIAC release in place, or set the update mode |
 | `niac validate <config-file>` | Validate a NIAC configuration file |

@@ -6,13 +6,11 @@ package tokenstore
 import (
 	"crypto/sha256"
 	"crypto/subtle"
-	"encoding/json"
-	"errors"
-	"fmt"
-	"path/filepath"
 	"strings"
 	"sync"
 	"sync/atomic"
+
+	"github.com/MustardSeedNetworks/niac-go/internal/tokenfile"
 )
 
 // TokenScope is a coarse permission level applied to bearer tokens.
@@ -56,12 +54,12 @@ func (s TokenScope) String() string {
 	}
 }
 
-// ScopedToken pairs a raw bearer token value with the scope it carries.
-// Used as the input to NewTokenStore / TokenStore.Replace and as the
-// decoded shape of one entry in the token-file JSON.
+// ScopedToken is one bearer token and the scope it carries. A token from the
+// token file is known only by its Digest; one from the environment by its Value.
 type ScopedToken struct {
-	Value string
-	Scope TokenScope
+	Value  string
+	Digest [sha256.Size]byte
+	Scope  TokenScope
 }
 
 // tokenSnapshot is the immutable read-side view of the token store. The
@@ -89,20 +87,6 @@ type TokenStore struct {
 	mu  sync.Mutex
 }
 
-// ErrTokenFileWorldReadable is returned when the configured token file
-// has mode bits wider than 0o600. Loading is refused to avoid a token
-// disclosure via other local users.
-var ErrTokenFileWorldReadable = errors.New("token file has wider-than-0600 permissions; refusing to load")
-
-// ErrInvalidTokenScope is returned when a token-file entry declares a
-// scope value the daemon does not understand.
-var ErrInvalidTokenScope = errors.New("invalid token scope")
-
-// ErrEmptyTokenValue is returned when a token-file entry has an empty
-// "value" field. An empty token would degrade the auth check to an
-// always-pass branch, so we refuse to load.
-var ErrEmptyTokenValue = errors.New("token value must be non-empty")
-
 // NewTokenStore returns a store seeded with the provided tokens. Pass
 // nil or an empty slice for an unauthenticated server (the auth
 // middleware treats an empty store as "no auth configured", matching
@@ -119,6 +103,10 @@ func NewTokenStore(initial []ScopedToken) *TokenStore {
 func buildSnapshot(tokens []ScopedToken) *tokenSnapshot {
 	snap := &tokenSnapshot{byHash: make(map[[sha256.Size]byte]TokenScope, len(tokens))}
 	for _, tok := range tokens {
+		if tok.Digest != ([sha256.Size]byte{}) {
+			snap.byHash[tok.Digest] = tok.Scope
+			continue
+		}
 		if tok.Value == "" {
 			// Defensive — Load() rejects this upstream, but NewTokenStore
 			// is a public API that can be called directly so we mirror
@@ -213,81 +201,20 @@ func (s *TokenStore) Replace(tokens []ScopedToken) {
 	s.cur.Store(buildSnapshot(tokens))
 }
 
-// tokenFileSchema is the on-disk JSON shape of a token file. The exact
-// schema is documented in the daemon flag help and in the Wave 2 PR
-// body: `{"tokens":[{"value":"...","scope":"read-only|read-write"}]}`.
-type tokenFileSchema struct {
-	Tokens []tokenFileEntry `json:"tokens"`
-}
-
-type tokenFileEntry struct {
-	Value string `json:"value"`
-	Scope string `json:"scope"`
-}
-
-// LoadTokenFile reads and validates a token JSON file from disk.
-//
-// On Unix the file mode must be exactly 0o600 or narrower. A wider mode
-// (0o644, 0o666, ...) is a configuration error and the function returns
-// ErrTokenFileWorldReadable so the caller can keep the previous tokens active
-// rather than swapping in a possibly-exposed file. Symlinks are followed by
-// os.Stat, so operators who want to lock that down can chmod the target.
-//
-// Windows reports a mode of 0o666 for every file, so there the file is judged
-// by its owner and ACL instead; see readTokenFile.
-//
-// The path is filepath.Clean()'d before any filesystem call so static
-// analysers can see the input is sanitised. Operators choose the
-// path via --token-file or NIAC_API_TOKEN_FILE, so a traversal-style
-// argument is operator self-harm rather than an attack vector.
-func LoadTokenFile(path string) ([]ScopedToken, error) {
-	return loadTokenFile(path, readTokenFile)
-}
-
-// loadTokenFile is LoadTokenFile with the file read injected, so the Windows
-// tests can trust the account that owns their temporary directory.
-func loadTokenFile(path string, read func(path string) ([]byte, error)) ([]ScopedToken, error) {
-	cleanPath := filepath.Clean(path)
-	raw, err := read(cleanPath)
-	if err != nil {
-		return nil, err
-	}
-	var decoded tokenFileSchema
-	if jsonErr := json.Unmarshal(raw, &decoded); jsonErr != nil {
-		return nil, fmt.Errorf("parse token file %q: %w", cleanPath, jsonErr)
-	}
-	tokens := make([]ScopedToken, 0, len(decoded.Tokens))
-	for i, entry := range decoded.Tokens {
-		if entry.Value == "" {
-			return nil, fmt.Errorf("token file %q entry %d: %w", cleanPath, i, ErrEmptyTokenValue)
+// FromFile returns the tokens of file that NIAC admits, and how many entries it
+// does not because they are in the format of earlier releases.
+func FromFile(file tokenfile.File) ([]ScopedToken, int) {
+	accepted, old := file.Accepted()
+	tokens := make([]ScopedToken, 0, len(accepted))
+	for _, token := range accepted {
+		for _, scope := range []TokenScope{ScopeReadOnly, ScopeReadWrite, ScopeAdmin} {
+			if token.Scope == scope.String() {
+				tokens = append(tokens, ScopedToken{Digest: token.Digest, Scope: scope})
+			}
 		}
-		scope, scopeErr := parseScope(entry.Scope)
-		if scopeErr != nil {
-			return nil, fmt.Errorf("token file %q entry %d: %w", cleanPath, i, scopeErr)
-		}
-		tokens = append(tokens, ScopedToken{Value: entry.Value, Scope: scope})
 	}
-	return tokens, nil
-}
 
-// parseScope normalises the JSON scope field to a TokenScope. Hyphen
-// and underscore forms are both accepted because operators frequently
-// transcribe the value by hand.
-func parseScope(s string) (TokenScope, error) {
-	switch strings.ToLower(strings.TrimSpace(s)) {
-	case "read-only", "readonly", "read_only", "ro":
-		return ScopeReadOnly, nil
-	case "read-write", "readwrite", "read_write", "rw", "":
-		// Empty defaults to read-write for back-compat with the Wave 1
-		// single-token model — an operator hand-crafting the file who
-		// forgets the scope key should get the safer, Wave-1-equivalent
-		// behaviour rather than a load failure.
-		return ScopeReadWrite, nil
-	case "admin":
-		return ScopeAdmin, nil
-	default:
-		return 0, fmt.Errorf("%w: %q", ErrInvalidTokenScope, s)
-	}
+	return tokens, old
 }
 
 // RequiredScopeForMethod returns the minimum scope needed to serve a

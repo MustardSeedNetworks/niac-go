@@ -80,6 +80,11 @@ Complete command-line reference for NIAC-Go.
 - [`niac simulation stop`](#niac-simulation-stop) — stop one running scenario
 - [`niac status`](#niac-status) — query the status of a running NIAC simulation
 - [`niac support-bundle`](#niac-support-bundle) — collect redacted diagnostics for support
+- [`niac token`](#niac-token) — manage API tokens for scripts
+- [`niac token create`](#niac-token-create) — make a token, print it once and add it to the token file
+- [`niac token hash`](#niac-token-hash) — turn an existing token into a token file entry
+- [`niac token list`](#niac-token-list) — list the tokens in the token file by name and scope
+- [`niac token revoke`](#niac-token-revoke) — remove a token from the token file
 - [`niac topology`](#niac-topology) — network topology management commands
 - [`niac topology export`](#niac-topology-export) — export current network topology
 - [`niac update`](#niac-update) — install the newest NIAC release in place, or set the update mode
@@ -793,7 +798,7 @@ Flags:
       --storage-keep int                Run history records to keep, pruned oldest first on start (0 keeps every run) (default 500)
       --tls-cert string                 Operator certificate chain (PEM) to serve instead of the self-signed one; needs --tls-key (default: NIAC_TLS_CERT)
       --tls-key string                  Private key (PEM) for --tls-cert (default: NIAC_TLS_KEY)
-      --token-file string               Path to a 0600 JSON file with scoped tokens (overrides --api-token / NIAC_API_TOKEN). Schema: {"tokens":[{"value":"...","scope":"read-only|read-write"}]}. Re-read on SIGHUP.
+      --token-file string               Path to a 0600 JSON file with scoped tokens (overrides --api-token / NIAC_API_TOKEN). Manage it with 'niac token'; a change takes effect within seconds.
       --webhook-allowed-host strings    Hostname allowed as alert webhook destination (repeatable; if any are set, all webhook URLs must match exactly). When unset, the existing private-IP/blocked-hostname filter is used.
 ```
 
@@ -810,7 +815,7 @@ niac daemon --listen 0.0.0.0
 export NIAC_API_TOKEN=$(openssl rand -base64 32)
 niac daemon
 
-# Use a token file with scoped tokens (read-only / read-write)
+# Use a token file with scoped tokens (see 'niac token')
 niac daemon --token-file /etc/niac/tokens.json
 
 # Permit routed labs on an operator-managed access port
@@ -2174,6 +2179,154 @@ niac support-bundle niac-support.tar.gz --log C:\ProgramData\NiAC\logs\niac.log
 niac support-bundle niac-support.tar.gz --config office.yaml
 ```
 
+### `niac token`
+
+Manage API tokens for scripts.
+
+```text
+niac token
+```
+
+```text
+Manage the API tokens scripts and other programs sign in to the daemon with.
+
+The token file holds the name, scope and SHA-256 digest of each token, never the
+token itself. 'niac token create' prints a new token once: keep it where the
+script reads it, because NIAC cannot show it again.
+
+Scopes: read-only sees every page without the credentials on it, read-write
+also changes scenarios and runs them, admin also replaces the configuration and
+the library.
+
+The file is the one --token-file names, else NIAC_API_TOKEN_FILE, else the one
+the daemon on this host uses if it is directly in its data directory. The daemon
+applies a change within seconds, without a restart. It refuses a file other
+accounts can read or write.
+```
+
+Flags:
+
+```text
+      --token-file string   Token file to use (default: the daemon's)
+```
+
+Examples:
+
+```bash
+# Make a token that can only read
+sudo niac token create --name dashboard --scope read-only
+
+# See which tokens there are
+sudo niac token list
+
+# Stop accepting one
+sudo niac token revoke --name dashboard
+```
+
+### `niac token create`
+
+Make a token, print it once and add it to the token file.
+
+```text
+niac token create [flags]
+```
+
+```text
+Make a random token, add its digest to the token file and print the token.
+It is printed this once: NIAC keeps only the digest.
+```
+
+Flags:
+
+```text
+      --name string    Name to know the token by: letters, digits, dots, dashes, underscores
+      --scope string   What it may do: "read-only", "read-write" or "admin"
+```
+
+Examples:
+
+```bash
+sudo niac token create --name backup-script --scope read-write
+```
+
+### `niac token hash`
+
+Turn an existing token into a token file entry.
+
+```text
+niac token hash [flags]
+```
+
+```text
+Read a token from the first line of standard input and print the entry the
+token file holds for it. With --save, put the entry in the token file instead.
+
+Use it to keep a token that scripts already have. --save replaces an entry for
+the same token in the format of earlier releases, which held the token itself,
+so the scripts go on working. A token of fewer than 32 characters is refused:
+make a new one with 'niac token create'. The token is never taken from the command line,
+where other accounts could see it.
+```
+
+Flags:
+
+```text
+      --name string         Name to know the token by: letters, digits, dots, dashes, underscores
+      --save[=true|false]   Put the entry in the token file
+      --scope string        What it may do: "read-only", "read-write" or "admin"
+```
+
+Examples:
+
+```bash
+# Keep a token scripts already use
+sudo niac token hash --name backup-script --scope read-write --save < token.txt
+```
+
+### `niac token list`
+
+List the tokens in the token file by name and scope.
+
+```text
+niac token list
+```
+
+```text
+List the tokens in the token file by name and scope, and whether the daemon
+accepts each one. The tokens themselves are not in the file.
+```
+
+Examples:
+
+```bash
+sudo niac token list
+```
+
+### `niac token revoke`
+
+Remove a token from the token file.
+
+```text
+niac token revoke [flags]
+```
+
+```text
+Remove a token from the token file. The daemon stops accepting it within
+seconds, without a restart.
+```
+
+Flags:
+
+```text
+      --name string   Name of the token to remove
+```
+
+Examples:
+
+```bash
+sudo niac token revoke --name backup-script
+```
+
 ### `niac topology`
 
 Network topology management commands.
@@ -2299,6 +2452,12 @@ content stays as it was, and the outcome says why.
 An update never stops a running simulation. Run by hand, it says so and
 installs nothing. An Install request or an automatic install waits, and runs
 as soon as the last simulation is stopped.
+
+A rollback puts the data directory back as it was before the update, except for
+the log and the API token file, which stay as they are now: a token removed
+since the update stays removed. One made since stops working if the older release
+cannot read it, and the outcome names it. The next update deletes the copy the
+last one kept.
 
 A release that was rolled back is not installed again automatically. Running
 the update by hand installs it anyway, and says so.

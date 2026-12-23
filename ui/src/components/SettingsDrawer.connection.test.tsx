@@ -1,11 +1,15 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { expect, it, vi } from 'vitest';
+import { fetchApiTokenStatus } from '../api/api-tokens';
 import { request } from '../api/requestCore';
 import '../i18n';
 import { SettingsDrawer } from './SettingsDrawer';
 
 vi.mock('../api/requestCore', () => ({ request: vi.fn().mockResolvedValue({}) }));
+vi.mock('../api/api-tokens', () => ({
+  fetchApiTokenStatus: vi.fn().mockResolvedValue({ notAccepted: 0 }),
+}));
 const scope = vi.hoisted(() => ({ isAdmin: true, signedIn: true }));
 vi.mock('../contexts/ScopeContext', () => ({ useScope: () => scope }));
 
@@ -88,4 +92,15 @@ it('says why the daemon is unreachable and rechecks on Retry', () => {
   expect(shown).toHaveTextContent('Check that the daemon is running.');
   fireEvent.click(within(shown).getByTestId('action-error-retry'));
   expect(onRecheckConnection).toHaveBeenCalledOnce();
+});
+
+it.each([
+  [true, 1],
+  [false, 0],
+])('checks the API token file for an administrator only (admin %s)', (isAdmin, checks) => {
+  vi.mocked(fetchApiTokenStatus).mockClear();
+  scope.isAdmin = isAdmin;
+  renderDrawer();
+  scope.isAdmin = true;
+  expect(fetchApiTokenStatus).toHaveBeenCalledTimes(checks);
 });

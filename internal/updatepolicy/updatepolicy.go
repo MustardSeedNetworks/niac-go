@@ -8,6 +8,7 @@ package updatepolicy
 
 import (
 	"context"
+	"errors"
 
 	"github.com/MustardSeedNetworks/roots/pkg/update"
 )
@@ -35,5 +36,26 @@ func Product() update.Product {
 			UpgradeCode: "EFE13CD1-D0A3-4C3F-8472-45E4B792E7BE",
 			InstallDir:  "NiAC",
 		},
+		// The Windows service's log. A rollback must not lose the lines that
+		// say why it was needed.
+		KeepOnRollback: []string{"logs"},
 	}
+}
+
+// Extend adds NIAC's own work to an update: the niac-content package follows it,
+// and the API token file stays as it is when the update is taken back. The
+// function it returns says what of that could not be done.
+func Extend(ctx context.Context, u *update.Updater) func() error {
+	var dropped error
+	u.AfterRestore = func(ctx context.Context, current, dataDir string) error {
+		err := KeepTokenFile(ctx, current, dataDir)
+		if dropped = nil; errors.Is(err, ErrTokensDropped) {
+			dropped, err = err, nil
+		}
+
+		return err
+	}
+	content := FollowWithContent(ctx, u)
+
+	return func() error { return errors.Join(dropped, content()) }
 }

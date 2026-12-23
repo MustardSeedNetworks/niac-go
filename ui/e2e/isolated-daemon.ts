@@ -5,7 +5,7 @@ import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { resolve } from 'node:path';
 import { type APIRequestContext, type BrowserContext, expect } from '@playwright/test';
-import { E2E_ADMIN_TOKEN, TEST_CREDENTIALS } from './helpers/auth';
+import { TEST_CREDENTIALS, tokenFileContent } from './helpers/auth';
 
 async function unusedPort(): Promise<number> {
   const server = createServer();
@@ -59,11 +59,7 @@ export async function withIsolatedDaemon(
     }
     // The admin token the request fixture and the browser already present.
     const tokenFile = resolve(root, 'tokens.json');
-    await writeFile(
-      tokenFile,
-      JSON.stringify({ tokens: [{ value: E2E_ADMIN_TOKEN, scope: 'admin' }] }),
-      { mode: 0o600 },
-    );
+    await writeFile(tokenFile, tokenFileContent(), { mode: 0o600 });
     const baseURL = `https://127.0.0.1:${await unusedPort()}`;
     const args = [
       'daemon',
