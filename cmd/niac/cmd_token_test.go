@@ -97,3 +97,38 @@ func TestTokenCommandsFindTheDaemonsFile(t *testing.T) {
 		}
 	}
 }
+
+// Changing the file drops the entries NIAC cannot use, and one may only have a
+// typo, so the command says which.
+func TestTokenCreateNamesWhatItRemoves(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "tokens.json")
+	typo, err := tokenfile.NewEntry("backup", tokenfile.NewToken(), "read-only")
+	if err != nil {
+		t.Fatal(err)
+	}
+	typo.Scope = "raed-only"
+	raw, err := (&tokenfile.File{Tokens: []tokenfile.Entry{typo}}).Encode()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = os.WriteFile(path, raw, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	said, err := os.Create(filepath.Join(t.TempDir(), "stderr"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	stderr := os.Stderr
+	os.Stderr = said
+	_, err = runToken(t, "create", "--name", "lab", "--scope", "admin", "--token-file", path)
+	os.Stderr = stderr
+	_ = said.Close()
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, err := os.ReadFile(said.Name())
+	if want := `Removed entry 1, "backup" (invalid token scope: "raed-only")`; err != nil ||
+		!strings.Contains(string(out), want) {
+		t.Errorf("the command says %q, %v; want %s", out, err, want)
+	}
+}
