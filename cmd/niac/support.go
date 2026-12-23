@@ -1,13 +1,18 @@
 package main
 
 import (
+	"errors"
 	"fmt"
+	"io/fs"
 	"os"
+	"path/filepath"
 
+	"github.com/MustardSeedNetworks/roots/pkg/instance"
 	"github.com/MustardSeedNetworks/roots/pkg/securedir"
 	"github.com/spf13/cobra"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/api"
+	"github.com/MustardSeedNetworks/niac-go/internal/daemon"
 	"github.com/MustardSeedNetworks/niac-go/internal/libraryroot"
 	"github.com/MustardSeedNetworks/niac-go/internal/support"
 )
@@ -155,6 +160,15 @@ func runBackup(target string, options *supportOptions) error {
 		return existsErr
 	}
 	source := options.root()
+	dataDir, inside, err := dataDirOf(source)
+	if err != nil {
+		return err
+	}
+	if inside {
+		if stateErr := checkWholeData(dataDir); stateErr != nil {
+			return stateErr
+		}
+	}
 	if _, statErr := os.Stat(source); statErr != nil {
 		return fmt.Errorf("library %s: %w", source, statErr)
 	}
@@ -170,6 +184,21 @@ func runRestore(source string, options *supportOptions) error {
 		return fmt.Errorf("invalid archive path: %w", err)
 	}
 	target := options.root()
+	dataDir, inside, err := dataDirOf(target)
+	if err != nil {
+		return err
+	}
+	if inside {
+		lock, lockErr := lockForChange(dataDir)
+		if _, held := errors.AsType[*instance.HeldError](lockErr); held {
+			return fmt.Errorf("%w: stop the daemon first, or use Settings > Daemon > Restore library in the web UI",
+				lockErr)
+		}
+		if lockErr != nil {
+			return lockErr
+		}
+		defer func() { _ = lock.Release() }()
+	}
 	if targetErr := checkRestoreTarget(target, options.force); targetErr != nil {
 		return targetErr
 	}
@@ -185,6 +214,66 @@ func runRestore(source string, options *supportOptions) error {
 	}
 	fmt.Fprintf(os.Stdout, "Library restored from %s into %s\n", input, target)
 	return nil
+}
+
+// dataDirOf returns the data directory path is in, if NIAC runs on it here.
+// Anything kept elsewhere has no daemon and no update to wait for. However path
+// is spelled, it is found: relative, through links or in another case. One that
+// cannot be resolved is an error, because it could be inside.
+func dataDirOf(path string) (string, bool, error) {
+	resolved, err := resolvePath(path)
+	if err != nil {
+		return "", false, err
+	}
+	for _, dataDir := range []string{daemon.DefaultDataDir(), adminDataDir()} {
+		// What is below a directory this account cannot reach did not resolve.
+		dir, dirErr := resolvePath(dataDir)
+		if dirErr == nil && (withinDir(resolved, dir) || hasParent(resolved, dir)) {
+			return dataDir, true, nil
+		}
+	}
+	return "", false, nil
+}
+
+// resolvePath is path as an absolute one without links. Its last elements need
+// not exist yet, but a link that leads nowhere is refused.
+func resolvePath(path string) (string, error) {
+	existing, err := filepath.Abs(path)
+	if err != nil {
+		return "", fmt.Errorf("resolve %s: %w", path, err)
+	}
+	missing := ""
+	for {
+		resolved, evalErr := filepath.EvalSymlinks(existing)
+		if evalErr == nil {
+			return filepath.Join(resolved, missing), nil
+		}
+		_, linkErr := os.Readlink(existing)
+		parent := filepath.Dir(existing)
+		if linkErr == nil || !errors.Is(evalErr, fs.ErrNotExist) || parent == existing {
+			return "", fmt.Errorf("resolve %s: %w", path, evalErr)
+		}
+		existing, missing = parent, filepath.Join(filepath.Base(existing), missing)
+	}
+}
+
+// hasParent reports whether path is dir or below it, going by the directories
+// themselves: a file system that ignores case has more than one name for each.
+func hasParent(path, dir string) bool {
+	want, err := os.Stat(dir)
+	if err != nil {
+		return false
+	}
+	for {
+		if info, statErr := os.Stat(path); statErr == nil && os.SameFile(info, want) {
+			return true
+		}
+		parent := filepath.Dir(path)
+		if parent == path {
+			return false
+		}
+		path = parent
+	}
 }
 
 // checkRestoreTarget refuses to overwrite content the operator did not ask to
@@ -210,6 +299,12 @@ func runSupportBundle(target string, options *supportOptions) error {
 	}
 	if existsErr := checkOutputNotExists(output); existsErr != nil {
 		return existsErr
+	}
+
+	// What is wrong with the data is what support needs to see, so half-replaced
+	// data is bundled all the same, but not without saying so.
+	if stateErr := checkWholeData(adminDataDir()); stateErr != nil {
+		fmt.Fprintf(os.Stderr, "Warning: the bundle can be incomplete: %v\n", stateErr)
 	}
 
 	configs, skipUnreadable := options.configs, false

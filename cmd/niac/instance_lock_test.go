@@ -9,8 +9,11 @@ import (
 	"testing"
 
 	"github.com/MustardSeedNetworks/roots/pkg/instance"
+	"github.com/MustardSeedNetworks/roots/pkg/update"
+	"github.com/spf13/cobra"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/daemon"
+	"github.com/MustardSeedNetworks/niac-go/internal/tokenfile"
 )
 
 // isolateDataDir points NIAC's data directory at a temporary one for the test,
@@ -110,5 +113,203 @@ func TestTheDaemonIsRefusedByALiveInstanceToo(t *testing.T) {
 	}
 	if heldErr.PID != os.Getpid() {
 		t.Errorf("refusal names pid %d, want %d", heldErr.PID, os.Getpid())
+	}
+}
+
+// changingCommands are the commands that change the data directory themselves.
+func changingCommands(t *testing.T, dataDir string) map[string]func() error {
+	t.Helper()
+	return map[string]func() error{
+		"once": func() error {
+			_, err := onceInstanceLock()
+			return err
+		},
+		"content install": func() error { return installLocally(contentInstallArgs{}) },
+		"setup": func() error {
+			cmd := &cobra.Command{}
+			cmd.SetIn(strings.NewReader("a long enough passphrase\n"))
+			return runSetup(cmd, setupOptions{dataDir: dataDir, updates: "off"})
+		},
+		"restore": func() error {
+			return runRestore(filepath.Join(t.TempDir(), "b.tar.gz"), &supportOptions{force: true})
+		},
+		"token create": func() error {
+			_, err := addToFile(filepath.Join(dataDir, "tokens.json"), tokenfile.Entry{Name: "a"})
+			return err
+		},
+	}
+}
+
+// beginUpdate leaves what an update that is under way has beside dataDir.
+func beginUpdate(t *testing.T, dataDir string) {
+	t.Helper()
+	work := filepath.Join(filepath.Dir(dataDir), ".niac-update-1")
+	if err := os.Mkdir(work, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	attempt := []byte(`{"from":"1.0.0","to":"1.1.0"}`)
+	if err := os.WriteFile(filepath.Join(work, "attempt.json"), attempt, 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// An update that is under way, or was cut off before it replaced any data, may
+// still be undone, and what a command changed meanwhile with it. The service
+// has to start all the same: the update waits for that.
+func TestNothingChangesDataWhileAnUpdateIsUnfinished(t *testing.T) {
+	isolateDataDir(t)
+	dataDir := daemon.DefaultDataDir()
+	beginUpdate(t, dataDir)
+	for name, run := range changingCommands(t, dataDir) {
+		if err := run(); !errors.Is(err, errUpdateUnfinished) {
+			t.Errorf("%s = %v, want the refusal", name, err)
+		}
+	}
+	if entries, err := os.ReadDir(dataDir); err != nil || len(entries) != 0 {
+		t.Errorf("the refused commands left %v in the data directory (%v)", entries, err)
+	}
+	lock, err := acquireInstanceLock()
+	if err != nil {
+		t.Fatalf("the service does not start: %v", err)
+	}
+	if err = lock.Release(); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// However a token file in the data directory is spelled, the refusal finds it.
+func TestATokenFileIsFoundInTheDataDirectory(t *testing.T) {
+	isolateDataDir(t)
+	dataDir := daemon.DefaultDataDir()
+	elsewhere := t.TempDir()
+	link := filepath.Join(elsewhere, "link")
+	if err := os.Symlink(dataDir, link); err != nil {
+		t.Skipf("no symbolic links here: %v", err)
+	}
+	if err := os.Symlink(filepath.Join(elsewhere, "gone"), filepath.Join(elsewhere, "dangling")); err != nil {
+		t.Fatal(err)
+	}
+	beginUpdate(t, dataDir)
+	t.Chdir(dataDir)
+	paths := []string{"tokens.json", filepath.Join(link, "tokens.json")}
+	if other := strings.ToUpper(dataDir); isDir(other) {
+		paths = append(paths, filepath.Join(other, "tokens.json"))
+	}
+	entry := tokenfile.Entry{Name: "a"}
+	for _, path := range paths {
+		if _, err := addToFile(path, entry); !errors.Is(err, errUpdateUnfinished) {
+			t.Errorf("%s: %v, want the refusal", path, err)
+		}
+	}
+	if _, inside, err := dataDirOf(filepath.Join(elsewhere, "dangling", "tokens.json")); err == nil {
+		t.Errorf("a link that leads nowhere: inside = %v, want an error", inside)
+	}
+	if _, inside, err := dataDirOf(filepath.Join(elsewhere, "new", "tokens.json")); err != nil || inside {
+		t.Errorf("a file elsewhere: inside = %v, %v", inside, err)
+	}
+}
+
+func TestATokenChangeSaysWhenAnUpdateBeganDuringIt(t *testing.T) {
+	isolateDataDir(t)
+	dataDir := daemon.DefaultDataDir()
+	path := filepath.Join(dataDir, "tokens.json")
+	entry, err := tokenfile.NewEntry("a", tokenfile.NewToken(), "read-only")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = addToFile(path, entry); err != nil {
+		t.Fatal(err)
+	}
+	_, err = editTokenFile(path, func(_ string, file *tokenfile.File) error {
+		beginUpdate(t, dataDir)
+		file.Revoke("a")
+		return nil
+	})
+	if !errors.Is(err, errChangeAtRisk) {
+		t.Errorf("revoke = %v, want it to say that the update may undo it", err)
+	}
+	if held, readErr := tokenfile.ReadFile(path); readErr != nil || len(held.Tokens) != 0 {
+		t.Errorf("the token is still there: %v, %v", held.Tokens, readErr)
+	}
+}
+
+func TestAStartWithWrongSettingsNeedsTheOperator(t *testing.T) {
+	isolateDataDir(t)
+	t.Setenv("XPC_SERVICE_NAME", "")
+	for name, options := range map[string]*daemonOptions{
+		"attachment policy": {attachmentPolicies: []string{"="}},
+		"public origin":     {publicOrigin: "not an origin"},
+		"certificate alone": {tlsCert: "operator.crt"},
+		"storage path":      {storagePath: "../niac.db"},
+	} {
+		err := runDaemon(options, versionInfo{})
+		if got := exitCodeForError(err); got != exitNeedsOperator {
+			t.Errorf("%s: exit status %d (%v), want %d", name, got, err, exitNeedsOperator)
+		}
+	}
+}
+
+func TestRestoreIsRefusedWhileTheDaemonRuns(t *testing.T) {
+	isolateDataDir(t)
+	held, err := instance.Acquire(daemon.DefaultDataDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = held.Release() })
+	err = runRestore(filepath.Join(t.TempDir(), "b.tar.gz"), &supportOptions{force: true})
+	if _, ok := errors.AsType[*instance.HeldError](err); !ok || !strings.Contains(err.Error(), "stop the daemon") {
+		t.Errorf("restore = %v, want it to ask for the daemon to be stopped", err)
+	}
+}
+
+// The status in niac.service and the label in com.niac.plist are each one
+// contract in two places.
+func TestARefusedStartIsNotRepeated(t *testing.T) {
+	for _, unit := range []struct{ path, want string }{
+		{"deploy/systemd/niac.service", "\nRestartPreventExitStatus=78\n"},
+		{"deploy/launchd/com.niac.plist", "<key>Label</key>\n    <string>com.niac</string>"},
+		{"deploy/launchd/com.niac.plist", "<key>SuccessfulExit</key>\n        <false/>"},
+	} {
+		data, err := os.ReadFile(filepath.Join("..", "..", filepath.FromSlash(unit.path)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(strings.ReplaceAll(string(data), "\r\n", "\n"), unit.want) {
+			t.Errorf("%s does not contain %q", unit.path, unit.want)
+		}
+	}
+	for job, want := range map[string]int{"com.niac": 0, "": 78, "application.com.apple.Terminal.1": 78} {
+		if got := needsOperatorStatus(job); got != want {
+			t.Errorf("needsOperatorStatus(%q) = %d, want %d", job, got, want)
+		}
+	}
+}
+
+// An update cut off by a power failure can leave the data of two versions.
+func TestNothingStartsOnHalfReplacedData(t *testing.T) {
+	isolateDataDir(t)
+	dataDir := daemon.DefaultDataDir()
+	if err := os.MkdirAll(dataDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dataDir, update.MixedName), []byte("{}"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	commands := changingCommands(t, dataDir)
+	commands["daemon"] = func() error { return runDaemon(&daemonOptions{}, versionInfo{}) }
+	commands["backup"] = func() error {
+		return runBackup(filepath.Join(t.TempDir(), "b.tar.gz"), &supportOptions{})
+	}
+	for name, run := range commands {
+		err := run()
+		if !errors.Is(err, update.ErrStateMixed) || !strings.Contains(err.Error(), "sudo niac update") {
+			t.Errorf("%s = %v, want the refusal and the command that finishes the update", name, err)
+		}
+	}
+	if err := runSupportBundle(filepath.Join(t.TempDir(), "s.tar.gz"), &supportOptions{}); err != nil {
+		t.Errorf("support-bundle = %v, want a bundle: support needs to see this", err)
+	}
+	if entries, err := os.ReadDir(dataDir); err != nil || len(entries) != 1 {
+		t.Errorf("the refused commands left %v in the data directory (%v)", entries, err)
 	}
 }

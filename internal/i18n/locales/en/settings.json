@@ -156,6 +156,8 @@
     "confirmRestarts": "NIAC restarts to install it, which signs everyone out. If the new version does not come up, the previous one is restored.",
     "confirmTitle": "Install the update?",
     "confirmWaits": "A simulation is running, so the update waits until it is stopped. It then restarts NIAC, which signs everyone out.",
+    "cutShort": "An update was cut off",
+    "cutShortDescription": "The update to {{to}} did not finish. NIAC finishes it, or puts the previous version back, a few minutes after this computer starts the next time. To do it now, run \"sudo niac update\" on it (on Windows, \"niac update\" as administrator).",
     "install": "Install",
     "installAdminOnly": "An administrator can install it.",
     "modeLabel": "Update mode",
@@ -169,6 +171,7 @@
       "reverted": "Rolled back from {{from}} to {{to}}, {{at}}.",
       "rolled_back": "Last update failed and {{from}} was restored, {{at}}.",
       "run_active": "Last update waited: a simulation was running, {{at}}.",
+      "unsettled": "An update to {{to}} is under way since {{at}}.",
       "up_to_date": "Last update check by the host: already up to date, {{at}}."
     },
     "requested": "Install requested. The host installs it shortly; NIAC restarts and everyone signs in again.",

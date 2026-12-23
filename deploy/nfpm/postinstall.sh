@@ -138,6 +138,10 @@ if command -v systemctl >/dev/null 2>&1; then
     # due, so they are always enabled: Settings then needs no root.
     systemctl enable --now niac-update.timer niac-update.path >/dev/null 2>&1 ||
         echo "warning: could not enable the update triggers; Install in Settings waits for niac-update.path"
+    # Finishes an update that a power failure cut off, after the next boot. Not
+    # started now: it would run at once, in the middle of this installation.
+    systemctl enable niac-update-boot.timer >/dev/null 2>&1 ||
+        echo "warning: could not enable niac-update-boot.timer; an update cut off by a power failure waits for the daily run"
     if systemctl is-active --quiet niac.service 2>/dev/null; then
         systemctl stop niac.service || true
     fi

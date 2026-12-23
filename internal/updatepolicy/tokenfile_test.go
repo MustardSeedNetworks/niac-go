@@ -381,6 +381,85 @@ func TestUndoneUpdateWithoutTheNewerStateDropsTheTokens(t *testing.T) {
 	}
 }
 
+// runTwice does what the updater does after a rollback that was cut short: it
+// runs the step on one copy with the newer state, and then with the live one.
+// An empty content is no token file. It returns the file the older release gets.
+func (i install) runTwice(older, current, live string) string {
+	i.t.Helper()
+	at := func(name, content string) install {
+		dir := install{t: i.t, dataDir: filepath.Join(filepath.Dir(i.dataDir), name)}
+		if err := os.MkdirAll(dir.dataDir, 0o700); err != nil {
+			i.t.Fatal(err)
+		}
+		if content != "" {
+			dir.write("tokens.json", content)
+			dir.record("tokens.json")
+		}
+		return dir
+	}
+	prepared := at("prepared", older)
+	for _, newer := range []install{at("current", current), at(filepath.Base(i.dataDir), live)} {
+		if err := i.updater.AfterRestore(i.t.Context(), newer.dataDir, prepared.dataDir); err != nil {
+			i.t.Fatal(err)
+		}
+	}
+	return prepared.read("tokens.json")
+}
+
+// A live file that still has a token, or a wider scope, that the first run took
+// away brings neither back.
+func TestSecondRunKeepsWhatTheFirstTookAway(t *testing.T) {
+	readOnly := strings.ReplaceAll(digestFile(t, "kept"), `"admin"`, `"read-only"`)
+	for name, tc := range map[string]struct {
+		older, current, live, want string
+		dropped                    string
+	}{
+		"a removed token": {
+			older: digestFile(t, "kept", "removed"), current: digestFile(t, "kept"),
+			live: digestFile(t, "kept", "removed"), want: digestFile(t, "kept"), dropped: ": removed",
+		},
+		"a removed token, from before digests": {
+			older: oldFile(t, "kept", "removed"), current: digestFile(t, "kept"),
+			live: digestFile(t, "kept", "removed"), want: oldFile(t, "kept"), dropped: ": removed",
+		},
+		"a token removed in between": {
+			older: digestFile(t, "kept", "removed"), current: digestFile(t, "kept", "removed"),
+			live: digestFile(t, "kept"), want: digestFile(t, "kept"),
+		},
+		"a narrowed scope": {
+			older: digestFile(t, "kept"), current: readOnly, live: digestFile(t, "kept"), want: readOnly,
+		},
+		"a scope narrowed in between": {
+			older: digestFile(t, "kept"), current: digestFile(t, "kept"), live: readOnly, want: readOnly,
+		},
+		"the first run could not keep a token": {
+			older: oldFile(t, "kept"), current: digestFile(t, "kept", "added"),
+			live: oldFile(t, "kept"), want: oldFile(t, "kept"), dropped: ": added",
+		},
+		"the first run could not read the token file": {
+			older: digestFile(t, "removed"), current: strings.Repeat(" ", 1<<20) + "x",
+			live: encode(t, tokenfile.File{}), want: encode(t, tokenfile.File{}), dropped: "add tokens to tokens.json again",
+		},
+		"a token file made in between": {
+			live: digestFile(t, "added"), want: encode(t, tokenfile.File{}), dropped: ": added",
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			i := newInstall(t, fakeRelease{})
+			if got := i.runTwice(tc.older, tc.current, tc.live); got != tc.want {
+				t.Errorf("token file = %s; want %s", got, tc.want)
+			}
+			if got := i.read("tokens.json"); got != tc.live {
+				t.Errorf("the live token file was changed to %s", got)
+			}
+			err := i.finish()
+			if (err != nil) != (tc.dropped != "") || (err != nil && !strings.HasSuffix(err.Error(), tc.dropped)) {
+				t.Errorf("the rollback reports %v, want %q", err, tc.dropped)
+			}
+		})
+	}
+}
+
 // The next update deletes the previous copy, and the tokens in it.
 func TestOldCopiesOfTheTokenFileAreDeleted(t *testing.T) {
 	i := newInstall(t, fakeRelease{})
@@ -437,7 +516,7 @@ func TestKeepTokenFileStaysInTheDataDirectory(t *testing.T) {
 	if err := os.WriteFile(record, []byte(`{"path":"../outside"}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := updatepolicy.KeepTokenFile(t.Context(), current, i.dataDir); err == nil {
+	if err := updatepolicy.KeepTokenFile(t.Context(), current, i.dataDir, false); err == nil {
 		t.Error("a record that leaves the data directory was followed")
 	}
 	if got, err := os.ReadFile(outside); err != nil || string(got) != "untouched" {

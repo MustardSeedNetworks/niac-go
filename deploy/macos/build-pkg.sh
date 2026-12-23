@@ -121,6 +121,7 @@ fi
 log_step "3/5 Copying launchd configuration..."
 cp "$REPO_ROOT/deploy/launchd/com.niac.plist" "$BUILD_DIR/payload/Library/LaunchDaemons/"
 cp "$REPO_ROOT/deploy/launchd/com.niac.update.plist" "$BUILD_DIR/payload/Library/LaunchDaemons/"
+cp "$REPO_ROOT/deploy/launchd/com.niac.update-boot.plist" "$BUILD_DIR/payload/Library/LaunchDaemons/"
 
 # /Applications/NiAC.app, the Launchpad and Finder entry, runs `niac open`. The
 # icon is the UI's own; the largest source is 512 px, so the iconset stops at
@@ -200,6 +201,10 @@ launchctl load -w /Library/LaunchDaemons/com.niac.plist 2>/dev/null || true
 # updates on, so it is always loaded. During an update it is the job running
 # this installer: preinstall leaves it alone, and loading it again is a no-op.
 launchctl load -w /Library/LaunchDaemons/com.niac.update.plist 2>/dev/null || true
+
+# com.niac.update-boot is not loaded here: it would run at once, in the middle of
+# this installation. launchd loads it at the next restart. Never unload it
+# either: when it finishes an update, it is the job running this installer.
 
 echo "NiAC installed successfully."
 echo "Web UI: https://localhost:8445"

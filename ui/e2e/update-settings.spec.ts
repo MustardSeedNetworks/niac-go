@@ -59,6 +59,7 @@ const OFF: MockState = {
   settings: { mode: 'off', source: 'github' },
   availability: null,
   lastAttempt: null,
+  cutShort: false,
   requestPending: false,
   runActive: false,
 };

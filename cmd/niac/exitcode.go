@@ -1,10 +1,33 @@
 package main
 
-import "errors"
+import (
+	"errors"
+	"os"
+)
 
 // errReported is the error of a command that has already told the operator
 // what happened. It carries an exit code; nothing prints it.
 var errReported = errors.New("already reported")
+
+// exitNeedsOperator is how the daemon ends when starting again would fail the
+// same way until someone acts (EX_CONFIG in sysexits.h). niac.service names it
+// in RestartPreventExitStatus.
+const exitNeedsOperator = 78
+
+// needsOperatorStatus is exitNeedsOperator, but 0 for the job in
+// com.niac.plist: launchd has no such list, and starts the daemon again after
+// every other status. launchd gives a job its label in XPC_SERVICE_NAME.
+func needsOperatorStatus(launchdJob string) int {
+	if launchdJob == "com.niac" {
+		return 0
+	}
+	return exitNeedsOperator
+}
+
+// needsOperator tags the refusal of a start that only a person can put right.
+func needsOperator(err error) error {
+	return withExitCode(needsOperatorStatus(os.Getenv("XPC_SERVICE_NAME")), err)
+}
 
 // codedError carries a specific process exit code out to the single exit point.
 //

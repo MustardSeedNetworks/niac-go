@@ -36,7 +36,9 @@ export type UpdateOutcome =
   /** An administrator's rollback. */
   | 'reverted'
   /** An automatic run found only the release an administrator rolled back. */
-  | 'held';
+  | 'held'
+  /** Under way, or cut off: see UpdateState.cutShort. */
+  | 'unsettled';
 
 export interface UpdateAttempt {
   at: string;
@@ -52,6 +54,8 @@ export interface UpdateState {
   availability: UpdateAvailability | null;
   /** Null until the update has run once. */
   lastAttempt: UpdateAttempt | null;
+  /** The last attempt began and never ended, by a power failure say. */
+  cutShort: boolean;
   requestPending: boolean;
   /** A simulation is running; an update waits for it to stop. */
   runActive: boolean;

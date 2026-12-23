@@ -137,7 +137,7 @@ func Start(ctx context.Context, options Options) (*Daemon, error) {
 	daemon := &Daemon{
 		BaseURL: "https://" + address,
 		Token:   token,
-		Pin:     httpserver.Fingerprint(cert.Certificate[0]),
+		Pin:     httpserver.FingerprintChain(cert.Certificate),
 		command: command,
 		logPath: logPath,
 	}

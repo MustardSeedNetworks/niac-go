@@ -294,3 +294,42 @@ func ForRestored(current, restored []byte) ([]byte, []string, error) {
 
 	return raw, lost, err
 }
+
+// Narrow is the token file raw, less the tokens that by does not have and each
+// with the narrower of its two scopes, and the names of those only by has.
+func Narrow(raw, by []byte) ([]byte, []string, error) {
+	file, err := ParseFile(raw)
+	if err != nil {
+		return nil, nil, err
+	}
+	other, err := ParseFile(by)
+	if err != nil {
+		return nil, nil, err
+	}
+	var (
+		kept File
+		lost []string
+	)
+	for _, entry := range other.Tokens {
+		same := slices.IndexFunc(file.Tokens, func(e Entry) bool { return e.digest() == entry.digest() })
+		if same < 0 {
+			lost = append(lost, cmp.Or(entry.Name, "a token without a name"))
+			continue
+		}
+		mine := file.Tokens[same]
+		if scopeRank(entry.Scope) < scopeRank(mine.Scope) {
+			mine.Scope = entry.Scope
+		}
+		kept.Tokens = append(kept.Tokens, mine)
+	}
+	narrowed, err := kept.Encode()
+
+	return narrowed, lost, err
+}
+
+// scopeRank orders the scopes ParseFile has checked, the narrowest first.
+func scopeRank(scope string) int {
+	canonical, _ := canonicalScope(scope)
+
+	return slices.Index([]string{"read-only", "read-write", "admin"}, canonical)
+}

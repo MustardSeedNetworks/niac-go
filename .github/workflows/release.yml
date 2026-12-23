@@ -142,7 +142,7 @@ jobs:
       - name: Set up Node.js
         # The Node/npm pin lives in the composite action, same as ci.yml, so
         # the release path cannot drift from what CI tested against.
-        uses: MustardSeedNetworks/.github/.github/actions/setup-node@7dcf1e8826e438886da45370b6d37f58eb53d6f0 # v1.34.3
+        uses: MustardSeedNetworks/.github/.github/actions/setup-node@4af57c70caa112c7316cd18b3e0966481b11b814 # v1.35.0
         with:
           # No npm cache on the release path. This job's output is published
           # and attested, so a poisoned cache entry restored from a branch
@@ -269,7 +269,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: MustardSeedNetworks/.github/.github/actions/setup-go@7dcf1e8826e438886da45370b6d37f58eb53d6f0 # v1.34.3
+      - uses: MustardSeedNetworks/.github/.github/actions/setup-go@4af57c70caa112c7316cd18b3e0966481b11b814 # v1.35.0
 
       - name: Download UI dist
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -346,7 +346,7 @@ jobs:
           go version -m niac.exe | grep -q 'CGO_ENABLED=1'
 
       - name: Assert niac.exe was built with the go.mod toolchain
-        uses: MustardSeedNetworks/.github/.github/actions/repo-checks@7dcf1e8826e438886da45370b6d37f58eb53d6f0 # v1.34.3
+        uses: MustardSeedNetworks/.github/.github/actions/repo-checks@4af57c70caa112c7316cd18b3e0966481b11b814 # v1.35.0
         with:
           checks: release-go
           args: niac.exe
@@ -379,7 +379,7 @@ jobs:
 
       - name: Build the MSI
         if: ${{ matrix.goarch == 'amd64' }}
-        uses: MustardSeedNetworks/.github/.github/actions/windows-msi@7dcf1e8826e438886da45370b6d37f58eb53d6f0 # v1.34.3
+        uses: MustardSeedNetworks/.github/.github/actions/windows-msi@4af57c70caa112c7316cd18b3e0966481b11b814 # v1.35.0
         with:
           product-name: NiAC
           version: ${{ steps.msi.outputs.version }}
@@ -395,6 +395,8 @@ jobs:
           npcap: 'true'
           update-task-name: NiAC Update
           update-task-args: update --scheduled
+          boot-task-name: NiAC Update after start
+          boot-task-args: update --settle
           shortcut-args: open
           icon: deploy/windows/niac.ico
           output: ${{ steps.msi.outputs.file }}
@@ -441,7 +443,7 @@ jobs:
         run: dpkg --add-architecture arm64
 
       - name: Install libpcap headers for amd64 + arm64
-        uses: MustardSeedNetworks/.github/.github/actions/apt-install@7dcf1e8826e438886da45370b6d37f58eb53d6f0 # v1.34.3
+        uses: MustardSeedNetworks/.github/.github/actions/apt-install@4af57c70caa112c7316cd18b3e0966481b11b814 # v1.35.0
         timeout-minutes: 10
         # goreleaser-cross ships compilers but not libpcap headers. gopacket/pcap
         # needs pcap.h + libpcap.so (and its transitive link deps: libdbus-1-3,
@@ -581,7 +583,7 @@ jobs:
           rm -f /tmp/cosign
 
       - name: Retry signing when Sigstore answers slowly
-        uses: MustardSeedNetworks/.github/.github/actions/cosign-retry@7dcf1e8826e438886da45370b6d37f58eb53d6f0 # v1.34.3
+        uses: MustardSeedNetworks/.github/.github/actions/cosign-retry@4af57c70caa112c7316cd18b3e0966481b11b814 # v1.35.0
 
       - name: Install GitHub CLI inside container
         if: ${{ github.event_name == 'push' }}
@@ -602,7 +604,7 @@ jobs:
           rm -rf /tmp/gh.tar.gz "/tmp/gh_${GH_CLI_VERSION}_linux_amd64"
 
       - name: Assert release toolchain matches go.mod
-        uses: MustardSeedNetworks/.github/.github/actions/repo-checks@7dcf1e8826e438886da45370b6d37f58eb53d6f0 # v1.34.3
+        uses: MustardSeedNetworks/.github/.github/actions/repo-checks@4af57c70caa112c7316cd18b3e0966481b11b814 # v1.35.0
         with:
           checks: release-go
 
@@ -621,7 +623,7 @@ jobs:
         run: goreleaser release --clean
 
       - name: Assert release binaries were built with the go.mod toolchain
-        uses: MustardSeedNetworks/.github/.github/actions/repo-checks@7dcf1e8826e438886da45370b6d37f58eb53d6f0 # v1.34.3
+        uses: MustardSeedNetworks/.github/.github/actions/repo-checks@4af57c70caa112c7316cd18b3e0966481b11b814 # v1.35.0
         with:
           checks: release-go
           args: dist
@@ -955,7 +957,7 @@ jobs:
 
       - name: Retry signing when Sigstore answers slowly
         if: ${{ github.event_name == 'push' }}
-        uses: MustardSeedNetworks/.github/.github/actions/cosign-retry@7dcf1e8826e438886da45370b6d37f58eb53d6f0 # v1.34.3
+        uses: MustardSeedNetworks/.github/.github/actions/cosign-retry@4af57c70caa112c7316cd18b3e0966481b11b814 # v1.35.0
 
       - name: SBOM, sign, and publish the .pkg
         if: ${{ github.event_name == 'push' }}
@@ -1043,7 +1045,7 @@ jobs:
 
       - name: Install corpus-checkout + bundle prerequisites
         if: env.HAS_CONTENT_KEY == 'true'
-        uses: MustardSeedNetworks/.github/.github/actions/apt-install@7dcf1e8826e438886da45370b6d37f58eb53d6f0 # v1.34.3
+        uses: MustardSeedNetworks/.github/.github/actions/apt-install@4af57c70caa112c7316cd18b3e0966481b11b814 # v1.35.0
         timeout-minutes: 10
         # goreleaser-cross is Go-focused; make sure ssh (deploy-key checkout),
         # python3 and make (bundle generation) are present.
@@ -1188,7 +1190,7 @@ jobs:
 
       - name: Generate SLSA build-provenance attestation
         id: attest
-        uses: MustardSeedNetworks/.github/.github/actions/attest-provenance@7dcf1e8826e438886da45370b6d37f58eb53d6f0 # v1.34.3
+        uses: MustardSeedNetworks/.github/.github/actions/attest-provenance@4af57c70caa112c7316cd18b3e0966481b11b814 # v1.35.0
         with:
           subject-checksums: subjects.txt
 
@@ -1208,7 +1210,7 @@ jobs:
       # release a draft.
       - name: Write the release page
         if: ${{ github.event_name == 'push' }}
-        uses: MustardSeedNetworks/.github/.github/actions/release-page@7dcf1e8826e438886da45370b6d37f58eb53d6f0 # v1.34.3
+        uses: MustardSeedNetworks/.github/.github/actions/release-page@4af57c70caa112c7316cd18b3e0966481b11b814 # v1.35.0
         with:
           tag: ${{ github.ref_name }}
 

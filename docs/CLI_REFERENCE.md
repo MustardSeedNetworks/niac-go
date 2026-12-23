@@ -44,7 +44,7 @@ Complete command-line reference for NIAC-Go.
 - [`niac daemon`](#niac-daemon) — run NIAC in daemon mode with web UI control
 - [`niac dump`](#niac-dump) — dump captured packets from a running NIAC simulation
 - [`niac init`](#niac-init) — interactive scenario wizard for quick configuration setup
-- [`niac install-ca`](#niac-install-ca) — install NIAC's self-signed root certificate into the OS trust store
+- [`niac install-ca`](#niac-install-ca) — trust NIAC's certificate in the OS trust store
 - [`niac list`](#niac-list) — list interfaces and demo content
 - [`niac list captures`](#niac-list-captures) — list packet captures
 - [`niac list interfaces`](#niac-list-interfaces) — list available network interfaces
@@ -934,14 +934,14 @@ niac init && niac validate config.yaml
 
 ### `niac install-ca`
 
-Install NIAC's self-signed root certificate into the OS trust store.
+Trust NIAC's certificate in the OS trust store.
 
 ```text
 niac install-ca [flags]
 ```
 
 ```text
-Install NIAC's self-signed root certificate into the operating
+Install the certificate that vouches for NIAC into the operating
 system's trust store so browsers stop showing the "not secure" warning when
 visiting the NIAC UI over HTTPS.
 
@@ -951,11 +951,17 @@ the computer you browse from, with no sudo, and works for a remote browser.
 install-ca is for this host's own system store, which curl, Prometheus and
 other command-line clients on it read.
 
-The certificate NIAC generates on first launch (certs/server.crt in the
-service's directory) is a self-signed root: it is both the leaf served on the
-TLS handshake and its own issuer. Its name constraints limit it to its own
-host names and the loopback addresses, so trusting it cannot vouch for any
-other site; install-ca refuses a CA certificate without them.
+On first launch NIAC generates two certificates (both in certs/server.crt in
+the service's directory): the one it serves, and the authority that signed it.
+install-ca trusts the authority. Its name constraints limit it to NIAC's own
+host names and the loopback addresses, and its private key was discarded once
+it had signed, so trusting it cannot vouch for any other site; install-ca
+refuses a CA certificate without those constraints.
+
+To replace both, run install-ca --new-certificate, restart the service, and run
+install-ca again, which also ends this host's trust in the old authority. The
+service keeps its private key. Every other computer goes on trusting the old
+authority until you remove it there, and has to trust the new one.
 
 Without --cert, install-ca uses the certificate the local service uses, found
 the same way the daemon finds it: NIAC_CERT_DIR, else the installed service's
@@ -988,6 +994,7 @@ Flags:
 
 ```text
       --cert string         the PEM certificate to use (default: the one the product's service generated)
+      --new-certificate     delete the certificate the service generated, so it makes a new one when it restarts; every computer then has to trust the new one
       --print-fingerprint   print the certificate's SHA-256 fingerprint and change nothing
       --uninstall           remove the certificate from the trust store
       --wait duration       how long to wait for the service to write its certificate before trusting it (default 0s)
@@ -996,13 +1003,13 @@ Flags:
 Examples:
 
 ```bash
-# Install NIAC's self-signed root into the OS trust store
+# Trust NIAC's certificate on this host
 sudo niac install-ca
 
 # Print the cert's SHA-256 fingerprint (no trust-store change)
 niac install-ca --print-fingerprint
 
-# Remove the previously installed root from the OS trust store
+# Remove the trust again
 sudo niac install-ca --uninstall
 
 # Start the service and trust its certificate once it is written
@@ -2467,6 +2474,12 @@ units on Linux, com.niac.update on macOS, the scheduled task on Windows). It
 installs only when an administrator pressed Install or the mode is automatic,
 and otherwise exits before any network call.
 
+A power failure can cut an update off. --settle is what the boot trigger runs
+after the next start: it finishes the update or puts the previous version back,
+installs nothing else and uses no network. "niac update" does the same first, by
+hand. --settle exits 0 when the host ends up on one whole version, the previous
+one included, and 1 when it could not be settled.
+
 Sources:
   github                  this product's GitHub releases (default)
   https://mirror/niac     a mirror laid out as <base>/vX.Y.Z/<asset>, naming
@@ -2479,6 +2492,7 @@ Flags:
 ```text
       --mode string              Set the update mode: "off", "check" or "automatic"
       --scheduled[=true|false]   Run as the update triggers do: install only what is due, from the saved source
+      --settle[=true|false]      Run as the boot trigger does: finish an update that was cut off, and nothing else
       --source string            Where releases come from: "github", an https:// mirror, or an absolute directory
 ```
 

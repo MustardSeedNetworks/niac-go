@@ -7,9 +7,11 @@ import (
 	"strconv"
 
 	"github.com/MustardSeedNetworks/roots/pkg/instance"
+	"github.com/MustardSeedNetworks/roots/pkg/update"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/daemon"
 	"github.com/MustardSeedNetworks/niac-go/internal/logging"
+	"github.com/MustardSeedNetworks/niac-go/internal/updatepolicy"
 )
 
 // Single-instance guard.
@@ -28,17 +30,66 @@ import (
 // acquireInstanceLock takes the single-instance lock on NIAC's data directory.
 // It returns a *instance.HeldError naming the holder's pid and port when
 // another runtime already has it.
+//
+// Data that an update left half replaced is refused first. Entries can be
+// missing from it, which a start would read as a new install.
 func acquireInstanceLock() (*instance.Lock, error) {
-	return instance.Acquire(daemon.DefaultDataDir())
+	return lockData(daemon.DefaultDataDir(), checkWholeData)
 }
 
-// onceInstanceLock is acquireInstanceLock for a one-shot run, which reports a
+// lockForChange is the lock for a command that changes the data itself. It also
+// refuses while an update is unfinished: what the command changed would be gone
+// when the update is undone. A start is no such command: the update itself
+// starts the service, to see whether it comes up.
+func lockForChange(dataDir string) (*instance.Lock, error) {
+	return lockData(dataDir, checkUpdateFinished)
+}
+
+// lockData takes the instance lock on dataDir if check accepts it. It looks
+// before, so that a refusal leaves nothing there, and again under the lock,
+// since an update can begin in between.
+func lockData(dataDir string, check func(string) error) (*instance.Lock, error) {
+	if err := check(dataDir); err != nil {
+		return nil, err
+	}
+	lock, err := instance.Acquire(dataDir)
+	if err != nil {
+		return nil, err
+	}
+	if err = check(dataDir); err != nil {
+		return nil, errors.Join(err, lock.Release())
+	}
+	return lock, nil
+}
+
+func checkWholeData(dataDir string) error {
+	return update.CheckState(updatepolicy.Product(), dataDir)
+}
+
+var errUpdateUnfinished = errors.New("an update has not finished: if none is running, " +
+	"run `sudo niac update` to finish it, then try again")
+
+func checkUpdateFinished(dataDir string) error {
+	if err := checkWholeData(dataDir); err != nil {
+		return err
+	}
+	trust, err := dataDirTrust(dataDir)
+	if err != nil {
+		return err
+	}
+	if update.Unfinished(updatepolicy.Product(), dataDir, trust) {
+		return errUpdateUnfinished
+	}
+	return nil
+}
+
+// onceInstanceLock is lockForChange for a one-shot run, which reports a
 // running daemon as a config refusal (exit 2) rather than a runtime failure: a
 // script that cannot tell "I will not do that" from "it crashed" retries the
 // unretryable. The refusal names the command that does work against a live
 // daemon.
 func onceInstanceLock() (*instance.Lock, error) {
-	lock, err := acquireInstanceLock()
+	lock, err := lockForChange(daemon.DefaultDataDir())
 	if err == nil {
 		return lock, nil
 	}

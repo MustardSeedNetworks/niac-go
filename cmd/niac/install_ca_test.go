@@ -83,8 +83,10 @@ func writeGeneratedCert(t *testing.T) string {
 		t.Fatal(err)
 	}
 	var buf bytes.Buffer
-	if err = pem.Encode(&buf, &pem.Block{Type: "CERTIFICATE", Bytes: pair.Certificate[0]}); err != nil {
-		t.Fatal(err)
+	for _, der := range pair.Certificate {
+		if err = pem.Encode(&buf, &pem.Block{Type: "CERTIFICATE", Bytes: der}); err != nil {
+			t.Fatal(err)
+		}
 	}
 	path := filepath.Join(t.TempDir(), "server.crt")
 	if err = os.WriteFile(path, buf.Bytes(), 0o600); err != nil {
@@ -322,11 +324,7 @@ func TestInstallCATrustsOnlyTheGeneratedCertificate(t *testing.T) {
 // The certificate the daemon generates (server.go's options) is one install-ca
 // accepts: roots constrains it to its own names.
 func TestInstallCAAcceptsTheGeneratedCertificate(t *testing.T) {
-	pair, err := httpserver.SelfSignedCertificate(api.ServerCertOptions())
-	if err != nil {
-		t.Fatal(err)
-	}
-	cert, err := x509.ParseCertificate(pair.Certificate[0])
+	cert, err := truststore.ValidateCertFile(writeGeneratedCert(t))
 	if err != nil {
 		t.Fatal(err)
 	}

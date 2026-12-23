@@ -16,17 +16,18 @@ import (
 
 	"github.com/MustardSeedNetworks/roots/pkg/apierr"
 	"github.com/MustardSeedNetworks/roots/pkg/httpserver"
+	"github.com/MustardSeedNetworks/roots/pkg/truststore"
 )
 
 func certificateServer(t *testing.T) (*Server, *x509.Certificate) {
 	t.Helper()
 	dir := t.TempDir()
 	certPath, keyPath := DefaultCertPaths(dir)
-	pair, err := httpserver.EnsureCertificate(slog.New(slog.DiscardHandler), certPath, keyPath, ServerCertOptions())
+	_, err := httpserver.EnsureCertificate(slog.New(slog.DiscardHandler), certPath, keyPath, ServerCertOptions())
 	if err != nil {
 		t.Fatal(err)
 	}
-	cert, err := x509.ParseCertificate(pair.Certificate[0])
+	cert, err := truststore.ValidateCertFile(certPath)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -69,7 +70,7 @@ func TestCertificateDownload(t *testing.T) {
 				t.Errorf("Content-Disposition = %q, want attachment %s", got, tt.fileName)
 			}
 			if !tt.holds(rec.Body.Bytes()) {
-				t.Errorf("body does not hold the served certificate:\n%s", rec.Body)
+				t.Errorf("body does not hold the certificate to trust:\n%s", rec.Body)
 			}
 		})
 	}

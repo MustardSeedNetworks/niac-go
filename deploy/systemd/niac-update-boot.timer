@@ -1,0 +1,12 @@
+[Unit]
+Description=NIAC - finish a cut-off update after a boot
+Documentation=https://github.com/MustardSeedNetworks/niac-go/blob/main/docs/DEPLOYMENT.md#updating
+
+# A timer of its own: niac-update.timer spreads its run over an hour, and that
+# delay would apply here too.
+[Timer]
+OnBootSec=2min
+AccuracySec=10s
+
+[Install]
+WantedBy=timers.target
