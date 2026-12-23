@@ -47,10 +47,15 @@ func Product() update.Product {
 // function it returns says what of that could not be done.
 func Extend(ctx context.Context, u *update.Updater) func() error {
 	var dropped error
-	u.AfterRestore = func(ctx context.Context, current, dataDir string) error {
-		err := KeepTokenFile(ctx, current, dataDir)
-		if dropped = nil; errors.Is(err, ErrTokensDropped) {
-			dropped, err = err, nil
+	u.AfterRestore = func(ctx context.Context, current, prepared string) error {
+		// The updater gives the live data directory only on a second run.
+		again := current == u.DataDir
+		if !again {
+			dropped = nil
+		}
+		err := KeepTokenFile(ctx, current, prepared, again)
+		if errors.Is(err, ErrTokensDropped) {
+			dropped, err = errors.Join(dropped, err), nil
 		}
 
 		return err

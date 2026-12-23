@@ -98,16 +98,21 @@ var ErrTokensDropped = errors.New("not every API token was kept")
 const noTokens = `{"tokens":[]}` + "\n"
 
 // KeepTokenFile is the update's AfterRestore: it puts the API token file of
-// current, the data directory a rollback replaced, back into dataDir. When
-// current has none, an older one in dataDir goes.
+// current, the data directory a rollback replaces, into prepared, the older one
+// that is about to go live. When current has none, an older one in prepared
+// goes.
+//
+// After a rollback that was cut short it runs again on the same prepared, with
+// the live data directory as current. That run only takes tokens away: a live
+// file that still has one the first run removed does not bring it back.
 //
 // A token file it cannot carry over does not stop the way back, and the older
 // one never stands in for it: that may hold a token removed since. It is
 // emptied and ErrTokensDropped returned. Any other error means it could not be.
-func KeepTokenFile(ctx context.Context, current, dataDir string) error {
-	to, err := os.OpenRoot(dataDir)
+func KeepTokenFile(ctx context.Context, current, prepared string, again bool) error {
+	to, err := os.OpenRoot(prepared)
 	if err != nil {
-		return fmt.Errorf("open the data directory: %w", err)
+		return fmt.Errorf("open the older data directory: %w", err)
 	}
 	defer func() { _ = to.Close() }()
 	if current == "" {
@@ -126,14 +131,18 @@ func KeepTokenFile(ctx context.Context, current, dataDir string) error {
 	if err != nil {
 		return err
 	}
-	lost, err := keepFile(from, to, name)
+	lost, err := keepFile(from, to, name, again)
 	if err != nil {
 		return emptyTokenFile(ctx, to, name, err)
 	}
 	if len(lost) > 0 {
+		why := "the older release cannot read those made since the update"
+		if again {
+			why = "the rollback was cut short, and those made before it finished are not carried over"
+		}
+
 		return reportDropped(ctx, fmt.Errorf(
-			"%w: the older release cannot read those made since the update, so these stopped working: %s",
-			ErrTokensDropped, strings.Join(lost, ", ")))
+			"%w: %s, so these stopped working: %s", ErrTokensDropped, why, strings.Join(lost, ", ")))
 	}
 
 	return nil
@@ -192,8 +201,8 @@ func reportDropped(ctx context.Context, dropped error) error {
 
 // keepFile makes name in to what it is in from, less what the restored release
 // could not read ([tokenfile.ForRestored]), and returns the names of the tokens
-// that leaves out. Both roots refuse a path that leaves them, by a link too.
-func keepFile(from, to *os.Root, name string) ([]string, error) {
+// that leaves out. Again, it only narrows what the first run left in to. Both roots refuse a path that leaves them, by a link too.
+func keepFile(from, to *os.Root, name string, again bool) ([]string, error) {
 	data, err := readCapped(from, name)
 	removed := errors.Is(err, fs.ErrNotExist)
 	if err != nil && !removed {
@@ -210,7 +219,15 @@ func keepFile(from, to *os.Root, name string) ([]string, error) {
 		// Without a file, an older daemon that is set to read one would not start.
 		data = []byte(noTokens)
 	}
-	data, lost, err := tokenfile.ForRestored(data, restored)
+	var lost []string
+	switch {
+	case !again:
+		data, lost, err = tokenfile.ForRestored(data, restored)
+	case isNew:
+		data, lost, err = tokenfile.Narrow([]byte(noTokens), data)
+	default:
+		data, lost, err = tokenfile.Narrow(restored, data)
+	}
 	if err != nil {
 		return nil, err
 	}
