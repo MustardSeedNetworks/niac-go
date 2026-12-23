@@ -48,6 +48,11 @@ finish_update() {
     if HOME="$INSTALL_DIR" "$INSTALL_DIR/niac" update --settle; then
         return 0
     fi
+    # Only an update that still waits holds the removal back, not a program that
+    # cannot run: that one could not finish it either.
+    local unfinished=0
+    HOME="$INSTALL_DIR" "$INSTALL_DIR/niac" update --unfinished || unfinished=$?
+    [[ $unfinished -eq 3 ]] || return 0
     if [[ "$PURGE" == true ]]; then
         echo Warning: "an update that was cut off could not be finished; removing everything all the same."
         return 0

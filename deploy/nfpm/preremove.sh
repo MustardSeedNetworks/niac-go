@@ -25,7 +25,7 @@ esac
 if [ -x /usr/bin/niac ]; then
     # No update may start between the answer and the removal.
     waiting=
-    for unit in niac-update.timer niac-update.path; do
+    for unit in niac-update.timer niac-update.path niac-update-boot.timer; do
         if systemctl is-active --quiet "$unit" 2>/dev/null; then
             waiting="$waiting $unit"
             systemctl stop "$unit" || true
