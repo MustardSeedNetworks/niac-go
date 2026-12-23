@@ -5,6 +5,20 @@ All notable changes to NIAC will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.161.0](https://github.com/MustardSeedNetworks/niac-go/compare/v0.160.0...v0.161.0) (2026-12-23)
+
+
+### Features
+
+* **ui:** say whether every copy worked, and tighten the screenshot check ([#3787](https://github.com/MustardSeedNetworks/niac-go/issues/3787)) ([855f48d](https://github.com/MustardSeedNetworks/niac-go/commit/855f48dac020a1bea94a9f88360b6cb3e38f93e5))
+
+
+### Bug Fixes
+
+* **cli:** use the installed service's library, not the one in root's home ([#3792](https://github.com/MustardSeedNetworks/niac-go/issues/3792)) ([699c102](https://github.com/MustardSeedNetworks/niac-go/commit/699c10267239e7d2b1e40bc31231c3c8830fac01))
+* **tls:** make the certificate firefox accepts, and finish cut-off updates ([#3786](https://github.com/MustardSeedNetworks/niac-go/issues/3786)) ([21eb471](https://github.com/MustardSeedNetworks/niac-go/commit/21eb47149afaf02a5b96a79f70f1b60cbd52e50d))
+* **update:** keep access changes when an update is taken back ([#3791](https://github.com/MustardSeedNetworks/niac-go/issues/3791)) ([69a3e04](https://github.com/MustardSeedNetworks/niac-go/commit/69a3e04d927e9bee5863107c50eb3768a288b555))
+
 ## [0.160.0](https://github.com/MustardSeedNetworks/niac-go/compare/v0.159.0...v0.160.0) (2026-12-23)
 
 
