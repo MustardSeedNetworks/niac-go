@@ -2,9 +2,11 @@ package main
 
 import (
 	"errors"
+	"io"
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"testing"
 
 	"github.com/MustardSeedNetworks/roots/pkg/securedir"
@@ -42,6 +44,31 @@ func TestPrepareServiceDirsCreatesPrivateDirs(t *testing.T) {
 	}
 	if _, err = prepareServiceDirs(filepath.Join(programData, "NiAC"), opts); err != nil {
 		t.Fatalf("second start over the prepared directories: %v", err)
+	}
+}
+
+// The update refuses what the service would not start on, so both look at the same
+// directories, a certificate directory kept elsewhere included.
+func TestTheUpdaterChecksWhatTheServiceVerifies(t *testing.T) {
+	opts := testDirOptions(t)
+	dataDir := filepath.Join(serviceTree(t), "NiAC")
+	for _, certDir := range []string{filepath.Join(dataDir, "certs"), filepath.Join(t.TempDir(), "certs")} {
+		t.Setenv("NIAC_CERT_DIR", certDir)
+		verified, err := prepareServiceDirs(dataDir, opts)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var checked []string
+		for _, dir := range updateCLI(io.Discard, versionInfo{}, dataDir, opts).ServiceDirs {
+			resolved, resolveErr := securedir.Canonical(dir, opts)
+			if resolveErr != nil {
+				t.Fatal(resolveErr)
+			}
+			checked = append(checked, resolved)
+		}
+		if !slices.Equal(checked, verified.all()) {
+			t.Errorf("the updater checks %v, the service verifies %v", checked, verified.all())
+		}
 	}
 }
 

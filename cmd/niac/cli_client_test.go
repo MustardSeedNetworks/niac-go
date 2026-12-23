@@ -107,14 +107,11 @@ func TestTheCLIFollowsADaemonOnItsOwnAddress(t *testing.T) {
 		if got := daemonURL(""); got != want {
 			t.Errorf("listening on %s: the CLI asks %q, want %q", listens, got, want)
 		}
-		for _, given := range []string{"", want} {
-			if got := resolveCLIAuth(given); got != local {
-				t.Errorf("listening on %s, --api %q: %+v, want the local credential with its pin", listens, given, got)
-			}
-		}
-		for _, other := range []string{"https://10.44.40.23:8445", "https://niac.example.com:8445"} {
-			if got := resolveCLIAuth(other); got != (cliAuth{}) {
-				t.Errorf("listening on %s, --api %q: %+v, want nothing", listens, other, got)
+		for given, auth := range map[string]cliAuth{
+			"": local, want: local, "https://10.44.40.23:8445": {}, "https://niac.example.com:8445": {},
+		} {
+			if got := resolveCLIAuth(given); got != auth {
+				t.Errorf("listening on %s, --api %q: %+v, want %+v", listens, given, got, auth)
 			}
 		}
 	}

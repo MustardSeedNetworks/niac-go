@@ -125,6 +125,7 @@ func updateCLI(out io.Writer, info versionInfo, dataDir string, trust securedir.
 		Running:       info.version,
 		DataDir:       dataDir,
 		DataDirTrust:  trust,
+		ServiceDirs:   serviceDirsOf(dataDir).all(),
 		SetupComplete: setupComplete(dataDir),
 		DaemonHealth:  update.ServiceHealth(dataDir, servedPin(dataDir)),
 		Extend:        updatepolicy.Extend,
