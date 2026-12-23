@@ -44,13 +44,15 @@ else
     echo "Service plist not found at ${PLIST_DST}"
 fi
 
-# The update trigger the .pkg installs, if this host has it.
-UPDATE_PLIST="/Library/LaunchDaemons/com.niac.update.plist"
-if [ -f "${UPDATE_PLIST}" ]; then
-    launchctl unload "${UPDATE_PLIST}" 2>/dev/null || true
-    rm -f "${UPDATE_PLIST}"
-    echo "Update trigger removed."
-fi
+# The update triggers the .pkg installs, if this host has them.
+for name in com.niac.update com.niac.update-boot; do
+    UPDATE_PLIST="/Library/LaunchDaemons/${name}.plist"
+    if [ -f "${UPDATE_PLIST}" ]; then
+        launchctl unload "${UPDATE_PLIST}" 2>/dev/null || true
+        rm -f "${UPDATE_PLIST}"
+        echo "Update trigger ${name} removed."
+    fi
+done
 
 # The link the installer made, and not a file someone else put there.
 COMMAND_LINK="/usr/local/bin/niac"

@@ -1,3 +1,4 @@
+import { Alert } from '@mustardseednetworks/ui-shared/Alert';
 import { Button } from '@mustardseednetworks/ui-shared/Button';
 import { Modal } from '@mustardseednetworks/ui-shared/Modal';
 import { RadioGroup } from '@mustardseednetworks/ui-shared/RadioGroup';
@@ -214,6 +215,11 @@ export function UpdateSettings(): ReactElement {
           {t('updates.checkNow')}
         </Button>
       )}
+      {attempt && state?.cutShort && (
+        <Alert tone="error" title={t('updates.cutShort')} data-testid="update-cut-short">
+          <p>{t('updates.cutShortDescription', { to: attempt.to ?? '' })}</p>
+        </Alert>
+      )}
       {attempt && (
         <p className="text-xs text-text-muted" data-testid="update-last-attempt">
           {attemptText(t, attempt)}
@@ -290,5 +296,7 @@ function attemptText(t: TFunction<'settings'>, attempt: UpdateAttempt): string {
       return t('updates.outcome.reverted', values);
     case 'held':
       return t('updates.outcome.held', values);
+    case 'unsettled':
+      return t('updates.outcome.unsettled', values);
   }
 }

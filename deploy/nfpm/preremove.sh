@@ -33,7 +33,7 @@ if command -v systemctl >/dev/null 2>&1; then
         systemctl disable niac.service || true
     fi
     systemctl disable --now niac-attachment-approve.socket >/dev/null 2>&1 || true
-    systemctl disable --now niac-update.timer niac-update.path >/dev/null 2>&1 || true
+    systemctl disable --now niac-update.timer niac-update.path niac-update-boot.timer >/dev/null 2>&1 || true
 fi
 
 exit 0

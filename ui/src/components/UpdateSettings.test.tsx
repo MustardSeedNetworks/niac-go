@@ -21,6 +21,7 @@ const off: UpdateState = {
   settings: { mode: 'off', source: 'github' },
   availability: null,
   lastAttempt: null,
+  cutShort: false,
   requestPending: false,
   runActive: false,
 };
@@ -35,6 +36,7 @@ const available: UpdateState = {
     notesUrl: 'https://github.com/MustardSeedNetworks/niac-go/releases/tag/v1.5.0',
   },
   lastAttempt: null,
+  cutShort: false,
   requestPending: false,
   runActive: false,
 };
@@ -147,9 +149,30 @@ describe('UpdateSettings', () => {
     );
   });
 
+  it('says that an update was cut off, and how to finish it', async () => {
+    const lastAttempt = {
+      at: '2026-12-13T03:10:00Z',
+      outcome: 'unsettled' as const,
+      from: '1.4.0',
+      to: '1.5.0',
+    };
+    api.fetchUpdateState.mockResolvedValue({ ...available, lastAttempt, cutShort: true });
+    const { unmount } = render(<UpdateSettings />);
+    const notice = await screen.findByTestId('update-cut-short');
+    expect(notice).toHaveTextContent('The update to 1.5.0 did not finish');
+    expect(notice).toHaveTextContent('sudo niac update');
+    unmount();
+
+    api.fetchUpdateState.mockResolvedValue({ ...available, lastAttempt });
+    render(<UpdateSettings />);
+    await screen.findByTestId('update-last-attempt');
+    expect(screen.queryByTestId('update-cut-short')).toBeNull();
+  });
+
   it.each([
     ['reverted', /Rolled back from 1\.5\.0 to 1\.4\.0/],
     ['held', /skipped the release an administrator rolled back/],
+    ['unsettled', /An update to 1\.4\.0 is under way/],
   ] as const)('reports a %s attempt', async (outcome, text) => {
     api.fetchUpdateState.mockResolvedValue({
       ...available,

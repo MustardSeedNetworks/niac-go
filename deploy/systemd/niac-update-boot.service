@@ -1,0 +1,10 @@
+[Unit]
+Description=NIAC - finish an update that a power failure cut off
+Documentation=https://github.com/MustardSeedNetworks/niac-go/blob/main/docs/DEPLOYMENT.md#updating
+
+# Runs as root, as niac-update.service does. It needs no network, installs no
+# release that was not under way, and exits at once when there is nothing to
+# finish.
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/niac update --settle

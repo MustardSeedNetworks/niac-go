@@ -5,11 +5,14 @@ import (
 	"os"
 
 	"github.com/MustardSeedNetworks/roots/pkg/securedir"
+	"github.com/MustardSeedNetworks/roots/pkg/update"
 	"github.com/spf13/cobra"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/api"
+	"github.com/MustardSeedNetworks/niac-go/internal/daemon"
 	"github.com/MustardSeedNetworks/niac-go/internal/libraryroot"
 	"github.com/MustardSeedNetworks/niac-go/internal/support"
+	"github.com/MustardSeedNetworks/niac-go/internal/updatepolicy"
 )
 
 type supportOptions struct {
@@ -153,6 +156,9 @@ func runBackup(target string, options *supportOptions) error {
 	}
 	if existsErr := checkOutputNotExists(output); existsErr != nil {
 		return existsErr
+	}
+	if stateErr := update.CheckState(updatepolicy.Product(), daemon.DefaultDataDir()); stateErr != nil {
+		return stateErr
 	}
 	source := options.root()
 	if _, statErr := os.Stat(source); statErr != nil {

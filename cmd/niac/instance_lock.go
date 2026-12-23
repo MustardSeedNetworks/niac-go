@@ -7,9 +7,11 @@ import (
 	"strconv"
 
 	"github.com/MustardSeedNetworks/roots/pkg/instance"
+	"github.com/MustardSeedNetworks/roots/pkg/update"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/daemon"
 	"github.com/MustardSeedNetworks/niac-go/internal/logging"
+	"github.com/MustardSeedNetworks/niac-go/internal/updatepolicy"
 )
 
 // Single-instance guard.
@@ -28,8 +30,15 @@ import (
 // acquireInstanceLock takes the single-instance lock on NIAC's data directory.
 // It returns a *instance.HeldError naming the holder's pid and port when
 // another runtime already has it.
+//
+// Data that an update left half replaced is refused first. Entries can be
+// missing from it, which a start would read as a new install.
 func acquireInstanceLock() (*instance.Lock, error) {
-	return instance.Acquire(daemon.DefaultDataDir())
+	dataDir := daemon.DefaultDataDir()
+	if err := update.CheckState(updatepolicy.Product(), dataDir); err != nil {
+		return nil, err
+	}
+	return instance.Acquire(dataDir)
 }
 
 // onceInstanceLock is acquireInstanceLock for a one-shot run, which reports a

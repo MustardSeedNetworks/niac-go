@@ -9,6 +9,8 @@ import (
 	"testing"
 
 	"github.com/MustardSeedNetworks/roots/pkg/instance"
+	"github.com/MustardSeedNetworks/roots/pkg/update"
+	"github.com/spf13/cobra"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/daemon"
 )
@@ -110,5 +112,35 @@ func TestTheDaemonIsRefusedByALiveInstanceToo(t *testing.T) {
 	}
 	if heldErr.PID != os.Getpid() {
 		t.Errorf("refusal names pid %d, want %d", heldErr.PID, os.Getpid())
+	}
+}
+
+// An update cut off by a power failure can leave the data of two versions.
+func TestNothingStartsOnHalfReplacedData(t *testing.T) {
+	isolateDataDir(t)
+	dataDir := daemon.DefaultDataDir()
+	if err := os.MkdirAll(dataDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dataDir, update.MixedName), []byte("{}"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	setup := &cobra.Command{}
+	setup.SetIn(strings.NewReader("a long enough passphrase\n"))
+	for name, open := range map[string]func() error{
+		"start": func() error {
+			_, err := acquireInstanceLock()
+			return err
+		},
+		"setup":  func() error { return runSetup(setup, setupOptions{dataDir: dataDir, updates: "off"}) },
+		"backup": func() error { return runBackup(filepath.Join(t.TempDir(), "b.tar.gz"), &supportOptions{}) },
+	} {
+		err := open()
+		if !errors.Is(err, update.ErrStateMixed) || !strings.Contains(err.Error(), "sudo niac update") {
+			t.Errorf("%s = %v, want the refusal and the command that finishes the update", name, err)
+		}
+	}
+	if entries, err := os.ReadDir(dataDir); err != nil || len(entries) != 1 {
+		t.Errorf("the refused commands left %v in the data directory (%v)", entries, err)
 	}
 }

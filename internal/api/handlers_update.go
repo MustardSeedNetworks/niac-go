@@ -38,11 +38,13 @@ type UpdateSettingsRequest struct {
 // the update verb has run once. RunActive is a running simulation, which the
 // update waits for rather than stopping.
 type UpdateState struct {
-	Settings       UpdateSettings       `json:"settings"`
-	Availability   *update.Availability `json:"availability"`
-	LastAttempt    *update.Status       `json:"lastAttempt"`
-	RequestPending bool                 `json:"requestPending"`
-	RunActive      bool                 `json:"runActive"`
+	Settings     UpdateSettings       `json:"settings"`
+	Availability *update.Availability `json:"availability"`
+	LastAttempt  *update.Status       `json:"lastAttempt"`
+	// CutShort is an attempt that began and never ended, by a power failure say.
+	CutShort       bool `json:"cutShort"`
+	RequestPending bool `json:"requestPending"`
+	RunActive      bool `json:"runActive"`
 }
 
 // openUpdateChecker builds the look for a newer release (ADR 0012) over the
@@ -259,6 +261,7 @@ func (s *Server) updateState() (UpdateState, error) {
 	}
 	if attempted {
 		state.LastAttempt = &status
+		state.CutShort = status.CutShort(time.Now())
 	}
 	if _, state.RequestPending, err = update.PendingRequest(dataDir); err != nil {
 		return UpdateState{}, updateFileUnreadable(err)

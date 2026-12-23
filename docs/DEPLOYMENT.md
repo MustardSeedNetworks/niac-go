@@ -342,6 +342,13 @@ checks that `/__version` reports the new version with a non-empty
 `uiBuildHash`, and rolls back if not. The result shows as the last attempt in
 Settings.
 
+**After a power failure.** An update that lost power is finished, or undone, a few
+minutes after the host starts again, whatever the update mode is. A trigger of its
+own runs `niac update --settle`: `niac-update-boot.timer` on Linux, two minutes
+after a boot, and `com.niac.update-boot` on macOS. It installs no other release and
+uses no network. Until then NIAC may not start, and says so in its log. To do it
+at once, run `sudo niac update`.
+
 **Content.** Where the `niac-content` package is installed, an update brings it
 to the same release, verified the same way, before the service starts. The
 daemon then takes in the new device packs and keeps every file you added or
@@ -357,8 +364,8 @@ simulation cannot start while an update is installing.
 
 | Platform | Data directory | Triggers |
 | --- | --- | --- |
-| Linux (`.deb`, `.rpm`) | `/var/lib/niac/.niac`, or `/var/lib/niac` once `/var/lib/niac/library` exists | `niac-update.timer` (daily), `niac-update.path` (Install) |
-| macOS (`.pkg`) | `/usr/local/niac/.niac` | `com.niac.update` (daily and Install) |
+| Linux (`.deb`, `.rpm`) | `/var/lib/niac/.niac`, or `/var/lib/niac` once `/var/lib/niac/library` exists | `niac-update.timer` (daily), `niac-update.path` (Install), `niac-update-boot.timer` (after a boot) |
+| macOS (`.pkg`) | `/usr/local/niac/.niac` | `com.niac.update` (daily and Install), `com.niac.update-boot` (after a boot) |
 | Windows (MSI) | `%ProgramData%\NiAC` | the `NiAC Update` scheduled task (daily, and started by the service on Install) |
 
 On Windows an update installs the release's MSI, so the service, the scheduled

@@ -70,6 +70,12 @@ units on Linux, com.niac.update on macOS, the scheduled task on Windows). It
 installs only when an administrator pressed Install or the mode is automatic,
 and otherwise exits before any network call.
 
+A power failure can cut an update off. --settle is what the boot trigger runs
+after the next start: it finishes the update or puts the previous version back,
+installs nothing else and uses no network. "niac update" does the same first, by
+hand. --settle exits 0 when the host ends up on one whole version, the previous
+one included, and 1 when it could not be settled.
+
 Sources:
   github                  this product's GitHub releases (default)
   https://mirror/niac     a mirror laid out as <base>/vX.Y.Z/<asset>, naming
@@ -107,6 +113,8 @@ Sources:
 		`Where releases come from: "github", an https:// mirror, or an absolute directory`)
 	cmd.Flags().BoolVar(&args.Scheduled, "scheduled", false,
 		"Run as the update triggers do: install only what is due, from the saved source")
+	cmd.Flags().BoolVar(&args.Settle, "settle", false,
+		"Run as the boot trigger does: finish an update that was cut off, and nothing else")
 	root.AddCommand(cmd)
 }
 

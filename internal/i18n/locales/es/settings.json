@@ -71,6 +71,8 @@
     "confirmRestarts": "NIAC se reinicia para instalarla, lo que cierra la sesión de todos. Si la nueva versión no arranca, se restaura la anterior.",
     "confirmTitle": "¿Instalar la actualización?",
     "confirmWaits": "Hay una simulación en ejecución, así que la actualización espera a que se detenga. Después reinicia NIAC, lo que cierra la sesión de todos.",
+    "cutShort": "Una actualización quedó interrumpida",
+    "cutShortDescription": "La actualización a {{to}} no terminó. NIAC la termina, o vuelve a la versión anterior, unos minutos después del próximo arranque de este equipo. Para hacerlo ahora, ejecute \"sudo niac update\" en él (en Windows, \"niac update\" como administrador).",
     "install": "Instalar",
     "installAdminOnly": "Un administrador puede instalarla.",
     "modeLabel": "Modo de actualización",
@@ -84,7 +86,8 @@
       "reverted": "Revertido de {{from}} a {{to}}, {{at}}.",
       "rolled_back": "La última actualización falló y se restauró {{from}}, {{at}}.",
       "run_active": "La última actualización esperó: había una simulación en ejecución, {{at}}.",
-      "up_to_date": "Última comprobación del equipo: ya estaba actualizado, {{at}}."
+      "up_to_date": "Última comprobación del equipo: ya estaba actualizado, {{at}}.",
+      "unsettled": "Una actualización a {{to}} está en curso desde {{at}}."
     },
     "requested": "Instalación solicitada. El equipo la instala en breve; NIAC se reinicia y todos vuelven a iniciar sesión.",
     "requestedWaiting": "Instalación solicitada. Se instala cuando se detenga la simulación.",
