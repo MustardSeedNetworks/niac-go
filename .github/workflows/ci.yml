@@ -140,7 +140,7 @@ jobs:
           - '.goreleaser.yml'
           - 'go.mod'
           - 'internal/attachpolicy/**'
-          - 'cmd/niac/attachment_*'
+          - 'cmd/niac/**'
         schema:
           - 'docs/schemas/**'
           - 'cmd/niac-schema/**'
@@ -254,6 +254,7 @@ jobs:
       windows-test-command: |
         go test ./internal/api/ -run '^TestStartServesHTTP2AndRedirectsPlaintext$' -v
         go test ./internal/tokenfile/ -count=1 -v
+        NIAC_TEST_INSTALLED=1 go test ./cmd/niac/ -run 'InstalledLibrary|ResolveCommandDataDir' -count=1 -v
         go test ./internal/packetdecode/ -v
         go test ./internal/updatepolicy/ -run 'Token|LeavesTheLog|Password|Passkey|Setup|CutShort' -count=1 -v
         go test ./internal/protocols/snmp -run '^TestRecording' -v
@@ -851,6 +852,14 @@ jobs:
 
       - name: Run the approval helper under systemd
         run: ./scripts/tests/approval-helper-systemd-test.sh "$GITHUB_WORKSPACE/niac-approval"
+
+      # Built as the runner, so root leaves nothing in the Go cache.
+      - name: Run the library commands as root beside an installed service
+        run: |
+          go test -c -o "$GITHUB_WORKSPACE/niac-cmd.test" ./cmd/niac
+          cd cmd/niac
+          sudo rm -rf /var/lib/niac
+          sudo NIAC_TEST_INSTALLED=1 "$GITHUB_WORKSPACE/niac-cmd.test" -test.run InstalledLibrary -test.v
 
   # ===========================================================================
   # Shipped packs on a real wire, Linux and macOS (P-PACK-1 macOS clause)

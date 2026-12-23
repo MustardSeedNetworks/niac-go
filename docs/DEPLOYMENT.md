@@ -142,7 +142,7 @@ account with `niac setup` instead, as the account the daemon runs as:
 
 ```bash
 sudo systemctl stop niac
-sudo -u niac niac setup --data-dir /var/lib/niac/.niac --generate-password   # prints the password once
+sudo -H -u niac niac setup --data-dir /var/lib/niac/.niac --generate-password   # prints the password once
 sudo systemctl start niac
 ```
 

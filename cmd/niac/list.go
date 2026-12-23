@@ -13,7 +13,6 @@ import (
 	"github.com/MustardSeedNetworks/niac-go/internal/capture"
 	"github.com/MustardSeedNetworks/niac-go/internal/content"
 	"github.com/MustardSeedNetworks/niac-go/internal/library"
-	"github.com/MustardSeedNetworks/niac-go/internal/libraryroot"
 	"github.com/MustardSeedNetworks/niac-go/internal/templates"
 	"github.com/MustardSeedNetworks/niac-go/internal/walkmeta"
 )
@@ -48,7 +47,7 @@ Walk and capture output reads the on-disk content library.`,
 	}
 
 	listCmd.PersistentFlags().
-		StringVar(&options.root, "root", "", "Library root (default: NIAC_LIBRARY_ROOT or ~/.niac/library)")
+		StringVar(&options.root, "root", "", "Library root (default: the installed service's for an administrator, else your own)")
 
 	listCmd.AddCommand(newListInterfacesCmd())
 	listCmd.AddCommand(newListScenariosCmd(options))
@@ -251,9 +250,10 @@ func runListFiles(options *listOptions, kind library.Kind, prefix string) error 
 }
 
 func openListLibrary(root string) (*library.Library, error) {
-	libRoot := root
-	if libRoot == "" {
-		libRoot = libraryroot.Default()
+	// Opening it adds the walks this release ships.
+	libRoot, err := commandLibrary(root, writesLibrary)
+	if err != nil {
+		return nil, err
 	}
 	return library.Open(libRoot)
 }

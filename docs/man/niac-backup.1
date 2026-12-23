@@ -29,6 +29,10 @@ than being left out, and so does a library larger than a restore accepts:
 100,000 files, 1 GiB each, 16 GiB in all.
 
 .PP
+The installed service has a library of its own. On Linux run this as the
+service's account, which has to be able to write where the archive goes.
+
+.PP
 In the web UI: Settings > Daemon > Back up library.
 
 
@@ -38,7 +42,7 @@ In the web UI: Settings > Daemon > Back up library.
 
 .PP
 \fB--library\fP=""
-	Content library directory (default: the library NIAC would use)
+	Content library directory (default: the installed service's for an administrator, else your own)
 
 
 .SH OPTIONS INHERITED FROM PARENT COMMANDS
@@ -54,6 +58,9 @@ In the web UI: Settings > Daemon > Back up library.
 .EX
   # Back the library up
   niac backup niac-library.tar.gz
+
+  # Back up the installed service's library (Linux)
+  sudo -H -u niac niac backup /tmp/niac-library.tar.gz
 
   # Back up a library somewhere other than the default
   niac backup niac-library.tar.gz --library /var/lib/niac/library

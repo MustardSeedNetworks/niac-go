@@ -319,13 +319,16 @@ A link or any other non-regular file in the library fails the backup rather
 than being left out, and so does a library larger than a restore accepts:
 100,000 files, 1 GiB each, 16 GiB in all.
 
+The installed service has a library of its own. On Linux run this as the
+service's account, which has to be able to write where the archive goes.
+
 In the web UI: Settings > Daemon > Back up library.
 ```
 
 Flags:
 
 ```text
-      --library string   Content library directory (default: the library NIAC would use)
+      --library string   Content library directory (default: the installed service's for an administrator, else your own)
 ```
 
 Examples:
@@ -333,6 +336,9 @@ Examples:
 ```bash
 # Back the library up
 niac backup niac-library.tar.gz
+
+# Back up the installed service's library (Linux)
+sudo -H -u niac niac backup /tmp/niac-library.tar.gz
 
 # Back up a library somewhere other than the default
 niac backup niac-library.tar.gz --library /var/lib/niac/library
@@ -640,8 +646,11 @@ niac content
 ```text
 Manage the content library that the daemon serves to the UI.
 
-The library lives at ~/.niac/library by default (or /var/lib/niac/library
-on packaged installs) and contains three sibling directories:
+The library lives at ~/.niac/library by default. The installed service keeps its
+own in its data directory: /var/lib/niac/.niac/library on Linux,
+/usr/local/niac/.niac/library on macOS, %ProgramData%\NiAC\library on Windows.
+On Linux run the command as the service's account, with sudo -H -u niac. The
+library contains three sibling directories:
 
   networks/   YAML network configs
   walks/      SNMP walk files
@@ -693,7 +702,7 @@ Flags:
       --bundle string          Local bundle file to install (required)
       --dry-run[=true|false]   Print what would be installed without writing files
       --force[=true|false]     Overwrite your own files and any bundle file you have edited (default: preserve them)
-      --root string            Library root when no daemon is running (default: NIAC_LIBRARY_ROOT or ~/.niac/library)
+      --root string            Library root when no daemon is running (default: the installed service's for an administrator, else your own)
 ```
 
 Examples:
@@ -725,7 +734,7 @@ along with the file count and on-disk size for each, plus a TOTAL row.
 Flags:
 
 ```text
-      --root string   Library root (default: NIAC_LIBRARY_ROOT or ~/.niac/library)
+      --root string   Library root (default: the installed service's for an administrator, else your own)
 ```
 
 Examples:
@@ -1038,7 +1047,7 @@ Walk and capture output reads the on-disk content library.
 Flags:
 
 ```text
-      --root string   Library root (default: NIAC_LIBRARY_ROOT or ~/.niac/library)
+      --root string   Library root (default: the installed service's for an administrator, else your own)
 ```
 
 Examples:
@@ -1579,7 +1588,7 @@ Flags:
 
 ```text
       --force[=true|false]   Replace an existing non-empty library
-      --library string       Content library directory (default: the library NIAC would use)
+      --library string       Content library directory (default: the installed service's for an administrator, else your own)
 ```
 
 Examples:
@@ -1590,6 +1599,10 @@ niac restore niac-library.tar.gz
 
 # Replace an existing library
 niac restore niac-library.tar.gz --force
+
+# Replace the installed service's library (Linux)
+sudo systemctl stop niac
+sudo -H -u niac niac restore /tmp/niac-library.tar.gz --force
 ```
 
 ### `niac sanitize`
@@ -1859,7 +1872,7 @@ Examples:
 ```bash
 # Packaged Linux service (runs as niac; data in /var/lib/niac/.niac)
 sudo systemctl stop niac
-sudo -u niac niac setup --generate-password
+sudo -H -u niac niac setup --generate-password
 sudo systemctl start niac
 
 # macOS package (data in /usr/local/niac/.niac, runs as root)
@@ -2165,7 +2178,7 @@ Flags:
 
 ```text
       --config stringArray   Scenario file to include, repeatable (default: every scenario in the library)
-      --library string       Content library directory (default: the library NIAC would use)
+      --library string       Content library directory (default: the installed service's for an administrator, else your own)
       --log string           Daemon log file to include, scrubbed (default: none)
 ```
 

@@ -124,7 +124,7 @@ func changingCommands(t *testing.T, dataDir string) map[string]func() error {
 			_, err := onceInstanceLock()
 			return err
 		},
-		"content install": func() error { return installLocally(contentInstallArgs{}) },
+		"content install": func() error { return installLocally(contentInstallArgs{}, dataDir) },
 		"setup": func() error {
 			cmd := &cobra.Command{}
 			cmd.SetIn(strings.NewReader("a long enough passphrase\n"))
