@@ -3,7 +3,7 @@ module github.com/MustardSeedNetworks/niac-go
 go 1.27.5
 
 require (
-	github.com/MustardSeedNetworks/roots v0.76.1-0.20261223023154-dec57b34cdc3
+	github.com/MustardSeedNetworks/roots v0.76.1-0.20261223025556-3b8c9e6c1ebb
 	github.com/fatih/color v1.19.0
 	github.com/go-playground/validator/v10 v10.30.6
 	github.com/go-webauthn/webauthn v0.18.2
