@@ -255,7 +255,7 @@ jobs:
         go test ./internal/api/ -run '^TestStartServesHTTP2AndRedirectsPlaintext$' -v
         go test ./internal/tokenfile/ -count=1 -v
         go test ./internal/packetdecode/ -v
-        go test ./internal/updatepolicy/ -run 'Token|LeavesTheLog' -count=1 -v
+        go test ./internal/updatepolicy/ -run 'Token|LeavesTheLog|Password|Passkey|Setup|CutShort' -count=1 -v
         go test ./internal/protocols/snmp -run '^TestRecording' -v
         go test ./internal/daemon/ -run 'Test(StateWriteCannotTraverseOutsideRoot|InlineFinishRetainsOriginalDirectoryCapability|RuntimeCleanupCannotFollowEscapedDirectory)$' -count=1 -v
       # ripgrep comes with the fleet CI image the Linux leg runs in.

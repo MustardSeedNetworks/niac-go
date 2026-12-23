@@ -63,9 +63,9 @@ installs nothing. An Install request or an automatic install waits, and runs
 as soon as the last simulation is stopped.
 
 A rollback puts the data directory back as it was before the update, except for
-the log and the API token file, which stay as they are now: a token removed
-since the update stays removed. One made since stops working if the older release
-cannot read it, and the outcome names it. The next update deletes the copy the
+the log, the administrator's sign-in, the API token file and, on Windows, the
+approved interfaces. Those stay as they are now: a password changed or a token
+removed since the update stays that way. The next update deletes the copy the
 last one kept.
 
 A release that was rolled back is not installed again automatically. Running

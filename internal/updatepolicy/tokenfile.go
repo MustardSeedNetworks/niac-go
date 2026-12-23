@@ -129,7 +129,7 @@ func KeepTokenFile(ctx context.Context, current, prepared string, again bool) er
 		return nil
 	}
 	if err != nil {
-		return err
+		return dropTokens(ctx, to, err)
 	}
 	lost, err := keepFile(from, to, name, again)
 	if err != nil {
@@ -148,6 +148,66 @@ func KeepTokenFile(ctx context.Context, current, prepared string, again bool) er
 	return nil
 }
 
+// ForwardTokens is the update's BeforeForward: a rollback failed after the older
+// release was up on older, and the newer state in prepared goes live again. The
+// older release started with the tokens prepared has (KeepTokenFile), so one it
+// no longer has was removed meanwhile, and it must not come back. Neither must a
+// higher scope.
+func ForwardTokens(ctx context.Context, older, prepared string) error {
+	to, err := os.OpenRoot(prepared)
+	if err != nil {
+		return fmt.Errorf("open the newer data directory: %w", err)
+	}
+	defer func() { _ = to.Close() }()
+	name, err := recordedName(to)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	made, err := limitTokens(older, to, name)
+	if err != nil {
+		return emptyTokenFile(ctx, to, name, err)
+	}
+	if len(made) > 0 {
+		return reportDropped(ctx, fmt.Errorf(
+			"%w: those made while the older release was up are not in the newer one, so these stopped working: %s",
+			ErrTokensDropped, strings.Join(made, ", ")))
+	}
+
+	return nil
+}
+
+// limitTokens takes from the token file name in to what the one in older does
+// not have. A file that is gone from older had every token removed. It returns
+// the names of the tokens only older has.
+func limitTokens(older string, to *os.Root, name string) ([]string, error) {
+	newer, err := readCapped(to, name)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	from, err := os.OpenRoot(older)
+	if err != nil {
+		return nil, fmt.Errorf("open the older data directory: %w", err)
+	}
+	defer func() { _ = from.Close() }()
+	allowed, err := readCapped(from, name)
+	if err != nil {
+		return nil, err
+	}
+	data, made, err := tokenfile.Narrow(newer, allowed)
+	if err != nil {
+		return nil, err
+	}
+
+	// In place, as in keepFile: nothing reads this directory yet.
+	return made, to.WriteFile(name, data, tokenRecordMode)
+}
+
 // recordedName is the token file the daemon last recorded in root.
 func recordedName(root *os.Root) (string, error) {
 	data, err := readCapped(root, recordName)
@@ -157,6 +217,9 @@ func recordedName(root *os.Root) (string, error) {
 	var record tokenRecord
 	if err = json.Unmarshal(data, &record); err != nil {
 		return "", fmt.Errorf("parse the API token file record: %w", err)
+	}
+	if record.Path == "" {
+		return "", errors.New("the API token file record names no file")
 	}
 
 	return filepath.FromSlash(record.Path), nil
@@ -201,7 +264,8 @@ func reportDropped(ctx context.Context, dropped error) error {
 
 // keepFile makes name in to what it is in from, less what the restored release
 // could not read ([tokenfile.ForRestored]), and returns the names of the tokens
-// that leaves out. Again, it only narrows what the first run left in to. Both roots refuse a path that leaves them, by a link too.
+// that leaves out. Again, it only narrows what the first run left in to. Both
+// roots refuse a path that leaves them, by a link too.
 func keepFile(from, to *os.Root, name string, again bool) ([]string, error) {
 	data, err := readCapped(from, name)
 	removed := errors.Is(err, fs.ErrNotExist)

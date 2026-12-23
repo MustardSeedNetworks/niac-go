@@ -6,11 +6,15 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/MustardSeedNetworks/roots/pkg/update"
 	"github.com/spf13/cobra"
+
+	"github.com/MustardSeedNetworks/niac-go/internal/api/account"
+	"github.com/MustardSeedNetworks/niac-go/internal/updatepolicy"
 )
 
 func TestDescribeUpdateSettings(t *testing.T) {
@@ -77,4 +81,16 @@ func runUpdateVerb(t *testing.T, args ...string) error {
 	addUpdateCommand(root, versionInfo{version: "1.2.3"})
 	root.SetArgs(append([]string{updateCommandName}, args...))
 	return root.ExecuteContext(t.Context())
+}
+
+// The update lives beside the packages that own these directories and names them
+// itself. One that is renamed must not go back with a rollback unnoticed.
+func TestRollbackKeepsTheAccountDirectories(t *testing.T) {
+	kept := updatepolicy.Product().KeepOnRollback
+	dirs := account.DirsUnder("data")
+	for _, dir := range []string{dirs.Store, dirs.Setup, dirs.Recovery} {
+		if !slices.Contains(kept, filepath.Base(dir)) {
+			t.Errorf("a rollback replaces %s; kept are %v", dir, kept)
+		}
+	}
 }

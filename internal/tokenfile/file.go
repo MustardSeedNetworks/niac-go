@@ -306,25 +306,30 @@ func Narrow(raw, by []byte) ([]byte, []string, error) {
 	if err != nil {
 		return nil, nil, err
 	}
-	var (
-		kept File
-		lost []string
-	)
+	allowed := make(map[string]string, len(other.Tokens))
 	for _, entry := range other.Tokens {
-		same := slices.IndexFunc(file.Tokens, func(e Entry) bool { return e.digest() == entry.digest() })
-		if same < 0 {
-			lost = append(lost, cmp.Or(entry.Name, "a token without a name"))
-			continue
+		scope, _ := canonicalScope(entry.Scope) // ParseFile checked it
+		if held, ok := allowed[entry.digest()]; !ok || scopeRank(scope) < scopeRank(held) {
+			allowed[entry.digest()] = scope
 		}
-		mine := file.Tokens[same]
-		if scopeRank(entry.Scope) < scopeRank(mine.Scope) {
-			mine.Scope = entry.Scope
-		}
-		kept.Tokens = append(kept.Tokens, mine)
 	}
-	narrowed, err := kept.Encode()
+	file.Tokens = slices.DeleteFunc(file.Tokens, func(entry Entry) bool { return allowed[entry.digest()] == "" })
+	mine := make(map[string]bool, len(file.Tokens))
+	for i, entry := range file.Tokens {
+		mine[entry.digest()] = true
+		if scope := allowed[entry.digest()]; scopeRank(scope) < scopeRank(entry.Scope) {
+			file.Tokens[i].Scope = scope
+		}
+	}
+	var missing []string
+	for _, entry := range other.Tokens {
+		if !mine[entry.digest()] {
+			missing = append(missing, cmp.Or(entry.Name, "a token without a name"))
+		}
+	}
+	narrowed, err := file.Encode()
 
-	return narrowed, lost, err
+	return narrowed, missing, err
 }
 
 // scopeRank orders the scopes ParseFile has checked, the narrowest first.

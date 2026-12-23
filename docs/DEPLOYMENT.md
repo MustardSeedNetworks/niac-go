@@ -369,6 +369,9 @@ says what failed. It is tried again with the next release, or install the
 package with `dpkg -i` or `rpm -U` yourself. A rollback puts the previous
 content package back too.
 
+**Sign-in.** A rollback leaves the administrator's password, passkeys and
+authenticator as they are now, and on Windows the approved interfaces too.
+
 **API tokens.** A rollback leaves a token file in the data directory as it is
 now, so a token you removed since the update stays removed. The daemon records
 where the file is when it starts: after you point `--token-file` or
