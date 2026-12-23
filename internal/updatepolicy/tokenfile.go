@@ -255,10 +255,20 @@ func dropTokens(ctx context.Context, to *os.Root, cause error) error {
 	return emptyTokenFile(ctx, to, name, cause)
 }
 
+// emptyTokenFile leaves name without a token, by removing it if it cannot be
+// written, on a full disk say. A daemon that is set to read it then does not
+// start, which is better than one that accepts a removed token.
 func emptyTokenFile(ctx context.Context, to *os.Root, name string, cause error) error {
 	if _, err := to.Stat(name); err == nil {
 		if err = to.WriteFile(name, []byte(noTokens), tokenRecordMode); err != nil {
-			return fmt.Errorf("empty the API token file: %w", errors.Join(err, cause))
+			if removeErr := to.Remove(name); removeErr != nil {
+				return fmt.Errorf("empty the API token file: %w", errors.Join(err, removeErr, cause))
+			}
+
+			return reportDropped(ctx, fmt.Errorf(
+				"%w: %w: %s could not be written and was removed. NIAC does not start until you make it again "+
+					"with `niac token create`",
+				ErrTokensDropped, errors.Join(cause, err), name))
 		}
 	} else if !errors.Is(err, fs.ErrNotExist) {
 		return fmt.Errorf("empty the API token file: %w", errors.Join(err, cause))

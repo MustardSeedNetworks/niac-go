@@ -5,6 +5,7 @@ package updatepolicy_test
 import (
 	"context"
 	"errors"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -290,5 +291,29 @@ func TestForwardTokensWithADamagedRecord(t *testing.T) {
 				t.Errorf("token file = %s, %v; want %s", newer.read("tokens.json"), err, tc.want)
 			}
 		})
+	}
+}
+
+// A token file that can be neither narrowed nor emptied goes: an error would put
+// the newer state back with every token in it.
+func TestTokenFileThatCannotBeWrittenIsRemoved(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root writes a file whatever its mode is")
+	}
+	older, newer := newInstall(t, fakeRelease{}), newInstall(t, fakeRelease{})
+	older.write("tokens.json", digestFile(t, "kept"))
+	newer.write("tokens.json", digestFile(t, "kept", "revoked"))
+	newer.record("tokens.json")
+	path := filepath.Join(newer.dataDir, "tokens.json")
+	if err := os.Chmod(path, 0o400); err != nil {
+		t.Fatal(err)
+	}
+
+	err := updatepolicy.ForwardTokens(t.Context(), older.dataDir, newer.dataDir)
+	if !errors.Is(err, updatepolicy.ErrTokensDropped) || !strings.Contains(err.Error(), "was removed") {
+		t.Errorf("ForwardTokens = %v, want the removed file reported", err)
+	}
+	if _, err = os.Stat(path); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("the token file is still there: %v", err)
 	}
 }
