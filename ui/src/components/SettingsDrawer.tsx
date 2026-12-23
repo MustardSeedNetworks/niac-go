@@ -45,6 +45,7 @@ import { cn } from '../styles/themeUtils';
 import { ActionFailure } from '../ui/ActionFailure';
 import { ConnectionStatus } from '../ui/ConnectionStatus';
 import { AccountSettings } from './AccountSettings';
+import { ApiTokenNotice } from './ApiTokenNotice';
 import { AttachmentPoliciesSettings } from './AttachmentPoliciesSettings';
 import { HealthSettings } from './HealthSettings';
 import { LibraryBackupSettings } from './LibraryBackupSettings';
@@ -89,7 +90,7 @@ export function SettingsDrawer({
   version = '0.0.0',
 }: SettingsDrawerProps): ReactElement {
   const { t } = useTranslation('settings');
-  const { signedIn } = useScope();
+  const { isAdmin, signedIn } = useScope();
   const [activeTab, setActiveTab] = useState<SettingsTab>('appearance');
   // Account settings belong to a signed-in person; an API token has none.
   const tabs = TABS.filter((tab) => tab.id !== 'account' || signedIn);
@@ -112,6 +113,7 @@ export function SettingsDrawer({
         label={t('drawer.tabsLabel')}
       >
         <div className="stack-xl">
+          {isAdmin && <ApiTokenNotice />}
           {activeTab === 'appearance' && <AppearanceSection />}
           {activeTab === 'account' && signedIn && <AccountSettings />}
           {activeTab === 'daemon' && (

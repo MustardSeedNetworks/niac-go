@@ -1,0 +1,297 @@
+// SPDX-License-Identifier: BUSL-1.1
+
+package updatepolicy
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"io/fs"
+	"log/slog"
+	"os"
+	"path/filepath"
+	"strings"
+
+	"github.com/MustardSeedNetworks/roots/pkg/atomicfile"
+
+	"github.com/MustardSeedNetworks/niac-go/internal/tokenfile"
+)
+
+// The API token file is configured on the daemon, which the update verb is not:
+// on Linux it runs in a unit of its own. The daemon therefore records where the
+// file is, and the verb puts the current one back after it restores an older
+// data directory, so a token removed since the update stays removed.
+
+// recordName is the record in the data directory.
+const recordName = "api-token-file.json"
+
+const (
+	tokenRecordMode = 0o600
+	// maxTokenFile is far above any real token file. The verb runs as root and
+	// the service account owns the directory it reads from.
+	maxTokenFile = 1 << 20
+)
+
+type tokenRecord struct {
+	// Path is relative to the data directory, with forward slashes.
+	Path string `json:"path"`
+}
+
+// RecordTokenFile notes that the daemon reads its API tokens from tokenFile. A
+// file outside dataDir, or none, is not noted: an update does not touch it.
+func RecordTokenFile(dataDir, tokenFile string) error {
+	root, err := os.OpenRoot(dataDir)
+	if err != nil {
+		return fmt.Errorf("open the data directory: %w", err)
+	}
+	defer func() { _ = root.Close() }()
+
+	path, inside := within(dataDir, tokenFile)
+	if !inside {
+		if err = root.Remove(recordName); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return fmt.Errorf("clear the API token file record: %w", err)
+		}
+		return nil
+	}
+	data, err := json.Marshal(tokenRecord{Path: path})
+	if err != nil {
+		return fmt.Errorf("encode the API token file record: %w", err)
+	}
+	if err = atomicfile.WriteFileIn(root, recordName, append(data, '\n'), tokenRecordMode); err != nil {
+		return fmt.Errorf("record the API token file: %w", err)
+	}
+
+	return nil
+}
+
+// within is file relative to dir, and whether it is inside it. Links in the
+// directories are resolved, since either may be reached through one.
+func within(dir, file string) (string, bool) {
+	if file == "" {
+		return "", false
+	}
+	resolve := func(path string) string {
+		if abs, err := filepath.Abs(path); err == nil {
+			path = abs
+		}
+		if resolved, err := filepath.EvalSymlinks(path); err == nil {
+			path = resolved
+		}
+		return path
+	}
+	rel, err := filepath.Rel(resolve(dir), filepath.Join(resolve(filepath.Dir(file)), filepath.Base(file)))
+	if err != nil || !filepath.IsLocal(rel) || rel == "." {
+		return "", false
+	}
+
+	return filepath.ToSlash(rel), true
+}
+
+// ErrTokensDropped reports API tokens that could not be kept. The host went back
+// to the older release without them.
+var ErrTokensDropped = errors.New("not every API token was kept")
+
+// noTokens is a token file every release loads and that accepts no token. An
+// empty or missing one would stop the daemon at start.
+const noTokens = `{"tokens":[]}` + "\n"
+
+// KeepTokenFile is the update's AfterRestore: it puts the API token file of
+// current, the data directory a rollback replaced, back into dataDir. When
+// current has none, an older one in dataDir goes.
+//
+// A token file it cannot carry over does not stop the way back, and the older
+// one never stands in for it: that may hold a token removed since. It is
+// emptied and ErrTokensDropped returned. Any other error means it could not be.
+func KeepTokenFile(ctx context.Context, current, dataDir string) error {
+	to, err := os.OpenRoot(dataDir)
+	if err != nil {
+		return fmt.Errorf("open the data directory: %w", err)
+	}
+	defer func() { _ = to.Close() }()
+	if current == "" {
+		return dropTokens(ctx, to, errors.New("the newer data directory could not be copied"))
+	}
+	from, err := os.OpenRoot(current)
+	if err != nil {
+		return fmt.Errorf("open the newer data directory: %w", err)
+	}
+	defer func() { _ = from.Close() }()
+
+	name, err := recordedName(from)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	lost, err := keepFile(from, to, name)
+	if err != nil {
+		return emptyTokenFile(ctx, to, name, err)
+	}
+	if len(lost) > 0 {
+		return reportDropped(ctx, fmt.Errorf(
+			"%w: the older release cannot read those made since the update, so these stopped working: %s",
+			ErrTokensDropped, strings.Join(lost, ", ")))
+	}
+
+	return nil
+}
+
+// recordedName is the token file the daemon last recorded in root.
+func recordedName(root *os.Root) (string, error) {
+	data, err := readCapped(root, recordName)
+	if err != nil {
+		return "", fmt.Errorf("read the API token file record: %w", err)
+	}
+	var record tokenRecord
+	if err = json.Unmarshal(data, &record); err != nil {
+		return "", fmt.Errorf("parse the API token file record: %w", err)
+	}
+
+	return filepath.FromSlash(record.Path), nil
+}
+
+// dropTokens empties the token file the older state itself records.
+func dropTokens(ctx context.Context, to *os.Root, cause error) error {
+	name, err := recordedName(to)
+	if errors.Is(err, fs.ErrNotExist) {
+		// The older release records none: it has no token file here, or it is
+		// from before the record and only the operator knows which file it is.
+		return reportDropped(ctx, fmt.Errorf(
+			"%w: %w. If NIAC uses a token file, check it for tokens you removed during the update",
+			ErrTokensDropped, cause))
+	}
+	if err != nil {
+		return err
+	}
+
+	return emptyTokenFile(ctx, to, name, cause)
+}
+
+func emptyTokenFile(ctx context.Context, to *os.Root, name string, cause error) error {
+	if _, err := to.Stat(name); err == nil {
+		if err = to.WriteFile(name, []byte(noTokens), tokenRecordMode); err != nil {
+			return fmt.Errorf("empty the API token file: %w", errors.Join(err, cause))
+		}
+	} else if !errors.Is(err, fs.ErrNotExist) {
+		return fmt.Errorf("empty the API token file: %w", errors.Join(err, cause))
+	}
+
+	return reportDropped(ctx, fmt.Errorf(
+		"%w: %w. None works until you add tokens to %s again", ErrTokensDropped, cause, name))
+}
+
+func reportDropped(ctx context.Context, dropped error) error {
+	slog.Default().ErrorContext(ctx, "not every API token was kept",
+		"event", "update.token_file_not_kept", "error", dropped)
+
+	return dropped
+}
+
+// keepFile makes name in to what it is in from, less what the restored release
+// could not read ([tokenfile.ForRestored]), and returns the names of the tokens
+// that leaves out. Both roots refuse a path that leaves them, by a link too.
+func keepFile(from, to *os.Root, name string) ([]string, error) {
+	data, err := readCapped(from, name)
+	removed := errors.Is(err, fs.ErrNotExist)
+	if err != nil && !removed {
+		return nil, err
+	}
+	restored, err := readCapped(to, name)
+	isNew := errors.Is(err, fs.ErrNotExist)
+	switch {
+	case err != nil && !isNew:
+		return nil, err
+	case removed && isNew:
+		return nil, nil
+	case removed:
+		// Without a file, an older daemon that is set to read one would not start.
+		data = []byte(noTokens)
+	}
+	data, lost, err := tokenfile.ForRestored(data, restored)
+	if err != nil {
+		return nil, err
+	}
+	if isNew {
+		if err = makeParents(from, to, filepath.Dir(name)); err != nil {
+			return nil, err
+		}
+	}
+	// Written in place, so a file that is there keeps its owner and access
+	// list. Half a file is never read: the service is stopped, and an update
+	// that is cut short here starts over from whole copies of both states.
+	if err = to.WriteFile(name, data, tokenRecordMode); err != nil {
+		return nil, err
+	}
+	if isNew {
+		err = copyOwner(from, to, name)
+	}
+
+	return lost, err
+}
+
+func makeParents(from, to *os.Root, dir string) error {
+	if dir == "." {
+		return nil
+	}
+	if _, err := to.Stat(dir); err == nil {
+		return nil
+	}
+	if err := makeParents(from, to, filepath.Dir(dir)); err != nil {
+		return err
+	}
+	info, err := from.Stat(dir)
+	if err != nil {
+		return err
+	}
+	if err = to.Mkdir(dir, info.Mode().Perm()); err != nil {
+		return err
+	}
+
+	return copyOwner(from, to, dir)
+}
+
+func readCapped(root *os.Root, name string) ([]byte, error) {
+	file, err := root.Open(name)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = file.Close() }()
+	info, err := file.Stat()
+	if err != nil {
+		return nil, err
+	}
+	if !info.Mode().IsRegular() {
+		return nil, fmt.Errorf("%s is not a regular file", name)
+	}
+	// One byte more than the limit, so that a longer file is seen, not cut.
+	data, err := io.ReadAll(io.LimitReader(file, maxTokenFile+1))
+	if err == nil && len(data) > maxTokenFile {
+		err = fmt.Errorf("%s is larger than %d bytes", name, maxTokenFile)
+	}
+	if err != nil {
+		return nil, err
+	}
+
+	return data, nil
+}
+
+// RecordedTokenFile is the token file the daemon last recorded in dataDir, or
+// "". Only a file directly in dataDir is returned: the service account can write
+// there, and a caller running as root must not be led through a link of its
+// making.
+func RecordedTokenFile(dataDir string) string {
+	root, err := os.OpenRoot(dataDir)
+	if err != nil {
+		return ""
+	}
+	defer func() { _ = root.Close() }()
+	name, err := recordedName(root)
+	if err != nil || name == "" || name != filepath.Base(name) {
+		return ""
+	}
+
+	return filepath.Join(dataDir, name)
+}

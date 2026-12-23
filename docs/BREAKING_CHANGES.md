@@ -56,6 +56,54 @@ These had no effect before, or hid one. The error names the field.
 earlier release can carry the 30 or 60 second interval it wrote and never used; remove
 `advertise_interval` to return to one advertisement every 15 seconds.
 
+## API tokens are kept as digests
+
+The API token file (`--token-file`, `NIAC_API_TOKEN_FILE`) holds the name, scope
+and SHA-256 digest of each token instead of the token itself.
+
+**After the upgrade NIAC starts without the tokens in an older file.** It accepts
+none of them until they are converted, and everything still needs a sign-in: no
+request is let through for want of a token. The log and every tab of Settings say
+so. `NIAC_API_TOKEN` is not affected. Any other fault in the file still stops the
+daemon at start.
+
+Converting keeps each token as it is, so the scripts that use it need no change.
+Name the file, and give each token a name and the scope it had. On Linux or macOS:
+
+```bash
+F=/etc/niac/tokens.json
+sudo sed -n 's/.*"value" *: *"\([^"]*\)".*/\1/p' "$F" |
+  sudo niac token hash --name backup-script --scope read-write --save --token-file "$F"
+```
+
+In an elevated PowerShell on Windows:
+
+```powershell
+$f = "$env:ProgramData\NiAC\tokens.json"
+(Get-Content $f -Raw | ConvertFrom-Json).tokens.value | Where-Object { $_ } | Select-Object -First 1 |
+  niac token hash --name backup-script --scope read-write --save --token-file $f
+```
+
+A token of fewer than 32 characters is refused, since its digest could be
+guessed: make a new one with `niac token create` and put it in the scripts.
+
+Each run converts one token; run it again, with the next name, until
+`niac token list` shows no token that is not accepted. The daemon accepts a
+converted token within seconds, without a restart.
+
+Two limits when going back to an earlier release:
+
+- An update's rollback keeps the older file, without the tokens removed since.
+  The earlier release cannot read a token made after the update, so it stops
+  working; the outcome in Settings and the host's log name each one.
+- A token file outside the data directory, such as `/etc/niac/tokens.json`, is
+  not part of an update or its rollback, and the earlier release cannot read a
+  converted one. Keep a copy of the old file until you are sure you will not go
+  back, then delete it: it holds the tokens themselves.
+
+Copies NIAC made of the data directory before this change hold them too. The next
+update deletes the last one.
+
 ## Starting with v1.0.0
 
 NIAC will follow Semantic Versioning 2.0.0:

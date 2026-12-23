@@ -10,6 +10,8 @@
  * and disableAnimations come from @mustardseednetworks/ui-shared/e2e/auth.
  */
 
+import { createHash } from 'node:crypto';
+
 /** The administrator auth.e2e.ts creates on a fresh daemon. */
 export const TEST_CREDENTIALS = {
   username: 'admin',
@@ -22,6 +24,12 @@ export const E2E_ADMIN_TOKEN = 'niac-e2e-admin-token'; // gitleaks:allow — loc
 /** Presented by the browser and the request fixture on every call. */
 export const E2E_AUTH_HEADERS = { Authorization: `Bearer ${E2E_ADMIN_TOKEN}` } as const;
 
+/** What the daemon's token file holds for E2E_ADMIN_TOKEN: its digest. */
+export function tokenFileContent(): string {
+  const sha256 = createHash('sha256').update(E2E_ADMIN_TOKEN).digest('hex');
+  return JSON.stringify({ tokens: [{ name: 'e2e', sha256, scope: 'admin' }] });
+}
+
 /**
  * Shell that writes the token file into the directory named by the shell
  * variable rootVar, and the daemon flag that loads it. The file is 0600, as
@@ -29,7 +37,7 @@ export const E2E_AUTH_HEADERS = { Authorization: `Bearer ${E2E_ADMIN_TOKEN}` } a
  */
 export function tokenFileShell(rootVar: string): { setup: string; flag: string } {
   const file = `"$${rootVar}/tokens.json"`;
-  const json = JSON.stringify({ tokens: [{ value: E2E_ADMIN_TOKEN, scope: 'admin' }] });
+  const json = tokenFileContent();
   return {
     setup: `printf '%s' '${json}' > ${file} && chmod 600 ${file} && `,
     flag: ` --token-file ${file}`,

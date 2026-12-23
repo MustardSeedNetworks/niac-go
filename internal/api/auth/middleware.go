@@ -142,13 +142,27 @@ func AdminProtect(
 	writeErr ErrorFunc,
 	next http.HandlerFunc,
 ) http.HandlerFunc {
+	admin := RequireAdmin(logger, clientIP, writeErr, next)
+
 	return func(w http.ResponseWriter, r *http.Request) {
 		if tokenstore.RequiredScopeForMethod(r.Method) == tokenstore.ScopeReadOnly {
 			next(w, r)
 
 			return
 		}
+		admin(w, r)
+	}
+}
 
+// RequireAdmin is AdminProtect for a route whose reads are an administrator's
+// too: it exempts no method.
+func RequireAdmin(
+	logger *slog.Logger,
+	clientIP ClientIPFunc,
+	writeErr ErrorFunc,
+	next http.HandlerFunc,
+) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
 		scope, ok := ScopeFromContext(r.Context())
 		if !ok || scope < tokenstore.ScopeAdmin {
 			writeErr(w, r, http.StatusForbidden, "forbidden",

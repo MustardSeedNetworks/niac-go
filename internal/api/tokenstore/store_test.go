@@ -1,13 +1,12 @@
 package tokenstore
 
 import (
-	"errors"
 	"net/http"
-	"os"
-	"path/filepath"
 	"strconv"
 	"sync"
 	"testing"
+
+	"github.com/MustardSeedNetworks/niac-go/internal/tokenfile"
 )
 
 // TestTokenStore_LookupAndReplace exercises both the lock-free read
@@ -125,88 +124,6 @@ func TestTokenStore_EmptyStore(t *testing.T) {
 	}
 }
 
-// TestTokenStore_LoadTokenFile_HappyPath covers the canonical
-// successful load: 0o600 file, two entries (RO + RW), correctly
-// decoded into ScopedToken values that the auth middleware can use.
-func TestTokenStore_LoadTokenFile_HappyPath(t *testing.T) {
-	tmpDir := t.TempDir()
-	path := filepath.Join(tmpDir, "tokens.json")
-
-	body := `{"tokens":[
-		{"value":"ro-secret","scope":"read-only"},
-		{"value":"rw-secret","scope":"read-write"}
-	]}`
-	if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
-		t.Fatalf("write token file: %v", err)
-	}
-
-	tokens, err := LoadTokenFile(path)
-	if err != nil {
-		t.Fatalf("LoadTokenFile: %v", err)
-	}
-	if len(tokens) != 2 {
-		t.Fatalf("decoded token count = %d, want 2", len(tokens))
-	}
-	wantScopes := map[string]TokenScope{
-		"ro-secret": ScopeReadOnly,
-		"rw-secret": ScopeReadWrite,
-	}
-	for _, tok := range tokens {
-		want, ok := wantScopes[tok.Value]
-		if !ok {
-			t.Errorf("unexpected token %q", tok.Value)
-			continue
-		}
-		if tok.Scope != want {
-			t.Errorf("token %q scope = %v, want %v", tok.Value, tok.Scope, want)
-		}
-	}
-}
-
-// TestTokenStore_LoadTokenFile_RejectsEmptyValue asserts an empty
-// "value" field is a load error — an empty-token entry would silently
-// degrade the auth check to always-pass.
-func TestTokenStore_LoadTokenFile_RejectsEmptyValue(t *testing.T) {
-	tmpDir := t.TempDir()
-	path := filepath.Join(tmpDir, "tokens.json")
-
-	body := `{"tokens":[{"value":"","scope":"read-write"}]}`
-	if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
-		t.Fatalf("write token file: %v", err)
-	}
-
-	_, err := LoadTokenFile(path)
-	if err == nil {
-		t.Fatal("LoadTokenFile accepted an empty value; expected refusal")
-	}
-	if !errors.Is(err, ErrEmptyTokenValue) {
-		t.Errorf("LoadTokenFile returned %v, want ErrEmptyTokenValue", err)
-	}
-}
-
-// TestTokenStore_LoadTokenFile_RejectsInvalidScope asserts an unknown
-// scope literal is rejected at load time so operators get a clear
-// error instead of a token that silently downgrades to RO.
-func TestTokenStore_LoadTokenFile_RejectsInvalidScope(t *testing.T) {
-	tmpDir := t.TempDir()
-	path := filepath.Join(tmpDir, "tokens.json")
-
-	// "admin" became a valid scope in #743; "superuser" remains
-	// unknown and exercises the reject path.
-	body := `{"tokens":[{"value":"x","scope":"superuser"}]}`
-	if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
-		t.Fatalf("write token file: %v", err)
-	}
-
-	_, err := LoadTokenFile(path)
-	if err == nil {
-		t.Fatal("LoadTokenFile accepted an unknown scope; expected refusal")
-	}
-	if !errors.Is(err, ErrInvalidTokenScope) {
-		t.Errorf("LoadTokenFile returned %v, want ErrInvalidTokenScope", err)
-	}
-}
-
 // TestRequiredScopeForMethod covers the HTTP-method-to-scope mapping
 // so a future change to the safety table is caught by CI before it
 // reaches the middleware.
@@ -236,20 +153,37 @@ func TestRequiredScopeForMethod(t *testing.T) {
 	}
 }
 
-// TestParseScope_Admin proves the admin scope round-trips through the
-// JSON parser. The hyphen / underscore / case variants exercised by the
-// read-only and read-write cases don't apply here — there's only one
-// canonical spelling for the admin tier.
-func TestParseScope_Admin(t *testing.T) {
+// Every scope of the file must reach the store as itself, and a digest must not
+// work as a token.
+func TestFromFile(t *testing.T) {
 	t.Parallel()
-	scope, err := parseScope("admin")
-	if err != nil {
-		t.Fatalf("parseScope(admin): %v", err)
+	const old = "old-format-token-0123456789-0123456789"
+	file := tokenfile.File{Tokens: []tokenfile.Entry{{Value: old, Scope: "admin"}}}
+	want := map[string]TokenScope{}
+	for _, scope := range []TokenScope{ScopeReadOnly, ScopeReadWrite, ScopeAdmin} {
+		token := tokenfile.NewToken()
+		entry, err := tokenfile.NewEntry(scope.String(), token, scope.String())
+		if err == nil {
+			err = file.Add(entry)
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		want[token] = scope
 	}
-	if scope != ScopeAdmin {
-		t.Errorf("parseScope(admin) = %v, want ScopeAdmin", scope)
+	tokens, notAccepted := FromFile(file)
+	if notAccepted != 1 {
+		t.Errorf("not accepted = %d, want 1", notAccepted)
 	}
-	if got := ScopeAdmin.String(); got != "admin" {
-		t.Errorf("ScopeAdmin.String() = %q, want %q", got, "admin")
+	store := NewTokenStore(tokens)
+	for token, scope := range want {
+		if got, ok := store.Lookup(token); !ok || got != scope {
+			t.Errorf("Lookup = %v, %v; want %v", got, ok, scope)
+		}
+	}
+	for _, refused := range []string{old, file.Tokens[0].SHA256, file.Tokens[1].SHA256, ""} {
+		if _, ok := store.Lookup(refused); ok {
+			t.Errorf("%q signs in", refused)
+		}
 	}
 }

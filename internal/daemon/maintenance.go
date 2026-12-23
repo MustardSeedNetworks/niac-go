@@ -2,9 +2,11 @@ package daemon
 
 import (
 	"io"
+	"log/slog"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/api"
 	"github.com/MustardSeedNetworks/niac-go/internal/support"
+	"github.com/MustardSeedNetworks/niac-go/internal/updatepolicy"
 )
 
 // supportBundle writes the diagnostics an operator downloads from Settings:
@@ -22,6 +24,19 @@ func (d *Daemon) supportBundle(root string, out io.Writer) error {
 		options.Log = d.cfg.RecentLog()
 	}
 	return support.WriteLibraryBundle(options, root, out)
+}
+
+// recordTokenFile tells the update verb which file holds the API tokens. The
+// daemon serves without the record; only a rollback would then bring back
+// removed tokens.
+func (d *Daemon) recordTokenFile() {
+	if d.cfg.DataDir == "" {
+		return
+	}
+	if err := updatepolicy.RecordTokenFile(d.cfg.DataDir, d.cfg.TokenFile); err != nil {
+		slog.Error("the API token file could not be recorded: check it for removed tokens after a rollback",
+			"event", "update.token_file_not_recorded", "error", err)
+	}
 }
 
 // restoreLibrary replaces the library at root with a backup, queued with the

@@ -12,6 +12,7 @@ import (
 	"github.com/MustardSeedNetworks/roots/pkg/supervise"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/api/account"
+	"github.com/MustardSeedNetworks/niac-go/internal/api/auth"
 	"github.com/MustardSeedNetworks/niac-go/internal/api/sse"
 )
 
@@ -534,6 +535,13 @@ func (s *Server) registerReadOnlyRoutes(reg *route.Registrar) {
 		},
 	})
 	s.registerTopologyReadOnlyRoutes(reg)
+	// A route's Scope leaves its reads to any token; these are an administrator's.
+	reg.Register(route.Route{
+		Path:    "/api/v1/api-tokens",
+		Handler: auth.RequireAdmin(s.logger, s.clientIP, errorFunc, s.handleAPITokens),
+		Auth:    true,
+		Methods: []string{http.MethodGet},
+	})
 }
 
 func (s *Server) registerTopologyReadOnlyRoutes(reg *route.Registrar) {
@@ -804,6 +812,11 @@ func (s *Server) startWorkers(alertEvery time.Duration) {
 	s.workers.Add("api-cli-pin", restart, func(ctx context.Context) error {
 		return s.cliPinLoop(ctx, cliPinCheckEvery)
 	})
+	if s.cfg.TokenFile != "" {
+		s.workers.Add("api-token-file", restart, func(ctx context.Context) error {
+			return s.tokenFileLoop(ctx, tokenFileCheckEvery)
+		})
+	}
 	if s.libraryReady() {
 		s.workers.Add("api-library-warm", restart, s.warmLibraryList)
 	}

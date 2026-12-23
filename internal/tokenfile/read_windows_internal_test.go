@@ -1,18 +1,21 @@
 //go:build windows
 
-package tokenstore
+package tokenfile
 
 import (
 	"errors"
+	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"golang.org/x/sys/windows"
 
 	"github.com/MustardSeedNetworks/roots/pkg/securedir"
 )
 
-const tokenBody = `{"tokens":[{"value":"rw-secret","scope":"read-write"}]}`
+const tokenBody = `{"tokens":[{"name":"rw","sha256":"` +
+	`0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef","scope":"read-write"}]}`
 
 func currentUserSID(t testing.TB) string {
 	t.Helper()
@@ -29,10 +32,13 @@ func trustedOptions(t testing.TB) securedir.Options {
 	return securedir.Options{ExtraTrustedSIDs: []string{currentUserSID(t)}}
 }
 
-func loadTokens(t *testing.T, path string) ([]ScopedToken, error) {
+func loadTokens(t *testing.T, path string) (File, error) {
 	t.Helper()
-	opts := trustedOptions(t)
-	return loadTokenFile(path, func(path string) ([]byte, error) { return readPrivateFile(path, opts) })
+	raw, err := readPrivateFile(path, trustedOptions(t))
+	if err != nil {
+		return File{}, err
+	}
+	return ParseFile(raw)
 }
 
 // setDACL replaces the file's DACL with a protected one written in SDDL.
@@ -59,12 +65,12 @@ func TestLoadTokenFileAcceptsPrivateFileOnWindows(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	tokens, err := loadTokens(t, path)
+	file, err := loadTokens(t, path)
 	if err != nil {
 		t.Fatalf("loadTokens refused a private file: %v", err)
 	}
-	if len(tokens) != 1 || tokens[0].Value != "rw-secret" || tokens[0].Scope != ScopeReadWrite {
-		t.Fatalf("tokens = %+v", tokens)
+	if tokens, old := file.Accepted(); len(tokens) != 1 || old != 0 || tokens[0].Scope != "read-write" {
+		t.Fatalf("file = %+v", file)
 	}
 }
 
@@ -78,5 +84,45 @@ func TestLoadTokenFileRefusesUserWritableFileOnWindows(t *testing.T) {
 	_, err := loadTokens(t, path)
 	if !errors.Is(err, securedir.ErrUnsafeAccess) {
 		t.Fatalf("loadTokens of a Users-writable file = %v, want ErrUnsafeAccess", err)
+	}
+}
+
+// Replacing the file keeps an access list the operator narrowed, and waits for
+// a daemon that is reading it.
+func TestReplaceFileKeepsTheAccessListOnWindows(t *testing.T) {
+	folder := t.TempDir()
+	path := filepath.Join(folder, "tokens.json")
+	if err := securedir.WriteFile(path, []byte(tokenBody), trustedOptions(t)); err != nil {
+		t.Fatal(err)
+	}
+	setDACL(t, path, "D:P(A;;FA;;;SY)(A;;FA;;;BA)(A;;FA;;;"+currentUserSID(t)+")")
+	accessList := func() string {
+		t.Helper()
+		held, err := windows.GetNamedSecurityInfo(path, windows.SE_FILE_OBJECT, windows.DACL_SECURITY_INFORMATION)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return held.String()
+	}
+	before := accessList()
+	dir, err := os.OpenRoot(folder)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = dir.Close() }()
+	reader, err := securedir.OpenFile(path, os.O_RDONLY, trustedOptions(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	time.AfterFunc(100*time.Millisecond, func() { _ = reader.Close() })
+
+	if err = replaceFile(dir, "tokens.json", []byte(`{"tokens":[]}`), false); err != nil {
+		t.Fatal(err)
+	}
+	if after := accessList(); after != before {
+		t.Errorf("access list = %s, want %s", after, before)
+	}
+	if file, loadErr := loadTokens(t, path); loadErr != nil || len(file.Tokens) != 0 {
+		t.Errorf("file = %+v, %v", file, loadErr)
 	}
 }

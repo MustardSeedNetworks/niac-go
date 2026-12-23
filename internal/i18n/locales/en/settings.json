@@ -67,6 +67,11 @@
       "verify": "Verify"
     }
   },
+  "apiTokens": {
+    "notAccepted_one": "{{count}} API token in <code>{{file}}</code> is in the format of an earlier release and is not accepted, so scripts that use it cannot sign in. Convert it with <code>niac token hash --save</code>.",
+    "notAccepted_other": "{{count}} API tokens in <code>{{file}}</code> are in the format of an earlier release and are not accepted, so scripts that use them cannot sign in. Convert each with <code>niac token hash --save</code>.",
+    "unreadable": "The API token file <code>{{file}}</code> does not load, so no API token works and scripts cannot sign in: {{problem}}"
+  },
   "appearance": {
     "dark": "Dark",
     "language": "Language",
