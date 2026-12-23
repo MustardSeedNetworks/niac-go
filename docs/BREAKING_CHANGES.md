@@ -71,6 +71,17 @@ convert them there with `niac token hash`.
 A token file outside the data directory, such as `/etc/niac/tokens.json`, is not
 part of an update or of undoing one.
 
+## Updating from 0.161.0 or earlier
+
+**Install the next release after 0.161.0 by hand.** 0.161.0 and earlier look for the
+release's provenance under the file name used until then, and refuse a release that
+does not have it. This holds for Install in Settings and for automatic updates, on
+every system. NIAC keeps running, nothing is changed, and Settings shows a
+`404 Not Found` for `niac-slsa-provenance.intoto.jsonl`.
+
+Download the package for your system from the release page and install it over the
+old one. The data and settings stay. From then on updates install themselves again.
+
 ## Starting with v1.0.0
 
 NIAC will follow Semantic Versioning 2.0.0:
