@@ -467,11 +467,11 @@ export const createDevice = (hostname: string, rawYaml: string) =>
     { method: 'POST' },
   );
 
-export const updateDevice = (hostname: string, rawYaml: string) =>
-  requestJson<DeviceMutationResponse>(
+export const updateDevice = (hostname: string, rawYaml: string, revision: string) =>
+  requestJson<DeviceDetailResponse>(
     `/api/v1/config/devices/${encodeURIComponent(hostname)}`,
     { rawYaml } satisfies UpdateDeviceRequest,
-    { method: 'PUT' },
+    { method: 'PUT', headers: { 'If-Match': `"${revision}"` } },
   );
 
 export const deleteDevice = (hostname: string) =>

@@ -391,6 +391,7 @@ func TestHandleDeviceUpdatePartial(t *testing.T) {
 	body := `{"type":"firewall"}`
 	rec := httptest.NewRecorder()
 	req := httptest.NewRequest(http.MethodPut, "/api/v1/config/devices/router1", strings.NewReader(body))
+	req.Header.Set("If-Match", anyRevision)
 	server.handleDevicesV2(rec, req)
 
 	if rec.Code != http.StatusOK {
@@ -412,6 +413,7 @@ func TestHandleDeviceUpdateNotFound(t *testing.T) {
 	body := `{"type":"firewall"}`
 	rec := httptest.NewRecorder()
 	req := httptest.NewRequest(http.MethodPut, "/api/v1/config/devices/nonexistent", strings.NewReader(body))
+	req.Header.Set("If-Match", anyRevision)
 	server.handleDevicesV2(rec, req)
 
 	if rec.Code != http.StatusNotFound {
@@ -425,6 +427,7 @@ func TestHandleDeviceUpdateInvalidMAC(t *testing.T) {
 	body := `{"mac":"invalid-mac"}`
 	rec := httptest.NewRecorder()
 	req := httptest.NewRequest(http.MethodPut, "/api/v1/config/devices/router1", strings.NewReader(body))
+	req.Header.Set("If-Match", anyRevision)
 	server.handleDevicesV2(rec, req)
 
 	if rec.Code != http.StatusBadRequest {
@@ -438,6 +441,7 @@ func TestHandleDeviceUpdateInvalidIP(t *testing.T) {
 	body := `{"ip":"not-an-ip"}`
 	rec := httptest.NewRecorder()
 	req := httptest.NewRequest(http.MethodPut, "/api/v1/config/devices/router1", strings.NewReader(body))
+	req.Header.Set("If-Match", anyRevision)
 	server.handleDevicesV2(rec, req)
 
 	if rec.Code != http.StatusBadRequest {
@@ -456,6 +460,7 @@ func TestHandleDeviceUpdateInterfaces(t *testing.T) {
 	body := `{"interfaces":[{"name":"Ethernet1/1","speed":1000,"duplex":"full","adminStatus":"up"}]}`
 	rec := httptest.NewRecorder()
 	req := httptest.NewRequest(http.MethodPut, "/api/v1/config/devices/router1", strings.NewReader(body))
+	req.Header.Set("If-Match", anyRevision)
 	server.handleDevicesV2(rec, req)
 
 	if rec.Code != http.StatusOK {
@@ -489,6 +494,7 @@ func TestHandleDeviceUpdateInvalidInterface(t *testing.T) {
 	body := `{"interfaces":[{"name":"Ethernet1/1","speed":1000,"duplex":"invalid"}]}`
 	rec := httptest.NewRecorder()
 	req := httptest.NewRequest(http.MethodPut, "/api/v1/config/devices/router1", strings.NewReader(body))
+	req.Header.Set("If-Match", anyRevision)
 	server.handleDevicesV2(rec, req)
 
 	if rec.Code != http.StatusBadRequest {
@@ -501,6 +507,7 @@ func TestHandleDeviceUpdateRejectsInvalidSyslog(t *testing.T) {
 	body := `{"syslog":{"enabled":true,"receivers":["192.0.2.50"]}}`
 	rec := httptest.NewRecorder()
 	req := httptest.NewRequest(http.MethodPut, "/api/v1/config/devices/router1", strings.NewReader(body))
+	req.Header.Set("If-Match", anyRevision)
 
 	server.handleDevicesV2(rec, req)
 

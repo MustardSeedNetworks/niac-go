@@ -55,7 +55,8 @@ func LoadYAMLBytes(data []byte) (*Config, error) {
 // LoadYAMLBytesManaged builds an in-memory configuration while resolving the
 // files it names relative to configDir and confining them to the supplied
 // managed roots. configDir is empty for a document with no location; nil roots
-// confine nothing.
+// confine nothing. With ErrNoDevicesDefined it returns what the document does
+// state.
 func LoadYAMLBytesManaged(data []byte, configDir string, roots []string) (*Config, error) {
 	yamlConfig, err := loadYAMLBytes(data)
 	if err != nil {
@@ -64,7 +65,7 @@ func LoadYAMLBytesManaged(data []byte, configDir string, roots []string) (*Confi
 
 	cfg, err := buildConfigFromYAML(yamlConfig, configDir, roots)
 	if err != nil {
-		return nil, err
+		return cfg, err
 	}
 	if err = cfg.checkCredentialsPresent(); err != nil {
 		return nil, err
@@ -101,6 +102,9 @@ func validateYAMLConfig(yamlConfig *converter.Config) (*converter.Config, error)
 	return yamlConfig, nil
 }
 
+// buildConfigFromYAML builds the runtime configuration. With
+// ErrNoDevicesDefined it still returns what the document states, for an editor
+// about to add the first device.
 func buildConfigFromYAML(yamlConfig *converter.Config, configDir string, roots []string) (*Config, error) {
 	var registry *oui.Registry
 	if usesVendorIdentity(yamlConfig) {
@@ -112,10 +116,12 @@ func buildConfigFromYAML(yamlConfig *converter.Config, configDir string, roots [
 	}
 	cfg := createBaseConfig(yamlConfig)
 	scope := newPathScope(roots)
+	cfg.IncludePath = scope.relocate(configDir, cfg.IncludePath)
 	if err := scope.confineReference("include_path", configDir, cfg.IncludePath); err != nil {
 		return nil, err
 	}
 	if cfg.CapturePlayback != nil {
+		cfg.CapturePlayback.FileName = scope.relocate(configDir, cfg.CapturePlayback.FileName)
 		err := scope.confineReference("capture_playbacks[0].file_name", configDir, cfg.CapturePlayback.FileName)
 		if err != nil {
 			return nil, err
@@ -139,6 +145,7 @@ func buildConfigFromYAML(yamlConfig *converter.Config, configDir string, roots [
 	}
 
 	cfg.Segments = segments
+	cfg.ApplyDiscoveryDefaults()
 	if err = validateBehaviorTargets(cfg); err != nil {
 		return nil, err
 	}
@@ -150,7 +157,7 @@ func buildConfigFromYAML(yamlConfig *converter.Config, configDir string, roots [
 	// inline in a segment. (Segments that only reference a `config:` file are
 	// resolved later by the loader, so they legitimately have no inline devices.)
 	if len(cfg.Devices) == 0 && !configHasDevices(cfg.Segments) {
-		return nil, ErrNoDevicesDefined
+		return cfg, ErrNoDevicesDefined
 	}
 
 	return cfg, nil
@@ -182,6 +189,9 @@ func buildSegments(
 
 	if len(yamlConfig.Devices) > 0 {
 		return nil, ErrSegmentsAndTopLevelDevices
+	}
+	if len(yamlConfig.Networks) > 0 || len(yamlConfig.Attachments) > 0 {
+		return nil, ErrSegmentsAndNetworks
 	}
 
 	segments := make([]Segment, 0, len(yamlConfig.Segments))
@@ -252,6 +262,7 @@ func buildSegment(
 // devices as the segment's device set and gives the rest to cfg, the scenario
 // being loaded. The path is relative to the parent config's directory.
 func resolveSegmentConfig(cfg *Config, seg Segment, path, configDir string, roots []string) (Segment, error) {
+	path = newPathScope(roots).relocate(configDir, path)
 	if !filepath.IsAbs(path) && configDir != "" {
 		path = filepath.Join(configDir, path)
 	}

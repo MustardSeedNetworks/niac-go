@@ -35,6 +35,11 @@ func Default() string {
 	return ".niac-library"
 }
 
+// Networks is the library's scenarios directory under root.
+func Networks(root string) string {
+	return filepath.Join(root, "networks")
+}
+
 // Walks is the library's walks directory under root.
 func Walks(root string) string {
 	return filepath.Join(root, "walks")

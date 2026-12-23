@@ -33,6 +33,13 @@ devices:
     type: switch
 `;
 
+const configDocument = {
+  content: CONFIG,
+  path: '/tmp/config.yaml',
+  modifiedAt: '2026-01-01T00:00:00Z',
+  sizeBytes: CONFIG.length,
+  revision: 'opened',
+};
 const updateConfig = vi.fn();
 const updateDevice = vi.fn();
 const fetchConfig = vi.fn();
@@ -78,21 +85,11 @@ const editor = () => screen.getByLabelText('yaml-editor-stub') as HTMLTextAreaEl
 describe('DevicesPage — device detail', () => {
   beforeEach(() => {
     fetchConfig.mockReset();
-    fetchConfig.mockResolvedValue({
-      content: CONFIG,
-      path: '/tmp/config.yaml',
-      modifiedAt: '2026-01-01T00:00:00Z',
-      sizeBytes: CONFIG.length,
-    });
+    fetchConfig.mockResolvedValue(configDocument);
     updateConfig.mockReset();
     updateDevice.mockReset();
     updateDevice.mockResolvedValue({ success: true });
-    updateConfig.mockResolvedValue({
-      content: CONFIG,
-      path: '/tmp/config.yaml',
-      modifiedAt: '2026-01-01T00:00:00Z',
-      sizeBytes: CONFIG.length,
-    });
+    updateConfig.mockResolvedValue(configDocument);
   });
   afterEach(() => vi.useRealTimers());
 
@@ -222,6 +219,38 @@ describe('DevicesPage — device detail', () => {
 
     await waitFor(() => expect(editor().value).toContain('devices:'));
     expect(editor().value).toContain('core-switch');
+  });
+
+  // The pane edits a block of the whole file, so the file's revision moves when
+  // any device changes. Only a change to this device refuses the edit.
+  it.each([
+    { change: 'another device', from: 'type: switch', saves: ['opened', 'theirs'] },
+    { change: 'the same device', from: '10.10.0.1', saves: ['opened'] },
+  ])('a save after someone changed $change', async ({ from, saves }) => {
+    const user = userEvent.setup();
+    renderPage();
+    await user.click(await screen.findByTestId('device-select-api-router'));
+    await waitFor(() => expect(editor().value).toContain('name: api-router'));
+    const edited = 'name: api-router\ntype: firewall\n';
+    fireEvent.change(editor(), { target: { value: edited } });
+    fetchConfig.mockResolvedValue({
+      ...configDocument,
+      content: CONFIG.replace(from, from === '10.10.0.1' ? '10.10.0.9' : 'type: hub'),
+      revision: 'theirs',
+    });
+    updateDevice.mockImplementation((_name, _yaml, revision) =>
+      revision === 'theirs'
+        ? Promise.resolve({})
+        : Promise.reject(new ApiError('Someone else changed it', 409, 'conflict')),
+    );
+
+    await user.click(screen.getByRole('button', { name: /save|reload|guardar/i }));
+
+    await waitFor(() => expect(updateDevice.mock.calls.map((call) => call[2])).toEqual(saves));
+    if (saves.length === 1) {
+      expect(await screen.findByText('Someone else changed it')).toBeInTheDocument();
+      expect(editor().value).toBe(edited);
+    }
   });
 
   it.each(['cancel', 'discard', 'save', 'failed-save'])(

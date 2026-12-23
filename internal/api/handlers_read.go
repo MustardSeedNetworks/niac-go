@@ -267,7 +267,7 @@ func (s *Server) handleConfigUpdate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	configDir := ""
+	configDir := s.unsavedScenarioDir()
 	if path := s.configPath(); path != "" {
 		configDir = filepath.Dir(path)
 	}

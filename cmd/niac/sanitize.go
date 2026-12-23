@@ -1,10 +1,12 @@
 package main
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -169,9 +171,12 @@ func runSanitize(args []string, options *sanitizeOptions) error {
 
 	mapping := sanitize.NewMapping()
 	if mappingFile != "" {
+		// The run ends by replacing this file, and the old one is the only way
+		// back from the walks sanitized with it.
 		loadErr := loadMapping(mappingFile, mapping)
-		if loadErr != nil && !os.IsNotExist(loadErr) {
-			fmt.Fprintf(os.Stderr, "⚠️  Warning: Could not load mapping file: %v\n", loadErr)
+		if loadErr != nil && !errors.Is(loadErr, fs.ErrNotExist) {
+			return fmt.Errorf("nothing was sanitized and %s was left as it is: %w; "+
+				"restore it from a backup, or name a new file to start a new mapping", mappingFile, loadErr)
 		}
 	}
 
@@ -278,9 +283,15 @@ func loadMapping(filename string, mapping *sanitize.Mapping) error {
 		return fmt.Errorf("failed to read mapping file: %w", err)
 	}
 
-	unmarshalErr := json.Unmarshal(data, mapping)
-	if unmarshalErr != nil {
-		return fmt.Errorf("failed to unmarshal mapping: %w", unmarshalErr)
+	// Strict, so that another JSON file named by mistake is not taken for an
+	// empty mapping and replaced.
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if decodeErr := decoder.Decode(mapping); decodeErr != nil {
+		return fmt.Errorf("the mapping file is damaged or is not a mapping: %w", decodeErr)
+	}
+	if _, trailing := decoder.Token(); !errors.Is(trailing, io.EOF) {
+		return errors.New("the mapping file is damaged: it goes on after the mapping")
 	}
 	return nil
 }

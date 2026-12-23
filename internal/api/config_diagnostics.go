@@ -22,7 +22,7 @@ import (
 // to disagree: the library accepted whatever parsed, and `niac validate` never
 // ran the compiler at all.
 func (s *Server) validateScenarioYAML(content []byte) []apierr.Detail {
-	cfg, err := s.loadCallerScenario(content, "")
+	cfg, err := s.loadCallerScenario(content, s.unsavedScenarioDir())
 	if err != nil {
 		if details := structTagDetails(err); details != nil {
 			return details

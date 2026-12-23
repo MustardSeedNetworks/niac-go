@@ -103,6 +103,7 @@
   "packageManager": "npm@12.2.3",
   "overrides": {
     "@codemirror/state": "6.7.6",
+    "minimatch": "11.0.10",
     "nanoid": "6.0.2",
     "esbuild": "0.28.2"
   }

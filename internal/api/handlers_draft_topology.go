@@ -44,13 +44,13 @@ func (s *Server) handleLibraryDraftTopologyMutation(
 		writeDraftTopologyError(w, r, sourceErr)
 		return
 	}
-	cfg, err := s.loadCallerScenario([]byte(draft.Content), "")
+	cfg, err := s.loadCallerScenario([]byte(draft.Content), s.unsavedScenarioDir())
 	if errors.Is(err, config.ErrNoDevicesDefined) {
 		// The draft this mutation is about to add the first device to. The
 		// loader refuses a device-less config because a runnable one must
 		// describe at least one device; treating that as a broken draft made
 		// it impossible to add a device to an empty draft at all.
-		cfg, err = &config.Config{}, nil
+		err = nil
 	}
 	if err != nil {
 		writeAPIError(w, r, errDraftConfigInvalid(err))
@@ -66,7 +66,7 @@ func (s *Server) handleLibraryDraftTopologyMutation(
 		writeDraftTopologyError(w, r, mutationErr)
 		return
 	}
-	content, err := config.MarshalConfigYAML(cfg)
+	content, err := config.MarshalConfigYAMLIn(cfg, s.unsavedScenarioDir())
 	if err != nil {
 		writeAPIError(w, r, internalFault(err, "The draft configuration could not be written back to YAML."))
 		return

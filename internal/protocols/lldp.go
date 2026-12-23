@@ -28,7 +28,7 @@ const (
 	// discovery tool's short passive-listen window often falls between beacons at
 	// that cadence and never learns the connected switch. We beacon every 15s
 	// (matching the niac-java reference) so the simulator is reliably discovered.
-	LLDPAdvertiseInterval = 15 * time.Second
+	LLDPAdvertiseInterval = config.DefaultLLDPAdvertiseInterval * time.Second
 
 	// LLDPTTL is the LLDP time-to-live in seconds.
 	LLDPTTL = 120
@@ -123,8 +123,8 @@ func NewLLDPHandler(stack *Stack) *LLDPHandler {
 	}
 }
 
-// advertise sends LLDP advertisements for every device now and then every
-// LLDPAdvertiseInterval until ctx ends. The stack runs it as a supervised worker.
+// advertise sends LLDP advertisements for every device now and then at the
+// device's own interval until ctx ends. The stack runs it as a supervised worker.
 func (h *LLDPHandler) advertise(ctx context.Context) error {
 	if h.stack.GetDebugLevel() >= 1 {
 		logging.ProtocolLogf(
@@ -136,72 +136,77 @@ func (h *LLDPHandler) advertise(ctx context.Context) error {
 		)
 	}
 
-	h.sendAdvertisements()
-	ticker := time.NewTicker(LLDPAdvertiseInterval)
-	defer ticker.Stop()
-	for {
-		select {
-		case <-ticker.C:
-			h.sendAdvertisements()
-		case <-ctx.Done():
-			return nil
-		}
-	}
+	var schedule advertiseSchedule
+
+	return schedule.run(ctx, h.sendDue)
 }
 
-// sendAdvertisements sends LLDP advertisements for all devices.
-func (h *LLDPHandler) sendAdvertisements() {
+// sendDue sends LLDP advertisements for the devices whose interval has passed and
+// returns how long until the next one is due.
+func (h *LLDPHandler) sendDue(schedule *advertiseSchedule, now time.Time) time.Duration {
 	h.stack.reloadMu.RLock()
 	defer h.stack.reloadMu.RUnlock()
+
+	return schedule.pass(h.stack.AllDevices(), now, LLDPAdvertiseInterval, h.interval, h.sendAdvertisement)
+}
+
+// interval is how often a device advertises LLDP, or zero when it does not.
+func (h *LLDPHandler) interval(device *config.Device) time.Duration {
+	if len(device.MACAddress) == 0 {
+		return 0
+	}
+
+	// LLDP is the IEEE 802.1AB standard — every modern
+	// network-infra device (switch / router / AP / firewall /
+	// VoIP phone) speaks it. Hosts and servers generally don't
+	// run it absent explicit opt-in, so default to the
+	// infra-device subset and let everything else require
+	// LLDPConfig.Enabled=true to participate.
+	//
+	// Companion to the CDP/EDP/FDP opt-in tightening: keeps the
+	// Neighbors page honest by not announcing LLDP from a generic
+	// Linux server that real-world wouldn't speak it.
+	if !lldpDefaultEnabledForType(device.Type) {
+		if device.LLDPConfig == nil || !device.LLDPConfig.Enabled {
+			return 0
+		}
+	} else if device.LLDPConfig != nil && !device.LLDPConfig.Enabled {
+		return 0
+	}
+
+	if device.LLDPConfig == nil {
+		return LLDPAdvertiseInterval
+	}
+
+	return advertiseEvery(device.LLDPConfig.AdvertiseInterval, LLDPAdvertiseInterval)
+}
+
+// sendAdvertisement sends one device's LLDP advertisement.
+func (h *LLDPHandler) sendAdvertisement(device *config.Device) {
 	debugLevel := h.stack.GetDebugLevel()
 
-	devices := h.stack.AllDevices()
-	for _, device := range devices {
-		if len(device.MACAddress) == 0 {
-			continue
-		}
-
-		// LLDP is the IEEE 802.1AB standard — every modern
-		// network-infra device (switch / router / AP / firewall /
-		// VoIP phone) speaks it. Hosts and servers generally don't
-		// run it absent explicit opt-in, so default to the
-		// infra-device subset and let everything else require
-		// LLDPConfig.Enabled=true to participate.
-		//
-		// Companion to the CDP/EDP/FDP opt-in tightening: keeps the
-		// Neighbors page honest by not announcing LLDP from a generic
-		// Linux server that real-world wouldn't speak it.
-		if !lldpDefaultEnabledForType(device.Type) {
-			if device.LLDPConfig == nil || !device.LLDPConfig.Enabled {
-				continue
-			}
-		} else if device.LLDPConfig != nil && !device.LLDPConfig.Enabled {
-			continue
-		}
-
-		// Build and send LLDP frame
-		frame := h.buildLLDPFrame(device)
-		if frame != nil {
-			err := h.sendFrame(device, frame)
-			if err != nil && debugLevel >= DebugLevelInfo {
-				logging.ProtocolLogf(
-					context.Background(),
-					"LLDP",
-					logging.LevelError,
-					"Error sending advertisement for %s: %v",
-					device.Name,
-					err,
-				)
-			} else if debugLevel >= DebugLevelVerbose {
-				logging.ProtocolLogf(
-					context.Background(),
-					"LLDP",
-					logging.LevelInfo,
-					"Sent advertisement for %s (%d bytes)",
-					device.Name,
-					len(frame),
-				)
-			}
+	// Build and send LLDP frame
+	frame := h.buildLLDPFrame(device)
+	if frame != nil {
+		err := h.sendFrame(device, frame)
+		if err != nil && debugLevel >= DebugLevelInfo {
+			logging.ProtocolLogf(
+				context.Background(),
+				"LLDP",
+				logging.LevelError,
+				"Error sending advertisement for %s: %v",
+				device.Name,
+				err,
+			)
+		} else if debugLevel >= DebugLevelVerbose {
+			logging.ProtocolLogf(
+				context.Background(),
+				"LLDP",
+				logging.LevelInfo,
+				"Sent advertisement for %s (%d bytes)",
+				device.Name,
+				len(frame),
+			)
 		}
 	}
 }

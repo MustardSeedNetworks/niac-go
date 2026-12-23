@@ -9,7 +9,7 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { parseDocument } from 'yaml';
 import { toActionError } from '../api/actionError';
-import { updateConfig, updateDevice } from '../api/client';
+import { fetchConfig, updateConfig, updateDevice } from '../api/client';
 import { isApiError } from '../api/errors';
 import type { LibraryFileEntry } from '../api/library-client';
 import { YamlEditor } from '../components/config/YamlEditor';
@@ -167,6 +167,8 @@ function ConfigEditorCard({
   // while the operator types, so its revision would let a stale edit overwrite
   // a newer configuration.
   const [revision, setRevision] = useState('');
+  // The saved text `value` started from.
+  const [openedText, setOpenedText] = useState('');
   const [saving, setSaving] = useState(false);
   const [status, setStatus] = useState<string | null>(null);
   // Why the last save (or walk copy) failed, with the daemon's findings and
@@ -190,6 +192,7 @@ function ConfigEditorCard({
   useEffect(() => {
     if (data && !dirty) {
       setValue(sourceText);
+      setOpenedText(sourceText);
       setRevision(data.revision);
     }
   }, [data, dirty, sourceText]);
@@ -211,10 +214,25 @@ function ConfigEditorCard({
   const handleReset = () => {
     if (data) {
       setValue(sourceText);
+      setOpenedText(sourceText);
       setRevision(data.revision);
       setDirty(false);
       setStatus(null);
       setErrorLine(null);
+    }
+  };
+
+  // The pane holds one device out of the whole file, and only the file has a
+  // revision here. When that moved on because something else in the file did,
+  // this device's own text is unchanged and the edit still stands.
+  const saveDevice = async (name: string) => {
+    try {
+      await updateDevice(name, value, revision);
+    } catch (err) {
+      if (!isApiError(err) || err.code !== 'conflict') throw err;
+      const current = await fetchConfig();
+      if (findDeviceFragment(current.content, name)?.text !== openedText) throw err;
+      await updateDevice(name, value, current.revision);
     }
   };
 
@@ -239,7 +257,7 @@ function ConfigEditorCard({
         // read-write. Splicing the block into the whole document and PUTting
         // /api/v1/config would make routine device editing need an admin
         // token, because that endpoint replaces the entire topology.
-        await updateDevice(selected, value);
+        await saveDevice(selected);
         await queryClient.invalidateQueries({ queryKey: ['config'], exact: true });
         await queryClient.invalidateQueries({ queryKey: ['config-devices'] });
         await queryClient.invalidateQueries({ queryKey: ['config-device'] });

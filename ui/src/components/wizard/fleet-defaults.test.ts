@@ -57,9 +57,17 @@ describe('serializeDiscoveryProtocols', () => {
     );
   });
 
-  it('returns empty string when nothing is enabled, which the splice reads as removal', () => {
+  it('returns empty string when nothing is stated, which the splice reads as removal', () => {
     expect(serializeDiscoveryProtocols({})).toBe('');
-    expect(serializeDiscoveryProtocols({ lldp: { enabled: false } })).toBe('');
+    expect(serializeDiscoveryProtocols({ lldp: undefined })).toBe('');
+  });
+
+  it('keeps a protocol stated as off, which silences LLDP on the switches', () => {
+    const yaml = serializeDiscoveryProtocols({ lldp: { enabled: false }, cdp: { enabled: true } });
+
+    expect(yaml).toBe(
+      'discovery_protocols:\n  lldp:\n    enabled: false\n  cdp:\n    enabled: true\n',
+    );
   });
 });
 

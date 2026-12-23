@@ -218,6 +218,7 @@ func buildEDPSchema() *SchemaProperty {
 				Title:   "Advertise Interval",
 				Default: edpDefaultAdvertise,
 				Minimum: floatPtr(1),
+				Maximum: floatPtr(maxAdvertiseInterval),
 			},
 			"version_string": {
 				Type:  "string",
@@ -247,6 +248,7 @@ func buildFDPSchema() *SchemaProperty {
 				Title:   "Advertise Interval",
 				Default: fdpDefaultAdvertise,
 				Minimum: floatPtr(1),
+				Maximum: floatPtr(maxAdvertiseInterval),
 			},
 			"holdtime": {
 				Type:    "integer",

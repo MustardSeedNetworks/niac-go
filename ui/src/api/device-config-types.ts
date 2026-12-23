@@ -180,7 +180,11 @@ export interface DeviceListResponse {
  * reads and writes: the camelCase projection above covers 56 of the 223 fields
  * an author can set, so an editor holding it drops the rest on save.
  */
-export type DeviceDetailResponse = Device & { rawYaml?: string };
+export type DeviceDetailResponse = Device & {
+  rawYaml?: string;
+  /** Sent back in If-Match, so a save made from an old copy is refused. */
+  revision?: string;
+};
 
 /**
  * Request body for POST /api/v1/config/devices.

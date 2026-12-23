@@ -27,6 +27,10 @@ type DeviceResponse struct {
 
 	// Raw YAML for advanced editing
 	RawYAML string `json:"rawYaml,omitempty"`
+
+	// Revision identifies this version of the device. A save sends it back in
+	// If-Match. Only the answers about one device carry it.
+	Revision string `json:"revision,omitempty"`
 }
 
 // SNMPAgentResponse represents SNMP agent configuration.

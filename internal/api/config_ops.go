@@ -67,18 +67,18 @@ func (s *Server) handleConfigMerge(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	base, err := s.loadCallerScenario([]byte(req.Base), "")
+	base, err := s.loadCallerScenario([]byte(req.Base), s.unsavedScenarioDir())
 	if err != nil {
 		writeAPIError(w, r, configLoadRefusal(err, "base", "The base configuration does not load."))
 		return
 	}
-	overlay, err := s.loadCallerScenario([]byte(req.Overlay), "")
+	overlay, err := s.loadCallerScenario([]byte(req.Overlay), s.unsavedScenarioDir())
 	if err != nil {
 		writeAPIError(w, r, configLoadRefusal(err, "overlay", "The overlay configuration does not load."))
 		return
 	}
 
-	result, err := configmerge.Merge(base, overlay, "", s.scenarioRoots())
+	result, err := configmerge.Merge(base, overlay, s.unsavedScenarioDir(), s.scenarioRoots())
 	if err != nil {
 		writeAPIError(w, r, mergeRefusal(err))
 		return
@@ -140,7 +140,7 @@ func (s *Server) handleConfigImport(w http.ResponseWriter, r *http.Request) {
 	if !s.authorizeConfigEntitlements(w, r, cfg) {
 		return
 	}
-	yamlBytes, err := config.MarshalConfigYAML(cfg)
+	yamlBytes, err := config.MarshalConfigYAMLIn(cfg, s.unsavedScenarioDir())
 	if err != nil {
 		writeAPIError(w, r, internalFault(err, "The imported configuration could not be rendered as YAML."))
 		return
@@ -158,7 +158,7 @@ func (s *Server) handleConfigImport(w http.ResponseWriter, r *http.Request) {
 func (s *Server) loadAnyFormatBytes(format, content string) (*config.Config, error) {
 	switch strings.ToLower(strings.TrimSpace(format)) {
 	case "", "yaml", "yml":
-		return s.loadCallerScenario([]byte(content), "")
+		return s.loadCallerScenario([]byte(content), s.unsavedScenarioDir())
 	case "java-dsl", "legacy", "cfg":
 		return loadLegacyFromBytes([]byte(content))
 	default:

@@ -43,6 +43,19 @@ ships again.
 | #3435 | `modern-hospital` | Merged into `hospital` |
 | #3435 | `captured-pair`, `captured-switch`, `resource-pressure` | Test fixtures now |
 
+## Refused since
+
+These had no effect before, or hid one. The error names the field.
+
+| Change | Now refused | Instead |
+| ------ | ----------- | ------- |
+| #3768 | `segments` next to `networks` or `attachments` | Move the segments' devices to the top level to route them, or run the segments as their own scenario |
+| #3767 | An advertisement interval below 1 or above 3600 seconds | An interval in that range |
+
+`advertise_interval` and `discovery_protocols` now take effect (#3767). A device saved by an
+earlier release can carry the 30 or 60 second interval it wrote and never used; remove
+`advertise_interval` to return to one advertisement every 15 seconds.
+
 ## Starting with v1.0.0
 
 NIAC will follow Semantic Versioning 2.0.0:

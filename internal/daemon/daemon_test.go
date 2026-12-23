@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/api"
+	"github.com/MustardSeedNetworks/niac-go/internal/fabric"
 )
 
 // loopbackInterface returns the loopback interface name for the current OS.
@@ -82,7 +83,10 @@ func TestDaemon_SimulationLifecycle(t *testing.T) {
 		Token:       "test-token-123",
 		StoragePath: storagePath,
 		Version:     "test",
-		CertDir:     filepath.Join(tmpDir, "certs"),
+		AttachmentPolicies: []fabric.PhysicalAttachmentPolicy{{
+			Interface: loopbackInterface(), Mode: fabric.ModeDirect,
+		}},
+		CertDir: filepath.Join(tmpDir, "certs"),
 	}
 
 	daemon, err := NewDaemon(cfg)
@@ -106,20 +110,16 @@ func TestDaemon_SimulationLifecycle(t *testing.T) {
 	configData := `
 devices:
   - name: test-router
-    ip: 192.168.1.1
+    ips: [192.168.1.1]
     mac: 00:11:22:33:44:55
     type: router
-    protocols:
-      arp:
-        enabled: true
-      icmp:
-        enabled: true
 `
 
 	// Start simulation
 	req := api.SimulationRequest{
-		Interface:  loopbackInterface(), // Loopback interface should exist
-		ConfigData: configData,
+		Interface:      loopbackInterface(), // Loopback interface should exist
+		ConfigData:     configData,
+		AttachmentMode: fabric.ModeDirect,
 	}
 
 	err = daemon.StartSimulation(req)
@@ -546,7 +546,10 @@ func TestDaemon_MultipleStartStop(t *testing.T) {
 		Token:       "test-token-123",
 		StoragePath: storagePath,
 		Version:     "test",
-		CertDir:     filepath.Join(tmpDir, "certs"),
+		AttachmentPolicies: []fabric.PhysicalAttachmentPolicy{{
+			Interface: loopbackInterface(), Mode: fabric.ModeDirect,
+		}},
+		CertDir: filepath.Join(tmpDir, "certs"),
 	}
 
 	daemon, err := NewDaemon(cfg)
@@ -569,19 +572,17 @@ func TestDaemon_MultipleStartStop(t *testing.T) {
 	configData := `
 devices:
   - name: test-device
-    ip: 192.168.1.1
+    ips: [192.168.1.1]
     mac: 00:11:22:33:44:55
     type: router
-    protocols:
-      arp:
-        enabled: true
 `
 
 	// Start/stop simulation 3 times
 	for i := range 3 {
 		req := api.SimulationRequest{
-			Interface:  loopbackInterface(),
-			ConfigData: configData,
+			Interface:      loopbackInterface(),
+			ConfigData:     configData,
+			AttachmentMode: fabric.ModeDirect,
 		}
 
 		startErr := daemon.StartSimulation(req)
