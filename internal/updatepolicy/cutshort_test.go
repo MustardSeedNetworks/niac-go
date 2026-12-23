@@ -145,7 +145,8 @@ func TestCutShortUpdateKeepsTheChangedAccess(t *testing.T) {
 func askToRollBack(t *testing.T, dataDir string) {
 	t.Helper()
 	request := update.Request{
-		Action: update.ActionRollback, Trigger: update.TriggerRequest, RequestedAt: time.Now(), By: "admin",
+		Action: update.ActionRollback, Version: "0.1.0",
+		Trigger: update.TriggerRequest, RequestedAt: time.Now(), By: "admin",
 	}
 	if err := update.SaveRequest(dataDir, request); err != nil {
 		t.Fatal(err)
