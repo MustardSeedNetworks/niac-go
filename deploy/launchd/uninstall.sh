@@ -177,12 +177,36 @@ settle_update() {
 }
 finish_update
 
+# still_trusted: succeeds if install-ca could not remove the certificate, after
+# naming it and the command that does. install-ca keeps its record until then.
+still_trusted() {
+    local hash=""
+    if [[ -f "$TRUST_RECORD" ]]; then
+        hash=$(openssl x509 -in "$TRUST_RECORD" -noout -fingerprint -sha256 | sed 's/.*=//; s/://g') || true
+    fi
+    if [[ -n "$hash" ]] && security find-certificate -a -Z "$KEYCHAIN" | grep -F "$hash" >/dev/null; then
+        echo "NiAC is removed, but its certificate \"NIAC Self-Signed\" (SHA-256 $hash) is still in this Mac's System keychain, and may still be trusted."
+        echo "To remove it, run this in Terminal on this Mac, not over ssh, and enter an administrator's password in the window macOS opens:"
+        # Trust that is gone already is no reason to stop; any other failure is.
+        cat <<EOF
+  sudo sh -c 'e=\$(security remove-trusted-cert -d "$TRUST_RECORD" 2>&1) || case \$e in *"could not be found in the keychain"*) ;; *) echo "\$e"; exit 1 ;; esac; security delete-certificate -Z $hash $KEYCHAIN && rm "$TRUST_RECORD"'
+EOF
+    elif [[ "$UNTRUSTED" == false ]]; then
+        echo "NiAC is removed, but this Mac may still trust its certificate \"NIAC Self-Signed\"."
+        echo "To remove it, open Keychain Access on this Mac, choose System, and delete every \"NIAC Self-Signed\" there."
+    else
+        return 1
+    fi
+}
+
 # Remove the trust install-ca (or the installer) gave NiAC's certificate,
-# while the certificate and its trust record are still on disk.
-if [ -x "${INSTALL_DIR}/niac" ] && [ -f "/Library/Application Support/niac/trust/trusted-root.crt" ]; then
-    echo "Removing NiAC's certificate from the System keychain; if it is the last one this Mac trusts, macOS asks for an administrator's password in a window."
-    "${INSTALL_DIR}/niac" install-ca --uninstall ||
-        echo "NiAC's certificate is still trusted; remove it in Keychain Access (System keychain)."
+# while the binary that knows how is still here.
+TRUST_RECORD="/Library/Application Support/niac/trust/trusted-root.crt"
+KEYCHAIN="/Library/Keychains/System.keychain"
+UNTRUSTED=true
+if [ -x "${INSTALL_DIR}/niac" ] && [ -f "$TRUST_RECORD" ]; then
+    echo "macOS may now ask for an administrator's password, in a window on this Mac's screen, to remove NiAC's certificate. If nobody answers within 5 minutes, the rest of NiAC is still removed, and the last lines here say how to remove the certificate."
+    "${INSTALL_DIR}/niac" install-ca --uninstall || UNTRUSTED=false
 fi
 
 # Unload the service
@@ -264,4 +288,7 @@ else
 fi
 
 echo ""
+if still_trusted >&2; then
+    exit 1
+fi
 echo "NiAC service uninstalled."
