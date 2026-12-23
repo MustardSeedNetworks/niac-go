@@ -175,3 +175,29 @@ func TestTokenCommandsRemoveTheOldFormat(t *testing.T) {
 		})
 	}
 }
+
+// The path that is judged is the one that is changed: a link before ".." leads
+// nowhere else.
+func TestTokenFilePathGoesByName(t *testing.T) {
+	base := t.TempDir()
+	here, elsewhere := filepath.Join(base, "here"), filepath.Join(base, "elsewhere", "deep")
+	for _, dir := range []string{here, elsewhere} {
+		if err := os.MkdirAll(dir, 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	link := filepath.Join(here, "link")
+	if err := os.Symlink(elsewhere, link); err != nil {
+		t.Skipf("no symbolic links here: %v", err)
+	}
+	named := link + "/../tokens.json"
+	if _, err := runToken(t, "create", "--name", "a", "--scope", "admin", "--token-file", named); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(here, "tokens.json")); err != nil {
+		t.Error(err)
+	}
+	if _, err := os.Stat(filepath.Join(base, "elsewhere", "tokens.json")); err == nil {
+		t.Error("the change went where the link leads")
+	}
+}

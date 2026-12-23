@@ -318,8 +318,8 @@ A link or any other non-regular file in the library fails the backup rather
 than being left out, and so does a library larger than a restore accepts:
 100,000 files, 1 GiB each, 16 GiB in all.
 
-The installed service has a library of its own. On Linux run this as the
-service's account, which has to be able to write where the archive goes.
+The installed service has a library of its own, which this backs up when it is
+run with sudo or, on Windows, from an elevated prompt.
 
 In the web UI: Settings > Daemon > Back up library.
 ```
@@ -337,7 +337,7 @@ Examples:
 niac backup niac-library.tar.gz
 
 # Back up the installed service's library (Linux)
-sudo -H -u niac niac backup /tmp/niac-library.tar.gz
+sudo niac backup niac-library.tar.gz
 
 # Back up a library somewhere other than the default
 niac backup niac-library.tar.gz --library /var/lib/niac/library
@@ -648,8 +648,8 @@ Manage the content library that the daemon serves to the UI.
 The library lives at ~/.niac/library by default. The installed service keeps its
 own in its data directory: /var/lib/niac/.niac/library on Linux,
 /usr/local/niac/.niac/library on macOS, %ProgramData%\NiAC\library on Windows.
-On Linux run the command as the service's account, with sudo -H -u niac. The
-library contains three sibling directories:
+With sudo the commands work on that one, as the service's account. The library
+contains three sibling directories:
 
   networks/   YAML network configs
   walks/      SNMP walk files
@@ -1601,7 +1601,7 @@ niac restore niac-library.tar.gz --force
 
 # Replace the installed service's library (Linux)
 sudo systemctl stop niac
-sudo -H -u niac niac restore /tmp/niac-library.tar.gz --force
+sudo niac restore niac-library.tar.gz --force
 ```
 
 ### `niac sanitize`
@@ -1839,7 +1839,8 @@ Create the administrator account for the web UI from the command line.
 A new daemon has no account and no default password. It writes a one-time
 setup code to a file only its service account can read and asks for it on the
 setup page. This command is the headless alternative: run it on the daemon's
-host, as the account the daemon runs as, while the daemon is stopped.
+host with sudo, or as the account the daemon runs as, while the daemon is
+stopped.
 
 Exactly one password source is required:
   --generate-password  generate a strong password and print it once
@@ -1871,7 +1872,7 @@ Examples:
 ```bash
 # Packaged Linux service (runs as niac; data in /var/lib/niac/.niac)
 sudo systemctl stop niac
-sudo -H -u niac niac setup --generate-password
+sudo niac setup --generate-password
 sudo systemctl start niac
 
 # macOS package (data in /usr/local/niac/.niac, runs as root)

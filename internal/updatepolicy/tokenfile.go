@@ -16,6 +16,7 @@ import (
 	"strings"
 
 	"github.com/MustardSeedNetworks/roots/pkg/atomicfile"
+	"github.com/MustardSeedNetworks/roots/pkg/runas"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/tokenfile"
 )
@@ -220,8 +221,13 @@ func recordedName(root *os.Root) (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("read the API token file record: %w", err)
 	}
+
+	return parseRecord(data)
+}
+
+func parseRecord(data []byte) (string, error) {
 	var record tokenRecord
-	if err = json.Unmarshal(data, &record); err != nil {
+	if err := json.Unmarshal(data, &record); err != nil {
 		return "", fmt.Errorf("parse the API token file record: %w", err)
 	}
 	if record.Path == "" {
@@ -415,13 +421,12 @@ func readCapped(root *os.Root, name string) ([]byte, error) {
 // there, and a caller running as root must not be led through a link of its
 // making.
 func RecordedTokenFile(dataDir string) string {
-	root, err := os.OpenRoot(dataDir)
+	data, err := runas.ReadFile(filepath.Join(dataDir, recordName), maxTokenFile)
 	if err != nil {
 		return ""
 	}
-	defer func() { _ = root.Close() }()
-	name, err := recordedName(root)
-	if err != nil || name == "" || name != filepath.Base(name) {
+	name, err := parseRecord(data)
+	if err != nil || name != filepath.Base(name) {
 		return ""
 	}
 

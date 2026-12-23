@@ -29,6 +29,7 @@ import (
 	"path/filepath"
 	"time"
 
+	"github.com/MustardSeedNetworks/roots/pkg/runas"
 	"github.com/MustardSeedNetworks/roots/pkg/securedir"
 	"github.com/MustardSeedNetworks/roots/pkg/session"
 
@@ -39,6 +40,9 @@ import (
 // lifetime. pkg/session keeps the one before it, so a command still holding
 // that one is not cut off.
 const cliRepublishEvery = session.LocalTTL / 2
+
+// maxCLICredentialBytes is far above any real credential file.
+const maxCLICredentialBytes = 1 << 16
 
 // CLITokenPath is where a daemon with this data directory publishes the local
 // command-line credential.
@@ -61,7 +65,8 @@ var errCLICredentialIncomplete = errors.New("the CLI credential file is missing 
 // publishes. A file with either half missing is refused: a token without its
 // pin could only be sent to an unverified daemon.
 func ReadCLICredential(dataDir string) (CLICredential, error) {
-	b, err := os.ReadFile(CLITokenPath(dataDir))
+	// `sudo niac status` reads it as root, in a directory of the service's.
+	b, err := runas.ReadFile(CLITokenPath(dataDir), maxCLICredentialBytes)
 	if err != nil {
 		return CLICredential{}, err
 	}

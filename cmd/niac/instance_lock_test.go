@@ -222,7 +222,10 @@ func TestATokenChangeSaysWhenAnUpdateBeganDuringIt(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, err = editTokenFile(path, func(_ string, file *tokenfile.File) error {
-		beginUpdate(t, dataDir)
+		unsettled := []byte(`{"outcome":"unsettled"}`)
+		if writeErr := os.WriteFile(filepath.Join(dataDir, update.StatusName), unsettled, 0o600); writeErr != nil {
+			return writeErr
+		}
 		file.Revoke("a")
 		return nil
 	})

@@ -14,7 +14,6 @@ import (
 	"github.com/MustardSeedNetworks/niac-go/internal/content"
 	"github.com/MustardSeedNetworks/niac-go/internal/daemon"
 	"github.com/MustardSeedNetworks/niac-go/internal/library"
-	"github.com/MustardSeedNetworks/niac-go/internal/logging"
 )
 
 // addContentCommand wires `niac content {install,list}` onto root. The
@@ -32,8 +31,8 @@ func addContentCommand(root *cobra.Command, _ *serviceOptions) {
 The library lives at ~/.niac/library by default. The installed service keeps its
 own in its data directory: /var/lib/niac/.niac/library on Linux,
 /usr/local/niac/.niac/library on macOS, %ProgramData%\NiAC\library on Windows.
-On Linux run the command as the service's account, with sudo -H -u niac. The
-library contains three sibling directories:
+With sudo the commands work on that one, as the service's account. The library
+contains three sibling directories:
 
   networks/   YAML network configs
   walks/      SNMP walk files
@@ -121,12 +120,15 @@ type contentInstallArgs struct {
 // left both bundles half-applied. So the writer is singular: the daemon when
 // one runs, this process when none does and it holds the lock that says so.
 //
-// Only this process refuses while an update is unfinished (lockForChange). What
+// Only this process refuses while an update is unfinished (checkForChange). What
 // the daemon installs then goes with the update if that is undone.
 func runContentInstall(args contentInstallArgs) error {
 	dataDir := commandDataDir()
 	if args.root != "" {
 		dataDir = daemon.DefaultDataDir()
+	}
+	if err := checkNoPipe(dataDir); err != nil {
+		return err
 	}
 	holder, running, err := instance.Probe(dataDir)
 	if err != nil {
@@ -188,33 +190,38 @@ func installThroughDaemon(args contentInstallArgs, dataDir string, holder instan
 }
 
 // installLocally does the work in this process, holding the single-instance
-// lock for the whole extraction so a daemon cannot start into the tree
-// half-way through it.
+// lock of the library's data directory for the whole extraction so a daemon
+// cannot start into the tree half-way through it.
 func installLocally(args contentInstallArgs, dataDir string) error {
-	libRoot, err := commandLibrary(args.root, writesLibrary)
-	if err != nil {
-		return fmt.Errorf("%w. Or start NIAC first: it then installs the bundle itself", err)
-	}
-	lock, err := lockForChange(dataDir)
-	if err != nil {
-		return fmt.Errorf("take the instance lock: %w", err)
-	}
-	defer func() {
-		if releaseErr := lock.Release(); releaseErr != nil {
-			logging.Warningf("could not release the instance lock: %v", releaseErr)
+	libRoot := commandLibrary(args.root)
+	inside := true
+	if args.root != "" {
+		// The named library may be in no data directory, or in another one.
+		var err error
+		if dataDir, inside, err = dataDirOf(libRoot); err != nil {
+			return err
 		}
-	}()
-
-	if _, openErr := library.Open(libRoot); openErr != nil {
-		return fmt.Errorf("prepare library at %s: %w", libRoot, openErr)
 	}
-
+	if inside {
+		if err := checkForChange(dataDir); err != nil {
+			return err
+		}
+	}
 	source, sourceLabel, cleanup, err := openLocalBundle(args.bundlePath)
 	if err != nil {
 		return err
 	}
 	defer cleanup()
 	defer source.Close()
+	release, err := takeLibrary(libRoot, dataDir, inside)
+	if err != nil {
+		return err
+	}
+	defer release()
+
+	if _, libErr := library.Open(libRoot); libErr != nil {
+		return fmt.Errorf("prepare library at %s: %w", libRoot, libErr)
+	}
 
 	fmt.Fprintf(os.Stdout, "Installing %s into %s\n", sourceLabel, libRoot)
 
@@ -279,8 +286,8 @@ along with the file count and on-disk size for each, plus a TOTAL row.`,
   # Inspect a non-default library
   niac content list --root /var/lib/niac/library`,
 		RunE: func(_ *cobra.Command, _ []string) error {
-			libRoot, err := commandLibrary(root, readsLibrary)
-			if err != nil {
+			libRoot := commandLibrary(root)
+			if err := actAsOwner(libRoot); err != nil {
 				return err
 			}
 			inv, err := content.Scan(libRoot)

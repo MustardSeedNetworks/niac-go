@@ -47,7 +47,8 @@ func addSetupCommand(root *cobra.Command) {
 A new daemon has no account and no default password. It writes a one-time
 setup code to a file only its service account can read and asks for it on the
 setup page. This command is the headless alternative: run it on the daemon's
-host, as the account the daemon runs as, while the daemon is stopped.
+host with sudo, or as the account the daemon runs as, while the daemon is
+stopped.
 
 Exactly one password source is required:
   --generate-password  generate a strong password and print it once
@@ -65,7 +66,7 @@ with the recovery file described in docs/DEPLOYMENT.md.`,
 		Args: cobra.NoArgs,
 		Example: `  # Packaged Linux service (runs as niac; data in /var/lib/niac/.niac)
   sudo systemctl stop niac
-  sudo -H -u niac niac setup --generate-password
+  sudo niac setup --generate-password
   sudo systemctl start niac
 
   # macOS package (data in /usr/local/niac/.niac, runs as root)
@@ -102,6 +103,15 @@ func runSetup(cmd *cobra.Command, opts setupOptions) error {
 	if dataDir == "" {
 		dataDir = adminDataDir()
 	}
+	if err := checkForChange(dataDir); err != nil {
+		if _, held := errors.AsType[*instance.HeldError](err); held {
+			return fmt.Errorf("%w: stop the daemon before running `niac setup`", err)
+		}
+		return err
+	}
+	if err := actAsOwner(dataDir); err != nil {
+		return err
+	}
 	if err := os.MkdirAll(dataDir, 0o700); err != nil {
 		return fmt.Errorf("create the data directory: %w", err)
 	}
@@ -112,14 +122,11 @@ func runSetup(cmd *cobra.Command, opts setupOptions) error {
 	if dataDir, err = securedir.Canonical(dataDir, trust); err != nil {
 		return fmt.Errorf("resolve the data directory: %w", err)
 	}
-	lock, err := lockForChange(dataDir)
+	release, err := holdForChange(dataDir)
 	if err != nil {
-		if _, held := errors.AsType[*instance.HeldError](err); held {
-			return fmt.Errorf("%w: stop the daemon before running `niac setup`", err)
-		}
 		return err
 	}
-	defer func() { _ = lock.Release() }()
+	defer release()
 
 	var plaintext string
 	if opts.generate {

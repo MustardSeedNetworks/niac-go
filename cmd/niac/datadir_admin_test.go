@@ -4,9 +4,7 @@ import (
 	"cmp"
 	"os"
 	"path/filepath"
-	"runtime"
 	"slices"
-	"strings"
 	"testing"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/libraryroot"
@@ -118,13 +116,16 @@ func TestResolveCommandDataDir(t *testing.T) {
 // machine that is thrown away afterwards.
 const installedEnv = "NIAC_TEST_INSTALLED"
 
+const testScenario = `devices:
+  - name: one
+    type: router
+    mac: "02:00:00:00:00:01"
+    ips: ["192.0.2.1"]
+`
+
 func TestAdministratorsCommandsFindTheInstalledLibrary(t *testing.T) {
 	makeInstalledLibrary(t)
 	archive := filepath.Join(t.TempDir(), "library.tar.gz")
-	if runtime.GOOS == "linux" {
-		wantSentToTheServicesAccount(t, archive)
-		return
-	}
 	if err := runBackup(archive, &supportOptions{}); err != nil {
 		t.Fatal(err)
 	}
@@ -163,76 +164,7 @@ func makeInstalledLibrary(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if err := os.WriteFile(filepath.Join(networks, "mine.yaml"), []byte("devices: []\n"), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(networks, "mine.yaml"), []byte(testScenario), 0o600); err != nil {
 		t.Fatal(err)
-	}
-}
-
-func wantSentToTheServicesAccount(t *testing.T, archive string) {
-	t.Helper()
-	bundle := writeBundleFile(t, t.TempDir())
-	writing := func(options *supportOptions) map[string]func() error {
-		return map[string]func() error{
-			"restore": func() error {
-				return runRestore(bundle, &supportOptions{force: true, libraryRoot: options.libraryRoot})
-			},
-			"content install": func() error {
-				return runContentInstall(contentInstallArgs{bundlePath: bundle, root: options.libraryRoot})
-			},
-			"list": func() error { _, err := openListLibrary(options.libraryRoot); return err },
-		}
-	}
-	reading := map[string]func() error{
-		"backup":         func() error { return runBackup(archive, &supportOptions{}) },
-		"support-bundle": func() error { return runSupportBundle(archive, &supportOptions{}) },
-	}
-	refused := func(when string, commands map[string]func() error) {
-		t.Helper()
-		for name, run := range commands {
-			if err := run(); err == nil || !strings.Contains(err.Error(), asAccount("#12345")) {
-				t.Errorf("%s: %s = %v, want it to name the service's account", when, name, err)
-			}
-		}
-		if _, err := os.Stat(archive); err == nil {
-			t.Errorf("%s: a refused command left an archive", when)
-		}
-	}
-
-	state := filepath.Join(packagedDataDir, ".niac")
-	library := filepath.Join(state, "library")
-	chown(t, packagedDataDir, state, library)
-	refused("installed", writing(&supportOptions{}))
-	refused("installed", reading)
-	refused("named", writing(&supportOptions{libraryRoot: library}))
-
-	// In the container image HOME is the service's, so root finds its library too.
-	home := os.Getenv("HOME")
-	t.Setenv("HOME", packagedDataDir)
-	refused("the service's HOME", writing(&supportOptions{}))
-	if err := reading["backup"](); err != nil {
-		t.Errorf("the service's HOME: backup = %v; reading does no harm", err)
-	}
-	t.Setenv("HOME", home)
-	must(t, os.Remove(archive))
-
-	must(t, os.RemoveAll(state))
-	refused("before the first start", writing(&supportOptions{}))
-	refused("before the first start", reading)
-	if isDir(state) {
-		t.Error("a refused command made the service's data directory")
-	}
-}
-
-func must(t *testing.T, err error) {
-	t.Helper()
-	if err != nil {
-		t.Fatal(err)
-	}
-}
-
-func chown(t *testing.T, paths ...string) {
-	t.Helper()
-	for _, path := range paths {
-		must(t, os.Chown(path, 12345, 12345))
 	}
 }

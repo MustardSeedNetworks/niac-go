@@ -118,6 +118,9 @@ func urlOf(holder instance.Info) string {
 // its data directory.
 func localDaemon() (string, instance.Info, bool) {
 	for _, dir := range localCredentialDirs() {
+		if checkNoPipe(dir) != nil {
+			continue
+		}
 		if holder, running, err := instance.Probe(dir); err == nil && running && holder.Port != 0 {
 			return dir, holder, true
 		}

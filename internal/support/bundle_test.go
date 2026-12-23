@@ -4,6 +4,9 @@ import (
 	"archive/tar"
 	"bytes"
 	"compress/gzip"
+	"crypto/ed25519"
+	"crypto/x509"
+	"encoding/pem"
 	"io"
 	"os"
 	"path/filepath"
@@ -129,7 +132,7 @@ func TestBundleCarriesNoCredential(t *testing.T) {
 	var archive bytes.Buffer
 	options := support.BundleOptions{
 		Configs: []string{configPath},
-		LogPath: logPath,
+		LogFile: openLog(t, logPath),
 		Token:   fixtureBearerToken,
 	}
 	if err := support.WriteBundle(options, &archive); err != nil {
@@ -162,7 +165,7 @@ func TestBundleKeepsDiagnosticContent(t *testing.T) {
 	var archive bytes.Buffer
 	options := support.BundleOptions{
 		Configs:    []string{configPath},
-		LogPath:    logPath,
+		LogFile:    openLog(t, logPath),
 		Token:      fixtureBearerToken,
 		Interfaces: []string{"en0 10.10.0.5/24"},
 	}
@@ -192,8 +195,8 @@ func TestBundleKeepsDiagnosticContent(t *testing.T) {
 func TestBundleExcludesPrivateKeys(t *testing.T) {
 	configPath, logPath := writeBundleFixture(t)
 	certDir := t.TempDir()
-	const keyMaterial = "-----BEGIN PRIVATE KEY-----\nMIIEv-fixture\n-----END PRIVATE KEY-----\n"
-	if err := os.WriteFile(filepath.Join(certDir, "server.key"), []byte(keyMaterial), 0o600); err != nil {
+	keyMaterial := throwawayKey(t)
+	if err := os.WriteFile(filepath.Join(certDir, "server.key"), keyMaterial, 0o600); err != nil {
 		t.Fatalf("write key: %v", err)
 	}
 	if err := os.WriteFile(
@@ -207,7 +210,7 @@ func TestBundleExcludesPrivateKeys(t *testing.T) {
 	var archive bytes.Buffer
 	options := support.BundleOptions{
 		Configs: []string{configPath},
-		LogPath: logPath,
+		LogFile: openLog(t, logPath),
 		CertDir: certDir,
 	}
 	if err := support.WriteBundle(options, &archive); err != nil {
@@ -218,6 +221,20 @@ func TestBundleExcludesPrivateKeys(t *testing.T) {
 	if strings.Contains(whole, "PRIVATE KEY") {
 		t.Error("bundle carries private key material")
 	}
+}
+
+func throwawayKey(t *testing.T) []byte {
+	t.Helper()
+	_, private, err := ed25519.GenerateKey(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	der, err := x509.MarshalPKCS8PrivateKey(private)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	return pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: der})
 }
 
 func slicesValues(entries map[string]string) []string {
@@ -235,4 +252,15 @@ func sortedKeys(entries map[string]string) []string {
 	}
 	sort.Strings(out)
 	return out
+}
+
+func openLog(t *testing.T, path string) *os.File {
+	t.Helper()
+	file, err := os.Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = file.Close() })
+
+	return file
 }

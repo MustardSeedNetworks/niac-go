@@ -3,7 +3,6 @@ package main
 import (
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strings"
@@ -160,57 +159,22 @@ func resolveCommandDataDir(euid int, service, own string, isDir func(string) boo
 	}
 }
 
-// libraryUse is what a command does with the library.
-type libraryUse int
-
-const (
-	readsLibrary libraryUse = iota
-	// writesLibrary is refused for root where the library is another account's:
-	// that account could not replace what root writes.
-	writesLibrary
-)
-
 // commandLibrary is the library a command works on: the named one, or the one in
 // commandDataDir.
-func commandLibrary(named string, use libraryUse) (string, error) {
+func commandLibrary(named string) string {
 	own := libraryroot.Default()
 	library := filepath.Join(commandDataDir(), "library")
 	switch {
 	case named != "":
-		library = named
+		return named
 	case os.Getenv("NIAC_LIBRARY_ROOT") != "":
-		library = own
-	case library != own:
-		// Root would otherwise start to work in a directory it has never used.
-		use = writesLibrary
-	case runtime.GOOS == "windows" && isDir(libraryroot.WindowsServiceDir()):
+		return own
+	case library == own && runtime.GOOS == "windows" && isDir(libraryroot.WindowsServiceDir()):
 		fmt.Fprintf(os.Stderr, "Using your own library, %s. For the installed service's, "+
 			"run this command from an elevated prompt.\n", own)
 	}
-	if os.Geteuid() != 0 || use == readsLibrary {
-		return library, nil
-	}
-	if owner := otherOwner(library); owner != "" {
-		return "", fmt.Errorf("the library %s belongs to %s, not to root: run this command as `%s`, "+
-			"with the files it reads or writes where %s can reach them, such as /tmp",
-			library, owner, asAccount(owner), owner)
-	}
 
-	return library, nil
-}
-
-// asAccount is how root runs niac as account. The container image has no sudo.
-func asAccount(account string) string {
-	if _, err := exec.LookPath("sudo"); err != nil && (isFile("/.dockerenv") || isFile("/run/.containerenv")) {
-		return "docker exec -u " + strings.TrimPrefix(account, "#") + " <container> niac ..."
-	}
-
-	return "sudo -H -u " + account + " niac ..."
-}
-
-func isFile(path string) bool {
-	info, err := os.Stat(path)
-	return err == nil && info.Mode().IsRegular()
+	return library
 }
 
 func isDir(path string) bool {

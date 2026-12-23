@@ -19,6 +19,7 @@ people and the diffs. Format matches the sibling repos (seed/stem).
 | [0011](0011-root-approval-helper.md) | Root helper records interface approvals for the Linux service account | Accepted |
 | [0012](0012-in-place-update.md) | In-place update waits for the simulation to stop | Accepted |
 | [0013](0013-second-factor-and-password-change.md) | Authenticator second factor and password change | Accepted |
+| [0014](0014-commands-work-as-the-service-account.md) | Commands work as the service account | Accepted |
 
 Status values: Proposed · Accepted · Amended · Superseded.
 
