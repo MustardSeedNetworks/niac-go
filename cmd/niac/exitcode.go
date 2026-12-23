@@ -1,6 +1,9 @@
 package main
 
-import "errors"
+import (
+	"errors"
+	"os"
+)
 
 // errReported is the error of a command that has already told the operator
 // what happened. It carries an exit code; nothing prints it.
@@ -19,6 +22,11 @@ func needsOperatorStatus(launchdJob string) int {
 		return 0
 	}
 	return exitNeedsOperator
+}
+
+// needsOperator tags the refusal of a start that only a person can put right.
+func needsOperator(err error) error {
+	return withExitCode(needsOperatorStatus(os.Getenv("XPC_SERVICE_NAME")), err)
 }
 
 // codedError carries a specific process exit code out to the single exit point.

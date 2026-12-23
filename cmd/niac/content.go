@@ -118,6 +118,9 @@ type contentInstallArgs struct {
 // tree with a live reader and no arbitration; one that fought a second CLI
 // left both bundles half-applied. So the writer is singular: the daemon when
 // one runs, this process when none does and it holds the lock that says so.
+//
+// Only this process refuses while an update is unfinished (lockForChange). What
+// the daemon installs then goes with the update if that is undone.
 func runContentInstall(args contentInstallArgs) error {
 	holder, running, err := instance.Probe(daemon.DefaultDataDir())
 	if err != nil {

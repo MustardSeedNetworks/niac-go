@@ -10,7 +10,6 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"path/filepath"
 	"strings"
 	"text/tabwriter"
 
@@ -66,23 +65,37 @@ func tokenFilePath(flag string) (string, error) {
 	return path, nil
 }
 
+// errChangeAtRisk says that a change was saved, but may not last.
+var errChangeAtRisk = errors.New("the change was saved, but an update began at the same time and may undo it: " +
+	"when the update has finished, look at `niac token list` and make the change again if it is gone")
+
 // editTokenFile changes the token file a command works on and returns its path.
 // In a data directory with an unfinished update it changes nothing: undoing the
 // update would undo it too. It takes no instance lock, because the daemon holds
-// that one and reads a changed file while it runs.
+// that one and reads a changed file while it runs. So an update can begin during
+// the change, and it looks again afterwards.
 func editTokenFile(flag string, edit func(path string, file *tokenfile.File) error) (string, error) {
 	path, err := tokenFilePath(flag)
 	if err != nil {
 		return "", err
 	}
-	dataDir := adminDataDir()
-	if inside, relErr := filepath.Rel(dataDir, path); relErr == nil && filepath.IsLocal(inside) {
+	dataDir, inside, err := dataDirOf(path)
+	if err != nil {
+		return "", err
+	}
+	if inside {
 		if err = checkUpdateFinished(dataDir); err != nil {
 			return "", err
 		}
 	}
+	if err = tokenfile.EditFile(path, func(file *tokenfile.File) error { return edit(path, file) }); err != nil {
+		return "", err
+	}
+	if inside && checkUpdateFinished(dataDir) != nil {
+		return path, errChangeAtRisk
+	}
 
-	return path, tokenfile.EditFile(path, func(file *tokenfile.File) error { return edit(path, file) })
+	return path, nil
 }
 
 // addToFile puts one entry in the token file.
@@ -112,15 +125,16 @@ It is printed this once: NIAC keeps only the digest.`,
 			if err != nil {
 				return err
 			}
-			path, err := addToFile(*file, entry)
-			if err != nil {
-				return err
+			// A token that was saved is shown even then: nothing shows it later.
+			path, saveErr := addToFile(*file, entry)
+			if saveErr != nil && !errors.Is(saveErr, errChangeAtRisk) {
+				return saveErr
 			}
 			_, _ = fmt.Fprintf(cmd.ErrOrStderr(),
 				"Added %q (%s) to %s. This is the only time the token is shown:\n", name, scope, path)
 			_, err = fmt.Fprintln(cmd.OutOrStdout(), token)
 
-			return err
+			return errors.Join(saveErr, err)
 		},
 	}
 	addTokenFlags(cmd, &name, &scope)

@@ -232,6 +232,9 @@ type simulationStarter func(
 	restoreRuntimeState,
 ) (simulationResources, error)
 
+// ErrStoragePath reports a storage path that leads out of where it says.
+var ErrStoragePath = errors.New("storage path must not contain '..' components")
+
 // NewDaemon creates a new daemon instance.
 func NewDaemon(cfg Config) (*Daemon, error) {
 	if (cfg.CertFile == "") != (cfg.KeyFile == "") {
@@ -266,10 +269,7 @@ func NewDaemon(cfg Config) (*Daemon, error) {
 		// SECURITY: Check for path traversal in the INPUT before filepath.Clean
 		// strips it. Cleaning first would let "/etc/../etc/passwd" slip through.
 		if strings.Contains(cfg.StoragePath, "..") {
-			return nil, fmt.Errorf(
-				"storage path must not contain '..' components: %s",
-				cfg.StoragePath,
-			)
+			return nil, fmt.Errorf("%w: %s", ErrStoragePath, cfg.StoragePath)
 		}
 
 		storagePath := expandPath(cfg.StoragePath)

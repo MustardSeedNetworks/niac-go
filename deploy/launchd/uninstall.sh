@@ -52,7 +52,9 @@ finish_update() {
         echo Warning: "an update that was cut off could not be finished; removing everything all the same."
         return 0
     fi
-    launchctl bootstrap system /Library/LaunchDaemons/com.niac.update.plist 2>/dev/null || true
+    for name in com.niac.update com.niac.update-boot; do
+        launchctl bootstrap system "/Library/LaunchDaemons/$name.plist" 2>/dev/null || true
+    done
     launchctl kickstart system/com.niac 2>/dev/null || true
     echo >&2 Error: "an update that was cut off could not be finished (shown above). Nothing was removed."
     echo >&2 "Run 'sudo niac update', then uninstall again. To delete NiAC and all its data instead, run: sudo $0 --purge"

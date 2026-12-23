@@ -320,8 +320,9 @@ func runDaemon(options *daemonOptions, info versionInfo) error {
 	// the first one's database, library and recovery record.
 	lock, err := acquireInstanceLock()
 	if errors.Is(err, update.ErrStateMixed) {
-		return withExitCode(needsOperatorStatus(os.Getenv("XPC_SERVICE_NAME")), err)
+		return needsOperator(err)
 	}
+	// Not needsOperator: whoever holds the lock may be about to let go of it.
 	if err != nil {
 		return err
 	}
@@ -334,12 +335,12 @@ func runDaemon(options *daemonOptions, info versionInfo) error {
 	policyFile := resolvePolicyStore(options.attachmentPolicyFile)
 	attachmentPolicies, flagPolicies, policyErr := resolveAttachmentPolicies(policyFile, options.attachmentPolicies)
 	if policyErr != nil {
-		return policyErr
+		return needsOperator(policyErr)
 	}
 
 	trustedProxies, publicOrigin, reachErr := resolveDaemonReach(options)
 	if reachErr != nil {
-		return reachErr
+		return needsOperator(reachErr)
 	}
 
 	logging.Infof("Starting NIAC Daemon %s", info.version)
@@ -375,6 +376,9 @@ func runDaemon(options *daemonOptions, info versionInfo) error {
 	}
 
 	d, newErr := daemon.NewDaemon(cfg)
+	if errors.Is(newErr, daemon.ErrOperatorCertPair) || errors.Is(newErr, daemon.ErrStoragePath) {
+		return needsOperator(newErr)
+	}
 	if newErr != nil {
 		return fmt.Errorf("failed to create daemon: %w", newErr)
 	}

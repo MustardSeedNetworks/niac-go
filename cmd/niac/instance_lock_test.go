@@ -140,12 +140,9 @@ func changingCommands(t *testing.T, dataDir string) map[string]func() error {
 	}
 }
 
-// An update that is under way, or was cut off before it replaced any data, may
-// still be undone, and what a command changed meanwhile with it. The service
-// has to start all the same: the update waits for that.
-func TestNothingChangesDataWhileAnUpdateIsUnfinished(t *testing.T) {
-	isolateDataDir(t)
-	dataDir := daemon.DefaultDataDir()
+// beginUpdate leaves what an update that is under way has beside dataDir.
+func beginUpdate(t *testing.T, dataDir string) {
+	t.Helper()
 	work := filepath.Join(filepath.Dir(dataDir), ".niac-update-1")
 	if err := os.Mkdir(work, 0o700); err != nil {
 		t.Fatal(err)
@@ -154,6 +151,15 @@ func TestNothingChangesDataWhileAnUpdateIsUnfinished(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(work, "attempt.json"), attempt, 0o600); err != nil {
 		t.Fatal(err)
 	}
+}
+
+// An update that is under way, or was cut off before it replaced any data, may
+// still be undone, and what a command changed meanwhile with it. The service
+// has to start all the same: the update waits for that.
+func TestNothingChangesDataWhileAnUpdateIsUnfinished(t *testing.T) {
+	isolateDataDir(t)
+	dataDir := daemon.DefaultDataDir()
+	beginUpdate(t, dataDir)
 	for name, run := range changingCommands(t, dataDir) {
 		if err := run(); !errors.Is(err, errUpdateUnfinished) {
 			t.Errorf("%s = %v, want the refusal", name, err)
@@ -168,6 +174,78 @@ func TestNothingChangesDataWhileAnUpdateIsUnfinished(t *testing.T) {
 	}
 	if err = lock.Release(); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// However a token file in the data directory is spelled, the refusal finds it.
+func TestATokenFileIsFoundInTheDataDirectory(t *testing.T) {
+	isolateDataDir(t)
+	dataDir := daemon.DefaultDataDir()
+	elsewhere := t.TempDir()
+	link := filepath.Join(elsewhere, "link")
+	if err := os.Symlink(dataDir, link); err != nil {
+		t.Skipf("no symbolic links here: %v", err)
+	}
+	if err := os.Symlink(filepath.Join(elsewhere, "gone"), filepath.Join(elsewhere, "dangling")); err != nil {
+		t.Fatal(err)
+	}
+	beginUpdate(t, dataDir)
+	t.Chdir(dataDir)
+	paths := []string{"tokens.json", filepath.Join(link, "tokens.json")}
+	if other := strings.ToUpper(dataDir); isDir(other) {
+		paths = append(paths, filepath.Join(other, "tokens.json"))
+	}
+	entry := tokenfile.Entry{Name: "a"}
+	for _, path := range paths {
+		if _, err := addToFile(path, entry); !errors.Is(err, errUpdateUnfinished) {
+			t.Errorf("%s: %v, want the refusal", path, err)
+		}
+	}
+	if _, inside, err := dataDirOf(filepath.Join(elsewhere, "dangling", "tokens.json")); err == nil {
+		t.Errorf("a link that leads nowhere: inside = %v, want an error", inside)
+	}
+	if _, inside, err := dataDirOf(filepath.Join(elsewhere, "new", "tokens.json")); err != nil || inside {
+		t.Errorf("a file elsewhere: inside = %v, %v", inside, err)
+	}
+}
+
+func TestATokenChangeSaysWhenAnUpdateBeganDuringIt(t *testing.T) {
+	isolateDataDir(t)
+	dataDir := daemon.DefaultDataDir()
+	path := filepath.Join(dataDir, "tokens.json")
+	entry, err := tokenfile.NewEntry("a", tokenfile.NewToken(), "read-only")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = addToFile(path, entry); err != nil {
+		t.Fatal(err)
+	}
+	_, err = editTokenFile(path, func(_ string, file *tokenfile.File) error {
+		beginUpdate(t, dataDir)
+		file.Revoke("a")
+		return nil
+	})
+	if !errors.Is(err, errChangeAtRisk) {
+		t.Errorf("revoke = %v, want it to say that the update may undo it", err)
+	}
+	if held, readErr := tokenfile.ReadFile(path); readErr != nil || len(held.Tokens) != 0 {
+		t.Errorf("the token is still there: %v, %v", held.Tokens, readErr)
+	}
+}
+
+func TestAStartWithWrongSettingsNeedsTheOperator(t *testing.T) {
+	isolateDataDir(t)
+	t.Setenv("XPC_SERVICE_NAME", "")
+	for name, options := range map[string]*daemonOptions{
+		"attachment policy": {attachmentPolicies: []string{"="}},
+		"public origin":     {publicOrigin: "not an origin"},
+		"certificate alone": {tlsCert: "operator.crt"},
+		"storage path":      {storagePath: "../niac.db"},
+	} {
+		err := runDaemon(options, versionInfo{})
+		if got := exitCodeForError(err); got != exitNeedsOperator {
+			t.Errorf("%s: exit status %d (%v), want %d", name, got, err, exitNeedsOperator)
+		}
 	}
 }
 
@@ -227,6 +305,9 @@ func TestNothingStartsOnHalfReplacedData(t *testing.T) {
 		if !errors.Is(err, update.ErrStateMixed) || !strings.Contains(err.Error(), "sudo niac update") {
 			t.Errorf("%s = %v, want the refusal and the command that finishes the update", name, err)
 		}
+	}
+	if err := runSupportBundle(filepath.Join(t.TempDir(), "s.tar.gz"), &supportOptions{}); err != nil {
+		t.Errorf("support-bundle = %v, want a bundle: support needs to see this", err)
 	}
 	if entries, err := os.ReadDir(dataDir); err != nil || len(entries) != 1 {
 		t.Errorf("the refused commands left %v in the data directory (%v)", entries, err)
