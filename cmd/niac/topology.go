@@ -10,7 +10,6 @@ import (
 	"github.com/spf13/cobra"
 	"gopkg.in/yaml.v3"
 
-	"github.com/MustardSeedNetworks/niac-go/internal/cliclient"
 	"github.com/MustardSeedNetworks/niac-go/internal/topology"
 )
 
@@ -105,7 +104,7 @@ Exit codes:
 	topologyExportCmd.Flags().StringVarP(&options.outputFile, "output", "o", "",
 		"Output file path (default: stdout)")
 	topologyExportCmd.Flags().StringVar(&options.api, "api", "",
-		"Daemon API address (default: "+cliclient.DefaultBaseURL+", or NIAC_API_URL)")
+		"Daemon API address (default: NIAC_API_URL, or the daemon on this host)")
 	topologyExportCmd.Flags().StringVar(&options.caCert, "cacert", "",
 		"Daemon certificate to trust (default: the local daemon's own, when visible)")
 

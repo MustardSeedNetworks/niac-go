@@ -355,7 +355,7 @@ func startServiceDaemon(
 		_ = lock.Release()
 		return serviceDaemon{}, err
 	}
-	publishBoundPort(lock, d.BoundAddr())
+	publishBoundAddr(lock, d.BoundAddr())
 	logging.Infof("NiAC daemon started as Windows service")
 	return serviceDaemon{daemon: d, lock: lock}, nil
 }

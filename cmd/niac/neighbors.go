@@ -118,7 +118,7 @@ Press Ctrl+C to stop watching.`,
 	neighborsCmd.PersistentFlags().StringVar(&options.protocol, "protocol", "all",
 		"Filter by protocol: lldp, cdp, or all")
 	neighborsCmd.PersistentFlags().StringVar(&options.api, "api", "",
-		"Daemon API address (default: "+cliclient.DefaultBaseURL+", or NIAC_API_URL)")
+		"Daemon API address (default: NIAC_API_URL, or the daemon on this host)")
 	neighborsCmd.PersistentFlags().StringVar(&options.caCert, "cacert", "",
 		"Daemon certificate to trust (default: the local daemon's own, when visible)")
 	neighborsCmd.PersistentFlags().BoolVar(&options.jsonOutput, "json", false,

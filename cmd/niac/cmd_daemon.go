@@ -389,7 +389,7 @@ func runDaemon(options *daemonOptions, info versionInfo) error {
 
 	// The port is only knowable now: the listener may have walked past a busy
 	// one, and the holder's record should name where it actually answers.
-	publishBoundPort(lock, d.BoundAddr())
+	publishBoundAddr(lock, d.BoundAddr())
 
 	logging.Successf("✓ Daemon started successfully")
 	logging.Infof("Press Ctrl+C to stop (SIGHUP reloads the certificate and rotates tokens without restart)")

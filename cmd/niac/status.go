@@ -65,7 +65,7 @@ Exit codes:
 
 	statusCmd.Flags().BoolVar(&options.jsonOutput, "json", false, "Output status as JSON")
 	statusCmd.Flags().StringVar(&options.api, "api", "",
-		"Daemon API address (default: "+cliclient.DefaultBaseURL+", or NIAC_API_URL)")
+		"Daemon API address (default: NIAC_API_URL, or the daemon on this host)")
 	statusCmd.Flags().StringVar(&options.caCert, "cacert", "",
 		"Daemon certificate to trust (default: the local daemon's own, when visible)")
 
