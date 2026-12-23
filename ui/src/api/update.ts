@@ -89,6 +89,14 @@ export const checkForUpdate = () =>
 export const installUpdate = (password: string) =>
   requestWithStepUp<UpdateState>(password, `${UPDATE_PATH}/install`, {}, { method: 'POST' });
 
-/** Queue going back to the previous version, confirmed with the password too. */
-export const rollBackUpdate = (password: string) =>
-  requestWithStepUp<UpdateState>(password, `${UPDATE_PATH}/rollback`, {}, { method: 'POST' });
+/**
+ * Queue going back to `version`, confirmed with the password too. NIAC refuses
+ * it if that is no longer the version it kept.
+ */
+export const rollBackUpdate = (password: string, version: string) =>
+  requestWithStepUp<UpdateState>(
+    password,
+    `${UPDATE_PATH}/rollback`,
+    { version },
+    { method: 'POST' },
+  );

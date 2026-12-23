@@ -88,10 +88,22 @@ export function UpdateSettings(): ReactElement {
     setBusy(true);
     setAskError(null);
     try {
-      setState(await (asking === 'rollback' ? rollBackUpdate(entered) : installUpdate(entered)));
+      setState(
+        await (asking === 'rollback'
+          ? rollBackUpdate(entered, rollback?.version ?? '')
+          : installUpdate(entered)),
+      );
       setAsking(null);
     } catch (err) {
-      setAskError(toActionError(err));
+      const failure = toActionError(err);
+      if (asking === 'rollback' && failure.code === 'conflict') {
+        // What was confirmed is out of date: show what holds now, to be confirmed anew.
+        setAsking(null);
+        setError(failure);
+        load();
+      } else {
+        setAskError(failure);
+      }
     } finally {
       setBusy(false);
     }

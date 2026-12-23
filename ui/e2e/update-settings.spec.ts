@@ -136,6 +136,7 @@ test('an administrator rolls the last update back with the password', async ({ p
   );
   await page.route('**/api/v1/update/rollback', async (route) => {
     expect(route.request().headers()['x-niac-step-up']).toBe('step-up');
+    expect(route.request().postDataJSON()).toEqual({ version: '0.9.0' });
     Object.assign(state, { requestPending: true, rollbackPending: true });
     await route.fulfill({ status: 202, json: state });
   });

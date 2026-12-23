@@ -28,6 +28,11 @@ type UpdateSettings struct {
 	Source string      `json:"source"`
 }
 
+// UpdateRollbackRequest names the version the administrator was shown and confirmed.
+type UpdateRollbackRequest struct {
+	Version string `json:"version"`
+}
+
 // UpdateSettingsRequest sets the update mode. The source is set only on the
 // host, with `niac update --source`.
 type UpdateSettingsRequest struct {
@@ -236,10 +241,15 @@ func (s *Server) handleUpdateInstall(w http.ResponseWriter, r *http.Request) {
 
 // handleUpdateRollback asks the root-owned update trigger to restore the release,
 // and the data, from before the last update. The verb restores only what it kept
-// itself; the request names nothing. It needs no network, so updates may be off.
+// itself, and the request is refused if that is no longer the version the
+// administrator confirmed. It needs no network, so updates may be off.
 func (s *Server) handleUpdateRollback(w http.ResponseWriter, r *http.Request) {
 	if s.updates == nil {
 		writeAPIError(w, r, errDaemonRequired)
+		return
+	}
+	var req UpdateRollbackRequest
+	if !decodeJSONStrict(w, r, &req, MaxRequestBodySize) {
 		return
 	}
 	point, found, err := update.LoadRollbackPoint(s.cfg.DataDir)
@@ -250,6 +260,11 @@ func (s *Server) handleUpdateRollback(w http.ResponseWriter, r *http.Request) {
 	case !found:
 		writeAPIError(w, r, apierr.New(apierr.Conflict, "There is no update to take back.",
 			"NIAC keeps the previous version after an update, until it is used."))
+		return
+	case point.Version != req.Version:
+		writeAPIError(w, r, apierr.New(apierr.Conflict,
+			fmt.Sprintf("NIAC would go back to %s now, not to the version you confirmed.", point.Version),
+			"Check that this is the version you want, then roll back again."))
 		return
 	case s.runActive():
 		// The updater refuses it too, but only this can say so at once.
