@@ -869,7 +869,7 @@ Exit codes:
 Flags:
 
 ```text
-      --api string          Daemon API address (default: https://127.0.0.1:8445, or NIAC_API_URL)
+      --api string          Daemon API address (default: NIAC_API_URL, or the daemon on this host)
       --cacert string       Daemon certificate to trust (default: the local daemon's own, when visible)
       --count int           Maximum number of packets to display (0 = all)
       --device string       Filter by device name
@@ -1219,7 +1219,7 @@ The --filter option performs case-insensitive substring matching on log messages
 Flags:
 
 ```text
-      --api string            Daemon API address (default: https://127.0.0.1:8445, or NIAC_API_URL)
+      --api string            Daemon API address (default: NIAC_API_URL, or the daemon on this host)
       --cacert string         Daemon certificate to trust (default: the local daemon's own, when visible)
   -n, --count int             Number of recent logs to display (default: 100) (default 100)
       --filter string         Filter logs by text pattern (case-insensitive)
@@ -1403,7 +1403,7 @@ JSON and CSV formats append new lines for pipe-friendly output.
 Flags:
 
 ```text
-      --api string        Daemon API address (default: https://127.0.0.1:8445, or NIAC_API_URL)
+      --api string        Daemon API address (default: NIAC_API_URL, or the daemon on this host)
       --cacert string     Daemon certificate to trust (default: the local daemon's own, when visible)
       --format string     Output format: table, json, or csv (default "table")
       --interval string   Update interval (e.g., 1s, 500ms, 2s) (default "1s")
@@ -1460,7 +1460,7 @@ Use the 'watch' subcommand for continuous live updates.
 Flags:
 
 ```text
-      --api string          Daemon API address (default: https://127.0.0.1:8445, or NIAC_API_URL)
+      --api string          Daemon API address (default: NIAC_API_URL, or the daemon on this host)
       --cacert string       Daemon certificate to trust (default: the local daemon's own, when visible)
       --device string       Filter by device name
       --json[=true|false]   Output in JSON format
@@ -1736,7 +1736,7 @@ start will pass preflight.
 Flags:
 
 ```text
-      --api string           Daemon API address (default: https://127.0.0.1:8445, or NIAC_API_URL)
+      --api string           Daemon API address (default: NIAC_API_URL, or the daemon on this host)
       --cacert string        Daemon certificate to trust (default: the local daemon's own, when visible)
       --force[=true|false]   With --save, replace a library network of the same name
   -o, --output string        Write the YAML to this file instead of stdout
@@ -1948,7 +1948,7 @@ Preflight, start, select, stop, and forget scenarios through the running NIAC da
 Flags:
 
 ```text
-      --api string      Daemon API address (default: https://127.0.0.1:8445, or NIAC_API_URL)
+      --api string      Daemon API address (default: NIAC_API_URL, or the daemon on this host)
       --cacert string   Daemon certificate to trust (default: the local daemon's own, when visible)
 ```
 
@@ -2125,7 +2125,7 @@ Exit codes:
 Flags:
 
 ```text
-      --api string          Daemon API address (default: https://127.0.0.1:8445, or NIAC_API_URL)
+      --api string          Daemon API address (default: NIAC_API_URL, or the daemon on this host)
       --cacert string       Daemon certificate to trust (default: the local daemon's own, when visible)
       --json[=true|false]   Output status as JSON
 ```
@@ -2373,7 +2373,7 @@ Exit codes:
 Flags:
 
 ```text
-      --api string      Daemon API address (default: https://127.0.0.1:8445, or NIAC_API_URL)
+      --api string      Daemon API address (default: NIAC_API_URL, or the daemon on this host)
       --cacert string   Daemon certificate to trust (default: the local daemon's own, when visible)
   -f, --format string   Output format: dot, json, yaml (default "dot")
   -o, --output string   Output file path (default: stdout)

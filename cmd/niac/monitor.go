@@ -102,7 +102,7 @@ JSON and CSV formats append new lines for pipe-friendly output.`,
 	monitorCmd.Flags().StringVar(&options.interval, "interval", "1s",
 		"Update interval (e.g., 1s, 500ms, 2s)")
 	monitorCmd.Flags().StringVar(&options.api, "api", "",
-		"Daemon API address (default: "+cliclient.DefaultBaseURL+", or NIAC_API_URL)")
+		"Daemon API address (default: NIAC_API_URL, or the daemon on this host)")
 	monitorCmd.Flags().StringVar(&options.session, "session", "",
 		"Scenario session to watch (default: whichever the daemon has selected)")
 	monitorCmd.Flags().StringVar(&options.caCert, "cacert", "",
