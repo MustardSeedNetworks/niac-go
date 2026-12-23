@@ -48,7 +48,7 @@ if [ -x /usr/bin/niac ]; then
     3 | 4)
         echo "NIAC was not removed." >&2
         if [ "$unfinished" -eq 4 ]; then
-            echo "If what it says above does not help, this removes NIAC without asking: sudo chmod a-x /usr/bin/niac, then remove it again." >&2
+            echo "If what it says above does not help, this removes NIAC without asking: sudo chmod a-x /usr/bin/niac, then remove it again. To keep NIAC after all, run: sudo chmod a+x /usr/bin/niac" >&2
         fi
         exit 1
         ;;
