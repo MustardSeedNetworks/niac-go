@@ -2460,14 +2460,11 @@ An update never stops a running simulation. Run by hand, it says so and
 installs nothing. An Install request or an automatic install waits, and runs
 as soon as the last simulation is stopped.
 
-A rollback puts the data directory back as it was before the update, except for
-the log, the administrator's sign-in, the API token file and, on Windows, the
-approved interfaces. Those stay as they are now: a password changed or a token
-removed since the update stays that way. The next update deletes the copy the
-last one kept.
-
-A release that was rolled back is not installed again automatically. Running
-the update by hand installs it anyway, and says so.
+The previous version comes back only when an update fails or was cut off. The
+data directory is then as it was before the update, except for the log, the
+administrator's sign-in, the API token file and, on Windows, the approved
+interfaces: a password changed or a token removed since the update stays that
+way. The next update deletes the copy the last one kept.
 
 --scheduled is what the update triggers run (the niac-update timer and path
 units on Linux, com.niac.update on macOS, the scheduled task on Windows). It

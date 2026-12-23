@@ -366,18 +366,25 @@ daemon then takes in the new device packs and keeps every file you added or
 edited. If the content cannot be fetched, verified or installed, NIAC is still
 updated, the installed content keeps working, and the last attempt in Settings
 says what failed. It is tried again with the next release, or install the
-package with `dpkg -i` or `rpm -U` yourself. A rollback puts the previous
-content package back too.
+package with `dpkg -i` or `rpm -U` yourself.
 
-**Sign-in.** A rollback leaves the administrator's password, passkeys and
+**Going back.** NIAC puts the previous version back when an update fails or was
+cut off, with its content package and with the data directory as it was before
+the update. There is no command or button for it.
+
+**Sign-in.** Going back leaves the administrator's password, passkeys and
 authenticator as they are now, and on Windows the approved interfaces too.
 
-**API tokens.** A rollback leaves a token file in the data directory as it is
+**Settings.** Other settings changed since the update, the alert webhook
+included, go back to what they were. If you replaced a certificate or a webhook
+because it leaked, replace it again.
+
+**API tokens.** Going back leaves a token file in the data directory as it is
 now, so a token you removed since the update stays removed. The daemon records
 where the file is when it starts: after you point `--token-file` or
-`NIAC_API_TOKEN_FILE` at another file, restart NIAC before you update or roll
-back. If the file cannot be kept, NIAC still goes back, but with an empty token
-file: no API token works until you add tokens again, and the host's log says so.
+`NIAC_API_TOKEN_FILE` at another file, restart NIAC before you update. If the
+file cannot be kept, NIAC still goes back, but with an empty token file: no API
+token works until you add tokens again, and the host's log says so.
 
 **Simulations.** An update never stops a running simulation. With one running,
 the install waits, and it starts once the last simulation is stopped. A

@@ -93,11 +93,11 @@ converted token within seconds, without a restart.
 
 Two limits when going back to an earlier release:
 
-- An update's rollback keeps the older file, without the tokens removed since.
+- An update that is undone keeps the older file, without the tokens removed since.
   The earlier release cannot read a token made after the update, so it stops
   working; the outcome in Settings and the host's log name each one.
 - A token file outside the data directory, such as `/etc/niac/tokens.json`, is
-  not part of an update or its rollback, and the earlier release cannot read a
+  not part of an update or of undoing one, and the earlier release cannot read a
   converted one. Keep a copy of the old file until you are sure you will not go
   back, then delete it: it holds the tokens themselves.
 

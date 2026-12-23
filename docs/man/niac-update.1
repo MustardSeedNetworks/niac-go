@@ -38,15 +38,11 @@ installs nothing. An Install request or an automatic install waits, and runs
 as soon as the last simulation is stopped.
 
 .PP
-A rollback puts the data directory back as it was before the update, except for
-the log, the administrator's sign-in, the API token file and, on Windows, the
-approved interfaces. Those stay as they are now: a password changed or a token
-removed since the update stays that way. The next update deletes the copy the
-last one kept.
-
-.PP
-A release that was rolled back is not installed again automatically. Running
-the update by hand installs it anyway, and says so.
+The previous version comes back only when an update fails or was cut off. The
+data directory is then as it was before the update, except for the log, the
+administrator's sign-in, the API token file and, on Windows, the approved
+interfaces: a password changed or a token removed since the update stays that
+way. The next update deletes the copy the last one kept.
 
 .PP
 --scheduled is what the update triggers run (the niac-update timer and path
