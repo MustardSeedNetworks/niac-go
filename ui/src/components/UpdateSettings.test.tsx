@@ -138,6 +138,8 @@ describe('UpdateSettings', () => {
     const warning = screen.getByTestId('update-rollback-warning');
     expect(warning).toHaveTextContent('everything saved since then is discarded');
     expect(warning).toHaveTextContent('the alert webhook included');
+    expect(warning).toHaveTextContent('the run history');
+    expect(warning).toHaveTextContent('Automatic updates skip 1.4.0');
     expect(warning).toHaveTextContent('Start a simulation you stopped for this again');
     expect(warning).toHaveTextContent('because it leaked, replace it again');
     expect(screen.getByTestId('update-rollback-confirm')).toBeDisabled();
@@ -240,6 +242,7 @@ describe('UpdateSettings', () => {
 
   it.each([
     ['reverted', /Rolled back from 1\.5\.0 to 1\.4\.0/],
+    ['rollback_refused', /Roll back was refused/],
     ['held', /skipped the release an administrator rolled back/],
     ['unsettled', /An update to 1\.4\.0 is under way/],
   ] as const)('reports a %s attempt', async (outcome, text) => {

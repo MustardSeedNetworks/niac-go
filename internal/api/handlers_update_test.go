@@ -457,7 +457,11 @@ func TestUpdateRollback(t *testing.T) {
 		t.Fatalf("status = %d; body=%s", rec.Code, rec.Body)
 	}
 	req, _, err := update.PendingRequest(dataDir)
-	if err != nil || req.Action != update.ActionRollback || req.By != "admin" || *started != 1 {
+	want := update.Request{
+		Action: update.ActionRollback, Trigger: update.TriggerRequest, RequestedAt: req.RequestedAt,
+		By: "admin", Version: "1.2.2",
+	}
+	if err != nil || req != want || *started != 1 {
 		t.Fatalf("request = %+v (%v), trigger started %d times; want one rollback by admin", req, err, *started)
 	}
 	state := decodeUpdateState(t, rec)
@@ -490,6 +494,28 @@ func TestUpdateRollbackRefused(t *testing.T) {
 			}
 			if _, pending, err := update.PendingRequest(dataDir); err != nil || pending || *started != 0 {
 				t.Fatalf("pending = %v (%v), trigger started %d times", pending, err, *started)
+			}
+		})
+	}
+}
+
+// TestUpdateRequestsDoNotReplaceEachOther: the second one would lose the first.
+func TestUpdateRequestsDoNotReplaceEachOther(t *testing.T) {
+	for first, second := range map[string]string{"install": "rollback", "rollback": "install"} {
+		t.Run(first+" waits", func(t *testing.T) {
+			h, dataDir := updateStepUpHarness(t, "v1.3.0", update.Settings{Mode: update.ModeCheck})
+			if err := os.WriteFile(filepath.Join(dataDir, update.RollbackName), []byte(keptUpdate), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			if rec := h.askUpdate(first, true); rec.Code != http.StatusAccepted {
+				t.Fatalf("%s = %d; body=%s", first, rec.Code, rec.Body)
+			}
+			rec := h.askUpdate(second, true)
+			if rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), "already waiting") {
+				t.Fatalf("%s = %d; body=%s; want 409", second, rec.Code, rec.Body)
+			}
+			if req, _, err := update.PendingRequest(dataDir); err != nil || string(req.Action) != first {
+				t.Fatalf("waiting = %+v (%v), want the %s", req, err, first)
 			}
 		})
 	}

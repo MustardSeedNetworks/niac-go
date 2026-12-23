@@ -52,7 +52,10 @@ after verifying its signature and provenance (roots ADR 0009).
   that list, or carried over. The previous release must be able to read what
   stays.
 - Roll back is refused while a simulation runs, where Install waits: a rollback
-  that waited would discard what was saved in the meantime.
+  that waited would discard what was saved in the meantime. One that a simulation
+  overtakes is dropped, and Settings says so.
+- Run history and captures go back too. They are in the data directory, and the
+  previous release may not read what a newer one wrote.
 - A lab that runs a simulation around the clock never updates unattended. That
   is the intent: the operator chooses when the simulation stops.
 - Run records and captures do not record the NIAC version that produced them

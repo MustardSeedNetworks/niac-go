@@ -302,7 +302,11 @@ export function UpdateSettings(): ReactElement {
 }
 
 function rollbackValues(rollback: UpdateRollback | null) {
-  return { version: rollback?.version ?? '', at: rollback ? formatTime(rollback.at) : '' };
+  return {
+    version: rollback?.version ?? '',
+    replacedBy: rollback?.replacedBy ?? '',
+    at: rollback ? formatTime(rollback.at) : '',
+  };
 }
 
 /** The last update, which an administrator can take back while none waits. */
@@ -365,6 +369,8 @@ function attemptText(t: TFunction<'settings'>, attempt: UpdateAttempt): string {
       return t('updates.outcome.run_active', values);
     case 'reverted':
       return t('updates.outcome.reverted', values);
+    case 'rollback_refused':
+      return t('updates.outcome.rollback_refused', values);
     case 'held':
       return t('updates.outcome.held', values);
     case 'unsettled':
