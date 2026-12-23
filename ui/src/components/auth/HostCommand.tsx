@@ -1,6 +1,6 @@
 import type { HostStep } from '@mustardseednetworks/auth-ui/hoststep';
-import { Button } from '@mustardseednetworks/ui-shared/Button';
-import { type ReactElement, useState } from 'react';
+import { CopyButton } from '@mustardseednetworks/ui-shared/CopyButton';
+import type { ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
 
 interface HostCommandProps {
@@ -13,17 +13,10 @@ interface HostCommandProps {
  * One command to run on the NIAC host: where to run it (a terminal, or
  * PowerShell as administrator), the command, selectable and with a Copy
  * button, and the file it reads or creates. Where the clipboard is missing or
- * refuses, the text can still be selected by hand.
+ * refuses, the button says so and the text can still be selected by hand.
  */
 export function HostCommand({ step, testId }: HostCommandProps): ReactElement {
   const { t } = useTranslation('common');
-  const [copied, setCopied] = useState(false);
-  const copy = () => {
-    navigator.clipboard?.writeText(step.command).then(
-      () => setCopied(true),
-      () => undefined,
-    );
-  };
   return (
     <div className="flex min-w-0 flex-col gap-1">
       <p data-testid={`${testId}-shell`} className="text-xs text-text-muted">
@@ -38,9 +31,15 @@ export function HostCommand({ step, testId }: HostCommandProps): ReactElement {
         >
           {step.command}
         </code>
-        <Button size="sm" onClick={copy} data-testid={`${testId}-copy`}>
-          {copied ? t('auth.hostCommand.copied') : t('auth.hostCommand.copy')}
-        </Button>
+        <CopyButton
+          text={step.command}
+          labels={{
+            copy: t('auth.hostCommand.copy'),
+            copied: t('auth.hostCommand.copied'),
+            failed: t('actionError.copyFailed'),
+          }}
+          data-testid={`${testId}-copy`}
+        />
       </div>
       <p data-testid={`${testId}-file`} className="break-all text-xs text-text-muted">
         {t('auth.hostCommand.file', { file: step.file })}

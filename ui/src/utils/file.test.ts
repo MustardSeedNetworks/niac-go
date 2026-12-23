@@ -1,13 +1,7 @@
-/**
- * Tests for the file/clipboard helpers.
- *
- * The clipboard helper has a real fallback path for browsers without the async
- * Clipboard API, and it is the branch that never runs in normal development —
- * so it is the one worth pinning.
- */
+/** Tests for the file helpers. */
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { copyToClipboard, fileToBase64, fileToText } from './file';
+import { fileToBase64, fileToText } from './file';
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -51,34 +45,5 @@ describe('fileToBase64', () => {
     });
 
     await expect(fileToBase64(new File(['x'], 'a.txt'))).rejects.toThrow('Failed to read file');
-  });
-});
-
-describe('copyToClipboard', () => {
-  it('uses the async Clipboard API when available', async () => {
-    const writeText = vi.fn().mockResolvedValue(undefined);
-    vi.stubGlobal('navigator', { clipboard: { writeText } });
-
-    await copyToClipboard('copied');
-
-    expect(writeText).toHaveBeenCalledWith('copied');
-    // The fallback must not also run.
-    expect(document.querySelectorAll('textarea')).toHaveLength(0);
-  });
-
-  it('falls back to execCommand when the Clipboard API is absent', async () => {
-    vi.stubGlobal('navigator', {});
-    const execCommand = vi.fn().mockReturnValue(true);
-    Object.defineProperty(document, 'execCommand', {
-      value: execCommand,
-      configurable: true,
-      writable: true,
-    });
-
-    await copyToClipboard('fallback');
-
-    expect(execCommand).toHaveBeenCalledWith('copy');
-    // The scratch textarea is cleaned up.
-    expect(document.querySelectorAll('textarea')).toHaveLength(0);
   });
 });

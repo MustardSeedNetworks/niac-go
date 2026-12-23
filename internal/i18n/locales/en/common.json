@@ -31,6 +31,7 @@
     "aborted": "The action was cancelled.",
     "copied": "Copied",
     "copy": "Copy",
+    "copyFailed": "Copy failed",
     "hintLabel": "What to do",
     "internal": "Something went wrong in the interface.",
     "line": "line {{line}}: {{issue}}",

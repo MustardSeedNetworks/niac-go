@@ -27,6 +27,7 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
+import { useMenuCopy } from '../hooks/useCopy';
 import { useDeviceTypeLabels } from '../hooks/useDeviceTypeLabels';
 import '@xyflow/react/dist/style.css';
 import { Button } from '@mustardseednetworks/ui-shared/Button';
@@ -395,18 +396,7 @@ export function TopologyPage() {
     });
   }, []);
 
-  // Copy helper — silently no-ops on clipboard-API errors (the most
-  // common failure is a non-secure context, which we can't fix from
-  // here). The action menu items intentionally don't surface a toast
-  // because right-click → copy is a fast, low-stakes gesture.
-  const copyToClipboard = useCallback((text: string) => {
-    if (typeof navigator !== 'undefined' && navigator.clipboard) {
-      void navigator.clipboard.writeText(text).catch((error: unknown) => {
-        // Secure-context or permissions issue; the user can fall back to manual select.
-        warnOnce('topology-copy', error);
-      });
-    }
-  }, []);
+  const copyToClipboard = useMenuCopy();
 
   // Context-menu open helpers. ReactFlow calls these with the native
   // mouse event + the node/edge object; we adjust coordinates into

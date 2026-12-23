@@ -2,6 +2,7 @@ import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } fro
 import { useTranslation } from 'react-i18next';
 import type { CapturePacket } from '../../api/packet-types';
 import { useColoringRules } from '../../hooks/useColoringRules';
+import { useMenuCopy } from '../../hooks/useCopy';
 import { useDisplayFilter } from '../../hooks/useDisplayFilter';
 import { useTimeDisplay } from '../../hooks/useTimeDisplay';
 import { canFollowStream, getStreamFilter, sourceEndpoint } from '../../utils/conversations';
@@ -344,9 +345,7 @@ export function CaptureWorkspace({
     else requestAnimationFrame(() => filterRef.current?.focus());
   };
 
-  const copy = (text: string) => {
-    void navigator.clipboard?.writeText(text);
-  };
+  const copy = useMenuCopy();
 
   const menuGroups = (): MenuGroup[] => {
     const actions = { setFilter: applyFilter, copy };
