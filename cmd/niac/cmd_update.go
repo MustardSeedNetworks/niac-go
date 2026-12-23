@@ -3,6 +3,8 @@
 package main
 
 import (
+	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"os/user"
@@ -105,7 +107,7 @@ Sources:
 			if err != nil {
 				return err
 			}
-			return updateCLI(cmd.OutOrStdout(), info, dataDir, trust).Run(cmd.Context(), args)
+			return updateStatus(updateCLI(cmd.OutOrStdout(), info, dataDir, trust).Run(cmd.Context(), args))
 		},
 	}
 	cmd.Flags().StringVar(&mode, "mode", "",
@@ -116,7 +118,18 @@ Sources:
 		"Run as the update triggers do: install only what is due, from the saved source")
 	cmd.Flags().BoolVar(&args.Settle, "settle", false,
 		"Run as the boot trigger does: finish an update that was cut off, and nothing else")
+	cmd.Flags().BoolVar(&args.Unfinished, "unfinished", false,
+		"Only say whether an update or a rollback was cut off: exit 3 when one has to be finished, 0 when none has")
 	root.AddCommand(cmd)
+}
+
+// updateStatus gives an unfinished update the exit status the package scripts
+// refuse a removal on.
+func updateStatus(err error) error {
+	if errors.Is(err, update.ErrUnfinished) {
+		return codedError{code: update.ExitUnfinished, err: err}
+	}
+	return err
 }
 
 // updateCLI is NIAC's half of the update verb; roots runs it.

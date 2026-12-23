@@ -3,6 +3,8 @@
 package main
 
 import (
+	"errors"
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
@@ -91,6 +93,24 @@ func TestRollbackKeepsTheAccountDirectories(t *testing.T) {
 	for _, dir := range []string{dirs.Store, dirs.Setup, dirs.Recovery} {
 		if !slices.Contains(kept, filepath.Base(dir)) {
 			t.Errorf("a rollback replaces %s; kept are %v", dir, kept)
+		}
+	}
+}
+
+// The package scripts refuse a removal on this status alone, so nothing else
+// may end with it.
+func TestUpdateStatusTellsAnUnfinishedUpdate(t *testing.T) {
+	for _, tc := range []struct {
+		err  error
+		want int
+	}{
+		{fmt.Errorf("%w: finish it", update.ErrUnfinished), 3},
+		{errors.New("no space left"), 1},
+		{errors.New("unknown flag: --unfinished"), exitUsage},
+		{nil, 0},
+	} {
+		if got := exitCodeForError(updateStatus(tc.err)); got != tc.want {
+			t.Errorf("%v ends with status %d, want %d", tc.err, got, tc.want)
 		}
 	}
 }
