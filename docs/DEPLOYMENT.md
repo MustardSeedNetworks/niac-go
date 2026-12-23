@@ -45,7 +45,7 @@ sudo apt purge niac
 
 # RHEL / Fedora: rpm has no purge, so after `sudo dnf remove niac`
 sudo rm -rf /etc/niac /var/lib/niac /var/log/niac
-sudo rm -rf /var/lib/.niac-rollback /var/lib/.niac-update-* /var/lib/.niac-taken-* /var/lib/.niac-moving
+sudo rm -rf /var/lib/.niac-rollback /var/lib/.niac-update-* /var/lib/.niac-taken-* /var/lib/.niac-moving /var/lib/.niac-updating
 sudo userdel niac
 ```
 

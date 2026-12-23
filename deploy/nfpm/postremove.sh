@@ -53,7 +53,7 @@ if [ "$is_purge" -eq 1 ]; then
 
     rm -rf /etc/niac /var/lib/niac /var/log/niac
     # What the updater keeps beside the data, copies of it included.
-    rm -rf /var/lib/.niac-rollback /var/lib/.niac-update-* /var/lib/.niac-taken-* /var/lib/.niac-moving
+    rm -rf /var/lib/.niac-rollback /var/lib/.niac-update-* /var/lib/.niac-taken-* /var/lib/.niac-moving /var/lib/.niac-updating
 
     # Forget the install-time update answer, so a reinstall asks again.
     if [ "$1" = purge ] && [ -e /usr/share/debconf/confmodule ]; then

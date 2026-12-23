@@ -23,9 +23,20 @@ esac
 # NIAC all the same. It exits 3 only for that: one that cannot answer could not
 # finish the update either, so the removal goes ahead.
 if [ -x /usr/bin/niac ]; then
+    # No update may start between the answer and the removal.
+    waiting=
+    for unit in niac-update.timer niac-update.path; do
+        if systemctl is-active --quiet "$unit" 2>/dev/null; then
+            waiting="$waiting $unit"
+            systemctl stop "$unit" || true
+        fi
+    done
     unfinished=0
     /usr/bin/niac update --unfinished || unfinished=$?
     if [ "$unfinished" -eq 3 ]; then
+        for unit in $waiting; do
+            systemctl start "$unit" || true
+        done
         echo "NIAC was not removed." >&2
         exit 1
     fi
