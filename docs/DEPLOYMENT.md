@@ -452,7 +452,9 @@ Properties: `TRUSTCERT=0` leaves the trust store alone, `FIREWALL=0` adds no
 firewall rule, `OPENSETUP=0` opens no browser. Uninstall from Settings > Apps,
 or `msiexec /x <msi> /qn`; it removes the service, task, firewall rule and
 certificate trust and keeps `%ProgramData%\NiAC`. Add `PURGE=1` to delete that
-too.
+too. While an update is unfinished, uninstalling fails: run `niac update` as
+administrator first, or uninstall with `PURGE=1` to delete everything without
+finishing it.
 
 The service keeps everything in `%ProgramData%\NiAC`: its account, certificates,
 attachment policy, run history (`niac.db`), library and logs. `NIAC_LIBRARY_ROOT`
