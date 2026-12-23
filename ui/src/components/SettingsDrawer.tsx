@@ -150,7 +150,7 @@ interface SectionProps {
 const Section = ({ title, description, children }: SectionProps): ReactElement => (
   <div className="stack">
     <div>
-      <h3 className="text-sm font-semibold text-text-primary">{title}</h3>
+      <h3 className="label">{title}</h3>
       {description && <p className="text-xs text-text-muted mt-0.5">{description}</p>}
     </div>
     <div className="stack-sm">{children}</div>
@@ -308,7 +308,7 @@ function AboutSection({ version }: AboutSectionProps): ReactElement {
       <Section title={t('about.applicationTitle')}>
         <div className="stack">
           <div>
-            <h4 className="text-lg font-bold text-text-primary">NIAC</h4>
+            <h4 className="heading-4">NIAC</h4>
             <p className="text-sm text-text-muted">{t('about.subtitle')}</p>
           </div>
           <div className="grid grid-cols-2 gap-compact pt-2 border-t border-surface-border">

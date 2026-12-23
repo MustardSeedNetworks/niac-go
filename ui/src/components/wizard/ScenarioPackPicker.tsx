@@ -33,7 +33,7 @@ function ScenarioPackPickerContent({ selectedPackId, onSelectPack }: ScenarioPac
     packs
       ?.filter((pack) => pack.mapPurpose === purpose)
       .map((pack) => (
-        // A selectable card: no shared control renders a block of text as a toggle.
+        // raw-control: a selectable card: no shared control renders a block of text as a toggle.
         <button
           key={pack.id}
           type="button"

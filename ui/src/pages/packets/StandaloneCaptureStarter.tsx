@@ -79,7 +79,7 @@ export function StandaloneCaptureStarter({
             </p>
             <SmallText className="text-text-muted">
               {t('packets.inspector.standaloneDescriptionPart1')}{' '}
-              {/* An inline link inside a sentence; the shared Button is block-height. */}
+              {/* raw-control: an inline link inside a sentence; the shared Button is block-height. */}
               <button
                 type="button"
                 onClick={navigateToSim}

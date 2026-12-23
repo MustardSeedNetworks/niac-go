@@ -107,6 +107,7 @@ export function PacketTable({
       className="h-full overflow-auto"
       data-testid="packet-list"
     >
+      {/* raw-control: rows with a right-click menu and the workspace's own keys, which DataTable does not take */}
       <table
         className="w-full min-w-[62rem] table-fixed border-collapse font-mono text-xs"
         aria-label={t('capture.list.label')}

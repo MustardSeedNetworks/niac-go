@@ -54,7 +54,7 @@ function FAQItem({ entry }: FAQItemProps): ReactElement {
 
   return (
     <div className="bg-surface-hover rounded-lg overflow-hidden">
-      {/* The whole card header, heading included, is the disclosure target. */}
+      {/* raw-control: the whole card header, heading included, is the disclosure target. */}
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}

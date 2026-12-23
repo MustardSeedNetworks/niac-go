@@ -190,7 +190,7 @@ const LogEntryRow = memo(function LogEntryRow({
       <div
         className={`flex items-start gap-compact px-3 py-row font-mono text-sm ${colors.bg} hover:bg-surface-hover transition-colors`}
       >
-        {/* A whole log row is the disclosure target, which a shared Button cannot lay out. */}
+        {/* raw-control: a whole log row is the disclosure target, which a shared Button cannot lay out. */}
         <button
           type="button"
           onClick={toggleExpand}

@@ -180,7 +180,7 @@ export function PcapUploader({
           onChange={handleFileChange}
           className="hidden"
         />
-        {/* The whole drop zone is the target, with drag handlers, which the shared Button does not carry. */}
+        {/* raw-control: the whole drop zone is the target, with drag handlers, which the shared Button does not carry. */}
         <button
           type="button"
           onClick={handleClick}

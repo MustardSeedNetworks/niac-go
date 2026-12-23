@@ -37,7 +37,7 @@
     "login": {
       "forgotPassword": "¿Olvidó la contraseña?",
       "invalid": "Usuario o contraseña no válidos. Los fallos repetidos bloquean el inicio de sesión por un tiempo.",
-      "passkey": "Iniciar sesión con una llave de acceso",
+      "passkey": "Usar una llave de acceso",
       "passkeyCancelled": "La ventana de la llave de acceso se cerró sin iniciar sesión.",
       "passkeyNeedsHostName": "Las llaves de acceso solo funcionan en el nombre de host propio de NIAC. Abra NIAC en su origen público (--public-origin) o use localhost en la dirección en este equipo.",
       "passkeyUnknown": "Esa llave de acceso no pertenece a este NIAC.",
