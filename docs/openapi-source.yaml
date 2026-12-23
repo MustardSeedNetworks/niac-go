@@ -508,7 +508,7 @@ operations:
     summary: Export the topology
     tags: [Topology]
   GET /api/v1/api-tokens:
-    summary: Which API tokens NIAC does not accept
+    summary: Whether the API token file loads
     description: Requires an admin-scoped token.
     tags: [Authentication]
     responses:

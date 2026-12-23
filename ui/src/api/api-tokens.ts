@@ -1,11 +1,11 @@
 import { request } from './requestCore';
 
-/** API tokens the daemon does not accept, and the file they are in. */
+/** What in the API token file does not work. */
 export interface ApiTokenStatus {
-  /** Entries in the format of an earlier release. */
-  notAccepted: number;
   /** Why the file does not load; no token in it works. */
   problem?: string;
+  /** The entries NIAC cannot use. */
+  unusable?: string[];
   file?: string;
 }
 

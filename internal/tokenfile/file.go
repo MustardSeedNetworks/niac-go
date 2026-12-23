@@ -6,7 +6,6 @@
 package tokenfile
 
 import (
-	"cmp"
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/base64"
@@ -18,6 +17,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 )
 
@@ -28,26 +28,30 @@ import (
 var (
 	// ErrTokenName is returned for a name the token file cannot hold.
 	ErrTokenName = errors.New("a token name is 1 to 64 letters, digits, dots, dashes or underscores")
-	// ErrTokenExists is returned when a name or a token is already in the file.
+	// ErrTokenExists is returned when a name is already in the file.
 	ErrTokenExists = errors.New("the token file already has it")
-	// ErrTokenTooShort is returned for a token too short to be kept as a digest.
-	ErrTokenTooShort = errors.New("the token has fewer than 32 characters, too few to be safe: " +
-		"make a new one with `niac token create`")
 	// ErrWorldReadable is returned for a file other accounts can open: it is not
 	// loaded.
 	ErrWorldReadable = errors.New("token file has wider-than-0600 permissions; refusing to load")
 	// ErrScope is returned for a scope the daemon does not know.
-	ErrScope = errors.New("invalid token scope")
+	// Like every error about an entry it leaves the value out: it is logged, and
+	// a token may have been pasted into the wrong field.
+	ErrScope = errors.New("a token's scope is read-only, read-write or admin")
+	// ErrEntryShape is returned for an entry that is not the JSON NIAC writes.
+	ErrEntryShape = errors.New("a token entry is an object, and its fields are text")
 	// ErrTokenDigest is returned for an entry without a usable digest.
 	ErrTokenDigest = errors.New("sha256 must be 64 hexadecimal digits")
+	// ErrOldFormat is returned for an entry that holds the token itself.
+	ErrOldFormat = errors.New("an entry with the token itself is the format from before 0.160.0; " +
+		"0.161.0 is the last release whose `niac token hash` converts it")
 )
 
 const (
 	// newTokenBytes is the entropy of a token NIAC makes.
 	newTokenBytes = 32
-	// minTokenLength is the shortest existing token accepted for hashing. A
-	// digest of a short one could be reversed by trying them all.
-	minTokenLength = 32
+	tokenPrefix   = "niac_"
+	// shownNameRunes is how much of an unusable entry's name is shown.
+	shownNameRunes = 8
 	// maxTokenFileBytes bounds what is read; a token file is a few short lines.
 	maxTokenFileBytes = 1 << 20
 )
@@ -56,47 +60,51 @@ var tokenName = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$`)
 
 // Entry is one token in the file.
 type Entry struct {
-	Name   string `json:"name,omitempty"`
-	SHA256 string `json:"sha256,omitempty"`
+	Name   string `json:"name"`
+	SHA256 string `json:"sha256"`
 	Scope  string `json:"scope"`
-	// Value is the token itself, which earlier releases kept. NIAC does not
-	// accept such an entry; it is read so that it can be converted.
-	Value string `json:"value,omitempty"`
 }
 
 // NewEntry is the entry for a token.
 func NewEntry(name, token, scope string) (Entry, error) {
-	if len(token) < minTokenLength {
-		return Entry{}, ErrTokenTooShort
-	}
-	entry := Entry{Name: name, SHA256: hash(token), Scope: scope}
+	sum := sha256.Sum256([]byte(token))
+	entry := Entry{Name: name, SHA256: hex.EncodeToString(sum[:]), Scope: scope}
 
 	return entry, entry.validate()
-}
-
-// Old reports an entry in the earlier format, which is not accepted.
-func (e Entry) Old() bool { return e.Value != "" }
-
-// digest identifies the token of either format.
-func (e Entry) digest() string {
-	if e.Old() {
-		return hash(e.Value)
-	}
-
-	return e.SHA256
 }
 
 // File is the content of a token file.
 type File struct {
 	Tokens []Entry `json:"tokens"`
+	// Unusable are the entries NIAC cannot use. Their tokens do not work. EditFile
+	// keeps them, so that a typo can be corrected; Encode leaves them out.
+	Unusable []Unusable `json:"-"`
 	// Version tells one content of the file from another.
 	Version [sha256.Size]byte `json:"-"`
 }
 
-func hash(token string) string {
-	sum := sha256.Sum256([]byte(token))
+// Unusable is an entry of the file that is none NIAC knows.
+type Unusable struct {
+	Name string
+	// position is the entry's place in the file, from 1: it may have no name.
+	position int
+	reason   error
+	raw      json.RawMessage
+}
 
-	return hex.EncodeToString(sum[:])
+// String is safe to log: the name may be a token pasted into the wrong field, so
+// only its start is shown, and nothing of one that looks like a token.
+func (u Unusable) String() string {
+	name := ""
+	if runes := []rune(u.Name); strings.Contains(u.Name, tokenPrefix) {
+		name = ", with a token as its name"
+	} else if len(runes) > shownNameRunes {
+		name = ", " + strconv.Quote(string(runes[:shownNameRunes])+"...")
+	} else if len(runes) > 0 {
+		name = ", " + strconv.Quote(u.Name)
+	}
+
+	return fmt.Sprintf("entry %d%s (%v)", u.position, name, u.reason)
 }
 
 // NewToken makes a random token.
@@ -104,7 +112,7 @@ func NewToken() string {
 	raw := make([]byte, newTokenBytes)
 	_, _ = rand.Read(raw) // crypto/rand.Read never fails
 
-	return "niac_" + base64.RawURLEncoding.EncodeToString(raw)
+	return tokenPrefix + base64.RawURLEncoding.EncodeToString(raw)
 }
 
 // ReadFile reads and checks the token file at path. A file other accounts can
@@ -136,39 +144,53 @@ func readAll(from io.Reader, path string) ([]byte, error) {
 	return raw, nil
 }
 
-// ParseFile decodes the content of a token file.
+// ParseFile decodes the content of a token file. An entry that is none NIAC knows
+// is set aside: refusing the file for it would keep the daemon, and an update to
+// a release that no longer knows it, from starting.
 func ParseFile(raw []byte) (File, error) {
-	var file File
-	if err := json.Unmarshal(raw, &file); err != nil {
+	var held struct {
+		Tokens []json.RawMessage `json:"tokens"`
+	}
+	if err := json.Unmarshal(raw, &held); err != nil {
 		return File{}, fmt.Errorf("parse: %w", err)
 	}
-	for i, entry := range file.Tokens {
-		if err := entry.validate(); err != nil {
-			return File{}, fmt.Errorf("entry %d: %w", i, err)
+	var file File
+	for i, rawEntry := range held.Tokens {
+		var entry struct {
+			Entry
+
+			Value json.RawMessage `json:"value"`
 		}
+		err := ErrEntryShape
+		// A field of the wrong type does not keep the others from being read.
+		if json.Unmarshal(rawEntry, &entry) == nil {
+			err = entry.validate()
+		}
+		if err != nil {
+			if entry.Value != nil {
+				err = ErrOldFormat
+			}
+			file.Unusable = append(file.Unusable,
+				Unusable{Name: entry.Name, position: i + 1, reason: err, raw: rawEntry})
+			continue
+		}
+		entry.SHA256 = strings.ToLower(entry.SHA256) // Narrow compares them
+		file.Tokens = append(file.Tokens, entry.Entry)
 	}
 
 	return file, nil
 }
 
 func (e Entry) validate() error {
-	if _, err := canonicalScope(e.Scope); err != nil {
-		return err
-	}
-	if e.Old() {
-		return nil
-	}
-	if e.Scope == "" {
-		return fmt.Errorf("%w: %q has none", ErrScope, e.Name)
+	if sum, err := hex.DecodeString(e.SHA256); err != nil || len(sum) != sha256.Size {
+		return ErrTokenDigest
 	}
 	if !tokenName.MatchString(e.Name) {
-		return fmt.Errorf("%w: %q", ErrTokenName, e.Name)
+		return ErrTokenName
 	}
-	if sum, err := hex.DecodeString(e.SHA256); err != nil || len(sum) != sha256.Size {
-		return fmt.Errorf("%q: %w", e.Name, ErrTokenDigest)
-	}
+	_, err := canonicalScope(e.Scope)
 
-	return nil
+	return err
 }
 
 // canonicalScope is the one spelling of a scope. Hyphen and underscore forms are
@@ -177,13 +199,12 @@ func canonicalScope(scope string) (string, error) {
 	switch strings.ToLower(strings.TrimSpace(scope)) {
 	case "read-only", "readonly", "read_only", "ro":
 		return "read-only", nil
-	case "read-write", "readwrite", "read_write", "rw", "":
-		// Only an entry in the earlier format may leave it out.
+	case "read-write", "readwrite", "read_write", "rw":
 		return "read-write", nil
 	case "admin":
 		return "admin", nil
 	default:
-		return "", fmt.Errorf("%w: %q", ErrScope, scope)
+		return "", ErrScope
 	}
 }
 
@@ -194,63 +215,70 @@ type Token struct {
 	Scope string
 }
 
-// Accepted returns the tokens the daemon admits, and how many entries it does
-// not because they are in the earlier format.
-func (f *File) Accepted() ([]Token, int) {
-	var tokens []Token
-	old := 0
-	for _, entry := range f.Tokens {
-		if entry.Old() {
-			old++
-			continue
-		}
-		token := Token{}
-		token.Scope, _ = canonicalScope(entry.Scope) // ParseFile checked both
-		_, _ = hex.Decode(token.Digest[:], []byte(entry.SHA256))
-		tokens = append(tokens, token)
+// Accepted returns the tokens the daemon admits.
+func (f *File) Accepted() []Token {
+	tokens := make([]Token, len(f.Tokens))
+	for i, entry := range f.Tokens {
+		tokens[i].Scope, _ = canonicalScope(entry.Scope) // ParseFile checked both
+		_, _ = hex.Decode(tokens[i].Digest[:], []byte(entry.SHA256))
 	}
 
-	return tokens, old
+	return tokens
 }
 
-// Add puts entry in the file. An entry in the earlier format for the same token
-// is replaced, which is how a file is converted.
+// Add puts entry in the file, in place of an unusable one of that name.
 func (f *File) Add(entry Entry) error {
-	replaces := -1
-	for i, held := range f.Tokens {
-		switch {
-		case held.Old() && held.digest() == entry.SHA256:
-			replaces = i
-		case !held.Old() && held.Name == entry.Name:
-			return fmt.Errorf("%w: a token named %q", ErrTokenExists, entry.Name)
-		case held.digest() == entry.SHA256:
-			return fmt.Errorf("%w: the same token, named %q", ErrTokenExists, held.Name)
-		}
+	if slices.ContainsFunc(f.Tokens, func(held Entry) bool { return held.Name == entry.Name }) {
+		return fmt.Errorf("%w: a token named %q", ErrTokenExists, entry.Name)
 	}
-	if replaces >= 0 {
-		f.Tokens[replaces] = entry
-	} else {
-		f.Tokens = append(f.Tokens, entry)
-	}
+	f.dropUnusable(entry.Name)
+	f.Tokens = append(f.Tokens, entry)
 
 	return nil
 }
 
-// Revoke removes the token called name and reports whether there was one.
+// Revoke removes the token called name, also an unusable one, and reports whether
+// there was one.
 func (f *File) Revoke(name string) bool {
 	before := len(f.Tokens)
-	f.Tokens = slices.DeleteFunc(f.Tokens, func(entry Entry) bool { return !entry.Old() && entry.Name == name })
+	f.Tokens = slices.DeleteFunc(f.Tokens, func(entry Entry) bool { return entry.Name == name })
 
-	return len(f.Tokens) < before
+	return f.dropUnusable(name) || len(f.Tokens) < before
 }
 
-// Encode is the file as it is stored.
+func (f *File) dropUnusable(name string) bool {
+	before := len(f.Unusable)
+	f.Unusable = slices.DeleteFunc(f.Unusable, func(entry Unusable) bool { return entry.Name == name })
+
+	return len(f.Unusable) < before
+}
+
+// DropOldFormat removes the entries that hold the token itself and returns how
+// many there were. NIAC cannot repair them, and a token should not stay readable.
+func (f *File) DropOldFormat() int {
+	before := len(f.Unusable)
+	f.Unusable = slices.DeleteFunc(f.Unusable, func(entry Unusable) bool {
+		return errors.Is(entry.reason, ErrOldFormat)
+	})
+
+	return before - len(f.Unusable)
+}
+
+// Encode is the file as it is stored, less its unusable entries: other releases
+// refuse a file that has one.
 func (f *File) Encode() ([]byte, error) {
-	tokens := f.Tokens
-	if tokens == nil {
-		tokens = []Entry{}
+	return encode(f.Tokens, nil)
+}
+
+func encode(tokens []Entry, unusable []Unusable) ([]byte, error) {
+	entries := make([]any, 0, len(tokens)+len(unusable))
+	for _, entry := range tokens {
+		entries = append(entries, entry)
 	}
-	raw, err := json.MarshalIndent(File{Tokens: tokens}, "", "  ")
+	for _, entry := range unusable {
+		entries = append(entries, entry.raw)
+	}
+	raw, err := json.MarshalIndent(map[string]any{"tokens": entries}, "", "  ")
 	if err != nil {
 		return nil, fmt.Errorf("encode the token file: %w", err)
 	}
@@ -258,47 +286,9 @@ func (f *File) Encode() ([]byte, error) {
 	return append(raw, '\n'), nil
 }
 
-// ForRestored is what the token file must hold once an update has put back the
-// data directory of an older release, and the names of the tokens of current that
-// stop working with it. restored is the file that release had, nil for none.
-//
-// A release that kept digests gets current. Only a digest in restored shows
-// that, since the releases before cannot read one: they get their own entries,
-// less the tokens current no longer has, and otherwise a file without tokens.
-func ForRestored(current, restored []byte) ([]byte, []string, error) {
-	now, err := ParseFile(current)
-	if err != nil {
-		return nil, nil, err
-	}
-	// One that is missing or does not parse has no entry to keep.
-	older, _ := ParseFile(restored)
-	if slices.ContainsFunc(older.Tokens, func(entry Entry) bool { return !entry.Old() }) {
-		return current, nil, nil
-	}
-	values := make(map[string]string, len(older.Tokens))
-	for _, entry := range older.Tokens {
-		values[entry.digest()] = entry.Value
-	}
-	var (
-		kept File
-		lost []string
-	)
-	for _, entry := range now.Tokens {
-		if value, ok := values[entry.digest()]; ok {
-			kept.Tokens = append(kept.Tokens, Entry{Value: value, Scope: entry.Scope})
-		} else {
-			lost = append(lost, cmp.Or(entry.Name, "a token without a name"))
-		}
-	}
-	raw, err := kept.Encode()
-
-	return raw, lost, err
-}
-
 // Narrow is the token file raw, less the tokens that by does not have and each
-// with the narrower of its two scopes, and the names of those only by has. So a
-// token that a release from before digests could not hold in by is not in the
-// result either.
+// with the narrower of its two scopes, and the names of those only by has and of
+// raw's unusable entries, which are left out too.
 func Narrow(raw, by []byte) ([]byte, []string, error) {
 	file, err := ParseFile(raw)
 	if err != nil {
@@ -310,23 +300,25 @@ func Narrow(raw, by []byte) ([]byte, []string, error) {
 	}
 	allowed := make(map[string]string, len(other.Tokens))
 	for _, entry := range other.Tokens {
-		scope, _ := canonicalScope(entry.Scope) // ParseFile checked it
-		if held, ok := allowed[entry.digest()]; !ok || scopeRank(scope) < scopeRank(held) {
-			allowed[entry.digest()] = scope
+		if held, ok := allowed[entry.SHA256]; !ok || scopeRank(entry.Scope) < scopeRank(held) {
+			allowed[entry.SHA256] = entry.Scope
 		}
 	}
-	file.Tokens = slices.DeleteFunc(file.Tokens, func(entry Entry) bool { return allowed[entry.digest()] == "" })
+	file.Tokens = slices.DeleteFunc(file.Tokens, func(entry Entry) bool { return allowed[entry.SHA256] == "" })
 	mine := make(map[string]bool, len(file.Tokens))
 	for i, entry := range file.Tokens {
-		mine[entry.digest()] = true
-		if scope := allowed[entry.digest()]; scopeRank(scope) < scopeRank(entry.Scope) {
+		mine[entry.SHA256] = true
+		if scope := allowed[entry.SHA256]; scopeRank(scope) < scopeRank(entry.Scope) {
 			file.Tokens[i].Scope = scope
 		}
 	}
 	var missing []string
+	for _, entry := range file.Unusable {
+		missing = append(missing, entry.String())
+	}
 	for _, entry := range other.Tokens {
-		if !mine[entry.digest()] {
-			missing = append(missing, cmp.Or(entry.Name, "a token without a name"))
+		if !mine[entry.SHA256] {
+			missing = append(missing, entry.Name)
 		}
 	}
 	narrowed, err := file.Encode()

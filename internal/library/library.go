@@ -85,6 +85,8 @@ type Library struct {
 	// checks caches what loading each networks/ file found (see
 	// networkChecks).
 	checks networkChecks
+	// examples keeps the generated scenario packs that were read.
+	examples Examples
 }
 
 // Open resolves the library root, ensures the three subdirectories

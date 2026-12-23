@@ -20,45 +20,68 @@ import (
 	"github.com/MustardSeedNetworks/niac-go/internal/tokenfile"
 )
 
-const oldFormatToken = "old-format-token-0123456789-0123456789"
+const labToken = "lab-token-0123456789-0123456789"
 
-func oldFormatFile(t *testing.T) string {
-	t.Helper()
+// An update onto a file with a token this release does not know has to come up, or
+// it would be undone every time.
+func TestServerStartsBesideAnUnusableToken(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "tokens.json")
-	old := `{"tokens":[{"value":"` + oldFormatToken + `","scope":"admin"}]}`
-	if err := os.WriteFile(path, []byte(old), 0o600); err != nil {
+	good, err := (&tokenfile.File{Tokens: []tokenfile.Entry{labEntry(t)}}).Encode()
+	if err != nil {
 		t.Fatal(err)
 	}
-
-	return path
-}
-
-// An update onto a file from an earlier release must come up, or it would roll
-// back every time. It comes up without that token, never without protection.
-func TestOldTokenFileStartsWithoutItsTokens(t *testing.T) {
-	path := oldFormatFile(t)
+	const unknown = "unknown-token-0123456789-0123456789"
+	mixed := strings.Replace(string(good), `"tokens": [`, `"tokens": [{"value":"`+unknown+`","scope":"admin"},`, 1)
+	if err = os.WriteFile(path, []byte(mixed), 0o600); err != nil {
+		t.Fatal(err)
+	}
 	server := NewServer(ServerConfig{
-		DataDir: t.TempDir(), CertDir: t.TempDir(), LibraryRoot: t.TempDir(),
-		TokenFile: path, Token: "env-token-0123456789",
+		DataDir: t.TempDir(), CertDir: t.TempDir(), LibraryRoot: t.TempDir(), TokenFile: path,
 	})
 	t.Cleanup(server.csrf.Stop)
 	if server.tokenFileErr != nil {
 		t.Fatalf("Start would refuse: %v", server.tokenFileErr)
 	}
 	handler := server.apiHandler()
-	for _, token := range []string{oldFormatToken, "env-token-0123456789", "", "niac"} {
-		if code := getWith(handler, "/api/v1/stats", token).Code; code != http.StatusUnauthorized {
-			t.Errorf("a request with %q = %d, want 401", token, code)
-		}
+	if code := getWith(handler, "/api/v1/stats", unknown).Code; code != http.StatusUnauthorized {
+		t.Errorf("the unusable token = %d, want 401", code)
+	}
+	if code := getWith(handler, "/api/v1/stats", labToken).Code; code == http.StatusUnauthorized {
+		t.Error("the good token beside it does not work")
+	}
+	server.SetTokens([]tokenstore.ScopedToken{{Value: "admin-token", Scope: tokenstore.ScopeAdmin}})
+	body := getWith(handler, "/api/v1/api-tokens", "admin-token").Body.String()
+	if !containsAll(body, "entry 1 (an entry with the token itself", "tokens.json") || strings.Contains(body, unknown) {
+		t.Errorf("api-tokens = %s", body)
+	}
+}
+
+// Only an administrator is told why the token file does not load.
+func TestTokenFileProblemIsForAdministrators(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "tokens.json")
+	editTokens(t, path, func(f *tokenfile.File) error { return f.Add(labEntry(t)) })
+	server := NewServer(ServerConfig{
+		DataDir: t.TempDir(), CertDir: t.TempDir(), LibraryRoot: t.TempDir(), TokenFile: path,
+	})
+	t.Cleanup(server.csrf.Stop)
+	if err := os.Remove(path); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := server.ReloadTokensFromFile(); err == nil {
+		t.Fatal("a missing token file loaded")
+	}
+	handler := server.apiHandler()
+	if code := getWith(handler, "/api/v1/stats", labToken).Code; code != http.StatusUnauthorized {
+		t.Errorf("a token of the missing file = %d, want 401", code)
 	}
 	server.SetTokens([]tokenstore.ScopedToken{
 		{Value: "writer-token", Scope: tokenstore.ScopeReadWrite}, {Value: "admin-token", Scope: tokenstore.ScopeAdmin},
 	})
 	if code := getWith(handler, "/api/v1/api-tokens", "writer-token").Code; code != http.StatusForbidden {
-		t.Errorf("a read-write token reads which tokens are not accepted: %d, want 403", code)
+		t.Errorf("a read-write token reads the problem: %d, want 403", code)
 	}
 	body := getWith(handler, "/api/v1/api-tokens", "admin-token").Body.String()
-	if !containsAll(body, `"notAccepted":1`, "tokens.json") || strings.Contains(body, oldFormatToken) {
+	if !containsAll(body, `"problem":`, "tokens.json") {
 		t.Errorf("api-tokens = %s", body)
 	}
 }
@@ -125,7 +148,7 @@ func editTokens(t *testing.T, path string, change func(*tokenfile.File) error) {
 
 func labEntry(t *testing.T) tokenfile.Entry {
 	t.Helper()
-	entry, err := tokenfile.NewEntry("lab", oldFormatToken, "read-write")
+	entry, err := tokenfile.NewEntry("lab", labToken, "read-write")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -152,13 +175,14 @@ func TestTokenFileChangesApplyWithoutARestart(t *testing.T) {
 		"open to others": func(path string) error { return os.Chmod(path, 0o644) },
 	} {
 		t.Run(name, func(t *testing.T) {
-			path := oldFormatFile(t)
+			path := filepath.Join(t.TempDir(), "tokens.json")
+			editTokens(t, path, func(*tokenfile.File) error { return nil })
 			var logs syncBuffer
 			server := watchedServer(t, path, &logs)
-			accepts := func() bool { _, ok := server.tokens.Lookup(oldFormatToken); return ok }
+			accepts := func() bool { _, ok := server.tokens.Lookup(labToken); return ok }
 
 			editTokens(t, path, func(f *tokenfile.File) error { return f.Add(labEntry(t)) })
-			eventually(t, "the converted token signs in", accepts)
+			eventually(t, "the added token signs in", accepts)
 
 			if err := spoil(path); err != nil {
 				t.Fatal(err)
@@ -177,7 +201,7 @@ func TestTokenFileChangesApplyWithoutARestart(t *testing.T) {
 			eventually(t, "the revoked token stops working", func() bool { return !accepts() })
 
 			got := logs.String()
-			if !strings.Contains(got, "auth.token_file.refused") || strings.Contains(got, oldFormatToken) {
+			if !strings.Contains(got, "auth.token_file.refused") || strings.Contains(got, labToken) {
 				t.Errorf("logs = %s", got)
 			}
 		})
@@ -199,7 +223,7 @@ func TestReplacingTheTokenFileKeepsItsTokens(t *testing.T) {
 			}
 			return f.Add(entry)
 		})
-		if _, ok := server.tokens.Lookup(oldFormatToken); !ok {
+		if _, ok := server.tokens.Lookup(labToken); !ok {
 			t.Fatalf("the token stopped working at edit %d: %s", i, logs.String())
 		}
 	}
@@ -212,11 +236,11 @@ func TestReplacingTheTokenFileKeepsItsTokens(t *testing.T) {
 		t.Fatal(err)
 	}
 	still.checkTokenFile()
-	if _, ok := still.tokens.Lookup(oldFormatToken); !ok {
+	if _, ok := still.tokens.Lookup(labToken); !ok {
 		t.Error("one check that missed the file revoked its tokens")
 	}
 	still.checkTokenFile()
-	if _, ok := still.tokens.Lookup(oldFormatToken); ok {
+	if _, ok := still.tokens.Lookup(labToken); ok {
 		t.Error("the tokens of a file that is gone still work")
 	}
 }
@@ -242,7 +266,7 @@ func TestTokenFileChangeIsSeenByItsContent(t *testing.T) {
 		t.Fatalf("the test's edit changed the size: %v", statErr)
 	}
 	server.checkTokenFile()
-	if scope, ok := server.tokens.Lookup(oldFormatToken); !ok || scope != tokenstore.ScopeReadOnly {
+	if scope, ok := server.tokens.Lookup(labToken); !ok || scope != tokenstore.ScopeReadOnly {
 		t.Errorf("scope = %v, %v; want the new one", scope, ok)
 	}
 }

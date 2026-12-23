@@ -272,7 +272,7 @@ paths:
                             schema:
                                 $ref: '#/components/schemas/Error'
                     description: Internal error.
-            summary: Which API tokens NIAC does not accept
+            summary: Whether the API token file loads
             tags:
                 - Authentication
     /api/v1/attachment-policies:

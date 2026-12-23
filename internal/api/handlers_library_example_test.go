@@ -117,7 +117,7 @@ func TestLibraryDuplicateExample(t *testing.T) {
 	if rec.Code != http.StatusCreated {
 		t.Fatalf("duplicate = %d: %s", rec.Code, rec.Body.String())
 	}
-	want, err := library.ExampleContent("basic-network")
+	want, err := new(library.Examples).Content("basic-network")
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -82,7 +82,6 @@ Complete command-line reference for NIAC-Go.
 - [`niac support-bundle`](#niac-support-bundle) — collect redacted diagnostics for support
 - [`niac token`](#niac-token) — manage API tokens for scripts
 - [`niac token create`](#niac-token-create) — make a token, print it once and add it to the token file
-- [`niac token hash`](#niac-token-hash) — turn an existing token into a token file entry
 - [`niac token list`](#niac-token-list) — list the tokens in the token file by name and scope
 - [`niac token revoke`](#niac-token-revoke) — remove a token from the token file
 - [`niac topology`](#niac-topology) — network topology management commands
@@ -2269,40 +2268,6 @@ Examples:
 sudo niac token create --name backup-script --scope read-write
 ```
 
-### `niac token hash`
-
-Turn an existing token into a token file entry.
-
-```text
-niac token hash [flags]
-```
-
-```text
-Read a token from the first line of standard input and print the entry the
-token file holds for it. With --save, put the entry in the token file instead.
-
-Use it to keep a token that scripts already have. --save replaces an entry for
-the same token in the format of earlier releases, which held the token itself,
-so the scripts go on working. A token of fewer than 32 characters is refused:
-make a new one with 'niac token create'. The token is never taken from the command line,
-where other accounts could see it.
-```
-
-Flags:
-
-```text
-      --name string         Name to know the token by: letters, digits, dots, dashes, underscores
-      --save[=true|false]   Put the entry in the token file
-      --scope string        What it may do: "read-only", "read-write" or "admin"
-```
-
-Examples:
-
-```bash
-# Keep a token scripts already use
-sudo niac token hash --name backup-script --scope read-write --save < token.txt
-```
-
 ### `niac token list`
 
 List the tokens in the token file by name and scope.
@@ -2312,8 +2277,8 @@ niac token list
 ```
 
 ```text
-List the tokens in the token file by name and scope, and whether the daemon
-accepts each one. The tokens themselves are not in the file.
+List the tokens in the token file by name and scope. The tokens
+themselves are not in the file.
 ```
 
 Examples:

@@ -5,7 +5,6 @@ package tokenfile_test
 import (
 	"crypto/sha256"
 	"encoding/hex"
-	"encoding/json"
 	"errors"
 	"slices"
 	"strings"
@@ -39,24 +38,50 @@ func mustEncode(t *testing.T, entries ...tokenfile.Entry) []byte {
 	return raw
 }
 
-func TestParseFileRefuses(t *testing.T) {
+// An entry that is none NIAC knows does not keep the others, or the daemon, from
+// working. Changing the file drops it.
+func TestParseFileSetsAsideWhatItCannotUse(t *testing.T) {
+	pasted := tokenfile.NewToken()
 	sum := sha256.Sum256([]byte(keptToken))
 	digest := hex.EncodeToString(sum[:])
+	good := `{"name":"good","sha256":"` + digest + `","scope":"admin"}`
 	for name, tt := range map[string]struct {
-		body string
-		want error
+		entry string
+		want  string
 	}{
-		"no name":        {`{"sha256":"` + digest + `","scope":"admin"}`, tokenfile.ErrTokenName},
-		"a path as name": {`{"name":"../x","sha256":"` + digest + `","scope":"admin"}`, tokenfile.ErrTokenName},
-		"a short digest": {`{"name":"a","sha256":"abcd","scope":"admin"}`, tokenfile.ErrTokenDigest},
-		"no digest":      {`{"name":"a","scope":"admin"}`, tokenfile.ErrTokenDigest},
-		"no scope":       {`{"name":"a","sha256":"` + digest + `"}`, tokenfile.ErrScope},
-		"unknown scope":  {`{"name":"a","sha256":"` + digest + `","scope":"root"}`, tokenfile.ErrScope},
-		"old, bad scope": {`{"value":"x","scope":"superuser"}`, tokenfile.ErrScope},
+		"no name":        {`{"sha256":"` + digest + `","scope":"admin"}`, "entry 1 (a token name"},
+		"a path as name": {`{"name":"../x","sha256":"` + digest + `","scope":"admin"}`, `entry 1, "../x" (a token name`},
+		"a short digest": {`{"name":"a","sha256":"abcd","scope":"admin"}`, `entry 1, "a" (sha256 must be`},
+		"no scope":       {`{"name":"a","sha256":"` + digest + `"}`, `entry 1, "a" (a token's scope is`},
+		"unknown scope":  {`{"name":"a","sha256":"` + digest + `","scope":"root"}`, `entry 1, "a" (a token's scope is`},
+		"a token as name": {
+			`{"name":"` + pasted + `","sha256":"` + digest + `","scope":"x"}`, "entry 1, with a token as its name (a token's scope",
+		},
+		"a token as scope": {`{"name":"a","sha256":"` + digest + `","scope":"` + pasted + `"}`, `entry 1, "a" (a token's scope`},
+		"a long name":      {`{"name":"` + removedToken + `","sha256":"x","scope":"admin"}`, `entry 1, "` + removedToken[:8] + `..." (sha256`},
+		"a number as name": {`{"name":7,"sha256":"` + digest + `","scope":"admin"}`, "entry 1 (a token entry is an object"},
+		"a list as scope":  {`{"name":"a","sha256":"` + digest + `","scope":["admin"]}`, `entry 1, "a" (a token entry is an object`},
+		"no digest":        {`{"name":"a","scope":"admin"}`, `entry 1, "a" (sha256`},
+		"text":             {`"` + pasted + `"`, "entry 1 (a token entry is an object"},
+		"null":             {`null`, "entry 1 (sha256"},
+		"the token itself": {`{"value":"` + removedToken + `","scope":"admin"}`, "entry 1 (an entry with the token itself is the format from before 0.160.0"},
 	} {
 		t.Run(name, func(t *testing.T) {
-			if _, err := tokenfile.ParseFile([]byte(`{"tokens":[` + tt.body + `]}`)); !errors.Is(err, tt.want) {
-				t.Errorf("ParseFile = %v, want %v", err, tt.want)
+			file, err := tokenfile.ParseFile([]byte(`{"tokens":[` + tt.entry + `,` + good + `]}`))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(file.Tokens) != 1 || file.Tokens[0].Name != "good" || len(file.Accepted()) != 1 {
+				t.Errorf("tokens = %+v, want only the good one", file.Tokens)
+			}
+			if len(file.Unusable) != 1 || !strings.HasPrefix(file.Unusable[0].String(), tt.want) ||
+				strings.Contains(file.Unusable[0].String(), removedToken) ||
+				strings.Contains(file.Unusable[0].String(), pasted) {
+				t.Errorf("unusable = %v, want %s", file.Unusable, tt.want)
+			}
+			raw, err := file.Encode()
+			if err != nil || strings.Contains(string(raw), removedToken) || strings.Count(string(raw), "sha256") != 1 {
+				t.Errorf("written back as %s, %v", raw, err)
 			}
 		})
 	}
@@ -65,8 +90,8 @@ func TestParseFileRefuses(t *testing.T) {
 	}
 }
 
-func TestAcceptedLeavesOutTheEarlierFormat(t *testing.T) {
-	raw := mustEncode(t, mustEntry(t, "kept", keptToken, "RO"), tokenfile.Entry{Value: removedToken, Scope: "admin"})
+func TestAcceptedReadsWhatEncodeWrote(t *testing.T) {
+	raw := mustEncode(t, mustEntry(t, "kept", keptToken, "RO"))
 	if strings.Contains(string(raw), keptToken) {
 		t.Fatalf("the file holds the token itself: %s", raw)
 	}
@@ -74,115 +99,28 @@ func TestAcceptedLeavesOutTheEarlierFormat(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	tokens, old := file.Accepted()
 	want := tokenfile.Token{Digest: sha256.Sum256([]byte(keptToken)), Scope: "read-only"}
-	if old != 1 || !slices.Equal(tokens, []tokenfile.Token{want}) {
-		t.Errorf("accepted = %+v, %d not; want %+v and 1", tokens, old, want)
+	if tokens := file.Accepted(); !slices.Equal(tokens, []tokenfile.Token{want}) {
+		t.Errorf("accepted = %+v, want %+v", tokens, want)
 	}
 }
 
-func TestAddConvertsAnOldEntryInPlace(t *testing.T) {
-	file := tokenfile.File{Tokens: []tokenfile.Entry{
-		{Value: keptToken, Scope: "read-write"}, {Value: removedToken, Scope: "admin"},
-	}}
+func TestAddAndRevoke(t *testing.T) {
+	var file tokenfile.File
 	if err := file.Add(mustEntry(t, "lab", keptToken, "read-write")); err != nil {
 		t.Fatal(err)
 	}
-	if len(file.Tokens) != 2 || file.Tokens[0].Old() || !file.Tokens[1].Old() {
-		t.Errorf("tokens = %+v, want the first converted and the second left", file.Tokens)
+	if err := file.Add(mustEntry(t, "lab", removedToken, "admin")); !errors.Is(err, tokenfile.ErrTokenExists) {
+		t.Errorf("the name again: Add = %v, want ErrTokenExists", err)
 	}
-	for name, entry := range map[string]tokenfile.Entry{
-		"the name again":  mustEntry(t, "lab", "another-token-0123456789-0123456789", "admin"),
-		"the token again": mustEntry(t, "other", keptToken, "admin"),
-	} {
-		if err := file.Add(entry); !errors.Is(err, tokenfile.ErrTokenExists) {
-			t.Errorf("%s: Add = %v, want tokenfile.ErrTokenExists", name, err)
-		}
-	}
-	if !file.Revoke("lab") || file.Revoke("lab") || len(file.Tokens) != 1 {
+	if !file.Revoke("lab") || file.Revoke("lab") || len(file.Tokens) != 0 {
 		t.Errorf("after revoking: %+v", file.Tokens)
 	}
 }
 
-func TestShortTokensAreNotHashed(t *testing.T) {
-	_, err := tokenfile.NewEntry("a", strings.Repeat("x", 31), "admin")
-	if !errors.Is(err, tokenfile.ErrTokenTooShort) {
-		t.Errorf("NewEntry = %v, want tokenfile.ErrTokenTooShort", err)
-	}
+func TestNewTokensAreLongAndDiffer(t *testing.T) {
 	if first, second := tokenfile.NewToken(), tokenfile.NewToken(); first == second || len(first) < 40 {
 		t.Errorf("tokens %q and %q", first, second)
-	}
-}
-
-// readableByOlderReleases is the check of the releases before digests: each
-// entry holds a token itself, and one that does not stops the daemon at start.
-func readableByOlderReleases(t *testing.T, raw []byte) bool {
-	t.Helper()
-	var file struct {
-		Tokens []struct{ Value string } `json:"tokens"`
-	}
-	if err := json.Unmarshal(raw, &file); err != nil {
-		t.Fatal(err)
-	}
-	for _, entry := range file.Tokens {
-		if entry.Value == "" {
-			return false
-		}
-	}
-
-	return true
-}
-
-// A rollback to a release from before digests must leave a file it can read,
-// without the tokens that were removed or given another scope since.
-func TestForRestored(t *testing.T) {
-	keptOld := tokenfile.Entry{Value: keptToken, Scope: "admin"}
-	removedOld := tokenfile.Entry{Value: removedToken, Scope: "admin"}
-	kept := mustEntry(t, "kept", keptToken, "read-only")
-	added := mustEntry(t, "added", "added-token-0123456789-0123456789", "admin")
-	old := mustEncode(t, keptOld, removedOld)
-	for name, tt := range map[string]struct {
-		current, restored []byte
-		want              []tokenfile.Entry
-		lost              []string
-		digests           bool
-	}{
-		"to the earlier format": {
-			current: mustEncode(t, kept, added), restored: old,
-			want: []tokenfile.Entry{{Value: keptToken, Scope: "read-only"}}, lost: []string{"added"},
-		},
-		"before converting":    {current: old, restored: old, want: []tokenfile.Entry{keptOld, removedOld}},
-		"every token replaced": {current: mustEncode(t, added), restored: old, lost: []string{"added"}},
-		"every token removed":  {current: mustEncode(t), restored: old},
-		// Nothing here shows that the older release reads digests.
-		"no file before":      {current: mustEncode(t, added), lost: []string{"added"}},
-		"no tokens before":    {current: mustEncode(t, added), restored: mustEncode(t), lost: []string{"added"}},
-		"a damaged file":      {current: mustEncode(t, added), restored: []byte("{"), lost: []string{"added"}},
-		"an old one made new": {current: mustEncode(t, keptOld), lost: []string{"a token without a name"}},
-		"between newer releases": {
-			current: mustEncode(t, added), restored: mustEncode(t, kept, removedOld),
-			want: []tokenfile.Entry{added}, digests: true,
-		},
-	} {
-		t.Run(name, func(t *testing.T) {
-			raw, lost, err := tokenfile.ForRestored(tt.current, tt.restored)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if !slices.Equal(lost, tt.lost) {
-				t.Errorf("lost = %q, want %q", lost, tt.lost)
-			}
-			got, err := tokenfile.ParseFile(raw)
-			if err != nil || !slices.Equal(got.Tokens, tt.want) {
-				t.Errorf("tokens = %+v, %v; want %+v", got.Tokens, err, tt.want)
-			}
-			if !tt.digests && !readableByOlderReleases(t, raw) {
-				t.Errorf("an older release cannot read %s", raw)
-			}
-		})
-	}
-	if _, _, err := tokenfile.ForRestored([]byte("{"), old); err == nil {
-		t.Error("a damaged current file was accepted")
 	}
 }
 
@@ -190,20 +128,17 @@ func TestForRestored(t *testing.T) {
 func TestNarrow(t *testing.T) {
 	admin, viewer := mustEntry(t, "a", keptToken, "admin"), mustEntry(t, "viewer", keptToken, "read-only")
 	other := mustEntry(t, "b", removedToken, "admin")
-	readOnly, readWrite := admin, admin
-	readOnly.Scope, readWrite.Scope = "read-only", "read-write"
+	readOnly := admin
+	readOnly.Scope = "read-only"
 	for name, tt := range map[string]struct {
 		file, by, want []tokenfile.Entry
 		missing        []string
 	}{
-		"the same":         {file: []tokenfile.Entry{admin, other}, by: []tokenfile.Entry{other, admin}, want: []tokenfile.Entry{admin, other}},
-		"a token fewer":    {file: []tokenfile.Entry{admin, other}, by: []tokenfile.Entry{admin}, want: []tokenfile.Entry{admin}},
-		"a token more":     {file: []tokenfile.Entry{admin}, by: []tokenfile.Entry{admin, other}, want: []tokenfile.Entry{admin}, missing: []string{"b"}},
-		"a narrower scope": {file: []tokenfile.Entry{admin}, by: []tokenfile.Entry{viewer}, want: []tokenfile.Entry{readOnly}},
-		"a wider scope":    {file: []tokenfile.Entry{viewer}, by: []tokenfile.Entry{admin}, want: []tokenfile.Entry{viewer}},
-		"an old one without a scope": {
-			file: []tokenfile.Entry{admin}, by: []tokenfile.Entry{{Value: keptToken}}, want: []tokenfile.Entry{readWrite},
-		},
+		"the same":          {file: []tokenfile.Entry{admin, other}, by: []tokenfile.Entry{other, admin}, want: []tokenfile.Entry{admin, other}},
+		"a token fewer":     {file: []tokenfile.Entry{admin, other}, by: []tokenfile.Entry{admin}, want: []tokenfile.Entry{admin}},
+		"a token more":      {file: []tokenfile.Entry{admin}, by: []tokenfile.Entry{admin, other}, want: []tokenfile.Entry{admin}, missing: []string{"b"}},
+		"a narrower scope":  {file: []tokenfile.Entry{admin}, by: []tokenfile.Entry{viewer}, want: []tokenfile.Entry{readOnly}},
+		"a wider scope":     {file: []tokenfile.Entry{viewer}, by: []tokenfile.Entry{admin}, want: []tokenfile.Entry{viewer}},
 		"twice in the file": {file: []tokenfile.Entry{admin, viewer}, by: []tokenfile.Entry{admin}, want: []tokenfile.Entry{admin, viewer}},
 		"twice in the other": {
 			file: []tokenfile.Entry{admin}, by: []tokenfile.Entry{viewer, admin}, want: []tokenfile.Entry{readOnly},
@@ -220,6 +155,16 @@ func TestNarrow(t *testing.T) {
 					got.Tokens, missing, err, tt.want, tt.missing)
 			}
 		})
+	}
+	upper := strings.Replace(string(mustEncode(t, admin)), admin.SHA256, strings.ToUpper(admin.SHA256), 1)
+	if raw, missing, err := tokenfile.Narrow([]byte(upper), mustEncode(t, admin)); err != nil || len(missing) != 0 ||
+		string(raw) != string(mustEncode(t, admin)) {
+		t.Errorf("a digest in upper case: %s, missing %q, %v", raw, missing, err)
+	}
+	const list = `"tokens": [`
+	unknown := strings.Replace(string(mustEncode(t, admin)), list, list+`{"value":"x","scope":"admin"},`, 1)
+	if _, missing, err := tokenfile.Narrow([]byte(unknown), mustEncode(t, admin)); err != nil || len(missing) != 1 {
+		t.Errorf("an unusable entry left out: missing %q, %v; want it named", missing, err)
 	}
 	for _, damaged := range [][2]string{{"{", `{"tokens":[]}`}, {`{"tokens":[]}`, "{"}} {
 		if _, _, err := tokenfile.Narrow([]byte(damaged[0]), []byte(damaged[1])); err == nil {

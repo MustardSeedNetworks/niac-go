@@ -88,6 +88,12 @@
 - name: "area: protocol-simulation"
   color: D4C5F9
   description: "Protocol Simulation area."
+- name: "security"
+  color: B60205
+  description: "Security fix; may go in a release at once."
+- name: "data-loss"
+  color: B60205
+  description: "Data-loss fix; may go in a release at once."
 - name: "area: security"
   color: D4C5F9
   description: "Security area."

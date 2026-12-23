@@ -1,9 +1,6 @@
 package daemon
 
 import (
-	"bytes"
-	"sync"
-
 	"github.com/MustardSeedNetworks/niac-go/internal/api"
 	"github.com/MustardSeedNetworks/niac-go/internal/builtins"
 	"github.com/MustardSeedNetworks/niac-go/internal/config"
@@ -25,7 +22,7 @@ func (d *Daemon) resolveExampleRequest(req api.SimulationRequest) api.Simulation
 	if !ok || !library.IsExample(name) || resolvesOnDisk(req, name) {
 		return req
 	}
-	content, err := d.examples.startContent(name)
+	content, err := d.examples.Content(name)
 	if err != nil {
 		return req
 	}
@@ -61,31 +58,4 @@ func resolvesOnDisk(req api.SimulationRequest, name string) bool {
 		}
 	}
 	return false
-}
-
-// exampleDocs keeps each shipped example's start document once it is built.
-// Generating a 300-device pack takes about a second, and one Start used to do
-// it for the preflight and again for the start, more on a busy host (#3390).
-// The document depends only on the binary, so it never goes stale within a
-// process.
-type exampleDocs struct {
-	mu   sync.Mutex
-	docs map[string]func() ([]byte, error)
-}
-
-// startContent returns the example's start document, building it on first use;
-// concurrent first callers share one build. Each caller gets its own copy.
-func (c *exampleDocs) startContent(name string) ([]byte, error) {
-	c.mu.Lock()
-	if c.docs == nil {
-		c.docs = make(map[string]func() ([]byte, error))
-	}
-	build, ok := c.docs[name]
-	if !ok {
-		build = sync.OnceValues(func() ([]byte, error) { return library.ExampleContent(name) })
-		c.docs[name] = build
-	}
-	c.mu.Unlock()
-	data, err := build()
-	return bytes.Clone(data), err
 }

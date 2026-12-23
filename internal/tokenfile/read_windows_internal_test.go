@@ -69,7 +69,7 @@ func TestLoadTokenFileAcceptsPrivateFileOnWindows(t *testing.T) {
 	if err != nil {
 		t.Fatalf("loadTokens refused a private file: %v", err)
 	}
-	if tokens, old := file.Accepted(); len(tokens) != 1 || old != 0 || tokens[0].Scope != "read-write" {
+	if tokens := file.Accepted(); len(tokens) != 1 || tokens[0].Scope != "read-write" {
 		t.Fatalf("file = %+v", file)
 	}
 }

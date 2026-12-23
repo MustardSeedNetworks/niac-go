@@ -3,14 +3,10 @@
 package main
 
 import (
-	"bufio"
 	"cmp"
-	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"os"
-	"strings"
 	"text/tabwriter"
 
 	"github.com/spf13/cobra"
@@ -50,7 +46,7 @@ accounts can read or write.`,
 		RunE: func(cmd *cobra.Command, _ []string) error { return cmd.Help() },
 	}
 	cmd.PersistentFlags().StringVar(&file, "token-file", "", "Token file to use (default: the daemon's)")
-	cmd.AddCommand(newTokenCreateCmd(&file), newTokenHashCmd(&file), newTokenListCmd(&file), newTokenRevokeCmd(&file))
+	cmd.AddCommand(newTokenCreateCmd(&file), newTokenListCmd(&file), newTokenRevokeCmd(&file))
 	root.AddCommand(cmd)
 }
 
@@ -88,8 +84,16 @@ func editTokenFile(flag string, edit func(path string, file *tokenfile.File) err
 			return "", err
 		}
 	}
-	if err = tokenfile.EditFile(path, func(file *tokenfile.File) error { return edit(path, file) }); err != nil {
+	removed := 0
+	if err = tokenfile.EditFile(path, func(file *tokenfile.File) error {
+		removed = file.DropOldFormat()
+
+		return edit(path, file)
+	}); err != nil {
 		return "", err
+	}
+	if removed > 0 {
+		fmt.Fprintf(os.Stderr, "Removed tokens in the format from before 0.160.0, which did not work: %d\n", removed)
 	}
 	if inside && checkUpdateFinished(dataDir) != nil {
 		return path, errChangeAtRisk
@@ -142,82 +146,15 @@ It is printed this once: NIAC keeps only the digest.`,
 	return cmd
 }
 
-func newTokenHashCmd(file *string) *cobra.Command {
-	var (
-		name, scope string
-		save        bool
-	)
-	cmd := &cobra.Command{
-		Use:   "hash",
-		Short: "Turn an existing token into a token file entry",
-		Long: `Read a token from the first line of standard input and print the entry the
-token file holds for it. With --save, put the entry in the token file instead.
-
-Use it to keep a token that scripts already have. --save replaces an entry for
-the same token in the format of earlier releases, which held the token itself,
-so the scripts go on working. A token of fewer than 32 characters is refused:
-make a new one with 'niac token create'. The token is never taken from the command line,
-where other accounts could see it.`,
-		Example: `  # Keep a token scripts already use
-  sudo niac token hash --name backup-script --scope read-write --save < token.txt`,
-		Args: cobra.NoArgs,
-		RunE: func(cmd *cobra.Command, _ []string) error {
-			token, err := firstLine(cmd.InOrStdin())
-			if err != nil {
-				return err
-			}
-			entry, err := tokenfile.NewEntry(name, token, scope)
-			if err != nil {
-				return err
-			}
-			if save {
-				path, saveErr := addToFile(*file, entry)
-				if saveErr != nil {
-					return saveErr
-				}
-				_, err = fmt.Fprintf(cmd.OutOrStdout(), "Saved %q (%s) in %s.\n", name, scope, path)
-
-				return err
-			}
-			out, err := json.Marshal(entry)
-			if err != nil {
-				return fmt.Errorf("encode the entry: %w", err)
-			}
-			_, err = fmt.Fprintln(cmd.OutOrStdout(), string(out))
-
-			return err
-		},
-	}
-	addTokenFlags(cmd, &name, &scope)
-	cmd.Flags().BoolVar(&save, "save", false, "Put the entry in the token file")
-
-	return cmd
-}
-
 // tokenColumnGap separates the columns `niac token list` prints.
 const tokenColumnGap = 2
-
-// maxTokenLine is far above any token.
-const maxTokenLine = 4096
-
-func firstLine(in io.Reader) (string, error) {
-	line, err := bufio.NewReader(io.LimitReader(in, maxTokenLine)).ReadString('\n')
-	if err != nil && !errors.Is(err, io.EOF) {
-		return "", fmt.Errorf("read the token: %w", err)
-	}
-	if line = strings.TrimSpace(line); line == "" {
-		return "", errors.New("standard input holds no token")
-	}
-
-	return line, nil
-}
 
 func newTokenListCmd(file *string) *cobra.Command {
 	return &cobra.Command{
 		Use:   "list",
 		Short: "List the tokens in the token file by name and scope",
-		Long: `List the tokens in the token file by name and scope, and whether the daemon
-accepts each one. The tokens themselves are not in the file.`,
+		Long: `List the tokens in the token file by name and scope. The tokens
+themselves are not in the file.`,
 		Example: `  sudo niac token list`,
 		Args:    cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
@@ -230,17 +167,20 @@ accepts each one. The tokens themselves are not in the file.`,
 				return err
 			}
 			table := tabwriter.NewWriter(cmd.OutOrStdout(), 0, 0, tokenColumnGap, ' ', 0)
-			_, _ = fmt.Fprintln(table, "NAME\tSCOPE\tSTATUS")
+			_, _ = fmt.Fprintln(table, "NAME\tSCOPE")
 			for _, entry := range held.Tokens {
-				status := "accepted"
-				if entry.Old() {
-					status = "not accepted: earlier format, convert it with `niac token hash --save`"
-				}
-				_, _ = fmt.Fprintf(table, "%s\t%s\t%s\n", cmp.Or(entry.Name, "(no name)"),
-					cmp.Or(entry.Scope, "read-write"), status)
+				_, _ = fmt.Fprintf(table, "%s\t%s\n", entry.Name, entry.Scope)
 			}
 
-			return table.Flush()
+			if err = table.Flush(); err != nil {
+				return err
+			}
+			for _, entry := range held.Unusable {
+				_, _ = fmt.Fprintf(cmd.OutOrStdout(), "Does not work: %s. Correct or delete the entry in %s, "+
+					"or make a new token with `niac token create`, which removes entries in the old format.\n", entry, path)
+			}
+
+			return nil
 		},
 	}
 }

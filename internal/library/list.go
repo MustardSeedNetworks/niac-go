@@ -207,7 +207,7 @@ func (l *Library) ReadNetwork(name string) (*NetworkContent, error) {
 	f, err := root.Open(leaf)
 	if err != nil {
 		if errors.Is(err, fs.ErrNotExist) {
-			return readExample(trimmed)
+			return l.readExample(trimmed)
 		}
 		return nil, err
 	}
@@ -226,8 +226,8 @@ func (l *Library) ReadNetwork(name string) (*NetworkContent, error) {
 }
 
 // readExample serves a shipped example by name, or reports it missing.
-func readExample(name string) (*NetworkContent, error) {
-	data, err := ExampleContent(name)
+func (l *Library) readExample(name string) (*NetworkContent, error) {
+	data, err := l.examples.Content(name)
 	if err != nil {
 		return nil, err
 	}

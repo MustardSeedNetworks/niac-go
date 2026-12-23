@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -15,13 +16,12 @@ import (
 	"github.com/MustardSeedNetworks/niac-go/internal/tokenfile"
 )
 
-func runToken(t *testing.T, stdin string, args ...string) (string, error) {
+func runToken(t *testing.T, args ...string) (string, error) {
 	t.Helper()
 	root := &cobra.Command{Use: "niac", SilenceUsage: true, SilenceErrors: true}
 	addTokenCommand(root)
 	var out bytes.Buffer
 	root.SetArgs(append([]string{"token"}, args...))
-	root.SetIn(strings.NewReader(stdin))
 	root.SetOut(&out)
 	root.SetErr(&bytes.Buffer{})
 	err := root.Execute()
@@ -31,61 +31,44 @@ func runToken(t *testing.T, stdin string, args ...string) (string, error) {
 
 func TestTokenCommands(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "tokens.json")
-	const existing = "existing-token-0123456789-0123456789"
-	old := `{"tokens":[{"value":"` + existing + `","scope":"read-write"}]}`
-	if err := os.WriteFile(path, []byte(old), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	run := func(stdin string, args ...string) string {
+	run := func(args ...string) string {
 		t.Helper()
-		out, err := runToken(t, stdin, append(args, "--token-file", path)...)
+		out, err := runToken(t, append(args, "--token-file", path)...)
 		if err != nil {
 			t.Fatalf("niac token %v: %v", args, err)
 		}
 		return out
 	}
 
-	if out := run("", "list"); !strings.Contains(out, "not accepted") || strings.Contains(out, existing) {
-		t.Errorf("list before converting:\n%s", out)
-	}
-	if out := run(existing+"\n", "hash", "--name", "lab", "--scope", "read-write"); strings.Contains(out, existing) ||
-		!strings.Contains(out, `"sha256"`) {
-		t.Errorf("hash = %s", out)
-	}
-	run(existing+"\n", "hash", "--name", "lab", "--scope", "read-write", "--save")
-	created := strings.TrimSpace(run("", "create", "--name", "dashboard", "--scope", "read-only"))
+	run("create", "--name", "lab", "--scope", "read-write")
+	created := strings.TrimSpace(run("create", "--name", "dashboard", "--scope", "read-only"))
 
 	raw, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if strings.Contains(string(raw), existing) || strings.Contains(string(raw), created) {
+	if strings.Contains(string(raw), created) {
 		t.Errorf("the file holds a token itself: %s", raw)
 	}
 	file, err := tokenfile.ReadFile(path)
 	if err != nil {
 		t.Fatal(err)
 	}
-	tokens, refused := tokenstore.FromFile(file)
-	store := tokenstore.NewTokenStore(tokens)
-	if scope, ok := store.Lookup(existing); !ok || scope != tokenstore.ScopeReadWrite || refused != 0 {
-		t.Errorf("the existing token: %v %v, %d not accepted", scope, ok, refused)
-	}
+	store := tokenstore.NewTokenStore(tokenstore.FromFile(file))
 	if scope, ok := store.Lookup(created); !ok || scope != tokenstore.ScopeReadOnly {
 		t.Errorf("the new token: %v %v", scope, ok)
 	}
 
-	run("", "revoke", "--name", "lab")
-	if out := run("", "list"); strings.Contains(out, "lab") || !strings.Contains(out, "dashboard") {
+	run("revoke", "--name", "lab")
+	if out := run("list"); strings.Contains(out, "lab") || !strings.Contains(out, "dashboard") {
 		t.Errorf("list after revoking:\n%s", out)
 	}
 	for name, args := range map[string][]string{
 		"revoke an unknown name": {"revoke", "--name", "lab", "--token-file", path},
-		"hash nothing":           {"hash", "--name", "x", "--scope", "admin", "--token-file", path},
 		"a name taken":           {"create", "--name", "dashboard", "--scope", "admin", "--token-file", path},
 		"an unknown scope":       {"create", "--name", "x", "--scope", "root", "--token-file", path},
 	} {
-		if out, runErr := runToken(t, "", args...); runErr == nil {
+		if out, runErr := runToken(t, args...); runErr == nil {
 			t.Errorf("%s was accepted: %s", name, out)
 		}
 	}
@@ -113,5 +96,82 @@ func TestTokenCommandsFindTheDaemonsFile(t *testing.T) {
 		if got, err := tokenFilePath(""); err == nil {
 			t.Errorf("record %s was followed to %s", path, got)
 		}
+	}
+}
+
+// An entry NIAC cannot use may only have a typo: a command leaves it for the
+// operator to correct, unless it is about that name.
+func TestTokenCommandsKeepWhatTheyWereNotAskedAbout(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "tokens.json")
+	entry := func(name string) tokenfile.Entry {
+		entry, err := tokenfile.NewEntry(name, tokenfile.NewToken(), "read-only")
+		if err != nil {
+			t.Fatal(err)
+		}
+		entry.Scope = "raed-only"
+		return entry
+	}
+	typo := entry("typo")
+	raw, err := (&tokenfile.File{Tokens: []tokenfile.Entry{entry("again"), typo, entry("gone")}}).Encode()
+	if err == nil {
+		err = os.WriteFile(path, raw, 0o600)
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, args := range [][]string{
+		{"create", "--name", "lab", "--scope", "admin"},
+		{"create", "--name", "again", "--scope", "admin"},
+		{"revoke", "--name", "gone"},
+	} {
+		if _, err = runToken(t, append(args, "--token-file", path)...); err != nil {
+			t.Fatalf("niac token %v: %v", args, err)
+		}
+	}
+	out, err := runToken(t, "list", "--token-file", path)
+	if err != nil || strings.Count(out, "Does not work") != 1 || !strings.Contains(out, `"typo"`) {
+		t.Errorf("list = %s, %v; want only typo not to work", out, err)
+	}
+	if raw, err = os.ReadFile(path); err != nil {
+		t.Fatal(err)
+	}
+	mended, err := tokenfile.ParseFile(bytes.Replace(raw, []byte("raed-only"), []byte("read-only"), 1))
+	typo.Scope = "read-only"
+	if err != nil || len(mended.Tokens) != 3 || !slices.Contains(mended.Tokens, typo) {
+		t.Errorf("with the typo corrected: %+v, %v; want the token back", mended.Tokens, err)
+	}
+}
+
+// A token in the old format cannot be used or repaired, and must not stay readable.
+func TestTokenCommandsRemoveTheOldFormat(t *testing.T) {
+	const value = "old-secret-0123456789-0123456789"
+	for name, args := range map[string][]string{
+		"create": {"create", "--name", "lab", "--scope", "admin"},
+		"revoke": {"revoke", "--name", "good"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "tokens.json")
+			good, err := tokenfile.NewEntry("good", tokenfile.NewToken(), "admin")
+			if err != nil {
+				t.Fatal(err)
+			}
+			raw, err := (&tokenfile.File{Tokens: []tokenfile.Entry{good}}).Encode()
+			if err != nil {
+				t.Fatal(err)
+			}
+			const list = `"tokens": [`
+			old := strings.Replace(string(raw), list,
+				list+`{"value":"`+value+`","scope":"admin"},{"name":"typo","scope":"admin"},`, 1)
+			if err = os.WriteFile(path, []byte(old), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			if _, err = runToken(t, append(args, "--token-file", path)...); err != nil {
+				t.Fatal(err)
+			}
+			raw, err = os.ReadFile(path)
+			if err != nil || strings.Contains(string(raw), value) || !strings.Contains(string(raw), `"typo"`) {
+				t.Errorf("token file = %s, %v; want the old token gone and the typo left", raw, err)
+			}
+		})
 	}
 }
