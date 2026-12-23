@@ -38,24 +38,38 @@ func mustEncode(t *testing.T, entries ...tokenfile.Entry) []byte {
 	return raw
 }
 
-func TestParseFileRefuses(t *testing.T) {
+// An entry that is none NIAC knows does not keep the others, or the daemon, from
+// working. Changing the file drops it.
+func TestParseFileSetsAsideWhatItCannotUse(t *testing.T) {
 	sum := sha256.Sum256([]byte(keptToken))
 	digest := hex.EncodeToString(sum[:])
+	good := `{"name":"good","sha256":"` + digest + `","scope":"admin"}`
 	for name, tt := range map[string]struct {
-		body string
-		want error
+		entry string
+		want  string
 	}{
-		"no name":          {`{"sha256":"` + digest + `","scope":"admin"}`, tokenfile.ErrTokenName},
-		"a path as name":   {`{"name":"../x","sha256":"` + digest + `","scope":"admin"}`, tokenfile.ErrTokenName},
-		"a short digest":   {`{"name":"a","sha256":"abcd","scope":"admin"}`, tokenfile.ErrTokenDigest},
-		"no digest":        {`{"name":"a","scope":"admin"}`, tokenfile.ErrTokenDigest},
-		"no scope":         {`{"name":"a","sha256":"` + digest + `"}`, tokenfile.ErrScope},
-		"unknown scope":    {`{"name":"a","sha256":"` + digest + `","scope":"root"}`, tokenfile.ErrScope},
-		"the token itself": {`{"value":"` + keptToken + `","scope":"admin"}`, tokenfile.ErrTokenName},
+		"no name":          {`{"sha256":"` + digest + `","scope":"admin"}`, "entry 1, without a name (a token name"},
+		"a path as name":   {`{"name":"../x","sha256":"` + digest + `","scope":"admin"}`, `entry 1, "../x" (a token name`},
+		"a short digest":   {`{"name":"a","sha256":"abcd","scope":"admin"}`, `entry 1, "a" (sha256 must be`},
+		"no scope":         {`{"name":"a","sha256":"` + digest + `"}`, `entry 1, "a" (invalid token scope`},
+		"unknown scope":    {`{"name":"a","sha256":"` + digest + `","scope":"root"}`, `entry 1, "a" (invalid token scope`},
+		"the token itself": {`{"value":"` + removedToken + `","scope":"admin"}`, "entry 1, without a name (an entry without a digest is the format from before 0.160.0"},
 	} {
 		t.Run(name, func(t *testing.T) {
-			if _, err := tokenfile.ParseFile([]byte(`{"tokens":[` + tt.body + `]}`)); !errors.Is(err, tt.want) {
-				t.Errorf("ParseFile = %v, want %v", err, tt.want)
+			file, err := tokenfile.ParseFile([]byte(`{"tokens":[` + tt.entry + `,` + good + `]}`))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(file.Tokens) != 1 || file.Tokens[0].Name != "good" || len(file.Accepted()) != 1 {
+				t.Errorf("tokens = %+v, want only the good one", file.Tokens)
+			}
+			if len(file.Unusable) != 1 || !strings.HasPrefix(file.Unusable[0].String(), tt.want) ||
+				strings.Contains(file.Unusable[0].String(), removedToken) {
+				t.Errorf("unusable = %v, want %s", file.Unusable, tt.want)
+			}
+			raw, err := file.Encode()
+			if err != nil || strings.Contains(string(raw), removedToken) || strings.Count(string(raw), "sha256") != 1 {
+				t.Errorf("written back as %s, %v", raw, err)
 			}
 		})
 	}
@@ -129,6 +143,16 @@ func TestNarrow(t *testing.T) {
 					got.Tokens, missing, err, tt.want, tt.missing)
 			}
 		})
+	}
+	upper := strings.Replace(string(mustEncode(t, admin)), admin.SHA256, strings.ToUpper(admin.SHA256), 1)
+	if raw, missing, err := tokenfile.Narrow([]byte(upper), mustEncode(t, admin)); err != nil || len(missing) != 0 ||
+		string(raw) != string(mustEncode(t, admin)) {
+		t.Errorf("a digest in upper case: %s, missing %q, %v", raw, missing, err)
+	}
+	const list = `"tokens": [`
+	unknown := strings.Replace(string(mustEncode(t, admin)), list, list+`{"value":"x","scope":"admin"},`, 1)
+	if _, missing, err := tokenfile.Narrow([]byte(unknown), mustEncode(t, admin)); err != nil || len(missing) != 1 {
+		t.Errorf("an unusable entry left out: missing %q, %v; want it named", missing, err)
 	}
 	for _, damaged := range [][2]string{{"{", `{"tokens":[]}`}, {`{"tokens":[]}`, "{"}} {
 		if _, _, err := tokenfile.Narrow([]byte(damaged[0]), []byte(damaged[1])); err == nil {

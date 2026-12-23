@@ -308,6 +308,36 @@ func TestRollbackDropsTokensItCannotKeep(t *testing.T) {
 	}
 }
 
+// A file nobody changed since the update began has nothing to carry over, and the
+// older release ran on it, whether or not this one can read it.
+func TestRollbackLeavesAnUnchangedTokenFile(t *testing.T) {
+	for name, content := range map[string]string{
+		"a format this release does not know": `{"tokens":[{"value":"` + secret("a") + `","scope":"admin"}]}`,
+		"a file this release cannot load":     `{"tokens":"none"}`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			i := newInstall(t, fakeRelease{})
+			if got := i.runTwice(content, content, content); got != content {
+				t.Errorf("token file = %s, want it unchanged", got)
+			}
+			if err := i.finish(); err != nil {
+				t.Errorf("the rollback reports %v", err)
+			}
+			older := newInstall(t, fakeRelease{})
+			for _, dir := range []install{older, i} {
+				dir.write("tokens.json", content)
+				dir.record("tokens.json")
+			}
+			if err := updatepolicy.ForwardTokens(t.Context(), older.dataDir, i.dataDir); err != nil {
+				t.Errorf("ForwardTokens = %v", err)
+			}
+			if got := i.read("tokens.json"); got != content {
+				t.Errorf("token file after a failed rollback = %s, want it unchanged", got)
+			}
+		})
+	}
+}
+
 func TestRollbackKeepsATokenFileOfExactlyTheLimit(t *testing.T) {
 	i := newInstall(t, fakeRelease{})
 	i.write("tokens.json", digestFile(t, "older"))

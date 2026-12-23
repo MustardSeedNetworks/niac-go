@@ -3,6 +3,7 @@
 package updatepolicy
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -200,6 +201,9 @@ func limitTokens(older string, to *os.Root, name string) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
+	if bytes.Equal(newer, allowed) {
+		return nil, nil
+	}
 	data, made, err := tokenfile.Narrow(newer, allowed)
 	if err != nil {
 		return nil, err
@@ -301,6 +305,10 @@ func keepFile(from, to *os.Root, name string, again bool) ([]string, error) {
 	prepared, err := readCapped(to, name)
 	isNew := errors.Is(err, fs.ErrNotExist)
 	switch {
+	case err == nil && !removed && bytes.Equal(data, prepared):
+		// Nothing changed, so the older release keeps the file it ran on, whatever
+		// this one makes of it.
+		return nil, nil
 	case err != nil && !isNew && again:
 		return nil, err
 	case removed && isNew:

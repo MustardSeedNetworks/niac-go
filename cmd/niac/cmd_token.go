@@ -84,8 +84,16 @@ func editTokenFile(flag string, edit func(path string, file *tokenfile.File) err
 			return "", err
 		}
 	}
-	if err = tokenfile.EditFile(path, func(file *tokenfile.File) error { return edit(path, file) }); err != nil {
+	var removed []tokenfile.Unusable
+	if err = tokenfile.EditFile(path, func(file *tokenfile.File) error {
+		removed = file.Unusable
+
+		return edit(path, file)
+	}); err != nil {
 		return "", err
+	}
+	for _, entry := range removed {
+		fmt.Fprintf(os.Stderr, "Removed %s: NIAC cannot use it. Its token did not work.\n", entry)
 	}
 	if inside && checkUpdateFinished(dataDir) != nil {
 		return path, errChangeAtRisk
@@ -164,7 +172,15 @@ themselves are not in the file.`,
 				_, _ = fmt.Fprintf(table, "%s\t%s\n", entry.Name, entry.Scope)
 			}
 
-			return table.Flush()
+			if err = table.Flush(); err != nil {
+				return err
+			}
+			for _, entry := range held.Unusable {
+				_, _ = fmt.Fprintf(cmd.OutOrStdout(), "Not accepted: %s. Make a new token with `niac token create`, "+
+					"which also removes this entry.\n", entry)
+			}
+
+			return nil
 		},
 	}
 }

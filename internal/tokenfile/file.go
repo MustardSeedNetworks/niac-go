@@ -17,6 +17,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 )
 
@@ -36,6 +37,9 @@ var (
 	ErrScope = errors.New("invalid token scope")
 	// ErrTokenDigest is returned for an entry without a usable digest.
 	ErrTokenDigest = errors.New("sha256 must be 64 hexadecimal digits")
+	// ErrNoDigest is returned for an entry without a digest.
+	ErrNoDigest = errors.New("an entry without a digest is the format from before 0.160.0; " +
+		"0.161.0 is the last release whose `niac token hash` converts it")
 )
 
 const (
@@ -65,8 +69,28 @@ func NewEntry(name, token, scope string) (Entry, error) {
 // File is the content of a token file.
 type File struct {
 	Tokens []Entry `json:"tokens"`
+	// Unusable are the entries NIAC cannot use, and Encode leaves out. Their
+	// tokens do not work.
+	Unusable []Unusable `json:"-"`
 	// Version tells one content of the file from another.
 	Version [sha256.Size]byte `json:"-"`
+}
+
+// Unusable is an entry of the file that is none NIAC knows.
+type Unusable struct {
+	Name string
+	// position is the entry's place in the file, from 1: it may have no name.
+	position int
+	reason   error
+}
+
+func (u Unusable) String() string {
+	name := "without a name"
+	if u.Name != "" {
+		name = strconv.Quote(u.Name)
+	}
+
+	return fmt.Sprintf("entry %d, %s (%v)", u.position, name, u.reason)
 }
 
 // NewToken makes a random token.
@@ -106,33 +130,40 @@ func readAll(from io.Reader, path string) ([]byte, error) {
 	return raw, nil
 }
 
-// ParseFile decodes the content of a token file.
+// ParseFile decodes the content of a token file. An entry that is none NIAC knows
+// is set aside: refusing the file for it would keep the daemon, and an update to
+// a release that no longer knows it, from starting.
 func ParseFile(raw []byte) (File, error) {
-	var file File
-	if err := json.Unmarshal(raw, &file); err != nil {
+	var held File
+	if err := json.Unmarshal(raw, &held); err != nil {
 		return File{}, fmt.Errorf("parse: %w", err)
 	}
-	for i, entry := range file.Tokens {
+	var file File
+	for i, entry := range held.Tokens {
 		if err := entry.validate(); err != nil {
-			return File{}, fmt.Errorf("entry %d: %w", i, err)
+			file.Unusable = append(file.Unusable, Unusable{Name: entry.Name, position: i + 1, reason: err})
+			continue
 		}
+		entry.SHA256 = strings.ToLower(entry.SHA256) // Narrow compares them
+		file.Tokens = append(file.Tokens, entry)
 	}
 
 	return file, nil
 }
 
 func (e Entry) validate() error {
-	if _, err := canonicalScope(e.Scope); err != nil {
-		return err
-	}
-	if !tokenName.MatchString(e.Name) {
-		return fmt.Errorf("%w: %q", ErrTokenName, e.Name)
+	if e.SHA256 == "" {
+		return ErrNoDigest
 	}
 	if sum, err := hex.DecodeString(e.SHA256); err != nil || len(sum) != sha256.Size {
-		return fmt.Errorf("%q: %w", e.Name, ErrTokenDigest)
+		return ErrTokenDigest
 	}
+	if !tokenName.MatchString(e.Name) {
+		return ErrTokenName
+	}
+	_, err := canonicalScope(e.Scope)
 
-	return nil
+	return err
 }
 
 // canonicalScope is the one spelling of a scope. Hyphen and underscore forms are
@@ -178,12 +209,14 @@ func (f *File) Add(entry Entry) error {
 	return nil
 }
 
-// Revoke removes the token called name and reports whether there was one.
+// Revoke removes the token called name and reports whether there was one. The
+// file is written without its unusable entries anyway.
 func (f *File) Revoke(name string) bool {
 	before := len(f.Tokens)
 	f.Tokens = slices.DeleteFunc(f.Tokens, func(entry Entry) bool { return entry.Name == name })
 
-	return len(f.Tokens) < before
+	return len(f.Tokens) < before ||
+		slices.ContainsFunc(f.Unusable, func(entry Unusable) bool { return entry.Name == name })
 }
 
 // Encode is the file as it is stored.
@@ -201,7 +234,8 @@ func (f *File) Encode() ([]byte, error) {
 }
 
 // Narrow is the token file raw, less the tokens that by does not have and each
-// with the narrower of its two scopes, and the names of those only by has.
+// with the narrower of its two scopes, and the names of those only by has and of
+// raw's unusable entries, which are left out too.
 func Narrow(raw, by []byte) ([]byte, []string, error) {
 	file, err := ParseFile(raw)
 	if err != nil {
@@ -226,6 +260,9 @@ func Narrow(raw, by []byte) ([]byte, []string, error) {
 		}
 	}
 	var missing []string
+	for _, entry := range file.Unusable {
+		missing = append(missing, entry.String())
+	}
 	for _, entry := range other.Tokens {
 		if !mine[entry.SHA256] {
 			missing = append(missing, entry.Name)

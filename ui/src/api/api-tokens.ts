@@ -1,9 +1,11 @@
 import { request } from './requestCore';
 
-/** Whether the API token file loads. */
+/** What in the API token file does not work. */
 export interface ApiTokenStatus {
   /** Why the file does not load; no token in it works. */
   problem?: string;
+  /** The entries NIAC cannot use. */
+  unusable?: string[];
   file?: string;
 }
 

@@ -5,8 +5,8 @@ import { type ApiTokenStatus, fetchApiTokenStatus } from '../api/api-tokens';
 
 /**
  * Shown to an administrator on every Settings tab while the API token file does
- * not load, so no API token works. A failed check shows nothing: it is not what
- * the operator opened Settings for.
+ * not load, or has entries NIAC cannot use, so scripts cannot sign in. A failed
+ * check shows nothing: it is not what the operator opened Settings for.
  */
 export function ApiTokenNotice(): ReactElement | null {
   const { t } = useTranslation('settings');
@@ -18,15 +18,29 @@ export function ApiTokenNotice(): ReactElement | null {
     return () => controller.abort();
   }, []);
 
-  if (!status?.problem) return null;
+  const components = { code: <code className="break-all" /> };
+  if (status?.problem) {
+    return (
+      <Alert tone="error" data-testid="api-token-notice">
+        <Trans
+          i18nKey="apiTokens.unreadable"
+          ns="settings"
+          t={t}
+          values={{ file: status.file, problem: status.problem }}
+          components={components}
+        />
+      </Alert>
+    );
+  }
+  if (!status?.unusable?.length) return null;
   return (
-    <Alert tone="error" data-testid="api-token-notice">
+    <Alert tone="warning" data-testid="api-token-notice">
       <Trans
-        i18nKey="apiTokens.unreadable"
+        i18nKey="apiTokens.unusable"
         ns="settings"
         t={t}
-        values={{ file: status.file, problem: status.problem }}
-        components={{ code: <code className="break-all" /> }}
+        values={{ file: status.file, entries: status.unusable.join('; ') }}
+        components={components}
       />
     </Alert>
   );

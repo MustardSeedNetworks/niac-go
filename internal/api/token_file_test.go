@@ -22,6 +22,40 @@ import (
 
 const labToken = "lab-token-0123456789-0123456789"
 
+// An update onto a file with a token this release does not know has to come up, or
+// it would be undone every time.
+func TestServerStartsBesideAnUnusableToken(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "tokens.json")
+	good, err := (&tokenfile.File{Tokens: []tokenfile.Entry{labEntry(t)}}).Encode()
+	if err != nil {
+		t.Fatal(err)
+	}
+	const unknown = "unknown-token-0123456789-0123456789"
+	mixed := strings.Replace(string(good), `"tokens": [`, `"tokens": [{"value":"`+unknown+`","scope":"admin"},`, 1)
+	if err = os.WriteFile(path, []byte(mixed), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	server := NewServer(ServerConfig{
+		DataDir: t.TempDir(), CertDir: t.TempDir(), LibraryRoot: t.TempDir(), TokenFile: path,
+	})
+	t.Cleanup(server.csrf.Stop)
+	if server.tokenFileErr != nil {
+		t.Fatalf("Start would refuse: %v", server.tokenFileErr)
+	}
+	handler := server.apiHandler()
+	if code := getWith(handler, "/api/v1/stats", unknown).Code; code != http.StatusUnauthorized {
+		t.Errorf("the unusable token = %d, want 401", code)
+	}
+	if code := getWith(handler, "/api/v1/stats", labToken).Code; code == http.StatusUnauthorized {
+		t.Error("the good token beside it does not work")
+	}
+	server.SetTokens([]tokenstore.ScopedToken{{Value: "admin-token", Scope: tokenstore.ScopeAdmin}})
+	body := getWith(handler, "/api/v1/api-tokens", "admin-token").Body.String()
+	if !containsAll(body, "entry 1, without a name", "tokens.json") || strings.Contains(body, unknown) {
+		t.Errorf("api-tokens = %s", body)
+	}
+}
+
 // Only an administrator is told why the token file does not load.
 func TestTokenFileProblemIsForAdministrators(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "tokens.json")
