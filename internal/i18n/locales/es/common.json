@@ -363,6 +363,7 @@
     "aborted": "Se canceló la acción.",
     "copied": "Copiado",
     "copy": "Copiar",
+    "copyFailed": "No se pudo copiar",
     "hintLabel": "Qué hacer",
     "internal": "Algo falló en la interfaz.",
     "line": "línea {{line}}: {{issue}}",

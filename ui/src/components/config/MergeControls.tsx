@@ -2,6 +2,7 @@ import { Button } from '@mustardseednetworks/ui-shared/Button';
 import { Card } from '@mustardseednetworks/ui-shared/Card';
 import { CategoryChip } from '@mustardseednetworks/ui-shared/CategoryChip';
 import { ConfirmDialog } from '@mustardseednetworks/ui-shared/ConfirmDialog';
+import { CopyButton } from '@mustardseednetworks/ui-shared/CopyButton';
 import { Modal } from '@mustardseednetworks/ui-shared/Modal';
 import { StatusPill } from '@mustardseednetworks/ui-shared/StatusPill';
 import {
@@ -16,9 +17,9 @@ import {
 import { useCallback, useId, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { iconSizes } from '../../constants/sizes';
+import { useCopyLabels } from '../../hooks/useCopy';
 import { useCloseLabel, useDialogLabels } from '../../ui/dialogLabels';
 import { H2, SmallText } from '../../ui/Typography';
-import { copyToClipboard } from '../../utils/file';
 import type { DiffBlock, MergeDecision } from './DiffViewer';
 import { YamlViewer } from './YamlEditor';
 
@@ -344,9 +345,7 @@ export function MergePreviewModal({ content, onClose, onExport }: MergePreviewMo
   const titleId = useId();
   const lineCount = useMemo(() => content.split('\n').length, [content]);
 
-  const handleCopy = useCallback(async () => {
-    await copyToClipboard(content);
-  }, [content]);
+  const copyLabels = useCopyLabels(t('configDiff.copyToClipboardButton'));
 
   return (
     <Modal
@@ -375,9 +374,7 @@ export function MergePreviewModal({ content, onClose, onExport }: MergePreviewMo
           <Button variant="secondary" onClick={onClose}>
             {t('configDiff.closeButton')}
           </Button>
-          <Button variant="secondary" onClick={handleCopy}>
-            {t('configDiff.copyToClipboardButton')}
-          </Button>
+          <CopyButton text={content} labels={copyLabels} size="md" />
           <Button variant="primary" onClick={onExport} icon={<Download className={iconSizes.md} />}>
             {t('configDiff.downloadYamlButton')}
           </Button>
