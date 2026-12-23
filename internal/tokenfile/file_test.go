@@ -41,6 +41,7 @@ func mustEncode(t *testing.T, entries ...tokenfile.Entry) []byte {
 // An entry that is none NIAC knows does not keep the others, or the daemon, from
 // working. Changing the file drops it.
 func TestParseFileSetsAsideWhatItCannotUse(t *testing.T) {
+	pasted := tokenfile.NewToken()
 	sum := sha256.Sum256([]byte(keptToken))
 	digest := hex.EncodeToString(sum[:])
 	good := `{"name":"good","sha256":"` + digest + `","scope":"admin"}`
@@ -48,12 +49,21 @@ func TestParseFileSetsAsideWhatItCannotUse(t *testing.T) {
 		entry string
 		want  string
 	}{
-		"no name":          {`{"sha256":"` + digest + `","scope":"admin"}`, "entry 1, without a name (a token name"},
-		"a path as name":   {`{"name":"../x","sha256":"` + digest + `","scope":"admin"}`, `entry 1, "../x" (a token name`},
-		"a short digest":   {`{"name":"a","sha256":"abcd","scope":"admin"}`, `entry 1, "a" (sha256 must be`},
-		"no scope":         {`{"name":"a","sha256":"` + digest + `"}`, `entry 1, "a" (invalid token scope`},
-		"unknown scope":    {`{"name":"a","sha256":"` + digest + `","scope":"root"}`, `entry 1, "a" (invalid token scope`},
-		"the token itself": {`{"value":"` + removedToken + `","scope":"admin"}`, "entry 1, without a name (an entry without a digest is the format from before 0.160.0"},
+		"no name":        {`{"sha256":"` + digest + `","scope":"admin"}`, "entry 1 (a token name"},
+		"a path as name": {`{"name":"../x","sha256":"` + digest + `","scope":"admin"}`, `entry 1, "../x" (a token name`},
+		"a short digest": {`{"name":"a","sha256":"abcd","scope":"admin"}`, `entry 1, "a" (sha256 must be`},
+		"no scope":       {`{"name":"a","sha256":"` + digest + `"}`, `entry 1, "a" (a token's scope is`},
+		"unknown scope":  {`{"name":"a","sha256":"` + digest + `","scope":"root"}`, `entry 1, "a" (a token's scope is`},
+		"a token as name": {
+			`{"name":"` + pasted + `","sha256":"` + digest + `","scope":"x"}`, "entry 1, with a token as its name (a token's scope",
+		},
+		"a token as scope": {`{"name":"a","sha256":"` + digest + `","scope":"` + pasted + `"}`, `entry 1, "a" (a token's scope`},
+		"a long name":      {`{"name":"` + removedToken + `","sha256":"x","scope":"admin"}`, `entry 1, "` + removedToken[:8] + `..." (sha256`},
+		"a number as name": {`{"name":7,"sha256":"` + digest + `","scope":"admin"}`, "entry 1 (a token entry is an object"},
+		"a list as scope":  {`{"name":"a","sha256":"` + digest + `","scope":["admin"]}`, `entry 1, "a" (a token entry is an object`},
+		"text":             {`"` + pasted + `"`, "entry 1 (a token entry is an object"},
+		"null":             {`null`, "entry 1 (an entry without a digest"},
+		"the token itself": {`{"value":"` + removedToken + `","scope":"admin"}`, "entry 1 (an entry without a digest is the format from before 0.160.0"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			file, err := tokenfile.ParseFile([]byte(`{"tokens":[` + tt.entry + `,` + good + `]}`))
@@ -64,7 +74,8 @@ func TestParseFileSetsAsideWhatItCannotUse(t *testing.T) {
 				t.Errorf("tokens = %+v, want only the good one", file.Tokens)
 			}
 			if len(file.Unusable) != 1 || !strings.HasPrefix(file.Unusable[0].String(), tt.want) ||
-				strings.Contains(file.Unusable[0].String(), removedToken) {
+				strings.Contains(file.Unusable[0].String(), removedToken) ||
+				strings.Contains(file.Unusable[0].String(), pasted) {
 				t.Errorf("unusable = %v, want %s", file.Unusable, tt.want)
 			}
 			raw, err := file.Encode()

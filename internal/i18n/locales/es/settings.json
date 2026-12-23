@@ -179,6 +179,6 @@
   },
   "apiTokens": {
     "unreadable": "El archivo de tokens de API <code>{{file}}</code> no se puede cargar, así que ningún token de API funciona y los scripts no pueden iniciar sesión: {{problem}}",
-    "unusable": "Algunos tokens de API en <code>{{file}}</code> no funcionan, por lo que los scripts que los usan no pueden iniciar sesión: {{entries}}. Cree un token nuevo para cada uno con <code>niac token create</code>, que también elimina estas entradas."
+    "unusable": "Algunos tokens de API en <code>{{file}}</code> no funcionan, por lo que los scripts que los usan no pueden iniciar sesión: {{entries}}. Corrija o elimine cada entrada en el archivo, o cree un token nuevo con <code>niac token create</code>."
   }
 }

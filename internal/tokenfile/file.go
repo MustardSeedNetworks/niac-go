@@ -34,7 +34,11 @@ var (
 	// loaded.
 	ErrWorldReadable = errors.New("token file has wider-than-0600 permissions; refusing to load")
 	// ErrScope is returned for a scope the daemon does not know.
-	ErrScope = errors.New("invalid token scope")
+	// Like every error about an entry it leaves the value out: it is logged, and
+	// a token may have been pasted into the wrong field.
+	ErrScope = errors.New("a token's scope is read-only, read-write or admin")
+	// ErrEntryShape is returned for an entry that is not the JSON NIAC writes.
+	ErrEntryShape = errors.New("a token entry is an object, and its fields are text")
 	// ErrTokenDigest is returned for an entry without a usable digest.
 	ErrTokenDigest = errors.New("sha256 must be 64 hexadecimal digits")
 	// ErrNoDigest is returned for an entry without a digest.
@@ -45,6 +49,9 @@ var (
 const (
 	// newTokenBytes is the entropy of a token NIAC makes.
 	newTokenBytes = 32
+	tokenPrefix   = "niac_"
+	// shownNameRunes is how much of an unusable entry's name is shown.
+	shownNameRunes = 8
 	// maxTokenFileBytes bounds what is read; a token file is a few short lines.
 	maxTokenFileBytes = 1 << 20
 )
@@ -69,8 +76,8 @@ func NewEntry(name, token, scope string) (Entry, error) {
 // File is the content of a token file.
 type File struct {
 	Tokens []Entry `json:"tokens"`
-	// Unusable are the entries NIAC cannot use, and Encode leaves out. Their
-	// tokens do not work.
+	// Unusable are the entries NIAC cannot use. Their tokens do not work. EditFile
+	// keeps them, so that a typo can be corrected; Encode leaves them out.
 	Unusable []Unusable `json:"-"`
 	// Version tells one content of the file from another.
 	Version [sha256.Size]byte `json:"-"`
@@ -82,15 +89,22 @@ type Unusable struct {
 	// position is the entry's place in the file, from 1: it may have no name.
 	position int
 	reason   error
+	raw      json.RawMessage
 }
 
+// String is safe to log: the name may be a token pasted into the wrong field, so
+// only its start is shown, and nothing of one that looks like a token.
 func (u Unusable) String() string {
-	name := "without a name"
-	if u.Name != "" {
-		name = strconv.Quote(u.Name)
+	name := ""
+	if runes := []rune(u.Name); strings.Contains(u.Name, tokenPrefix) {
+		name = ", with a token as its name"
+	} else if len(runes) > shownNameRunes {
+		name = ", " + strconv.Quote(string(runes[:shownNameRunes])+"...")
+	} else if len(runes) > 0 {
+		name = ", " + strconv.Quote(u.Name)
 	}
 
-	return fmt.Sprintf("entry %d, %s (%v)", u.position, name, u.reason)
+	return fmt.Sprintf("entry %d%s (%v)", u.position, name, u.reason)
 }
 
 // NewToken makes a random token.
@@ -98,7 +112,7 @@ func NewToken() string {
 	raw := make([]byte, newTokenBytes)
 	_, _ = rand.Read(raw) // crypto/rand.Read never fails
 
-	return "niac_" + base64.RawURLEncoding.EncodeToString(raw)
+	return tokenPrefix + base64.RawURLEncoding.EncodeToString(raw)
 }
 
 // ReadFile reads and checks the token file at path. A file other accounts can
@@ -134,14 +148,23 @@ func readAll(from io.Reader, path string) ([]byte, error) {
 // is set aside: refusing the file for it would keep the daemon, and an update to
 // a release that no longer knows it, from starting.
 func ParseFile(raw []byte) (File, error) {
-	var held File
+	var held struct {
+		Tokens []json.RawMessage `json:"tokens"`
+	}
 	if err := json.Unmarshal(raw, &held); err != nil {
 		return File{}, fmt.Errorf("parse: %w", err)
 	}
 	var file File
-	for i, entry := range held.Tokens {
-		if err := entry.validate(); err != nil {
-			file.Unusable = append(file.Unusable, Unusable{Name: entry.Name, position: i + 1, reason: err})
+	for i, rawEntry := range held.Tokens {
+		var entry Entry
+		err := ErrEntryShape
+		// A field of the wrong type does not keep the others from being read.
+		if json.Unmarshal(rawEntry, &entry) == nil {
+			err = entry.validate()
+		}
+		if err != nil {
+			file.Unusable = append(file.Unusable,
+				Unusable{Name: entry.Name, position: i + 1, reason: err, raw: rawEntry})
 			continue
 		}
 		entry.SHA256 = strings.ToLower(entry.SHA256) // Narrow compares them
@@ -177,7 +200,7 @@ func canonicalScope(scope string) (string, error) {
 	case "admin":
 		return "admin", nil
 	default:
-		return "", fmt.Errorf("%w: %q", ErrScope, scope)
+		return "", ErrScope
 	}
 }
 
@@ -199,33 +222,48 @@ func (f *File) Accepted() []Token {
 	return tokens
 }
 
-// Add puts entry in the file.
+// Add puts entry in the file, in place of an unusable one of that name.
 func (f *File) Add(entry Entry) error {
 	if slices.ContainsFunc(f.Tokens, func(held Entry) bool { return held.Name == entry.Name }) {
 		return fmt.Errorf("%w: a token named %q", ErrTokenExists, entry.Name)
 	}
+	f.dropUnusable(entry.Name)
 	f.Tokens = append(f.Tokens, entry)
 
 	return nil
 }
 
-// Revoke removes the token called name and reports whether there was one. The
-// file is written without its unusable entries anyway.
+// Revoke removes the token called name, also an unusable one, and reports whether
+// there was one.
 func (f *File) Revoke(name string) bool {
 	before := len(f.Tokens)
 	f.Tokens = slices.DeleteFunc(f.Tokens, func(entry Entry) bool { return entry.Name == name })
 
-	return len(f.Tokens) < before ||
-		slices.ContainsFunc(f.Unusable, func(entry Unusable) bool { return entry.Name == name })
+	return f.dropUnusable(name) || len(f.Tokens) < before
 }
 
-// Encode is the file as it is stored.
+func (f *File) dropUnusable(name string) bool {
+	before := len(f.Unusable)
+	f.Unusable = slices.DeleteFunc(f.Unusable, func(entry Unusable) bool { return entry.Name == name })
+
+	return len(f.Unusable) < before
+}
+
+// Encode is the file as it is stored, less its unusable entries: other releases
+// refuse a file that has one.
 func (f *File) Encode() ([]byte, error) {
-	tokens := f.Tokens
-	if tokens == nil {
-		tokens = []Entry{}
+	return encode(f.Tokens, nil)
+}
+
+func encode(tokens []Entry, unusable []Unusable) ([]byte, error) {
+	entries := make([]any, 0, len(tokens)+len(unusable))
+	for _, entry := range tokens {
+		entries = append(entries, entry)
 	}
-	raw, err := json.MarshalIndent(File{Tokens: tokens}, "", "  ")
+	for _, entry := range unusable {
+		entries = append(entries, entry.raw)
+	}
+	raw, err := json.MarshalIndent(map[string]any{"tokens": entries}, "", "  ")
 	if err != nil {
 		return nil, fmt.Errorf("encode the token file: %w", err)
 	}

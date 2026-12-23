@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -98,37 +99,45 @@ func TestTokenCommandsFindTheDaemonsFile(t *testing.T) {
 	}
 }
 
-// Changing the file drops the entries NIAC cannot use, and one may only have a
-// typo, so the command says which.
-func TestTokenCreateNamesWhatItRemoves(t *testing.T) {
+// An entry NIAC cannot use may only have a typo: a command leaves it for the
+// operator to correct, unless it is about that name.
+func TestTokenCommandsKeepWhatTheyWereNotAskedAbout(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "tokens.json")
-	typo, err := tokenfile.NewEntry("backup", tokenfile.NewToken(), "read-only")
+	entry := func(name string) tokenfile.Entry {
+		entry, err := tokenfile.NewEntry(name, tokenfile.NewToken(), "read-only")
+		if err != nil {
+			t.Fatal(err)
+		}
+		entry.Scope = "raed-only"
+		return entry
+	}
+	typo := entry("typo")
+	raw, err := (&tokenfile.File{Tokens: []tokenfile.Entry{entry("again"), typo, entry("gone")}}).Encode()
+	if err == nil {
+		err = os.WriteFile(path, raw, 0o600)
+	}
 	if err != nil {
 		t.Fatal(err)
 	}
-	typo.Scope = "raed-only"
-	raw, err := (&tokenfile.File{Tokens: []tokenfile.Entry{typo}}).Encode()
-	if err != nil {
+	for _, args := range [][]string{
+		{"create", "--name", "lab", "--scope", "admin"},
+		{"create", "--name", "again", "--scope", "admin"},
+		{"revoke", "--name", "gone"},
+	} {
+		if _, err = runToken(t, append(args, "--token-file", path)...); err != nil {
+			t.Fatalf("niac token %v: %v", args, err)
+		}
+	}
+	out, err := runToken(t, "list", "--token-file", path)
+	if err != nil || strings.Count(out, "Does not work") != 1 || !strings.Contains(out, `"typo"`) {
+		t.Errorf("list = %s, %v; want only typo not to work", out, err)
+	}
+	if raw, err = os.ReadFile(path); err != nil {
 		t.Fatal(err)
 	}
-	if err = os.WriteFile(path, raw, 0o600); err != nil {
-		t.Fatal(err)
-	}
-	said, err := os.Create(filepath.Join(t.TempDir(), "stderr"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	stderr := os.Stderr
-	os.Stderr = said
-	_, err = runToken(t, "create", "--name", "lab", "--scope", "admin", "--token-file", path)
-	os.Stderr = stderr
-	_ = said.Close()
-	if err != nil {
-		t.Fatal(err)
-	}
-	out, err := os.ReadFile(said.Name())
-	if want := `Removed entry 1, "backup" (invalid token scope: "raed-only")`; err != nil ||
-		!strings.Contains(string(out), want) {
-		t.Errorf("the command says %q, %v; want %s", out, err, want)
+	mended, err := tokenfile.ParseFile(bytes.Replace(raw, []byte("raed-only"), []byte("read-only"), 1))
+	typo.Scope = "read-only"
+	if err != nil || len(mended.Tokens) != 3 || !slices.Contains(mended.Tokens, typo) {
+		t.Errorf("with the typo corrected: %+v, %v; want the token back", mended.Tokens, err)
 	}
 }

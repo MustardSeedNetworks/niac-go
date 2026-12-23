@@ -138,8 +138,8 @@ func KeepTokenFile(ctx context.Context, current, prepared string, again bool) er
 	}
 	if len(lost) > 0 {
 		return reportDropped(ctx, fmt.Errorf(
-			"%w: the rollback was cut short, and those made before it finished are not carried over, "+
-				"so these stopped working: %s", ErrTokensDropped, strings.Join(lost, ", ")))
+			"%w: entries NIAC cannot use, and tokens made before a rollback that was cut short had finished, "+
+				"are not carried over, so these do not work: %s", ErrTokensDropped, strings.Join(lost, ", ")))
 	}
 
 	return nil
@@ -173,7 +173,8 @@ func ForwardTokens(ctx context.Context, older, prepared string) error {
 	}
 	if len(made) > 0 {
 		return reportDropped(ctx, fmt.Errorf(
-			"%w: those made while the older release was up are not in the newer one, so these stopped working: %s",
+			"%w: entries NIAC cannot use, and tokens made while the older release was up, are not carried over, "+
+				"so these do not work: %s",
 			ErrTokensDropped, strings.Join(made, ", ")))
 	}
 
@@ -295,6 +296,7 @@ func reportDropped(ctx context.Context, dropped error) error {
 
 // keepFile makes name in to what it is in from. Again, it only narrows what the
 // first run left in to, and returns the names of the tokens that leaves out.
+// Entries NIAC cannot use are left out and named either way.
 // Both roots refuse a path that leaves them, by a link too.
 func keepFile(from, to *os.Root, name string, again bool) ([]string, error) {
 	data, err := readCapped(from, name)
@@ -317,18 +319,12 @@ func keepFile(from, to *os.Root, name string, again bool) ([]string, error) {
 		// Without a file, a daemon that is set to read one would not start.
 		data = []byte(noTokens)
 	}
-	// A daemon does not start on a file that does not load.
-	if _, err = tokenfile.ParseFile(data); err != nil {
-		return nil, err
+	if isNew {
+		prepared = []byte(noTokens)
 	}
-	var lost []string
-	if again {
-		if isNew {
-			prepared = []byte(noTokens)
-		}
-		if data, lost, err = tokenfile.Narrow(prepared, data); err != nil {
-			return nil, err
-		}
+	data, lost, err := carriedOver(data, prepared, again)
+	if err != nil {
+		return nil, err
 	}
 	if isNew {
 		if err = makeParents(from, to, filepath.Dir(name)); err != nil {
@@ -346,6 +342,26 @@ func keepFile(from, to *os.Root, name string, again bool) ([]string, error) {
 	}
 
 	return lost, err
+}
+
+// carriedOver is what the older release gets of the token file newer, and the names
+// of the tokens left out. A daemon does not start on a file that does not load,
+// and 0.160.0 and 0.161.0 refuse one for a single unusable entry.
+func carriedOver(newer, prepared []byte, again bool) ([]byte, []string, error) {
+	if again {
+		return tokenfile.Narrow(prepared, newer)
+	}
+	file, err := tokenfile.ParseFile(newer)
+	if err != nil || len(file.Unusable) == 0 {
+		return newer, nil, err
+	}
+	lost := make([]string, len(file.Unusable))
+	for i, entry := range file.Unusable {
+		lost[i] = entry.String()
+	}
+	data, err := file.Encode()
+
+	return data, lost, err
 }
 
 func makeParents(from, to *os.Root, dir string) error {

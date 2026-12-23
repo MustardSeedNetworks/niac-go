@@ -27,11 +27,11 @@ describe('ApiTokenNotice', () => {
   it('names the entries that do not work and the command that helps', async () => {
     fetchApiTokenStatus.mockResolvedValue({
       file: '/etc/niac/tokens.json',
-      unusable: ['entry 1, without a name', 'entry 3, "lab"'],
+      unusable: ['entry 1 (no digest)', 'entry 3, "lab"'],
     });
     render(<ApiTokenNotice />);
     const notice = await screen.findByTestId('api-token-notice');
-    expect(notice).toHaveTextContent('entry 1, without a name; entry 3, "lab"');
+    expect(notice).toHaveTextContent('entry 1 (no digest); entry 3, "lab"');
     expect(notice).toHaveTextContent('niac token create');
   });
 

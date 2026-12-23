@@ -338,6 +338,26 @@ func TestRollbackLeavesAnUnchangedTokenFile(t *testing.T) {
 	}
 }
 
+// The older release may refuse the whole file for one entry NIAC cannot use.
+func TestRollbackLeavesOutAnUnusableEntry(t *testing.T) {
+	i := newInstall(t, fakeRelease{})
+	i.write("tokens.json", digestFile(t, "good", "typo"))
+	i.record("tokens.json")
+	i.update()
+	at := strings.LastIndex(digestFile(t, "good", "typo"), `"admin"`)
+	i.write("tokens.json", digestFile(t, "good", "typo")[:at]+`"admni"}]}`)
+
+	i.rollBack()
+
+	if got, want := i.read("tokens.json"), digestFile(t, "good"); got != want {
+		t.Errorf("token file = %s, want %s", got, want)
+	}
+	if err := i.finish(); !errors.Is(err, updatepolicy.ErrTokensDropped) ||
+		!strings.Contains(err.Error(), `entry 2, "typo"`) {
+		t.Errorf("the rollback reports %v, want the entry left out", err)
+	}
+}
+
 func TestRollbackKeepsATokenFileOfExactlyTheLimit(t *testing.T) {
 	i := newInstall(t, fakeRelease{})
 	i.write("tokens.json", digestFile(t, "older"))

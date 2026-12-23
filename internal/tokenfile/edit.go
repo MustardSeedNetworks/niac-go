@@ -53,7 +53,7 @@ func EditFile(path string, change func(*File) error) error {
 	if err = change(&file); err != nil {
 		return err
 	}
-	raw, err := file.Encode()
+	raw, err := encode(file.Tokens, file.Unusable)
 	if err != nil {
 		return err
 	}

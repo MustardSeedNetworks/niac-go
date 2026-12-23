@@ -64,8 +64,8 @@ and SHA-256 digest of each token instead of the token itself.
 **Tokens in a file from a release before 0.160.0 do not work.** An update
 straight from such a release works: NIAC starts without these tokens, and the log,
 Settings and `niac token list` name each one. Make new ones with
-`niac token create`, which also removes the old entries, and put them in your
-scripts. To keep the tokens your scripts have, go through 0.160.0 or 0.161.0 and
+`niac token create`, put them in your scripts, and delete the old entries from the
+file: they hold the tokens themselves. To keep the tokens your scripts have, go through 0.160.0 or 0.161.0 and
 convert them there with `niac token hash`.
 
 A token file outside the data directory, such as `/etc/niac/tokens.json`, is not
