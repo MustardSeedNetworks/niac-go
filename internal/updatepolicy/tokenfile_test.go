@@ -436,6 +436,10 @@ func TestSecondRunKeepsWhatTheFirstTookAway(t *testing.T) {
 			older: oldFile(t, "kept"), current: digestFile(t, "kept", "added"),
 			live: oldFile(t, "kept"), want: oldFile(t, "kept"), dropped: ": added",
 		},
+		"the first run could not read the token file": {
+			older: digestFile(t, "removed"), current: strings.Repeat(" ", 1<<20) + "x",
+			live: encode(t, tokenfile.File{}), want: encode(t, tokenfile.File{}), dropped: "add tokens to tokens.json again",
+		},
 		"a token file made in between": {
 			live: digestFile(t, "added"), want: encode(t, tokenfile.File{}), dropped: ": added",
 		},
