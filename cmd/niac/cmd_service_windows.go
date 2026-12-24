@@ -3,26 +3,33 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/spf13/cobra"
 	"golang.org/x/sys/windows"
+	"golang.org/x/sys/windows/svc/eventlog"
 
 	"github.com/MustardSeedNetworks/roots/pkg/ifpolicy"
 	"github.com/MustardSeedNetworks/roots/pkg/instance"
 	"github.com/MustardSeedNetworks/roots/pkg/securedir"
+	"github.com/MustardSeedNetworks/roots/pkg/update"
 	"github.com/MustardSeedNetworks/roots/pkg/winservice"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/api"
 	"github.com/MustardSeedNetworks/niac-go/internal/attachpolicy"
 	"github.com/MustardSeedNetworks/niac-go/internal/daemon"
+	"github.com/MustardSeedNetworks/niac-go/internal/libraryroot"
 	"github.com/MustardSeedNetworks/niac-go/internal/logging"
+	"github.com/MustardSeedNetworks/niac-go/internal/profilecopy"
 )
 
 const (
@@ -74,9 +81,15 @@ func niacService() (winservice.Service, error) {
 	}, nil
 }
 
+// serviceStartPatience is how long the service stays in "starting". Windows
+// Installer and `niac service start` give up on one after 30 seconds, which a
+// large library's copy (copyFromProfile) can take. After it the service reports
+// Running and goes on.
+const serviceStartPatience = 20 * time.Second
+
 // runWindowsService is what the SCM executes. The first start runs before the
-// service reports Running, so a refusal fails the `niac service start` that
-// asked for it.
+// service reports Running, so a refusal within serviceStartPatience fails the
+// `niac service start` that asked for it. A later one stops the service.
 func runWindowsService(info versionInfo, log *logging.ProcessLog) error {
 	service, err := niacService()
 	if err != nil {
@@ -87,12 +100,16 @@ func runWindowsService(info versionInfo, log *logging.ProcessLog) error {
 		if logErr := openServiceLog(log); logErr != nil {
 			return nil, logErr // roots records a refused start in the event log.
 		}
-		running, startErr := startServiceDaemon(info, log)
-		if startErr != nil {
-			logging.Errorf("Refusing to start: %v", startErr)
-			return nil, startErr
+		start := beginServiceStart(info, log)
+		select {
+		case <-start.done:
+			if start.err != nil {
+				return nil, start.err
+			}
+		case <-time.After(serviceStartPatience):
+			logging.Infof("Still starting")
 		}
-		return func(ctx context.Context) error { return serveUntilStopped(ctx, info, log, running) }, nil
+		return start.serve, nil
 	})
 	if errors.Is(err, winservice.ErrNotService) {
 		return errors.New("only the Service Control Manager runs this; use `niac service start`")
@@ -100,10 +117,163 @@ func runWindowsService(info versionInfo, log *logging.ProcessLog) error {
 	return err
 }
 
+// serviceStart is the first start, which goes on by itself. running and err are
+// set once done is closed.
+type serviceStart struct {
+	info    versionInfo
+	log     *logging.ProcessLog
+	cancel  context.CancelFunc
+	done    chan struct{}
+	running serviceDaemon
+	err     error
+}
+
+func beginServiceStart(info versionInfo, log *logging.ProcessLog) *serviceStart {
+	ctx, cancel := context.WithCancel(context.Background())
+	start := &serviceStart{info: info, log: log, cancel: cancel, done: make(chan struct{})}
+	go func() {
+		defer close(start.done)
+		if start.running, start.err = startServiceDaemon(ctx, info, log); start.err != nil {
+			logging.Errorf("Refusing to start: %v", start.err)
+		}
+	}()
+	return start
+}
+
+// serve waits for the start and serves until the SCM asks the service to stop.
+func (s *serviceStart) serve(ctx context.Context) error {
+	select {
+	case <-ctx.Done():
+	case <-s.done:
+	}
+	if ctx.Err() != nil {
+		s.cancel()
+		<-s.done
+		if errors.Is(s.err, context.Canceled) {
+			return nil // stopped during the copy, which the next start goes on with
+		}
+	}
+	if s.err != nil {
+		return s.endLate(ctx)
+	}
+	return serveUntilStopped(ctx, s.info, s.log, s.running)
+}
+
+// endLate ends a service that was reported as running and then failed to start.
+func (s *serviceStart) endLate(ctx context.Context) error {
+	unfinished := func() error { return checkUpdateFinished(daemon.DefaultDataDir()) }
+	first := unfinished()
+	if first == nil {
+		reportLatef("stopped while starting: %v", s.err)
+	} else {
+		reportLatef("does not serve, and waits for the update to be undone: %v", s.err)
+	}
+	last := first
+	switch waitForUndo(ctx, first, func() error { last = unfinished(); return last }) {
+	case undoStopped:
+		return nil
+	case undoNeverCame:
+		reportLatef("ends. %s. Start the service again when it is", whyUndoNeverCame(last))
+		service, err := niacService()
+		if err != nil {
+			return err
+		}
+		return stopOwnService(ctx, service.Stop)
+	case undoSettled:
+	}
+	return s.err
+}
+
+// whyUndoNeverCame says what last, the last answer before undoPatience was over,
+// lets the service say.
+func whyUndoNeverCame(last error) string {
+	if last == nil || errors.Is(last, errUpdateUnfinished) || errors.Is(last, update.ErrStateMixed) {
+		return "No update was finished in ten minutes"
+	}
+	return fmt.Sprintf("In ten minutes it could not tell whether an update is finished (%v)", last)
+}
+
+// undoPatience is far more than an updater takes to see that this release does
+// not answer, and to stop it.
+const undoPatience = 10 * time.Minute
+
+type undoResult int
+
+const (
+	undoStopped   undoResult = iota // the service was asked to stop
+	undoSettled                     // no update is unfinished any more
+	undoNeverCame                   // undoPatience is over
+)
+
+// waitForUndo keeps the service up without a web server while an update is
+// unfinished, for the updater to stop. If the service ended with an error, the
+// SCM would start it again while the updater puts the older release back, and it
+// would copy into the restored data. unfinished returns nil when no update is,
+// and first is its first answer. A file that a virus scan holds can look like
+// that as well, so it has to say so ten times running.
+func waitForUndo(ctx context.Context, first error, unfinished func() error) undoResult {
+	const enough = 10
+	deadline := time.NewTimer(undoPatience)
+	defer deadline.Stop()
+	tick := time.NewTicker(time.Second)
+	defer tick.Stop()
+	for settled, err := 0, first; ; err = unfinished() {
+		if settled++; err != nil {
+			settled = 0
+		}
+		if settled == enough {
+			return undoSettled
+		}
+		select {
+		case <-ctx.Done():
+			return undoStopped
+		case <-deadline.C:
+			return undoNeverCame
+		case <-tick.C:
+		}
+	}
+}
+
+// stopOwnService asks the SCM to stop this service, the one end that it does not
+// take for a failure: after any other it would start the service again. An
+// updater can stop it at the same moment, and then stop's own error means nothing.
+func stopOwnService(ctx context.Context, stop func() error) error {
+	failed := make(chan error, 1)
+	go func() {
+		if stopErr := stop(); stopErr != nil {
+			failed <- stopErr
+		}
+	}()
+	select {
+	case <-ctx.Done():
+	case err := <-failed:
+		if ctx.Err() == nil {
+			return fmt.Errorf("stop the service: %w", err)
+		}
+	}
+	return nil
+}
+
+// reportLatef writes to both logs what became of a service that was reported as
+// running. roots writes to the event log only what fails before that.
+func reportLatef(format string, args ...any) {
+	what := fmt.Sprintf(format, args...)
+	logging.Errorf("The service %s", what)
+	events, err := eventlog.Open(windowsServiceName)
+	if err != nil {
+		logging.Warningf("Could not write to the event log: %v", err)
+		return
+	}
+	defer func() { _ = events.Close() }()
+	if err = events.Error(1, windowsServiceName+" "+what); err != nil {
+		logging.Warningf("Could not write to the event log: %v", err)
+	}
+}
+
 // openServiceLog gives the service a log file: the SCM discards what it writes
 // to standard output and standard error. The process holds it open to its end.
 func openServiceLog(log *logging.ProcessLog) error {
-	dirs, err := prepareServiceDirs(windowsDataDir(), securedir.Options{})
+	dirs, err := prepareServiceDirs(libraryroot.WindowsServiceDir(), securedir.Options{})
 	if err != nil {
 		return err
 	}
@@ -149,7 +319,7 @@ func serveUntilStopped(
 		}
 		logging.Infof("Restarting NiAC daemon")
 		var err error
-		if running, err = startServiceDaemon(info, log); err != nil {
+		if running, err = startServiceDaemon(ctx, info, log); err != nil {
 			logging.Errorf("Refusing to start: %v", err)
 			return err
 		}
@@ -158,19 +328,15 @@ func serveUntilStopped(
 
 // startServiceDaemon checks the data directory and configuration and starts
 // the daemon on them.
-func startServiceDaemon(info versionInfo, log *logging.ProcessLog) (serviceDaemon, error) {
+func startServiceDaemon(
+	ctx context.Context, info versionInfo, log *logging.ProcessLog,
+) (serviceDaemon, error) {
 	listen := os.Getenv("NIAC_LISTEN_ADDR")
 	if listen == "" {
 		listen = "127.0.0.1:8445"
 	}
 
-	storagePath := os.Getenv("NIAC_STORAGE_PATH")
-	if storagePath == "" {
-		storagePath = "~/.niac/niac.db"
-	}
-	if expanded, err := expandUserHome(storagePath); err == nil {
-		storagePath = expanded
-	}
+	storagePath := cmp.Or(os.Getenv("NIAC_STORAGE_PATH"), filepath.Join(libraryroot.Own(), "niac.db"))
 
 	// The service is a third way to start a runtime on this data directory,
 	// and `niac daemon` on the same machine must not start underneath it.
@@ -178,7 +344,10 @@ func startServiceDaemon(info versionInfo, log *logging.ProcessLog) (serviceDaemo
 	if err != nil {
 		return serviceDaemon{}, err
 	}
-	d, err := newServiceDaemon(info, log, listen, storagePath)
+	var d *daemon.Daemon
+	if err = copyFromProfile(ctx); err == nil {
+		d, err = newServiceDaemon(info, log, listen, storagePath)
+	}
 	if err == nil {
 		err = d.Start()
 	}
@@ -191,14 +360,75 @@ func startServiceDaemon(info versionInfo, log *logging.ProcessLog) (serviceDaemo
 	return serviceDaemon{daemon: d, lock: lock}, nil
 }
 
+// copyFromProfile brings over what a release up to 0.161.0 left in the system
+// account's profile (niac-go#3798). The service does not start without it: on an
+// empty library and run history it would look as if everything was gone, and an
+// update that fails here is undone. Remove it once every install has been through
+// this release, at the latest at v1.0.0.
+func copyFromProfile(ctx context.Context) error {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return err
+	}
+	configDir, err := os.UserConfigDir()
+	if err != nil {
+		return err
+	}
+	var elsewhere []string
+	if os.Getenv("NIAC_LIBRARY_ROOT") != "" {
+		elsewhere = append(elsewhere, profilecopy.Library)
+	}
+	if os.Getenv("NIAC_STORAGE_PATH") != "" {
+		elsewhere = append(elsewhere, profilecopy.History)
+	}
+	result, err := profilecopy.Copy{
+		DataDir: daemon.DefaultDataDir(), Folders: profilecopy.Folders(home, configDir),
+		Elsewhere: elsewhere, Free: diskFree,
+	}.Run(ctx)
+	if err != nil {
+		return fmt.Errorf("bring over the files of an earlier release: %w", err)
+	}
+	old := filepath.Join(home, ".niac")
+	if result.Copied > 0 {
+		logging.Infof("Copied %d files of an earlier release from %s to %s. The old ones are still there.",
+			result.Copied, old, daemon.DefaultDataDir())
+	}
+	if len(result.Kept) > 0 {
+		logging.Warningf("Did not copy %d files of an earlier release, because %s has other ones of the same "+
+			"name: %s", len(result.Kept), daemon.DefaultDataDir(), strings.Join(result.Kept, ", "))
+	}
+	if len(result.Unchanged) > 0 {
+		logging.Warningf("Copied files that are too large to look for old paths in. If they name files in %s, "+
+			"change that to %s: %s", old, daemon.DefaultDataDir(), strings.Join(result.Unchanged, ", "))
+	}
+	if len(result.Elsewhere) > 0 {
+		logging.Infof("Did not copy %s of an earlier release, because NIAC_LIBRARY_ROOT or NIAC_STORAGE_PATH "+
+			"names another place", strings.Join(result.Elsewhere, " and "))
+	}
+	return nil
+}
+
+func diskFree(dir string) (int64, error) {
+	path, err := windows.UTF16PtrFromString(dir)
+	if err != nil {
+		return 0, err
+	}
+	var free uint64
+	err = windows.GetDiskFreeSpaceEx(path, &free, nil, nil)
+	if free > math.MaxInt64 {
+		return math.MaxInt64, err
+	}
+	return int64(free), err
+}
+
 func newServiceDaemon(
 	info versionInfo, log *logging.ProcessLog, listen, storagePath string,
 ) (*daemon.Daemon, error) {
-	dirs, err := prepareServiceDirs(windowsDataDir(), securedir.Options{})
+	dirs, err := prepareServiceDirs(daemon.DefaultDataDir(), securedir.Options{})
 	if err != nil {
 		return nil, err
 	}
-	policyFile := filepath.Join(dirs.data, attachpolicy.FileName)
+	policyFile := attachpolicy.DefaultPath()
 	policies, err := mergeAttachmentPolicies(policyFile, ifpolicy.OperatorTrust(), nil)
 	if err != nil {
 		return nil, err
@@ -213,6 +443,7 @@ func newServiceDaemon(
 		Token:        resolveAPIToken(""),
 		TokenFile:    os.Getenv("NIAC_API_TOKEN_FILE"),
 		StoragePath:  storagePath,
+		RecoveryPath: daemon.DefaultRecoveryPath(),
 		Version:      info.version,
 		Commit:       info.commit,
 		BuildTime:    info.date,
@@ -316,20 +547,6 @@ func addServiceCommand(root *cobra.Command, services *serviceOptions) {
 	root.AddCommand(serviceCmd)
 }
 
-// expandUserHome replaces a leading "~" in path with the current user's home
-// directory. Used for the Windows service storage path config which historically
-// hardcoded "~/.niac/niac.db" and never expanded the tilde.
-func expandUserHome(path string) (string, error) {
-	if len(path) == 0 || path[0] != '~' {
-		return path, nil
-	}
-	home, err := os.UserHomeDir()
-	if err != nil {
-		return path, err
-	}
-	return home + path[1:], nil
-}
-
 func installWindowsService(out io.Writer) error {
 	service, err := niacService()
 	if err != nil {
@@ -344,7 +561,7 @@ func installWindowsService(out io.Writer) error {
 	if err != nil {
 		return err
 	}
-	dirs, err := resolveServiceDirs(windowsDataDir(), securedir.Options{})
+	dirs, err := resolveServiceDirs(libraryroot.WindowsServiceDir(), securedir.Options{})
 	if err != nil {
 		return err
 	}

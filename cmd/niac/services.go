@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 
+	"github.com/MustardSeedNetworks/niac-go/internal/libraryroot"
 	"github.com/MustardSeedNetworks/niac-go/internal/logging"
 )
 
@@ -16,11 +17,11 @@ type serviceOptions struct {
 }
 
 func defaultStoragePath() string {
-	home, err := os.UserHomeDir()
-	if err != nil || home == "" {
-		return filepath.Join(os.TempDir(), "niac", "niac.db")
+	own := libraryroot.Own()
+	if own == "" {
+		own = filepath.Join(os.TempDir(), "niac")
 	}
-	return filepath.Join(home, ".niac", "niac.db")
+	return filepath.Join(own, "niac.db")
 }
 
 func resolveServiceDefaults(services *serviceOptions) {
