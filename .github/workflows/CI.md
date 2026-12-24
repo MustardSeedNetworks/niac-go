@@ -81,7 +81,7 @@ the UI runs E2E Smoke alone. A PR gets feedback sooner and the full suite still 
 | `merge-queue-ejection.yml` | Stop a PR the merge queue keeps ejecting |
 | `pr-hygiene.yml` | Title lint, PR body template, auto-labels |
 | `release-please.yml` | Automated version management and release PRs |
-| `release.yml` | goreleaser release builds, signing, SLSA provenance |
+| `release.yml` | goreleaser release builds, signing, SLSA provenance; publishes once the acceptance run on the draft's files passes |
 | `scorecard.yml` | OpenSSF Scorecard |
 
 ## Build contract
