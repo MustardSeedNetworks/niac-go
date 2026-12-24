@@ -3,6 +3,7 @@
 package profilecopy_test
 
 import (
+	"bytes"
 	"cmp"
 	"context"
 	"errors"
@@ -13,12 +14,14 @@ import (
 	"path/filepath"
 	"runtime"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
 	"go.etcd.io/bbolt"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/profilecopy"
+	"github.com/MustardSeedNetworks/niac-go/internal/storage"
 	"github.com/MustardSeedNetworks/niac-go/internal/updatepolicy"
 )
 
@@ -180,8 +183,11 @@ func older(t *testing.T, home string) {
 	if err := os.Rename(filepath.Join(old, "library/walks/a.walk"), filepath.Join(old, "library/b.walk")); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Remove(filepath.Join(home, "config/niac/ssh-host-keys/1.key")); err != nil {
-		t.Fatal(err)
+	// The second one has a namesake in the data directory that was there before.
+	for _, name := range []string{"config/niac/ssh-host-keys/1.key", ".niac/configs/inline.yaml"} {
+		if err := os.Remove(filepath.Join(home, name)); err != nil {
+			t.Fatal(err)
+		}
 	}
 }
 
@@ -283,30 +289,204 @@ func TestAnOlderReleaseThatWentOnAfterwardsIsNoticed(t *testing.T) {
 	}
 }
 
-// Both ways out that the message names.
-func TestEitherSetOfDataCanBeKept(t *testing.T) {
-	for _, keepOld := range []bool{false, true} {
-		t.Run(fmt.Sprintf("the old one %t", keepOld), func(t *testing.T) {
-			dataDir, home, folders := oldService(t)
-			run(t, dataDir, folders)
-			write(t, filepath.Join(dataDir, scenario), "saved by the new release")
-			write(t, filepath.Join(home, ".niac", scenario), "devices: [changed]\n")
-			away, kept := t.TempDir(), "saved by the new release"
-			names := []string{".niac"}
-			from := home
-			if keepOld {
-				kept, from = "devices: [changed]\n", dataDir
-				names = []string{"library", "configs", "ssh-host-keys", "niac.db", "profile-copied.json"}
-			}
-			for _, name := range names {
-				if err := os.Rename(filepath.Join(from, name), filepath.Join(away, name)); err != nil {
-					t.Fatal(err)
-				}
-			}
-			run(t, dataDir, folders)
-			want(t, dataDir, map[string]string{scenario: kept, "niac.db": history()})
-		})
+// opened is a start that opens the run history, and saves a run in it unless name
+// is empty.
+func opened(t *testing.T, path, name string) {
+	t.Helper()
+	store, err := storage.Open(path, 0)
+	if err != nil {
+		t.Fatal(err)
 	}
+	if name != "" {
+		if err = store.AddRun(storage.RunRecord{ConfigName: name}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err = store.Close(); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// Starting the older release changes the file of the run history, and saves nothing.
+func TestAnOlderReleaseThatOnlyStartedIsNoReasonToStop(t *testing.T) {
+	dataDir, home, folders := oldService(t)
+	path := filepath.Join(home, ".niac", "niac.db")
+	if err := os.Remove(path); err != nil {
+		t.Fatal(err)
+	}
+	opened(t, path, "first")
+	run(t, dataDir, folders)
+	before, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	opened(t, path, "")
+	if after, readErr := os.ReadFile(path); readErr != nil || bytes.Equal(before, after) {
+		t.Fatalf("a start did not change the file (%v), so this shows nothing", readErr)
+	}
+	run(t, dataDir, folders)
+	opened(t, path, "second")
+	if _, err = copyOf(dataDir, folders).Run(t.Context()); err == nil || !strings.Contains(err.Error(), path) {
+		t.Errorf("Run = %v; want the run history named", err)
+	}
+}
+
+// Once the service has served, it needs nothing of the old place.
+func TestAnOldPlaceThatCannotBeReadIsNoReasonToStop(t *testing.T) {
+	if runtime.GOOS == "windows" || os.Geteuid() == 0 {
+		t.Skip("needs a folder this account may not read")
+	}
+	dataDir, home, folders := oldService(t)
+	run(t, dataDir, folders)
+	path := filepath.Join(home, ".niac", "library", "walks")
+	if err := os.Chmod(path, 0); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(path, 0o700) })
+	if result := run(t, dataDir, folders); !errors.Is(result.Unread, fs.ErrPermission) {
+		t.Errorf("unread = %v; want the folder that cannot be read", result.Unread)
+	}
+	write(t, filepath.Join(home, ".niac", scenario), "saved by the older release")
+	if _, err := copyOf(dataDir, folders).Run(t.Context()); err == nil {
+		t.Error("a difference beside it was passed over")
+	}
+}
+
+func TestADamagedMarkIsNoReasonToStop(t *testing.T) {
+	dataDir, _, folders := oldService(t)
+	run(t, dataDir, folders)
+	write(t, filepath.Join(dataDir, "profile-copied.json"), "{")
+	write(t, filepath.Join(dataDir, scenario), "saved since")
+	if result := run(t, dataDir, folders); result.Unread == nil || result.Copied != 0 {
+		t.Errorf("result = %+v; want the mark unread and nothing copied", result)
+	}
+	want(t, dataDir, map[string]string{scenario: "saved since"})
+}
+
+// Between two attempts somebody can work in the data directory as well. What is not
+// as the copy made it goes to a folder of its own, and what was never the copy's
+// stays.
+func TestWhatSomebodyPutThereBetweenTwoStartsIsKept(t *testing.T) {
+	dataDir, home, folders := oldService(t)
+	const gone = "library/networks/gone.yaml"
+	write(t, filepath.Join(home, ".niac", gone), "devices: []\n")
+	write(t, filepath.Join(home, ".niac/library/networks/plain.yaml"), "devices: []\n")
+	if _, err := copyOf(dataDir, folders).Run(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	write(t, filepath.Join(dataDir, "library/new.yaml"), "his own")
+	write(t, filepath.Join(dataDir, scenario), "his change")
+	write(t, filepath.Join(dataDir, gone), "his change of one that goes")
+	write(t, filepath.Join(dataDir, "niac.db"), "his run history")
+	write(t, filepath.Join(home, ".niac", scenario), "devices: [changed]\n")
+	write(t, filepath.Join(home, ".niac/library/networks/plain.yaml"), "devices: [changed]\n")
+	if err := os.Remove(filepath.Join(home, ".niac", gone)); err != nil {
+		t.Fatal(err)
+	}
+	result, err := copyOf(dataDir, folders).Run(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if again := run(t, dataDir, folders); again.Aside != "" {
+		t.Errorf("the next start moved something to %s", again.Aside)
+	}
+	want(t, dataDir, map[string]string{
+		"library/new.yaml": "his own", scenario: "devices: [changed]\n", "niac.db": history(),
+		"library/networks/plain.yaml": "devices: [changed]\n",
+	})
+	if filepath.Dir(result.Aside) != filepath.Join(dataDir, "profile-copy-replaced") {
+		t.Fatalf("aside = %q", result.Aside)
+	}
+	want(t, result.Aside, map[string]string{
+		scenario: "his change", gone: "his change of one that goes", "niac.db": "his run history",
+	})
+	for _, name := range []string{filepath.Join(result.Aside, "library/networks/plain.yaml"), filepath.Join(dataDir, gone)} {
+		if _, err = os.Lstat(name); !errors.Is(err, fs.ErrNotExist) {
+			t.Errorf("%s: %v; want it not there", name, err)
+		}
+	}
+}
+
+// A start that fails after it has opened the run history leaves the file changed
+// and what is in it as it was. Each of several starts would keep one more.
+func TestAFailedStartKeepsNoRunHistoryOfItsOwn(t *testing.T) {
+	dataDir, home, folders := oldService(t)
+	path := filepath.Join(home, ".niac", "niac.db")
+	if err := os.Remove(path); err != nil {
+		t.Fatal(err)
+	}
+	opened(t, path, "first")
+	for range 3 {
+		result, err := copyOf(dataDir, folders).Run(t.Context())
+		if err != nil || result.Aside != "" {
+			t.Fatalf("Run = %+v, %v; want nothing set aside", result, err)
+		}
+		opened(t, filepath.Join(dataDir, "niac.db"), "")
+	}
+	opened(t, filepath.Join(dataDir, "niac.db"), "a run that only this one has")
+	if result := run(t, dataDir, folders); result.Aside == "" {
+		t.Error("a run history with another run was replaced")
+	}
+}
+
+// twoSets is a service that has served, and an earlier release that has saved
+// something since.
+func twoSets(t *testing.T) (string, string, []profilecopy.Folder) {
+	t.Helper()
+	dataDir, home, folders := oldService(t)
+	run(t, dataDir, folders)
+	write(t, filepath.Join(dataDir, scenario), "saved by the new release")
+	write(t, filepath.Join(home, ".niac", scenario), "devices: [changed]\n")
+	return dataDir, home, folders
+}
+
+func moveAway(t *testing.T, from string, names ...string) {
+	t.Helper()
+	away := t.TempDir()
+	for i, name := range names {
+		if err := os.Rename(filepath.Join(from, name), filepath.Join(away, strconv.Itoa(i))); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+func TestTheMessageNamesBothSetsAndTheWayOut(t *testing.T) {
+	dataDir, home, folders := twoSets(t)
+	_, err := copyOf(dataDir, folders).Run(t.Context())
+	for _, named := range []string{
+		"has run or saved files", "First stop the service, and do not start the earlier release",
+		"move " + filepath.Join(home, ".niac") + " and " + filepath.Join(home, "config", "niac") + " somewhere else",
+		"move library, configs, ssh-host-keys, niac.db and profile-copied.json out of " + dataDir,
+		"run this release's installer again",
+	} {
+		if err == nil || !strings.Contains(err.Error(), named) {
+			t.Errorf("Run = %v; want %q in it", err, named)
+		}
+	}
+}
+
+// If the earlier release is started all the same before the last step, it makes a
+// new run history in the old place. That is noticed, and nothing is lost.
+func TestTheNewSetCanBeKept(t *testing.T) {
+	dataDir, home, folders := twoSets(t)
+	kept := map[string]string{scenario: "saved by the new release", "niac.db": history()}
+	moveAway(t, home, ".niac", "config/niac")
+	write(t, filepath.Join(home, ".niac", "niac.db"), "a new one")
+	if _, err := copyOf(dataDir, folders).Run(t.Context()); err == nil {
+		t.Error("the run history that the earlier release began was passed over")
+	}
+	want(t, dataDir, kept)
+	moveAway(t, home, ".niac")
+	run(t, dataDir, folders)
+	want(t, dataDir, kept)
+}
+
+func TestTheOldSetCanBeKept(t *testing.T) {
+	dataDir, home, folders := twoSets(t)
+	moveAway(t, dataDir, "library", "configs", "ssh-host-keys", "niac.db", "profile-copied.json")
+	write(t, filepath.Join(home, ".niac", "niac.db"), "longer "+history()) // started in between
+	run(t, dataDir, folders)
+	want(t, dataDir, map[string]string{scenario: "devices: [changed]\n", "niac.db": "longer " + history()})
 }
 
 // Deleting old files to make room is no reason to stop.
@@ -363,7 +543,7 @@ func TestTwoRunHistoriesAreRefused(t *testing.T) {
 	dataDir, home, folders := oldService(t)
 	write(t, filepath.Join(dataDir, "niac.db"), "newer history")
 	_, err := copyOf(dataDir, folders).Run(t.Context())
-	for _, path := range []string{filepath.Join(home, ".niac", "niac.db"), filepath.Join(dataDir, "niac.db")} {
+	for _, path := range []string{"two run histories", filepath.Join(home, ".niac", "niac.db"), "niac.db out of " + dataDir} {
 		if err == nil || !strings.Contains(err.Error(), path) {
 			t.Errorf("Run = %v; want %s named", err, path)
 		}
@@ -409,6 +589,45 @@ func refusesLink(t *testing.T, name string, broken bool) {
 	if entries, readErr := os.ReadDir(dataDir); readErr != nil || len(entries) != 0 {
 		t.Errorf("left %v, %v", entries, readErr)
 	}
+}
+
+// Behind a link in the new place are files that are not the copy's to replace.
+func TestALinkInTheNewPlaceIsRefused(t *testing.T) {
+	for _, name := range []string{"library", "library/networks", scenario, "niac.db", "ssh-host-keys"} {
+		for _, again := range []bool{false, true} {
+			t.Run(fmt.Sprintf("%s again %t", name, again), func(t *testing.T) { refusesNewLink(t, name, again) })
+		}
+	}
+}
+
+func refusesNewLink(t *testing.T, name string, again bool) {
+	t.Helper()
+	dataDir, _, folders := oldService(t)
+	if again {
+		if _, err := copyOf(dataDir, folders).Run(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	path, elsewhere := filepath.Join(dataDir, name), t.TempDir()
+	his := map[string]string{
+		"file": "his own", "dir/networks/office.yaml": "his own", "dir/office.yaml": "his own", "dir/1.key": "his own",
+	}
+	for one, content := range his {
+		write(t, filepath.Join(elsewhere, one), content)
+	}
+	target := "dir"
+	if filepath.Ext(name) != "" {
+		target = "file"
+	}
+	if err := errors.Join(os.RemoveAll(path), os.MkdirAll(filepath.Dir(path), 0o700)); err != nil {
+		t.Fatal(err)
+	}
+	link(t, filepath.Join(elsewhere, target), path)
+	_, err := copyOf(dataDir, folders).Run(t.Context())
+	if err == nil || !strings.Contains(err.Error(), path+": this is a link") {
+		t.Errorf("Run = %v; want %s named", err, path)
+	}
+	want(t, elsewhere, his)
 }
 
 // link makes a junction for a directory on Windows, which is what people use

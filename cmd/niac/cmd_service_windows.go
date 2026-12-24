@@ -389,6 +389,14 @@ func copyFromProfile(ctx context.Context, profile profilecopy.Copy) error {
 		logging.Warningf("Did not copy %d files of an earlier release, because %s has other ones of the same "+
 			"name: %s", len(result.Kept), daemon.DefaultDataDir(), strings.Join(result.Kept, ", "))
 	}
+	if result.Aside != "" {
+		logging.Warningf("Moved files to %s that were in the way of the ones from %s: somebody had changed them "+
+			"since an earlier start, or they are no longer there", result.Aside, old)
+	}
+	if result.Unread != nil {
+		logging.Warningf("Could not see whether an earlier release has saved anything in %s since its files were "+
+			"copied: %v", old, result.Unread)
+	}
 	if len(result.Unchanged) > 0 {
 		logging.Warningf("Copied files that are too large to look for old paths in. If they name files in %s, "+
 			"change that to %s: %s", old, daemon.DefaultDataDir(), strings.Join(result.Unchanged, ", "))
