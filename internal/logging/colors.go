@@ -9,6 +9,7 @@ import (
 	"sync"
 
 	"github.com/fatih/color"
+	"github.com/mattn/go-isatty"
 
 	"github.com/MustardSeedNetworks/roots/pkg/redact"
 )
@@ -30,7 +31,24 @@ var (
 	colorsMu      sync.Mutex
 )
 
-// InitColors initializes the color system.
+// colored reports whether a line for w gets color codes: only on a terminal, so
+// that a log file or the journal has none. Callers hold colorsMu.
+func colored(w io.Writer) bool {
+	f, ok := w.(*os.File)
+
+	return colorsEnabled && ok && (isatty.IsTerminal(f.Fd()) || isatty.IsCygwinTerminal(f.Fd()))
+}
+
+// stringColored is colored for the functions that return a string, which goes to
+// the output writer.
+func stringColored() bool {
+	colorsMu.Lock()
+	defer colorsMu.Unlock()
+
+	return colored(output)
+}
+
+// InitColors allows color codes, or not, for output that goes to a terminal.
 func InitColors(enabled bool) {
 	colorsMu.Lock()
 	defer colorsMu.Unlock()
@@ -140,7 +158,7 @@ func emit(c *color.Color, colorAll, toErr bool, prefix string, scrub func(string
 	}
 	text := scrub(fmt.Sprintf(format, stripControlChars(args)...))
 	switch {
-	case !colorsEnabled:
+	case !colored(w):
 		_, _ = fmt.Fprintln(w, prefix+text)
 	case colorAll:
 		_, _ = fmt.Fprintln(w, c.Sprint(prefix+text))
@@ -223,7 +241,7 @@ func Sprintf(colorType string, format string, args ...any) string {
 		return fmt.Sprintf(format, args...)
 	}
 
-	if colorsEnabled {
+	if stringColored() {
 		return c.Sprintf(format, args...)
 	}
 
@@ -232,7 +250,7 @@ func Sprintf(colorType string, format string, args ...any) string {
 
 // ErrorString returns a colored error string.
 func ErrorString(s string) string {
-	if colorsEnabled {
+	if stringColored() {
 		return errorColor.Sprint(s)
 	}
 
@@ -241,7 +259,7 @@ func ErrorString(s string) string {
 
 // WarningString returns a colored warning string.
 func WarningString(s string) string {
-	if colorsEnabled {
+	if stringColored() {
 		return warningColor.Sprint(s)
 	}
 
@@ -250,7 +268,7 @@ func WarningString(s string) string {
 
 // SuccessString returns a colored success string.
 func SuccessString(s string) string {
-	if colorsEnabled {
+	if stringColored() {
 		return successColor.Sprint(s)
 	}
 
@@ -259,7 +277,7 @@ func SuccessString(s string) string {
 
 // InfoString returns a colored info string.
 func InfoString(s string) string {
-	if colorsEnabled {
+	if stringColored() {
 		return infoColor.Sprint(s)
 	}
 
@@ -268,7 +286,7 @@ func InfoString(s string) string {
 
 // ProtocolString returns a colored protocol string.
 func ProtocolString(s string) string {
-	if colorsEnabled {
+	if stringColored() {
 		return protocolColor.Sprint(s)
 	}
 
@@ -277,7 +295,7 @@ func ProtocolString(s string) string {
 
 // DeviceString returns a colored device string.
 func DeviceString(s string) string {
-	if colorsEnabled {
+	if stringColored() {
 		return deviceColor.Sprint(s)
 	}
 
