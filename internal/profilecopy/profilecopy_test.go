@@ -69,8 +69,12 @@ func copyOf(dataDir string, folders []profilecopy.Folder) profilecopy.Copy {
 
 func run(t *testing.T, dataDir string, folders []profilecopy.Folder) profilecopy.Result {
 	t.Helper()
-	result, err := copyOf(dataDir, folders).Run(t.Context())
+	made := copyOf(dataDir, folders)
+	result, err := made.Run(t.Context())
 	if err != nil {
+		t.Fatal(err)
+	}
+	if err = made.Served(t.Context()); err != nil {
 		t.Fatal(err)
 	}
 	return result
@@ -149,6 +153,198 @@ func TestAnUpdateAfterAnUndoneOneCopiesAgain(t *testing.T) {
 		t.Errorf("kept %v", result.Kept)
 	}
 	want(t, dataDir, map[string]string{"niac.db": "longer " + history(), scenario: "devices: [changed]\n"})
+}
+
+// cutAfter is a context that ends after some looks at it, each of which is one
+// step of the copy.
+type cutAfter struct {
+	context.Context
+
+	steps *int
+}
+
+func (c cutAfter) Err() error {
+	if *c.steps--; *c.steps < 0 {
+		return context.Canceled
+	}
+	return nil
+}
+
+// older is what the older release does once it is put back: it saves, renames and
+// deletes.
+func older(t *testing.T, home string) {
+	t.Helper()
+	old := filepath.Join(home, ".niac")
+	write(t, filepath.Join(old, "niac.db"), "longer "+history())
+	write(t, filepath.Join(old, scenario), "devices: [changed]\n")
+	if err := os.Rename(filepath.Join(old, "library/walks/a.walk"), filepath.Join(old, "library/b.walk")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(filepath.Join(home, "config/niac/ssh-host-keys/1.key")); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// wantOlder checks that the data directory has what older left, and nothing that
+// it deleted, beside the operator's own files.
+func wantOlder(t *testing.T, dataDir string) {
+	t.Helper()
+	files := map[string]string{
+		"niac.db": "longer " + history(), scenario: "devices: [changed]\n", "library/b.walk": "walk",
+		"configs/inline.yaml": "his own", "library/his.yaml": "his own",
+	}
+	want(t, dataDir, files)
+	for _, name := range []string{"library/walks/a.walk", "ssh-host-keys/1.key", "profile-copying.json", ".profile-copy.part"} {
+		if _, err := os.Lstat(filepath.Join(dataDir, name)); !errors.Is(err, fs.ErrNotExist) {
+			t.Errorf("%s: %v; want it gone", name, err)
+		}
+	}
+}
+
+func withHisOwn(t *testing.T) (string, string, []profilecopy.Folder) {
+	t.Helper()
+	dataDir, home, folders := oldService(t)
+	write(t, filepath.Join(dataDir, "configs/inline.yaml"), "his own")
+	write(t, filepath.Join(dataDir, "library/his.yaml"), "his own")
+	return dataDir, home, folders
+}
+
+// When an installation by hand fails, the older release is put back and goes on in
+// the old place, but what the failed start copied stays. So the old place counts
+// until the service has served, wherever the copy ended.
+func TestACopyThatWasNotServedFollowsTheOldPlace(t *testing.T) {
+	for steps, whole := 0, false; !whole; steps++ {
+		dataDir, home, folders := withHisOwn(t)
+		left := steps
+		_, err := copyOf(dataDir, folders).Run(cutAfter{t.Context(), &left})
+		if whole = err == nil; !whole && !errors.Is(err, context.Canceled) {
+			t.Fatal(err)
+		}
+		older(t, home)
+		left = steps // cut the next one at the same place as well
+		_, err = copyOf(dataDir, folders).Run(cutAfter{t.Context(), &left})
+		if err != nil && !errors.Is(err, context.Canceled) {
+			t.Fatal(err)
+		}
+		run(t, dataDir, folders)
+		wantOlder(t, dataDir)
+		if t.Failed() {
+			t.Fatalf("after a cut at step %d", steps)
+		}
+	}
+}
+
+// Beside the copy that it replaces, a changed file needs room of its own.
+func TestAFullDiskOnTheNextStart(t *testing.T) {
+	dataDir, home, folders := withHisOwn(t)
+	full := copyOf(dataDir, folders)
+	full.Free = func(string) (int64, error) { return 1 << 10, nil }
+	if _, err := full.Run(t.Context()); err == nil || !strings.Contains(err.Error(), "too full") {
+		t.Fatalf("Run = %v; want the disk too full", err)
+	}
+	if _, err := copyOf(dataDir, folders).Run(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := full.Run(t.Context()); err != nil {
+		t.Errorf("with nothing to copy, Run = %v", err)
+	}
+	older(t, home)
+	if _, err := full.Run(t.Context()); err == nil || !strings.Contains(err.Error(), "too full") {
+		t.Errorf("Run = %v; want the disk too full", err)
+	}
+	run(t, dataDir, folders)
+	wantOlder(t, dataDir)
+}
+
+// The installer can fail after the service has served. The older release goes on,
+// and neither set of data may be passed over.
+func TestAnOlderReleaseThatWentOnAfterwardsIsNoticed(t *testing.T) {
+	for name, change := range map[string]string{
+		"changed": ".niac/niac.db", "new": ".niac/library/networks/new.yaml", "a new key": "config/niac/ssh-host-keys/2.key",
+	} {
+		t.Run(name, func(t *testing.T) {
+			dataDir, home, folders := oldService(t)
+			run(t, dataDir, folders)
+			if result := run(t, dataDir, folders); result.Copied != 0 {
+				t.Errorf("copied %d files again", result.Copied)
+			}
+			write(t, filepath.Join(dataDir, scenario), "saved by the new release")
+			path := filepath.Join(home, change)
+			write(t, path, "saved by the older release")
+			_, err := copyOf(dataDir, folders).Run(t.Context())
+			for _, named := range []string{path, dataDir} {
+				if err == nil || !strings.Contains(err.Error(), named) {
+					t.Fatalf("Run = %v; want %s named", err, named)
+				}
+			}
+			want(t, dataDir, map[string]string{scenario: "saved by the new release"})
+			want(t, home, map[string]string{change: "saved by the older release"})
+		})
+	}
+}
+
+// Both ways out that the message names.
+func TestEitherSetOfDataCanBeKept(t *testing.T) {
+	for _, keepOld := range []bool{false, true} {
+		t.Run(fmt.Sprintf("the old one %t", keepOld), func(t *testing.T) {
+			dataDir, home, folders := oldService(t)
+			run(t, dataDir, folders)
+			write(t, filepath.Join(dataDir, scenario), "saved by the new release")
+			write(t, filepath.Join(home, ".niac", scenario), "devices: [changed]\n")
+			away, kept := t.TempDir(), "saved by the new release"
+			names := []string{".niac"}
+			from := home
+			if keepOld {
+				kept, from = "devices: [changed]\n", dataDir
+				names = []string{"library", "configs", "ssh-host-keys", "niac.db", "profile-copied.json"}
+			}
+			for _, name := range names {
+				if err := os.Rename(filepath.Join(from, name), filepath.Join(away, name)); err != nil {
+					t.Fatal(err)
+				}
+			}
+			run(t, dataDir, folders)
+			want(t, dataDir, map[string]string{scenario: kept, "niac.db": history()})
+		})
+	}
+}
+
+// Deleting old files to make room is no reason to stop.
+func TestOldFilesMayBeDeletedAfterwards(t *testing.T) {
+	dataDir, home, folders := oldService(t)
+	run(t, dataDir, folders)
+	if err := os.Remove(filepath.Join(home, ".niac", "niac.db")); err != nil {
+		t.Fatal(err)
+	}
+	run(t, dataDir, folders)
+	want(t, dataDir, map[string]string{"niac.db": history()})
+}
+
+// The service can be told to keep its run history elsewhere at the first start and
+// not at the next. The one in the data directory was there before both.
+func TestARunHistoryFromBeforeIsNeverReplaced(t *testing.T) {
+	dataDir, home, folders := oldService(t)
+	write(t, filepath.Join(dataDir, "niac.db"), "his own")
+	first := copyOf(dataDir, folders)
+	first.Elsewhere = []string{profilecopy.History}
+	if _, err := first.Run(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := copyOf(dataDir, folders).Run(t.Context()); err == nil ||
+		!strings.Contains(err.Error(), "two run histories") {
+		t.Errorf("Run = %v; want both run histories named", err)
+	}
+	want(t, dataDir, map[string]string{"niac.db": "his own"})
+	// Once it is moved away, the copy makes one of its own, and replaces that.
+	if err := os.Remove(filepath.Join(dataDir, "niac.db")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := copyOf(dataDir, folders).Run(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	write(t, filepath.Join(home, ".niac", "niac.db"), "longer "+history())
+	run(t, dataDir, folders)
+	want(t, dataDir, map[string]string{"niac.db": "longer " + history()})
 }
 
 func TestNothingIsReplaced(t *testing.T) {

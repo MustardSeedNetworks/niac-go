@@ -344,8 +344,12 @@ func startServiceDaemon(
 	if err != nil {
 		return serviceDaemon{}, err
 	}
+	profile, err := profileCopy()
+	if err == nil {
+		err = copyFromProfile(ctx, profile)
+	}
 	var d *daemon.Daemon
-	if err = copyFromProfile(ctx); err == nil {
+	if err == nil {
 		d, err = newServiceDaemon(info, log, listen, storagePath)
 	}
 	if err == nil {
@@ -354,6 +358,12 @@ func startServiceDaemon(
 	if err != nil {
 		_ = lock.Release()
 		return serviceDaemon{}, err
+	}
+	// The run history and the listener are open now. If this cannot be noted, the
+	// next start would put the old files over what is saved from here on.
+	if err = profile.Served(context.WithoutCancel(ctx)); err != nil {
+		serviceDaemon{daemon: d, lock: lock}.stop()
+		return serviceDaemon{}, fmt.Errorf("end the copy of an earlier release's files: %w", err)
 	}
 	publishBoundAddr(lock, d.BoundAddr())
 	logging.Infof("NiAC daemon started as Windows service")
@@ -365,30 +375,12 @@ func startServiceDaemon(
 // empty library and run history it would look as if everything was gone, and an
 // update that fails here is undone. Remove it once every install has been through
 // this release, at the latest at v1.0.0.
-func copyFromProfile(ctx context.Context) error {
-	home, err := os.UserHomeDir()
-	if err != nil {
-		return err
-	}
-	configDir, err := os.UserConfigDir()
-	if err != nil {
-		return err
-	}
-	var elsewhere []string
-	if os.Getenv("NIAC_LIBRARY_ROOT") != "" {
-		elsewhere = append(elsewhere, profilecopy.Library)
-	}
-	if os.Getenv("NIAC_STORAGE_PATH") != "" {
-		elsewhere = append(elsewhere, profilecopy.History)
-	}
-	result, err := profilecopy.Copy{
-		DataDir: daemon.DefaultDataDir(), Folders: profilecopy.Folders(home, configDir),
-		Elsewhere: elsewhere, Free: diskFree,
-	}.Run(ctx)
+func copyFromProfile(ctx context.Context, profile profilecopy.Copy) error {
+	result, err := profile.Run(ctx)
 	if err != nil {
 		return fmt.Errorf("bring over the files of an earlier release: %w", err)
 	}
-	old := filepath.Join(home, ".niac")
+	old := filepath.Dir(profile.Folders[0].From)
 	if result.Copied > 0 {
 		logging.Infof("Copied %d files of an earlier release from %s to %s. The old ones are still there.",
 			result.Copied, old, daemon.DefaultDataDir())
@@ -406,6 +398,29 @@ func copyFromProfile(ctx context.Context) error {
 			"names another place", strings.Join(result.Elsewhere, " and "))
 	}
 	return nil
+}
+
+// profileCopy is the copy that copyFromProfile makes.
+func profileCopy() (profilecopy.Copy, error) {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return profilecopy.Copy{}, err
+	}
+	configDir, err := os.UserConfigDir()
+	if err != nil {
+		return profilecopy.Copy{}, err
+	}
+	var elsewhere []string
+	if os.Getenv("NIAC_LIBRARY_ROOT") != "" {
+		elsewhere = append(elsewhere, profilecopy.Library)
+	}
+	if os.Getenv("NIAC_STORAGE_PATH") != "" {
+		elsewhere = append(elsewhere, profilecopy.History)
+	}
+	return profilecopy.Copy{
+		DataDir: daemon.DefaultDataDir(), Folders: profilecopy.Folders(home, configDir),
+		Elsewhere: elsewhere, Free: diskFree,
+	}, nil
 }
 
 func diskFree(dir string) (int64, error) {

@@ -12,6 +12,7 @@ package profilecopy
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -30,11 +31,15 @@ import (
 )
 
 const (
-	// markerName says in the data directory that the copy is complete, so that
-	// what is deleted there later does not come back. An update that is undone
-	// takes the marker back with the rest of the directory, and the next one
-	// copies again what the older release has changed.
-	markerName = "profile-copied"
+	// noteName is there from before the first file until the service serves. Until
+	// then an older release that is put back goes on in the old place, so each
+	// start brings the copy up to date with it. The note is a state.
+	noteName = "profile-copying.json"
+	// markerName says that the service has served from the copy, so that what is
+	// deleted there later does not come back. It holds what the old place was like
+	// when it was copied. An update that is undone takes both files back with the
+	// rest of the directory, and the next one copies again.
+	markerName = "profile-copied.json"
 	// partName is the one file being written. It takes its name only when it is
 	// whole, so a file under its own name always is.
 	partName = ".profile-copy.part"
@@ -53,7 +58,13 @@ var (
 		"folder or file in its place, then start the service again")
 	errNoRoom = errors.New("the disk is too full")
 	errInUse  = errors.New("the run history is open in another program")
-	errTwo    = errors.New("there are two run histories, and only one can be used: move the one you do not need " +
+	// errBoth is not resolved here: the service may have saved something in the data
+	// directory as well, and one of the two would be lost.
+	errBoth = errors.New("an earlier release has saved files since they were copied, so there are two sets of data, " +
+		"and only one can be used. To keep the set in the data directory, move the old folder somewhere else. To " +
+		"keep the old folder's, move library, configs, ssh-host-keys, niac.db and " + markerName + " out of the data " +
+		"directory. Then start the service again")
+	errTwo = errors.New("there are two run histories, and only one can be used: move the one you do not need " +
 		"to another folder, then start the service again")
 )
 
@@ -108,15 +119,32 @@ type Copy struct {
 	Free func(dir string) (int64, error)
 }
 
-// Run makes the copy once. It replaces nothing in the data directory and changes
+// state is what a copy has to remember.
+type state struct {
+	// Before are the files of the data directory, by their names in it, that were
+	// there before the copy. They are never replaced.
+	Before []string
+	// Old are the files of the old place as they were when the copy began.
+	Old map[string]stamp
+}
+
+type stamp struct {
+	Size     int64
+	Modified time.Time
+}
+
+// Run makes the copy, and brings it up to date at each start until Served. It
+// replaces nothing in the data directory that it did not put there, and changes
 // nothing in the old place, which the older release needs if the update is
-// undone. The caller holds the instance lock. After an error, or a cancelled
-// ctx, the next call goes on where this one stopped.
+// undone. The caller holds the instance lock. After an error, or a cancelled ctx,
+// the next call goes on where this one stopped.
 func (c Copy) Run(ctx context.Context) (Result, error) {
 	var result Result
-	marker := filepath.Join(c.DataDir, markerName)
-	if _, err := os.Lstat(marker); err == nil || !errors.Is(err, fs.ErrNotExist) {
+	switch served, err := c.served(ctx); {
+	case err != nil:
 		return result, err
+	case served:
+		return result, nil
 	}
 	var folders []Folder
 	for _, folder := range c.Folders {
@@ -138,15 +166,98 @@ func (c Copy) Run(ctx context.Context) (Result, error) {
 	if err := copier.removePart(); err != nil {
 		return result, err
 	}
-	if err := copier.checkRoom(ctx, folders, c.Free); err != nil {
+	var err error
+	if copier.state, err = copier.remember(ctx, c.Folders); err != nil {
+		return result, err
+	}
+	if err = copier.checkRoom(ctx, folders, c.Free); err != nil {
+		return result, err
+	}
+	if err = copier.writeJSON(ctx, noteName, copier.state); err != nil {
 		return result, err
 	}
 	for _, folder := range folders {
-		if err := copier.folder(ctx, folder); err != nil {
+		if err = copier.removeGone(ctx, folder); err != nil {
+			return result, fmt.Errorf("remove what is no longer in %s: %w", folder.From, err)
+		}
+	}
+	for _, folder := range folders {
+		if err = copier.folder(ctx, folder); err != nil {
 			return result, fmt.Errorf("copy %s to %s: %w", folder.From, c.DataDir, err)
 		}
 	}
-	return result, copier.write(ctx, marker, strings.NewReader(""), time.Now())
+	return result, nil
+}
+
+// Served ends the copy once the service serves from the data directory. Without a
+// copy there is nothing to end.
+func (c Copy) Served(ctx context.Context) error {
+	note := filepath.Join(c.DataDir, noteName)
+	var copied state
+	if err := readJSON(note, &copied); errors.Is(err, fs.ErrNotExist) {
+		return nil
+	} else if err != nil {
+		return err
+	}
+	if err := (copier{dataDir: c.DataDir}).writeJSON(ctx, markerName, copied.Old); err != nil {
+		return err
+	}
+	return os.Remove(note)
+}
+
+// served reports whether the service has served from the copy, and fails if an
+// earlier release was put back after that and has saved something.
+func (c Copy) served(ctx context.Context) (bool, error) {
+	var copied map[string]stamp
+	if err := readJSON(filepath.Join(c.DataDir, markerName), &copied); errors.Is(err, fs.ErrNotExist) {
+		return false, nil
+	} else if err != nil {
+		return false, err
+	}
+	for _, folder := range c.Folders {
+		if slices.Contains(c.Elsewhere, folder.To) {
+			continue
+		}
+		err := oldFiles(ctx, folder, func(path string, now stamp) error {
+			if was, there := copied[path]; !there || was.Size != now.Size || !was.Modified.Equal(now.Modified) {
+				return fmt.Errorf("%w. The old folder is %s, the data directory is %s, and the first file that "+
+					"differs is %s", errBoth, filepath.Dir(folder.From), c.DataDir, path)
+			}
+			return nil
+		})
+		if err != nil {
+			return false, err
+		}
+	}
+	return true, nil
+}
+
+// oldFiles calls visit for each file that is in folder's old place.
+func oldFiles(ctx context.Context, folder Folder, visit func(path string, now stamp) error) error {
+	return filepath.WalkDir(folder.From, func(path string, entry fs.DirEntry, err error) error {
+		if errors.Is(err, fs.ErrNotExist) {
+			return nil
+		}
+		if err = errors.Join(err, ctx.Err()); err != nil || !entry.Type().IsRegular() {
+			return err
+		}
+		info, err := entry.Info()
+		if err != nil {
+			return err
+		}
+		return visit(path, stamp{Size: info.Size(), Modified: info.ModTime().UTC()})
+	})
+}
+
+func readJSON(path string, into any) error {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return err
+	}
+	if err = json.Unmarshal(data, into); err != nil {
+		return fmt.Errorf("read %s: %w", path, err)
+	}
+	return nil
 }
 
 // exists reports whether path is there, and fails if the folder that holds it is
@@ -172,6 +283,92 @@ type copier struct {
 	dataDir  string
 	oldPaths []oldPath
 	result   *Result
+	state    state
+}
+
+// remember is what an earlier start noted, or else what is there now.
+func (c copier) remember(ctx context.Context, folders []Folder) (state, error) {
+	var found state
+	err := readJSON(filepath.Join(c.dataDir, noteName), &found)
+	switch {
+	case err == nil:
+		// One that was moved away since is the copy's to make.
+		found.Before = slices.DeleteFunc(found.Before, func(name string) bool {
+			_, gone := os.Lstat(filepath.Join(c.dataDir, name))
+			return errors.Is(gone, fs.ErrNotExist)
+		})
+	case !errors.Is(err, fs.ErrNotExist):
+		return found, err
+	default:
+		for _, folder := range folders {
+			if err = c.files(ctx, folder, func(name string) error {
+				found.Before = append(found.Before, name)
+				return nil
+			}); err != nil {
+				return found, err
+			}
+		}
+	}
+	found.Old = map[string]stamp{}
+	for _, folder := range folders {
+		if err = oldFiles(ctx, folder, func(path string, now stamp) error {
+			found.Old[path] = now
+			return nil
+		}); err != nil {
+			return found, err
+		}
+	}
+	return found, nil
+}
+
+func (c copier) writeJSON(ctx context.Context, name string, value any) error {
+	data, err := json.Marshal(value)
+	if err != nil {
+		return err
+	}
+	return c.write(ctx, filepath.Join(c.dataDir, name), bytes.NewReader(data), time.Now())
+}
+
+// files calls visit for each file in folder's new place, by its name in the data
+// directory.
+func (c copier) files(ctx context.Context, folder Folder, visit func(name string) error) error {
+	return filepath.WalkDir(filepath.Join(c.dataDir, folder.To), func(path string, entry fs.DirEntry, err error) error {
+		if errors.Is(err, fs.ErrNotExist) {
+			return nil
+		}
+		if err = errors.Join(err, ctx.Err()); err != nil || entry.IsDir() {
+			return err
+		}
+		name, err := filepath.Rel(c.dataDir, path)
+		if err != nil {
+			return err
+		}
+		return visit(name)
+	})
+}
+
+// removeGone removes what an earlier start copied and the older release has
+// deleted or renamed since.
+func (c copier) removeGone(ctx context.Context, folder Folder) error {
+	return c.files(ctx, folder, func(name string) error {
+		path := filepath.Join(c.dataDir, name)
+		relative, err := filepath.Rel(filepath.Join(c.dataDir, folder.To), path)
+		if err != nil || c.wasThere(path) {
+			return err
+		}
+		if _, err = os.Lstat(filepath.Join(folder.From, relative)); !errors.Is(err, fs.ErrNotExist) {
+			return err
+		}
+		return os.Remove(path)
+	})
+}
+
+// wasThere reports whether path was there before the copy. It compares without
+// case, as Windows does.
+func (c copier) wasThere(path string) bool {
+	return slices.ContainsFunc(c.state.Before, func(name string) bool {
+		return strings.EqualFold(filepath.Join(c.dataDir, name), path)
+	})
 }
 
 // checkRoom refuses a copy the disk has no room for, or that a link is in the way
@@ -180,14 +377,19 @@ func (c copier) checkRoom(ctx context.Context, folders []Folder, free func(strin
 	var need int64
 	for _, folder := range folders {
 		err := c.walk(ctx, folder, func(_, to string, entry fs.DirEntry) error {
-			if _, err := os.Lstat(to); err == nil || entry.IsDir() {
+			if entry.IsDir() {
 				return nil
 			}
 			info, err := entry.Info()
-			if err == nil {
+			if err != nil {
+				return err
+			}
+			there, err := os.Lstat(to)
+			// One that changed is written anew beside the copy that it replaces.
+			if err != nil || !there.ModTime().Equal(info.ModTime()) && !c.wasThere(to) {
 				need += info.Size()
 			}
-			return err
+			return nil
 		})
 		if err != nil {
 			return err
@@ -278,7 +480,7 @@ func whileUnused(path string, copyIt func() error) error {
 	}
 }
 
-// file copies one file unless its place is taken. It reports whether the place
+// file copies one file unless its place was taken before the copy. It reports whether the place
 // now has the same content.
 func (c copier) file(ctx context.Context, from, to string) (bool, error) {
 	file, err := open(from)
@@ -295,7 +497,7 @@ func (c copier) file(ctx context.Context, from, to string) (bool, error) {
 		return false, fmt.Errorf("read %s: %w", from, err)
 	}
 	same, err := holds(to, content)
-	if !errors.Is(err, fs.ErrNotExist) {
+	if !errors.Is(err, fs.ErrNotExist) && (same || err != nil || c.wasThere(to)) {
 		return same, err
 	}
 	if _, err = content.Seek(0, io.SeekStart); err != nil {
