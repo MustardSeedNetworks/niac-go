@@ -388,7 +388,7 @@ jobs:
           go test -count=1 -v ./internal/support
           go test -count=1 -v ./internal/api/tokenstore -run 'OnWindows$'
           go test -count=1 -v ./internal/daemon -run '^TestSavedScenarioRootsIncludeTheInlineConfigDir$'
-          go test -count=1 -v ./cmd/niac -run '^(TestPrepareServiceDirs.*|TestResolveServiceDirs.*|TestCertLocator|TestInstallCATrustsOnlyConstrainedCertificates|TestInstallCAAcceptsTheGeneratedCertificate|TestSetupTrust.*)$'
+          go test -count=1 -v ./cmd/niac -run '^(TestPrepareServiceDirs.*|TestResolveServiceDirs.*|TestTheUpdaterChecks.*|TestEnvironmentOf.*|TestCertLocator|TestInstallCATrustsOnlyConstrainedCertificates|TestInstallCAAcceptsTheGeneratedCertificate|TestSetupTrust.*)$'
 
       - name: Build niac.exe
         id: build

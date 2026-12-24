@@ -26,9 +26,21 @@ type serviceDirs struct {
 
 // serviceDirsOf names the directories of a service on dataDir: that one, and the
 // certificate directory api.CertLocator chooses. The update verb has the same
-// list checked before it stops the service (update.CLI.ServiceDirs).
+// list checked before it stops the service (update.CLI.ServiceDirs), and runs in
+// a task of its own, so what the service's own settings name comes first.
 func serviceDirsOf(dataDir string) serviceDirs {
-	return serviceDirs{data: dataDir, cert: api.CertLocator("").Resolve().Dir}
+	return serviceDirs{data: dataDir, cert: api.CertLocator(certDirIn(serviceEnvironment())).Resolve().Dir}
+}
+
+// certDirIn returns the certificate directory that env sets, or "". Windows
+// ignores the case of a variable's name.
+func certDirIn(env []string) string {
+	for _, entry := range env {
+		if name, value, _ := strings.Cut(entry, "="); strings.EqualFold(name, api.CertDirEnv) {
+			return value
+		}
+	}
+	return ""
 }
 
 // resolveServiceDirs canonicalises serviceDirsOf without touching them.
