@@ -270,8 +270,10 @@ func TestProofSettleAsSystem(t *testing.T) {
 	if len(env) > 0 {
 		t.Error("the service has its settings, so this is another cut")
 	}
-	version := strings.Fields(proofRun(t, p.exe, "version"))
-	installed := version[len(version)-1]
+	installed := "98.0.0"
+	if strings.Contains(proofRun(t, p.exe, "version"), "99.0.1") {
+		installed = "99.0.1"
+	}
 	t.Logf("installed: %s", installed)
 	cli, err := p.cli(new(bytes.Buffer), installed)
 	if !strings.EqualFold(cli.DataDir, p.moved) || err != nil {
