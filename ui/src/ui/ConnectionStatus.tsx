@@ -34,9 +34,9 @@ export function ConnectionStatus({
   // a description that replaces it fails label-content-name-mismatch.
   // Compact mode hides the word, so the description alone is the name.
   const name = accessibleNameIncluding(description, compact ? '' : visible);
-  // A status indicator that takes focus for its tooltip, not an action.
   return (
     <Tooltip text={description}>
+      {/* raw-control: a status indicator that takes focus for its tooltip, not an action */}
       <button
         type="button"
         data-testid="connection-status"

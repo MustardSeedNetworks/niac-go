@@ -93,40 +93,18 @@ export function Caption({ children, className = '', ...props }: TypographyProps)
   );
 }
 
-interface AccentLinkProps extends TypographyProps {
-  href?: string;
-  to?: string;
-  onClick?: () => void;
-}
+type AccentLinkProps = TypographyProps & ({ to: string } | { href: string });
 
-export function AccentLink({
-  children,
-  className = '',
-  href,
-  to,
-  onClick,
-  ...props
-}: AccentLinkProps) {
+export function AccentLink({ children, className = '', ...props }: AccentLinkProps) {
   const linkClass = `text-brand-accent hover:text-brand-accent underline underline-offset-2 transition-colors ${className}`;
 
-  if (to) {
-    return (
-      <Link to={to} className={linkClass} {...props}>
-        {children}
-      </Link>
-    );
-  }
-  if (href) {
-    return (
-      <a href={href} className={linkClass} {...props}>
-        {children}
-      </a>
-    );
-  }
-  // The same link styling as the anchor branches, so the three read as one.
-  return (
-    <button type="button" onClick={onClick} className={linkClass} {...props}>
+  return 'to' in props ? (
+    <Link className={linkClass} {...props}>
       {children}
-    </button>
+    </Link>
+  ) : (
+    <a className={linkClass} {...props}>
+      {children}
+    </a>
   );
 }

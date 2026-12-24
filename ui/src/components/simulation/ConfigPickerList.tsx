@@ -299,7 +299,7 @@ function ConfigCard({
       </div>
       {/* The whole card picks the scenario: this button's overlay covers it,
           and the star and Duplicate sit above the overlay. */}
-      {/* A card-wide select target; the shared Button cannot stretch its overlay over the card. */}
+      {/* raw-control: a card-wide select target; the shared Button cannot stretch its overlay over the card. */}
       <button
         type="button"
         onClick={() => onSelect(item)}
@@ -374,7 +374,7 @@ function ConfigRow({
         />
       )}
       <Tooltip text={t('configPicker.selectItemTitle', { name: item.name })}>
-        {/* The row's two-line name and description is the select target. */}
+        {/* raw-control: the row's two-line name and description is the select target. */}
         <button type="button" onClick={() => onSelect(item)} className="flex-1 text-left">
           <div className="flex items-center gap-compact">
             <span className="font-medium text-text-primary">{item.name}</span>

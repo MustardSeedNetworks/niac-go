@@ -1,3 +1,4 @@
+import { Button } from '@mustardseednetworks/ui-shared/Button';
 import { Info } from 'lucide-react';
 import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
 import { iconSizes } from '../constants/sizes';
@@ -57,21 +58,21 @@ export function InfoPopover({ label, title, children, className = '' }: InfoPopo
     };
   }, [open]);
 
-  // An inline help glyph beside a label. The hit area is Button xs height; the
-  // negative margin keeps it from growing the line it sits in.
+  // The negative margin keeps the button from growing the line it sits in.
   return (
     <span ref={wrapperRef} className={`relative inline-flex ${className}`}>
-      <button
+      <Button
         ref={triggerRef}
-        type="button"
+        variant="ghost"
+        size="xs"
+        iconOnly
+        icon={<Info className={iconSizes.sm} />}
         aria-expanded={open}
         aria-controls={bodyId}
         aria-label={label}
         onClick={() => setOpen((prev) => !prev)}
-        className="-my-1 inline-flex h-6 w-6 items-center justify-center rounded-full text-text-muted hover:text-text-primary focus:outline-none focus:ring-2 focus:ring-brand-primary/50"
-      >
-        <Info className={iconSizes.sm} aria-hidden="true" />
-      </button>
+        className="-my-1"
+      />
       {open && (
         <span
           role="dialog"

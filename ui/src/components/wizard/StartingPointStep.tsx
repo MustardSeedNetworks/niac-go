@@ -195,7 +195,7 @@ export function StartingPointStep({
               onSelectPack={onSelectPack}
             />
             {selection.source && (
-              // A selectable card: no shared control renders a block of text as a toggle.
+              // raw-control: a selectable card: no shared control renders a block of text as a toggle.
               <button
                 type="button"
                 data-wizard-source="library"

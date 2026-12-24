@@ -75,6 +75,7 @@ const niacTheme = EditorView.theme({
   '&': {
     color: 'var(--color-text-primary)',
     backgroundColor: 'transparent',
+    // inline-font-size: CodeMirror takes its type size from this object, not from a class
     fontSize: '14px',
     fontFamily:
       'ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace',

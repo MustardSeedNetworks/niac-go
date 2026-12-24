@@ -97,7 +97,7 @@ export function SignInPage({
       <div className="flex w-full max-w-md flex-col gap-6">
         <div className="flex flex-col items-center text-center">
           <ProductMark size="lg" />
-          <h1 className="mt-3 font-display text-2xl font-bold tracking-tight">{t('app.title')}</h1>
+          <h1 className="heading-1 mt-3">{t('app.title')}</h1>
           <p className="text-sm text-text-muted">{t('app.tagline')}</p>
         </div>
         <SignIn

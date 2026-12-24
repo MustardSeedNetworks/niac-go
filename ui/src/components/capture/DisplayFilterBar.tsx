@@ -97,7 +97,7 @@ export function DisplayFilterBar({
             className={cx(iconSizes.sm, 'flex-shrink-0 text-text-muted')}
             aria-hidden="true"
           />
-          {/* A combobox inside the filter bar's own bordered frame, so the shared Input's border and height do not apply. */}
+          {/* raw-control: a combobox inside the filter bar's own bordered frame, so the shared Input's border and height do not apply. */}
           <input
             id={`${listId}-input`}
             ref={inputRef}

@@ -179,10 +179,7 @@ export function SetupPage({ code, onSetUp, onAlreadySetUp }: SetupPageProps): Re
       <div className="mx-auto flex w-full max-w-xl flex-col gap-6">
         <div className="flex flex-col items-center text-center">
           <ProductMark size="lg" />
-          <h1
-            data-testid="setup-title"
-            className="mt-3 font-display text-2xl font-bold tracking-tight"
-          >
+          <h1 data-testid="setup-title" className="heading-1 mt-3">
             {t('auth.setup.title')}
           </h1>
           <p className="text-sm text-text-muted">{t('auth.setup.subtitle')}</p>

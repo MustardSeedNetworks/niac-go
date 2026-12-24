@@ -67,9 +67,9 @@ function badgeClass(badge: string): string {
 }
 
 function NavItemButton({ item, active, collapsed, onNavigate }: NavItemButtonProps) {
-  // The rail's own item chrome (active bar, 44px target, badge); no shared Button variant draws it.
   return (
     <Tooltip text={collapsed ? item.label : undefined}>
+      {/* raw-control: the rail's own row, with an active bar, a 44px target and a badge */}
       <button
         type="button"
         onClick={() => onNavigate(item.path)}
@@ -167,7 +167,7 @@ function NavGroup({ group, label, collapsed, isActive, onNavigate }: NavGroupPro
       {/* While one of its pages is current the group stays open, so its
           heading is plain text rather than a toggle that does nothing. */}
       {!collapsed && label && group.collapsible && !holdsCurrent ? (
-        // A heading-styled disclosure toggle in the rail.
+        // raw-control: a heading-styled disclosure toggle in the rail.
         <button
           type="button"
           className={`${headingClass} flex w-full items-center justify-between text-left`}
@@ -364,7 +364,7 @@ export function SidebarLayout({ groups, footer, children }: SidebarLayoutProps) 
       <MobileTopBar mobileOpen={mobileOpen} toggleMobile={() => setMobileOpen(!mobileOpen)} />
 
       {mobileOpen ? (
-        // A full-screen scrim that closes the drawer, not a labelled control.
+        // raw-control: a full-screen scrim that closes the drawer, not a labelled control.
         <button
           type="button"
           className="lg:hidden fixed inset-0 z-40 bg-scrim/60 backdrop-blur-sm"
