@@ -121,12 +121,14 @@ Sources:
 
 // updateCLI is NIAC's half of the update verb; roots runs it.
 func updateCLI(out io.Writer, info versionInfo, dataDir string, trust securedir.Options) update.CLI {
+	dirs, blocked := serviceDirsOf(dataDir)
 	return update.CLI{
 		Product:       updatepolicy.Product(),
 		Running:       info.version,
 		DataDir:       dataDir,
 		DataDirTrust:  trust,
-		ServiceDirs:   serviceDirsOf(dataDir).all(),
+		Blocked:       blocked,
+		ServiceDirs:   dirs.all(),
 		SetupComplete: setupComplete(dataDir),
 		DaemonHealth:  update.ServiceHealth(dataDir, servedPin(dataDir)),
 		Extend:        updatepolicy.Extend,
@@ -199,8 +201,8 @@ func setupComplete(dataDir string) func() (bool, error) {
 	}
 }
 
-// servedPin is the fingerprint of the certificate the daemon on dataDir serves:
-// the one it published with its local credential, or else, before setup, that of
+// servedPin is the fingerprint of the certificate that a release which does not
+// record it beside its address serves on dataDir: the one it published with its local credential, or else, before setup, that of
 // the certificate found on this host.
 func servedPin(dataDir string) func() (string, error) {
 	return func() (string, error) {

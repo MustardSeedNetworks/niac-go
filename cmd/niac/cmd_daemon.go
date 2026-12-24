@@ -315,6 +315,10 @@ func logDaemonAuthMode(token, tokenFile string) {
 func runDaemon(options *daemonOptions, info versionInfo) error {
 	logging.InitColors(true)
 
+	if err := checkServiceDataDir(); err != nil {
+		return needsOperator(err)
+	}
+
 	// First, before anything is resolved, opened or bound: a second daemon on
 	// this data directory would otherwise bind a fallback port and then write
 	// the first one's database, library and recovery record.
@@ -389,7 +393,7 @@ func runDaemon(options *daemonOptions, info versionInfo) error {
 
 	// The port is only knowable now: the listener may have walked past a busy
 	// one, and the holder's record should name where it actually answers.
-	publishBoundAddr(lock, d.BoundAddr())
+	publishBoundAddr(lock, d)
 
 	logging.Successf("✓ Daemon started successfully")
 	logging.Infof("Press Ctrl+C to stop (SIGHUP reloads the certificate and rotates tokens without restart)")

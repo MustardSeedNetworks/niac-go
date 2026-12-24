@@ -8,11 +8,14 @@ import (
 	"runtime"
 	"strings"
 
+	"github.com/MustardSeedNetworks/roots/pkg/hostservice"
 	"github.com/MustardSeedNetworks/roots/pkg/securedir"
+	"github.com/MustardSeedNetworks/roots/pkg/winservice"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/api"
 	"github.com/MustardSeedNetworks/niac-go/internal/daemon"
 	"github.com/MustardSeedNetworks/niac-go/internal/libraryroot"
+	"github.com/MustardSeedNetworks/niac-go/internal/updatepolicy"
 )
 
 // serviceDirs are the service's data and certificate directories, resolved
@@ -27,20 +30,12 @@ type serviceDirs struct {
 // serviceDirsOf names the directories of a service on dataDir: that one, and the
 // certificate directory api.CertLocator chooses. The update verb has the same
 // list checked before it stops the service (update.CLI.ServiceDirs), and runs in
-// a task of its own, so what the service's own settings name comes first.
-func serviceDirsOf(dataDir string) serviceDirs {
-	return serviceDirs{data: dataDir, cert: api.CertLocator(certDirIn(serviceEnvironment())).Resolve().Dir}
-}
-
-// certDirIn returns the certificate directory that env sets, or "". Windows
-// ignores the case of a variable's name.
-func certDirIn(env []string) string {
-	for _, entry := range env {
-		if name, value, _ := strings.Cut(entry, "="); strings.EqualFold(name, api.CertDirEnv) {
-			return value
-		}
-	}
-	return ""
+// a task of its own, so what a Windows service's own settings name comes first.
+// The error says that they could not be read; the rest is as if there were none.
+func serviceDirsOf(dataDir string) (serviceDirs, error) {
+	env, err := winservice.InstalledEnvironment(updatepolicy.Product().WindowsService)
+	cert := api.CertLocator(winservice.Setting(env, api.CertDirEnv)).Resolve().Dir
+	return serviceDirs{data: dataDir, cert: cert}, err
 }
 
 // resolveServiceDirs canonicalises serviceDirsOf without touching them.
@@ -50,7 +45,10 @@ func resolveServiceDirs(dataDir string, opts securedir.Options) (serviceDirs, er
 	if dir := os.Getenv(api.CertDirEnv); dir != "" && !filepath.IsAbs(dir) {
 		return serviceDirs{}, fmt.Errorf("%s=%q is relative; set it to an absolute path", api.CertDirEnv, dir)
 	}
-	named := serviceDirsOf(dataDir)
+	named, err := serviceDirsOf(dataDir)
+	if err != nil {
+		return serviceDirs{}, err
+	}
 	data, err := securedir.Canonical(named.data, opts)
 	if err != nil {
 		return serviceDirs{}, fmt.Errorf("resolve data directory: %w", err)
@@ -111,6 +109,16 @@ func prepareServiceDirs(dataDir string, opts securedir.Options) (serviceDirs, er
 // the service has one directory. With no installed service it is the directory `niac daemon` uses for this user.
 func adminDataDir() string {
 	return resolveAdminDataDir(os.Getenv("NIAC_LIBRARY_ROOT"), runtime.GOOS, libraryroot.WindowsServiceDir(), isDir)
+}
+
+// checkServiceDataDir refuses a data directory that the installed service was given
+// for itself on Linux or macOS, before anything in it is opened or made: updates
+// work on the package's. On Windows the service has one directory.
+func checkServiceDataDir() error {
+	return hostservice.Service{
+		Unit: "niac.service", Label: launchdLabel,
+		DataDir: resolveAdminDataDir("", runtime.GOOS, libraryroot.WindowsServiceDir(), isDir),
+	}.CheckDataDir(daemon.DefaultDataDir())
 }
 
 func resolveAdminDataDir(libraryRoot, goos, windowsDir string, isDir func(string) bool) string {

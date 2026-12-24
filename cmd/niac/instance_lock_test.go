@@ -41,7 +41,7 @@ func TestOnceIsRefusedWhileAnotherInstanceHoldsTheDataDirectory(t *testing.T) {
 		t.Fatalf("acquiring the lock for the test holder: %v", err)
 	}
 	t.Cleanup(func() { _ = held.Release() })
-	if portErr := held.SetAddr(netip.MustParseAddrPort("127.0.0.1:8445")); portErr != nil {
+	if portErr := held.Publish(netip.MustParseAddrPort("127.0.0.1:8445"), ""); portErr != nil {
 		t.Fatalf("recording the holder's port: %v", portErr)
 	}
 

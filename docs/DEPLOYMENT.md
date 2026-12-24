@@ -129,6 +129,14 @@ the install:
 | Windows service | `%ProgramData%\NiAC` (read it from an elevated shell) |
 | `niac daemon` in a terminal | `~/.niac` |
 
+The Linux and macOS services keep to the package's directory and do not start with
+another one (`HOME` or `NIAC_LIBRARY_ROOT` in the service's own settings): an
+update copies and restores the package's directory, and would miss theirs. To keep
+the data on another disk, mount the disk at `/var/lib/niac`, or bind a directory
+there (`sudo mount --bind /your/directory /var/lib/niac`, and the same in
+`/etc/fstab`). On macOS, changes to `/Library/LaunchDaemons/com.niac.plist` are
+replaced by the next update.
+
 The setup code is `<data directory>/auth-setup/setup-code`; the setup page and
 the daemon log (`event=auth.setup.code_issued`) name the exact file. On a
 Linux package install:

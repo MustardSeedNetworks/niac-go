@@ -72,19 +72,6 @@ func TestTheUpdaterChecksWhatTheServiceVerifies(t *testing.T) {
 	}
 }
 
-// The updater runs in a task of its own, so it reads what is set for the service.
-func TestTheServicesOwnCertificateDirectoryIsRead(t *testing.T) {
-	for want, env := range map[string][]string{
-		"":         {"NIAC_LISTEN_ADDR=0.0.0.0:8445", "NIAC_CERT_DIR_OLD=D:\\old"},
-		`D:\certs`: {"", "NIAC_LISTEN_ADDR=0.0.0.0:8445", `Niac_Cert_Dir=D:\certs`},
-		`D:\a=b`:   {`NIAC_CERT_DIR=D:\a=b`},
-	} {
-		if got := certDirIn(env); got != want {
-			t.Errorf("certDirIn(%q) = %q, want %q", env, got, want)
-		}
-	}
-}
-
 func TestPrepareServiceDirsRefusesLinkedDataDir(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("securedir follows a link an Administrator owns; the install job's junction cases cover Windows")

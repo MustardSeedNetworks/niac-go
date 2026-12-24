@@ -689,6 +689,16 @@ func (s *Server) BoundAddr() string {
 	return ln.Addr().String()
 }
 
+// CertificateFingerprint is the httpserver.Fingerprint of the certificate the API
+// listener serves, or "" when the listener is not running.
+func (s *Server) CertificateFingerprint() string {
+	ln := s.listener.Load()
+	if ln == nil {
+		return ""
+	}
+	return ln.Fingerprint()
+}
+
 // ServeFailed delivers the error that stopped the API listener after a
 // successful Start. It is nil, and so never ready, when there is no listener.
 func (s *Server) ServeFailed() <-chan error {
