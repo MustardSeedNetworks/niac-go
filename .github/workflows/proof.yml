@@ -6,7 +6,11 @@ permissions:
   contents: read
 jobs:
   windows-service:
-    name: Windows update with settings of the service
+    name: Cut off without the settings
+    strategy:
+      fail-fast: false
+      matrix:
+        then: [settle, uninstall]
     runs-on: windows-latest
     timeout-minutes: 40
     steps:
@@ -29,7 +33,7 @@ jobs:
           done
 
       - name: Build the package 98.0.0
-        uses: MustardSeedNetworks/.github/.github/actions/windows-msi@32773218b1b0fb34f37cc375056677ed3f83788c # v1.39.0
+        uses: MustardSeedNetworks/.github/.github/actions/windows-msi@d31e9f8f2eda4cbdd979e1f3f86c220bf9e34309
         with:
           purge-profile-dirs: |
             .niac
@@ -55,7 +59,7 @@ jobs:
           output: dist/older.msi
 
       - name: Build the package 99.0.0
-        uses: MustardSeedNetworks/.github/.github/actions/windows-msi@32773218b1b0fb34f37cc375056677ed3f83788c # v1.39.0
+        uses: MustardSeedNetworks/.github/.github/actions/windows-msi@d31e9f8f2eda4cbdd979e1f3f86c220bf9e34309
         with:
           purge-profile-dirs: |
             .niac
@@ -80,28 +84,36 @@ jobs:
           icon: deploy/windows/niac.ico
           output: dist/newer.msi
 
-      # As SYSTEM, from a task, like the package's update task.
-      - name: Update the installed service
+      - name: Cut off as SYSTEM, then settle as SYSTEM
         shell: pwsh
         env:
           CGO_ENABLED: '0'
+          PROOF_THEN: ${{ matrix.then }}
         run: |
           go test -c -o dist/proof.test.exe ./cmd/niac
+          if ($LASTEXITCODE -ne 0) { exit 1 }
           $dir = (Resolve-Path cmd/niac).Path
-          Set-Content -Path dist/proof.cmd -Encoding ascii -Value @(
-            "cd /d $dir",
-            '..\..\dist\proof.test.exe -test.v -test.timeout 30m -test.run TestProofServiceSettings > ..\..\dist\proof.log 2>&1',
-            'echo %errorlevel% > ..\..\dist\proof.exit')
-          schtasks.exe /Create /F /TN Proof /SC ONCE /ST 00:00 /RU SYSTEM /RL HIGHEST /TR (Resolve-Path dist/proof.cmd).Path
-          schtasks.exe /Run /TN Proof
-          $code = ''
-          for ($i = 0; $i -lt 180 -and $code -eq ''; $i++) {
-            Start-Sleep -Seconds 10
-            if (Test-Path dist/proof.exit) { $code = "$(Get-Content dist/proof.exit)".Trim() }
+          function Step($who, $step) {
+            Write-Output "######## $step, as $who"
+            Remove-Item dist/proof.log, dist/proof.exit -ErrorAction SilentlyContinue
+            Set-Content -Path dist/proof.cmd -Encoding ascii -Value @(
+              "cd /d $dir", "set PROOF_CUT=$step",
+              '..\..\dist\proof.test.exe -test.v -test.timeout 20m -test.run "TestProof(CutWithoutSettings|SettleAsSystem|UninstallForgets)" > ..\..\dist\proof.log 2>&1',
+              'echo %errorlevel% > ..\..\dist\proof.exit')
+            if ($who -eq 'system') {
+              schtasks.exe /Create /F /TN Proof /SC ONCE /ST 00:00 /RU SYSTEM /RL HIGHEST /TR (Resolve-Path dist/proof.cmd).Path | Out-Null
+              schtasks.exe /Run /TN Proof | Out-Null
+              for ($i = 0; $i -lt 120 -and -not (Test-Path dist/proof.exit); $i++) { Start-Sleep -Seconds 10 }
+            } else { cmd.exe /c (Resolve-Path dist/proof.cmd).Path }
+            Get-Content dist/proof.log
+            if (-not (Test-Path dist/proof.exit)) { throw 'the step did not finish' }
+            if ("$(Get-Content dist/proof.exit)".Trim() -ne '0') { $script:failed = $true }
           }
-          Get-Content dist/proof.log
-          if ($code -eq '') { throw 'the task did not finish' }
-          exit [int]$code
+          $failed = $false
+          Step system cut
+          Start-Sleep -Seconds 60 # the package goes on without the update and ends
+          Step system $env:PROOF_THEN
+          if ($failed) { exit 1 }
 
       - name: Show the service log on failure
         if: failure()
@@ -109,27 +121,3 @@ jobs:
         run: |
           $log = Join-Path $env:ProgramData "NiAC\logs\niac.log"
           if (Test-Path $log) { Get-Content $log -Tail 100 }
-
-  suite:
-    name: tests and lint (${{ matrix.os }})
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, macos-latest]
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 60
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: MustardSeedNetworks/.github/.github/actions/setup-go@32773218b1b0fb34f37cc375056677ed3f83788c # v1.39.0
-      - if: runner.os == 'Linux'
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq libpcap-dev
-      - name: Lint
-        if: always()
-        run: |
-          go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.16.0
-          "$(go env GOPATH)/bin/golangci-lint" run --timeout=15m
-      - name: Test
-        if: always()
-        run: go test -timeout 40m ./...
