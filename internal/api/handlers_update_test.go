@@ -606,8 +606,13 @@ func TestUpdateTriggerFails(t *testing.T) {
 			}
 			rec := tt.ask()
 			if rec.Code != http.StatusInternalServerError ||
-				!strings.Contains(rec.Body.String(), "Nothing was changed.") {
-				t.Fatalf("status = %d; body=%s; want a refusal that says nothing changed", rec.Code, rec.Body)
+				!strings.Contains(rec.Body.String(), "Nothing was changed.") ||
+				!strings.Contains(rec.Body.String(), "the "+updatepolicy.WindowsUpdateTask+" task") {
+				t.Fatalf(
+					"status = %d; body=%s; want a refusal that says nothing changed and names the task",
+					rec.Code,
+					rec.Body,
+				)
 			}
 			if _, waiting, err := update.PendingRequest(tt.dataDir); err != nil || waiting {
 				t.Fatalf("request pending = %v (%v), want false", waiting, err)
