@@ -9,6 +9,7 @@ import {
   type ReadinessResponse,
   saveFile,
 } from '../api/maintenance';
+import { useScope } from '../contexts/ScopeContext';
 import { ActionFailure } from '../ui/ActionFailure';
 
 /**
@@ -19,6 +20,7 @@ import { ActionFailure } from '../ui/ActionFailure';
  */
 export function HealthSettings(): ReactElement {
   const { t } = useTranslation('settings');
+  const { isAdmin, loading: scopeLoading, error: scopeError } = useScope();
   const [report, setReport] = useState<ReadinessResponse | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ActionErrorWire | null>(null);
@@ -68,17 +70,25 @@ export function HealthSettings(): ReactElement {
         </ul>
       )}
       <p className="text-xs text-text-muted">{t('health.bundleWhat')}</p>
-      <div>
-        <Button
-          size="sm"
-          variant="secondary"
-          loading={busy}
-          onClick={() => void download()}
-          data-testid="support-bundle-download"
-        >
-          {t('health.bundleDownload')}
-        </Button>
-      </div>
+      {isAdmin ? (
+        <div>
+          <Button
+            size="sm"
+            variant="secondary"
+            loading={busy}
+            onClick={() => void download()}
+            data-testid="support-bundle-download"
+          >
+            {t('health.bundleDownload')}
+          </Button>
+        </div>
+      ) : (
+        !scopeLoading && (
+          <p className="text-xs text-text-muted" data-testid="support-bundle-admin-only">
+            {scopeError ?? t('health.bundleAdminOnly')}
+          </p>
+        )
+      )}
       <ActionFailure error={error} data-testid="health-error" />
     </div>
   );

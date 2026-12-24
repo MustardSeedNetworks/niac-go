@@ -2,6 +2,8 @@ package main
 
 import (
 	"bytes"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
@@ -287,6 +289,22 @@ func TestFilterLogsNilSlice(t *testing.T) {
 	result := filterLogs(logs, "anything")
 	if len(result) != 0 {
 		t.Errorf("filterLogs on nil slice should return empty slice, got %d", len(result))
+	}
+}
+
+func TestLogsTailSaysWhichTokenItNeeds(t *testing.T) {
+	const sentence = "This action needs an admin-scoped token or a signed-in session."
+	daemon := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusForbidden)
+		_, _ = w.Write([]byte(`{"code":"permission_denied","message":"` + sentence + `"}`))
+	}))
+	t.Cleanup(daemon.Close)
+	t.Setenv("NIAC_API_TOKEN", "read-write-token")
+
+	err := runLogsTail(&logsOptions{level: "info", api: daemon.URL, count: 1})
+	if err == nil || !strings.Contains(err.Error(), sentence) {
+		t.Errorf("niac logs tail with a weak token: %v, want %q", err, sentence)
 	}
 }
 

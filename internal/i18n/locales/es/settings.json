@@ -162,6 +162,7 @@
     "scenario": "Hay un escenario cargado.",
     "noScenario": "No hay ningún escenario cargado. Inicie uno en la página Simulación.",
     "bundleWhat": "Un paquete de soporte contiene la versión, las interfaces, los escenarios y el registro reciente, sin credenciales. Los nombres y direcciones de los dispositivos permanecen en él. NIAC no lo envía a ningún sitio.",
+    "bundleAdminOnly": "Solo un administrador puede descargar el paquete de soporte.",
     "bundleDownload": "Descargar paquete de soporte"
   },
   "backup": {

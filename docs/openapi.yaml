@@ -4607,6 +4607,7 @@ paths:
                 - System
     /api/v1/stream/logs:
         get:
+            description: Requires an admin-scoped token.
             operationId: getApiV1StreamLogs
             responses:
                 "401":
@@ -4615,6 +4616,12 @@ paths:
                             schema:
                                 $ref: '#/components/schemas/Error'
                     description: Missing or invalid bearer token.
+                "403":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Admin scope required.
                 "405":
                     content:
                         application/json:
@@ -4682,6 +4689,7 @@ paths:
                 - Streams
     /api/v1/support-bundle:
         get:
+            description: Requires an admin-scoped token.
             operationId: getApiV1SupportBundle
             responses:
                 "401":
@@ -4690,6 +4698,12 @@ paths:
                             schema:
                                 $ref: '#/components/schemas/Error'
                     description: Missing or invalid bearer token.
+                "403":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Admin scope required.
                 "405":
                     content:
                         application/json:
@@ -4708,6 +4722,9 @@ paths:
                             schema:
                                 $ref: '#/components/schemas/Error'
                     description: Internal error.
+            summary: Download the support bundle
+            tags:
+                - System
     /api/v1/synthesize-walk/models:
         get:
             operationId: getApiV1SynthesizeWalkModels

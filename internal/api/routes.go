@@ -103,12 +103,15 @@ func (s *Server) registerAPIRoutes(reg *route.Registrar) {
 // registerMaintenanceRoutes installs what Settings > Daemon offers an operator
 // without a shell on the host. A backup carries the credentials the scenarios
 // simulate and a restore replaces the whole library, so both take the admin
-// scope, and the restore a password step-up (ADR 0010).
+// scope, and the restore a password step-up (ADR 0010). The support bundle
+// carries the daemon's log, so it is an administrator's too; a route's Scope
+// leaves its reads to any token.
 func (s *Server) registerMaintenanceRoutes(reg *route.Registrar) {
 	reg.RegisterAll([]route.Route{
 		{
-			Path: "/api/v1/support-bundle", Handler: s.handleSupportBundle, Auth: true,
-			Methods: []string{http.MethodGet}, Limiter: limitFile,
+			Path:    "/api/v1/support-bundle",
+			Handler: auth.RequireAdmin(s.logger, s.clientIP, errorFunc, s.handleSupportBundle),
+			Auth:    true, Methods: []string{http.MethodGet}, Limiter: limitFile,
 		},
 		{
 			Path: "/api/v1/library/backup", Handler: s.handleLibraryBackup, Auth: true,
@@ -759,7 +762,8 @@ func (s *Server) registerPcapRoutes(reg *route.Registrar) {
 	})
 }
 
-// registerSSERoutes registers Server-Sent Events streams (auth only).
+// registerSSERoutes registers Server-Sent Events streams. The log names
+// accounts and addresses, so only an administrator follows it.
 func (s *Server) registerSSERoutes(reg *route.Registrar) {
 	reg.RegisterAll([]route.Route{
 		{
@@ -768,7 +772,12 @@ func (s *Server) registerSSERoutes(reg *route.Registrar) {
 			Auth:    true,
 			Methods: []string{http.MethodGet},
 		},
-		{Path: "/api/v1/stream/logs", Handler: s.handleSSELogs, Auth: true, Methods: []string{http.MethodGet}},
+		{
+			Path:    "/api/v1/stream/logs",
+			Handler: auth.RequireAdmin(s.logger, s.clientIP, errorFunc, s.handleSSELogs),
+			Auth:    true,
+			Methods: []string{http.MethodGet},
+		},
 		{
 			Path:    "/api/v1/stream/status",
 			Handler: s.handleSSEStatus,

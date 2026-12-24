@@ -108,6 +108,7 @@
     "title": "Settings"
   },
   "health": {
+    "bundleAdminOnly": "Only an administrator can download the support bundle.",
     "bundleDownload": "Download support bundle",
     "bundleWhat": "A support bundle holds the version, interfaces, scenarios and recent log, with credentials removed. Device names and addresses stay in it. NIAC doesn't send it anywhere.",
     "failed": "Failed",

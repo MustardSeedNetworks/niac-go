@@ -271,17 +271,14 @@ func (h *Hub) sendPacket(sessionID string, packet, masked map[string]any) {
 	h.send(StreamPackets, sessionID, packetEvent(packet, now), packetEvent(masked, now))
 }
 
-// BroadcastLog sends a log message to all log stream subscribers.
+// BroadcastLog sends a log message to all log stream subscribers. There is no
+// masked form: the route is an administrator's, and a read-only client would be
+// sent nothing.
 func (h *Hub) BroadcastLog(level, message string) {
 	now := time.Now().UTC()
-	event := func(text string) any {
-		return map[string]any{"type": "log", "level": level, "message": text, "timestamp": now}
-	}
-	var masked any
-	if mask := h.readOnlyMask(StreamLogs); mask != nil {
-		masked = event(mask.Text(message))
-	}
-	h.send(StreamLogs, "", event(message), masked)
+	h.send(StreamLogs, "", map[string]any{
+		"type": "log", "level": level, "message": message, "timestamp": now,
+	}, nil)
 }
 
 // ClientCount returns the number of clients for a stream.

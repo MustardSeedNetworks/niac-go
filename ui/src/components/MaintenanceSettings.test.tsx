@@ -13,7 +13,7 @@ const api = vi.hoisted(() => ({
   restoreLibrary: vi.fn(),
   saveFile: vi.fn(),
 }));
-const scope = vi.hoisted(() => ({ isAdmin: true }));
+const scope = vi.hoisted(() => ({ isAdmin: true, loading: false, error: null as string | null }));
 vi.mock('../api/maintenance', async (original) => ({
   ...(await original<typeof import('../api/maintenance')>()),
   ...api,
@@ -28,6 +28,8 @@ const refusal = (message: string, field?: string) =>
 beforeEach(() => {
   for (const mock of Object.values(api)) mock.mockReset();
   scope.isAdmin = true;
+  scope.loading = false;
+  scope.error = null;
   api.fetchReadiness.mockResolvedValue({
     status: 'not_ready',
     checks: { config: { status: 'error' }, library: { status: 'ok' } },
@@ -52,6 +54,35 @@ describe('HealthSettings', () => {
     await userEvent.click(screen.getByTestId('support-bundle-download'));
     expect(await screen.findByTestId('health-error')).toHaveTextContent(
       'It could not be collected.',
+    );
+  });
+});
+
+describe('HealthSettings for another role', () => {
+  it('says who may download the support bundle', async () => {
+    scope.isAdmin = false;
+    render(<HealthSettings />);
+    expect(await screen.findByTestId('health-library')).toBeInTheDocument();
+    expect(screen.getByTestId('support-bundle-admin-only')).toHaveTextContent(
+      'Only an administrator can download the support bundle.',
+    );
+    expect(screen.queryByTestId('support-bundle-download')).toBeNull();
+  });
+
+  it('says nothing about roles while the role loads', async () => {
+    scope.isAdmin = false;
+    scope.loading = true;
+    render(<HealthSettings />);
+    expect(await screen.findByTestId('health-library')).toBeInTheDocument();
+    expect(screen.queryByTestId('support-bundle-admin-only')).toBeNull();
+  });
+
+  it('shows the error, not a rule, when the role could not be read', async () => {
+    scope.isAdmin = false;
+    scope.error = 'The daemon did not answer.';
+    render(<HealthSettings />);
+    expect(await screen.findByTestId('support-bundle-admin-only')).toHaveTextContent(
+      'The daemon did not answer.',
     );
   });
 });

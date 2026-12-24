@@ -317,6 +317,7 @@
     "title": "Dashboard"
   },
   "debug": {
+    "adminOnly": "Only an administrator can read the service log.",
     "autoScrollLabel": "Auto-scroll",
     "bufferOldestRemoved": "(oldest logs will be removed)",
     "bufferStatus": "Buffer: {{value}}/{{max}} logs",
