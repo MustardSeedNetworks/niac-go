@@ -48,6 +48,20 @@ export interface UpdateAttempt {
   from: string;
   to?: string;
   error?: string;
+  /** Why it was undone; absent when it was not. */
+  cause?: UndoneCause;
+}
+
+export type UndoneCause = 'start_limit' | 'start_silent' | 'cut_short' | 'failed';
+
+/** A newer release whose update failed on this host and was undone. */
+export interface UndoneUpdate {
+  version: string;
+  at: string;
+  cause: UndoneCause;
+  /** Automatic updates leave it alone, until `until` or a newer release. False while the mode is off. */
+  held: boolean;
+  until?: string;
 }
 
 export interface UpdateRollback {
@@ -66,6 +80,8 @@ export interface UpdateState {
   lastAttempt: UpdateAttempt | null;
   /** The last attempt began and never ended, by a power failure say. */
   cutShort: boolean;
+  /** Null while nothing newer was undone. */
+  undone: UndoneUpdate | null;
   requestPending: boolean;
   /** The pending request is to go back, not to install. */
   rollbackPending: boolean;
@@ -84,6 +100,10 @@ export const saveUpdateMode = (mode: UpdateMode) =>
 
 export const checkForUpdate = () =>
   request<UpdateState>(`${UPDATE_PATH}/check`, { method: 'POST' }, NO_RETRY);
+
+/** The last lines an undone release logged; only for an administrator's browser. */
+export const fetchUndoneLog = async (): Promise<readonly string[]> =>
+  (await request<{ lines: string[] }>(`${UPDATE_PATH}/undone/log`)).lines;
 
 /** Queue the install, confirmed with the administrator's password (ADR 0010). */
 export const installUpdate = (password: string) =>

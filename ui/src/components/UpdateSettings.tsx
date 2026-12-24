@@ -23,11 +23,19 @@ import { ActionFailure } from '../ui/ActionFailure';
 import { useDialogLabels } from '../ui/dialogLabels';
 import { StepUpPasswordField } from '../ui/StepUpPasswordField';
 import { formatTime } from '../utils/format';
+import { UndoneUpdate } from './UndoneUpdate';
 
 const MODES: readonly UpdateMode[] = ['off', 'check', 'automatic'];
 
 function isUpdateMode(value: string): value is UpdateMode {
   return (MODES as readonly string[]).includes(value);
+}
+
+// The undone notice says the same and more, so the attempt that led to it, or
+// that passed the release over since, is not repeated below it.
+function attemptBesideUndone({ lastAttempt, undone }: UpdateState): UpdateAttempt | null {
+  const told = lastAttempt?.outcome === 'held' || lastAttempt?.cause !== undefined;
+  return told && lastAttempt?.to === undone?.version ? null : lastAttempt;
 }
 
 /**
@@ -163,6 +171,7 @@ export function UpdateSettings(): ReactElement {
         </>
       )}
 
+      {state?.undone && <UndoneUpdate undone={state.undone} mode={state.settings.mode} />}
       {checking && availability?.available && (
         <div
           className="stack-sm rounded-lg border border-surface-border bg-surface-hover p-3"
@@ -235,12 +244,7 @@ export function UpdateSettings(): ReactElement {
           <p>{t('updates.cutShortDescription', { to: attempt.to ?? '' })}</p>
         </Alert>
       )}
-      {attempt && (
-        <p className="text-xs text-text-muted" data-testid="update-last-attempt">
-          {attemptText(t, attempt)}
-          {attempt.error ? ` ${attempt.error}` : ''}
-        </p>
-      )}
+      <LastAttempt attempt={state && attemptBesideUndone(state)} />
       {state?.rollback && (
         <Rollback
           state={state}
@@ -358,6 +362,19 @@ function Rollback(props: {
         </p>
       )}
     </div>
+  );
+}
+
+function LastAttempt({ attempt }: { attempt: UpdateAttempt | null }): ReactElement | null {
+  const { t } = useTranslation('settings');
+  if (attempt === null) {
+    return null;
+  }
+  return (
+    <p className="text-xs text-text-muted" data-testid="update-last-attempt">
+      {attemptText(t, attempt)}
+      {attempt.error ? ` ${attempt.error}` : ''}
+    </p>
   );
 }
 

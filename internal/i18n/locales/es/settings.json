@@ -102,6 +102,21 @@
     "runActive": "Hay una simulación en ejecución. La actualización se instala cuando se detenga; NIAC nunca se actualiza con una simulación en curso.",
     "source": "Las versiones provienen de {{source}}.",
     "title": "Actualizaciones",
+    "undone": {
+      "title": "La actualización a {{version}} se deshizo el {{time}}",
+      "cause": {
+        "start_limit": "{{version}} seguía actualizando sus archivos después de 30 minutos, así que NIAC volvió a la versión de antes, con sus datos. {{version}} no tenía ningún fallo: hay muchos archivos. Instálela a mano, donde nada limita el tiempo: detenga el servicio, instale el paquete, inicie NIAC y espere a que termine.",
+        "start_silent": "{{version}} dejó de avanzar mientras actualizaba sus archivos, así que NIAC volvió a la versión de antes, con sus datos.",
+        "cut_short": "La actualización se interrumpió antes de que {{version}} estuviera en marcha, por un corte de luz por ejemplo, así que NIAC volvió a la versión de antes, con sus datos.",
+        "failed": "{{version}} no se inició como debía, así que NIAC volvió a la versión de antes, con sus datos."
+      },
+      "waitsForNewer": "Las actualizaciones automáticas omiten {{version}} hasta que salga una versión más reciente, aunque corrija un problema de seguridad. Instalar la prueba de inmediato.",
+      "waitsUntil": "Las actualizaciones automáticas omiten {{version}} hasta el {{until}}, aunque corrija un problema de seguridad. Instalar la prueba de inmediato.",
+      "triedAgain": "La próxima actualización automática prueba {{version}} de nuevo. Instalar la prueba de inmediato.",
+      "onRequestOnly": "NIAC no vuelve a probar {{version}} por sí solo. Instalar sí lo hace.",
+      "log": "Las últimas líneas que {{version}} escribió en su registro",
+      "logFailed": "No se pudieron cargar esas líneas del registro: {{reason}}"
+    },
     "upToDate": "NIAC {{running}} es la versión más reciente.",
     "what": "Cada versión se verifica con su firma y su procedencia antes de instalarse, y una actualización fallida se revierte."
   },

@@ -192,6 +192,21 @@
     "runActive": "A simulation is running. The update installs once it is stopped; NIAC never updates under a running simulation.",
     "source": "Releases come from {{source}}.",
     "title": "Updates",
+    "undone": {
+      "title": "The update to {{version}} was undone on {{time}}",
+      "cause": {
+        "start_limit": "{{version}} was still updating its files after 30 minutes, so NIAC went back to the release from before, with its data. Nothing was wrong with {{version}}: there are many files. Install it by hand, where nothing limits the time: stop the service, install the package, start NIAC and let it finish.",
+        "start_silent": "{{version}} stopped getting on while it updated its files, so NIAC went back to the release from before, with its data.",
+        "cut_short": "The update was cut off before {{version}} was running, by a power failure for example, so NIAC went back to the release from before, with its data.",
+        "failed": "{{version}} did not start as it should, so NIAC went back to the release from before, with its data."
+      },
+      "waitsForNewer": "Automatic updates leave {{version}} alone until a newer release is out, even if it fixes a security problem. Install tries it at once.",
+      "waitsUntil": "Automatic updates leave {{version}} alone until {{until}}, even if it fixes a security problem. Install tries it at once.",
+      "triedAgain": "The next automatic update tries {{version}} again. Install tries it at once.",
+      "onRequestOnly": "NIAC does not try {{version}} again by itself. Install does.",
+      "log": "The last lines {{version}} wrote to its log",
+      "logFailed": "Those log lines could not be loaded: {{reason}}"
+    },
     "upToDate": "NIAC {{running}} is the newest release.",
     "what": "Every release is verified against its signature and provenance before it is installed, and a failed update rolls back."
   }
