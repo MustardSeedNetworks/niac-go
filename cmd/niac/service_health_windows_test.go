@@ -18,6 +18,7 @@ func TestTheUpdaterFindsTheRunningService(t *testing.T) {
 	if version == "" {
 		t.Skip("set NIAC_TEST_SERVICE_VERSION to the version the installed service runs")
 	}
+	t.Setenv("NIAC_LIBRARY_ROOT", "") // TestMain sets it, and an updater does not have it
 	dataDir := adminDataDir()
 	trust, err := dataDirTrust(dataDir)
 	if err != nil {
