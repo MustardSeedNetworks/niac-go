@@ -73,14 +73,9 @@ part of an update or of undoing one.
 
 ## Updating from 0.161.0 or earlier
 
-**Install the next release after 0.161.0 by hand.** 0.161.0 and earlier look for the
-release's provenance under the file name used until then, and refuse a release that
-does not have it. This holds for Install in Settings and for automatic updates, on
-every system. NIAC keeps running, nothing is changed, and Settings shows a
-`404 Not Found` for `niac-slsa-provenance.intoto.jsonl`.
-
-Download the package for your system from the release page and install it over the
-old one. The data and settings stay. From then on updates install themselves again.
+These releases cannot install the next one themselves. What to do is in
+[its upgrade note](upgrade-notes/install-this-release-by-hand.md), and for the
+Windows service also in [this one](upgrade-notes/windows-data-directory.md).
 
 ## Starting with v1.0.0
 
