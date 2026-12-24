@@ -17,6 +17,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"go.etcd.io/bbolt"
 
@@ -340,7 +341,7 @@ func TestAnOlderReleaseThatOnlyStartedIsNoReasonToStop(t *testing.T) {
 // In a damaged run history bbolt does not always return an error. The service goes
 // on, or stops with a message that names the file.
 func TestADamagedRunHistoryDoesNotEndTheService(t *testing.T) {
-	const page = 4096
+	page := os.Getpagesize() // bbolt's, which differs between machines
 	for name, test := range map[string]struct {
 		damage           func(data []byte) []byte
 		noticed, refused bool
@@ -353,11 +354,13 @@ func TestADamagedRunHistoryDoesNotEndTheService(t *testing.T) {
 			clear(data[2*page:])
 			return data
 		}},
-		"only the start is left": {noticed: true, refused: true, damage: func(data []byte) []byte {
+		// These two pages are whole, and name others that are no longer there.
+		"only the first two pages are left": {noticed: true, damage: func(data []byte) []byte {
 			return data[:2*page]
 		}},
-		// All records are in the first half here, so nothing is lost.
-		"half is left": {damage: func(data []byte) []byte { return data[:len(data)/2] }},
+		"one and a half pages are left": {noticed: true, refused: true, damage: func(data []byte) []byte {
+			return data[:page+page/2]
+		}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			dataDir, home, folders := oldService(t)
@@ -391,6 +394,29 @@ func wantNamed(t *testing.T, made profilecopy.Copy, path string, fails bool) {
 	_, err := made.Run(t.Context())
 	if (err != nil) != fails || fails && !strings.Contains(err.Error(), path) {
 		t.Errorf("Run = %v; want an error that names %s: %t", err, path, fails)
+	}
+}
+
+// What was gone when the service first served has been reported by then.
+func TestWhatWasGoneBeforeTheServiceServedIsNotReportedAgain(t *testing.T) {
+	dataDir, home, folders := oldService(t)
+	path := filepath.Join(home, ".niac", "niac.db")
+	if err := os.Remove(path); err != nil {
+		t.Fatal(err)
+	}
+	opened(t, path, "first")
+	if _, err := copyOf(dataDir, folders).Run(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(filepath.Join(home, ".niac", scenario)); err != nil {
+		t.Fatal(err)
+	}
+	if result := run(t, dataDir, folders); !slices.Equal(result.Gone, []string{filepath.FromSlash(scenario)}) {
+		t.Fatalf("gone = %v; want %s", result.Gone, scenario)
+	}
+	opened(t, path, "")
+	if result := run(t, dataDir, folders); len(result.Gone) != 0 {
+		t.Errorf("gone = %v; want nothing", result.Gone)
 	}
 }
 
@@ -441,6 +467,12 @@ func TestWhatSomebodyPutThereBetweenTwoStartsIsKept(t *testing.T) {
 	write(t, filepath.Join(dataDir, scenario), "his change")
 	write(t, filepath.Join(dataDir, gone), "his change of one that goes")
 	write(t, filepath.Join(dataDir, "niac.db"), "his run history")
+	// All of this takes less than a tick of Linux's clock for files.
+	for _, name := range []string{scenario, gone, "niac.db"} {
+		if err := os.Chtimes(filepath.Join(dataDir, name), time.Time{}, time.Now().Add(-time.Minute)); err != nil {
+			t.Fatal(err)
+		}
+	}
 	write(t, filepath.Join(home, ".niac", scenario), "devices: [changed]\n")
 	write(t, filepath.Join(home, ".niac/library/networks/plain.yaml"), "devices: [changed]\n")
 	if err := os.Remove(filepath.Join(home, ".niac", gone)); err != nil {
