@@ -1203,9 +1203,9 @@ jobs:
         run: |
           set -euo pipefail
           cp "${{ steps.attest.outputs.bundle-path }}" \
-             niac-slsa-provenance.intoto.jsonl
+             niac-provenance.intoto.jsonl
           gh release upload "$TARGET_TAG" \
-             niac-slsa-provenance.intoto.jsonl --clobber --repo "${GITHUB_REPOSITORY}"
+             niac-provenance.intoto.jsonl --clobber --repo "${GITHUB_REPOSITORY}"
 
       # Fails when a breaking change is not on the page, which leaves the
       # release a draft.

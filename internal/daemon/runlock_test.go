@@ -104,7 +104,13 @@ func TestStoppingTheLastSimulationRaisesAWaitingRequest(t *testing.T) {
 			asked := time.Date(2026, 12, 14, 9, 0, 0, 0, time.UTC)
 			if err := update.SaveRequest(
 				dataDir,
-				update.Request{Action: action, Trigger: update.TriggerRequest, RequestedAt: asked, By: "admin"},
+				update.Request{
+					Action:      action,
+					Version:     "0.1.0",
+					Trigger:     update.TriggerRequest,
+					RequestedAt: asked,
+					By:          "admin",
+				},
 			); err != nil {
 				t.Fatal(err)
 			}
@@ -112,7 +118,8 @@ func TestStoppingTheLastSimulationRaisesAWaitingRequest(t *testing.T) {
 				t.Fatal(err)
 			}
 			req, ok, err := update.TakeRequest(dataDir)
-			if err != nil || !ok || !req.RequestedAt.After(asked) || req.By != reraisedBy || req.Action != action {
+			if err != nil || !ok || !req.RequestedAt.After(asked) || req.By != reraisedBy || req.Action != action ||
+				req.Version != "0.1.0" {
 				t.Fatalf("request after the stop = %+v %v %v, want a fresh %s from the daemon", req, ok, err, action)
 			}
 		})

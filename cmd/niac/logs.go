@@ -104,7 +104,7 @@ The --filter option performs case-insensitive substring matching on log messages
 	logsTailCmd.Flags().StringVar(&options.filter, "filter", "",
 		"Filter logs by text pattern (case-insensitive)")
 	logsTailCmd.Flags().StringVar(&options.api, "api", "",
-		"Daemon API address (default: "+cliclient.DefaultBaseURL+", or NIAC_API_URL)")
+		"Daemon API address (default: NIAC_API_URL, or the daemon on this host)")
 	logsTailCmd.Flags().StringVar(&options.caCert, "cacert", "",
 		"Daemon certificate to trust (default: the local daemon's own, when visible)")
 	logsTailCmd.Flags().BoolVar(&options.jsonOutput, "json", false,

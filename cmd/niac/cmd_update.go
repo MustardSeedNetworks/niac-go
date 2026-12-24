@@ -3,9 +3,6 @@
 package main
 
 import (
-	"context"
-	"errors"
-	"fmt"
 	"io"
 	"log/slog"
 	"os/user"
@@ -16,7 +13,7 @@ import (
 	"strings"
 
 	"github.com/MustardSeedNetworks/roots/pkg/credstore"
-	"github.com/MustardSeedNetworks/roots/pkg/instance"
+	"github.com/MustardSeedNetworks/roots/pkg/httpserver"
 	"github.com/MustardSeedNetworks/roots/pkg/securedir"
 	"github.com/MustardSeedNetworks/roots/pkg/update"
 	"github.com/spf13/cobra"
@@ -128,8 +125,9 @@ func updateCLI(out io.Writer, info versionInfo, dataDir string, trust securedir.
 		Running:       info.version,
 		DataDir:       dataDir,
 		DataDirTrust:  trust,
+		ServiceDirs:   serviceDirsOf(dataDir).all(),
 		SetupComplete: setupComplete(dataDir),
-		DaemonHealth:  daemonHealth(dataDir),
+		DaemonHealth:  update.ServiceHealth(dataDir, servedPin(dataDir)),
 		Extend:        updatepolicy.Extend,
 		Log:           slog.Default(),
 		Out:           out,
@@ -200,26 +198,18 @@ func setupComplete(dataDir string) func() (bool, error) {
 	}
 }
 
-// daemonHealth asks the restarted service, at the port it published in its
-// instance lock and over the certificate the CLI pins, for /__version: it
-// must report the target version with the web UI embedded.
-func daemonHealth(dataDir string) func(context.Context, string) error {
-	return func(ctx context.Context, want string) error {
-		holder, running, err := instance.Probe(dataDir)
-		switch {
-		case err != nil:
-			return err
-		case !running || holder.Port == 0:
-			return errors.New("the service is not serving its API yet")
+// servedPin is the fingerprint of the certificate the daemon on dataDir serves:
+// the one it published with its local credential, or else, before setup, that of
+// the certificate found on this host.
+func servedPin(dataDir string) func() (string, error) {
+	return func() (string, error) {
+		if cred, err := api.ReadCLICredential(dataDir); err == nil && cred.TLSFingerprint != "" {
+			return cred.TLSFingerprint, nil
 		}
-		client, err := newCLIClient(fmt.Sprintf("https://127.0.0.1:%d", holder.Port), "")
+		cert, err := findDaemonCert()
 		if err != nil {
-			return err
+			return "", err
 		}
-		build, err := client.Version(ctx)
-		if err != nil {
-			return err
-		}
-		return update.CheckBuild(want, build.Version, build.UIBuildHash)
+		return httpserver.FingerprintPEM(cert.pem)
 	}
 }

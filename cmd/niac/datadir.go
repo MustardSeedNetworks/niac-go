@@ -24,19 +24,38 @@ type serviceDirs struct {
 	cert string
 }
 
-// resolveServiceDirs canonicalises the data directory and the certificate
-// directory api.CertLocator chooses, without touching them.
+// serviceDirsOf names the directories of a service on dataDir: that one, and the
+// certificate directory api.CertLocator chooses. The update verb has the same
+// list checked before it stops the service (update.CLI.ServiceDirs), and runs in
+// a task of its own, so what the service's own settings name comes first.
+func serviceDirsOf(dataDir string) serviceDirs {
+	return serviceDirs{data: dataDir, cert: api.CertLocator(certDirIn(serviceEnvironment())).Resolve().Dir}
+}
+
+// certDirIn returns the certificate directory that env sets, or "". Windows
+// ignores the case of a variable's name.
+func certDirIn(env []string) string {
+	for _, entry := range env {
+		if name, value, _ := strings.Cut(entry, "="); strings.EqualFold(name, api.CertDirEnv) {
+			return value
+		}
+	}
+	return ""
+}
+
+// resolveServiceDirs canonicalises serviceDirsOf without touching them.
 func resolveServiceDirs(dataDir string, opts securedir.Options) (serviceDirs, error) {
 	// The Locator would resolve a relative value against the service's working
 	// directory, System32, which is never what the operator meant.
 	if dir := os.Getenv(api.CertDirEnv); dir != "" && !filepath.IsAbs(dir) {
 		return serviceDirs{}, fmt.Errorf("%s=%q is relative; set it to an absolute path", api.CertDirEnv, dir)
 	}
-	data, err := securedir.Canonical(dataDir, opts)
+	named := serviceDirsOf(dataDir)
+	data, err := securedir.Canonical(named.data, opts)
 	if err != nil {
 		return serviceDirs{}, fmt.Errorf("resolve data directory: %w", err)
 	}
-	cert, err := securedir.Canonical(api.CertLocator("").Resolve().Dir, opts)
+	cert, err := securedir.Canonical(named.cert, opts)
 	if err != nil {
 		return serviceDirs{}, fmt.Errorf("resolve certificate directory: %w", err)
 	}

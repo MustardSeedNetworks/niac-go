@@ -129,7 +129,8 @@ func (i install) update() {
 func (i install) rollBack() {
 	i.t.Helper()
 	request := update.Request{
-		Action: update.ActionRollback, Trigger: update.TriggerRequest, RequestedAt: time.Now(), By: "admin",
+		Action: update.ActionRollback, Version: "0.1.0",
+		Trigger: update.TriggerRequest, RequestedAt: time.Now(), By: "admin",
 	}
 	if err := update.SaveRequest(i.dataDir, request); err != nil {
 		i.t.Fatal(err)
@@ -558,7 +559,8 @@ func TestFailedRollbackKeepsWhatChangedMeanwhile(t *testing.T) {
 		return errors.New("not healthy")
 	}
 	request := update.Request{
-		Action: update.ActionRollback, Trigger: update.TriggerRequest, RequestedAt: time.Now(), By: "admin",
+		Action: update.ActionRollback, Version: "0.1.0",
+		Trigger: update.TriggerRequest, RequestedAt: time.Now(), By: "admin",
 	}
 	if err := update.SaveRequest(i.dataDir, request); err != nil {
 		t.Fatal(err)

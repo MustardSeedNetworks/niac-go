@@ -2,9 +2,11 @@ package main
 
 import (
 	"errors"
+	"io"
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"testing"
 
 	"github.com/MustardSeedNetworks/roots/pkg/securedir"
@@ -42,6 +44,44 @@ func TestPrepareServiceDirsCreatesPrivateDirs(t *testing.T) {
 	}
 	if _, err = prepareServiceDirs(filepath.Join(programData, "NiAC"), opts); err != nil {
 		t.Fatalf("second start over the prepared directories: %v", err)
+	}
+}
+
+// The update refuses what the service would not start on, so both look at the same
+// directories, a certificate directory kept elsewhere included.
+func TestTheUpdaterChecksWhatTheServiceVerifies(t *testing.T) {
+	opts := testDirOptions(t)
+	dataDir := filepath.Join(serviceTree(t), "NiAC")
+	for _, certDir := range []string{filepath.Join(dataDir, "certs"), filepath.Join(t.TempDir(), "certs")} {
+		t.Setenv("NIAC_CERT_DIR", certDir)
+		verified, err := prepareServiceDirs(dataDir, opts)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var checked []string
+		for _, dir := range updateCLI(io.Discard, versionInfo{}, dataDir, opts).ServiceDirs {
+			resolved, resolveErr := securedir.Canonical(dir, opts)
+			if resolveErr != nil {
+				t.Fatal(resolveErr)
+			}
+			checked = append(checked, resolved)
+		}
+		if !slices.Equal(checked, verified.all()) {
+			t.Errorf("the updater checks %v, the service verifies %v", checked, verified.all())
+		}
+	}
+}
+
+// The updater runs in a task of its own, so it reads what is set for the service.
+func TestTheServicesOwnCertificateDirectoryIsRead(t *testing.T) {
+	for want, env := range map[string][]string{
+		"":         {"NIAC_LISTEN_ADDR=0.0.0.0:8445", "NIAC_CERT_DIR_OLD=D:\\old"},
+		`D:\certs`: {"", "NIAC_LISTEN_ADDR=0.0.0.0:8445", `Niac_Cert_Dir=D:\certs`},
+		`D:\a=b`:   {`NIAC_CERT_DIR=D:\a=b`},
+	} {
+		if got := certDirIn(env); got != want {
+			t.Errorf("certDirIn(%q) = %q, want %q", env, got, want)
+		}
 	}
 }
 
