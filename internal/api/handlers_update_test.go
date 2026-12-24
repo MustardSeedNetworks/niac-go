@@ -583,22 +583,43 @@ func TestUpdateInstallStartsTheTrigger(t *testing.T) {
 	}
 }
 
-// TestUpdateInstallTriggerFails: the request stands when the trigger does not
-// start, because the trigger's daily run still takes it.
-func TestUpdateInstallTriggerFails(t *testing.T) {
-	h, dataDir := updateStepUpHarness(t, "v1.3.0", update.Settings{Mode: update.ModeCheck})
-	h.server.startUpdateTrigger = func(context.Context) error {
-		return errors.New("schtasks: access denied")
-	}
-	rec := h.install(true)
-	if rec.Code != http.StatusAccepted {
-		t.Fatalf("status = %d, want %d; body=%s", rec.Code, http.StatusAccepted, rec.Body)
-	}
-	if _, pending, err := update.PendingRequest(dataDir); err != nil || !pending {
-		t.Fatalf("request pending = %v (%v), want true", pending, err)
-	}
-	if logs := h.logs.String(); !strings.Contains(logs, "event=update.trigger_failed") {
-		t.Fatalf("a trigger that did not start must be logged:\n%s", logs)
+// TestUpdateTriggerFails: a request whose updater does not start is withdrawn. The
+// updater's daily run would take it, and going back discards what was saved since.
+// The administrator can ask again.
+func TestUpdateTriggerFails(t *testing.T) {
+	install, installDir := updateStepUpHarness(t, "v1.3.0", update.Settings{Mode: update.ModeCheck})
+	back, backDir, _ := rollbackHarness(t, keptUpdate)
+	for name, tt := range map[string]struct {
+		h       *stepUpHarness
+		dataDir string
+		ask     func() *httptest.ResponseRecorder
+	}{
+		"install":  {install, installDir, func() *httptest.ResponseRecorder { return install.install(true) }},
+		"rollback": {back, backDir, func() *httptest.ResponseRecorder { return back.askUpdate("rollback", true) }},
+	} {
+		t.Run(name, func(t *testing.T) {
+			tt.h.server.startUpdateTrigger = func(context.Context) error {
+				if _, waiting, err := update.PendingRequest(tt.dataDir); err != nil || !waiting {
+					t.Errorf("request pending at the start = %v (%v), want true", waiting, err)
+				}
+				return errors.New("schtasks: access denied")
+			}
+			rec := tt.ask()
+			if rec.Code != http.StatusInternalServerError ||
+				!strings.Contains(rec.Body.String(), "Nothing was changed.") {
+				t.Fatalf("status = %d; body=%s; want a refusal that says nothing changed", rec.Code, rec.Body)
+			}
+			if _, waiting, err := update.PendingRequest(tt.dataDir); err != nil || waiting {
+				t.Fatalf("request pending = %v (%v), want false", waiting, err)
+			}
+			if logs := tt.h.logs.String(); !strings.Contains(logs, "event=update.trigger_failed") {
+				t.Fatalf("a trigger that did not start must be logged:\n%s", logs)
+			}
+			tt.h.server.startUpdateTrigger = func(context.Context) error { return nil }
+			if rec = tt.ask(); rec.Code != http.StatusAccepted {
+				t.Fatalf("asked again: status = %d; body=%s", rec.Code, rec.Body)
+			}
+		})
 	}
 }
 
