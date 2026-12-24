@@ -54,9 +54,9 @@ func (s *Stack) initSNMPAgent(device *config.Device) {
 		err := agent.LoadWalkFile(include.WalkFile)
 		if err != nil && debugLevel >= 1 {
 			logging.Debugf(
-				"SNMP: failed to load walk file for %s (%s): %v",
+				"SNMP: %s serves no data from community walk %s: %v",
 				device.Name,
-				include.Community,
+				include.WalkFile,
 				err,
 			)
 		}

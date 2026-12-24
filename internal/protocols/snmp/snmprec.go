@@ -150,7 +150,7 @@ func parseSnmprec(reader *bufio.Reader) ([]WalkEntry, error) {
 func parseSnmprecLine(line string) (*WalkEntry, error) {
 	fields := strings.SplitN(line, snmprecFieldSeparator, snmprecFieldCount)
 	if len(fields) != snmprecFieldCount {
-		return nil, fmt.Errorf("%w: %s", ErrInvalidSnmprecLine, line)
+		return nil, ErrInvalidSnmprecLine
 	}
 
 	fields[0] = strings.TrimSpace(fields[0])
