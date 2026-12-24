@@ -190,7 +190,12 @@ jobs:
           - 'cmd/niac/datadir*'
           - 'cmd/niac/setup*'
           - 'cmd/niac/cert_dir.go'
+          - 'cmd/niac/cmd_update.go'
+          - 'cmd/niac/instance_lock.go'
+          - 'internal/daemon/recovery.go'
           - 'internal/daemon/schema_migration*'
+          - 'internal/libraryroot/**'
+          - 'internal/profilecopy/**'
           - 'internal/attachpolicy/**'
           - 'internal/api/tokenstore/**'
           - 'internal/templates/**'
@@ -419,6 +424,7 @@ jobs:
           go build -trimpath -buildvcs=false -ldflags $ldflags -o $exe ./cmd/niac
           if ($LASTEXITCODE -ne 0) { throw "go build failed" }
           "exe=$exe" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "built=$version" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
           "msi=$(Join-Path $env:RUNNER_TEMP 'niac-windows-amd64.msi')" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
           # A shallow checkout describes as a bare commit; an MSI version is x.y.z.
           $msiVersion = if ($version -match '^v?\d+\.\d+\.\d+') { $version } else { "0.0.0" }
@@ -585,6 +591,8 @@ jobs:
         shell: powershell
         env:
           EXE: ${{ steps.build.outputs.exe }}
+          CGO_ENABLED: "0"
+          NIAC_TEST_SERVICE_VERSION: ${{ steps.build.outputs.built }}
         run: |
           $ErrorActionPreference = "Stop"
           function Query([string]$want) {
@@ -621,6 +629,9 @@ jobs:
           Niac @("service", "start")
           Query "RUNNING"
           Niac @("service", "status")
+          # The question an update asks before it keeps a new release.
+          go test -count=1 -v ./cmd/niac -run '^TestTheUpdaterFindsTheRunningService$'
+          if ($LASTEXITCODE -ne 0) { throw "the updater does not find the running service" }
           Niac @("service", "stop")
           Query "STOPPED"
 
