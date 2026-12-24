@@ -377,10 +377,18 @@ func startServiceDaemon(
 // this release, at the latest at v1.0.0.
 func copyFromProfile(ctx context.Context, profile profilecopy.Copy) error {
 	result, err := profile.Run(ctx)
+	old := filepath.Dir(profile.Folders[0].From)
+	if result.Aside != "" {
+		logging.Warningf("Files that were in the way of the ones from %s are in %s now: somebody had changed them "+
+			"since an earlier start, or the earlier release no longer has them", old, result.Aside)
+	}
+	if len(result.Gone) > 0 {
+		logging.Warningf("Files that an earlier start found in %s are no longer there. If it had copied them, they "+
+			"are still in %s: %s", old, daemon.DefaultDataDir(), strings.Join(result.Gone, ", "))
+	}
 	if err != nil {
 		return fmt.Errorf("bring over the files of an earlier release: %w", err)
 	}
-	old := filepath.Dir(profile.Folders[0].From)
 	if result.Copied > 0 {
 		logging.Infof("Copied %d files of an earlier release from %s to %s. The old ones are still there.",
 			result.Copied, old, daemon.DefaultDataDir())
@@ -388,10 +396,6 @@ func copyFromProfile(ctx context.Context, profile profilecopy.Copy) error {
 	if len(result.Kept) > 0 {
 		logging.Warningf("Did not copy %d files of an earlier release, because %s has other ones of the same "+
 			"name: %s", len(result.Kept), daemon.DefaultDataDir(), strings.Join(result.Kept, ", "))
-	}
-	if result.Aside != "" {
-		logging.Warningf("Moved files to %s that were in the way of the ones from %s: somebody had changed them "+
-			"since an earlier start, or they are no longer there", result.Aside, old)
 	}
 	if result.Unread != nil {
 		logging.Warningf("Could not see whether an earlier release has saved anything in %s since its files were "+

@@ -22,6 +22,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"runtime/debug"
 	"slices"
 	"strings"
 	"time"
@@ -94,8 +95,13 @@ type Result struct {
 	// Kept are the files of the old place that were not brought over, because the
 	// data directory has another file of that name.
 	Kept []string
-	// Aside is the folder with what was in the way of the copy, if anything was.
+	// Aside is the folder with what was in the way of the copy, if anything was: at
+	// this start, or at earlier ones, which may have been cut off before they could
+	// say so. It is set after an error as well.
 	Aside string
+	// Gone are files that an earlier start found in the old place and that are no
+	// longer there. The data directory may still have them.
+	Gone []string
 	// Unread is why the old place could not be compared, after the service has
 	// served and no longer needs it.
 	Unread error
@@ -155,43 +161,28 @@ type stamp struct {
 // the next call goes on where this one stopped.
 func (c Copy) Run(ctx context.Context) (Result, error) {
 	var result Result
-	if _, err := os.Lstat(filepath.Join(c.DataDir, markerName)); err == nil {
-		err = c.compare(ctx, &result.Unread)
+	served, err := isThere(filepath.Join(c.DataDir, markerName))
+	if err != nil {
 		return result, err
-	} else if !errors.Is(err, fs.ErrNotExist) {
+	}
+	if served {
+		err = c.compare(ctx, &result)
 		return result, err
 	}
 	folders, err := c.toCopy(&result)
-	if err != nil || len(folders) == 0 {
+	if err != nil {
 		return result, err
+	}
+	// With a note, what the old place no longer has is worth a word.
+	if noted, statErr := isThere(filepath.Join(c.DataDir, noteName)); statErr != nil || !noted && len(folders) == 0 {
+		return result, statErr
 	}
 	copier := copier{
 		dataDir: c.DataDir, oldPaths: oldPaths(folders), result: &result,
 		aside: filepath.Join(c.DataDir, replacedName, time.Now().UTC().Format("20060102T150405.000000000Z")),
 	}
-	// Before anything is written: behind a link are files that are not the copy's.
-	for _, folder := range folders {
-		if err = copier.refuseLinks(ctx, folder); err != nil {
-			return result, err
-		}
-	}
-	// What a cut left of a large file would count against the room for it.
-	if err = copier.removePart(); err != nil {
+	if copier.state, err = copier.begin(ctx, c, folders); err != nil {
 		return result, err
-	}
-	if copier.state, err = copier.remember(ctx, c.Folders); err != nil {
-		return result, err
-	}
-	if err = copier.checkRoom(ctx, folders, c.Free); err != nil {
-		return result, err
-	}
-	if err = copier.writeJSON(ctx, noteName, copier.state); err != nil {
-		return result, err
-	}
-	for _, folder := range folders {
-		if err = copier.setGoneAside(ctx, folder); err != nil {
-			return result, fmt.Errorf("move away what is no longer in %s: %w", folder.From, err)
-		}
 	}
 	for _, folder := range folders {
 		if err = copier.folder(ctx, folder); err != nil {
@@ -202,6 +193,69 @@ func (c Copy) Run(ctx context.Context) (Result, error) {
 		}
 	}
 	return result, nil
+}
+
+// begin does everything before the first file is copied.
+func (c copier) begin(ctx context.Context, whole Copy, folders []Folder) (state, error) {
+	// Before anything is written: behind a link are files that are not the copy's.
+	for _, folder := range folders {
+		if err := c.refuseLinks(ctx, folder); err != nil {
+			return c.state, err
+		}
+	}
+	// What a cut left of a large file would count against the room for it.
+	err := c.removePart()
+	if err != nil {
+		return c.state, err
+	}
+	if c.state, err = c.remember(ctx, whole.Folders); err != nil {
+		return c.state, err
+	}
+	c.result.Gone = whole.gone(c.state.Old)
+	replaced := filepath.Join(c.dataDir, replacedName)
+	if there, statErr := isThere(replaced); statErr != nil {
+		return c.state, statErr
+	} else if there {
+		c.result.Aside = replaced
+	}
+	if err = c.checkRoom(ctx, folders, whole.Free); err != nil {
+		return c.state, err
+	}
+	if err = c.writeJSON(ctx, noteName, c.state); err != nil {
+		return c.state, err
+	}
+	for _, folder := range folders {
+		if err = c.setGoneAside(ctx, folder); err != nil {
+			return c.state, fmt.Errorf("move away what is no longer in %s: %w", folder.From, err)
+		}
+	}
+	return c.state, nil
+}
+
+// gone are the files of noted that are no longer in the old place.
+func (c Copy) gone(noted map[string][]stamp) []string {
+	var names []string
+	for _, folder := range c.Folders {
+		for name := range noted {
+			relative, err := filepath.Rel(folder.To, name)
+			if err != nil || !filepath.IsLocal(relative) || slices.Contains(c.Elsewhere, folder.To) {
+				continue
+			}
+			if there, statErr := isThere(filepath.Join(folder.From, relative)); statErr == nil && !there {
+				names = append(names, name)
+			}
+		}
+	}
+	slices.Sort(names)
+	return names
+}
+
+func isThere(path string) (bool, error) {
+	_, err := os.Lstat(path)
+	if errors.Is(err, fs.ErrNotExist) {
+		return false, nil
+	}
+	return err == nil, err
 }
 
 // toCopy are the folders that are there and that the service keeps in the data
@@ -232,6 +286,9 @@ func (c Copy) Served(ctx context.Context) error {
 	} else if err != nil {
 		return err
 	}
+	for _, name := range c.gone(copied.Old) {
+		delete(copied.Old, name)
+	}
 	if err := (copier{dataDir: c.DataDir}).writeJSON(ctx, markerName, copied.Old); err != nil {
 		return err
 	}
@@ -240,28 +297,29 @@ func (c Copy) Served(ctx context.Context) error {
 
 // compare fails if an earlier release was put back after the service had served,
 // and has saved something. The service needs nothing else of the old place then,
-// so what cannot be read there goes to unread and stops nothing.
-func (c Copy) compare(ctx context.Context, unread *error) error {
+// so what cannot be read there goes to the result and stops nothing.
+func (c Copy) compare(ctx context.Context, result *Result) error {
 	var copied map[string][]stamp
-	*unread = readJSON(filepath.Join(c.DataDir, markerName), &copied)
+	started := false
+	result.Unread = readJSON(filepath.Join(c.DataDir, markerName), &copied)
+	wayOut := c.wayOut(strings.Join(c.oldPlaces(), " and "), "library, configs, ssh-host-keys, niac.db and "+markerName)
 	for _, folder := range c.Folders {
 		if copied == nil || slices.Contains(c.Elsewhere, folder.To) {
 			continue
 		}
-		if err := oldFiles(ctx, folder, unread, func(name, path string, now stamp) error {
-			if was := copied[name]; len(was) == 0 || !was[len(was)-1].same(folder, path, now) {
-				return fmt.Errorf("%w. %s The first file that differs is %s", errBoth, c.wayOut(
-					strings.Join(
-						c.oldPlaces(),
-						" and ",
-					),
-					"library, configs, ssh-host-keys, niac.db and "+markerName,
-				), path)
+		if err := oldFiles(ctx, folder, &result.Unread, func(name, path string, now stamp) error {
+			was := copied[name]
+			if len(was) == 0 || !was[len(was)-1].same(folder, path, now) {
+				return fmt.Errorf("%w. %s The first file that differs is %s", errBoth, wayOut, path)
 			}
+			started = started || folder.database && !was[len(was)-1].Modified.Equal(now.Modified)
 			return nil
 		}); err != nil {
 			return err
 		}
+	}
+	if started { // otherwise somebody has only made room
+		result.Gone = c.gone(copied)
 	}
 	return nil
 }
@@ -302,8 +360,19 @@ func (s stamp) same(folder Folder, path string, now stamp) bool {
 }
 
 // records sums up what the run history at path holds, and is empty if it cannot
-// be read.
+// be read. In a damaged file bbolt panics, or reads past the end of what it has
+// mapped, and neither may end a service that only compares.
 func records(path string) string {
+	found := ""
+	func() {
+		defer debug.SetPanicOnFault(debug.SetPanicOnFault(true))
+		defer func() { _ = recover() }()
+		found = readRecords(path)
+	}()
+	return found
+}
+
+func readRecords(path string) string {
 	db, err := bbolt.Open(path, 0, &bbolt.Options{ReadOnly: true, Timeout: historyWait})
 	if err != nil {
 		return ""
@@ -377,11 +446,7 @@ func exists(path string) (bool, error) {
 	case !info.IsDir():
 		return false, fmt.Errorf("%s: %w", parent, errNotPlain)
 	}
-	_, err := os.Lstat(path)
-	if errors.Is(err, fs.ErrNotExist) {
-		return false, nil
-	}
-	return err == nil, err
+	return isThere(path)
 }
 
 type copier struct {

@@ -325,9 +325,72 @@ func TestAnOlderReleaseThatOnlyStartedIsNoReasonToStop(t *testing.T) {
 		t.Fatalf("a start did not change the file (%v), so this shows nothing", readErr)
 	}
 	run(t, dataDir, folders)
+	if err = os.Remove(filepath.Join(home, ".niac", scenario)); err != nil {
+		t.Fatal(err)
+	}
+	if result := run(t, dataDir, folders); !slices.Equal(result.Gone, []string{filepath.FromSlash(scenario)}) {
+		t.Errorf("gone = %v; want %s, which is still in the data directory", result.Gone, scenario)
+	}
 	opened(t, path, "second")
 	if _, err = copyOf(dataDir, folders).Run(t.Context()); err == nil || !strings.Contains(err.Error(), path) {
 		t.Errorf("Run = %v; want the run history named", err)
+	}
+}
+
+// In a damaged run history bbolt does not always return an error. The service goes
+// on, or stops with a message that names the file.
+func TestADamagedRunHistoryDoesNotEndTheService(t *testing.T) {
+	const page = 4096
+	for name, test := range map[string]struct {
+		damage           func(data []byte) []byte
+		noticed, refused bool
+	}{
+		"later pages are overwritten": {noticed: true, damage: func(data []byte) []byte {
+			copy(data[2*page:], bytes.Repeat([]byte{0xff}, len(data)))
+			return data
+		}},
+		"later pages are zeros": {noticed: true, damage: func(data []byte) []byte {
+			clear(data[2*page:])
+			return data
+		}},
+		"only the start is left": {noticed: true, refused: true, damage: func(data []byte) []byte {
+			return data[:2*page]
+		}},
+		// All records are in the first half here, so nothing is lost.
+		"half is left": {damage: func(data []byte) []byte { return data[:len(data)/2] }},
+	} {
+		t.Run(name, func(t *testing.T) {
+			dataDir, home, folders := oldService(t)
+			path := filepath.Join(home, ".niac", "niac.db")
+			if err := os.Remove(path); err != nil {
+				t.Fatal(err)
+			}
+			for range 40 {
+				opened(t, path, strings.Repeat("a run ", 200))
+			}
+			run(t, dataDir, folders)
+			data, err := os.ReadFile(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			damaged := string(test.damage(data))
+			write(t, path, damaged)
+			wantNamed(t, copyOf(dataDir, folders), path, test.noticed)
+			moveAway(t, dataDir, "niac.db", "profile-copied.json") // as if it had never served
+			wantNamed(t, copyOf(dataDir, folders), path, test.refused)
+			if !test.refused {
+				want(t, dataDir, map[string]string{"niac.db": damaged})
+			}
+		})
+	}
+}
+
+// wantNamed runs made, which has to fail with path in the message if fails is set.
+func wantNamed(t *testing.T, made profilecopy.Copy, path string, fails bool) {
+	t.Helper()
+	_, err := made.Run(t.Context())
+	if (err != nil) != fails || fails && !strings.Contains(err.Error(), path) {
+		t.Errorf("Run = %v; want an error that names %s: %t", err, path, fails)
 	}
 }
 
@@ -384,17 +447,19 @@ func TestWhatSomebodyPutThereBetweenTwoStartsIsKept(t *testing.T) {
 		t.Fatal(err)
 	}
 	result, err := copyOf(dataDir, folders).Run(t.Context())
-	if err != nil {
-		t.Fatal(err)
+	if err != nil || !slices.Equal(result.Gone, []string{filepath.FromSlash(gone)}) {
+		t.Fatalf("Run = %+v, %v; want %s gone", result, err, gone)
 	}
-	if again := run(t, dataDir, folders); again.Aside != "" {
-		t.Errorf("the next start moved something to %s", again.Aside)
+	// Files that a cut kept from being reported are found by the next start.
+	replaced := filepath.Join(dataDir, "profile-copy-replaced")
+	if again := run(t, dataDir, folders); again.Aside != replaced {
+		t.Errorf("the next start says %q; want %s and nothing more moved", again.Aside, replaced)
 	}
 	want(t, dataDir, map[string]string{
 		"library/new.yaml": "his own", scenario: "devices: [changed]\n", "niac.db": history(),
 		"library/networks/plain.yaml": "devices: [changed]\n",
 	})
-	if filepath.Dir(result.Aside) != filepath.Join(dataDir, "profile-copy-replaced") {
+	if filepath.Dir(result.Aside) != replaced {
 		t.Fatalf("aside = %q", result.Aside)
 	}
 	want(t, result.Aside, map[string]string{
@@ -496,8 +561,41 @@ func TestOldFilesMayBeDeletedAfterwards(t *testing.T) {
 	if err := os.Remove(filepath.Join(home, ".niac", "niac.db")); err != nil {
 		t.Fatal(err)
 	}
-	run(t, dataDir, folders)
+	if result := run(t, dataDir, folders); len(result.Gone) != 0 {
+		t.Errorf("gone = %v; no earlier release has run", result.Gone)
+	}
 	want(t, dataDir, map[string]string{"niac.db": history()})
+}
+
+// Half a library may not look like all of it.
+func TestAnOldPlaceThatGoesBeforeTheCopyIsWholeIsNamed(t *testing.T) {
+	dataDir, home, folders := oldService(t)
+	write(t, filepath.Join(dataDir, "ssh-host-keys"), "a file in the way")
+	if _, err := copyOf(dataDir, folders).Run(t.Context()); err == nil {
+		t.Fatal("a copy that could not be made passed")
+	}
+	if err := os.Remove(filepath.Join(dataDir, "ssh-host-keys")); err != nil {
+		t.Fatal(err)
+	}
+	moveAway(t, home, ".niac", "config/niac")
+	result := run(t, dataDir, folders)
+	all := []string{
+		filepath.Join(
+			"configs",
+			"inline.yaml",
+		),
+		filepath.FromSlash(scenario),
+		filepath.Join("library", "walks", "a.walk"),
+		"niac.db",
+		filepath.Join("ssh-host-keys", "1.key"),
+	}
+	if !slices.Equal(result.Gone, all) {
+		t.Errorf("gone = %v; want %v", result.Gone, all)
+	}
+	want(t, dataDir, map[string]string{"niac.db": history(), "configs/inline.yaml": "devices: []\n"})
+	if again := run(t, dataDir, folders); len(again.Gone) != 0 {
+		t.Errorf("gone = %v; want nothing more to say once it has served", again.Gone)
+	}
 }
 
 // The service can be told to keep its run history elsewhere at the first start and
