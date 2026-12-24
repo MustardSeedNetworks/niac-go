@@ -14,7 +14,6 @@ import (
 	"github.com/MustardSeedNetworks/roots/pkg/update"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/api/auth"
-	"github.com/MustardSeedNetworks/niac-go/internal/updatepolicy"
 )
 
 // The in-place update surface (ADR 0012). The daemon runs unprivileged and
@@ -318,8 +317,7 @@ func (s *Server) requestUpdateLocked(ctx context.Context, req update.Request) er
 		return nil
 	}
 	message, hint := "The updater could not be started. Nothing was changed.",
-		"Try again. If it fails again, look for the "+updatepolicy.WindowsUpdateTask+
-			" task in Task Scheduler on this computer."
+		"Try again. If it fails again, look for the NiAC Update task in Task Scheduler on this computer."
 	if _, _, takeErr := update.TakeRequest(s.cfg.DataDir); takeErr != nil {
 		err = errors.Join(err, fmt.Errorf("withdraw the update request: %w", takeErr))
 		message, hint = "The updater could not be started, and the request could not be withdrawn.",
