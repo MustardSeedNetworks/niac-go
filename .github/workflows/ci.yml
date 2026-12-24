@@ -187,6 +187,7 @@ jobs:
           - 'deploy/windows/**'
           - 'cmd/niac/cmd_service*'
           - 'cmd/niac/open*'
+          - 'cmd/niac/service_*'
           - 'cmd/niac/datadir*'
           - 'cmd/niac/setup*'
           - 'cmd/niac/cert_dir.go'
