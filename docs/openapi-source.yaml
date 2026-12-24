@@ -183,7 +183,8 @@ operations:
       `update-request.json` for the root-owned trigger, which verifies and
       installs the newest release; a running simulation holds it until the
       last one stops. Answers 202 with the state. Logged as
-      event=update.requested.
+      event=update.requested. 500 when the updater cannot be started; the request
+      is then withdrawn.
     tags: [Updates]
   POST /api/v1/update/rollback:
     summary: Ask the host to go back to the previous version
@@ -194,7 +195,8 @@ operations:
       409 when that is not the version kept now, when no update can be taken
       back (`rollback` in the state is null) or while a simulation runs. Works with updates off. The root-owned trigger restores
       the release and the data it kept. Answers 202 with the state. Logged as
-      event=update.rollback_requested.
+      event=update.rollback_requested. 500 when the updater cannot be started; the request
+      is then withdrawn.
     tags: [Updates]
   POST /api/v1/auth/step-up:
     summary: Re-enter the password to confirm a sensitive action

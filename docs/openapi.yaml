@@ -4860,7 +4860,7 @@ paths:
     /api/v1/update/install:
         post:
             description: |
-                Admin scope, a CSRF token and, from a browser session, a step-up token in `X-Niac-Step-Up` (ADR 0010); an API token is refused. 409 unless the mode is check or automatic and the last check found a newer release. Writes `update-request.json` for the root-owned trigger, which verifies and installs the newest release; a running simulation holds it until the last one stops. Answers 202 with the state. Logged as event=update.requested.
+                Admin scope, a CSRF token and, from a browser session, a step-up token in `X-Niac-Step-Up` (ADR 0010); an API token is refused. 409 unless the mode is check or automatic and the last check found a newer release. Writes `update-request.json` for the root-owned trigger, which verifies and installs the newest release; a running simulation holds it until the last one stops. Answers 202 with the state. Logged as event=update.requested. 500 when the updater cannot be started; the request is then withdrawn.
             operationId: postApiV1UpdateInstall
             responses:
                 "401":
@@ -4908,7 +4908,7 @@ paths:
     /api/v1/update/rollback:
         post:
             description: |
-                Admin scope, a CSRF token and, from a browser session, a step-up token in `X-Niac-Step-Up` (ADR 0010); an API token is refused. Body `{version}`, the version in `rollback` that the administrator confirmed. 409 when that is not the version kept now, when no update can be taken back (`rollback` in the state is null) or while a simulation runs. Works with updates off. The root-owned trigger restores the release and the data it kept. Answers 202 with the state. Logged as event=update.rollback_requested.
+                Admin scope, a CSRF token and, from a browser session, a step-up token in `X-Niac-Step-Up` (ADR 0010); an API token is refused. Body `{version}`, the version in `rollback` that the administrator confirmed. 409 when that is not the version kept now, when no update can be taken back (`rollback` in the state is null) or while a simulation runs. Works with updates off. The root-owned trigger restores the release and the data it kept. Answers 202 with the state. Logged as event=update.rollback_requested. 500 when the updater cannot be started; the request is then withdrawn.
             operationId: postApiV1UpdateRollback
             responses:
                 "401":

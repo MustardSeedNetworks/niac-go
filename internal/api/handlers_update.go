@@ -14,6 +14,7 @@ import (
 	"github.com/MustardSeedNetworks/roots/pkg/update"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/api/auth"
+	"github.com/MustardSeedNetworks/niac-go/internal/updatepolicy"
 )
 
 // The in-place update surface (ADR 0012). The daemon runs unprivileged and
@@ -226,7 +227,7 @@ func (s *Server) handleUpdateInstall(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	user := auth.UserFromContext(r.Context())
-	err = s.saveUpdateRequest(update.Request{Action: update.ActionInstall, By: user})
+	err = s.requestUpdateLocked(r.Context(), update.Request{Action: update.ActionInstall, By: user})
 	s.updateMu.Unlock()
 	if err != nil {
 		writeAPIError(w, r, err)
@@ -235,7 +236,6 @@ func (s *Server) handleUpdateInstall(w http.ResponseWriter, r *http.Request) {
 	s.logger.InfoContext(r.Context(), "update requested",
 		"event", "update.requested", "user", user, "running", avail.Running, "latest", avail.Latest,
 		"run_active", s.runActive())
-	s.triggerUpdate(r.Context())
 	s.writeUpdateState(w, r, http.StatusAccepted)
 }
 
@@ -274,7 +274,8 @@ func (s *Server) handleUpdateRollback(w http.ResponseWriter, r *http.Request) {
 	}
 	user := auth.UserFromContext(r.Context())
 	s.updateMu.Lock()
-	err = s.saveUpdateRequest(update.Request{Action: update.ActionRollback, By: user, Version: point.Version})
+	err = s.requestUpdateLocked(r.Context(),
+		update.Request{Action: update.ActionRollback, By: user, Version: point.Version})
 	s.updateMu.Unlock()
 	if err != nil {
 		writeAPIError(w, r, err)
@@ -283,13 +284,18 @@ func (s *Server) handleUpdateRollback(w http.ResponseWriter, r *http.Request) {
 	s.logger.InfoContext(r.Context(), "update rollback requested",
 		"event", "update.rollback_requested", "user", user,
 		"running", point.ReplacedBy, "restores", point.Version, "since", point.At)
-	s.triggerUpdate(r.Context())
 	s.writeUpdateState(w, r, http.StatusAccepted)
 }
 
-// saveUpdateRequest leaves a request for the update trigger, unless one waits
-// already: it would be lost. The caller holds updateMu.
-func (s *Server) saveUpdateRequest(req update.Request) error {
+// updateStartTimeout bounds starting the updater, which only asks the task
+// scheduler to run it.
+const updateStartTimeout = 10 * time.Second
+
+// requestUpdateLocked leaves a request for the updater, unless one waits already
+// (it would be lost), and starts the updater on it. If that fails it withdraws the
+// request: the updater's daily run would take one left behind, and a rollback then
+// discards everything saved since. Callers hold updateMu.
+func (s *Server) requestUpdateLocked(ctx context.Context, req update.Request) error {
 	_, waiting, err := update.PendingRequest(s.cfg.DataDir)
 	if err != nil {
 		return updateFileUnreadable(err)
@@ -298,23 +304,30 @@ func (s *Server) saveUpdateRequest(req update.Request) error {
 		return errUpdateWaiting
 	}
 	req.Trigger, req.RequestedAt = update.TriggerRequest, time.Now().UTC()
-	err = update.SaveRequest(s.cfg.DataDir, req)
-	if err != nil {
+	if err = update.SaveRequest(s.cfg.DataDir, req); err != nil {
 		return apierr.Wrap(err, apierr.Internal, "The update request could not be saved.",
 			"Check that the service account can write its data directory; the service log names the file.")
 	}
-
-	return nil
-}
-
-func (s *Server) triggerUpdate(ctx context.Context) {
 	if s.startUpdateTrigger == nil {
-		return
+		return nil
 	}
-	if err := s.startUpdateTrigger(ctx); err != nil {
-		s.logger.WarnContext(ctx, "the update trigger did not start; its daily run takes the request",
-			"event", "update.trigger_failed", "error", err)
+	// A browser that goes away must not stop the start halfway.
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), updateStartTimeout)
+	defer cancel()
+	if err = s.startUpdateTrigger(ctx); err == nil {
+		return nil
 	}
+	message, hint := "The updater could not be started. Nothing was changed.",
+		"Try again. If it fails again, look for the "+updatepolicy.WindowsUpdateTask+
+			" task in Task Scheduler on this computer."
+	if _, _, takeErr := update.TakeRequest(s.cfg.DataDir); takeErr != nil {
+		err = errors.Join(err, fmt.Errorf("withdraw the update request: %w", takeErr))
+		message, hint = "The updater could not be started, and the request could not be withdrawn.",
+			"The updater's daily run may still take it. The service log says why it could not be withdrawn."
+	}
+	s.logger.ErrorContext(ctx, "the updater did not start",
+		"event", "update.trigger_failed", "user", req.By, "action", string(req.Action), "error", err)
+	return apierr.Wrap(err, apierr.Internal, message, hint)
 }
 
 func (s *Server) writeUpdateState(w http.ResponseWriter, r *http.Request, status int) {
