@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { required } from '../test/required';
 
 // Mock fetch globally
@@ -152,6 +152,58 @@ describe('API Client', () => {
 
       const { fetchVersion } = await import('./client');
       await expect(fetchVersion()).rejects.toThrow('Request timeout');
+    });
+  });
+
+  describe('giving up on a request', () => {
+    // Like fetch itself: no answer until the signal it was given aborts.
+    const neverAnswers = (_url: string, init: RequestInit) =>
+      new Promise((_resolve, reject) => {
+        init.signal?.addEventListener('abort', () =>
+          reject(new DOMException('Aborted', 'AbortError')),
+        );
+      });
+
+    it('stops a request the daemon does not answer in 30 seconds', async () => {
+      vi.useFakeTimers();
+      onTestFinished(() => {
+        vi.useRealTimers();
+      });
+      mockFetch.mockImplementation(neverAnswers);
+
+      const { request } = await import('./requestCore');
+      const settled = vi.fn();
+      const pending = request('/api/v1/version').catch(settled);
+
+      await vi.advanceTimersByTimeAsync(29_999);
+      expect(settled).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(1);
+      await pending;
+
+      expect(settled).toHaveBeenCalledWith(expect.objectContaining({ code: 'TIMEOUT_ERROR' }));
+      expect(mockFetch).toHaveBeenCalledTimes(1);
+    });
+
+    it('reports the abort, not a timeout, when the caller cancels', async () => {
+      mockFetch.mockImplementation(neverAnswers);
+      const caller = new AbortController();
+
+      const { request } = await import('./requestCore');
+      const pending = request('/api/v1/version', { signal: caller.signal });
+      await vi.waitFor(() => expect(mockFetch).toHaveBeenCalledTimes(1));
+      caller.abort();
+
+      await expect(pending).rejects.toMatchObject({ name: 'AbortError' });
+      expect(mockFetch).toHaveBeenCalledTimes(1);
+    });
+
+    it('sends nothing when the caller had already cancelled', async () => {
+      const { request } = await import('./requestCore');
+
+      await expect(
+        request('/api/v1/version', { signal: AbortSignal.abort() }),
+      ).rejects.toMatchObject({ name: 'AbortError' });
+      expect(mockFetch).not.toHaveBeenCalled();
     });
   });
 

@@ -42,9 +42,6 @@ function renderPage() {
   );
 }
 
-// The page and its walk-profile creator render slowly on a loaded runner.
-vi.setConfig({ testTimeout: 20_000 });
-
 beforeEach(() => {
   analyzeWalk.mockReset();
   scope.value = 'admin';

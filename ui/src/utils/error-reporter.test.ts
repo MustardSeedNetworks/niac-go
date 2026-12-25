@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AUTH_FAILURE_EVENT } from '../api/requestCore';
 
 const mockFetch = vi.fn();
@@ -23,6 +23,10 @@ describe('client error reporter', () => {
     vi.stubEnv('DEV', false);
     const { resetSession } = await import('../api/requestCore');
     resetSession();
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
   });
 
   it('sends the report with the session cookie and the CSRF header', async () => {

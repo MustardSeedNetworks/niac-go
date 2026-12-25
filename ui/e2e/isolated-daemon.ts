@@ -1,10 +1,10 @@
 import { type ChildProcess, execFileSync, spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, open, readFile, rm, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { resolve } from 'node:path';
-import { type APIRequestContext, type BrowserContext, expect } from '@playwright/test';
+import { type APIRequestContext, type BrowserContext, expect, test } from '@playwright/test';
 import { TEST_CREDENTIALS, tokenFileContent } from './helpers/auth';
 
 async function unusedPort(): Promise<number> {
@@ -77,7 +77,9 @@ export async function withIsolatedDaemon(
         ? ['--attachment-policy-file', resolve(root, 'attachment-policy.conf')]
         : []),
     ];
+    const logFile = resolve(root, 'daemon.log');
     const launch = async (): Promise<RunningDaemon> => {
+      const log = await open(logFile, 'w');
       const daemon = spawn(resolve('../niac'), args, {
         env: {
           ...process.env,
@@ -85,7 +87,7 @@ export async function withIsolatedDaemon(
           NIAC_LIBRARY_ROOT: resolve(root, 'library'),
           NIAC_E2E_DRY_RUN_SIMULATION: dryRunSimulation ? '1' : '',
         },
-        stdio: 'ignore',
+        stdio: ['ignore', log.fd, log.fd],
       });
       const running = {
         daemon,
@@ -96,7 +98,7 @@ export async function withIsolatedDaemon(
         processError = error;
       });
       try {
-        await once(daemon, 'spawn');
+        await once(daemon, 'spawn').finally(() => log.close());
         await expect
           .poll(async () => {
             if (processError) throw processError;
@@ -110,7 +112,14 @@ export async function withIsolatedDaemon(
           })
           .toBe(true);
       } catch (error) {
-        await stopIsolatedDaemon(running.daemon, running.closed);
+        try {
+          await stopIsolatedDaemon(running.daemon, running.closed);
+        } finally {
+          await test.info().attach('isolated-daemon.log', {
+            body: await readFile(logFile),
+            contentType: 'text/plain',
+          });
+        }
         throw error;
       }
       return running;

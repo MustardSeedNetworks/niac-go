@@ -6,7 +6,7 @@
  * Rendered on the unknown-route page, the cheapest page that still has the
  * whole shell around it.
  */
-import { configure, render, screen, waitFor, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import App from './App';
@@ -58,11 +58,6 @@ vi.mock('./api/requestCore', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   deduplicatedGet: vi.fn(async () => ({ scope: 'admin' })),
 }));
-
-configure({ asyncUtilTimeout: 5000 });
-// The first render of the whole shell resolves its lazy chunks under coverage, which
-// takes most of vitest's 5 s default on a loaded runner (see App.primaryAction.test.tsx).
-vi.setConfig({ testTimeout: 20_000 });
 
 // Lazy pages resolve for the first time under coverage; see App.primaryAction.
 const SLOW_ROUTE_MS = 20_000;

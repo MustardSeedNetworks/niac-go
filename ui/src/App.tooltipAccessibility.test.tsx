@@ -1,5 +1,5 @@
 import { expectNoAxeViolations } from '@mustardseednetworks/ui-shared/test/a11y';
-import { act, configure, render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import App from './App';
 import { ScopeProvider } from './contexts/ScopeContext';
@@ -88,8 +88,6 @@ function describe_(el: Element): string {
 // a page's title measures the page and not Vite compiling it.
 import.meta.glob('./pages/*Page.tsx', { eager: true });
 
-configure({ asyncUtilTimeout: 5000 });
-
 afterEach(() => {
   vi.clearAllMocks();
 });
@@ -151,7 +149,12 @@ describe('tooltips and control names', () => {
 
     const descriptions = [...document.querySelectorAll('[role="tooltip"]')];
     expect(descriptions.length).toBeGreaterThan(0);
+    // The connection status is not a control: the rail reads its detail out in the
+    // status itself, so its tooltip only repeats it for the pointer.
+    const railStatus = screen.queryAllByTestId('rail-status').map((el) => el.textContent ?? '');
     for (const description of descriptions) {
+      const text = description.textContent ?? '';
+      if (railStatus.some((status) => status.includes(text))) continue;
       const triggers = [...container.querySelectorAll('[aria-describedby]')].filter((element) =>
         element.getAttribute('aria-describedby')?.split(/\s+/).includes(description.id),
       );
