@@ -24,13 +24,13 @@ export function AuthCard({ title, subtitle, titleTestId, children }: AuthCardPro
       >
         <div className="mb-6 flex flex-col items-center text-center">
           <ProductMark size="lg" />
-          <h1 className="heading-1 mt-3 font-display">{t('app.title')}</h1>
+          <h1 className="heading-1 mt-3">{t('app.title')}</h1>
           <p className="text-sm text-text-muted">{t('app.tagline')}</p>
         </div>
         <h2
           id={titleTestId}
           data-testid={titleTestId}
-          className="heading-3 flex items-center gap-2 font-display"
+          className="heading-3 flex items-center gap-2"
         >
           <Lock aria-hidden="true" className="h-5 w-5 text-brand-primary" />
           {title}
