@@ -315,47 +315,71 @@ func TestVirtualRadio_SwitchedOffIsRefusedByName(t *testing.T) {
 	sameHost(t, before)
 }
 
-// NetworkManager runs on most desktops and manages every Wi-Fi interface it
-// sees. Here it manages all but the scanner, as it would on such a host.
 func TestNetworkManagerRadio(t *testing.T) {
 	root(t, "nmcli", "device", "set", scannerRadio, "managed", "no")
-	settled := func(when string) string {
-		var state string
-		for deadline := time.Now().Add(20 * time.Second); time.Now().Before(deadline); time.Sleep(time.Second) {
-			state = root(t, "nmcli", "-t", "-f", "DEVICE,TYPE,STATE", "device")
-			ready := true
-			for _, host := range []string{"wlan0", "wlan1", "wlan2", "wlan3"} {
-				ready = ready && strings.Contains(state, host+":wifi:disconnected")
+	state := func(t *testing.T, when string) {
+		t.Logf("== %s:\n%s\n%s\n%s", when, root(t, "nmcli", "-t", "-f", "DEVICE,TYPE,STATE", "device"),
+			root(t, "ip", "-br", "link"), root(t, "iw", "dev"))
+	}
+	for _, variant := range []string{"bare", "niac unmanaged", "host unmanaged too"} {
+		t.Run(variant, func(t *testing.T) {
+			switch variant {
+			case "niac unmanaged":
+				root(
+					t,
+					"sh",
+					"-c",
+					"printf '[keyfile]\nunmanaged-devices=interface-name:niac*\n' > /etc/NetworkManager/conf.d/90-niac.conf; systemctl reload NetworkManager",
+				)
+			case "host unmanaged too":
+				for _, host := range []string{"wlan0", "wlan1", "wlan2"} {
+					root(t, "nmcli", "device", "set", host, "managed", "no")
+				}
 			}
-			if ready {
-				break
+			time.Sleep(5 * time.Second)
+			state(t, "before")
+			radios := threeRadios()
+			d := newRadioDaemon(t, radios)
+			t.Cleanup(func() {
+				state(t, "at the end")
+				t.Log(
+					root(
+						t,
+						"journalctl",
+						"-u",
+						"NetworkManager",
+						"-u",
+						"wpa_supplicant",
+						"--no-pager",
+						"-o",
+						"short-precise",
+						"--since",
+						"-60s",
+					),
+				)
+			})
+			if out, ok := d.start(radios); !ok {
+				t.Fatalf("start refused:\n%s", out)
 			}
-		}
-		t.Logf("%s:\n%s\n%s\n%s", when, state, root(t, "ip", "-br", "link"), root(t, "iw", "dev"))
-		return state
+			state(t, "at once")
+			time.Sleep(3 * time.Second)
+			state(t, "after 3 s")
+			heard(t, radios)
+			time.Sleep(15 * time.Second)
+			heard(t, radios)
+			state(t, "after 20 s")
+			d.stop(t)
+			time.Sleep(3 * time.Second)
+			state(t, "after the stop")
+			if out, ok := d.start(radios); !ok {
+				t.Fatalf("second start refused:\n%s", out)
+			}
+			d.crash()
+			time.Sleep(3 * time.Second)
+			state(t, "after the crash")
+			d.launch(t)
+			heard(t, radios)
+			d.stop(t)
+		})
 	}
-	settled("before")
-	radios := threeRadios()
-	d := newRadioDaemon(t, radios)
-	if out, ok := d.start(radios); !ok {
-		t.Fatalf("start refused:\n%s", out)
-	}
-	for range 6 {
-		heard(t, radios)
-		time.Sleep(5 * time.Second)
-	}
-	settled("on air for 30 s")
-	d.stop(t)
-	settled("after the stop")
-	if out, ok := d.start(radios); !ok {
-		t.Fatalf("second start refused:\n%s", out)
-	}
-	heard(t, radios)
-	d.crash()
-	settled("after the crash")
-	d.launch(t)
-	heard(t, radios)
-	d.stop(t)
-	settled("after the next start and stop")
-	t.Log(root(t, "journalctl", "-u", "NetworkManager", "--no-pager", "-o", "cat", "-n", "150"))
 }
