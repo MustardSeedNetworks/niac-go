@@ -1,0 +1,227 @@
+// SPDX-License-Identifier: BUSL-1.1
+
+package daemon
+
+import (
+	"context"
+	"errors"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/MustardSeedNetworks/roots/pkg/apierr"
+
+	"github.com/MustardSeedNetworks/niac-go/internal/api"
+	"github.com/MustardSeedNetworks/niac-go/internal/config"
+	"github.com/MustardSeedNetworks/niac-go/internal/fabric"
+	"github.com/MustardSeedNetworks/niac-go/internal/hostradio"
+)
+
+type fakeRadio struct {
+	host   string
+	closed *[]string
+}
+
+func (f fakeRadio) Close() error {
+	*f.closed = append(*f.closed, f.host)
+	return nil
+}
+
+func radioTestConfig() *config.Config {
+	radio := func(name, bssid, band string, channel int) config.WiFiRadio {
+		return config.WiFiRadio{
+			Interface: name, SSID: "ward", BSSID: bssid, Band: band, Channel: channel, TxPowerDBM: 17,
+		}
+	}
+	return &config.Config{Devices: []config.Device{
+		{Name: "ap-1", WiFiConfig: &config.WiFiConfig{Radios: []config.WiFiRadio{
+			radio("Dot11Radio0", "00:0c:ce:88:23:c7", "2.4GHz", 6),
+			radio("Dot11Radio1", "00:0c:ce:88:23:c8", "5GHz", 33),
+		}}},
+		{Name: "switch"},
+	}}
+}
+
+func radioTestDaemon(t *testing.T) *Daemon {
+	t.Helper()
+	daemon, err := NewDaemon(Config{
+		StoragePath: "disabled",
+		AttachmentPolicies: []fabric.PhysicalAttachmentPolicy{
+			{Interface: "wlan0", Mode: fabric.ModeDirect},
+			{Interface: "wlan1", Mode: fabric.ModeDirect},
+			{Interface: "wlan2", Mode: fabric.ModeAccess, AccessVLAN: 5},
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	daemon.checkRadio = func(context.Context, string) error { return nil }
+	return daemon
+}
+
+func TestAssignRadios(t *testing.T) {
+	first := api.RadioBinding{Device: "ap-1", Interface: "Dot11Radio0", HostInterface: "wlan0"}
+	on := func(host string) api.RadioBinding {
+		return api.RadioBinding{Device: "ap-1", Interface: "Dot11Radio0", HostInterface: host}
+	}
+	for name, test := range map[string]struct {
+		radios []api.RadioBinding
+		check  error
+		code   apierr.Code
+		text   string
+	}{
+		"free and approved": {radios: []api.RadioBinding{first}},
+		"unknown device": {
+			radios: []api.RadioBinding{{Device: "ap-9", Interface: "Dot11Radio0", HostInterface: "wlan0"}},
+			code:   apierr.InvalidInput, text: "no radio Dot11Radio0 on a device ap-9",
+		},
+		"device without Wi-Fi": {
+			radios: []api.RadioBinding{{Device: "switch", Interface: "Dot11Radio0", HostInterface: "wlan0"}},
+			code:   apierr.InvalidInput, text: "on a device switch",
+		},
+		"one radio twice": {
+			radios: []api.RadioBinding{first, on("wlan1")}, code: apierr.InvalidInput, text: "assigned twice",
+		},
+		"one adapter twice": {
+			radios: []api.RadioBinding{first, {Device: "ap-1", Interface: "Dot11Radio1", HostInterface: "wlan0"}},
+			code:   apierr.InvalidInput, text: "more than one use",
+		},
+		"the scenario's own interface": {
+			radios: []api.RadioBinding{on("eth0")}, code: apierr.InvalidInput, text: "more than one use",
+		},
+		"not approved": {
+			radios: []api.RadioBinding{on("wlan9")}, code: apierr.InterfaceNotApproved, text: "wlan9",
+		},
+		"approved for a VLAN only": {
+			radios: []api.RadioBinding{on("wlan2")}, code: apierr.InterfaceNotApproved, text: "wlan2",
+		},
+		"held by a running scenario": {
+			radios: []api.RadioBinding{on("wlan1")}, code: apierr.SessionConflict, text: `scenario "clinic"`,
+		},
+		"in use by the host": {
+			radios: []api.RadioBinding{first}, check: hostradio.ErrInUse, code: apierr.Conflict, text: "in use",
+		},
+		"not Wi-Fi": {
+			radios: []api.RadioBinding{first}, check: hostradio.ErrNotWireless,
+			code: apierr.InterfaceNotFound, text: "not a Wi-Fi interface",
+		},
+		"not Linux": {
+			radios: []api.RadioBinding{first}, check: hostradio.ErrUnsupported,
+			code: apierr.Precondition, text: "Linux",
+		},
+		"no rights": {
+			radios: []api.RadioBinding{first}, check: os.ErrPermission, code: apierr.PermissionDenied, text: "wlan0",
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			daemon := radioTestDaemon(t)
+			daemon.checkRadio = func(context.Context, string) error { return test.check }
+			daemon.sessions.add("clinic", &Simulation{Request: api.SimulationRequest{
+				Radios: []api.RadioBinding{{Device: "x", Interface: "y", HostInterface: "wlan1"}},
+			}})
+			assigned, err := daemon.assignRadios(
+				api.SimulationRequest{Interface: "eth0", Radios: test.radios}, radioTestConfig(), false,
+			)
+			if test.code == "" {
+				if err != nil || len(assigned) != 1 {
+					t.Fatalf("assigned %v, %v", assigned, err)
+				}
+				if ap := assigned[0]; ap.SSID != "ward" || ap.FrequencyMHz != 2437 || ap.TxPowerDBM != 17 ||
+					ap.BSSID.String() != "00:0c:ce:88:23:c7" || ap.Host != "wlan0" {
+					t.Errorf("access point = %+v", ap)
+				}
+				return
+			}
+			refusal, ok := apierr.As(err)
+			if !ok || refusal.Code != test.code || !strings.Contains(refusal.Message, test.text) || refusal.Hint == "" {
+				t.Errorf("error = %#v, want %s with %q and a hint", err, test.code, test.text)
+			}
+		})
+	}
+}
+
+// A wired start may not take an adapter that carries an access point.
+func TestRadioAdapterIsClosedToOtherSessions(t *testing.T) {
+	registry := newSessionRegistry()
+	registry.add("clinic", &Simulation{Request: api.SimulationRequest{
+		Radios: []api.RadioBinding{{HostInterface: "wlan1"}},
+	}})
+	if err := registry.validateBinding(
+		"other",
+		fabric.Binding{Interface: "wlan1", Mode: fabric.ModeDirect},
+	); err == nil {
+		t.Error("another scenario was let onto the adapter")
+	}
+	if err := registry.validateBinding(
+		"other",
+		fabric.Binding{Interface: "eth0", Mode: fabric.ModeDirect},
+	); err != nil {
+		t.Errorf("a free interface was refused: %v", err)
+	}
+}
+
+func TestStartRadiosIsAllOrNothing(t *testing.T) {
+	daemon := radioTestDaemon(t)
+	var closed []string
+	daemon.startRadio = func(_ context.Context, ap hostradio.AccessPoint, _ hostradio.Ledger) (radioOnAir, error) {
+		if ap.Host == "wlan2" {
+			return nil, hostradio.ErrChannelRefused
+		}
+		return fakeRadio{host: ap.Host, closed: &closed}, nil
+	}
+	aps := []hostradio.AccessPoint{{Host: "wlan0"}, {Host: "wlan1"}, {Host: "wlan2"}}
+
+	started, err := daemon.startRadios(aps)
+	if refusal, ok := apierr.As(err); started != nil || !ok || !strings.Contains(refusal.Hint, "iw reg get") {
+		t.Fatalf("started %v with %v, want a refusal that names the country", started, err)
+	}
+	if want := []string{"wlan1", "wlan0"}; !slices.Equal(closed, want) {
+		t.Errorf("given back %q, want %q", closed, want)
+	}
+
+	closed = nil
+	started, err = daemon.startRadios(aps[:2])
+	if err != nil {
+		t.Fatal(err)
+	}
+	simulationResources{radios: started}.stop()
+	if len(closed) != 2 {
+		t.Errorf("a stop gave back %q, want both", closed)
+	}
+}
+
+func TestRadioLedger(t *testing.T) {
+	first, second := hostradio.Link{Name: "wlan0", Index: 3}, hostradio.Link{Name: "wlan1", Index: 4}
+	directory := filepath.Join(t.TempDir(), "state")
+	ledger := radioLedger{directory: directory}
+	for _, link := range []hostradio.Link{first, second, first} {
+		if err := ledger.Lowered(link); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// Read anew, as the start after a crash does.
+	links, err := radioLedger{directory: directory}.links()
+	if err != nil || !slices.Equal(links, []hostradio.Link{first, second}) {
+		t.Fatalf("links = %v, %v", links, err)
+	}
+	if err = errors.Join(ledger.Raised(first), ledger.Raised(second), ledger.Raised(second)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = os.Stat(filepath.Join(directory, radioLedgerName)); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("the file outlived the last link: %v", err)
+	}
+
+	for name, content := range map[string]string{
+		"from before a reboot": `{"boot":"another","links":[{"name":"wlan0","index":3}]}`,
+		"damaged":              `{"boot":`,
+	} {
+		if err = os.WriteFile(filepath.Join(directory, radioLedgerName), []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if links, err = ledger.links(); err != nil || len(links) != 0 {
+			t.Errorf("%s: links = %v, %v, want none", name, links, err)
+		}
+	}
+}

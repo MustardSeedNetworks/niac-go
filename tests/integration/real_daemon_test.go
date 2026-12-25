@@ -33,25 +33,9 @@ func TestRealDaemon_GeneratedPackRunsOnLoopback(t *testing.T) {
 		loopback = "lo0"
 	}
 
-	niac := os.Getenv("NIAC_BIN")
-	if niac == "" {
-		niac = filepath.Join(t.TempDir(), "niac")
-		build := exec.Command("go", "build", "-o", niac, "../../cmd/niac")
-		if out, err := build.CombinedOutput(); err != nil {
-			t.Fatalf("build niac: %v\n%s", err, out)
-		}
-	}
-
-	// Home and library are private so the run never reads or writes the
-	// invoking user's ~/.niac, and takes its own instance lock.
+	niac := niacBinary(t)
 	home := t.TempDir()
-	env := append(os.Environ(),
-		"HOME="+home,
-		"NIAC_LIBRARY_ROOT="+filepath.Join(home, "library"),
-		"NIAC_CONFIGS_DIR="+filepath.Join(home, "configs"),
-		"NIAC_API_URL=",
-		"NIAC_API_TOKEN=",
-	)
+	env := privateEnv(home)
 	certDir := filepath.Join(home, "certs")
 	// The CLI's local credential speaks for the administrator, so the daemon
 	// has to be claimed before it publishes one.
@@ -119,10 +103,46 @@ func TestRealDaemon_GeneratedPackRunsOnLoopback(t *testing.T) {
 	}
 }
 
+// niacBinary is the prebuilt binary NIAC_BIN names, or one built here.
+func niacBinary(t *testing.T) string {
+	t.Helper()
+	if niac := os.Getenv("NIAC_BIN"); niac != "" {
+		return niac
+	}
+	niac := filepath.Join(t.TempDir(), "niac")
+	build := exec.Command("go", "build", "-o", niac, "../../cmd/niac")
+	if out, err := build.CombinedOutput(); err != nil {
+		t.Fatalf("build niac: %v\n%s", err, out)
+	}
+	return niac
+}
+
+// privateEnv keeps home and library private, so the run never reads or writes
+// the invoking user's ~/.niac, and takes its own instance lock.
+func privateEnv(home string) []string {
+	return append(os.Environ(),
+		"HOME="+home,
+		"NIAC_LIBRARY_ROOT="+filepath.Join(home, "library"),
+		"NIAC_CONFIGS_DIR="+filepath.Join(home, "configs"),
+		"NIAC_API_URL=",
+		"NIAC_API_TOKEN=",
+	)
+}
+
 // startRealDaemon launches `niac daemon` on a free loopback port with the
 // interface approved by flag, waits until it accepts connections, and stops it
 // when the test ends. It returns the API base URL.
 func startRealDaemon(t *testing.T, niac string, env []string, certDir, iface string) string {
+	t.Helper()
+	url, _ := launchRealDaemon(t, niac, env, certDir, iface)
+	return url
+}
+
+// launchRealDaemon is startRealDaemon for any number of interfaces. It also
+// returns a function that kills the daemon as a crash would.
+func launchRealDaemon(
+	t *testing.T, niac string, env []string, certDir string, interfaces ...string,
+) (string, func()) {
 	t.Helper()
 
 	probe, err := net.Listen("tcp", "127.0.0.1:0")
@@ -135,8 +155,11 @@ func startRealDaemon(t *testing.T, niac string, env []string, certDir, iface str
 	}
 
 	var logs bytes.Buffer
-	daemon := exec.Command(niac, "daemon", "--listen", addr, "--cert-dir", certDir,
-		"--attachment-policy", iface+"=direct", "--storage", "disabled")
+	args := []string{"daemon", "--listen", addr, "--cert-dir", certDir, "--storage", "disabled"}
+	for _, iface := range interfaces {
+		args = append(args, "--attachment-policy", iface+"=direct")
+	}
+	daemon := exec.Command(niac, args...)
 	daemon.Env = env
 	daemon.Stdout, daemon.Stderr = &logs, &logs
 	if err = daemon.Start(); err != nil {
@@ -166,13 +189,16 @@ func startRealDaemon(t *testing.T, niac string, env []string, certDir, iface str
 		}
 		if conn, dialErr := net.DialTimeout("tcp", addr, time.Second); dialErr == nil {
 			_ = conn.Close()
-			return "https://" + addr
+			return "https://" + addr, func() {
+				_ = daemon.Process.Kill()
+				<-exited
+			}
 		}
 		time.Sleep(100 * time.Millisecond)
 	}
 	t.Fatalf("daemon never listened on %s:\n%s", addr, logs.String())
 
-	return ""
+	return "", nil
 }
 
 // runNiac runs one CLI command and returns its stdout, failing the test with

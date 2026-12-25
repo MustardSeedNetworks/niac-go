@@ -372,6 +372,16 @@ type SimulationRequest struct {
 	// scenario content and POSTing it as ConfigData would lose that
 	// directory context and trip the walk-file path-traversal guard.
 	ScenarioName string `json:"scenarioName,omitempty"`
+	// Radios puts authored access point radios on the air, each on a Wi-Fi
+	// interface of this host. A radio not listed stays in the model only.
+	Radios []RadioBinding `json:"radios,omitempty"`
+}
+
+// RadioBinding assigns one of the host's Wi-Fi interfaces to an authored radio.
+type RadioBinding struct {
+	Device        string `json:"device"`
+	Interface     string `json:"interface"`
+	HostInterface string `json:"hostInterface"`
 }
 
 // SimulationStatus represents the current simulation status.

@@ -849,6 +849,53 @@ jobs:
           NIAC_BIN: ${{ github.workspace }}/niac-realdaemon
         run: go test -tags realdaemon -count=1 -v ./tests/integration/ -run RealDaemon
 
+  # ===========================================================================
+  # Real daemon on virtual Wi-Fi radios (Linux)
+  # ===========================================================================
+  # The kernel's mac80211_hwsim gives the runner radios that hear each other,
+  # so a simulated access point can be scanned by a client that is not ours.
+  # The suite reads the host with iw and ip, never through NIAC. A runner
+  # kernel without the module fails the job: skipping would report a green
+  # access point nobody ever heard.
+  virtual-radios:
+    name: Virtual Wi-Fi radios (Linux)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    needs: changes
+    if: needs.changes.outputs.backend == 'true' || needs.changes.outputs.ci_infra == 'true'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Load the virtual radios
+        run: |
+          uname -r
+          sudo modprobe mac80211_hwsim radios=5
+
+      - name: Set up Go
+        uses: MustardSeedNetworks/.github/.github/actions/setup-go@c9e753a35c3b23facbd437c4254d2376d61ab961 # v1.40.0
+
+      - name: Install libpcap-dev and iw
+        uses: MustardSeedNetworks/.github/.github/actions/apt-install@c9e753a35c3b23facbd437c4254d2376d61ab961 # v1.40.0
+        timeout-minutes: 20
+        with:
+          attempts: ${{ startsWith(github.head_ref, 'release-please') && '3' || '2' }}
+          retry-delay-seconds: ${{ startsWith(github.head_ref, 'release-please') && '90' || '10' }}
+          packages: libpcap-dev iw
+
+      # Not under /tmp: it is mounted nosuid, which strips file capabilities
+      # silently (see capture-rawsocket).
+      - name: Build niac and grant it raw-socket capabilities
+        run: |
+          go build -o "$GITHUB_WORKSPACE/niac-radios" ./cmd/niac
+          sudo setcap cap_net_raw,cap_net_admin+eip "$GITHUB_WORKSPACE/niac-radios"
+
+      - name: Run the virtual-radio suite
+        env:
+          NIAC_BIN: ${{ github.workspace }}/niac-radios
+        run: go test -tags realdaemon -count=1 -v ./tests/integration/ -run VirtualRadio
+
   # The Linux daemon runs as niac and records an interface approval through
   # a root helper behind a systemd socket (ADR 0011). Unit tests cover the
   # decision; this runs the real units under the runner's systemd and talks
@@ -1704,6 +1751,7 @@ jobs:
       - race-3
       - capture-rawsocket
       - real-daemon
+      - virtual-radios
       - wire-packs
       - wire-parity
       - approval-helper

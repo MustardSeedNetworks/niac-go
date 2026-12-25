@@ -193,18 +193,19 @@ ARP, DHCP, DNS, LLDP and CDP, LLDP-MED with vendor TLVs, POWER-ETHERNET-MIB
 with a matching power-loss fault, SNMPv3 traps and informs, and routing MIB
 content.
 
+Also in v1, some of it still being built: the Wi-Fi device model (SSIDs, BSSIDs,
+client tables, authored roams, IEEE802dot11-MIB), 802.11 over virtual and then
+physical radios, flow export with NetFlow v9, IPFIX and sFlow, endpoint
+application banners for the vertical packs, and an 802.1X authenticator with a
+RADIUS device.
+
 ## After v1.0
 
 Selected through the project feature-scope and marketability gates, not
-precommitted. The following are already scoped and deliberately held back:
+precommitted. This is already scoped and deliberately held back:
 
 | Capability | Why it is not v1 |
 | --- | --- |
-| Wi-Fi device model: SSIDs, BSSIDs, client tables, authored roams, IEEE802dot11-MIB | The v1 sentence above does not require it, its acceptance spans more than one product, and it is the model the real-radio work is built on -- so the two belong together |
-| 802.11 implemented over virtual and then physical radios | Needs hardware and a nightly radio harness; sits directly on the Wi-Fi model above |
-| sFlow export | NetFlow v9 and IPFIX are in ([authoring guide](AUTHORING_GUIDE.md#flow-export)); sFlow needs packet samples of its own |
-| Endpoint application banners for the vertical packs | As above |
-| 802.1X authenticator and a RADIUS device | As above |
 | Streaming telemetry, NETCONF, gNMI | Held until a buyer names them |
 
 NIAC ships as one unrestricted binary. There is no runtime tier and no

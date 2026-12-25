@@ -2,6 +2,7 @@ package daemon
 
 import (
 	"fmt"
+	"slices"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/api"
 	"github.com/MustardSeedNetworks/niac-go/internal/fabric"
@@ -29,6 +30,9 @@ func newSessionRegistry() *sessionRegistry {
 func (r *sessionRegistry) validateBinding(sessionID string, binding fabric.Binding) error {
 	if sessionID == "" {
 		return ErrSessionIDRequired
+	}
+	if err := r.radioHeld(binding.Interface); err != nil {
+		return err
 	}
 	// One interface carries N tagged (trunk) sessions plus at most one native
 	// session, exactly like a trunk port with a native VLAN. This used to
@@ -58,6 +62,19 @@ func (r *sessionRegistry) validateBinding(sessionID string, binding fabric.Bindi
 		}
 		if active.Binding.AccessVLAN == binding.AccessVLAN {
 			return sessionConflict(id, fmt.Sprintf("VLAN %d on %s", binding.AccessVLAN, binding.Interface))
+		}
+	}
+	return nil
+}
+
+// radioHeld refuses an interface whose radio carries a running scenario's
+// access point.
+func (r *sessionRegistry) radioHeld(host string) error {
+	for id, active := range r.sessions {
+		if slices.ContainsFunc(active.Request.Radios, func(held api.RadioBinding) bool {
+			return held.HostInterface == host
+		}) {
+			return sessionConflict(id, "The radio of "+host)
 		}
 	}
 	return nil

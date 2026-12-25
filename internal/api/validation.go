@@ -320,6 +320,7 @@ func validateSimulationRequest(req SimulationRequest) []apierr.Detail {
 		errs = append(errs, *err)
 	}
 
+	errs = append(errs, validateRadioBindings(req.Radios)...)
 	errs = append(errs, validateConfigPath(req.ConfigPath)...)
 
 	if req.ConfigData != "" && len(req.ConfigData) > MaxScenarioConfigSize {
@@ -329,6 +330,33 @@ func validateSimulationRequest(req SimulationRequest) []apierr.Detail {
 		)})
 	}
 
+	return errs
+}
+
+// maxRadioBindings is far above the radios one host can hold, and keeps a
+// request from making the daemon list the host's interfaces without end.
+const maxRadioBindings = 64
+
+func validateRadioBindings(radios []RadioBinding) []apierr.Detail {
+	if len(radios) > maxRadioBindings {
+		return []apierr.Detail{{
+			Field: "radios", Reason: fmt.Sprintf("at most %d radios can be assigned", maxRadioBindings),
+		}}
+	}
+	var errs []apierr.Detail
+	for index, radio := range radios {
+		field := fmt.Sprintf("radios[%d]", index)
+		if radio.Device == "" || radio.Interface == "" || radio.HostInterface == "" {
+			errs = append(errs, apierr.Detail{
+				Field: field, Reason: "device, interface and hostInterface are all required",
+			})
+			continue
+		}
+		if err := validateInterfaceName(radio.HostInterface); err != nil {
+			err.Field = field + ".hostInterface"
+			errs = append(errs, *err)
+		}
+	}
 	return errs
 }
 

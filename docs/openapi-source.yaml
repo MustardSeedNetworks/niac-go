@@ -491,6 +491,12 @@ operations:
     tags: [Simulation]
   POST /api/v1/simulation:
     summary: Start a simulation
+    description: >
+      On a Linux host, `radios` puts authored access point radios on the air:
+      a list of `{"device":"clinic-ap-01","interface":"Dot11Radio0",
+      "hostInterface":"wlan1"}`. Each host interface must be a free Wi-Fi
+      adapter approved for direct use; it is given back when the simulation
+      stops. A refusal names the field `radios`.
     tags: [Simulation]
   GET /api/v1/simulation:
     summary: Simulation status

@@ -539,3 +539,30 @@ func TestValidateInterfaceNameOnWindowsAcceptsCaptureDevices(t *testing.T) {
 		t.Fatal("a Windows device name was accepted on Linux")
 	}
 }
+
+func TestValidateSimulationRequestRadios(t *testing.T) {
+	good := RadioBinding{Device: "ap-1", Interface: "Dot11Radio0", HostInterface: "wlan1"}
+	for name, test := range map[string]struct {
+		radios []RadioBinding
+		field  string
+	}{
+		"assigned":       {[]RadioBinding{good}, ""},
+		"no device":      {[]RadioBinding{good, {Interface: "Dot11Radio0", HostInterface: "wlan1"}}, "radios[1]"},
+		"no adapter":     {[]RadioBinding{{Device: "ap-1", Interface: "Dot11Radio0"}}, "radios[0]"},
+		"unsafe adapter": {[]RadioBinding{{Device: "a", Interface: "b", HostInterface: "wlan0;id"}}, "radios[0].hostInterface"},
+		"too many":       {make([]RadioBinding, maxRadioBindings+1), "radios"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			errs := validateSimulationRequest(SimulationRequest{Interface: "eth0", Radios: test.radios})
+			if test.field == "" {
+				if len(errs) != 0 {
+					t.Errorf("errors = %v", errs)
+				}
+				return
+			}
+			if len(errs) != 1 || errs[0].Field != test.field {
+				t.Errorf("errors = %v, want one for %s", errs, test.field)
+			}
+		})
+	}
+}

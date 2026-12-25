@@ -547,6 +547,35 @@ Three things to know:
   corpus also answer the AP's serial number, boot version and forty more
   columns. Nothing authors them, so they are not served.
 
+### Putting a radio on the air
+
+On Linux, a radio of the scenario can use a real Wi-Fi adapter, so that a tester
+sees the access point in a scan with the SSID, BSSID and channel you authored:
+
+```bash
+niac simulation start -i eth0 --config clinic.yaml \
+  --radio clinic-ap-01/Dot11Radio0=wlan1
+```
+
+Give `--radio` once per radio, each with an adapter of its own. Radios you don't
+assign stay in the model and in SNMP. `niac simulation preflight` takes the same
+option and checks everything without touching the adapter.
+
+- **Everyone in range sees the network's name.** So the adapter needs the same
+  administrator approval as an interface (`wlan1=direct`, see
+  [Approving an interface](ATTACHMENTS.md#approving-an-interface)).
+- **For now the access point only announces itself.** A client that tries to
+  join gets no answer.
+- **NIAC never interrupts the host's own Wi-Fi.** An adapter that is connected,
+  has an address or is listening in monitor mode is refused.
+- **The adapter comes back as it was**: same mode, address and link state, after
+  a stop, after a start that fails, and at the next start after a crash.
+- **NIAC never sets a Wi-Fi country.** Channels 1, 6 and 11 work everywhere. On
+  the other bands the kernel refuses to send until the host has a country that
+  allows it; `iw reg get` shows it.
+- **On macOS and Windows** a start with `--radio` is refused, since neither lets
+  a program be an access point this way. The rest of the Wi-Fi model works there.
+
 ## Services
 
 Each service is a block on the device. They are independent — a device can

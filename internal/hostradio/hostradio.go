@@ -1,0 +1,213 @@
+// SPDX-License-Identifier: BUSL-1.1
+
+// Package hostradio puts a simulated access point on one of the host's Wi-Fi
+// radios and gives the radio back afterwards.
+//
+// The host's own wireless interface is never changed. NIAC adds an interface
+// of its own to the radio and only takes the host's down meanwhile, because a
+// radio cannot serve both. The kernel removes NIAC's interface when the
+// process ends, however it ends, so after a crash the one thing left to undo
+// is the link that was taken down; the [Ledger] remembers it.
+package hostradio
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"net"
+	"os"
+	"strings"
+	"time"
+)
+
+// Errors a caller tells apart to say what the operator can do.
+var (
+	// ErrUnsupported means this operating system offers no way to be an
+	// access point.
+	ErrUnsupported = errors.New("simulated radios need Linux")
+	// ErrNotWireless means the interface does not exist or is not Wi-Fi.
+	ErrNotWireless = errors.New("not a Wi-Fi interface of this host")
+	// ErrInUse means the host itself is using the radio.
+	ErrInUse = errors.New("the host is using this radio")
+	// ErrNoAccessPoint means the radio or its driver cannot be an access point.
+	ErrNoAccessPoint = errors.New("this radio cannot be an access point")
+	// ErrChannelRefused means the radio may not transmit on the channel.
+	ErrChannelRefused = errors.New("this radio may not transmit on the channel")
+)
+
+// commandWait bounds each change to a radio, so a driver that stops answering
+// cannot hold up a start or a stop.
+const commandWait = 10 * time.Second
+
+// AccessPoint is one simulated radio on air.
+type AccessPoint struct {
+	// Host is the host's wireless interface whose radio carries it.
+	Host         string
+	SSID         string
+	BSSID        net.HardwareAddr
+	FrequencyMHz uint32
+	TxPowerDBM   int
+	// BeaconHead and BeaconTail are the beacon around the traffic map.
+	BeaconHead, BeaconTail []byte
+	BeaconInterval         uint32
+}
+
+// Link names a host interface NIAC took down. The index is part of it: an
+// adapter plugged in again has a new one, and its own state.
+type Link struct {
+	Name  string `json:"name"`
+	Index int    `json:"index"`
+}
+
+// Ledger remembers the links that are down because of NIAC, across a crash.
+type Ledger interface {
+	Lowered(link Link) error
+	Raised(link Link) error
+}
+
+// wireless is one interface of a radio, as the kernel lists it.
+type wireless struct {
+	Link
+
+	radio   uint32
+	monitor bool
+	up      bool
+	// network is set while the interface is joined to, or serving, a network.
+	network bool
+	// address is one the host is reachable at, empty without one.
+	address string
+}
+
+// kernel is what the package asks of the operating system, so the order of the
+// steps can be tested without a radio.
+type kernel interface {
+	interfaces(ctx context.Context) ([]wireless, error)
+	setUp(link Link, up bool) error
+	// serve adds an interface to the radio and starts the access point on it.
+	// The returned function removes both.
+	serve(ctx context.Context, radio uint32, ap AccessPoint) (func(context.Context) error, error)
+}
+
+// Running is an access point on air.
+type Running struct {
+	kernel kernel
+	ledger Ledger
+	remove func(context.Context) error
+	host   wireless
+}
+
+// Check reports why host cannot carry an access point, or nil when it can.
+func Check(ctx context.Context, host string) error {
+	_, err := usable(ctx, newKernel(), host)
+	return err
+}
+
+// Start puts ap on air. When it fails the radio is as it was.
+func Start(ctx context.Context, ap AccessPoint, ledger Ledger) (*Running, error) {
+	return start(ctx, newKernel(), ap, ledger)
+}
+
+// Raise brings a link back up that an earlier run took down and never raised.
+// One that is gone or up already needs nothing.
+func Raise(ctx context.Context, link Link) error {
+	return raise(ctx, newKernel(), link)
+}
+
+// Boot identifies the running system start, empty where there is none to tell.
+// A link lowered before a reboot is not NIAC's to raise after it.
+func Boot() string {
+	id, err := os.ReadFile("/proc/sys/kernel/random/boot_id")
+	if err != nil {
+		return ""
+	}
+	return strings.TrimSpace(string(id))
+}
+
+// Close takes the access point off the air and gives the radio back.
+func (r *Running) Close() error {
+	ctx, cancel := context.WithTimeout(context.Background(), commandWait)
+	defer cancel()
+	return errors.Join(r.remove(ctx), giveBack(r.kernel, r.ledger, r.host))
+}
+
+func start(ctx context.Context, k kernel, ap AccessPoint, ledger Ledger) (*Running, error) {
+	ctx, cancel := context.WithTimeout(ctx, commandWait)
+	defer cancel()
+	host, err := usable(ctx, k, ap.Host)
+	if err != nil {
+		return nil, err
+	}
+	if host.up {
+		// The note goes first: a crash between the two must leave a link that is
+		// noted and up, never one that is down and forgotten.
+		if err = ledger.Lowered(host.Link); err != nil {
+			return nil, fmt.Errorf("remember the state of %s: %w", host.Name, err)
+		}
+		if err = k.setUp(host.Link, false); err != nil {
+			return nil, errors.Join(fmt.Errorf("take %s down: %w", host.Name, err), giveBack(k, ledger, host))
+		}
+	}
+	remove, err := k.serve(ctx, host.radio, ap)
+	if err != nil {
+		return nil, errors.Join(err, giveBack(k, ledger, host))
+	}
+	return &Running{kernel: k, ledger: ledger, remove: remove, host: host}, nil
+}
+
+// giveBack raises a link that was up before, and forgets it only once it is.
+func giveBack(k kernel, ledger Ledger, host wireless) error {
+	if !host.up {
+		return nil
+	}
+	if err := k.setUp(host.Link, true); err != nil {
+		return fmt.Errorf("bring %s up again: %w", host.Name, err)
+	}
+	return ledger.Raised(host.Link)
+}
+
+func raise(ctx context.Context, k kernel, link Link) error {
+	present, err := k.interfaces(ctx)
+	if err != nil {
+		return err
+	}
+	for _, candidate := range present {
+		if candidate.Link == link && !candidate.up {
+			return k.setUp(link, true)
+		}
+	}
+	return nil
+}
+
+// usable finds the host's interface and makes sure nothing would be cut off:
+// neither it nor another interface of the same radio may be in use.
+func usable(ctx context.Context, k kernel, name string) (wireless, error) {
+	present, err := k.interfaces(ctx)
+	if err != nil {
+		return wireless{}, err
+	}
+	var host *wireless
+	for index := range present {
+		if present[index].Name == name {
+			host = &present[index]
+		}
+	}
+	if host == nil {
+		return wireless{}, ErrNotWireless
+	}
+	for _, other := range present {
+		if other.radio != host.radio {
+			continue
+		}
+		switch {
+		case other.network:
+			return wireless{}, fmt.Errorf("%w: %s is connected to a network", ErrInUse, other.Name)
+		case other.address != "":
+			return wireless{}, fmt.Errorf("%w: %s has the address %s", ErrInUse, other.Name, other.address)
+		case other.monitor && other.up:
+			return wireless{}, fmt.Errorf("%w: %s is listening on it", ErrInUse, other.Name)
+		case other.up && other.Name != name:
+			return wireless{}, fmt.Errorf("%w: %s is up on it", ErrInUse, other.Name)
+		}
+	}
+	return *host, nil
+}

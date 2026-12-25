@@ -10,6 +10,7 @@ type simulationCLIOptions struct {
 	api, caCert, iface, config, scenario, session, attachment, mode string
 	accessVLAN                                                      uint16
 	approveInterface                                                bool
+	radios                                                          []string
 }
 
 func addSimulationCommand(root *cobra.Command, _ *serviceOptions) {
@@ -75,11 +76,17 @@ passes --approve-interface. Either way the approval is in the start's mode
 policy file, and it holds across restarts. Only the administrator can approve
 an interface: this command on the daemon's host (it uses the daemon's own
 credential, which only its account or root can read), or the Simulation page
-after re-entering the password. An API token cannot approve one.`,
+after re-entering the password. An API token cannot approve one.
+
+On Linux, --radio puts a radio of a simulated access point on the air through
+a Wi-Fi adapter of the daemon's host. Everyone in range sees the network's name.
+The adapter must be free and needs the same approval as an interface. It is
+given back as it was when the scenario stops.`,
 		Example: `  niac simulation start hospital
   niac simulation start hospital -i en10 --approve-interface
   niac simulation start -i eth0 --config clinic.yaml --session clinic
-  niac simulation start -i eth0 --config clinic.yaml --attachment-mode access --access-vlan 200`,
+  niac simulation start -i eth0 --config clinic.yaml --attachment-mode access --access-vlan 200
+  niac simulation start -i eth0 --config clinic.yaml --radio clinic-ap-01/Dot11Radio0=wlan1`,
 		Args: cobra.MaximumNArgs(1),
 	}
 	addSimulationRequestFlags(command, options)
@@ -104,6 +111,8 @@ func addSimulationRequestFlags(command *cobra.Command, options *simulationCLIOpt
 	command.Flags().StringVar(&options.mode, "attachment-mode", "",
 		"Physical binding mode: direct, access, or trunk (default: the interface's only approved policy)")
 	command.Flags().Uint16Var(&options.accessVLAN, "access-vlan", 0, "The VLAN for access or trunk mode")
+	command.Flags().StringArrayVar(&options.radios, "radio", nil,
+		"Put an access point's radio on air: DEVICE/RADIO=HOST-INTERFACE, once per radio (Linux)")
 }
 
 // nameScenario takes the scenario given as an argument. It is the same choice
