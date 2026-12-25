@@ -171,7 +171,6 @@ type Daemon struct {
 	sessions   *sessionRegistry
 	trunks     map[string]*managedTrunkCapture
 	recovery   *api.SimulationRecovery
-	unmigrated map[string]error // see migrateSavedScenarios
 	// startSimulation is injectable so replacement failure and cleanup are deterministic in tests.
 	startSimulation simulationStarter
 	// capture is the optional standalone packet-capture session that
@@ -296,7 +295,6 @@ func NewDaemon(cfg Config) (*Daemon, error) {
 
 // Start starts the daemon's API server.
 func (d *Daemon) Start() error {
-	d.migrateSavedScenarios()
 	warnSSHVariables()
 	// Create API server
 	serverCfg := api.ServerConfig{
@@ -465,7 +463,7 @@ func loadSimulationConfig(req api.SimulationRequest) (*config.Config, string, er
 		roots := simulationConfigRoots()
 		cfg, managedPath, err := config.LoadYAMLManaged(req.ConfigPath, roots)
 		if err != nil {
-			return nil, "", fmt.Errorf("%w: load configuration: %w", api.ErrSimulationConfigInvalid, err)
+			return nil, "", fmt.Errorf("%w: load configuration %s: %w", api.ErrSimulationConfigInvalid, req.ConfigPath, err)
 		}
 		return cfg, managedPath, nil
 	default:

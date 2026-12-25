@@ -9,7 +9,9 @@ import (
 	"strings"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/converter"
+	"github.com/MustardSeedNetworks/niac-go/internal/libraryroot"
 	"github.com/MustardSeedNetworks/niac-go/internal/logging"
+	"github.com/MustardSeedNetworks/niac-go/internal/scenarioroots"
 )
 
 // warnSSHVariables names every saved scenario that takes an SSH password from a
@@ -21,6 +23,21 @@ func warnSSHVariables() {
 			logging.Warningf("Scenario %s cannot start until it is changed: %s", path, finding)
 		}
 	}
+}
+
+// savedScenarioRoots is every directory a saved scenario can be in. The
+// working-directory-relative "configs" and the binary's own examples are not
+// the operator's files.
+func savedScenarioRoots() []string {
+	roots := []string{libraryroot.Default()}
+	if custom := os.Getenv("NIAC_CONFIGS_DIR"); custom != "" {
+		return append(roots, custom)
+	}
+	roots = append(roots, "/var/lib/niac/configs")
+	if home, ok := scenarioroots.HomeConfigs(); ok {
+		roots = append(roots, home)
+	}
+	return roots
 }
 
 func sshVariableFindings(root string) map[string]string {

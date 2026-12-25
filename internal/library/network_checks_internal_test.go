@@ -3,6 +3,7 @@ package library
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -221,5 +222,23 @@ func TestCheckNetworkCountsLikeTheListUsedTo(t *testing.T) {
 		if check.devices != countDevices(data) {
 			t.Errorf("%s: loader counts %d devices, YAML has %d", shipped.name, check.devices, countDevices(data))
 		}
+	}
+}
+
+// A file with a setting NIAC does not have is listed with the line and the name of
+// that setting, and the files beside it stay usable.
+func TestListNetworksNamesAnUnknownSetting(t *testing.T) {
+	lib := openCheckedLibrary(t)
+	writeLibraryFile(t, lib, KindNetworks, "router.yaml", checkedRouter)
+	writeLibraryFile(t, lib, KindNetworks, "clinic.yaml", checkedRouter+`    dhcp:
+      domain_name_server: 10.0.0.53
+`)
+
+	rows := listOrFail(t, lib)
+	if row := rows["clinic"]; row.Valid || !strings.Contains(row.Error, "line 7: field domain_name_server not found") {
+		t.Errorf("clinic.yaml: valid %t, error %q", row.Valid, row.Error)
+	}
+	if row := rows["router"]; !row.Valid {
+		t.Errorf("router.yaml is not usable beside it: %s", row.Error)
 	}
 }

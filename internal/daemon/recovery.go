@@ -195,7 +195,7 @@ func (d *Daemon) recoverActiveSimulation() {
 			failed = append(failed, api.FailedRecoverySession{
 				SessionID: session.Request.SessionID,
 				Interface: session.Request.Interface,
-				Reason:    RefusalText(startErr) + d.migrationHint(session.Request.ConfigPath),
+				Reason:    RefusalText(startErr),
 			})
 		}
 	}
