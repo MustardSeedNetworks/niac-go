@@ -5,6 +5,35 @@ All notable changes to NIAC will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.162.0](https://github.com/MustardSeedNetworks/niac-go/compare/v0.161.0...v0.162.0) (2026-12-25)
+
+
+### ⚠ BREAKING CHANGES
+
+* **auth:** drop the token file format from before 0.160.0 ([#3794](https://github.com/MustardSeedNetworks/niac-go/issues/3794))
+
+### Bug Fixes
+
+* **deps:** update roots to v0.77.0 ([#3801](https://github.com/MustardSeedNetworks/niac-go/issues/3801)) ([4d87d19](https://github.com/MustardSeedNetworks/niac-go/commit/4d87d1943df17bf20768553577c1aad1cdd8a095))
+* **packaging:** refuse removal while an update is unfinished ([#3805](https://github.com/MustardSeedNetworks/niac-go/issues/3805)) ([47c717e](https://github.com/MustardSeedNetworks/niac-go/commit/47c717e7450124c39ce095df470544a3b6add03a))
+* **ui:** put the last headings on the shared scale and drop the accepted lists ([#3804](https://github.com/MustardSeedNetworks/niac-go/issues/3804)) ([a218a40](https://github.com/MustardSeedNetworks/niac-go/commit/a218a40f210650d93ae42d9bb276d0bd54c9932c))
+* **update:** keep the windows service's data in its data directory ([#3803](https://github.com/MustardSeedNetworks/niac-go/issues/3803)) ([99e8f93](https://github.com/MustardSeedNetworks/niac-go/commit/99e8f931c5d6d99270d12bbc2ddf82a28571ad2b))
+
+
+### Code Refactoring
+
+* **auth:** drop the token file format from before 0.160.0 ([#3794](https://github.com/MustardSeedNetworks/niac-go/issues/3794)) ([d904969](https://github.com/MustardSeedNetworks/niac-go/commit/d9049691234ad054cbf3b1612936ad4a1bf34ecf))
+
+
+### Tests
+
+* **e2e:** follow a session another tab renewed, and renew before an account action ([#3799](https://github.com/MustardSeedNetworks/niac-go/issues/3799)) ([edb248b](https://github.com/MustardSeedNetworks/niac-go/commit/edb248b80b5c24ea0d549031f1193f45d1db4344))
+
+
+### Continuous Integration
+
+* **release:** publish only what passed the acceptance run ([#3802](https://github.com/MustardSeedNetworks/niac-go/issues/3802)) ([7d3087d](https://github.com/MustardSeedNetworks/niac-go/commit/7d3087d11a4c2f75d1470e13c7580e41d98528ac))
+
 ## [0.161.0](https://github.com/MustardSeedNetworks/niac-go/compare/v0.160.0...v0.161.0) (2026-12-23)
 
 
