@@ -101,7 +101,7 @@ export function ContextMenu({ x, y, items, onClose }: Props) {
       // [9999] because the topology page sits inside a stacking
       // context (the Card chrome creates one) and z-50 lost to
       // ReactFlow's own overlay elements in earlier versions.
-      className="fixed z-[9999] min-w-[180px] rounded-md border border-surface-border bg-bg-base/95 py-compact text-xs text-text-primary shadow-xl backdrop-blur"
+      className="fixed z-[9999] min-w-[180px] rounded-md border border-surface-border bg-surface-base/95 py-compact text-xs text-text-primary shadow-xl backdrop-blur"
       style={{ left: clampedX, top: clampedY }}
       // Stop right-click on the menu itself from re-opening the pane
       // menu through ReactFlow's onPaneContextMenu.

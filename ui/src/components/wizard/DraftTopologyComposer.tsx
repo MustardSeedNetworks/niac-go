@@ -379,7 +379,7 @@ export function DraftTopologyComposer({
           </Button>
         </div>
       )}
-      <div className="h-[36rem] overflow-hidden rounded-xl border border-surface-border bg-bg-base/50">
+      <div className="h-[36rem] overflow-hidden rounded-xl border border-surface-border bg-surface-base/50">
         <ReactFlow
           nodes={nodes}
           edges={edges}

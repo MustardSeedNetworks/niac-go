@@ -47,7 +47,7 @@ export function RunHistoryCard() {
               key={item.id}
               data-testid="history-run"
               data-run-id={item.id}
-              className="rounded-lg border border-surface-border bg-bg-base/50 pad-sm"
+              className="rounded-lg border border-surface-border bg-surface-base/50 pad-sm"
             >
               <p className="text-text-primary font-semibold wrap-anywhere">{item.configName}</p>
               <SmallText className="text-text-muted">

@@ -50,7 +50,7 @@ export function TierBand({ tier, left, width }: TierBandProps) {
       data-tier={tier.label}
       data-tier-depth={tier.depth}
       aria-hidden="true"
-      className="pointer-events-none absolute rounded-2xl border border-border-muted"
+      className="pointer-events-none absolute rounded-2xl border border-surface-border"
       style={{
         transform: `translate(${left}px, ${tier.y}px)`,
         width,

@@ -393,7 +393,7 @@ const ErrorTypeCatalog = memo(
               <AccentLink
                 key={errorType.type}
                 to={`/traffic?errorType=${encodeURIComponent(errorType.type)}`}
-                className="block no-underline rounded-lg border border-surface-border bg-bg-surface/50 pad-sm hover:border-brand-primary/30 transition-colors"
+                className="block no-underline rounded-lg border border-surface-border bg-surface-raised/50 pad-sm hover:border-brand-primary/30 transition-colors"
               >
                 <p className="font-semibold text-text-primary">{errorType.type}</p>
                 <p className="text-sm text-text-muted">{errorType.description}</p>

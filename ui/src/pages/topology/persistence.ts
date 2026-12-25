@@ -18,8 +18,6 @@ import { warnOnce } from '../../utils/diagnostics';
  * 800-line file-size red-flag threshold.
  */
 
-// Positions saved before the grouped overview were placed on the old spacing,
-// so they live under a new key rather than pull nodes back onto it.
 export const TOPOLOGY_POSITIONS_KEY = 'niac.topology.nodePositions';
 export const TOPOLOGY_LAYOUT_MODE_KEY = 'niac.topology.layoutMode';
 export const TOPOLOGY_EXPANDED_KEY = 'niac.topology.expandedGroups';

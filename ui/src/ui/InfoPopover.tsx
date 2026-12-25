@@ -78,7 +78,7 @@ export function InfoPopover({ label, title, children, className = '' }: InfoPopo
           role="dialog"
           aria-labelledby={titleId}
           aria-describedby={bodyId}
-          className="absolute left-0 top-full z-50 mt-tight w-64 rounded-lg border border-surface-border bg-bg-surface/95 p-cell text-xs text-text-primary shadow-lg"
+          className="absolute left-0 top-full z-50 mt-tight w-64 rounded-lg border border-surface-border bg-surface-raised/95 p-cell text-xs text-text-primary shadow-lg"
         >
           <span id={titleId} className="mb-tight block font-semibold text-text-primary">
             {title}

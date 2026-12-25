@@ -354,7 +354,7 @@ export function YamlEditor({
   return (
     <section
       ref={containerRef}
-      className={`rounded-xl border border-surface-border bg-bg-base/70 overflow-hidden ${className}`}
+      className={`rounded-xl border border-surface-border bg-surface-base/70 overflow-hidden ${className}`}
       style={containerStyle}
       aria-label={t('configDiff.yamlEditorLabel')}
     />

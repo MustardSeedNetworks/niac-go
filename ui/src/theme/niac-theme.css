@@ -23,10 +23,6 @@
   --color-brand-accent: var(--color-brand-accent);
   --color-accent-gold: var(--color-accent-gold);
 
-  /* (Legacy --color-brand-50..950 flat ramp aliases removed in Phase 7 of
-   * the 2026-05-22 brand audit. Audit grep showed zero consumers in src/.
-   * Components reference brand-primary / brand-accent / accent-gold directly.) */
-
   /* ========================================
    * Surface Colors — semantic elevation tokens
    * (light/dark values in :root / .dark blocks)
@@ -37,14 +33,6 @@
   --color-surface-hover: var(--color-surface-hover);
   --color-surface-sunken: var(--color-surface-sunken);
 
-  /* Legacy bg-* aliases — kept so existing utilities still compile.
-   * Components should migrate to bg-surface-* over time. */
-  --color-bg-base: var(--color-surface-base);
-  --color-bg-surface: var(--color-surface-raised);
-  --color-bg-elevated: var(--color-surface-raised);
-  --color-bg-overlay: var(--color-surface-hover);
-  --color-bg-muted: var(--color-surface-hover);
-
   /* ========================================
    * Text Colors (WCAG AA contrast)
    * ======================================== */
@@ -54,15 +42,9 @@
   --color-text-disabled: var(--color-text-disabled);
   --color-text-inverse: var(--color-text-inverse);
 
-  /* ========================================
-   * Border Colors
-   * Legacy aliases kept; new code should use border-surface-border.
-   * ======================================== */
-  --color-border-default: var(--color-surface-border);
-  --color-border-subtle: var(--color-surface-border);
+  /* Read by the topology-map package. */
+  --color-bg-elevated: var(--color-surface-raised);
   --color-border-muted: var(--color-surface-border);
-  --color-border-focus: var(--color-brand-primary);
-  --color-border-error: var(--color-status-error);
 
   /* ========================================
    * Status Colors — canonical hex values shared across seed/stem/niac.
@@ -78,36 +60,6 @@
   --color-status-warning-strong: var(--color-status-warning-strong);
   --color-status-error-strong: var(--color-status-error-strong);
   --color-status-info-strong: var(--color-status-info-strong);
-
-  /* Legacy ramped status utilities — mapped to canonical hex so
-   * `text-success-400`, `bg-error-500`, etc. continue to render. */
-  --color-success-50: #f0fdf4;
-  --color-success-100: #dcfce7;
-  --color-success-400: var(--color-status-success);
-  --color-success-500: var(--color-status-success);
-  --color-success-600: var(--color-status-success);
-  --color-success-900: #14532d;
-
-  --color-warning-50: #fffbeb;
-  --color-warning-100: #fef3c7;
-  --color-warning-400: var(--color-status-warning);
-  --color-warning-500: var(--color-status-warning);
-  --color-warning-600: var(--color-status-warning);
-  --color-warning-900: #78350f;
-
-  --color-error-50: #fef2f2;
-  --color-error-100: #fee2e2;
-  --color-error-400: var(--color-status-error);
-  --color-error-500: var(--color-status-error);
-  --color-error-600: var(--color-status-error);
-  --color-error-900: #7f1d1d;
-
-  --color-info-50: #eff6ff;
-  --color-info-100: #dbeafe;
-  --color-info-400: var(--color-status-info);
-  --color-info-500: var(--color-status-info);
-  --color-info-600: var(--color-status-info);
-  --color-info-900: #1e3a8a;
 
   /* ========================================
    * Module Accents — NIAC feature modules. Values live in

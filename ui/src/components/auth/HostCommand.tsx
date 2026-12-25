@@ -24,7 +24,7 @@ export function HostCommand({ step, testId }: HostCommandProps): ReactElement {
           ? t('auth.hostCommand.powershellAdmin')
           : t('auth.hostCommand.posix')}
       </p>
-      <div className="flex min-w-0 items-center gap-2 rounded border border-surface-border bg-bg-elevated px-3 py-row">
+      <div className="flex min-w-0 items-center gap-2 rounded border border-surface-border bg-surface-raised px-3 py-row">
         <code
           data-testid={testId}
           className="min-w-0 flex-1 select-all break-all font-mono text-xs"

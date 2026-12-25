@@ -49,10 +49,10 @@ const LEVEL_COLORS: Record<
     accent: 'bg-status-info',
   },
   debug: {
-    bg: 'bg-bg-muted/10',
+    bg: 'bg-surface-hover/10',
     text: 'text-text-muted',
-    border: 'border-border-muted/20',
-    accent: 'bg-bg-muted',
+    border: 'border-surface-border/20',
+    accent: 'bg-surface-hover',
   },
 };
 
@@ -61,7 +61,7 @@ const LEVEL_BADGE_COLORS: Record<LogLevelKey, string> = {
   error: 'bg-status-error/20 text-status-error-strong border-status-error/30',
   warn: 'bg-status-warning/20 text-status-warning-strong border-status-warning/30',
   info: 'bg-status-info/20 text-status-info-strong border-status-info/30',
-  debug: 'bg-bg-muted/20 text-text-muted border-border-muted/30',
+  debug: 'bg-surface-hover/20 text-text-muted border-surface-border/30',
 };
 
 const reportCopy = (error: unknown) => warnOnce('log-copy', error);
@@ -271,8 +271,8 @@ const LogEntryRow = memo(function LogEntryRow({
             </div>
 
             {/* Details JSON */}
-            <div className="rounded-lg border border-surface-border bg-bg-base/70 overflow-hidden">
-              <div className="flex-between px-3 py-compact-md bg-bg-surface/50 border-b border-surface-border">
+            <div className="rounded-lg border border-surface-border bg-surface-base/70 overflow-hidden">
+              <div className="flex-between px-3 py-compact-md bg-surface-raised/50 border-b border-surface-border">
                 <span className="text-xs font-medium text-text-muted">
                   {t('debug.detailsLabel')}
                 </span>
@@ -341,12 +341,12 @@ export const LogViewer = memo(function LogViewer({
           return (
             <div
               key={level}
-              className={`flex items-center gap-1.5 px-cell py-compact rounded ${colors?.bg || 'bg-bg-muted/10'}`}
+              className={`flex items-center gap-1.5 px-cell py-compact rounded ${colors?.bg || 'bg-surface-hover/10'}`}
             >
               {isError && count > 0 && (
                 <AlertCircle className={`${iconSizes.xs} text-status-error`} />
               )}
-              <span className={`${colors?.accent || 'bg-bg-muted'} h-2 w-2 rounded-full`} />
+              <span className={`${colors?.accent || 'bg-surface-hover'} h-2 w-2 rounded-full`} />
               <span className={`font-medium ${colors?.text || 'text-text-muted'}`}>{level}</span>
               <span className="text-text-muted">{count}</span>
             </div>
@@ -355,10 +355,10 @@ export const LogViewer = memo(function LogViewer({
       </div>
 
       {logs.length === 0 ? (
-        <div className="flex h-[500px] items-center justify-center rounded-lg border border-surface-border bg-bg-base/50">
+        <div className="flex h-[500px] items-center justify-center rounded-lg border border-surface-border bg-surface-base/50">
           <div className="text-center stack">
             <div
-              className={`mx-auto ${iconSizes['3xl']} rounded-full bg-bg-elevated/50 flex-center`}
+              className={`mx-auto ${iconSizes['3xl']} rounded-full bg-surface-raised/50 flex-center`}
             >
               <Terminal className={`${iconSizes.xl} text-text-disabled`} />
             </div>
@@ -370,7 +370,7 @@ export const LogViewer = memo(function LogViewer({
         </div>
       ) : (
         <div
-          className="h-[500px] overflow-y-auto rounded-lg border border-surface-border bg-bg-base/70 scrollbar-thin scrollbar-track-surface-base scrollbar-thumb-surface-border"
+          className="h-[500px] overflow-y-auto rounded-lg border border-surface-border bg-surface-base/70 scrollbar-thin scrollbar-track-surface-base scrollbar-thumb-surface-border"
           role="log"
           aria-label={t('debug.logOutputAriaLabel')}
           aria-live="polite"

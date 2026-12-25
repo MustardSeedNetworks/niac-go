@@ -343,9 +343,9 @@ describe('cookie session', () => {
 
   it('preserves camelCase payloads for migrated API contracts', async () => {
     mockFetch.mockResolvedValueOnce(json({ saved: true }));
-    const { requestJsonCamelCase } = await import('./requestCore');
+    const { requestJson } = await import('./requestCore');
 
-    await requestJsonCamelCase('/api/v1/migrated', {
+    await requestJson('/api/v1/migrated', {
       walkName: 'captured/access.walk',
       capture: { authProtocol: 'sha256', timeoutSeconds: 20 },
     });

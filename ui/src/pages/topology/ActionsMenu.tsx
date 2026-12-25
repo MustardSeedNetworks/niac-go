@@ -79,7 +79,7 @@ export function ActionsMenu({
       {open && (
         <div
           role="menu"
-          className="absolute right-0 mt-tight min-w-[180px] rounded-md border border-surface-border bg-bg-base/95 py-compact text-xs text-text-primary shadow-xl backdrop-blur z-50"
+          className="absolute right-0 mt-tight min-w-[180px] rounded-md border border-surface-border bg-surface-base/95 py-compact text-xs text-text-primary shadow-xl backdrop-blur z-50"
         >
           <Button
             variant="ghost"

@@ -17,10 +17,11 @@ export const button = {
     // lighter brand-accent (which fails contrast against white text).
     primary:
       'bg-brand-primary text-on-brand shadow-lg shadow-brand-primary/30 hover:bg-brand-primary/90 active:scale-[0.98]',
-    secondary: 'bg-bg-elevated text-text-primary hover:bg-bg-overlay border border-border-default',
-    ghost: 'text-text-muted hover:text-text-primary hover:bg-bg-elevated',
+    secondary:
+      'bg-surface-raised text-text-primary hover:bg-surface-hover border border-surface-border',
+    ghost: 'text-text-muted hover:text-text-primary hover:bg-surface-raised',
     outline:
-      'border border-border-muted text-text-secondary hover:bg-bg-elevated hover:border-brand-primary/50',
+      'border border-surface-border text-text-secondary hover:bg-surface-raised hover:border-brand-primary/50',
     danger:
       'bg-status-error/10 text-status-error-strong border border-status-error/30 hover:bg-status-error/20',
     success:
@@ -36,10 +37,10 @@ export const button = {
 } as const;
 
 export const input = {
-  base: 'w-full rounded-lg bg-bg-surface text-text-primary transition-colors focus:outline-none focus:ring-2 focus:ring-brand-primary/50 disabled:opacity-50 disabled:cursor-not-allowed placeholder:text-text-muted',
+  base: 'w-full rounded-lg bg-surface-raised text-text-primary transition-colors focus:outline-none focus:ring-2 focus:ring-brand-primary/50 disabled:opacity-50 disabled:cursor-not-allowed placeholder:text-text-muted',
 
   state: {
-    default: 'border border-border-default',
+    default: 'border border-surface-border',
     error: 'border border-status-error/50',
     success: 'border border-status-success/50',
   },
@@ -59,11 +60,11 @@ export const card = {
   base: 'rounded-xl border',
 
   variant: {
-    default: 'bg-bg-elevated border-border-default',
-    elevated: 'bg-bg-elevated border-border-default shadow-xl shadow-scrim/20',
+    default: 'bg-surface-raised border-surface-border',
+    elevated: 'bg-surface-raised border-surface-border shadow-xl shadow-scrim/20',
     interactive:
-      'bg-bg-elevated border-border-default hover:border-brand-primary/50 cursor-pointer transition-colors',
-    glass: 'bg-bg-elevated/40 backdrop-blur-2xl border-border-default shadow-2xl',
+      'bg-surface-raised border-surface-border hover:border-brand-primary/50 cursor-pointer transition-colors',
+    glass: 'bg-surface-raised/40 backdrop-blur-2xl border-surface-border shadow-2xl',
   },
 
   padding: {
@@ -78,7 +79,7 @@ export const badge = {
   base: 'inline-flex items-center gap-1 rounded-full text-xs font-medium',
 
   variant: {
-    default: 'bg-bg-elevated text-text-secondary',
+    default: 'bg-surface-raised text-text-secondary',
     success: 'bg-status-success/20 text-status-success-strong border border-status-success/30',
     warning: 'bg-status-warning/20 text-status-warning-strong border border-status-warning/30',
     error: 'bg-status-error/20 text-status-error-strong border border-status-error/30',
@@ -110,7 +111,7 @@ export const modal = {
   overlay: 'fixed inset-0 z-50 flex items-center justify-center p-4',
   backdrop: 'absolute inset-0 bg-scrim/60 backdrop-blur-sm',
   content:
-    'relative bg-bg-surface border border-border-default rounded-xl shadow-2xl max-h-[85vh] overflow-y-auto',
+    'relative bg-surface-raised border border-surface-border rounded-xl shadow-2xl max-h-[85vh] overflow-y-auto',
 
   size: {
     sm: 'max-w-md w-full',
@@ -125,7 +126,7 @@ export const drawer = {
   overlay: 'fixed inset-0 z-50',
   backdrop: 'absolute inset-0 bg-scrim/50 backdrop-blur-sm',
   content:
-    'absolute right-0 top-0 h-full bg-bg-surface border-l border-border-default shadow-2xl overflow-y-auto',
+    'absolute right-0 top-0 h-full bg-surface-raised border-l border-surface-border shadow-2xl overflow-y-auto',
 
   size: {
     sm: 'w-80',

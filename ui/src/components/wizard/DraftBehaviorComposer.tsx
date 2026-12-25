@@ -210,7 +210,7 @@ export function DraftBehaviorComposer({
       {sections.map(({ id, phaseIds, timeline }, timelineIndex) => (
         <section
           key={id}
-          className="stack rounded-lg border border-surface-border bg-bg-base/40 p-4"
+          className="stack rounded-lg border border-surface-border bg-surface-base/40 p-4"
         >
           <div className="grid gap-default md:grid-cols-[2fr_1fr_1fr_auto] md:items-end">
             <FormField label={t('newSimWizard.behaviors.timelineName')}>

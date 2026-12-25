@@ -6,7 +6,7 @@
  *              layman-friendly explanations are included.
  *
  *              Structure mirrors stem/ui/src/data/help-content.ts so that both
- *              projects share an analogous shape (TestHelp / Parameter / Metric /
+ *              projects share an analogous shape (HelpItem / Parameter / Metric /
  *              Example / Category). NIAC's "tests" are simulated protocols,
  *              device personas, and CLI subcommands rather than RFC test suites.
  *
@@ -21,10 +21,7 @@
 
 /**
  * A single help "item" — a simulated device persona, a protocol handler,
- * a CLI subcommand, or a feature. Modeled on stem's `TestHelp` but renamed
- * `HelpItem` because NIAC items aren't tests.
- *
- * For structural parity, `TestHelp` is exported as an alias.
+ * a CLI subcommand, or a feature.
  */
 export interface HelpItem {
   id: string;
@@ -47,9 +44,6 @@ export interface HelpItem {
   tips: string[];
   seeAlso: string[];
 }
-
-/** Backwards-compatible alias for stem parity. */
-export type TestHelp = HelpItem;
 
 export interface Parameter {
   name: string;
