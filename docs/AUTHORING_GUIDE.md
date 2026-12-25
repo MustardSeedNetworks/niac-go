@@ -595,7 +595,8 @@ grows with the interval, so a neighbor does not drop the device in between.
 
 A device with `flow_export` sends its traffic as flows to a collector on your
 network. It is off until you turn it on, and flows go only to the addresses you
-list:
+list: at most four a device, each a single host. At every start and reload the
+log says for each device where its flows go.
 
 ```yaml
 devices:
@@ -633,9 +634,19 @@ start. What to expect in the collector:
 
 `flows_per_second` says into about how many flows the traffic is split, not how
 much traffic there is: fewer flows are larger ones. An interface with traffic
-always has at least one. All devices of a simulation together send at most 1000
-a second, shared evenly. NIAC logs once when that limit applies, and once when a
-collector cannot be reached.
+gets at least one. All devices of a simulation together send at most 1000 a
+second, averaged over a minute and shared evenly. If a device has more busy
+interfaces than its share of the limit allows flows, its quietest interfaces are
+left out of the export. NIAC logs once when the limit applies, once when
+interfaces are left out, and once when a collector cannot be reached.
+
+For whoever sets up the collector:
+
+- **Templates** are sent once a minute, ahead of the flows.
+- **The export time** in every header is the end of the minute it covers, not
+  when the datagram was sent.
+- **After a reboot action** a device starts its numbering again, and the traffic
+  since its last export is not reported.
 
 ### One DHCP server for several networks
 
