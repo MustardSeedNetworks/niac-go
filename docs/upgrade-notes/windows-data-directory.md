@@ -3,5 +3,5 @@
 - **Windows service, links in the old folders:** the copy follows no link or junction. If the library or a folder in it is one, the service does not start, and the log names it. Put the real folder in its place, then start the service again.
 - **Windows service, files that were in the way:** what the copy found in its place in `C:\ProgramData\NiAC` is in `C:\ProgramData\NiAC\profile-copy-replaced`.
 - **Windows service, before you delete the old folders:** keep them for as long as you may want to go back to 0.161.0 or earlier. Those releases use the old folders alone, and do not have what was recorded or changed after the update.
-- **Windows service, room for later updates:** an update keeps a copy of `C:\ProgramData\NiAC` to go back to, and the library is now part of it. A library of 12 GB needs another 12 GB for that, and the service is stopped while it is copied.
+- **Windows service, room for later updates:** an update keeps a copy of `C:\ProgramData\NiAC` to go back to, and the library is now part of it. With a library of 12 GB, 36 GB have to be free, or the update stops and changes nothing. The service is stopped while the library is copied.
 - **Windows service with `NIAC_LIBRARY_ROOT`:** the variable now moves the library alone, and the first start does not copy the old library. The account, certificates and run history stay in `C:\ProgramData\NiAC`.
