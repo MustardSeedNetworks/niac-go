@@ -164,6 +164,8 @@ archives:
         dst: templates
       - src: deploy/launchd/com.niac.plist
         dst: launchd/com.niac.plist
+      - src: deploy/launchd/launchd-jobs.sh
+        dst: launchd/launchd-jobs.sh
       - src: deploy/launchd/install.sh
         dst: launchd/install.sh
       - src: deploy/launchd/uninstall.sh

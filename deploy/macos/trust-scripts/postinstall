@@ -1,0 +1,21 @@
+#!/bin/bash
+#
+# Post-install script for the "Trust NiAC's certificate" choice, selected by default.
+# The service writes its certificate when it starts, so install-ca waits for it. It
+# never fails the install.
+
+PRODUCT=niac
+# shellcheck source=deploy/launchd/launchd-jobs.sh
+. "$(dirname "$0")/launchd-jobs.sh"
+wait=60s
+# A stopped service writes no certificate. One from before is still trusted.
+service_on || wait=0s
+
+if /usr/local/niac/niac install-ca --wait "$wait"; then
+    exit 0
+elif ! service_on; then
+    echo "NiAC's certificate is not trusted yet. After you start the service, run: sudo niac install-ca"
+else
+    echo "NiAC's certificate was not trusted. For your browser, open Settings > Daemon > Trust this certificate in the web UI."
+fi
+exit 0

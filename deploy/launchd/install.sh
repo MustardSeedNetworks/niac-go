@@ -4,7 +4,8 @@
 # =============================================================================
 set -e
 
-PLIST_SRC="$(cd "$(dirname "$0")" && pwd)/com.niac.plist"
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+PLIST_SRC="${SCRIPT_DIR}/com.niac.plist"
 PLIST_DST="/Library/LaunchDaemons/com.niac.plist"
 INSTALL_DIR="/usr/local/niac"
 LOG_DIR="${INSTALL_DIR}/logs"
@@ -13,6 +14,15 @@ LOG_DIR="${INSTALL_DIR}/logs"
 if [ "$(id -u)" -ne 0 ]; then
     echo "Error: This script must be run as root (use sudo)"
     exit 1
+fi
+
+PRODUCT=niac
+log() { echo "$1"; }
+# shellcheck source=deploy/launchd/launchd-jobs.sh
+. "${SCRIPT_DIR}/launchd-jobs.sh"
+note_jobs
+if [ "$(noted_service)" != idle ]; then
+    stop_service
 fi
 
 # Create installation directory
@@ -64,7 +74,7 @@ chown root:wheel "${PLIST_DST}"
 
 # Load the service
 echo "Loading service..."
-launchctl load -w "${PLIST_DST}"
+start_jobs || exit 1
 
 echo ""
 echo "NiAC service installed successfully."

@@ -159,6 +159,7 @@ jobs:
           - 'internal/api/**'
           - 'internal/daemon/**'
           - 'deploy/macos/build-pkg.sh'
+          - 'deploy/macos/scripts/**'
           - 'deploy/windows/build.ps1'
           - 'docs/API_EXAMPLES.md'
           - 'docs/CI_CD.md'
@@ -177,10 +178,13 @@ jobs:
           - '.goreleaser.yml'
           - '.goreleaser.content.yml'
           - 'deploy/nfpm/**'
+          - 'deploy/launchd/**'
+          - 'deploy/macos/**'
           - 'scripts/check-git-hooks.sh'
           - 'scripts/tests/git-hooks-test.sh'
           - 'scripts/tests/pre-commit-config-test.sh'
           - 'scripts/tests/package-firewall-ownership-test.sh'
+          - 'scripts/tests/macos-package-service-test.sh'
           - 'scripts/tests/release-content-integrity-test.sh'
           - 'scripts/tests/gitleaks-config-test.sh'
           - '.gitleaks.toml'
@@ -1383,6 +1387,10 @@ jobs:
       - name: Test package firewall ownership lifecycle
         if: ${{ !cancelled() && (needs.changes.outputs.backend == 'true' || needs.changes.outputs.frontend == 'true' || needs.changes.outputs.c == 'true' || needs.changes.outputs.ci_infra == 'true' || needs.changes.outputs.hooks == 'true' || needs.changes.outputs.docs == 'true') }}
         run: ./scripts/tests/package-firewall-ownership-test.sh
+
+      - name: The macOS package keeps the service as the operator had it
+        if: ${{ !cancelled() && (needs.changes.outputs.backend == 'true' || needs.changes.outputs.frontend == 'true' || needs.changes.outputs.c == 'true' || needs.changes.outputs.ci_infra == 'true' || needs.changes.outputs.hooks == 'true' || needs.changes.outputs.docs == 'true') }}
+        run: ./scripts/tests/macos-package-service-test.sh
 
       - name: Check for sensitive files
         if: ${{ !cancelled() && (needs.changes.outputs.backend == 'true' || needs.changes.outputs.frontend == 'true' || needs.changes.outputs.c == 'true' || needs.changes.outputs.ci_infra == 'true' || needs.changes.outputs.hooks == 'true' || needs.changes.outputs.docs == 'true') }}

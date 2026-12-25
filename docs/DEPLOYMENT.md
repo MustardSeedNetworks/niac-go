@@ -70,6 +70,10 @@ Windows Start Menu shortcut each run `niac open`, which opens the web UI in the
 default browser on whichever port the daemon bound. Removing NIAC removes the
 entry.
 
+Installing a newer `.pkg` leaves the service as you set it: a running one runs the
+new version, and one you stopped or disabled stays so. The update jobs you disabled
+stay disabled too. After you remove NIAC, the next install starts them all again.
+
 To remove NIAC from macOS, run `sudo /usr/local/niac/uninstall.sh`. It keeps your
 data, certificates and settings in `/usr/local/niac`; add `--purge` to delete
 them. An update that was cut off is finished first; if that fails, nothing is removed
