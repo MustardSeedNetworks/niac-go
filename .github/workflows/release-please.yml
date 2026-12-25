@@ -392,7 +392,7 @@ jobs:
 
       - name: Verify the tag's contents match its changelog entry
         if: steps.release.outputs.release_created
-        uses: MustardSeedNetworks/.github/.github/actions/repo-checks@32773218b1b0fb34f37cc375056677ed3f83788c # v1.39.0
+        uses: MustardSeedNetworks/.github/.github/actions/repo-checks@c9e753a35c3b23facbd437c4254d2376d61ab961 # v1.40.0
         with:
           checks: release-notes
           args: ${{ steps.release.outputs.tag_name }}

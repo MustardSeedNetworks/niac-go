@@ -3,6 +3,8 @@
 package main
 
 import (
+	"errors"
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
@@ -10,6 +12,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/MustardSeedNetworks/roots/pkg/setupcode"
 	"github.com/MustardSeedNetworks/roots/pkg/update"
 	"github.com/spf13/cobra"
 
@@ -91,6 +94,33 @@ func TestRollbackKeepsTheAccountDirectories(t *testing.T) {
 	for _, dir := range []string{dirs.Store, dirs.Setup, dirs.Recovery} {
 		if !slices.Contains(kept, filepath.Base(dir)) {
 			t.Errorf("a rollback replaces %s; kept are %v", dir, kept)
+		}
+	}
+}
+
+// The package scripts refuse a removal on statuses 3 and 4 alone, so nothing else
+// `update` ends with may be either. `setup` has a 3 and a 4 of its own, which must
+// not come out here.
+func TestUpdateStatusTellsAnUnfinishedUpdate(t *testing.T) {
+	for _, tc := range []struct {
+		err  error
+		want int
+	}{
+		{fmt.Errorf("%w: finish it", update.ErrUnfinished), 3},
+		{fmt.Errorf("%w: damaged", update.ErrCannotTell), 4},
+		{errors.New("no space left"), 1},
+		{errors.New("unknown flag: --unfinished"), exitUsage},
+		{setupcode.ErrAlreadySetUp, 1},
+		{setupcode.ErrNoFreshCode, 1},
+		{nil, 0},
+	} {
+		if got := exitCodeForError(updateStatus(tc.err)); got != tc.want {
+			t.Errorf("%v ends with status %d, want %d", tc.err, got, tc.want)
+		}
+	}
+	for _, code := range []int{exitCodeNotRunning, exitCodeError, exitUsage, exitNeedsOperator} {
+		if code == update.ExitUnfinished || code == update.ExitCannotTell {
+			t.Errorf("status %d is taken by --unfinished", code)
 		}
 	}
 }

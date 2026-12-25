@@ -45,8 +45,17 @@ sudo apt purge niac
 
 # RHEL / Fedora: rpm has no purge, so after `sudo dnf remove niac`
 sudo rm -rf /etc/niac /var/lib/niac /var/log/niac
+sudo env LC_ALL=C find /var/lib -regextype posix-extended -mindepth 1 -maxdepth 1 -user 0 \
+  \( -type d -regex '.*/\.niac-(rollback|moving|updating|update-([A-Z2-7]{26}|[0-9]{1,10}|replaced-data(\.new)?)|taken-[0-9a-f]{16}-old)' \
+  -o -type f -regex '.*/\.(niac-taken-[0-9a-f]{16}|\.niac-taken-[0-9a-f]{16}\.tmp-[A-Z2-7]{26})' \) \
+  -exec grep -q / /proc/self/mountinfo \; ! -exec grep -q ' {}[/ ]' /proc/self/mountinfo \; \
+  -exec rm -rf --one-file-system --preserve-root=all {} +
 sudo userdel niac
 ```
+
+NIAC refuses to be removed while an update or a rollback is unfinished, because only
+the installed version can finish it. It names the command that does, and says how to
+remove NIAC anyway.
 
 ## macOS
 
@@ -447,7 +456,9 @@ Properties: `TRUSTCERT=0` leaves the trust store alone, `FIREWALL=0` adds no
 firewall rule, `OPENSETUP=0` opens no browser. Uninstall from Settings > Apps,
 or `msiexec /x <msi> /qn`; it removes the service, task, firewall rule and
 certificate trust and keeps `%ProgramData%\NiAC`. Add `PURGE=1` to delete that
-too.
+too. While an update is unfinished, uninstalling fails: run `niac update` as
+administrator first, or uninstall with `PURGE=1` to delete everything without
+finishing it.
 
 The service keeps everything in `%ProgramData%\NiAC`: its account, certificates,
 attachment policy, run history (`niac.db`), library and logs. `NIAC_LIBRARY_ROOT`
