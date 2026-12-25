@@ -1,0 +1,306 @@
+package protocols
+
+import (
+	"context"
+	"log/slog"
+	"net/netip"
+	"slices"
+	"time"
+
+	"github.com/MustardSeedNetworks/niac-go/internal/config"
+	"github.com/MustardSeedNetworks/niac-go/internal/devicestate"
+	"github.com/MustardSeedNetworks/niac-go/internal/flows"
+	"github.com/MustardSeedNetworks/niac-go/internal/protocols/snmp"
+	"github.com/MustardSeedNetworks/niac-go/internal/safeconv"
+)
+
+const (
+	// flowInterval is what one export covers, and flowTick how often a part of
+	// it is sent: a collector gets a stream rather than a burst every minute.
+	flowInterval = time.Minute
+	flowTick     = time.Second
+
+	flowSourcePort = 2055
+
+	// maxHostsPerPort bounds the addresses kept for conversations. A port may
+	// lead to thousands of devices.
+	maxHostsPerPort = 256
+)
+
+// flowExporter sends the traffic of the devices with flow_export to the
+// collectors they name. Devices are registered under reloadMu's write lock, and
+// the worker holds its read lock while it uses them.
+type flowExporter struct {
+	stack   *Stack
+	sender  datagramSender
+	devices []*exportingDevice
+	// silent holds the collectors a datagram could not be sent to, so each is
+	// reported once and not for every datagram.
+	silent map[string]bool
+	// limitChecked is set once the registered devices' flows were compared
+	// with the limit.
+	limitChecked bool
+}
+
+type exportingDevice struct {
+	device  *config.Device
+	vlan    int
+	domain  uint32
+	encoder *flows.Encoder
+	flows   flows.Device
+	ports   []exportingPort
+	since   time.Time
+	booted  time.Time
+	// waiting is the last interval's datagrams, sent over the next one.
+	waiting [][]byte
+}
+
+type exportingPort struct {
+	name  string
+	index uint32
+	hosts []netip.Addr
+	last  snmp.InterfaceTraffic
+}
+
+type flowDatagram struct {
+	device     *config.Device
+	vlan       int
+	collectors []string
+	payload    []byte
+}
+
+func newFlowExporter(stack *Stack, sender datagramSender) *flowExporter {
+	return &flowExporter{stack: stack, sender: sender, silent: make(map[string]bool)}
+}
+
+// Register takes a device whose configuration turns flow export on.
+func (e *flowExporter) Register(device *config.Device, vlan int) {
+	export := device.FlowExportConfig
+	if export == nil || !export.Enabled || len(export.Collectors) == 0 {
+		return
+	}
+	domain := safeconv.Uint32FromInt64(int64(len(e.devices) + 1))
+	e.devices = append(e.devices, &exportingDevice{
+		device: device, vlan: vlan, domain: domain, encoder: newFlowEncoder(export, domain),
+	})
+}
+
+// Reset forgets every device, which a reload registers again.
+func (e *flowExporter) Reset() {
+	e.devices = nil
+	e.limitChecked = false
+}
+
+func newFlowEncoder(export *config.FlowExportConfig, domain uint32) *flows.Encoder {
+	format := flows.NetFlow9
+	if export.Format == config.FlowFormatIPFIX {
+		format = flows.IPFIX
+	}
+	return flows.NewEncoder(format, domain)
+}
+
+// Run exports until ctx ends. What still waits then is dropped, as it is when
+// a device loses power.
+func (e *flowExporter) Run(ctx context.Context) error {
+	ticker := time.NewTicker(flowTick)
+	defer ticker.Stop()
+	for {
+		e.send(ctx, e.due(time.Now()))
+		select {
+		case <-ticker.C:
+		case <-ctx.Done():
+			return nil
+		}
+	}
+}
+
+// reportLimit says once per configuration that its devices ask for more flows
+// than NIAC exports.
+func (e *flowExporter) reportLimit() {
+	if e.limitChecked {
+		return
+	}
+	e.limitChecked = true
+	wanted := 0
+	for _, exporting := range e.devices {
+		wanted += flowsPerSecond(exporting.device)
+	}
+	if wanted > config.MaxFlowsPerSecond {
+		slog.Warn("flow export is limited, so its flows are fewer and larger",
+			"flowsPerSecond", wanted, "limit", config.MaxFlowsPerSecond, "devices", len(e.devices))
+	}
+}
+
+func flowsPerSecond(device *config.Device) int {
+	if wanted := device.FlowExportConfig.FlowsPerSecond; wanted > 0 {
+		return wanted
+	}
+	return config.DefaultFlowsPerSecond
+}
+
+// due reads the devices whose interval is over and returns what to send now.
+func (e *flowExporter) due(now time.Time) []flowDatagram {
+	e.stack.reloadMu.RLock()
+	defer e.stack.reloadMu.RUnlock()
+	e.reportLimit()
+	var result []flowDatagram
+	for _, exporting := range e.devices {
+		e.stack.collectFlows(exporting, now, e.share(exporting.device))
+		for _, payload := range exporting.next(now) {
+			result = append(result, flowDatagram{
+				device: exporting.device, vlan: exporting.vlan,
+				collectors: exporting.device.FlowExportConfig.Collectors, payload: payload,
+			})
+		}
+	}
+	return result
+}
+
+// share is a device's flows per second within what the simulation may send.
+func (e *flowExporter) share(device *config.Device) int {
+	return min(flowsPerSecond(device), config.MaxFlowsPerSecond/len(e.devices))
+}
+
+func (e *flowExporter) send(ctx context.Context, datagrams []flowDatagram) {
+	for _, datagram := range datagrams {
+		for _, collector := range datagram.collectors {
+			if ctx.Err() != nil {
+				return
+			}
+			key := datagram.device.Name + " " + collector
+			err := e.sender.Send(datagram.device, datagram.vlan, collector, flowSourcePort, datagram.payload)
+			if err != nil && !e.silent[key] {
+				slog.WarnContext(ctx, "flows cannot be sent to a collector",
+					"device", datagram.device.Name, "collector", collector, "error", err)
+			}
+			e.silent[key] = err != nil
+		}
+	}
+}
+
+// next takes the datagrams whose turn it is, no more a tick than it takes to
+// send them all within the interval.
+func (d *exportingDevice) next(now time.Time) [][]byte {
+	ticks := max(1, int(d.since.Add(flowInterval).Sub(now)/flowTick))
+	count := (len(d.waiting) + ticks - 1) / ticks
+	taken := d.waiting[:count]
+	d.waiting = d.waiting[count:]
+	return taken
+}
+
+// collectFlows turns what the device's interfaces counted since its last
+// interval into datagrams, once that interval is over.
+func (s *Stack) collectFlows(exporting *exportingDevice, now time.Time, perSecond int) {
+	group, store := s.snmpAgents[exporting.device], s.deviceStates[exporting.device]
+	if group == nil || group.baseAgent == nil || store == nil {
+		return
+	}
+	first := exporting.since.IsZero()
+	if first {
+		exporting.ports = s.exportingPorts(exporting.device, group.baseAgent, store)
+		exporting.flows = flows.Device{
+			Name: exporting.device.Name, Addresses: s.conversationAddresses(exporting.device),
+		}
+	}
+	// A device that rebooted starts its numbering again, and what it had not
+	// sent yet is gone.
+	if booted := store.DeviceTelemetry().RebootedAt; !booted.Equal(exporting.booted) {
+		exporting.booted = booted
+		if !first {
+			exporting.encoder = newFlowEncoder(exporting.device.FlowExportConfig, exporting.domain)
+			exporting.waiting = nil
+		}
+	}
+	if !first && now.Sub(exporting.since) < flowInterval {
+		return
+	}
+	s.advanceDeviceFaultTelemetry(exporting.device, now)
+	counted := exporting.countedSince(group.telemetry)
+	start := exporting.since
+	exporting.since = now
+	if first {
+		return
+	}
+	boot := now.Add(-time.Duration(group.baseAgent.UptimeTicks()) * snmpCentisecond)
+	if start.Before(boot) {
+		start = boot
+	}
+	count := int(float64(perSecond) * now.Sub(start).Seconds())
+	exporting.waiting = append(exporting.waiting, exporting.encoder.Encode(
+		flows.Split(exporting.flows, counted, count), flows.Interval{Boot: boot, Start: start, End: now},
+	)...)
+}
+
+func (d *exportingDevice) countedSince(telemetry *snmp.ProtocolTelemetry) []flows.Port {
+	counted := make([]flows.Port, 0, len(d.ports))
+	for index := range d.ports {
+		port := &d.ports[index]
+		traffic := telemetry.InterfaceTraffic(port.name)
+		counted = append(counted, flows.Port{
+			Index: port.index, Hosts: port.hosts,
+			InOctets:  traffic.InOctets - port.last.InOctets,
+			InPackets: traffic.InPackets - port.last.InPackets,
+			InUnicast: traffic.InUnicast - port.last.InUnicast,
+			OutOctets: traffic.OutOctets - port.last.OutOctets,
+		})
+		port.last = traffic
+	}
+	return counted
+}
+
+// exportingPorts are the device's interfaces under their IF-MIB numbers. A
+// port channel counts the traffic of its members again, so only they are taken.
+func (s *Stack) exportingPorts(
+	device *config.Device,
+	agent *snmp.Agent,
+	store *devicestate.Store,
+) []exportingPort {
+	behind := s.cabling.Behind(device)
+	var ports []exportingPort
+	for _, iface := range store.Snapshot().Network.Interfaces {
+		index, known := agent.InterfaceIndex(iface.Name)
+		if channel, bundled := config.PortChannelFor(
+			device,
+			iface.Name,
+		); !known ||
+			bundled && len(channel.Members) > 0 {
+			continue
+		}
+		port := exportingPort{name: iface.Name, index: safeconv.Uint32FromInt64(int64(index))}
+		for _, neighbor := range behind[iface.Name] {
+			if len(port.hosts) >= maxHostsPerPort {
+				break
+			}
+			port.hosts = append(port.hosts, s.conversationAddresses(neighbor)...)
+		}
+		ports = append(ports, port)
+	}
+	return ports
+}
+
+// conversationAddresses are the addresses a device talks from.
+func (s *Stack) conversationAddresses(device *config.Device) []netip.Addr {
+	var result []netip.Addr
+	add := func(address netip.Addr) {
+		address = address.Unmap()
+		if address.IsGlobalUnicast() && !slices.Contains(result, address) {
+			result = append(result, address)
+		}
+	}
+	for _, ip := range device.IPAddresses {
+		if address, ok := netip.AddrFromSlice(ip); ok {
+			add(address)
+		}
+	}
+	for index := range device.Interfaces {
+		if prefix, err := netip.ParsePrefix(device.Interfaces[index].AddressV6); err == nil {
+			add(prefix.Addr())
+		}
+	}
+	if store := s.deviceStates[device]; store != nil {
+		for _, iface := range store.Snapshot().Network.Interfaces {
+			add(iface.Address.Addr())
+		}
+	}
+	return result
+}

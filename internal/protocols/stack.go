@@ -150,6 +150,7 @@ type Stack struct {
 	stateIPv4       map[*DeviceTable]map[netip.Addr][]*config.Device
 	stateDeviceIPv4 map[*config.Device]deviceIPv4Index
 	notifications   *stateNotificationManager
+	flowExporter    *flowExporter
 	behaviorMu      sync.RWMutex
 	behaviorRunner  *behavior.Runner
 
@@ -301,6 +302,7 @@ func newStack(
 	stack.receiveHealth.direction = "receive"
 	stack.sendHealth.direction = "transmit"
 	stack.notifications = newStateNotificationManager(stack)
+	stack.flowExporter = newFlowExporter(stack, stack.notifications.sender)
 
 	// Create protocol handlers
 	stack.arpHandler = NewARPHandler(stack)

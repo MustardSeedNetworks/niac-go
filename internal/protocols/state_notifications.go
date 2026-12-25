@@ -73,14 +73,18 @@ type stackDatagramSender struct {
 	mu        sync.Mutex
 	neighbors map[notificationNeighborKey]notificationNeighbor
 	pending   map[notificationNeighborKey]*notificationNeighborResolution
-	now       func() time.Time
+	// unanswered holds the receivers already reported as not answering. A
+	// device that exports flows asks for its collector again and again.
+	unanswered map[notificationNeighborKey]bool
+	now        func() time.Time
 }
 
 func newStackDatagramSender(stack *Stack) *stackDatagramSender {
 	return &stackDatagramSender{
 		stack: stack, neighbors: make(map[notificationNeighborKey]notificationNeighbor),
-		pending: make(map[notificationNeighborKey]*notificationNeighborResolution),
-		now:     time.Now,
+		pending:    make(map[notificationNeighborKey]*notificationNeighborResolution),
+		unanswered: make(map[notificationNeighborKey]bool),
+		now:        time.Now,
 	}
 }
 
@@ -327,8 +331,14 @@ func (s *stackDatagramSender) sendNeighborProbe(
 	}
 	if resolution.attempts >= notificationNeighborRetries {
 		delete(s.pending, key)
+		reported := s.unanswered[key]
+		if len(resolution.notifications) > 0 {
+			s.unanswered[key] = true
+		}
 		s.mu.Unlock()
-		slog.Warn("notification neighbor resolution timed out", "target", key.address, "vlan", key.vlan)
+		if !reported {
+			slog.Warn("notification neighbor resolution timed out", "target", key.address, "vlan", key.vlan)
+		}
 		return
 	}
 	resolution.attempts++
@@ -431,6 +441,7 @@ func (s *stackDatagramSender) observeNeighbor(vlan int, address netip.Addr, mac 
 		expiresAt: s.now().Add(notificationNeighborTTL),
 	}
 	delete(s.pending, key)
+	delete(s.unanswered, key)
 	s.mu.Unlock()
 	if resolution == nil {
 		return
@@ -469,6 +480,7 @@ func (s *stackDatagramSender) reset() {
 	}
 	clear(s.neighbors)
 	clear(s.pending)
+	clear(s.unanswered)
 	s.mu.Unlock()
 }
 

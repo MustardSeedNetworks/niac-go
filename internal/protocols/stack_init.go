@@ -144,6 +144,9 @@ func (s *Stack) resetDeviceState() {
 	if s.notifications != nil {
 		s.notifications.Reset()
 	}
+	if s.flowExporter != nil {
+		s.flowExporter.Reset()
+	}
 	if s.devices == nil {
 		s.devices = NewDeviceTable()
 	} else {
@@ -189,6 +192,7 @@ func (s *Stack) registerDevice(device *config.Device) {
 	s.registerDeviceFeatures(device, s.devices)
 	s.initSNMPAgent(device)
 	s.notifications.Register(device, s.deviceStates[device], s.interfaceIndexResolver(device), device.VLAN)
+	s.flowExporter.Register(device, device.VLAN)
 
 	if device.DNSConfig != nil {
 		s.dnsHandler.LoadDeviceDNSConfig(device)
@@ -210,6 +214,7 @@ func (s *Stack) registerSegmentDevice(device *config.Device, table *DeviceTable,
 	s.registerDeviceFeatures(device, table)
 	s.initSNMPAgent(device)
 	s.notifications.Register(device, s.deviceStates[device], s.interfaceIndexResolver(device), vlan)
+	s.flowExporter.Register(device, vlan)
 
 	if device.DNSConfig != nil {
 		s.dnsHandler.LoadDeviceDNSConfig(device)
