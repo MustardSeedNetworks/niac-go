@@ -6,18 +6,27 @@ REPO_ROOT=$(git rev-parse --show-toplevel)
 TEST_ROOT=$(mktemp -d)
 trap 'rm -rf "$TEST_ROOT"' EXIT
 
-mkdir -p "$TEST_ROOT/bin" "$TEST_ROOT/state" "$TEST_ROOT/package-state" "$TEST_ROOT/etc" "$TEST_ROOT/log"
-touch "$TEST_ROOT/niac"
+STATE="$TEST_ROOT/var/lib/niac"
+PACKAGE_STATE="$TEST_ROOT/var/lib/niac-package"
+CONFIG="$TEST_ROOT/etc/niac"
+LOGS="$TEST_ROOT/var/log/niac"
 
-sed \
-  -e "s|BINARY=/usr/bin/niac|BINARY=$TEST_ROOT/niac|" \
-  -e "s|PACKAGE_STATE_DIR=/var/lib/niac-package|PACKAGE_STATE_DIR=$TEST_ROOT/package-state|" \
-  -e "s|POLICY_FILE=/etc/niac/attachment-policy.conf|POLICY_FILE=$TEST_ROOT/etc/attachment-policy.conf|" \
-  "$REPO_ROOT/deploy/nfpm/postinstall.sh" >"$TEST_ROOT/postinstall.sh"
-sed \
-  -e "s|PACKAGE_STATE_DIR=/var/lib/niac-package|PACKAGE_STATE_DIR=$TEST_ROOT/package-state|" \
-  -e "s|/etc/niac /var/lib/niac /var/log/niac|$TEST_ROOT/etc $TEST_ROOT/state $TEST_ROOT/log|" \
-  "$REPO_ROOT/deploy/nfpm/postremove.sh" >"$TEST_ROOT/postremove.sh"
+mkdir -p "$TEST_ROOT/bin" "$TEST_ROOT/usr/bin" "$STATE" "$PACKAGE_STATE" "$CONFIG" "$LOGS"
+touch "$TEST_ROOT/usr/bin/niac"
+
+# Copies a package script to $2 with every path of the host moved under TEST_ROOT.
+# A path or a PATH of the host that is left would act on this machine, so the test
+# stops before it runs such a script. /dev and /proc are only read.
+prepare_script() {
+  sed -E "s#(^|[^[:alnum:]_.}*])/(etc|usr|var)/#\\1$TEST_ROOT/\\2/#g" "$1" >"$2"
+  if sed -e 1d -e "s#$TEST_ROOT/##g" "$2" |
+    grep -En '(^|[^[:alnum:]_.}*])/(bin|boot|etc|home|lib|media|mnt|opt|root|run|sbin|srv|sys|tmp|usr|var)([^[:alnum:]_]|$)|(^|[^[:alnum:]_])PATH=' >&2; then
+    echo "$1 would reach this host, so it was not run" >&2
+    return 1
+  fi
+}
+prepare_script "$REPO_ROOT/deploy/nfpm/postinstall.sh" "$TEST_ROOT/postinstall.sh"
+prepare_script "$REPO_ROOT/deploy/nfpm/postremove.sh" "$TEST_ROOT/postremove.sh"
 
 cat >"$TEST_ROOT/bin/firewall-stub" <<'EOF'
 #!/usr/bin/env bash
@@ -85,79 +94,79 @@ run_script() {
 # An operator-owned UFW rule must never receive a package marker or be purged.
 touch "$TEST_ROOT/ufw-rule"
 run_script ufw 1 "$TEST_ROOT/postinstall.sh"
-test ! -e "$TEST_ROOT/package-state/firewall-ufw-owned"
+test ! -e "$PACKAGE_STATE/firewall-ufw-owned"
 run_script ufw 0 "$TEST_ROOT/postremove.sh" purge
 test -e "$TEST_ROOT/ufw-rule"
 
 # A package-created UFW rule survives ordinary removal and is deleted on purge.
 rm -f "$TEST_ROOT/ufw-rule"
-mkdir -p "$TEST_ROOT/state"
+mkdir -p "$STATE"
 run_script ufw 1 "$TEST_ROOT/postinstall.sh"
 test -e "$TEST_ROOT/ufw-rule"
-test -e "$TEST_ROOT/package-state/firewall-ufw-owned"
+test -e "$PACKAGE_STATE/firewall-ufw-owned"
 run_script ufw 0 "$TEST_ROOT/postremove.sh" remove
 test -e "$TEST_ROOT/ufw-rule"
 run_script ufw 0 "$TEST_ROOT/postremove.sh" purge
 test ! -e "$TEST_ROOT/ufw-rule"
 
 # Failed deletion retains ownership so a later purge can retry it.
-mkdir -p "$TEST_ROOT/state" "$TEST_ROOT/package-state"
-touch "$TEST_ROOT/ufw-rule" "$TEST_ROOT/package-state/firewall-ufw-owned"
+mkdir -p "$STATE" "$PACKAGE_STATE"
+touch "$TEST_ROOT/ufw-rule" "$PACKAGE_STATE/firewall-ufw-owned"
 TEST_DELETE_FAIL=1 run_script ufw 0 "$TEST_ROOT/postremove.sh" purge
 test -e "$TEST_ROOT/ufw-rule"
-test -e "$TEST_ROOT/package-state/firewall-ufw-owned"
+test -e "$PACKAGE_STATE/firewall-ufw-owned"
 run_script ufw 0 "$TEST_ROOT/postremove.sh" purge
 test ! -e "$TEST_ROOT/ufw-rule"
-test ! -e "$TEST_ROOT/package-state/firewall-ufw-owned"
+test ! -e "$PACKAGE_STATE/firewall-ufw-owned"
 
 # Firewalld follows the same ownership contract.
-mkdir -p "$TEST_ROOT/state"
+mkdir -p "$STATE"
 touch "$TEST_ROOT/firewalld-rule"
 run_script firewalld 1 "$TEST_ROOT/postinstall.sh"
-test ! -e "$TEST_ROOT/package-state/firewall-firewalld-owned"
+test ! -e "$PACKAGE_STATE/firewall-firewalld-owned"
 run_script firewalld 0 "$TEST_ROOT/postremove.sh" purge
 test -e "$TEST_ROOT/firewalld-rule"
 
 rm -f "$TEST_ROOT/firewalld-rule"
-mkdir -p "$TEST_ROOT/state"
+mkdir -p "$STATE"
 run_script firewalld 1 "$TEST_ROOT/postinstall.sh"
-test -e "$TEST_ROOT/package-state/firewall-firewalld-owned"
+test -e "$PACKAGE_STATE/firewall-firewalld-owned"
 run_script firewalld 0 "$TEST_ROOT/postremove.sh" purge
 test ! -e "$TEST_ROOT/firewalld-rule"
 
 # A package-created permanent rule is also deleted while firewalld is stopped.
-mkdir -p "$TEST_ROOT/package-state"
-touch "$TEST_ROOT/firewalld-rule" "$TEST_ROOT/package-state/firewall-firewalld-owned"
+mkdir -p "$PACKAGE_STATE"
+touch "$TEST_ROOT/firewalld-rule" "$PACKAGE_STATE/firewall-firewalld-owned"
 run_script none 0 "$TEST_ROOT/postremove.sh" purge
 test ! -e "$TEST_ROOT/firewalld-rule"
 
 # An rpm removal (0) deletes the package's rule but keeps the data, the
 # settings and the logs, and so does an rpm upgrade (1), which says nothing.
-mkdir -p "$TEST_ROOT/state" "$TEST_ROOT/etc" "$TEST_ROOT/log" "$TEST_ROOT/package-state"
-touch "$TEST_ROOT/state/keep" "$TEST_ROOT/etc/keep" "$TEST_ROOT/log/keep"
-touch "$TEST_ROOT/ufw-rule" "$TEST_ROOT/package-state/firewall-ufw-owned"
+mkdir -p "$STATE" "$CONFIG" "$LOGS" "$PACKAGE_STATE"
+touch "$STATE/keep" "$CONFIG/keep" "$LOGS/keep"
+touch "$TEST_ROOT/ufw-rule" "$PACKAGE_STATE/firewall-ufw-owned"
 test -z "$(run_script ufw 0 "$TEST_ROOT/postremove.sh" 1)"
 test -e "$TEST_ROOT/ufw-rule"
-run_script ufw 0 "$TEST_ROOT/postremove.sh" 0 | grep -q "kept in /var/lib/niac"
+run_script ufw 0 "$TEST_ROOT/postremove.sh" 0 | grep -q "kept in $STATE"
 test ! -e "$TEST_ROOT/ufw-rule"
-test -e "$TEST_ROOT/state/keep"
-test -e "$TEST_ROOT/etc/keep"
-test -e "$TEST_ROOT/log/keep"
+test -e "$STATE/keep"
+test -e "$CONFIG/keep"
+test -e "$LOGS/keep"
 run_script none 0 "$TEST_ROOT/postremove.sh" purge
-test ! -e "$TEST_ROOT/state"
-test ! -e "$TEST_ROOT/etc"
-test ! -e "$TEST_ROOT/log"
+test ! -e "$STATE"
+test ! -e "$CONFIG"
+test ! -e "$LOGS"
 
 # Hosts without an active supported firewall create no ownership state.
-mkdir -p "$TEST_ROOT/state"
+mkdir -p "$STATE"
 run_script none 1 "$TEST_ROOT/postinstall.sh"
-test ! -e "$TEST_ROOT/package-state/firewall-ufw-owned"
-test ! -e "$TEST_ROOT/package-state/firewall-firewalld-owned"
+test ! -e "$PACKAGE_STATE/firewall-ufw-owned"
+test ! -e "$PACKAGE_STATE/firewall-firewalld-owned"
 
 # The attachment policy file is created on first install with the permissions
 # the daemon's trust check requires, and an upgrade never overwrites it.
-policy="$TEST_ROOT/etc/attachment-policy.conf"
-mkdir -p "$TEST_ROOT/etc"
+policy="$CONFIG/attachment-policy.conf"
+mkdir -p "$CONFIG"
 rm -f "$policy"
 run_script none 0 "$TEST_ROOT/postinstall.sh"
 test -f "$policy"
