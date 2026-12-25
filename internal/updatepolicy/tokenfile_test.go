@@ -11,6 +11,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -129,6 +130,13 @@ func (i install) update() {
 
 func (i install) rollBack() {
 	i.t.Helper()
+	if got, err := i.runRollback(); err != nil || got != "0.1.0" {
+		i.t.Fatalf("rollback = %q, %v; want 0.1.0", got, err)
+	}
+}
+
+func (i install) runRollback() (string, error) {
+	i.t.Helper()
 	request := update.Request{
 		Action: update.ActionRollback, Version: "0.1.0",
 		Trigger: update.TriggerRequest, RequestedAt: time.Now(), By: "admin",
@@ -136,9 +144,19 @@ func (i install) rollBack() {
 	if err := update.SaveRequest(i.dataDir, request); err != nil {
 		i.t.Fatal(err)
 	}
-	if got, err := i.updater.Run(i.t.Context()); err != nil || got != "0.1.0" {
-		i.t.Fatalf("rollback = %q, %v; want 0.1.0", got, err)
-	}
+	return i.updater.Run(i.t.Context())
+}
+
+// staysUp is a release whose service must not be stopped.
+type staysUp struct {
+	fakeRelease
+
+	t *testing.T
+}
+
+func (s staysUp) Stop(context.Context) error {
+	s.t.Error("the service was stopped")
+	return nil
 }
 
 // carries reports whether any file beside or in the data directory holds text.
@@ -621,27 +639,15 @@ func TestTokenFileFollowsNoLinkOutOfTheDataDirectory(t *testing.T) {
 // Going back and the undoing of a failed update both finish when the token file is a
 // link out of the data directory, and the outcome says what became of it.
 func TestGoingBackFinishesWithALinkedTokenFile(t *testing.T) {
-	for name, fake := range map[string]fakeRelease{"a rollback": {}, "an update that fails": {fail: "0.2.0"}} {
+	for name, fails := range map[string]bool{"a rollback": false, "an update that fails": true} {
 		t.Run(name, func(t *testing.T) {
-			i := newInstall(t, fake)
-			outside := filepath.Join(t.TempDir(), "tokens.json")
-			if err := os.WriteFile(outside, []byte(digestFile(t, "outside")), 0o600); err != nil {
-				t.Fatal(err)
+			if !fails && runtime.GOOS == "windows" {
+				t.Skip("refused there: TestRollbackToALinkedTokenFileIsRefusedOnWindows")
 			}
-			if err := os.Symlink(outside, filepath.Join(i.dataDir, "tokens.json")); err != nil {
-				t.Skipf("no links here: %v", err)
-			}
-			i.record("tokens.json")
-			if fake.fail == "" {
-				i.update()
-				i.rollBack()
-			} else if _, err := i.updater.Run(t.Context()); !errors.Is(err, update.ErrRolledBack) {
-				t.Fatalf("Run = %v, want ErrRolledBack", err)
-			}
+			i := newInstall(t, fakeRelease{})
+			i.linkTokenFile()
+			i.goBack(fails, func() {})
 			i.wantNoTokens("tokens.json")
-			if got, err := os.ReadFile(outside); err != nil || string(got) != digestFile(t, "outside") {
-				t.Errorf("the file outside is %q (%v)", got, err)
-			}
 			err := i.finish()
 			if !errors.Is(err, updatepolicy.ErrTokensDropped) ||
 				!strings.Contains(err.Error(), "tokens.json was a link out of") {
@@ -649,6 +655,43 @@ func TestGoingBackFinishesWithALinkedTokenFile(t *testing.T) {
 			}
 		})
 	}
+}
+
+// The Windows service does not start on data with a link in it, and roots does not
+// go back to such data either: it changes nothing and names the link.
+func TestRollbackToALinkedTokenFileIsRefusedOnWindows(t *testing.T) {
+	if runtime.GOOS != "windows" {
+		t.Skip("only Windows refuses it")
+	}
+	i := newInstall(t, fakeRelease{})
+	i.linkTokenFile()
+	i.update()
+	i.updater.Method = staysUp{t: t}
+	if got, err := i.runRollback(); got != "" || err == nil || !strings.Contains(err.Error(), "tokens.json") {
+		t.Errorf("rollback = %q, %v; want a refusal that names the link", got, err)
+	}
+	if info, err := os.Lstat(filepath.Join(i.dataDir, "tokens.json")); err != nil || info.Mode()&fs.ModeSymlink == 0 {
+		t.Errorf("tokens.json is no longer the link it was (%v)", err)
+	}
+}
+
+// linkTokenFile makes the token file a link out of the data directory, to a file
+// that has to be the same when the test ends.
+func (i install) linkTokenFile() {
+	i.t.Helper()
+	outside, content := filepath.Join(i.t.TempDir(), "tokens.json"), digestFile(i.t, "outside")
+	if err := os.WriteFile(outside, []byte(content), 0o600); err != nil {
+		i.t.Fatal(err)
+	}
+	if err := os.Symlink(outside, filepath.Join(i.dataDir, "tokens.json")); err != nil {
+		i.t.Skipf("no links here: %v", err)
+	}
+	i.record("tokens.json")
+	i.t.Cleanup(func() {
+		if got, err := os.ReadFile(outside); err != nil || string(got) != content {
+			i.t.Errorf("the file outside is %q (%v)", got, err)
+		}
+	})
 }
 
 // putRecord makes content the record of the token file, or removes it.
@@ -688,7 +731,7 @@ func (i install) goBack(fails bool, changed func()) {
 
 // A record that names no file, in either state, does not stop the way back. Nobody
 // but the operator can then say which file to check.
-func TestGoingBackFinishesWithoutAUsableRecord(t *testing.T) {
+func TestGoingBackFinishesWithoutATokenFileRecord(t *testing.T) {
 	const (
 		outsideRecord = `{"path":"../outside.json"}`
 		checkFile     = "check it for tokens you removed during the update"
