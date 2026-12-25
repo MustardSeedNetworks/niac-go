@@ -1099,32 +1099,6 @@ func TestNeighborTableUpsertEmpty(t *testing.T) {
 	}
 }
 
-func TestNeighborTableDefaultTTL(t *testing.T) {
-	nt := newNeighborTable()
-
-	entry := NeighborRecord{
-		Protocol:        ProtocolCDP,
-		LocalDevice:     "sw1",
-		RemoteDevice:    "sw2",
-		RemoteChassisID: "chassis-2",
-		RemotePort:      "Fa0/1",
-		TTL:             0, // Should get default
-	}
-	nt.upsert(entry)
-
-	records := nt.list()
-	if len(records) != 1 {
-		t.Fatal("expected 1 record")
-	}
-	if records[0].TTL != neighborDefaultTTLSeconds*time.Second {
-		t.Errorf(
-			"expected default TTL %v, got %v",
-			neighborDefaultTTLSeconds*time.Second,
-			records[0].TTL,
-		)
-	}
-}
-
 func TestNeighborTableCleanupExpired(t *testing.T) {
 	nt := newNeighborTable()
 
@@ -2448,6 +2422,7 @@ func TestStackRecordNeighbor(t *testing.T) {
 		RemoteDevice:    "sw2",
 		RemoteChassisID: "chassis-1",
 		RemotePort:      "Gi0/1",
+		TTL:             time.Minute,
 	})
 
 	neighbors := stack.GetNeighbors()

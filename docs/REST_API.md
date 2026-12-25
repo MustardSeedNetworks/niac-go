@@ -229,6 +229,11 @@ whatever session a client is looking at, and carries no `current_interface`.
 To learn which NIC a session runs on, read that session's entry in
 `GET /api/v1/sessions`.
 
+`GET /api/v1/sessions/{id}/neighbors` lists at most 1,024 neighbors per simulated
+device, over LLDP, CDP, EDP and FDP together. A device with that many entries has
+reached its limit: those it knows stay until they expire or say that they leave,
+and frames from further ones are counted in `niac_unlisted_neighbor_frames_total`.
+
 `GET /api/v1/sessions/{id}/clients` also says where each client is plugged in
 when the session's attachment is a port pool: `device` and `interface` name the
 pool port it was given. A pinned MAC always gets its pin; every other client

@@ -216,6 +216,9 @@ type Statistics struct {
 	// UnlistedClientFrames counts frames from clients the full table of
 	// attached clients did not take. They were handled like any other.
 	UnlistedClientFrames uint64
+	// UnlistedNeighborFrames counts frames from neighbors that a device had no
+	// room to list.
+	UnlistedNeighborFrames uint64
 
 	// PacketsDropped and PacketsIfDropped are the link layer's own loss
 	// counters, read from the transport at snapshot time rather than
@@ -655,24 +658,25 @@ func (s *Stack) GetStats() Statistics {
 
 	// Return copy of data without mutex
 	return Statistics{
-		PacketsDropped:        dropped,
-		PacketsIfDropped:      ifDropped,
-		PacketsReceived:       s.stats.PacketsReceived,
-		PacketsSent:           s.stats.PacketsSent,
-		ARPRequests:           s.stats.ARPRequests,
-		ARPReplies:            s.stats.ARPReplies,
-		ICMPRequests:          s.stats.ICMPRequests,
-		ICMPReplies:           s.stats.ICMPReplies,
-		DNSQueries:            s.stats.DNSQueries,
-		DHCPRequests:          s.stats.DHCPRequests,
-		SNMPQueries:           s.stats.SNMPQueries,
-		Errors:                s.stats.Errors,
-		RejectedSends:         s.stats.RejectedSends,
-		FabricForwarded:       s.stats.FabricForwarded,
-		FabricDrops:           s.stats.FabricDrops,
-		FabricDropReasons:     maps.Clone(s.stats.FabricDropReasons),
-		UDPProxyOverloadDrops: s.stats.UDPProxyOverloadDrops,
-		UnlistedClientFrames:  s.stats.UnlistedClientFrames,
+		PacketsDropped:         dropped,
+		PacketsIfDropped:       ifDropped,
+		PacketsReceived:        s.stats.PacketsReceived,
+		PacketsSent:            s.stats.PacketsSent,
+		ARPRequests:            s.stats.ARPRequests,
+		ARPReplies:             s.stats.ARPReplies,
+		ICMPRequests:           s.stats.ICMPRequests,
+		ICMPReplies:            s.stats.ICMPReplies,
+		DNSQueries:             s.stats.DNSQueries,
+		DHCPRequests:           s.stats.DHCPRequests,
+		SNMPQueries:            s.stats.SNMPQueries,
+		Errors:                 s.stats.Errors,
+		RejectedSends:          s.stats.RejectedSends,
+		FabricForwarded:        s.stats.FabricForwarded,
+		FabricDrops:            s.stats.FabricDrops,
+		FabricDropReasons:      maps.Clone(s.stats.FabricDropReasons),
+		UDPProxyOverloadDrops:  s.stats.UDPProxyOverloadDrops,
+		UnlistedNeighborFrames: s.stats.UnlistedNeighborFrames,
+		UnlistedClientFrames:   s.stats.UnlistedClientFrames,
 	}
 }
 

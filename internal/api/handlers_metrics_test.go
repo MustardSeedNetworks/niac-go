@@ -21,3 +21,11 @@ func TestBasicMetricsIncludesTheLimitCounters(t *testing.T) {
 		}
 	}
 }
+
+func TestBasicMetricsIncludesUnlistedNeighborFrames(t *testing.T) {
+	var output strings.Builder
+	writeBasicMetrics(&output, &protocols.Statistics{UnlistedNeighborFrames: 3}, 0)
+	if !strings.Contains(output.String(), "niac_unlisted_neighbor_frames_total 3\n") {
+		t.Errorf("the metric is missing:\n%s", output.String())
+	}
+}
