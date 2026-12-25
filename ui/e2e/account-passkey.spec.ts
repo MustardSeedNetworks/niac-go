@@ -113,7 +113,9 @@ test('an administrator resets a forgotten password with a passkey', async ({
       await page.getByTestId('passkey-recovery-start').click();
       await page.getByTestId('passkey-recovery-password').fill(newPassword);
       await page.getByTestId('passkey-recovery-submit').click();
-      await expect(page.getByTestId('passkey-recovery-done')).toBeVisible();
+      await expect(page.getByTestId('passkey-recovery-done')).toContainText(
+        '1 API token still works.',
+      );
       // Recovery opens no session: the new password signs in.
       await page.getByTestId('passkey-recovery-sign-in').click();
       await page.getByTestId('login-username').fill(TEST_CREDENTIALS.username);

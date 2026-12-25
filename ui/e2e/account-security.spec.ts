@@ -299,7 +299,7 @@ test('a password reset from the host ends every session', async ({
     expect(await sessionStatus(open, baseURL)).toBe(200);
 
     await reset((await readFile(tokenFile, 'utf8')).trim());
-    await expect(page.getByTestId('login-notice')).toBeVisible();
+    await expect(page.getByTestId('login-notice')).toContainText('1 API token still works.');
     // The reset opens no session of its own.
     expect(await sessionStatus(open, baseURL)).toBe(401);
     expect(await sessionStatus(context, baseURL)).toBe(401);

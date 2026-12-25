@@ -61,7 +61,7 @@ func (h *accountHarness) recoverAccount(newPassword string) {
 		h.t.Fatal(err)
 	}
 	body := `{"token":"` + strings.TrimSpace(string(token)) + `","password":"` + newPassword + `"}`
-	if rec = h.do(http.MethodPost, "/api/v1/recovery/complete", body, nil, nil); rec.Code != http.StatusNoContent {
+	if rec = h.do(http.MethodPost, "/api/v1/recovery/complete", body, nil, nil); rec.Code != http.StatusOK {
 		h.t.Fatalf("recovery = %d %s", rec.Code, rec.Body)
 	}
 }

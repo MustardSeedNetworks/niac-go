@@ -70,7 +70,7 @@ func (s *Server) handlePasskeyRecoveryComplete(w http.ResponseWriter, r *http.Re
 		authlog.Succeeded(r.Context(), s.logger.With("factor", string(authlog.FactorPasskey)), r,
 			authlog.EventRecovery, s.clientIP(r), username)
 		s.republishCLITokenAfter(r.Context(), "recovery")
-		w.WriteHeader(http.StatusNoContent)
+		s.writeRecovered(w, r)
 	case errors.Is(err, recovery.ErrNoGrant):
 		s.recoveryForbidden(r)
 		writeAPIError(w, r, errRecoveryGrant)

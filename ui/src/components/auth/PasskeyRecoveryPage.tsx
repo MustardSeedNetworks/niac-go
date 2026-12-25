@@ -2,13 +2,15 @@ import {
   PasskeyRecovery,
   type PasskeyRecoveryAdapter,
 } from '@mustardseednetworks/auth-ui/recovery';
-import { type ReactElement, useMemo } from 'react';
+import { type ReactElement, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   beginPasskeyRecovery,
   completePasskeyRecovery,
   finishPasskeyRecovery,
+  type KeptTokens,
 } from '../../api/auth';
+import { recoveredText } from './recoveredText';
 
 const TEST_IDS: PasskeyRecoveryAdapter['testIds'] = {
   page: 'passkey-recovery',
@@ -29,11 +31,12 @@ const TEST_IDS: PasskeyRecoveryAdapter['testIds'] = {
  */
 export function PasskeyRecoveryPage({ onSignIn }: { onSignIn: () => void }): ReactElement {
   const { t } = useTranslation('common');
+  const [kept, setKept] = useState<KeptTokens>({ apiTokens: 0, apiTokensInFile: false });
   const adapter = useMemo<PasskeyRecoveryAdapter>(
     () => ({
       begin: beginPasskeyRecovery,
       finish: finishPasskeyRecovery,
-      complete: completePasskeyRecovery,
+      complete: async (request, signal) => setKept(await completePasskeyRecovery(request, signal)),
       onSignIn,
       copy: {
         title: t('auth.recovery.title'),
@@ -44,7 +47,7 @@ export function PasskeyRecoveryPage({ onSignIn }: { onSignIn: () => void }): Rea
         passwordHint: t('auth.passwordHint'),
         submit: t('auth.recovery.submit'),
         required: t('auth.recovery.passkey.required'),
-        done: t('auth.recovery.done'),
+        done: recoveredText(t, kept),
         signIn: t('auth.login.submit'),
         noPasskey: t('auth.recovery.passkey.noPasskey'),
         cancelled: t('auth.recovery.passkey.cancelled'),
@@ -56,7 +59,7 @@ export function PasskeyRecoveryPage({ onSignIn }: { onSignIn: () => void }): Rea
       },
       testIds: TEST_IDS,
     }),
-    [t, onSignIn],
+    [t, onSignIn, kept],
   );
   return (
     <main className="grid min-h-screen place-items-center bg-surface-base px-4 text-text-primary">

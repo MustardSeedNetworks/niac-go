@@ -4,7 +4,7 @@ import { Input } from '@mustardseednetworks/ui-shared/Input';
 import type { TFunction } from 'i18next';
 import { type FormEvent, type ReactElement, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { completeRecovery, type RecoveryStatus } from '../../api/auth';
+import { completeRecovery, type KeptTokens, type RecoveryStatus } from '../../api/auth';
 import { ApiError } from '../../api/errors';
 import { formatClock } from '../../utils/format';
 import { AuthCard, AuthError } from './AuthCard';
@@ -86,7 +86,7 @@ function PasswordFields({
 
 interface RecoveryFormProps {
   status: RecoveryStatus;
-  onRecovered: () => void;
+  onRecovered: (kept: KeptTokens) => void;
   onBack: () => void;
 }
 
@@ -106,8 +106,7 @@ export function RecoveryForm({ status, onRecovered, onBack }: RecoveryFormProps)
     setBusy(true);
     setError('');
     try {
-      await completeRecovery({ token: token.trim(), password });
-      onRecovered();
+      onRecovered(await completeRecovery({ token: token.trim(), password }));
     } catch (err: unknown) {
       setError(
         failureMessage(err, t, { permission_denied: t('auth.recovery.tokenInvalid') }, 'token'),

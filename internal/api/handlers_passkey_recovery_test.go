@@ -14,6 +14,7 @@ import (
 	"github.com/go-webauthn/webauthn/protocol"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/api/account"
+	"github.com/MustardSeedNetworks/niac-go/internal/api/tokenstore"
 )
 
 const (
@@ -80,12 +81,19 @@ func TestPasskeyRecoveryResetsThePasswordAndEndsEverySession(t *testing.T) {
 	h := newPasskeyHarness(t)
 	auth := h.enrolPasskey()
 	secret := h.enrolTOTP()
+	h.server.cfg.TokenFile = "tokens.json"
+	h.server.SetTokens([]tokenstore.ScopedToken{
+		{Value: "reader", Scope: tokenstore.ScopeReadOnly}, {Value: "writer", Scope: tokenstore.ScopeReadWrite},
+	})
 
 	// The signed-in browser sends its session with no CSRF token.
 	grant, cookie := h.recoveryGrant(auth, h.cookies)
 	rec := h.spendGrant(grant, recoveredWord, append([]*http.Cookie{cookie}, h.cookies...)...)
-	if rec.Code != http.StatusNoContent {
-		t.Fatalf("recovery complete = %d %s, want 204", rec.Code, rec.Body)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("recovery complete = %d %s, want 200", rec.Code, rec.Body)
+	}
+	if got := strings.TrimSpace(rec.Body.String()); got != `{"apiTokens":2,"apiTokensInFile":true}` {
+		t.Errorf("recovery answered %s, want the two tokens of the file", got)
 	}
 	if got := rec.Result().Cookies(); len(got) != 1 || got[0].Name != cookie.Name || got[0].MaxAge >= 0 {
 		t.Errorf("complete set %v, want only the spent recovery cookie: recovery opens no session", got)
@@ -171,7 +179,7 @@ func TestPasskeyRecoveryRefusals(t *testing.T) {
 	if failure := decodeFailure(t, rec); rec.Code != http.StatusBadRequest || failure.Field != "password" {
 		t.Errorf("a refused password = %d %s, want 400 on field password", rec.Code, rec.Body)
 	}
-	if rec = h.spendGrant(grant, recoveredWord, cookie); rec.Code != http.StatusNoContent {
+	if rec = h.spendGrant(grant, recoveredWord, cookie); rec.Code != http.StatusOK {
 		t.Errorf("the grant after a refused password = %d %s, want it still usable", rec.Code, rec.Body)
 	}
 	if strings.Contains(h.logs.String(), grant) {

@@ -315,7 +315,10 @@ operations:
     summary: Reset the password with a recovery token
     description: >
       Body `{token, password}`. Replaces the password, clears any second
-      factors and ends every browser session. API tokens are unaffected.
+      factors and ends every browser session. API tokens are unaffected: the
+      answer `{apiTokens, apiTokensInFile}` says how many still work, and
+      whether they are in the token file, where `niac token revoke` removes
+      them, or the daemon was started with one.
     tags: [Authentication]
   POST /api/v1/recovery/passkey/begin:
     summary: Begin a password recovery with a passkey
@@ -341,7 +344,8 @@ operations:
       credential. API tokens are unaffected. 401 for a grant that is spent,
       expired, another browser's or older than the last password change; 400
       with field `password` for a refused password, which leaves the grant
-      usable. Answers 204; sign in with the new password.
+      usable. The answer is that of `/api/v1/recovery/complete`; sign in with
+      the new password.
     tags: [Authentication]
   GET /api/v1/csrf-token:
     summary: Issue a CSRF token

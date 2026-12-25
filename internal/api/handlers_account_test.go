@@ -467,8 +467,11 @@ func TestRecoveryResetsPasswordEndsSessionsKeepsAPITokens(t *testing.T) {
 		)+`","password":"`+newPassword+`"}`,
 		nil,
 		nil,
-	); rec.Code != http.StatusNoContent {
+	); rec.Code != http.StatusOK {
 		t.Fatalf("recovery = %d %s", rec.Code, rec.Body)
+	}
+	if got := strings.TrimSpace(rec.Body.String()); got != `{"apiTokens":1,"apiTokensInFile":false}` {
+		t.Errorf("recovery answered %s, want the one token the daemon was started with", got)
 	}
 	requireLogLine(t, logs.String(), "event=auth.recovery", "username=admin")
 	if rec = h.do(http.MethodGet, "/api/v1/auth/scope", "", cookies, nil); rec.Code != http.StatusUnauthorized {
