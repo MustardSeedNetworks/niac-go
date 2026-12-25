@@ -48,6 +48,55 @@ function Test-Copy {
     Write-Host "The files of an earlier release arrived, and the old ones stayed."
 }
 
+function Get-DataTree {
+    (Get-ChildItem -LiteralPath $dir -Recurse -Force | Sort-Object FullName | ForEach-Object {
+        "$($_.FullName) $($_.Length) $($_.LastWriteTimeUtc.Ticks) $((Get-Acl -LiteralPath $_.FullName).Sddl)"
+    }) -join "`n"
+}
+
+function Test-Refused([string]$case, [string[]]$arguments, [hashtable]$settings) {
+    $said = Join-Path $env:RUNNER_TEMP "by-hand.txt"
+    $run = Start-Process $exe (@("daemon") + $arguments) -PassThru -NoNewWindow -Environment $settings -RedirectStandardError $said
+    $null = $run.Handle # or the exit code is lost
+    if (-not $run.WaitForExit(30000)) { $run.Kill(); throw "${case}: $name daemon runs beside the service" }
+    $text = Get-Content -Raw $said
+    if ($run.ExitCode -eq 0 -or $text -notlike "*belongs to the installed service $service*Start-Service $service*") {
+        throw "${case}: exit $($run.ExitCode), $text"
+    }
+}
+
+# Run by hand on the service's directories, the daemon would leave files there that
+# the service refuses. setup reset, which the MSI runs, repairs what an earlier
+# release left, and keeps the certificate. The service is stopped before and after.
+function Test-ByHand {
+    $certs = Join-Path $dir "certs"
+    $certificate = Join-Path $certs "server.crt"
+    $own = Join-Path $env:RUNNER_TEMP "niac-own"
+    $before = Get-DataTree
+    Test-Refused "no settings" @() @{}
+    Test-Refused "the service's library" @("--cert-dir", $own) @{ NIAC_LIBRARY_ROOT = (Join-Path $dir "library") }
+    Test-Refused "the service's run history" @("--cert-dir", $own, "--storage", (Join-Path $dir "niac.db")) @{}
+    if ((Get-DataTree) -cne $before) { throw "a refused start changed $dir" }
+    if (Test-Path $own) { throw "a refused start made $own" }
+
+    $served = (Get-FileHash $certificate).Hash
+    foreach ($path in $certs, $certificate) {
+        & icacls.exe $path /grant "*$($me.User):F" | Out-Null
+        if ($LASTEXITCODE -ne 0) { throw "icacls exited $LASTEXITCODE on $path" }
+    }
+    Start-Service $service -ErrorAction SilentlyContinue
+    Start-Sleep -Seconds 5
+    if ((Get-Service $service).Status -eq "Running") { throw "the service runs on a certificate that somebody else can change, so this proves nothing" }
+    & $exe setup reset
+    if ($LASTEXITCODE -ne 0) { throw "$name setup reset exited $LASTEXITCODE" }
+    Start-Service $service
+    Start-Sleep -Seconds 5
+    if ((Get-Service $service).Status -ne "Running") { throw "the service did not start after setup reset" }
+    if ((Get-FileHash $certificate).Hash -ne $served) { throw "the certificate was replaced" }
+    Stop-Service $service
+    Write-Host "A daemon run by hand is refused, and setup reset repairs what one left."
+}
+
 $ok = $true
 foreach ($shell in "PowerShell", "Git Bash") {
     Start-Process msiexec.exe -Wait -ArgumentList "/i", "`"$Msi`"", "/qn", "/norestart", "FIREWALL=0", "TRUSTCERT=0"
@@ -62,7 +111,7 @@ foreach ($shell in "PowerShell", "Git Bash") {
         if ($LASTEXITCODE -ne 0) { throw "${shell}: $name $command exited $LASTEXITCODE" }
     }
     $ok = (Test-Files $shell) -and $ok
-    if ($shell -eq "PowerShell") { Test-Copy }
+    if ($shell -eq "PowerShell") { Test-Copy; Test-ByHand }
     Start-Process msiexec.exe -Wait -ArgumentList "/x", "`"$Msi`"", "/qn", "/norestart", "PURGE=1"
 }
 if (-not $ok) { throw "the service would refuse files an administrator's command left" }

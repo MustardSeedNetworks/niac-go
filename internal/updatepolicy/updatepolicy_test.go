@@ -20,6 +20,7 @@ func TestInstallerMatchesThePolicy(t *testing.T) {
 		"update-task-name: " + updatepolicy.WindowsUpdateTask + "\n",
 		"upgrade-code: " + pkg.UpgradeCode + "\n",
 		"install-dir-name: " + pkg.InstallDir + "\n",
+		"service-name: " + updatepolicy.Product().WindowsService + "\n",
 	}
 	for _, workflow := range []string{"ci.yml", "release.yml"} {
 		raw, err := os.ReadFile("../../.github/workflows/" + workflow)

@@ -337,6 +337,9 @@ func runDaemon(options *daemonOptions, info versionInfo) error {
 	if err := checkServiceDataDir(); err != nil {
 		return needsOperator(err)
 	}
+	if err := checkStartedByHand(options); err != nil {
+		return needsOperator(err)
+	}
 
 	// Even before the lock, which is a file in the data directory.
 	certDir, certFile, err := checkedDaemonDirs(options)

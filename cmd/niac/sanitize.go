@@ -306,7 +306,7 @@ func saveMapping(filename string, mapping *sanitize.Mapping) error {
 	}
 
 	// Fix #68: a crash leaves the old mapping or the new one, never half.
-	if writeErr := securedir.ReplaceFile(filename, func(w io.Writer) error {
+	if writeErr := securedir.ReplaceFile(filename, installedServiceDirs().all(), func(w io.Writer) error {
 		_, copyErr := w.Write(data)
 		return copyErr
 	}); writeErr != nil {

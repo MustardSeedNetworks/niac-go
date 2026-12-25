@@ -799,7 +799,7 @@ func (c copier) write(ctx context.Context, path string, content io.Reader, modif
 		return err
 	}
 	part := filepath.Join(c.dataDir, partName)
-	file, err := securedir.CreateFile(part)
+	file, err := securedir.CreateFile(part, []string{c.dataDir})
 	if err != nil {
 		return err
 	}

@@ -113,7 +113,7 @@ type operatorFile struct {
 // createOperatorFile creates path, which must not exist, so that only the
 // operator and the system's administrators can open it.
 func createOperatorFile(path string) (operatorFile, error) {
-	file, err := securedir.CreateFile(path)
+	file, err := securedir.CreateFile(path, installedServiceDirs().all())
 	if err != nil {
 		return operatorFile{}, fmt.Errorf("create %s: %w", path, err)
 	}

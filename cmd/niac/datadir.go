@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -117,6 +118,32 @@ func adminDataDir() string {
 // work on the package's. On Windows the service has one directory.
 func checkServiceDataDir() error {
 	return packagedService(isDir).CheckDataDir(daemon.DefaultDataDir())
+}
+
+// checkStartedByHand refuses the installed Windows service's directories to a daemon
+// that is not that service: it would leave files there that the service then refuses.
+func checkStartedByHand(o *daemonOptions) error {
+	used := []string{daemon.DefaultDataDir(), libraryroot.Default()}
+	if filepath.IsAbs(o.storagePath) {
+		used = append(used, o.storagePath)
+	}
+	if cmp.Or(o.tlsCert, os.Getenv("NIAC_TLS_CERT")) == "" || cmp.Or(o.tlsKey, os.Getenv("NIAC_TLS_KEY")) == "" {
+		used = append(used, api.CertLocator(o.certDir).Resolve().Dir)
+	}
+	return packagedService(isDir).CheckByHand(hostservice.ByHand{
+		Service: installedServiceDirs().all(), Used: used,
+		Own: `niac daemon --cert-dir "C:\folder", with NIAC_LIBRARY_ROOT and --storage, ` +
+			`where they are set, outside the service's folder`,
+	})
+}
+
+// installedServiceDirs are the directories of the installed Windows service: the
+// certificate directory its own settings name, or its package's. Those settings are
+// for administrators to read; to anybody else it seems to have none.
+func installedServiceDirs() serviceDirs {
+	env, _ := winservice.InstalledEnvironment(updatepolicy.Product().WindowsService)
+	data := libraryroot.WindowsServiceDir()
+	return serviceDirs{data: data, cert: cmp.Or(winservice.Setting(env, api.CertDirEnv), filepath.Join(data, "certs"))}
 }
 
 func packagedService(isDir func(string) bool) hostservice.Service {
