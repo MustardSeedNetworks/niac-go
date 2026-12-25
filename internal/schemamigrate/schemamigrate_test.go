@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/config"
@@ -115,8 +116,8 @@ func TestTreeMigratesAndBacksUpOnlyWhatChanged(t *testing.T) {
 	if info, _ := os.Stat(stale); info.Mode().Perm() != 0o640 {
 		t.Fatalf("mode = %v, want the original 0640", info.Mode().Perm())
 	}
-	absolute, _ := filepath.Abs(stale)
-	backup, err := os.ReadFile(filepath.Join(backups, absolute[len(filepath.VolumeName(absolute)):]))
+	volume := filepath.VolumeName(stale)
+	backup, err := os.ReadFile(filepath.Join(backups, strings.TrimSuffix(volume, ":"), stale[len(volume):]))
 	if err != nil || string(backup) != old {
 		t.Fatalf("backup = %q, %v; want the original", backup, err)
 	}
