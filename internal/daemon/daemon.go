@@ -364,6 +364,15 @@ func (d *Daemon) BoundAddr() string {
 	return d.apiServer.BoundAddr()
 }
 
+// CertificateFingerprint is that of the certificate the API listener serves, and
+// empty before Start.
+func (d *Daemon) CertificateFingerprint() string {
+	if d.apiServer == nil {
+		return ""
+	}
+	return d.apiServer.CertificateFingerprint()
+}
+
 // ReloadTokens re-reads the configured token source (file or env) and
 // publishes the new token set to the API server. Returns the rotated
 // token count and any error encountered while loading. On error no API

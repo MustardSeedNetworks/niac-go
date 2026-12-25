@@ -88,7 +88,7 @@ func holdInstanceLock(t *testing.T, dataDir string, port int) {
 		t.Fatalf("acquire instance lock: %v", err)
 	}
 	t.Cleanup(func() { _ = lock.Release() })
-	if portErr := lock.SetAddr(netip.MustParseAddrPort("127.0.0.1:" + strconv.Itoa(port))); portErr != nil {
+	if portErr := lock.Publish(netip.MustParseAddrPort("127.0.0.1:"+strconv.Itoa(port)), ""); portErr != nil {
 		t.Fatalf("publish port: %v", portErr)
 	}
 }

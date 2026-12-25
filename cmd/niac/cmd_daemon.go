@@ -334,6 +334,10 @@ func checkedDaemonDirs(options *daemonOptions) (string, string, error) {
 func runDaemon(options *daemonOptions, info versionInfo) error {
 	logging.InitColors(true)
 
+	if err := checkServiceDataDir(); err != nil {
+		return needsOperator(err)
+	}
+
 	// Even before the lock, which is a file in the data directory.
 	certDir, certFile, err := checkedDaemonDirs(options)
 	if err != nil {
@@ -413,7 +417,7 @@ func runDaemon(options *daemonOptions, info versionInfo) error {
 
 	// The port is only knowable now: the listener may have walked past a busy
 	// one, and the holder's record should name where it actually answers.
-	publishBoundAddr(lock, d.BoundAddr())
+	publishBoundAddr(lock, d)
 
 	logging.Successf("✓ Daemon started successfully")
 	logging.Infof("Press Ctrl+C to stop (SIGHUP reloads the certificate and rotates tokens without restart)")

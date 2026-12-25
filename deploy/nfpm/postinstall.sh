@@ -169,6 +169,18 @@ if command -v systemctl >/dev/null 2>&1; then
     systemctl start niac.service || true
 fi
 
+# `systemctl start` returns before the service can refuse to run, so watch it for
+# a moment before saying where to sign in.
+running=yes
+if [ -d /run/systemd/system ]; then
+    tries=0
+    while [ "$running" = yes ] && [ "$tries" -lt 5 ]; do
+        sleep 1
+        systemctl is-active --quiet niac.service || running=no
+        tries=$((tries + 1))
+    done
+fi
+
 cat <<'EOF'
 
 ==========================================
@@ -181,8 +193,18 @@ EOF
 # niac account can read, so the operator never has to. Once the account exists
 # there is nothing to set up: point at the sign-in page instead.
 status=0
-link=$("$BINARY" setup link --wait 30s 2>/dev/null) || status=$?
+if [ "$running" = yes ]; then
+    link=$("$BINARY" setup link --wait 30s 2>/dev/null) || status=$?
+else
+    status=stopped
+fi
 case "$status" in
+    stopped)
+        echo "The niac service is not running. The end of its log:"
+        journalctl --unit=niac.service --lines=4 --output=cat --no-pager 2>/dev/null || true
+        echo ""
+        echo "Put right what it names, then run: sudo systemctl start niac"
+        ;;
     0)
         echo "Finish setup in your browser (the link works once, for 15 minutes):"
         echo "  $link"
