@@ -425,7 +425,7 @@ export function DraftTopologyComposer({
           />
         </ReactFlow>
       </div>
-      <SmallText className="flex items-center gap-inline text-text-muted">
+      <SmallText className="flex items-center gap-compact text-text-muted">
         <Cable className={iconSizes.sm} /> {t('newSimWizard.topology.connectHint')}
       </SmallText>
       <DeviceEditorModal

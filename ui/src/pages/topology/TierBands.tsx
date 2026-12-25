@@ -59,7 +59,7 @@ export function TierBand({ tier, left, width }: TierBandProps) {
         zIndex: -1,
       }}
     >
-      <span className="absolute left-4 top-3 text-xs uppercase tracking-wide text-fg-muted">
+      <span className="absolute left-4 top-3 text-xs uppercase tracking-wide text-text-muted">
         {tier.depth === undefined
           ? t(LABEL_KEYS[tier.label])
           : t(NUMBERED_DISTRIBUTION_KEY, { depth: tier.depth })}

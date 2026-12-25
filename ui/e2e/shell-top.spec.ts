@@ -19,10 +19,7 @@ async function tabTo(page: Page, target: Locator): Promise<void> {
   await expect(target).toBeInViewport({ ratio: 1 });
 }
 
-/**
- * 40 is the shared footer's `h-10`, in both rail states. The footer's buttons
- * share its width, so that is held to the WCAG 2.5.8 floor.
- */
+/** 40 is the shared footer's `h-10`, in both rail states; the WCAG 2.5.8 floor is 24. */
 async function expectControlFits(control: Locator, minHeight = 40): Promise<void> {
   const bounds = await control.evaluate((node) => {
     const box = node.getBoundingClientRect();
@@ -33,7 +30,7 @@ async function expectControlFits(control: Locator, minHeight = 40): Promise<void
       contained: !!rail && box.left >= rail.left && box.right <= rail.right,
     };
   });
-  expect(bounds.width).toBeGreaterThanOrEqual(24);
+  expect(bounds.width).toBeGreaterThanOrEqual(40);
   expect(bounds.height).toBeGreaterThanOrEqual(minHeight);
   expect(bounds.contained).toBe(true);
 }

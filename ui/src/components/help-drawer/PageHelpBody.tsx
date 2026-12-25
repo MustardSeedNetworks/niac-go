@@ -59,7 +59,7 @@ interface PageHelpBodyProps {
 
 export function PageHelpBody({ blocks }: PageHelpBodyProps): ReactElement {
   return (
-    <div className="stack-default">
+    <div className="stack">
       {blocks.map((block, index) => {
         const key = `${block.kind}-${index}`;
         if (block.kind === 'paragraph') {

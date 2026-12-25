@@ -90,7 +90,7 @@ function ScenarioPackPickerContent({ selectedPackId, onSelectPack }: ScenarioPac
         </div>
       )}
       {packs && (
-        <div className="stack-default">
+        <div className="stack">
           <section className="stack-sm" aria-labelledby="presentation-map-packs">
             <p id="presentation-map-packs" className="text-sm font-medium text-text-primary">
               {t('newSimWizard.fleet.presentationPacksTitle')}

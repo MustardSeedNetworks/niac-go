@@ -74,7 +74,7 @@ export function ConcurrentSessionsPanel({
       header: t('runtime.sessions.state'),
       cell: (session) =>
         session.degraded ? (
-          <div className="stack-compact">
+          <div className="stack-xs">
             <StatusPill tone="error" label={t('runtime.sessions.degraded')} />
             <SmallText>{session.degradedReason || t('runtime.sessions.degradedHelp')}</SmallText>
           </div>

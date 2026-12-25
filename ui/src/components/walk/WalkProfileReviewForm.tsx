@@ -38,7 +38,7 @@ export function WalkProfileReviewForm({ review, setReview, creating, createProfi
 
   return (
     <section
-      className="stack-lg rounded-lg border border-status-info/30 bg-status-info/5 p-comfortable"
+      className="stack-lg rounded-lg border border-status-info/30 bg-status-info/5 pad"
       data-testid="walk-profile-review"
     >
       <div>
