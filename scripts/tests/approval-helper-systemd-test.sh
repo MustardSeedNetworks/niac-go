@@ -17,6 +17,8 @@
 #   7. A client under niac.service's own sandbox (ProtectSystem=strict,
 #      NoNewPrivileges) can reach the socket.
 #   8. The helper journals each request with the peer's uid.
+#   9. A one-shot run by root on the service's data is refused, and the command
+#      the refusal names runs a session on a real interface.
 #
 # Usage: scripts/tests/approval-helper-systemd-test.sh <path-to-built-niac>
 # Requires: Linux with systemd as PID 1, passwordless sudo, python3. It
@@ -171,5 +173,23 @@ case "$journal" in
 *) die "the helper did not journal the request with the peer uid" ;;
 esac
 pass "the helper journals each request with the peer uid"
+
+# niac daemon --once keeps its account (ADR 0014). The packages set the same file
+# capabilities as step_install, so the niac account opens the interface itself.
+sudo ip link set "$IFACE" up
+sudo install -d -o niac -g niac -m 0750 /var/lib/niac/library
+once=(niac daemon --once "$IFACE" basic-network --duration 2s)
+if refusal=$(sudo "${once[@]}" 2>&1); then
+	die "root ran a session on the service's data: $refusal"
+fi
+case "$refusal" in
+*"\`sudo -u niac ${once[*]}\`"*) pass "root's run on the service's data is refused" ;;
+*) die "the refusal names no command: $refusal" ;;
+esac
+[ -z "$(sudo find /var/lib/niac -user root)" ] || die "root left $(sudo find /var/lib/niac -user root)"
+summary=$(sudo -u niac "${once[@]}") || die "the niac account's run failed: $summary"
+[ "$(python3 -c 'import json, sys; print(json.load(sys.stdin)["stoppedBy"])' <<<"$summary")" = duration ] ||
+	die "the niac account's run: $summary"
+pass "the command it names runs a session on $IFACE"
 
 echo "approval helper systemd tests passed"

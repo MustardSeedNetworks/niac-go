@@ -62,6 +62,10 @@ func runDaemonOnce(options *daemonOptions, info versionInfo, args []string) erro
 	if err != nil {
 		return withExitCode(onceExitConfig, err)
 	}
+	// Even before the config, which may be a scenario in the data directory.
+	if err = checkOnceData(daemon.DefaultDataDir()); err != nil {
+		return withExitCode(onceExitConfig, err)
+	}
 
 	// A built-in scenario or library network name resolves like a path, the convenience the
 	// deleted `run` command carried.

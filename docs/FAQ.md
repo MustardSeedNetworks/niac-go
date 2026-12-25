@@ -44,6 +44,10 @@ For a headless run:
 sudo niac daemon --once eth0 lab.yaml --attachment-policy eth0=direct
 ```
 
+On Linux this is refused where NIAC's data belongs to the installed service, and
+the refusal names the command to use, `sudo -u niac niac daemon --once ...`. See
+[Single-shot foreground runs](CLI_REFERENCE.md#single-shot-foreground-runs).
+
 For the HTTPS API and web UI:
 
 ```bash
