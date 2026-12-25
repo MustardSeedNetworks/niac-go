@@ -201,7 +201,6 @@ jobs:
           - 'internal/daemon/recovery.go'
           - 'internal/daemon/schema_migration*'
           - 'internal/libraryroot/**'
-          - 'internal/profilecopy/**'
           - 'internal/storage/**'
           - 'internal/attachpolicy/**'
           - 'internal/api/tokenstore/**'
@@ -425,7 +424,6 @@ jobs:
           go test -count=1 -v ./internal/attachpolicy
           go test -count=1 -v ./internal/templates
           go test -count=1 -v ./internal/support
-          go test -count=1 -v ./internal/profilecopy
           go test -count=1 -v ./internal/storage
           go test -count=1 -v ./internal/libraryroot
           go test -count=1 -v ./internal/daemon -run '^(TestSavedScenarioRootsIncludeTheInlineConfigDir|TestACutOffHistoryIsNamedAtStart)$'
@@ -467,9 +465,6 @@ jobs:
       - name: Build the MSI
         uses: MustardSeedNetworks/.github/.github/actions/windows-msi@6f5bdc6946a16439c7b0636255857c6c3efc0880 # v1.42.0
         with:
-          purge-profile-dirs: |
-            .niac
-            AppData\Roaming\niac
           product-name: NiAC
           version: ${{ steps.build.outputs.version }}
           upgrade-code: EFE13CD1-D0A3-4C3F-8472-45E4B792E7BE
@@ -493,9 +488,6 @@ jobs:
       - name: Build a newer MSI to upgrade to
         uses: MustardSeedNetworks/.github/.github/actions/windows-msi@6f5bdc6946a16439c7b0636255857c6c3efc0880 # v1.42.0
         with:
-          purge-profile-dirs: |
-            .niac
-            AppData\Roaming\niac
           product-name: NiAC
           version: '255.0.0'
           upgrade-code: EFE13CD1-D0A3-4C3F-8472-45E4B792E7BE
@@ -534,9 +526,6 @@ jobs:
       - name: Build the older MSI
         uses: MustardSeedNetworks/.github/.github/actions/windows-msi@6f5bdc6946a16439c7b0636255857c6c3efc0880 # v1.42.0
         with:
-          purge-profile-dirs: |
-            .niac
-            AppData\Roaming\niac
           product-name: NiAC
           version: 0.0.1
           upgrade-code: EFE13CD1-D0A3-4C3F-8472-45E4B792E7BE
@@ -560,9 +549,6 @@ jobs:
       - name: Build the newer MSI
         uses: MustardSeedNetworks/.github/.github/actions/windows-msi@6f5bdc6946a16439c7b0636255857c6c3efc0880 # v1.42.0
         with:
-          purge-profile-dirs: |
-            .niac
-            AppData\Roaming\niac
           product-name: NiAC
           version: 0.0.2
           upgrade-code: EFE13CD1-D0A3-4C3F-8472-45E4B792E7BE
@@ -620,9 +606,6 @@ jobs:
         uses: MustardSeedNetworks/.github/.github/actions/windows-msi-smoke@6f5bdc6946a16439c7b0636255857c6c3efc0880 # v1.42.0
         with:
           part: ${{ matrix.part }}
-          purge-profile-dirs: |
-            .niac
-            AppData\Roaming\niac
           msi: ${{ needs.windows-package.outputs.msi }}
           newer-msi: ${{ runner.temp }}/niac-newer.msi
           product-name: NiAC

@@ -8,10 +8,8 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"math"
 	"os"
 	"path/filepath"
-	"strings"
 	"time"
 
 	"github.com/spf13/cobra"
@@ -29,7 +27,6 @@ import (
 	"github.com/MustardSeedNetworks/niac-go/internal/daemon"
 	"github.com/MustardSeedNetworks/niac-go/internal/libraryroot"
 	"github.com/MustardSeedNetworks/niac-go/internal/logging"
-	"github.com/MustardSeedNetworks/niac-go/internal/profilecopy"
 )
 
 const (
@@ -82,9 +79,9 @@ func niacService() (winservice.Service, error) {
 }
 
 // serviceStartPatience is how long the service stays in "starting". Windows
-// Installer and `niac service start` give up on one after 30 seconds, which a
-// large library's copy (copyFromProfile) can take. After it the service reports
-// Running and goes on.
+// Installer and `niac service start` give up on one after 30 seconds, which
+// restoring many simulations can take. After it the service reports Running and
+// goes on.
 const serviceStartPatience = 20 * time.Second
 
 // runWindowsService is what the SCM executes. The first start runs before the
@@ -122,18 +119,16 @@ func runWindowsService(info versionInfo, log *logging.ProcessLog) error {
 type serviceStart struct {
 	info    versionInfo
 	log     *logging.ProcessLog
-	cancel  context.CancelFunc
 	done    chan struct{}
 	running serviceDaemon
 	err     error
 }
 
 func beginServiceStart(info versionInfo, log *logging.ProcessLog) *serviceStart {
-	ctx, cancel := context.WithCancel(context.Background())
-	start := &serviceStart{info: info, log: log, cancel: cancel, done: make(chan struct{})}
+	start := &serviceStart{info: info, log: log, done: make(chan struct{})}
 	go func() {
 		defer close(start.done)
-		if start.running, start.err = startServiceDaemon(ctx, info, log); start.err != nil {
+		if start.running, start.err = startServiceDaemon(info, log); start.err != nil {
 			logging.Errorf("Refusing to start: %v", start.err)
 		}
 	}()
@@ -142,17 +137,7 @@ func beginServiceStart(info versionInfo, log *logging.ProcessLog) *serviceStart 
 
 // serve waits for the start and serves until the SCM asks the service to stop.
 func (s *serviceStart) serve(ctx context.Context) error {
-	select {
-	case <-ctx.Done():
-	case <-s.done:
-	}
-	if ctx.Err() != nil {
-		s.cancel()
-		<-s.done
-		if errors.Is(s.err, context.Canceled) {
-			return nil // stopped during the copy, which the next start goes on with
-		}
-	}
+	<-s.done
 	if s.err != nil {
 		return s.endLate(ctx)
 	}
@@ -208,7 +193,7 @@ const (
 // waitForUndo keeps the service up without a web server while an update is
 // unfinished, for the updater to stop. If the service ended with an error, the
 // SCM would start it again while the updater puts the older release back, and it
-// would copy into the restored data. unfinished returns nil when no update is,
+// would write into the restored data. unfinished returns nil when no update is,
 // and first is its first answer. A file that a virus scan holds can look like
 // that as well, so it has to say so ten times running.
 func waitForUndo(ctx context.Context, first error, unfinished func() error) undoResult {
@@ -319,7 +304,7 @@ func serveUntilStopped(
 		}
 		logging.Infof("Restarting NiAC daemon")
 		var err error
-		if running, err = startServiceDaemon(ctx, info, log); err != nil {
+		if running, err = startServiceDaemon(info, log); err != nil {
 			logging.Errorf("Refusing to start: %v", err)
 			return err
 		}
@@ -328,9 +313,7 @@ func serveUntilStopped(
 
 // startServiceDaemon checks the data directory and configuration and starts
 // the daemon on them.
-func startServiceDaemon(
-	ctx context.Context, info versionInfo, log *logging.ProcessLog,
-) (serviceDaemon, error) {
+func startServiceDaemon(info versionInfo, log *logging.ProcessLog) (serviceDaemon, error) {
 	listen := os.Getenv("NIAC_LISTEN_ADDR")
 	if listen == "" {
 		listen = "127.0.0.1:8445"
@@ -344,14 +327,7 @@ func startServiceDaemon(
 	if err != nil {
 		return serviceDaemon{}, err
 	}
-	profile, err := profileCopy()
-	if err == nil {
-		err = copyFromProfile(ctx, profile)
-	}
-	var d *daemon.Daemon
-	if err == nil {
-		d, err = newServiceDaemon(info, log, listen, storagePath)
-	}
+	d, err := newServiceDaemon(info, log, listen, storagePath)
 	if err == nil {
 		err = d.Start()
 	}
@@ -359,93 +335,9 @@ func startServiceDaemon(
 		_ = lock.Release()
 		return serviceDaemon{}, err
 	}
-	// The run history and the listener are open now. If this cannot be noted, the
-	// next start would put the old files over what is saved from here on.
-	if err = profile.Served(context.WithoutCancel(ctx)); err != nil {
-		serviceDaemon{daemon: d, lock: lock}.stop()
-		return serviceDaemon{}, fmt.Errorf("end the copy of an earlier release's files: %w", err)
-	}
 	publishBoundAddr(lock, d)
 	logging.Infof("NiAC daemon started as Windows service")
 	return serviceDaemon{daemon: d, lock: lock}, nil
-}
-
-// copyFromProfile brings over what a release up to 0.161.0 left in the system
-// account's profile (niac-go#3798). The service does not start without it: on an
-// empty library and run history it would look as if everything was gone, and an
-// update that fails here is undone. Remove it once every install has been through
-// this release, at the latest at v1.0.0.
-func copyFromProfile(ctx context.Context, profile profilecopy.Copy) error {
-	result, err := profile.Run(ctx)
-	old := filepath.Dir(profile.Folders[0].From)
-	if result.Aside != "" {
-		logging.Warningf("Files that were in the way of the ones from %s are in %s now: somebody had changed them "+
-			"since an earlier start, or the earlier release no longer has them", old, result.Aside)
-	}
-	if len(result.Gone) > 0 {
-		logging.Warningf("Files that an earlier start found in %s are no longer there. If it had copied them, they "+
-			"are still in %s: %s", old, daemon.DefaultDataDir(), strings.Join(result.Gone, ", "))
-	}
-	if err != nil {
-		return fmt.Errorf("bring over the files of an earlier release: %w", err)
-	}
-	if result.Copied > 0 {
-		logging.Infof("Copied %d files of an earlier release from %s to %s. The old ones are still there.",
-			result.Copied, old, daemon.DefaultDataDir())
-	}
-	if len(result.Kept) > 0 {
-		logging.Warningf("Did not copy %d files of an earlier release, because %s has other ones of the same "+
-			"name: %s", len(result.Kept), daemon.DefaultDataDir(), strings.Join(result.Kept, ", "))
-	}
-	if result.Unread != nil {
-		logging.Warningf("Could not see whether an earlier release has saved anything in %s since its files were "+
-			"copied: %v", old, result.Unread)
-	}
-	if len(result.Unchanged) > 0 {
-		logging.Warningf("Copied files that are too large to look for old paths in. If they name files in %s, "+
-			"change that to %s: %s", old, daemon.DefaultDataDir(), strings.Join(result.Unchanged, ", "))
-	}
-	if len(result.Elsewhere) > 0 {
-		logging.Infof("Did not copy %s of an earlier release, because NIAC_LIBRARY_ROOT or NIAC_STORAGE_PATH "+
-			"names another place", strings.Join(result.Elsewhere, " and "))
-	}
-	return nil
-}
-
-// profileCopy is the copy that copyFromProfile makes.
-func profileCopy() (profilecopy.Copy, error) {
-	home, err := os.UserHomeDir()
-	if err != nil {
-		return profilecopy.Copy{}, err
-	}
-	configDir, err := os.UserConfigDir()
-	if err != nil {
-		return profilecopy.Copy{}, err
-	}
-	var elsewhere []string
-	if os.Getenv("NIAC_LIBRARY_ROOT") != "" {
-		elsewhere = append(elsewhere, profilecopy.Library)
-	}
-	if os.Getenv("NIAC_STORAGE_PATH") != "" {
-		elsewhere = append(elsewhere, profilecopy.History)
-	}
-	return profilecopy.Copy{
-		DataDir: daemon.DefaultDataDir(), Folders: profilecopy.Folders(home, configDir),
-		Elsewhere: elsewhere, Free: diskFree,
-	}, nil
-}
-
-func diskFree(dir string) (int64, error) {
-	path, err := windows.UTF16PtrFromString(dir)
-	if err != nil {
-		return 0, err
-	}
-	var free uint64
-	err = windows.GetDiskFreeSpaceEx(path, &free, nil, nil)
-	if free > math.MaxInt64 {
-		return math.MaxInt64, err
-	}
-	return int64(free), err
 }
 
 func newServiceDaemon(
