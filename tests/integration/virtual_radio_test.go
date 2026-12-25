@@ -8,6 +8,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -122,13 +123,20 @@ func hostRadios(t *testing.T) string {
 	return state
 }
 
-// heard scans until every radio is heard as authored, or time runs out.
+// heard scans until every radio is heard as authored, or time runs out. The
+// scan is passive: an active one asks and moves on after some 30 ms, too short
+// for a beacon every 100 ms, and the access points do not answer yet.
 func heard(t *testing.T, radios []airRadio) {
 	t.Helper()
 	root(t, "ip", "link", "set", scannerRadio, "up")
+	args := []string{"iw", "dev", scannerRadio, "scan", "freq"}
+	for _, radio := range radios {
+		args = append(args, strconv.Itoa(radio.mhz))
+	}
+	args = append(args, "passive")
 	var scan string
 	for deadline := time.Now().Add(20 * time.Second); time.Now().Before(deadline); time.Sleep(time.Second) {
-		out, err := exec.Command("sudo", "iw", "dev", scannerRadio, "scan").CombinedOutput()
+		out, err := exec.Command("sudo", args...).CombinedOutput()
 		if scan = string(out); err != nil {
 			continue
 		}
@@ -146,8 +154,8 @@ func heard(t *testing.T, radios []airRadio) {
 }
 
 // useOnce brings every radio up and down. The kernel reports 0 dBm for a radio
-// that was never up since it appeared, and its real power from the first use
-// on, whoever that is, so the comparison starts after it.
+// that was never up since it appeared, and takes over what a new country allows
+// only at the next use, whoever that is, so the comparison starts after it.
 func useOnce(t *testing.T) {
 	t.Helper()
 	for _, radio := range []string{"wlan0", "wlan1", "wlan2", "wlan3", scannerRadio} {
@@ -248,7 +256,6 @@ func TestVirtualRadio_InUseIsLeftAlone(t *testing.T) {
 // The host's country decides where a radio may send, and NIAC never sets it:
 // here the test does, as the operator would.
 func TestVirtualRadio_CountryDecidesTheBand(t *testing.T) {
-	useOnce(t)
 	t.Cleanup(func() { setCountry(t, "00") })
 	for _, test := range []struct {
 		country string
@@ -260,11 +267,13 @@ func TestVirtualRadio_CountryDecidesTheBand(t *testing.T) {
 		{"00", airRadio{"wlan3", "00:0c:ce:88:23:d3", "6GHz", 5, 5975}, false},
 		{"US", airRadio{"wlan3", "00:0c:ce:88:23:d4", "5GHz", 36, 5180}, true},
 		{"US", airRadio{"wlan3", "00:0c:ce:88:23:d5", "5GHz", 149, 5745}, true},
-		{"US", airRadio{"wlan3", "00:0c:ce:88:23:d6", "6GHz", 5, 5975}, true},
+		{"US", airRadio{"wlan3", "00:0c:ce:88:23:d6", "6GHz", 5, 5975}, false},
+		{"DE", airRadio{"wlan3", "00:0c:ce:88:23:d7", "6GHz", 5, 5975}, true},
 	} {
 		radio := test.radio
 		t.Run(fmt.Sprintf("%s %s channel %d", test.country, radio.band, radio.channel), func(t *testing.T) {
 			setCountry(t, test.country)
+			useOnce(t)
 			radios := []airRadio{radio}
 			d := newRadioDaemon(t, radios)
 			before := hostRadios(t)
