@@ -1,6 +1,7 @@
 package schemamigrate
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -88,13 +89,14 @@ func File(path, backupDir string) (bool, error) {
 	return true, atomicfile.WriteFile(path, migrated, info.Mode().Perm())
 }
 
-// Backup writes the pre-migration bytes of path below backupDir.
+// Backup writes the pre-migration bytes of path below backupDir, and never over
+// an earlier copy: one with other content keeps its name, and this one gets the
+// next free name. Only the daemon that holds the data directory writes there.
 func Backup(path string, source []byte, mode fs.FileMode, backupDir string) error {
 	absolute, err := filepath.Abs(path)
 	if err != nil {
 		return err
 	}
-	relative := strings.TrimLeft(strings.TrimPrefix(absolute, filepath.VolumeName(absolute)), `/\`)
 	if err = os.MkdirAll(backupDir, backupDirMode); err != nil {
 		return fmt.Errorf("back up %s: %w", path, err)
 	}
@@ -103,11 +105,44 @@ func Backup(path string, source []byte, mode fs.FileMode, backupDir string) erro
 		return fmt.Errorf("back up %s: %w", path, err)
 	}
 	defer func() { _ = root.Close() }()
-	if err = root.MkdirAll(filepath.Dir(relative), backupDirMode); err != nil {
+	volume := filepath.VolumeName(absolute)
+	name := filepath.Join(volumeFolder(volume), strings.TrimLeft(absolute[len(volume):], `/\`))
+	if err = root.MkdirAll(filepath.Dir(name), backupDirMode); err != nil {
 		return fmt.Errorf("back up %s: %w", path, err)
 	}
-	if err = atomicfile.WriteFileIn(root, relative, source, mode); err != nil {
+	if err = writeNew(root, name, source, mode); err != nil {
 		return fmt.Errorf("back up %s: %w", path, err)
 	}
 	return nil
+}
+
+// volumeFolder names the folder for a Windows drive or share, so that files with
+// the same path on two of them stay apart: C for C:, UNC/server/share for
+// \\server\share. It is empty where a path has no volume.
+func volumeFolder(volume string) string {
+	folder := strings.ReplaceAll(volume, `\`, "/")
+	device, isDevice := strings.CutPrefix(strings.Replace(folder, "//./", "//?/", 1), "//?/")
+	if isDevice {
+		folder = device
+	} else if share, isShare := strings.CutPrefix(folder, "//"); isShare {
+		folder = "UNC/" + share
+	}
+	return filepath.FromSlash(strings.ReplaceAll(folder, ":", ""))
+}
+
+// writeNew writes data to name, or to the first of name-2, name-3 and so on that
+// is free. A file that holds data already is enough.
+func writeNew(root *os.Root, name string, data []byte, mode fs.FileMode) error {
+	ext := filepath.Ext(name)
+	stem := strings.TrimSuffix(name, ext)
+	for number := 2; ; number++ {
+		existing, err := root.ReadFile(name)
+		if errors.Is(err, fs.ErrNotExist) {
+			return atomicfile.WriteFileIn(root, name, data, mode)
+		}
+		if err != nil || bytes.Equal(existing, data) {
+			return err
+		}
+		name = fmt.Sprintf("%s-%d%s", stem, number, ext)
+	}
 }

@@ -15,7 +15,10 @@ every saved scenario it finds (the library under `<data dir>/library`, the
 configs directories, and the inline scenario each saved running session
 restarts from) through the registry in `internal/schemamigrate`, and copies
 each original it changes to `<data dir>/migration-backup/<UTC time>/` at its
-own absolute path. The parser itself stays strict; the change that renames a
+own absolute path. On Windows the drive is the first folder of that path
+(`C\...`), and a share is under `UNC\<server>\<share>\...`. A second original
+with the same path gets `-2` before the ending, such as `clinic-2.yaml`; no copy
+is ever replaced. The parser itself stays strict; the change that renames a
 key adds its migration to the registry.
 
 | Release | Change | Migration |
