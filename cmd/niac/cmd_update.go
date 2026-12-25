@@ -223,8 +223,9 @@ func setupComplete(dataDir string) func() (bool, error) {
 }
 
 // servedPin is the fingerprint of the certificate that a release which does not
-// record it beside its address serves on dataDir: the one it published with its local credential, or else, before setup, that of
-// the certificate found on this host.
+// record it beside its address serves on dataDir: the one it published with its
+// local credential, or else, before setup, that of the certificate found on this
+// host.
 func servedPin(dataDir string) func() (string, error) {
 	return func() (string, error) {
 		if cred, err := api.ReadCLICredential(dataDir); err == nil && cred.TLSFingerprint != "" {
