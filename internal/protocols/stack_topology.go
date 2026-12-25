@@ -63,9 +63,13 @@ func projectInterfaceFaults(iface *config.Interface, faults []devicestate.Interf
 			iface.OperStatus = "degraded"
 		}
 		if fault.Type == devicestate.FaultUtilization {
-			iface.InUtilization = max(iface.InUtilization, float64(fault.Value))
-			iface.OutUtilization = max(iface.OutUtilization, float64(fault.Value))
+			iface.InUtilization = float64(fault.Value)
+			iface.OutUtilization = float64(fault.Value)
 		}
+	}
+	// A link that is down carries nothing, whatever load is set on it.
+	if iface.OperStatus == "down" {
+		iface.InUtilization, iface.OutUtilization = 0, 0
 	}
 }
 

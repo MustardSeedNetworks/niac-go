@@ -45,8 +45,8 @@ type ProtocolTelemetry struct {
 	tcpFlows                                                                      *tcpFlowTracker
 	udpInDatagrams, udpNoPorts, udpOutDatagrams                                   atomic.Uint32
 	interfaces                                                                    sync.Map
-	faultMu                                                                       sync.Mutex
-	faultCounters                                                                 *faultCounterAccumulator
+	countersMu                                                                    sync.Mutex
+	counters                                                                      *counterAccumulator
 	mibsMu                                                                        sync.Mutex
 	mibs                                                                          map[*MIB]struct{}
 	dynamicTCP                                                                    map[*MIB]map[string]struct{}
@@ -54,9 +54,10 @@ type ProtocolTelemetry struct {
 
 // NewProtocolTelemetry creates an empty per-device telemetry source.
 func NewProtocolTelemetry() *ProtocolTelemetry {
+	startedAt := time.Now()
 	return &ProtocolTelemetry{
-		startedAt: time.Now(),
-		tcpFlows:  newTCPFlowTracker(), mibs: make(map[*MIB]struct{}),
+		startedAt: startedAt, counters: newCounterAccumulator(startedAt),
+		tcpFlows: newTCPFlowTracker(), mibs: make(map[*MIB]struct{}),
 		dynamicTCP: make(map[*MIB]map[string]struct{}),
 	}
 }

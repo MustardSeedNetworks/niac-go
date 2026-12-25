@@ -664,6 +664,11 @@ devices:
 rates and take a `value` of 1 to 100. `link_down` and `poe_loss` take none: a
 dead link has no magnitude, and writing a number there would invent one.
 
+`high_utilization`, and the `utilization` of a timeline's traffic, say how busy
+the interface is: they replace its `in_utilization` and `out_utilization` until
+they are cleared. The octet and packet counters then go on from where they are,
+and an interface that is down counts no traffic and no errors.
+
 `link_down` and `poe_loss` take the whole cable down. The port at the far end
 reads `ifOperStatus` down as well, both ends drop the LLDP or CDP neighbour and
 the MAC address learned there, and each sends its own linkDown trap. A device

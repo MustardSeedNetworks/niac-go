@@ -1,14 +1,15 @@
 package snmp
 
-import (
-	"sync/atomic"
-	"time"
-)
+import "sync/atomic"
 
 type interfaceTelemetry struct {
 	inOctets, inUcast, inNUcast, outOctets, outUcast, outNUcast atomic.Uint64
 	inBroadcast, outBroadcast                                   atomic.Uint64
 	inDiscards, outDiscards, inErrors, outErrors, fcsErrors     atomic.Uint64
+	// Octets of simulated traffic. Their packets are worked out from the
+	// total, so neither is lost to rounding.
+	loadIn, loadOut                   atomic.Uint64
+	loadInRemainder, loadOutRemainder uint64
 }
 
 type interfaceSnapshot struct {
@@ -106,42 +107,19 @@ func (t *ProtocolTelemetry) interfaceSnapshot(name string) interfaceSnapshot {
 }
 
 func snapshotInterfaceTelemetry(entry *interfaceTelemetry) interfaceSnapshot {
-	return interfaceSnapshot{
+	snapshot := interfaceSnapshot{
 		inOctets: entry.inOctets.Load(), inUcast: entry.inUcast.Load(), inNUcast: entry.inNUcast.Load(),
 		outOctets: entry.outOctets.Load(), outUcast: entry.outUcast.Load(), outNUcast: entry.outNUcast.Load(),
 		inBroadcast: entry.inBroadcast.Load(), outBroadcast: entry.outBroadcast.Load(),
 		inDiscards: entry.inDiscards.Load(), outDiscards: entry.outDiscards.Load(),
 		inErrors: entry.inErrors.Load(), outErrors: entry.outErrors.Load(), fcsErrors: entry.fcsErrors.Load(),
 	}
-}
-
-func (a *Agent) interfaceSnapshot(name string) interfaceSnapshot {
-	snapshot := a.protocolStats.interfaceSnapshot(name)
-	if a.device == nil {
-		return snapshot
-	}
-	for i := range a.device.Interfaces {
-		iface := &a.device.Interfaces[i]
-		if iface.Name != name || iface.Speed <= 0 {
-			continue
-		}
-		elapsed := max(time.Since(a.startTime).Seconds(), 0)
-		addSimulatedTraffic(
-			&snapshot,
-			trafficOctets(iface.Speed, iface.InUtilization, elapsed),
-			trafficOctets(iface.Speed, iface.OutUtilization, elapsed),
-		)
-		break
-	}
+	addSimulatedTraffic(&snapshot, entry.loadIn.Load(), entry.loadOut.Load())
 	return snapshot
 }
 
-func trafficOctets(speedMbps int, utilization, elapsedSeconds float64) uint64 {
-	if utilization <= 0 || elapsedSeconds <= 0 {
-		return 0
-	}
-	bytesPerSecond := float64(speedMbps) * MicrosPerSec / bitsPerOctet
-	return uint64(bytesPerSecond * utilization / 100 * elapsedSeconds)
+func (a *Agent) interfaceSnapshot(name string) interfaceSnapshot {
+	return a.protocolStats.interfaceSnapshot(name)
 }
 
 func addSimulatedTraffic(snapshot *interfaceSnapshot, inOctets, outOctets uint64) {

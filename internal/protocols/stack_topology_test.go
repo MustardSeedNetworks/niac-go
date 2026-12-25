@@ -110,6 +110,35 @@ func TestRuntimeTopologyProjectsInterfaceFaultAsDegraded(t *testing.T) {
 	}
 }
 
+// The map shows the load SNMP counts: a fault's in place of the baseline, and
+// none on a link that is down.
+func TestRuntimeTopologyShowsTheLoadSNMPCounts(t *testing.T) {
+	left := faultTestDevice("left")
+	left.TrunkPorts[0].RemoteDevice = "right"
+	left.TrunkPorts[0].RemoteInterface = "Gi0/1"
+	left.Interfaces[0].InUtilization, left.Interfaces[0].OutUtilization = 40, 20
+	right := faultTestDevice("right")
+	right.IPAddresses[0] = []byte{192, 0, 2, 2}
+	right.Interfaces[0].Address = "192.0.2.2/24"
+	stack := NewStack(nil, &config.Config{Devices: []config.Device{left, right}}, logging.NewDebugConfig(0))
+	for _, step := range []struct {
+		fault devicestate.FaultType
+		value int
+		want  float64
+	}{
+		{devicestate.FaultUtilization, 0, 40},
+		{devicestate.FaultUtilization, 10, 10},
+		{devicestate.FaultLinkDown, 1, 0},
+	} {
+		if err := stack.SetInterfaceFault("left", "Gi0/1", step.fault, step.value); err != nil {
+			t.Fatal(err)
+		}
+		if links := stack.RuntimeTopology().Links; len(links) != 1 || links[0].Utilization != step.want {
+			t.Fatalf("after %s=%d links = %#v, want %.0f%%", step.fault, step.value, links, step.want)
+		}
+	}
+}
+
 func TestRuntimeTopologyProjectsReciprocalTargetFault(t *testing.T) {
 	left := faultTestDevice("left")
 	left.TrunkPorts[0].RemoteDevice = "right"

@@ -149,7 +149,7 @@ func TestStackInterfaceFaultTargetAllowsUnnumberedInterface(t *testing.T) {
 func TestStackFaultTelemetryReachesSNMPCounters(t *testing.T) {
 	stack, device := newFaultTestStack()
 	group := stack.snmpAgents[device]
-	start := time.Date(2026, 7, 22, 12, 0, 0, 0, time.UTC)
+	start := time.Now().Add(time.Minute)
 	stack.advanceDeviceFaultTelemetry(device, start)
 	if err := stack.setInterfaceFaultAt(
 		"192.0.2.1", "Gi0/1", devicestate.FaultFCS, 4, start,
