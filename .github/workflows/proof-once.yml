@@ -1,0 +1,48 @@
+name: proof once packages
+on:
+  push:
+    branches: [proof/once-packages]
+permissions:
+  contents: read
+jobs:
+  packages:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { image: "debian:13", asset: "niac_0.162.0_amd64.deb" }
+          - { image: "fedora:44", asset: "niac-0.162.0-1.x86_64.rpm" }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: MustardSeedNetworks/.github/.github/actions/setup-go@c9e753a35c3b23facbd437c4254d2376d61ab961 # v1.40.0
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          IMAGE: ${{ matrix.image }}
+          ASSET: ${{ matrix.asset }}
+        run: |
+          gh release download v0.162.0 -p "$ASSET" -D "$RUNNER_TEMP/pkg"
+          sudo modprobe dummy
+          go mod download
+          docker run --rm --privileged -v "$PWD:/src" -v "$RUNNER_TEMP/pkg:/pkg" -v "$(go env GOROOT):/go" \
+            -v "$(go env GOMODCACHE):/root/go/pkg/mod" -e GOTOOLCHAIN=local "$IMAGE" bash /src/proof/once.sh "/pkg/$ASSET"
+  systemd:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: MustardSeedNetworks/.github/.github/actions/setup-go@c9e753a35c3b23facbd437c4254d2376d61ab961 # v1.40.0
+      - run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq libpcap-dev
+          go build -o "$GITHUB_WORKSPACE/niac-approval" ./cmd/niac
+          ./scripts/tests/approval-helper-systemd-test.sh "$GITHUB_WORKSPACE/niac-approval"
+      - if: always()
+        run: |
+          go test -c -o "$GITHUB_WORKSPACE/niac-cmd.test" ./cmd/niac
+          cd cmd/niac
+          sudo NIAC_TEST_NEED_ROOT=1 "$GITHUB_WORKSPACE/niac-cmd.test" -test.run '^TestRootCommands' -test.v
