@@ -172,6 +172,7 @@ func (v *Validator) validateDevice(
 	v.validateModbus(device, prefix)
 	v.validateEtherNetIP(device, prefix)
 	v.validateSyslog(device, prefix)
+	v.validateFlowExport(device, prefix)
 	v.validateSNMPTraps(device, prefix)
 	v.validateDNSRecords(device, prefix)
 	v.validateDHCPv4(device.DHCPConfig, prefix+".dhcp")

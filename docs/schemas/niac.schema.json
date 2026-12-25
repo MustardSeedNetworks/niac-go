@@ -675,6 +675,10 @@
           "$ref": "#/$defs/SyslogConfig",
           "description": "Syslog sends this device's link and fault events to RFC 5424\ncollectors."
         },
+        "flow_export": {
+          "$ref": "#/$defs/FlowExportConfig",
+          "description": "FlowExport sends this device's interface traffic as NetFlow v9 or IPFIX\nflows to collectors."
+        },
         "iperf3": {
           "$ref": "#/$defs/IPerf3Config",
           "description": "IPerf3 serves iperf3 TCP throughput tests: forward, and reverse paced\nat the authored download rate."
@@ -1165,6 +1169,62 @@
       "additionalProperties": false,
       "type": "object",
       "description": "FdpConfig represents FDP discovery protocol configuration."
+    },
+    "FlowExportConfig": {
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "enabled": {
+                "const": true
+              }
+            },
+            "required": [
+              "enabled"
+            ]
+          },
+          "then": {
+            "required": [
+              "collectors"
+            ]
+          }
+        }
+      ],
+      "properties": {
+        "enabled": {
+          "type": "boolean",
+          "description": "Enabled turns on flow export for this device. When true, at least one\ncollector is required."
+        },
+        "collectors": {
+          "items": {
+            "type": "string",
+            "pattern": "^(?:(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])\\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9]):(?:[1-9][0-9]{0,3}|[1-5][0-9]{4}|6[0-4][0-9]{3}|65[0-4][0-9]{2}|655[0-2][0-9]|6553[0-5])$"
+          },
+          "type": "array",
+          "minItems": 1,
+          "description": "Collectors are endpoints as \"address:port\", for example 10.10.0.9:2055.\nCollectors usually take NetFlow on 2055 and IPFIX on 4739."
+        },
+        "format": {
+          "type": "string",
+          "enum": [
+            "netflow9",
+            "ipfix"
+          ],
+          "description": "Format is netflow9, the default, or ipfix."
+        },
+        "flows_per_second": {
+          "type": "integer",
+          "maximum": 1000,
+          "minimum": 1,
+          "description": "FlowsPerSecond is about how many flows the device exports. Omit for the\ndefault, 10. All devices of a simulation together send at most 1000."
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "enabled"
+      ],
+      "description": "FlowExportConfig sends a device's incoming traffic as flows."
     },
     "FtpConfig": {
       "properties": {

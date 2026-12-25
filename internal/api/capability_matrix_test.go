@@ -27,6 +27,9 @@ func unauthoredProtocols() map[string]string {
 		"EDPConfig": "P5-9: vendor-specific, deliberately unauthored for v1",
 		"FDPConfig": "P5-9: vendor-specific, deliberately unauthored for v1",
 
+		// A pack cannot know the address of the operator's collector.
+		"FlowExportConfig": "needs the operator's own collector address",
+
 		// Hand-authoring only. Each is a knob an operator can set in a config by
 		// hand, and no consumer of a pack needs it: no collector or
 		// troubleshooting flow reads junk traffic, a UDP remap or a shaped

@@ -377,6 +377,12 @@ export interface AuthoredDevice {
       readonly enabled?: boolean;
       readonly receivers?: readonly string[];
     };
+  readonly flow_export?: {
+      readonly enabled?: boolean;
+      readonly collectors?: readonly string[];
+      readonly format?: 'netflow9' | 'ipfix';
+      readonly flows_per_second?: number;
+    };
   readonly iperf3?: {
       readonly enabled?: boolean;
       readonly port?: number;

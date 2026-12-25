@@ -482,6 +482,7 @@ func parseDeviceProtocolConfigs(device *Device, yamlDevice *converter.Device) er
 	device.ModbusConfig = parseModbusConfig(yamlDevice.Modbus)
 	device.EtherNetIPConfig = parseEtherNetIPConfig(yamlDevice.EtherNetIP)
 	device.SyslogConfig = parseSyslogConfig(yamlDevice.Syslog)
+	device.FlowExportConfig = parseFlowExportConfig(yamlDevice.FlowExport)
 
 	// Handle iPerf3 configuration
 	device.IPerf3 = parseIPerf3Config(yamlDevice.IPerf3)

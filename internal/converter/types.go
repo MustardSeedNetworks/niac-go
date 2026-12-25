@@ -396,6 +396,10 @@ type Device struct {
 	// collectors.
 	Syslog *SyslogConfig `yaml:"syslog,omitempty"`
 
+	// FlowExport sends this device's interface traffic as NetFlow v9 or IPFIX
+	// flows to collectors.
+	FlowExport *FlowExportConfig `yaml:"flow_export,omitempty"`
+
 	// IPerf3 serves iperf3 TCP throughput tests: forward, and reverse paced
 	// at the authored download rate.
 	IPerf3 *IPerf3Config `yaml:"iperf3,omitempty"`
