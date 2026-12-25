@@ -11,6 +11,7 @@
 package signon
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -64,16 +65,22 @@ type Hold interface {
 	Close() error
 }
 
+// Roster is the kernel's list of who is joined.
+type Roster interface {
+	Admit(client hostradio.Client) error
+	Trust(mac net.HardwareAddr, key []byte) error
+	Dismiss(mac net.HardwareAddr) error
+	Ask(mac net.HardwareAddr) error
+	Silent() (map[string]time.Duration, error)
+}
+
 // Radio is the access point on the air, [hostradio.Running] outside tests.
 type Radio interface {
 	Hold
 	Receive() (hostradio.Frame, error)
 	Send(frame []byte) error
 	SendOnce(frame []byte) error
-	Admit(client hostradio.Client) error
-	Dismiss(mac net.HardwareAddr) error
-	Ask(mac net.HardwareAddr) error
-	Silent() (map[string]time.Duration, error)
+	Roster
 	ReceiveTraffic(buffer []byte) (int, error)
 	SendTraffic(frame []byte) error
 }
@@ -108,7 +115,8 @@ type post struct {
 type client struct {
 	id    uint16
 	since time.Time
-	asked bool // whether it is still there
+	asked bool   // whether it is still there
+	proof *proof // of a client on a secured network
 }
 
 // Desk signs clients on and off on the access points of one session.
@@ -203,6 +211,9 @@ func (d *Desk) carry(p *post) {
 		if err != nil {
 			d.lose(p, err)
 			return
+		}
+		if p.Beacon.Secured && d.handshake(p, buffer[:length]) {
+			continue
 		}
 		d.model.ReceiveOnAir(p.Device, p.Interface, buffer[:length])
 	}
@@ -384,6 +395,9 @@ func (d *Desk) associate(p *post, request dot11.Request, signalDBM int, now time
 		status = dot11.StatusRefused
 	case !p.Beacon.Supports(request.Rates):
 		status = dot11.StatusUnsupportedRate
+	case p.Beacon.Secured && !bytes.Equal(request.Security, dot11.Security()):
+		logging.Warningf("trial: %s asks for security %x", mac, request.Security)
+		status = dot11.StatusWrongSecurity
 	}
 	if status != dot11.StatusSuccess {
 		d.send(p, p.Beacon.AssociationResponse(request, 0, status))
@@ -396,6 +410,9 @@ func (d *Desk) associate(p *post, request dot11.Request, signalDBM int, now time
 		status = dot11.StatusRefused
 	}
 	d.send(p, p.Beacon.AssociationResponse(request, id, status))
+	if status == dot11.StatusSuccess && p.Beacon.Secured {
+		d.beginHandshake(p, request)
+	}
 }
 
 // join lists the client in the kernel first, so it is known there before its
@@ -412,6 +429,7 @@ func (d *Desk) join(p *post, request dot11.Request, signalDBM int, now time.Time
 	if err := p.Radio.Admit(hostradio.Client{
 		MAC: request.Client, ID: joining.id, Capability: request.Capability,
 		ListenInterval: request.ListenInterval, Rates: request.Rates,
+		Waiting: p.Beacon.Secured,
 	}); err != nil {
 		return 0, err
 	}

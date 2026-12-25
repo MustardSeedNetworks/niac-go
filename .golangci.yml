@@ -559,6 +559,11 @@ linters:
       # is a wire/CLI vocabulary token, not a refactorable constant.
       - linters: [ goconst ]
         text: 'string `(router|switch|ethernet|niac|config|error|device|message|count|disabled|GET|FCS Errors)` has'
+      # WPA2 with a passphrase is defined on SHA-1, and only that package may
+      # use it.
+      - path: '^internal/wpa/wpa\.go$'
+        linters: [ gosec ]
+        text: 'G505: Blocklisted import crypto/sha1'
       - path: '_test\.go'
         linters:
           - bodyclose

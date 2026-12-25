@@ -57,6 +57,8 @@ type Request struct {
 	// These are an association's.
 	Capability, ListenInterval uint16
 	Rates                      []byte
+	// Security is the client's security element, with its header.
+	Security []byte
 }
 
 // ParseRequest reads a frame meant for the access point bssid, and reports
@@ -138,6 +140,8 @@ func (r *Request) readElements(body []byte) bool {
 			if !named {
 				r.SSID, named = string(value), true
 			}
+		case elementSecurity:
+			r.Security = appendElement(nil, id, value)
 		case elementRates, elementExtendedRates:
 			r.Rates = append(r.Rates, value...)
 			if len(r.Rates) > MaxRates {

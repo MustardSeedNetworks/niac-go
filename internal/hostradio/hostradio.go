@@ -63,6 +63,8 @@ type AccessPoint struct {
 	// BeaconHead and BeaconTail are the beacon around the traffic map.
 	BeaconHead, BeaconTail []byte
 	BeaconInterval         uint32
+	// GroupKey is for what goes to all clients, empty on an open network.
+	GroupKey []byte
 }
 
 // Frame is one management frame received from a client, or, without data, word
@@ -80,6 +82,8 @@ type Client struct {
 	ID                         uint16
 	Capability, ListenInterval uint16
 	Rates                      []byte
+	// Waiting keeps everything but the handshake back until [Running.Trust].
+	Waiting bool
 }
 
 // Link names a host interface NIAC took down. The index is part of it: an
@@ -143,6 +147,7 @@ type serving interface {
 	receive() (Frame, error)
 	send(ctx context.Context, frame []byte, once bool) error
 	admit(ctx context.Context, client Client) error
+	trust(ctx context.Context, mac net.HardwareAddr, key []byte) error
 	dismiss(ctx context.Context, mac net.HardwareAddr) error
 	ask(ctx context.Context, mac net.HardwareAddr) error
 	silent(ctx context.Context) (map[string]time.Duration, error)
@@ -236,6 +241,14 @@ func (r *Running) Admit(client Client) error {
 	ctx, cancel := context.WithTimeout(context.Background(), commandWait)
 	defer cancel()
 	return r.serving.admit(ctx, client)
+}
+
+// Trust gives the kernel the key of a client that proved it knows the
+// passphrase, and lets its traffic through.
+func (r *Running) Trust(mac net.HardwareAddr, key []byte) error {
+	ctx, cancel := context.WithTimeout(context.Background(), commandWait)
+	defer cancel()
+	return r.serving.trust(ctx, mac, key)
 }
 
 // Dismiss makes the kernel forget a client. One it does not know is no error.

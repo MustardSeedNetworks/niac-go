@@ -114,7 +114,11 @@ func (o *ownInterface) admit(ctx context.Context, client Client) error {
 	// The flags are a mask and a value: "authorized" is named, and set.
 	const flagWords = 8
 	allowed := binary.NativeEndian.AppendUint32(make([]byte, 0, flagWords), 1<<unix.NL80211_STA_FLAG_AUTHORIZED)
-	allowed = binary.NativeEndian.AppendUint32(allowed, 1<<unix.NL80211_STA_FLAG_AUTHORIZED)
+	if client.Waiting {
+		allowed = binary.NativeEndian.AppendUint32(allowed, 0)
+	} else {
+		allowed = binary.NativeEndian.AppendUint32(allowed, 1<<unix.NL80211_STA_FLAG_AUTHORIZED)
+	}
 	_, err := o.conn.within(ctx, unix.NL80211_CMD_NEW_STATION, netlink.Acknowledge,
 		func(e *netlink.AttributeEncoder) {
 			e.Uint32(unix.NL80211_ATTR_IFINDEX, safeconv.Uint32(o.added.Index))
@@ -126,6 +130,71 @@ func (o *ownInterface) admit(ctx context.Context, client Client) error {
 			e.Bytes(unix.NL80211_ATTR_STA_FLAGS2, allowed)
 		})
 	return err
+}
+
+const (
+	cipherCCMP    = 0x000fac04
+	keyManagePSK  = 0x000fac02
+	groupKeyIndex = 1
+)
+
+func (o *ownInterface) trust(ctx context.Context, mac net.HardwareAddr, key []byte) error {
+	index := safeconv.Uint32(o.added.Index)
+	_, err := o.conn.within(ctx, unix.NL80211_CMD_NEW_KEY, netlink.Acknowledge, func(e *netlink.AttributeEncoder) {
+		e.Uint32(unix.NL80211_ATTR_IFINDEX, index)
+		e.Bytes(unix.NL80211_ATTR_MAC, mac)
+		e.Nested(unix.NL80211_ATTR_KEY, func(attributes *netlink.AttributeEncoder) error {
+			attributes.Bytes(unix.NL80211_KEY_DATA, key)
+			attributes.Uint32(unix.NL80211_KEY_CIPHER, cipherCCMP)
+			attributes.Uint8(unix.NL80211_KEY_IDX, 0)
+			return nil
+		})
+	})
+	if err != nil {
+		return fmt.Errorf("set the key of %s: %w", mac, err)
+	}
+	const flagWords = 8
+	allowed := binary.NativeEndian.AppendUint32(make([]byte, 0, flagWords), 1<<unix.NL80211_STA_FLAG_AUTHORIZED)
+	allowed = binary.NativeEndian.AppendUint32(allowed, 1<<unix.NL80211_STA_FLAG_AUTHORIZED)
+	_, err = o.conn.within(ctx, unix.NL80211_CMD_SET_STATION, netlink.Acknowledge, func(e *netlink.AttributeEncoder) {
+		e.Uint32(unix.NL80211_ATTR_IFINDEX, index)
+		e.Bytes(unix.NL80211_ATTR_MAC, mac)
+		e.Bytes(unix.NL80211_ATTR_STA_FLAGS2, allowed)
+	})
+	return err
+}
+
+// setGroupKey is for what the access point sends to everybody.
+func (c *connection) setGroupKey(added Link, key []byte) error {
+	index := safeconv.Uint32(added.Index)
+	_, err := c.do(unix.NL80211_CMD_NEW_KEY, netlink.Acknowledge, func(e *netlink.AttributeEncoder) {
+		e.Uint32(unix.NL80211_ATTR_IFINDEX, index)
+		e.Nested(unix.NL80211_ATTR_KEY, func(attributes *netlink.AttributeEncoder) error {
+			attributes.Bytes(unix.NL80211_KEY_DATA, key)
+			attributes.Uint32(unix.NL80211_KEY_CIPHER, cipherCCMP)
+			attributes.Uint8(unix.NL80211_KEY_IDX, groupKeyIndex)
+			return nil
+		})
+	})
+	if err != nil {
+		return fmt.Errorf("add the group key: %w", err)
+	}
+	_, err = c.do(unix.NL80211_CMD_SET_KEY, netlink.Acknowledge, func(e *netlink.AttributeEncoder) {
+		e.Uint32(unix.NL80211_ATTR_IFINDEX, index)
+		e.Nested(unix.NL80211_ATTR_KEY, func(attributes *netlink.AttributeEncoder) error {
+			attributes.Uint8(unix.NL80211_KEY_IDX, groupKeyIndex)
+			attributes.Flag(unix.NL80211_KEY_DEFAULT, true)
+			attributes.Nested(unix.NL80211_KEY_DEFAULT_TYPES, func(types *netlink.AttributeEncoder) error {
+				types.Flag(unix.NL80211_KEY_DEFAULT_TYPE_MULTICAST, true)
+				return nil
+			})
+			return nil
+		})
+	})
+	if err != nil {
+		return fmt.Errorf("use the group key: %w", err)
+	}
+	return nil
 }
 
 func (o *ownInterface) dismiss(ctx context.Context, mac net.HardwareAddr) error {

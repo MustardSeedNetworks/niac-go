@@ -25,16 +25,21 @@ func startSupplicant(t *testing.T, ssid string) *supplicant {
 
 func startSupplicantAt(t *testing.T, at client, radio, ssid string) *supplicant {
 	t.Helper()
+	return startSupplicantWith(t, at, radio, ssid, "key_mgmt=NONE")
+}
+
+func startSupplicantWith(t *testing.T, at client, radio, ssid, security string) *supplicant {
+	t.Helper()
 	home := t.TempDir()
 	s := &supplicant{control: filepath.Join(home, "control"), log: filepath.Join(home, "log"), radio: radio}
 	network := fmt.Sprintf(`ctrl_interface=%s
 p2p_disabled=1
 network={
 	ssid="%s"
-	key_mgmt=NONE
+	%s
 	scan_ssid=1
 }
-`, s.control, ssid)
+`, s.control, ssid, security)
 	settings := filepath.Join(home, "settings")
 	if err := os.WriteFile(settings, []byte(network), 0o600); err != nil {
 		t.Fatal(err)

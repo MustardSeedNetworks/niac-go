@@ -19,6 +19,7 @@ const (
 	StatusUnknownMethod   Status = 13
 	StatusOutOfSequence   Status = 14
 	StatusUnsupportedRate Status = 18
+	StatusWrongSecurity   Status = 40
 )
 
 // Reason is why an access point ends an association (table 9-49).
@@ -31,6 +32,7 @@ const (
 	ReasonFull             Reason = 5
 	ReasonNotAssociated    Reason = 7
 	ReasonNotAuthenticated Reason = 9
+	ReasonHandshake        Reason = 15
 )
 
 // OpenSystem is the authentication of a network without a password.
@@ -74,11 +76,7 @@ func (b Beacon) AssociationResponse(request Request, id uint16, status Status) [
 		kind = frameReassociationResponse
 	}
 	frame := b.header(kind, request.Client)
-	capability := uint16(capabilityESS)
-	if b.Band == Band24GHz {
-		capability |= capabilityShortSlot
-	}
-	frame = binary.LittleEndian.AppendUint16(frame, capability)
+	frame = binary.LittleEndian.AppendUint16(frame, b.capability())
 	frame = binary.LittleEndian.AppendUint16(frame, uint16(status))
 	if status != StatusSuccess {
 		id = 0

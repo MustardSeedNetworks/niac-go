@@ -324,6 +324,13 @@ func (c *connection) startAccessPoint(added Link, ap AccessPoint) error {
 		e.Uint32(unix.NL80211_ATTR_WIPHY_FREQ, ap.FrequencyMHz)
 		e.Uint32(unix.NL80211_ATTR_CHANNEL_WIDTH, unix.NL80211_CHAN_WIDTH_20_NOHT)
 		e.Uint32(unix.NL80211_ATTR_CENTER_FREQ1, ap.FrequencyMHz)
+		if len(ap.GroupKey) > 0 {
+			e.Flag(unix.NL80211_ATTR_PRIVACY, true)
+			e.Uint32(unix.NL80211_ATTR_WPA_VERSIONS, unix.NL80211_WPA_VERSION_2)
+			e.Uint32(unix.NL80211_ATTR_CIPHER_SUITES_PAIRWISE, cipherCCMP)
+			e.Uint32(unix.NL80211_ATTR_CIPHER_SUITE_GROUP, cipherCCMP)
+			e.Uint32(unix.NL80211_ATTR_AKM_SUITES, keyManagePSK)
+		}
 	})
 	if errors.Is(err, unix.EINVAL) {
 		return fmt.Errorf("%w: %d MHz: %w", ErrChannelRefused, ap.FrequencyMHz, err)
@@ -339,6 +346,9 @@ func (c *connection) startAccessPoint(added Link, ap AccessPoint) error {
 	})
 	if err != nil {
 		return fmt.Errorf("keep the clients on %s apart: %w", ap.Host, err)
+	}
+	if len(ap.GroupKey) > 0 {
+		return c.setGroupKey(added, ap.GroupKey)
 	}
 	return nil
 }

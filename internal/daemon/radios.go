@@ -202,6 +202,10 @@ func accessPoint(radio config.WiFiRadio, host string) (dot11.Beacon, hostradio.A
 			"Author a channel of that band.")
 	}
 	beacon := dot11.Beacon{SSID: radio.SSID, BSSID: bssid, Band: band, Channel: radio.Channel}
+	var group []byte
+	if signon.TrialPassphrase() != "" {
+		beacon.Secured, group = true, signon.TrialGroup()
+	}
 	head, tail, err := beacon.Frame()
 	if err != nil {
 		return dot11.Beacon{}, hostradio.AccessPoint{}, fmt.Errorf("beacon of %s: %w", radio.Interface, err)
@@ -209,6 +213,7 @@ func accessPoint(radio config.WiFiRadio, host string) (dot11.Beacon, hostradio.A
 	return beacon, hostradio.AccessPoint{
 		Host: host, SSID: radio.SSID, BSSID: bssid, FrequencyMHz: frequency, TxPowerDBM: radio.TxPowerDBM,
 		BeaconHead: head, BeaconTail: tail, BeaconInterval: dot11.BeaconInterval,
+		GroupKey: group,
 	}, nil
 }
 

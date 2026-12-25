@@ -33,12 +33,14 @@ const (
 	frameControlBeacon = 0x0080 // management frame, subtype 8, on the wire little-endian
 
 	capabilityESS       = 0x0001
+	capabilityPrivacy   = 0x0010
 	capabilityShortSlot = 0x0400
 
 	elementSSID          = 0
 	elementRates         = 1
 	elementDSChannel     = 3
 	elementERP           = 42
+	elementSecurity      = 48
 	elementExtendedRates = 50
 
 	base24MHz        = 2407
@@ -66,6 +68,27 @@ type Beacon struct {
 	BSSID   net.HardwareAddr
 	Band    Band
 	Channel int
+	// Secured announces WPA2 with a passphrase, and AES for everything.
+	Secured bool
+}
+
+// Security is the element (RSNE) that says so: version 1, CCMP for the group
+// and for each client, a pre-shared key, no options.
+func Security() []byte {
+	return []byte{
+		elementSecurity, 20, 1, 0, 0x00, 0x0f, 0xac, 4, 1, 0, 0x00, 0x0f, 0xac, 4, 1, 0, 0x00, 0x0f, 0xac, 2, 0, 0,
+	}
+}
+
+func (b Beacon) capability() uint16 {
+	capability := uint16(capabilityESS)
+	if b.Band == Band24GHz {
+		capability |= capabilityShortSlot
+	}
+	if b.Secured {
+		capability |= capabilityPrivacy
+	}
+	return capability
 }
 
 // Frame returns the beacon in the two parts the kernel takes: everything
@@ -87,15 +110,22 @@ func (b Beacon) Frame() ([]byte, []byte, error) {
 	head = binary.LittleEndian.AppendUint16(head, BeaconInterval)
 
 	if b.Band != Band24GHz {
-		head = binary.LittleEndian.AppendUint16(head, capabilityESS)
+		head = binary.LittleEndian.AppendUint16(head, b.capability())
 		head = appendElement(head, elementSSID, []byte(b.SSID))
-		return appendElement(head, elementRates, ratesOFDM()), nil, nil
+		head = appendElement(head, elementRates, ratesOFDM())
+		if b.Secured {
+			return head, Security(), nil
+		}
+		return head, nil, nil
 	}
-	head = binary.LittleEndian.AppendUint16(head, capabilityESS|capabilityShortSlot)
+	head = binary.LittleEndian.AppendUint16(head, b.capability())
 	head = appendElement(head, elementSSID, []byte(b.SSID))
 	head = appendElement(head, elementRates, rates24GHz())
 	head = appendElement(head, elementDSChannel, []byte{safeconv.Byte(b.Channel)})
 	tail := appendElement(nil, elementERP, []byte{0})
+	if b.Secured {
+		tail = append(tail, Security()...)
+	}
 	return head, appendElement(tail, elementExtendedRates, extendedRates24GHz()), nil
 }
 

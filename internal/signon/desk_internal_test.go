@@ -134,6 +134,8 @@ func (r *fakeRadio) Admit(client hostradio.Client) error {
 	return nil
 }
 
+func (r *fakeRadio) Trust(net.HardwareAddr, []byte) error { return nil }
+
 func (r *fakeRadio) Dismiss(mac net.HardwareAddr) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()

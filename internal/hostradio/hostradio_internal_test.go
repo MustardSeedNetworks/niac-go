@@ -85,6 +85,8 @@ func (s fakeServing) send(context.Context, []byte, bool) error { return nil }
 
 func (s fakeServing) admit(context.Context, Client) error { return nil }
 
+func (s fakeServing) trust(context.Context, net.HardwareAddr, []byte) error { return nil }
+
 func (s fakeServing) dismiss(context.Context, net.HardwareAddr) error { return nil }
 
 func (s fakeServing) ask(context.Context, net.HardwareAddr) error { return nil }
