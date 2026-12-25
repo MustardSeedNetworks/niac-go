@@ -21,52 +21,22 @@ func sshScenario(device, variable string) string {
 `, device, variable)
 }
 
-// An upgraded data directory holds scenarios that name their SSH variable as
-// earlier releases allowed. The daemon says what to change and runs the rest.
-func TestUpgradedScenariosWithAnOldSSHVariable(t *testing.T) {
+// A saved session whose scenario is refused does not keep the others from coming
+// back, and its reason says what to change.
+func TestARefusedScenarioLeavesTheOthersRunning(t *testing.T) {
 	t.Setenv(e2eDryRunEnv, "true")
 	t.Setenv("NIAC_SSH_NEW_PASSWORD", "test-password")
-	t.Setenv("NIAC_EDGE_PASSWORD", "test-password")
 	configDir := t.TempDir()
 	t.Setenv("NIAC_CONFIGS_DIR", configDir)
-	libraryRoot := t.TempDir()
-	t.Setenv("NIAC_LIBRARY_ROOT", libraryRoot)
-	networks := filepath.Join(libraryRoot, "networks")
-	for path, content := range map[string]string{
-		filepath.Join(networks, "library-old.yaml"): sshScenario("lib-sw", "NIAC_EDGE_PASSWORD"),
-		filepath.Join(networks, "library-new.yaml"): sshScenario("lib-sw", "NIAC_SSH_NEW_PASSWORD"),
-		filepath.Join(configDir, "old.yaml"):        sshScenario("old-sw", "NIAC_EDGE_PASSWORD"),
-		filepath.Join(configDir, "new.yaml"):        sshScenario("new-sw", "NIAC_SSH_NEW_PASSWORD"),
-	} {
-		writeScenario(t, path, content)
-	}
-	const rename = "a new variable, such as NIAC_SSH_EDGE_PASSWORD,"
-	for root, want := range map[string]string{libraryRoot: "library-old.yaml", configDir: "old.yaml"} {
-		findings := sshVariableFindings(root)
-		if len(findings) != 1 {
-			t.Errorf("findings under %s = %v, want one", root, findings)
-		}
-		for path, finding := range findings {
-			if filepath.Base(path) != want || !strings.Contains(finding, rename) ||
-				!strings.Contains(finding, "NIAC_EDGE_PASSWORD") {
-				t.Errorf("finding %s: %s", path, finding)
-			}
-		}
-	}
+	t.Setenv("NIAC_LIBRARY_ROOT", t.TempDir())
+	writeScenario(t, filepath.Join(configDir, "new.yaml"), sshScenario("new-sw", "NIAC_SSH_NEW_PASSWORD"))
 
 	recoveryPath := filepath.Join(t.TempDir(), activeSimulationFileName)
 	oldPath := filepath.Join(configDir, "old.yaml")
 	writeScenario(t, oldPath, sshScenario("old-sw", "NIAC_SSH_NEW_PASSWORD"))
-	before := recoveryTestDaemon(t, recoveryPath)
-	for i, name := range []string{"old", "new"} {
-		if err := before.StartSimulation(api.SimulationRequest{
-			SessionID: name, Interface: fmt.Sprintf("recovery%d", i), AttachmentMode: "direct",
-			ConfigPath: filepath.Join(configDir, name+".yaml"),
-		}); err != nil {
-			t.Fatal(err)
-		}
-	}
-	// What the earlier release accepted.
+	startSessions(t, recoveryTestDaemon(t, recoveryPath),
+		api.SimulationRequest{SessionID: "old", ConfigPath: oldPath},
+		api.SimulationRequest{SessionID: "new", ConfigPath: filepath.Join(configDir, "new.yaml")})
 	writeScenario(t, oldPath, sshScenario("old-sw", "NIAC_EDGE_PASSWORD"))
 	daemon := recoveryTestDaemon(t, recoveryPath)
 
@@ -75,12 +45,22 @@ func TestUpgradedScenariosWithAnOldSSHVariable(t *testing.T) {
 	status := daemon.GetStatus()
 	if status.Recovery == nil || len(status.Recovery.Failed) != 1 ||
 		status.Recovery.Failed[0].SessionID != "old" ||
-		!strings.Contains(status.Recovery.Failed[0].Reason, rename) ||
+		!strings.Contains(status.Recovery.Failed[0].Reason, "a new variable, such as NIAC_SSH_EDGE_PASSWORD,") ||
 		!strings.Contains(status.Recovery.Failed[0].Reason, "old-sw") {
 		t.Errorf("recovery = %+v, want only the old session refused, with the new name", status.Recovery)
 	}
 	if len(status.Sessions) != 1 || status.Sessions[0].SessionID != "new" {
 		t.Errorf("sessions = %+v, want the other one running", status.Sessions)
+	}
+}
+
+func startSessions(t *testing.T, daemon *Daemon, requests ...api.SimulationRequest) {
+	t.Helper()
+	for i, request := range requests {
+		request.Interface, request.AttachmentMode = fmt.Sprintf("recovery%d", i), "direct"
+		if err := daemon.StartSimulation(request); err != nil {
+			t.Fatal(err)
+		}
 	}
 }
 
@@ -116,13 +96,8 @@ func TestASavedSessionWithAnUnknownSettingIsKept(t *testing.T) {
 			}
 
 			recoveryPath := filepath.Join(t.TempDir(), activeSimulationFileName)
-			before := recoveryTestDaemon(t, recoveryPath)
-			for i, request := range []api.SimulationRequest{old, {SessionID: "new", ConfigPath: currentPath}} {
-				request.Interface, request.AttachmentMode = fmt.Sprintf("recovery%d", i), "direct"
-				if err := before.StartSimulation(request); err != nil {
-					t.Fatal(err)
-				}
-			}
+			startSessions(t, recoveryTestDaemon(t, recoveryPath),
+				old, api.SimulationRequest{SessionID: "new", ConfigPath: currentPath})
 			if pasted {
 				staged, err := filepath.Glob(filepath.Join(configDir, "_running.old.*.inline.yaml"))
 				if err != nil || len(staged) != 1 {

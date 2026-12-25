@@ -23,8 +23,8 @@ password in a variable with such a name in the daemon's environment, for example
 `NIAC_SSH_EDGE_ROUTER_PASSWORD` in place of `NIAC_EDGE_ROUTER_PASSWORD`, and name
 that in each scenario. If a scenario named `NIAC_API_TOKEN`, leave that variable
 as it is and give the device a password of its own. A scenario with another name
-does not load. The daemon still starts and runs the
-others; its log names each such scenario, the device and the new name to use.
+does not load. The daemon still runs the others, and the error names the device
+and the new name to use.
 
 ## Refused since
 

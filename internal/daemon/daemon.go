@@ -295,7 +295,6 @@ func NewDaemon(cfg Config) (*Daemon, error) {
 
 // Start starts the daemon's API server.
 func (d *Daemon) Start() error {
-	warnSSHVariables()
 	// Create API server
 	serverCfg := api.ServerConfig{
 		Addr:                d.cfg.ListenAddr,
@@ -463,7 +462,9 @@ func loadSimulationConfig(req api.SimulationRequest) (*config.Config, string, er
 		roots := simulationConfigRoots()
 		cfg, managedPath, err := config.LoadYAMLManaged(req.ConfigPath, roots)
 		if err != nil {
-			return nil, "", fmt.Errorf("%w: load configuration %s: %w", api.ErrSimulationConfigInvalid, req.ConfigPath, err)
+			return nil, "", fmt.Errorf(
+				"%w: load configuration %s: %w", api.ErrSimulationConfigInvalid, req.ConfigPath, err,
+			)
 		}
 		return cfg, managedPath, nil
 	default:
