@@ -40,6 +40,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 
 	"go.etcd.io/bbolt"
@@ -74,7 +75,13 @@ const RetainAll = 0
 
 // Storage wraps a BoltDB instance for persisting NIAC run history.
 type Storage struct {
-	db *bbolt.DB
+	db   *bbolt.DB
+	path string
+
+	// writes is held for each write. After one that ended in ErrUnreadable, bbolt
+	// may have kept its own lock, and the next would wait for ever, so none follow.
+	writes sync.Mutex
+	gaveUp bool
 }
 
 // RunRecord captures a single NIAC execution summary.
@@ -92,6 +99,7 @@ type RunRecord struct {
 
 // Open opens (or creates) the storage database at the requested path and
 // prunes it to keep runs, oldest first. Pass RetainAll to keep everything.
+// After [ErrUnreadable] the file stays open until the process ends.
 func Open(path string, keep int) (*Storage, error) {
 	if strings.EqualFold(path, "disabled") || path == "" {
 		return nil, ErrStorageDisabled
@@ -101,6 +109,19 @@ func Open(path string, keep int) (*Storage, error) {
 		return nil, fmt.Errorf("failed to create storage directory: %w", err)
 	}
 
+	var store *Storage
+	err := ReadDamaged(func() error {
+		var openErr error
+		store, openErr = open(path, keep)
+		return openErr
+	})
+	if err != nil {
+		return nil, err
+	}
+	return store, nil
+}
+
+func open(path string, keep int) (*Storage, error) {
 	db, err := bbolt.Open(path, dbFilePermissions, &bbolt.Options{Timeout: time.Second})
 	if err != nil {
 		return nil, fmt.Errorf("failed to open database: %w", err)
@@ -119,7 +140,7 @@ func Open(path string, keep int) (*Storage, error) {
 		return nil, fmt.Errorf("failed to initialize database: %w", initErr)
 	}
 
-	store := &Storage{db: db}
+	store := &Storage{db: db, path: path}
 	if _, pruneErr := store.Prune(keep); pruneErr != nil {
 		_ = db.Close()
 
@@ -178,13 +199,34 @@ func (s *Storage) Close() error {
 		return nil
 	}
 
-	if err := s.db.Close(); err != nil {
-		return fmt.Errorf("failed to close database: %w", err)
+	s.writes.Lock()
+	defer s.writes.Unlock()
+
+	closed := make(chan error, 1)
+	go func() { closed <- s.db.Close() }()
+	var late <-chan time.Time
+	if s.gaveUp {
+		late = time.After(time.Second)
+	}
+	select {
+	case err := <-closed:
+		if err != nil {
+			return fmt.Errorf("failed to close database: %w", err)
+		}
+	case <-late: // the end of the process closes it
 	}
 	return nil
 }
 
-// AddRun stores a run record.
+// named adds which file it was, for the log.
+func (s *Storage) named(err error) error {
+	if err == nil {
+		return nil
+	}
+	return fmt.Errorf("the run history %s: %w", s.path, err)
+}
+
+// AddRun stores a run record. After [ErrUnreadable] it stores no more.
 // Note: bbolt does not honor context cancellation mid-transaction, so a
 // timeout wrapper would report failure while the goroutine still writes and
 // consumes a sequence ID, creating caller/state desync. Callers should instead
@@ -194,18 +236,28 @@ func (s *Storage) AddRun(record RunRecord) error {
 		return ErrStorageNotInitialised
 	}
 
-	return s.db.Update(func(tx *bbolt.Tx) error {
-		bucket := tx.Bucket([]byte(runBucket))
-		id, _ := bucket.NextSequence()
-		record.ID = id
+	s.writes.Lock()
+	defer s.writes.Unlock()
+	if s.gaveUp {
+		return s.named(ErrUnreadable)
+	}
 
-		data, err := json.Marshal(record)
-		if err != nil {
-			return fmt.Errorf("failed to marshal record: %w", err)
-		}
+	err := ReadDamaged(func() error {
+		return s.db.Update(func(tx *bbolt.Tx) error {
+			bucket := tx.Bucket([]byte(runBucket))
+			id, _ := bucket.NextSequence()
+			record.ID = id
 
-		return bucket.Put(itob(id), data)
+			data, err := json.Marshal(record)
+			if err != nil {
+				return fmt.Errorf("failed to marshal record: %w", err)
+			}
+
+			return bucket.Put(itob(id), data)
+		})
 	})
+	s.gaveUp = errors.Is(err, ErrUnreadable)
+	return s.named(err)
 }
 
 // ListRuns returns the most recent run records up to the requested limit.
@@ -238,7 +290,7 @@ func (s *Storage) ListRunsBefore(limit int, before uint64) ([]RunRecord, error) 
 	go func() {
 		records := make([]RunRecord, 0, limit)
 
-		err := s.db.View(func(tx *bbolt.Tx) error {
+		page := func(tx *bbolt.Tx) error {
 			cursor := tx.Bucket([]byte(runBucket)).Cursor()
 
 			key, value := cursor.Last()
@@ -262,13 +314,14 @@ func (s *Storage) ListRunsBefore(limit int, before uint64) ([]RunRecord, error) 
 			}
 
 			return nil
-		})
+		}
+		err := ReadDamaged(func() error { return s.db.View(page) })
 		resultChan <- result{records: records, err: err}
 	}()
 
 	select {
 	case res := <-resultChan:
-		return res.records, res.err
+		return res.records, s.named(res.err)
 	case <-ctx.Done():
 		return nil, fmt.Errorf("database operation timeout after %v: %w", dbOperationTimeout, ctx.Err())
 	}
