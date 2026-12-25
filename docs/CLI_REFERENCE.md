@@ -2465,10 +2465,11 @@ Sources:
 Flags:
 
 ```text
-      --mode string              Set the update mode: "off", "check" or "automatic"
-      --scheduled[=true|false]   Run as the update triggers do: install only what is due, from the saved source
-      --settle[=true|false]      Run as the boot trigger does: finish an update that was cut off, and nothing else
-      --source string            Where releases come from: "github", an https:// mirror, or an absolute directory
+      --mode string               Set the update mode: "off", "check" or "automatic"
+      --scheduled[=true|false]    Run as the update triggers do: install only what is due, from the saved source
+      --settle[=true|false]       Run as the boot trigger does: finish an update that was cut off, and nothing else
+      --source string             Where releases come from: "github", an https:// mirror, or an absolute directory
+      --unfinished[=true|false]   Only say whether an update or a rollback was cut off: exit 3 when one has to be finished, 4 when that cannot be told, 0 when none has
 ```
 
 Examples:
