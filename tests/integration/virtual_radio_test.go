@@ -102,14 +102,16 @@ func (d *radioDaemon) start(radios []airRadio) (string, bool) {
 func (d *radioDaemon) resume(t *testing.T) {
 	t.Helper()
 	d.launch(t)
-	var status string
+	var said []byte
 	for deadline := time.Now().Add(20 * time.Second); time.Now().Before(deadline); time.Sleep(200 * time.Millisecond) {
-		status = runNiac(t, d.niac, d.env, append([]string{"status"}, d.connect...)...)
-		if strings.Contains(status, "air") {
-			return
+		status := exec.Command(d.niac, append([]string{"status"}, d.connect...)...)
+		status.Env = d.env
+		var err error
+		if said, err = status.CombinedOutput(); err == nil {
+			return // status fails while no scenario runs
 		}
 	}
-	t.Fatalf("the interrupted scenario did not come back:\n%s", status)
+	t.Fatalf("the interrupted scenario did not come back:\n%s", said)
 }
 
 func (d *radioDaemon) stop(t *testing.T) {
