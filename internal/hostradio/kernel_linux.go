@@ -24,6 +24,10 @@ const (
 	mBmPerDBm  = 100
 	// noAddress is IN6_ADDR_GEN_MODE_NONE of linux/if_link.h.
 	noAddress = 1
+	// rootQueue is TC_H_ROOT of linux/pkt_sched.h, and sizeofTcMsg the size of
+	// struct tcmsg: family, interface, handle, parent and info, a word each.
+	rootQueue   = 0xffffffff
+	sizeofTcMsg = 20
 )
 
 type nl80211 struct{}
@@ -83,7 +87,7 @@ func (nl80211) serve(ctx context.Context, radio uint32, ap AccessPoint) (serving
 	if onAir.frames, err = listen(ctx, added); err != nil {
 		return nil, errors.Join(err, onAir.remove(ctx))
 	}
-	if err = keepUnaddressed(ctx, added); err != nil {
+	if err = silenceHost(ctx, added); err != nil {
 		return nil, errors.Join(err, onAir.remove(ctx))
 	}
 	if err = conn.startAccessPoint(added, ap); err != nil {
@@ -320,22 +324,12 @@ func (c *connection) removeInterface(ctx context.Context, index int) error {
 	return err
 }
 
-// keepUnaddressed stops the host from giving itself an IPv6 address on the
-// access point when it comes up. With one it would speak there itself: IPv6
-// looks for neighbours and routers, and a name service announces the host.
-func keepUnaddressed(ctx context.Context, added Link) error {
-	encoder := netlink.NewAttributeEncoder()
-	encoder.Nested(unix.IFLA_AF_SPEC, func(families *netlink.AttributeEncoder) error {
-		families.Nested(unix.AF_INET6, func(ipv6 *netlink.AttributeEncoder) error {
-			ipv6.Uint8(unix.IFLA_INET6_ADDR_GEN_MODE, noAddress)
-			return nil
-		})
-		return nil
-	})
-	attributes, err := encoder.Encode()
-	if err != nil {
-		return err
-	}
+// silenceHost keeps the host from speaking on the access point, before it comes
+// up. The kernel throws away what any program of the host sends there: its own
+// IPv6, a network manager's DHCP client, or one that sends raw frames on every
+// interface. Management frames do not pass this queue. Without an IPv6 address
+// there is less to throw away, but a network manager may set one again.
+func silenceHost(ctx context.Context, added Link) error {
 	conn, err := netlink.Dial(unix.NETLINK_ROUTE, nil)
 	if err != nil {
 		return fmt.Errorf("open the kernel's list of interfaces: %w", err)
@@ -345,20 +339,50 @@ func keepUnaddressed(ctx context.Context, added Link) error {
 	if err = conn.SetDeadline(deadline); err != nil {
 		return err
 	}
-	// struct ifinfomsg: the interface's index is its second word.
-	header := make([]byte, unix.SizeofIfInfomsg)
-	binary.NativeEndian.PutUint32(header[4:], safeconv.Uint32(added.Index))
-	_, err = conn.Execute(netlink.Message{
-		Header: netlink.Header{Type: unix.RTM_SETLINK, Flags: netlink.Request | netlink.Acknowledge},
-		Data:   slices.Concat(header, attributes),
+	index := safeconv.Uint32(added.Index)
+
+	queue := make([]byte, sizeofTcMsg)
+	binary.NativeEndian.PutUint32(queue[4:], index)
+	binary.NativeEndian.PutUint32(queue[12:], rootQueue)
+	err = change(conn, unix.RTM_NEWQDISC, netlink.Create|netlink.Replace, queue, func(e *netlink.AttributeEncoder) {
+		e.String(unix.TCA_KIND, "blackhole")
 	})
-	if errors.Is(err, unix.EAFNOSUPPORT) {
-		return nil // a host without IPv6
-	}
 	if err != nil {
+		return fmt.Errorf("keep the host silent on %s: %w", added.Name, err)
+	}
+
+	link := make([]byte, unix.SizeofIfInfomsg)
+	binary.NativeEndian.PutUint32(link[4:], index)
+	err = change(conn, unix.RTM_SETLINK, 0, link, func(e *netlink.AttributeEncoder) {
+		e.Nested(unix.IFLA_AF_SPEC, func(families *netlink.AttributeEncoder) error {
+			families.Nested(unix.AF_INET6, func(ipv6 *netlink.AttributeEncoder) error {
+				ipv6.Uint8(unix.IFLA_INET6_ADDR_GEN_MODE, noAddress)
+				return nil
+			})
+			return nil
+		})
+	})
+	if err != nil && !errors.Is(err, unix.EAFNOSUPPORT) { // a host without IPv6
 		return fmt.Errorf("keep the host's IPv6 off %s: %w", added.Name, err)
 	}
 	return nil
+}
+
+func change(
+	conn *netlink.Conn, kind netlink.HeaderType, flags netlink.HeaderFlags, header []byte,
+	fill func(*netlink.AttributeEncoder),
+) error {
+	encoder := netlink.NewAttributeEncoder()
+	fill(encoder)
+	attributes, err := encoder.Encode()
+	if err != nil {
+		return err
+	}
+	_, err = conn.Execute(netlink.Message{
+		Header: netlink.Header{Type: kind, Flags: netlink.Request | netlink.Acknowledge | flags},
+		Data:   slices.Concat(header, attributes),
+	})
+	return err
 }
 
 // setLinkUp raises or lowers a link, and fails with ENODEV when the interface

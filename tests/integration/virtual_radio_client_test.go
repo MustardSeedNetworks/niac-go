@@ -208,11 +208,16 @@ func TestVirtualRadio_AClientJoinsAndLeaves(t *testing.T) {
 		t.Errorf("the host was given %s packets from the air", got)
 	}
 
-	// Nor does the host say anything there: not on its interface, where the
-	// kernel might still hold it back, and not on the air. The client, which has
-	// IPv6, shows that both would be seen.
-	if got := root(t, "ip", "-o", "address", "show", "dev", added[1]); strings.TrimSpace(got) != "" {
-		t.Errorf("the host has an address on its access point: %s", got)
+	// Nor does the host say anything there, whatever its programs do. Here they
+	// do what a network manager would: an address, and packets from it. The
+	// client's own packets show that the host's would be seen.
+	root(t, "ip", "address", "add", "198.51.100.1/24", "dev", added[1])
+	root(t, "ip", "address", "add", "fe80::1/64", "dev", added[1], "nodad")
+	for _, target := range []string{"198.51.100.255", "ff02::1"} {
+		_ = exec.Command("sudo", "ping", "-b", "-c", "2", "-W", "1", "-I", added[1], target).Run()
+	}
+	if got := root(t, "tc", "-s", "qdisc", "show", "dev", added[1]); strings.Contains(got, "dropped 0,") {
+		t.Errorf("the host tried nothing, so this proves nothing:\n%s", got)
 	}
 	eventually(t, "the client's own packets", func() (string, bool) {
 		sent := host.heard(t)
