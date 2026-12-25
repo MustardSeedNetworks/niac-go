@@ -117,7 +117,8 @@ func (s *Server) registerMaintenanceRoutes(reg *route.Registrar) {
 		{
 			Path: "/api/v1/library/restore", Handler: s.requireStepUp(s.handleLibraryRestore), Auth: true,
 			Methods: []string{http.MethodPost}, MaxBodyBytes: maxLibraryArchiveBytes,
-			Limiter: limitWrite, CSRF: true, Scope: scopeAdmin,
+			SelfRecheck: true,
+			Limiter:     limitWrite, CSRF: true, Scope: scopeAdmin,
 		},
 	})
 }
@@ -324,6 +325,7 @@ func (s *Server) registerWriteProtectedRoutes(reg *route.Registrar) {
 			Auth:         true,
 			Methods:      []string{http.MethodGet, http.MethodPost, http.MethodDelete},
 			MaxBodyBytes: MaxPCAPUploadBodySize,
+			SelfRecheck:  true,
 			Limiter:      limitWrite,
 			CSRF:         true,
 		},
@@ -389,6 +391,7 @@ func (s *Server) registerLibraryRoutes(reg *route.Registrar) {
 			Auth:         true,
 			Methods:      []string{http.MethodGet, http.MethodPost},
 			MaxBodyBytes: MaxScenarioRequestBodySize,
+			SelfRecheck:  true,
 			Limiter:      limitWrite,
 			CSRF:         true,
 		},
@@ -398,6 +401,7 @@ func (s *Server) registerLibraryRoutes(reg *route.Registrar) {
 			Auth:         true,
 			Methods:      []string{http.MethodGet, http.MethodPut, http.MethodPatch, http.MethodDelete},
 			MaxBodyBytes: MaxScenarioRequestBodySize,
+			SelfRecheck:  true,
 			Limiter:      limitWrite,
 			CSRF:         true,
 		},
@@ -412,6 +416,7 @@ func (s *Server) registerLibraryRoutes(reg *route.Registrar) {
 			Auth:         true,
 			Methods:      []string{http.MethodGet, http.MethodPost},
 			MaxBodyBytes: MaxScenarioRequestBodySize,
+			SelfRecheck:  true,
 			Limiter:      limitWrite,
 			CSRF:         true,
 		},
@@ -477,6 +482,7 @@ func (s *Server) registerLibraryRoutes(reg *route.Registrar) {
 			Auth:         true,
 			Methods:      []string{http.MethodPost},
 			MaxBodyBytes: MaxLibraryInstallBodySize,
+			SelfRecheck:  true,
 			Limiter:      limitWrite,
 			CSRF:         true,
 			Scope:        scopeAdmin,
@@ -535,12 +541,59 @@ func (s *Server) registerReadOnlyRoutes(reg *route.Registrar) {
 		},
 	})
 	s.registerTopologyReadOnlyRoutes(reg)
+	s.registerSimulationRoutes(reg)
 	// A route's Scope leaves its reads to any token; these are an administrator's.
 	reg.Register(route.Route{
 		Path:    "/api/v1/api-tokens",
 		Handler: auth.RequireAdmin(s.logger, s.clientIP, errorFunc, s.handleAPITokens),
 		Auth:    true,
 		Methods: []string{http.MethodGet},
+	})
+}
+
+func (s *Server) registerSimulationRoutes(reg *route.Registrar) {
+	reg.RegisterAll([]route.Route{
+		{
+			Path:         "/api/v1/simulation/attachments",
+			Handler:      s.handleSimulationAttachments,
+			Auth:         true,
+			Methods:      []string{http.MethodPost},
+			MaxBodyBytes: MaxScenarioRequestBodySize,
+			SelfRecheck:  true,
+			Limiter:      limitWrite,
+			CSRF:         true,
+		},
+		{
+			Path:         "/api/v1/simulation/preflight",
+			Handler:      s.handleSimulationPreflight,
+			Auth:         true,
+			Methods:      []string{http.MethodPost},
+			MaxBodyBytes: MaxScenarioRequestBodySize,
+			SelfRecheck:  true,
+			Limiter:      limitWrite,
+			CSRF:         true,
+		},
+		{
+			Path:         "/api/v1/simulation",
+			Handler:      s.handleSimulation,
+			Auth:         true,
+			Methods:      []string{http.MethodGet, http.MethodPost, http.MethodPut, http.MethodDelete},
+			MaxBodyBytes: MaxScenarioRequestBodySize,
+			SelfRecheck:  true,
+			Limiter:      limitWrite,
+			CSRF:         true,
+		},
+		// Forgetting deletes a saved session's persisted record: a destructive
+		// state change, so admin scope in addition to CSRF and the write limiter.
+		{
+			Path:    "/api/v1/simulation/recovery",
+			Handler: s.handleSimulationRecovery,
+			Auth:    true,
+			Methods: []string{http.MethodDelete},
+			Limiter: limitWrite,
+			CSRF:    true,
+			Scope:   scopeAdmin,
+		},
 	})
 }
 
@@ -608,44 +661,6 @@ func (s *Server) registerTopologyReadOnlyRoutes(reg *route.Registrar) {
 		},
 		{Path: "/api/v1/runtime", Handler: s.handleRuntime, Auth: true, Methods: []string{http.MethodGet}},
 		{Path: "/api/v1/behaviors", Handler: s.handleBehaviors, Auth: true, Methods: []string{http.MethodGet}},
-		{
-			Path:         "/api/v1/simulation/attachments",
-			Handler:      s.handleSimulationAttachments,
-			Auth:         true,
-			Methods:      []string{http.MethodPost},
-			MaxBodyBytes: MaxScenarioRequestBodySize,
-			Limiter:      limitWrite,
-			CSRF:         true,
-		},
-		{
-			Path:         "/api/v1/simulation/preflight",
-			Handler:      s.handleSimulationPreflight,
-			Auth:         true,
-			Methods:      []string{http.MethodPost},
-			MaxBodyBytes: MaxScenarioRequestBodySize,
-			Limiter:      limitWrite,
-			CSRF:         true,
-		},
-		{
-			Path:         "/api/v1/simulation",
-			Handler:      s.handleSimulation,
-			Auth:         true,
-			Methods:      []string{http.MethodGet, http.MethodPost, http.MethodPut, http.MethodDelete},
-			MaxBodyBytes: MaxScenarioRequestBodySize,
-			Limiter:      limitWrite,
-			CSRF:         true,
-		},
-		// Forgetting deletes a saved session's persisted record: a destructive
-		// state change, so admin scope in addition to CSRF and the write limiter.
-		{
-			Path:    "/api/v1/simulation/recovery",
-			Handler: s.handleSimulationRecovery,
-			Auth:    true,
-			Methods: []string{http.MethodDelete},
-			Limiter: limitWrite,
-			CSRF:    true,
-			Scope:   scopeAdmin,
-		},
 		{Path: "/api/v1/version", Handler: s.handleVersion, Auth: true, Methods: []string{http.MethodGet}},
 		{Path: "/api/v1/neighbors", Handler: s.handleNeighbors, Auth: true, Methods: []string{http.MethodGet}},
 		// #762: scope discovery — safe GET, no CSRF / write wrappers needed.
@@ -664,6 +679,7 @@ func (s *Server) registerWalkRoutes(reg *route.Registrar) {
 			Limiter:      limitWalk,
 			CSRF:         true,
 			MaxBodyBytes: MaxWalkImportBodySize,
+			SelfRecheck:  true,
 		},
 		{
 			Path:    "/api/v1/walk/capture-profile",
@@ -730,6 +746,7 @@ func (s *Server) registerPcapRoutes(reg *route.Registrar) {
 			Auth:         true,
 			Methods:      []string{http.MethodPost},
 			MaxBodyBytes: MaxPCAPUploadBodySize,
+			SelfRecheck:  true,
 			Limiter:      limitUpload,
 			CSRF:         true,
 		},

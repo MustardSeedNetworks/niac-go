@@ -55,6 +55,9 @@ func (s *Server) newRegistrar() *route.Registrar {
 		Auth: func(next http.Handler) http.Handler {
 			return auth.Middleware(s.authDeps(), next.ServeHTTP)
 		},
+		AuthAgain: func(next http.Handler) http.Handler {
+			return auth.Authenticate(s.authDeps(), next.ServeHTTP)
+		},
 		CSRF:       s.csrf,
 		SessionKey: s.csrfKey,
 		Scope: func(scope string) route.Middleware {

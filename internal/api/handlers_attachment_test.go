@@ -103,7 +103,7 @@ func TestHandleSimulationAttachmentsNamesTheConfigsAttachments(t *testing.T) {
 	server := &Server{daemon: daemon}
 	rec := httptest.NewRecorder()
 
-	server.handleSimulationAttachments(rec, httptest.NewRequest(
+	admitted(server.handleSimulationAttachments)(rec, httptest.NewRequest(
 		http.MethodPost, "/api/v1/simulation/attachments",
 		strings.NewReader(`{"interface":"eth0","scenarioName":"hospital"}`),
 	))
@@ -133,7 +133,7 @@ func TestHandleSimulationAttachmentsReportsFlatScenario(t *testing.T) {
 	}}
 	rec := httptest.NewRecorder()
 
-	server.handleSimulationAttachments(rec, httptest.NewRequest(
+	admitted(server.handleSimulationAttachments)(rec, httptest.NewRequest(
 		http.MethodPost, "/api/v1/simulation/attachments",
 		strings.NewReader(`{"interface":"eth0","configData":"devices: []"}`),
 	))
@@ -154,7 +154,7 @@ func TestHandleSimulationAttachmentsReportsLoadFailure(t *testing.T) {
 	server := &Server{daemon: &preflightDaemon{attachmentsErr: config.ErrPathOutsideManagedRoots}}
 	rec := httptest.NewRecorder()
 
-	server.handleSimulationAttachments(rec, httptest.NewRequest(
+	admitted(server.handleSimulationAttachments)(rec, httptest.NewRequest(
 		http.MethodPost, "/api/v1/simulation/attachments",
 		strings.NewReader(`{"interface":"eth0","configPath":"/etc/niac.yaml"}`),
 	))

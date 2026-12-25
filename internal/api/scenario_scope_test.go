@@ -66,11 +66,11 @@ func scopeRequests(t *testing.T, server *Server) map[string]func(document string
 				map[string]string{"content": document})
 		},
 		"network upload": func(document string) *httptest.ResponseRecorder {
-			return send(server.handleLibraryNetworks, http.MethodPost, "/api/v1/library/networks",
+			return send(admitted(server.handleLibraryNetworks), http.MethodPost, "/api/v1/library/networks",
 				libraryNetworkUploadRequest{Name: "scoped", Content: document})
 		},
 		"draft": func(document string) *httptest.ResponseRecorder {
-			return send(server.handleLibraryDrafts, http.MethodPost, "/api/v1/library/drafts",
+			return send(admitted(server.handleLibraryDrafts), http.MethodPost, "/api/v1/library/drafts",
 				draftCreateRequest{Name: "scoped", Content: document})
 		},
 	}

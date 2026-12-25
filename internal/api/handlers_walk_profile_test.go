@@ -43,7 +43,7 @@ func TestWalkImportSanitizesAndReturnsReview(t *testing.T) {
 		t.Fatalf("marshal request: %v", err)
 	}
 	recorder := httptest.NewRecorder()
-	server.handleWalkImport(
+	admitted(server.handleWalkImport)(
 		recorder,
 		httptest.NewRequest(http.MethodPost, "/api/v1/walk/import", bytes.NewReader(body)),
 	)
@@ -84,7 +84,7 @@ IF-MIB::ifType.1 = INTEGER: 6
 		t.Fatalf("marshal request: %v", err)
 	}
 	recorder := httptest.NewRecorder()
-	server.handleWalkImport(
+	admitted(server.handleWalkImport)(
 		recorder,
 		httptest.NewRequest(http.MethodPost, "/api/v1/walk/import", bytes.NewReader(body)),
 	)
@@ -130,7 +130,7 @@ VENDOR-MIB::privateObject.0 = STRING: "unservable"
 		t.Fatalf("marshal request: %v", err)
 	}
 	recorder := httptest.NewRecorder()
-	server.handleWalkImport(
+	admitted(server.handleWalkImport)(
 		recorder,
 		httptest.NewRequest(http.MethodPost, "/api/v1/walk/import", bytes.NewReader(body)),
 	)
@@ -157,7 +157,7 @@ func TestCapturedProfileRequiresReviewThenJoinsCatalog(t *testing.T) {
 	if err != nil {
 		t.Fatalf("marshal import: %v", err)
 	}
-	server.handleWalkImport(
+	admitted(server.handleWalkImport)(
 		httptest.NewRecorder(),
 		httptest.NewRequest(http.MethodPost, "/api/v1/walk/import", bytes.NewReader(sanitizedBody)),
 	)
@@ -213,7 +213,7 @@ func TestWalkImportRejectsInvalidAndResumesExistingReview(t *testing.T) {
 			t.Fatalf("marshal request: %v", err)
 		}
 		recorder := httptest.NewRecorder()
-		server.handleWalkImport(
+		admitted(server.handleWalkImport)(
 			recorder,
 			httptest.NewRequest(http.MethodPost, "/api/v1/walk/import", bytes.NewReader(body)),
 		)

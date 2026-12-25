@@ -80,10 +80,21 @@ func TestRollbackKeepsTheChangedPassword(t *testing.T) {
 	i.wantNewPassword()
 }
 
+// epoch is the one a session started now would carry.
+func (i install) epoch() uint64 {
+	i.t.Helper()
+	held, err := i.account().Account()
+	if err != nil {
+		i.t.Fatal(err)
+	}
+
+	return held.Epoch
+}
+
 // addPasskey enrols a passkey, which the store keeps under its ID.
 func (i install) addPasskey(name string) string {
 	i.t.Helper()
-	added, err := i.account().AddPasskey(name, webauthn.Credential{
+	added, err := i.account().AddPasskey(i.epoch(), name, webauthn.Credential{
 		ID: []byte(name), PublicKey: []byte("key of " + name),
 	}, time.Now())
 	if err != nil {
@@ -105,7 +116,7 @@ func (i install) setAuthenticator(secret string) {
 // authenticator.
 func (i install) replaceFactors(lost string) {
 	i.t.Helper()
-	if err := i.account().RemovePasskey(lost); err != nil {
+	if err := i.account().RemovePasskey(i.epoch(), lost); err != nil {
 		i.t.Fatal(err)
 	}
 	i.addPasskey("replacement")

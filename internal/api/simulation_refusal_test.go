@@ -139,7 +139,7 @@ func TestSimulationStartRefusals(t *testing.T) {
 				strings.NewReader(`{"interface":"feth0","scenarioName":"basic-network"}`))
 			rec := httptest.NewRecorder()
 
-			server.handleSimulationStart(rec, req)
+			admitted(server.handleSimulationStart)(rec, req)
 
 			body := assertRefusal(t, rec, tt.wantStatus, tt.wantCode, tt.wantMessage, tt.wantHint)
 			if tt.wantDetail != "" && !strings.Contains(apierr.New(body.Code, body.Message, "").
@@ -164,7 +164,7 @@ func TestSimulationPreflightRefusalsMatchStart(t *testing.T) {
 		strings.NewReader(`{"interface":"eth0","configData":"devices: []"}`))
 	rec := httptest.NewRecorder()
 
-	server.handleSimulationPreflight(rec, req)
+	admitted(server.handleSimulationPreflight)(rec, req)
 
 	body := decodeAPIError(t, rec)
 	if rec.Code != http.StatusBadRequest || body.Code != apierr.ConfigInvalid || body.Hint == "" {
@@ -189,7 +189,7 @@ func TestRefusalLogCarriesNoUnscrubbedCause(t *testing.T) {
 		strings.NewReader(`{"interface":"eth0","scenarioName":"basic-network"}`))
 	rec := httptest.NewRecorder()
 
-	server.handleSimulationStart(rec, req)
+	admitted(server.handleSimulationStart)(rec, req)
 
 	body := decodeAPIError(t, rec)
 	for _, want := range []string{"code=config_invalid", "request_id=" + body.RequestID, "The configuration is invalid."} {
@@ -277,7 +277,7 @@ func TestNotApprovedRefusalLogsTheScrubbedCause(t *testing.T) {
 	server := &Server{daemon: &preflightDaemon{startErr: scrubbed}}
 	rec := httptest.NewRecorder()
 
-	server.handleSimulationStart(rec, httptest.NewRequest(http.MethodPost, "/api/v1/simulation",
+	admitted(server.handleSimulationStart)(rec, httptest.NewRequest(http.MethodPost, "/api/v1/simulation",
 		strings.NewReader(`{"interface":"feth0","scenarioName":"basic-network"}`)))
 
 	body := assertRefusal(t, rec, http.StatusForbidden, apierr.InterfaceNotApproved, "not approved",

@@ -163,7 +163,7 @@ func TestDraftTopologyMutationPersistsReciprocalLinkWithoutApplyingRuntime(t *te
       }
     }`
 	rec := httptest.NewRecorder()
-	server.handleLibraryDraftByName(rec, draftRequest(
+	admitted(server.handleLibraryDraftByName)(rec, draftRequest(
 		http.MethodPatch, "/api/v1/library/drafts/topology/topology", body, draft.Revision,
 	))
 	if rec.Code != http.StatusOK {
@@ -214,7 +214,7 @@ func TestDraftTopologyAddsTheFirstDeviceToAnEmptyDraft(t *testing.T) {
       }
     }`
 	rec := httptest.NewRecorder()
-	server.handleLibraryDraftByName(rec, draftRequest(
+	admitted(server.handleLibraryDraftByName)(rec, draftRequest(
 		http.MethodPatch, "/api/v1/library/drafts/empty-topology/topology", body, draft.Revision,
 	))
 
@@ -257,7 +257,7 @@ func TestDraftTopologyMutationRequiresRevisionAndPreservesDraftOnFailure(t *test
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			rec := httptest.NewRecorder()
-			server.handleLibraryDraftByName(rec, draftRequest(
+			admitted(server.handleLibraryDraftByName)(rec, draftRequest(
 				http.MethodPatch, "/api/v1/library/drafts/topology/topology", body, test.revision,
 			))
 			if rec.Code != test.want {

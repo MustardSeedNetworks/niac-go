@@ -25,7 +25,7 @@ func TestDraftMaskPayloadRoundTrip(t *testing.T) {
 			prefix,
 		)
 		recorder := httptest.NewRecorder()
-		server.handleLibraryDraftByName(
+		admitted(server.handleLibraryDraftByName)(
 			recorder,
 			draftRequest(
 				http.MethodPut,

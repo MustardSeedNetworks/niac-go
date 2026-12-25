@@ -94,7 +94,7 @@ func (s *Server) handleSimulationSelect(w http.ResponseWriter, r *http.Request) 
 	var req struct {
 		SessionID string `json:"sessionId"`
 	}
-	if !decodeJSONStrict(w, r, &req, MaxRequestBodySize) {
+	if !decodeRechecked(w, r, &req, MaxRequestBodySize) {
 		return
 	}
 	if !ValidSessionID(req.SessionID) {
@@ -118,7 +118,7 @@ func (s *Server) handleSimulationPreflight(w http.ResponseWriter, r *http.Reques
 		return
 	}
 	var req SimulationRequest
-	if !decodeJSONStrict(w, r, &req, MaxScenarioRequestBodySize) {
+	if !decodeRechecked(w, r, &req, MaxScenarioRequestBodySize) {
 		return
 	}
 	if validationErrors := validateSimulationForPreflight(req); len(validationErrors) > 0 {
@@ -204,7 +204,7 @@ func allowSlowResponse(w http.ResponseWriter) {
 func (s *Server) handleSimulationStart(w http.ResponseWriter, r *http.Request) {
 	allowSlowResponse(w)
 	var req SimulationRequest
-	if !decodeJSONStrict(w, r, &req, MaxScenarioRequestBodySize) {
+	if !decodeRechecked(w, r, &req, MaxScenarioRequestBodySize) {
 		return
 	}
 

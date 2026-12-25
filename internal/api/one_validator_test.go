@@ -74,7 +74,7 @@ func TestLibraryNetworkUploadRejectsInvalidConfig(t *testing.T) {
 	req := httptest.NewRequest(http.MethodPost, "/api/v1/library/networks", strings.NewReader(string(body)))
 	rec := httptest.NewRecorder()
 
-	server.handleLibraryNetworkUpload(rec, req)
+	admitted(server.handleLibraryNetworkUpload)(rec, req)
 
 	if rec.Code != http.StatusBadRequest {
 		t.Fatalf("status = %d, want %d; body = %s", rec.Code, http.StatusBadRequest, rec.Body.String())
@@ -102,7 +102,7 @@ func TestLibraryNetworkUploadReportsFabricDiagnostics(t *testing.T) {
 	req := httptest.NewRequest(http.MethodPost, "/api/v1/library/networks", strings.NewReader(string(body)))
 	rec := httptest.NewRecorder()
 
-	server.handleLibraryNetworkUpload(rec, req)
+	admitted(server.handleLibraryNetworkUpload)(rec, req)
 
 	if rec.Code != http.StatusBadRequest {
 		t.Fatalf("status = %d, want %d; body = %s", rec.Code, http.StatusBadRequest, rec.Body.String())
@@ -136,7 +136,7 @@ func TestHandleSimulationStartReportsTopologyDiagnostics(t *testing.T) {
 }`))
 	rec := httptest.NewRecorder()
 
-	server.handleSimulationStart(rec, req)
+	admitted(server.handleSimulationStart)(rec, req)
 
 	if rec.Code != http.StatusBadRequest {
 		t.Fatalf("status = %d, want %d; body = %s", rec.Code, http.StatusBadRequest, rec.Body.String())
@@ -190,7 +190,7 @@ devices:
 	req := httptest.NewRequest(http.MethodPost, "/api/v1/library/networks", strings.NewReader(string(body)))
 	rec := httptest.NewRecorder()
 
-	server.handleLibraryNetworkUpload(rec, req)
+	admitted(server.handleLibraryNetworkUpload)(rec, req)
 
 	if rec.Code != http.StatusBadRequest {
 		t.Fatalf("status = %d, want %d; body = %s", rec.Code, http.StatusBadRequest, rec.Body.String())
@@ -227,7 +227,7 @@ func TestLibraryNetworkUploadAcceptsFlatScenario(t *testing.T) {
 	req := httptest.NewRequest(http.MethodPost, "/api/v1/library/networks", strings.NewReader(string(body)))
 	rec := httptest.NewRecorder()
 
-	server.handleLibraryNetworkUpload(rec, req)
+	admitted(server.handleLibraryNetworkUpload)(rec, req)
 
 	if rec.Code != http.StatusCreated {
 		t.Fatalf("status = %d, want %d; body = %s", rec.Code, http.StatusCreated, rec.Body.String())
@@ -256,7 +256,7 @@ func TestHandleSimulationStartReportsSemanticFindings(t *testing.T) {
 }`))
 	rec := httptest.NewRecorder()
 
-	server.handleSimulationStart(rec, req)
+	admitted(server.handleSimulationStart)(rec, req)
 
 	if rec.Code != http.StatusBadRequest {
 		t.Fatalf("status = %d, want %d; body = %s", rec.Code, http.StatusBadRequest, rec.Body.String())

@@ -219,7 +219,7 @@ func TestServerHandleReplayRoutes(t *testing.T) {
 	// GET status
 	rec := httptest.NewRecorder()
 	req := httptest.NewRequest(http.MethodGet, "/api/v1/replay", nil)
-	server.handleReplay(rec, req)
+	admitted(server.handleReplay)(rec, req)
 
 	if rec.Code != http.StatusOK {
 		t.Fatalf("GET /replay expected 200, got %d", rec.Code)
@@ -232,7 +232,7 @@ func TestServerHandleReplayRoutes(t *testing.T) {
 		"/api/v1/replay",
 		strings.NewReader(fmt.Sprintf(`{"file":%s,"loopMs":500}`, strconvJSON(pcapPath))),
 	)
-	server.handleReplay(rec, req)
+	admitted(server.handleReplay)(rec, req)
 
 	if rec.Code != http.StatusOK {
 		t.Fatalf("POST /replay expected 200, got %d: %s", rec.Code, rec.Body.String())
@@ -245,7 +245,7 @@ func TestServerHandleReplayRoutes(t *testing.T) {
 	// DELETE stop
 	rec = httptest.NewRecorder()
 	req = httptest.NewRequest(http.MethodDelete, "/api/v1/replay", nil)
-	server.handleReplay(rec, req)
+	admitted(server.handleReplay)(rec, req)
 
 	if rec.Code != http.StatusOK {
 		t.Fatalf("DELETE /replay expected 200, got %d", rec.Code)
@@ -280,7 +280,7 @@ func TestServerHandleReplayUpload(t *testing.T) {
 
 	rec := httptest.NewRecorder()
 	req := httptest.NewRequest(http.MethodPost, "/api/v1/replay", strings.NewReader(string(body)))
-	server.handleReplay(rec, req)
+	admitted(server.handleReplay)(rec, req)
 
 	if rec.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())

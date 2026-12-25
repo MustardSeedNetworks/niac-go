@@ -343,7 +343,7 @@ func TestHandleSimulation(t *testing.T) {
 		req := httptest.NewRequest(http.MethodGet, "/api/v1/simulation", nil)
 		rec := httptest.NewRecorder()
 
-		server.handleSimulation(rec, req)
+		admitted(server.handleSimulation)(rec, req)
 
 		// No daemon behind the server: a precondition naming `niac daemon`.
 		if body := decodeAPIError(t, rec); rec.Code != http.StatusUnprocessableEntity ||

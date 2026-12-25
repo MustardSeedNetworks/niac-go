@@ -55,11 +55,8 @@ type Deps struct {
 // gates like AdminProtect. Logic is unchanged from the previous *Server method;
 // only the dependencies are now injected.
 func Middleware(d Deps, next http.HandlerFunc) http.HandlerFunc {
+	authenticated := Authenticate(d, next)
 	return func(w http.ResponseWriter, r *http.Request) {
-		// The registrar assigned the request ID (and set X-Request-ID) before
-		// this middleware runs; log lines quote the same one the client got.
-		requestID := route.RequestID(r.Context())
-
 		// FEATURE #104: per-IP rate limiting.
 		clientIP := d.ClientIP(r)
 		if dec := d.RateLimiter.Allow(clientIP); !dec.Allowed {
@@ -67,13 +64,25 @@ func Middleware(d Deps, next http.HandlerFunc) http.HandlerFunc {
 				"Rate limit exceeded. Please try again later.")
 			d.Logger.WarnContext(r.Context(), "[API] Rate limit exceeded",
 				"event", "api.rate_limited",
-				"requestID", requestID,
+				"requestID", route.RequestID(r.Context()),
 				"clientIP", clientIP,
 				"userAgent", r.UserAgent(),
 				"path", r.URL.Path)
 
 			return
 		}
+		authenticated(w, r)
+	}
+}
+
+// Authenticate is [Middleware] without the rate limit: the registrar runs it
+// again once a request's body has been read, and that is not a second request.
+func Authenticate(d Deps, next http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		// The registrar assigned the request ID (and set X-Request-ID) before
+		// this middleware runs; log lines quote the same one the client got.
+		requestID := route.RequestID(r.Context())
+		clientIP := d.ClientIP(r)
 
 		if username, ok := d.Session(r); ok {
 			next(w, r.WithContext(WithUser(WithScope(r.Context(), tokenstore.ScopeAdmin), username)))

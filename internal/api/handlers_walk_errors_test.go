@@ -39,7 +39,11 @@ func TestWalkFailuresSayWhatHappenedAndWhatToDo(t *testing.T) {
 		{
 			name: "import name is not a walk filename",
 			rec: func() *httptest.ResponseRecorder {
-				return post("/walk/import", importBody("../x.walk", capturedProfileFixture), server.handleWalkImport)
+				return post(
+					"/walk/import",
+					importBody("../x.walk", capturedProfileFixture),
+					admitted(server.handleWalkImport),
+				)
 			},
 			wantStatus: http.StatusBadRequest, wantCode: apierr.InvalidInput, wantField: "name",
 			wantMessage: "plain .walk filename", wantHint: "end the name in .walk",
@@ -47,7 +51,7 @@ func TestWalkFailuresSayWhatHappenedAndWhatToDo(t *testing.T) {
 		{
 			name: "import is empty",
 			rec: func() *httptest.ResponseRecorder {
-				return post("/walk/import", importBody("a.walk", ""), server.handleWalkImport)
+				return post("/walk/import", importBody("a.walk", ""), admitted(server.handleWalkImport))
 			},
 			wantStatus: http.StatusBadRequest, wantCode: apierr.InvalidInput, wantField: "content",
 			wantMessage: "between 1 byte and 16 MiB", wantHint: "smaller capture",
@@ -55,7 +59,7 @@ func TestWalkFailuresSayWhatHappenedAndWhatToDo(t *testing.T) {
 		{
 			name: "import is not net-snmp output",
 			rec: func() *httptest.ResponseRecorder {
-				return post("/walk/import", importBody("a.walk", "not a walk"), server.handleWalkImport)
+				return post("/walk/import", importBody("a.walk", "not a walk"), admitted(server.handleWalkImport))
 			},
 			wantStatus: http.StatusBadRequest, wantCode: apierr.InvalidInput, wantField: "content",
 			wantMessage: "not valid net-snmp output", wantHint: "`snmpwalk -On`",
@@ -127,7 +131,7 @@ func TestWalkImportRefusalNeverQuotesTheUpload(t *testing.T) {
 	logs := captureLogs(t)
 	rec := httptest.NewRecorder()
 
-	server.handleWalkImport(rec, httptest.NewRequest(http.MethodPost, "/walk/import", bytes.NewReader(raw)))
+	admitted(server.handleWalkImport)(rec, httptest.NewRequest(http.MethodPost, "/walk/import", bytes.NewReader(raw)))
 
 	if rec.Code != http.StatusBadRequest {
 		t.Fatalf("status = %d, want 400; body=%s", rec.Code, rec.Body.String())

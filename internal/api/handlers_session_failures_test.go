@@ -380,7 +380,12 @@ func TestPcapFailuresTellTheOperatorTheNextStep(t *testing.T) {
 	upload := func(body string) func(*testing.T) *httptest.ResponseRecorder {
 		return func(*testing.T) *httptest.ResponseRecorder {
 			rec := httptest.NewRecorder()
-			decodePcapUpload(rec, httptest.NewRequest(http.MethodPost, "/api/v1/pcap/upload", strings.NewReader(body)))
+			admitted(
+				(&Server{}).handlePcapUpload,
+			)(
+				rec,
+				httptest.NewRequest(http.MethodPost, "/api/v1/pcap/upload", strings.NewReader(body)),
+			)
 			return rec
 		}
 	}
@@ -427,7 +432,7 @@ func TestPcapFailuresTellTheOperatorTheNextStep(t *testing.T) {
 
 func TestPcapUploadFindingCarriesTheValidatorsText(t *testing.T) {
 	rec := httptest.NewRecorder()
-	decodePcapUpload(rec, httptest.NewRequest(http.MethodPost, "/api/v1/pcap/upload",
+	admitted((&Server{}).handlePcapUpload)(rec, httptest.NewRequest(http.MethodPost, "/api/v1/pcap/upload",
 		strings.NewReader(`{"filename":"a.pcap","data":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"}`)))
 	body := decodeAPIError(t, rec)
 	if len(body.Details) != 1 || body.Details[0].Field != "data" || body.Details[0].Reason == "" {
@@ -439,8 +444,13 @@ func TestAttachmentLoadFailureKeepsTheCauseInTheLog(t *testing.T) {
 	logs := captureLogs(t)
 	server := &Server{daemon: &preflightDaemon{attachmentsErr: errors.New("parse /etc/niac/x.yaml: line 4")}}
 	rec := httptest.NewRecorder()
-	server.handleSimulationAttachments(rec, httptest.NewRequest(http.MethodPost, "/api/v1/simulation/attachments",
-		strings.NewReader(`{"interface":"eth0","configPath":"x"}`)))
+	admitted(
+		server.handleSimulationAttachments,
+	)(
+		rec,
+		httptest.NewRequest(http.MethodPost, "/api/v1/simulation/attachments",
+			strings.NewReader(`{"interface":"eth0","configPath":"x"}`)),
+	)
 	if rec.Code != http.StatusBadRequest {
 		t.Fatalf("status = %d, want 400; body=%s", rec.Code, rec.Body.String())
 	}

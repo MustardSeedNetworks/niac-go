@@ -37,7 +37,7 @@ type PcapUploadResponse struct {
 // Returns the raw PCAP bytes, the parsed request, and true on success.
 func decodePcapUpload(w http.ResponseWriter, r *http.Request) ([]byte, PcapUploadRequest, bool) {
 	var req PcapUploadRequest
-	if !decodeJSONStrict(w, r, &req, MaxPCAPUploadBodySize) {
+	if !decodeRechecked(w, r, &req, MaxPCAPUploadBodySize) {
 		return nil, req, false
 	}
 

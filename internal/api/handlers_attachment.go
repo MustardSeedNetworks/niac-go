@@ -220,7 +220,7 @@ func (s *Server) handleSimulationAttachments(w http.ResponseWriter, r *http.Requ
 		return
 	}
 	var req SimulationRequest
-	if !decodeJSONStrict(w, r, &req, MaxScenarioRequestBodySize) {
+	if !decodeRechecked(w, r, &req, MaxScenarioRequestBodySize) {
 		return
 	}
 	attachments, err := s.daemon.SimulationAttachments(req)

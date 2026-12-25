@@ -102,7 +102,7 @@ func TestHandleSimulationPreflightReturnsManagedPathValidationError(t *testing.T
 }`))
 	rec := httptest.NewRecorder()
 
-	server.handleSimulationPreflight(rec, req)
+	admitted(server.handleSimulationPreflight)(rec, req)
 
 	if rec.Code != http.StatusBadRequest {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusBadRequest)
@@ -134,7 +134,7 @@ func TestHandleSimulationPreflightAcceptsGeneratedFleetBody(t *testing.T) {
 	)
 	rec := httptest.NewRecorder()
 
-	server.handleSimulationPreflight(rec, req)
+	admitted(server.handleSimulationPreflight)(rec, req)
 
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want %d; body=%s", rec.Code, http.StatusOK, rec.Body.String())
@@ -174,7 +174,7 @@ func TestHandleSimulationSelectTargetsOneSession(t *testing.T) {
 	req := httptest.NewRequest(http.MethodPut, "/api/v1/simulation", strings.NewReader(`{"sessionId":"hospital"}`))
 	rec := httptest.NewRecorder()
 
-	server.handleSimulation(rec, req)
+	admitted(server.handleSimulation)(rec, req)
 
 	if rec.Code != http.StatusOK || daemon.selected != "hospital" {
 		t.Fatalf("status = %d, selected = %q", rec.Code, daemon.selected)
@@ -190,7 +190,7 @@ func TestHandleSimulationStartReturnsManagedPathValidationError(t *testing.T) {
 }`))
 	rec := httptest.NewRecorder()
 
-	server.handleSimulationStart(rec, req)
+	admitted(server.handleSimulationStart)(rec, req)
 
 	if rec.Code != http.StatusBadRequest {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusBadRequest)
@@ -211,7 +211,7 @@ func TestHandleSimulationStartReturnsSessionConflict(t *testing.T) {
 }`))
 	rec := httptest.NewRecorder()
 
-	server.handleSimulationStart(rec, req)
+	admitted(server.handleSimulationStart)(rec, req)
 
 	if rec.Code != http.StatusConflict {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusConflict)
@@ -255,7 +255,7 @@ func TestHandleSimulationStartLogsCauseNotResponse(t *testing.T) {
 }`))
 	rec := httptest.NewRecorder()
 
-	server.handleSimulationStart(rec, req)
+	admitted(server.handleSimulationStart)(rec, req)
 
 	if rec.Code != http.StatusInternalServerError {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusInternalServerError)
@@ -290,7 +290,7 @@ func TestHandleSimulationPreflight(t *testing.T) {
 }`))
 	rec := httptest.NewRecorder()
 
-	server.handleSimulationPreflight(rec, req)
+	admitted(server.handleSimulationPreflight)(rec, req)
 
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
@@ -316,7 +316,7 @@ func TestHandleSimulationPreflightRejectsUnknownField(t *testing.T) {
 }`))
 	rec := httptest.NewRecorder()
 
-	server.handleSimulationPreflight(rec, req)
+	admitted(server.handleSimulationPreflight)(rec, req)
 
 	if rec.Code != http.StatusBadRequest {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusBadRequest)
@@ -332,7 +332,7 @@ func TestHandleSimulationPreflightRejectsForgedPolicyApproval(t *testing.T) {
 }`))
 	rec := httptest.NewRecorder()
 
-	server.handleSimulationPreflight(rec, req)
+	admitted(server.handleSimulationPreflight)(rec, req)
 
 	if rec.Code != http.StatusBadRequest {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusBadRequest)
@@ -348,7 +348,7 @@ func TestHandleSimulationPreflightAllowsFlatConfigWithoutAttachment(t *testing.T
 }`))
 	rec := httptest.NewRecorder()
 
-	server.handleSimulationPreflight(rec, req)
+	admitted(server.handleSimulationPreflight)(rec, req)
 
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)

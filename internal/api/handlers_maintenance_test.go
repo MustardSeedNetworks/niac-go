@@ -14,6 +14,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/api/ratelimit"
 	"github.com/MustardSeedNetworks/niac-go/internal/library"
@@ -90,6 +91,40 @@ func TestLibraryBackupRestoresWhatItSaved(t *testing.T) {
 	}
 	if logs := h.logs.String(); !containsAll(logs, "event=library.backed_up", "event=library.restored", "user=admin") {
 		t.Fatalf("backup and restore must be audited:\n%s", logs)
+	}
+}
+
+// deadlineRecorder records the read deadline a handler asks its connection for.
+type deadlineRecorder struct {
+	*httptest.ResponseRecorder
+
+	read time.Time
+}
+
+func (d *deadlineRecorder) SetReadDeadline(at time.Time) error {
+	d.read = at
+	return nil
+}
+
+func (d *deadlineRecorder) SetWriteDeadline(time.Time) error { return nil }
+
+// TestLibraryRestoreExtendsItsReadTime: a large archive gets more time than the
+// server gives an ordinary request, through everything that wraps the route.
+func TestLibraryRestoreExtendsItsReadTime(t *testing.T) {
+	h, _ := maintenanceHarness(t)
+	_, grant, _ := h.stepUp(accountTestPassword)
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/library/restore", strings.NewReader("not an archive"))
+	for _, c := range h.cookies {
+		req.AddCookie(c)
+	}
+	req.Header.Set("X-Csrf-Token", h.csrf)
+	req.Header.Set(StepUpHeader, grant.Token)
+	rec := &deadlineRecorder{ResponseRecorder: httptest.NewRecorder()}
+
+	h.mux.ServeHTTP(rec, req)
+
+	if left := time.Until(rec.read); left < archiveTransferTimeout-time.Minute {
+		t.Fatalf("read time left = %s, want about %s (status %d %s)", left, archiveTransferTimeout, rec.Code, rec.Body)
 	}
 }
 
