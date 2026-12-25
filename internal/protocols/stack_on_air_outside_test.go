@@ -3,6 +3,7 @@ package protocols
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net"
 	"slices"
 	"strings"
@@ -31,8 +32,10 @@ const outsideScenario = `devices:
       radios:
         - {interface: Dot11Radio0, ssid: ward, bssid: "00:0c:ce:88:23:c1", band: 2.4GHz, channel: 6, tx_power_dbm: 17}
   - name: site-dns
+    type: server
     mac: "02:00:00:00:00:01"
-    ips: [192.0.2.1]
+    ips: [192.0.2.1, "2001:db8::1"]
+    interfaces: [{name: eth0, address: 192.0.2.1/24}]
     dns:
       forwarders: [127.0.0.1]
       forward_records:
@@ -43,8 +46,10 @@ const outsideScenario = `devices:
     dns:
       forwarders: [192.0.2.1]
   - name: mapped
+    type: server
     mac: "02:00:00:00:00:05"
     ips: [192.0.2.5]
+    interfaces: [{name: eth0, address: 192.0.2.5/24}]
     map_to_ip: 203.0.113.9
 `
 
@@ -256,4 +261,168 @@ func TestARoamingClientKeepsItsEntry(t *testing.T) {
 	if got := s.GetObservedClients(); len(got) != 1 || !got[0].FirstSeen.Equal(since) {
 		t.Errorf("listed are %+v", got)
 	}
+}
+
+// heldUpstream is a real resolver on loopback that has the test act between
+// the question and the answer.
+func heldUpstream(t *testing.T, meanwhile func()) int {
+	t.Helper()
+	conn, err := net.ListenUDP("udp4", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = conn.Close() })
+	go func() {
+		buffer := make([]byte, dnsUpstreamBufferSize)
+		length, peer, readErr := conn.ReadFrom(buffer)
+		if readErr != nil {
+			return
+		}
+		meanwhile()
+		const response = 0x80
+		buffer[2] |= response
+		_, _ = conn.WriteTo(buffer[:length], peer)
+	}()
+	address, _ := conn.LocalAddr().(*net.UDPAddr)
+	return address.Port
+}
+
+// What a real computer answers a wired client is not for whoever takes that
+// client's address over the air in the meantime.
+func TestAnswersFromOutsideNeverGoOverTheAir(t *testing.T) {
+	asksV6 := func(t *testing.T) []byte {
+		t.Helper()
+		ip := &layers.IPv6{
+			Version: 6, HopLimit: 64, NextHeader: layers.IPProtocolUDP,
+			SrcIP: net.ParseIP("2001:db8::55"), DstIP: net.ParseIP("2001:db8::1"),
+		}
+		udp := &layers.UDP{SrcPort: 40000, DstPort: 53}
+		if err := udp.SetNetworkLayerForChecksum(ip); err != nil {
+			t.Fatal(err)
+		}
+		return wiredHost().frame("02:00:00:00:00:01", layers.EthernetTypeIPv6, ip, udp, aQuery("example.org"))
+	}
+	mapped := func(*testing.T) []byte {
+		h := wiredHost()
+		return h.udp("02:00:00:00:00:05", h.lease, "192.0.2.5", 64, 40000, outsidePort, []byte("hello"))
+	}
+	named := func(t *testing.T) []byte { return asks(t, wiredHost(), "192.0.2.1", "example.org") }
+	takesMAC := func(t *testing.T, s *outsideSession) {
+		s.join(t, goldenClient)
+		s.says(wiredHost().arp("192.0.2.3"))
+		s.until(t, "on the air", func() bool { return s.at(goldenClient) == airAP+" "+airRadio0 })
+	}
+	// With a wrong netmask a host looks up its peer's MAC address again, after
+	// the answer was built.
+	takesIP := func(t *testing.T, s *outsideSession) {
+		for _, name := range []string{"site-dns", "mapped"} {
+			if err := s.deviceStates[deviceNamed(s.Stack, name)].SetInterfacePrefixFault(
+				devicestate.InterfacePrefixFault{
+					Interface: "eth0", Type: devicestate.FaultBadMask, PrefixBits: 16,
+				},
+			); err != nil {
+				t.Error(err)
+			}
+		}
+		s.says(airHost().frame("02:00:00:00:00:01", layers.EthernetTypeARP, &layers.ARP{
+			AddrType: layers.LinkTypeEthernet, Protocol: layers.EthernetTypeIPv4, HwAddressSize: 6, ProtAddressSize: 4,
+			Operation: layers.ARPReply, SourceHwAddress: goldenMAC(airClient),
+			SourceProtAddress: net.ParseIP(goldenLease).To4(), DstHwAddress: make([]byte, 6),
+			DstProtAddress: net.IPv4(192, 0, 2, 1).To4(),
+		}))
+	}
+	for name, test := range map[string]struct {
+		question func(t *testing.T) []byte
+		takes    func(t *testing.T, s *outsideSession)
+	}{
+		"map_to_ip, the MAC address":     {mapped, takesMAC},
+		"map_to_ip, the IP address":      {mapped, takesIP},
+		"DNS forwarder, the MAC address": {named, takesMAC},
+		"DNS forwarder, the IP address":  {named, takesIP},
+		"DNS over IPv6, the MAC address": {asksV6, takesMAC},
+	} {
+		t.Run(name, func(t *testing.T) {
+			s := newOutsideSession(t)
+			meanwhile := func() { test.takes(t, s) }
+			s.udpHandler.dial = func(context.Context, string) (net.Conn, error) {
+				ours, theirs := net.Pipe()
+				go func() {
+					payload := make([]byte, 64)
+					length, _ := theirs.Read(payload)
+					meanwhile()
+					_, _ = theirs.Write(payload[:length])
+				}()
+				return ours, nil
+			}
+			s.dnsHandler.upstreamPort = heldUpstream(t, meanwhile)
+			s.wire.say(test.question(t))
+			s.until(t, "kept off the air", func() bool { return s.GetStats().AirOutsideRefused == 1 })
+			for _, frame := range slices.Concat(s.wire.heard(), s.airSession.air.heard()) {
+				if gopacket.NewPacket(frame, layers.LayerTypeEthernet, gopacket.Default).
+					Layer(layers.LayerTypeUDP) !=
+					nil {
+					t.Errorf("the answer went out: %x", frame)
+				}
+			}
+		})
+	}
+}
+
+func airPools(s *airSession) int {
+	s.ipHandler.defragMu.Lock()
+	defer s.ipHandler.defragMu.Unlock()
+	pools := 0
+	for domain := range s.ipHandler.defraggers {
+		if domain.onAir {
+			pools++
+		}
+	}
+	return pools
+}
+
+// A flood of unfinished datagrams from the air ends in dropping those, not in
+// filling the memory. The wired client's own is still finished.
+func TestFragmentsFromTheAirAreLimited(t *testing.T) {
+	inBubble(t, func(t *testing.T) {
+		s := newAirSession(t, fabric.ModeDirect)
+		s.join(t, airClient)
+		hears := func(frame []byte, onAir bool) {
+			pkt := s.parseReceivedPacket(slices.Clone(frame))
+			pkt.onAir = onAir
+			s.decodePacket(pkt)
+		}
+		wired, wiredEnd := fragments(t, wiredHost().ping(goldenRouter, "192.0.2.1"))
+		early, earlyEnd := fragments(t, airHost().ping(goldenRouter, "192.0.2.1"))
+		hears(early, true)
+		for n := range maxAirFragments - 1 {
+			device, mac := "192.0.2.1", goldenRouter
+			if n%2 == 1 {
+				device, mac = "192.0.2.2", "02:00:00:00:00:02"
+			}
+			flood, _ := fragments(
+				t,
+				goldenHost{mac: airClient, lease: fmt.Sprintf("192.0.2.%d", 110+n%100)}.ping(mac, device),
+			)
+			hears(flood, true)
+		}
+		hears(wired, false)
+		if got := airPools(s); got != 2 {
+			t.Fatalf("%d pools before the limit, want one for each device", got)
+		}
+		hears(earlyEnd, true)
+		if got := s.heard(s.air, airClient); len(got) != 0 {
+			t.Errorf("a datagram from before the limit was finished: %q", got)
+		}
+		if got := airPools(s); got != 1 {
+			t.Errorf("%d pools are left after the limit, want the new one", got)
+		}
+		hears(early, true) // the end is there already
+		if got := s.heard(s.air, airClient); len(got) != 1 {
+			t.Errorf("a whole datagram after the limit got %d answers", len(got))
+		}
+		hears(wiredEnd, false)
+		if got := s.heard(s.wire, goldenClient); len(got) != 1 {
+			t.Errorf("the wired client's datagram got %d answers", len(got))
+		}
+	})
 }

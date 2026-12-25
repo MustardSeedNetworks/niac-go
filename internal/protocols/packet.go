@@ -26,6 +26,7 @@ type Packet struct {
 	VLAN                 int  // -1 if no VLAN
 	VLANTagged           bool // true when the received wire frame carried 802.1Q
 	onAir                bool // received from a Wi-Fi client
+	wiredOnly            bool // says what a real computer answered, so not for the air
 	fabricReplySourceMAC net.HardwareAddr
 	fabricFirstHopIP     net.IP
 	fabricFirstHopMAC    net.HardwareAddr
@@ -122,6 +123,7 @@ func (p *Packet) Clone() *Packet {
 		VLAN:                 p.VLAN,
 		VLANTagged:           p.VLANTagged,
 		onAir:                p.onAir,
+		wiredOnly:            p.wiredOnly,
 		fabricReplySourceMAC: cloneMAC(p.fabricReplySourceMAC),
 		fabricFirstHopIP:     append(net.IP(nil), p.fabricFirstHopIP...),
 		fabricFirstHopMAC:    cloneMAC(p.fabricFirstHopMAC),

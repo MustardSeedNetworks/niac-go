@@ -72,7 +72,7 @@ func writeBasicMetrics(w io.Writer, stats *protocols.Statistics, deviceCount int
 	writePrometheusMetric(
 		w,
 		"niac_wifi_client_outside_refused_total",
-		"Packets of Wi-Fi clients that were not passed on to a real computer",
+		"Packets not passed on between Wi-Fi clients and real computers",
 		"counter",
 		stats.AirOutsideRefused,
 	)

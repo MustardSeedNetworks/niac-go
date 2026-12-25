@@ -375,7 +375,7 @@ func (s *Stack) transmit(pkt *Packet) bool {
 	}
 	s.reloadMu.RUnlock()
 
-	frame, vlan, err = s.sendOut(frame, vlan)
+	frame, vlan, err = s.sendOut(frame, vlan, pkt.wiredOnly)
 
 	s.reloadMu.RLock()
 	defer s.reloadMu.RUnlock()

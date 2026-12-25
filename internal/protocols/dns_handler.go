@@ -48,9 +48,9 @@ func (h *DNSHandler) HandleQuery(
 		return
 	}
 	clientIP, clientPort, vlan, serial := ipLayer.SrcIP, udpLayer.SrcPort, pkt.VLAN, pkt.SerialNumber
-	h.answerQuery(dns, serverDevice, debugLevel, pkt, func(response *layers.DNS) {
+	h.answerQuery(dns, serverDevice, debugLevel, pkt, func(response *layers.DNS, wiredOnly bool) {
 		h.sendAndLogResponse(serverDevice, response, serverIP, clientIP, identity.source, identity.destination,
-			clientPort, vlan, debugLevel, serial)
+			clientPort, vlan, wiredOnly, debugLevel, serial)
 	})
 }
 
@@ -165,10 +165,11 @@ func (h *DNSHandler) sendAndLogResponse(
 	srcMAC, dstMAC net.HardwareAddr,
 	dstPort layers.UDPPort,
 	vlan int,
+	wiredOnly bool,
 	debugLevel int,
 	serial int,
 ) {
-	err := h.SendDNSResponse(device, response, srcIP, dstIP, srcMAC, dstMAC, dstPort, vlan)
+	err := h.SendDNSResponse(device, response, srcIP, dstIP, srcMAC, dstMAC, dstPort, vlan, wiredOnly)
 	if err != nil {
 		if debugLevel >= DebugLevelInfo {
 			logging.Debugf("DNS: Failed to send response: %v sn=%d", err, serial)
@@ -193,6 +194,7 @@ func (h *DNSHandler) SendDNSResponse(
 	srcMAC, dstMAC net.HardwareAddr,
 	dstPort layers.UDPPort,
 	vlan int,
+	wiredOnly bool,
 ) error {
 	// Build UDP layer
 	udp := &layers.UDP{
@@ -236,7 +238,7 @@ func (h *DNSHandler) SendDNSResponse(
 	h.stack.mu.Unlock()
 	return h.stack.send(&Packet{
 		Buffer: buf.Bytes(), Length: len(buf.Bytes()), SerialNumber: serial,
-		Device: device, generatedHost: device, VLAN: vlan,
+		Device: device, generatedHost: device, VLAN: vlan, wiredOnly: wiredOnly,
 	})
 }
 
@@ -247,6 +249,7 @@ func (h *DNSHandler) SendDNSResponseV6(
 	srcMAC, dstMAC net.HardwareAddr,
 	dstPort layers.UDPPort,
 	vlan int,
+	wiredOnly bool,
 ) error {
 	udp := &layers.UDP{
 		SrcPort: dnsPort,
@@ -283,7 +286,7 @@ func (h *DNSHandler) SendDNSResponseV6(
 	}
 
 	// Reply on the VLAN the query arrived on (0 = untagged).
-	return h.stack.SendRawPacketVLAN(buf.Bytes(), vlan)
+	return h.stack.sendRaw(buf.Bytes(), vlan, wiredOnly)
 }
 
 // HandleQueryV6 processes a DNS query over IPv6.
@@ -323,8 +326,19 @@ func (h *DNSHandler) HandleQueryV6(
 
 	srcMAC := h.stack.replySourceMAC(pkt, serverDevice)
 	clientIP, clientPort, vlan, serial := ipv6.SrcIP, udpLayer.SrcPort, pkt.VLAN, pkt.SerialNumber
-	h.answerQuery(dns, serverDevice, debugLevel, pkt, func(response *layers.DNS) {
-		h.sendAndLogResponseV6(response, serverIP, clientIP, srcMAC, dstMAC, clientPort, vlan, debugLevel, serial)
+	h.answerQuery(dns, serverDevice, debugLevel, pkt, func(response *layers.DNS, wiredOnly bool) {
+		h.sendAndLogResponseV6(
+			response,
+			serverIP,
+			clientIP,
+			srcMAC,
+			dstMAC,
+			clientPort,
+			vlan,
+			wiredOnly,
+			debugLevel,
+			serial,
+		)
 	})
 }
 
@@ -386,10 +400,11 @@ func (h *DNSHandler) sendAndLogResponseV6(
 	srcMAC, dstMAC net.HardwareAddr,
 	dstPort layers.UDPPort,
 	vlan int,
+	wiredOnly bool,
 	debugLevel int,
 	serial int,
 ) {
-	err := h.SendDNSResponseV6(response, srcIP, dstIP, srcMAC, dstMAC, dstPort, vlan)
+	err := h.SendDNSResponseV6(response, srcIP, dstIP, srcMAC, dstMAC, dstPort, vlan, wiredOnly)
 	if err != nil && debugLevel >= DebugLevelInfo {
 		logging.Debugf("DNS/IPv6: Failed to send response: %v sn=%d", err, serial)
 	}

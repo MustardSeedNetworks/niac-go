@@ -378,7 +378,7 @@ func (h *UDPHandler) runProxy(ctx context.Context, request udpProxyRequest) {
 		return
 	}
 
-	_ = h.SendUDP(
+	_ = h.sendUDPWithTOS(
 		request.device,
 		request.srcIP,
 		request.dstIP,
@@ -388,6 +388,8 @@ func (h *UDPHandler) runProxy(ctx context.Context, request udpProxyRequest) {
 		request.srcMAC,
 		request.dstMAC,
 		request.vlan,
+		0,
+		true,
 	)
 }
 
@@ -439,11 +441,12 @@ func (h *UDPHandler) SendUDP(
 	srcMAC, dstMAC []byte,
 	vlan int,
 ) error {
-	return h.sendUDPWithTOS(device, srcIP, dstIP, srcPort, dstPort, payload, srcMAC, dstMAC, vlan, 0)
+	return h.sendUDPWithTOS(device, srcIP, dstIP, srcPort, dstPort, payload, srcMAC, dstMAC, vlan, 0, false)
 }
 
 // sendUDPWithTOS sends a UDP packet, stamping the IPv4 ToS byte. tos lets the
 // reflector path preserve/alter DiffServ marking; other callers pass 0.
+// wiredOnly keeps the packet off the air.
 func (h *UDPHandler) sendUDPWithTOS(
 	device *config.Device,
 	srcIP, dstIP []byte,
@@ -452,6 +455,7 @@ func (h *UDPHandler) sendUDPWithTOS(
 	srcMAC, dstMAC []byte,
 	vlan int,
 	tos uint8,
+	wiredOnly bool,
 ) error {
 	// Build Ethernet header
 	eth := &layers.Ethernet{
@@ -509,6 +513,7 @@ func (h *UDPHandler) sendUDPWithTOS(
 		VLAN:          vlan, // reply on the VLAN the request arrived on
 		Device:        device,
 		generatedHost: device,
+		wiredOnly:     wiredOnly,
 	}
 
 	h.stack.Send(pkt)
@@ -573,7 +578,7 @@ func (h *UDPHandler) tryReflect(pkt *Packet, ipLayer *layers.IPv4, udp *layers.U
 		_ = h.sendUDPWithTOS(
 			device,
 			srcIP, dstIP, srcPort, dstPort, payload,
-			identity.source, identity.destination, identity.vlan, tos,
+			identity.source, identity.destination, identity.vlan, tos, false,
 		)
 	}
 

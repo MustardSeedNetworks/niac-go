@@ -169,10 +169,15 @@ func (s *Stack) ReceiveOnAir(device, radio string, frame []byte) {
 // socket of this computer. Wired clients may use what a scenario passes on to
 // real computers; whoever is in radio range may not.
 func (s *Stack) refuseOutside(pkt *Packet) {
+	s.keptInside(pkt.GetSourceMAC().String())
+}
+
+// keptInside counts a packet that did not pass between a Wi-Fi client and a
+// real computer, and logs the first of each client.
+func (s *Stack) keptInside(mac string) {
 	s.stats.mu.Lock()
 	s.stats.AirOutsideRefused++
 	s.stats.mu.Unlock()
-	mac := pkt.GetSourceMAC().String()
 	s.air.mu.Lock()
 	first := !s.air.refused[mac] && len(s.air.refused) < maxObservedClients
 	if first {
@@ -180,10 +185,7 @@ func (s *Stack) refuseOutside(pkt *Packet) {
 	}
 	s.air.mu.Unlock()
 	if first {
-		logging.Warningf(
-			"Wi-Fi: %s asked for something a device passes on to a real computer, which only wired clients get",
-			mac,
-		)
+		logging.Warningf("Wi-Fi: nothing passes between %s and a real computer, only wired clients get that", mac)
 	}
 }
 
@@ -228,13 +230,27 @@ func (s *Stack) StationLeft(device, mac string, kind devicestate.EventKind) erro
 	return store.LeaveOnAir(mac, kind)
 }
 
+// errWiredOnly means that a real computer's answer to a wired client would have
+// gone over the air, because somebody there uses that client's address.
+var errWiredOnly = errors.New("an answer from a real computer does not go over the air")
+
 // errRadioOffAir means that a frame was for a client whose radio is gone.
 var errRadioOffAir = errors.New("the radio of this Wi-Fi client is off the air")
 
 // sendOut writes an untagged frame to where its destination is, and returns
 // what went on the wire, or over the air when it went there only.
-func (s *Stack) sendOut(frame []byte, vlan int) ([]byte, int, error) {
-	overWire, overAir := s.air.ways(frame[:SizeOfMac])
+// One that is wiredOnly never goes over the air. Only here is that certain: the
+// address of a packet may still be looked up after it was built.
+func (s *Stack) sendOut(frame []byte, vlan int, wiredOnly bool) ([]byte, int, error) {
+	destination := net.HardwareAddr(frame[:SizeOfMac])
+	overWire, overAir := s.air.ways(destination)
+	if wiredOnly && len(overAir) > 0 {
+		s.keptInside(destination.String())
+		if !overWire {
+			return frame, -1, errWiredOnly
+		}
+		overAir = nil
+	}
 	if !overWire && len(overAir) == 0 {
 		return frame, -1, errRadioOffAir
 	}

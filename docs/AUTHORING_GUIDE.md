@@ -580,7 +580,9 @@ channel is allowed and the radio is switched on shows at the start.
   removes what keeps them apart, the access point is taken off the air and the
   status says why. What `map_to_ip` and a DNS forwarder outside the scenario pass
   on to real computers is for wired clients only: a Wi-Fi client gets no answer
-  from the first and "server failure" from the second.
+  from the first and "server failure" from the second. Nor does such an answer
+  go over the air when a Wi-Fi client has taken the address of the wired client
+  that asked: nobody gets it then.
 - **Their traffic is not rate limited.** Someone in range who floods the access
   point can cost wired clients answers.
 - **The access point must be on the network the start is attached to**, with an

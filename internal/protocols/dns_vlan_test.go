@@ -25,7 +25,7 @@ func TestSendDNSResponseEchoesVLAN(t *testing.T) {
 			net.ParseIP("10.20.200.2"), net.ParseIP("10.20.200.250"),
 			net.HardwareAddr{0x02, 0x00, 0x14, 0x03, 0x00, 0x01},
 			net.HardwareAddr{0xaa, 0xaa, 0xaa, 0x00, 0x00, 0x01},
-			45000, vlan)
+			45000, vlan, false)
 		if err != nil {
 			t.Fatalf("SendDNSResponse(vlan=%d): %v", vlan, err)
 		}

@@ -41,7 +41,7 @@ func TestRepliesCarryTheDeviceTTL(t *testing.T) {
 		}},
 		{"dns", func(s *Stack) error {
 			return NewDNSHandler(s).SendDNSResponse(device, &layers.DNS{QR: true}, deviceIP, testerIP,
-				device.MACAddress, tester, 53000, 0)
+				device.MACAddress, tester, 53000, 0, false)
 		}},
 		{"tcp rst", func(s *Stack) error {
 			request := &layers.IPv4{SrcIP: testerIP, DstIP: deviceIP}
