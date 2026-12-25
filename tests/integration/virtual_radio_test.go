@@ -315,71 +315,73 @@ func TestVirtualRadio_SwitchedOffIsRefusedByName(t *testing.T) {
 	sameHost(t, before)
 }
 
+// NetworkManager runs on most desktops and manages every Wi-Fi interface it
+// sees. Here it manages all but the scanner, as it would on such a host.
 func TestNetworkManagerRadio(t *testing.T) {
 	root(t, "nmcli", "device", "set", scannerRadio, "managed", "no")
-	state := func(t *testing.T, when string) {
-		t.Logf("== %s:\n%s\n%s\n%s", when, root(t, "nmcli", "-t", "-f", "DEVICE,TYPE,STATE", "device"),
-			root(t, "ip", "-br", "link"), root(t, "iw", "dev"))
+	radios := threeRadios()
+
+	t.Run("a takeover is refused by name", func(t *testing.T) {
+		before := managedHost(t)
+		d := newRadioDaemon(t, radios)
+		if out, ok := d.start(radios); ok || !strings.Contains(out, "90-niac.conf") {
+			t.Errorf("start should name the file that prevents it:\n%s", out)
+		}
+		sameManagedHost(t, before)
+	})
+
+	t.Run("the package's file prevents it", func(t *testing.T) {
+		root(t, "install", "-D", "-m", "0644", "../../deploy/networkmanager/90-niac.conf",
+			"/usr/lib/NetworkManager/conf.d/90-niac.conf")
+		root(t, "systemctl", "reload", "NetworkManager")
+		before := managedHost(t)
+		d := newRadioDaemon(t, radios)
+		if out, ok := d.start(radios); !ok {
+			t.Fatalf("start refused:\n%s", out)
+		}
+		// Longer than NetworkManager's first scans take to come round.
+		time.Sleep(15 * time.Second)
+		heard(t, radios)
+		d.stop(t)
+		sameManagedHost(t, before)
+
+		if out, ok := d.start(radios); !ok {
+			t.Fatalf("second start refused:\n%s", out)
+		}
+		d.crash()
+		d.launch(t)
+		heard(t, radios)
+		d.stop(t)
+		sameManagedHost(t, before)
+	})
+}
+
+// managedHost is what NetworkManager and the kernel say about the adapters it
+// manages. Channel and power are left out: its own scans move them.
+func managedHost(t *testing.T) string {
+	t.Helper()
+	var state strings.Builder
+	for _, host := range []string{"wlan0", "wlan1", "wlan2", "wlan3"} {
+		state.WriteString(root(t, "nmcli", "-g", "GENERAL.DEVICE,GENERAL.STATE", "device", "show", host))
+		state.WriteString(root(t, "ip", "-br", "link", "show", host))
+		for line := range strings.Lines(root(t, "iw", "dev", host, "info")) {
+			if strings.Contains(line, "type ") || strings.Contains(line, "addr ") {
+				state.WriteString(line)
+			}
+		}
 	}
-	for _, variant := range []string{"bare", "niac unmanaged", "host unmanaged too"} {
-		t.Run(variant, func(t *testing.T) {
-			switch variant {
-			case "niac unmanaged":
-				root(
-					t,
-					"sh",
-					"-c",
-					"printf '[keyfile]\nunmanaged-devices=interface-name:niac*\n' > /etc/NetworkManager/conf.d/90-niac.conf; systemctl reload NetworkManager",
-				)
-			case "host unmanaged too":
-				for _, host := range []string{"wlan0", "wlan1", "wlan2"} {
-					root(t, "nmcli", "device", "set", host, "managed", "no")
-				}
-			}
-			time.Sleep(5 * time.Second)
-			state(t, "before")
-			radios := threeRadios()
-			d := newRadioDaemon(t, radios)
-			t.Cleanup(func() {
-				state(t, "at the end")
-				t.Log(
-					root(
-						t,
-						"journalctl",
-						"-u",
-						"NetworkManager",
-						"-u",
-						"wpa_supplicant",
-						"--no-pager",
-						"-o",
-						"short-precise",
-						"--since",
-						"-60s",
-					),
-				)
-			})
-			if out, ok := d.start(radios); !ok {
-				t.Fatalf("start refused:\n%s", out)
-			}
-			state(t, "at once")
-			time.Sleep(3 * time.Second)
-			state(t, "after 3 s")
-			heard(t, radios)
-			time.Sleep(15 * time.Second)
-			heard(t, radios)
-			state(t, "after 20 s")
-			d.stop(t)
-			time.Sleep(3 * time.Second)
-			state(t, "after the stop")
-			if out, ok := d.start(radios); !ok {
-				t.Fatalf("second start refused:\n%s", out)
-			}
-			d.crash()
-			time.Sleep(3 * time.Second)
-			state(t, "after the crash")
-			d.launch(t)
-			heard(t, radios)
-			d.stop(t)
-		})
+	return state.String()
+}
+
+// sameManagedHost gives NetworkManager a moment to notice what was given back.
+func sameManagedHost(t *testing.T, before string) {
+	t.Helper()
+	after := managedHost(t)
+	for deadline := time.Now().Add(10 * time.Second); after != before && time.Now().Before(deadline); {
+		time.Sleep(500 * time.Millisecond)
+		after = managedHost(t)
+	}
+	if after != before {
+		t.Errorf("the host's radios changed.\nbefore:\n%s\nafter:\n%s", before, after)
 	}
 }

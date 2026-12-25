@@ -571,6 +571,12 @@ channel is allowed and the radio is switched on shows at the start.
   at once.
 - **NIAC never interrupts the host's own Wi-Fi.** An adapter that is connected,
   has an address or is listening in monitor mode is refused.
+- **NetworkManager must leave interfaces named `niac*` alone**, or it turns the
+  access point back into a client. The Linux package installs
+  `/usr/lib/NetworkManager/conf.d/90-niac.conf` for that. If you run NIAC
+  another way, copy `deploy/networkmanager/90-niac.conf` there and run
+  `systemctl reload NetworkManager`. Your own adapter can stay managed. A start
+  whose access point is taken over is refused with this reason.
 - **The adapter comes back as it was**: same mode, address and link state, after
   a stop, after a start that fails, and at the next start after a crash.
 - **NIAC never sets a Wi-Fi country.** Channels 1, 6 and 11 work everywhere. On

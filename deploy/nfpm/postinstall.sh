@@ -58,6 +58,12 @@ else
     echo "warning: setcap not found; install libcap/libcap2-bin for non-root operation"
 fi
 
+# NetworkManager reads 90-niac.conf, installed with this package, on a reload.
+if command -v systemctl >/dev/null 2>&1 && systemctl is-active --quiet NetworkManager; then
+    systemctl reload NetworkManager || \
+        echo "warning: reload NetworkManager before you put a simulated access point on the air"
+fi
+
 PORT=8445
 POLICY_FILE=/etc/niac/attachment-policy.conf
 PACKAGE_STATE_DIR=/var/lib/niac-package

@@ -21,7 +21,15 @@ import (
 
 type fakeRadio struct {
 	host   string
+	taken  bool
 	closed *[]string
+}
+
+func (f fakeRadio) Kept(context.Context) error {
+	if f.taken {
+		return hostradio.ErrTakenOver
+	}
+	return nil
 }
 
 func (f fakeRadio) Close() error {
@@ -183,7 +191,7 @@ func TestStartRadiosIsAllOrNothing(t *testing.T) {
 		if ap.Host == "wlan2" {
 			return nil, hostradio.ErrChannelRefused
 		}
-		return fakeRadio{host: ap.Host, closed: &closed}, nil
+		return fakeRadio{host: ap.Host, taken: ap.SSID == "taken", closed: &closed}, nil
 	}
 	aps := []hostradio.AccessPoint{{Host: "wlan0"}, {Host: "wlan1"}, {Host: "wlan2"}}
 
@@ -196,6 +204,12 @@ func TestStartRadiosIsAllOrNothing(t *testing.T) {
 	}
 
 	closed = nil
+	aps[1].SSID = "taken"
+	if started, err = daemon.startRadios(aps[:2]); started != nil || err == nil || len(closed) != 2 {
+		t.Fatalf("started %v with %v and gave back %q, want a refusal and both back", started, err, closed)
+	}
+
+	closed, aps[1].SSID = nil, "ward"
 	started, err = daemon.startRadios(aps[:2])
 	if err != nil {
 		t.Fatal(err)

@@ -72,6 +72,8 @@ type fakeServing struct {
 	ssid string
 }
 
+func (s fakeServing) link() Link { return Link{Name: "niac3", Index: 7} }
+
 func (s fakeServing) limitPower(context.Context, int) error { return s.host.step("limit power") }
 
 func (s fakeServing) remove(context.Context) error { return s.host.step("remove " + s.ssid) }
@@ -254,5 +256,26 @@ func TestSwitchedOffRadioIsNotRaised(t *testing.T) {
 	}
 	if err = raise(t.Context(), host, Link{Name: "wlan0", Index: 3}); err != nil {
 		t.Errorf("raise = %v", err)
+	}
+}
+
+func TestKeptNoticesATakeover(t *testing.T) {
+	serving := station("niac3", 7, 0, true)
+	serving.network = true
+	for name, test := range map[string]struct {
+		present []wireless
+		want    error
+	}{
+		"still serving":     {[]wireless{serving}, nil},
+		"made a client":     {[]wireless{station("niac3", 7, 0, true)}, ErrTakenOver},
+		"interface removed": {nil, ErrTakenOver},
+	} {
+		t.Run(name, func(t *testing.T) {
+			host := &fakeHost{present: test.present}
+			running := &Running{kernel: host, serving: fakeServing{host: host}}
+			if err := running.Kept(context.Background()); !errors.Is(err, test.want) || !host.bounded {
+				t.Errorf("error = %v, want %v, with a time limit %v", err, test.want, host.bounded)
+			}
+		})
 	}
 }

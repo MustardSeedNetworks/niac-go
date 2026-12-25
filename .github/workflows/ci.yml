@@ -912,6 +912,7 @@ jobs:
           NIAC_BIN: ${{ github.workspace }}/niac-radios
         run: |
           sudo systemctl start NetworkManager
+          timeout 60 sh -c 'until nmcli -g GENERAL.STATE device show wlan3 | grep -q disconnected; do sleep 1; done'
           go test -tags realdaemon -count=1 -v ./tests/integration/ -run NetworkManagerRadio
 
   # The Linux daemon runs as niac and records an interface approval through

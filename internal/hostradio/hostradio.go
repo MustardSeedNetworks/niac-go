@@ -35,6 +35,8 @@ var (
 	ErrNoAccessPoint = errors.New("this radio cannot be an access point")
 	// ErrChannelRefused means the radio may not transmit on the channel.
 	ErrChannelRefused = errors.New("this radio may not transmit on the channel")
+	// ErrTakenOver means another program took NIAC's interface for its own use.
+	ErrTakenOver = errors.New("another program took over the simulated access point")
 	// ErrSwitchedOff means rfkill, a key or a hardware switch holds the radio off.
 	ErrSwitchedOff = errors.New("this radio is switched off")
 )
@@ -96,6 +98,7 @@ type kernel interface {
 
 // serving is a started access point and the interface NIAC added for it.
 type serving interface {
+	link() Link
 	limitPower(ctx context.Context, dBm int) error
 	remove(ctx context.Context) error
 }
@@ -132,6 +135,24 @@ func Boot() string {
 		return ""
 	}
 	return strings.TrimSpace(string(id))
+}
+
+// Kept fails with [ErrTakenOver] when the access point is gone from its
+// interface. A network manager that sees the new interface as one more client
+// adapter does that within a moment, and the kernel tells nobody.
+func (r *Running) Kept(ctx context.Context) error {
+	ctx, cancel := context.WithTimeout(ctx, commandWait)
+	defer cancel()
+	present, err := r.kernel.interfaces(ctx)
+	if err != nil {
+		return err
+	}
+	for _, candidate := range present {
+		if candidate.Link == r.serving.link() && candidate.network {
+			return nil
+		}
+	}
+	return ErrTakenOver
 }
 
 // Close takes the access point off the air and gives the radio back.

@@ -9,6 +9,7 @@ import (
 	"net"
 	"os"
 	"slices"
+	"time"
 
 	"github.com/MustardSeedNetworks/roots/pkg/apierr"
 
@@ -22,6 +23,10 @@ import (
 
 const radiosField = "radios"
 
+// takeoverWait is how long a start watches its access points. NetworkManager
+// takes an unprotected interface within a tenth of a second.
+const takeoverWait = time.Second
+
 // The 5 GHz channels shared with radar.
 const (
 	firstRadarChannel = 52
@@ -29,7 +34,10 @@ const (
 )
 
 // radioOnAir is a started access point; hostradio.Running outside tests.
-type radioOnAir interface{ Close() error }
+type radioOnAir interface {
+	Kept(ctx context.Context) error
+	Close() error
+}
 
 // onAir is the access points of one session.
 type onAir []radioOnAir
@@ -187,6 +195,12 @@ func hostRadioRefusal(host string, err error) error {
 	case errors.Is(err, hostradio.ErrNoAccessPoint):
 		return refuse(apierr.Precondition, fmt.Sprintf("The radio of %s cannot be an access point.", host),
 			"Use an adapter whose driver supports it: `iw phy` lists AP under supported interface modes.")
+	case errors.Is(err, hostradio.ErrTakenOver):
+		return refuse(apierr.Conflict,
+			fmt.Sprintf("Another program took over the access point on %s right after its start.", host),
+			"Tell the host's network manager to leave interfaces named niac* alone. For NetworkManager the Linux "+
+				"package does it with /usr/lib/NetworkManager/conf.d/90-niac.conf: check that the file is there, "+
+				"then run `systemctl reload NetworkManager`.")
 	case errors.Is(err, hostradio.ErrSwitchedOff):
 		return refuse(apierr.Precondition, fmt.Sprintf("The radio of %s is switched off.", host),
 			"Switch it on with `rfkill unblock wifi`, or with the key or switch of this computer: "+
@@ -215,6 +229,13 @@ func (d *Daemon) startRadios(assigned []hostradio.AccessPoint) (onAir, error) {
 			return nil, hostRadioRefusal(ap.Host, err)
 		}
 		started = append(started, radio)
+	}
+	time.Sleep(takeoverWait)
+	for index, ap := range assigned {
+		if err := started[index].Kept(context.Background()); err != nil {
+			started.stop()
+			return nil, hostRadioRefusal(ap.Host, err)
+		}
 		logging.Successf("✓ %s announces %q as %s at %d MHz", ap.Host, ap.SSID, ap.BSSID, ap.FrequencyMHz)
 	}
 	return started, nil

@@ -73,7 +73,7 @@ func (nl80211) serve(ctx context.Context, radio uint32, ap AccessPoint) (serving
 		conn.close()
 		return nil, err
 	}
-	onAir := &ownInterface{conn: conn, index: added.Index}
+	onAir := &ownInterface{conn: conn, added: added}
 	if err = conn.startAccessPoint(added, ap); err != nil {
 		return nil, errors.Join(err, onAir.remove(ctx))
 	}
@@ -114,15 +114,17 @@ func (nl80211) powerPerInterface(ctx context.Context, radio uint32) (bool, error
 // ownInterface is the interface NIAC added, and the conversation it lives by.
 type ownInterface struct {
 	conn  *connection
-	index int
+	added Link
 }
+
+func (o *ownInterface) link() Link { return o.added }
 
 func (o *ownInterface) limitPower(ctx context.Context, dBm int) error {
 	if err := o.conn.bound(ctx); err != nil {
 		return err
 	}
 	_, err := o.conn.do(unix.NL80211_CMD_SET_WIPHY, netlink.Acknowledge, func(e *netlink.AttributeEncoder) {
-		e.Uint32(unix.NL80211_ATTR_IFINDEX, safeconv.Uint32(o.index))
+		e.Uint32(unix.NL80211_ATTR_IFINDEX, safeconv.Uint32(o.added.Index))
 		e.Uint32(unix.NL80211_ATTR_WIPHY_TX_POWER_SETTING, unix.NL80211_TX_POWER_LIMITED)
 		e.Uint32(unix.NL80211_ATTR_WIPHY_TX_POWER_LEVEL, safeconv.Uint32(dBm*mBmPerDBm))
 	})
@@ -131,7 +133,7 @@ func (o *ownInterface) limitPower(ctx context.Context, dBm int) error {
 
 func (o *ownInterface) remove(ctx context.Context) error {
 	defer o.conn.close()
-	return o.conn.removeInterface(ctx, o.index)
+	return o.conn.removeInterface(ctx, o.added.Index)
 }
 
 func (w *wireless) readHostState() error {
