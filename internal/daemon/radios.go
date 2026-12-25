@@ -58,6 +58,14 @@ type onAir struct {
 	warning *fabric.Diagnostic
 }
 
+// failure names an access point that is on the air and answers nobody.
+func (o onAir) failure() string {
+	if o.desk == nil {
+		return ""
+	}
+	return o.desk.Failure()
+}
+
 func (o onAir) stop() {
 	if o.desk != nil {
 		o.desk.Close()

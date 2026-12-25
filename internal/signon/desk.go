@@ -10,8 +10,10 @@
 package signon
 
 import (
+	"fmt"
 	"net"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/MustardSeedNetworks/roots/pkg/ratelimit"
@@ -36,8 +38,8 @@ const (
 	signOnBurst   = 2 * maxClientsPerRadio
 
 	// silenceCheck is how often the desk looks for clients that left without a
-	// word, and silenceLimit when one counts as gone. A client that is there
-	// is heard every half minute, idle or not.
+	// word. An idle one may sleep for minutes, so after silenceLimit it is
+	// asked, and it is gone when the next check has still not heard it.
 	silenceCheck = 30 * time.Second
 	silenceLimit = 5 * time.Minute
 )
@@ -49,6 +51,7 @@ type Radio interface {
 	SendOnce(frame []byte) error
 	Admit(client hostradio.Client) error
 	Dismiss(mac net.HardwareAddr) error
+	Ask(mac net.HardwareAddr) error
 	Silent() (map[string]time.Duration, error)
 }
 
@@ -75,6 +78,7 @@ type post struct {
 type client struct {
 	id    uint16
 	since time.Time
+	asked bool // whether it is still there
 }
 
 // Desk signs clients on and off on the access points of one session.
@@ -85,6 +89,9 @@ type Desk struct {
 	others *ratelimit.Limiter
 	done   chan struct{}
 	served sync.WaitGroup
+	// deaf names an access point that no longer hears its clients. It is read
+	// apart from mu, which is held while the kernel answers.
+	deaf atomic.Pointer[string]
 
 	// mu makes a client's move from one access point to another one step.
 	mu    sync.Mutex
@@ -127,6 +134,15 @@ func (d *Desk) Close() {
 // Wait returns once nothing is served any more.
 func (d *Desk) Wait() { d.served.Wait() }
 
+// Failure says which access point is on the air and answers nobody any more,
+// empty while all of them do.
+func (d *Desk) Failure() string {
+	if failure := d.deaf.Load(); failure != nil {
+		return *failure
+	}
+	return ""
+}
+
 func (d *Desk) closed() bool {
 	select {
 	case <-d.done:
@@ -141,7 +157,9 @@ func (d *Desk) serve(p *post) {
 		frame, err := p.Radio.Receive()
 		if err != nil {
 			if !d.closed() {
-				logging.Errorf("Wi-Fi: %s %s no longer hears its clients: %v", p.Device, p.Interface, err)
+				failure := fmt.Sprintf("Wi-Fi: %s %s no longer hears its clients: %v", p.Device, p.Interface, err)
+				logging.Errorf("%s", failure)
+				d.deaf.Store(&failure)
 			}
 			return
 		}
@@ -371,13 +389,31 @@ func (d *Desk) dropSilent() {
 			logging.Debugf("Wi-Fi: %s could not say who is silent: %v", p.Device, err)
 			continue
 		}
-		for mac := range p.joined {
-			// One the kernel no longer lists is gone too.
-			if since, listed := silent[mac]; !listed || since > silenceLimit {
+		for mac, joined := range p.joined {
+			since, listed := silent[mac]
+			switch {
+			case listed && since <= silenceLimit:
+				joined.asked = false
+				p.joined[mac] = joined
+			case listed && !joined.asked && d.ask(p, mac):
+				joined.asked = true
+				p.joined[mac] = joined
+			default: // one the kernel no longer lists is gone too
 				d.turnOut(p, mac, dot11.ReasonInactive)
 			}
 		}
 	}
+}
+
+func (d *Desk) ask(p *post, mac string) bool {
+	address, err := net.ParseMAC(mac)
+	if err == nil {
+		err = p.Radio.Ask(address)
+	}
+	if err != nil {
+		logging.Debugf("Wi-Fi: %s could not ask for %s: %v", p.Device, mac, err)
+	}
+	return err == nil
 }
 
 func (p *post) freeID() uint16 {

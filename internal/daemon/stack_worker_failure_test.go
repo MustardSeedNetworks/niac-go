@@ -8,9 +8,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/MustardSeedNetworks/niac-go/internal/api"
 	"github.com/MustardSeedNetworks/niac-go/internal/config"
 	"github.com/MustardSeedNetworks/niac-go/internal/logging"
 	"github.com/MustardSeedNetworks/niac-go/internal/protocols"
+	"github.com/MustardSeedNetworks/niac-go/internal/signon"
 )
 
 // faultingTransport idles until armed, then panics on every read.
@@ -68,6 +70,30 @@ func TestSessionWithAFailingHostInterfaceIsDegraded(t *testing.T) {
 			status.Degraded, status.DegradedReason)
 	}
 }
+
+// A session with an access point that is on the air and answers nobody is
+// degraded and says which one.
+func TestSessionWithADeafAccessPointIsDegraded(t *testing.T) {
+	stack := protocols.NewStackWithTransport(&deadLinkTransport{}, &config.Config{}, logging.NewDebugConfig(0))
+	d := &Daemon{}
+	sim := &Simulation{SessionID: "s1", stack: stack, cfg: &config.Config{}, StartedAt: time.Now()}
+	closed := []string{}
+	sim.radios.desk = signon.Open(stack, nil, []signon.Post{
+		{Device: "ap-7", Interface: "Dot11Radio0", Radio: fakeRadio{host: "wlan0", closed: &closed}},
+	})
+	defer sim.radios.stop()
+
+	var status api.SimulationStatus
+	for deadline := time.Now().Add(5 * time.Second); time.Now().Before(deadline); time.Sleep(5 * time.Millisecond) {
+		if status = d.simulationStatusLocked(sim, true); status.Degraded {
+			break
+		}
+	}
+	if !status.Degraded || !strings.Contains(status.DegradedReason, "ap-7") {
+		t.Errorf("status = degraded %v reason %q, want degraded naming ap-7", status.Degraded, status.DegradedReason)
+	}
+}
+
 func (*faultingTransport) SendPacket([]byte) error { return nil }
 func (*faultingTransport) SetFilter(string) error  { return nil }
 func (*faultingTransport) Filter() string          { return "" }

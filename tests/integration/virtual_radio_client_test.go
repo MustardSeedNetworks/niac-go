@@ -3,6 +3,7 @@
 package integration
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -76,6 +77,48 @@ func eventually(t *testing.T, what string, check func() (string, bool)) {
 	t.Fatalf("waited in vain for %s:\n%s", what, last)
 }
 
+// overheard is a running tcpdump, one line per packet.
+type overheard struct{ packets string }
+
+func overhear(t *testing.T, args ...string) overheard {
+	t.Helper()
+	home := t.TempDir()
+	o := overheard{packets: filepath.Join(home, "packets")}
+	packets, err := os.Create(o.packets)
+	if err != nil {
+		t.Fatal(err)
+	}
+	said, err := os.Create(filepath.Join(home, "said"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	command := exec.Command("sudo", append([]string{"tcpdump", "-n", "-l", "--immediate-mode"}, args...)...)
+	command.Stdout, command.Stderr = packets, said
+	if err = command.Start(); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		// sudo does not pass on a signal that comes from its own group.
+		_ = exec.Command("sudo", "pkill", "-x", "tcpdump").Run()
+		_ = command.Wait()
+		_ = errors.Join(packets.Close(), said.Close())
+	})
+	eventually(t, "tcpdump to listen", func() (string, bool) {
+		text, readErr := os.ReadFile(said.Name())
+		return string(text), readErr == nil && strings.Contains(string(text), "listening on")
+	})
+	return o
+}
+
+func (o overheard) heard(t *testing.T) string {
+	t.Helper()
+	text, err := os.ReadFile(o.packets)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(text)
+}
+
 // managementWire is a cable between the simulation and a management station on
 // this host, which has an address there.
 func managementWire(t *testing.T) string {
@@ -107,7 +150,12 @@ func TestVirtualRadio_AClientJoinsAndLeaves(t *testing.T) {
 	wire := managementWire(t)
 	radio := threeRadios()[0]
 	d := newRadioDaemonOn(t, wire, []airRadio{radio})
+	// hwsim0 hears everything the virtual radios send.
+	root(t, "ip", "link", "set", "hwsim0", "up")
 	before := hostRadios(t)
+	host := overhear(t, "-i", "any", "-Q", "out")
+	air := overhear(t, "-i", "hwsim0", "type data and wlan addr2 "+radio.bssid)
+	fromClients := overhear(t, "-i", "hwsim0", "type data subtype data and dir tods")
 	out, ok := d.start([]airRadio{radio})
 	if !ok {
 		t.Fatalf("start refused:\n%s", out)
@@ -158,6 +206,25 @@ func TestVirtualRadio_AClientJoinsAndLeaves(t *testing.T) {
 	}
 	if got := counter(added[1], "rx_packets"); got != "0" {
 		t.Errorf("the host was given %s packets from the air", got)
+	}
+
+	// Nor does the host say anything there: not on its interface, where the
+	// kernel might still hold it back, and not on the air. The client, which has
+	// IPv6, shows that both would be seen.
+	if got := root(t, "ip", "-o", "address", "show", "dev", added[1]); strings.TrimSpace(got) != "" {
+		t.Errorf("the host has an address on its access point: %s", got)
+	}
+	eventually(t, "the client's own packets", func() (string, bool) {
+		sent := host.heard(t)
+		return sent + fromClients.heard(t), strings.Contains(sent, scannerRadio+" ") && fromClients.heard(t) != ""
+	})
+	for line := range strings.Lines(host.heard(t)) {
+		if strings.Contains(line, added[1]+" ") {
+			t.Errorf("the host talks on its access point: %s", line)
+		}
+	}
+	if got := air.heard(t); got != "" {
+		t.Errorf("the access point sent data:\n%s", got)
 	}
 
 	client.ask(t, "disconnect")

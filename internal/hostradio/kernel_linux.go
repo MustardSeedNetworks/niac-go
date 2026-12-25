@@ -4,10 +4,12 @@ package hostradio
 
 import (
 	"context"
+	"encoding/binary"
 	"errors"
 	"fmt"
 	"net"
 	"os"
+	"slices"
 	"sync"
 
 	"github.com/mdlayher/genetlink"
@@ -20,6 +22,8 @@ import (
 const (
 	dtimPeriod = 2
 	mBmPerDBm  = 100
+	// noAddress is IN6_ADDR_GEN_MODE_NONE of linux/if_link.h.
+	noAddress = 1
 )
 
 type nl80211 struct{}
@@ -77,6 +81,9 @@ func (nl80211) serve(ctx context.Context, radio uint32, ap AccessPoint) (serving
 	onAir := &ownInterface{conn: conn, added: added}
 	// Before the link is up, so the first client is not missed.
 	if onAir.frames, err = listen(ctx, added); err != nil {
+		return nil, errors.Join(err, onAir.remove(ctx))
+	}
+	if err = keepUnaddressed(ctx, added); err != nil {
 		return nil, errors.Join(err, onAir.remove(ctx))
 	}
 	if err = conn.startAccessPoint(added, ap); err != nil {
@@ -311,6 +318,47 @@ func (c *connection) removeInterface(ctx context.Context, index int) error {
 		return nil // the adapter was unplugged, and the interface went with it
 	}
 	return err
+}
+
+// keepUnaddressed stops the host from giving itself an IPv6 address on the
+// access point when it comes up. With one it would speak there itself: IPv6
+// looks for neighbours and routers, and a name service announces the host.
+func keepUnaddressed(ctx context.Context, added Link) error {
+	encoder := netlink.NewAttributeEncoder()
+	encoder.Nested(unix.IFLA_AF_SPEC, func(families *netlink.AttributeEncoder) error {
+		families.Nested(unix.AF_INET6, func(ipv6 *netlink.AttributeEncoder) error {
+			ipv6.Uint8(unix.IFLA_INET6_ADDR_GEN_MODE, noAddress)
+			return nil
+		})
+		return nil
+	})
+	attributes, err := encoder.Encode()
+	if err != nil {
+		return err
+	}
+	conn, err := netlink.Dial(unix.NETLINK_ROUTE, nil)
+	if err != nil {
+		return fmt.Errorf("open the kernel's list of interfaces: %w", err)
+	}
+	defer func() { _ = conn.Close() }()
+	deadline, _ := ctx.Deadline()
+	if err = conn.SetDeadline(deadline); err != nil {
+		return err
+	}
+	// struct ifinfomsg: the interface's index is its second word.
+	header := make([]byte, unix.SizeofIfInfomsg)
+	binary.NativeEndian.PutUint32(header[4:], safeconv.Uint32(added.Index))
+	_, err = conn.Execute(netlink.Message{
+		Header: netlink.Header{Type: unix.RTM_SETLINK, Flags: netlink.Request | netlink.Acknowledge},
+		Data:   slices.Concat(header, attributes),
+	})
+	if errors.Is(err, unix.EAFNOSUPPORT) {
+		return nil // a host without IPv6
+	}
+	if err != nil {
+		return fmt.Errorf("keep the host's IPv6 off %s: %w", added.Name, err)
+	}
+	return nil
 }
 
 // setLinkUp raises or lowers a link, and fails with ENODEV when the interface

@@ -140,6 +140,15 @@ func (o *ownInterface) dismiss(ctx context.Context, mac net.HardwareAddr) error 
 	return err
 }
 
+func (o *ownInterface) ask(ctx context.Context, mac net.HardwareAddr) error {
+	// The kernel answers with a number, as for a frame it repeats.
+	_, err := o.conn.within(ctx, unix.NL80211_CMD_PROBE_CLIENT, 0, func(e *netlink.AttributeEncoder) {
+		e.Uint32(unix.NL80211_ATTR_IFINDEX, safeconv.Uint32(o.added.Index))
+		e.Bytes(unix.NL80211_ATTR_MAC, mac)
+	})
+	return err
+}
+
 func (o *ownInterface) silent(ctx context.Context) (map[string]time.Duration, error) {
 	messages, err := o.conn.within(ctx, unix.NL80211_CMD_GET_STATION, netlink.Dump,
 		func(e *netlink.AttributeEncoder) {

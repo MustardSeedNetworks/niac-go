@@ -574,7 +574,8 @@ channel is allowed and the radio is switched on shows at the start.
   they get no IP address. NIAC holds it back from the host as well.
 - **Who is turned away:** a client with a MAC address the scenario uses itself.
   An access point takes 64 clients and a scenario 256; then the one that joined
-  first makes room. A client not heard for five minutes is removed.
+  first makes room. A client not heard for five minutes is
+  asked whether it is still there, and removed when it does not answer.
 - **NIAC never interrupts the host's own Wi-Fi.** An adapter that is connected,
   has an address or is listening in monitor mode is refused.
 - **NetworkManager must leave interfaces named `niac*` alone**, or it turns the

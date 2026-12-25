@@ -124,6 +124,7 @@ type serving interface {
 	send(ctx context.Context, frame []byte, once bool) error
 	admit(ctx context.Context, client Client) error
 	dismiss(ctx context.Context, mac net.HardwareAddr) error
+	ask(ctx context.Context, mac net.HardwareAddr) error
 	silent(ctx context.Context) (map[string]time.Duration, error)
 	remove(ctx context.Context) error
 }
@@ -211,6 +212,14 @@ func (r *Running) Dismiss(mac net.HardwareAddr) error {
 	ctx, cancel := context.WithTimeout(context.Background(), commandWait)
 	defer cancel()
 	return r.serving.dismiss(ctx, mac)
+}
+
+// Ask sends a client an empty frame. One that is there acknowledges it, asleep
+// or not, and [Running.Silent] counts that as heard.
+func (r *Running) Ask(mac net.HardwareAddr) error {
+	ctx, cancel := context.WithTimeout(context.Background(), commandWait)
+	defer cancel()
+	return r.serving.ask(ctx, mac)
 }
 
 // Silent is how long ago each joined client was last heard, by its address.

@@ -81,7 +81,7 @@ half-installed library.`,
   niac content install --bundle ./niac-content-v0.66.41.tar.gz
 
   # Install into a custom root
-  niac content install --bundle ./niac-content.tar.gz --root /var/lib/niac/library
+  niac content install --bundle ./niac-content.tar.gz --root /var/lib/niac/.niac/library
 
   # Preview what would be installed
   niac content install --bundle ./niac-content.tar.gz --dry-run`,
@@ -284,7 +284,7 @@ along with the file count and on-disk size for each, plus a TOTAL row.`,
   niac content list
 
   # Inspect a non-default library
-  niac content list --root /var/lib/niac/library`,
+  niac content list --root /var/lib/niac/.niac/library`,
 		RunE: func(_ *cobra.Command, _ []string) error {
 			libRoot := commandLibrary(root)
 			if err := actAsOwner(libRoot); err != nil {

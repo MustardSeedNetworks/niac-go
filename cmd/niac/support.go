@@ -58,7 +58,7 @@ In the web UI: Settings > Daemon > Back up library.`,
   sudo niac backup niac-library.tar.gz
 
   # Back up a library somewhere other than the default
-  niac backup niac-library.tar.gz --library /var/lib/niac/library`,
+  niac backup niac-library.tar.gz --library /var/lib/niac/.niac/library`,
 		Args: cobra.ExactArgs(1),
 		RunE: func(_ *cobra.Command, args []string) error {
 			return runBackup(args[0], options)

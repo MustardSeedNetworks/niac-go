@@ -118,7 +118,7 @@ invalid one carries its first error. Networks are never rewritten.`,
   niac list scenarios
 
   # Inspect a non-default library
-  niac list scenarios --root /var/lib/niac/library`,
+  niac list scenarios --root /var/lib/niac/.niac/library`,
 		RunE: func(_ *cobra.Command, _ []string) error {
 			return runListScenarios(options)
 		},

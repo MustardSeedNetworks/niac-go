@@ -86,6 +86,8 @@ func (s fakeServing) admit(context.Context, Client) error { return nil }
 
 func (s fakeServing) dismiss(context.Context, net.HardwareAddr) error { return nil }
 
+func (s fakeServing) ask(context.Context, net.HardwareAddr) error { return nil }
+
 func (s fakeServing) silent(context.Context) (map[string]time.Duration, error) {
 	return map[string]time.Duration{}, nil
 }

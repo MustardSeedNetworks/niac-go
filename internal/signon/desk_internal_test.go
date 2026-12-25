@@ -6,8 +6,10 @@ import (
 	"encoding/binary"
 	"errors"
 	"fmt"
+	"maps"
 	"net"
 	"slices"
+	"strings"
 	"sync"
 	"testing"
 	"testing/synctest"
@@ -28,6 +30,10 @@ type fakeRadio struct {
 	listed map[string]hostradio.Client
 	silent map[string]time.Duration
 	refuse error
+	// asked counts the questions; awake clients answer and are heard again.
+	asked  int
+	awake  map[string]bool
+	askErr error
 }
 
 func newFakeRadio() *fakeRadio {
@@ -69,6 +75,16 @@ func (r *fakeRadio) Dismiss(mac net.HardwareAddr) error {
 	defer r.mu.Unlock()
 	delete(r.listed, mac.String())
 	return nil
+}
+
+func (r *fakeRadio) Ask(mac net.HardwareAddr) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.asked++
+	if r.awake[mac.String()] {
+		delete(r.silent, mac.String())
+	}
+	return r.askErr
 }
 
 func (r *fakeRadio) Silent() (map[string]time.Duration, error) {
@@ -377,18 +393,81 @@ func TestBeginningPushesNobodyOut(t *testing.T) {
 	})
 }
 
-func TestASilentClientIsDropped(t *testing.T) {
+// A client that sleeps longer than the limit answers when it is asked, and
+// stays. One that does not, or that this radio cannot ask, goes.
+func TestASilentClientIsAskedAndThenDropped(t *testing.T) {
+	sleeper, gone := clientMAC(1).String(), clientMAC(2).String()
+	silence := func(radio *fakeRadio) {
+		radio.mu.Lock()
+		defer radio.mu.Unlock()
+		radio.silent[sleeper], radio.silent[gone] = silenceLimit+time.Second, silenceLimit+time.Second
+	}
+	listed := func(radio *fakeRadio) []string {
+		synctest.Wait()
+		radio.mu.Lock()
+		defer radio.mu.Unlock()
+		return slices.Sorted(maps.Keys(radio.listed))
+	}
 	synctest.Test(t, func(t *testing.T) {
 		o := openOffice(t, 1)
+		radio := o.radios[0]
+		radio.awake = map[string]bool{sleeper: true}
 		o.join(0, clientMAC(1))
 		o.join(0, clientMAC(2))
-		o.radios[0].mu.Lock()
-		o.radios[0].silent[clientMAC(1).String()] = silenceLimit + time.Second
-		o.radios[0].mu.Unlock()
+		silence(radio)
 		time.Sleep(silenceCheck + time.Second)
+		if got := listed(radio); len(got) != 2 || radio.asked != 2 {
+			t.Fatalf("after the question: %v, asked %d times", got, radio.asked)
+		}
+		time.Sleep(silenceCheck)
+		if got := listed(radio); !slices.Equal(got, []string{sleeper}) {
+			t.Fatalf("after the answer: %v", got)
+		}
+		// It sleeps as long again and is asked again.
+		silence(radio)
+		time.Sleep(silenceCheck)
+		if got := listed(radio); !slices.Equal(got, []string{sleeper}) || radio.asked != 3 {
+			t.Errorf("the second time: %v, asked %d times", got, radio.asked)
+		}
+	})
+	synctest.Test(t, func(t *testing.T) {
+		o := openOffice(t, 1)
+		o.radios[0].askErr = errors.New("this driver cannot ask")
+		o.join(0, clientMAC(1))
+		silence(o.radios[0])
+		time.Sleep(silenceCheck + time.Second)
+		if got := listed(o.radios[0]); len(got) != 0 {
+			t.Errorf("a client that cannot be asked stays: %v", got)
+		}
+	})
+}
+
+// An access point that stops hearing its clients is named, and a stop is not
+// taken for that.
+func TestADeafAccessPointIsNamed(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		radio := newFakeRadio()
+		post := Post{
+			Device: "ap-7", Interface: "Dot11Radio0", Radio: radio,
+			Beacon: dot11.Beacon{SSID: "ward", BSSID: bssid(0), Band: dot11.Band24GHz, Channel: 6},
+		}
+		desk := Open(&fakeModel{on: make(map[string]string)}, nil, []Post{post})
+		close(radio.frames)
 		synctest.Wait()
-		if _, there := o.radios[0].listed[clientMAC(1).String()]; there || len(o.radios[0].listed) != 1 {
-			t.Errorf("listed: %v", o.radios[0].listed)
+		if failure := desk.Failure(); !strings.Contains(failure, "ap-7") {
+			t.Errorf("failure = %q", failure)
+		}
+		desk.Close()
+		desk.Wait()
+
+		stopped := newFakeRadio()
+		post.Radio = stopped
+		desk = Open(&fakeModel{on: make(map[string]string)}, nil, []Post{post})
+		desk.Close()
+		close(stopped.frames)
+		desk.Wait()
+		if failure := desk.Failure(); failure != "" {
+			t.Errorf("after a stop: %q", failure)
 		}
 	})
 }
