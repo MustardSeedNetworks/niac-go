@@ -24,6 +24,7 @@ const (
 	// Of linux/pkt_cls.h and linux/tc_act/tc_gact.h: an action's name, its
 	// options, the one option of a "gact", and the verdict in it.
 	actionKind, actionOptions, gactParameters = 1, 2, 2
+	firstAction                               = 1
 	throwAway                                 = 2
 	sizeofGact                                = 20
 	filterPriority                            = 1 << 16
@@ -106,7 +107,6 @@ func deafenHost(conn *netlink.Conn, added Link) error {
 
 // matchAll describes a filter that gives every packet the one verdict.
 func matchAll(verdict []byte) func(*netlink.AttributeEncoder) {
-	const firstAction = 1
 	return func(e *netlink.AttributeEncoder) {
 		e.String(unix.TCA_KIND, "matchall")
 		e.Nested(unix.TCA_OPTIONS, func(options *netlink.AttributeEncoder) error {

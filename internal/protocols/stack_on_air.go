@@ -26,6 +26,9 @@ type airSide struct {
 	// queue is apart from the wired one, which is decoded first: whoever is in
 	// range can send as much as the air carries.
 	queue chan *Packet
+	// refused holds the clients whose first packet to a real computer was
+	// logged. It never shrinks, so its size is the most lines there can be.
+	refused map[string]bool
 }
 
 type airRadio struct{ device, iface string }
@@ -42,6 +45,7 @@ func newAirSide() *airSide {
 		radios:   make(map[airRadio]func([]byte) error),
 		stations: make(map[string]airStation),
 		queue:    make(chan *Packet, airQueueSize),
+		refused:  make(map[string]bool),
 	}
 }
 
@@ -94,7 +98,7 @@ func (a *airSide) at(mac string) (airRadio, bool) {
 func (a *airSide) ways(destination net.HardwareAddr) (bool, []func([]byte) error) {
 	a.mu.RLock()
 	defer a.mu.RUnlock()
-	if len(a.radios) == 0 || isLinkControlDestination(destination) {
+	if len(a.radios)+len(a.stations) == 0 || isLinkControlDestination(destination) {
 		return true, nil
 	}
 	if isUnicastMAC(destination) {
@@ -130,6 +134,7 @@ func (s *Stack) RadioOffAir(device, radio string) {
 	for mac, station := range s.air.stations {
 		if station.radio == gone {
 			delete(s.air.stations, mac)
+			s.observedClients.leftAir(mac)
 		}
 	}
 }
@@ -160,6 +165,28 @@ func (s *Stack) ReceiveOnAir(device, radio string, frame []byte) {
 	s.queuePacket(s.air.queue, pkt)
 }
 
+// refuseOutside counts a packet that would have left the simulation from a
+// socket of this computer. Wired clients may use what a scenario passes on to
+// real computers; whoever is in radio range may not.
+func (s *Stack) refuseOutside(pkt *Packet) {
+	s.stats.mu.Lock()
+	s.stats.AirOutsideRefused++
+	s.stats.mu.Unlock()
+	mac := pkt.GetSourceMAC().String()
+	s.air.mu.Lock()
+	first := !s.air.refused[mac] && len(s.air.refused) < maxObservedClients
+	if first {
+		s.air.refused[mac] = true
+	}
+	s.air.mu.Unlock()
+	if first {
+		logging.Warningf(
+			"Wi-Fi: %s asked for something a device passes on to a real computer, which only wired clients get",
+			mac,
+		)
+	}
+}
+
 // StationJoined lists a real client on the access point it joined over the air.
 func (s *Stack) StationJoined(device string, station devicestate.Station) error {
 	s.reloadMu.RLock()
@@ -187,6 +214,9 @@ func (s *Stack) StationLeft(device, mac string, kind devicestate.EventKind) erro
 	s.air.mu.Lock()
 	if s.air.stations[mac].radio.device == device {
 		delete(s.air.stations, mac)
+		if kind != devicestate.EventStationRoamed {
+			s.observedClients.leftAir(mac)
+		}
 	}
 	s.air.mu.Unlock()
 	s.reloadMu.RLock()
@@ -198,10 +228,16 @@ func (s *Stack) StationLeft(device, mac string, kind devicestate.EventKind) erro
 	return store.LeaveOnAir(mac, kind)
 }
 
+// errRadioOffAir means that a frame was for a client whose radio is gone.
+var errRadioOffAir = errors.New("the radio of this Wi-Fi client is off the air")
+
 // sendOut writes an untagged frame to where its destination is, and returns
 // what went on the wire, or over the air when it went there only.
 func (s *Stack) sendOut(frame []byte, vlan int) ([]byte, int, error) {
 	overWire, overAir := s.air.ways(frame[:SizeOfMac])
+	if !overWire && len(overAir) == 0 {
+		return frame, -1, errRadioOffAir
+	}
 	var airErrs []error
 	for _, send := range overAir {
 		airErrs = append(airErrs, send(frame))

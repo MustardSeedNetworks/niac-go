@@ -283,6 +283,24 @@ func TestARadioThatIsGone(t *testing.T) {
 	})
 }
 
+// A client can join in the moment its radio goes. A frame for it goes nowhere
+// then, so it does not count as sent.
+func TestAFrameForNoRadioIsNotSent(t *testing.T) {
+	inBubble(t, func(t *testing.T) {
+		s := newAirSession(t, fabric.ModeDirect)
+		s.RadioOffAir(airAP, airRadio0)
+		s.join(t, airClient)
+		client, err := net.ParseMAC(airClient)
+		if err != nil {
+			t.Fatal(err)
+		}
+		frame := slices.Concat(client, make([]byte, 60))
+		if s.transmit(&Packet{Buffer: frame, Length: len(frame)}) {
+			t.Error("it counts as sent")
+		}
+	})
+}
+
 // A radio that fails to send says nothing about the wire.
 func TestAFailingRadioLeavesTheWireHealthy(t *testing.T) {
 	inBubble(t, func(t *testing.T) {

@@ -46,8 +46,8 @@ func (d *Daemon) PreflightSimulation(req api.SimulationRequest) (_ fabric.Report
 		report.Safe = false
 	} else if radioErr != nil {
 		return fabric.NewReport(), radioErr
-	} else if warning := openNetworkWarning(radios); warning != nil {
-		report.Warnings = append(report.Warnings, *warning)
+	} else {
+		report.Warnings = append(report.Warnings, radioWarnings(radios, cfg)...)
 	}
 	return report, nil
 }

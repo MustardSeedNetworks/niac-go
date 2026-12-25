@@ -26,9 +26,7 @@ func (d *Daemon) simulationStatusLocked(sim *Simulation, selected bool) api.Simu
 	if warning := sim.hostAddresses.check(sim.fabric, time.Now()); warning != nil {
 		status.Warnings = append(status.Warnings, *warning)
 	}
-	if sim.radios.warning != nil {
-		status.Warnings = append(status.Warnings, *sim.radios.warning)
-	}
+	status.Warnings = append(status.Warnings, sim.radios.warnings...)
 	if sim.Binding.Mode != fabric.ModeTrunk {
 		return status
 	}

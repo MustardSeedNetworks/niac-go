@@ -35,18 +35,25 @@ type fakeRadio struct {
 	asked  int
 	awake  map[string]bool
 	askErr error
-	// traffic is what joined clients send, and ends when the interface goes. taken is another program having it.
+	// traffic is what joined clients send, and ends when the interface goes.
 	traffic chan []byte
-	taken   bool
-	// deafen and unplug end the two, once.
-	deafen, unplug func()
+	// trouble is what a look at the interface finds, looks how often there was
+	// one, and disturb the kernel's word that something changed.
+	trouble error
+	looks   int
+	disturb chan struct{}
+	closed  int
+	// deafen, unplug and still end the three, once.
+	deafen, unplug, still func()
 }
 
 func newFakeRadio() *fakeRadio {
 	r := &fakeRadio{
 		frames: make(chan hostradio.Frame), listed: make(map[string]hostradio.Client),
 		silent: make(map[string]time.Duration), traffic: make(chan []byte),
+		disturb: make(chan struct{}),
 	}
+	r.still = sync.OnceFunc(func() { close(r.disturb) })
 	r.deafen = sync.OnceFunc(func() { close(r.frames) })
 	r.unplug = sync.OnceFunc(func() { close(r.traffic) })
 	return r
@@ -64,22 +71,37 @@ func (r *fakeRadio) ReceiveTraffic(buffer []byte) (int, error) {
 func (r *fakeRadio) closes() {
 	r.deafen()
 	r.unplug()
+	r.still()
 }
 
 func (r *fakeRadio) SendTraffic(frame []byte) error { return r.Send(frame) }
 
-func (r *fakeRadio) takeOver() {
+// finds sets what the next looks at the interface find.
+func (r *fakeRadio) finds(trouble error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	r.taken = true
+	r.trouble = trouble
 }
 
 func (r *fakeRadio) Kept(context.Context) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if r.taken {
-		return hostradio.ErrTakenOver
+	r.looks++
+	return r.trouble
+}
+
+func (r *fakeRadio) Disturbed() error {
+	if _, open := <-r.disturb; !open {
+		return net.ErrClosed
 	}
+	return nil
+}
+
+func (r *fakeRadio) Close() error {
+	r.mu.Lock()
+	r.closed++
+	r.mu.Unlock()
+	r.closes()
 	return nil
 }
 
@@ -531,7 +553,8 @@ func TestALostAccessPoint(t *testing.T) {
 	for name, lose := range map[string]func(r *fakeRadio){
 		"its interface is gone":  func(r *fakeRadio) { r.unplug() },
 		"nothing hears for it":   func(r *fakeRadio) { r.deafen() },
-		"another program has it": (*fakeRadio).takeOver,
+		"another program has it": func(r *fakeRadio) { r.finds(hostradio.ErrTakenOver) },
+		"open to the host":       func(r *fakeRadio) { r.finds(hostradio.ErrNotApart) },
 	} {
 		t.Run(name, func(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
@@ -544,8 +567,67 @@ func TestALostAccessPoint(t *testing.T) {
 				time.Sleep(silenceCheck)
 				synctest.Wait()
 				onlyTheSecondServes(t, o)
+				if o.radios[0].closed != 1 || o.radios[1].closed != 0 {
+					t.Errorf("given back %d and %d times", o.radios[0].closed, o.radios[1].closed)
+				}
 			})
 		})
+	}
+}
+
+// An access point where the host and the clients may reach each other leaves
+// the air. One look without an answer proves nothing yet, three do.
+func TestAnAccessPointOpenToTheHostIsTakenOff(t *testing.T) {
+	silent := errors.New("the kernel does not answer")
+	for name, test := range map[string]struct {
+		found   []error
+		notice  bool
+		within  time.Duration
+		removed bool
+		reason  string
+	}{
+		"found at the next look": {[]error{hostradio.ErrNotApart}, false, silenceCheck, true, "apart"},
+		"announced":              {[]error{hostradio.ErrNotApart}, true, settle, true, "apart"},
+		"announced, but put back": {
+			[]error{nil}, true, settle, false, "",
+		},
+		"no answer twice":       {[]error{silent, silent, nil}, false, 3 * silenceCheck, false, ""},
+		"no answer three times": {[]error{silent, silent, silent}, false, 3 * silenceCheck, true, silent.Error()},
+		"an answer in between": {
+			[]error{silent, silent, nil, silent, silent, nil}, false, 6 * silenceCheck, false, "",
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				o := openOffice(t, 1)
+				o.join(0, clientMAC(1))
+				for _, trouble := range test.found {
+					o.radios[0].finds(trouble)
+					if test.notice {
+						o.radios[0].disturb <- struct{}{}
+					}
+					time.Sleep(test.within / time.Duration(len(test.found)))
+					synctest.Wait()
+				}
+				if looks := o.radios[0].looks; looks != len(test.found) {
+					t.Errorf("looked %d times", looks)
+				}
+				removed(t, o, test.removed, test.reason)
+			})
+		})
+	}
+}
+
+func removed(t *testing.T, o *office, want bool, reason string) {
+	t.Helper()
+	if got := o.radios[0].closed == 1; got != want {
+		t.Errorf("removed = %v", got)
+	}
+	if listed := len(o.model.on) == 1; listed == want {
+		t.Errorf("listed are %v", o.model.on)
+	}
+	if got := o.desk.Failure(); (got == "") == want || !strings.Contains(got, reason) {
+		t.Errorf("failure = %q", got)
 	}
 }
 

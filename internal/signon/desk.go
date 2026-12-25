@@ -49,10 +49,24 @@ const (
 	// largestFrame holds what the kernel makes of several packets that belong
 	// together, which can be a little more than 64 KiB.
 	largestFrame = 1 << 17
+
+	// maxUnsure is how many checks in a row may end without an answer.
+	maxUnsure = 3
+	// settle is how long the kernel may take for a change it has announced.
+	settle = 100 * time.Millisecond
 )
+
+// Hold is NIAC's hold on the host's adapter.
+type Hold interface {
+	Kept(ctx context.Context) error
+	Disturbed() error
+	// Close takes the access point off the air. Closing it again does nothing.
+	Close() error
+}
 
 // Radio is the access point on the air, [hostradio.Running] outside tests.
 type Radio interface {
+	Hold
 	Receive() (hostradio.Frame, error)
 	Send(frame []byte) error
 	SendOnce(frame []byte) error
@@ -60,7 +74,6 @@ type Radio interface {
 	Dismiss(mac net.HardwareAddr) error
 	Ask(mac net.HardwareAddr) error
 	Silent() (map[string]time.Duration, error)
-	Kept(ctx context.Context) error
 	ReceiveTraffic(buffer []byte) (int, error)
 	SendTraffic(frame []byte) error
 }
@@ -89,6 +102,7 @@ type post struct {
 	opening map[string]time.Time
 	joined  map[string]client
 	lost    bool // for good: only a new start brings it back
+	unsure  int  // checks in a row without an answer
 }
 
 type client struct {
@@ -131,6 +145,7 @@ func Open(model Model, taken map[string]bool, posts []Post) *Desk {
 		model.RadioOnAir(p.Device, p.Interface, p.Radio.SendTraffic)
 		d.served.Go(func() { d.serve(p) })
 		d.served.Go(func() { d.carry(p) })
+		d.served.Go(func() { d.guard(p) })
 	}
 	d.served.Go(d.watchSilence)
 	return d
@@ -199,14 +214,16 @@ func (d *Desk) lose(p *post, reason error) {
 	d.loseLocked(p, reason)
 }
 
-// loseLocked takes an access point that is gone from its adapter, or was taken
-// over by another program, out of the session. The others and the wired side go
-// on. Caller holds d.mu.
+// loseLocked takes an access point that is lost off the air and out of the
+// session. The others and the wired side go on. Caller holds d.mu.
 func (d *Desk) loseLocked(p *post, reason error) {
 	if d.closed() || p.lost {
 		return
 	}
 	p.lost = true
+	if err := p.Radio.Close(); err != nil {
+		reason = fmt.Errorf("%w; its radio was not given back completely: %w", reason, err)
+	}
 	clear(p.opening)
 	for mac := range p.joined {
 		d.release(p, mac, devicestate.EventStationLeft)
@@ -218,6 +235,43 @@ func (d *Desk) loseLocked(p *post, reason error) {
 		failure = earlier + "; " + failure
 	}
 	d.failure.Store(&failure)
+}
+
+// guard looks after p as soon as a program of the host changes something there.
+func (d *Desk) guard(p *post) {
+	for p.Radio.Disturbed() == nil {
+		time.Sleep(settle)
+		d.mu.Lock()
+		if !d.closed() && !p.lost {
+			d.kept(p)
+		}
+		d.mu.Unlock()
+	}
+}
+
+// kept reports whether p still serves and the host and its clients are still
+// kept apart. If not, or if nobody can tell, p is lost: it is not put right,
+// because whoever changed it would do it again. The kernel says nothing when a
+// program stops the access point and leaves its interface up. Caller holds d.mu.
+func (d *Desk) kept(p *post) bool {
+	err := p.Radio.Kept(context.Background())
+	switch {
+	case err == nil:
+		p.unsure = 0
+		return true
+	case errors.Is(err, hostradio.ErrTakenOver):
+		d.loseLocked(p, err)
+		return false
+	case !errors.Is(err, hostradio.ErrNotApart):
+		p.unsure++
+		logging.Warningf("Wi-Fi: %s %s could not be checked: %v", p.Device, p.Interface, err)
+		if p.unsure < maxUnsure {
+			return true
+		}
+		err = fmt.Errorf("whether this host and its clients are kept apart is not known: %w", err)
+	}
+	d.loseLocked(p, err)
+	return false
 }
 
 func (d *Desk) handle(p *post, frame hostradio.Frame, now time.Time) {
@@ -440,10 +494,7 @@ func (d *Desk) dropSilent() {
 		if p.lost {
 			continue
 		}
-		// The kernel says nothing when a program stops the access point and
-		// leaves its interface up.
-		if err := p.Radio.Kept(context.Background()); errors.Is(err, hostradio.ErrTakenOver) {
-			d.loseLocked(p, err)
+		if !d.kept(p) {
 			continue
 		}
 		silent, err := p.Radio.Silent()

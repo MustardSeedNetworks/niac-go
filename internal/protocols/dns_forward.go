@@ -85,6 +85,29 @@ func (h *DNSHandler) simulatedResolver(address net.IP) *dnsRecordSet {
 	return nil
 }
 
+// PassedOutside names the devices of a scenario that pass packets on to real
+// computers, each with the setting that does it.
+func PassedOutside(cfg *config.Config) []string {
+	var outside []string
+	for _, segment := range cfg.NormalizedSegments() {
+		outsideAddress := func(address net.IP) bool {
+			return !slices.ContainsFunc(segment.Devices, func(device config.Device) bool {
+				return device.DNSConfig != nil && slices.ContainsFunc(device.IPAddresses, address.Equal)
+			})
+		}
+		for index := range segment.Devices {
+			device := &segment.Devices[index]
+			if device.MapToIP != nil {
+				outside = append(outside, device.Name+" (map_to_ip)")
+			}
+			if device.DNSConfig != nil && slices.ContainsFunc(device.DNSConfig.Forwarders, outsideAddress) {
+				outside = append(outside, device.Name+" (dns forwarders)")
+			}
+		}
+	}
+	return outside
+}
+
 // askUpstream answers response from the real resolvers in upstreams and hands
 // it to reply. The exchange runs off the packet loop; a query beyond the
 // in-flight cap, or one no resolver answers, is answered SERVFAIL, which is
@@ -191,10 +214,13 @@ func (h *DNSHandler) queryUpstream(
 
 // answerQuery builds the response to query from serverDevice's records and
 // forwarders and hands it to reply: at once when the simulation answers it,
-// later when a real upstream resolver has to be asked.
+// later when a real upstream resolver has to be asked. None is asked for a
+// Wi-Fi client: that one gets the answer of a server whose upstream is
+// unreachable.
 func (h *DNSHandler) answerQuery(
-	query *layers.DNS, serverDevice *config.Device, debugLevel, serial int, reply func(*layers.DNS),
+	query *layers.DNS, serverDevice *config.Device, debugLevel int, pkt *Packet, reply func(*layers.DNS),
 ) {
+	serial := pkt.SerialNumber
 	response := &layers.DNS{
 		ID:           query.ID,
 		QR:           true,
@@ -230,6 +256,12 @@ func (h *DNSHandler) answerQuery(
 		return
 	}
 
+	if pkt.onAir {
+		h.stack.refuseOutside(pkt)
+		response.AA, response.ResponseCode = false, layers.DNSResponseCodeServFail
+		reply(response)
+		return
+	}
 	h.askUpstream(response, upstreams, debugLevel, serial, reply)
 }
 

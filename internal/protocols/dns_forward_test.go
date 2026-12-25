@@ -17,7 +17,7 @@ import (
 // from the simulation and later from a real upstream.
 func answerNow(h *DNSHandler, query *layers.DNS, server *config.Device, serial int) *layers.DNS {
 	replies := make(chan *layers.DNS, 1)
-	h.answerQuery(query, server, 0, serial, func(response *layers.DNS) { replies <- response })
+	h.answerQuery(query, server, 0, &Packet{SerialNumber: serial}, func(response *layers.DNS) { replies <- response })
 	select {
 	case response := <-replies:
 		return response

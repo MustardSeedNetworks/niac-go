@@ -14,13 +14,15 @@ import (
 type fragmentDomain struct {
 	vlan   int
 	device *config.Device
+	// onAir keeps a Wi-Fi client from adding to what a wired one sends.
+	onAir bool
 }
 
 func (h *IPHandler) reassembleIPv4(pkt *Packet, fragment *layers.IPv4, devices []*config.Device) (*layers.IPv4, bool) {
 	if len(devices) != 1 {
 		return fragment, false
 	}
-	domain := fragmentDomain{vlan: pkt.VLAN, device: devices[0]}
+	domain := fragmentDomain{vlan: pkt.VLAN, device: devices[0], onAir: pkt.onAir}
 	now := h.now()
 	h.defragMu.Lock()
 	defragger := h.defraggers[domain]

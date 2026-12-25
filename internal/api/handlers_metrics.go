@@ -71,6 +71,13 @@ func writeBasicMetrics(w io.Writer, stats *protocols.Statistics, deviceCount int
 	)
 	writePrometheusMetric(
 		w,
+		"niac_wifi_client_outside_refused_total",
+		"Packets of Wi-Fi clients that were not passed on to a real computer",
+		"counter",
+		stats.AirOutsideRefused,
+	)
+	writePrometheusMetric(
+		w,
 		"niac_unlisted_neighbor_frames_total",
 		"Discovery frames from neighbors beyond the limit of a device's list",
 		"counter",

@@ -81,6 +81,9 @@ const (
 	// CodeOpenNetwork is a warning, never a refusal: a radio on the air
 	// carries a network without a password.
 	CodeOpenNetwork DiagnosticCode = "open_network"
+	// CodeWiredOnlyServices is a warning, never a refusal: a device passes
+	// packets on to a real computer, and does not do it for Wi-Fi clients.
+	CodeWiredOnlyServices DiagnosticCode = "wired_only_services"
 )
 
 // bindingDiagnosticCodes are the findings that describe a physical deployment

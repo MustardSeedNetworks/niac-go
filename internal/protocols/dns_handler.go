@@ -48,7 +48,7 @@ func (h *DNSHandler) HandleQuery(
 		return
 	}
 	clientIP, clientPort, vlan, serial := ipLayer.SrcIP, udpLayer.SrcPort, pkt.VLAN, pkt.SerialNumber
-	h.answerQuery(dns, serverDevice, debugLevel, serial, func(response *layers.DNS) {
+	h.answerQuery(dns, serverDevice, debugLevel, pkt, func(response *layers.DNS) {
 		h.sendAndLogResponse(serverDevice, response, serverIP, clientIP, identity.source, identity.destination,
 			clientPort, vlan, debugLevel, serial)
 	})
@@ -323,7 +323,7 @@ func (h *DNSHandler) HandleQueryV6(
 
 	srcMAC := h.stack.replySourceMAC(pkt, serverDevice)
 	clientIP, clientPort, vlan, serial := ipv6.SrcIP, udpLayer.SrcPort, pkt.VLAN, pkt.SerialNumber
-	h.answerQuery(dns, serverDevice, debugLevel, serial, func(response *layers.DNS) {
+	h.answerQuery(dns, serverDevice, debugLevel, pkt, func(response *layers.DNS) {
 		h.sendAndLogResponseV6(response, serverIP, clientIP, srcMAC, dstMAC, clientPort, vlan, debugLevel, serial)
 	})
 }

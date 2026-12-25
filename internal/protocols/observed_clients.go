@@ -128,6 +128,16 @@ func (t *observedClientTable) onWire(mac string) bool {
 	return seen && !entry.onAir
 }
 
+// leftAir removes a client that left Wi-Fi, unless it was last heard on the
+// wire.
+func (t *observedClientTable) leftAir(mac string) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if entry, seen := t.entries[mac]; seen && entry.onAir {
+		delete(t.entries, mac)
+	}
+}
+
 func (t *observedClientTable) cleanupExpired() {
 	now := t.now()
 
@@ -220,13 +230,21 @@ func (s *Stack) recordObservedClient(pkt *Packet) {
 		vlan = pkt.VLAN
 	}
 
-	placed := pkt.onAir // there are only as many as the radios take
-	if !pkt.onAir {
+	placed := false
+	if pkt.onAir {
+		// One that has left meanwhile is not listed again. The lock keeps it
+		// from leaving in between.
+		s.air.mu.RLock()
+		defer s.air.mu.RUnlock()
+		if _, joined := s.air.stations[src.String()]; !joined {
+			return
+		}
+	} else {
 		s.air.heardOnWire(src)
 		s.placeObservedClient(src)
-	}
-	if !pkt.onAir && s.fabric != nil && s.fabric.placement != nil {
-		_, placed = s.fabric.placement.lookup(src.String())
+		if s.fabric != nil && s.fabric.placement != nil {
+			_, placed = s.fabric.placement.lookup(src.String())
+		}
 	}
 	if !s.observedClients.observe(src, sourceAddressClaimedBy(pkt), vlan, placed, pkt.onAir) {
 		s.recordUnlistedClientFrame()

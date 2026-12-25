@@ -218,6 +218,9 @@ type Statistics struct {
 	// UnlistedClientFrames counts frames from clients the full table of
 	// attached clients did not take. They were handled like any other.
 	UnlistedClientFrames uint64
+	// AirOutsideRefused counts packets of Wi-Fi clients that a device would have
+	// passed on to a real computer.
+	AirOutsideRefused uint64
 	// UnlistedNeighborFrames counts frames from neighbors that a device had no
 	// room to list.
 	UnlistedNeighborFrames uint64
@@ -683,6 +686,7 @@ func (s *Stack) GetStats() Statistics {
 		UDPProxyOverloadDrops:  s.stats.UDPProxyOverloadDrops,
 		UnlistedNeighborFrames: s.stats.UnlistedNeighborFrames,
 		UnlistedClientFrames:   s.stats.UnlistedClientFrames,
+		AirOutsideRefused:      s.stats.AirOutsideRefused,
 	}
 }
 

@@ -286,6 +286,10 @@ func (h *UDPHandler) proxyToMap(device *config.Device, ipLayer *layers.IPv4, udp
 	if device == nil || device.MapToIP == nil {
 		return
 	}
+	if pkt.onAir {
+		h.stack.refuseOutside(pkt)
+		return
+	}
 	identity, ok := h.stack.replyEthernet(pkt, device)
 	if !ok {
 		return

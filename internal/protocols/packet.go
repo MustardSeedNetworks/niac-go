@@ -121,6 +121,7 @@ func (p *Packet) Clone() *Packet {
 		hostEgressNetwork:    p.hostEgressNetwork,
 		VLAN:                 p.VLAN,
 		VLANTagged:           p.VLANTagged,
+		onAir:                p.onAir,
 		fabricReplySourceMAC: cloneMAC(p.fabricReplySourceMAC),
 		fabricFirstHopIP:     append(net.IP(nil), p.fabricFirstHopIP...),
 		fabricFirstHopMAC:    cloneMAC(p.fabricFirstHopMAC),

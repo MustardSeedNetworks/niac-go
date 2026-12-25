@@ -105,7 +105,8 @@ func hostShutOut(t *testing.T, accessPoint string) {
 	filters := root(t, "tc", "filter", "show", "dev", accessPoint, "ingress")
 	address := root(t, "ip", "address", "show", "dev", accessPoint)
 	apart := strings.Contains(queues, "blackhole") && strings.Contains(queues, "ingress") &&
-		strings.Contains(filters, "protocol all") && strings.Contains(filters, "matchall") && strings.Contains(filters, "drop")
+		strings.Contains(filters, "protocol all") && strings.Contains(filters, "matchall") &&
+		strings.Contains(filters, "drop")
 	silent := regexp.MustCompile(`qdisc blackhole.*\n.*\(dropped 0,`).MatchString(queues)
 	if apart && silent && !strings.Contains(address, "inet") {
 		return
@@ -251,7 +252,7 @@ func TestVirtualRadio_AClientUsesTheSimulation(t *testing.T) {
 		t.Errorf("frames from the wire are on the air:\n%s", got)
 	}
 
-	hostHearsNothing(t, laptop, onAir[radios[0].bssid], radios[0].bssid)
+	hostHearsNothing(t, d, laptop, onAir[radios[0].bssid], radios[0].bssid)
 	hostShutOut(t, onAir[radios[0].bssid])
 
 	// It walks to the next access point. Its address stays, and the first
@@ -299,8 +300,9 @@ func isolated(t *testing.T, accessPoint string) {
 // host really has, through the access point. Without the filter they arrive,
 // which shows that it is the filter that stops them. The kernel's check of
 // where a sender belongs is off meanwhile, as on hosts that do not use it: it
-// would stop them as well.
-func hostHearsNothing(t *testing.T, laptop client, accessPoint, bssid string) {
+// would stop them as well. The daemon stands still while the filter is away, or
+// it would take the access point off the air.
+func hostHearsNothing(t *testing.T, d *radioDaemon, laptop client, accessPoint, bssid string) {
 	t.Helper()
 	listener, err := net.ListenPacket("udp4", "0.0.0.0:0")
 	if err != nil {
@@ -332,12 +334,55 @@ func hostHearsNothing(t *testing.T, laptop client, accessPoint, bssid string) {
 		t.Error("a client reached a program of the host")
 	}
 	filter := []string{"dev", accessPoint, "ingress"}
+	root(t, "pkill", "-STOP", "-f", "^"+d.niac+" daemon")
+	defer root(t, "pkill", "-CONT", "-f", "^"+d.niac+" daemon")
 	root(t, append([]string{"tc", "filter", "del"}, filter...)...)
 	if !arrives() {
 		t.Error("without the filter nothing arrives either, so this proves nothing")
 	}
 	root(t, append(append([]string{"tc", "filter", "add"}, filter...), "matchall", "action", "drop")...)
 	laptop.run(t, "ip", "neighbor", "del", "192.0.2.200", "dev", scannerRadio)
+}
+
+// TestVirtualRadio_OpenToTheHostIsTakenOff removes one after the other what
+// keeps the host and the clients apart. Each time that access point is gone,
+// the status says why, and everything else goes on.
+func TestVirtualRadio_OpenToTheHostIsTakenOff(t *testing.T) {
+	useOnce(t)
+	wire := managementWire(t)
+	radios := threeRadios()[:2]
+	d := newRadioDaemonOn(t, wire, radios)
+	d.author(t, radios)
+	before := hostRadios(t)
+	if out, ok := d.start(radios); !ok {
+		t.Fatalf("start refused:\n%s", out)
+	}
+	onAir := accessPoints(t)
+	for index, step := range []struct{ kind, reason string }{
+		{"filter", "the filter that drops what clients send to the host"},
+		{"qdisc", "the queue that discards what the host sends"},
+	} {
+		accessPoint := onAir[radios[index].bssid]
+		place := map[string]string{"filter": "ingress", "qdisc": "root"}[step.kind]
+		root(t, "tc", step.kind, "del", "dev", accessPoint, place)
+		removed := time.Now()
+		eventually(t, accessPoint+" to go", func() (string, bool) {
+			out, err := exec.Command("ip", "link", "show", accessPoint).CombinedOutput()
+			return string(out), err != nil
+		})
+		t.Logf("without the %s it took %v", step.kind, time.Since(removed))
+		eventually(t, "the reason in the status", func() (string, bool) {
+			status := d.status(t)
+			return status, strings.Contains(status, fmt.Sprintf("ap-%d", index)) &&
+				strings.Contains(status, step.reason)
+		})
+		client("").reaches(t, "192.0.2.1")
+		if index == 0 {
+			hostShutOut(t, onAir[radios[1].bssid])
+		}
+	}
+	d.stop(t)
+	sameHost(t, before)
 }
 
 // TestNetworkdRadio has systemd-networkd manage everything it sees, as a
