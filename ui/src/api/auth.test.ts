@@ -66,8 +66,9 @@ describe('first-run and recovery wire', () => {
   it('posts the shared complete requests', async () => {
     mockFetch.mockResolvedValueOnce(json({ scope: 'admin', username: 'ops' }));
     await completeSetup({ code: 'ABCD-EFGH', username: 'ops', password: 'pw', updates: 'off' });
-    mockFetch.mockResolvedValueOnce(new Response(null, { status: 204 }));
-    await completeRecovery({ token: 'tok', password: 'pw' });
+    const kept = { apiTokens: 2, apiTokensInFile: true };
+    mockFetch.mockResolvedValueOnce(json(kept));
+    await expect(completeRecovery({ token: 'tok', password: 'pw' })).resolves.toEqual(kept);
 
     const bodies = mockFetch.mock.calls.map(([, init]) => JSON.parse(String(init?.body)));
     expect(bodies).toEqual([

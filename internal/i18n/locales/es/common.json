@@ -70,13 +70,16 @@
         "start": "Usar una llave de acceso",
         "unsupported": "Este navegador no puede usar llaves de acceso. Vuelva a iniciar sesión para ver cómo restablecer la contraseña desde el equipo de NIAC."
       },
+      "startTokenKept": "El token de API con el que se inició NIAC sigue funcionando. Para anularlo, cambie NIAC_API_TOKEN o --api-token en el equipo de NIAC y reinicie NIAC.",
       "submit": "Restablecer la contraseña",
       "submitting": "Restableciendo...",
       "subtitle": "Elija una nueva contraseña de administrador. Se borran los segundos factores y todas las sesiones abiertas.",
       "title": "Restablecer la contraseña",
       "tokenHint": "El comando de arriba muestra el token de recuperación en el equipo de NIAC. Es válido hasta las {{time}}.",
       "tokenInvalid": "Ese token de recuperación no coincide o ha caducado.",
-      "tokenLabel": "Token de recuperación"
+      "tokenLabel": "Token de recuperación",
+      "tokensKept_one": "{{count}} token de API sigue funcionando. Para anularlo, ejecute estos comandos como administrador en el equipo de NIAC: \"niac token list\" muestra su nombre y \"niac token revoke --name NOMBRE\" lo elimina.",
+      "tokensKept_other": "{{count}} tokens de API siguen funcionando. Para anular uno, ejecute estos comandos como administrador en el equipo de NIAC: \"niac token list\" muestra los nombres y \"niac token revoke --name NOMBRE\" elimina uno."
     },
     "sessionExpired": "Su sesión ha terminado. Vuelva a iniciar sesión.",
     "setup": {

@@ -192,8 +192,18 @@ sudo -u niac touch /var/lib/niac/.niac/auth-recovery/recover   # Linux package
 
 The page then offers "Forgot password?" and names the token file
 (`auth-recovery/recovery-token`, valid for 15 minutes). Recovery sets the new
-password, removes any second factors and ends every browser session. API
-tokens are not affected.
+password, removes any second factors and ends every browser session.
+
+Neither way stops the API tokens, because scripts use them. The page says at the
+end how many still work. If one may be in the wrong hands, remove it on the host:
+
+```bash
+sudo niac token list                  # the names
+sudo niac token revoke --name <name>
+```
+
+A token given as `NIAC_API_TOKEN` or `--api-token` is not in that list. Change it
+there and restart the daemon.
 
 ### API tokens and the local CLI
 

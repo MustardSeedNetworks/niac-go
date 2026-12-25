@@ -167,7 +167,7 @@ func (s *Server) handleRecoveryComplete(w http.ResponseWriter, r *http.Request) 
 	case err == nil:
 		authlog.Succeeded(r.Context(), s.logger, r, authlog.EventRecovery, s.clientIP(r), username)
 		s.republishCLITokenAfter(r.Context(), "recovery")
-		w.WriteHeader(http.StatusNoContent)
+		s.writeRecovered(w, r)
 	case errors.Is(err, recovery.ErrMismatch), errors.Is(err, recovery.ErrExpired),
 		errors.Is(err, recovery.ErrNoToken), errors.Is(err, account.ErrUnclaimed):
 		authlog.Forbidden(r.Context(), s.logger, r, authlog.ReasonCredentials, s.clientIP(r), "")
@@ -178,6 +178,20 @@ func (s *Server) handleRecoveryComplete(w http.ResponseWriter, r *http.Request) 
 	default:
 		s.accountFailure(w, r, err)
 	}
+}
+
+// RecoveryCompleteResponse is what a password recovery leaves in force: API
+// tokens are not the human account's, so they keep working.
+type RecoveryCompleteResponse struct {
+	APITokens int `json:"apiTokens"`
+	// APITokensInFile is true for the tokens `niac token revoke` removes, and
+	// false for the one the daemon was started with.
+	APITokensInFile bool `json:"apiTokensInFile"`
+}
+
+func (s *Server) writeRecovered(w http.ResponseWriter, r *http.Request) {
+	resolver().WriteJSON(w, r, http.StatusOK,
+		RecoveryCompleteResponse{APITokens: s.tokens.Len(), APITokensInFile: s.cfg.TokenFile != ""})
 }
 
 // startSession sets the session cookies and reports who is signed in, in the

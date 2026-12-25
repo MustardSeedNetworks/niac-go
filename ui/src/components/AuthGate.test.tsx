@@ -325,7 +325,7 @@ describe('AuthGate', () => {
       },
       expiresAt: '2026-12-17T18:30:00Z',
     });
-    mocks.completeRecovery.mockResolvedValueOnce(undefined);
+    mocks.completeRecovery.mockResolvedValueOnce({ apiTokens: 2, apiTokensInFile: true });
     renderGate();
 
     fireEvent.click(await screen.findByTestId('login-forgot'));
@@ -342,7 +342,9 @@ describe('AuthGate', () => {
     type('confirm-password', PASSWORD);
     fireEvent.click(screen.getByTestId('recovery-submit'));
 
-    expect(await screen.findByTestId('login-notice')).toHaveTextContent('auth.recovery.done');
+    expect(await screen.findByTestId('login-notice')).toHaveTextContent(
+      'auth.recovery.done auth.recovery.tokensKept',
+    );
     expect(mocks.completeRecovery).toHaveBeenCalledWith({ token: 'tok', password: PASSWORD });
   });
 

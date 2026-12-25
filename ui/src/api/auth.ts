@@ -97,8 +97,15 @@ export async function loginTotp(challenge: string, code: string, signal?: AbortS
   resetSession();
 }
 
+/** The API tokens that still work after a recovery, which stops none of them. */
+export interface KeptTokens {
+  apiTokens: number;
+  /** In the token file, where `niac token revoke` removes them; else the daemon was started with it. */
+  apiTokensInFile: boolean;
+}
+
 export const completeRecovery = (request: RecoveryCompleteRequest) =>
-  call<void>('/api/v1/recovery/complete', {
+  call<KeptTokens>('/api/v1/recovery/complete', {
     method: 'POST',
     body: JSON.stringify(request),
   });
@@ -156,11 +163,12 @@ export async function finishPasskeyRecovery(
 export async function completePasskeyRecovery(
   request: PasskeyRecoveryCompleteRequest,
   signal: AbortSignal,
-): Promise<void> {
-  await call<void>('/api/v1/recovery/passkey/complete', {
+): Promise<KeptTokens> {
+  const kept = await call<KeptTokens>('/api/v1/recovery/passkey/complete', {
     method: 'POST',
     body: JSON.stringify(request),
     signal,
   });
   resetSession();
+  return kept;
 }

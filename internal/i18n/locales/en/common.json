@@ -98,13 +98,16 @@
         "start": "Use a passkey",
         "unsupported": "This browser cannot use passkeys. Go back to sign in to see how to reset the password from the NIAC host."
       },
+      "startTokenKept": "The API token NIAC was started with still works. To stop it, change NIAC_API_TOKEN or --api-token on the NIAC host and restart NIAC.",
       "submit": "Reset password",
       "submitting": "Resetting...",
       "subtitle": "Choose a new administrator password. Second factors and every open session are cleared.",
       "title": "Reset password",
       "tokenHint": "The command above shows the recovery token on the NIAC host. It works until {{time}}.",
       "tokenInvalid": "That recovery token does not match or has expired.",
-      "tokenLabel": "Recovery token"
+      "tokenLabel": "Recovery token",
+      "tokensKept_one": "{{count}} API token still works. To stop it, run these commands as an administrator on the NIAC host: \"niac token list\" shows its name, \"niac token revoke --name NAME\" removes it.",
+      "tokensKept_other": "{{count}} API tokens still work. To stop one, run these commands as an administrator on the NIAC host: \"niac token list\" shows the names, \"niac token revoke --name NAME\" removes one."
     },
     "sessionExpired": "Your session has ended. Sign in again.",
     "setup": {

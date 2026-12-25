@@ -24,6 +24,7 @@ import { ActionFailure } from '../ui/ActionFailure';
 import { warnOnce } from '../utils/diagnostics';
 import { RecoveryForm } from './auth/AuthForms';
 import { PasskeyRecoveryPage } from './auth/PasskeyRecoveryPage';
+import { recoveredText } from './auth/recoveredText';
 import { SetupPage } from './auth/SetupPage';
 import { SignInPage } from './auth/SignInPage';
 
@@ -210,8 +211,8 @@ export function AuthGate({ children, setupCode }: AuthGateProps): ReactElement {
       return (
         <RecoveryForm
           status={state.recovery}
-          onRecovered={() => {
-            setNotice(t('auth.recovery.done'));
+          onRecovered={(kept) => {
+            setNotice(recoveredText(t, kept));
             setState({ step: 'login', recovery: null });
           }}
           onBack={() => setState({ step: 'login', recovery: state.recovery })}
