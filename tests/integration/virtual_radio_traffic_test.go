@@ -96,21 +96,26 @@ func accessPoints(t *testing.T) map[string]string {
 }
 
 // hostShutOut checks that what keeps the host and the clients apart is still
-// there, whatever ran on this host meanwhile. An address on the access point is
-// harmless then, but a program of this host put it there: the journal names it.
+// there, whatever ran on this host meanwhile. A program of this host that gave the
+// access point an address or sent something there does no harm then, but it is
+// shown who it was.
 func hostShutOut(t *testing.T, accessPoint string) {
 	t.Helper()
-	queues := root(t, "tc", "qdisc", "show", "dev", accessPoint)
+	queues := root(t, "tc", "-s", "qdisc", "show", "dev", accessPoint)
 	filters := root(t, "tc", "filter", "show", "dev", accessPoint, "ingress")
 	address := root(t, "ip", "address", "show", "dev", accessPoint)
 	apart := strings.Contains(queues, "blackhole") && strings.Contains(queues, "ingress") &&
-		strings.Contains(filters, "matchall") && strings.Contains(filters, "drop")
-	if apart && !strings.Contains(address, "inet") {
+		strings.Contains(filters, "protocol all") && strings.Contains(filters, "matchall") && strings.Contains(filters, "drop")
+	silent := strings.Count(queues, "dropped 0,") == strings.Count(queues, "dropped ")
+	if apart && silent && !strings.Contains(address, "inet") {
 		return
 	}
 	status, _ := client("").try("networkctl", "status", "--no-pager", accessPoint)
 	journal, _ := client("").try("journalctl", "--since", "-1min", "--no-pager")
-	t.Logf("%s\n%s\n%s\n%s\n%s", address, queues, filters, status, journal)
+	datagrams := root(t, "ss", "-uanp")
+	packets := root(t, "ss", "-0", "-anp")
+	seen := []string{address, queues, filters, status, datagrams, packets, journal}
+	t.Log(strings.Join(seen, "\n"))
 	if !apart {
 		t.Errorf("the host and the clients are not kept apart on %s", accessPoint)
 	}

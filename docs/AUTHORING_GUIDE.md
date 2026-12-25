@@ -592,8 +592,9 @@ channel is allowed and the radio is switched on shows at the start.
 - **NIAC never interrupts the host's own Wi-Fi.** An adapter that is connected,
   has an address or is listening in monitor mode is refused.
 - **NetworkManager and systemd-networkd must leave interfaces named `niac*`
-  alone.** NetworkManager turns the access point back into a client, and
-  systemd-networkd asks for an address on it. The Linux package installs
+  alone.** NetworkManager turns the access point back into a client.
+  systemd-networkd configures it when one of the host's `.network` files matches
+  Wi-Fi interfaces or every interface. The Linux package installs
   `/usr/lib/NetworkManager/conf.d/90-niac.conf` and
   `/usr/lib/systemd/network/05-niac.network` for that. If you run NIAC another
   way, copy them from `deploy/networkmanager` and `deploy/networkd`, then run
