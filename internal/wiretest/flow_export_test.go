@@ -57,6 +57,8 @@ func TestFlowsReachACollectorOnTheWire(t *testing.T) {
 			if rate < 1000 {
 				continue // the management interface: this test's own requests
 			}
+			t.Logf("%s interface %d: nfdump %.0f packets a second, SNMP %.0f, difference %+.2f%%",
+				address, index, exported, rate, (exported/rate-1)*100)
 			if math.Abs(exported-rate) > rate/20 {
 				t.Errorf("%s interface %d: flows carry %.0f packets a second, SNMP counts %.0f",
 					address, index, exported, rate)

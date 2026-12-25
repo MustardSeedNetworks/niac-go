@@ -1,12 +1,14 @@
-//go:build integration
+//go:build linux && integration
 
 package flows_test
 
 import (
 	"context"
+	"encoding/binary"
 	"encoding/csv"
 	"fmt"
 	"net"
+	"net/netip"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -53,7 +55,7 @@ func TestNfdumpReadsBothFormats(t *testing.T) {
 	}
 }
 
-func collectWithNfdump(t *testing.T, datagrams [][]byte) []string {
+func collectWithNfdump(t *testing.T, datagrams []flows.Datagram) []string {
 	t.Helper()
 	reserved, err := net.ListenPacket("udp4", "127.0.0.1:0")
 	if err != nil {
@@ -72,22 +74,30 @@ func collectWithNfdump(t *testing.T, datagrams [][]byte) []string {
 	if err = collector.Start(); err != nil {
 		t.Fatal(err)
 	}
-	// nfcapd says nothing once it listens.
-	time.Sleep(2 * time.Second)
+	waitForSocket(ctx, t, address, func(udpSocket) bool { return true })
 	connection, err := net.Dial("udp4", address)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer func() { _ = connection.Close() }()
 	for _, datagram := range datagrams {
-		if _, err = connection.Write(datagram); err != nil {
+		if _, err = connection.Write(datagram.Data); err != nil {
 			t.Fatalf("send to nfcapd: %v", err)
 		}
-		time.Sleep(time.Millisecond)
 	}
-	time.Sleep(time.Second)
-	_ = collector.Process.Signal(os.Interrupt)
-	_ = collector.Wait()
+	waitForSocket(ctx, t, address, func(socket udpSocket) bool {
+		if socket.dropped != "0" {
+			t.Fatalf("nfcapd's socket dropped %s datagrams", socket.dropped)
+		}
+		return socket.unread == "00000000"
+	})
+	// nfcapd ends the datagram it is reading, writes its file and exits.
+	if err = collector.Process.Signal(os.Interrupt); err != nil {
+		t.Fatal(err)
+	}
+	if err = collector.Wait(); err != nil {
+		t.Fatalf("nfcapd: %v\n%s", err, log.String())
+	}
 
 	files, _ := filepath.Glob(filepath.Join(directory, "nfcapd.*"))
 	if len(files) != 1 {
@@ -99,6 +109,33 @@ func collectWithNfdump(t *testing.T, datagrams [][]byte) []string {
 		t.Fatalf("nfdump: %v", err)
 	}
 	return nfdumpFlows(t, string(output))
+}
+
+type udpSocket struct{ unread, dropped string }
+
+// waitForSocket waits until Linux shows the socket on address as wanted: nfcapd
+// says neither when it listens nor when it has read everything.
+func waitForSocket(ctx context.Context, t *testing.T, address string, wanted func(udpSocket) bool) {
+	t.Helper()
+	endpoint := netip.MustParseAddrPort(address)
+	local := fmt.Sprintf("%08X:%04X", binary.NativeEndian.Uint32(endpoint.Addr().AsSlice()), endpoint.Port())
+	for ; ctx.Err() == nil; time.Sleep(10 * time.Millisecond) {
+		table, err := os.ReadFile("/proc/net/udp")
+		if err != nil {
+			t.Fatal(err)
+		}
+		for line := range strings.Lines(string(table)) {
+			fields := strings.Fields(line)
+			if len(fields) < 13 || fields[1] != local {
+				continue
+			}
+			_, unread, _ := strings.Cut(fields[4], ":")
+			if wanted(udpSocket{unread: unread, dropped: fields[12]}) {
+				return
+			}
+		}
+	}
+	t.Fatalf("nfcapd's socket on %s: %v", address, ctx.Err())
 }
 
 // nfdumpFlows brings nfdump's columns into the form of the flows sent.
