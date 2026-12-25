@@ -59,12 +59,13 @@ if [ -x /usr/bin/niac ]; then
     trap - EXIT HUP INT TERM
 fi
 
-# Remove the system trust `sudo niac install-ca` added, while the certificate
-# and its trust record are still on disk. Only a recorded trust is removed, so
-# a host that never trusted the certificate is left alone.
-if [ -x /usr/bin/niac ] && [ -f /var/lib/niac-trust/trusted-root.crt ]; then
+# Remove the system trust `sudo niac install-ca` added, while the binary that
+# knows how is still installed. Not trusted is not an error, and a failure does
+# not stop the removal, but whatever it says is shown: it names certificates that
+# stay trusted.
+if [ -x /usr/bin/niac ]; then
     /usr/bin/niac install-ca --uninstall ||
-        echo "NIAC's certificate is still in the system trust store; remove /usr/local/share/ca-certificates/niac-root.crt (or the update-ca-trust anchor) by hand." >&2
+        echo "NIAC's certificate may still be in the system trust store; if it is, remove /usr/local/share/ca-certificates/niac-root.crt (or the update-ca-trust anchor) by hand." >&2
 fi
 
 if command -v systemctl >/dev/null 2>&1; then
