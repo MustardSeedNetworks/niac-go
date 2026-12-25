@@ -3,6 +3,7 @@
 package api
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"net/http"
@@ -27,6 +28,11 @@ type UpdateSettings struct {
 	Source string      `json:"source"`
 }
 
+// UpdateRollbackRequest names the version the administrator was shown and confirmed.
+type UpdateRollbackRequest struct {
+	Version string `json:"version"`
+}
+
 // UpdateSettingsRequest sets the update mode. The source is set only on the
 // host, with `niac update --source`.
 type UpdateSettingsRequest struct {
@@ -44,7 +50,11 @@ type UpdateState struct {
 	// CutShort is an attempt that began and never ended, by a power failure say.
 	CutShort       bool `json:"cutShort"`
 	RequestPending bool `json:"requestPending"`
-	RunActive      bool `json:"runActive"`
+	// RollbackPending is a pending request to go back, not to install.
+	RollbackPending bool `json:"rollbackPending"`
+	// Rollback is the last update, while it can be taken back.
+	Rollback  *update.RollbackPoint `json:"rollback"`
+	RunActive bool                  `json:"runActive"`
 }
 
 // openUpdateChecker builds the look for a newer release (ADR 0012) over the
@@ -84,11 +94,20 @@ func (s *Server) registerUpdateRoutes(reg *route.Registrar) {
 			CSRF:    true,
 			Scope:   scopeAdmin,
 		},
-		// Installing changes the host, so it takes a password step-up like
+		// Installing and going back change the host, so they take a password step-up like
 		// every other host action (ADR 0010).
 		{
 			Path:    "/api/v1/update/install",
 			Handler: s.requireStepUp(s.handleUpdateInstall),
+			Auth:    true,
+			Methods: []string{http.MethodPost},
+			Limiter: limitWrite,
+			CSRF:    true,
+			Scope:   scopeAdmin,
+		},
+		{
+			Path:    "/api/v1/update/rollback",
+			Handler: s.requireStepUp(s.handleUpdateRollback),
 			Auth:    true,
 			Methods: []string{http.MethodPost},
 			Limiter: limitWrite,
@@ -207,28 +226,106 @@ func (s *Server) handleUpdateInstall(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	user := auth.UserFromContext(r.Context())
-	err = update.SaveRequest(s.cfg.DataDir, update.Request{
-		Action:      update.ActionInstall,
-		Trigger:     update.TriggerRequest,
-		RequestedAt: time.Now().UTC(),
-		By:          user,
-	})
+	err = s.requestUpdateLocked(r.Context(), update.Request{Action: update.ActionInstall, By: user})
 	s.updateMu.Unlock()
 	if err != nil {
-		writeAPIError(w, r, apierr.Wrap(err, apierr.Internal, "The install request could not be saved.",
-			"Check that the service account can write its data directory; the service log names the file."))
+		writeAPIError(w, r, err)
 		return
 	}
 	s.logger.InfoContext(r.Context(), "update requested",
 		"event", "update.requested", "user", user, "running", avail.Running, "latest", avail.Latest,
 		"run_active", s.runActive())
-	if s.startUpdateTrigger != nil {
-		if err = s.startUpdateTrigger(r.Context()); err != nil {
-			s.logger.WarnContext(r.Context(), "the update trigger did not start; its daily run takes the request",
-				"event", "update.trigger_failed", "error", err)
-		}
-	}
 	s.writeUpdateState(w, r, http.StatusAccepted)
+}
+
+// handleUpdateRollback asks the root-owned update trigger to restore the release,
+// and the data, from before the last update. The verb restores only what it kept
+// itself, and the request is refused if that is no longer the version the
+// administrator confirmed. It needs no network, so updates may be off.
+func (s *Server) handleUpdateRollback(w http.ResponseWriter, r *http.Request) {
+	if s.updates == nil {
+		writeAPIError(w, r, errDaemonRequired)
+		return
+	}
+	var req UpdateRollbackRequest
+	if !decodeJSONStrict(w, r, &req, MaxRequestBodySize) {
+		return
+	}
+	point, found, err := update.LoadRollbackPoint(s.cfg.DataDir)
+	switch {
+	case err != nil:
+		writeAPIError(w, r, updateFileUnreadable(err))
+		return
+	case !found:
+		writeAPIError(w, r, apierr.New(apierr.Conflict, "There is no update to take back.",
+			"NIAC keeps the previous version after an update, until it is used."))
+		return
+	case point.Version != req.Version:
+		writeAPIError(w, r, apierr.New(apierr.Conflict,
+			fmt.Sprintf("NIAC would go back to %s now, not to the version you confirmed.", point.Version),
+			"Check that this is the version you want, then roll back again."))
+		return
+	case s.runActive():
+		// The updater refuses it too, but only this can say so at once.
+		writeAPIError(w, r, apierr.New(apierr.Conflict, "A simulation is running.",
+			"Stop the simulation, then roll back."))
+		return
+	}
+	user := auth.UserFromContext(r.Context())
+	s.updateMu.Lock()
+	err = s.requestUpdateLocked(r.Context(),
+		update.Request{Action: update.ActionRollback, By: user, Version: point.Version})
+	s.updateMu.Unlock()
+	if err != nil {
+		writeAPIError(w, r, err)
+		return
+	}
+	s.logger.InfoContext(r.Context(), "update rollback requested",
+		"event", "update.rollback_requested", "user", user,
+		"running", point.ReplacedBy, "restores", point.Version, "since", point.At)
+	s.writeUpdateState(w, r, http.StatusAccepted)
+}
+
+// updateStartTimeout bounds starting the updater, which only asks the task
+// scheduler to run it.
+const updateStartTimeout = 10 * time.Second
+
+// requestUpdateLocked leaves a request for the updater, unless one waits already
+// (it would be lost), and starts the updater on it. If that fails it withdraws the
+// request: the updater's daily run would take one left behind, and a rollback then
+// discards everything saved since. Callers hold updateMu.
+func (s *Server) requestUpdateLocked(ctx context.Context, req update.Request) error {
+	_, waiting, err := update.PendingRequest(s.cfg.DataDir)
+	if err != nil {
+		return updateFileUnreadable(err)
+	}
+	if waiting {
+		return errUpdateWaiting
+	}
+	req.Trigger, req.RequestedAt = update.TriggerRequest, time.Now().UTC()
+	if err = update.SaveRequest(s.cfg.DataDir, req); err != nil {
+		return apierr.Wrap(err, apierr.Internal, "The update request could not be saved.",
+			"Check that the service account can write its data directory; the service log names the file.")
+	}
+	if s.startUpdateTrigger == nil {
+		return nil
+	}
+	// A browser that goes away must not stop the start halfway.
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), updateStartTimeout)
+	defer cancel()
+	if err = s.startUpdateTrigger(ctx); err == nil {
+		return nil
+	}
+	message, hint := "The updater could not be started. Nothing was changed.",
+		"Try again. If it fails again, install the newest NIAC package again on this computer."
+	if _, _, takeErr := update.TakeRequest(s.cfg.DataDir); takeErr != nil {
+		err = errors.Join(err, fmt.Errorf("withdraw the update request: %w", takeErr))
+		message, hint = "The updater could not be started, and the request could not be withdrawn.",
+			"The updater's daily run may still take it. The service log says why it could not be withdrawn."
+	}
+	s.logger.ErrorContext(ctx, "the updater did not start",
+		"event", "update.trigger_failed", "user", req.By, "action", string(req.Action), "error", err)
+	return apierr.Wrap(err, apierr.Internal, message, hint)
 }
 
 func (s *Server) writeUpdateState(w http.ResponseWriter, r *http.Request, status int) {
@@ -240,8 +337,25 @@ func (s *Server) writeUpdateState(w http.ResponseWriter, r *http.Request, status
 	resolver().WriteJSON(w, r, status, state)
 }
 
+// dropExpiredRollback ends a rollback that nothing on the host took. Only the
+// service can say so then, and the page would call it requested for good.
+func (s *Server) dropExpiredRollback() error {
+	s.updateMu.Lock()
+	defer s.updateMu.Unlock()
+	err := update.DropExpiredRollback(s.cfg.DataDir, s.cfg.Version)
+	if errors.Is(err, update.ErrRollbackRefused) {
+		s.logger.Warn("a rollback was not started in time, and does not wait",
+			"event", "update.rollback_refused", "reason", err)
+		return nil
+	}
+	return err
+}
+
 func (s *Server) updateState() (UpdateState, error) {
 	dataDir := s.cfg.DataDir
+	if err := s.dropExpiredRollback(); err != nil {
+		return UpdateState{}, updateFileUnreadable(err)
+	}
 	settings, err := update.LoadSettings(dataDir)
 	if err != nil {
 		return UpdateState{}, updateFileUnreadable(err)
@@ -263,8 +377,18 @@ func (s *Server) updateState() (UpdateState, error) {
 		state.LastAttempt = &status
 		state.CutShort = status.CutShort(time.Now())
 	}
-	if _, state.RequestPending, err = update.PendingRequest(dataDir); err != nil {
+	pending, requested, err := update.PendingRequest(dataDir)
+	if err != nil {
 		return UpdateState{}, updateFileUnreadable(err)
+	}
+	state.RequestPending = requested
+	state.RollbackPending = requested && pending.Action == update.ActionRollback
+	point, kept, err := update.LoadRollbackPoint(dataDir)
+	if err != nil {
+		return UpdateState{}, updateFileUnreadable(err)
+	}
+	if kept {
+		state.Rollback = &point
 	}
 	return state, nil
 }
@@ -274,6 +398,9 @@ func (s *Server) updateState() (UpdateState, error) {
 func (s *Server) runActive() bool {
 	return s.daemon != nil && s.daemon.GetStatus().Running
 }
+
+var errUpdateWaiting = apierr.New(apierr.Conflict, "An update or roll back is already waiting.",
+	"It runs once no simulation is running. Settings > About shows how it went; then ask again.")
 
 var errUpdateCheckOff = apierr.New(apierr.Conflict, "Updates are off.",
 	"Choose Check and notify in Settings > About, or run `sudo niac update --mode check` on the host.")

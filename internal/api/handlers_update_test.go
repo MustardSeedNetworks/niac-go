@@ -95,7 +95,9 @@ func TestUpdateRoutePolicy(t *testing.T) {
 	if read := manifest["/api/v1/update"]; !read.Auth || read.CSRF || read.Scope != "" {
 		t.Fatalf("GET /api/v1/update policy = %+v, want any authenticated caller", read)
 	}
-	for _, path := range []string{"/api/v1/update/settings", "/api/v1/update/check", "/api/v1/update/install"} {
+	for _, path := range []string{
+		"/api/v1/update/settings", "/api/v1/update/check", "/api/v1/update/install", "/api/v1/update/rollback",
+	} {
 		policy := manifest[path]
 		if !policy.Auth || !policy.CSRF || !policy.RateLimited || policy.Scope != scopeAdmin {
 			t.Errorf("%s policy = %+v, want auth + csrf + rate limit + admin scope", path, policy)
@@ -124,6 +126,9 @@ func TestUpdateScopes(t *testing.T) {
 			tokenstore.ScopeReadOnly: refused, tokenstore.ScopeReadWrite: refused, tokenstore.ScopeAdmin: http.StatusOK,
 		}},
 		{http.MethodPost, "/api/v1/update/install", "", map[tokenstore.TokenScope]int{
+			tokenstore.ScopeReadOnly: refused, tokenstore.ScopeReadWrite: refused, tokenstore.ScopeAdmin: refused,
+		}},
+		{http.MethodPost, "/api/v1/update/rollback", "", map[tokenstore.TokenScope]int{
 			tokenstore.ScopeReadOnly: refused, tokenstore.ScopeReadWrite: refused, tokenstore.ScopeAdmin: refused,
 		}},
 	}
@@ -371,12 +376,21 @@ func updateStepUpHarness(t *testing.T, latest string, settings update.Settings) 
 
 func (h *stepUpHarness) install(withStepUp bool) *httptest.ResponseRecorder {
 	h.t.Helper()
+	return h.askUpdate("install", withStepUp)
+}
+
+func (h *stepUpHarness) askUpdate(what string, withStepUp bool) *httptest.ResponseRecorder {
+	h.t.Helper()
 	header := map[string]string{"X-Csrf-Token": h.csrf}
 	if withStepUp {
 		_, grant, _ := h.stepUp(accountTestPassword)
 		header[StepUpHeader] = grant.Token
 	}
-	return h.do(http.MethodPost, "/api/v1/update/install", "", h.cookies, header)
+	body := ""
+	if what == "rollback" {
+		body = `{"version":"1.2.2"}`
+	}
+	return h.do(http.MethodPost, "/api/v1/update/"+what, body, h.cookies, header)
 }
 
 func TestUpdateInstall(t *testing.T) {
@@ -420,6 +434,129 @@ func TestUpdateInstall(t *testing.T) {
 	}
 }
 
+// rollbackHarness is a signed-in administrator with updates off and point as the
+// record of the last update. It counts how often the trigger was started.
+func rollbackHarness(t *testing.T, point string) (*stepUpHarness, string, *int) {
+	t.Helper()
+	h, dataDir := updateStepUpHarness(t, "v1.2.3", update.Settings{Mode: update.ModeOff})
+	if point != "" {
+		if err := os.WriteFile(filepath.Join(dataDir, update.RollbackName), []byte(point), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	started := new(int)
+	h.server.startUpdateTrigger = func(context.Context) error { *started++; return nil }
+
+	return h, dataDir, started
+}
+
+const (
+	keptUpdate = `{"version":"1.2.2","replacedBy":"1.2.3","at":"2026-12-14T03:00:00Z"}`
+	keptLater  = `{"version":"1.2.3","replacedBy":"1.2.4","at":"2026-12-15T03:00:00Z"}`
+)
+
+// TestUpdateRollback: an administrator can take a kept update back, with updates
+// off too.
+func TestUpdateRollback(t *testing.T) {
+	h, dataDir, started := rollbackHarness(t, keptUpdate)
+	rec := h.askUpdate("rollback", true)
+	if rec.Code != http.StatusAccepted {
+		t.Fatalf("status = %d; body=%s", rec.Code, rec.Body)
+	}
+	req, _, err := update.PendingRequest(dataDir)
+	want := update.Request{
+		Action: update.ActionRollback, Trigger: update.TriggerRequest, RequestedAt: req.RequestedAt,
+		By: "admin", Version: "1.2.2",
+	}
+	if err != nil || req != want || *started != 1 {
+		t.Fatalf("request = %+v (%v), trigger started %d times; want one rollback by admin", req, err, *started)
+	}
+	state := decodeUpdateState(t, rec)
+	if !state.RollbackPending || state.Rollback == nil || state.Rollback.Version != "1.2.2" {
+		t.Fatalf("state = %+v, want the rollback to 1.2.2 pending", state)
+	}
+	if logs := h.logs.String(); !containsAll(logs, "event=update.rollback_requested", "user=admin", "restores=1.2.2") {
+		t.Fatalf("the request must be audited:\n%s", logs)
+	}
+}
+
+func TestUpdateRollbackRefused(t *testing.T) {
+	for _, tt := range []struct {
+		name       string
+		point      string
+		stepUp     bool
+		running    bool
+		wantStatus int
+	}{
+		{"needs a step-up", keptUpdate, false, false, http.StatusForbidden},
+		{"nothing kept", "", true, false, http.StatusConflict},
+		{"a running simulation", keptUpdate, true, true, http.StatusConflict},
+		{"another version kept since the page was loaded", keptLater, true, false, http.StatusConflict},
+		{"a damaged record", "{", true, false, http.StatusInternalServerError},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			h, dataDir, started := rollbackHarness(t, tt.point)
+			h.daemon.status.Running = tt.running
+			if rec := h.askUpdate("rollback", tt.stepUp); rec.Code != tt.wantStatus {
+				t.Fatalf("status = %d, want %d; body=%s", rec.Code, tt.wantStatus, rec.Body)
+			}
+			if _, pending, err := update.PendingRequest(dataDir); err != nil || pending || *started != 0 {
+				t.Fatalf("pending = %v (%v), trigger started %d times", pending, err, *started)
+			}
+		})
+	}
+}
+
+// TestUpdateRollbackNamesTheVersion: an administrator who confirmed one version
+// is told which one is kept now, and a request without one is refused too.
+func TestUpdateRollbackNamesTheVersion(t *testing.T) {
+	for body, wantStatus := range map[string]int{
+		`{"version":"1.2.2"}`: http.StatusConflict,
+		`{}`:                  http.StatusConflict,
+		"":                    http.StatusBadRequest,
+		`{"version":"1.2.3"}`: http.StatusAccepted,
+	} {
+		t.Run(body, func(t *testing.T) {
+			h, dataDir, _ := rollbackHarness(t, keptLater)
+			_, grant, _ := h.stepUp(accountTestPassword)
+			rec := h.do(http.MethodPost, "/api/v1/update/rollback", body, h.cookies,
+				map[string]string{"X-Csrf-Token": h.csrf, StepUpHeader: grant.Token})
+			if rec.Code != wantStatus {
+				t.Fatalf("status = %d, want %d; body=%s", rec.Code, wantStatus, rec.Body)
+			}
+			if wantStatus == http.StatusConflict && !strings.Contains(rec.Body.String(), "go back to 1.2.3 now") {
+				t.Errorf("body = %s, want the version kept now", rec.Body)
+			}
+			accepted := wantStatus == http.StatusAccepted
+			if _, pending, err := update.PendingRequest(dataDir); err != nil || pending != accepted {
+				t.Errorf("pending = %v (%v), want %v", pending, err, accepted)
+			}
+		})
+	}
+}
+
+// TestUpdateRequestsDoNotReplaceEachOther: the second one would lose the first.
+func TestUpdateRequestsDoNotReplaceEachOther(t *testing.T) {
+	for first, second := range map[string]string{"install": "rollback", "rollback": "install"} {
+		t.Run(first+" waits", func(t *testing.T) {
+			h, dataDir := updateStepUpHarness(t, "v1.3.0", update.Settings{Mode: update.ModeCheck})
+			if err := os.WriteFile(filepath.Join(dataDir, update.RollbackName), []byte(keptUpdate), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			if rec := h.askUpdate(first, true); rec.Code != http.StatusAccepted {
+				t.Fatalf("%s = %d; body=%s", first, rec.Code, rec.Body)
+			}
+			rec := h.askUpdate(second, true)
+			if rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), "already waiting") {
+				t.Fatalf("%s = %d; body=%s; want 409", second, rec.Code, rec.Body)
+			}
+			if req, _, err := update.PendingRequest(dataDir); err != nil || string(req.Action) != first {
+				t.Fatalf("waiting = %+v (%v), want the %s", req, err, first)
+			}
+		})
+	}
+}
+
 // TestUpdateInstallStartsTheTrigger: a saved request starts the trigger once;
 // a refused one does not start it.
 func TestUpdateInstallStartsTheTrigger(t *testing.T) {
@@ -446,22 +583,71 @@ func TestUpdateInstallStartsTheTrigger(t *testing.T) {
 	}
 }
 
-// TestUpdateInstallTriggerFails: the request stands when the trigger does not
-// start, because the trigger's daily run still takes it.
-func TestUpdateInstallTriggerFails(t *testing.T) {
-	h, dataDir := updateStepUpHarness(t, "v1.3.0", update.Settings{Mode: update.ModeCheck})
-	h.server.startUpdateTrigger = func(context.Context) error {
-		return errors.New("schtasks: access denied")
+// TestUpdateTriggerFails: a request whose updater does not start is withdrawn. The
+// updater's daily run would take it, and going back discards what was saved since.
+// The administrator can ask again.
+func TestUpdateTriggerFails(t *testing.T) {
+	install, installDir := updateStepUpHarness(t, "v1.3.0", update.Settings{Mode: update.ModeCheck})
+	back, backDir, _ := rollbackHarness(t, keptUpdate)
+	for name, tt := range map[string]struct {
+		h       *stepUpHarness
+		dataDir string
+		ask     func() *httptest.ResponseRecorder
+	}{
+		"install":  {install, installDir, func() *httptest.ResponseRecorder { return install.install(true) }},
+		"rollback": {back, backDir, func() *httptest.ResponseRecorder { return back.askUpdate("rollback", true) }},
+	} {
+		t.Run(name, func(t *testing.T) {
+			tt.h.server.startUpdateTrigger = func(context.Context) error {
+				if _, waiting, err := update.PendingRequest(tt.dataDir); err != nil || !waiting {
+					t.Errorf("request pending at the start = %v (%v), want true", waiting, err)
+				}
+				return errors.New("schtasks: access denied")
+			}
+			rec := tt.ask()
+			if rec.Code != http.StatusInternalServerError ||
+				!strings.Contains(rec.Body.String(), "Nothing was changed.") ||
+				!strings.Contains(rec.Body.String(), "install the newest NIAC package again") {
+				t.Fatalf(
+					"status = %d; body=%s; want a refusal that says nothing changed and what helps",
+					rec.Code,
+					rec.Body,
+				)
+			}
+			if _, waiting, err := update.PendingRequest(tt.dataDir); err != nil || waiting {
+				t.Fatalf("request pending = %v (%v), want false", waiting, err)
+			}
+			if logs := tt.h.logs.String(); !strings.Contains(logs, "event=update.trigger_failed") {
+				t.Fatalf("a trigger that did not start must be logged:\n%s", logs)
+			}
+			tt.h.server.startUpdateTrigger = func(context.Context) error { return nil }
+			if rec = tt.ask(); rec.Code != http.StatusAccepted {
+				t.Fatalf("asked again: status = %d; body=%s", rec.Code, rec.Body)
+			}
+		})
 	}
-	rec := h.install(true)
-	if rec.Code != http.StatusAccepted {
-		t.Fatalf("status = %d, want %d; body=%s", rec.Code, http.StatusAccepted, rec.Body)
+}
+
+// TestUpdateRollbackExpires: the page says that nothing took a rollback, and it can
+// be asked for again.
+func TestUpdateRollbackExpires(t *testing.T) {
+	h, dataDir, _ := rollbackHarness(t, keptUpdate)
+	if err := update.SaveRequest(dataDir, update.Request{
+		Action: update.ActionRollback, Trigger: update.TriggerRequest, Version: "1.2.2",
+		RequestedAt: time.Now().Add(-time.Hour), By: "admin",
+	}); err != nil {
+		t.Fatal(err)
 	}
-	if _, pending, err := update.PendingRequest(dataDir); err != nil || !pending {
-		t.Fatalf("request pending = %v (%v), want true", pending, err)
+	state := decodeUpdateState(t, h.do(http.MethodGet, "/api/v1/update", "", h.cookies, nil))
+	if state.RequestPending || state.RollbackPending || state.LastAttempt == nil ||
+		state.LastAttempt.Outcome != update.OutcomeRollbackRefused {
+		t.Fatalf("state = %+v, want no request and a refused rollback", state)
 	}
-	if logs := h.logs.String(); !strings.Contains(logs, "event=update.trigger_failed") {
-		t.Fatalf("a trigger that did not start must be logged:\n%s", logs)
+	if logs := h.logs.String(); !strings.Contains(logs, "event=update.rollback_refused") {
+		t.Fatalf("the refusal must be logged:\n%s", logs)
+	}
+	if rec := h.askUpdate("rollback", true); rec.Code != http.StatusAccepted {
+		t.Fatalf("asked again: status = %d; body=%s", rec.Code, rec.Body)
 	}
 }
 

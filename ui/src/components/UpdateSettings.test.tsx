@@ -1,6 +1,7 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { ApiError } from '../api/errors';
 import type { UpdateState } from '../api/update';
 import '../i18n';
 import { UpdateSettings } from './UpdateSettings';
@@ -10,6 +11,7 @@ const api = vi.hoisted(() => ({
   saveUpdateMode: vi.fn(),
   checkForUpdate: vi.fn(),
   installUpdate: vi.fn(),
+  rollBackUpdate: vi.fn(),
 }));
 const scope = vi.hoisted(() => ({ isAdmin: true }));
 vi.mock('../api/update', () => api);
@@ -23,6 +25,8 @@ const off: UpdateState = {
   lastAttempt: null,
   cutShort: false,
   requestPending: false,
+  rollbackPending: false,
+  rollback: null,
   runActive: false,
 };
 
@@ -38,6 +42,8 @@ const available: UpdateState = {
   lastAttempt: null,
   cutShort: false,
   requestPending: false,
+  rollbackPending: false,
+  rollback: null,
   runActive: false,
 };
 
@@ -118,6 +124,93 @@ describe('UpdateSettings', () => {
     );
   });
 
+  const kept: UpdateState = {
+    ...off,
+    rollback: { version: '1.3.0', replacedBy: '1.4.0', at: '2026-12-13T03:10:00Z' },
+  };
+
+  it('rolls back after the password, and says what is lost', async () => {
+    const user = userEvent.setup();
+    api.fetchUpdateState.mockResolvedValue(kept);
+    api.rollBackUpdate.mockResolvedValue({ ...kept, requestPending: true, rollbackPending: true });
+    render(<UpdateSettings />);
+
+    await user.click(await screen.findByTestId('update-rollback-open'));
+    const warning = screen.getByTestId('update-rollback-warning');
+    expect(warning).toHaveTextContent('everything saved since then is discarded');
+    expect(warning).toHaveTextContent('the alert webhook included');
+    expect(warning).toHaveTextContent('the run history');
+    expect(warning).toHaveTextContent('Automatic updates skip 1.4.0');
+    expect(warning).toHaveTextContent('Start a simulation you stopped for this again');
+    expect(warning).toHaveTextContent('because it leaked, replace it again');
+    expect(screen.getByTestId('update-rollback-confirm')).toBeDisabled();
+    await user.type(screen.getByTestId('step-up-password'), `${password}{Enter}`);
+
+    await waitFor(() => expect(api.rollBackUpdate).toHaveBeenCalledWith(password, '1.3.0'));
+    expect(api.installUpdate).not.toHaveBeenCalled();
+    expect(await screen.findByTestId('update-rollback-requested')).toBeVisible();
+    expect(screen.queryByTestId('update-rollback-open')).toBeNull();
+  });
+
+  it('shows the version kept now when another update ran since the page was loaded', async () => {
+    const user = userEvent.setup();
+    api.fetchUpdateState.mockResolvedValueOnce(kept).mockResolvedValue({
+      ...off,
+      rollback: { version: '1.4.0', replacedBy: '1.5.0', at: '2026-12-14T03:10:00Z' },
+    });
+    api.rollBackUpdate.mockRejectedValue(
+      new ApiError('NIAC would go back to 1.4.0 now, not the confirmed version.', 409, 'conflict'),
+    );
+    render(<UpdateSettings />);
+
+    await user.click(await screen.findByTestId('update-rollback-open'));
+    await user.type(screen.getByTestId('step-up-password'), `${password}{Enter}`);
+
+    expect(await screen.findByTestId('update-error')).toHaveTextContent('go back to 1.4.0 now');
+    expect(screen.queryByTestId('update-rollback-dialog')).toBeNull();
+    await waitFor(() =>
+      expect(screen.getByTestId('update-rollback-open')).toHaveTextContent('1.4.0'),
+    );
+  });
+
+  it('offers the rollback only to an administrator, with no simulation or request', async () => {
+    api.fetchUpdateState.mockResolvedValue({ ...kept, runActive: true });
+    const running = render(<UpdateSettings />);
+    expect(await screen.findByTestId('update-rollback-open')).toBeDisabled();
+    expect(screen.getByTestId('update-rollback-run-active')).toBeVisible();
+    running.unmount();
+
+    api.fetchUpdateState.mockResolvedValue({ ...kept, requestPending: true });
+    const pending = render(<UpdateSettings />);
+    expect(await screen.findByTestId('update-rollback-open')).toBeDisabled();
+    pending.unmount();
+
+    scope.isAdmin = false;
+    api.fetchUpdateState.mockResolvedValue(kept);
+    const viewer = render(<UpdateSettings />);
+    expect(await screen.findByTestId('update-rollback')).toBeVisible();
+    expect(screen.queryByTestId('update-rollback-open')).toBeNull();
+    viewer.unmount();
+
+    api.fetchUpdateState.mockResolvedValue(off);
+    render(<UpdateSettings />);
+    await screen.findByTestId('update-mode');
+    expect(screen.queryByTestId('update-rollback')).toBeNull();
+  });
+
+  it('does not take a pending rollback for an install', async () => {
+    api.fetchUpdateState.mockResolvedValue({
+      ...available,
+      rollback: kept.rollback,
+      requestPending: true,
+      rollbackPending: true,
+    });
+    render(<UpdateSettings />);
+    expect(await screen.findByTestId('update-rollback-requested')).toBeVisible();
+    expect(screen.queryByTestId('update-requested')).toBeNull();
+    expect(screen.getByTestId('update-install-open')).toBeDisabled();
+  });
+
   it('offers no install or settings change to anyone but an administrator', async () => {
     scope.isAdmin = false;
     api.fetchUpdateState.mockResolvedValue(available);
@@ -171,6 +264,7 @@ describe('UpdateSettings', () => {
 
   it.each([
     ['reverted', /Rolled back from 1\.5\.0 to 1\.4\.0/],
+    ['rollback_refused', /Roll back was refused/],
     ['held', /skipped the release an administrator rolled back/],
     ['unsettled', /An update to 1\.4\.0 is under way/],
   ] as const)('reports a %s attempt', async (outcome, text) => {

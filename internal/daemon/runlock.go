@@ -7,7 +7,6 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"time"
 
 	"github.com/MustardSeedNetworks/roots/pkg/apierr"
 	"github.com/MustardSeedNetworks/roots/pkg/update"
@@ -15,10 +14,6 @@ import (
 	"github.com/MustardSeedNetworks/niac-go/internal/logging"
 	"github.com/MustardSeedNetworks/niac-go/internal/updatepolicy"
 )
-
-// reraisedBy names the daemon in an install request it raises again once the
-// simulation that held the update back has stopped.
-const reraisedBy = "niac (after the simulation stopped)"
 
 // errUpdateInstalling refuses a start while `niac update` holds the run lock:
 // the binary under the simulation is being replaced.
@@ -43,29 +38,28 @@ func (d *Daemon) holdRunLock() (func(), error) {
 	return release, nil
 }
 
-// reraiseUpdateRequest rewrites a request that waited for the last
-// simulation to stop, so the root-owned trigger that watches the file runs
-// it now. The verb leaves a request in place while a simulation runs; the
-// rewrite keeps its action, so a waiting rollback stays a rollback.
+// reraiseUpdateRequest raises an install that waited for the last simulation to
+// stop, so the root-owned trigger that watches the file runs it now. The verb
+// leaves it in place while a simulation runs. A rollback never waits: roots drops
+// it and records that for Settings.
 func (d *Daemon) reraiseUpdateRequest() {
 	if d.runLock == nil {
 		return
 	}
-	req, pending, err := update.PendingRequest(d.cfg.DataDir)
+	req, raised, err := update.RaiseRequest(d.cfg.DataDir, d.cfg.Version)
+	if errors.Is(err, update.ErrRollbackRefused) {
+		slog.Warn("a rollback was refused, and does not wait", "event", "update.rollback_refused", "reason", err)
+		return
+	}
 	if err != nil {
-		logging.Warningf("read the waiting update request: %v", err)
-		return
-	}
-	if !pending {
-		return
-	}
-	req.RequestedAt, req.By = time.Now().UTC(), reraisedBy
-	if err = update.SaveRequest(d.cfg.DataDir, req); err != nil {
 		logging.Warningf("raise the waiting update request again: %v", err)
 		return
 	}
+	if !raised {
+		return
+	}
 	slog.Info("the simulation stopped; the waiting update request runs now",
-		"event", "update.requested", "user", reraisedBy, "action", string(req.Action))
+		"event", "update.requested", "user", req.By, "action", string(req.Action))
 	if err = updatepolicy.StartTrigger(context.Background()); err != nil {
 		logging.Warningf("start the update trigger; its daily run takes the request: %v", err)
 	}

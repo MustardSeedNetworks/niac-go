@@ -35,6 +35,8 @@ export type UpdateOutcome =
   | 'run_active'
   /** An administrator's rollback. */
   | 'reverted'
+  /** A rollback that could not run at once; it does not wait. */
+  | 'rollback_refused'
   /** An automatic run found only the release an administrator rolled back. */
   | 'held'
   /** Under way, or cut off: see UpdateState.cutShort. */
@@ -48,6 +50,14 @@ export interface UpdateAttempt {
   error?: string;
 }
 
+export interface UpdateRollback {
+  /** The release that comes back. */
+  version: string;
+  replacedBy: string;
+  /** When the update ran; the data goes back to how it was then. */
+  at: string;
+}
+
 export interface UpdateState {
   settings: UpdateSettings;
   /** Null while the mode is off or before the first check. */
@@ -57,6 +67,10 @@ export interface UpdateState {
   /** The last attempt began and never ended, by a power failure say. */
   cutShort: boolean;
   requestPending: boolean;
+  /** The pending request is to go back, not to install. */
+  rollbackPending: boolean;
+  /** The last update, while it can be taken back. */
+  rollback: UpdateRollback | null;
   /** A simulation is running; an update waits for it to stop. */
   runActive: boolean;
 }
@@ -74,3 +88,15 @@ export const checkForUpdate = () =>
 /** Queue the install, confirmed with the administrator's password (ADR 0010). */
 export const installUpdate = (password: string) =>
   requestWithStepUp<UpdateState>(password, `${UPDATE_PATH}/install`, {}, { method: 'POST' });
+
+/**
+ * Queue going back to `version`, confirmed with the password too. NIAC refuses
+ * it if that is no longer the version it kept.
+ */
+export const rollBackUpdate = (password: string, version: string) =>
+  requestWithStepUp<UpdateState>(
+    password,
+    `${UPDATE_PATH}/rollback`,
+    { version },
+    { method: 'POST' },
+  );

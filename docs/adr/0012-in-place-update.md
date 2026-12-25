@@ -46,10 +46,16 @@ after verifying its signature and provenance (roots ADR 0009).
 - Going back to the previous version restores the data directory, except for the
   entries `updatepolicy.keepOnRollback` names: the log, the administrator's
   sign-in and the approved interfaces. The API token file has a step of its own.
-  Today that happens only when an update fails, so about a minute of changes is
-  at stake. Once an administrator can ask for it, it can be days: whatever says
-  who may do what has to be on that list, or carried over, before then. The
-  previous release must be able to read what stays.
+  After a failed update about a minute of changes is at stake. An administrator
+  can also ask for it (`POST /api/v1/update/rollback`, with the same step-up as
+  Install), and then it can be days: whatever says who may do what has to be on
+  that list, or carried over. The previous release must be able to read what
+  stays.
+- Roll back is refused while a simulation runs, where Install waits: a rollback
+  that waited would discard what was saved in the meantime. One that a simulation
+  overtakes is dropped, and Settings says so.
+- Run history and captures go back too. They are in the data directory, and the
+  previous release may not read what a newer one wrote.
 - A lab that runs a simulation around the clock never updates unattended. That
   is the intent: the operator chooses when the simulation stops.
 - Run records and captures do not record the NIAC version that produced them

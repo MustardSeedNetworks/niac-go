@@ -4877,7 +4877,7 @@ paths:
     /api/v1/update/install:
         post:
             description: |
-                Admin scope, a CSRF token and, from a browser session, a step-up token in `X-Niac-Step-Up` (ADR 0010); an API token is refused. 409 unless the mode is check or automatic and the last check found a newer release. Writes `update-request.json` for the root-owned trigger, which verifies and installs the newest release; a running simulation holds it until the last one stops. Answers 202 with the state. Logged as event=update.requested.
+                Admin scope, a CSRF token and, from a browser session, a step-up token in `X-Niac-Step-Up` (ADR 0010); an API token is refused. 409 unless the mode is check or automatic and the last check found a newer release. Writes `update-request.json` for the root-owned trigger, which verifies and installs the newest release; a running simulation holds it until the last one stops. Answers 202 with the state. Logged as event=update.requested. 500 when the updater cannot be started; the request is then withdrawn.
             operationId: postApiV1UpdateInstall
             responses:
                 "401":
@@ -4920,6 +4920,54 @@ paths:
                 - BearerAuth: []
                   CsrfToken: []
             summary: Ask the host to install the newest release
+            tags:
+                - Updates
+    /api/v1/update/rollback:
+        post:
+            description: |
+                Admin scope, a CSRF token and, from a browser session, a step-up token in `X-Niac-Step-Up` (ADR 0010); an API token is refused. Body `{version}`, the version in `rollback` that the administrator confirmed. 409 when that is not the version kept now, when no update can be taken back (`rollback` in the state is null) or while a simulation runs. Works with updates off. The root-owned trigger restores the release and the data it kept. Answers 202 with the state. Logged as event=update.rollback_requested. 500 when the updater cannot be started; the request is then withdrawn.
+            operationId: postApiV1UpdateRollback
+            responses:
+                "401":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Missing or invalid bearer token.
+                "403":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Admin scope required, or CSRF token missing or invalid.
+                "405":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Method not allowed; the Allow header lists the accepted set.
+                "413":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Request body larger than 1048576 bytes.
+                "429":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Rate limit exceeded for this route class.
+                "500":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Internal error.
+            security:
+                - BearerAuth: []
+                  CsrfToken: []
+            summary: Ask the host to go back to the previous version
             tags:
                 - Updates
     /api/v1/update/settings:

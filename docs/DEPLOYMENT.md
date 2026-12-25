@@ -389,7 +389,11 @@ package with `dpkg -i` or `rpm -U` yourself.
 
 **Going back.** NIAC puts the previous version back when an update fails or was
 cut off, with its content package and with the data directory as it was before
-the update. There is no command or button for it.
+the update. An administrator can also ask for it, in Settings > About > Roll back,
+with the password again, until the next update. No simulation may be running.
+Everything saved since the update is discarded, run history and captures
+included, except what is named below, and
+automatic updates leave out the release you came back from.
 
 **Sign-in.** Going back leaves the administrator's password, passkeys and
 authenticator as they are now, and on Windows the approved interfaces too.
