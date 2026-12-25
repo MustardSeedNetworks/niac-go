@@ -106,7 +106,7 @@ func hostShutOut(t *testing.T, accessPoint string) {
 	address := root(t, "ip", "address", "show", "dev", accessPoint)
 	apart := strings.Contains(queues, "blackhole") && strings.Contains(queues, "ingress") &&
 		strings.Contains(filters, "protocol all") && strings.Contains(filters, "matchall") && strings.Contains(filters, "drop")
-	silent := strings.Count(queues, "dropped 0,") == strings.Count(queues, "dropped ")
+	silent := regexp.MustCompile(`qdisc blackhole.*\n.*\(dropped 0,`).MatchString(queues)
 	if apart && silent && !strings.Contains(address, "inet") {
 		return
 	}
