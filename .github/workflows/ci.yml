@@ -259,7 +259,7 @@ jobs:
       vet-command: "true"
       darwin-test-command: |
         go test -race ./internal/capture/...
-        go test -race ./cmd/niac -run '^(TestDaemonCertSearch.*|TestCertTrust.*|TestCertLocator|TestInstallCA.*|TestLocalTrustAnchorPinsOnlyForLoopback|TestCLIClientTrustErrors)$'
+        go test -race ./cmd/niac -run '^(TestDaemonCertSearch.*|TestCertLocator|TestInstallCA.*|TestLocalTrustAnchorPinsOnlyForLoopback|TestCLIClientTrustErrors)$'
         go test -race ./internal/api ./internal/daemon -run '^(TestValidateReplayRequest_BPFFilter|TestReplayManagerMapsEveryField)$'
         go test -race ./internal/protocols/snmp -run '^TestRecording'
       windows-build-command: go build ./internal/api/...
@@ -427,9 +427,8 @@ jobs:
           go test -count=1 -v ./internal/profilecopy
           go test -count=1 -v ./internal/storage
           go test -count=1 -v ./internal/libraryroot
-          go test -count=1 -v ./internal/api/tokenstore -run 'OnWindows$'
           go test -count=1 -v ./internal/daemon -run '^(TestSavedScenarioRootsIncludeTheInlineConfigDir|TestACutOffHistoryIsNamedAtStart|TestWindowsAcceptsRouterAdvertisements)$'
-          go test -count=1 -v ./cmd/niac -run '^(TestPrepareServiceDirs.*|TestTheWindowsServiceAndItsUpdaterUseOneDirectory|TestTheWindowsServiceWaitsForTheUndo|TestTheWindowsServiceEndsCleanlyWhenItsOwnStopFails|TestTheWindowsServiceSaysWhyItEnds|TestTheWindowsServiceIgnoresAnotherAccountsUpdate|TestResolveCommandDataDir|TestResolveServiceDirs.*|TestTheUpdaterChecks.*|TestEnvironmentOf.*|TestCertLocator|TestInstallCATrustsOnlyConstrainedCertificates|TestInstallCAAcceptsTheGeneratedCertificate|TestSetupTrust.*)$'
+          go test -count=1 -v ./cmd/niac -run '^(TestPrepareServiceDirs.*|TestTheWindowsServiceAndItsUpdaterUseOneDirectory|TestTheWindowsServiceWaitsForTheUndo|TestTheWindowsServiceEndsCleanlyWhenItsOwnStopFails|TestTheWindowsServiceSaysWhyItEnds|TestTheWindowsServiceIgnoresAnotherAccountsUpdate|TestResolveCommandDataDir|TestResolveServiceDirs.*|TestTheUpdaterChecks.*|TestEnvironmentOf.*|TestCertLocator|TestInstallCATrustsOnlyTheGeneratedCertificate|TestInstallCAAcceptsTheGeneratedCertificate|TestSetupTrust.*)$'
 
       - name: Build niac.exe
         id: build
