@@ -9,6 +9,8 @@ import (
 	"net"
 	"os"
 	"slices"
+	"strconv"
+	"strings"
 	"time"
 
 	"github.com/MustardSeedNetworks/roots/pkg/apierr"
@@ -19,6 +21,7 @@ import (
 	"github.com/MustardSeedNetworks/niac-go/internal/hostradio"
 	"github.com/MustardSeedNetworks/niac-go/internal/logging"
 	"github.com/MustardSeedNetworks/niac-go/internal/protocols/dot11"
+	"github.com/MustardSeedNetworks/niac-go/internal/signon"
 )
 
 const radiosField = "radios"
@@ -35,18 +38,45 @@ const (
 
 // radioOnAir is a started access point; hostradio.Running outside tests.
 type radioOnAir interface {
+	signon.Radio
 	Kept(ctx context.Context) error
 	Close() error
 }
 
-// onAir is the access points of one session.
-type onAir []radioOnAir
+// assignedRadio is an authored radio and the access point it becomes.
+type assignedRadio struct {
+	device, iface string
+	beacon        dot11.Beacon
+	ap            hostradio.AccessPoint
+}
 
-func (radios onAir) stop() {
-	for _, radio := range slices.Backward(radios) {
+// onAir is the access points of one session and the desk that signs clients
+// on there.
+type onAir struct {
+	radios  []radioOnAir
+	desk    *signon.Desk
+	warning *fabric.Diagnostic
+}
+
+// failure names an access point that is on the air and answers nobody.
+func (o onAir) failure() string {
+	if o.desk == nil {
+		return ""
+	}
+	return o.desk.Failure()
+}
+
+func (o onAir) stop() {
+	if o.desk != nil {
+		o.desk.Close()
+	}
+	for _, radio := range slices.Backward(o.radios) {
 		if err := radio.Close(); err != nil {
 			logging.Errorf("A Wi-Fi radio was not given back completely: %v", err)
 		}
+	}
+	if o.desk != nil {
+		o.desk.Wait()
 	}
 }
 
@@ -65,8 +95,8 @@ func startHostRadio(
 // look at. Caller holds d.mu.
 func (d *Daemon) assignRadios(
 	req api.SimulationRequest, cfg *config.Config, dryRun bool,
-) ([]hostradio.AccessPoint, error) {
-	assigned := make([]hostradio.AccessPoint, 0, len(req.Radios))
+) ([]assignedRadio, error) {
+	assigned := make([]assignedRadio, 0, len(req.Radios))
 	hosts := map[string]bool{req.Interface: true}
 	authored := make(map[api.RadioBinding]bool, len(req.Radios))
 	for _, binding := range req.Radios {
@@ -86,7 +116,7 @@ func (d *Daemon) assignRadios(
 				"Give each radio a Wi-Fi interface of its own, apart from the scenario's interface.")
 		}
 		authored[key], hosts[binding.HostInterface] = true, true
-		ap, err := accessPoint(radio, binding.HostInterface)
+		beacon, ap, err := accessPoint(radio, binding.HostInterface)
 		if err != nil {
 			return nil, err
 		}
@@ -94,7 +124,9 @@ func (d *Daemon) assignRadios(
 			if err = d.radioRefusal(binding.HostInterface); err != nil {
 				return nil, err
 			}
-			assigned = append(assigned, ap)
+			assigned = append(assigned, assignedRadio{
+				device: binding.Device, iface: binding.Interface, beacon: beacon, ap: ap,
+			})
 		}
 	}
 	return assigned, nil
@@ -119,35 +151,36 @@ func authoredRadio(cfg *config.Config, binding api.RadioBinding) (config.WiFiRad
 		"Name a device with a `wifi` block and the interface of one of its radios.")
 }
 
-func accessPoint(radio config.WiFiRadio, host string) (hostradio.AccessPoint, error) {
+func accessPoint(radio config.WiFiRadio, host string) (dot11.Beacon, hostradio.AccessPoint, error) {
 	if radio.Band == "6GHz" {
-		return hostradio.AccessPoint{}, apierr.Invalid(radiosField,
+		return dot11.Beacon{}, hostradio.AccessPoint{}, apierr.Invalid(radiosField,
 			fmt.Sprintf("Radio %s is on 6 GHz, which cannot go on the air yet.", radio.Interface),
 			"Assign a 2.4 or 5 GHz radio. The 6 GHz radio still works in the model and in SNMP.")
 	}
 	bssid, err := net.ParseMAC(radio.BSSID)
 	if err != nil {
-		return hostradio.AccessPoint{}, fmt.Errorf("BSSID of %s: %w", radio.Interface, err)
+		return dot11.Beacon{}, hostradio.AccessPoint{}, fmt.Errorf("BSSID of %s: %w", radio.Interface, err)
 	}
 	band := dot11.Band(radio.Band)
 	if band == dot11.Band5GHz && radio.Channel >= firstRadarChannel && radio.Channel <= lastRadarChannel {
-		return hostradio.AccessPoint{}, apierr.Invalid(radiosField,
+		return dot11.Beacon{}, hostradio.AccessPoint{}, apierr.Invalid(radiosField,
 			fmt.Sprintf("Channel %d needs a check for radar before an access point may use it, which NIAC does not do.",
 				radio.Channel),
 			"Author a 5 GHz channel from 36 to 48 or from 149 up.")
 	}
 	frequency, err := dot11.FrequencyMHz(band, radio.Channel)
 	if err != nil {
-		return hostradio.AccessPoint{}, apierr.Invalid(radiosField,
+		return dot11.Beacon{}, hostradio.AccessPoint{}, apierr.Invalid(radiosField,
 			fmt.Sprintf("Channel %d does not exist in the %s band, so %s cannot send on it.",
 				radio.Channel, radio.Band, host),
 			"Author a channel of that band.")
 	}
-	head, tail, err := dot11.Beacon{SSID: radio.SSID, BSSID: bssid, Band: band, Channel: radio.Channel}.Frame()
+	beacon := dot11.Beacon{SSID: radio.SSID, BSSID: bssid, Band: band, Channel: radio.Channel}
+	head, tail, err := beacon.Frame()
 	if err != nil {
-		return hostradio.AccessPoint{}, fmt.Errorf("beacon of %s: %w", radio.Interface, err)
+		return dot11.Beacon{}, hostradio.AccessPoint{}, fmt.Errorf("beacon of %s: %w", radio.Interface, err)
 	}
-	return hostradio.AccessPoint{
+	return beacon, hostradio.AccessPoint{
 		Host: host, SSID: radio.SSID, BSSID: bssid, FrequencyMHz: frequency, TxPowerDBM: radio.TxPowerDBM,
 		BeaconHead: head, BeaconTail: tail, BeaconInterval: dot11.BeaconInterval,
 	}, nil
@@ -195,6 +228,10 @@ func hostRadioRefusal(host string, err error) error {
 	case errors.Is(err, hostradio.ErrNoAccessPoint):
 		return refuse(apierr.Precondition, fmt.Sprintf("The radio of %s cannot be an access point.", host),
 			"Use an adapter whose driver supports it: `iw phy` lists AP under supported interface modes.")
+	case errors.Is(err, hostradio.ErrOwnSignOn):
+		return refuse(apierr.Precondition,
+			fmt.Sprintf("The driver of %s signs clients on by itself, so NIAC cannot decide who joins.", host),
+			"Use another adapter, one whose driver leaves it to programs.")
 	case errors.Is(err, hostradio.ErrTakenOver):
 		return refuse(apierr.Conflict,
 			fmt.Sprintf("Another program took over the access point on %s right after its start.", host),
@@ -215,30 +252,85 @@ func hostRadioRefusal(host string, err error) error {
 	return fmt.Errorf("Wi-Fi interface %s: %w", host, err)
 }
 
-// startRadios puts every assigned radio on air, or none.
-func (d *Daemon) startRadios(assigned []hostradio.AccessPoint) (onAir, error) {
+// startRadios puts every assigned radio on air, or none, and lets clients in.
+func (d *Daemon) startRadios(assigned []assignedRadio, cfg *config.Config, model signon.Model) (onAir, error) {
 	if len(assigned) == 0 {
-		return nil, nil
+		return onAir{}, nil
 	}
 	ledger := d.radioLedger()
-	started := make(onAir, 0, len(assigned))
-	for _, ap := range assigned {
-		radio, err := d.startRadio(context.Background(), ap, ledger)
+	started := onAir{warning: openNetworkWarning(assigned)}
+	for _, radio := range assigned {
+		running, err := d.startRadio(context.Background(), radio.ap, ledger)
 		if err != nil {
 			started.stop()
-			return nil, hostRadioRefusal(ap.Host, err)
+			return onAir{}, hostRadioRefusal(radio.ap.Host, err)
 		}
-		started = append(started, radio)
+		started.radios = append(started.radios, running)
 	}
 	time.Sleep(takeoverWait)
-	for index, ap := range assigned {
-		if err := started[index].Kept(context.Background()); err != nil {
+	posts := make([]signon.Post, 0, len(assigned))
+	for index, radio := range assigned {
+		if err := started.radios[index].Kept(context.Background()); err != nil {
 			started.stop()
-			return nil, hostRadioRefusal(ap.Host, err)
+			return onAir{}, hostRadioRefusal(radio.ap.Host, err)
 		}
-		logging.Successf("✓ %s announces %q as %s at %d MHz", ap.Host, ap.SSID, ap.BSSID, ap.FrequencyMHz)
+		logging.Successf("✓ %s announces %q as %s at %d MHz",
+			radio.ap.Host, radio.ap.SSID, radio.ap.BSSID, radio.ap.FrequencyMHz)
+		posts = append(posts, signon.Post{
+			Device: radio.device, Interface: radio.iface, Beacon: radio.beacon, Radio: started.radios[index],
+		})
 	}
+	logging.Warningf("%s %s", started.warning.Message, started.warning.Hint)
+	started.desk = signon.Open(model, scenarioAddresses(cfg), posts)
 	return started, nil
+}
+
+// openNetworkWarning says what a radio on the air means for whoever is near.
+func openNetworkWarning(assigned []assignedRadio) *fabric.Diagnostic {
+	if len(assigned) == 0 {
+		return nil
+	}
+	networks := make([]string, 0, len(assigned))
+	for _, radio := range assigned {
+		networks = append(networks, strconv.Quote(radio.ap.SSID))
+	}
+	slices.Sort(networks)
+	return &fabric.Diagnostic{
+		Code:  fabric.CodeOpenNetwork,
+		Field: radiosField,
+		Message: "Anyone in radio range can join the Wi-Fi network " +
+			strings.Join(slices.Compact(networks), ", ") + ": it has no password.",
+		Hint: "Use names that no network nearby has, or test where only your own equipment is in range. " +
+			"Stop the scenario to take it off the air.",
+	}
+}
+
+// scenarioAddresses is every MAC address the scenario uses itself, which a
+// client on the air may not take: its devices, their radios and the clients it
+// models.
+func scenarioAddresses(cfg *config.Config) map[string]bool {
+	taken := make(map[string]bool)
+	add := func(address string) {
+		if mac, err := net.ParseMAC(address); err == nil {
+			taken[mac.String()] = true
+		}
+	}
+	for _, segment := range cfg.NormalizedSegments() {
+		for index := range segment.Devices {
+			device := &segment.Devices[index]
+			add(device.MACAddress.String())
+			if device.WiFiConfig == nil {
+				continue
+			}
+			for _, radio := range device.WiFiConfig.Radios {
+				add(radio.BSSID)
+				for _, client := range radio.Clients {
+					add(client.MAC)
+				}
+			}
+		}
+	}
+	return taken
 }
 
 // startResourcesAndRadios puts the radios on air last, once everything that
@@ -254,7 +346,7 @@ func (d *Daemon) startResourcesAndRadios(
 	if err != nil {
 		return simulationResources{}, err
 	}
-	if resources.radios, err = d.startRadios(radios); err != nil {
+	if resources.radios, err = d.startRadios(radios, cfg, resources.stack); err != nil {
 		resources.stop()
 		return simulationResources{}, err
 	}

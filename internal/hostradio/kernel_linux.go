@@ -4,10 +4,13 @@ package hostradio
 
 import (
 	"context"
+	"encoding/binary"
 	"errors"
 	"fmt"
 	"net"
 	"os"
+	"slices"
+	"sync"
 
 	"github.com/mdlayher/genetlink"
 	"github.com/mdlayher/netlink"
@@ -19,6 +22,12 @@ import (
 const (
 	dtimPeriod = 2
 	mBmPerDBm  = 100
+	// noAddress is IN6_ADDR_GEN_MODE_NONE of linux/if_link.h.
+	noAddress = 1
+	// rootQueue is TC_H_ROOT of linux/pkt_sched.h, and sizeofTcMsg the size of
+	// struct tcmsg: family, interface, handle, parent and info, a word each.
+	rootQueue   = 0xffffffff
+	sizeofTcMsg = 20
 )
 
 type nl80211 struct{}
@@ -74,6 +83,13 @@ func (nl80211) serve(ctx context.Context, radio uint32, ap AccessPoint) (serving
 		return nil, err
 	}
 	onAir := &ownInterface{conn: conn, added: added}
+	// Before the link is up, so the first client is not missed.
+	if onAir.frames, err = listen(ctx, added); err != nil {
+		return nil, errors.Join(err, onAir.remove(ctx))
+	}
+	if err = silenceHost(ctx, added); err != nil {
+		return nil, errors.Join(err, onAir.remove(ctx))
+	}
 	if err = conn.startAccessPoint(added, ap); err != nil {
 		return nil, errors.Join(err, onAir.remove(ctx))
 	}
@@ -115,15 +131,15 @@ func (nl80211) powerPerInterface(ctx context.Context, radio uint32) (bool, error
 type ownInterface struct {
 	conn  *connection
 	added Link
+	// frames is a connection of its own: a frame that arrived while a command
+	// waits for its answer would be taken for that answer.
+	frames *connection
 }
 
 func (o *ownInterface) link() Link { return o.added }
 
 func (o *ownInterface) limitPower(ctx context.Context, dBm int) error {
-	if err := o.conn.bound(ctx); err != nil {
-		return err
-	}
-	_, err := o.conn.do(unix.NL80211_CMD_SET_WIPHY, netlink.Acknowledge, func(e *netlink.AttributeEncoder) {
+	_, err := o.conn.within(ctx, unix.NL80211_CMD_SET_WIPHY, netlink.Acknowledge, func(e *netlink.AttributeEncoder) {
 		e.Uint32(unix.NL80211_ATTR_IFINDEX, safeconv.Uint32(o.added.Index))
 		e.Uint32(unix.NL80211_ATTR_WIPHY_TX_POWER_SETTING, unix.NL80211_TX_POWER_LIMITED)
 		e.Uint32(unix.NL80211_ATTR_WIPHY_TX_POWER_LEVEL, safeconv.Uint32(dBm*mBmPerDBm))
@@ -133,6 +149,9 @@ func (o *ownInterface) limitPower(ctx context.Context, dBm int) error {
 
 func (o *ownInterface) remove(ctx context.Context) error {
 	defer o.conn.close()
+	if o.frames != nil {
+		o.frames.close()
+	}
 	return o.conn.removeInterface(ctx, o.added.Index)
 }
 
@@ -180,8 +199,10 @@ func decodeInterface(data []byte) (wireless, error) {
 // connection is one conversation with the kernel's Wi-Fi. What is created on
 // it with NL80211_ATTR_SOCKET_OWNER lives no longer than it does.
 type connection struct {
-	conn   *genetlink.Conn
-	family genetlink.Family
+	// commands makes a time limit and the command it is meant for one step.
+	commands sync.Mutex
+	conn     *genetlink.Conn
+	family   genetlink.Family
 }
 
 func dial(ctx context.Context) (*connection, error) {
@@ -222,6 +243,17 @@ func (c *connection) do(
 		genetlink.Message{Header: genetlink.Header{Command: command, Version: c.family.Version}, Data: data},
 		c.family.ID, netlink.Request|flags,
 	)
+}
+
+func (c *connection) within(
+	ctx context.Context, command uint8, flags netlink.HeaderFlags, attributes func(*netlink.AttributeEncoder),
+) ([]genetlink.Message, error) {
+	c.commands.Lock()
+	defer c.commands.Unlock()
+	if err := c.bound(ctx); err != nil {
+		return nil, err
+	}
+	return c.do(command, flags, attributes)
 }
 
 // addInterface adds NIAC's own interface to the radio, with the authored
@@ -283,15 +315,73 @@ func (c *connection) startAccessPoint(added Link, ap AccessPoint) error {
 }
 
 func (c *connection) removeInterface(ctx context.Context, index int) error {
-	if err := c.bound(ctx); err != nil {
-		return err
-	}
-	_, err := c.do(unix.NL80211_CMD_DEL_INTERFACE, netlink.Acknowledge, func(e *netlink.AttributeEncoder) {
+	_, err := c.within(ctx, unix.NL80211_CMD_DEL_INTERFACE, netlink.Acknowledge, func(e *netlink.AttributeEncoder) {
 		e.Uint32(unix.NL80211_ATTR_IFINDEX, safeconv.Uint32(index))
 	})
 	if errors.Is(err, unix.ENODEV) {
 		return nil // the adapter was unplugged, and the interface went with it
 	}
+	return err
+}
+
+// silenceHost keeps the host from speaking on the access point, before it comes
+// up. The kernel throws away what any program of the host sends there: its own
+// IPv6, a network manager's DHCP client, or one that sends raw frames on every
+// interface. Management frames do not pass this queue. Without an IPv6 address
+// there is less to throw away, but a network manager may set one again.
+func silenceHost(ctx context.Context, added Link) error {
+	conn, err := netlink.Dial(unix.NETLINK_ROUTE, nil)
+	if err != nil {
+		return fmt.Errorf("open the kernel's list of interfaces: %w", err)
+	}
+	defer func() { _ = conn.Close() }()
+	deadline, _ := ctx.Deadline()
+	if err = conn.SetDeadline(deadline); err != nil {
+		return err
+	}
+	index := safeconv.Uint32(added.Index)
+
+	queue := make([]byte, sizeofTcMsg)
+	binary.NativeEndian.PutUint32(queue[4:], index)
+	binary.NativeEndian.PutUint32(queue[12:], rootQueue)
+	err = change(conn, unix.RTM_NEWQDISC, netlink.Create|netlink.Replace, queue, func(e *netlink.AttributeEncoder) {
+		e.String(unix.TCA_KIND, "blackhole")
+	})
+	if err != nil {
+		return fmt.Errorf("keep the host silent on %s: %w", added.Name, err)
+	}
+
+	link := make([]byte, unix.SizeofIfInfomsg)
+	binary.NativeEndian.PutUint32(link[4:], index)
+	err = change(conn, unix.RTM_SETLINK, 0, link, func(e *netlink.AttributeEncoder) {
+		e.Nested(unix.IFLA_AF_SPEC, func(families *netlink.AttributeEncoder) error {
+			families.Nested(unix.AF_INET6, func(ipv6 *netlink.AttributeEncoder) error {
+				ipv6.Uint8(unix.IFLA_INET6_ADDR_GEN_MODE, noAddress)
+				return nil
+			})
+			return nil
+		})
+	})
+	if err != nil && !errors.Is(err, unix.EAFNOSUPPORT) { // a host without IPv6
+		return fmt.Errorf("keep the host's IPv6 off %s: %w", added.Name, err)
+	}
+	return nil
+}
+
+func change(
+	conn *netlink.Conn, kind netlink.HeaderType, flags netlink.HeaderFlags, header []byte,
+	fill func(*netlink.AttributeEncoder),
+) error {
+	encoder := netlink.NewAttributeEncoder()
+	fill(encoder)
+	attributes, err := encoder.Encode()
+	if err != nil {
+		return err
+	}
+	_, err = conn.Execute(netlink.Message{
+		Header: netlink.Header{Type: kind, Flags: netlink.Request | netlink.Acknowledge | flags},
+		Data:   slices.Concat(header, attributes),
+	})
 	return err
 }
 

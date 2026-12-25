@@ -79,9 +79,9 @@ credential, which only its account or root can read), or the Simulation page
 after re-entering the password. An API token cannot approve one.
 
 On Linux, --radio puts a radio of a simulated access point on the air through
-a Wi-Fi adapter of the daemon's host. Everyone in range sees the network's name.
-The adapter must be free and needs the same approval as an interface. It is
-given back as it was when the scenario stops.`,
+a Wi-Fi adapter of the daemon's host. Everyone in range sees the network and can
+join it, since it has no password. The adapter must be free and needs the same
+approval as an interface. It is given back as it was when the scenario stops.`,
 		Example: `  niac simulation start hospital
   niac simulation start hospital -i en10 --approve-interface
   niac simulation start -i eth0 --config clinic.yaml --session clinic

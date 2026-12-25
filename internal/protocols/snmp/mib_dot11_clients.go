@@ -136,10 +136,12 @@ func (a *Agent) addDot11Client(
 	// dot11MACAddress reports for that radio, so an NMS reading both tables
 	// sees one AP rather than two.
 	configEntries[cDot11ClientParentAddress+suffix] = macValue(bssid)
-	configEntries[cDot11ClientIPAddressType+suffix] = &OIDValue{Type: gosnmp.Integer, Value: inetAddressTypeIPv4}
-	configEntries[cDot11ClientIPAddress+suffix] = &OIDValue{
-		Type: gosnmp.OctetString, Value: station.IPAddress.AsSlice(),
+	addressType, address := inetAddressTypeUnknown, []byte{}
+	if station.IPAddress.IsValid() {
+		addressType, address = inetAddressTypeIPv4, station.IPAddress.AsSlice()
 	}
+	configEntries[cDot11ClientIPAddressType+suffix] = &OIDValue{Type: gosnmp.Integer, Value: addressType}
+	configEntries[cDot11ClientIPAddress+suffix] = &OIDValue{Type: gosnmp.OctetString, Value: address}
 	associatedAt := station.AssociatedAt
 	statisticEntries[cDot11ClientUpTime+suffix] = &OIDValue{Dynamic: func() *OIDValue {
 		return &OIDValue{Type: gosnmp.Gauge32, Value: safeconv.Uint32(int(time.Since(associatedAt) / time.Second))}

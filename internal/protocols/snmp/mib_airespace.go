@@ -2,6 +2,7 @@ package snmp
 
 import (
 	"net"
+	"net/netip"
 	"slices"
 	"strconv"
 	"strings"
@@ -179,7 +180,11 @@ func addMobileStation(entries map[string]*OIDValue, accessPoint *config.Device, 
 	suffix := "." + octetIndex(mac)
 
 	entries[bsnMobileStationMacAddress+suffix] = macValue(mac)
-	entries[bsnMobileStationIPAddress+suffix] = &OIDValue{Type: gosnmp.IPAddress, Value: station.IPAddress.String()}
+	address := station.IPAddress
+	if !address.IsValid() {
+		address = netip.IPv4Unspecified() // joined over the air, and its address not seen yet
+	}
+	entries[bsnMobileStationIPAddress+suffix] = &OIDValue{Type: gosnmp.IPAddress, Value: address.String()}
 	entries[bsnMobileStationAPMacAddr+suffix] = macValue(accessPoint.MACAddress)
 	entries[bsnMobileStationAPIfSlotID+suffix] = &OIDValue{Type: gosnmp.Integer, Value: slot}
 	entries[bsnMobileStationSsid+suffix] = &OIDValue{

@@ -120,6 +120,9 @@ func runSimulationStart(ctx context.Context, options *simulationCLIOptions) erro
 	if err != nil {
 		return err
 	}
+	if len(status.Warnings) > 0 {
+		_, _ = fmt.Fprintln(os.Stderr, "Warning:"+describeDiagnostics(status.Warnings))
+	}
 	return writeSimulationJSON(status)
 }
 

@@ -35,6 +35,9 @@ const (
 	// the old one lost it to a reassociation elsewhere.
 	EventStationAssociated EventKind = "station.associated"
 	EventStationRoamed     EventKind = "station.roamed"
+	// EventStationLeft is a real client leaving an access point on the air for
+	// no other one.
+	EventStationLeft EventKind = "station.left"
 	// EventRadioUpdated is a radio leaving or returning to its authored
 	// transmit power.
 	EventRadioUpdated EventKind = "radio.updated"

@@ -862,7 +862,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     needs: changes
-    if: needs.changes.outputs.backend == 'true' || needs.changes.outputs.ci_infra == 'true'
+    # approval_helper names what the package installs.
+    if: >-
+      needs.changes.outputs.backend == 'true' || needs.changes.outputs.ci_infra == 'true' ||
+      fromJSON(needs.changes.outputs.filters).approval_helper == 'true'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -871,13 +874,15 @@ jobs:
       - name: Set up Go
         uses: MustardSeedNetworks/.github/.github/actions/setup-go@c9e753a35c3b23facbd437c4254d2376d61ab961 # v1.40.0
 
-      - name: Install libpcap-dev and iw
+      # wpa_supplicant, snmpwalk and tcpdump are what the tests look with, and
+      # not a part of NIAC.
+      - name: Install libpcap-dev and what the tests use
         uses: MustardSeedNetworks/.github/.github/actions/apt-install@c9e753a35c3b23facbd437c4254d2376d61ab961 # v1.40.0
         timeout-minutes: 20
         with:
           attempts: ${{ startsWith(github.head_ref, 'release-please') && '3' || '2' }}
           retry-delay-seconds: ${{ startsWith(github.head_ref, 'release-please') && '90' || '10' }}
-          packages: libpcap-dev iw rfkill
+          packages: libpcap-dev iw rfkill wpasupplicant snmp ethtool tcpdump
 
       # The runner loads its Wi-Fi core at boot, before iw brings the table of
       # what each country allows, so the kernel has to read that again.
@@ -901,11 +906,14 @@ jobs:
           NIAC_BIN: ${{ github.workspace }}/niac-radios
         run: go test -tags realdaemon -count=1 -v ./tests/integration/ -run VirtualRadio
 
+      - name: Ask a client that sleeps
+        run: go test -exec sudo -tags realdaemon -count=1 -v ./tests/integration/ -run SleepingClient
+
       - name: Install NetworkManager
         uses: MustardSeedNetworks/.github/.github/actions/apt-install@c9e753a35c3b23facbd437c4254d2376d61ab961 # v1.40.0
         timeout-minutes: 20
         with:
-          packages: network-manager wpasupplicant
+          packages: network-manager
 
       - name: Run it beside NetworkManager
         env:
@@ -914,6 +922,11 @@ jobs:
           sudo systemctl start NetworkManager
           timeout 60 sh -c 'until nmcli -g GENERAL.STATE device show wlan3 | grep -q disconnected; do sleep 1; done'
           go test -tags realdaemon -count=1 -v ./tests/integration/ -run NetworkManagerRadio
+
+      - name: Install the package beside NetworkManager
+        run: |
+          go install github.com/goreleaser/nfpm/v2/cmd/nfpm@v2.49.2
+          PATH="$PATH:$(go env GOPATH)/bin" ./scripts/tests/radio-package-test.sh "$GITHUB_WORKSPACE/niac-radios"
 
   # The Linux daemon runs as niac and records an interface approval through
   # a root helper behind a systemd socket (ADR 0011). Unit tests cover the

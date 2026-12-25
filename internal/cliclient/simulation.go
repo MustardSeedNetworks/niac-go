@@ -34,9 +34,10 @@ type mutation struct {
 
 // SimulationStatus is the daemon's current simulation selection.
 type SimulationStatus struct {
-	SessionID string             `json:"sessionId"`
-	Running   bool               `json:"running"`
-	Sessions  []SimulationStatus `json:"sessions,omitempty"`
+	SessionID string              `json:"sessionId"`
+	Running   bool                `json:"running"`
+	Sessions  []SimulationStatus  `json:"sessions,omitempty"`
+	Warnings  []fabric.Diagnostic `json:"warnings,omitempty"`
 }
 
 // SimulationRequest identifies a managed scenario the daemon should compile or run.

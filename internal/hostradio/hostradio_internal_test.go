@@ -6,8 +6,10 @@ import (
 	"cmp"
 	"context"
 	"errors"
+	"net"
 	"slices"
 	"testing"
+	"time"
 )
 
 var errRefused = errors.New("refused by the test")
@@ -75,6 +77,20 @@ type fakeServing struct {
 func (s fakeServing) link() Link { return Link{Name: "niac3", Index: 7} }
 
 func (s fakeServing) limitPower(context.Context, int) error { return s.host.step("limit power") }
+
+func (s fakeServing) receive() (Frame, error) { return Frame{}, nil }
+
+func (s fakeServing) send(context.Context, []byte, bool) error { return nil }
+
+func (s fakeServing) admit(context.Context, Client) error { return nil }
+
+func (s fakeServing) dismiss(context.Context, net.HardwareAddr) error { return nil }
+
+func (s fakeServing) ask(context.Context, net.HardwareAddr) error { return nil }
+
+func (s fakeServing) silent(context.Context) (map[string]time.Duration, error) {
+	return map[string]time.Duration{}, nil
+}
 
 func (s fakeServing) remove(context.Context) error { return s.host.step("remove " + s.ssid) }
 
