@@ -189,8 +189,7 @@ func (s *Server) sendAlert(total uint64) {
 
 	body := s.buildAlertBody(cfg, total)
 
-	// SSRF defense-in-depth: re-validate URL at send time (config may have been
-	// written by an older version, or DNS may have been rebound since validation).
+	// SSRF defense-in-depth: re-validate URL at send time (DNS may have been rebound since validation).
 	if err := validateWebhookURLSSRF(cfg.WebhookURL); err != nil {
 		s.logger.Error("Alert webhook rejected", "error", err)
 

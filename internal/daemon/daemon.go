@@ -379,7 +379,7 @@ func (d *Daemon) CertificateFingerprint() string {
 // Sources, in precedence order — same as initialTokenStore:
 //  1. TokenFile non-empty: re-read the JSON file.
 //  2. TokenFile empty, Token non-empty: republish the single token as
-//     ScopeReadWrite. This is the back-compat path: an operator can
+//     ScopeReadWrite. An operator can
 //     `export NIAC_API_TOKEN=<new>; kill -HUP <pid>` and the daemon
 //     picks up the new value without restarting. cfg.Token is
 //     re-read from the daemon's env on every call so the rotation

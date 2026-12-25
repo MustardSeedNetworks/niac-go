@@ -277,9 +277,9 @@ type ReplayManager interface {
 // ServerConfig defines API server options.
 type ServerConfig struct {
 	Addr string
-	// Token is the legacy Wave 1 single bearer token. When non-empty and
+	// Token is the single bearer token of NIAC_API_TOKEN. When non-empty and
 	// TokenFile is empty, the server seeds its tokenstore.TokenStore with this value
-	// at tokenstore.ScopeReadWrite (back-compat with the pre-Wave-2 contract).
+	// at tokenstore.ScopeReadWrite.
 	Token string
 	// TokenFile, when non-empty, points at a 0o600 JSON file with the
 	// shape `{"tokens":[{"name":"...","sha256":"...","scope":"read-only"}]}`,

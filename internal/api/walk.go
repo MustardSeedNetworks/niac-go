@@ -41,9 +41,9 @@ func walkReadFault(cause error, message string) *apierr.Error {
 
 // SECURITY FIX #154, #166: Secure path validation for walk files
 // validateWalkFilePath ensures the file path is safe and doesn't traverse outside allowed directories.
-// Walks are resolved in two passes: first the legacy config-dir / cwd
-// allow-list (kept for backward compatibility with bare filenames in
-// the running config), then the unified library walks dir
+// Walks are resolved in two passes: first the config-dir / cwd
+// allow-list (for bare filenames in the running config), then the unified
+// library walks dir
 // (~/.niac/library/walks/) so the new picker integrations (#556) can
 // send library-relative names like "cisco/c3900.walk".
 func (s *Server) validateWalkFilePath(filename string) (string, error) {
@@ -97,11 +97,10 @@ func (s *Server) validateWalkFilePath(filename string) (string, error) {
 }
 
 // resolveWalkAllowedDirs returns the ordered list of directories walk
-// files may live under. The first entry is the legacy config-dir / cwd
+// files may live under. The first entry is the config-dir / cwd
 // surface; the second is the library walks/ subdir when the library
 // opened successfully. Order matters — config-dir wins so a walk
-// referenced relative to the running config behaves the same as
-// before this change.
+// referenced relative to the running config is the file the simulation uses.
 func (s *Server) resolveWalkAllowedDirs() ([]string, error) {
 	var dirs []string
 
@@ -190,7 +189,7 @@ func (s *Server) runWalkValidation(
 		// (it writes outputPath="" through to the same file). When that
 		// path is a library-tracked walk, preserve its pristine original
 		// FIRST so the edit is revertible — mirrors the preserve-once
-		// contract synthesize-walk uses. Walks resolved from the legacy
+		// contract synthesize-walk uses. Walks resolved from the
 		// config-dir allow-list aren't library entries and have no
 		// "edited" badge to maintain, so this is a no-op for them.
 		if err := s.preserveLibraryWalkOriginal(validatedPath); err != nil {
@@ -248,7 +247,7 @@ func (s *Server) preserveLibraryWalkOriginal(validatedPath string) error {
 
 // libraryRelPath returns absPath relative to dir, and whether absPath
 // actually resolves under dir. Used to recognise when a walk resolved
-// via the legacy config-dir/library fallback chain
+// via the config-dir/library fallback chain
 // (validateWalkFilePath) is also a library entry.
 func libraryRelPath(dir, absPath string) (string, bool) {
 	rel, err := filepath.Rel(dir, absPath)

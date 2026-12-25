@@ -27,8 +27,8 @@ const (
 	// ScopeReadOnly is the lowest privilege level. Tokens with this scope
 	// can read state but cannot mutate it.
 	ScopeReadOnly TokenScope = iota
-	// ScopeReadWrite grants full read + write privileges. Wave 1's single
-	// NIAC_API_TOKEN env var maps to this scope for back-compat.
+	// ScopeReadWrite grants full read + write privileges. The single
+	// token of the NIAC_API_TOKEN variable has this scope.
 	ScopeReadWrite
 	// ScopeAdmin grants ScopeReadWrite plus the right to perform
 	// destructive whole-config operations like /api/v1/config/import
