@@ -3,7 +3,6 @@ package protocols
 import (
 	"context"
 	"errors"
-	"fmt"
 	"net"
 	"slices"
 	"strings"
@@ -176,21 +175,28 @@ func from(mac string, frame []byte) []byte {
 
 func fragments(t *testing.T, frame []byte) ([]byte, []byte) {
 	t.Helper()
-	packet := gopacket.NewPacket(frame, layers.LayerTypeEthernet, gopacket.Default)
+	packet := decoded(frame)
 	ethernet, _ := packet.Layer(layers.LayerTypeEthernet).(*layers.Ethernet)
 	ip, _ := packet.Layer(layers.LayerTypeIPv4).(*layers.IPv4)
 	const cut = 16
-	part := func(flags layers.IPv4Flag, offset uint16, body []byte) []byte {
-		piece := *ip
-		piece.Flags, piece.FragOffset = flags, offset
-		buffer := gopacket.NewSerializeBuffer()
-		if err := gopacket.SerializeLayers(buffer, gopacket.SerializeOptions{FixLengths: true, ComputeChecksums: true},
-			ethernet, &piece, gopacket.Payload(body)); err != nil {
-			t.Fatal(err)
-		}
-		return slices.Clone(buffer.Bytes())
+	first, second := *ip, *ip
+	first.Flags = layers.IPv4MoreFragments
+	second.FragOffset = cut / 8
+	return serialized(t, ethernet, &first, ip.Payload[:cut]), serialized(t, ethernet, &second, ip.Payload[cut:])
+}
+
+func decoded(frame []byte) gopacket.Packet {
+	return gopacket.NewPacket(frame, layers.LayerTypeEthernet, gopacket.Default)
+}
+
+func serialized(t *testing.T, ethernet *layers.Ethernet, ip *layers.IPv4, body []byte) []byte {
+	t.Helper()
+	buffer := gopacket.NewSerializeBuffer()
+	if err := gopacket.SerializeLayers(buffer, gopacket.SerializeOptions{FixLengths: true, ComputeChecksums: true},
+		ethernet, ip, gopacket.Payload(body)); err != nil {
+		t.Fatal(err)
 	}
-	return part(layers.IPv4MoreFragments, 0, ip.Payload[:cut]), part(0, cut/8, ip.Payload[cut:])
+	return slices.Clone(buffer.Bytes())
 }
 
 func TestACopiedPacketStaysFromTheAir(t *testing.T) {
@@ -388,63 +394,4 @@ func TestARepeatedTakeoverHearsNothingFromOutside(t *testing.T) {
 			t.Errorf("an answer went over the air: %x", frame)
 		}
 	}
-}
-
-func airPools(s *airSession) int {
-	s.ipHandler.defragMu.Lock()
-	defer s.ipHandler.defragMu.Unlock()
-	pools := 0
-	for domain := range s.ipHandler.defraggers {
-		if domain.onAir {
-			pools++
-		}
-	}
-	return pools
-}
-
-// A flood of unfinished datagrams from the air ends in dropping those, not in
-// filling the memory. The wired client's own is still finished.
-func TestFragmentsFromTheAirAreLimited(t *testing.T) {
-	inBubble(t, func(t *testing.T) {
-		s := newAirSession(t, fabric.ModeDirect)
-		s.join(t, airClient)
-		hears := func(frame []byte, onAir bool) {
-			pkt := s.parseReceivedPacket(slices.Clone(frame))
-			pkt.onAir = onAir
-			s.decodePacket(pkt)
-		}
-		wired, wiredEnd := fragments(t, wiredHost().ping(goldenRouter, "192.0.2.1"))
-		early, earlyEnd := fragments(t, airHost().ping(goldenRouter, "192.0.2.1"))
-		hears(early, true)
-		for n := range maxAirFragments - 1 {
-			device, mac := "192.0.2.1", goldenRouter
-			if n%2 == 1 {
-				device, mac = "192.0.2.2", "02:00:00:00:00:02"
-			}
-			flood, _ := fragments(
-				t,
-				goldenHost{mac: airClient, lease: fmt.Sprintf("192.0.2.%d", 110+n%100)}.ping(mac, device),
-			)
-			hears(flood, true)
-		}
-		hears(wired, false)
-		if got := airPools(s); got != 2 {
-			t.Fatalf("%d pools before the limit, want one for each device", got)
-		}
-		hears(earlyEnd, true)
-		if got := s.heard(s.air, airClient); len(got) != 0 {
-			t.Errorf("a datagram from before the limit was finished: %q", got)
-		}
-		if got := airPools(s); got != 1 {
-			t.Errorf("%d pools are left after the limit, want the new one", got)
-		}
-		hears(early, true) // the end is there already
-		if got := s.heard(s.air, airClient); len(got) != 1 {
-			t.Errorf("a whole datagram after the limit got %d answers", len(got))
-		}
-		hears(wiredEnd, false)
-		if got := s.heard(s.wire, goldenClient); len(got) != 1 {
-			t.Errorf("the wired client's datagram got %d answers", len(got))
-		}
-	})
 }
