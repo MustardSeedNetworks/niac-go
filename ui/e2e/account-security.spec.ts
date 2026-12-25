@@ -202,6 +202,67 @@ test('a tab goes on after another tab renewed the session', async ({ page, conte
   });
 });
 
+test('signing out after another tab renewed the session ends it', async ({
+  page,
+  context,
+  request,
+}) => {
+  await withAdministrator(request, async (baseURL) => {
+    await signInAsAdministrator(context, baseURL);
+    await page.goto(`${baseURL}/runtime`);
+    await fillRefusedPassword(page);
+    await passwordRefused(page);
+    await page.getByTestId('settings-drawer-close').click();
+    await expect(page.getByTestId('settings-drawer')).toHaveCount(0);
+
+    // The tabs share the cookies, and this one still holds the CSRF token of
+    // the access token that the renewal replaced.
+    const renewed = await context.request.post(`${baseURL}/api/v1/auth/refresh`);
+    expect(renewed.status()).toBe(200);
+    await page.getByTestId('sidebar-desktop').getByTestId('rail-sign-out').click();
+    await expect(page.getByTestId('login-title')).toBeVisible();
+    expect(await sessionStatus(context, baseURL)).toBe(401);
+    await expect(page.getByTestId('login-notice')).toHaveCount(0);
+
+    await page.reload();
+    await expect(page.getByTestId('login-title')).toBeVisible();
+  });
+});
+
+for (const [answer, sessionAfter] of [
+  ['accepted', 401],
+  ['refused with 401', 200],
+] as const) {
+  test(`an unconfirmed sign-out offers no sign-in until it is ${answer}`, async ({
+    page,
+    context,
+    request,
+  }) => {
+    await withAdministrator(request, async (baseURL) => {
+      await signInAsAdministrator(context, baseURL);
+      await page.goto(`${baseURL}/runtime`);
+      await page.route('**/api/v1/auth/logout', (route) => route.abort());
+      await page.getByTestId('sidebar-desktop').getByTestId('rail-sign-out').click();
+      const unconfirmed = page.getByTestId('sign-out-unconfirmed');
+      await expect(unconfirmed).toBeVisible();
+      await expect(page.getByTestId('login-title')).toHaveCount(0);
+      expect(await sessionStatus(context, baseURL)).toBe(200);
+
+      await page.unroute('**/api/v1/auth/logout');
+      if (answer !== 'accepted') {
+        await page.route('**/api/v1/auth/logout', (route) =>
+          route.fulfill({ status: 401, json: { code: 'unauthenticated', message: 'Sign in.' } }),
+        );
+      }
+      await unconfirmed.getByRole('button', { name: 'Retry' }).click();
+      await expect(page.getByTestId('login-title')).toBeVisible();
+      await expect(page.getByTestId('login-notice')).toHaveCount(0);
+      // The 401 is made up here, so the daemon still has that session.
+      expect(await sessionStatus(context, baseURL)).toBe(sessionAfter);
+    });
+  });
+}
+
 test('a renewal the daemon is too busy for says so, and Retry keeps the session', async ({
   page,
   context,

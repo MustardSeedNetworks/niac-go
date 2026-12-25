@@ -6,6 +6,7 @@ import { ApiError } from '../api/errors';
 
 const mocks = vi.hoisted(() => ({
   fetchSession: vi.fn(),
+  signOut: vi.fn(),
   resetSession: vi.fn(),
   getSetupStatus: vi.fn(),
   getRecoveryStatus: vi.fn(),
@@ -40,7 +41,7 @@ vi.mock('../api/client', () => ({
   fetchInterfaces: () => Promise.resolve({ interfaces: [] }),
   approveAttachment: vi.fn(),
 }));
-vi.mock('../api/session', () => ({ fetchSession: mocks.fetchSession }));
+vi.mock('../api/session', () => ({ fetchSession: mocks.fetchSession, signOut: mocks.signOut }));
 
 vi.mock('../api/account', () => ({
   beginTotp: mocks.beginTotp,
@@ -459,9 +460,15 @@ describe('AuthGate', () => {
 
     await screen.findByTestId('login-title');
     expect(screen.queryByTestId('login-notice')).toBeNull();
+
+    // A poll sent before the sign-out is refused after it.
+    act(() => {
+      window.dispatchEvent(new Event('niac:authentication-required'));
+    });
+    expect(screen.queryByTestId('login-notice')).toBeNull();
   });
 
-  it('warns when the server could not confirm the sign-out', async () => {
+  it('offers no sign-in until the server has confirmed the sign-out', async () => {
     mocks.fetchSession.mockResolvedValueOnce({ scope: 'admin' });
     mocks.getSetupStatus.mockResolvedValue({ needsSetup: false });
     renderGate();
@@ -471,7 +478,19 @@ describe('AuthGate', () => {
       window.dispatchEvent(new CustomEvent('niac:disconnect', { detail: { confirmed: false } }));
     });
 
-    expect(await screen.findByTestId('login-notice')).toHaveTextContent('auth.signOutUnconfirmed');
+    const unconfirmed = await screen.findByTestId('sign-out-unconfirmed');
+    expect(unconfirmed).toHaveTextContent('auth.signOutUnconfirmed');
+    expect(screen.queryByTestId('login-title')).toBeNull();
+    expect(screen.queryByText('protected content')).toBeNull();
+
+    mocks.signOut.mockImplementation(() => {
+      window.dispatchEvent(new CustomEvent('niac:disconnect', { detail: { confirmed: true } }));
+      return Promise.resolve(true);
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'actionError.retry' }));
+    await screen.findByTestId('login-title');
+    expect(mocks.signOut).toHaveBeenCalledOnce();
+    expect(screen.queryByTestId('sign-out-unconfirmed')).toBeNull();
   });
 
   it('reports an unreachable daemon instead of a sign-in form', async () => {

@@ -242,6 +242,22 @@ describe('cookie session', () => {
     expect(authRequired).not.toHaveBeenCalled();
   });
 
+  it('signs out with the current CSRF token after another tab renewed the session', async () => {
+    mockFetch
+      .mockResolvedValueOnce(json({ token: 'csrf-1' }))
+      .mockResolvedValueOnce(
+        json({ code: 'permission_denied', message: 'Invalid.', field: 'X-CSRF-Token' }, 403),
+      )
+      .mockResolvedValueOnce(json({ token: 'csrf-2' }))
+      .mockResolvedValueOnce(new Response(null, { status: 204 }));
+    const { signOut } = await import('./session');
+    await expect(signOut()).resolves.toBe(true);
+
+    const [url, init] = mockFetch.mock.calls[3] as [string, RequestInit];
+    expect(url).toContain('/api/v1/auth/logout');
+    expect((init.headers as Headers).get('X-Csrf-Token')).toBe('csrf-2');
+  });
+
   it('falls back to the refresh cookie alone when the refresh is refused', async () => {
     mockFetch
       .mockResolvedValueOnce(
@@ -260,6 +276,14 @@ describe('cookie session', () => {
     const [url, init] = mockFetch.mock.calls[3] as [string, RequestInit];
     expect(url).toContain('/api/v1/auth/logout');
     expect((init.headers as Headers).get('X-Csrf-Token')).toBeNull();
+  });
+
+  it('takes a 401 to the last logout as a session that is already over', async () => {
+    mockFetch.mockImplementation(() =>
+      Promise.resolve(json({ code: 'unauthenticated', message: 'Sign in.' }, 401)),
+    );
+    const { signOut } = await import('./session');
+    await expect(signOut()).resolves.toBe(true);
   });
 
   it('reports an unconfirmed sign-out instead of pretending', async () => {
