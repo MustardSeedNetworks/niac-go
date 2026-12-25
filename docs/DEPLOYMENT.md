@@ -29,6 +29,10 @@ group, keep `/etc/niac` owned `root:niac` mode `0750`, and run
 `systemctl enable --now niac-attachment-approve.socket`
 ([ADR 0011](adr/0011-root-approval-helper.md)). The packages do all of this.
 
+Installing a newer `.deb` or `.rpm` leaves the service as you set it: a running one runs
+the new version, and one you stopped, disabled or masked stays so. The update units you
+disabled stay disabled too. After you remove NIAC, the next install starts them all again.
+
 The DEB and RPM packages do not open TCP 8445 by default. Set
 `NIAC_OPEN_FIREWALL=1` during installation to add a UFW or firewalld rule. The
 package records ownership only when it creates that rule; purge removes a

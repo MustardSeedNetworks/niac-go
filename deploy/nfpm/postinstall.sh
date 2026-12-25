@@ -144,39 +144,46 @@ POLICY
 }
 create_attachment_policy
 
+SERVICE=niac
+# shellcheck source=deploy/nfpm/service-units.sh
+. /usr/share/niac/service-units.sh
+state=start
 if command -v systemctl >/dev/null 2>&1; then
     systemctl daemon-reload || true
+    # Missing on dpkg only, if it finishes an upgrade after a restart.
+    [ -z "${2:-}" ] || note_again niac.service niac-update.timer niac-update.path niac-update-boot.timer niac-attachment-approve.socket
+    state=$(service_state)
     # The root helper records an administrator's interface approval for the
     # daemon, which runs as niac (docs/adr/0011-root-approval-helper.md).
-    systemctl enable --now niac-attachment-approve.socket >/dev/null 2>&1 ||
+    keep_unit niac-attachment-approve.socket enable --now ||
         echo "warning: could not start niac-attachment-approve.socket; interface approval in the web UI needs it"
-    systemctl enable niac.service >/dev/null 2>&1 || true
+    keep_unit niac.service enable || true
     # The update triggers exit before any network call unless an install is
-    # due, so they are always enabled: Settings then needs no root.
-    systemctl enable --now niac-update.timer >/dev/null 2>&1 ||
+    # due, so a first install enables them: Settings then needs no root.
+    keep_unit niac-update.timer enable --now ||
         echo "warning: could not enable niac-update.timer; automatic updates do not run without it"
     # The service starts this one. enable only adds links; reenable makes them match
     # the [Install] section of the unit installed now.
-    systemctl reenable niac-update.path >/dev/null 2>&1 ||
+    keep_unit niac-update.path reenable ||
         echo "warning: could not enable niac-update.path; Install in Settings waits for it"
     # Finishes an update that a power failure cut off, after the next boot. Not
     # started now: it would run at once, in the middle of this installation.
-    systemctl enable niac-update-boot.timer >/dev/null 2>&1 ||
+    keep_unit niac-update-boot.timer enable ||
         echo "warning: could not enable niac-update-boot.timer; an update cut off by a power failure waits for the daily run"
-    if systemctl is-active --quiet niac.service 2>/dev/null; then
+    if [ "$state" = start ] && systemctl is-active --quiet niac.service 2>/dev/null; then
         systemctl stop niac.service || true
     fi
     # The service creates its setup-code directory afresh, under its own
     # account, when it starts: this repairs one an earlier manual run left
     # with the wrong owner.
-    "$BINARY" setup reset >/dev/null || true
-    systemctl start niac.service || true
+    [ "$state" = masked ] || "$BINARY" setup reset >/dev/null || true
+    [ "$state" != start ] || systemctl start niac.service || true
 fi
 
 # `systemctl start` returns before the service can refuse to run, so watch it for
 # a moment before saying where to sign in.
 running=yes
-if [ -d /run/systemd/system ]; then
+if [ "$state" = start ] && [ -d /run/systemd/system ]; then
     tries=0
     while [ "$running" = yes ] && [ "$tries" -lt 5 ]; do
         sleep 1
@@ -197,13 +204,16 @@ EOF
 # niac account can read, so the operator never has to. Once the account exists
 # there is nothing to set up: point at the sign-in page instead.
 status=0
-if [ "$running" = yes ]; then
+if [ "$state" != start ]; then
+    status="$state"
+elif [ "$running" = yes ]; then
     link=$("$BINARY" setup link --wait 30s 2>/dev/null) || status=$?
 else
-    status=stopped
+    status=failed
 fi
 case "$status" in
-    stopped)
+    stopped | masked) say_state "$status" ;;
+    failed)
         echo "The niac service is not running. The end of its log:"
         journalctl --unit=niac.service --lines=4 --output=cat --no-pager 2>/dev/null || true
         echo ""
@@ -258,5 +268,7 @@ case "${NIAC_OPEN_FIREWALL:-0}" in
         fi
         ;;
 esac
+
+rm -f "$NOTE"
 
 exit 0
