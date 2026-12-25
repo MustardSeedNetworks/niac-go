@@ -6,6 +6,7 @@ import {
   buildUrl,
   fetchCSRFToken,
   LOGOUT_PATH,
+  resetCSRFToken,
   resetSession,
   withSession,
 } from './requestCore';
@@ -62,18 +63,24 @@ async function postLogout(withCSRF: boolean): Promise<Response | null> {
 
 /**
  * Operator-initiated sign out: ends the session on the server, then tells the
- * AuthGate to return to the sign-in screen. An expired access cookie cannot
- * fetch a CSRF token, so the session is refreshed and the logout retried;
- * failing that, the logout is sent with the refresh cookie alone, which the
- * server accepts without a CSRF token and uses to revoke the session. Only
- * when none of that reached the server is the sign-out reported unconfirmed,
- * so the gate can say so instead of pretending.
+ * AuthGate how it went. A renewal in another tab replaces the session's CSRF
+ * token, so a logout refused with 403 is sent once more with the current one.
+ * Any 403 will do: a sign-out that is sent twice ends the session once. An expired access cookie cannot fetch a CSRF token, so the
+ * session is refreshed first; failing that, the logout is sent with the refresh
+ * cookie alone, which the server accepts without a CSRF token and uses to
+ * revoke the session. Only when none of that reached the server is the sign-out
+ * reported unconfirmed, so the gate can say so instead of pretending.
  */
 export async function signOut(): Promise<boolean> {
   // Fetching the CSRF token refreshes an expired session first.
   let response = await postLogout(true);
+  if (response?.status === 403) {
+    resetCSRFToken();
+    response = await postLogout(true);
+  }
   if (!response?.ok) response = await postLogout(false);
-  const confirmed = response?.ok === true;
+  // A 401 means there is no session left to end.
+  const confirmed = response?.ok === true || response?.status === 401;
   resetSession();
   if (typeof window !== 'undefined') {
     window.dispatchEvent(

@@ -170,7 +170,7 @@ export async function fetchCSRFToken() {
  * the daemon was restarted and rotated its in-memory token, leaving the
  * client with a stale cached promise.
  */
-function resetCSRFToken() {
+export function resetCSRFToken() {
   csrfTokenPromise = null;
 }
 

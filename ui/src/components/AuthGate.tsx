@@ -19,7 +19,7 @@ import {
   RESTART_PENDING_EVENT,
   RESTARTING_EVENT,
 } from '../api/restart';
-import { type DisconnectDetail, fetchSession } from '../api/session';
+import { type DisconnectDetail, fetchSession, signOut } from '../api/session';
 import { ActionFailure } from '../ui/ActionFailure';
 import { warnOnce } from '../utils/diagnostics';
 import { RecoveryForm } from './auth/AuthForms';
@@ -41,6 +41,7 @@ type GateState =
   | { step: 'login'; recovery: RecoveryStatus | null }
   | { step: 'recovery'; recovery: RecoveryStatus }
   | { step: 'passkey-recovery' }
+  | { step: 'sign-out-unconfirmed' }
   | { step: 'restarting'; since: string }
   | { step: 'authenticated' };
 
@@ -65,6 +66,9 @@ export function AuthGate({ children, setupCode }: AuthGateProps): ReactElement {
   // While NIAC restarts, the requests that fail because the session ended are
   // expected; the restart screen, not "session expired", is what to show.
   const restarting = useRef(false);
+  // A request sent before a sign-out can be refused after it. That session was
+  // ended on purpose, so there is nothing to report.
+  const signedOutHere = useRef(false);
 
   const showSignIn = useCallback(async () => {
     try {
@@ -86,8 +90,12 @@ export function AuthGate({ children, setupCode }: AuthGateProps): ReactElement {
 
   const checkSession = useCallback(async () => {
     try {
-      if (await fetchSession()) setState({ step: 'authenticated' });
-      else await showSignIn();
+      if (await fetchSession()) {
+        signedOutHere.current = false;
+        setState({ step: 'authenticated' });
+      } else {
+        await showSignIn();
+      }
     } catch (err) {
       // Nothing was decided about the session, so Retry asks about it again.
       setState({ step: 'unreachable', error: toActionError(err) });
@@ -140,7 +148,7 @@ export function AuthGate({ children, setupCode }: AuthGateProps): ReactElement {
 
   useEffect(() => {
     const expired = () => {
-      if (restarting.current) return;
+      if (restarting.current || signedOutHere.current) return;
       resetSession();
       setNotice(t('auth.sessionExpired'));
       void showSignIn();
@@ -148,8 +156,12 @@ export function AuthGate({ children, setupCode }: AuthGateProps): ReactElement {
     const signedOut = (event: Event) => {
       const confirmed =
         (event as CustomEvent<DisconnectDetail | undefined>).detail?.confirmed ?? true;
-      setNotice(confirmed ? '' : t('auth.signOutUnconfirmed'));
-      void showSignIn();
+      signedOutHere.current = true;
+      setNotice('');
+      // The session may still be live. Signing in over it could hand this
+      // browser back to it, so there is no form until the daemon has ended it.
+      if (confirmed) void showSignIn();
+      else setState({ step: 'sign-out-unconfirmed' });
     };
     window.addEventListener(AUTH_FAILURE_EVENT, expired);
     window.addEventListener(AUTH_DISCONNECT_EVENT, signedOut);
@@ -162,6 +174,7 @@ export function AuthGate({ children, setupCode }: AuthGateProps): ReactElement {
   // Sign-in and setup answer with the session cookies; the app takes over.
   const signedIn = () => {
     restarting.current = false;
+    signedOutHere.current = false;
     setNotice('');
     setState({ step: 'authenticated' });
   };
@@ -199,6 +212,21 @@ export function AuthGate({ children, setupCode }: AuthGateProps): ReactElement {
                 void checkSession();
               }}
               data-testid="auth-unreachable-error"
+            />
+          </div>
+        </main>
+      );
+    case 'sign-out-unconfirmed':
+      return (
+        <main className="grid min-h-screen place-items-center bg-surface-base px-4 text-text-primary">
+          <div className="w-full max-w-md">
+            <ActionFailure
+              error={{
+                message: t('auth.signOutUnconfirmed'),
+                hint: t('auth.signOutUnconfirmedHint'),
+              }}
+              onRetry={() => void signOut()}
+              data-testid="sign-out-unconfirmed"
             />
           </div>
         </main>
