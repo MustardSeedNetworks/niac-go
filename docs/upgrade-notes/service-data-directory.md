@@ -4,7 +4,7 @@
   3. Remove the setting from the file you made with `sudo systemctl edit niac`.
   4. Start the service: `sudo systemctl start niac`.
 
-  **Automatic updates fail until you have done this.** The service goes back to the release before and keeps running on your directory. Then the next scheduled run closes the failed update, and the one after it installs this release.
+  **Automatic updates fail until you have done this.** The service goes back to the release before and keeps running on your directory. The message then says that the earlier release "did not come up". It does run: the update looked for it in the package's directory. Then the next scheduled run closes the failed update, and the one after it installs this release.
 - **macOS, if you gave the niac service a `NIAC_LIBRARY_ROOT` or `HOME` of its own in `/Library/LaunchDaemons/com.niac.plist`:** the package writes that file anew at every update, so your setting is gone after this one, and the service runs on `/usr/local/niac/.niac`. Your directory is left as it is. If you add the setting again, the service stops as soon as it starts and stays stopped; the reason is in `/usr/local/niac/logs/niac.error.log`. To go on with the data from your directory, with this release installed:
   1. Stop the service: `sudo launchctl bootout system/com.niac`.
   2. Remove the setting from the file, if you added it again.
