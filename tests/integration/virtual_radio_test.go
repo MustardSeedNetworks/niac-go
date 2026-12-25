@@ -97,6 +97,21 @@ func (d *radioDaemon) start(radios []airRadio) (string, bool) {
 	return string(out), err == nil
 }
 
+// resume launches the daemon again and waits until it runs the scenario the
+// crash interrupted.
+func (d *radioDaemon) resume(t *testing.T) {
+	t.Helper()
+	d.launch(t)
+	var status string
+	for deadline := time.Now().Add(20 * time.Second); time.Now().Before(deadline); time.Sleep(200 * time.Millisecond) {
+		status = runNiac(t, d.niac, d.env, append([]string{"status"}, d.connect...)...)
+		if strings.Contains(status, "air") {
+			return
+		}
+	}
+	t.Fatalf("the interrupted scenario did not come back:\n%s", status)
+}
+
 func (d *radioDaemon) stop(t *testing.T) {
 	t.Helper()
 	runNiac(t, d.niac, d.env, append([]string{"simulation", "stop", "air"}, d.connect...)...)
@@ -233,7 +248,7 @@ func TestVirtualRadio_GivenBackAfterACrash(t *testing.T) {
 		t.Fatal("nothing is left for the next start to undo, so this proves nothing")
 	}
 	// The scenario comes back with the daemon, on the same radios.
-	d.launch(t)
+	d.resume(t)
 	heard(t, radios)
 	d.stop(t)
 	sameHost(t, before)
@@ -349,7 +364,7 @@ func TestNetworkManagerRadio(t *testing.T) {
 			t.Fatalf("second start refused:\n%s", out)
 		}
 		d.crash()
-		d.launch(t)
+		d.resume(t)
 		heard(t, radios)
 		d.stop(t)
 		sameManagedHost(t, before)
