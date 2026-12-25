@@ -6,6 +6,9 @@ import (
 	"errors"
 	"log/slog"
 	"net"
+	"net/netip"
+	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"testing/synctest"
@@ -13,6 +16,7 @@ import (
 
 	"github.com/MustardSeedNetworks/niac-go/internal/config"
 	"github.com/MustardSeedNetworks/niac-go/internal/devicestate"
+	"github.com/MustardSeedNetworks/niac-go/internal/flows"
 	"github.com/MustardSeedNetworks/niac-go/internal/logging"
 	"github.com/MustardSeedNetworks/niac-go/internal/protocols/snmp"
 )
@@ -70,12 +74,12 @@ func (s *recordingDatagramSender) take() []recordedDatagram {
 
 // flowPackets adds up the packets of the IPv4 flows in NetFlow v9 datagrams,
 // by input interface.
-func flowPackets(datagrams [][]byte) map[uint32]uint64 {
+func flowPackets(datagrams []flows.Datagram) map[uint32]uint64 {
 	const header, ipv4Set, record = 20, 256, 47
 	order := binary.BigEndian
 	packets := make(map[uint32]uint64)
 	for _, datagram := range datagrams {
-		for body := datagram[header:]; len(body) > 0; {
+		for body := datagram.Data[header:]; len(body) > 0; {
 			length := int(order.Uint16(body[2:]))
 			set := body[4:length]
 			if order.Uint16(body) == ipv4Set {
@@ -90,9 +94,14 @@ func flowPackets(datagrams [][]byte) map[uint32]uint64 {
 }
 
 // interval lets one interval pass and returns the datagrams it gave.
-func (d *exportingDevice) interval(stack *Stack) [][]byte {
+func (d *exportingDevice) interval(stack *Stack) []flows.Datagram {
+	return d.intervalAmong(stack, 1)
+}
+
+// intervalAmong is interval for a device that shares the limit with others.
+func (d *exportingDevice) intervalAmong(stack *Stack, sharing int) []flows.Datagram {
 	time.Sleep(flowInterval)
-	stack.collectFlows(d, time.Now(), flowsPerSecond(d.device))
+	stack.collectFlows(d, time.Now(), sharing)
 	taken := d.waiting
 	d.waiting = nil
 	return taken
@@ -104,7 +113,7 @@ func TestExportedFlowsMatchTheInterfaceCounters(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		stack, device, _ := flowTestStack(exportTo(flowCollector))
 		exporting := stack.flowExporter.devices[0]
-		stack.collectFlows(exporting, time.Now(), 10)
+		stack.collectFlows(exporting, time.Now(), 1)
 		telemetry := stack.snmpAgents[device].telemetry
 		ports := map[uint32]string{1: "Gi0/1", 2: "Gi0/2"}
 		for _, step := range []struct {
@@ -225,25 +234,30 @@ func TestARebootedDeviceNumbersFromTheStart(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		stack, device, _ := flowTestStack(exportTo(flowCollector))
 		exporting := stack.flowExporter.devices[0]
-		stack.collectFlows(exporting, time.Now(), 10)
+		stack.collectFlows(exporting, time.Now(), 1)
 		exporting.interval(stack)
 		sequence := func(datagram []byte) uint32 { return binary.BigEndian.Uint32(datagram[12:]) }
-		if again := exporting.interval(stack); sequence(again[0]) == 0 {
+		if again := exporting.interval(stack); sequence(again[0].Data) == 0 {
 			t.Fatal("the second interval starts at 0")
 		}
 
-		exporting.waiting = [][]byte{{1}}
+		exporting.waiting = []flows.Datagram{{Data: []byte{1}}}
 		time.Sleep(flowInterval / 2)
 		if _, err := stack.deviceStates[device].ExecuteDeviceAction(devicestate.ActionReboot, "reboot"); err != nil {
 			t.Fatal(err)
 		}
-		stack.collectFlows(exporting, time.Now(), 10)
+		stack.collectFlows(exporting, time.Now(), 1)
 		if len(exporting.waiting) != 0 {
 			t.Error("what waited before the reboot is still sent")
 		}
+		before := stack.snmpAgents[device].telemetry.InterfaceTraffic("Gi0/1").InUnicast
 		time.Sleep(flowInterval / 2)
-		stack.collectFlows(exporting, time.Now(), 10)
-		first := exporting.waiting[0]
+		stack.collectFlows(exporting, time.Now(), 1)
+		first := exporting.waiting[0].Data
+		since := stack.snmpAgents[device].telemetry.InterfaceTraffic("Gi0/1").InUnicast - before
+		if got := flowPackets(exporting.waiting)[1]; got != since || since == 0 {
+			t.Errorf("flows carry %d packets, IF-MIB counted %d since the reboot", got, since)
+		}
 		uptime := time.Duration(binary.BigEndian.Uint32(first[4:])) * time.Millisecond
 		if sequence(first) != 0 || uptime != flowInterval/2 {
 			t.Errorf("after the reboot: sequence %d, uptime %s", sequence(first), uptime)
@@ -293,32 +307,192 @@ func TestACollectorOutOfReachIsReportedOnce(t *testing.T) {
 	}
 }
 
+// A counter that starts again must not become a flow of 2^64 packets.
+func TestACounterThatFellStartsFromWhereItIs(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		stack, device, _ := flowTestStack(exportTo(flowCollector))
+		exporting := stack.flowExporter.devices[0]
+		stack.collectFlows(exporting, time.Now(), 1)
+		for index := range exporting.ports {
+			exporting.ports[index].last = snmp.InterfaceTraffic{
+				InOctets: 1 << 62, InPackets: 1 << 62, InUnicast: 1 << 62, OutOctets: 1 << 62,
+			}
+		}
+		if got := flowPackets(exporting.interval(stack)); len(got) != 0 {
+			t.Errorf("the interval of the fall reports %v", got)
+		}
+		before := stack.snmpAgents[device].telemetry.InterfaceTraffic("Gi0/1").InUnicast
+		got := flowPackets(exporting.interval(stack))[1]
+		if want := stack.snmpAgents[device].telemetry.InterfaceTraffic("Gi0/1").InUnicast - before; got != want {
+			t.Errorf("the next interval reports %d packets, IF-MIB counted %d", got, want)
+		}
+	})
+}
+
 func TestTheSimulationSharesTheFlowLimit(t *testing.T) {
 	logs := recordLogs(t)
-	cfg := &config.Config{Devices: make([]config.Device, 0, 4)}
-	for host := range byte(4) {
-		device := flowTestDevice("edge-"+string('a'+rune(host)), host+1, "")
-		device.FlowExportConfig = exportTo(flowCollector)
-		device.FlowExportConfig.FlowsPerSecond = 500
-		cfg.Devices = append(cfg.Devices, device)
+	synctest.Test(t, func(t *testing.T) {
+		stack, _, _ := flowTestStack(exportTo(flowCollector))
+		exporter := stack.flowExporter
+		exporter.devices[0].device.FlowExportConfig.FlowsPerSecond = config.MaxFlowsPerSecond
+		for sharing, want := range map[int]int{1: 60000, 4: 15000, 1000: 60} {
+			exporter.devices[0].since = time.Time{}
+			stack.collectFlows(exporter.devices[0], time.Now(), sharing)
+			total := 0
+			for _, datagram := range exporter.devices[0].intervalAmong(stack, sharing) {
+				total += datagram.Flows
+			}
+			if total > want || total < want/4 {
+				t.Errorf("one of %d devices exports %d flows a minute, want up to %d", sharing, total, want)
+			}
+		}
+
+		// So many devices that each may export a single flow for its two ports.
+		one := exporter.devices[0]
+		one.since = time.Time{}
+		exporter.devices = slices.Repeat([]*exportingDevice{one}, 60000)
+		exporter.announced = true
+		for range 3 {
+			exporter.due(time.Now())
+			time.Sleep(flowInterval)
+		}
+	})
+	if reports := strings.Count(logs.String(), "quietest interfaces are left out"); reports != 1 {
+		t.Errorf("the interfaces left out were reported %d times, want once", reports)
 	}
-	stack := NewStack(nil, cfg, logging.NewDebugConfig(0))
-	now := time.Now()
-	stack.flowExporter.due(now)
-	stack.flowExporter.due(now.Add(flowTick))
-	if share := stack.flowExporter.share(&cfg.Devices[0]); share != 250 {
-		t.Errorf("each device may send %d flows a second, want 250", share)
+}
+
+// Every device's interval ends in the same second.
+func TestManyDevicesDoNotSendAtOnce(t *testing.T) {
+	stack, _, _ := flowTestStack(nil)
+	exporter, now := stack.flowExporter, time.Now()
+	const devices, each = 300, 28
+	for range devices {
+		exporter.devices = append(exporter.devices, &exportingDevice{
+			device: &config.Device{FlowExportConfig: exportTo(flowCollector)}, since: now,
+			waiting: []flows.Datagram{{Flows: each}},
+		})
 	}
-	if reports := strings.Count(logs.String(), "flow export is limited"); reports != 1 {
-		t.Errorf("the limit was reported %d times, want once", reports)
+	total := 0
+	for second := 1; total < devices*each; second++ {
+		total += len(exporter.due(now)) * each
+		if total >= second*config.MaxFlowsPerSecond+each {
+			t.Fatalf("%d flows within %d seconds", total, second)
+		}
+		if second > 60 {
+			t.Fatalf("only %d of %d flows sent", total, devices*each)
+		}
 	}
+}
+
+func TestTheLogSaysWhereFlowsGo(t *testing.T) {
+	logs := recordLogs(t)
+	stack, _, _ := flowTestStack(exportTo(flowCollector, "192.0.2.51:4739"))
+	announced := func() int {
+		return strings.Count(logs.String(), "device=edge-1 collectors=\"["+flowCollector+" 192.0.2.51:4739]\"")
+	}
+	stack.flowExporter.due(time.Now())
+	stack.flowExporter.due(time.Now())
+	if announced() != 1 {
+		t.Fatalf("announced %d times, want once:\n%s", announced(), logs)
+	}
+	stack.flowExporter.Reset()
+	device := flowTestDevice("edge-1", 1, "")
+	device.FlowExportConfig = exportTo(flowCollector, "192.0.2.51:4739")
+	stack.flowExporter.Register(&device, 0)
+	stack.flowExporter.due(time.Now())
+	if announced() != 2 {
+		t.Errorf("announced %d times, want again after a reload", announced())
+	}
+}
+
+func TestAPortKeepsNoMoreHostsThanItsLimit(t *testing.T) {
+	cfg := &config.Config{Devices: []config.Device{
+		flowTestDevice("edge-1", 1, "edge-2"), flowTestDevice("edge-2", 2, "edge-1"),
+	}}
+	cfg.Devices[0].FlowExportConfig = exportTo(flowCollector)
+	for host := range 2 * maxHostsPerPort {
+		address := net.IPv4(10, 0, byte(host>>8), byte(host))
+		cfg.Devices[1].IPAddresses = append(cfg.Devices[1].IPAddresses, address, address)
+	}
+	stack := newStack(quietTransport{}, cfg, logging.NewDebugConfig(0))
+	exporting := stack.flowExporter.devices[0]
+	stack.collectFlows(exporting, time.Now(), 1)
+	hosts := exporting.ports[0].hosts
+	unique := make(map[netip.Addr]bool)
+	for _, host := range hosts {
+		unique[host] = true
+	}
+	if len(hosts) != maxHostsPerPort || len(unique) != maxHostsPerPort {
+		t.Errorf("%d hosts, %d of them different, want %d", len(hosts), len(unique), maxHostsPerPort)
+	}
+}
+
+// Silent collectors fill the queue for unresolved neighbors with flows, and a
+// trap to another silent receiver still finds room.
+func TestFlowsLeaveTheRoomOfTraps(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		stack, device, _ := flowTestStack(nil)
+		notifications := stack.notifications.sender.(*stackDatagramSender)
+		flowSender := flowDatagramSender{notifications}
+		receiver := func(host int) string { return "192.0.2." + strconv.Itoa(host) + ":2055" }
+		fill := func(sender datagramSender, first int) error {
+			for index := range maxPendingNeighborTotal {
+				host := first + index/maxPendingNeighborDatagrams
+				if err := sender.Send(device, 0, receiver(host), flowSourcePort, []byte{1}); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+		if err := fill(flowSender, 100); err != nil {
+			t.Fatal(err)
+		}
+		if err := flowSender.Send(device, 0, receiver(150), flowSourcePort, []byte{1}); err == nil {
+			t.Error("flows have no limit")
+		}
+		// The same four receivers: their flows take none of the traps' room.
+		if err := fill(notifications, 100); err != nil {
+			t.Errorf("a trap found no room: %v", err)
+		}
+		if err := notifications.Send(device, 0, receiver(150), flowSourcePort, []byte{1}); err == nil {
+			t.Error("traps have no limit")
+		}
+		stack.Stop()
+	})
+}
+
+func TestASilentReceiverIsReportedUntilItAnswers(t *testing.T) {
+	logs := recordLogs(t)
+	synctest.Test(t, func(t *testing.T) {
+		stack, device, _ := flowTestStack(nil)
+		sender := stack.notifications.sender.(*stackDatagramSender)
+		attempt := func(want int, when string) {
+			t.Helper()
+			if err := sender.Send(device, 0, flowCollector, flowSourcePort, []byte{1}); err != nil {
+				t.Fatal(err)
+			}
+			time.Sleep((notificationNeighborRetries + 1) * notificationNeighborRetry)
+			synctest.Wait()
+			if got := strings.Count(logs.String(), "neighbor resolution timed out"); got != want {
+				t.Errorf("%s: %d reports, want %d", when, got, want)
+			}
+		}
+		attempt(1, "the first time")
+		attempt(1, "again")
+		sender.observeNeighbor(0, netip.MustParseAddr("192.0.2.50"), net.HardwareAddr{2, 0, 0, 0, 0, 50})
+		time.Sleep(notificationNeighborTTL + time.Second)
+		attempt(2, "after it had answered")
+		stack.Stop()
+	})
 }
 
 func TestAnIntervalIsSpreadOverTheNext(t *testing.T) {
 	start := time.Now()
-	exporting := &exportingDevice{since: start, waiting: make([][]byte, 150)}
+	exporting := &exportingDevice{since: start, waiting: make([]flows.Datagram, 150)}
+	credit := 1
 	for second := range 60 {
-		taken := len(exporting.next(start.Add(time.Duration(second) * flowTick)))
+		taken := len(exporting.next(start.Add(time.Duration(second)*flowTick), &credit))
 		if taken < 2 || taken > 3 {
 			t.Fatalf("second %d sends %d of 150 datagrams", second, taken)
 		}

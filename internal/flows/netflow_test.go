@@ -151,16 +151,55 @@ func TestACollectorReadsEveryFlowBack(t *testing.T) {
 	}
 }
 
+// Where a datagram changes from IPv4 to IPv6 flows, two sets are padded.
+func TestNoDatagramIsTooLong(t *testing.T) {
+	for format, version := range map[flows.Format]uint16{flows.NetFlow9: 9, flows.IPFIX: 10} {
+		for ipv4 := range 121 {
+			sent := slices.Concat(
+				slices.Repeat([]flows.Flow{testFlow("10.0.0.5", "10.1.0.5")}, ipv4),
+				slices.Repeat([]flows.Flow{testFlow("fd00::5", "fd00:1::5")}, 121-ipv4),
+			)
+			if got := readBack(t, format, version, sent); !slices.Equal(got, sent) {
+				t.Fatalf("version %d, %d IPv4 flows: read %d back, sent %d", version, ipv4, len(got), len(sent))
+			}
+		}
+	}
+}
+
+func TestAFlowBetweenFamiliesIsLeftOut(t *testing.T) {
+	good := []flows.Flow{testFlow("10.0.0.5", "10.1.0.5"), testFlow("fd00::5", "fd00:1::5")}
+	bad := []flows.Flow{testFlow("10.0.0.5", "fd00:1::5"), testFlow("fd00::5", "10.1.0.5"), {Packets: 1}}
+	for format, version := range map[flows.Format]uint16{flows.NetFlow9: 9, flows.IPFIX: 10} {
+		if got := readBack(t, format, version, slices.Concat(bad, good, bad)); !slices.Equal(got, good) {
+			t.Errorf("version %d: read %+v", version, got)
+		}
+		if got := flows.NewEncoder(format, 1).Encode(bad, testInterval(time.Hour)); len(got) != 0 {
+			t.Errorf("version %d: %d datagrams without a flow", version, len(got))
+		}
+	}
+}
+
+func testFlow(source, destination string) flows.Flow {
+	return flows.Flow{
+		Source: netip.MustParseAddr(source), Destination: netip.MustParseAddr(destination),
+		Protocol: 6, SourcePort: 50000, DestinationPort: 443, Input: 1, Output: 2, Packets: 3, Octets: 3000,
+	}
+}
+
 func readBack(t *testing.T, format flows.Format, version uint16, sent []flows.Flow) []flows.Flow {
 	t.Helper()
 	interval := testInterval(time.Hour)
 	reader := &collector{t: t, templates: make(map[uint16][][2]uint16)}
 	var got []flows.Flow
-	for _, data := range flows.NewEncoder(format, 42).Encode(sent, interval) {
+	for _, datagram := range flows.NewEncoder(format, 42).Encode(sent, interval) {
+		data := datagram.Data
 		if len(data) > 1400 {
 			t.Fatalf("version %d: datagram of %d octets", version, len(data))
 		}
 		m := reader.read(data)
+		if datagram.Flows != len(m.flows) {
+			t.Fatalf("version %d: %d flows in a datagram said to have %d", version, len(m.flows), datagram.Flows)
+		}
 		if m.version != version || m.domain != 42 || int64(m.seconds) != interval.End.Unix() {
 			t.Fatalf("header %+v", m)
 		}
@@ -179,8 +218,8 @@ func TestTheSequenceGoesOnAcrossIntervals(t *testing.T) {
 		reader := &collector{t: t, templates: make(map[uint16][][2]uint16)}
 		var want uint32
 		for range 3 {
-			for _, data := range encoder.Encode(exportedFlows(100), testInterval(time.Hour)) {
-				m := reader.read(data)
+			for _, datagram := range encoder.Encode(exportedFlows(100), testInterval(time.Hour)) {
+				m := reader.read(datagram.Data)
 				if m.sequence != want {
 					t.Fatalf("format %d: sequence %d, want %d", format, m.sequence, want)
 				}
@@ -201,8 +240,8 @@ func TestEveryIntervalBringsItsTemplates(t *testing.T) {
 		encoder.Encode(exportedFlows(100), testInterval(time.Hour))
 		reader := &collector{t: t, templates: make(map[uint16][][2]uint16)}
 		read := 0
-		for _, data := range encoder.Encode(exportedFlows(100), testInterval(time.Hour)) {
-			read += len(reader.read(data).flows)
+		for _, datagram := range encoder.Encode(exportedFlows(100), testInterval(time.Hour)) {
+			read += len(reader.read(datagram.Data).flows)
 		}
 		if read != 100 {
 			t.Errorf("format %d: read %d flows, want 100", format, read)
@@ -215,13 +254,13 @@ func TestTimesFollowTheDevice(t *testing.T) {
 	for _, uptime := range []time.Duration{time.Hour, wrap + 30*time.Second} {
 		interval := testInterval(uptime)
 		reader := &collector{t: t, templates: make(map[uint16][][2]uint16)}
-		m := reader.read(flows.NewEncoder(flows.NetFlow9, 1).Encode(exportedFlows(1), interval)[0])
+		m := reader.read(flows.NewEncoder(flows.NetFlow9, 1).Encode(exportedFlows(1), interval)[0].Data)
 		first, last := uint32(number(m.flows[0][22])), uint32(number(m.flows[0][21]))
 		if m.uptime != uint32(uptime.Milliseconds()%(1<<32)) || last != m.uptime || last-first != 60_000 {
 			t.Errorf("uptime %s: header %d, flow from %d to %d", uptime, m.uptime, first, last)
 		}
 
-		m = reader.read(flows.NewEncoder(flows.IPFIX, 1).Encode(exportedFlows(1), interval)[0])
+		m = reader.read(flows.NewEncoder(flows.IPFIX, 1).Encode(exportedFlows(1), interval)[0].Data)
 		start, end := int64(number(m.flows[0][152])), int64(number(m.flows[0][153]))
 		if start != interval.Start.UnixMilli() || end != interval.End.UnixMilli() {
 			t.Errorf("IPFIX flow from %d to %d", start, end)

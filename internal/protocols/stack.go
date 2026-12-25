@@ -302,7 +302,9 @@ func newStack(
 	stack.receiveHealth.direction = "receive"
 	stack.sendHealth.direction = "transmit"
 	stack.notifications = newStateNotificationManager(stack)
-	stack.flowExporter = newFlowExporter(stack, stack.notifications.sender)
+	sender := newStackDatagramSender(stack)
+	stack.notifications.sender = sender
+	stack.flowExporter = newFlowExporter(stack, flowDatagramSender{sender})
 
 	// Create protocol handlers
 	stack.arpHandler = NewARPHandler(stack)

@@ -4,6 +4,7 @@
 package flows
 
 import (
+	"cmp"
 	"hash/fnv"
 	"math/bits"
 	"net/netip"
@@ -86,7 +87,7 @@ func applications() []application {
 	}
 }
 
-// Split divides what the ports received into about count conversations. The
+// Split divides what the ports received into at most count conversations. The
 // same device and ports give the same conversations every time; only their
 // sizes follow the counters. A conversation changes where it leaves only when
 // the ports' shares of the outgoing traffic shift.
@@ -96,26 +97,40 @@ func applications() []application {
 //
 // Per input port, the packets are exactly InUnicast and the octets exactly the
 // unicast share of InOctets without the Ethernet framing. A port with traffic
-// always gets at least one flow, even beyond count, and never more flows than
-// packets.
+// gets at least one flow and never more flows than packets. With more such
+// ports than count, the quietest are left out.
 func Split(device Device, ports []Port, count int) []Flow {
+	active := activePorts(ports)
+	if len(active) > count {
+		slices.SortStableFunc(active, func(a, b int) int { return cmp.Compare(ports[b].InOctets, ports[a].InOctets) })
+		active = active[:max(count, 0)]
+		slices.Sort(active)
+	}
 	var total uint64
-	for _, port := range ports {
-		if port.InUnicast > 0 {
-			total += port.InOctets
-		}
+	for _, index := range active {
+		total += ports[index].InOctets
 	}
 	var result []Flow
-	for index := range ports {
+	for _, index := range active {
 		port := &ports[index]
-		if port.InUnicast == 0 {
-			continue
-		}
-		share := mulDiv(uint64(max(count, 0)), port.InOctets, max(total, 1))
-		share = min(max(share, 1), port.InUnicast, clientPorts)
+		share := 1 + mulDiv(uint64(max(count-len(active), 0)), port.InOctets, max(total, 1))
+		share = min(share, port.InUnicast, clientPorts)
 		result = append(result, splitPort(device, ports, index, share)...)
 	}
 	return result
+}
+
+// ActivePorts is how many ports have traffic to report.
+func ActivePorts(ports []Port) int { return len(activePorts(ports)) }
+
+func activePorts(ports []Port) []int {
+	var active []int
+	for index := range ports {
+		if ports[index].InUnicast > 0 {
+			active = append(active, index)
+		}
+	}
+	return active
 }
 
 func splitPort(device Device, ports []Port, index int, count uint64) []Flow {

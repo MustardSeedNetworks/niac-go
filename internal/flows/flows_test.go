@@ -51,7 +51,7 @@ func TestFlowsAddUpToWhatThePortCounted(t *testing.T) {
 		}, 712_500_000_585 - 14_250_000_006},
 	}
 	for _, test := range tests {
-		for _, count := range []int{0, 1, 7, 600} {
+		for _, count := range []int{1, 7, 600} {
 			test.port.Index = 3
 			got := flows.Split(flows.Device{Name: "edge-1"}, []flows.Port{test.port}, count)
 			sum := perInput(got)[3]
@@ -59,7 +59,7 @@ func TestFlowsAddUpToWhatThePortCounted(t *testing.T) {
 				t.Errorf("%s in %d flows: %d packets and %d octets, want %d and %d",
 					test.name, count, sum.packets, sum.octets, test.port.InUnicast, test.octets)
 			}
-			if want := min(uint64(max(count, 1)), test.port.InUnicast); sum.flows != want {
+			if want := min(uint64(count), test.port.InUnicast); sum.flows != want {
 				t.Errorf("%s: %d flows, want %d", test.name, sum.flows, want)
 			}
 		}
@@ -83,7 +83,7 @@ func TestEveryFlowIsPossible(t *testing.T) {
 	random := rand.New(rand.NewPCG(1, 2))
 	for range 500 {
 		ports := randomPorts(random)
-		got := flows.Split(flows.Device{Name: "edge-1"}, ports, random.IntN(900))
+		got := flows.Split(flows.Device{Name: "edge-1"}, ports, len(ports)+random.IntN(900))
 		seen := make(map[flows.Flow]bool)
 		for _, flow := range got {
 			if flow.Packets == 0 || flow.Octets < 28*flow.Packets {
@@ -113,6 +113,26 @@ func TestAQuietPortHasNoFlows(t *testing.T) {
 	ports := []flows.Port{{Index: 1, OutOctets: 500}, {Index: 2, InOctets: 64, InPackets: 1}}
 	if got := flows.Split(flows.Device{Name: "edge-1"}, ports, 100); len(got) != 0 {
 		t.Fatalf("flows = %+v, want none", got)
+	}
+}
+
+// The limit holds even where every port wants a flow: the quietest go without.
+func TestThereAreNeverMoreFlowsThanAskedFor(t *testing.T) {
+	random := rand.New(rand.NewPCG(3, 4))
+	for range 500 {
+		count := random.IntN(40)
+		if got := flows.Split(flows.Device{Name: "edge-1"}, randomPorts(random), count); len(got) > count {
+			t.Fatalf("%d flows, asked for %d", len(got), count)
+		}
+	}
+	ports := []flows.Port{
+		{Index: 1, InOctets: 5e6, InPackets: 1e4, InUnicast: 1e4},
+		{Index: 2, InOctets: 1e6, InPackets: 1e4, InUnicast: 1e4},
+		{Index: 3, InOctets: 9e6, InPackets: 1e4, InUnicast: 1e4},
+	}
+	sums := perInput(flows.Split(flows.Device{Name: "edge-1"}, ports, 2))
+	if len(sums) != 2 || sums[1].packets != 1e4 || sums[3].packets != 1e4 {
+		t.Errorf("flows by port: %+v, want all of ports 1 and 3", sums)
 	}
 }
 

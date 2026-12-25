@@ -58,6 +58,8 @@ type pendingNotification struct {
 	routed                      bool
 	sourcePort, destinationPort uint16
 	payload                     []byte
+	// flows marks exported flows, which wait for a neighbor on their own budget.
+	flows bool
 }
 
 type notificationNeighborResolution struct {
@@ -100,6 +102,30 @@ func (s *stackDatagramSender) Send(
 	sourcePort uint16,
 	payload []byte,
 ) error {
+	return s.sendDatagram(device, vlan, address, sourcePort, payload, false)
+}
+
+// flowDatagramSender sends flows the way notifications go.
+type flowDatagramSender struct{ *stackDatagramSender }
+
+func (s flowDatagramSender) Send(
+	device *config.Device,
+	vlan int,
+	address string,
+	sourcePort uint16,
+	payload []byte,
+) error {
+	return s.sendDatagram(device, vlan, address, sourcePort, payload, true)
+}
+
+func (s *stackDatagramSender) sendDatagram(
+	device *config.Device,
+	vlan int,
+	address string,
+	sourcePort uint16,
+	payload []byte,
+	flows bool,
+) error {
 	vlan = s.notificationWireVLAN(vlan)
 	destination, port, err := parseNotificationReceiver(address)
 	if err != nil {
@@ -108,6 +134,7 @@ func (s *stackDatagramSender) Send(
 	return s.sendNotificationIntent(pendingNotification{
 		originDevice: device, vlan: vlan, destination: destination,
 		sourcePort: sourcePort, destinationPort: port, payload: append([]byte(nil), payload...),
+		flows: flows,
 	}, false)
 }
 
@@ -281,7 +308,7 @@ func (s *stackDatagramSender) queueNotificationNeighbor(
 	key := newNotificationNeighborKey(notification.vlan, target)
 	s.mu.Lock()
 	resolution := s.pending[key]
-	if s.neighborQueueFull(resolution) {
+	if s.neighborQueueFull(resolution, notification.flows) {
 		s.mu.Unlock()
 		s.stack.lifecycleMu.RUnlock()
 		return fmt.Errorf("notification neighbor queue for %s is full", target)

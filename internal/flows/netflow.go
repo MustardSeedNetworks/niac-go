@@ -4,6 +4,7 @@ import (
 	"encoding/binary"
 	"math"
 	"net/netip"
+	"slices"
 	"time"
 )
 
@@ -74,6 +75,12 @@ func low32(value int64) uint32 { return uint32(value & math.MaxUint32) }
 
 func low16(value int) uint16 { return uint16(value & math.MaxUint16) }
 
+// Datagram is one UDP payload and how many flows it carries.
+type Datagram struct {
+	Data  []byte
+	Flows int
+}
+
 // Encoder writes one device's flows for its collectors. A new Encoder is what
 // a collector sees as a restarted device.
 type Encoder struct {
@@ -91,16 +98,18 @@ func NewEncoder(format Format, domain uint32) *Encoder {
 // Encode returns the datagrams for one interval. The first carries the
 // templates, so a collector that starts late or loses one can read the next
 // interval.
-func (e *Encoder) Encode(flows []Flow, interval Interval) [][]byte {
-	if len(flows) == 0 {
+//
+// A flow between an IPv4 and an IPv6 address fits no template and is left out.
+func (e *Encoder) Encode(flows []Flow, interval Interval) []Datagram {
+	if !slices.ContainsFunc(flows, func(flow Flow) bool { return inFamily(&flow, false) || inFamily(&flow, true) }) {
 		return nil
 	}
-	var datagrams [][]byte
+	var datagrams []Datagram
 	current := e.begin(interval)
 	current.addTemplates()
 	for _, ipv6 := range []bool{false, true} {
 		for index := range flows {
-			if flows[index].Source.Is6() != ipv6 {
+			if !inFamily(&flows[index], ipv6) {
 				continue
 			}
 			if !current.fits(ipv6) {
@@ -111,6 +120,13 @@ func (e *Encoder) Encode(flows []Flow, interval Interval) [][]byte {
 		}
 	}
 	return append(datagrams, e.finish(current))
+}
+
+func inFamily(flow *Flow, ipv6 bool) bool {
+	if ipv6 {
+		return flow.Source.Is6() && flow.Destination.Is6()
+	}
+	return flow.Source.Is4() && flow.Destination.Is4()
 }
 
 func (e *Encoder) begin(interval Interval) *datagram {
@@ -125,7 +141,7 @@ func (e *Encoder) begin(interval Interval) *datagram {
 
 // finish writes the header. NetFlow v9 counts datagrams and IPFIX the flows
 // sent before this one.
-func (e *Encoder) finish(d *datagram) []byte {
+func (e *Encoder) finish(d *datagram) Datagram {
 	d.closeSet()
 	seconds := low32(d.interval.End.Unix())
 	header := d.data[:0]
@@ -136,7 +152,7 @@ func (e *Encoder) finish(d *datagram) []byte {
 		header = binary.BigEndian.AppendUint32(header, e.sequence)
 		binary.BigEndian.AppendUint32(header, e.domain)
 		e.sequence += low32(int64(d.flows))
-		return d.data
+		return Datagram{Data: d.data, Flows: d.flows}
 	}
 	header = binary.BigEndian.AppendUint16(header, netFlow9Version)
 	header = binary.BigEndian.AppendUint16(header, low16(d.flows+d.templates))
@@ -145,7 +161,7 @@ func (e *Encoder) finish(d *datagram) []byte {
 	header = binary.BigEndian.AppendUint32(header, e.sequence)
 	binary.BigEndian.AppendUint32(header, e.domain)
 	e.sequence++
-	return d.data
+	return Datagram{Data: d.data, Flows: d.flows}
 }
 
 // datagram is one datagram being filled. A set holds records of one template
@@ -196,9 +212,10 @@ func (d *datagram) addTemplates() {
 	d.closeSet()
 }
 
-// fits reports whether one more flow, a set header and padding still do.
+// fits reports whether one more flow still does. It may need a set of its own,
+// and then the open set and the new one are both padded.
 func (d *datagram) fits(ipv6 bool) bool {
-	need := setHeaderLength + setAlignment
+	need := setHeaderLength + setAlignment + setAlignment
 	for _, field := range templateFields(d.format, ipv6) {
 		need += int(field.length)
 	}
@@ -237,10 +254,14 @@ func (d *datagram) appendField(id uint16, flow *Flow) {
 		d.data = order.AppendUint32(d.data, flow.Input)
 	case fieldOutput:
 		d.data = order.AppendUint32(d.data, flow.Output)
-	case fieldSourceIPv4, fieldSourceIPv6:
-		d.appendAddress(flow.Source)
-	case fieldDestinationIPv4, fieldDestinationIPv6:
-		d.appendAddress(flow.Destination)
+	case fieldSourceIPv4:
+		d.appendIPv4(flow.Source)
+	case fieldDestinationIPv4:
+		d.appendIPv4(flow.Destination)
+	case fieldSourceIPv6:
+		d.appendIPv6(flow.Source)
+	case fieldDestinationIPv6:
+		d.appendIPv6(flow.Destination)
 	case fieldFirstUptime:
 		d.data = order.AppendUint32(d.data, d.interval.uptime(d.interval.Start))
 	case fieldLastUptime:
@@ -252,8 +273,14 @@ func (d *datagram) appendField(id uint16, flow *Flow) {
 	}
 }
 
-func (d *datagram) appendAddress(address netip.Addr) {
-	d.data = append(d.data, address.AsSlice()...)
+func (d *datagram) appendIPv4(address netip.Addr) {
+	octets := address.As4()
+	d.data = append(d.data, octets[:]...)
+}
+
+func (d *datagram) appendIPv6(address netip.Addr) {
+	octets := address.As16()
+	d.data = append(d.data, octets[:]...)
 }
 
 type templateField struct {

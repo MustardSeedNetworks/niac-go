@@ -4,7 +4,6 @@ import (
 	"context"
 	"log/slog"
 	"net/netip"
-	"slices"
 	"time"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/config"
@@ -37,9 +36,12 @@ type flowExporter struct {
 	// silent holds the collectors a datagram could not be sent to, so each is
 	// reported once and not for every datagram.
 	silent map[string]bool
-	// limitChecked is set once the registered devices' flows were compared
-	// with the limit.
-	limitChecked bool
+	// announced is set once the log says where the registered devices export
+	// to, and leftOut once it says that some interfaces are not reported.
+	announced, leftOut bool
+	// credit is how many flows may still go out now, and turn the device that
+	// is first to use it.
+	credit, turn int
 }
 
 type exportingDevice struct {
@@ -52,7 +54,7 @@ type exportingDevice struct {
 	since   time.Time
 	booted  time.Time
 	// waiting is the last interval's datagrams, sent over the next one.
-	waiting [][]byte
+	waiting []flows.Datagram
 }
 
 type exportingPort struct {
@@ -88,7 +90,7 @@ func (e *flowExporter) Register(device *config.Device, vlan int) {
 // Reset forgets every device, which a reload registers again.
 func (e *flowExporter) Reset() {
 	e.devices = nil
-	e.limitChecked = false
+	e.announced, e.leftOut = false, false
 }
 
 func newFlowEncoder(export *config.FlowExportConfig, domain uint32) *flows.Encoder {
@@ -114,15 +116,17 @@ func (e *flowExporter) Run(ctx context.Context) error {
 	}
 }
 
-// reportLimit says once per configuration that its devices ask for more flows
-// than NIAC exports.
-func (e *flowExporter) reportLimit() {
-	if e.limitChecked {
+// announce says once per start or reload where each device exports to, and
+// whether they ask for more flows than NIAC exports.
+func (e *flowExporter) announce() {
+	if e.announced {
 		return
 	}
-	e.limitChecked = true
+	e.announced = true
 	wanted := 0
 	for _, exporting := range e.devices {
+		slog.Info("flow export is on", "device", exporting.device.Name,
+			"collectors", exporting.device.FlowExportConfig.Collectors)
 		wanted += flowsPerSecond(exporting.device)
 	}
 	if wanted > config.MaxFlowsPerSecond {
@@ -142,23 +146,27 @@ func flowsPerSecond(device *config.Device) int {
 func (e *flowExporter) due(now time.Time) []flowDatagram {
 	e.stack.reloadMu.RLock()
 	defer e.stack.reloadMu.RUnlock()
-	e.reportLimit()
+	e.announce()
+	// A datagram is sent whole. What it takes beyond a second's flows is
+	// missing from the next second's.
+	e.credit = min(e.credit+config.MaxFlowsPerSecond, config.MaxFlowsPerSecond)
+	e.turn++
 	var result []flowDatagram
-	for _, exporting := range e.devices {
-		e.stack.collectFlows(exporting, now, e.share(exporting.device))
-		for _, payload := range exporting.next(now) {
+	for index := range e.devices {
+		exporting := e.devices[(e.turn+index)%len(e.devices)]
+		if leftOut := e.stack.collectFlows(exporting, now, len(e.devices)); leftOut > 0 && !e.leftOut {
+			e.leftOut = true
+			slog.Warn("flow export has reached its limit, so the quietest interfaces are left out",
+				"device", exporting.device.Name, "interfaces", leftOut, "limit", config.MaxFlowsPerSecond)
+		}
+		for _, datagram := range exporting.next(now, &e.credit) {
 			result = append(result, flowDatagram{
 				device: exporting.device, vlan: exporting.vlan,
-				collectors: exporting.device.FlowExportConfig.Collectors, payload: payload,
+				collectors: exporting.device.FlowExportConfig.Collectors, payload: datagram.Data,
 			})
 		}
 	}
 	return result
-}
-
-// share is a device's flows per second within what the simulation may send.
-func (e *flowExporter) share(device *config.Device) int {
-	return min(flowsPerSecond(device), config.MaxFlowsPerSecond/len(e.devices))
 }
 
 func (e *flowExporter) send(ctx context.Context, datagrams []flowDatagram) {
@@ -179,56 +187,74 @@ func (e *flowExporter) send(ctx context.Context, datagrams []flowDatagram) {
 }
 
 // next takes the datagrams whose turn it is, no more a tick than it takes to
-// send them all within the interval.
-func (d *exportingDevice) next(now time.Time) [][]byte {
+// send them all within the interval, and none without credit.
+func (d *exportingDevice) next(now time.Time, credit *int) []flows.Datagram {
 	ticks := max(1, int(d.since.Add(flowInterval).Sub(now)/flowTick))
-	count := (len(d.waiting) + ticks - 1) / ticks
+	wanted, count := (len(d.waiting)+ticks-1)/ticks, 0
+	for count < wanted && *credit > 0 {
+		*credit -= d.waiting[count].Flows
+		count++
+	}
 	taken := d.waiting[:count]
 	d.waiting = d.waiting[count:]
 	return taken
 }
 
 // collectFlows turns what the device's interfaces counted since its last
-// interval into datagrams, once that interval is over.
-func (s *Stack) collectFlows(exporting *exportingDevice, now time.Time, perSecond int) {
+// interval into datagrams, once that interval is over. The limit is shared
+// evenly by the given number of devices. It returns how many interfaces with
+// traffic found no room within it.
+func (s *Stack) collectFlows(exporting *exportingDevice, now time.Time, sharing int) int {
 	group, store := s.snmpAgents[exporting.device], s.deviceStates[exporting.device]
 	if group == nil || group.baseAgent == nil || store == nil {
-		return
+		return 0
 	}
 	first := exporting.since.IsZero()
 	if first {
 		exporting.ports = s.exportingPorts(exporting.device, group.baseAgent, store)
 		exporting.flows = flows.Device{
-			Name: exporting.device.Name, Addresses: s.conversationAddresses(exporting.device),
+			Name: exporting.device.Name, Addresses: s.conversationAddresses(exporting.device, maxHostsPerPort),
 		}
 	}
 	// A device that rebooted starts its numbering again, and what it had not
-	// sent yet is gone.
+	// sent yet is gone. Its simulated counters go on, so it counts from what
+	// they show now.
 	if booted := store.DeviceTelemetry().RebootedAt; !booted.Equal(exporting.booted) {
 		exporting.booted = booted
 		if !first {
 			exporting.encoder = newFlowEncoder(exporting.device.FlowExportConfig, exporting.domain)
 			exporting.waiting = nil
+			s.advanceDeviceFaultTelemetry(exporting.device, now)
+			exporting.countedSince(group.telemetry)
 		}
 	}
 	if !first && now.Sub(exporting.since) < flowInterval {
-		return
+		return 0
 	}
 	s.advanceDeviceFaultTelemetry(exporting.device, now)
 	counted := exporting.countedSince(group.telemetry)
 	start := exporting.since
 	exporting.since = now
 	if first {
-		return
+		return 0
 	}
 	boot := now.Add(-time.Duration(group.baseAgent.UptimeTicks()) * snmpCentisecond)
 	if start.Before(boot) {
 		start = boot
 	}
-	count := int(float64(perSecond) * now.Sub(start).Seconds())
+	seconds := min(now.Sub(start), flowInterval).Seconds()
+	active := flows.ActivePorts(counted)
+	limit := int(config.MaxFlowsPerSecond*seconds) / sharing
+	count := min(max(int(float64(flowsPerSecond(exporting.device))*seconds), active), limit)
 	exporting.waiting = append(exporting.waiting, exporting.encoder.Encode(
 		flows.Split(exporting.flows, counted, count), flows.Interval{Boot: boot, Start: start, End: now},
 	)...)
+	return max(active-limit, 0)
+}
+
+// grown is how much a counter rose, and nothing if it started again.
+func grown(before, now uint64) uint64 {
+	return now - min(before, now)
 }
 
 func (d *exportingDevice) countedSince(telemetry *snmp.ProtocolTelemetry) []flows.Port {
@@ -238,10 +264,10 @@ func (d *exportingDevice) countedSince(telemetry *snmp.ProtocolTelemetry) []flow
 		traffic := telemetry.InterfaceTraffic(port.name)
 		counted = append(counted, flows.Port{
 			Index: port.index, Hosts: port.hosts,
-			InOctets:  traffic.InOctets - port.last.InOctets,
-			InPackets: traffic.InPackets - port.last.InPackets,
-			InUnicast: traffic.InUnicast - port.last.InUnicast,
-			OutOctets: traffic.OutOctets - port.last.OutOctets,
+			InOctets:  grown(port.last.InOctets, traffic.InOctets),
+			InPackets: grown(port.last.InPackets, traffic.InPackets),
+			InUnicast: grown(port.last.InUnicast, traffic.InUnicast),
+			OutOctets: grown(port.last.OutOctets, traffic.OutOctets),
 		})
 		port.last = traffic
 	}
@@ -268,22 +294,25 @@ func (s *Stack) exportingPorts(
 		}
 		port := exportingPort{name: iface.Name, index: safeconv.Uint32FromInt64(int64(index))}
 		for _, neighbor := range behind[iface.Name] {
-			if len(port.hosts) >= maxHostsPerPort {
+			room := maxHostsPerPort - len(port.hosts)
+			if room == 0 {
 				break
 			}
-			port.hosts = append(port.hosts, s.conversationAddresses(neighbor)...)
+			port.hosts = append(port.hosts, s.conversationAddresses(neighbor, room)...)
 		}
 		ports = append(ports, port)
 	}
 	return ports
 }
 
-// conversationAddresses are the addresses a device talks from.
-func (s *Stack) conversationAddresses(device *config.Device) []netip.Addr {
+// conversationAddresses are the addresses a device talks from, at most limit.
+func (s *Stack) conversationAddresses(device *config.Device, limit int) []netip.Addr {
 	var result []netip.Addr
+	seen := make(map[netip.Addr]bool)
 	add := func(address netip.Addr) {
 		address = address.Unmap()
-		if address.IsGlobalUnicast() && !slices.Contains(result, address) {
+		if len(result) < limit && address.IsGlobalUnicast() && !seen[address] {
+			seen[address] = true
 			result = append(result, address)
 		}
 	}
