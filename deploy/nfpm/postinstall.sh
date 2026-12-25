@@ -153,8 +153,12 @@ if command -v systemctl >/dev/null 2>&1; then
     systemctl enable niac.service >/dev/null 2>&1 || true
     # The update triggers exit before any network call unless an install is
     # due, so they are always enabled: Settings then needs no root.
-    systemctl enable --now niac-update.timer niac-update.path >/dev/null 2>&1 ||
-        echo "warning: could not enable the update triggers; Install in Settings waits for niac-update.path"
+    systemctl enable --now niac-update.timer >/dev/null 2>&1 ||
+        echo "warning: could not enable niac-update.timer; automatic updates do not run without it"
+    # The service starts this one. reenable also takes it off paths.target, where
+    # earlier releases had it.
+    systemctl reenable niac-update.path >/dev/null 2>&1 ||
+        echo "warning: could not enable niac-update.path; Install in Settings waits for it"
     # Finishes an update that a power failure cut off, after the next boot. Not
     # started now: it would run at once, in the middle of this installation.
     systemctl enable niac-update-boot.timer >/dev/null 2>&1 ||
