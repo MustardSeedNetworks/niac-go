@@ -348,7 +348,6 @@ func (d *Daemon) Start() error {
 	d.recordTokenFile()
 	d.raiseLoweredRadios()
 	d.recoverActiveSimulation()
-	d.removeStaleInlineConfigs()
 	d.startAttachmentPolicyWatch()
 
 	return nil

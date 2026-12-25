@@ -2,7 +2,6 @@ package daemon
 
 import (
 	"errors"
-	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
@@ -320,43 +319,6 @@ func assertNothingWritten(t *testing.T, dir string) {
 		}
 
 		t.Errorf("configs dir contains %v, want nothing written", names)
-	}
-}
-
-// An older build named the spill `_running.<session>.inline.yaml`, which no
-// session owns, so nothing ever removed it (#3615). Startup removes those,
-// except one a running session still uses, and leaves every other file alone.
-func TestStartupRemovesOldFormatInlineConfigs(t *testing.T) {
-	t.Setenv(e2eDryRunEnv, "true")
-	configs := t.TempDir()
-	t.Setenv("NIAC_CONFIGS_DIR", configs)
-	write := func(name string) string {
-		path := filepath.Join(configs, name)
-		if err := os.WriteFile(path, []byte(validRecoveryConfig), 0o600); err != nil {
-			t.Fatal(err)
-		}
-		return path
-	}
-	stale := write("_running.lab-01.inline.yaml")
-	inUse := write("_running.hospital.inline.yaml")
-	current := write(inlineConfigName("retail", "0123456789abcdef0123456789abcdef"))
-	authored := write("my-lab.yaml")
-
-	d := recoveryTestDaemon(t, filepath.Join(t.TempDir(), activeSimulationFileName))
-	if err := d.StartSimulation(api.SimulationRequest{
-		SessionID: "warehouse", Interface: "recovery-warehouse", ConfigPath: inUse,
-	}); err != nil {
-		t.Fatal(err)
-	}
-	d.removeStaleInlineConfigs()
-
-	if _, err := os.Stat(stale); !errors.Is(err, fs.ErrNotExist) {
-		t.Errorf("old-format inline file survived startup: %v", err)
-	}
-	for _, kept := range []string{inUse, current, authored} {
-		if _, err := os.Stat(kept); err != nil {
-			t.Errorf("startup removed %s: %v", filepath.Base(kept), err)
-		}
 	}
 }
 

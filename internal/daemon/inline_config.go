@@ -6,7 +6,6 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
-	"strings"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/api"
 	"github.com/MustardSeedNetworks/niac-go/internal/logging"
@@ -106,74 +105,6 @@ func (d *Daemon) inlineConfigInUse(info fs.FileInfo) bool {
 			continue
 		}
 		if other, err := os.Stat(sim.ConfigPath); err == nil && os.SameFile(info, other) {
-			return true
-		}
-	}
-	return false
-}
-
-// removeStaleInlineConfigs deletes the inline files an older build named
-// `_running.<session>.inline.yaml`, with no generation. No session owns that
-// name, so a stop never removed them, and the library listed them as networks
-// that no longer load (#3615). A file a running or saved session still names
-// as its configuration stays. It runs after recovery, so recovered sessions
-// count as running.
-func (d *Daemon) removeStaleInlineConfigs() {
-	directory, err := inlineConfigDir()
-	if err != nil {
-		logging.Warningf("Could not locate inline configurations: %v", err)
-		return
-	}
-	root, err := os.OpenRoot(directory)
-	if err != nil {
-		if !errors.Is(err, fs.ErrNotExist) {
-			logging.Warningf("Could not open inline configuration directory: %v", err)
-		}
-		return
-	}
-	defer func() { _ = root.Close() }()
-	entries, err := fs.ReadDir(root.FS(), ".")
-	if err != nil {
-		logging.Warningf("Could not read inline configuration directory: %v", err)
-		return
-	}
-
-	d.mu.RLock()
-	defer d.mu.RUnlock()
-	saved, err := d.persistedSimulationRequests()
-	if err != nil {
-		logging.Warningf("Could not read saved sessions; keeping old inline configurations: %v", err)
-		return
-	}
-	for _, entry := range entries {
-		session, ok := strings.CutPrefix(entry.Name(), "_running.")
-		if !ok {
-			continue
-		}
-		session, ok = strings.CutSuffix(session, ".inline.yaml")
-		// A session ID has no dot, so a current name, which carries the
-		// generation after the session, never parses as one.
-		if !ok || !api.ValidSessionID(session) || entry.IsDir() {
-			continue
-		}
-		info, infoErr := entry.Info()
-		if infoErr != nil || d.inlineConfigInUse(info) || savedSessionUses(saved, info) {
-			continue
-		}
-		if removeErr := root.Remove(entry.Name()); removeErr != nil {
-			logging.Warningf("Could not remove old inline configuration %s: %v", entry.Name(), removeErr)
-			continue
-		}
-		logging.Infof("Removed old inline configuration %s, left by an earlier version", entry.Name())
-	}
-}
-
-func savedSessionUses(saved map[string]activeSimulationEntry, info fs.FileInfo) bool {
-	for _, entry := range saved {
-		if entry.Request.ConfigPath == "" {
-			continue
-		}
-		if other, err := os.Stat(entry.Request.ConfigPath); err == nil && os.SameFile(info, other) {
 			return true
 		}
 	}
