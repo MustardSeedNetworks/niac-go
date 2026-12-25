@@ -202,7 +202,7 @@ precommitted. The following are already scoped and deliberately held back:
 | --- | --- |
 | Wi-Fi device model: SSIDs, BSSIDs, client tables, authored roams, IEEE802dot11-MIB | The v1 sentence above does not require it, its acceptance spans more than one product, and it is the model the real-radio work is built on -- so the two belong together |
 | 802.11 implemented over virtual and then physical radios | Needs hardware and a nightly radio harness; sits directly on the Wi-Fi model above |
-| NetFlow v9, IPFIX and sFlow export | Additive to a v1 that already satisfies its own definition |
+| sFlow export | NetFlow v9 and IPFIX are in ([authoring guide](AUTHORING_GUIDE.md#flow-export)); sFlow needs packet samples of its own |
 | Endpoint application banners for the vertical packs | As above |
 | 802.1X authenticator and a RADIUS device | As above |
 | Streaming telemetry, NETCONF, gNMI | Held until a buyer names them |

@@ -573,6 +573,7 @@ serve any combination.
 | `iperf3`, `reflector` | Throughput testing | `reflector` has no enable flag — presence enables it |
 | `os_fingerprint` | TCP/IP stack shaping | For fingerprinting scanners |
 | `syslog` | RFC 5424 state messages | Needs at least one receiver |
+| `flow_export` | NetFlow v9 or IPFIX to a collector | Needs SNMP and at least one collector ([flow export](#flow-export)) |
 
 Fleet-wide discovery defaults go at the top level. A device without its own
 `lldp`, `cdp`, `edp` or `fdp` block takes the default for that protocol; its
@@ -589,6 +590,52 @@ discovery_protocols:
 advertisements, from 1 to 3600. Without one, LLDP and CDP advertise every 15
 seconds, EDP every 30 and FDP every 60. A `ttl` or `holdtime` that is not set
 grows with the interval, so a neighbor does not drop the device in between.
+
+### Flow export
+
+A device with `flow_export` sends its traffic as flows to a collector on your
+network. It is off until you turn it on, and flows go only to the addresses you
+list:
+
+```yaml
+devices:
+  - name: edge-1
+    type: router
+    mac: "02:00:00:00:00:01"
+    ips: ["10.10.0.1"]
+    snmp_agent:
+      community: public
+    flow_export:
+      enabled: true
+      collectors: ["10.10.0.9:2055"]
+      format: netflow9        # or ipfix, which collectors usually take on 4739
+      flows_per_second: 10
+```
+
+The flows are made from the interface counters that SNMP serves, once a minute,
+and sent during the following minute. The first arrive about a minute after the
+start. What to expect in the collector:
+
+- **No such packets on the wire.** NIAC simulates the load of an interface in
+  its counters and sends no traffic for it. The flows describe that load.
+- **Incoming traffic only,** as most routers are set up, so a collector counts
+  nothing twice. Per input interface the packets equal the change in
+  `ifHCInUcastPkts`. The octets are lower than `ifHCInOctets` by the broadcast
+  and multicast share and by 18 octets of Ethernet framing per packet.
+- **Outgoing totals are close, not equal.** The output interface of a flow is
+  chosen by how busy each interface is.
+- **The two ends of a link differ.** Each device has its own load, so the same
+  link shows different conversations on each side.
+- **Addresses are those of the devices behind an interface,** as `trunk_ports`
+  wire them. Where nothing is wired, they come from the documentation ranges
+  198.51.100.0/24, 203.0.113.0/24 and 2001:db8::/32.
+- **A port channel** is reported on its member interfaces.
+
+`flows_per_second` says into about how many flows the traffic is split, not how
+much traffic there is: fewer flows are larger ones. An interface with traffic
+always has at least one. All devices of a simulation together send at most 1000
+a second, shared evenly. NIAC logs once when that limit applies, and once when a
+collector cannot be reached.
 
 ### One DHCP server for several networks
 
