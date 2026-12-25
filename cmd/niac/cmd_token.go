@@ -7,8 +7,10 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
 	"text/tabwriter"
 
+	"github.com/MustardSeedNetworks/roots/pkg/update"
 	"github.com/spf13/cobra"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/tokenfile"
@@ -58,7 +60,10 @@ func tokenFilePath(flag string) (string, error) {
 			"the same path in --token-file or NIAC_API_TOKEN_FILE")
 	}
 
-	return path, nil
+	// One spelling for judging the path and for using it: in "link/../file" the
+	// ".." goes by the name, as it does for the daemon, and not by where the link
+	// leads. The links themselves stay, since who made them matters (actAsOwner).
+	return filepath.Abs(path)
 }
 
 // errChangeAtRisk says that a change was saved, but may not last.
@@ -84,6 +89,9 @@ func editTokenFile(flag string, edit func(path string, file *tokenfile.File) err
 			return "", err
 		}
 	}
+	if err = actAsOwner(filepath.Dir(path)); err != nil {
+		return "", err
+	}
 	removed := 0
 	if err = tokenfile.EditFile(path, func(file *tokenfile.File) error {
 		removed = file.DropOldFormat()
@@ -95,11 +103,20 @@ func editTokenFile(flag string, edit func(path string, file *tokenfile.File) err
 	if removed > 0 {
 		fmt.Fprintf(os.Stderr, "Removed tokens in the format from before 0.160.0, which did not work: %d\n", removed)
 	}
-	if inside && checkUpdateFinished(dataDir) != nil {
+	if inside && updateBegan(dataDir) {
 		return path, errChangeAtRisk
 	}
 
 	return path, nil
+}
+
+// updateBegan reports an update of dataDir that is not finished. It goes by the
+// status, which the update sets before it changes anything: after actAsOwner the
+// command cannot read the update's own record.
+func updateBegan(dataDir string) bool {
+	status, found, err := update.LoadStatus(dataDir)
+
+	return err == nil && found && status.Outcome == update.OutcomeUnsettled
 }
 
 // addToFile puts one entry in the token file.
@@ -160,6 +177,9 @@ themselves are not in the file.`,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			path, err := tokenFilePath(*file)
 			if err != nil {
+				return err
+			}
+			if err = actAsOwner(filepath.Dir(path)); err != nil {
 				return err
 			}
 			held, err := tokenfile.ReadFile(path)

@@ -3,8 +3,10 @@ package support
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"path"
 	"path/filepath"
@@ -42,8 +44,8 @@ type BundleOptions struct {
 	// bundle itself.
 	Log []byte
 
-	// LogPath is the daemon log to include. Only its tail is taken.
-	LogPath string
+	// LogFile is a daemon log to include, or nil. Only its tail is taken.
+	LogFile *os.File
 
 	// CertDir is the daemon's certificate directory. Certificates are listed
 	// by name and fingerprint-free metadata only; no file in it is read into
@@ -67,6 +69,10 @@ type BundleOptions struct {
 	// to scrub it by value.
 	SecretFiles []string
 
+	// Warnings say why the bundle may be incomplete. Whoever reads it did not see
+	// the terminal it was made in.
+	Warnings []string
+
 	// Interfaces is the host's interface inventory as the operator would see
 	// it, one entry per line.
 	Interfaces []string
@@ -87,6 +93,8 @@ type manifest struct {
 	Configs     []string          `json:"configs"`
 	// Unreadable names the scenarios left out because they do not load.
 	Unreadable []string `json:"unreadable,omitempty"`
+	// Warnings are those of [BundleOptions].
+	Warnings []string `json:"warnings,omitempty"`
 	// UnreadableSecrets says which secrets could not be read, so that the bundle
 	// was not searched for them.
 	UnreadableSecrets string   `json:"unreadableSecrets,omitempty"`
@@ -117,6 +125,7 @@ func collect(bundle *supportbundle.Bundle, options BundleOptions) error {
 		OS:          runtime.GOOS,
 		Arch:        runtime.GOARCH,
 		GoVersion:   runtime.Version(),
+		Warnings:    options.Warnings,
 	}
 	bundle.Secrets(options.Token)
 	bundle.Secrets(WebhookSecrets(options.WebhookURL)...)
@@ -127,20 +136,8 @@ func collect(bundle *supportbundle.Bundle, options BundleOptions) error {
 	}
 	bundle.Secrets(codes...)
 
-	for _, source := range options.Configs {
-		scenario, redactErr := redactConfigFile(source, options.Roots)
-		if redactErr != nil && options.SkipUnreadable {
-			summary.Unreadable = append(summary.Unreadable, filepath.Base(source))
-			continue
-		}
-		if redactErr != nil {
-			return redactErr
-		}
-		bundle.Secrets(scenario.secrets...)
-		summary.Configs = append(summary.Configs, scenario.name)
-		if addErr := bundle.Add(path.Join("configs", scenario.name), string(scenario.content)); addErr != nil {
-			return addErr
-		}
+	if err := addScenarios(bundle, options, &summary); err != nil {
+		return err
 	}
 
 	certificates, listErr := listCertificates(options.CertDir)
@@ -166,7 +163,39 @@ func collect(bundle *supportbundle.Bundle, options BundleOptions) error {
 			return addErr
 		}
 	}
-	return addLogTail(bundle, options.LogPath)
+	return addLogTail(bundle, options.LogFile)
+}
+
+func addScenarios(bundle *supportbundle.Bundle, options BundleOptions, summary *manifest) error {
+	for _, source := range options.Configs {
+		if options.SkipUnreadable && !isFile(source) {
+			summary.Unreadable = append(summary.Unreadable, filepath.Base(source))
+			continue
+		}
+		scenario, err := redactConfigFile(source, options.Roots)
+		if err != nil && options.SkipUnreadable {
+			summary.Unreadable = append(summary.Unreadable, filepath.Base(source))
+			continue
+		}
+		if err != nil {
+			return err
+		}
+		bundle.Secrets(scenario.secrets...)
+		summary.Configs = append(summary.Configs, scenario.name)
+		if err = bundle.Add(path.Join("configs", scenario.name), string(scenario.content)); err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
+// isFile reports whether path leads to a regular file. Opening a pipe would wait
+// for its other end.
+func isFile(path string) bool {
+	info, err := os.Stat(path)
+
+	return err == nil && info.Mode().IsRegular()
 }
 
 // redactedConfig is one scenario as the bundle carries it: the credential-free
@@ -209,7 +238,9 @@ func listCertificates(certDir string) ([]string, error) {
 		return nil, nil
 	}
 	entries, err := os.ReadDir(certDir)
-	if os.IsNotExist(err) {
+	// The account that owns the data may not look into the caller's directory,
+	// where an install without a certificate directory of its own keeps them.
+	if errors.Is(err, fs.ErrNotExist) || errors.Is(err, fs.ErrPermission) {
 		return nil, nil
 	}
 	if err != nil {
@@ -224,29 +255,21 @@ func listCertificates(certDir string) ([]string, error) {
 	return names, nil
 }
 
-func addLogTail(bundle *supportbundle.Bundle, logPath string) error {
-	if logPath == "" {
+func addLogTail(bundle *supportbundle.Bundle, file *os.File) error {
+	if file == nil {
 		return nil
 	}
-	tail, readErr := readTail(logPath, bundleLogTailBytes)
-	if os.IsNotExist(readErr) {
-		return nil
+	tail, err := readTail(file, bundleLogTailBytes)
+	if err != nil {
+		return err
 	}
-	if readErr != nil {
-		return readErr
-	}
-	return bundle.Add(path.Join("logs", filepath.Base(logPath)), scrubWebhookLog(string(tail)))
+	return bundle.Add(path.Join("logs", filepath.Base(file.Name())), scrubWebhookLog(string(tail)))
 }
 
-// readTail returns the last limit bytes of path, starting at the first newline
+// readTail returns the last limit bytes of file, starting at the first newline
 // so the tail never opens mid-line.
-func readTail(path string, limit int64) ([]byte, error) {
-	file, openErr := os.Open(path)
-	if openErr != nil {
-		return nil, openErr
-	}
-	defer func() { _ = file.Close() }()
-
+func readTail(file *os.File, limit int64) ([]byte, error) {
+	path := file.Name()
 	info, statErr := file.Stat()
 	if statErr != nil {
 		return nil, fmt.Errorf("stat %s: %w", path, statErr)

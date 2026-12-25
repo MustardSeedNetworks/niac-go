@@ -36,14 +36,6 @@ func acquireInstanceLock() (*instance.Lock, error) {
 	return lockData(daemon.DefaultDataDir(), checkWholeData)
 }
 
-// lockForChange is the lock for a command that changes the data itself. It also
-// refuses while an update is unfinished: what the command changed would be gone
-// when the update is undone. A start is no such command: the update itself
-// starts the service, to see whether it comes up.
-func lockForChange(dataDir string) (*instance.Lock, error) {
-	return lockData(dataDir, checkUpdateFinished)
-}
-
 // lockData takes the instance lock on dataDir if check accepts it. It looks
 // before, so that a refusal leaves nothing there, and again under the lock,
 // since an update can begin in between.
@@ -82,13 +74,14 @@ func checkUpdateFinished(dataDir string) error {
 	return nil
 }
 
-// onceInstanceLock is lockForChange for a one-shot run, which reports a
+// onceInstanceLock is the lock for a one-shot run. It refuses while an update is
+// unfinished, since undoing that would undo what the run saved, and reports a
 // running daemon as a config refusal (exit 2) rather than a runtime failure: a
 // script that cannot tell "I will not do that" from "it crashed" retries the
 // unretryable. The refusal names the command that does work against a live
 // daemon.
 func onceInstanceLock() (*instance.Lock, error) {
-	lock, err := lockForChange(daemon.DefaultDataDir())
+	lock, err := lockData(daemon.DefaultDataDir(), checkUpdateFinished)
 	if err == nil {
 		return lock, nil
 	}

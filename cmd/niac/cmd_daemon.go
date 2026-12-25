@@ -312,10 +312,32 @@ func logDaemonAuthMode(token, tokenFile string) {
 	}
 }
 
+// checkedDaemonDirs returns the certificate directory and the operator's own
+// certificate file, and refuses directories that another account can change. The
+// directory is not used beside the operator's own certificate.
+func checkedDaemonDirs(options *daemonOptions) (string, string, error) {
+	certDir := resolveDaemonCertDir(options)
+	certFile := cmp.Or(options.tlsCert, os.Getenv("NIAC_TLS_CERT"))
+	used := certDir
+	if certFile != "" {
+		used = ""
+	}
+	if err := api.CheckDirs(daemon.DefaultDataDir(), used); err != nil {
+		return "", "", needsOperator(err)
+	}
+	return certDir, certFile, nil
+}
+
 func runDaemon(options *daemonOptions, info versionInfo) error {
 	logging.InitColors(true)
 
-	// First, before anything is resolved, opened or bound: a second daemon on
+	// Even before the lock, which is a file in the data directory.
+	certDir, certFile, err := checkedDaemonDirs(options)
+	if err != nil {
+		return err
+	}
+
+	// Before anything is resolved, opened or bound: a second daemon on
 	// this data directory would otherwise bind a fallback port and then write
 	// the first one's database, library and recovery record.
 	lock, err := acquireInstanceLock()
@@ -331,7 +353,6 @@ func runDaemon(options *daemonOptions, info versionInfo) error {
 	listenAddr := resolveDaemonListen(options)
 	token := resolveDaemonAPIToken(options)
 	tokenFile := resolveDaemonTokenFile(options)
-	certDir := resolveDaemonCertDir(options)
 	policyFile := resolvePolicyStore(options.attachmentPolicyFile)
 	attachmentPolicies, flagPolicies, policyErr := resolveAttachmentPolicies(policyFile, options.attachmentPolicies)
 	if policyErr != nil {
@@ -363,7 +384,7 @@ func runDaemon(options *daemonOptions, info versionInfo) error {
 		UIBuildHash:           info.uiBuildHash,
 		WebhookAllowedHosts:   options.webhookAllowedHosts,
 		CertDir:               certDir,
-		CertFile:              cmp.Or(options.tlsCert, os.Getenv("NIAC_TLS_CERT")),
+		CertFile:              certFile,
 		KeyFile:               cmp.Or(options.tlsKey, os.Getenv("NIAC_TLS_KEY")),
 		AttachmentPolicies:    attachmentPolicies,
 		AttachmentPolicyFile:  policyFile.path,

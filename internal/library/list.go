@@ -90,6 +90,9 @@ func (l *Library) ListNetworks() ([]NetworkEntry, error) {
 		}
 		onDisk[trimYAMLExt(entry.Name())] = true
 		info, statErr := os.Stat(filepath.Join(dir, entry.Name()))
+		if statErr == nil && !info.Mode().IsRegular() {
+			statErr = errors.New("not a regular file") // opening a pipe would wait for its other end
+		}
 		if statErr != nil {
 			// Surface as a row-level error so the UI can show a badge
 			// rather than failing the entire list call.
@@ -425,6 +428,10 @@ func (l *Library) fileHead(kind Kind, relPath string) []byte {
 	}
 	defer func() { _ = root.Close() }()
 
+	// Opening a pipe would wait for its other end.
+	if info, statErr := root.Stat(filepath.ToSlash(relPath)); statErr != nil || !info.Mode().IsRegular() {
+		return nil
+	}
 	src, err := root.Open(filepath.ToSlash(relPath))
 	if err != nil {
 		return nil

@@ -250,9 +250,9 @@ func runListFiles(options *listOptions, kind library.Kind, prefix string) error 
 }
 
 func openListLibrary(root string) (*library.Library, error) {
+	libRoot := commandLibrary(root)
 	// Opening it adds the walks this release ships.
-	libRoot, err := commandLibrary(root, writesLibrary)
-	if err != nil {
+	if err := actAsOwner(libRoot); err != nil {
 		return nil, err
 	}
 	return library.Open(libRoot)

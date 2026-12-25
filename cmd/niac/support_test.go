@@ -1,11 +1,16 @@
 package main
 
 import (
+	"compress/gzip"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
+	"github.com/MustardSeedNetworks/roots/pkg/update"
+
+	"github.com/MustardSeedNetworks/niac-go/internal/daemon"
 	"github.com/MustardSeedNetworks/niac-go/internal/support"
 )
 
@@ -134,5 +139,30 @@ func TestLibraryScenariosOnAMissingLibrary(t *testing.T) {
 	}
 	if len(scenarios) != 0 {
 		t.Errorf("listed %v for a missing library", scenarios)
+	}
+}
+
+// Whoever reads the bundle did not see the terminal it was made in.
+func TestSupportBundleSaysThatTheDataIsHalfReplaced(t *testing.T) {
+	isolateDataDir(t)
+	if err := os.WriteFile(filepath.Join(daemon.DefaultDataDir(), update.MixedName), []byte("{}"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	bundle := filepath.Join(t.TempDir(), "support.tar.gz")
+	if err := runSupportBundle(bundle, &supportOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	file, err := os.Open(bundle)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = file.Close() }()
+	packed, err := gzip.NewReader(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	content, err := io.ReadAll(packed)
+	if err != nil || !strings.Contains(string(content), "the bundle can be incomplete") {
+		t.Errorf("the bundle does not say that it can be incomplete (%v)", err)
 	}
 }

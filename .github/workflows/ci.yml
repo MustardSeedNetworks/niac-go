@@ -141,6 +141,8 @@ jobs:
           - 'go.mod'
           - 'internal/attachpolicy/**'
           - 'cmd/niac/**'
+          - 'internal/support/**'
+          - 'internal/tokenfile/**'
         schema:
           - 'docs/schemas/**'
           - 'cmd/niac-schema/**'
@@ -882,11 +884,13 @@ jobs:
       - name: Run the approval helper under systemd
         run: ./scripts/tests/approval-helper-systemd-test.sh "$GITHUB_WORKSPACE/niac-approval"
 
-      # Built as the runner, so root leaves nothing in the Go cache.
-      - name: Run the library commands as root beside an installed service
+      # Built as the runner, so root leaves nothing in the Go cache. The tests
+      # give root up in a process of their own.
+      - name: Run the commands an administrator runs with sudo, as root
         run: |
           go test -c -o "$GITHUB_WORKSPACE/niac-cmd.test" ./cmd/niac
           cd cmd/niac
+          sudo NIAC_TEST_NEED_ROOT=1 "$GITHUB_WORKSPACE/niac-cmd.test" -test.run '^TestRootCommands' -test.v
           sudo rm -rf /var/lib/niac
           sudo NIAC_TEST_INSTALLED=1 "$GITHUB_WORKSPACE/niac-cmd.test" -test.run InstalledLibrary -test.v
 

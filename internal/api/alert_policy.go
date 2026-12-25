@@ -64,6 +64,10 @@ func loadAlertPolicy(dataDir string) (AlertConfig, error) {
 	}
 	defer func() { _ = root.Close() }()
 
+	// Opening a pipe would wait for its other end.
+	if info, statErr := root.Stat(alertPolicyName); statErr == nil && !info.Mode().IsRegular() {
+		return AlertConfig{}, fmt.Errorf("the alert policy %s is not a file", alertPolicyName)
+	}
 	data, err := root.ReadFile(alertPolicyName)
 	if errors.Is(err, fs.ErrNotExist) {
 		return AlertConfig{}, nil

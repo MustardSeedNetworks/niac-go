@@ -6,7 +6,15 @@ import (
 	"testing"
 )
 
+// commandEnv makes the test binary run its arguments as the niac command, in a
+// process of its own, since a command that root runs gives root up for good.
+const commandEnv = "NIAC_TEST_RUN_COMMAND"
+
 func TestMain(m *testing.M) {
+	if os.Getenv(commandEnv) != "" {
+		main()
+		return
+	}
 	os.Exit(runIsolated(m))
 }
 

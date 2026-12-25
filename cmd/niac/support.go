@@ -8,7 +8,7 @@ import (
 	"path/filepath"
 
 	"github.com/MustardSeedNetworks/roots/pkg/instance"
-	"github.com/MustardSeedNetworks/roots/pkg/securedir"
+	"github.com/MustardSeedNetworks/roots/pkg/runas"
 	"github.com/spf13/cobra"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/api"
@@ -45,15 +45,15 @@ A link or any other non-regular file in the library fails the backup rather
 than being left out, and so does a library larger than a restore accepts:
 100,000 files, 1 GiB each, 16 GiB in all.
 
-The installed service has a library of its own. On Linux run this as the
-service's account, which has to be able to write where the archive goes.
+The installed service has a library of its own, which this backs up when it is
+run with sudo or, on Windows, from an elevated prompt.
 
 In the web UI: Settings > Daemon > Back up library.`,
 		Example: `  # Back the library up
   niac backup niac-library.tar.gz
 
   # Back up the installed service's library (Linux)
-  sudo -H -u niac niac backup /tmp/niac-library.tar.gz
+  sudo niac backup niac-library.tar.gz
 
   # Back up a library somewhere other than the default
   niac backup niac-library.tar.gz --library /var/lib/niac/library`,
@@ -92,7 +92,7 @@ library in the web UI needs no stop, only that no simulation is running.`,
 
   # Replace the installed service's library (Linux)
   sudo systemctl stop niac
-  sudo -H -u niac niac restore /tmp/niac-library.tar.gz --force`,
+  sudo niac restore niac-library.tar.gz --force`,
 		Args: cobra.ExactArgs(1),
 		RunE: func(_ *cobra.Command, args []string) error {
 			return runRestore(args[0], options)
@@ -162,10 +162,7 @@ func runBackup(target string, options *supportOptions) error {
 	if existsErr := checkOutputNotExists(output); existsErr != nil {
 		return existsErr
 	}
-	source, err := commandLibrary(options.libraryRoot, readsLibrary)
-	if err != nil {
-		return fmt.Errorf("%w. Or use Settings > Daemon > Back up library in the web UI", err)
-	}
+	source := commandLibrary(options.libraryRoot)
 	dataDir, inside, err := dataDirOf(source)
 	if err != nil {
 		return err
@@ -179,9 +176,20 @@ func runBackup(target string, options *supportOptions) error {
 		return fmt.Errorf("library %s: %w", source, statErr)
 	}
 
-	return writeArchiveFile(output, func(file *os.File) error {
-		return support.Backup(source, file)
-	}, fmt.Sprintf("Library %s backed up to %s\n", source, output))
+	file, err := createOperatorFile(output)
+	if err != nil {
+		return err
+	}
+	// It takes no hold on the data, which a running simulation has.
+	if err = actAsOwner(source); err == nil {
+		err = support.Backup(source, file)
+	}
+	if err = file.finish(err); err != nil {
+		return err
+	}
+	fmt.Fprintf(os.Stdout, "Library %s backed up to %s\n", source, output)
+
+	return nil
 }
 
 func runRestore(source string, options *supportOptions) error {
@@ -189,40 +197,52 @@ func runRestore(source string, options *supportOptions) error {
 	if err != nil {
 		return fmt.Errorf("invalid archive path: %w", err)
 	}
-	target, err := commandLibrary(options.libraryRoot, writesLibrary)
-	if err != nil {
-		return fmt.Errorf("%w. Or use Settings > Daemon > Restore library in the web UI", err)
-	}
+	target := commandLibrary(options.libraryRoot)
 	dataDir, inside, err := dataDirOf(target)
 	if err != nil {
 		return err
 	}
 	if inside {
-		lock, lockErr := lockForChange(dataDir)
-		if _, held := errors.AsType[*instance.HeldError](lockErr); held {
-			return fmt.Errorf("%w: stop the daemon first, or use Settings > Daemon > Restore library in the web UI",
-				lockErr)
-		}
-		if lockErr != nil {
-			return lockErr
-		}
-		defer func() { _ = lock.Release() }()
+		err = checkForChange(dataDir)
 	}
+	if _, held := errors.AsType[*instance.HeldError](err); held {
+		return fmt.Errorf("%w: stop the daemon first, or use Settings > Daemon > Restore library in the web UI", err)
+	}
+	if err != nil {
+		return err
+	}
+	file, err := os.Open(input)
+	if err != nil {
+		return fmt.Errorf("open %s: %w", input, err)
+	}
+	defer func() { _ = file.Close() }()
+	release, err := takeLibrary(target, dataDir, inside)
+	if err != nil {
+		return err
+	}
+	defer release()
 	if targetErr := checkRestoreTarget(target, options.force); targetErr != nil {
 		return targetErr
 	}
-
-	file, openErr := os.Open(input)
-	if openErr != nil {
-		return fmt.Errorf("open %s: %w", input, openErr)
-	}
-	defer func() { _ = file.Close() }()
 
 	if restoreErr := support.Restore(file, target); restoreErr != nil {
 		return restoreErr
 	}
 	fmt.Fprintf(os.Stdout, "Library restored from %s into %s\n", input, target)
 	return nil
+}
+
+// takeLibrary makes the process the owner of the library at root, and holds
+// dataDir until release is called if the library is inside it.
+func takeLibrary(root, dataDir string, inside bool) (func(), error) {
+	if !inside {
+		return func() {}, actAsOwner(root)
+	}
+	if err := actAsOwner(root, dataDir); err != nil {
+		return nil, err
+	}
+
+	return holdForChange(dataDir)
 }
 
 // dataDirOf returns the data directory path is in, if NIAC runs on it here.
@@ -301,6 +321,25 @@ func checkRestoreTarget(target string, force bool) error {
 	return fmt.Errorf("library %s is not empty; restore replaces it entirely (pass --force)", target)
 }
 
+// takeScenarios makes the process the owner of the data and returns the scenarios
+// for a support bundle: the ones named, or else those of the library.
+func takeScenarios(options *supportOptions, dataDir string) ([]string, error) {
+	if len(options.configs) > 0 {
+		return options.configs, actAsOwner(dataDir)
+	}
+	library := commandLibrary(options.libraryRoot)
+	err := actAsOwner(library, dataDir)
+	if errors.Is(err, runas.ErrOwnersDiffer) {
+		return nil, fmt.Errorf("the library %s does not belong to the account of the data directory %s "+
+			"(name its scenarios with --config instead): %w", library, dataDir, err)
+	}
+	if err != nil {
+		return nil, err
+	}
+
+	return support.LibraryScenarios(library)
+}
+
 func runSupportBundle(target string, options *supportOptions) error {
 	output, err := validateCLIPath(target)
 	if err != nil {
@@ -312,59 +351,48 @@ func runSupportBundle(target string, options *supportOptions) error {
 
 	// What is wrong with the data is what support needs to see, so half-replaced
 	// data is bundled all the same, but not without saying so.
-	if stateErr := checkWholeData(adminDataDir()); stateErr != nil {
-		fmt.Fprintf(os.Stderr, "Warning: the bundle can be incomplete: %v\n", stateErr)
+	var warnings []string
+	// Both depend on the account, which changes below.
+	dataDir, certDir := adminDataDir(), api.CertLocator("").Resolve().Dir
+	if stateErr := checkWholeData(dataDir); stateErr != nil {
+		warnings = append(warnings, fmt.Sprintf("the bundle can be incomplete: %v", stateErr))
+		fmt.Fprintf(os.Stderr, "Warning: %s\n", warnings[0])
 	}
 
-	configs, skipUnreadable := options.configs, false
-	if len(configs) == 0 {
-		skipUnreadable = true
-		library, rootErr := commandLibrary(options.libraryRoot, readsLibrary)
-		if rootErr != nil {
-			return fmt.Errorf("%w. Or use Settings > Daemon > Download support bundle in the web UI", rootErr)
-		}
-		if configs, err = support.LibraryScenarios(library); err != nil {
-			return err
-		}
-	}
-
-	bundle := support.BundleOptions{
-		Configs: configs,
-		// A scenario named with --config must be in the bundle; one the library
-		// merely holds must not cost support the rest of it.
-		SkipUnreadable: skipUnreadable,
-		LogPath:        options.logPath,
-		CertDir:        api.CertLocator("").Resolve().Dir,
-		Token:          os.Getenv("NIAC_API_TOKEN"),
-		WebhookURL:     api.SavedAlertWebhook(adminDataDir()),
-		SecretFiles:    account.DirsUnder(adminDataDir()).CodeFiles(),
-		Interfaces:     support.InterfaceInventory(),
-	}
-	return writeArchiveFile(output, func(file *os.File) error {
-		return support.WriteBundle(bundle, file)
-	}, fmt.Sprintf("Support bundle written to %s (%d scenarios)\n", output, len(configs)))
-}
-
-// writeArchiveFile creates the output file, which only the operator and the
-// system's administrators can open, hands it to write, and removes a
-// half-written archive if write fails -- an operator must never mail a
-// truncated bundle believing it complete.
-func writeArchiveFile(output string, write func(*os.File) error, success string) error {
-	file, err := securedir.CreateFile(output)
+	logFile, logInside, err := openNamedLog(options.logPath)
 	if err != nil {
-		return fmt.Errorf("create %s: %w", output, err)
+		return err
 	}
+	defer func() { _ = logFile.Close() }()
+	file, err := createOperatorFile(output)
+	if err != nil {
+		return err
+	}
+	configs, err := takeScenarios(options, dataDir)
+	if err == nil && logInside {
+		if logFile, err = openLogInData(options.logPath); errors.Is(err, fs.ErrNotExist) {
+			err = nil
+		}
+	}
+	if err == nil {
+		err = support.WriteBundle(support.BundleOptions{
+			Configs: configs,
+			// A scenario named with --config must be in the bundle; one the library
+			// merely holds must not cost support the rest of it.
+			SkipUnreadable: len(options.configs) == 0,
+			LogFile:        logFile,
+			Warnings:       warnings,
+			CertDir:        certDir,
+			Token:          os.Getenv("NIAC_API_TOKEN"),
+			WebhookURL:     api.SavedAlertWebhook(dataDir),
+			SecretFiles:    account.DirsUnder(dataDir).CodeFiles(),
+			Interfaces:     support.InterfaceInventory(),
+		}, file)
+	}
+	if err = file.finish(err); err != nil {
+		return err
+	}
+	fmt.Fprintf(os.Stdout, "Support bundle written to %s (%d scenarios)\n", output, len(configs))
 
-	if writeErr := write(file); writeErr != nil {
-		_ = file.Close()
-		_ = os.Remove(output)
-		return writeErr
-	}
-	if closeErr := file.Close(); closeErr != nil {
-		_ = os.Remove(output)
-		return fmt.Errorf("close %s: %w", output, closeErr)
-	}
-
-	fmt.Fprint(os.Stdout, success)
 	return nil
 }

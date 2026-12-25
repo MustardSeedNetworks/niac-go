@@ -53,7 +53,7 @@ time=T level=WARN msg="retry" target=/services/plantedcurrent?x=1
 	}
 	for name, options := range map[string]support.BundleOptions{
 		"the daemon's log": {Log: []byte(log)},
-		"a log file":       {LogPath: path},
+		"a log file":       {LogFile: openLog(t, path)},
 	} {
 		t.Run(name, func(t *testing.T) {
 			options.WebhookURL = "https://hooks.example.com/services/plantedcurrent?x=1"
