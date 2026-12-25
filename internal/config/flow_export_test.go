@@ -7,6 +7,25 @@ import (
 	"testing"
 )
 
+func TestACollectorIsOneOtherHost(t *testing.T) {
+	device := &Device{
+		Name: "edge", SNMPConfig: SNMPConfig{Community: "public"},
+		Interfaces: []Interface{{Address: "192.0.2.1/24"}, {Address: "198.51.100.0/31"}},
+	}
+	for address, valid := range map[string]bool{
+		"192.0.2.50": true, "198.51.100.1": true, "203.0.113.255": true,
+		"0.0.0.0": false, "255.255.255.255": false, "192.0.2.255": false,
+		"224.0.0.5": false, "239.1.1.1": false, "127.0.0.1": false, "127.8.8.8": false,
+	} {
+		device.FlowExportConfig = &FlowExportConfig{Enabled: true, Collectors: []string{address + ":2055"}}
+		validator := NewValidator("")
+		validator.validateFlowExport(device, "device")
+		if got := !validator.errors.HasErrors(); got != valid {
+			t.Errorf("%s accepted: %v, want %v", address, got, valid)
+		}
+	}
+}
+
 func TestFlowExportNeedsACollectorAndSNMP(t *testing.T) {
 	collectors := []string{"192.0.2.50:2055"}
 	tests := []struct {
@@ -29,6 +48,15 @@ func TestFlowExportNeedsACollectorAndSNMP(t *testing.T) {
 		{
 			name: "a name", export: &FlowExportConfig{Enabled: true, Collectors: []string{"collector:2055"}},
 			want: "flow_export.collectors[0]",
+		},
+		{
+			name:   "as many collectors as allowed",
+			export: &FlowExportConfig{Enabled: true, Collectors: slices.Repeat(collectors, 4)},
+		},
+		{
+			name:   "a collector too many",
+			export: &FlowExportConfig{Enabled: true, Collectors: slices.Repeat(collectors, 5)},
+			want:   "flow_export.collectors",
 		},
 		{
 			name: "format", export: &FlowExportConfig{Enabled: true, Collectors: collectors, Format: "netflow5"},

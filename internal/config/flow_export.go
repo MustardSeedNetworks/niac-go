@@ -2,6 +2,7 @@ package config
 
 import (
 	"fmt"
+	"net/netip"
 	"slices"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/converter"
@@ -17,6 +18,9 @@ const (
 	// MaxFlowsPerSecond bounds one device, and all devices of a simulation
 	// together.
 	MaxFlowsPerSecond = 1000
+
+	maxFlowCollectors = converter.MaxFlowCollectors
+	limitedBroadcast  = "255.255.255.255"
 )
 
 // FlowExportConfig sends a device's traffic as flows to collectors.
@@ -47,6 +51,20 @@ func flowExportToYAML(cfg *FlowExportConfig) *converter.FlowExportConfig {
 	}
 }
 
+// oneHost reports whether address can be a single host on the network, and not
+// a group, a broadcast or this machine.
+func oneHost(device *Device, address netip.Addr) bool {
+	if address.IsUnspecified() || address.IsMulticast() || address.IsLoopback() ||
+		address == netip.MustParseAddr(limitedBroadcast) {
+		return false
+	}
+	return !slices.ContainsFunc(device.Interfaces, func(iface Interface) bool {
+		prefix, err := netip.ParsePrefix(iface.Address)
+		return err == nil && prefix.Addr().Is4() && prefix.Bits() < prefix.Addr().BitLen()-1 &&
+			prefix.Contains(address) && !prefix.Contains(address.Next())
+	})
+}
+
 func (v *Validator) validateFlowExport(device *Device, prefix string) {
 	export := device.FlowExportConfig
 	if export == nil || !export.Enabled {
@@ -56,8 +74,15 @@ func (v *Validator) validateFlowExport(device *Device, prefix string) {
 	if len(export.Collectors) == 0 {
 		v.addError(prefix+".collectors", "flow export requires at least one collector")
 	}
+	if len(export.Collectors) > maxFlowCollectors {
+		v.addError(prefix+".collectors", fmt.Sprintf("at most %d collectors for one device", maxFlowCollectors))
+	}
 	for index, collector := range export.Collectors {
-		v.validateUDPReceiver(collector, fmt.Sprintf("%s.collectors[%d]", prefix, index), "flow export")
+		path := fmt.Sprintf("%s.collectors[%d]", prefix, index)
+		v.validateUDPReceiver(collector, path, "flow export")
+		if address, err := netip.ParseAddrPort(collector); err == nil && !oneHost(device, address.Addr()) {
+			v.addError(path, "a collector is the address of one other host: "+collector)
+		}
 	}
 	if !slices.Contains([]string{"", FlowFormatNetFlow9, FlowFormatIPFIX}, export.Format) {
 		v.addError(prefix+".format", "unknown flow export format: "+export.Format)

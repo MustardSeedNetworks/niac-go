@@ -2023,7 +2023,7 @@ export const DEVICE_SECTIONS: readonly SectionDescriptor[] = [
       {
         "name": "collectors",
         "title": "Collectors",
-        "description": "Collectors are endpoints as \"address:port\", for example 10.10.0.9:2055.\nCollectors usually take NetFlow on 2055 and IPFIX on 4739.",
+        "description": "Collectors are endpoints as \"address:port\", for example 10.10.0.9:2055.\nEach is one host. Collectors usually take NetFlow on 2055 and IPFIX on\n4739.",
         "kind": "scalarList",
         "itemKind": "string"
       },

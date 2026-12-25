@@ -190,6 +190,9 @@ func (SyslogConfig) JSONSchemaExtend(schema *jsonschema.Schema) {
 	requireUDPReceivers(schema, "receivers")
 }
 
+// MaxFlowCollectors is how many collectors one device may name.
+const MaxFlowCollectors = 4
+
 // FlowExportConfig sends a device's incoming traffic as flows. They come from
 // its interface counters, so the device needs SNMP; NIAC puts no such traffic
 // on the wire.
@@ -199,7 +202,8 @@ type FlowExportConfig struct {
 	Enabled bool `yaml:"enabled"`
 
 	// Collectors are endpoints as "address:port", for example 10.10.0.9:2055.
-	// Collectors usually take NetFlow on 2055 and IPFIX on 4739.
+	// Each is one host. Collectors usually take NetFlow on 2055 and IPFIX on
+	// 4739.
 	Collectors []string `yaml:"collectors,omitempty"`
 
 	// Format is netflow9, the default, or ipfix.
@@ -213,6 +217,10 @@ type FlowExportConfig struct {
 // JSONSchemaExtend requires collectors only when flow export is enabled.
 func (FlowExportConfig) JSONSchemaExtend(schema *jsonschema.Schema) {
 	requireUDPReceivers(schema, "collectors")
+	if collectors, found := schema.Properties.Get("collectors"); found {
+		maximum := uint64(MaxFlowCollectors)
+		collectors.MaxItems = &maximum
+	}
 }
 
 // requireUDPReceivers makes a list of IPv4 "address:port" endpoints mandatory
