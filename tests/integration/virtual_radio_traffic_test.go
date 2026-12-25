@@ -32,7 +32,9 @@ func newClient(t *testing.T, name, radio string) client {
 		})
 	})
 	root(t, "iw", "phy", phy, "set", "netns", "name", name)
-	return client(name)
+	c := client(name)
+	c.run(t, "ip", "link", "set", radio, "up")
+	return c
 }
 
 func (c client) command(args ...string) []string {
@@ -63,7 +65,15 @@ func (c client) reaches(t *testing.T, address string) {
 // lease asks for an address as a client does that just joined.
 func (c client) lease(t *testing.T, radio string) string {
 	t.Helper()
-	c.run(t, "udhcpc", "-i", radio, "-n", "-q", "-t", "5", "-T", "2")
+	// Its usual script would also rewrite the name servers of this host.
+	script := filepath.Join(t.TempDir(), "leased")
+	if err := os.WriteFile(script, []byte(`#!/bin/sh
+[ "$1" = bound ] || exit 0
+ip address replace "$ip/$mask" dev "$interface" && ip route replace default via "$router"
+`), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	c.run(t, "udhcpc", "-i", radio, "-s", script, "-n", "-q", "-t", "5", "-T", "2")
 	found := regexp.MustCompile(`inet (\S+)/`).FindStringSubmatch(c.run(t, "ip", "-4", "address", "show", "dev", radio))
 	if found == nil {
 		t.Fatal("the client got no address")
