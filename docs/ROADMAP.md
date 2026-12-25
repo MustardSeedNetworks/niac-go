@@ -193,6 +193,9 @@ ARP, DHCP, DNS, LLDP and CDP, LLDP-MED with vendor TLVs, POWER-ETHERNET-MIB
 with a matching power-loss fault, SNMPv3 traps and informs, and routing MIB
 content.
 
+802.1X sign-in on simulated switch ports, with a simulated RADIUS server that
+keeps accounting, is in v1 and being built.
+
 ## After v1.0
 
 Selected through the project feature-scope and marketability gates, not
@@ -204,7 +207,6 @@ precommitted. The following are already scoped and deliberately held back:
 | 802.11 implemented over virtual and then physical radios | Needs hardware and a nightly radio harness; sits directly on the Wi-Fi model above |
 | NetFlow v9, IPFIX and sFlow export | Additive to a v1 that already satisfies its own definition |
 | Endpoint application banners for the vertical packs | As above |
-| 802.1X authenticator and a RADIUS device | As above |
 | Streaming telemetry, NETCONF, gNMI | Held until a buyer names them |
 
 NIAC ships as one unrestricted binary. There is no runtime tier and no
