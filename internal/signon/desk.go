@@ -239,13 +239,24 @@ func (d *Desk) loseLocked(p *post, reason error) {
 
 // guard looks after p as soon as a program of the host changes something there.
 func (d *Desk) guard(p *post) {
-	for p.Radio.Disturbed() == nil {
-		time.Sleep(settle)
+	for {
+		err := p.Radio.Disturbed()
+		if err == nil {
+			time.Sleep(settle)
+		}
 		d.mu.Lock()
 		if !d.closed() && !p.lost {
-			d.kept(p)
+			if err != nil {
+				logging.Warningf("Wi-Fi: changes to %s %s are no longer announced, it is only checked every %v now: %v",
+					p.Device, p.Interface, silenceCheck, err)
+			} else {
+				d.kept(p)
+			}
 		}
 		d.mu.Unlock()
+		if err != nil {
+			return
+		}
 	}
 }
 

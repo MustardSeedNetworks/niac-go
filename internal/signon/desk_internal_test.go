@@ -3,6 +3,7 @@
 package signon
 
 import (
+	"bytes"
 	"context"
 	"encoding/binary"
 	"errors"
@@ -18,6 +19,7 @@ import (
 
 	"github.com/MustardSeedNetworks/niac-go/internal/devicestate"
 	"github.com/MustardSeedNetworks/niac-go/internal/hostradio"
+	"github.com/MustardSeedNetworks/niac-go/internal/logging"
 	"github.com/MustardSeedNetworks/niac-go/internal/protocols/dot11"
 )
 
@@ -616,6 +618,36 @@ func TestAnAccessPointOpenToTheHostIsTakenOff(t *testing.T) {
 			})
 		})
 	}
+}
+
+// Without the kernel's announcements the regular check is what remains. The log
+// says so once, and a stop is not taken for that.
+func TestTheEndOfTheAnnouncementsIsLogged(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		var log bytes.Buffer
+		logging.SetErrorOutput(&log)
+		logging.SetOutput(&log)
+		const said = "no longer announced"
+		t.Cleanup(func() { // after the office is closed
+			synctest.Wait()
+			logging.SetErrorOutput(nil)
+			logging.SetOutput(nil)
+			if got := strings.Count(log.String(), said); got != 1 {
+				t.Errorf("after a stop it is logged %d times", got)
+			}
+		})
+		o := openOffice(t, 2)
+		o.join(0, clientMAC(1))
+		o.radios[0].still()
+		synctest.Wait()
+		if got := strings.Count(log.String(), said); got != 1 || !strings.Contains(log.String(), "ap-0") {
+			t.Errorf("logged %d times:\n%s", got, log.String())
+		}
+		o.radios[0].finds(hostradio.ErrNotApart)
+		time.Sleep(silenceCheck)
+		synctest.Wait()
+		removed(t, o, true, "apart")
+	})
 }
 
 func removed(t *testing.T, o *office, want bool, reason string) {

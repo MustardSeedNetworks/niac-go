@@ -274,14 +274,16 @@ func heldUpstream(t *testing.T, meanwhile func()) int {
 	t.Cleanup(func() { _ = conn.Close() })
 	go func() {
 		buffer := make([]byte, dnsUpstreamBufferSize)
-		length, peer, readErr := conn.ReadFrom(buffer)
-		if readErr != nil {
-			return
+		for {
+			length, peer, readErr := conn.ReadFrom(buffer)
+			if readErr != nil {
+				return
+			}
+			meanwhile()
+			const response = 0x80
+			buffer[2] |= response
+			_, _ = conn.WriteTo(buffer[:length], peer)
 		}
-		meanwhile()
-		const response = 0x80
-		buffer[2] |= response
-		_, _ = conn.WriteTo(buffer[:length], peer)
 	}()
 	address, _ := conn.LocalAddr().(*net.UDPAddr)
 	return address.Port
@@ -365,6 +367,26 @@ func TestAnswersFromOutsideNeverGoOverTheAir(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// The wired client asks again and again, and each time the Wi-Fi client that
+// joined with its address before says something while the real computer thinks.
+func TestARepeatedTakeoverHearsNothingFromOutside(t *testing.T) {
+	s := newOutsideSession(t)
+	s.join(t, goldenClient)
+	s.dnsHandler.upstreamPort = heldUpstream(t, func() {
+		s.says(wiredHost().arp("192.0.2.3"))
+		s.until(t, "on the air", func() bool { return s.at(goldenClient) == airAP+" "+airRadio0 })
+	})
+	for asked := range uint64(3) {
+		s.wire.say(asks(t, wiredHost(), "192.0.2.1", "example.org"))
+		s.until(t, "kept off the air", func() bool { return s.GetStats().AirOutsideRefused == asked+1 })
+	}
+	for _, frame := range s.airSession.air.heard() {
+		if gopacket.NewPacket(frame, layers.LayerTypeEthernet, gopacket.Default).Layer(layers.LayerTypeDNS) != nil {
+			t.Errorf("an answer went over the air: %x", frame)
+		}
 	}
 }
 
