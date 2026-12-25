@@ -23,6 +23,9 @@ import type { TFunction } from '../../i18n';
 const PROTOCOL_FILTERS = ['all', 'CDP', 'LLDP', 'EDP', 'FDP'] as const;
 type ProtocolFilter = (typeof PROTOCOL_FILTERS)[number];
 
+/** What the daemon lists per device at most (`maxNeighborsPerDevice`). */
+const NEIGHBOR_LIMIT = 1024;
+
 const formatTtl = (ttlNs: number, tCommon: TFunction<'common'>, t: TFunction<'pages'>): string => {
   if (!ttlNs || ttlNs <= 0) return tCommon('format.dash');
   const seconds = Math.round(ttlNs / 1_000_000_000);
@@ -128,6 +131,14 @@ export function NeighborsView() {
       }
     }
     return counts;
+  }, [neighbors]);
+
+  const fullDevices = useMemo(() => {
+    const listed = new Map<string, number>();
+    for (const n of neighbors ?? []) {
+      listed.set(n.localDevice, (listed.get(n.localDevice) ?? 0) + 1);
+    }
+    return [...listed.keys()].filter((device) => (listed.get(device) ?? 0) >= NEIGHBOR_LIMIT);
   }, [neighbors]);
 
   const labels = useTableLabels<(typeof filtered)[number]>({
@@ -236,6 +247,11 @@ export function NeighborsView() {
       {error && (
         <Alert tone="error">{t('topology.neighbors.loadError', { error: error.message })}</Alert>
       )}
+      {fullDevices.map((device) => (
+        <Alert key={device} tone="warning">
+          {t('topology.neighbors.limitReached', { device })}
+        </Alert>
+      ))}
       {neighbors && filtered.length === 0 && (
         <EmptyState
           title={

@@ -5,6 +5,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/MustardSeedNetworks/niac-go/internal/logging"
 )
 
 // Neighbor discovery protocol identifiers.
@@ -17,7 +19,12 @@ const (
 
 // Neighbor table constants.
 const (
-	neighborDefaultTTLSeconds = 180 // Default TTL for neighbor entries in seconds
+	// maxNeighborsPerDevice bounds what one simulated device lists, over all
+	// four protocols. It is far more than any port sees.
+	maxNeighborsPerDevice = 1024
+	// maxNeighborText bounds each text of an entry, in octets. LLDP allows no
+	// more (IEEE 802.1AB clause 8.5); the other three have no limit of their own.
+	maxNeighborText = 255
 )
 
 // NeighborRecord represents a discovered network neighbor from LLDP/CDP/EDP/FDP protocols.
@@ -41,11 +48,15 @@ type NeighborRecord struct {
 type neighborTable struct {
 	mu      sync.RWMutex
 	entries map[string]map[string]*NeighborRecord
+	// full names the devices that have turned a neighbor away since they last
+	// took a new one, so the log says so once.
+	full map[string]bool
 }
 
 func newNeighborTable() *neighborTable {
 	return &neighborTable{
 		entries: make(map[string]map[string]*NeighborRecord),
+		full:    make(map[string]bool),
 	}
 }
 
@@ -54,31 +65,76 @@ func (t *neighborTable) reset() {
 	defer t.mu.Unlock()
 
 	t.entries = make(map[string]map[string]*NeighborRecord)
+	t.full = make(map[string]bool)
 }
 
-func (t *neighborTable) upsert(entry NeighborRecord) {
+// upsert lists or refreshes a neighbor. A TTL of 0 is how a neighbor says that
+// it leaves, and removes it. upsert reports false for a neighbor the device has
+// no room for.
+func (t *neighborTable) upsert(entry NeighborRecord) bool {
 	if entry.LocalDevice == "" || entry.RemoteChassisID == "" {
-		return
+		return true
 	}
-
-	if entry.TTL <= 0 {
-		entry.TTL = neighborDefaultTTLSeconds * time.Second
+	for _, text := range []*string{
+		&entry.RemoteDevice, &entry.RemotePort, &entry.RemoteChassisID, &entry.Description, &entry.ManagementAddress,
+	} {
+		*text = boundedNeighborText(*text)
 	}
-
-	entry.LastSeen = time.Now().UTC()
-	entry.ExpireAt = entry.LastSeen.Add(entry.TTL)
-
+	for i, capability := range entry.Capabilities {
+		entry.Capabilities[i] = boundedNeighborText(capability)
+	}
 	key := neighborKey(entry.Protocol, entry.RemoteChassisID, entry.RemotePort)
 
 	t.mu.Lock()
 	defer t.mu.Unlock()
 
-	if _, ok := t.entries[entry.LocalDevice]; !ok {
-		t.entries[entry.LocalDevice] = make(map[string]*NeighborRecord)
+	neighbors := t.entries[entry.LocalDevice]
+	if entry.TTL <= 0 {
+		delete(neighbors, key)
+		return true
 	}
 
-	clone := entry
-	t.entries[entry.LocalDevice][key] = &clone
+	entry.LastSeen = time.Now().UTC()
+	entry.ExpireAt = entry.LastSeen.Add(entry.TTL)
+
+	if _, known := neighbors[key]; !known {
+		if len(neighbors) >= maxNeighborsPerDevice {
+			dropExpired(neighbors, entry.LastSeen)
+		}
+		if len(neighbors) >= maxNeighborsPerDevice {
+			if !t.full[entry.LocalDevice] {
+				t.full[entry.LocalDevice] = true
+				logging.Infof("Neighbors: %s lists %d, further ones are only counted",
+					entry.LocalDevice, maxNeighborsPerDevice)
+			}
+			return false
+		}
+		delete(t.full, entry.LocalDevice)
+	}
+
+	if neighbors == nil {
+		neighbors = make(map[string]*NeighborRecord)
+		t.entries[entry.LocalDevice] = neighbors
+	}
+	neighbors[key] = &entry
+	return true
+}
+
+// boundedNeighborText cuts what a frame says to maxNeighborText. The copy lets
+// go of the longer text.
+func boundedNeighborText(text string) string {
+	if len(text) <= maxNeighborText {
+		return text
+	}
+	return strings.Clone(strings.ToValidUTF8(text[:maxNeighborText], ""))
+}
+
+func dropExpired(neighbors map[string]*NeighborRecord, now time.Time) {
+	for key, record := range neighbors {
+		if now.After(record.ExpireAt) {
+			delete(neighbors, key)
+		}
+	}
 }
 
 func (t *neighborTable) cleanupExpired() {
@@ -88,11 +144,7 @@ func (t *neighborTable) cleanupExpired() {
 	defer t.mu.Unlock()
 
 	for local, neighbors := range t.entries {
-		for key, record := range neighbors {
-			if now.After(record.ExpireAt) {
-				delete(neighbors, key)
-			}
-		}
+		dropExpired(neighbors, now)
 
 		if len(neighbors) == 0 {
 			delete(t.entries, local)

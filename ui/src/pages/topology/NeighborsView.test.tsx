@@ -212,3 +212,17 @@ describe('filtering', () => {
     await waitFor(() => expect(screen.queryByRole('table')).toBeNull());
   });
 });
+
+describe('a full list', () => {
+  const listed = (count: number, localDevice: string) =>
+    Array.from({ length: count }, (_, i) => neighbor({ localDevice, remoteChassisId: `c${i}` }));
+
+  it('names the device that has reached its limit, and no other', async () => {
+    fetchNeighbors.mockResolvedValue([...listed(1024, 'sw1'), ...listed(1023, 'sw9')]);
+
+    render(<NeighborsView />);
+
+    expect(await screen.findByText(/sw1 has reached its limit of 1,024 neighbors/)).toBeTruthy();
+    expect(screen.queryByText(/sw9 has reached/)).toBeNull();
+  });
+});

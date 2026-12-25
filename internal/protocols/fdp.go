@@ -565,11 +565,6 @@ func (h *FDPHandler) buildFDPNeighborRecord(
 	device *config.Device,
 	data *fdpTLVData,
 ) NeighborRecord {
-	ttlSeconds := data.ttl
-	if ttlSeconds <= 0 {
-		ttlSeconds = FDPHoldtime
-	}
-
 	entry := NeighborRecord{
 		Protocol:        ProtocolFDP,
 		LocalDevice:     device.Name,
@@ -577,7 +572,7 @@ func (h *FDPHandler) buildFDPNeighborRecord(
 		RemoteChassisID: coalesceStrings(data.deviceID, data.platform),
 		RemotePort:      data.portID,
 		Description:     joinNonEmpty(" / ", data.platform, data.software),
-		TTL:             time.Duration(ttlSeconds) * time.Second,
+		TTL:             time.Duration(data.ttl) * time.Second,
 		Capabilities:    dedupStrings(data.caps),
 	}
 

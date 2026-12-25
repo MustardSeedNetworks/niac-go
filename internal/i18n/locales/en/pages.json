@@ -1284,6 +1284,7 @@
       "headerRemoteDevice": "Remote Device",
       "headerRemotePort": "Remote Port",
       "headerTtl": "TTL",
+      "limitReached": "{{device}} has reached its limit of 1,024 neighbors. Further ones are not listed.",
       "loadError": "Failed to load neighbors: {{error}}",
       "loading": "Loading…",
       "pollingStatus_one": "Polling every {{seconds}}s · {{count}} entry",

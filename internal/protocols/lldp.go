@@ -599,9 +599,6 @@ func (h *LLDPHandler) HandlePacket(pkt *Packet) {
 		RemotePort:      lldpPortIDToString(lldp.PortID),
 		TTL:             time.Duration(lldp.TTL) * time.Second,
 	}
-	if entry.TTL <= 0 {
-		entry.TTL = time.Duration(LLDPTTL) * time.Second
-	}
 
 	if infoLayer := packet.Layer(layers.LayerTypeLinkLayerDiscoveryInfo); infoLayer != nil {
 		if info, infoOk := infoLayer.(*layers.LinkLayerDiscoveryInfo); infoOk {

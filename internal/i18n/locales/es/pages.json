@@ -741,6 +741,7 @@
       "pollingStatus_one": "Sondeo cada {{seconds}}s · {{count}} entrada",
       "pollingStatus_other": "Sondeo cada {{seconds}}s · {{count}} entradas",
       "loading": "Cargando…",
+      "limitReached": "{{device}} ha alcanzado su límite de 1024 vecinos. Los demás no aparecen en la lista.",
       "loadError": "Error al cargar los vecinos: {{error}}",
       "emptyNoData": "Aún no se han descubierto vecinos. Inicie una simulación con CDP/LLDP/EDP/FDP habilitado para rellenar esta tabla.",
       "emptyFiltered": "Ningún vecino coincide con los filtros actuales.",

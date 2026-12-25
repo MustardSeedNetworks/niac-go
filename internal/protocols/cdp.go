@@ -514,10 +514,6 @@ func (h *CDPHandler) HandlePacket(pkt *Packet) {
 		entry.RemoteDevice = info.SysName
 	}
 
-	if entry.TTL <= 0 {
-		entry.TTL = time.Duration(CDPHoldtime) * time.Second
-	}
-
 	if len(info.MgmtAddresses) > 0 {
 		entry.ManagementAddress = info.MgmtAddresses[0].String()
 	} else if len(info.Addresses) > 0 {

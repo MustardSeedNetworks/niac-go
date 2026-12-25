@@ -14,7 +14,11 @@ func (s *Stack) recordNeighbor(entry NeighborRecord) {
 		return
 	}
 
-	s.neighbors.upsert(entry)
+	if !s.neighbors.upsert(entry) {
+		s.stats.mu.Lock()
+		s.stats.UnlistedNeighborFrames++
+		s.stats.mu.Unlock()
+	}
 }
 
 func (s *Stack) neighborCleanupLoop(ctx context.Context) error {
