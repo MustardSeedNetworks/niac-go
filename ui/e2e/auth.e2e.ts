@@ -160,14 +160,34 @@ test('a reload keeps the session when the access cookie has expired, during a re
   await page.reload();
   await expect(title).toHaveText('Dashboard');
 
-  // Reload again before the renewal's answer is in.
+  // Reload again before the renewal's answer is in. The page does it itself as
+  // it sends the renewal: asked for from here, the reload can reach Chromium
+  // while it still switches pages. It starts from a blank page, because the old
+  // one could renew first. This daemon answers before the page is gone, so only
+  // `keepalive` tells whether a slower answer would still count: without it the
+  // page does not reload, and the last check fails.
+  await page.addInitScript(() => {
+    const send = window.fetch;
+    window.fetch = (input, init) => {
+      const answer = send(input, init);
+      const renewal = String(input).endsWith('/auth/refresh') && init?.keepalive;
+      if (renewal && sessionStorage.getItem('reload-once')) {
+        sessionStorage.removeItem('reload-once');
+        document.documentElement.dataset.left = '';
+        window.location.reload();
+      }
+      return answer;
+    };
+  });
+  await page.evaluate(() => sessionStorage.setItem('reload-once', 'yes'));
+  await page.goto('about:blank');
   await context.clearCookies({ name: 'niac_access' });
-  const renewing = page.waitForRequest('**/api/v1/auth/refresh');
-  await page.reload({ waitUntil: 'commit' });
-  await renewing;
-  await page.reload();
-  await expect(title).toHaveText('Dashboard');
+  await page.goto('/');
+  await expect(page.locator('html:not([data-left])').getByTestId('page-header-title')).toHaveText(
+    'Dashboard',
+  );
   await expect(page.getByTestId('login-title')).toHaveCount(0);
+  expect(await page.evaluate(() => sessionStorage.getItem('reload-once'))).toBeNull();
 });
 
 // Owner report 2026-11-30 (Safari, 0.131.1): every Start click was refused
