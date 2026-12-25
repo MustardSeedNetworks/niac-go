@@ -313,8 +313,9 @@ func logDaemonAuthMode(token, tokenFile string) {
 }
 
 // checkedDaemonDirs returns the certificate directory and the operator's own
-// certificate file, and refuses directories that another account can change. The
-// directory is not used beside the operator's own certificate.
+// certificate file. It refuses a start that [checkServicePlace] does, and
+// directories that another account can change. The certificate directory is not used
+// beside the operator's own certificate.
 func checkedDaemonDirs(options *daemonOptions) (string, string, error) {
 	certDir := resolveDaemonCertDir(options)
 	certFile := cmp.Or(options.tlsCert, os.Getenv("NIAC_TLS_CERT"))
@@ -322,7 +323,7 @@ func checkedDaemonDirs(options *daemonOptions) (string, string, error) {
 	if certFile != "" {
 		used = ""
 	}
-	if err := checkAccountPlace(daemon.DefaultDataDir()); err != nil {
+	if err := checkServicePlace(options); err != nil {
 		return "", "", needsOperator(err)
 	}
 	if err := api.CheckDirs(daemon.DefaultDataDir(), used); err != nil {
@@ -333,7 +334,14 @@ func checkedDaemonDirs(options *daemonOptions) (string, string, error) {
 
 // checkServicePlace refuses a start that would keep the installed service's data
 // in another place, or that would use the service's own directories by hand.
+//
+// An account in the library comes first: without NIAC_LIBRARY_ROOT, which the
+// refusal of a directory of the service's own has the operator remove, nothing
+// would find it any more, and NIAC would offer to be set up anew.
 func checkServicePlace(options *daemonOptions) error {
+	if err := checkAccountPlace(daemon.DefaultDataDir()); err != nil {
+		return err
+	}
 	if err := checkServiceDataDir(); err != nil {
 		return err
 	}
@@ -342,10 +350,6 @@ func checkServicePlace(options *daemonOptions) error {
 
 func runDaemon(options *daemonOptions, info versionInfo) error {
 	logging.InitColors(true)
-
-	if err := checkServicePlace(options); err != nil {
-		return needsOperator(err)
-	}
 
 	// Even before the lock, which is a file in the data directory.
 	certDir, certFile, err := checkedDaemonDirs(options)
