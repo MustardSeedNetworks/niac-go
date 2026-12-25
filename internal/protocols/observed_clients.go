@@ -5,6 +5,8 @@ import (
 	"net"
 	"sync"
 	"time"
+
+	"github.com/MustardSeedNetworks/niac-go/internal/logging"
 )
 
 // observedClientTTL ages an entry out when its client has been silent for
@@ -12,6 +14,9 @@ import (
 // the semantic an operator already has for "this MAC is still on the wire" —
 // the same 300 s the FDB tables this table sits beside use.
 const observedClientTTL = 300 * time.Second
+
+// maxObservedClients bounds the table. It is far more than a wire carries.
+const maxObservedClients = 4096
 
 // ObservedClient is one MAC seen sourcing traffic into the simulation.
 //
@@ -57,7 +62,10 @@ func newObservedClientTable() *observedClientTable {
 // address between the frames it sends from its lease, so a claim never
 // replaces a better one: an IPv4 address beats a routable IPv6 address, which
 // beats a link-local one (#2651).
-func (t *observedClientTable) observe(mac net.HardwareAddr, ip net.IP, vlan int) {
+//
+// A full table takes no new client and observe reports false, except for one
+// that has a pool port: there are only as many of those as the pool has ports.
+func (t *observedClientTable) observe(mac net.HardwareAddr, ip net.IP, vlan int, placed bool) bool {
 	key := mac.String()
 	now := t.now()
 
@@ -66,6 +74,9 @@ func (t *observedClientTable) observe(mac net.HardwareAddr, ip net.IP, vlan int)
 
 	entry, seen := t.entries[key]
 	if !seen {
+		if len(t.entries) >= maxObservedClients && !placed {
+			return false
+		}
 		entry = &ObservedClient{MAC: key, FirstSeen: now}
 		t.entries[key] = entry
 	}
@@ -78,6 +89,7 @@ func (t *observedClientTable) observe(mac net.HardwareAddr, ip net.IP, vlan int)
 	if len(ip) > 0 && rankOf(ip) >= rankOf(net.ParseIP(entry.IP)) {
 		entry.IP = ip.String()
 	}
+	return true
 }
 
 // addressRank orders the addresses a client can claim by how well each
@@ -192,8 +204,26 @@ func (s *Stack) recordObservedClient(pkt *Packet) {
 		vlan = pkt.VLAN
 	}
 
-	s.observedClients.observe(src, sourceAddressClaimedBy(pkt), vlan)
 	s.placeObservedClient(src)
+	placed := false
+	if s.fabric != nil && s.fabric.placement != nil {
+		_, placed = s.fabric.placement.lookup(src.String())
+	}
+	if !s.observedClients.observe(src, sourceAddressClaimedBy(pkt), vlan, placed) {
+		s.recordUnlistedClientFrame()
+	}
+}
+
+// recordUnlistedClientFrame counts a frame from a client the full table did not
+// take. The first is logged, so the log says so without a line per frame.
+func (s *Stack) recordUnlistedClientFrame() {
+	s.stats.mu.Lock()
+	defer s.stats.mu.Unlock()
+
+	s.stats.UnlistedClientFrames++
+	if s.stats.UnlistedClientFrames == 1 {
+		logging.Infof("Attached clients: %d are listed, further ones are only counted", maxObservedClients)
+	}
 }
 
 // isLinkControlDestination reports whether a frame to dst is control traffic

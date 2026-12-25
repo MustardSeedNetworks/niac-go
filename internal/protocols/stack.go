@@ -213,6 +213,9 @@ type Statistics struct {
 	// was traced with, so a climbing total says why it climbs.
 	FabricDropReasons     map[string]uint64
 	UDPProxyOverloadDrops uint64
+	// UnlistedClientFrames counts frames from clients the full table of
+	// attached clients did not take. They were handled like any other.
+	UnlistedClientFrames uint64
 
 	// PacketsDropped and PacketsIfDropped are the link layer's own loss
 	// counters, read from the transport at snapshot time rather than
@@ -669,6 +672,7 @@ func (s *Stack) GetStats() Statistics {
 		FabricDrops:           s.stats.FabricDrops,
 		FabricDropReasons:     maps.Clone(s.stats.FabricDropReasons),
 		UDPProxyOverloadDrops: s.stats.UDPProxyOverloadDrops,
+		UnlistedClientFrames:  s.stats.UnlistedClientFrames,
 	}
 }
 

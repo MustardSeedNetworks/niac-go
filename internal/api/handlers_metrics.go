@@ -64,6 +64,13 @@ func writeBasicMetrics(w io.Writer, stats *protocols.Statistics, deviceCount int
 	)
 	writePrometheusMetric(
 		w,
+		"niac_unlisted_client_frames_total",
+		"Frames from clients beyond the limit of the attached clients list",
+		"counter",
+		stats.UnlistedClientFrames,
+	)
+	writePrometheusMetric(
+		w,
 		"niac_devices_total",
 		"Number of simulated devices",
 		"gauge",

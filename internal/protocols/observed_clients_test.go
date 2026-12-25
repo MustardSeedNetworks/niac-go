@@ -1,12 +1,15 @@
 package protocols
 
 import (
+	"encoding/binary"
 	"net"
+	"slices"
 	"testing"
 	"time"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/config"
 	"github.com/MustardSeedNetworks/niac-go/internal/logging"
+	"github.com/MustardSeedNetworks/niac-go/internal/safeconv"
 )
 
 // The observed-client table answers "who is attached to this scenario right
@@ -338,5 +341,51 @@ func TestIsLinkControlDestination(t *testing.T) {
 		if got := isLinkControlDestination(dst); got != tt.want {
 			t.Errorf("isLinkControlDestination(%s) = %v, want %v", tt.dst, got, tt.want)
 		}
+	}
+}
+
+// strangerFrame is a frame from the nth of any number of further clients.
+func strangerFrame(n int) *Packet {
+	mac := binary.BigEndian.AppendUint32([]byte{0x02, 0x99}, safeconv.Uint32(n))
+	return ipv4Frame(mac, deviceMAC(), "10.51.210.101", "10.51.210.2")
+}
+
+func TestTheListOfClientsStopsGrowingAtItsLimit(t *testing.T) {
+	const beyond = 10
+	stack := observedClientStack(t)
+	stack.decodePacket(arpRequestFrame(clientMAC()))
+	for n := range maxObservedClients + beyond - 1 {
+		stack.decodePacket(strangerFrame(n))
+	}
+	stack.decodePacket(arpRequestFrame(clientMAC()))
+
+	clients := stack.GetObservedClients()
+	if len(clients) != maxObservedClients {
+		t.Errorf("%d clients are listed, want %d", len(clients), maxObservedClients)
+	}
+	known := slices.IndexFunc(clients, func(c ObservedClient) bool { return c.MAC == clientMAC().String() })
+	if known < 0 || clients[known].Frames != 2 {
+		t.Error("a client known before the list was full is no longer followed")
+	}
+	if got := stack.GetStats().UnlistedClientFrames; got != beyond {
+		t.Errorf("%d frames counted from clients that are not listed, want %d", got, beyond)
+	}
+}
+
+func TestAClientWithAPortIsListedWhateverTheListHolds(t *testing.T) {
+	pinned := placementClient(9)
+	stack := placementStack(t, config.AttachmentPin{
+		MAC: pinned.String(), Device: placementAccess, Interface: placementPinnedPort,
+	})
+	for n := range maxObservedClients + 1 {
+		stack.decodePacket(strangerFrame(n))
+	}
+	sendFrom(stack, pinned, "10.51.210.101")
+
+	listed := slices.ContainsFunc(stack.GetObservedClients(), func(c ObservedClient) bool {
+		return c.MAC == pinned.String() && c.Interface == placementPinnedPort
+	})
+	if !listed {
+		t.Error("the client on the pinned port is not listed")
 	}
 }
