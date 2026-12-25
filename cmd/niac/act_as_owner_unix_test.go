@@ -14,6 +14,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"syscall"
 	"testing"
@@ -128,6 +129,33 @@ func TestRootCommandsStartNoDaemonOnTheServicesData(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// A one-shot run stays root, so in the service's data directory it is refused
+// before it reads or leaves anything there. In root's own it goes on: this one
+// ends at an interface that does not exist.
+func TestRootCommandsRunNoSessionOnTheServicesData(t *testing.T) {
+	if runtime.GOOS != "linux" {
+		t.Skip("only the Linux service has an account of its own")
+	}
+	p := newPackagedInstall(t)
+	config := filepath.Join(p.admin, "lab.yaml")
+	must(t, os.WriteFile(config, []byte("devices: []\n"), 0o600))
+	args := []string{"daemon", "--once", "niac-none0", config, "--storage", "disabled"}
+
+	out, err := p.asRoot(args...)
+	if exit, ok := errors.AsType[*exec.ExitError](err); !ok || exit.ExitCode() != onceExitConfig ||
+		!strings.Contains(out, "belongs to user id 12345, not to root") {
+		t.Errorf("a run on the service's data ended with %v: %s", err, out)
+	}
+	if entries, readErr := os.ReadDir(p.state); readErr != nil || len(entries) != 0 {
+		t.Errorf("it left %v (%v)", entries, readErr)
+	}
+
+	p.library = filepath.Join(p.admin, "own", "library")
+	if out, err = p.asRoot(args...); err == nil || strings.Contains(out, "not to root") {
+		t.Errorf("a run on root's own data ended with %v: %s", err, out)
 	}
 }
 

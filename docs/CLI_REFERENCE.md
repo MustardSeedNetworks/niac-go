@@ -2623,6 +2623,21 @@ A config argument that is not a file resolves against the built-in scenarios
 and then the installed content library, so a scenario name works in place of a
 path.
 
+The run opens a network interface. On macOS that takes `sudo`. The Linux packages
+give `/usr/bin/niac` the capabilities for it, so there it also works as the
+service's account:
+
+```bash
+sudo -u niac niac daemon --once eth0 lab.yaml --attachment-policy eth0=direct
+```
+
+That account has to be able to read `lab.yaml`, and it shares the data directory
+with the service, so stop the service first (`sudo systemctl stop niac`) or use
+`niac simulation start` instead. With plain `sudo`, the run stays root and uses
+root's own data directory. If the data directory belongs to another account, the
+run is refused (exit code 2) before it reads or writes anything there, and the
+message names the command to use.
+
 ### Flags
 
 - `--duration <d>` - How long to run before stopping (0 runs until interrupted)

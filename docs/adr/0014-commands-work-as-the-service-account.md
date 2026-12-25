@@ -45,4 +45,7 @@ a data or certificate directory that another account can change (`api.CheckDirs`
 - On macOS and Windows the service runs as root and as SYSTEM, so nothing
   changes there.
 - A command that is not run as root keeps the rights it has.
-- `daemon --once` stays root, because it opens network interfaces.
+- `daemon --once` stays root, because it opens network interfaces. On Linux it
+  refuses a data directory that another account can change, before it reads
+  anything there, and names `sudo -u niac niac daemon --once …`: the packages give
+  the binary the network capabilities, so the service's account can do the run.
