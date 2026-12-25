@@ -173,6 +173,53 @@ func TestSetupCommandSavesTheUpdateChoiceBeforeTheClaim(t *testing.T) {
 	}
 }
 
+// TestSetupCommandCreatesNoAccountWhenTheCodeStays: an account created before a
+// setup code that cannot be removed would have a generated password nobody was
+// shown. Without one, a second try works once the obstacle is gone.
+func TestSetupCommandCreatesNoAccountWhenTheCodeStays(t *testing.T) {
+	password.UseTestCost()
+	dir, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	setupDir := account.DirsUnder(dir).Setup
+	codes, err := setupcode.New(setupDir, setupcode.DefaultTTL, setupcode.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = codes.Prepare(); err != nil {
+		t.Fatal(err)
+	}
+	// A directory with something in it cannot be removed as a file.
+	code := filepath.Join(setupDir, setupcode.DefaultFileName)
+	if err = os.MkdirAll(filepath.Join(code, "kept"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+
+	out, err := runSetupCmd(t, "", "--generate-password", "--data-dir", dir)
+	if err == nil || !strings.Contains(err.Error(), "clear the setup code") {
+		t.Fatalf("setup = %v, want a failure naming the setup code", err)
+	}
+	if strings.Contains(out, "Password") {
+		t.Errorf("a refused setup printed %q", out)
+	}
+	store, err := credstore.Open(account.DirsUnder(dir).Store, credstore.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = store.Account(); !errors.Is(err, credstore.ErrUnclaimed) {
+		t.Fatalf("Account = %v, want none", err)
+	}
+
+	if err = os.RemoveAll(code); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = runSetupCmd(t, "", "--generate-password", "--data-dir", dir); err != nil {
+		t.Fatalf("the second try: %v", err)
+	}
+	storedAccount(t, dir)
+}
+
 // TestSetupCommandRefusesAClaimedDaemon: a second setup is refused before it
 // saves anything, so its default "on" never overrides an install set up Off.
 func TestSetupCommandRefusesAClaimedDaemon(t *testing.T) {

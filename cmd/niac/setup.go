@@ -140,21 +140,16 @@ func runSetup(cmd *cobra.Command, opts setupOptions) error {
 	if err != nil {
 		return fmt.Errorf("open the credential store: %w", err)
 	}
-	if err = claimWithUpdateChoice(store, dataDir, opts.username, hash, updates); err != nil {
-		return err
-	}
-	// Preparing the setup code directory removes a code an earlier daemon left;
-	// it can no longer claim anything.
 	codes, err := setupcode.New(
 		dirs.Setup,
 		setupcode.DefaultTTL,
 		setupcode.Options{Trust: trust, FileName: ""},
 	)
-	if err == nil {
-		err = codes.Prepare()
-	}
 	if err != nil {
 		return fmt.Errorf("clear the setup code: %w", err)
+	}
+	if err = claimWithUpdateChoice(store, codes, dataDir, opts.username, hash, updates); err != nil {
+		return err
 	}
 
 	out := cmd.OutOrStdout()
@@ -167,18 +162,23 @@ func runSetup(cmd *cobra.Command, opts setupOptions) error {
 	return err
 }
 
-// claimWithUpdateChoice saves the update choice, then claims the store. The
-// order matters: a missing update.json reads as updates on, so a claim first
-// would let an Off install call out until the choice landed. A store already
-// claimed is refused before the save, so a repeated setup never rewrites the
-// choice of an install already set up.
+// claimWithUpdateChoice removes the setup code an earlier daemon left, saves the
+// update choice, then claims the store. The order matters: a failure to remove
+// the code after the claim would leave an account whose generated password was
+// never shown, and a missing update.json reads as updates on, so a claim before
+// the save would let an Off install call out until the choice landed. A store
+// already claimed is refused before all that, so a repeated setup never rewrites
+// the choice of an install already set up.
 func claimWithUpdateChoice(
-	store *credstore.Store, dataDir, username, hash string, updates setupcode.Updates,
+	store *credstore.Store, codes *setupcode.Manager, dataDir, username, hash string, updates setupcode.Updates,
 ) error {
 	_, err := store.Account()
 	if err == nil {
 		err = credstore.ErrClaimed
 	} else if errors.Is(err, credstore.ErrUnclaimed) {
+		if err = codes.Prepare(); err != nil {
+			return fmt.Errorf("clear the setup code: %w", err)
+		}
 		if err = update.SaveSetupChoice(dataDir, updates); err != nil {
 			return fmt.Errorf("save the update choice: %w", err)
 		}
