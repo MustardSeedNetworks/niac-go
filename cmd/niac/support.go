@@ -12,6 +12,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/api"
+	"github.com/MustardSeedNetworks/niac-go/internal/api/account"
 	"github.com/MustardSeedNetworks/niac-go/internal/daemon"
 	"github.com/MustardSeedNetworks/niac-go/internal/support"
 )
@@ -336,6 +337,7 @@ func runSupportBundle(target string, options *supportOptions) error {
 		CertDir:        api.CertLocator("").Resolve().Dir,
 		Token:          os.Getenv("NIAC_API_TOKEN"),
 		WebhookURL:     api.SavedAlertWebhook(adminDataDir()),
+		SecretFiles:    account.DirsUnder(adminDataDir()).CodeFiles(),
 		Interfaces:     support.InterfaceInventory(),
 	}
 	return writeArchiveFile(output, func(file *os.File) error {

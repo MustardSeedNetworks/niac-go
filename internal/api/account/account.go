@@ -81,6 +81,12 @@ func DirsUnder(dataDir string) Dirs {
 	}
 }
 
+// CodeFiles are the files that hold a setup code or a recovery token while it is
+// valid.
+func (d Dirs) CodeFiles() []string {
+	return []string{filepath.Join(d.Setup, setupcode.DefaultFileName), filepath.Join(d.Recovery, recovery.TokenName)}
+}
+
 // Config is what Open needs.
 type Config struct {
 	// DataDir is niac's canonical data directory (securedir.Canonical).

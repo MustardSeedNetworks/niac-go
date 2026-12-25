@@ -8,13 +8,16 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"strings"
 	"time"
 
+	"github.com/MustardSeedNetworks/roots/pkg/redact"
 	"github.com/MustardSeedNetworks/roots/pkg/supportbundle"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/config"
+	"github.com/MustardSeedNetworks/niac-go/internal/tokenfile"
 	"github.com/MustardSeedNetworks/niac-go/internal/version"
 )
 
@@ -60,6 +63,10 @@ type BundleOptions struct {
 	// those of a scenario that was only started. They are scrubbed by value.
 	Secrets []string
 
+	// SecretFiles hold a secret each, such as the setup code. They are read only
+	// to scrub it by value.
+	SecretFiles []string
+
 	// Interfaces is the host's interface inventory as the operator would see
 	// it, one entry per line.
 	Interfaces []string
@@ -79,8 +86,11 @@ type manifest struct {
 	GoVersion   string            `json:"goVersion"`
 	Configs     []string          `json:"configs"`
 	// Unreadable names the scenarios left out because they do not load.
-	Unreadable   []string `json:"unreadable,omitempty"`
-	Certificates []string `json:"certificates,omitempty"`
+	Unreadable []string `json:"unreadable,omitempty"`
+	// UnreadableSecrets says which secrets could not be read, so that the bundle
+	// was not searched for them.
+	UnreadableSecrets string   `json:"unreadableSecrets,omitempty"`
+	Certificates      []string `json:"certificates,omitempty"`
 }
 
 // WriteBundle collects diagnostics into a gzipped tar on w.
@@ -90,7 +100,7 @@ type manifest struct {
 // is then scrubbed of those same values plus anything else shaped like a
 // credential. Private key material is never read at all.
 func WriteBundle(options BundleOptions, w io.Writer) error {
-	bundle := supportbundle.NewBundle(w, nil)
+	bundle := supportbundle.NewBundle(w, redact.New(redact.Options{Shapes: []*regexp.Regexp{tokenfile.TokenShape}}))
 	if err := collect(bundle, options); err != nil {
 		return err
 	}
@@ -111,6 +121,11 @@ func collect(bundle *supportbundle.Bundle, options BundleOptions) error {
 	bundle.Secrets(options.Token)
 	bundle.Secrets(WebhookSecrets(options.WebhookURL)...)
 	bundle.Secrets(options.Secrets...)
+	codes, codesErr := supportbundle.SecretFiles(options.SecretFiles...)
+	if codesErr != nil {
+		summary.UnreadableSecrets = codesErr.Error()
+	}
+	bundle.Secrets(codes...)
 
 	for _, source := range options.Configs {
 		scenario, redactErr := redactConfigFile(source, options.Roots)

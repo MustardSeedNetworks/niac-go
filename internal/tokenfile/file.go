@@ -56,6 +56,9 @@ const (
 	maxTokenFileBytes = 1 << 20
 )
 
+// TokenShape finds a token that [NewToken] made in text.
+var TokenShape = regexp.MustCompile(`\b` + tokenPrefix + `[A-Za-z0-9_-]{43}`)
+
 var tokenName = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$`)
 
 // Entry is one token in the file.

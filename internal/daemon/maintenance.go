@@ -5,6 +5,7 @@ import (
 	"log/slog"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/api"
+	"github.com/MustardSeedNetworks/niac-go/internal/api/account"
 	"github.com/MustardSeedNetworks/niac-go/internal/support"
 	"github.com/MustardSeedNetworks/niac-go/internal/updatepolicy"
 )
@@ -13,9 +14,10 @@ import (
 // what `niac support-bundle` collects, with the end of this daemon's log.
 func (d *Daemon) supportBundle(root string, out io.Writer) error {
 	options := support.BundleOptions{
-		CertDir:    d.cfg.CertDir,
-		Token:      d.cfg.Token,
-		WebhookURL: api.SavedAlertWebhook(d.cfg.DataDir),
+		CertDir:     d.cfg.CertDir,
+		Token:       d.cfg.Token,
+		WebhookURL:  api.SavedAlertWebhook(d.cfg.DataDir),
+		SecretFiles: account.DirsUnder(d.cfg.DataDir).CodeFiles(),
 	}
 	if d.apiServer != nil {
 		options.Secrets = d.apiServer.CredentialsInUse()

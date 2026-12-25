@@ -4,12 +4,14 @@ package main
 import (
 	"log/slog"
 	"os"
+	"regexp"
 
 	"github.com/MustardSeedNetworks/roots/pkg/logsetup"
 	"github.com/MustardSeedNetworks/roots/pkg/redact"
 	"github.com/MustardSeedNetworks/roots/pkg/securedir"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/api/sse"
+	"github.com/MustardSeedNetworks/niac-go/internal/tokenfile"
 )
 
 func main() {
@@ -18,7 +20,8 @@ func main() {
 	// it at its hub.
 	// The log, and the tail it keeps, sit behind the same redactor, for the daemon's support bundle.
 	services := new(serviceOptions)
-	slog.SetDefault(slog.New(redact.NewHandler(sse.LogTee(logsetup.Encoder(&services.log, logsetup.Text, nil)))))
+	redactor := redact.New(redact.Options{Shapes: []*regexp.Regexp{tokenfile.TokenShape}})
+	slog.SetDefault(slog.New(redactor.NewHandler(sse.LogTee(logsetup.Encoder(&services.log, logsetup.Text, nil)))))
 
 	// Before any command writes: on Windows a file left in the service's data
 	// directory by an administrator's own account would stop the service.
