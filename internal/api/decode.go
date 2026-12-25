@@ -6,6 +6,7 @@ import (
 	"net/http"
 
 	"github.com/MustardSeedNetworks/roots/pkg/apierr"
+	"github.com/MustardSeedNetworks/roots/pkg/httpserver/route"
 )
 
 // decodeJSONStrict reads exactly one JSON value from r.Body into dst through
@@ -22,4 +23,15 @@ func decodeJSONStrict(w http.ResponseWriter, r *http.Request, dst any, maxSize i
 		return false
 	}
 	return true
+}
+
+// decodeRechecked is decodeJSONStrict for a [route.Route] that sets
+// SelfRecheck: it checks the caller again once the body has been read, and
+// writes the refusal when they are no longer admitted.
+func decodeRechecked(w http.ResponseWriter, r *http.Request, dst any, maxSize int64) bool {
+	if !decodeJSONStrict(w, r, dst, maxSize) {
+		return false
+	}
+	_, admitted := route.Recheck(w, r)
+	return admitted
 }

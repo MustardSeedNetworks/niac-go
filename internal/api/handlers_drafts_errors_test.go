@@ -97,10 +97,10 @@ func TestDraftFailuresSayWhatHappenedAndWhatToDo(t *testing.T) {
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			rec := httptest.NewRecorder()
-			server.handleLibraryDraftByName(rec, test.request)
+			admitted(server.handleLibraryDraftByName)(rec, test.request)
 			if test.request.URL.Path == "/api/v1/library/drafts" {
 				rec = httptest.NewRecorder()
-				server.handleLibraryDrafts(rec, test.request)
+				admitted(server.handleLibraryDrafts)(rec, test.request)
 			}
 			if rec.Code != test.wantStatus {
 				t.Fatalf("status = %d, want %d; body=%s", rec.Code, test.wantStatus, rec.Body.String())

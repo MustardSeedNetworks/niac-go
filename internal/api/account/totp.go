@@ -51,18 +51,18 @@ func (a *Account) BeginTOTP(c session.Claims) (totp.Enrolment, error) {
 // count toward the lock: the caller was shown the secret, so there is nothing
 // to guess.
 func (a *Account) ConfirmTOTP(c session.Claims, code string) error {
-	return a.totp.ConfirmEnrolment(c.SessionID, code)
+	return a.totp.ConfirmEnrolment(c.SessionID, c.Epoch, code)
 }
 
 // DisableTOTP removes the factor once a current code proves the operator
 // still holds it. The caller has stepped up with the password. The code is
 // checked under the login guard: a wrong one counts toward the lock, and a
 // locked account answers lockout.ErrLocked.
-func (a *Account) DisableTOTP(code string) error {
+func (a *Account) DisableTOTP(c session.Claims, code string) error {
 	if err := a.verifyCode(code); err != nil {
 		return err
 	}
-	return a.totp.Disable()
+	return a.totp.Disable(c.Epoch)
 }
 
 // verifyCode checks a TOTP code under the login guard. A wrong or replayed

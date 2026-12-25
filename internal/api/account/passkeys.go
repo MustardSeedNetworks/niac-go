@@ -124,16 +124,20 @@ func (a *Account) FinishPasskeyRegistration(
 	if err != nil {
 		return credstore.Passkey{}, spent, fmt.Errorf("%w: %w", ErrPasskeyRejected, err)
 	}
-	added, err := a.store.AddPasskey(name, *credential, a.now())
+	added, err := a.store.AddPasskey(c.Epoch, name, *credential, a.now())
 	return added, spent, err
 }
 
 // RenamePasskey renames the passkey with the given ID.
-func (a *Account) RenamePasskey(id, name string) error { return a.store.RenamePasskey(id, name) }
+func (a *Account) RenamePasskey(c session.Claims, id, name string) error {
+	return a.store.RenamePasskey(c.Epoch, id, name)
+}
 
 // RemovePasskey removes the passkey with the given ID. The caller has
 // stepped up; the password remains a way in.
-func (a *Account) RemovePasskey(id string) error { return a.store.RemovePasskey(id) }
+func (a *Account) RemovePasskey(c session.Claims, id string) error {
+	return a.store.RemovePasskey(c.Epoch, id)
+}
 
 // BeginPasskeyLogin issues a discoverable assertion challenge and its cookie.
 func (a *Account) BeginPasskeyLogin() (*protocol.CredentialAssertion, *http.Cookie, error) {

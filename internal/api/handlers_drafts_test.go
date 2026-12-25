@@ -60,7 +60,12 @@ func TestDraftHandlersLifecycleAndRuntimeIsolation(t *testing.T) {
 
 	createBody := fmt.Sprintf(`{"name":"branch-office","content":%s}`, strconvJSON(baseConfigYAML))
 	createRec := httptest.NewRecorder()
-	server.handleLibraryDrafts(createRec, draftRequest(http.MethodPost, "/api/v1/library/drafts", createBody, ""))
+	admitted(
+		server.handleLibraryDrafts,
+	)(
+		createRec,
+		draftRequest(http.MethodPost, "/api/v1/library/drafts", createBody, ""),
+	)
 	if createRec.Code != http.StatusCreated {
 		t.Fatalf("create status = %d, body=%s", createRec.Code, createRec.Body.String())
 	}
@@ -69,7 +74,7 @@ func TestDraftHandlersLifecycleAndRuntimeIsolation(t *testing.T) {
 		t.Fatalf("create ETag = %q, want %q", got, quoteETag(created.Revision))
 	}
 	listRec := httptest.NewRecorder()
-	server.handleLibraryDrafts(listRec, draftRequest(http.MethodGet, "/api/v1/library/drafts", "", ""))
+	admitted(server.handleLibraryDrafts)(listRec, draftRequest(http.MethodGet, "/api/v1/library/drafts", "", ""))
 	if listRec.Code != http.StatusOK {
 		t.Fatalf("list status = %d, body=%s", listRec.Code, listRec.Body.String())
 	}
@@ -82,7 +87,7 @@ func TestDraftHandlersLifecycleAndRuntimeIsolation(t *testing.T) {
 	}
 
 	missingRevisionRec := httptest.NewRecorder()
-	server.handleLibraryDraftByName(missingRevisionRec, draftRequest(
+	admitted(server.handleLibraryDraftByName)(missingRevisionRec, draftRequest(
 		http.MethodPut,
 		"/api/v1/library/drafts/branch-office",
 		fmt.Sprintf(`{"content":%s}`, strconvJSON(updatedConfigYAML)),
@@ -91,7 +96,7 @@ func TestDraftHandlersLifecycleAndRuntimeIsolation(t *testing.T) {
 	assertRefusal(t, missingRevisionRec, http.StatusBadRequest, apierr.InvalidInput, "", "")
 
 	staleRec := httptest.NewRecorder()
-	server.handleLibraryDraftByName(staleRec, draftRequest(
+	admitted(server.handleLibraryDraftByName)(staleRec, draftRequest(
 		http.MethodPut,
 		"/api/v1/library/drafts/branch-office",
 		fmt.Sprintf(`{"content":%s}`, strconvJSON(updatedConfigYAML)),
@@ -100,7 +105,7 @@ func TestDraftHandlersLifecycleAndRuntimeIsolation(t *testing.T) {
 	assertRefusal(t, staleRec, http.StatusConflict, apierr.Conflict, "", "Reload the draft")
 
 	replaceRec := httptest.NewRecorder()
-	server.handleLibraryDraftByName(replaceRec, draftRequest(
+	admitted(server.handleLibraryDraftByName)(replaceRec, draftRequest(
 		http.MethodPut,
 		"/api/v1/library/drafts/branch-office",
 		fmt.Sprintf(`{"content":%s}`, strconvJSON(updatedConfigYAML)),
@@ -115,7 +120,7 @@ func TestDraftHandlersLifecycleAndRuntimeIsolation(t *testing.T) {
 	}
 
 	readRec := httptest.NewRecorder()
-	server.handleLibraryDraftByName(readRec, draftRequest(
+	admitted(server.handleLibraryDraftByName)(readRec, draftRequest(
 		http.MethodGet, "/api/v1/library/drafts/branch-office", "", "",
 	))
 	if readRec.Code != http.StatusOK {
@@ -126,7 +131,7 @@ func TestDraftHandlersLifecycleAndRuntimeIsolation(t *testing.T) {
 	}
 
 	deleteRec := httptest.NewRecorder()
-	server.handleLibraryDraftByName(deleteRec, draftRequest(
+	admitted(server.handleLibraryDraftByName)(deleteRec, draftRequest(
 		http.MethodDelete, "/api/v1/library/drafts/branch-office", "", replaced.Revision,
 	))
 	if deleteRec.Code != http.StatusNoContent {
@@ -152,7 +157,7 @@ func TestDraftCreateAcceptsGeneratedFleetBody(t *testing.T) {
 	}
 	rec := httptest.NewRecorder()
 
-	server.handleLibraryDrafts(rec, draftRequest(
+	admitted(server.handleLibraryDrafts)(rec, draftRequest(
 		http.MethodPost, "/api/v1/library/drafts", body, "",
 	))
 
@@ -171,7 +176,7 @@ func TestDraftCreateRejectsOversizedScenarioContent(t *testing.T) {
 	body := fmt.Sprintf(`{"name":"oversized","content":%s}`, strconvJSON(content))
 	rec := httptest.NewRecorder()
 
-	server.handleLibraryDrafts(rec, draftRequest(
+	admitted(server.handleLibraryDrafts)(rec, draftRequest(
 		http.MethodPost, "/api/v1/library/drafts", body, "",
 	))
 
@@ -185,7 +190,7 @@ func TestDraftCreateAcceptsADeviceLessDraft(t *testing.T) {
 	attachDraftLibrary(t, server)
 	rec := httptest.NewRecorder()
 
-	server.handleLibraryDrafts(rec, draftRequest(
+	admitted(server.handleLibraryDrafts)(rec, draftRequest(
 		http.MethodPost, "/api/v1/library/drafts", `{"name":"empty","content":"devices: []\n"}`, "",
 	))
 
@@ -204,7 +209,7 @@ func TestDraftCreateStillRejectsAnUnparseableDraft(t *testing.T) {
 	attachDraftLibrary(t, server)
 	rec := httptest.NewRecorder()
 
-	server.handleLibraryDrafts(rec, draftRequest(
+	admitted(server.handleLibraryDrafts)(rec, draftRequest(
 		http.MethodPost, "/api/v1/library/drafts",
 		`{"name":"bad","content":"devices:\n  - name: x\n    bogus_key: 1\n"}`, "",
 	))
@@ -234,7 +239,7 @@ func TestDraftBehaviorReplacementPersistsValidatedTimeline(t *testing.T) {
 	}
 	body := `{"timelines":[{"name":"uplink degradation","startOffsetMs":1000,"repeatCount":2,"phases":[{"name":"congested","startOffsetMs":0,"durationMs":3000,"reset":true,"traffic":[{"device":"access-1","interface":"Gi0/48","utilization":85}],"faults":[{"device":"access-1","interface":"Gi0/48","type":"packet_discards","value":12}]}]}]}`
 	rec := httptest.NewRecorder()
-	server.handleLibraryDraftByName(rec, draftRequest(
+	admitted(server.handleLibraryDraftByName)(rec, draftRequest(
 		http.MethodPut, "/api/v1/library/drafts/behavior-lab/behaviors", body, draft.Revision,
 	))
 	if rec.Code != http.StatusOK {
@@ -260,7 +265,7 @@ func TestDraftBehaviorReplacementRejectsUnknownTarget(t *testing.T) {
 	}
 	body := `{"timelines":[{"name":"invalid","startOffsetMs":0,"repeatCount":1,"phases":[{"name":"phase","startOffsetMs":0,"durationMs":1000,"reset":true,"traffic":[{"device":"missing","interface":"Gi0/1","utilization":85}],"faults":[]}]}]}`
 	rec := httptest.NewRecorder()
-	server.handleLibraryDraftByName(rec, draftRequest(
+	admitted(server.handleLibraryDraftByName)(rec, draftRequest(
 		http.MethodPut, "/api/v1/library/drafts/behavior-lab/behaviors", body, draft.Revision,
 	))
 	if rec.Code != http.StatusBadRequest {
@@ -287,7 +292,7 @@ func TestDraftCreateTakesContentOnly(t *testing.T) {
 		`{"name":"empty","content":"  "}`,
 	} {
 		rec := httptest.NewRecorder()
-		server.handleLibraryDrafts(rec, draftRequest(http.MethodPost, "/api/v1/library/drafts", body, ""))
+		admitted(server.handleLibraryDrafts)(rec, draftRequest(http.MethodPost, "/api/v1/library/drafts", body, ""))
 		if rec.Code != http.StatusBadRequest {
 			t.Errorf("POST %s status = %d, want 400: %s", body, rec.Code, rec.Body.String())
 		}

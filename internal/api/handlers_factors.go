@@ -168,7 +168,7 @@ func (s *Server) handleTOTPDisable(w http.ResponseWriter, r *http.Request) {
 	if !decodeJSONStrict(w, r, &req, maxAuthBodySize) {
 		return
 	}
-	err := s.account.DisableTOTP(req.Code)
+	err := s.account.DisableTOTP(claims, req.Code)
 	switch {
 	case err == nil:
 		authlog.FactorChanged(r.Context(), s.logger, r, authlog.EventFactorRemoved, authlog.FactorTOTP,

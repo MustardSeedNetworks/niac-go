@@ -84,7 +84,7 @@ func TestDraftEditKeepsRelativePaths(t *testing.T) {
 	body := `{"operation":"add_device","device":{"name":"edge-1","type":"router","vendor":"cisco",` +
 		`"macSuffix":7,"interfaces":[{"name":"Ethernet1","type":"ethernet"}]}}`
 	response := httptest.NewRecorder()
-	server.handleLibraryDraftByName(response, draftRequest(
+	admitted(server.handleLibraryDraftByName)(response, draftRequest(
 		http.MethodPatch, "/api/v1/library/drafts/topology/topology", body, draft.Revision))
 	if response.Code != http.StatusOK {
 		t.Fatalf("status = %d: %s", response.Code, response.Body)
@@ -111,7 +111,7 @@ func TestFirstDeviceKeepsTheRestOfTheDraft(t *testing.T) {
 	body := `{"operation":"add_device","device":{"name":"edge-1","type":"router","vendor":"cisco",` +
 		`"macSuffix":7,"interfaces":[{"name":"Ethernet1","type":"ethernet","network":"lab","address":"192.0.2.1/24"}]}}`
 	response := httptest.NewRecorder()
-	server.handleLibraryDraftByName(response, draftRequest(
+	admitted(server.handleLibraryDraftByName)(response, draftRequest(
 		http.MethodPatch, "/api/v1/library/drafts/topology/topology", body, draft.Revision))
 	edited, err := lib.ReadDraft("topology")
 	if err != nil {

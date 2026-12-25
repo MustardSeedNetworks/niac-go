@@ -178,7 +178,7 @@ func TestLibraryNetworkSaveIntoAReadOnlyLibrary(t *testing.T) {
 		t.Fatal(err)
 	}
 	rec := httptest.NewRecorder()
-	server.handleLibraryNetworkUpload(rec, httptest.NewRequest(http.MethodPost, "/api/v1/library/networks",
+	admitted(server.handleLibraryNetworkUpload)(rec, httptest.NewRequest(http.MethodPost, "/api/v1/library/networks",
 		strings.NewReader(string(payload))))
 
 	body := assertRefusal(t, rec, http.StatusForbidden, apierr.PermissionDenied, "permission denied", "")

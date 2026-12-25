@@ -42,7 +42,7 @@ func TestDraftDeviceFaultRoundTrip(t *testing.T) {
 				test.value,
 			)
 			rec := httptest.NewRecorder()
-			server.handleLibraryDraftByName(rec, draftRequest(
+			admitted(server.handleLibraryDraftByName)(rec, draftRequest(
 				http.MethodPut, "/api/v1/library/drafts/device-fault/behaviors", body, draft.Revision,
 			))
 			stored, readErr := lib.ReadDraft("device-fault")

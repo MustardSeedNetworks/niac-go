@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/MustardSeedNetworks/roots/pkg/apierr"
+	"github.com/MustardSeedNetworks/roots/pkg/httpserver/route"
 	"github.com/MustardSeedNetworks/roots/pkg/supportbundle"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/api/auth"
@@ -122,7 +123,16 @@ func (s *Server) handleLibraryRestore(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	extendTransfer(w)
-	if err := s.cfg.RestoreLibrary(r.Body, s.library.Root()); err != nil {
+	// A restore changes nothing until supportbundle.Read has returned, and that
+	// reads the body to its end or fails, whatever follows the archive.
+	archive := &recheckedBody{Reader: r.Body, admitted: func() bool {
+		_, admitted := route.Recheck(w, r)
+		return admitted
+	}}
+	if err := s.cfg.RestoreLibrary(archive, s.library.Root()); err != nil {
+		if archive.refused {
+			return
+		}
 		writeAPIError(w, r, restoreRefusal(err))
 		return
 	}
@@ -155,4 +165,29 @@ func setDownload(w http.ResponseWriter, name string) {
 	w.Header().Set("Content-Disposition",
 		`attachment; filename="`+name+"-"+time.Now().UTC().Format(downloadStamp)+`.tar.gz"`)
 	w.Header().Set("Cache-Control", "no-store")
+}
+
+// errCallerRefused ends an upload whose caller is no longer admitted.
+var errCallerRefused = errors.New("the caller is no longer admitted")
+
+// recheckedBody checks the caller again where the body ends, so a reader that
+// needs the end before it changes anything changes nothing once they are
+// refused. admitted writes the refusal.
+type recheckedBody struct {
+	io.Reader
+
+	admitted func() bool
+	refused  bool
+}
+
+func (b *recheckedBody) Read(p []byte) (int, error) {
+	if b.refused {
+		return 0, errCallerRefused
+	}
+	n, err := b.Reader.Read(p)
+	if errors.Is(err, io.EOF) && !b.admitted() {
+		b.refused = true
+		return n, errCallerRefused
+	}
+	return n, err
 }

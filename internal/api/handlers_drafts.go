@@ -108,7 +108,7 @@ func (s *Server) handleLibraryDraftList(w http.ResponseWriter, r *http.Request) 
 
 func (s *Server) handleLibraryDraftCreate(w http.ResponseWriter, r *http.Request) {
 	var req draftCreateRequest
-	if !decodeJSONStrict(w, r, &req, MaxScenarioRequestBodySize) {
+	if !decodeRechecked(w, r, &req, MaxScenarioRequestBodySize) {
 		return
 	}
 	content, ok := s.prepareDraftContent(w, r, req)
@@ -161,7 +161,7 @@ func (s *Server) handleLibraryDraftReplace(w http.ResponseWriter, r *http.Reques
 		return
 	}
 	var req draftReplaceRequest
-	if !decodeJSONStrict(w, r, &req, MaxScenarioRequestBodySize) {
+	if !decodeRechecked(w, r, &req, MaxScenarioRequestBodySize) {
 		return
 	}
 	content, err := s.rebaseCapturedDraftContent(req.Content)

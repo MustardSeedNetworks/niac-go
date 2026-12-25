@@ -91,9 +91,9 @@ func TestSlowScenarioRequestsOutlastTheWriteTimeout(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
 				server := &Server{daemon: &slowPreflightDaemon{delay: 2 * httpWriteTimeout * time.Second}}
 				handler := map[string]http.HandlerFunc{
-					"/api/v1/simulation/preflight":   server.handleSimulationPreflight,
-					"/api/v1/simulation/attachments": server.handleSimulationAttachments,
-					"/api/v1/simulation":             server.handleSimulationStart,
+					"/api/v1/simulation/preflight":   admitted(server.handleSimulationPreflight),
+					"/api/v1/simulation/attachments": admitted(server.handleSimulationAttachments),
+					"/api/v1/simulation":             admitted(server.handleSimulationStart),
 				}[path]
 				postSlowScenario(t, newSlowScenarioServer(t, handler), "http://example.com"+path, http.Header{})
 			})

@@ -38,7 +38,7 @@ func (s *Server) handleWalkImport(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var request walkImportRequest
-	if !decodeJSONStrict(w, r, &request, MaxWalkImportBodySize) {
+	if !decodeRechecked(w, r, &request, MaxWalkImportBodySize) {
 		return
 	}
 	if len(request.Content) == 0 || len(request.Content) > MaxWalkImportSize {

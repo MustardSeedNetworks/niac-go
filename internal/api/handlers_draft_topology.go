@@ -37,7 +37,7 @@ func (s *Server) handleLibraryDraftTopologyMutation(
 	}
 
 	var mutation drafttopology.Mutation
-	if !decodeJSONStrict(w, r, &mutation, MaxRequestBodySize) {
+	if !decodeRechecked(w, r, &mutation, MaxRequestBodySize) {
 		return
 	}
 	if sourceErr := drafttopology.ValidateSource(draft.Content); sourceErr != nil {

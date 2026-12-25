@@ -79,7 +79,7 @@ func (s *Server) handleLibraryInstall(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var req LibraryInstallRequest
-	if !decodeJSONStrict(w, r, &req, MaxLibraryInstallBodySize) {
+	if !decodeRechecked(w, r, &req, MaxLibraryInstallBodySize) {
 		return
 	}
 	if req.Data == "" {

@@ -182,14 +182,15 @@ func (s *Server) handlePasskeyFinish(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handlePasskeyRename(w http.ResponseWriter, r *http.Request) {
-	if _, ok := s.requireBrowserSession(w, r); !ok {
+	claims, ok := s.requireBrowserSession(w, r)
+	if !ok {
 		return
 	}
 	var req PasskeyRenameRequest
 	if !decodeJSONStrict(w, r, &req, maxAuthBodySize) {
 		return
 	}
-	s.passkeyEdit(w, r, s.account.RenamePasskey(req.ID, req.Name))
+	s.passkeyEdit(w, r, s.account.RenamePasskey(claims, req.ID, req.Name))
 }
 
 func (s *Server) handlePasskeyRemove(w http.ResponseWriter, r *http.Request) {
@@ -201,7 +202,7 @@ func (s *Server) handlePasskeyRemove(w http.ResponseWriter, r *http.Request) {
 	if !decodeJSONStrict(w, r, &req, maxAuthBodySize) {
 		return
 	}
-	err := s.account.RemovePasskey(req.ID)
+	err := s.account.RemovePasskey(claims, req.ID)
 	if err == nil {
 		authlog.FactorChanged(r.Context(), s.logger, r, authlog.EventFactorRemoved, authlog.FactorPasskey,
 			s.clientIP(r), claims.Username)

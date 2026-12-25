@@ -50,6 +50,7 @@ func finishRequest(t *testing.T, path string, cookie *http.Cookie, body []byte) 
 // enrol registers a soft authenticator for the browser session c.
 func enrol(t *testing.T, a *account.Account, c session.Claims) *passkeytest.Authenticator {
 	t.Helper()
+	c.Epoch = a.Epoch(c.Username)
 	options, cookie, err := a.BeginPasskeyRegistration(c)
 	if err != nil {
 		t.Fatal(err)

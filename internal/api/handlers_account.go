@@ -224,6 +224,9 @@ func (s *Server) accountFailure(w http.ResponseWriter, r *http.Request, err erro
 		return
 	}
 	switch {
+	case errors.Is(err, credstore.ErrSessionEnded):
+		authlog.Forbidden(r.Context(), s.logger, r, authlog.ReasonCredentials, s.clientIP(r), "")
+		writeAPIError(w, r, apierr.Wrap(err, apierr.Unauthenticated, "Your session has ended.", "Sign in again."))
 	case errors.Is(err, credstore.ErrUsername):
 		writeAPIError(w, r, apierr.Wrap(err, apierr.InvalidInput, "That username is not valid.",
 			"Use 1 to 64 characters without spaces.").WithField("username"))

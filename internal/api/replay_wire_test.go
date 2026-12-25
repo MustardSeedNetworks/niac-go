@@ -116,7 +116,7 @@ func TestReplayEndpointsWireShape(t *testing.T) {
 			server.cfg.Replay = &wireReplay{state: tc.state}
 
 			rec := httptest.NewRecorder()
-			server.handleReplay(rec, httptest.NewRequest(tc.method, "/api/v1/replay", nil))
+			admitted(server.handleReplay)(rec, httptest.NewRequest(tc.method, "/api/v1/replay", nil))
 
 			if rec.Code != http.StatusOK {
 				t.Fatalf("%s /replay = %d: %s", tc.method, rec.Code, rec.Body.String())
@@ -141,7 +141,7 @@ func TestReplayStartWireShape(t *testing.T) {
 	body := `{"file":` + strconvJSON(pcapPath) + `,"loopMs":250,"scale":1.5,"rateMode":"pps",` +
 		`"pps":1000,"loopCount":3,"bpfFilter":"udp port 53"}`
 	rec := httptest.NewRecorder()
-	server.handleReplay(rec, httptest.NewRequest(http.MethodPost, "/api/v1/replay", strings.NewReader(body)))
+	admitted(server.handleReplay)(rec, httptest.NewRequest(http.MethodPost, "/api/v1/replay", strings.NewReader(body)))
 
 	if rec.Code != http.StatusOK {
 		t.Fatalf("POST /replay = %d: %s", rec.Code, rec.Body.String())

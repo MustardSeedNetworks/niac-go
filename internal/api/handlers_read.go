@@ -437,7 +437,7 @@ func (s *Server) handleReplay(w http.ResponseWriter, r *http.Request) {
 		// envelope overhead), not the raw-pcap MaxPCAPUploadSize — see the
 		// doc comment on MaxPCAPUploadBodySize in server.go.
 		var req ReplayRequest
-		if !decodeJSONStrict(w, r, &req, MaxPCAPUploadBodySize) {
+		if !decodeRechecked(w, r, &req, MaxPCAPUploadBodySize) {
 			return
 		}
 

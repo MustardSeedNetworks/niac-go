@@ -72,7 +72,7 @@ func (s *Server) handleLibraryDraftBehaviorsReplace(
 		return
 	}
 	var request draftBehaviorsReplaceRequest
-	if !decodeJSONStrict(w, r, &request, MaxRequestBodySize) {
+	if !decodeRechecked(w, r, &request, MaxRequestBodySize) {
 		return
 	}
 	if message := request.faultPayloadError(); message != "" {

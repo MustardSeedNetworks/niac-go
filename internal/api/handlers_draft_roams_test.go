@@ -118,7 +118,7 @@ func replaceDraftRoam(t *testing.T, roam string) (int, string, *config.Config) {
 		roam,
 	)
 	rec := httptest.NewRecorder()
-	server.handleLibraryDraftByName(
+	admitted(server.handleLibraryDraftByName)(
 		rec, draftRequest(http.MethodPut, "/api/v1/library/drafts/roams/behaviors", body, draft.Revision),
 	)
 	stored, err := lib.ReadDraft("roams")

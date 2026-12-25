@@ -92,7 +92,13 @@ func TestPcapUploadBodyCapBoundary(t *testing.T) {
 			req := httptest.NewRequest(http.MethodPost, "/api/v1/pcap/upload", bytes.NewReader(body))
 			rec := httptest.NewRecorder()
 
-			pcapData, _, ok := decodePcapUpload(rec, req)
+			var (
+				pcapData []byte
+				ok       bool
+			)
+			admitted(func(w http.ResponseWriter, r *http.Request) {
+				pcapData, _, ok = decodePcapUpload(w, r)
+			})(rec, req)
 			if ok != tt.wantOK {
 				t.Fatalf("decodePcapUpload ok = %v, want %v (status=%d body=%s)",
 					ok, tt.wantOK, rec.Code, rec.Body.String())
@@ -124,7 +130,7 @@ func TestHandlePcapUploadMethodNotAllowed(t *testing.T) {
 	// Method gating moved from the handler to the route registry (ADR-0002).
 	// Exercise the same method gate the registrar composes for the
 	// POST-only /api/v1/pcap/upload route.
-	gated := throughRegistrar([]string{http.MethodPost}, server.handlePcapUpload)
+	gated := throughRegistrar([]string{http.MethodPost}, admitted(server.handlePcapUpload))
 
 	rec := httptest.NewRecorder()
 	req := httptest.NewRequest(http.MethodGet, "/api/v1/pcap/upload", nil)
@@ -144,7 +150,7 @@ func TestHandlePcapUploadMissingData(t *testing.T) {
 	rec := httptest.NewRecorder()
 	req := httptest.NewRequest(http.MethodPost, "/api/v1/pcap/upload",
 		strings.NewReader(`{"filename":"test.pcap","data":""}`))
-	server.handlePcapUpload(rec, req)
+	admitted(server.handlePcapUpload)(rec, req)
 
 	if rec.Code != http.StatusBadRequest {
 		t.Errorf("POST /pcap/upload missing data: status = %d, want %d", rec.Code, http.StatusBadRequest)
@@ -157,7 +163,7 @@ func TestHandlePcapUploadInvalidBase64(t *testing.T) {
 	rec := httptest.NewRecorder()
 	req := httptest.NewRequest(http.MethodPost, "/api/v1/pcap/upload",
 		strings.NewReader(`{"filename":"test.pcap","data":"!!!invalid!!!"}`))
-	server.handlePcapUpload(rec, req)
+	admitted(server.handlePcapUpload)(rec, req)
 
 	if rec.Code != http.StatusBadRequest {
 		t.Errorf("POST /pcap/upload invalid base64: status = %d, want %d", rec.Code, http.StatusBadRequest)
@@ -170,7 +176,7 @@ func TestHandlePcapUploadBadJSON(t *testing.T) {
 	rec := httptest.NewRecorder()
 	req := httptest.NewRequest(http.MethodPost, "/api/v1/pcap/upload",
 		strings.NewReader("not valid json"))
-	server.handlePcapUpload(rec, req)
+	admitted(server.handlePcapUpload)(rec, req)
 
 	if rec.Code != http.StatusBadRequest {
 		t.Errorf("POST /pcap/upload bad json: status = %d, want %d", rec.Code, http.StatusBadRequest)

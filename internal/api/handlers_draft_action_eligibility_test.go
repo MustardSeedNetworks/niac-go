@@ -19,7 +19,7 @@ func TestDraftActionsRejectDisabledRequiredProtocols(t *testing.T) {
 				t.Fatal(err)
 			}
 			rec := httptest.NewRecorder()
-			server.handleLibraryDraftByName(
+			admitted(server.handleLibraryDraftByName)(
 				rec,
 				draftRequest(
 					http.MethodPut,

@@ -138,7 +138,7 @@ type libraryNetworkUploadRequest struct {
 
 func (s *Server) handleLibraryNetworkUpload(w http.ResponseWriter, r *http.Request) {
 	var req libraryNetworkUploadRequest
-	if !decodeJSONStrict(w, r, &req, MaxScenarioRequestBodySize) {
+	if !decodeRechecked(w, r, &req, MaxScenarioRequestBodySize) {
 		return
 	}
 	if req.CopyFrom != "" {
