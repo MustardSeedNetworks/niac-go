@@ -145,13 +145,23 @@ func heard(t *testing.T, radios []airRadio) {
 	t.Fatalf("not every access point was heard:\n%s", scan)
 }
 
+// useOnce brings every radio up and down. The kernel reports 0 dBm for a radio
+// that was never up since it appeared, and its real power from the first use
+// on, whoever that is, so the comparison starts after it.
+func useOnce(t *testing.T) {
+	t.Helper()
+	for _, radio := range []string{"wlan0", "wlan1", "wlan2", "wlan3", scannerRadio} {
+		root(t, "ip", "link", "set", radio, "up")
+		root(t, "ip", "link", "set", radio, "down")
+	}
+}
+
 // mixedHost leaves the radios in the states a host can have them in: one up,
 // one down, one set to monitor, and one on which nothing was changed.
 func mixedHost(t *testing.T) {
 	t.Helper()
+	useOnce(t)
 	root(t, "ip", "link", "set", "wlan0", "up")
-	root(t, "ip", "link", "set", "wlan1", "down")
-	root(t, "ip", "link", "set", "wlan2", "down")
 	root(t, "iw", "dev", "wlan2", "set", "type", "monitor")
 	t.Cleanup(func() { root(t, "iw", "dev", "wlan2", "set", "type", "managed") })
 }
@@ -221,6 +231,7 @@ func TestVirtualRadio_GivenBackAfterACrash(t *testing.T) {
 }
 
 func TestVirtualRadio_InUseIsLeftAlone(t *testing.T) {
+	useOnce(t)
 	root(t, "ip", "link", "set", "wlan0", "up")
 	root(t, "ip", "address", "add", "192.0.2.200/32", "dev", "wlan0")
 	t.Cleanup(func() { root(t, "ip", "address", "del", "192.0.2.200/32", "dev", "wlan0") })
@@ -234,26 +245,52 @@ func TestVirtualRadio_InUseIsLeftAlone(t *testing.T) {
 	sameHost(t, before)
 }
 
-// What a host allows without a country set, which NIAC never sets itself.
-func TestVirtualRadio_BandsWithoutACountry(t *testing.T) {
-	t.Log(root(t, "iw", "reg", "get"))
-	for _, radio := range []airRadio{
-		{"wlan3", "00:0c:ce:88:23:d1", "5GHz", 36, 5180},
-		{"wlan3", "00:0c:ce:88:23:d2", "5GHz", 100, 5500},
-		{"wlan3", "00:0c:ce:88:23:d3", "5GHz", 149, 5745},
-		{"wlan3", "00:0c:ce:88:23:d4", "6GHz", 5, 5975},
+// The host's country decides where a radio may send, and NIAC never sets it:
+// here the test does, as the operator would.
+func TestVirtualRadio_CountryDecidesTheBand(t *testing.T) {
+	useOnce(t)
+	t.Cleanup(func() { setCountry(t, "00") })
+	for _, test := range []struct {
+		country string
+		radio   airRadio
+		onAir   bool
+	}{
+		{"00", airRadio{"wlan3", "00:0c:ce:88:23:d1", "5GHz", 36, 5180}, false},
+		{"00", airRadio{"wlan3", "00:0c:ce:88:23:d2", "5GHz", 149, 5745}, false},
+		{"00", airRadio{"wlan3", "00:0c:ce:88:23:d3", "6GHz", 5, 5975}, false},
+		{"US", airRadio{"wlan3", "00:0c:ce:88:23:d4", "5GHz", 36, 5180}, true},
+		{"US", airRadio{"wlan3", "00:0c:ce:88:23:d5", "5GHz", 149, 5745}, true},
+		{"US", airRadio{"wlan3", "00:0c:ce:88:23:d6", "6GHz", 5, 5975}, true},
 	} {
-		t.Run(fmt.Sprintf("%s channel %d", radio.band, radio.channel), func(t *testing.T) {
+		radio := test.radio
+		t.Run(fmt.Sprintf("%s %s channel %d", test.country, radio.band, radio.channel), func(t *testing.T) {
+			setCountry(t, test.country)
 			radios := []airRadio{radio}
 			d := newRadioDaemon(t, radios)
 			before := hostRadios(t)
 			out, ok := d.start(radios)
-			t.Logf("started %v: %s", ok, out)
+			if ok != test.onAir {
+				t.Errorf("started %v, want %v:\n%s\n%s", ok, test.onAir, out, root(t, "iw", "reg", "get"))
+			}
 			if ok {
 				heard(t, radios)
 				d.stop(t)
 			}
 			sameHost(t, before)
+			if !strings.Contains(root(t, "iw", "reg", "get"), "country "+test.country+":") {
+				t.Error("the host's country changed")
+			}
 		})
 	}
+}
+
+func setCountry(t *testing.T, country string) {
+	t.Helper()
+	root(t, "iw", "reg", "set", country)
+	for deadline := time.Now().Add(5 * time.Second); time.Now().Before(deadline); time.Sleep(100 * time.Millisecond) {
+		if strings.Contains(root(t, "iw", "reg", "get"), "country "+country+":") {
+			return
+		}
+	}
+	t.Fatalf("the host did not take country %s:\n%s", country, root(t, "iw", "reg", "get"))
 }
