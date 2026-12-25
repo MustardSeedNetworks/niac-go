@@ -885,6 +885,12 @@ jobs:
         run: |
           uname -r
           sudo modprobe mac80211_hwsim radios=5
+          ls -l /lib/firmware/regulatory.db* /etc/alternatives/regulatory.db*
+          sudo iw reg set US; sleep 2; iw reg get | head -3
+          sudo iw reg reload; sudo iw reg set US; sleep 2; iw reg get | head -3
+          sudo iw reg set 00
+          sudo dmesg | grep -iE 'cfg80211|regulatory|firmware' | tail -20
+          lsmod | grep -E '80211'
 
       # Not under /tmp: it is mounted nosuid, which strips file capabilities
       # silently (see capture-rawsocket).
