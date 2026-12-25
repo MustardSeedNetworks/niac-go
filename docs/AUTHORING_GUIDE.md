@@ -635,10 +635,13 @@ start. What to expect in the collector:
 `flows_per_second` says into about how many flows the traffic is split, not how
 much traffic there is: fewer flows are larger ones. An interface with traffic
 gets at least one. All devices of a simulation together send at most 1000 a
-second, averaged over a minute and shared evenly. If a device has more busy
+second, averaged over a minute and shared evenly. A flow counts once, however
+many collectors the device sends it to. If a device has more busy
 interfaces than its share of the limit allows flows, its quietest interfaces are
-left out of the export. NIAC logs once when the limit applies, once when
-interfaces are left out, and once when a collector cannot be reached.
+left out of the export. If the computer is too busy to keep up, flows that have
+waited for more than a minute are dropped. NIAC logs each of these once: that the
+limit applies, that interfaces are left out, that flows are dropped, and that a
+collector cannot be reached.
 
 For whoever sets up the collector:
 

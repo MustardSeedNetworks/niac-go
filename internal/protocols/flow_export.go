@@ -37,8 +37,9 @@ type flowExporter struct {
 	// reported once and not for every datagram.
 	silent map[string]bool
 	// announced is set once the log says where the registered devices export
-	// to, and leftOut once it says that some interfaces are not reported.
-	announced, leftOut bool
+	// to, leftOut once it says that some interfaces are not reported, and late
+	// once it says that flows were dropped.
+	announced, leftOut, late bool
 	// credit is how many flows may still go out now, and turn the device that
 	// is first to use it.
 	credit, turn int
@@ -54,7 +55,12 @@ type exportingDevice struct {
 	since   time.Time
 	booted  time.Time
 	// waiting is the last interval's datagrams, sent over the next one.
+	// The final newest of them are the last interval's; what is before them is
+	// older still.
 	waiting []flows.Datagram
+	newest  int
+	// dropped is how many flows were too late to send.
+	dropped int
 }
 
 type exportingPort struct {
@@ -90,7 +96,7 @@ func (e *flowExporter) Register(device *config.Device, vlan int) {
 // Reset forgets every device, which a reload registers again.
 func (e *flowExporter) Reset() {
 	e.devices = nil
-	e.announced, e.leftOut = false, false
+	e.announced, e.leftOut, e.late = false, false, false
 }
 
 func newFlowEncoder(export *config.FlowExportConfig, domain uint32) *flows.Encoder {
@@ -159,6 +165,11 @@ func (e *flowExporter) due(now time.Time) []flowDatagram {
 			slog.Warn("flow export has reached its limit, so the quietest interfaces are left out",
 				"device", exporting.device.Name, "interfaces", leftOut, "limit", config.MaxFlowsPerSecond)
 		}
+		if exporting.dropped > 0 && !e.late {
+			e.late = true
+			slog.Warn("flow export has fallen behind, so its oldest flows are dropped",
+				"device", exporting.device.Name, "flows", exporting.dropped)
+		}
 		for _, datagram := range exporting.next(now, &e.credit) {
 			result = append(result, flowDatagram{
 				device: exporting.device, vlan: exporting.vlan,
@@ -184,6 +195,18 @@ func (e *flowExporter) send(ctx context.Context, datagrams []flowDatagram) {
 			e.silent[key] = err != nil
 		}
 	}
+}
+
+// queue adds an interval's datagrams. A busy computer sends less than a full
+// second's flows in some seconds, so what has waited for a whole interval by now
+// goes, or the flows would arrive later and later.
+func (d *exportingDevice) queue(datagrams []flows.Datagram) {
+	late := max(len(d.waiting)-d.newest, 0)
+	for _, datagram := range d.waiting[:late] {
+		d.dropped += datagram.Flows
+	}
+	d.waiting = append(d.waiting[late:], datagrams...)
+	d.newest = len(datagrams)
 }
 
 // next takes the datagrams whose turn it is, no more a tick than it takes to
@@ -246,9 +269,9 @@ func (s *Stack) collectFlows(exporting *exportingDevice, now time.Time, sharing 
 	active := flows.ActivePorts(counted)
 	limit := int(config.MaxFlowsPerSecond*seconds) / sharing
 	count := min(max(int(float64(flowsPerSecond(exporting.device))*seconds), active), limit)
-	exporting.waiting = append(exporting.waiting, exporting.encoder.Encode(
+	exporting.queue(exporting.encoder.Encode(
 		flows.Split(exporting.flows, counted, count), flows.Interval{Boot: boot, Start: start, End: now},
-	)...)
+	))
 	return max(active-limit, 0)
 }
 

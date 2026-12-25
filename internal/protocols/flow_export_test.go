@@ -385,6 +385,36 @@ func TestManyDevicesDoNotSendAtOnce(t *testing.T) {
 	}
 }
 
+// Every other tick gets lost, for half an hour at the limit.
+func TestLostTicksDoNotPileUpFlows(t *testing.T) {
+	logs := recordLogs(t)
+	exporter := newFlowExporter(&Stack{}, nil)
+	const each = 25
+	minute := slices.Repeat([]flows.Datagram{{Flows: each}}, config.MaxFlowsPerSecond*60/each)
+	exporting := &exportingDevice{device: &config.Device{FlowExportConfig: exportTo(flowCollector)}}
+	exporter.devices = []*exportingDevice{exporting}
+	now := time.Now()
+	sent := 0
+	for range 30 {
+		exporting.queue(minute)
+		exporting.since = now
+		for range 30 {
+			now = now.Add(2 * flowTick)
+			sent += len(exporter.due(now))
+		}
+		if len(exporting.waiting) > 2*len(minute) {
+			t.Fatalf("%d datagrams wait, more than two intervals of %d", len(exporting.waiting), len(minute))
+		}
+	}
+	total := sent + len(exporting.waiting) + exporting.dropped/each
+	if total != 30*len(minute) || exporting.dropped == 0 {
+		t.Errorf("%d datagrams sent, waiting or dropped, want %d", total, 30*len(minute))
+	}
+	if reports := strings.Count(logs.String(), "its oldest flows are dropped"); reports != 1 {
+		t.Errorf("reported %d times, want once", reports)
+	}
+}
+
 func TestTheLogSaysWhereFlowsGo(t *testing.T) {
 	logs := recordLogs(t)
 	stack, _, _ := flowTestStack(exportTo(flowCollector, "192.0.2.51:4739"))
