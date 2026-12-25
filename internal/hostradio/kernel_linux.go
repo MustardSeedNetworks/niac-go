@@ -1,0 +1,329 @@
+// SPDX-License-Identifier: BUSL-1.1
+
+package hostradio
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"net"
+	"os"
+
+	"github.com/mdlayher/genetlink"
+	"github.com/mdlayher/netlink"
+	"golang.org/x/sys/unix"
+
+	"github.com/MustardSeedNetworks/niac-go/internal/safeconv"
+)
+
+const (
+	dtimPeriod = 2
+	mBmPerDBm  = 100
+)
+
+type nl80211 struct{}
+
+func newKernel() kernel { return nl80211{} }
+
+func (nl80211) interfaces(ctx context.Context) ([]wireless, error) {
+	conn, err := dial(ctx)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil, nil // a kernel without Wi-Fi has no wireless interface
+	}
+	if err != nil {
+		return nil, err
+	}
+	defer conn.close()
+	messages, err := conn.do(unix.NL80211_CMD_GET_INTERFACE, netlink.Dump, nil)
+	if err != nil {
+		return nil, fmt.Errorf("list Wi-Fi interfaces: %w", err)
+	}
+	found := make([]wireless, 0, len(messages))
+	for _, message := range messages {
+		entry, decodeErr := decodeInterface(message.Data)
+		if decodeErr != nil {
+			return nil, fmt.Errorf("read a Wi-Fi interface: %w", decodeErr)
+		}
+		// A Wi-Fi Direct device has no interface to take down or to name.
+		if entry.Index == 0 {
+			continue
+		}
+		if err = entry.readHostState(); err != nil {
+			return nil, err
+		}
+		found = append(found, entry)
+	}
+	return found, nil
+}
+
+func (nl80211) setUp(link Link, up bool) error {
+	if err := setLinkUp(link, up); !errors.Is(err, unix.ENODEV) {
+		return err
+	}
+	return nil // the adapter was unplugged, and its state went with it
+}
+
+func (nl80211) serve(ctx context.Context, radio uint32, ap AccessPoint) (serving, error) {
+	conn, err := dial(ctx)
+	if err != nil {
+		return nil, err
+	}
+	added, err := conn.addInterface(radio, ap)
+	if err != nil {
+		conn.close()
+		return nil, err
+	}
+	onAir := &ownInterface{conn: conn, added: added}
+	if err = conn.startAccessPoint(added, ap); err != nil {
+		return nil, errors.Join(err, onAir.remove(ctx))
+	}
+	return onAir, nil
+}
+
+func (nl80211) powerPerInterface(ctx context.Context, radio uint32) (bool, error) {
+	conn, err := dial(ctx)
+	if err != nil {
+		return false, err
+	}
+	defer conn.close()
+	// One radio's description comes in several messages.
+	messages, err := conn.do(unix.NL80211_CMD_GET_WIPHY, netlink.Dump, func(e *netlink.AttributeEncoder) {
+		e.Uint32(unix.NL80211_ATTR_WIPHY, radio)
+		e.Flag(unix.NL80211_ATTR_SPLIT_WIPHY_DUMP, true)
+	})
+	if err != nil {
+		return false, fmt.Errorf("read what the radio can do: %w", err)
+	}
+	for _, message := range messages {
+		decoder, decodeErr := netlink.NewAttributeDecoder(message.Data)
+		if decodeErr != nil {
+			return false, decodeErr
+		}
+		for decoder.Next() {
+			if decoder.Type() == unix.NL80211_ATTR_FEATURE_FLAGS {
+				return decoder.Uint32()&unix.NL80211_FEATURE_VIF_TXPOWER != 0, nil
+			}
+		}
+		if err = decoder.Err(); err != nil {
+			return false, err
+		}
+	}
+	return false, nil
+}
+
+// ownInterface is the interface NIAC added, and the conversation it lives by.
+type ownInterface struct {
+	conn  *connection
+	added Link
+}
+
+func (o *ownInterface) link() Link { return o.added }
+
+func (o *ownInterface) limitPower(ctx context.Context, dBm int) error {
+	if err := o.conn.bound(ctx); err != nil {
+		return err
+	}
+	_, err := o.conn.do(unix.NL80211_CMD_SET_WIPHY, netlink.Acknowledge, func(e *netlink.AttributeEncoder) {
+		e.Uint32(unix.NL80211_ATTR_IFINDEX, safeconv.Uint32(o.added.Index))
+		e.Uint32(unix.NL80211_ATTR_WIPHY_TX_POWER_SETTING, unix.NL80211_TX_POWER_LIMITED)
+		e.Uint32(unix.NL80211_ATTR_WIPHY_TX_POWER_LEVEL, safeconv.Uint32(dBm*mBmPerDBm))
+	})
+	return err
+}
+
+func (o *ownInterface) remove(ctx context.Context) error {
+	defer o.conn.close()
+	return o.conn.removeInterface(ctx, o.added.Index)
+}
+
+func (w *wireless) readHostState() error {
+	iface, err := net.InterfaceByIndex(w.Index)
+	if err != nil {
+		return fmt.Errorf("read %s: %w", w.Name, err)
+	}
+	w.up = iface.Flags&net.FlagUp != 0
+	addresses, err := iface.Addrs()
+	if err != nil {
+		return fmt.Errorf("read the addresses of %s: %w", w.Name, err)
+	}
+	for _, address := range addresses {
+		if prefix, ok := address.(*net.IPNet); ok && !prefix.IP.IsLinkLocalUnicast() {
+			w.address = prefix.IP.String()
+		}
+	}
+	return nil
+}
+
+func decodeInterface(data []byte) (wireless, error) {
+	var entry wireless
+	decoder, err := netlink.NewAttributeDecoder(data)
+	if err != nil {
+		return entry, err
+	}
+	for decoder.Next() {
+		switch decoder.Type() {
+		case unix.NL80211_ATTR_IFINDEX:
+			entry.Index = int(decoder.Uint32())
+		case unix.NL80211_ATTR_IFNAME:
+			entry.Name = decoder.String()
+		case unix.NL80211_ATTR_WIPHY:
+			entry.radio = decoder.Uint32()
+		case unix.NL80211_ATTR_IFTYPE:
+			entry.monitor = decoder.Uint32() == unix.NL80211_IFTYPE_MONITOR
+		case unix.NL80211_ATTR_SSID:
+			entry.network = true
+		}
+	}
+	return entry, decoder.Err()
+}
+
+// connection is one conversation with the kernel's Wi-Fi. What is created on
+// it with NL80211_ATTR_SOCKET_OWNER lives no longer than it does.
+type connection struct {
+	conn   *genetlink.Conn
+	family genetlink.Family
+}
+
+func dial(ctx context.Context) (*connection, error) {
+	conn, err := genetlink.Dial(nil)
+	if err != nil {
+		return nil, fmt.Errorf("open the kernel's Wi-Fi interface: %w", err)
+	}
+	c := &connection{conn: conn}
+	if err = c.bound(ctx); err == nil {
+		c.family, err = conn.GetFamily(unix.NL80211_GENL_NAME)
+	}
+	if err != nil {
+		c.close()
+		return nil, fmt.Errorf("find the kernel's Wi-Fi interface: %w", err)
+	}
+	return c, nil
+}
+
+func (c *connection) bound(ctx context.Context) error {
+	deadline, _ := ctx.Deadline()
+	return c.conn.SetDeadline(deadline)
+}
+
+func (c *connection) close() { _ = c.conn.Close() }
+
+func (c *connection) do(
+	command uint8, flags netlink.HeaderFlags, attributes func(*netlink.AttributeEncoder),
+) ([]genetlink.Message, error) {
+	encoder := netlink.NewAttributeEncoder()
+	if attributes != nil {
+		attributes(encoder)
+	}
+	data, err := encoder.Encode()
+	if err != nil {
+		return nil, err
+	}
+	return c.conn.Execute(
+		genetlink.Message{Header: genetlink.Header{Command: command, Version: c.family.Version}, Data: data},
+		c.family.ID, netlink.Request|flags,
+	)
+}
+
+// addInterface adds NIAC's own interface to the radio, with the authored
+// address. The kernel answers with the interface, so no acknowledgement is
+// asked for: it would be left unread and be taken for the next answer.
+func (c *connection) addInterface(radio uint32, ap AccessPoint) (Link, error) {
+	host, err := net.InterfaceByName(ap.Host)
+	if err != nil {
+		return Link{}, err
+	}
+	name := fmt.Sprintf("niac%d", host.Index)
+	answer, err := c.do(unix.NL80211_CMD_NEW_INTERFACE, 0, func(e *netlink.AttributeEncoder) {
+		e.Uint32(unix.NL80211_ATTR_WIPHY, radio)
+		e.String(unix.NL80211_ATTR_IFNAME, name)
+		e.Uint32(unix.NL80211_ATTR_IFTYPE, unix.NL80211_IFTYPE_AP)
+		e.Bytes(unix.NL80211_ATTR_MAC, ap.BSSID)
+		e.Flag(unix.NL80211_ATTR_SOCKET_OWNER, true)
+	})
+	if errors.Is(err, unix.EOPNOTSUPP) || errors.Is(err, unix.EINVAL) {
+		return Link{}, fmt.Errorf("%w: %w", ErrNoAccessPoint, err)
+	}
+	if err != nil {
+		return Link{}, fmt.Errorf("add an interface to the radio of %s: %w", ap.Host, err)
+	}
+	for _, message := range answer {
+		made, decodeErr := decodeInterface(message.Data)
+		if decodeErr == nil && made.Index != 0 {
+			return made.Link, nil
+		}
+	}
+	return Link{}, fmt.Errorf("the kernel did not name the interface it added to the radio of %s", ap.Host)
+}
+
+func (c *connection) startAccessPoint(added Link, ap AccessPoint) error {
+	if err := setLinkUp(added, true); err != nil {
+		return fmt.Errorf("bring up the access point on %s: %w", ap.Host, err)
+	}
+	_, err := c.do(unix.NL80211_CMD_START_AP, netlink.Acknowledge, func(e *netlink.AttributeEncoder) {
+		e.Uint32(unix.NL80211_ATTR_IFINDEX, safeconv.Uint32(added.Index))
+		e.Bytes(unix.NL80211_ATTR_BEACON_HEAD, ap.BeaconHead)
+		if len(ap.BeaconTail) > 0 {
+			e.Bytes(unix.NL80211_ATTR_BEACON_TAIL, ap.BeaconTail)
+		}
+		e.Uint32(unix.NL80211_ATTR_BEACON_INTERVAL, ap.BeaconInterval)
+		e.Uint32(unix.NL80211_ATTR_DTIM_PERIOD, dtimPeriod)
+		e.Bytes(unix.NL80211_ATTR_SSID, []byte(ap.SSID))
+		e.Uint32(unix.NL80211_ATTR_AUTH_TYPE, unix.NL80211_AUTHTYPE_OPEN_SYSTEM)
+		e.Uint32(unix.NL80211_ATTR_WIPHY_FREQ, ap.FrequencyMHz)
+		e.Uint32(unix.NL80211_ATTR_CHANNEL_WIDTH, unix.NL80211_CHAN_WIDTH_20_NOHT)
+		e.Uint32(unix.NL80211_ATTR_CENTER_FREQ1, ap.FrequencyMHz)
+	})
+	if errors.Is(err, unix.EINVAL) {
+		return fmt.Errorf("%w: %d MHz: %w", ErrChannelRefused, ap.FrequencyMHz, err)
+	}
+	if err != nil {
+		return fmt.Errorf("start the access point on %s: %w", ap.Host, err)
+	}
+	return nil
+}
+
+func (c *connection) removeInterface(ctx context.Context, index int) error {
+	if err := c.bound(ctx); err != nil {
+		return err
+	}
+	_, err := c.do(unix.NL80211_CMD_DEL_INTERFACE, netlink.Acknowledge, func(e *netlink.AttributeEncoder) {
+		e.Uint32(unix.NL80211_ATTR_IFINDEX, safeconv.Uint32(index))
+	})
+	if errors.Is(err, unix.ENODEV) {
+		return nil // the adapter was unplugged, and the interface went with it
+	}
+	return err
+}
+
+// setLinkUp raises or lowers a link, and fails with ENODEV when the interface
+// of that name is no longer the one meant.
+func setLinkUp(link Link, up bool) error {
+	socket, err := unix.Socket(unix.AF_INET, unix.SOCK_DGRAM|unix.SOCK_CLOEXEC, 0)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = unix.Close(socket) }()
+	request, err := unix.NewIfreq(link.Name)
+	if err != nil {
+		return err
+	}
+	if err = unix.IoctlIfreq(socket, unix.SIOCGIFINDEX, request); err != nil {
+		return err
+	}
+	if int(request.Uint32()) != link.Index {
+		return unix.ENODEV
+	}
+	if err = unix.IoctlIfreq(socket, unix.SIOCGIFFLAGS, request); err != nil {
+		return err
+	}
+	flags := request.Uint16() &^ unix.IFF_UP
+	if up {
+		flags |= unix.IFF_UP
+	}
+	request.SetUint16(flags)
+	err = unix.IoctlIfreq(socket, unix.SIOCSIFFLAGS, request)
+	if errors.Is(err, unix.ERFKILL) {
+		return ErrSwitchedOff
+	}
+	return err
+}

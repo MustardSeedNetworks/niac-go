@@ -547,6 +547,49 @@ Three things to know:
   corpus also answer the AP's serial number, boot version and forty more
   columns. Nothing authors them, so they are not served.
 
+### Putting a radio on the air
+
+On Linux, a radio of the scenario can use a real Wi-Fi adapter, so that a tester
+sees the access point in a scan with the SSID, BSSID and channel you authored:
+
+```bash
+niac simulation start -i eth0 --config clinic.yaml \
+  --radio clinic-ap-01/Dot11Radio0=wlan1
+```
+
+Give `--radio` once per radio, each with an adapter of its own. Radios you don't
+assign stay in the model and in SNMP. `niac simulation preflight` takes the same
+option and checks the assignment and the adapter without changing it. Whether the
+channel is allowed and the radio is switched on shows at the start.
+
+- **Everyone in range sees the network's name.** So the adapter needs the same
+  administrator approval as an interface (`wlan1=direct`, see
+  [Approving an interface](ATTACHMENTS.md#approving-an-interface)).
+- **For now the access point only announces itself.** A client that tries to
+  join gets no answer. A tester that scans actively asks and moves on quickly,
+  so it may need a few scans to list the access point; a passive scan finds it
+  at once.
+- **NIAC never interrupts the host's own Wi-Fi.** An adapter that is connected,
+  has an address or is listening in monitor mode is refused.
+- **NetworkManager must leave interfaces named `niac*` alone**, or it turns the
+  access point back into a client. The Linux package installs
+  `/usr/lib/NetworkManager/conf.d/90-niac.conf` for that. If you run NIAC
+  another way, copy `deploy/networkmanager/90-niac.conf` there and run
+  `systemctl reload NetworkManager`. Your own adapter can stay managed. A start
+  whose access point is taken over is refused with this reason.
+- **The adapter comes back as it was**: same mode, address and link state, after
+  a stop, after a start that fails, and at the next start after a crash.
+- **NIAC never sets a Wi-Fi country.** Channels 1, 6 and 11 work everywhere. On
+  5 GHz the kernel refuses to send until the host has a country that allows it;
+  `iw reg get` shows it. Channels 52 to 144 are refused: they need a check for
+  radar that NIAC does not do.
+- **Transmit power** follows the scenario when the driver can set it for one
+  interface. Otherwise the adapter keeps its own power, and the log says so.
+- **Tested with virtual radios only so far**, not with a physical adapter.
+- **6 GHz radios can't go on the air yet.** They stay in the model and in SNMP.
+- **On macOS and Windows** a start with `--radio` is refused, since neither lets
+  a program be an access point this way. The rest of the Wi-Fi model works there.
+
 ## Services
 
 Each service is a block on the device. They are independent — a device can

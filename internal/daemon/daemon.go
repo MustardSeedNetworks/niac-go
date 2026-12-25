@@ -25,6 +25,7 @@ import (
 	"github.com/MustardSeedNetworks/niac-go/internal/capture"
 	"github.com/MustardSeedNetworks/niac-go/internal/config"
 	"github.com/MustardSeedNetworks/niac-go/internal/fabric"
+	"github.com/MustardSeedNetworks/niac-go/internal/hostradio"
 	"github.com/MustardSeedNetworks/niac-go/internal/library"
 	"github.com/MustardSeedNetworks/niac-go/internal/libraryroot"
 	"github.com/MustardSeedNetworks/niac-go/internal/logging"
@@ -181,6 +182,9 @@ type Daemon struct {
 	captureInterfaceExists func(string) bool
 	newCaptureEngine       func(string, int) (captureEngine, error)
 	captureRunner          func(context.Context, captureEngine, func(gopacket.Packet)) error
+	// checkRadio and startRadio reach the host's Wi-Fi; tests stand in for it.
+	checkRadio func(context.Context, string) error
+	startRadio func(context.Context, hostradio.AccessPoint, hostradio.Ledger) (radioOnAir, error)
 }
 
 // Simulation represents a running NIAC simulation.
@@ -200,6 +204,7 @@ type Simulation struct {
 	replay api.ReplayManager
 	cancel context.CancelFunc
 	close  func()
+	radios onAir
 	// runtimeWriter supervises the durable runtime-state writer for this session.
 	runtimeWriter     *supervise.Group
 	runtimeGeneration string
@@ -214,6 +219,7 @@ type simulationResources struct {
 	replay api.ReplayManager
 	cancel context.CancelFunc
 	close  func()
+	radios onAir
 }
 
 // restoreRuntimeState reinstalls durable runtime state on a freshly configured
@@ -247,6 +253,8 @@ func NewDaemon(cfg Config) (*Daemon, error) {
 		restart:                make(chan struct{}, 1),
 		trunks:                 make(map[string]*managedTrunkCapture),
 		startSimulation:        startSimulationResources,
+		checkRadio:             hostradio.Check,
+		startRadio:             startHostRadio,
 		captureInterfaceExists: capture.InterfaceExists,
 		newCaptureEngine: func(name string, debugLevel int) (captureEngine, error) {
 			return capture.New(name, debugLevel)
@@ -337,6 +345,7 @@ func (d *Daemon) Start() error {
 	}
 
 	d.recordTokenFile()
+	d.raiseLoweredRadios()
 	d.recoverActiveSimulation()
 	d.removeStaleInlineConfigs()
 	d.startAttachmentPolicyWatch()
@@ -593,9 +602,8 @@ func (d *Daemon) startHeldGenerationLocked(
 	if recovering {
 		restore = d.runtimeStateRestorer(sessionID, generation)
 	}
-	resources, err := d.startResourcesForRequest(req, cfg, compiled, dryRun, restore)
+	resources, err := d.startResourcesAndRadios(req, cfg, compiled, dryRun, restore)
 	if err != nil {
-		resources.stop()
 		return err
 	}
 	committed := false
@@ -695,6 +703,7 @@ func newSimulation(
 		replay:     resources.replay,
 		cancel:     resources.cancel,
 		close:      resources.close,
+		radios:     resources.radios,
 	}
 }
 
@@ -856,6 +865,7 @@ func (d *Daemon) stopSimulation(sim *Simulation) {
 		replay: sim.replay,
 		cancel: sim.cancel,
 		close:  sim.close,
+		radios: sim.radios,
 	}.stop()
 	if d.storage != nil && sim.stack != nil && sim.cfg != nil {
 		stats := sim.stack.GetStats()

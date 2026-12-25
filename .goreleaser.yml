@@ -259,6 +259,11 @@ nfpms:
         dst: /usr/lib/systemd/system/niac-update-boot.timer
         file_info:
           mode: 0o644
+      # Keeps NetworkManager off the interfaces of simulated access points.
+      - src: ./deploy/networkmanager/90-niac.conf
+        dst: /usr/lib/NetworkManager/conf.d/90-niac.conf
+        file_info:
+          mode: 0o644
       # The app-menu entry runs `niac open` (LS-NIAC). Package-owned, so
       # removing the package removes it.
       - src: ./deploy/nfpm/niac.desktop

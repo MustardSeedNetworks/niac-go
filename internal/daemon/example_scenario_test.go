@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -177,7 +178,7 @@ func TestResolveExampleRequestLeavesEverythingElseAlone(t *testing.T) {
 	d := newExampleTestDaemon(t)
 	for label, req := range tests {
 		t.Run(label, func(t *testing.T) {
-			if got := d.resolveExampleRequest(req); got != req {
+			if got := d.resolveExampleRequest(req); !reflect.DeepEqual(got, req) {
 				t.Errorf("request was rewritten: %+v -> %+v", req, got)
 			}
 		})

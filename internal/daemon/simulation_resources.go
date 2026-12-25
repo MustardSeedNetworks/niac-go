@@ -136,6 +136,7 @@ func (d *Daemon) closeUnusedTrunk(iface string) {
 }
 
 func (resources simulationResources) stop() {
+	resources.radios.stop()
 	if resources.replay != nil {
 		_, _ = resources.replay.Stop()
 	}

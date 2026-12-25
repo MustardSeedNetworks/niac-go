@@ -49,6 +49,15 @@ type SimulationRequest struct {
 	ConfigPath     string                `json:"configPath,omitempty"`
 	ConfigData     string                `json:"configData,omitempty"`
 	ScenarioName   string                `json:"scenarioName,omitempty"`
+	Radios         []RadioBinding        `json:"radios,omitempty"`
+}
+
+// RadioBinding assigns one of the daemon host's Wi-Fi interfaces to a radio of
+// the scenario.
+type RadioBinding struct {
+	Device        string `json:"device"`
+	Interface     string `json:"interface"`
+	HostInterface string `json:"hostInterface"`
 }
 
 // PreflightSimulation compiles a scenario without changing daemon state.

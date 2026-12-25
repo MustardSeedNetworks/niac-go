@@ -7,6 +7,7 @@ import (
 	"github.com/MustardSeedNetworks/roots/pkg/apierr"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/api"
+	"github.com/MustardSeedNetworks/niac-go/internal/config"
 	"github.com/MustardSeedNetworks/niac-go/internal/fabric"
 	"github.com/MustardSeedNetworks/niac-go/internal/protocols"
 	"github.com/MustardSeedNetworks/niac-go/internal/scenario"
@@ -31,15 +32,34 @@ func (d *Daemon) PreflightSimulation(req api.SimulationRequest) (_ fabric.Report
 		return fabric.NewReport(), err
 	}
 	defer func() { err = scrubConfigSecrets(err, cfg) }()
+	report, err := d.preflightScenario(req, cfg)
+	if err != nil {
+		return report, err
+	}
+	d.mu.RLock()
+	_, radioErr := d.assignRadios(req, cfg, e2eDryRunSimulation())
+	d.mu.RUnlock()
+	if refusal, ok := apierr.As(radioErr); ok {
+		diagnostic := hostInterfaceDiagnostic(refusal)
+		diagnostic.Field = radiosField
+		report.Diagnostics = append(report.Diagnostics, diagnostic)
+		report.Safe = false
+	} else if radioErr != nil {
+		return fabric.NewReport(), radioErr
+	}
+	return report, nil
+}
+
+func (d *Daemon) preflightScenario(req api.SimulationRequest, cfg *config.Config) (fabric.Report, error) {
 	if !fabric.IsRouted(cfg) {
-		if err = protocols.ValidateConfiguredBehaviorTargets(cfg, nil); err != nil {
+		if err := protocols.ValidateConfiguredBehaviorTargets(cfg, nil); err != nil {
 			return fabric.NewReport(), fmt.Errorf("%w: %w", api.ErrSimulationConfigInvalid, err)
 		}
 		return fabric.CompilePhysicalBinding(d.bindingFromRequest(req)), nil
 	}
 	report := fabric.Compile(cfg, d.bindingFromRequest(req))
 	if report.Safe {
-		if err = protocols.ValidateConfiguredBehaviorTargets(cfg, &report.Topology); err != nil {
+		if err := protocols.ValidateConfiguredBehaviorTargets(cfg, &report.Topology); err != nil {
 			return fabric.NewReport(), fmt.Errorf("%w: %w", api.ErrSimulationConfigInvalid, err)
 		}
 		if warning := hostIPv6AutoconfRisk(&report.Topology); warning != nil {

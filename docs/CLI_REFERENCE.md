@@ -2005,6 +2005,7 @@ Flags:
       --attachment-mode string   Physical binding mode: direct, access, or trunk (default: the interface's only approved policy)
       --config string            Managed scenario configuration path
   -i, --interface string         Physical network interface (default: the only one the daemon approves)
+      --radio stringArray        Put an access point's radio on air: DEVICE/RADIO=HOST-INTERFACE, once per radio (Linux)
       --scenario string          Scenario, pack or library network name
       --session string           Scenario session ID (default: default)
 ```
@@ -2058,6 +2059,11 @@ policy file, and it holds across restarts. Only the administrator can approve
 an interface: this command on the daemon's host (it uses the daemon's own
 credential, which only its account or root can read), or the Simulation page
 after re-entering the password. An API token cannot approve one.
+
+On Linux, --radio puts a radio of a simulated access point on the air through
+a Wi-Fi adapter of the daemon's host. Everyone in range sees the network's name.
+The adapter must be free and needs the same approval as an interface. It is
+given back as it was when the scenario stops.
 ```
 
 Flags:
@@ -2069,6 +2075,7 @@ Flags:
       --attachment-mode string           Physical binding mode: direct, access, or trunk (default: the interface's only approved policy)
       --config string                    Managed scenario configuration path
   -i, --interface string                 Physical network interface (default: the only one the daemon approves)
+      --radio stringArray                Put an access point's radio on air: DEVICE/RADIO=HOST-INTERFACE, once per radio (Linux)
       --scenario string                  Scenario, pack or library network name
       --session string                   Scenario session ID (default: default)
 ```
@@ -2080,6 +2087,7 @@ niac simulation start hospital
 niac simulation start hospital -i en10 --approve-interface
 niac simulation start -i eth0 --config clinic.yaml --session clinic
 niac simulation start -i eth0 --config clinic.yaml --attachment-mode access --access-vlan 200
+niac simulation start -i eth0 --config clinic.yaml --radio clinic-ap-01/Dot11Radio0=wlan1
 ```
 
 ### `niac simulation stop`

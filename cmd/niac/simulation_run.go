@@ -19,8 +19,9 @@ func simulationClient(options *simulationCLIOptions) (*cliclient.Client, error) 
 	return newCLIClient(options.api, options.caCert)
 }
 
-func simulationRequest(options *simulationCLIOptions) cliclient.SimulationRequest {
+func simulationRequest(options *simulationCLIOptions, radios []cliclient.RadioBinding) cliclient.SimulationRequest {
 	return cliclient.SimulationRequest{
+		Radios:    radios,
 		SessionID: options.session, Interface: options.iface, ConfigPath: options.config,
 		ScenarioName: options.scenario, Attachment: options.attachment,
 		AttachmentMode: fabric.AttachmentMode(options.mode), AccessVLAN: options.accessVLAN,
@@ -28,6 +29,10 @@ func simulationRequest(options *simulationCLIOptions) cliclient.SimulationReques
 }
 
 func runSimulationPreflight(ctx context.Context, options *simulationCLIOptions) error {
+	radios, err := parseRadios(options.radios)
+	if err != nil {
+		return err
+	}
 	client, err := simulationClient(options)
 	if err != nil {
 		return err
@@ -39,7 +44,7 @@ func runSimulationPreflight(ctx context.Context, options *simulationCLIOptions) 
 	if err = defaultInterface(options, policies); err != nil {
 		return err
 	}
-	report, err := client.PreflightSimulation(ctx, simulationRequest(options))
+	report, err := client.PreflightSimulation(ctx, simulationRequest(options, radios))
 	if err != nil {
 		return err
 	}
@@ -50,6 +55,30 @@ func runSimulationPreflight(ctx context.Context, options *simulationCLIOptions) 
 		_, _ = fmt.Fprintln(os.Stderr, "Warning:"+describeDiagnostics(report.Warnings))
 	}
 	return writePreflightReport(os.Stdout, report)
+}
+
+// parseRadios reads the --radio values. The host interface follows the last
+// equals sign and the radio the last slash before it, since a device or a
+// radio name may contain either.
+func parseRadios(values []string) ([]cliclient.RadioBinding, error) {
+	radios := make([]cliclient.RadioBinding, 0, len(values))
+	for _, value := range values {
+		equals := strings.LastIndex(value, "=")
+		slash := strings.LastIndex(value[:max(equals, 0)], "/")
+		if slash < 1 || slash+1 == equals || equals+1 == len(value) {
+			return nil, withExitCode(
+				exitUsage,
+				fmt.Errorf(
+					"--radio %q: expected DEVICE/RADIO=HOST-INTERFACE, such as clinic-ap-01/Dot11Radio0=wlan1",
+					value,
+				),
+			)
+		}
+		radios = append(radios, cliclient.RadioBinding{
+			Device: value[:slash], Interface: value[slash+1 : equals], HostInterface: value[equals+1:],
+		})
+	}
+	return radios, nil
 }
 
 // unsetModeHint names the flags behind the daemon's surface-neutral
@@ -67,14 +96,27 @@ func reportsUnsetMode(report *fabric.Report) bool {
 }
 
 func runSimulationStart(ctx context.Context, options *simulationCLIOptions) error {
+	radios, err := parseRadios(options.radios)
+	if err != nil {
+		return err
+	}
 	client, err := simulationClient(options)
 	if err != nil {
 		return err
 	}
-	if err = approveInterfaceForStart(ctx, client, options, terminalPrompt(os.Stdin, os.Stderr)); err != nil {
+	ask := terminalPrompt(os.Stdin, os.Stderr)
+	if err = approveInterfaceForStart(ctx, client, options, ask); err != nil {
 		return err
 	}
-	status, err := client.StartSimulation(ctx, simulationRequest(options))
+	for _, radio := range radios {
+		host := &simulationCLIOptions{
+			iface: radio.HostInterface, mode: string(fabric.ModeDirect), approveInterface: options.approveInterface,
+		}
+		if err = approveInterfaceForStart(ctx, client, host, ask); err != nil {
+			return err
+		}
+	}
+	status, err := client.StartSimulation(ctx, simulationRequest(options, radios))
 	if err != nil {
 		return err
 	}
