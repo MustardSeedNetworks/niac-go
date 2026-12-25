@@ -1931,9 +1931,8 @@ afresh, under its own account, when it next starts. The packages run it before
 starting the service, which repairs a directory an earlier manual run left with
 the wrong owner. The directory holds only the one-time setup code, which the
 service replaces when it starts. On Windows it also restores the access of
-archives in the data directory and of the certificate, which a command of an
-earlier release, or a daemon run by hand, could leave open to the account that
-ran it.
+archives in the data directory and of the certificate, which could be
+open to another account that wrote them, as by hand.
 ```
 
 Examples:
