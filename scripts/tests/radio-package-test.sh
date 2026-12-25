@@ -33,8 +33,13 @@ import sys, yaml
 binary, arch = sys.argv[1:]
 section = yaml.safe_load(open(".goreleaser.yml"))["nfpms"][0]
 keep = ("vendor", "homepage", "maintainer", "description", "license", "section", "priority",
-        "dependencies", "overrides", "scripts", "deb", "contents")
+        "overrides", "scripts", "deb", "contents")
 package = {key: section[key] for key in keep if key in section}
+# nfpm calls dependencies by another name than goreleaser does.
+package["depends"] = section["dependencies"]
+package["overrides"] = {
+    kind: {"depends": override["dependencies"]} for kind, override in section["overrides"].items()
+}
 package.update(name=section["package_name"], arch=arch, version="0.0.0-test")
 package["contents"].append({"src": binary, "dst": section["bindir"] + "/niac", "file_info": {"mode": 0o755}})
 yaml.safe_dump(package, sys.stdout)
