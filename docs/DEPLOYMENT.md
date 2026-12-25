@@ -429,7 +429,9 @@ the two modes have different things worth reloading without a restart:
   `cmd/niac/cmd_daemon.go`'s `handleSIGHUP`.
 - **Single-shot mode** (`niac daemon --once <interface> <config-file>`) — the
   same runtime with no listener, so there is nothing to rotate; it runs for
-  `--duration` or until interrupted, then prints a JSON summary.
+  `--duration` or until interrupted, then prints a JSON summary. On Linux, root is
+  refused in a data directory that belongs to the service: run it as the `niac`
+  account (`sudo -u niac niac daemon --once ...`), with the service stopped.
 
 `SIGTERM`/`SIGINT` mean the same thing in both modes: stop the simulation and
 exit cleanly.
