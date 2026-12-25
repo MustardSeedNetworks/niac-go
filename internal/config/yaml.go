@@ -247,6 +247,7 @@ func deviceToYAML(device *Device) converter.Device {
 		Modbus:        modbusToYAML(device.ModbusConfig),
 		EtherNetIP:    etherNetIPToYAML(device.EtherNetIPConfig),
 		Syslog:        syslogToYAML(device.SyslogConfig),
+		FlowExport:    flowExportToYAML(device.FlowExportConfig),
 		IPerf3:        iperf3ToYAML(device.IPerf3),
 		Reflector:     reflectorToYAML(device.ReflectorConfig),
 		Interfaces:    interfacesToYAML(device.Interfaces),

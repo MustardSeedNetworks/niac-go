@@ -298,6 +298,7 @@ type Device struct {
 	ModbusConfig        *ModbusConfig        // Modbus/TCP register reads on TCP 502
 	EtherNetIPConfig    *EtherNetIPConfig    // EtherNet/IP List Identity on TCP and UDP 44818
 	SyslogConfig        *SyslogConfig        // configuration-state event output
+	FlowExportConfig    *FlowExportConfig    // NetFlow v9 or IPFIX to collectors
 	IPerf3              *IPerf3Config        // iPerf3 server emulation configuration (v1.25.0)
 	ReflectorConfig     *ReflectorConfig     // NetAlly UDP reflector endpoint (v0.94.0)
 	PortChannels        []PortChannel        // Port-channel/LAG configuration (v1.23.0)

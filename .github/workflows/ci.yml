@@ -930,14 +930,15 @@ jobs:
       - name: Set up Go
         uses: MustardSeedNetworks/.github/.github/actions/setup-go@c9e753a35c3b23facbd437c4254d2376d61ab961 # v1.40.0
 
-      - name: Install libpcap-dev
+      # nfdump is the collector that reads NIAC's flows, and not a part of NIAC.
+      - name: Install libpcap-dev and nfdump
         if: runner.os == 'Linux'
         uses: MustardSeedNetworks/.github/.github/actions/apt-install@c9e753a35c3b23facbd437c4254d2376d61ab961 # v1.40.0
         timeout-minutes: 20
         with:
           attempts: ${{ startsWith(github.head_ref, 'release-please') && '3' || '2' }}
           retry-delay-seconds: ${{ startsWith(github.head_ref, 'release-please') && '90' || '10' }}
-          packages: libpcap-dev
+          packages: libpcap-dev nfdump
 
       # The acceptance tests drive the niac binary itself, found beside the
       # module root as `make build` leaves it. Version ldflags as `make build`
@@ -950,14 +951,21 @@ jobs:
           go build -ldflags="-X $pkg.Version=$(git describe --tags --always --dirty) -X $pkg.Commit=$(git rev-parse --short HEAD) -X $pkg.BuildTime=$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
             -o "$GITHUB_WORKSPACE/niac" ./cmd/niac
 
+      - name: nfdump reads NetFlow v9 and IPFIX
+        if: runner.os == 'Linux'
+        env:
+          NIAC_REQUIRE_NFDUMP: "1"
+        run: go test -tags integration -count=1 -run Nfdump ./internal/flows/
+
       # Run from the package directory: the suite reads testdata/ relative to
       # it, as `go test` would.
       - name: Run the wire suite
         working-directory: internal/wiretest
         env:
           TRANSCRIPTS: ${{ runner.temp }}/transcripts
+          NIAC_REQUIRE_NFDUMP: ${{ runner.os == 'Linux' && '1' || '' }}
         run: |
-          sudo env NIAC_WIRETEST_TRANSCRIPTS="$TRANSCRIPTS" "$GITHUB_WORKSPACE/wiretest.test" \
+          sudo env NIAC_REQUIRE_NFDUMP="$NIAC_REQUIRE_NFDUMP" NIAC_WIRETEST_TRANSCRIPTS="$TRANSCRIPTS" "$GITHUB_WORKSPACE/wiretest.test" \
             -test.v -test.count=1 -test.timeout=25m \
             | tee "$RUNNER_TEMP/wiretest.log"
           status=${PIPESTATUS[0]}

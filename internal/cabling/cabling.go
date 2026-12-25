@@ -178,6 +178,39 @@ func (g *Graph) Devices() []*config.Device { return g.order }
 // Wired reports whether device has an authored cable.
 func (g *Graph) Wired(device *config.Device) bool { return len(g.cables[device]) > 0 }
 
+// Behind is what each port of device leads to: every other device it can reach,
+// under the port with the shortest way there. Dead links do not change it.
+func (g *Graph) Behind(device *config.Device) map[string][]*config.Device {
+	type step struct {
+		device *config.Device
+		port   string
+	}
+	seen := map[*config.Device]bool{device: true}
+	var queue []step
+	visit := func(from *config.Device, port string) {
+		for _, link := range g.cables[from] {
+			if seen[link.far.device] {
+				continue
+			}
+			seen[link.far.device] = true
+			by := port
+			if from == device {
+				by = link.near.port
+			}
+			queue = append(queue, step{device: link.far.device, port: by})
+		}
+	}
+	result := make(map[string][]*config.Device)
+	visit(device, "")
+	for len(queue) > 0 {
+		next := queue[0]
+		queue = queue[1:]
+		result[next.port] = append(result[next.port], next.device)
+		visit(next.device, next.port)
+	}
+	return result
+}
+
 // PortState is, per device, the ports that lost their carrier to something
 // beyond the port, and every port whose link is dead for whatever reason.
 func (g *Graph) PortState() (map[*config.Device][]string, map[*config.Device]map[string]bool) {

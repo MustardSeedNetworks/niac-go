@@ -58,6 +58,8 @@ type pendingNotification struct {
 	routed                      bool
 	sourcePort, destinationPort uint16
 	payload                     []byte
+	// flows marks exported flows, which wait for a neighbor on their own budget.
+	flows bool
 }
 
 type notificationNeighborResolution struct {
@@ -73,14 +75,18 @@ type stackDatagramSender struct {
 	mu        sync.Mutex
 	neighbors map[notificationNeighborKey]notificationNeighbor
 	pending   map[notificationNeighborKey]*notificationNeighborResolution
-	now       func() time.Time
+	// unanswered holds the receivers already reported as not answering. A
+	// device that exports flows asks for its collector again and again.
+	unanswered map[notificationNeighborKey]bool
+	now        func() time.Time
 }
 
 func newStackDatagramSender(stack *Stack) *stackDatagramSender {
 	return &stackDatagramSender{
 		stack: stack, neighbors: make(map[notificationNeighborKey]notificationNeighbor),
-		pending: make(map[notificationNeighborKey]*notificationNeighborResolution),
-		now:     time.Now,
+		pending:    make(map[notificationNeighborKey]*notificationNeighborResolution),
+		unanswered: make(map[notificationNeighborKey]bool),
+		now:        time.Now,
 	}
 }
 
@@ -96,6 +102,30 @@ func (s *stackDatagramSender) Send(
 	sourcePort uint16,
 	payload []byte,
 ) error {
+	return s.sendDatagram(device, vlan, address, sourcePort, payload, false)
+}
+
+// flowDatagramSender sends flows the way notifications go.
+type flowDatagramSender struct{ *stackDatagramSender }
+
+func (s flowDatagramSender) Send(
+	device *config.Device,
+	vlan int,
+	address string,
+	sourcePort uint16,
+	payload []byte,
+) error {
+	return s.sendDatagram(device, vlan, address, sourcePort, payload, true)
+}
+
+func (s *stackDatagramSender) sendDatagram(
+	device *config.Device,
+	vlan int,
+	address string,
+	sourcePort uint16,
+	payload []byte,
+	flows bool,
+) error {
 	vlan = s.notificationWireVLAN(vlan)
 	destination, port, err := parseNotificationReceiver(address)
 	if err != nil {
@@ -104,6 +134,7 @@ func (s *stackDatagramSender) Send(
 	return s.sendNotificationIntent(pendingNotification{
 		originDevice: device, vlan: vlan, destination: destination,
 		sourcePort: sourcePort, destinationPort: port, payload: append([]byte(nil), payload...),
+		flows: flows,
 	}, false)
 }
 
@@ -277,7 +308,7 @@ func (s *stackDatagramSender) queueNotificationNeighbor(
 	key := newNotificationNeighborKey(notification.vlan, target)
 	s.mu.Lock()
 	resolution := s.pending[key]
-	if s.neighborQueueFull(resolution) {
+	if s.neighborQueueFull(resolution, notification.flows) {
 		s.mu.Unlock()
 		s.stack.lifecycleMu.RUnlock()
 		return fmt.Errorf("notification neighbor queue for %s is full", target)
@@ -327,8 +358,14 @@ func (s *stackDatagramSender) sendNeighborProbe(
 	}
 	if resolution.attempts >= notificationNeighborRetries {
 		delete(s.pending, key)
+		reported := s.unanswered[key]
+		if len(resolution.notifications) > 0 {
+			s.unanswered[key] = true
+		}
 		s.mu.Unlock()
-		slog.Warn("notification neighbor resolution timed out", "target", key.address, "vlan", key.vlan)
+		if !reported {
+			slog.Warn("notification neighbor resolution timed out", "target", key.address, "vlan", key.vlan)
+		}
 		return
 	}
 	resolution.attempts++
@@ -431,6 +468,7 @@ func (s *stackDatagramSender) observeNeighbor(vlan int, address netip.Addr, mac 
 		expiresAt: s.now().Add(notificationNeighborTTL),
 	}
 	delete(s.pending, key)
+	delete(s.unanswered, key)
 	s.mu.Unlock()
 	if resolution == nil {
 		return
@@ -469,6 +507,7 @@ func (s *stackDatagramSender) reset() {
 	}
 	clear(s.neighbors)
 	clear(s.pending)
+	clear(s.unanswered)
 	s.mu.Unlock()
 }
 

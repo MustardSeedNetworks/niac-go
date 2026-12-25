@@ -177,6 +177,9 @@
       "fdp": {
         "title": "FDP (protocolo de descubrimiento de Foundry)"
       },
+      "flow_export": {
+        "title": "Exportación de flujos"
+      },
       "ftp": {
         "title": "Servidor FTP"
       },

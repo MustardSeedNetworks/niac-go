@@ -2011,6 +2011,44 @@ export const DEVICE_SECTIONS: readonly SectionDescriptor[] = [
     "kind": "object"
   },
   {
+    "key": "flow_export",
+    "title": "Flow export",
+    "fields": [
+      {
+        "name": "enabled",
+        "title": "Enabled",
+        "description": "Enabled turns on flow export for this device. When true, at least one\ncollector is required.",
+        "kind": "boolean"
+      },
+      {
+        "name": "collectors",
+        "title": "Collectors",
+        "description": "Collectors are endpoints as \"address:port\", for example 10.10.0.9:2055.\nEach is one host. Collectors usually take NetFlow on 2055 and IPFIX on\n4739.",
+        "kind": "scalarList",
+        "itemKind": "string"
+      },
+      {
+        "name": "format",
+        "title": "Format",
+        "description": "Format is netflow9, the default, or ipfix.",
+        "kind": "enum",
+        "options": [
+          "netflow9",
+          "ipfix"
+        ]
+      },
+      {
+        "name": "flows_per_second",
+        "title": "Flows per second",
+        "description": "FlowsPerSecond is about how many flows the device exports. Omit for the\ndefault, 10. All devices of a simulation together send at most 1000.",
+        "minimum": 1,
+        "maximum": 1000,
+        "kind": "integer"
+      }
+    ],
+    "kind": "object"
+  },
+  {
     "key": "iperf3",
     "title": "iPerf3",
     "fields": [

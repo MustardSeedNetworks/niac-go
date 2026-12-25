@@ -35,6 +35,7 @@ func ValidateDeviceManagementRequirements(device *Device) error {
 	validator := NewValidator("")
 	validator.validateSSH(device, "device")
 	validator.validateSyslog(device, "device")
+	validator.validateFlowExport(device, "device")
 	if validation := validator.errors; validation.HasErrors() {
 		return validation
 	}

@@ -106,6 +106,21 @@ func (t *ProtocolTelemetry) interfaceSnapshot(name string) interfaceSnapshot {
 	return snapshotInterfaceTelemetry(entry)
 }
 
+// InterfaceTraffic is what IF-MIB serves for one interface's traffic so far.
+type InterfaceTraffic struct {
+	InOctets, InPackets, InUnicast uint64
+	OutOctets                      uint64
+}
+
+// InterfaceTraffic returns the counters as of the last AdvanceInterfaces.
+func (t *ProtocolTelemetry) InterfaceTraffic(name string) InterfaceTraffic {
+	snapshot := t.interfaceSnapshot(name)
+	return InterfaceTraffic{
+		InOctets: snapshot.inOctets, InPackets: snapshot.inUcast + snapshot.inNUcast,
+		InUnicast: snapshot.inUcast, OutOctets: snapshot.outOctets,
+	}
+}
+
 func snapshotInterfaceTelemetry(entry *interfaceTelemetry) interfaceSnapshot {
 	snapshot := interfaceSnapshot{
 		inOctets: entry.inOctets.Load(), inUcast: entry.inUcast.Load(), inNUcast: entry.inNUcast.Load(),

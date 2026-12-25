@@ -223,6 +223,11 @@ devices:
       serial_number: 77
       product_name: 1756-L83E/B
     syslog: {enabled: true, receivers: ["192.0.2.50:514"]}
+    flow_export:
+      enabled: true
+      collectors: ["192.0.2.50:4739"]
+      format: ipfix
+      flows_per_second: 20
     iperf3: {enabled: true, port: 5202, download_mbps: 250}
     reflector: {latency_ms: 5, jitter_ms: 1, dscp: true}
     interfaces:

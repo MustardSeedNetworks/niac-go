@@ -63,7 +63,7 @@ func (s *stackDatagramSender) resolveHostNeighbor(packet *Packet, route hostEgre
 	key := newNotificationNeighborKey(vlan, route.target)
 	s.mu.Lock()
 	resolution := s.pending[key]
-	if s.neighborQueueFull(resolution) {
+	if s.neighborQueueFull(resolution, false) {
 		s.mu.Unlock()
 		s.stack.lifecycleMu.RUnlock()
 		return errHostNeighborQueueFull
@@ -85,13 +85,28 @@ func (s *stackDatagramSender) resolveHostNeighbor(packet *Packet, route hostEgre
 	return nil
 }
 
-func (s *stackDatagramSender) neighborQueueFull(resolution *notificationNeighborResolution) bool {
-	if resolution != nil && len(resolution.notifications)+len(resolution.hostPackets) >= maxPendingNeighborDatagrams {
+// neighborQueueFull counts flows apart from everything else that waits for a
+// neighbor, so a silent collector never takes the room of a trap.
+func (s *stackDatagramSender) neighborQueueFull(resolution *notificationNeighborResolution, flows bool) bool {
+	if resolution != nil && resolution.waiting(flows) >= maxPendingNeighborDatagrams {
 		return true
 	}
 	count := 0
 	for _, pending := range s.pending {
-		count += len(pending.notifications) + len(pending.hostPackets)
+		count += pending.waiting(flows)
 	}
 	return count >= maxPendingNeighborTotal
+}
+
+func (r *notificationNeighborResolution) waiting(flows bool) int {
+	count := 0
+	for index := range r.notifications {
+		if r.notifications[index].flows == flows {
+			count++
+		}
+	}
+	if !flows {
+		count += len(r.hostPackets)
+	}
+	return count
 }
