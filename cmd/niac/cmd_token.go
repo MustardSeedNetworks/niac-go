@@ -92,16 +92,8 @@ func editTokenFile(flag string, edit func(path string, file *tokenfile.File) err
 	if err = actAsOwner(filepath.Dir(path)); err != nil {
 		return "", err
 	}
-	removed := 0
-	if err = tokenfile.EditFile(path, func(file *tokenfile.File) error {
-		removed = file.DropOldFormat()
-
-		return edit(path, file)
-	}); err != nil {
+	if err = tokenfile.EditFile(path, func(file *tokenfile.File) error { return edit(path, file) }); err != nil {
 		return "", err
-	}
-	if removed > 0 {
-		fmt.Fprintf(os.Stderr, "Removed tokens in the format from before 0.160.0, which did not work: %d\n", removed)
 	}
 	if inside && updateBegan(dataDir) {
 		return path, errChangeAtRisk
@@ -196,8 +188,8 @@ themselves are not in the file.`,
 				return err
 			}
 			for _, entry := range held.Unusable {
-				_, _ = fmt.Fprintf(cmd.OutOrStdout(), "Does not work: %s. Correct or delete the entry in %s, "+
-					"or make a new token with `niac token create`, which removes entries in the old format.\n", entry, path)
+				_, _ = fmt.Fprintf(cmd.OutOrStdout(), "Does not work: %s. Remove the entry from %s "+
+					"and create a new token with `niac token create`.\n", entry, path)
 			}
 
 			return nil

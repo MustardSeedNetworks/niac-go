@@ -64,12 +64,10 @@ earlier release can carry the 30 or 60 second interval it wrote and never used; 
 The API token file (`--token-file`, `NIAC_API_TOKEN_FILE`) holds the name, scope
 and SHA-256 digest of each token instead of the token itself.
 
-**Tokens in a file from a release before 0.160.0 do not work.** An update
-straight from such a release works: NIAC starts without these tokens, and the log,
-Settings and `niac token list` name each one. Make new ones with
-`niac token create`, which also removes the old entries, and put them in your
-scripts. To keep the tokens your scripts have, go through 0.160.0 or 0.161.0 and
-convert them there with `niac token hash`.
+An entry that holds the token itself, as releases before 0.160.0 wrote it, does
+not work: the log, Settings and `niac token list` name it. Delete the entry, so
+that the token does not stay readable, and make a new one with
+`niac token create`.
 
 A token file outside the data directory, such as `/etc/niac/tokens.json`, is not
 part of an update or of undoing one.
