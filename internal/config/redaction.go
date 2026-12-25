@@ -115,12 +115,28 @@ func (d *Device) eachCredential(visit func(value string) string) {
 			field(&d.FTPConfig.Users[i].Password)
 		}
 	}
+	d.eachSignInCredential(field)
 	for key, value := range d.Properties {
 		if value == "" || !redact.Key(key) {
 			continue
 		}
 		if next := visit(value); next != value {
 			d.Properties[key] = next
+		}
+	}
+}
+
+// eachSignInCredential is the 802.1X and RADIUS part of eachCredential.
+func (d *Device) eachSignInCredential(field func(value *string)) {
+	if d.Dot1XConfig != nil {
+		field(&d.Dot1XConfig.SharedSecret)
+	}
+	if d.RADIUSConfig != nil {
+		for i := range d.RADIUSConfig.Clients {
+			field(&d.RADIUSConfig.Clients[i].SharedSecret)
+		}
+		for i := range d.RADIUSConfig.Users {
+			field(&d.RADIUSConfig.Users[i].Password)
 		}
 	}
 }
@@ -143,6 +159,16 @@ func (d *Device) cloneCredentialHolders() {
 		ftp := *d.FTPConfig
 		ftp.Users = slices.Clone(ftp.Users)
 		d.FTPConfig = &ftp
+	}
+	if d.Dot1XConfig != nil {
+		dot1x := *d.Dot1XConfig
+		d.Dot1XConfig = &dot1x
+	}
+	if d.RADIUSConfig != nil {
+		radius := *d.RADIUSConfig
+		radius.Clients = slices.Clone(radius.Clients)
+		radius.Users = slices.Clone(radius.Users)
+		d.RADIUSConfig = &radius
 	}
 }
 

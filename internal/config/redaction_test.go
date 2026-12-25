@@ -32,7 +32,8 @@ func loadFixture(t *testing.T, name string) (*Config, string) {
 // A credential added to the scenario model fails here until it is hidden.
 func TestEveryCredentialFieldIsKnown(t *testing.T) {
 	known := []string{
-		"CommunityInclude.Community", "FtpUser.Password", "SnmpAgent.Community", "SnmpAgent.CommunityIncludes",
+		"CommunityInclude.Community", "Dot1XConfig.SharedSecret", "FtpUser.Password",
+		"RADIUSClient.SharedSecret", "RADIUSUser.Password", "SnmpAgent.Community", "SnmpAgent.CommunityIncludes",
 		"Snmpv3User.AuthPassword", "Snmpv3User.PrivPassword", "TrapsConfig.Community",
 	}
 	var found []string
@@ -141,6 +142,9 @@ func TestEachCredentialIsHiddenCollectedAndGuarded(t *testing.T) {
 		"SNMPv3 auth":          "snmpv3: {enabled: true, users: [{username: u, auth_protocol: sha, auth_password: planted-secret}]}",
 		"SNMPv3 privacy":       "snmpv3: {enabled: true, users: [{username: u, priv_protocol: aes, priv_password: planted-secret}]}",
 		"FTP password":         "ftp: {enabled: true, users: [{username: u, password: planted-secret}]}",
+		"802.1X secret":        "dot1x: {shared_secret: planted-secret}",
+		"RADIUS client secret": "radius: {clients: [{address: 192.0.2.2, shared_secret: planted-secret}]}",
+		"RADIUS password":      "radius: {users: [{username: u, password: planted-secret}]}",
 		"property and no more": "properties: {api_token: planted-secret, site: lab}",
 	} {
 		device := "- name: sw1\n  type: switch\n  mac: \"02:00:00:00:00:01\"\n  ips: [\"192.0.2.1\"]\n  " + field + "\n"

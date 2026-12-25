@@ -248,6 +248,8 @@ func deviceToYAML(device *Device) converter.Device {
 		EtherNetIP:    etherNetIPToYAML(device.EtherNetIPConfig),
 		Syslog:        syslogToYAML(device.SyslogConfig),
 		FlowExport:    flowExportToYAML(device.FlowExportConfig),
+		Dot1X:         dot1XToYAML(device.Dot1XConfig),
+		RADIUS:        radiusToYAML(device.RADIUSConfig),
 		IPerf3:        iperf3ToYAML(device.IPerf3),
 		Reflector:     reflectorToYAML(device.ReflectorConfig),
 		Interfaces:    interfacesToYAML(device.Interfaces),

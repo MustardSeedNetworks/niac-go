@@ -481,6 +481,8 @@ func parseDeviceProtocolConfigs(device *Device, yamlDevice *converter.Device) er
 	device.HL7Config = parseHL7Config(yamlDevice.HL7)
 	device.ModbusConfig = parseModbusConfig(yamlDevice.Modbus)
 	device.EtherNetIPConfig = parseEtherNetIPConfig(yamlDevice.EtherNetIP)
+	device.Dot1XConfig = parseDot1XConfig(yamlDevice.Dot1X)
+	device.RADIUSConfig = parseRADIUSConfig(yamlDevice.RADIUS)
 	device.SyslogConfig = parseSyslogConfig(yamlDevice.Syslog)
 	device.FlowExportConfig = parseFlowExportConfig(yamlDevice.FlowExport)
 
