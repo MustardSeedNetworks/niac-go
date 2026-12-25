@@ -24,6 +24,7 @@ func TestSyslogClassifiesLinkAndFaultTransitions(t *testing.T) {
 		{devicestate.EventDeviceFaultCleared, false, 133, "FAULT_CLEARED"},
 		{devicestate.EventStationAssociated, false, 134, "STATION_ASSOCIATED"},
 		{devicestate.EventStationRoamed, false, 134, "STATION_ROAMED"},
+		{devicestate.EventStationLeft, false, 134, "STATION_LEFT"},
 	}
 	for _, tt := range tests {
 		t.Run(string(tt.kind)+tt.messageID, func(t *testing.T) {

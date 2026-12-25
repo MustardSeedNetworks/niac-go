@@ -862,7 +862,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     needs: changes
-    if: needs.changes.outputs.backend == 'true' || needs.changes.outputs.ci_infra == 'true'
+    # approval_helper names what the package installs.
+    if: >-
+      needs.changes.outputs.backend == 'true' || needs.changes.outputs.ci_infra == 'true' ||
+      fromJSON(needs.changes.outputs.filters).approval_helper == 'true'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

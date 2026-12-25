@@ -62,15 +62,15 @@ func radioTestConfig() *config.Config {
 	}}
 }
 
-func radioTestDaemon(t *testing.T) *Daemon {
+func radioTestDaemon(t *testing.T, more ...fabric.PhysicalAttachmentPolicy) *Daemon {
 	t.Helper()
 	daemon, err := NewDaemon(Config{
 		StoragePath: "disabled",
-		AttachmentPolicies: []fabric.PhysicalAttachmentPolicy{
+		AttachmentPolicies: append(more, []fabric.PhysicalAttachmentPolicy{
 			{Interface: "wlan0", Mode: fabric.ModeDirect},
 			{Interface: "wlan1", Mode: fabric.ModeDirect},
 			{Interface: "wlan2", Mode: fabric.ModeAccess, AccessVLAN: 5},
-		},
+		}...),
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -141,6 +141,10 @@ func TestAssignRadios(t *testing.T) {
 			radios: []api.RadioBinding{first}, check: hostradio.ErrSwitchedOff,
 			code: apierr.Precondition, text: "switched off",
 		},
+		"signs clients on by itself": {
+			radios: []api.RadioBinding{first}, check: hostradio.ErrOwnSignOn,
+			code: apierr.Precondition, text: "by itself",
+		},
 		"no rights": {
 			radios: []api.RadioBinding{first}, check: os.ErrPermission, code: apierr.PermissionDenied, text: "wlan0",
 		},
@@ -169,6 +173,43 @@ func TestAssignRadios(t *testing.T) {
 				t.Errorf("error = %#v, want %s with %q and a hint", err, test.code, test.text)
 			}
 		})
+	}
+}
+
+// Preflight says that anyone can join before anything is on the air.
+func TestPreflightWarnsAboutAnOpenNetwork(t *testing.T) {
+	t.Setenv(e2eDryRunEnv, "")
+	wire := fabric.PhysicalAttachmentPolicy{Interface: availableInterface(t), Mode: fabric.ModeDirect}
+	request := api.SimulationRequest{Interface: wire.Interface, ConfigData: `
+devices:
+  - name: ap-1
+    type: ap
+    mac: "02:00:00:00:01:01"
+    ips: ["192.0.2.10"]
+    interfaces:
+      - name: Dot11Radio0
+        type: ieee80211
+    wifi:
+      radios:
+        - interface: Dot11Radio0
+          ssid: ward
+          bssid: "00:0c:ce:88:23:c7"
+          band: 2.4GHz
+          channel: 6
+          tx_power_dbm: 17
+`}
+	for want, radios := range map[int][]api.RadioBinding{
+		0: nil, 1: {{Device: "ap-1", Interface: "Dot11Radio0", HostInterface: "wlan0"}},
+	} {
+		request.Radios = radios
+		report, err := radioTestDaemon(t, wire).PreflightSimulation(request)
+		if err != nil || !report.Safe || len(report.Warnings) != want {
+			t.Fatalf("with %d radios: %+v, %v", len(radios), report, err)
+		}
+		if want == 1 && (report.Warnings[0].Code != fabric.CodeOpenNetwork ||
+			!strings.Contains(report.Warnings[0].Message, `"ward"`)) {
+			t.Errorf("warning = %+v", report.Warnings[0])
+		}
 	}
 }
 
