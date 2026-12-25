@@ -125,7 +125,7 @@ describe('theme', () => {
 
   it('is shared by the phone drawer, which keeps its controls after the desktop rail collapsed', async () => {
     setSystemColorScheme('dark');
-    window.localStorage.setItem('niac-sidebar-collapsed', 'true');
+    window.localStorage.setItem('msn-rail-collapsed', 'true');
     const user = userEvent.setup();
     renderShell();
     await user.click((await desktopRail()).getByTestId('rail-theme'));
@@ -141,19 +141,20 @@ describe('theme', () => {
     await user.keyboard('{Enter}');
     expect(document.documentElement).toHaveClass('dark');
 
+    // The choice shows in the page behind the menu, so making it closes the menu.
     await chooseSession(user, rail, 'warehouse');
-    expect(rail.getByTestId('rail-product-slot')).toHaveTextContent('warehouse');
+    expect(drawer).not.toBeInTheDocument();
+    expect((await desktopRail()).getByTestId('rail-product-slot')).toHaveAccessibleName(
+      /warehouse/,
+    );
     // The status belongs to the rail alone, never to the page beside it.
     expect(within(screen.getByRole('main')).queryByTestId('rail-status')).not.toBeInTheDocument();
-
-    await user.click(screen.getByTestId('mobile-menu-toggle'));
-    expect(within(drawer).queryAllByRole('button')).toHaveLength(0);
   });
 });
 
 describe.each([false, true])('desktop rail, collapsed=%s', (collapsed) => {
   beforeEach(() => {
-    window.localStorage.setItem('niac-sidebar-collapsed', String(collapsed));
+    window.localStorage.setItem('msn-rail-collapsed', String(collapsed));
   });
 
   it('reads the connection as a verdict, toggles the theme by keyboard, and switches scenario', async () => {
@@ -193,7 +194,7 @@ describe('collapsed navigation', () => {
     const buttons = await rail.findAllByTestId(/^nav-item-/);
     const names = buttons.map((button) => ({
       id: button.getAttribute('data-testid') ?? '',
-      name: button.getAttribute('aria-label') ?? '',
+      name: button.textContent ?? '',
     }));
     expect(names.length).toBeGreaterThan(0);
 

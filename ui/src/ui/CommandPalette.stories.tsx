@@ -5,15 +5,15 @@
  * the story so the open/closed variants render as themselves.
  */
 
+import type { AppNavGroup } from '@mustardseednetworks/ui-shared/AppNav';
 import { Button } from '@mustardseednetworks/ui-shared/Button';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { Cog, Layers, Network } from 'lucide-react';
 import { useState } from 'react';
 import { MemoryRouter } from 'react-router';
 import { CommandPalette } from './CommandPalette';
-import type { SidebarNavGroup } from './Sidebar';
 
-const groups: SidebarNavGroup[] = [
+const groups: AppNavGroup[] = [
   {
     id: 'network',
     label: 'Network',

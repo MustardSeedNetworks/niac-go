@@ -1,15 +1,13 @@
+import type { AppNavGroup } from '@mustardseednetworks/ui-shared/AppNav';
+import { productIcons } from '@mustardseednetworks/ui-shared/productIcons';
 import {
-  Activity,
-  BellRing,
   Database,
   FileBox,
   FileScan,
   GitCompare,
   Layers,
-  Network,
   PlugZap,
   ScanSearch,
-  Server,
   ShieldCheck,
   Terminal,
   Wand2,
@@ -18,7 +16,6 @@ import {
 } from 'lucide-react';
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { SidebarNavGroup } from './ui/Sidebar';
 
 /**
  * useNavGroups returns the left sidebar's grouped route list, with
@@ -37,7 +34,7 @@ import type { SidebarNavGroup } from './ui/Sidebar';
  * header titles in pageRegistry; both source from the same pages.*
  * namespace so translators only see one canonical label per route.
  */
-export function useNavGroups(): SidebarNavGroup[] {
+export function useNavGroups(): AppNavGroup[] {
   const { t } = useTranslation('pages');
   return useMemo(
     () => [
@@ -45,11 +42,11 @@ export function useNavGroups(): SidebarNavGroup[] {
         id: 'run',
         label: t('groups.run'),
         items: [
-          { path: '/', label: t('dashboard.label'), icon: Activity },
+          { path: '/', label: t('dashboard.label'), icon: productIcons.dashboard },
           { path: '/runtime', label: t('runtime.label'), icon: PlugZap },
-          { path: '/topology', label: t('topology.label'), icon: Network },
-          { path: '/devices', label: t('devices.label'), icon: Server },
-          { path: '/alerts', label: t('alerts.label'), icon: BellRing },
+          { path: '/topology', label: t('topology.label'), icon: productIcons.topology },
+          { path: '/devices', label: t('devices.label'), icon: productIcons.devices },
+          { path: '/alerts', label: t('alerts.label'), icon: productIcons.alerts },
         ],
       },
       {

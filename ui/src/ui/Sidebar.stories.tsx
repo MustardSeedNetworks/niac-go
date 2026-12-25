@@ -1,17 +1,18 @@
 /**
  * SidebarLayout primitive stories (Wave 5 / niac-W5-2c).
  *
- * SidebarLayout consumes React Router (NavLink) + a SidebarNavGroup
+ * SidebarLayout consumes React Router (Link) + an AppNavGroup
  * array. Wrap in MemoryRouter and pass a synthetic nav tree.
  */
 
+import type { AppNavGroup } from '@mustardseednetworks/ui-shared/AppNav';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { Activity, Cog, Layers, Network, ScrollText, Sliders, Workflow } from 'lucide-react';
 import { MemoryRouter } from 'react-router';
 import { testFooter } from '../test/railFooter';
-import { SidebarLayout, type SidebarNavGroup } from './Sidebar';
+import { SidebarLayout } from './Sidebar';
 
-const sampleGroups: SidebarNavGroup[] = [
+const sampleGroups: AppNavGroup[] = [
   {
     id: 'network',
     label: 'Network',
@@ -25,7 +26,7 @@ const sampleGroups: SidebarNavGroup[] = [
     label: 'Protocols',
     items: [
       { path: '/protocols/dhcp', label: 'DHCP', icon: Layers },
-      { path: '/protocols/dns', label: 'DNS', icon: Layers, badge: 'new' },
+      { path: '/protocols/dns', label: 'DNS', icon: Layers },
       { path: '/protocols/snmp', label: 'SNMP', icon: Layers },
     ],
   },
@@ -73,15 +74,6 @@ export const Default: Story = {
     footer: testFooter,
     children: <PageContent title="Devices" />,
   },
-};
-
-export const WithBadge: Story = {
-  args: {
-    groups: sampleGroups,
-    footer: testFooter,
-    children: <PageContent title="DNS" />,
-  },
-  parameters: { path: '/protocols/dns' },
 };
 
 export const NoVersionFooter: Story = {

@@ -55,8 +55,6 @@ describe('SidebarLayout in es', () => {
       </MemoryDataRouter>,
     );
 
-    // The layout renders the desktop rail and the mobile drawer together, so
-    // the collapse control appears in both trees.
     expect(screen.getAllByLabelText('Contraer barra lateral').length).toBeGreaterThan(0);
     expect(screen.getAllByLabelText('Abrir menú').length).toBeGreaterThan(0);
   });
