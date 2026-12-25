@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"path/filepath"
 	"runtime"
 	"strings"
 	"sync"
@@ -184,5 +185,21 @@ func TestPanickingObserverIsLoggedOnceAndRemoved(t *testing.T) {
 	}
 	if !strings.Contains(out, "deliverToObserver") {
 		t.Errorf("log carries no stack trace\n%s", out)
+	}
+}
+
+func TestAMissingCommunityWalkIsLoggedWithoutTheCommunity(t *testing.T) {
+	var logs syncBuffer
+	logging.SetOutput(&logs)
+	t.Cleanup(func() { logging.SetOutput(nil) })
+
+	device := faultTestDevice("edge-1")
+	walk := filepath.Join(t.TempDir(), "missing.walk")
+	device.SNMPConfig.CommunityIncludes = []config.CommunityInclude{{Community: "planted", WalkFile: walk}}
+	NewStack(nil, &config.Config{Devices: []config.Device{device}}, logging.NewDebugConfig(1))
+
+	if got := logs.String(); !strings.Contains(got, "edge-1 serves no data from community walk "+walk) ||
+		strings.Contains(got, "planted") {
+		t.Errorf("logged %q, want the device and the walk file without the community", got)
 	}
 }

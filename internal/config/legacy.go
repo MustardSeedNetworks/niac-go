@@ -78,7 +78,7 @@ func scanLegacyConfig(file *os.File) (*Config, error) {
 			continue
 		}
 
-		parseLegacyKeyValue(line, currentDevice)
+		parseLegacyKeyValue(line, lineNum, currentDevice)
 	}
 
 	if scanErr := scanner.Err(); scanErr != nil {
@@ -107,11 +107,12 @@ func parseDeviceDeclaration(line string, lineNum int) (Device, error) {
 	}, nil
 }
 
-// parseLegacyKeyValue parses a key=value pair and applies it to the device.
-func parseLegacyKeyValue(line string, device *Device) {
+// parseLegacyKeyValue parses a key=value pair and applies it to the device. An
+// invalid line is named by its number, not its text.
+func parseLegacyKeyValue(line string, lineNum int, device *Device) {
 	parts := strings.SplitN(line, "=", keyValueParts)
 	if len(parts) != keyValueParts {
-		logging.Warningf("ignoring invalid line in legacy config (no '=' found): %s", line)
+		logging.Warningf("ignoring invalid line %d in legacy config (no '=' found)", lineNum)
 		return
 	}
 
