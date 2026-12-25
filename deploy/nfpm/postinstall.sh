@@ -63,6 +63,11 @@ if command -v systemctl >/dev/null 2>&1 && systemctl is-active --quiet NetworkMa
     systemctl reload NetworkManager || \
         echo "warning: reload NetworkManager before you put a simulated access point on the air"
 fi
+# systemd-networkd reads 05-niac.network the same way.
+if command -v networkctl >/dev/null 2>&1 && systemctl is-active --quiet systemd-networkd; then
+    networkctl reload || \
+        echo "warning: run networkctl reload before you put a simulated access point on the air"
+fi
 
 PORT=8445
 POLICY_FILE=/etc/niac/attachment-policy.conf

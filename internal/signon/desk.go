@@ -2,7 +2,8 @@
 
 // Package signon decides who joins the simulated access points that are on
 // the air. The kernel carries the frames; what a client asks, whether it is
-// let in and when it is gone is decided here.
+// let in and when it is gone is decided here. What joined clients send is
+// handed to the simulation unread.
 //
 // Every frame comes from whoever is in range, so nothing in one is trusted:
 // the clients are capped, the answers are metered, and an address the scenario
@@ -10,6 +11,8 @@
 package signon
 
 import (
+	"context"
+	"errors"
 	"fmt"
 	"net"
 	"sync"
@@ -42,6 +45,10 @@ const (
 	// asked, and it is gone when the next check has still not heard it.
 	silenceCheck = 30 * time.Second
 	silenceLimit = 5 * time.Minute
+
+	// largestFrame holds what the kernel makes of several packets that belong
+	// together, which can be a little more than 64 KiB.
+	largestFrame = 1 << 17
 )
 
 // Radio is the access point on the air, [hostradio.Running] outside tests.
@@ -53,10 +60,18 @@ type Radio interface {
 	Dismiss(mac net.HardwareAddr) error
 	Ask(mac net.HardwareAddr) error
 	Silent() (map[string]time.Duration, error)
+	Kept(ctx context.Context) error
+	ReceiveTraffic(buffer []byte) (int, error)
+	SendTraffic(frame []byte) error
 }
 
-// Model is the simulation's own list of who is on which access point.
+// Model is the simulation behind the access points: its own list of who is on
+// which one, and the network their traffic goes to.
 type Model interface {
+	RadioOnAir(device, radio string, send func(frame []byte) error)
+	RadioOffAir(device, radio string)
+	// ReceiveOnAir keeps nothing of frame.
+	ReceiveOnAir(device, radio string, frame []byte)
 	StationJoined(device string, station devicestate.Station) error
 	StationLeft(device, mac string, kind devicestate.EventKind) error
 }
@@ -73,6 +88,7 @@ type post struct {
 
 	opening map[string]time.Time
 	joined  map[string]client
+	lost    bool // for good: only a new start brings it back
 }
 
 type client struct {
@@ -89,9 +105,9 @@ type Desk struct {
 	others *ratelimit.Limiter
 	done   chan struct{}
 	served sync.WaitGroup
-	// deaf names an access point that no longer hears its clients. It is read
-	// apart from mu, which is held while the kernel answers.
-	deaf atomic.Pointer[string]
+	// failure names the access points that were lost. It is read apart from
+	// mu, which is held while the kernel answers.
+	failure atomic.Pointer[string]
 
 	// mu makes a client's move from one access point to another one step.
 	mu    sync.Mutex
@@ -112,7 +128,9 @@ func Open(model Model, taken map[string]bool, posts []Post) *Desk {
 		})
 	}
 	for _, p := range d.posts {
+		model.RadioOnAir(p.Device, p.Interface, p.Radio.SendTraffic)
 		d.served.Go(func() { d.serve(p) })
+		d.served.Go(func() { d.carry(p) })
 	}
 	d.served.Go(d.watchSilence)
 	return d
@@ -134,10 +152,9 @@ func (d *Desk) Close() {
 // Wait returns once nothing is served any more.
 func (d *Desk) Wait() { d.served.Wait() }
 
-// Failure says which access point is on the air and answers nobody any more,
-// empty while all of them do.
+// Failure says which access points were lost, empty while all of them serve.
 func (d *Desk) Failure() string {
-	if failure := d.deaf.Load(); failure != nil {
+	if failure := d.failure.Load(); failure != nil {
 		return *failure
 	}
 	return ""
@@ -156,21 +173,57 @@ func (d *Desk) serve(p *post) {
 	for {
 		frame, err := p.Radio.Receive()
 		if err != nil {
-			if !d.closed() {
-				failure := fmt.Sprintf("Wi-Fi: %s %s no longer hears its clients: %v", p.Device, p.Interface, err)
-				logging.Errorf("%s", failure)
-				d.deaf.Store(&failure)
-			}
+			d.lose(p, err)
 			return
 		}
 		d.handle(p, frame, time.Now())
 	}
 }
 
+// carry hands the simulation what the joined clients of p send.
+func (d *Desk) carry(p *post) {
+	buffer := make([]byte, largestFrame)
+	for {
+		length, err := p.Radio.ReceiveTraffic(buffer)
+		if err != nil {
+			d.lose(p, err)
+			return
+		}
+		d.model.ReceiveOnAir(p.Device, p.Interface, buffer[:length])
+	}
+}
+
+func (d *Desk) lose(p *post, reason error) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	d.loseLocked(p, reason)
+}
+
+// loseLocked takes an access point that is gone from its adapter, or was taken
+// over by another program, out of the session. The others and the wired side go
+// on. Caller holds d.mu.
+func (d *Desk) loseLocked(p *post, reason error) {
+	if d.closed() || p.lost {
+		return
+	}
+	p.lost = true
+	clear(p.opening)
+	for mac := range p.joined {
+		d.release(p, mac, devicestate.EventStationLeft)
+	}
+	d.model.RadioOffAir(p.Device, p.Interface)
+	failure := fmt.Sprintf("Wi-Fi: %s %s is off the air: %v", p.Device, p.Interface, reason)
+	logging.Errorf("%s", failure)
+	if earlier := d.Failure(); earlier != "" {
+		failure = earlier + "; " + failure
+	}
+	d.failure.Store(&failure)
+}
+
 func (d *Desk) handle(p *post, frame hostradio.Frame, now time.Time) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	if d.closed() {
+	if d.closed() || p.lost {
 		return
 	}
 	if len(frame.Stranger) > 0 {
@@ -346,7 +399,7 @@ func (d *Desk) release(p *post, mac string, kind devicestate.EventKind) {
 	}
 	delete(p.joined, mac)
 	address, err := net.ParseMAC(mac)
-	if err == nil {
+	if err == nil && !p.lost {
 		err = p.Radio.Dismiss(address)
 	}
 	if err != nil {
@@ -384,6 +437,15 @@ func (d *Desk) dropSilent() {
 		return
 	}
 	for _, p := range d.posts {
+		if p.lost {
+			continue
+		}
+		// The kernel says nothing when a program stops the access point and
+		// leaves its interface up.
+		if err := p.Radio.Kept(context.Background()); errors.Is(err, hostradio.ErrTakenOver) {
+			d.loseLocked(p, err)
+			continue
+		}
 		silent, err := p.Radio.Silent()
 		if err != nil {
 			logging.Debugf("Wi-Fi: %s could not say who is silent: %v", p.Device, err)

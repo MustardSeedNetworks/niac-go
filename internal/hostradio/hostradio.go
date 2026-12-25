@@ -116,8 +116,15 @@ type kernel interface {
 	powerPerInterface(ctx context.Context, radio uint32) (bool, error)
 }
 
+// carrier is the way of the joined clients' traffic, as Ethernet frames.
+type carrier interface {
+	receiveTraffic(buffer []byte) (int, error)
+	sendTraffic(frame []byte) error
+}
+
 // serving is a started access point and the interface NIAC added for it.
 type serving interface {
+	carrier
 	link() Link
 	limitPower(ctx context.Context, dBm int) error
 	receive() (Frame, error)
@@ -198,9 +205,15 @@ func (r *Running) SendOnce(frame []byte) error {
 	return r.serving.send(ctx, frame, true)
 }
 
-// Admit makes the kernel accept a client as joined. Its traffic is held back:
-// the kernel neither takes nor sends any, because nothing would carry it into
-// the simulation and the host itself must not answer.
+// ReceiveTraffic waits for the next Ethernet frame of a joined client. It fails
+// once the access point is closed, unplugged or taken over.
+func (r *Running) ReceiveTraffic(buffer []byte) (int, error) { return r.serving.receiveTraffic(buffer) }
+
+// SendTraffic sends an Ethernet frame to the joined clients, to one or, with a
+// group address, to all. One nobody has room for is lost, as on any network.
+func (r *Running) SendTraffic(frame []byte) error { return r.serving.sendTraffic(frame) }
+
+// Admit makes the kernel accept a client as joined, and carry its traffic.
 func (r *Running) Admit(client Client) error {
 	ctx, cancel := context.WithTimeout(context.Background(), commandWait)
 	defer cancel()

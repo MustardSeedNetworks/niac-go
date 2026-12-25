@@ -16,10 +16,11 @@ BINARY=$(realpath "${1:?usage: $0 <path-to-built-niac>}")
 cd "$(git rev-parse --show-toplevel)"
 WORK=$(mktemp -d)
 RULE=/usr/lib/NetworkManager/conf.d/90-niac.conf
+NETWORKD_RULE=/usr/lib/systemd/network/05-niac.network
 
 die() {
 	printf 'FAIL %s\n' "$1" >&2
-	sudo journalctl -u niac -u NetworkManager -n 60 --no-pager >&2 || true
+	sudo journalctl -u niac -u NetworkManager -u systemd-networkd -n 60 --no-pager >&2 || true
 	exit 1
 }
 pass() { printf 'PASS %s\n' "$1"; }
@@ -48,6 +49,7 @@ nfpm package --config "$WORK/nfpm.yaml" --packager deb --target "$WORK/niac.deb"
 manager=$(systemctl show -p MainPID --value NetworkManager)
 sudo DEBIAN_FRONTEND=noninteractive apt-get install -y "$WORK/niac.deb"
 test -f "$RULE" || die "the package did not install $RULE"
+test -f "$NETWORKD_RULE" || die "the package did not install $NETWORKD_RULE"
 systemctl is-active --quiet niac || die "the service does not run"
 daemon=$(systemctl show -p MainPID --value niac)
 pass "installed, and the service runs"
@@ -95,6 +97,13 @@ access_point=$(iw dev | awk '$1 == "Interface" && $2 ~ /^niac/ { print $2 }')
 iw dev "$access_point" info | grep -q 'type AP' || die "$access_point is no access point any more"
 iw dev "$access_point" info | grep -q 'ssid ward-0' || die "$access_point does not announce ward-0"
 pass "still on the air after 15 seconds"
+if systemctl is-active --quiet systemd-networkd; then
+	networkctl status --no-pager "$access_point" | grep -q unmanaged ||
+		die "systemd-networkd manages $access_point: $(networkctl status --no-pager "$access_point")"
+	pass "systemd-networkd leaves it alone"
+fi
+tc qdisc show dev "$access_point" | grep -q blackhole || die "the host is not kept silent on $access_point"
+pass "the host is still kept silent there"
 
 sudo niac simulation stop air >/dev/null || die "the scenario did not stop"
 ! iw dev | grep -q 'Interface niac' || die "the access point outlived the stop"

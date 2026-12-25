@@ -25,6 +25,7 @@ type Packet struct {
 	hostEgressNetwork    string
 	VLAN                 int  // -1 if no VLAN
 	VLANTagged           bool // true when the received wire frame carried 802.1Q
+	onAir                bool // received from a Wi-Fi client
 	fabricReplySourceMAC net.HardwareAddr
 	fabricFirstHopIP     net.IP
 	fabricFirstHopMAC    net.HardwareAddr

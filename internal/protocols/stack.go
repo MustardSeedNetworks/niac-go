@@ -89,6 +89,7 @@ type Stack struct {
 	// Packet queues
 	sendQueue chan *Packet
 	recvQueue chan *Packet
+	air       *airSide
 
 	// Protocol handlers
 	arpHandler         *ARPHandler
@@ -295,6 +296,7 @@ func newStack(
 		devices:               NewDeviceTable(),
 		sendQueue:             make(chan *Packet, bufferSize),
 		recvQueue:             make(chan *Packet, bufferSize),
+		air:                   newAirSide(),
 		stats:                 &Statistics{},
 		stopChan:              make(chan struct{}),
 		workers:               supervise.New(nil),

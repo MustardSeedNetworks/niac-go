@@ -3,6 +3,7 @@
 package signon
 
 import (
+	"context"
 	"encoding/binary"
 	"errors"
 	"fmt"
@@ -34,13 +35,52 @@ type fakeRadio struct {
 	asked  int
 	awake  map[string]bool
 	askErr error
+	// traffic is what joined clients send, and ends when the interface goes. taken is another program having it.
+	traffic chan []byte
+	taken   bool
+	// deafen and unplug end the two, once.
+	deafen, unplug func()
 }
 
 func newFakeRadio() *fakeRadio {
-	return &fakeRadio{
+	r := &fakeRadio{
 		frames: make(chan hostradio.Frame), listed: make(map[string]hostradio.Client),
-		silent: make(map[string]time.Duration),
+		silent: make(map[string]time.Duration), traffic: make(chan []byte),
 	}
+	r.deafen = sync.OnceFunc(func() { close(r.frames) })
+	r.unplug = sync.OnceFunc(func() { close(r.traffic) })
+	return r
+}
+
+func (r *fakeRadio) ReceiveTraffic(buffer []byte) (int, error) {
+	frame, open := <-r.traffic
+	if !open {
+		return 0, net.ErrClosed
+	}
+	return copy(buffer, frame), nil
+}
+
+// closes is what the kernel does when the interface goes.
+func (r *fakeRadio) closes() {
+	r.deafen()
+	r.unplug()
+}
+
+func (r *fakeRadio) SendTraffic(frame []byte) error { return r.Send(frame) }
+
+func (r *fakeRadio) takeOver() {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.taken = true
+}
+
+func (r *fakeRadio) Kept(context.Context) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.taken {
+		return hostradio.ErrTakenOver
+	}
+	return nil
 }
 
 func (r *fakeRadio) Receive() (hostradio.Frame, error) {
@@ -101,6 +141,20 @@ func (r *fakeRadio) Silent() (map[string]time.Duration, error) {
 type fakeModel struct {
 	on  map[string]string
 	log []string
+	// onAir holds the radios that have a way to their clients, and carried
+	// what came from there.
+	onAir   map[string]bool
+	carried []string
+}
+
+func newFakeModel() *fakeModel {
+	return &fakeModel{on: make(map[string]string), onAir: make(map[string]bool)}
+}
+
+func (m *fakeModel) RadioOnAir(device, _ string, _ func([]byte) error) { m.onAir[device] = true }
+func (m *fakeModel) RadioOffAir(device, _ string)                      { delete(m.onAir, device) }
+func (m *fakeModel) ReceiveOnAir(device, _ string, frame []byte) {
+	m.carried = append(m.carried, device+" "+string(frame))
 }
 
 func (m *fakeModel) StationJoined(device string, station devicestate.Station) error {
@@ -129,7 +183,7 @@ type office struct {
 
 func openOffice(t *testing.T, accessPoints int) *office {
 	t.Helper()
-	o := &office{model: &fakeModel{on: make(map[string]string)}}
+	o := &office{model: newFakeModel()}
 	posts := make([]Post, 0, accessPoints)
 	for index := range accessPoints {
 		radio := newFakeRadio()
@@ -145,7 +199,7 @@ func openOffice(t *testing.T, accessPoints int) *office {
 	t.Cleanup(func() {
 		o.desk.Close()
 		for _, radio := range o.radios {
-			close(radio.frames)
+			radio.closes()
 		}
 		o.desk.Wait()
 	})
@@ -451,8 +505,8 @@ func TestADeafAccessPointIsNamed(t *testing.T) {
 			Device: "ap-7", Interface: "Dot11Radio0", Radio: radio,
 			Beacon: dot11.Beacon{SSID: "ward", BSSID: bssid(0), Band: dot11.Band24GHz, Channel: 6},
 		}
-		desk := Open(&fakeModel{on: make(map[string]string)}, nil, []Post{post})
-		close(radio.frames)
+		desk := Open(newFakeModel(), nil, []Post{post})
+		radio.closes()
 		synctest.Wait()
 		if failure := desk.Failure(); !strings.Contains(failure, "ap-7") {
 			t.Errorf("failure = %q", failure)
@@ -462,14 +516,63 @@ func TestADeafAccessPointIsNamed(t *testing.T) {
 
 		stopped := newFakeRadio()
 		post.Radio = stopped
-		desk = Open(&fakeModel{on: make(map[string]string)}, nil, []Post{post})
+		desk = Open(newFakeModel(), nil, []Post{post})
 		desk.Close()
-		close(stopped.frames)
+		stopped.closes()
 		desk.Wait()
 		if failure := desk.Failure(); failure != "" {
 			t.Errorf("after a stop: %q", failure)
 		}
 	})
+}
+
+// An access point that is gone takes its clients with it and nothing else.
+func TestALostAccessPoint(t *testing.T) {
+	for name, lose := range map[string]func(r *fakeRadio){
+		"its interface is gone":  func(r *fakeRadio) { r.unplug() },
+		"nothing hears for it":   func(r *fakeRadio) { r.deafen() },
+		"another program has it": (*fakeRadio).takeOver,
+	} {
+		t.Run(name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				o := openOffice(t, 2)
+				o.join(0, clientMAC(1))
+				o.join(1, clientMAC(2))
+				o.radios[0].traffic <- []byte("hello")
+				synctest.Wait()
+				lose(o.radios[0])
+				time.Sleep(silenceCheck)
+				synctest.Wait()
+				onlyTheSecondServes(t, o)
+			})
+		})
+	}
+}
+
+func onlyTheSecondServes(t *testing.T, o *office) {
+	t.Helper()
+	if !slices.Equal(o.model.carried, []string{"ap-0 hello"}) {
+		t.Errorf("the simulation was handed %q", o.model.carried)
+	}
+	if want := map[string]string{clientMAC(2).String(): "ap-1"}; !maps.Equal(o.model.on, want) {
+		t.Errorf("listed are %v, want %v", o.model.on, want)
+	}
+	if want := map[string]bool{"ap-1": true}; !maps.Equal(o.model.onAir, want) {
+		t.Errorf("on the air are %v, want %v", o.model.onAir, want)
+	}
+	if got := o.desk.Failure(); !strings.Contains(got, "ap-0") || strings.Contains(got, "ap-1") {
+		t.Errorf("failure = %q", got)
+	}
+	before := len(o.radios[0].sent)
+	o.desk.handle(o.desk.posts[0], hostradio.Frame{
+		Data: frame(dot11.Authentication, 0, clientMAC(3), 0, 0, 1, 0, 0, 0),
+	}, time.Now())
+	if len(o.radios[0].sent) != before {
+		t.Error("it still answers")
+	}
+	if sent := o.join(1, clientMAC(3)); status(t, sent, associationStatus) != 0 {
+		t.Error("the other access point stopped serving")
+	}
 }
 
 func TestStrangersAndGoodbye(t *testing.T) {
@@ -483,12 +586,12 @@ func TestStrangersAndGoodbye(t *testing.T) {
 		}
 	})
 	radio := newFakeRadio()
-	desk := Open(&fakeModel{on: make(map[string]string)}, nil, []Post{{
+	desk := Open(newFakeModel(), nil, []Post{{
 		Device: "ap", Radio: radio,
 		Beacon: dot11.Beacon{SSID: "ward", BSSID: bssid(0), Band: dot11.Band24GHz, Channel: 6},
 	}})
 	desk.Close()
-	close(radio.frames)
+	radio.closes()
 	desk.Wait()
 	if len(radio.sent) != 1 || radio.sent[0][4] != 0xff {
 		t.Errorf("a stop sent % x, want one goodbye to everyone", radio.sent)

@@ -47,7 +47,7 @@ func assertSTPScenarioSegment(t *testing.T, kind string) {
 			t.Errorf("%s: VLAN=%d, want authored device on segment %d", kind, vlan, segment.Tag)
 			continue
 		}
-		assertTaggedFrame(t, frame, segment.Tag)
+		assertTaggedFrame(t, insertDot1Q(frame, vlan), segment.Tag)
 	}
 }
 

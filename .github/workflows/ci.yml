@@ -882,7 +882,7 @@ jobs:
         with:
           attempts: ${{ startsWith(github.head_ref, 'release-please') && '3' || '2' }}
           retry-delay-seconds: ${{ startsWith(github.head_ref, 'release-please') && '90' || '10' }}
-          packages: libpcap-dev iw rfkill wpasupplicant snmp ethtool tcpdump
+          packages: libpcap-dev iw rfkill wpasupplicant snmp ethtool tcpdump udhcpc bind9-dnsutils
 
       # The runner loads its Wi-Fi core at boot, before iw brings the table of
       # what each country allows, so the kernel has to read that again.
@@ -908,6 +908,11 @@ jobs:
 
       - name: Ask a client that sleeps
         run: go test -exec sudo -tags realdaemon -count=1 -v ./tests/integration/ -run SleepingClient
+
+      - name: Run it beside systemd-networkd
+        env:
+          NIAC_BIN: ${{ github.workspace }}/niac-radios
+        run: go test -tags realdaemon -count=1 -v ./tests/integration/ -run NetworkdRadio
 
       - name: Install NetworkManager
         uses: MustardSeedNetworks/.github/.github/actions/apt-install@c9e753a35c3b23facbd437c4254d2376d61ab961 # v1.40.0

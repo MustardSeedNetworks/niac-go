@@ -37,7 +37,7 @@ func (d *Daemon) PreflightSimulation(req api.SimulationRequest) (_ fabric.Report
 		return report, err
 	}
 	d.mu.RLock()
-	radios, radioErr := d.assignRadios(req, cfg, e2eDryRunSimulation())
+	radios, radioErr := d.assignRadios(req, cfg, &report.Topology, e2eDryRunSimulation())
 	d.mu.RUnlock()
 	if refusal, ok := apierr.As(radioErr); ok {
 		diagnostic := hostInterfaceDiagnostic(refusal)

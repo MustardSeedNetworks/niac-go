@@ -84,9 +84,14 @@ func goldenMAC(address string) net.HardwareAddr {
 	return mac
 }
 
-func goldenFrame(to string, kind layers.EthernetType, parts ...gopacket.SerializableLayer) []byte {
+// goldenHost is a real client: the wired one, or another beside it.
+type goldenHost struct{ mac, lease string }
+
+func wiredHost() goldenHost { return goldenHost{mac: goldenClient, lease: goldenLease} }
+
+func (h goldenHost) frame(to string, kind layers.EthernetType, parts ...gopacket.SerializableLayer) []byte {
 	buffer := gopacket.NewSerializeBuffer()
-	ethernet := &layers.Ethernet{SrcMAC: goldenMAC(goldenClient), DstMAC: goldenMAC(to), EthernetType: kind}
+	ethernet := &layers.Ethernet{SrcMAC: goldenMAC(h.mac), DstMAC: goldenMAC(to), EthernetType: kind}
 	if err := gopacket.SerializeLayers(buffer, gopacket.SerializeOptions{FixLengths: true, ComputeChecksums: true},
 		append([]gopacket.SerializableLayer{ethernet}, parts...)...); err != nil {
 		panic(err)
@@ -94,7 +99,7 @@ func goldenFrame(to string, kind layers.EthernetType, parts ...gopacket.Serializ
 	return bytes.Clone(buffer.Bytes())
 }
 
-func goldenUDP(to, source, target string, ttl uint8, from, port uint16, payload []byte) []byte {
+func (h goldenHost) udp(to, source, target string, ttl uint8, from, port uint16, payload []byte) []byte {
 	ip := &layers.IPv4{
 		Version: 4, TTL: ttl, Id: 7, Protocol: layers.IPProtocolUDP,
 		SrcIP: net.ParseIP(source).To4(), DstIP: net.ParseIP(target).To4(),
@@ -103,10 +108,10 @@ func goldenUDP(to, source, target string, ttl uint8, from, port uint16, payload 
 	if err := udp.SetNetworkLayerForChecksum(ip); err != nil {
 		panic(err)
 	}
-	return goldenFrame(to, layers.EthernetTypeIPv4, ip, udp, gopacket.Payload(payload))
+	return h.frame(to, layers.EthernetTypeIPv4, ip, udp, gopacket.Payload(payload))
 }
 
-func goldenDHCP(kind layers.DHCPMsgType, options ...layers.DHCPOption) []byte {
+func (h goldenHost) dhcp(kind layers.DHCPMsgType, options ...layers.DHCPOption) []byte {
 	message := &layers.DHCPv4{
 		Operation:    layers.DHCPOpRequest,
 		HardwareType: layers.LinkTypeEthernet,
@@ -116,7 +121,7 @@ func goldenDHCP(kind layers.DHCPMsgType, options ...layers.DHCPOption) []byte {
 		YourClientIP: net.IPv4zero,
 		NextServerIP: net.IPv4zero,
 		RelayAgentIP: net.IPv4zero,
-		ClientHWAddr: goldenMAC(goldenClient),
+		ClientHWAddr: goldenMAC(h.mac),
 		Options: append(
 			layers.DHCPOptions{layers.NewDHCPOption(layers.DHCPOptMessageType, []byte{byte(kind)})},
 			options...),
@@ -125,29 +130,29 @@ func goldenDHCP(kind layers.DHCPMsgType, options ...layers.DHCPOption) []byte {
 	if err := message.SerializeTo(buffer, gopacket.SerializeOptions{FixLengths: true}); err != nil {
 		panic(err)
 	}
-	return goldenUDP("ff:ff:ff:ff:ff:ff", "0.0.0.0", "255.255.255.255", 64, 68, 67, buffer.Bytes())
+	return h.udp("ff:ff:ff:ff:ff:ff", "0.0.0.0", "255.255.255.255", 64, 68, 67, buffer.Bytes())
 }
 
-func goldenPing(to, target string) []byte {
-	return goldenFrame(to, layers.EthernetTypeIPv4,
+func (h goldenHost) ping(to, target string) []byte {
+	return h.frame(to, layers.EthernetTypeIPv4,
 		&layers.IPv4{
 			Version: 4, TTL: 64, Id: 7, Protocol: layers.IPProtocolICMPv4,
-			SrcIP: net.ParseIP(goldenLease).To4(), DstIP: net.ParseIP(target).To4(),
+			SrcIP: net.ParseIP(h.lease).To4(), DstIP: net.ParseIP(target).To4(),
 		},
 		&layers.ICMPv4{TypeCode: layers.CreateICMPv4TypeCode(layers.ICMPv4TypeEchoRequest, 0), Id: 9, Seq: 1},
 		gopacket.Payload("wired golden ping"))
 }
 
-func goldenARP(target string) []byte {
-	return goldenFrame("ff:ff:ff:ff:ff:ff", layers.EthernetTypeARP, &layers.ARP{
+func (h goldenHost) arp(target string) []byte {
+	return h.frame("ff:ff:ff:ff:ff:ff", layers.EthernetTypeARP, &layers.ARP{
 		AddrType: layers.LinkTypeEthernet, Protocol: layers.EthernetTypeIPv4, HwAddressSize: 6, ProtAddressSize: 4,
-		Operation: layers.ARPRequest, SourceHwAddress: goldenMAC(goldenClient),
-		SourceProtAddress: net.ParseIP(goldenLease).To4(), DstHwAddress: make([]byte, 6),
+		Operation: layers.ARPRequest, SourceHwAddress: goldenMAC(h.mac),
+		SourceProtAddress: net.ParseIP(h.lease).To4(), DstHwAddress: make([]byte, 6),
 		DstProtAddress: net.ParseIP(target).To4(),
 	})
 }
 
-func goldenDNS(name string) []byte {
+func (h goldenHost) dns(name string) []byte {
 	buffer := gopacket.NewSerializeBuffer()
 	query := &layers.DNS{ID: 0x4321, RD: true, Questions: []layers.DNSQuestion{
 		{Name: []byte(name), Type: layers.DNSTypeA, Class: layers.DNSClassIN},
@@ -155,10 +160,10 @@ func goldenDNS(name string) []byte {
 	if err := query.SerializeTo(buffer, gopacket.SerializeOptions{FixLengths: true}); err != nil {
 		panic(err)
 	}
-	return goldenUDP(goldenRouter, goldenLease, goldenServer, 64, 40000, 53, buffer.Bytes())
+	return h.udp(goldenRouter, h.lease, goldenServer, 64, 40000, 53, buffer.Bytes())
 }
 
-func goldenGetNext(id uint32, oid string) []byte {
+func (h goldenHost) getNext(id uint32, oid string) []byte {
 	packet := gosnmp.SnmpPacket{
 		Version: gosnmp.Version2c, Community: "public", PDUType: gosnmp.GetNextRequest, RequestID: id,
 		Variables: []gosnmp.SnmpPDU{{Name: oid, Type: gosnmp.Null}},
@@ -167,7 +172,7 @@ func goldenGetNext(id uint32, oid string) []byte {
 	if err != nil {
 		panic(err)
 	}
-	return goldenUDP(goldenRouter, goldenLease, "192.0.2.1", 64, 40001, 161, payload)
+	return h.udp(goldenRouter, h.lease, "192.0.2.1", 64, 40001, 161, payload)
 }
 
 type goldenStep struct {
@@ -177,31 +182,31 @@ type goldenStep struct {
 }
 
 // goldenConversation is a wired client from the plug to a minute of listening.
-func goldenConversation() []goldenStep {
+func (h goldenHost) conversation() []goldenStep {
 	const answer = 200 * time.Millisecond
 	lease := []layers.DHCPOption{
-		layers.NewDHCPOption(layers.DHCPOptRequestIP, net.ParseIP(goldenLease).To4()),
+		layers.NewDHCPOption(layers.DHCPOptRequestIP, net.ParseIP(h.lease).To4()),
 		layers.NewDHCPOption(layers.DHCPOptServerID, net.ParseIP("192.0.2.1").To4()),
 	}
 	steps := []goldenStep{
 		{"plugged in", nil, answer},
-		{"dhcp discover", goldenDHCP(layers.DHCPMsgTypeDiscover), answer},
-		{"dhcp request", goldenDHCP(layers.DHCPMsgTypeRequest, lease...), answer},
-		{"arp router", goldenARP("192.0.2.1"), answer},
-		{"arp access point", goldenARP("192.0.2.3"), answer},
-		{"arp nobody", goldenARP("192.0.2.77"), answer},
-		{"ping router", goldenPing(goldenRouter, "192.0.2.1"), answer},
-		{"ping server", goldenPing(goldenRouter, goldenServer), answer},
-		{"dns", goldenDNS("srv-01.ward.example"), answer},
-		{"dns unknown", goldenDNS("nobody.ward.example"), answer},
+		{"dhcp discover", h.dhcp(layers.DHCPMsgTypeDiscover), answer},
+		{"dhcp request", h.dhcp(layers.DHCPMsgTypeRequest, lease...), answer},
+		{"arp router", h.arp("192.0.2.1"), answer},
+		{"arp access point", h.arp("192.0.2.3"), answer},
+		{"arp nobody", h.arp("192.0.2.77"), answer},
+		{"ping router", h.ping(goldenRouter, "192.0.2.1"), answer},
+		{"ping server", h.ping(goldenRouter, goldenServer), answer},
+		{"dns", h.dns("srv-01.ward.example"), answer},
+		{"dns unknown", h.dns("nobody.ward.example"), answer},
 		{
 			"traceroute hop 1",
-			goldenUDP(goldenRouter, goldenLease, goldenServer, 1, 40002, 33434, []byte("hop")),
+			h.udp(goldenRouter, h.lease, goldenServer, 1, 40002, 33434, []byte("hop")),
 			answer,
 		},
 		{
 			"traceroute hop 2",
-			goldenUDP(goldenRouter, goldenLease, goldenServer, 2, 40002, 33435, []byte("hop")),
+			h.udp(goldenRouter, h.lease, goldenServer, 2, 40002, 33435, []byte("hop")),
 			answer,
 		},
 	}
@@ -209,7 +214,7 @@ func goldenConversation() []goldenStep {
 		".1.3.6.1.2.1.1", ".1.3.6.1.2.1.1.1.0", ".1.3.6.1.2.1.1.4.0", ".1.3.6.1.2.1.2.1", ".1.3.6.1.2.1.2.2.1.2.1",
 		".1.3.6.1.2.1.4.22.1.2",
 	} {
-		steps = append(steps, goldenStep{"snmp getnext " + oid, goldenGetNext(uint32(index)+1, oid), answer})
+		steps = append(steps, goldenStep{"snmp getnext " + oid, h.getNext(uint32(index)+1, oid), answer})
 	}
 	return append(steps, goldenStep{"listen for a minute", nil, time.Minute})
 }
@@ -240,11 +245,15 @@ func goldenStack(t *testing.T, transport PacketTransport, mode fabric.Attachment
 // playGolden has the conversation on the wire and writes down every frame the
 // stack sends there, in order. Announcements that fall on the same instant
 // have no order of their own, so those are sorted.
-func playGolden(wire *recordingWire, mode fabric.AttachmentMode) string {
+// Meanwhile is called right after the wired client spoke. Frames that ours says
+// are somebody else's are left out.
+func playGolden(
+	wire *recordingWire, mode fabric.AttachmentMode, meanwhile func(step int), ours func(frame []byte) bool,
+) string {
 	var record strings.Builder
 	// Off the grid of the stack's own timers, so none falls on a boundary.
 	time.Sleep(7 * time.Millisecond)
-	for _, step := range goldenConversation() {
+	for index, step := range wiredHost().conversation() {
 		fmt.Fprintf(&record, "> %s\n", step.name)
 		if frame := step.frame; frame != nil {
 			if mode == fabric.ModeTrunk {
@@ -252,22 +261,27 @@ func playGolden(wire *recordingWire, mode fabric.AttachmentMode) string {
 			}
 			wire.say(frame)
 		}
+		meanwhile(index)
 		for start := time.Now(); time.Since(start) < step.wait; {
 			time.Sleep(answerSlice)
 			synctest.Wait()
-			heard := make([]string, 0)
-			for _, frame := range wire.heard() {
-				heard = append(heard, hex.EncodeToString(frame))
-			}
-			if step.frame == nil {
-				slices.Sort(heard)
-			}
-			for _, frame := range heard {
-				fmt.Fprintf(&record, "< %s\n", frame)
-			}
+			record.WriteString(writtenDown(wire.heard(), ours, step.frame == nil))
 		}
 	}
 	return record.String()
+}
+
+func writtenDown(heard [][]byte, ours func(frame []byte) bool, sorted bool) string {
+	lines := make([]string, 0, len(heard))
+	for _, frame := range heard {
+		if ours(frame) {
+			lines = append(lines, "< "+hex.EncodeToString(frame)+"\n")
+		}
+	}
+	if sorted {
+		slices.Sort(lines)
+	}
+	return strings.Join(lines, "")
 }
 
 const answerSlice = 50 * time.Millisecond
@@ -288,7 +302,7 @@ func TestWiredAnswersStayTheSame(t *testing.T) {
 					t.Fatal(err)
 				}
 				defer stack.Stop()
-				got = playGolden(wire, mode)
+				got = playGolden(wire, mode, func(int) {}, func([]byte) bool { return true })
 			})
 			compareGolden(t, string(mode), got)
 		})

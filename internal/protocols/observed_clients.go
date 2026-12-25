@@ -26,9 +26,10 @@ const maxObservedClients = 4096
 // contributes here instead, which makes this the answer to "who is attached to
 // this scenario right now".
 //
-// Device and Interface name the pool port the client is plugged into. Both are
-// empty when the session's attachment names a network rather than a pool, or
-// when every port of the pool was already taken.
+// Device and Interface name the pool port the client is plugged into, or the
+// access point and radio it joined over the air. Both are empty for a wired one
+// when the session's attachment names a network rather than a pool, or when
+// every port of the pool was already taken.
 type ObservedClient struct {
 	MAC       string `json:"mac"`
 	IP        string `json:"ip,omitempty"`
@@ -40,6 +41,8 @@ type ObservedClient struct {
 	LastSeen  time.Time `json:"lastSeen"`
 	ExpireAt  time.Time `json:"expireAt"`
 	Frames    uint64    `json:"frames"`
+
+	onAir bool // its last frame came by Wi-Fi
 }
 
 type observedClientTable struct {
@@ -65,7 +68,7 @@ func newObservedClientTable() *observedClientTable {
 //
 // A full table takes no new client and observe reports false, except for one
 // that has a pool port: there are only as many of those as the pool has ports.
-func (t *observedClientTable) observe(mac net.HardwareAddr, ip net.IP, vlan int, placed bool) bool {
+func (t *observedClientTable) observe(mac net.HardwareAddr, ip net.IP, vlan int, placed, onAir bool) bool {
 	key := mac.String()
 	now := t.now()
 
@@ -85,6 +88,7 @@ func (t *observedClientTable) observe(mac net.HardwareAddr, ip net.IP, vlan int,
 	entry.ExpireAt = now.Add(observedClientTTL)
 	entry.Frames++
 	entry.VLAN = vlan
+	entry.onAir = onAir
 
 	if len(ip) > 0 && rankOf(ip) >= rankOf(net.ParseIP(entry.IP)) {
 		entry.IP = ip.String()
@@ -114,6 +118,14 @@ func rankOf(ip net.IP) addressRank {
 	default:
 		return rankIPv6Routable
 	}
+}
+
+// onWire reports whether mac is a client that was last heard on the wire.
+func (t *observedClientTable) onWire(mac string) bool {
+	t.mu.RLock()
+	defer t.mu.RUnlock()
+	entry, seen := t.entries[mac]
+	return seen && !entry.onAir
 }
 
 func (t *observedClientTable) cleanupExpired() {
@@ -160,10 +172,14 @@ func (s *Stack) GetObservedClients() []ObservedClient {
 	s.reloadMu.RLock()
 	defer s.reloadMu.RUnlock()
 
-	if s.fabric == nil || s.fabric.placement == nil {
-		return clients
-	}
 	for i := range clients {
+		if radio, onAir := s.air.at(clients[i].MAC); onAir {
+			clients[i].Device, clients[i].Interface = radio.device, radio.iface
+			continue
+		}
+		if s.fabric == nil || s.fabric.placement == nil {
+			continue
+		}
 		if port, ok := s.fabric.placement.lookup(clients[i].MAC); ok {
 			clients[i].Device = port.Device
 			clients[i].Interface = port.Interface
@@ -200,16 +216,19 @@ func (s *Stack) recordObservedClient(pkt *Packet) {
 	// Packet.VLAN is -1 for an untagged frame, a parser sentinel rather than a
 	// VLAN; reporting it would tell a consumer the client sits on VLAN -1.
 	vlan := 0
-	if pkt.VLANTagged {
+	if pkt.VLANTagged && !pkt.onAir {
 		vlan = pkt.VLAN
 	}
 
-	s.placeObservedClient(src)
-	placed := false
-	if s.fabric != nil && s.fabric.placement != nil {
+	placed := pkt.onAir // there are only as many as the radios take
+	if !pkt.onAir {
+		s.air.heardOnWire(src)
+		s.placeObservedClient(src)
+	}
+	if !pkt.onAir && s.fabric != nil && s.fabric.placement != nil {
 		_, placed = s.fabric.placement.lookup(src.String())
 	}
-	if !s.observedClients.observe(src, sourceAddressClaimedBy(pkt), vlan, placed) {
+	if !s.observedClients.observe(src, sourceAddressClaimedBy(pkt), vlan, placed, pkt.onAir) {
 		s.recordUnlistedClientFrame()
 	}
 }

@@ -3070,11 +3070,11 @@ func TestStackParseReceivedPacket(t *testing.T) {
 func TestStackQueuePacket(t *testing.T) {
 	stack := newTestStackInternal(t)
 	pkt := &Packet{Buffer: make([]byte, 14), Length: 14, SerialNumber: 1}
-	stack.queuePacket(pkt) // Should not panic
+	stack.queuePacket(stack.recvQueue, pkt) // Should not panic
 
 	// Fill the queue
 	for range DefaultQueueBufferSize + 10 {
-		stack.queuePacket(pkt)
+		stack.queuePacket(stack.recvQueue, pkt)
 	}
 	// Should still not panic even when full
 }

@@ -22,6 +22,10 @@ func (noLedger) Raised(hostradio.Link) error  { return nil }
 
 type noModel struct{}
 
+func (noModel) RadioOnAir(string, string, func([]byte) error) {}
+func (noModel) RadioOffAir(string, string)                    {}
+func (noModel) ReceiveOnAir(string, string, []byte)           {}
+
 func (noModel) StationJoined(string, devicestate.Station) error         { return nil }
 func (noModel) StationLeft(string, string, devicestate.EventKind) error { return nil }
 

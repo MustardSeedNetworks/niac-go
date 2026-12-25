@@ -94,7 +94,7 @@ func startHostRadio(
 // could not go on air, before anything is started. A dry run has no radios to
 // look at. Caller holds d.mu.
 func (d *Daemon) assignRadios(
-	req api.SimulationRequest, cfg *config.Config, dryRun bool,
+	req api.SimulationRequest, cfg *config.Config, topology *fabric.Topology, dryRun bool,
 ) ([]assignedRadio, error) {
 	assigned := make([]assignedRadio, 0, len(req.Radios))
 	hosts := map[string]bool{req.Interface: true}
@@ -116,6 +116,9 @@ func (d *Daemon) assignRadios(
 				"Give each radio a Wi-Fi interface of its own, apart from the scenario's interface.")
 		}
 		authored[key], hosts[binding.HostInterface] = true, true
+		if err = radioNetworkRefusal(cfg, topology, binding.Device); err != nil {
+			return nil, err
+		}
 		beacon, ap, err := accessPoint(radio, binding.HostInterface)
 		if err != nil {
 			return nil, err
@@ -149,6 +152,35 @@ func authoredRadio(cfg *config.Config, binding api.RadioBinding) (config.WiFiRad
 	return config.WiFiRadio{}, apierr.Invalid(radiosField,
 		fmt.Sprintf("The scenario has no radio %s on a device %s.", binding.Interface, binding.Device),
 		"Name a device with a `wifi` block and the interface of one of its radios.")
+}
+
+// radioNetworkRefusal reports why the clients of this access point would reach
+// nothing. An access point puts them on the network its cable is on, and a
+// session carries real traffic for one network only, the one it is attached to.
+func radioNetworkRefusal(cfg *config.Config, topology *fabric.Topology, device string) error {
+	if !fabric.IsRouted(cfg) {
+		tagged := func(device config.Device) bool { return device.VLAN > 0 }
+		if len(cfg.Segments) == 0 && !slices.ContainsFunc(cfg.Devices, tagged) {
+			return nil
+		}
+		return apierr.Invalid(
+			radiosField,
+			"This scenario sorts its devices by VLAN, and Wi-Fi clients send without one, so nothing would answer them.",
+			"Author `networks` and an `attachments` entry on the access point's network, and start with that attachment.",
+		)
+	}
+	if topology.Binding.Network == "" {
+		return nil // the scenario itself was refused, which a check reports beside this
+	}
+	for _, iface := range topology.Interfaces {
+		if iface.Device == device && iface.Network == topology.Binding.Network {
+			return nil
+		}
+	}
+	return apierr.Invalid(radiosField,
+		fmt.Sprintf("%s has no interface on network %s, the one this start is attached to, so its Wi-Fi clients "+
+			"would reach nothing.", device, topology.Binding.Network),
+		"Give the access point an address on that network, or start with an attachment on the access point's network.")
 }
 
 func accessPoint(radio config.WiFiRadio, host string) (dot11.Beacon, hostradio.AccessPoint, error) {
@@ -338,7 +370,7 @@ func scenarioAddresses(cfg *config.Config) map[string]bool {
 func (d *Daemon) startResourcesAndRadios(
 	req api.SimulationRequest, cfg *config.Config, topology *fabric.Topology, dryRun bool, restore restoreRuntimeState,
 ) (simulationResources, error) {
-	radios, err := d.assignRadios(req, cfg, dryRun)
+	radios, err := d.assignRadios(req, cfg, topology, dryRun)
 	if err != nil {
 		return simulationResources{}, err
 	}

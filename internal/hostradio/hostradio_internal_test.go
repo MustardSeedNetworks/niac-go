@@ -92,6 +92,10 @@ func (s fakeServing) silent(context.Context) (map[string]time.Duration, error) {
 	return map[string]time.Duration{}, nil
 }
 
+func (s fakeServing) receiveTraffic([]byte) (int, error) { return 0, nil }
+
+func (s fakeServing) sendTraffic([]byte) error { return nil }
+
 func (s fakeServing) remove(context.Context) error { return s.host.step("remove " + s.ssid) }
 
 func (f *fakeHost) Lowered(link Link) error {

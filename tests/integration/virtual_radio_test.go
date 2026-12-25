@@ -37,6 +37,7 @@ func threeRadios() []airRadio {
 type radioDaemon struct {
 	niac, home, certs string
 	wire              string // the interface the scenario runs on
+	attachment        string // for a scenario that names one
 	env, connect      []string
 	crash             func()
 }
@@ -96,6 +97,9 @@ func (d *radioDaemon) launch(t *testing.T) {
 // start returns what the command said and whether the scenario started.
 func (d *radioDaemon) start(radios []airRadio) (string, bool) {
 	args := []string{"simulation", "start", "-i", d.wire, "--config", "air.yaml", "--session", "air"}
+	if d.attachment != "" {
+		args = append(args, "--attachment", d.attachment)
+	}
 	for index, radio := range radios {
 		args = append(args, "--radio", fmt.Sprintf("ap-%d/Dot11Radio0=%s", index, radio.host))
 	}
