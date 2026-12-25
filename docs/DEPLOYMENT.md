@@ -142,8 +142,21 @@ The Linux and macOS services keep to the package's directory and do not start wi
 another one (`HOME` or `NIAC_LIBRARY_ROOT` in the service's own settings): an
 update copies and restores the package's directory, and would miss theirs. To keep
 the data on another disk, mount the disk at `/var/lib/niac`, or bind a directory
-there (`sudo mount --bind /your/directory /var/lib/niac`, and the same in
-`/etc/fstab`). On macOS, changes to `/Library/LaunchDaemons/com.niac.plist` are
+there with `sudo mount --bind /your/directory /var/lib/niac` and this line in
+`/etc/fstab`:
+
+```text
+/your/directory /var/lib/niac none bind,nofail,x-systemd.requires-mounts-for=/your/directory 0 0
+```
+
+The disk needs a line of its own in `/etc/fstab`.
+The last option lets the bind wait for the disk: without the disk NIAC does not start,
+instead of starting on an empty directory. `nofail`, here and in the disk's own line,
+lets the rest of the system start without it. Once the disk is back, run
+`sudo systemctl start niac`. A symbolic link in
+place of the directory is not supported.
+
+On macOS, changes to `/Library/LaunchDaemons/com.niac.plist` are
 replaced by the next update.
 
 The setup code is `<data directory>/auth-setup/setup-code`; the setup page and
@@ -490,6 +503,9 @@ in the service's environment moves the library alone, and `NIAC_STORAGE_PATH` th
 run history. The MSI gives that directory a protected ACL that admits
 only SYSTEM and Administrators. Because only Administrators can read it, run
 `niac` commands that talk to the service from an elevated shell.
+
+On Windows, a link (symbolic link or junction) inside the data folder isn't
+supported: the service doesn't start with one, and an update is refused.
 
 Releases up to 0.161.0 kept the run history, the library and the simulated
 devices' SSH host keys in the system account's profile, in
