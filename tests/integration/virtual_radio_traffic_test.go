@@ -162,7 +162,10 @@ func (d *radioDaemon) status(t *testing.T) string {
 	t.Helper()
 	command := exec.Command(d.niac, append([]string{"status"}, d.connect...)...)
 	command.Env = d.env
-	out, _ := command.CombinedOutput() // a degraded session may fail it, and says why
+	out, err := command.CombinedOutput()
+	if err != nil {
+		t.Fatalf("status: %v\n%s", err, out)
+	}
 	return string(out)
 }
 

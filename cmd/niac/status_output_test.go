@@ -2,6 +2,7 @@ package main
 
 import (
 	"errors"
+	"strings"
 	"testing"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/cliclient"
@@ -67,7 +68,7 @@ func TestOutputSuccessText(t *testing.T) {
 		PacketsRX:   10000,
 		PacketsTX:   20000,
 	}
-	outputSuccess(status, false)
+	outputSuccess(status, nil, false)
 }
 
 func TestOutputSuccessJSON(t *testing.T) {
@@ -86,7 +87,7 @@ func TestOutputSuccessJSON(t *testing.T) {
 		PacketsRX:   10000,
 		PacketsTX:   20000,
 	}
-	outputSuccess(status, true)
+	outputSuccess(status, nil, true)
 }
 
 func TestPrintHumanStatus(t *testing.T) {
@@ -150,4 +151,22 @@ func TestOutputStatusJSON(t *testing.T) {
 		}
 	}()
 	outputStatusJSON(data)
+}
+
+// A scenario that lost something still runs, so the status has to say it.
+func TestStatusNamesADegradedScenario(t *testing.T) {
+	result := statusResult{status: &cliclient.Runtime{Running: true}, sessions: []cliclient.Session{
+		{SessionID: "ward", Running: true, DegradedReason: "ap-1 is off the air"}, {SessionID: "lab", Running: true},
+	}}
+	for _, jsonOutput := range []bool{false, true} {
+		out := captureStdout(t, func() { outputResult(result, jsonOutput) })
+		if !strings.Contains(out, "ap-1 is off the air") || !strings.Contains(out, "ward") ||
+			strings.Contains(out, "lab") {
+			t.Errorf("JSON %v:\n%s", jsonOutput, out)
+		}
+	}
+	result.sessions = nil
+	if out := captureStdout(t, func() { outputResult(result, true) }); strings.Contains(out, "degraded") {
+		t.Errorf("a healthy scenario:\n%s", out)
+	}
 }

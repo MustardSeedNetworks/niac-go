@@ -33,6 +33,8 @@ type Session struct {
 	Running      bool   `json:"running"`
 	PhysicalVLAN int    `json:"physicalVlan"`
 	DeviceCount  int    `json:"deviceCount"`
+	// DegradedReason says what a running scenario can no longer do.
+	DegradedReason string `json:"degradedReason,omitempty"`
 }
 
 type simulationState struct {
