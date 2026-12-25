@@ -22,6 +22,12 @@ import (
 
 const radiosField = "radios"
 
+// The 5 GHz channels shared with radar.
+const (
+	firstRadarChannel = 52
+	lastRadarChannel  = 144
+)
+
 // radioOnAir is a started access point; hostradio.Running outside tests.
 type radioOnAir interface{ Close() error }
 
@@ -116,6 +122,12 @@ func accessPoint(radio config.WiFiRadio, host string) (hostradio.AccessPoint, er
 		return hostradio.AccessPoint{}, fmt.Errorf("BSSID of %s: %w", radio.Interface, err)
 	}
 	band := dot11.Band(radio.Band)
+	if band == dot11.Band5GHz && radio.Channel >= firstRadarChannel && radio.Channel <= lastRadarChannel {
+		return hostradio.AccessPoint{}, apierr.Invalid(radiosField,
+			fmt.Sprintf("Channel %d needs a check for radar before an access point may use it, which NIAC does not do.",
+				radio.Channel),
+			"Author a 5 GHz channel from 36 to 48 or from 149 up.")
+	}
 	frequency, err := dot11.FrequencyMHz(band, radio.Channel)
 	if err != nil {
 		return hostradio.AccessPoint{}, apierr.Invalid(radiosField,
@@ -175,6 +187,10 @@ func hostRadioRefusal(host string, err error) error {
 	case errors.Is(err, hostradio.ErrNoAccessPoint):
 		return refuse(apierr.Precondition, fmt.Sprintf("The radio of %s cannot be an access point.", host),
 			"Use an adapter whose driver supports it: `iw phy` lists AP under supported interface modes.")
+	case errors.Is(err, hostradio.ErrSwitchedOff):
+		return refuse(apierr.Precondition, fmt.Sprintf("The radio of %s is switched off.", host),
+			"Switch it on with `rfkill unblock wifi`, or with the key or switch of this computer: "+
+				"`rfkill list` shows which one holds it.")
 	case errors.Is(err, hostradio.ErrChannelRefused):
 		return refuse(apierr.Precondition, fmt.Sprintf("%s may not send on the authored channel: %v.", host, err),
 			"The adapter lacks the channel, or this host's Wi-Fi country does not allow it. NIAC does not "+

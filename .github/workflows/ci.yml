@@ -877,7 +877,7 @@ jobs:
         with:
           attempts: ${{ startsWith(github.head_ref, 'release-please') && '3' || '2' }}
           retry-delay-seconds: ${{ startsWith(github.head_ref, 'release-please') && '90' || '10' }}
-          packages: libpcap-dev iw
+          packages: libpcap-dev iw rfkill
 
       # The runner loads its Wi-Fi core at boot, before iw brings the table of
       # what each country allows, so the kernel has to read that again.
@@ -900,6 +900,19 @@ jobs:
         env:
           NIAC_BIN: ${{ github.workspace }}/niac-radios
         run: go test -tags realdaemon -count=1 -v ./tests/integration/ -run VirtualRadio
+
+      - name: Install NetworkManager
+        uses: MustardSeedNetworks/.github/.github/actions/apt-install@c9e753a35c3b23facbd437c4254d2376d61ab961 # v1.40.0
+        timeout-minutes: 20
+        with:
+          packages: network-manager wpasupplicant
+
+      - name: Run it beside NetworkManager
+        env:
+          NIAC_BIN: ${{ github.workspace }}/niac-radios
+        run: |
+          sudo systemctl start NetworkManager
+          go test -tags realdaemon -count=1 -v ./tests/integration/ -run NetworkManagerRadio
 
   # The Linux daemon runs as niac and records an interface approval through
   # a root helper behind a systemd socket (ADR 0011). Unit tests cover the

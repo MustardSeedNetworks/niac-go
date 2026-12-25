@@ -301,3 +301,61 @@ func setCountry(t *testing.T, country string) {
 	}
 	t.Fatalf("the host did not take country %s:\n%s", country, root(t, "iw", "reg", "get"))
 }
+
+func TestVirtualRadio_SwitchedOffIsRefusedByName(t *testing.T) {
+	useOnce(t)
+	root(t, "rfkill", "block", "wifi")
+	t.Cleanup(func() { root(t, "rfkill", "unblock", "wifi") })
+	radios := threeRadios()[:1]
+	d := newRadioDaemon(t, radios)
+	before := hostRadios(t)
+	if out, ok := d.start(radios); ok || !strings.Contains(out, "is switched off") {
+		t.Errorf("start should name the switch:\n%s", out)
+	}
+	sameHost(t, before)
+}
+
+// NetworkManager runs on most desktops and manages every Wi-Fi interface it
+// sees. Here it manages all but the scanner, as it would on such a host.
+func TestNetworkManagerRadio(t *testing.T) {
+	root(t, "nmcli", "device", "set", scannerRadio, "managed", "no")
+	settled := func(when string) string {
+		var state string
+		for deadline := time.Now().Add(20 * time.Second); time.Now().Before(deadline); time.Sleep(time.Second) {
+			state = root(t, "nmcli", "-t", "-f", "DEVICE,TYPE,STATE", "device")
+			ready := true
+			for _, host := range []string{"wlan0", "wlan1", "wlan2", "wlan3"} {
+				ready = ready && strings.Contains(state, host+":wifi:disconnected")
+			}
+			if ready {
+				break
+			}
+		}
+		t.Logf("%s:\n%s\n%s\n%s", when, state, root(t, "ip", "-br", "link"), root(t, "iw", "dev"))
+		return state
+	}
+	settled("before")
+	radios := threeRadios()
+	d := newRadioDaemon(t, radios)
+	if out, ok := d.start(radios); !ok {
+		t.Fatalf("start refused:\n%s", out)
+	}
+	for range 6 {
+		heard(t, radios)
+		time.Sleep(5 * time.Second)
+	}
+	settled("on air for 30 s")
+	d.stop(t)
+	settled("after the stop")
+	if out, ok := d.start(radios); !ok {
+		t.Fatalf("second start refused:\n%s", out)
+	}
+	heard(t, radios)
+	d.crash()
+	settled("after the crash")
+	d.launch(t)
+	heard(t, radios)
+	d.stop(t)
+	settled("after the next start and stop")
+	t.Log(root(t, "journalctl", "-u", "NetworkManager", "--no-pager", "-o", "cat", "-n", "150"))
+}

@@ -63,9 +63,7 @@ func (nl80211) setUp(link Link, up bool) error {
 	return nil // the adapter was unplugged, and its state went with it
 }
 
-func (nl80211) serve(
-	ctx context.Context, radio uint32, ap AccessPoint,
-) (func(context.Context) error, error) {
+func (nl80211) serve(ctx context.Context, radio uint32, ap AccessPoint) (serving, error) {
 	conn, err := dial(ctx)
 	if err != nil {
 		return nil, err
@@ -75,14 +73,65 @@ func (nl80211) serve(
 		conn.close()
 		return nil, err
 	}
-	remove := func(ctx context.Context) error {
-		defer conn.close()
-		return conn.removeInterface(ctx, added.Index)
-	}
+	onAir := &ownInterface{conn: conn, index: added.Index}
 	if err = conn.startAccessPoint(added, ap); err != nil {
-		return nil, errors.Join(err, remove(ctx))
+		return nil, errors.Join(err, onAir.remove(ctx))
 	}
-	return remove, nil
+	return onAir, nil
+}
+
+func (nl80211) powerPerInterface(ctx context.Context, radio uint32) (bool, error) {
+	conn, err := dial(ctx)
+	if err != nil {
+		return false, err
+	}
+	defer conn.close()
+	// One radio's description comes in several messages.
+	messages, err := conn.do(unix.NL80211_CMD_GET_WIPHY, netlink.Dump, func(e *netlink.AttributeEncoder) {
+		e.Uint32(unix.NL80211_ATTR_WIPHY, radio)
+		e.Flag(unix.NL80211_ATTR_SPLIT_WIPHY_DUMP, true)
+	})
+	if err != nil {
+		return false, fmt.Errorf("read what the radio can do: %w", err)
+	}
+	for _, message := range messages {
+		decoder, decodeErr := netlink.NewAttributeDecoder(message.Data)
+		if decodeErr != nil {
+			return false, decodeErr
+		}
+		for decoder.Next() {
+			if decoder.Type() == unix.NL80211_ATTR_FEATURE_FLAGS {
+				return decoder.Uint32()&unix.NL80211_FEATURE_VIF_TXPOWER != 0, nil
+			}
+		}
+		if err = decoder.Err(); err != nil {
+			return false, err
+		}
+	}
+	return false, nil
+}
+
+// ownInterface is the interface NIAC added, and the conversation it lives by.
+type ownInterface struct {
+	conn  *connection
+	index int
+}
+
+func (o *ownInterface) limitPower(ctx context.Context, dBm int) error {
+	if err := o.conn.bound(ctx); err != nil {
+		return err
+	}
+	_, err := o.conn.do(unix.NL80211_CMD_SET_WIPHY, netlink.Acknowledge, func(e *netlink.AttributeEncoder) {
+		e.Uint32(unix.NL80211_ATTR_IFINDEX, safeconv.Uint32(o.index))
+		e.Uint32(unix.NL80211_ATTR_WIPHY_TX_POWER_SETTING, unix.NL80211_TX_POWER_LIMITED)
+		e.Uint32(unix.NL80211_ATTR_WIPHY_TX_POWER_LEVEL, safeconv.Uint32(dBm*mBmPerDBm))
+	})
+	return err
+}
+
+func (o *ownInterface) remove(ctx context.Context) error {
+	defer o.conn.close()
+	return o.conn.removeInterface(ctx, o.index)
 }
 
 func (w *wireless) readHostState() error {
@@ -228,14 +277,6 @@ func (c *connection) startAccessPoint(added Link, ap AccessPoint) error {
 	if err != nil {
 		return fmt.Errorf("start the access point on %s: %w", ap.Host, err)
 	}
-	_, err = c.do(unix.NL80211_CMD_SET_WIPHY, netlink.Acknowledge, func(e *netlink.AttributeEncoder) {
-		e.Uint32(unix.NL80211_ATTR_IFINDEX, safeconv.Uint32(added.Index))
-		e.Uint32(unix.NL80211_ATTR_WIPHY_TX_POWER_SETTING, unix.NL80211_TX_POWER_LIMITED)
-		e.Uint32(unix.NL80211_ATTR_WIPHY_TX_POWER_LEVEL, safeconv.Uint32(ap.TxPowerDBM*mBmPerDBm))
-	})
-	if err != nil {
-		return fmt.Errorf("set the transmit power on %s: %w", ap.Host, err)
-	}
 	return nil
 }
 
@@ -278,5 +319,9 @@ func setLinkUp(link Link, up bool) error {
 		flags |= unix.IFF_UP
 	}
 	request.SetUint16(flags)
-	return unix.IoctlIfreq(socket, unix.SIOCSIFFLAGS, request)
+	err = unix.IoctlIfreq(socket, unix.SIOCSIFFLAGS, request)
+	if errors.Is(err, unix.ERFKILL) {
+		return ErrSwitchedOff
+	}
+	return err
 }

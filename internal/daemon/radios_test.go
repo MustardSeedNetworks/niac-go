@@ -40,6 +40,7 @@ func radioTestConfig() *config.Config {
 			radio("Dot11Radio0", "00:0c:ce:88:23:c7", "2.4GHz", 6),
 			radio("Dot11Radio1", "00:0c:ce:88:23:c8", "5GHz", 33),
 			radio("Dot11Radio2", "00:0c:ce:88:23:c9", "6GHz", 5),
+			radio("Dot11Radio3", "00:0c:ce:88:23:ca", "5GHz", 100),
 		}}},
 		{Name: "switch"},
 	}}
@@ -86,6 +87,10 @@ func TestAssignRadios(t *testing.T) {
 			radios: []api.RadioBinding{{Device: "ap-1", Interface: "Dot11Radio2", HostInterface: "wlan0"}},
 			code:   apierr.InvalidInput, text: "6 GHz",
 		},
+		"a channel shared with radar": {
+			radios: []api.RadioBinding{{Device: "ap-1", Interface: "Dot11Radio3", HostInterface: "wlan0"}},
+			code:   apierr.InvalidInput, text: "radar",
+		},
 		"one radio twice": {
 			radios: []api.RadioBinding{first, on("wlan1")}, code: apierr.InvalidInput, text: "assigned twice",
 		},
@@ -115,6 +120,10 @@ func TestAssignRadios(t *testing.T) {
 		"not Linux": {
 			radios: []api.RadioBinding{first}, check: hostradio.ErrUnsupported,
 			code: apierr.Precondition, text: "Linux",
+		},
+		"switched off": {
+			radios: []api.RadioBinding{first}, check: hostradio.ErrSwitchedOff,
+			code: apierr.Precondition, text: "switched off",
 		},
 		"no rights": {
 			radios: []api.RadioBinding{first}, check: os.ErrPermission, code: apierr.PermissionDenied, text: "wlan0",

@@ -18,6 +18,8 @@ import (
 	"os"
 	"strings"
 	"time"
+
+	"github.com/MustardSeedNetworks/niac-go/internal/logging"
 )
 
 // Errors a caller tells apart to say what the operator can do.
@@ -33,6 +35,8 @@ var (
 	ErrNoAccessPoint = errors.New("this radio cannot be an access point")
 	// ErrChannelRefused means the radio may not transmit on the channel.
 	ErrChannelRefused = errors.New("this radio may not transmit on the channel")
+	// ErrSwitchedOff means rfkill, a key or a hardware switch holds the radio off.
+	ErrSwitchedOff = errors.New("this radio is switched off")
 )
 
 // commandWait bounds each change to a radio, so a driver that stops answering
@@ -84,22 +88,29 @@ type kernel interface {
 	interfaces(ctx context.Context) ([]wireless, error)
 	setUp(link Link, up bool) error
 	// serve adds an interface to the radio and starts the access point on it.
-	// The returned function removes both.
-	serve(ctx context.Context, radio uint32, ap AccessPoint) (func(context.Context) error, error)
+	serve(ctx context.Context, radio uint32, ap AccessPoint) (serving, error)
+	// powerPerInterface reports whether the radio's driver can limit the power
+	// of one interface and leave the others alone.
+	powerPerInterface(ctx context.Context, radio uint32) (bool, error)
+}
+
+// serving is a started access point and the interface NIAC added for it.
+type serving interface {
+	limitPower(ctx context.Context, dBm int) error
+	remove(ctx context.Context) error
 }
 
 // Running is an access point on air.
 type Running struct {
-	kernel kernel
-	ledger Ledger
-	remove func(context.Context) error
-	host   wireless
+	kernel  kernel
+	ledger  Ledger
+	serving serving
+	host    wireless
 }
 
 // Check reports why host cannot carry an access point, or nil when it can.
 func Check(ctx context.Context, host string) error {
-	_, err := usable(ctx, newKernel(), host)
-	return err
+	return check(ctx, newKernel(), host)
 }
 
 // Start puts ap on air. When it fails the radio is as it was.
@@ -127,7 +138,7 @@ func Boot() string {
 func (r *Running) Close() error {
 	ctx, cancel := context.WithTimeout(context.Background(), commandWait)
 	defer cancel()
-	return errors.Join(r.remove(ctx), giveBack(r.kernel, r.ledger, r.host))
+	return errors.Join(r.serving.remove(ctx), giveBack(r.kernel, r.ledger, r.host))
 }
 
 func start(ctx context.Context, k kernel, ap AccessPoint, ledger Ledger) (*Running, error) {
@@ -147,32 +158,63 @@ func start(ctx context.Context, k kernel, ap AccessPoint, ledger Ledger) (*Runni
 			return nil, errors.Join(fmt.Errorf("take %s down: %w", host.Name, err), giveBack(k, ledger, host))
 		}
 	}
-	remove, err := k.serve(ctx, host.radio, ap)
+	onAir, err := k.serve(ctx, host.radio, ap)
 	if err != nil {
 		return nil, errors.Join(err, giveBack(k, ledger, host))
 	}
-	return &Running{kernel: k, ledger: ledger, remove: remove, host: host}, nil
+	limitPower(ctx, k, onAir, host, ap.TxPowerDBM)
+	return &Running{kernel: k, ledger: ledger, serving: onAir, host: host}, nil
+}
+
+// limitPower sets the authored transmit power where that touches NIAC's own
+// interface only. Elsewhere the limit would fall on the whole radio and stay
+// after the access point is gone, so the radio keeps its own power.
+func limitPower(ctx context.Context, k kernel, onAir serving, host wireless, dBm int) {
+	alone, err := k.powerPerInterface(ctx, host.radio)
+	switch {
+	case err != nil:
+	case !alone:
+		err = errors.New("its driver sets the power of the whole radio only")
+	default:
+		err = onAir.limitPower(ctx, dBm)
+	}
+	if err != nil {
+		logging.Warningf("%s sends at its own power, not at the authored %d dBm: %v", host.Name, dBm, err)
+	}
+}
+
+func check(ctx context.Context, k kernel, host string) error {
+	ctx, cancel := context.WithTimeout(ctx, commandWait)
+	defer cancel()
+	_, err := usable(ctx, k, host)
+	return err
 }
 
 // giveBack raises a link that was up before, and forgets it only once it is.
+// A radio switched off meanwhile would be down without NIAC too.
 func giveBack(k kernel, ledger Ledger, host wireless) error {
 	if !host.up {
 		return nil
 	}
-	if err := k.setUp(host.Link, true); err != nil {
+	if err := k.setUp(host.Link, true); err != nil && !errors.Is(err, ErrSwitchedOff) {
 		return fmt.Errorf("bring %s up again: %w", host.Name, err)
 	}
 	return ledger.Raised(host.Link)
 }
 
 func raise(ctx context.Context, k kernel, link Link) error {
+	ctx, cancel := context.WithTimeout(ctx, commandWait)
+	defer cancel()
 	present, err := k.interfaces(ctx)
 	if err != nil {
 		return err
 	}
 	for _, candidate := range present {
 		if candidate.Link == link && !candidate.up {
-			return k.setUp(link, true)
+			if err = k.setUp(link, true); errors.Is(err, ErrSwitchedOff) {
+				return nil
+			}
+			return err
 		}
 	}
 	return nil

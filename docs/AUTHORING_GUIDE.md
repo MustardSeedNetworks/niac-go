@@ -559,7 +559,8 @@ niac simulation start -i eth0 --config clinic.yaml \
 
 Give `--radio` once per radio, each with an adapter of its own. Radios you don't
 assign stay in the model and in SNMP. `niac simulation preflight` takes the same
-option and checks everything without touching the adapter.
+option and checks the assignment and the adapter without changing it. Whether the
+channel is allowed and the radio is switched on shows at the start.
 
 - **Everyone in range sees the network's name.** So the adapter needs the same
   administrator approval as an interface (`wlan1=direct`, see
@@ -574,7 +575,11 @@ option and checks everything without touching the adapter.
   a stop, after a start that fails, and at the next start after a crash.
 - **NIAC never sets a Wi-Fi country.** Channels 1, 6 and 11 work everywhere. On
   5 GHz the kernel refuses to send until the host has a country that allows it;
-  `iw reg get` shows it.
+  `iw reg get` shows it. Channels 52 to 144 are refused: they need a check for
+  radar that NIAC does not do.
+- **Transmit power** follows the scenario when the driver can set it for one
+  interface. Otherwise the adapter keeps its own power, and the log says so.
+- **Tested with virtual radios only so far**, not with a physical adapter.
 - **6 GHz radios can't go on the air yet.** They stay in the model and in SNMP.
 - **On macOS and Windows** a start with `--radio` is refused, since neither lets
   a program be an access point this way. The rest of the Wi-Fi model works there.
