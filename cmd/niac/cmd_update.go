@@ -163,10 +163,10 @@ func updateCLI(out io.Writer, info versionInfo, dataDir string, trust securedir.
 
 func describeUpdateSettings(settings update.Settings) string {
 	if settings.Automatic() {
-		return "Updates are automatic: NIAC checks " + settings.SourceSpec() + " and installs new releases daily."
+		return "Updates are automatic: NIAC checks " + settings.ShownSource() + " and installs new releases daily."
 	}
 	if settings.CallsOut() {
-		return "Updates are on: NIAC checks " + settings.SourceSpec() + " and shows new releases in Settings."
+		return "Updates are on: NIAC checks " + settings.ShownSource() + " and shows new releases in Settings."
 	}
 	return "Updates are off: NIAC makes no update request."
 }

@@ -150,7 +150,7 @@ func (s *Server) handleUpdateSettings(w http.ResponseWriter, r *http.Request) {
 		"event", "update.settings_changed",
 		"user", auth.UserFromContext(r.Context()),
 		"mode", string(settings.Mode), "previous_mode", string(previous.Mode),
-		"source", settings.SourceSpec())
+		"source", settings.ShownSource())
 	s.writeUpdateState(w, r, http.StatusOK)
 }
 
@@ -247,7 +247,7 @@ func (s *Server) updateState() (UpdateState, error) {
 		return UpdateState{}, updateFileUnreadable(err)
 	}
 	state := UpdateState{
-		Settings:  UpdateSettings{Mode: settings.Mode, Source: settings.SourceSpec()},
+		Settings:  UpdateSettings{Mode: settings.Mode, Source: settings.ShownSource()},
 		RunActive: s.runActive(),
 	}
 	// The checker keeps its last answer until its next round; once checking
