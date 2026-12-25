@@ -3,6 +3,8 @@
 package signon
 
 import (
+	"bytes"
+	"context"
 	"encoding/binary"
 	"errors"
 	"fmt"
@@ -17,6 +19,7 @@ import (
 
 	"github.com/MustardSeedNetworks/niac-go/internal/devicestate"
 	"github.com/MustardSeedNetworks/niac-go/internal/hostradio"
+	"github.com/MustardSeedNetworks/niac-go/internal/logging"
 	"github.com/MustardSeedNetworks/niac-go/internal/protocols/dot11"
 )
 
@@ -34,13 +37,74 @@ type fakeRadio struct {
 	asked  int
 	awake  map[string]bool
 	askErr error
+	// traffic is what joined clients send, and ends when the interface goes.
+	traffic chan []byte
+	// trouble is what a look at the interface finds, looks how often there was
+	// one, and disturb the kernel's word that something changed.
+	trouble error
+	looks   int
+	disturb chan struct{}
+	closed  int
+	// deafen, unplug and still end the three, once.
+	deafen, unplug, still func()
 }
 
 func newFakeRadio() *fakeRadio {
-	return &fakeRadio{
+	r := &fakeRadio{
 		frames: make(chan hostradio.Frame), listed: make(map[string]hostradio.Client),
-		silent: make(map[string]time.Duration),
+		silent: make(map[string]time.Duration), traffic: make(chan []byte),
+		disturb: make(chan struct{}),
 	}
+	r.still = sync.OnceFunc(func() { close(r.disturb) })
+	r.deafen = sync.OnceFunc(func() { close(r.frames) })
+	r.unplug = sync.OnceFunc(func() { close(r.traffic) })
+	return r
+}
+
+func (r *fakeRadio) ReceiveTraffic(buffer []byte) (int, error) {
+	frame, open := <-r.traffic
+	if !open {
+		return 0, net.ErrClosed
+	}
+	return copy(buffer, frame), nil
+}
+
+// closes is what the kernel does when the interface goes.
+func (r *fakeRadio) closes() {
+	r.deafen()
+	r.unplug()
+	r.still()
+}
+
+func (r *fakeRadio) SendTraffic(frame []byte) error { return r.Send(frame) }
+
+// finds sets what the next looks at the interface find.
+func (r *fakeRadio) finds(trouble error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.trouble = trouble
+}
+
+func (r *fakeRadio) Kept(context.Context) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.looks++
+	return r.trouble
+}
+
+func (r *fakeRadio) Disturbed() error {
+	if _, open := <-r.disturb; !open {
+		return net.ErrClosed
+	}
+	return nil
+}
+
+func (r *fakeRadio) Close() error {
+	r.mu.Lock()
+	r.closed++
+	r.mu.Unlock()
+	r.closes()
+	return nil
 }
 
 func (r *fakeRadio) Receive() (hostradio.Frame, error) {
@@ -101,6 +165,20 @@ func (r *fakeRadio) Silent() (map[string]time.Duration, error) {
 type fakeModel struct {
 	on  map[string]string
 	log []string
+	// onAir holds the radios that have a way to their clients, and carried
+	// what came from there.
+	onAir   map[string]bool
+	carried []string
+}
+
+func newFakeModel() *fakeModel {
+	return &fakeModel{on: make(map[string]string), onAir: make(map[string]bool)}
+}
+
+func (m *fakeModel) RadioOnAir(device, _ string, _ func([]byte) error) { m.onAir[device] = true }
+func (m *fakeModel) RadioOffAir(device, _ string)                      { delete(m.onAir, device) }
+func (m *fakeModel) ReceiveOnAir(device, _ string, frame []byte) {
+	m.carried = append(m.carried, device+" "+string(frame))
 }
 
 func (m *fakeModel) StationJoined(device string, station devicestate.Station) error {
@@ -129,7 +207,7 @@ type office struct {
 
 func openOffice(t *testing.T, accessPoints int) *office {
 	t.Helper()
-	o := &office{model: &fakeModel{on: make(map[string]string)}}
+	o := &office{model: newFakeModel()}
 	posts := make([]Post, 0, accessPoints)
 	for index := range accessPoints {
 		radio := newFakeRadio()
@@ -145,7 +223,7 @@ func openOffice(t *testing.T, accessPoints int) *office {
 	t.Cleanup(func() {
 		o.desk.Close()
 		for _, radio := range o.radios {
-			close(radio.frames)
+			radio.closes()
 		}
 		o.desk.Wait()
 	})
@@ -451,8 +529,8 @@ func TestADeafAccessPointIsNamed(t *testing.T) {
 			Device: "ap-7", Interface: "Dot11Radio0", Radio: radio,
 			Beacon: dot11.Beacon{SSID: "ward", BSSID: bssid(0), Band: dot11.Band24GHz, Channel: 6},
 		}
-		desk := Open(&fakeModel{on: make(map[string]string)}, nil, []Post{post})
-		close(radio.frames)
+		desk := Open(newFakeModel(), nil, []Post{post})
+		radio.closes()
 		synctest.Wait()
 		if failure := desk.Failure(); !strings.Contains(failure, "ap-7") {
 			t.Errorf("failure = %q", failure)
@@ -462,14 +540,153 @@ func TestADeafAccessPointIsNamed(t *testing.T) {
 
 		stopped := newFakeRadio()
 		post.Radio = stopped
-		desk = Open(&fakeModel{on: make(map[string]string)}, nil, []Post{post})
+		desk = Open(newFakeModel(), nil, []Post{post})
 		desk.Close()
-		close(stopped.frames)
+		stopped.closes()
 		desk.Wait()
 		if failure := desk.Failure(); failure != "" {
 			t.Errorf("after a stop: %q", failure)
 		}
 	})
+}
+
+// An access point that is gone takes its clients with it and nothing else.
+func TestALostAccessPoint(t *testing.T) {
+	for name, lose := range map[string]func(r *fakeRadio){
+		"its interface is gone":  func(r *fakeRadio) { r.unplug() },
+		"nothing hears for it":   func(r *fakeRadio) { r.deafen() },
+		"another program has it": func(r *fakeRadio) { r.finds(hostradio.ErrTakenOver) },
+		"open to the host":       func(r *fakeRadio) { r.finds(hostradio.ErrNotApart) },
+	} {
+		t.Run(name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				o := openOffice(t, 2)
+				o.join(0, clientMAC(1))
+				o.join(1, clientMAC(2))
+				o.radios[0].traffic <- []byte("hello")
+				synctest.Wait()
+				lose(o.radios[0])
+				time.Sleep(silenceCheck)
+				synctest.Wait()
+				onlyTheSecondServes(t, o)
+				if o.radios[0].closed != 1 || o.radios[1].closed != 0 {
+					t.Errorf("given back %d and %d times", o.radios[0].closed, o.radios[1].closed)
+				}
+			})
+		})
+	}
+}
+
+// An access point where the host and the clients may reach each other leaves
+// the air. One look without an answer proves nothing yet, three do.
+func TestAnAccessPointOpenToTheHostIsTakenOff(t *testing.T) {
+	silent := errors.New("the kernel does not answer")
+	for name, test := range map[string]struct {
+		found   []error
+		notice  bool
+		within  time.Duration
+		removed bool
+		reason  string
+	}{
+		"found at the next look": {[]error{hostradio.ErrNotApart}, false, silenceCheck, true, "apart"},
+		"announced":              {[]error{hostradio.ErrNotApart}, true, settle, true, "apart"},
+		"announced, but put back": {
+			[]error{nil}, true, settle, false, "",
+		},
+		"no answer twice":       {[]error{silent, silent, nil}, false, 3 * silenceCheck, false, ""},
+		"no answer three times": {[]error{silent, silent, silent}, false, 3 * silenceCheck, true, silent.Error()},
+		"an answer in between": {
+			[]error{silent, silent, nil, silent, silent, nil}, false, 6 * silenceCheck, false, "",
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				o := openOffice(t, 1)
+				o.join(0, clientMAC(1))
+				for _, trouble := range test.found {
+					o.radios[0].finds(trouble)
+					if test.notice {
+						o.radios[0].disturb <- struct{}{}
+					}
+					time.Sleep(test.within / time.Duration(len(test.found)))
+					synctest.Wait()
+				}
+				if looks := o.radios[0].looks; looks != len(test.found) {
+					t.Errorf("looked %d times", looks)
+				}
+				removed(t, o, test.removed, test.reason)
+			})
+		})
+	}
+}
+
+// Without the kernel's announcements the regular check is what remains. The log
+// says so once, and a stop is not taken for that.
+func TestTheEndOfTheAnnouncementsIsLogged(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		var log bytes.Buffer
+		logging.SetErrorOutput(&log)
+		logging.SetOutput(&log)
+		const said = "no longer announced"
+		t.Cleanup(func() { // after the office is closed
+			synctest.Wait()
+			logging.SetErrorOutput(nil)
+			logging.SetOutput(nil)
+			if got := strings.Count(log.String(), said); got != 1 {
+				t.Errorf("after a stop it is logged %d times", got)
+			}
+		})
+		o := openOffice(t, 2)
+		o.join(0, clientMAC(1))
+		o.radios[0].still()
+		synctest.Wait()
+		if got := strings.Count(log.String(), said); got != 1 || !strings.Contains(log.String(), "ap-0") {
+			t.Errorf("logged %d times:\n%s", got, log.String())
+		}
+		o.radios[0].finds(hostradio.ErrNotApart)
+		time.Sleep(silenceCheck)
+		synctest.Wait()
+		removed(t, o, true, "apart")
+	})
+}
+
+func removed(t *testing.T, o *office, want bool, reason string) {
+	t.Helper()
+	if got := o.radios[0].closed == 1; got != want {
+		t.Errorf("removed = %v", got)
+	}
+	if listed := len(o.model.on) == 1; listed == want {
+		t.Errorf("listed are %v", o.model.on)
+	}
+	if got := o.desk.Failure(); (got == "") == want || !strings.Contains(got, reason) {
+		t.Errorf("failure = %q", got)
+	}
+}
+
+func onlyTheSecondServes(t *testing.T, o *office) {
+	t.Helper()
+	if !slices.Equal(o.model.carried, []string{"ap-0 hello"}) {
+		t.Errorf("the simulation was handed %q", o.model.carried)
+	}
+	if want := map[string]string{clientMAC(2).String(): "ap-1"}; !maps.Equal(o.model.on, want) {
+		t.Errorf("listed are %v, want %v", o.model.on, want)
+	}
+	if want := map[string]bool{"ap-1": true}; !maps.Equal(o.model.onAir, want) {
+		t.Errorf("on the air are %v, want %v", o.model.onAir, want)
+	}
+	if got := o.desk.Failure(); !strings.Contains(got, "ap-0") || strings.Contains(got, "ap-1") {
+		t.Errorf("failure = %q", got)
+	}
+	before := len(o.radios[0].sent)
+	o.desk.handle(o.desk.posts[0], hostradio.Frame{
+		Data: frame(dot11.Authentication, 0, clientMAC(3), 0, 0, 1, 0, 0, 0),
+	}, time.Now())
+	if len(o.radios[0].sent) != before {
+		t.Error("it still answers")
+	}
+	if sent := o.join(1, clientMAC(3)); status(t, sent, associationStatus) != 0 {
+		t.Error("the other access point stopped serving")
+	}
 }
 
 func TestStrangersAndGoodbye(t *testing.T) {
@@ -483,12 +700,12 @@ func TestStrangersAndGoodbye(t *testing.T) {
 		}
 	})
 	radio := newFakeRadio()
-	desk := Open(&fakeModel{on: make(map[string]string)}, nil, []Post{{
+	desk := Open(newFakeModel(), nil, []Post{{
 		Device: "ap", Radio: radio,
 		Beacon: dot11.Beacon{SSID: "ward", BSSID: bssid(0), Band: dot11.Band24GHz, Channel: 6},
 	}})
 	desk.Close()
-	close(radio.frames)
+	radio.closes()
 	desk.Wait()
 	if len(radio.sent) != 1 || radio.sent[0][4] != 0xff {
 		t.Errorf("a stop sent % x, want one goodbye to everyone", radio.sent)

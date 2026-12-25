@@ -74,7 +74,7 @@ func assertDiscoverySegmentPacket(t *testing.T, stack *Stack, packet *Packet, se
 		if err != nil || vlan != segment.Tag {
 			t.Fatalf("%s egress VLAN=%d err=%v, want %d", device.Name, vlan, err, segment.Tag)
 		}
-		assertTaggedFrame(t, frame, segment.Tag)
+		assertTaggedFrame(t, insertDot1Q(frame, vlan), segment.Tag)
 		return
 	}
 	t.Fatal("advertisement device is not in the authored segments")

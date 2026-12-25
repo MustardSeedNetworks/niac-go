@@ -34,7 +34,9 @@ type IPHandler struct {
 	stack      *Stack
 	defragMu   sync.Mutex
 	defraggers map[fragmentDomain]*ip4defrag.IPv4Defragmenter
-	now        func() time.Time
+	// airFragments counts those from Wi-Fi clients in the defraggers.
+	airFragments int
+	now          func() time.Time
 }
 
 // NewIPHandler creates a new IP handler.

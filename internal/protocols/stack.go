@@ -89,6 +89,7 @@ type Stack struct {
 	// Packet queues
 	sendQueue chan *Packet
 	recvQueue chan *Packet
+	air       *airSide
 
 	// Protocol handlers
 	arpHandler         *ARPHandler
@@ -217,6 +218,9 @@ type Statistics struct {
 	// UnlistedClientFrames counts frames from clients the full table of
 	// attached clients did not take. They were handled like any other.
 	UnlistedClientFrames uint64
+	// AirOutsideRefused counts packets that were not passed on between a Wi-Fi
+	// client and a real computer, in either direction.
+	AirOutsideRefused uint64
 	// UnlistedNeighborFrames counts frames from neighbors that a device had no
 	// room to list.
 	UnlistedNeighborFrames uint64
@@ -295,6 +299,7 @@ func newStack(
 		devices:               NewDeviceTable(),
 		sendQueue:             make(chan *Packet, bufferSize),
 		recvQueue:             make(chan *Packet, bufferSize),
+		air:                   newAirSide(),
 		stats:                 &Statistics{},
 		stopChan:              make(chan struct{}),
 		workers:               supervise.New(nil),
@@ -508,6 +513,10 @@ func (s *Stack) SendRawPacket(data []byte) error {
 // so the reply lands on the same VLAN the request arrived on. vlan <= 0 sends
 // untagged.
 func (s *Stack) SendRawPacketVLAN(data []byte, vlan int) error {
+	return s.sendRaw(data, vlan, false)
+}
+
+func (s *Stack) sendRaw(data []byte, vlan int, wiredOnly bool) error {
 	s.mu.Lock()
 	s.serialNumber++
 	serialNum := s.serialNumber
@@ -518,6 +527,7 @@ func (s *Stack) SendRawPacketVLAN(data []byte, vlan int) error {
 		Length:       len(data),
 		SerialNumber: serialNum,
 		VLAN:         vlan,
+		wiredOnly:    wiredOnly,
 	}
 
 	return s.send(pkt)
@@ -681,6 +691,7 @@ func (s *Stack) GetStats() Statistics {
 		UDPProxyOverloadDrops:  s.stats.UDPProxyOverloadDrops,
 		UnlistedNeighborFrames: s.stats.UnlistedNeighborFrames,
 		UnlistedClientFrames:   s.stats.UnlistedClientFrames,
+		AirOutsideRefused:      s.stats.AirOutsideRefused,
 	}
 }
 

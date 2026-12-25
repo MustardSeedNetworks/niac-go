@@ -1,0 +1,69 @@
+# The network behind the recorded wired answers beside this file.
+networks:
+  - name: ward-lan
+    subnet: 192.0.2.0/24
+    virtual_vlan: 10
+  - name: servers
+    subnet: 198.51.100.0/24
+attachments:
+  - name: tester
+    at:
+      - {device: sw-01, ports: [Gi1/0/1, Gi1/0/2]}
+devices:
+  - name: rtr-01
+    type: router
+    mac: "02:00:00:00:00:01"
+    icmp: {enabled: true}
+    lldp: {enabled: true, system_description: "ward router", port_description: "Gi0/0/1"}
+    cdp: {enabled: true, platform: "ISR1111", software_version: "17.9"}
+    snmp_agent: {enabled: true, community: public, sysname: rtr-01, sysdescr: "ward router"}
+    dhcp:
+      pool_start: "192.0.2.100"
+      pool_end: "192.0.2.110"
+      subnet_mask: "255.255.255.0"
+      router: "192.0.2.1"
+      domain_name_servers: ["198.51.100.10"]
+    interfaces:
+      - {name: Gi0/0/1, network: ward-lan, address: 192.0.2.1/24}
+      - {name: Gi0/0/2, network: servers, address: 198.51.100.1/24}
+    trunk_ports:
+      - {interface: Gi0/0/1, native_vlan: 1, remote_device: sw-01, remote_interface: Gi1/0/24}
+  - name: sw-01
+    type: switch
+    mac: "02:00:00:00:00:02"
+    icmp: {enabled: true}
+    lldp: {enabled: true, system_description: "ward switch"}
+    stp: {enabled: true, bridge_priority: 32768}
+    snmp_agent: {enabled: true, community: public, sysname: sw-01, sysdescr: "ward switch"}
+    interfaces:
+      - {name: Vlan1, network: ward-lan, address: 192.0.2.2/24}
+      - {name: Gi1/0/1, vlans: [10]}
+      - {name: Gi1/0/2, vlans: [10]}
+      - {name: Gi1/0/12}
+      - {name: Gi1/0/24}
+    trunk_ports:
+      - {interface: Gi1/0/24, native_vlan: 1, remote_device: rtr-01, remote_interface: Gi0/0/1}
+      - {interface: Gi1/0/12, native_vlan: 1, remote_device: ap-01, remote_interface: Gi0}
+  - name: ap-01
+    type: ap
+    mac: "02:00:00:00:00:03"
+    icmp: {enabled: true}
+    snmp_agent: {enabled: true, community: public, sysname: ap-01, sysdescr: "ward access point"}
+    interfaces:
+      - {name: Gi0, network: ward-lan, address: 192.0.2.3/24}
+      - {name: Dot11Radio0, type: ieee80211}
+    trunk_ports:
+      - {interface: Gi0, native_vlan: 1, remote_device: sw-01, remote_interface: Gi1/0/12}
+    wifi:
+      radios:
+        - {interface: Dot11Radio0, ssid: ward, bssid: "00:0c:ce:88:23:c1", band: 2.4GHz, channel: 6, tx_power_dbm: 17}
+  - name: srv-01
+    type: server
+    mac: "02:00:00:00:00:10"
+    icmp: {enabled: true}
+    snmp_agent: {enabled: true, community: public, sysname: srv-01, sysdescr: "name server"}
+    dns:
+      forward_records:
+        - {name: "srv-01.ward.example", ip: "198.51.100.10"}
+    interfaces:
+      - {name: eth0, network: servers, address: 198.51.100.10/24}

@@ -47,7 +47,7 @@ func (s *Stack) receiveAndQueuePacket(buffer []byte) {
 		return
 	}
 
-	s.queuePacket(pkt)
+	s.queuePacket(s.recvQueue, pkt)
 }
 
 // parseReceivedPacket parses received data into a Packet, updating stats.
@@ -82,9 +82,9 @@ func (s *Stack) parseReceivedPacket(data []byte) *Packet {
 }
 
 // queuePacket queues a packet for decoding.
-func (s *Stack) queuePacket(pkt *Packet) {
+func (s *Stack) queuePacket(queue chan<- *Packet, pkt *Packet) {
 	select {
-	case s.recvQueue <- pkt:
+	case queue <- pkt:
 	default:
 		if s.fabric != nil {
 			pkt.fabricTrace.IngressNetwork = s.fabric.attachmentNetwork
@@ -103,12 +103,21 @@ func (s *Stack) queuePacket(pkt *Packet) {
 }
 
 // decodeLoop decodes and routes packets to protocol handlers until ctx ends.
+// What came by wire goes first, so nobody in radio range can crowd it out.
 func (s *Stack) decodeLoop(ctx context.Context) error {
 	for {
+		select {
+		case pkt := <-s.recvQueue:
+			s.decodePacket(pkt)
+			continue
+		default:
+		}
 		select {
 		case <-ctx.Done():
 			return nil
 		case pkt := <-s.recvQueue:
+			s.decodePacket(pkt)
+		case pkt := <-s.air.queue:
 			s.decodePacket(pkt)
 		}
 	}
@@ -341,7 +350,7 @@ func (s *Stack) sendPacket(pkt *Packet) {
 	}
 }
 
-// transmit finalizes pkt and writes it to the wire, reporting whether it went
+// transmit finalizes pkt and writes it to the wire or the air, reporting whether it went
 // out. Finalizing and recording read the fabric, the device tables and the
 // SNMP agents that a reload on the running stack replaces, so both hold
 // reloadMu for reading, as decodePacket does (#3541). The wire write does not:
@@ -354,7 +363,7 @@ func (s *Stack) transmit(pkt *Packet) bool {
 		s.reloadMu.RUnlock()
 		return false
 	}
-	frame, wireVLAN, err := s.finalizeEgressFrame(pkt)
+	frame, vlan, err := s.finalizeEgressFrame(pkt)
 	if err != nil {
 		if errors.Is(err, errDiscoveryOffAttachment) {
 			s.recordDiscoveryEgressDrop(pkt)
@@ -366,16 +375,14 @@ func (s *Stack) transmit(pkt *Packet) bool {
 	}
 	s.reloadMu.RUnlock()
 
-	err = s.capture.SendPacket(frame)
+	frame, vlan, err = s.sendOut(frame, vlan, pkt.wiredOnly)
 
 	s.reloadMu.RLock()
 	defer s.reloadMu.RUnlock()
 	if err != nil {
-		s.sendHealth.fail(err)
 		s.recordSendError(pkt, err)
 		return false
 	}
-	s.sendHealth.ok()
 
 	s.stats.mu.Lock()
 	s.stats.PacketsSent++
@@ -384,7 +391,7 @@ func (s *Stack) transmit(pkt *Packet) bool {
 	transmitted := pkt.Clone()
 	transmitted.Buffer = bytes.Clone(frame)
 	transmitted.Length = len(frame)
-	transmitted.VLAN = wireVLAN
+	transmitted.VLAN = vlan
 	s.recordOutboundProtocol(transmitted)
 	s.notifyObservers("tx", transmitted)
 
@@ -415,6 +422,8 @@ func (s *Stack) scheduleResend(pkt *Packet) {
 	})
 }
 
+// finalizeEgressFrame returns the frame as it leaves the simulation, and the
+// VLAN it is tagged with on the wire, if any.
 func (s *Stack) finalizeEgressFrame(pkt *Packet) ([]byte, int, error) {
 	if pkt == nil {
 		return nil, -1, errors.New("cannot transmit a nil packet")
@@ -441,11 +450,7 @@ func (s *Stack) finalizeEgressFrame(pkt *Packet) ([]byte, int, error) {
 		if !s.fabric.binding.WireTagged {
 			return untagged, -1, nil
 		}
-		physicalVLAN := int(s.fabric.binding.AccessVLAN)
-		return insertDot1Q(untagged, physicalVLAN), physicalVLAN, nil
-	}
-	if pkt.VLAN > 0 {
-		frame = insertDot1Q(frame, pkt.VLAN)
+		return untagged, int(s.fabric.binding.AccessVLAN), nil
 	}
 	return frame, pkt.VLAN, nil
 }

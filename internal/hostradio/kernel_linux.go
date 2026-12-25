@@ -87,10 +87,18 @@ func (nl80211) serve(ctx context.Context, radio uint32, ap AccessPoint) (serving
 	if onAir.frames, err = listen(ctx, added); err != nil {
 		return nil, errors.Join(err, onAir.remove(ctx))
 	}
-	if err = silenceHost(ctx, added); err != nil {
+	if err = shutOutHost(ctx, added); err != nil {
+		return nil, errors.Join(err, onAir.remove(ctx))
+	}
+	// Before anybody can join, so that no change is missed.
+	if onAir.changes, err = watchChanges(); err != nil {
 		return nil, errors.Join(err, onAir.remove(ctx))
 	}
 	if err = conn.startAccessPoint(added, ap); err != nil {
+		return nil, errors.Join(err, onAir.remove(ctx))
+	}
+	// After the link is up: a packet socket on one that is down has failed.
+	if onAir.traffic, err = openTraffic(added); err != nil {
 		return nil, errors.Join(err, onAir.remove(ctx))
 	}
 	return onAir, nil
@@ -134,6 +142,10 @@ type ownInterface struct {
 	// frames is a connection of its own: a frame that arrived while a command
 	// waits for its answer would be taken for that answer.
 	frames *connection
+	// traffic is a packet socket for what the joined clients send and get.
+	traffic *os.File
+	// changes hears of every queue and filter that changes on this host.
+	changes *netlink.Conn
 }
 
 func (o *ownInterface) link() Link { return o.added }
@@ -151,6 +163,12 @@ func (o *ownInterface) remove(ctx context.Context) error {
 	defer o.conn.close()
 	if o.frames != nil {
 		o.frames.close()
+	}
+	if o.traffic != nil {
+		_ = o.traffic.Close()
+	}
+	if o.changes != nil {
+		_ = o.changes.Close()
 	}
 	return o.conn.removeInterface(ctx, o.added.Index)
 }
@@ -188,7 +206,9 @@ func decodeInterface(data []byte) (wireless, error) {
 		case unix.NL80211_ATTR_WIPHY:
 			entry.radio = decoder.Uint32()
 		case unix.NL80211_ATTR_IFTYPE:
-			entry.monitor = decoder.Uint32() == unix.NL80211_IFTYPE_MONITOR
+			kind := decoder.Uint32()
+			entry.monitor = kind == unix.NL80211_IFTYPE_MONITOR
+			entry.accessPoint = kind == unix.NL80211_IFTYPE_AP
 		case unix.NL80211_ATTR_SSID:
 			entry.network = true
 		}
@@ -311,6 +331,15 @@ func (c *connection) startAccessPoint(added Link, ap AccessPoint) error {
 	if err != nil {
 		return fmt.Errorf("start the access point on %s: %w", ap.Host, err)
 	}
+	// The simulation is all a client reaches. Without this the kernel would
+	// pass on what one client sends to another.
+	_, err = c.do(unix.NL80211_CMD_SET_BSS, netlink.Acknowledge, func(e *netlink.AttributeEncoder) {
+		e.Uint32(unix.NL80211_ATTR_IFINDEX, safeconv.Uint32(added.Index))
+		e.Uint8(unix.NL80211_ATTR_AP_ISOLATE, 1)
+	})
+	if err != nil {
+		return fmt.Errorf("keep the clients on %s apart: %w", ap.Host, err)
+	}
 	return nil
 }
 
@@ -324,27 +353,45 @@ func (c *connection) removeInterface(ctx context.Context, index int) error {
 	return err
 }
 
-// silenceHost keeps the host from speaking on the access point, before it comes
-// up. The kernel throws away what any program of the host sends there: its own
-// IPv6, a network manager's DHCP client, or one that sends raw frames on every
-// interface. Management frames do not pass this queue. Without an IPv6 address
-// there is less to throw away, but a network manager may set one again.
-func silenceHost(ctx context.Context, added Link) error {
-	conn, err := netlink.Dial(unix.NETLINK_ROUTE, nil)
+// shutOutHost keeps the host and the access point's clients apart, before it
+// comes up: neither hears the other.
+func shutOutHost(ctx context.Context, added Link) error {
+	conn, err := dialRoute(ctx)
 	if err != nil {
-		return fmt.Errorf("open the kernel's list of interfaces: %w", err)
-	}
-	defer func() { _ = conn.Close() }()
-	deadline, _ := ctx.Deadline()
-	if err = conn.SetDeadline(deadline); err != nil {
 		return err
 	}
+	defer func() { _ = conn.Close() }()
+	if err = silenceHost(conn, added); err != nil {
+		return err
+	}
+	return deafenHost(conn, added)
+}
+
+func dialRoute(ctx context.Context) (*netlink.Conn, error) {
+	conn, err := netlink.Dial(unix.NETLINK_ROUTE, nil)
+	if err != nil {
+		return nil, fmt.Errorf("open the kernel's list of interfaces: %w", err)
+	}
+	deadline, _ := ctx.Deadline()
+	if err = conn.SetDeadline(deadline); err != nil {
+		_ = conn.Close()
+		return nil, err
+	}
+	return conn, nil
+}
+
+// silenceHost keeps the host from speaking on the access point. The kernel
+// throws away what any program of the host sends there: its own IPv6, a network
+// manager's DHCP client, or one that sends raw frames on every interface.
+// Management frames do not pass this queue. Without an IPv6 address there is
+// less to throw away, but a network manager may set one again.
+func silenceHost(conn *netlink.Conn, added Link) error {
 	index := safeconv.Uint32(added.Index)
 
 	queue := make([]byte, sizeofTcMsg)
 	binary.NativeEndian.PutUint32(queue[4:], index)
 	binary.NativeEndian.PutUint32(queue[12:], rootQueue)
-	err = change(conn, unix.RTM_NEWQDISC, netlink.Create|netlink.Replace, queue, func(e *netlink.AttributeEncoder) {
+	err := change(conn, unix.RTM_NEWQDISC, netlink.Create|netlink.Replace, queue, func(e *netlink.AttributeEncoder) {
 		e.String(unix.TCA_KIND, "blackhole")
 	})
 	if err != nil {

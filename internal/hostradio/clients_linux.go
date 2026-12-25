@@ -111,10 +111,10 @@ func (o *ownInterface) send(ctx context.Context, frame []byte, once bool) error 
 }
 
 func (o *ownInterface) admit(ctx context.Context, client Client) error {
-	// The flags are a mask and a value: "authorized" is named and not set.
+	// The flags are a mask and a value: "authorized" is named, and set.
 	const flagWords = 8
-	held := binary.NativeEndian.AppendUint32(make([]byte, 0, flagWords), 1<<unix.NL80211_STA_FLAG_AUTHORIZED)
-	held = binary.NativeEndian.AppendUint32(held, 0)
+	allowed := binary.NativeEndian.AppendUint32(make([]byte, 0, flagWords), 1<<unix.NL80211_STA_FLAG_AUTHORIZED)
+	allowed = binary.NativeEndian.AppendUint32(allowed, 1<<unix.NL80211_STA_FLAG_AUTHORIZED)
 	_, err := o.conn.within(ctx, unix.NL80211_CMD_NEW_STATION, netlink.Acknowledge,
 		func(e *netlink.AttributeEncoder) {
 			e.Uint32(unix.NL80211_ATTR_IFINDEX, safeconv.Uint32(o.added.Index))
@@ -123,7 +123,7 @@ func (o *ownInterface) admit(ctx context.Context, client Client) error {
 			e.Uint16(unix.NL80211_ATTR_STA_LISTEN_INTERVAL, client.ListenInterval)
 			e.Uint16(unix.NL80211_ATTR_STA_CAPABILITY, client.Capability)
 			e.Bytes(unix.NL80211_ATTR_STA_SUPPORTED_RATES, client.Rates)
-			e.Bytes(unix.NL80211_ATTR_STA_FLAGS2, held)
+			e.Bytes(unix.NL80211_ATTR_STA_FLAGS2, allowed)
 		})
 	return err
 }

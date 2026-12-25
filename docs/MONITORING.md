@@ -193,6 +193,7 @@ The dashboard will display:
 | `niac_errors_total` | counter | Total errors |
 | `niac_udp_proxy_overload_drops_total` | counter | UDP `map_to_ip` packets dropped at the 64-operation proxy limit |
 | `niac_unlisted_client_frames_total` | counter | Frames from clients beyond the 4096 the attached clients list holds; they are handled, not dropped |
+| `niac_wifi_client_outside_refused_total` | counter | Packets that `map_to_ip` or a DNS forwarder did not pass on because they came from a Wi-Fi client, or were an answer that would have gone to one |
 | `niac_unlisted_neighbor_frames_total` | counter | Discovery frames from neighbors beyond the 1,024 a device lists |
 
 ### Protocol-Specific Metrics

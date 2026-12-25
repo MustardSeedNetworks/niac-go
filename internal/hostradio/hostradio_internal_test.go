@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"net"
+	"os"
 	"slices"
 	"testing"
 	"time"
@@ -91,6 +92,14 @@ func (s fakeServing) ask(context.Context, net.HardwareAddr) error { return nil }
 func (s fakeServing) silent(context.Context) (map[string]time.Duration, error) {
 	return map[string]time.Duration{}, nil
 }
+
+func (s fakeServing) receiveTraffic([]byte) (int, error) { return 0, nil }
+
+func (s fakeServing) sendTraffic([]byte) error { return nil }
+
+func (s fakeServing) apart(context.Context) error { return s.host.step("apart") }
+
+func (s fakeServing) disturbed() error { return nil }
 
 func (s fakeServing) remove(context.Context) error { return s.host.step("remove " + s.ssid) }
 
@@ -277,17 +286,26 @@ func TestSwitchedOffRadioIsNotRaised(t *testing.T) {
 
 func TestKeptNoticesATakeover(t *testing.T) {
 	serving := station("niac3", 7, 0, true)
-	serving.network = true
+	serving.network, serving.accessPoint = true, true
+	joined := serving
+	joined.accessPoint = false
 	for name, test := range map[string]struct {
 		present []wireless
+		apart   error
 		want    error
 	}{
-		"still serving":     {[]wireless{serving}, nil},
-		"made a client":     {[]wireless{station("niac3", 7, 0, true)}, ErrTakenOver},
-		"interface removed": {nil, ErrTakenOver},
+		"still serving":        {[]wireless{serving}, nil, nil},
+		"made a client":        {[]wireless{station("niac3", 7, 0, true)}, nil, ErrTakenOver},
+		"joined to a network":  {[]wireless{joined}, nil, ErrTakenOver},
+		"interface removed":    {nil, nil, ErrTakenOver},
+		"open to the host":     {[]wireless{serving}, ErrNotApart, ErrNotApart},
+		"the kernel is silent": {[]wireless{serving}, os.ErrDeadlineExceeded, os.ErrDeadlineExceeded},
 	} {
 		t.Run(name, func(t *testing.T) {
 			host := &fakeHost{present: test.present}
+			if test.apart != nil {
+				host.fail, host.failWith = "apart", test.apart
+			}
 			running := &Running{kernel: host, serving: fakeServing{host: host}}
 			if err := running.Kept(context.Background()); !errors.Is(err, test.want) || !host.bounded {
 				t.Errorf("error = %v, want %v, with a time limit %v", err, test.want, host.bounded)

@@ -20,6 +20,7 @@ import (
 	"github.com/MustardSeedNetworks/niac-go/internal/fabric"
 	"github.com/MustardSeedNetworks/niac-go/internal/hostradio"
 	"github.com/MustardSeedNetworks/niac-go/internal/logging"
+	"github.com/MustardSeedNetworks/niac-go/internal/protocols"
 	"github.com/MustardSeedNetworks/niac-go/internal/protocols/dot11"
 	"github.com/MustardSeedNetworks/niac-go/internal/signon"
 )
@@ -36,13 +37,6 @@ const (
 	lastRadarChannel  = 144
 )
 
-// radioOnAir is a started access point; hostradio.Running outside tests.
-type radioOnAir interface {
-	signon.Radio
-	Kept(ctx context.Context) error
-	Close() error
-}
-
 // assignedRadio is an authored radio and the access point it becomes.
 type assignedRadio struct {
 	device, iface string
@@ -53,9 +47,9 @@ type assignedRadio struct {
 // onAir is the access points of one session and the desk that signs clients
 // on there.
 type onAir struct {
-	radios  []radioOnAir
-	desk    *signon.Desk
-	warning *fabric.Diagnostic
+	radios   []signon.Radio
+	desk     *signon.Desk
+	warnings []fabric.Diagnostic
 }
 
 // failure names an access point that is on the air and answers nobody.
@@ -82,7 +76,7 @@ func (o onAir) stop() {
 
 func startHostRadio(
 	ctx context.Context, ap hostradio.AccessPoint, ledger hostradio.Ledger,
-) (radioOnAir, error) {
+) (signon.Radio, error) {
 	running, err := hostradio.Start(ctx, ap, ledger)
 	if err != nil {
 		return nil, err
@@ -94,7 +88,7 @@ func startHostRadio(
 // could not go on air, before anything is started. A dry run has no radios to
 // look at. Caller holds d.mu.
 func (d *Daemon) assignRadios(
-	req api.SimulationRequest, cfg *config.Config, dryRun bool,
+	req api.SimulationRequest, cfg *config.Config, topology *fabric.Topology, dryRun bool,
 ) ([]assignedRadio, error) {
 	assigned := make([]assignedRadio, 0, len(req.Radios))
 	hosts := map[string]bool{req.Interface: true}
@@ -116,6 +110,9 @@ func (d *Daemon) assignRadios(
 				"Give each radio a Wi-Fi interface of its own, apart from the scenario's interface.")
 		}
 		authored[key], hosts[binding.HostInterface] = true, true
+		if err = radioNetworkRefusal(cfg, topology, binding.Device); err != nil {
+			return nil, err
+		}
 		beacon, ap, err := accessPoint(radio, binding.HostInterface)
 		if err != nil {
 			return nil, err
@@ -149,6 +146,35 @@ func authoredRadio(cfg *config.Config, binding api.RadioBinding) (config.WiFiRad
 	return config.WiFiRadio{}, apierr.Invalid(radiosField,
 		fmt.Sprintf("The scenario has no radio %s on a device %s.", binding.Interface, binding.Device),
 		"Name a device with a `wifi` block and the interface of one of its radios.")
+}
+
+// radioNetworkRefusal reports why the clients of this access point would reach
+// nothing. An access point puts them on the network its cable is on, and a
+// session carries real traffic for one network only, the one it is attached to.
+func radioNetworkRefusal(cfg *config.Config, topology *fabric.Topology, device string) error {
+	if !fabric.IsRouted(cfg) {
+		tagged := func(device config.Device) bool { return device.VLAN > 0 }
+		if len(cfg.Segments) == 0 && !slices.ContainsFunc(cfg.Devices, tagged) {
+			return nil
+		}
+		return apierr.Invalid(
+			radiosField,
+			"This scenario sorts its devices by VLAN, and Wi-Fi clients send without one, so nothing would answer them.",
+			"Author `networks` and an `attachments` entry on the access point's network, and start with that attachment.",
+		)
+	}
+	if topology.Binding.Network == "" {
+		return nil // the scenario itself was refused, which a check reports beside this
+	}
+	for _, iface := range topology.Interfaces {
+		if iface.Device == device && iface.Network == topology.Binding.Network {
+			return nil
+		}
+	}
+	return apierr.Invalid(radiosField,
+		fmt.Sprintf("%s has no interface on network %s, the one this start is attached to, so its Wi-Fi clients "+
+			"would reach nothing.", device, topology.Binding.Network),
+		"Give the access point an address on that network, or start with an attachment on the access point's network.")
 }
 
 func accessPoint(radio config.WiFiRadio, host string) (dot11.Beacon, hostradio.AccessPoint, error) {
@@ -238,6 +264,12 @@ func hostRadioRefusal(host string, err error) error {
 			"Tell the host's network manager to leave interfaces named niac* alone. For NetworkManager the Linux "+
 				"package does it with /usr/lib/NetworkManager/conf.d/90-niac.conf: check that the file is there, "+
 				"then run `systemctl reload NetworkManager`.")
+	case errors.Is(err, hostradio.ErrNotApart):
+		return refuse(apierr.Conflict,
+			fmt.Sprintf("This host and the Wi-Fi clients on %s would not be kept apart: %v.", host, err),
+			"Keep programs that set queues or filters away from interfaces named niac*. For systemd-networkd the "+
+				"Linux package does it with /usr/lib/systemd/network/05-niac.network: check that the file is there, "+
+				"then run `networkctl reload`.")
 	case errors.Is(err, hostradio.ErrSwitchedOff):
 		return refuse(apierr.Precondition, fmt.Sprintf("The radio of %s is switched off.", host),
 			"Switch it on with `rfkill unblock wifi`, or with the key or switch of this computer: "+
@@ -258,7 +290,7 @@ func (d *Daemon) startRadios(assigned []assignedRadio, cfg *config.Config, model
 		return onAir{}, nil
 	}
 	ledger := d.radioLedger()
-	started := onAir{warning: openNetworkWarning(assigned)}
+	started := onAir{warnings: radioWarnings(assigned, cfg)}
 	for _, radio := range assigned {
 		running, err := d.startRadio(context.Background(), radio.ap, ledger)
 		if err != nil {
@@ -280,22 +312,40 @@ func (d *Daemon) startRadios(assigned []assignedRadio, cfg *config.Config, model
 			Device: radio.device, Interface: radio.iface, Beacon: radio.beacon, Radio: started.radios[index],
 		})
 	}
-	logging.Warningf("%s %s", started.warning.Message, started.warning.Hint)
+	for _, warning := range started.warnings {
+		logging.Warningf("%s %s", warning.Message, warning.Hint)
+	}
 	started.desk = signon.Open(model, scenarioAddresses(cfg), posts)
 	return started, nil
 }
 
-// openNetworkWarning says what a radio on the air means for whoever is near.
-func openNetworkWarning(assigned []assignedRadio) *fabric.Diagnostic {
+// radioWarnings is what to know before a start puts radios on the air.
+func radioWarnings(assigned []assignedRadio, cfg *config.Config) []fabric.Diagnostic {
 	if len(assigned) == 0 {
 		return nil
 	}
+	warnings := []fabric.Diagnostic{openNetworkWarning(assigned)}
+	if outside := protocols.PassedOutside(cfg); len(outside) > 0 {
+		warnings = append(warnings, fabric.Diagnostic{
+			Code:  fabric.CodeWiredOnlyServices,
+			Field: radiosField,
+			Message: "Wi-Fi clients do not get what these devices pass on to real computers: " +
+				strings.Join(outside, ", ") + ".",
+			Hint: "Only wired clients do, because anyone in radio range can join. For names that Wi-Fi clients " +
+				"need, add records to a DNS server of the scenario.",
+		})
+	}
+	return warnings
+}
+
+// openNetworkWarning says what a radio on the air means for whoever is near.
+func openNetworkWarning(assigned []assignedRadio) fabric.Diagnostic {
 	networks := make([]string, 0, len(assigned))
 	for _, radio := range assigned {
 		networks = append(networks, strconv.Quote(radio.ap.SSID))
 	}
 	slices.Sort(networks)
-	return &fabric.Diagnostic{
+	return fabric.Diagnostic{
 		Code:  fabric.CodeOpenNetwork,
 		Field: radiosField,
 		Message: "Anyone in radio range can join the Wi-Fi network " +
@@ -338,7 +388,7 @@ func scenarioAddresses(cfg *config.Config) map[string]bool {
 func (d *Daemon) startResourcesAndRadios(
 	req api.SimulationRequest, cfg *config.Config, topology *fabric.Topology, dryRun bool, restore restoreRuntimeState,
 ) (simulationResources, error) {
-	radios, err := d.assignRadios(req, cfg, dryRun)
+	radios, err := d.assignRadios(req, cfg, topology, dryRun)
 	if err != nil {
 		return simulationResources{}, err
 	}

@@ -570,20 +570,46 @@ channel is allowed and the radio is switched on shows at the start.
 - **Real clients show in SNMP**, on the access point and on its controller,
   beside the clients you authored, and syslog reports them coming and going.
   Their signal is measured when they join. Their IP address reads as unknown.
-- **Clients can join, but have no network yet.** Their traffic goes nowhere, so
-  they get no IP address. NIAC holds it back from the host as well.
+- **Clients use the simulated network** as a cabled tester does: they get an
+  address from the scenario's DHCP server and reach every device it routes to.
+  They keep the address when they roam to another access point of the scenario.
+- **They reach nothing real.** What a client sends is only ever answered by the
+  simulation. It does not get to the network on the cable, to another Wi-Fi
+  client or to a program on this computer, and nothing gets back the other way.
+  NIAC checks that this holds while the scenario runs: when another program
+  removes what keeps them apart, the access point is taken off the air and the
+  status says why. What `map_to_ip` and a DNS forwarder outside the scenario pass
+  on to real computers is for wired clients only: a Wi-Fi client gets no answer
+  from the first and "server failure" from the second. Nor does such an answer
+  go over the air when a Wi-Fi client has taken the address of the wired client
+  that asked: nobody gets it then.
+- **Their traffic is not rate limited.** Someone in range who floods the access
+  point can cost wired clients answers.
+- **The access point must be on the network the start is attached to**, with an
+  address of its own there. Any other radio is refused, because one session
+  carries real traffic for one network.
+- **A client belongs where it was last heard.** Plug the same address in by cable
+  and it is answered there. Only cabled clients take a port of an attachment's
+  port pool.
+- **When an adapter is unplugged** or another program takes it, the status turns
+  `degraded` and names the radio, at once or within half a minute. Its clients are
+  gone, the rest of the session goes on. Stop and start it to get the radio back.
 - **Who is turned away:** a client with a MAC address the scenario uses itself.
   An access point takes 64 clients and a scenario 256; then the one that joined
   first makes room. A client not heard for five minutes is
   asked whether it is still there, and removed when it does not answer.
 - **NIAC never interrupts the host's own Wi-Fi.** An adapter that is connected,
   has an address or is listening in monitor mode is refused.
-- **NetworkManager must leave interfaces named `niac*` alone**, or it turns the
-  access point back into a client. The Linux package installs
-  `/usr/lib/NetworkManager/conf.d/90-niac.conf` for that. If you run NIAC
-  another way, copy `deploy/networkmanager/90-niac.conf` there and run
-  `systemctl reload NetworkManager`. Your own adapter can stay managed. A start
-  whose access point is taken over is refused with this reason.
+- **NetworkManager and systemd-networkd must leave interfaces named `niac*`
+  alone.** NetworkManager turns the access point back into a client.
+  systemd-networkd configures it when one of the host's `.network` files matches
+  Wi-Fi interfaces or every interface. The Linux package installs
+  `/usr/lib/NetworkManager/conf.d/90-niac.conf` and
+  `/usr/lib/systemd/network/05-niac.network` for that. If you run NIAC another
+  way, copy them from `deploy/networkmanager` and `deploy/networkd`, then run
+  `systemctl reload NetworkManager` or `networkctl reload`. Your own adapter can
+  stay managed. A start whose access point is taken over is refused with this
+  reason.
 - **The adapter comes back as it was**: same mode, address and link state, after
   a stop, after a start that fails, and at the next start after a crash.
 - **NIAC never sets a Wi-Fi country.** Channels 1, 6 and 11 work everywhere. On

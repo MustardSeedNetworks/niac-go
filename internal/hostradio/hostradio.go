@@ -17,6 +17,7 @@ import (
 	"net"
 	"os"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/logging"
@@ -40,6 +41,9 @@ var (
 	ErrOwnSignOn = errors.New("the driver of this radio signs clients on by itself")
 	// ErrTakenOver means another program took NIAC's interface for its own use.
 	ErrTakenOver = errors.New("another program took over the simulated access point")
+	// ErrNotApart means that the host and the clients are not kept apart any
+	// more. What does it is named after it.
+	ErrNotApart = errors.New("another program removed or replaced what keeps this host and Wi-Fi clients apart")
 	// ErrSwitchedOff means rfkill, a key or a hardware switch holds the radio off.
 	ErrSwitchedOff = errors.New("this radio is switched off")
 )
@@ -95,9 +99,10 @@ type Ledger interface {
 type wireless struct {
 	Link
 
-	radio   uint32
-	monitor bool
-	up      bool
+	radio       uint32
+	monitor     bool
+	accessPoint bool
+	up          bool
 	// network is set while the interface is joined to, or serving, a network.
 	network bool
 	// address is one the host is reachable at, empty without one.
@@ -116,9 +121,24 @@ type kernel interface {
 	powerPerInterface(ctx context.Context, radio uint32) (bool, error)
 }
 
+// carrier is the way of the joined clients' traffic, as Ethernet frames.
+type carrier interface {
+	receiveTraffic(buffer []byte) (int, error)
+	sendTraffic(frame []byte) error
+}
+
+// hold is on the interface NIAC added, and keeps it apart from the host.
+type hold interface {
+	link() Link
+	apart(ctx context.Context) error
+	disturbed() error
+	remove(ctx context.Context) error
+}
+
 // serving is a started access point and the interface NIAC added for it.
 type serving interface {
-	link() Link
+	carrier
+	hold
 	limitPower(ctx context.Context, dBm int) error
 	receive() (Frame, error)
 	send(ctx context.Context, frame []byte, once bool) error
@@ -126,15 +146,14 @@ type serving interface {
 	dismiss(ctx context.Context, mac net.HardwareAddr) error
 	ask(ctx context.Context, mac net.HardwareAddr) error
 	silent(ctx context.Context) (map[string]time.Duration, error)
-	remove(ctx context.Context) error
 }
 
 // Running is an access point on air.
 type Running struct {
 	kernel  kernel
-	ledger  Ledger
 	serving serving
-	host    wireless
+	// takeDown runs once and answers the same afterwards.
+	takeDown func() error
 }
 
 // Check reports why host cannot carry an access point, or nil when it can.
@@ -165,7 +184,9 @@ func Boot() string {
 
 // Kept fails with [ErrTakenOver] when the access point is gone from its
 // interface. A network manager that sees the new interface as one more client
-// adapter does that within a moment, and the kernel tells nobody.
+// adapter does that within a moment, and the kernel tells nobody. It fails with
+// [ErrNotApart] when the host and the clients can reach each other. With any
+// other error neither is known.
 func (r *Running) Kept(ctx context.Context) error {
 	ctx, cancel := context.WithTimeout(ctx, commandWait)
 	defer cancel()
@@ -174,12 +195,16 @@ func (r *Running) Kept(ctx context.Context) error {
 		return err
 	}
 	for _, candidate := range present {
-		if candidate.Link == r.serving.link() && candidate.network {
-			return nil
+		if candidate.Link == r.serving.link() && candidate.accessPoint && candidate.network {
+			return r.serving.apart(ctx)
 		}
 	}
 	return ErrTakenOver
 }
+
+// Disturbed waits until a program changes the queues or filters of the access
+// point, a moment before the change is made. It fails once that is closed.
+func (r *Running) Disturbed() error { return r.serving.disturbed() }
 
 // Receive waits for the next frame. It fails once the access point is closed.
 func (r *Running) Receive() (Frame, error) { return r.serving.receive() }
@@ -198,9 +223,15 @@ func (r *Running) SendOnce(frame []byte) error {
 	return r.serving.send(ctx, frame, true)
 }
 
-// Admit makes the kernel accept a client as joined. Its traffic is held back:
-// the kernel neither takes nor sends any, because nothing would carry it into
-// the simulation and the host itself must not answer.
+// ReceiveTraffic waits for the next Ethernet frame of a joined client. It fails
+// once the access point is closed, unplugged or taken over.
+func (r *Running) ReceiveTraffic(buffer []byte) (int, error) { return r.serving.receiveTraffic(buffer) }
+
+// SendTraffic sends an Ethernet frame to the joined clients, to one or, with a
+// group address, to all. One nobody has room for is lost, as on any network.
+func (r *Running) SendTraffic(frame []byte) error { return r.serving.sendTraffic(frame) }
+
+// Admit makes the kernel accept a client as joined, and carry its traffic.
 func (r *Running) Admit(client Client) error {
 	ctx, cancel := context.WithTimeout(context.Background(), commandWait)
 	defer cancel()
@@ -229,12 +260,9 @@ func (r *Running) Silent() (map[string]time.Duration, error) {
 	return r.serving.silent(ctx)
 }
 
-// Close takes the access point off the air and gives the radio back.
-func (r *Running) Close() error {
-	ctx, cancel := context.WithTimeout(context.Background(), commandWait)
-	defer cancel()
-	return errors.Join(r.serving.remove(ctx), giveBack(r.kernel, r.ledger, r.host))
-}
+// Close takes the access point off the air and gives the radio back. Closing
+// it again does nothing.
+func (r *Running) Close() error { return r.takeDown() }
 
 func start(ctx context.Context, k kernel, ap AccessPoint, ledger Ledger) (*Running, error) {
 	ctx, cancel := context.WithTimeout(ctx, commandWait)
@@ -258,7 +286,11 @@ func start(ctx context.Context, k kernel, ap AccessPoint, ledger Ledger) (*Runni
 		return nil, errors.Join(err, giveBack(k, ledger, host))
 	}
 	limitPower(ctx, k, onAir, host, ap.TxPowerDBM)
-	return &Running{kernel: k, ledger: ledger, serving: onAir, host: host}, nil
+	return &Running{kernel: k, serving: onAir, takeDown: sync.OnceValue(func() error {
+		closing, done := context.WithTimeout(context.Background(), commandWait)
+		defer done()
+		return errors.Join(onAir.remove(closing), giveBack(k, ledger, host))
+	})}, nil
 }
 
 // limitPower sets the authored transmit power where that touches NIAC's own

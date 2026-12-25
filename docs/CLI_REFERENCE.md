@@ -2122,6 +2122,7 @@ Query the status of a running NIAC simulation.
 This command connects to a running NIAC simulation and retrieves
 current status information including:
   - Simulation state (running/stopped)
+  - Scenarios that can no longer do everything, and why
   - Network interface in use
   - Configuration file path
   - Device count

@@ -31,6 +31,7 @@ import (
 	"github.com/MustardSeedNetworks/niac-go/internal/logging"
 	"github.com/MustardSeedNetworks/niac-go/internal/protocols"
 	"github.com/MustardSeedNetworks/niac-go/internal/scenarioroots"
+	"github.com/MustardSeedNetworks/niac-go/internal/signon"
 	"github.com/MustardSeedNetworks/niac-go/internal/storage"
 	"github.com/MustardSeedNetworks/niac-go/internal/updatepolicy"
 )
@@ -184,7 +185,7 @@ type Daemon struct {
 	captureRunner          func(context.Context, captureEngine, func(gopacket.Packet)) error
 	// checkRadio and startRadio reach the host's Wi-Fi; tests stand in for it.
 	checkRadio func(context.Context, string) error
-	startRadio func(context.Context, hostradio.AccessPoint, hostradio.Ledger) (radioOnAir, error)
+	startRadio func(context.Context, hostradio.AccessPoint, hostradio.Ledger) (signon.Radio, error)
 }
 
 // Simulation represents a running NIAC simulation.

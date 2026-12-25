@@ -48,7 +48,7 @@ func queueHostResponse(t *testing.T, stack *Stack, template *Packet, protocol st
 			[]byte("response"), device.MACAddress, template.GetDestMAC(), 200)
 	case "dns":
 		err = NewDNSHandler(stack).SendDNSResponse(device, &layers.DNS{ID: 77, QR: true},
-			source, destination, device.MACAddress, template.GetDestMAC(), 50000, 200)
+			source, destination, device.MACAddress, template.GetDestMAC(), 50000, 200, false)
 	case "health-syn", "health-payload":
 		request := template.Clone()
 		request.PutSourceMAC(template.GetDestMAC())

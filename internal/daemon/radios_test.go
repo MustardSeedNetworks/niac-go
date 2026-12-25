@@ -27,6 +27,8 @@ type fakeRadio struct {
 	host   string
 	taken  bool
 	closed *[]string
+	// onAir ends when the radio is closed. One without it is lost already.
+	onAir chan struct{}
 }
 
 func (f fakeRadio) Kept(context.Context) error {
@@ -36,12 +38,26 @@ func (f fakeRadio) Kept(context.Context) error {
 	return nil
 }
 
-func (f fakeRadio) Receive() (hostradio.Frame, error) { return hostradio.Frame{}, net.ErrClosed }
+func (f fakeRadio) ended() error {
+	if f.onAir != nil {
+		<-f.onAir
+	}
+	return net.ErrClosed
+}
+
+func (f fakeRadio) Receive() (hostradio.Frame, error) { return hostradio.Frame{}, f.ended() }
+
+func (f fakeRadio) ReceiveTraffic([]byte) (int, error) { return 0, f.ended() }
 
 func (f fakeRadio) SendOnce([]byte) error { return nil }
 
+func (f fakeRadio) Disturbed() error { return f.ended() }
+
 func (f fakeRadio) Close() error {
 	*f.closed = append(*f.closed, f.host)
+	if f.onAir != nil {
+		close(f.onAir)
+	}
 	return nil
 }
 
@@ -156,7 +172,7 @@ func TestAssignRadios(t *testing.T) {
 				Radios: []api.RadioBinding{{Device: "x", Interface: "y", HostInterface: "wlan1"}},
 			}})
 			assigned, err := daemon.assignRadios(
-				api.SimulationRequest{Interface: "eth0", Radios: test.radios}, radioTestConfig(), false,
+				api.SimulationRequest{Interface: "eth0", Radios: test.radios}, radioTestConfig(), nil, false,
 			)
 			if test.code == "" {
 				if err != nil || len(assigned) != 1 {
@@ -211,6 +227,15 @@ devices:
 			t.Errorf("warning = %+v", report.Warnings[0])
 		}
 	}
+
+	request.ConfigData += "    map_to_ip: 203.0.113.9\n"
+	request.Radios = []api.RadioBinding{{Device: "ap-1", Interface: "Dot11Radio0", HostInterface: "wlan0"}}
+	report, err := radioTestDaemon(t, wire).PreflightSimulation(request)
+	if err != nil || !report.Safe || len(report.Warnings) != 2 ||
+		report.Warnings[1].Code != fabric.CodeWiredOnlyServices ||
+		!strings.Contains(report.Warnings[1].Message, "ap-1 (map_to_ip)") {
+		t.Errorf("with a device that passes packets on: %+v, %v", report, err)
+	}
 }
 
 // A wired start may not take an adapter that carries an access point.
@@ -233,21 +258,85 @@ func TestRadioAdapterIsClosedToOtherSessions(t *testing.T) {
 	}
 }
 
+// noModel is a simulation that carries nothing.
+type noModel struct{ signon.Model }
+
+func (noModel) RadioOnAir(string, string, func([]byte) error) {}
+func (noModel) RadioOffAir(string, string)                    {}
+
+// Clients of a radio on another network would get no answer from anything.
+func TestARadioOnAnotherNetworkIsRefused(t *testing.T) {
+	scenario := func(network string) *config.Config {
+		cfg, err := config.LoadYAMLBytes([]byte(`
+networks:
+  - {name: ward, subnet: 192.0.2.0/24}
+  - {name: staff, subnet: 198.51.100.0/24}
+attachments:
+  - {name: tester, connect: ward}
+devices:
+  - name: ap-1
+    type: ap
+    mac: "02:00:00:00:00:01"
+    interfaces:
+      - {name: Gi0, network: ` + network + `}
+      - {name: Dot11Radio0, type: ieee80211}
+    wifi:
+      radios:
+        - {interface: Dot11Radio0, ssid: ward, bssid: "00:0c:ce:88:23:c7", band: 2.4GHz, channel: 6, tx_power_dbm: 17}
+`))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return cfg
+	}
+	flat := func(vlan int) *config.Config {
+		cfg := radioTestConfig()
+		cfg.Devices[1].VLAN = vlan
+		return cfg
+	}
+	req := api.SimulationRequest{
+		Interface: "eth0", Attachment: "tester", AttachmentMode: fabric.ModeDirect,
+		Radios: []api.RadioBinding{{Device: "ap-1", Interface: "Dot11Radio0", HostInterface: "wlan0"}},
+	}
+	for name, test := range map[string]struct {
+		cfg    *config.Config
+		refuse string
+	}{
+		"the attached network":     {scenario("ward, address: 192.0.2.3/24"), ""},
+		"another network":          {scenario("staff, address: 198.51.100.3/24"), "network ward"},
+		"a flat scenario":          {flat(0), ""},
+		"a flat scenario of VLANs": {flat(7), "by VLAN"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			daemon := radioTestDaemon(t, fabric.PhysicalAttachmentPolicy{Interface: "eth0", Mode: fabric.ModeDirect})
+			compiled, err := daemon.compileSimulationFabric(test.cfg, req)
+			if err != nil {
+				t.Fatal(err)
+			}
+			_, err = daemon.assignRadios(req, test.cfg, compiled.topology, false)
+			if refused := err != nil; refused != (test.refuse != "") ||
+				refused && !strings.Contains(err.Error(), test.refuse) {
+				t.Errorf("err = %v, want %q", err, test.refuse)
+			}
+		})
+	}
+}
+
 func TestStartRadiosIsAllOrNothing(t *testing.T) {
 	daemon := radioTestDaemon(t)
 	var closed []string
-	daemon.startRadio = func(_ context.Context, ap hostradio.AccessPoint, _ hostradio.Ledger) (radioOnAir, error) {
+	daemon.startRadio = func(_ context.Context, ap hostradio.AccessPoint, _ hostradio.Ledger) (signon.Radio, error) {
 		if ap.Host == "wlan2" {
 			return nil, hostradio.ErrChannelRefused
 		}
-		return fakeRadio{host: ap.Host, taken: ap.SSID == "taken", closed: &closed}, nil
+		return fakeRadio{host: ap.Host, taken: ap.SSID == "taken", closed: &closed, onAir: make(chan struct{})}, nil
 	}
 	aps := []assignedRadio{
 		{ap: hostradio.AccessPoint{Host: "wlan0"}},
 		{ap: hostradio.AccessPoint{Host: "wlan1"}},
 		{ap: hostradio.AccessPoint{Host: "wlan2"}},
 	}
-	start := func(aps []assignedRadio) (onAir, error) { return daemon.startRadios(aps, radioTestConfig(), nil) }
+	start := func(aps []assignedRadio) (onAir, error) { return daemon.startRadios(aps, radioTestConfig(), noModel{}) }
 
 	started, err := start(aps)
 	if refusal, ok := apierr.As(err); started.radios != nil || !ok || !strings.Contains(refusal.Hint, "iw reg get") {
@@ -268,8 +357,8 @@ func TestStartRadiosIsAllOrNothing(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if started.warning == nil || !strings.Contains(started.warning.Message, "no password") {
-		t.Errorf("warning = %+v, want one about the open network", started.warning)
+	if len(started.warnings) != 1 || !strings.Contains(started.warnings[0].Message, "no password") {
+		t.Errorf("warnings = %+v, want one about the open network", started.warnings)
 	}
 	simulationResources{radios: started}.stop()
 	if len(closed) != 2 {

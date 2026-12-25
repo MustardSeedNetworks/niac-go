@@ -5,7 +5,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -32,6 +34,7 @@ func addStatusCommand(root *cobra.Command, _ *serviceOptions) {
 This command connects to a running NIAC simulation and retrieves
 current status information including:
   - Simulation state (running/stopped)
+  - Scenarios that can no longer do everything, and why
   - Network interface in use
   - Configuration file path
   - Device count
@@ -81,6 +84,7 @@ const (
 // statusResult holds the result of a status check operation.
 type statusResult struct {
 	status   *cliclient.Runtime
+	sessions []cliclient.Session
 	exitCode int
 	err      error
 }
@@ -125,7 +129,12 @@ func checkStatus(ctx context.Context, options *statusOptions) statusResult {
 		}
 	}
 
-	return statusResult{status: runtime, exitCode: exitCodeSuccess}
+	sessions, err := client.Sessions(ctx)
+	if err != nil {
+		return statusResult{exitCode: exitCodeError, err: err}
+	}
+
+	return statusResult{status: runtime, sessions: sessions, exitCode: exitCodeSuccess}
 }
 
 // outputResult formats and outputs the status result.
@@ -135,7 +144,7 @@ func outputResult(result statusResult, jsonOutput bool) {
 		return
 	}
 
-	outputSuccess(result.status, jsonOutput)
+	outputSuccess(result.status, degradedSessions(result.sessions), jsonOutput)
 }
 
 // outputError reports why there is no status. In text, an error that leaves the
@@ -158,13 +167,32 @@ func outputError(err error, exitCode int, jsonOutput bool) {
 }
 
 // outputSuccess outputs successful status in the appropriate format.
-func outputSuccess(status *cliclient.Runtime, jsonOutput bool) {
+func outputSuccess(status *cliclient.Runtime, degraded map[string]string, jsonOutput bool) {
 	if jsonOutput {
-		outputStatusJSON(buildStatusMap(status))
+		fields := buildStatusMap(status)
+		if len(degraded) > 0 {
+			fields["degraded"] = degraded
+		}
+		outputStatusJSON(fields)
 		return
 	}
 
 	printHumanStatus(status)
+	for _, session := range slices.Sorted(maps.Keys(degraded)) {
+		fmt.Fprintf(os.Stdout, "Degraded: %s: %s\n", session, degraded[session])
+	}
+}
+
+// degradedSessions maps the scenarios that can no longer do everything to the
+// reason.
+func degradedSessions(sessions []cliclient.Session) map[string]string {
+	degraded := make(map[string]string)
+	for _, session := range sessions {
+		if session.DegradedReason != "" {
+			degraded[session.SessionID] = session.DegradedReason
+		}
+	}
+	return degraded
 }
 
 // buildStatusMap creates a map representation of status data for JSON output.

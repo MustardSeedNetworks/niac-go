@@ -8,7 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -16,14 +16,17 @@ import (
 
 // supplicant is wpa_supplicant on the scanner's radio: a client that shares no
 // code with NIAC.
-type supplicant struct {
-	control, log string
-}
+type supplicant struct{ control, log, radio string }
 
 func startSupplicant(t *testing.T, ssid string) *supplicant {
 	t.Helper()
+	return startSupplicantAt(t, "", scannerRadio, ssid)
+}
+
+func startSupplicantAt(t *testing.T, at client, radio, ssid string) *supplicant {
+	t.Helper()
 	home := t.TempDir()
-	s := &supplicant{control: filepath.Join(home, "control"), log: filepath.Join(home, "log")}
+	s := &supplicant{control: filepath.Join(home, "control"), log: filepath.Join(home, "log"), radio: radio}
 	network := fmt.Sprintf(`ctrl_interface=%s
 p2p_disabled=1
 network={
@@ -37,9 +40,9 @@ network={
 		t.Fatal(err)
 	}
 	pid := filepath.Join(home, "pid")
-	root(t, "wpa_supplicant", "-B", "-D", "nl80211", "-i", scannerRadio, "-c", settings, "-P", pid, "-f", s.log)
+	at.run(t, "wpa_supplicant", "-B", "-D", "nl80211", "-i", radio, "-c", settings, "-P", pid, "-f", s.log)
 	t.Cleanup(func() {
-		root(t, "wpa_cli", "-p", s.control, "-i", scannerRadio, "terminate")
+		s.ask(t, "terminate")
 		eventually(t, "wpa_supplicant to end", func() (string, bool) {
 			out, err := exec.Command("sudo", "test", "-e", pid).CombinedOutput()
 			return string(out), err != nil
@@ -52,9 +55,9 @@ network={
 	return s
 }
 
-func (s *supplicant) ask(t *testing.T, command string) string {
+func (s *supplicant) ask(t *testing.T, command ...string) string {
 	t.Helper()
-	return root(t, "wpa_cli", "-p", s.control, "-i", scannerRadio, command)
+	return root(t, append([]string{"wpa_cli", "-p", s.control, "-i", s.radio}, command...)...)
 }
 
 func (s *supplicant) joined(t *testing.T, bssid string) {
@@ -82,6 +85,11 @@ type overheard struct{ packets string }
 
 func overhear(t *testing.T, args ...string) overheard {
 	t.Helper()
+	return overhearAt(t, "", args...)
+}
+
+func overhearAt(t *testing.T, at client, args ...string) overheard {
+	t.Helper()
 	home := t.TempDir()
 	o := overheard{packets: filepath.Join(home, "packets")}
 	packets, err := os.Create(o.packets)
@@ -92,7 +100,8 @@ func overhear(t *testing.T, args ...string) overheard {
 	if err != nil {
 		t.Fatal(err)
 	}
-	command := exec.Command("sudo", append([]string{"tcpdump", "-n", "-l", "--immediate-mode"}, args...)...)
+	listen := append([]string{"tcpdump", "-n", "-l", "--immediate-mode"}, args...)
+	command := exec.Command("sudo", at.command(listen...)...)
 	command.Stdout, command.Stderr = packets, said
 	if err = command.Start(); err != nil {
 		t.Fatal(err)
@@ -154,7 +163,8 @@ func TestVirtualRadio_AClientJoinsAndLeaves(t *testing.T) {
 	root(t, "ip", "link", "set", "hwsim0", "up")
 	before := hostRadios(t)
 	host := overhear(t, "-i", "any", "-Q", "out")
-	air := overhear(t, "-i", "hwsim0", "type data and wlan addr2 "+radio.bssid)
+	// What the host sends has the access point's own address as its source.
+	air := overhear(t, "-i", "hwsim0", "type data and wlan addr2 "+radio.bssid+" and wlan addr3 "+radio.bssid)
 	fromClients := overhear(t, "-i", "hwsim0", "type data subtype data and dir tods")
 	out, ok := d.start([]airRadio{radio})
 	if !ok {
@@ -163,11 +173,8 @@ func TestVirtualRadio_AClientJoinsAndLeaves(t *testing.T) {
 	if !strings.Contains(out, `join the Wi-Fi network \"ward-0\"`) {
 		t.Errorf("start does not warn about the open network:\n%s", out)
 	}
-	added := regexp.MustCompile(`Interface (niac\d+)`).FindStringSubmatch(root(t, "iw", "dev"))
-	if added == nil {
-		t.Fatalf("no access point:\n%s", root(t, "iw", "dev"))
-	}
-	stations := func() string { return root(t, "iw", "dev", added[1], "station", "dump") }
+	added := accessPoints(t)[radio.bssid]
+	stations := func() string { return root(t, "iw", "dev", added, "station", "dump") }
 
 	client := startSupplicant(t, "ward-0")
 	client.joined(t, radio.bssid)
@@ -185,7 +192,7 @@ func TestVirtualRadio_AClientJoinsAndLeaves(t *testing.T) {
 		if _, err := fmt.Sscanf(octet, "%x", &arc); err != nil {
 			t.Fatal(err)
 		}
-		arcs = append(arcs, fmt.Sprint(arc))
+		arcs = append(arcs, strconv.Itoa(arc))
 	}
 	row := "." + strings.Join(arcs, ".") + " = "
 	listedInSNMP := func() (string, bool) {
@@ -194,29 +201,18 @@ func TestVirtualRadio_AClientJoinsAndLeaves(t *testing.T) {
 	}
 	eventually(t, "the client in SNMP", listedInSNMP)
 
-	// Traffic is held back: the client sends, and the host is given nothing.
+	// The host says nothing there, whatever its programs do. Here they do what
+	// a network manager would: an address, and packets from it. The client's own
+	// packets show that the host's would be seen.
 	root(t, "ip", "address", "add", "198.51.100.2/24", "dev", scannerRadio)
 	t.Cleanup(func() { root(t, "ip", "address", "flush", "dev", scannerRadio) })
 	_ = exec.Command("ping", "-c", "3", "-W", "1", "-I", scannerRadio, "198.51.100.1").Run()
-	counter := func(name, which string) string {
-		return strings.TrimSpace(root(t, "cat", "/sys/class/net/"+name+"/statistics/"+which))
-	}
-	if sent := counter(scannerRadio, "tx_packets"); sent == "0" {
-		t.Error("the client sent nothing, so this proves nothing")
-	}
-	if got := counter(added[1], "rx_packets"); got != "0" {
-		t.Errorf("the host was given %s packets from the air", got)
-	}
-
-	// Nor does the host say anything there, whatever its programs do. Here they
-	// do what a network manager would: an address, and packets from it. The
-	// client's own packets show that the host's would be seen.
-	root(t, "ip", "address", "add", "198.51.100.1/24", "dev", added[1])
-	root(t, "ip", "address", "add", "fe80::1/64", "dev", added[1], "nodad")
+	root(t, "ip", "address", "add", "198.51.100.1/24", "dev", added)
+	root(t, "ip", "address", "add", "fe80::1/64", "dev", added, "nodad")
 	for _, target := range []string{"198.51.100.255", "ff02::1"} {
-		_ = exec.Command("sudo", "ping", "-b", "-c", "2", "-W", "1", "-I", added[1], target).Run()
+		_ = exec.Command("sudo", "ping", "-b", "-c", "2", "-W", "1", "-I", added, target).Run()
 	}
-	if got := root(t, "tc", "-s", "qdisc", "show", "dev", added[1]); strings.Contains(got, "dropped 0,") {
+	if got := root(t, "tc", "-s", "qdisc", "show", "dev", added); strings.Contains(got, "dropped 0,") {
 		t.Errorf("the host tried nothing, so this proves nothing:\n%s", got)
 	}
 	eventually(t, "the client's own packets", func() (string, bool) {
@@ -224,13 +220,14 @@ func TestVirtualRadio_AClientJoinsAndLeaves(t *testing.T) {
 		return sent + fromClients.heard(t), strings.Contains(sent, scannerRadio+" ") && fromClients.heard(t) != ""
 	})
 	for line := range strings.Lines(host.heard(t)) {
-		if strings.Contains(line, added[1]+" ") {
+		if strings.Contains(line, added+" ") {
 			t.Errorf("the host talks on its access point: %s", line)
 		}
 	}
 	if got := air.heard(t); got != "" {
-		t.Errorf("the access point sent data:\n%s", got)
+		t.Errorf("the access point sent data of the host:\n%s", got)
 	}
+	hostShutOut(t, added)
 
 	client.ask(t, "disconnect")
 	eventually(t, "the kernel to forget the client", func() (string, bool) {

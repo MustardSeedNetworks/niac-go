@@ -1,0 +1,9 @@
+# NIAC puts simulated access points on interfaces of its own, niac<number>.
+# systemd-networkd would ask for an address there and set the queue again that
+# keeps this host silent. It takes the first file that matches, so this one
+# comes before what an installer writes.
+[Match]
+Name=niac*
+
+[Link]
+Unmanaged=yes
