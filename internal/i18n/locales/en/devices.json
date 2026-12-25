@@ -81,6 +81,9 @@
       "fdp": {
         "title": "FDP (Foundry Discovery Protocol)"
       },
+      "flow_export": {
+        "title": "Flow Export"
+      },
       "ftp": {
         "title": "FTP Server"
       },
