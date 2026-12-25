@@ -96,20 +96,24 @@ func accessPoints(t *testing.T) map[string]string {
 }
 
 // hostShutOut checks that what keeps the host and the clients apart is still
-// there, whatever ran on this host meanwhile. When it is not, it shows what
-// systemd-networkd did, which sets queues of its own.
+// there, whatever ran on this host meanwhile. An address on the access point is
+// harmless then, but a program of this host put it there: the journal names it.
 func hostShutOut(t *testing.T, accessPoint string) {
 	t.Helper()
 	queues := root(t, "tc", "qdisc", "show", "dev", accessPoint)
 	filters := root(t, "tc", "filter", "show", "dev", accessPoint, "ingress")
-	if strings.Contains(queues, "blackhole") && strings.Contains(queues, "ingress") &&
-		strings.Contains(filters, "matchall") && strings.Contains(filters, "drop") {
+	address := root(t, "ip", "address", "show", "dev", accessPoint)
+	apart := strings.Contains(queues, "blackhole") && strings.Contains(queues, "ingress") &&
+		strings.Contains(filters, "matchall") && strings.Contains(filters, "drop")
+	if apart && !strings.Contains(address, "inet") {
 		return
 	}
 	status, _ := client("").try("networkctl", "status", "--no-pager", accessPoint)
-	journal, _ := client("").try("journalctl", "-u", "systemd-networkd", "-n", "60", "--no-pager")
-	t.Errorf("the host and the clients are not kept apart on %s:\n%s\n%s\n%s\n%s",
-		accessPoint, queues, filters, status, journal)
+	journal, _ := client("").try("journalctl", "--since", "-1min", "--no-pager")
+	t.Logf("%s\n%s\n%s\n%s\n%s", address, queues, filters, status, journal)
+	if !apart {
+		t.Errorf("the host and the clients are not kept apart on %s", accessPoint)
+	}
 }
 
 // author replaces the daemon's scenario with a ward: a router with DHCP, two
