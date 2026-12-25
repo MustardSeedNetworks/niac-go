@@ -189,6 +189,7 @@ func TestVirtualRadio_AClientUsesTheSimulation(t *testing.T) {
 	radios := threeRadios()[:2]
 	d := newRadioDaemonOn(t, wire, radios)
 	d.author(t, radios)
+	laptop := newClient(t, "laptop", scannerRadio)
 	before := hostRadios(t)
 	out, ok := d.start(radios)
 	if !ok {
@@ -200,7 +201,6 @@ func TestVirtualRadio_AClientUsesTheSimulation(t *testing.T) {
 		isolated(t, accessPoint)
 	}
 
-	laptop := newClient(t, "laptop", scannerRadio)
 	laptopMAC := strings.TrimSpace(laptop.run(t, "cat", "/sys/class/net/"+scannerRadio+"/address"))
 	stationMAC := strings.TrimSpace(root(t, "cat", "/sys/class/net/"+station+"/address"))
 	onWire := overhear(t, "-i", station, "-e", "ether src "+laptopMAC)
@@ -288,7 +288,9 @@ func isolated(t *testing.T, accessPoint string) {
 
 // hostHearsNothing sends packets to a program of the host, at an address the
 // host really has, through the access point. Without the filter they arrive,
-// which shows that it is the filter that stops them.
+// which shows that it is the filter that stops them. The kernel's check of
+// where a sender belongs is off meanwhile, as on hosts that do not use it: it
+// would stop them as well.
 func hostHearsNothing(t *testing.T, laptop client, accessPoint, bssid string) {
 	t.Helper()
 	listener, err := net.ListenPacket("udp4", "0.0.0.0:0")
@@ -299,6 +301,12 @@ func hostHearsNothing(t *testing.T, laptop client, accessPoint, bssid string) {
 	_, port, err := net.SplitHostPort(listener.LocalAddr().String())
 	if err != nil {
 		t.Fatal(err)
+	}
+	for _, scope := range []string{"all", accessPoint} {
+		setting := "net.ipv4.conf." + scope + ".rp_filter"
+		was := strings.TrimSpace(root(t, "sysctl", "-n", setting))
+		root(t, "sysctl", "-q", setting+"=0")
+		defer root(t, "sysctl", "-q", setting+"="+was)
 	}
 	arrives := func() bool {
 		laptop.run(t, "ip", "neighbor", "replace", "192.0.2.200", "lladdr", bssid, "dev", scannerRadio)
