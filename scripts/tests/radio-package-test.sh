@@ -52,6 +52,18 @@ systemctl is-active --quiet niac || die "the service does not run"
 daemon=$(systemctl show -p MainPID --value niac)
 pass "installed, and the service runs"
 
+# What the setup page sends. The administrator is for this run only.
+code=$(sudo find /var/lib/niac -name setup-code -exec cat {} +)
+[ -n "$code" ] || die "the service wrote no setup code"
+status=$(CODE="$code" python3 -c '
+import json, os, secrets
+print(json.dumps({"code": os.environ["CODE"].strip(), "username": "admin",
+                  "password": secrets.token_hex(16), "updates": "off"}))' |
+	curl -sk -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' --data-binary @- \
+		https://127.0.0.1:8445/api/v1/setup/complete)
+[ "$status" = 200 ] || die "setup answered $status"
+pass "set up over the web API"
+
 cat >"$WORK/air.yaml" <<'YAML'
 devices:
   - name: ap-0
@@ -70,8 +82,8 @@ devices:
           channel: 1
           tx_power_dbm: 17
 YAML
-sudo install -d -o niac -g niac -m 0750 /var/lib/niac/library/networks
-sudo install -o niac -g niac -m 0640 "$WORK/air.yaml" /var/lib/niac/library/networks/air.yaml
+sudo install -d -o niac -g niac -m 0750 /var/lib/niac/.niac/library/networks
+sudo install -o niac -g niac -m 0640 "$WORK/air.yaml" /var/lib/niac/.niac/library/networks/air.yaml
 
 sudo niac simulation start -i lo --config air.yaml --session air --approve-interface \
 	--radio ap-0/Dot11Radio0=wlan0 || die "the scenario did not start"
