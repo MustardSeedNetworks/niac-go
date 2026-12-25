@@ -376,6 +376,9 @@ jobs:
         # deploy-validate — probe the address the daemon bound
         python3 scripts/test-listen-url.py
 
+        # Package removal — shows what install-ca says and goes on when it fails
+        ./scripts/test-preremove-trust.sh
+
         # validate-touched — selection and gate table
         python3 scripts/test-validate-touched.py
 
