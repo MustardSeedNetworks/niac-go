@@ -297,6 +297,7 @@ jobs:
         go test -race ./cmd/niac -run '^(TestDaemonCertSearch.*|TestCertLocator|TestInstallCA.*|TestLocalTrustAnchorPinsOnlyForLoopback|TestCLIClientTrustErrors)$'
         go test -race ./internal/api ./internal/daemon -run '^(TestValidateReplayRequest_BPFFilter|TestReplayManagerMapsEveryField)$'
         go test -race ./internal/protocols/snmp -run '^TestRecording'
+        ./scripts/test-macos-untrust.sh
       windows-build-command: go build ./internal/api/...
       windows-vet-only-command: go vet ./internal/api/...
       windows-test-command: |
