@@ -24,6 +24,7 @@ func startSupplicant(t *testing.T, ssid string) *supplicant {
 	home := t.TempDir()
 	s := &supplicant{control: filepath.Join(home, "control"), log: filepath.Join(home, "log")}
 	network := fmt.Sprintf(`ctrl_interface=%s
+p2p_disabled=1
 network={
 	ssid="%s"
 	key_mgmt=NONE
@@ -139,10 +140,11 @@ func TestVirtualRadio_AClientJoinsAndLeaves(t *testing.T) {
 		arcs = append(arcs, fmt.Sprint(arc))
 	}
 	row := "." + strings.Join(arcs, ".") + " = "
-	eventually(t, "the client in SNMP", func() (string, bool) {
+	listedInSNMP := func() (string, bool) {
 		table := clientsOverSNMP(t)
 		return table, strings.Contains(table, row)
-	})
+	}
+	eventually(t, "the client in SNMP", listedInSNMP)
 
 	// Traffic is held back: the client sends, and the host is given nothing.
 	root(t, "ip", "address", "add", "198.51.100.2/24", "dev", scannerRadio)
@@ -173,11 +175,13 @@ func TestVirtualRadio_AClientJoinsAndLeaves(t *testing.T) {
 	client.joined(t, radio.bssid)
 	d.crash()
 	d.resume(t)
+	eventually(t, "the client in SNMP after the crash", listedInSNMP)
 	client.joined(t, radio.bssid)
 	d.stop(t)
 	eventually(t, "the goodbye", func() (string, bool) {
 		log := root(t, "cat", client.log)
-		return log, strings.Contains(log, "CTRL-EVENT-DISCONNECTED bssid="+radio.bssid+" reason=3")
+		// The client's own goodbye has the same reason and one more word.
+		return log, strings.Contains(log, "CTRL-EVENT-DISCONNECTED bssid="+radio.bssid+" reason=3\n")
 	})
 	sameHost(t, before)
 }
