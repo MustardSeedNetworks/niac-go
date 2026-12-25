@@ -94,25 +94,35 @@ with the recovery file described in docs/DEPLOYMENT.md.`,
 	root.AddCommand(cmd)
 }
 
+// setupDataDir is the data directory setup works in: the named one, or the
+// daemon's.
+func setupDataDir(named string) (string, error) {
+	if named != "" {
+		return named, nil
+	}
+	dataDir := adminDataDir()
+	return dataDir, checkAccountPlace(dataDir)
+}
+
 func runSetup(cmd *cobra.Command, opts setupOptions) error {
 	updates := setupcode.Updates(opts.updates)
 	if err := updates.Validate(); err != nil {
 		return fmt.Errorf("--updates: %w", err)
 	}
-	dataDir := opts.dataDir
-	if dataDir == "" {
-		dataDir = adminDataDir()
+	dataDir, err := setupDataDir(opts.dataDir)
+	if err != nil {
+		return err
 	}
-	if err := checkForChange(dataDir); err != nil {
+	if err = checkForChange(dataDir); err != nil {
 		if _, held := errors.AsType[*instance.HeldError](err); held {
 			return fmt.Errorf("%w: stop the daemon before running `niac setup`", err)
 		}
 		return err
 	}
-	if err := actAsOwner(dataDir); err != nil {
+	if err = actAsOwner(dataDir); err != nil {
 		return err
 	}
-	if err := os.MkdirAll(dataDir, 0o700); err != nil {
+	if err = os.MkdirAll(dataDir, 0o700); err != nil {
 		return fmt.Errorf("create the data directory: %w", err)
 	}
 	trust, err := setupTrust(dataDir, libraryroot.WindowsServiceDir(), credstore.ProcessTrust)

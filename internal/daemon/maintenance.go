@@ -1,6 +1,8 @@
 package daemon
 
 import (
+	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 
@@ -41,9 +43,17 @@ func (d *Daemon) recordTokenFile() {
 	}
 }
 
+func backupLibrary(root string, out io.Writer) ([]string, error) {
+	others, err := support.Backup(root, out)
+	if errors.Is(err, support.ErrEmpty) || errors.Is(err, support.ErrNotLibrary) {
+		err = fmt.Errorf("%w: %w", api.ErrNothingToBackUp, err)
+	}
+	return others, err
+}
+
 // restoreLibrary replaces the library at root with a backup, queued with the
 // bundle installs that write the same tree.
-func (d *Daemon) restoreLibrary(archive io.Reader, root string) error {
+func (d *Daemon) restoreLibrary(archive io.Reader, root string) ([]string, error) {
 	d.packInstallMu.Lock()
 	defer d.packInstallMu.Unlock()
 

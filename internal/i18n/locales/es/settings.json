@@ -174,16 +174,21 @@
     "bundleDownload": "Descargar paquete de soporte"
   },
   "backup": {
+    "nothing": "Todavía no hay nada que guardar.",
+    "nothingHint": "Añada primero un escenario, un walk o una captura. Si ya los tiene, la ruta de la biblioteca de NIAC apunta a otro directorio.",
     "title": "Copia de seguridad de la biblioteca",
-    "what": "Guarda redes, walks, capturas y borradores en un archivo. El archivo contiene las credenciales SNMP y FTP que simulan sus escenarios, así que guárdelo en un lugar seguro.",
+    "what": "Guarda redes, walks, capturas, borradores y perfiles de dispositivos en un archivo. El archivo contiene las credenciales SNMP y FTP que simulan sus escenarios, así que guárdelo en un lugar seguro.",
     "adminOnly": "Solo un administrador puede guardar o restaurar la biblioteca.",
     "download": "Guardar biblioteca",
     "restore": "Restaurar biblioteca…",
     "restoreTitle": "¿Restaurar la biblioteca?",
-    "restoreWarning": "Esto sustituye cada red, walk, captura y borrador de la biblioteca por los de la copia. Detenga antes cualquier simulación en curso.",
+    "restoreWarning": "Esto sustituye cada red, walk, captura, borrador y perfil de dispositivo de la biblioteca por los de la copia. Detenga antes cualquier simulación en curso.",
     "file": "Archivo de copia",
     "restoreConfirm": "Restaurar",
     "restored": "La biblioteca se ha restaurado. Recargue NIAC para verla.",
+    "skipped": "No restaurado: {{names}}.",
+    "skippedAdvice": "Esta copia contiene además archivos que no pertenecen a una biblioteca y que pueden incluir claves. Haga una copia nueva y elimine esta.",
+    "skippedMore": "No restaurado: {{names}} y {{more}} más.",
     "reload": "Recargar"
   },
   "apiTokens": {

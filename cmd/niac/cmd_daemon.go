@@ -322,6 +322,9 @@ func checkedDaemonDirs(options *daemonOptions) (string, string, error) {
 	if certFile != "" {
 		used = ""
 	}
+	if err := checkAccountPlace(daemon.DefaultDataDir()); err != nil {
+		return "", "", needsOperator(err)
+	}
 	if err := api.CheckDirs(daemon.DefaultDataDir(), used); err != nil {
 		return "", "", needsOperator(err)
 	}

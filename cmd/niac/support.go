@@ -6,6 +6,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"github.com/MustardSeedNetworks/roots/pkg/instance"
 	"github.com/MustardSeedNetworks/roots/pkg/runas"
@@ -30,13 +31,14 @@ func addBackupCommand(root *cobra.Command, _ *serviceOptions) {
 	cmd := &cobra.Command{
 		Use:   "backup <archive.tar.gz>",
 		Short: "Archive the content library",
-		Long: `Archive the content library -- networks, walks, captures and drafts --
-into a single compressed file.
+		Long: `Archive the content library -- networks, walks, captures, drafts and
+device profiles -- into a single compressed file.
 
 The archive holds authored content and nothing else. Certificates, the run
 history database and the daemon token stay behind: they are the identity of
 this host, not authored truth, and a backup carrying them would move a private
-key onto whatever machine restores it.
+key onto whatever machine restores it. Anything else in the library's directory is
+left out too, and named.
 
 Two backups of an unchanged library are byte-identical, so a diff of the
 archives is a diff of the content.
@@ -80,10 +82,14 @@ refused archive leaves the existing library's files as they were. An archive
 holding a link, a path outside the library, or more than a backup can carry
 is refused, and so is a restore over a link in the library.
 
-Restoring replaces the whole library. An existing library that is not empty
-is refused unless --force is given. Stop the daemon first: a restore under a
-running daemon replaces content it holds open. Settings > Daemon > Restore
-library in the web UI needs no stop, only that no simulation is running.`,
+Restoring replaces the library's drafts, networks, pcaps, profiles and walks
+directories as a whole, and nothing else beside them. A library that has files
+in them is refused unless --force is given. With --force, directories of these
+names are replaced in whatever directory --library names, a library or not.
+
+Stop the daemon first: a restore under a running daemon replaces content it
+holds open. Settings > Daemon > Restore library in the web UI needs no stop,
+only that no simulation is running.`,
 		Example: `  # Restore into an empty or missing library
   niac restore niac-library.tar.gz
 
@@ -181,13 +187,17 @@ func runBackup(target string, options *supportOptions) error {
 		return err
 	}
 	// It takes no hold on the data, which a running simulation has.
+	var others []string
 	if err = actAsOwner(source); err == nil {
-		err = support.Backup(source, file)
+		others, err = support.Backup(source, file)
 	}
 	if err = file.finish(err); err != nil {
 		return err
 	}
 	fmt.Fprintf(os.Stdout, "Library %s backed up to %s\n", source, output)
+	if len(others) > 0 {
+		fmt.Fprintf(os.Stderr, "Not backed up, because it is not part of the library: %s\n", someNames(others))
+	}
 
 	return nil
 }
@@ -225,11 +235,25 @@ func runRestore(source string, options *supportOptions) error {
 		return targetErr
 	}
 
-	if restoreErr := support.Restore(file, target); restoreErr != nil {
-		return restoreErr
+	skipped, err := support.Restore(file, target)
+	if err != nil {
+		return err
 	}
 	fmt.Fprintf(os.Stdout, "Library restored from %s into %s\n", input, target)
+	if len(skipped) > 0 {
+		fmt.Fprintf(os.Stderr, "Not restored: %s\nThis archive also holds files that don't belong in a library "+
+			"and may contain keys. Make a new backup and delete this one.\n", someNames(skipped))
+	}
 	return nil
+}
+
+// someNames lists the first names and counts the rest.
+func someNames(names []string) string {
+	const shown = 10
+	if len(names) <= shown {
+		return strings.Join(names, ", ")
+	}
+	return fmt.Sprintf("%s and %d more", strings.Join(names[:shown], ", "), len(names)-shown)
 }
 
 // takeLibrary makes the process the owner of the library at root, and holds
@@ -308,17 +332,14 @@ func hasParent(path, dir string) bool {
 // checkRestoreTarget refuses to overwrite content the operator did not ask to
 // lose. A missing or empty library needs no confirmation.
 func checkRestoreTarget(target string, force bool) error {
-	entries, err := os.ReadDir(target)
-	if os.IsNotExist(err) {
-		return nil
-	}
+	files, err := support.CountFiles(target)
 	if err != nil {
-		return fmt.Errorf("inspect library %s: %w", target, err)
+		return err
 	}
-	if len(entries) == 0 || force {
+	if files == 0 || force {
 		return nil
 	}
-	return fmt.Errorf("library %s is not empty; restore replaces it entirely (pass --force)", target)
+	return fmt.Errorf("library %s is not empty; restore replaces its %d files (pass --force)", target, files)
 }
 
 // takeScenarios makes the process the owner of the data and returns the scenarios

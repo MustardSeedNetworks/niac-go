@@ -85,14 +85,19 @@
     "adminOnly": "Only an administrator can back up or restore the library.",
     "download": "Back up library",
     "file": "Backup file",
+    "nothing": "There is nothing to back up yet.",
+    "nothingHint": "Add a scenario, a walk or a capture first. If you have some, NIAC's library path points to another directory.",
     "reload": "Reload",
     "restore": "Restore library…",
     "restoreConfirm": "Restore",
     "restored": "The library is restored. Reload NIAC to see it.",
     "restoreTitle": "Restore the library?",
-    "restoreWarning": "This replaces every network, walk, capture and draft in the library with the ones in the backup. Stop any running simulation first.",
+    "restoreWarning": "This replaces every network, walk, capture, draft and device profile in the library with the ones in the backup. Stop any running simulation first.",
+    "skipped": "Not restored: {{names}}.",
+    "skippedAdvice": "This archive also holds files that don't belong in a library and may contain keys. Make a new backup and delete this one.",
+    "skippedMore": "Not restored: {{names}} and {{more}} more.",
     "title": "Library backup",
-    "what": "Saves networks, walks, captures and drafts to a file. The file holds the SNMP and FTP credentials your scenarios simulate, so keep it safe."
+    "what": "Saves networks, walks, captures, drafts and device profiles to a file. The file holds the SNMP and FTP credentials your scenarios simulate, so keep it safe."
   },
   "daemon": {
     "backendUrl": "Backend URL",

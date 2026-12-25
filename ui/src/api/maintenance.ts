@@ -32,10 +32,21 @@ export const downloadSupportBundle = () =>
 export const downloadLibraryBackup = () =>
   requestBlob('/api/v1/library/backup', { method: 'POST' }, ARCHIVE_TIMEOUT_MS);
 
+export interface LibraryRestoreResponse {
+  status: string;
+  /** What the archive holds besides a library, which was not restored. */
+  skipped?: string[];
+  /** How many more there are than `skipped` names. */
+  skippedMore?: number;
+}
+
 /** Replace the content library with a backup, confirmed with the password. */
-export async function restoreLibrary(file: File, password: string): Promise<void> {
+export async function restoreLibrary(
+  file: File,
+  password: string,
+): Promise<LibraryRestoreResponse> {
   const headers = await stepUpHeaders(password);
-  await request(
+  return await request<LibraryRestoreResponse>(
     '/api/v1/library/restore',
     { method: 'POST', body: file, headers: { ...headers, 'Content-Type': 'application/gzip' } },
     NO_RETRY,

@@ -7,9 +7,11 @@ import (
 	"runtime"
 	"strings"
 
+	"github.com/MustardSeedNetworks/roots/pkg/credstore"
 	"github.com/MustardSeedNetworks/roots/pkg/securedir"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/api"
+	"github.com/MustardSeedNetworks/niac-go/internal/api/account"
 	"github.com/MustardSeedNetworks/niac-go/internal/daemon"
 	"github.com/MustardSeedNetworks/niac-go/internal/libraryroot"
 )
@@ -117,7 +119,7 @@ func resolveAdminDataDir(libraryRoot, goos, windowsDir string, isDir func(string
 		return windowsDir
 	}
 	if libraryRoot != "" {
-		return filepath.Dir(libraryRoot)
+		return libraryroot.DataOf(libraryRoot)
 	}
 	switch goos {
 	case "darwin":
@@ -137,6 +139,30 @@ func resolveAdminDataDir(libraryRoot, goos, windowsDir string, isDir func(string
 		}
 	}
 	return daemon.DefaultDataDir()
+}
+
+// checkAccountPlace refuses a data directory without an account when the library
+// that NIAC_LIBRARY_ROOT names holds one. An earlier release put it there if the
+// value ended in a slash, and would now look like a new install.
+func checkAccountPlace(dataDir string) error {
+	library := os.Getenv("NIAC_LIBRARY_ROOT")
+	if library == "" || !holdsAccount(library) || holdsAccount(dataDir) {
+		return nil
+	}
+	return fmt.Errorf("NIAC's account is in the library, %s, but its place is the data directory, %s: stop NIAC, "+
+		"move everything except the directories %s from the library to the data directory, then start NIAC again",
+		library, dataDir, strings.Join(libraryroot.Contents(), ", "))
+}
+
+// holdsAccount counts a store with only one of its files as none on purpose:
+// nobody can sign in with it.
+func holdsAccount(dataDir string) bool {
+	for _, name := range credstore.Files() {
+		if _, err := os.Stat(filepath.Join(account.DirsUnder(dataDir).Store, name)); err != nil {
+			return false
+		}
+	}
+	return true
 }
 
 // commandDataDir is the data directory a command on the library works in when

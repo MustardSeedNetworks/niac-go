@@ -15,10 +15,11 @@ import (
 	"time"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/filelock"
+	"github.com/MustardSeedNetworks/niac-go/internal/libraryroot"
 )
 
 const (
-	draftsDirName = "drafts"
+	draftsDirName = libraryroot.DraftsDir
 	draftDirMode  = 0o700
 	draftFileMode = 0o600
 )

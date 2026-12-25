@@ -29,6 +29,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/MustardSeedNetworks/niac-go/internal/libraryroot"
 	"github.com/MustardSeedNetworks/niac-go/internal/packwalks"
 )
 
@@ -47,9 +48,9 @@ type Kind string
 
 // The three library subdirectory kinds.
 const (
-	KindNetworks Kind = "networks"
-	KindWalks    Kind = "walks"
-	KindPcaps    Kind = "pcaps"
+	KindNetworks Kind = libraryroot.NetworksDir
+	KindWalks    Kind = libraryroot.WalksDir
+	KindPcaps    Kind = libraryroot.PcapsDir
 )
 
 // AllKinds returns the canonical kind list in stable order.

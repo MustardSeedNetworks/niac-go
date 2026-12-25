@@ -5,7 +5,13 @@ import { Modal } from '@mustardseednetworks/ui-shared/Modal';
 import { type ReactElement, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { type ActionErrorWire, toActionError } from '../api/actionError';
-import { downloadLibraryBackup, isFileRefusal, restoreLibrary, saveFile } from '../api/maintenance';
+import {
+  downloadLibraryBackup,
+  isFileRefusal,
+  type LibraryRestoreResponse,
+  restoreLibrary,
+  saveFile,
+} from '../api/maintenance';
 import { stepUpRefusal } from '../api/stepUp';
 import { useScope } from '../contexts/ScopeContext';
 import { ActionFailure } from '../ui/ActionFailure';
@@ -30,7 +36,13 @@ export function LibraryBackupSettings(): ReactElement {
     try {
       saveFile(await downloadLibraryBackup(), 'niac-library');
     } catch (err) {
-      setError(toActionError(err));
+      const failure = toActionError(err);
+      // The one precondition a backup has.
+      setError(
+        failure.code === 'precondition'
+          ? { ...failure, message: t('backup.nothing'), hint: t('backup.nothingHint') }
+          : failure,
+      );
     } finally {
       setBusy(false);
     }
@@ -76,7 +88,7 @@ function RestoreDialog({ onClose }: { onClose: () => void }): ReactElement {
   const [file, setFile] = useState<File | null>(null);
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
-  const [restored, setRestored] = useState(false);
+  const [restored, setRestored] = useState<LibraryRestoreResponse | null>(null);
   const [error, setError] = useState<ActionErrorWire | null>(null);
   const passwordRefusal = stepUpRefusal(error);
 
@@ -87,8 +99,7 @@ function RestoreDialog({ onClose }: { onClose: () => void }): ReactElement {
     setBusy(true);
     setError(null);
     try {
-      await restoreLibrary(file, entered);
-      setRestored(true);
+      setRestored(await restoreLibrary(file, entered));
     } catch (err) {
       setError(toActionError(err));
     } finally {
@@ -103,11 +114,11 @@ function RestoreDialog({ onClose }: { onClose: () => void }): ReactElement {
       title={t('backup.restoreTitle')}
       closeLabel={dialogLabels.closeLabel}
       // Every page shows the library the restore replaced, so it ends in a reload.
-      busy={busy || restored}
+      busy={busy || restored !== null}
       closeOnBackdrop={false}
       data-testid="library-restore-dialog"
       footer={
-        restored ? (
+        restored !== null ? (
           <Button
             variant="primary"
             onClick={() => window.location.reload()}
@@ -133,8 +144,8 @@ function RestoreDialog({ onClose }: { onClose: () => void }): ReactElement {
         )
       }
     >
-      {restored ? (
-        <p data-testid="library-restore-done">{t('backup.restored')}</p>
+      {restored !== null ? (
+        <RestoreResult result={restored} />
       ) : (
         <div className="stack">
           <p>{t('backup.restoreWarning')}</p>
@@ -168,5 +179,24 @@ function RestoreDialog({ onClose }: { onClose: () => void }): ReactElement {
         </div>
       )}
     </Modal>
+  );
+}
+
+function RestoreResult({ result }: { result: LibraryRestoreResponse }): ReactElement {
+  const { t } = useTranslation('settings');
+  const { skipped = [], skippedMore = 0 } = result;
+  const names = skipped.join(', ');
+  return (
+    <div className="stack-sm">
+      <p data-testid="library-restore-done">{t('backup.restored')}</p>
+      {skipped.length > 0 && (
+        <p className="text-status-warning" data-testid="library-restore-skipped">
+          {skippedMore > 0
+            ? t('backup.skippedMore', { names, more: skippedMore })
+            : t('backup.skipped', { names })}{' '}
+          {t('backup.skippedAdvice')}
+        </p>
+      )}
+    </div>
   );
 }
