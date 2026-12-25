@@ -8,7 +8,8 @@ $name = "niac"
 $exe = "$env:ProgramFiles\NiAC\$name.exe"
 $dir = Join-Path $env:ProgramData "NiAC"
 $service = "NiACSimulator"
-$commands = @("setup --generate-password --updates off", "update --mode check")
+$archive = "$dir/library-by-hand.tar.gz".Replace("\", "/") # Git Bash takes a backslash for an escape
+$commands = @("setup --generate-password --updates off", "update --mode check", "backup $archive", "restore --force $archive")
 $me = [Security.Principal.WindowsIdentity]::GetCurrent()
 if ($me.IsSystem) { throw "this check proves nothing as SYSTEM" }
 
@@ -48,9 +49,10 @@ function Test-Copy {
     Write-Host "The files of an earlier release arrived, and the old ones stayed."
 }
 
+# The listing of a folder can show an old time for a folder in it, so each is asked itself.
 function Get-DataTree {
     (Get-ChildItem -LiteralPath $dir -Recurse -Force | Sort-Object FullName | ForEach-Object {
-        "$($_.FullName) $($_.Length) $($_.LastWriteTimeUtc.Ticks) $((Get-Acl -LiteralPath $_.FullName).Sddl)"
+        "$($_.FullName) $($_.Length) $([IO.File]::GetLastWriteTimeUtc($_.FullName).Ticks) $((Get-Acl -LiteralPath $_.FullName).Sddl)"
     }) -join "`n"
 }
 
@@ -72,11 +74,16 @@ function Test-ByHand {
     $certs = Join-Path $dir "certs"
     $certificate = Join-Path $certs "server.crt"
     $own = Join-Path $env:RUNNER_TEMP "niac-own"
+    # The checks before stop the service as soon as it runs, and it makes its certificate a moment later.
+    Start-Service $service
+    foreach ($i in 1..60) { if (Test-Path $certificate) { break }; Start-Sleep -Milliseconds 500 }
+    Stop-Service $service
     $before = Get-DataTree
     Test-Refused "no settings" @() @{}
     Test-Refused "the service's library" @("--cert-dir", $own) @{ NIAC_LIBRARY_ROOT = (Join-Path $dir "library") }
     Test-Refused "the service's run history" @("--cert-dir", $own, "--storage", (Join-Path $dir "niac.db")) @{}
-    if ((Get-DataTree) -cne $before) { throw "a refused start changed $dir" }
+    $after = Get-DataTree
+    if ($after -cne $before) { Compare-Object ($before -split "`n") ($after -split "`n") -CaseSensitive | Format-Table -Wrap | Out-Host; throw "a refused start changed $dir" }
     if (Test-Path $own) { throw "a refused start made $own" }
 
     $served = (Get-FileHash $certificate).Hash

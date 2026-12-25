@@ -331,13 +331,19 @@ func checkedDaemonDirs(options *daemonOptions) (string, string, error) {
 	return certDir, certFile, nil
 }
 
+// checkServicePlace refuses a start that would keep the installed service's data
+// in another place, or that would use the service's own directories by hand.
+func checkServicePlace(options *daemonOptions) error {
+	if err := checkServiceDataDir(); err != nil {
+		return err
+	}
+	return checkStartedByHand(options)
+}
+
 func runDaemon(options *daemonOptions, info versionInfo) error {
 	logging.InitColors(true)
 
-	if err := checkServiceDataDir(); err != nil {
-		return needsOperator(err)
-	}
-	if err := checkStartedByHand(options); err != nil {
+	if err := checkServicePlace(options); err != nil {
 		return needsOperator(err)
 	}
 
