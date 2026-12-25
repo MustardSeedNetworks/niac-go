@@ -218,6 +218,10 @@ const (
 	// route table is IPv4-only today, so every index carries this.
 	inetAddressTypeIPv4 = 1
 
+	// inetAddressTypeUnknown goes with an empty address (RFC 4001): a client
+	// on the air whose IP address nothing has shown yet.
+	inetAddressTypeUnknown = 0
+
 	// InetCidrRouteTypeLocal is RFC 4292's route type for a destination on a
 	// directly attached subnet (3). It is ipRouteTable's "direct" under a
 	// different name, and the numbers happen to coincide.

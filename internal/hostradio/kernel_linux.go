@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"net"
 	"os"
+	"sync"
 
 	"github.com/mdlayher/genetlink"
 	"github.com/mdlayher/netlink"
@@ -74,6 +75,10 @@ func (nl80211) serve(ctx context.Context, radio uint32, ap AccessPoint) (serving
 		return nil, err
 	}
 	onAir := &ownInterface{conn: conn, added: added}
+	// Before the link is up, so the first client is not missed.
+	if onAir.frames, err = listen(ctx, added); err != nil {
+		return nil, errors.Join(err, onAir.remove(ctx))
+	}
 	if err = conn.startAccessPoint(added, ap); err != nil {
 		return nil, errors.Join(err, onAir.remove(ctx))
 	}
@@ -115,15 +120,15 @@ func (nl80211) powerPerInterface(ctx context.Context, radio uint32) (bool, error
 type ownInterface struct {
 	conn  *connection
 	added Link
+	// frames is a connection of its own: a frame that arrived while a command
+	// waits for its answer would be taken for that answer.
+	frames *connection
 }
 
 func (o *ownInterface) link() Link { return o.added }
 
 func (o *ownInterface) limitPower(ctx context.Context, dBm int) error {
-	if err := o.conn.bound(ctx); err != nil {
-		return err
-	}
-	_, err := o.conn.do(unix.NL80211_CMD_SET_WIPHY, netlink.Acknowledge, func(e *netlink.AttributeEncoder) {
+	_, err := o.conn.within(ctx, unix.NL80211_CMD_SET_WIPHY, netlink.Acknowledge, func(e *netlink.AttributeEncoder) {
 		e.Uint32(unix.NL80211_ATTR_IFINDEX, safeconv.Uint32(o.added.Index))
 		e.Uint32(unix.NL80211_ATTR_WIPHY_TX_POWER_SETTING, unix.NL80211_TX_POWER_LIMITED)
 		e.Uint32(unix.NL80211_ATTR_WIPHY_TX_POWER_LEVEL, safeconv.Uint32(dBm*mBmPerDBm))
@@ -133,6 +138,9 @@ func (o *ownInterface) limitPower(ctx context.Context, dBm int) error {
 
 func (o *ownInterface) remove(ctx context.Context) error {
 	defer o.conn.close()
+	if o.frames != nil {
+		o.frames.close()
+	}
 	return o.conn.removeInterface(ctx, o.added.Index)
 }
 
@@ -180,8 +188,10 @@ func decodeInterface(data []byte) (wireless, error) {
 // connection is one conversation with the kernel's Wi-Fi. What is created on
 // it with NL80211_ATTR_SOCKET_OWNER lives no longer than it does.
 type connection struct {
-	conn   *genetlink.Conn
-	family genetlink.Family
+	// commands makes a time limit and the command it is meant for one step.
+	commands sync.Mutex
+	conn     *genetlink.Conn
+	family   genetlink.Family
 }
 
 func dial(ctx context.Context) (*connection, error) {
@@ -222,6 +232,17 @@ func (c *connection) do(
 		genetlink.Message{Header: genetlink.Header{Command: command, Version: c.family.Version}, Data: data},
 		c.family.ID, netlink.Request|flags,
 	)
+}
+
+func (c *connection) within(
+	ctx context.Context, command uint8, flags netlink.HeaderFlags, attributes func(*netlink.AttributeEncoder),
+) ([]genetlink.Message, error) {
+	c.commands.Lock()
+	defer c.commands.Unlock()
+	if err := c.bound(ctx); err != nil {
+		return nil, err
+	}
+	return c.do(command, flags, attributes)
 }
 
 // addInterface adds NIAC's own interface to the radio, with the authored
@@ -283,10 +304,7 @@ func (c *connection) startAccessPoint(added Link, ap AccessPoint) error {
 }
 
 func (c *connection) removeInterface(ctx context.Context, index int) error {
-	if err := c.bound(ctx); err != nil {
-		return err
-	}
-	_, err := c.do(unix.NL80211_CMD_DEL_INTERFACE, netlink.Acknowledge, func(e *netlink.AttributeEncoder) {
+	_, err := c.within(ctx, unix.NL80211_CMD_DEL_INTERFACE, netlink.Acknowledge, func(e *netlink.AttributeEncoder) {
 		e.Uint32(unix.NL80211_ATTR_IFINDEX, safeconv.Uint32(index))
 	})
 	if errors.Is(err, unix.ENODEV) {

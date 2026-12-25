@@ -1,0 +1,183 @@
+//go:build realdaemon && linux
+
+package integration
+
+import (
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"regexp"
+	"strings"
+	"testing"
+	"time"
+)
+
+// supplicant is wpa_supplicant on the scanner's radio: a client that shares no
+// code with NIAC.
+type supplicant struct {
+	control, log string
+}
+
+func startSupplicant(t *testing.T, ssid string) *supplicant {
+	t.Helper()
+	home := t.TempDir()
+	s := &supplicant{control: filepath.Join(home, "control"), log: filepath.Join(home, "log")}
+	network := fmt.Sprintf(`ctrl_interface=%s
+network={
+	ssid="%s"
+	key_mgmt=NONE
+	scan_ssid=1
+}
+`, s.control, ssid)
+	settings := filepath.Join(home, "settings")
+	if err := os.WriteFile(settings, []byte(network), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	pid := filepath.Join(home, "pid")
+	root(t, "wpa_supplicant", "-B", "-D", "nl80211", "-i", scannerRadio, "-c", settings, "-P", pid, "-f", s.log)
+	t.Cleanup(func() {
+		root(t, "wpa_cli", "-p", s.control, "-i", scannerRadio, "terminate")
+		eventually(t, "wpa_supplicant to end", func() (string, bool) {
+			out, err := exec.Command("sudo", "test", "-e", pid).CombinedOutput()
+			return string(out), err != nil
+		})
+		if t.Failed() {
+			t.Logf("client log:\n%s", root(t, "cat", s.log))
+		}
+		root(t, "rm", "-rf", s.control, s.log)
+	})
+	return s
+}
+
+func (s *supplicant) ask(t *testing.T, command string) string {
+	t.Helper()
+	return root(t, "wpa_cli", "-p", s.control, "-i", scannerRadio, command)
+}
+
+func (s *supplicant) joined(t *testing.T, bssid string) {
+	t.Helper()
+	eventually(t, "the client to join "+bssid, func() (string, bool) {
+		status := s.ask(t, "status")
+		return status, strings.Contains(status, "wpa_state=COMPLETED") && strings.Contains(status, "bssid="+bssid)
+	})
+}
+
+func eventually(t *testing.T, what string, check func() (string, bool)) {
+	t.Helper()
+	var last string
+	for deadline := time.Now().Add(20 * time.Second); time.Now().Before(deadline); time.Sleep(200 * time.Millisecond) {
+		var done bool
+		if last, done = check(); done {
+			return
+		}
+	}
+	t.Fatalf("waited in vain for %s:\n%s", what, last)
+}
+
+// managementWire is a cable between the simulation and a management station on
+// this host, which has an address there.
+func managementWire(t *testing.T) string {
+	t.Helper()
+	const simulated, station = "niacsim0", "niacnms0"
+	root(t, "ip", "link", "add", simulated, "type", "veth", "peer", "name", station)
+	t.Cleanup(func() { root(t, "ip", "link", "del", simulated) })
+	// The checksums a virtual cable leaves out would be wrong on the wire.
+	root(t, "ethtool", "-K", station, "tx", "off")
+	root(t, "ip", "address", "add", "192.0.2.200/24", "dev", station)
+	root(t, "ip", "link", "set", simulated, "up")
+	root(t, "ip", "link", "set", station, "up")
+	return simulated
+}
+
+// clientsOverSNMP walks the access point's client table, as an NMS does.
+func clientsOverSNMP(t *testing.T) string {
+	t.Helper()
+	out, err := exec.Command("snmpwalk", "-v2c", "-c", "public", "-On", "-t", "2", "-r", "3", "192.0.2.10",
+		"1.3.6.1.4.1.9.9.273.1.2.1.1").CombinedOutput()
+	if err != nil {
+		t.Fatalf("snmpwalk: %v\n%s", err, out)
+	}
+	return string(out)
+}
+
+func TestVirtualRadio_AClientJoinsAndLeaves(t *testing.T) {
+	useOnce(t)
+	wire := managementWire(t)
+	radio := threeRadios()[0]
+	d := newRadioDaemonOn(t, wire, []airRadio{radio})
+	before := hostRadios(t)
+	out, ok := d.start([]airRadio{radio})
+	if !ok {
+		t.Fatalf("start refused:\n%s", out)
+	}
+	if !strings.Contains(out, `join the Wi-Fi network \"ward-0\"`) {
+		t.Errorf("start does not warn about the open network:\n%s", out)
+	}
+	added := regexp.MustCompile(`Interface (niac\d+)`).FindStringSubmatch(root(t, "iw", "dev"))
+	if added == nil {
+		t.Fatalf("no access point:\n%s", root(t, "iw", "dev"))
+	}
+	stations := func() string { return root(t, "iw", "dev", added[1], "station", "dump") }
+
+	client := startSupplicant(t, "ward-0")
+	client.joined(t, radio.bssid)
+	if scan := root(t, "iw", "dev", scannerRadio, "scan", "dump"); !strings.Contains(scan, "Probe Response") {
+		t.Errorf("the client's search was not answered:\n%s", scan)
+	}
+
+	address := strings.TrimSpace(root(t, "cat", "/sys/class/net/"+scannerRadio+"/address"))
+	if got := stations(); !strings.Contains(got, "Station "+address) {
+		t.Errorf("the kernel does not list %s:\n%s", address, got)
+	}
+	arcs := make([]string, 0, 6)
+	for octet := range strings.SplitSeq(address, ":") {
+		var arc int
+		if _, err := fmt.Sscanf(octet, "%x", &arc); err != nil {
+			t.Fatal(err)
+		}
+		arcs = append(arcs, fmt.Sprint(arc))
+	}
+	row := "." + strings.Join(arcs, ".") + " = "
+	eventually(t, "the client in SNMP", func() (string, bool) {
+		table := clientsOverSNMP(t)
+		return table, strings.Contains(table, row)
+	})
+
+	// Traffic is held back: the client sends, and the host is given nothing.
+	root(t, "ip", "address", "add", "198.51.100.2/24", "dev", scannerRadio)
+	t.Cleanup(func() { root(t, "ip", "address", "flush", "dev", scannerRadio) })
+	_ = exec.Command("ping", "-c", "3", "-W", "1", "-I", scannerRadio, "198.51.100.1").Run()
+	counter := func(name, which string) string {
+		return strings.TrimSpace(root(t, "cat", "/sys/class/net/"+name+"/statistics/"+which))
+	}
+	if sent := counter(scannerRadio, "tx_packets"); sent == "0" {
+		t.Error("the client sent nothing, so this proves nothing")
+	}
+	if got := counter(added[1], "rx_packets"); got != "0" {
+		t.Errorf("the host was given %s packets from the air", got)
+	}
+
+	client.ask(t, "disconnect")
+	eventually(t, "the kernel to forget the client", func() (string, bool) {
+		listed := stations()
+		return listed, !strings.Contains(listed, "Station")
+	})
+	eventually(t, "SNMP to forget the client", func() (string, bool) {
+		table := clientsOverSNMP(t)
+		return table, !strings.Contains(table, row)
+	})
+
+	// It joins again, across a crash as well, and a stop says goodbye.
+	client.ask(t, "reconnect")
+	client.joined(t, radio.bssid)
+	d.crash()
+	d.resume(t)
+	client.joined(t, radio.bssid)
+	d.stop(t)
+	eventually(t, "the goodbye", func() (string, bool) {
+		log := root(t, "cat", client.log)
+		return log, strings.Contains(log, "CTRL-EVENT-DISCONNECTED bssid="+radio.bssid+" reason=3")
+	})
+	sameHost(t, before)
+}

@@ -36,15 +36,21 @@ func threeRadios() []airRadio {
 // radioDaemon is one private NIAC installation with a scenario called air.
 type radioDaemon struct {
 	niac, home, certs string
+	wire              string // the interface the scenario runs on
 	env, connect      []string
 	crash             func()
 }
 
 func newRadioDaemon(t *testing.T, radios []airRadio) *radioDaemon {
 	t.Helper()
+	return newRadioDaemonOn(t, "lo", radios)
+}
+
+func newRadioDaemonOn(t *testing.T, wire string, radios []airRadio) *radioDaemon {
+	t.Helper()
 	home := t.TempDir()
 	d := &radioDaemon{
-		niac: niacBinary(t), home: home, env: privateEnv(home), certs: filepath.Join(home, "certs"),
+		niac: niacBinary(t), home: home, env: privateEnv(home), certs: filepath.Join(home, "certs"), wire: wire,
 	}
 	var scenario strings.Builder
 	scenario.WriteString("devices:\n")
@@ -53,6 +59,8 @@ func newRadioDaemon(t *testing.T, radios []airRadio) *radioDaemon {
     type: ap
     mac: "02:00:00:00:01:%02x"
     ips: ["192.0.2.%d"]
+    snmp_agent:
+      community: public
     interfaces:
       - name: Dot11Radio0
         type: ieee80211
@@ -80,14 +88,14 @@ func newRadioDaemon(t *testing.T, radios []airRadio) *radioDaemon {
 
 func (d *radioDaemon) launch(t *testing.T) {
 	t.Helper()
-	api, crash := launchRealDaemon(t, d.niac, d.env, d.certs, "lo", "wlan0", "wlan1", "wlan2", "wlan3")
+	api, crash := launchRealDaemon(t, d.niac, d.env, d.certs, d.wire, "wlan0", "wlan1", "wlan2", "wlan3")
 	d.crash = crash
 	d.connect = []string{"--api", api, "--cacert", filepath.Join(d.certs, "server.crt")}
 }
 
 // start returns what the command said and whether the scenario started.
 func (d *radioDaemon) start(radios []airRadio) (string, bool) {
-	args := []string{"simulation", "start", "-i", "lo", "--config", "air.yaml", "--session", "air"}
+	args := []string{"simulation", "start", "-i", d.wire, "--config", "air.yaml", "--session", "air"}
 	for index, radio := range radios {
 		args = append(args, "--radio", fmt.Sprintf("ap-%d/Dot11Radio0=%s", index, radio.host))
 	}
@@ -140,9 +148,7 @@ func hostRadios(t *testing.T) string {
 	return state
 }
 
-// heard scans until every radio is heard as authored, or time runs out. The
-// scan is passive: an active one asks and moves on after some 30 ms, too short
-// for a beacon every 100 ms, and the access points do not answer yet. It
+// heard scans until every radio is heard as authored, or time runs out. It
 // flushes first, so what an earlier start sent cannot count.
 func heard(t *testing.T, radios []airRadio) {
 	t.Helper()
@@ -151,7 +157,7 @@ func heard(t *testing.T, radios []airRadio) {
 	for _, radio := range radios {
 		args = append(args, strconv.Itoa(radio.mhz))
 	}
-	args = append(args, "flush", "passive")
+	args = append(args, "flush")
 	var scan string
 	for deadline := time.Now().Add(20 * time.Second); time.Now().Before(deadline); time.Sleep(time.Second) {
 		out, err := exec.Command("sudo", args...).CombinedOutput()

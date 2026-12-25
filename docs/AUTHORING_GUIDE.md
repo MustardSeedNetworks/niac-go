@@ -562,13 +562,19 @@ assign stay in the model and in SNMP. `niac simulation preflight` takes the same
 option and checks the assignment and the adapter without changing it. Whether the
 channel is allowed and the radio is switched on shows at the start.
 
-- **Everyone in range sees the network's name.** So the adapter needs the same
-  administrator approval as an interface (`wlan1=direct`, see
-  [Approving an interface](ATTACHMENTS.md#approving-an-interface)).
-- **For now the access point only announces itself.** A client that tries to
-  join gets no answer. A tester that scans actively asks and moves on quickly,
-  so it may need a few scans to list the access point; a passive scan finds it
-  at once.
+- **Everyone in range sees the network and can join it.** It has no password, and
+  a start warns about that. So the adapter needs the same administrator approval
+  as an interface (`wlan1=direct`, see
+  [Approving an interface](ATTACHMENTS.md#approving-an-interface)). Use a network
+  name that nobody nearby uses: devices join a known open name by themselves.
+- **Real clients show in SNMP**, on the access point and on its controller,
+  beside the clients you authored, and syslog reports them coming and going.
+  Their signal is measured when they join. Their IP address reads as unknown.
+- **Clients can join, but have no network yet.** Their traffic goes nowhere, so
+  they get no IP address. NIAC holds it back from the host as well.
+- **Who is turned away:** a client with a MAC address the scenario uses itself.
+  An access point takes 64 clients and a scenario 256; then the one that joined
+  first makes room. A client not heard for five minutes is removed.
 - **NIAC never interrupts the host's own Wi-Fi.** An adapter that is connected,
   has an address or is listening in monitor mode is refused.
 - **NetworkManager must leave interfaces named `niac*` alone**, or it turns the

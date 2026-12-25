@@ -308,8 +308,10 @@ names the daemon log, which records the cause under the request ID, scrubbed of
 the configuration's secrets.
 
 A preflight that passes can still carry `warnings`, each a diagnostic with a
-`hint`: something on the host interferes with the session without blocking it.
-Today that is `host_ipv6_autoconf`: the bound interface accepts IPv6 router
+`hint`: something the operator should know that does not block the session.
+`open_network` names the Wi-Fi networks a start with `radios` puts on the air,
+which anyone in range can join; the running session reports it too. The other is
+`host_ipv6_autoconf`: the bound interface accepts IPv6 router
 advertisements and the scenario's routers advertise the attachment network's
 IPv6 prefix on it, so the host will take a simulated address and a default
 route through the simulation. Once a session runs, `GET /api/v1/simulation`
@@ -661,6 +663,7 @@ updates/clears and wireless roams to its configured UDP collectors. These are
 | Interface or device fault cleared | Notice | `FAULT_CLEARED` |
 | Wireless station associated (the AP a roam moved it to) | Informational | `STATION_ASSOCIATED` |
 | Wireless station roamed away (the AP it left) | Informational | `STATION_ROAMED` |
+| Real Wi-Fi client left an access point on the air | Informational | `STATION_LEFT` |
 
 Description-only edits and other configuration events do not emit syslog.
 The message includes the authoritative event version, kind and quoted target;

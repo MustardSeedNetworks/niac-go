@@ -78,6 +78,9 @@ const (
 	// takes, or has taken, an IPv6 address from the scenario's router
 	// advertisements.
 	CodeHostIPv6Autoconf DiagnosticCode = "host_ipv6_autoconf"
+	// CodeOpenNetwork is a warning, never a refusal: a radio on the air
+	// carries a network without a password.
+	CodeOpenNetwork DiagnosticCode = "open_network"
 )
 
 // bindingDiagnosticCodes are the findings that describe a physical deployment

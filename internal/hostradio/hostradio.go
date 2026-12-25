@@ -35,6 +35,9 @@ var (
 	ErrNoAccessPoint = errors.New("this radio cannot be an access point")
 	// ErrChannelRefused means the radio may not transmit on the channel.
 	ErrChannelRefused = errors.New("this radio may not transmit on the channel")
+	// ErrOwnSignOn means the driver signs clients on by itself, so NIAC cannot
+	// say who joins or list them.
+	ErrOwnSignOn = errors.New("the driver of this radio signs clients on by itself")
 	// ErrTakenOver means another program took NIAC's interface for its own use.
 	ErrTakenOver = errors.New("another program took over the simulated access point")
 	// ErrSwitchedOff means rfkill, a key or a hardware switch holds the radio off.
@@ -56,6 +59,23 @@ type AccessPoint struct {
 	// BeaconHead and BeaconTail are the beacon around the traffic map.
 	BeaconHead, BeaconTail []byte
 	BeaconInterval         uint32
+}
+
+// Frame is one management frame received from a client, or, without data, word
+// of a sender that is not signed on.
+type Frame struct {
+	Data      []byte
+	SignalDBM int
+	// Stranger sent traffic without being signed on.
+	Stranger net.HardwareAddr
+}
+
+// Client is what the kernel has to know of a client that joined.
+type Client struct {
+	MAC                        net.HardwareAddr
+	ID                         uint16
+	Capability, ListenInterval uint16
+	Rates                      []byte
 }
 
 // Link names a host interface NIAC took down. The index is part of it: an
@@ -100,6 +120,11 @@ type kernel interface {
 type serving interface {
 	link() Link
 	limitPower(ctx context.Context, dBm int) error
+	receive() (Frame, error)
+	send(ctx context.Context, frame []byte, once bool) error
+	admit(ctx context.Context, client Client) error
+	dismiss(ctx context.Context, mac net.HardwareAddr) error
+	silent(ctx context.Context) (map[string]time.Duration, error)
 	remove(ctx context.Context) error
 }
 
@@ -153,6 +178,46 @@ func (r *Running) Kept(ctx context.Context) error {
 		}
 	}
 	return ErrTakenOver
+}
+
+// Receive waits for the next frame. It fails once the access point is closed.
+func (r *Running) Receive() (Frame, error) { return r.serving.receive() }
+
+// Send sends a frame to a client, again until it is acknowledged.
+func (r *Running) Send(frame []byte) error {
+	ctx, cancel := context.WithTimeout(context.Background(), commandWait)
+	defer cancel()
+	return r.serving.send(ctx, frame, false)
+}
+
+// SendOnce sends a frame that nobody has to acknowledge.
+func (r *Running) SendOnce(frame []byte) error {
+	ctx, cancel := context.WithTimeout(context.Background(), commandWait)
+	defer cancel()
+	return r.serving.send(ctx, frame, true)
+}
+
+// Admit makes the kernel accept a client as joined. Its traffic is held back:
+// the kernel neither takes nor sends any, because nothing would carry it into
+// the simulation and the host itself must not answer.
+func (r *Running) Admit(client Client) error {
+	ctx, cancel := context.WithTimeout(context.Background(), commandWait)
+	defer cancel()
+	return r.serving.admit(ctx, client)
+}
+
+// Dismiss makes the kernel forget a client. One it does not know is no error.
+func (r *Running) Dismiss(mac net.HardwareAddr) error {
+	ctx, cancel := context.WithTimeout(context.Background(), commandWait)
+	defer cancel()
+	return r.serving.dismiss(ctx, mac)
+}
+
+// Silent is how long ago each joined client was last heard, by its address.
+func (r *Running) Silent() (map[string]time.Duration, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), commandWait)
+	defer cancel()
+	return r.serving.silent(ctx)
 }
 
 // Close takes the access point off the air and gives the radio back.

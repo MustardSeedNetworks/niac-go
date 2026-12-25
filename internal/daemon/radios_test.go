@@ -5,6 +5,7 @@ package daemon
 import (
 	"context"
 	"errors"
+	"net"
 	"os"
 	"path/filepath"
 	"slices"
@@ -17,9 +18,12 @@ import (
 	"github.com/MustardSeedNetworks/niac-go/internal/config"
 	"github.com/MustardSeedNetworks/niac-go/internal/fabric"
 	"github.com/MustardSeedNetworks/niac-go/internal/hostradio"
+	"github.com/MustardSeedNetworks/niac-go/internal/signon"
 )
 
 type fakeRadio struct {
+	signon.Radio
+
 	host   string
 	taken  bool
 	closed *[]string
@@ -31,6 +35,10 @@ func (f fakeRadio) Kept(context.Context) error {
 	}
 	return nil
 }
+
+func (f fakeRadio) Receive() (hostradio.Frame, error) { return hostradio.Frame{}, net.ErrClosed }
+
+func (f fakeRadio) SendOnce([]byte) error { return nil }
 
 func (f fakeRadio) Close() error {
 	*f.closed = append(*f.closed, f.host)
@@ -150,7 +158,7 @@ func TestAssignRadios(t *testing.T) {
 				if err != nil || len(assigned) != 1 {
 					t.Fatalf("assigned %v, %v", assigned, err)
 				}
-				if ap := assigned[0]; ap.SSID != "ward" || ap.FrequencyMHz != 2437 || ap.TxPowerDBM != 17 ||
+				if ap := assigned[0].ap; ap.SSID != "ward" || ap.FrequencyMHz != 2437 || ap.TxPowerDBM != 17 ||
 					ap.BSSID.String() != "00:0c:ce:88:23:c7" || ap.Host != "wlan0" {
 					t.Errorf("access point = %+v", ap)
 				}
@@ -193,10 +201,15 @@ func TestStartRadiosIsAllOrNothing(t *testing.T) {
 		}
 		return fakeRadio{host: ap.Host, taken: ap.SSID == "taken", closed: &closed}, nil
 	}
-	aps := []hostradio.AccessPoint{{Host: "wlan0"}, {Host: "wlan1"}, {Host: "wlan2"}}
+	aps := []assignedRadio{
+		{ap: hostradio.AccessPoint{Host: "wlan0"}},
+		{ap: hostradio.AccessPoint{Host: "wlan1"}},
+		{ap: hostradio.AccessPoint{Host: "wlan2"}},
+	}
+	start := func(aps []assignedRadio) (onAir, error) { return daemon.startRadios(aps, radioTestConfig(), nil) }
 
-	started, err := daemon.startRadios(aps)
-	if refusal, ok := apierr.As(err); started != nil || !ok || !strings.Contains(refusal.Hint, "iw reg get") {
+	started, err := start(aps)
+	if refusal, ok := apierr.As(err); started.radios != nil || !ok || !strings.Contains(refusal.Hint, "iw reg get") {
 		t.Fatalf("started %v with %v, want a refusal that names the country", started, err)
 	}
 	if want := []string{"wlan1", "wlan0"}; !slices.Equal(closed, want) {
@@ -204,19 +217,35 @@ func TestStartRadiosIsAllOrNothing(t *testing.T) {
 	}
 
 	closed = nil
-	aps[1].SSID = "taken"
-	if started, err = daemon.startRadios(aps[:2]); started != nil || err == nil || len(closed) != 2 {
+	aps[1].ap.SSID = "taken"
+	if started, err = start(aps[:2]); started.radios != nil || err == nil || len(closed) != 2 {
 		t.Fatalf("started %v with %v and gave back %q, want a refusal and both back", started, err, closed)
 	}
 
-	closed, aps[1].SSID = nil, "ward"
-	started, err = daemon.startRadios(aps[:2])
+	closed, aps[1].ap.SSID = nil, "ward"
+	started, err = start(aps[:2])
 	if err != nil {
 		t.Fatal(err)
+	}
+	if started.warning == nil || !strings.Contains(started.warning.Message, "no password") {
+		t.Errorf("warning = %+v, want one about the open network", started.warning)
 	}
 	simulationResources{radios: started}.stop()
 	if len(closed) != 2 {
 		t.Errorf("a stop gave back %q, want both", closed)
+	}
+}
+
+// No client on the air may take an address the scenario uses itself.
+func TestScenarioAddresses(t *testing.T) {
+	cfg := radioTestConfig()
+	cfg.Devices[1].MACAddress = net.HardwareAddr{0x02, 0, 0, 0, 0, 0xAB}
+	cfg.Devices[0].WiFiConfig.Radios[0].Clients = []config.WiFiClient{{MAC: "02:C0:17:A4:03:6B"}}
+	taken := scenarioAddresses(cfg)
+	for _, want := range []string{"02:00:00:00:00:ab", "00:0c:ce:88:23:c7", "02:c0:17:a4:03:6b"} {
+		if !taken[want] {
+			t.Errorf("%s is missing from %v", want, taken)
+		}
 	}
 }
 

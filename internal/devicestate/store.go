@@ -62,6 +62,7 @@ type Store struct {
 	telemetry            DeviceTelemetry
 	consumedActions      map[string]DeviceActionType
 	stations             map[string]Station
+	onAir                map[string]Station
 	radioTxPower         map[string]int
 }
 
@@ -129,7 +130,7 @@ func (s *Store) snapshot(source configuration) Snapshot {
 		AddressFaults: sortedAddressFaults(s.addressFaults),
 		PrefixFaults:  sortedPrefixFaults(s.prefixFaults),
 		DeviceFaults:  sortedDeviceFaults(s.deviceFaults),
-		Stations:      sortedStations(s.stations),
+		Stations:      sortedStations(s.presentStations()),
 		DarkPorts:     dark,
 		Version:       s.version,
 	}

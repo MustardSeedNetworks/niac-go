@@ -61,6 +61,8 @@ func syslogEvent(event devicestate.Event) (int, string) {
 		return syslogInformational, "STATION_ASSOCIATED"
 	case devicestate.EventStationRoamed:
 		return syslogInformational, "STATION_ROAMED"
+	case devicestate.EventStationLeft:
+		return syslogInformational, "STATION_LEFT"
 	case devicestate.EventNetworkInstalled, devicestate.EventIdentityUpdated,
 		devicestate.EventStartupSaved, devicestate.EventStartupReloaded, devicestate.EventStartupErased,
 		devicestate.EventAuthoredReset, devicestate.EventCheckpointSaved, devicestate.EventCheckpointRestored,
