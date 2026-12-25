@@ -125,7 +125,8 @@ func hostRadios(t *testing.T) string {
 
 // heard scans until every radio is heard as authored, or time runs out. The
 // scan is passive: an active one asks and moves on after some 30 ms, too short
-// for a beacon every 100 ms, and the access points do not answer yet.
+// for a beacon every 100 ms, and the access points do not answer yet. It
+// flushes first, so what an earlier start sent cannot count.
 func heard(t *testing.T, radios []airRadio) {
 	t.Helper()
 	root(t, "ip", "link", "set", scannerRadio, "up")
@@ -133,7 +134,7 @@ func heard(t *testing.T, radios []airRadio) {
 	for _, radio := range radios {
 		args = append(args, strconv.Itoa(radio.mhz))
 	}
-	args = append(args, "passive")
+	args = append(args, "flush", "passive")
 	var scan string
 	for deadline := time.Now().Add(20 * time.Second); time.Now().Before(deadline); time.Sleep(time.Second) {
 		out, err := exec.Command("sudo", args...).CombinedOutput()
@@ -264,11 +265,8 @@ func TestVirtualRadio_CountryDecidesTheBand(t *testing.T) {
 	}{
 		{"00", airRadio{"wlan3", "00:0c:ce:88:23:d1", "5GHz", 36, 5180}, false},
 		{"00", airRadio{"wlan3", "00:0c:ce:88:23:d2", "5GHz", 149, 5745}, false},
-		{"00", airRadio{"wlan3", "00:0c:ce:88:23:d3", "6GHz", 5, 5975}, false},
 		{"US", airRadio{"wlan3", "00:0c:ce:88:23:d4", "5GHz", 36, 5180}, true},
 		{"US", airRadio{"wlan3", "00:0c:ce:88:23:d5", "5GHz", 149, 5745}, true},
-		{"US", airRadio{"wlan3", "00:0c:ce:88:23:d6", "6GHz", 5, 5975}, false},
-		{"DE", airRadio{"wlan3", "00:0c:ce:88:23:d7", "6GHz", 5, 5975}, true},
 	} {
 		radio := test.radio
 		t.Run(fmt.Sprintf("%s %s channel %d", test.country, radio.band, radio.channel), func(t *testing.T) {

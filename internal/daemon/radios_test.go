@@ -39,6 +39,7 @@ func radioTestConfig() *config.Config {
 		{Name: "ap-1", WiFiConfig: &config.WiFiConfig{Radios: []config.WiFiRadio{
 			radio("Dot11Radio0", "00:0c:ce:88:23:c7", "2.4GHz", 6),
 			radio("Dot11Radio1", "00:0c:ce:88:23:c8", "5GHz", 33),
+			radio("Dot11Radio2", "00:0c:ce:88:23:c9", "6GHz", 5),
 		}}},
 		{Name: "switch"},
 	}}
@@ -80,6 +81,10 @@ func TestAssignRadios(t *testing.T) {
 		"device without Wi-Fi": {
 			radios: []api.RadioBinding{{Device: "switch", Interface: "Dot11Radio0", HostInterface: "wlan0"}},
 			code:   apierr.InvalidInput, text: "on a device switch",
+		},
+		"6 GHz": {
+			radios: []api.RadioBinding{{Device: "ap-1", Interface: "Dot11Radio2", HostInterface: "wlan0"}},
+			code:   apierr.InvalidInput, text: "6 GHz",
 		},
 		"one radio twice": {
 			radios: []api.RadioBinding{first, on("wlan1")}, code: apierr.InvalidInput, text: "assigned twice",

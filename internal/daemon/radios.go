@@ -106,6 +106,11 @@ func authoredRadio(cfg *config.Config, binding api.RadioBinding) (config.WiFiRad
 }
 
 func accessPoint(radio config.WiFiRadio, host string) (hostradio.AccessPoint, error) {
+	if radio.Band == "6GHz" {
+		return hostradio.AccessPoint{}, apierr.Invalid(radiosField,
+			fmt.Sprintf("Radio %s is on 6 GHz, which cannot go on the air yet.", radio.Interface),
+			"Assign a 2.4 or 5 GHz radio. The 6 GHz radio still works in the model and in SNMP.")
+	}
 	bssid, err := net.ParseMAC(radio.BSSID)
 	if err != nil {
 		return hostradio.AccessPoint{}, fmt.Errorf("BSSID of %s: %w", radio.Interface, err)

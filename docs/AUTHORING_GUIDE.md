@@ -565,14 +565,17 @@ option and checks everything without touching the adapter.
   administrator approval as an interface (`wlan1=direct`, see
   [Approving an interface](ATTACHMENTS.md#approving-an-interface)).
 - **For now the access point only announces itself.** A client that tries to
-  join gets no answer.
+  join gets no answer. A tester that scans actively asks and moves on quickly,
+  so it may need a few scans to list the access point; a passive scan finds it
+  at once.
 - **NIAC never interrupts the host's own Wi-Fi.** An adapter that is connected,
   has an address or is listening in monitor mode is refused.
 - **The adapter comes back as it was**: same mode, address and link state, after
   a stop, after a start that fails, and at the next start after a crash.
 - **NIAC never sets a Wi-Fi country.** Channels 1, 6 and 11 work everywhere. On
-  the other bands the kernel refuses to send until the host has a country that
-  allows it; `iw reg get` shows it.
+  5 GHz the kernel refuses to send until the host has a country that allows it;
+  `iw reg get` shows it.
+- **6 GHz radios can't go on the air yet.** They stay in the model and in SNMP.
 - **On macOS and Windows** a start with `--radio` is refused, since neither lets
   a program be an access point this way. The rest of the Wi-Fi model works there.
 

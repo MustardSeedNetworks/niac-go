@@ -33,7 +33,6 @@ func TestBeaconSaysWhatWasAuthored(t *testing.T) {
 		"2.4 GHz":         {dot11.Band24GHz, 6, 2437},
 		"2.4 GHz Japan":   {dot11.Band24GHz, 14, 2484},
 		"5 GHz":           {dot11.Band5GHz, 149, 5745},
-		"6 GHz":           {dot11.Band6GHz, 5, 5975},
 		"5 GHz lowest":    {dot11.Band5GHz, 36, 5180},
 		"2.4 GHz channel": {dot11.Band24GHz, 1, 2412},
 	} {
@@ -93,7 +92,7 @@ func TestBeaconRefusesWhatCannotBeSent(t *testing.T) {
 		"long SSID":     {func(b *dot11.Beacon) { b.SSID = strings.Repeat("x", 33) }, dot11.ErrBeaconInvalid},
 		"short BSSID":   {func(b *dot11.Beacon) { b.BSSID = b.BSSID[:5] }, dot11.ErrBeaconInvalid},
 		"wrong channel": {func(b *dot11.Beacon) { b.Channel = 36 }, dot11.ErrChannelUnknown},
-		"unknown band":  {func(b *dot11.Beacon) { b.Band = "60GHz" }, dot11.ErrChannelUnknown},
+		"unknown band":  {func(b *dot11.Beacon) { b.Band = "6GHz" }, dot11.ErrChannelUnknown},
 	} {
 		t.Run(name, func(t *testing.T) {
 			beacon := good
