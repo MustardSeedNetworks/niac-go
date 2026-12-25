@@ -199,6 +199,7 @@ jobs:
           - 'internal/daemon/schema_migration*'
           - 'internal/libraryroot/**'
           - 'internal/profilecopy/**'
+          - 'internal/storage/**'
           - 'internal/attachpolicy/**'
           - 'internal/api/tokenstore/**'
           - 'internal/templates/**'
@@ -395,9 +396,10 @@ jobs:
           go test -count=1 -v ./internal/templates
           go test -count=1 -v ./internal/support
           go test -count=1 -v ./internal/profilecopy
+          go test -count=1 -v ./internal/storage
           go test -count=1 -v ./internal/libraryroot
           go test -count=1 -v ./internal/api/tokenstore -run 'OnWindows$'
-          go test -count=1 -v ./internal/daemon -run '^TestSavedScenarioRootsIncludeTheInlineConfigDir$'
+          go test -count=1 -v ./internal/daemon -run '^(TestSavedScenarioRootsIncludeTheInlineConfigDir|TestACutOffHistoryIsNamedAtStart)$'
           go test -count=1 -v ./cmd/niac -run '^(TestPrepareServiceDirs.*|TestTheWindowsServiceAndItsUpdaterUseOneDirectory|TestTheWindowsServiceWaitsForTheUndo|TestTheWindowsServiceEndsCleanlyWhenItsOwnStopFails|TestTheWindowsServiceSaysWhyItEnds|TestTheWindowsServiceIgnoresAnotherAccountsUpdate|TestResolveCommandDataDir|TestResolveServiceDirs.*|TestTheUpdaterChecks.*|TestEnvironmentOf.*|TestCertLocator|TestInstallCATrustsOnlyConstrainedCertificates|TestInstallCAAcceptsTheGeneratedCertificate|TestSetupTrust.*)$'
 
       - name: Build niac.exe

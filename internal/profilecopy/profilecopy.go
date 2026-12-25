@@ -22,7 +22,6 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
-	"runtime/debug"
 	"slices"
 	"strings"
 	"time"
@@ -31,6 +30,8 @@ import (
 	bbolterrors "go.etcd.io/bbolt/errors"
 
 	"github.com/MustardSeedNetworks/roots/pkg/securedir"
+
+	"github.com/MustardSeedNetworks/niac-go/internal/storage"
 )
 
 const (
@@ -360,15 +361,15 @@ func (s stamp) same(folder Folder, path string, now stamp) bool {
 }
 
 // records sums up what the run history at path holds, and is empty if it cannot
-// be read. In a damaged file bbolt panics, or reads past the end of what it has
-// mapped, and neither may end a service that only compares.
+// be read. A damaged file may not end a service that only compares.
 func records(path string) string {
 	found := ""
-	func() {
-		defer debug.SetPanicOnFault(debug.SetPanicOnFault(true))
-		defer func() { _ = recover() }()
+	if err := storage.ReadDamaged(func() error {
 		found = readRecords(path)
-	}()
+		return nil
+	}); err != nil {
+		return ""
+	}
 	return found
 }
 
@@ -685,7 +686,12 @@ func whileUnused(path string, copyIt func() error) error {
 	} else if info.Size() == 0 {
 		return copyIt()
 	}
-	db, err := bbolt.Open(path, 0, &bbolt.Options{ReadOnly: true, Timeout: historyWait})
+	var db *bbolt.DB
+	err := storage.ReadDamaged(func() error {
+		var openErr error
+		db, openErr = bbolt.Open(path, 0, &bbolt.Options{ReadOnly: true, Timeout: historyWait})
+		return openErr
+	})
 	switch {
 	case err == nil:
 		return errors.Join(copyIt(), db.Close())

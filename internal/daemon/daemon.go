@@ -861,7 +861,7 @@ func (d *Daemon) stopSimulation(sim *Simulation) {
 	}.stop()
 	if d.storage != nil && sim.stack != nil && sim.cfg != nil {
 		stats := sim.stack.GetStats()
-		_ = d.storage.AddRun(storage.RunRecord{
+		if err := d.storage.AddRun(storage.RunRecord{
 			StartedAt:       sim.StartedAt,
 			Duration:        time.Since(sim.StartedAt),
 			Interface:       sim.Interface,
@@ -870,7 +870,9 @@ func (d *Daemon) stopSimulation(sim *Simulation) {
 			PacketsSent:     stats.PacketsSent,
 			PacketsReceived: stats.PacketsReceived,
 			Errors:          stats.Errors,
-		})
+		}); err != nil {
+			logging.Errorf("The run was not added to the history: %v", err)
+		}
 	}
 }
 
