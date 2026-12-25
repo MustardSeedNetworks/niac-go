@@ -303,13 +303,14 @@ niac backup <archive.tar.gz> [flags]
 ```
 
 ```text
-Archive the content library -- networks, walks, captures and drafts --
-into a single compressed file.
+Archive the content library -- networks, walks, captures, drafts and
+device profiles -- into a single compressed file.
 
 The archive holds authored content and nothing else. Certificates, the run
 history database and the daemon token stay behind: they are the identity of
 this host, not authored truth, and a backup carrying them would move a private
-key onto whatever machine restores it.
+key onto whatever machine restores it. Anything else in the library's directory is
+left out too, and named.
 
 Two backups of an unchanged library are byte-identical, so a diff of the
 archives is a diff of the content.
@@ -1577,10 +1578,14 @@ refused archive leaves the existing library's files as they were. An archive
 holding a link, a path outside the library, or more than a backup can carry
 is refused, and so is a restore over a link in the library.
 
-Restoring replaces the whole library. An existing library that is not empty
-is refused unless --force is given. Stop the daemon first: a restore under a
-running daemon replaces content it holds open. Settings > Daemon > Restore
-library in the web UI needs no stop, only that no simulation is running.
+Restoring replaces the library's drafts, networks, pcaps, profiles and walks
+directories as a whole, and nothing else beside them. A library that has files
+in them is refused unless --force is given. With --force, directories of these
+names are replaced in whatever directory --library names, a library or not.
+
+Stop the daemon first: a restore under a running daemon replaces content it
+holds open. Settings > Daemon > Restore library in the web UI needs no stop,
+only that no simulation is running.
 ```
 
 Flags:

@@ -451,6 +451,9 @@ func diskFree(dir string) (int64, error) {
 func newServiceDaemon(
 	info versionInfo, log *logging.ProcessLog, listen, storagePath string,
 ) (*daemon.Daemon, error) {
+	if err := checkAccountPlace(daemon.DefaultDataDir()); err != nil {
+		return nil, err
+	}
 	dirs, err := prepareServiceDirs(daemon.DefaultDataDir(), securedir.Options{})
 	if err != nil {
 		return nil, err

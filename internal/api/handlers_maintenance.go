@@ -26,12 +26,29 @@ const archiveTransferTimeout = 30 * time.Minute
 // restore accepts, with room for the archive's own headers.
 const maxLibraryArchiveBytes = 17 << 30
 
+// ErrNothingToBackUp is what ServerConfig.BackupLibrary returns for a library
+// without files.
+var ErrNothingToBackUp = errors.New("nothing to back up")
+
 // downloadStamp dates a downloaded file's name.
 const downloadStamp = "20060102-150405"
 
 // LibraryRestoreResponse answers a finished library restore.
 type LibraryRestoreResponse struct {
 	Status string `json:"status"`
+	// Skipped names what the archive holds besides a library, which was not
+	// restored: the first maxNamedEntries, and SkippedMore the number of others.
+	Skipped     []string `json:"skipped,omitempty"`
+	SkippedMore int      `json:"skippedMore,omitempty"`
+}
+
+// maxNamedEntries bounds the names an answer or a log line carries, because an
+// archive can hold a hundred thousand.
+const maxNamedEntries = 10
+
+func firstNames(names []string) ([]string, int) {
+	first := names[:min(len(names), maxNamedEntries)]
+	return first, len(names) - len(first)
 }
 
 // handleSupportBundle downloads the diagnostics `niac support-bundle` collects,
@@ -87,8 +104,18 @@ func (s *Server) handleLibraryBackup(w http.ResponseWriter, r *http.Request) {
 		_ = spool.Close()
 		_ = os.Remove(spool.Name())
 	}()
-	if err = s.cfg.BackupLibrary(s.library.Root(), spool); err == nil {
+	others, err := s.cfg.BackupLibrary(s.library.Root(), spool)
+	if err == nil {
 		_, err = spool.Seek(0, io.SeekStart)
+	}
+	if errors.Is(err, ErrNothingToBackUp) {
+		writeAPIError(w, r, apierr.Wrap(
+			err,
+			apierr.Precondition,
+			"There is nothing to back up yet.",
+			"Add a scenario, a walk or a capture first. If you have some, NIAC's library path points to another directory.",
+		))
+		return
 	}
 	if err != nil {
 		writeAPIError(w, r, apierr.Wrap(err, apierr.Internal, "The library could not be backed up.",
@@ -97,6 +124,10 @@ func (s *Server) handleLibraryBackup(w http.ResponseWriter, r *http.Request) {
 	}
 	s.logger.InfoContext(r.Context(), "Content library backed up",
 		"event", "library.backed_up", "user", auth.UserFromContext(r.Context()))
+	if names, more := firstNames(others); len(names) > 0 {
+		s.logger.WarnContext(r.Context(), "Not backed up, because it is not part of the library",
+			"event", "library.not_backed_up", "names", names, "more", more)
+	}
 	setDownload(w, "niac-library")
 	if _, err = io.Copy(w, spool); err != nil {
 		s.logger.WarnContext(r.Context(), "Library backup download ended early", "error", err)
@@ -129,7 +160,8 @@ func (s *Server) handleLibraryRestore(w http.ResponseWriter, r *http.Request) {
 		_, admitted := route.Recheck(w, r)
 		return admitted
 	}}
-	if err := s.cfg.RestoreLibrary(archive, s.library.Root()); err != nil {
+	skipped, err := s.cfg.RestoreLibrary(archive, s.library.Root())
+	if err != nil {
 		if archive.refused {
 			return
 		}
@@ -138,7 +170,13 @@ func (s *Server) handleLibraryRestore(w http.ResponseWriter, r *http.Request) {
 	}
 	s.logger.InfoContext(r.Context(), "Content library restored",
 		"event", "library.restored", "user", auth.UserFromContext(r.Context()))
-	resolver().WriteJSON(w, r, http.StatusOK, LibraryRestoreResponse{Status: "restored"})
+	names, more := firstNames(skipped)
+	if len(names) > 0 {
+		s.logger.WarnContext(r.Context(), "The backup also holds files that are not part of a library; not restored",
+			"event", "library.not_restored", "names", names, "more", more)
+	}
+	resolver().WriteJSON(w, r, http.StatusOK,
+		LibraryRestoreResponse{Status: "restored", Skipped: names, SkippedMore: more})
 }
 
 // restoreRefusal tells an archive another file would fix from a library the

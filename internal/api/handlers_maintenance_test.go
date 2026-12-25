@@ -6,12 +6,14 @@ import (
 	"archive/tar"
 	"bytes"
 	"compress/gzip"
+	"encoding/json"
 	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -19,6 +21,7 @@ import (
 	"github.com/MustardSeedNetworks/niac-go/internal/api/ratelimit"
 	"github.com/MustardSeedNetworks/niac-go/internal/api/tokenstore"
 	"github.com/MustardSeedNetworks/niac-go/internal/library"
+	"github.com/MustardSeedNetworks/niac-go/internal/libraryroot"
 	"github.com/MustardSeedNetworks/niac-go/internal/support"
 )
 
@@ -129,17 +132,94 @@ func TestLibraryRestoreExtendsItsReadTime(t *testing.T) {
 	}
 }
 
+// TestLibraryBesideNIACsOwnData: NIAC_LIBRARY_ROOT can name the directory that
+// also holds the account. Neither the backup nor the restore is about that.
+func TestLibraryBesideNIACsOwnData(t *testing.T) {
+	h, _ := maintenanceHarness(t)
+	data := h.server.cfg.DataDir
+	lib, err := library.Open(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	h.server.library = lib
+	network := filepath.Join(lib.SubDir(library.KindNetworks), "lab.yaml")
+	if err = os.WriteFile(network, []byte(labNetwork), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	own := func() []string {
+		var files []string
+		for _, dir := range []string{"auth", "auth-setup"} {
+			found, globErr := filepath.Glob(filepath.Join(data, dir, "*"))
+			if globErr != nil {
+				t.Fatal(globErr)
+			}
+			files = append(files, found...)
+		}
+		return files
+	}
+	before := own()
+	if len(before) == 0 {
+		t.Fatal("the account's files are not in the data directory, so this proves nothing")
+	}
+
+	backup := h.post("/api/v1/library/backup", "", false)
+	if backup.Code != http.StatusOK {
+		t.Fatalf("backup = %d %s", backup.Code, backup.Body)
+	}
+	archive := backup.Body.String()
+	for name := range untar(t, bytes.NewBufferString(archive)) {
+		if top, _, _ := strings.Cut(name, "/"); !slices.Contains(libraryroot.Contents(), top) {
+			t.Errorf("the backup holds %s", name)
+		}
+	}
+	restored := h.post("/api/v1/library/restore", archive, true)
+	if restored.Code != http.StatusOK || strings.Contains(restored.Body.String(), "skipped") {
+		t.Fatalf("restore = %d %s", restored.Code, restored.Body)
+	}
+	if after := own(); !slices.Equal(after, before) {
+		t.Errorf("the restore changed NIAC's own files from %q to %q", before, after)
+	}
+	if !containsAll(h.logs.String(), "event=library.not_backed_up", "auth") {
+		t.Errorf("the log does not name what was left out:\n%s", h.logs)
+	}
+}
+
+func TestAnEmptyLibraryHasNothingToBackUp(t *testing.T) {
+	h, _ := maintenanceHarness(t)
+	h.server.cfg.BackupLibrary = func(string, io.Writer) ([]string, error) { return nil, ErrNothingToBackUp }
+	rec := h.post("/api/v1/library/backup", "", false)
+	if failed := decodeAPIError(t, rec); rec.Code/100 != 4 || failed.Message != "There is nothing to back up yet." {
+		t.Errorf("backup = %d %+v", rec.Code, failed)
+	}
+}
+
+func TestLibraryRestoreNamesWhatItSkipped(t *testing.T) {
+	h, _ := maintenanceHarness(t)
+	h.server.cfg.RestoreLibrary = func(archive io.Reader, _ string) ([]string, error) {
+		_, err := io.Copy(io.Discard, archive)
+		return strings.Split("a b c d e f g h i j k l", " "), err
+	}
+	rec := h.post("/api/v1/library/restore", "x", true)
+	var got LibraryRestoreResponse
+	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
+		t.Fatalf("restore = %d %s: %v", rec.Code, rec.Body, err)
+	}
+	if len(got.Skipped) != maxNamedEntries || got.Skipped[0] != "a" || got.SkippedMore != 2 {
+		t.Errorf("restore = %+v, want ten names and 2 more", got)
+	}
+}
+
 func TestLibraryRestoreRefusals(t *testing.T) {
 	for name, tt := range map[string]struct {
 		running bool
-		restore func(io.Reader, string) error
+		restore func(io.Reader, string) ([]string, error)
 		want    int
 		field   string
 	}{
 		"not a backup":         {restore: support.Restore, want: http.StatusBadRequest, field: "file"},
 		"a running simulation": {running: true, restore: support.Restore, want: http.StatusConflict},
 		"an unwritable library": {
-			restore: func(io.Reader, string) error { return errors.New("disk full") },
+			restore: func(io.Reader, string) ([]string, error) { return nil, errors.New("disk full") },
 			want:    http.StatusInternalServerError,
 		},
 	} {

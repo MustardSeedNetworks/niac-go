@@ -10,6 +10,8 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+
+	"github.com/MustardSeedNetworks/niac-go/internal/libraryroot"
 )
 
 var (
@@ -30,7 +32,7 @@ const (
 // CustomProfiles reads reviewed walk-backed profiles from the library's
 // private profile directory. Missing storage is an empty catalog.
 func CustomProfiles(libraryRoot string) ([]DeviceProfile, error) {
-	dir := filepath.Join(libraryRoot, "profiles")
+	dir := filepath.Join(libraryRoot, libraryroot.ProfilesDir)
 	dirInfo, err := os.Lstat(dir)
 	if errors.Is(err, fs.ErrNotExist) {
 		return []DeviceProfile{}, nil
@@ -148,17 +150,17 @@ func openProfileRoot(libraryRoot string) (*os.Root, error) {
 		return nil, fmt.Errorf("open scenario library directory: %w", err)
 	}
 	defer func() { _ = library.Close() }()
-	if err = library.MkdirAll("profiles", profileDirMode); err != nil {
+	if err = library.MkdirAll(libraryroot.ProfilesDir, profileDirMode); err != nil {
 		return nil, fmt.Errorf("create scenario profile directory: %w", err)
 	}
-	info, err := library.Lstat("profiles")
+	info, err := library.Lstat(libraryroot.ProfilesDir)
 	if err != nil {
 		return nil, fmt.Errorf("inspect scenario profile directory: %w", err)
 	}
 	if info.Mode()&os.ModeSymlink != 0 || !info.IsDir() {
 		return nil, errors.New("scenario profile directory must be a real directory")
 	}
-	profiles, err := library.OpenRoot("profiles")
+	profiles, err := library.OpenRoot(libraryroot.ProfilesDir)
 	if err != nil {
 		return nil, fmt.Errorf("open scenario profile directory: %w", err)
 	}

@@ -8,10 +8,10 @@ import (
 
 // BackupWithLimits and RestoreWithLimits let the hostile-archive tests reach
 // the caps without writing gigabytes.
-func BackupWithLimits(root string, w io.Writer, lim supportbundle.Limits) error {
+func BackupWithLimits(root string, w io.Writer, lim supportbundle.Limits) ([]string, error) {
 	return backup(root, w, lim)
 }
 
-func RestoreWithLimits(r io.Reader, root string, lim supportbundle.Limits) error {
+func RestoreWithLimits(r io.Reader, root string, lim supportbundle.Limits) ([]string, error) {
 	return restore(r, root, lim)
 }

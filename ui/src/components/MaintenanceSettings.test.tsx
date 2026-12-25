@@ -115,14 +115,42 @@ describe('LibraryBackupSettings', () => {
     );
   });
 
+  it('says that an empty library has nothing to back up', async () => {
+    api.downloadLibraryBackup.mockRejectedValueOnce(
+      new ApiError('from the server', 412, 'precondition'),
+    );
+    render(<LibraryBackupSettings />);
+    await userEvent.click(screen.getByTestId('library-backup-download'));
+    expect(await screen.findByTestId('library-backup-error')).toHaveTextContent(
+      'There is nothing to back up yet.',
+    );
+    expect(screen.getByTestId('library-backup-error')).toHaveTextContent(
+      'library path points to another directory',
+    );
+  });
+
   it('restores the chosen file once confirmed with the password', async () => {
-    api.restoreLibrary.mockResolvedValue(undefined);
+    api.restoreLibrary.mockResolvedValue({ status: 'restored' });
     await openRestore();
     expect(screen.getByTestId('library-restore-confirm')).toBeDisabled();
     await userEvent.type(screen.getByTestId('step-up-password'), `${password}{Enter}`);
     await waitFor(() => expect(api.restoreLibrary).toHaveBeenCalledWith(archive, password));
     expect(await screen.findByTestId('library-restore-done')).toHaveTextContent('restored');
     expect(screen.getByTestId('library-restore-reload')).toBeInTheDocument();
+    expect(screen.queryByTestId('library-restore-skipped')).toBeNull();
+  });
+
+  it('names what the archive held besides a library', async () => {
+    api.restoreLibrary.mockResolvedValue({
+      status: 'restored',
+      skipped: ['notes.txt', 'other'],
+      skippedMore: 3,
+    });
+    await openRestore();
+    await userEvent.type(screen.getByTestId('step-up-password'), `${password}{Enter}`);
+    const skipped = await screen.findByTestId('library-restore-skipped');
+    expect(skipped).toHaveTextContent('Not restored: notes.txt, other and 3 more.');
+    expect(skipped).toHaveTextContent('Make a new backup and delete this one.');
   });
 
   it('shows a refused file on the file field and keeps the dialog open', async () => {

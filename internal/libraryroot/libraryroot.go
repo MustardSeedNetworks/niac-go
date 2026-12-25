@@ -8,6 +8,22 @@ import (
 	"path/filepath"
 )
 
+// The library's own top-level directories.
+const (
+	NetworksDir = "networks"
+	WalksDir    = "walks"
+	PcapsDir    = "pcaps"
+	DraftsDir   = "drafts"
+	ProfilesDir = "profiles"
+)
+
+// Contents lists the library's own top-level directories, sorted. A backup
+// holds these and a restore replaces these; nothing else in the library's
+// directory is the library's.
+func Contents() []string {
+	return []string{DraftsDir, NetworksDir, PcapsDir, ProfilesDir, WalksDir}
+}
+
 // Process is what decides where a NIAC process keeps its files.
 type Process struct {
 	// LibraryRoot is NIAC_LIBRARY_ROOT.
@@ -61,7 +77,20 @@ func (p Process) Data() string {
 	if p.ServiceDir != "" {
 		return p.ServiceDir
 	}
-	return filepath.Dir(p.Library())
+	return DataOf(p.Library())
+}
+
+// DataOf is the data directory that belongs to the library at root: its parent,
+// however root is written. [filepath.Dir] alone takes "/srv/niac/library/" and
+// "." for their own parents.
+func DataOf(root string) string {
+	root = filepath.Clean(root)
+	if base := filepath.Base(root); base == "." || base == ".." {
+		if absolute, err := filepath.Abs(root); err == nil {
+			root = absolute
+		}
+	}
+	return filepath.Dir(root)
 }
 
 // Own is the directory for the run history and inline scenarios: ~/.niac, or the
@@ -93,10 +122,10 @@ func InWindowsService() bool { return runningServiceDir() != "" }
 
 // Networks is the library's scenarios directory under root.
 func Networks(root string) string {
-	return filepath.Join(root, "networks")
+	return filepath.Join(root, NetworksDir)
 }
 
 // Walks is the library's walks directory under root.
 func Walks(root string) string {
-	return filepath.Join(root, "walks")
+	return filepath.Join(root, WalksDir)
 }

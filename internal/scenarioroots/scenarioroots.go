@@ -18,7 +18,7 @@ import (
 // the template search path are governed by their own settings and stay in the
 // list either way.
 func Under(libraryRoot string) []string {
-	roots := []string{filepath.Join(libraryRoot, "networks")}
+	roots := []string{libraryroot.Networks(libraryRoot)}
 	if custom := os.Getenv("NIAC_CONFIGS_DIR"); custom != "" {
 		roots = append([]string{custom}, roots...)
 	} else {
@@ -31,7 +31,7 @@ func Under(libraryRoot string) []string {
 	// directories that hold walks and captures come after every one that holds
 	// scenarios.
 	roots = append(roots, builtins.Dirs()...)
-	return append(roots, filepath.Join(libraryRoot, "walks"), filepath.Join(libraryRoot, "pcaps"))
+	return append(roots, libraryroot.Walks(libraryRoot), filepath.Join(libraryRoot, libraryroot.PcapsDir))
 }
 
 // HomeConfigs is where an inline scenario is staged: configs below

@@ -7,9 +7,15 @@ import (
 	"path/filepath"
 	"runtime"
 	"slices"
+	"strings"
 	"testing"
 
+	"github.com/MustardSeedNetworks/roots/pkg/credstore"
 	"github.com/MustardSeedNetworks/roots/pkg/securedir"
+	"github.com/spf13/cobra"
+
+	"github.com/MustardSeedNetworks/niac-go/internal/api/account"
+	"github.com/MustardSeedNetworks/niac-go/internal/daemon"
 )
 
 // serviceTree points the service's certificate directory at a temporary
@@ -129,5 +135,47 @@ func TestResolveServiceDirsRefusesRelativeCertDir(t *testing.T) {
 	t.Setenv("NIAC_CERT_DIR", "certs")
 	if _, err := resolveServiceDirs(filepath.Join(programData, "NiAC"), testDirOptions(t)); err == nil {
 		t.Fatal("resolveServiceDirs accepted a relative certificate directory")
+	}
+}
+
+// An account that an earlier release put into the library must not look like a
+// new install, which offers whoever comes first to set NIAC up.
+func TestAnAccountInTheLibraryIsNotANewInstall(t *testing.T) {
+	data := t.TempDir()
+	library := filepath.Join(data, "library")
+	inLibrary, inData := account.DirsUnder(library).Store, account.DirsUnder(data).Store
+	t.Setenv("NIAC_LIBRARY_ROOT", library+string(filepath.Separator))
+
+	if err := checkAccountPlace(daemon.DefaultDataDir()); err != nil {
+		t.Errorf("a new install is refused: %v", err)
+	}
+	if err := os.MkdirAll(inLibrary, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := checkAccountPlace(daemon.DefaultDataDir()); err != nil {
+		t.Errorf("an empty auth directory counts as an account: %v", err)
+	}
+	for _, name := range credstore.Files() {
+		if err := os.WriteFile(filepath.Join(inLibrary, name), nil, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	err := checkAccountPlace(daemon.DefaultDataDir())
+	if err == nil || !strings.Contains(err.Error(), library) || !strings.Contains(err.Error(), data+":") {
+		t.Fatalf("checkAccountPlace = %v, want a refusal that names %s and %s", err, library, data)
+	}
+	if _, _, err = checkedDaemonDirs(&daemonOptions{certDir: t.TempDir()}); err == nil ||
+		!strings.Contains(err.Error(), "NIAC's account") {
+		t.Errorf("the daemon starts, or refuses for another reason: %v", err)
+	}
+	setup := setupOptions{updates: "off", generate: true}
+	if err = runSetup(new(cobra.Command), setup); err == nil || !strings.Contains(err.Error(), "NIAC's account") {
+		t.Errorf("niac setup makes a second account, or refuses for another reason: %v", err)
+	}
+	if err = os.Rename(inLibrary, inData); err != nil {
+		t.Fatal(err)
+	}
+	if err = checkAccountPlace(daemon.DefaultDataDir()); err != nil {
+		t.Errorf("still refused after the move: %v", err)
 	}
 }
