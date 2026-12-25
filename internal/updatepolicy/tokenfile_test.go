@@ -5,6 +5,7 @@ package updatepolicy_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"io/fs"
 	"log/slog"
@@ -532,14 +533,217 @@ func TestKeepTokenFileStaysInTheDataDirectory(t *testing.T) {
 	}
 	current := t.TempDir()
 	record := filepath.Join(current, "api-token-file.json")
-	if err := os.WriteFile(record, []byte(`{"path":"../outside"}`), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	if err := updatepolicy.KeepTokenFile(t.Context(), current, i.dataDir, false); err == nil {
-		t.Error("a record that leaves the data directory was followed")
+	for _, path := range []string{"../outside", "/" + strings.TrimPrefix(filepath.ToSlash(outside), "/")} {
+		if err := os.WriteFile(record, []byte(`{"path":"`+path+`"}`), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if err := updatepolicy.KeepTokenFile(t.Context(), current, i.dataDir, false); err == nil {
+			t.Errorf("a record that names %s was followed", path)
+		}
 	}
 	if got, err := os.ReadFile(outside); err != nil || string(got) != "untouched" {
 		t.Errorf("the file outside = %q, %v", got, err)
+	}
+}
+
+// linkedState is a data directory that records path as its token file and has a link
+// to outside in place of link, path itself or a directory above it.
+func linkedState(t *testing.T, path, link, outside string) install {
+	t.Helper()
+	state := install{t: t, dataDir: t.TempDir()}
+	state.write("api-token-file.json", `{"path":"`+path+`"}`)
+	at := filepath.Join(state.dataDir, link)
+	if err := os.MkdirAll(filepath.Dir(at), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(filepath.Join(outside, link), at); err != nil {
+		t.Skipf("no links here: %v", err)
+	}
+	return state
+}
+
+// Neither may a link that the service account can make, on the token file or on a
+// directory that the update keeps as it is.
+func TestTokenFileFollowsNoLinkOutOfTheDataDirectory(t *testing.T) {
+	const path = "auth/tokens.json"
+	for name, tc := range map[string]struct {
+		link         string
+		newer, older bool // which state has the link
+		again        bool
+	}{
+		"a kept directory, newer":            {link: "auth", newer: true},
+		"a kept directory, newer, again":     {link: "auth", newer: true, again: true},
+		"a kept directory, older":            {link: "auth", older: true},
+		"a kept directory, both, again":      {link: "auth", newer: true, older: true, again: true},
+		"the token file, newer":              {link: path, newer: true},
+		"the token file, newer, again":       {link: path, newer: true, again: true},
+		"the token file, older":              {link: path, older: true},
+		"the token file, both, and again":    {link: path, newer: true, older: true, again: true},
+		"the token file, both, for one time": {link: path, newer: true, older: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			outside := install{t: t, dataDir: t.TempDir()}
+			outside.write(path, digestFile(t, "outside"))
+			target := filepath.Join(outside.dataDir, path)
+			state := func(linked bool) install {
+				if linked {
+					return linkedState(t, path, tc.link, outside.dataDir)
+				}
+				inside := install{t: t, dataDir: t.TempDir()}
+				inside.write("api-token-file.json", `{"path":"`+path+`"}`)
+				inside.write(path, digestFile(t, "inside"))
+				return inside
+			}
+			newer, older := state(tc.newer), state(tc.older)
+			before, err := os.Stat(target)
+			if err != nil {
+				t.Fatal(err)
+			}
+			err = updatepolicy.KeepTokenFile(t.Context(), newer.dataDir, older.dataDir, tc.again)
+			if !errors.Is(err, updatepolicy.ErrTokensDropped) ||
+				!strings.Contains(err.Error(), filepath.FromSlash(path)) {
+				t.Errorf("KeepTokenFile = %v; want the way back to finish and to name the file", err)
+			}
+			after, err := os.Stat(target)
+			if err != nil || after.Mode() != before.Mode() || !after.ModTime().Equal(before.ModTime()) ||
+				outside.read(path) != digestFile(t, "outside") {
+				t.Errorf("the file outside was changed (%v)", err)
+			}
+			older.wantNoTokens(path)
+			info, err := os.Lstat(filepath.Join(older.dataDir, tc.link))
+			if err != nil || info.Mode()&fs.ModeSymlink != 0 {
+				t.Errorf("the link is still there (%v)", err)
+			}
+		})
+	}
+}
+
+// Going back and the undoing of a failed update both finish when the token file is a
+// link out of the data directory, and the outcome says what became of it.
+func TestGoingBackFinishesWithALinkedTokenFile(t *testing.T) {
+	for name, fake := range map[string]fakeRelease{"a rollback": {}, "an update that fails": {fail: "0.2.0"}} {
+		t.Run(name, func(t *testing.T) {
+			i := newInstall(t, fake)
+			outside := filepath.Join(t.TempDir(), "tokens.json")
+			if err := os.WriteFile(outside, []byte(digestFile(t, "outside")), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Symlink(outside, filepath.Join(i.dataDir, "tokens.json")); err != nil {
+				t.Skipf("no links here: %v", err)
+			}
+			i.record("tokens.json")
+			if fake.fail == "" {
+				i.update()
+				i.rollBack()
+			} else if _, err := i.updater.Run(t.Context()); !errors.Is(err, update.ErrRolledBack) {
+				t.Fatalf("Run = %v, want ErrRolledBack", err)
+			}
+			i.wantNoTokens("tokens.json")
+			if got, err := os.ReadFile(outside); err != nil || string(got) != digestFile(t, "outside") {
+				t.Errorf("the file outside is %q (%v)", got, err)
+			}
+			err := i.finish()
+			if !errors.Is(err, updatepolicy.ErrTokensDropped) ||
+				!strings.Contains(err.Error(), "tokens.json was a link out of") {
+				t.Errorf("the outcome says %v", err)
+			}
+		})
+	}
+}
+
+// putRecord makes content the record of the token file, or removes it.
+func (i install) putRecord(content string) {
+	i.t.Helper()
+	const record = "api-token-file.json"
+	if content != "" {
+		i.write(record, content)
+		return
+	}
+	if err := os.Remove(filepath.Join(i.dataDir, record)); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		i.t.Fatal(err)
+	}
+}
+
+// goBack updates and goes back again, because the update fails or as a rollback.
+// changed is what the newer release does to the data.
+func (i install) goBack(fails bool, changed func()) {
+	i.t.Helper()
+	if !fails {
+		i.update()
+		changed()
+		i.rollBack()
+		return
+	}
+	i.updater.Health = func(_ context.Context, version string) error {
+		if version != "0.2.0" {
+			return nil
+		}
+		changed()
+		return errors.New("not healthy")
+	}
+	if _, err := i.updater.Run(i.t.Context()); !errors.Is(err, update.ErrRolledBack) {
+		i.t.Fatalf("Run = %v, want ErrRolledBack", err)
+	}
+}
+
+// A record that names no file, in either state, does not stop the way back. Nobody
+// but the operator can then say which file to check.
+func TestGoingBackFinishesWithoutAUsableRecord(t *testing.T) {
+	const (
+		outsideRecord = `{"path":"../outside.json"}`
+		checkFile     = "check it for tokens you removed during the update"
+		nothing       = "<nil>"
+	)
+	for name, tc := range map[string]struct {
+		older, newer, says string
+	}{
+		"both malformed":                    {older: "{", newer: "{", says: checkFile},
+		"both outside the data directory":   {older: outsideRecord, newer: outsideRecord, says: checkFile},
+		"the newer one without its folder":  {older: "{", newer: `{"path":"gone/tokens.json"}`, says: nothing},
+		"the newer one gone":                {older: "{", says: nothing},
+		"the newer one malformed, no older": {newer: "{", says: checkFile},
+	} {
+		for _, fails := range []bool{false, true} {
+			t.Run(fmt.Sprintf("%s, the update fails %v", name, fails), func(t *testing.T) {
+				i := newInstall(t, fakeRelease{})
+				outside := filepath.Join(filepath.Dir(i.dataDir), "outside.json")
+				if err := os.WriteFile(outside, []byte("untouched"), 0o600); err != nil {
+					t.Fatal(err)
+				}
+				i.putRecord(tc.older)
+				i.goBack(fails, func() { i.putRecord(tc.newer) })
+				if got := i.read("api-token-file.json"); got != tc.older {
+					t.Errorf("the record is %q, want the older one %q", got, tc.older)
+				}
+				if got, err := os.ReadFile(outside); err != nil || string(got) != "untouched" {
+					t.Errorf("the file outside is %q (%v)", got, err)
+				}
+				if got := fmt.Sprint(i.finish()); !strings.Contains(got, tc.says) {
+					t.Errorf("the outcome says %s, want %q", got, tc.says)
+				}
+			})
+		}
+	}
+}
+
+// The update leaves a kept directory as it is, a link too, so its token file is the
+// current one: nothing is dropped, and none is made beside it.
+func TestTokenFileInAKeptDirectoryStays(t *testing.T) {
+	const path = "auth/tokens.json"
+	prepared := install{t: t, dataDir: t.TempDir()}
+	prepared.write("api-token-file.json", `{"path":"`+path+`"}`)
+	outside := install{t: t, dataDir: t.TempDir()}
+	outside.write(path, digestFile(t, "outside"))
+	for _, live := range []install{outside, linkedState(t, path, "auth", outside.dataDir)} {
+		live.write("api-token-file.json", `{"path":"`+path+`"}`)
+		for _, current := range []string{live.dataDir, ""} {
+			if err := updatepolicy.KeepTokenFile(t.Context(), current, prepared.dataDir, true); err != nil {
+				t.Errorf("KeepTokenFile = %v", err)
+			}
+		}
+	}
+	if _, err := os.Lstat(filepath.Join(prepared.dataDir, "auth")); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("the older state got a directory that the update keeps (%v)", err)
 	}
 }
 

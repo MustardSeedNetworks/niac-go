@@ -13,6 +13,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/MustardSeedNetworks/roots/pkg/atomicfile"
@@ -31,6 +32,7 @@ const recordName = "api-token-file.json"
 
 const (
 	tokenRecordMode = 0o600
+	tokenDirMode    = 0o700
 	// maxTokenFile is far above any real token file. The verb runs as root and
 	// the service account owns the directory it reads from.
 	maxTokenFile = 1 << 20
@@ -111,6 +113,9 @@ const noTokens = `{"tokens":[]}` + "\n"
 // A token file it cannot carry over does not stop the way back, and the older
 // one never stands in for it: that may hold a token removed since. It is
 // emptied and ErrTokensDropped returned. Any other error means it could not be.
+//
+// The service account can make a link in either directory, and this runs as root,
+// so none that leads out of them is followed.
 func KeepTokenFile(ctx context.Context, current, prepared string, again bool) error {
 	to, err := os.OpenRoot(prepared)
 	if err != nil {
@@ -132,6 +137,9 @@ func KeepTokenFile(ctx context.Context, current, prepared string, again bool) er
 	}
 	if err != nil {
 		return dropTokens(ctx, to, err)
+	}
+	if staysCurrent(to, name) {
+		return nil
 	}
 	lost, err := keepFile(from, to, name, again)
 	if err != nil {
@@ -234,7 +242,12 @@ func parseRecord(data []byte) (string, error) {
 		return "", errors.New("the API token file record names no file")
 	}
 
-	return filepath.FromSlash(record.Path), nil
+	path := filepath.Clean(filepath.FromSlash(record.Path))
+	if !filepath.IsLocal(path) {
+		return "", fmt.Errorf("the API token file record names %q, which is not in the data directory", record.Path)
+	}
+
+	return path, nil
 }
 
 func recordedNameIn(dir string) (string, error) {
@@ -256,10 +269,25 @@ func dropTokens(ctx context.Context, to *os.Root, cause error) error {
 		return reportUnknown(ctx, cause)
 	}
 	if err != nil {
-		return err
+		return reportUnknown(ctx, errors.Join(cause, err))
+	}
+	if staysCurrent(to, name) {
+		return nil
 	}
 
 	return emptyTokenFile(ctx, to, name, cause)
+}
+
+// staysCurrent reports a token file in a directory that the update keeps as it is. The
+// older state has none of it, so nothing older goes live.
+func staysCurrent(to *os.Root, name string) bool {
+	top, _, _ := strings.Cut(name, string(filepath.Separator))
+	if !slices.Contains(keepOnRollback(), top) {
+		return false
+	}
+	_, err := to.Lstat(top)
+
+	return errors.Is(err, fs.ErrNotExist)
 }
 
 // emptyTokenFile leaves name without a token, by removing it if it cannot be
@@ -278,11 +306,67 @@ func emptyTokenFile(ctx context.Context, to *os.Root, name string, cause error) 
 				ErrTokensDropped, errors.Join(cause, err), name))
 		}
 	} else if !errors.Is(err, fs.ErrNotExist) {
-		return fmt.Errorf("empty the API token file: %w", errors.Join(err, cause))
+		return dropLink(ctx, to, name, errors.Join(err, cause))
 	}
 
 	return reportDropped(ctx, fmt.Errorf(
 		"%w: %w. None works until you add tokens to %s again", ErrTokensDropped, cause, name))
+}
+
+// dropLink puts a token file without tokens at name, on whose path a link leads out
+// of the directory. It does not follow the link, and leaving it could bring a removed
+// token back: it may lead to an older file in the data directory by its full path.
+func dropLink(ctx context.Context, to *os.Root, name string, cause error) error {
+	link := linkOnPath(to, name)
+	if link == "" {
+		return fmt.Errorf("empty the API token file: %w", cause)
+	}
+	if err := to.Remove(link); err != nil {
+		return fmt.Errorf("empty the API token file: %w", errors.Join(err, cause))
+	}
+	if err := makeEmpty(to, name, filepath.Dir(link)); err != nil {
+		_ = to.Remove(name) // it may be one the service cannot read
+
+		return reportDropped(ctx, fmt.Errorf(
+			"%w: %w: %s was a link out of the data directory and was removed, and %s could not be written. "+
+				"NIAC does not start until you make it again with `niac token create`",
+			ErrTokensDropped, err, link, name))
+	}
+
+	return reportDropped(ctx, fmt.Errorf(
+		"%w: %s was a link out of the data directory, which an update does not follow. What it led to is as it was, "+
+			"and %s is now a token file without tokens. Make the link again, or add tokens to this file",
+		ErrTokensDropped, link, name))
+}
+
+// linkOnPath is the link nearest to name on its path, or "".
+func linkOnPath(root *os.Root, name string) string {
+	for path := name; path != "."; path = filepath.Dir(path) {
+		// What is below a link that leads out cannot be looked at.
+		if info, err := root.Lstat(path); err == nil && info.Mode()&fs.ModeSymlink != 0 {
+			return path
+		}
+	}
+
+	return ""
+}
+
+// makeEmpty makes the token file name, without tokens, and the directories to it
+// that are not there below parent. The service gets them, as it has the root.
+func makeEmpty(to *os.Root, name, parent string) error {
+	if err := to.MkdirAll(filepath.Dir(name), tokenDirMode); err != nil {
+		return err
+	}
+	if err := to.WriteFile(name, []byte(noTokens), tokenRecordMode); err != nil {
+		return err
+	}
+	for path := name; path != parent; path = filepath.Dir(path) {
+		if err := copyOwner(to, ".", to, path); err != nil {
+			return err
+		}
+	}
+
+	return nil
 }
 
 // reportUnknown is for a token file that nothing names, so that only the operator
@@ -344,7 +428,7 @@ func keepFile(from, to *os.Root, name string, again bool) ([]string, error) {
 		return nil, err
 	}
 	if isNew {
-		err = copyOwner(from, to, name)
+		err = copyOwner(from, name, to, name)
 	}
 
 	return lost, err
@@ -388,7 +472,7 @@ func makeParents(from, to *os.Root, dir string) error {
 		return err
 	}
 
-	return copyOwner(from, to, dir)
+	return copyOwner(from, dir, to, dir)
 }
 
 func readCapped(root *os.Root, name string) ([]byte, error) {
