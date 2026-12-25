@@ -868,11 +868,6 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Load the virtual radios
-        run: |
-          uname -r
-          sudo modprobe mac80211_hwsim radios=5
-
       - name: Set up Go
         uses: MustardSeedNetworks/.github/.github/actions/setup-go@c9e753a35c3b23facbd437c4254d2376d61ab961 # v1.40.0
 
@@ -883,6 +878,13 @@ jobs:
           attempts: ${{ startsWith(github.head_ref, 'release-please') && '3' || '2' }}
           retry-delay-seconds: ${{ startsWith(github.head_ref, 'release-please') && '90' || '10' }}
           packages: libpcap-dev iw
+
+      # After iw, which brings the table of what each country allows: the kernel
+      # reads it once, when its Wi-Fi is loaded.
+      - name: Load the virtual radios
+        run: |
+          uname -r
+          sudo modprobe mac80211_hwsim radios=5
 
       # Not under /tmp: it is mounted nosuid, which strips file capabilities
       # silently (see capture-rawsocket).
