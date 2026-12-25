@@ -112,8 +112,6 @@ type Client struct {
 
 // Mask removes credentials from what read-only clients are sent.
 type Mask struct {
-	// Text masks a log message.
-	Text func(message string) string
 	// Frame masks a captured frame without changing its length.
 	Frame func(frame []byte, link layers.LinkType) []byte
 }

@@ -518,6 +518,17 @@ operations:
           application/json:
             schema:
               $ref: "#/components/schemas/Error"
+  GET /api/v1/support-bundle:
+    summary: Download the support bundle
+    description: Requires an admin-scoped token.
+    tags: [System]
+    responses:
+      "403":
+        description: Admin scope required.
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Error"
   GET /api/v1/replay:
     summary: PCAP replay status
     tags: [Replay]
@@ -612,7 +623,15 @@ operations:
     tags: [Streams]
   GET /api/v1/stream/logs:
     summary: Server-sent log stream
+    description: Requires an admin-scoped token.
     tags: [Streams]
+    responses:
+      "403":
+        description: Admin scope required.
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Error"
   GET /api/v1/stream/status:
     summary: Server-sent status stream
     tags: [Streams]

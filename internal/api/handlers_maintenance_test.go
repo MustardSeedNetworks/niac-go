@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/api/ratelimit"
+	"github.com/MustardSeedNetworks/niac-go/internal/api/tokenstore"
 	"github.com/MustardSeedNetworks/niac-go/internal/library"
 	"github.com/MustardSeedNetworks/niac-go/internal/support"
 )
@@ -183,6 +184,37 @@ func TestSupportBundleIsRedactedAndCarriesTheLog(t *testing.T) {
 		if strings.Contains(content, "hunter2community") {
 			t.Errorf("%s carries the SNMP community", name)
 		}
+	}
+}
+
+// The bundle carries the daemon's log, so a token that only reads or edits is
+// refused.
+func TestSupportBundleIsForAdministrators(t *testing.T) {
+	for scope, want := range map[tokenstore.TokenScope]int{
+		tokenstore.ScopeReadOnly:  http.StatusForbidden,
+		tokenstore.ScopeReadWrite: http.StatusForbidden,
+		tokenstore.ScopeAdmin:     http.StatusOK,
+	} {
+		t.Run(scope.String(), func(t *testing.T) {
+			h, _ := maintenanceHarness(t)
+			token := generateTestToken()
+			h.server.SetTokens([]tokenstore.ScopedToken{{Value: token, Scope: scope}})
+
+			rec := h.do(http.MethodGet, "/api/v1/support-bundle", "", nil,
+				map[string]string{"Authorization": "Bearer " + token})
+			if rec.Code != want {
+				t.Fatalf("support bundle = %d %s, want %d", rec.Code, rec.Body, want)
+			}
+			if want == http.StatusForbidden {
+				if got := rec.Header().Get("Content-Disposition"); got != "" {
+					t.Errorf("a refused request got a download: %q", got)
+				}
+				return
+			}
+			if log := untar(t, rec.Body)["logs/niac.log"]; !strings.Contains(log, "daemon started") {
+				t.Errorf("logs/niac.log = %q, want the daemon's log", log)
+			}
+		})
 	}
 }
 

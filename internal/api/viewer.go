@@ -8,7 +8,6 @@ import (
 	"sync"
 	"sync/atomic"
 
-	"github.com/MustardSeedNetworks/roots/pkg/redact"
 	"github.com/gopacket/gopacket/layers"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/api/auth"
@@ -20,10 +19,11 @@ import (
 	"github.com/MustardSeedNetworks/niac-go/internal/support"
 )
 
-// A read-only token sees every page a read-write one does, without the
-// credentials on it: scenarios, packets, log lines and the alert webhook reach
-// it with those removed. TestReadOnlyTokenSeesNoCredentials reads every GET
-// route to hold a new one to that.
+// A read-only token reads what a read-write one does, without the credentials
+// in it: scenarios, packets and the alert webhook reach it with those removed.
+// TestReadOnlyTokenSeesNoCredentials reads every GET route to hold a new one to
+// that. The daemon's log, streamed or in the support bundle, is for
+// administrators only.
 
 // hidesCredentials reports whether the answer to r must leave credentials out.
 // A request with no scope never went through the auth middleware, so it is
@@ -172,7 +172,6 @@ func (s *Server) CredentialsInUse() []string { return s.secrets() }
 
 func (s *Server) streamMask() sse.Mask {
 	return sse.Mask{
-		Text: func(message string) string { return redact.Values(message, s.secrets()) },
 		Frame: func(frame []byte, link layers.LinkType) []byte {
 			return packetdecode.MaskFrame(frame, link, s.secrets())
 		},

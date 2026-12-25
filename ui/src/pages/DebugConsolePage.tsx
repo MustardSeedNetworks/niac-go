@@ -12,6 +12,7 @@ import { DebugLevelControl } from '../components/debug/DebugLevelControl';
 import { LogFilters } from '../components/LogFilters';
 import { LogViewer } from '../components/LogViewer';
 import { iconSizes } from '../constants/sizes';
+import { useScope } from '../contexts/ScopeContext';
 import { useLogStream } from '../hooks/useEventSource';
 import { useToast } from '../hooks/useToast';
 import { useDialogLabels } from '../ui/dialogLabels';
@@ -47,7 +48,25 @@ function mapToLogEntry(data: unknown): LogEntry | null {
   };
 }
 
+/** The service log is an administrator's; anyone else is told so. */
 export function DebugConsolePage() {
+  const { t } = useTranslation('pages');
+  const { isAdmin, loading, error } = useScope();
+
+  if (isAdmin) return <LogConsole />;
+  return (
+    <Card>
+      <h2 className="heading-2 text-text-primary">{t('debug.title')}</h2>
+      {!loading && (
+        <p className="text-sm text-text-muted" data-testid="debug-admin-only">
+          {error ?? t('debug.adminOnly')}
+        </p>
+      )}
+    </Card>
+  );
+}
+
+function LogConsole() {
   const dialogLabels = useDialogLabels();
   const { t } = useTranslation('pages');
   const { t: tCommon } = useTranslation('common');

@@ -29,6 +29,10 @@ vi.mock('../hooks/useEventSource', () => ({
   },
 }));
 
+vi.mock('../contexts/ScopeContext', () => ({
+  useScope: () => ({ isAdmin: true, loading: false, error: null }),
+}));
+
 const addToast = vi.fn();
 vi.mock('../hooks/useToast', () => ({ useToast: () => ({ addToast }) }));
 

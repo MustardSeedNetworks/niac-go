@@ -358,7 +358,7 @@ func readAs(t *testing.T, handler http.Handler, token, path string) (int, string
 	rec := httptest.NewRecorder()
 	handler.ServeHTTP(rec, req)
 	if ctx.Err() != nil {
-		t.Fatalf("GET %s did not finish: if it is a stream, test it in TestReadOnlyStreamsAreMasked", path)
+		t.Fatalf("GET %s did not finish: if it is a stream, test it like TestReadOnlyPacketsAreMasked", path)
 	}
 	body := rec.Body.Bytes()
 	if archive, err := gzip.NewReader(bytes.NewReader(body)); err == nil {
@@ -379,8 +379,11 @@ func exposed(text string, secrets []string) []string {
 	})
 }
 
-// streamRoutes never finish; TestReadOnlyStreamsAreMasked reads them.
-func streamRoutes() []string { return []string{"/api/v1/stream/packets", "/api/v1/stream/logs"} }
+const packetStream, logStream = "/api/v1/stream/packets", "/api/v1/stream/logs"
+
+// streamRoutes never finish; TestReadOnlyPacketsAreMasked and
+// TestLogStreamIsForAdministrators read them.
+func streamRoutes() []string { return []string{packetStream, logStream} }
 
 func TestReadOnlyTokenSeesNoCredentials(t *testing.T) {
 	server := credentialServer(t)
@@ -431,63 +434,93 @@ func TestReadOnlyScenarioStillLoads(t *testing.T) {
 	}
 }
 
-func TestReadOnlyStreamsAreMasked(t *testing.T) {
+func TestReadOnlyPacketsAreMasked(t *testing.T) {
 	server := credentialServer(t)
 	go server.sseHub.Run()
 	t.Cleanup(server.sseHub.Stop)
 	web := httptest.NewServer(server.apiHandler())
 	t.Cleanup(web.Close)
 
-	for _, path := range streamRoutes() {
-		streams := map[string]*streamText{viewerToken: {}, editorToken: {}}
-		ctx, cancel := context.WithCancel(t.Context())
-		done := make(chan struct{}, len(streams))
-		for token, out := range streams {
-			req, err := http.NewRequestWithContext(ctx, http.MethodGet, web.URL+path, nil)
-			if err != nil {
-				t.Fatal(err)
-			}
-			req.Header.Set("Authorization", "Bearer "+token)
-			resp, err := web.Client().Do(req)
-			if err != nil {
-				t.Fatal(err)
-			}
-			go func() {
-				defer resp.Body.Close()
-				_, _ = io.Copy(out, resp.Body)
-				done <- struct{}{}
-			}()
-		}
-		waitFor(t, func() bool { return server.sseHub.TotalClientCount() == len(streams) })
+	streams := map[string]*streamText{viewerToken: {}, editorToken: {}}
+	for token, out := range streams {
+		follow(t, web, token, packetStream, out)
+	}
+	waitFor(t, func() bool { return server.sseHub.TotalClientCount() == len(streams) })
 
-		observer := sse.NewPacketObserver(server.sseHub)
-		for _, frame := range plantedFrames(t) {
-			observer.OnPacket("rx", plantedPacket(frame))
-			server.BroadcastCapturePacket(
-				gopacket.NewPacket(frame, layers.LinkTypeEthernet, gopacket.Default), layers.LinkTypeEthernet)
-		}
-		server.sseHub.BroadcastLog("info", "auth failed for plantedcommunity, posting to "+plantedWebhook)
-		// The greeting and every packet, or the greeting and the log line.
-		want := 2
-		if path == "/api/v1/stream/packets" {
-			want = 1 + 2*len(plantedFrames(t))
-		}
-		waitFor(t, func() bool {
-			return streams[viewerToken].events() >= want && streams[editorToken].events() >= want
-		})
-		cancel()
-		for range streams {
-			<-done
-		}
-		waitFor(t, func() bool { return server.sseHub.TotalClientCount() == 0 })
+	observer := sse.NewPacketObserver(server.sseHub)
+	for _, frame := range plantedFrames(t) {
+		observer.OnPacket("rx", plantedPacket(frame))
+		server.BroadcastCapturePacket(
+			gopacket.NewPacket(frame, layers.LinkTypeEthernet, gopacket.Default), layers.LinkTypeEthernet)
+	}
+	// The greeting and every packet.
+	want := 1 + 2*len(plantedFrames(t))
+	waitFor(t, func() bool {
+		return streams[viewerToken].events() >= want && streams[editorToken].events() >= want
+	})
 
-		if found := exposed(streams[viewerToken].String(), plantedSecrets()); len(found) > 0 {
-			t.Errorf("%s sends a read-only token %v", path, found)
-		}
-		if len(exposed(streams[editorToken].String(), plantedSecrets())) == 0 {
-			t.Errorf("%s sent a read-write token no credential, so none was there to mask", path)
+	if found := exposed(streams[viewerToken].String(), plantedSecrets()); len(found) > 0 {
+		t.Errorf("the packet stream sends a read-only token %v", found)
+	}
+	if len(exposed(streams[editorToken].String(), plantedSecrets())) == 0 {
+		t.Error("the packet stream sent a read-write token no credential, so none was there to mask")
+	}
+}
+
+func TestLogStreamIsForAdministrators(t *testing.T) {
+	server := credentialServer(t)
+	go server.sseHub.Run()
+	t.Cleanup(server.sseHub.Stop)
+
+	handler := server.apiHandler()
+	for _, token := range []string{viewerToken, editorToken} {
+		if status, body := readAs(t, handler, token, logStream); status != http.StatusForbidden ||
+			!strings.Contains(body, "admin-scoped token") {
+			t.Errorf("log stream for %s = %d %s, want 403 naming the token it needs", token, status, body)
 		}
 	}
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), http.MethodGet, logStream, nil))
+	if rec.Code != http.StatusUnauthorized {
+		t.Errorf("log stream without a token = %d %s, want 401", rec.Code, rec.Body)
+	}
+
+	const adminToken = "log-admin"
+	server.SetTokens([]tokenstore.ScopedToken{{Value: adminToken, Scope: tokenstore.ScopeAdmin}})
+	web := httptest.NewServer(server.apiHandler())
+	t.Cleanup(web.Close)
+	var log streamText
+	follow(t, web, adminToken, logStream, &log)
+	waitFor(t, func() bool { return server.sseHub.TotalClientCount() == 1 })
+	server.sseHub.BroadcastLog("info", "a line of the service log")
+	waitFor(t, func() bool { return strings.Contains(log.String(), "a line of the service log") })
+}
+
+// follow copies a stream into out until the test ends.
+func follow(t *testing.T, web *httptest.Server, token, path string, out io.Writer) {
+	t.Helper()
+	ctx, cancel := context.WithCancel(context.WithoutCancel(t.Context()))
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, web.URL+path, nil)
+	if err != nil {
+		cancel()
+		t.Fatal(err)
+	}
+	req.Header.Set("Authorization", "Bearer "+token)
+	resp, err := web.Client().Do(req)
+	if err != nil {
+		cancel()
+		t.Fatal(err)
+	}
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		defer resp.Body.Close()
+		_, _ = io.Copy(out, resp.Body)
+	}()
+	t.Cleanup(func() {
+		cancel()
+		<-done
+	})
 }
 
 // streamText collects a stream while the test looks at it.
@@ -596,8 +629,8 @@ func TestMaskKnowsShortAndReplacedCredentials(t *testing.T) {
 
 	server.updateAlertConfig(AlertConfig{PacketsThreshold: 5, WebhookURL: "https://other.example.com/new"})
 	server.ClearSimulation()
-	if got := mask.Text("retry " + plantedWebhook + " with plantedcommunity"); strings.Contains(got, "planted") {
-		t.Errorf("a replaced credential is shown: %s", got)
+	if !slices.Contains(server.CredentialsInUse(), plantedWebhook) {
+		t.Error("the replaced webhook address is no longer scrubbed from the support bundle")
 	}
 	if got := mask.Frame(plantedFrames(t)[2], layers.LinkTypeEthernet); bytes.Contains(got, []byte("planted")) {
 		t.Errorf("a replaced credential is shown: %q", got)

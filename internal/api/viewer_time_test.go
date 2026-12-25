@@ -88,10 +88,9 @@ func TestReadOnlyTokenIsNotKeptWaiting(t *testing.T) {
 	mask := server.streamMask()
 	frames := plantedFrames(t)
 	const packets = 1000
-	within(t, 10*time.Second, fmt.Sprintf("masking %d packets and log lines", packets), func() {
+	within(t, 10*time.Second, fmt.Sprintf("masking %d packets", packets), func() {
 		for i := range packets {
 			mask.Frame(frames[i%len(frames)], layers.LinkTypeEthernet)
-			mask.Text("auth failed for plantedcommunity")
 		}
 	})
 }

@@ -1,0 +1,1 @@
+- **The service log is for administrators.** `niac logs`, the Logs page, `GET /api/v1/stream/logs` and `GET /api/v1/support-bundle` now need a signed-in administrator or an admin-scoped token. If a script uses one of them with a read-only or read-write token, give it a token with the admin scope.

@@ -297,14 +297,14 @@ func TestSSEStreamsThroughTheRegistrar(t *testing.T) {
 
 	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
 	defer cancel()
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, ts.URL+"/api/v1/stream/logs", nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, ts.URL+packetStream, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	req.Header.Set("Authorization", "Bearer "+token)
 	resp, err := ts.Client().Do(req)
 	if err != nil {
-		t.Fatalf("GET /api/v1/stream/logs: %v", err)
+		t.Fatalf("GET %s: %v", packetStream, err)
 	}
 	defer func() { _ = resp.Body.Close() }()
 
