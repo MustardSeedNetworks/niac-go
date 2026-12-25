@@ -30,6 +30,11 @@ func unauthoredProtocols() map[string]string {
 		// A pack cannot know the address of the operator's collector.
 		"FlowExportConfig": "needs the operator's own collector address",
 
+		// A pack gets its AAA server once a tester can sign in through it. Until
+		// then an 802.1X port in a pack would only turn clients away.
+		"Dot1XConfig":  "#3827: authored with the packs' AAA server",
+		"RADIUSConfig": "#3827: authored with the packs' AAA server",
+
 		// Hand-authoring only. Each is a knob an operator can set in a config by
 		// hand, and no consumer of a pack needs it: no collector or
 		// troubleshooting flow reads junk traffic, a UDP remap or a shaped
