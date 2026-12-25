@@ -268,17 +268,5 @@ func (s *Stack) advanceDeviceFaultTelemetry(device *config.Device, now time.Time
 	if group == nil || store == nil {
 		return
 	}
-	group.telemetry.AdvanceInterfaceFaults(
-		now,
-		store.Snapshot().Faults,
-		interfaceFaultSpeeds(device),
-	)
-}
-
-func interfaceFaultSpeeds(device *config.Device) map[string]int {
-	result := make(map[string]int, len(device.Interfaces))
-	for _, iface := range device.Interfaces {
-		result[iface.Name] = iface.Speed
-	}
-	return result
+	group.telemetry.AdvanceInterfaces(now, device, store)
 }

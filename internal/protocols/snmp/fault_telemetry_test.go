@@ -11,39 +11,37 @@ import (
 	"github.com/MustardSeedNetworks/niac-go/internal/devicestate"
 )
 
+func linkedFor(d time.Duration) func(string) time.Duration {
+	return func(string) time.Duration { return d }
+}
+
 func TestFaultTelemetryAdvancesObservableCounters(t *testing.T) {
 	start := time.Date(2026, 7, 22, 12, 0, 0, 0, time.UTC)
-	accumulator := newFaultCounterAccumulator(start)
+	accumulator := newCounterAccumulator(start)
 	faults := []devicestate.InterfaceFault{
 		{Interface: "Gi0/1", Type: devicestate.FaultFCS, Value: 4},
 		{Interface: "Gi0/1", Type: devicestate.FaultDiscards, Value: 2},
 		{Interface: "Gi0/1", Type: devicestate.FaultInterface, Value: 2},
-		{Interface: "Gi0/1", Type: devicestate.FaultUtilization, Value: 50},
 	}
 
-	delta := accumulator.advance(
-		start.Add(1500*time.Millisecond), faults, map[string]int{"Gi0/1": 100},
-	)["Gi0/1"]
+	delta := accumulator.advance(start.Add(1500*time.Millisecond), faults, linkedFor(1500*time.Millisecond))["Gi0/1"]
 	if delta.FCSErrors != 6 || delta.InErrors != 9 || delta.OutErrors != 3 {
 		t.Fatalf("error counters = %#v", delta)
 	}
 	if delta.InDiscards != 3 || delta.OutDiscards != 3 {
 		t.Fatalf("discard counters = %#v", delta)
 	}
-	if delta.InOctets != 9_375_000 || delta.OutOctets != 9_375_000 {
-		t.Fatalf("octet counters = %#v", delta)
-	}
 }
 
 func TestFaultTelemetryCarriesFractionalProgress(t *testing.T) {
 	start := time.Date(2026, 7, 22, 12, 0, 0, 0, time.UTC)
-	accumulator := newFaultCounterAccumulator(start)
+	accumulator := newCounterAccumulator(start)
 	faults := []devicestate.InterfaceFault{{
 		Interface: "Gi0/1", Type: devicestate.FaultFCS, Value: 3,
 	}}
 
-	first := accumulator.advance(start.Add(250*time.Millisecond), faults, nil)["Gi0/1"]
-	second := accumulator.advance(start.Add(500*time.Millisecond), faults, nil)["Gi0/1"]
+	first := accumulator.advance(start.Add(250*time.Millisecond), faults, linkedFor(250*time.Millisecond))["Gi0/1"]
+	second := accumulator.advance(start.Add(500*time.Millisecond), faults, linkedFor(250*time.Millisecond))["Gi0/1"]
 	if first.FCSErrors != 0 || second.FCSErrors != 1 {
 		t.Fatalf(
 			"fractional FCS increments = %d then %d, want 0 then 1",
@@ -55,13 +53,13 @@ func TestFaultTelemetryCarriesFractionalProgress(t *testing.T) {
 
 func TestFaultTelemetryStopsWhenFaultClears(t *testing.T) {
 	start := time.Date(2026, 7, 22, 12, 0, 0, 0, time.UTC)
-	accumulator := newFaultCounterAccumulator(start)
+	accumulator := newCounterAccumulator(start)
 	faults := []devicestate.InterfaceFault{{
 		Interface: "Gi0/1", Type: devicestate.FaultDiscards, Value: 10,
 	}}
 
-	beforeClear := accumulator.advance(start.Add(time.Second), faults, nil)["Gi0/1"]
-	afterClear := accumulator.advance(start.Add(2*time.Second), nil, nil)
+	beforeClear := accumulator.advance(start.Add(time.Second), faults, linkedFor(time.Second))["Gi0/1"]
+	afterClear := accumulator.advance(start.Add(2*time.Second), nil, linkedFor(time.Second))
 	if beforeClear.InDiscards != 10 || beforeClear.OutDiscards != 10 {
 		t.Fatalf("before-clear counters = %#v", beforeClear)
 	}
@@ -72,29 +70,16 @@ func TestFaultTelemetryStopsWhenFaultClears(t *testing.T) {
 
 func TestFaultTelemetryDropsFractionalProgressWhenFaultClears(t *testing.T) {
 	start := time.Date(2026, 7, 22, 12, 0, 0, 0, time.UTC)
-	accumulator := newFaultCounterAccumulator(start)
+	accumulator := newCounterAccumulator(start)
 	faults := []devicestate.InterfaceFault{{
 		Interface: "Gi0/1", Type: devicestate.FaultFCS, Value: 3,
 	}}
 
-	accumulator.advance(start.Add(250*time.Millisecond), faults, nil)
-	accumulator.advance(start.Add(500*time.Millisecond), nil, nil)
-	afterReenable := accumulator.advance(start.Add(750*time.Millisecond), faults, nil)["Gi0/1"]
+	accumulator.advance(start.Add(250*time.Millisecond), faults, linkedFor(250*time.Millisecond))
+	accumulator.advance(start.Add(500*time.Millisecond), nil, linkedFor(250*time.Millisecond))
+	afterReenable := accumulator.advance(start.Add(750*time.Millisecond), faults, linkedFor(250*time.Millisecond))["Gi0/1"]
 	if afterReenable.FCSErrors != 0 {
 		t.Fatalf("FCS increment after re-enable = %d, want 0", afterReenable.FCSErrors)
-	}
-}
-
-func TestFaultTelemetryUsesDefaultInterfaceSpeed(t *testing.T) {
-	start := time.Date(2026, 7, 22, 12, 0, 0, 0, time.UTC)
-	accumulator := newFaultCounterAccumulator(start)
-	faults := []devicestate.InterfaceFault{{
-		Interface: "Gi0/1", Type: devicestate.FaultUtilization, Value: 100,
-	}}
-
-	delta := accumulator.advance(start.Add(time.Second), faults, nil)["Gi0/1"]
-	if delta.InOctets != 125_000_000 || delta.OutOctets != 125_000_000 {
-		t.Fatalf("default-speed octets = %#v", delta)
 	}
 }
 
@@ -105,9 +90,9 @@ func TestAgentGetAdvancesFaultCountersFromDeviceState(t *testing.T) {
 		TrunkPorts: []config.TrunkPort{{Interface: "Gi0/1"}},
 	}
 	state := devicestate.NewStore(devicestate.Identity{Hostname: device.Name})
-	state.ReplaceNetwork(devicestate.Network{Interfaces: []devicestate.Interface{{Name: "Gi0/1"}}})
+	state.ReplaceNetwork(devicestate.Network{Interfaces: []devicestate.Interface{{Name: "Gi0/1", OperUp: true}}})
 	telemetry := NewProtocolTelemetry()
-	telemetry.faultCounters = newFaultCounterAccumulator(time.Now().Add(-time.Second))
+	telemetry.counters = newCounterAccumulator(time.Now().Add(-time.Second))
 	agent := NewAgentWithState(device, state, AgentOptions{Telemetry: telemetry})
 	if err := state.SetInterfaceFault("Gi0/1", devicestate.FaultFCS, 100); err != nil {
 		t.Fatalf("SetInterfaceFault() error = %v", err)
@@ -123,10 +108,10 @@ func TestManagementInterfaceFaultCountersAreObservable(t *testing.T) {
 	device := &config.Device{Name: "edge-1"}
 	state := devicestate.NewStore(devicestate.Identity{Hostname: device.Name})
 	state.ReplaceNetwork(
-		devicestate.Network{Interfaces: []devicestate.Interface{{Name: "Management"}}},
+		devicestate.Network{Interfaces: []devicestate.Interface{{Name: "Management", OperUp: true}}},
 	)
 	telemetry := NewProtocolTelemetry()
-	telemetry.faultCounters = newFaultCounterAccumulator(time.Now().Add(-time.Second))
+	telemetry.counters = newCounterAccumulator(time.Now().Add(-time.Second))
 	agent := NewAgentWithState(device, state, AgentOptions{Telemetry: telemetry})
 	if err := state.SetInterfaceFault("Management", devicestate.FaultFCS, 100); err != nil {
 		t.Fatal(err)
@@ -142,10 +127,10 @@ func TestGetBulkAdvancesFaultTelemetry(t *testing.T) {
 	device := &config.Device{Name: "edge-1"}
 	state := devicestate.NewStore(devicestate.Identity{Hostname: device.Name})
 	state.ReplaceNetwork(
-		devicestate.Network{Interfaces: []devicestate.Interface{{Name: "Management"}}},
+		devicestate.Network{Interfaces: []devicestate.Interface{{Name: "Management", OperUp: true}}},
 	)
 	telemetry := NewProtocolTelemetry()
-	telemetry.faultCounters = newFaultCounterAccumulator(time.Now().Add(-time.Second))
+	telemetry.counters = newCounterAccumulator(time.Now().Add(-time.Second))
 	agent := NewAgentWithState(device, state, AgentOptions{Telemetry: telemetry})
 	if err := state.SetInterfaceFault("Management", devicestate.FaultInterface, 5); err != nil {
 		t.Fatal(err)
@@ -173,11 +158,11 @@ func TestWalkBackedManagementFaultCountersPreserveBaseline(t *testing.T) {
 	state := devicestate.NewStore(devicestate.Identity{Hostname: device.Name})
 	state.ReplaceNetwork(
 		devicestate.Network{Interfaces: []devicestate.Interface{{
-			Name: "Management", Address: netip.MustParsePrefix("192.0.2.1/24"),
+			Name: "Management", Address: netip.MustParsePrefix("192.0.2.1/24"), OperUp: true,
 		}}},
 	)
 	telemetry := NewProtocolTelemetry()
-	telemetry.faultCounters = newFaultCounterAccumulator(time.Now().Add(-time.Second))
+	telemetry.counters = newCounterAccumulator(time.Now().Add(-time.Second))
 	agent := NewAgentWithState(device, state, AgentOptions{Telemetry: telemetry})
 	agent.mib.Set(ifDescr+".10001", &OIDValue{Type: gosnmp.OctetString, Value: "lo"})
 	agent.mib.Set(ifDescr+".10002", &OIDValue{Type: gosnmp.OctetString, Value: "eth0"})

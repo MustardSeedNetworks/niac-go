@@ -37,7 +37,7 @@ func TestSynthesizedIFMIBAppliesAuthoredAttributes(t *testing.T) {
 	}}
 
 	agent := NewAgent(device, 0)
-	agent.startTime = time.Now().Add(-time.Minute)
+	agent.protocolStats.counters = newCounterAccumulator(time.Now().Add(-time.Minute))
 	index, ok := agent.InterfaceIndex("Vlan200")
 	if !ok {
 		t.Fatal("missing Vlan200")
@@ -52,8 +52,9 @@ func TestSynthesizedIFMIBAppliesAuthoredAttributes(t *testing.T) {
 	if value := agent.mib.Get(dot3StatsDuplexStatus + suffix); value != nil {
 		t.Fatalf("logical interface has Ethernet duplex value: %#v", value)
 	}
-	assertPositiveCounter(t, agent, ifHCInOctets+suffix)
-	assertPositiveCounter(t, agent, ifHCOutOctets+suffix)
+	// The port is down, so its authored load moves nothing.
+	assertMIBValue(t, agent, ifHCInOctets+suffix, uint64(0))
+	assertMIBValue(t, agent, ifHCOutOctets+suffix, uint64(0))
 	assertMIBValue(t, agent, ifInErrors+suffix, uint32(0))
 	assertMIBValue(t, agent, ifOutErrors+suffix, uint32(0))
 }
@@ -85,16 +86,4 @@ func TestSynthesizedTopologyInterfaceDefaultsToFullDuplex(t *testing.T) {
 	suffix := "." + strconv.Itoa(index)
 	assertMIBValue(t, agent, dot3StatsDuplexStatus+suffix, DuplexFull)
 	assertMIBValue(t, agent, ifMtu+suffix, DefaultMTU)
-}
-
-func assertPositiveCounter(t *testing.T, agent *Agent, oid string) {
-	t.Helper()
-	value, err := agent.HandleGet(oid)
-	if err != nil {
-		t.Fatalf("GET %s: %v", oid, err)
-	}
-	counter, ok := value.Value.(uint64)
-	if !ok || counter == 0 {
-		t.Fatalf("%s = %#v, want positive Counter64", oid, value.Value)
-	}
 }

@@ -286,9 +286,8 @@ func authoredInterface(iface config.Interface, applyDefaults bool) AuthoredInter
 
 // applyInterfaceFaults carries the conditions a pack starts in onto the
 // expectation. The runtime serves them from the first poll: a utilization
-// fault adds its rate to the authored band, a carrier fault takes the port
-// down, and an error or discard fault moves its counters, which Link-Live
-// flags.
+// fault replaces the authored band, a carrier fault takes the port down, and
+// an error or discard fault moves its counters, which Link-Live flags.
 func applyInterfaceFaults(authored *AuthoredInterface, faults []config.InterfaceFault) {
 	for _, fault := range faults {
 		if fault.Value <= 0 {
@@ -296,7 +295,7 @@ func applyInterfaceFaults(authored *AuthoredInterface, faults []config.Interface
 		}
 		switch devicestate.FaultType(fault.Type) {
 		case devicestate.FaultUtilization:
-			authored.UtilizationPercent += float64(fault.Value)
+			authored.UtilizationPercent = float64(fault.Value)
 		case devicestate.FaultLinkDown, devicestate.FaultPoELoss:
 			authored.Status = "Down"
 		case devicestate.FaultFCS, devicestate.FaultInterface:

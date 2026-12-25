@@ -63,15 +63,11 @@ func (a *Agent) bindDeviceState(state *devicestate.Store) {
 
 func (a *Agent) syncDeviceStateMIBs() {
 	a.syncJoinedStations()
+	a.protocolStats.refreshInterfaces(time.Now(), a.device, a.deviceState)
 	if a.deviceState == nil {
 		return
 	}
 	snapshot := a.deviceState.Snapshot()
-	a.protocolStats.AdvanceInterfaceFaults(
-		time.Now(),
-		snapshot.Faults,
-		authoredInterfaceSpeeds(a.device),
-	)
 	if snapshot.Version == a.stateMIBVersion.Load() {
 		return
 	}
@@ -93,14 +89,6 @@ func deviceStateIPv4Addresses(snapshot devicestate.Snapshot) []string {
 		if iface.Address.IsValid() && iface.Address.Addr().Is4() {
 			result = append(result, iface.Address.Addr().String())
 		}
-	}
-	return result
-}
-
-func authoredInterfaceSpeeds(device *config.Device) map[string]int {
-	result := make(map[string]int, len(device.Interfaces))
-	for _, iface := range device.Interfaces {
-		result[iface.Name] = iface.Speed
 	}
 	return result
 }

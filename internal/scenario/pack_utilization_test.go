@@ -187,7 +187,6 @@ func TestBaselineStaysBelowEveryPackFault(t *testing.T) {
 					t.Errorf("%s %s fault %.0f%% does not exceed the %.0f%% baseline peak",
 						fault.Device, fault.Interface, got, peak)
 				}
-				assertFaultReplacesBaseline(t, cfg, fault)
 			}
 		})
 	}
@@ -203,21 +202,4 @@ func baselinePeak(cfg *config.Config) float64 {
 		}
 	}
 	return peak
-}
-
-// assertFaultReplacesBaseline checks the baseline under a saturation fault is
-// zero: the runtime adds the fault to it, so any remainder reports as the sum.
-func assertFaultReplacesBaseline(t *testing.T, cfg *config.Config, fault scenario.PackFault) {
-	t.Helper()
-	for index := range cfg.Devices {
-		if cfg.Devices[index].Name != fault.Device {
-			continue
-		}
-		for _, iface := range cfg.Devices[index].Interfaces {
-			if iface.Name == fault.Interface && (iface.InUtilization != 0 || iface.OutUtilization != 0) {
-				t.Errorf("%s %s keeps a %.0f/%.0f baseline under its fault",
-					fault.Device, fault.Interface, iface.InUtilization, iface.OutUtilization)
-			}
-		}
-	}
 }

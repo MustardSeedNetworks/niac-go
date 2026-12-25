@@ -1,14 +1,22 @@
 package snmp
 
 import (
+	"math"
+	"strings"
 	"time"
 
+	"github.com/MustardSeedNetworks/niac-go/internal/config"
 	"github.com/MustardSeedNetworks/niac-go/internal/devicestate"
 )
 
 const defaultFaultInterfaceSpeedMbps = 1000
 
-type faultCounterAccumulator struct {
+// counterRefresh is how old the counters may be when a request reads them. A
+// walk asks for thousands of objects in a row, and each would otherwise work
+// out every interface again.
+const counterRefresh = 10 * time.Millisecond
+
+type counterAccumulator struct {
 	last       time.Time
 	remainders map[faultRateKey]uint64
 }
@@ -18,47 +26,71 @@ type faultRateKey struct {
 	faultType     devicestate.FaultType
 }
 
-func newFaultCounterAccumulator(start time.Time) *faultCounterAccumulator {
-	return &faultCounterAccumulator{last: start, remainders: make(map[faultRateKey]uint64)}
+func newCounterAccumulator(start time.Time) *counterAccumulator {
+	return &counterAccumulator{last: start, remainders: make(map[faultRateKey]uint64)}
 }
 
-// AdvanceInterfaceFaults adds elapsed active-fault telemetry to interface counters.
-func (t *ProtocolTelemetry) AdvanceInterfaceFaults(
+// refreshInterfaces advances the counters for a request that reads them.
+func (t *ProtocolTelemetry) refreshInterfaces(now time.Time, device *config.Device, state *devicestate.Store) {
+	if t == nil {
+		return
+	}
+	t.countersMu.Lock()
+	recent := now.Sub(t.counters.last) < counterRefresh
+	t.countersMu.Unlock()
+	if !recent {
+		t.AdvanceInterfaces(now, device, state)
+	}
+}
+
+// AdvanceInterfaces adds the time since the previous call to the counters of
+// every interface: its simulated load and its active faults, while the link is
+// up. Each call adds to what is there, so a load that changes in between
+// moves the counters at a new rate and never back.
+func (t *ProtocolTelemetry) AdvanceInterfaces(
 	now time.Time,
-	faults []devicestate.InterfaceFault,
-	speedsMbps map[string]int,
+	device *config.Device,
+	state *devicestate.Store,
 ) {
 	if t == nil {
 		return
 	}
-	t.faultMu.Lock()
-	defer t.faultMu.Unlock()
-	if t.faultCounters == nil {
-		t.faultCounters = newFaultCounterAccumulator(now)
+	t.countersMu.Lock()
+	defer t.countersMu.Unlock()
+	last := t.counters.last
+	if !now.After(last) {
 		return
 	}
-	for name, delta := range t.faultCounters.advance(now, faults, speedsMbps) {
+	var snapshot devicestate.Snapshot
+	if state != nil {
+		snapshot = state.Snapshot()
+	}
+	links := newLinkTimes(state, snapshot, last, now)
+	t.addLoads(device, snapshot.Faults, links)
+	for name, delta := range t.counters.advance(now, snapshot.Faults, links.linked) {
 		t.RecordInterfaceCounters(name, delta)
 	}
 }
 
-func (a *faultCounterAccumulator) advance(
+// advance returns what the faults add since the last call. A port without a link
+// receives nothing, so nothing can be wrong with it either.
+func (a *counterAccumulator) advance(
 	now time.Time,
 	faults []devicestate.InterfaceFault,
-	speedsMbps map[string]int,
+	linked func(name string) time.Duration,
 ) map[string]InterfaceCounterDelta {
 	if a == nil || !now.After(a.last) {
 		return nil
 	}
-	elapsed := now.Sub(a.last)
 	a.last = now
 	deltas := make(map[string]InterfaceCounterDelta)
 	active := make(map[faultRateKey]struct{}, len(faults))
 	for _, fault := range faults {
-		rate := faultRate(fault, speedsMbps)
 		key := faultRateKey{interfaceName: fault.Interface, faultType: fault.Type}
 		active[key] = struct{}{}
-		addFaultDelta(deltas, fault, a.advanceRate(key, rate, elapsed))
+		remainder := a.remainders[key]
+		addFaultDelta(deltas, fault, count(faultRate(fault), linked(fault.Interface), &remainder))
+		a.remainders[key] = remainder
 	}
 	for key := range a.remainders {
 		if _, ok := active[key]; !ok {
@@ -68,24 +100,131 @@ func (a *faultCounterAccumulator) advance(
 	return deltas
 }
 
-func faultRate(fault devicestate.InterfaceFault, speedsMbps map[string]int) uint64 {
-	if fault.Value <= 0 {
+// linkTimes answers how long each interface had a link between two readings.
+type linkTimes struct {
+	state     *devicestate.Store
+	up        map[string]bool
+	last, now time.Time
+}
+
+func newLinkTimes(
+	state *devicestate.Store,
+	snapshot devicestate.Snapshot,
+	last, now time.Time,
+) linkTimes {
+	up := make(map[string]bool, len(snapshot.Network.Interfaces))
+	for _, iface := range snapshot.Network.Interfaces {
+		up[iface.Name] = iface.OperUp
+	}
+	return linkTimes{state: state, up: up, last: last, now: now}
+}
+
+func (l linkTimes) linked(name string) time.Duration {
+	up, known := l.up[name]
+	if !known {
+		return l.now.Sub(l.last)
+	}
+	return linkedTime(up, l.state.InterfaceLastChange(name), l.last, l.now)
+}
+
+// authored is linked for an interface the running state may not know, which is
+// then as its configuration says.
+func (l linkTimes) authored(iface *config.Interface) time.Duration {
+	if _, known := l.up[iface.Name]; !known && !authoredUp(iface) {
 		return 0
 	}
-	// A carrier-taking fault produces no counter rate; it changes interface
-	// state instead, which the device-state snapshot projects.
-	if fault.Type == devicestate.FaultLinkDown || fault.Type == devicestate.FaultPoELoss {
+	return l.linked(iface.Name)
+}
+
+// addLoads adds what each interface carried between the two readings.
+func (t *ProtocolTelemetry) addLoads(
+	device *config.Device,
+	faults []devicestate.InterfaceFault,
+	links linkTimes,
+) {
+	saturated := saturatedInterfaces(faults)
+	if device != nil {
+		for i := range device.Interfaces {
+			iface := &device.Interfaces[i]
+			if in, out := loadRates(iface, saturated[iface.Name]); in > 0 || out > 0 {
+				t.addLoad(iface.Name, in, out, links.authored(iface))
+			}
+			delete(saturated, iface.Name)
+		}
+	}
+	// The management interface an agent adds itself is in no configuration.
+	for name, percent := range saturated {
+		rate := octetRate(defaultFaultInterfaceSpeedMbps, float64(percent))
+		t.addLoad(name, rate, rate, links.linked(name))
+	}
+}
+
+func saturatedInterfaces(faults []devicestate.InterfaceFault) map[string]int {
+	result := make(map[string]int)
+	for _, fault := range faults {
+		if fault.Type == devicestate.FaultUtilization && fault.Value > 0 {
+			result[fault.Interface] = fault.Value
+		}
+	}
+	return result
+}
+
+// loadRates is what an interface carries, in octets a second each way. A
+// utilization fault replaces the authored baseline: it says how busy the
+// interface is, not how much busier.
+func loadRates(iface *config.Interface, faultPercent int) (uint64, uint64) {
+	if faultPercent > 0 {
+		speed := iface.Speed
+		if speed <= 0 {
+			speed = defaultFaultInterfaceSpeedMbps
+		}
+		rate := octetRate(speed, float64(faultPercent))
+		return rate, rate
+	}
+	return octetRate(iface.Speed, iface.InUtilization), octetRate(iface.Speed, iface.OutUtilization)
+}
+
+// addLoad runs under countersMu, which guards the remainders.
+func (t *ProtocolTelemetry) addLoad(name string, in, out uint64, linked time.Duration) {
+	entry := t.interfaceEntry(name)
+	if entry == nil {
+		return
+	}
+	entry.loadIn.Add(count(in, linked, &entry.loadInRemainder))
+	entry.loadOut.Add(count(out, linked, &entry.loadOutRemainder))
+}
+
+func authoredUp(iface *config.Interface) bool {
+	return !strings.EqualFold(iface.AdminStatus, "down") && !strings.EqualFold(iface.OperStatus, "down")
+}
+
+// linkedTime is how much of the time from last to now an interface was up,
+// given its state now and when that state began. Of a link that went and came
+// back more than once in between, only the last change is known.
+func linkedTime(up bool, changedAt, last, now time.Time) time.Duration {
+	before := min(max(changedAt.Sub(last), 0), now.Sub(last))
+	if up {
+		return now.Sub(last) - before
+	}
+	return before
+}
+
+func octetRate(speedMbps int, utilization float64) uint64 {
+	if speedMbps <= 0 || utilization <= 0 {
 		return 0
 	}
-	value := uint64(fault.Value)
-	if fault.Type != devicestate.FaultUtilization {
-		return value
+	return uint64(math.Round(float64(speedMbps) * MicrosPerSec / bitsPerOctet * utilization / ThresholdPercentage))
+}
+
+func faultRate(fault devicestate.InterfaceFault) uint64 {
+	switch fault.Type {
+	case devicestate.FaultFCS, devicestate.FaultDiscards, devicestate.FaultInterface:
+		return uint64(max(fault.Value, 0))
+	case devicestate.FaultUtilization, devicestate.FaultLinkDown, devicestate.FaultPoELoss:
+		// These act through the interface's load: a new one, or none at all.
+		return 0
 	}
-	speed := speedsMbps[fault.Interface]
-	if speed <= 0 {
-		speed = defaultFaultInterfaceSpeedMbps
-	}
-	return uint64(speed) * 1_000_000 / 8 * value / ThresholdPercentage
+	return 0
 }
 
 func addFaultDelta(
@@ -107,23 +246,15 @@ func addFaultDelta(
 	case devicestate.FaultInterface:
 		delta.InErrors += increment
 		delta.OutErrors += increment
-	case devicestate.FaultUtilization:
-		delta.InOctets += increment
-		delta.OutOctets += increment
-	case devicestate.FaultLinkDown, devicestate.FaultPoELoss:
-		// No counter moves when the carrier goes away. The outage shows up as
-		// the interface reporting operationally down, projected by device
-		// state, and for PoE also in POWER-ETHERNET-MIB.
+	case devicestate.FaultUtilization, devicestate.FaultLinkDown, devicestate.FaultPoELoss:
 		return
 	}
 	deltas[fault.Interface] = delta
 }
 
-func (a *faultCounterAccumulator) advanceRate(
-	key faultRateKey,
-	ratePerSecond uint64,
-	elapsed time.Duration,
-) uint64 {
+// count is how much a steady rate adds in elapsed. What is left of a whole unit
+// stays in remainder for the next time.
+func count(ratePerSecond uint64, elapsed time.Duration, remainder *uint64) uint64 {
 	if elapsed <= 0 {
 		return 0
 	}
@@ -131,8 +262,8 @@ func (a *faultCounterAccumulator) advanceRate(
 	nanoseconds := safeUint64(elapsed.Nanoseconds())
 	seconds := nanoseconds / denominator
 	fraction := nanoseconds % denominator
-	quotient, remainder := ratePerSecond/denominator, ratePerSecond%denominator
-	numerator := remainder*fraction + a.remainders[key]
-	a.remainders[key] = numerator % denominator
+	quotient, rest := ratePerSecond/denominator, ratePerSecond%denominator
+	numerator := rest*fraction + *remainder
+	*remainder = numerator % denominator
 	return ratePerSecond*seconds + quotient*fraction + numerator/denominator
 }
