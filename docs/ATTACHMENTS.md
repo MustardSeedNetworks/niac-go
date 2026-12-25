@@ -189,6 +189,10 @@ names `sudo systemctl enable --now niac-attachment-approve.socket`. A helper
 that fails is `unavailable` too, and points at its journal and at the `sudo`
 line.
 
+Stopping or disabling the helper does not last, because NIAC's service starts it
+again. To keep it off, also over upgrades, run
+`sudo systemctl mask --now niac-attachment-approve.socket`.
+
 ### In Settings > Interfaces
 
 An administrator manages every approval in **Settings > Interfaces**, with no
