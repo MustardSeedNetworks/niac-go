@@ -607,9 +607,9 @@ func TestUpdateTriggerFails(t *testing.T) {
 			rec := tt.ask()
 			if rec.Code != http.StatusInternalServerError ||
 				!strings.Contains(rec.Body.String(), "Nothing was changed.") ||
-				!strings.Contains(rec.Body.String(), "the "+updatepolicy.WindowsUpdateTask+" task") {
+				!strings.Contains(rec.Body.String(), "install the newest NIAC package again") {
 				t.Fatalf(
-					"status = %d; body=%s; want a refusal that says nothing changed and names the task",
+					"status = %d; body=%s; want a refusal that says nothing changed and what helps",
 					rec.Code,
 					rec.Body,
 				)
@@ -625,6 +625,29 @@ func TestUpdateTriggerFails(t *testing.T) {
 				t.Fatalf("asked again: status = %d; body=%s", rec.Code, rec.Body)
 			}
 		})
+	}
+}
+
+// TestUpdateRollbackExpires: the page says that nothing took a rollback, and it can
+// be asked for again.
+func TestUpdateRollbackExpires(t *testing.T) {
+	h, dataDir, _ := rollbackHarness(t, keptUpdate)
+	if err := update.SaveRequest(dataDir, update.Request{
+		Action: update.ActionRollback, Trigger: update.TriggerRequest, Version: "1.2.2",
+		RequestedAt: time.Now().Add(-time.Hour), By: "admin",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	state := decodeUpdateState(t, h.do(http.MethodGet, "/api/v1/update", "", h.cookies, nil))
+	if state.RequestPending || state.RollbackPending || state.LastAttempt == nil ||
+		state.LastAttempt.Outcome != update.OutcomeRollbackRefused {
+		t.Fatalf("state = %+v, want no request and a refused rollback", state)
+	}
+	if logs := h.logs.String(); !strings.Contains(logs, "event=update.rollback_refused") {
+		t.Fatalf("the refusal must be logged:\n%s", logs)
+	}
+	if rec := h.askUpdate("rollback", true); rec.Code != http.StatusAccepted {
+		t.Fatalf("asked again: status = %d; body=%s", rec.Code, rec.Body)
 	}
 }
 

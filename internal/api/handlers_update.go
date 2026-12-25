@@ -317,7 +317,7 @@ func (s *Server) requestUpdateLocked(ctx context.Context, req update.Request) er
 		return nil
 	}
 	message, hint := "The updater could not be started. Nothing was changed.",
-		"Try again. If it fails again, look for the NiAC Update task in Task Scheduler on this computer."
+		"Try again. If it fails again, install the newest NIAC package again on this computer."
 	if _, _, takeErr := update.TakeRequest(s.cfg.DataDir); takeErr != nil {
 		err = errors.Join(err, fmt.Errorf("withdraw the update request: %w", takeErr))
 		message, hint = "The updater could not be started, and the request could not be withdrawn.",
@@ -337,8 +337,25 @@ func (s *Server) writeUpdateState(w http.ResponseWriter, r *http.Request, status
 	resolver().WriteJSON(w, r, status, state)
 }
 
+// dropExpiredRollback ends a rollback that nothing on the host took. Only the
+// service can say so then, and the page would call it requested for good.
+func (s *Server) dropExpiredRollback() error {
+	s.updateMu.Lock()
+	defer s.updateMu.Unlock()
+	err := update.DropExpiredRollback(s.cfg.DataDir, s.cfg.Version)
+	if errors.Is(err, update.ErrRollbackRefused) {
+		s.logger.Warn("a rollback was not started in time, and does not wait",
+			"event", "update.rollback_refused", "reason", err)
+		return nil
+	}
+	return err
+}
+
 func (s *Server) updateState() (UpdateState, error) {
 	dataDir := s.cfg.DataDir
+	if err := s.dropExpiredRollback(); err != nil {
+		return UpdateState{}, updateFileUnreadable(err)
+	}
 	settings, err := update.LoadSettings(dataDir)
 	if err != nil {
 		return UpdateState{}, updateFileUnreadable(err)
