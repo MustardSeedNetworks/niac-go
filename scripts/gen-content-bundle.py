@@ -12,6 +12,11 @@ script dedupes down to one file per device, keeping the smallest snapshot
 (smallest = least noise from counter/uptime drift) and dropping the "-rNN"
 suffix from the tar entry name.
 
+A recording with a fault is kept as it was taken, with its repaired copy under
+<corpus>/../repaired/<kind>/sanitized/<vendor>/<device>.walk. The bundle takes
+the repaired copy, and a walk that still names objects stops it: names depend on
+who reads them, numbers don't.
+
 Two modes:
   full        Every deduped device, staged as walks/<device>.walk.
   essentials  The smallest walk per top-level vendor directory, sized for
@@ -37,6 +42,7 @@ from pathlib import Path
 FIXED_MTIME = 0
 
 REVISION_SUFFIX = re.compile(r"-r\d+$")
+NAMED_ROW = re.compile(rb"^[A-Za-z][\w-]*::\S+ *=", re.MULTILINE)
 
 
 @dataclass(frozen=True)
@@ -52,10 +58,36 @@ def device_name(stem: str) -> str:
     return REVISION_SUFFIX.sub("", stem)
 
 
+def repaired_copies(corpus: Path) -> dict[Path, Path]:
+    """Map a walk's place in the corpus to its repaired copy."""
+    copies: dict[Path, Path] = {}
+    for root in sorted(corpus.parent.glob("repaired/*/sanitized")):
+        for path in root.rglob("*.walk"):
+            place = path.relative_to(root)
+            if not (corpus / place).is_file():
+                raise ValueError(f"{path} repairs no walk of {corpus}")
+            if place in copies:
+                raise ValueError(f"two repaired copies: {copies[place]} and {path}")
+            copies[place] = path
+    return copies
+
+
+def refuse_names(walks: list[WalkFile]) -> None:
+    for walk in walks:
+        named = NAMED_ROW.findall(walk.path.read_bytes())
+        if named:
+            raise ValueError(
+                f"{walk.path} names objects instead of numbers in {len(named)} rows"
+            )
+
+
 def discover(corpus: Path) -> list[WalkFile]:
     walks = []
-    for path in corpus.rglob("*.walk"):
-        vendor = path.relative_to(corpus).parts[0]
+    repaired = repaired_copies(corpus)
+    for original in corpus.rglob("*.walk"):
+        place = original.relative_to(corpus)
+        path = repaired.get(place, original)
+        vendor = place.parts[0]
         walks.append(
             WalkFile(
                 path=path,
@@ -144,7 +176,11 @@ def main() -> int:
     if not args.corpus.is_dir():
         parser.error(f"corpus dir not found: {args.corpus}")
 
-    all_walks = discover(args.corpus)
+    try:
+        all_walks = discover(args.corpus)
+        refuse_names(all_walks)
+    except ValueError as fault:
+        parser.error(str(fault))
     if not all_walks:
         parser.error(f"no *.walk files found under {args.corpus}")
 
@@ -158,6 +194,7 @@ def main() -> int:
     vendors = sorted({w.vendor for w in selected})
 
     print(f"mode:              {args.mode}")
+    print(f"repaired walks:     {len(repaired_copies(args.corpus))}")
     print(f"source walk files:  {len(all_walks)}")
     print(f"deduped devices:    {len(deduped)}")
     print(f"bundled devices:    {len(selected)}")

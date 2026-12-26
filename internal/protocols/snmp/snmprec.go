@@ -4,8 +4,6 @@ import (
 	"bufio"
 	"fmt"
 	"strings"
-
-	"github.com/MustardSeedNetworks/niac-go/internal/logging"
 )
 
 // snmpsim records one varbind per line as `OID|tag|value`, where tag is the
@@ -114,8 +112,8 @@ func contentIsSnmprec(reader *bufio.Reader) bool {
 	return false
 }
 
-func parseSnmprec(reader *bufio.Reader) ([]WalkEntry, error) {
-	var entries []WalkEntry
+func parseSnmprec(reader *bufio.Reader) (*parsedWalk, error) {
+	walk := &parsedWalk{}
 
 	scanner := bufio.NewScanner(reader)
 	scanner.Buffer(make([]byte, 0, walkScanBufInitial), walkScanBufMax)
@@ -132,19 +130,21 @@ func parseSnmprec(reader *bufio.Reader) ([]WalkEntry, error) {
 
 		entry, err := parseSnmprecLine(line)
 		if err != nil {
-			logging.Debugf("Warning: line %d: %v", lineNum, err)
+			object, _, _ := strings.Cut(trimmed, snmprecFieldSeparator)
+			walk.leftOut.note(lineNum, object, err)
 
 			continue
 		}
 
-		entries = append(entries, *entry)
+		walk.entries = append(walk.entries, *entry)
 	}
 
 	if err := scanner.Err(); err != nil {
 		return nil, fmt.Errorf("error reading recording: %w", err)
 	}
+	walk.leftOut.warn(lineNum)
 
-	return entries, nil
+	return walk, nil
 }
 
 func parseSnmprecLine(line string) (*WalkEntry, error) {

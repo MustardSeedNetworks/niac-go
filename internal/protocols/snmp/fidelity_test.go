@@ -18,10 +18,11 @@ import (
 func runFidelity(t *testing.T, path string) FidelityReport {
 	t.Helper()
 
-	source, err := ParseWalkFile(path)
+	walk, err := readWalkFile(path)
 	if err != nil {
 		t.Fatalf("parse %s: %v", path, err)
 	}
+	source := walk.entries
 
 	agent := NewAgent(createTestDevice(), 0)
 	if loadErr := agent.LoadWalkFile(path); loadErr != nil {
@@ -34,7 +35,7 @@ func runFidelity(t *testing.T, path string) FidelityReport {
 	bulk, bulkBreak := SweepGetBulk(agent, budget)
 
 	report := BuildFidelityReport(filepath.Base(path), source, next, agent.WalkContract())
-	report.Rejected = countRejectedRows(t, path)
+	report.Rejected = walk.leftOut.Rows
 	report.OrderingBreak = firstNonEmpty(nextBreak, bulkBreak)
 	if mismatch := DiffSweeps(next, bulk); mismatch != "" {
 		report.SweepMismatch = mismatch
@@ -51,47 +52,6 @@ func runFidelity(t *testing.T, path string) FidelityReport {
 		report.Samples = nil
 	}
 	return report
-}
-
-// countRejectedRows counts the walk's own lines that never became source OIDs
-// because NormalizeWalkOID could not resolve their object name. It reads the
-// raw file rather than the parser's output for exactly that reason: a rejected
-// row is absent from both sides of the comparison, so only the file knows.
-func countRejectedRows(t *testing.T, path string) int {
-	t.Helper()
-
-	content, err := os.ReadFile(path)
-	if err != nil {
-		t.Fatalf("read %s: %v", path, err)
-	}
-
-	rejected := 0
-	for line := range strings.SplitSeq(string(content), "\n") {
-		trimmed := strings.TrimSpace(line)
-		if trimmed == "" || strings.HasPrefix(trimmed, "#") {
-			continue
-		}
-		oid, rest, found := strings.Cut(trimmed, "=")
-		if !found {
-			continue
-		}
-		if _, resolved := NormalizeWalkOID(strings.TrimSpace(oid)); !resolved {
-			rejected++
-
-			continue
-		}
-		// An OID-typed *value* is named under the same rules as the key —
-		// `sysObjectID.0 = OID: SNMPv2-SMI::enterprises.9.1.1` — and is refused
-		// by the same resolver, so the count has to see it too.
-		if kind, value, split := strings.Cut(rest, ":"); split &&
-			strings.EqualFold(strings.TrimSpace(kind), "OID") {
-			if _, resolved := NormalizeWalkOID(strings.TrimSpace(value)); !resolved {
-				rejected++
-			}
-		}
-	}
-
-	return rejected
 }
 
 // writeFidelityReport drops the artifact where CI can collect it.
@@ -154,15 +114,11 @@ func TestWalkReplayFidelity(t *testing.T) {
 // corpusWalks is how many walks the corpus has at least. Raise it when it grows.
 const corpusWalks = 745
 
-// corpusNamedRows limits the rows of the corpus's walks that hold object names
-// instead of numbers, which the loader leaves out (D-NIAC-168). The limits may
-// only go down. No shipped starter walk has such a row.
-func corpusNamedRows() map[string]int {
-	return map[string]int{
-		"cisco-nexus-4000-02.walk": 522,
-		"cisco-nexus-5000-05.walk": 10216,
-		"cisco-nexus-7000-02.walk": 1405,
-	}
+// corpusLeftOut is the rows the loader may leave out of the corpus's walks. The
+// recording ends in the middle of a line; the content package takes its repaired
+// copy. No shipped starter walk loses a row.
+func corpusLeftOut() map[string]int {
+	return map[string]int{"cisco-iou-l3-adventerprisek9-1552t.walk": 1}
 }
 
 // assertFidelity judges one walk's report.
@@ -171,15 +127,12 @@ func assertFidelity(t *testing.T, name string, report FidelityReport, corpus boo
 
 	// A rejected row never reaches the source side either, so the verdict
 	// counts cannot see it.
-	named := 0
+	leftOut := 0
 	if corpus {
-		named = corpusNamedRows()[name]
+		leftOut = corpusLeftOut()[name]
 	}
-	if report.Rejected > named {
-		t.Errorf(
-			"%d rows dropped, at most %d allowed: object names that cannot be resolved to numeric OIDs",
-			report.Rejected, named,
-		)
+	if report.Rejected != leftOut {
+		t.Errorf("%d rows can't be read, want %d", report.Rejected, leftOut)
 	}
 
 	allowed := fidelityBaseline()[name]

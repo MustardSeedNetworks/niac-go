@@ -2,8 +2,10 @@ package protocols
 
 import (
 	"fmt"
+	"maps"
 	"net"
 	"net/netip"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -272,6 +274,40 @@ func (s *Stack) getSNMPAgents(device *config.Device) *snmpAgentGroup {
 	}
 
 	return s.snmpAgents[device]
+}
+
+// WalkRowsLeftOut names the devices that can't answer all their walks hold. A
+// device that answers with another's agent counts too. The map is never changed.
+func (s *Stack) WalkRowsLeftOut() map[string]snmp.LeftOut {
+	if s == nil {
+		return nil
+	}
+	if found := s.walkRowsLeftOut.Load(); found != nil {
+		return *found
+	}
+
+	return nil
+}
+
+// noteWalkRowsLeftOut runs once the walks are loaded. The agents can't be asked
+// later: a reload replaces them, and a learned client can add one at any moment.
+func (s *Stack) noteWalkRowsLeftOut() {
+	found := make(map[string]snmp.LeftOut)
+	for device, group := range s.snmpAgents {
+		if group.baseAgent == nil {
+			continue
+		}
+		total := group.baseAgent.LeftOut()
+		for _, community := range slices.Sorted(maps.Keys(group.agents)) {
+			if agent := group.agents[community]; agent != group.baseAgent {
+				total.Add(agent.LeftOut())
+			}
+		}
+		if total.Rows > 0 {
+			found[device.Name] = total
+		}
+	}
+	s.walkRowsLeftOut.Store(&found)
 }
 
 func (s *Stack) interfaceIndexResolver(device *config.Device) func(string) (int, bool) {

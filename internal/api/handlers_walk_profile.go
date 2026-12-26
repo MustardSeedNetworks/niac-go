@@ -129,8 +129,18 @@ func (s *Server) createWalkReview(
 		return
 	}
 	sanitized = niacsnmp.NormalizeKnownWalkOIDs(sanitized)
-	validation, err := niacsnmp.ValidateWalkContent(name, sanitized)
-	if err != nil || !validation.Valid || validation.ValidLines == 0 {
+	entries, leftOut, err := niacsnmp.ReadWalk(sanitized)
+	if len(entries) > 0 && leftOut.Rows > 0 {
+		// The line itself is withheld: it is the uploaded text.
+		writeAPIError(w, r, apierr.Invalid("content",
+			fmt.Sprintf("The walk has rows that can't be read (%d, the first on line %d), so it was not imported.",
+				leftOut.Rows, leftOut.Line),
+			"If they name objects instead of numbers, take the walk again with `snmpwalk -On`. "+
+				"Otherwise correct or remove those rows."))
+		return
+	}
+	validation, validationErr := niacsnmp.ValidateWalkContent(name, sanitized)
+	if validationErr != nil || !validation.Valid || validation.ValidLines == 0 {
 		// The validator's issue list is withheld: it quotes the uploaded lines.
 		writeAPIError(w, r, apierr.Invalid("content",
 			"The walk content is not valid net-snmp output, so it was not imported.",
@@ -138,7 +148,6 @@ func (s *Server) createWalkReview(
 				"a named OID cannot be encoded into an SNMP response."))
 		return
 	}
-	entries, err := niacsnmp.ParseWalkContent(sanitized)
 	if err != nil || len(entries) == 0 {
 		writeAPIError(w, r, apierr.Invalid("content",
 			"The walk content holds no SNMP data a device can answer with.",

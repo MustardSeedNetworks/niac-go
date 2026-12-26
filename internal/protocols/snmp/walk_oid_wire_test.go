@@ -1,10 +1,15 @@
 package snmp
 
-import "testing"
+import (
+	"bytes"
+	"testing"
+
+	"github.com/gosnmp/gosnmp"
+)
 
 func TestWalkRejectsObjectIdentifiersThatCannotBeEncoded(t *testing.T) {
 	t.Parallel()
-	for _, value := range []string{".0", "1", "3.1.1", "1.40.1", "1.3.4294967296.1"} {
+	for _, value := range []string{"1", "3.1.1", "1.40.1", "1.3.4294967296.1"} {
 		t.Run(value, func(t *testing.T) {
 			t.Parallel()
 			if entry, err := parseWalkLine(value + " = STRING: unusable key"); err == nil {
@@ -19,13 +24,41 @@ func TestWalkRejectsObjectIdentifiersThatCannotBeEncoded(t *testing.T) {
 
 func TestWalkRejectsInvalidIPAddressValues(t *testing.T) {
 	t.Parallel()
-	for _, value := range []string{"", "300.1.1.1", "1.2.3", "2001:db8::1"} {
+	for _, value := range []string{"300.1.1.1", "1.2.3", "2001:db8::1"} {
 		t.Run(value, func(t *testing.T) {
 			t.Parallel()
 			if entry, err := parseWalkLine("1.3.6.1.4.1.99999.1 = IpAddress: " + value); err == nil {
 				t.Errorf("accepted invalid address: %#v", entry)
 			}
 		})
+	}
+}
+
+// Devices answer an identifier and an address nobody set with no content.
+func TestWalkKeepsEmptyAnswers(t *testing.T) {
+	t.Parallel()
+	for line, want := range map[string][]byte{
+		"1.3.6.1.4.1.99999.1 = OID: .0":     {0x06, 0x01, 0x00},
+		"1.3.6.1.4.1.99999.1 = IpAddress: ": {0x40, 0x00},
+	} {
+		entry, err := parseWalkLine(line)
+		if err != nil {
+			t.Fatalf("%s: %v", line, err)
+		}
+		packet := &gosnmp.SnmpPacket{
+			Version: gosnmp.Version2c, PDUType: gosnmp.GetResponse,
+			Variables: []gosnmp.SnmpPDU{{Name: entry.OID, Type: entry.Type, Value: entry.Value}},
+		}
+		wire, err := packet.MarshalMsg()
+		if err != nil {
+			t.Fatalf("%s: %v", line, err)
+		}
+		if !bytes.HasSuffix(wire, want) {
+			t.Errorf("%s ends in % x, want % x", line, wire, want)
+		}
+	}
+	if entry, err := parseWalkLine(".0 = STRING: unusable key"); err == nil {
+		t.Errorf("accepted key: %#v", entry)
 	}
 }
 

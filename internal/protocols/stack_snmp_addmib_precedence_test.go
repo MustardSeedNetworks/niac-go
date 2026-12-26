@@ -8,6 +8,7 @@ import (
 
 	"github.com/MustardSeedNetworks/niac-go/internal/config"
 	"github.com/MustardSeedNetworks/niac-go/internal/logging"
+	"github.com/MustardSeedNetworks/niac-go/internal/protocols/snmp"
 )
 
 // add_mibs precedence (plan row F8).
@@ -84,5 +85,39 @@ func valueString(value any) string {
 		return string(typed)
 	default:
 		return ""
+	}
+}
+
+// A device says how much of its walks nothing answers, over every community.
+func TestStackNamesDevicesWithRowsLeftOut(t *testing.T) {
+	dir := t.TempDir()
+	write := func(name, text string) string {
+		path := filepath.Join(dir, name)
+		if err := os.WriteFile(path, []byte(text), 0o600); err != nil {
+			t.Fatalf("write walk: %v", err)
+		}
+		return path
+	}
+	whole := write("whole.walk", precedenceWalk)
+	broken := write("broken.walk", precedenceWalk+"FOO-MIB::a.1 = INTEGER: 1\nFOO-MIB::b.1 = INTEGER: 2\n")
+	device := func(name, mac, walk string) config.Device {
+		return config.Device{
+			Name: name, Type: "switch", MACAddress: mustTestMAC(t, mac),
+			SNMPConfig: config.SNMPConfig{Community: "public", WalkFile: walk},
+		}
+	}
+	cfg := &config.Config{Devices: []config.Device{
+		device("whole", "02:00:00:00:0f:0a", whole),
+		device("broken", "02:00:00:00:0f:0b", broken),
+	}}
+	cfg.Devices[1].SNMPConfig.WalkFiles = []string{broken, write("more.walk", "FOO-MIB::c.1 = INTEGER: 3\n")}
+	want := snmp.LeftOut{Rows: 3, Line: 3, Object: "FOO-MIB::a.1"}
+
+	found := NewStack(nil, cfg, logging.NewDebugConfig(0)).WalkRowsLeftOut()
+	if len(found) != 1 || found["broken"] != want {
+		t.Errorf("rows left out = %+v, want only %+v for broken", found, want)
+	}
+	if got := (*Stack)(nil).WalkRowsLeftOut(); len(got) != 0 {
+		t.Errorf("no stack, but rows left out: %+v", got)
 	}
 }

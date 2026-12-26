@@ -329,12 +329,13 @@ became MIB keys verbatim. Two consequences, both measured:
 
 The fix makes "every OID the MIB holds is numeric" an invariant at the single
 point both `ParseWalkFile` and `ParseWalkContent` pass through. `NormalizeWalkOID`
-resolves what the SMI allows without a MIB compiler — an object in the fixed
-known set, or an RFC 2578 registration anchor (`SNMPv2-SMI::enterprises`,
-`SNMPv2-SMI::transmission`, the bare `iso.` form net-snmp prints with no MIBs
-loaded), each followed by a numeric tail. Anything else is refused at parse:
-an object from a MIB nothing ships, or a **symbolic table index** such as
-`IP-MIB::icmpMsgStatsOutPkts.ipv6.3`, which no name table can resolve.
+resolves the RFC 2578 registration anchors (`SNMPv2-SMI::enterprises`, the bare
+`iso.` form net-snmp prints with no MIBs loaded) and every name of the standard
+modules in [MIB facts](../MIB_FACTS.md), with the index net-snmp writes for it:
+labels such as `ipv4`, addresses and quoted text (row D-NIAC-168). An index that
+could stand for more than one number is refused, and so is an object from a MIB
+nothing ships. A device whose walk lost rows says so on the Devices page, with
+the number and the first of them.
 
 `validateOID` previously called a named OID "valid format, no action needed",
 which is how these walks passed `niac sanitize --check` and the catalog-sync
