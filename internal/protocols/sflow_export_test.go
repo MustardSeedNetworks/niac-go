@@ -499,7 +499,8 @@ func sentAfter(t *testing.T, stack *Stack, sender datagramSender, wait time.Dura
 	t.Helper()
 	collector := netip.AddrFrom4([4]byte{192, 0, 2, host})
 	device := &stack.config.Devices[0]
-	if err := sender.Send(device, 0, netip.AddrPortFrom(collector, 6343).String(), sampleSourcePort, []byte{1}); err != nil {
+	target := netip.AddrPortFrom(collector, 6343).String()
+	if err := sender.Send(device, 0, target, sampleSourcePort, []byte{1}); err != nil {
 		t.Fatal(err)
 	}
 	time.Sleep(wait)
