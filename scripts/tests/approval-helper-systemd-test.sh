@@ -192,4 +192,11 @@ summary=$(sudo -u niac "${once[@]}") || die "the niac account's run failed: $sum
 	die "the niac account's run: $summary"
 pass "the command it names runs a session on $IFACE"
 
+# As deploy/nfpm/preremove.sh does it.
+sudo systemctl disable --now niac-attachment-approve.socket
+if sudo test -e "$SOCKET"; then
+	die "$SOCKET is left after the socket unit was stopped"
+fi
+pass "stopping the socket unit removes $SOCKET"
+
 echo "approval helper systemd tests passed"

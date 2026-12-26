@@ -14,6 +14,7 @@ SocketGroup=niac
 SocketMode=0660
 Accept=yes
 MaxConnections=4
+RemoveOnStop=yes
 
 [Install]
 WantedBy=sockets.target
