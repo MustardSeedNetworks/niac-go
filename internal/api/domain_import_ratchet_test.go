@@ -17,7 +17,8 @@ const modulePath = "github.com/MustardSeedNetworks/niac-go/"
 // file under internal/api, the niac-go internal packages it imports outside
 // internal/api itself. internal/daemon is meant to be the one service facade,
 // so this list only shrinks. A new import means a new entry, reviewed in the
-// PR that adds it; dropping an import means dropping its entry.
+// PR that adds it; dropping an import means dropping its entry. internal/i18n
+// is not listed: it holds only the texts of refusals, which most files need.
 func apiDomainImports() map[string][]string {
 	return map[string][]string{
 		"apierror.go":                 {"internal/logging"},
@@ -27,6 +28,7 @@ func apiDomainImports() map[string][]string {
 		"config_ops.go":               {"internal/config", "internal/configmerge"},
 		"config_state.go":             {"internal/config", "internal/protocols", "internal/topology"},
 		"debug_level.go":              {"internal/protocols"},
+		"decode.go":                   {"internal/content"},
 		"devices.go":                  {"internal/config"},
 		"devices_helpers.go":          {"internal/config", "internal/converter"},
 		"devices_responses.go":        {"internal/config"},
@@ -199,7 +201,8 @@ func internalImports(path string) ([]string, error) {
 			return nil, uerr
 		}
 		rel, ok := strings.CutPrefix(pkg, modulePath)
-		if ok && strings.HasPrefix(rel, "internal/") && !strings.HasPrefix(rel, "internal/api/") {
+		if ok && strings.HasPrefix(rel, "internal/") && !strings.HasPrefix(rel, "internal/api/") &&
+			rel != "internal/i18n" {
 			pkgs = append(pkgs, rel)
 		}
 	}

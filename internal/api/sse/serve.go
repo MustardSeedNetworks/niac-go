@@ -11,6 +11,8 @@ import (
 	"time"
 
 	"github.com/MustardSeedNetworks/roots/pkg/apierr"
+
+	"github.com/MustardSeedNetworks/niac-go/internal/i18n"
 )
 
 // ErrorFunc answers a failure (an *apierr.Error) on the fleet's error shape
@@ -58,15 +60,13 @@ func Serve(
 	writeErr ErrorFunc,
 ) {
 	if hub == nil {
-		writeErr(w, r, apierr.New(apierr.Unavailable, "Live updates are not available: the event hub is not running.",
-			"Restart the daemon, then reload the page."))
+		writeErr(w, r, i18n.RefusedLiveUpdatesOff.Refuse(apierr.Unavailable, nil))
 		return
 	}
 
 	sc, err := setupConnection(hub, w, r, stream, logger)
 	if err != nil {
-		writeErr(w, r, apierr.Wrap(err, apierr.Internal, "The live-update stream could not be opened.",
-			"Reload the page. If it fails again, report the request ID shown with this error."))
+		writeErr(w, r, i18n.RefusedLiveUpdatesUnavailable.Refuse(apierr.Internal, nil).WithCause(err))
 		return
 	}
 	defer sc.heartbeat.Stop()

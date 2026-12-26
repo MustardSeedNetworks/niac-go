@@ -1,0 +1,69 @@
+{
+  "alert_policy_invalid": {
+    "hint": "Corrija los campos indicados y guarde de nuevo.",
+    "message": "La configuración de alertas no es válida."
+  },
+  "alert_policy_not_saved": {
+    "hint": "Compruebe que la cuenta del servicio pueda escribir en su directorio de datos; el registro del servicio indica el archivo.",
+    "message": "No se pudo guardar la política de alertas."
+  },
+  "alert_policy_stale": {
+    "hint": "Vuelva a cargar la política de alertas para ver la versión actual y haga su cambio de nuevo.",
+    "message": "La política de alertas cambió después de que usted la cargara, así que sus cambios no se guardaron."
+  },
+  "alert_policy_unreadable": {
+    "hint": "El registro del servicio indica el archivo. Elimine {{file}} del directorio de datos, reinicie NIAC y guarde la política de nuevo.",
+    "message": "No se pudo leer la política de alertas guardada, así que no se envían alertas."
+  },
+  "configuration_stale": {
+    "hint": "Vuelva a cargar la configuración para ver la versión actual y haga su cambio de nuevo.",
+    "message": "La configuración cambió después de que usted la cargara, así que sus cambios no se guardaron."
+  },
+  "daemon_fault": {
+    "hint": "Inténtelo una vez más. Si vuelve a fallar, comunique el ID de solicitud que aparece con este error; la causa está en el registro del daemon ({{log}}), junto a ese ID.",
+    "message": "La acción falló por un error interno."
+  },
+  "device_stale": {
+    "hint": "Vuelva a cargar el dispositivo para ver la versión actual y haga su cambio de nuevo.",
+    "message": "El dispositivo cambió después de que usted lo cargara, así que sus cambios no se guardaron."
+  },
+  "disk_full": {
+    "hint": "Libere espacio en el disco que contiene el directorio de datos de NIAC e inténtelo de nuevo.",
+    "message": "El disco de datos de NIAC está lleno."
+  },
+  "files_not_listed": {
+    "message": "No se pudo leer la lista de archivos."
+  },
+  "live_updates_off": {
+    "hint": "Reinicie el daemon y vuelva a cargar la página.",
+    "message": "Las actualizaciones en vivo no están disponibles: el servicio de eventos no está en ejecución."
+  },
+  "live_updates_unavailable": {
+    "hint": "Vuelva a cargar la página. Si vuelve a fallar, comunique el ID de solicitud que aparece con este error.",
+    "message": "No se pudo abrir el flujo de actualizaciones en vivo."
+  },
+  "no_simulation": {
+    "hint": "Inicie un escenario en la página Simulación o con `niac simulation start -i <interfaz> --scenario <nombre>` e inténtelo de nuevo.",
+    "message": "No hay ninguna simulación en ejecución."
+  },
+  "not_a_daemon": {
+    "hint": "Inicie NIAC con `niac daemon` (el servicio instalado ya lo hace) e inténtelo de nuevo.",
+    "message": "Esta acción necesita que NIAC se ejecute como daemon, y este servidor no lo es."
+  },
+  "path_denied": {
+    "hint": "Dé a la cuenta con la que se ejecuta el servicio acceso a esa ruta; compruébelo con `{{command}}`.",
+    "message": "El servicio no puede acceder a {{path}}: permiso denegado."
+  },
+  "path_missing": {
+    "hint": "Compruebe la ruta, o cree el archivo o el directorio que indica.",
+    "message": "{{path}} no existe."
+  },
+  "path_read_only": {
+    "hint": "Elija una ubicación en la que se pueda escribir, o vuelva a montar el sistema de archivos en modo de lectura y escritura.",
+    "message": "{{path}} está en un sistema de archivos de solo lectura."
+  },
+  "request_too_large": {
+    "hint": "Envíe menos datos a la vez, o divida una importación grande en partes.",
+    "message": "La solicitud supera el límite de {{limit}} que NIAC acepta aquí."
+  }
+}

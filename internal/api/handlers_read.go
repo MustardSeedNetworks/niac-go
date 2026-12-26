@@ -19,6 +19,7 @@ import (
 
 	"github.com/MustardSeedNetworks/niac-go/internal/capture"
 	"github.com/MustardSeedNetworks/niac-go/internal/config"
+	"github.com/MustardSeedNetworks/niac-go/internal/i18n"
 	"github.com/MustardSeedNetworks/niac-go/internal/protocols"
 	"github.com/MustardSeedNetworks/niac-go/internal/storage"
 )
@@ -316,7 +317,7 @@ func (s *Server) configIsAt(w http.ResponseWriter, r *http.Request, revision str
 		return false
 	}
 	if current.Revision != revision {
-		writeAPIError(w, r, staleSave("configuration"))
+		writeAPIError(w, r, i18n.RefusedConfigurationStale.Refuse(apierr.Conflict, nil))
 		return false
 	}
 	return true
@@ -420,7 +421,7 @@ func replayStartFailure(err error) *apierr.Error {
 // filesFailure explains a capture, walk or config folder that could not be
 // listed: an operating-system condition the operator can fix, or a daemon fault.
 func filesFailure(err error) *apierr.Error {
-	return hostFailure(err, "The file list could not be read.")
+	return hostFault(err, i18n.RefusedFilesNotListed, nil)
 }
 
 func (s *Server) handleReplay(w http.ResponseWriter, r *http.Request) {

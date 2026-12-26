@@ -9,6 +9,7 @@ import (
 	"github.com/MustardSeedNetworks/roots/pkg/apierr"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/config"
+	"github.com/MustardSeedNetworks/niac-go/internal/i18n"
 )
 
 // handleDevicesV2 handles device CRUD operations
@@ -199,7 +200,7 @@ func (s *Server) handleDeviceUpdate(w http.ResponseWriter, r *http.Request, host
 		return
 	}
 	if !s.deviceIsAt(&cfg.Devices[deviceIdx], revision) {
-		writeAPIError(w, r, staleSave("device"))
+		writeAPIError(w, r, i18n.RefusedDeviceStale.Refuse(apierr.Conflict, nil))
 		return
 	}
 

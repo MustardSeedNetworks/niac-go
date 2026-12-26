@@ -8,7 +8,6 @@ import (
 	"net/http"
 	"runtime"
 	"strings"
-	"syscall"
 
 	"github.com/MustardSeedNetworks/roots/pkg/apierr"
 	"github.com/MustardSeedNetworks/roots/pkg/apierr/classify"
@@ -16,6 +15,7 @@ import (
 	"github.com/MustardSeedNetworks/roots/pkg/redact"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/api/auth"
+	"github.com/MustardSeedNetworks/niac-go/internal/i18n"
 	"github.com/MustardSeedNetworks/niac-go/internal/logging"
 )
 
@@ -41,6 +41,9 @@ func resolver() apierr.Resolver {
 // status its code maps to. An err that is not an *apierr.Error is an internal
 // fault: the client gets a generic message and the request ID, never the text.
 func writeAPIError(w http.ResponseWriter, r *http.Request, err error) {
+	if _, known := apierr.As(err); !known {
+		err = fault(err, i18n.RefusedDaemonFault, nil)
+	}
 	resolver().Write(w, r, err)
 }
 
@@ -164,20 +167,20 @@ func methodNotAllowed(w http.ResponseWriter, r *http.Request) {
 
 // errDaemonRequired refuses an action only the daemon can take, when NIAC was
 // started some other way.
-var errDaemonRequired = apierr.New(apierr.Precondition,
-	"This action needs NIAC running as a daemon, and this server is not one.",
-	"Start NIAC with `niac daemon` (the installed service does this), then retry.")
+var errDaemonRequired = i18n.RefusedNotADaemon.Refuse(apierr.Precondition, nil)
 
 // errNoSimulation refuses an action that needs a running simulation.
-var errNoSimulation = apierr.New(
-	apierr.Precondition,
-	"No simulation is running.",
-	"Start a scenario on the Simulation page or with `niac simulation start -i <interface> --scenario <name>`, then retry.",
-)
+var errNoSimulation = i18n.RefusedNoSimulation.Refuse(apierr.Precondition, nil)
 
 // daemonLog names the daemon's log and where it is on this platform.
 func daemonLog() string {
 	return "daemon log (" + logging.DaemonLogPlace(runtime.GOOS) + ")"
+}
+
+// fault is a fault inside the daemon: why says what could not be done. The
+// cause is logged under the request ID the response quotes, never sent.
+func fault(cause error, why i18n.Refusal, values apierr.Values) *apierr.Error {
+	return why.Fault(cause, logging.DaemonLogPlace(runtime.GOOS), values)
 }
 
 // internalFault is a fault inside the daemon, said in the operator's terms:
@@ -194,18 +197,60 @@ const sessionIDHint = "Use 1 to 40 lowercase letters, numbers or hyphens, starti
 
 // hostFailure classifies an OS failure on the daemon's own storage: a full
 // disk, a permission or a missing path becomes the refusal that names it, and
-// anything else is an internal fault saying what could not be done. Only a
-// failure that names its path is classified: classify reads a permission
-// error without one as a raw-socket privilege, which storage never is.
+// anything else is an internal fault saying what could not be done.
 func hostFailure(err error, message string) *apierr.Error {
-	if errors.Is(err, syscall.ENOSPC) {
-		return apierr.Wrap(err, apierr.Precondition, message+" The disk is full.",
-			"Free space on the disk that holds the NIAC data directory, then retry.")
-	}
-	if _, onPath := errors.AsType[*fs.PathError](err); onPath {
-		if refusal := classify.Cause(err); refusal != nil {
-			return refusal
-		}
+	if refusal := storageRefusal(err); refusal != nil {
+		return refusal
 	}
 	return internalFault(err, message)
+}
+
+// hostFault is hostFailure for a failure that has a text code.
+func hostFault(err error, why i18n.Refusal, values apierr.Values) *apierr.Error {
+	if refusal := storageRefusal(err); refusal != nil {
+		return refusal
+	}
+	return fault(err, why, values)
+}
+
+// storageRefusal is what the operator can fix about a failure on the daemon's
+// own storage, or nil when it is something else. Only a failure that names its
+// path is classified: classify reads a permission error without one as a
+// raw-socket privilege, which storage never is.
+func storageRefusal(err error) *apierr.Error {
+	if diskFull(err) {
+		return i18n.RefusedDiskFull.Refuse(apierr.Precondition, nil).WithCause(err)
+	}
+	failed, onPath := errors.AsType[*fs.PathError](err)
+	if !onPath {
+		return nil
+	}
+	cause := classify.Cause(err)
+	if cause == nil {
+		return nil
+	}
+	var why i18n.Refusal
+	values := apierr.Values{"path": failed.Path}
+	switch cause.Text.Code {
+	case classify.TextReadOnly:
+		why = i18n.RefusedPathReadOnly
+	case classify.TextNotFound:
+		why = i18n.RefusedPathMissing
+	case classify.TextAccessDenied:
+		why = i18n.RefusedPathDenied
+		values["command"] = accessCommand(runtime.GOOS, failed.Path)
+	default:
+		return nil // a cause of a network, which storage does not have
+	}
+	return why.Refuse(cause.Code, values).WithCause(err)
+}
+
+// accessCommand is the command that shows who may use path, quoted so that it
+// can be pasted: a path may hold spaces and characters that a shell acts on. On
+// Windows a path cannot hold the quote itself.
+func accessCommand(goos, path string) string {
+	if goos == "windows" {
+		return `icacls "` + path + `"`
+	}
+	return "ls -ld '" + strings.ReplaceAll(path, "'", `'\''`) + "'"
 }

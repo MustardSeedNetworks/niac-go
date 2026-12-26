@@ -72,7 +72,7 @@ func TestDecodeJSONStrict_RejectsOversizedBody(t *testing.T) {
 	}
 	refusal := decodeAPIError(t, w)
 	if w.Code != http.StatusBadRequest || refusal.Code != apierr.InvalidInput || refusal.Field != "body" ||
-		!strings.Contains(refusal.Message, "50 bytes") || refusal.Hint == "" {
+		!strings.Contains(refusal.Message, "50 B") || refusal.Hint == "" {
 		t.Errorf("got %d %+v, want 400 invalid_input on body naming the limit, with a hint", w.Code, refusal)
 	}
 }

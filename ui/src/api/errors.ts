@@ -7,6 +7,8 @@
  * FIX #177: Inconsistent error handling
  */
 
+import type { ApiErrorText } from '@mustardseednetworks/auth-ui/errors';
+
 /** Field-level detail attached to an API error response (see internal/api ErrorDetail). */
 export interface ApiErrorDetail {
   /** Stable finding code, when the source defines one (fabric DiagnosticCode). */
@@ -33,6 +35,8 @@ export class ApiError extends Error {
   readonly hint?: string;
   /** The input at fault, when the daemon named one (a form key or header). */
   readonly field?: string;
+  /** What the message says, for wording it again in another language. */
+  readonly text?: ApiErrorText;
 
   constructor(
     message: string,
@@ -42,6 +46,7 @@ export class ApiError extends Error {
     requestId?: string,
     hint?: string,
     field?: string,
+    text?: ApiErrorText,
   ) {
     super(message);
     this.name = 'ApiError';
@@ -51,6 +56,7 @@ export class ApiError extends Error {
     this.requestId = requestId;
     this.hint = hint;
     this.field = field;
+    this.text = text;
   }
 }
 

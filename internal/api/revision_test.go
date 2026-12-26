@@ -88,7 +88,7 @@ func TestAStaleSaveIsRefused(t *testing.T) {
 			stale := document.call(http.MethodPut, document.second, opened)
 			refusal := decodeAPIError(t, stale)
 			if stale.Code != http.StatusConflict || refusal.Code != apierr.Conflict ||
-				!strings.Contains(refusal.Message, "Someone else changed") {
+				!strings.Contains(refusal.Message, "changed after you loaded it") {
 				t.Errorf("stale save = %d %+v, want a conflict that says so", stale.Code, refusal)
 			}
 			if current := document.call(

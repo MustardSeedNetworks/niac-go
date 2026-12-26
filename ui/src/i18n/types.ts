@@ -11,6 +11,7 @@ import type enErrors from '@locales/en/errors.json';
 import type enHelp from '@locales/en/help.json';
 import type enPages from '@locales/en/pages.json';
 import type enProtocols from '@locales/en/protocols.json';
+import type enRefusals from '@locales/en/refusals.json';
 import type enSettings from '@locales/en/settings.json';
 
 export type CommonTranslations = typeof enCommon;
@@ -19,6 +20,7 @@ export type ErrorsTranslations = typeof enErrors;
 export type HelpTranslations = typeof enHelp;
 export type PagesTranslations = typeof enPages;
 export type ProtocolsTranslations = typeof enProtocols;
+export type RefusalsTranslations = typeof enRefusals;
 export type SettingsTranslations = typeof enSettings;
 
 export interface Translations {
@@ -28,6 +30,7 @@ export interface Translations {
   help: HelpTranslations;
   pages: PagesTranslations;
   protocols: ProtocolsTranslations;
+  refusals: RefusalsTranslations;
   settings: SettingsTranslations;
 }
 

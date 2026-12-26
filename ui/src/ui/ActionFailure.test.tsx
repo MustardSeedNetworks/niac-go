@@ -1,7 +1,7 @@
-import { render, screen, within } from '@testing-library/react';
+import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
-import '../i18n';
+import i18n from '../i18n';
 import { ActionFailure } from './ActionFailure';
 
 const error = {
@@ -31,6 +31,21 @@ describe('ActionFailure', () => {
     expect(within(shown).getByText('niac interfaces').tagName).toBe('CODE');
     expect(within(shown).getByTestId('action-error-request-id')).toHaveTextContent('REQ-9');
     expect(within(shown).getByText('Request ID')).toBeVisible();
+  });
+
+  it('says a refusal it knows again when the language changes', async () => {
+    const stopped = {
+      code: 'precondition',
+      message: 'No simulation is running.',
+      text: { code: 'no_simulation' },
+    };
+    render(<ActionFailure error={stopped} data-testid="stopped" />);
+    expect(screen.getByTestId('stopped')).toHaveTextContent('No simulation is running.');
+    await act(() => i18n.changeLanguage('es'));
+    expect(screen.getByTestId('stopped')).toHaveTextContent(
+      'No hay ninguna simulación en ejecución.',
+    );
+    await act(() => i18n.changeLanguage('en'));
   });
 
   it('copies the request ID and says so', async () => {

@@ -13,7 +13,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
-	"syscall"
 	"testing"
 
 	"github.com/MustardSeedNetworks/roots/pkg/apierr"
@@ -259,7 +258,7 @@ func TestLibraryInstallRefusals(t *testing.T) {
 		{
 			name: "disk full",
 			err: fmt.Errorf("copy bytes for walks/a.walk: %w",
-				&fs.PathError{Op: "write", Path: "/var/lib/niac/library/walks/.tmp", Err: syscall.ENOSPC}),
+				&fs.PathError{Op: "write", Path: "/var/lib/niac/library/walks/.tmp", Err: errDiskFull}),
 			wantStatus: http.StatusUnprocessableEntity, wantCode: apierr.Precondition, wantText: "disk is full",
 		},
 		{

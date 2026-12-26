@@ -53,10 +53,3 @@ func requireIfMatchOrAny(w http.ResponseWriter, r *http.Request, what string) (s
 
 	return requireIfMatch(w, r, what)
 }
-
-// staleSave refuses a save made from an old copy.
-func staleSave(what string) *apierr.Error {
-	return apierr.New(apierr.Conflict,
-		"Someone else changed the "+what+" after you loaded it, so your save was not applied.",
-		"Reload the "+what+" to see the current version, then make your change again.")
-}

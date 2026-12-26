@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io/fs"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -14,6 +15,7 @@ import (
 	"github.com/MustardSeedNetworks/roots/pkg/apierr"
 
 	captureengine "github.com/MustardSeedNetworks/niac-go/internal/capture"
+	"github.com/MustardSeedNetworks/niac-go/internal/i18n"
 )
 
 // decodeAPIError reads a failed response's apierr body, failing the test
@@ -273,4 +275,55 @@ func TestScopeRefusalNamesTheCredentials(t *testing.T) {
 		"This action needs an admin-scoped token or a signed-in session.")
 
 	assertRefusal(t, rec, http.StatusForbidden, apierr.PermissionDenied, "admin-scoped", "NIAC_API_TOKEN")
+}
+
+// A failure on the daemon's own storage names what the operator can fix, with the
+// path in the text and beside it, so that the page can say it in its language.
+func TestStorageRefusalNamesWhatToFix(t *testing.T) {
+	const path = "/var/lib/niac/alerts.json"
+	onPath := func(err error) error { return &fs.PathError{Op: "open", Path: path, Err: err} }
+	tests := []struct {
+		name     string
+		err      error
+		wantCode apierr.Code
+		wantText i18n.Refusal
+	}{
+		{"full disk", onPath(errDiskFull), apierr.Precondition, i18n.RefusedDiskFull},
+		{"full disk without a path", errDiskFull, apierr.Precondition, i18n.RefusedDiskFull},
+		{"missing", onPath(fs.ErrNotExist), apierr.NotFound, i18n.RefusedPathMissing},
+		{"no permission", onPath(fs.ErrPermission), apierr.PermissionDenied, i18n.RefusedPathDenied},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := storageRefusal(fmt.Errorf("save: %w", tt.err))
+			if got == nil || got.Code != tt.wantCode || got.Text == nil || got.Text.Code != string(tt.wantText) {
+				t.Fatalf("storageRefusal() = %+v, want %s and %s", got, tt.wantCode, tt.wantText)
+			}
+			if strings.Contains(got.Message+got.Hint, "{{") {
+				t.Errorf("a value is missing: %q %q", got.Message, got.Hint)
+			}
+			if named, ok := got.Text.Values["path"]; ok && named != path {
+				t.Errorf("path = %v, want %s", named, path)
+			}
+		})
+	}
+	for _, err := range []error{errors.New("bad descriptor"), fs.ErrPermission} {
+		if got := storageRefusal(err); got != nil {
+			t.Errorf("storageRefusal(%v) = %+v, want nothing", err, got)
+		}
+	}
+}
+
+func TestAccessCommandCanBePasted(t *testing.T) {
+	tests := []struct{ goos, path, want string }{
+		{"linux", "/var/lib/niac", "ls -ld '/var/lib/niac'"},
+		{"darwin", "/Library/Application Support/NIAC", "ls -ld '/Library/Application Support/NIAC'"},
+		{"linux", "/srv/lab's $(id); data", `ls -ld '/srv/lab'\''s $(id); data'`},
+		{"windows", `C:\Program Files\NIAC`, `icacls "C:\Program Files\NIAC"`},
+	}
+	for _, tt := range tests {
+		if got := accessCommand(tt.goos, tt.path); got != tt.want {
+			t.Errorf("accessCommand(%s, %s) = %s, want %s", tt.goos, tt.path, got, tt.want)
+		}
+	}
 }
