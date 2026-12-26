@@ -9,6 +9,7 @@ import (
 	"github.com/MustardSeedNetworks/roots/pkg/apierr"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/devicestate"
+	"github.com/MustardSeedNetworks/niac-go/internal/i18n"
 	"github.com/MustardSeedNetworks/niac-go/internal/protocols"
 )
 
@@ -51,7 +52,7 @@ func (s *Server) handleDeviceAction(w http.ResponseWriter, r *http.Request) {
 	// firing twice, not to collapse two deliberate operator actions into one.
 	id, err := newDeviceActionID()
 	if err != nil {
-		writeAPIError(w, r, internalFault(err, "The device action could not be started."))
+		writeAPIError(w, r, fault(err, i18n.RefusedDeviceActionNotStarted, nil))
 		return
 	}
 
@@ -81,23 +82,18 @@ func missingDetails(request deviceActionRequest) []apierr.Detail {
 func deviceActionRefusal(err error, request deviceActionRequest) *apierr.Error {
 	switch {
 	case errors.Is(err, devicestate.ErrDeviceActionInvalid):
-		return apierr.Wrap(err, apierr.InvalidInput,
-			"Action "+request.Action+" is not one NIAC can run on a device.",
-			"Pick an action from the list on the Error Injection page.").WithField("action")
+		return i18n.RefusedDeviceActionUnknown.Refuse(apierr.InvalidInput, apierr.Values{"action": request.Action}).
+			WithField("action").WithCause(err)
 	case errors.Is(err, protocols.ErrDeviceActionUnobservable):
 		// The device cannot publish the effect, so running it would report
 		// success while nothing anywhere changed.
-		return apierr.Wrap(err, apierr.Conflict,
-			"Device "+request.Device+" cannot show the effect of "+request.Action+", so it was not run.",
-			"Pick a device the Error Injection page lists as a target for this action.")
+		return i18n.RefusedDeviceActionNoEffect.
+			Refuse(apierr.Conflict, apierr.Values{"device": request.Device, "action": request.Action}).WithCause(err)
 	case errors.Is(err, devicestate.ErrDeviceActionLimit):
-		return apierr.Wrap(err, apierr.RateLimited,
-			"Too many device actions have run recently.",
-			"Wait a moment, then run the action again.")
+		return i18n.RefusedTooManyDeviceActions.Refuse(apierr.RateLimited, nil).WithCause(err)
 	default:
-		return apierr.Wrap(err, apierr.NotFound,
-			"Device "+request.Device+" does not exist in the running simulation.",
-			"Pick a device from the list on the Error Injection page.").WithField("device")
+		return i18n.RefusedDeviceNotInSimulation.Refuse(apierr.NotFound, apierr.Values{"device": request.Device}).
+			WithField("device").WithCause(err)
 	}
 }
 

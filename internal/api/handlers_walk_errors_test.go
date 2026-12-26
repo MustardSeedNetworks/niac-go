@@ -70,7 +70,7 @@ func TestWalkFailuresSayWhatHappenedAndWhatToDo(t *testing.T) {
 				return post("/walk/analyze", `{"filename":"nope.walk"}`, server.handleWalkAnalyze)
 			},
 			wantStatus: http.StatusBadRequest, wantCode: apierr.InvalidInput, wantField: "filename",
-			wantMessage: `The walk file "nope.walk" cannot be used.`, wantHint: "Walks library",
+			wantMessage: `The walk file "nope.walk" cannot be used.`, wantHint: "Walk library",
 		},
 		{
 			name: "profile from a walk that was never imported",

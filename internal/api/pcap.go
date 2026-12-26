@@ -14,6 +14,7 @@ import (
 	"github.com/MustardSeedNetworks/roots/pkg/apierr"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/api/capture"
+	"github.com/MustardSeedNetworks/niac-go/internal/i18n"
 )
 
 // PcapUploadRequest is the request body for uploading a PCAP.
@@ -42,8 +43,7 @@ func decodePcapUpload(w http.ResponseWriter, r *http.Request) ([]byte, PcapUploa
 	}
 
 	if req.Data == "" {
-		writeAPIError(w, r, apierr.Invalid("data", "The upload carries no capture data.",
-			"Send the capture file base64-encoded in the data field."))
+		writeAPIError(w, r, i18n.RefusedPcapEmpty.Refuse(apierr.InvalidInput, nil).WithField("data"))
 		return nil, req, false
 	}
 
@@ -61,19 +61,16 @@ func decodePcapUpload(w http.ResponseWriter, r *http.Request) ([]byte, PcapUploa
 	if capture.HasSnoopMagic(pcapData) {
 		converted, convErr := capture.SnoopToPCAP(pcapData)
 		if convErr != nil {
-			writeAPIError(w, r, apierr.Wrap(convErr, apierr.InvalidInput,
-				"The snoop capture could not be converted to pcap.",
-				"Re-export the capture as pcap or pcapng from your capture tool, then upload it again.").
-				WithField("data").WithDetails(apierr.Detail{Field: "data", Reason: convErr.Error()}))
+			writeAPIError(w, r, i18n.RefusedSnoopNotConverted.Refuse(apierr.InvalidInput, nil).WithField("data").
+				WithDetails(apierr.Detail{Field: "data", Reason: convErr.Error()}).WithCause(convErr))
 			return nil, req, false
 		}
 		pcapData = converted
 	}
 
 	if validateErr := capture.ValidateStructure(pcapData); validateErr != nil {
-		writeAPIError(w, r, apierr.Wrap(validateErr, apierr.InvalidInput, "The file is not a valid pcap capture.",
-			"Upload a classic pcap or a pcapng file; re-export it from your capture tool if it is damaged.").
-			WithField("data").WithDetails(apierr.Detail{Field: "data", Reason: validateErr.Error()}))
+		writeAPIError(w, r, i18n.RefusedPcapInvalid.Refuse(apierr.InvalidInput, nil).WithField("data").
+			WithDetails(apierr.Detail{Field: "data", Reason: validateErr.Error()}).WithCause(validateErr))
 		return nil, req, false
 	}
 
@@ -104,7 +101,7 @@ func (s *Server) handlePcapUpload(w http.ResponseWriter, r *http.Request) {
 
 	result, err := capture.Analyze(pcapData, req.Filename)
 	if err != nil {
-		writeAPIError(w, r, internalFault(err, "The capture "+req.Filename+" could not be analysed."))
+		writeAPIError(w, r, fault(err, i18n.RefusedPcapNotAnalyzed, apierr.Values{"name": req.Filename}))
 		return
 	}
 
@@ -137,9 +134,7 @@ func (s *Server) handlePcapAnalysis(w http.ResponseWriter, r *http.Request) {
 	// Look up in cache
 	result, ok := s.pcapCache.Get(analysisID)
 	if !ok {
-		writeAPIError(w, r, apierr.New(apierr.NotFound,
-			"Analysis "+analysisID+" was not found; it expired or was never created.",
-			"Upload the capture again to get a fresh analysis ID."))
+		writeAPIError(w, r, i18n.RefusedPcapAnalysisMissing.Refuse(apierr.NotFound, nil))
 
 		return
 	}

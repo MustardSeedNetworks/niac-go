@@ -12,31 +12,22 @@ import (
 	"github.com/MustardSeedNetworks/roots/pkg/apierr"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/config"
+	"github.com/MustardSeedNetworks/niac-go/internal/i18n"
 	"github.com/MustardSeedNetworks/niac-go/internal/library"
 	"github.com/MustardSeedNetworks/niac-go/internal/protocols/snmp"
 )
 
-var errConfigNotLoaded = apierr.New(apierr.Precondition,
-	"No scenario configuration is loaded, so there are no walk files to work with.",
-	"Start a scenario with `niac simulation start -i <interface> --scenario <name>`, then retry.")
+var errConfigNotLoaded = i18n.RefusedConfigNotLoaded.Refuse(apierr.Precondition, nil)
 
 // walkPathRefusal explains a filename validateWalkFilePath refused. The
 // validator's sentence goes in the detail; the client sent the filename, so
 // quoting it back is not a leak.
 func walkPathRefusal(filename string, cause error) *apierr.Error {
-	message := "No walk file name was given."
+	refusal := i18n.RefusedWalkFileUnnamed.Refuse(apierr.InvalidInput, nil)
 	if filename != "" {
-		message = fmt.Sprintf("The walk file %q cannot be used.", filename)
+		refusal = i18n.RefusedWalkFileUnusable.Refuse(apierr.InvalidInput, apierr.Values{"name": filename})
 	}
-	return apierr.Invalid("filename", message,
-		"Choose a walk from the Walks library, or import one first.").
-		WithDetails(apierr.Detail{Field: "filename", Reason: cause.Error()})
-}
-
-// walkReadFault answers a walk file that exists but could not be read or
-// rewritten: a filesystem cause keeps its own hint, anything else is a fault.
-func walkReadFault(cause error, message string) *apierr.Error {
-	return hostFailure(cause, message)
+	return refusal.WithField("filename").WithDetails(apierr.Detail{Field: "filename", Reason: cause.Error()})
 }
 
 // SECURITY FIX #154, #166: Secure path validation for walk files
@@ -193,15 +184,14 @@ func (s *Server) runWalkValidation(
 		// config-dir allow-list aren't library entries and have no
 		// "edited" badge to maintain, so this is a no-op for them.
 		if err := s.preserveLibraryWalkOriginal(validatedPath); err != nil {
-			writeAPIError(w, r, libraryWriteFault(err,
-				fmt.Sprintf("The original of walk %s could not be kept, so the walk was left unchanged.",
-					filepath.Base(validatedPath))))
+			writeAPIError(w, r, hostFault(err, i18n.RefusedWalkOriginalNotKept,
+				apierr.Values{"name": filepath.Base(validatedPath)}))
 			return nil, false
 		}
 
 		result, err := snmp.AutoFixWalkFile(validatedPath, "")
 		if err != nil {
-			writeAPIError(w, r, walkReadFault(err, fmt.Sprintf("The walk file %s could not be fixed.", validatedPath)))
+			writeAPIError(w, r, hostFault(err, i18n.RefusedWalkNotFixed, apierr.Values{"name": validatedPath}))
 			return nil, false
 		}
 		s.logger.InfoContext(
@@ -217,7 +207,7 @@ func (s *Server) runWalkValidation(
 
 	result, err := snmp.ValidateWalkFile(validatedPath)
 	if err != nil {
-		writeAPIError(w, r, walkReadFault(err, fmt.Sprintf("The walk file %s could not be validated.", validatedPath)))
+		writeAPIError(w, r, hostFault(err, i18n.RefusedWalkNotValidated, apierr.Values{"name": validatedPath}))
 		return nil, false
 	}
 	s.logger.InfoContext(r.Context(),

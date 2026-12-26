@@ -2,7 +2,6 @@ package api
 
 import (
 	"errors"
-	"fmt"
 	"net/http"
 	"path/filepath"
 	"regexp"
@@ -11,6 +10,7 @@ import (
 
 	"github.com/MustardSeedNetworks/roots/pkg/apierr"
 
+	"github.com/MustardSeedNetworks/niac-go/internal/i18n"
 	"github.com/MustardSeedNetworks/niac-go/internal/library"
 	niacsnmp "github.com/MustardSeedNetworks/niac-go/internal/protocols/snmp"
 	"github.com/MustardSeedNetworks/niac-go/internal/sanitize"
@@ -42,8 +42,7 @@ func (s *Server) handleWalkImport(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if len(request.Content) == 0 || len(request.Content) > MaxWalkImportSize {
-		writeAPIError(w, r, apierr.Invalid("content", "Walk content must be between 1 byte and 16 MiB.",
-			"Import a smaller capture, or trim it to the device you need."))
+		writeAPIError(w, r, i18n.RefusedWalkSize.Refuse(apierr.InvalidInput, nil).WithField("content"))
 		return
 	}
 	s.createWalkReview(w, r, request.Name, []byte(request.Content))
@@ -51,13 +50,12 @@ func (s *Server) handleWalkImport(w http.ResponseWriter, r *http.Request) {
 
 func walkCaptureFailure(err error) *apierr.Error {
 	if errors.Is(err, walkcapture.ErrInvalidRequest) {
-		return apierr.Wrap(err, apierr.InvalidInput,
-			"The capture request is not valid: "+strings.TrimSuffix(err.Error(), ".")+".",
-			"Correct the target and credentials in the capture form and try again.").WithField("capture")
+		_, finding, _ := strings.Cut(err.Error(), ": ")
+		return i18n.RefusedWalkCaptureInvalid.Refuse(apierr.InvalidInput, nil).WithField("capture").
+			WithDetails(apierr.Detail{Reason: finding}).WithCause(err)
 	}
-	return apierr.Wrap(err, apierr.Unreachable, "The SNMP walk of the target failed.",
-		"Check the target address, that it answers SNMP on UDP/161, and the community or SNMPv3 credentials.").
-		WithDetails(walkCaptureFailureDetails(err)...)
+	return i18n.RefusedWalkCaptureFailed.Refuse(apierr.Unreachable, nil).
+		WithDetails(walkCaptureFailureDetails(err)...).WithCause(err)
 }
 
 func (s *Server) handleWalkCaptureProfile(w http.ResponseWriter, r *http.Request) {
@@ -115,43 +113,32 @@ func (s *Server) createWalkReview(
 ) {
 	name := strings.TrimSpace(rawName)
 	if !importedWalkNameRE.MatchString(name) || filepath.Base(name) != name {
-		writeAPIError(w, r, apierr.Invalid("name",
-			fmt.Sprintf("%q is not a usable walk name; it must be a plain .walk filename.", name),
-			"Use letters, numbers, dots, dashes and underscores, and end the name in .walk."))
+		writeAPIError(w, r, i18n.RefusedWalkNameInvalid.
+			Refuse(apierr.InvalidInput, apierr.Values{"name": name}).WithField("name"))
 		return
 	}
 	sanitized, _, err := sanitize.Content(content, nil, sanitize.DefaultOptions())
 	if err != nil {
-		writeAPIError(w, r, apierr.Wrap(err, apierr.InvalidInput,
-			"The walk content could not be sanitized, so it was not imported.",
-			"Check that the file is plain net-snmp text from `snmpwalk -On`, then import it again.").
-			WithField("content"))
+		writeAPIError(w, r, i18n.RefusedWalkNotCleaned.Refuse(apierr.InvalidInput, nil).
+			WithField("content").WithCause(err))
 		return
 	}
 	sanitized = niacsnmp.NormalizeKnownWalkOIDs(sanitized)
 	entries, leftOut, err := niacsnmp.ReadWalk(sanitized)
 	if len(entries) > 0 && leftOut.Rows > 0 {
 		// The line itself is withheld: it is the uploaded text.
-		writeAPIError(w, r, apierr.Invalid("content",
-			fmt.Sprintf("The walk has rows that can't be read (%d, the first on line %d), so it was not imported.",
-				leftOut.Rows, leftOut.Line),
-			"If they name objects instead of numbers, take the walk again with `snmpwalk -On`. "+
-				"Otherwise correct or remove those rows."))
+		writeAPIError(w, r, i18n.RefusedWalkRowsUnreadable.Refuse(apierr.InvalidInput,
+			apierr.Values{"rows": leftOut.Rows, "line": leftOut.Line}).WithField("content"))
 		return
 	}
 	validation, validationErr := niacsnmp.ValidateWalkContent(name, sanitized)
 	if validationErr != nil || !validation.Valid || validation.ValidLines == 0 {
 		// The validator's issue list is withheld: it quotes the uploaded lines.
-		writeAPIError(w, r, apierr.Invalid("content",
-			"The walk content is not valid net-snmp output, so it was not imported.",
-			"If it names objects symbolically, re-take the capture with `snmpwalk -On`: "+
-				"a named OID cannot be encoded into an SNMP response."))
+		writeAPIError(w, r, i18n.RefusedWalkContentInvalid.Refuse(apierr.InvalidInput, nil).WithField("content"))
 		return
 	}
 	if err != nil || len(entries) == 0 {
-		writeAPIError(w, r, apierr.Invalid("content",
-			"The walk content holds no SNMP data a device can answer with.",
-			"Capture the whole device with `snmpwalk -On`, then import it again."))
+		writeAPIError(w, r, i18n.RefusedWalkWithoutData.Refuse(apierr.InvalidInput, nil).WithField("content"))
 		return
 	}
 	walkName := "captured/" + name
@@ -162,7 +149,7 @@ func (s *Server) createWalkReview(
 		s.writeExistingWalkReview(w, r, walkName, sanitized)
 		return
 	} else if err != nil {
-		writeAPIError(w, r, walkReadFault(err, fmt.Sprintf("The sanitized walk %s could not be saved.", walkName)))
+		writeAPIError(w, r, hostFault(err, i18n.RefusedWalkNotSaved, apierr.Values{"name": walkName}))
 		return
 	}
 	resolver().WriteJSON(w, r, http.StatusOK, walkprofile.Infer(walkName, entries))
