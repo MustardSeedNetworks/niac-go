@@ -372,6 +372,9 @@ jobs:
         # Generated SNMP walks — representable speeds and memory pools
         python3 scripts/test_generate_modern_walk.py
 
+        # Content bundle — repaired walks ship, walks that name objects don't
+        python3 scripts/test-gen-content-bundle.py
+
         # deploy-validate — probe the address the daemon bound
         python3 scripts/test-listen-url.py
 

@@ -10,6 +10,7 @@
  */
 import { screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
+import type { DeviceSummary } from '../api/types';
 import { MemoryDataRouter } from '../test/MemoryDataRouter';
 import { renderWithResources as render } from '../test/renderWithResources';
 import '../i18n';
@@ -21,8 +22,10 @@ vi.mock('../contexts/AppContext', () => ({
   useAppContext: () => ({ sessionId: 'test-session' }),
 }));
 
+let devices: DeviceSummary[] = [];
+
 vi.mock('../api/client', () => ({
-  fetchDevices: () => Promise.resolve([]),
+  fetchDevices: () => Promise.resolve(devices),
   fetchConfig: () =>
     Promise.resolve({
       content: 'devices: []',
@@ -47,6 +50,30 @@ vi.mock('../components/config/YamlEditor', () => ({
 }));
 
 describe('DevicesPage', () => {
+  it('names the devices whose walk has rows that nothing answers', async () => {
+    const device = (name: string, rows: number): DeviceSummary => ({
+      name,
+      type: 'switch',
+      ips: [],
+      protocols: ['SNMP'],
+      ...(rows ? { walkRowsLeftOut: { rows, line: 8, object: 'FOO-MIB::bar.1' } } : {}),
+    });
+    devices = [device('sw-whole', 0), ...[1, 2, 3, 4, 5, 6].map((n) => device(`sw-${n}`, n))];
+    render(
+      <MemoryDataRouter>
+        <DevicesPage />
+      </MemoryDataRouter>,
+    );
+
+    const notice = await screen.findByTestId('walk-rows-left-out');
+    devices = [];
+    expect(notice).toHaveTextContent('sw-1: 1 row, on line 8 (FOO-MIB::bar.1)');
+    expect(notice).toHaveTextContent('sw-5: 5 rows, the first on line 8 (FOO-MIB::bar.1)');
+    expect(notice).toHaveTextContent('And 1 more device.');
+    expect(notice).not.toHaveTextContent('sw-whole');
+    expect(notice).not.toHaveTextContent('sw-6');
+  });
+
   it('links to the Device Library for editing', async () => {
     render(
       <MemoryDataRouter>

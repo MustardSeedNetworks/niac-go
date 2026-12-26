@@ -117,9 +117,14 @@ func (s *Server) handleDevices(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	leftOut := s.currentStack().WalkRowsLeftOut()
 	devices := make([]map[string]any, 0, len(cfg.Devices))
 	for i := range cfg.Devices {
-		devices = append(devices, deviceSummary(&cfg.Devices[i]))
+		device := deviceSummary(&cfg.Devices[i])
+		if rows, some := leftOut[cfg.Devices[i].Name]; some {
+			device["walkRowsLeftOut"] = rows
+		}
+		devices = append(devices, device)
 	}
 
 	resolver().WriteJSON(w, r, http.StatusOK, devices)

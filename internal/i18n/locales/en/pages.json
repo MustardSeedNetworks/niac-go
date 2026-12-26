@@ -420,6 +420,13 @@
     "title": "Running devices",
     "useInEditor": "Use in device editor",
     "walkListFailed": "Walk list could not be loaded",
+    "walkRowsLeftOut": {
+      "device_one": "{{name}}: {{count}} row, on line {{line}} ({{object}})",
+      "device_other": "{{name}}: {{count}} rows, the first on line {{line}} ({{object}})",
+      "more_one": "And {{count}} more device.",
+      "more_other": "And {{count}} more devices.",
+      "title": "Some SNMP walks have rows that can't be read, so these devices don't answer them"
+    },
     "wholeConfigButton": "Edit whole config",
     "yamlEditorSubtitle": "Edit active configuration",
     "yamlEditorTitle": "YAML editor"

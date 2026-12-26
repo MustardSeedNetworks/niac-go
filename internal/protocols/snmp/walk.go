@@ -4,7 +4,6 @@ import (
 	"bufio"
 	"bytes"
 	"encoding/hex"
-	"errors"
 	"fmt"
 	"io"
 	"net/netip"
@@ -16,7 +15,6 @@ import (
 
 	"github.com/gosnmp/gosnmp"
 
-	"github.com/MustardSeedNetworks/niac-go/internal/logging"
 	"github.com/MustardSeedNetworks/niac-go/internal/pathconfine"
 )
 
@@ -146,6 +144,15 @@ func FormatWalkEntries(entries []WalkEntry) []byte {
 //
 // SECURITY: This function validates the file path to prevent directory traversal attacks.
 func ParseWalkFile(filename string) ([]WalkEntry, error) {
+	walk, err := readWalkFile(filename)
+	if err != nil {
+		return nil, err
+	}
+
+	return walk.entries, nil
+}
+
+func readWalkFile(filename string) (*parsedWalk, error) {
 	// SECURITY FIX #2.8.1: Prevent path traversal attacks
 	// Clean the path and check for traversal sequences
 	cleanPath := filepath.Clean(filename)
@@ -199,10 +206,22 @@ func ParseWalkFile(filename string) ([]WalkEntry, error) {
 // ParseWalkContent parses in-memory net-snmp content without first placing
 // unreviewed capture data on disk.
 func ParseWalkContent(content []byte) ([]WalkEntry, error) {
-	return parseWalk(bytes.NewReader(content))
+	entries, _, err := ReadWalk(content)
+
+	return entries, err
 }
 
-func parseWalk(reader io.Reader) ([]WalkEntry, error) {
+// ReadWalk is [ParseWalkContent] that also says which rows it left out.
+func ReadWalk(content []byte) ([]WalkEntry, LeftOut, error) {
+	walk, err := parseWalk(bytes.NewReader(content))
+	if err != nil {
+		return nil, LeftOut{}, err
+	}
+
+	return walk.entries, walk.leftOut, nil
+}
+
+func parseWalk(reader io.Reader) (*parsedWalk, error) {
 	// snmpsim recordings and net-snmp walks both reach every caller through
 	// here, and the format is decided by content rather than by file name: a
 	// caller may hold either under any extension.
@@ -214,16 +233,16 @@ func parseWalk(reader io.Reader) ([]WalkEntry, error) {
 	if err != nil {
 		return nil, err
 	}
-	walk.drops.warn(walk.physicalLines)
+	walk.leftOut.warn(walk.physicalLines)
 
-	return walk.entries, nil
+	return walk, nil
 }
 
 // parsedWalk is a net-snmp walk's bindings and the line each one starts on.
 type parsedWalk struct {
 	entries       []WalkEntry
 	lines         []int
-	drops         walkDrops
+	leftOut       LeftOut
 	physicalLines int
 }
 
@@ -262,7 +281,7 @@ func parseWalkText(reader io.Reader) (*parsedWalk, error) {
 
 		entry, parseErr := parseWalkLine(line)
 		if parseErr != nil {
-			walk.drops.add(records.line, parseErr)
+			walk.leftOut.note(records.line, extractLineOID(line), parseErr)
 
 			continue
 		}
@@ -279,44 +298,6 @@ func parseWalkText(reader io.Reader) (*parsedWalk, error) {
 	walk.physicalLines = records.physicalLine
 
 	return walk, nil
-}
-
-// walkDrops counts the rows a walk parse refuses. They are reported once per
-// walk rather than per row: a walk taken without -On can carry tens of
-// thousands of them, and a per-line debug message is invisible.
-type walkDrops struct {
-	symbolic      int // object name cannot be resolved to a numeric OID
-	unparsed      int // any other refusal
-	firstUnparsed int // line number of the first unparsed row
-}
-
-func (d *walkDrops) add(lineNum int, err error) {
-	logging.Debugf("Warning: line %d: %v", lineNum, err)
-	if errors.Is(err, ErrSymbolicOID) {
-		d.symbolic++
-
-		return
-	}
-	d.unparsed++
-	if d.firstUnparsed == 0 {
-		d.firstUnparsed = lineNum
-	}
-}
-
-func (d *walkDrops) warn(total int) {
-	if d.symbolic > 0 {
-		logging.Warningf(
-			"walk file: %d of %d rows dropped, object names cannot be resolved "+
-				"to numeric OIDs; re-take the capture with `snmpwalk -On`",
-			d.symbolic, total,
-		)
-	}
-	if d.unparsed > 0 {
-		logging.Warningf(
-			"walk file: %d of %d rows dropped, values cannot be parsed (first at line %d)",
-			d.unparsed, total, d.firstUnparsed,
-		)
-	}
 }
 
 // extractLineOID extracts the OID portion of a raw walk-file line (everything
@@ -394,6 +375,11 @@ func parseWalkLine(line string) (*WalkEntry, error) {
 // name here fails gosnmp's marshaller just as surely as a name in the key, so
 // the row cannot be served either way.
 func parseOIDValue(valueStr string) (gosnmp.Asn1BER, any, error) {
+	// net-snmp writes an identifier the device sent with no content as `.0`.
+	// 0.0 is the null identifier, and the shortest that can be sent.
+	if valueStr == ".0" {
+		return gosnmp.ObjectIdentifier, "0.0", nil
+	}
 	numeric, resolved := NormalizeWalkOID(valueStr)
 	if !resolved {
 		return 0, nil, fmt.Errorf("%w: %s", ErrSymbolicOID, valueStr)
@@ -406,6 +392,10 @@ func parseOIDValue(valueStr string) (gosnmp.Asn1BER, any, error) {
 }
 
 func parseIPAddressValue(value string) (gosnmp.Asn1BER, any, error) {
+	// A device answers an address nobody set with no octets at all.
+	if value == "" {
+		return gosnmp.IPAddress, []byte{}, nil
+	}
 	address, err := netip.ParseAddr(value)
 	if err != nil || !address.Is4() {
 		return 0, nil, fmt.Errorf("%w: invalid IPv4 address", ErrFailedToParseValue)

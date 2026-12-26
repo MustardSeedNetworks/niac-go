@@ -43,6 +43,8 @@ export interface DeviceSummary {
   model?: string;
   /** Arbitrary device properties from the YAML config. */
   properties?: Record<string, string>;
+  /** Rows of the device's walks it can't answer with; absent when none. */
+  walkRowsLeftOut?: { rows: number; line: number; object?: string };
 }
 
 /**

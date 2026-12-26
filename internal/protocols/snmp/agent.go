@@ -2,6 +2,7 @@
 package snmp
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"hash/crc32"
@@ -77,6 +78,8 @@ type Agent struct {
 	// controller; empty on anything that is not one.
 	joined []joinedAccessPoint
 	links  linkState
+	// leftOut is what the walks of this agent lost, for the operator to see.
+	leftOut LeftOut
 }
 
 // NewAgent creates a new SNMP agent for a device using the device's community.
@@ -324,10 +327,14 @@ func (a *Agent) LoadWalkFile(filename string) error {
 		return ErrNoWalkFileSpecified
 	}
 
-	entries, err := readWalk(filename)
+	walk, err := readWalk(filename)
 	if err != nil {
 		return fmt.Errorf("%w: %w", ErrFailedToParseWalkFile, err)
 	}
+	entries := walk.entries
+	a.mu.Lock()
+	a.leftOut.Add(walk.leftOut)
+	a.mu.Unlock()
 
 	// Which of the signed substitutions apply to this device. The contract is
 	// the single source of the prefix lists; the fidelity harness classifies
@@ -393,21 +400,29 @@ func (a *Agent) LoadWalkFile(filename string) error {
 	return nil
 }
 
+// LeftOut is the rows of the agent's walks that it can't answer with.
+func (a *Agent) LeftOut() LeftOut {
+	a.mu.RLock()
+	defer a.mu.RUnlock()
+
+	return a.leftOut
+}
+
 // readWalk parses filename. A walk NIAC ships whose library copy is missing
 // is served from the binary instead: the content library restores the file
 // the next time it opens, and until then the device keeps its recording
 // rather than losing everything the walk supplies.
-func readWalk(filename string) ([]WalkEntry, error) {
-	entries, err := ParseWalkFile(filename)
+func readWalk(filename string) (*parsedWalk, error) {
+	walk, err := readWalkFile(filename)
 	name := filepath.Base(filename)
 	if !errors.Is(err, fs.ErrNotExist) || !packwalks.Has(name) {
-		return entries, err
+		return walk, err
 	}
 	content, contentErr := packwalks.Content(name)
 	if contentErr != nil {
 		return nil, contentErr
 	}
-	return ParseWalkContent(content)
+	return parseWalk(bytes.NewReader(content))
 }
 
 // HandleGet processes an SNMP GET request.

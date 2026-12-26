@@ -2,8 +2,10 @@ package protocols
 
 import (
 	"fmt"
+	"maps"
 	"net"
 	"net/netip"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -268,6 +270,30 @@ func (s *Stack) getSNMPAgents(device *config.Device) *snmpAgentGroup {
 	}
 
 	return s.snmpAgents[device]
+}
+
+// WalkRowsLeftOut names the devices that can't answer all their walks hold.
+func (s *Stack) WalkRowsLeftOut() map[string]snmp.LeftOut {
+	found := make(map[string]snmp.LeftOut)
+	if s == nil {
+		return found
+	}
+	for device, group := range s.snmpAgents {
+		if group.baseAgent == nil {
+			continue
+		}
+		total := group.baseAgent.LeftOut()
+		for _, community := range slices.Sorted(maps.Keys(group.agents)) {
+			if agent := group.agents[community]; agent != group.baseAgent {
+				total.Add(agent.LeftOut())
+			}
+		}
+		if total.Rows > 0 {
+			found[device.Name] = total
+		}
+	}
+
+	return found
 }
 
 func (s *Stack) interfaceIndexResolver(device *config.Device) func(string) (int, bool) {

@@ -100,10 +100,20 @@ type Row struct {
 	Index   []IndexPart `json:"index"`
 }
 
-// Record is one line of the facts file: an object or a row.
+// Node is a name that is no object: a branch, a table, a notification or a
+// conformance statement. A walk names one where it has no name for a row, and
+// as the value of sysORID.
+type Node struct {
+	OID    string `json:"oid"`
+	Name   string `json:"name"`
+	Module string `json:"module"`
+}
+
+// Record is one line of the facts file: an object, a row or another name.
 type Record struct {
 	Object *Object `json:"object,omitempty"`
 	Row    *Row    `json:"row,omitempty"`
+	Node   *Node   `json:"node,omitempty"`
 }
 
 // Facts is a set of declarations, addressed by OID.
@@ -111,6 +121,10 @@ type Facts struct {
 	objects map[string]*Object
 	rows    map[string]*Row
 	ordered []*Object
+	// names holds every object, row and node by its lower-case name, which no two
+	// standard modules give to different OIDs. modules says whose names they are.
+	names   map[string]string
+	modules map[string]bool
 }
 
 //go:embed facts.jsonl
@@ -127,20 +141,33 @@ func Standard() (*Facts, error) { return standard() }
 
 // Parse reads a facts file.
 func Parse(content []byte) (*Facts, error) {
-	facts := &Facts{objects: map[string]*Object{}, rows: map[string]*Row{}}
+	facts := &Facts{
+		objects: map[string]*Object{}, rows: map[string]*Row{},
+		names: map[string]string{}, modules: map[string]bool{},
+	}
 	decoder := json.NewDecoder(bytes.NewReader(content))
 	decoder.DisallowUnknownFields()
 	for number := 1; decoder.More(); number++ {
 		var record Record
-		if err := decoder.Decode(&record); err != nil {
+		var err error
+		if err = decoder.Decode(&record); err != nil {
 			return nil, fmt.Errorf("MIB facts record %d: %w", number, err)
 		}
 		switch {
 		case record.Object != nil:
 			facts.objects[record.Object.OID] = record.Object
 			facts.ordered = append(facts.ordered, record.Object)
+			facts.modules[strings.ToLower(record.Object.Module)] = true
+			err = facts.name(record.Object.Name, record.Object.OID)
 		case record.Row != nil:
 			facts.rows[record.Row.OID] = record.Row
+			err = facts.name(record.Row.Name, record.Row.OID)
+		case record.Node != nil:
+			facts.modules[strings.ToLower(record.Node.Module)] = true
+			err = facts.name(record.Node.Name, record.Node.OID)
+		}
+		if err != nil {
+			return nil, fmt.Errorf("MIB facts record %d: %w", number, err)
 		}
 	}
 	for _, object := range facts.ordered {
@@ -150,6 +177,32 @@ func Parse(content []byte) (*Facts, error) {
 	}
 
 	return facts, nil
+}
+
+func (f *Facts) name(name, oid string) error {
+	key := strings.ToLower(name)
+	if other, taken := f.names[key]; taken && other != oid {
+		return fmt.Errorf("%s names both %s and %s", name, other, oid)
+	}
+	f.names[key] = oid
+
+	return nil
+}
+
+// Resolve returns the OID of a name such as IF-MIB::ifDescr and, for a column,
+// the INDEX clause of its row. A newer module often takes over an object
+// without a new name, so any standard module may stand before it. A vendor's
+// may not: its object of the same name can be another one.
+func (f *Facts) Resolve(module, name string) (string, []IndexPart, bool) {
+	oid, known := f.names[strings.ToLower(name)]
+	if !known || !f.modules[strings.ToLower(module)] {
+		return "", nil, false
+	}
+	if object := f.objects[oid]; object != nil && object.Row != "" {
+		return oid, f.rows[object.Row].Index, true
+	}
+
+	return oid, nil, true
 }
 
 // find returns the object an instance OID belongs to and the instance part

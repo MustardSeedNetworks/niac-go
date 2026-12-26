@@ -130,6 +130,29 @@ func TestHandleDevices(t *testing.T) {
 	})
 }
 
+func TestHandleDevicesSaysWhichWalkRowsAreLeftOut(t *testing.T) {
+	walk := filepath.Join(t.TempDir(), "named.walk")
+	if err := os.WriteFile(
+		walk,
+		[]byte(".1.3.6.1.2.1.1.5.0 = STRING: sw\nFOO-MIB::a.1 = INTEGER: 1\n"),
+		0o600,
+	); err != nil {
+		t.Fatalf("write walk: %v", err)
+	}
+	server, _ := createTestServer(t)
+	device := &server.cfg.Config.Devices[0]
+	device.SNMPConfig = config.SNMPConfig{Community: "public", WalkFile: walk}
+	server.cfg.Stack = protocols.NewStack(nil, server.cfg.Config, logging.NewDebugConfig(0))
+
+	rec := httptest.NewRecorder()
+	server.handleDevices(rec, httptest.NewRequest(http.MethodGet, "/api/v1/devices", nil))
+
+	want := `"walkRowsLeftOut":{"rows":1,"line":2,"object":"FOO-MIB::a.1"}`
+	if !strings.Contains(rec.Body.String(), want) {
+		t.Errorf("devices = %s, want %s", rec.Body.String(), want)
+	}
+}
+
 func TestHandleNeighbors(t *testing.T) {
 	server, _ := createTestServer(t)
 
