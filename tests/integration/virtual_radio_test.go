@@ -294,6 +294,9 @@ func TestVirtualRadio_CountryDecidesTheBand(t *testing.T) {
 		{"00", airRadio{"wlan3", "00:0c:ce:88:23:d2", "5GHz", 149, 5745}, false},
 		{"US", airRadio{"wlan3", "00:0c:ce:88:23:d4", "5GHz", 36, 5180}, true},
 		{"US", airRadio{"wlan3", "00:0c:ce:88:23:d5", "5GHz", 149, 5745}, true},
+		{"US", airRadio{"wlan3", "00:0c:ce:88:23:d6", "6GHz", 37, 6135}, false},
+		{"DE", airRadio{"wlan3", "00:0c:ce:88:23:d7", "6GHz", 37, 6135}, true},
+		{"DE", airRadio{"wlan3", "00:0c:ce:88:23:d8", "6GHz", 1, 5955}, true},
 	} {
 		radio := test.radio
 		t.Run(fmt.Sprintf("%s %s channel %d", test.country, radio.band, radio.channel), func(t *testing.T) {

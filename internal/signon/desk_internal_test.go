@@ -342,6 +342,10 @@ func TestWhoIsTurnedAway(t *testing.T) {
 		"an address of the scenario": {func(o *office) [][]byte {
 			return o.authenticate(0, scenario)
 		}, authenticationStatus, 1},
+		"on 6 GHz": {func(o *office) [][]byte {
+			o.desk.posts[0].Beacon.Band = dot11.Band6GHz
+			return o.authenticate(0, clientMAC(1))
+		}, authenticationStatus, 1},
 		"association before authentication": {func(o *office) [][]byte {
 			return o.ask(0, frame(dot11.AssociationRequest, 0, clientMAC(1), wardBody()...))
 		}, goodbyeReason, 9},
