@@ -30,7 +30,6 @@ export function ErrorBoundary({ children }: { children: ReactNode }) {
         title: t('errorBoundary.title'),
         description: t('errorBoundary.description'),
         reload: t('errorBoundary.reload'),
-        details: t('errorBoundary.details'),
       }}
       onError={report}
       showDetails={showDetails}
@@ -89,7 +88,6 @@ export function PageErrorBoundary({ children }: { children: ReactNode }) {
         description: t('errorBoundary.pageDescription'),
         retry: t('errorBoundary.retry'),
         reload: t('buttons.reload'),
-        details: t('errorBoundary.details'),
       }}
       onError={report}
       fallback={staleBuildFallback}
