@@ -25,6 +25,8 @@ import (
 // sentence that may name commands.
 type helpText struct {
 	where string
+	// key is the property of the web help that holds the text.
+	key   string
 	text  string
 	typed bool
 	// about is the command that the entry describes, if it describes one.
@@ -290,7 +292,7 @@ func webHelpTexts(t *testing.T) []helpText {
 		}
 		where := fmt.Sprintf("help-content.ts:%d", 1+strings.Count(source[:at[0]], "\n"))
 		texts = append(texts, helpText{
-			where: where, text: text, about: about,
+			where: where, key: key, text: text, about: about,
 			typed: key == "command" || key == "example" && !strings.HasPrefix(text, "-"),
 		})
 	}
