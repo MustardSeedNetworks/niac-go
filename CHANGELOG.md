@@ -5,6 +5,55 @@ All notable changes to NIAC will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.163.0](https://github.com/MustardSeedNetworks/niac-go/compare/v0.162.0...v0.163.0) (2026-12-26)
+
+
+### ⚠ BREAKING CHANGES
+
+* **storage:** if NIAC_LIBRARY_ROOT ends in a slash, the data directory is now the library's parent, as documented. Move everything except the five folders there before the start.
+* **snmp:** Scenarios with their own traffic phases show different load numbers than before, because a phase now replaces the baseline instead of adding to it.
+* **api:** GET /api/v1/support-bundle and /api/v1/stream/logs need an admin-scoped token.
+
+### Features
+
+* **auth:** check the caller next to each change ([#3809](https://github.com/MustardSeedNetworks/niac-go/issues/3809)) ([3564294](https://github.com/MustardSeedNetworks/niac-go/commit/35642949d45a4eb225a8ff976f6fb34e5bec42b6))
+* **auth:** say which API tokens still work after a password recovery ([#3821](https://github.com/MustardSeedNetworks/niac-go/issues/3821)) ([8dc570c](https://github.com/MustardSeedNetworks/niac-go/commit/8dc570c77e8859ee1f1ed5147d57876f2662b8e0))
+* export device traffic as NetFlow v9 and IPFIX ([#3835](https://github.com/MustardSeedNetworks/niac-go/issues/3835)) ([74e0662](https://github.com/MustardSeedNetworks/niac-go/commit/74e0662d10215cc9b5ee78779309f0f26956bdf4))
+* **update:** roll the last update back from settings ([#3833](https://github.com/MustardSeedNetworks/niac-go/issues/3833)) ([fcc4ac3](https://github.com/MustardSeedNetworks/niac-go/commit/fcc4ac3aef16b283ef20da6049c3aac779c31678))
+* **wifi:** carry the traffic of real clients into the simulation ([#3845](https://github.com/MustardSeedNetworks/niac-go/issues/3845)) ([5bd47c7](https://github.com/MustardSeedNetworks/niac-go/commit/5bd47c76bb1d0e9ad17091797f9d589d03c51d4a))
+* **wifi:** let real clients join an open simulated access point ([#3843](https://github.com/MustardSeedNetworks/niac-go/issues/3843)) ([c72b7cf](https://github.com/MustardSeedNetworks/niac-go/commit/c72b7cfb9f29fd2bf586f2f75208650f57ba3f56))
+* **wifi:** put authored access points on the air through a host adapter ([#3841](https://github.com/MustardSeedNetworks/niac-go/issues/3841)) ([57bc56b](https://github.com/MustardSeedNetworks/niac-go/commit/57bc56b47943ad60b8433c1138f1ebb748d92614))
+
+
+### Bug Fixes
+
+* **api:** keep the service log for administrators ([#3813](https://github.com/MustardSeedNetworks/niac-go/issues/3813)) ([2a8f3ca](https://github.com/MustardSeedNetworks/niac-go/commit/2a8f3cac895147ea426418fee1b35befe07b45bd))
+* **clients:** bound the list of attached clients ([#3837](https://github.com/MustardSeedNetworks/niac-go/issues/3837)) ([a1d0428](https://github.com/MustardSeedNetworks/niac-go/commit/a1d042861d8cb0b7ebd2d98d8c8c12f295c10607))
+* **cli:** refuse a one-shot run as root on the service's data ([#3825](https://github.com/MustardSeedNetworks/niac-go/issues/3825)) ([30b6d54](https://github.com/MustardSeedNetworks/niac-go/commit/30b6d54809791ac80595602c8dff4afe792a0adf))
+* **cli:** run commands on NIAC's data as the account that owns it ([#3819](https://github.com/MustardSeedNetworks/niac-go/issues/3819)) ([df2002e](https://github.com/MustardSeedNetworks/niac-go/commit/df2002ef7544cb6ce11c00c45aa0058e0497eaf6))
+* **discovery:** remove a neighbor that leaves and bound the list ([#3839](https://github.com/MustardSeedNetworks/niac-go/issues/3839)) ([05d3a05](https://github.com/MustardSeedNetworks/niac-go/commit/05d3a05a9ba67f6165de2be6b6ec508e331e410d))
+* **library:** keep every original when saved scenarios are upgraded ([#3847](https://github.com/MustardSeedNetworks/niac-go/issues/3847)) ([777fc2e](https://github.com/MustardSeedNetworks/niac-go/commit/777fc2e86fd4342b527e6f49fe4495a097fe6c76))
+* **logging:** write color codes only to a terminal and name the line that failed ([#3807](https://github.com/MustardSeedNetworks/niac-go/issues/3807)) ([df35d36](https://github.com/MustardSeedNetworks/niac-go/commit/df35d36ebbb1684caa480832ea43702730f81c0c))
+* **protocols:** limit the unfinished datagrams of wired clients ([#3849](https://github.com/MustardSeedNetworks/niac-go/issues/3849)) ([a550611](https://github.com/MustardSeedNetworks/niac-go/commit/a5506119d6394914770bb9c09997bcf8befdfd42))
+* **setup:** clear the setup code before the account is made ([#3816](https://github.com/MustardSeedNetworks/niac-go/issues/3816)) ([55835a2](https://github.com/MustardSeedNetworks/niac-go/commit/55835a2b7ba7c8f5545764f4e64a91bbf3224963))
+* **snmp:** count a phase's load like real traffic ([#3832](https://github.com/MustardSeedNetworks/niac-go/issues/3832)) ([37b90ad](https://github.com/MustardSeedNetworks/niac-go/commit/37b90ad3f42d3ac373fb4a59ce4eebc922f9ad4e)), closes [#3829](https://github.com/MustardSeedNetworks/niac-go/issues/3829)
+* **storage:** back up and restore only the library's own folders ([#3836](https://github.com/MustardSeedNetworks/niac-go/issues/3836)) ([58e7130](https://github.com/MustardSeedNetworks/niac-go/commit/58e71307168aae2ff4fa6dbbd19edfd178b0f0c0))
+* **storage:** name a run history that cannot be read instead of ending ([#3823](https://github.com/MustardSeedNetworks/niac-go/issues/3823)) ([6b8bc39](https://github.com/MustardSeedNetworks/niac-go/commit/6b8bc39ba9f45e93b568095e0298c51ec31e780c))
+* **support:** say which file a support bundle could not read ([#3815](https://github.com/MustardSeedNetworks/niac-go/issues/3815)) ([f1ace03](https://github.com/MustardSeedNetworks/niac-go/commit/f1ace03392712b7450bfa010cda05e8d998a2e17))
+* **ui:** sign out also when another tab renewed the session ([#3831](https://github.com/MustardSeedNetworks/niac-go/issues/3831)) ([59d3486](https://github.com/MustardSeedNetworks/niac-go/commit/59d348624fecb800415c7a541b4ac43e77f3bea1))
+* **update:** go back a version when the token file is a link ([#3826](https://github.com/MustardSeedNetworks/niac-go/issues/3826)) ([3871d53](https://github.com/MustardSeedNetworks/niac-go/commit/3871d53a045ba796615c8eb4102ded56973d5168))
+
+
+### Tests
+
+* **e2e:** let the page itself reload during a renewal ([#3818](https://github.com/MustardSeedNetworks/niac-go/issues/3818)) ([faf3015](https://github.com/MustardSeedNetworks/niac-go/commit/faf3015cb38b6e414897332f23eab45a3118c431))
+* **ui:** load one jsdom per worker ([#3811](https://github.com/MustardSeedNetworks/niac-go/issues/3811)) ([d280bc2](https://github.com/MustardSeedNetworks/niac-go/commit/d280bc272ae3546c7bfeb5c8207c7ab6a02ca6f8))
+
+
+### Continuous Integration
+
+* move to .github 1.41.0 and split the Windows installer check ([#3851](https://github.com/MustardSeedNetworks/niac-go/issues/3851)) ([bea6c71](https://github.com/MustardSeedNetworks/niac-go/commit/bea6c71f0fb385abe5106eeaba083274ecb1581f))
+
 ## [0.162.0](https://github.com/MustardSeedNetworks/niac-go/compare/v0.161.0...v0.162.0) (2026-12-25)
 
 
