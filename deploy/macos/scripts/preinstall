@@ -1,0 +1,14 @@
+#!/bin/bash
+#
+# Pre-install script for NiAC's macOS .pkg: stops a running service before its
+# program is replaced, and notes for the postinstall how it was.
+
+PRODUCT=niac
+log() { echo "$1"; }
+# shellcheck source=deploy/launchd/launchd-jobs.sh
+. "$(dirname "$0")/launchd-jobs.sh"
+note_jobs
+if [ "$(noted_service)" != idle ]; then
+    stop_service
+fi
+exit 0
