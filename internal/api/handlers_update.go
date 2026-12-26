@@ -57,6 +57,9 @@ type UpdateState struct {
 	// Rollback is the last update, while it can be taken back.
 	Rollback  *update.RollbackPoint `json:"rollback"`
 	RunActive bool                  `json:"runActive"`
+	// Updater is why a request would not be taken, and what helps. It is null
+	// when the updater is ready, or when the system does not say.
+	Updater *update.StarterError `json:"updater"`
 }
 
 // UndoneUpdate is a newer release whose update failed and was undone. Held is
@@ -150,7 +153,7 @@ func (s *Server) handleUpdateState(w http.ResponseWriter, r *http.Request) {
 		writeAPIError(w, r, errDaemonRequired)
 		return
 	}
-	state, err := s.updateState()
+	state, err := s.updateState(r.Context())
 	if err != nil {
 		writeAPIError(w, r, err)
 		return
@@ -314,14 +317,19 @@ func (s *Server) handleUpdateRollback(w http.ResponseWriter, r *http.Request) {
 	s.writeUpdateState(w, r, http.StatusAccepted)
 }
 
-// updateStartTimeout bounds starting the updater, which only asks the task
-// scheduler to run it.
-const updateStartTimeout = 10 * time.Second
+// UpdateStarter runs the update verb on a saved request ([update.Starter]).
+type UpdateStarter interface {
+	// Check says, before a request is saved, whether the updater would take it.
+	Check(ctx context.Context) error
+	// Start has it take the request, where no file watch does.
+	Start(ctx context.Context) error
+}
 
 // requestUpdateLocked leaves a request for the updater, unless one waits already
-// (it would be lost), and starts the updater on it. If that fails it withdraws the
-// request: the updater's daily run would take one left behind, and a rollback then
-// discards everything saved since. Callers hold updateMu.
+// (it would be lost) or nothing would take it, and starts the updater on it. If
+// that fails it withdraws the request: the updater's daily run would take one left
+// behind, and a rollback then discards everything saved since. Callers hold
+// updateMu.
 func (s *Server) requestUpdateLocked(ctx context.Context, req update.Request) error {
 	_, waiting, err := update.PendingRequest(s.cfg.DataDir)
 	if err != nil {
@@ -330,34 +338,74 @@ func (s *Server) requestUpdateLocked(ctx context.Context, req update.Request) er
 	if waiting {
 		return errUpdateWaiting
 	}
+	// A browser that goes away must not stop the start halfway.
+	ctx = context.WithoutCancel(ctx)
+	s.updateStartFailure = nil
+	if err = s.cfg.UpdateStarter.Check(ctx); err != nil {
+		return s.updaterDown(ctx, req, err)
+	}
 	req.Trigger, req.RequestedAt = update.TriggerRequest, time.Now().UTC()
 	if err = update.SaveRequest(s.cfg.DataDir, req); err != nil {
 		return apierr.Wrap(err, apierr.Internal, "The update request could not be saved.",
 			"Check that the service account can write its data directory; the service log names the file.")
 	}
-	if s.startUpdateTrigger == nil {
+	if err = s.cfg.UpdateStarter.Start(ctx); err == nil {
 		return nil
 	}
-	// A browser that goes away must not stop the start halfway.
-	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), updateStartTimeout)
-	defer cancel()
-	if err = s.startUpdateTrigger(ctx); err == nil {
-		return nil
-	}
-	message, hint := "The updater could not be started. Nothing was changed.",
-		"Try again. If it fails again, install the newest NIAC package again on this computer."
-	if _, _, takeErr := update.TakeRequest(s.cfg.DataDir); takeErr != nil {
+	_, withdrawn, takeErr := update.TakeRequest(s.cfg.DataDir)
+	switch {
+	case takeErr != nil:
 		err = errors.Join(err, fmt.Errorf("withdraw the update request: %w", takeErr))
-		message, hint = "The updater could not be started, and the request could not be withdrawn.",
-			"The updater's daily run may still take it. The service log says why it could not be withdrawn."
+		s.logger.ErrorContext(ctx, "the updater did not start",
+			"event", "update.trigger_failed", "user", req.By, "action", string(req.Action), "error", err)
+		return apierr.Wrap(err, apierr.Internal,
+			"The updater could not be started, and the request could not be withdrawn.",
+			"The updater's daily run may still take it. The service log says why it could not be withdrawn.")
+	case !withdrawn:
+		return nil // the updater took it: it started after all
 	}
-	s.logger.ErrorContext(ctx, "the updater did not start",
+	return s.updaterDown(ctx, req, err)
+}
+
+// updaterDown words why the updater does not take a request. The page has its own
+// texts for UpdateState.Updater; these are for who calls the API.
+func (s *Server) updaterDown(ctx context.Context, req update.Request, err error) error {
+	s.logger.ErrorContext(ctx, "the updater does not start",
 		"event", "update.trigger_failed", "user", req.By, "action", string(req.Action), "error", err)
-	return apierr.Wrap(err, apierr.Internal, message, hint)
+	down, ok := errors.AsType[*update.StarterError](err)
+	if !ok {
+		return apierr.Wrap(err, apierr.Internal, "The updater could not be started. Nothing was changed.",
+			"The service log says why.")
+	}
+	if down.State == update.StarterFailed {
+		s.updateStartFailure = down
+	}
+	var message, hint string
+	switch down.State {
+	case update.StarterMissing:
+		message = "The updater is missing on this computer (%s). Nothing was changed."
+		hint = "Install the newest NIAC package again on this computer."
+	case update.StarterOff:
+		message = "The updater is switched off on this computer (%s). Nothing was changed."
+		hint = "To switch it on, run on this computer as administrator: " + down.Fix
+	case update.StarterFailed:
+		message = "The updater did not start on this computer (%s). Nothing was changed."
+		hint = "To see why, run on this computer as administrator: " + down.Log + " Then start it again: " + down.Fix
+	}
+	return apierr.Wrap(err, apierr.Conflict, fmt.Sprintf(message, down.Name), hint)
+}
+
+// updaterStateLocked is why the updater would not take a request now, or did not
+// take the last one. Callers hold updateMu.
+func (s *Server) updaterStateLocked(ctx context.Context) *update.StarterError {
+	if down, ok := errors.AsType[*update.StarterError](s.cfg.UpdateStarter.Check(ctx)); ok {
+		return down
+	}
+	return s.updateStartFailure
 }
 
 func (s *Server) writeUpdateState(w http.ResponseWriter, r *http.Request, status int) {
-	state, err := s.updateState()
+	state, err := s.updateState(r.Context())
 	if err != nil {
 		writeAPIError(w, r, err)
 		return
@@ -379,7 +427,7 @@ func (s *Server) dropExpiredRollback() error {
 	return err
 }
 
-func (s *Server) updateState() (UpdateState, error) {
+func (s *Server) updateState(ctx context.Context) (UpdateState, error) {
 	dataDir := s.cfg.DataDir
 	if err := s.dropExpiredRollback(); err != nil {
 		return UpdateState{}, updateFileUnreadable(err)
@@ -388,7 +436,11 @@ func (s *Server) updateState() (UpdateState, error) {
 	if err != nil {
 		return UpdateState{}, updateFileUnreadable(err)
 	}
+	s.updateMu.Lock()
+	updater := s.updaterStateLocked(ctx)
+	s.updateMu.Unlock()
 	state := UpdateState{
+		Updater:   updater,
 		Settings:  UpdateSettings{Mode: settings.Mode, Source: settings.ShownSource()},
 		RunActive: s.runActive(),
 	}

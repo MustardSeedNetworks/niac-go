@@ -5,14 +5,14 @@ import { useTranslation } from 'react-i18next';
 
 interface HostCommandProps {
   /** The exact step for the daemon's platform and account, from the daemon. */
-  step: HostStep;
+  step: Pick<HostStep, 'command' | 'shell'> & Partial<Pick<HostStep, 'file'>>;
   testId: string;
 }
 
 /**
  * One command to run on the NIAC host: where to run it (a terminal, or
  * PowerShell as administrator), the command, selectable and with a Copy
- * button, and the file it reads or creates. Where the clipboard is missing or
+ * button, and the file it reads or creates, if any. Where the clipboard is missing or
  * refuses, the button says so and the text can still be selected by hand.
  */
 export function HostCommand({ step, testId }: HostCommandProps): ReactElement {
@@ -41,9 +41,11 @@ export function HostCommand({ step, testId }: HostCommandProps): ReactElement {
           data-testid={`${testId}-copy`}
         />
       </div>
-      <p data-testid={`${testId}-file`} className="break-all text-xs text-text-muted">
-        {t('auth.hostCommand.file', { file: step.file })}
-      </p>
+      {step.file && (
+        <p data-testid={`${testId}-file`} className="break-all text-xs text-text-muted">
+          {t('auth.hostCommand.file', { file: step.file })}
+        </p>
+      )}
     </div>
   );
 }

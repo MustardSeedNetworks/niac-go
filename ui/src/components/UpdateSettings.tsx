@@ -24,6 +24,7 @@ import { useDialogLabels } from '../ui/dialogLabels';
 import { StepUpPasswordField } from '../ui/StepUpPasswordField';
 import { formatTime } from '../utils/format';
 import { UndoneUpdate } from './UndoneUpdate';
+import { UpdaterDown } from './UpdaterDown';
 
 const MODES: readonly UpdateMode[] = ['off', 'check', 'automatic'];
 
@@ -107,7 +108,13 @@ export function UpdateSettings(): ReactElement {
       setAsking(null);
     } catch (err) {
       const failure = toActionError(err);
-      if (asking === 'rollback' && failure.code === 'conflict') {
+      const now =
+        stepUpRefusal(failure) === undefined ? await fetchUpdateState().catch(() => null) : null;
+      if (now?.updater) {
+        // The notice on the page says the same, in the user's language, and what helps.
+        setState(now);
+        setAsking(null);
+      } else if (asking === 'rollback' && failure.code === 'conflict') {
         // What was confirmed is out of date: show what holds now, to be confirmed anew.
         setAsking(null);
         setError(failure);
@@ -174,6 +181,9 @@ export function UpdateSettings(): ReactElement {
         </>
       )}
 
+      {isAdmin && state?.updater && (state.rollback || (checking && availability?.available)) && (
+        <UpdaterDown down={state.updater} />
+      )}
       {state?.undone && <UndoneUpdate undone={state.undone} mode={state.settings.mode} />}
       {checking && availability?.available && (
         <div

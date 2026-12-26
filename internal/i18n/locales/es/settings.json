@@ -211,6 +211,15 @@
       "waitsForRoom": "Las actualizaciones automáticas probarán {{version}} de nuevo cuando el disco de este equipo tenga {{size}} libres.",
       "waitsUntil": "Las actualizaciones automáticas omiten {{version}} hasta el {{until}}, aunque corrija un problema de seguridad. Instalar la prueba de inmediato."
     },
+    "updater": {
+      "again": "Después, iníciela de nuevo:",
+      "failed": "La parte de NIAC que instala las actualizaciones no se inició ({{name}}). No se cambió nada.",
+      "log": "Para ver el motivo:",
+      "missing": "Falta la parte de NIAC que instala las actualizaciones ({{name}}). Vuelva a instalar el paquete más reciente de NIAC en el equipo de NIAC.",
+      "off": "La parte de NIAC que instala las actualizaciones está desactivada ({{name}}). Para activarla:",
+      "retry": "Después, instale la actualización o vuelva a la versión anterior desde aquí de nuevo.",
+      "title": "En este momento no se pueden instalar actualizaciones desde esta página"
+    },
     "upToDate": "NIAC {{running}} es la versión más reciente.",
     "what": "Cada versión se verifica con su firma y su procedencia antes de instalarse, y una actualización fallida se revierte."
   }

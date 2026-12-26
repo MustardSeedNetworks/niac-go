@@ -63,6 +63,7 @@ func useUpdatesWith(t *testing.T, server *Server, mirror *releaseMirror, setupCo
 		server.cfg.DataDir = dataDir
 	}
 	server.cfg.Version = "1.2.3"
+	server.cfg.UpdateStarter = &fakeStarter{}
 	checker, err := update.NewChecker(updatepolicy.Product(), dataDir, server.cfg.Version, setupComplete)
 	if err != nil {
 		t.Fatal(err)
@@ -455,10 +456,28 @@ func rollbackHarness(t *testing.T, point string) (*stepUpHarness, string, *int) 
 			t.Fatal(err)
 		}
 	}
-	started := new(int)
-	h.server.startUpdateTrigger = func(context.Context) error { *started++; return nil }
+	starter := &fakeStarter{}
+	h.server.cfg.UpdateStarter = starter
 
-	return h, dataDir, started
+	return h, dataDir, &starter.started
+}
+
+// fakeStarter is the updater's starter on the host. down is why it would not take
+// a request; start, if set, is what happens on one.
+type fakeStarter struct {
+	down    error
+	start   func() error
+	started int
+}
+
+func (f *fakeStarter) Check(context.Context) error { return f.down }
+
+func (f *fakeStarter) Start(context.Context) error {
+	f.started++
+	if f.start == nil {
+		return nil
+	}
+	return f.start()
 }
 
 const (
@@ -583,62 +602,120 @@ func TestUpdateInstallStartsTheTrigger(t *testing.T) {
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			h, _ := updateStepUpHarness(t, "v1.3.0", tt.settings)
-			started := 0
-			h.server.startUpdateTrigger = func(context.Context) error {
-				started++
-				return nil
-			}
+			starter := &fakeStarter{}
+			h.server.cfg.UpdateStarter = starter
 			h.install(true)
-			if started != tt.want {
-				t.Fatalf("trigger started %d times, want %d", started, tt.want)
+			if starter.started != tt.want {
+				t.Fatalf("trigger started %d times, want %d", starter.started, tt.want)
 			}
 		})
 	}
 }
 
-// TestUpdateTriggerFails: a request whose updater does not start is withdrawn. The
-// updater's daily run would take it, and going back discards what was saved since.
-// The administrator can ask again.
-func TestUpdateTriggerFails(t *testing.T) {
-	install, installDir := updateStepUpHarness(t, "v1.3.0", update.Settings{Mode: update.ModeCheck})
-	back, backDir, _ := rollbackHarness(t, keptUpdate)
-	for name, tt := range map[string]struct {
-		h       *stepUpHarness
-		dataDir string
-		ask     func() *httptest.ResponseRecorder
-	}{
-		"install":  {install, installDir, func() *httptest.ResponseRecorder { return install.install(true) }},
-		"rollback": {back, backDir, func() *httptest.ResponseRecorder { return back.askUpdate("rollback", true) }},
-	} {
-		t.Run(name, func(t *testing.T) {
-			tt.h.server.startUpdateTrigger = func(context.Context) error {
-				if _, waiting, err := update.PendingRequest(tt.dataDir); err != nil || !waiting {
-					t.Errorf("request pending at the start = %v (%v), want true", waiting, err)
-				}
-				return errors.New("schtasks: access denied")
-			}
-			rec := tt.ask()
-			if rec.Code != http.StatusInternalServerError ||
-				!strings.Contains(rec.Body.String(), "Nothing was changed.") ||
-				!strings.Contains(rec.Body.String(), "install the newest NIAC package again") {
-				t.Fatalf(
-					"status = %d; body=%s; want a refusal that says nothing changed and what helps",
-					rec.Code,
-					rec.Body,
-				)
-			}
-			if _, waiting, err := update.PendingRequest(tt.dataDir); err != nil || waiting {
-				t.Fatalf("request pending = %v (%v), want false", waiting, err)
-			}
-			if logs := tt.h.logs.String(); !strings.Contains(logs, "event=update.trigger_failed") {
-				t.Fatalf("a trigger that did not start must be logged:\n%s", logs)
-			}
-			tt.h.server.startUpdateTrigger = func(context.Context) error { return nil }
-			if rec = tt.ask(); rec.Code != http.StatusAccepted {
-				t.Fatalf("asked again: status = %d; body=%s", rec.Code, rec.Body)
-			}
-		})
+type requestTest func(t *testing.T, h *stepUpHarness, dataDir string, ask func() *httptest.ResponseRecorder)
+
+// eachRequest is an install and a rollback that an administrator can ask for.
+func eachRequest(t *testing.T, test requestTest) {
+	t.Helper()
+	t.Run("install", func(t *testing.T) {
+		h, dataDir := updateStepUpHarness(t, "v1.3.0", update.Settings{Mode: update.ModeCheck})
+		test(t, h, dataDir, func() *httptest.ResponseRecorder { return h.install(true) })
+	})
+	t.Run("rollback", func(t *testing.T) {
+		h, dataDir, _ := rollbackHarness(t, keptUpdate)
+		test(t, h, dataDir, func() *httptest.ResponseRecorder { return h.askUpdate("rollback", true) })
+	})
+}
+
+func wantNoRequest(t *testing.T, dataDir string) {
+	t.Helper()
+	if _, waiting, err := update.PendingRequest(dataDir); err != nil || waiting {
+		t.Errorf("request pending = %v (%v), want none", waiting, err)
 	}
+}
+
+// TestUpdateNothingTakesTheRequest: a request the updater would not take is refused
+// before it is saved, the answer and the page say what helps, and it can be asked
+// for again once that is done.
+func TestUpdateNothingTakesTheRequest(t *testing.T) {
+	for _, down := range []*update.StarterError{
+		{State: update.StarterMissing, Name: "niac-update.path"},
+		{State: update.StarterOff, Name: "niac-update.path", Fix: "sudo enable-it", Shell: "posix"},
+		{State: update.StarterFailed, Name: "niac-update.path", Fix: "sudo restart-it", Log: "sudo show-log", Shell: "posix"},
+	} {
+		t.Run(string(down.State), func(t *testing.T) { eachRequest(t, refusedWhile(down)) })
+	}
+}
+
+func refusedWhile(down *update.StarterError) requestTest {
+	return func(t *testing.T, h *stepUpHarness, dataDir string, ask func() *httptest.ResponseRecorder) {
+		starter := &fakeStarter{down: down}
+		h.server.cfg.UpdateStarter = starter
+		rec := ask()
+		if rec.Code != http.StatusConflict || starter.started != 0 ||
+			!containsAll(rec.Body.String(), "Nothing was changed.", down.Name, down.Fix, down.Log) {
+			t.Errorf("status = %d, started %d times; body=%s", rec.Code, starter.started, rec.Body)
+		}
+		wantNoRequest(t, dataDir)
+		logs := h.logs.String()
+		if strings.Count(logs, "event=update.trigger_failed") != 1 || strings.Contains(logs, "event=update.requested") {
+			t.Errorf("logs:\n%s", logs)
+		}
+		state := decodeUpdateState(t, h.do(http.MethodGet, "/api/v1/update", "", h.cookies, nil))
+		if state.Updater == nil || state.Updater.State != down.State || state.Updater.Fix != down.Fix ||
+			state.RequestPending {
+			t.Errorf("state = %+v, updater = %+v", state, state.Updater)
+		}
+
+		starter.down = nil
+		if rec = ask(); rec.Code != http.StatusAccepted || decodeUpdateState(t, rec).Updater != nil {
+			t.Errorf("asked again: status = %d; body=%s", rec.Code, rec.Body)
+		}
+	}
+}
+
+// TestUpdateStarterFails: a request whose updater does not start is withdrawn. The
+// updater's daily run would take it, and going back discards what was saved since.
+// The page says so until a request is taken.
+func TestUpdateStarterFails(t *testing.T) {
+	eachRequest(t, func(t *testing.T, h *stepUpHarness, dataDir string, ask func() *httptest.ResponseRecorder) {
+		starter := &fakeStarter{start: func() error {
+			if _, waiting, err := update.PendingRequest(dataDir); err != nil || !waiting {
+				t.Errorf("request pending at the start = %v (%v), want true", waiting, err)
+			}
+			return &update.StarterError{State: update.StarterFailed, Name: "NiAC Update"}
+		}}
+		h.server.cfg.UpdateStarter = starter
+		rec := ask()
+		if rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), "Nothing was changed.") {
+			t.Errorf("status = %d; body=%s", rec.Code, rec.Body)
+		}
+		wantNoRequest(t, dataDir)
+		state := decodeUpdateState(t, h.do(http.MethodGet, "/api/v1/update", "", h.cookies, nil))
+		if state.Updater == nil || state.Updater.State != update.StarterFailed {
+			t.Errorf("updater = %+v, want the failure", state.Updater)
+		}
+		starter.start = nil
+		if rec = ask(); rec.Code != http.StatusAccepted || decodeUpdateState(t, rec).Updater != nil {
+			t.Errorf("asked again: status = %d; body=%s", rec.Code, rec.Body)
+		}
+	})
+}
+
+// TestUpdateStartsAfterAll: the updater has the request already, so the update is
+// under way whatever the start said.
+func TestUpdateStartsAfterAll(t *testing.T) {
+	eachRequest(t, func(t *testing.T, h *stepUpHarness, dataDir string, ask func() *httptest.ResponseRecorder) {
+		h.server.cfg.UpdateStarter = &fakeStarter{start: func() error {
+			if _, taken, err := update.TakeRequest(dataDir); err != nil || !taken {
+				t.Errorf("taken = %v (%v)", taken, err)
+			}
+			return context.DeadlineExceeded
+		}}
+		if rec := ask(); rec.Code != http.StatusAccepted {
+			t.Errorf("status = %d; body=%s", rec.Code, rec.Body)
+		}
+	})
 }
 
 // TestUpdateRollbackExpires: the page says that nothing took a rollback, and it can

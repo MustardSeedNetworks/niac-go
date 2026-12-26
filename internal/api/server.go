@@ -346,9 +346,9 @@ type ServerConfig struct {
 	// administrator is set up and the operator turned checking on (ADR 0012).
 	// The zero Product serves no update surface.
 	UpdateProduct update.Product
-	// StartUpdateTrigger runs the update trigger once an install request is
-	// saved, where no file watch does (Windows). Nil leaves it to the watch.
-	StartUpdateTrigger func(context.Context) error
+	// UpdateStarter runs the update verb on a saved request. It is needed
+	// where UpdateProduct is set.
+	UpdateStarter UpdateStarter
 	// PublicOrigin is the HTTPS origin operators browse to, from
 	// ResolvePublicOrigin; passkeys are bound to it. Empty is
 	// https://localhost on the bound port.
@@ -586,10 +586,11 @@ type Server struct {
 	// updates looks for a newer release while the operator has turned
 	// checking on (ADR 0012); nil without a data directory. updateMu orders
 	// the settings and install-request writes.
-	updates            *update.Checker
-	startUpdateTrigger func(context.Context) error
-	siblings           *fleet.Directory
-	updateMu           sync.Mutex
+	updates  *update.Checker
+	siblings *fleet.Directory
+	updateMu sync.Mutex
+	// updateStartFailure is why the updater did not start on the last request.
+	updateStartFailure *update.StarterError
 }
 
 // NewServer returns a configured API server.
@@ -635,7 +636,6 @@ func NewServer(cfg ServerConfig) *Server {
 	// NIAC is in the fleet table, so NewDirectory cannot fail.
 	srv.siblings, _ = fleet.NewDirectory(fleet.NIAC)
 	srv.tokens, srv.tokenFileErr = srv.initialTokenStore(cfg)
-	srv.startUpdateTrigger = cfg.StartUpdateTrigger
 	return srv
 }
 

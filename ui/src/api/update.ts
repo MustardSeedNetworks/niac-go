@@ -1,3 +1,4 @@
+import type { HostShell } from '@mustardseednetworks/auth-ui/hoststep';
 import { request, requestJson } from './requestCore';
 import { NO_RETRY, requestWithStepUp } from './stepUp';
 
@@ -93,6 +94,19 @@ export interface UpdateState {
   rollback: UpdateRollback | null;
   /** A simulation is running; an update waits for it to stop. */
   runActive: boolean;
+  /** Why an install or a rollback would not be taken; null while the updater is ready. */
+  updater: UpdaterDown | null;
+}
+
+/** What starts the updater on the host (`name`) and does not work. */
+export interface UpdaterDown {
+  state: 'missing' | 'off' | 'failed';
+  name: string;
+  /** Switches it on, or starts it again; absent when it is missing. */
+  fix?: string;
+  /** Shows why it failed. */
+  log?: string;
+  shell?: HostShell;
 }
 
 const UPDATE_PATH = '/api/v1/update';

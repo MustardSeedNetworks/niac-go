@@ -211,6 +211,15 @@
       "waitsForRoom": "Automatic updates try {{version}} again once this computer's disk has {{size}} free.",
       "waitsUntil": "Automatic updates leave {{version}} alone until {{until}}, even if it fixes a security problem. Install tries it at once."
     },
+    "updater": {
+      "again": "Then start it again:",
+      "failed": "The part of NIAC that installs updates did not start ({{name}}). Nothing was changed.",
+      "log": "To see why:",
+      "missing": "The part of NIAC that installs updates is missing ({{name}}). Install the newest NIAC package again on the NIAC host.",
+      "off": "The part of NIAC that installs updates is switched off ({{name}}). Switch it on:",
+      "retry": "After that, install the update or roll back here again.",
+      "title": "Updates cannot be installed from this page at the moment"
+    },
     "upToDate": "NIAC {{running}} is the newest release.",
     "what": "Every release is verified against its signature and provenance before it is installed, and a failed update rolls back."
   }

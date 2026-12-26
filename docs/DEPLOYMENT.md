@@ -408,6 +408,18 @@ checks that `/__version` reports the new version with a non-empty
 `uiBuildHash`, and rolls back if not. The result shows as the last attempt in
 Settings.
 
+**When Settings says that updates cannot be installed from the page.** What starts
+the updater is missing, switched off or failed, so nothing would take the request.
+NIAC leaves none behind, and going back to the previous version is refused the same
+way. If it is missing, install the newest package again. Otherwise the page shows
+the command for this host; on Linux, for one that was switched off:
+
+```bash
+sudo systemctl enable --now niac-update.path
+```
+
+`sudo niac update` on the host works either way.
+
 **After a failed update.** Automatic updates leave a release alone whose update
 failed and was undone: for seven days, or, if it did not get done with its start,
 until a newer release is out. **Install** still tries it at once.

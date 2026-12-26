@@ -11,7 +11,7 @@ import (
 	"github.com/MustardSeedNetworks/niac-go/internal/updatepolicy"
 )
 
-// StartTrigger runs the task by name, and the update recognises an MSI install
+// The service starts the task by name, and the update recognises an MSI install
 // by its upgrade code and folder, so the MSI must be built with the same ones,
 // in CI and in the release.
 func TestInstallerMatchesThePolicy(t *testing.T) {

@@ -30,6 +30,7 @@ const off: UpdateState = {
   rollbackPending: false,
   rollback: null,
   runActive: false,
+  updater: null,
 };
 
 const available: UpdateState = {
@@ -48,6 +49,7 @@ const available: UpdateState = {
   rollbackPending: false,
   rollback: null,
   runActive: false,
+  updater: null,
 };
 
 describe('UpdateSettings', () => {
@@ -277,6 +279,65 @@ describe('UpdateSettings', () => {
     });
     render(<UpdateSettings />);
     expect(await screen.findByTestId('update-last-attempt')).toHaveTextContent(text);
+  });
+
+  const down = {
+    missing: { state: 'missing', name: 'niac-update.path' },
+    off: { state: 'off', name: 'niac-update.path', fix: 'sudo enable-it', shell: 'posix' },
+    failed: {
+      state: 'failed',
+      name: 'NiAC Update',
+      fix: 'schtasks /Run',
+      log: 'schtasks /Query',
+      shell: 'powershell-admin',
+    },
+  } as const;
+
+  it.each([
+    ['missing', /is missing \(niac-update\.path\)\. Install the newest NIAC package again/],
+    ['off', /is switched off \(niac-update\.path\).*In a terminal.*sudo enable-it/],
+    ['failed', /To see why:.*administrator.*schtasks \/Query.*start it again:.*schtasks \/Run/],
+  ] as const)('says that the updater is %s, and what helps', async (which, text) => {
+    api.fetchUpdateState.mockResolvedValue({ ...available, updater: down[which] });
+    render(<UpdateSettings />);
+    expect(await screen.findByTestId('updater-down')).toHaveTextContent(text);
+    // It is asked anew at the next press, so nobody has to reload the page.
+    expect(screen.getByTestId('update-install-open')).toBeEnabled();
+  });
+
+  it.each(['install', 'rollback'] as const)(
+    'gives a refused %s one message, the notice',
+    async (action) => {
+      const user = userEvent.setup();
+      const ready = { ...available, rollback: kept.rollback };
+      api.fetchUpdateState
+        .mockResolvedValueOnce(ready)
+        .mockResolvedValue({ ...ready, updater: down.off });
+      const call = action === 'install' ? api.installUpdate : api.rollBackUpdate;
+      call.mockRejectedValue(new ApiError('The updater is switched off', 409, 'conflict'));
+      render(<UpdateSettings />);
+      await user.click(await screen.findByTestId(`update-${action}-open`));
+      await user.type(screen.getByLabelText(/password/i), password);
+      await user.click(screen.getByTestId(`update-${action}-confirm`));
+
+      expect(await screen.findByTestId('updater-down')).toBeVisible();
+      expect(screen.queryByTestId(`update-${action}-dialog`)).toBeNull();
+      expect(screen.queryByText('The updater is switched off')).toBeNull();
+    },
+  );
+
+  it('does not bother anyone who has nothing to install, or may not', async () => {
+    api.fetchUpdateState.mockResolvedValue({ ...off, updater: down.off });
+    const { unmount } = render(<UpdateSettings />);
+    await screen.findByTestId('update-mode');
+    expect(screen.queryByTestId('updater-down')).toBeNull();
+    unmount();
+
+    scope.isAdmin = false;
+    api.fetchUpdateState.mockResolvedValue({ ...available, updater: down.off });
+    render(<UpdateSettings />);
+    await screen.findByTestId('update-notice');
+    expect(screen.queryByTestId('updater-down')).toBeNull();
   });
 
   const undone = {
