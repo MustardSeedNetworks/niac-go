@@ -151,7 +151,7 @@ reload. A file
 anyone but root (SYSTEM or Administrators on Windows) could have written is
 ignored. Only an administrator can edit approvals through the daemon. A
 daemon running as root (SYSTEM on Windows) writes the file itself; the Linux
-package's daemon, which runs as the niac account, writes it through the root
+package's daemon, which runs as the account niac, writes it through the root
 helper behind niac-attachment-approve.socket.`,
 		Example: `  # Approve a directly connected tester on en16; the daemon applies it live
   sudo niac attachment-policy add en16=direct
@@ -177,7 +177,7 @@ func newPolicyListCmd(editor policyEditor) *cobra.Command {
 		Long: `List the policies in the policy file. Policies passed to the daemon as flags
 are not in the file; 'GET /api/v1/attachment-policies' lists what the running
 daemon actually approved. On Linux the package makes /etc/niac readable only
-by root and the niac service account, so run it with sudo there.`,
+by root and the account niac, so run it with sudo there.`,
 		Example: `  niac attachment-policy list`,
 		Args:    cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {

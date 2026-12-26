@@ -1,6 +1,12 @@
 #!/bin/sh
 set -e
 
+# dpkg takes back an upgrade that failed after preinstall.sh. The next one notes afresh
+# how the operator has the units.
+if [ "$1" = abort-upgrade ]; then
+    rm -f /run/niac.before-install
+fi
+
 PACKAGE_STATE_DIR=/var/lib/niac-package
 UFW_MARKER="$PACKAGE_STATE_DIR/firewall-ufw-owned"
 FIREWALLD_MARKER="$PACKAGE_STATE_DIR/firewall-firewalld-owned"

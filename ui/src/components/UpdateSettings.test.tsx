@@ -295,6 +295,7 @@ describe('UpdateSettings', () => {
     ['start_limit', /there are many files.*Install it by hand/],
     ['start_silent', /stopped getting on while it updated its files/],
     ['cut_short', /cut off before 1\.5\.0 was running/],
+    ['no_room', /1\.5\.0 changed no data/],
     ['failed', /did not start as it should/],
   ] as const)('says why an update was undone: %s', async (cause, text) => {
     api.fetchUpdateState.mockResolvedValue({ ...automatic, undone: { ...undone, cause } });
@@ -305,6 +306,12 @@ describe('UpdateSettings', () => {
 
   it.each([
     ['lasts until a newer release', {}, 'automatic', /until a newer release is out/],
+    [
+      'lasts until there is room',
+      { cause: 'no_room', room: 1_500_000_000 },
+      'automatic',
+      /again once .* has 1\.4 GB free/,
+    ],
     ['has a date', { until: '2026-12-21T03:10:00Z' }, 'automatic', /alone until .*2026/],
     ['is over', { held: false }, 'automatic', /next automatic update tries 1\.5\.0 again/],
     ['does not matter in Check', {}, 'check', /does not try 1\.5\.0 again by itself/],
@@ -333,6 +340,32 @@ describe('UpdateSettings', () => {
     expect(screen.queryByTestId('update-last-attempt')).toBeNull();
     expect(screen.getByTestId('update-install-open')).toBeEnabled();
   });
+
+  it.each([
+    [4711, /\(process 4711\).*Stop that copy/],
+    [undefined, /running on this computer, so its data.*Stop that copy/],
+  ])(
+    'names another copy that had the data, also beside an undone update: %s',
+    async (process, text) => {
+      api.fetchUpdateState.mockResolvedValue({
+        ...automatic,
+        lastAttempt: {
+          at: '2026-12-15T03:10:00Z',
+          outcome: 'failed',
+          from: '1.4.0',
+          to: '1.5.0',
+          error: 'raw error',
+          cause: 'in_use',
+          process,
+        },
+      });
+      api.fetchUndoneLog.mockResolvedValue([]);
+      render(<UpdateSettings />);
+      const attempt = await screen.findByTestId('update-last-attempt');
+      expect(attempt).toHaveTextContent(text);
+      expect(attempt).not.toHaveTextContent('raw error');
+    },
+  );
 
   it('gives anyone else the reason and does not ask for the log', async () => {
     scope.isAdmin = false;

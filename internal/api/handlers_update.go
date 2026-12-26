@@ -61,13 +61,15 @@ type UpdateState struct {
 
 // UndoneUpdate is a newer release whose update failed and was undone. Held is
 // whether automatic runs leave it alone now; without Until they do so until a
-// newer release is out. While updates are off nothing is held.
+// newer release is out, or for CauseNoRoom until Room bytes are free. While
+// updates are off nothing is held.
 type UndoneUpdate struct {
 	Version string       `json:"version"`
 	At      time.Time    `json:"at"`
 	Cause   update.Cause `json:"cause"`
 	Held    bool         `json:"held"`
 	Until   *time.Time   `json:"until,omitempty"`
+	Room    uint64       `json:"room,omitempty"`
 }
 
 // UpdateUndoneLog is the last lines the undone release wrote to its log, oldest
@@ -277,7 +279,7 @@ func (s *Server) handleUpdateRollback(w http.ResponseWriter, r *http.Request) {
 	if !decodeJSONStrict(w, r, &req, MaxRequestBodySize) {
 		return
 	}
-	point, found, err := update.LoadRollbackPoint(s.cfg.DataDir)
+	point, found, err := update.LoadRollbackPoint(s.cfg.DataDir, s.cfg.Version)
 	switch {
 	case err != nil:
 		writeAPIError(w, r, updateFileUnreadable(err))
@@ -412,7 +414,7 @@ func (s *Server) updateState() (UpdateState, error) {
 	}
 	state.RequestPending = requested
 	state.RollbackPending = requested && pending.Action == update.ActionRollback
-	point, kept, err := update.LoadRollbackPoint(dataDir)
+	point, kept, err := update.LoadRollbackPoint(dataDir, s.cfg.Version)
 	if err != nil {
 		return UpdateState{}, updateFileUnreadable(err)
 	}
@@ -429,6 +431,7 @@ func (s *Server) undoneUpdate(updatesOn bool) (*UndoneUpdate, error) {
 	}
 	out := &UndoneUpdate{
 		Version: undone.Version, At: undone.At, Cause: undone.Cause, Held: updatesOn && undone.Held(time.Now()),
+		Room: undone.Room,
 	}
 	if updatesOn && !undone.Until.IsZero() {
 		out.Until = &undone.Until

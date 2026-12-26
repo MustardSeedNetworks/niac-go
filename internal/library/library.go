@@ -14,8 +14,7 @@
 //     scenario packs) are served read-only from the binary as Examples
 //     beside whatever networks/ holds, so the daemon works out of the box
 //     and an upgrade refreshes them.
-//  2. CLI: `niac content install` downloads a versioned tarball from
-//     the GitHub release and extracts it here (PR 2).
+//  2. CLI: `niac content install --bundle` extracts a local tarball here.
 //  3. UI upload: POST /api/v1/library/install accepts a tarball via
 //     multipart and unpacks it (PR 2).
 //

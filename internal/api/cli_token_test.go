@@ -93,6 +93,29 @@ func TestLoopbackDaemonHasNoUnauthenticatedAccess(t *testing.T) {
 	}
 }
 
+// The credential is settled before the daemon answers anything: a command sent
+// in between would find none and be refused. A directory in the file's place
+// makes that step fail, and nothing may have been served by then.
+func TestNothingIsServedBeforeTheCLICredentialIsSettled(t *testing.T) {
+	dataDir := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(CLITokenPath(dataDir), "in-the-way"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	s := NewServer(ServerConfig{Addr: "127.0.0.1:0", CertDir: t.TempDir(), DataDir: dataDir})
+	s.SetDaemonController(&nilDaemonController{})
+	err := s.Start()
+	if err == nil || !strings.Contains(err.Error(), "CLI credential") {
+		t.Fatalf("Start = %v, want the CLI credential error", err)
+	}
+	if s.serving != nil {
+		t.Error("the daemon served requests before its CLI credential was settled")
+	}
+	if conn, dialErr := net.DialTimeout("tcp", s.BoundAddr(), time.Second); dialErr == nil {
+		_ = conn.Close()
+		t.Error("the port stayed open after a failed start")
+	}
+}
+
 // A routable bind no longer needs an API token to start: the unclaimed daemon
 // is protected by the setup code, and every API route by a sign-in or a token.
 // Its loopback side still refuses a rebinding Host: the guard keys on the

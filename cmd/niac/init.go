@@ -155,9 +155,6 @@ func printInitSuccess(outputFile, selectedScenario string) {
 		color.CyanString("niac config edit %s", outputFile))
 	printNextStep("3", "Run the simulation:",
 		color.CyanString("%s", runOnceCommand(runtime.GOOS, outputFile)))
-	printNextStep("4", "Or use dry-run mode to test without running:",
-		color.CyanString("niac --dry-run en0 %s", outputFile))
-
 	_, _ = fmt.Fprintln(os.Stdout,
 		color.YellowString("Tip:")+" To see what devices are in this configuration:",
 	)

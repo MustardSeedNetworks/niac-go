@@ -329,11 +329,14 @@ devices:
 
 #### What the Simulation Sends
 
-Every device with `enabled: true` sends an IEEE 802.1D Configuration BPDU every
-`hello_time` seconds, whatever `version` says. The root, the root path cost and
-the root port come from one election over the `trunk_ports` that join
-STP-enabled devices: the lowest bridge ID (priority, then MAC) is root, and
-every other bridge takes its cheapest path there, each link costing 4. The
+Every device with `enabled: true` sends the BPDU of its `version`: an IEEE 802.1D
+Configuration BPDU, an RST BPDU or an MST BPDU. Bridges that run `mstp` and are
+linked to each other form one region with an empty name, revision 0 and only the
+internal instance. The root, the root path cost and the root port come from one
+election over the `trunk_ports` that join STP-enabled devices: the lowest bridge
+ID (priority, then MAC) is root, and every other bridge takes its cheapest path
+there, each link costing 4. The root's `hello_time`, `max_age` and
+`forward_delay` apply to every bridge below it. The
 `dot1dStp` group reports the same tree, so a BPDU and an SNMP poll of the same
 switch agree. Received BPDUs are logged, not acted on. The scenario packs make
 each site's first core the root (24576) and its second the standby (28672).
@@ -350,7 +353,7 @@ each site's first core the root (24576) and its second the standby (28672).
 
 | Priority | Purpose |
 | ---------- | --------- |
-| 0 or 4096 | Force as root bridge |
+| 0 or 4096 | Make it the root bridge |
 | 8192 | Secondary/backup root |
 | 32768 | Default (let election decide) |
 | 61440 | Never become root (edge switches) |
@@ -666,6 +669,9 @@ devices:
           domain_name: "corp.example.com"
 ```
 
+DHCPv6 has no protection of its own: any host on the link that knows a client's
+identifier can release or decline that client's address. NIAC behaves the same.
+
 #### Best Practices
 
 - Use DHCPv6 for stateful IPv6 addressing
@@ -962,9 +968,15 @@ devices:
 | `name` | string | No | device name | NetBIOS name (15 chars max) |
 | `workgroup` | string | No | "WORKGROUP" | Workgroup name |
 
+A name query is answered when it is sent to the device's address, to the
+broadcast address of its network, or to `255.255.255.255`.
+
 #### Testing
 
 ```bash
+# Find a name by broadcast (Linux)
+nmblookup -B 10.0.0.255 SERVER01
+
 # Query NetBIOS names (Linux)
 nmblookup -A 10.0.0.1
 
@@ -1028,6 +1040,11 @@ Each entry in `services` takes:
 | `type` | string | Yes | - | DNS-SD service type (e.g. `_ipp._tcp`) |
 | `port` | integer | Yes | - | Port the service listens on |
 | `txt` | array | No | - | TXT record key=value strings |
+
+The device answers `A`, `PTR`, `SRV` and `TXT` queries sent to the multicast
+group `224.0.0.251` on its own network, or to its own address. IPv6 is not
+served. `dig @224.0.0.251 -p 5353` shows no answer: it accepts one only from
+the address it asked, and every responder answers from its own.
 
 #### Testing
 
@@ -1404,11 +1421,12 @@ a `ProbeMatch` naming the ONVIF camera it models.
 
 A video management system or a scanner finds a camera by probing for ONVIF's
 `NetworkVideoTransmitter` type. NIAC answers a `Probe` sent to the camera's
-address with the camera's types, scopes and device service address, and
-answers nothing else. The device service behind that address is not
+address or to the multicast group `239.255.255.250` with the camera's types,
+scopes and device service address, and answers nothing else. Answers to a
+multicast `Probe` are spread over half a second. The device service behind that address is not
 simulated, so a client that goes on to read the stream profiles or the device
 information fails; on the modelled camera those calls need credentials
-anyway. Multicast probes, IPv6 and WS-Discovery 1.1 are not served.
+anyway. IPv6 and WS-Discovery 1.1 are not served.
 
 #### Configuration
 

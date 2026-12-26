@@ -102,7 +102,7 @@ type Stack struct {
 	tcpHandler         *TCPHandler
 	dnsHandler         *DNSHandler
 	dhcpHandlers       map[*config.Device]*DHCPHandler
-	dhcpv6Handler      *DHCPv6Handler
+	dhcpv6Servers      map[*config.Device]*dhcpv6Server
 	httpHandler        *HTTPHandler
 	netbiosHandler     *NetBIOSHandler
 	mdnsHandler        *MDNSHandler
@@ -152,6 +152,7 @@ type Stack struct {
 	stateIPv4Mu     sync.RWMutex
 	stateIPv4       map[*DeviceTable]map[netip.Addr][]*config.Device
 	stateDeviceIPv4 map[*config.Device]deviceIPv4Index
+	groupDevices    map[*DeviceTable]map[groupService][]*config.Device
 	notifications   *stateNotificationManager
 	flowExporter    *flowExporter
 	sampleExporter  *sampleExporter
@@ -333,7 +334,6 @@ func newStack(
 	stack.udpHandler = NewUDPHandler(stack)
 	stack.tcpHandler = NewTCPHandler(stack)
 	stack.dnsHandler = NewDNSHandler(stack)
-	stack.dhcpv6Handler = NewDHCPv6Handler(stack)
 	stack.httpHandler = NewHTTPHandler(stack)
 	stack.mdnsHandler = NewMDNSHandler(stack, debugConfig.GetProtocolLevel(logging.ProtocolDNS))
 	stack.netbiosHandler = NewNetBIOSHandler(
@@ -638,6 +638,8 @@ func (s *Stack) replaceConfig(cfg *config.Config, replacementTopology *fabric.To
 	s.reloadMu.Lock()
 	defer s.reloadMu.Unlock()
 
+	// A delayed answer belongs to a device of the old scenario.
+	s.udpHandler.replies.clear()
 	s.initializeDevices(cfg)
 	s.vlanMode = configUsesVLANs(cfg)
 	if replacementTopology != nil {
@@ -759,11 +761,6 @@ func (s *Stack) GetProtocolDebugLevel(protocol string) int {
 // GetDebugConfig returns the debug configuration.
 func (s *Stack) GetDebugConfig() *logging.DebugConfig {
 	return s.debugConfig
-}
-
-// GetDHCPv6Handler returns the DHCPv6 handler for configuration.
-func (s *Stack) GetDHCPv6Handler() *DHCPv6Handler {
-	return s.dhcpv6Handler
 }
 
 // GetDNSHandler returns the DNS handler for configuration.

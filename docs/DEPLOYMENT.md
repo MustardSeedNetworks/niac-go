@@ -29,6 +29,10 @@ group, keep `/etc/niac` owned `root:niac` mode `0750`, and run
 `systemctl enable --now niac-attachment-approve.socket`
 ([ADR 0011](adr/0011-root-approval-helper.md)). The packages do all of this.
 
+Installing a newer `.deb` or `.rpm` leaves the service as you set it: a running one runs
+the new version, and one you stopped, disabled or masked stays so. The update units you
+disabled stay disabled too. After you remove NIAC, the next install starts them all again.
+
 The DEB and RPM packages do not open TCP 8445 by default. Set
 `NIAC_OPEN_FIREWALL=1` during installation to add a UFW or firewalld rule. The
 package records ownership only when it creates that rule; purge removes a
@@ -69,6 +73,10 @@ release and double-click it. The package is signed and notarized. It installs
 Windows Start Menu shortcut each run `niac open`, which opens the web UI in the
 default browser on whichever port the daemon bound. Removing NIAC removes the
 entry.
+
+Installing a newer `.pkg` leaves the service as you set it: a running one runs the
+new version, and one you stopped or disabled stays so. The update jobs you disabled
+stay disabled too. After you remove NIAC, the next install starts them all again.
 
 To remove NIAC from macOS, run `sudo /usr/local/niac/uninstall.sh`. It keeps your
 data, certificates and settings in `/usr/local/niac`; add `--purge` to delete
@@ -137,6 +145,10 @@ the install:
 | macOS package (launchd, `HOME=/usr/local/niac`) | `/usr/local/niac/.niac` |
 | Windows service | `%ProgramData%\NiAC` (read it from an elevated shell) |
 | `niac daemon` in a terminal | `~/.niac` |
+
+Do not back up the data directory by copying it with hard links (`cp -al`): NIAC does
+not start while such a copy exists, and names the file. Remove the copy, or make a
+real one.
 
 The Linux and macOS services keep to the package's directory and do not start with
 another one (`HOME` or `NIAC_LIBRARY_ROOT` in the service's own settings): an
@@ -470,7 +482,8 @@ the two modes have different things worth reloading without a restart:
   re-reads the attachment policy file, reloads the TLS certificate (open
   connections keep the one they started with) and rotates the API
   bearer-token set from the configured token file (or `NIAC_API_TOKEN`),
-  without dropping connections or restarting the simulation. See
+  without dropping connections or restarting the simulation. For the packaged
+  service, `sudo systemctl reload niac` sends it. See
   `cmd/niac/cmd_daemon.go`'s `handleSIGHUP`.
 - **Single-shot mode** (`niac daemon --once <interface> <config-file>`) — the
   same runtime with no listener, so there is nothing to rotate; it runs for

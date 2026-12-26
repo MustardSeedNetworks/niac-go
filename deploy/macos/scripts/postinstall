@@ -1,0 +1,52 @@
+#!/bin/bash
+#
+# Post-install script for NiAC's macOS .pkg
+
+set -e
+
+# Create directories
+mkdir -p /usr/local/niac/logs
+mkdir -p /usr/local/niac/data
+
+# Put `niac` on the PATH, as the Linux and Windows packages do: the commands
+# the UI and the docs show are `sudo niac ...`. A file someone else put there
+# stays.
+COMMAND_LINK=/usr/local/bin/niac
+mkdir -p /usr/local/bin
+if [ ! -e "$COMMAND_LINK" ] && [ ! -L "$COMMAND_LINK" ]; then
+    ln -s /usr/local/niac/niac "$COMMAND_LINK"
+elif [ "$(readlink "$COMMAND_LINK")" != /usr/local/niac/niac ]; then
+    echo "Warning: $COMMAND_LINK is not this package's; run /usr/local/niac/niac instead"
+fi
+
+# The operator's attachment policy file: created once, root-owned, and never
+# touched again so an upgrade keeps what the operator approved. The daemon
+# ignores it unless only root can write it.
+POLICY_FILE=/usr/local/niac/attachment-policy.conf
+if [ ! -e "$POLICY_FILE" ]; then
+    (
+        umask 022
+        cat > "$POLICY_FILE" << 'POLICY'
+# Physical attachments the NIAC daemon approves, one INTERFACE=MODE per line
+# (direct, access:VLAN or trunk:VLAN,...). Manage it in the web UI under
+# Settings > Interfaces, or with: sudo niac attachment-policy
+POLICY
+    )
+    chown root:wheel "$POLICY_FILE"
+    chmod 644 "$POLICY_FILE"
+fi
+
+# Clear the setup-code directory so the service creates it afresh, owned and
+# locked down as it requires, even after an earlier manual run left it wrong.
+/usr/local/niac/niac setup reset || true
+
+PRODUCT=niac
+log() { echo "$1"; }
+# shellcheck source=deploy/launchd/launchd-jobs.sh
+. "$(dirname "$0")/launchd-jobs.sh"
+start_jobs || exit 1
+
+echo "NiAC installed successfully."
+if [ "$SERVICE_WANTED" = yes ]; then
+    echo "Web UI: https://localhost:8445"
+fi

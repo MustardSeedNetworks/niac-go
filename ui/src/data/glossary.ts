@@ -45,7 +45,6 @@ export const glossaryCategories = {
   frame: 'concept',
   gateway: 'concept',
   inform: 'concept',
-  ipcSocket: 'concept',
   jumboFrame: 'concept',
   lease: 'concept',
   macAddress: 'concept',

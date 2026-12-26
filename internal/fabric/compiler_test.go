@@ -163,6 +163,34 @@ func TestCompileRejectsUnsafeBindings(t *testing.T) {
 	}
 }
 
+// A scenario's only attachment needs no name. With several, the refusal names
+// the choices, which the caller could otherwise only guess.
+func TestCompileTakesTheOnlyAttachment(t *testing.T) {
+	binding := fabric.Binding{Interface: "eth0", Mode: fabric.ModeDirect, PolicyApproved: true}
+	cfg := referenceConfig()
+	report := fabric.Compile(cfg, binding)
+	if !report.Safe || report.Topology.Binding.Attachment != "tester" || report.Topology.Binding.Network == "" {
+		t.Fatalf("binding = %#v, diagnostics = %#v", report.Topology.Binding, report.Diagnostics)
+	}
+
+	second := cfg.Attachments[0]
+	second.Name = "guest"
+	cfg.Attachments = append(cfg.Attachments, second)
+	for name, want := range map[string]string{
+		"":        `the scenario has several attachments; name one of them: "tester", "guest"`,
+		"missing": `the scenario has no attachment "missing"; it has "tester", "guest"`,
+	} {
+		binding.Attachment = name
+		report = fabric.Compile(cfg, binding)
+		if report.Safe || len(report.Diagnostics) != 1 || report.Diagnostics[0].Message != want {
+			t.Errorf("attachment %q: diagnostics = %#v, want %q", name, report.Diagnostics, want)
+		}
+	}
+	cfg.Attachments = nil
+	binding.Attachment = ""
+	assertDiagnostic(t, fabric.Compile(cfg, binding), fabric.CodeUnknownAttachment)
+}
+
 // An unset mode cannot match any policy, so reporting the policy denial too
 // blamed the operator for a binding the caller never gave (niac-go#2211).
 func TestCompileReportsAnUnsetModeAsTheOnlyBindingFault(t *testing.T) {

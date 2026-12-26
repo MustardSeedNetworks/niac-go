@@ -36,15 +36,14 @@ func (d *Daemon) PinAttachmentClient(sessionID string, pin api.AttachmentPin) er
 	if active == nil {
 		return api.ErrSimulationSessionNotFound
 	}
-	req := active.Request
-	if req.Attachment == "" {
+	if active.fabric == nil {
 		return api.ErrAttachmentPoolRequired
 	}
 	original, err := os.ReadFile(active.ConfigPath)
 	if err != nil {
 		return fmt.Errorf("read scenario: %w", err)
 	}
-	amended, err := setAttachmentPin(original, req.Attachment, config.AttachmentPin(pin))
+	amended, err := setAttachmentPin(original, active.fabric.Binding.Attachment, config.AttachmentPin(pin))
 	if err != nil {
 		return err
 	}

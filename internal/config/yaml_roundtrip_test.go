@@ -44,7 +44,7 @@ func TestMarshalConfigYAMLRoundTripsCompleteRoutedDevice(t *testing.T) {
 	if err = yaml.Unmarshal(data, &authored); err != nil {
 		t.Fatalf("unmarshal serialized DTO: %v\n%s", err, data)
 	}
-	assertCompleteAuthoredDTO(t, &authored, walk)
+	assertCompleteAuthoredDTO(t, &authored, filepath.ToSlash(walk))
 
 	roundTrip, err := LoadYAMLBytes(data)
 	if err != nil {
@@ -163,7 +163,7 @@ func completeRoundTripDevice(walk string, enabled *bool) Device {
 			Holdtime:          180,
 			Platform:          "ICX",
 		},
-		STPConfig: &STPConfig{Enabled: true, BridgePriority: 4096, HelloTime: 2, Version: "rstp"},
+		STPConfig: &STPConfig{Enabled: true, BridgePriority: new(uint16(4096)), HelloTime: 2, Version: "rstp"},
 		PoEConfig: &PoEConfig{BudgetWatts: 370, UsageThresholdPercent: 65},
 		HTTPConfig: &HTTPConfig{
 			Enabled:    true,

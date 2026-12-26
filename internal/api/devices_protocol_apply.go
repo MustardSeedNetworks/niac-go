@@ -63,7 +63,7 @@ func parseIPList(ips []string) ([]net.IP, error) {
 // SSH/Syslog.
 func applyDiscoveryProtocolRequests(
 	dev *config.Device, lldp *LLDPRequest, cdp *CDPRequest, edp *EDPRequest, fdp *FDPRequest, stp *STPRequest,
-) {
+) error {
 	if lldp != nil {
 		dev.LLDPConfig = &config.LLDPConfig{
 			Enabled: lldp.Enabled, AdvertiseInterval: lldp.AdvertiseInterval, TTL: lldp.TTL,
@@ -98,7 +98,9 @@ func applyDiscoveryProtocolRequests(
 			Enabled: stp.Enabled, BridgePriority: stp.BridgePriority, HelloTime: stp.HelloTime,
 			MaxAge: stp.MaxAge, ForwardDelay: stp.ForwardDelay, Version: stp.Version,
 		}
+		return dev.STPConfig.Validate()
 	}
+	return nil
 }
 
 // applyDHCPRequest converts a DHCPRequest into config.DHCPConfig. Enabled
@@ -209,18 +211,16 @@ func applyDHCPv6Request(dev *config.Device, req *DHCPv6Request) error {
 		return nil
 	}
 
-	if !req.Enabled {
-		dev.DHCPv6Config = nil
-		return nil
-	}
-
 	cfg := &config.DHCPv6Config{
+		Enabled:           req.Enabled,
 		PreferredLifetime: req.PreferredLifetime,
 		ValidLifetime:     req.ValidLifetime,
 		Preference:        req.Preference,
 		DomainList:        append([]string(nil), req.DomainList...),
 		SIPDomains:        append([]string(nil), req.SIPDomains...),
 	}
+
+	cfg.FillLifetimes()
 
 	cfg.Pools = make([]config.DHCPv6Pool, 0, len(req.Pools))
 	for _, pool := range req.Pools {
@@ -243,6 +243,12 @@ func applyDHCPv6Request(dev *config.Device, req *DHCPv6Request) error {
 		return err
 	}
 
+	if err = cfg.Validate(); err != nil {
+		return err
+	}
+	if !cfg.Enabled && !cfg.Silent() {
+		cfg = nil // switched off, with nothing to keep
+	}
 	dev.DHCPv6Config = cfg
 
 	return nil

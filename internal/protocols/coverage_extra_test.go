@@ -645,143 +645,6 @@ func TestDHCPSendDHCPResponse(t *testing.T) {
 	}
 }
 
-// ---------- DHCPv6 tests ----------
-
-func TestDHCPv6FindIPv6ServerDevice(t *testing.T) {
-	devs := []*config.Device{
-		{Name: "v4only", IPAddresses: []net.IP{net.ParseIP("10.0.0.1")}},
-		{Name: "v6dev", IPAddresses: []net.IP{net.ParseIP("fd00::1")}},
-	}
-
-	dev := findIPv6ServerDevice(devs)
-	if dev == nil || dev.Name != "v6dev" {
-		t.Error("expected v6dev device")
-	}
-
-	// No v6 devices
-	v4only := []*config.Device{{Name: "v4", IPAddresses: []net.IP{net.ParseIP("10.0.0.1")}}}
-	if findIPv6ServerDevice(v4only) != nil {
-		t.Error("expected nil for v4-only devices")
-	}
-}
-
-func TestDHCPv6HasIPv6Address(t *testing.T) {
-	tests := []struct {
-		name string
-		ips  []net.IP
-		want bool
-	}{
-		{"nil", nil, false},
-		{"v4 only", []net.IP{net.ParseIP("10.0.0.1")}, false},
-		{"v6", []net.IP{net.ParseIP("fd00::1")}, true},
-		{"mixed", []net.IP{net.ParseIP("10.0.0.1"), net.ParseIP("fd00::1")}, true},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			if got := hasIPv6Address(tt.ips); got != tt.want {
-				t.Errorf("hasIPv6Address() = %v, want %v", got, tt.want)
-			}
-		})
-	}
-}
-
-func TestDHCPv6GetFirstIPv6Address(t *testing.T) {
-	ips := []net.IP{net.ParseIP("10.0.0.1"), net.ParseIP("fd00::1")}
-	ip := getFirstIPv6Address(ips)
-	if ip == nil || ip.To4() != nil {
-		t.Error("expected IPv6 address")
-	}
-
-	// No v6
-	if getFirstIPv6Address([]net.IP{net.ParseIP("10.0.0.1")}) != nil {
-		t.Error("expected nil for v4-only list")
-	}
-}
-
-func TestDHCPv6EncodeIPv6List(t *testing.T) {
-	ips := []net.IP{net.ParseIP("fd00::1"), net.ParseIP("fd00::2")}
-	data := encodeIPv6List(ips)
-	if len(data) != 32 {
-		t.Errorf("expected 32 bytes (2 IPv6 addrs), got %d", len(data))
-	}
-}
-
-func TestDHCPv6AppendDNSOptions(t *testing.T) {
-	stack := newTestStackInternal(t)
-	h := NewDHCPv6Handler(stack)
-
-	h.SetServerConfig(
-		[]net.IP{net.ParseIP("fd00::53")},
-		[]string{"example.com"},
-	)
-
-	msg := &DHCPv6Message{Options: make([]DHCPv6Option, 0)}
-	h.appendDNSOptions(msg)
-	if len(msg.Options) < 2 {
-		t.Errorf("expected at least 2 DNS options, got %d", len(msg.Options))
-	}
-}
-
-func TestDHCPv6AppendTimeServerOptions(t *testing.T) {
-	stack := newTestStackInternal(t)
-	h := NewDHCPv6Handler(stack)
-
-	h.SetAdvancedOptions(
-		[]net.IP{net.ParseIP("fd00::123")}, // sntp
-		[]net.IP{net.ParseIP("fd00::124")}, // ntp
-		nil, nil,
-	)
-
-	msg := &DHCPv6Message{Options: make([]DHCPv6Option, 0)}
-	h.appendTimeServerOptions(msg)
-	if len(msg.Options) < 2 {
-		t.Errorf("expected at least 2 time server options, got %d", len(msg.Options))
-	}
-}
-
-func TestDHCPv6AppendSIPOptions(t *testing.T) {
-	stack := newTestStackInternal(t)
-	h := NewDHCPv6Handler(stack)
-
-	h.SetAdvancedOptions(
-		nil, nil,
-		[]net.IP{net.ParseIP("fd00::5060")},
-		[]string{"sip.example.com"},
-	)
-
-	msg := &DHCPv6Message{Options: make([]DHCPv6Option, 0)}
-	h.appendSIPOptions(msg)
-	if len(msg.Options) < 2 {
-		t.Errorf("expected at least 2 SIP options, got %d", len(msg.Options))
-	}
-}
-
-func TestDHCPv6AppendPreferenceOption(t *testing.T) {
-	stack := newTestStackInternal(t)
-	h := NewDHCPv6Handler(stack)
-
-	msg := &DHCPv6Message{Options: make([]DHCPv6Option, 0)}
-	dev := &config.Device{Name: "test"}
-	h.appendPreferenceOption(msg, dev)
-	if len(msg.Options) != 1 {
-		t.Errorf("expected 1 preference option, got %d", len(msg.Options))
-	}
-}
-
-func TestDHCPv6ValidateClientIdentity(t *testing.T) {
-	stack := newTestStackInternal(t)
-	h := NewDHCPv6Handler(stack)
-
-	// No options
-	msg := &DHCPv6Message{MessageType: DHCPv6Solicit}
-	duid, _, ok := h.validateClientIdentity(msg, "SOLICIT", 0)
-	if ok {
-		t.Error("expected validation failure with no options")
-	}
-	_ = duid
-}
-
 // ---------- TCP tests ----------
 
 func TestTCPBuildFlagsString(t *testing.T) {
@@ -2306,68 +2169,6 @@ func TestTCPDeviceHasIP(t *testing.T) {
 	}
 }
 
-// ---------- DHCPv6 serialization tests ----------
-
-func TestDHCPv6SerializeMessage(t *testing.T) {
-	stack := newTestStackInternal(t)
-	h := NewDHCPv6Handler(stack)
-
-	msg := &DHCPv6Message{
-		MessageType:   DHCPv6Advertise,
-		TransactionID: [3]byte{0x01, 0x02, 0x03},
-		Options: []DHCPv6Option{
-			{Code: DHCPv6OptServerID, Length: 4, Data: []byte{0x01, 0x02, 0x03, 0x04}},
-		},
-	}
-
-	data := h.serializeDHCPv6Message(msg)
-	if len(data) < 4 {
-		t.Fatal("expected at least 4 bytes")
-	}
-	if data[0] != DHCPv6Advertise {
-		t.Errorf("expected message type %d, got %d", DHCPv6Advertise, data[0])
-	}
-	if data[1] != 0x01 || data[2] != 0x02 || data[3] != 0x03 {
-		t.Error("transaction ID mismatch")
-	}
-}
-
-func TestDHCPv6BuildResponse(t *testing.T) {
-	stack := newTestStackInternal(t)
-	h := NewDHCPv6Handler(stack)
-
-	h.SetServerConfig(
-		[]net.IP{net.ParseIP("fd00::53")},
-		[]string{"example.com"},
-	)
-
-	clientMsg := &DHCPv6Message{
-		MessageType:   DHCPv6Solicit,
-		TransactionID: [3]byte{0xAA, 0xBB, 0xCC},
-		Options: []DHCPv6Option{
-			{Code: DHCPv6OptClientID, Length: 4, Data: []byte{0x01, 0x02, 0x03, 0x04}},
-		},
-	}
-
-	// Info-only response
-	response := h.buildDHCPv6Response(
-		DHCPv6Advertise,
-		clientMsg,
-		nil,
-		&config.Device{Name: "d1"},
-		true,
-	)
-	if response == nil {
-		t.Fatal("expected non-nil response")
-	}
-	if response.MessageType != DHCPv6Advertise {
-		t.Errorf("expected type %d, got %d", DHCPv6Advertise, response.MessageType)
-	}
-	if len(response.Options) < 2 {
-		t.Errorf("expected at least 2 options (server+client ID), got %d", len(response.Options))
-	}
-}
-
 // ---------- Stack accessor tests ----------
 
 func TestStackAccessors(t *testing.T) {
@@ -2375,9 +2176,6 @@ func TestStackAccessors(t *testing.T) {
 
 	if stack.dhcpHandlers == nil {
 		t.Error("expected initialized per-device DHCP registry")
-	}
-	if stack.GetDHCPv6Handler() == nil {
-		t.Error("expected non-nil DHCPv6 handler")
 	}
 	if stack.GetDNSHandler() == nil {
 		t.Error("expected non-nil DNS handler")
@@ -2569,47 +2367,6 @@ func TestICMPv6BuildRouterAdvertisementBody(t *testing.T) {
 	if len(body) == 0 {
 		t.Error("expected non-empty RA body")
 	}
-}
-
-// ---------- DHCPv6 dispatch and handler tests ----------
-
-func TestDHCPv6DispatchMessage(t *testing.T) {
-	stack := newTestStackInternal(t)
-	h := NewDHCPv6Handler(stack)
-
-	// Set up server
-	h.SetAddressPool([]net.IP{net.ParseIP("fd00::100"), net.ParseIP("fd00::101")})
-	h.SetServerConfig([]net.IP{net.ParseIP("fd00::53")}, []string{"example.com"})
-
-	serverDev := &config.Device{
-		Name:        "server",
-		IPAddresses: []net.IP{net.ParseIP("fd00::1")},
-		MACAddress:  net.HardwareAddr{0x00, 0x11, 0x22, 0x33, 0x44, 0x55},
-	}
-
-	// Test Release (doesn't need full client handshake)
-	msg := &DHCPv6Message{
-		MessageType: DHCPv6Release,
-		Options: []DHCPv6Option{
-			{Code: DHCPv6OptClientID, Length: 4, Data: []byte{0x01, 0x02, 0x03, 0x04}},
-		},
-	}
-	h.dispatchDHCPv6Message(msg, net.ParseIP("fd00::100"), net.ParseIP("fd00::1"), serverDev, 1, 0)
-
-	// Test Decline
-	msg.MessageType = DHCPv6Decline
-	h.dispatchDHCPv6Message(msg, net.ParseIP("fd00::100"), net.ParseIP("fd00::1"), serverDev, 1, 0)
-
-	// Test unknown type
-	msg.MessageType = 99
-	h.dispatchDHCPv6Message(
-		msg,
-		net.ParseIP("fd00::100"),
-		net.ParseIP("fd00::1"),
-		serverDev,
-		1,
-		DebugLevelInfo,
-	)
 }
 
 // ---------- DHCP parseDHCPPacket tests ----------
@@ -2845,78 +2602,6 @@ func TestICMPBuildRouterAdvertisementPayload(t *testing.T) {
 	}
 }
 
-// ---------- DHCPv6 validateClientIdentity with valid data ----------
-
-func TestDHCPv6ValidateClientIdentityValid(t *testing.T) {
-	stack := newTestStackInternal(t)
-	h := NewDHCPv6Handler(stack)
-
-	// Build IANA option data: IAID (4 bytes) + T1 (4 bytes) + T2 (4 bytes)
-	ianaData := make([]byte, 12)
-	binary.BigEndian.PutUint32(ianaData[0:4], 0x12345678) // IAID
-
-	msg := &DHCPv6Message{
-		MessageType: DHCPv6Solicit,
-		Options: []DHCPv6Option{
-			{Code: DHCPv6OptClientID, Length: 4, Data: []byte{0x01, 0x02, 0x03, 0x04}},
-			{Code: DHCPv6OptIANA, Length: uint16(len(ianaData)), Data: ianaData},
-		},
-	}
-
-	duid, iaid, ok := h.validateClientIdentity(msg, "SOLICIT", 1)
-	if !ok {
-		t.Error("expected valid client identity")
-	}
-	if duid == nil {
-		t.Error("expected non-nil DUID")
-	}
-	if iaid != 0x12345678 {
-		t.Errorf("expected IAID 0x12345678, got 0x%08X", iaid)
-	}
-}
-
-// ---------- DHCPv6 handleRelease and handleDecline ----------
-
-func TestDHCPv6HandleRelease(t *testing.T) {
-	stack := newTestStackInternal(t)
-	h := NewDHCPv6Handler(stack)
-
-	h.SetAddressPool([]net.IP{net.ParseIP("fd00::100")})
-
-	// Allocate a lease first
-	clientDUID := []byte{0x01, 0x02, 0x03, 0x04}
-	_, _ = h.allocateLease(clientDUID, 1)
-
-	msg := &DHCPv6Message{
-		MessageType: DHCPv6Release,
-		Options: []DHCPv6Option{
-			{Code: DHCPv6OptClientID, Length: 4, Data: clientDUID},
-		},
-	}
-
-	// Should not panic
-	h.handleRelease(msg, 1)
-}
-
-func TestDHCPv6HandleDecline(t *testing.T) {
-	stack := newTestStackInternal(t)
-	h := NewDHCPv6Handler(stack)
-
-	h.SetAddressPool([]net.IP{net.ParseIP("fd00::100")})
-
-	clientDUID := []byte{0x01, 0x02, 0x03, 0x04}
-	_, _ = h.allocateLease(clientDUID, 1)
-
-	msg := &DHCPv6Message{
-		MessageType: DHCPv6Decline,
-		Options: []DHCPv6Option{
-			{Code: DHCPv6OptClientID, Length: 4, Data: clientDUID},
-		},
-	}
-
-	h.handleDecline(msg, 1)
-}
-
 // ---------- DHCP handleDHCPDiscover and handleDHCPRequest ----------
 
 func TestDHCPHandleDiscover(t *testing.T) {
@@ -3020,24 +2705,6 @@ func TestDHCPHandlePacket(t *testing.T) {
 	h.HandlePacket(pkt, ipLayer)
 }
 
-// ---------- DHCPv6 serializeOption ----------
-
-func TestDHCPv6SerializeOption(t *testing.T) {
-	stack := newTestStackInternal(t)
-	h := NewDHCPv6Handler(stack)
-
-	opt := DHCPv6Option{
-		Code:   DHCPv6OptServerID,
-		Length: 4,
-		Data:   []byte{0x01, 0x02, 0x03, 0x04},
-	}
-
-	data := h.serializeOption(opt)
-	if len(data) != 8 { // 4 header + 4 data
-		t.Errorf("expected 8 bytes, got %d", len(data))
-	}
-}
-
 // ---------- Stack parseReceivedPacket and queuePacket tests ----------
 
 func TestStackParseReceivedPacket(t *testing.T) {
@@ -3109,56 +2776,6 @@ func TestDNSBuildDNSResponseV6(t *testing.T) {
 	if !response.QR {
 		t.Error("expected QR flag set")
 	}
-}
-
-// ---------- DHCPv6 handleSolicit and handleInfoRequest ----------
-
-func TestDHCPv6HandleSolicit(t *testing.T) {
-	stack := newTestStackInternal(t)
-	h := NewDHCPv6Handler(stack)
-
-	h.SetAddressPool([]net.IP{net.ParseIP("fd00::100"), net.ParseIP("fd00::101")})
-	h.SetServerConfig([]net.IP{net.ParseIP("fd00::53")}, []string{"example.com"})
-
-	ianaData := make([]byte, 12)
-	binary.BigEndian.PutUint32(ianaData[0:4], 0x12345678)
-
-	msg := &DHCPv6Message{
-		MessageType: DHCPv6Solicit,
-		Options: []DHCPv6Option{
-			{Code: DHCPv6OptClientID, Length: 4, Data: []byte{0x01, 0x02, 0x03, 0x04}},
-			{Code: DHCPv6OptIANA, Length: uint16(len(ianaData)), Data: ianaData},
-		},
-	}
-
-	serverDev := &config.Device{
-		Name:        "server",
-		IPAddresses: []net.IP{net.ParseIP("fd00::1")},
-		MACAddress:  net.HardwareAddr{0x00, 0x11, 0x22, 0x33, 0x44, 0x55},
-	}
-
-	// Should not panic (sendDHCPv6Response will fail due to no capture engine)
-	h.handleSolicit(msg, net.ParseIP("fd00::100"), net.ParseIP("fd00::1"),
-		serverDev.MACAddress, serverDev, 1)
-}
-
-func TestDHCPv6HandleInfoRequest(t *testing.T) {
-	stack := newTestStackInternal(t)
-	h := NewDHCPv6Handler(stack)
-
-	h.SetServerConfig([]net.IP{net.ParseIP("fd00::53")}, []string{"example.com"})
-
-	msg := &DHCPv6Message{
-		MessageType: DHCPv6InfoRequest,
-		Options: []DHCPv6Option{
-			{Code: DHCPv6OptClientID, Length: 4, Data: []byte{0x01, 0x02, 0x03, 0x04}},
-		},
-	}
-
-	serverMAC := net.HardwareAddr{0x00, 0x11, 0x22, 0x33, 0x44, 0x55}
-
-	// Should not panic
-	h.handleInfoRequest(msg, net.ParseIP("fd00::100"), net.ParseIP("fd00::1"), serverMAC, 1)
 }
 
 func TestDNSExtractSourceMACWithValidation(t *testing.T) {

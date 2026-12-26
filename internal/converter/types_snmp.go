@@ -6,7 +6,8 @@ type SnmpAgent struct {
 	// which is enabled whenever the block is present.
 	Enabled *bool `yaml:"enabled,omitempty"`
 
-	// Community is the v1/v2c read community string. Omit for "public".
+	// Community is the v1/v2c read community string. There is no default:
+	// without one the device does not answer v1 and v2c.
 	Community string `yaml:"community,omitempty"`
 
 	// SysName is sysName.0, the device's SNMP name. It overrides whatever the

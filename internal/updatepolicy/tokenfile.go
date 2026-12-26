@@ -106,9 +106,10 @@ const noTokens = `{"tokens":[]}` + "\n"
 // that is about to go live. When current has none, an older one in prepared
 // goes.
 //
-// After a rollback that was cut short it runs again on the same prepared, with
-// the live data directory as current. That run only takes tokens away: a live
-// file that still has one the first run removed does not bring it back.
+// Every attempt gets a fresh prepared, one after a cut too. If that one has a copy
+// to read, it runs a second time on the same prepared, with the live data directory
+// as current. That run, again, only takes tokens away: a live file that still has
+// one the copy does not have does not bring it back.
 //
 // A token file it cannot carry over does not stop the way back, and the older
 // one never stands in for it: that may hold a token removed since. It is

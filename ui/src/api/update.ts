@@ -48,11 +48,13 @@ export interface UpdateAttempt {
   from: string;
   to?: string;
   error?: string;
-  /** Why it was undone; absent when it was not. */
-  cause?: UndoneCause;
+  /** Why it was undone, or `in_use`: another copy had the data. Absent otherwise. */
+  cause?: UndoneCause | 'in_use';
+  /** The process of that other copy, when it is known. */
+  process?: number;
 }
 
-export type UndoneCause = 'start_limit' | 'start_silent' | 'cut_short' | 'failed';
+export type UndoneCause = 'start_limit' | 'start_silent' | 'cut_short' | 'no_room' | 'failed';
 
 /** A newer release whose update failed on this host and was undone. */
 export interface UndoneUpdate {
@@ -62,6 +64,8 @@ export interface UndoneUpdate {
   /** Automatic updates leave it alone, until `until` or a newer release. False while the mode is off. */
   held: boolean;
   until?: string;
+  /** For `no_room`: how many bytes have to be free before it is tried again. */
+  room?: number;
 }
 
 export interface UpdateRollback {

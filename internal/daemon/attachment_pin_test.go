@@ -107,6 +107,22 @@ func TestPinAttachmentClientMovesTheClientWithoutARestart(t *testing.T) {
 	}
 }
 
+func TestPinAttachmentClientWorksWhenTheStartNamedNoAttachment(t *testing.T) {
+	t.Setenv(e2eDryRunEnv, "true")
+	t.Setenv("NIAC_CONFIGS_DIR", t.TempDir())
+	daemon := routedTestDaemon(t)
+	req := routedTestRequest("unused")
+	req.Attachment = ""
+	req.ConfigData = pinPoolScenario
+	if err := daemon.StartSimulation(req); err != nil {
+		t.Fatalf("StartSimulation() error = %v", err)
+	}
+	if err := daemon.PinAttachmentClient(defaultSessionID,
+		poolPin(pinnedClient, "GigabitEthernet1/0/20")); err != nil {
+		t.Fatalf("PinAttachmentClient() error = %v", err)
+	}
+}
+
 func TestPinAttachmentClientMovesAnAlreadyPinnedClient(t *testing.T) {
 	daemon := startPinTestSimulation(t, pinPoolScenario)
 

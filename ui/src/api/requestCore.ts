@@ -1,4 +1,5 @@
 import { createSessionRefresh } from '@mustardseednetworks/auth-ui/refresh';
+import { CSRF_HEADER } from '@mustardseednetworks/auth-ui/session';
 import i18n from '../i18n';
 import { warnOnce } from '../utils/diagnostics';
 import { ApiError, NetworkError, TimeoutError } from './errors';
@@ -183,7 +184,7 @@ export async function buildRequestHeaders(path: string, init: RequestInit) {
     // joins a background report's in-flight token fetch must still sign the
     // operator out, and the background report itself must not.
     try {
-      headers.set('X-Csrf-Token', await fetchCSRFToken());
+      headers.set(CSRF_HEADER, await fetchCSRFToken());
     } catch (error) {
       if (error instanceof ApiError) {
         notifyIfAuthenticationFailed(error.status);
@@ -211,7 +212,7 @@ export async function sendBackgroundReport(path: string, payload: unknown): Prom
       Accept: 'application/json',
       'Content-Type': 'application/json',
     });
-    headers.set('X-Csrf-Token', await fetchCSRFToken());
+    headers.set(CSRF_HEADER, await fetchCSRFToken());
 
     await pageFetch(buildUrl(path), {
       method: 'POST',
@@ -271,7 +272,7 @@ function isStaleCSRFRejection(status: number, method: string | undefined, text: 
   return (
     status === 403 &&
     isStateChangingMethod(method) &&
-    parseApiError(text, status).field === 'X-CSRF-Token'
+    parseApiError(text, status).field?.toLowerCase() === CSRF_HEADER.toLowerCase()
   );
 }
 

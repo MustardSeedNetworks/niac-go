@@ -178,6 +178,7 @@ func (v *Validator) validateDevice(
 	v.validateSNMPTraps(device, prefix)
 	v.validateDNSRecords(device, prefix)
 	v.validateDHCPv4(device.DHCPConfig, prefix+".dhcp")
+	v.validateDHCPv6(device, prefix)
 	v.validateTTLConfig(device, prefix)
 	v.validateSNMPAccessList(device, prefix)
 	v.validateNetBIOSNames(device, prefix)

@@ -66,6 +66,13 @@ func (q *replyQueue) add(at time.Time, send func()) bool {
 	return start
 }
 
+// clear drops every reply that is still waiting.
+func (q *replyQueue) clear() {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	q.items = nil
+}
+
 // next returns the earliest reply once now has reached its deadline. Before
 // that it returns how long to wait, and with an empty queue it ends the drain.
 func (q *replyQueue) next(now time.Time) (func(), time.Duration, bool) {
@@ -88,8 +95,8 @@ func (q *replyQueue) next(now time.Time) (func(), time.Duration, bool) {
 	return head.send, 0, true
 }
 
-// deferReflect releases send after delay. The release is never early.
-func (h *UDPHandler) deferReflect(delay time.Duration, send func()) {
+// deferSend releases send after delay. The release is never early.
+func (h *UDPHandler) deferSend(delay time.Duration, send func()) {
 	at := time.Now().Add(delay)
 
 	h.proxyMu.Lock()

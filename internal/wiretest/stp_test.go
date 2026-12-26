@@ -108,7 +108,7 @@ func siteRoot(t *testing.T, cfg *config.Config, site string) *config.Device {
 	for index := range cfg.Devices {
 		device := &cfg.Devices[index]
 		if device.Properties["site"] == site && device.STPConfig != nil &&
-			device.STPConfig.BridgePriority == stpRootPrimaryPriority {
+			device.STPConfig.Priority() == stpRootPrimaryPriority {
 			return device
 		}
 	}

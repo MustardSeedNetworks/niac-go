@@ -19,10 +19,10 @@ import (
 func platformPolicyCommands() []*cobra.Command {
 	return []*cobra.Command{{
 		Use:   "record-approval",
-		Short: "Edit one approval for the niac service account (run by systemd)",
+		Short: "Edit one approval for the account niac (run by systemd)",
 		Long: `Read one request from the socket connection systemd passes on stdin (add,
 replace, remove or change, then INTERFACE=MODE policies), check it (the peer is
-the niac account, an interface it approves exists, the result is consistent)
+the account niac, an interface it approves exists, the result is consistent)
 and apply it to the root-owned attachment policy file.
 niac-attachment-approve@.service runs this as root for each connection on
 /run/niac-attachment-approve.sock; it is not run by hand.`,

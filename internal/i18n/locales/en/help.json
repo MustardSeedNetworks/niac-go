@@ -68,7 +68,7 @@
       "term": "Capability TLV"
     },
     "captureBuffer": {
-      "definition": "The daemon’s in-memory rolling pcap. Use `niac dump` to flush it to disk.",
+      "definition": "The recent frames that the daemon keeps in memory. `niac dump --pcap <file>` saves them.",
       "term": "Capture buffer"
     },
     "cdp": {
@@ -175,10 +175,6 @@
       "definition": "An SNMP \"trap with ack\" — the receiver must acknowledge receipt. Adds reliability.",
       "term": "Inform"
     },
-    "ipcSocket": {
-      "definition": "Unix-domain socket used by the niac CLI to talk to the running daemon. Default path `/tmp/niac.sock`.",
-      "term": "IPC socket"
-    },
     "iperf3": {
       "definition": "Network throughput-measurement protocol. NIAC speaks the control channel but does not perform real throughput tests.",
       "term": "iperf3"
@@ -196,7 +192,7 @@
       "term": "Lease"
     },
     "librarySource": {
-      "definition": "starter files ship with NIAC, bundle files come from the published content bundle (niac content install), and user files were added or edited locally.",
+      "definition": "starter files ship with NIAC, bundle files come from an installed content bundle (`niac content install --bundle <file>`), and user files were added or edited locally.",
       "term": "Library source"
     },
     "lldp": {
@@ -478,7 +474,7 @@
         "text": "Per-protocol debug levels"
       },
       "block2": {
-        "text": "Equivalent of the CLI's `--debug-arp` / `--debug-icmp` / `--debug-snmp` family of flags. Levels are applied to the running stack immediately."
+        "text": "Levels are applied to the running simulation immediately. When you start NIAC by hand, `niac daemon --debug 2` sets the level of all protocols."
       }
     },
     "device_config": {
@@ -516,7 +512,7 @@
     },
     "library_pcaps": {
       "block0": {
-        "text": "Shows every capture under `~/.niac/library/pcaps/`. Same ingress paths as the walk library: drop files directly or use `niac content install`."
+        "text": "Shows every capture under `~/.niac/library/pcaps/`. Same ingress paths as the walk library: drop files directly or use `niac content install --bundle <file>`."
       },
       "block1": {
         "text": "The Packets and Traffic pages will reuse this listing for their PCAP pickers — the unified library means a PCAP added here is visible everywhere the daemon needs to pick one without extra plumbing."
@@ -524,7 +520,7 @@
     },
     "library_walks": {
       "block0": {
-        "text": "Shows every `.walk` file under `~/.niac/library/walks/` (or `/var/lib/niac/library/walks/` on packaged installs). Drop files in directly, or run `niac content install` to fetch the published bundle for this binary's version."
+        "text": "Shows every `.walk` file under `~/.niac/library/walks/` (or `/var/lib/niac/library/walks/` on packaged installs). Drop files in directly, or install a content bundle: `niac content install --bundle <file>`. On Linux, the niac-content package of a NIAC release installs one."
       },
       "block1": {
         "text": "The SNMP section on the Device editor uses the same endpoint to populate its walk picker, so anything that shows up here is immediately selectable when configuring a device."

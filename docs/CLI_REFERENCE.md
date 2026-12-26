@@ -202,7 +202,7 @@ reload. A file
 anyone but root (SYSTEM or Administrators on Windows) could have written is
 ignored. Only an administrator can edit approvals through the daemon. A
 daemon running as root (SYSTEM on Windows) writes the file itself; the Linux
-package's daemon, which runs as the niac account, writes it through the root
+package's daemon, which runs as the account niac, writes it through the root
 helper behind niac-attachment-approve.socket.
 ```
 
@@ -261,7 +261,7 @@ niac attachment-policy list
 List the policies in the policy file. Policies passed to the daemon as flags
 are not in the file; 'GET /api/v1/attachment-policies' lists what the running
 daemon actually approved. On Linux the package makes /etc/niac readable only
-by root and the niac service account, so run it with sudo there.
+by root and the account niac, so run it with sudo there.
 ```
 
 Examples:
@@ -793,7 +793,7 @@ Flags:
 ```text
       --access-vlan int                 With --once, the VLAN for access or trunk mode
       --api-token string                API bearer token for automation (preferred: NIAC_API_TOKEN).
-      --attachment string               With --once, the logical attachment to bind
+      --attachment string               With --once, the logical attachment to bind (default: the scenario's only one)
       --attachment-mode string          With --once, the physical binding mode: direct, access or trunk (default "direct")
       --attachment-policy stringArray   Operator-approved physical attachment (repeatable): INTERFACE=direct, INTERFACE=access:VLAN, or INTERFACE=trunk:VLAN,.... Merged with the policy file (see 'niac attachment-policy').
       --cert-dir string                 Directory holding the self-signed cert and key (default: NIAC_CERT_DIR, else the installed service's certs directory, else certs/ in the working directory)
@@ -978,7 +978,7 @@ directory (/var/lib/niac/certs on Linux, /usr/local/niac/certs on macOS,
 %ProgramData%\NiAC\certs on Windows). It accepts it only from a directory that
 root, this user or the packaged service account owns and nobody else can
 write. It never looks in the current directory; name any other certificate
-with --cert. If nothing is found, start the niac service once so it generates
+with --cert. If nothing is found, start the NIAC service once so it generates
 its certificate.
 
 It prints what it trusted: the path, subject, SANs, SHA-256 fingerprint and
@@ -1003,7 +1003,7 @@ Flags:
 
 ```text
       --cert string         the PEM certificate to use (default: the one the product's service generated)
-      --new-certificate     delete the certificate the service generated, so it makes a new one when it restarts; every computer then has to trust the new one
+      --new-certificate     delete the certificate the service generated, so it makes a new one when it restarts, and stop trusting it on this computer; every computer then has to trust the new one
       --print-fingerprint   print the certificate's SHA-256 fingerprint and change nothing
       --uninstall           remove the certificate from the trust store
       --wait duration       how long to wait for the service to write its certificate before trusting it (default 0s)
@@ -1178,7 +1178,7 @@ text pattern, and can be streamed in real-time with the tail subcommand.
 Examples:
 
 ```bash
-# View recent logs
+# Show the log lines of the next two seconds
 niac logs tail
 
 # Stream logs in real-time
@@ -1206,7 +1206,8 @@ niac logs tail [flags]
 Stream logs from a running NIAC simulation in real-time.
 
 The tail command reads the daemon's live log stream over its HTTPS API and
-displays log messages. Use --follow to continuously stream new logs.
+displays log messages. The daemon keeps no earlier ones. Without --follow the
+command ends after two seconds, or when it has shown --count messages.
 
 Log levels (from most to least verbose):
   - debug: All messages including detailed debugging information
@@ -1222,7 +1223,7 @@ Flags:
 ```text
       --api string            Daemon API address (default: NIAC_API_URL, or the daemon on this host)
       --cacert string         Daemon certificate to trust (default: the local daemon's own, when visible)
-  -n, --count int             Number of recent logs to display (default: 100) (default 100)
+  -n, --count int             Without --follow, end after this many messages (default 100)
       --filter string         Filter logs by text pattern (case-insensitive)
   -f, --follow[=true|false]   Continuously stream new logs (like tail -f)
       --json[=true|false]     Output logs as JSON (one object per line)
@@ -1232,7 +1233,7 @@ Flags:
 Examples:
 
 ```bash
-# View recent logs (one-shot)
+# Show the log lines of the next two seconds
 niac logs tail
 
 # Stream logs continuously
@@ -1756,7 +1757,7 @@ niac scenario generate hospital -o hospital.yaml
 
 # Store it in the running daemon's library, then start it
 niac scenario generate hospital --save hospital
-niac simulation start -i en0 --config hospital.yaml --attachment cyberscope --attachment-mode direct
+niac simulation start -i en0 --config hospital.yaml --attachment-mode direct
 ```
 
 ### `niac scenario list`
@@ -2003,7 +2004,7 @@ Flags:
 
 ```text
       --access-vlan uint16       The VLAN for access or trunk mode
-      --attachment string        Attachment name from the scenario
+      --attachment string        Attachment name from the scenario (default: its only one)
       --attachment-mode string   Physical binding mode: direct, access, or trunk (default: the interface's only approved policy)
       --config string            Managed scenario configuration path
   -i, --interface string         Physical network interface (default: the only one the daemon approves)
@@ -2051,7 +2052,8 @@ Start a managed scenario through the daemon's simulation registry.
 Name a scenario, a pack or a library network ("niac list scenarios" shows
 them), or give a configuration file with --config. Without --session it runs as
 the session "default". Without --interface it runs on the interface the daemon
-approves, when that is only one.
+approves, when that is only one. A scenario with several attachments needs
+--attachment with the name of one.
 
 An interface the daemon's attachment policy does not approve yet must be
 approved by an administrator first. On a terminal you are asked once; a script
@@ -2073,7 +2075,7 @@ Flags:
 ```text
       --access-vlan uint16               The VLAN for access or trunk mode
       --approve-interface[=true|false]   Approve the interface for simulated traffic if the daemon does not yet (run on the daemon's host; an API token cannot)
-      --attachment string                Attachment name from the scenario
+      --attachment string                Attachment name from the scenario (default: its only one)
       --attachment-mode string           Physical binding mode: direct, access, or trunk (default: the interface's only approved policy)
       --config string                    Managed scenario configuration path
   -i, --interface string                 Physical network interface (default: the only one the daemon approves)
@@ -2448,7 +2450,7 @@ version's release is verified too, so a failed update rolls back without the
 network: the data directory is copied first and restored with the previous
 version if the new one does not report itself healthy within 60 seconds. Only
 a newer version is ever installed. An installed niac-content package is
-updated to the same release; if that fails, niac is still updated, the
+updated to the same release; if that fails, NIAC is still updated, the
 content stays as it was, and the outcome says why.
 
 An update never stops a running simulation. Run by hand, it says so and
@@ -2660,7 +2662,7 @@ message names the command to use.
 - `--duration <d>` - How long to run before stopping (0 runs until interrupted)
 - `--debug, -d <level>` - Log verbosity: 0 quiet, 1 normal, 2 verbose, 3 trace
 - `--session-id <id>` - Session identifier to run under
-- `--attachment <name>` - Logical attachment to bind
+- `--attachment <name>` - Logical attachment to bind; not needed when the scenario has only one
 - `--attachment-mode <mode>` - Physical binding mode: direct, access or trunk
 - `--access-vlan <id>` - VLAN for access or trunk mode
 

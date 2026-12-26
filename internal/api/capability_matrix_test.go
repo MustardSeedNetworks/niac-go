@@ -27,6 +27,10 @@ func unauthoredProtocols() map[string]string {
 		"EDPConfig": "P5-9: vendor-specific, deliberately unauthored for v1",
 		"FDPConfig": "P5-9: vendor-specific, deliberately unauthored for v1",
 
+		// The packs' routers advertise a prefix for clients to make their own
+		// address from.
+		"DHCPv6Config": "the packs' IPv6 clients use router advertisements",
+
 		// A pack cannot know the address of the operator's collector.
 		"FlowExportConfig": "needs the operator's own collector address",
 

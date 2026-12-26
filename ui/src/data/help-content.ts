@@ -57,7 +57,7 @@ export interface Parameter {
 }
 
 export interface ConfigField {
-  /** Dotted YAML path, e.g. `lldp.system_name`. */
+  /** Dotted YAML path from the top of the config, e.g. `devices[].lldp.ttl`. */
   path: string;
   type: string;
   defaultValue: string;
@@ -149,9 +149,10 @@ STP, an IoT host stays minimal.`,
 Layer 2 protocols (ARP, LLDP, CDP, EDP, FDP, STP) make the device discoverable
 to neighbors. Layer 3 (ICMPv4, ICMPv6, IPv4, IPv6) make it reachable.
 Application-layer handlers (DHCPv4, DHCPv6, DNS, HTTP, FTP, NetBIOS, SNMP,
-iperf3) make it useful to a tool that's poking it. All handlers share a common
+iperf3) make it useful to a tool that's poking it. Most handlers share a common
 shape: a YAML block keyed by the protocol name with \`enabled: true\` and
-protocol-specific fields.`,
+protocol-specific fields. DHCPv4 and DNS have no switch of their own: the block
+turns them on.`,
     items: [
       'proto-arp',
       'proto-icmpv4',
@@ -187,8 +188,8 @@ protocol-specific fields.`,
     description: `NIAC isn’t just one device per process — a single YAML
 config can describe a small network of simulated devices that share a single
 host interface. Topology features include VLAN tagging on a per-device basis,
-trunk ports carrying multiple VLANs, LACP-bonded port-channels, and a graph
-visualization in the web UI that derives links from LLDP/CDP neighbor entries.`,
+trunk ports carrying multiple VLANs, port-channels, and a graph
+visualization in the web UI that draws the links declared in \`trunk_ports\`.`,
     items: ['topo-vlan', 'topo-trunk', 'topo-portchannel', 'topo-graph'],
     whenToUse:
       'Modeling something more interesting than a single device — a simulated access switch with three downstream IoT devices, a multi-VLAN core router, etc.',
@@ -197,14 +198,12 @@ visualization in the web UI that derives links from LLDP/CDP neighbor entries.`,
     id: 'commands',
     name: 'Commands',
     fullName: 'NIAC CLI Subcommands',
-    summary: 'Every command the niac binary exposes.',
-    description: `NIAC is a single binary with a Cobra-based CLI. Top-level
-subcommands cover the full lifecycle: \`init\`/\`generate\`/\`scenario\` for
-creating configs, \`validate\` for checking them, \`daemon\`/\`run\`
-for executing simulations, \`status\`/\`monitor\`/\`logs\`/\`dump\` for observing a
-running daemon, \`neighbors\` for the LLDP/CDP
-table, \`analyze-pcap\`/\`analyze-walk\`/\`sanitize\` for offline tools, and
-\`topology\`/\`service\`/\`man\`/\`completion\` for housekeeping.`,
+    summary: 'Every command of NIAC.',
+    description: `NIAC is a single program. \`niac init\`, \`niac config generate\` and
+\`niac scenario\` create configs, \`niac validate\` checks them, and \`niac daemon\`
+runs simulations. \`niac status\`, \`niac monitor\`, \`niac logs tail\`, \`niac dump\`,
+\`niac neighbors\` and \`niac topology export\` read from a running daemon.
+\`niac analyze-pcap\`, \`niac analyze-walk\` and \`niac sanitize\` work on files.`,
     items: [
       'cmd-daemon',
       'cmd-daemon-once',
@@ -271,7 +270,7 @@ const deviceItems: HelpItem[] = [
     category: 'devices',
     summary: 'Simulates an L3 router with full discovery and management protocols.',
     techDesc:
-      'A router persona enables ARP, ICMPv4/v6, LLDP (capabilities: bridge, router), CDP (capabilities: Router, Switch, IGMP), and SNMP by default. Typical configs add multiple IPs to model multiple subnets and enable cold-start or link-state notifications.',
+      'A router persona enables ARP, ICMPv4/v6, and LLDP (capabilities: bridge, router) by default. CDP (capabilities: Router, IGMP) runs once it is enabled, and SNMP once the device has a community or SNMPv3 users. Typical configs add multiple IPs to model multiple subnets and enable cold-start or link-state notifications.',
     laymanDesc:
       'The "router" type tells NIAC to act like a Cisco-style routing box — it shows up in LLDP and CDP as a router, answers pings on every configured IP, and responds to SNMP polls for the standard router OIDs.',
     whenToUse:
@@ -296,30 +295,26 @@ const deviceItems: HelpItem[] = [
         description: 'One or more IPv4 / IPv6 addresses the router answers on.',
         example: 'ips: ["10.0.0.1", "192.168.1.1"]',
       },
-      {
-        path: 'devices[].lldp.capabilities',
-        type: 'string[]',
-        defaultValue: '["bridge", "router"]',
-        required: false,
-        description: 'LLDP system capabilities advertised by the router.',
-        example: 'capabilities: ["bridge", "router"]',
-      },
     ],
     metrics: [],
     examples: [
       {
-        desc: 'Minimal router persona',
-        command: 'niac scenario use router router.yaml && sudo niac daemon --once en0 router.yaml',
+        desc: 'Write a config with one router and one switch',
+        command: 'niac scenario use basic-network router.yaml',
+      },
+      {
+        desc: 'Run it on en0',
+        command: 'sudo niac daemon --once en0 router.yaml --attachment-policy en0=direct',
       },
       {
         desc: 'Validate a router config before running it',
         command: 'niac validate router.yaml',
-        output: 'OK: 1 device(s), 5 protocol handler(s), 0 warnings',
+        output: '✓ Configuration is valid: router.yaml',
       },
     ],
     tips: [
       'Use a non-routable MAC OUI (00:1A:2B:…) to avoid colliding with anything real.',
-      'Pair with `snmp.traps.enabled: true` to drive trap-receiver testing.',
+      'Pair with `snmp_agent.traps.enabled: true` to drive trap-receiver testing.',
       'Add at least one IP per VLAN you want the router to "own".',
     ],
     seeAlso: ['device-switch', 'proto-snmpv2c', 'proto-lldp', 'topo-vlan'],
@@ -331,7 +326,7 @@ const deviceItems: HelpItem[] = [
     category: 'devices',
     summary: 'Simulates an L2/L3 switch with STP, VLAN tagging, and discovery.',
     techDesc:
-      'A switch persona enables ARP, ICMP, STP (with bridge priority and root selection), LLDP/CDP (capabilities: bridge), and SNMP. Per-port configuration supports VLAN tagging, native VLAN, duplex, and port roles.',
+      'A switch persona enables ARP, ICMP and LLDP (capabilities: bridge, router) by default. STP (with bridge priority and root election) and CDP run once they are enabled, and SNMP once the device has a community or SNMPv3 users. Trunk ports carry tagged VLANs and one untagged, native VLAN.',
     laymanDesc:
       'The "switch" type makes NIAC act like a managed L2 switch. It runs spanning-tree, tags VLAN traffic, advertises bridge capabilities to neighbors, and answers SNMP for switch-style OIDs (bridge MIB, RFC 2674, etc.).',
     whenToUse:
@@ -357,23 +352,27 @@ const deviceItems: HelpItem[] = [
         example: 'bridge_priority: 4096',
       },
       {
-        path: 'devices[].lldp.vlan_id',
+        path: 'devices[].trunk_ports[].native_vlan',
         type: 'integer',
-        defaultValue: '0',
+        defaultValue: 'none',
         required: false,
-        description: 'Native VLAN advertised in LLDP TLV.',
-        example: 'vlan_id: 100',
+        description: 'Untagged VLAN on a trunk port.',
+        example: 'trunk_ports:\n  - interface: Gi0/1\n    vlans: [10, 20]\n    native_vlan: 1',
       },
     ],
     metrics: [],
     examples: [
       {
-        desc: 'Spin up a single access switch',
-        command: 'niac scenario use switch switch.yaml && sudo niac daemon --once en0 switch.yaml',
+        desc: 'Write a config with one switch and one router',
+        command: 'niac scenario use basic-network switch.yaml',
+      },
+      {
+        desc: 'Run it on en0',
+        command: 'sudo niac daemon --once en0 switch.yaml --attachment-policy en0=direct',
       },
       {
         desc: 'Make this switch the STP root',
-        command: '# set bridge_priority lower than any other switch in the YAML',
+        command: '# devices[].stp: {enabled: true, bridge_priority: 4096}',
       },
     ],
     tips: [
@@ -407,29 +406,31 @@ const deviceItems: HelpItem[] = [
         example: 'type: firewall',
       },
       {
-        path: 'devices[].snmp.sys_descr',
+        path: 'devices[].snmp_agent.sysdescr',
         type: 'string',
-        defaultValue: '"NIAC firewall"',
+        defaultValue: 'from the walk file',
         required: false,
         description:
           'SNMP sysDescr string. Match a real vendor string to drive NMS device-type detection.',
-        example: 'sys_descr: "Palo Alto Networks PA-3220"',
+        example: 'snmp_agent:\n  community: public\n  sysdescr: "Palo Alto Networks PA-3220"',
       },
     ],
     metrics: [],
     examples: [
       {
         desc: 'Palo Alto-flavored firewall',
-        command: '# set snmp.sys_descr to a PA-series string and lldp.system_description likewise',
+        command:
+          '# devices[].snmp_agent: {community: public, sysdescr: "Palo Alto Networks PA-3220"}\n# devices[].lldp: {enabled: true, system_description: "Palo Alto Networks PA-3220"}',
       },
       {
         desc: 'Cisco ASA-flavored firewall',
-        command: '# set snmp.sys_descr: "Cisco Adaptive Security Appliance Software Version 9.16"',
+        command:
+          '# devices[].snmp_agent: {community: public, sysdescr: "Cisco Adaptive Security Appliance Software Version 9.16"}',
       },
     ],
     tips: [
-      'Real firewalls rarely run CDP — disable it for a more authentic shape.',
-      'Set sysObjectID to a vendor-appropriate OID to drive proper NMS device-type detection.',
+      'Real firewalls rarely run CDP — leave it off, as it is by default.',
+      'Set sysObjectID (1.3.6.1.2.1.1.2.0) to a vendor-appropriate OID with `snmp_agent.add_mibs` to drive proper NMS device-type detection.',
     ],
     seeAlso: ['device-router', 'proto-snmpv2c'],
   },
@@ -462,24 +463,24 @@ const deviceItems: HelpItem[] = [
         type: 'object[]',
         defaultValue: '[]',
         required: false,
-        description: 'Path/content pairs returned by the HTTP handler.',
-        example: 'endpoints: [{path: "/", content: "<h1>NIAC</h1>"}]',
+        description: 'Paths the HTTP server answers, each with its body.',
+        example: 'http:\n  enabled: true\n  endpoints:\n    - {path: "/", body: "<h1>NIAC</h1>"}',
       },
     ],
     metrics: [],
     examples: [
       {
-        desc: 'Web server with custom homepage',
-        command: 'niac scenario use server server.yaml && sudo niac daemon --once en0 server.yaml',
+        desc: 'Write a hospital network, which has servers, to a file to edit',
+        command: 'niac scenario generate hospital -o hospital.yaml',
       },
       {
         desc: 'Server with a JSON API',
         command:
-          '# set http.endpoints to [{path: "/api/v1/status", content: \'{"ok":true}\', headers: {Content-Type: application/json}}]',
+          '# devices[].http: {enabled: true, endpoints: [{path: "/api/v1/status", content_type: application/json, body: \'{"ok":true}\'}]}',
       },
     ],
     tips: [
-      'Set `server_header` on the HTTP block to mimic Apache/nginx/IIS.',
+      'Set `server_name` in the `http` block to mimic Apache/nginx/IIS.',
       'NetBIOS makes the host show up in Windows network browsing — enable it for Windows-server feel.',
     ],
     seeAlso: ['proto-http', 'proto-netbios', 'proto-ftp'],
@@ -512,11 +513,11 @@ const deviceItems: HelpItem[] = [
     examples: [
       {
         desc: 'Win10 workstation with NetBIOS',
-        command: '# devices[].netbios.enabled: true; devices[].netbios.name: "WORKSTATION-01"',
+        command: '# devices[].netbios: {enabled: true, name: "WORKSTATION-01"}',
       },
       {
         desc: 'Mac workstation, no NetBIOS',
-        command: '# devices[].netbios.enabled: false (default for workstation)',
+        command: '# leave the netbios block out: it is off by default',
       },
     ],
     tips: [
@@ -532,7 +533,7 @@ const deviceItems: HelpItem[] = [
     category: 'devices',
     summary: 'Wi-Fi AP: LLDP-advertised, SNMP for radio OIDs.',
     techDesc:
-      'AP persona advertises LLDP capability `wlan-access-point` with optional management-address TLV, runs CDP with `Host` capability, and exposes SNMP under wireless-specific MIBs (CISCO-LWAPP-AP-MIB / IEEE 802.11 MIB) when a walk file is supplied.',
+      'AP persona advertises LLDP capability `wlan-access-point` with its management address, runs CDP once it is enabled, and exposes SNMP under wireless-specific MIBs (CISCO-LWAPP-AP-MIB / IEEE 802.11 MIB) when a walk file is supplied.',
     laymanDesc:
       'The "ap" type makes NIAC look like a thin AP — advertises itself to the network as a Wi-Fi access point and answers wireless-controller polls.',
     whenToUse:
@@ -549,28 +550,29 @@ const deviceItems: HelpItem[] = [
         example: 'type: ap',
       },
       {
-        path: 'devices[].lldp.capabilities',
-        type: 'string[]',
-        defaultValue: '["wlan-access-point"]',
+        path: 'devices[].lldp.med.power',
+        type: 'object',
+        defaultValue: 'none',
         required: false,
-        description: 'LLDP capability TLV.',
-        example: 'capabilities: ["wlan-access-point"]',
+        description: 'PoE power the access point asks its switch for.',
+        example:
+          'lldp:\n  enabled: true\n  med:\n    device_type: endpoint_class1\n    power: {device_type: pd, priority: high, value_tenth_watts: 154}',
       },
     ],
     metrics: [],
     examples: [
       {
-        desc: 'Cisco Aironet 9120 AP',
-        command: 'niac scenario use ap ap.yaml && sudo niac daemon --once en0 ap.yaml',
+        desc: 'Write a warehouse network, which has access points, to a file to edit',
+        command: 'niac scenario generate warehouse -o warehouse.yaml',
       },
       {
         desc: 'AP with SNMP walk reflecting real radio counters',
-        command: '# devices[].snmp.walk_file: examples/device_walks/aironet-9120.walk',
+        command: '# devices[].snmp_agent: {community: public, walk_file: aironet-9120.walk}',
       },
     ],
     tips: [
       'Use a wireless OUI prefix (e.g. 00:1C:2D for Cisco) to look authentic.',
-      'Set `power_draw` in CDP to a sensible PoE value (e.g. 15.4 for 802.3af).',
+      'Set `lldp.med.power` to advertise the PoE power it draws: `value_tenth_watts: 154` is 15.4 W (802.3af).',
     ],
     seeAlso: ['proto-lldp', 'proto-snmpv2c'],
   },
@@ -595,25 +597,24 @@ const deviceItems: HelpItem[] = [
         type: 'string',
         defaultValue: '"host"',
         required: true,
-        description: 'Bare-minimum host persona; built-in scenarios name this `iot`.',
+        description: 'Bare-minimum host persona; `iot` marks an IoT device.',
         example: 'type: host',
       },
     ],
     metrics: [],
     examples: [
       {
-        desc: 'Temperature sensor with /data endpoint',
-        command: 'niac scenario use iot sensor.yaml && sudo niac daemon --once en0 sensor.yaml',
+        desc: 'Write a hospital network, which has IoT devices, to a file to edit',
+        command: 'niac scenario generate hospital -o hospital.yaml',
       },
       {
-        desc: 'Fifty bare endpoints for scanner stress test',
-        command:
-          'niac config generate scan-targets.yaml  # accept defaults, set device count to 50',
+        desc: 'Up to 20 endpoints for a scanner test, one question at a time',
+        command: 'niac config generate scan-targets.yaml',
       },
     ],
     tips: [
       'Skip SNMP — most IoT devices don’t run it and silence on UDP/161 is more realistic.',
-      'Use station-only LLDP capability if you enable LLDP at all.',
+      'If you enable LLDP at all, NIAC advertises the station-only capability for a host.',
     ],
     seeAlso: ['proto-arp', 'proto-icmpv4', 'proto-http'],
   },
@@ -624,9 +625,9 @@ const deviceItems: HelpItem[] = [
     category: 'devices',
     summary: 'Catch-all device with no opinionated defaults.',
     techDesc:
-      'The `unknown` type disables all type-driven defaults. Every protocol must be explicitly enabled. Use it when you want full control or when modeling something that doesn’t fit standard archetypes (e.g. an industrial PLC, a smart TV, a printer).',
+      'A device without a `type` gets no type-driven defaults: apart from ARP and ICMP, every protocol must be enabled explicitly. Use it when you want full control or when modeling something that doesn’t fit standard archetypes (e.g. an industrial PLC or a smart TV).',
     laymanDesc:
-      'Pick "unknown" when none of the other types feel right and you want to opt in to each protocol by hand.',
+      'Leave the type out when none of the other types feel right and you want to opt in to each protocol by hand.',
     whenToUse: 'You’re modeling something specialized and want zero implicit behavior.',
     whenNotToUse: 'You want sensible defaults — use a more specific type.',
     parameters: [],
@@ -634,25 +635,26 @@ const deviceItems: HelpItem[] = [
       {
         path: 'devices[].type',
         type: 'string',
-        defaultValue: '"unknown"',
-        required: true,
-        description: 'No-defaults persona.',
-        example: 'type: unknown',
+        defaultValue: 'none',
+        required: false,
+        description:
+          'Leave it out for a device without a persona. `unknown` is not a value NIAC accepts.',
+        example: '# no type line',
       },
     ],
     metrics: [],
     examples: [
       {
-        desc: 'Network printer',
-        command: '# type: unknown, enable arp + icmp + snmp + http + ftp + netbios',
+        desc: 'Smart TV',
+        command: '# leave type out, and enable mdns and http',
       },
       {
         desc: 'PLC / industrial controller',
-        command: '# type: unknown, enable arp + icmp + minimal SNMP',
+        command: '# leave type out, and enable modbus or ethernet_ip',
       },
     ],
     tips: [
-      'If you find yourself enabling the same 5 protocols repeatedly with `unknown`, consider proposing a new persona type upstream.',
+      'If you find yourself enabling the same 5 protocols repeatedly for devices without a type, consider proposing a new persona type upstream.',
     ],
     seeAlso: ['device-iot', 'device-server'],
   },
@@ -670,7 +672,7 @@ const protocolItems: HelpItem[] = [
     category: 'protocols',
     summary: 'Maps IPv4 addresses to MAC addresses on the local link.',
     techDesc:
-      'NIAC answers ARP Requests (opcode 1) for any IPv4 address listed in the device’s `ips` and replies with the device’s `mac`. Gratuitous ARP is emitted at startup for each IP to seed neighbor caches. Both Ethernet II and 802.1Q-tagged ARP are handled when VLANs are configured.',
+      'NIAC answers ARP Requests (opcode 1) for any IPv4 address listed in the device’s `ips` and replies with the device’s `mac`. Both Ethernet II and 802.1Q-tagged ARP are handled when VLANs are configured.',
     laymanDesc:
       'ARP is how computers find each other’s hardware (MAC) addresses on a LAN. NIAC answers ARP "who-has X" questions for every IP you give it, so the rest of the network knows where to send packets.',
     whenToUse: 'Always. Without ARP, no IPv4 traffic reaches the simulated device.',
@@ -678,20 +680,13 @@ const protocolItems: HelpItem[] = [
     parameters: [],
     configFields: [
       {
-        path: 'devices[].arp.enabled',
-        type: 'boolean',
-        defaultValue: 'true',
-        required: false,
-        description: 'Enable ARP responder.',
-        example: 'arp:\n  enabled: true',
-      },
-      {
-        path: 'devices[].arp.gratuitous',
-        type: 'boolean',
-        defaultValue: 'true',
-        required: false,
-        description: 'Emit gratuitous ARP for each IP at startup.',
-        example: 'arp:\n  gratuitous: false',
+        path: 'devices[].ips',
+        type: 'string[]',
+        defaultValue: '[]',
+        required: true,
+        description:
+          'NIAC answers ARP for every IPv4 address listed here. ARP has no settings of its own.',
+        example: 'ips: ["10.0.0.1"]',
       },
     ],
     metrics: [
@@ -710,13 +705,9 @@ const protocolItems: HelpItem[] = [
     ],
     examples: [
       {
-        desc: 'Verify ARP works from another host',
-        command: 'arp -n 10.0.0.1   # after sudo niac daemon --once en0 router.yaml',
+        desc: 'Verify ARP works from another host, while NIAC runs router.yaml',
+        command: 'arp -n 10.0.0.1',
         output: '10.0.0.1   ether   00:1A:2B:3C:4D:01   C   en0',
-      },
-      {
-        desc: 'Disable gratuitous ARP (quieter startup)',
-        command: '# devices[].arp.gratuitous: false',
       },
     ],
     tips: [
@@ -763,9 +754,7 @@ const protocolItems: HelpItem[] = [
         output: '64 bytes from 10.0.0.1: icmp_seq=1 ttl=64 time=0.3 ms',
       },
     ],
-    tips: [
-      'TTL is set to the host kernel’s default; if you need a specific TTL value, raise an issue.',
-    ],
+    tips: ['The TTL of the device’s IPv4 packets is 64; set `icmp.ttl` for another value.'],
     seeAlso: ['proto-icmpv6', 'proto-arp'],
   },
   {
@@ -775,7 +764,7 @@ const protocolItems: HelpItem[] = [
     category: 'protocols',
     summary: 'IPv6 Echo + Neighbor Discovery (NS/NA).',
     techDesc:
-      'Handles ICMPv6 Echo Request (type 128) and the Neighbor Discovery suite: Neighbor Solicitation (135), Neighbor Advertisement (136), and Router Solicitation/Advertisement (133/134) where the device persona is a router. Replies use the correct multicast/unicast addresses and include the right options (target link-layer address).',
+      'Handles ICMPv6 Echo Request (type 128) and the Neighbor Discovery suite: Neighbor Solicitation (135), Neighbor Advertisement (136), and Router Solicitation/Advertisement (133/134) where the device has a `router_advertisement` block. Replies use the correct multicast/unicast addresses and include the right options (target link-layer address).',
     laymanDesc:
       'ICMPv6 is ICMP plus the IPv6 version of ARP, all rolled into one. Enable it for any device with an IPv6 address.',
     whenToUse: 'Any device with an IPv6 address — IPv6 stacks won’t reach the device without it.',
@@ -791,12 +780,14 @@ const protocolItems: HelpItem[] = [
         example: 'icmpv6:\n  enabled: true',
       },
       {
-        path: 'devices[].icmpv6.router_advertise',
-        type: 'boolean',
-        defaultValue: 'false',
+        path: 'devices[].icmpv6.router_advertisement',
+        type: 'object',
+        defaultValue: 'none',
         required: false,
-        description: 'On router persona, emit periodic Router Advertisements.',
-        example: 'icmpv6:\n  router_advertise: true',
+        description:
+          'Makes the device send Router Advertisements, at the period in seconds and with the prefixes given.',
+        example:
+          'icmpv6:\n  enabled: true\n  router_advertisement:\n    period: 60\n    lifetime: 1800\n    prefix_info:\n      - {prefix: "2001:db8:1::", prefix_length: 64, onlink: 1, auto: 1}',
       },
     ],
     metrics: [
@@ -888,7 +879,7 @@ const protocolItems: HelpItem[] = [
     category: 'protocols',
     summary: 'DHCPv4 server emulation with pools and options.',
     techDesc:
-      'NIAC answers DHCPv4 DISCOVER, REQUEST, INFORM, RELEASE, and DECLINE messages on UDP/67. Each device can host one or more pools defined by subnet, range, lease time, and DHCP options (gateway, DNS, NTP, vendor-specific, option 82 relay-agent info). Leases are kept in memory and persist for the daemon’s lifetime.',
+      'NIAC answers DHCPv4 DISCOVER, REQUEST, INFORM, RELEASE, and DECLINE messages on UDP/67. A device with a `dhcp` block is a server: it leases one pool of its own, more pools (`scopes`) to networks behind a relay, and offers options such as gateway, DNS, NTP, TFTP and boot file. A lease lasts 24 hours. Leases are kept in memory and persist for the daemon’s lifetime.',
     laymanDesc:
       'Makes the simulated device act like a DHCP server: real clients on the wire can ask it for an IP address and it will hand one out.',
     whenToUse:
@@ -898,44 +889,63 @@ const protocolItems: HelpItem[] = [
     parameters: [],
     configFields: [
       {
-        path: 'devices[].dhcp.enabled',
-        type: 'boolean',
-        defaultValue: 'false',
-        required: true,
-        description: 'Enable DHCPv4 server on this device.',
-        example: 'dhcp:\n  enabled: true',
-      },
-      {
-        path: 'devices[].dhcp.pools[].subnet',
-        type: 'string (CIDR)',
-        defaultValue: '',
-        required: true,
-        description: 'Subnet to serve.',
-        example: 'subnet: "192.168.1.0/24"',
-      },
-      {
-        path: 'devices[].dhcp.pools[].range',
-        type: '[string, string]',
-        defaultValue: '',
-        required: true,
-        description: 'Start / end of the address pool.',
-        example: 'range: ["192.168.1.100", "192.168.1.200"]',
-      },
-      {
-        path: 'devices[].dhcp.pools[].lease_time',
-        type: 'duration',
-        defaultValue: '"24h"',
+        path: 'devices[].dhcp.pool_start',
+        type: 'string (IPv4)',
+        defaultValue: 'none',
         required: false,
-        description: 'Lease duration.',
-        example: 'lease_time: "8h"',
+        description:
+          'First address of the pool. The pool must lie inside a network the config declares.',
+        example: 'dhcp:\n  pool_start: 192.168.1.100\n  pool_end: 192.168.1.200',
       },
       {
-        path: 'devices[].dhcp.pools[].options',
-        type: 'object',
-        defaultValue: '{}',
+        path: 'devices[].dhcp.pool_end',
+        type: 'string (IPv4)',
+        defaultValue: 'none',
         required: false,
-        description: 'DHCP options: router, dns_servers, domain_name, ntp_servers, etc.',
-        example: 'options:\n  router: 192.168.1.1\n  dns_servers: [8.8.8.8, 1.1.1.1]',
+        description: 'Last address of the pool. Give both ends or neither.',
+        example: 'pool_end: 192.168.1.200',
+      },
+      {
+        path: 'devices[].dhcp.subnet_mask',
+        type: 'string',
+        defaultValue: 'none',
+        required: false,
+        description: 'Subnet mask offered to clients (option 1).',
+        example: 'subnet_mask: 255.255.255.0',
+      },
+      {
+        path: 'devices[].dhcp.router',
+        type: 'string (IPv4)',
+        defaultValue: 'none',
+        required: false,
+        description: 'Default gateway offered to clients (option 3).',
+        example: 'router: 192.168.1.1',
+      },
+      {
+        path: 'devices[].dhcp.domain_name_servers',
+        type: 'string[]',
+        defaultValue: '[]',
+        required: false,
+        description: 'DNS servers offered to clients (option 6), at most eight.',
+        example: 'domain_name_servers: [192.168.1.53, 192.168.1.54]',
+      },
+      {
+        path: 'devices[].dhcp.client_leases',
+        type: 'object[]',
+        defaultValue: '[]',
+        required: false,
+        description: 'Fixed addresses for clients with a given MAC address.',
+        example:
+          'client_leases:\n  - {client_ip: 192.168.1.50, mac_addr_value: "00:1A:2B:3C:4D:05"}',
+      },
+      {
+        path: 'devices[].dhcp.scopes',
+        type: 'object[]',
+        defaultValue: '[]',
+        required: false,
+        description:
+          'Pools for networks the server has no interface on. Clients reach it through a router port with `dhcp_relay`.',
+        example: 'scopes:\n  - {pool_start: 10.20.0.100, pool_end: 10.20.0.200, router: 10.20.0.1}',
       },
     ],
     metrics: [
@@ -955,16 +965,18 @@ const protocolItems: HelpItem[] = [
     examples: [
       {
         desc: 'Minimal DHCP server',
-        command: '# devices[].dhcp.pools[0]: {subnet: 10.0.0.0/24, range: [10.0.0.50, 10.0.0.99]}',
+        command:
+          '# devices[].dhcp: {pool_start: 10.0.0.50, pool_end: 10.0.0.99, subnet_mask: 255.255.255.0, router: 10.0.0.1}',
       },
       {
         desc: 'DHCP with PXE options',
-        command: '# options:\n#   tftp_server: 10.0.0.250\n#   boot_filename: pxelinux.0',
+        command:
+          '# devices[].dhcp: {pool_start: 10.0.0.50, pool_end: 10.0.0.99, next_server_ip: 10.0.0.250, tftp_server_name: 10.0.0.250, bootfile_name: pxelinux.0}',
       },
     ],
     tips: [
       'On a shared LAN, prefer using `--dry-run` or running on `lo0` to avoid handing leases to coworkers’ laptops.',
-      'Option 82 (relay-agent) requires the server to be the relay target — set `relay_agent` on the device.',
+      'For clients in another network, set `dhcp_relay` on the router’s interface to an address of this server.',
     ],
     seeAlso: ['proto-dhcpv6', 'proto-dns'],
   },
@@ -975,9 +987,9 @@ const protocolItems: HelpItem[] = [
     category: 'protocols',
     summary: 'DHCPv6 stateful + stateless server.',
     techDesc:
-      'Answers DHCPv6 SOLICIT, REQUEST, RENEW, REBIND, CONFIRM, RELEASE, DECLINE, INFORMATION-REQUEST on UDP/547. Supports stateful (IA_NA, IA_TA, IA_PD) and stateless (options-only) modes.',
+      'Answers DHCPv6 SOLICIT, REQUEST, RENEW, REBIND, RELEASE, DECLINE, INFORMATION-REQUEST on UDP/547. Leases addresses (IA_NA) to clients that ask for one, and answers those that only want options.',
     laymanDesc: 'The IPv6 version of DHCP. Lets you simulate a DHCPv6 server.',
-    whenToUse: 'IPv6 environments that don’t use SLAAC, or PD (prefix delegation) testing.',
+    whenToUse: 'IPv6 environments that don’t use SLAAC.',
     whenNotToUse: 'IPv4-only or SLAAC-only IPv6.',
     parameters: [],
     configFields: [
@@ -990,19 +1002,29 @@ const protocolItems: HelpItem[] = [
         example: 'dhcpv6:\n  enabled: true',
       },
       {
-        path: 'devices[].dhcpv6.mode',
-        type: 'string',
-        defaultValue: '"stateful"',
+        path: 'devices[].dhcpv6.pools',
+        type: 'object[]',
+        defaultValue: '[]',
         required: false,
-        description: 'stateful or stateless.',
-        example: 'mode: stateless',
+        description: 'IPv6 address ranges handed out.',
+        example:
+          'dhcpv6:\n  enabled: true\n  pools:\n    - {network: "2001:db8:1::/64", range_start: "2001:db8:1::100", range_end: "2001:db8:1::1ff"}',
+      },
+      {
+        path: 'devices[].dhcpv6.dns_servers',
+        type: 'string[]',
+        defaultValue: '[]',
+        required: false,
+        description: 'DNS servers offered to clients.',
+        example: 'dns_servers: ["2001:db8:1::53"]',
       },
     ],
     metrics: [],
     examples: [
       {
         desc: 'Stateful DHCPv6 server',
-        command: '# devices[].dhcpv6: {enabled: true, mode: stateful, pools: [...]}',
+        command:
+          '# devices[].dhcpv6: {enabled: true, pools: [{network: "2001:db8:1::/64", range_start: "2001:db8:1::100", range_end: "2001:db8:1::1ff"}]}',
       },
     ],
     tips: ['DHCPv6 listens on UDP/547, not UDP/67 — don’t conflate them.'],
@@ -1013,32 +1035,39 @@ const protocolItems: HelpItem[] = [
     name: 'DNS',
     standard: 'RFC 1035',
     category: 'protocols',
-    summary: 'Authoritative DNS server with A, AAAA, PTR, CNAME, MX, TXT, SRV, NS, SOA.',
+    summary: 'DNS server with A, AAAA and PTR records.',
     techDesc:
-      'Answers DNS queries on UDP/53 (and optionally TCP/53 for large responses). NIAC serves only zones explicitly configured — it does not recurse or forward. Supports A, AAAA, PTR, CNAME, MX, TXT, SRV, NS, SOA records and DNSSEC-unsigned responses.',
+      'Answers DNS queries on UDP/53 from the records in the device’s `dns` block: A, AAAA and PTR. For a name without a record it asks its `forwarders`, if it has any.',
     laymanDesc:
       'Makes the device act like a small DNS server with whatever hostnames you tell it about.',
-    whenToUse:
-      'Spoofing internal hostnames for tooling tests, building reverse-PTR setups, or hosting an authoritative test zone.',
+    whenToUse: 'Spoofing internal hostnames for tooling tests, or building reverse-PTR setups.',
     whenNotToUse: 'You need a full recursive resolver — NIAC isn’t one.',
     parameters: [],
     configFields: [
       {
-        path: 'devices[].dns.enabled',
-        type: 'boolean',
-        defaultValue: 'false',
-        required: true,
-        description: 'Enable DNS server.',
-        example: 'dns:\n  enabled: true',
-      },
-      {
-        path: 'devices[].dns.zones',
+        path: 'devices[].dns.forward_records',
         type: 'object[]',
         defaultValue: '[]',
-        required: true,
-        description: 'Zones served by this DNS server.',
-        example:
-          'zones:\n  - name: "example.com"\n    records:\n      - {name: "www", type: A, value: "10.0.0.10"}',
+        required: false,
+        description:
+          'Names this server answers with an address (A, or AAAA for an IPv6 address). The name `*` answers every other name.',
+        example: 'dns:\n  forward_records:\n    - {name: www.example.com, ip: 10.0.0.10}',
+      },
+      {
+        path: 'devices[].dns.reverse_records',
+        type: 'object[]',
+        defaultValue: '[]',
+        required: false,
+        description: 'Addresses this server answers with a name (PTR).',
+        example: 'reverse_records:\n  - {name: www.example.com, ip: 10.0.0.10}',
+      },
+      {
+        path: 'devices[].dns.forwarders',
+        type: 'string[]',
+        defaultValue: '[]',
+        required: false,
+        description: 'Resolvers asked, in order, for a name without a record.',
+        example: 'forwarders: [10.0.0.53]',
       },
     ],
     metrics: [
@@ -1052,7 +1081,7 @@ const protocolItems: HelpItem[] = [
         name: 'dns_responses_sent',
         unit: 'count',
         goodRange: 'matches queries',
-        badMeaning: 'Records missing or zone unknown.',
+        badMeaning: 'Records missing.',
       },
     ],
     examples: [
@@ -1067,8 +1096,7 @@ const protocolItems: HelpItem[] = [
       },
     ],
     tips: [
-      'NIAC returns NXDOMAIN for any name outside configured zones — add a wildcard if you need a catch-all.',
-      'For DNSSEC, sign the zone with an external tool and serve the signed records.',
+      'NIAC returns NXDOMAIN for a name without a record — add a record named `*` if you need a catch-all.',
     ],
     seeAlso: ['proto-dhcpv4', 'proto-netbios'],
   },
@@ -1079,7 +1107,7 @@ const protocolItems: HelpItem[] = [
     category: 'protocols',
     summary: 'Link Layer Discovery Protocol — vendor-neutral L2 discovery.',
     techDesc:
-      'Emits LLDPDUs every 30s (configurable) to the LLDP multicast destination (01:80:c2:00:00:0e). Includes the mandatory TLVs (chassis ID, port ID, TTL, end-of-LLDPDU) plus configured optional TLVs (system name, system description, system capabilities, management address, VLAN ID, port description).',
+      'Emits LLDPDUs every 15s (configurable) to the LLDP multicast destination (01:80:c2:00:00:0e). Includes the mandatory TLVs (chassis ID, port ID, TTL, end-of-LLDPDU) plus port description, system name, system description, system capabilities and management address. The system name, the capabilities and the addresses come from the device’s `name`, `type` and `ips`.',
     laymanDesc:
       'LLDP is the standard way devices tell each other "hi, I’m Bob and I’m a router." Enable it so discovery tools can see the simulated device.',
     whenToUse:
@@ -1090,67 +1118,51 @@ const protocolItems: HelpItem[] = [
       {
         path: 'devices[].lldp.enabled',
         type: 'boolean',
-        defaultValue: 'false',
-        required: true,
-        description: 'Enable LLDP transmitter.',
-        example: 'lldp:\n  enabled: true',
-      },
-      {
-        path: 'devices[].lldp.system_name',
-        type: 'string',
-        defaultValue: 'device name',
+        defaultValue: 'on for routers, switches, access points, firewalls and phones',
         required: false,
-        description: 'System name TLV.',
-        example: 'system_name: "core-router-01"',
+        description: 'Enable LLDP transmitter. An `lldp` block without it turns LLDP off.',
+        example: 'lldp:\n  enabled: true',
       },
       {
         path: 'devices[].lldp.system_description',
         type: 'string',
-        defaultValue: '""',
+        defaultValue: 'names the device type',
         required: false,
         description: 'System description TLV.',
         example: 'system_description: "Cisco IOS XE 17.3"',
-      },
-      {
-        path: 'devices[].lldp.chassis_id',
-        type: 'string (MAC)',
-        defaultValue: 'device MAC',
-        required: false,
-        description: 'Chassis ID TLV.',
-        example: 'chassis_id: "00:1A:2B:3C:4D:01"',
-      },
-      {
-        path: 'devices[].lldp.port_id',
-        type: 'string',
-        defaultValue: 'interface name',
-        required: false,
-        description: 'Port ID TLV.',
-        example: 'port_id: "GigabitEthernet0/1"',
       },
       {
         path: 'devices[].lldp.ttl',
         type: 'integer (seconds)',
         defaultValue: '120',
         required: false,
-        description: 'TLV TTL.',
+        description: 'Seconds a neighbor keeps the advertisement.',
         example: 'ttl: 120',
       },
       {
-        path: 'devices[].lldp.capabilities',
-        type: 'string[]',
-        defaultValue: '[]',
+        path: 'devices[].lldp.port_description',
+        type: 'string',
+        defaultValue: 'from the port',
         required: false,
-        description:
-          'Capabilities TLV: bridge, router, repeater, wlan-access-point, telephone, docsis-cable-device, station-only, other.',
-        example: 'capabilities: ["bridge", "router"]',
+        description: 'Port description TLV.',
+        example: 'port_description: "GigabitEthernet0/1"',
       },
       {
-        path: 'devices[].lldp.management_addresses',
-        type: 'string[]',
-        defaultValue: '[]',
+        path: 'devices[].lldp.chassis_id_type',
+        type: 'string',
+        defaultValue: '"mac"',
         required: false,
-        description: 'Management addresses TLV.',
-        example: 'management_addresses: ["10.0.0.1"]',
+        description:
+          'What the chassis ID TLV holds: mac, local (the device name) or network_address.',
+        example: 'chassis_id_type: local',
+      },
+      {
+        path: 'devices[].lldp.advertise_interval',
+        type: 'integer (seconds)',
+        defaultValue: '15',
+        required: false,
+        description: 'Seconds between advertisements.',
+        example: 'advertise_interval: 30',
       },
     ],
     metrics: [
@@ -1191,7 +1203,7 @@ const protocolItems: HelpItem[] = [
     category: 'protocols',
     summary: 'Cisco Discovery Protocol — Cisco’s LLDP equivalent.',
     techDesc:
-      'Emits CDP frames every 60s to 01:00:0c:cc:cc:cc with SNAP encapsulation. Includes Device ID, Address, Port ID, Capabilities, Software Version, Platform, Native VLAN, Duplex, Power Available/Draw, and Management Address TLVs.',
+      'Emits CDP frames every 15s (configurable) to 01:00:0c:cc:cc:cc with SNAP encapsulation. Includes Device ID, Address, Port ID, Capabilities, Software Version and Platform TLVs. The device ID and the capabilities come from the device’s `name` and `type`.',
     laymanDesc:
       'CDP is what Cisco gear uses to talk to other Cisco gear. Enable it for any device pretending to be Cisco.',
     whenToUse: 'Simulating Cisco devices for a CDP-aware discovery tool.',
@@ -1205,14 +1217,6 @@ const protocolItems: HelpItem[] = [
         required: true,
         description: 'Enable CDP transmitter.',
         example: 'cdp:\n  enabled: true',
-      },
-      {
-        path: 'devices[].cdp.device_id',
-        type: 'string',
-        defaultValue: 'device name',
-        required: false,
-        description: 'Device ID TLV (DNS-style name).',
-        example: 'device_id: "core-router-01"',
       },
       {
         path: 'devices[].cdp.platform',
@@ -1231,12 +1235,28 @@ const protocolItems: HelpItem[] = [
         example: 'software_version: "IOS XE 17.3.5"',
       },
       {
-        path: 'devices[].cdp.capabilities',
-        type: 'string[]',
-        defaultValue: '[]',
+        path: 'devices[].cdp.port_id',
+        type: 'string',
+        defaultValue: 'from the port',
         required: false,
-        description: 'Capabilities: Router, Switch, IGMP, Host, Repeater, Bridge.',
-        example: 'capabilities: ["Router", "Switch"]',
+        description: 'Port ID TLV.',
+        example: 'port_id: "GigabitEthernet0/1"',
+      },
+      {
+        path: 'devices[].cdp.advertise_interval',
+        type: 'integer (seconds)',
+        defaultValue: '15',
+        required: false,
+        description: 'Seconds between advertisements.',
+        example: 'advertise_interval: 60',
+      },
+      {
+        path: 'devices[].cdp.holdtime',
+        type: 'integer (seconds)',
+        defaultValue: '180',
+        required: false,
+        description: 'Seconds a neighbor keeps the advertisement.',
+        example: 'holdtime: 180',
       },
     ],
     metrics: [],
@@ -1246,10 +1266,7 @@ const protocolItems: HelpItem[] = [
         command: 'show cdp neighbors detail',
       },
     ],
-    tips: [
-      'CDP and LLDP can coexist on the same device — enable both for max compatibility.',
-      'Power-draw fields matter only when the upstream device is PoE-aware.',
-    ],
+    tips: ['CDP and LLDP can coexist on the same device — enable both for max compatibility.'],
     seeAlso: ['proto-lldp', 'proto-edp', 'proto-fdp'],
   },
   {
@@ -1259,7 +1276,7 @@ const protocolItems: HelpItem[] = [
     category: 'protocols',
     summary: 'Extreme Discovery Protocol.',
     techDesc:
-      'Extreme’s pre-LLDP discovery protocol. Emits at 60s intervals with TLVs for VLAN, MAC, slot/port, version.',
+      'Extreme’s pre-LLDP discovery protocol. Emits at 30s intervals (configurable) with TLVs for VLAN, MAC, slot/port, version.',
     laymanDesc: 'Like CDP, but for Extreme Networks switches.',
     whenToUse: 'Simulating Extreme Networks devices.',
     whenNotToUse: 'Non-Extreme shop.',
@@ -1278,7 +1295,7 @@ const protocolItems: HelpItem[] = [
     examples: [
       {
         desc: 'Extreme-flavored device',
-        command: '# devices[].edp.enabled: true; vendor: extreme',
+        command: '# devices[].edp: {enabled: true, display_string: "Summit X440"}',
       },
     ],
     tips: ['EDP and LLDP coexist; if simulating modern Extreme gear use both.'],
@@ -1310,7 +1327,7 @@ const protocolItems: HelpItem[] = [
     examples: [
       {
         desc: 'Brocade ICX-flavored device',
-        command: '# devices[].fdp.enabled: true; cdp.enabled: false',
+        command: '# devices[].fdp: {enabled: true, platform: "ICX7150-24P"}',
       },
     ],
     tips: ['Modern Ruckus and Brocade gear runs LLDP too; turn that on for max compatibility.'],
@@ -1318,12 +1335,12 @@ const protocolItems: HelpItem[] = [
   },
   {
     id: 'proto-stp',
-    name: 'STP / RSTP / MSTP',
+    name: 'STP',
     standard: 'IEEE 802.1D / 802.1w / 802.1s',
     category: 'protocols',
     summary: 'Spanning Tree Protocol — loop prevention BPDUs.',
     techDesc:
-      'Emits BPDUs every hello-time (2s by default) to 01:80:c2:00:00:00. Supports classic STP (1D), RSTP (1w), and MSTP (1s) variants. Bridge priority + bridge ID drive root election; per-port roles (root, designated, alternate, backup) are derived.',
+      'Emits BPDUs every hello-time (2s by default) to 01:80:c2:00:00:00. `version` picks the protocol: classic STP (802.1D), RSTP (802.1w) or MSTP (802.1s, one region without further instances). The lowest bridge priority, then the lowest MAC address, wins the root election.',
     laymanDesc:
       'STP is what switches use to keep loops out of the network. NIAC can pretend to participate in STP so an STP-aware monitor sees the simulated switch.',
     whenToUse: 'Simulating switches in an STP-aware lab.',
@@ -1340,32 +1357,40 @@ const protocolItems: HelpItem[] = [
         example: 'stp:\n  enabled: true',
       },
       {
-        path: 'devices[].stp.mode',
-        type: 'string',
-        defaultValue: '"rstp"',
-        required: false,
-        description: 'stp | rstp | mstp.',
-        example: 'mode: rstp',
-      },
-      {
         path: 'devices[].stp.bridge_priority',
         type: 'integer',
         defaultValue: '32768',
         required: false,
-        description: 'Bridge priority. Lower wins root election. Must be a multiple of 4096.',
+        description:
+          'Bridge priority, a multiple of 4096 from 0 to 61440. The lowest wins the root election.',
         example: 'bridge_priority: 4096',
+      },
+      {
+        path: 'devices[].stp.version',
+        type: 'string (stp, rstp or mstp)',
+        defaultValue: 'stp',
+        required: false,
+        description: 'The spanning tree protocol the device runs.',
+        example: 'version: rstp',
+      },
+      {
+        path: 'devices[].stp.hello_time',
+        type: 'integer (seconds)',
+        defaultValue: '2',
+        required: false,
+        description: 'Seconds between BPDUs.',
+        example: 'hello_time: 2',
       },
     ],
     metrics: [],
     examples: [
       {
         desc: 'Make this device root bridge',
-        command: '# devices[].stp.bridge_priority: 0',
+        command: '# devices[].stp: {enabled: true, bridge_priority: 0}',
       },
     ],
     tips: [
       'BPDUs use a specific multicast destination — if the upstream switch has BPDU-guard, it will err-disable the port.',
-      'Use sub-second hellos only when targeting RSTP-aware monitoring.',
     ],
     seeAlso: ['device-switch'],
   },
@@ -1374,21 +1399,22 @@ const protocolItems: HelpItem[] = [
     name: 'SNMPv1',
     standard: 'RFC 1157',
     category: 'protocols',
-    summary: 'Original SNMP — community-string auth, GET/GETNEXT/SET/TRAP.',
+    summary: 'Original SNMP — community-string auth, GET/GETNEXT.',
     techDesc:
-      'Handles SNMPv1 PDUs (GetRequest, GetNextRequest, GetResponse, SetRequest, Trap). Listens on UDP/161; traps go to UDP/162. v1 uses 32-bit counters and lacks Inform.',
+      'Answers SNMPv1 requests (GetRequest, GetNextRequest, SetRequest) on UDP/161. v1 uses 32-bit counters and lacks Inform.',
     laymanDesc: 'The oldest version of SNMP. Some legacy gear still uses it.',
     whenToUse: 'Testing old NMS tooling that hard-codes v1.',
     whenNotToUse: 'Modern stacks — prefer v2c or v3.',
     parameters: [],
     configFields: [
       {
-        path: 'devices[].snmp.version',
+        path: 'devices[].snmp_agent.community',
         type: 'string',
-        defaultValue: '"v2c"',
-        required: false,
-        description: 'v1 | v2c | v3.',
-        example: 'version: v1',
+        defaultValue: 'none',
+        required: true,
+        description:
+          'Read-only community string. It turns on v1 and v2c together; there is no setting for the version.',
+        example: 'snmp_agent:\n  community: public',
       },
     ],
     metrics: [
@@ -1405,7 +1431,7 @@ const protocolItems: HelpItem[] = [
         command: 'snmpget -v 1 -c public 10.0.0.1 1.3.6.1.2.1.1.1.0',
       },
     ],
-    tips: ['v1 traps are unauthenticated and lossy — use only for tests that explicitly need v1.'],
+    tips: ['NIAC sends traps as v2c or v3, never as v1.'],
     seeAlso: ['proto-snmpv2c', 'proto-snmpv3'],
   },
   {
@@ -1417,45 +1443,54 @@ const protocolItems: HelpItem[] = [
     techDesc:
       'Handles v2c PDUs (GetRequest, GetNextRequest, GetBulkRequest, GetResponse, SetRequest, Trap, Inform). Walk-file mode: a single text file of `OID = TYPE: VALUE` lines is loaded at startup, and GET/GETNEXT/GETBULK walk it.',
     laymanDesc:
-      'The most common SNMP version. Uses a shared community string ("public" is the default but insecure).',
+      'The most common SNMP version. Uses a shared community string ("public" is the usual one, and insecure).',
     whenToUse: 'Almost always. Default SNMP version in NIAC.',
     whenNotToUse: 'You need authenticated / encrypted access — use v3.',
     parameters: [],
     configFields: [
       {
-        path: 'devices[].snmp.enabled',
+        path: 'devices[].snmp_agent.enabled',
         type: 'boolean',
-        defaultValue: 'false',
-        required: true,
-        description: 'Enable SNMP agent.',
-        example: 'snmp:\n  enabled: true',
-      },
-      {
-        path: 'devices[].snmp.community',
-        type: 'string',
-        defaultValue: '"public"',
+        defaultValue: 'true',
         required: false,
-        description: 'Read-only community string.',
-        example: 'community: "public"',
+        description: 'Set it to false to keep the block but not answer v1 and v2c.',
+        example: 'snmp_agent:\n  enabled: false',
       },
       {
-        path: 'devices[].snmp.walk_file',
+        path: 'devices[].snmp_agent.community',
+        type: 'string',
+        defaultValue: 'none',
+        required: true,
+        description:
+          'Read-only community string. Without one the device does not answer v1 and v2c.',
+        example: 'snmp_agent:\n  community: public',
+      },
+      {
+        path: 'devices[].snmp_agent.walk_file',
         type: 'path',
-        defaultValue: '""',
+        defaultValue: 'none',
         required: false,
         description: 'Path to an snmpwalk-format text file driving GET/GETNEXT.',
-        example: 'walk_file: "examples/device_walks/cisco-3850.walk"',
+        example: 'walk_file: "cisco-3850.walk"',
       },
       {
-        path: 'devices[].snmp.sys_descr',
+        path: 'devices[].snmp_agent.sysdescr',
         type: 'string',
-        defaultValue: '""',
+        defaultValue: 'from the walk file',
         required: false,
         description: 'sysDescr.0 value.',
-        example: 'sys_descr: "Cisco IOS XE Software"',
+        example: 'sysdescr: "Cisco IOS XE Software"',
       },
       {
-        path: 'devices[].snmp.traps.enabled',
+        path: 'devices[].snmp_agent.add_mibs',
+        type: 'object[]',
+        defaultValue: '[]',
+        required: false,
+        description: 'Single OIDs set on top of the walk.',
+        example: 'add_mibs:\n  - {oid: 1.3.6.1.2.1.1.6.0, type: STRING, value: "Rack 4"}',
+      },
+      {
+        path: 'devices[].snmp_agent.traps.enabled',
         type: 'boolean',
         defaultValue: 'false',
         required: false,
@@ -1463,7 +1498,7 @@ const protocolItems: HelpItem[] = [
         example: 'traps:\n  enabled: true',
       },
       {
-        path: 'devices[].snmp.traps.receivers',
+        path: 'devices[].snmp_agent.traps.receivers',
         type: 'string[]',
         defaultValue: '[]',
         required: false,
@@ -1484,7 +1519,7 @@ const protocolItems: HelpItem[] = [
       },
     ],
     tips: [
-      'Walk files from real devices give the most authentic responses — see `examples/device_walks/`.',
+      'Walk files from real devices give the most authentic responses — `niac list walks` shows the ones that come with NIAC.',
       'Use distinct community strings per device when simulating segregated environments.',
     ],
     seeAlso: ['proto-snmpv3', 'analysis-walk', 'cmd-analyze-walk'],
@@ -1496,32 +1531,42 @@ const protocolItems: HelpItem[] = [
     category: 'protocols',
     summary: 'SNMP with authentication and encryption.',
     techDesc:
-      'Handles SNMPv3 USM (User-Based Security Model) with MD5/SHA/SHA-224/SHA-256/SHA-384/SHA-512 auth and DES/3DES/AES-128/AES-192/AES-256 priv. Configure one or more users with their auth and priv passphrases. Engine ID is auto-derived per device.',
+      'Handles SNMPv3 USM (User-Based Security Model) with MD5/SHA/SHA-256/SHA-512 auth and DES/AES-128/AES-192/AES-256 priv. Configure one or more users with their auth and priv passwords. The engine ID comes from the device’s MAC address unless `engine_id` sets it.',
     laymanDesc: 'The secure version of SNMP — with usernames, passwords, and optional encryption.',
     whenToUse: 'Production-style testing where v2c’s plaintext community is unacceptable.',
     whenNotToUse: 'You just want to scrape a few OIDs quickly — v2c is simpler.',
     parameters: [],
     configFields: [
       {
-        path: 'devices[].snmp.v3_users',
+        path: 'devices[].snmpv3.enabled',
+        type: 'boolean',
+        defaultValue: 'false',
+        required: true,
+        description: 'Enable SNMPv3. It is independent of `snmp_agent`, which serves v1 and v2c.',
+        example: 'snmpv3:\n  enabled: true',
+      },
+      {
+        path: 'devices[].snmpv3.users',
         type: 'object[]',
         defaultValue: '[]',
-        required: false,
-        description: 'List of v3 users.',
+        required: true,
+        description:
+          'The v3 users. Authentication: none, md5, sha, sha256 or sha512. Encryption: none, des, aes, aes192 or aes256.',
         example:
-          'v3_users:\n  - name: admin\n    auth_protocol: SHA\n    auth_passphrase: "S3cret!"\n    priv_protocol: AES128\n    priv_passphrase: "Priv4te!"',
+          'snmpv3:\n  enabled: true\n  users:\n    - username: admin\n      auth_protocol: sha\n      auth_password: authpassphrase\n      priv_protocol: aes\n      priv_password: privpassphrase',
       },
     ],
     metrics: [],
     examples: [
       {
         desc: 'v3 walk with auth+priv',
-        command: 'snmpwalk -v 3 -u admin -a SHA -A S3cret! -x AES -X Priv4te! -l authPriv 10.0.0.1',
+        command:
+          'snmpwalk -v 3 -u admin -a SHA -A authpassphrase -x AES -X privpassphrase -l authPriv 10.0.0.1',
       },
     ],
     tips: [
       'Passphrases must be 8+ chars — v3 spec enforces it.',
-      'NIAC accepts authNoPriv too — leave priv_protocol empty.',
+      'NIAC accepts authNoPriv too — leave `priv_protocol` out.',
     ],
     seeAlso: ['proto-snmpv2c'],
   },
@@ -1532,7 +1577,7 @@ const protocolItems: HelpItem[] = [
     category: 'protocols',
     summary: 'Tiny HTTP/1.1 responder with configurable endpoints.',
     techDesc:
-      'Listens on TCP/80 (configurable). Returns canned content per path. Supports custom Server header, response status, and per-endpoint headers. No HTTPS — TLS termination is out of scope.',
+      'Listens on TCP/80. Returns canned content per path. Supports a custom Server header, and a status and content type per endpoint. No HTTPS — TLS termination is out of scope.',
     laymanDesc:
       'Makes the device act like a tiny web server. Give it paths and content — anything else returns 404.',
     whenToUse: 'Simulating IoT device UIs, server homepage banners, REST API stubs.',
@@ -1548,29 +1593,21 @@ const protocolItems: HelpItem[] = [
         example: 'http:\n  enabled: true',
       },
       {
-        path: 'devices[].http.port',
-        type: 'integer',
-        defaultValue: '80',
-        required: false,
-        description: 'TCP port to listen on.',
-        example: 'port: 8080',
-      },
-      {
-        path: 'devices[].http.server_header',
+        path: 'devices[].http.server_name',
         type: 'string',
-        defaultValue: '"NIAC/1.0"',
+        defaultValue: '"NIAC-Go/1.0.0"',
         required: false,
         description: 'Server: header value.',
-        example: 'server_header: "Apache/2.4.41"',
+        example: 'server_name: "Apache/2.4.41"',
       },
       {
         path: 'devices[].http.endpoints',
         type: 'object[]',
         defaultValue: '[]',
         required: false,
-        description: 'Endpoint list: path + content + headers + status.',
+        description: 'Endpoint list: path, method, status_code, content_type and body.',
         example:
-          'endpoints:\n  - {path: "/", content: "<h1>Hi</h1>"}\n  - {path: "/api", content: \'{"ok":true}\', headers: {Content-Type: application/json}}',
+          'endpoints:\n  - {path: "/", body: "<h1>Hi</h1>"}\n  - {path: "/api", content_type: application/json, body: \'{"ok":true}\'}',
       },
     ],
     metrics: [
@@ -1588,7 +1625,7 @@ const protocolItems: HelpItem[] = [
       },
       {
         desc: 'Mimic an nginx server',
-        command: '# http.server_header: "nginx/1.24.0"',
+        command: '# devices[].http: {enabled: true, server_name: "nginx/1.24.0"}',
       },
     ],
     tips: [
@@ -1733,13 +1770,13 @@ const protocolItems: HelpItem[] = [
     name: 'FTP',
     standard: 'RFC 959',
     category: 'protocols',
-    summary: 'FTP control-channel banner + minimal command set.',
+    summary: 'FTP server with a configurable banner and made-up files.',
     techDesc:
-      'Listens on TCP/21. Greets clients with a configurable banner and accepts USER / PASS / SYST / FEAT / QUIT — enough to satisfy banner-grabbing scanners. Data connections aren’t supported.',
+      'Listens on TCP/21. Greets clients with a configurable banner and lets the configured accounts in. Logged-in clients can list a directory, and download and upload files over active or passive data connections. The files are made up and uploads are thrown away.',
     laymanDesc:
       'Makes the device greet anything connecting to TCP/21 with a configurable FTP banner. Useful for tools that fingerprint by banner.',
     whenToUse: 'Banner-grabbing inventory tools, vulnerability scanner test fixtures.',
-    whenNotToUse: 'Real file transfer — NIAC’s FTP is a stub.',
+    whenNotToUse: 'Storing files — NIAC keeps none of them.',
     parameters: [],
     configFields: [
       {
@@ -1751,12 +1788,28 @@ const protocolItems: HelpItem[] = [
         example: 'ftp:\n  enabled: true',
       },
       {
-        path: 'devices[].ftp.banner',
+        path: 'devices[].ftp.welcome_banner',
         type: 'string',
-        defaultValue: '"220 NIAC FTP ready"',
+        defaultValue: 'names the device',
         required: false,
         description: '220-greeting banner.',
-        example: 'banner: "220 (vsFTPd 3.0.3)"',
+        example: 'welcome_banner: "220 (vsFTPd 3.0.3)"',
+      },
+      {
+        path: 'devices[].ftp.allow_anonymous',
+        type: 'boolean',
+        defaultValue: 'false',
+        required: false,
+        description: 'Let the accounts anonymous and ftp in with any password.',
+        example: 'allow_anonymous: true',
+      },
+      {
+        path: 'devices[].ftp.users',
+        type: 'object[]',
+        defaultValue: '[]',
+        required: false,
+        description: 'Accounts the server accepts.',
+        example: 'users:\n  - {username: backup, password: example, home_dir: /}',
       },
     ],
     metrics: [],
@@ -1797,7 +1850,7 @@ const topologyItems: HelpItem[] = [
       {
         path: 'devices[].vlan',
         type: 'integer (1-4094)',
-        defaultValue: '0',
+        defaultValue: 'none',
         required: false,
         description: 'IEEE 802.1Q VLAN tag.',
         example: 'vlan: 100',
@@ -1807,13 +1860,12 @@ const topologyItems: HelpItem[] = [
     examples: [
       {
         desc: 'Three devices, three VLANs',
-        command:
-          '# devices: [\n#   {name: a, vlan: 10, …},\n#   {name: b, vlan: 20, …},\n#   {name: c, vlan: 30, …}\n# ]',
+        command: '# devices[].vlan: 10\n# devices[].vlan: 20\n# devices[].vlan: 30',
       },
     ],
     tips: [
       'Upstream port must be a trunk allowing every VLAN you use.',
-      'Native VLAN traffic stays untagged — omit the field or set vlan: 0.',
+      'Native VLAN traffic stays untagged — omit the field.',
     ],
     seeAlso: ['topo-trunk', 'device-switch'],
   },
@@ -1845,42 +1897,50 @@ const topologyItems: HelpItem[] = [
   },
   {
     id: 'topo-portchannel',
-    name: 'Port-Channel (LACP)',
+    name: 'Port-Channel (LAG)',
     standard: 'IEEE 802.3ad / 802.1AX',
     category: 'topology',
-    summary: 'LACPDU emission for bonded uplink simulation.',
+    summary: 'Bundles interfaces of a device into one link.',
     techDesc:
-      'NIAC can emit LACPDUs on configured devices, advertising itself as part of a port-channel. Useful when a real upstream switch expects to see LACP partners on its bonded ports.',
-    laymanDesc: 'Makes NIAC participate in a Link Aggregation Group (LAG) with an upstream switch.',
-    whenToUse: 'Validating that an upstream switch accepts NIAC as an LACP partner.',
-    whenNotToUse: 'Single-link setups.',
+      'A `port_channels` entry bundles interfaces of a simulated device. A trunk port that names the bundle, for example `port-channel1`, draws it as one link in the topology view. NIAC sends no LACP frames, so a real switch does not form a bundle with it.',
+    laymanDesc: 'Shows several cables between two simulated devices as one link.',
+    whenToUse: 'Modeling a network whose switches are joined by a LAG.',
+    whenNotToUse: 'Testing LACP negotiation with a real switch.',
     parameters: [],
     configFields: [
       {
-        path: 'devices[].lacp.enabled',
-        type: 'boolean',
-        defaultValue: 'false',
+        path: 'devices[].port_channels[].id',
+        type: 'integer',
+        defaultValue: 'none',
         required: true,
-        description: 'Enable LACPDU emission.',
-        example: 'lacp:\n  enabled: true',
+        description: 'Number of the bundle. A trunk port names it as `port-channel1`.',
+        example: 'port_channels:\n  - id: 1\n    members: [Gi0/1, Gi0/2]\n    mode: active',
       },
       {
-        path: 'devices[].lacp.system_id',
-        type: 'string (MAC)',
-        defaultValue: 'device MAC',
+        path: 'devices[].port_channels[].members',
+        type: 'string[]',
+        defaultValue: '[]',
+        required: true,
+        description: 'Names of the device’s `interfaces` in the bundle.',
+        example: 'members: [Gi0/1, Gi0/2]',
+      },
+      {
+        path: 'devices[].port_channels[].mode',
+        type: 'string',
+        defaultValue: 'none',
         required: false,
-        description: 'LACP system ID.',
-        example: 'system_id: "00:1A:2B:3C:4D:01"',
+        description: 'LACP mode: active, passive or on.',
+        example: 'mode: active',
       },
     ],
     metrics: [],
     examples: [
       {
         desc: 'LACP-active device',
-        command: '# devices[].lacp: {enabled: true, mode: active}',
+        command: '# devices[].port_channels: [{id: 1, members: [Gi0/1, Gi0/2], mode: active}]',
       },
     ],
-    tips: ['LACP needs the host interface in bond / team mode — OS-level config is on you.'],
+    tips: ['An interface can belong to one bundle only.'],
     seeAlso: ['topo-trunk'],
   },
   {
@@ -1888,9 +1948,9 @@ const topologyItems: HelpItem[] = [
     name: 'Topology View',
     standard: 'NIAC web UI',
     category: 'topology',
-    summary: 'Derives a graph from LLDP/CDP neighbor entries.',
+    summary: 'Draws the devices and the links between them.',
     techDesc:
-      'The /topology page in the web UI builds a node-link graph: simulated devices are nodes, and edges are inferred from LLDP/CDP neighbor entries (both received and emitted). The graph updates over SSE as new neighbors are discovered.',
+      'The /topology page in the web UI builds a node-link graph: simulated devices are nodes, and edges are the `trunk_ports` that name a `remote_device`. Its Neighbors view lists what the daemon learned over LLDP, CDP, EDP and FDP.',
     laymanDesc: 'A live network diagram of the simulated topology.',
     whenToUse: 'Visualizing what the simulation looks like to a discovery tool.',
     whenNotToUse: 'You only run a single device with no neighbors.',
@@ -2009,7 +2069,7 @@ const commandItems: HelpItem[] = [
         required: true,
         techDesc: 'Path to a YAML config.',
         laymanDesc: 'The YAML file describing the simulated network.',
-        example: 'examples/complete-kitchen-sink.yaml',
+        example: 'router.yaml',
       },
       {
         name: 'duration',
@@ -2038,7 +2098,7 @@ const commandItems: HelpItem[] = [
     examples: [
       {
         desc: 'Run a router config on en0',
-        command: 'sudo niac daemon --once en0 examples/vendors/cisco-network.yaml',
+        command: 'sudo niac daemon --once en0 router.yaml --attachment-policy en0=direct',
       },
       {
         desc: 'Validate without binding',
@@ -2056,10 +2116,10 @@ const commandItems: HelpItem[] = [
     name: 'niac init',
     standard: 'niac CLI',
     category: 'commands',
-    summary: 'Interactive wizard — picks a built-in scenario and customizes it.',
+    summary: 'Write a small working config to start from.',
     techDesc:
-      'Walks the user through scenario selection (router / switch / ap / iot / server), persona naming, IP assignment, and writes a starting YAML. Faster than `generate` for "I just need something to run".',
-    laymanDesc: 'A friendly question-and-answer wizard that produces a working config file.',
+      'Writes the built-in scenario `basic-network`, one router and one switch, to a file and prints the next steps. Faster than `niac config generate` for "I just need something to run".',
+    laymanDesc: 'Gives you a small config file that works, to run or to edit.',
     whenToUse: 'First-time users, quick demos.',
     whenNotToUse: 'You already know exactly what you want — hand-write YAML.',
     parameters: [
@@ -2067,7 +2127,7 @@ const commandItems: HelpItem[] = [
         name: 'output-file',
         flag: '<positional>',
         type: 'path',
-        defaultValue: 'niac.yaml',
+        defaultValue: 'config.yaml',
         required: false,
         techDesc: 'Where the generated config is written.',
         laymanDesc: 'Output file name.',
@@ -2086,7 +2146,7 @@ const commandItems: HelpItem[] = [
         command: 'niac init lab-network.yaml',
       },
     ],
-    tips: ['You can always run it again — it doesn’t overwrite without prompting.'],
+    tips: ['You can run it again: it asks before it replaces a file.'],
     seeAlso: ['cmd-generate', 'cmd-scenario', 'cmd-validate'],
   },
   {
@@ -2096,10 +2156,10 @@ const commandItems: HelpItem[] = [
     category: 'commands',
     summary: 'More detailed interactive generator.',
     techDesc:
-      'Subcommand under `niac config`. Asks more questions than `init`: per-device protocol toggles, SNMP community strings, DHCP pools, DNS records. Produces a fully populated YAML.',
+      'Asks for the network, for 1 to 20 devices with type, name, IP and MAC address, and for the protocols of each one. Writes a complete YAML file.',
     laymanDesc: 'A longer wizard that builds a more complete config.',
-    whenToUse: 'You want every protocol option dialed in via prompts.',
-    whenNotToUse: 'Quick "give me a router" — use `init`.',
+    whenToUse: 'You want to choose the devices and their protocols by answering questions.',
+    whenNotToUse: 'Quick "give me a router" — use `niac init`.',
     parameters: [],
     configFields: [],
     metrics: [],
@@ -2119,20 +2179,20 @@ const commandItems: HelpItem[] = [
     category: 'commands',
     summary: 'Static validation of a YAML config.',
     techDesc:
-      'Parses the config, checks the schema, validates MAC/IP formats, looks for VLAN conflicts, checks that referenced walk files exist, and reports warnings + errors. Exit code 0 = clean, 1 = errors, 2 = warnings (with --strict).',
+      'Reads the config as a start does and reports errors and warnings: unknown fields, device names, MAC and IP addresses, DNS records, SNMP traps and protocol settings. Exit code 0 = valid, 1 = errors. Warnings do not change it.',
     laymanDesc: 'Catches typos and missing files before you run the simulation.',
     whenToUse: 'Pre-commit hook, CI pipeline, anywhere you commit YAML.',
     whenNotToUse: 'Never — always validate.',
     parameters: [
       {
-        name: 'strict',
-        flag: '--strict',
+        name: 'JSON output',
+        flag: '--json',
         type: 'bool',
         defaultValue: 'false',
         required: false,
-        techDesc: 'Treat warnings as errors.',
-        laymanDesc: 'Fail the run on any warning, not just errors.',
-        example: 'niac validate --strict my.yaml',
+        techDesc: 'Print the result, with every warning, as JSON.',
+        laymanDesc: 'A result that a script can read.',
+        example: 'niac validate --json my.yaml',
       },
     ],
     configFields: [],
@@ -2140,12 +2200,12 @@ const commandItems: HelpItem[] = [
     examples: [
       {
         desc: 'Basic validation',
-        command: 'niac validate examples/complete-kitchen-sink.yaml',
-        output: 'OK: 5 device(s), 17 protocol handler(s), 0 warnings',
+        command: 'niac validate router.yaml',
+        output: '✓ Configuration is valid: router.yaml',
       },
       {
-        desc: 'CI gate — warnings = failure',
-        command: 'niac validate --strict configs/*.yaml',
+        desc: 'Result for a script, one config at a time',
+        command: 'niac validate router.yaml --json',
       },
     ],
     tips: ['Pair with `niac config diff` to catch regressions when editing a config.'],
@@ -2156,10 +2216,10 @@ const commandItems: HelpItem[] = [
     name: 'niac scenario',
     standard: 'niac CLI',
     category: 'commands',
-    summary: 'Manage built-in scenarios.',
+    summary: 'Built-in scenarios and scenario packs.',
     techDesc:
-      'Subcommands: `scenario list` (show the built-in scenarios), `scenario use <name> <output>` (copy one into the cwd), `scenario show <name>` (print it to stdout), `scenario apply <name>` (validate and summarize it).',
-    laymanDesc: 'Browse the built-in starter configs and copy one into your project.',
+      '`niac scenario list` shows the built-in scenarios and the scenario packs. For a built-in scenario, `niac scenario use <name> <output>` writes it to a file, `niac scenario show <name>` prints it and `niac scenario apply <name>` checks and summarizes it. `niac scenario generate <pack>` prints a pack, a network of about 300 to 550 devices.',
+    laymanDesc: 'Browse the ready-made networks and copy one into your project.',
     whenToUse: 'Spinning up a new simulation.',
     whenNotToUse: 'You already have a config.',
     parameters: [],
@@ -2169,11 +2229,14 @@ const commandItems: HelpItem[] = [
       {
         desc: 'List built-in scenarios',
         command: 'niac scenario list',
-        output: 'router  switch  ap  iot  server  minimal  complete',
       },
       {
-        desc: 'Copy the router scenario locally',
-        command: 'niac scenario use router router.yaml',
+        desc: 'Write the small router and switch network to a file',
+        command: 'niac scenario use basic-network router.yaml',
+      },
+      {
+        desc: 'Write the hospital pack to a file',
+        command: 'niac scenario generate hospital -o hospital.yaml',
       },
     ],
     tips: [
@@ -2188,7 +2251,7 @@ const commandItems: HelpItem[] = [
     category: 'commands',
     summary: 'Show running-daemon state.',
     techDesc:
-      'Connects to the daemon’s IPC socket and prints: uptime, active interface, loaded config name, device count, active error injections, total packets RX/TX, per-protocol counters.',
+      'Asks the daemon over its HTTPS API and prints: whether a simulation runs, its interface and config, the device count, uptime, packets received and sent, and the version. Exit code 0 = a simulation is running, 1 = none is, 2 = the daemon could not be asked.',
     laymanDesc: 'Quick "is it running and what’s it doing?" check.',
     whenToUse: 'Sanity-check from a shell script.',
     whenNotToUse: 'You’re already in the web UI.',
@@ -2201,7 +2264,7 @@ const commandItems: HelpItem[] = [
         required: false,
         techDesc: 'Emit machine-readable JSON instead of a table.',
         laymanDesc: 'Get JSON instead of a pretty table.',
-        example: 'niac status --json | jq .uptime',
+        example: 'niac status --json | jq .uptime_seconds',
       },
     ],
     configFields: [],
@@ -2226,7 +2289,7 @@ const commandItems: HelpItem[] = [
     category: 'commands',
     summary: 'Stream live counters from a running daemon.',
     techDesc:
-      'Subscribes over IPC and prints stats every `--interval` (default 1s) in table / json / csv formats. Like `top` but for the NIAC simulation.',
+      'Asks the daemon over its HTTPS API and prints stats every `--interval` (default 1s) in table / json / csv formats. Like `top` but for the NIAC simulation.',
     laymanDesc: 'Watch the simulation’s packet counters live.',
     whenToUse: 'Tailing a running daemon, scripting metric collection.',
     whenNotToUse: 'You want long-term metrics — scrape `/metrics` from the HTTPS daemon.',
@@ -2276,24 +2339,24 @@ const commandItems: HelpItem[] = [
   },
   {
     id: 'cmd-logs',
-    name: 'niac logs',
+    name: 'niac logs tail',
     standard: 'niac CLI',
     category: 'commands',
-    summary: 'View or stream daemon logs.',
+    summary: 'Watch the daemon’s log.',
     techDesc:
-      'Two modes: `niac logs` shows recent log lines; `niac logs tail` streams new lines via SSE. Supports filtering by per-protocol log level.',
+      '`niac logs tail --follow` shows the daemon’s log lines as they are written. The daemon keeps no earlier ones; without `--follow` the command ends after two seconds. `--level` sets the lowest level shown, and `--filter` shows only the lines with a text.',
     laymanDesc: 'Like `tail -f` for the simulation.',
     whenToUse: 'Debugging a misbehaving handler.',
     whenNotToUse: 'You’re already in the web UI Logs page.',
     parameters: [
       {
         name: 'Lines',
-        flag: '-n',
+        flag: '-n, --count',
         type: 'integer',
         defaultValue: '100',
         required: false,
-        techDesc: 'Number of recent lines to show.',
-        laymanDesc: 'How many old lines to print.',
+        techDesc: 'Without `--follow`, end after this many lines.',
+        laymanDesc: 'How many lines to wait for.',
         example: '-n 1000',
       },
     ],
@@ -2301,12 +2364,12 @@ const commandItems: HelpItem[] = [
     metrics: [],
     examples: [
       {
-        desc: 'Last 100 lines',
-        command: 'niac logs',
+        desc: 'The lines of the next two seconds',
+        command: 'niac logs tail',
       },
       {
-        desc: 'Live tail',
-        command: 'niac logs tail',
+        desc: 'Watch until you press Ctrl-C',
+        command: 'niac logs tail --follow',
       },
     ],
     tips: ['Filter SNMP-only debug noise from the web UI Logs page — it has per-protocol toggles.'],
@@ -2319,20 +2382,30 @@ const commandItems: HelpItem[] = [
     category: 'commands',
     summary: 'Dump captured packets from a running daemon.',
     techDesc:
-      'Asks the daemon to flush its in-memory rolling capture buffer to a pcap file or stdout. Useful for grabbing the last N seconds of traffic without restarting tcpdump.',
-    laymanDesc: 'Save the recent packet traffic to a pcap file you can open in Wireshark.',
+      'Prints the packets of a running simulation as a hex dump. With `--pcap` it saves the frames that the daemon kept to a pcapng file instead, so you need no tcpdump started beforehand.',
+    laymanDesc: 'Look at recent packets, or save them to a file you can open in Wireshark.',
     whenToUse: 'You see something weird in the logs and want a packet capture, after the fact.',
     whenNotToUse: 'You knew you’d want a capture before starting — run tcpdump in parallel.',
     parameters: [
       {
-        name: 'Output',
-        flag: '-o, --output',
+        name: 'File',
+        flag: '--pcap',
         type: 'path',
-        defaultValue: 'dump.pcap',
+        defaultValue: '',
         required: false,
-        techDesc: 'pcap output path. `-` for stdout.',
+        techDesc: 'Save the kept frames to this pcapng file instead of printing packets.',
         laymanDesc: 'Where to write the capture.',
-        example: '-o /tmp/recent.pcap',
+        example: '--pcap recent.pcapng',
+      },
+      {
+        name: 'Session',
+        flag: '--session',
+        type: 'string',
+        defaultValue: 'the only one running',
+        required: false,
+        techDesc: 'The simulation to save with `--pcap`, if more than one runs.',
+        laymanDesc: 'Which simulation to save.',
+        example: '--session hospital',
       },
       {
         name: 'BPF filter',
@@ -2340,7 +2413,7 @@ const commandItems: HelpItem[] = [
         type: 'string',
         defaultValue: '',
         required: false,
-        techDesc: 'Standard BPF filter expression applied during dump.',
+        techDesc: 'BPF expression for the frames that `--pcap` saves.',
         laymanDesc: 'Only save matching packets.',
         example: '--filter "arp or icmp"',
       },
@@ -2349,17 +2422,15 @@ const commandItems: HelpItem[] = [
     metrics: [],
     examples: [
       {
-        desc: 'Quick dump',
-        command: 'niac dump -o /tmp/r.pcap',
+        desc: 'Save the kept frames for Wireshark',
+        command: 'niac dump --pcap recent.pcapng',
       },
       {
-        desc: 'Filtered dump piped to tshark',
-        command: 'niac dump --filter "udp and port 161" -o - | tshark -r -',
+        desc: 'Only the SNMP frames',
+        command: 'niac dump --pcap snmp.pcapng --filter "udp and port 161"',
       },
     ],
-    tips: [
-      'Capture buffer is bounded — increase the daemon’s capture size if you need more history.',
-    ],
+    tips: ['The daemon keeps a limited number of frames, so save them soon.'],
     seeAlso: ['cmd-analyze-pcap'],
   },
   {
@@ -2396,10 +2467,10 @@ const commandItems: HelpItem[] = [
     category: 'commands',
     summary: 'Summarize a pcap by protocol.',
     techDesc:
-      'Reads a pcap file (libpcap format) and emits per-protocol counts: how many ARP / ICMP / DNS / SNMP / DHCP / LLDP frames, plus per-device frame counts grouped by MAC.',
+      'Reads a capture file and counts its packets by protocol: ARP, LLDP, CDP, STP, IPv4, IPv6, TCP, UDP and applications. `--packets` lists every packet, and `--output` prints JSON or YAML.',
     laymanDesc:
       'Open a pcap and get a quick "what’s in here?" summary without firing up Wireshark.',
-    whenToUse: 'First-pass exploration of a capture, building a NIAC config from one.',
+    whenToUse: 'First look at a capture.',
     whenNotToUse: 'Deep packet-level debugging — use Wireshark.',
     parameters: [
       {
@@ -2418,8 +2489,7 @@ const commandItems: HelpItem[] = [
     examples: [
       {
         desc: 'Summarize a capture',
-        command: 'niac analyze-pcap captures/office.pcap',
-        output: 'ARP: 240   ICMP: 12   DNS: 88   SNMP: 4   LLDP: 30',
+        command: 'niac analyze-pcap office.pcap',
       },
     ],
     tips: [
@@ -2432,12 +2502,13 @@ const commandItems: HelpItem[] = [
     name: 'niac analyze-walk',
     standard: 'niac CLI',
     category: 'commands',
-    summary: 'Reconstruct a device from an SNMP walk.',
+    summary: 'Show what device an SNMP walk comes from.',
     techDesc:
-      'Parses an snmpwalk output file (OID = TYPE: VALUE lines) and extracts: sysDescr / sysName / sysLocation / sysContact, ifTable (interface names, speeds, status), lldpRemTable (neighbors), ipAddrTable (IPs). Emits a draft YAML device block.',
-    laymanDesc: 'Take a `snmpwalk` of a real device and produce a YAML config that mimics it.',
-    whenToUse: 'You have an SNMP walk and want NIAC to look just like that device.',
-    whenNotToUse: 'No SNMP available — use `analyze-pcap` instead.',
+      'Reads an snmpwalk output file (OID = TYPE: VALUE lines) and prints the device’s identity, its interfaces and its LLDP and CDP neighbors as YAML, JSON or text. The output is a report, not a NIAC config.',
+    laymanDesc: 'See which device a walk comes from and what is connected to it.',
+    whenToUse: 'Before you use a walk in a config.',
+    whenNotToUse:
+      'To simulate the device: name the walk in `devices[].snmp_agent.walk_file` instead.',
     parameters: [
       {
         name: 'walk-file',
@@ -2454,8 +2525,8 @@ const commandItems: HelpItem[] = [
     metrics: [],
     examples: [
       {
-        desc: 'Build a device config from a walk',
-        command: 'niac analyze-walk cisco-3850.walk > device.yaml',
+        desc: 'Write the report to a file',
+        command: 'niac analyze-walk cisco-3850.walk > report.yaml',
       },
     ],
     tips: [
@@ -2469,11 +2540,12 @@ const commandItems: HelpItem[] = [
     name: 'niac sanitize',
     standard: 'niac CLI',
     category: 'commands',
-    summary: 'Scrub identifying info from walks and configs.',
+    summary: 'Scrub identifying info from SNMP walks.',
     techDesc:
-      'Reads a walk or YAML and replaces real MACs / IPs / serial numbers / location strings with placeholders. Idempotent. Useful for sharing reproducer configs without leaking real-network data.',
-    laymanDesc: 'Remove identifying info (real IPs, MACs, hostnames) so the file is safe to share.',
-    whenToUse: 'Before posting a config / walk to a bug tracker or public repo.',
+      'Reads a walk file and writes a copy with other IP addresses, host names, domains, serial numbers, contacts, locations and community strings. The same address always gets the same replacement. MAC addresses, models and VLAN IDs stay. `--batch` does a whole folder, and `--check` only reports.',
+    laymanDesc:
+      'Remove identifying info (real IPs, host names, serial numbers) before you share a walk.',
+    whenToUse: 'Before posting a walk to a bug tracker or public repo.',
     whenNotToUse: 'You’re sharing inside a trusted team and want the originals.',
     parameters: [],
     configFields: [],
@@ -2481,7 +2553,7 @@ const commandItems: HelpItem[] = [
     examples: [
       {
         desc: 'Sanitize a walk file',
-        command: 'niac sanitize cisco-3850.walk > cisco-3850-sanitized.walk',
+        command: 'niac sanitize cisco-3850.walk cisco-3850-sanitized.walk',
       },
     ],
     tips: ['Eyeball the output before sharing — sanitizers can miss vendor-specific identifiers.'],
@@ -2489,12 +2561,12 @@ const commandItems: HelpItem[] = [
   },
   {
     id: 'cmd-topology',
-    name: 'niac topology',
+    name: 'niac topology export',
     standard: 'niac CLI',
     category: 'commands',
-    summary: 'Render the topology graph as text / JSON.',
+    summary: 'Export the topology graph of the running simulation.',
     techDesc:
-      'Produces a Graphviz DOT, ASCII art, or JSON representation of the running daemon’s topology.',
+      'Writes the running daemon’s topology as Graphviz DOT, JSON or YAML, to the terminal or with `--output` to a file.',
     laymanDesc: 'Like the web UI topology view, but in your terminal.',
     whenToUse: 'Headless reports, snapshots into documentation.',
     whenNotToUse: 'You’re already in the browser — use the web UI page.',
@@ -2503,9 +2575,9 @@ const commandItems: HelpItem[] = [
         name: 'Format',
         flag: '--format',
         type: 'string',
-        defaultValue: 'ascii',
+        defaultValue: 'dot',
         required: false,
-        techDesc: 'ascii | dot | json.',
+        techDesc: 'dot | json | yaml.',
         laymanDesc: 'Output format.',
         example: '--format dot',
       },
@@ -2514,15 +2586,15 @@ const commandItems: HelpItem[] = [
     metrics: [],
     examples: [
       {
-        desc: 'ASCII topology',
-        command: 'niac topology',
+        desc: 'JSON for a script',
+        command: 'niac topology export --format json',
       },
       {
-        desc: 'Graphviz dot',
-        command: 'niac topology --format dot | dot -Tpng -o topo.png',
+        desc: 'Picture, drawn by Graphviz',
+        command: 'niac topology export --format dot | dot -Tpng -o topo.png',
       },
     ],
-    tips: ['Pipe the dot output into Graphviz for nicer diagrams than the ASCII fallback.'],
+    tips: ['`dot` in the picture example is a program of Graphviz, which you install yourself.'],
     seeAlso: ['topo-graph'],
   },
   {
@@ -2559,7 +2631,7 @@ const commandItems: HelpItem[] = [
     category: 'commands',
     summary: 'Generate man pages.',
     techDesc: 'Writes Unix man pages for every subcommand into a target directory.',
-    laymanDesc: 'Produce manpages for the niac binary.',
+    laymanDesc: 'Produce the manual pages of NIAC.',
     whenToUse: 'Packaging NIAC into a .deb / .rpm / Homebrew formula.',
     whenNotToUse: 'Day-to-day use — the binary self-documents via `--help`.',
     parameters: [
@@ -2567,7 +2639,7 @@ const commandItems: HelpItem[] = [
         name: 'Output dir',
         flag: '--output',
         type: 'path',
-        defaultValue: './man',
+        defaultValue: 'docs/man',
         required: false,
         techDesc: 'Directory to write man pages into.',
         laymanDesc: 'Where the manpages go.',
@@ -2592,7 +2664,7 @@ const commandItems: HelpItem[] = [
     category: 'commands',
     summary: 'Generate shell-completion scripts.',
     techDesc: 'Emits completion for bash, zsh, fish, or powershell. Writes to stdout.',
-    laymanDesc: 'Get tab-completion for niac commands in your shell.',
+    laymanDesc: 'Get tab-completion for NIAC in your shell.',
     whenToUse: 'Once, when setting up a dev shell.',
     whenNotToUse: 'In CI.',
     parameters: [
@@ -2638,7 +2710,7 @@ const analysisItems: HelpItem[] = [
     category: 'analysis',
     summary: 'Counts and per-host summaries from a capture file.',
     techDesc:
-      'The analysis backend reads libpcap files, decodes Ethernet/802.1Q/IPv4/IPv6/TCP/UDP and the application protocols NIAC understands, then emits per-protocol counters and per-MAC frame totals. Optionally produces a draft YAML config inferred from the observed hosts.',
+      'Reads capture files, decodes Ethernet/802.1Q/IPv4/IPv6/TCP/UDP and the application protocols NIAC understands, and counts the packets of each.',
     laymanDesc: 'Open a pcap and see what protocols and devices are in it.',
     whenToUse: 'You have a capture from a real network and want to know what’s on it.',
     whenNotToUse: 'You want full packet decoding — use Wireshark.',
@@ -2663,19 +2735,20 @@ const analysisItems: HelpItem[] = [
     name: 'Walk Analysis',
     standard: 'niac analyze-walk',
     category: 'analysis',
-    summary: 'Build a NIAC device from an SNMP walk.',
+    summary: 'Show what device an SNMP walk comes from.',
     techDesc:
-      'Parses snmpwalk OID-by-OID output, identifies system / interface / neighbor MIBs, and reconstructs a device persona including sysDescr, ifTable, lldpRemTable, ipAddrTable.',
-    laymanDesc: 'Convert a real device’s SNMP walk into a config NIAC can simulate.',
-    whenToUse: 'Migrating real-device behavior into NIAC for offline testing.',
-    whenNotToUse: 'No SNMP access to the original — use `analyze-pcap` instead.',
+      'Reads the system, interface and neighbor tables of a walk and shows the device’s identity, its interfaces and its LLDP and CDP neighbors.',
+    laymanDesc: 'See which device a walk comes from and what is connected to it.',
+    whenToUse: 'Before you use a walk in a config.',
+    whenNotToUse:
+      'To simulate the device: name the walk in `devices[].snmp_agent.walk_file` instead.',
     parameters: [],
     configFields: [],
     metrics: [],
     examples: [
       {
-        desc: 'Walk → YAML',
-        command: 'niac analyze-walk cisco-3850.walk > cisco-3850.yaml',
+        desc: 'Write the report to a file',
+        command: 'niac analyze-walk cisco-3850.walk > report.yaml',
       },
       {
         desc: 'Web UI → SNMP Walks',
@@ -2690,9 +2763,9 @@ const analysisItems: HelpItem[] = [
     name: 'Sanitize',
     standard: 'niac sanitize',
     category: 'analysis',
-    summary: 'Strip identifying data from walks and configs.',
+    summary: 'Strip identifying data from SNMP walks.',
     techDesc:
-      'Replaces MAC addresses, IP addresses, hostnames, serial numbers, location strings, and contact strings with placeholder values. Designed to make a config / walk shareable without revealing real-network details.',
+      'Replaces IP addresses, host names, domains, serial numbers, contacts, locations and community strings in a walk. MAC addresses, models and VLAN IDs stay.',
     laymanDesc: 'Scrub a file so you can share it publicly.',
     whenToUse: 'Posting reproducer files to bug trackers, public repos, or external vendors.',
     whenNotToUse: 'Keep originals when working internally.',
@@ -2702,7 +2775,7 @@ const analysisItems: HelpItem[] = [
     examples: [
       {
         desc: 'Sanitize a walk',
-        command: 'niac sanitize router.walk > router-sanitized.walk',
+        command: 'niac sanitize router.walk router-sanitized.walk',
       },
     ],
     tips: [
@@ -2959,7 +3032,7 @@ export const faq: FAQEntry[] = [
     id: 'faq-without-root',
     question: 'Can I run NIAC without root?',
     answer:
-      'Not really. NIAC needs raw sockets to read Ethernet / IP frames directly. On Linux you can grant CAP_NET_RAW with `sudo setcap cap_net_raw+ep ./niac` so it runs as a normal user. On macOS you must `sudo niac …` (no capabilities system). On loopback (`lo0`) some tests work without privileges, but you’ll be limited to ICMP and certain UDP probes.',
+      'Not really. NIAC needs raw sockets to read Ethernet / IP frames directly. On Linux you can grant CAP_NET_RAW with `sudo setcap cap_net_raw+ep ./niac` so it runs as a normal user. On macOS run it as root (no capabilities system). On loopback (`lo0`) some tests work without privileges, but you’ll be limited to ICMP and certain UDP probes.',
     tags: ['security', 'permissions', 'linux', 'macos'],
   },
   {
@@ -2980,7 +3053,7 @@ export const faq: FAQEntry[] = [
     id: 'faq-capture-pcap',
     question: 'How do I capture and analyze a pcap?',
     answer:
-      'Three options. (1) Run tcpdump on the host interface in parallel: `sudo tcpdump -i en0 -w out.pcap`. (2) Use the daemon’s rolling capture buffer: `niac dump -o out.pcap` flushes the last N seconds. (3) In the web UI, open /packets and click "Save to PCAP". Once you have the file, run `niac analyze-pcap out.pcap` for a protocol summary.',
+      'Three options. (1) Run tcpdump on the host interface in parallel: `sudo tcpdump -i en0 -w out.pcap`. (2) Save the frames the daemon kept of a running simulation: `niac dump --session <session> --pcap out.pcapng`. (3) In the web UI, open /packets and click "Save .pcapng". Once you have the file, run `niac analyze-pcap <file>` for a protocol summary.',
     tags: ['pcap', 'capture', 'analyze'],
   },
   {
@@ -3001,21 +3074,21 @@ export const faq: FAQEntry[] = [
     id: 'faq-loopback',
     question: 'Can I test NIAC on loopback?',
     answer:
-      'Yes, run with `lo0` (macOS / BSD) or `lo` (Linux). The simulation runs end-to-end on the same host — useful for unit tests and demos. Most protocols work; some link-layer features (LACP, STP) make less sense because loopback isn’t a real bridge. Use `niac --dry-run lo0 my.yaml` to just validate without binding.',
+      'Yes, run with `lo0` (macOS / BSD) or `lo` (Linux). The simulation runs end-to-end on the same host — useful for unit tests and demos. Most protocols work; some link-layer features (STP) make less sense because loopback isn’t a real bridge. `niac validate my.yaml` checks a config without starting it.',
     tags: ['loopback', 'testing'],
   },
   {
     id: 'faq-validate',
     question: 'How do I validate my YAML before running?',
     answer:
-      'Run `niac validate path/to/config.yaml`. It parses the file, checks the schema, validates MAC / IP formats, looks for VLAN conflicts, confirms walk files exist, and reports warnings and errors. Use `--strict` to treat warnings as errors — useful in CI.',
+      'Run `niac validate path/to/config.yaml`. It reads the file as a start does and reports errors and warnings. It exits with 1 when there are errors, so a script can stop there.',
     tags: ['validate', 'yaml', 'ci'],
   },
   {
     id: 'faq-snmp-walk',
     question: 'How do I make NIAC respond like a specific vendor’s device?',
     answer:
-      'Run `snmpwalk -v 2c -c public REAL.DEVICE.IP` against the real device to produce a walk file, then set `devices[].snmp.walk_file: path/to/walk` in your YAML. NIAC will serve every OID the walk contains. Use `niac sanitize` first if you plan to share the walk publicly.',
+      'Run `snmpwalk -v 2c -c public REAL.DEVICE.IP` against the real device to produce a walk file, then set `devices[].snmp_agent.walk_file: path/to/walk` in your YAML. NIAC will serve every OID the walk contains. Use `niac sanitize` first if you plan to share the walk publicly.',
     tags: ['snmp', 'walk', 'vendor'],
   },
   {
@@ -3078,7 +3151,7 @@ export const faq: FAQEntry[] = [
     id: 'faq-walk-files',
     question: 'Where do I get realistic SNMP walk files?',
     answer:
-      'Three sources. (1) Walk a real device you own with `snmpwalk -v 2c -c public DEVICE > device.walk`. (2) Use the bundled examples in `examples/device_walks/`. (3) Community uploads to the NIAC content library (`niac content list`).',
+      'Three sources. (1) Walk a real device you own with `snmpwalk -v 2c -c public DEVICE > device.walk`. (2) Use the walks that come with NIAC (`niac list walks`). (3) Install a content bundle: `niac content install --bundle <file>`. On Linux, the niac-content package of a NIAC release installs one.',
     tags: ['snmp', 'walk', 'examples'],
   },
   {

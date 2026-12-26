@@ -358,12 +358,7 @@ func parseICMPv6Config(yamlIcmpv6 *converter.Icmpv6Config) *ICMPv6Config {
 }
 
 // parseDHCPv6Config parses DHCPv6 configuration from YAML.
-// Returns an empty DHCPv6Config if input is nil (not an error condition).
-func parseDHCPv6Config(yamlDhcpv6 *converter.Dhcpv6Config) *DHCPv6Config {
-	if yamlDhcpv6 == nil {
-		return &DHCPv6Config{}
-	}
-
+func parseDHCPv6Config(yamlDhcpv6 converter.Dhcpv6Config, device string) (*DHCPv6Config, error) {
 	dhcpv6Cfg := &DHCPv6Config{
 		Enabled:           yamlDhcpv6.Enabled,
 		Pools:             make([]DHCPv6Pool, 0),
@@ -374,13 +369,7 @@ func parseDHCPv6Config(yamlDhcpv6 *converter.Dhcpv6Config) *DHCPv6Config {
 		SIPDomains:        yamlDhcpv6.SIPDomains,
 	}
 
-	if dhcpv6Cfg.PreferredLifetime == 0 {
-		dhcpv6Cfg.PreferredLifetime = DefaultDHCPv6PreferredLifetime
-	}
-
-	if dhcpv6Cfg.ValidLifetime == 0 {
-		dhcpv6Cfg.ValidLifetime = DefaultDHCPv6ValidLifetime
-	}
+	dhcpv6Cfg.FillLifetimes()
 
 	for _, pool := range yamlDhcpv6.Pools {
 		dhcpv6Cfg.Pools = append(dhcpv6Cfg.Pools, DHCPv6Pool{
@@ -388,12 +377,23 @@ func parseDHCPv6Config(yamlDhcpv6 *converter.Dhcpv6Config) *DHCPv6Config {
 		})
 	}
 
-	dhcpv6Cfg.DNSServers = parseIPList(yamlDhcpv6.DNSServers)
-	dhcpv6Cfg.SNTPServers = parseIPList(yamlDhcpv6.SNTPServers)
-	dhcpv6Cfg.NTPServers = parseIPList(yamlDhcpv6.NTPServers)
-	dhcpv6Cfg.SIPServers = parseIPList(yamlDhcpv6.SIPServers)
+	for _, list := range []struct {
+		field     string
+		addresses []string
+		into      *[]net.IP
+	}{
+		{"dns_servers", yamlDhcpv6.DNSServers, &dhcpv6Cfg.DNSServers},
+		{"sntp_servers", yamlDhcpv6.SNTPServers, &dhcpv6Cfg.SNTPServers},
+		{"ntp_servers", yamlDhcpv6.NTPServers, &dhcpv6Cfg.NTPServers},
+		{"sip_servers", yamlDhcpv6.SIPServers, &dhcpv6Cfg.SIPServers},
+	} {
+		*list.into = parseIPList(list.addresses)
+		if len(*list.into) != len(list.addresses) {
+			return nil, fmt.Errorf("device %s: dhcpv6.%s: %w", device, list.field, errDHCPv6Address)
+		}
+	}
 
-	return dhcpv6Cfg
+	return dhcpv6Cfg, nil
 }
 
 // parseIPList parses a list of IP address strings into [net.IP] values, skipping invalid entries.
@@ -644,8 +644,8 @@ func parseSTPConfig(yamlStp *converter.StpConfig) *STPConfig {
 		Version:        yamlStp.Version,
 	}
 	// Set defaults if not specified
-	if stpCfg.BridgePriority == 0 {
-		stpCfg.BridgePriority = DefaultSTPBridgePriority
+	if stpCfg.BridgePriority == nil {
+		stpCfg.BridgePriority = new(stpCfg.Priority())
 	}
 
 	if stpCfg.HelloTime == 0 {
@@ -661,7 +661,7 @@ func parseSTPConfig(yamlStp *converter.StpConfig) *STPConfig {
 	}
 
 	if stpCfg.Version == "" {
-		stpCfg.Version = "stp" // Default to STP
+		stpCfg.Version = STPVersionClassic
 	}
 
 	return stpCfg

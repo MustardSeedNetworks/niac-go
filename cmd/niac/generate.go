@@ -7,6 +7,7 @@ import (
 	"io"
 	"net"
 	"os"
+	"path/filepath"
 	"runtime"
 	"strings"
 	"time"
@@ -320,7 +321,7 @@ func selectManagementProtocols(reader *bufio.Reader, device *converter.Device) e
 	if err != nil {
 		return err
 	}
-	device.SnmpAgent = &converter.SnmpAgent{Community: community, WalkFile: walkFile}
+	device.SnmpAgent = &converter.SnmpAgent{Community: community, WalkFile: filepath.ToSlash(walkFile)}
 
 	return nil
 }

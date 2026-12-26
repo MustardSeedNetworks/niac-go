@@ -3,6 +3,7 @@ package daemon
 import (
 	"fmt"
 	"slices"
+	"strings"
 
 	"github.com/MustardSeedNetworks/roots/pkg/apierr"
 
@@ -49,6 +50,7 @@ func (d *Daemon) PreflightSimulation(req api.SimulationRequest) (_ fabric.Report
 	} else {
 		report.Warnings = append(report.Warnings, radioWarnings(radios, cfg)...)
 	}
+	report.Warnings = append(report.Warnings, silentServerWarnings(cfg)...)
 	return report, nil
 }
 
@@ -138,4 +140,20 @@ func packAttachments(req api.SimulationRequest) (api.SimulationAttachments, bool
 		}
 	}
 	return api.SimulationAttachments{}, false
+}
+
+// silentServerWarnings names the devices whose DHCPv6 settings do nothing.
+func silentServerWarnings(cfg *config.Config) []fabric.Diagnostic {
+	if cfg == nil {
+		return nil
+	}
+	names := config.SilentDHCPv6Servers(cfg)
+	if len(names) == 0 {
+		return nil
+	}
+	return []fabric.Diagnostic{{
+		Code: fabric.CodeDHCPv6ServerOff, Field: "dhcpv6.enabled",
+		Message: "These devices have DHCPv6 settings, but their server is off: " + strings.Join(names, ", ") + ".",
+		Hint:    "Set enabled: true in their dhcpv6 block, or remove the block.",
+	}}
 }

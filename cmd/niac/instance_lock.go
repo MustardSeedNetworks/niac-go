@@ -9,7 +9,6 @@ import (
 	"github.com/MustardSeedNetworks/roots/pkg/instance"
 	"github.com/MustardSeedNetworks/roots/pkg/update"
 
-	"github.com/MustardSeedNetworks/niac-go/internal/cliclient"
 	"github.com/MustardSeedNetworks/niac-go/internal/daemon"
 	"github.com/MustardSeedNetworks/niac-go/internal/logging"
 	"github.com/MustardSeedNetworks/niac-go/internal/updatepolicy"
@@ -74,9 +73,8 @@ func checkWholeData(dataDir string) error {
 	return update.CheckState(updatepolicy.Product(), dataDir)
 }
 
-var errUpdateUnfinished = errors.New("an update has not finished: if none is running, run " +
-	cliclient.AdminCommand(runtime.GOOS, "update") + " to finish it, then try again")
-
+// checkUpdateFinished refuses while an update runs or has to be finished, for the
+// service's own account too, which cannot see the updater's records.
 func checkUpdateFinished(dataDir string) error {
 	if err := checkWholeData(dataDir); err != nil {
 		return err
@@ -85,10 +83,7 @@ func checkUpdateFinished(dataDir string) error {
 	if err != nil {
 		return err
 	}
-	if update.Unfinished(updatepolicy.Product(), dataDir, trust) {
-		return errUpdateUnfinished
-	}
-	return nil
+	return update.CheckFinished(updatepolicy.Product(), dataDir, trust)
 }
 
 // onceInstanceLock is the lock for a one-shot run. It refuses while an update is

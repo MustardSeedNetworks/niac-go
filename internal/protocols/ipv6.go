@@ -38,8 +38,6 @@ const (
 	ipv6ChecksumWordMask  = 0xffff // Mask for 16-bit value in checksum fold
 	ipv6ChecksumWordStep  = 2      // Step size for 16-bit word iteration
 
-	// Note: ipv6AddrSize is declared in dhcpv6.go.
-
 	// IPv6 multicast prefix.
 	ipv6MulticastPrefix = 0xff // First byte for IPv6 multicast addresses
 

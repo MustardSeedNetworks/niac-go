@@ -67,7 +67,8 @@ func newSimulationStartCommand(options *simulationCLIOptions) *cobra.Command {
 Name a scenario, a pack or a library network ("niac list scenarios" shows
 them), or give a configuration file with --config. Without --session it runs as
 the session "default". Without --interface it runs on the interface the daemon
-approves, when that is only one.
+approves, when that is only one. A scenario with several attachments needs
+--attachment with the name of one.
 
 An interface the daemon's attachment policy does not approve yet must be
 approved by an administrator first. On a terminal you are asked once; a script
@@ -107,7 +108,8 @@ func addSimulationRequestFlags(command *cobra.Command, options *simulationCLIOpt
 	command.Flags().StringVar(&options.config, "config", "", "Managed scenario configuration path")
 	command.Flags().StringVar(&options.scenario, "scenario", "", "Scenario, pack or library network name")
 	command.Flags().StringVar(&options.session, "session", "", "Scenario session ID (default: default)")
-	command.Flags().StringVar(&options.attachment, "attachment", "", "Attachment name from the scenario")
+	command.Flags().StringVar(&options.attachment, "attachment", "",
+		"Attachment name from the scenario (default: its only one)")
 	command.Flags().StringVar(&options.mode, "attachment-mode", "",
 		"Physical binding mode: direct, access, or trunk (default: the interface's only approved policy)")
 	command.Flags().Uint16Var(&options.accessVLAN, "access-vlan", 0, "The VLAN for access or trunk mode")

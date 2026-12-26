@@ -1,6 +1,7 @@
 package protocols
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"net"
@@ -138,7 +139,7 @@ func (h *UDPHandler) HandlePacket(pkt *Packet, ipLayer *layers.IPv4, devices []*
 	}
 
 	// MapToIP handling (UDP proxy)
-	if !ipLayer.DstIP.Equal(net.IPv4(udpBroadcastOctet, udpBroadcastOctet, udpBroadcastOctet, udpBroadcastOctet)) {
+	if !sentToEveryone(pkt, ipLayer) {
 		for _, device := range devices {
 			if device.MapToIP != nil {
 				h.proxyToMap(device, ipLayer, udp, pkt)
@@ -164,7 +165,7 @@ func (h *UDPHandler) HandlePacket(pkt *Packet, ipLayer *layers.IPv4, devices []*
 		h.handleTrapPort(ipLayer, udp)
 	case MDNSPort:
 		// Multicast DNS (Bonjour/Avahi)
-		h.stack.mdnsHandler.HandleQuery(pkt, ipLayer, udp, devices, packet)
+		h.stack.mdnsHandler.HandleQuery(pkt, ipLayer, udp, devices)
 	case NetBIOSNameServicePort:
 		// NetBIOS Name Service
 		h.stack.netbiosHandler.HandleNameService(pkt, packet, udp, devices)
@@ -242,7 +243,7 @@ func (h *UDPHandler) sendPortUnreachable(
 	devices []*config.Device,
 ) {
 	h.stack.recordUDPNoPort(devices)
-	if h.stack.icmpHandler == nil || len(devices) == 0 {
+	if h.stack.icmpHandler == nil || len(devices) == 0 || sentToEveryone(pkt, ipLayer) {
 		return
 	}
 
@@ -378,7 +379,7 @@ func (h *UDPHandler) runProxy(ctx context.Context, request udpProxyRequest) {
 		return
 	}
 
-	_ = h.sendUDPWithTOS(
+	_ = h.sendMarkedUDP(
 		request.device,
 		request.srcIP,
 		request.dstIP,
@@ -388,8 +389,7 @@ func (h *UDPHandler) runProxy(ctx context.Context, request udpProxyRequest) {
 		request.srcMAC,
 		request.dstMAC,
 		request.vlan,
-		0,
-		true,
+		udpMarks{wiredOnly: true},
 	)
 }
 
@@ -441,21 +441,28 @@ func (h *UDPHandler) SendUDP(
 	srcMAC, dstMAC []byte,
 	vlan int,
 ) error {
-	return h.sendUDPWithTOS(device, srcIP, dstIP, srcPort, dstPort, payload, srcMAC, dstMAC, vlan, 0, false)
+	return h.sendMarkedUDP(device, srcIP, dstIP, srcPort, dstPort, payload, srcMAC, dstMAC, vlan, udpMarks{})
 }
 
-// sendUDPWithTOS sends a UDP packet, stamping the IPv4 ToS byte. tos lets the
-// reflector path preserve/alter DiffServ marking; other callers pass 0.
-// wiredOnly keeps the packet off the air.
-func (h *UDPHandler) sendUDPWithTOS(
+// udpMarks is what a reply carries beyond its content.
+type udpMarks struct {
+	// tos lets the reflector preserve or alter DiffServ marking.
+	tos uint8
+	// ttl replaces the device's own when a protocol fixes it.
+	ttl uint8
+	// wiredOnly keeps the packet off the air.
+	wiredOnly bool
+}
+
+// sendMarkedUDP sends a UDP packet with marks.
+func (h *UDPHandler) sendMarkedUDP(
 	device *config.Device,
 	srcIP, dstIP []byte,
 	srcPort, dstPort uint16,
 	payload []byte,
 	srcMAC, dstMAC []byte,
 	vlan int,
-	tos uint8,
-	wiredOnly bool,
+	marks udpMarks,
 ) error {
 	// Build Ethernet header
 	eth := &layers.Ethernet{
@@ -468,8 +475,8 @@ func (h *UDPHandler) sendUDPWithTOS(
 	ipLayer := &layers.IPv4{
 		Version:  udpIPv4Version,
 		IHL:      udpIPv4IHL,
-		TOS:      tos,
-		TTL:      device.IPv4TTL(),
+		TOS:      marks.tos,
+		TTL:      cmp.Or(marks.ttl, device.IPv4TTL()),
 		Protocol: layers.IPProtocolUDP,
 		SrcIP:    srcIP,
 		DstIP:    dstIP,
@@ -513,7 +520,7 @@ func (h *UDPHandler) sendUDPWithTOS(
 		VLAN:          vlan, // reply on the VLAN the request arrived on
 		Device:        device,
 		generatedHost: device,
-		wiredOnly:     wiredOnly,
+		wiredOnly:     marks.wiredOnly,
 	}
 
 	h.stack.Send(pkt)
@@ -575,15 +582,15 @@ func (h *UDPHandler) tryReflect(pkt *Packet, ipLayer *layers.IPv4, udp *layers.U
 	}
 
 	send := func() {
-		_ = h.sendUDPWithTOS(
+		_ = h.sendMarkedUDP(
 			device,
 			srcIP, dstIP, srcPort, dstPort, payload,
-			identity.source, identity.destination, identity.vlan, tos, false,
+			identity.source, identity.destination, identity.vlan, udpMarks{tos: tos},
 		)
 	}
 
 	if delay := reflectorDelay(device.ReflectorConfig); delay > 0 {
-		h.deferReflect(delay, send)
+		h.deferSend(delay, send)
 	} else {
 		send()
 	}
@@ -703,9 +710,7 @@ func (h *UDPHandler) HandlePacketV6(pkt *Packet, packet gopacket.Packet, ipv6 *l
 		}
 	case UDPPortDHCPv6:
 		// DHCPv6 server port
-		if !h.stack.refusesHostLease(pkt) {
-			h.stack.dhcpv6Handler.HandlePacket(pkt, ipv6, udp, devices)
-		}
+		h.stack.handleDHCPv6Packet(pkt, ipv6, udp)
 	case NetBIOSNameServicePort:
 		// NetBIOS Name Service over IPv6
 		h.stack.netbiosHandler.HandleNameService(pkt, packet, udp, devices)
