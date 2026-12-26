@@ -102,7 +102,7 @@ export const DEVICE_SECTIONS: readonly SectionDescriptor[] = [
       {
         "name": "community",
         "title": "Community",
-        "description": "Community is the v1/v2c read community string. Omit for \"public\".",
+        "description": "Community is the v1/v2c read community string. There is no default:\nwithout one the device does not answer v1 and v2c.",
         "kind": "string"
       },
       {
