@@ -253,6 +253,35 @@ describe('DevicesPage — device detail', () => {
     }
   });
 
+  it('goes on from the saved device when the configuration cannot be read back', async () => {
+    const user = userEvent.setup();
+    updateDevice.mockResolvedValue({ revision: 'kept' });
+    renderPage();
+    await user.click(await screen.findByTestId('device-select-api-router'));
+    await waitFor(() => expect(editor().value).toContain('name: api-router'));
+    const save = () => user.click(screen.getByRole('button', { name: /save|reload|guardar/i }));
+    fireEvent.change(editor(), { target: { value: 'name: api-router\ntype: firewall\n' } });
+    const reads = fetchConfig.mock.calls.length;
+    let failRead: (error: Error) => void = () => undefined;
+    fetchConfig.mockReturnValue(
+      new Promise((_resolve, reject) => {
+        failRead = reject;
+      }),
+    );
+
+    await save();
+
+    await waitFor(() => expect(fetchConfig.mock.calls.length).toBeGreaterThan(reads));
+    expect(editor().value).toBe('name: api-router\ntype: firewall\n');
+    fireEvent.change(editor(), { target: { value: 'name: api-router\ntype: hub\n' } });
+    await act(async () => failRead(new Error('daemon unreachable')));
+    expect(await screen.findByText('daemon unreachable')).toBeInTheDocument();
+    expect(editor().value).toBe('name: api-router\ntype: hub\n');
+    await save();
+    await waitFor(() => expect(updateDevice).toHaveBeenCalledTimes(2));
+    expect(updateDevice.mock.lastCall?.[2]).toBe('kept');
+  });
+
   it.each(['cancel', 'discard', 'save', 'failed-save'])(
     'guards device switching: %s',
     async (choice) => {

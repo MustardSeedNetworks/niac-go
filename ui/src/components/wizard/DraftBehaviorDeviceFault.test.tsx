@@ -4,7 +4,7 @@ import { beforeEach, expect, it, vi } from 'vitest';
 import type { DraftBehaviorTimeline, ScenarioDraft } from '../../api/library-client';
 import '../../i18n';
 import { renderWithToasts } from '@mustardseednetworks/ui-shared/test/renderWithToasts';
-import { DraftBehaviorComposer } from './DraftBehaviorComposer';
+import { BehaviorForm } from '../../test/BehaviorForm';
 
 vi.mock('../../contexts/ScopeContext', () => ({
   useActionPermission: () => ({ disabled: false }),
@@ -38,9 +38,7 @@ it.each([
   'disk_percent',
 ])('saves %s without an interface and preserves the selected value', async (type) => {
   const user = userEvent.setup();
-  renderWithToasts(
-    <DraftBehaviorComposer draft={draft} onDraftUpdate={vi.fn()} onBusyChange={vi.fn()} />,
-  );
+  renderWithToasts(<BehaviorForm draft={draft} />);
   await user.click(screen.getByTestId('add-timeline'));
   await user.click(screen.getByTestId('add-device-fault'));
   await user.selectOptions(screen.getByLabelText('Fault'), type);
@@ -77,14 +75,9 @@ behavior_timelines:
             type: latency
             value: 60000
 `;
-  renderWithToasts(
-    <DraftBehaviorComposer
-      draft={{ ...draft, content }}
-      onDraftUpdate={vi.fn()}
-      onBusyChange={vi.fn()}
-    />,
-  );
+  renderWithToasts(<BehaviorForm draft={{ ...draft, content }} />);
   expect(screen.getByLabelText('Latency (milliseconds)')).toHaveValue(60000);
+  await userEvent.type(screen.getByLabelText('Phase name'), ' 2');
   await userEvent.click(screen.getByTestId('save-behaviors'));
   await waitFor(() => expect(replace).toHaveBeenCalledOnce());
   const timelines: DraftBehaviorTimeline[] = replace.mock.calls[0]?.[2];
@@ -96,10 +89,8 @@ behavior_timelines:
 it('saves link down as an interface outcome without a percentage control', async () => {
   const user = userEvent.setup();
   renderWithToasts(
-    <DraftBehaviorComposer
+    <BehaviorForm
       draft={{ ...draft, content: `${draft.content}    interfaces: [{name: eth0}]\n` }}
-      onDraftUpdate={vi.fn()}
-      onBusyChange={vi.fn()}
     />,
   );
   await user.click(screen.getByTestId('add-timeline'));
@@ -129,15 +120,10 @@ behavior_timelines:
             type: link_down
             value: 100
 `;
-  renderWithToasts(
-    <DraftBehaviorComposer
-      draft={{ ...draft, content }}
-      onDraftUpdate={vi.fn()}
-      onBusyChange={vi.fn()}
-    />,
-  );
+  renderWithToasts(<BehaviorForm draft={{ ...draft, content }} />);
   expect(screen.queryByLabelText('Rate (%)')).not.toBeInTheDocument();
   expect(screen.getByText('Forces the selected interface link down.')).toBeVisible();
+  await userEvent.type(screen.getByLabelText('Phase name'), ' 2');
   await userEvent.click(screen.getByTestId('save-behaviors'));
   await waitFor(() => expect(replace).toHaveBeenCalledOnce());
   const timelines: DraftBehaviorTimeline[] = replace.mock.calls[0]?.[2];

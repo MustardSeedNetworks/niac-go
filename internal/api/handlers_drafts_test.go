@@ -256,6 +256,47 @@ func TestDraftBehaviorReplacementPersistsValidatedTimeline(t *testing.T) {
 	}
 }
 
+func TestDraftBehaviorReplacementTakesTheLastTimelineAway(t *testing.T) {
+	server, _ := newTestServer(t)
+	lib := attachDraftLibrary(t, server)
+
+	draft, err := lib.CreateDraft("behavior-lab", `devices:
+  - name: access-1
+    type: switch
+    vendor: cisco
+    ips: [192.0.2.10]
+    interfaces:
+      - name: Gi0/48
+        speed: 10000
+behavior_timelines:
+  - name: Night
+    repeat_count: 1
+    phases:
+      - name: Busy
+        duration_ms: 1000
+        reset: true
+        traffic: [{device: access-1, interface: Gi0/48, utilization: 85}]
+`)
+	if err != nil {
+		t.Fatalf("CreateDraft() error = %v", err)
+	}
+
+	rec := httptest.NewRecorder()
+	admitted(server.handleLibraryDraftByName)(rec, draftRequest(
+		http.MethodPut, "/api/v1/library/drafts/behavior-lab/behaviors", `{"timelines":[]}`, draft.Revision,
+	))
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("replace behaviors status = %d, body=%s", rec.Code, rec.Body.String())
+	}
+
+	updated := decodeDraftResponse(t, rec)
+	if !strings.Contains(draft.Content, "behavior_timelines") ||
+		strings.Contains(updated.Content, "behavior_timelines") {
+		t.Fatalf("the section should be gone, got:\n%s", updated.Content)
+	}
+}
+
 func TestDraftBehaviorReplacementRejectsUnknownTarget(t *testing.T) {
 	server, _ := newTestServer(t)
 	lib := attachDraftLibrary(t, server)

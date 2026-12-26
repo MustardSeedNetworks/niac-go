@@ -4,7 +4,7 @@ import { beforeEach, expect, it, vi } from 'vitest';
 import type { ScenarioDraft } from '../../api/library-client';
 import '../../i18n';
 import { renderWithToasts } from '@mustardseednetworks/ui-shared/test/renderWithToasts';
-import { DraftBehaviorComposer } from './DraftBehaviorComposer';
+import { BehaviorForm } from '../../test/BehaviorForm';
 
 vi.mock('../../contexts/ScopeContext', () => ({
   useActionPermission: () => ({ disabled: false }),
@@ -44,10 +44,7 @@ const draft = (content: string): ScenarioDraft => ({
   content,
 });
 
-const render = (content: string) =>
-  renderWithToasts(
-    <DraftBehaviorComposer draft={draft(content)} onDraftUpdate={vi.fn()} onBusyChange={vi.fn()} />,
-  );
+const render = (content: string) => renderWithToasts(<BehaviorForm draft={draft(content)} />);
 
 beforeEach(() => {
   replace.mockReset();

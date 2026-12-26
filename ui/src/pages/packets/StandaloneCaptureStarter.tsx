@@ -3,7 +3,7 @@ import { FormField } from '@mustardseednetworks/ui-shared/FormField';
 import { Input } from '@mustardseednetworks/ui-shared/Input';
 import { Select } from '@mustardseednetworks/ui-shared/Select';
 import { Activity } from 'lucide-react';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { startStandaloneCapture } from '../../api/client';
 import { iconSizes } from '../../constants/sizes';
@@ -37,18 +37,12 @@ export function StandaloneCaptureStarter({
   const { data: interfacesResp, error } = useUsableInterfacesResource();
   useResourceError(error, t('packets.interfacesFailed'));
   const interfaces = interfacesResp?.interfaces ?? [];
-  const [selectedIface, setSelectedIface] = useState('');
+  const [chosenIface, setChosenIface] = useState('');
+  const selectedIface = chosenIface || (interfaces[0]?.name ?? '');
   const [bpfFilter, setBpfFilter] = useState('');
   const [busy, setBusy] = useState(false);
   // Why the daemon refused to start; kept until the interface or filter changes.
   const startFailure = useActionFailure([selectedIface, bpfFilter]);
-
-  // Default to the first usable interface once the list arrives.
-  useEffect(() => {
-    if (!selectedIface && interfaces.length > 0) {
-      setSelectedIface(interfaces[0]?.name ?? '');
-    }
-  }, [interfaces, selectedIface]);
 
   const handleStart = useCallback(async () => {
     if (!selectedIface || busy) {
@@ -98,7 +92,7 @@ export function StandaloneCaptureStarter({
               <Select
                 {...control}
                 value={selectedIface}
-                onValueChange={setSelectedIface}
+                onValueChange={setChosenIface}
                 disabled={busy || interfaces.length === 0}
                 options={
                   interfaces.length === 0

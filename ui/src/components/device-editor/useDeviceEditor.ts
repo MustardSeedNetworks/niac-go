@@ -16,6 +16,7 @@ import { fetchLibraryWalks, type LibraryFileEntry } from '../../api/library-clie
 import type { DeviceDetailResponse } from '../../api/types';
 import { useActionFailure } from '../../hooks/useActionFailure';
 import { useApiResource } from '../../hooks/useApiResource';
+import { useEdits } from '../../hooks/useEdits';
 import { AuthoredDeviceSchema } from '../../schemas/forms';
 import { parseAuthoredDevice, serializeAuthoredDevice } from '../../utils/authored-device-yaml';
 import type { StatusMessage } from './DeviceEditorHeader';
@@ -33,6 +34,21 @@ export type DeviceFieldErrors = Partial<Record<IdentityField, string>>;
 
 /** A new device starts as the smallest document the daemon will load. */
 export const createEmptyDevice = (): AuthoredDevice => ({ type: 'switch' });
+
+/** The authored device in the editor, with the version it was read from. */
+interface EditedDevice {
+  device: AuthoredDevice;
+  revision: string;
+}
+
+const NO_DEVICE: EditedDevice = { device: createEmptyDevice(), revision: '' };
+
+// Compared as the documents a save would send: clearing a field the author
+// never set is not an edit.
+const sameDevice = (a: EditedDevice, b: EditedDevice) =>
+  a.revision === b.revision &&
+  (a.device === b.device ||
+    serializeAuthoredDevice(a.device) === serializeAuthoredDevice(b.device));
 
 /**
  * The per-type schema names sections by the keys the hand-built editor used.
@@ -112,12 +128,6 @@ export const useDeviceEditor = (): UseDeviceEditorReturn => {
   const queryClient = useQueryClient();
   const isNewDevice = hostname === 'new' || location.pathname === '/device-config/new';
 
-  const [device, setDevice] = useState<AuthoredDevice>(createEmptyDevice);
-  const [originalDevice, setOriginalDevice] = useState<AuthoredDevice | null>(null);
-  // The version `device` was filled from. A background refetch moves `fetched` on
-  // while the operator edits, so its revision would let a stale edit overwrite a
-  // newer device.
-  const [revision, setRevision] = useState('');
   const [savedDestination, setSavedDestination] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<DeviceFieldErrors>({});
   const [saving, setSaving] = useState(false);
@@ -146,6 +156,18 @@ export const useDeviceEditor = (): UseDeviceEditorReturn => {
 
   const { data: walkFiles } = useApiResource(fetchLibraryWalks, ['library', 'walks']);
 
+  // A detail response without `rawYaml` is a device the daemon could not
+  // serialize. Editing an empty document in its place would let the next save
+  // replace the real device with nothing, so that is refused below.
+  const loaded = useMemo<EditedDevice | null>(() => {
+    if (isNewDevice) return { device: createEmptyDevice(), revision: '' };
+    const device = fetched?.rawYaml ? parseAuthoredDevice(fetched.rawYaml) : null;
+    return device && { device, revision: fetched?.revision ?? '' };
+  }, [fetched, isNewDevice]);
+  const edits = useEdits(loaded ?? NO_DEVICE, sameDevice);
+  const { device } = edits.value;
+  const { change, discard } = edits;
+
   // Per-type editor schema. Re-fetches when the type changes; on error or
   // while loading the relevance order is simply the manifest's own.
   const { data: schema } = useApiResource(
@@ -165,35 +187,16 @@ export const useDeviceEditor = (): UseDeviceEditorReturn => {
     ];
   }, [schema]);
 
-  // The serialized document is both what a save sends and what the preview
-  // shows, so dirtiness is measured on it: clearing a field the author never
-  // set is not an edit, and comparing the in-memory objects would say it was.
+  // The document a save sends, and what the preview shows.
   const yaml = useMemo(() => serializeAuthoredDevice(device), [device]);
   // Why the daemon refused the last save or delete, kept until the device is edited.
   const failure = useActionFailure([yaml]);
-  const isDirty = useMemo(() => {
-    if (isNewDevice && originalDevice === null) {
-      return Boolean(device.name?.trim());
-    }
-    return originalDevice !== null && yaml !== serializeAuthoredDevice(originalDevice);
-  }, [yaml, device.name, originalDevice, isNewDevice]);
-
-  useEffect(() => {
-    if (!fetched || isDirty) {
-      return;
-    }
-    // A detail response without `rawYaml` is a device the daemon could not
-    // serialize. Loading an empty document over it would let the next save
-    // replace the real device with nothing, so refuse instead.
-    const loaded = fetched.rawYaml ? parseAuthoredDevice(fetched.rawYaml) : null;
-    if (!loaded) {
-      setMessage({ type: 'error', text: t('editor.messages.missingDocument') });
-      return;
-    }
-    setDevice(loaded);
-    setOriginalDevice(loaded);
-    setRevision(fetched.revision ?? '');
-  }, [fetched, isDirty, t]);
+  const originalDevice = loaded && !isNewDevice ? edits.base.device : null;
+  // On its way to `savedDestination` the device is saved, deleted or given up.
+  const isDirty =
+    savedDestination === null &&
+    (isNewDevice ? Boolean(device.name?.trim()) : loaded !== null && edits.dirty);
+  const missingDocument = fetched && !loaded;
 
   // Deep-link support: the Running Devices walk browser links here with
   // `#snmp` so a copied walk name can actually be used. Once the section
@@ -219,17 +222,20 @@ export const useDeviceEditor = (): UseDeviceEditorReturn => {
     });
   }, []);
 
-  const updateField = useCallback((key: keyof AuthoredDevice, value: AuthoredValue) => {
-    setDevice((prev) => ({ ...prev, [key]: value }));
-    setFieldErrors((prev) => {
-      if (!(key in prev)) {
-        return prev;
-      }
-      const { [key as IdentityField]: _cleared, ...rest } = prev;
-      return rest;
-    });
-    setMessage(null);
-  }, []);
+  const updateField = useCallback(
+    (key: keyof AuthoredDevice, value: AuthoredValue) => {
+      change((edited) => ({ ...edited, device: { ...edited.device, [key]: value } }));
+      setFieldErrors((prev) => {
+        if (!(key in prev)) {
+          return prev;
+        }
+        const { [key as IdentityField]: _cleared, ...rest } = prev;
+        return rest;
+      });
+      setMessage(null);
+    },
+    [change],
+  );
 
   const handleSave = useCallback(async () => {
     const result = v.safeParse(AuthoredDeviceSchema, device);
@@ -260,7 +266,6 @@ export const useDeviceEditor = (): UseDeviceEditorReturn => {
         await queryClient.invalidateQueries({ queryKey: ['config-devices'] });
         await queryClient.invalidateQueries({ queryKey: ['config'] });
         setMessage({ type: 'success', text: t('editor.messages.createdSuccess') });
-        setOriginalDevice(device);
         setSavedDestination(`/device-config/${encodeURIComponent(name)}`);
       } else {
         if (!hostname) {
@@ -268,19 +273,18 @@ export const useDeviceEditor = (): UseDeviceEditorReturn => {
           setSaving(false);
           return;
         }
-        const saved = await updateDevice(hostname, yaml, revision);
+        const saved = await updateDevice(hostname, yaml, edits.base.revision);
+        edits.saved(edits.value, { device, revision: saved.revision ?? '' });
         await queryClient.cancelQueries({ queryKey: ['config-device', hostname] });
         queryClient.setQueryData<DeviceDetailResponse>(
           ['config-device', hostname, false],
           (previous) =>
             previous ? { ...previous, rawYaml: yaml, revision: saved.revision } : undefined,
         );
-        setRevision(saved.revision ?? '');
         await queryClient.invalidateQueries({ queryKey: ['config-device', hostname] });
         await queryClient.invalidateQueries({ queryKey: ['config-devices'] });
         await queryClient.invalidateQueries({ queryKey: ['config'] });
         setMessage({ type: 'success', text: t('editor.messages.updatedSuccess') });
-        setOriginalDevice(device);
       }
     } catch (err) {
       failure.fail(err);
@@ -291,7 +295,7 @@ export const useDeviceEditor = (): UseDeviceEditorReturn => {
     } finally {
       setSaving(false);
     }
-  }, [device, yaml, revision, hostname, isNewDevice, queryClient, t, failure.clear, failure.fail]);
+  }, [device, yaml, edits, hostname, isNewDevice, queryClient, t, failure.clear, failure.fail]);
 
   const handleDelete = useCallback(async () => {
     if (!hostname || isNewDevice) {
@@ -305,37 +309,44 @@ export const useDeviceEditor = (): UseDeviceEditorReturn => {
       queryClient.removeQueries({ queryKey: ['config-device', hostname] });
       await queryClient.invalidateQueries({ queryKey: ['config-devices'] });
       await queryClient.invalidateQueries({ queryKey: ['config'] });
-      setOriginalDevice(device);
       setSavedDestination('/device-config');
     } catch (err) {
       failure.fail(err);
       setDeleting(false);
     }
-  }, [hostname, isNewDevice, device, queryClient, failure.clear, failure.fail]);
+  }, [hostname, isNewDevice, queryClient, failure.clear, failure.fail]);
 
   const handleDiscard = useCallback(() => {
     if (isNewDevice) {
-      setOriginalDevice(device);
       setSavedDestination('/device-config');
-    } else if (originalDevice) {
-      setDevice(originalDevice);
+    } else {
+      discard();
       setFieldErrors({});
       setMessage(null);
     }
-  }, [isNewDevice, originalDevice, device]);
+  }, [isNewDevice, discard]);
 
   const {
     pendingPath: pendingLeavePath,
     requestNavigate: requestNavigateBackTo,
-    confirmNavigate: confirmLeave,
+    confirmNavigate,
     cancelNavigate: cancelLeave,
   } = useUnsavedChangesGuard(isDirty);
   useEffect(() => {
-    if (savedDestination && !isDirty) {
+    if (savedDestination) {
       setSavedDestination(null);
+      discard();
       void navigate(savedDestination);
     }
-  }, [savedDestination, isDirty, navigate]);
+  }, [savedDestination, discard, navigate]);
+  // The page stays mounted from one device to the next, so what is given up here
+  // must not go on to the next one.
+  const confirmLeave = () => {
+    discard();
+    setFieldErrors({});
+    setMessage(null);
+    confirmNavigate();
+  };
   const requestNavigateBack = useCallback(
     () => requestNavigateBackTo('/device-config'),
     [requestNavigateBackTo],
@@ -355,7 +366,9 @@ export const useDeviceEditor = (): UseDeviceEditorReturn => {
     sections,
     saving,
     deleting,
-    message,
+    message: missingDocument
+      ? { type: 'error', text: t('editor.messages.missingDocument') }
+      : message,
     failure: failure.error,
     fieldErrors,
     expandedSections,

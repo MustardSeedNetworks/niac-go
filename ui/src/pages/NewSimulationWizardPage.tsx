@@ -20,6 +20,7 @@ import { PreflightStep } from '../components/wizard/PreflightStep';
 import { ProtocolsStep } from '../components/wizard/ProtocolsStep';
 import { ReviewStep } from '../components/wizard/ReviewStep';
 import { StartingPointStep } from '../components/wizard/StartingPointStep';
+import { useBehaviorEdits } from '../components/wizard/useBehaviorEdits';
 import { WizardStatusNotice } from '../components/wizard/WizardStatusNotice';
 import { WizardStepper } from '../components/wizard/WizardStepper';
 import {
@@ -81,7 +82,15 @@ export function NewSimulationWizardPage() {
   const [draft, setDraft] = useState<ScenarioDraft | null>(null);
   const [draftContent, setDraftContent] = useState('');
   const [draftDirty, setDraftDirty] = useState(false);
-  const guard = useUnsavedChangesGuard(draftDirty);
+  const updateDraft = useCallback((updated: ScenarioDraft) => {
+    setDraft(updated);
+    setDraftContent(updated.content);
+    setDraftDirty(false);
+  }, []);
+  const behaviors = useBehaviorEdits(draft, updateDraft);
+  const discardBehaviors = behaviors.discard;
+  const saving = state.saving || behaviors.saving;
+  const guard = useUnsavedChangesGuard(draftDirty || behaviors.dirty);
   const [draftSourceKey, setDraftSourceKey] = useState<string | null>(null);
   const [startedSessionId, setStartedSessionId] = useState<string | null>(null);
   // Why the last Start was refused, kept beside Start until the binding changes.
@@ -152,9 +161,8 @@ export function NewSimulationWizardPage() {
         // in the library, one per change of mind.
         if (draft) await discardDraft(draft);
 
-        setDraft(created);
-        setDraftContent(created.content);
-        setDraftDirty(false);
+        updateDraft(created);
+        discardBehaviors();
         setDraftSourceKey(sourceKey);
         setState((s) => ({ ...s, step: targetStep, starting: false }));
       } catch (err) {
@@ -166,6 +174,8 @@ export function NewSimulationWizardPage() {
       draft,
       draftSourceKey,
       discardDraft,
+      discardBehaviors,
+      updateDraft,
       state,
       prepareFailure.fail,
       prepareFailure.clear,
@@ -175,15 +185,13 @@ export function NewSimulationWizardPage() {
   );
 
   const saveDraft = useCallback(async () => {
-    if (!draft || !draftDirty) return true;
-    if (permission.disabled) return false;
+    if (permission.disabled) return !draftDirty && !behaviors.dirty;
+    if (!draft || !draftDirty) return behaviors.save();
     saveFailure.clear();
     setState((s) => ({ ...s, saving: true }));
     try {
       const saved = await replaceScenarioDraft(draft.name, draft.revision, draftContent);
-      setDraft(saved);
-      setDraftContent(saved.content);
-      setDraftDirty(false);
+      updateDraft(saved);
       return true;
     } catch (err) {
       saveFailure.fail(err);
@@ -191,17 +199,28 @@ export function NewSimulationWizardPage() {
     } finally {
       setState((s) => ({ ...s, saving: false }));
     }
-  }, [draft, draftContent, draftDirty, saveFailure.fail, saveFailure.clear, permission.disabled]);
+  }, [
+    draft,
+    draftContent,
+    draftDirty,
+    behaviors.dirty,
+    behaviors.save,
+    updateDraft,
+    saveFailure.fail,
+    saveFailure.clear,
+    permission.disabled,
+  ]);
 
   const cancelWizard = useCallback(async () => {
     if (draft) await discardDraft(draft);
     setDraft(null);
+    discardBehaviors();
     setDraftContent('');
     setDraftDirty(false);
     setDraftSourceKey(null);
     setStartedSessionId(null);
     setState(initialWizardState);
-  }, [draft, discardDraft]);
+  }, [draft, discardDraft, discardBehaviors]);
 
   const goBack = useCallback(async () => {
     if (CONTENT_EDITING_STEPS.has(WIZARD_STEPS[state.step] ?? '') && !(await saveDraft())) return;
@@ -240,7 +259,7 @@ export function NewSimulationWizardPage() {
     <Button
       variant="secondary"
       data-testid="wizard-cancel-button"
-      disabled={state.saving || state.starting}
+      disabled={saving || state.starting}
       onClick={() => guard.requestAction(() => void cancelWizard())}
     >
       {t('newSimWizard.cancelLabel')}
@@ -249,7 +268,7 @@ export function NewSimulationWizardPage() {
 
   const currentStep = WIZARD_STEPS[state.step];
   const canProceed =
-    state.step === 0 ? isStartingPointStepComplete(state) && !state.starting : !state.saving;
+    state.step === 0 ? isStartingPointStepComplete(state) && !state.starting : !saving;
 
   if (simStatus === null) {
     return <WizardStatusNotice loading={loading} error={error} />;
@@ -260,10 +279,11 @@ export function NewSimulationWizardPage() {
       {error && <WizardStatusNotice loading={loading} error={error} />}
       <UnsavedChangesModal
         open={guard.pending}
-        saving={state.saving}
+        saving={saving}
         onCancel={guard.cancelNavigate}
         onDiscard={() => {
           setDraftDirty(false);
+          discardBehaviors();
           guard.confirmNavigate();
         }}
         onSave={
@@ -354,17 +374,14 @@ export function NewSimulationWizardPage() {
             draft={draft}
             content={draftContent}
             dirty={draftDirty}
-            saving={state.saving}
+            saving={saving}
             onChange={(content) => {
               setDraftContent(content);
               setDraftDirty(content !== draft.content);
             }}
             onSave={saveDraft}
-            onDraftUpdate={(updated) => {
-              setDraft(updated);
-              setDraftContent(updated.content);
-              setDraftDirty(false);
-            }}
+            behaviors={behaviors}
+            onDraftUpdate={updateDraft}
             onBusyChange={(saving) => setState((s) => ({ ...s, saving }))}
           />
         )}
@@ -411,7 +428,7 @@ export function NewSimulationWizardPage() {
           <Button
             variant="secondary"
             data-testid="wizard-back-button"
-            disabled={state.saving}
+            disabled={saving}
             onClick={() => void goBack()}
           >
             {t('newSimWizard.backLabel')}
@@ -425,7 +442,7 @@ export function NewSimulationWizardPage() {
             <Button
               variant="secondary"
               data-testid="wizard-back-button"
-              disabled={state.step === 0 || state.saving}
+              disabled={state.step === 0 || saving}
               onClick={() => void goBack()}
             >
               {t('newSimWizard.backLabel')}
@@ -453,7 +470,7 @@ export function NewSimulationWizardPage() {
             >
               {state.step === 0 && state.starting
                 ? t('newSimWizard.start.startingLabel')
-                : currentStep === 'devices' && state.saving
+                : currentStep === 'devices' && saving
                   ? t('newSimWizard.devices.savingLabel')
                   : t('newSimWizard.nextLabel')}
             </ActionButton>

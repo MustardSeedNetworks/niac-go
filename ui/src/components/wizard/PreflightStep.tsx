@@ -20,6 +20,7 @@ import type {
 import type { SimulationRequest } from '../../api/types';
 import { useScope } from '../../contexts/ScopeContext';
 import { useActionFailure } from '../../hooks/useActionFailure';
+import { useEdits } from '../../hooks/useEdits';
 import { ActionButton } from '../../ui/ActionButton';
 import { ActionFailure } from '../../ui/ActionFailure';
 import { H2, SmallText } from '../../ui/Typography';
@@ -40,6 +41,17 @@ import {
   StartError,
   StartProgress,
 } from './PreflightParts';
+
+/** How the session is put on the wire. */
+interface Binding {
+  mode: AttachmentMode;
+  accessVlan: number;
+  /** The session name somebody typed; until then it follows the VLAN. */
+  typedSessionId: string | null;
+}
+
+const sameBinding = (a: Binding, b: Binding) =>
+  a.mode === b.mode && a.accessVlan === b.accessVlan && a.typedSessionId === b.typedSessionId;
 
 interface PreflightStepProps {
   request: SimulationRequest;
@@ -78,11 +90,6 @@ export function PreflightStep({
   const { t } = useTranslation('pages');
   const { isAdmin } = useScope();
   const [attachment, setAttachment] = useState('');
-  const [mode, setMode] = useState<AttachmentMode>('direct');
-  const [accessVlan, setAccessVlan] = useState(ACCESS_VLAN_DEFAULT);
-  const [sessionId, setSessionId] = useState(
-    request.sessionId ?? `scenario-${ACCESS_VLAN_DEFAULT}`,
-  );
   const [report, setReport] = useState<SimulationPreflightReport | null>(null);
   const [approvedPayload, setApprovedPayload] = useState<SimulationPreflightRequest | null>(null);
   // The server enumerates validation failures one per offending field (#1461);
@@ -156,26 +163,26 @@ export function PreflightStep({
     () => bindingOptions(policies ?? [], interfaceName),
     [policies, interfaceName],
   );
-  const approvedVlans = options.vlansByMode[mode];
   // Until both answers are in, the binding fields would show defaults the
   // daemon may refuse -- the very guessing AP-0 removes. Wait instead.
   const resolving = policies === null || discovering;
 
-  // Start the binding on the operator's first approval for this interface,
-  // once, so the usual start needs no picking. After that every mode stays
-  // offered: one the interface is not approved for is approved at start.
-  const defaulted = useRef(false);
-  useEffect(() => {
-    if (defaulted.current || policies === null) return;
-    defaulted.current = true;
-    const [fallback] = options.modes;
-    if (fallback === undefined) return;
-    setMode(fallback);
-    const [vlan] = options.vlansByMode[fallback];
-    if (vlan === undefined) return;
-    setAccessVlan(vlan);
-    if (fallback === 'trunk') setSessionId(`scenario-${vlan}`);
-  }, [policies, options]);
+  // The binding starts on the operator's first approval for this interface, so
+  // the usual start needs no picking. Every mode stays offered: one the
+  // interface is not approved for is approved at start.
+  const firstApproval = useMemo<Binding>(() => {
+    const mode = options.modes[0] ?? 'direct';
+    return {
+      mode,
+      accessVlan: options.vlansByMode[mode][0] ?? ACCESS_VLAN_DEFAULT,
+      typedSessionId: null,
+    };
+  }, [options]);
+  const binding = useEdits(firstApproval, sameBinding);
+  const { mode, accessVlan, typedSessionId } = binding.value;
+  const sessionIdFor = (vlan: number) => typedSessionId ?? request.sessionId ?? `scenario-${vlan}`;
+  const sessionId = sessionIdFor(accessVlan);
+  const approvedVlans = options.vlansByMode[mode];
 
   // Each label is looked up by a literal key: the extraction gate reads t()
   // calls statically, and an interpolated key silently drops the string
@@ -209,17 +216,16 @@ export function PreflightStep({
   };
 
   const selectMode = (next: AttachmentMode) => {
-    setMode(next);
+    binding.change((current) => ({ ...current, mode: next }));
     const [fallback] = options.vlansByMode[next];
     if (fallback !== undefined && !options.vlansByMode[next].includes(accessVlan)) {
-      selectVlan(fallback, next);
+      selectVlan(fallback);
     }
     invalidate();
   };
 
-  const selectVlan = (vlan: number, forMode: AttachmentMode = mode) => {
-    setAccessVlan(vlan);
-    if (forMode === 'trunk') setSessionId(`scenario-${vlan}`);
+  const selectVlan = (vlan: number) => {
+    binding.change((current) => ({ ...current, accessVlan: vlan }));
   };
 
   // Preflight one binding and remember it as startable when it is safe.
@@ -278,13 +284,13 @@ export function PreflightStep({
     }
     setApproveOpen(false);
     const vlan = policy.mode === 'access' ? policy.accessVlan : policy.allowedVlans?.[0];
-    setMode(policy.mode);
-    if (vlan !== undefined) selectVlan(vlan, policy.mode);
+    binding.change((current) => ({ ...current, mode: policy.mode }));
+    if (vlan !== undefined) selectVlan(vlan);
     const approved: SimulationPreflightRequest = {
       ...request,
       attachment,
       attachmentMode: policy.mode,
-      ...(policy.mode === 'trunk' ? { sessionId: `scenario-${vlan}` } : {}),
+      ...(policy.mode === 'trunk' ? { sessionId: sessionIdFor(vlan ?? accessVlan) } : {}),
       ...(vlan !== undefined ? { accessVlan: vlan } : {}),
     };
     if ((await runPreflight(approved))?.safe) onStart(approved);
@@ -410,7 +416,8 @@ export function PreflightStep({
               data-testid="wizard-session-id"
               value={sessionId}
               onChange={(event) => {
-                setSessionId(event.target.value);
+                const next = event.target.value;
+                binding.change((current) => ({ ...current, typedSessionId: next }));
                 invalidate();
               }}
             />

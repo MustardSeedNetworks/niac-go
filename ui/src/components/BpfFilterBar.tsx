@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { clearCaptureFilter, getCaptureFilter, setCaptureFilter } from '../api/capture';
 import { isApiError } from '../api/errors';
 import { iconSizes } from '../constants/sizes';
+import { useEdits } from '../hooks/useEdits';
 import { ActionButton } from '../ui/ActionButton';
 import { SmallText } from '../ui/Typography';
 import { getErrorMessage } from '../utils/format';
@@ -48,8 +49,8 @@ export const BpfFilterBar = memo(function BpfFilterBar() {
   const permission = useActionPermission('edit');
   const { t } = useTranslation('common');
   const { t: tPages } = useTranslation('pages');
-  const [input, setInput] = useState('');
   const [activeFilter, setActiveFilter] = useState('');
+  const { value: input, change, saved, discard } = useEdits(activeFilter, Object.is);
   const [isActive, setIsActive] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
@@ -64,9 +65,6 @@ export const BpfFilterBar = memo(function BpfFilterBar() {
         if (!cancelled) {
           setActiveFilter(state.filter);
           setIsActive(state.active);
-          if (state.filter) {
-            setInput(state.filter);
-          }
         }
       } catch (error) {
         // The bar still works without the current filter (the server may not be running).
@@ -93,13 +91,14 @@ export const BpfFilterBar = memo(function BpfFilterBar() {
     try {
       const result = await setCaptureFilter(trimmed);
       setActiveFilter(result.filter);
+      saved(input, result.filter);
       setIsActive(result.active);
     } catch (err) {
       setError(getFilterRejectionReason(err, tPages('packets.bpfFilter.invalidFilterError')));
     } finally {
       setIsLoading(false);
     }
-  }, [input, tPages, permission.disabled]);
+  }, [input, saved, tPages, permission.disabled]);
 
   // Clear the filter
   const handleClear = useCallback(async () => {
@@ -111,19 +110,22 @@ export const BpfFilterBar = memo(function BpfFilterBar() {
       await clearCaptureFilter();
       setActiveFilter('');
       setIsActive(false);
-      setInput('');
+      discard();
     } catch (err) {
       setError(getErrorMessage(err) || tPages('packets.bpfFilter.clearFilterError'));
     } finally {
       setIsLoading(false);
     }
-  }, [tPages, permission.disabled]);
+  }, [discard, tPages, permission.disabled]);
 
   // Apply preset
-  const handlePreset = useCallback((filter: string) => {
-    setInput(filter);
-    setError(null);
-  }, []);
+  const handlePreset = useCallback(
+    (filter: string) => {
+      change(() => filter);
+      setError(null);
+    },
+    [change],
+  );
 
   // Submit on Enter
   const handleKeyDown = useCallback(
@@ -152,11 +154,13 @@ export const BpfFilterBar = memo(function BpfFilterBar() {
           type="text"
           value={input}
           onChange={(e) => {
-            setInput(e.target.value);
+            const next = e.target.value;
+            change(() => next);
             setError(null);
           }}
           onKeyDown={handleKeyDown}
           placeholder={tPages('packets.bpfFilter.inputPlaceholder')}
+          data-testid="capture-filter-input"
           className="flex-1 font-mono"
           aria-invalid={error ? true : undefined}
           aria-label={tPages('packets.bpfFilter.inputPlaceholder')}

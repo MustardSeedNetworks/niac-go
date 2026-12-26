@@ -3,12 +3,13 @@ import { Card } from '@mustardseednetworks/ui-shared/Card';
 import { FormField } from '@mustardseednetworks/ui-shared/FormField';
 import { Input } from '@mustardseednetworks/ui-shared/Input';
 import { Skeleton } from '@mustardseednetworks/ui-shared/Skeleton';
-import { type ReactNode, useEffect, useState } from 'react';
+import { type ReactNode, useMemo, useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import { updateAlerts } from '../api/client';
 import { isApiError } from '../api/errors';
-import type { AlertConfig } from '../api/types';
+import type { AlertConfig, AlertPolicy } from '../api/types';
 import { useAppState } from '../contexts/AppContext';
+import { useEdits } from '../hooks/useEdits';
 import { useAlertsResource } from '../hooks/usePageResources';
 import { useResourceError } from '../hooks/useResourceError';
 import { useToast } from '../hooks/useToast';
@@ -36,31 +37,38 @@ export function AlertsPage() {
   );
 }
 
+/** The policy as its fields show it, with the version they were filled from. */
+interface PolicyFields {
+  threshold: string;
+  webhook: string;
+  revision: string;
+}
+
+const policyFields = (policy: AlertPolicy | null): PolicyFields => ({
+  threshold: policy?.packetsThreshold ? String(policy.packetsThreshold) : '',
+  webhook: policy?.webhookUrl ?? '',
+  revision: policy?.revision ?? '',
+});
+
+const samePolicy = (a: PolicyFields, b: PolicyFields) =>
+  a.threshold === b.threshold && a.webhook === b.webhook && a.revision === b.revision;
+
 /**
  * Alert Config Card - Configure alert thresholds and webhooks
  */
 function AlertConfigCard({ recentErrors }: { recentErrors: number }) {
   const { t } = useTranslation('pages');
   const { data, loading, error, refetch } = useAlertsResource();
-  const [threshold, setThreshold] = useState('');
-  const [webhook, setWebhook] = useState('');
-  // The version these fields were filled from. A background refetch moves
-  // `data` on while the operator types, so its revision would let a stale edit
-  // overwrite a newer policy.
-  const [revision, setRevision] = useState('');
-  const [dirty, setDirty] = useState(false);
+  const edits = useEdits(
+    useMemo(() => policyFields(data), [data]),
+    samePolicy,
+  );
+  const { threshold, webhook } = edits.value;
+  const { dirty } = edits;
   const [saving, setSaving] = useState(false);
   // Success-only: save failures are surfaced as toasts, not a page banner.
   const [savedMessage, setSavedMessage] = useState<string | null>(null);
   const { showError } = useToast();
-
-  useEffect(() => {
-    if (data && !dirty) {
-      setThreshold(data.packetsThreshold ? String(data.packetsThreshold) : '');
-      setWebhook(data.webhookUrl ?? '');
-      setRevision(data.revision);
-    }
-  }, [data, dirty]);
 
   const commit = async () => {
     if (!dirty || saving) {
@@ -73,9 +81,9 @@ function AlertConfigCard({ recentErrors }: { recentErrors: number }) {
         packetsThreshold: threshold ? Number(threshold) : 0,
         webhookUrl: webhook.trim(),
       };
-      await updateAlerts(payload, revision);
+      const policy = await updateAlerts(payload, edits.base.revision);
+      edits.saved(edits.value, policyFields(policy));
       await refetch();
-      setDirty(false);
       setSavedMessage(t('alerts.page.saved'));
     } catch (err) {
       showError(err);
@@ -87,13 +95,7 @@ function AlertConfigCard({ recentErrors }: { recentErrors: number }) {
   };
 
   const reset = () => {
-    if (!data) {
-      return;
-    }
-    setThreshold(data.packetsThreshold ? String(data.packetsThreshold) : '');
-    setWebhook(data.webhookUrl ?? '');
-    setRevision(data.revision);
-    setDirty(false);
+    edits.discard();
     setSavedMessage(null);
   };
 
@@ -135,8 +137,8 @@ function AlertConfigCard({ recentErrors }: { recentErrors: number }) {
                     placeholder="100000"
                     value={threshold}
                     onChange={(event) => {
-                      setThreshold(event.target.value);
-                      setDirty(true);
+                      const next = event.target.value;
+                      edits.change((fields) => ({ ...fields, threshold: next }));
                       setSavedMessage(null);
                     }}
                   />
@@ -157,8 +159,8 @@ function AlertConfigCard({ recentErrors }: { recentErrors: number }) {
                     }
                     value={webhook}
                     onChange={(event) => {
-                      setWebhook(event.target.value);
-                      setDirty(true);
+                      const next = event.target.value;
+                      edits.change((fields) => ({ ...fields, webhook: next }));
                       setSavedMessage(null);
                     }}
                   />

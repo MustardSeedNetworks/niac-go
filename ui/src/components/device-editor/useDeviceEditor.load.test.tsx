@@ -191,6 +191,48 @@ describe('useDeviceEditor — loading an existing device', () => {
     expect(mockUpdateDevice.mock.calls.map((call) => call[2])).toEqual(['opened', 'theirs']);
   });
 
+  it('keeps what is typed while a save is on its way', async () => {
+    const { useDeviceEditor } = await import('./useDeviceEditor');
+    let answer: (saved: { rawYaml: string; revision: string }) => void = () => undefined;
+    mockUpdateDevice.mockReturnValueOnce(
+      new Promise((resolve) => {
+        answer = resolve;
+      }),
+    );
+    const { result } = renderHook(() => useDeviceEditor(), { wrapper });
+    await waitFor(() => expect(result.current.device.name).toBe('LAB-EDGE-R1'));
+
+    act(() => result.current.updateField('type', 'switch'));
+    act(() => void result.current.handleSave());
+    await waitFor(() => expect(mockUpdateDevice).toHaveBeenCalled());
+    const sent = String(mockUpdateDevice.mock.lastCall?.[1]);
+    act(() => result.current.updateField('ips', ['10.254.200.9']));
+    await act(async () => answer({ rawYaml: sent, revision: 'kept' }));
+
+    expect(result.current.device.ips).toEqual(['10.254.200.9']);
+    expect(result.current.isDirty).toBe(true);
+    mockUpdateDevice.mockResolvedValueOnce({ rawYaml: sent, revision: 'next' });
+    await act(() => result.current.handleSave());
+    expect(mockUpdateDevice.mock.lastCall?.[2]).toBe('kept');
+  });
+
+  // A form that shows first and is filled afterwards takes the field, and what
+  // was typed into it, from under the cursor.
+  it('shows the form only with the device in it', async () => {
+    const { useDeviceEditor } = await import('./useDeviceEditor');
+    const shown: (string | undefined)[] = [];
+    renderHook(
+      () => {
+        const editor = useDeviceEditor();
+        if (!editor.loading) shown.push(editor.device.name);
+      },
+      { wrapper },
+    );
+
+    await waitFor(() => expect(shown).not.toHaveLength(0));
+    expect(new Set(shown)).toEqual(new Set(['LAB-EDGE-R1']));
+  });
+
   it('populates the form from the authored document', async () => {
     const { useDeviceEditor } = await import('./useDeviceEditor');
     const { result } = renderHook(() => useDeviceEditor(), { wrapper });

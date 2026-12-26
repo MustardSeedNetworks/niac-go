@@ -5,7 +5,7 @@ import { CopyButton } from '@mustardseednetworks/ui-shared/CopyButton';
 import { Skeleton } from '@mustardseednetworks/ui-shared/Skeleton';
 import { useQueryClient } from '@tanstack/react-query';
 import { FileCog } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { parseDocument } from 'yaml';
@@ -26,6 +26,7 @@ import { POLL_INTERVALS } from '../constants/polling';
 import { useAppContext } from '../contexts/AppContext';
 import { useActionFailure } from '../hooks/useActionFailure';
 import { useCopyLabels } from '../hooks/useCopy';
+import { type Edits, useEdits } from '../hooks/useEdits';
 import {
   useConfigResource,
   useDevicesResource,
@@ -35,8 +36,17 @@ import { ActionButton } from '../ui/ActionButton';
 import { ActionFailure } from '../ui/ActionFailure';
 import { linkTo } from '../ui/linkTo';
 import { SmallText } from '../ui/Typography';
-import { findDeviceFragment } from '../utils/device-fragment';
+import { type DeviceFragment, findDeviceFragment } from '../utils/device-fragment';
 import { formatBytes, formatTime } from '../utils/format';
+
+/** The YAML in the editor, with the version of the config it was read from. */
+interface EditedDocument {
+  text: string;
+  revision: string;
+}
+
+const sameDocument = (a: EditedDocument, b: EditedDocument) =>
+  a.text === b.text && a.revision === b.revision;
 
 /**
  * Devices Page - list + detail over the loaded config.
@@ -51,8 +61,27 @@ import { formatBytes, formatTime } from '../utils/format';
  */
 export function DevicesPage() {
   const [selected, setSelected] = useState<string | null>(null);
-  const [dirty, setDirty] = useState(false);
-  const guard = useUnsavedChangesGuard(dirty);
+  const { sessionId } = useAppContext();
+  const config = useConfigResource(sessionId);
+  // The device's own block, located in the loaded config. Null whenever the
+  // pane is showing the whole config — either because nothing is selected, or
+  // because the selected device has no block the parser can find, in which
+  // case the pane says so rather than editing something else.
+  const fragment = useMemo(
+    () => (config.data && selected ? findDeviceFragment(config.data.content, selected) : null),
+    [config.data, selected],
+  );
+  const edits = useEdits(
+    useMemo(
+      () => ({
+        text: fragment ? fragment.text : (config.data?.content ?? ''),
+        revision: config.data?.revision ?? '',
+      }),
+      [config.data, fragment],
+    ),
+    sameDocument,
+  );
+  const guard = useUnsavedChangesGuard(edits.dirty);
   const select = (name: string | null) => {
     if (name !== selected) guard.requestAction(() => setSelected(name));
   };
@@ -60,11 +89,15 @@ export function DevicesPage() {
   return (
     <div className="grid grid-cols-1 gap-spacious xl:grid-cols-2">
       <DeviceListCard selected={selected} onSelect={select} />
+      {/* Selection changes only after the guard has saved or discarded edits, so
+          what the pane says about the last document goes with it. */}
       <ConfigEditorCard
+        key={selected}
         selected={selected}
         onClearSelection={() => select(null)}
-        dirty={dirty}
-        setDirty={setDirty}
+        config={config}
+        fragment={fragment}
+        edits={edits}
         guard={guard}
       />
     </div>
@@ -176,21 +209,25 @@ function fragmentProblem(
 function ConfigEditorCard({
   selected,
   onClearSelection,
-  dirty,
-  setDirty,
+  config,
+  fragment,
+  edits,
   guard,
 }: {
   selected: string | null;
   onClearSelection: () => void;
-  dirty: boolean;
-  setDirty: (dirty: boolean) => void;
+  config: ReturnType<typeof useConfigResource>;
+  fragment: DeviceFragment | null;
+  edits: Edits<EditedDocument>;
   guard: UnsavedChangesGuard;
 }) {
   const queryClient = useQueryClient();
   const { t } = useTranslation('pages');
   const { t: tCommon } = useTranslation('common');
   const { sessionId } = useAppContext();
-  const { data, loading, error } = useConfigResource(sessionId);
+  const { data, loading, error } = config;
+  const { dirty } = edits;
+  const value = edits.value.text;
   // The walk list only populates a picker, so a failure is a toast rather than
   // a blocked editor -- but an empty picker and an unreachable library look the
   // same, and only one of them is the operator's problem.
@@ -198,13 +235,6 @@ function ConfigEditorCard({
     intervalMs: POLL_INTERVALS.verySlow,
     errorToast: { title: t('devices.walkListFailed') },
   });
-  const [value, setValue] = useState('');
-  // The version `value` was filled from. A background refetch moves `data` on
-  // while the operator types, so its revision would let a stale edit overwrite
-  // a newer configuration.
-  const [revision, setRevision] = useState('');
-  // The saved text `value` started from.
-  const [openedText, setOpenedText] = useState('');
   const [saving, setSaving] = useState(false);
   const [status, setStatus] = useState<string | null>(null);
   // Why the last save (or walk copy) failed, with the daemon's findings and
@@ -214,61 +244,32 @@ function ConfigEditorCard({
   // ErrorDetail.line), so the editor can highlight and scroll to it.
   const [errorLine, setErrorLine] = useState<number | null>(null);
 
-  // The device's own block, located in the loaded config. Null whenever the
-  // pane is showing the whole config — either because nothing is selected, or
-  // because the selected device has no block the parser can find, in which
-  // case the pane says so rather than editing something else.
-  const fragment = useMemo(
-    () => (data && selected ? findDeviceFragment(data.content, selected) : null),
-    [data, selected],
-  );
   const fragmentMissing = selected !== null && data !== null && fragment === null;
-  const sourceText = fragment ? fragment.text : (data?.content ?? '');
-
-  useEffect(() => {
-    if (data && !dirty) {
-      setValue(sourceText);
-      setOpenedText(sourceText);
-      setRevision(data.revision);
-    }
-  }, [data, dirty, sourceText]);
-
-  // Selection changes only after the parent guard has saved or discarded edits.
-  useEffect(() => {
-    setDirty(false);
-    setStatus(null);
-    setErrorLine(null);
-  }, [selected, setDirty]);
 
   const handleChange = (newValue: string) => {
-    setValue(newValue);
-    setDirty(true);
+    edits.change(({ revision }) => ({ text: newValue, revision }));
     setStatus(null);
     setErrorLine(null);
   };
 
   const handleReset = () => {
-    if (data) {
-      setValue(sourceText);
-      setOpenedText(sourceText);
-      setRevision(data.revision);
-      setDirty(false);
-      setStatus(null);
-      setErrorLine(null);
-    }
+    edits.discard();
+    setStatus(null);
+    setErrorLine(null);
   };
 
   // The pane holds one device out of the whole file, and only the file has a
   // revision here. When that moved on because something else in the file did,
   // this device's own text is unchanged and the edit still stands.
   const saveDevice = async (name: string) => {
+    const { text: openedText, revision } = edits.base;
     try {
-      await updateDevice(name, value, revision);
+      return await updateDevice(name, value, revision);
     } catch (err) {
       if (!isApiError(err) || err.code !== 'conflict') throw err;
       const current = await fetchConfig();
       if (findDeviceFragment(current.content, name)?.text !== openedText) throw err;
-      await updateDevice(name, value, current.revision);
+      return await updateDevice(name, value, current.revision);
     }
   };
 
@@ -293,22 +294,20 @@ function ConfigEditorCard({
         // read-write. Splicing the block into the whole document and PUTting
         // /api/v1/config would make routine device editing need an admin
         // token, because that endpoint replaces the entire topology.
-        await saveDevice(selected);
+        const saved = await saveDevice(selected);
+        edits.saved(edits.value, { text: value, revision: saved.revision ?? '' });
+        // The daemon reserialises the file, so the block it now holds is read back.
         await queryClient.invalidateQueries({ queryKey: ['config'], exact: true });
         await queryClient.invalidateQueries({ queryKey: ['config-devices'] });
         await queryClient.invalidateQueries({ queryKey: ['config-device'] });
-        // The device pane keeps the edited block; the daemon reserialises the
-        // file, so there is no whole-file response to show here.
       } else {
-        const updated = await updateConfig({ content: value }, revision);
+        const updated = await updateConfig({ content: value }, edits.base.revision);
+        edits.saved(edits.value, { text: updated.content, revision: updated.revision });
         await queryClient.cancelQueries({ queryKey: ['config'], exact: true });
         queryClient.setQueryData(['config'], updated);
         await queryClient.invalidateQueries({ queryKey: ['config-devices'] });
         await queryClient.invalidateQueries({ queryKey: ['config-device'] });
-        setValue(updated.content);
-        setRevision(updated.revision);
       }
-      setDirty(false);
       setStatus(fragment ? t('devices.deviceSaved') : t('devices.configSaved'));
       return true;
     } catch (err) {
@@ -354,7 +353,7 @@ function ConfigEditorCard({
         saving={saving}
         onCancel={guard.cancelNavigate}
         onDiscard={() => {
-          setDirty(false);
+          edits.discard();
           guard.confirmNavigate();
         }}
         onSave={() => {

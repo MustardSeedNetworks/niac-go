@@ -4,7 +4,7 @@ import { beforeEach, expect, it, vi } from 'vitest';
 import type { DraftBehaviorTimeline, ScenarioDraft } from '../../api/library-client';
 import '../../i18n';
 import { renderWithToasts } from '@mustardseednetworks/ui-shared/test/renderWithToasts';
-import { DraftBehaviorComposer } from './DraftBehaviorComposer';
+import { BehaviorForm } from '../../test/BehaviorForm';
 
 vi.mock('../../contexts/ScopeContext', () => ({
   useActionPermission: () => ({ disabled: false }),
@@ -51,6 +51,7 @@ behavior_timelines:
 `);
   expect(screen.getByLabelText('Conflict IPv4 address')).toHaveValue('192.0.2.20');
   expect(screen.getByLabelText('Interface')).toHaveTextContent('Management');
+  await userEvent.type(screen.getByLabelText('Phase name'), ' 2');
   await userEvent.click(screen.getByTestId('save-behaviors'));
   await waitFor(() => expect(replace).toHaveBeenCalledOnce());
   const timelines: DraftBehaviorTimeline[] = replace.mock.calls[0]?.[2];
@@ -60,13 +61,7 @@ behavior_timelines:
 });
 
 function renderDraft(content = draft.content) {
-  renderWithToasts(
-    <DraftBehaviorComposer
-      draft={{ ...draft, content }}
-      onDraftUpdate={vi.fn()}
-      onBusyChange={vi.fn()}
-    />,
-  );
+  renderWithToasts(<BehaviorForm draft={{ ...draft, content }} />);
 }
 
 it('preserves an explicit zero prefix and requires a nonempty mask input', async () => {
@@ -88,6 +83,7 @@ behavior_timelines:
   await userEvent.clear(input);
   expect(screen.getByTestId('save-behaviors')).toBeDisabled();
   await userEvent.type(input, '0');
+  await userEvent.type(screen.getByLabelText('Phase name'), ' 2');
   await userEvent.click(screen.getByTestId('save-behaviors'));
   await waitFor(() => expect(replace).toHaveBeenCalledOnce());
   const timelines: DraftBehaviorTimeline[] = replace.mock.calls[0]?.[2];
@@ -131,6 +127,7 @@ behavior_timelines:
             address: 192.0.2.20
 `);
   expect(screen.getByLabelText('Conflict IPv4 address')).toHaveValue('192.0.2.20');
+  await userEvent.type(screen.getByLabelText('Phase name'), ' 2');
   await expectAddressSaved();
 });
 
