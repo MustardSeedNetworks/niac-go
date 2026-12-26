@@ -149,15 +149,35 @@ operations:
     summary: Read the update mode, any newer release, and the last attempt
     description: >
       Any authenticated caller (ADR 0012). Returns `{settings: {mode,
-      source}, availability, lastAttempt, requestPending, runActive}`, where
+      source}, availability, lastAttempt, undone, requestPending, runActive}`, where
       `mode` is `off`, `check` or `automatic`. `availability`
       (`{checkedAt, running, latest, available, notesUrl, error}`) is null
       while the mode is off or before the first check; `lastAttempt` (`{at,
-      outcome, from, to, error}`) is null until `niac update` has run; its
+      outcome, from, to, error, cause}`) is null until `niac update` has run; its
       `outcome` is `installed`, `up_to_date`, `rolled_back`, `failed`,
       `run_active`, `reverted` or `held`. `runActive` is a running simulation, which an
-      update waits for rather than stopping.
+      update waits for rather than stopping. `undone` (`{version, at, cause,
+      held, until}`) is a newer release whose update failed and was undone, null
+      while the mode is off; `cause` is `start_limit`, `start_silent`,
+      `cut_short` or `failed`, and `held` says whether automatic runs leave the
+      release alone, until `until` or, without it, until a newer release is out.
     tags: [Updates]
+  GET /api/v1/update/undone/log:
+    summary: Read the last log lines of a release whose update was undone
+    description: >
+      Requires an administrator in a browser; an API token is refused. The
+      lines are plain text; never render them as markup. Returns `{lines}`: up
+      to five lines the release that failed wrote to its log, oldest first,
+      with the secrets NIAC could recognize removed; no redaction is certain.
+      `lines` is empty when none were kept, which is always so on Windows.
+    tags: [Updates]
+    responses:
+      "403":
+        description: An API token asked; only a browser session gets the lines.
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Error"
   PUT /api/v1/update/settings:
     summary: Set the update mode
     description: >

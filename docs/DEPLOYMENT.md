@@ -393,6 +393,13 @@ checks that `/__version` reports the new version with a non-empty
 `uiBuildHash`, and rolls back if not. The result shows as the last attempt in
 Settings.
 
+**After a failed update.** Automatic updates leave a release alone whose update
+failed and was undone: for seven days, or, if it did not get done with its start,
+until a newer release is out. **Install** still tries it at once.
+`update-undone-log.json` in the data directory holds up to five of the last lines
+that release logged (not on Windows). Backups and support bundles leave it out; do
+not send it to anyone who may not install updates.
+
 **After a power failure.** An update that lost power is finished, or undone, a few
 minutes after the host starts again, whatever the update mode is. A trigger of its
 own runs `niac update --settle`: `niac-update-boot.timer` on Linux, two minutes

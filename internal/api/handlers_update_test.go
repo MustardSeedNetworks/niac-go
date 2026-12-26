@@ -12,6 +12,8 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"reflect"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -119,6 +121,9 @@ func TestUpdateScopes(t *testing.T) {
 			tokenstore.ScopeReadOnly: http.StatusOK, tokenstore.ScopeReadWrite: http.StatusOK,
 			tokenstore.ScopeAdmin: http.StatusOK,
 		}},
+		{http.MethodGet, "/api/v1/update/undone/log", "", map[tokenstore.TokenScope]int{
+			tokenstore.ScopeReadOnly: refused, tokenstore.ScopeReadWrite: refused, tokenstore.ScopeAdmin: refused,
+		}},
 		{http.MethodPut, "/api/v1/update/settings", `{"mode":"check"}`, map[tokenstore.TokenScope]int{
 			tokenstore.ScopeReadOnly: refused, tokenstore.ScopeReadWrite: refused, tokenstore.ScopeAdmin: http.StatusOK,
 		}},
@@ -142,6 +147,8 @@ func TestUpdateScopes(t *testing.T) {
 				if _, err := server.updates.Check(context.Background()); err != nil {
 					t.Fatal(err)
 				}
+				server.cfg.Version = "1.2.3"
+				plantUndone(t, dataDir, "1.3.0", update.CauseFailed, time.Time{})
 				req := httptest.NewRequest(c.method, c.path, strings.NewReader(c.body))
 				req.Header.Set("Authorization", "Bearer "+token)
 				req.Header.Set("X-Csrf-Token", testCSRFToken(t, server, token))
@@ -152,6 +159,9 @@ func TestUpdateScopes(t *testing.T) {
 				}
 				if _, pending, _ := update.PendingRequest(dataDir); pending {
 					t.Fatal("no API token may leave an install request")
+				}
+				if strings.Contains(rec.Body.String(), "out of memory") {
+					t.Fatalf("an API token got a log line: %s", rec.Body)
 				}
 			})
 		}
@@ -664,5 +674,106 @@ func TestUpdateStateReportsARunAndTheLastAttempt(t *testing.T) {
 	state := decodeUpdateState(t, rec)
 	if !state.RunActive || state.LastAttempt == nil || state.LastAttempt.Outcome != update.OutcomeRunActive {
 		t.Fatalf("state = %+v, want runActive and a run_active last attempt", state)
+	}
+}
+
+// plantUndone puts what the updater leaves in the data directory there: the
+// record of an update it undid, and the log lines of the same time.
+func plantUndone(t *testing.T, dataDir, release string, cause update.Cause, until time.Time) {
+	t.Helper()
+	at := time.Now().Add(-time.Hour).UTC().Truncate(time.Second)
+	record := update.UndoneUpdate{Version: release, At: at, Reason: "it did not come up", Cause: cause, Until: until}
+	for name, v := range map[string]any{
+		update.UndoneName:    record,
+		update.UndoneLogName: map[string]any{"at": at, "lines": []string{"opening the library", "<b>out of memory</b>"}},
+	} {
+		data, err := json.Marshal(v)
+		if err == nil {
+			err = os.WriteFile(filepath.Join(dataDir, name), data, 0o600)
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+func TestUpdateStateShowsAnUndoneRelease(t *testing.T) {
+	ahead, passed := time.Now().Add(48*time.Hour).UTC(), time.Now().Add(-time.Minute).UTC()
+	for name, tc := range map[string]struct {
+		mode    update.Mode
+		release string
+		cause   update.Cause
+		until   time.Time
+		want    *UndoneUpdate
+	}{
+		"waits for a newer release": {
+			mode: update.ModeAutomatic, release: "1.3.0", cause: update.CauseStartLimit,
+			want: &UndoneUpdate{Version: "1.3.0", Cause: update.CauseStartLimit, Held: true},
+		},
+		"waits until a date": {
+			mode: update.ModeCheck, release: "1.3.0", cause: update.CauseCutShort, until: ahead,
+			want: &UndoneUpdate{Version: "1.3.0", Cause: update.CauseCutShort, Held: true, Until: &ahead},
+		},
+		"is tried again": {
+			mode: update.ModeAutomatic, release: "1.3.0", cause: update.CauseFailed, until: passed,
+			want: &UndoneUpdate{Version: "1.3.0", Cause: update.CauseFailed, Until: &passed},
+		},
+		"updates are off": {
+			mode: update.ModeOff, release: "1.3.0", cause: update.CauseFailed, until: ahead,
+			want: &UndoneUpdate{Version: "1.3.0", Cause: update.CauseFailed},
+		},
+		"this version runs now": {mode: update.ModeAutomatic, release: "1.2.3", cause: update.CauseFailed, until: ahead},
+	} {
+		t.Run(name, func(t *testing.T) {
+			h, dataDir := updateStepUpHarness(t, "v1.3.0", update.Settings{Mode: tc.mode})
+			h.server.cfg.Version = "1.2.3"
+			plantUndone(t, dataDir, tc.release, tc.cause, tc.until)
+			rec := h.do(http.MethodGet, "/api/v1/update", "", h.cookies, nil)
+			if strings.Contains(rec.Body.String(), "out of memory") {
+				t.Errorf("the state carries log lines: %s", rec.Body)
+			}
+			got := decodeUpdateState(t, rec).Undone
+			if got != nil {
+				if got.At.IsZero() {
+					t.Error("no time given")
+				}
+				got.At = time.Time{}
+			}
+			if !reflect.DeepEqual(got, tc.want) {
+				t.Errorf("undone = %+v, want %+v", got, tc.want)
+			}
+		})
+	}
+}
+
+// The administrator in a browser gets the lines; TestUpdateScopes has the API
+// tokens, which get none.
+func TestUpdateUndoneLogIsForTheAdministrator(t *testing.T) {
+	const path = "/api/v1/update/undone/log"
+	h, dataDir := updateStepUpHarness(t, "v1.3.0", update.Settings{Mode: update.ModeCheck})
+	h.server.cfg.Version = "1.2.3"
+	if rec := h.do(http.MethodGet, path, "", h.cookies, nil); rec.Code != http.StatusOK ||
+		strings.TrimSpace(rec.Body.String()) != `{"lines":[]}` {
+		t.Errorf("with nothing undone: %d %s", rec.Code, rec.Body)
+	}
+	plantUndone(t, dataDir, "1.3.0", update.CauseStartSilent, time.Time{})
+	if rec := h.do(http.MethodGet, path, "", nil, nil); rec.Code != http.StatusUnauthorized ||
+		strings.Contains(rec.Body.String(), "out of memory") {
+		t.Errorf("read by nobody: %d %s, want 401", rec.Code, rec.Body)
+	}
+	rec := h.do(http.MethodGet, path, "", h.cookies, nil)
+	var got UpdateUndoneLog
+	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{
+		"opening the library",
+		"<b>out of memory</b>",
+	}; rec.Code != http.StatusOK ||
+		!slices.Equal(got.Lines, want) {
+		t.Errorf("read by the administrator: %d %q, want %q", rec.Code, got.Lines, want)
+	}
+	if got := rec.Header().Get("Cache-Control"); got != "no-store" {
+		t.Errorf("Cache-Control = %q, want no-store", got)
 	}
 }

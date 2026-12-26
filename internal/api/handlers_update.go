@@ -48,13 +48,33 @@ type UpdateState struct {
 	Availability *update.Availability `json:"availability"`
 	LastAttempt  *update.Status       `json:"lastAttempt"`
 	// CutShort is an attempt that began and never ended, by a power failure say.
-	CutShort       bool `json:"cutShort"`
-	RequestPending bool `json:"requestPending"`
+	CutShort bool `json:"cutShort"`
+	// Undone is null when no newer release was undone.
+	Undone         *UndoneUpdate `json:"undone"`
+	RequestPending bool          `json:"requestPending"`
 	// RollbackPending is a pending request to go back, not to install.
 	RollbackPending bool `json:"rollbackPending"`
 	// Rollback is the last update, while it can be taken back.
 	Rollback  *update.RollbackPoint `json:"rollback"`
 	RunActive bool                  `json:"runActive"`
+}
+
+// UndoneUpdate is a newer release whose update failed and was undone. Held is
+// whether automatic runs leave it alone now; without Until they do so until a
+// newer release is out. While updates are off nothing is held.
+type UndoneUpdate struct {
+	Version string       `json:"version"`
+	At      time.Time    `json:"at"`
+	Cause   update.Cause `json:"cause"`
+	Held    bool         `json:"held"`
+	Until   *time.Time   `json:"until,omitempty"`
+}
+
+// UpdateUndoneLog is the last lines the undone release wrote to its log, oldest
+// first, as plain text: never render them as HTML. It is empty when none were
+// kept, which is always so on Windows.
+type UpdateUndoneLog struct {
+	Lines []string `json:"lines"`
 }
 
 // openUpdateChecker builds the look for a newer release (ADR 0012) over the
@@ -93,6 +113,12 @@ func (s *Server) registerUpdateRoutes(reg *route.Registrar) {
 			Limiter: limitWrite,
 			CSRF:    true,
 			Scope:   scopeAdmin,
+		},
+		{
+			Path:    "/api/v1/update/undone/log",
+			Handler: s.handleUpdateUndoneLog,
+			Auth:    true,
+			Methods: []string{http.MethodGet},
 		},
 		// Installing and going back change the host, so they take a password step-up like
 		// every other host action (ADR 0010).
@@ -377,6 +403,9 @@ func (s *Server) updateState() (UpdateState, error) {
 		state.LastAttempt = &status
 		state.CutShort = status.CutShort(time.Now())
 	}
+	if state.Undone, err = s.undoneUpdate(settings.CallsOut()); err != nil {
+		return UpdateState{}, updateFileUnreadable(err)
+	}
 	pending, requested, err := update.PendingRequest(dataDir)
 	if err != nil {
 		return UpdateState{}, updateFileUnreadable(err)
@@ -391,6 +420,42 @@ func (s *Server) updateState() (UpdateState, error) {
 		state.Rollback = &point
 	}
 	return state, nil
+}
+
+func (s *Server) undoneUpdate(updatesOn bool) (*UndoneUpdate, error) {
+	undone, found, err := update.LoadUndoneUpdate(s.cfg.DataDir, s.cfg.Version)
+	if err != nil || !found {
+		return nil, err
+	}
+	out := &UndoneUpdate{
+		Version: undone.Version, At: undone.At, Cause: undone.Cause, Held: updatesOn && undone.Held(time.Now()),
+	}
+	if updatesOn && !undone.Until.IsZero() {
+		out.Until = &undone.Until
+	}
+	return out, nil
+}
+
+// handleUpdateUndoneLog answers what the undone release logged last. No
+// redaction is certain, so it is for who may install: the administrator in a
+// browser, never an API token. A route's Scope would let every token read.
+func (s *Server) handleUpdateUndoneLog(w http.ResponseWriter, r *http.Request) {
+	if s.updates == nil {
+		writeAPIError(w, r, errDaemonRequired)
+		return
+	}
+	if _, ok := s.requireBrowserSession(w, r); !ok {
+		return
+	}
+	lines, err := update.LoadUndoneLog(s.cfg.DataDir, s.cfg.Version)
+	if err != nil {
+		writeAPIError(w, r, updateFileUnreadable(err))
+		return
+	}
+	if lines == nil {
+		lines = []string{}
+	}
+	resolver().WriteJSON(w, r, http.StatusOK, UpdateUndoneLog{Lines: lines})
 }
 
 // runActive reports a running simulation: the run lock the daemon holds
