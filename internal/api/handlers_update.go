@@ -277,7 +277,7 @@ func (s *Server) handleUpdateRollback(w http.ResponseWriter, r *http.Request) {
 	if !decodeJSONStrict(w, r, &req, MaxRequestBodySize) {
 		return
 	}
-	point, found, err := update.LoadRollbackPoint(s.cfg.DataDir)
+	point, found, err := update.LoadRollbackPoint(s.cfg.DataDir, s.cfg.Version)
 	switch {
 	case err != nil:
 		writeAPIError(w, r, updateFileUnreadable(err))
@@ -412,7 +412,7 @@ func (s *Server) updateState() (UpdateState, error) {
 	}
 	state.RequestPending = requested
 	state.RollbackPending = requested && pending.Action == update.ActionRollback
-	point, kept, err := update.LoadRollbackPoint(dataDir)
+	point, kept, err := update.LoadRollbackPoint(dataDir, s.cfg.Version)
 	if err != nil {
 		return UpdateState{}, updateFileUnreadable(err)
 	}

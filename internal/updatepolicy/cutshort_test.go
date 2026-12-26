@@ -168,7 +168,7 @@ func TestRollbackAfterACutShortUpdateKeepsTheChangedAccess(t *testing.T) {
 		if cut {
 			_, _ = h.run() // it settles the update either way
 		}
-		if _, found, loadErr := update.LoadRollbackPoint(h.dataDir); loadErr != nil {
+		if _, found, loadErr := update.LoadRollbackPoint(h.dataDir, h.installed); loadErr != nil {
 			t.Fatal(loadErr)
 		} else if found && h.installed == "0.2.0" {
 			h.changeAccess()
