@@ -10,6 +10,8 @@ import (
 )
 
 type snmpAgentGroup struct {
+	// agents is complete once the configuration is loaded. Requests read it
+	// side by side while NIAC serves, so nothing may add to it then.
 	agents    map[string]*snmp.Agent
 	telemetry *snmp.ProtocolTelemetry
 	state     *devicestate.Store
@@ -82,6 +84,8 @@ func (g *snmpAgentGroup) resourceFaultObservable(fault devicestate.DeviceFaultTy
 	return false
 }
 
+// Ensure returns the agent of community and makes it if there is none. Only
+// loading a configuration may call it; see agents.
 func (g *snmpAgentGroup) Ensure(
 	community string,
 	device *config.Device,
