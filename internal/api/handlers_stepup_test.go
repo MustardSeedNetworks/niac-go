@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/MustardSeedNetworks/roots/pkg/apierr"
+	"github.com/MustardSeedNetworks/roots/pkg/csrf"
 )
 
 const approveBody = `{"interface":"en10","mode":"direct"}`
@@ -140,6 +141,22 @@ func TestStepUpTokenIsBoundToItsSession(t *testing.T) {
 	rec = h.do(http.MethodPost, "/api/v1/attachment-policies", approveBody, other, header)
 	if rec.Code != http.StatusForbidden || len(h.daemon.policies) != 0 {
 		t.Fatalf("token from another session: %d %s", rec.Code, rec.Body)
+	}
+}
+
+// The page fetches a new token and sends a write again only when the refusal names
+// the header: another tab renewed the session and left it with the old one's token.
+func TestStaleCSRFTokenIsNamed(t *testing.T) {
+	h := newStepUpHarness(t)
+	for _, token := range []string{"", "another-sessions-token"} {
+		rec := h.do(http.MethodPost, "/api/v1/auth/step-up", `{}`, h.cookies, map[string]string{"X-Csrf-Token": token})
+		var refused apiErrorBody
+		if err := json.Unmarshal(rec.Body.Bytes(), &refused); err != nil {
+			t.Fatal(err)
+		}
+		if rec.Code != http.StatusForbidden || !strings.EqualFold(refused.Field, csrf.HeaderName) {
+			t.Errorf("token %q: %d %+v, want 403 naming %s", token, rec.Code, refused, csrf.HeaderName)
+		}
 	}
 }
 

@@ -9,6 +9,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"strings"
 
 	"github.com/MustardSeedNetworks/roots/pkg/apierr"
 
@@ -196,7 +197,7 @@ func classifyMutationError(resp *http.Response, path string) (bool, error) {
 		return false, fmt.Errorf("read %s response: %w", path, err)
 	}
 	apiErr := parseAPIError(resp.StatusCode, body)
-	if apiErr != nil && resp.StatusCode == http.StatusForbidden && apiErr.Field == csrfHeader {
+	if apiErr != nil && resp.StatusCode == http.StatusForbidden && strings.EqualFold(apiErr.Field, csrfHeader) {
 		return true, fmt.Errorf("%w: stale CSRF token", ErrRequestFailed)
 	}
 	return false, responseError(resp, path, body, apiErr)
