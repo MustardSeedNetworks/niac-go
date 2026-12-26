@@ -19,7 +19,7 @@ devices:
     ips:
       - "192.0.2.1"
     snmp_agent:
-      walk_file: "` + walk + `"
+      walk_file: '` + walk + `'
 `)
 }
 
@@ -43,7 +43,7 @@ func TestShippedPackWalkResolvesInTheLibrary(t *testing.T) {
 		{"the library copy read back by path", "LIBRARY/" + shipped, true, false, "library", nil},
 		{
 			"another directory's copy is outside the base",
-			"/elsewhere/" + shipped,
+			"ELSEWHERE/" + shipped,
 			true,
 			false,
 			"",
@@ -66,7 +66,7 @@ func TestShippedPackWalkResolvesInTheLibrary(t *testing.T) {
 				writeFile(t, filepath.Join(configDir, tt.walk), "# local\n")
 			}
 
-			walk := strings.Replace(tt.walk, "LIBRARY", walks, 1)
+			walk := strings.NewReplacer("LIBRARY", walks, "ELSEWHERE", t.TempDir()).Replace(tt.walk)
 			cfg, err := LoadYAMLBytesManaged(shippedWalkConfig(walk), configDir, nil)
 			if tt.wantErr != nil {
 				if !errors.Is(err, tt.wantErr) {

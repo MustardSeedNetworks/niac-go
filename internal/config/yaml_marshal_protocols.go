@@ -2,6 +2,7 @@ package config
 
 import (
 	"net"
+	"path/filepath"
 	"slices"
 	"strconv"
 
@@ -32,8 +33,9 @@ func snmpToYAML(cfg *SNMPConfig) *converter.SnmpAgent {
 	out := &converter.SnmpAgent{
 		Enabled: cfg.Enabled, Community: cfg.Community, SysName: cfg.SysName,
 		SysDescr: cfg.SysDescr, SysContact: cfg.SysContact, SysLocation: cfg.SysLocation,
-		WalkFile: cfg.WalkFile, WalkFiles: additionalWalkFiles(cfg), AccessList: ipStrings(cfg.AccessList),
-		SnmpAddr: ipString(cfg.SnmpAddr), Dot1DFdbTable: fdbToYAML(cfg.Dot1DFdbTable),
+		WalkFile: filepath.ToSlash(cfg.WalkFile), WalkFiles: additionalWalkFiles(cfg),
+		AccessList: ipStrings(cfg.AccessList),
+		SnmpAddr:   ipString(cfg.SnmpAddr), Dot1DFdbTable: fdbToYAML(cfg.Dot1DFdbTable),
 		Dot1QFdbTable: fdbToYAML(cfg.Dot1QFdbTable), Traps: trapsToYAML(cfg.Traps),
 	}
 	for _, mib := range cfg.AddMibs {
@@ -44,7 +46,7 @@ func snmpToYAML(cfg *SNMPConfig) *converter.SnmpAgent {
 	}
 	for _, include := range cfg.CommunityIncludes {
 		out.CommunityIncludes = append(out.CommunityIncludes, converter.CommunityInclude{
-			Community: include.Community, WalkFile: include.WalkFile,
+			Community: include.Community, WalkFile: filepath.ToSlash(include.WalkFile),
 		})
 	}
 	return out
@@ -54,10 +56,14 @@ func snmpToYAML(cfg *SNMPConfig) *converter.SnmpAgent {
 // walk_file at its head, so writing that entry back would add one copy of it
 // on every save.
 func additionalWalkFiles(cfg *SNMPConfig) []string {
-	if cfg.WalkFile != "" && len(cfg.WalkFiles) > 0 && cfg.WalkFiles[0] == cfg.WalkFile {
-		return slices.Clone(cfg.WalkFiles[1:])
+	files := slices.Clone(cfg.WalkFiles)
+	if cfg.WalkFile != "" && len(files) > 0 && files[0] == cfg.WalkFile {
+		files = files[1:]
 	}
-	return slices.Clone(cfg.WalkFiles)
+	for i := range files {
+		files[i] = filepath.ToSlash(files[i])
+	}
+	return files
 }
 
 func fdbToYAML(cfg *FdbTableConfig) *converter.FdbTableConfig {

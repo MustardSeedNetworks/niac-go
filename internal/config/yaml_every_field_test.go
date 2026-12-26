@@ -70,6 +70,57 @@ func assertSaveKeeps(t *testing.T, path string, set map[string]bool) {
 	}
 }
 
+// A scenario that is saved on one system opens on the others.
+func TestSavedPathsHaveForwardSlashes(t *testing.T) {
+	dir := t.TempDir()
+	walks := filepath.Join(dir, "content", "walks", "site")
+	if err := os.MkdirAll(walks, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"main.walk", "extra.walk", "guest.walk"} {
+		writeFile(t, filepath.Join(walks, name), "# a walk\n")
+	}
+	cfg, err := LoadYAMLBytesManaged([]byte(`
+include_path: content/walks
+capture_playbacks: [{file_name: content/pcaps/demo.pcap}]
+devices:
+  - name: sw
+    type: switch
+    mac: "02:00:00:00:02:01"
+    ips: ["10.0.0.1"]
+    snmp_agent:
+      walk_file: site/main.walk
+      walk_files: [site/extra.walk]
+      community_includes: [{community: guest, walk_file: site/guest.walk}]
+`), dir, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg.CapturePlayback.FileName = filepath.Join(dir, "content", "pcaps", "demo.pcap")
+
+	saved, err := MarshalConfigYAMLIn(cfg, dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{
+		"content/walks", "content/pcaps/demo.pcap", "site/main.walk", "site/extra.walk", "site/guest.walk",
+	} {
+		if !strings.Contains(string(saved), ": "+want) && !strings.Contains(string(saved), "- "+want) {
+			t.Errorf("%s is not in the saved scenario", want)
+		}
+	}
+	device, err := MarshalDeviceYAML(&cfg.Devices[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	if both := string(saved) + string(device); strings.Contains(both, `\`) {
+		t.Errorf("saved with a backslash:\n%s", both)
+	}
+	if _, err = LoadYAMLBytesManaged(saved, dir, nil); err != nil {
+		t.Errorf("the saved scenario does not load: %v\n%s", err, saved)
+	}
+}
+
 // modelFields names every field reachable from a model type as Type.Field.
 func modelFields(typ reflect.Type, seen map[reflect.Type]bool) []string {
 	for typ.Kind() == reflect.Pointer || typ.Kind() == reflect.Slice || typ.Kind() == reflect.Map {

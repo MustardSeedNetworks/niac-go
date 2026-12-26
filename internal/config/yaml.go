@@ -63,9 +63,11 @@ func MarshalDeviceYAML(device *Device) ([]byte, error) {
 	return yaml.Marshal(deviceToYAML(device))
 }
 
+// configToYAML writes every path with forward slashes, which each system reads, so a file
+// that was saved on Windows opens on Linux and macOS too.
 func configToYAML(cfg *Config) converter.Config {
 	out := converter.Config{
-		IncludePath:       cfg.IncludePath,
+		IncludePath:       filepath.ToSlash(cfg.IncludePath),
 		Devices:           devicesToYAML(cfg.Devices),
 		Networks:          networksToYAML(cfg.Networks),
 		Attachments:       attachmentsToYAML(cfg.Attachments),
@@ -74,7 +76,7 @@ func configToYAML(cfg *Config) converter.Config {
 	}
 	if cfg.CapturePlayback != nil {
 		out.CapturePlaybacks = []converter.CapturePlayback{{
-			FileName:  cfg.CapturePlayback.FileName,
+			FileName:  filepath.ToSlash(cfg.CapturePlayback.FileName),
 			LoopTime:  cfg.CapturePlayback.LoopTime,
 			ScaleTime: cfg.CapturePlayback.ScaleTime,
 		}}
@@ -118,7 +120,7 @@ func below(dir, path string) string {
 		return ""
 	}
 	if rel, err := filepath.Rel(dir, path); err == nil && filepath.IsLocal(rel) {
-		return rel
+		return filepath.ToSlash(rel)
 	}
 
 	return path
