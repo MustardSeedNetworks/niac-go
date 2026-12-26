@@ -177,7 +177,7 @@ func newPolicyListCmd(editor policyEditor) *cobra.Command {
 		Long: `List the policies in the policy file. Policies passed to the daemon as flags
 are not in the file; 'GET /api/v1/attachment-policies' lists what the running
 daemon actually approved. On Linux the package makes /etc/niac readable only
-by root and the niac service account, so run it with sudo there.`,
+by root and the account niac, so run it with sudo there.`,
 		Example: `  niac attachment-policy list`,
 		Args:    cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {

@@ -261,7 +261,7 @@ niac attachment-policy list
 List the policies in the policy file. Policies passed to the daemon as flags
 are not in the file; 'GET /api/v1/attachment-policies' lists what the running
 daemon actually approved. On Linux the package makes /etc/niac readable only
-by root and the niac service account, so run it with sudo there.
+by root and the account niac, so run it with sudo there.
 ```
 
 Examples:
@@ -978,7 +978,7 @@ directory (/var/lib/niac/certs on Linux, /usr/local/niac/certs on macOS,
 %ProgramData%\NiAC\certs on Windows). It accepts it only from a directory that
 root, this user or the packaged service account owns and nobody else can
 write. It never looks in the current directory; name any other certificate
-with --cert. If nothing is found, start the niac service once so it generates
+with --cert. If nothing is found, start the NIAC service once so it generates
 its certificate.
 
 It prints what it trusted: the path, subject, SANs, SHA-256 fingerprint and
