@@ -54,7 +54,7 @@ func TestSNMPTopologyUsesRemoteCDPIdentity(t *testing.T) {
 	}
 
 	identity := map[string]string{
-		"1.3.6.1.4.1.9.9.23.1.2.1.1.5.1.1": "NIAC-Go v1.5.0",
+		"1.3.6.1.4.1.9.9.23.1.2.1.1.5.1.1": "NIAC-Go",
 		"1.3.6.1.4.1.9.9.23.1.2.1.1.8.1.1": "Simulated router",
 	}
 	for oid, want := range identity {

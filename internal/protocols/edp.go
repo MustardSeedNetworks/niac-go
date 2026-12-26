@@ -1,10 +1,12 @@
 package protocols
 
 import (
+	"bytes"
 	"context"
 	"encoding/binary"
 	"fmt"
 	"net"
+	"strconv"
 	"strings"
 	"time"
 
@@ -80,6 +82,18 @@ const (
 	edpChecksumWordShift = 16     // Bit shift for folding 32-bit to 16-bit
 	edpChecksumWordMask  = 0xffff // Mask for 16-bit value in checksum fold
 	edpChecksumSize      = 2      // Checksum size in bytes
+
+	// The Info TLV after its header: slot(2), port(2), virtual chassis(2),
+	// reserved(6), version(4), virtual chassis connections(16).
+	edpInfoVersion = 16
+	edpInfoLen     = 36
+
+	// The VLAN TLV after its header: flags(1), reserved(1), VLAN ID(2),
+	// reserved(4), address(4), name.
+	edpVLANAddress    = 12
+	edpVLANName       = 16
+	edpVLANHasAddress = 0x80
+	edpDefaultVLAN    = "Default"
 )
 
 // EDPHandler handles EDP advertisements.
@@ -198,6 +212,7 @@ func (h *EDPHandler) buildEDPFrame(device *config.Device) []byte {
 	// Add TLVs
 	payload = append(payload, h.buildDisplayTLV(device)...)
 	payload = append(payload, h.buildInfoTLV(device)...)
+	payload = append(payload, h.buildVLANTLV(device)...)
 
 	// Add NULL TLV (end marker)
 	payload = append(payload, h.buildNullTLV()...)
@@ -241,66 +256,84 @@ func (h *EDPHandler) buildLLCSNAPHeader() []byte {
 	return header
 }
 
-// buildDisplayTLV builds the Display TLV.
+// buildDisplayTLV builds the Display TLV, a text that ends with a zero byte.
 func (h *EDPHandler) buildDisplayTLV(device *config.Device) []byte {
-	// Use display string from config if available, otherwise generate default
-	var display []byte
+	display := fmt.Sprintf("%s (%s)", device.Name, device.Type)
 	if device.EDPConfig != nil && device.EDPConfig.DisplayString != "" {
-		display = []byte(device.EDPConfig.DisplayString)
-	} else {
-		display = fmt.Appendf(nil, "%s (%s)", device.Name, device.Type)
+		display = device.EDPConfig.DisplayString
 	}
+	display = display[:min(len(display), edpMaxLen-edpTLVHeaderSize-1)]
 
-	// TLV: Marker (1 byte) + Type (1 byte) + Length (2 bytes, includes
-	// header) + Value.
-	tlvLen := min(edpTLVHeaderSize+len(display), edpMaxLen)
-	displayLen := tlvLen - edpTLVHeaderSize
-
-	tlv := make([]byte, tlvLen)
+	tlv := make([]byte, edpTLVHeaderSize+len(display)+1)
 	tlv[0] = edpTLVMarker
 	tlv[1] = EDPTLVTypeDisplay
-	binary.BigEndian.PutUint16(tlv[2:4], safeconv.Uint16(tlvLen))
-	copy(tlv[4:], display[:displayLen])
+	binary.BigEndian.PutUint16(tlv[2:4], safeconv.Uint16(len(tlv)))
+	copy(tlv[edpTLVHeaderSize:], display)
 
 	return tlv
 }
 
-// buildInfoTLV builds the Info TLV.
+// buildInfoTLV builds the Info TLV: the port the frame leaves by and the
+// software version, all of them numbers.
 func (h *EDPHandler) buildInfoTLV(device *config.Device) []byte {
-	// Use version string from config if available, otherwise generate default
-	var info string
-
+	slot, port := edpSlotAndPort(h.stack.advertisedPortName(device, "", ""))
+	var version [4]byte
 	if device.EDPConfig != nil && device.EDPConfig.VersionString != "" {
-		info = device.EDPConfig.VersionString
-	} else {
-		// Info string includes various device information
-		// Add MAC address
-		info += fmt.Sprintf("MAC:%s ", device.MACAddress.String())
-
-		// Add IP addresses
-		if address := h.stack.firstStateIPAddress(device); address != nil {
-			info += fmt.Sprintf("IP:%s ", address.String())
-		}
-
-		// Add device type
-		info += fmt.Sprintf("Type:%s ", device.Type)
-
-		// Add NIAC-Go identifier
-		info += "NIAC-Go:v1.5.0"
+		// A version without a number does not load.
+		version, _ = config.EDPVersion(device.EDPConfig.VersionString)
 	}
 
-	infoBytes := []byte(info)
-
-	// TLV: Marker (1 byte) + Type (1 byte) + Length (2 bytes, includes
-	// header) + Value.
-	tlvLen := min(edpTLVHeaderSize+len(infoBytes), edpMaxLen)
-	infoLen := tlvLen - edpTLVHeaderSize
-
-	tlv := make([]byte, tlvLen)
+	tlv := make([]byte, edpInfoLen)
 	tlv[0] = edpTLVMarker
 	tlv[1] = EDPTLVTypeInfo
-	binary.BigEndian.PutUint16(tlv[2:4], safeconv.Uint16(tlvLen))
-	copy(tlv[4:], infoBytes[:infoLen])
+	binary.BigEndian.PutUint16(tlv[2:4], edpInfoLen)
+	binary.BigEndian.PutUint16(tlv[4:6], slot)
+	binary.BigEndian.PutUint16(tlv[6:8], port)
+	copy(tlv[edpInfoVersion:], version[:])
+
+	return tlv
+}
+
+// edpSlotAndPort reads the slot and the port out of an interface name, as EDP
+// counts them: from 0, where the names on the chassis count from 1. A name with
+// one number is a port in the first slot.
+func edpSlotAndPort(name string) (uint16, uint16) {
+	name, _, _ = strings.Cut(name, ".")
+	numbers := strings.FieldsFunc(name, func(r rune) bool { return r < '0' || r > '9' })
+	if len(numbers) == 0 {
+		return 0, 0
+	}
+	fromZero := func(number string) uint16 {
+		value, err := strconv.ParseUint(number, 10, 16)
+		if err != nil || value == 0 {
+			return 0
+		}
+		return uint16(value - 1)
+	}
+	port := fromZero(numbers[len(numbers)-1])
+	if len(numbers) == 1 {
+		return 0, port
+	}
+
+	return fromZero(numbers[0]), port
+}
+
+// buildVLANTLV builds the VLAN TLV of the untagged VLAN, which carries the
+// device's address; nil for a device without an IPv4 address, the only kind the
+// field holds.
+func (h *EDPHandler) buildVLANTLV(device *config.Device) []byte {
+	address := h.stack.firstStateIPv4Address(device).To4()
+	if address == nil {
+		return nil
+	}
+
+	tlv := make([]byte, edpVLANName+len(edpDefaultVLAN)+1)
+	tlv[0] = edpTLVMarker
+	tlv[1] = EDPTLVTypeVlan
+	tlv[3] = byte(edpVLANName + len(edpDefaultVLAN) + 1)
+	tlv[edpTLVHeaderSize] = edpVLANHasAddress
+	copy(tlv[edpVLANAddress:], address)
+	copy(tlv[edpVLANName:], edpDefaultVLAN)
 
 	return tlv
 }
@@ -346,7 +379,9 @@ func (h *EDPHandler) sendFrame(device *config.Device, edpFrame []byte) {
 type edpParsedData struct {
 	deviceID string
 	display  string
-	info     string
+	port     string
+	version  string
+	address  string
 }
 
 // parseEDPHeader parses the fixed 16-byte EDP header and returns the machine
@@ -369,71 +404,75 @@ func parseEDPHeader(payload []byte) (string, int) {
 
 // parseEDPTLVs parses marker-prefixed TLVs from the payload starting at
 // cursor, up to boundary (the EDP header's Length field).
-func parseEDPTLVs(payload []byte, cursor int, boundary int) (string, string) {
+func parseEDPTLVs(payload []byte, cursor int, boundary int) edpParsedData {
 	if boundary > len(payload) {
 		boundary = len(payload)
 	}
 
-	var display, info string
+	var parsed edpParsedData
 	for cursor < boundary {
 		if cursor+edpTLVHeaderSize > boundary || payload[cursor] != edpTLVMarker {
 			break
 		}
 
-		tlvType := payload[cursor+1]
 		tlvLen := int(binary.BigEndian.Uint16(payload[cursor+2 : cursor+4]))
-
 		if tlvLen < edpTLVHeaderSize || cursor+tlvLen > boundary {
 			break
 		}
 
-		value := payload[cursor+edpTLVHeaderSize : cursor+tlvLen]
+		tlv := payload[cursor : cursor+tlvLen]
 		cursor += tlvLen
 
-		switch tlvType {
+		switch tlv[1] {
 		case EDPTLVTypeDisplay:
-			display = strings.TrimSpace(string(value))
+			// A switch sends its whole buffer, with leftovers after the text.
+			text, _, _ := bytes.Cut(tlv[edpTLVHeaderSize:], []byte{0})
+			parsed.display = strings.TrimSpace(string(text))
 		case EDPTLVTypeInfo:
-			info = strings.TrimSpace(string(value))
+			parsed.readInfo(tlv)
+		case EDPTLVTypeVlan:
+			parsed.readVLAN(tlv)
 		case EDPTLVTypeNull:
-			return display, info
+			return parsed
 		}
 	}
 
-	return display, info
+	return parsed
+}
+
+// readInfo reads an Info TLV.
+func (d *edpParsedData) readInfo(tlv []byte) {
+	if len(tlv) < edpInfoLen {
+		return
+	}
+	d.port = fmt.Sprintf("%d:%d",
+		int(binary.BigEndian.Uint16(tlv[4:6]))+1, int(binary.BigEndian.Uint16(tlv[6:8]))+1)
+	version := tlv[edpInfoVersion:]
+	d.version = fmt.Sprintf("%d.%d.%d.%d", version[0], version[1], version[2], version[3])
+}
+
+// readVLAN takes the address of the first VLAN that has one.
+func (d *edpParsedData) readVLAN(tlv []byte) {
+	if d.address != "" || len(tlv) < edpVLANName || tlv[edpTLVHeaderSize]&edpVLANHasAddress == 0 {
+		return
+	}
+	if address := net.IP(tlv[edpVLANAddress:edpVLANName]); !address.IsUnspecified() {
+		d.address = address.String()
+	}
 }
 
 // buildEDPNeighborRecord creates a neighbor record from parsed EDP data.
-func buildEDPNeighborRecord(deviceName string, parsed edpParsedData, fields map[string]string) NeighborRecord {
-	entry := NeighborRecord{
-		Protocol:        ProtocolEDP,
-		LocalDevice:     deviceName,
-		RemoteDevice:    coalesceStrings(parsed.display, parsed.deviceID, fields["MAC"]),
-		RemoteChassisID: coalesceStrings(fields["MAC"], parsed.deviceID),
-		RemotePort:      strings.TrimSpace(fields["PORT"]),
-		Description:     strings.TrimSpace(parsed.info),
-		TTL:             time.Duration(EDPDefaultTTL) * time.Second,
+func buildEDPNeighborRecord(deviceName string, parsed edpParsedData) NeighborRecord {
+	return NeighborRecord{
+		Protocol:          ProtocolEDP,
+		LocalDevice:       deviceName,
+		RemoteDevice:      coalesceStrings(parsed.display, parsed.deviceID),
+		RemoteChassisID:   parsed.deviceID,
+		RemotePort:        parsed.port,
+		Description:       parsed.version,
+		ManagementAddress: parsed.address,
+		TTL:               time.Duration(EDPDefaultTTL) * time.Second,
 	}
-
-	if ip := fields["IP"]; ip != "" {
-		entry.ManagementAddress = ip
-	}
-
-	if remoteType := strings.ToLower(fields["TYPE"]); remoteType != "" {
-		entry.Capabilities = []string{remoteType}
-	}
-
-	entry.Capabilities = dedupStrings(entry.Capabilities)
-
-	if entry.RemoteDevice == "" {
-		entry.RemoteDevice = entry.RemoteChassisID
-	}
-
-	if entry.RemoteChassisID == "" {
-		entry.RemoteChassisID = entry.RemoteDevice
-	}
-
-	return entry
 }
 
 // HandlePacket parses incoming Extreme Discovery Protocol frames and records neighbors.
@@ -454,16 +493,21 @@ func (h *EDPHandler) HandlePacket(pkt *Packet) {
 	}
 
 	dataLength := int(binary.BigEndian.Uint16(payload[2:4]))
-	display, info := parseEDPTLVs(payload, cursor, dataLength)
-	parsed := edpParsedData{deviceID: deviceID, display: display, info: info}
+	parsed := parseEDPTLVs(payload, cursor, dataLength)
+	parsed.deviceID = deviceID
 
 	device := h.stack.selectDiscoveryDevice(ProtocolEDP)
 	if device == nil {
 		return
 	}
 
-	fields := parseKeyValueFields(info)
-	entry := buildEDPNeighborRecord(device.Name, parsed, fields)
+	// A switch names its port and its VLANs in frames of their own.
+	if parsed.port == "" {
+		h.stack.neighbors.setEDPAddress(device.Name, parsed.deviceID, parsed.address)
+		return
+	}
+
+	entry := buildEDPNeighborRecord(device.Name, parsed)
 
 	if h.stack.GetDebugLevel() >= DebugLevelInfo && entry.RemoteDevice != "" {
 		logging.ProtocolLogf(context.Background(), "EDP", logging.LevelInfo, "Neighbor %s via %s (local %s)",

@@ -11,7 +11,6 @@ import (
 
 // Discovery helper constants.
 const (
-	keyValueParts          = 2     // number of parts in key:value format
 	maxPayloadLen          = 65535 // max uint16 for 802.3 frame length
 	ethernetHeaderSize     = 14    // Ethernet header size (no VLAN tag)
 	ethernetHeaderSizeVLAN = 18    // Ethernet header size with VLAN tag
@@ -40,30 +39,6 @@ func ethernetPayload(frame []byte) ([]byte, bool) {
 	}
 
 	return frame[offset:], true
-}
-
-// parseKeyValueFields splits strings shaped like "KEY:value" into a map.
-func parseKeyValueFields(s string) map[string]string {
-	result := make(map[string]string)
-
-	for token := range strings.FieldsSeq(s) {
-		parts := strings.SplitN(token, ":", keyValueParts)
-		if len(parts) != keyValueParts {
-			continue
-		}
-
-		key := strings.ToUpper(strings.TrimSpace(parts[0]))
-
-		value := strings.TrimSpace(parts[1])
-
-		if key == "" || value == "" {
-			continue
-		}
-
-		result[key] = value
-	}
-
-	return result
 }
 
 // coalesceStrings returns the first non-empty, trimmed string.

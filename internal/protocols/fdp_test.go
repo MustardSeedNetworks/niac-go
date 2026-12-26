@@ -3,6 +3,7 @@ package protocols_test
 import (
 	"encoding/binary"
 	"net"
+	"slices"
 	"testing"
 	"time"
 
@@ -70,27 +71,6 @@ func TestFDPTLVTypes(t *testing.T) {
 		t.Run(tt.name, func(_ *testing.T) {
 			if tt.value != tt.expected {
 				t.Errorf("Expected 0x%04X, got 0x%04X", tt.expected, tt.value)
-			}
-		})
-	}
-}
-
-// TestFDPCapabilities verifies capability flags.
-func TestFDPCapabilities(t *testing.T) {
-	tests := []struct {
-		name     string
-		value    uint32
-		expected uint32
-	}{
-		{"Router", protocols.FDPCapRouter, 0x01},
-		{"Switch", protocols.FDPCapSwitch, 0x02},
-		{"Host", protocols.FDPCapHost, 0x04},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(_ *testing.T) {
-			if tt.value != tt.expected {
-				t.Errorf("Expected 0x%X, got 0x%X", tt.expected, tt.value)
 			}
 		})
 	}
@@ -246,7 +226,7 @@ func TestBuildPlatformTLVFDP(t *testing.T) {
 			device: &config.Device{
 				Type: "router",
 			},
-			expectedPlatform: "NIAC-Go Simulated router",
+			expectedPlatform: "NIAC-Go simulated router",
 		},
 	}
 
@@ -269,48 +249,19 @@ func TestBuildPlatformTLVFDP(t *testing.T) {
 	}
 }
 
-// TestBuildCapabilitiesTLVFDP verifies Capabilities TLV construction for FDP.
+// TestBuildCapabilitiesTLVFDP holds the capabilities to the text that
+// Wireshark's packet-foundry.c reads.
 func TestBuildCapabilitiesTLVFDP(t *testing.T) {
-	cfg := &config.Config{}
-	stack := protocols.NewStack(nil, cfg, logging.NewDebugConfig(0))
+	stack := protocols.NewStack(nil, &config.Config{}, logging.NewDebugConfig(0))
 	handler := protocols.NewFDPHandler(stack)
 
-	tests := []struct {
-		name               string
-		deviceType         string
-		expectedCapability uint32
-	}{
-		{"Router", "router", protocols.FDPCapRouter | protocols.FDPCapSwitch},
-		{"Switch", "switch", protocols.FDPCapSwitch},
-		{"Default/Host", "server", protocols.FDPCapHost},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(_ *testing.T) {
-			device := &config.Device{
-				Type: tt.deviceType,
-			}
-
-			tlv := handler.FDPBuildCapabilitiesTLV(device)
-
-			// Verify TLV type
-			tlvType := binary.BigEndian.Uint16(tlv[0:2])
-			if tlvType != protocols.FDPTLVTypeCapabilities {
-				t.Errorf("Expected TLV type 0x%04X, got 0x%04X", protocols.FDPTLVTypeCapabilities, tlvType)
-			}
-
-			// Verify TLV length
-			tlvLength := binary.BigEndian.Uint16(tlv[2:4])
-			if tlvLength != 8 {
-				t.Errorf("Expected length 8, got %d", tlvLength)
-			}
-
-			// Verify capabilities
-			capabilities := binary.BigEndian.Uint32(tlv[4:8])
-			if capabilities != tt.expectedCapability {
-				t.Errorf("Expected capabilities 0x%X, got 0x%X", tt.expectedCapability, capabilities)
-			}
-		})
+	for deviceType, want := range map[string]string{
+		"router": "\x00\x04\x00\x0aRouter", "layer3-switch": "\x00\x04\x00\x0aRouter",
+		"switch": "\x00\x04\x00\x0aSwitch", "server": "\x00\x04\x00\x08Host",
+	} {
+		if tlv := string(handler.FDPBuildCapabilitiesTLV(&config.Device{Type: deviceType})); tlv != want {
+			t.Errorf("%s: Capabilities TLV is %q, want %q", deviceType, tlv, want)
+		}
 	}
 }
 
@@ -337,7 +288,7 @@ func TestBuildSoftwareTLVFDP(t *testing.T) {
 		{
 			name:             "Default software version",
 			device:           &config.Device{},
-			expectedSoftware: "NIAC-Go v1.5.0",
+			expectedSoftware: "NIAC-Go",
 		},
 	}
 
@@ -757,8 +708,8 @@ func TestHandlePacketFDP(t *testing.T) {
 		t.Errorf("unexpected description %q", entry.Description)
 	}
 
-	if len(entry.Capabilities) < 2 {
-		t.Fatalf("expected router+switch capabilities, got %#v", entry.Capabilities)
+	if !slices.Equal(entry.Capabilities, []string{"router"}) {
+		t.Errorf("unexpected capabilities %q", entry.Capabilities)
 	}
 }
 

@@ -211,7 +211,7 @@ func getHTTPDeviceInfo(devices []*config.Device) httpDeviceInfo {
 	info := httpDeviceInfo{
 		name:       "Unknown",
 		deviceType: "device",
-		serverName: "NIAC-Go/1.0.0",
+		serverName: config.SimulatorName,
 	}
 
 	if len(devices) > 0 {
@@ -265,10 +265,10 @@ func (h *HTTPHandler) generateDefaultBody(path string, info httpDeviceInfo) (str
 
 	case "/api/info":
 		infoMap := map[string]string{
-			"name":    info.name,
-			"type":    info.deviceType,
-			"version": "NIAC-Go v1.0.0",
-			"status":  "running",
+			"name":   info.name,
+			"type":   info.deviceType,
+			"server": config.SimulatorName,
+			"status": "running",
 		}
 		jsonBytes, err := json.Marshal(infoMap)
 		if err != nil {

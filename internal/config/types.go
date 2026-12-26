@@ -7,6 +7,11 @@ import (
 	"github.com/MustardSeedNetworks/niac-go/internal/converter"
 )
 
+// SimulatorName is what a device calls itself where its author has written
+// nothing, so that no one takes it for a real one. It carries no version: a
+// device would seem to change with every update.
+const SimulatorName = "NIAC-Go"
+
 // Sentinel errors for configuration validation.
 var (
 	ErrInvalidDeviceDeclaration = errors.New("invalid device declaration")
@@ -26,14 +31,16 @@ var (
 	ErrInvalidTTLMask          = errors.New("invalid ttl mask")
 	ErrInvalidIPAddress        = errors.New("invalid IP address")
 	ErrInvalidSNMPAddr         = errors.New("invalid snmp_addr")
-	ErrDNSTTLNegative          = errors.New("DNS record TTL cannot be negative")
-	ErrDNSTTLExceedsMax        = errors.New("DNS record TTL exceeds maximum (2147483647)")
-	ErrInsufficientFields      = errors.New("insufficient fields")
-	ErrPathTraversalDetected   = errors.New("path traversal detected")
-	ErrPathOutsideBaseDir      = errors.New("path outside base directory")
-	ErrWalkFileNotFound        = errors.New("walk file not found")
-	ErrWalkFileIsSymlink       = errors.New("walk file is a symlink (not allowed)")
-	ErrWalkFileNotRegular      = errors.New("walk file is not a regular file")
+	ErrEDPVersion              = errors.New("write the version with its number, up to four parts from 0 to 255, " +
+		`such as "ExtremeXOS 30.7.1.4"`)
+	ErrDNSTTLNegative        = errors.New("DNS record TTL cannot be negative")
+	ErrDNSTTLExceedsMax      = errors.New("DNS record TTL exceeds maximum (2147483647)")
+	ErrInsufficientFields    = errors.New("insufficient fields")
+	ErrPathTraversalDetected = errors.New("path traversal detected")
+	ErrPathOutsideBaseDir    = errors.New("path outside base directory")
+	ErrWalkFileNotFound      = errors.New("walk file not found")
+	ErrWalkFileIsSymlink     = errors.New("walk file is a symlink (not allowed)")
+	ErrWalkFileNotRegular    = errors.New("walk file is not a regular file")
 )
 
 // LLDP Chassis ID Type constants.
@@ -579,7 +586,7 @@ type WiFiClient struct {
 // HTTPConfig holds HTTP server configuration.
 type HTTPConfig struct {
 	Enabled    bool
-	ServerName string         // Server header value (default: "NIAC-Go/1.0.0")
+	ServerName string         // Server header value (default: SimulatorName)
 	Endpoints  []HTTPEndpoint // Custom endpoint definitions
 }
 

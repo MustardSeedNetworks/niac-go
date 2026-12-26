@@ -876,7 +876,7 @@ export const DEVICE_SECTIONS: readonly SectionDescriptor[] = [
       {
         "name": "version_string",
         "title": "Version string",
-        "description": "VersionString is the advertised software version.",
+        "description": "VersionString is the advertised software version, such as\n\"ExtremeXOS 30.7.1.4\". EDP carries its number alone, in up to four\nparts of 0 to 255.",
         "kind": "string"
       },
       {

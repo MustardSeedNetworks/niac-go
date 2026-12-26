@@ -1595,7 +1595,7 @@ const protocolItems: HelpItem[] = [
       {
         path: 'devices[].http.server_name',
         type: 'string',
-        defaultValue: '"NIAC-Go/1.0.0"',
+        defaultValue: '"NIAC-Go"',
         required: false,
         description: 'Server: header value.',
         example: 'server_name: "Apache/2.4.41"',
