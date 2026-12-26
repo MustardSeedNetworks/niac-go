@@ -68,8 +68,8 @@ function Test-Refused([string]$case, [string[]]$arguments, [hashtable]$settings)
 }
 
 # Run by hand on the service's directories, the daemon would leave files there that
-# the service refuses. setup reset, which the MSI runs, repairs what an earlier
-# release left, and keeps the certificate. The service is stopped before and after.
+# the service refuses. Without the service nothing stops it, so setup reset, which the
+# MSI runs, repairs that and keeps the certificate. The service is stopped before and after.
 function Test-ByHand {
     $certs = Join-Path $dir "certs"
     $certificate = Join-Path $certs "server.crt"

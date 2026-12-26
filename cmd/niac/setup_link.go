@@ -23,8 +23,9 @@ func installerSetupCLI() setupcode.CLI {
 		Port:    setupPort,
 		Dir:     func() (string, error) { return account.DirsUnder(dataDir).Setup, nil },
 		Claimed: setupComplete(dataDir),
-		// A file written here under another account, as by hand, is open to that account,
-		// and the service refuses that.
+		// The service refuses files here that an administrator's own account can open.
+		// NIAC run by hand while no service is installed leaves such a certificate,
+		// and a backup moved here from another folder keeps the access it had there.
 		Repairs: []func() ([]string, error){
 			func() ([]string, error) { return securedir.RestoreArchives(service.data, securedir.Options{}) },
 			func() ([]string, error) { return httpserver.RestoreCertAccess(service.cert, securedir.Options{}) },
