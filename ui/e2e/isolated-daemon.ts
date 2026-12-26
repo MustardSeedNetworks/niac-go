@@ -116,7 +116,7 @@ export async function withIsolatedDaemon(
     const stop = async () => {
       if (running) await stopIsolatedDaemon(running);
     };
-    let failed = true;
+    const errors: unknown[] = [];
     try {
       await launch();
       await check(
@@ -127,18 +127,16 @@ export async function withIsolatedDaemon(
         },
         () => (running?.daemon.exitCode === null ? running.daemon.pid : undefined),
       );
-      failed = false;
-    } finally {
-      const stopError = await stop().catch((error: unknown) => error);
-      if (failed || stopError) {
-        await test.info().attach('isolated-daemon.log', {
-          body: await readFile(logFile),
-          contentType: 'text/plain',
-        });
-      }
-      // Soft, so a stop that fails too stands beside the test's own error and
-      // not in its place.
-      expect.soft(stopError, 'stopping the isolated daemon').toBeUndefined();
+    } catch (error) {
+      errors.push(error);
+    }
+    await stop().catch((error: unknown) => errors.push(error));
+    if (errors.length > 0) {
+      await test.info().attach('isolated-daemon.log', {
+        body: await readFile(logFile),
+        contentType: 'text/plain',
+      });
+      throw joined(errors);
     }
   } finally {
     await rm(root, { recursive: true });
@@ -156,6 +154,14 @@ export async function signInAsAdministrator(context: BrowserContext, baseURL: st
     data: { username: TEST_CREDENTIALS.username, password: TEST_CREDENTIALS.password },
   });
   expect(response.ok(), await response.text()).toBe(true);
+}
+
+// joined names every error, so a daemon that also stops badly does not hide why
+// the test failed.
+function joined(errors: unknown[]): unknown {
+  if (errors.length === 1) return errors[0];
+  const messages = errors.map((error) => (error instanceof Error ? error.message : String(error)));
+  return new AggregateError(errors, messages.join('\n\nand then: '), { cause: errors[0] });
 }
 
 interface RunningDaemon {
