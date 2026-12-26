@@ -245,6 +245,46 @@ func TestRecoverActiveSimulationRechecksAttachmentPolicy(t *testing.T) {
 	}
 }
 
+// A session started without a name has none to fall back on when its scenario
+// has gained an attachment: the choice is the operator's again.
+func TestRecoveryListsTheAttachmentsOfAScenarioThatGainedOne(t *testing.T) {
+	t.Setenv(e2eDryRunEnv, "true")
+	configDir := t.TempDir()
+	t.Setenv("NIAC_CONFIGS_DIR", configDir)
+	configPath := filepath.Join(configDir, "routed.yaml")
+	recoveryPath := filepath.Join(t.TempDir(), activeSimulationFileName)
+	write := func(config string) {
+		t.Helper()
+		if err := os.WriteFile(configPath, []byte(config), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	write(routedRecoveryConfig)
+	first := recoveryTestDaemon(t, recoveryPath)
+	if err := first.StartSimulation(api.SimulationRequest{
+		SessionID: "default", Interface: "recovery0", AttachmentMode: fabric.ModeDirect, ConfigPath: configPath,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	stopRuntimeStateWriter(first.simulation)
+
+	write(strings.Replace(routedRecoveryConfig, "devices:\n", "  - name: second\n    connect: lab\ndevices:\n", 1))
+	daemon := recoveryTestDaemon(t, recoveryPath)
+	daemon.recoverActiveSimulation()
+	status := daemon.GetStatus()
+	if status.Running || status.Recovery == nil ||
+		!strings.Contains(status.Recovery.Message, "name one of them") ||
+		!strings.Contains(status.Recovery.Message, "tester") ||
+		!strings.Contains(status.Recovery.Message, "second") {
+		t.Fatalf("recovery status = %#v", status.Recovery)
+	}
+	state, err := readRecoveryState(recoveryPath)
+	if err != nil || len(state.Sessions) != 1 {
+		t.Fatalf("saved sessions = %#v, %v; want the refused one kept", state.Sessions, err)
+	}
+}
+
 func TestRecoverActiveSimulationIgnoresInterruptedTempWrite(t *testing.T) {
 	recoveryDir := t.TempDir()
 	recoveryPath := filepath.Join(recoveryDir, activeSimulationFileName)

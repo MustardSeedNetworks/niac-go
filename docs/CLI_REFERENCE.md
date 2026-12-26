@@ -793,7 +793,7 @@ Flags:
 ```text
       --access-vlan int                 With --once, the VLAN for access or trunk mode
       --api-token string                API bearer token for automation (preferred: NIAC_API_TOKEN).
-      --attachment string               With --once, the logical attachment to bind
+      --attachment string               With --once, the logical attachment to bind (default: the scenario's only one)
       --attachment-mode string          With --once, the physical binding mode: direct, access or trunk (default "direct")
       --attachment-policy stringArray   Operator-approved physical attachment (repeatable): INTERFACE=direct, INTERFACE=access:VLAN, or INTERFACE=trunk:VLAN,.... Merged with the policy file (see 'niac attachment-policy').
       --cert-dir string                 Directory holding the self-signed cert and key (default: NIAC_CERT_DIR, else the installed service's certs directory, else certs/ in the working directory)
@@ -1757,7 +1757,7 @@ niac scenario generate hospital -o hospital.yaml
 
 # Store it in the running daemon's library, then start it
 niac scenario generate hospital --save hospital
-niac simulation start -i en0 --config hospital.yaml --attachment cyberscope --attachment-mode direct
+niac simulation start -i en0 --config hospital.yaml --attachment-mode direct
 ```
 
 ### `niac scenario list`
@@ -1964,7 +1964,7 @@ Flags:
 Examples:
 
 ```bash
-niac simulation start hospital -i eth0 --attachment cyberscope
+niac simulation start hospital -i eth0
 niac simulation start -i eth0 --config clinic.yaml --session clinic
 niac simulation stop clinic
 niac simulation forget clinic
@@ -2004,7 +2004,7 @@ Flags:
 
 ```text
       --access-vlan uint16       The VLAN for access or trunk mode
-      --attachment string        Attachment name from the scenario
+      --attachment string        Attachment name from the scenario (default: its only one)
       --attachment-mode string   Physical binding mode: direct, access, or trunk (default: the interface's only approved policy)
       --config string            Managed scenario configuration path
   -i, --interface string         Physical network interface (default: the only one the daemon approves)
@@ -2016,7 +2016,7 @@ Flags:
 Examples:
 
 ```bash
-niac simulation preflight hospital -i eth0 --attachment cyberscope
+niac simulation preflight hospital -i eth0
 niac simulation preflight -i eth0 --config clinic.yaml --session clinic
 ```
 
@@ -2052,8 +2052,8 @@ Start a managed scenario through the daemon's simulation registry.
 Name a scenario, a pack or a library network ("niac list scenarios" shows
 them), or give a configuration file with --config. Without --session it runs as
 the session "default". Without --interface it runs on the interface the daemon
-approves, when that is only one. A scenario with attachments needs --attachment
-with the name of one; in the packs that is "cyberscope".
+approves, when that is only one. A scenario with several attachments needs
+--attachment with the name of one.
 
 An interface the daemon's attachment policy does not approve yet must be
 approved by an administrator first. On a terminal you are asked once; a script
@@ -2075,7 +2075,7 @@ Flags:
 ```text
       --access-vlan uint16               The VLAN for access or trunk mode
       --approve-interface[=true|false]   Approve the interface for simulated traffic if the daemon does not yet (run on the daemon's host; an API token cannot)
-      --attachment string                Attachment name from the scenario
+      --attachment string                Attachment name from the scenario (default: its only one)
       --attachment-mode string           Physical binding mode: direct, access, or trunk (default: the interface's only approved policy)
       --config string                    Managed scenario configuration path
   -i, --interface string                 Physical network interface (default: the only one the daemon approves)
@@ -2087,8 +2087,8 @@ Flags:
 Examples:
 
 ```bash
-niac simulation start hospital --attachment cyberscope
-niac simulation start hospital -i en10 --attachment cyberscope --approve-interface
+niac simulation start hospital
+niac simulation start hospital -i en10 --approve-interface
 niac simulation start -i eth0 --config clinic.yaml --session clinic
 niac simulation start -i eth0 --config clinic.yaml --attachment-mode access --access-vlan 200
 niac simulation start -i eth0 --config clinic.yaml --radio clinic-ap-01/Dot11Radio0=wlan1
@@ -2662,7 +2662,7 @@ message names the command to use.
 - `--duration <d>` - How long to run before stopping (0 runs until interrupted)
 - `--debug, -d <level>` - Log verbosity: 0 quiet, 1 normal, 2 verbose, 3 trace
 - `--session-id <id>` - Session identifier to run under
-- `--attachment <name>` - Logical attachment to bind
+- `--attachment <name>` - Logical attachment to bind; not needed when the scenario has only one
 - `--attachment-mode <mode>` - Physical binding mode: direct, access or trunk
 - `--access-vlan <id>` - VLAN for access or trunk mode
 

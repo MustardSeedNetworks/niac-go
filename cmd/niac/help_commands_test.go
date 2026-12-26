@@ -61,7 +61,7 @@ func TestHelpCommandCheckFindsMistakes(t *testing.T) {
 		"niac nothing", "niac config nothing", "niac logs", "niac validate --nothing a.yaml",
 		"niac validate a.yaml b.yaml", "niac sanitize a.walk > b.walk", "sudo niac dump -o a.pcap",
 		"niac status | niac nothing", "niac scenario use nothing a.yaml", "X=$(date) niac nothing",
-		"niac simulation start hospital -i en0", "niac simulation start nothing", "niac content install",
+		"niac simulation start nothing", "niac content install",
 	} {
 		failed := false
 		for _, args := range namedCommands(helpText{text: line, typed: true}) {
@@ -115,17 +115,17 @@ func checkCommand(args []string, typed bool) error {
 	if err = command.ValidateArgs(positional); err != nil {
 		return err
 	}
-	return checkScenarioName(command, positional)
+	return checkScenarioName(command.CommandPath(), positional)
 }
 
 // checkScenarioName looks up the scenario or pack that an example names, which
-// the command does only when it runs. A pack starts only on one of its attachments.
-func checkScenarioName(command *cobra.Command, positional []string) error {
+// the command does only when it runs.
+func checkScenarioName(command string, positional []string) error {
 	if len(positional) == 0 || strings.ContainsAny(positional[0], "<%") {
 		return nil
 	}
 	var err error
-	switch command.CommandPath() {
+	switch command {
 	case "niac scenario use", "niac scenario show", "niac scenario apply":
 		_, err = templates.Get(positional[0])
 	case "niac scenario generate":
@@ -133,8 +133,6 @@ func checkScenarioName(command *cobra.Command, positional []string) error {
 	case "niac simulation start", "niac simulation preflight":
 		if _, unknown := findScenarioPack(positional[0]); unknown != nil {
 			_, err = templates.Get(positional[0])
-		} else if !command.Flags().Changed("attachment") {
-			err = errors.New("a pack needs --attachment")
 		}
 	}
 	return err

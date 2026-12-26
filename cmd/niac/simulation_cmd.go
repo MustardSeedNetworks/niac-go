@@ -19,7 +19,7 @@ func addSimulationCommand(root *cobra.Command, _ *serviceOptions) {
 		Use:   "simulation",
 		Short: "Control scenarios through the running NIAC daemon",
 		Long:  "Preflight, start, select, stop, and forget scenarios through the running NIAC daemon.",
-		Example: `  niac simulation start hospital -i eth0 --attachment cyberscope
+		Example: `  niac simulation start hospital -i eth0
   niac simulation start -i eth0 --config clinic.yaml --session clinic
   niac simulation stop clinic
   niac simulation forget clinic`,
@@ -45,7 +45,7 @@ func newSimulationPreflightCommand(options *simulationCLIOptions) *cobra.Command
 	command := &cobra.Command{
 		Use: "preflight [scenario]", Short: "Validate a scenario through the daemon",
 		Long: "Compile and validate a managed scenario without changing daemon state.",
-		Example: "  niac simulation preflight hospital -i eth0 --attachment cyberscope\n" +
+		Example: "  niac simulation preflight hospital -i eth0\n" +
 			"  niac simulation preflight -i eth0 --config clinic.yaml --session clinic",
 		Args: cobra.MaximumNArgs(1),
 	}
@@ -67,8 +67,8 @@ func newSimulationStartCommand(options *simulationCLIOptions) *cobra.Command {
 Name a scenario, a pack or a library network ("niac list scenarios" shows
 them), or give a configuration file with --config. Without --session it runs as
 the session "default". Without --interface it runs on the interface the daemon
-approves, when that is only one. A scenario with attachments needs --attachment
-with the name of one; in the packs that is "cyberscope".
+approves, when that is only one. A scenario with several attachments needs
+--attachment with the name of one.
 
 An interface the daemon's attachment policy does not approve yet must be
 approved by an administrator first. On a terminal you are asked once; a script
@@ -83,8 +83,8 @@ On Linux, --radio puts a radio of a simulated access point on the air through
 a Wi-Fi adapter of the daemon's host. Everyone in range sees the network and can
 join it, since it has no password. The adapter must be free and needs the same
 approval as an interface. It is given back as it was when the scenario stops.`,
-		Example: `  niac simulation start hospital --attachment cyberscope
-  niac simulation start hospital -i en10 --attachment cyberscope --approve-interface
+		Example: `  niac simulation start hospital
+  niac simulation start hospital -i en10 --approve-interface
   niac simulation start -i eth0 --config clinic.yaml --session clinic
   niac simulation start -i eth0 --config clinic.yaml --attachment-mode access --access-vlan 200
   niac simulation start -i eth0 --config clinic.yaml --radio clinic-ap-01/Dot11Radio0=wlan1`,
@@ -108,7 +108,8 @@ func addSimulationRequestFlags(command *cobra.Command, options *simulationCLIOpt
 	command.Flags().StringVar(&options.config, "config", "", "Managed scenario configuration path")
 	command.Flags().StringVar(&options.scenario, "scenario", "", "Scenario, pack or library network name")
 	command.Flags().StringVar(&options.session, "session", "", "Scenario session ID (default: default)")
-	command.Flags().StringVar(&options.attachment, "attachment", "", "Attachment name from the scenario")
+	command.Flags().StringVar(&options.attachment, "attachment", "",
+		"Attachment name from the scenario (default: its only one)")
 	command.Flags().StringVar(&options.mode, "attachment-mode", "",
 		"Physical binding mode: direct, access, or trunk (default: the interface's only approved policy)")
 	command.Flags().Uint16Var(&options.accessVLAN, "access-vlan", 0, "The VLAN for access or trunk mode")

@@ -19,7 +19,7 @@ Compile and validate a managed scenario without changing daemon state.
 
 .PP
 \fB--attachment\fP=""
-	Attachment name from the scenario
+	Attachment name from the scenario (default: its only one)
 
 .PP
 \fB--attachment-mode\fP=""
@@ -69,7 +69,7 @@ Compile and validate a managed scenario without changing daemon state.
 
 .SH EXAMPLE
 .EX
-  niac simulation preflight hospital -i eth0 --attachment cyberscope
+  niac simulation preflight hospital -i eth0
   niac simulation preflight -i eth0 --config clinic.yaml --session clinic
 .EE
 

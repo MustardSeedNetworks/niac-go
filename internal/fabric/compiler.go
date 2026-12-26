@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"net/netip"
 	"runtime"
+	"strconv"
+	"strings"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/config"
 	"github.com/MustardSeedNetworks/niac-go/internal/safeconv"
@@ -92,6 +94,9 @@ func (c *scenarioCompiler) compileBinding() {
 		c.add(CodeUnknownAttachment, "attachment", "scenario is required")
 		return
 	}
+	if c.binding.Attachment == "" && len(c.cfg.Attachments) == 1 {
+		c.binding.Attachment = c.cfg.Attachments[0].Name
+	}
 	for _, attachment := range c.cfg.Attachments {
 		if attachment.Name != c.binding.Attachment {
 			continue
@@ -104,7 +109,22 @@ func (c *scenarioCompiler) compileBinding() {
 		}
 		return
 	}
-	c.add(CodeUnknownAttachment, "attachment", "logical attachment does not exist")
+	c.add(CodeUnknownAttachment, "attachment", c.unknownAttachment())
+}
+
+func (c *scenarioCompiler) unknownAttachment() string {
+	if len(c.cfg.Attachments) == 0 {
+		return "the scenario has no attachment"
+	}
+	names := make([]string, len(c.cfg.Attachments))
+	for i, attachment := range c.cfg.Attachments {
+		names[i] = strconv.Quote(attachment.Name)
+	}
+	known := strings.Join(names, ", ")
+	if c.binding.Attachment == "" {
+		return "the scenario has several attachments; name one of them: " + known
+	}
+	return fmt.Sprintf("the scenario has no attachment %q; it has %s", c.binding.Attachment, known)
 }
 
 func (c *scenarioCompiler) validateBindingMode() {
