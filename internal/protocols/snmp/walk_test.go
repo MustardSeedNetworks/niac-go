@@ -558,7 +558,7 @@ func TestParseWalkContentWarnsOnUnparsedRows(t *testing.T) {
 	if len(entries) != 1 || entries[0].Value != 3 {
 		t.Fatalf("ParseWalkContent() = %+v, want the one seconds row", entries)
 	}
-	if want := "2 of 3 rows dropped, values cannot be parsed (first at line 2)"; !strings.Contains(out.String(), want) {
+	if want := "2 of 3 rows left out because they can't be read, the first at line 2 (.1.3.6.1.2.1.6.2.0)"; !strings.Contains(out.String(), want) {
 		t.Fatalf("warning = %q, want it to contain %q", out.String(), want)
 	}
 }

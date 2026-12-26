@@ -398,6 +398,9 @@ operations:
     tags: [System]
   GET /api/v1/devices:
     summary: List devices in the selected session
+    description: >-
+      A device whose SNMP walks hold rows that can't be read carries walkRowsLeftOut
+      with their number and the line and object of the first.
     tags: [Devices]
   GET /api/v1/devices/:
     summary: Read one device's live state

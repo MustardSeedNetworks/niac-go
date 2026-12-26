@@ -56,7 +56,7 @@ func (a *Agent) walksLeaveInterfacesToScenario(filename string, entries []WalkEn
 		if other == "" || other == filename {
 			continue
 		}
-		if otherEntries, err := readWalk(other); err == nil && walkOwnsInterfaces(otherEntries) {
+		if otherWalk, err := readWalk(other); err == nil && walkOwnsInterfaces(otherWalk.entries) {
 			return false
 		}
 	}

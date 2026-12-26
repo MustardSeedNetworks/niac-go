@@ -9,10 +9,9 @@ import (
 )
 
 // symbolicWalk is the shape net-snmp emits when it is run without -On and has
-// MIBs installed: object names instead of numbers, and — where it cannot
-// resolve a name at all — the nearest SMI anchor with a numeric tail. The last
-// two lines are the two kinds it must refuse: a symbolic INDEX (`ipv6`), which
-// no name table can resolve, and an object from a MIB nothing ships.
+// MIBs installed: object names instead of numbers, labels in an index, and,
+// where it cannot resolve a name at all, the nearest SMI anchor with a numeric
+// tail. The last two lines must be refused: they name a MIB nothing ships.
 const symbolicWalk = `SNMPv2-MIB::sysDescr.0 = STRING: Cisco NX-OS(tm) n5000
 SNMPv2-MIB::sysObjectID.0 = OID: SNMPv2-SMI::enterprises.9.12.3.1.3.1008
 SNMPv2-SMI::enterprises.9.12.3.1.3.1008 = INTEGER: 1
@@ -163,12 +162,12 @@ func TestValidateWalkAcceptsResolvableNamesAndRefusesTheRest(t *testing.T) {
 	}
 
 	// Each of these fails gosnmp's marshaller, so the row cannot be served:
-	// a symbolic table index, an object from a MIB nothing ships, an
+	// a label the table's index doesn't have, an object from a MIB nothing ships, an
 	// unresolvable OID *value*, and a mangled arc no case in validateOID
 	// used to catch. (A resolvable value such as SNMPv2-SMI::enterprises.9.1.1
 	// is a warning, not an error: the parser rewrites it and serves the row.)
 	for _, line := range []string{
-		"IP-MIB::icmpMsgStatsOutPkts.ipv6.3 = Counter32: 5",
+		"IF-MIB::ifDescr.ipv6.3 = STRING: Ethernet1/1",
 		"FOO-MIB::barObject.1 = STRING: vendor private",
 		".1.3.6.1.2.1.1.2.0 = OID: FOO-MIB::unknownRoot.1",
 		"1.3.6.1.2.1.4v6RouterAdvertSpinLock.0 = INTEGER: 1",

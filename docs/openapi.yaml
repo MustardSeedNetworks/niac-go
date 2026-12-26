@@ -2297,6 +2297,7 @@ paths:
                 type: string
     /api/v1/devices:
         get:
+            description: A device whose SNMP walks hold rows that can't be read carries walkRowsLeftOut with their number and the line and object of the first.
             operationId: getApiV1Devices
             responses:
                 "401":

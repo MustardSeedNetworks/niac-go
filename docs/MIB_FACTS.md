@@ -21,6 +21,13 @@ a value.
 Objects in vendor modules are not checked. Unchecked is not the same as clean:
 `Check` reports whether it knew the object.
 
+## Names
+
+The facts also hold the names that have no value of their own: table and group
+branches, notifications and conformance groups. With them a walk taken without
+`snmpwalk -On` loads as numbers. A vendor module's names are not known, and the
+rows that use them are left out and counted.
+
 ## Where it runs
 
 - `niac snmp-walk validate` and the walk upload API report each finding as a

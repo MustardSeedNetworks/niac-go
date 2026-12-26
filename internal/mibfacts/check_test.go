@@ -179,4 +179,9 @@ func TestParseRejectsDamagedFacts(t *testing.T) {
 	if _, err := mibfacts.Parse([]byte("{\"object\":\n")); err == nil {
 		t.Error("truncated facts parsed")
 	}
+	twice := `{"node":{"oid":".1.3.1","name":"twice","module":"A-MIB"}}
+{"node":{"oid":".1.3.2","name":"Twice","module":"B-MIB"}}`
+	if _, err := mibfacts.Parse([]byte(twice)); err == nil {
+		t.Error("a name with two meanings parsed")
+	}
 }
