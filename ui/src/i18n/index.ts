@@ -26,6 +26,7 @@ import enErrors from '@locales/en/errors.json';
 import enHelp from '@locales/en/help.json';
 import enPages from '@locales/en/pages.json';
 import enProtocols from '@locales/en/protocols.json';
+import enRefusals from '@locales/en/refusals.json';
 import enSettings from '@locales/en/settings.json';
 import esCommon from '@locales/es/common.json';
 import esDevices from '@locales/es/devices.json';
@@ -33,6 +34,7 @@ import esErrors from '@locales/es/errors.json';
 import esHelp from '@locales/es/help.json';
 import esPages from '@locales/es/pages.json';
 import esProtocols from '@locales/es/protocols.json';
+import esRefusals from '@locales/es/refusals.json';
 import esSettings from '@locales/es/settings.json';
 import i18n, { type Resource } from 'i18next';
 import LanguageDetector from 'i18next-browser-languagedetector';
@@ -53,6 +55,7 @@ export const namespaces = [
   'help',
   'pages',
   'protocols',
+  'refusals',
   'settings',
 ] as const;
 
@@ -68,6 +71,7 @@ const resources: Resource = {
     help: enHelp,
     pages: enPages,
     protocols: enProtocols,
+    refusals: enRefusals,
     settings: enSettings,
   },
   es: {
@@ -77,6 +81,7 @@ const resources: Resource = {
     help: esHelp,
     pages: esPages,
     protocols: esProtocols,
+    refusals: esRefusals,
     settings: esSettings,
   },
 };

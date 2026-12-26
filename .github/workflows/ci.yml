@@ -127,6 +127,7 @@ jobs:
           # Compiled into the program, or read by its tests.
           - 'cmd/niac-mib-facts/**'
           - 'internal/mibfacts/**'
+          - 'internal/i18n/locales/*/refusals.json'
           - 'internal/oui/data/**'
           - 'internal/packwalks/walks/**'
           - 'internal/templates/builtin/**'

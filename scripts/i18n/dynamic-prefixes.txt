@@ -264,3 +264,8 @@ pages:dashboard.quickActions.viewTopologyDescription
 # enforces exact catalog membership and locale parity (no orphaned terms).
 help:glossary.
 help:glossaryCategories.
+
+# refusals.json/* — why the daemon refused a request, looked up by the text code
+# it sends: t(`${code}.message`). internal/i18n/refusals_test.go holds the file
+# to the daemon's closed list of codes.
+refusals:

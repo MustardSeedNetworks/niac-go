@@ -11,7 +11,6 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
-	"syscall"
 	"testing"
 
 	"github.com/MustardSeedNetworks/roots/pkg/apierr"
@@ -88,7 +87,7 @@ func TestConfigImportAndMergeRefusals(t *testing.T) {
 // on disk is the host's fault, classified, never "your file is invalid".
 func TestImportStagingFailureIsTheHosts(t *testing.T) {
 	full := fmt.Errorf("%w: write temp file: %w", errImportStaging,
-		&fs.PathError{Op: "write", Path: "/tmp/niac-import-1.cfg", Err: syscall.ENOSPC})
+		&fs.PathError{Op: "write", Path: "/tmp/niac-import-1.cfg", Err: errDiskFull})
 	if got := importRefusal(full); got.Code != apierr.Precondition || !strings.Contains(got.Message, "disk is full") {
 		t.Fatalf("importRefusal(disk full) = %+v, want a precondition naming the full disk", got)
 	}
@@ -129,7 +128,7 @@ func TestLibraryNetworkRefusals(t *testing.T) {
 		},
 		{
 			"disk full",
-			&fs.PathError{Op: "write", Path: "/var/lib/niac/library/networks/.tmp", Err: syscall.ENOSPC},
+			&fs.PathError{Op: "write", Path: "/var/lib/niac/library/networks/.tmp", Err: errDiskFull},
 			http.StatusUnprocessableEntity, apierr.Precondition, "disk is full", "Free space",
 		},
 		{

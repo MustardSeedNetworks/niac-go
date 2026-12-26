@@ -3,10 +3,14 @@
 package api
 
 import (
+	"errors"
 	"net/http"
 
 	"github.com/MustardSeedNetworks/roots/pkg/apierr"
 	"github.com/MustardSeedNetworks/roots/pkg/httpserver/route"
+
+	"github.com/MustardSeedNetworks/niac-go/internal/content"
+	"github.com/MustardSeedNetworks/niac-go/internal/i18n"
 )
 
 // decodeJSONStrict reads exactly one JSON value from r.Body into dst through
@@ -18,7 +22,13 @@ import (
 // Most handlers pass MaxRequestBodySize; specialized endpoints (bulk import)
 // pass a larger cap. Never pass a magic number.
 func decodeJSONStrict(w http.ResponseWriter, r *http.Request, dst any, maxSize int64) bool {
-	if err := apierr.DecodeJSON(w, r, dst, maxSize); err != nil {
+	err := apierr.DecodeJSON(w, r, dst, maxSize)
+	if tooLarge, ok := errors.AsType[*http.MaxBytesError](err); ok {
+		err = i18n.RefusedRequestTooLarge.
+			Refuse(apierr.InvalidInput, apierr.Values{"limit": content.HumanBytes(tooLarge.Limit)}).
+			WithField("body").WithCause(err)
+	}
+	if err != nil {
 		writeAPIError(w, r, err)
 		return false
 	}

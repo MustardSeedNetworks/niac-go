@@ -12,6 +12,8 @@ import (
 	"time"
 
 	"github.com/MustardSeedNetworks/roots/pkg/apierr"
+
+	"github.com/MustardSeedNetworks/niac-go/internal/i18n"
 )
 
 func (s *Server) handleAlerts(w http.ResponseWriter, r *http.Request) {
@@ -34,20 +36,20 @@ func (s *Server) handleAlerts(w http.ResponseWriter, r *http.Request) {
 
 		// SECURITY FIX MEDIUM-3: Validate input fields
 		if validationErrors := validateAlertConfig(req); len(validationErrors) > 0 {
-			writeAPIError(w, r, invalid("The alert configuration is not valid.",
-				"Fix the fields listed and save again.", validationErrors...))
+			writeAPIError(w, r,
+				i18n.RefusedAlertPolicyInvalid.Refuse(apierr.InvalidInput, nil).WithDetails(validationErrors...))
 
 			return
 		}
 
 		err := s.saveAlertPolicy(req, revision)
 		if errors.Is(err, errAlertPolicyChanged) {
-			writeAPIError(w, r, staleSave("alert policy"))
+			writeAPIError(w, r, i18n.RefusedAlertPolicyStale.Refuse(apierr.Conflict, nil))
 			return
 		}
 		if err != nil {
-			writeAPIError(w, r, apierr.Wrap(err, apierr.Internal, "The alert policy could not be saved.",
-				"Check that the service account can write its data directory; the service log names the file."))
+			writeAPIError(w, r,
+				i18n.RefusedAlertPolicyNotSaved.Refuse(apierr.Internal, nil).WithCause(err))
 			return
 		}
 		s.writeAlertPolicy(w, r)

@@ -12,6 +12,8 @@ import (
 
 	"github.com/MustardSeedNetworks/roots/pkg/apierr"
 	"github.com/MustardSeedNetworks/roots/pkg/atomicfile"
+
+	"github.com/MustardSeedNetworks/niac-go/internal/i18n"
 )
 
 // alertPolicyName is the saved alert policy, beside update.json in the data
@@ -116,7 +118,6 @@ func (s *Server) saveAlertPolicy(policy AlertConfig, revision string) error {
 }
 
 func alertPolicyUnreadable(err error) error {
-	return apierr.Wrap(err, apierr.Internal, "The saved alert policy could not be read, so no alerts are sent.",
-		"The service log names the file. Delete "+alertPolicyName+
-			" from the data directory, restart NIAC, and save the policy again.")
+	return i18n.RefusedAlertPolicyUnreadable.Refuse(apierr.Internal, apierr.Values{"file": alertPolicyName}).
+		WithCause(err)
 }

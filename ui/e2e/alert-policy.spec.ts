@@ -1,3 +1,4 @@
+import { setLanguage } from '@mustardseednetworks/ui-shared/e2e/languageLayout';
 import { expect, test } from '@playwright/test';
 import { withIsolatedDaemon } from './isolated-daemon';
 
@@ -60,6 +61,8 @@ test('refuses a save from a tab that has an older policy open', async ({
 }) => {
   await withIsolatedDaemon(request, async (baseURL) => {
     const other = await context.newPage();
+    // The refusal is said in the language of its page, not in the daemon's.
+    await setLanguage(other, 'niac-language', 'es');
     for (const tab of [page, other]) {
       await tab.goto(`${baseURL}/alerts`);
       await expect(tab.getByTestId('alert-packet-threshold')).toBeEditable();
@@ -74,7 +77,7 @@ test('refuses a save from a tab that has an older policy open', async ({
     );
     await other.getByTestId('alert-save').click();
     expect((await refused).status()).toBe(409);
-    await expect(other.getByText(/Someone else changed the alert policy/)).toBeVisible();
+    await expect(other.getByText(/La política de alertas cambió después/)).toBeVisible();
     const kept = await (await request.get(`${baseURL}/api/v1/alerts`)).json();
     expect(kept).toMatchObject({ packetsThreshold: 5000 });
 

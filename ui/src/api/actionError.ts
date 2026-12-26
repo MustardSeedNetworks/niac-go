@@ -60,6 +60,7 @@ function fromApiError(err: ApiError): ActionErrorWire {
   if (err.code === 'NETWORK_ERROR') return unreachable('network');
   if (err.code === 'TIMEOUT_ERROR') return unreachable('unreachable');
   return apiErrorFromBody(err.status, {
+    text: err.text,
     code: err.code,
     message: err.message,
     hint: err.hint,

@@ -22,6 +22,7 @@ describe('i18n configuration', () => {
       'help',
       'pages',
       'protocols',
+      'refusals',
       'settings',
     ]);
   });

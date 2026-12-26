@@ -30,3 +30,6 @@ survey.heatmaps.security.wpa3-enterprise
 #     not the deprecated license-tier brand
 pages.newSimWizard.fleet.packMetadata.campus.name
 pages.newSimWizard.fleet.packMetadata.enterprise-scale.name
+
+# --- "Free" used as a verb ("free space on the disk"), not the license tier
+refusals.disk_full.hint

@@ -54,7 +54,7 @@ func TestDeviceSaveFromAnOldCopyIsRefused(t *testing.T) {
 
 	stale := putDevice(server, "router1", second, deviceEdit("router1", "switch", ""))
 	assertFailure(t, stale, failureWant{
-		http.StatusConflict, apierr.Conflict, "Someone else changed the device", "Reload the device",
+		http.StatusConflict, apierr.Conflict, "The device changed after", "Reload the device",
 	})
 	after, err := os.ReadFile(server.configPath())
 	if err != nil || string(after) != string(before) {

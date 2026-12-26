@@ -4,6 +4,7 @@ import {
 } from '@mustardseednetworks/auth-ui/errors';
 import { warnOnce } from '../utils/diagnostics';
 import { ApiError, type ApiErrorDetail } from './errors';
+import { inPageLanguage } from './refusalText';
 
 /**
  * Server error payloads are roots apierr bodies: `{code, message, hint,
@@ -12,7 +13,8 @@ import { ApiError, type ApiErrorDetail } from './errors';
  * throwable's .message so callers don't render the raw JSON blob, and reads
  * each finding's source position. A body that is not JSON, or carries no
  * message, keeps its own text or the caller's fallback: auth-ui's stand-in
- * sentence is not translated.
+ * sentence is not translated. A refusal the page knows is worded in its
+ * language.
  */
 export function parseApiError(text: string, status: number, fallback = ''): ApiError {
   let body: unknown;
@@ -22,7 +24,7 @@ export function parseApiError(text: string, status: number, fallback = ''): ApiE
     warnOnce('error-body-not-json', error);
   }
   if (typeof body === 'object' && body !== null && 'message' in body && body.message) {
-    const wire = apiErrorFromBody(status, body);
+    const wire = inPageLanguage(apiErrorFromBody(status, body));
     return new ApiError(
       wire.message,
       status,
@@ -31,6 +33,7 @@ export function parseApiError(text: string, status: number, fallback = ''): ApiE
       wire.requestId,
       wire.hint,
       wire.field,
+      wire.text,
     );
   }
   return new ApiError(text || fallback || 'Request failed', status);

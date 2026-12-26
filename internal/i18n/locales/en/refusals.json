@@ -1,0 +1,69 @@
+{
+  "alert_policy_invalid": {
+    "hint": "Fix the fields listed and save again.",
+    "message": "The alert configuration is not valid."
+  },
+  "alert_policy_not_saved": {
+    "hint": "Check that the service account can write its data directory; the service log names the file.",
+    "message": "The alert policy could not be saved."
+  },
+  "alert_policy_stale": {
+    "hint": "Reload the alert policy to see the current version, then make your change again.",
+    "message": "The alert policy changed after you loaded it, so your save was not applied."
+  },
+  "alert_policy_unreadable": {
+    "hint": "The service log names the file. Delete {{file}} from the data directory, restart NIAC, and save the policy again.",
+    "message": "The saved alert policy could not be read, so no alerts are sent."
+  },
+  "configuration_stale": {
+    "hint": "Reload the configuration to see the current version, then make your change again.",
+    "message": "The configuration changed after you loaded it, so your save was not applied."
+  },
+  "daemon_fault": {
+    "hint": "Retry once. If it fails again, report the request ID shown with this error; the daemon log ({{log}}) records the cause under it.",
+    "message": "The action failed on an internal fault."
+  },
+  "device_stale": {
+    "hint": "Reload the device to see the current version, then make your change again.",
+    "message": "The device changed after you loaded it, so your save was not applied."
+  },
+  "disk_full": {
+    "hint": "Free space on the disk that holds the NIAC data directory, then retry.",
+    "message": "NIAC's data disk is full."
+  },
+  "files_not_listed": {
+    "message": "The file list could not be read."
+  },
+  "live_updates_off": {
+    "hint": "Restart the daemon, then reload the page.",
+    "message": "Live updates are not available: the event hub is not running."
+  },
+  "live_updates_unavailable": {
+    "hint": "Reload the page. If it fails again, report the request ID shown with this error.",
+    "message": "The live-update stream could not be opened."
+  },
+  "no_simulation": {
+    "hint": "Start a scenario on the Simulation page or with `niac simulation start -i <interface> --scenario <name>`, then retry.",
+    "message": "No simulation is running."
+  },
+  "not_a_daemon": {
+    "hint": "Start NIAC with `niac daemon` (the installed service does this), then retry.",
+    "message": "This action needs NIAC running as a daemon, and this server is not one."
+  },
+  "path_denied": {
+    "hint": "Give the account that the service runs as access to it; check with `{{command}}`.",
+    "message": "The service cannot access {{path}}: permission denied."
+  },
+  "path_missing": {
+    "hint": "Check the path, or create the file or directory it names.",
+    "message": "{{path}} does not exist."
+  },
+  "path_read_only": {
+    "hint": "Choose a writable location, or remount the file system read-write.",
+    "message": "{{path}} is on a read-only file system."
+  },
+  "request_too_large": {
+    "hint": "Send less at once, or split a large import into parts.",
+    "message": "The request is larger than the {{limit}} that NIAC accepts here."
+  }
+}
