@@ -585,8 +585,9 @@ func TestLogoutWithOnlyTheRefreshCookieRevokesIt(t *testing.T) {
 	if rec = h.do(http.MethodPost, "/api/v1/auth/refresh", "", refresh, nil); rec.Code != http.StatusUnauthorized {
 		t.Fatalf("refresh after logout = %d, want 401", rec.Code)
 	}
-	if c := cookieNamed(rec.Result().Cookies(), "niac_refresh"); c == nil || c.MaxAge >= 0 {
-		t.Errorf("a dead refresh token's cookie was not cleared: %+v", c)
+	// Another tab can have signed in meanwhile, and the tabs share the cookies.
+	if touched := rec.Result().Cookies(); len(touched) != 0 {
+		t.Errorf("the refusal touched the shared cookies: %v", touched)
 	}
 }
 
