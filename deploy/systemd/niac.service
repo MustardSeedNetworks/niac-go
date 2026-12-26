@@ -17,6 +17,7 @@ Group=niac
 # ReadWritePath /var/lib/niac so a fresh install starts cleanly.
 WorkingDirectory=/var/lib/niac
 ExecStart=/usr/bin/niac daemon
+ExecReload=/bin/kill -HUP $MAINPID
 Restart=on-failure
 RestartSec=5
 # Starting again would fail the same way until someone acts: do not.
