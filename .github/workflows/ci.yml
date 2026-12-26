@@ -816,7 +816,8 @@ jobs:
   # internal/capture is driven through the PacketSender and packetHandle seams
   # in every other job, so it needs no privileges there. What those seams cannot
   # cover is the boundary itself: opening a live pcap handle, compiling a real
-  # BPF filter, and putting a frame on the wire. That is this job.
+  # BPF filter, and putting a frame on the wire. That is this job. The daemon
+  # and the API have tests with the same need, and run here too.
   #
   # The suite is behind the `rawsocket` build tag, so `go test ./...` elsewhere
   # never picks it up. It is built here and then granted CAP_NET_RAW /
@@ -864,13 +865,18 @@ jobs:
       # The binary must not live on /tmp: it is mounted nosuid on Ubuntu, and
       # nosuid strips file capabilities silently — setcap succeeds, getcap
       # reports the caps, and the process still gets EPERM opening the socket.
-      - name: Build the raw-socket test binary
-        run: go test -c -tags rawsocket -o "$GITHUB_WORKSPACE/capture-rawsocket.test" ./internal/capture/
-
-      - name: Grant CAP_NET_RAW and CAP_NET_ADMIN to the test binary
+      - name: Build the raw-socket test binaries
         run: |
-          sudo setcap cap_net_raw,cap_net_admin+eip "$GITHUB_WORKSPACE/capture-rawsocket.test"
-          getcap "$GITHUB_WORKSPACE/capture-rawsocket.test"
+          for package in capture daemon api; do
+            go test -c -tags rawsocket -o "$GITHUB_WORKSPACE/$package-rawsocket.test" "./internal/$package/"
+          done
+
+      - name: Grant CAP_NET_RAW and CAP_NET_ADMIN to the test binaries
+        run: |
+          for package in capture daemon api; do
+            sudo setcap cap_net_raw,cap_net_admin+eip "$GITHUB_WORKSPACE/$package-rawsocket.test"
+          done
+          getcap "$GITHUB_WORKSPACE"/*-rawsocket.test
 
       # Proves the grant is what makes the suite pass. Without it the preflight
       # must fail; if it passed here the job would be testing nothing, so a
@@ -880,7 +886,7 @@ jobs:
           # cp does not carry file capabilities across, so the copy is
           # unprivileged without having to strip anything.
           cp "$GITHUB_WORKSPACE/capture-rawsocket.test" "$RUNNER_TEMP/no-caps.test"
-          if getcap "$RUNNER_TEMP/no-caps.test" | grep -q cap_net_raw; then
+          if grep -q cap_net_raw < <(getcap "$RUNNER_TEMP/no-caps.test"); then
             echo "::error::the unprivileged copy still carries capabilities"
             exit 1
           fi
@@ -896,6 +902,26 @@ jobs:
           NIAC_RAWSOCKET_TESTS: "1"
         run: |
           "$GITHUB_WORKSPACE/capture-rawsocket.test" -test.v
+
+      # These two binaries hold the whole package, and the other jobs run the
+      # rest of it.
+      - name: Run the daemon and API tests that need a real interface
+        shell: bash
+        env:
+          TESTS: '^TestRealInterface'
+        run: |
+          for package in daemon api; do
+            binary="$GITHUB_WORKSPACE/$package-rawsocket.test"
+            log="$RUNNER_TEMP/$package-rawsocket.log"
+            "$binary" -test.v -test.run "$TESTS" | tee "$log"
+            # A renamed or skipped test would end this step without an error.
+            found=$("$binary" -test.list "$TESTS" | grep -c '^Test' || true)
+            passed=$(grep -c '^--- PASS: ' "$log" || true)
+            if [ "$found" -eq 0 ] || [ "$passed" -ne "$found" ]; then
+              echo "::error::$package has $found tests that match $TESTS, and $passed passed"
+              exit 1
+            fi
+          done
 
   # ===========================================================================
   # Real daemon on a real interface (Linux, explicit capabilities)
@@ -1740,7 +1766,7 @@ jobs:
           fi
           echo "Expected UIBuildHash: ${EXPECTED}"
           BIN="niac-${{ matrix.os }}-${{ matrix.arch }}"
-          if strings "${BIN}" | grep -qF "${EXPECTED}"; then
+          if grep -qF "${EXPECTED}" < <(strings "${BIN}"); then
             echo "  ✓ ${BIN}: UIBuildHash embedded correctly"
           else
             echo "::error::${BIN} does not contain UIBuildHash ${EXPECTED}"
