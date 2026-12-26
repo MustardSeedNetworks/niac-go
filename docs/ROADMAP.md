@@ -47,6 +47,8 @@ The final v1.0 release remains gated by every exit criterion below.
 - [x] The wire suite runs against the merged tree before every merge, on Linux
       and macOS, and every night on main (`ci.yml`, jobs `wire-packs` and
       `wire-parity`).
+- [x] All 745 sanitized walks and 2,835 qualified recordings replay with the
+      same result every night on main (`ci.yml`, job `recorded-walks`).
 
 ### Faults
 

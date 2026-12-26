@@ -15,8 +15,9 @@ import (
 const CatalogTestEnv = "NIAC_CORPUS_REPLAY_CATALOG"
 
 // TestQualifiedCatalog replays every recording in a real niac-demo-catalog
-// checkout and requires each to reproduce the receipt it qualified with. CI
-// has no catalog checkout, so it skips there.
+// checkout and requires each to reproduce the receipt it qualified with. The
+// nightly run does the same with cmd/niac-corpus-replay; `go test` in CI has no
+// catalog and skips.
 func TestQualifiedCatalog(t *testing.T) {
 	catalog := os.Getenv(CatalogTestEnv)
 	if catalog == "" || testing.Short() {

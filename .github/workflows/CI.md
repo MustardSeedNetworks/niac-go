@@ -63,6 +63,9 @@ while it is open. The first merge or scheduled start after 14:00 UTC opens it fo
 a night without a run. The next nightly run that passes closes it; a run started
 by hand does not.
 
+- One job runs only here and in a full dispatch: `recorded-walks` compares all 745
+  sanitized walks and 2,835 qualified recordings with what NIAC serves
+  (`docs/CORPUS_REPLAY.md`). It takes about 15 minutes.
 - Every fully tested commit carries a `Full Suite` status, from the nightly run or
   from the merge queue. `release.yml` refuses a tag whose commit has no passing one.
 
