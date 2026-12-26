@@ -314,6 +314,61 @@ func TestDHCPv6MessageIsBounded(t *testing.T) {
 	}
 }
 
+// The largest answer: every association gets its address and hears the end of
+// the one it named, next to the longest identifier and as many settings as a
+// scenario may have.
+func TestDHCPv6LargestAnswerFitsAFrame(t *testing.T) {
+	block := dhcpv6Pool("fd00:51:d2::100", "fd00:51:d2::1ff")
+	for range 38 {
+		block.DNSServers = append(block.DNSServers, net.ParseIP("fd00::53"))
+	}
+	block.DomainList = []string{"abcdefghij"}
+	if err := block.Validate(); err != nil {
+		t.Fatal(err)
+	}
+	device := dhcpv6Device("server", 1, block)
+	server, err := newDHCPv6Server(&device)
+	if err != nil {
+		t.Fatal(err)
+	}
+	link := dhcpv6Link{contains: server.inNetwork, occupied: func(netip.Addr) bool { return false }}
+	request := dhcpv6Request{
+		DHCPv6: &layers.DHCPv6{MsgType: layers.DHCPv6MsgTypeRequest, TransactionID: []byte{1, 2, 3}},
+		client: make([]byte, maxDUIDSize), server: server.duid,
+	}
+	for iaid := range byte(maxDHCPv6Associations) {
+		request.associations = append(request.associations, dhcpv6Association{iaid: [dhcpv6IAIDLen]byte{iaid}})
+	}
+	server.answer(request, link)
+	request.MsgType = layers.DHCPv6MsgTypeRenew
+	for index := range request.associations {
+		request.associations[index].addresses = []netip.Addr{netip.AddrFrom16([ipv6AddrSize]byte{15: byte(index + 1)})}
+	}
+	reply := server.answer(request, link)
+	stack := dhcpv6Stack(device)
+	if err = stack.sendDHCPv6Reply(&device, reply, dhcpv6Frame(t, device.MACAddress, layers.DHCPv6MsgTypeRenew),
+		net.ParseIP(dhcpv6ClientAddress)); err != nil {
+		t.Fatal(err)
+	}
+	packet := <-stack.sendQueue
+	const largest = 1500
+	const ethernetHeader = 14
+	if size := packet.Length - ethernetHeader; size > largest || size < largest-100 {
+		t.Errorf("the answer has %d octets, want just under %d", size, largest)
+	}
+}
+
+// A block that reaches the server without lifetimes gets the usual ones.
+func TestDHCPv6ServerHasLifetimes(t *testing.T) {
+	block := dhcpv6Pool("fd00:51:d2::100", "fd00:51:d2::1ff")
+	block.PreferredLifetime, block.ValidLifetime = 0, 0
+	device := dhcpv6Device("server", 1, block)
+	server, err := newDHCPv6Server(&device)
+	if err != nil || server.config.PreferredLifetime == 0 || server.config.ValidLifetime == 0 {
+		t.Errorf("lifetimes %+v, %v", server, err)
+	}
+}
+
 // Clients ask while the scenario is reloaded.
 func TestDHCPv6AnswersDuringReloads(t *testing.T) {
 	stack := dhcpv6Stack(dhcpv6Device("srv", 2, dhcpv6Pool("fd00:51:d2::100", "fd00:51:d2::ffff")))

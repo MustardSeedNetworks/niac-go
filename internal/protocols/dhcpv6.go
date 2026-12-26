@@ -100,8 +100,10 @@ type dhcpv6Link struct {
 }
 
 func newDHCPv6Server(device *config.Device) (*dhcpv6Server, error) {
+	settings := *device.DHCPv6Config
+	settings.FillLifetimes() // a lifetime of 0 would end every address at once
 	server := &dhcpv6Server{
-		device: device, config: device.DHCPv6Config, now: time.Now,
+		device: device, config: &settings, now: time.Now,
 		addresses: make(map[dhcpv6Binding]netip.Addr), held: make(map[netip.Addr]dhcpv6Hold),
 		declined: make(map[netip.Addr]time.Time),
 	}
@@ -275,6 +277,7 @@ func (s *dhcpv6Server) free(link dhcpv6Link) (netip.Addr, bool) {
 			}
 		}
 	}
+	s.search.pool = len(s.pools) // nothing is left for the next association either
 	return netip.Addr{}, false
 }
 

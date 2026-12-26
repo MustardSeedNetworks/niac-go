@@ -51,19 +51,12 @@ func parseDHCPv6Request(payload []byte) (dhcpv6Request, error) {
 	if err := message.DecodeFromBytes(payload, gopacket.NilDecodeFeedback); err != nil {
 		return dhcpv6Request{}, err
 	}
-	request := dhcpv6Request{DHCPv6: message}
-	for kind, into := range map[layers.DHCPv6Opt]*[]byte{
-		layers.DHCPv6OptClientID: &request.client, layers.DHCPv6OptServerID: &request.server,
-	} {
-		identifiers := dhcpv6OptionData(message, kind)
-		if len(identifiers) == 0 {
-			continue
-		}
-		if len(identifiers) > 1 || len(identifiers[0]) == 0 || len(identifiers[0]) > maxDUIDSize {
-			return dhcpv6Request{}, errDHCPv6Identity
-		}
-		*into = identifiers[0]
+	client, clientErr := dhcpv6IdentifierOf(message, layers.DHCPv6OptClientID)
+	server, serverErr := dhcpv6IdentifierOf(message, layers.DHCPv6OptServerID)
+	if err := errors.Join(clientErr, serverErr); err != nil {
+		return dhcpv6Request{}, err
 	}
+	request := dhcpv6Request{DHCPv6: message, client: client, server: server}
 	for _, data := range dhcpv6OptionData(message, layers.DHCPv6OptIANA) {
 		association, err := parseDHCPv6Association(data)
 		if err != nil {
@@ -87,6 +80,19 @@ func parseDHCPv6Request(payload []byte) (dhcpv6Request, error) {
 		return dhcpv6Request{}, errDHCPv6TooMuch
 	}
 	return request, nil
+}
+
+// dhcpv6IdentifierOf is the client's or the server's identifier, nil when the
+// message has none.
+func dhcpv6IdentifierOf(message *layers.DHCPv6, kind layers.DHCPv6Opt) ([]byte, error) {
+	identifiers := dhcpv6OptionData(message, kind)
+	if len(identifiers) == 0 {
+		return nil, nil
+	}
+	if len(identifiers) > 1 || len(identifiers[0]) == 0 || len(identifiers[0]) > maxDUIDSize {
+		return nil, errDHCPv6Identity
+	}
+	return identifiers[0], nil
 }
 
 func dhcpv6OptionData(message *layers.DHCPv6, code layers.DHCPv6Opt) [][]byte {
