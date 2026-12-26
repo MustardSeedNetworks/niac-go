@@ -2,6 +2,7 @@ package api
 
 import (
 	"encoding/json"
+	"fmt"
 	"log/slog"
 	"net"
 	"net/http"
@@ -149,7 +150,7 @@ func TestHandleDeviceGetNotFound(t *testing.T) {
 func TestHandleDeviceCreateSuccess(t *testing.T) {
 	server := newDeviceTestServer(t)
 
-	body := `{"hostname":"firewall1","type":"firewall","mac":"AA:BB:CC:DD:EE:FF","ip":"10.0.0.3"}`
+	body := deviceAddition("firewall1", "ips: [10.0.0.3]\n")
 	rec := httptest.NewRecorder()
 	req := httptest.NewRequest(http.MethodPost, "/api/v1/config/devices", strings.NewReader(body))
 	server.handleDevicesV2(rec, req)
@@ -170,7 +171,7 @@ func TestHandleDeviceCreateSuccess(t *testing.T) {
 func TestHandleDeviceCreateDuplicate(t *testing.T) {
 	server := newDeviceTestServer(t)
 
-	body := `{"hostname":"router1","type":"router"}`
+	body := deviceAddition("router1", "")
 	rec := httptest.NewRecorder()
 	req := httptest.NewRequest(http.MethodPost, "/api/v1/config/devices", strings.NewReader(body))
 	server.handleDevicesV2(rec, req)
@@ -194,7 +195,7 @@ func TestHandleDeviceCreatePreservesSegmentedConfig(t *testing.T) {
 	}
 	recorder := httptest.NewRecorder()
 	request := httptest.NewRequest(http.MethodPost, "/api/v1/config/devices",
-		strings.NewReader(`{"hostname":"top-level","type":"router"}`))
+		strings.NewReader(deviceAddition("top-level", "")))
 
 	server.handleDevicesV2(recorder, request)
 
@@ -217,7 +218,7 @@ func TestHandleDeviceCreatePreservesSegmentedConfig(t *testing.T) {
 func TestHandleDeviceCreateInvalidHostname(t *testing.T) {
 	server := newDeviceTestServer(t)
 
-	body := `{"hostname":"","type":"router"}`
+	body := deviceAddition("", "")
 	rec := httptest.NewRecorder()
 	req := httptest.NewRequest(http.MethodPost, "/api/v1/config/devices", strings.NewReader(body))
 	server.handleDevicesV2(rec, req)
@@ -385,10 +386,27 @@ func TestHandleDeviceBatchDeleteMalformedBody(t *testing.T) {
 	}
 }
 
-func TestHandleDeviceUpdatePartial(t *testing.T) {
+// deviceEdit is the body that saves a device of newDeviceTestServer with kind
+// as its type and more as further lines of YAML.
+func deviceEdit(name, kind, more string) string {
+	body, _ := json.Marshal(DeviceUpdateRequest{
+		RawYAML: fmt.Sprintf("name: %s\ntype: %s\nmac: \"02:00:00:00:00:05\"\n%s", name, kind, more),
+	})
+	return string(body)
+}
+
+func deviceAddition(name, more string) string {
+	body, _ := json.Marshal(DeviceCreateRequest{
+		Hostname: name,
+		RawYAML:  fmt.Sprintf("name: %s\ntype: router\nmac: \"02:00:00:00:00:06\"\n%s", name, more),
+	})
+	return string(body)
+}
+
+func TestHandleDeviceUpdate(t *testing.T) {
 	server := newDeviceTestServer(t)
 
-	body := `{"type":"firewall"}`
+	body := deviceEdit("router1", "firewall", "")
 	rec := httptest.NewRecorder()
 	req := httptest.NewRequest(http.MethodPut, "/api/v1/config/devices/router1", strings.NewReader(body))
 	req.Header.Set("If-Match", anyRevision)
@@ -410,7 +428,7 @@ func TestHandleDeviceUpdatePartial(t *testing.T) {
 func TestHandleDeviceUpdateNotFound(t *testing.T) {
 	server := newDeviceTestServer(t)
 
-	body := `{"type":"firewall"}`
+	body := deviceEdit("nonexistent", "firewall", "")
 	rec := httptest.NewRecorder()
 	req := httptest.NewRequest(http.MethodPut, "/api/v1/config/devices/nonexistent", strings.NewReader(body))
 	req.Header.Set("If-Match", anyRevision)
@@ -418,34 +436,6 @@ func TestHandleDeviceUpdateNotFound(t *testing.T) {
 
 	if rec.Code != http.StatusNotFound {
 		t.Errorf("status = %d, want %d", rec.Code, http.StatusNotFound)
-	}
-}
-
-func TestHandleDeviceUpdateInvalidMAC(t *testing.T) {
-	server := newDeviceTestServer(t)
-
-	body := `{"mac":"invalid-mac"}`
-	rec := httptest.NewRecorder()
-	req := httptest.NewRequest(http.MethodPut, "/api/v1/config/devices/router1", strings.NewReader(body))
-	req.Header.Set("If-Match", anyRevision)
-	server.handleDevicesV2(rec, req)
-
-	if rec.Code != http.StatusBadRequest {
-		t.Errorf("status = %d, want %d: %s", rec.Code, http.StatusBadRequest, rec.Body.String())
-	}
-}
-
-func TestHandleDeviceUpdateInvalidIP(t *testing.T) {
-	server := newDeviceTestServer(t)
-
-	body := `{"ip":"not-an-ip"}`
-	rec := httptest.NewRecorder()
-	req := httptest.NewRequest(http.MethodPut, "/api/v1/config/devices/router1", strings.NewReader(body))
-	req.Header.Set("If-Match", anyRevision)
-	server.handleDevicesV2(rec, req)
-
-	if rec.Code != http.StatusBadRequest {
-		t.Errorf("status = %d, want %d", rec.Code, http.StatusBadRequest)
 	}
 }
 
@@ -457,7 +447,8 @@ func TestHandleDeviceUpdateInterfaces(t *testing.T) {
 		return nil
 	}
 
-	body := `{"interfaces":[{"name":"Ethernet1/1","speed":1000,"duplex":"full","adminStatus":"up"}]}`
+	body := deviceEdit("router1", "router",
+		"interfaces: [{name: Ethernet1/1, speed: 1000, duplex: full, admin_status: up}]\n")
 	rec := httptest.NewRecorder()
 	req := httptest.NewRequest(http.MethodPut, "/api/v1/config/devices/router1", strings.NewReader(body))
 	req.Header.Set("If-Match", anyRevision)
@@ -483,39 +474,29 @@ func TestHandleDeviceUpdateInterfaces(t *testing.T) {
 	if err != nil {
 		t.Fatalf("read saved config: %v", err)
 	}
-	if !strings.Contains(string(saved), "interfaces:") || !strings.Contains(string(saved), "duplex: full") {
+	if !strings.Contains(string(saved), "interfaces:") || !strings.Contains(string(saved), "admin_status: up") {
 		t.Fatalf("saved config missing interface details:\n%s", saved)
 	}
 }
 
-func TestHandleDeviceUpdateInvalidInterface(t *testing.T) {
-	server := newDeviceTestServer(t)
-
-	body := `{"interfaces":[{"name":"Ethernet1/1","speed":1000,"duplex":"invalid"}]}`
-	rec := httptest.NewRecorder()
-	req := httptest.NewRequest(http.MethodPut, "/api/v1/config/devices/router1", strings.NewReader(body))
-	req.Header.Set("If-Match", anyRevision)
-	server.handleDevicesV2(rec, req)
-
-	if rec.Code != http.StatusBadRequest {
-		t.Fatalf("status = %d, want %d: %s", rec.Code, http.StatusBadRequest, rec.Body.String())
-	}
-}
-
-func TestHandleDeviceUpdateRejectsInvalidSyslog(t *testing.T) {
-	server := newDeviceTestServer(t)
-	body := `{"syslog":{"enabled":true,"receivers":["192.0.2.50"]}}`
-	rec := httptest.NewRecorder()
-	req := httptest.NewRequest(http.MethodPut, "/api/v1/config/devices/router1", strings.NewReader(body))
-	req.Header.Set("If-Match", anyRevision)
-
-	server.handleDevicesV2(rec, req)
-
-	if rec.Code != http.StatusBadRequest {
-		t.Fatalf("status = %d, want %d: %s", rec.Code, http.StatusBadRequest, rec.Body.String())
-	}
-	if server.currentConfig().Devices[0].SyslogConfig != nil {
-		t.Fatal("rejected SYSLOG update changed the saved configuration")
+// What the YAML of one device gets wrong is refused, and the device stays.
+func TestHandleDeviceUpdateRefusesAnInvalidDevice(t *testing.T) {
+	for name, more := range map[string]string{
+		"interface": "interfaces: [{name: Ethernet1/1, duplex: invalid}]\n",
+		"address":   "ips: [not-an-ip]\n",
+		"syslog":    "syslog: {enabled: true, receivers: [192.0.2.50]}\n",
+	} {
+		t.Run(name, func(t *testing.T) {
+			server := newDeviceTestServer(t)
+			before := server.currentConfig()
+			rec := putDevice(server, "router1", anyRevision, deviceEdit("router1", "router", more))
+			if rec.Code != http.StatusBadRequest {
+				t.Fatalf("status = %d, want %d: %s", rec.Code, http.StatusBadRequest, rec.Body.String())
+			}
+			if server.currentConfig() != before {
+				t.Error("the refused device changed the scenario")
+			}
+		})
 	}
 }
 
@@ -623,6 +604,23 @@ func TestDeepCopyConfig(t *testing.T) {
 	// Original should be unchanged
 	if original.Devices[0].Name != "r1" {
 		t.Error("deepCopyConfig: modifying copy affected original")
+	}
+}
+
+// A save gives its copy the fleet's discovery defaults while the packet path
+// reads the running scenario.
+func TestDeepCopyConfigSharesNoSegmentDevice(t *testing.T) {
+	running := &config.Config{Segments: []config.Segment{{Devices: []config.Device{{Name: "r1"}}}}}
+
+	copied := deepCopyConfig(running)
+	copied.DiscoveryProtocols = &config.DiscoveryProtocols{LLDP: &config.ProtocolConfig{Enabled: true}}
+	copied.ApplyDiscoveryDefaults()
+
+	if copied.Segments[0].Devices[0].LLDPConfig == nil {
+		t.Fatal("the copy's device has no LLDP block")
+	}
+	if running.Segments[0].Devices[0].LLDPConfig != nil {
+		t.Error("the save changed a device of the running scenario")
 	}
 }
 
@@ -751,100 +749,6 @@ func TestParseIP(t *testing.T) {
 				t.Errorf("parseIP(%q) = %v, want nil", tt.input, err)
 			}
 		})
-	}
-}
-
-func TestCreateDeviceFromRequest(t *testing.T) {
-	t.Run("basic device", func(t *testing.T) {
-		req := DeviceCreateRequest{
-			Hostname: "router1",
-			Type:     "router",
-		}
-		dev, err := createDeviceFromRequest(req, authoredBase{dir: "."})
-		if err != nil {
-			t.Fatalf("createDeviceFromRequest: %v", err)
-		}
-		if dev.Name != "router1" {
-			t.Errorf("Name = %q, want %q", dev.Name, "router1")
-		}
-		if dev.Type != "router" {
-			t.Errorf("Type = %q, want %q", dev.Type, "router")
-		}
-	})
-
-	t.Run("with MAC and IP", func(t *testing.T) {
-		req := DeviceCreateRequest{
-			Hostname: "switch1",
-			Type:     "switch",
-			MAC:      "00:11:22:33:44:55",
-			IP:       "10.0.0.1",
-		}
-		dev, err := createDeviceFromRequest(req, authoredBase{dir: "."})
-		if err != nil {
-			t.Fatalf("createDeviceFromRequest: %v", err)
-		}
-		if dev.MACAddress == nil {
-			t.Error("MACAddress should not be nil")
-		}
-		if len(dev.IPAddresses) != 1 {
-			t.Errorf("IPAddresses count = %d, want 1", len(dev.IPAddresses))
-		}
-	})
-
-	t.Run("invalid MAC", func(t *testing.T) {
-		req := DeviceCreateRequest{
-			Hostname: "test",
-			MAC:      "invalid",
-		}
-		_, err := createDeviceFromRequest(req, authoredBase{dir: "."})
-		if err == nil {
-			t.Error("should fail with invalid MAC")
-		}
-	})
-
-	t.Run("invalid IP", func(t *testing.T) {
-		req := DeviceCreateRequest{
-			Hostname: "test",
-			IP:       "not-an-ip",
-		}
-		_, err := createDeviceFromRequest(req, authoredBase{dir: "."})
-		if err == nil {
-			t.Error("should fail with invalid IP")
-		}
-	})
-}
-
-func TestDeviceCRUDPersistsManagementConfiguration(t *testing.T) {
-	dev, err := createDeviceFromRequest(DeviceCreateRequest{
-		Hostname: "edge-1",
-		SSH: &SSHConfigRequest{
-			Enabled: true, Username: " admin ", PasswordEnv: " NIAC_SSH_TEST_PASSWORD ",
-		},
-		Syslog: &SyslogConfigRequest{Enabled: true, Receivers: []string{"192.0.2.50:514"}},
-	}, authoredBase{dir: "."})
-	if err != nil {
-		t.Fatalf("createDeviceFromRequest: %v", err)
-	}
-	if dev.SSHConfig == nil || dev.SSHConfig.Username != "admin" ||
-		dev.SSHConfig.PasswordEnv != "NIAC_SSH_TEST_PASSWORD" {
-		t.Fatalf("SSH config not persisted: %+v", dev.SSHConfig)
-	}
-	if dev.SyslogConfig == nil || len(dev.SyslogConfig.Receivers) != 1 {
-		t.Fatalf("SYSLOG config not persisted: %+v", dev.SyslogConfig)
-	}
-
-	err = applyPartialDeviceUpdate(dev, DeviceUpdateRequest{
-		SSH:    &SSHConfigRequest{Enabled: false},
-		Syslog: &SyslogConfigRequest{Enabled: true, Receivers: []string{"198.51.100.50:514"}},
-	}, authoredBase{dir: "."})
-	if err != nil {
-		t.Fatalf("applyPartialDeviceUpdate: %v", err)
-	}
-	if dev.SSHConfig == nil || dev.SSHConfig.Enabled {
-		t.Fatalf("SSH update not persisted: %+v", dev.SSHConfig)
-	}
-	if got := dev.SyslogConfig.Receivers[0]; got != "198.51.100.50:514" {
-		t.Fatalf("SYSLOG receiver = %q", got)
 	}
 }
 

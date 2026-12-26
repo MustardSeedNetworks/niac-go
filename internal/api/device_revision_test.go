@@ -43,7 +43,7 @@ func TestDeviceSaveFromAnOldCopyIsRefused(t *testing.T) {
 	server := newDeviceTestServer(t)
 	first, second := openRouter1(t, server), openRouter1(t, server)
 
-	saved := putDevice(server, "router1", first, `{"type":"firewall"}`)
+	saved := putDevice(server, "router1", first, deviceEdit("router1", "firewall", ""))
 	if saved.Code != http.StatusOK {
 		t.Fatalf("first save = %d: %s", saved.Code, saved.Body)
 	}
@@ -52,7 +52,7 @@ func TestDeviceSaveFromAnOldCopyIsRefused(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	stale := putDevice(server, "router1", second, `{"type":"switch"}`)
+	stale := putDevice(server, "router1", second, deviceEdit("router1", "switch", ""))
 	assertFailure(t, stale, failureWant{
 		http.StatusConflict, apierr.Conflict, "Someone else changed the device", "Reload the device",
 	})
@@ -65,7 +65,7 @@ func TestDeviceSaveFromAnOldCopyIsRefused(t *testing.T) {
 	if next == first || next != openRouter1(t, server) {
 		t.Errorf("the save answered ETag %q after %q, and a read gives another", next, first)
 	}
-	if again := putDevice(server, "router1", next, `{"type":"router"}`); again.Code != http.StatusOK {
+	if again := putDevice(server, "router1", next, deviceEdit("router1", "router", "")); again.Code != http.StatusOK {
 		t.Errorf("the next save from the first tab = %d: %s", again.Code, again.Body)
 	}
 }
@@ -79,28 +79,29 @@ func TestDeviceSaveAfterAnotherDeviceChanged(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if rec := putDevice(server, "switch1", anyRevision, `{"type":"firewall"}`); rec.Code != http.StatusOK {
-		t.Fatalf("save of the other device = %d: %s", rec.Code, rec.Body)
+	other := putDevice(server, "switch1", anyRevision, deviceEdit("switch1", "firewall", ""))
+	if other.Code != http.StatusOK {
+		t.Fatalf("save of the other device = %d: %s", other.Code, other.Body)
 	}
 
-	if rec := putDevice(server, "router1", quoteETag(document.Revision), `{"type":"switch"}`); rec.Code !=
-		http.StatusConflict {
+	edit := deviceEdit("router1", "switch", "")
+	if rec := putDevice(server, "router1", quoteETag(document.Revision), edit); rec.Code != http.StatusConflict {
 		t.Errorf("save against the old file = %d, want 409", rec.Code)
 	}
-	if rec := putDevice(server, "router1", opened, `{"type":"switch"}`); rec.Code != http.StatusOK {
+	if rec := putDevice(server, "router1", opened, edit); rec.Code != http.StatusOK {
 		t.Errorf("save against the unchanged device = %d: %s", rec.Code, rec.Body)
 	}
 	if document, _, err = server.readConfigDocument(); err != nil {
 		t.Fatal(err)
 	}
-	if rec := putDevice(server, "router1", quoteETag(document.Revision), `{"type":"router"}`); rec.Code !=
-		http.StatusOK {
+	edit = deviceEdit("router1", "router", "")
+	if rec := putDevice(server, "router1", quoteETag(document.Revision), edit); rec.Code != http.StatusOK {
 		t.Errorf("save against the current file = %d: %s", rec.Code, rec.Body)
 	}
 }
 
 func TestDeviceSaveNeedsARevision(t *testing.T) {
-	rec := putDevice(newDeviceTestServer(t), "router1", "", `{"type":"switch"}`)
+	rec := putDevice(newDeviceTestServer(t), "router1", "", deviceEdit("router1", "switch", ""))
 	assertFailure(t, rec, failureWant{
 		http.StatusBadRequest, apierr.InvalidInput, "If-Match header is missing", "Reload the device",
 	})

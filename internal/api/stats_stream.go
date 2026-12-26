@@ -25,6 +25,8 @@ type statsStackPayload struct {
 	ICMPReplies           uint64 `json:"icmpReplies"`
 	DNSQueries            uint64 `json:"dnsQueries"`
 	DHCPRequests          uint64 `json:"dhcpRequests"`
+	DHCPOffers            uint64 `json:"dhcpOffers"`
+	DHCPAcks              uint64 `json:"dhcpAcks"`
 	SNMPQueries           uint64 `json:"snmpQueries"`
 	Errors                uint64 `json:"errors"`
 	UDPProxyOverloadDrops uint64 `json:"udpProxyOverloadDrops"`
@@ -90,6 +92,8 @@ func buildStatsPayload(
 			ICMPReplies:           stats.ICMPReplies,
 			DNSQueries:            stats.DNSQueries,
 			DHCPRequests:          stats.DHCPRequests,
+			DHCPOffers:            stats.DHCPOffers,
+			DHCPAcks:              stats.DHCPAcks,
 			SNMPQueries:           stats.SNMPQueries,
 			Errors:                stats.Errors,
 			UDPProxyOverloadDrops: stats.UDPProxyOverloadDrops,

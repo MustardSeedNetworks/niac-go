@@ -422,6 +422,12 @@ so editors can fix issues without leaving the browser.
 answers the device's own `revision`, also as the `ETag`, which changes only when that device
 does. The revision of the whole configuration is accepted too.
 
+The body is `{ "rawYaml": "<the whole device>" }`: read the device, change its `rawYaml` and
+send it back. `POST /api/v1/config/devices` adds a device and takes `hostname` as well. The
+other fields that `GET` answers are a summary for reading. A request that sends one of them, or
+no `rawYaml`, answers `400 invalid_input` with the field's name. So does YAML whose `name` is
+not the device's: a save cannot rename a device.
+
 Saving a config immediately reloads the running simulator—no CLI restart required. If the
 reload fails for any reason, the change is rejected and the previous configuration remains
 active.

@@ -37,6 +37,8 @@ vi.mock('../api/client', () => ({
         icmpReplies: 0,
         dnsQueries: 0,
         dhcpRequests: 0,
+        dhcpOffers: 0,
+        dhcpAcks: 0,
         snmpQueries: 0,
         errors: 0,
       },

@@ -44,18 +44,6 @@ func invalidManagement(cause error) *apierr.Error {
 		WithDetails(apierr.Detail{Reason: cause.Error()})
 }
 
-// updateFinding names the input a rejected partial update refused, when the
-// refusal says which.
-func updateFinding(err error) apierr.Detail {
-	switch {
-	case errors.Is(err, ErrInvalidMACAddress):
-		return apierr.Detail{Field: "mac", Reason: err.Error()}
-	case errors.Is(err, ErrInvalidIPAddress):
-		return apierr.Detail{Field: "ip", Reason: err.Error()}
-	}
-	return apierr.Detail{Reason: err.Error()}
-}
-
 // saveFailure explains a configuration that could not be written back: an
 // operating-system condition the operator can fix, or a fault in the daemon.
 func saveFailure(err error) *apierr.Error {
@@ -120,6 +108,14 @@ func deepCopyConfig(cfg *config.Config) *config.Config {
 	for i := range cfg.Devices {
 		copied.Devices[i] = *deepCopyDevice(&cfg.Devices[i])
 	}
+	copied.Segments = slices.Clone(cfg.Segments)
+	for i := range copied.Segments {
+		devices := make([]config.Device, len(copied.Segments[i].Devices))
+		for j := range devices {
+			devices[j] = *deepCopyDevice(&copied.Segments[i].Devices[j])
+		}
+		copied.Segments[i].Devices = devices
+	}
 
 	return &copied
 }
@@ -177,7 +173,7 @@ func copyIPSlice(ips []net.IP) []net.IP {
 func (s *Server) createAndSaveDevice(
 	w http.ResponseWriter, r *http.Request, cfg *config.Config, req DeviceCreateRequest,
 ) (*config.Device, error) {
-	newDevice, err := createDeviceFromRequest(req, s.authoredBase())
+	newDevice, err := parseDeviceFromYAML(req.RawYAML, req.Hostname, s.authoredBase())
 	if err != nil {
 		writeAPIError(w, r, invalid("The device could not be created from this request.",
 			"Fix the finding listed and add the device again.", yamlFinding("", err)))
@@ -210,15 +206,6 @@ type authoredBase struct {
 
 func (s *Server) authoredBase() authoredBase {
 	return authoredBase{dir: s.authoredIncludeDir(), roots: s.scenarioRoots()}
-}
-
-func (b authoredBase) resolveWalk(walkFile, deviceName string) (string, error) {
-	walkFile = strings.TrimSpace(walkFile)
-	if walkFile == "" {
-		return "", nil
-	}
-
-	return config.ResolveWalkFile(b.dir, b.roots, walkFile, deviceName)
 }
 
 // authoredIncludeDir is the directory a device document's relative paths --
@@ -265,193 +252,6 @@ func findDeviceIndex(devices []config.Device, hostname string) int {
 	return -1
 }
 
-// updateDeviceFromYAML updates a device from raw YAML content.
-func updateDeviceFromYAML(rawYAML, hostname string, base authoredBase) (*config.Device, error) {
-	if validateErr := validateYAMLInput(rawYAML); validateErr != nil {
-		return nil, validateErr
-	}
-
-	return parseDeviceFromYAML(rawYAML, hostname, base)
-}
-
-// applyPartialDeviceUpdate applies partial updates to a device.
-func applyPartialDeviceUpdate(dev *config.Device, req DeviceUpdateRequest, base authoredBase) error {
-	if req.Type != "" {
-		dev.Type = req.Type
-	}
-
-	if req.MAC != "" {
-		mac, parseErr := parseMAC(req.MAC)
-		if parseErr != nil {
-			return parseErr
-		}
-
-		dev.MACAddress = mac
-	}
-
-	if req.IP != "" {
-		ip, parseErr := parseIP(req.IP)
-		if parseErr != nil {
-			return parseErr
-		}
-
-		dev.IPAddresses = []net.IP{ip}
-	}
-
-	if err := applyDeviceScalarFields(dev, req.IPs, req.VLAN, req.Babble, req.MapToIP); err != nil {
-		return err
-	}
-
-	interfaceUpdates := coalesceInterfaceUpdates(req.Interfaces, req.InterfaceDetails)
-	if interfaceUpdates != nil {
-		interfaces, err := interfaceUpdatesToConfig(interfaceUpdates)
-		if err != nil {
-			return err
-		}
-		dev.Interfaces = interfaces
-	}
-	if req.SNMPAgent != nil {
-		if err := applySNMPAgentRequest(dev, req.SNMPAgent, base); err != nil {
-			return err
-		}
-	}
-	applyManagementRequests(dev, req.SSH, req.Syslog)
-	if err := applyDiscoveryProtocolRequests(dev, req.LLDP, req.CDP, req.EDP, req.FDP, req.STP); err != nil {
-		return err
-	}
-
-	serviceErr := applyServiceProtocolRequests(
-		dev, req.DHCP, req.DHCPv6, req.DNS, req.HTTP, req.FTP, req.NetBIOS,
-	)
-	if serviceErr != nil {
-		return serviceErr
-	}
-
-	if err := applyHostProtocolRequests(dev, req.ICMP, req.ICMPv6, req.TTL, req.OSFingerprint, req.IPerf3); err != nil {
-		return err
-	}
-
-	return nil
-}
-
-// applySNMPAgentRequest resolves the walks as loading the device's document
-// does: the agent opens whatever path is stored here.
-func applySNMPAgentRequest(dev *config.Device, src *SNMPAgentRequest, base authoredBase) error {
-	walkFile, err := base.resolveWalk(src.WalkFile, dev.Name)
-	if err != nil {
-		return err
-	}
-	walkFiles := make([]string, 0, len(src.WalkFiles))
-	for _, walk := range src.WalkFiles {
-		resolved, walkErr := base.resolveWalk(walk, dev.Name)
-		if walkErr != nil {
-			return walkErr
-		}
-		walkFiles = append(walkFiles, resolved)
-	}
-
-	dst := &dev.SNMPConfig
-	dst.Community = strings.TrimSpace(src.Community)
-	dst.SysName = strings.TrimSpace(src.SysName)
-	dst.SysDescr = strings.TrimSpace(src.SysDescr)
-	dst.SysContact = strings.TrimSpace(src.SysContact)
-	dst.SysLocation = strings.TrimSpace(src.SysLocation)
-	dst.WalkFile = walkFile
-	dst.WalkFiles = walkFiles
-	dst.AddMibs = make([]config.AddMib, 0, len(src.AddMibs))
-	for _, mib := range src.AddMibs {
-		dst.AddMibs = append(
-			dst.AddMibs,
-			config.AddMib{OID: mib.OID, Type: mib.Type, Value: mib.Value},
-		)
-	}
-
-	return nil
-}
-
-func applyManagementRequests(
-	dev *config.Device,
-	ssh *SSHConfigRequest,
-	syslog *SyslogConfigRequest,
-) {
-	if ssh != nil {
-		dev.SSHConfig = &config.SSHConfig{
-			Enabled: ssh.Enabled, Username: strings.TrimSpace(ssh.Username),
-			PasswordEnv: strings.TrimSpace(ssh.PasswordEnv),
-		}
-	}
-	if syslog != nil {
-		dev.SyslogConfig = &config.SyslogConfig{
-			Enabled: syslog.Enabled, Receivers: append([]string(nil), syslog.Receivers...),
-		}
-	}
-}
-
-func interfaceUpdatesToConfig(updates []DeviceInterfaceUpdate) ([]config.Interface, error) {
-	interfaces := make([]config.Interface, 0, len(updates))
-	seen := make(map[string]bool, len(updates))
-
-	for _, update := range updates {
-		name := strings.TrimSpace(update.Name)
-		if name == "" {
-			return nil, errors.New("invalid_interface: interface name is required")
-		}
-		if seen[name] {
-			return nil, fmt.Errorf("invalid_interface: duplicate interface %s", name)
-		}
-		seen[name] = true
-
-		if update.Speed < 0 {
-			return nil, fmt.Errorf("invalid_interface: speed must be zero or greater for %s", name)
-		}
-		if update.Duplex != "" && !isAllowedInterfaceValue(update.Duplex, "full", "half", "auto") {
-			return nil, fmt.Errorf(
-				"invalid_interface: duplex must be full, half, or auto for %s",
-				name,
-			)
-		}
-		if update.AdminStatus != "" && !isAllowedInterfaceValue(update.AdminStatus, "up", "down") {
-			return nil, fmt.Errorf(
-				"invalid_interface: admin_status must be up or down for %s",
-				name,
-			)
-		}
-		if update.OperStatus != "" &&
-			!isAllowedInterfaceValue(update.OperStatus, "up", "down", "testing") {
-			return nil, fmt.Errorf(
-				"invalid_interface: oper_status must be up, down, or testing for %s",
-				name,
-			)
-		}
-
-		interfaces = append(interfaces, config.Interface{
-			Name:        name,
-			Speed:       update.Speed,
-			Duplex:      strings.ToLower(strings.TrimSpace(update.Duplex)),
-			AdminStatus: strings.ToLower(strings.TrimSpace(update.AdminStatus)),
-			OperStatus:  strings.ToLower(strings.TrimSpace(update.OperStatus)),
-			Description: strings.TrimSpace(update.Description),
-			VLANs:       update.VLANs,
-		})
-	}
-
-	return interfaces, nil
-}
-
-func coalesceInterfaceUpdates(
-	interfaces, interfaceDetails []DeviceInterfaceUpdate,
-) []DeviceInterfaceUpdate {
-	if interfaceDetails != nil {
-		return interfaceDetails
-	}
-	return interfaces
-}
-
-func isAllowedInterfaceValue(value string, allowed ...string) bool {
-	value = strings.ToLower(strings.TrimSpace(value))
-	return slices.Contains(allowed, value)
-}
-
 // saveDeviceEditPreservingText persists a single device's edit as a byte
 // splice of the file on disk, so the comments and spacing an operator wrote
 // everywhere else in the config survive. Re-serialising the whole config to
@@ -462,8 +262,7 @@ func isAllowedInterfaceValue(value string, allowed ...string) bool {
 // It falls back to saveConfig when the device's block cannot be located or the
 // splice would not parse back to the same devices: a re-serialised file is
 // still correct, just less faithful, and that beats writing a file we cannot
-// account for. Partial (non-YAML) device updates stay on saveConfig — they
-// carry no operator text for that device.
+// account for.
 func (s *Server) saveDeviceEditPreservingText(cfg *config.Config, hostname, rawYAML string) error {
 	source, readErr := os.ReadFile(s.configPath())
 	if readErr != nil {
@@ -490,6 +289,8 @@ func (s *Server) saveDeviceEditPreservingText(cfg *config.Config, hostname, rawY
 		return writeErr
 	}
 
+	// The new device has only what its own document says.
+	cfg.ApplyDiscoveryDefaults()
 	s.replaceConfig(cfg)
 
 	if s.cfg.ApplyConfig != nil {
@@ -558,75 +359,6 @@ func (s *Server) saveConfig(cfg *config.Config) error {
 	return nil
 }
 
-func createDeviceFromRequest(req DeviceCreateRequest, base authoredBase) (*config.Device, error) {
-	dev := &config.Device{
-		Name: req.Hostname,
-		Type: req.Type,
-	}
-
-	if req.MAC != "" {
-		mac, err := parseMAC(req.MAC)
-		if err != nil {
-			return nil, err
-		}
-
-		dev.MACAddress = mac
-	}
-
-	if req.IP != "" {
-		ip, err := parseIP(req.IP)
-		if err != nil {
-			return nil, err
-		}
-
-		dev.IPAddresses = []net.IP{ip}
-	}
-
-	if err := applyDeviceScalarFields(dev, req.IPs, req.VLAN, req.Babble, req.MapToIP); err != nil {
-		return nil, err
-	}
-
-	interfaceUpdates := coalesceInterfaceUpdates(req.Interfaces, req.InterfaceDetails)
-	if interfaceUpdates != nil {
-		interfaces, err := interfaceUpdatesToConfig(interfaceUpdates)
-		if err != nil {
-			return nil, err
-		}
-		dev.Interfaces = interfaces
-	}
-	if req.SNMPAgent != nil {
-		if err := applySNMPAgentRequest(dev, req.SNMPAgent, base); err != nil {
-			return nil, err
-		}
-	}
-	applyManagementRequests(dev, req.SSH, req.Syslog)
-	if err := applyDiscoveryProtocolRequests(dev, req.LLDP, req.CDP, req.EDP, req.FDP, req.STP); err != nil {
-		return nil, err
-	}
-
-	serviceErr := applyServiceProtocolRequests(
-		dev, req.DHCP, req.DHCPv6, req.DNS, req.HTTP, req.FTP, req.NetBIOS,
-	)
-	if serviceErr != nil {
-		return nil, serviceErr
-	}
-
-	if err := applyHostProtocolRequests(dev, req.ICMP, req.ICMPv6, req.TTL, req.OSFingerprint, req.IPerf3); err != nil {
-		return nil, err
-	}
-
-	if req.RawYAML != "" {
-		parsed, err := parseDeviceFromYAML(req.RawYAML, req.Hostname, base)
-		if err != nil {
-			return nil, err
-		}
-
-		return parsed, nil
-	}
-
-	return dev, nil
-}
-
 func parseMAC(s string) (net.HardwareAddr, error) {
 	mac, err := net.ParseMAC(s)
 	if err != nil {
@@ -675,7 +407,9 @@ func parseDeviceFromYAML(yamlStr, hostname string, base authoredBase) (*config.D
 	if unmarshalErr := decoder.Decode(&authored); unmarshalErr != nil && !errors.Is(unmarshalErr, io.EOF) {
 		return nil, fmt.Errorf("invalid device: %w", unmarshalErr)
 	}
-	// The request names the device; that is what a rename and a clone rely on.
+	if authored.Name != "" && authored.Name != hostname {
+		return nil, fmt.Errorf("%w: the YAML names %q, the request %q", errDeviceNameDiffers, authored.Name, hostname)
+	}
 	authored.Name = hostname
 
 	document, marshalErr := yaml.Marshal(converter.Config{Devices: []converter.Device{authored}})

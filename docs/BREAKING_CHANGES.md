@@ -17,6 +17,7 @@ file.
 | Release | Change |
 | ------- | ------ |
 | v0.144.0 | `dhcp.domain_name_server` (one address) became the list `dhcp.domain_name_servers` |
+| next | A device whose `interfaces` name one interface twice does not load. The error names the device and the interface |
 
 `ssh.password_env` accepts only names that start with `NIAC_SSH_`. Put the
 password in a variable with such a name in the daemon's environment, for example
@@ -38,6 +39,27 @@ These had no effect before, or hid one. The error names the field.
 `advertise_interval` and `discovery_protocols` now take effect (#3767). A device saved by an
 earlier release can carry the 30 or 60 second interval it wrote and never used; remove
 `advertise_interval` to return to one advertisement every 15 seconds.
+
+## A device is saved as YAML
+
+`POST /api/v1/config/devices` and `PUT /api/v1/config/devices/{name}` take the device
+as YAML in `rawYaml` and nothing else. Until now they also took single JSON fields,
+and a block sent that way replaced the saved one: a `dhcp` block lost the leases and
+options it did not repeat. A request with such a field is refused and names it.
+
+Before:
+
+```json
+{ "dhcp": { "enabled": true, "poolStart": "10.0.0.100", "poolEnd": "10.0.0.200" } }
+```
+
+Now, with the `rawYaml` that a `GET` of the device answers and the change made in it:
+
+```json
+{ "rawYaml": "name: core1\ntype: router\nmac: \"02:00:00:00:00:01\"\ndhcp:\n  pool_start: 10.0.0.100\n  pool_end: 10.0.0.200\n" }
+```
+
+YAML whose `name` is not the device's is refused as well; before, the name was ignored.
 
 ## API tokens are kept as digests
 

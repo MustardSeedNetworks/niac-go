@@ -72,6 +72,8 @@ curl -H "Authorization: Bearer $NIAC_API_TOKEN" \
     "icmpReplies": 1019,
     "dnsQueries": 234,
     "dhcpRequests": 45,
+    "dhcpOffers": 21,
+    "dhcpAcks": 23,
     "snmpQueries": 89,
     "errors": 3
   }

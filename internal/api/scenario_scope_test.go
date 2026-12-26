@@ -131,8 +131,7 @@ func TestCallerScenariosAreConfinedToManagedDirectories(t *testing.T) {
 	}
 }
 
-// The device editor stores the walk path the SNMP agent opens, from the raw
-// document and from the field-level request alike.
+// The device editor stores the walk path the SNMP agent opens.
 func TestDeviceWalksAreConfinedToManagedDirectories(t *testing.T) {
 	walk := filepath.Join(t.TempDir(), "outside.walk")
 	if err := os.WriteFile(walk, []byte(precedenceWalkLine), 0o600); err != nil {
@@ -140,10 +139,10 @@ func TestDeviceWalksAreConfinedToManagedDirectories(t *testing.T) {
 	}
 
 	for name, body := range map[string]DeviceCreateRequest{
-		"walkFile":  {Hostname: "sw9", Type: "switch", SNMPAgent: &SNMPAgentRequest{WalkFile: walk}},
-		"walkFiles": {Hostname: "sw9", Type: "switch", SNMPAgent: &SNMPAgentRequest{WalkFiles: []string{walk}}},
-		"rawYaml": {Hostname: "sw9", RawYAML: "name: sw9\nmac: \"02:00:00:00:00:09\"\n" +
+		"walk_file": {Hostname: "sw9", RawYAML: "name: sw9\nmac: \"02:00:00:00:00:09\"\n" +
 			"snmp_agent: {walk_file: " + walk + "}\n"},
+		"walk_files": {Hostname: "sw9", RawYAML: "name: sw9\nmac: \"02:00:00:00:00:09\"\n" +
+			"snmp_agent: {walk_files: [" + walk + "]}\n"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			server, _ := newTestServer(t)
@@ -172,35 +171,5 @@ func TestCallerScenarioReadsAManagedSegment(t *testing.T) {
 	rec := scopeRequests(t, server)["merge base"](scopeDocuments(child)["segment config"])
 	if rec.Code != http.StatusOK {
 		t.Fatalf("a segment in the configuration's own directory was refused: %d %s", rec.Code, rec.Body)
-	}
-}
-
-func TestCreateDeviceFromRequestPersistsSNMPOverlay(t *testing.T) {
-	walkDir := t.TempDir()
-	if err := os.Mkdir(filepath.Join(walkDir, "cisco"), 0o700); err != nil {
-		t.Fatal(err)
-	}
-	for _, walk := range []string{"base.walk", "vendor.walk"} {
-		if err := os.WriteFile(filepath.Join(walkDir, "cisco", walk), nil, 0o600); err != nil {
-			t.Fatal(err)
-		}
-	}
-	dev, err := createDeviceFromRequest(DeviceCreateRequest{
-		Hostname: "edge-1",
-		Type:     "switch",
-		SNMPAgent: &SNMPAgentRequest{
-			Community: "NetAllyDemo",
-			WalkFiles: []string{"cisco/base.walk", "cisco/vendor.walk"},
-			AddMibs:   []AddMibRequest{{OID: "1.3.6.1.4.1.9.1.1.0", Type: "STRING", Value: "9300"}},
-		},
-	}, authoredBase{dir: walkDir})
-	if err != nil {
-		t.Fatalf("createDeviceFromRequest: %v", err)
-	}
-	if dev.SNMPConfig.Community != "NetAllyDemo" || len(dev.SNMPConfig.WalkFiles) != 2 {
-		t.Fatalf("SNMP config not persisted: %+v", dev.SNMPConfig)
-	}
-	if got := dev.SNMPConfig.AddMibs[0]; got.OID != "1.3.6.1.4.1.9.1.1.0" || got.Value != "9300" {
-		t.Fatalf("AddMib not persisted: %+v", got)
 	}
 }

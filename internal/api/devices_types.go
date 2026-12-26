@@ -13,17 +13,17 @@ type DeviceResponse struct {
 	Protocols        []string                  `json:"protocols"`
 
 	// Protocol configurations (optional, included when requested)
-	SNMPAgent *SNMPAgentResponse   `json:"snmpAgent,omitempty"`
-	CDP       *CDPResponse         `json:"cdp,omitempty"`
-	LLDP      *LLDPResponse        `json:"lldp,omitempty"`
-	DHCP      *DHCPResponse        `json:"dhcp,omitempty"`
-	DNS       *DNSResponse         `json:"dns,omitempty"`
-	HTTP      *HTTPResponse        `json:"http,omitempty"`
-	FTP       *FTPResponse         `json:"ftp,omitempty"`
-	NetBIOS   *NetBIOSResponse     `json:"netbios,omitempty"`
-	STP       *STPResponse         `json:"stp,omitempty"`
-	SSH       *SSHConfigRequest    `json:"ssh,omitempty"`
-	Syslog    *SyslogConfigRequest `json:"syslog,omitempty"`
+	SNMPAgent *SNMPAgentResponse `json:"snmpAgent,omitempty"`
+	CDP       *CDPResponse       `json:"cdp,omitempty"`
+	LLDP      *LLDPResponse      `json:"lldp,omitempty"`
+	DHCP      *DHCPResponse      `json:"dhcp,omitempty"`
+	DNS       *DNSResponse       `json:"dns,omitempty"`
+	HTTP      *HTTPResponse      `json:"http,omitempty"`
+	FTP       *FTPResponse       `json:"ftp,omitempty"`
+	NetBIOS   *NetBIOSResponse   `json:"netbios,omitempty"`
+	STP       *STPResponse       `json:"stp,omitempty"`
+	SSH       *SSHResponse       `json:"ssh,omitempty"`
+	Syslog    *SyslogResponse    `json:"syslog,omitempty"`
 
 	// Raw YAML for advanced editing
 	RawYAML string `json:"rawYaml,omitempty"`
@@ -48,26 +48,6 @@ type SNMPAgentResponse struct {
 
 // AddMibResponse represents an additional MIB entry.
 type AddMibResponse struct {
-	OID   string `json:"oid"`
-	Type  string `json:"type"`
-	Value string `json:"value"`
-}
-
-// SNMPAgentRequest is the editable SNMP subset accepted by device CRUD.
-type SNMPAgentRequest struct {
-	Community   string          `json:"community,omitempty"`
-	SysName     string          `json:"sysName,omitempty"`
-	SysDescr    string          `json:"sysDescr,omitempty"`
-	SysContact  string          `json:"sysContact,omitempty"`
-	SysLocation string          `json:"sysLocation,omitempty"`
-	WalkFile    string          `json:"walkFile,omitempty"`
-	WalkFiles   []string        `json:"walkFiles,omitempty"`
-	AddMibs     []AddMibRequest `json:"addMibs,omitempty"`
-}
-
-// AddMibRequest is one caller-supplied static MIB override in an
-// SNMPAgentRequest, applied on top of a device's synthesized or captured walk.
-type AddMibRequest struct {
 	OID   string `json:"oid"`
 	Type  string `json:"type"`
 	Value string `json:"value"`
@@ -135,15 +115,15 @@ type STPResponse struct {
 	Priority uint16 `json:"priority"`
 }
 
-// SSHConfigRequest is the SSH configuration accepted and returned by device CRUD.
-type SSHConfigRequest struct {
+// SSHResponse represents SSH configuration.
+type SSHResponse struct {
 	Enabled     bool   `json:"enabled"`
 	Username    string `json:"username,omitempty"`
 	PasswordEnv string `json:"passwordEnv,omitempty"`
 }
 
-// SyslogConfigRequest is the SYSLOG configuration accepted and returned by device CRUD.
-type SyslogConfigRequest struct {
+// SyslogResponse represents syslog configuration.
+type SyslogResponse struct {
 	Enabled   bool     `json:"enabled"`
 	Receivers []string `json:"receivers,omitempty"`
 }
@@ -159,90 +139,16 @@ type DeviceInterfaceResponse struct {
 	VLANs       []int  `json:"vlans,omitempty"`
 }
 
-// DeviceInterfaceUpdate represents partial update data for a device interface.
-type DeviceInterfaceUpdate struct {
-	Name        string `json:"name"`
-	Speed       int    `json:"speed,omitempty"`
-	Duplex      string `json:"duplex,omitempty"`
-	AdminStatus string `json:"adminStatus,omitempty"`
-	OperStatus  string `json:"operStatus,omitempty"`
-	Description string `json:"description,omitempty"`
-	VLANs       []int  `json:"vlans,omitempty"`
-}
-
-// DeviceCreateRequest represents a request to create a device.
-//
-// Every field below mirrors one editable field of the UI's Device type
-// (ui/src/api/device-config-types.ts) so a whole-object save never trips the
-// strict decoder over a field the editor legitimately exposes. `protocols` is
-// deliberately absent: it is server-computed (collectDeviceProtocols) and
-// must never become a settable field — see devices_protocol_types.go.
+// DeviceCreateRequest adds a device. RawYAML is the whole device as a scenario
+// file writes it; there is no second form to keep complete.
 type DeviceCreateRequest struct {
-	Hostname         string                  `json:"hostname"`
-	Type             string                  `json:"type"`
-	MAC              string                  `json:"mac,omitempty"`
-	IP               string                  `json:"ip,omitempty"`
-	IPs              []string                `json:"ips,omitempty"`
-	VLAN             int                     `json:"vlan,omitempty"`
-	Babble           *bool                   `json:"babble,omitempty"`
-	MapToIP          string                  `json:"mapToIp,omitempty"`
-	Interfaces       []DeviceInterfaceUpdate `json:"interfaces,omitempty"`
-	InterfaceDetails []DeviceInterfaceUpdate `json:"interfaceDetails,omitempty"`
-	RawYAML          string                  `json:"rawYaml,omitempty"` // Advanced: full YAML
-	SNMPAgent        *SNMPAgentRequest       `json:"snmpAgent,omitempty"`
-	SSH              *SSHConfigRequest       `json:"ssh,omitempty"`
-	Syslog           *SyslogConfigRequest    `json:"syslog,omitempty"`
-	LLDP             *LLDPRequest            `json:"lldp,omitempty"`
-	CDP              *CDPRequest             `json:"cdp,omitempty"`
-	EDP              *EDPRequest             `json:"edp,omitempty"`
-	FDP              *FDPRequest             `json:"fdp,omitempty"`
-	STP              *STPRequest             `json:"stp,omitempty"`
-	DHCP             *DHCPRequest            `json:"dhcp,omitempty"`
-	DHCPv6           *DHCPv6Request          `json:"dhcpv6,omitempty"`
-	DNS              *DNSRequest             `json:"dns,omitempty"`
-	HTTP             *HTTPRequest            `json:"http,omitempty"`
-	FTP              *FTPRequest             `json:"ftp,omitempty"`
-	NetBIOS          *NetBIOSRequest         `json:"netbios,omitempty"`
-	ICMP             *ICMPRequest            `json:"icmp,omitempty"`
-	ICMPv6           *ICMPv6Request          `json:"icmpv6,omitempty"`
-	TTL              *TTLRequest             `json:"ttl,omitempty"`
-	OSFingerprint    *OSFingerprintRequest   `json:"osFingerprint,omitempty"`
-	IPerf3           *IPerf3Request          `json:"iperf3,omitempty"`
+	Hostname string `json:"hostname"`
+	RawYAML  string `json:"rawYaml"`
 }
 
-// DeviceUpdateRequest represents a request to update a device. Every pointer
-// field is applied only when present, so a partial update never clobbers a
-// field the caller left unset — see applyPartialDeviceUpdate.
+// DeviceUpdateRequest replaces a device with the one in RawYAML.
 type DeviceUpdateRequest struct {
-	Type             string                  `json:"type,omitempty"`
-	MAC              string                  `json:"mac,omitempty"`
-	IP               string                  `json:"ip,omitempty"`
-	IPs              []string                `json:"ips,omitempty"`
-	VLAN             int                     `json:"vlan,omitempty"`
-	Babble           *bool                   `json:"babble,omitempty"`
-	MapToIP          string                  `json:"mapToIp,omitempty"`
-	Interfaces       []DeviceInterfaceUpdate `json:"interfaces,omitempty"`
-	InterfaceDetails []DeviceInterfaceUpdate `json:"interfaceDetails,omitempty"`
-	RawYAML          string                  `json:"rawYaml,omitempty"` // Full YAML for the device
-	SNMPAgent        *SNMPAgentRequest       `json:"snmpAgent,omitempty"`
-	SSH              *SSHConfigRequest       `json:"ssh,omitempty"`
-	Syslog           *SyslogConfigRequest    `json:"syslog,omitempty"`
-	LLDP             *LLDPRequest            `json:"lldp,omitempty"`
-	CDP              *CDPRequest             `json:"cdp,omitempty"`
-	EDP              *EDPRequest             `json:"edp,omitempty"`
-	FDP              *FDPRequest             `json:"fdp,omitempty"`
-	STP              *STPRequest             `json:"stp,omitempty"`
-	DHCP             *DHCPRequest            `json:"dhcp,omitempty"`
-	DHCPv6           *DHCPv6Request          `json:"dhcpv6,omitempty"`
-	DNS              *DNSRequest             `json:"dns,omitempty"`
-	HTTP             *HTTPRequest            `json:"http,omitempty"`
-	FTP              *FTPRequest             `json:"ftp,omitempty"`
-	NetBIOS          *NetBIOSRequest         `json:"netbios,omitempty"`
-	ICMP             *ICMPRequest            `json:"icmp,omitempty"`
-	ICMPv6           *ICMPv6Request          `json:"icmpv6,omitempty"`
-	TTL              *TTLRequest             `json:"ttl,omitempty"`
-	OSFingerprint    *OSFingerprintRequest   `json:"osFingerprint,omitempty"`
-	IPerf3           *IPerf3Request          `json:"iperf3,omitempty"`
+	RawYAML string `json:"rawYaml"`
 }
 
 // DeviceCloneRequest represents a request to clone a device.

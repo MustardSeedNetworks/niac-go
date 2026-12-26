@@ -19,6 +19,8 @@ export interface StackStatsResponse {
     icmpReplies: number;
     dnsQueries: number;
     dhcpRequests: number;
+    dhcpOffers: number;
+    dhcpAcks: number;
     snmpQueries: number;
     errors: number;
     /**

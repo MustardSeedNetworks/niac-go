@@ -40,6 +40,9 @@ func TestDHCPDoesNotLeaseToTheHostsOwnNIC(t *testing.T) {
 	if stats.DHCPRequests != 1 {
 		t.Errorf("DHCPRequests = %d, want 1: only the tester's request is served", stats.DHCPRequests)
 	}
+	if stats.DHCPOffers != 1 || stats.DHCPAcks != 0 {
+		t.Errorf("counted %d offers and %d acks, want the tester's one offer", stats.DHCPOffers, stats.DHCPAcks)
+	}
 }
 
 // Only leasing is refused. seed running on the NIAC host probes the

@@ -189,8 +189,8 @@ export type DeviceDetailResponse = Device & {
 /**
  * Request body for POST /api/v1/config/devices.
  *
- * `hostname` names the device — the daemon takes the name from here, not from
- * the document — and `rawYaml` carries everything else.
+ * `hostname` names the device and `rawYaml` is the whole device. The daemon
+ * refuses a document that names another one.
  */
 export interface CreateDeviceRequest {
   hostname: string;
@@ -199,7 +199,7 @@ export interface CreateDeviceRequest {
 
 /**
  * Request body for PUT /api/v1/config/devices/:id. The URL names the device;
- * the body is the authored document.
+ * the body is the authored document, which cannot rename it.
  */
 export interface UpdateDeviceRequest {
   rawYaml: string;

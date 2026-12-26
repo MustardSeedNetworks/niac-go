@@ -179,21 +179,21 @@ func populateProtocolDetails(resp *DeviceResponse, dev *config.Device) {
 	resp.Syslog = buildSyslogConfigResponse(dev)
 }
 
-func buildSSHConfigResponse(dev *config.Device) *SSHConfigRequest {
+func buildSSHConfigResponse(dev *config.Device) *SSHResponse {
 	if dev.SSHConfig == nil {
 		return nil
 	}
-	return &SSHConfigRequest{
+	return &SSHResponse{
 		Enabled: dev.SSHConfig.Enabled, Username: dev.SSHConfig.Username,
 		PasswordEnv: dev.SSHConfig.PasswordEnv,
 	}
 }
 
-func buildSyslogConfigResponse(dev *config.Device) *SyslogConfigRequest {
+func buildSyslogConfigResponse(dev *config.Device) *SyslogResponse {
 	if dev.SyslogConfig == nil {
 		return nil
 	}
-	return &SyslogConfigRequest{
+	return &SyslogResponse{
 		Enabled:   dev.SyslogConfig.Enabled,
 		Receivers: append([]string(nil), dev.SyslogConfig.Receivers...),
 	}

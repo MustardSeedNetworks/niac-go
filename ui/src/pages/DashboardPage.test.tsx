@@ -80,6 +80,8 @@ const stats: StackStatsResponse = {
     icmpReplies: 0,
     dnsQueries: 40,
     dhcpRequests: 12,
+    dhcpOffers: 6,
+    dhcpAcks: 6,
     snmpQueries: 0,
     errors: 0,
   },

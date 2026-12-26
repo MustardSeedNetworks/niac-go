@@ -26,6 +26,7 @@ var (
 	ErrSegmentDevicesXORConfig = errors.New("segment must set exactly one of devices or config")
 	ErrInvalidSegmentTag       = errors.New("invalid segment tag")
 	ErrDuplicateSegmentTag     = errors.New("duplicate segment tag")
+	ErrDuplicateInterface      = errors.New("two interfaces have the same name")
 	ErrInvalidMapToIP          = errors.New("invalid map_to_ip")
 	ErrInvalidTTLIP            = errors.New("invalid ttl ip")
 	ErrInvalidTTLMask          = errors.New("invalid ttl mask")

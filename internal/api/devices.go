@@ -1,6 +1,7 @@
 package api
 
 import (
+	"errors"
 	"fmt"
 	"net/http"
 	"strings"
@@ -113,15 +114,37 @@ func (s *Server) handleDeviceGet(w http.ResponseWriter, r *http.Request, hostnam
 	writeAPIError(w, r, deviceNotFound(hostname))
 }
 
+const deviceYAMLHint = "Send the whole device as YAML in `rawYaml`, the form a GET of the device answers."
+
+var errNoDeviceYAML = apierr.Invalid("rawYaml", "The request has no device in it.", deviceYAMLHint)
+
+// decodeDevice is decodeJSONStrict for a device: a field it refuses belongs in
+// the device's YAML.
+func decodeDevice(w http.ResponseWriter, r *http.Request, dst any) bool {
+	err := apierr.DecodeJSON(w, r, dst, MaxRequestBodySize)
+	if err == nil {
+		return true
+	}
+	if refusal, ok := errors.AsType[*apierr.Error](err); ok && refusal.Field != "body" {
+		refusal.Hint = deviceYAMLHint
+	}
+	writeAPIError(w, r, err)
+	return false
+}
+
 // handleDeviceCreate creates a new device.
 func (s *Server) handleDeviceCreate(w http.ResponseWriter, r *http.Request) {
 	var req DeviceCreateRequest
-	if !decodeJSONStrict(w, r, &req, MaxRequestBodySize) {
+	if !decodeDevice(w, r, &req) {
 		return
 	}
 
 	if detail := validateHostname(req.Hostname); detail != nil {
 		writeAPIError(w, r, invalidHostname(*detail))
+		return
+	}
+	if req.RawYAML == "" {
+		writeAPIError(w, r, errNoDeviceYAML)
 		return
 	}
 
@@ -153,7 +176,11 @@ func (s *Server) handleDeviceUpdate(w http.ResponseWriter, r *http.Request, host
 		return
 	}
 	var req DeviceUpdateRequest
-	if !decodeJSONStrict(w, r, &req, MaxRequestBodySize) {
+	if !decodeDevice(w, r, &req) {
+		return
+	}
+	if req.RawYAML == "" {
+		writeAPIError(w, r, errNoDeviceYAML)
 		return
 	}
 
@@ -178,25 +205,13 @@ func (s *Server) handleDeviceUpdate(w http.ResponseWriter, r *http.Request, host
 
 	newCfg := *deepCopyConfig(cfg)
 
-	if req.RawYAML != "" {
-		updatedDevice, parseErr := updateDeviceFromYAML(req.RawYAML, hostname, s.authoredBase())
-		if parseErr != nil {
-			writeAPIError(w, r, invalid("The device YAML could not be parsed.",
-				"Fix the line shown and save again.", yamlFinding("", parseErr)))
-
-			return
-		}
-
-		newCfg.Devices[deviceIdx] = *updatedDevice
-	} else {
-		if err := applyPartialDeviceUpdate(&newCfg.Devices[deviceIdx], req, s.authoredBase()); err != nil {
-			writeAPIError(w, r, invalid("The device update was not accepted.",
-				"Fix the problem listed and save again.", updateFinding(err)))
-
-			return
-		}
+	updatedDevice, parseErr := parseDeviceFromYAML(req.RawYAML, hostname, s.authoredBase())
+	if parseErr != nil {
+		writeAPIError(w, r, invalid("The device YAML was not accepted.",
+			"Fix the finding listed and save again.", yamlFinding("", parseErr)))
+		return
 	}
-	updatedDevice := &newCfg.Devices[deviceIdx]
+	newCfg.Devices[deviceIdx] = *updatedDevice
 	if validationErr := config.ValidateDeviceManagementRequirements(updatedDevice); validationErr != nil {
 		writeAPIError(w, r, invalidManagement(validationErr))
 		return
@@ -205,13 +220,7 @@ func (s *Server) handleDeviceUpdate(w http.ResponseWriter, r *http.Request, host
 	// The operator authored this block as text, so persist it as text:
 	// re-serialising the whole config to store one device's edit deletes the
 	// comments and spacing they wrote elsewhere in the file (#2173).
-	var saveErr error
-	if req.RawYAML != "" {
-		saveErr = s.saveDeviceEditPreservingText(&newCfg, hostname, req.RawYAML)
-	} else {
-		saveErr = s.saveConfig(&newCfg)
-	}
-
+	saveErr := s.saveDeviceEditPreservingText(&newCfg, hostname, req.RawYAML)
 	if saveErr != nil {
 		writeAPIError(w, r, saveFailure(saveErr))
 		return

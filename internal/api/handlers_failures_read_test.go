@@ -84,7 +84,7 @@ func TestDeviceRoutesRefuseWithTheNextStep(t *testing.T) {
 			name:   "duplicate hostname",
 			method: http.MethodPost,
 			target: "/api/v1/config/devices",
-			body:   `{"hostname":"router1","type":"router","ip":"192.0.2.77"}`,
+			body:   deviceAddition("router1", ""),
 			want: failureWant{
 				http.StatusConflict,
 				apierr.Conflict,
@@ -94,7 +94,7 @@ func TestDeviceRoutesRefuseWithTheNextStep(t *testing.T) {
 		},
 		{
 			name: "bad hostname", method: http.MethodPost, target: "/api/v1/config/devices",
-			body: `{"hostname":"bad name!","type":"router"}`,
+			body: deviceAddition("bad name!", ""),
 			want: failureWant{http.StatusBadRequest, apierr.InvalidInput, "hostname is not valid", "hostname"},
 		},
 		{
@@ -105,12 +105,31 @@ func TestDeviceRoutesRefuseWithTheNextStep(t *testing.T) {
 		{
 			name: "unparseable YAML edit", method: http.MethodPut, target: "/api/v1/config/devices/router1",
 			body: `{"rawYaml":"name: [unterminated"}`,
-			want: failureWant{http.StatusBadRequest, apierr.InvalidInput, "could not be parsed", "line shown"},
+			want: failureWant{http.StatusBadRequest, apierr.InvalidInput, "YAML was not accepted", "Fix the finding"},
 		},
 		{
-			name: "bad MAC", method: http.MethodPut, target: "/api/v1/config/devices/router1",
-			body: `{"mac":"not-a-mac"}`,
-			want: failureWant{http.StatusBadRequest, apierr.InvalidInput, "update was not accepted", "Fix the problem"},
+			name: "single field", method: http.MethodPut, target: "/api/v1/config/devices/router1",
+			body: `{"dhcp":{"enabled":true}}`,
+			want: failureWant{http.StatusBadRequest, apierr.InvalidInput, "does not accept: dhcp", "`rawYaml`"},
+		},
+		{
+			name: "single field of a new device", method: http.MethodPost, target: "/api/v1/config/devices",
+			body: `{"hostname":"new","rawYaml":"type: router","mac":"02:00:00:00:00:07"}`,
+			want: failureWant{http.StatusBadRequest, apierr.InvalidInput, "does not accept: mac", "`rawYaml`"},
+		},
+		{
+			name: "no device", method: http.MethodPut, target: "/api/v1/config/devices/router1", body: `{}`,
+			want: failureWant{http.StatusBadRequest, apierr.InvalidInput, "no device in it", "`rawYaml`"},
+		},
+		{
+			name: "no new device", method: http.MethodPost, target: "/api/v1/config/devices",
+			body: `{"hostname":"new"}`,
+			want: failureWant{http.StatusBadRequest, apierr.InvalidInput, "no device in it", "`rawYaml`"},
+		},
+		{
+			name: "another name", method: http.MethodPut, target: "/api/v1/config/devices/router1",
+			body: deviceEdit("router2", "router", ""),
+			want: failureWant{http.StatusBadRequest, apierr.InvalidInput, "YAML was not accepted", "Fix the finding"},
 		},
 		{
 			name: "unsupported method", method: http.MethodPatch, target: "/api/v1/config/devices/router1",
@@ -139,7 +158,7 @@ func TestDeviceYAMLEditFailureKeepsTheSourceLine(t *testing.T) {
 
 	body := assertFailure(t, rec, failureWant{
 		status: http.StatusBadRequest, code: apierr.InvalidInput,
-		message: "could not be parsed", hint: "line shown",
+		message: "YAML was not accepted", hint: "Fix the finding",
 	})
 	if len(body.Details) == 0 || !strings.Contains(body.Details[0].Field, "line ") {
 		t.Fatalf("details %+v do not carry the source line", body.Details)
