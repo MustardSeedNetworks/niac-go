@@ -130,9 +130,6 @@ func fidelityBaseline() map[string]int {
 // TestWalkReplayFidelity is the F1a harness over every shipped starter walk.
 func TestWalkReplayFidelity(t *testing.T) {
 	paths := starterWalkPaths(t)
-	// A corpus run is a report, not a gate: the baseline below is the shipped
-	// eighteen, and the 745-walk corpus has no per-walk entry to ratchet
-	// against. It runs by hand, where the finding is the report.
 	_, corpus := os.LookupEnv("NIAC_WALK_CORPUS")
 
 	reports := make([]FidelityReport, 0, len(paths))
@@ -154,31 +151,35 @@ func TestWalkReplayFidelity(t *testing.T) {
 	writeFidelityReport(t, reports)
 }
 
-// assertFidelity judges one walk's report. A corpus run is a report rather
-// than a gate: it has no per-walk baseline to ratchet against.
+// corpusWalks is how many walks the corpus has at least. Raise it when it grows.
+const corpusWalks = 745
+
+// corpusNamedRows limits the rows of the corpus's walks that hold object names
+// instead of numbers, which the loader leaves out (D-NIAC-168). The limits may
+// only go down. No shipped starter walk has such a row.
+func corpusNamedRows() map[string]int {
+	return map[string]int{
+		"cisco-nexus-4000-02.walk": 522,
+		"cisco-nexus-5000-05.walk": 10216,
+		"cisco-nexus-7000-02.walk": 1405,
+	}
+}
+
+// assertFidelity judges one walk's report.
 func assertFidelity(t *testing.T, name string, report FidelityReport, corpus bool) {
 	t.Helper()
 
 	// A rejected row never reaches the source side either, so the verdict
-	// counts cannot see it. None of the shipped eighteen has one; a corpus
-	// walk that does is the finding.
-	switch {
-	case report.Rejected == 0:
-	case corpus:
-		t.Logf("%d rows dropped, unresolvable object names", report.Rejected)
-	default:
-		t.Errorf(
-			"%d rows dropped: object names that cannot be resolved to numeric OIDs",
-			report.Rejected,
-		)
-	}
-
+	// counts cannot see it.
+	named := 0
 	if corpus {
-		if report.Unclassified > 0 {
-			t.Logf("%d unclassified rows in %d columns", report.Unclassified, len(report.ByColumn))
-		}
-
-		return
+		named = corpusNamedRows()[name]
+	}
+	if report.Rejected > named {
+		t.Errorf(
+			"%d rows dropped, at most %d allowed: object names that cannot be resolved to numeric OIDs",
+			report.Rejected, named,
+		)
 	}
 
 	allowed := fidelityBaseline()[name]
@@ -200,7 +201,7 @@ func assertFidelity(t *testing.T, name string, report FidelityReport, corpus boo
 
 // starterWalkPaths returns the walks under test: the 18 shipped ones by
 // default, or the off-repo corpus when NIAC_WALK_CORPUS points at it. The
-// corpus is 745 sanitized walks and runs by hand, not in CI.
+// corpus is 745 sanitized walks; the nightly run compares them.
 func starterWalkPaths(t *testing.T) []string {
 	t.Helper()
 
@@ -227,6 +228,9 @@ func starterWalkPaths(t *testing.T) []string {
 	if len(paths) == 0 {
 		// An empty directory passing silently is how this gate would rot.
 		t.Fatalf("no walks under %s; the harness would be measuring nothing", dir)
+	}
+	if corpus && len(paths) < corpusWalks {
+		t.Fatalf("%d walks under %s, want at least %d", len(paths), dir, corpusWalks)
 	}
 	// ParseWalkFile refuses a path containing "..", by design. Resolve the
 	// relative walks directory rather than weakening that check.

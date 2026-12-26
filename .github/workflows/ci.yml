@@ -1180,6 +1180,60 @@ jobs:
           fi
           echo "Linux and macOS transcripts are identical for $(find linux -name '*.txt' | wc -l) files."
 
+  # Every sanitized walk and every qualified recording, compared with what NIAC
+  # serves. The recordings stay in the private catalog; the key reads that
+  # repository only, and the release uses the same one. It takes about 15
+  # minutes, so it runs in the nightly run and not in the merge queue.
+  recorded-walks:
+    name: Recorded walks (nightly)
+    if: inputs.nightly == true || inputs.full == true
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check out the recordings (read-only deploy key)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          repository: MustardSeedNetworks/niac-demo-catalog
+          ssh-key: ${{ secrets.CONTENT_REPO_DEPLOY_KEY }}
+          path: .catalog/niac-demo-catalog
+
+      - uses: MustardSeedNetworks/.github/.github/actions/setup-go@6f5bdc6946a16439c7b0636255857c6c3efc0880 # v1.42.0
+
+      - name: Install libpcap-dev
+        uses: MustardSeedNetworks/.github/.github/actions/apt-install@6f5bdc6946a16439c7b0636255857c6c3efc0880 # v1.42.0
+        timeout-minutes: 20
+        with:
+          packages: libpcap-dev
+
+      - name: Replay the qualified recordings
+        env:
+          OUT: ${{ runner.temp }}/results.jsonl
+        run: |
+          go run ./cmd/niac-corpus-replay -catalog .catalog/niac-demo-catalog -smoke -out "$OUT" || {
+            if [ -s "$OUT" ]; then
+              # The names of the legacy recordings hold addresses.
+              jq -r 'select(.drift or .receipt.status != "completed") | "\(.path | sub("^legacy/.*"; "a legacy recording")): \(.receipt.status) \(.drift // [] | join("; "))"' "$OUT" | head -50
+              echo "::error::A recording no longer replays as it did. If a commit meant that, it adds the new result to internal/corpusreplay/accepted.csv."
+            fi
+            exit 1
+          }
+          # Raise it when the catalog grows.
+          if [ "$(wc -l < "$OUT")" -lt 2835 ]; then
+            echo "::error::The catalog has fewer than the 2835 recordings it had."
+            exit 1
+          fi
+
+      - name: Compare all sanitized walks
+        if: ${{ !cancelled() }}
+        env:
+          NIAC_WALK_CORPUS: ${{ github.workspace }}/.catalog/niac-demo-catalog/walks/sanitized
+        run: go test ./internal/protocols/snmp/ -run '^TestWalkReplayFidelity$' -count=1 -timeout 40m
+
   # ===========================================================================
   # Frontend (TypeScript)
   # ===========================================================================
@@ -1876,6 +1930,7 @@ jobs:
       - virtual-radios
       - wire-packs
       - wire-parity
+      - recorded-walks
       - approval-helper
       - docker-image
       - build-ui
@@ -1902,6 +1957,7 @@ jobs:
         env:
           RESULTS: ${{ toJSON(needs) }}
           FULL: ${{ needs.changes.outputs.full }}
+          DISPATCHED: ${{ inputs.nightly == true || inputs.full == true }}
         run: |
           echo "Upstream job results:"
           echo "$RESULTS" | jq '.'
@@ -1909,10 +1965,12 @@ jobs:
           # its paths cannot affect. In the merge queue, the nightly run and a full
           # dispatch every path filter is true, so a skip there means a broken `if`
           # and would let code land untested. Two jobs only apply to one event:
-          # dependency review diffs a PR, freshness checks a queue entry.
+          # dependency review diffs a PR, freshness checks a queue entry. The
+          # recorded walks run in the nightly run and a full dispatch.
           if [ "$FULL" = "true" ]; then
-            skipped=$(echo "$RESULTS" | jq -r 'to_entries[]
+            skipped=$(echo "$RESULTS" | jq -r --arg dispatched "$DISPATCHED" 'to_entries[]
               | select(.value.result != "success" and (.key | IN("dependency-review", "release-pr-freshness") | not))
+              | select(.key != "recorded-walks" or $dispatched == "true")
               | "\(.key)=\(.value.result)"')
             if [ -n "$skipped" ]; then
               echo "::error::The full suite must run and pass every job. Not passed: $(echo "$skipped" | tr '\n' ' ')"
