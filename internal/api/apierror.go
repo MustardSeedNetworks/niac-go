@@ -65,6 +65,10 @@ func errorFunc(w http.ResponseWriter, r *http.Request, status int, code, message
 			"Open the web UI at the daemon's own address: NIAC answers no page from another origin."))
 		return
 	}
+	if code == auth.CodeAccountUnreadable {
+		writeAPIError(w, r, errAccountUnreadable.WithCause(errors.New(message)))
+		return
+	}
 	if code == auth.CodeSetupRequired {
 		writeAPIError(w, r, apierr.Wrap(errors.New("middleware code "+code), apierr.Unauthenticated, message,
 			"Stop the daemon, run `niac setup --generate-password` on this host as the daemon's account, "+

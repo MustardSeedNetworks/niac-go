@@ -244,6 +244,12 @@ func writeInvalidCredentials(w http.ResponseWriter, r *http.Request) {
 // errSessionEnded refuses a refresh with no live session behind it.
 var errSessionEnded = apierr.New(apierr.Unauthenticated, "The session has ended.", "Sign in again.")
 
+// errAccountUnreadable refuses a request whose session goes on, but whose
+// account cannot be read just now.
+var errAccountUnreadable = apierr.New(apierr.Unavailable,
+	"NIAC could not read its administrator account just now.",
+	"Try again in a moment. If this goes on, restart the daemon.")
+
 // accountFailure answers the errors shared by every account handler: a
 // rejected password or username is the caller's to fix, a busy guard is a
 // retry, and anything else is the daemon's fault and is logged as such.
@@ -257,6 +263,8 @@ func (s *Server) accountFailure(w http.ResponseWriter, r *http.Request, err erro
 	case errors.Is(err, credstore.ErrSessionEnded):
 		authlog.Forbidden(r.Context(), s.logger, r, authlog.ReasonCredentials, s.clientIP(r), "")
 		writeAPIError(w, r, apierr.Wrap(err, apierr.Unauthenticated, "Your session has ended.", "Sign in again."))
+	case errors.Is(err, session.ErrUnavailable):
+		writeAPIError(w, r, errAccountUnreadable.WithCause(err))
 	case errors.Is(err, credstore.ErrUsername):
 		writeAPIError(w, r, apierr.Wrap(err, apierr.InvalidInput, "That username is not valid.",
 			"Use 1 to 64 characters without spaces.").WithField("username"))

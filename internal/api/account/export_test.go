@@ -3,6 +3,7 @@
 package account
 
 import (
+	"context"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -17,8 +18,12 @@ import (
 // SetClock replaces the clock step-up grants are judged by.
 func (a *Account) SetClock(now func() time.Time) { a.now = now }
 
-// Epoch is the epoch the session manager binds sessions for name to.
-func (a *Account) Epoch(name string) uint64 { return a.epoch(name) }
+// Epoch is the epoch the session manager binds sessions for name to, 0 when the
+// store cannot be read.
+func (a *Account) Epoch(name string) uint64 {
+	epoch, _ := a.epoch(context.Background(), name)
+	return epoch
+}
 
 // BreakSetupCode leaves a with a setup-code manager whose directory is a file,
 // so the next code it issues cannot be written.

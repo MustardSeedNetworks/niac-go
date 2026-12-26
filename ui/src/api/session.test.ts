@@ -175,6 +175,19 @@ describe('cookie session', () => {
     expect(authRequired).not.toHaveBeenCalled();
   });
 
+  it('keeps the operator signed in when a request itself is answered 503', async () => {
+    mockFetch.mockImplementation(async () =>
+      json({ code: 'unavailable', message: 'The account could not be read.' }, 503),
+    );
+    const { request } = await import('./requestCore');
+    const { fetchSession } = await import('./session');
+
+    await expect(request('/api/v1/devices')).rejects.toMatchObject({ status: 503 });
+    await expect(fetchSession()).rejects.toMatchObject({ status: 503 });
+    expect(authRequired).not.toHaveBeenCalled();
+    expect(mockFetch.mock.calls.filter(([url]) => url.includes('/auth/refresh'))).toEqual([]);
+  });
+
   it('reports no session on first load without raising session expiry', async () => {
     mockFetch
       .mockResolvedValueOnce(

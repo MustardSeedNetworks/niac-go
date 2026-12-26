@@ -3,12 +3,14 @@
 package auth
 
 import (
+	"errors"
 	"log/slog"
 	"net/http"
 	"strings"
 
 	"github.com/MustardSeedNetworks/roots/pkg/authlog"
 	"github.com/MustardSeedNetworks/roots/pkg/httpserver/route"
+	"github.com/MustardSeedNetworks/roots/pkg/session"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/api/ratelimit"
 	"github.com/MustardSeedNetworks/niac-go/internal/api/tokenstore"
@@ -22,6 +24,10 @@ type ErrorFunc func(w http.ResponseWriter, r *http.Request, status int, code, me
 
 // CodeSetupRequired is the refusal code for a daemon with no administrator.
 const CodeSetupRequired = "setup_required"
+
+// CodeAccountUnreadable is the refusal code for a session whose account cannot
+// be read just now.
+const CodeAccountUnreadable = "account_unreadable"
 
 // ClientIPFunc extracts the client IP from a request (the api injects its
 // getClientIP, which encodes the proxy-header policy).
@@ -42,8 +48,9 @@ type Deps struct {
 	// Session reports the administrator a request's session speaks for: a
 	// browser session (cookie, or the same access token as a bearer) or the
 	// daemon's local command-line credential (a bearer only). Either is admin
-	// scope: it is the one human account.
-	Session func(*http.Request) (username string, ok bool)
+	// scope: it is the one human account. session.ErrUnavailable means the
+	// account could not be read, any other error that there is no such session.
+	Session func(*http.Request) (username string, err error)
 	// SetupRequired reports a daemon with no administrator yet, which has no
 	// local credential to publish; its refusal says how to set one up.
 	SetupRequired func() bool
@@ -84,7 +91,8 @@ func Authenticate(d Deps, next http.HandlerFunc) http.HandlerFunc {
 		requestID := route.RequestID(r.Context())
 		clientIP := d.ClientIP(r)
 
-		if username, ok := d.Session(r); ok {
+		username, sessionErr := d.Session(r)
+		if sessionErr == nil {
 			next(w, r.WithContext(WithUser(WithScope(r.Context(), tokenstore.ScopeAdmin), username)))
 
 			return
@@ -101,6 +109,11 @@ func Authenticate(d Deps, next http.HandlerFunc) http.HandlerFunc {
 		)
 		if tokens := d.Tokens(); tokens != nil {
 			scope, ok = tokens.Lookup(token)
+		}
+		if !ok && errors.Is(sessionErr, session.ErrUnavailable) {
+			// No 401: the page takes that for the end of its session.
+			d.WriteErr(w, r, http.StatusServiceUnavailable, CodeAccountUnreadable, sessionErr.Error())
+			return
 		}
 		if !ok {
 			code, message := "unauthorized", "Invalid or missing authentication token"

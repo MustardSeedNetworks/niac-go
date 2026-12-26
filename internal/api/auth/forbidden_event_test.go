@@ -19,6 +19,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/MustardSeedNetworks/roots/pkg/session"
+
 	"github.com/MustardSeedNetworks/niac-go/internal/api/auth"
 	"github.com/MustardSeedNetworks/niac-go/internal/api/ratelimit"
 	"github.com/MustardSeedNetworks/niac-go/internal/api/tokenstore"
@@ -112,7 +114,7 @@ func TestMiddleware_EmitsForbiddenEventForReadOnlyWrite(t *testing.T) {
 			ClientIP:      testClientIP,
 			WriteErr:      recordErr(&status),
 			SetupRequired: func() bool { return false },
-			Session:       func(*http.Request) (string, bool) { return "", false },
+			Session:       func(*http.Request) (string, error) { return "", session.ErrNoToken },
 		}, func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) })
 
 		req := httptest.NewRequest(http.MethodPost, "/api/v1/simulation", nil)

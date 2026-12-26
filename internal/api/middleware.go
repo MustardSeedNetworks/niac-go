@@ -30,9 +30,9 @@ func (s *Server) authDeps() auth.Deps {
 // local CLI credential as a bearer (pkg/session refuses it from the cookie).
 // The account is nil until Start opens it (and in handler tests that never
 // start a listener).
-func (s *Server) sessionUser(r *http.Request) (string, bool) {
-	claims, ok := s.requestSession(r)
-	return claims.Username, ok
+func (s *Server) sessionUser(r *http.Request) (string, error) {
+	claims, err := s.requestSession(r)
+	return claims.Username, err
 }
 
 // setupRequired reports a daemon whose administrator is not set up yet.
