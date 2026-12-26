@@ -192,10 +192,6 @@ func (f *fakeLibraryDaemon) handler(w http.ResponseWriter, r *http.Request) {
 
 func TestScenarioGenerateSaveUsesDaemonLibrary(t *testing.T) {
 	t.Setenv("NIAC_API_URL", "")
-	pack, err := findScenarioPack(testPackID)
-	if err != nil {
-		t.Fatal(err)
-	}
 	tests := []struct {
 		name      string
 		saveAs    string
@@ -229,7 +225,7 @@ func TestScenarioGenerateSaveUsesDaemonLibrary(t *testing.T) {
 			if runErr != nil {
 				t.Fatal(runErr)
 			}
-			assertSaved(t, daemon, output, pack.Request.AttachmentName)
+			assertSaved(t, daemon, output)
 		})
 	}
 }
@@ -273,12 +269,12 @@ func TestPolicyDeniedMessageNamesAnApprovingFlag(t *testing.T) {
 	}
 }
 
-func assertSaved(t *testing.T, daemon *fakeLibraryDaemon, output, attachment string) {
+func assertSaved(t *testing.T, daemon *fakeLibraryDaemon, output string) {
 	t.Helper()
 	if !strings.Contains(daemon.saved["clinic"], "devices:") {
 		t.Fatalf("daemon did not receive the YAML under clinic: %d networks saved", len(daemon.saved))
 	}
-	want := "--config clinic.yaml --attachment " + attachment + " --attachment-mode direct"
+	want := "--config clinic.yaml --attachment-mode direct"
 	if !strings.Contains(output, want) || !strings.Contains(output, "niac attachment-policy add <interface>=direct") {
 		t.Errorf("follow-up lacks %q:\n%s", want, output)
 	}

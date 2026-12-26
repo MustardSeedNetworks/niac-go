@@ -211,7 +211,7 @@ func addDaemonOnceFlags(cmd *cobra.Command, options *daemonOptions) {
 			"With --once, the session identifier to run under")
 	cmd.Flags().
 		StringVar(&options.onceAttachment, "attachment", "",
-			"With --once, the logical attachment to bind")
+			"With --once, the logical attachment to bind (default: the scenario's only one)")
 	cmd.Flags().
 		StringVar(&options.onceAttachmentMode, "attachment-mode", "direct",
 			"With --once, the physical binding mode: direct, access or trunk")

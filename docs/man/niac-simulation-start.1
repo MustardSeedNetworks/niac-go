@@ -16,8 +16,8 @@ Start a managed scenario through the daemon's simulation registry.
 Name a scenario, a pack or a library network ("niac list scenarios" shows
 them), or give a configuration file with --config. Without --session it runs as
 the session "default". Without --interface it runs on the interface the daemon
-approves, when that is only one. A scenario with attachments needs --attachment
-with the name of one; in the packs that is "cyberscope".
+approves, when that is only one. A scenario with several attachments needs
+--attachment with the name of one.
 
 .PP
 An interface the daemon's attachment policy does not approve yet must be
@@ -46,7 +46,7 @@ approval as an interface. It is given back as it was when the scenario stops.
 
 .PP
 \fB--attachment\fP=""
-	Attachment name from the scenario
+	Attachment name from the scenario (default: its only one)
 
 .PP
 \fB--attachment-mode\fP=""
@@ -96,8 +96,8 @@ approval as an interface. It is given back as it was when the scenario stops.
 
 .SH EXAMPLE
 .EX
-  niac simulation start hospital --attachment cyberscope
-  niac simulation start hospital -i en10 --attachment cyberscope --approve-interface
+  niac simulation start hospital
+  niac simulation start hospital -i en10 --approve-interface
   niac simulation start -i eth0 --config clinic.yaml --session clinic
   niac simulation start -i eth0 --config clinic.yaml --attachment-mode access --access-vlan 200
   niac simulation start -i eth0 --config clinic.yaml --radio clinic-ap-01/Dot11Radio0=wlan1

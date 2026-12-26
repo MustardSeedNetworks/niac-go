@@ -79,7 +79,7 @@ start will pass preflight.`,
 
   # Store it in the running daemon's library, then start it
   niac scenario generate hospital --save hospital
-  niac simulation start -i en0 --config hospital.yaml --attachment cyberscope --attachment-mode direct`,
+  niac simulation start -i en0 --config hospital.yaml --attachment-mode direct`,
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			return runScenarioGenerate(cmd, options, args[0])
@@ -114,7 +114,7 @@ func runScenarioGenerate(cmd *cobra.Command, options *scenarioGenerateOptions, i
 
 	switch {
 	case cmd.Flags().Changed("save"):
-		return savePackToDaemon(cmd, options, pack, string(result.YAML))
+		return savePackToDaemon(cmd, options, string(result.YAML))
 	case options.output != "":
 		return writePackFile(options.output, result.YAML)
 	default:
@@ -144,7 +144,7 @@ func writePackFile(path string, data []byte) error {
 	return nil
 }
 
-func savePackToDaemon(cmd *cobra.Command, options *scenarioGenerateOptions, pack scenario.Pack, content string) error {
+func savePackToDaemon(cmd *cobra.Command, options *scenarioGenerateOptions, content string) error {
 	name := strings.TrimSuffix(options.save, packYAMLExt)
 	client, err := simulationClient(&options.simulationCLIOptions)
 	if err != nil {
@@ -164,21 +164,21 @@ func savePackToDaemon(cmd *cobra.Command, options *scenarioGenerateOptions, pack
 	if err = client.SaveNetwork(cmd.Context(), name, content); err != nil {
 		return err
 	}
-	fmt.Fprint(os.Stdout, packStartHint(name, pack.Request.AttachmentName))
+	fmt.Fprint(os.Stdout, packStartHint(name))
 
 	return nil
 }
 
 // packStartHint is the follow-up after a save: the exact start command, and
 // the policy line that command depends on, which is the step operators miss.
-func packStartHint(name, attachment string) string {
+func packStartHint(name string) string {
 	return fmt.Sprintf(`Saved %q to the daemon library.
 
 Start it (replace <interface> with the host NIC):
-  niac simulation start -i <interface> --config %s.yaml --attachment %s --attachment-mode direct
+  niac simulation start -i <interface> --config %s.yaml --attachment-mode direct
 
 The daemon must approve that NIC first, then restart:
   sudo niac attachment-policy add <interface>=direct
 (see docs/ATTACHMENTS.md).
-`, name, name, attachment)
+`, name, name)
 }
