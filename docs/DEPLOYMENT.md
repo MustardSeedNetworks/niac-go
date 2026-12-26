@@ -38,6 +38,9 @@ An update that you start with `sudo niac update` or in Settings starts a stopped
 and so does finishing one that was cut off. To keep the service down, use
 `sudo systemctl mask niac`.
 
+Installed into a system image, the service starts at the first boot. To keep it down there,
+use `systemctl mask niac` in the image: the first boot may enable a disabled unit again.
+
 The DEB and RPM packages do not open TCP 8445 by default. Set
 `NIAC_OPEN_FIREWALL=1` during installation to add a UFW or firewalld rule. The
 package records ownership only when it creates that rule; purge removes a

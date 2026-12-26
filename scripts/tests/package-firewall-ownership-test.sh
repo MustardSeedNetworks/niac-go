@@ -182,9 +182,9 @@ grep -qx "eth0=direct" "$policy"
 # systemd nothing runs the service, so nothing is said to have stopped.
 ends_with() {
   TEST_SERVICE="$1" run_script none 0 "$TEST_ROOT/postinstall.sh" >"$TEST_ROOT/said"
-  test "$(grep -oE 'The niac service is not running|Web interface: https' "$TEST_ROOT/said")" = "$2"
+  test "$(grep -oE 'The niac service is not running|Web interface: https|systemd does not run here' "$TEST_ROOT/said")" = "$2"
 }
-ends_with gone "Web interface: https"
+ends_with gone "systemd does not run here"
 mkdir -p "$TEST_ROOT/run/systemd/system"
 ends_with up "Web interface: https"
 ends_with gone "The niac service is not running"

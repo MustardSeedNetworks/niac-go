@@ -17,6 +17,7 @@ TRIGGER=niac-update.path
 BOOT=niac-update-boot.timer
 UNITS=("$SERVICE" "$TIMER" "$TRIGGER" "$BOOT" niac-attachment-approve.socket)
 UNIT_DIR="$TEST_ROOT/usr/lib/systemd/system"
+PRESET="$REPO_ROOT/deploy/systemd/80-niac.preset"
 
 # Copies the scripts with every path of the host moved under TEST_ROOT. One that is
 # left would act on this machine, so the test stops before it runs any.
@@ -67,6 +68,14 @@ for word in "$@"; do
   esac
 done
 say() { [ -n "$quiet" ] || echo "$1"; }
+# Where systemd does not run, some versions change the links and then fail.
+booted() {
+  [ -d "$TEST_ROOT/run/systemd/system" ] || {
+    echo "System has not been booted with systemd as init system (PID 1). Can't operate." >&2
+    exit 1
+  }
+}
+case "$verb" in daemon-reload | is-active | start | stop) booted ;; esac
 start() {
   [ ! -e "$state/masked/$1" ] || { echo "Unit $1 is masked." >&2; exit 1; }
   [ -e "$TEST_ROOT/usr/lib/systemd/system/$1" ] || exit 5
@@ -92,7 +101,7 @@ for unit in "${units[@]}"; do
       if [ "$verb" = reenable ] || [ ! -e "$state/enabled/$unit" ]; then
         cp "$TEST_ROOT/usr/lib/systemd/system/$unit" "$state/enabled/$unit"
       fi
-      [ -z "$now" ] || start "$unit"
+      [ -z "$now" ] || [ ! -d "$TEST_ROOT/run/systemd/system" ] || start "$unit"
       ;;
     disable)
       rm -f "${state:?}/enabled/${unit:?}"
@@ -107,6 +116,12 @@ for unit in "${units[@]}"; do
     *) echo "the stand-in for systemctl does not know $verb" >&2; exit 64 ;;
   esac
 done
+[ -z "$now" ] || booted
+EOF
+# Says when it is asked to wait for the service.
+cat >"$TEST_ROOT/bin/niac-stub" <<'EOF'
+#!/bin/sh
+[ "$1 $2" != "setup link" ] || echo "setup link" >>"$TEST_ROOT/output"
 EOF
 printf '#!/usr/bin/env bash\nexit 0\n' >"$TEST_ROOT/bin/true-stub"
 printf '#!/usr/bin/env bash\nexit 1\n' >"$TEST_ROOT/bin/firewall-cmd"
@@ -116,11 +131,20 @@ for command in capsh chown getent groupadd journalctl ldd setcap sleep useradd; 
 done
 chmod +x "$TEST_ROOT/bin/"*
 
+# Where the scripts find their commands. The second folder has all but systemctl, also of
+# this host's own.
+commands=$TEST_ROOT/bin:/usr/bin:/bin
+mkdir "$TEST_ROOT/without-systemctl"
+for command in /usr/bin/* /bin/* "$TEST_ROOT/bin/"*; do
+  ln -sf "$command" "$TEST_ROOT/without-systemctl/"
+done
+rm "$TEST_ROOT/without-systemctl/systemctl"
+
 # The files of the package; $1 is what its units hold.
 unpack() {
   mkdir -p "$UNIT_DIR" "$TEST_ROOT/usr/bin" "$TEST_ROOT/usr/share/niac" "$TEST_ROOT/etc/niac" \
     "$TEST_ROOT/var/lib/niac"
-  cp "$TEST_ROOT/bin/true-stub" "$TEST_ROOT/usr/bin/niac"
+  cp "$TEST_ROOT/bin/niac-stub" "$TEST_ROOT/usr/bin/niac"
   cp "$TEST_ROOT/scripts/"*.sh "$TEST_ROOT/usr/share/niac/"
   local unit
   for unit in "${UNITS[@]}"; do echo "$1" >"$UNIT_DIR/$unit"; done
@@ -129,7 +153,7 @@ run() {
   local script="$TEST_ROOT/scripts/$1.sh"
   shift
   [ -e "$script" ] || return 0
-  PATH="$TEST_ROOT/bin:/usr/bin:/bin" "$script" "$@" >>"$TEST_ROOT/output" 2>&1
+  PATH="$commands" "$script" "$@" >>"$TEST_ROOT/output" 2>&1
 }
 # started_by NAME...: the processes above the package's scripts, from the first one on.
 started_by() {
@@ -157,6 +181,8 @@ rpm_again() { rpm_first; }
 rpm_upgrade() {
   run preinstall 2 && unpack new && run postinstall 2 && run preremove 1 && run posttrans
 }
+deb_remove() { run preremove remove && run postremove remove; }
+rpm_remove() { run preremove 0 && run postremove 0; }
 
 empty() {
   rm -rf "${TEST_ROOT:?}"/{etc,output,proc,run,systemd,usr,var}
@@ -201,6 +227,10 @@ expect_starts() {
   [ "${starts:-0}" = "$1" ] || fail "$unit was started ${starts:-0} times, want $1"
 }
 do_it() { "$1" || fail "a package script failed"; }
+expect_no_error() {
+  ! grep -iE 'been booted|error|warning: could not (start|enable)|setup link' "$TEST_ROOT/output" >/dev/null ||
+    fail "it speaks of an error, or waits for the service"
+}
 
 for way in deb rpm; do
   name="$way: a first install starts the service and its update units"
@@ -210,6 +240,10 @@ for way in deb rpm; do
   expect "$TIMER" new active
   expect "$TRIGGER" new inactive
   expect "$BOOT" new active
+
+  name="$way: the preset names what a first install enables, and nothing else"
+  diff <(ls "$TEST_ROOT/systemd/enabled") <(grep -v '^#' "$PRESET" | sed 's/^enable //' | sort) >>"$TEST_ROOT/output" ||
+    fail "$PRESET differs"
 
   name="$way: installing again after a removal is a first install"
   empty
@@ -253,6 +287,47 @@ for way in deb rpm; do
   expect "$BOOT" disabled inactive
   expect_starts 0 "$BOOT"
   ! grep -F "$BOOT" "$TEST_ROOT/output" >/dev/null || fail "the install speaks of the timer"
+
+  name="$way: an image that is being built has the units enabled and nothing started"
+  empty
+  rm -r "$TEST_ROOT/run/systemd"
+  do_it "${way}_first"
+  for unit in "${UNITS[@]}"; do expect "$unit" new inactive; done
+  expect_no_error
+  grep -q "It starts when this system boots" "$TEST_ROOT/output" || fail "it does not say when the service starts"
+
+  name="$way: an upgrade in an image leaves what is disabled or masked"
+  installed
+  rm -r "$TEST_ROOT/run/systemd"
+  for unit in "${UNITS[@]}"; do state "$unit" inactive; done
+  disable "$TIMER"
+  disable "$SERVICE"
+  mask "$SERVICE"
+  do_it "${way}_upgrade"
+  expect "$SERVICE" disabled inactive
+  expect "$TIMER" disabled inactive
+  expect "$TRIGGER" new inactive
+  expect "$BOOT" old inactive
+  expect_no_error
+  ! grep "was stopped before" "$TEST_ROOT/output" >/dev/null || fail "it says that the service was stopped"
+  ! grep "It starts when" "$TEST_ROOT/output" >/dev/null || fail "it says that a masked service starts"
+
+  name="$way: removing the package from an image disables the units, without an error"
+  : >"$TEST_ROOT/output"
+  "${way}_remove" || fail "the removal failed"
+  for unit in "${UNITS[@]}"; do expect "$unit" disabled inactive; done
+  expect_no_error
+
+  name="$way: a system without systemctl gets the package all the same"
+  empty
+  rm -r "$TEST_ROOT/run/systemd"
+  commands=$TEST_ROOT/without-systemctl
+  do_it "${way}_first"
+  ! grep "It starts when" "$TEST_ROOT/output" >/dev/null || fail "it says that the service starts"
+  "${way}_remove" || fail "the removal failed"
+  commands=$TEST_ROOT/bin:/usr/bin:/bin
+  for unit in "${UNITS[@]}"; do expect "$unit" disabled inactive; done
+  expect_no_error
 
   name="$way: a stopped service stays stopped"
   installed

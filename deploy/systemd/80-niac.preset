@@ -1,0 +1,8 @@
+# What the package enables. At the first boot of a system image, systemd goes by the
+# presets, and Fedora's turn off every unit that no preset names. An upgrade does not
+# read this file.
+enable niac.service
+enable niac-update.timer
+enable niac-update.path
+enable niac-update-boot.timer
+enable niac-attachment-approve.socket

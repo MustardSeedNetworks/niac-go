@@ -265,6 +265,10 @@ nfpms:
         dst: /usr/lib/systemd/system/niac-update-boot.timer
         file_info:
           mode: 0o644
+      - src: ./deploy/systemd/80-niac.preset
+        dst: /usr/lib/systemd/system-preset/80-niac.preset
+        file_info:
+          mode: 0o644
       # Keeps NetworkManager off the interfaces of simulated access points.
       - src: ./deploy/networkmanager/90-niac.conf
         dst: /usr/lib/NetworkManager/conf.d/90-niac.conf
