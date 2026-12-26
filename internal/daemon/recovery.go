@@ -23,15 +23,11 @@ import (
 
 const (
 	activeSimulationSchemaVersion = 3
-	// activeSimulationSchemaV2 is the last schema that predates the
-	// per-session runtime generation. It migrates forward rather than
-	// stranding the sessions it carries.
-	activeSimulationSchemaV2     = 2
-	activeSimulationFileName     = "active-simulation.json"
-	maxActiveSimulationStateSize = 64 * 1024
-	recoveryFileMode             = 0o600
-	recoveryStateRecovered       = "recovered"
-	recoveryStateFailed          = "failed"
+	activeSimulationFileName      = "active-simulation.json"
+	maxActiveSimulationStateSize  = 64 * 1024
+	recoveryFileMode              = 0o600
+	recoveryStateRecovered        = "recovered"
+	recoveryStateFailed           = "failed"
 )
 
 type activeSimulationState struct {
@@ -199,7 +195,7 @@ func (d *Daemon) recoverActiveSimulation() {
 			failed = append(failed, api.FailedRecoverySession{
 				SessionID: session.Request.SessionID,
 				Interface: session.Request.Interface,
-				Reason:    RefusalText(startErr) + d.migrationHint(session.Request.ConfigPath),
+				Reason:    RefusalText(startErr),
 			})
 		}
 	}
@@ -342,47 +338,14 @@ func (d *Daemon) setRecoveryFailure(attemptedAt time.Time, recoveryErr error) {
 	logging.Warningf("%s", message)
 }
 
-// errUnusableRecoveryState marks state this build can neither read nor migrate
-// forward. Such a file is stale rather than authoritative: the daemon sets it
-// aside and carries on, because leaving it in place makes every later start
-// fail while the install otherwise looks healthy (#2092).
+// errUnusableRecoveryState marks state this build cannot read. Such a file is
+// stale rather than authoritative: the daemon sets it aside and carries on,
+// because leaving it in place makes every later start fail while the install
+// otherwise looks healthy (#2092).
 var errUnusableRecoveryState = errors.New("recovery state is unusable")
 
 func unusableRecoveryState(format string, args ...any) error {
 	return fmt.Errorf("%w: %s", errUnusableRecoveryState, fmt.Sprintf(format, args...))
-}
-
-// migrateRecoveryState brings state written by an older build up to the current
-// schema. Every step so far is additive, so a field the older schema lacked is
-// derived here rather than costing the operator their running sessions.
-func migrateRecoveryState(state *activeSimulationState) error {
-	for state.SchemaVersion < activeSimulationSchemaVersion {
-		switch state.SchemaVersion {
-		case activeSimulationSchemaV2:
-			// Schema 3 gave every session a runtime generation so committed
-			// state can be matched to the run that wrote it. Sessions saved
-			// before that have none and mint one on the way forward.
-			for i := range state.Sessions {
-				generation, genErr := newRuntimeGeneration()
-				if genErr != nil {
-					return genErr
-				}
-				state.Sessions[i].Generation = generation
-			}
-		default:
-			return unusableRecoveryState(
-				"no migration from schema version %d", state.SchemaVersion,
-			)
-		}
-		state.SchemaVersion++
-	}
-	if state.SchemaVersion != activeSimulationSchemaVersion {
-		return unusableRecoveryState(
-			"written by a newer build (schema version %d)", state.SchemaVersion,
-		)
-	}
-
-	return nil
 }
 
 // quarantineRecoveryState renames unusable state aside, keeping the bytes for
@@ -423,8 +386,10 @@ func readRecoveryState(path string) (activeSimulationState, error) {
 	if trailingErr := decoder.Decode(new(struct{})); !errors.Is(trailingErr, io.EOF) {
 		return activeSimulationState{}, unusableRecoveryState("contains trailing data")
 	}
-	if migrateErr := migrateRecoveryState(&state); migrateErr != nil {
-		return activeSimulationState{}, migrateErr
+	if state.SchemaVersion != activeSimulationSchemaVersion {
+		return activeSimulationState{}, unusableRecoveryState(
+			"schema version %d, not %d", state.SchemaVersion, activeSimulationSchemaVersion,
+		)
 	}
 	if len(state.Sessions) == 0 {
 		return activeSimulationState{}, errors.New("recovery state contains no sessions")

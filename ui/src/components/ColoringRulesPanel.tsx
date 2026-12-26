@@ -45,7 +45,7 @@ const RuleRow = memo(function RuleRow({
   const filterError = rule.filter ? validate(rule.filter) : null;
 
   return (
-    <div className="flex items-center gap-compact py-row px-cell rounded-lg bg-bg-base/40 border border-surface-border">
+    <div className="flex items-center gap-compact py-row px-cell rounded-lg bg-surface-base/40 border border-surface-border">
       {/* Enable toggle */}
       <Checkbox
         checked={rule.enabled}

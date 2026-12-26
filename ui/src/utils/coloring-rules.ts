@@ -2,8 +2,6 @@ import { COLOR_INPUT_FALLBACK } from '../theme/coloringRuleSwatches';
 import { warnOnce } from './diagnostics';
 import { safeGetItem, safeSetItem } from './storage';
 
-// Versioned because the field vocabulary moved to Wireshark's names: rules
-// saved under the old key use fields that no longer parse.
 const STORAGE_KEY = 'niac-coloring-rules-v2';
 
 /**

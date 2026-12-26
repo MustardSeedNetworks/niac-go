@@ -167,7 +167,7 @@ const labelsLegible = (state: ViewportStore) => state.transform[2] >= LABEL_MIN_
 
 const labelBoxStyle =
   'topology-edge-label absolute pointer-events-none px-1.5 py-0.5 rounded text-xs font-medium ' +
-  'border border-surface-border bg-bg-base/90 text-text-primary shadow-sm whitespace-nowrap';
+  'border border-surface-border bg-surface-base/90 text-text-primary shadow-sm whitespace-nowrap';
 
 function EndLabel({
   x,
@@ -249,7 +249,7 @@ function EdgeTooltip({ x, y, data }: { x: number; y: number; data: LinkEdgeData 
 
   return (
     <div
-      className="absolute pointer-events-none rounded-lg border border-surface-border bg-bg-base/95 px-3 py-row text-xs text-text-primary shadow-lg z-50"
+      className="absolute pointer-events-none rounded-lg border border-surface-border bg-surface-base/95 px-3 py-row text-xs text-text-primary shadow-lg z-50"
       style={{ transform: `translate(-50%, calc(-100% - 12px)) translate(${x}px, ${y}px)` }}
     >
       <div className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5">

@@ -421,11 +421,11 @@ function WalkFileBrowser({ files }: { files: LibraryFileEntry[] }) {
   return (
     <div className="stack-sm">
       <SmallText className="text-text-muted">{t('devices.availableSnmpWalks')}</SmallText>
-      <div className="max-h-48 stack-xs overflow-y-auto rounded-xl border border-surface-border bg-bg-base/50 pad-xs text-sm text-text-secondary">
+      <div className="max-h-48 stack-xs overflow-y-auto rounded-xl border border-surface-border bg-surface-base/50 pad-xs text-sm text-text-secondary">
         {files.map((file) => (
           <div
             key={file.name}
-            className="flex flex-wrap items-center justify-between gap-compact rounded-lg border border-surface-border bg-bg-surface/50 px-3 py-row"
+            className="flex flex-wrap items-center justify-between gap-compact rounded-lg border border-surface-border bg-surface-raised/50 px-3 py-row"
           >
             <div>
               <p className="text-text-primary">{file.name}</p>

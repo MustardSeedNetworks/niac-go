@@ -408,35 +408,8 @@ export async function request<T>(
  * requestJson is the JSON-bodied cousin of request(). The payload is sent
  * exactly as given: per ADR-0007 the API speaks camelCase in both directions
  * with no exceptions, so there is nothing to convert on the way out.
- *
- * This used to snake_case the body, which was correct while the server still
- * had snake_case request tags. Those are gone, and the transform silently
- * broke every payload with a multi-word key — device create/clone,
- * error injection, PCAP replay, alert saving (D11). Responses are still
- * camel-cased on the way in by request(), for endpoints that predate the ADR.
  */
 export const requestJson = <T>(
-  path: string,
-  payload: unknown,
-  init: RequestInit = {},
-  retry: RetryConfig = DEFAULT_RETRY,
-  timeoutMs = REQUEST_TIMEOUT_MS,
-) =>
-  request<T>(
-    path,
-    {
-      ...init,
-      headers: { 'Content-Type': 'application/json', ...(init.headers ?? {}) },
-      body: JSON.stringify(payload),
-    },
-    retry,
-    timeoutMs,
-  );
-
-// requestJsonCamelCase is retained as an alias so the many call sites migrated
-// during the ADR-0007 rollout keep working. It is now identical to requestJson;
-// prefer requestJson for new code.
-export const requestJsonCamelCase = <T>(
   path: string,
   payload: unknown,
   init: RequestInit = {},

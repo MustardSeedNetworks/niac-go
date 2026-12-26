@@ -17,7 +17,6 @@ export type {
   Metric,
   Parameter,
   Shortcut,
-  TestHelp,
 } from '../../data/help-content';
 
 export type HelpTab =

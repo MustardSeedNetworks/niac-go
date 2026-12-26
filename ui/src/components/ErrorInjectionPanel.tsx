@@ -361,7 +361,7 @@ export function ErrorInjectionPanel() {
                     min="0"
                     max="100"
                     {...register('errorValue', { valueAsNumber: true })}
-                    className="w-full h-2 bg-bg-elevated rounded-lg appearance-none cursor-pointer"
+                    className="w-full h-2 bg-surface-raised rounded-lg appearance-none cursor-pointer"
                   />
                   <SmallText className="text-text-muted">{t('injection.valueHelper')}</SmallText>
                   {errors.errorValue ? (

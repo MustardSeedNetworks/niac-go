@@ -126,7 +126,7 @@ create_attachment_policy() {
     config_dir=$(dirname "$POLICY_FILE")
     mkdir -p "$config_dir"
     # Root owns the directory so the service account can read the policy but
-    # not replace or remove it; earlier releases made it niac:niac.
+    # not replace or remove it.
     chown root:niac "$config_dir"
     chmod 0750 "$config_dir"
     if [ -e "$POLICY_FILE" ]; then

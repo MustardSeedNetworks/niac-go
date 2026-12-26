@@ -46,7 +46,7 @@ function ReplayProgress({
   return (
     <div className="mt-tight" data-testid="replay-progress">
       <div
-        className="w-full h-2 bg-bg-elevated border border-border-default rounded-full overflow-hidden"
+        className="w-full h-2 bg-surface-raised border border-surface-border rounded-full overflow-hidden"
         role="progressbar"
         aria-valuenow={hasTotal ? percent : undefined}
         aria-valuemin={0}
@@ -71,7 +71,7 @@ export function ReplayControlPanel() {
   const { t } = useTranslation('pages');
   // Hydrates from /api/v1/library/pcaps. The daemon's
   // validatePcapFilePath falls back to ~/.niac/library/pcaps/ when
-  // the file isn't in the legacy config-dir allow-list, so passing
+  // the file isn't in the config-dir allow-list, so passing
   // bare library names like "sample.pcap" to startReplay works
   // without any further translation in the UI.
   const { data: pcapFiles } = useApiResource(fetchLibraryPcaps, ['library', 'pcaps']);

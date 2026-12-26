@@ -27,7 +27,7 @@ export const Light: Story = {};
 export const Dark: Story = {
   decorators: [
     (Story) => (
-      <div className="dark bg-bg-base p-6">
+      <div className="dark bg-surface-base p-6">
         <Story />
       </div>
     ),

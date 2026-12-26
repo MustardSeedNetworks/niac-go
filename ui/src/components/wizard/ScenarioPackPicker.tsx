@@ -43,7 +43,7 @@ function ScenarioPackPickerContent({ selectedPackId, onSelectPack }: ScenarioPac
           className={`min-h-11 rounded-lg border p-4 text-left transition-colors focus:outline-none focus:ring-2 focus:ring-brand-primary ${
             selectedPackId === pack.id
               ? 'border-brand-accent bg-brand-primary/15'
-              : 'border-surface-border bg-bg-base/50 hover:bg-surface-hover'
+              : 'border-surface-border bg-surface-base/50 hover:bg-surface-hover'
           }`}
           onClick={() => onSelectPack(pack)}
         >

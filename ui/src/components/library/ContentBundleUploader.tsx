@@ -172,7 +172,7 @@ export function ContentBundleUploader() {
           </Button>
 
           {selectedFile && (
-            <span className="inline-flex items-center gap-compact rounded-lg border border-surface-border bg-bg-base/50 px-cell py-1 text-xs text-text-primary">
+            <span className="inline-flex items-center gap-compact rounded-lg border border-surface-border bg-surface-base/50 px-cell py-1 text-xs text-text-primary">
               <FileArchive className={`${iconSizes.sm} text-brand-accent`} />
               {selectedFile.name} ({formatBytes(selectedFile.size)})
               <Button
@@ -212,7 +212,7 @@ export function ContentBundleUploader() {
               {t('libraryFiles.installBundle.uploadingProgress', { percent: uploadProgress })}
             </SmallText>
             <div
-              className="h-2 w-full overflow-hidden rounded-full bg-bg-base/60"
+              className="h-2 w-full overflow-hidden rounded-full bg-surface-base/60"
               role="progressbar"
               aria-valuenow={uploadProgress}
               aria-valuemin={0}

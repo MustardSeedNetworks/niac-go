@@ -52,7 +52,7 @@ export function DiffBlockMergeControls({
   };
 
   return (
-    <div className="flex-center gap-compact py-row px-4 bg-bg-surface/80 border-b border-surface-border">
+    <div className="flex-center gap-compact py-row px-4 bg-surface-raised/80 border-b border-surface-border">
       <SmallText className="text-text-muted mr-2">{t('configDiff.acceptLabel')}</SmallText>
       <Button
         size="sm"

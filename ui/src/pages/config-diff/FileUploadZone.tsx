@@ -147,7 +147,7 @@ export function FileUploadZone({
         className={`block rounded-xl border-2 border-dashed pad-lg text-center transition-colors cursor-pointer ${
           dragOver
             ? 'border-brand-accent bg-brand-primary/10'
-            : 'border-surface-border hover:border-brand-accent/50 hover:bg-bg-base/50'
+            : 'border-surface-border hover:border-brand-accent/50 hover:bg-surface-base/50'
         } ${disabled ? 'opacity-50 cursor-not-allowed' : ''}`}
         onDragOver={handleDragOver}
         onDragLeave={handleDragLeave}

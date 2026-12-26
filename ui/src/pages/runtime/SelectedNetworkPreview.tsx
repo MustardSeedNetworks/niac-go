@@ -284,7 +284,7 @@ export function SelectedNetworkPreview({
               return (
                 <li
                   key={d.name}
-                  className="rounded-lg border border-surface-border bg-bg-base/40 px-3 py-row"
+                  className="rounded-lg border border-surface-border bg-surface-base/40 px-3 py-row"
                 >
                   <div className="flex items-center gap-compact">
                     <Icon className={`${iconSizes.sm} text-text-muted`} />

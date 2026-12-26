@@ -170,11 +170,11 @@ func TestSimulationConfigRootsFallsBackToTheBuiltInLocations(t *testing.T) {
 	}
 }
 
-// The upgrade migration walks the directory each saved session's inline
-// scenario is staged in, and the config loader accepts a path there. The
+// The config loader accepts a path in the directory each saved session's inline
+// scenario is staged in. The
 // Windows service runs as SYSTEM with no HOME, so a root spelled "$HOME/..."
 // missed the system profile it stages into (#3492).
-func TestSavedScenarioRootsIncludeTheInlineConfigDir(t *testing.T) {
+func TestConfigRootsIncludeTheInlineConfigDir(t *testing.T) {
 	t.Setenv("NIAC_CONFIGS_DIR", "")
 	home := t.TempDir()
 	if runtime.GOOS == "windows" {
@@ -190,9 +190,6 @@ func TestSavedScenarioRootsIncludeTheInlineConfigDir(t *testing.T) {
 	}
 	if want := filepath.Join(home, ".niac", "configs"); staged != want {
 		t.Fatalf("inlineConfigDir() = %q, want %q", staged, want)
-	}
-	if roots := savedScenarioRoots(); !slices.Contains(roots, staged) {
-		t.Errorf("savedScenarioRoots() = %v, want it to include %q", roots, staged)
 	}
 	if roots := simulationConfigRoots(); !slices.Contains(roots, staged) {
 		t.Errorf("simulationConfigRoots() = %v, want it to include %q", roots, staged)

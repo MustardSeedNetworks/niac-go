@@ -381,9 +381,6 @@ jobs:
         if: ${{ matrix.goarch == 'amd64' }}
         uses: MustardSeedNetworks/.github/.github/actions/windows-msi@6f5bdc6946a16439c7b0636255857c6c3efc0880 # v1.42.0
         with:
-          purge-profile-dirs: |
-            .niac
-            AppData\Roaming\niac
           product-name: NiAC
           version: ${{ steps.msi.outputs.version }}
           upgrade-code: EFE13CD1-D0A3-4C3F-8472-45E4B792E7BE

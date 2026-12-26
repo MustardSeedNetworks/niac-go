@@ -30,7 +30,7 @@ const StatBlock = memo(
     value: string | number;
     helper?: string;
   }) => (
-    <div className="rounded-lg border border-surface-border bg-bg-base/50 pad">
+    <div className="rounded-lg border border-surface-border bg-surface-base/50 pad">
       <div className="flex items-center gap-compact mb-2">
         {icon}
         <SmallText className="text-text-muted uppercase tracking-wide">{label}</SmallText>
@@ -77,7 +77,7 @@ const ProtocolBreakdown = memo(function ProtocolBreakdown({
               </div>
               <SmallText className="text-text-muted">{percentage.toFixed(1)}%</SmallText>
             </div>
-            <div className="h-1.5 w-full rounded-full bg-bg-elevated overflow-hidden">
+            <div className="h-1.5 w-full rounded-full bg-surface-raised overflow-hidden">
               <div
                 className="h-full rounded-full bg-brand-primary transition-all duration-500"
                 style={{ width: `${percentage}%` }}
@@ -118,7 +118,7 @@ const TopEndpoints = memo(function TopEndpoints({
             {sources.slice(0, 5).map((item) => (
               <div
                 key={item.ip}
-                className="flex-between rounded-lg border border-surface-border bg-bg-base/50 px-3 py-row"
+                className="flex-between rounded-lg border border-surface-border bg-surface-base/50 px-3 py-row"
               >
                 <span className="font-mono text-sm text-text-primary">{item.ip}</span>
                 <CategoryChip label={formatNumber(item.count)} />
@@ -143,7 +143,7 @@ const TopEndpoints = memo(function TopEndpoints({
             {destinations.slice(0, 5).map((item) => (
               <div
                 key={item.ip}
-                className="flex-between rounded-lg border border-surface-border bg-bg-base/50 px-3 py-row"
+                className="flex-between rounded-lg border border-surface-border bg-surface-base/50 px-3 py-row"
               >
                 <span className="font-mono text-sm text-text-primary">{item.ip}</span>
                 <StatusPill tone="success" label={formatNumber(item.count)} />
@@ -246,7 +246,7 @@ export const PcapStats = memo(function PcapStats({ stats, filename, fileSize }: 
           </div>
 
           <div className="grid gap-comfortable sm:grid-cols-2">
-            <div className="rounded-lg border border-surface-border bg-bg-base/50 pad">
+            <div className="rounded-lg border border-surface-border bg-surface-base/50 pad">
               <SmallText className="text-text-muted uppercase tracking-wide">
                 {t('packets.stats.startTime')}
               </SmallText>
@@ -254,7 +254,7 @@ export const PcapStats = memo(function PcapStats({ stats, filename, fileSize }: 
                 {formatTimestamp(stats.timeRange.start)}
               </p>
             </div>
-            <div className="rounded-lg border border-surface-border bg-bg-base/50 pad">
+            <div className="rounded-lg border border-surface-border bg-surface-base/50 pad">
               <SmallText className="text-text-muted uppercase tracking-wide">
                 {t('packets.stats.endTime')}
               </SmallText>

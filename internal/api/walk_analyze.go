@@ -10,7 +10,7 @@ import (
 
 // WalkAnalyzeRequest is the request body for walk analysis. The filename is
 // resolved the same way as walk validation: a library-relative name
-// ("cisco/c3900.walk") or a legacy config-dir path.
+// ("cisco/c3900.walk") or a config-dir path.
 type WalkAnalyzeRequest struct {
 	Filename string `json:"filename"`
 }

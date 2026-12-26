@@ -74,7 +74,7 @@ func (s *Server) prepareReplayRequest(req ReplayRequest) (ReplayRequest, error) 
 
 // SECURITY FIX #162: validatePcapFilePath ensures the file path is safe.
 // Pcaps are resolved in two passes (mirroring validateWalkFilePath
-// in #558): first the legacy config-dir / cwd allow-list, then the
+// in #558): first the config-dir / cwd allow-list, then the
 // unified library pcaps dir (~/.niac/library/pcaps/) so the new
 // picker integrations from #556 can send library-relative names.
 //

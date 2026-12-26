@@ -132,7 +132,7 @@ export function SchemaField({ field, path, value, onChange, suggestions }: Schem
   if (field.kind === 'object') {
     const nested = isRecord(value) ? value : {};
     return (
-      <fieldset className="rounded-lg border border-surface-border bg-bg-base/40 pad stack">
+      <fieldset className="rounded-lg border border-surface-border bg-surface-base/40 pad stack">
         <legend className="label px-1">{label}</legend>
         <SchemaFieldList
           fields={field.fields ?? []}
@@ -159,7 +159,7 @@ export function SchemaField({ field, path, value, onChange, suggestions }: Schem
           <div key={index} className="flex gap-compact items-start">
             <div className="flex-1">
               {field.kind === 'objectList' ? (
-                <div className="rounded-lg border border-surface-border bg-bg-base/40 pad stack">
+                <div className="rounded-lg border border-surface-border bg-surface-base/40 pad stack">
                   <SchemaFieldList
                     fields={field.fields ?? []}
                     path={`${path}[]`}

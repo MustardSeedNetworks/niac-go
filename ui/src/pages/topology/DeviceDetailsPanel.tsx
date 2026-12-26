@@ -44,7 +44,7 @@ export function DeviceDetailsPanel({ device, onClose, onEdit }: DeviceDetailsPan
   const onPool = pool?.ports?.some((port) => port.device === device.name) ?? false;
 
   return (
-    <div className="absolute top-4 right-4 w-80 max-h-[calc(100%-2rem)] overflow-y-auto bg-bg-elevated/95 backdrop-blur-sm border border-surface-border rounded-xl pad shadow-2xl z-50">
+    <div className="absolute top-4 right-4 w-80 max-h-[calc(100%-2rem)] overflow-y-auto bg-surface-raised/95 backdrop-blur-sm border border-surface-border rounded-xl pad shadow-2xl z-50">
       <div className="flex items-start justify-between mb-content">
         <div className="flex items-center gap-default">
           <div

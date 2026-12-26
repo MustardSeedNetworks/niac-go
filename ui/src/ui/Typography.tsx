@@ -22,7 +22,7 @@ import { Link } from 'react-router';
  *   Caption   — labels / captions / units: text-xs  text-text-muted
  *
  * Contrast — all foreground colors above hit WCAG AA against our
- * --color-bg-base / --color-bg-elevated surfaces. Avoid text-text-muted
+ * --color-surface-base / --color-surface-raised surfaces. Avoid text-text-muted
  * for sustained body copy; reserve it for placeholders, disabled
  * states, and timestamps where lower contrast is intentional.
  *

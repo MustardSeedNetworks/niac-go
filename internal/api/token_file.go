@@ -98,8 +98,7 @@ func (s *Server) acceptTokens(file tokenfile.File) []tokenstore.ScopedToken {
 	s.tokenFile.version, s.tokenFile.problem, s.tokenFile.unusable = file.Version, "", unusable
 	if len(unusable) > 0 {
 		s.logger.Error("The API token file has entries NIAC cannot use, and their tokens do not work. "+
-			"Correct or delete each entry in the file, or make a new token with "+
-			"`niac token create`, which removes entries in the old format",
+			"Remove each entry from the file and create a new token with `niac token create`",
 			"event", "auth.token_file.unusable", "file", s.cfg.TokenFile, "entries", unusable)
 	}
 
