@@ -65,6 +65,13 @@ permissions:
 
 jobs:
 
+  # The queue gives every attempt of a PR a branch of its own, so the
+  # concurrency group above never cancels the one it replaces.
+  cancel-overtaken-queue-runs:
+    permissions:
+      actions: write
+    uses: MustardSeedNetworks/.github/.github/workflows/cancel-overtaken-queue-runs.yml@6f5bdc6946a16439c7b0636255857c6c3efc0880 # v1.42.0
+
   # ===========================================================================
   # Path filter — classifies which areas changed so downstream jobs can skip
   # ===========================================================================
