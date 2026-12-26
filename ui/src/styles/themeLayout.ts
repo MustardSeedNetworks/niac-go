@@ -56,10 +56,10 @@ export const radius = {
  * Border utilities
  */
 export const border = {
-  default: 'border border-border-default',
-  subtle: 'border border-border-subtle',
-  muted: 'border border-border-muted',
+  default: 'border border-surface-border',
+  subtle: 'border border-surface-border',
+  muted: 'border border-surface-border',
   focus: 'border border-brand-primary/50',
   error: 'border border-status-error/50',
-  divider: 'border-t border-border-default',
+  divider: 'border-t border-surface-border',
 } as const;

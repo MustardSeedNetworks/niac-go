@@ -35,7 +35,7 @@ function download(href: string, extension: string): void {
  */
 function canvasBackground(): string | undefined {
   const token = getComputedStyle(document.documentElement)
-    .getPropertyValue('--color-bg-base')
+    .getPropertyValue('--color-surface-base')
     .trim();
   return token === '' ? undefined : token;
 }

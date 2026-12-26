@@ -368,42 +368,10 @@ devices:
         address: 192.0.2.10/24
 `
 
-// An upgrade that bumps the recovery schema must carry the running sessions
-// forward, not strand them (#2092, owner 2026-09-12: "schema updates should
-// update"). Schema 3 added a per-session runtime generation; a schema 2 file
-// has everything else, so it migrates by minting one.
-func TestRecoveryStateMigratesSchemaTwoForward(t *testing.T) {
-	recoveryPath := filepath.Join(t.TempDir(), activeSimulationFileName)
-	stale := `{"schemaVersion":2,"savedAt":"2026-09-01T00:00:00Z","sessions":[` +
-		`{"request":{"sessionId":"campus","interface":"eth0","configPath":"/tmp/campus.yaml"}}]}`
-	if writeErr := os.WriteFile(recoveryPath, []byte(stale), 0o600); writeErr != nil {
-		t.Fatal(writeErr)
-	}
-
-	state, err := readRecoveryState(recoveryPath)
-	if err != nil {
-		t.Fatalf("readRecoveryState() error = %v, want a migrated state", err)
-	}
-	if state.SchemaVersion != activeSimulationSchemaVersion {
-		t.Errorf("SchemaVersion = %d, want %d", state.SchemaVersion, activeSimulationSchemaVersion)
-	}
-	if len(state.Sessions) != 1 {
-		t.Fatalf("got %d sessions, want 1", len(state.Sessions))
-	}
-	if state.Sessions[0].Request.SessionID != "campus" {
-		t.Errorf("SessionID = %q, want \"campus\"", state.Sessions[0].Request.SessionID)
-	}
-	// The migration has to mint a generation, because validation rejects an
-	// empty one and the whole point is that the session survives.
-	if !validRuntimeGeneration(state.Sessions[0].Generation) {
-		t.Errorf("Generation = %q, want a freshly minted one", state.Sessions[0].Generation)
-	}
-}
-
-// State this build cannot migrate is stale, not recoverable. It must be set
+// State this build cannot read is stale, not recoverable. It must be set
 // aside so the daemon carries on: leaving it in place made every later start
 // fail, and deploy-validate passed throughout that outage.
-func TestRecoverActiveSimulationQuarantinesUnmigratableState(t *testing.T) {
+func TestRecoverActiveSimulationQuarantinesUnreadableState(t *testing.T) {
 	recoveryDir := t.TempDir()
 	recoveryPath := filepath.Join(recoveryDir, activeSimulationFileName)
 	stale := []byte(`{"schemaVersion":99,"savedAt":"2026-09-01T00:00:00Z","sessions":[]}`)

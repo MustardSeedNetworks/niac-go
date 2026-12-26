@@ -64,7 +64,7 @@ func TestParseFileSetsAsideWhatItCannotUse(t *testing.T) {
 		"no digest":        {`{"name":"a","scope":"admin"}`, `entry 1, "a" (sha256`},
 		"text":             {`"` + pasted + `"`, "entry 1 (a token entry is an object"},
 		"null":             {`null`, "entry 1 (sha256"},
-		"the token itself": {`{"value":"` + removedToken + `","scope":"admin"}`, "entry 1 (an entry with the token itself is the format from before 0.160.0"},
+		"the token itself": {`{"value":"` + removedToken + `","scope":"admin"}`, "entry 1 (sha256 must be"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			file, err := tokenfile.ParseFile([]byte(`{"tokens":[` + tt.entry + `,` + good + `]}`))

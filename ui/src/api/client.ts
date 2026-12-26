@@ -10,14 +10,7 @@ import type {
   ObservedClient,
   SimulationAttachments,
 } from './fabric-types';
-import {
-  deduplicatedGet,
-  request,
-  requestBlob,
-  requestJson,
-  requestJsonCamelCase,
-  requestText,
-} from './requestCore';
+import { deduplicatedGet, request, requestBlob, requestJson, requestText } from './requestCore';
 import { requestJsonWithProgress } from './requestUpload';
 import { requestWithStepUp } from './stepUp';
 import type {
@@ -105,7 +98,7 @@ export const fetchSessionClients = (sessionId: string) =>
   deduplicatedGet<ObservedClient[]>(sessionPath(sessionId, 'clients'));
 // Restarts the session on the new pin, so every unpinned client is placed afresh.
 export const pinSessionClient = (sessionId: string, pin: AttachmentPin) =>
-  requestJsonCamelCase<AttachmentPin>(sessionPath(sessionId, 'pins'), pin, { method: 'POST' });
+  requestJson<AttachmentPin>(sessionPath(sessionId, 'pins'), pin, { method: 'POST' });
 export const fetchConfig = () => deduplicatedGet<ConfigDocument>('/api/v1/config');
 export const updateConfig = (payload: ConfigUpdateRequest, revision: string) =>
   requestJson<ConfigDocument>('/api/v1/config', payload, {
@@ -159,7 +152,7 @@ export const validateAllWalks = () =>
 /**
  * Parse a walk file into device identity, interface inventory, and
  * LLDP/CDP neighbors. Same filename resolution as validate/fix: a
- * library-relative name ("cisco/c3900.walk") or a legacy config-dir path.
+ * library-relative name ("cisco/c3900.walk") or a config-dir path.
  */
 export const analyzeWalk = (filename: string) =>
   requestJson<WalkAnalyzeResponse>('/api/v1/walk/analyze', { filename }, { method: 'POST' });
@@ -354,7 +347,7 @@ export const removeAttachment = (policy: AttachmentPolicy, password: string) =>
 const SCENARIO_REQUEST_TIMEOUT_MS = 150_000;
 
 export const fetchSimulationAttachments = (payload: SimulationRequest) =>
-  requestJsonCamelCase<SimulationAttachments>(
+  requestJson<SimulationAttachments>(
     '/api/v1/simulation/attachments',
     payload,
     { method: 'POST' },
@@ -362,7 +355,7 @@ export const fetchSimulationAttachments = (payload: SimulationRequest) =>
     SCENARIO_REQUEST_TIMEOUT_MS,
   );
 export const preflightSimulation = (payload: SimulationPreflightRequest) =>
-  requestJsonCamelCase<SimulationPreflightReport>(
+  requestJson<SimulationPreflightReport>(
     '/api/v1/simulation/preflight',
     payload,
     { method: 'POST' },
@@ -370,7 +363,7 @@ export const preflightSimulation = (payload: SimulationPreflightRequest) =>
     SCENARIO_REQUEST_TIMEOUT_MS,
   );
 export const startSimulation = (payload: SimulationRequest) =>
-  requestJsonCamelCase<SimulationStatus>(
+  requestJson<SimulationStatus>(
     '/api/v1/simulation',
     payload,
     { method: 'POST' },

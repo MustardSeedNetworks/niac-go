@@ -68,8 +68,7 @@ func (s *Stack) dropObserver(o *registeredObserver, panicValue any, stack []byte
 // DeviceTable per VLAN tag instead of the single flat table, so two (or more)
 // independent "demos" can run at once — even reusing the same IPs — and get
 // demultiplexed by devicesFor at packet-routing time. A flat config (no
-// Segments) takes the original code path byte-for-byte: this branch is the
-// load-bearing backward-compat guarantee, not just an optimization.
+// Segments) takes the path with one table.
 func (s *Stack) initializeDevices(cfg *config.Config) {
 	if cfg == nil {
 		return

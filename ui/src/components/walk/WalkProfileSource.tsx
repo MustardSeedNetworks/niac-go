@@ -57,7 +57,7 @@ export function WalkProfileSource(props: Props) {
             type="file"
             accept=".walk,.snmpwalk,.txt,text/plain"
             onChange={chooseFile}
-            className="block w-full rounded-lg border border-surface-border bg-bg-base/60 px-4 py-row text-sm text-text-primary"
+            className="block w-full rounded-lg border border-surface-border bg-surface-base/60 px-4 py-row text-sm text-text-primary"
           />
           <div className="flex gap-default">
             <ActionButton

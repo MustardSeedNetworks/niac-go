@@ -1,4 +1,4 @@
-import { deduplicatedGet, requestJsonCamelCase } from './requestCore';
+import { deduplicatedGet, requestJson } from './requestCore';
 
 export interface ScenarioSite {
   code: string;
@@ -278,6 +278,6 @@ export const fetchScenarioProfiles = () =>
 export const fetchScenarioPacks = () => deduplicatedGet<ScenarioPack[]>('/api/v1/scenario/packs');
 
 export const generateScenario = (payload: ScenarioGenerateRequest) =>
-  requestJsonCamelCase<ScenarioGenerateResponse>('/api/v1/scenario/generate', payload, {
+  requestJson<ScenarioGenerateResponse>('/api/v1/scenario/generate', payload, {
     method: 'POST',
   });

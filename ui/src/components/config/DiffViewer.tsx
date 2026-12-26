@@ -62,11 +62,11 @@ function DiffStatsBar({
  */
 function ColumnHeaders({ leftLabel, rightLabel }: { leftLabel: string; rightLabel: string }) {
   return (
-    <div className="grid grid-cols-2 gap-px bg-bg-elevated rounded-t-lg overflow-hidden">
-      <div className="bg-bg-surface/90 px-4 py-row">
+    <div className="grid grid-cols-2 gap-px bg-surface-raised rounded-t-lg overflow-hidden">
+      <div className="bg-surface-raised/90 px-4 py-row">
         <SmallText className="text-text-secondary font-semibold">{leftLabel}</SmallText>
       </div>
-      <div className="bg-bg-surface/90 px-4 py-row">
+      <div className="bg-surface-raised/90 px-4 py-row">
         <SmallText className="text-text-secondary font-semibold">{rightLabel}</SmallText>
       </div>
     </div>
@@ -193,7 +193,7 @@ export function DiffViewer({
       {viewMode === 'block' && <ColumnHeaders leftLabel={leftLabel} rightLabel={rightLabel} />}
 
       {/* Diff content */}
-      <div className="rounded-lg border border-surface-border bg-bg-base/50 overflow-hidden max-h-[500px] overflow-y-auto">
+      <div className="rounded-lg border border-surface-border bg-surface-base/50 overflow-hidden max-h-[500px] overflow-y-auto">
         {diffBlocks.map((block) =>
           viewMode === 'block' ? (
             <DiffBlockComponent

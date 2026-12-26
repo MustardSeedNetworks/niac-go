@@ -1,5 +1,5 @@
 import type { DraftBehaviorTimeline } from './behavior-timeline-types';
-import { deduplicatedGet, request, requestJson, requestJsonCamelCase } from './requestCore';
+import { deduplicatedGet, request, requestJson } from './requestCore';
 import { requestJsonWithProgress } from './requestUpload';
 import type {
   DuplicateLibraryNetworkRequest,
@@ -44,10 +44,7 @@ export const fetchLibraryPcaps = () => deduplicatedGet<LibraryFileEntry[]>('/api
 
 // =====================================================================
 // Library networks — the single source of truth for user-saved YAML
-// configs (#897 L4). Replaces the legacy /api/v1/configs surface: the
-// daemon migrates any pre-existing $HOME/.niac/configs files into the
-// library on first start (internal/api/configs_migrate.go), so the UI
-// only ever talks to /api/v1/library/networks.
+// configs (#897 L4).
 // =====================================================================
 
 export const fetchLibraryNetworks = () =>
@@ -181,7 +178,7 @@ export const replaceScenarioDraftBehaviors = (
   revision: string,
   timelines: DraftBehaviorTimeline[],
 ) =>
-  requestJsonCamelCase<ScenarioDraft>(
+  requestJson<ScenarioDraft>(
     `/api/v1/library/drafts/${encodeURIComponent(name)}/behaviors`,
     { timelines },
     { method: 'PUT', headers: { 'If-Match': `"${revision}"` } },

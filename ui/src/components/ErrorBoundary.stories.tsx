@@ -101,7 +101,7 @@ const onPageGround =
         };
       }, []);
       return (
-        <div className="bg-bg-base pad-xl">
+        <div className="bg-surface-base pad-xl">
           <Story />
         </div>
       );

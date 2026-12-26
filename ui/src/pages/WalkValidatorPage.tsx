@@ -65,7 +65,7 @@ export function WalkValidatorPage() {
 
   // Hydrate the file dropdown from /api/v1/library/walks. The daemon's
   // walk validator (validateWalkFilePath) falls back to the library
-  // walks dir when the file isn't in the legacy config-dir allow-list,
+  // walks dir when the file isn't in the config-dir allow-list,
   // so we can send library-relative names like "cisco/c3900.walk"
   // unchanged.
   useEffect(() => {

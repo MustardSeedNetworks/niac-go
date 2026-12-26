@@ -229,7 +229,7 @@ export function ConfigPicker({
           {(description) => (
             <label
               htmlFor="config-upload"
-              className={`relative flex items-center gap-1.5 rounded border border-surface-border bg-bg-surface/60 px-3 py-compact text-xs font-medium text-text-primary hover:bg-surface-hover focus-within:ring-2 focus-within:ring-brand-accent ${
+              className={`relative flex items-center gap-1.5 rounded border border-surface-border bg-surface-raised/60 px-3 py-compact text-xs font-medium text-text-primary hover:bg-surface-hover focus-within:ring-2 focus-within:ring-brand-accent ${
                 convertingDsl ? 'cursor-wait opacity-60' : 'cursor-pointer'
               }`}
             >

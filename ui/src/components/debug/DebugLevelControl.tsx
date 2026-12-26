@@ -162,7 +162,7 @@ export function DebugLevelControl() {
                       className={`block rounded border px-3 py-compact-md text-sm transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-brand-accent ${
                         active
                           ? 'border-brand-accent bg-brand-accent/15 text-text-primary'
-                          : 'border-surface-border bg-bg-base/60 text-text-muted hover:text-text-primary'
+                          : 'border-surface-border bg-surface-base/60 text-text-muted hover:text-text-primary'
                       } ${disabled ? 'opacity-50' : ''}`}
                     >
                       {opt.label}

@@ -507,18 +507,6 @@ only SYSTEM and Administrators. Because only Administrators can read it, run
 On Windows, a link (symbolic link or junction) inside the data folder isn't
 supported: the service doesn't start with one, and an update is refused.
 
-Releases up to 0.161.0 kept the run history, the library and the simulated
-devices' SSH host keys in the system account's profile, in
-`C:\Windows\System32\config\systemprofile\.niac` and
-`...\systemprofile\AppData\Roaming\niac`. The first start of a later release copies
-them to `%ProgramData%\NiAC`, replaces nothing there, and leaves the old folders
-as they are. The log says how many files it copied, and names any it did not. The
-service does not start if the copy fails, for example on a full disk or at a link,
-which it does not follow. The log and the Windows event log say what to do, and
-the next start goes on with it. Keep the old folders for as long as you may go
-back to 0.161.0 or earlier: those releases use them alone. `PURGE=1` deletes them
-too.
-
 The service logs to `%ProgramData%\NiAC\logs\niac.log`. The file rotates at
 10 MB; five older ones are kept, compressed, for up to 30 days. To follow it from
 an elevated shell:

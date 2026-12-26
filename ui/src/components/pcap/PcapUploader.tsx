@@ -192,7 +192,7 @@ export function PcapUploader({
             ${
               isDragOver
                 ? 'border-brand-accent bg-brand-primary/20'
-                : 'border-surface-border bg-bg-base/40 hover:border-surface-border hover:bg-bg-base/60'
+                : 'border-surface-border bg-surface-base/40 hover:border-surface-border hover:bg-surface-base/60'
             }
             ${isAnalyzing ? 'pointer-events-none opacity-50' : ''}
           `}
@@ -200,7 +200,7 @@ export function PcapUploader({
         >
           <div className="flex flex-col items-center gap-default">
             <div
-              className={`rounded-full pad ${isDragOver ? 'bg-brand-primary/20' : 'bg-bg-elevated/50'}`}
+              className={`rounded-full pad ${isDragOver ? 'bg-brand-primary/20' : 'bg-surface-raised/50'}`}
             >
               <Upload
                 className={`${iconSizes['2xl']} ${isDragOver ? 'text-brand-accent' : 'text-text-muted'}`}
@@ -228,7 +228,7 @@ export function PcapUploader({
 
         {/* Selected File Display */}
         {selectedFile && (
-          <div className="flex-between rounded-lg border border-surface-border bg-bg-base/50 pad">
+          <div className="flex-between rounded-lg border border-surface-border bg-surface-base/50 pad">
             <div className="flex items-center gap-default">
               <FileUp className={`${iconSizes.lg} text-brand-accent`} />
               <div>
@@ -269,7 +269,7 @@ export function PcapUploader({
               </Button>
             </div>
             <div
-              className="h-2 w-full overflow-hidden rounded-full bg-bg-base/60"
+              className="h-2 w-full overflow-hidden rounded-full bg-surface-base/60"
               role="progressbar"
               aria-valuenow={uploadProgress}
               aria-valuemin={0}

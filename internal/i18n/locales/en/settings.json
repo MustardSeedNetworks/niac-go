@@ -69,7 +69,7 @@
   },
   "apiTokens": {
     "unreadable": "The API token file <code>{{file}}</code> does not load, so no API token works and scripts cannot sign in: {{problem}}",
-    "unusable": "Some API tokens in <code>{{file}}</code> do not work, so scripts that use them cannot sign in: {{entries}}. Correct or delete each entry in the file, or make a new token with <code>niac token create</code>, which removes entries in the old format."
+    "unusable": "Some API tokens in <code>{{file}}</code> do not work, so scripts that use them cannot sign in: {{entries}}. Remove each entry from the file and create a new token with <code>niac token create</code>."
   },
   "appearance": {
     "dark": "Dark",

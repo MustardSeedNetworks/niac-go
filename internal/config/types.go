@@ -182,7 +182,7 @@ func (c *Config) DeviceCount() int {
 // NormalizedSegments returns the list of engine bindings this config describes:
 // its explicit Segments if any, otherwise a single untagged segment wrapping the
 // flat Devices list. This is the one place the "bare devices = one untagged
-// segment" backward-compatibility rule lives, so every consumer sees a uniform
+// segment" rule lives, so every consumer sees a uniform
 // list of (tag, device-set) engines.
 func (c *Config) NormalizedSegments() []Segment {
 	if len(c.Segments) > 0 {
@@ -464,7 +464,7 @@ type SNMPConfig struct {
 	SysDescr          string
 	SysContact        string
 	SysLocation       string
-	WalkFile          string             // Path to SNMP walk file (legacy single)
+	WalkFile          string             // Path to SNMP walk file (single)
 	WalkFiles         []string           // Paths to SNMP walk files
 	AddMibs           []AddMib           // Custom MIB overrides/additions
 	CommunityIncludes []CommunityInclude // Community-specific walk includes

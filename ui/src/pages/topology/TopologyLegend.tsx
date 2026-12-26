@@ -35,7 +35,7 @@ interface TopologyLegendProps {
 const LEGEND_DEVICE_TYPES: readonly string[] = SCHEMA_DEVICE_TYPES.filter((type) => type !== 'ap');
 
 // Matches DeviceNode.tsx's statusColor map (bg-status-success /
-// bg-bg-muted / bg-status-warning) — kept as CSS custom properties so
+// bg-surface-hover / bg-status-warning) — kept as CSS custom properties so
 // the legend swatches track the same theme tokens as the live dots.
 // Matches the topology-map package's linkSpeedColors / getEdgeColor.
 const LINK_SPEEDS = [
@@ -75,7 +75,7 @@ export function TopologyLegend({ show, onToggle }: TopologyLegendProps) {
   }
 
   return (
-    <div className="bg-bg-elevated/95 backdrop-blur-sm border border-surface-border rounded-xl pad min-w-[200px]">
+    <div className="bg-surface-raised/95 backdrop-blur-sm border border-surface-border rounded-xl pad min-w-[200px]">
       <div className="flex-between mb-heading">
         <span className="text-sm font-semibold text-text-primary">
           {t('topology.legend.legendHeading')}

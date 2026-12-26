@@ -152,7 +152,7 @@ export function MergeControls({
                 %)
               </SmallText>
             </div>
-            <div className="h-2 rounded-full bg-bg-elevated overflow-hidden">
+            <div className="h-2 rounded-full bg-surface-raised overflow-hidden">
               <div
                 className="h-full bg-gradient-to-r from-brand-primary to-brand-accent transition-all duration-300"
                 style={{ width: `${stats.progress}%` }}

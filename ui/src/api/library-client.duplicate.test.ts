@@ -6,7 +6,6 @@ vi.mock('./requestCore', () => ({
   deduplicatedGet: vi.fn(),
   request: vi.fn(),
   requestJson: vi.fn(),
-  requestJsonCamelCase: vi.fn(),
 }));
 
 describe('duplicateLibraryNetwork', () => {

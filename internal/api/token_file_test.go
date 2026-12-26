@@ -51,7 +51,7 @@ func TestServerStartsBesideAnUnusableToken(t *testing.T) {
 	}
 	server.SetTokens([]tokenstore.ScopedToken{{Value: "admin-token", Scope: tokenstore.ScopeAdmin}})
 	body := getWith(handler, "/api/v1/api-tokens", "admin-token").Body.String()
-	if !containsAll(body, "entry 1 (an entry with the token itself", "tokens.json") || strings.Contains(body, unknown) {
+	if !containsAll(body, "entry 1 (sha256 must be 64", "tokens.json") || strings.Contains(body, unknown) {
 		t.Errorf("api-tokens = %s", body)
 	}
 }

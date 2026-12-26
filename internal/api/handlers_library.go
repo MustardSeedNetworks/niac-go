@@ -240,13 +240,13 @@ func (s *Server) handleLibraryFiles(w http.ResponseWriter, r *http.Request, kind
 	// fallback stops firing (library content wins).
 	//
 	// Candidates (in priority order):
-	//   1. Sim-config-relative dir (legacy collectFiles path, only
+	//   1. Sim-config-relative dir (collectFiles, only
 	//      meaningful when a sim is running)
 	//   2. examples/captures/ relative to cwd (bundled in the repo)
 	//   3. examples/pcaps/ relative to cwd (older example layout)
 	if len(entries) == 0 {
-		if legacy, legacyErr := s.collectFiles(string(kind)); legacyErr == nil && len(legacy) > 0 {
-			resolver().WriteJSON(w, r, http.StatusOK, libraryEntriesFromLegacy(legacy))
+		if beside, besideErr := s.collectFiles(string(kind)); besideErr == nil && len(beside) > 0 {
+			resolver().WriteJSON(w, r, http.StatusOK, libraryEntriesFromFiles(beside))
 			return
 		}
 		for _, candidate := range fallbackDirsForKind(kind) {
@@ -384,12 +384,12 @@ func scanDirForExtensions(dir string, exts []string) []library.FileEntry {
 	return out
 }
 
-// libraryEntriesFromLegacy converts the legacy collectFiles result
+// libraryEntriesFromFiles converts the collectFiles result
 // shape (FileEntry with path / name / sizeBytes / modifiedAt) into
 // the library.FileEntry shape (name / sizeBytes / modifiedAt /
-// source). The legacy entries get source="user" since they originated
+// source). The entries get source="user" since they originated
 // from the operator's filesystem layout, not the library bootstrap.
-func libraryEntriesFromLegacy(in []FileEntry) []library.FileEntry {
+func libraryEntriesFromFiles(in []FileEntry) []library.FileEntry {
 	out := make([]library.FileEntry, len(in))
 	for i, e := range in {
 		out[i] = library.FileEntry{

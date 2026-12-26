@@ -483,7 +483,7 @@ func matchNetBIOSName(device *config.Device, targetName string, nameType byte) (
 		return match, group
 	}
 
-	// Fallback to device and sysName (legacy behavior)
+	// Fallback to device and sysName
 	return matchNetBIOSNameFallback(device, targetName)
 }
 
@@ -515,7 +515,7 @@ func matchNetBIOSNameFromConfig(device *config.Device, targetName string, nameTy
 	return false, false, true
 }
 
-// matchNetBIOSNameFallback checks device name and sysName (legacy behavior).
+// matchNetBIOSNameFallback checks device name and sysName.
 func matchNetBIOSNameFallback(device *config.Device, targetName string) (bool, bool) {
 	deviceName := strings.ToUpper(strings.TrimSpace(device.Name))
 	if deviceName == targetName {

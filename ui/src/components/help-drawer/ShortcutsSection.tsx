@@ -88,7 +88,7 @@ function ShortcutItem({ shortcut }: ShortcutItemProps): ReactElement {
             <kbd
               className={cn(
                 'px-cell py-0.5 text-xs font-mono rounded',
-                'bg-bg-elevated border border-surface-border text-text-secondary',
+                'bg-surface-raised border border-surface-border text-text-secondary',
               )}
             >
               {key}

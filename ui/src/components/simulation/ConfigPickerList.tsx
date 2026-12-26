@@ -142,7 +142,7 @@ export function ConfigsList({
             ))}
           </div>
         ) : (
-          <ul className="divide-y divide-knob/5 overflow-hidden rounded-lg border border-surface-border bg-bg-base/40">
+          <ul className="divide-y divide-knob/5 overflow-hidden rounded-lg border border-surface-border bg-surface-base/40">
             {items.map((item) => (
               <ConfigRow
                 key={item.key}
@@ -284,7 +284,7 @@ function ConfigCard({
       className={`relative flex flex-col gap-default rounded-lg border pad-sm transition-colors ${
         selected
           ? 'border-brand-accent/50 bg-brand-primary/10'
-          : 'border-surface-border bg-bg-base/40 hover:border-brand-primary/30'
+          : 'border-surface-border bg-surface-base/40 hover:border-brand-primary/30'
       }`}
     >
       <div className="flex items-start justify-between gap-compact">

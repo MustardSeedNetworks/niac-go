@@ -1,4 +1,4 @@
-import { requestJsonCamelCase } from './requestCore';
+import { requestJson } from './requestCore';
 import type { ScenarioDeviceProfile } from './scenario-client';
 import type { WalkAnalysis } from './walk-analyze-types';
 
@@ -34,7 +34,7 @@ export interface CapturedProfileCreateRequest {
 }
 
 export const importWalkProfile = (name: string, content: string, signal?: AbortSignal) =>
-  requestJsonCamelCase<WalkProfileReview>(
+  requestJson<WalkProfileReview>(
     '/api/v1/walk/import',
     { name, content },
     { method: 'POST', signal },
@@ -46,7 +46,7 @@ export const captureWalkProfile = (
   capture: WalkCaptureCredentials,
   signal?: AbortSignal,
 ) =>
-  requestJsonCamelCase<WalkProfileReview>(
+  requestJson<WalkProfileReview>(
     '/api/v1/walk/capture-profile',
     { name, capture },
     { method: 'POST', signal },
@@ -55,7 +55,7 @@ export const captureWalkProfile = (
   );
 
 export const createCapturedProfile = (profile: CapturedProfileCreateRequest) =>
-  requestJsonCamelCase<ScenarioDeviceProfile>(
+  requestJson<ScenarioDeviceProfile>(
     '/api/v1/scenario/profiles/captured',
     profile,
     { method: 'POST' },

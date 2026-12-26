@@ -28,7 +28,7 @@ export function WizardStepper({ steps, currentIndex }: WizardStepperProps) {
                   ? 'border-brand-accent bg-brand-primary/20 text-brand-primary-strong'
                   : status === 'done'
                     ? 'border-status-success/40 bg-status-success/10 text-status-success-strong'
-                    : 'border-surface-border bg-bg-surface/40 text-text-muted'
+                    : 'border-surface-border bg-surface-raised/40 text-text-muted'
               }`}
             >
               {status === 'done' ? (
