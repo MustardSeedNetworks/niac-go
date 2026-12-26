@@ -292,6 +292,14 @@ export function PcapAnalyzerPage() {
             </div>
           </Card>
 
+          {analysisResult.damagedAfter !== undefined && (
+            <Alert tone="warning">
+              {tPages('libraryPcaps.analyzer.damagedNotice', {
+                packet: analysisResult.damagedAfter,
+              })}
+            </Alert>
+          )}
+
           {/* Packets View */}
           {viewMode === 'packets' && (
             <CaptureWorkspace

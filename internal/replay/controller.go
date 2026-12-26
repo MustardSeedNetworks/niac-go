@@ -88,6 +88,8 @@ type State struct {
 	PacketsNotEthernet uint64
 	// NextPacketMs is what is left of a long pause in the capture, else 0.
 	NextPacketMs int64
+	// DamagedAfter is how many packets could be read of a damaged file, else nil.
+	DamagedAfter *int
 
 	// Error is why the last replay ended before its last pass. Empty while one
 	// runs, and after one that finished or was stopped.
@@ -136,6 +138,7 @@ func (c *Controller) readProgress() {
 	c.state.PacketsFiltered = progress.PacketsFiltered
 	c.state.PacketsNotEthernet = progress.PacketsNotEthernet
 	c.state.NextPacketMs = progress.NextPacketIn.Milliseconds()
+	c.state.DamagedAfter = progress.DamagedAfter
 }
 
 // watch ends the replay in the state once player has ended by itself. A

@@ -370,6 +370,15 @@ export function ReplayControlPanel() {
             </Alert>
           )}
 
+          {replayStatus?.damagedAfter !== undefined && (
+            <Alert tone="warning">
+              {t('traffic.page.replayDamaged', {
+                file: replayStatus.file,
+                packet: replayStatus.damagedAfter,
+              })}
+            </Alert>
+          )}
+
           {replayStatus?.error && (
             <Alert tone="error">
               {t('traffic.page.replayEndedEarly', {

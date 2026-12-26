@@ -511,6 +511,7 @@
       "tabConversations": "Conversations",
       "tabPackets": "Packets",
       "tabStats": "Statistics",
+      "damagedNotice": "The file is damaged after packet {{packet}}; the rest is missing.",
       "truncatedNotice": "Showing the first {{shown}} packets. This capture holds more than the analyzer lists; the statistics below still cover the whole file.",
       "uploadFailed": "Upload failed"
     },
@@ -1345,6 +1346,7 @@
       "replayEndedEarly": "The replay of {{file}} ended early: {{error}}",
       "replayNotEthernet_one": "{{count}} packet of {{file}} was left out: only Ethernet packets can be replayed.",
       "replayNotEthernet_other": "{{count}} packets of {{file}} were left out: only Ethernet packets can be replayed.",
+      "replayDamaged": "{{file}} is damaged after packet {{packet}}; the rest is missing.",
       "replayPause": "The capture pauses here. Next packet in {{time}}.",
       "replayFileLabel": "PCAP File",
       "replayFileOption": "{{name}} ({{size}} KB)",

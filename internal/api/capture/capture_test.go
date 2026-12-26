@@ -252,6 +252,9 @@ func TestAnalyzeKeepsThePacketsBeforeACutOffOne(t *testing.T) {
 	if len(result.Packets) != 2 {
 		t.Fatalf("packets = %d, want the 2 whole ones", len(result.Packets))
 	}
+	if result.DamagedAfter == nil || *result.DamagedAfter != 2 {
+		t.Errorf("damaged after = %v, want 2", result.DamagedAfter)
+	}
 }
 
 // The file holds an Ethernet frame without a time, one at 1000 s and, from a

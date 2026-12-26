@@ -14,8 +14,8 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ReplayState } from '../api/api-response-types';
 import { startReplay } from '../api/client';
+import i18n from '../i18n';
 import { renderWithResources as render } from '../test/renderWithResources';
-import '../i18n';
 import { ReplayControlPanel } from './ReplayControlPanel';
 
 const fetchLibraryPcaps = vi.fn();
@@ -139,6 +139,20 @@ describe('ReplayControlPanel — live progress', () => {
         '1 packet of sample.pcap was left out: only Ethernet packets can be replayed.',
       ),
     ).toBeVisible();
+  });
+
+  it.each([
+    ['en', 'sample.pcap is damaged after packet 3; the rest is missing.'],
+    ['es', 'sample.pcap está dañado después del paquete 3; falta el resto.'],
+  ])('says in %s that the file is damaged', async (language, notice) => {
+    fetchReplayStatus.mockResolvedValue({ ...runningWithProgress, damagedAfter: 3 });
+    render(<ReplayControlPanel />);
+    try {
+      await i18n.changeLanguage(language);
+      expect(await screen.findByText(notice)).toBeVisible();
+    } finally {
+      await i18n.changeLanguage('en');
+    }
   });
 
   it('sends the rate/loop/filter fields on start', async () => {

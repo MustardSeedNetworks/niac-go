@@ -54,6 +54,7 @@ func fullReplayState() ReplayState {
 
 		PacketsNotEthernet: 5,
 		NextPacketMs:       90000,
+		DamagedAfter:       new(12),
 	}
 }
 
@@ -76,7 +77,8 @@ const fullReplayStateJSON = `{
   "passes": 2,
   "packetsFiltered": 7,
   "packetsNotEthernet": 5,
-  "nextPacketMs": 90000
+  "nextPacketMs": 90000,
+  "damagedAfter": 12
 }
 `
 

@@ -225,6 +225,8 @@ export interface ReplayState {
   packetsNotEthernet: number;
   /** What is left of a long pause in the capture; omitted outside of one. */
   nextPacketMs?: number;
+  /** How many packets could be read of a damaged file; omitted for a whole one. */
+  damagedAfter?: number;
   /** Why the last replay ended before its last pass. */
   error?: string;
 }

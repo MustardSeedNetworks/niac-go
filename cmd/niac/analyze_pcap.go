@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"time"
@@ -21,6 +22,8 @@ type pcapSummary struct {
 	CapturedAt  time.Time         `json:"captured_at"     yaml:"captured_at"`
 	ProtocolMap map[string]int    `json:"protocols"       yaml:"protocols"`
 	Notes       map[string]string `json:"notes,omitempty" yaml:"notes,omitempty"`
+	// DamagedAfter is how many packets could be read of a damaged file.
+	DamagedAfter *int `json:"damagedAfter,omitempty" yaml:"damagedAfter,omitempty"`
 	// PacketList is populated only with --packets. Omitted otherwise so the
 	// summary output a script already parses is unchanged.
 	PacketList []pcapPacketLine `json:"packetList,omitempty" yaml:"packetList,omitempty"`
@@ -97,6 +100,9 @@ func runAnalyzePcap(args []string, options *analyzePcapOptions) error {
 		_, _ = os.Stdout.WriteString(string(data) + "\n")
 	default:
 		fmt.Fprintf(os.Stdout, "File: %s\nPackets: %d\n", summary.File, summary.Packets)
+		if summary.DamagedAfter != nil {
+			fmt.Fprintln(os.Stdout, &capture.DamagedError{Packets: *summary.DamagedAfter})
+		}
 		for proto, count := range summary.ProtocolMap {
 			fmt.Fprintf(os.Stdout, "  %s: %d\n", proto, count)
 		}
@@ -148,7 +154,9 @@ func summarizePCAP(filename string, list bool) (*pcapSummary, error) {
 			Summary:  text,
 		})
 	})
-	if err != nil {
+	if damaged, ok := errors.AsType[*capture.DamagedError](err); ok {
+		summary.DamagedAfter = &damaged.Packets
+	} else if err != nil {
 		return nil, fmt.Errorf("open pcap: %w", err)
 	}
 

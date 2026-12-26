@@ -267,6 +267,8 @@ type ReplayState struct {
 	PacketsNotEthernet uint64 `json:"packetsNotEthernet"`
 	// NextPacketMs is what is left of a long pause in the capture.
 	NextPacketMs int64 `json:"nextPacketMs,omitempty"`
+	// DamagedAfter is how many packets could be read of a damaged file.
+	DamagedAfter *int `json:"damagedAfter,omitempty"`
 	// Error is why the last replay ended before its last pass; omitted while
 	// one runs and after one that finished or was stopped.
 	Error string `json:"error,omitempty"`

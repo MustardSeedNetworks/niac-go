@@ -16,7 +16,8 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import '../i18n';
+import i18n from '../i18n';
+import { ToastProvider } from '../ui/Toast';
 import { PcapAnalyzerPage } from './PcapAnalyzerPage';
 
 const uploadPcapWithProgress = vi.fn();
@@ -116,5 +117,48 @@ describe('PcapAnalyzerPage — cancelling an upload', () => {
 
     expect(uploadSignal?.aborted).toBe(true);
     expect(showError).not.toHaveBeenCalled();
+  });
+});
+
+describe('PcapAnalyzerPage — a damaged file', () => {
+  it.each([
+    ['en', 'The file is damaged after packet 0; the rest is missing.'],
+    ['es', 'El archivo está dañado después del paquete 0; falta el resto.'],
+  ])('says so in %s', async (language, notice) => {
+    uploadPcapWithProgress.mockReset().mockResolvedValue({ success: true, analysisId: 'a' });
+    fetchPcapAnalysis.mockReset().mockResolvedValue({
+      filename: 'sample.pcap',
+      fileSize: 2,
+      packets: [],
+      damagedAfter: 0,
+      stats: {
+        totalPackets: 0,
+        totalBytes: 0,
+        timeRange: { start: '', end: '', durationMs: 0 },
+        protocols: {},
+        topSources: [],
+        topDestinations: [],
+      },
+    });
+    const user = userEvent.setup();
+    render(
+      <MemoryRouter>
+        <ToastProvider>
+          <PcapAnalyzerPage />
+        </ToastProvider>
+      </MemoryRouter>,
+    );
+    const input = document.querySelector('input[type="file"]') as HTMLInputElement;
+    await user.upload(
+      input,
+      new File(['xx'], 'sample.pcap', { type: 'application/vnd.tcpdump.pcap' }),
+    );
+    await user.click(screen.getByRole('button', { name: 'Analyze PCAP' }));
+    try {
+      await i18n.changeLanguage(language);
+      expect(await screen.findByText(notice)).toBeVisible();
+    } finally {
+      await i18n.changeLanguage('en');
+    }
   });
 });

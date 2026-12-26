@@ -12,6 +12,7 @@ import (
 	"github.com/MustardSeedNetworks/roots/pkg/apierr"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/api/capture"
+	"github.com/MustardSeedNetworks/niac-go/internal/capture/capturetest"
 	"github.com/MustardSeedNetworks/niac-go/internal/logging"
 	"github.com/MustardSeedNetworks/niac-go/internal/protocols"
 
@@ -20,14 +21,15 @@ import (
 
 // newLoopbackCaptureServer builds a test server whose stack has a real
 // capture engine attached to the loopback interface, so BPF filter
-// validation exercises the actual libpcap compiler. Skips when no
-// loopback interface is available or when running under CI (same
-// convention as internal/capture's engine tests).
+// validation exercises the actual libpcap compiler. Skips where that cannot be
+// opened, except in CI's privileged job, which sets NIAC_RAWSOCKET_TESTS.
 func newLoopbackCaptureServer(t *testing.T) *Server {
 	t.Helper()
+	capturetest.NeedLibrary(t)
 
-	if os.Getenv("CI") != "" {
-		t.Skip("Skipping test in CI environment (requires packet capture privileges)")
+	skipf := t.Skipf
+	if os.Getenv("NIAC_RAWSOCKET_TESTS") != "" {
+		skipf = t.Fatalf
 	}
 
 	var iface string
@@ -41,12 +43,12 @@ func newLoopbackCaptureServer(t *testing.T) *Server {
 	}
 
 	if iface == "" {
-		t.Skip("No loopback interface found")
+		skipf("No loopback interface found")
 	}
 
 	engine, err := captureengine.New(iface, 0)
 	if err != nil {
-		t.Skipf("Cannot create capture engine: %v", err)
+		skipf("Cannot create capture engine: %v", err)
 	}
 
 	t.Cleanup(engine.Close)
@@ -136,6 +138,6 @@ func TestHandleCaptureFilterSetValidClearsError(t *testing.T) {
 	server.handleCaptureFilter(rec, req)
 
 	if rec.Code != http.StatusOK {
-		t.Skipf("valid filter rejected on this platform/interface: %s", rec.Body.String())
+		t.Fatalf("valid filter rejected: %s", rec.Body.String())
 	}
 }

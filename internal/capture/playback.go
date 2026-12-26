@@ -74,6 +74,8 @@ type PlaybackEngine struct {
 	packetsNotEthernet atomic.Uint64
 	// nextSend is when a long pause in the capture ends, nil outside of one.
 	nextSend atomic.Pointer[time.Time]
+	// damagedAfter is how many packets could be read of a damaged file, else nil.
+	damagedAfter atomic.Pointer[int]
 
 	// now returns the current time. It is a field so the pacing tests can drive
 	// the delay arithmetic from a fixed clock and assert exact durations rather
@@ -112,6 +114,8 @@ type PlaybackProgress struct {
 	PacketsNotEthernet uint64
 	// NextPacketIn is what is left of a long pause in the capture, else 0.
 	NextPacketIn time.Duration
+	// DamagedAfter is how many packets could be read of a damaged file, else nil.
+	DamagedAfter *int
 }
 
 // NewPlaybackEngine creates a new PCAP playback engine.
@@ -150,6 +154,7 @@ func (p *PlaybackEngine) Progress() PlaybackProgress {
 		PacketsFiltered:    p.packetsFiltered.Load(),
 		PacketsNotEthernet: p.packetsNotEthernet.Load(),
 		NextPacketIn:       nextPacketIn,
+		DamagedAfter:       p.damagedAfter.Load(),
 	}
 }
 
@@ -187,6 +192,7 @@ func (p *PlaybackEngine) Start() error {
 	// Recreate stopChan so Start→Stop→Start is safe.
 	p.stopChan = make(chan struct{})
 	p.passes.Store(0)
+	p.damagedAfter.Store(nil)
 	p.err = nil
 	p.bpfVM = filterVM
 	p.mu.Unlock()
@@ -328,9 +334,6 @@ func (p *PlaybackEngine) playOnce() error {
 	)
 
 	err := p.forEachPacket(func(pkt PlaybackPacket) bool {
-		if p.isStopped() {
-			return true
-		}
 		// Drop packets the BPF filter rejects before they affect timing or
 		// counters — timing is relative to the first *sent* packet.
 		if !p.matchesFilter(pkt.Data) {
@@ -592,26 +595,53 @@ func linkTypeOf(reader packetReader, info gopacket.CaptureInfo) layers.LinkType 
 	return reader.LinkType()
 }
 
+// DamagedError says that a capture file is cut off or holds a record that cannot
+// be read. What came before it counts.
+type DamagedError struct {
+	Packets int // read before it
+	cause   error
+}
+
+func (e *DamagedError) Error() string {
+	return fmt.Sprintf("The file is damaged after packet %d; the rest is missing.", e.Packets)
+}
+
+func (e *DamagedError) Unwrap() error { return e.cause }
+
 // ReadPackets calls fn with every packet of a pcap or pcapng file and the link
-// type it was captured on.
-// A damaged or cut-off record ends the file: what came before it counts.
+// type it was captured on. It returns a *DamagedError if it could not read all.
 func ReadPackets(f io.ReadSeeker, fn func([]byte, gopacket.CaptureInfo, layers.LinkType)) error {
 	reader, err := newPacketReader(f)
 	if err != nil {
 		return err
 	}
-	for data, info, readErr := reader.ReadPacketData(); readErr == nil; data, info, readErr = reader.ReadPacketData() {
+	return readPackets(reader, func(data []byte, info gopacket.CaptureInfo) bool {
 		fn(data, info, linkTypeOf(reader, info))
+		return false
+	})
+}
+
+// readPackets calls fn with every packet until fn returns true.
+func readPackets(reader packetReader, fn func([]byte, gopacket.CaptureInfo) bool) error {
+	for read := 0; ; read++ {
+		data, info, err := reader.ReadPacketData()
+		switch {
+		case errors.Is(err, io.EOF) && info.CaptureLength == 0:
+			return nil
+		case err != nil: // with a length, the file ends right after a record's header
+			return &DamagedError{Packets: read, cause: err}
+		case fn(data, info):
+			return nil
+		}
 	}
-	return nil
 }
 
 // forEachPacket streams the configured PCAP file, invoking fn for each Ethernet packet
 // as it is read — never holding more than one packet, so replay memory is
-// independent of file size. fn returns true to stop early (e.g. on the stop
-// signal). It returns an error only when the file cannot be opened or its
-// header cannot be read; a malformed/truncated trailing packet stops the read
-// and replays the valid prefix (logged), matching the previous behaviour.
+// independent of file size. It ends early when fn returns true or on the stop
+// signal. It returns an error only when the file cannot be opened or its
+// header cannot be read; a damaged file is replayed up to the damage, which
+// Progress reports.
 func (p *PlaybackEngine) forEachPacket(fn func(PlaybackPacket) bool) error {
 	f, err := p.openPCAPFile()
 	if err != nil {
@@ -624,33 +654,22 @@ func (p *PlaybackEngine) forEachPacket(fn func(PlaybackPacket) bool) error {
 		return fmt.Errorf("failed to open PCAP file: %w", err)
 	}
 
-	var read int
-	for {
-		data, ci, readErr := reader.ReadPacketData()
-		if readErr != nil {
-			// EOF is the normal terminator. A malformed/truncated trailing
-			// packet stops the read and replays what was read so far — logged.
-			if !errors.Is(readErr, io.EOF) {
-				p.logError("stopped PCAP read at unreadable packet", "error", readErr, "read", read)
-			}
-			break
+	err = readPackets(reader, func(data []byte, info gopacket.CaptureInfo) bool {
+		if p.isStopped() {
+			return true
 		}
-
-		if linkTypeOf(reader, ci) != layers.LinkTypeEthernet {
+		if linkTypeOf(reader, info) != layers.LinkTypeEthernet {
 			p.packetsNotEthernet.Add(1)
-			continue
+			return false
 		}
-
-		// Copy: pcapgo may reuse the backing array on the next read.
-		buf := make([]byte, len(data))
-		copy(buf, data)
-		read++
-		if fn(PlaybackPacket{Data: buf, Timestamp: ci.Timestamp}) {
-			break
-		}
+		return fn(PlaybackPacket{Data: data, Timestamp: info.Timestamp})
+	})
+	if damaged, ok := errors.AsType[*DamagedError](err); ok {
+		p.damagedAfter.Store(&damaged.Packets)
+		p.logError("PCAP file is damaged", "file", p.config.FileName, "read", damaged.Packets, "error", damaged.cause)
+		return nil
 	}
-
-	return nil
+	return err
 }
 
 // calculatePacketDelay calculates how long to wait before sending a packet

@@ -119,3 +119,21 @@ func TestStatusAfterReplayFails(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestStatusNamesADamagedFile(t *testing.T) {
+	path := writeTestPCAP(t, 3)
+	info, err := os.Stat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = os.Truncate(path, info.Size()-1); err != nil {
+		t.Fatal(err)
+	}
+	c := replay.New(&recordingSender{}, 0)
+	start(t, c, replay.Request{File: path, RateMode: string(config.RateTopspeed)})
+	waitUntil(t, "the replay to end", func() bool { return !c.Status().Running })
+	state := c.Status()
+	if state.DamagedAfter == nil || *state.DamagedAfter != 2 || state.PacketsSent != 2 {
+		t.Errorf("damaged after = %v, sent = %d, want 2 and 2", state.DamagedAfter, state.PacketsSent)
+	}
+}

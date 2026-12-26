@@ -32,6 +32,8 @@ export interface PcapAnalysisResult {
    * disagree with no explanation.
    */
   truncated?: boolean;
+  /** How many packets could be read of a damaged file; omitted for a whole one. */
+  damagedAfter?: number;
   /**
    * The daemon stopped attaching dissection trees part-way through a large
    * capture; later packets keep their columns but have no details or fields.

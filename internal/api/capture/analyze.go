@@ -3,6 +3,7 @@ package capture
 import (
 	"bytes"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"sort"
 	"time"
@@ -124,7 +125,9 @@ func Analyze(data []byte, filename string) (*AnalysisResult, error) {
 
 		collector.recordPacket(pkt, info.Timestamp)
 	})
-	if readErr != nil {
+	if damaged, ok := errors.AsType[*capture.DamagedError](readErr); ok {
+		result.DamagedAfter = &damaged.Packets
+	} else if readErr != nil {
 		return nil, fmt.Errorf("open pcap: %w", readErr)
 	}
 

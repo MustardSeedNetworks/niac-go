@@ -883,6 +883,18 @@ jobs:
         run: |
           "$GITHUB_WORKSPACE/capture-rawsocket.test" -test.v
 
+      # These need a live handle too, so the unprivileged jobs skip them.
+      - name: Run the capture filter tests of the API
+        shell: bash # fails when the tests in the pipe do
+        env:
+          NIAC_RAWSOCKET_TESTS: "1"
+        working-directory: internal/api
+        run: |
+          go test -c -o "$GITHUB_WORKSPACE/api.test" .
+          sudo setcap cap_net_raw,cap_net_admin+eip "$GITHUB_WORKSPACE/api.test"
+          "$GITHUB_WORKSPACE/api.test" -test.v -test.run '^TestHandleCaptureFilterSet' | tee "$RUNNER_TEMP/filter.log"
+          grep -q '^--- PASS: TestHandleCaptureFilterSetValidClearsError' "$RUNNER_TEMP/filter.log"
+
   # ===========================================================================
   # Real daemon on a real interface (Linux, explicit capabilities)
   # ===========================================================================

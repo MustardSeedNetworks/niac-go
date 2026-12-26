@@ -66,6 +66,9 @@ type AnalysisResult struct {
 	// does not. Surfacing it is the difference between a short list and a
 	// silently wrong one.
 	Truncated bool `json:"truncated"`
+	// DamagedAfter is how many packets could be read of a damaged file. The
+	// rest of it is missing here.
+	DamagedAfter *int `json:"damagedAfter,omitempty"`
 	// TreesTruncated reports that rows past a point carry no dissection tree
 	// because the analysis hit its tree memory budget.
 	TreesTruncated bool   `json:"treesTruncated,omitempty"`

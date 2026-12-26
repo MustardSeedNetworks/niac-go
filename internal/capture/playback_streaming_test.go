@@ -1,6 +1,8 @@
 package capture
 
 import (
+	"bytes"
+	"errors"
 	"os"
 	"path/filepath"
 	"testing"
@@ -113,6 +115,52 @@ func TestPlaybackEngine_ForEachPacket_TruncatedTrailer(t *testing.T) {
 	}
 	if len(packets) != valid {
 		t.Fatalf("replayed %d packets from truncated capture, want %d (valid prefix)", len(packets), valid)
+	}
+	if got := pb.Progress().DamagedAfter; got == nil || *got != valid {
+		t.Errorf("damaged after = %v, want %d", got, valid)
+	}
+}
+
+// Nothing but the record's header is left of the last packet.
+func TestReadPacketsReportsAFileCutOffAfterARecordHeader(t *testing.T) {
+	data, err := os.ReadFile(createTestPCAPFile(t, 1))
+	if err != nil {
+		t.Fatal(err)
+	}
+	const fileHeader, recordHeader = 24, 16
+	err = ReadPackets(bytes.NewReader(data[:fileHeader+recordHeader]),
+		func([]byte, gopacket.CaptureInfo, layers.LinkType) { t.Error("got a packet") })
+	if damaged, ok := errors.AsType[*DamagedError](err); !ok || damaged.Packets != 0 {
+		t.Errorf("err = %v, want damaged after 0", err)
+	}
+}
+
+// Packets that are not sent must not keep a stopped playback reading.
+func TestPlaybackStopsAmongPacketsItSkips(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "raw.pcap")
+	file, err := os.Create(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	writer := pcapgo.NewWriter(file)
+	if err = writer.WriteFileHeader(1600, layers.LinkTypeRaw); err != nil {
+		t.Fatal(err)
+	}
+	for range 3 {
+		if err = writer.WritePacket(gopacket.CaptureInfo{CaptureLength: 20, Length: 20}, make([]byte, 20)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err = file.Close(); err != nil {
+		t.Fatal(err)
+	}
+	pb := NewPlaybackEngine(&recordingSender{}, &config.CapturePlayback{FileName: path}, 0)
+	close(pb.stopChan)
+	if _, err = collectPlayback(pb); err != nil {
+		t.Fatal(err)
+	}
+	if got := pb.Progress().PacketsNotEthernet; got != 0 {
+		t.Errorf("read %d packets after the stop", got)
 	}
 }
 
