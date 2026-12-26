@@ -132,7 +132,7 @@ func TestWalkReplayFidelity(t *testing.T) {
 	paths := starterWalkPaths(t)
 	// A corpus run is a report, not a gate: the baseline below is the shipped
 	// eighteen, and the 745-walk corpus has no per-walk entry to ratchet
-	// against. It runs in the ubuntu nightly, where the finding is the report.
+	// against. It runs by hand, where the finding is the report.
 	_, corpus := os.LookupEnv("NIAC_WALK_CORPUS")
 
 	reports := make([]FidelityReport, 0, len(paths))
@@ -200,7 +200,7 @@ func assertFidelity(t *testing.T, name string, report FidelityReport, corpus boo
 
 // starterWalkPaths returns the walks under test: the 18 shipped ones by
 // default, or the off-repo corpus when NIAC_WALK_CORPUS points at it. The
-// corpus is 745 sanitized walks and runs in the ubuntu nightly, not per-PR.
+// corpus is 745 sanitized walks and runs by hand, not in CI.
 func starterWalkPaths(t *testing.T) []string {
 	t.Helper()
 

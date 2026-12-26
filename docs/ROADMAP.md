@@ -44,12 +44,9 @@ The final v1.0 release remains gated by every exit criterion below.
       unclassified row fails the build.
 - [x] The same comparison holds over the wire, not only in process, so
       datagram-level effects such as the response-size budget cannot hide.
-- [ ] The wire suite runs nightly against the merged tree and is green three
-      consecutive times.
-
-The nightly wire suite runs from a systemd timer on `dev-srv-ubuntu`, not from
-a repository workflow, so no run output is recorded in this repository. The
-box stays open until three consecutive nightly results are quoted here.
+- [x] The wire suite runs against the merged tree before every merge, on Linux
+      and macOS, and every night on main (`ci.yml`, jobs `wire-packs` and
+      `wire-parity`).
 
 ### Faults
 

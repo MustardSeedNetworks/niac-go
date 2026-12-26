@@ -16,6 +16,9 @@
 
 name: CI
 
+# nightly-start.yml finds the night's run by this name.
+run-name: ${{ inputs.nightly == true && 'Nightly full suite' || '' }}
+
 on:
   pull_request:
     branches: [main]
@@ -25,6 +28,14 @@ on:
   merge_group:
   workflow_dispatch:
     inputs:
+      full:
+        description: Run every job, as the nightly run does, instead of what the last commit changed.
+        type: boolean
+        default: false
+      nightly:
+        description: Set by nightly-start.yml only. Runs every job, and a failure holds releases.
+        type: boolean
+        default: false
       update-snapshots:
         description: Rewrite the ui-visual screenshot baselines and upload them as an artifact.
         type: boolean
@@ -76,9 +87,10 @@ jobs:
   # Path filter — classifies which areas changed so downstream jobs can skip
   # ===========================================================================
   # The matcher is scripts/ci-changes.py in the pinned .github commit. On
-  # merge_group every declared filter is true: the queue has no PR base to
-  # diff against. pull_request still filters. id-token: write is how that
-  # workflow reads its own commit; without it the job fails closed.
+  # merge_group, `full` and `nightly` every declared filter is true: those runs
+  # are the full suite. pull_request and a plain dispatch still filter.
+  # id-token: write is how that workflow reads its own commit; without it the
+  # job fails closed.
   # workflow_dispatch diffs the parent commit. A missing parent lists every
   # tracked file, so a manual run does not silently skip the suite.
   changes:
@@ -88,22 +100,20 @@ jobs:
       id-token: write
     uses: MustardSeedNetworks/.github/.github/workflows/ci-changes.yml@6f5bdc6946a16439c7b0636255857c6c3efc0880 # v1.42.0
     with:
+      full: ${{ inputs.full == true }}
       filters: |
         # Paths that run the PR-skipped jobs (race, E2E) without the full-ci
-        # label: the CI definition itself, the E2E suite, and the shared UI,
-        # shell and auth code every flow passes through. A label added after
-        # the PR opens does not trigger a run, so the path decides at open
-        # (support plan G-26).
+        # label: the CI definition and the E2E setup, which only a full run
+        # tests. A changed spec and product code wait for the merge queue, which
+        # runs the same jobs (owner decision 2026-12-22); run the spec you change
+        # yourself. A label added after the PR opens does not trigger a run, so
+        # the path decides at open (support plan G-26).
         full_ci:
           - '.github/workflows/ci.yml'
           - '.github/actions/**'
           - 'ui/e2e/**'
+          - '!ui/e2e/**/*.spec.ts'
           - 'ui/playwright*.config.ts'
-          - 'ui/src/*.tsx'
-          - 'ui/src/app/**'
-          - 'ui/src/ui/**'
-          - 'ui/src/contexts/**'
-          - 'internal/auth/**'
         windows_go:
           - '**/*_windows.go'
           - '**/*_windows*_test.go'
@@ -114,8 +124,19 @@ jobs:
           - 'go.sum'
           - 'Makefile'
           - 'mk/**'
+          # Compiled into the program, or read by its tests.
+          - 'cmd/niac-mib-facts/**'
+          - 'internal/mibfacts/**'
+          - 'internal/oui/data/**'
+          - 'internal/packwalks/walks/**'
+          - 'internal/templates/builtin/**'
+          - 'internal/**/testdata/**'
         frontend:
           - 'ui/**'
+          # The UI's tests read these.
+          - 'internal/api/testdata/authored_devices/**'
+          - 'internal/converter/testdata/**'
+          - 'internal/wiretest/testdata/resource-pressure.yaml'
           - 'internal/i18n/locales/**'
           - 'scripts/i18n/**'
         c:
@@ -341,9 +362,6 @@ jobs:
 
         # Generated SNMP walks — representable speeds and memory pools
         python3 scripts/test_generate_modern_walk.py
-
-        # Wire nightly runner — reject stale or dirty checkouts
-        python3 scripts/test-wire-nightly.py
 
         # deploy-validate — probe the address the daemon bound
         python3 scripts/test-listen-url.py
@@ -1241,6 +1259,8 @@ jobs:
   # English and Spanish at 1280px and 390px. Skipped on pull_request by the
   # reusable workflow.
   ui-visual:
+    needs: [changes]
+    if: github.event_name != 'pull_request' || needs.changes.outputs.frontend == 'true'
     permissions:
       contents: read
     uses: MustardSeedNetworks/.github/.github/workflows/ui-visual.yml@6f5bdc6946a16439c7b0636255857c6c3efc0880 # v1.42.0
@@ -1865,30 +1885,55 @@ jobs:
     # runs when an upstream job failed, and stays quiet when the run was
     # cancelled.
     if: ${{ !cancelled() }}
+    permissions:
+      contents: read
+      statuses: write # the Full Suite status
     steps:
       - name: Verify upstream results
         env:
           RESULTS: ${{ toJSON(needs) }}
-          EVENT_NAME: ${{ github.event_name }}
+          FULL: ${{ needs.changes.outputs.full }}
         run: |
           echo "Upstream job results:"
           echo "$RESULTS" | jq '.'
-          # The race detector, browser E2E and ui-visual run only in the merge
-          # queue (a PR opts the first two in with the full-ci label), and the
-          # macOS wire leg and its parity diff run only there. A skip is fine on
-          # a PR, but in the queue every path filter is true, so a skip there
-          # means a broken `if` and would let code land untested.
-          if [ "$EVENT_NAME" = "merge_group" ]; then
-            for job in race-1 race-2 race-3 e2e ui-visual windows-package windows-install wire-packs wire-parity; do
-              result=$(echo "$RESULTS" | jq -r --arg job "$job" '.[$job].result // "missing"')
-              if [ "$result" != "success" ]; then
-                echo "::error::$job must succeed in the merge queue, got $result."
-                exit 1
-              fi
-            done
+          # A pull request skips the race detector, the browser tests and whatever
+          # its paths cannot affect. In the merge queue, the nightly run and a full
+          # dispatch every path filter is true, so a skip there means a broken `if`
+          # and would let code land untested. Two jobs only apply to one event:
+          # dependency review diffs a PR, freshness checks a queue entry.
+          if [ "$FULL" = "true" ]; then
+            skipped=$(echo "$RESULTS" | jq -r 'to_entries[]
+              | select(.value.result != "success" and (.key | IN("dependency-review", "release-pr-freshness") | not))
+              | "\(.key)=\(.value.result)"')
+            if [ -n "$skipped" ]; then
+              echo "::error::The full suite must run and pass every job. Not passed: $(echo "$skipped" | tr '\n' ' ')"
+              exit 1
+            fi
           fi
           if ! echo "$RESULTS" | jq -e 'to_entries | map(.value.result) | all(. == "success" or . == "skipped")' >/dev/null; then
             echo "::error::One or more required CI jobs failed or were cancelled."
             exit 1
           fi
           echo "All required CI jobs passed (or were intentionally skipped)."
+
+      # release.yml ships only a commit that carries this as a success. A nightly
+      # run counts even when the changes job failed and reported nothing. A run
+      # that rewrites the screenshots does not compare them, so it never counts.
+      - name: Mark the full suite's result
+        if: ${{ !cancelled() && inputs.update-snapshots != true && (needs.changes.outputs.full == 'true' || inputs.nightly == true) }}
+        uses: MustardSeedNetworks/.github/.github/actions/full-suite@6f5bdc6946a16439c7b0636255857c6c3efc0880 # v1.42.0
+        with:
+          result: ${{ job.status }}
+
+  # Opens the issue that holds releases when the nightly run fails, and closes it
+  # when one passes. A person's own run changes nothing here.
+  nightly-issue:
+    needs: [changes, ci-complete]
+    if: ${{ !cancelled() && inputs.nightly == true }}
+    permissions:
+      contents: read
+      issues: write
+    uses: MustardSeedNetworks/.github/.github/workflows/nightly-issue.yml@6f5bdc6946a16439c7b0636255857c6c3efc0880 # v1.42.0
+    with:
+      result: ${{ needs.ci-complete.result }}
+      full: ${{ needs.changes.outputs.full == 'true' }}

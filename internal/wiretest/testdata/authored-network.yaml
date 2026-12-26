@@ -2,7 +2,7 @@
 #
 # ui/e2e/three-way-authoring.spec.ts authors this same network three ways --
 # uploaded YAML, the device editor, and the wizard from empty -- asserting each
-# route produces its devices, addresses, link and SNMP. The nightly wire suite
+# route produces its devices, addresses, link and SNMP. The wire suite
 # replays this file, so the shape those surfaces produce is checked on the wire
 # and not only as a saved config.
 #

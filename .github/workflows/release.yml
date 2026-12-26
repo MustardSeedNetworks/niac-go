@@ -99,6 +99,7 @@ jobs:
     permissions:
       checks: read
       contents: read
+      statuses: read
     steps:
       # The condition is on the step, not the job. A job-level `if:` that
       # evaluated false would leave this SKIPPED, and a skipped `needs:` entry
@@ -121,6 +122,22 @@ jobs:
             exit 1
           fi
           echo "CI Complete succeeded for ${GITHUB_SHA}"
+
+      # CI Complete also passes when path filters skipped jobs. A release needs
+      # every job to have run on its own commit (msn-plans DELIVERY.md).
+      - name: Assert the full suite passed on this commit
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          state=$(gh api "repos/${GITHUB_REPOSITORY}/commits/${GITHUB_SHA}/status" \
+            --jq '[.statuses[] | select(.context == "Full Suite") | .state] | first // "missing"')
+          if [ "$state" != success ]; then
+            echo "::error::The 'Full Suite' status on ${GITHUB_SHA} is ${state}. Refusing to release a commit the full suite has not passed on."
+            exit 1
+          fi
+          echo "The full suite passed on ${GITHUB_SHA}"
 
   # =========================================================================
   # UI build — done outside the goreleaser-cross container because that
