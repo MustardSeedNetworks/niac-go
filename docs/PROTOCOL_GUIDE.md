@@ -879,10 +879,15 @@ These are open over IPv4 and IPv6:
 - `mysql`, `postgresql` and `mssql` greet a client as MySQL 8.0, PostgreSQL and
   SQL Server 2022 do, with the device's certificate if the client wants TLS, and
   refuse every login. NIAC writes neither the name nor the password to its log.
+- `ldap` and `ldaps` answer a client that signs in without a name and tell it about
+  the server (the root DSE). Every login is refused, and there are no entries.
+  `ldap` can switch to TLS (StartTLS).
+- `rtsp` describes one H.264 stream but sends no video: setting the stream up is
+  refused.
+- `opcua` answers the first message (`Hello`) and refuses to open a secure channel.
 
-On the other ports, open over IPv4 only, NIAC accepts the connection and answers
-simple health checks. It does not simulate the service itself, and on `ldaps` it
-does not complete a TLS handshake.
+`smb` is open over IPv4 only. NIAC accepts the connection there and answers simple
+health checks, but does not simulate the service itself.
 
 A closed port refuses every segment with a reset, over IPv4 and IPv6, as a real
 host does.
