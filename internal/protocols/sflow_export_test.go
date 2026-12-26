@@ -528,7 +528,13 @@ func TestASilentCollectorIsReportedOnceForManyDevices(t *testing.T) {
 		time.Sleep(time.Minute)
 		stack.Stop()
 	})
-	if warnings := strings.Count(logs.String(), "192.0.2.50") - strings.Count(logs.String(), "sFlow export is on"); warnings != 1 {
+	if warnings := strings.Count(
+		logs.String(),
+		"192.0.2.50",
+	) - strings.Count(
+		logs.String(),
+		"sFlow export is on",
+	); warnings != 1 {
 		t.Errorf("a silent collector was named in %d warnings, want 1:\n%s", warnings, logs)
 	}
 }
