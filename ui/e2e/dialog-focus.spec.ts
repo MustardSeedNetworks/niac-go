@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { sidebar } from './support/sidebar';
 
 /**
  * The password field is disabled while the password is checked, and a browser
@@ -54,4 +55,36 @@ test('Escape and Tab still work in the update dialog after a refused password', 
   await refuse();
   await page.keyboard.press('Tab');
   await expect(dialog.locator(':focus')).toHaveCount(1);
+});
+
+/**
+ * Closing a toast removes the button that had the focus. The dialog under it
+ * must have the focus again, or Escape and Tab no longer reach it. The failed
+ * request is held until help is open, so the toast appears over it.
+ */
+test('Escape and Tab still work in help after a toast over it is closed', async ({ page }) => {
+  const help = page.getByRole('dialog');
+  const closeToast = page.getByTestId('toast-viewport').getByRole('button').first();
+  const helpWithClosedToast = async () => {
+    const held = Promise.withResolvers<void>();
+    await page.unrouteAll({ behavior: 'wait' });
+    await page.route('**/api/v1/alerts', async (route) => {
+      await held.promise;
+      await route.fulfill({ status: 500, json: { error: 'The daemon is busy.' } });
+    });
+    await page.goto('/alerts');
+    await sidebar(page).getByTestId('rail-help').click();
+    await expect(help).toBeVisible();
+    held.resolve();
+    await closeToast.click();
+    await expect(closeToast).toHaveCount(0);
+  };
+
+  await helpWithClosedToast();
+  await page.keyboard.press('Tab');
+  await expect(help.locator(':focus')).toHaveCount(1);
+
+  await helpWithClosedToast();
+  await page.keyboard.press('Escape');
+  await expect(help).toBeHidden();
 });
