@@ -9,6 +9,7 @@
    * Font Families
    * (v4 uses --font-* prefix to generate font-* utilities)
    * ======================================== */
+  --font-sans: "Manrope Variable", "Manrope", system-ui, sans-serif;
   --font-family-mono:
     "JetBrains Mono Variable", "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
   /* Tailwind's font-mono utility reads --font-mono; .figure reads the one above. */
