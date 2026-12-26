@@ -17,6 +17,11 @@ test('lists a running sibling in the rail and links to it', async ({ page }) => 
   );
 
   await page.goto('/');
+  // The rail draws what an earlier page load heard, so that no button moves.
+  await expect
+    .poll(() => page.evaluate(() => localStorage.getItem('msn-fleet-siblings')))
+    .toContain('stem');
+  await page.reload();
   const rail = sidebar(page);
   const trigger = rail.getByTestId('rail-apps');
   await expect(trigger).toBeVisible();
