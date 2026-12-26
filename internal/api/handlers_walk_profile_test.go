@@ -3,6 +3,7 @@ package api
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -197,6 +198,22 @@ func TestCapturedProfileRequiresReviewThenJoinsCatalog(t *testing.T) {
 	if profiles[len(profiles)-1].Role != "office-access" ||
 		profiles[len(profiles)-1].WalkName != "captured/reviewed.walk" {
 		t.Fatalf("captured profile missing from catalog: %+v", profiles)
+	}
+}
+
+// What only the walk itself can get wrong is refused in English, and without the words
+// that mark the kind of error.
+func TestProfileSaveRefusalLeavesOutTheMark(t *testing.T) {
+	err := scenario.SaveCustomProfile(t.TempDir(), scenario.DeviceProfile{
+		Role: "office-access", DeviceType: "switch", Vendor: "cisco", Model: "Catalyst 9300-48P",
+		Platform: "Cisco IOS XE", SysObjectID: strings.Repeat("1.", 500),
+	})
+	if !errors.Is(err, scenario.ErrInvalidProfile) {
+		t.Fatalf("SaveCustomProfile() error = %v, want ErrInvalidProfile", err)
+	}
+	details := capturedProfileSaveFailure(err, "office-access").Details
+	if len(details) != 1 || details[0].Reason != "sysObjectId is too long" {
+		t.Errorf("details = %+v, want only what is wrong", details)
 	}
 }
 

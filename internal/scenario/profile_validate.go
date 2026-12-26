@@ -5,12 +5,17 @@ import (
 	"regexp"
 	"strings"
 
+	"github.com/MustardSeedNetworks/roots/pkg/apierr"
+
 	"github.com/MustardSeedNetworks/niac-go/internal/deviceclass"
+	"github.com/MustardSeedNetworks/niac-go/internal/i18n"
 )
 
 var profileRoleRE = regexp.MustCompile(`^[a-z][a-z0-9-]{1,47}$`)
 
 const (
+	minProfileRole  = 2 // as profileRoleRE says
+	maxProfileRole  = 48
 	maxProfileSpeed = 400_000_000_000
 	maxProfileText  = 256
 	maxVendorText   = 64
@@ -38,27 +43,45 @@ func ValidateCustomProfile(profile DeviceProfile) error {
 
 func validateProfileIdentity(profile DeviceProfile) error {
 	if !profileRoleRE.MatchString(profile.Role) {
-		return fmt.Errorf("%w: role must be 2-48 lowercase letters, numbers, or hyphens", ErrInvalidProfile)
+		return i18n.FoundProfileRoleCharacters.Err(ErrInvalidProfile,
+			apierr.Values{"min": minProfileRole, "max": maxProfileRole})
 	}
-	if !validProfileDeviceType(profile.DeviceType) || !validProfileText(profile.Vendor, maxVendorText) ||
-		!validProfileText(profile.Model, maxModelText) || !validProfileText(profile.Platform, maxProfileText) ||
-		len(profile.Software) > maxProfileText || len(profile.SysObjectID) > maxProfileText {
-		return fmt.Errorf("%w: required profile fields are missing or too long", ErrInvalidProfile)
+	if !validProfileDeviceType(profile.DeviceType) {
+		return i18n.FoundProfileTypeUnknown.Err(ErrInvalidProfile, apierr.Values{"type": profile.DeviceType})
+	}
+	for _, text := range []struct {
+		field, value string
+		max          int
+	}{
+		{"vendor", profile.Vendor, maxVendorText},
+		{"model", profile.Model, maxModelText},
+		{"platform", profile.Platform, maxProfileText},
+	} {
+		if !validProfileText(text.value, text.max) {
+			return i18n.FoundProfileTextLength.Err(ErrInvalidProfile,
+				apierr.Values{"field": text.field, "max": text.max})
+		}
+	}
+	if len(profile.Software) > maxProfileText {
+		return i18n.FoundProfileSoftwareTooLong.Err(ErrInvalidProfile, apierr.Values{"max": maxProfileText})
+	}
+	if len(profile.SysObjectID) > maxProfileText {
+		return fmt.Errorf("%w: sysObjectId is too long", ErrInvalidProfile)
 	}
 	return nil
 }
 
 func validateProfileInterfaces(profile DeviceProfile) error {
-	if profile.InterfaceCount < 0 || profile.InterfaceCount > maxInterfaces {
-		return fmt.Errorf("%w: interface count must be between 0 and 4096", ErrInvalidProfile)
+	if profile.InterfaceCount > maxInterfaces || len(profile.Interfaces) > maxInterfaces {
+		return i18n.FoundProfileTooManyInterfaces.Err(ErrInvalidProfile, apierr.Values{"max": maxInterfaces})
 	}
-	if len(profile.Interfaces) > maxInterfaces ||
-		(len(profile.Interfaces) > 0 && len(profile.Interfaces) != profile.InterfaceCount) {
+	if profile.InterfaceCount < 0 ||
+		len(profile.Interfaces) > 0 && len(profile.Interfaces) != profile.InterfaceCount {
 		return fmt.Errorf("%w: interface inventory does not match interface count", ErrInvalidProfile)
 	}
-	for _, iface := range profile.Interfaces {
+	for index, iface := range profile.Interfaces {
 		if !validProfileInterface(iface) {
-			return fmt.Errorf("%w: interface inventory contains invalid data", ErrInvalidProfile)
+			return i18n.FoundProfileInterfaceInvalid.Err(ErrInvalidProfile, apierr.Values{"number": index + 1})
 		}
 	}
 	return nil

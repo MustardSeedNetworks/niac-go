@@ -112,7 +112,7 @@ func TestCapturedProfileEnrichmentRejectsExternalCommunityWalk(t *testing.T) {
 		},
 	}
 	enrichErr := server.enrichCapturedDraftProfile(cfg, &mutation)
-	if enrichErr == nil || !strings.Contains(enrichErr.Error(), "another content location") {
+	if enrichErr == nil || !strings.Contains(enrichErr.Error(), "outside the library") {
 		t.Fatalf("enrichCapturedDraftProfile() error = %v", enrichErr)
 	}
 }
@@ -308,5 +308,25 @@ func TestDraftTopologyRouteUsesDraftWritePolicy(t *testing.T) {
 	}
 	if got := rec.Header().Get("ETag"); got == "" {
 		t.Fatal("topology mutation response did not include an ETag")
+	}
+}
+
+// A change that only a client of its own can ask for is refused in English, and without
+// the words that mark the kind of error.
+func TestDraftTopologyRefusalLeavesOutTheMark(t *testing.T) {
+	server, _ := newTestServer(t)
+	draft, err := attachDraftLibrary(t, server).CreateDraft("topology", topologyDraftYAML)
+	if err != nil {
+		t.Fatalf("CreateDraft: %v", err)
+	}
+	rec := httptest.NewRecorder()
+	admitted(server.handleLibraryDraftByName)(rec, draftRequest(
+		http.MethodPatch, "/api/v1/library/drafts/topology/topology",
+		`{"operation":"add_device","device":{"name":"edge-1","vendor":"cisco"}}`, draft.Revision,
+	))
+	body := decodeAPIError(t, rec)
+	if body.Code != apierr.ConfigInvalid || len(body.Details) != 1 ||
+		body.Details[0].Reason != "device type is required" {
+		t.Errorf("status %d, body %+v, want only what is wrong", rec.Code, body)
 	}
 }

@@ -32,9 +32,8 @@ func errCapturedWalkUnavailable(walkName string, cause error) *apierr.Error {
 func capturedProfileSaveFailure(err error, role string) *apierr.Error {
 	switch {
 	case errors.Is(err, scenario.ErrInvalidProfile):
-		_, finding, _ := strings.Cut(err.Error(), ": ")
 		return i18n.RefusedProfileInvalid.Refuse(apierr.InvalidInput, nil).
-			WithDetails(apierr.Detail{Reason: finding}).WithCause(err)
+			WithDetails(markedFinding(err)).WithCause(err)
 	case errors.Is(err, scenario.ErrProfileExists):
 		return i18n.RefusedProfileRoleTaken.
 			Refuse(apierr.Conflict, apierr.Values{"role": role}).WithField("role").WithCause(err)

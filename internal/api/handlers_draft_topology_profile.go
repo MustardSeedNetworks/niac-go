@@ -1,13 +1,13 @@
 package api
 
 import (
-	"errors"
 	"os"
 	"path/filepath"
 	"strings"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/config"
 	"github.com/MustardSeedNetworks/niac-go/internal/drafttopology"
+	"github.com/MustardSeedNetworks/niac-go/internal/i18n"
 	"github.com/MustardSeedNetworks/niac-go/internal/library"
 	"github.com/MustardSeedNetworks/niac-go/internal/scenario"
 )
@@ -28,7 +28,7 @@ func (s *Server) enrichCapturedDraftProfile(
 	}
 	profiles, err := scenario.CustomProfiles(s.library.Root())
 	if err != nil {
-		return errors.New("captured profile catalog is unavailable")
+		return i18n.FoundDraftProfilesUnreadable.Err(err, nil)
 	}
 	profile, ok := capturedProfileByRole(profiles, mutation.Device.ProfileRole)
 	if !ok {
@@ -36,7 +36,7 @@ func (s *Server) enrichCapturedDraftProfile(
 	}
 	walkRoot := s.library.SubDir(library.KindWalks)
 	if !capturedWalkAvailable(walkRoot, profile.WalkName) {
-		return errors.New("captured profile walk is unavailable")
+		return i18n.FoundDraftWalkMissing.Err(nil, nil)
 	}
 	if err = validateDraftWalkRoot(cfg, walkRoot); err != nil {
 		return err
@@ -72,7 +72,7 @@ func validateDraftWalkRoot(cfg *config.Config, walkRoot string) error {
 			}
 			relative, err := filepath.Rel(walkRoot, resolved)
 			if err != nil || strings.HasPrefix(relative, "..") {
-				return errors.New("draft already uses walks from another content location")
+				return i18n.FoundDraftWalkElsewhere.Err(nil, nil)
 			}
 		}
 	}
