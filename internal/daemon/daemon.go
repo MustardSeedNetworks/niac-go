@@ -305,8 +305,13 @@ func NewDaemon(cfg Config) (*Daemon, error) {
 	return daemon, nil
 }
 
-// Start starts the daemon's API server.
+// Start starts the daemon's API server and the saved sessions.
 func (d *Daemon) Start() error {
+	// The API answers before the saved sessions run again. A start or a stop
+	// that comes in between waits for them: it would replace a saved session.
+	d.changes.Lock()
+	defer d.changes.Unlock()
+
 	// Create API server
 	serverCfg := api.ServerConfig{
 		Addr:                d.cfg.ListenAddr,
@@ -356,7 +361,7 @@ func (d *Daemon) Start() error {
 
 	d.recordTokenFile()
 	d.raiseLoweredRadios()
-	d.recoverActiveSimulation()
+	d.recoverSavedSessionsLocked()
 	d.startAttachmentPolicyWatch()
 
 	return nil
@@ -562,20 +567,20 @@ func (d *Daemon) StartSimulation(req api.SimulationRequest) error {
 	// inline data, whose staged file name means nothing to the operator.
 	name, _ := exampleReference(req)
 	return scrubConfigSecrets(
-		d.startGeneration(d.resolveExampleRequest(d.withDefaultBinding(req)), generation, name, false),
+		d.startGeneration(d.resolveExampleRequest(d.withDefaultBinding(req)), generation, name),
 		nil,
 	)
 }
 
 // startGeneration starts one session. configName is the scenario name the
 // operator picked; empty names the session after its configuration file.
-func (d *Daemon) startGeneration(req api.SimulationRequest, generation, configName string, recovering bool) error {
+func (d *Daemon) startGeneration(req api.SimulationRequest, generation, configName string) error {
 	d.changes.Lock()
 	defer d.changes.Unlock()
 	if d.stopping.Load() {
 		return errStopping
 	}
-	return d.startGenerationLocked(req, generation, configName, recovering)
+	return d.startGenerationLocked(req, generation, configName, false)
 }
 
 // startGenerationLocked holds the update run lock (ADR 0012) for the life of

@@ -163,7 +163,7 @@ func (d *Daemon) clearActiveSimulation() error {
 	return nil
 }
 
-func (d *Daemon) recoverActiveSimulation() {
+func (d *Daemon) recoverSavedSessionsLocked() {
 	if d.cfg.RecoveryPath == "" {
 		return
 	}
@@ -184,12 +184,11 @@ func (d *Daemon) recoverActiveSimulation() {
 	}
 	var failed []api.FailedRecoverySession
 	for _, session := range state.Sessions {
-		if startErr := d.startGeneration(
-			session.Request,
-			session.Generation,
-			session.ConfigName,
-			true,
-		); startErr != nil {
+		var startErr error = errStopping
+		if !d.stopping.Load() {
+			startErr = d.startGenerationLocked(session.Request, session.Generation, session.ConfigName, true)
+		}
+		if startErr != nil {
 			failed = append(failed, api.FailedRecoverySession{
 				SessionID: session.Request.SessionID,
 				Interface: session.Request.Interface,
