@@ -2,14 +2,11 @@
 package snmp
 
 import (
-	"bytes"
 	"errors"
 	"fmt"
 	"hash/crc32"
-	"io/fs"
 	"log/slog"
 	"net"
-	"path/filepath"
 	"strconv"
 	"strings"
 	"sync"
@@ -17,7 +14,6 @@ import (
 	"time"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/deviceclass"
-	"github.com/MustardSeedNetworks/niac-go/internal/packwalks"
 
 	"github.com/gosnmp/gosnmp"
 
@@ -398,31 +394,6 @@ func (a *Agent) LoadWalkFile(filename string) error {
 	}
 
 	return nil
-}
-
-// LeftOut is the rows of the agent's walks that it can't answer with.
-func (a *Agent) LeftOut() LeftOut {
-	a.mu.RLock()
-	defer a.mu.RUnlock()
-
-	return a.leftOut
-}
-
-// readWalk parses filename. A walk NIAC ships whose library copy is missing
-// is served from the binary instead: the content library restores the file
-// the next time it opens, and until then the device keeps its recording
-// rather than losing everything the walk supplies.
-func readWalk(filename string) (*parsedWalk, error) {
-	walk, err := readWalkFile(filename)
-	name := filepath.Base(filename)
-	if !errors.Is(err, fs.ErrNotExist) || !packwalks.Has(name) {
-		return walk, err
-	}
-	content, contentErr := packwalks.Content(name)
-	if contentErr != nil {
-		return nil, contentErr
-	}
-	return parseWalk(bytes.NewReader(content))
 }
 
 // HandleGet processes an SNMP GET request.

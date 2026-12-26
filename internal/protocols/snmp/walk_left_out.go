@@ -38,3 +38,11 @@ func (l *LeftOut) Add(other LeftOut) {
 	}
 	l.Rows += other.Rows
 }
+
+// LeftOut is the rows of the agent's walks that it can't answer with.
+func (a *Agent) LeftOut() LeftOut {
+	a.mu.RLock()
+	defer a.mu.RUnlock()
+
+	return a.leftOut
+}

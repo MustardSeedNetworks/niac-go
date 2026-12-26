@@ -93,6 +93,7 @@ func (s *Stack) initializeDevices(cfg *config.Config) {
 	}
 	s.bindWirelessControllers()
 	s.cabling.agents = maps.Clone(s.snmpAgents)
+	s.noteWalkRowsLeftOut()
 
 	s.configMu.Lock()
 	s.config = cfg

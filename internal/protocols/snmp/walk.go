@@ -4,8 +4,10 @@ import (
 	"bufio"
 	"bytes"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"net/netip"
 	"os"
 	"path/filepath"
@@ -15,6 +17,7 @@ import (
 
 	"github.com/gosnmp/gosnmp"
 
+	"github.com/MustardSeedNetworks/niac-go/internal/packwalks"
 	"github.com/MustardSeedNetworks/niac-go/internal/pathconfine"
 )
 
@@ -201,6 +204,23 @@ func readWalkFile(filename string) (*parsedWalk, error) {
 	defer func() { _ = file.Close() }()
 
 	return parseWalk(file)
+}
+
+// readWalk parses filename. A walk NIAC ships whose library copy is missing
+// is served from the binary instead: the content library restores the file
+// the next time it opens, and until then the device keeps its recording
+// rather than losing everything the walk supplies.
+func readWalk(filename string) (*parsedWalk, error) {
+	walk, err := readWalkFile(filename)
+	name := filepath.Base(filename)
+	if !errors.Is(err, fs.ErrNotExist) || !packwalks.Has(name) {
+		return walk, err
+	}
+	content, contentErr := packwalks.Content(name)
+	if contentErr != nil {
+		return nil, contentErr
+	}
+	return parseWalk(bytes.NewReader(content))
 }
 
 // ParseWalkContent parses in-memory net-snmp content without first placing

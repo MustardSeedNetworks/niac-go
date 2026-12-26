@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/MustardSeedNetworks/roots/pkg/apierr"
@@ -151,6 +152,34 @@ func TestHandleDevicesSaysWhichWalkRowsAreLeftOut(t *testing.T) {
 	if !strings.Contains(rec.Body.String(), want) {
 		t.Errorf("devices = %s, want %s", rec.Body.String(), want)
 	}
+}
+
+// A reload makes the agents anew while the page is read. Under -race this fails
+// if the answer is taken from the agents themselves.
+func TestHandleDevicesDuringReloads(t *testing.T) {
+	server, _ := createTestServer(t)
+	cfg := server.cfg.Config
+	cfg.Devices[0].SNMPConfig = config.SNMPConfig{Community: "public"}
+
+	done := make(chan struct{})
+	var reading sync.WaitGroup
+	reading.Go(func() {
+		for {
+			select {
+			case <-done:
+				return
+			default:
+				server.handleDevices(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/api/v1/devices", nil))
+			}
+		}
+	})
+	for range 50 {
+		if err := server.currentStack().ReloadConfig(cfg); err != nil {
+			t.Errorf("ReloadConfig() = %v", err)
+		}
+	}
+	close(done)
+	reading.Wait()
 }
 
 func TestHandleNeighbors(t *testing.T) {

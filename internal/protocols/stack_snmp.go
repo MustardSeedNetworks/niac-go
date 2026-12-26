@@ -272,12 +272,23 @@ func (s *Stack) getSNMPAgents(device *config.Device) *snmpAgentGroup {
 	return s.snmpAgents[device]
 }
 
-// WalkRowsLeftOut names the devices that can't answer all their walks hold.
+// WalkRowsLeftOut names the devices that can't answer all their walks hold. A
+// device that answers with another's agent counts too. The map is never changed.
 func (s *Stack) WalkRowsLeftOut() map[string]snmp.LeftOut {
-	found := make(map[string]snmp.LeftOut)
 	if s == nil {
-		return found
+		return nil
 	}
+	if found := s.walkRowsLeftOut.Load(); found != nil {
+		return *found
+	}
+
+	return nil
+}
+
+// noteWalkRowsLeftOut runs once the walks are loaded. The agents can't be asked
+// later: a reload replaces them, and a learned client can add one at any moment.
+func (s *Stack) noteWalkRowsLeftOut() {
+	found := make(map[string]snmp.LeftOut)
 	for device, group := range s.snmpAgents {
 		if group.baseAgent == nil {
 			continue
@@ -292,8 +303,7 @@ func (s *Stack) WalkRowsLeftOut() map[string]snmp.LeftOut {
 			found[device.Name] = total
 		}
 	}
-
-	return found
+	s.walkRowsLeftOut.Store(&found)
 }
 
 func (s *Stack) interfaceIndexResolver(device *config.Device) func(string) (int, bool) {
