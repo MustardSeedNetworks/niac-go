@@ -2,8 +2,11 @@ package config
 
 import (
 	"errors"
-	"fmt"
 	"os"
+
+	"github.com/MustardSeedNetworks/roots/pkg/apierr"
+
+	"github.com/MustardSeedNetworks/niac-go/internal/i18n"
 )
 
 // ErrSSHPasswordUnavailable indicates that an enabled SSH service cannot load its password.
@@ -18,12 +21,8 @@ func ValidateRuntimeRequirements(cfg *Config) error {
 				continue
 			}
 			if password, found := os.LookupEnv(device.SSHConfig.PasswordEnv); !found || password == "" {
-				return fmt.Errorf(
-					"%w: device %q requires %q",
-					ErrSSHPasswordUnavailable,
-					device.Name,
-					device.SSHConfig.PasswordEnv,
-				)
+				return i18n.FoundSSHPasswordUnset.Err(ErrSSHPasswordUnavailable,
+					apierr.Values{"device": device.Name, "name": device.SSHConfig.PasswordEnv})
 			}
 		}
 	}

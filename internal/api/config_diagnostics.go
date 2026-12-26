@@ -24,12 +24,18 @@ import (
 func (s *Server) validateScenarioYAML(content []byte) []apierr.Detail {
 	cfg, err := s.loadCallerScenario(content, s.unsavedScenarioDir())
 	if err != nil {
-		if details := structTagDetails(err); details != nil {
-			return details
-		}
-		return []apierr.Detail{yamlFinding("", err)}
+		return loadFindings("", err)
 	}
 	return validateScenarioConfig(cfg)
+}
+
+// loadFindings is what is wrong with a file that does not load: each setting that a
+// rule refused, or the one place where its text cannot be read, in field.
+func loadFindings(field string, err error) []apierr.Detail {
+	if invalid, ok := errors.AsType[*converter.InvalidError](err); ok {
+		return invalid.Findings
+	}
+	return []apierr.Detail{yamlFinding(field, err)}
 }
 
 // yamlFinding is a YAML parse failure as one finding, its line in the field
@@ -65,43 +71,6 @@ func diagnosticDetails(diagnostics []fabric.Diagnostic) []apierr.Detail {
 		details = append(details, apierr.Detail{
 			Field: diagnostic.Field, Reason: diagnostic.Message, Text: diagnostic.Text,
 		})
-	}
-	return details
-}
-
-// structTagListSeparator is how converter.validateConfigStruct joins its
-// findings into one error string.
-const structTagListSeparator = "\n  - "
-
-// structTagDetails splits a struct-tag validation failure back into one detail
-// per finding. The converter formats its findings into a single error and the
-// wrapping chain bottoms out at the bare sentinel, so unwrapping loses the
-// list entirely -- a caller that reported the root cause showed the operator
-// "config validation failed" and nothing else. These findings carry no stable
-// code: unlike the fabric compiler, the struct-tag layer has no code
-// vocabulary, so Code is left empty rather than invented.
-//
-// Returns nil when err is not a struct-tag failure.
-func structTagDetails(err error) []apierr.Detail {
-	if !errors.Is(err, converter.ErrConfigInvalid) {
-		return nil
-	}
-	_, list, found := strings.Cut(err.Error(), converter.ErrConfigInvalid.Error()+":")
-	if !found {
-		return nil
-	}
-	var details []apierr.Detail
-	for finding := range strings.SplitSeq(list, structTagListSeparator) {
-		finding = strings.TrimSpace(finding)
-		if finding == "" {
-			continue
-		}
-		field, issue, hasField := strings.Cut(finding, ": ")
-		if !hasField {
-			details = append(details, apierr.Detail{Reason: finding})
-			continue
-		}
-		details = append(details, apierr.Detail{Field: strings.TrimPrefix(field, "Config."), Reason: issue})
 	}
 	return details
 }

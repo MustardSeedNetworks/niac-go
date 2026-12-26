@@ -3,14 +3,19 @@
 package configmerge
 
 import (
+	"errors"
 	"fmt"
 	"path/filepath"
 	"reflect"
 	"strconv"
 	"strings"
 
+	"github.com/MustardSeedNetworks/roots/pkg/apierr"
+
 	"github.com/MustardSeedNetworks/niac-go/internal/config"
+	"github.com/MustardSeedNetworks/niac-go/internal/converter"
 	"github.com/MustardSeedNetworks/niac-go/internal/fabric"
+	"github.com/MustardSeedNetworks/niac-go/internal/i18n"
 )
 
 // Replacement names one base entry whose content the overlay replaced.
@@ -33,24 +38,19 @@ type Result struct {
 	Replaced []Replacement
 }
 
-// Conflict is one reason two scenarios do not combine.
-type Conflict struct {
-	Field   string
-	Message string
-}
-
 // ConflictError reports two scenarios that each load but do not combine into
-// one that does. Nothing is merged: picking a side would drop the other's data.
+// one that does, with each reason. Nothing is merged: picking a side would drop the
+// other's data.
 type ConflictError struct {
-	Conflicts []Conflict
+	Conflicts []apierr.Detail
 }
 
 func (e *ConflictError) Error() string {
 	lines := make([]string, len(e.Conflicts))
 	for i, conflict := range e.Conflicts {
-		lines[i] = conflict.Message
+		lines[i] = conflict.Reason
 		if conflict.Field != "" {
-			lines[i] = conflict.Field + ": " + conflict.Message
+			lines[i] = conflict.Field + ": " + conflict.Reason
 		}
 	}
 
@@ -87,7 +87,10 @@ func Merge(base, overlay *config.Config, outputDir string, roots []string) (*Res
 	// The limits that hold for one document (one playback, 64 timelines,
 	// phases that do not overlap) are the loader's to judge.
 	if _, err = config.LoadYAMLBytesManaged(data, outputDir, roots); err != nil {
-		return nil, &ConflictError{Conflicts: []Conflict{{Message: err.Error()}}}
+		if invalid, ok := errors.AsType[*converter.InvalidError](err); ok {
+			return nil, &ConflictError{Conflicts: invalid.Findings}
+		}
+		return nil, &ConflictError{Conflicts: []apierr.Detail{{Reason: err.Error()}}}
 	}
 	if conflicts := introducedFindings(base, overlay, merged); len(conflicts) > 0 {
 		return nil, &ConflictError{Conflicts: conflicts}
@@ -107,7 +110,7 @@ func marshal(cfg *config.Config, dir string) ([]byte, error) {
 // introducedFindings are the validation errors of the merged scenario that
 // neither input has by itself, such as two devices claiming one address. An
 // error an input came with is not the merge's to refuse.
-func introducedFindings(base, overlay, merged *config.Config) []Conflict {
+func introducedFindings(base, overlay, merged *config.Config) []apierr.Detail {
 	known := make(map[string]bool)
 	for _, input := range []*config.Config{base, overlay} {
 		for _, finding := range fabric.Validate(input, "").Errors {
@@ -115,10 +118,12 @@ func introducedFindings(base, overlay, merged *config.Config) []Conflict {
 		}
 	}
 
-	var conflicts []Conflict
+	var conflicts []apierr.Detail
 	for _, finding := range fabric.Validate(merged, "").Errors {
 		if !known[finding.Message] {
-			conflicts = append(conflicts, Conflict{Field: finding.Field, Message: finding.Message})
+			conflicts = append(conflicts, apierr.Detail{
+				Field: finding.Field, Reason: finding.Message, Text: finding.Text,
+			})
 		}
 	}
 
@@ -295,11 +300,9 @@ func mergeIncludePath(base, overlay *config.Config) (string, error) {
 		return parent, nil
 	}
 
-	return "", &ConflictError{Conflicts: []Conflict{{
-		Field: "include_path",
-		Message: fmt.Sprintf("%q and %q share no parent directory, and a configuration has one include_path; "+
-			"move the walk files under one directory first", first, second),
-	}}}
+	return "", &ConflictError{Conflicts: []apierr.Detail{
+		i18n.FoundIncludePathsApart.At("include_path", apierr.Values{"first": first, "second": second}),
+	}}
 }
 
 func commonParent(first, second string) (string, bool) {

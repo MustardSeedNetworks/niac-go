@@ -330,7 +330,7 @@ func (s *Server) authorizeConfigReplacement(w http.ResponseWriter, r *http.Reque
 		writeAPIError(w, r, apierr.New(apierr.Precondition,
 			"The configuration needs something this host does not provide.",
 			"Set the environment variable the finding names, then save again.").
-			WithDetails(apierr.Detail{Field: "ssh.passwordEnv", Reason: runtimeErr.Error()}))
+			WithDetails(findingAt("ssh.passwordEnv", runtimeErr)))
 		return false
 	}
 	return true
