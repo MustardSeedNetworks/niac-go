@@ -123,7 +123,7 @@ export function FleetGeneratorCard({
           </SmallText>
         )}
 
-        <details className="stack-default">
+        <details className="stack">
           <summary
             data-testid="fleet-customize"
             className="cursor-pointer rounded py-row text-sm text-text-primary focus-visible:outline-2 focus-visible:outline-brand-primary"
@@ -151,7 +151,7 @@ export function FleetGeneratorCard({
               <span className="text-sm font-medium text-text-primary">
                 {t('newSimWizard.fleet.sites')}
               </span>
-              <div className="flex gap-sm">
+              <div className="flex gap-compact">
                 <Button
                   variant="secondary"
                   type="button"

@@ -1,6 +1,4 @@
-import '@fontsource-variable/manrope';
-import '@fontsource-variable/inter';
-import '@fontsource-variable/jetbrains-mono';
+import './fonts';
 import { takeSetupCode } from '@mustardseednetworks/auth-ui/firstrun';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';

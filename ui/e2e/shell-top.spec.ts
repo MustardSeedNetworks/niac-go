@@ -53,6 +53,15 @@ test.beforeEach(async ({ page }) => {
     }),
   );
   await page.route('**/api/v1/sessions/*/**', (route) => route.fulfill({ json: [] }));
+  // The switcher shows when the machine has another product; with it, the
+  // footer is at its fullest.
+  await page.route('**/api/v1/fleet/siblings', (route) =>
+    route.fulfill({
+      json: {
+        siblings: [{ product: 'stem', displayName: 'Stem', port: 8444, version: 'v1.0.0' }],
+      },
+    }),
+  );
 });
 
 test('the theme sets the native color-scheme, so select and scrollbars follow it', async ({
@@ -78,7 +87,7 @@ for (const collapsed of [false, true]) {
   }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.addInitScript(
-      (value) => localStorage.setItem('niac-sidebar-collapsed', String(value)),
+      (value) => localStorage.setItem('msn-rail-collapsed', String(value)),
       collapsed,
     );
     await page.goto('/devices');
@@ -110,7 +119,7 @@ test('phone drawer keeps its controls reachable after the desktop rail collapsed
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.addInitScript(() => localStorage.setItem('niac-sidebar-collapsed', 'true'));
+  await page.addInitScript(() => localStorage.setItem('msn-rail-collapsed', 'true'));
   await page.goto('/devices');
   await page.setViewportSize({ width: 390, height: 844 });
   const rail = await openMobileSidebar(page);

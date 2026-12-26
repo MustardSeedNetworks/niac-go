@@ -9,9 +9,11 @@
    * Font Families
    * (v4 uses --font-* prefix to generate font-* utilities)
    * ======================================== */
-  --font-display: "Inter Variable", "Inter", system-ui, sans-serif;
-  --font-body: "Inter Variable", "Inter", system-ui, sans-serif;
-  --font-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", monospace;
+  --font-sans: "Manrope Variable", "Manrope", system-ui, sans-serif;
+  --font-family-mono:
+    "JetBrains Mono Variable", "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  /* Tailwind's font-mono utility reads --font-mono; .figure reads the one above. */
+  --font-mono: var(--font-family-mono);
 
   /* ========================================
    * Brand Colors — Mustard Seed Networks

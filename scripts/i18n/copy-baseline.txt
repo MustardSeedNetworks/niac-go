@@ -18,7 +18,5 @@
 ui/src/components/ErrorInjectionPanel.tsx literal High Utilization
 ui/src/components/SettingsDrawer.tsx copy-prop label=React
 ui/src/components/SettingsDrawer.tsx copy-prop label=TypeScript
-ui/src/components/config/YamlEditor.tsx literal Liberation Mono
 ui/src/main.tsx literal Root element not found
 ui/src/ui/Sidebar.tsx literal Mustard Seed Networks
-

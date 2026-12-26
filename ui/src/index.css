@@ -1,6 +1,5 @@
-/* Fonts (Inter Variable + JetBrains Mono) self-hosted via
- * @fontsource-variable — imported from src/main.tsx. Space Grotesk dropped
- * per 2026-05-22 brand audit; Inter now covers both display and body. */
+/* Manrope and JetBrains Mono are bundled through @fontsource-variable,
+ * imported from src/main.tsx. */
 @import "tailwindcss";
 @import "@mustardseednetworks/ui-shared/theme.css";
 @import "@mustardseednetworks/ui-shared/scale.css";
@@ -24,7 +23,7 @@
 body {
   margin: 0;
   min-height: 100vh;
-  font-family: "Manrope Variable", "Manrope", system-ui, sans-serif;
+  font-family: var(--font-sans);
   /* Layered brand gradients over the light/dark surface token. */
   background:
     radial-gradient(
@@ -161,7 +160,7 @@ body {
 code,
 pre,
 .font-mono {
-  font-family: "JetBrains Mono", "Fira Code", monospace;
+  font-family: var(--font-family-mono);
 }
 
 /* Ensure smooth transitions don't cause layout shift */

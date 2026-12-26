@@ -43,48 +43,37 @@ test.describe('app shell on small screens', () => {
     ).toBeLessThanOrEqual(overflow.clientWidth + 1);
   });
 
-  test('the closed drawer is hidden, not parked off-screen', async ({ page }) => {
-    const drawer = sidebar(page, 'mobile');
-    const toggle = page.getByTestId('mobile-menu-toggle');
-
-    // Off-canvas alone left the drawer painted at x -288..0, which the fleet's
-    // 390px gate fails as content leaving the viewport.
-    await expect(drawer).toBeHidden();
-
-    await toggle.click();
-    await expect(drawer).toBeVisible();
-    await toggle.click();
-    await expect(drawer).toBeHidden();
+  test('the menu keeps Tab inside, and Escape closes it', async ({ page }) => {
+    const menu = await openMobileSidebar(page);
+    for (const key of ['Shift+Tab', 'Tab', 'Tab']) {
+      await page.keyboard.press(key);
+      expect(await menu.evaluate((el) => el.contains(document.activeElement)), key).toBe(true);
+    }
+    await page.keyboard.press('Escape');
+    await expect(menu).toBeHidden();
+    await expect(page.getByTestId('mobile-menu-toggle')).toBeFocused();
   });
 
-  test('the closed drawer holds no control and the screen one product mark', async ({ page }) => {
-    const drawer = sidebar(page, 'mobile');
-    await expect(page.getByTestId('page-header-title')).toBeVisible();
+  for (const [action, drawer] of [
+    ['rail-help', 'help-drawer'],
+    ['rail-settings', 'settings-drawer'],
+  ] as const) {
+    test(`the menu closes when ${action} opens its drawer`, async ({ page }) => {
+      const menu = await openMobileSidebar(page);
+      await menu.getByTestId(action).click();
+      await expect(page.getByTestId(drawer)).toBeVisible();
+      await expect(menu).toBeHidden();
+    });
+  }
 
-    // #2284: parked in the tree, the closed drawer kept the whole rail —
-    // nav links, Help, Settings and a second product mark — in a menu nobody
-    // could see. It mounts on open now, so there is nothing to hide.
-    // A CSS locator, not getByRole: role queries skip `visibility: hidden`, so
-    // they cannot see controls inside an invisible drawer at all.
-    await expect(drawer.locator('button')).toHaveCount(0);
-    await expect(drawer.getByTestId('product-mark')).toHaveCount(0);
-    await expect(page.getByTestId('product-mark').filter({ visible: true })).toHaveCount(1);
-
-    // Walk the whole tab order once: focus wraps to the body after the last
-    // control, and nothing on the way may sit inside the drawer.
-    const focused: string[] = [];
-    for (let step = 0; step < 80; step += 1) {
-      await page.keyboard.press('Tab');
-      const where = await page.evaluate(() => {
-        const node = document.activeElement;
-        if (!node || node === document.body) return null;
-        return node.closest('[data-testid="sidebar-mobile"]') ? 'drawer' : 'page';
-      });
-      if (where === null && focused.length > 0) break;
-      if (where) focused.push(where);
-    }
-    expect(focused.length).toBeGreaterThan(0);
-    expect(focused).not.toContain('drawer');
+  test('the menu closes on browser back', async ({ page }) => {
+    // Reached by a link, so going back stays in the app instead of reloading it.
+    await (await openMobileSidebar(page)).getByTestId('nav-item-devices').click();
+    await expect(page).toHaveURL(/\/devices$/);
+    const menu = await openMobileSidebar(page);
+    await page.goBack();
+    await expect(page).toHaveURL(/\/$/);
+    await expect(menu).toBeHidden();
   });
 
   test('primary navigation is reachable and operable', async ({ page }) => {

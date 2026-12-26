@@ -146,7 +146,7 @@ export function PreflightReportView({
       <HostWarnings warnings={report?.warnings} data-testid="preflight-host-warnings" />
       {report && !report.safe && (
         <div
-          className="rounded-lg border-2 border-status-error bg-status-error/15 pad-default"
+          className="rounded-lg border-2 border-status-error bg-status-error/15 pad"
           role="alert"
         >
           <p className="font-semibold text-status-error-strong">
