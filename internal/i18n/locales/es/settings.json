@@ -162,7 +162,7 @@
     "confirmTitle": "¿Instalar la actualización?",
     "confirmWaits": "Hay una simulación en ejecución, así que la actualización espera a que se detenga. Después reinicia NIAC, lo que cierra la sesión de todos.",
     "cutShort": "Una actualización quedó interrumpida",
-    "cutShortDescription": "La actualización a {{to}} no terminó. NIAC la termina, o vuelve a la versión anterior, unos minutos después del próximo arranque de este equipo. Para hacerlo ahora, ejecute \"sudo niac update\" en él (en Windows, \"niac update\" como administrador).",
+    "cutShortDescription": "La actualización a {{to}} no terminó. NIAC la termina, o vuelve a la versión anterior, a más tardar unos minutos después del próximo arranque de este equipo. Para hacerlo ahora, ejecute \"sudo niac update\" en él (en Windows, \"niac update\" como administrador).",
     "install": "Instalar",
     "installAdminOnly": "Un administrador puede instalarla.",
     "modeLabel": "Modo de actualización",

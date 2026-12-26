@@ -162,7 +162,7 @@
     "confirmTitle": "Install the update?",
     "confirmWaits": "A simulation is running, so the update waits until it is stopped. It then restarts NIAC, which signs everyone out.",
     "cutShort": "An update was cut off",
-    "cutShortDescription": "The update to {{to}} did not finish. NIAC finishes it, or puts the previous version back, a few minutes after this computer starts the next time. To do it now, run \"sudo niac update\" on it (on Windows, \"niac update\" as administrator).",
+    "cutShortDescription": "The update to {{to}} did not finish. NIAC finishes it, or puts the previous version back, at the latest a few minutes after this computer starts the next time. To do it now, run \"sudo niac update\" on it (on Windows, \"niac update\" as administrator).",
     "install": "Install",
     "installAdminOnly": "An administrator can install it.",
     "modeLabel": "Update mode",

@@ -166,10 +166,9 @@ if command -v systemctl >/dev/null 2>&1; then
     # the [Install] section of the unit installed now.
     keep_unit niac-update.path reenable ||
         echo "warning: could not enable niac-update.path; Install in Settings waits for it"
-    # Finishes an update that a power failure cut off, after the next boot. Not
-    # started now: it would run at once, in the middle of this installation.
-    keep_unit niac-update-boot.timer enable ||
-        echo "warning: could not enable niac-update-boot.timer; an update cut off by a power failure waits for the daily run"
+    # Finishes an update that was cut off. It runs at once when it is started, so
+    # that comes last.
+    keep_unit niac-update-boot.timer enable || true
     if [ "$state" = start ] && systemctl is-active --quiet niac.service 2>/dev/null; then
         systemctl stop niac.service || true
     fi
@@ -178,6 +177,7 @@ if command -v systemctl >/dev/null 2>&1; then
     # with the wrong owner.
     [ "$state" = masked ] || "$BINARY" setup reset >/dev/null || true
     [ "$state" != start ] || systemctl start niac.service || true
+    restart_timer niac-update-boot.timer
 fi
 
 # `systemctl start` returns before the service can refuse to run, so watch it for
