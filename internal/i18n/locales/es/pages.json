@@ -212,7 +212,7 @@
       "stoppingLabel": "Deteniendo…",
       "stopButton": "Detener simulación",
       "viewDevices": "Ver dispositivos",
-      "downloadYamlTitle": "Descargue la configuración en ejecución como YAML (equivalente a niac config dump).",
+      "downloadYamlTitle": "Descargue la configuración en ejecución como YAML.",
       "downloadYaml": "Descargar YAML"
     },
     "sessions": {
@@ -1458,7 +1458,7 @@
     "nameHeader": "Nombre",
     "noMatchEntries": "Ninguna entrada coincide con \"{{query}}\"",
     "noneInstalled": "Aún no hay {{kind}} instalados.",
-    "pcapsEmptyHint": "Coloque archivos pcap en ~/.niac/library/pcaps/, o ejecute `niac content install` para obtener el paquete publicado.",
+    "pcapsEmptyHint": "Coloque archivos pcap en ~/.niac/library/pcaps/, o instale un paquete de contenido: `niac content install --bundle <archivo>`.",
     "pcapsKind": "pcaps",
     "pcapsTitle": "Capturas PCAP",
     "refreshButton": "Actualizar",
@@ -1492,7 +1492,7 @@
     "sourceHeader": "Origen",
     "sourceStarter": "starter",
     "sourceUser": "usuario",
-    "walksEmptyHint": "Coloque archivos walk en ~/.niac/library/walks/, o ejecute `niac content install` para obtener el paquete publicado.",
+    "walksEmptyHint": "Coloque archivos walk en ~/.niac/library/walks/, o instale un paquete de contenido: `niac content install --bundle <archivo>`.",
     "walksKind": "walks",
     "walksTitle": "Walks SNMP"
   },

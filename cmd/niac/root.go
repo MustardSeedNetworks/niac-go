@@ -95,7 +95,7 @@ scenario from the Simulation page, or with "niac simulation start".`,
   niac list scenarios
 
   # Start one on an interface, then see what is running
-  sudo niac simulation start hospital -i en10
+  sudo niac simulation start hospital -i en10 --attachment cyberscope
   niac status
 
   # Check a configuration file of your own

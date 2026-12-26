@@ -249,10 +249,6 @@
       "term": "Inform",
       "definition": "Notificación SNMP con confirmación de recepción. Añade fiabilidad porque el receptor debe confirmar que la recibió."
     },
-    "ipcSocket": {
-      "term": "Socket IPC",
-      "definition": "Socket de dominio Unix que utiliza la CLI de niac para comunicarse con el servicio en ejecución. Ruta predeterminada: `/tmp/niac.sock`."
-    },
     "jumboFrame": {
       "term": "Trama jumbo",
       "definition": "Trama Ethernet con una MTU mayor que los 1500 bytes habituales; en redes de almacenamiento suele ser de 9000 bytes."
@@ -387,7 +383,7 @@
     },
     "captureBuffer": {
       "term": "Búfer de captura",
-      "definition": "PCAP circular en memoria del servicio. Use `niac dump` para guardarlo en disco."
+      "definition": "Las tramas recientes que el servicio guarda en memoria. `niac dump --pcap <archivo>` las guarda en un archivo."
     },
     "builtinScenario": {
       "term": "Escenario integrado",
@@ -411,7 +407,7 @@
     },
     "librarySource": {
       "term": "Origen de la biblioteca",
-      "definition": "Los archivos starter se incluyen con NIAC, los bundle proceden del paquete de contenido publicado (`niac content install`) y los user se añaden o editan localmente."
+      "definition": "Los archivos starter se incluyen con NIAC, los bundle proceden de un paquete de contenido instalado (`niac content install --bundle <archivo>`) y los user se añaden o editan localmente."
     },
     "snmpWalk": {
       "term": "Walk SNMP",
@@ -607,7 +603,7 @@
         "text": "Niveles de depuración por protocolo"
       },
       "block2": {
-        "text": "Equivale a las opciones `--debug-arp`, `--debug-icmp` y `--debug-snmp` de la CLI. Los niveles se aplican inmediatamente a los protocolos en ejecución."
+        "text": "Los niveles se aplican inmediatamente a la simulación en ejecución. Si inicia NIAC a mano, `niac daemon --debug 2` fija el nivel de todos los protocolos."
       }
     },
     "packets": {
@@ -691,7 +687,7 @@
     },
     "library_walks": {
       "block0": {
-        "text": "Muestra los archivos `.walk` de `~/.niac/library/walks/` o de `/var/lib/niac/library/walks/` en instalaciones empaquetadas. Añada archivos directamente o ejecute `niac content install` para obtener el paquete publicado para esta versión."
+        "text": "Muestra los archivos `.walk` de `~/.niac/library/walks/` o de `/var/lib/niac/library/walks/` en instalaciones empaquetadas. Añada archivos directamente o instale un paquete de contenido: `niac content install --bundle <archivo>`. En Linux, el paquete niac-content de una versión de NIAC instala uno."
       },
       "block1": {
         "text": "La sección SNMP del editor de dispositivos utiliza la misma lista para su selector de archivos walk; cualquier archivo que aparezca aquí puede seleccionarse al configurar un dispositivo."
@@ -699,7 +695,7 @@
     },
     "library_pcaps": {
       "block0": {
-        "text": "Muestra las capturas de `~/.niac/library/pcaps/`. Puede añadir archivos directamente o usar `niac content install`, igual que en la biblioteca de archivos walk."
+        "text": "Muestra las capturas de `~/.niac/library/pcaps/`. Puede añadir archivos directamente o usar `niac content install --bundle <archivo>`, igual que en la biblioteca de archivos walk."
       },
       "block1": {
         "text": "Las páginas Paquetes y Tráfico reutilizarán esta lista en sus selectores PCAP: una captura añadida aquí estará disponible donde el servicio necesite seleccionarla."

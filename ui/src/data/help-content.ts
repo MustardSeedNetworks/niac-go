@@ -197,14 +197,12 @@ visualization in the web UI that derives links from LLDP/CDP neighbor entries.`,
     id: 'commands',
     name: 'Commands',
     fullName: 'NIAC CLI Subcommands',
-    summary: 'Every command the niac binary exposes.',
-    description: `NIAC is a single binary with a Cobra-based CLI. Top-level
-subcommands cover the full lifecycle: \`init\`/\`generate\`/\`scenario\` for
-creating configs, \`validate\` for checking them, \`daemon\`/\`run\`
-for executing simulations, \`status\`/\`monitor\`/\`logs\`/\`dump\` for observing a
-running daemon, \`neighbors\` for the LLDP/CDP
-table, \`analyze-pcap\`/\`analyze-walk\`/\`sanitize\` for offline tools, and
-\`topology\`/\`service\`/\`man\`/\`completion\` for housekeeping.`,
+    summary: 'Every command of NIAC.',
+    description: `NIAC is a single program. \`niac init\`, \`niac config generate\` and
+\`niac scenario\` create configs, \`niac validate\` checks them, and \`niac daemon\`
+runs simulations. \`niac status\`, \`niac monitor\`, \`niac logs tail\`, \`niac dump\`,
+\`niac neighbors\` and \`niac topology export\` read from a running daemon.
+\`niac analyze-pcap\`, \`niac analyze-walk\` and \`niac sanitize\` work on files.`,
     items: [
       'cmd-daemon',
       'cmd-daemon-once',
@@ -308,13 +306,17 @@ const deviceItems: HelpItem[] = [
     metrics: [],
     examples: [
       {
-        desc: 'Minimal router persona',
-        command: 'niac scenario use router router.yaml && sudo niac daemon --once en0 router.yaml',
+        desc: 'Write a config with one router and one switch',
+        command: 'niac scenario use basic-network router.yaml',
+      },
+      {
+        desc: 'Run it on en0',
+        command: 'sudo niac daemon --once en0 router.yaml --attachment-policy en0=direct',
       },
       {
         desc: 'Validate a router config before running it',
         command: 'niac validate router.yaml',
-        output: 'OK: 1 device(s), 5 protocol handler(s), 0 warnings',
+        output: '✓ Configuration is valid: router.yaml',
       },
     ],
     tips: [
@@ -368,8 +370,12 @@ const deviceItems: HelpItem[] = [
     metrics: [],
     examples: [
       {
-        desc: 'Spin up a single access switch',
-        command: 'niac scenario use switch switch.yaml && sudo niac daemon --once en0 switch.yaml',
+        desc: 'Write a config with one switch and one router',
+        command: 'niac scenario use basic-network switch.yaml',
+      },
+      {
+        desc: 'Run it on en0',
+        command: 'sudo niac daemon --once en0 switch.yaml --attachment-policy en0=direct',
       },
       {
         desc: 'Make this switch the STP root',
@@ -469,8 +475,8 @@ const deviceItems: HelpItem[] = [
     metrics: [],
     examples: [
       {
-        desc: 'Web server with custom homepage',
-        command: 'niac scenario use server server.yaml && sudo niac daemon --once en0 server.yaml',
+        desc: 'Write a hospital network, which has servers, to a file to edit',
+        command: 'niac scenario generate hospital -o hospital.yaml',
       },
       {
         desc: 'Server with a JSON API',
@@ -560,12 +566,12 @@ const deviceItems: HelpItem[] = [
     metrics: [],
     examples: [
       {
-        desc: 'Cisco Aironet 9120 AP',
-        command: 'niac scenario use ap ap.yaml && sudo niac daemon --once en0 ap.yaml',
+        desc: 'Write a warehouse network, which has access points, to a file to edit',
+        command: 'niac scenario generate warehouse -o warehouse.yaml',
       },
       {
         desc: 'AP with SNMP walk reflecting real radio counters',
-        command: '# devices[].snmp.walk_file: examples/device_walks/aironet-9120.walk',
+        command: '# devices[].snmp_agent.walk_file: aironet-9120.walk',
       },
     ],
     tips: [
@@ -595,20 +601,19 @@ const deviceItems: HelpItem[] = [
         type: 'string',
         defaultValue: '"host"',
         required: true,
-        description: 'Bare-minimum host persona; built-in scenarios name this `iot`.',
+        description: 'Bare-minimum host persona; `iot` marks an IoT device.',
         example: 'type: host',
       },
     ],
     metrics: [],
     examples: [
       {
-        desc: 'Temperature sensor with /data endpoint',
-        command: 'niac scenario use iot sensor.yaml && sudo niac daemon --once en0 sensor.yaml',
+        desc: 'Write a hospital network, which has IoT devices, to a file to edit',
+        command: 'niac scenario generate hospital -o hospital.yaml',
       },
       {
-        desc: 'Fifty bare endpoints for scanner stress test',
-        command:
-          'niac config generate scan-targets.yaml  # accept defaults, set device count to 50',
+        desc: 'Up to 20 endpoints for a scanner test, one question at a time',
+        command: 'niac config generate scan-targets.yaml',
       },
     ],
     tips: [
@@ -710,8 +715,8 @@ const protocolItems: HelpItem[] = [
     ],
     examples: [
       {
-        desc: 'Verify ARP works from another host',
-        command: 'arp -n 10.0.0.1   # after sudo niac daemon --once en0 router.yaml',
+        desc: 'Verify ARP works from another host, while NIAC runs router.yaml',
+        command: 'arp -n 10.0.0.1',
         output: '10.0.0.1   ether   00:1A:2B:3C:4D:01   C   en0',
       },
       {
@@ -1484,7 +1489,7 @@ const protocolItems: HelpItem[] = [
       },
     ],
     tips: [
-      'Walk files from real devices give the most authentic responses — see `examples/device_walks/`.',
+      'Walk files from real devices give the most authentic responses — `niac list walks` shows the ones that come with NIAC.',
       'Use distinct community strings per device when simulating segregated environments.',
     ],
     seeAlso: ['proto-snmpv3', 'analysis-walk', 'cmd-analyze-walk'],
@@ -2009,7 +2014,7 @@ const commandItems: HelpItem[] = [
         required: true,
         techDesc: 'Path to a YAML config.',
         laymanDesc: 'The YAML file describing the simulated network.',
-        example: 'examples/complete-kitchen-sink.yaml',
+        example: 'router.yaml',
       },
       {
         name: 'duration',
@@ -2038,7 +2043,7 @@ const commandItems: HelpItem[] = [
     examples: [
       {
         desc: 'Run a router config on en0',
-        command: 'sudo niac daemon --once en0 examples/vendors/cisco-network.yaml',
+        command: 'sudo niac daemon --once en0 router.yaml --attachment-policy en0=direct',
       },
       {
         desc: 'Validate without binding',
@@ -2056,10 +2061,10 @@ const commandItems: HelpItem[] = [
     name: 'niac init',
     standard: 'niac CLI',
     category: 'commands',
-    summary: 'Interactive wizard — picks a built-in scenario and customizes it.',
+    summary: 'Write a small working config to start from.',
     techDesc:
-      'Walks the user through scenario selection (router / switch / ap / iot / server), persona naming, IP assignment, and writes a starting YAML. Faster than `generate` for "I just need something to run".',
-    laymanDesc: 'A friendly question-and-answer wizard that produces a working config file.',
+      'Writes the built-in scenario `basic-network`, one router and one switch, to a file and prints the next steps. Faster than `niac config generate` for "I just need something to run".',
+    laymanDesc: 'Gives you a small config file that works, to run or to edit.',
     whenToUse: 'First-time users, quick demos.',
     whenNotToUse: 'You already know exactly what you want — hand-write YAML.',
     parameters: [
@@ -2067,7 +2072,7 @@ const commandItems: HelpItem[] = [
         name: 'output-file',
         flag: '<positional>',
         type: 'path',
-        defaultValue: 'niac.yaml',
+        defaultValue: 'config.yaml',
         required: false,
         techDesc: 'Where the generated config is written.',
         laymanDesc: 'Output file name.',
@@ -2086,7 +2091,7 @@ const commandItems: HelpItem[] = [
         command: 'niac init lab-network.yaml',
       },
     ],
-    tips: ['You can always run it again — it doesn’t overwrite without prompting.'],
+    tips: ['You can run it again: it asks before it replaces a file.'],
     seeAlso: ['cmd-generate', 'cmd-scenario', 'cmd-validate'],
   },
   {
@@ -2096,10 +2101,10 @@ const commandItems: HelpItem[] = [
     category: 'commands',
     summary: 'More detailed interactive generator.',
     techDesc:
-      'Subcommand under `niac config`. Asks more questions than `init`: per-device protocol toggles, SNMP community strings, DHCP pools, DNS records. Produces a fully populated YAML.',
+      'Asks for the network, for 1 to 20 devices with type, name, IP and MAC address, and for the protocols of each one. Writes a complete YAML file.',
     laymanDesc: 'A longer wizard that builds a more complete config.',
-    whenToUse: 'You want every protocol option dialed in via prompts.',
-    whenNotToUse: 'Quick "give me a router" — use `init`.',
+    whenToUse: 'You want to choose the devices and their protocols by answering questions.',
+    whenNotToUse: 'Quick "give me a router" — use `niac init`.',
     parameters: [],
     configFields: [],
     metrics: [],
@@ -2119,20 +2124,20 @@ const commandItems: HelpItem[] = [
     category: 'commands',
     summary: 'Static validation of a YAML config.',
     techDesc:
-      'Parses the config, checks the schema, validates MAC/IP formats, looks for VLAN conflicts, checks that referenced walk files exist, and reports warnings + errors. Exit code 0 = clean, 1 = errors, 2 = warnings (with --strict).',
+      'Reads the config as a start does and reports errors and warnings: unknown fields, device names, MAC and IP addresses, DNS records, SNMP traps and protocol settings. Exit code 0 = valid, 1 = errors. Warnings do not change it.',
     laymanDesc: 'Catches typos and missing files before you run the simulation.',
     whenToUse: 'Pre-commit hook, CI pipeline, anywhere you commit YAML.',
     whenNotToUse: 'Never — always validate.',
     parameters: [
       {
-        name: 'strict',
-        flag: '--strict',
+        name: 'JSON output',
+        flag: '--json',
         type: 'bool',
         defaultValue: 'false',
         required: false,
-        techDesc: 'Treat warnings as errors.',
-        laymanDesc: 'Fail the run on any warning, not just errors.',
-        example: 'niac validate --strict my.yaml',
+        techDesc: 'Print the result, with every warning, as JSON.',
+        laymanDesc: 'A result that a script can read.',
+        example: 'niac validate --json my.yaml',
       },
     ],
     configFields: [],
@@ -2140,12 +2145,12 @@ const commandItems: HelpItem[] = [
     examples: [
       {
         desc: 'Basic validation',
-        command: 'niac validate examples/complete-kitchen-sink.yaml',
-        output: 'OK: 5 device(s), 17 protocol handler(s), 0 warnings',
+        command: 'niac validate router.yaml',
+        output: '✓ Configuration is valid: router.yaml',
       },
       {
-        desc: 'CI gate — warnings = failure',
-        command: 'niac validate --strict configs/*.yaml',
+        desc: 'Result for a script, one config at a time',
+        command: 'niac validate router.yaml --json',
       },
     ],
     tips: ['Pair with `niac config diff` to catch regressions when editing a config.'],
@@ -2156,10 +2161,10 @@ const commandItems: HelpItem[] = [
     name: 'niac scenario',
     standard: 'niac CLI',
     category: 'commands',
-    summary: 'Manage built-in scenarios.',
+    summary: 'Built-in scenarios and scenario packs.',
     techDesc:
-      'Subcommands: `scenario list` (show the built-in scenarios), `scenario use <name> <output>` (copy one into the cwd), `scenario show <name>` (print it to stdout), `scenario apply <name>` (validate and summarize it).',
-    laymanDesc: 'Browse the built-in starter configs and copy one into your project.',
+      '`niac scenario list` shows the built-in scenarios and the scenario packs. For a built-in scenario, `niac scenario use <name> <output>` writes it to a file, `niac scenario show <name>` prints it and `niac scenario apply <name>` checks and summarizes it. `niac scenario generate <pack>` prints a pack, a network of about 300 to 550 devices.',
+    laymanDesc: 'Browse the ready-made networks and copy one into your project.',
     whenToUse: 'Spinning up a new simulation.',
     whenNotToUse: 'You already have a config.',
     parameters: [],
@@ -2169,11 +2174,14 @@ const commandItems: HelpItem[] = [
       {
         desc: 'List built-in scenarios',
         command: 'niac scenario list',
-        output: 'router  switch  ap  iot  server  minimal  complete',
       },
       {
-        desc: 'Copy the router scenario locally',
-        command: 'niac scenario use router router.yaml',
+        desc: 'Write the small router and switch network to a file',
+        command: 'niac scenario use basic-network router.yaml',
+      },
+      {
+        desc: 'Write the hospital pack to a file',
+        command: 'niac scenario generate hospital -o hospital.yaml',
       },
     ],
     tips: [
@@ -2188,7 +2196,7 @@ const commandItems: HelpItem[] = [
     category: 'commands',
     summary: 'Show running-daemon state.',
     techDesc:
-      'Connects to the daemon’s IPC socket and prints: uptime, active interface, loaded config name, device count, active error injections, total packets RX/TX, per-protocol counters.',
+      'Asks the daemon over its HTTPS API and prints: whether a simulation runs, its interface and config, the device count, uptime, packets received and sent, and the version. Exit code 0 = a simulation is running, 1 = none is, 2 = the daemon could not be asked.',
     laymanDesc: 'Quick "is it running and what’s it doing?" check.',
     whenToUse: 'Sanity-check from a shell script.',
     whenNotToUse: 'You’re already in the web UI.',
@@ -2201,7 +2209,7 @@ const commandItems: HelpItem[] = [
         required: false,
         techDesc: 'Emit machine-readable JSON instead of a table.',
         laymanDesc: 'Get JSON instead of a pretty table.',
-        example: 'niac status --json | jq .uptime',
+        example: 'niac status --json | jq .uptime_seconds',
       },
     ],
     configFields: [],
@@ -2226,7 +2234,7 @@ const commandItems: HelpItem[] = [
     category: 'commands',
     summary: 'Stream live counters from a running daemon.',
     techDesc:
-      'Subscribes over IPC and prints stats every `--interval` (default 1s) in table / json / csv formats. Like `top` but for the NIAC simulation.',
+      'Asks the daemon over its HTTPS API and prints stats every `--interval` (default 1s) in table / json / csv formats. Like `top` but for the NIAC simulation.',
     laymanDesc: 'Watch the simulation’s packet counters live.',
     whenToUse: 'Tailing a running daemon, scripting metric collection.',
     whenNotToUse: 'You want long-term metrics — scrape `/metrics` from the HTTPS daemon.',
@@ -2276,24 +2284,24 @@ const commandItems: HelpItem[] = [
   },
   {
     id: 'cmd-logs',
-    name: 'niac logs',
+    name: 'niac logs tail',
     standard: 'niac CLI',
     category: 'commands',
-    summary: 'View or stream daemon logs.',
+    summary: 'Watch the daemon’s log.',
     techDesc:
-      'Two modes: `niac logs` shows recent log lines; `niac logs tail` streams new lines via SSE. Supports filtering by per-protocol log level.',
+      '`niac logs tail --follow` shows the daemon’s log lines as they are written. The daemon keeps no earlier ones; without `--follow` the command ends after two seconds. `--level` sets the lowest level shown, and `--filter` shows only the lines with a text.',
     laymanDesc: 'Like `tail -f` for the simulation.',
     whenToUse: 'Debugging a misbehaving handler.',
     whenNotToUse: 'You’re already in the web UI Logs page.',
     parameters: [
       {
         name: 'Lines',
-        flag: '-n',
+        flag: '-n, --count',
         type: 'integer',
         defaultValue: '100',
         required: false,
-        techDesc: 'Number of recent lines to show.',
-        laymanDesc: 'How many old lines to print.',
+        techDesc: 'Without `--follow`, end after this many lines.',
+        laymanDesc: 'How many lines to wait for.',
         example: '-n 1000',
       },
     ],
@@ -2301,12 +2309,12 @@ const commandItems: HelpItem[] = [
     metrics: [],
     examples: [
       {
-        desc: 'Last 100 lines',
-        command: 'niac logs',
+        desc: 'The lines of the next two seconds',
+        command: 'niac logs tail',
       },
       {
-        desc: 'Live tail',
-        command: 'niac logs tail',
+        desc: 'Watch until you press Ctrl-C',
+        command: 'niac logs tail --follow',
       },
     ],
     tips: ['Filter SNMP-only debug noise from the web UI Logs page — it has per-protocol toggles.'],
@@ -2319,20 +2327,30 @@ const commandItems: HelpItem[] = [
     category: 'commands',
     summary: 'Dump captured packets from a running daemon.',
     techDesc:
-      'Asks the daemon to flush its in-memory rolling capture buffer to a pcap file or stdout. Useful for grabbing the last N seconds of traffic without restarting tcpdump.',
-    laymanDesc: 'Save the recent packet traffic to a pcap file you can open in Wireshark.',
+      'Prints the packets of a running simulation as a hex dump. With `--pcap` it saves the frames that the daemon kept to a pcapng file instead, so you need no tcpdump started beforehand.',
+    laymanDesc: 'Look at recent packets, or save them to a file you can open in Wireshark.',
     whenToUse: 'You see something weird in the logs and want a packet capture, after the fact.',
     whenNotToUse: 'You knew you’d want a capture before starting — run tcpdump in parallel.',
     parameters: [
       {
-        name: 'Output',
-        flag: '-o, --output',
+        name: 'File',
+        flag: '--pcap',
         type: 'path',
-        defaultValue: 'dump.pcap',
+        defaultValue: '',
         required: false,
-        techDesc: 'pcap output path. `-` for stdout.',
+        techDesc: 'Save the kept frames to this pcapng file instead of printing packets.',
         laymanDesc: 'Where to write the capture.',
-        example: '-o /tmp/recent.pcap',
+        example: '--pcap recent.pcapng',
+      },
+      {
+        name: 'Session',
+        flag: '--session',
+        type: 'string',
+        defaultValue: 'the only one running',
+        required: false,
+        techDesc: 'The simulation to save with `--pcap`, if more than one runs.',
+        laymanDesc: 'Which simulation to save.',
+        example: '--session hospital',
       },
       {
         name: 'BPF filter',
@@ -2340,7 +2358,7 @@ const commandItems: HelpItem[] = [
         type: 'string',
         defaultValue: '',
         required: false,
-        techDesc: 'Standard BPF filter expression applied during dump.',
+        techDesc: 'BPF expression for the frames that `--pcap` saves.',
         laymanDesc: 'Only save matching packets.',
         example: '--filter "arp or icmp"',
       },
@@ -2349,17 +2367,15 @@ const commandItems: HelpItem[] = [
     metrics: [],
     examples: [
       {
-        desc: 'Quick dump',
-        command: 'niac dump -o /tmp/r.pcap',
+        desc: 'Save the kept frames for Wireshark',
+        command: 'niac dump --pcap recent.pcapng',
       },
       {
-        desc: 'Filtered dump piped to tshark',
-        command: 'niac dump --filter "udp and port 161" -o - | tshark -r -',
+        desc: 'Only the SNMP frames',
+        command: 'niac dump --pcap snmp.pcapng --filter "udp and port 161"',
       },
     ],
-    tips: [
-      'Capture buffer is bounded — increase the daemon’s capture size if you need more history.',
-    ],
+    tips: ['The daemon keeps a limited number of frames, so save them soon.'],
     seeAlso: ['cmd-analyze-pcap'],
   },
   {
@@ -2396,10 +2412,10 @@ const commandItems: HelpItem[] = [
     category: 'commands',
     summary: 'Summarize a pcap by protocol.',
     techDesc:
-      'Reads a pcap file (libpcap format) and emits per-protocol counts: how many ARP / ICMP / DNS / SNMP / DHCP / LLDP frames, plus per-device frame counts grouped by MAC.',
+      'Reads a capture file and counts its packets by protocol: ARP, LLDP, CDP, STP, IPv4, IPv6, TCP, UDP and applications. `--packets` lists every packet, and `--output` prints JSON or YAML.',
     laymanDesc:
       'Open a pcap and get a quick "what’s in here?" summary without firing up Wireshark.',
-    whenToUse: 'First-pass exploration of a capture, building a NIAC config from one.',
+    whenToUse: 'First look at a capture.',
     whenNotToUse: 'Deep packet-level debugging — use Wireshark.',
     parameters: [
       {
@@ -2418,8 +2434,7 @@ const commandItems: HelpItem[] = [
     examples: [
       {
         desc: 'Summarize a capture',
-        command: 'niac analyze-pcap captures/office.pcap',
-        output: 'ARP: 240   ICMP: 12   DNS: 88   SNMP: 4   LLDP: 30',
+        command: 'niac analyze-pcap office.pcap',
       },
     ],
     tips: [
@@ -2432,12 +2447,13 @@ const commandItems: HelpItem[] = [
     name: 'niac analyze-walk',
     standard: 'niac CLI',
     category: 'commands',
-    summary: 'Reconstruct a device from an SNMP walk.',
+    summary: 'Show what device an SNMP walk comes from.',
     techDesc:
-      'Parses an snmpwalk output file (OID = TYPE: VALUE lines) and extracts: sysDescr / sysName / sysLocation / sysContact, ifTable (interface names, speeds, status), lldpRemTable (neighbors), ipAddrTable (IPs). Emits a draft YAML device block.',
-    laymanDesc: 'Take a `snmpwalk` of a real device and produce a YAML config that mimics it.',
-    whenToUse: 'You have an SNMP walk and want NIAC to look just like that device.',
-    whenNotToUse: 'No SNMP available — use `analyze-pcap` instead.',
+      'Reads an snmpwalk output file (OID = TYPE: VALUE lines) and prints the device’s identity, its interfaces and its LLDP and CDP neighbors as YAML, JSON or text. The output is a report, not a NIAC config.',
+    laymanDesc: 'See which device a walk comes from and what is connected to it.',
+    whenToUse: 'Before you use a walk in a config.',
+    whenNotToUse:
+      'To simulate the device: name the walk in `devices[].snmp_agent.walk_file` instead.',
     parameters: [
       {
         name: 'walk-file',
@@ -2454,8 +2470,8 @@ const commandItems: HelpItem[] = [
     metrics: [],
     examples: [
       {
-        desc: 'Build a device config from a walk',
-        command: 'niac analyze-walk cisco-3850.walk > device.yaml',
+        desc: 'Write the report to a file',
+        command: 'niac analyze-walk cisco-3850.walk > report.yaml',
       },
     ],
     tips: [
@@ -2469,11 +2485,12 @@ const commandItems: HelpItem[] = [
     name: 'niac sanitize',
     standard: 'niac CLI',
     category: 'commands',
-    summary: 'Scrub identifying info from walks and configs.',
+    summary: 'Scrub identifying info from SNMP walks.',
     techDesc:
-      'Reads a walk or YAML and replaces real MACs / IPs / serial numbers / location strings with placeholders. Idempotent. Useful for sharing reproducer configs without leaking real-network data.',
-    laymanDesc: 'Remove identifying info (real IPs, MACs, hostnames) so the file is safe to share.',
-    whenToUse: 'Before posting a config / walk to a bug tracker or public repo.',
+      'Reads a walk file and writes a copy with other IP addresses, host names, domains, serial numbers, contacts, locations and community strings. The same address always gets the same replacement. MAC addresses, models and VLAN IDs stay. `--batch` does a whole folder, and `--check` only reports.',
+    laymanDesc:
+      'Remove identifying info (real IPs, host names, serial numbers) before you share a walk.',
+    whenToUse: 'Before posting a walk to a bug tracker or public repo.',
     whenNotToUse: 'You’re sharing inside a trusted team and want the originals.',
     parameters: [],
     configFields: [],
@@ -2481,7 +2498,7 @@ const commandItems: HelpItem[] = [
     examples: [
       {
         desc: 'Sanitize a walk file',
-        command: 'niac sanitize cisco-3850.walk > cisco-3850-sanitized.walk',
+        command: 'niac sanitize cisco-3850.walk cisco-3850-sanitized.walk',
       },
     ],
     tips: ['Eyeball the output before sharing — sanitizers can miss vendor-specific identifiers.'],
@@ -2489,12 +2506,12 @@ const commandItems: HelpItem[] = [
   },
   {
     id: 'cmd-topology',
-    name: 'niac topology',
+    name: 'niac topology export',
     standard: 'niac CLI',
     category: 'commands',
-    summary: 'Render the topology graph as text / JSON.',
+    summary: 'Export the topology graph of the running simulation.',
     techDesc:
-      'Produces a Graphviz DOT, ASCII art, or JSON representation of the running daemon’s topology.',
+      'Writes the running daemon’s topology as Graphviz DOT, JSON or YAML, to the terminal or with `--output` to a file.',
     laymanDesc: 'Like the web UI topology view, but in your terminal.',
     whenToUse: 'Headless reports, snapshots into documentation.',
     whenNotToUse: 'You’re already in the browser — use the web UI page.',
@@ -2503,9 +2520,9 @@ const commandItems: HelpItem[] = [
         name: 'Format',
         flag: '--format',
         type: 'string',
-        defaultValue: 'ascii',
+        defaultValue: 'dot',
         required: false,
-        techDesc: 'ascii | dot | json.',
+        techDesc: 'dot | json | yaml.',
         laymanDesc: 'Output format.',
         example: '--format dot',
       },
@@ -2514,15 +2531,15 @@ const commandItems: HelpItem[] = [
     metrics: [],
     examples: [
       {
-        desc: 'ASCII topology',
-        command: 'niac topology',
+        desc: 'JSON for a script',
+        command: 'niac topology export --format json',
       },
       {
-        desc: 'Graphviz dot',
-        command: 'niac topology --format dot | dot -Tpng -o topo.png',
+        desc: 'Picture, drawn by Graphviz',
+        command: 'niac topology export --format dot | dot -Tpng -o topo.png',
       },
     ],
-    tips: ['Pipe the dot output into Graphviz for nicer diagrams than the ASCII fallback.'],
+    tips: ['`dot` in the picture example is a program of Graphviz, which you install yourself.'],
     seeAlso: ['topo-graph'],
   },
   {
@@ -2559,7 +2576,7 @@ const commandItems: HelpItem[] = [
     category: 'commands',
     summary: 'Generate man pages.',
     techDesc: 'Writes Unix man pages for every subcommand into a target directory.',
-    laymanDesc: 'Produce manpages for the niac binary.',
+    laymanDesc: 'Produce the manual pages of NIAC.',
     whenToUse: 'Packaging NIAC into a .deb / .rpm / Homebrew formula.',
     whenNotToUse: 'Day-to-day use — the binary self-documents via `--help`.',
     parameters: [
@@ -2567,7 +2584,7 @@ const commandItems: HelpItem[] = [
         name: 'Output dir',
         flag: '--output',
         type: 'path',
-        defaultValue: './man',
+        defaultValue: 'docs/man',
         required: false,
         techDesc: 'Directory to write man pages into.',
         laymanDesc: 'Where the manpages go.',
@@ -2592,7 +2609,7 @@ const commandItems: HelpItem[] = [
     category: 'commands',
     summary: 'Generate shell-completion scripts.',
     techDesc: 'Emits completion for bash, zsh, fish, or powershell. Writes to stdout.',
-    laymanDesc: 'Get tab-completion for niac commands in your shell.',
+    laymanDesc: 'Get tab-completion for NIAC in your shell.',
     whenToUse: 'Once, when setting up a dev shell.',
     whenNotToUse: 'In CI.',
     parameters: [
@@ -2638,7 +2655,7 @@ const analysisItems: HelpItem[] = [
     category: 'analysis',
     summary: 'Counts and per-host summaries from a capture file.',
     techDesc:
-      'The analysis backend reads libpcap files, decodes Ethernet/802.1Q/IPv4/IPv6/TCP/UDP and the application protocols NIAC understands, then emits per-protocol counters and per-MAC frame totals. Optionally produces a draft YAML config inferred from the observed hosts.',
+      'Reads capture files, decodes Ethernet/802.1Q/IPv4/IPv6/TCP/UDP and the application protocols NIAC understands, and counts the packets of each.',
     laymanDesc: 'Open a pcap and see what protocols and devices are in it.',
     whenToUse: 'You have a capture from a real network and want to know what’s on it.',
     whenNotToUse: 'You want full packet decoding — use Wireshark.',
@@ -2663,19 +2680,20 @@ const analysisItems: HelpItem[] = [
     name: 'Walk Analysis',
     standard: 'niac analyze-walk',
     category: 'analysis',
-    summary: 'Build a NIAC device from an SNMP walk.',
+    summary: 'Show what device an SNMP walk comes from.',
     techDesc:
-      'Parses snmpwalk OID-by-OID output, identifies system / interface / neighbor MIBs, and reconstructs a device persona including sysDescr, ifTable, lldpRemTable, ipAddrTable.',
-    laymanDesc: 'Convert a real device’s SNMP walk into a config NIAC can simulate.',
-    whenToUse: 'Migrating real-device behavior into NIAC for offline testing.',
-    whenNotToUse: 'No SNMP access to the original — use `analyze-pcap` instead.',
+      'Reads the system, interface and neighbor tables of a walk and shows the device’s identity, its interfaces and its LLDP and CDP neighbors.',
+    laymanDesc: 'See which device a walk comes from and what is connected to it.',
+    whenToUse: 'Before you use a walk in a config.',
+    whenNotToUse:
+      'To simulate the device: name the walk in `devices[].snmp_agent.walk_file` instead.',
     parameters: [],
     configFields: [],
     metrics: [],
     examples: [
       {
-        desc: 'Walk → YAML',
-        command: 'niac analyze-walk cisco-3850.walk > cisco-3850.yaml',
+        desc: 'Write the report to a file',
+        command: 'niac analyze-walk cisco-3850.walk > report.yaml',
       },
       {
         desc: 'Web UI → SNMP Walks',
@@ -2690,9 +2708,9 @@ const analysisItems: HelpItem[] = [
     name: 'Sanitize',
     standard: 'niac sanitize',
     category: 'analysis',
-    summary: 'Strip identifying data from walks and configs.',
+    summary: 'Strip identifying data from SNMP walks.',
     techDesc:
-      'Replaces MAC addresses, IP addresses, hostnames, serial numbers, location strings, and contact strings with placeholder values. Designed to make a config / walk shareable without revealing real-network details.',
+      'Replaces IP addresses, host names, domains, serial numbers, contacts, locations and community strings in a walk. MAC addresses, models and VLAN IDs stay.',
     laymanDesc: 'Scrub a file so you can share it publicly.',
     whenToUse: 'Posting reproducer files to bug trackers, public repos, or external vendors.',
     whenNotToUse: 'Keep originals when working internally.',
@@ -2702,7 +2720,7 @@ const analysisItems: HelpItem[] = [
     examples: [
       {
         desc: 'Sanitize a walk',
-        command: 'niac sanitize router.walk > router-sanitized.walk',
+        command: 'niac sanitize router.walk router-sanitized.walk',
       },
     ],
     tips: [
@@ -2959,7 +2977,7 @@ export const faq: FAQEntry[] = [
     id: 'faq-without-root',
     question: 'Can I run NIAC without root?',
     answer:
-      'Not really. NIAC needs raw sockets to read Ethernet / IP frames directly. On Linux you can grant CAP_NET_RAW with `sudo setcap cap_net_raw+ep ./niac` so it runs as a normal user. On macOS you must `sudo niac …` (no capabilities system). On loopback (`lo0`) some tests work without privileges, but you’ll be limited to ICMP and certain UDP probes.',
+      'Not really. NIAC needs raw sockets to read Ethernet / IP frames directly. On Linux you can grant CAP_NET_RAW with `sudo setcap cap_net_raw+ep ./niac` so it runs as a normal user. On macOS run it as root (no capabilities system). On loopback (`lo0`) some tests work without privileges, but you’ll be limited to ICMP and certain UDP probes.',
     tags: ['security', 'permissions', 'linux', 'macos'],
   },
   {
@@ -2980,7 +2998,7 @@ export const faq: FAQEntry[] = [
     id: 'faq-capture-pcap',
     question: 'How do I capture and analyze a pcap?',
     answer:
-      'Three options. (1) Run tcpdump on the host interface in parallel: `sudo tcpdump -i en0 -w out.pcap`. (2) Use the daemon’s rolling capture buffer: `niac dump -o out.pcap` flushes the last N seconds. (3) In the web UI, open /packets and click "Save to PCAP". Once you have the file, run `niac analyze-pcap out.pcap` for a protocol summary.',
+      'Three options. (1) Run tcpdump on the host interface in parallel: `sudo tcpdump -i en0 -w out.pcap`. (2) Save the frames the daemon kept of a running simulation: `niac dump --session <session> --pcap out.pcapng`. (3) In the web UI, open /packets and click "Save .pcapng". Once you have the file, run `niac analyze-pcap <file>` for a protocol summary.',
     tags: ['pcap', 'capture', 'analyze'],
   },
   {
@@ -3001,21 +3019,21 @@ export const faq: FAQEntry[] = [
     id: 'faq-loopback',
     question: 'Can I test NIAC on loopback?',
     answer:
-      'Yes, run with `lo0` (macOS / BSD) or `lo` (Linux). The simulation runs end-to-end on the same host — useful for unit tests and demos. Most protocols work; some link-layer features (LACP, STP) make less sense because loopback isn’t a real bridge. Use `niac --dry-run lo0 my.yaml` to just validate without binding.',
+      'Yes, run with `lo0` (macOS / BSD) or `lo` (Linux). The simulation runs end-to-end on the same host — useful for unit tests and demos. Most protocols work; some link-layer features (LACP, STP) make less sense because loopback isn’t a real bridge. `niac validate my.yaml` checks a config without starting it.',
     tags: ['loopback', 'testing'],
   },
   {
     id: 'faq-validate',
     question: 'How do I validate my YAML before running?',
     answer:
-      'Run `niac validate path/to/config.yaml`. It parses the file, checks the schema, validates MAC / IP formats, looks for VLAN conflicts, confirms walk files exist, and reports warnings and errors. Use `--strict` to treat warnings as errors — useful in CI.',
+      'Run `niac validate path/to/config.yaml`. It reads the file as a start does and reports errors and warnings. It exits with 1 when there are errors, so a script can stop there.',
     tags: ['validate', 'yaml', 'ci'],
   },
   {
     id: 'faq-snmp-walk',
     question: 'How do I make NIAC respond like a specific vendor’s device?',
     answer:
-      'Run `snmpwalk -v 2c -c public REAL.DEVICE.IP` against the real device to produce a walk file, then set `devices[].snmp.walk_file: path/to/walk` in your YAML. NIAC will serve every OID the walk contains. Use `niac sanitize` first if you plan to share the walk publicly.',
+      'Run `snmpwalk -v 2c -c public REAL.DEVICE.IP` against the real device to produce a walk file, then set `devices[].snmp_agent.walk_file: path/to/walk` in your YAML. NIAC will serve every OID the walk contains. Use `niac sanitize` first if you plan to share the walk publicly.',
     tags: ['snmp', 'walk', 'vendor'],
   },
   {
@@ -3078,7 +3096,7 @@ export const faq: FAQEntry[] = [
     id: 'faq-walk-files',
     question: 'Where do I get realistic SNMP walk files?',
     answer:
-      'Three sources. (1) Walk a real device you own with `snmpwalk -v 2c -c public DEVICE > device.walk`. (2) Use the bundled examples in `examples/device_walks/`. (3) Community uploads to the NIAC content library (`niac content list`).',
+      'Three sources. (1) Walk a real device you own with `snmpwalk -v 2c -c public DEVICE > device.walk`. (2) Use the walks that come with NIAC (`niac list walks`). (3) Install a content bundle: `niac content install --bundle <file>`. On Linux, the niac-content package of a NIAC release installs one.',
     tags: ['snmp', 'walk', 'examples'],
   },
   {

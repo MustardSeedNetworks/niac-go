@@ -458,7 +458,7 @@
     "nameHeader": "Name",
     "noMatchEntries": "No entries match \"{{query}}\"",
     "noneInstalled": "No {{kind}} installed yet.",
-    "pcapsEmptyHint": "Drop pcap files into ~/.niac/library/pcaps/, or run `niac content install` to fetch the published bundle.",
+    "pcapsEmptyHint": "Drop pcap files into ~/.niac/library/pcaps/, or install a content bundle: `niac content install --bundle <file>`.",
     "pcapsKind": "pcaps",
     "pcapsTitle": "PCAP Captures",
     "refreshButton": "Refresh",
@@ -492,7 +492,7 @@
     "sourceHeader": "Source",
     "sourceStarter": "starter",
     "sourceUser": "user",
-    "walksEmptyHint": "Drop walk files into ~/.niac/library/walks/, or run `niac content install` to fetch the published bundle.",
+    "walksEmptyHint": "Drop walk files into ~/.niac/library/walks/, or install a content bundle: `niac content install --bundle <file>`.",
     "walksKind": "walks",
     "walksTitle": "SNMP Walks"
   },
@@ -1094,7 +1094,7 @@
     "running": {
       "active": "ACTIVE",
       "downloadYaml": "Download YAML",
-      "downloadYamlTitle": "Download the running config as YAML (the equivalent of niac config dump).",
+      "downloadYamlTitle": "Download the running config as YAML.",
       "stopButton": "Stop Simulation",
       "stoppingLabel": "Stopping…",
       "title": "Simulation Running",

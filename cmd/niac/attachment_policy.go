@@ -151,7 +151,7 @@ reload. A file
 anyone but root (SYSTEM or Administrators on Windows) could have written is
 ignored. Only an administrator can edit approvals through the daemon. A
 daemon running as root (SYSTEM on Windows) writes the file itself; the Linux
-package's daemon, which runs as the niac account, writes it through the root
+package's daemon, which runs as the account niac, writes it through the root
 helper behind niac-attachment-approve.socket.`,
 		Example: `  # Approve a directly connected tester on en16; the daemon applies it live
   sudo niac attachment-policy add en16=direct
