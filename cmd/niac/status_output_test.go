@@ -2,11 +2,38 @@ package main
 
 import (
 	"errors"
+	"path/filepath"
 	"strings"
 	"testing"
+	"time"
+
+	"github.com/MustardSeedNetworks/roots/pkg/update"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/cliclient"
 )
+
+func TestStatusSaysThatAnEarlierReleaseIsPutBack(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	t.Setenv("NIAC_LIBRARY_ROOT", filepath.Join(home, "library"))
+	dataDir := adminDataDir()
+	if !strings.HasPrefix(dataDir, home) {
+		t.Skipf("the data directory is %s, not the test's", dataDir) // the Windows service has one
+	}
+	reason := errors.New("no NIAC daemon is answering")
+	if got := orPuttingBack(reason); !errors.Is(got, reason) {
+		t.Errorf("without an update: %v", got)
+	}
+	if err := update.SaveStatus(dataDir, update.Status{
+		At: time.Now(), Outcome: update.OutcomeUnsettled, From: "0.164.0", To: "0.163.0",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if got := orPuttingBack(reason).Error(); !strings.HasPrefix(got, "NIAC 0.163.0 is being put back.") {
+		t.Errorf("while 0.163.0 is put back: %s", got)
+	}
+}
 
 func TestOutputErrorNotRunning(t *testing.T) {
 	defer func() {
