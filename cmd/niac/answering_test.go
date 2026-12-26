@@ -14,6 +14,7 @@ import (
 
 	"github.com/MustardSeedNetworks/roots/pkg/instance"
 
+	"github.com/MustardSeedNetworks/niac-go/internal/api"
 	"github.com/MustardSeedNetworks/niac-go/internal/daemon"
 )
 
@@ -101,11 +102,17 @@ func TestTheDaemonStartsNothingWhileTheMarkStays(t *testing.T) {
 	d := newMarkedDaemon(t)
 	// The mark cannot be given a name that a directory has.
 	writeUnder(t, filepath.Join(d.dataDir, answeredMark, "full"), "")
+	// Before setup the daemon removes a credential that an earlier run left.
+	credential := api.CLITokenPath(d.dataDir)
+	writeUnder(t, credential, "{}")
 	if err := d.cmd.Run(); err == nil || !strings.Contains(d.out.String(), "has not answered yet") {
 		t.Errorf("the daemon ended with %v, want a start that fails over the mark:\n%s", err, d.out.String())
 	}
 	if isGone(filepath.Join(d.dataDir, unansweredMark)) {
 		t.Error("the mark is gone")
+	}
+	if isGone(credential) {
+		t.Error("the daemon touched the command line's credential although the mark stayed")
 	}
 	if isGone(d.sessions) {
 		t.Error("the daemon restarted the saved sessions although the mark stayed")
