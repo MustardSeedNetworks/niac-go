@@ -4,7 +4,6 @@ import (
 	"net"
 	"strconv"
 	"testing"
-	"time"
 
 	"github.com/gopacket/gopacket"
 	"github.com/gopacket/gopacket/layers"
@@ -24,12 +23,7 @@ func answerNow(h *DNSHandler, query *layers.DNS, server *config.Device, serial i
 		&Packet{SerialNumber: serial},
 		func(response *layers.DNS, _ bool) { replies <- response },
 	)
-	select {
-	case response := <-replies:
-		return response
-	case <-time.After(2 * dnsUpstreamTimeout):
-		return nil
-	}
+	return <-replies
 }
 
 func forwardingStack(t *testing.T, yaml string) *Stack {
