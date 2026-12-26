@@ -18,7 +18,7 @@ touch "$TEST_ROOT/usr/bin/niac"
 # A path or a PATH of the host that is left would act on this machine, so the test
 # stops before it runs such a script. /dev and /proc are only read.
 prepare_script() {
-  sed -E "s#(^|[^[:alnum:]_.}*])/(etc|usr|var)/#\\1$TEST_ROOT/\\2/#g" "$1" >"$2"
+  sed -E "s#(^|[^[:alnum:]_.}*])/(etc|run|usr|var)/#\\1$TEST_ROOT/\\2/#g" "$1" >"$2"
   if sed -e 1d -e "s#$TEST_ROOT/##g" "$2" |
     grep -En '(^|[^[:alnum:]_.}*])/(bin|boot|etc|home|lib|media|mnt|opt|root|run|sbin|srv|sys|tmp|usr|var)([^[:alnum:]_]|$)|(^|[^[:alnum:]_])PATH=' >&2; then
     echo "$1 would reach this host, so it was not run" >&2
@@ -34,16 +34,17 @@ set -euo pipefail
 
 command_name=$(basename "$0")
 case "$command_name" in
-  setcap | userdel | groupdel | chown)
+  setcap | userdel | groupdel | chown | sleep | journalctl)
     exit 0
     ;;
   getent)
     exit 1
     ;;
   systemctl)
-    if [ "${1:-}" = "is-active" ]; then
-      [ "${TEST_MANAGER:-none}" = "firewalld" ]
-    fi
+    case "$*" in
+      is-active*niac.service) [ "${TEST_SERVICE:-gone}" = "up" ] ;;
+      is-active*) [ "${TEST_MANAGER:-none}" = "firewalld" ] ;;
+    esac
     exit 0
     ;;
   ufw)
@@ -80,14 +81,14 @@ case "$command_name" in
 esac
 EOF
 
-for command_name in setcap chown systemctl ufw firewall-cmd firewall-offline-cmd getent userdel groupdel; do
+for command_name in setcap chown systemctl ufw firewall-cmd firewall-offline-cmd getent userdel groupdel sleep journalctl; do
   cp "$TEST_ROOT/bin/firewall-stub" "$TEST_ROOT/bin/$command_name"
 done
 chmod +x "$TEST_ROOT/bin/"* "$TEST_ROOT/postinstall.sh" "$TEST_ROOT/postremove.sh"
 
 run_script() {
   env TEST_ROOT="$TEST_ROOT" TEST_MANAGER="$1" TEST_DELETE_FAIL="${TEST_DELETE_FAIL:-0}" \
-    NIAC_OPEN_FIREWALL="${2:-0}" \
+    NIAC_OPEN_FIREWALL="${2:-0}" TEST_SERVICE="${TEST_SERVICE:-gone}" \
     PATH="$TEST_ROOT/bin:$PATH" "$3" "${4:-}"
 }
 
@@ -174,5 +175,16 @@ test "$(stat -c %a "$policy" 2>/dev/null || stat -f %Lp "$policy")" = "644"
 echo "eth0=direct" >>"$policy"
 run_script none 0 "$TEST_ROOT/postinstall.sh"
 grep -qx "eth0=direct" "$policy"
+
+# The end of the script says where to sign in, or that the service has stopped. Without
+# systemd nothing runs the service, so nothing is said to have stopped.
+ends_with() {
+  TEST_SERVICE="$1" run_script none 0 "$TEST_ROOT/postinstall.sh" >"$TEST_ROOT/said"
+  test "$(grep -oE 'The niac service is not running|Web interface: https' "$TEST_ROOT/said")" = "$2"
+}
+ends_with gone "Web interface: https"
+mkdir -p "$TEST_ROOT/run/systemd/system"
+ends_with up "Web interface: https"
+ends_with gone "The niac service is not running"
 
 echo "package firewall ownership regression tests passed"

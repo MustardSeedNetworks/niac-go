@@ -3,6 +3,8 @@ Description=NIAC - install a waiting or automatic update
 Documentation=https://github.com/MustardSeedNetworks/niac-go/blob/main/docs/DEPLOYMENT.md#updating
 After=network-online.target
 Wants=network-online.target
+# Not while the disk that this data is on is missing.
+RequiresMountsFor=/var/lib/niac/.niac
 
 # Runs as root because it replaces the installed package; the service itself
 # stays unprivileged. Started by niac-update.timer (daily) and niac-update.path

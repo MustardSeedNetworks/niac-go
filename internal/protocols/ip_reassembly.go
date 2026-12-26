@@ -15,18 +15,19 @@ func (h *IPHandler) reassembleIPv4(pkt *Packet, fragment *layers.IPv4, devices [
 	}
 	source, _ := netip.AddrFromSlice(fragment.SrcIP.To4())
 	target, _ := netip.AddrFromSlice(fragment.DstIP.To4())
+	// A Wi-Fi client cannot add to what a wired one sends, or take its room.
+	store, sender := h.wireFragments, fragmentSender{address: source}
+	if pkt.onAir {
+		store, sender = h.airFragments, fragmentSender{hardware: [SizeOfMac]byte(pkt.GetSourceMAC())}
+	}
 	key := fragmentKey{
+		sender:   sender,
 		vlan:     pkt.VLAN,
 		device:   devices[0],
 		source:   source,
 		target:   target,
 		id:       fragment.Id,
 		protocol: fragment.Protocol,
-	}
-	// A Wi-Fi client cannot add to what a wired one sends, or take its room.
-	store := h.wireFragments
-	if pkt.onAir {
-		store = h.airFragments
 	}
 	h.defragMu.Lock()
 	reassembled, givenUp, err := store.add(key, fragment, h.now())

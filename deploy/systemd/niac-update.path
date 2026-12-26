@@ -1,6 +1,13 @@
 [Unit]
 Description=NIAC - install when an administrator presses Install
 Documentation=https://github.com/MustardSeedNetworks/niac-go/blob/main/docs/DEPLOYMENT.md#updating
+# paths.target holds up the start of the whole system, and this unit waits for
+# the disk its directory is on. So it starts and stops with the service instead.
+DefaultDependencies=no
+PartOf=niac.service
+After=sysinit.target
+Conflicts=shutdown.target
+Before=shutdown.target
 
 # The daemon writes update-request.json in its data directory when an
 # administrator presses Install, and rewrites it when the last simulation
@@ -13,4 +20,4 @@ PathChanged=/var/lib/niac/.niac/update-request.json
 Unit=niac-update.service
 
 [Install]
-WantedBy=paths.target
+WantedBy=niac.service

@@ -82,6 +82,7 @@ func (swapNothing) Reapply(context.Context, string) error   { return nil }
 func (swapNothing) Stop(context.Context) error              { return nil }
 func (swapNothing) Start(context.Context) error             { return nil }
 func (swapNothing) Restarts(context.Context) (int, error)   { return 0, nil }
+func (swapNothing) Down(context.Context) (bool, error)      { return false, nil }
 
 // runAsService runs the daemon as the service's account until it is up, asks it for
 // its version with token, and stops it. It returns the status of that answer.
