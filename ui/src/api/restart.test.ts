@@ -69,9 +69,9 @@ describe('restartNiac', () => {
       // Resent after the connection closed, the request reaches the new
       // process, which no longer knows the session.
       '/api/v1/service/restart': () =>
-        Promise.resolve(json(401, { error: 'authentication required' })),
+        Promise.resolve(json(401, { message: 'authentication required' })),
       '/api/v1/auth/refresh': () =>
-        Promise.resolve(json(401, { error: 'authentication required' })),
+        Promise.resolve(json(401, { message: 'authentication required' })),
     });
 
     await restartNiac('correct horse battery staple 42');
@@ -86,7 +86,7 @@ describe('restartNiac', () => {
       '/api/v1/csrf-token': () => Promise.resolve(json(200, { token: 'csrf' })),
       '/api/v1/auth/step-up': () =>
         Promise.resolve(json(200, { token: 'step-up', expiresAt: '2026-12-10T02:38:20Z' })),
-      '/api/v1/service/restart': () => Promise.resolve(json(403, { error: 'admin only' })),
+      '/api/v1/service/restart': () => Promise.resolve(json(403, { message: 'admin only' })),
     });
 
     await expect(restartNiac('correct horse battery staple 42')).rejects.toThrow();

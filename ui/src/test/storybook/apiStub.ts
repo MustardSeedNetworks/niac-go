@@ -81,7 +81,7 @@ export function makeApiStub(routes: ApiRoutes): typeof fetch {
     const route = key === undefined ? undefined : routes[key];
     const response =
       key === undefined
-        ? json({ error: `no story route for ${path}` }, 404)
+        ? json({ message: `no story route for ${path}` }, 404)
         : isExplicit(route)
           ? json(route.body, route.status)
           : json(route, 200);
