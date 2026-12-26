@@ -8,7 +8,7 @@ import (
 func TestServicesNamesAreChecked(t *testing.T) {
 	for services, want := range map[string]string{
 		strings.Join(DeviceServices(), ", "): "",
-		"telnet":                             `"telnet" is not a service; use https, ldap,`,
+		"telnet":                             `"telnet" is not a service; use https, ipp, ldap,`,
 		"HTTPS":                              `"HTTPS" is not a service`,
 		"https, smb, https":                  "https is listed twice",
 	} {

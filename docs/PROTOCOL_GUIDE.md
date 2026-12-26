@@ -856,6 +856,7 @@ devices:
 | Name | Port | Service |
 | ---- | ---- | ------- |
 | `https` | 443 | Web page over TLS |
+| `ipp` | 631 | Printing |
 | `ldap` | 389 | Directory |
 | `ldaps` | 636 | Directory over TLS |
 | `mssql` | 1433 | Microsoft SQL Server |
@@ -865,10 +866,21 @@ devices:
 | `rtsp` | 554 | Video stream control |
 | `smb` | 445 | Windows file sharing |
 
-NIAC accepts the connection and answers simple health checks. It does not
-simulate the service itself: on `https` and `ldaps` it does not complete a TLS
-handshake, and a database client does not get past its sign-in. The ports are
-open over IPv4 only.
+`https` and `ipp` are open over IPv4 and IPv6:
+
+- `https` serves the pages of the `http` block, also when port 80 is off. Each
+  device has a certificate of its own, which it signed itself, as network gear
+  does; a client warns about it once. NIAC creates it at the first connection and
+  keeps it next to the SSH host keys, for 10 years. `niac backup` leaves both out.
+  If a certificate file is damaged, the log names it; delete it to get a new one.
+- `ipp` tells a client what the printer is: name, model, state and address
+  (`Get-Printer-Attributes`, at `/ipp/print`). The model is the `jetdirect` block's
+  `pjl_id`, or else the SNMP `sysdescr`. It takes no print jobs.
+
+On the other ports, open over IPv4 only, NIAC accepts the connection and answers
+simple health checks. It does not simulate the service itself: on `ldaps` it does
+not complete a TLS handshake, and a database client does not get past its
+sign-in.
 
 A closed port refuses every segment with a reset, over IPv4 and IPv6, as a real
 host does.
@@ -880,7 +892,9 @@ device by its open ports.
 #### Testing
 
 ```bash
-nmap -p 80,389,443,445,554,636,1433,3306,4840,5432 10.0.0.20
+nmap -p 80,389,443,445,554,631,636,1433,3306,4840,5432 10.0.0.20
+curl -k https://10.0.0.20/
+ipptool -tv ipp://10.0.0.30/ipp/print get-printer-attributes.test
 ```
 
 ### HTTP

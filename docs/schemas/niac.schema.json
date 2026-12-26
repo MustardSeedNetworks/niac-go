@@ -656,6 +656,7 @@
             "type": "string",
             "enum": [
               "https",
+              "ipp",
               "ldap",
               "ldaps",
               "mssql",

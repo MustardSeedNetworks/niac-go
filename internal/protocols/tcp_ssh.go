@@ -17,7 +17,7 @@ type sshTCPHandler struct {
 	*tcpSessionTable
 
 	servers map[*config.Device]*devicecli.SSHServer
-	hostKey func(string) (ssh.Signer, error)
+	hostKey func(*config.Device) (ssh.Signer, error)
 }
 
 func newSSHTCPHandler(stack *Stack) *sshTCPHandler {
@@ -70,7 +70,7 @@ func (h *sshTCPHandler) server(device *config.Device) (*devicecli.SSHServer, err
 		}
 		credentials = &devicecli.Credentials{Username: device.SSHConfig.Username, Password: password}
 	}
-	hostSigner, err := h.hostKey(device.Name)
+	hostSigner, err := h.hostKey(device)
 	if err != nil {
 		return nil, err
 	}

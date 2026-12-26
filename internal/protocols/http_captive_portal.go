@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"net/http"
 
+	"github.com/gopacket/gopacket/layers"
+
 	"github.com/MustardSeedNetworks/niac-go/internal/config"
 	"github.com/MustardSeedNetworks/niac-go/internal/devicestate"
 )
@@ -14,17 +16,19 @@ const (
 )
 
 // generateResponse is the page for a request, and only its headers for HEAD.
-func (h *HTTPHandler) generateResponse(request *HTTPRequest, devices []*config.Device) []byte {
-	response := h.page(request, devices)
+func (h *HTTPHandler) generateResponse(request *HTTPRequest, port layers.TCPPort, devices []*config.Device) []byte {
+	response := h.page(request, port, devices)
 	if head, _, found := bytes.Cut(response, []byte(httpHeaderEnd)); found && request.Method == http.MethodHead {
 		return append(head, httpHeaderEnd...)
 	}
 	return response
 }
 
-func (h *HTTPHandler) page(request *HTTPRequest, devices []*config.Device) []byte {
+func (h *HTTPHandler) page(request *HTTPRequest, port layers.TCPPort, devices []*config.Device) []byte {
 	info := getHTTPDeviceInfo(devices)
-	if h.stack.deviceFaultActive(info.device, devicestate.FaultCaptivePortal) {
+	// A portal cannot take over a TLS connection without a certificate error, so
+	// it answers on port 80 alone.
+	if port == TCPPortHTTP && h.stack.deviceFaultActive(info.device, devicestate.FaultCaptivePortal) {
 		return captivePortalResponse(request)
 	}
 	customEndpoint := findCustomEndpoint(info.device, request)

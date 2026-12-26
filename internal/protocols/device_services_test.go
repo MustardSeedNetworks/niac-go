@@ -14,7 +14,7 @@ import (
 
 func listedPorts() map[string]layers.TCPPort {
 	return map[string]layers.TCPPort{
-		converter.ServiceHTTPS: 443, converter.ServiceLDAP: 389, converter.ServiceLDAPS: 636,
+		converter.ServiceHTTPS: 443, converter.ServiceIPP: 631, converter.ServiceLDAP: 389, converter.ServiceLDAPS: 636,
 		converter.ServiceMSSQL: 1433, converter.ServiceMySQL: 3306, converter.ServiceOPCUA: 4840,
 		converter.ServicePostgreSQL: 5432, converter.ServiceRTSP: 554, converter.ServiceSMB: 445,
 	}

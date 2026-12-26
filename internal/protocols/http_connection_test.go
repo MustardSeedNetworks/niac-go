@@ -3,6 +3,7 @@ package protocols
 import (
 	"bufio"
 	"bytes"
+	"crypto/tls"
 	"io"
 	"net"
 	"net/http"
@@ -16,6 +17,7 @@ import (
 	"github.com/gopacket/gopacket/layers"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/config"
+	"github.com/MustardSeedNetworks/niac-go/internal/converter"
 	"github.com/MustardSeedNetworks/niac-go/internal/logging"
 )
 
@@ -201,6 +203,30 @@ func TestIdleClientsGiveTheirPlacesBack(t *testing.T) {
 	})
 }
 
+// The https service has the pages of the http block, whether or not port 80 is
+// open, under the device's own certificate.
+func TestWebPageIsServedOverTLS(t *testing.T) {
+	for _, server := range []string{"10.0.0.1:443", "[2001:db8::1]:443"} {
+		for _, port80 := range []bool{true, false} {
+			stack := webStack(t, 100_000)
+			device := &stack.config.Devices[0]
+			device.HTTPConfig.Enabled, device.Services = port80, []string{converter.ServiceHTTPS}
+			directory := t.TempDir()
+			stack.tcpHandler.web.certificate = func(device *config.Device) (tls.Certificate, error) {
+				return loadOrCreateDeviceCertificateIn(directory, device)
+			}
+			client := tls.Client(webClient(t, stack, server), &tls.Config{InsecureSkipVerify: true})
+			response, body := ask(t, client, "GET /long HTTP/1.1\r\nHost: x\r\n\r\n")
+			if response.StatusCode != http.StatusOK || len(body) != 100_000 {
+				t.Errorf("%s: status %d, %d bytes", server, response.StatusCode, len(body))
+			}
+			if got := client.ConnectionState().PeerCertificates[0].Subject.CommonName; got != "web-1" {
+				t.Errorf("%s: certificate of %q", server, got)
+			}
+		}
+	}
+}
+
 // Any bytes get a well-formed answer or none.
 func FuzzWebRequest(f *testing.F) {
 	for _, seed := range []string{
@@ -214,11 +240,11 @@ func FuzzWebRequest(f *testing.F) {
 	stack := webStack(f, 10)
 	device := &stack.config.Devices[0]
 	f.Fuzz(func(t *testing.T, data []byte) {
-		request, err := readHTTPRequest(bufio.NewReader(bytes.NewReader(data)))
+		request, err := readHTTPRequest(bufio.NewReader(bytes.NewReader(data)), io.Discard)
 		if err != nil {
 			return
 		}
-		reader := bufio.NewReader(bytes.NewReader(stack.httpHandler.respond(request, device)))
+		reader := bufio.NewReader(bytes.NewReader(stack.httpHandler.respond(request, TCPPortHTTP, device)))
 		response, err := http.ReadResponse(reader, &http.Request{Method: request.Method})
 		if err != nil {
 			t.Fatalf("answer to %q: %v", data, err)

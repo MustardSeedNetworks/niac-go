@@ -20,14 +20,14 @@ func TestCaptivePortalRedirectsProbePathsAndClears(t *testing.T) {
 			request := &HTTPRequest{Method: "GET", Path: path}
 			baseline := readPortalResponse(
 				t,
-				handler.generateResponse(request, []*config.Device{device}),
+				handler.generateResponse(request, TCPPortHTTP, []*config.Device{device}),
 			)
 			if err := state.SetDeviceFault("captive_portal", 1); err != nil {
 				t.Fatal(err)
 			}
 			response := readPortalResponse(
 				t,
-				handler.generateResponse(request, []*config.Device{device}),
+				handler.generateResponse(request, TCPPortHTTP, []*config.Device{device}),
 			)
 			if response.status != http.StatusFound || response.location != "/niac-portal" {
 				t.Fatalf("redirect = %#v", response)
@@ -37,7 +37,7 @@ func TestCaptivePortalRedirectsProbePathsAndClears(t *testing.T) {
 			}
 			if got := readPortalResponse(
 				t,
-				handler.generateResponse(request, []*config.Device{device}),
+				handler.generateResponse(request, TCPPortHTTP, []*config.Device{device}),
 			); got != baseline {
 				t.Fatalf("clear = %#v, baseline = %#v", got, baseline)
 			}
@@ -52,14 +52,14 @@ func TestCaptivePortalLandingAndHealthyPeer(t *testing.T) {
 		devicestate.Identity{Hostname: peer.Name},
 	)
 	request := &HTTPRequest{Method: "GET", Path: "/custom"}
-	baseline := readPortalResponse(t, handler.generateResponse(request, []*config.Device{peer}))
+	baseline := readPortalResponse(t, handler.generateResponse(request, TCPPortHTTP, []*config.Device{peer}))
 	if err := state.SetDeviceFault("captive_portal", 1); err != nil {
 		t.Fatal(err)
 	}
 	landing := readPortalResponse(
 		t,
 		handler.generateResponse(
-			&HTTPRequest{Method: "GET", Path: "/niac-portal"},
+			&HTTPRequest{Method: "GET", Path: "/niac-portal"}, TCPPortHTTP,
 			[]*config.Device{device},
 		),
 	)
@@ -70,7 +70,8 @@ func TestCaptivePortalLandingAndHealthyPeer(t *testing.T) {
 	if strings.Contains(landing.body, "<form") {
 		t.Fatal("portal must not collect credentials")
 	}
-	if got := readPortalResponse(t, handler.generateResponse(request, []*config.Device{peer})); got != baseline {
+	answer := handler.generateResponse(request, TCPPortHTTP, []*config.Device{peer})
+	if got := readPortalResponse(t, answer); got != baseline {
 		t.Fatalf("healthy peer changed: %#v", got)
 	}
 }
@@ -82,11 +83,11 @@ func TestCaptivePortalHeadHasGetHeadersWithoutBody(t *testing.T) {
 	}
 	for _, path := range []string{"/niac-portal", "/generate_204"} {
 		get := handler.generateResponse(
-			&HTTPRequest{Method: "GET", Path: path},
+			&HTTPRequest{Method: "GET", Path: path}, TCPPortHTTP,
 			[]*config.Device{device},
 		)
 		head := handler.generateResponse(
-			&HTTPRequest{Method: "HEAD", Path: path},
+			&HTTPRequest{Method: "HEAD", Path: path}, TCPPortHTTP,
 			[]*config.Device{device},
 		)
 		_, getBody, _ := bytes.Cut(get, []byte("\r\n\r\n"))

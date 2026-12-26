@@ -21,6 +21,7 @@ const (
 	TCPPortTelnet = 23
 	TCPPortHTTP   = 80
 	TCPPortHTTPS  = 443
+	TCPPortIPP    = 631
 )
 
 // IP protocol constants for TCP handler.
@@ -151,6 +152,8 @@ func (h *TCPHandler) portService(port layers.TCPPort) func(*config.Device) bool 
 		return h.servesHTTP
 	case TCPPortHTTPS:
 		name = converter.ServiceHTTPS
+	case TCPPortIPP:
+		name = converter.ServiceIPP
 	case TCPPortLDAP:
 		name = converter.ServiceLDAP
 	case TCPPortLDAPS:
@@ -218,10 +221,8 @@ func (h *TCPHandler) routeToHandler(
 	}
 
 	switch tcp.DstPort {
-	case TCPPortHTTP:
+	case TCPPortHTTP, TCPPortHTTPS, TCPPortIPP:
 		h.web.HandlePacket(pkt, tcpFlow{client: ipLayer.SrcIP, server: ipLayer.DstIP}, tcp, devices[0])
-	case TCPPortHTTPS:
-		h.handleHealthCheckPort(pkt, ipLayer, tcp, devices, TCPPortHTTPS, isSYNOnly, nil)
 	case TCPPortSSH:
 		h.ssh.HandlePacket(pkt, ipLayer, tcp, devices)
 	case TCPPortFTP:
@@ -412,15 +413,16 @@ func (h *TCPHandler) logTCPPacketV6(
 		flags, tcp.Seq, tcp.Ack, serial)
 }
 
-// routeToHandlerV6 serves the web page of a device, the only service over IPv6,
-// and refuses every other port.
+// routeToHandlerV6 serves what a device answers over HTTP, the only services
+// over IPv6, and refuses every other port.
 func (h *TCPHandler) routeToHandlerV6(pkt *Packet, ipv6 *layers.IPv6, tcp *layers.TCP, devices []*config.Device) {
 	device := h.findDeviceWithIP(devices, ipv6.DstIP)
 	if device == nil {
 		return
 	}
 	flow := tcpFlow{client: ipv6.SrcIP, server: ipv6.DstIP}
-	if tcp.DstPort == TCPPortHTTP && h.servesHTTP(device) {
+	if overHTTP := tcp.DstPort == TCPPortHTTP || tcp.DstPort == TCPPortHTTPS || tcp.DstPort == TCPPortIPP; overHTTP &&
+		h.portService(tcp.DstPort)(device) {
 		h.web.HandlePacket(pkt, flow, tcp, device)
 		return
 	}
