@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -18,6 +19,8 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/api/account"
+	"github.com/MustardSeedNetworks/niac-go/internal/tokenfile"
+	"github.com/MustardSeedNetworks/niac-go/internal/updatepolicy"
 )
 
 func runSetupCmd(t *testing.T, stdin string, args ...string) (string, error) {
@@ -70,6 +73,86 @@ func TestSetupCommandGeneratesAndPrintsThePasswordOnce(t *testing.T) {
 	matched, err := password.Verify(acct.PasswordHash, strings.TrimSpace(printed))
 	if err != nil || !matched {
 		t.Errorf("printed password does not match the stored hash: %v", err)
+	}
+}
+
+// tokenFileOf is a token file with count tokens.
+func tokenFileOf(t *testing.T, count int) string {
+	t.Helper()
+	file := tokenfile.File{Tokens: make([]tokenfile.Entry, 0, count)}
+	for i := range count {
+		entry, err := tokenfile.NewEntry(fmt.Sprintf("client-%d", i), tokenfile.NewToken(), "read-only")
+		if err != nil {
+			t.Fatal(err)
+		}
+		file.Tokens = append(file.Tokens, entry)
+	}
+	raw, err := file.Encode()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(raw)
+}
+
+// checkSaidTokens checks what setup said after the password, out of its output.
+func checkSaidTokens(t *testing.T, out, want string, namesFile bool) {
+	t.Helper()
+	_, said, _ := strings.Cut(out, "store it now): ")
+	_, said, _ = strings.Cut(said, "\n")
+	if !strings.HasPrefix(said, want) || (want == "" && said != "") {
+		t.Errorf("setup said %q after the password, want %q", said, want)
+	}
+	if strings.Contains(said, "niac token list") && strings.Contains(said, "--token-file") != namesFile {
+		t.Errorf("setup said %q, want the commands to name the file: %v", said, namesFile)
+	}
+}
+
+// The tokens of a token file that was there before the account work after setup,
+// so setup counts them and leaves the file as it is.
+func TestSetupCommandCountsTheTokensThatWork(t *testing.T) {
+	password.UseTestCost()
+	for _, tt := range []struct {
+		name, file string
+		fromEnv    bool
+		want       string
+	}{
+		{"one", tokenFileOf(t, 1), false, "1 API token still works."},
+		{"two", tokenFileOf(t, 2), false, "2 API tokens still work."},
+		{"named in the environment", tokenFileOf(t, 2), true, "2 API tokens still work."},
+		{"an empty list", tokenFileOf(t, 0), false, ""},
+		{"no file", "", false, ""},
+		{"a file that does not read", "{", false, "The API token file does not read"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			dir := t.TempDir()
+			path := filepath.Join(dir, "tokens.json")
+			if tt.file != "" {
+				if err := os.WriteFile(path, []byte(tt.file), 0o600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if tt.fromEnv {
+				t.Setenv("NIAC_API_TOKEN_FILE", path)
+			} else if err := updatepolicy.RecordTokenFile(dir, path); err != nil {
+				t.Fatal(err)
+			}
+			out, err := runSetupCmd(t, "", "--generate-password", "--data-dir", dir)
+			if err != nil {
+				t.Fatalf("setup: %v (%s)", err, out)
+			}
+			// `niac token` finds the file by itself only from the environment here.
+			checkSaidTokens(t, out, tt.want, !tt.fromEnv)
+			if left, _ := os.ReadFile(path); string(left) != tt.file {
+				t.Error("setup changed the token file")
+			}
+		})
+	}
+}
+
+func TestSetupNamesATokenFileAsOneTypesIt(t *testing.T) {
+	const want = ` --token-file "C:\Program Files\NIAC\tokens.json"`
+	if got := tokenFileFlag(`C:\Program Files\NIAC\tokens.json`); got != want {
+		t.Errorf("flag = %s, want %s", got, want)
 	}
 }
 

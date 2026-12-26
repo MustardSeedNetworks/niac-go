@@ -180,6 +180,8 @@ describe('AuthGate', () => {
     defaultUpdates: 'on',
   } as const;
 
+  const SET_UP = { scope: 'admin', username: 'admin', apiTokens: 0, apiTokensInFile: false };
+
   /** The Account step, filled in and continued to the Updates step. */
   const fillAccount = async (code?: string) => {
     expect(await screen.findByTestId('setup-title')).toBeVisible();
@@ -193,7 +195,7 @@ describe('AuthGate', () => {
   it('runs first-run setup with the code from the host and the update choice', async () => {
     mocks.fetchSession.mockResolvedValueOnce(null);
     mocks.getSetupStatus.mockResolvedValue(pending);
-    mocks.completeSetup.mockResolvedValueOnce({ scope: 'admin', username: 'admin' });
+    mocks.completeSetup.mockResolvedValueOnce(SET_UP);
     renderGate();
 
     expect(await screen.findByTestId('setup-code-command')).toHaveTextContent(
@@ -218,10 +220,28 @@ describe('AuthGate', () => {
     );
   });
 
+  it.each([
+    [{ apiTokens: 2, apiTokensInFile: true }, 'auth.recovery.tokensKept {"count":2}'],
+    [{ apiTokens: 1, apiTokensInFile: false }, 'auth.recovery.startTokenKept'],
+    [{ apiTokens: 0, apiTokensInFile: true }, ''],
+  ])('names the API tokens that were there before setup: %o', async (kept, text) => {
+    mocks.fetchSession.mockResolvedValueOnce(null);
+    mocks.getSetupStatus.mockResolvedValue(pending);
+    mocks.completeSetup.mockResolvedValueOnce({ ...SET_UP, ...kept });
+    renderGate(<div>protected content</div>, 'LINK-CODE');
+
+    await fillAccount();
+    expect(screen.getByTestId('setup-tokens-kept')).toBeEmptyDOMElement();
+    fireEvent.click(screen.getByTestId('setup-submit'));
+    fireEvent.click(await screen.findByTestId('setup-secure-skip'));
+    await screen.findByTestId('setup-readiness-continue');
+    expect(screen.getByTestId('setup-tokens-kept').textContent).toBe(text);
+  });
+
   it('takes the code from a first-run link instead of asking for it', async () => {
     mocks.fetchSession.mockResolvedValueOnce(null);
     mocks.getSetupStatus.mockResolvedValue(pending);
-    mocks.completeSetup.mockResolvedValueOnce({ scope: 'admin', username: 'admin' });
+    mocks.completeSetup.mockResolvedValueOnce(SET_UP);
     renderGate(<div>protected content</div>, 'LINK-CODE');
 
     await fillAccount();
@@ -240,7 +260,7 @@ describe('AuthGate', () => {
   it('enrols an authenticator app at setup with the claim password', async () => {
     mocks.fetchSession.mockResolvedValueOnce(null);
     mocks.getSetupStatus.mockResolvedValue(pending);
-    mocks.completeSetup.mockResolvedValueOnce({ scope: 'admin', username: 'admin' });
+    mocks.completeSetup.mockResolvedValueOnce(SET_UP);
     mocks.beginTotp.mockResolvedValueOnce({
       secret: 'SECRETKEY',
       uri: 'otpauth://totp/NIAC:admin',

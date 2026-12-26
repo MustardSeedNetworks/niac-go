@@ -27,6 +27,7 @@ import (
 
 	"github.com/MustardSeedNetworks/niac-go/internal/api/account"
 	"github.com/MustardSeedNetworks/niac-go/internal/api/ratelimit"
+	"github.com/MustardSeedNetworks/niac-go/internal/api/tokenstore"
 )
 
 const accountTestPassword = "correct horse battery staple 42"
@@ -272,6 +273,41 @@ func TestSetupComplete(t *testing.T) {
 				`{"code":"`+code+`","username":"admin","password":"`+accountTestPassword+`","updates":"off"}`, nil, nil)
 			if rec.Code != http.StatusOK {
 				t.Fatalf("retry with the same code = %d %s", rec.Code, rec.Body)
+			}
+		})
+	}
+}
+
+// A token that was there before the account keeps working, and setup says so.
+func TestSetupCompleteCountsTheTokensThatWork(t *testing.T) {
+	for _, tt := range []struct {
+		name   string
+		tokens []tokenstore.ScopedToken
+		want   string
+	}{
+		{"in the token file", []tokenstore.ScopedToken{
+			{Value: "reader", Scope: tokenstore.ScopeReadOnly}, {Value: "writer", Scope: tokenstore.ScopeReadWrite},
+		}, `"apiTokens":2,"apiTokensInFile":true}`},
+		{"none", nil, `"apiTokens":0,"apiTokensInFile":true}`},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			h := newAccountHarness(t)
+			h.server.cfg.TokenFile = "tokens.json"
+			h.server.SetTokens(tt.tokens)
+			if rec := h.do(http.MethodGet, "/api/v1/setup/status", "", nil, nil); strings.Contains(
+				rec.Body.String(), "apiTokens") {
+				t.Errorf("setup status tells anyone about the tokens: %s", rec.Body)
+			}
+			rec := h.do(http.MethodPost, "/api/v1/setup/complete", `{"code":"`+h.setupCode()+
+				`","username":"admin","password":"`+accountTestPassword+`","updates":"off"}`, nil, nil)
+			if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"username":"admin"`) ||
+				!strings.HasSuffix(strings.TrimSpace(rec.Body.String()), tt.want) {
+				t.Fatalf("setup = %d %s, want %s", rec.Code, rec.Body, tt.want)
+			}
+			for _, token := range tt.tokens {
+				if code := getWith(h.mux, "/api/v1/stats", token.Value).Code; code != http.StatusOK {
+					t.Errorf("%s after setup = %d, want 200", token.Value, code)
+				}
 			}
 		})
 	}

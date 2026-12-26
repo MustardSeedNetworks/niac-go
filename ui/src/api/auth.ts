@@ -54,7 +54,7 @@ export const getSetupStatus = (signal?: AbortSignal) =>
 export const getRecoveryStatus = () => status('/api/v1/recovery/status', isRecoveryStatus);
 
 export async function completeSetup(request: SetupCompleteRequest, signal?: AbortSignal) {
-  const session = await call<SessionInfo>('/api/v1/setup/complete', {
+  const session = await call<SessionInfo & KeptTokens>('/api/v1/setup/complete', {
     method: 'POST',
     body: JSON.stringify(request),
     signal,
@@ -97,7 +97,7 @@ export async function loginTotp(challenge: string, code: string, signal?: AbortS
   resetSession();
 }
 
-/** The API tokens that still work after a recovery, which stops none of them. */
+/** The API tokens that still work after setup or a recovery, which stop none of them. */
 export interface KeptTokens {
   apiTokens: number;
   /** In the token file, where `niac token revoke` removes them; else the daemon was started with it. */

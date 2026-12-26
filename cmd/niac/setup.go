@@ -16,6 +16,7 @@ import (
 
 	"github.com/MustardSeedNetworks/niac-go/internal/api/account"
 	"github.com/MustardSeedNetworks/niac-go/internal/libraryroot"
+	"github.com/MustardSeedNetworks/niac-go/internal/tokenfile"
 )
 
 type setupOptions struct {
@@ -119,6 +120,10 @@ func runSetup(cmd *cobra.Command, opts setupOptions) error {
 		}
 		return err
 	}
+	tokens, tokenFlag, err := tokensBeforeSetup(dataDir)
+	if err != nil {
+		return err
+	}
 	if err = actAsOwner(dataDir); err != nil {
 		return err
 	}
@@ -138,12 +143,7 @@ func runSetup(cmd *cobra.Command, opts setupOptions) error {
 	}
 	defer release()
 
-	var plaintext string
-	if opts.generate {
-		plaintext, err = setupcode.GeneratePassword()
-	} else {
-		plaintext, err = setupcode.ReadPassword(cmd.InOrStdin())
-	}
+	plaintext, err := setupPassword(cmd, opts.generate)
 	if err != nil {
 		return err
 	}
@@ -169,12 +169,83 @@ func runSetup(cmd *cobra.Command, opts setupOptions) error {
 		return err
 	}
 
-	out := cmd.OutOrStdout()
-	if _, err = fmt.Fprintf(out, "Administrator account %q created in %s.\n", opts.username, dataDir); err != nil {
+	said := fmt.Sprintf("Administrator account %q created in %s.\n", opts.username, dataDir)
+	if opts.generate {
+		said += fmt.Sprintf("Password (shown once, store it now): %s\n", plaintext)
+	}
+	if _, err = fmt.Fprint(cmd.OutOrStdout(), said); err != nil {
 		return err
 	}
-	if opts.generate {
-		_, err = fmt.Fprintf(out, "Password (shown once, store it now): %s\n", plaintext)
+	return printKeptTokens(cmd, tokens, tokenFlag)
+}
+
+func setupPassword(cmd *cobra.Command, generate bool) (string, error) {
+	if generate {
+		return setupcode.GeneratePassword()
+	}
+	return setupcode.ReadPassword(cmd.InOrStdin())
+}
+
+// tokensBeforeSetup finds the token file of the daemon that uses dataDir, or "",
+// and the flag `niac token` needs to work on the same one. It runs before
+// actAsOwner, as [tokenFilePath] does in the token commands.
+func tokensBeforeSetup(dataDir string) (string, string, error) {
+	path := knownTokenFile(dataDir)
+	if path == "" {
+		return "", "", nil
+	}
+	path, err := filepath.Abs(path)
+	if err != nil {
+		return "", "", err
+	}
+	if found, findErr := tokenFilePath(""); findErr == nil && found == path {
+		return path, "", nil
+	}
+	return path, tokenFileFlag(path), nil
+}
+
+// tokenFileFlag is the flag as one types it: a Windows path keeps its single
+// backslashes, which %q would double.
+func tokenFileFlag(path string) string {
+	return ` --token-file "` + path + `"`
+}
+
+// printKeptTokens says which API tokens were there before the account, in the
+// words of the recovery page: they work, and setup removes none of them. The
+// account exists by now, so a token file that does not read is only reported.
+func printKeptTokens(cmd *cobra.Command, path, flag string) error {
+	if path == "" {
+		return nil
+	}
+	file, err := tokenfile.ReadFile(path)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		_, err = fmt.Fprintf(cmd.ErrOrStderr(),
+			"The API token file does not read, so NIAC does not start with it: %v\n", err)
+		return err
+	}
+	switch count := len(file.Accepted()); count {
+	case 0:
+		return nil
+	case 1:
+		_, err = fmt.Fprintf(
+			cmd.OutOrStdout(),
+			"1 API token still works. To stop it, run these commands as an administrator: "+
+				"`niac token list%s` shows its name, `niac token revoke --name NAME%s` removes it.\n",
+			flag,
+			flag,
+		)
+	default:
+		_, err = fmt.Fprintf(
+			cmd.OutOrStdout(),
+			"%d API tokens still work. To stop one, run these commands as an administrator: "+
+				"`niac token list%s` shows the names, `niac token revoke --name NAME%s` removes one.\n",
+			count,
+			flag,
+			flag,
+		)
 	}
 	return err
 }

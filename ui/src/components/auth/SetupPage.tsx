@@ -5,7 +5,7 @@ import {
   SetupWizard,
 } from '@mustardseednetworks/auth-ui/setup';
 import type { TFunction } from 'i18next';
-import type { ReactElement } from 'react';
+import { type ReactElement, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { beginPasskey, beginTotp, confirmTotp, finishPasskey } from '../../api/account';
 import { completeSetup, getSetupStatus } from '../../api/auth';
@@ -13,6 +13,7 @@ import { usePasskeyOrigin } from '../../hooks/usePasskeyOrigin';
 import { ProductMark } from '../../ui/ProductMark';
 import { formatClock } from '../../utils/format';
 import { interfaceReadiness } from './interfaceReadiness';
+import { keptTokensText } from './recoveredText';
 
 /**
  * Every test ID the shared wizard renders.
@@ -147,10 +148,11 @@ interface SetupPageProps {
 export function SetupPage({ code, onSetUp, onAlreadySetUp }: SetupPageProps): ReactElement {
   const { t } = useTranslation('common');
   const passkeys = usePasskeyOrigin();
+  const [keptTokens, setKeptTokens] = useState('');
   const adapter: SetupAdapter = {
     status: (signal) => getSetupStatus(signal),
     complete: async (request, signal) => {
-      await completeSetup(request, signal);
+      setKeptTokens(keptTokensText(t, await completeSetup(request, signal)));
       return 'signed-in';
     },
     totp: {
@@ -185,7 +187,12 @@ export function SetupPage({ code, onSetUp, onAlreadySetUp }: SetupPageProps): Re
           <p className="text-sm text-text-muted">{t('auth.setup.subtitle')}</p>
         </div>
         <SetupWizard adapter={adapter} code={code} />
-        <p className="text-xs text-text-muted">{t('auth.setup.headlessHint')}</p>
+        <div className="space-y-3">
+          <p role="status" data-testid="setup-tokens-kept" className="text-sm text-text-secondary">
+            {keptTokens}
+          </p>
+          <p className="text-xs text-text-muted">{t('auth.setup.headlessHint')}</p>
+        </div>
       </div>
     </main>
   );
