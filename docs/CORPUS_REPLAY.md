@@ -100,6 +100,16 @@ over the same catalog and reader diff cleanly.
 
 A summary goes to standard error, and to `-summary` as JSON.
 
+## Results changed on purpose
+
+The manifest records how each recording qualified and is never rewritten. A
+commit that changes a result on purpose adds the new value to
+`internal/corpusreplay/accepted.csv`, with the reason. The replay then expects
+that value, and the old one counts as drift.
+
+Legacy recordings are accepted by `sha256:` and the hash of their path, because
+their names hold addresses.
+
 ## Exit status
 
 | Code | Meaning |
@@ -112,7 +122,7 @@ A summary goes to standard error, and to `-summary` as JSON.
 
 `internal/corpusreplay` has a test that replays a whole catalog and fails on
 any drift. It runs only when `NIAC_CORPUS_REPLAY_CATALOG` names a catalog
-checkout and `-short` is not set, so CI and an ordinary `go test ./...` skip
+checkout and `-short` is not set, so an ordinary `go test ./...` skips
 it:
 
 ```sh

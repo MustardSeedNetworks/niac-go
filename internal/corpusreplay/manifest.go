@@ -85,7 +85,8 @@ func LocateManifest(catalog string) (string, error) {
 	return manifest, nil
 }
 
-// LoadCatalog reads the qualified manifest of a catalog checkout.
+// LoadCatalog reads the qualified manifest of a catalog checkout, with the
+// results NIAC has changed on purpose since.
 func LoadCatalog(catalog string) ([]Row, error) {
 	manifest, err := LocateManifest(catalog)
 	if err != nil {
@@ -104,7 +105,12 @@ func LoadCatalog(catalog string) ([]Row, error) {
 		return nil, fmt.Errorf("resolve recordings directory: %w", err)
 	}
 
-	return ReadManifest(file, root)
+	rows, err := ReadManifest(file, root)
+	if err != nil {
+		return nil, err
+	}
+
+	return rows, applyAccepted(rows, acceptedCSV)
 }
 
 // ReadManifest parses a qualified.csv stream. Recording paths resolve against
@@ -149,7 +155,7 @@ func manifestRow(header, record []string, root string) (Row, error) {
 	}
 	effective := fields[colEffectivePath]
 	if effective == "" || !filepath.IsLocal(filepath.FromSlash(effective)) {
-		return Row{}, fmt.Errorf("%w: %q", ErrUnsafePath, effective)
+		return Row{}, ErrUnsafePath
 	}
 	row := Row{
 		Path:          fields[colOriginalPath],
