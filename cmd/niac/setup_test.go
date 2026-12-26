@@ -149,6 +149,13 @@ func TestSetupCommandCountsTheTokensThatWork(t *testing.T) {
 	}
 }
 
+func TestSetupNamesATokenFileAsOneTypesIt(t *testing.T) {
+	const want = ` --token-file "C:\Program Files\NIAC\tokens.json"`
+	if got := tokenFileFlag(`C:\Program Files\NIAC\tokens.json`); got != want {
+		t.Errorf("flag = %s, want %s", got, want)
+	}
+}
+
 func TestSetupCommandReadsThePasswordFromStdin(t *testing.T) {
 	password.UseTestCost()
 	dir := t.TempDir()

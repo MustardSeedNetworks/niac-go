@@ -201,7 +201,13 @@ func tokensBeforeSetup(dataDir string) (string, string, error) {
 	if found, findErr := tokenFilePath(""); findErr == nil && found == path {
 		return path, "", nil
 	}
-	return path, fmt.Sprintf(" --token-file %q", path), nil
+	return path, tokenFileFlag(path), nil
+}
+
+// tokenFileFlag is the flag as one types it: a Windows path keeps its single
+// backslashes, which %q would double.
+func tokenFileFlag(path string) string {
+	return ` --token-file "` + path + `"`
 }
 
 // printKeptTokens says which API tokens were there before the account, in the
