@@ -52,9 +52,14 @@ accounts can read or write.`,
 	root.AddCommand(cmd)
 }
 
+// knownTokenFile is the token file of the daemon that uses dataDir, or "".
+func knownTokenFile(dataDir string) string {
+	return cmp.Or(os.Getenv("NIAC_API_TOKEN_FILE"), updatepolicy.RecordedTokenFile(dataDir))
+}
+
 // tokenFilePath finds the token file a command works on.
 func tokenFilePath(flag string) (string, error) {
-	path := cmp.Or(flag, os.Getenv("NIAC_API_TOKEN_FILE"), updatepolicy.RecordedTokenFile(adminDataDir()))
+	path := cmp.Or(flag, knownTokenFile(adminDataDir()))
 	if path == "" {
 		return "", errors.New("no token file is known: name it with --token-file, and start the daemon with " +
 			"the same path in --token-file or NIAC_API_TOKEN_FILE")

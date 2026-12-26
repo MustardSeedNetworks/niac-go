@@ -111,7 +111,10 @@ operations:
       against the fleet policy (12+ characters, not easily guessed). The
       update choice is saved before the install is claimed. A refused update
       choice, username or password leaves the code valid. Sets the session
-      cookies. Public, rate limited.
+      cookies. The answer says who is signed in, as GET /api/v1/auth/scope
+      does, and `{apiTokens, apiTokensInFile}`, as POST
+      /api/v1/recovery/complete does: API tokens can be there before the
+      account, and they keep working. Public, rate limited.
     tags: [Authentication]
   POST /api/v1/auth/login:
     summary: Sign in with username and password

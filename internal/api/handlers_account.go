@@ -58,7 +58,10 @@ func (s *Server) handleSetupComplete(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case err == nil:
 		s.republishCLITokenAfter(r.Context(), "setup")
-		s.startSession(w, r, req.Username, tokens)
+		s.account.Sessions().SetCookies(w, tokens)
+		resolver().WriteJSON(w, r, http.StatusOK, SetupCompleteResponse{
+			AuthScopeResponse: sessionScope(req.Username), KeptTokens: s.keptTokens(),
+		})
 	case errors.Is(err, setupcode.ErrUpdates):
 		writeAPIError(w, r, apierr.Wrap(err, apierr.InvalidInput,
 			`Choose whether updates are on or off.`,
@@ -180,18 +183,27 @@ func (s *Server) handleRecoveryComplete(w http.ResponseWriter, r *http.Request) 
 	}
 }
 
-// RecoveryCompleteResponse is what a password recovery leaves in force: API
-// tokens are not the human account's, so they keep working.
-type RecoveryCompleteResponse struct {
+// KeptTokens is the API tokens that work whatever happens to the human account:
+// a recovery leaves them in force, and a token file can be there before setup.
+type KeptTokens struct {
 	APITokens int `json:"apiTokens"`
 	// APITokensInFile is true for the tokens `niac token revoke` removes, and
 	// false for the one the daemon was started with.
 	APITokensInFile bool `json:"apiTokensInFile"`
 }
 
+// SetupCompleteResponse is the body of POST /api/v1/setup/complete.
+type SetupCompleteResponse struct {
+	AuthScopeResponse
+	KeptTokens
+}
+
+func (s *Server) keptTokens() KeptTokens {
+	return KeptTokens{APITokens: s.tokens.Len(), APITokensInFile: s.cfg.TokenFile != ""}
+}
+
 func (s *Server) writeRecovered(w http.ResponseWriter, r *http.Request) {
-	resolver().WriteJSON(w, r, http.StatusOK,
-		RecoveryCompleteResponse{APITokens: s.tokens.Len(), APITokensInFile: s.cfg.TokenFile != ""})
+	resolver().WriteJSON(w, r, http.StatusOK, s.keptTokens())
 }
 
 // startSession sets the session cookies and reports who is signed in, in the
@@ -202,7 +214,11 @@ func (s *Server) startSession(w http.ResponseWriter, r *http.Request, username s
 }
 
 func writeSession(w http.ResponseWriter, r *http.Request, username string) {
-	resolver().WriteJSON(w, r, http.StatusOK, AuthScopeResponse{Scope: tokenstore.ScopeAdmin.String(), Username: username})
+	resolver().WriteJSON(w, r, http.StatusOK, sessionScope(username))
+}
+
+func sessionScope(username string) AuthScopeResponse {
+	return AuthScopeResponse{Scope: tokenstore.ScopeAdmin.String(), Username: username}
 }
 
 // loggableUsername is the submitted username when it names the account, and

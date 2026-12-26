@@ -176,6 +176,9 @@ sudo niac setup --generate-password   # prints the password once
 sudo systemctl start niac
 ```
 
+API tokens that were there before the account keep working. The setup page and
+`niac setup` say how many there are and how to remove them.
+
 `--data-dir` must be the daemon's data directory from the table above. On
 Windows, run it from an elevated PowerShell with the service stopped; it writes
 the credential store so that only SYSTEM and Administrators can reach it, which
