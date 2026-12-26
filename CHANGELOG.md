@@ -5,6 +5,46 @@ All notable changes to NIAC will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.164.0](https://github.com/MustardSeedNetworks/niac-go/compare/v0.163.0...v0.164.0) (2026-12-26)
+
+
+### ⚠ BREAKING CHANGES
+
+* drop code that only serves files and settings of earlier versions ([#3867](https://github.com/MustardSeedNetworks/niac-go/issues/3867))
+* **update:** keep the service on its own data directory and take roots 0.79.0 ([#3856](https://github.com/MustardSeedNetworks/niac-go/issues/3856))
+
+### Features
+
+* **dot1x:** accept 802.1X and RADIUS settings, without effect yet ([#3876](https://github.com/MustardSeedNetworks/niac-go/issues/3876)) ([abb774e](https://github.com/MustardSeedNetworks/niac-go/commit/abb774ef39d806e28c11e17741287b8e1338e9cf))
+* export device traffic as sFlow version 5 ([#3872](https://github.com/MustardSeedNetworks/niac-go/issues/3872)) ([9faf88b](https://github.com/MustardSeedNetworks/niac-go/commit/9faf88bd2d22240c880d078334861854c4cd95f3))
+* **ui:** say after setup which API tokens still work ([#3874](https://github.com/MustardSeedNetworks/niac-go/issues/3874)) ([201b638](https://github.com/MustardSeedNetworks/niac-go/commit/201b6389b6c3d067dde3fb87ae2e9bd6797df8ab))
+* **update:** keep the service on its own data directory and take roots 0.79.0 ([#3856](https://github.com/MustardSeedNetworks/niac-go/issues/3856)) ([6822bcb](https://github.com/MustardSeedNetworks/niac-go/commit/6822bcbf7de8ec139c991b12aa3bf44c694c50e4))
+* **update:** show which update was undone, why, and what comes next ([#3864](https://github.com/MustardSeedNetworks/niac-go/issues/3864)) ([3adbbe3](https://github.com/MustardSeedNetworks/niac-go/commit/3adbbe39a00f94c5ebbdcce8ae577b4b54dee907))
+* **wifi:** put a 6 GHz radio on the air for scanners ([#3878](https://github.com/MustardSeedNetworks/niac-go/issues/3878)) ([4a150c0](https://github.com/MustardSeedNetworks/niac-go/commit/4a150c0793208de1cc7d0eab0a7c85b91f8fb2b6))
+
+
+### Bug Fixes
+
+* **ci:** try the commit check's downloads again ([#3868](https://github.com/MustardSeedNetworks/niac-go/issues/3868)) ([3d41379](https://github.com/MustardSeedNetworks/niac-go/commit/3d41379b5ab6b643ea0157357d324fc727dde67b))
+* **daemon:** answer and stop in time while the disk is slow ([#3869](https://github.com/MustardSeedNetworks/niac-go/issues/3869)) ([0e54451](https://github.com/MustardSeedNetworks/niac-go/commit/0e54451898f1689389db576cd6d220a786dda4f1))
+* **daemon:** read router discovery from Windows, not from netsh text ([#3853](https://github.com/MustardSeedNetworks/niac-go/issues/3853)) ([67f5bf4](https://github.com/MustardSeedNetworks/niac-go/commit/67f5bf40730f1bb7b7d005b5f09c0d075e8bd0b7))
+* **help:** name only commands and options that exist ([#3882](https://github.com/MustardSeedNetworks/niac-go/issues/3882)) ([cd4a65c](https://github.com/MustardSeedNetworks/niac-go/commit/cd4a65c1c6431b085a0613b876ade5f93e109984))
+* **help:** name only settings that exist ([#3888](https://github.com/MustardSeedNetworks/niac-go/issues/3888)) ([8711a7d](https://github.com/MustardSeedNetworks/niac-go/commit/8711a7d806e5353725bb66c4758ad6740fa1c623))
+* **protocols:** count unfinished Wi-Fi datagrams per hardware address ([#3858](https://github.com/MustardSeedNetworks/niac-go/issues/3858)) ([f955028](https://github.com/MustardSeedNetworks/niac-go/commit/f9550286d7a3ed97578fbd30eb19705e3a26e554))
+* **simulation:** use a scenario's only attachment without being told ([#3886](https://github.com/MustardSeedNetworks/niac-go/issues/3886)) ([b571f04](https://github.com/MustardSeedNetworks/niac-go/commit/b571f048ff952b994068c3a457bdd85438f1e3e4))
+
+
+### Code Refactoring
+
+* drop code that only serves files and settings of earlier versions ([#3867](https://github.com/MustardSeedNetworks/niac-go/issues/3867)) ([7699e4d](https://github.com/MustardSeedNetworks/niac-go/commit/7699e4dfc8b9d9bb5b0e29afa388e45fcbdbef2b))
+
+
+### Continuous Integration
+
+* cancel merge queue runs that a newer attempt has overtaken ([#3860](https://github.com/MustardSeedNetworks/niac-go/issues/3860)) ([7bf0e4f](https://github.com/MustardSeedNetworks/niac-go/commit/7bf0e4ff9143d2a1eff12f9f2d7428004e8bb858))
+* compare every recorded walk with what NIAC serves, every night ([#3880](https://github.com/MustardSeedNetworks/niac-go/issues/3880)) ([541e660](https://github.com/MustardSeedNetworks/niac-go/commit/541e660a38efa99307ddfc2f3023960b1260f5e7))
+* run the full suite every night and hold releases on a red one ([#3875](https://github.com/MustardSeedNetworks/niac-go/issues/3875)) ([666b177](https://github.com/MustardSeedNetworks/niac-go/commit/666b1775c0211ead36b4c2c3fd6ddca68dcc44d9))
+
 ## [0.163.0](https://github.com/MustardSeedNetworks/niac-go/compare/v0.162.0...v0.163.0) (2026-12-26)
 
 
