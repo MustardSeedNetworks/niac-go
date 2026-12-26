@@ -63,9 +63,12 @@ func keepOnRollback() []string {
 // taking it back fails. The function it returns says what of that could not be done.
 func Extend(ctx context.Context, u *update.Updater) func() error {
 	var dropped error
+	var fromCopy bool // the last run took the tokens of a copy
 	u.AfterRestore = func(ctx context.Context, current, prepared string) error {
-		// The updater gives the live data directory only on a second run.
-		again := current == u.DataDir
+		// The updater gives the live data directory on a second run, and on the
+		// only one when there was no room for a copy of it.
+		again := fromCopy && current == u.DataDir
+		fromCopy = current != u.DataDir
 		if !again {
 			dropped = nil
 		}
