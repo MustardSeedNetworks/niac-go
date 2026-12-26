@@ -1,52 +1,42 @@
 package protocols
 
 import (
-	"maps"
-	"time"
+	"net/netip"
 
 	"github.com/gopacket/gopacket"
-	"github.com/gopacket/gopacket/ip4defrag"
 	"github.com/gopacket/gopacket/layers"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/config"
-	"github.com/MustardSeedNetworks/niac-go/internal/safeconv"
 )
-
-// maxAirFragments is how many fragments from Wi-Fi clients are taken before all
-// their unfinished datagrams are dropped. The reassembly does not say how many
-// it holds, so every one that came counts. This many hold some 10 MB at most,
-// and are 90 datagrams of the largest size.
-const maxAirFragments = 4096
-
-type fragmentDomain struct {
-	vlan   int
-	device *config.Device
-	// onAir keeps a Wi-Fi client from adding to what a wired one sends.
-	onAir bool
-}
 
 func (h *IPHandler) reassembleIPv4(pkt *Packet, fragment *layers.IPv4, devices []*config.Device) (*layers.IPv4, bool) {
 	if len(devices) != 1 {
 		return fragment, false
 	}
-	domain := fragmentDomain{vlan: pkt.VLAN, device: devices[0], onAir: pkt.onAir}
-	now := h.now()
-	h.defragMu.Lock()
+	source, _ := netip.AddrFromSlice(fragment.SrcIP.To4())
+	target, _ := netip.AddrFromSlice(fragment.DstIP.To4())
+	key := fragmentKey{
+		vlan:     pkt.VLAN,
+		device:   devices[0],
+		source:   source,
+		target:   target,
+		id:       fragment.Id,
+		protocol: fragment.Protocol,
+	}
+	// A Wi-Fi client cannot add to what a wired one sends, or take its room.
+	store := h.wireFragments
 	if pkt.onAir {
-		h.makeRoomForAir()
+		store = h.airFragments
 	}
-	defragger := h.defraggers[domain]
-	if defragger == nil {
-		defragger = ip4defrag.NewIPv4Defragmenter()
-		h.defraggers[domain] = defragger
-	}
-	expired := defragger.DiscardOlderThan(now.Add(-time.Minute))
-	reassembled, err := defragger.DefragIPv4WithTimestamp(fragment, now)
+	h.defragMu.Lock()
+	reassembled, givenUp, err := store.add(key, fragment, h.now())
 	h.defragMu.Unlock()
-	group := h.stack.getSNMPAgents(devices[0])
-	if group != nil && expired > 0 {
-		group.telemetry.RecordReassemblyFailures(safeconv.Uint32(expired))
+	for _, device := range givenUp {
+		if agents := h.stack.getSNMPAgents(device); agents != nil {
+			agents.telemetry.RecordReassemblyFailures(1)
+		}
 	}
+	group := h.stack.getSNMPAgents(devices[0])
 	if err != nil {
 		if group != nil {
 			group.telemetry.RecordReassemblyFailures(1)
@@ -77,17 +67,4 @@ func (h *IPHandler) reassembleIPv4(pkt *Packet, fragment *layers.IPv4, devices [
 		group.telemetry.RecordReassemblySuccess(ipv4ProtocolEvent(fullPacket, reassembled))
 	}
 	return reassembled, true
-}
-
-// makeRoomForAir keeps a flood of fragments from the air from filling the
-// memory. It drops what Wi-Fi clients left unfinished on every device and
-// nothing of the wired ones. Caller holds h.defragMu.
-func (h *IPHandler) makeRoomForAir() {
-	if h.airFragments == maxAirFragments {
-		maps.DeleteFunc(h.defraggers, func(domain fragmentDomain, _ *ip4defrag.IPv4Defragmenter) bool {
-			return domain.onAir
-		})
-		h.airFragments = 0
-	}
-	h.airFragments++
 }

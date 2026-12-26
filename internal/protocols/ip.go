@@ -8,7 +8,6 @@ import (
 	"time"
 
 	"github.com/gopacket/gopacket"
-	"github.com/gopacket/gopacket/ip4defrag"
 	"github.com/gopacket/gopacket/layers"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/config"
@@ -31,18 +30,17 @@ const (
 
 // IPHandler handles IP packets.
 type IPHandler struct {
-	stack      *Stack
-	defragMu   sync.Mutex
-	defraggers map[fragmentDomain]*ip4defrag.IPv4Defragmenter
-	// airFragments counts those from Wi-Fi clients in the defraggers.
-	airFragments int
-	now          func() time.Time
+	stack    *Stack
+	defragMu sync.Mutex
+	// wireFragments and airFragments are guarded by defragMu.
+	wireFragments, airFragments *fragmentStore
+	now                         func() time.Time
 }
 
 // NewIPHandler creates a new IP handler.
 func NewIPHandler(stack *Stack) *IPHandler {
 	return &IPHandler{
-		stack: stack, defraggers: make(map[fragmentDomain]*ip4defrag.IPv4Defragmenter), now: time.Now,
+		stack: stack, wireFragments: newFragmentStore(), airFragments: newFragmentStore(), now: time.Now,
 	}
 }
 
