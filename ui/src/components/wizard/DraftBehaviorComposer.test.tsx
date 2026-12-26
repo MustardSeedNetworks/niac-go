@@ -10,7 +10,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ScenarioDraft } from '../../api/library-client';
 import '../../i18n';
 import { renderWithToasts } from '@mustardseednetworks/ui-shared/test/renderWithToasts';
-import { DraftBehaviorComposer } from './DraftBehaviorComposer';
+import { BehaviorForm } from '../../test/BehaviorForm';
 
 const replaceScenarioDraftBehaviors = vi.hoisted(() => vi.fn());
 
@@ -39,9 +39,7 @@ devices:
 /** Keeps the draft as the wizard does. */
 function DraftHolder({ first }: { first: ScenarioDraft }) {
   const [current, setCurrent] = useState(first);
-  return (
-    <DraftBehaviorComposer draft={current} onDraftUpdate={setCurrent} onBusyChange={vi.fn()} />
-  );
+  return <BehaviorForm draft={current} onDraftUpdate={setCurrent} />;
 }
 
 describe('DraftBehaviorComposer', () => {
@@ -51,16 +49,9 @@ describe('DraftBehaviorComposer', () => {
     const user = userEvent.setup();
     const updated = { ...draft, revision: 'revision-2' };
     const onDraftUpdate = vi.fn();
-    const onBusyChange = vi.fn();
     replaceScenarioDraftBehaviors.mockResolvedValue(updated);
 
-    renderWithToasts(
-      <DraftBehaviorComposer
-        draft={draft}
-        onDraftUpdate={onDraftUpdate}
-        onBusyChange={onBusyChange}
-      />,
-    );
+    renderWithToasts(<BehaviorForm draft={draft} onDraftUpdate={onDraftUpdate} />);
 
     await user.click(screen.getByRole('button', { name: 'Add timeline' }));
     await user.click(screen.getByTestId('save-behaviors'));
@@ -85,7 +76,6 @@ describe('DraftBehaviorComposer', () => {
         ],
       },
     ]);
-    expect(onBusyChange.mock.calls).toEqual([[true], [false]]);
     expect(onDraftUpdate).toHaveBeenCalledWith(updated);
   });
 
@@ -94,9 +84,7 @@ describe('DraftBehaviorComposer', () => {
   it('keeps focus while timeline and phase names are typed, and saves no ids', async () => {
     const user = userEvent.setup();
     replaceScenarioDraftBehaviors.mockResolvedValue(draft);
-    renderWithToasts(
-      <DraftBehaviorComposer draft={draft} onDraftUpdate={vi.fn()} onBusyChange={vi.fn()} />,
-    );
+    renderWithToasts(<BehaviorForm draft={draft} />);
     await user.click(screen.getByRole('button', { name: 'Add timeline' }));
     await user.click(screen.getByRole('button', { name: 'Add phase' }));
     const timelineName = screen.getByLabelText('Timeline name');
@@ -206,13 +194,7 @@ describe('DraftBehaviorComposer with an interfaceless first device', () => {
   beforeEach(() => replaceScenarioDraftBehaviors.mockReset());
 
   it('enables the step using a later device that has interfaces', async () => {
-    renderWithToasts(
-      <DraftBehaviorComposer
-        draft={draftWithInterfacelessFirstDevice}
-        onDraftUpdate={vi.fn()}
-        onBusyChange={vi.fn()}
-      />,
-    );
+    renderWithToasts(<BehaviorForm draft={draftWithInterfacelessFirstDevice} />);
 
     expect(screen.getByRole('button', { name: 'Add timeline' })).toBeEnabled();
   });
@@ -224,13 +206,7 @@ describe('DraftBehaviorComposer with an interfaceless first device', () => {
       revision: 'revision-2',
     });
 
-    renderWithToasts(
-      <DraftBehaviorComposer
-        draft={draftWithInterfacelessFirstDevice}
-        onDraftUpdate={vi.fn()}
-        onBusyChange={vi.fn()}
-      />,
-    );
+    renderWithToasts(<BehaviorForm draft={draftWithInterfacelessFirstDevice} />);
 
     await user.click(screen.getByRole('button', { name: 'Add timeline' }));
     await user.click(screen.getByTestId('save-behaviors'));
@@ -244,10 +220,8 @@ describe('DraftBehaviorComposer with an interfaceless first device', () => {
 
   it('allows a device-only timeline when no device has an interface', async () => {
     renderWithToasts(
-      <DraftBehaviorComposer
+      <BehaviorForm
         draft={{ ...draft, content: 'devices:\n  - name: new-device\n    type: host\n' }}
-        onDraftUpdate={vi.fn()}
-        onBusyChange={vi.fn()}
       />,
     );
 

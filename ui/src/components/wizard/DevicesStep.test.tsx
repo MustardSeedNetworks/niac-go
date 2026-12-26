@@ -1,9 +1,11 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import type { ComponentProps } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import type { ScenarioDraft } from '../../api/library-client';
 import '../../i18n';
 import { DevicesStep } from './DevicesStep';
+import { useBehaviorEdits } from './useBehaviorEdits';
 
 vi.mock('./DraftTopologyComposer', () => ({
   DraftTopologyComposer: () => <div data-testid="topology-composer" />,
@@ -26,6 +28,10 @@ const draft: ScenarioDraft = {
   sizeBytes: 12,
 };
 
+function Step(props: Omit<ComponentProps<typeof DevicesStep>, 'behaviors'>) {
+  return <DevicesStep {...props} behaviors={useBehaviorEdits(props.draft, props.onDraftUpdate)} />;
+}
+
 describe('DevicesStep', () => {
   it('keeps config-backed segmented drafts in YAML mode', () => {
     const referencedDraft = {
@@ -33,7 +39,7 @@ describe('DevicesStep', () => {
       content: 'segments:\n  - tag: 200\n    config: campus.yaml\n',
     };
     render(
-      <DevicesStep
+      <Step
         draftName={referencedDraft.name}
         draft={referencedDraft}
         content={referencedDraft.content}
@@ -56,7 +62,7 @@ describe('DevicesStep', () => {
     const user = userEvent.setup();
     const onSave = vi.fn().mockResolvedValue(true);
     render(
-      <DevicesStep
+      <Step
         draftName={draft.name}
         draft={draft}
         content={draft.content}

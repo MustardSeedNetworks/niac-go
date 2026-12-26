@@ -417,6 +417,7 @@
         "packet_discards": "Descartes de paquetes"
       },
       "help": "Programa tráfico, fallas, operaciones de dispositivo e itinerancias de estaciones. La recuperación continúa desde el último estado guardado.",
+      "incomplete": "Un cronograma no está completo, así que no se guardó nada. Complétalo o quítalo primero.",
       "interface": "Interfaz",
       "linkDownEffect": "Fuerza la caída del enlace de la interfaz seleccionada.",
       "needsDevice": "Agregue un dispositivo antes de programar comportamientos. El tráfico y las fallas de interfaz también requieren una interfaz.",

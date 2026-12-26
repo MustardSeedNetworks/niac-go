@@ -87,6 +87,64 @@ describe('AlertsPage', () => {
     expect(screen.queryByText(/Save alerts|Reset/)).not.toBeInTheDocument();
   });
 
+  it('keeps what is typed while a save is on its way', async () => {
+    const opened = { packetsThreshold: 100, webhookUrl: '', revision: 'opened' };
+    const kept = { packetsThreshold: 200, webhookUrl: '', revision: 'kept' };
+    fetchAlerts.mockResolvedValue(opened);
+    let answer: (policy: typeof kept) => void = () => undefined;
+    updateAlerts.mockReturnValue(
+      new Promise((resolve) => {
+        answer = resolve;
+      }),
+    );
+    const user = userEvent.setup();
+    render(<AlertsPage />);
+    const threshold = await screen.findByTestId('alert-packet-threshold');
+    await waitFor(() => expect(threshold).toHaveValue(100));
+    await user.clear(threshold);
+    await user.type(threshold, '200');
+    await user.click(screen.getByTestId('alert-save'));
+    await user.type(threshold, '0');
+
+    fetchAlerts.mockResolvedValue(kept);
+    await act(async () => answer(kept));
+
+    expect(await screen.findByTestId('alert-saved')).toBeInTheDocument();
+    expect(threshold).toHaveValue(2000);
+    expect(screen.getByTestId('alert-save')).toBeEnabled();
+    updateAlerts.mockResolvedValue({ ...kept, packetsThreshold: 2000 });
+    await user.click(screen.getByTestId('alert-save'));
+    expect(updateAlerts).toHaveBeenLastCalledWith(
+      expect.objectContaining({ packetsThreshold: 2000 }),
+      'kept',
+    );
+  });
+
+  it('keeps the saved values when they cannot be read back', async () => {
+    fetchAlerts.mockResolvedValue({ packetsThreshold: 100, webhookUrl: '', revision: 'opened' });
+    updateAlerts.mockResolvedValue({ packetsThreshold: 200, webhookUrl: '', revision: 'kept' });
+    const user = userEvent.setup();
+    render(<AlertsPage />);
+    const threshold = await screen.findByTestId('alert-packet-threshold');
+    await waitFor(() => expect(threshold).toHaveValue(100));
+    await user.clear(threshold);
+    await user.type(threshold, '200');
+    const reads = fetchAlerts.mock.calls.length;
+    fetchAlerts.mockRejectedValue(new Error('daemon unreachable'));
+
+    await user.click(screen.getByTestId('alert-save'));
+
+    expect(await screen.findByTestId('alert-saved')).toBeInTheDocument();
+    expect(fetchAlerts.mock.calls.length).toBeGreaterThan(reads);
+    expect(threshold).toHaveValue(200);
+    await user.type(threshold, '0');
+    await user.click(screen.getByTestId('alert-save'));
+    expect(updateAlerts).toHaveBeenLastCalledWith(
+      expect.objectContaining({ packetsThreshold: 2000 }),
+      'kept',
+    );
+  });
+
   it('saves against the version it was filled from, not one fetched while typing', async () => {
     const opened = { packetsThreshold: 100, webhookUrl: '', revision: 'opened' };
     const theirs = { packetsThreshold: 900, webhookUrl: '', revision: 'theirs' };

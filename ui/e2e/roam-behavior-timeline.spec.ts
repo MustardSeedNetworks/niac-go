@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
-import { parse } from 'yaml';
+import { parse, stringify } from 'yaml';
 import type { ScenarioDraft } from '../src/api/library-client';
 
 // Two APs on clinic-corp with the station authored on AP-01, the only one
@@ -192,6 +192,66 @@ test('keeps the cursor in a field from the moment it appears', async ({ page }) 
   await expect(repetitions).toBeFocused();
   await page.keyboard.insertText('3');
   await expect(repetitions).toHaveValue('3');
+});
+
+test('saves the behaviors with the buttons of the wizard', async ({ page }) => {
+  await importRoamDraft(page, withTimeline);
+  const repetitions = page.getByLabel('Repetitions', { exact: true });
+  await repetitions.fill('3');
+  await page.getByTestId('wizard-next-button').click();
+  await expect(repetitions).toHaveCount(0);
+  await page.getByTestId('wizard-back-button').click();
+  await page.getByTestId('wizard-view-behaviors').click();
+  await expect(repetitions).toHaveValue('3');
+
+  await repetitions.fill('4');
+  await page.getByTestId('wizard-view-visual').click();
+  await expect(repetitions).toHaveCount(0);
+  await page.getByTestId('wizard-view-behaviors').click();
+  await expect(repetitions).toHaveValue('4');
+
+  // What cannot be saved keeps the step open and says so.
+  await repetitions.fill('');
+  await page.getByTestId('wizard-next-button').click();
+  await expect(page.getByTestId('behavior-save-error')).toContainText('A timeline is not complete');
+  await expect(repetitions).toBeVisible();
+});
+
+test('keeps the cursor in its field when an answer adds and removes timelines', async ({
+  page,
+}) => {
+  await importRoamDraft(page, withTimeline);
+  const typed = Promise.withResolvers<void>();
+  await page.route('**/api/v1/library/drafts/*/behaviors', async (route) => {
+    const response = await route.fetch();
+    const draft: ScenarioDraft = await response.json();
+    const scenario = parse(draft.content) as { behavior_timelines: { name: string }[] };
+    const [rounds] = scenario.behavior_timelines;
+    await typed.promise;
+    await route.fulfill({
+      response,
+      json: {
+        ...draft,
+        content: stringify({
+          ...scenario,
+          behavior_timelines: [{ ...rounds, name: 'Night' }, rounds],
+        }),
+      },
+    });
+  });
+  await page.getByTestId('add-timeline').click();
+  const repetitions = page.getByLabel('Repetitions', { exact: true });
+  await repetitions.first().fill('3');
+  await page.getByTestId('save-behaviors').click();
+  await repetitions.first().focus();
+  typed.resolve();
+
+  await expect(page.getByLabel('Timeline name', { exact: true }).first()).toHaveValue('Night');
+  await expect(repetitions.nth(1)).toBeFocused();
+  await page.keyboard.press('End');
+  await page.keyboard.insertText('0');
+  await expect(repetitions.nth(1)).toHaveValue('30');
+  await expect(page.getByText('Unsaved Changes', { exact: true })).toBeVisible();
 });
 
 test('fits a phone-width screen', async ({ page }) => {

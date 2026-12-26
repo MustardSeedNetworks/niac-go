@@ -4,7 +4,7 @@ import { beforeEach, expect, it, vi } from 'vitest';
 import type { DraftBehaviorTimeline, ScenarioDraft } from '../../api/library-client';
 import '../../i18n';
 import { renderWithToasts } from '@mustardseednetworks/ui-shared/test/renderWithToasts';
-import { DraftBehaviorComposer } from './DraftBehaviorComposer';
+import { BehaviorForm } from '../../test/BehaviorForm';
 
 vi.mock('../../contexts/ScopeContext', () => ({
   useActionPermission: () => ({ disabled: false }),
@@ -28,13 +28,7 @@ beforeEach(() => {
 });
 
 function renderDraft(content = draft.content) {
-  renderWithToasts(
-    <DraftBehaviorComposer
-      draft={{ ...draft, content }}
-      onDraftUpdate={vi.fn()}
-      onBusyChange={vi.fn()}
-    />,
-  );
+  renderWithToasts(<BehaviorForm draft={{ ...draft, content }} />);
 }
 
 async function expectPortalSaved() {
@@ -76,5 +70,6 @@ behavior_timelines:
             type: captive_portal
             value: 1
 `);
+  await userEvent.type(screen.getByLabelText('Phase name'), ' 2');
   await expectPortalSaved();
 });

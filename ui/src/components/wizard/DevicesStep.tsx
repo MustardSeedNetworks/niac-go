@@ -11,6 +11,7 @@ import { YamlEditor } from '../config/YamlEditor';
 import { DraftBehaviorComposer } from './DraftBehaviorComposer';
 import { DraftTopologyComposer } from './DraftTopologyComposer';
 import { parseDraftTopology } from './draft-topology';
+import type { BehaviorEdits } from './useBehaviorEdits';
 
 interface DevicesStepProps {
   draftName: string;
@@ -20,6 +21,7 @@ interface DevicesStepProps {
   saving: boolean;
   onChange: (content: string) => void;
   onSave: () => Promise<boolean>;
+  behaviors: BehaviorEdits;
   onDraftUpdate: (draft: ScenarioDraft) => void;
   onBusyChange: (busy: boolean) => void;
 }
@@ -35,6 +37,7 @@ export function DevicesStep({
   saving,
   onChange,
   onSave,
+  behaviors,
   onDraftUpdate,
   onBusyChange,
 }: DevicesStepProps) {
@@ -54,7 +57,8 @@ export function DevicesStep({
   const switchView = async (next: 'visual' | 'behaviors' | 'yaml') => {
     if (next === view) return;
     if (next !== 'yaml' && !visualSupported) return;
-    if (next !== 'yaml' && dirty && !(await onSave())) return;
+    const unsaved = behaviors.dirty || (next !== 'yaml' && dirty);
+    if (unsaved && !(await onSave())) return;
     setView(next);
   };
 
@@ -94,11 +98,7 @@ export function DevicesStep({
             onBusyChange={onBusyChange}
           />
         ) : view === 'behaviors' && visualSupported ? (
-          <DraftBehaviorComposer
-            draft={draft}
-            onDraftUpdate={onDraftUpdate}
-            onBusyChange={onBusyChange}
-          />
+          <DraftBehaviorComposer draft={draft} behaviors={behaviors} />
         ) : (
           <>
             <YamlEditor

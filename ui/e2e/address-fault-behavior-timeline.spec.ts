@@ -96,6 +96,7 @@ behavior_timelines:
   await openDraft(page, content);
   await expect(page.getByLabel('Conflict IPv4 address')).toHaveValue('192.0.2.20');
   await expect(page.getByLabel('Fault', { exact: true })).toHaveValue('duplicate_ip');
+  await page.getByLabel('Timeline name').fill('Another name');
   const savedResponse = page.waitForResponse(
     (response) => response.url().endsWith('/behaviors') && response.request().method() === 'PUT',
   );
@@ -103,7 +104,9 @@ behavior_timelines:
   const response = await savedResponse;
   expect(response.ok(), await response.text()).toBe(true);
   const saved: ScenarioDraft = await response.json();
-  expect(parse(saved.content)).toEqual(parse(content));
+  expect(parse(saved.content)).toEqual(
+    parse(content.replace('- name: Conflict', '- name: Another name')),
+  );
 });
 
 test('saves an explicit zero mask without changing canonical addressing', async ({ page }) => {
@@ -128,6 +131,7 @@ behavior_timelines:
   await mask.fill('');
   await expect(page.getByTestId('save-behaviors')).toBeDisabled();
   await mask.fill('0');
+  await page.getByLabel('Timeline name').fill('Another name');
   const savedResponse = page.waitForResponse(
     (response) => response.url().endsWith('/behaviors') && response.request().method() === 'PUT',
   );
@@ -135,7 +139,9 @@ behavior_timelines:
   const response = await savedResponse;
   expect(response.ok(), await response.text()).toBe(true);
   const saved: ScenarioDraft = await response.json();
-  expect(parse(saved.content)).toEqual(parse(content));
+  expect(parse(saved.content)).toEqual(
+    parse(content.replace('- name: Mask', '- name: Another name')),
+  );
 });
 
 test('saves and reopens an address fault without changing device inventory', async ({

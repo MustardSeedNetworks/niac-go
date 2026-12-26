@@ -121,6 +121,35 @@ describe('DevicesPage — config editor structured parse errors', () => {
     }
   });
 
+  it('keeps what is typed while a save is on its way', async () => {
+    let answer: (config: typeof configDocument) => void = () => undefined;
+    updateConfig.mockReturnValue(
+      new Promise((resolve) => {
+        answer = resolve;
+      }),
+    );
+    const user = userEvent.setup();
+    render(
+      <MemoryDataRouter>
+        <DevicesPage />
+      </MemoryDataRouter>,
+    );
+    const editor = await screen.findByLabelText('yaml-editor-stub');
+    await waitFor(() => expect(editor).toHaveValue(configDocument.content));
+    await user.type(editor, '\n# one');
+    const save = screen.getByRole('button', { name: /save & reload simulation/i });
+    await user.click(save);
+    await user.type(editor, '\n# two');
+    await act(async () =>
+      answer({ ...configDocument, content: 'devices: []\n# one', revision: 'kept' }),
+    );
+
+    expect(editor).toHaveValue('devices: []\n# one\n# two');
+    await waitFor(() => expect(save).toBeEnabled());
+    await user.click(save);
+    expect(updateConfig).toHaveBeenLastCalledWith({ content: 'devices: []\n# one\n# two' }, 'kept');
+  });
+
   it('lists the line-numbered finding and passes the line to the editor on save failure', async () => {
     updateConfig.mockRejectedValue(
       new ApiError('Configuration validation failed', 400, 'config_invalid', [

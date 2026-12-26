@@ -3,7 +3,7 @@
  * alert must show the real libpcap compile error the API attaches as a
  * structured detail, not just the generic top-level message.
  */
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import '../i18n';
 import { ApiError } from '../api/errors';
@@ -45,6 +45,40 @@ describe('BpfFilterBar', () => {
     await waitFor(() =>
       expect(screen.getByText(/can't parse filter expression: syntax error/)).toBeInTheDocument(),
     );
+  });
+
+  it('keeps a filter typed before the daemon names the one in force', async () => {
+    let answer: (state: { active: boolean; filter: string }) => void = () => undefined;
+    getCaptureFilter.mockReturnValue(
+      new Promise((resolve) => {
+        answer = resolve;
+      }),
+    );
+    render(<BpfFilterBar />);
+
+    const input = screen.getByPlaceholderText(/./);
+    fireEvent.change(input, { target: { value: 'udp port 53' } });
+    await act(async () => answer({ active: true, filter: 'tcp port 80' }));
+
+    expect(input).toHaveValue('udp port 53');
+  });
+
+  it('keeps what is typed while a filter is being applied', async () => {
+    let answer: (state: { active: boolean; filter: string }) => void = () => undefined;
+    setCaptureFilter.mockReturnValue(
+      new Promise((resolve) => {
+        answer = resolve;
+      }),
+    );
+    render(<BpfFilterBar />);
+
+    const input = screen.getByPlaceholderText(/./);
+    fireEvent.change(input, { target: { value: 'udp' } });
+    fireEvent.click(screen.getByText('Apply'));
+    fireEvent.change(input, { target: { value: 'udp port 53' } });
+    await act(async () => answer({ active: true, filter: 'udp' }));
+
+    expect(input).toHaveValue('udp port 53');
   });
 
   it('falls back to the generic message when the server sends no detail', async () => {

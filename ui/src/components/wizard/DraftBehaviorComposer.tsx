@@ -4,31 +4,22 @@ import { FormField } from '@mustardseednetworks/ui-shared/FormField';
 import { Input } from '@mustardseednetworks/ui-shared/Input';
 import { StatusPill } from '@mustardseednetworks/ui-shared/StatusPill';
 import { Activity, Plus, Save, Trash2 } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  type DraftBehaviorPhase,
-  type DraftBehaviorTimeline,
-  replaceScenarioDraftBehaviors,
-  type ScenarioDraft,
+import type {
+  DraftBehaviorPhase,
+  DraftBehaviorTimeline,
+  ScenarioDraft,
 } from '../../api/library-client';
 import { iconSizes } from '../../constants/sizes';
-import { useActionFailure } from '../../hooks/useActionFailure';
 import { ActionButton } from '../../ui/ActionButton';
 import { ActionFailure } from '../../ui/ActionFailure';
 import { SmallText } from '../../ui/Typography';
 import { BehaviorPhaseActions } from './BehaviorPhaseActions';
-import { validBehaviorRoams } from './behavior-roams';
-import { type BehaviorSection, keyedSections, withoutPhase, withPhase } from './behavior-sections';
-import { parseDraftBehaviorTimelines } from './behavior-timeline';
-import { validBehaviorTimelines } from './behavior-validation';
+import { keyedSections, withoutPhase, withPhase } from './behavior-sections';
+import { behaviorsReady } from './behavior-validation';
 import { parseDraftTopology } from './draft-topology';
-
-interface DraftBehaviorComposerProps {
-  draft: ScenarioDraft;
-  onDraftUpdate: (draft: ScenarioDraft) => void;
-  onBusyChange: (busy: boolean) => void;
-}
+import type { BehaviorEdits } from './useBehaviorEdits';
 
 function milliseconds(seconds: string) {
   return Math.round(Number(seconds) * 1000);
@@ -38,28 +29,23 @@ function seconds(value: number) {
   return String(value / 1000);
 }
 
-export function DraftBehaviorComposer({
-  draft,
-  onDraftUpdate,
-  onBusyChange,
-}: DraftBehaviorComposerProps) {
+interface DraftBehaviorComposerProps {
+  draft: ScenarioDraft;
+  behaviors: BehaviorEdits;
+}
+
+export function DraftBehaviorComposer({ draft, behaviors }: DraftBehaviorComposerProps) {
   const { t } = useTranslation('pages');
   const { t: tDevices } = useTranslation('devices');
+  const { sections, change, dirty, saving, failure } = behaviors;
   const topology = useMemo(() => parseDraftTopology(draft.content), [draft.content]);
+  const ready = behaviorsReady(
+    topology,
+    sections.map((section) => section.timeline),
+  );
   const dhcpDevices = topology.devices
     .filter((device) => device.protocols.includes('DHCP'))
     .map((device) => device.name);
-  // Read once: only this form's own save changes the draft while it is open, and
-  // reading that back would drop what was typed since.
-  const [sections, setSections] = useState<BehaviorSection[]>(() =>
-    keyedSections(parseDraftBehaviorTimelines(draft.content)),
-  );
-  const timelines = useMemo(() => sections.map((section) => section.timeline), [sections]);
-  const [saved, setSaved] = useState(timelines);
-  const dirty = JSON.stringify(timelines) !== JSON.stringify(saved);
-  const [busy, setBusy] = useState(false);
-  // Why the daemon refused the last save; kept until the timelines are edited.
-  const failure = useActionFailure([timelines]);
 
   const deviceOptions = topology.devices.map((device) => ({
     value: device.name,
@@ -79,7 +65,7 @@ export function DraftBehaviorComposer({
     index: number,
     update: (current: DraftBehaviorTimeline) => DraftBehaviorTimeline,
   ) =>
-    setSections((current) =>
+    change((current) =>
       current.map((section, item) =>
         item === index ? { ...section, timeline: update(section.timeline) } : section,
       ),
@@ -97,7 +83,7 @@ export function DraftBehaviorComposer({
 
   const addPhase = (timelineIndex: number) => {
     const phaseId = crypto.randomUUID();
-    setSections((current) =>
+    change((current) =>
       current.map((section, item) =>
         item === timelineIndex
           ? withPhase(
@@ -144,38 +130,7 @@ export function DraftBehaviorComposer({
         ],
       },
     ]);
-    setSections((current) => [...current, ...added]);
-  };
-
-  const valid =
-    validBehaviorTimelines(timelines) &&
-    timelines.every((timeline) =>
-      timeline.phases.every(
-        (phase) =>
-          phase.faults.every(
-            (fault) => fault.type !== 'duplicate_dhcp_offer' || dhcpDevices.includes(fault.device),
-          ) &&
-          phase.actions.every((action) =>
-            topology.deviceActions[action.device]?.includes(action.type),
-          ) &&
-          validBehaviorRoams(topology.wifi, phase.roams),
-      ),
-    );
-
-  const save = async () => {
-    setBusy(true);
-    onBusyChange(true);
-    failure.clear();
-    try {
-      const updated = await replaceScenarioDraftBehaviors(draft.name, draft.revision, timelines);
-      setSaved(timelines);
-      onDraftUpdate(updated);
-    } catch (error) {
-      failure.fail(error);
-    } finally {
-      setBusy(false);
-      onBusyChange(false);
-    }
+    change((current) => [...current, ...added]);
   };
 
   return (
@@ -186,7 +141,7 @@ export function DraftBehaviorComposer({
         <ActionButton
           variant="secondary"
           icon={<Plus className={iconSizes.md} />}
-          disabled={busy || !firstDevice}
+          disabled={saving || !firstDevice}
           title={!firstDevice ? t('newSimWizard.behaviors.needsDevice') : undefined}
           onClick={addTimeline}
           data-testid="add-timeline"
@@ -195,7 +150,7 @@ export function DraftBehaviorComposer({
         </ActionButton>
       </div>
 
-      {timelines.length === 0 && (
+      {sections.length === 0 && (
         <div className="rounded-lg border border-dashed border-surface-border p-6 text-center">
           <Activity className={`${iconSizes.xl} mx-auto text-brand-accent`} />
           <SmallText className="mt-tight text-text-muted">
@@ -267,7 +222,7 @@ export function DraftBehaviorComposer({
               variant="destructive"
               aria-label={t('newSimWizard.behaviors.removeTimeline')}
               onClick={() =>
-                setSections((current) => current.filter((_, item) => item !== timelineIndex))
+                change((current) => current.filter((_, item) => item !== timelineIndex))
               }
             >
               <Trash2 className={iconSizes.md} />
@@ -343,7 +298,7 @@ export function DraftBehaviorComposer({
                     variant="destructive"
                     aria-label={t('newSimWizard.behaviors.removePhase')}
                     onClick={() =>
-                      setSections((current) =>
+                      change((current) =>
                         current.map((section, item) =>
                           item === timelineIndex ? withoutPhase(section, phaseIndex) : section,
                         ),
@@ -380,20 +335,14 @@ export function DraftBehaviorComposer({
           variant="primary"
           action="edit"
           icon={<Save className={iconSizes.md} />}
-          disabled={busy || !valid || timelines.length === 0}
-          loading={busy}
+          disabled={saving || !ready || !dirty}
+          loading={saving}
           data-testid="save-behaviors"
-          onClick={() => void save()}
+          onClick={() => void behaviors.save()}
         >
           {t('newSimWizard.behaviors.save')}
         </ActionButton>
-        {dirty && (
-          <StatusPill
-            tone="warning"
-            label={tDevices('editor.header.unsavedBadge')}
-            data-testid="behaviors-unsaved"
-          />
-        )}
+        {dirty && <StatusPill tone="warning" label={tDevices('editor.header.unsavedBadge')} />}
       </div>
     </div>
   );
