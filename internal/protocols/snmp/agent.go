@@ -333,7 +333,7 @@ func (a *Agent) LoadWalkFile(filename string) error {
 	}
 	entries := walk.entries
 	a.mu.Lock()
-	a.leftOut = a.leftOut.And(walk.leftOut)
+	a.leftOut.Add(walk.leftOut)
 	a.mu.Unlock()
 
 	// Which of the signed substitutions apply to this device. The contract is

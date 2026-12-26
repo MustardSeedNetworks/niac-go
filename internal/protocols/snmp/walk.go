@@ -281,7 +281,7 @@ func parseWalkText(reader io.Reader) (*parsedWalk, error) {
 
 		entry, parseErr := parseWalkLine(line)
 		if parseErr != nil {
-			walk.leftOut.add(records.line, extractLineOID(line), parseErr)
+			walk.leftOut.note(records.line, extractLineOID(line), parseErr)
 
 			continue
 		}

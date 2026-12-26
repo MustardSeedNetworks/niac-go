@@ -285,7 +285,7 @@ func (s *Stack) WalkRowsLeftOut() map[string]snmp.LeftOut {
 		total := group.baseAgent.LeftOut()
 		for _, community := range slices.Sorted(maps.Keys(group.agents)) {
 			if agent := group.agents[community]; agent != group.baseAgent {
-				total = total.And(agent.LeftOut())
+				total.Add(agent.LeftOut())
 			}
 		}
 		if total.Rows > 0 {

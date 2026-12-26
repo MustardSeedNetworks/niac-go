@@ -28,7 +28,8 @@ func numericIndex(index string, clause []mibfacts.IndexPart) (string, bool) {
 		index = index[len(found[0]):]
 		part := found[1]
 
-		next, label, known := "", "", false
+		var next, label string
+		var known bool
 		switch {
 		case !strings.ContainsAny(part, `"'`):
 			next, known = arcOrLabel(part, clause)

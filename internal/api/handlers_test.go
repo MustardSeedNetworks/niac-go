@@ -132,7 +132,11 @@ func TestHandleDevices(t *testing.T) {
 
 func TestHandleDevicesSaysWhichWalkRowsAreLeftOut(t *testing.T) {
 	walk := filepath.Join(t.TempDir(), "named.walk")
-	if err := os.WriteFile(walk, []byte(".1.3.6.1.2.1.1.5.0 = STRING: sw\nFOO-MIB::a.1 = INTEGER: 1\n"), 0o600); err != nil {
+	if err := os.WriteFile(
+		walk,
+		[]byte(".1.3.6.1.2.1.1.5.0 = STRING: sw\nFOO-MIB::a.1 = INTEGER: 1\n"),
+		0o600,
+	); err != nil {
 		t.Fatalf("write walk: %v", err)
 	}
 	server, _ := createTestServer(t)

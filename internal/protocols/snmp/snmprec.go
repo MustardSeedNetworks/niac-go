@@ -131,7 +131,7 @@ func parseSnmprec(reader *bufio.Reader) (*parsedWalk, error) {
 		entry, err := parseSnmprecLine(line)
 		if err != nil {
 			object, _, _ := strings.Cut(trimmed, snmprecFieldSeparator)
-			walk.leftOut.add(lineNum, object, err)
+			walk.leftOut.note(lineNum, object, err)
 
 			continue
 		}

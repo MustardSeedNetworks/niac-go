@@ -11,7 +11,7 @@ type LeftOut struct {
 	Object string `json:"object,omitempty"`
 }
 
-func (l *LeftOut) add(line int, object string, reason error) {
+func (l *LeftOut) note(line int, object string, reason error) {
 	logging.Debugf("Warning: line %d: %v", line, reason)
 	if l.Rows == 0 {
 		l.Line, l.Object = line, object
@@ -30,12 +30,11 @@ func (l *LeftOut) warn(total int) {
 	}
 }
 
-// And adds what another walk lost, and keeps the first example.
-func (l LeftOut) And(other LeftOut) LeftOut {
+// Add counts what another walk lost, and keeps the first example.
+func (l *LeftOut) Add(other LeftOut) {
 	if l.Rows == 0 {
-		return other
+		*l = other
+		return
 	}
 	l.Rows += other.Rows
-
-	return l
 }
