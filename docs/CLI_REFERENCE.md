@@ -1003,7 +1003,7 @@ Flags:
 
 ```text
       --cert string         the PEM certificate to use (default: the one the product's service generated)
-      --new-certificate     delete the certificate the service generated, so it makes a new one when it restarts; every computer then has to trust the new one
+      --new-certificate     delete the certificate the service generated, so it makes a new one when it restarts, and stop trusting it on this computer; every computer then has to trust the new one
       --print-fingerprint   print the certificate's SHA-256 fingerprint and change nothing
       --uninstall           remove the certificate from the trust store
       --wait duration       how long to wait for the service to write its certificate before trusting it (default 0s)
