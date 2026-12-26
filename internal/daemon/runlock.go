@@ -78,15 +78,21 @@ func (d *Daemon) startUpdater() error {
 func (d *Daemon) withdrawUpdate(cause error) {
 	_, withdrawn, err := update.TakeRequest(d.cfg.DataDir)
 	if err == nil && !withdrawn {
-		return // the updater has it after all
+		slog.Warn("the start of the updater failed, but it has the request",
+			"event", "update.start_unclear", "error", cause)
+		return
 	}
-	slog.Error("the updater did not start; the request is withdrawn",
-		"event", "update.trigger_failed", "error", errors.Join(cause, err))
 	// The cause can hold what the system printed, which is for the log.
 	reason := "The updater does not start. The service log says why."
 	if down, ok := errors.AsType[*update.StarterError](cause); ok {
 		reason = fmt.Sprintf("The updater does not start: %s is %s.", down.Name, down.State)
 	}
+	message := "the updater did not start; the request is withdrawn"
+	if err != nil {
+		message = "the updater did not start, and the request could not be withdrawn"
+		reason += " The request could not be withdrawn, so the updater's daily run may still take it."
+	}
+	slog.Error(message, "event", "update.trigger_failed", "error", errors.Join(cause, err))
 	status := update.Status{
 		At: time.Now().UTC(), Outcome: update.OutcomeFailed, From: d.cfg.Version, Error: reason,
 	}

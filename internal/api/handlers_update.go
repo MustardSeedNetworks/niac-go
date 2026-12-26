@@ -352,6 +352,7 @@ func (s *Server) requestUpdateLocked(ctx context.Context, req update.Request) er
 	if err = s.cfg.UpdateStarter.Start(ctx); err == nil {
 		return nil
 	}
+	failed := time.Now()
 	_, withdrawn, takeErr := update.TakeRequest(s.cfg.DataDir)
 	switch {
 	case takeErr != nil:
@@ -362,7 +363,12 @@ func (s *Server) requestUpdateLocked(ctx context.Context, req update.Request) er
 			"The updater could not be started, and the request could not be withdrawn.",
 			"The updater's daily run may still take it. The service log says why it could not be withdrawn.")
 	case !withdrawn:
-		return nil // the updater took it: it started after all
+		s.logger.WarnContext(ctx, "the start of the updater failed, but it has the request",
+			"event", "update.start_unclear", "user", req.By, "action", string(req.Action), "error", err)
+		return nil
+	}
+	if down, ok := errors.AsType[*update.StarterError](err); ok {
+		s.updateStartFailure, s.updateStartFailed = down, failed
 	}
 	return s.updaterDown(ctx, req, err)
 }
@@ -376,9 +382,6 @@ func (s *Server) updaterDown(ctx context.Context, req update.Request, err error)
 	if !ok {
 		return apierr.Wrap(err, apierr.Internal, "The updater could not be started. Nothing was changed.",
 			"The service log says why.")
-	}
-	if down.State == update.StarterFailed {
-		s.updateStartFailure = down
 	}
 	var message, hint string
 	switch down.State {
@@ -395,11 +398,17 @@ func (s *Server) updaterDown(ctx context.Context, req update.Request, err error)
 	return apierr.Wrap(err, apierr.Conflict, fmt.Sprintf(message, down.Name), hint)
 }
 
-// updaterStateLocked is why the updater would not take a request now, or did not
-// take the last one. Callers hold updateMu.
-func (s *Server) updaterStateLocked(ctx context.Context) *update.StarterError {
+// updaterState is why the updater would not take a request now, or did not start on
+// the last one and has made no attempt since. The host can be slow to answer, so it
+// is asked without updateMu.
+func (s *Server) updaterState(ctx context.Context, last update.Status) *update.StarterError {
 	if down, ok := errors.AsType[*update.StarterError](s.cfg.UpdateStarter.Check(ctx)); ok {
 		return down
+	}
+	s.updateMu.Lock()
+	defer s.updateMu.Unlock()
+	if last.At.After(s.updateStartFailed) {
+		return nil
 	}
 	return s.updateStartFailure
 }
@@ -436,11 +445,7 @@ func (s *Server) updateState(ctx context.Context) (UpdateState, error) {
 	if err != nil {
 		return UpdateState{}, updateFileUnreadable(err)
 	}
-	s.updateMu.Lock()
-	updater := s.updaterStateLocked(ctx)
-	s.updateMu.Unlock()
 	state := UpdateState{
-		Updater:   updater,
 		Settings:  UpdateSettings{Mode: settings.Mode, Source: settings.ShownSource()},
 		RunActive: s.runActive(),
 	}
@@ -453,6 +458,7 @@ func (s *Server) updateState(ctx context.Context) (UpdateState, error) {
 	if err != nil {
 		return UpdateState{}, updateFileUnreadable(err)
 	}
+	state.Updater = s.updaterState(ctx, status)
 	if attempted {
 		state.LastAttempt = &status
 		state.CutShort = status.CutShort(time.Now())

@@ -5,6 +5,8 @@ package daemon
 import (
 	"context"
 	"errors"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -143,6 +145,29 @@ func TestAnInstallNothingTakesIsWithdrawn(t *testing.T) {
 	status, _, err := update.LoadStatus(dataDir)
 	if err != nil || status.Outcome != update.OutcomeFailed || !strings.Contains(status.Error, "niac-update.path") {
 		t.Errorf("status = %+v (%v), want a failure that names the starter", status, err)
+	}
+}
+
+// TestARequestThatCannotBeWithdrawn: Settings must not say that it is gone.
+func TestARequestThatCannotBeWithdrawn(t *testing.T) {
+	d, dataDir := runLockDaemon(t)
+	if err := os.WriteFile(filepath.Join(dataDir, update.RequestName), []byte("{"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	d.withdrawUpdate(&update.StarterError{State: update.StarterOff, Name: "niac-update.path"})
+	status, _, err := update.LoadStatus(dataDir)
+	if err != nil || !strings.Contains(status.Error, "may still take it") {
+		t.Errorf("status = %+v (%v), want the request named as still there", status, err)
+	}
+}
+
+// TestAnInstallTakenAfterAll: the updater has the request already, so its own
+// outcome is the one to show.
+func TestAnInstallTakenAfterAll(t *testing.T) {
+	d, dataDir := runLockDaemon(t)
+	d.withdrawUpdate(context.DeadlineExceeded)
+	if status, saved, err := update.LoadStatus(dataDir); err != nil || saved {
+		t.Errorf("status = %+v (%v), want none", status, err)
 	}
 }
 

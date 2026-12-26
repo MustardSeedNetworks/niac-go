@@ -212,12 +212,12 @@
       "waitsUntil": "Las actualizaciones automáticas omiten {{version}} hasta el {{until}}, aunque corrija un problema de seguridad. Instalar la prueba de inmediato."
     },
     "updater": {
-      "again": "Después, iníciela de nuevo:",
-      "failed": "La parte de NIAC que instala las actualizaciones no se inició ({{name}}). No se cambió nada.",
+      "again": "Después, inicie de nuevo ese componente:",
+      "failed": "El componente de NIAC que instala las actualizaciones no se inició ({{name}}). No se cambió nada.",
       "log": "Para ver el motivo:",
-      "missing": "Falta la parte de NIAC que instala las actualizaciones ({{name}}). Vuelva a instalar el paquete más reciente de NIAC en el equipo de NIAC.",
-      "off": "La parte de NIAC que instala las actualizaciones está desactivada ({{name}}). Para activarla:",
-      "retry": "Después, instale la actualización o vuelva a la versión anterior desde aquí de nuevo.",
+      "missing": "Falta el componente de NIAC que instala las actualizaciones ({{name}}). Vuelva a instalar el paquete más reciente de NIAC en el equipo de NIAC.",
+      "off": "El componente de NIAC que instala las actualizaciones está desactivado ({{name}}). Para activarlo:",
+      "retry": "Cuando esté resuelto, repita aquí la instalación o la vuelta a la versión anterior.",
       "title": "En este momento no se pueden instalar actualizaciones desde esta página"
     },
     "upToDate": "NIAC {{running}} es la versión más reciente.",

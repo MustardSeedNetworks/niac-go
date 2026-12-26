@@ -589,8 +589,10 @@ type Server struct {
 	updates  *update.Checker
 	siblings *fleet.Directory
 	updateMu sync.Mutex
-	// updateStartFailure is why the updater did not start on the last request.
+	// updateStartFailure is why the updater did not start on the last request, and
+	// updateStartFailed when. updateMu guards both.
 	updateStartFailure *update.StarterError
+	updateStartFailed  time.Time
 }
 
 // NewServer returns a configured API server.

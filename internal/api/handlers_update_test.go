@@ -463,14 +463,20 @@ func rollbackHarness(t *testing.T, point string) (*stepUpHarness, string, *int) 
 }
 
 // fakeStarter is the updater's starter on the host. down is why it would not take
-// a request; start, if set, is what happens on one.
+// a request; asked and start, if set, are what happens on a question and on a request.
 type fakeStarter struct {
 	down    error
+	asked   func()
 	start   func() error
 	started int
 }
 
-func (f *fakeStarter) Check(context.Context) error { return f.down }
+func (f *fakeStarter) Check(context.Context) error {
+	if f.asked != nil {
+		f.asked()
+	}
+	return f.down
+}
 
 func (f *fakeStarter) Start(context.Context) error {
 	f.started++
@@ -668,6 +674,10 @@ func refusedWhile(down *update.StarterError) requestTest {
 		}
 
 		starter.down = nil
+		state = decodeUpdateState(t, h.do(http.MethodGet, "/api/v1/update", "", h.cookies, nil))
+		if state.Updater != nil {
+			t.Errorf("updater = %+v once it is ready, want none", state.Updater)
+		}
 		if rec = ask(); rec.Code != http.StatusAccepted || decodeUpdateState(t, rec).Updater != nil {
 			t.Errorf("asked again: status = %d; body=%s", rec.Code, rec.Body)
 		}
@@ -695,6 +705,15 @@ func TestUpdateStarterFails(t *testing.T) {
 		if state.Updater == nil || state.Updater.State != update.StarterFailed {
 			t.Errorf("updater = %+v, want the failure", state.Updater)
 		}
+		if err := update.SaveStatus(dataDir, update.Status{
+			At: time.Now().Add(time.Second), Outcome: update.OutcomeFailed, From: "1.2.3",
+		}); err != nil {
+			t.Fatal(err)
+		}
+		state = decodeUpdateState(t, h.do(http.MethodGet, "/api/v1/update", "", h.cookies, nil))
+		if state.Updater != nil {
+			t.Errorf("updater = %+v after a later attempt, want none", state.Updater)
+		}
 		starter.start = nil
 		if rec = ask(); rec.Code != http.StatusAccepted || decodeUpdateState(t, rec).Updater != nil {
 			t.Errorf("asked again: status = %d; body=%s", rec.Code, rec.Body)
@@ -715,7 +734,29 @@ func TestUpdateStartsAfterAll(t *testing.T) {
 		if rec := ask(); rec.Code != http.StatusAccepted {
 			t.Errorf("status = %d; body=%s", rec.Code, rec.Body)
 		}
+		if logs := h.logs.String(); !containsAll(logs, "event=update.start_unclear", "deadline exceeded") {
+			t.Errorf("the failed start must be logged:\n%s", logs)
+		}
 	})
+}
+
+// TestUpdateStateHoldsNobodyUp: the host can take seconds to say whether the updater
+// is ready, and an open settings page asks for it again and again.
+func TestUpdateStateHoldsNobodyUp(t *testing.T) {
+	h, _, _ := rollbackHarness(t, "")
+	asked := false
+	h.server.cfg.UpdateStarter = &fakeStarter{asked: func() {
+		asked = true
+		if !h.server.updateMu.TryLock() {
+			t.Error("the question holds up an install and the settings")
+			return
+		}
+		h.server.updateMu.Unlock()
+	}}
+	h.do(http.MethodGet, "/api/v1/update", "", h.cookies, nil)
+	if !asked {
+		t.Error("the state does not ask the host")
+	}
 }
 
 // TestUpdateRollbackExpires: the page says that nothing took a rollback, and it can
