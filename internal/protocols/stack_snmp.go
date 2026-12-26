@@ -79,6 +79,10 @@ func (s *Stack) initSNMPAgent(device *config.Device) {
 		}
 	}
 
+	if v2Enabled {
+		group.ensureLearnedClientAgents(device, debugLevel)
+	}
+
 	s.synthesizeFleetTopology(device, group, v2Enabled)
 	s.snmpAgents[device] = group
 }
@@ -358,54 +362,50 @@ func (s *Stack) updateDeviceFDBTables(device *config.Device, decMac, hexMac stri
 		return
 	}
 
-	group := s.ensureSNMPAgentGroup(device)
-	debugLevel := s.debugConfig.GetProtocolLevel(logging.ProtocolSNMP)
-	baseCommunity := s.getBaseCommunity(device)
-
-	s.updateDot1DFdbTable(device, group, baseCommunity, decMac, hexMac, debugLevel)
-	s.updateDot1QFdbTable(device, group, baseCommunity, decMac, debugLevel)
-}
-
-// ensureSNMPAgentGroup ensures an SNMP agent group exists for a device.
-func (s *Stack) ensureSNMPAgentGroup(device *config.Device) *snmpAgentGroup {
 	group := s.snmpAgents[device]
-	if group == nil {
-		group = newSnmpAgentGroup(s.deviceStates[device])
-		s.snmpAgents[device] = group
-	}
-
-	return group
+	updateDot1DFdbTable(device, group.Get(dot1DFdbCommunity(device)), decMac, hexMac)
+	updateDot1QFdbTable(device, group.Get(baseCommunity(device)), decMac)
 }
 
-// getBaseCommunity returns the base SNMP community for a device.
-func (s *Stack) getBaseCommunity(device *config.Device) string {
+// baseCommunity is the community the device authors.
+func baseCommunity(device *config.Device) string {
 	return strings.TrimSpace(device.SNMPConfig.Community)
 }
 
+// dot1DFdbCommunity is the community that shows the device's dot1d FDB table: a
+// table in a VLAN has one of its own, "community@vlan".
+func dot1DFdbCommunity(device *config.Device) string {
+	community := baseCommunity(device)
+	if table := device.SNMPConfig.Dot1DFdbTable; table != nil && table.VLAN > 0 {
+		return fmt.Sprintf("%s@%d", community, table.VLAN)
+	}
+
+	return community
+}
+
+// ensureLearnedClientAgents makes the agents that show the device's learned
+// clients, so that learning one while NIAC serves finds its agent.
+func (g *snmpAgentGroup) ensureLearnedClientAgents(device *config.Device, debugLevel int) {
+	if device.SNMPConfig.Dot1DFdbTable != nil {
+		g.Ensure(dot1DFdbCommunity(device), device, debugLevel)
+	}
+	if device.SNMPConfig.Dot1QFdbTable != nil {
+		g.Ensure(baseCommunity(device), device, debugLevel)
+	}
+}
+
 // updateDot1DFdbTable updates the dot1d FDB table for a device.
-func (s *Stack) updateDot1DFdbTable(
-	device *config.Device,
-	group *snmpAgentGroup,
-	baseCommunity, decMac, hexMac string,
-	debugLevel int,
-) {
-	if device.SNMPConfig.Dot1DFdbTable == nil {
+func updateDot1DFdbTable(device *config.Device, agent *snmp.Agent, decMac, hexMac string) {
+	if device.SNMPConfig.Dot1DFdbTable == nil || agent == nil {
 		return
 	}
 
 	port := device.SNMPConfig.Dot1DFdbTable.Port
-	vlan := device.SNMPConfig.Dot1DFdbTable.VLAN
-
-	community := baseCommunity
-	if vlan > 0 {
-		community = fmt.Sprintf("%s@%d", baseCommunity, vlan)
-	}
 
 	addressMib := ".1.3.6.1.2.1.17.4.3.1.1" + decMac
 	portMib := ".1.3.6.1.2.1.17.4.3.1.2" + decMac
 	statusMib := ".1.3.6.1.2.1.17.4.3.1.3" + decMac
 
-	agent := group.Ensure(community, device, debugLevel)
 	_ = agent.AddMib(addressMib, "STRING", "fixed("+hexMac+")")
 	_ = agent.AddMib(portMib, "INTEGER", fmt.Sprintf("fixed(%d)", port))
 	_ = agent.AddMib(statusMib, "INTEGER", "fixed(3)")
@@ -414,13 +414,8 @@ func (s *Stack) updateDot1DFdbTable(
 // updateDot1QFdbTable updates the dot1q FDB table for a device. The address is
 // the row's index alone: unlike dot1dTpFdbAddress, dot1qTpFdbAddress is
 // not-accessible.
-func (s *Stack) updateDot1QFdbTable(
-	device *config.Device,
-	group *snmpAgentGroup,
-	baseCommunity, decMac string,
-	debugLevel int,
-) {
-	if device.SNMPConfig.Dot1QFdbTable == nil {
+func updateDot1QFdbTable(device *config.Device, agent *snmp.Agent, decMac string) {
+	if device.SNMPConfig.Dot1QFdbTable == nil || agent == nil {
 		return
 	}
 
@@ -434,7 +429,6 @@ func (s *Stack) updateDot1QFdbTable(
 	portMib := fmt.Sprintf(".1.3.6.1.2.1.17.7.1.2.2.1.2.%d%s", vlan, decMac)
 	statusMib := fmt.Sprintf(".1.3.6.1.2.1.17.7.1.2.2.1.3.%d%s", vlan, decMac)
 
-	agent := group.Ensure(baseCommunity, device, debugLevel)
 	_ = agent.AddMib(portMib, "INTEGER", fmt.Sprintf("fixed(%d)", port))
 	_ = agent.AddMib(statusMib, "INTEGER", "fixed(3)")
 }

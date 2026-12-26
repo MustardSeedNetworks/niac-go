@@ -1188,38 +1188,6 @@ func TestStackGetSNMPAgentsNilStack(t *testing.T) {
 	}
 }
 
-func TestStackGetBaseCommunity(t *testing.T) {
-	stack := newTestStackInternal(t)
-
-	dev := &config.Device{Name: "d1"}
-	community := stack.getBaseCommunity(dev)
-	if community != "" {
-		t.Errorf("expected no implicit community, got %q", community)
-	}
-
-	dev.SNMPConfig.Community = "private"
-	community = stack.getBaseCommunity(dev)
-	if community != "private" {
-		t.Errorf("expected 'private', got %q", community)
-	}
-}
-
-func TestStackEnsureSNMPAgentGroup(t *testing.T) {
-	stack := newTestStackInternal(t)
-	dev := &config.Device{Name: "d1"}
-
-	group := stack.ensureSNMPAgentGroup(dev)
-	if group == nil {
-		t.Fatal("expected non-nil agent group")
-	}
-
-	// Second call returns same group
-	group2 := stack.ensureSNMPAgentGroup(dev)
-	if group != group2 {
-		t.Error("expected same agent group on second call")
-	}
-}
-
 // ---------- Healthcheck generate function tests ----------
 
 func TestHealthCheckGenerateLDAPResponse(t *testing.T) {

@@ -319,6 +319,10 @@ func (s *Stack) applySNMPAddrMappings(devices []config.Device, table *DeviceTabl
 
 		if group, ok := s.snmpAgents[targets[0]]; ok {
 			s.snmpAgents[device] = group
+			// The target's agents now show this device's learned clients too.
+			if config.SNMPv2Enabled(device.SNMPConfig) {
+				group.ensureLearnedClientAgents(device, s.debugConfig.GetProtocolLevel(logging.ProtocolSNMP))
+			}
 		}
 	}
 }
