@@ -4,6 +4,8 @@ package fabric
 import (
 	"net/netip"
 	"slices"
+
+	"github.com/MustardSeedNetworks/roots/pkg/apierr"
 )
 
 // AttachmentMode controls how NIAC's untagged interface is externally isolated.
@@ -259,6 +261,8 @@ type Diagnostic struct {
 	Message string         `json:"message"`
 	// Hint is the operator's next step, when the daemon knows one.
 	Hint string `json:"hint,omitempty"`
+	// Text names Message by its code, for a page that words it in its language.
+	Text *apierr.Text `json:"text,omitempty"`
 }
 
 // Report is returned for both safe and unsafe compiler inputs.

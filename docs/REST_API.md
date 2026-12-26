@@ -306,7 +306,8 @@ approving policy; with none, or with several, it is refused as `config_invalid`
 with a finding on `mode` (preflight reports it as an `invalid_attachment_mode`
 diagnostic). Preflight reports a missing or down
 interface as a `host_interface_unavailable` diagnostic, with the same message
-and `hint`. `500 internal` is reserved for faults inside the daemon; its hint
+and `hint`. A diagnostic of the scenario's own networks also carries `text`,
+which names its message as in [Errors](#errors). `500 internal` is reserved for faults inside the daemon; its hint
 names the daemon log, which records the cause under the request ID, scrubbed of
 the configuration's secrets.
 

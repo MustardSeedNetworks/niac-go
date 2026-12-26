@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -162,7 +163,7 @@ func assertStartRefused(
 		t.Errorf("preflight hint = %q, want %q", report.Diagnostics[0].Hint, hint)
 	}
 	unsafe, ok := errors.AsType[*fabric.UnsafeTopologyError](startErr)
-	if !ok || len(unsafe.Diagnostics) != 1 || unsafe.Diagnostics[0] != report.Diagnostics[0] {
+	if !ok || !reflect.DeepEqual(unsafe.Diagnostics, report.Diagnostics) {
 		t.Fatalf("StartSimulation() = %v, want the preflight's diagnostic", startErr)
 	}
 }

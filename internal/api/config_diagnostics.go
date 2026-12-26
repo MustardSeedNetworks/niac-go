@@ -62,7 +62,9 @@ func validateScenarioConfig(cfg *config.Config) []apierr.Detail {
 func diagnosticDetails(diagnostics []fabric.Diagnostic) []apierr.Detail {
 	details := make([]apierr.Detail, 0, len(diagnostics))
 	for _, diagnostic := range diagnostics {
-		details = append(details, apierr.Detail{Field: diagnostic.Field, Reason: diagnostic.Message})
+		details = append(details, apierr.Detail{
+			Field: diagnostic.Field, Reason: diagnostic.Message, Text: diagnostic.Text,
+		})
 	}
 	return details
 }

@@ -168,3 +168,28 @@ test('a scenario with a wrong setting says which in the language of the page', a
     office.save,
   );
 });
+
+test('networks that cannot work together say why in the language of the page', async ({
+  page,
+  request,
+}) => {
+  const office =
+    changedOnDisk(`networks: [{name: users, subnet: 10.1.0.0/16}, {name: guests, subnet: 10.1.2.0/24}]
+attachments: [{name: tester, connect: users}]
+devices:
+  - {name: core, type: router, mac: "02:00:00:00:d1:01", interfaces: [{name: g0, network: users, address: 10.1.0.1/16}]}
+`);
+  await setLanguage(page, 'niac-language', 'es');
+  await withIsolatedDaemon(
+    request,
+    async (baseURL) => {
+      await page.goto(`${baseURL}/runtime`);
+      await prepare(page, 'e2e-dry-run0', office.pick);
+      await expect(page.getByTestId('preflight-diagnostic')).toHaveText(
+        'networks[1].subnet: los prefijos de las redes no deben solaparse',
+      );
+    },
+    'e2e-dry-run0=direct',
+    office.save,
+  );
+});

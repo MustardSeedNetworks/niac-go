@@ -1,8 +1,9 @@
 package fabric
 
 import (
-	"errors"
 	"net/netip"
+
+	"github.com/MustardSeedNetworks/niac-go/internal/i18n"
 )
 
 // StaticRouteSpec is an authored or runtime-mutated static route. An IPv6
@@ -24,14 +25,14 @@ type RouteValidationContext struct {
 func ValidateStaticRoute(spec StaticRouteSpec, context RouteValidationContext) (Route, *Diagnostic) {
 	destination, err := parseRouteDestination(spec.Destination)
 	if err != nil {
-		return Route{}, routeDiagnostic(CodeInvalidRoute, "destination", err.Error())
+		return Route{}, routeProblem(CodeInvalidRoute, "destination", err)
 	}
 	iface, exists := context.Interfaces[spec.Via]
 	if !exists {
 		return Route{}, routeDiagnostic(
 			CodeUnknownRouteInterface,
 			"via",
-			"route references an unknown interface",
+			i18n.FoundRouteInterfaceUnknown,
 		)
 	}
 	nextHop, err := netip.ParseAddr(spec.NextHop)
@@ -39,7 +40,7 @@ func ValidateStaticRoute(spec StaticRouteSpec, context RouteValidationContext) (
 		return Route{}, routeDiagnostic(
 			CodeInvalidRouteNextHop,
 			"next_hop",
-			"next hop must be an address of the destination's family",
+			i18n.FoundNextHopFamily,
 		)
 	}
 	egress := iface.Address
@@ -50,7 +51,7 @@ func ValidateStaticRoute(spec StaticRouteSpec, context RouteValidationContext) (
 		return Route{}, routeDiagnostic(
 			CodeRouteNextHopOffLink,
 			"next_hop",
-			"next hop must be a usable address on the egress network",
+			i18n.FoundNextHopOffLink,
 		)
 	}
 	owner, assigned := context.AddressOwners[nextHop]
@@ -58,14 +59,14 @@ func ValidateStaticRoute(spec StaticRouteSpec, context RouteValidationContext) (
 		return Route{}, routeDiagnostic(
 			CodeUnknownRouteNextHop,
 			"next_hop",
-			"next hop is not assigned to a configured peer",
+			i18n.FoundNextHopUnknown,
 		)
 	}
 	if owner == spec.Device {
 		return Route{}, routeDiagnostic(
 			CodeRouteNextHopSelf,
 			"next_hop",
-			"next hop cannot belong to the routed device",
+			i18n.FoundNextHopSelf,
 		)
 	}
 	return Route{
@@ -81,10 +82,10 @@ func parseRouteDestination(value string) (netip.Prefix, error) {
 		return parseCanonicalPrefix(value)
 	}
 	if prefix != prefix.Masked() {
-		return netip.Prefix{}, errors.New("prefix must use its network address")
+		return netip.Prefix{}, i18n.FoundPrefixNotNetworkAddress.Err(nil, nil)
 	}
 	if prefix.Bits() != 0 && !prefix.Addr().IsGlobalUnicast() {
-		return netip.Prefix{}, errors.New("prefix must be global or unique-local unicast")
+		return netip.Prefix{}, i18n.FoundPrefixNotUnicast.Err(nil, nil)
 	}
 	return prefix, nil
 }
@@ -96,6 +97,11 @@ func isReservedNextHop(prefix netip.Prefix, address netip.Addr) bool {
 	return prefix.Bits() < maxAnycastPrefixLenV6 && address == prefix.Addr()
 }
 
-func routeDiagnostic(code DiagnosticCode, field, message string) *Diagnostic {
-	return &Diagnostic{Code: code, Field: field, Message: message}
+func routeDiagnostic(code DiagnosticCode, field string, finding i18n.Finding) *Diagnostic {
+	return routeProblem(code, field, finding.Err(nil, nil))
+}
+
+func routeProblem(code DiagnosticCode, field string, err error) *Diagnostic {
+	diagnostic := newDiagnostic(code, field, err)
+	return &diagnostic
 }
