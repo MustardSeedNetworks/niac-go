@@ -110,7 +110,8 @@ func TestStackNamesDevicesWithRowsLeftOut(t *testing.T) {
 		device("whole", "02:00:00:00:0f:0a", whole),
 		device("broken", "02:00:00:00:0f:0b", broken),
 	}}
-	want := snmp.LeftOut{Rows: 2, Line: 3, Object: "FOO-MIB::a.1"}
+	cfg.Devices[1].SNMPConfig.WalkFiles = []string{broken, write("more.walk", "FOO-MIB::c.1 = INTEGER: 3\n")}
+	want := snmp.LeftOut{Rows: 3, Line: 3, Object: "FOO-MIB::a.1"}
 
 	found := NewStack(nil, cfg, logging.NewDebugConfig(0)).WalkRowsLeftOut()
 	if len(found) != 1 || found["broken"] != want {
