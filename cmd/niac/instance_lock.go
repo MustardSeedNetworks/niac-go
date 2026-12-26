@@ -4,10 +4,12 @@ import (
 	"errors"
 	"fmt"
 	"net/netip"
+	"runtime"
 
 	"github.com/MustardSeedNetworks/roots/pkg/instance"
 	"github.com/MustardSeedNetworks/roots/pkg/update"
 
+	"github.com/MustardSeedNetworks/niac-go/internal/cliclient"
 	"github.com/MustardSeedNetworks/niac-go/internal/daemon"
 	"github.com/MustardSeedNetworks/niac-go/internal/logging"
 	"github.com/MustardSeedNetworks/niac-go/internal/updatepolicy"
@@ -57,8 +59,8 @@ func checkWholeData(dataDir string) error {
 	return update.CheckState(updatepolicy.Product(), dataDir)
 }
 
-var errUpdateUnfinished = errors.New("an update has not finished: if none is running, " +
-	"run `sudo niac update` to finish it, then try again")
+var errUpdateUnfinished = errors.New("an update has not finished: if none is running, run " +
+	cliclient.AdminCommand(runtime.GOOS, "update") + " to finish it, then try again")
 
 func checkUpdateFinished(dataDir string) error {
 	if err := checkWholeData(dataDir); err != nil {
