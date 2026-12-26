@@ -191,7 +191,7 @@ func TestNothingChangesDataWhileAnUpdateIsUnfinished(t *testing.T) {
 	dataDir := daemon.DefaultDataDir()
 	beginUpdate(t, dataDir)
 	for name, run := range changingCommands(t, dataDir) {
-		if err := run(); !errors.Is(err, errUpdateUnfinished) {
+		if err := run(); !errors.Is(err, update.ErrUnfinished) {
 			t.Errorf("%s = %v, want the refusal", name, err)
 		}
 	}
@@ -204,6 +204,23 @@ func TestNothingChangesDataWhileAnUpdateIsUnfinished(t *testing.T) {
 	}
 	if err = lock.Release(); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// The service's own account cannot see the updater's records beside the data
+// directory, and goes by what an update leaves in it.
+func TestTheServiceAccountSeesAnUnfinishedUpdate(t *testing.T) {
+	if update.Privileged() {
+		t.Skip("only an account without rights goes by the data directory")
+	}
+	isolateDataDir(t)
+	mark := filepath.Join(daemon.DefaultDataDir(), unansweredMark)
+	writeUnder(t, mark, `{"version":"0.0.0"}`)
+	if _, err := onceInstanceLock(); !errors.Is(err, update.ErrUnfinished) {
+		t.Errorf("a one-shot run = %v, want the refusal", err)
+	}
+	if isGone(mark) {
+		t.Error("a one-shot run took the mark back")
 	}
 }
 
@@ -227,7 +244,7 @@ func TestATokenFileIsFoundInTheDataDirectory(t *testing.T) {
 	}
 	entry := tokenfile.Entry{Name: "a"}
 	for _, path := range paths {
-		if _, err := addToFile(path, entry); !errors.Is(err, errUpdateUnfinished) {
+		if _, err := addToFile(path, entry); !errors.Is(err, update.ErrUnfinished) {
 			t.Errorf("%s: %v, want the refusal", path, err)
 		}
 	}

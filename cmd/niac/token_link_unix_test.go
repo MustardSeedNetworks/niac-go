@@ -176,7 +176,7 @@ func TestRootCommandsGoBackWithALinkedTokenFile(t *testing.T) {
 
 	updater := &update.Updater{
 		Product: updatepolicy.Product(), Verifier: swapNothing{}, Source: swapNothing{}, Method: swapNothing{},
-		DataDir: p.dataDir, Running: "0.1.0", GOARCH: "amd64",
+		DataDir: p.dataDir, LockDir: p.dataDir, Running: "0.1.0", GOARCH: "amd64",
 		Health: func(context.Context, string) error { return nil },
 	}
 	finish := updatepolicy.Extend(t.Context(), updater)

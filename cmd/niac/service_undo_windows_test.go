@@ -24,7 +24,7 @@ import (
 // A service that failed during an update waits for the updater, but not for ever,
 // and not knowing is no reason to end.
 func TestTheWindowsServiceWaitsForTheUndo(t *testing.T) {
-	unfinished, unknown := errUpdateUnfinished, errors.New("the file is locked")
+	unfinished, unknown := update.ErrUnfinished, errors.New("the file is locked")
 	for name, tt := range map[string]struct {
 		stopAfter time.Duration
 		// looks are the first answers. The last one is repeated.
@@ -117,7 +117,7 @@ func TestTheWindowsServiceEndsWhenItCannotStopInTime(t *testing.T) {
 
 func TestTheWindowsServiceSaysWhyItEnds(t *testing.T) {
 	const none, unknown = "No update was finished", "could not tell"
-	for _, last := range []error{errUpdateUnfinished, update.ErrStateMixed} {
+	for _, last := range []error{update.ErrUnfinished, update.ErrDataInUse, update.ErrStateMixed} {
 		if got := whyUndoNeverCame(last); !strings.Contains(got, none) || strings.Contains(got, unknown) {
 			t.Errorf("%v: %q", last, got)
 		}

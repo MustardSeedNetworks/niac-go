@@ -62,7 +62,8 @@ func useUpdatesWith(t *testing.T, server *Server, mirror *releaseMirror, setupCo
 		dataDir = t.TempDir()
 		server.cfg.DataDir = dataDir
 	}
-	checker, err := update.NewChecker(updatepolicy.Product(), dataDir, "1.2.3", setupComplete)
+	server.cfg.Version = "1.2.3"
+	checker, err := update.NewChecker(updatepolicy.Product(), dataDir, server.cfg.Version, setupComplete)
 	if err != nil {
 		t.Fatal(err)
 	}
