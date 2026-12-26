@@ -270,6 +270,7 @@ jobs:
         go test ./internal/schemamigrate/ -run 'Volume|Copy' -count=1 -v
         NIAC_TEST_INSTALLED=1 go test ./cmd/niac/ -run 'InstalledLibrary|ResolveCommandDataDir' -count=1 -v
         go test ./internal/packetdecode/ -v
+        NIAC_TEST_ROUTER_DISCOVERY=1 go test ./internal/daemon/ -run '^TestHostAcceptsRouterAdvertisements' -count=1 -v
         go test ./internal/updatepolicy/ -run 'Token|LeavesTheLog|Password|Passkey|Setup|CutShort' -count=1 -v
         go test ./internal/protocols/snmp -run '^TestRecording' -v
         go test ./internal/daemon/ -run 'Test(StateWriteCannotTraverseOutsideRoot|InlineFinishRetainsOriginalDirectoryCapability|RuntimeCleanupCannotFollowEscapedDirectory)$' -count=1 -v

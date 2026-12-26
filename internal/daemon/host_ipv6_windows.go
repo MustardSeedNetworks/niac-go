@@ -3,29 +3,31 @@ package daemon
 import (
 	"context"
 	"fmt"
+	"net"
 	"net/netip"
-	"os/exec"
 	"strings"
+
+	"golang.org/x/sys/windows"
+
+	"github.com/MustardSeedNetworks/niac-go/internal/safeconv"
 )
 
+// routerDiscoveryDisabled is RouterDiscoveryDisabled of NL_ROUTER_DISCOVERY_BEHAVIOR.
+// The other settings are "enabled" and "controlled by DHCP".
+const routerDiscoveryDisabled = 0
+
 // hostAcceptsRouterAdvertisements reads iface's Router Discovery setting. An
-// interface with IPv6 unbound has no IPv6 entry, and netsh fails for it.
-func hostAcceptsRouterAdvertisements(ctx context.Context, iface string) (bool, error) {
-	out, err := exec.CommandContext(ctx, "netsh", "interface", "ipv6", "show", "interface", iface).Output()
+// interface with IPv6 unbound has no IPv6 entry, and Windows answers with an error.
+func hostAcceptsRouterAdvertisements(_ context.Context, iface string) (bool, error) {
+	found, err := net.InterfaceByName(iface)
 	if err != nil {
 		return false, err
 	}
-	return windowsAcceptsRouterAdvertisements(string(out)), nil
-}
-
-func windowsAcceptsRouterAdvertisements(netsh string) bool {
-	for line := range strings.SplitSeq(netsh, "\n") {
-		name, value, ok := strings.Cut(line, ":")
-		if ok && strings.TrimSpace(name) == "Router Discovery" {
-			return strings.TrimSpace(value) != "disabled"
-		}
+	row := windows.MibIpInterfaceRow{Family: windows.AF_INET6, InterfaceIndex: safeconv.Uint32(found.Index)}
+	if err = windows.GetIpInterfaceEntry(&row); err != nil {
+		return false, err
 	}
-	return false
+	return row.RouterDiscoveryBehavior != routerDiscoveryDisabled, nil
 }
 
 func ipv6AutoconfOffHint(iface string) string {
