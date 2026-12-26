@@ -42,11 +42,29 @@ the UI runs E2E Smoke alone. A PR gets feedback sooner and the full suite still 
 - On a PR those jobs show as skipped, and `CI Complete` treats a skip as success.
 - In the merge queue `CI Complete` requires them to have succeeded. A skip there
   fails it, so a broken `if:` cannot let code land untested.
-- To run the full suite on a PR, add the `full-ci` label before pushing (the
-  label is read from the event, so an already-running workflow does not pick it
-  up), or dispatch the workflow on the branch:
-  `gh workflow run ci.yml --ref <branch>`. A dispatch checks the parent commit,
-  so it is the thing to use for a change that touches CI itself.
+- A PR that changes the CI definition runs the race detector and every browser
+  shard, and one that changes the E2E setup runs every browser shard (`full_ci` in
+  `ci.yml`), because nothing else tests those before the queue. A changed spec
+  alone does not. The macOS jobs and `wire-parity`
+  stay in the queue and the nightly run.
+- For any other PR, run the browser and race tests your change touches yourself.
+  Add the `full-ci` label only after the queue has ejected the PR once. The label
+  is read from the event, so close and reopen the PR after adding it.
+- `gh workflow run ci.yml --ref <branch> -f full=true` runs every job on a branch.
+  Without `full` a dispatch checks only what the last commit changed.
+
+## The nightly full suite
+
+The first merge after 08:00 UTC starts `ci.yml` on main with every job, whatever
+changed (`nightly-start.yml`). GitHub starts scheduled runs hours late, so the
+schedule there is only the backup for a night without a merge. A failure opens
+the issue "Nightly full suite failed on main", and no release goes out on its own
+while it is open. The first merge or scheduled start after 14:00 UTC opens it for
+a night without a run. The next nightly run that passes closes it; a run started
+by hand does not.
+
+- Every fully tested commit carries a `Full Suite` status, from the nightly run or
+  from the merge queue. `release.yml` refuses a tag whose commit has no passing one.
 
 ## GitHub Actions Workflows
 
@@ -80,6 +98,7 @@ the UI runs E2E Smoke alone. A PR gets feedback sooner and the full suite still 
 | `label-sync.yml` | Sync label definitions |
 | `license-check.yml` | Verify dependency licenses |
 | `merge-queue-ejection.yml` | Stop a PR the merge queue keeps ejecting |
+| `nightly-start.yml` | Starts the nightly full suite, and reports a night without one |
 | `pr-hygiene.yml` | Title lint, PR body template, auto-labels |
 | `release-please.yml` | Automated version management and release PRs |
 | `release.yml` | goreleaser release builds, signing, SLSA provenance; publishes once the acceptance run on the draft's files passes |

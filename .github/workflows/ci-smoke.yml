@@ -7,10 +7,10 @@
 # successful CI result on main, and release.yml's verify-tag refuses a tag
 # whose commit has no successful check named "CI Complete".
 #
-# Those two look up different things (a workflow conclusion, and a check-run
-# name on the main SHA). The merge-group SHA is not the commit that lands, so
-# the queue's CI Complete does not satisfy either lookup. This job is that
-# result: one green check, no build.
+# Those two look up different things (a workflow conclusion on main, and a
+# check-run name on the commit). The merge group ran on its own branch, so
+# release-please has no conclusion on main without this job: one green check,
+# no build.
 #
 # The check is named CI Complete because verify-tag matches that string. It
 # does not re-test. A commit reaches main only after the queue's required

@@ -130,12 +130,12 @@ func startAcceptanceScenario(t *testing.T, daemon *harness.Daemon) {
 // moved, and a moved value says nothing unless it came back.
 // acceptanceBinary names the binary to drive. The rest of this suite tests the
 // tree it was built from, so the tree's own `make build` output is the right
-// subject here, and the whole suite runs from one nightly that already
-// produces it. NIAC_ACCEPTANCE_BINARY overrides it to check a downloaded
+// subject here, and the CI job that runs this suite has already produced it.
+// NIAC_ACCEPTANCE_BINARY overrides it to check a downloaded
 // release instead.
 //
 // harness.Start refuses to invent a binary, so naming one explicitly is what
-// keeps that refusal from failing a nightly that never set the variable.
+// keeps that refusal from failing a run that never set the variable.
 func acceptanceBinary(t *testing.T) string {
 	t.Helper()
 	if fromEnv := os.Getenv(harness.BinaryEnv); fromEnv != "" {

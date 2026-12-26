@@ -347,7 +347,7 @@ func TestPoEOIDsMatchTheCorpusCaptures(t *testing.T) {
 }
 
 // TestPoESynthesizedForAWalkWithoutTheMIB covers the branch that guards the
-// replay-fidelity nightly. A walk-backed device gets nothing at construction,
+// replay-fidelity sweep. A walk-backed device gets nothing at construction,
 // because only the loaded capture can say whether it carries a PSE table and it
 // also owns the interface indexes the rows are keyed by. This is the half of
 // that decision where the capture has no PoE content: the table is synthesized
