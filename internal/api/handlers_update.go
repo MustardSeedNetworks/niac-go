@@ -237,30 +237,24 @@ func (s *Server) handleUpdateInstall(w http.ResponseWriter, r *http.Request) {
 		writeAPIError(w, r, errDaemonRequired)
 		return
 	}
-	s.updateMu.Lock()
 	settings, err := update.LoadSettings(s.cfg.DataDir)
 	if err != nil {
-		s.updateMu.Unlock()
 		writeAPIError(w, r, updateFileUnreadable(err))
 		return
 	}
 	avail, checked := s.updates.Last()
 	switch {
 	case !settings.CallsOut():
-		s.updateMu.Unlock()
 		writeAPIError(w, r, errUpdateCheckOff)
 		return
 	case !checked || !avail.Available:
-		s.updateMu.Unlock()
 		writeAPIError(w, r, apierr.New(apierr.Conflict, "No newer release is available to install.",
 			"Check for updates first; Install appears once a newer release is found."))
 		return
 	}
 	user := auth.UserFromContext(r.Context())
-	err = s.requestUpdateLocked(r.Context(), update.Request{Action: update.ActionInstall, By: user})
-	s.updateMu.Unlock()
-	if err != nil {
-		writeAPIError(w, r, err)
+	if err = s.cfg.UpdateRequests.Ask(r.Context(), update.Request{Action: update.ActionInstall, By: user}); err != nil {
+		writeAPIError(w, r, requestRefusal(err))
 		return
 	}
 	s.logger.InfoContext(r.Context(), "update requested",
@@ -303,12 +297,10 @@ func (s *Server) handleUpdateRollback(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	user := auth.UserFromContext(r.Context())
-	s.updateMu.Lock()
-	err = s.requestUpdateLocked(r.Context(),
+	err = s.cfg.UpdateRequests.Ask(r.Context(),
 		update.Request{Action: update.ActionRollback, By: user, Version: point.Version})
-	s.updateMu.Unlock()
 	if err != nil {
-		writeAPIError(w, r, err)
+		writeAPIError(w, r, requestRefusal(err))
 		return
 	}
 	s.logger.InfoContext(r.Context(), "update rollback requested",
@@ -317,71 +309,21 @@ func (s *Server) handleUpdateRollback(w http.ResponseWriter, r *http.Request) {
 	s.writeUpdateState(w, r, http.StatusAccepted)
 }
 
-// UpdateStarter runs the update verb on a saved request ([update.Starter]).
-type UpdateStarter interface {
-	// Check says, before a request is saved, whether the updater would take it.
-	Check(ctx context.Context) error
-	// Start has it take the request, where no file watch does.
-	Start(ctx context.Context) error
-}
-
-// requestUpdateLocked leaves a request for the updater, unless one waits already
-// (it would be lost) or nothing would take it, and starts the updater on it. If
-// that fails it withdraws the request: the updater's daily run would take one left
-// behind, and a rollback then discards everything saved since. Callers hold
-// updateMu.
-func (s *Server) requestUpdateLocked(ctx context.Context, req update.Request) error {
-	_, waiting, err := update.PendingRequest(s.cfg.DataDir)
-	if err != nil {
-		return updateFileUnreadable(err)
-	}
-	if waiting {
-		return errUpdateWaiting
-	}
-	// A browser that goes away must not stop the start halfway.
-	ctx = context.WithoutCancel(ctx)
-	s.updateStartFailure = nil
-	if err = s.cfg.UpdateStarter.Check(ctx); err != nil {
-		return s.updaterDown(ctx, req, err)
-	}
-	req.Trigger, req.RequestedAt = update.TriggerRequest, time.Now().UTC()
-	if err = update.SaveRequest(s.cfg.DataDir, req); err != nil {
-		return apierr.Wrap(err, apierr.Internal, "The update request could not be saved.",
-			"Check that the service account can write its data directory; the service log names the file.")
-	}
-	if err = s.cfg.UpdateStarter.Start(ctx); err == nil {
-		return nil
-	}
-	failed := time.Now()
-	_, withdrawn, takeErr := update.TakeRequest(s.cfg.DataDir)
+// requestRefusal words why an update request was not taken. The page has its own
+// texts for UpdateState.Updater; these are for who calls the API.
+func requestRefusal(err error) error {
 	switch {
-	case takeErr != nil:
-		err = errors.Join(err, fmt.Errorf("withdraw the update request: %w", takeErr))
-		s.logger.ErrorContext(ctx, "the updater did not start",
-			"event", "update.trigger_failed", "user", req.By, "action", string(req.Action), "error", err)
+	case errors.Is(err, update.ErrRequestWaiting):
+		return errUpdateWaiting
+	case errors.Is(err, update.ErrRequestKept):
 		return apierr.Wrap(err, apierr.Internal,
 			"The updater could not be started, and the request could not be withdrawn.",
 			"The updater's daily run may still take it. The service log says why it could not be withdrawn.")
-	case !withdrawn:
-		s.logger.WarnContext(ctx, "the start of the updater failed, but it has the request",
-			"event", "update.start_unclear", "user", req.By, "action", string(req.Action), "error", err)
-		return nil
 	}
-	if down, ok := errors.AsType[*update.StarterError](err); ok {
-		s.updateStartFailure, s.updateStartFailed = down, failed
-	}
-	return s.updaterDown(ctx, req, err)
-}
-
-// updaterDown words why the updater does not take a request. The page has its own
-// texts for UpdateState.Updater; these are for who calls the API.
-func (s *Server) updaterDown(ctx context.Context, req update.Request, err error) error {
-	s.logger.ErrorContext(ctx, "the updater does not start",
-		"event", "update.trigger_failed", "user", req.By, "action", string(req.Action), "error", err)
 	down, ok := errors.AsType[*update.StarterError](err)
 	if !ok {
-		return apierr.Wrap(err, apierr.Internal, "The updater could not be started. Nothing was changed.",
-			"The service log says why.")
+		return apierr.Wrap(err, apierr.Internal, "The update request could not be saved.",
+			"Check that the service account can write its data directory; the service log names the file.")
 	}
 	var message, hint string
 	switch down.State {
@@ -398,21 +340,6 @@ func (s *Server) updaterDown(ctx context.Context, req update.Request, err error)
 	return apierr.Wrap(err, apierr.Conflict, fmt.Sprintf(message, down.Name), hint)
 }
 
-// updaterState is why the updater would not take a request now, or did not start on
-// the last one and has made no attempt since. The host can be slow to answer, so it
-// is asked without updateMu.
-func (s *Server) updaterState(ctx context.Context, last update.Status) *update.StarterError {
-	if down, ok := errors.AsType[*update.StarterError](s.cfg.UpdateStarter.Check(ctx)); ok {
-		return down
-	}
-	s.updateMu.Lock()
-	defer s.updateMu.Unlock()
-	if last.At.After(s.updateStartFailed) {
-		return nil
-	}
-	return s.updateStartFailure
-}
-
 func (s *Server) writeUpdateState(w http.ResponseWriter, r *http.Request, status int) {
 	state, err := s.updateState(r.Context())
 	if err != nil {
@@ -422,23 +349,10 @@ func (s *Server) writeUpdateState(w http.ResponseWriter, r *http.Request, status
 	resolver().WriteJSON(w, r, status, state)
 }
 
-// dropExpiredRollback ends a rollback that nothing on the host took. Only the
-// service can say so then, and the page would call it requested for good.
-func (s *Server) dropExpiredRollback() error {
-	s.updateMu.Lock()
-	defer s.updateMu.Unlock()
-	err := update.DropExpiredRollback(s.cfg.DataDir, s.cfg.Version)
-	if errors.Is(err, update.ErrRollbackRefused) {
-		s.logger.Warn("a rollback was not started in time, and does not wait",
-			"event", "update.rollback_refused", "reason", err)
-		return nil
-	}
-	return err
-}
-
 func (s *Server) updateState(ctx context.Context) (UpdateState, error) {
 	dataDir := s.cfg.DataDir
-	if err := s.dropExpiredRollback(); err != nil {
+	// Only the service can say that nothing on the host took a rollback.
+	if err := s.cfg.UpdateRequests.DropExpiredRollback(ctx); err != nil {
 		return UpdateState{}, updateFileUnreadable(err)
 	}
 	settings, err := update.LoadSettings(dataDir)
@@ -458,7 +372,7 @@ func (s *Server) updateState(ctx context.Context) (UpdateState, error) {
 	if err != nil {
 		return UpdateState{}, updateFileUnreadable(err)
 	}
-	state.Updater = s.updaterState(ctx, status)
+	state.Updater = s.cfg.UpdateRequests.Down(ctx, status)
 	if attempted {
 		state.LastAttempt = &status
 		state.CutShort = status.CutShort(time.Now())

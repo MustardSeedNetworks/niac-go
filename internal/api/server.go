@@ -346,9 +346,9 @@ type ServerConfig struct {
 	// administrator is set up and the operator turned checking on (ADR 0012).
 	// The zero Product serves no update surface.
 	UpdateProduct update.Product
-	// UpdateStarter runs the update verb on a saved request. It is needed
-	// where UpdateProduct is set.
-	UpdateStarter UpdateStarter
+	// UpdateRequests leaves requests for the updater. It is needed where
+	// UpdateProduct is set.
+	UpdateRequests *update.Requests
 	// PublicOrigin is the HTTPS origin operators browse to, from
 	// ResolvePublicOrigin; passkeys are bound to it. Empty is
 	// https://localhost on the bound port.
@@ -585,14 +585,10 @@ type Server struct {
 	pcapCache *capture.Cache
 	// updates looks for a newer release while the operator has turned
 	// checking on (ADR 0012); nil without a data directory. updateMu orders
-	// the settings and install-request writes.
+	// the settings writes.
 	updates  *update.Checker
 	siblings *fleet.Directory
 	updateMu sync.Mutex
-	// updateStartFailure is why the updater did not start on the last request, and
-	// updateStartFailed when. updateMu guards both.
-	updateStartFailure *update.StarterError
-	updateStartFailed  time.Time
 }
 
 // NewServer returns a configured API server.

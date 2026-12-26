@@ -169,8 +169,8 @@ type Daemon struct {
 	// runLock is held while any simulation runs, so `niac update` waits for
 	// the operator to stop it (ADR 0012). Nil without a data directory.
 	runLock *update.RunGuard
-	// updateStarter runs the update verb on a saved request.
-	updateStarter api.UpdateStarter
+	// updateRequests leaves requests for the updater, the API's too.
+	updateRequests *update.Requests
 
 	// changes is held by whatever starts, stops or edits a session, across its
 	// disk writes and network calls. The session fields below change only while
@@ -274,7 +274,8 @@ func NewDaemon(cfg Config) (*Daemon, error) {
 		newCaptureEngine: func(name string, debugLevel int) (captureEngine, error) {
 			return capture.New(name, debugLevel)
 		},
-		updateStarter: update.NewStarter(updatepolicy.Product(), slog.Default()),
+		updateRequests: update.NewRequests(cfg.DataDir, cfg.Version,
+			update.NewStarter(updatepolicy.Product(), slog.Default()), slog.Default()),
 		captureRunner: func(
 			ctx context.Context,
 			engine captureEngine,
@@ -340,7 +341,7 @@ func (d *Daemon) Start() error {
 		RestoreLibrary:      d.restoreLibrary,
 		RequestRestart:      d.RequestRestart,
 		UpdateProduct:       updatepolicy.Product(),
-		UpdateStarter:       d.updateStarter,
+		UpdateRequests:      d.updateRequests,
 		// Stack, Config, etc. will be nil until simulation starts
 	}
 

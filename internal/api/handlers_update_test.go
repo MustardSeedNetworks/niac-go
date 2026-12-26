@@ -63,7 +63,7 @@ func useUpdatesWith(t *testing.T, server *Server, mirror *releaseMirror, setupCo
 		server.cfg.DataDir = dataDir
 	}
 	server.cfg.Version = "1.2.3"
-	server.cfg.UpdateStarter = &fakeStarter{}
+	useStarter(server, &fakeStarter{})
 	checker, err := update.NewChecker(updatepolicy.Product(), dataDir, server.cfg.Version, setupComplete)
 	if err != nil {
 		t.Fatal(err)
@@ -457,26 +457,20 @@ func rollbackHarness(t *testing.T, point string) (*stepUpHarness, string, *int) 
 		}
 	}
 	starter := &fakeStarter{}
-	h.server.cfg.UpdateStarter = starter
+	useStarter(h.server, starter)
 
 	return h, dataDir, &starter.started
 }
 
 // fakeStarter is the updater's starter on the host. down is why it would not take
-// a request; asked and start, if set, are what happens on a question and on a request.
+// a request; start, if set, is what happens on one.
 type fakeStarter struct {
 	down    error
-	asked   func()
 	start   func() error
 	started int
 }
 
-func (f *fakeStarter) Check(context.Context) error {
-	if f.asked != nil {
-		f.asked()
-	}
-	return f.down
-}
+func (f *fakeStarter) Check(context.Context) error { return f.down }
 
 func (f *fakeStarter) Start(context.Context) error {
 	f.started++
@@ -484,6 +478,10 @@ func (f *fakeStarter) Start(context.Context) error {
 		return nil
 	}
 	return f.start()
+}
+
+func useStarter(server *Server, starter *fakeStarter) {
+	server.cfg.UpdateRequests = update.NewRequests(server.cfg.DataDir, server.cfg.Version, starter, server.logger)
 }
 
 const (
@@ -609,7 +607,7 @@ func TestUpdateInstallStartsTheTrigger(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			h, _ := updateStepUpHarness(t, "v1.3.0", tt.settings)
 			starter := &fakeStarter{}
-			h.server.cfg.UpdateStarter = starter
+			useStarter(h.server, starter)
 			h.install(true)
 			if starter.started != tt.want {
 				t.Fatalf("trigger started %d times, want %d", starter.started, tt.want)
@@ -656,7 +654,7 @@ func TestUpdateNothingTakesTheRequest(t *testing.T) {
 func refusedWhile(down *update.StarterError) requestTest {
 	return func(t *testing.T, h *stepUpHarness, dataDir string, ask func() *httptest.ResponseRecorder) {
 		starter := &fakeStarter{down: down}
-		h.server.cfg.UpdateStarter = starter
+		useStarter(h.server, starter)
 		rec := ask()
 		if rec.Code != http.StatusConflict || starter.started != 0 ||
 			!containsAll(rec.Body.String(), "Nothing was changed.", down.Name, down.Fix, down.Log) {
@@ -684,79 +682,20 @@ func refusedWhile(down *update.StarterError) requestTest {
 	}
 }
 
-// TestUpdateStarterFails: a request whose updater does not start is withdrawn. The
-// updater's daily run would take it, and going back discards what was saved since.
-// The page says so until a request is taken.
-func TestUpdateStarterFails(t *testing.T) {
+// TestUpdateRequestIsStillThere: the answer must not say that nothing was changed.
+func TestUpdateRequestIsStillThere(t *testing.T) {
 	eachRequest(t, func(t *testing.T, h *stepUpHarness, dataDir string, ask func() *httptest.ResponseRecorder) {
-		starter := &fakeStarter{start: func() error {
-			if _, waiting, err := update.PendingRequest(dataDir); err != nil || !waiting {
-				t.Errorf("request pending at the start = %v (%v), want true", waiting, err)
+		useStarter(h.server, &fakeStarter{start: func() error {
+			if err := os.WriteFile(filepath.Join(dataDir, update.RequestName), []byte("{"), 0o600); err != nil {
+				t.Error(err)
 			}
 			return &update.StarterError{State: update.StarterFailed, Name: "NiAC Update"}
-		}}
-		h.server.cfg.UpdateStarter = starter
+		}})
 		rec := ask()
-		if rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), "Nothing was changed.") {
+		if rec.Code != http.StatusInternalServerError || !strings.Contains(rec.Body.String(), "may still take it") {
 			t.Errorf("status = %d; body=%s", rec.Code, rec.Body)
 		}
-		wantNoRequest(t, dataDir)
-		state := decodeUpdateState(t, h.do(http.MethodGet, "/api/v1/update", "", h.cookies, nil))
-		if state.Updater == nil || state.Updater.State != update.StarterFailed {
-			t.Errorf("updater = %+v, want the failure", state.Updater)
-		}
-		if err := update.SaveStatus(dataDir, update.Status{
-			At: time.Now().Add(time.Second), Outcome: update.OutcomeFailed, From: "1.2.3",
-		}); err != nil {
-			t.Fatal(err)
-		}
-		state = decodeUpdateState(t, h.do(http.MethodGet, "/api/v1/update", "", h.cookies, nil))
-		if state.Updater != nil {
-			t.Errorf("updater = %+v after a later attempt, want none", state.Updater)
-		}
-		starter.start = nil
-		if rec = ask(); rec.Code != http.StatusAccepted || decodeUpdateState(t, rec).Updater != nil {
-			t.Errorf("asked again: status = %d; body=%s", rec.Code, rec.Body)
-		}
 	})
-}
-
-// TestUpdateStartsAfterAll: the updater has the request already, so the update is
-// under way whatever the start said.
-func TestUpdateStartsAfterAll(t *testing.T) {
-	eachRequest(t, func(t *testing.T, h *stepUpHarness, dataDir string, ask func() *httptest.ResponseRecorder) {
-		h.server.cfg.UpdateStarter = &fakeStarter{start: func() error {
-			if _, taken, err := update.TakeRequest(dataDir); err != nil || !taken {
-				t.Errorf("taken = %v (%v)", taken, err)
-			}
-			return context.DeadlineExceeded
-		}}
-		if rec := ask(); rec.Code != http.StatusAccepted {
-			t.Errorf("status = %d; body=%s", rec.Code, rec.Body)
-		}
-		if logs := h.logs.String(); !containsAll(logs, "event=update.start_unclear", "deadline exceeded") {
-			t.Errorf("the failed start must be logged:\n%s", logs)
-		}
-	})
-}
-
-// TestUpdateStateHoldsNobodyUp: the host can take seconds to say whether the updater
-// is ready, and an open settings page asks for it again and again.
-func TestUpdateStateHoldsNobodyUp(t *testing.T) {
-	h, _, _ := rollbackHarness(t, "")
-	asked := false
-	h.server.cfg.UpdateStarter = &fakeStarter{asked: func() {
-		asked = true
-		if !h.server.updateMu.TryLock() {
-			t.Error("the question holds up an install and the settings")
-			return
-		}
-		h.server.updateMu.Unlock()
-	}}
-	h.do(http.MethodGet, "/api/v1/update", "", h.cookies, nil)
-	if !asked {
-		t.Error("the state does not ask the host")
-	}
 }
 
 // TestUpdateRollbackExpires: the page says that nothing took a rollback, and it can
