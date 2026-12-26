@@ -138,6 +138,10 @@ the install:
 | Windows service | `%ProgramData%\NiAC` (read it from an elevated shell) |
 | `niac daemon` in a terminal | `~/.niac` |
 
+Do not back up the data directory by copying it with hard links (`cp -al`): NIAC does
+not start while such a copy exists, and names the file. Remove the copy, or make a
+real one.
+
 The Linux and macOS services keep to the package's directory and do not start with
 another one (`HOME` or `NIAC_LIBRARY_ROOT` in the service's own settings): an
 update copies and restores the package's directory, and would miss theirs. To keep
