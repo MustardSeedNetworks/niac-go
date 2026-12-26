@@ -172,8 +172,8 @@
     "outcome": {
       "failed": "La última actualización falló, {{at}}.",
       "held": "La última actualización automática omitió la versión que un administrador revirtió, {{at}}.",
-      "in_use": "Otra copia de NIAC se estaba ejecutando en este equipo, por lo que no se pudieron modificar sus datos. Detenga esa copia y vuelva a ejecutar la actualización. Las actualizaciones automáticas lo intentarán de nuevo la próxima vez.",
-      "in_use_process": "Otra copia de NIAC se estaba ejecutando en este equipo (proceso {{process}}), por lo que no se pudieron modificar sus datos. Detenga esa copia y vuelva a ejecutar la actualización. Las actualizaciones automáticas lo intentarán de nuevo la próxima vez.",
+      "in_use": "Otra copia de NIAC se estaba ejecutando en este equipo, por lo que no se pudieron modificar sus datos. Detenga esa copia y vuelva a intentarlo. Las actualizaciones automáticas lo intentarán de nuevo la próxima vez.",
+      "in_use_process": "Otra copia de NIAC se estaba ejecutando en este equipo (proceso {{process}}), por lo que no se pudieron modificar sus datos. Detenga esa copia y vuelva a intentarlo. Las actualizaciones automáticas lo intentarán de nuevo la próxima vez.",
       "installed": "Última actualización: de {{from}} a {{to}}, {{at}}.",
       "reverted": "Revertido de {{from}} a {{to}}, {{at}}.",
       "rollback_refused": "Se rechazó volver a la versión anterior, {{at}}.",
