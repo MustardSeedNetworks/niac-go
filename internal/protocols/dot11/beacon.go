@@ -15,11 +15,11 @@ import (
 // Band is the spectrum a radio works in, in the scenario's own words.
 type Band string
 
-// The bands a beacon can be built for. 6 GHz is not one: clients ignore a
-// network there unless its beacon describes Wi-Fi 6 operation.
+// The bands a beacon can be built for.
 const (
 	Band24GHz Band = "2.4GHz"
 	Band5GHz  Band = "5GHz"
+	Band6GHz  Band = "6GHz"
 )
 
 const (
@@ -45,6 +45,7 @@ const (
 	channel14        = 14
 	channel14MHz     = 2484
 	base5MHz         = 5000
+	base6MHz         = 5950
 	channelSpacing   = 5
 	timestampOctets  = 8
 	sequenceOctets   = 2
@@ -89,7 +90,11 @@ func (b Beacon) Frame() ([]byte, []byte, error) {
 	if b.Band != Band24GHz {
 		head = binary.LittleEndian.AppendUint16(head, capabilityESS)
 		head = appendElement(head, elementSSID, []byte(b.SSID))
-		return appendElement(head, elementRates, ratesOFDM()), nil, nil
+		head = appendElement(head, elementRates, ratesOFDM())
+		if b.Band == Band6GHz {
+			return head, wiFi6(b.Channel), nil
+		}
+		return head, nil, nil
 	}
 	head = binary.LittleEndian.AppendUint16(head, capabilityESS|capabilityShortSlot)
 	head = appendElement(head, elementSSID, []byte(b.SSID))
@@ -101,7 +106,7 @@ func (b Beacon) Frame() ([]byte, []byte, error) {
 
 // FrequencyMHz is the centre of a 20 MHz channel.
 func FrequencyMHz(band Band, channel int) (uint32, error) {
-	const last24, first5, last5 = 13, 32, 177
+	const last24, first5, last5, last6, apart6 = 13, 32, 177, 233, 4
 	switch {
 	case band == Band24GHz && channel == channel14:
 		return channel14MHz, nil
@@ -109,6 +114,8 @@ func FrequencyMHz(band Band, channel int) (uint32, error) {
 		return centre(base24MHz, channel), nil
 	case band == Band5GHz && channel >= first5 && channel <= last5:
 		return centre(base5MHz, channel), nil
+	case band == Band6GHz && channel >= 1 && channel <= last6 && channel%apart6 == 1:
+		return centre(base6MHz, channel), nil
 	default:
 		return 0, fmt.Errorf("%w: %s channel %d", ErrChannelUnknown, band, channel)
 	}

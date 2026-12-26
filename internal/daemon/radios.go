@@ -178,11 +178,6 @@ func radioNetworkRefusal(cfg *config.Config, topology *fabric.Topology, device s
 }
 
 func accessPoint(radio config.WiFiRadio, host string) (dot11.Beacon, hostradio.AccessPoint, error) {
-	if radio.Band == "6GHz" {
-		return dot11.Beacon{}, hostradio.AccessPoint{}, apierr.Invalid(radiosField,
-			fmt.Sprintf("Radio %s is on 6 GHz, which cannot go on the air yet.", radio.Interface),
-			"Assign a 2.4 or 5 GHz radio. The 6 GHz radio still works in the model and in SNMP.")
-	}
 	bssid, err := net.ParseMAC(radio.BSSID)
 	if err != nil {
 		return dot11.Beacon{}, hostradio.AccessPoint{}, fmt.Errorf("BSSID of %s: %w", radio.Interface, err)
@@ -199,7 +194,7 @@ func accessPoint(radio config.WiFiRadio, host string) (dot11.Beacon, hostradio.A
 		return dot11.Beacon{}, hostradio.AccessPoint{}, apierr.Invalid(radiosField,
 			fmt.Sprintf("Channel %d does not exist in the %s band, so %s cannot send on it.",
 				radio.Channel, radio.Band, host),
-			"Author a channel of that band.")
+			"Author a 20 MHz channel of that band. On 6 GHz these are 1, 5, 9 and so on up to 233.")
 	}
 	beacon := dot11.Beacon{SSID: radio.SSID, BSSID: bssid, Band: band, Channel: radio.Channel}
 	head, tail, err := beacon.Frame()
@@ -321,6 +316,10 @@ func (d *Daemon) startRadios(assigned []assignedRadio, cfg *config.Config, model
 
 // radioWarnings is what to know before a start puts radios on the air.
 func radioWarnings(assigned []assignedRadio, cfg *config.Config) []fabric.Diagnostic {
+	// Nobody joins on 6 GHz.
+	assigned = slices.DeleteFunc(slices.Clone(assigned), func(radio assignedRadio) bool {
+		return radio.beacon.Band == dot11.Band6GHz
+	})
 	if len(assigned) == 0 {
 		return nil
 	}

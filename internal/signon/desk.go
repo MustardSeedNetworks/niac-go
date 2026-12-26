@@ -349,6 +349,9 @@ func (d *Desk) authenticate(p *post, request dot11.Request, now time.Time) {
 		status = dot11.StatusUnknownMethod
 	case request.Sequence != 1:
 		status = dot11.StatusOutOfSequence
+	case p.Beacon.Band == dot11.Band6GHz:
+		// Nobody joins there without WPA3 or enhanced open, and NIAC has neither.
+		status = dot11.StatusRefused
 	case d.taken[mac]:
 		logging.Warningf("Wi-Fi: %s was turned away from %s: the scenario uses this address itself", mac, p.Device)
 		status = dot11.StatusRefused

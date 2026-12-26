@@ -619,7 +619,12 @@ channel is allowed and the radio is switched on shows at the start.
 - **Transmit power** follows the scenario when the driver can set it for one
   interface. Otherwise the adapter keeps its own power, and the log says so.
 - **Tested with virtual radios only so far**, not with a physical adapter.
-- **6 GHz radios can't go on the air yet.** They stay in the model and in SNMP.
+- **6 GHz radios can be seen, not joined.** The access point announces Wi-Fi 6 on
+  20 MHz, for indoor use, and scanners list it. A client that tries to join is
+  turned away: 6 GHz needs WPA3 or enhanced open, and NIAC has neither. The host's
+  country must allow an access point there, which that of the United States, for
+  one, does not in Linux. Use channel 5, 21, 37 or another 16 further up, since
+  many clients look only on those.
 - **On macOS and Windows** a start with `--radio` is refused, since neither lets
   a program be an access point this way. The rest of the Wi-Fi model works there.
 

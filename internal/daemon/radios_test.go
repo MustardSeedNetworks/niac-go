@@ -18,6 +18,7 @@ import (
 	"github.com/MustardSeedNetworks/niac-go/internal/config"
 	"github.com/MustardSeedNetworks/niac-go/internal/fabric"
 	"github.com/MustardSeedNetworks/niac-go/internal/hostradio"
+	"github.com/MustardSeedNetworks/niac-go/internal/protocols/dot11"
 	"github.com/MustardSeedNetworks/niac-go/internal/signon"
 )
 
@@ -72,6 +73,7 @@ func radioTestConfig() *config.Config {
 			radio("Dot11Radio0", "00:0c:ce:88:23:c7", "2.4GHz", 6),
 			radio("Dot11Radio1", "00:0c:ce:88:23:c8", "5GHz", 33),
 			radio("Dot11Radio2", "00:0c:ce:88:23:c9", "6GHz", 5),
+			radio("Dot11Radio4", "00:0c:ce:88:23:cb", "6GHz", 6),
 			radio("Dot11Radio3", "00:0c:ce:88:23:ca", "5GHz", 100),
 		}}},
 		{Name: "switch"},
@@ -105,8 +107,10 @@ func TestAssignRadios(t *testing.T) {
 		check  error
 		code   apierr.Code
 		text   string
+		bssid  string
+		mhz    uint32
 	}{
-		"free and approved": {radios: []api.RadioBinding{first}},
+		"free and approved": {radios: []api.RadioBinding{first}, bssid: "00:0c:ce:88:23:c7", mhz: 2437},
 		"unknown device": {
 			radios: []api.RadioBinding{{Device: "ap-9", Interface: "Dot11Radio0", HostInterface: "wlan0"}},
 			code:   apierr.InvalidInput, text: "no radio Dot11Radio0 on a device ap-9",
@@ -117,7 +121,11 @@ func TestAssignRadios(t *testing.T) {
 		},
 		"6 GHz": {
 			radios: []api.RadioBinding{{Device: "ap-1", Interface: "Dot11Radio2", HostInterface: "wlan0"}},
-			code:   apierr.InvalidInput, text: "6 GHz",
+			bssid:  "00:0c:ce:88:23:c9", mhz: 5975,
+		},
+		"between two 6 GHz channels": {
+			radios: []api.RadioBinding{{Device: "ap-1", Interface: "Dot11Radio4", HostInterface: "wlan0"}},
+			code:   apierr.InvalidInput, text: "Channel 6 does not exist in the 6GHz band",
 		},
 		"a channel shared with radar": {
 			radios: []api.RadioBinding{{Device: "ap-1", Interface: "Dot11Radio3", HostInterface: "wlan0"}},
@@ -178,8 +186,8 @@ func TestAssignRadios(t *testing.T) {
 				if err != nil || len(assigned) != 1 {
 					t.Fatalf("assigned %v, %v", assigned, err)
 				}
-				if ap := assigned[0].ap; ap.SSID != "ward" || ap.FrequencyMHz != 2437 || ap.TxPowerDBM != 17 ||
-					ap.BSSID.String() != "00:0c:ce:88:23:c7" || ap.Host != "wlan0" {
+				if ap := assigned[0].ap; ap.SSID != "ward" || ap.FrequencyMHz != test.mhz || ap.TxPowerDBM != 17 ||
+					ap.BSSID.String() != test.bssid || ap.Host != "wlan0" {
 					t.Errorf("access point = %+v", ap)
 				}
 				return
@@ -189,6 +197,25 @@ func TestAssignRadios(t *testing.T) {
 				t.Errorf("error = %#v, want %s with %q and a hint", err, test.code, test.text)
 			}
 		})
+	}
+}
+
+func TestNobodyIsWarnedOfJoiningOn6GHz(t *testing.T) {
+	on := func(band dot11.Band, ssid string) assignedRadio {
+		return assignedRadio{beacon: dot11.Beacon{Band: band}, ap: hostradio.AccessPoint{SSID: ssid}}
+	}
+	six, five := on(dot11.Band6GHz, "ward-6"), on(dot11.Band5GHz, "ward-5")
+	if warnings := radioWarnings([]assignedRadio{six}, radioTestConfig()); len(warnings) != 0 {
+		t.Errorf("6 GHz alone: %+v", warnings)
+	}
+	assigned := []assignedRadio{six, five}
+	warnings := radioWarnings(assigned, radioTestConfig())
+	if len(warnings) != 1 || !strings.Contains(warnings[0].Message, `"ward-5"`) ||
+		strings.Contains(warnings[0].Message, "ward-6") {
+		t.Errorf("beside 5 GHz: %+v", warnings)
+	}
+	if assigned[0].ap.SSID != "ward-6" {
+		t.Error("the radios to start changed")
 	}
 }
 
