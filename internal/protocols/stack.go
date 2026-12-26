@@ -208,6 +208,8 @@ type Statistics struct {
 	ICMPReplies     uint64
 	DNSQueries      uint64
 	DHCPRequests    uint64
+	DHCPOffers      uint64
+	DHCPAcks        uint64
 	SNMPQueries     uint64
 	Errors          uint64
 	RejectedSends   uint64
@@ -686,6 +688,8 @@ func (s *Stack) GetStats() Statistics {
 		ICMPReplies:            s.stats.ICMPReplies,
 		DNSQueries:             s.stats.DNSQueries,
 		DHCPRequests:           s.stats.DHCPRequests,
+		DHCPOffers:             s.stats.DHCPOffers,
+		DHCPAcks:               s.stats.DHCPAcks,
 		SNMPQueries:            s.stats.SNMPQueries,
 		Errors:                 s.stats.Errors,
 		RejectedSends:          s.stats.RejectedSends,
@@ -723,8 +727,8 @@ func (s *Stack) recordUDPProxyOverloadDrop() {
 }
 
 // IncrementStat bumps the named counter (one of "arp_requests",
-// "arp_replies", "icmp_requests", "icmp_replies", "dns_queries", or
-// "dhcp_requests") in the stack's Statistics snapshot. Unrecognized names
+// "arp_replies", "icmp_requests", "icmp_replies", "dns_queries",
+// "dhcp_requests", "dhcp_offers", or "dhcp_acks") in the stack's Statistics snapshot. Unrecognized names
 // are silently ignored.
 func (s *Stack) IncrementStat(stat string) {
 	s.stats.mu.Lock()
@@ -743,6 +747,10 @@ func (s *Stack) IncrementStat(stat string) {
 		s.stats.DNSQueries++
 	case "dhcp_requests":
 		s.stats.DHCPRequests++
+	case "dhcp_offers":
+		s.stats.DHCPOffers++
+	case "dhcp_acks":
+		s.stats.DHCPAcks++
 	}
 }
 

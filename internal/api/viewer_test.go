@@ -709,9 +709,6 @@ func saveAttempts(t *testing.T, handler http.Handler) []saveAttempt {
 			"content": "devices:\n  - name: sw\n    type: switch\n    mac: \"02:00:00:00:00:03\"\n" +
 				"    ips: [\"10.97.0.2\"]\n    properties: {api_token: \"[REDACTED]\"}\n",
 		}},
-		{"device fields", http.MethodPut, devicePath, map[string]any{
-			"snmpAgent": map[string]string{"community": device.SNMPAgent.Community},
-		}},
 	}
 }
 

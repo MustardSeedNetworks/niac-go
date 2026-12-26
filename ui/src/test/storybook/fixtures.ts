@@ -122,6 +122,8 @@ export const stats: StackStatsResponse = {
     icmpReplies: 120,
     dnsQueries: 88,
     dhcpRequests: 12,
+    dhcpOffers: 6,
+    dhcpAcks: 6,
     snmpQueries: 9_431,
     errors: 3,
   },

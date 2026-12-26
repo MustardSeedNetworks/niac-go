@@ -205,7 +205,9 @@ The dashboard will display:
 | `niac_icmp_requests_total` | counter | ICMP requests sent |
 | `niac_icmp_replies_total` | counter | ICMP replies sent |
 | `niac_dns_queries_total` | counter | DNS queries processed |
-| `niac_dhcp_requests_total` | counter | DHCP requests processed |
+| `niac_dhcp_requests_total` | counter | DHCP and DHCPv6 messages from clients |
+| `niac_dhcp_offers_total` | counter | Addresses offered to DHCP and DHCPv6 clients |
+| `niac_dhcp_acks_total` | counter | Addresses and settings given to DHCP and DHCPv6 clients |
 | `niac_snmp_queries_total` | counter | SNMP queries processed |
 
 ### System Metrics

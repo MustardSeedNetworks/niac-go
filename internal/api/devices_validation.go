@@ -18,6 +18,7 @@ var (
 	// ErrInvalidDeviceDocument reports a device document that did not load as
 	// exactly one device.
 	ErrInvalidDeviceDocument = errors.New("device document did not resolve to one device")
+	errDeviceNameDiffers     = errors.New("a device cannot be renamed by saving it")
 	errValidationFailed      = errors.New("validation failed")
 )
 

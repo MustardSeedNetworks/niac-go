@@ -1,6 +1,7 @@
 package api
 
 import (
+	"errors"
 	"strings"
 	"testing"
 )
@@ -51,16 +52,12 @@ interfaces:
 	}
 }
 
-// The hostname the request names is what the device is called, whatever the
-// document says - that is how a clone or a rename works.
-func TestTheRequestHostnameWins(t *testing.T) {
-	device, err := parseDeviceFromYAML(
+// Neither name wins when the request and the document disagree.
+func TestADeviceUnderAnotherNameIsRefused(t *testing.T) {
+	_, err := parseDeviceFromYAML(
 		"name: OLD-NAME\ntype: switch\nmac: \"00:00:0c:33:06:02\"\n", "NEW-NAME", authoredBase{dir: "."})
-	if err != nil {
-		t.Fatalf("parseDeviceFromYAML: %v", err)
-	}
-	if device.Name != "NEW-NAME" {
-		t.Errorf("name = %q, want NEW-NAME", device.Name)
+	if !errors.Is(err, errDeviceNameDiffers) {
+		t.Errorf("parseDeviceFromYAML = %v, want errDeviceNameDiffers", err)
 	}
 }
 

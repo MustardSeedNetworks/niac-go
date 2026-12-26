@@ -2,6 +2,7 @@ package protocols
 
 import (
 	"bytes"
+	"encoding/binary"
 	"fmt"
 	"net"
 	"net/netip"
@@ -454,7 +455,28 @@ func (s *Stack) handleDHCPv6Packet(pkt *Packet, ip *layers.IPv6, udp *layers.UDP
 			logging.Debugf("DHCPv6: %s could not answer: %v", device.Name, sendErr)
 			continue
 		}
+		if stat := dhcpv6Stat(request, reply); stat != "" {
+			s.IncrementStat(stat)
+		}
 	}
+}
+
+// dhcpv6Stat is the counter a reply belongs to: an offer or a grant of an
+// address, or of the settings alone. It is empty for a refusal and for the
+// answers that give nothing.
+func dhcpv6Stat(request dhcpv6Request, reply *layers.DHCPv6) string {
+	grants := slices.ContainsFunc(dhcpv6OptionData(reply, layers.DHCPv6OptIANA), func(association []byte) bool {
+		content := association[dhcpv6IAHeaderLen:]
+		return len(content) > dhcpv6OptionHeaderLen &&
+			layers.DHCPv6Opt(binary.BigEndian.Uint16(content)) == layers.DHCPv6OptIAAddr
+	})
+	switch {
+	case grants && reply.MsgType == layers.DHCPv6MsgTypeAdvertise:
+		return "dhcp_offers"
+	case grants, request.MsgType == layers.DHCPv6MsgTypeInformationRequest:
+		return "dhcp_acks"
+	}
+	return ""
 }
 
 // dhcpv6LinkOf is the client's link as server sees it. A session without

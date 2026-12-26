@@ -22,7 +22,7 @@ func TestAddedDeviceTakesTheFleetDiscoveryDefault(t *testing.T) {
 	}
 
 	req := httptest.NewRequest(http.MethodPost, "/api/v1/devices",
-		strings.NewReader(`{"hostname":"added","type":"switch","mac":"02:00:00:00:00:77","ip":"192.0.2.77"}`))
+		strings.NewReader(deviceAddition("added", "ips: [192.0.2.77]\n")))
 	req.Header.Set("Content-Type", "application/json")
 	rec := httptest.NewRecorder()
 	server.handleDeviceCreate(rec, req)

@@ -240,6 +240,9 @@ func leaseAndRelease(t *testing.T, stack *Stack) {
 	if got := associationText(t, offer); got != leased {
 		t.Errorf("the released address went to nobody: next client got %q", got)
 	}
+	if stats := stack.GetStats(); stats.DHCPOffers != 2 || stats.DHCPAcks != 3 {
+		t.Errorf("counted %d offers and %d grants, want 2 and 3", stats.DHCPOffers, stats.DHCPAcks)
+	}
 }
 
 // The identifier survives a restart and so does a client's address: the new

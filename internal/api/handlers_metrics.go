@@ -136,6 +136,20 @@ func writeProtocolMetrics(w io.Writer, stats *protocols.Statistics) {
 		"counter",
 		stats.DHCPRequests,
 	)
+	writePrometheusMetric(
+		w,
+		"niac_dhcp_offers_total",
+		"Total addresses offered to DHCP and DHCPv6 clients",
+		"counter",
+		stats.DHCPOffers,
+	)
+	writePrometheusMetric(
+		w,
+		"niac_dhcp_acks_total",
+		"Total addresses and settings given to DHCP and DHCPv6 clients",
+		"counter",
+		stats.DHCPAcks,
+	)
 }
 
 // writeSystemMetrics writes runtime and memory metrics.
