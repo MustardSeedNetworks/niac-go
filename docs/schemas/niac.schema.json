@@ -633,7 +633,7 @@
         },
         "dhcpv6": {
           "$ref": "#/$defs/Dhcpv6Config",
-          "description": "Dhcpv6 makes the device a DHCPv6 server. Omit the block entirely when\nthe device should not serve DHCPv6: an empty `dhcpv6: {}` is a\nconfigured server that picks up the default lifetimes."
+          "description": "Dhcpv6 makes the device a DHCPv6 server for clients on its networks."
         },
         "os_fingerprint": {
           "$ref": "#/$defs/OSFingerprintConfig",
@@ -892,34 +892,6 @@
           "type": "string",
           "description": "VendorSpecific is option 43, vendor-specific information as a hex\nstring."
         },
-        "sntp_servers_v6": {
-          "items": {
-            "type": "string"
-          },
-          "type": "array",
-          "description": "SNTPServersV6 is DHCPv6 option 31, the SNTP servers offered."
-        },
-        "ntp_servers_v6": {
-          "items": {
-            "type": "string"
-          },
-          "type": "array",
-          "description": "NTPServersV6 is DHCPv6 option 56, the NTP servers offered."
-        },
-        "sip_servers_v6": {
-          "items": {
-            "type": "string"
-          },
-          "type": "array",
-          "description": "SIPServersV6 is DHCPv6 option 22, the SIP servers offered."
-        },
-        "sip_domains_v6": {
-          "items": {
-            "type": "string"
-          },
-          "type": "array",
-          "description": "SIPDomainsV6 is DHCPv6 option 21, the SIP domain list offered."
-        },
         "scopes": {
           "items": {
             "$ref": "#/$defs/DhcpScope"
@@ -936,22 +908,22 @@
       "properties": {
         "enabled": {
           "type": "boolean",
-          "description": "Enabled serves DHCPv6."
+          "description": "Enabled runs the server. Without it the other settings do nothing."
         },
         "pools": {
           "items": {
             "$ref": "#/$defs/Dhcpv6Pool"
           },
           "type": "array",
-          "description": "Pools are the IPv6 address ranges handed out."
+          "description": "Pools are the IPv6 address ranges handed out, at least one of them on a\nnetwork the device has an address_v6 in. Without a pool the server gives\nout settings alone."
         },
         "preferred_lifetime": {
           "type": "integer",
-          "description": "PreferredLifetime is the seconds a lease stays preferred."
+          "description": "PreferredLifetime is the seconds a lease stays preferred, 604800 when\nleft out. It may not be longer than valid_lifetime."
         },
         "valid_lifetime": {
           "type": "integer",
-          "description": "ValidLifetime is the seconds a lease stays valid."
+          "description": "ValidLifetime is the seconds a lease stays valid, 2592000 when left out."
         },
         "preference": {
           "type": "integer",
@@ -1002,7 +974,7 @@
       },
       "additionalProperties": false,
       "type": "object",
-      "description": "Dhcpv6Config represents DHCPv6 server configuration."
+      "description": "Dhcpv6Config makes the device a DHCPv6 server for clients on its networks."
     },
     "Dhcpv6Pool": {
       "properties": {
@@ -1012,11 +984,11 @@
         },
         "range_start": {
           "type": "string",
-          "description": "RangeStart is the first address handed out."
+          "description": "RangeStart is the first address handed out. A pool needs it."
         },
         "range_end": {
           "type": "string",
-          "description": "RangeEnd is the last address handed out."
+          "description": "RangeEnd is the last address handed out. A pool needs it."
         }
       },
       "additionalProperties": false,

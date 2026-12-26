@@ -17,6 +17,7 @@ type DeviceResponse struct {
 	CDP       *CDPResponse       `json:"cdp,omitempty"`
 	LLDP      *LLDPResponse      `json:"lldp,omitempty"`
 	DHCP      *DHCPResponse      `json:"dhcp,omitempty"`
+	DHCPv6    *DHCPv6Response    `json:"dhcpv6,omitempty"`
 	DNS       *DNSResponse       `json:"dns,omitempty"`
 	HTTP      *HTTPResponse      `json:"http,omitempty"`
 	FTP       *FTPResponse       `json:"ftp,omitempty"`
@@ -80,6 +81,28 @@ type DHCPResponse struct {
 	SubnetMask        string   `json:"subnetMask,omitempty"`
 	Router            string   `json:"router,omitempty"`
 	DomainNameServers []string `json:"domainNameServers,omitempty"`
+}
+
+// DHCPv6Response represents DHCPv6 server configuration.
+type DHCPv6Response struct {
+	Enabled           bool                 `json:"enabled"`
+	Pools             []DHCPv6PoolResponse `json:"pools,omitempty"`
+	PreferredLifetime uint32               `json:"preferredLifetime,omitempty"`
+	ValidLifetime     uint32               `json:"validLifetime,omitempty"`
+	Preference        uint8                `json:"preference,omitempty"`
+	DNSServers        []string             `json:"dnsServers,omitempty"`
+	DomainList        []string             `json:"domainList,omitempty"`
+	SNTPServers       []string             `json:"sntpServers,omitempty"`
+	NTPServers        []string             `json:"ntpServers,omitempty"`
+	SIPServers        []string             `json:"sipServers,omitempty"`
+	SIPDomains        []string             `json:"sipDomains,omitempty"`
+}
+
+// DHCPv6PoolResponse is one address range of a DHCPv6 server.
+type DHCPv6PoolResponse struct {
+	Network    string `json:"network,omitempty"`
+	RangeStart string `json:"rangeStart"`
+	RangeEnd   string `json:"rangeEnd"`
 }
 
 // DNSResponse represents DNS server configuration.

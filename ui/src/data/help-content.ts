@@ -985,12 +985,12 @@ const protocolItems: HelpItem[] = [
     name: 'DHCPv6',
     standard: 'RFC 8415',
     category: 'protocols',
-    summary: 'DHCPv6 stateful + stateless server.',
+    summary: 'DHCPv6 server: addresses and settings, or settings alone.',
     techDesc:
-      'Answers DHCPv6 SOLICIT, REQUEST, RENEW, REBIND, RELEASE, DECLINE, INFORMATION-REQUEST on UDP/547. Leases addresses (IA_NA) to clients that ask for one, and answers those that only want options.',
+      'Answers SOLICIT, REQUEST, RENEW, REBIND, CONFIRM, RELEASE, DECLINE and INFORMATION-REQUEST on UDP/547, on the client’s own network only. Gives out addresses (IA_NA) from the pools, and settings alone when there is no pool. Temporary addresses and delegated prefixes (IA_PD) are refused; a DHCPv6 relay is not simulated.',
     laymanDesc: 'The IPv6 version of DHCP. Lets you simulate a DHCPv6 server.',
-    whenToUse: 'IPv6 environments that don’t use SLAAC.',
-    whenNotToUse: 'IPv4-only or SLAAC-only IPv6.',
+    whenToUse: 'IPv6 networks whose clients get their address or their settings from a server.',
+    whenNotToUse: 'IPv4-only networks, or IPv6 where router advertisements say everything.',
     parameters: [],
     configFields: [
       {
@@ -998,7 +998,7 @@ const protocolItems: HelpItem[] = [
         type: 'boolean',
         defaultValue: 'false',
         required: true,
-        description: 'Enable DHCPv6 server.',
+        description: 'Runs the server. Without it the other settings do nothing.',
         example: 'dhcpv6:\n  enabled: true',
       },
       {
@@ -1006,7 +1006,8 @@ const protocolItems: HelpItem[] = [
         type: 'object[]',
         defaultValue: '[]',
         required: false,
-        description: 'IPv6 address ranges handed out.',
+        description:
+          'IPv6 address ranges handed out. range_start and range_end are needed and must be on a network the device has an address_v6 in.',
         example:
           'dhcpv6:\n  enabled: true\n  pools:\n    - {network: "2001:db8:1::/64", range_start: "2001:db8:1::100", range_end: "2001:db8:1::1ff"}',
       },
@@ -1018,16 +1019,28 @@ const protocolItems: HelpItem[] = [
         description: 'DNS servers offered to clients.',
         example: 'dns_servers: ["2001:db8:1::53"]',
       },
+      {
+        path: 'devices[].dhcpv6.valid_lifetime',
+        type: 'integer',
+        defaultValue: '2592000',
+        required: false,
+        description:
+          'Seconds a client may use its address. preferred_lifetime (604800) may not be longer; clients renew after half of it.',
+        example: 'valid_lifetime: 1209600',
+      },
     ],
     metrics: [],
     examples: [
       {
-        desc: 'Stateful DHCPv6 server',
+        desc: 'DHCPv6 server with an address pool',
         command:
           '# devices[].dhcpv6: {enabled: true, pools: [{network: "2001:db8:1::/64", range_start: "2001:db8:1::100", range_end: "2001:db8:1::1ff"}]}',
       },
     ],
-    tips: ['DHCPv6 listens on UDP/547, not UDP/67 — don’t conflate them.'],
+    tips: [
+      'DHCPv6 listens on UDP/547, not UDP/67 — don’t conflate them.',
+      'Most clients ask only when a router advertisement tells them to: set managed (addresses) or other (settings) on the router.',
+    ],
     seeAlso: ['proto-dhcpv4', 'proto-icmpv6'],
   },
   {

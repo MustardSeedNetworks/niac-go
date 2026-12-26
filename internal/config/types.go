@@ -391,12 +391,6 @@ type DHCPConfig struct {
 	BootfileName   string
 	VendorSpecific []byte // Hex-encoded vendor-specific data
 
-	// DHCPv6 options
-	SNTPServersV6 []net.IP
-	NTPServersV6  []net.IP
-	SIPServersV6  []net.IP
-	SIPDomainsV6  []string
-
 	// Static leases
 	ClientLeases []DHCPLease
 

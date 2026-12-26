@@ -68,11 +68,19 @@ func buildICMPv6Schema(maxTTL *float64) *SchemaProperty {
 	}
 }
 
+func ipv6ListSchema(title string) *SchemaProperty {
+	return &SchemaProperty{
+		Type:  "array",
+		Title: title,
+		Items: &SchemaProperty{Type: "string", Format: "ipv6"},
+	}
+}
+
 func buildDHCPv6Schema() *SchemaProperty {
 	return &SchemaProperty{
 		Type:        "object",
 		Title:       "DHCPv6 Server",
-		Description: "DHCPv6 server configuration",
+		Description: "DHCPv6 server for clients on the device's networks",
 		Properties: map[string]*SchemaProperty{
 			"enabled": {
 				Type:    "boolean",
@@ -122,17 +130,20 @@ func buildDHCPv6Schema() *SchemaProperty {
 				Minimum:     floatPtr(0),
 				Maximum:     floatPtr(maxHoldtime),
 			},
-			"dns_servers": {
-				Type:  "array",
-				Title: "DNS Servers",
-				Items: &SchemaProperty{
-					Type:   "string",
-					Format: "ipv6",
-				},
-			},
+			"dns_servers": ipv6ListSchema("DNS Servers"),
 			"domain_list": {
 				Type:  "array",
 				Title: "Domain Search List",
+				Items: &SchemaProperty{
+					Type: "string",
+				},
+			},
+			"sntp_servers": ipv6ListSchema("SNTP Servers"),
+			"ntp_servers":  ipv6ListSchema("NTP Servers"),
+			"sip_servers":  ipv6ListSchema("SIP Servers"),
+			"sip_domains": {
+				Type:  "array",
+				Title: "SIP Domain List",
 				Items: &SchemaProperty{
 					Type: "string",
 				},

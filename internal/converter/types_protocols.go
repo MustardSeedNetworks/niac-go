@@ -61,18 +61,6 @@ type DhcpServer struct {
 	// string.
 	VendorSpecific string `yaml:"vendor_specific,omitempty"`
 
-	// SNTPServersV6 is DHCPv6 option 31, the SNTP servers offered.
-	SNTPServersV6 []string `yaml:"sntp_servers_v6,omitempty"`
-
-	// NTPServersV6 is DHCPv6 option 56, the NTP servers offered.
-	NTPServersV6 []string `yaml:"ntp_servers_v6,omitempty"`
-
-	// SIPServersV6 is DHCPv6 option 22, the SIP servers offered.
-	SIPServersV6 []string `yaml:"sip_servers_v6,omitempty"`
-
-	// SIPDomainsV6 is DHCPv6 option 21, the SIP domain list offered.
-	SIPDomainsV6 []string `yaml:"sip_domains_v6,omitempty"`
-
 	// Scopes are the pools this server leases to networks it has no
 	// interface on. A client there reaches the server only through a router
 	// interface whose `dhcp_relay` names one of this server's addresses, and
@@ -472,22 +460,21 @@ type Icmpv6PrefixInfo struct {
 	Prefix string `yaml:"prefix,omitempty"`
 }
 
-// Dhcpv6Config represents DHCPv6 server configuration.
-//
-// Omit the block entirely when the device should not serve DHCPv6. An empty
-// `dhcpv6: {}` is a configured server: it picks up the default lifetimes on
-// the next load and the device acquires a DHCPv6 service it never authored.
+// Dhcpv6Config makes the device a DHCPv6 server for clients on its networks.
 type Dhcpv6Config struct {
-	// Enabled serves DHCPv6.
+	// Enabled runs the server. Without it the other settings do nothing.
 	Enabled bool `yaml:"enabled,omitempty"`
 
-	// Pools are the IPv6 address ranges handed out.
+	// Pools are the IPv6 address ranges handed out, at least one of them on a
+	// network the device has an address_v6 in. Without a pool the server gives
+	// out settings alone.
 	Pools []Dhcpv6Pool `yaml:"pools,omitempty"`
 
-	// PreferredLifetime is the seconds a lease stays preferred.
+	// PreferredLifetime is the seconds a lease stays preferred, 604800 when
+	// left out. It may not be longer than valid_lifetime.
 	PreferredLifetime uint32 `yaml:"preferred_lifetime,omitempty"`
 
-	// ValidLifetime is the seconds a lease stays valid.
+	// ValidLifetime is the seconds a lease stays valid, 2592000 when left out.
 	ValidLifetime uint32 `yaml:"valid_lifetime,omitempty"`
 
 	// Preference is the server preference, 0..255; a client prefers the
@@ -518,10 +505,10 @@ type Dhcpv6Pool struct {
 	// Network is the pool's prefix, for example 2001:db8:1::/64.
 	Network string `yaml:"network,omitempty"`
 
-	// RangeStart is the first address handed out.
+	// RangeStart is the first address handed out. A pool needs it.
 	RangeStart string `yaml:"range_start,omitempty"`
 
-	// RangeEnd is the last address handed out.
+	// RangeEnd is the last address handed out. A pool needs it.
 	RangeEnd string `yaml:"range_end,omitempty"`
 }
 
