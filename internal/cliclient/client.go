@@ -20,6 +20,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"runtime"
 	"strings"
 	"time"
 
@@ -222,10 +223,18 @@ func (c *Client) transportError(path string, err error) error {
 	return fmt.Errorf("request %s: %w", path, err)
 }
 
+// AdminCommand names a niac command for the reader to run as goos' administrator.
+func AdminCommand(goos, args string) string {
+	if goos == "windows" {
+		return "`niac " + args + "` as administrator"
+	}
+	return "`sudo niac " + args + "`"
+}
+
 // trustError says what failed verification, why, and what to do next: the
 // client never falls back to skipping the check on its own.
 func (c *Client) trustError(err *tls.CertificateVerificationError) error {
-	const next = "run `sudo niac install-ca` to trust the daemon's certificate system-wide, " +
+	next := "run " + AdminCommand(runtime.GOOS, "install-ca") + " to trust the daemon's certificate system-wide, " +
 		"or pass --cacert <path to the daemon's certs/server.crt>"
 	if c.certSource != "" {
 		return fmt.Errorf("%w: trusted %s, which the daemon at %s does not match "+

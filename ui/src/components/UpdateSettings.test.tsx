@@ -12,6 +12,7 @@ const api = vi.hoisted(() => ({
   checkForUpdate: vi.fn(),
   installUpdate: vi.fn(),
   rollBackUpdate: vi.fn(),
+  fetchUndoneLog: vi.fn(),
 }));
 const scope = vi.hoisted(() => ({ isAdmin: true }));
 vi.mock('../api/update', () => api);
@@ -24,6 +25,7 @@ const off: UpdateState = {
   availability: null,
   lastAttempt: null,
   cutShort: false,
+  undone: null,
   requestPending: false,
   rollbackPending: false,
   rollback: null,
@@ -41,6 +43,7 @@ const available: UpdateState = {
   },
   lastAttempt: null,
   cutShort: false,
+  undone: null,
   requestPending: false,
   rollbackPending: false,
   rollback: null,
@@ -274,5 +277,76 @@ describe('UpdateSettings', () => {
     });
     render(<UpdateSettings />);
     expect(await screen.findByTestId('update-last-attempt')).toHaveTextContent(text);
+  });
+
+  const undone = {
+    version: '1.5.0',
+    at: '2026-12-14T03:10:00Z',
+    cause: 'failed',
+    held: true,
+  } as const;
+  const automatic: UpdateState = {
+    ...available,
+    settings: { mode: 'automatic', source: 'github' },
+    undone,
+  };
+
+  it.each([
+    ['start_limit', /there are many files.*Install it by hand/],
+    ['start_silent', /stopped getting on while it updated its files/],
+    ['cut_short', /cut off before 1\.5\.0 was running/],
+    ['failed', /did not start as it should/],
+  ] as const)('says why an update was undone: %s', async (cause, text) => {
+    api.fetchUpdateState.mockResolvedValue({ ...automatic, undone: { ...undone, cause } });
+    api.fetchUndoneLog.mockResolvedValue([]);
+    render(<UpdateSettings />);
+    expect(await screen.findByTestId('undone-update-cause')).toHaveTextContent(text);
+  });
+
+  it.each([
+    ['lasts until a newer release', {}, 'automatic', /until a newer release is out/],
+    ['has a date', { until: '2026-12-21T03:10:00Z' }, 'automatic', /alone until .*2026/],
+    ['is over', { held: false }, 'automatic', /next automatic update tries 1\.5\.0 again/],
+    ['does not matter in Check', {}, 'check', /does not try 1\.5\.0 again by itself/],
+  ] as const)('says what comes next when the hold %s', async (_name, over, mode, text) => {
+    api.fetchUpdateState.mockResolvedValue({
+      ...automatic,
+      settings: { mode, source: 'github' },
+      undone: { ...undone, ...over },
+    });
+    api.fetchUndoneLog.mockResolvedValue([]);
+    render(<UpdateSettings />);
+    expect(await screen.findByTestId('undone-update-next')).toHaveTextContent(text);
+  });
+
+  it('shows an administrator the log as text, and says the failure once', async () => {
+    api.fetchUpdateState.mockResolvedValue({
+      ...automatic,
+      lastAttempt: { at: '2026-12-15T03:10:00Z', outcome: 'held', from: '1.4.0', to: '1.5.0' },
+    });
+    api.fetchUndoneLog.mockResolvedValue(['reading the networks', '<b>out of memory</b>']);
+    render(<UpdateSettings />);
+
+    const log = await screen.findByTestId('undone-update-log');
+    expect(log).toHaveTextContent('reading the networks <b>out of memory</b>');
+    expect(log.querySelector('b')).toBeNull();
+    expect(screen.queryByTestId('update-last-attempt')).toBeNull();
+    expect(screen.getByTestId('update-install-open')).toBeEnabled();
+  });
+
+  it('gives anyone else the reason and does not ask for the log', async () => {
+    scope.isAdmin = false;
+    api.fetchUpdateState.mockResolvedValue(automatic);
+    render(<UpdateSettings />);
+    expect(await screen.findByTestId('undone-update-cause')).toBeInTheDocument();
+    expect(api.fetchUndoneLog).not.toHaveBeenCalled();
+  });
+
+  it('says only what happened while updates are off', async () => {
+    api.fetchUpdateState.mockResolvedValue({ ...off, undone: { ...undone, held: false } });
+    api.fetchUndoneLog.mockResolvedValue([]);
+    render(<UpdateSettings />);
+    expect(await screen.findByTestId('undone-update-cause')).toBeInTheDocument();
+    expect(screen.queryByTestId('undone-update-next')).toBeNull();
   });
 });

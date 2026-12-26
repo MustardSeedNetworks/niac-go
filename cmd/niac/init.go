@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"runtime"
 	"slices"
 	"strconv"
 	"strings"
@@ -130,6 +131,15 @@ func confirmOverwriteIfExists(reader *bufio.Reader, outputFile string) (bool, er
 	return true, nil
 }
 
+// runOnceCommand is the line that runs configFile once, for goos' administrator.
+func runOnceCommand(goos, configFile string) string {
+	line := "niac daemon --once en0 " + configFile + " --attachment-policy en0=direct"
+	if goos == "windows" {
+		return line + "   (as administrator)"
+	}
+	return "sudo " + line
+}
+
 // printInitSuccess displays success message and next steps.
 func printInitSuccess(outputFile, selectedScenario string) {
 	fmt.Fprintln(os.Stdout)
@@ -144,7 +154,7 @@ func printInitSuccess(outputFile, selectedScenario string) {
 	printNextStep("2", "Edit the configuration (optional):",
 		color.CyanString("niac config edit %s", outputFile))
 	printNextStep("3", "Run the simulation:",
-		color.CyanString("sudo niac daemon --once en0 %s --attachment-policy en0=direct", outputFile))
+		color.CyanString("%s", runOnceCommand(runtime.GOOS, outputFile)))
 	printNextStep("4", "Or use dry-run mode to test without running:",
 		color.CyanString("niac --dry-run en0 %s", outputFile))
 

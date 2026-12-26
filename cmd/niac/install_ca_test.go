@@ -270,7 +270,7 @@ func TestInstallCARefusesAnUntrustedServiceCertificate(t *testing.T) {
 
 	_, err := runInstallCA(t, "--print-fingerprint")
 	assertErrorParts(t, err, []string{
-		cert, "only root or the niac service", "Next: run as root (sudo niac install-ca)",
+		cert, "only root or the niac service", "Next: run `sudo niac install-ca`",
 	})
 	if strings.Count(err.Error(), "Next:") != 1 {
 		t.Fatalf("error %q gives more than one next step", err)

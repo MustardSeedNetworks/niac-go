@@ -1,17 +1,20 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"maps"
 	"os"
+	"runtime"
 	"slices"
 	"strconv"
 	"strings"
 	"time"
 
+	"github.com/MustardSeedNetworks/roots/pkg/update"
 	"github.com/spf13/cobra"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/cliclient"
@@ -117,6 +120,9 @@ func checkStatus(ctx context.Context, options *statusOptions) statusResult {
 	runtime, err := client.Runtime(ctx)
 	if err != nil {
 		if errors.Is(err, cliclient.ErrDaemonUnreachable) {
+			if cmp.Or(options.api, os.Getenv("NIAC_API_URL")) == "" {
+				err = orPuttingBack(err)
+			}
 			return statusResult{exitCode: exitCodeNotRunning, err: err}
 		}
 
@@ -135,6 +141,22 @@ func checkStatus(ctx context.Context, options *statusOptions) statusResult {
 	}
 
 	return statusResult{status: runtime, sessions: sessions, exitCode: exitCodeSuccess}
+}
+
+// orPuttingBack is why no daemon answers on this host: an update or a rollback is
+// putting an earlier release back, which keeps the service down. Otherwise it is
+// reason, also when this account may not read the outcome.
+func orPuttingBack(reason error) error {
+	last, _, err := update.LoadStatus(adminDataDir())
+	if err != nil {
+		return reason
+	}
+	version, back := last.PuttingBack()
+	if !back {
+		return reason
+	}
+	return fmt.Errorf("NIAC %s is being put back. The service is down meanwhile, for minutes if there is much data. "+
+		"If that was cut short, %s finishes it", version, cliclient.AdminCommand(runtime.GOOS, "update"))
 }
 
 // outputResult formats and outputs the status result.

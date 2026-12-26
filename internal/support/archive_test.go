@@ -16,6 +16,7 @@ import (
 	"testing"
 
 	"github.com/MustardSeedNetworks/roots/pkg/supportbundle"
+	"github.com/MustardSeedNetworks/roots/pkg/update"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/support"
 )
@@ -28,7 +29,8 @@ const draftLock = "drafts/.office.yaml.lock"
 // nested walk, a draft and a draft lock.
 func libraryFixture(t *testing.T) string {
 	t.Helper()
-	root := t.TempDir()
+	dataDir := t.TempDir()
+	root := filepath.Join(dataDir, "library")
 	files := map[string]string{
 		"networks/office.yaml":       "devices:\n  - name: sw1\n",
 		"walks/cisco/c2960.walk":     ".1.3.6.1.2.1.1.1.0 = STRING: sw1\n",
@@ -36,6 +38,9 @@ func libraryFixture(t *testing.T) string {
 		"drafts/office.yaml.partial": "devices: []\n",
 		"profiles/access.json":       "{}\n",
 		draftLock:                    "",
+	}
+	for _, name := range update.NeverExported() {
+		files["../"+name] = "what an undone release logged"
 	}
 	for name, content := range files {
 		path := filepath.Join(root, filepath.FromSlash(name))

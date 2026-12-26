@@ -73,7 +73,7 @@ func (s *Server) handleLibraryInstall(w http.ResponseWriter, r *http.Request) {
 		writeAPIError(w, r, apierr.New(
 			apierr.Precondition,
 			"Content bundles can only be installed through the daemon, and no daemon is backing this server.",
-			"Start NIAC with `niac daemon`, or install from the host with `sudo niac content install --bundle <file>`.",
+			"Start NIAC with `niac daemon`, or install on the host, as administrator, with `niac content install --bundle <file>`.",
 		))
 		return
 	}

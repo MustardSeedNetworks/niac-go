@@ -12,6 +12,65 @@
     "version": "Versión",
     "website": "Sitio web"
   },
+  "account": {
+    "cancel": "Cancelar",
+    "currentPassword": "Contraseña actual",
+    "passkeys": {
+      "add": "Añadir una llave de acceso",
+      "added": "Llave de acceso añadida.",
+      "cancelled": "La ventana de la llave de acceso se cerró sin crear ninguna.",
+      "created": "Añadida el {{date}}",
+      "defaultName": "Mi llave de acceso",
+      "heading": "Llaves de acceso",
+      "intro": "Inicie sesión con su dispositivo en lugar de una contraseña.",
+      "lastUsed": "Último uso el {{date}}",
+      "name": "Nombre",
+      "needsHostName": "Las llaves de acceso solo funcionan en el nombre de host propio de NIAC. Abra NIAC en su origen público (--public-origin) o use localhost en la dirección en este equipo.",
+      "none": "Aún no hay llaves de acceso.",
+      "remove": "Quitar",
+      "removeConfirm": "¿Quitar {{name}}? Podrá seguir iniciando sesión con su contraseña.",
+      "removed": "Llave de acceso quitada.",
+      "rename": "Cambiar nombre",
+      "renamed": "Llave de acceso renombrada.",
+      "save": "Guardar",
+      "unsupported": "Este navegador no puede usar llaves de acceso.",
+      "wrongOrigin": "Las llaves de acceso solo funcionan en {{origin}}. Abra NIAC en esa dirección para añadir o usar una, o inicie el daemon con --public-origin (o NIAC_PUBLIC_ORIGIN) con la dirección que utiliza."
+    },
+    "password": {
+      "change": "Cambiar contraseña",
+      "heading": "Contraseña",
+      "hint": "Use una frase de contraseña larga. Al cambiarla se cierra la sesión en los demás navegadores y en la CLI local.",
+      "newPassword": "Nueva contraseña",
+      "save": "Guardar contraseña",
+      "saved": "Contraseña cambiada. Se cerraron las demás sesiones."
+    },
+    "passwordWrong": "Esa contraseña no es correcta.",
+    "rateLimited": "Demasiados intentos. Espere un momento e inténtelo de nuevo.",
+    "rateLimitedFor": "Demasiados intentos. Inténtelo de nuevo en {{seconds}} segundos.",
+    "required": "Complete este campo.",
+    "signOut": {
+      "button": "Cerrar sesión",
+      "heading": "Cerrar sesión"
+    },
+    "title": "Seguridad de la cuenta",
+    "totp": {
+      "code": "Código de la aplicación",
+      "codeWrong": "Ese código no es correcto.",
+      "enabled": "Aplicación de autenticación añadida. El inicio de sesión ahora pide un código.",
+      "heading": "Aplicación de autenticación",
+      "off": "Desactivada",
+      "on": "Activada",
+      "remove": "Quitar",
+      "removed": "Aplicación de autenticación quitada.",
+      "secret": "O introduzca esta clave en la aplicación:",
+      "setUp": "Configurar",
+      "verify": "Verificar"
+    }
+  },
+  "apiTokens": {
+    "unreadable": "El archivo de tokens de API <code>{{file}}</code> no se puede cargar, así que ningún token de API funciona y los scripts no pueden iniciar sesión: {{problem}}",
+    "unusable": "Algunos tokens de API en <code>{{file}}</code> no funcionan, por lo que los scripts que los usan no pueden iniciar sesión: {{entries}}. Elimine cada entrada del archivo y cree un token nuevo con <code>niac token create</code>."
+  },
   "appearance": {
     "dark": "Oscuro",
     "language": "Idioma",
@@ -21,6 +80,24 @@
     "sectionDescription": "Personalice la apariencia de NIAC",
     "sectionTitle": "Tema",
     "system": "Sistema"
+  },
+  "backup": {
+    "adminOnly": "Solo un administrador puede guardar o restaurar la biblioteca.",
+    "download": "Guardar biblioteca",
+    "file": "Archivo de copia",
+    "nothing": "Todavía no hay nada que guardar.",
+    "nothingHint": "Añada primero un escenario, un walk o una captura. Si ya los tiene, la ruta de la biblioteca de NIAC apunta a otro directorio.",
+    "reload": "Recargar",
+    "restore": "Restaurar biblioteca…",
+    "restoreConfirm": "Restaurar",
+    "restored": "La biblioteca se ha restaurado. Recargue NIAC para verla.",
+    "restoreTitle": "¿Restaurar la biblioteca?",
+    "restoreWarning": "Esto sustituye cada red, walk, captura, borrador y perfil de dispositivo de la biblioteca por los de la copia. Detenga antes cualquier simulación en curso.",
+    "skipped": "No restaurado: {{names}}.",
+    "skippedAdvice": "Esta copia contiene además archivos que no pertenecen a una biblioteca y que pueden incluir claves. Haga una copia nueva y elimine esta.",
+    "skippedMore": "No restaurado: {{names}} y {{more}} más.",
+    "title": "Copia de seguridad de la biblioteca",
+    "what": "Guarda redes, walks, capturas, borradores y perfiles de dispositivos en un archivo. El archivo contiene las credenciales SNMP y FTP que simulan sus escenarios, así que guárdelo en un lugar seguro."
   },
   "daemon": {
     "backendUrl": "URL del backend",
@@ -34,6 +111,19 @@
     "closeAriaLabel": "Cerrar configuración",
     "tabsLabel": "Secciones de configuración",
     "title": "Configuración"
+  },
+  "health": {
+    "bundleAdminOnly": "Solo un administrador puede descargar el paquete de soporte.",
+    "bundleDownload": "Descargar paquete de soporte",
+    "bundleWhat": "Un paquete de soporte contiene la versión, las interfaces, los escenarios y el registro reciente, sin credenciales. Los nombres y direcciones de los dispositivos permanecen en él. NIAC no lo envía a ningún sitio.",
+    "failed": "Error",
+    "idle": "Inactivo",
+    "library": "La biblioteca de contenido está abierta.",
+    "libraryFailed": "No se pudo abrir la biblioteca de contenido. El registro del daemon indica el motivo.",
+    "noScenario": "No hay ningún escenario cargado. Inicie uno en la página Simulación.",
+    "ok": "Correcto",
+    "scenario": "Hay un escenario cargado.",
+    "title": "Estado"
   },
   "interfaces": {
     "adminOnly": "Solo un administrador puede aprobar, cambiar o quitar una interfaz.",
@@ -54,10 +144,10 @@
   },
   "tabs": {
     "about": "Acerca de",
+    "account": "Cuenta",
     "appearance": "Apariencia",
     "daemon": "Daemon",
-    "interfaces": "Interfaces",
-    "account": "Cuenta"
+    "interfaces": "Interfaces"
   },
   "updates": {
     "adminOnly": "Solo un administrador puede cambiar esto.",
@@ -87,8 +177,8 @@
       "rollback_refused": "Se rechazó volver a la versión anterior, {{at}}.",
       "rolled_back": "La última actualización falló y se restauró {{from}}, {{at}}.",
       "run_active": "La última actualización esperó: había una simulación en ejecución, {{at}}.",
-      "up_to_date": "Última comprobación del equipo: ya estaba actualizado, {{at}}.",
-      "unsettled": "Una actualización a {{to}} está en curso desde {{at}}."
+      "unsettled": "Una actualización a {{to}} está en curso desde {{at}}.",
+      "up_to_date": "Última comprobación del equipo: ya estaba actualizado, {{at}}."
     },
     "requested": "Instalación solicitada. El equipo la instala en breve; NIAC se reinicia y todos vuelven a iniciar sesión.",
     "requestedWaiting": "Instalación solicitada. Se instala cuando se detenga la simulación.",
@@ -102,97 +192,22 @@
     "runActive": "Hay una simulación en ejecución. La actualización se instala cuando se detenga; NIAC nunca se actualiza con una simulación en curso.",
     "source": "Las versiones provienen de {{source}}.",
     "title": "Actualizaciones",
+    "undone": {
+      "cause": {
+        "cut_short": "La actualización se interrumpió antes de que {{version}} estuviera en marcha, por un corte de luz por ejemplo, así que NIAC volvió a la versión de antes, con sus datos.",
+        "failed": "{{version}} no se inició como debía, así que NIAC volvió a la versión de antes, con sus datos.",
+        "start_limit": "{{version}} seguía actualizando sus archivos después de 30 minutos, así que NIAC volvió a la versión de antes, con sus datos. {{version}} no tenía ningún fallo: hay muchos archivos. Instálela a mano, donde nada limita el tiempo: detenga el servicio, instale el paquete, inicie NIAC y espere a que termine.",
+        "start_silent": "{{version}} dejó de avanzar mientras actualizaba sus archivos, así que NIAC volvió a la versión de antes, con sus datos."
+      },
+      "log": "Las últimas líneas que {{version}} escribió en su registro",
+      "logFailed": "No se pudieron cargar esas líneas del registro: {{reason}}",
+      "onRequestOnly": "NIAC no vuelve a probar {{version}} por sí solo. Instalar sí lo hace.",
+      "title": "La actualización a {{version}} se deshizo el {{time}}",
+      "triedAgain": "La próxima actualización automática prueba {{version}} de nuevo. Instalar la prueba de inmediato.",
+      "waitsForNewer": "Las actualizaciones automáticas omiten {{version}} hasta que salga una versión más reciente, aunque corrija un problema de seguridad. Instalar la prueba de inmediato.",
+      "waitsUntil": "Las actualizaciones automáticas omiten {{version}} hasta el {{until}}, aunque corrija un problema de seguridad. Instalar la prueba de inmediato."
+    },
     "upToDate": "NIAC {{running}} es la versión más reciente.",
     "what": "Cada versión se verifica con su firma y su procedencia antes de instalarse, y una actualización fallida se revierte."
-  },
-  "account": {
-    "title": "Seguridad de la cuenta",
-    "currentPassword": "Contraseña actual",
-    "required": "Complete este campo.",
-    "cancel": "Cancelar",
-    "rateLimited": "Demasiados intentos. Espere un momento e inténtelo de nuevo.",
-    "rateLimitedFor": "Demasiados intentos. Inténtelo de nuevo en {{seconds}} segundos.",
-    "passwordWrong": "Esa contraseña no es correcta.",
-    "password": {
-      "heading": "Contraseña",
-      "newPassword": "Nueva contraseña",
-      "hint": "Use una frase de contraseña larga. Al cambiarla se cierra la sesión en los demás navegadores y en la CLI local.",
-      "change": "Cambiar contraseña",
-      "save": "Guardar contraseña",
-      "saved": "Contraseña cambiada. Se cerraron las demás sesiones."
-    },
-    "passkeys": {
-      "heading": "Llaves de acceso",
-      "intro": "Inicie sesión con su dispositivo en lugar de una contraseña.",
-      "none": "Aún no hay llaves de acceso.",
-      "add": "Añadir una llave de acceso",
-      "name": "Nombre",
-      "defaultName": "Mi llave de acceso",
-      "save": "Guardar",
-      "created": "Añadida el {{date}}",
-      "lastUsed": "Último uso el {{date}}",
-      "rename": "Cambiar nombre",
-      "remove": "Quitar",
-      "removeConfirm": "¿Quitar {{name}}? Podrá seguir iniciando sesión con su contraseña.",
-      "added": "Llave de acceso añadida.",
-      "renamed": "Llave de acceso renombrada.",
-      "removed": "Llave de acceso quitada.",
-      "cancelled": "La ventana de la llave de acceso se cerró sin crear ninguna.",
-      "needsHostName": "Las llaves de acceso solo funcionan en el nombre de host propio de NIAC. Abra NIAC en su origen público (--public-origin) o use localhost en la dirección en este equipo.",
-      "unsupported": "Este navegador no puede usar llaves de acceso.",
-      "wrongOrigin": "Las llaves de acceso solo funcionan en {{origin}}. Abra NIAC en esa dirección para añadir o usar una, o inicie el daemon con --public-origin (o NIAC_PUBLIC_ORIGIN) con la dirección que utiliza."
-    },
-    "totp": {
-      "heading": "Aplicación de autenticación",
-      "on": "Activada",
-      "off": "Desactivada",
-      "setUp": "Configurar",
-      "secret": "O introduzca esta clave en la aplicación:",
-      "code": "Código de la aplicación",
-      "verify": "Verificar",
-      "remove": "Quitar",
-      "enabled": "Aplicación de autenticación añadida. El inicio de sesión ahora pide un código.",
-      "removed": "Aplicación de autenticación quitada.",
-      "codeWrong": "Ese código no es correcto."
-    },
-    "signOut": {
-      "heading": "Cerrar sesión",
-      "button": "Cerrar sesión"
-    }
-  },
-  "health": {
-    "title": "Estado",
-    "ok": "Correcto",
-    "failed": "Error",
-    "idle": "Inactivo",
-    "library": "La biblioteca de contenido está abierta.",
-    "libraryFailed": "No se pudo abrir la biblioteca de contenido. El registro del daemon indica el motivo.",
-    "scenario": "Hay un escenario cargado.",
-    "noScenario": "No hay ningún escenario cargado. Inicie uno en la página Simulación.",
-    "bundleWhat": "Un paquete de soporte contiene la versión, las interfaces, los escenarios y el registro reciente, sin credenciales. Los nombres y direcciones de los dispositivos permanecen en él. NIAC no lo envía a ningún sitio.",
-    "bundleAdminOnly": "Solo un administrador puede descargar el paquete de soporte.",
-    "bundleDownload": "Descargar paquete de soporte"
-  },
-  "backup": {
-    "nothing": "Todavía no hay nada que guardar.",
-    "nothingHint": "Añada primero un escenario, un walk o una captura. Si ya los tiene, la ruta de la biblioteca de NIAC apunta a otro directorio.",
-    "title": "Copia de seguridad de la biblioteca",
-    "what": "Guarda redes, walks, capturas, borradores y perfiles de dispositivos en un archivo. El archivo contiene las credenciales SNMP y FTP que simulan sus escenarios, así que guárdelo en un lugar seguro.",
-    "adminOnly": "Solo un administrador puede guardar o restaurar la biblioteca.",
-    "download": "Guardar biblioteca",
-    "restore": "Restaurar biblioteca…",
-    "restoreTitle": "¿Restaurar la biblioteca?",
-    "restoreWarning": "Esto sustituye cada red, walk, captura, borrador y perfil de dispositivo de la biblioteca por los de la copia. Detenga antes cualquier simulación en curso.",
-    "file": "Archivo de copia",
-    "restoreConfirm": "Restaurar",
-    "restored": "La biblioteca se ha restaurado. Recargue NIAC para verla.",
-    "skipped": "No restaurado: {{names}}.",
-    "skippedAdvice": "Esta copia contiene además archivos que no pertenecen a una biblioteca y que pueden incluir claves. Haga una copia nueva y elimine esta.",
-    "skippedMore": "No restaurado: {{names}} y {{more}} más.",
-    "reload": "Recargar"
-  },
-  "apiTokens": {
-    "unreadable": "El archivo de tokens de API <code>{{file}}</code> no se puede cargar, así que ningún token de API funciona y los scripts no pueden iniciar sesión: {{problem}}",
-    "unusable": "Algunos tokens de API en <code>{{file}}</code> no funcionan, por lo que los scripts que los usan no pueden iniciar sesión: {{entries}}. Elimine cada entrada del archivo y cree un token nuevo con <code>niac token create</code>."
   }
 }
