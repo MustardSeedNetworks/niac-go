@@ -17,12 +17,14 @@ import (
 	"github.com/spf13/pflag"
 )
 
-// exemptExample lists commands cobra adds for free (`help`) or that we ship
-// without examples by convention (`completion`).
+// exemptExample lists commands cobra adds for free (`help`), that we ship
+// without examples by convention (`completion`), or that only Windows itself
+// runs (`service run`).
 func exemptExample() map[string]bool {
 	return map[string]bool{
-		"niac help":       true,
-		"niac completion": true,
+		"niac help":        true,
+		"niac completion":  true,
+		"niac service run": true,
 	}
 }
 

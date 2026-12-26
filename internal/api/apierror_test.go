@@ -102,6 +102,15 @@ func TestWriteAPIErrorAnswersTheCodeAndLogsTheCause(t *testing.T) {
 			wantInLog:  []string{"wpcap.dll"},
 		},
 		{
+			name: "without Npcap a filter is not called wrong",
+			err: invalidBPFFilter(fmt.Errorf("%w: couldn't load wpcap.dll",
+				captureengine.ErrCaptureLibraryMissing)),
+			wantStatus: http.StatusUnprocessableEntity, wantCode: apierr.Precondition,
+			wantInBody: []string{"Npcap is not installed", "https://npcap.com/"},
+			wantInLog:  []string{"wpcap.dll"},
+			notInBody:  []string{"Fix the expression"},
+		},
+		{
 			name:       "any other interface listing failure stays an internal fault",
 			err:        HostInterfaceListFailure(errors.New("pcap_findalldevs: socket failed")),
 			wantStatus: http.StatusInternalServerError, wantCode: apierr.Internal,

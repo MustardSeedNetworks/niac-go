@@ -19,15 +19,23 @@ func compileBPFInstructions(linkType layers.LinkType, expr string) ([]pcap.BPFIn
 	if strings.IndexByte(expr, 0) >= 0 {
 		return nil, errors.New("BPF filter contains a NUL byte")
 	}
+	if err := platformLoadCaptureLibrary(); err != nil {
+		return nil, err
+	}
 	return compileNativeBPFInstructions(linkType, expr)
 }
 
 // ValidateBPFExpr reports whether expr is a compilable BPF filter. It compiles
 // against Ethernet — the common replay link type — purely as a syntax gate so
 // the API can reject a bad expression up front; playback recompiles against the
-// capture's actual link type at Start.
+// capture's actual link type at Start. [ErrCaptureLibraryMissing] says nothing
+// about expr.
 func ValidateBPFExpr(expr string) error {
-	if _, err := compileBPFInstructions(layers.LinkTypeEthernet, expr); err != nil {
+	_, err := compileBPFInstructions(layers.LinkTypeEthernet, expr)
+	if errors.Is(err, ErrCaptureLibraryMissing) {
+		return err
+	}
+	if err != nil {
 		return fmt.Errorf("invalid BPF filter: %w", err)
 	}
 

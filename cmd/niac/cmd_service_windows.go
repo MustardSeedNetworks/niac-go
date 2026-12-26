@@ -418,7 +418,15 @@ func addServiceCommand(root *cobra.Command, services *serviceOptions) {
 	serviceCmd := &cobra.Command{
 		Use:   "service",
 		Short: "Windows service management commands",
-		Long:  `Manage the NiAC Windows service (install, uninstall, start, stop, run).`,
+		Long: `Install, start, stop and remove the NiAC Windows service, and show its state.
+
+The MSI installs the service. These commands need an elevated prompt.`,
+		Example: `  # See whether the service runs
+  niac service status
+
+  # Start it again after a change
+  niac service stop
+  niac service start`,
 	}
 
 	// Run command - runs as Windows service (internal use)
@@ -435,7 +443,11 @@ func addServiceCommand(root *cobra.Command, services *serviceOptions) {
 	installCmd := &cobra.Command{
 		Use:   "install",
 		Short: "Install as Windows service",
-		Long:  `Install NiAC as a Windows service that starts automatically on boot.`,
+		Long: `Install NiAC as a Windows service that starts automatically on boot.
+
+niac.exe has to be where the MSI puts it, under Program Files. A service that is
+there already gets the current settings.`,
+		Example: `  niac service install`,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			return installWindowsService(cmd.OutOrStdout())
 		},
@@ -443,9 +455,10 @@ func addServiceCommand(root *cobra.Command, services *serviceOptions) {
 
 	// Uninstall command
 	uninstallCmd := &cobra.Command{
-		Use:   "uninstall",
-		Short: "Uninstall Windows service",
-		Long:  `Remove the NiAC Windows service.`,
+		Use:     "uninstall",
+		Short:   "Uninstall Windows service",
+		Long:    `Remove the NiAC Windows service. Its data directory stays.`,
+		Example: `  niac service uninstall`,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			return controlWindowsService(cmd.OutOrStdout(), "uninstall")
 		},
@@ -453,8 +466,10 @@ func addServiceCommand(root *cobra.Command, services *serviceOptions) {
 
 	// Start command
 	startCmd := &cobra.Command{
-		Use:   "start",
-		Short: "Start Windows service",
+		Use:     "start",
+		Short:   "Start Windows service",
+		Long:    `Start the installed NiAC Windows service.`,
+		Example: `  niac service start`,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			return controlWindowsService(cmd.OutOrStdout(), "start")
 		},
@@ -464,6 +479,9 @@ func addServiceCommand(root *cobra.Command, services *serviceOptions) {
 	stopCmd := &cobra.Command{
 		Use:   "stop",
 		Short: "Stop Windows service",
+		Long: `Stop the NiAC Windows service and the simulations it runs. It starts again on
+the next boot.`,
+		Example: `  niac service stop`,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			return controlWindowsService(cmd.OutOrStdout(), "stop")
 		},
@@ -471,8 +489,10 @@ func addServiceCommand(root *cobra.Command, services *serviceOptions) {
 
 	// Status command
 	statusCmd := &cobra.Command{
-		Use:   "status",
-		Short: "Show Windows service status",
+		Use:     "status",
+		Short:   "Show Windows service status",
+		Long:    `Show whether the NiAC Windows service is installed and whether it runs.`,
+		Example: `  niac service status`,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			return showWindowsServiceStatus(cmd.OutOrStdout())
 		},

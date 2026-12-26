@@ -1,9 +1,12 @@
 package api
 
 import (
+	"errors"
 	"net/http"
 
 	"github.com/MustardSeedNetworks/roots/pkg/apierr"
+
+	"github.com/MustardSeedNetworks/niac-go/internal/capture"
 )
 
 // CaptureFilterResponse represents the current BPF capture filter state.
@@ -34,8 +37,13 @@ func (s *Server) handleCaptureFilter(w http.ResponseWriter, r *http.Request) {
 
 // invalidBPFFilter refuses a filter libpcap would not compile. The compile
 // error describes the caller's own expression, so it is the finding the
-// operator needs and goes in the details; it is also the logged cause.
+// operator needs and goes in the details; it is also the logged cause. Without
+// Npcap nothing compiles, whatever the expression is.
 func invalidBPFFilter(err error) *apierr.Error {
+	if errors.Is(err, capture.ErrCaptureLibraryMissing) {
+		return apierr.Wrap(err, apierr.Precondition,
+			"The BPF filter could not be checked because Npcap is not installed.", capture.CaptureLibraryHint)
+	}
 	return apierr.Wrap(err, apierr.InvalidInput, "The BPF filter expression was not accepted.",
 		"Fix the expression using libpcap filter syntax, for example `arp or icmp`, or leave the filter empty.").
 		WithField("filter").
