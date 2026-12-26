@@ -66,11 +66,6 @@ function fromApiError(err: ApiError): ActionErrorWire {
     hint: err.hint,
     field: err.field,
     requestId: err.requestId,
-    details: err.details.map((detail) => ({
-      field: detail.field,
-      reason: detail.line
-        ? i18n.t('common:actionError.line', { line: detail.line, issue: detail.issue })
-        : detail.issue,
-    })),
+    details: err.details,
   });
 }

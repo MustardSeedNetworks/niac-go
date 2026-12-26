@@ -76,10 +76,10 @@ describe('parseApiError (apierr field and positions)', () => {
       want: {
         code: 'config_invalid',
         details: [
-          { field: 'devices[1].mac', issue: 'duplicate MAC address', line: 7, column: 3 },
-          { issue: 'mapping values are not allowed', line: 3 },
-          { field: 'sessionId', issue: 'required' },
-          { issue: 'two devices share 10.0.0.1' },
+          { field: 'devices[1].mac (line 7, column 3)', reason: 'duplicate MAC address' },
+          { field: 'line 3', reason: 'mapping values are not allowed' },
+          { field: 'sessionId', reason: 'required' },
+          { reason: 'two devices share 10.0.0.1' },
         ],
       },
     },

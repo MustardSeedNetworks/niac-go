@@ -37,11 +37,11 @@ describe('PreflightStep validation failures', () => {
       new ApiError('Simulation preflight failed', 400, 'preflight_failed', [
         {
           field: 'devices[0].snmp_agent.community',
-          issue: 'SNMPv1/v2c requires an explicit community',
+          reason: 'SNMPv1/v2c requires an explicit community',
         },
         {
           field: 'devices[1].snmp_agent.community',
-          issue: 'SNMPv1/v2c requires an explicit community',
+          reason: 'SNMPv1/v2c requires an explicit community',
         },
       ]),
     );

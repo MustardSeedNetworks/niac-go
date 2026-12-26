@@ -153,7 +153,7 @@ describe('DevicesPage — config editor structured parse errors', () => {
   it('lists the line-numbered finding and passes the line to the editor on save failure', async () => {
     updateConfig.mockRejectedValue(
       new ApiError('Configuration validation failed', 400, 'config_invalid', [
-        { issue: 'line 3: mapping values are not allowed in this context', line: 3 },
+        { field: 'line 3', reason: 'mapping values are not allowed in this context' },
       ]),
     );
 
@@ -172,14 +172,14 @@ describe('DevicesPage — config editor structured parse errors', () => {
 
     const failure = await screen.findByTestId('config-save-error');
     expect(failure).toHaveTextContent('Configuration validation failed');
-    expect(failure).toHaveTextContent('line 3: line 3: mapping values are not allowed');
+    expect(failure).toHaveTextContent('line 3: mapping values are not allowed');
     expect(latestErrorLine).toBe(3);
   });
 
   it('clears the error line once the operator edits the content again', async () => {
     updateConfig.mockRejectedValue(
       new ApiError('Configuration validation failed', 400, 'config_invalid', [
-        { issue: 'boom', line: 5 },
+        { field: 'line 5', reason: 'boom' },
       ]),
     );
 

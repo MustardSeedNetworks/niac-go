@@ -146,7 +146,7 @@ describe('WalkProfileCreator capture failures', () => {
     const { ApiError } = await import('../../api/errors');
     captureWalkProfile.mockRejectedValue(
       new ApiError('SNMP walk capture failed', 502, 'walk_capture_failed', [
-        { issue: 'no response from the target: it did not answer, or the community is wrong' },
+        { reason: 'no response from the target: it did not answer, or the community is wrong' },
       ]),
     );
     render(<WalkProfileCreator />);

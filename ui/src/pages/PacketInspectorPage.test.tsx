@@ -430,7 +430,7 @@ describe('PacketInspectorPage — start capture', () => {
         'Permission denied opening en9.',
         403,
         'permission_denied',
-        [{ field: 'interface', issue: 'needs packet-capture rights' }],
+        [{ field: 'interface', reason: 'needs packet-capture rights' }],
         'REQ-START',
         'Run `sudo niac setcap`, then start again.',
       ),

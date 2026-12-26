@@ -25,7 +25,7 @@ describe('PreflightStep attachment lookup failure', () => {
   it('shows why the scenario could not be read, with the server detail', async () => {
     fetchSimulationAttachments.mockRejectedValue(
       new ApiError('Configuration could not be read', 400, 'config_load_failed', [
-        { issue: 'load configuration: device MED-WAN-R01: walk file not found: x.walk' },
+        { reason: 'load configuration: device MED-WAN-R01: walk file not found: x.walk' },
       ]),
     );
 

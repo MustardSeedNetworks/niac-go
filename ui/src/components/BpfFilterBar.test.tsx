@@ -31,7 +31,7 @@ describe('BpfFilterBar', () => {
       new ApiError('Invalid BPF filter expression', 400, 'invalid_filter', [
         {
           field: 'filter',
-          issue: "failed to set BPF filter: can't parse filter expression: syntax error",
+          reason: "failed to set BPF filter: can't parse filter expression: syntax error",
         },
       ]),
     );

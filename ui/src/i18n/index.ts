@@ -23,6 +23,7 @@
 import enCommon from '@locales/en/common.json';
 import enDevices from '@locales/en/devices.json';
 import enErrors from '@locales/en/errors.json';
+import enFindings from '@locales/en/findings.json';
 import enHelp from '@locales/en/help.json';
 import enPages from '@locales/en/pages.json';
 import enProtocols from '@locales/en/protocols.json';
@@ -31,6 +32,7 @@ import enSettings from '@locales/en/settings.json';
 import esCommon from '@locales/es/common.json';
 import esDevices from '@locales/es/devices.json';
 import esErrors from '@locales/es/errors.json';
+import esFindings from '@locales/es/findings.json';
 import esHelp from '@locales/es/help.json';
 import esPages from '@locales/es/pages.json';
 import esProtocols from '@locales/es/protocols.json';
@@ -52,6 +54,7 @@ export const namespaces = [
   'common',
   'devices',
   'errors',
+  'findings',
   'help',
   'pages',
   'protocols',
@@ -68,6 +71,7 @@ const resources: Resource = {
     common: enCommon,
     devices: enDevices,
     errors: enErrors,
+    findings: enFindings,
     help: enHelp,
     pages: enPages,
     protocols: enProtocols,
@@ -78,6 +82,7 @@ const resources: Resource = {
     common: esCommon,
     devices: esDevices,
     errors: esErrors,
+    findings: esFindings,
     help: esHelp,
     pages: esPages,
     protocols: esProtocols,

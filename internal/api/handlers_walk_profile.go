@@ -50,9 +50,8 @@ func (s *Server) handleWalkImport(w http.ResponseWriter, r *http.Request) {
 
 func walkCaptureFailure(err error) *apierr.Error {
 	if errors.Is(err, walkcapture.ErrInvalidRequest) {
-		_, finding, _ := strings.Cut(err.Error(), ": ")
 		return i18n.RefusedWalkCaptureInvalid.Refuse(apierr.InvalidInput, nil).WithField("capture").
-			WithDetails(apierr.Detail{Reason: finding}).WithCause(err)
+			WithDetails(markedFinding(err)).WithCause(err)
 	}
 	return i18n.RefusedWalkCaptureFailed.Refuse(apierr.Unreachable, nil).
 		WithDetails(walkCaptureFailureDetails(err)...).WithCause(err)
@@ -91,17 +90,12 @@ func walkCaptureFailureDetails(err error) []apierr.Detail {
 	switch {
 	case err == nil:
 		return nil
-	case errors.Is(err, walkcapture.ErrEntryLimit):
-		return []apierr.Detail{{Reason: "walk capture exceeded 100000 entries"}}
-	case errors.Is(err, walkcapture.ErrSizeLimit):
-		return []apierr.Detail{{Reason: "walk capture exceeded 16 MiB"}}
+	case errors.Is(err, walkcapture.ErrEntryLimit), errors.Is(err, walkcapture.ErrSizeLimit):
+		return []apierr.Detail{findingAt("", err)}
 	case strings.Contains(err.Error(), "connect to SNMP target"):
-		return []apierr.Detail{{Field: "target", Reason: "could not reach the target on UDP/161"}}
+		return []apierr.Detail{i18n.FoundWalkTargetUnreachable.At("target", nil)}
 	default:
-		return []apierr.Detail{
-			{Reason: "no response from the target: it did not answer, " +
-				"or the community or SNMPv3 credentials are wrong"},
-		}
+		return []apierr.Detail{i18n.FoundWalkNoAnswer.At("", nil)}
 	}
 }
 

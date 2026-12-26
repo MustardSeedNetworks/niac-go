@@ -122,6 +122,18 @@ type refusalCall struct {
 func callsIn(t *testing.T, is func(pkg string, call *ast.CallExpr) bool) []refusalCall {
 	t.Helper()
 	var calls []refusalCall
+	eachNode(t, func(file, pkg, in string, node ast.Node) {
+		if call, ok := node.(*ast.CallExpr); ok && is(pkg, call) {
+			calls = append(calls, refusalCall{file: file, in: in, call: call})
+		}
+	})
+	return calls
+}
+
+// eachNode visits the daemon's own code, with the file, the package and the
+// function or variable each node is in.
+func eachNode(t *testing.T, visit func(file, pkg, in string, node ast.Node)) {
+	t.Helper()
 	err := filepath.WalkDir("..", func(path string, entry fs.DirEntry, err error) error {
 		if err != nil {
 			return err
@@ -139,8 +151,8 @@ func callsIn(t *testing.T, is func(pkg string, call *ast.CallExpr) bool) []refus
 		name := strings.TrimPrefix(filepath.ToSlash(path), "../")
 		for _, decl := range file.Decls {
 			ast.Inspect(decl, func(node ast.Node) bool {
-				if call, ok := node.(*ast.CallExpr); ok && is(file.Name.Name, call) {
-					calls = append(calls, refusalCall{file: name, in: declares(decl, call), call: call})
+				if node != nil {
+					visit(name, file.Name.Name, declares(decl, node), node)
 				}
 				return true
 			})
@@ -150,17 +162,16 @@ func callsIn(t *testing.T, is func(pkg string, call *ast.CallExpr) bool) []refus
 	if err != nil {
 		t.Fatal(err)
 	}
-	return calls
 }
 
-// declares is the name of the function, or of the variable, that call is part of.
-func declares(decl ast.Decl, call *ast.CallExpr) string {
+// declares is the name of the function, or of the variable, that node is part of.
+func declares(decl ast.Decl, node ast.Node) string {
 	switch decl := decl.(type) {
 	case *ast.FuncDecl:
 		return decl.Name.Name
 	case *ast.GenDecl:
 		for _, spec := range decl.Specs {
-			if value, ok := spec.(*ast.ValueSpec); ok && value.Pos() <= call.Pos() && call.End() <= value.End() {
+			if value, ok := spec.(*ast.ValueSpec); ok && value.Pos() <= node.Pos() && node.End() <= value.End() {
 				return value.Names[0].Name
 			}
 		}
@@ -261,7 +272,7 @@ func TestRefusalsHaveACode(t *testing.T) {
 
 // What a refusal is given are the values that its text names.
 func TestRefusalsCarryTheirValues(t *testing.T) {
-	codes := refusalCodes(t)
+	codes := constantsOf(t, "../i18n/refusals.go")
 	data, err := os.ReadFile("../i18n/locales/en/refusals.json")
 	if err != nil {
 		t.Fatal(err)
@@ -343,10 +354,10 @@ func keysOf(t *testing.T, values ast.Expr) []string {
 	return keys
 }
 
-// refusalCodes are the codes of i18n by the name of their constant.
-func refusalCodes(t *testing.T) map[string]string {
+// constantsOf are the codes a file of i18n declares, by the name of their constant.
+func constantsOf(t *testing.T, path string) map[string]string {
 	t.Helper()
-	file, err := parser.ParseFile(token.NewFileSet(), "../i18n/refusals.go", nil, 0)
+	file, err := parser.ParseFile(token.NewFileSet(), path, nil, 0)
 	if err != nil {
 		t.Fatal(err)
 	}

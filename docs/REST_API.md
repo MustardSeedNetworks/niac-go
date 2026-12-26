@@ -148,6 +148,9 @@ error shape, roots `pkg/apierr`):
 - `details` lists each finding of an input-class failure (at most 50); a
   finding's `field` carries its source position, `field (line N, column M)` or
   `line N`, when the parser reported one.
+- `text`, beside `message` and in a finding of `details`, names the sentence by
+  `code` with its `values`, for a client that words it in another language. The
+  English text is always there too.
 - `requestId` matches the `X-Request-ID` response header and the `request_id`
   of the daemon log line that holds the cause. The cause itself is never sent.
 - `retryAfter` (seconds, with a `Retry-After` header) accompanies

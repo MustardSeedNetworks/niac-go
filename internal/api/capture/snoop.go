@@ -4,6 +4,10 @@ import (
 	"encoding/binary"
 	"errors"
 	"fmt"
+
+	"github.com/MustardSeedNetworks/roots/pkg/apierr"
+
+	"github.com/MustardSeedNetworks/niac-go/internal/i18n"
 )
 
 // Snoop file format (RFC 1761) is the wireshark-incompatible cousin of
@@ -113,6 +117,10 @@ func snoopDLTToPCAP(snoopType uint32) uint32 {
 	}
 }
 
+func damagedAt(offset int) error {
+	return i18n.FoundSnoopPacketDamaged.Err(errSnoopRecord, apierr.Values{"offset": offset})
+}
+
 // SnoopToPCAP converts a snoop-format byte buffer into a classic libpcap
 // byte buffer suitable for handing to ValidateStructure / gopacket /
 // the rest of the analyser. The converter walks every record sequentially
@@ -124,7 +132,7 @@ func snoopDLTToPCAP(snoopType uint32) uint32 {
 // caller can decide whether to surface the partial capture or bail.
 func SnoopToPCAP(data []byte) ([]byte, error) {
 	if len(data) < snoopHeaderLen {
-		return nil, errSnoopShort
+		return nil, i18n.FoundSnoopHeaderIncomplete.Err(errSnoopShort, nil)
 	}
 	if !HasSnoopMagic(data) {
 		return nil, fmt.Errorf("%w: missing snoop magic", errSnoopShort)
@@ -132,8 +140,8 @@ func SnoopToPCAP(data []byte) ([]byte, error) {
 
 	version := binary.BigEndian.Uint32(data[8:12])
 	if version < snoopVersionMin || version > snoopVersionMax {
-		return nil, fmt.Errorf("%w: %d (supported range: %d–%d)",
-			errSnoopVersion, version, snoopVersionMin, snoopVersionMax)
+		return nil, i18n.FoundSnoopVersionUnsupported.Err(errSnoopVersion,
+			apierr.Values{"version": version, "min": snoopVersionMin, "max": snoopVersionMax})
 	}
 
 	snoopDLT := binary.BigEndian.Uint32(data[12:16])
@@ -163,8 +171,7 @@ func SnoopToPCAP(data []byte) ([]byte, error) {
 	offset := snoopHeaderLen
 	for offset < len(data) {
 		if offset+snoopRecordHeader > len(data) {
-			return out, fmt.Errorf("%w: header at offset %d runs past EOF",
-				errSnoopRecord, offset)
+			return out, damagedAt(offset)
 		}
 
 		// Indexing into data directly rather than slicing into a
@@ -179,16 +186,13 @@ func SnoopToPCAP(data []byte) ([]byte, error) {
 		tsUsec := binary.BigEndian.Uint32(data[offset+20 : offset+24])
 
 		if recordLen < snoopRecordHeader || int(recordLen) > len(data)-offset {
-			return out, fmt.Errorf("%w: bad record length %d at offset %d",
-				errSnoopRecord, recordLen, offset)
+			return out, damagedAt(offset)
 		}
 		if inclLen > origLen {
-			return out, fmt.Errorf("%w: included_length %d > original_length %d at offset %d",
-				errSnoopRecord, inclLen, origLen, offset)
+			return out, damagedAt(offset)
 		}
 		if int(snoopRecordHeader+inclLen) > int(recordLen) {
-			return out, fmt.Errorf("%w: payload %d would overrun record_len %d at offset %d",
-				errSnoopRecord, inclLen, recordLen, offset)
+			return out, damagedAt(offset)
 		}
 
 		payloadStart := offset + snoopRecordHeader

@@ -25,9 +25,9 @@ type errorInjectionRequest struct {
 
 // validate validates the error injection request fields.
 func (req *errorInjectionRequest) validate(w http.ResponseWriter, r *http.Request) bool {
-	if message := req.validationMessage(); message != "" {
+	if problem, found := req.problem(); found {
 		writeAPIError(w, r, i18n.RefusedFaultRequestInvalid.
-			Refuse(apierr.InvalidInput, nil).WithDetails(apierr.Detail{Reason: message}))
+			Refuse(apierr.InvalidInput, nil).WithDetails(problem))
 		return false
 	}
 	if req.valueOutOfRange() {

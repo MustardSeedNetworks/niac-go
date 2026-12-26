@@ -21,8 +21,8 @@ function Probe() {
         onClick={() =>
           showError(
             new ApiError('invalid config', 400, 'config_invalid', [
-              { line: 65, issue: 'field enabled not found' },
-              { issue: 'no devices defined' },
+              { field: 'line 65', reason: 'field enabled not found' },
+              { reason: 'no devices defined' },
             ]),
             'Import failed',
           )

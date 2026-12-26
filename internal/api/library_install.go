@@ -126,7 +126,7 @@ func installRefusal(err error) *apierr.Error {
 	} {
 		if errors.Is(err, bundleFault) {
 			return i18n.RefusedBundleRefused.Refuse(apierr.InvalidInput, nil).
-				WithField("data").WithDetails(apierr.Detail{Reason: bundleFinding(err)}).WithCause(err)
+				WithField("data").WithDetails(bundleFinding(err)).WithCause(err)
 		}
 	}
 	return hostFault(err, i18n.RefusedBundleNotInstalled, nil)
@@ -134,12 +134,12 @@ func installRefusal(err error) *apierr.Error {
 
 // bundleFinding is what is wrong with a refused bundle, in the operator's terms
 // when the archive layer's own words would not be.
-func bundleFinding(err error) string {
+func bundleFinding(err error) apierr.Detail {
 	switch {
 	case errors.Is(err, gzip.ErrHeader), errors.Is(err, gzip.ErrChecksum):
-		return "the file is not a gzip-compressed tar archive"
+		return i18n.FoundBundleNotGzip.At("", nil)
 	case errors.Is(err, tar.ErrHeader), errors.Is(err, io.ErrUnexpectedEOF):
-		return "the archive is damaged or truncated"
+		return i18n.FoundBundleDamaged.At("", nil)
 	}
-	return errors.Unwrap(err).Error()
+	return findingAt("", err)
 }

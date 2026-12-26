@@ -36,9 +36,9 @@ func refusalTexts(t *testing.T, lang string) map[string]refusalText {
 	return texts
 }
 
-func declaredCodes(t *testing.T) []string {
+func declaredCodes(t *testing.T, path, kind string) []string {
 	t.Helper()
-	file, err := parser.ParseFile(token.NewFileSet(), "refusals.go", nil, 0)
+	file, err := parser.ParseFile(token.NewFileSet(), path, nil, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -48,7 +48,7 @@ func declaredCodes(t *testing.T) []string {
 		if !ok || len(spec.Values) != 1 {
 			return true
 		}
-		if kind, named := spec.Type.(*ast.Ident); !named || kind.Name != "Refusal" {
+		if name, named := spec.Type.(*ast.Ident); !named || name.Name != kind {
 			return true
 		}
 		code, unquoteErr := strconv.Unquote(spec.Values[0].(*ast.BasicLit).Value)
@@ -69,7 +69,7 @@ func namedIn(text string) []string {
 }
 
 // sharedRefusals are what roots refuses by itself, with the values it sends. The last
-// line of a list that was cut is a finding, and findings have no texts yet (D-NIAC-183).
+// line of a list that was cut is a finding, and has its text among those.
 func sharedRefusals() map[string][]string {
 	shared := map[string][]string{}
 	for _, code := range apierr.TextCodes() {
@@ -86,7 +86,7 @@ func sharedRefusals() map[string][]string {
 // the values are the ones a handler gives, a test of the API checks.
 func TestEveryRefusalHasItsTexts(t *testing.T) {
 	shared := sharedRefusals()
-	codes := slices.AppendSeq(declaredCodes(t), maps.Keys(shared))
+	codes := slices.AppendSeq(declaredCodes(t, "refusals.go", "Refusal"), maps.Keys(shared))
 	slices.Sort(codes)
 	english := refusalTexts(t, "en")
 	for code, values := range shared {

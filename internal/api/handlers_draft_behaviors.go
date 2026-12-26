@@ -1,8 +1,10 @@
 package api
 
 import (
+	"fmt"
 	"net/http"
 	"net/netip"
+	"strings"
 	"time"
 
 	"github.com/MustardSeedNetworks/roots/pkg/apierr"
@@ -76,9 +78,9 @@ func (s *Server) handleLibraryDraftBehaviorsReplace(
 	if !decodeRechecked(w, r, &request, MaxRequestBodySize) {
 		return
 	}
-	if message := request.faultPayloadError(); message != "" {
+	if problem, found := request.faultProblem(); found {
 		writeAPIError(w, r, i18n.RefusedDraftFaultInvalid.Refuse(apierr.InvalidInput, nil).
-			WithDetails(apierr.Detail{Field: "timelines", Reason: message}))
+			WithDetails(problem))
 		return
 	}
 	draft, err := s.library.ReadDraft(name)
@@ -180,25 +182,27 @@ func behaviorFaultsFromRequest(authored []draftBehaviorFault) []config.BehaviorF
 	return result
 }
 
-func (request draftBehaviorsReplaceRequest) faultPayloadError() string {
-	for _, timeline := range request.Timelines {
-		for _, phase := range timeline.Phases {
-			for _, fault := range phase.Faults {
-				if message := fault.payloadError(); message != "" {
-					return message
+func (request draftBehaviorsReplaceRequest) faultProblem() (apierr.Detail, bool) {
+	for i, timeline := range request.Timelines {
+		for j, phase := range timeline.Phases {
+			for k, fault := range phase.Faults {
+				if problem, found := fault.problem(); found {
+					at := fmt.Sprintf("timelines[%d].phases[%d].faults[%d]", i, j, k)
+					problem.Field = strings.TrimSuffix(at+"."+problem.Field, ".")
+					return problem, true
 				}
 			}
 		}
 	}
-	return ""
+	return apierr.Detail{}, false
 }
 
-func (fault draftBehaviorFault) payloadError() string {
+func (fault draftBehaviorFault) problem() (apierr.Detail, bool) {
 	if fault.Type == string(devicestate.FaultBadMask) {
 		return validateMaskPayload(fault.PrefixBits, fault.Value, fault.Address)
 	}
 	if fault.PrefixBits != nil {
-		return "prefixBits requires a mask fault"
+		return apierr.Detail{Reason: "prefixBits requires a mask fault"}, true
 	}
 	return validateFaultPayload(
 		fault.Type == string(devicestate.FaultDuplicateDHCPOffer) || fault.Type == string(devicestate.FaultDuplicateIP),

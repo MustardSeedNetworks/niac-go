@@ -1,0 +1,196 @@
+// SPDX-License-Identifier: BUSL-1.1
+
+package api_test
+
+import (
+	"encoding/json"
+	"go/ast"
+	"maps"
+	"os"
+	"regexp"
+	"slices"
+	"strings"
+	"testing"
+)
+
+// englishFindings are the findings that no page can cause, or that are the words of
+// something else. They have no code and stay in English.
+func englishFindings() []englishRefusal {
+	const shape = "a request the page does not write"
+	return []englishRefusal{
+		{in: "SnoopToPCAP", says: "%w: missing", why: "its caller looks for the mark first"},
+		{in: "authProtocol", why: shape},
+		{in: "clientFor", says: "%w: version", why: shape},
+		{in: "detailAt", why: "the text of the parser that read the file"},
+		{in: "findingAt", why: "only for an error that was made of no finding"},
+		{in: "invalidBPFFilter", why: "libpcap's words about the filter"},
+		{in: "missingDetails", why: shape},
+		{in: "payloadProblem", why: shape},
+		{in: "privProtocol", why: shape},
+		{in: "problem", why: shape},
+		{in: "validateFaultPayload", why: shape},
+		{in: "validateMaskPayload", why: shape},
+		{in: "validateQueryParam", why: "a query the page writes itself"},
+		{in: "validateRadioBindings", why: "no page starts a scenario with radios"},
+		{in: "validateReplayFilter", why: "libpcap's words about the filter"},
+		{in: "validateReplayRate", says: "rateMode must be", why: shape},
+		{in: "validateSimulationStartRequest", says: "either config_path", why: shape},
+		{in: "validateSimulationStartRequest", says: "session ID is required", why: shape},
+	}
+}
+
+// findingsNotWordedYet is how many findings of a file, under internal, have no code
+// yet. A new one gets a code, so a number here only goes down.
+func findingsNotWordedYet() map[string]int {
+	return map[string]int{
+		"api/config_diagnostics.go":           3,
+		"api/config_ops.go":                   1,
+		"api/devices_helpers.go":              1,
+		"api/devices_validation.go":           4,
+		"api/handlers_draft_topology.go":      2,
+		"api/handlers_read.go":                1,
+		"api/handlers_scenario.go":            1,
+		"api/handlers_simulation.go":          1,
+		"api/handlers_walk_profile_create.go": 1,
+	}
+}
+
+// findingKinds are the errors whose text is a finding, by package. One made of them
+// without a finding would reach the page in English.
+func findingKinds() map[string][]string {
+	return map[string][]string{
+		"walkcapture": {"ErrInvalidRequest"},
+		"content": {
+			"ErrBundleTooLarge", "ErrEntryTooLarge", "ErrPathEscape", "ErrUnknownKind", "ErrUnsupportedType",
+		},
+		"capture": {"ErrFileTooSmall", "ErrInvalidMagicNumber", "errSnoopRecord", "errSnoopShort", "errSnoopVersion"},
+	}
+}
+
+// bareFinding is what a finding made without a code says: an apierr.Detail with a
+// Reason, or an error of a kind that is a finding.
+func bareFinding(pkg string, node ast.Node) (ast.Expr, bool) {
+	switch node := node.(type) {
+	case *ast.CompositeLit:
+		// Without a type of its own it is an element of a list, and pkg api has no other
+		// lists with a Reason.
+		if name, ok := selects(node.Type, "apierr"); ok && name == "Detail" || node.Type == nil && pkg == "api" {
+			return reasonIn(node)
+		}
+	case *ast.CallExpr:
+		name, ok := selects(node.Fun, "fmt")
+		if ok && name == "Errorf" && slices.ContainsFunc(node.Args, func(arg ast.Expr) bool {
+			kind, isName := arg.(*ast.Ident)
+			return isName && slices.Contains(findingKinds()[pkg], kind.Name)
+		}) {
+			return node.Args[0], true
+		}
+	}
+	return nil, false
+}
+
+func reasonIn(literal *ast.CompositeLit) (ast.Expr, bool) {
+	for _, element := range literal.Elts {
+		pair, isPair := element.(*ast.KeyValueExpr)
+		if !isPair {
+			continue
+		}
+		if key, isName := pair.Key.(*ast.Ident); isName && key.Name == "Reason" {
+			return pair.Value, true
+		}
+	}
+	return nil, false
+}
+
+// A finding that a person can meet has a code, so that the page can word it.
+func TestFindingsHaveACode(t *testing.T) {
+	known := englishFindings()
+	used := make([]bool, len(known))
+	bare := map[string]int{}
+	eachNode(t, func(file, pkg, in string, node ast.Node) {
+		reason, ok := bareFinding(pkg, node)
+		if !ok || strings.HasPrefix(file, "i18n/") {
+			return
+		}
+		text := says(t, reason)
+		if i := slices.IndexFunc(known, func(e englishRefusal) bool {
+			return e.in == in && strings.HasPrefix(text, e.says)
+		}); i >= 0 {
+			used[i] = true
+			return
+		}
+		bare[file]++
+	})
+	want := findingsNotWordedYet()
+	for _, file := range slices.Sorted(maps.Keys(bare)) {
+		if bare[file] != want[file] {
+			t.Errorf("%s has %d findings without a code, want %d", file, bare[file], want[file])
+		}
+	}
+	for file, count := range want {
+		if bare[file] == 0 {
+			t.Errorf("%s has no finding without a code left, and the list says %d", file, count)
+		}
+	}
+	if t.Failed() {
+		t.Log("Make a finding with i18n.Found….At or Err, or name it in englishFindings if only a " +
+			"program can cause it. Lower a number that is too high.")
+	}
+	for i, e := range known {
+		if !used[i] {
+			t.Errorf("no finding is %+v", e)
+		}
+	}
+}
+
+// What a finding is given are the values that its text names.
+func TestFindingsCarryTheirValues(t *testing.T) {
+	codes := constantsOf(t, "../i18n/findings.go")
+	data, err := os.ReadFile("../i18n/locales/en/findings.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var texts map[string]string
+	if err = json.Unmarshal(data, &texts); err != nil {
+		t.Fatal(err)
+	}
+	made := map[string]bool{}
+	for _, found := range callsIn(t, func(string, *ast.CallExpr) bool { return true }) {
+		name, values, ok := findingMade(found.call)
+		if !ok {
+			continue
+		}
+		made[name] = true
+		var named []string
+		for _, match := range regexp.MustCompile(`\{\{(\w+)`).FindAllStringSubmatch(texts[codes[name]], -1) {
+			named = append(named, match[1])
+		}
+		slices.Sort(named)
+		if given := keysOf(t, values); !slices.Equal(given, slices.Compact(named)) {
+			t.Errorf("%s: %s gets the values %q, and its text names %q", found.file, name, given, named)
+		}
+	}
+	for name := range codes {
+		if !made[name] {
+			t.Errorf("nothing makes the finding %s", name)
+		}
+	}
+}
+
+// findingMade reads i18n.FoundX.At(field, values), i18n.FoundX.Err(kind, values) and
+// found(i18n.FoundX, values).
+func findingMade(call *ast.CallExpr) (string, ast.Expr, bool) {
+	if len(call.Args) != 2 {
+		return "", nil, false
+	}
+	if fn, ok := call.Fun.(*ast.Ident); ok && fn.Name == "found" {
+		name, constant := selects(call.Args[0], "i18n")
+		return name, call.Args[1], constant
+	}
+	method, ok := call.Fun.(*ast.SelectorExpr)
+	if !ok || method.Sel.Name != "At" && method.Sel.Name != "Err" {
+		return "", nil, false
+	}
+	name, constant := selects(method.X, "i18n")
+	return name, call.Args[1], constant
+}
