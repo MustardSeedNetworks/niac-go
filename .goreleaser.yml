@@ -194,7 +194,7 @@ nfpms:
       .
       NIAC is a network device simulator: ARP, DHCP, DNS, BGP, OSPF, SNMP and more,
       with a web UI for orchestrating simulated topologies.
-    license: BSL-1.1
+    license: BUSL-1.1
     section: net
     priority: optional
     formats:
@@ -279,6 +279,10 @@ nfpms:
       # removing the package removes it.
       - src: ./deploy/nfpm/niac.desktop
         dst: /usr/share/applications/niac.desktop
+        file_info:
+          mode: 0o644
+      - src: ./LICENSE
+        dst: /usr/share/doc/niac/LICENSE
         file_info:
           mode: 0o644
       - src: ./ui/public/favicon.svg
