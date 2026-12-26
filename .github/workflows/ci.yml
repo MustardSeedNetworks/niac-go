@@ -131,6 +131,15 @@ jobs:
           - 'internal/packwalks/walks/**'
           - 'internal/templates/builtin/**'
           - 'internal/**/testdata/**'
+          - 'configs/**'
+          - 'deploy/launchd/com.niac.plist'
+          - 'docs/PACK_WALKS.md'
+          - 'docs/AUTHORING_GUIDE.md'
+          - 'docs/examples/**'
+          - 'docs/man/**'
+          - 'docs/design/mib-module-coverage.md'
+          - 'ui/src/utils/filter/types.ts'
+          - 'ui/src/api/behavior-fault-types.ts'
         frontend:
           - 'ui/**'
           # The UI's tests read these.
@@ -1256,8 +1265,8 @@ jobs:
 
   # Merge-queue UI gate (UI-C-GATE-FLEET): every Storybook story's controls
   # and titles on the shared scale, and screenshots of the key pages, in
-  # English and Spanish at 1280px and 390px. Skipped on pull_request by the
-  # reusable workflow.
+  # English and Spanish at 1280px and 390px. A pull request runs it only when
+  # the UI changed.
   ui-visual:
     needs: [changes]
     if: github.event_name != 'pull_request' || needs.changes.outputs.frontend == 'true'

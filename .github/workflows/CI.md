@@ -43,8 +43,9 @@ the UI runs E2E Smoke alone. A PR gets feedback sooner and the full suite still 
 - In the merge queue `CI Complete` requires them to have succeeded. A skip there
   fails it, so a broken `if:` cannot let code land untested.
 - A PR that changes the CI definition or the E2E setup (`full_ci` in `ci.yml`)
-  runs the full suite, because nothing else tests those before the queue. A
-  changed spec alone does not.
+  runs the race detector and every browser shard, because nothing else tests those
+  before the queue. A changed spec alone does not. The macOS jobs and `wire-parity`
+  stay in the queue and the nightly run.
 - For any other PR, run the browser and race tests your change touches yourself.
   Add the `full-ci` label only after the queue has ejected the PR once. The label
   is read from the event, so close and reopen the PR after adding it.
@@ -96,6 +97,7 @@ by hand does not.
 | `label-sync.yml` | Sync label definitions |
 | `license-check.yml` | Verify dependency licenses |
 | `merge-queue-ejection.yml` | Stop a PR the merge queue keeps ejecting |
+| `nightly-start.yml` | Starts the nightly full suite, and reports a night without one |
 | `pr-hygiene.yml` | Title lint, PR body template, auto-labels |
 | `release-please.yml` | Automated version management and release PRs |
 | `release.yml` | goreleaser release builds, signing, SLSA provenance; publishes once the acceptance run on the draft's files passes |
