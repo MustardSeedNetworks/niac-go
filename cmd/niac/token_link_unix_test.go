@@ -174,8 +174,11 @@ func TestRootCommandsGoBackWithALinkedTokenFile(t *testing.T) {
 		t.Fatalf("before the update the token is answered with %d", status)
 	}
 
+	product := updatepolicy.Product()
+	// An update on macOS writes out the installed files. A NIAC on this Mac is not the test's.
+	product.DarwinBinary, product.LaunchdLabel = filepath.Join(t.TempDir(), "niac"), "niac.test"
 	updater := &update.Updater{
-		Product: updatepolicy.Product(), Verifier: swapNothing{}, Source: swapNothing{}, Method: swapNothing{},
+		Product: product, Verifier: swapNothing{}, Source: swapNothing{}, Method: swapNothing{},
 		DataDir: p.dataDir, LockDir: p.dataDir, Running: "0.1.0", GOARCH: "amd64",
 		Health: func(context.Context, string) error { return nil },
 	}

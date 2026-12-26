@@ -79,8 +79,11 @@ func newInstall(t *testing.T, fake fakeRelease) install {
 		t.Fatal(err)
 	}
 
+	product := updatepolicy.Product()
+	// An update on macOS writes out the installed files. A NIAC on this Mac is not the test's.
+	product.DarwinBinary, product.LaunchdLabel = filepath.Join(t.TempDir(), "niac"), "niac.test"
 	updater := &update.Updater{
-		Product: updatepolicy.Product(), Verifier: fake, Source: fake, Method: fake,
+		Product: product, Verifier: fake, Source: fake, Method: fake,
 		DataDir: dataDir, LockDir: dataDir, DataDirTrust: trust, Running: "0.1.0", GOARCH: "amd64",
 		Health: fake.health, HealthTimeout: 50 * time.Millisecond, Log: slog.New(slog.DiscardHandler),
 	}
