@@ -263,6 +263,11 @@ devices:
     type: ap
     vendor: Cisco
     snmp_agent: {community: lab, sysname: ap}
+    flow_export:
+      enabled: true
+      collectors: ["192.0.2.50:6343"]
+      format: sflow5
+      sampling: 500
     mac_suffix: 17
     vlan: 10
     interfaces:

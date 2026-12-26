@@ -388,7 +388,7 @@ func TestManyDevicesDoNotSendAtOnce(t *testing.T) {
 // Every other tick gets lost, for half an hour at the limit.
 func TestLostTicksDoNotPileUpFlows(t *testing.T) {
 	logs := recordLogs(t)
-	exporter := newFlowExporter(&Stack{}, nil)
+	exporter := newFlowExporter(&Stack{sampleExporter: &sampleExporter{}}, nil)
 	const each = 25
 	minute := slices.Repeat([]flows.Datagram{{Flows: each}}, config.MaxFlowsPerSecond*60/each)
 	exporting := &exportingDevice{device: &config.Device{FlowExportConfig: exportTo(flowCollector)}}

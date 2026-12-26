@@ -49,6 +49,7 @@ func (s *Stack) Start() error {
 	workers.Add("stack-babble", restart, s.babbleLoop)
 	workers.Add("stack-notifications", restart, s.notifications.Run)
 	workers.Add("stack-flow-export", restart, s.flowExporter.Run)
+	workers.Add("stack-sflow-export", restart, s.sampleExporter.Run)
 	if s.neighbors != nil {
 		workers.Add("stack-neighbor-cleanup", restart, s.neighborCleanupLoop)
 	}

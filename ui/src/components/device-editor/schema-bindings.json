@@ -109,6 +109,7 @@
   "devices[].flow_export.enabled": "components/device-editor/generated/sections.generated.ts",
   "devices[].flow_export.flows_per_second": "components/device-editor/generated/sections.generated.ts",
   "devices[].flow_export.format": "components/device-editor/generated/sections.generated.ts",
+  "devices[].flow_export.sampling": "components/device-editor/generated/sections.generated.ts",
   "devices[].ftp.allow_anonymous": "components/device-editor/generated/sections.generated.ts",
   "devices[].ftp.enabled": "components/device-editor/generated/sections.generated.ts",
   "devices[].ftp.system_type": "components/device-editor/generated/sections.generated.ts",

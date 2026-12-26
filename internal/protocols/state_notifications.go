@@ -60,6 +60,8 @@ type pendingNotification struct {
 	payload                     []byte
 	// flows marks exported flows, which wait for a neighbor on their own budget.
 	flows bool
+	// expires is when a datagram is too old to send. Most never are.
+	expires time.Time
 }
 
 type notificationNeighborResolution struct {
@@ -102,7 +104,7 @@ func (s *stackDatagramSender) Send(
 	sourcePort uint16,
 	payload []byte,
 ) error {
-	return s.sendDatagram(device, vlan, address, sourcePort, payload, false)
+	return s.sendDatagram(device, vlan, address, sourcePort, payload, false, time.Time{})
 }
 
 // flowDatagramSender sends flows the way notifications go.
@@ -115,7 +117,20 @@ func (s flowDatagramSender) Send(
 	sourcePort uint16,
 	payload []byte,
 ) error {
-	return s.sendDatagram(device, vlan, address, sourcePort, payload, true)
+	return s.sendDatagram(device, vlan, address, sourcePort, payload, true, time.Time{})
+}
+
+// sampleDatagramSender sends like flowDatagramSender, but not late.
+type sampleDatagramSender struct{ *stackDatagramSender }
+
+func (s sampleDatagramSender) Send(
+	device *config.Device,
+	vlan int,
+	address string,
+	sourcePort uint16,
+	payload []byte,
+) error {
+	return s.sendDatagram(device, vlan, address, sourcePort, payload, true, s.now().Add(sampleWait))
 }
 
 func (s *stackDatagramSender) sendDatagram(
@@ -125,6 +140,7 @@ func (s *stackDatagramSender) sendDatagram(
 	sourcePort uint16,
 	payload []byte,
 	flows bool,
+	expires time.Time,
 ) error {
 	vlan = s.notificationWireVLAN(vlan)
 	destination, port, err := parseNotificationReceiver(address)
@@ -134,7 +150,7 @@ func (s *stackDatagramSender) sendDatagram(
 	return s.sendNotificationIntent(pendingNotification{
 		originDevice: device, vlan: vlan, destination: destination,
 		sourcePort: sourcePort, destinationPort: port, payload: append([]byte(nil), payload...),
-		flows: flows,
+		flows: flows, expires: expires,
 	}, false)
 }
 

@@ -137,16 +137,8 @@ func splitPort(device Device, ports []Port, index int, count uint64) []Flow {
 	port := &ports[index]
 	octets := flowOctets(port)
 	flows := make([]Flow, 0, count)
-	firstPort := hash(device.Name, port.Index, "port") % clientPorts
 	for n := range count {
-		flow := conversation(device, ports, index, n)
-		client := uint16(firstClientPort + (firstPort+n)%clientPorts)
-		if flow.SourcePort == 0 {
-			flow.SourcePort = client
-		} else {
-			flow.DestinationPort = client
-		}
-		flows = append(flows, flow)
+		flows = append(flows, Conversation(device, ports, index, n))
 	}
 
 	// The first conversation is the largest and the others fall off behind it.
@@ -174,8 +166,21 @@ func flowOctets(port *Port) uint64 {
 	return max(unicast, framing+port.InUnicast*smallestPacket) - framing
 }
 
-// conversation is everything about one flow that does not depend on how much
-// was counted. The client's port is left at zero.
+// Conversation is the nth conversation that comes in through ports[index], and
+// the same one every time. It leaves out how much was counted.
+func Conversation(device Device, ports []Port, index int, n uint64) Flow {
+	flow := conversation(device, ports, index, n)
+	firstPort := hash(device.Name, ports[index].Index, "port") % clientPorts
+	client := uint16(firstClientPort + (firstPort+n)%clientPorts)
+	if flow.SourcePort == 0 {
+		flow.SourcePort = client
+	} else {
+		flow.DestinationPort = client
+	}
+	return flow
+}
+
+// conversation leaves the client's port at zero.
 func conversation(device Device, ports []Port, index int, n uint64) Flow {
 	port := &ports[index]
 	seed := func(what string) uint64 { return hash(device.Name, port.Index, what+strconv.FormatUint(n, 10)) }

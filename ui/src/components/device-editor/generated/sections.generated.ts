@@ -2023,26 +2023,35 @@ export const DEVICE_SECTIONS: readonly SectionDescriptor[] = [
       {
         "name": "collectors",
         "title": "Collectors",
-        "description": "Collectors are endpoints as \"address:port\", for example 10.10.0.9:2055.\nEach is one host. Collectors usually take NetFlow on 2055 and IPFIX on\n4739.",
+        "description": "Collectors are endpoints as \"address:port\", for example 10.10.0.9:2055.\nEach is one host. Collectors usually take NetFlow on 2055, IPFIX on 4739\nand sFlow(R) on 6343.",
         "kind": "scalarList",
         "itemKind": "string"
       },
       {
         "name": "format",
         "title": "Format",
-        "description": "Format is netflow9, the default, or ipfix.",
+        "description": "Format is netflow9, the default, ipfix or sflow5, which is sFlow(R)\nversion 5. sFlow is a registered trademark of InMon Corp.",
         "kind": "enum",
         "options": [
           "netflow9",
-          "ipfix"
+          "ipfix",
+          "sflow5"
         ]
       },
       {
         "name": "flows_per_second",
         "title": "Flows per second",
-        "description": "FlowsPerSecond is about how many flows the device exports. Omit for the\ndefault, 10. All devices of a simulation together send at most 1000.",
+        "description": "FlowsPerSecond is about how many flows the device exports. Omit for the\ndefault, 10. All devices of a simulation together send at most 1000. Not\nfor sflow5.",
         "minimum": 1,
         "maximum": 1000,
+        "kind": "integer"
+      },
+      {
+        "name": "sampling",
+        "title": "Sampling",
+        "description": "Sampling is one sample in how many packets sflow5 takes at first. Omit\nfor the default, 1000. It doubles while a simulation would send more than\n1000 samples a second.",
+        "minimum": 1,
+        "maximum": 1000000,
         "kind": "integer"
       }
     ],
