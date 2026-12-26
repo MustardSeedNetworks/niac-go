@@ -3,10 +3,11 @@ import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { after, before, test } from 'node:test';
+import { after, before, mock, test } from 'node:test';
 import {
   actionPin,
   commitsBetween,
+  fetchPatiently,
   installReleasePlease,
   pinnedVersions,
   pullRequestNumber,
@@ -161,4 +162,46 @@ test('refuses a lockfile without the parser', () => {
     packages: { 'node_modules/release-please': { version: '17.6.0' } },
   });
   assert.throws(() => versionsFromLock(lock), /@conventional-commits\/parser/);
+});
+
+function answers(...given: (number | Error)[]): { waits: number[]; get: () => Promise<Response> } {
+  const waits: number[] = [];
+  const fetched = mock.method(globalThis, 'fetch', () => {
+    const next = given.shift() ?? new Error('asked too often');
+    return next instanceof Error
+      ? Promise.reject(next)
+      : Promise.resolve(new Response('found', { status: next }));
+  });
+  const wait = (ms: number): Promise<void> => {
+    waits.push(ms);
+    return Promise.resolve();
+  };
+  const get = (): Promise<Response> =>
+    fetchPatiently('the file', 'https://example.invalid/', {}, wait).finally(() =>
+      fetched.mock.restore(),
+    );
+  return { waits, get };
+}
+
+test('a download that fails for a moment is tried again', async () => {
+  const { waits, get } = answers(503, new TypeError('fetch failed'), 429, 200);
+  assert.equal(await (await get()).text(), 'found');
+  assert.deepEqual(waits, [5000, 10000, 15000]);
+});
+
+test('a download that keeps failing ends with its status', async () => {
+  const { get } = answers(500, 502, 503, 504);
+  await assert.rejects(get, /fetching the file: HTTP 504/);
+});
+
+test('a network that stays down ends with its error', async () => {
+  const down = new TypeError('fetch failed');
+  const { get } = answers(down, down, down, down);
+  await assert.rejects(get, /fetching the file: fetch failed/);
+});
+
+test('a download that is refused for good is not tried again', async () => {
+  const { waits, get } = answers(404);
+  await assert.rejects(get, /fetching the file: HTTP 404/);
+  assert.deepEqual(waits, []);
 });

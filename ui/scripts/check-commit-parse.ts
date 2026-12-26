@@ -22,6 +22,7 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { pathToFileURL } from 'node:url';
 
 const workflowPath = join(import.meta.dirname, '../../.github/workflows/release-please.yml');
@@ -94,17 +95,42 @@ export function pullRequestNumber(message: string): number | undefined {
   return found ? Number(found[1]) : undefined;
 }
 
+const retryAfterMs = [5000, 10000, 15000];
+
+// A red check throws a PR out of the merge queue, so a short outage at GitHub
+// is waited out. Any other refusal ends it at once.
+export async function fetchPatiently(
+  what: string,
+  url: string,
+  init: RequestInit = {},
+  wait: (ms: number) => Promise<unknown> = sleep,
+): Promise<Response> {
+  for (let tries = 0; ; tries += 1) {
+    const result = await fetch(url, init).catch((error: Error) => error);
+    if (result instanceof Response && result.ok) {
+      return result;
+    }
+    const failure = `fetching ${what}: ${result instanceof Error ? result.message : `HTTP ${result.status}`}`;
+    const passing = result instanceof Error || result.status === 429 || result.status >= 500;
+    const delay = retryAfterMs[tries];
+    if (!passing || delay === undefined) {
+      throw new Error(failure, { cause: result });
+    }
+    process.stderr.write(`${failure}; trying again in ${delay / 1000} s\n`);
+    await wait(delay);
+  }
+}
+
 export async function fetchPullRequest(
   repository: string,
   number: number,
   token: string,
 ): Promise<PullRequest> {
-  const response = await fetch(`https://api.github.com/repos/${repository}/pulls/${number}`, {
-    headers: { accept: 'application/vnd.github+json', authorization: `Bearer ${token}` },
-  });
-  if (!response.ok) {
-    throw new Error(`fetching ${repository}#${number}: HTTP ${response.status}`);
-  }
+  const response = await fetchPatiently(
+    `${repository}#${number}`,
+    `https://api.github.com/repos/${repository}/pulls/${number}`,
+    { headers: { accept: 'application/vnd.github+json', authorization: `Bearer ${token}` } },
+  );
   const pull = (await response.json()) as { body: string | null };
   return { number, body: pull.body ?? '' };
 }
@@ -125,12 +151,10 @@ export function unpairedOverride(body: string): boolean {
 
 export async function pinnedVersions(): Promise<Versions> {
   const pin = actionPin(readFileSync(workflowPath, 'utf8'));
-  const response = await fetch(
+  const response = await fetchPatiently(
+    'the release-please-action lockfile',
     `https://raw.githubusercontent.com/googleapis/release-please-action/${pin}/package-lock.json`,
   );
-  if (!response.ok) {
-    throw new Error(`fetching the release-please-action lockfile: HTTP ${response.status}`);
-  }
   return versionsFromLock(await response.text());
 }
 
