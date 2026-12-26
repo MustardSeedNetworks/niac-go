@@ -323,21 +323,25 @@ type StpConfig struct {
 	Enabled bool `yaml:"enabled,omitempty"`
 
 	// BridgePriority is the bridge priority; the lowest value in the segment
-	// wins the root election. Multiples of 4096.
-	BridgePriority uint16 `yaml:"bridge_priority,omitempty"`
+	// wins the root election, and 0 is the lowest. Omit for 32768.
+	BridgePriority *uint16 `yaml:"bridge_priority,omitempty" validate:"omitempty,oneof=0 4096 8192 12288 16384 20480 24576 28672 32768 36864 40960 45056 49152 53248 57344 61440"`
 
-	// HelloTime is the seconds between BPDUs.
-	HelloTime uint16 `yaml:"hello_time,omitempty"`
+	// HelloTime is the seconds between BPDUs. Like the other two times it
+	// applies to the whole tree when this device is the root; the other
+	// bridges use the root's. Omit for 2.
+	HelloTime uint16 `yaml:"hello_time,omitempty" validate:"omitempty,gte=1,lte=10" jsonschema:"minimum=1,maximum=10"`
 
-	// MaxAge is the seconds a BPDU stays valid.
-	MaxAge uint16 `yaml:"max_age,omitempty"`
+	// MaxAge is the seconds a BPDU stays valid. Omit for 20.
+	MaxAge uint16 `yaml:"max_age,omitempty" validate:"omitempty,gte=6,lte=40" jsonschema:"minimum=6,maximum=40"`
 
 	// ForwardDelay is the seconds a port spends in listening and learning.
-	ForwardDelay uint16 `yaml:"forward_delay,omitempty"`
+	// Omit for 15.
+	ForwardDelay uint16 `yaml:"forward_delay,omitempty" validate:"omitempty,gte=4,lte=30" jsonschema:"minimum=4,maximum=30"`
 
-	// Version selects the spanning-tree flavour, for example stp, rstp
-	// or mstp.
-	Version string `yaml:"version,omitempty"`
+	// Version is the protocol the device runs: stp (802.1D), rstp (802.1w) or
+	// mstp (802.1s), whose connected bridges form one region without further
+	// instances. Omit for stp.
+	Version string `yaml:"version,omitempty" validate:"omitempty,oneof=stp rstp mstp"`
 }
 
 // PoeConfig models the device as a power-sourcing switch, which is what a

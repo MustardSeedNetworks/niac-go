@@ -66,8 +66,10 @@ export function SchemaField({ field, path, value, onChange, suggestions }: Schem
       >
         <Select
           id={id}
-          value={typeof value === 'string' ? value : ''}
-          onChange={(e) => onChange(e.target.value)}
+          value={typeof value === 'string' || typeof value === 'number' ? value : ''}
+          onChange={(e) =>
+            onChange(field.options?.find((option) => String(option) === e.target.value) ?? '')
+          }
         >
           <option value="">{t('editor.fields.unset')}</option>
           {(field.options ?? []).map((option) => (

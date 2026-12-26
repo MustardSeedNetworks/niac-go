@@ -3,6 +3,8 @@ package config
 import (
 	"errors"
 	"net"
+
+	"github.com/MustardSeedNetworks/niac-go/internal/converter"
 )
 
 // Sentinel errors for configuration validation.
@@ -505,12 +507,34 @@ type TTLConfig struct {
 
 // STPConfig holds STP (Spanning Tree Protocol) configuration.
 type STPConfig struct {
-	Enabled        bool
-	BridgePriority uint16 // 0-61440 in increments of 4096 (default: 32768)
+	Enabled bool
+	// BridgePriority is 0-61440 in steps of 4096, or nil when it is not set: 0
+	// makes a root bridge, so it cannot stand for that.
+	BridgePriority *uint16
 	HelloTime      uint16 // seconds (default: 2)
 	MaxAge         uint16 // seconds (default: 20)
 	ForwardDelay   uint16 // seconds (default: 15)
-	Version        string // "stp", "rstp", "mstp" (default: "stp")
+	Version        string // one of the STPVersion values (default: STPVersionClassic)
+}
+
+// The spanning-tree versions a device can run.
+const (
+	STPVersionClassic  = "stp"
+	STPVersionRapid    = "rstp"
+	STPVersionMultiple = "mstp"
+)
+
+// Priority is the authored bridge priority, or the default without one.
+func (c *STPConfig) Priority() uint16 {
+	if c == nil || c.BridgePriority == nil {
+		return DefaultSTPBridgePriority
+	}
+	return *c.BridgePriority
+}
+
+// Validate refuses the settings that loading a document refuses.
+func (c *STPConfig) Validate() error {
+	return converter.ValidateStp(stpToYAML(c))
 }
 
 // PoEConfig holds the power-sourcing-equipment budget served as

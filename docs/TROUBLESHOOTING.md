@@ -173,15 +173,17 @@ devices:
 
 ## Validation Failures
 
-### Error: "Bridge priority must be multiple of 4096"
+### Error: "bridge_priority: 5000 is not one of [0 4096 …]"
 
 **Symptom:**
 
 ```text
-Error: STP bridge_priority must be multiple of 4096 (0-61440)
+configuration is invalid:
+  - Config.devices[0].stp.bridge_priority: 5000 is not one of [0 4096 8192 … 61440]
 ```
 
-**Cause:** STP bridge priority has specific valid values.
+**Cause:** Spanning tree allows only multiples of 4096, from 0 to 61440. The
+lowest one becomes the root bridge.
 
 **Solution:**
 
@@ -192,8 +194,7 @@ stp:
 
 # ✅ Correct (valid values)
 stp:
-  bridge_priority: 4096   # Root bridge
-  # or 8192, 12288, 16384, 20480, 24576, 28672, 32768, etc.
+  bridge_priority: 4096   # or 0, 8192, 12288 and so on
 ```
 
 ### Error: "Port-channel member already in use"

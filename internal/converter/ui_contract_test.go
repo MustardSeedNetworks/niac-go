@@ -52,7 +52,7 @@ func TestUIDeviceContractParses(t *testing.T) {
 		{"dns.forward_records", len(d.DNS.ForwardRecords), 1},
 		{"lldp.system_description", d.Lldp.SystemDescription, "contract lldp"},
 		{"cdp.platform", d.Cdp.Platform, "contract-platform"},
-		{"stp.bridge_priority", d.Stp.BridgePriority, uint16(32768)},
+		{"stp.bridge_priority", *d.Stp.BridgePriority, uint16(32768)},
 		{"http.server_name", d.HTTP.ServerName, "contract-httpd"},
 		{"ftp.welcome_banner", d.Ftp.WelcomeBanner, "line one\nline two"},
 		{"netbios.name", d.Netbios.Name, "CONTRACTSW1"},

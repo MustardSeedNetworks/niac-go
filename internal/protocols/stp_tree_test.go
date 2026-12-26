@@ -20,10 +20,15 @@ const (
 	dot1dStpPortDesigCost     = "1.3.6.1.2.1.17.2.15.1.7."
 )
 
+// stpBridge authors a priority of 0 as none, so that the default applies.
 func stpBridge(name, mac string, priority uint16, trunks ...config.TrunkPort) config.Device {
+	var authored *uint16
+	if priority != 0 {
+		authored = &priority
+	}
 	device := config.Device{
 		Name: name, Type: "switch", MACAddress: mustMAC(mac),
-		STPConfig:  &config.STPConfig{Enabled: true, BridgePriority: priority},
+		STPConfig:  &config.STPConfig{Enabled: true, BridgePriority: authored},
 		TrunkPorts: trunks,
 		SNMPConfig: config.SNMPConfig{Community: "public"},
 	}
@@ -113,6 +118,10 @@ func TestElectSpanningTree(t *testing.T) {
 				}
 				if expected.upstream != "" {
 					wanted.upstream = stpBridgeID(byName[expected.upstream])
+				}
+				// The rest is about MST regions, which have their own test.
+				got = stpPosition{
+					root: got.root, cost: got.cost, rootInterface: got.rootInterface, upstream: got.upstream,
 				}
 				if got != wanted {
 					t.Errorf("%s = %+v, want %+v", name, got, wanted)

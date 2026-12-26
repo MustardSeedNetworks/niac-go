@@ -5,7 +5,10 @@ package integration
 import (
 	"bytes"
 	"context"
+	"crypto/tls"
+	"crypto/x509"
 	"net"
+	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -130,7 +133,7 @@ func privateEnv(home string) []string {
 }
 
 // startRealDaemon launches `niac daemon` on a free loopback port with the
-// interface approved by flag, waits until it accepts connections, and stops it
+// interface approved by flag, waits until it answers requests, and stops it
 // when the test ends. It returns the API base URL.
 func startRealDaemon(t *testing.T, niac string, env []string, certDir, iface string) string {
 	t.Helper()
@@ -187,8 +190,7 @@ func launchRealDaemon(
 			t.Fatalf("daemon exited during start:\n%s", logs.String())
 		default:
 		}
-		if conn, dialErr := net.DialTimeout("tcp", addr, time.Second); dialErr == nil {
-			_ = conn.Close()
+		if answers(addr, filepath.Join(certDir, "server.crt")) {
 			return "https://" + addr, func() {
 				_ = daemon.Process.Kill()
 				<-exited
@@ -196,9 +198,34 @@ func launchRealDaemon(
 		}
 		time.Sleep(100 * time.Millisecond)
 	}
-	t.Fatalf("daemon never listened on %s:\n%s", addr, logs.String())
+	t.Fatalf("daemon never answered on %s:\n%s", addr, logs.String())
 
 	return "", nil
+}
+
+// answers reports whether the daemon serves requests at addr. An open port is
+// not enough: it takes connections before the daemon has published the
+// credential the command line needs.
+func answers(addr, certFile string) bool {
+	certPEM, err := os.ReadFile(certFile)
+	if err != nil {
+		return false
+	}
+	roots := x509.NewCertPool()
+	roots.AppendCertsFromPEM(certPEM)
+	client := &http.Client{
+		Timeout: time.Second,
+		Transport: &http.Transport{
+			DisableKeepAlives: true,
+			TLSClientConfig:   &tls.Config{MinVersion: tls.VersionTLS13, RootCAs: roots},
+		},
+	}
+	resp, err := client.Get("https://" + addr + "/health/live")
+	if err != nil {
+		return false
+	}
+	_ = resp.Body.Close()
+	return resp.StatusCode == http.StatusOK
 }
 
 // runNiac runs one CLI command and returns its stdout, failing the test with

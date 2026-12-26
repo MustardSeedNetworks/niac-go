@@ -228,15 +228,22 @@ stp:
 | `hello_time` | integer | No | 2 | BPDU interval (seconds) |
 | `max_age` | integer | No | 20 | BPDU max age (seconds) |
 | `forward_delay` | integer | No | 15 | Forward delay (seconds) |
-| `version` | string | No | "rstp" | STP version |
+| `version` | string | No | "stp" | The protocol the device runs: `stp` (802.1D), `rstp` (802.1w) or `mstp` (802.1s) |
 
 #### Constraints
 
-- `bridge_priority`: 0-61440, increments of 4096
+- `bridge_priority`: 0-61440, increments of 4096; the lowest value becomes the root, and 0 is the lowest
 - `hello_time`: 1-10 seconds
-- `max_age`: 6-40 seconds (must be >= 2 * (hello_time + 1))
-- `forward_delay`: 4-30 seconds (must be >= (max_age / 2) + 1)
+- `max_age`: 6-40 seconds. The standard asks for at least 2 * (`hello_time` + 1)
+- `forward_delay`: 4-30 seconds. The standard asks for at least (`max_age` / 2) + 1
+- The three times of the root bridge apply to the whole tree. NIAC does not check
+  the two rules of the standard that relate them to each other
 - `version`: "stp", "rstp", or "mstp"
+
+With `mstp`, bridges that are linked to each other form one region with an empty
+name and revision 0. Every VLAN belongs to the internal instance; there are no
+further instances. `dot1dStpVersion` answers `rstpOperation(2)` for `rstp` and
+`mstp`, because RSTP-MIB has no value for `mstp`.
 
 ### DHCP (DHCPv4)
 
@@ -667,7 +674,7 @@ trunk_ports:
 | hello_time | 2 seconds |
 | max_age | 20 seconds |
 | forward_delay | 15 seconds |
-| version | "rstp" |
+| version | "stp" |
 
 ### Network Protocols
 

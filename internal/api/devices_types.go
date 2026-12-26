@@ -132,7 +132,7 @@ type NetBIOSResponse struct {
 // STPResponse represents STP configuration.
 type STPResponse struct {
 	Enabled  bool   `json:"enabled"`
-	Priority uint16 `json:"priority,omitempty"`
+	Priority uint16 `json:"priority"`
 }
 
 // SSHConfigRequest is the SSH configuration accepted and returned by device CRUD.
