@@ -51,12 +51,12 @@ type FDPRequest struct {
 
 // STPRequest is the editable STP subset accepted by device CRUD.
 type STPRequest struct {
-	Enabled        bool   `json:"enabled"`
-	Version        string `json:"version,omitempty"`
-	BridgePriority uint16 `json:"bridgePriority,omitempty"`
-	HelloTime      uint16 `json:"helloTime,omitempty"`
-	MaxAge         uint16 `json:"maxAge,omitempty"`
-	ForwardDelay   uint16 `json:"forwardDelay,omitempty"`
+	Enabled        bool    `json:"enabled"`
+	Version        string  `json:"version,omitempty"`
+	BridgePriority *uint16 `json:"bridgePriority,omitempty"`
+	HelloTime      uint16  `json:"helloTime,omitempty"`
+	MaxAge         uint16  `json:"maxAge,omitempty"`
+	ForwardDelay   uint16  `json:"forwardDelay,omitempty"`
 }
 
 // DHCPLeaseRequest is one static DHCP lease assignment.

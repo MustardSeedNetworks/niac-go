@@ -1340,7 +1340,7 @@ const protocolItems: HelpItem[] = [
     category: 'protocols',
     summary: 'Spanning Tree Protocol — loop prevention BPDUs.',
     techDesc:
-      'Emits BPDUs every hello-time (2s by default) to 01:80:c2:00:00:00. The BPDUs are those of classic STP (802.1D). Bridge priority + bridge ID drive root election; per-port roles (root, designated, alternate, backup) are derived.',
+      'Emits BPDUs every hello-time (2s by default) to 01:80:c2:00:00:00. `version` picks the protocol: classic STP (802.1D), RSTP (802.1w) or MSTP (802.1s, one region without further instances). The lowest bridge priority, then the lowest MAC address, wins the root election.',
     laymanDesc:
       'STP is what switches use to keep loops out of the network. NIAC can pretend to participate in STP so an STP-aware monitor sees the simulated switch.',
     whenToUse: 'Simulating switches in an STP-aware lab.',
@@ -1361,8 +1361,17 @@ const protocolItems: HelpItem[] = [
         type: 'integer',
         defaultValue: '32768',
         required: false,
-        description: 'Bridge priority. Lower wins root election. Must be a multiple of 4096.',
+        description:
+          'Bridge priority, a multiple of 4096 from 0 to 61440. The lowest wins the root election.',
         example: 'bridge_priority: 4096',
+      },
+      {
+        path: 'devices[].stp.version',
+        type: 'string (stp, rstp or mstp)',
+        defaultValue: 'stp',
+        required: false,
+        description: 'The spanning tree protocol the device runs.',
+        example: 'version: rstp',
       },
       {
         path: 'devices[].stp.hello_time',
@@ -1377,7 +1386,7 @@ const protocolItems: HelpItem[] = [
     examples: [
       {
         desc: 'Make this device root bridge',
-        command: '# devices[].stp: {enabled: true, bridge_priority: 4096}',
+        command: '# devices[].stp: {enabled: true, bridge_priority: 0}',
       },
     ],
     tips: [

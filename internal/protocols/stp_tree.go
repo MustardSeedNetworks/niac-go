@@ -11,13 +11,43 @@ import (
 
 // stpPosition is where one bridge sits in its spanning tree: the root it
 // agrees on, what it costs to reach it, and the port it reaches it through and
-// the bridge at the other end of that port (both zero on the root itself). The BPDUs a bridge originates and its dot1dStp
-// scalars both read this, so a consumer comparing the two sees one tree.
+// the bridge at the other end of that port (both zero on the root itself). The
+// BPDUs a bridge originates and its dot1dStp scalars both read this, so a
+// consumer comparing the two sees one tree.
 type stpPosition struct {
 	root          uint64
-	cost          uint32
+	cost          uint32    // to the root, without the links inside an MST region
+	age           uint16    // bridges between here and the root, a region being one
+	timers        stpTimers // the root's, which the whole tree uses
 	rootInterface string
 	upstream      uint64
+	upstreamCost  uint32
+
+	// The place inside an MST region, which the connected mstp bridges form.
+	regionalRoot uint64
+	internalCost uint32
+	internalHops uint8
+}
+
+func rootPosition(bridge *config.Device) stpPosition {
+	id := stpBridgeID(bridge)
+	return stpPosition{root: id, regionalRoot: id, timers: stpTimersOf(bridge)}
+}
+
+// below is the position of a bridge that reaches the root through a neighbor.
+func (p stpPosition) below(bridge, neighbor *config.Device, rootInterface string) stpPosition {
+	next := p
+	next.rootInterface = rootInterface
+	next.upstream, next.upstreamCost = stpBridgeID(neighbor), p.cost
+	if stpVersion(bridge) == STPVersionMSTP && stpVersion(neighbor) == STPVersionMSTP {
+		next.internalCost += snmp.STPPortPathCostDefault
+		next.internalHops = min(p.internalHops+1, mstMaxHops)
+		return next
+	}
+	next.cost += snmp.STPPortPathCostDefault
+	next.age = min(p.age+1, stpMaxSeconds)
+	next.regionalRoot, next.internalCost, next.internalHops = stpBridgeID(bridge), 0, 0
+	return next
 }
 
 func (p stpPosition) snmp() snmp.SpanningTreePosition {
@@ -25,16 +55,20 @@ func (p stpPosition) snmp() snmp.SpanningTreePosition {
 		Root:          binary.BigEndian.AppendUint64(nil, p.root),
 		Cost:          int(p.cost),
 		RootInterface: p.rootInterface,
+		HelloTime:     int(p.timers.hello),
+		MaxAge:        int(p.timers.maxAge),
+		ForwardDelay:  int(p.timers.forwardDelay),
 	}
 	if p.rootInterface != "" {
 		tree.Upstream = binary.BigEndian.AppendUint64(nil, p.upstream)
+		tree.UpstreamCost = int(p.upstreamCost)
 	}
 	return tree
 }
 
 type stpLink struct {
-	local  string
-	remote *config.Device
+	remote          *config.Device
+	remoteInterface string
 }
 
 // electSpanningTree runs the 802.1D election over the STP-enabled devices of
@@ -42,7 +76,8 @@ type stpLink struct {
 // connected set of bridges elects the lowest bridge ID as its root; every
 // other bridge takes the port on its cheapest path there, ties going to the
 // lower upstream bridge ID and then the lower local interface name. Every link
-// costs the same, the path cost dot1dStpPortPathCost reports.
+// costs the same, the path cost dot1dStpPortPathCost reports, except that the
+// links inside an MST region add nothing to the cost outside it.
 func electSpanningTree(devices []config.Device) map[*config.Device]stpPosition {
 	byName := make(map[string]*config.Device)
 	for i := range devices {
@@ -58,8 +93,8 @@ func electSpanningTree(devices []config.Device) map[*config.Device]stpPosition {
 			if !ok || trunk.FDBOnly || remote == device {
 				continue
 			}
-			links[device] = append(links[device], stpLink{local: trunk.Interface, remote: remote})
-			links[remote] = append(links[remote], stpLink{local: trunk.RemoteInterface, remote: device})
+			links[device] = append(links[device], stpLink{remote: remote, remoteInterface: trunk.RemoteInterface})
+			links[remote] = append(links[remote], stpLink{remote: device, remoteInterface: trunk.Interface})
 		}
 	}
 
@@ -74,47 +109,33 @@ func electSpanningTree(devices []config.Device) map[*config.Device]stpPosition {
 }
 
 // placeTree places every bridge reachable from root, which is the lowest
-// bridge ID of its component because bridges are visited in bridge ID order.
+// bridge ID of its component because bridges are visited in bridge ID order. A
+// bridge whose position improves offers its neighbors theirs again.
 func placeTree(root *config.Device, links map[*config.Device][]stpLink, positions map[*config.Device]stpPosition) {
-	rootID := stpBridgeID(root)
-	hops := map[*config.Device]uint32{root: 0}
-	order := []*config.Device{root}
-	for i := 0; i < len(order); i++ {
-		for _, link := range links[order[i]] {
-			if _, seen := hops[link.remote]; !seen {
-				hops[link.remote] = hops[order[i]] + 1
-				order = append(order, link.remote)
+	positions[root] = rootPosition(root)
+	for queue := []*config.Device{root}; len(queue) > 0; queue = queue[1:] {
+		upstream := queue[0]
+		for _, link := range links[upstream] {
+			offered := positions[upstream].below(link.remote, upstream, link.remoteInterface)
+			current, placed := positions[link.remote]
+			if !placed || offered.compare(current) < 0 {
+				positions[link.remote] = offered
+				queue = append(queue, link.remote)
 			}
-		}
-	}
-
-	positions[root] = stpPosition{root: rootID}
-	for _, bridge := range order[1:] {
-		link := rootLink(links[bridge], hops, hops[bridge]-1)
-		positions[bridge] = stpPosition{
-			root:          rootID,
-			cost:          hops[bridge] * snmp.STPPortPathCostDefault,
-			rootInterface: link.local,
-			upstream:      stpBridgeID(link.remote),
 		}
 	}
 }
 
-// rootLink picks the link towards the upstream bridge with the lowest bridge
-// ID one hop closer to the root.
-func rootLink(links []stpLink, hops map[*config.Device]uint32, upstreamHops uint32) *stpLink {
-	var best *stpLink
-	for i := range links {
-		link := &links[i]
-		if hops[link.remote] != upstreamHops {
-			continue
-		}
-		if best == nil || stpBridgeID(link.remote) < stpBridgeID(best.remote) ||
-			(link.remote == best.remote && link.local < best.local) {
-			best = link
-		}
-	}
-	return best
+// compare orders the positions one bridge can take, the better one first. The
+// bridges of an MST region settle on one regional root this way.
+func (p stpPosition) compare(other stpPosition) int {
+	return cmp.Or(
+		cmp.Compare(p.cost, other.cost),
+		cmp.Compare(p.regionalRoot, other.regionalRoot),
+		cmp.Compare(p.internalCost, other.internalCost),
+		cmp.Compare(p.upstream, other.upstream),
+		cmp.Compare(p.rootInterface, other.rootInterface),
+	)
 }
 
 func sortedByBridgeID(byName map[string]*config.Device) []*config.Device {
@@ -132,11 +153,6 @@ func stpEnabled(device *config.Device) bool {
 	return device.STPConfig != nil && device.STPConfig.Enabled && len(device.MACAddress) > 0
 }
 
-// stpBridgeID is the bridge priority in the top two octets over the bridge MAC.
 func stpBridgeID(device *config.Device) uint64 {
-	priority := uint16(stpDefaultBridgePri)
-	if device.STPConfig != nil && device.STPConfig.BridgePriority > 0 {
-		priority = device.STPConfig.BridgePriority
-	}
-	return makeBridgeID(priority, device.MACAddress)
+	return makeBridgeID(device.STPConfig.Priority(), device.MACAddress)
 }

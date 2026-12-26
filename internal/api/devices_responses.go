@@ -275,7 +275,7 @@ func buildSTPResponse(dev *config.Device) *STPResponse {
 	}
 	return &STPResponse{
 		Enabled:  true,
-		Priority: dev.STPConfig.BridgePriority,
+		Priority: dev.STPConfig.Priority(),
 	}
 }
 

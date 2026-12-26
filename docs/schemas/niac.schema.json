@@ -2597,23 +2597,52 @@
         },
         "bridge_priority": {
           "type": "integer",
-          "description": "BridgePriority is the bridge priority; the lowest value in the segment\nwins the root election. Multiples of 4096."
+          "enum": [
+            0,
+            4096,
+            8192,
+            12288,
+            16384,
+            20480,
+            24576,
+            28672,
+            32768,
+            36864,
+            40960,
+            45056,
+            49152,
+            53248,
+            57344,
+            61440
+          ],
+          "description": "BridgePriority is the bridge priority; the lowest value in the segment\nwins the root election, and 0 is the lowest. Omit for 32768."
         },
         "hello_time": {
           "type": "integer",
-          "description": "HelloTime is the seconds between BPDUs."
+          "maximum": 10,
+          "minimum": 1,
+          "description": "HelloTime is the seconds between BPDUs. Like the other two times it\napplies to the whole tree when this device is the root; the other\nbridges use the root's. Omit for 2."
         },
         "max_age": {
           "type": "integer",
-          "description": "MaxAge is the seconds a BPDU stays valid."
+          "maximum": 40,
+          "minimum": 6,
+          "description": "MaxAge is the seconds a BPDU stays valid. Omit for 20."
         },
         "forward_delay": {
           "type": "integer",
-          "description": "ForwardDelay is the seconds a port spends in listening and learning."
+          "maximum": 30,
+          "minimum": 4,
+          "description": "ForwardDelay is the seconds a port spends in listening and learning.\nOmit for 15."
         },
         "version": {
           "type": "string",
-          "description": "Version selects the spanning-tree flavour, for example stp, rstp\nor mstp."
+          "enum": [
+            "stp",
+            "rstp",
+            "mstp"
+          ],
+          "description": "Version is the protocol the device runs: stp (802.1D), rstp (802.1w) or\nmstp (802.1s), whose connected bridges form one region without further\ninstances. Omit for stp."
         }
       },
       "additionalProperties": false,

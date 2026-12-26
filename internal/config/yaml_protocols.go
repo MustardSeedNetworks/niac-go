@@ -644,8 +644,8 @@ func parseSTPConfig(yamlStp *converter.StpConfig) *STPConfig {
 		Version:        yamlStp.Version,
 	}
 	// Set defaults if not specified
-	if stpCfg.BridgePriority == 0 {
-		stpCfg.BridgePriority = DefaultSTPBridgePriority
+	if stpCfg.BridgePriority == nil {
+		stpCfg.BridgePriority = new(stpCfg.Priority())
 	}
 
 	if stpCfg.HelloTime == 0 {
@@ -661,7 +661,7 @@ func parseSTPConfig(yamlStp *converter.StpConfig) *STPConfig {
 	}
 
 	if stpCfg.Version == "" {
-		stpCfg.Version = "stp" // Default to STP
+		stpCfg.Version = STPVersionClassic
 	}
 
 	return stpCfg

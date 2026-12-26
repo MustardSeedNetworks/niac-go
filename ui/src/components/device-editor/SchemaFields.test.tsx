@@ -54,6 +54,14 @@ describe('SchemaSectionBody', () => {
     ]);
   });
 
+  it('writes a chosen number as a number, zero included', () => {
+    const state = renderSection('stp', { enabled: true });
+
+    fireEvent.change(screen.getByLabelText('Bridge priority'), { target: { value: '0' } });
+    expect(block(state.current).bridge_priority).toBe(0);
+    expect(screen.getByLabelText('Bridge priority')).toHaveValue('0');
+  });
+
   it('writes a scalar edit back into the authored document', () => {
     const state = renderSection('ssh', { enabled: true });
 

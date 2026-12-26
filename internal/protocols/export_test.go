@@ -513,17 +513,13 @@ func (h *STPHandler) MakeBridgeID(priority uint16, mac net.HardwareAddr) uint64 
 	return makeBridgeID(priority, mac)
 }
 
-// STPHandlerBridgePriority returns the bridge priority for testing.
-func (h *STPHandler) STPHandlerBridgePriority() uint16 { return h.bridgePriority }
-
 // STPSetDebugLevel exposes SetDebugLevel for testing.
 func (h *STPHandler) STPSetDebugLevel(level int) { h.SetDebugLevel(level) }
 
-// STPGetSTPParams exposes getSTPParams for testing.
-// Returns bridgePriority, helloTime, maxAge, forwardDelay.
+// STPGetSTPParams returns bridgePriority, helloTime, maxAge, forwardDelay.
 func (h *STPHandler) STPGetSTPParams(device *config.Device) (uint16, uint16, uint16, uint16) {
-	p := h.getSTPParams(device)
-	return p.bridgePriority, p.helloTime, p.maxAge, p.forwardDelay
+	timers := stpTimersOf(device)
+	return device.STPConfig.Priority(), timers.hello, timers.maxAge, timers.forwardDelay
 }
 
 // ---- DHCP unexported function exports ----

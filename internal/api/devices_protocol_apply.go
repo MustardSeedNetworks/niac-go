@@ -63,7 +63,7 @@ func parseIPList(ips []string) ([]net.IP, error) {
 // SSH/Syslog.
 func applyDiscoveryProtocolRequests(
 	dev *config.Device, lldp *LLDPRequest, cdp *CDPRequest, edp *EDPRequest, fdp *FDPRequest, stp *STPRequest,
-) {
+) error {
 	if lldp != nil {
 		dev.LLDPConfig = &config.LLDPConfig{
 			Enabled: lldp.Enabled, AdvertiseInterval: lldp.AdvertiseInterval, TTL: lldp.TTL,
@@ -98,7 +98,9 @@ func applyDiscoveryProtocolRequests(
 			Enabled: stp.Enabled, BridgePriority: stp.BridgePriority, HelloTime: stp.HelloTime,
 			MaxAge: stp.MaxAge, ForwardDelay: stp.ForwardDelay, Version: stp.Version,
 		}
+		return dev.STPConfig.Validate()
 	}
+	return nil
 }
 
 // applyDHCPRequest converts a DHCPRequest into config.DHCPConfig. Enabled

@@ -178,6 +178,8 @@ const (
 	dot1dStpBridgeHelloTime         = dot1dStp + ".13.0"
 	dot1dStpBridgeForwardDelay      = dot1dStp + ".14.0"
 
+	dot1dStpVersion = dot1dStp + ".16.0" // RSTP-MIB: 0=stpCompatible,2=rstp
+
 	// dot1dStpPortTable (1.3.6.1.2.1.17.2.15).
 	dot1dStpPortTable              = dot1dStp + ".15"
 	dot1dStpPortEntry              = dot1dStpPortTable + ".1"

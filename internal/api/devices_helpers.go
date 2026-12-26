@@ -316,7 +316,9 @@ func applyPartialDeviceUpdate(dev *config.Device, req DeviceUpdateRequest, base 
 		}
 	}
 	applyManagementRequests(dev, req.SSH, req.Syslog)
-	applyDiscoveryProtocolRequests(dev, req.LLDP, req.CDP, req.EDP, req.FDP, req.STP)
+	if err := applyDiscoveryProtocolRequests(dev, req.LLDP, req.CDP, req.EDP, req.FDP, req.STP); err != nil {
+		return err
+	}
 
 	serviceErr := applyServiceProtocolRequests(
 		dev, req.DHCP, req.DHCPv6, req.DNS, req.HTTP, req.FTP, req.NetBIOS,
@@ -598,7 +600,9 @@ func createDeviceFromRequest(req DeviceCreateRequest, base authoredBase) (*confi
 		}
 	}
 	applyManagementRequests(dev, req.SSH, req.Syslog)
-	applyDiscoveryProtocolRequests(dev, req.LLDP, req.CDP, req.EDP, req.FDP, req.STP)
+	if err := applyDiscoveryProtocolRequests(dev, req.LLDP, req.CDP, req.EDP, req.FDP, req.STP); err != nil {
+		return nil, err
+	}
 
 	serviceErr := applyServiceProtocolRequests(
 		dev, req.DHCP, req.DHCPv6, req.DNS, req.HTTP, req.FTP, req.NetBIOS,
