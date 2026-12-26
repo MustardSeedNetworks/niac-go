@@ -172,8 +172,8 @@
     "outcome": {
       "failed": "Last update failed, {{at}}.",
       "held": "Last automatic update skipped the release an administrator rolled back, {{at}}.",
-      "in_use": "Another copy of NIAC was running on this computer, so its data could not be changed. Stop that copy, then run the update again. Automatic updates try again next time.",
-      "in_use_process": "Another copy of NIAC was running on this computer (process {{process}}), so its data could not be changed. Stop that copy, then run the update again. Automatic updates try again next time.",
+      "in_use": "Another copy of NIAC was running on this computer, so its data could not be changed. Stop that copy, then try again. Automatic updates try again next time.",
+      "in_use_process": "Another copy of NIAC was running on this computer (process {{process}}), so its data could not be changed. Stop that copy, then try again. Automatic updates try again next time.",
       "installed": "Last update: {{from}} to {{to}}, {{at}}.",
       "reverted": "Rolled back from {{from}} to {{to}}, {{at}}.",
       "rollback_refused": "Roll back was refused, {{at}}.",
