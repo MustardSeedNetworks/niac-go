@@ -22,10 +22,10 @@ var hostReach = regexp.MustCompile(
 
 // macUninstall is the macOS uninstall script in a folder that stands in for a Mac's
 // file system: a copy that names only paths below it, with a stand-in for every command
-// that would reach the host itself.
-func macUninstall(t *testing.T) (root, script string) {
+// that would reach the host itself. It returns the folder and the script.
+func macUninstall(t *testing.T) (string, string) {
 	t.Helper()
-	root = t.TempDir()
+	root := t.TempDir()
 	for _, dir := range []string{"bin", "usr/local/bin", "usr/local/niac", "Library/LaunchDaemons", "Applications"} {
 		if err := os.MkdirAll(filepath.Join(root, dir), 0o700); err != nil {
 			t.Fatal(err)
