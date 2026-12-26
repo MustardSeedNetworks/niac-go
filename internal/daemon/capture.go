@@ -70,6 +70,9 @@ type standaloneCapture struct {
 func (d *Daemon) StartCapture(req api.CaptureRequest) error {
 	d.changes.Lock()
 	defer d.changes.Unlock()
+	if d.stopping.Load() {
+		return errStopping
+	}
 	d.mu.Lock()
 	defer d.mu.Unlock()
 

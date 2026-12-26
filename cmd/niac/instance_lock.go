@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"net/netip"
+	"runtime"
 
 	"github.com/MustardSeedNetworks/roots/pkg/instance"
 	"github.com/MustardSeedNetworks/roots/pkg/update"
@@ -51,6 +52,21 @@ func lockData(dataDir string, check func(string) error) (*instance.Lock, error) 
 		return nil, errors.Join(err, lock.Release())
 	}
 	return lock, nil
+}
+
+// releaseInstance gives the lock back at the end of a run that ended with err.
+// After daemon.ErrStillStopping this process may still write to the data
+// directory, so it keeps the lock and only its end gives it back.
+func releaseInstance(lock *instance.Lock, err error) {
+	if !errors.Is(err, daemon.ErrStillStopping) {
+		_ = lock.Release()
+		return
+	}
+	go func() {
+		// A lock that nothing refers to is closed by the garbage collector.
+		defer runtime.KeepAlive(lock)
+		select {}
+	}()
 }
 
 func checkWholeData(dataDir string) error {

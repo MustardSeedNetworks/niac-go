@@ -299,6 +299,13 @@ func TestStandaloneCaptureFailuresTellTheOperatorTheNextStep(t *testing.T) {
 			wantStatus: http.StatusNotFound, wantCode: apierr.NotFound, wantField: "interface",
 			wantMessage: "Interface eth0 was not found", wantHint: "niac list interfaces",
 		},
+		{
+			name: "the daemon refuses",
+			do: call(fakeCaptureController{startErr: apierr.New(apierr.Unavailable,
+				"NIAC is stopping.", "Try again later.")}, http.MethodPost, start),
+			wantStatus: http.StatusServiceUnavailable, wantCode: apierr.Unavailable,
+			wantMessage: "is stopping", wantHint: "Try again",
+		},
 	})
 }
 

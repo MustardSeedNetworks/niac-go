@@ -8,6 +8,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/MustardSeedNetworks/roots/pkg/apierr"
+
 	"github.com/MustardSeedNetworks/niac-go/internal/api"
 	"github.com/MustardSeedNetworks/niac-go/internal/storage"
 )
@@ -143,6 +145,46 @@ func TestAShutdownKeepsItsLimitWhileTheDiskIsSlow(t *testing.T) {
 				t.Errorf("saved sessions = %+v, %v; want the one that ran", state.Sessions, readErr)
 			}
 		})
+	}
+}
+
+// What waits behind a slow change when the shutdown begins must not start, and
+// save, a session in a daemon that is ending.
+func TestNothingStartsOnceAShutdownHasBegun(t *testing.T) {
+	d := slowDiskDaemon(t)
+	disk := slowDown(t, d)
+	start := func(id, iface string) <-chan error {
+		done := make(chan error, 1)
+		go func() {
+			done <- d.StartSimulation(api.SimulationRequest{
+				SessionID: id, Interface: iface, ConfigData: validRecoveryConfig,
+			})
+		}()
+		return done
+	}
+	first := start("first", "recovery0")
+	disk.waitForWrite(t)
+	waiting := start("waiting", "recovery1")
+	capturing := make(chan error, 1)
+	go func() { capturing <- d.StartCapture(api.CaptureRequest{Interface: "recovery1"}) }()
+
+	if err := shutdownIn(t, d, 100*time.Millisecond); !errors.Is(err, ErrStillStopping) {
+		t.Errorf("Shutdown = %v, want ErrStillStopping", err)
+	}
+	disk.resume()
+	if err := <-first; err != nil {
+		t.Errorf("the start that was being saved: %v", err)
+	}
+	for name, done := range map[string]<-chan error{"start": waiting, "capture": capturing} {
+		if refusal, ok := apierr.As(<-done); !ok || refusal.Message != errStopping.Message {
+			t.Errorf("the waiting %s: %v, want %v", name, refusal, errStopping)
+		}
+	}
+	d.changes.Lock()
+	defer d.changes.Unlock()
+	state, err := readRecoveryState(d.cfg.RecoveryPath)
+	if err != nil || len(state.Sessions) != 1 || state.Sessions[0].Request.SessionID != "first" {
+		t.Errorf("saved sessions = %+v, %v; want only the first", state.Sessions, err)
 	}
 }
 

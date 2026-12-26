@@ -7,6 +7,8 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/MustardSeedNetworks/roots/pkg/apierr"
+
 	"github.com/MustardSeedNetworks/niac-go/internal/logging"
 )
 
@@ -15,9 +17,17 @@ import (
 // open the same data directory again.
 var ErrStillStopping = errors.New("a simulation did not stop in time")
 
+// errStopping refuses a start in a daemon that is shutting down.
+var errStopping = apierr.New(apierr.Unavailable,
+	"NIAC is stopping, so nothing new can start.",
+	"Try again once NIAC is running again.")
+
 // Shutdown shuts the daemon down and returns by the end of ctx, however long the
 // disk takes to save the sessions.
 func (d *Daemon) Shutdown(ctx context.Context) error {
+	// Before waiting for d.changes: a start that waits for it as well must be
+	// refused, whichever of the two gets it first.
+	d.stopping.Store(true)
 	stopped := make(chan struct{})
 	go func() {
 		defer close(stopped)

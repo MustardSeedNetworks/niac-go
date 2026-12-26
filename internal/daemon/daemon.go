@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/MustardSeedNetworks/roots/pkg/ifpolicy"
@@ -161,6 +162,8 @@ type Daemon struct {
 	// restart carries an administrator's restart request to the process
 	// loop (RequestRestart).
 	restart chan struct{}
+	// stopping is set when Shutdown begins; nothing starts after it.
+	stopping atomic.Bool
 
 	// runLock is held while any simulation runs, so `niac update` waits for
 	// the operator to stop it (ADR 0012). Nil without a data directory.
@@ -569,6 +572,9 @@ func (d *Daemon) StartSimulation(req api.SimulationRequest) error {
 func (d *Daemon) startGeneration(req api.SimulationRequest, generation, configName string, recovering bool) error {
 	d.changes.Lock()
 	defer d.changes.Unlock()
+	if d.stopping.Load() {
+		return errStopping
+	}
 	return d.startGenerationLocked(req, generation, configName, recovering)
 }
 

@@ -348,7 +348,7 @@ func checkServicePlace(options *daemonOptions) error {
 	return checkStartedByHand(options)
 }
 
-func runDaemon(options *daemonOptions, info versionInfo) error {
+func runDaemon(options *daemonOptions, info versionInfo) (err error) {
 	logging.InitColors(true)
 
 	// Even before the lock, which is a file in the data directory.
@@ -368,7 +368,7 @@ func runDaemon(options *daemonOptions, info versionInfo) error {
 	if err != nil {
 		return err
 	}
-	defer func() { _ = lock.Release() }()
+	defer func() { releaseInstance(lock, err) }()
 
 	listenAddr := resolveDaemonListen(options)
 	token := resolveDaemonAPIToken(options)
@@ -507,6 +507,10 @@ var errRestart = errors.New("restart requested")
 // PID, so the service manager counts no restart and an upgraded binary is the
 // one that starts); where the platform cannot exec, it runs the daemon again in
 // this process.
+//
+// A shutdown that ran out of time (daemon.ErrStillStopping) is not restarted
+// here: the process ends with that error, which ends the unfinished work and
+// gives back the lock, and the service manager starts NIAC again.
 func runDaemonRestarting(options *daemonOptions, info versionInfo) error {
 	for {
 		err := runDaemon(options, info)

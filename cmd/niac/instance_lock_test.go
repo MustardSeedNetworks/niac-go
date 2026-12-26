@@ -2,6 +2,7 @@ package main
 
 import (
 	"errors"
+	"fmt"
 	"net/netip"
 	"os"
 	"path/filepath"
@@ -151,6 +152,34 @@ func beginUpdate(t *testing.T, dataDir string) {
 	attempt := []byte(`{"from":"1.0.0","to":"1.1.0"}`)
 	if err := os.WriteFile(filepath.Join(work, "attempt.json"), attempt, 0o600); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// After a shutdown that ran out of time, this process may still write.
+func TestTheLockStaysWhileTheDaemonIsStillStopping(t *testing.T) {
+	isolateDataDir(t)
+	dataDir := daemon.DefaultDataDir()
+	held := func() bool {
+		t.Helper()
+		_, running, err := instance.Probe(dataDir)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return running
+	}
+	lock, err := acquireInstanceLock()
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = lock.Release() })
+
+	releaseInstance(lock, fmt.Errorf("failed to shutdown daemon: %w", daemon.ErrStillStopping))
+	if !held() {
+		t.Error("the data directory is free while the daemon is still stopping")
+	}
+	releaseInstance(lock, errors.New("a request outlived the shutdown"))
+	if held() {
+		t.Error("the data directory is not free after the daemon has stopped")
 	}
 }
 

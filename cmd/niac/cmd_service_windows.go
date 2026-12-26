@@ -274,8 +274,15 @@ func openServiceLog(log *logging.ProcessLog) error {
 
 // serviceDaemon is a started daemon and the instance lock it holds.
 type serviceDaemon struct {
-	daemon *daemon.Daemon
+	daemon servingDaemon
 	lock   *instance.Lock
+}
+
+// servingDaemon is what the service needs of a *daemon.Daemon.
+type servingDaemon interface {
+	RestartRequested() <-chan struct{}
+	ServeFailed() <-chan error
+	Shutdown(ctx context.Context) error
 }
 
 // serveUntilStopped serves until the SCM asks the service to stop. Windows
@@ -399,7 +406,7 @@ func (s serviceDaemon) stop() error {
 	if err != nil {
 		logging.Errorf("Error during shutdown: %v", err)
 	}
-	_ = s.lock.Release()
+	releaseInstance(s.lock, err)
 	logging.Infof("NiAC daemon stopped")
 	return err
 }

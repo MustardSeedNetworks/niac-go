@@ -102,6 +102,9 @@ func (s *Server) handleStandaloneCaptureStart(w http.ResponseWriter, r *http.Req
 // captureStartFailure puts the controller's refusals on their own codes;
 // anything else is a fault inside the daemon.
 func captureStartFailure(err error, iface string) *apierr.Error {
+	if refusal, ok := apierr.As(err); ok {
+		return refusal
+	}
 	switch {
 	case errors.Is(err, ErrCaptureAlreadyRunning):
 		return apierr.Wrap(err, apierr.Conflict, "A standalone capture is already running.",
