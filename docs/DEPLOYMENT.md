@@ -474,7 +474,8 @@ the two modes have different things worth reloading without a restart:
   re-reads the attachment policy file, reloads the TLS certificate (open
   connections keep the one they started with) and rotates the API
   bearer-token set from the configured token file (or `NIAC_API_TOKEN`),
-  without dropping connections or restarting the simulation. See
+  without dropping connections or restarting the simulation. For the packaged
+  service, `sudo systemctl reload niac` sends it. See
   `cmd/niac/cmd_daemon.go`'s `handleSIGHUP`.
 - **Single-shot mode** (`niac daemon --once <interface> <config-file>`) — the
   same runtime with no listener, so there is nothing to rotate; it runs for

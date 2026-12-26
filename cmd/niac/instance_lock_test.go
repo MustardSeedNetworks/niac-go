@@ -335,6 +335,17 @@ func TestARefusedStartIsNotRepeated(t *testing.T) {
 	}
 }
 
+// The packaged service takes `systemctl reload`, which serves a renewed certificate.
+func TestThePackagedServiceCanBeReloaded(t *testing.T) {
+	unit, err := os.ReadFile(filepath.Join("..", "..", "deploy", "systemd", "niac.service"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(strings.ReplaceAll(string(unit), "\r\n", "\n"), "\nExecReload=/bin/kill -HUP $MAINPID\n") {
+		t.Error("niac.service has no ExecReload that sends SIGHUP")
+	}
+}
+
 // An update cut off by a power failure can leave the data of two versions.
 func TestNothingStartsOnHalfReplacedData(t *testing.T) {
 	isolateDataDir(t)
