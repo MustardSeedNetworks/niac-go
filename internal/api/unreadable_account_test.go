@@ -58,7 +58,8 @@ func TestAnUnreadableAccountIsNotTheEndOfASession(t *testing.T) {
 			!strings.Contains(rec.Body.String(), errAccountUnreadable.Message) {
 			t.Errorf("%s = %d %s, want 503 naming the account", what, rec.Code, rec.Body)
 		}
-		if strings.Contains(rec.Body.String(), h.server.cfg.DataDir) {
+		// JSON doubles the backslashes of a Windows path.
+		if strings.Contains(strings.ReplaceAll(rec.Body.String(), `\\`, `\`), h.server.cfg.DataDir) {
 			t.Errorf("%s tells where the store is: %s", what, rec.Body)
 		}
 		if set := rec.Result().Cookies(); len(set) != 0 {
