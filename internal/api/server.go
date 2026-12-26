@@ -803,12 +803,13 @@ func (s *Server) checkStartupPreconditions() error {
 // instead of disappearing into a background log.
 func (s *Server) startAPIListener() error {
 	ln, err := httpserver.Listen(context.Background(), httpserver.Config{
-		Addr:     s.cfg.Addr,
-		CertFile: s.cfg.CertFile,
-		KeyFile:  s.cfg.KeyFile,
-		CertDir:  s.cfg.CertDir,
-		Cert:     ServerCertOptions(),
-		Logger:   s.logger,
+		Addr:          s.cfg.Addr,
+		CertFile:      s.cfg.CertFile,
+		KeyFile:       s.cfg.KeyFile,
+		CertDir:       s.cfg.CertDir,
+		Cert:          ServerCertOptions(),
+		Logger:        s.logger,
+		BeforeServing: s.beforeServing,
 	})
 	if err != nil {
 		return fmt.Errorf("API server listen: %w", err)
@@ -823,13 +824,21 @@ func (s *Server) startAPIListener() error {
 	if err = s.account.EnablePasskeys(passkey.ConfigFor(s.cfg.PublicOrigin, port, passkeyDisplayName)); err != nil {
 		s.logger.Warn("Passkeys are off", "event", "auth.passkey.disabled", "error", err)
 	}
-	// Published before the first answer: a command that reaches this daemon
-	// finds the credential it needs.
-	if err = s.republishCLIToken(); err != nil {
-		return errors.Join(err, ln.Close())
+	s.serving, err = httpserver.Start(newSecureHTTPServer(ln.Addr().String(), s.loopbackHostGuard(s.apiHandler())), ln)
+	if err != nil {
+		return fmt.Errorf("API server start: %w", err)
 	}
-	s.serving = httpserver.Start(newSecureHTTPServer(ln.Addr().String(), s.loopbackHostGuard(s.apiHandler())), ln)
 	return nil
+}
+
+// beforeServing takes back the updater's mark, on the directory of
+// update.CLI.DataDir, and only then saves something there: the credential, which a
+// command that reaches this daemon has to find.
+func (s *Server) beforeServing() error {
+	if err := s.cfg.UpdateProduct.Answering(s.cfg.DataDir)(); err != nil {
+		return err
+	}
+	return s.republishCLIToken()
 }
 
 // SetDaemonController sets the daemon controller (for daemon mode).

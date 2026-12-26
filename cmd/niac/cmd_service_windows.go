@@ -172,7 +172,8 @@ func (s *serviceStart) endLate(ctx context.Context) error {
 // whyUndoNeverCame says what last, the last answer before undoPatience was over,
 // lets the service say.
 func whyUndoNeverCame(last error) string {
-	if last == nil || errors.Is(last, errUpdateUnfinished) || errors.Is(last, update.ErrStateMixed) {
+	if last == nil || errors.Is(last, update.ErrUnfinished) || errors.Is(last, update.ErrDataInUse) ||
+		errors.Is(last, update.ErrStateMixed) {
 		return "No update was finished in ten minutes"
 	}
 	return fmt.Sprintf("In ten minutes it could not tell whether an update is finished (%v)", last)

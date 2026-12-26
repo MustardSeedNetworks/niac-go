@@ -290,7 +290,7 @@ devices:
 			t.Errorf("%s walk = %q, want %q", name, got, want)
 		}
 	}
-	if got := merged.CapturePlayback.FileName; got != filepath.Join("two", "two.pcap") {
+	if got := merged.CapturePlayback.FileName; got != "two/two.pcap" {
 		t.Errorf("capture = %q, want it relative to the output", got)
 	}
 }

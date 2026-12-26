@@ -79,9 +79,12 @@ func newInstall(t *testing.T, fake fakeRelease) install {
 		t.Fatal(err)
 	}
 
+	product := updatepolicy.Product()
+	// An update on macOS writes out the installed files. A NIAC on this Mac is not the test's.
+	product.DarwinBinary, product.LaunchdLabel = filepath.Join(t.TempDir(), "niac"), "niac.test"
 	updater := &update.Updater{
-		Product: updatepolicy.Product(), Verifier: fake, Source: fake, Method: fake,
-		DataDir: dataDir, DataDirTrust: trust, Running: "0.1.0", GOARCH: "amd64",
+		Product: product, Verifier: fake, Source: fake, Method: fake,
+		DataDir: dataDir, LockDir: dataDir, DataDirTrust: trust, Running: "0.1.0", GOARCH: "amd64",
 		Health: fake.health, HealthTimeout: 50 * time.Millisecond, Log: slog.New(slog.DiscardHandler),
 	}
 	// As the update verb does.
@@ -428,6 +431,93 @@ func TestUndoneUpdateWithoutTheNewerStateDropsTheTokens(t *testing.T) {
 	}
 }
 
+// Without room for a copy of the newer state, the updater gives the live one. Tokens
+// made since the update still work then, and a removed one does not, whether or not
+// the undoing was cut short and begun again from a fresh copy of the older state.
+func TestUndoneUpdateWithoutACopyKeepsTheLiveTokens(t *testing.T) {
+	const live, room, mixed = "live", "copy", ""
+	const none = `{"tokens":[]}` + "\n"
+	newer := digestFile(t, "kept", "made-since")
+	for name, tc := range map[string]struct {
+		attempts [][]string // what the updater gives the hook, one after the other
+		live     string
+		replaced bool // the cut came when the older data were live already
+		want     string
+		dropped  bool
+	}{
+		"once":                              {attempts: [][]string{{live}}, live: newer, want: newer},
+		"cut short":                         {attempts: [][]string{{live}, {live}}, live: newer, want: newer},
+		"cut short, with room for a copy":   {attempts: [][]string{{live}, {room, live}}, live: newer, want: newer},
+		"cut short, without the copy again": {attempts: [][]string{{room, live}, {live}}, live: newer, want: newer},
+		"a token removed after the copy": {
+			attempts: [][]string{{live}, {room, live}}, live: digestFile(t, "kept"), want: digestFile(t, "kept"),
+		},
+		"cut short while the data were replaced": {
+			attempts: [][]string{{live}, {mixed}}, live: newer, want: none, dropped: true,
+		},
+		"cut short after a copy went live": {
+			attempts: [][]string{{room}, {room, live}}, live: newer, replaced: true, want: newer,
+		},
+		"cut short after the data went live without a copy": {
+			attempts: [][]string{{live}, {live}}, live: newer, replaced: true, want: newer,
+		},
+		// Only the log of the first attempt says that the tokens were dropped.
+		"cut short after an emptied file went live": {
+			attempts: [][]string{{live}, {live}}, live: "{", replaced: true, want: none,
+		},
+		"a file this release cannot read": {
+			attempts: [][]string{{live}, {live}}, live: "{", want: none, dropped: true,
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			i := newInstall(t, fakeRelease{})
+			i.write("tokens.json", tc.live)
+			i.record("tokens.json")
+			taken := install{t: t, dataDir: t.TempDir()}
+			taken.write("tokens.json", newer)
+			taken.record("tokens.json")
+			dirs := map[string]string{live: i.dataDir, room: taken.dataDir, mixed: ""}
+
+			var got string
+			var reported error
+			for _, given := range tc.attempts {
+				currents := make([]string, len(given))
+				for n, name := range given {
+					currents[n] = dirs[name]
+				}
+				got, reported = i.undo(digestFile(t, "kept", "removed"), currents)
+				if tc.replaced {
+					i.write("tokens.json", got)
+				}
+			}
+
+			if got != tc.want {
+				t.Errorf("token file = %s, want %s", got, tc.want)
+			}
+			if errors.Is(reported, updatepolicy.ErrTokensDropped) != tc.dropped {
+				t.Errorf("the update reports %v, want dropped tokens: %v", reported, tc.dropped)
+			}
+		})
+	}
+}
+
+// undo is one attempt to undo the update, in a new process as after a cut: it gives
+// the hook currents, one after the other, and a fresh copy of the older token file.
+// It returns the file the older release gets and what the update reports.
+func (i install) undo(older string, currents []string) (string, error) {
+	i.t.Helper()
+	finish := updatepolicy.Extend(i.t.Context(), i.updater)
+	prepared := install{t: i.t, dataDir: i.t.TempDir()}
+	prepared.write("tokens.json", older)
+	prepared.record("tokens.json")
+	for _, current := range currents {
+		if err := i.updater.AfterRestore(i.t.Context(), current, prepared.dataDir); err != nil {
+			i.t.Fatal(err)
+		}
+	}
+	return prepared.read("tokens.json"), finish()
+}
+
 // runTwice does what the updater does after a rollback that was cut short: it
 // runs the step on one copy with the newer state, and then with the live one.
 // An empty content is no token file. It returns the file the older release gets.
@@ -640,11 +730,11 @@ func TestTokenFileFollowsNoLinkOutOfTheDataDirectory(t *testing.T) {
 // Going back and the undoing of a failed update both finish when the token file is a
 // link out of the data directory, and the outcome says what became of it.
 func TestGoingBackFinishesWithALinkedTokenFile(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("no update begins there: TestUpdateWithALinkedTokenFileIsRefusedOnWindows")
+	}
 	for name, fails := range map[string]bool{"a rollback": false, "an update that fails": true} {
 		t.Run(name, func(t *testing.T) {
-			if !fails && runtime.GOOS == "windows" {
-				t.Skip("refused there: TestRollbackToALinkedTokenFileIsRefusedOnWindows")
-			}
 			i := newInstall(t, fakeRelease{})
 			i.linkTokenFile()
 			i.goBack(fails, func() {})
@@ -658,18 +748,17 @@ func TestGoingBackFinishesWithALinkedTokenFile(t *testing.T) {
 	}
 }
 
-// The Windows service does not start on data with a link in it, and roots does not
-// go back to such data either: it changes nothing and names the link.
-func TestRollbackToALinkedTokenFileIsRefusedOnWindows(t *testing.T) {
+// The Windows service does not start on data with a link in it, so an update there
+// could not be undone: it changes nothing and names the link.
+func TestUpdateWithALinkedTokenFileIsRefusedOnWindows(t *testing.T) {
 	if runtime.GOOS != "windows" {
 		t.Skip("only Windows refuses it")
 	}
 	i := newInstall(t, fakeRelease{})
 	i.linkTokenFile()
-	i.update()
 	i.updater.Method = staysUp{t: t}
-	if got, err := i.runRollback(); got != "" || err == nil || !strings.Contains(err.Error(), "tokens.json") {
-		t.Errorf("rollback = %q, %v; want a refusal that names the link", got, err)
+	if _, err := i.updater.Run(t.Context()); err == nil || !strings.Contains(err.Error(), "tokens.json") {
+		t.Errorf("Run = %v; want a refusal that names the link", err)
 	}
 	if info, err := os.Lstat(filepath.Join(i.dataDir, "tokens.json")); err != nil || info.Mode()&fs.ModeSymlink == 0 {
 		t.Errorf("tokens.json is no longer the link it was (%v)", err)

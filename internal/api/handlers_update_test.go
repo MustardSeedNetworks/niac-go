@@ -62,7 +62,8 @@ func useUpdatesWith(t *testing.T, server *Server, mirror *releaseMirror, setupCo
 		dataDir = t.TempDir()
 		server.cfg.DataDir = dataDir
 	}
-	checker, err := update.NewChecker(updatepolicy.Product(), dataDir, "1.2.3", setupComplete)
+	server.cfg.Version = "1.2.3"
+	checker, err := update.NewChecker(updatepolicy.Product(), dataDir, server.cfg.Version, setupComplete)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -462,7 +463,8 @@ func rollbackHarness(t *testing.T, point string) (*stepUpHarness, string, *int) 
 
 const (
 	keptUpdate = `{"version":"1.2.2","replacedBy":"1.2.3","at":"2026-12-14T03:00:00Z"}`
-	keptLater  = `{"version":"1.2.3","replacedBy":"1.2.4","at":"2026-12-15T03:00:00Z"}`
+	keptLater  = `{"version":"1.2.1","replacedBy":"1.2.3","at":"2026-12-15T03:00:00Z"}`
+	keptBefore = `{"version":"1.2.1","replacedBy":"1.2.2","at":"2026-12-13T03:00:00Z"}`
 )
 
 // TestUpdateRollback: an administrator can take a kept update back, with updates
@@ -500,6 +502,7 @@ func TestUpdateRollbackRefused(t *testing.T) {
 	}{
 		{"needs a step-up", keptUpdate, false, false, http.StatusForbidden},
 		{"nothing kept", "", true, false, http.StatusConflict},
+		{"another release installed by hand since", keptBefore, true, false, http.StatusConflict},
 		{"a running simulation", keptUpdate, true, true, http.StatusConflict},
 		{"another version kept since the page was loaded", keptLater, true, false, http.StatusConflict},
 		{"a damaged record", "{", true, false, http.StatusInternalServerError},
@@ -524,7 +527,7 @@ func TestUpdateRollbackNamesTheVersion(t *testing.T) {
 		`{"version":"1.2.2"}`: http.StatusConflict,
 		`{}`:                  http.StatusConflict,
 		"":                    http.StatusBadRequest,
-		`{"version":"1.2.3"}`: http.StatusAccepted,
+		`{"version":"1.2.1"}`: http.StatusAccepted,
 	} {
 		t.Run(body, func(t *testing.T) {
 			h, dataDir, _ := rollbackHarness(t, keptLater)
@@ -534,7 +537,7 @@ func TestUpdateRollbackNamesTheVersion(t *testing.T) {
 			if rec.Code != wantStatus {
 				t.Fatalf("status = %d, want %d; body=%s", rec.Code, wantStatus, rec.Body)
 			}
-			if wantStatus == http.StatusConflict && !strings.Contains(rec.Body.String(), "go back to 1.2.3 now") {
+			if wantStatus == http.StatusConflict && !strings.Contains(rec.Body.String(), "go back to 1.2.1 now") {
 				t.Errorf("body = %s, want the version kept now", rec.Body)
 			}
 			accepted := wantStatus == http.StatusAccepted
@@ -683,6 +686,9 @@ func plantUndone(t *testing.T, dataDir, release string, cause update.Cause, unti
 	t.Helper()
 	at := time.Now().Add(-time.Hour).UTC().Truncate(time.Second)
 	record := update.UndoneUpdate{Version: release, At: at, Reason: "it did not come up", Cause: cause, Until: until}
+	if cause == update.CauseNoRoom {
+		record.Room = 1 << 30
+	}
 	for name, v := range map[string]any{
 		update.UndoneName:    record,
 		update.UndoneLogName: map[string]any{"at": at, "lines": []string{"opening the library", "<b>out of memory</b>"}},
@@ -721,6 +727,10 @@ func TestUpdateStateShowsAnUndoneRelease(t *testing.T) {
 		"updates are off": {
 			mode: update.ModeOff, release: "1.3.0", cause: update.CauseFailed, until: ahead,
 			want: &UndoneUpdate{Version: "1.3.0", Cause: update.CauseFailed},
+		},
+		"held until there is room": {
+			mode: update.ModeAutomatic, release: "1.3.0", cause: update.CauseNoRoom,
+			want: &UndoneUpdate{Version: "1.3.0", Cause: update.CauseNoRoom, Held: true, Room: 1 << 30},
 		},
 		"this version runs now": {mode: update.ModeAutomatic, release: "1.2.3", cause: update.CauseFailed, until: ahead},
 	} {

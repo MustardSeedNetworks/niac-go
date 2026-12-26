@@ -138,6 +138,10 @@ the install:
 | Windows service | `%ProgramData%\NiAC` (read it from an elevated shell) |
 | `niac daemon` in a terminal | `~/.niac` |
 
+Do not back up the data directory by copying it with hard links (`cp -al`): NIAC does
+not start while such a copy exists, and names the file. Remove the copy, or make a
+real one.
+
 The Linux and macOS services keep to the package's directory and do not start with
 another one (`HOME` or `NIAC_LIBRARY_ROOT` in the service's own settings): an
 update copies and restores the package's directory, and would miss theirs. To keep
@@ -470,7 +474,8 @@ the two modes have different things worth reloading without a restart:
   re-reads the attachment policy file, reloads the TLS certificate (open
   connections keep the one they started with) and rotates the API
   bearer-token set from the configured token file (or `NIAC_API_TOKEN`),
-  without dropping connections or restarting the simulation. See
+  without dropping connections or restarting the simulation. For the packaged
+  service, `sudo systemctl reload niac` sends it. See
   `cmd/niac/cmd_daemon.go`'s `handleSIGHUP`.
 - **Single-shot mode** (`niac daemon --once <interface> <config-file>`) — the
   same runtime with no listener, so there is nothing to rotate; it runs for

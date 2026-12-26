@@ -148,6 +148,7 @@ func updateCLI(out io.Writer, info versionInfo, dataDir string, trust securedir.
 		Running:       info.version,
 		DataDir:       dataDir,
 		DataDirTrust:  trust,
+		LockDir:       dataDir,
 		Blocked:       blocked,
 		ServiceDirs:   dirs.all(),
 		SetupComplete: setupComplete(dataDir),

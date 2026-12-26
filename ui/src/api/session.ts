@@ -1,3 +1,4 @@
+import { CSRF_HEADER } from '@mustardseednetworks/auth-ui/session';
 import { warnOnce } from '../utils/diagnostics';
 import { pageFetch } from './pageFetch';
 import { parseApiError } from './parseApiError';
@@ -49,7 +50,7 @@ export interface DisconnectDetail {
 async function postLogout(withCSRF: boolean): Promise<Response | null> {
   const headers = new Headers({ Accept: 'application/json' });
   try {
-    if (withCSRF) headers.set('X-Csrf-Token', await fetchCSRFToken());
+    if (withCSRF) headers.set(CSRF_HEADER, await fetchCSRFToken());
     return await pageFetch(buildUrl(LOGOUT_PATH), {
       method: 'POST',
       headers,
