@@ -56,7 +56,11 @@ const withTimeline = `${config}behavior_timelines:
           - {station: "${station}", from: AP-01, to: AP-02, cause: radio_down}
 `;
 
-async function importRoamDraft(page: Page, content: string): Promise<ScenarioDraft> {
+async function importRoamDraft(
+  page: Page,
+  content: string,
+  openBehaviors = () => page.getByTestId('wizard-view-behaviors').click(),
+): Promise<ScenarioDraft> {
   await page.goto('/new-simulation');
   await page.getByTestId('wizard-interface-select').selectOption({ index: 1 });
   await page.getByTestId('wizard-source-tab-library').click();
@@ -73,7 +77,7 @@ async function importRoamDraft(page: Page, content: string): Promise<ScenarioDra
   const response = await created;
   expect(response.ok(), await response.text()).toBe(true);
   const draft: ScenarioDraft = await response.json();
-  await page.getByTestId('wizard-view-behaviors').click();
+  await openBehaviors();
   return draft;
 }
 
@@ -169,7 +173,9 @@ test('keeps an authored roam when the timeline is saved for another edit', async
 });
 
 // The form once filled itself again right after it appeared. That replaced the
-// field under the cursor, and the number typed next went nowhere.
+// field under the cursor, and the number typed next went nowhere. A pointer
+// click on the view's label is no way in here: WebKit focuses the radio once
+// that click is done, and takes the cursor along. Nobody is that fast.
 test('keeps the cursor in a field from the moment it appears', async ({ page }) => {
   await page.addInitScript(() => {
     new MutationObserver((_, observer) => {
@@ -179,19 +185,41 @@ test('keeps the cursor in a field from the moment it appears', async ({ page }) 
       const field = label && document.getElementById(label.htmlFor);
       if (!(field instanceof HTMLInputElement)) return;
       observer.disconnect();
+      field.focus();
       field.select();
-      requestAnimationFrame(() => requestAnimationFrame(() => field.setAttribute('data-seen', '')));
-      Object.assign(window, { firstField: field });
+      const cursor = { placed: document.activeElement === field, lost: false };
+      field.addEventListener('blur', () => {
+        cursor.lost = true;
+      });
+      requestAnimationFrame(() =>
+        requestAnimationFrame(() => Object.assign(window, { cursor, cursorField: field })),
+      );
     }).observe(document, { childList: true, subtree: true });
   });
-  await importRoamDraft(page, withTimeline);
-  await page.waitForFunction(() =>
-    (window as { firstField?: HTMLElement }).firstField?.hasAttribute('data-seen'),
+  await importRoamDraft(page, withTimeline, () =>
+    page.getByRole('radio', { name: 'Behaviors' }).dispatchEvent('click'),
   );
-  const repetitions = page.getByLabel('Repetitions', { exact: true });
-  await expect(repetitions).toBeFocused();
+  const cursor = await page.waitForFunction(() => {
+    const { cursor, cursorField: field } = window as unknown as {
+      cursor?: object;
+      cursorField?: Element;
+    };
+    return (
+      cursor && {
+        ...cursor,
+        replaced: !field?.isConnected,
+        still: document.activeElement === field,
+      }
+    );
+  });
+  expect(await cursor.jsonValue()).toEqual({
+    placed: true,
+    lost: false,
+    replaced: false,
+    still: true,
+  });
   await page.keyboard.insertText('3');
-  await expect(repetitions).toHaveValue('3');
+  await expect(page.getByLabel('Repetitions', { exact: true })).toHaveValue('3');
 });
 
 test('saves the behaviors with the buttons of the wizard', async ({ page }) => {
