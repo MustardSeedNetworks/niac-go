@@ -172,101 +172,6 @@ func (h *DHCPHandler) AllocateLease(
 // IsIPInPool exposes isIPInPool for testing.
 func (h *DHCPHandler) IsIPInPool(ip net.IP) bool { return h.isIPInPool(ip) }
 
-// ---- DHCPv6Handler exports ----
-
-// DHCPv6HandlerStack returns the handler's stack for testing.
-func (h *DHCPv6Handler) DHCPv6HandlerStack() *Stack { return h.stack }
-
-// DHCPv6HandlerLeases returns the leases map for testing.
-func (h *DHCPv6Handler) DHCPv6HandlerLeases() map[string]*DHCPv6Lease { return h.leases }
-
-// DHCPv6HandlerPreferredLifetime returns the preferred lifetime for testing.
-func (h *DHCPv6Handler) DHCPv6HandlerPreferredLifetime() time.Duration { return h.preferredLifetime }
-
-// DHCPv6HandlerValidLifetime returns the valid lifetime for testing.
-func (h *DHCPv6Handler) DHCPv6HandlerValidLifetime() time.Duration { return h.validLifetime }
-
-// DHCPv6HandlerServerDUID returns the server DUID for testing.
-func (h *DHCPv6Handler) DHCPv6HandlerServerDUID() []byte { return h.serverDUID }
-
-// DHCPv6HandlerAddressPool returns the address pool for testing.
-func (h *DHCPv6Handler) DHCPv6HandlerAddressPool() []net.IP { return h.addressPool }
-
-// DHCPv6HandlerPrefixPool returns the prefix pool for testing.
-func (h *DHCPv6Handler) DHCPv6HandlerPrefixPool() []net.IPNet { return h.prefixPool }
-
-// DHCPv6HandlerDNSServers returns the DNS servers for testing.
-func (h *DHCPv6Handler) DHCPv6HandlerDNSServers() []net.IP { return h.dnsServers }
-
-// DHCPv6HandlerDomainList returns the domain list for testing.
-func (h *DHCPv6Handler) DHCPv6HandlerDomainList() []string { return h.domainList }
-
-// DHCPv6HandlerSNTPServers returns the SNTP servers for testing.
-func (h *DHCPv6Handler) DHCPv6HandlerSNTPServers() []net.IP { return h.sntpServers }
-
-// DHCPv6HandlerNTPServers returns the NTP servers for testing.
-func (h *DHCPv6Handler) DHCPv6HandlerNTPServers() []net.IP { return h.ntpServers }
-
-// DHCPv6HandlerSIPServers returns the SIP servers for testing.
-func (h *DHCPv6Handler) DHCPv6HandlerSIPServers() []net.IP { return h.sipServers }
-
-// DHCPv6HandlerSIPDomains returns the SIP domains for testing.
-func (h *DHCPv6Handler) DHCPv6HandlerSIPDomains() []string { return h.sipDomains }
-
-// DHCPv6AllocateLease exposes allocateLease for testing.
-func (h *DHCPv6Handler) DHCPv6AllocateLease(clientDUID []byte, iaid uint32) (*DHCPv6Lease, error) {
-	return h.allocateLease(clientDUID, iaid)
-}
-
-// ConfirmLease exposes confirmLease for testing.
-func (h *DHCPv6Handler) ConfirmLease(clientDUID []byte, iaid uint32) (*DHCPv6Lease, error) {
-	return h.confirmLease(clientDUID, iaid)
-}
-
-// FindLease exposes findLease for testing.
-func (h *DHCPv6Handler) FindLease(clientDUID []byte) *DHCPv6Lease { return h.findLease(clientDUID) }
-
-// RenewLease exposes renewLease for testing.
-func (h *DHCPv6Handler) RenewLease(lease *DHCPv6Lease) { h.renewLease(lease) }
-
-// ParseDHCPv6Message exposes parseDHCPv6Message for testing.
-func (h *DHCPv6Handler) ParseDHCPv6Message(data []byte) (*DHCPv6Message, error) {
-	return h.parseDHCPv6Message(data)
-}
-
-// FindOption exposes findOption for testing.
-func (h *DHCPv6Handler) FindOption(msg *DHCPv6Message, optionCode uint16) *DHCPv6Option {
-	return h.findOption(msg, optionCode)
-}
-
-// ExtractClientDUID exposes extractClientDUID for testing.
-func (h *DHCPv6Handler) ExtractClientDUID(msg *DHCPv6Message) []byte {
-	return h.extractClientDUID(msg)
-}
-
-// ExtractIANA exposes extractIANA for testing.
-func (h *DHCPv6Handler) ExtractIANA(msg *DHCPv6Message) (uint32, bool) {
-	return h.extractIANA(msg)
-}
-
-// EncodeDomainList exposes encodeDomainList for testing.
-func (h *DHCPv6Handler) EncodeDomainList(domains []string) []byte { return h.encodeDomainList(domains) }
-
-// MessageTypeString exposes messageTypeString for testing.
-func (h *DHCPv6Handler) MessageTypeString(msgType uint8) string {
-	return h.messageTypeString(msgType)
-}
-
-// BuildIANAOption exposes buildIANAOption for testing.
-func (h *DHCPv6Handler) BuildIANAOption(lease *DHCPv6Lease) DHCPv6Option {
-	return h.buildIANAOption(lease)
-}
-
-// BuildIAAddrOption exposes buildIAAddrOption for testing.
-func (h *DHCPv6Handler) BuildIAAddrOption(lease *DHCPv6Lease) DHCPv6Option {
-	return h.buildIAAddrOption(lease)
-}
-
 // ---- DNSHandler exports ----
 
 // DNSHandlerStack returns the handler's stack for testing.
@@ -559,23 +464,6 @@ func SplitDomain(domain string) []string {
 	return splitDomain(domain)
 }
 
-// ---- DHCPv6 unexported function exports ----
-
-// DHCPv6SetAddressPool exposes SetAddressPool for testing.
-func (h *DHCPv6Handler) DHCPv6SetAddressPool(addresses []net.IP) {
-	h.SetAddressPool(addresses)
-}
-
-// DHCPv6SetServerConfig exposes SetServerConfig for testing.
-func (h *DHCPv6Handler) DHCPv6SetServerConfig(dnsServers []net.IP, domainList []string) {
-	h.SetServerConfig(dnsServers, domainList)
-}
-
-// DHCPv6SetAdvancedOptions exposes SetAdvancedOptions for testing.
-func (h *DHCPv6Handler) DHCPv6SetAdvancedOptions(sntpServers, ntpServers, sipServers []net.IP, sipDomains []string) {
-	h.SetAdvancedOptions(sntpServers, ntpServers, sipServers, sipDomains)
-}
-
 // ---- DNS unexported function exports ----
 
 // DNSAddRecord exposes AddRecord for testing.
@@ -624,19 +512,6 @@ func (dt *DeviceTable) DTRegisterForwardingDevice(device *config.Device) {
 func (dt *DeviceTable) DTGetForwardingDevices() []*config.Device {
 	return dt.GetForwardingDevices()
 }
-
-// GetAllDHCPRelayAgentsAndServersExported exposes GetAllDHCPRelayAgentsAndServers for testing.
-func GetAllDHCPRelayAgentsAndServersExported() net.IP {
-	return GetAllDHCPRelayAgentsAndServers()
-}
-
-// GetAllDHCPServersExported exposes GetAllDHCPServers for testing.
-func GetAllDHCPServersExported() net.IP {
-	return GetAllDHCPServers()
-}
-
-// DHCPv6FindAvailableAddress exposes findAvailableAddress for testing via allocateLease.
-// Note: allocateLease is already exported via DHCPv6AllocateLease.
 
 // TIAOUI exposes the LLDP-MED organizationally unique identifier as the
 // integer gopacket reports on a decoded TLV.

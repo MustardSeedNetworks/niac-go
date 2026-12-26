@@ -101,7 +101,7 @@ type Stack struct {
 	tcpHandler         *TCPHandler
 	dnsHandler         *DNSHandler
 	dhcpHandlers       map[*config.Device]*DHCPHandler
-	dhcpv6Handler      *DHCPv6Handler
+	dhcpv6Servers      map[*config.Device]*dhcpv6Server
 	httpHandler        *HTTPHandler
 	netbiosHandler     *NetBIOSHandler
 	mdnsHandler        *MDNSHandler
@@ -331,7 +331,6 @@ func newStack(
 	stack.udpHandler = NewUDPHandler(stack)
 	stack.tcpHandler = NewTCPHandler(stack)
 	stack.dnsHandler = NewDNSHandler(stack)
-	stack.dhcpv6Handler = NewDHCPv6Handler(stack)
 	stack.httpHandler = NewHTTPHandler(stack)
 	stack.mdnsHandler = NewMDNSHandler(stack, debugConfig.GetProtocolLevel(logging.ProtocolDNS))
 	stack.netbiosHandler = NewNetBIOSHandler(
@@ -757,11 +756,6 @@ func (s *Stack) GetProtocolDebugLevel(protocol string) int {
 // GetDebugConfig returns the debug configuration.
 func (s *Stack) GetDebugConfig() *logging.DebugConfig {
 	return s.debugConfig
-}
-
-// GetDHCPv6Handler returns the DHCPv6 handler for configuration.
-func (s *Stack) GetDHCPv6Handler() *DHCPv6Handler {
-	return s.dhcpv6Handler
 }
 
 // GetDNSHandler returns the DNS handler for configuration.

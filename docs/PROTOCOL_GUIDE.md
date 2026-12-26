@@ -669,6 +669,9 @@ devices:
           domain_name: "corp.example.com"
 ```
 
+DHCPv6 has no protection of its own: any host on the link that knows a client's
+identifier can release or decline that client's address. NIAC behaves the same.
+
 #### Best Practices
 
 - Use DHCPv6 for stateful IPv6 addressing

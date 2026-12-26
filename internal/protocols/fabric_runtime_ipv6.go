@@ -45,12 +45,18 @@ func (r *fabricRuntime) acceptsIPv6Source(sourceIP, destinationIP net.IP) bool {
 	if source.IsLinkLocalUnicast() {
 		return true
 	}
+	return r.attachmentPrefixV6().Contains(source)
+}
+
+// attachmentPrefixV6 is the attachment network's IPv6 prefix. An invalid one,
+// of a network without, contains no address.
+func (r *fabricRuntime) attachmentPrefixV6() netip.Prefix {
 	for _, network := range r.topology.Networks {
 		if network.Name == r.attachmentNetwork {
-			return network.PrefixV6.IsValid() && network.PrefixV6.Contains(source)
+			return network.PrefixV6
 		}
 	}
-	return false
+	return netip.Prefix{}
 }
 
 func (r *fabricRuntime) resolveIPv6(

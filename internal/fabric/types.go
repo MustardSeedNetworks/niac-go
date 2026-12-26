@@ -49,6 +49,7 @@ const (
 	CodeRouteNextHopSelf         DiagnosticCode = "route_next_hop_self"
 	CodeDHCPNetworkAmbiguous     DiagnosticCode = "dhcp_network_ambiguous"
 	CodeDHCPPoolOutsideNetwork   DiagnosticCode = "dhcp_pool_outside_network"
+	CodeDHCPv6PoolOffLink        DiagnosticCode = "dhcpv6_pool_off_link"
 	CodeInvalidDHCPRange         DiagnosticCode = "invalid_dhcp_range"
 	CodeInvalidDHCPRouter        DiagnosticCode = "invalid_dhcp_router"
 	CodeInvalidDHCPLease         DiagnosticCode = "invalid_dhcp_lease"
@@ -84,6 +85,9 @@ const (
 	// CodeWiredOnlyServices is a warning, never a refusal: a device passes
 	// packets on to a real computer, and does not do it for Wi-Fi clients.
 	CodeWiredOnlyServices DiagnosticCode = "wired_only_services"
+	// CodeDHCPv6ServerOff is a warning: a device has DHCPv6 settings that do
+	// nothing.
+	CodeDHCPv6ServerOff DiagnosticCode = "dhcpv6_server_off"
 )
 
 // bindingDiagnosticCodes are the findings that describe a physical deployment

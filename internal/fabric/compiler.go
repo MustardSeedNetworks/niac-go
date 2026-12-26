@@ -309,6 +309,7 @@ func (c *scenarioCompiler) compileDevices() {
 		device := &c.cfg.Devices[i]
 		c.compileRoutes(device, interfacesByDevice[i])
 		c.compileDHCP(device, interfacesByDevice[i])
+		c.checkDHCPv6(device, interfacesByDevice[i])
 	}
 	c.compileRelayedDHCP(interfacesByDevice)
 }

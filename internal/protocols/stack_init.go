@@ -172,10 +172,7 @@ func (s *Stack) resetDeviceState() {
 	s.stateIPv4Mu.Unlock()
 
 	s.dhcpHandlers = make(map[*config.Device]*DHCPHandler)
-
-	if s.dhcpv6Handler != nil {
-		s.dhcpv6Handler.Reset()
-	}
+	s.dhcpv6Servers = make(map[*config.Device]*dhcpv6Server)
 
 	if s.dnsHandler != nil {
 		s.dnsHandler.Reset()
@@ -189,6 +186,7 @@ func (s *Stack) resetDeviceState() {
 // targeting the stack's single flat device table (the no-segments path).
 func (s *Stack) registerDevice(device *config.Device) {
 	s.configureDHCPServer(device, s.devices)
+	s.configureDHCPv6Server(device)
 	s.registerDeviceState(device, s.devices)
 	s.registerDeviceAddresses(device, s.devices)
 	s.registerDeviceFeatures(device, s.devices)
@@ -212,6 +210,7 @@ func (s *Stack) registerDevice(device *config.Device) {
 // segments even when two segments reuse the same IP.
 func (s *Stack) registerSegmentDevice(device *config.Device, table *DeviceTable, vlan int) {
 	s.configureDHCPServer(device, table)
+	s.configureDHCPv6Server(device)
 	s.registerDeviceState(device, table)
 	s.registerDeviceAddresses(device, table)
 	s.registerDeviceFeatures(device, table)

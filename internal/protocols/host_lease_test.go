@@ -71,7 +71,7 @@ func TestDHCPv6DoesNotAnswerTheHostsOwnNIC(t *testing.T) {
 	host := placementClient(0xee)
 	stack.fabric.hostMAC = host
 
-	stack.decodePacket(dhcpv6SolicitFrame(t, host))
+	stack.decodePacket(dhcpv6Frame(t, host, layers.DHCPv6MsgTypeSolicit, clientOption(host), associationOption(1)))
 
 	if replies := isolationReplies(stack); len(replies) != 0 {
 		t.Fatalf("Solicit from the host NIC produced %d replies, want none", len(replies))
@@ -83,31 +83,4 @@ func TestDHCPv6DoesNotAnswerTheHostsOwnNIC(t *testing.T) {
 	if stats.DHCPRequests != 0 {
 		t.Errorf("DHCPRequests = %d, want 0", stats.DHCPRequests)
 	}
-}
-
-func dhcpv6SolicitFrame(t *testing.T, src net.HardwareAddr) *Packet {
-	t.Helper()
-	group := net.ParseIP("ff02::1:2")
-	ip := &layers.IPv6{
-		Version: 6, NextHeader: layers.IPProtocolUDP, HopLimit: 1,
-		SrcIP: net.ParseIP("fe80::ff:feee:1"), DstIP: group,
-	}
-	udp := &layers.UDP{SrcPort: 546, DstPort: UDPPortDHCPv6}
-	if err := udp.SetNetworkLayerForChecksum(ip); err != nil {
-		t.Fatal(err)
-	}
-	buf := gopacket.NewSerializeBuffer()
-	opts := gopacket.SerializeOptions{FixLengths: true, ComputeChecksums: true}
-	err := gopacket.SerializeLayers(buf, opts,
-		&layers.Ethernet{SrcMAC: src, DstMAC: IPv6MulticastToMAC(group), EthernetType: layers.EthernetTypeIPv6},
-		ip, udp, gopacket.Payload(buildDHCPv6WithClientID(duidLLSize)),
-	)
-	if err != nil {
-		t.Fatalf("serialize DHCPv6 Solicit: %v", err)
-	}
-	pkt, err := ParsePacket(buf.Bytes(), 1)
-	if err != nil {
-		t.Fatalf("ParsePacket: %v", err)
-	}
-	return pkt
 }
