@@ -9,9 +9,11 @@ import (
 	"io"
 	"maps"
 	"net"
+	"net/netip"
 	"net/url"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/gopacket/gopacket/layers"
 
@@ -36,6 +38,9 @@ const (
 	wsdMatchStrcmp0  = wsdDiscovery + "/strcmp0"
 	wsdOnvifScope    = "onvif://www.onvif.org/"
 	wsdMaxProbeBytes = 16 << 10
+	// wsdMaxDelay spreads the answers to a multicast Probe (WS-Discovery
+	// 2005/04 section 3.1.3, APP_MAX_DELAY).
+	wsdMaxDelay = 500 * time.Millisecond
 )
 
 // RFC 9562 layout: 16 bytes, the version in the high nibble of byte 6, the
@@ -63,31 +68,52 @@ type wsdProbe struct {
 // whether one owned the destination. A false return leaves the datagram to the
 // closed-port path, so 3702 on every other device behaves as before.
 func (h *UDPHandler) handleONVIF(pkt *Packet, ipLayer *layers.IPv4, udp *layers.UDP, devices []*config.Device) bool {
+	if pkt.group {
+		target, _ := netip.AddrFromSlice(ipLayer.DstIP)
+		for _, device := range devices {
+			address := net.IP(h.stack.groupAddress(device, target).AsSlice())
+			h.sendProbeMatch(pkt, ipLayer, udp, device, address, spreadReplies(0, wsdMaxDelay))
+		}
+		return true
+	}
 	device := h.onvifDeviceForIP(devices, ipLayer.DstIP)
 	if device == nil {
 		return false
 	}
+	h.sendProbeMatch(pkt, ipLayer, udp, device, ipLayer.DstIP.To4(), 0)
 
-	response, ok := onvifProbeMatch(udp.Payload, device, ipLayer.DstIP.To4(), h.wsdMessages.Add(1))
+	return true
+}
+
+// sendProbeMatch answers a Probe that device, reached at address, satisfies.
+func (h *UDPHandler) sendProbeMatch(
+	pkt *Packet, ipLayer *layers.IPv4, udp *layers.UDP, device *config.Device, address net.IP, delay time.Duration,
+) {
+	response, ok := onvifProbeMatch(udp.Payload, device, address, h.wsdMessages.Add(1))
 	if !ok {
-		return true
+		return
 	}
 	identity, ok := h.stack.replyEthernet(pkt, device)
 	if !ok {
-		return true
+		return
 	}
-	err := h.SendUDP(
-		device,
-		ipLayer.DstIP.To4(), ipLayer.SrcIP.To4(),
-		UDPPortWSDiscovery, uint16(udp.SrcPort),
-		response,
-		identity.source, identity.destination, identity.vlan,
-	)
-	if err != nil && h.stack.GetDebugLevel() >= DebugLevelInfo {
-		logging.Debugf("ONVIF: ProbeMatch from %s failed sn=%d err=%v", device.Name, pkt.SerialNumber, err)
+	send := func() {
+		err := h.SendUDP(
+			device,
+			address, ipLayer.SrcIP.To4(),
+			UDPPortWSDiscovery, uint16(udp.SrcPort),
+			response,
+			identity.source, identity.destination, identity.vlan,
+		)
+		if err != nil && h.stack.GetDebugLevel() >= DebugLevelInfo {
+			logging.Debugf("ONVIF: ProbeMatch from %s failed sn=%d err=%v", device.Name, pkt.SerialNumber, err)
+		}
 	}
-
-	return true
+	if delay > 0 {
+		h.deferSend(delay, send)
+	} else {
+		send()
+	}
 }
 
 func (h *UDPHandler) onvifDeviceForIP(devices []*config.Device, ip net.IP) *config.Device {

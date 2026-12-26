@@ -26,6 +26,7 @@ type Packet struct {
 	VLAN                 int  // -1 if no VLAN
 	VLANTagged           bool // true when the received wire frame carried 802.1Q
 	onAir                bool // received from a Wi-Fi client
+	group                bool // a multicast or broadcast query for the devices that serve it
 	wiredOnly            bool // says what a real computer answered, so not for the air
 	fabricReplySourceMAC net.HardwareAddr
 	fabricFirstHopIP     net.IP

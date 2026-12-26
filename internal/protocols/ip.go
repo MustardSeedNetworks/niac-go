@@ -67,6 +67,10 @@ func (h *IPHandler) HandlePacket(pkt *Packet) {
 		return
 	}
 	h.stack.recordInboundProtocol(pkt, ip, devices)
+	if pkt.group {
+		h.stack.udpHandler.HandlePacket(pkt, ip, devices)
+		return
+	}
 	if ip.Flags&layers.IPv4MoreFragments != 0 || ip.FragOffset > 0 {
 		var complete bool
 		ip, complete = h.reassembleIPv4(pkt, ip, devices)
@@ -132,6 +136,10 @@ func (h *IPHandler) getTargetDevices(
 	debugLevel int,
 	vlan int,
 ) []*config.Device {
+	if listeners := h.stack.groupListeners(pkt, ip); len(listeners) > 0 {
+		pkt.group = true
+		return listeners
+	}
 	if h.stack.fabric != nil {
 		return h.getFabricTarget(ip, pkt)
 	}

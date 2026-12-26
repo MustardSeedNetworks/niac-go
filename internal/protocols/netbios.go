@@ -5,6 +5,7 @@ import (
 	"encoding/binary"
 	"math"
 	"net"
+	"net/netip"
 	"strings"
 	"sync"
 
@@ -77,6 +78,7 @@ const (
 	nbnsRecordTypeNB     = 0x0020 // NB record type
 	nbnsRecordTypeNBSTAT = 0x0021 // NBSTAT (node status) record type
 	nbnsClassIN          = 0x0001 // IN class
+	netbiosWildcard      = "*"
 	nbnsDefaultTTL       = 300    // Default TTL in seconds
 	nbnsDefaultNodeFlags = 0x0000 // Default B-node, unique name
 	nbnsRDATALen         = 6      // RDATA length (2 bytes flags + 4 bytes IP)
@@ -189,6 +191,10 @@ func (h *NetBIOSHandler) handleNameQuery(
 		return
 	}
 
+	if pkt.group {
+		h.answerBroadcast(pkt, ipv4, transactionID, replyPort, name, nameType, devices)
+		return
+	}
 	matchedDevice, matchedGroup := findMatchingNetBIOSDevice(devices, name, nameType)
 	if matchedDevice == nil {
 		if h.debugLevel >= DebugLevelVerbose {
@@ -213,6 +219,23 @@ func (h *NetBIOSHandler) handleNameQuery(
 	if h.debugLevel >= DebugLevelInfo {
 		logging.Debugf("NetBIOS NS: Sent positive response for '%s' -> %s sn=%d",
 			name, deviceIPv4, pkt.SerialNumber)
+	}
+}
+
+// answerBroadcast answers for every device that has the name, since many can be
+// in a group, or for all of them when the name is the wildcard (RFC 1002
+// section 5.1.1.5).
+func (h *NetBIOSHandler) answerBroadcast(
+	pkt *Packet, ip *layers.IPv4, transactionID, replyPort uint16, name string, nameType byte, devices []*config.Device,
+) {
+	target, _ := netip.AddrFromSlice(ip.DstIP)
+	for _, device := range devices {
+		matched, group := matchNetBIOSName(device, strings.ToUpper(name), nameType)
+		if !matched && strings.TrimRight(name, "\x00") != netbiosWildcard {
+			continue
+		}
+		h.sendNameQueryResponse(pkt, transactionID, replyPort, name, nameType, group,
+			net.IP(h.stack.groupAddress(device, target).AsSlice()), ip.SrcIP, device, pkt.GetSourceMAC())
 	}
 }
 

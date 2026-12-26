@@ -965,9 +965,15 @@ devices:
 | `name` | string | No | device name | NetBIOS name (15 chars max) |
 | `workgroup` | string | No | "WORKGROUP" | Workgroup name |
 
+A name query is answered when it is sent to the device's address, to the
+broadcast address of its network, or to `255.255.255.255`.
+
 #### Testing
 
 ```bash
+# Find a name by broadcast (Linux)
+nmblookup -B 10.0.0.255 SERVER01
+
 # Query NetBIOS names (Linux)
 nmblookup -A 10.0.0.1
 
@@ -1031,6 +1037,11 @@ Each entry in `services` takes:
 | `type` | string | Yes | - | DNS-SD service type (e.g. `_ipp._tcp`) |
 | `port` | integer | Yes | - | Port the service listens on |
 | `txt` | array | No | - | TXT record key=value strings |
+
+The device answers `A`, `PTR`, `SRV` and `TXT` queries sent to the multicast
+group `224.0.0.251` on its own network, or to its own address. IPv6 is not
+served. `dig @224.0.0.251 -p 5353` shows no answer: it accepts one only from
+the address it asked, and every responder answers from its own.
 
 #### Testing
 
@@ -1407,11 +1418,12 @@ a `ProbeMatch` naming the ONVIF camera it models.
 
 A video management system or a scanner finds a camera by probing for ONVIF's
 `NetworkVideoTransmitter` type. NIAC answers a `Probe` sent to the camera's
-address with the camera's types, scopes and device service address, and
-answers nothing else. The device service behind that address is not
+address or to the multicast group `239.255.255.250` with the camera's types,
+scopes and device service address, and answers nothing else. Answers to a
+multicast `Probe` are spread over half a second. The device service behind that address is not
 simulated, so a client that goes on to read the stream profiles or the device
 information fails; on the modelled camera those calls need credentials
-anyway. Multicast probes, IPv6 and WS-Discovery 1.1 are not served.
+anyway. IPv6 and WS-Discovery 1.1 are not served.
 
 #### Configuration
 

@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/config"
+	"github.com/MustardSeedNetworks/niac-go/internal/logging"
 )
 
 func TestReplyQueueReleasesInDeadlineOrderAndNeverEarly(t *testing.T) {
@@ -132,11 +133,26 @@ func TestStopDropsPendingReflectorReplies(t *testing.T) {
 
 	handler.Stop() // waits for the drain goroutine, so a hang here is a leak
 
-	handler.deferReflect(0, func() { t.Error("a reply was released after Stop") })
+	handler.deferSend(0, func() { t.Error("a reply was released after Stop") })
 
 	select {
 	case <-stack.sendQueue:
 		t.Fatal("a reply was sent after Stop")
 	default:
+	}
+}
+
+// A device that a reload takes away does not answer afterwards.
+func TestReloadDropsDelayedAnswers(t *testing.T) {
+	stack := NewStack(nil, &config.Config{}, logging.NewDebugConfig(0))
+	t.Cleanup(stack.udpHandler.Stop)
+	sent := make(chan string, 2)
+	stack.udpHandler.deferSend(time.Second, func() { sent <- "old" })
+	if err := stack.ReloadConfig(&config.Config{}); err != nil {
+		t.Fatal(err)
+	}
+	stack.udpHandler.deferSend(1100*time.Millisecond, func() { sent <- "new" })
+	if got := <-sent; got != "new" {
+		t.Errorf("the %s scenario's answer left after the reload", got)
 	}
 }
