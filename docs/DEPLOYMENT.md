@@ -16,9 +16,11 @@ sudo install -m 0755 niac-linux-amd64/niac /usr/local/bin/niac
 ```
 
 The released Linux binaries and packages link libpcap statically, so there is
-no capture library to install: they depend on the C library alone and run on
-both Debian and Red Hat families. Building from source still needs the
-development headers (`libpcap-dev` / `libpcap-devel`).
+no capture library to install. They are built for version 2.39 or later of the
+C library: Ubuntu 24.04 LTS or later, Debian 13 or later, RHEL 10 and its
+rebuilds (Rocky, AlmaLinux), and the Fedora releases that Fedora still
+supports. Building from source still needs the development headers
+(`libpcap-dev` / `libpcap-devel`).
 
 For service operation, use the bundled `systemd/niac.service` as a starting
 point and adjust paths, user, interface, and config locations for the host.

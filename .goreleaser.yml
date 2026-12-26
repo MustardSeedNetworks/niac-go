@@ -215,15 +215,19 @@ nfpms:
       # libpcap is not listed on either family: it is linked into the binary
       # (see the niac-linux build above), so declaring it would make the
       # package refuse to install on a host that does not need it. setcap in
-      # postinstall still needs libcap's tooling.
+      # postinstall still needs libcap's tooling. The C library is listed so that
+      # an older system refuses the package by name instead of failing to start
+      # NIAC: 2.39 is what the oldest supported systems have (docs/PLATFORM.md).
       deb:
         dependencies:
           - systemd
           - libcap2-bin
+          - libc6 (>= 2.39)
       rpm:
         dependencies:
           - systemd
           - libcap
+          - glibc >= 2.39
     contents:
       - src: ./deploy/systemd/niac.service
         dst: /usr/lib/systemd/system/niac.service
