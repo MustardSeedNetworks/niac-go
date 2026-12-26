@@ -469,7 +469,12 @@ func parseDeviceProtocolConfigs(device *Device, yamlDevice *converter.Device) er
 	device.ICMPv6Config = parseICMPv6Config(yamlDevice.Icmpv6)
 
 	// Handle DHCPv6 configuration
-	device.DHCPv6Config = parseDHCPv6Config(yamlDevice.Dhcpv6)
+	if yamlDevice.Dhcpv6 != nil {
+		var err error
+		if device.DHCPv6Config, err = parseDHCPv6Config(*yamlDevice.Dhcpv6, yamlDevice.Name); err != nil {
+			return err
+		}
+	}
 
 	// Handle OS Fingerprint configuration
 	device.OSFingerprintConfig = parseOSFingerprintConfig(yamlDevice.OSFingerprint)

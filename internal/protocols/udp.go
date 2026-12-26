@@ -703,9 +703,7 @@ func (h *UDPHandler) HandlePacketV6(pkt *Packet, packet gopacket.Packet, ipv6 *l
 		}
 	case UDPPortDHCPv6:
 		// DHCPv6 server port
-		if !h.stack.refusesHostLease(pkt) {
-			h.stack.dhcpv6Handler.HandlePacket(pkt, ipv6, udp, devices)
-		}
+		h.stack.handleDHCPv6Packet(pkt, ipv6, udp)
 	case NetBIOSNameServicePort:
 		// NetBIOS Name Service over IPv6
 		h.stack.netbiosHandler.HandleNameService(pkt, packet, udp, devices)

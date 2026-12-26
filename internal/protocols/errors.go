@@ -15,14 +15,6 @@ var (
 	ErrDomainSearchListExceedsMaxLen = errors.New("domain search list exceeds DHCP option max size")
 )
 
-// Sentinel errors for DHCPv6.
-var (
-	ErrMessageTooShort      = errors.New("message too short")
-	ErrOptionDataExceedsLen = errors.New("option data exceeds message length")
-	ErrNoAvailableAddresses = errors.New("no available addresses")
-	ErrDUIDTooLong          = errors.New("DUID exceeds RFC 8415 maximum length")
-)
-
 // ErrInvalidRequestLine is a sentinel error for HTTP indicating an invalid request line.
 var ErrInvalidRequestLine = errors.New("invalid request line")
 

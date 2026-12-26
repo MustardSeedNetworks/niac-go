@@ -312,8 +312,9 @@ A preflight that passes can still carry `warnings`, each a diagnostic with a
 `open_network` names the Wi-Fi networks a start with `radios` puts on the air,
 which anyone in range can join. `wired_only_services` names the devices whose
 `map_to_ip` or DNS forwarders pass packets on to real computers, which such a
-start does for wired clients only. The running session reports both too. The
-third is
+start does for wired clients only. `dhcpv6_server_off` names the devices whose
+`dhcpv6` settings do nothing because the block lacks `enabled: true`. The
+running session reports these too. The last is
 `host_ipv6_autoconf`: the bound interface accepts IPv6 router
 advertisements and the scenario's routers advertise the attachment network's
 IPv6 prefix on it, so the host will take a simulated address and a default
