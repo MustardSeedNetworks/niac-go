@@ -415,8 +415,14 @@ type SimulationStatus struct {
 	Capacity *DaemonCapacity `json:"capacity,omitempty"`
 }
 
+// RecoveryStarting is the state while the saved sessions start again after a
+// restart. The daemon answers in the meantime, and a session that is not back
+// yet is missing from the status.
+const RecoveryStarting = "starting"
+
 // SimulationRecovery reports the most recent daemon restart recovery attempt.
 type SimulationRecovery struct {
+	// State is RecoveryStarting, "recovered" or "failed".
 	State       string    `json:"state"`
 	Message     string    `json:"message"`
 	AttemptedAt time.Time `json:"attemptedAt"`

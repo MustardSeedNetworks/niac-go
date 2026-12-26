@@ -324,6 +324,14 @@ function describeRollup(
       body: t('dashboard.rollup.degradedBody'),
     };
   }
+  const saved = simStatus.recovery?.state === 'starting';
+  if (!running && saved) {
+    return {
+      state: 'idle',
+      headline: t('dashboard.rollup.starting'),
+      body: t('dashboard.rollup.startingBody'),
+    };
+  }
   if (!running) {
     return {
       state: 'idle',
@@ -332,6 +340,7 @@ function describeRollup(
     };
   }
   const iface = running.interface ?? t('dashboard.status.noInterface');
+  const body = t('dashboard.rollup.runningBody', { iface });
   return {
     state: 'ok',
     headline: running.configName
@@ -341,7 +350,7 @@ function describeRollup(
           scenario: running.configName,
         })
       : t('dashboard.rollup.running', { count: running.deviceCount, iface }),
-    body: t('dashboard.rollup.runningBody', { iface }),
+    body: saved ? `${body} ${t('dashboard.rollup.moreStarting')}` : body,
   };
 }
 

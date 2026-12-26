@@ -164,6 +164,9 @@
       "uptimeLabel": "Tiempo activo",
       "runningNamed_one": "{{scenario}}: {{count}} dispositivo simulado en {{iface}}",
       "runningNamed_other": "{{scenario}}: {{count}} dispositivos simulados en {{iface}}",
+      "moreStarting": "Se están iniciando más simulaciones guardadas.",
+      "starting": "Las simulaciones guardadas se están iniciando",
+      "startingBody": "NIAC se ha reiniciado. Lo que se ejecutaba antes vuelve a iniciarse; los escenarios grandes pueden tardar un minuto.",
       "runningBody": "Un equipo de prueba conectado al puerto de {{iface}} los ve."
     }
   },
@@ -288,6 +291,9 @@
       "uptimeLabel": "Tiempo activo",
       "runningNamed_one": "{{scenario}}: {{count}} dispositivo simulado en {{iface}}",
       "runningNamed_other": "{{scenario}}: {{count}} dispositivos simulados en {{iface}}",
+      "moreStarting": "Se están iniciando más simulaciones guardadas.",
+      "starting": "Las simulaciones guardadas se están iniciando",
+      "startingBody": "NIAC se ha reiniciado. Lo que se ejecutaba antes vuelve a iniciarse; los escenarios grandes pueden tardar un minuto.",
       "runningBody": "Un equipo de prueba conectado al puerto de {{iface}} los ve."
     },
     "recentRunsTitle": "Historial de ejecuciones",

@@ -163,6 +163,30 @@ func (d *Daemon) clearActiveSimulation() error {
 	return nil
 }
 
+// announceSavedSessions tells the status, before the API answers for the first
+// time, that saved sessions are about to start. A record that cannot be read is
+// left to recoverSavedSessionsLocked.
+func (d *Daemon) announceSavedSessions() {
+	if d.cfg.RecoveryPath == "" {
+		return
+	}
+	state, err := readRecoveryState(d.cfg.RecoveryPath)
+	if err != nil || len(state.Sessions) == 0 {
+		return
+	}
+	message := fmt.Sprintf("%d saved simulations are starting again after a restart of NIAC.", len(state.Sessions))
+	if len(state.Sessions) == 1 {
+		message = "A saved simulation is starting again after a restart of NIAC."
+	}
+	d.mu.Lock()
+	d.recovery = &api.SimulationRecovery{
+		State:       api.RecoveryStarting,
+		Message:     message,
+		AttemptedAt: time.Now().UTC(),
+	}
+	d.mu.Unlock()
+}
+
 func (d *Daemon) recoverSavedSessionsLocked() {
 	if d.cfg.RecoveryPath == "" {
 		return

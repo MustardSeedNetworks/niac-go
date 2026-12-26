@@ -77,4 +77,18 @@ describe('RuntimeRollup', () => {
     expect(screen.getByText('No simulation is running')).toBeInTheDocument();
     expect(screen.queryByText('Running')).not.toBeInTheDocument();
   });
+
+  it('says that the saved simulations are starting, not that nothing runs', () => {
+    const recovery = { state: 'starting', message: '', attemptedAt: '' } as const;
+    const { container, rerender } = renderRollup({
+      simStatus: { running: false, deviceCount: 0, uptimeSeconds: 0, recovery },
+    });
+    expect(state(container)).toBe('idle');
+    expect(screen.getByText('The saved simulations are starting')).toBeInTheDocument();
+    expect(screen.queryByText('No simulation is running')).not.toBeInTheDocument();
+
+    rerender(<RuntimeRollup simStatus={{ ...running, recovery }} loading={false} />);
+    expect(state(container)).toBe('ok');
+    expect(screen.getByText(/More saved simulations are starting\.$/)).toBeInTheDocument();
+  });
 });

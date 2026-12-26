@@ -347,6 +347,7 @@ func (d *Daemon) Start() error {
 	d.apiServer.SetDaemonController(d)
 	d.apiServer.SetCaptureController(d)
 
+	d.announceSavedSessions()
 	err := d.apiServer.Start()
 	if err != nil {
 		if d.storage != nil {
