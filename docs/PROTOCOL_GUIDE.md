@@ -438,6 +438,11 @@ devices:
 | `enabled` | boolean | Yes | false | Enable ICMP responses |
 | `ttl` | integer | No | 64 | IP TTL (1-255) of every IPv4 packet the device sends, unless `os_fingerprint.ttl` sets one |
 
+#### Fragments
+
+A device puts an IPv4 datagram that arrives in pieces together, as long as it
+has at most 1,024 of them and the next one comes within a minute.
+
 #### Testing
 
 ```bash

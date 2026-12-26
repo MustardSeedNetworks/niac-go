@@ -46,11 +46,11 @@ func TestAFloodOfFragmentsStaysLimited(t *testing.T) {
 		sources, limit          int
 		finished                bool
 	}{
-		"wire, one address":               {sources: 1, limit: maxHeldOfOneSource + 1, finished: true},
+		"wire, one address":               {sources: 1, limit: maxHeldOfOneSender + 1, finished: true},
 		"wire, many addresses":            {sources: 100, limit: maxHeldFragments},
-		"air, one address":                {floodOnAir: true, victimOnAir: true, sources: 1, limit: maxHeldOfOneSource + 1, finished: true},
-		"air, many addresses":             {floodOnAir: true, victimOnAir: true, sources: 100, limit: maxHeldFragments},
-		"air against the wire":            {floodOnAir: true, sources: 100, limit: maxHeldFragments, finished: true},
+		"air, one address":                {floodOnAir: true, victimOnAir: true, sources: 1, limit: maxHeldOfOneSender + 1, finished: true},
+		"air, many addresses":             {floodOnAir: true, victimOnAir: true, sources: 100, limit: maxHeldOfOneSender + 1, finished: true},
+		"air against the wire":            {floodOnAir: true, sources: 100, limit: maxHeldOfOneSender, finished: true},
 		"the wire against a Wi-Fi client": {victimOnAir: true, sources: 100, limit: maxHeldFragments, finished: true},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -59,6 +59,7 @@ func TestAFloodOfFragmentsStaysLimited(t *testing.T) {
 				s.join(t, airClient)
 				victim, answers, _ := s.side(test.victimOnAir)
 				flooder, _, store := s.side(test.floodOnAir)
+				flooder.mac = "02:00:00:00:0f:0d"
 				begin, end := fragments(t, victim.ping(goldenRouter, "192.0.2.1"))
 				s.hears(begin, test.victimOnAir)
 				for n := range 2 * maxHeldFragments {
@@ -75,6 +76,109 @@ func TestAFloodOfFragmentsStaysLimited(t *testing.T) {
 					t.Errorf("the other client's datagram got %d answers", got)
 				}
 			})
+		})
+	}
+}
+
+// The last fragment of a sender's oldest datagram does not push that one out.
+func TestTheOldestDatagramIsFinishedAtTheLimit(t *testing.T) {
+	store := newFragmentStore()
+	begin := &layers.IPv4{
+		Version: 4, IHL: 5, Length: 28, Flags: layers.IPv4MoreFragments,
+		Payload: make([]byte, 8),
+	}
+	for id := range maxHeldOfOneSender {
+		if _, _, err := store.add(fragmentKey{vlan: id}, begin, time.Now()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	end := *begin
+	end.Flags, end.FragOffset = 0, 1
+	whole, givenUp, err := store.add(fragmentKey{vlan: 0}, &end, time.Now())
+	if whole == nil || err != nil || len(givenUp) != 1 {
+		t.Errorf("complete %v, %d given up, %v; want it and one other given up", whole != nil, len(givenUp), err)
+	}
+}
+
+// A datagram may have as many pieces as a sender may have waiting, and no more.
+func TestTheMostPiecesOfADatagram(t *testing.T) {
+	for pieces, want := range map[int]bool{maxHeldOfOneSender: true, maxHeldOfOneSender + 1: false} {
+		store, finished := newFragmentStore(), false
+		for n := range pieces {
+			fragment := &layers.IPv4{
+				Version: 4, IHL: 5, Length: 28, FragOffset: uint16(n),
+				Payload: make([]byte, 8),
+			}
+			if n < pieces-1 {
+				fragment.Flags = layers.IPv4MoreFragments
+			}
+			whole, _, err := store.add(fragmentKey{}, fragment, time.Now())
+			if err != nil {
+				t.Fatal(err)
+			}
+			finished = whole != nil
+		}
+		if finished != want {
+			t.Errorf("a datagram in %d pieces: complete is %v, want %v", pieces, finished, want)
+		}
+	}
+}
+
+// On the wire many senders can be behind one router, so its hardware address
+// does not make them one.
+func TestWhoAFragmentCountsFor(t *testing.T) {
+	for name, test := range map[string]struct {
+		onAir bool
+		want  int
+	}{"wire": {want: 3}, "air": {onAir: true, want: 1}} {
+		t.Run(name, func(t *testing.T) {
+			inBubble(t, func(t *testing.T) {
+				s := newAirSession(t, fabric.ModeDirect)
+				s.join(t, airClient)
+				client, _, store := s.side(test.onAir)
+				for n := range 3 {
+					client.lease = fmt.Sprintf("192.0.2.%d", 110+n)
+					begin, _ := fragments(t, client.ping(goldenRouter, "192.0.2.1"))
+					s.hears(begin, test.onAir)
+				}
+				if len(store.senders) != test.want || store.held != 3 {
+					t.Errorf("%d fragments of %d senders, want 3 of %d", store.held, len(store.senders), test.want)
+				}
+			})
+		})
+	}
+}
+
+// A sender at its limit gives up its own oldest datagram, whatever older ones
+// of others are held. The time for that must not grow with those.
+func BenchmarkASenderAtItsLimit(b *testing.B) {
+	for _, others := range []int{0, maxHeldFragments - maxHeldOfOneSender - 1} {
+		b.Run(fmt.Sprintf("others=%d", others), func(b *testing.B) {
+			store := newFragmentStore()
+			fragment := &layers.IPv4{
+				Version: 4, IHL: 5, Length: 28, Flags: layers.IPv4MoreFragments,
+				Payload: make([]byte, 8),
+			}
+			hold := func(sender byte, id int) {
+				key := fragmentKey{sender: fragmentSender{hardware: [SizeOfMac]byte{sender}}, vlan: id}
+				if _, _, err := store.add(key, fragment, time.Now()); err != nil {
+					b.Fatal(err)
+				}
+			}
+			for n := range others {
+				hold(byte(1+n%4), n)
+			}
+			for n := range maxHeldOfOneSender {
+				hold(0, n)
+			}
+			next := maxHeldOfOneSender
+			for b.Loop() {
+				hold(0, next)
+				next++
+			}
+			if store.held != others+maxHeldOfOneSender {
+				b.Errorf("%d fragments are held", store.held)
+			}
 		})
 	}
 }
@@ -112,18 +216,18 @@ func TestNothingIsHeldOfAFinishedDatagram(t *testing.T) {
 		store := s.ipHandler.wireFragments
 		empty := func(when string) {
 			t.Helper()
-			if store.held != 0 || store.order.Len() != 0 || len(store.datagrams) != 0 || len(store.bySource) != 0 {
+			if store.held != 0 || store.order.Len() != 0 || len(store.datagrams) != 0 || len(store.senders) != 0 {
 				t.Fatalf("%s: %d fragments, %d datagrams and %d sources are held",
-					when, store.held, store.order.Len(), len(store.bySource))
+					when, store.held, store.order.Len(), len(store.senders))
 			}
 		}
-		for n := range maxHeldOfOneSource + 1 {
+		for n := range maxHeldOfOneSender + 1 {
 			begin, end := fragments(t, numbered(t, wiredHost().ping(goldenRouter, "192.0.2.1"), n))
 			hears(end)
 			hears(begin)
 			empty("complete")
 		}
-		if got := len(s.heard(s.wire, goldenClient)); got != maxHeldOfOneSource+1 {
+		if got := len(s.heard(s.wire, goldenClient)); got != maxHeldOfOneSender+1 {
 			t.Errorf("got %d answers", got)
 		}
 
