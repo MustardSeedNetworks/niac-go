@@ -431,6 +431,93 @@ func TestUndoneUpdateWithoutTheNewerStateDropsTheTokens(t *testing.T) {
 	}
 }
 
+// Without room for a copy of the newer state, the updater gives the live one. Tokens
+// made since the update still work then, and a removed one does not, whether or not
+// the undoing was cut short and begun again from a fresh copy of the older state.
+func TestUndoneUpdateWithoutACopyKeepsTheLiveTokens(t *testing.T) {
+	const live, room, mixed = "live", "copy", ""
+	const none = `{"tokens":[]}` + "\n"
+	newer := digestFile(t, "kept", "made-since")
+	for name, tc := range map[string]struct {
+		attempts [][]string // what the updater gives the hook, one after the other
+		live     string
+		replaced bool // the cut came when the older data were live already
+		want     string
+		dropped  bool
+	}{
+		"once":                              {attempts: [][]string{{live}}, live: newer, want: newer},
+		"cut short":                         {attempts: [][]string{{live}, {live}}, live: newer, want: newer},
+		"cut short, with room for a copy":   {attempts: [][]string{{live}, {room, live}}, live: newer, want: newer},
+		"cut short, without the copy again": {attempts: [][]string{{room, live}, {live}}, live: newer, want: newer},
+		"a token removed after the copy": {
+			attempts: [][]string{{live}, {room, live}}, live: digestFile(t, "kept"), want: digestFile(t, "kept"),
+		},
+		"cut short while the data were replaced": {
+			attempts: [][]string{{live}, {mixed}}, live: newer, want: none, dropped: true,
+		},
+		"cut short after a copy went live": {
+			attempts: [][]string{{room}, {room, live}}, live: newer, replaced: true, want: newer,
+		},
+		"cut short after the data went live without a copy": {
+			attempts: [][]string{{live}, {live}}, live: newer, replaced: true, want: newer,
+		},
+		// Only the log of the first attempt says that the tokens were dropped.
+		"cut short after an emptied file went live": {
+			attempts: [][]string{{live}, {live}}, live: "{", replaced: true, want: none,
+		},
+		"a file this release cannot read": {
+			attempts: [][]string{{live}, {live}}, live: "{", want: none, dropped: true,
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			i := newInstall(t, fakeRelease{})
+			i.write("tokens.json", tc.live)
+			i.record("tokens.json")
+			taken := install{t: t, dataDir: t.TempDir()}
+			taken.write("tokens.json", newer)
+			taken.record("tokens.json")
+			dirs := map[string]string{live: i.dataDir, room: taken.dataDir, mixed: ""}
+
+			var got string
+			var reported error
+			for _, given := range tc.attempts {
+				currents := make([]string, len(given))
+				for n, name := range given {
+					currents[n] = dirs[name]
+				}
+				got, reported = i.undo(digestFile(t, "kept", "removed"), currents)
+				if tc.replaced {
+					i.write("tokens.json", got)
+				}
+			}
+
+			if got != tc.want {
+				t.Errorf("token file = %s, want %s", got, tc.want)
+			}
+			if errors.Is(reported, updatepolicy.ErrTokensDropped) != tc.dropped {
+				t.Errorf("the update reports %v, want dropped tokens: %v", reported, tc.dropped)
+			}
+		})
+	}
+}
+
+// undo is one attempt to undo the update, in a new process as after a cut: it gives
+// the hook currents, one after the other, and a fresh copy of the older token file.
+// It returns the file the older release gets and what the update reports.
+func (i install) undo(older string, currents []string) (string, error) {
+	i.t.Helper()
+	finish := updatepolicy.Extend(i.t.Context(), i.updater)
+	prepared := install{t: i.t, dataDir: i.t.TempDir()}
+	prepared.write("tokens.json", older)
+	prepared.record("tokens.json")
+	for _, current := range currents {
+		if err := i.updater.AfterRestore(i.t.Context(), current, prepared.dataDir); err != nil {
+			i.t.Fatal(err)
+		}
+	}
+	return prepared.read("tokens.json"), finish()
+}
+
 // runTwice does what the updater does after a rollback that was cut short: it
 // runs the step on one copy with the newer state, and then with the live one.
 // An empty content is no token file. It returns the file the older release gets.
