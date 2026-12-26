@@ -111,7 +111,8 @@ container takes its approvals as `--attachment-policy` flags.
 - Another root-run entry point exists. Its attack surface is one bounded line,
   checked by the same parser that reads the file, under the sandbox above.
 - An operator can turn the helper off with
-  `systemctl disable --now niac-attachment-approve.socket`. Approvals then
+  `systemctl mask --now niac-attachment-approve.socket`; `disable` alone does
+  not last, because the service starts the socket again. Approvals then
   return to `permission_denied` with the `sudo` command and the command that
   restarts the helper.
 

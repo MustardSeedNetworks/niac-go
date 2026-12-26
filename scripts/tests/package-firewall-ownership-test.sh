@@ -26,6 +26,8 @@ prepare_script() {
   fi
 }
 prepare_script "$REPO_ROOT/deploy/nfpm/postinstall.sh" "$TEST_ROOT/postinstall.sh"
+mkdir -p "$TEST_ROOT/run" "$TEST_ROOT/usr/share/niac"
+prepare_script "$REPO_ROOT/deploy/nfpm/service-units.sh" "$TEST_ROOT/usr/share/niac/service-units.sh"
 prepare_script "$REPO_ROOT/deploy/nfpm/postremove.sh" "$TEST_ROOT/postremove.sh"
 
 cat >"$TEST_ROOT/bin/firewall-stub" <<'EOF'

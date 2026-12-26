@@ -154,95 +154,13 @@ fi
 
 # Create install scripts
 log_step "4/5 Preparing installation scripts..."
-cat > "$BUILD_DIR/scripts/postinstall" << 'SCRIPT'
-#!/bin/bash
-set -e
+install -m 0755 "$SCRIPT_DIR/scripts/preinstall" "$SCRIPT_DIR/scripts/postinstall" "$BUILD_DIR/scripts/"
+install -m 0644 "$REPO_ROOT/deploy/launchd/launchd-jobs.sh" "$BUILD_DIR/scripts/"
 
-# Create directories
-mkdir -p /usr/local/niac/logs
-mkdir -p /usr/local/niac/data
-
-# Put `niac` on the PATH, as the Linux and Windows packages do: the commands
-# the UI and the docs show are `sudo niac ...`. A file someone else put there
-# stays.
-COMMAND_LINK=/usr/local/bin/niac
-mkdir -p /usr/local/bin
-if [ ! -e "$COMMAND_LINK" ] && [ ! -L "$COMMAND_LINK" ]; then
-    ln -s /usr/local/niac/niac "$COMMAND_LINK"
-elif [ "$(readlink "$COMMAND_LINK")" != /usr/local/niac/niac ]; then
-    echo "Warning: $COMMAND_LINK is not this package's; run /usr/local/niac/niac instead"
-fi
-
-# The operator's attachment policy file: created once, root-owned, and never
-# touched again so an upgrade keeps what the operator approved. The daemon
-# ignores it unless only root can write it.
-POLICY_FILE=/usr/local/niac/attachment-policy.conf
-if [ ! -e "$POLICY_FILE" ]; then
-    (
-        umask 022
-        cat > "$POLICY_FILE" << 'POLICY'
-# Physical attachments the NIAC daemon approves, one INTERFACE=MODE per line
-# (direct, access:VLAN or trunk:VLAN,...). Manage it in the web UI under
-# Settings > Interfaces, or with: sudo niac attachment-policy
-POLICY
-    )
-    chown root:wheel "$POLICY_FILE"
-    chmod 644 "$POLICY_FILE"
-fi
-
-# Clear the setup-code directory so the service creates it afresh, owned and
-# locked down as it requires, even after an earlier manual run left it wrong.
-/usr/local/niac/niac setup reset || true
-
-# Load the launchd service
-launchctl load -w /Library/LaunchDaemons/com.niac.plist 2>/dev/null || true
-
-# The update trigger exits before any network call until an operator turns
-# updates on, so it is always loaded. During an update it is the job running
-# this installer: preinstall leaves it alone, and loading it again is a no-op.
-launchctl load -w /Library/LaunchDaemons/com.niac.update.plist 2>/dev/null || true
-
-# com.niac.update-boot is not loaded here: it would run at once, in the middle of
-# this installation. launchd loads it at the next restart. Never unload it
-# either: when it finishes an update, it is the job running this installer.
-
-echo "NiAC installed successfully."
-echo "Web UI: https://localhost:8445"
-SCRIPT
-chmod 755 "$BUILD_DIR/scripts/postinstall"
-
-cat > "$BUILD_DIR/scripts/preinstall" << 'SCRIPT'
-#!/bin/bash
-# Stop existing service if running
-launchctl unload /Library/LaunchDaemons/com.niac.plist 2>/dev/null || true
-exit 0
-SCRIPT
-chmod 755 "$BUILD_DIR/scripts/preinstall"
-
-# The trust choice, selected by default. The service writes its certificate
-# when it starts, so install-ca waits for it. It never fails the install.
-cat > "$BUILD_DIR/trust-scripts/postinstall" << 'SCRIPT'
-#!/bin/bash
-if ! /usr/local/niac/niac install-ca --wait 60s; then
-    echo "NiAC's certificate was not trusted. For your browser, open Settings > Daemon > Trust this certificate in the web UI."
-fi
-exit 0
-SCRIPT
-chmod 755 "$BUILD_DIR/trust-scripts/postinstall"
-
-# The last component, always installed: open the first-run page, code filled
-# in, in the browser of the user at the console. It runs after the trust
-# choice, so the page opens without a certificate warning. A command-line
-# install (installer -pkg, MDM) opens nothing, and neither does a host that is
-# already set up.
-cat > "$BUILD_DIR/open-scripts/postinstall" << 'SCRIPT'
-#!/bin/bash
-if [ -z "${COMMAND_LINE_INSTALL:-}" ]; then
-    /usr/local/niac/niac setup link --open --wait 60s || true
-fi
-exit 0
-SCRIPT
-chmod 755 "$BUILD_DIR/open-scripts/postinstall"
+for choice in trust open; do
+    install -m 0755 "$SCRIPT_DIR/$choice-scripts/postinstall" "$BUILD_DIR/$choice-scripts/"
+    install -m 0644 "$REPO_ROOT/deploy/launchd/launchd-jobs.sh" "$BUILD_DIR/$choice-scripts/"
+done
 
 # The optional "Automatic updates" choice, unselected. A choice already saved
 # from Settings or the CLI wins over it on an upgrade.
