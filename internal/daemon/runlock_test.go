@@ -150,9 +150,9 @@ func TestShutdownDoesNotRaiseAWaitingInstall(t *testing.T) {
 	); err != nil {
 		t.Fatal(err)
 	}
-	d.mu.Lock()
-	err := d.stopSimulationLocked(false)
-	d.mu.Unlock()
+	d.changes.Lock()
+	err := d.stopSimulationLocked(d.simulation, false)
+	d.changes.Unlock()
 	if err != nil {
 		t.Fatal(err)
 	}

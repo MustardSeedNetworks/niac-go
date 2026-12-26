@@ -53,7 +53,14 @@ it('attaches the output and removes isolated files after a spawn failure without
   expect(mocks.rm).toHaveBeenCalledWith('/tmp/niac-fixture-test', { recursive: true });
 });
 
-it('bounds a stuck shutdown and still removes isolated files', async () => {
+it.each([
+  { name: 'a passed test', check: async () => {}, named: [] },
+  {
+    name: 'a failed test, whose error it keeps',
+    check: () => Promise.reject(new Error('the page never loaded')),
+    named: ['the page never loaded'],
+  },
+])('bounds a stuck shutdown after $name, and removes isolated files', async ({ check, named }) => {
   vi.useFakeTimers();
   const child = new EventEmitter();
   const kill = vi.fn((signal: string) => {
@@ -67,13 +74,13 @@ it('bounds a stuck shutdown and still removes isolated files', async () => {
   });
   const request = { get: async () => ({ ok: () => true }) } as unknown as APIRequestContext;
   try {
-    const pending = withIsolatedDaemon(request, mocks.check);
-    const assertion = expect(pending).rejects.toThrow('shutdown');
+    const ended = withIsolatedDaemon(request, check).then(() => '', String);
     await vi.waitFor(() => expect(kill).toHaveBeenCalledWith('SIGTERM'));
     await vi.advanceTimersByTimeAsync(5000);
-    await assertion;
+    const message = await ended;
+    for (const part of [...named, 'shutdown']) expect(message).toContain(part);
     expect(kill).toHaveBeenCalledWith('SIGKILL');
-    expect(mocks.attach).not.toHaveBeenCalled();
+    expect(mocks.attach).toHaveBeenCalledOnce();
     expect(mocks.rm).toHaveBeenCalledWith('/tmp/niac-fixture-test', { recursive: true });
   } finally {
     vi.useRealTimers();

@@ -68,6 +68,11 @@ type standaloneCapture struct {
 // the typed-rejection paths (already running, sim active, no such
 // interface) so the API handler can map to a precise HTTP status.
 func (d *Daemon) StartCapture(req api.CaptureRequest) error {
+	d.changes.Lock()
+	defer d.changes.Unlock()
+	if d.stopping.Load() {
+		return errStopping
+	}
 	d.mu.Lock()
 	defer d.mu.Unlock()
 

@@ -30,8 +30,8 @@ import (
 // siblings on the same NIC never notice. Any refusal puts the file back as it
 // was.
 func (d *Daemon) PinAttachmentClient(sessionID string, pin api.AttachmentPin) error {
-	d.mu.Lock()
-	defer d.mu.Unlock()
+	d.changes.Lock()
+	defer d.changes.Unlock()
 	active := d.sessions.get(sessionID)
 	if active == nil {
 		return api.ErrSimulationSessionNotFound
@@ -49,14 +49,16 @@ func (d *Daemon) PinAttachmentClient(sessionID string, pin api.AttachmentPin) er
 		return err
 	}
 	directory, name := filepath.Split(active.ConfigPath)
-	if err = writeStateFile(directory, name, amended); err != nil {
+	if err = d.writeState(directory, name, amended); err != nil {
 		return fmt.Errorf("write scenario: %w", err)
 	}
 	topology, err := d.movePinnedClient(active, pin.MAC)
 	if err != nil {
 		return d.restoreScenario(directory, name, original, err)
 	}
+	d.mu.Lock()
 	active.fabric = topology
+	d.mu.Unlock()
 	return nil
 }
 
@@ -87,7 +89,7 @@ func (d *Daemon) movePinnedClient(active *Simulation, mac string) (*fabric.Topol
 }
 
 func (d *Daemon) restoreScenario(directory, name string, original []byte, cause error) error {
-	if restoreErr := writeStateFile(directory, name, original); restoreErr != nil {
+	if restoreErr := d.writeState(directory, name, original); restoreErr != nil {
 		return fmt.Errorf("%w (restoring the scenario also failed: %w)", cause, restoreErr)
 	}
 	return cause

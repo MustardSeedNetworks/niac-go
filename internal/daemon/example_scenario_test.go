@@ -98,12 +98,12 @@ func TestAnExampleKeepsItsNameAcrossARestart(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("StartSimulation: %v", err)
 	}
-	first.mu.Lock()
-	if err := first.stopSimulationLocked(false); err != nil {
-		first.mu.Unlock()
+	first.changes.Lock()
+	if err := first.stopSimulationLocked(first.simulation, false); err != nil {
+		first.changes.Unlock()
 		t.Fatalf("shutdown stop: %v", err)
 	}
-	first.mu.Unlock()
+	first.changes.Unlock()
 
 	second := recoveryTestDaemon(t, recoveryPath)
 	second.recoverActiveSimulation()

@@ -87,7 +87,6 @@ func runDaemonOnce(options *daemonOptions, info versionInfo, args []string) erro
 	if err != nil {
 		return err
 	}
-	defer func() { _ = lock.Release() }()
 
 	d, err := daemon.NewDaemon(daemon.Config{
 		// No listener: a one-shot run is a foreground process, not a service,
@@ -103,12 +102,13 @@ func runDaemonOnce(options *daemonOptions, info versionInfo, args []string) erro
 		DebugLevel:         options.debugLevel,
 	})
 	if err != nil {
+		_ = lock.Release()
 		return withExitCode(onceExitRuntime, fmt.Errorf("creating the runtime: %w", err))
 	}
 	defer func() {
 		ctx, cancel := context.WithTimeout(context.Background(), onceShutdownGrace)
 		defer cancel()
-		_ = d.Shutdown(ctx)
+		releaseInstance(lock, d.Shutdown(ctx))
 	}()
 
 	request := api.SimulationRequest{

@@ -78,8 +78,10 @@ export async function withIsolatedDaemon(
         : []),
     ];
     const logFile = resolve(root, 'daemon.log');
-    const launch = async (): Promise<RunningDaemon> => {
-      const log = await open(logFile, 'w');
+    let running: RunningDaemon | undefined;
+    const launch = async () => {
+      // Appended, so a failure after a restart still shows the run before it.
+      const log = await open(logFile, 'a');
       const daemon = spawn(resolve('../niac'), args, {
         env: {
           ...process.env,
@@ -89,7 +91,7 @@ export async function withIsolatedDaemon(
         },
         stdio: ['ignore', log.fd, log.fd],
       });
-      const running = {
+      running = {
         daemon,
         closed: new Promise<void>((done) => daemon.once('close', () => done())),
       };
@@ -97,45 +99,44 @@ export async function withIsolatedDaemon(
       daemon.on('error', (error: Error) => {
         processError = error;
       });
-      try {
-        await once(daemon, 'spawn').finally(() => log.close());
-        await expect
-          .poll(async () => {
-            if (processError) throw processError;
-            if (daemon.exitCode !== null)
-              throw new Error(`Isolated daemon exited: ${daemon.exitCode}`);
-            try {
-              return (await request.get(`${baseURL}/__version`)).ok();
-            } catch {
-              return false;
-            } // Listener startup is asynchronous.
-          })
-          .toBe(true);
-      } catch (error) {
-        try {
-          await stopIsolatedDaemon(running.daemon, running.closed);
-        } finally {
-          await test.info().attach('isolated-daemon.log', {
-            body: await readFile(logFile),
-            contentType: 'text/plain',
-          });
-        }
-        throw error;
-      }
-      return running;
+      await once(daemon, 'spawn').finally(() => log.close());
+      await expect
+        .poll(async () => {
+          if (processError) throw processError;
+          if (daemon.exitCode !== null)
+            throw new Error(`Isolated daemon exited: ${daemon.exitCode}`);
+          try {
+            return (await request.get(`${baseURL}/__version`)).ok();
+          } catch {
+            return false;
+          } // Listener startup is asynchronous.
+        })
+        .toBe(true);
     };
-    let running = await launch();
+    const stop = async () => {
+      if (running) await stopIsolatedDaemon(running);
+    };
+    const errors: unknown[] = [];
     try {
+      await launch();
       await check(
         baseURL,
         async () => {
-          await stopIsolatedDaemon(running.daemon, running.closed);
-          running = await launch();
+          await stop();
+          await launch();
         },
-        () => (running.daemon.exitCode === null ? running.daemon.pid : undefined),
+        () => (running?.daemon.exitCode === null ? running.daemon.pid : undefined),
       );
-    } finally {
-      await stopIsolatedDaemon(running.daemon, running.closed);
+    } catch (error) {
+      errors.push(error);
+    }
+    await stop().catch((error: unknown) => errors.push(error));
+    if (errors.length > 0) {
+      await test.info().attach('isolated-daemon.log', {
+        body: await readFile(logFile),
+        contentType: 'text/plain',
+      });
+      throw joined(errors);
     }
   } finally {
     await rm(root, { recursive: true });
@@ -155,12 +156,20 @@ export async function signInAsAdministrator(context: BrowserContext, baseURL: st
   expect(response.ok(), await response.text()).toBe(true);
 }
 
+// joined names every error, so a daemon that also stops badly does not hide why
+// the test failed.
+function joined(errors: unknown[]): unknown {
+  if (errors.length === 1) return errors[0];
+  const messages = errors.map((error) => (error instanceof Error ? error.message : String(error)));
+  return new AggregateError(errors, messages.join('\n\nand then: '), { cause: errors[0] });
+}
+
 interface RunningDaemon {
   daemon: ChildProcess;
   closed: Promise<void>;
 }
 
-async function stopIsolatedDaemon(daemon: ChildProcess, closed: Promise<void>) {
+async function stopIsolatedDaemon({ daemon, closed }: RunningDaemon) {
   daemon.kill('SIGTERM');
   if (await closedWithinDeadline(closed)) return;
   daemon.kill('SIGKILL');

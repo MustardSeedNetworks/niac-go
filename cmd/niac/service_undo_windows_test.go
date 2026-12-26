@@ -5,6 +5,7 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -13,8 +14,10 @@ import (
 	"testing/synctest"
 	"time"
 
+	"github.com/MustardSeedNetworks/roots/pkg/instance"
 	"github.com/MustardSeedNetworks/roots/pkg/update"
 
+	"github.com/MustardSeedNetworks/niac-go/internal/daemon"
 	"github.com/MustardSeedNetworks/niac-go/internal/updatepolicy"
 )
 
@@ -78,6 +81,37 @@ func TestTheWindowsServiceEndsCleanlyWhenItsOwnStopFails(t *testing.T) {
 	}
 	if err = stopOwnService(t.Context(), func() error { return refused }); !errors.Is(err, refused) {
 		t.Errorf("a stop that failed by itself: %v; want %v", err, refused)
+	}
+}
+
+// stuckDaemon was asked to restart and cannot stop in time.
+type stuckDaemon struct{ restart chan struct{} }
+
+func (d stuckDaemon) RestartRequested() <-chan struct{} { return d.restart }
+func (stuckDaemon) ServeFailed() <-chan error           { return nil }
+func (stuckDaemon) Shutdown(context.Context) error {
+	return fmt.Errorf("%w: %w", daemon.ErrStillStopping, context.DeadlineExceeded)
+}
+
+// A restart inside the service would open the data directory while the old
+// daemon still writes there. A second start here would answer that the lock is
+// held, not that the daemon is still stopping.
+func TestTheWindowsServiceEndsWhenItCannotStopInTime(t *testing.T) {
+	isolateDataDir(t)
+	lock, err := acquireInstanceLock()
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = lock.Release() })
+	stuck := stuckDaemon{restart: make(chan struct{}, 1)}
+	stuck.restart <- struct{}{}
+
+	err = serveUntilStopped(t.Context(), versionInfo{}, nil, serviceDaemon{daemon: stuck, lock: lock})
+	if !errors.Is(err, daemon.ErrStillStopping) {
+		t.Errorf("the service ended with %v, want ErrStillStopping", err)
+	}
+	if _, held, probeErr := instance.Probe(daemon.DefaultDataDir()); probeErr != nil || !held {
+		t.Errorf("the data directory is held = %v, %v; want it held to the end of the process", held, probeErr)
 	}
 }
 
