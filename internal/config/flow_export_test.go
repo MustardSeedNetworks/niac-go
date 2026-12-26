@@ -40,6 +40,28 @@ func TestFlowExportNeedsACollectorAndSNMP(t *testing.T) {
 		{name: "IPFIX", export: &FlowExportConfig{
 			Enabled: true, Collectors: collectors, Format: FlowFormatIPFIX, FlowsPerSecond: MaxFlowsPerSecond,
 		}},
+		{name: "sFlow", export: &FlowExportConfig{
+			Enabled: true, Collectors: collectors, Format: FlowFormatSFlow5, Sampling: MaxSampling,
+		}},
+		{
+			name: "sFlow with a number of flows",
+			export: &FlowExportConfig{
+				Enabled: true, Collectors: collectors, Format: FlowFormatSFlow5, FlowsPerSecond: 10,
+			},
+			want: "flow_export.flows_per_second",
+		},
+		{
+			name:   "flows with a sampling rate",
+			export: &FlowExportConfig{Enabled: true, Collectors: collectors, Sampling: 100},
+			want:   "flow_export.sampling",
+		},
+		{
+			name: "sampling too rarely",
+			export: &FlowExportConfig{
+				Enabled: true, Collectors: collectors, Format: FlowFormatSFlow5, Sampling: MaxSampling + 1,
+			},
+			want: "flow_export.sampling",
+		},
 		{name: "no collector", export: &FlowExportConfig{Enabled: true}, want: "flow_export.collectors"},
 		{
 			name: "no port", export: &FlowExportConfig{Enabled: true, Collectors: []string{"192.0.2.50"}},

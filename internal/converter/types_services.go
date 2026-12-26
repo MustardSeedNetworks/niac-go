@@ -193,8 +193,8 @@ func (SyslogConfig) JSONSchemaExtend(schema *jsonschema.Schema) {
 // MaxFlowCollectors is how many collectors one device may name.
 const MaxFlowCollectors = 4
 
-// FlowExportConfig sends a device's incoming traffic as flows. They come from
-// its interface counters, so the device needs SNMP; NIAC puts no such traffic
+// FlowExportConfig sends a device's incoming traffic as flows, or as sFlow(R)
+// packet samples. They come from its interface counters, so the device needs SNMP; NIAC puts no such traffic
 // on the wire.
 type FlowExportConfig struct {
 	// Enabled turns on flow export for this device. When true, at least one
@@ -202,16 +202,23 @@ type FlowExportConfig struct {
 	Enabled bool `yaml:"enabled"`
 
 	// Collectors are endpoints as "address:port", for example 10.10.0.9:2055.
-	// Each is one host. Collectors usually take NetFlow on 2055 and IPFIX on
-	// 4739.
+	// Each is one host. Collectors usually take NetFlow on 2055, IPFIX on 4739
+	// and sFlow(R) on 6343.
 	Collectors []string `yaml:"collectors,omitempty"`
 
-	// Format is netflow9, the default, or ipfix.
-	Format string `yaml:"format,omitempty" jsonschema:"enum=netflow9,enum=ipfix"`
+	// Format is netflow9, the default, ipfix or sflow5, which is sFlow(R)
+	// version 5. sFlow is a registered trademark of InMon Corp.
+	Format string `yaml:"format,omitempty" jsonschema:"enum=netflow9,enum=ipfix,enum=sflow5"`
 
 	// FlowsPerSecond is about how many flows the device exports. Omit for the
-	// default, 10. All devices of a simulation together send at most 1000.
+	// default, 10. All devices of a simulation together send at most 1000. Not
+	// for sflow5.
 	FlowsPerSecond int `yaml:"flows_per_second,omitempty" jsonschema:"minimum=1,maximum=1000"`
+
+	// Sampling is one sample in how many packets sflow5 takes at first. Omit
+	// for the default, 1000. It doubles while a simulation would send more than
+	// 1000 samples a second.
+	Sampling uint32 `yaml:"sampling,omitempty" jsonschema:"minimum=1,maximum=1000000"`
 }
 
 // JSONSchemaExtend requires collectors only when flow export is enabled.

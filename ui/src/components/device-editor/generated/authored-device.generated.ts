@@ -380,8 +380,9 @@ export interface AuthoredDevice {
   readonly flow_export?: {
       readonly enabled?: boolean;
       readonly collectors?: readonly string[];
-      readonly format?: 'netflow9' | 'ipfix';
+      readonly format?: 'netflow9' | 'ipfix' | 'sflow5';
       readonly flows_per_second?: number;
+      readonly sampling?: number;
     };
   readonly iperf3?: {
       readonly enabled?: boolean;

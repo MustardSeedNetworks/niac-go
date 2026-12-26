@@ -12,12 +12,18 @@ import (
 const (
 	FlowFormatNetFlow9 = "netflow9"
 	FlowFormatIPFIX    = "ipfix"
+	FlowFormatSFlow5   = "sflow5"
 
 	// DefaultFlowsPerSecond is what a device exports without its own setting.
 	DefaultFlowsPerSecond = 10
 	// MaxFlowsPerSecond bounds one device, and all devices of a simulation
 	// together.
 	MaxFlowsPerSecond = 1000
+
+	// DefaultSampling is one sample in how many packets sFlow takes without a
+	// setting, and MaxSampling the most it can be set to.
+	DefaultSampling = 1000
+	MaxSampling     = 1_000_000
 
 	maxFlowCollectors = converter.MaxFlowCollectors
 	limitedBroadcast  = "255.255.255.255"
@@ -29,6 +35,7 @@ type FlowExportConfig struct {
 	Collectors     []string
 	Format         string
 	FlowsPerSecond int
+	Sampling       uint32
 }
 
 func parseFlowExportConfig(source *converter.FlowExportConfig) *FlowExportConfig {
@@ -37,7 +44,7 @@ func parseFlowExportConfig(source *converter.FlowExportConfig) *FlowExportConfig
 	}
 	return &FlowExportConfig{
 		Enabled: source.Enabled, Collectors: slices.Clone(source.Collectors),
-		Format: source.Format, FlowsPerSecond: source.FlowsPerSecond,
+		Format: source.Format, FlowsPerSecond: source.FlowsPerSecond, Sampling: source.Sampling,
 	}
 }
 
@@ -47,7 +54,7 @@ func flowExportToYAML(cfg *FlowExportConfig) *converter.FlowExportConfig {
 	}
 	return &converter.FlowExportConfig{
 		Enabled: cfg.Enabled, Collectors: slices.Clone(cfg.Collectors),
-		Format: cfg.Format, FlowsPerSecond: cfg.FlowsPerSecond,
+		Format: cfg.Format, FlowsPerSecond: cfg.FlowsPerSecond, Sampling: cfg.Sampling,
 	}
 }
 
@@ -84,12 +91,20 @@ func (v *Validator) validateFlowExport(device *Device, prefix string) {
 			v.addError(path, "a collector is the address of one other host: "+collector)
 		}
 	}
-	if !slices.Contains([]string{"", FlowFormatNetFlow9, FlowFormatIPFIX}, export.Format) {
+	if !slices.Contains([]string{"", FlowFormatNetFlow9, FlowFormatIPFIX, FlowFormatSFlow5}, export.Format) {
 		v.addError(prefix+".format", "unknown flow export format: "+export.Format)
 	}
 	if export.FlowsPerSecond < 0 || export.FlowsPerSecond > MaxFlowsPerSecond {
 		v.addError(prefix+".flows_per_second",
 			fmt.Sprintf("flows per second must be between 1 and %d", MaxFlowsPerSecond))
+	}
+	if export.Sampling > MaxSampling {
+		v.addError(prefix+".sampling", fmt.Sprintf("sampling must be between 1 and %d", MaxSampling))
+	}
+	if sampled := export.Format == FlowFormatSFlow5; sampled && export.FlowsPerSecond != 0 {
+		v.addError(prefix+".flows_per_second", "sflow5 samples packets, so set sampling instead")
+	} else if !sampled && export.Sampling != 0 {
+		v.addError(prefix+".sampling", "only sflow5 samples packets, so set flows_per_second instead")
 	}
 	if !SNMPv2Enabled(device.SNMPConfig) && !SNMPv3Enabled(device.SNMPv3Config) {
 		v.addError(prefix, "flow export needs SNMP on the device, whose interface counters the flows come from")

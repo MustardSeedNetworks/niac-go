@@ -195,7 +195,7 @@ content.
 
 Also in v1, some of it still being built: the Wi-Fi device model (SSIDs, BSSIDs,
 client tables, authored roams, IEEE802dot11-MIB), 802.11 over virtual and then
-physical radios, flow export with NetFlow v9, IPFIX and sFlow, endpoint
+physical radios, flow export with NetFlow v9, IPFIX and sFlow(R), endpoint
 application banners for the vertical packs, and an 802.1X authenticator with a
 RADIUS device.
 

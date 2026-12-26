@@ -2,6 +2,7 @@ package protocols
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"net/netip"
 	"time"
@@ -33,9 +34,7 @@ type flowExporter struct {
 	stack   *Stack
 	sender  datagramSender
 	devices []*exportingDevice
-	// silent holds the collectors a datagram could not be sent to, so each is
-	// reported once and not for every datagram.
-	silent map[string]bool
+	silent  silentCollectors
 	// announced is set once the log says where the registered devices export
 	// to, leftOut once it says that some interfaces are not reported, and late
 	// once it says that flows were dropped.
@@ -78,19 +77,24 @@ type flowDatagram struct {
 }
 
 func newFlowExporter(stack *Stack, sender datagramSender) *flowExporter {
-	return &flowExporter{stack: stack, sender: sender, silent: make(map[string]bool)}
+	return &flowExporter{stack: stack, sender: sender, silent: make(silentCollectors)}
 }
 
 // Register takes a device whose configuration turns flow export on.
 func (e *flowExporter) Register(device *config.Device, vlan int) {
 	export := device.FlowExportConfig
-	if export == nil || !export.Enabled || len(export.Collectors) == 0 {
+	if !exportsFlows(device) || export.Format == config.FlowFormatSFlow5 {
 		return
 	}
 	domain := safeconv.Uint32FromInt64(int64(len(e.devices) + 1))
 	e.devices = append(e.devices, &exportingDevice{
 		device: device, vlan: vlan, domain: domain, encoder: newFlowEncoder(export, domain),
 	})
+}
+
+func exportsFlows(device *config.Device) bool {
+	export := device.FlowExportConfig
+	return export != nil && export.Enabled && len(export.Collectors) > 0
 }
 
 // Reset forgets every device, which a reload registers again.
@@ -160,7 +164,12 @@ func (e *flowExporter) due(now time.Time) []flowDatagram {
 	var result []flowDatagram
 	for index := range e.devices {
 		exporting := e.devices[(e.turn+index)%len(e.devices)]
-		if leftOut := e.stack.collectFlows(exporting, now, len(e.devices)); leftOut > 0 && !e.leftOut {
+		if leftOut := e.stack.collectFlows(
+			exporting,
+			now,
+			len(e.devices)+len(e.stack.sampleExporter.devices),
+		); leftOut > 0 &&
+			!e.leftOut {
 			e.leftOut = true
 			slog.Warn("flow export has reached its limit, so the quietest interfaces are left out",
 				"device", exporting.device.Name, "interfaces", leftOut, "limit", config.MaxFlowsPerSecond)
@@ -180,19 +189,29 @@ func (e *flowExporter) due(now time.Time) []flowDatagram {
 	return result
 }
 
+// silentCollectors are those that a datagram could not be sent to. Each is
+// reported once, and again only after it had worked.
+type silentCollectors map[string]bool
+
+func (s silentCollectors) report(ctx context.Context, message, device, collector string, err error) {
+	if errors.Is(err, errNeighborQueueFull) || errors.Is(err, ErrStackStopped) {
+		return
+	}
+	key := device + " " + collector
+	if err != nil && !s[key] {
+		slog.WarnContext(ctx, message, "device", device, "collector", collector, "error", err)
+	}
+	s[key] = err != nil
+}
+
 func (e *flowExporter) send(ctx context.Context, datagrams []flowDatagram) {
 	for _, datagram := range datagrams {
 		for _, collector := range datagram.collectors {
 			if ctx.Err() != nil {
 				return
 			}
-			key := datagram.device.Name + " " + collector
 			err := e.sender.Send(datagram.device, datagram.vlan, collector, flowSourcePort, datagram.payload)
-			if err != nil && !e.silent[key] {
-				slog.WarnContext(ctx, "flows cannot be sent to a collector",
-					"device", datagram.device.Name, "collector", collector, "error", err)
-			}
-			e.silent[key] = err != nil
+			e.silent.report(ctx, "flows cannot be sent to a collector", datagram.device.Name, collector, err)
 		}
 	}
 }
@@ -283,18 +302,24 @@ func grown(before, now uint64) uint64 {
 func (d *exportingDevice) countedSince(telemetry *snmp.ProtocolTelemetry) []flows.Port {
 	counted := make([]flows.Port, 0, len(d.ports))
 	for index := range d.ports {
-		port := &d.ports[index]
-		traffic := telemetry.InterfaceTraffic(port.name)
-		counted = append(counted, flows.Port{
-			Index: port.index, Hosts: port.hosts,
-			InOctets:  grown(port.last.InOctets, traffic.InOctets),
-			InPackets: grown(port.last.InPackets, traffic.InPackets),
-			InUnicast: grown(port.last.InUnicast, traffic.InUnicast),
-			OutOctets: grown(port.last.OutOctets, traffic.OutOctets),
-		})
-		port.last = traffic
+		port, _ := d.ports[index].countedSince(telemetry)
+		counted = append(counted, port)
 	}
 	return counted
+}
+
+// countedSince is what the port counted since the last call, and what its
+// counters showed then.
+func (p *exportingPort) countedSince(telemetry *snmp.ProtocolTelemetry) (flows.Port, snmp.InterfaceTraffic) {
+	before, traffic := p.last, telemetry.InterfaceTraffic(p.name)
+	p.last = traffic
+	return flows.Port{
+		Index: p.index, Hosts: p.hosts,
+		InOctets:  grown(before.InOctets, traffic.InOctets),
+		InPackets: grown(before.InPackets, traffic.InPackets),
+		InUnicast: grown(before.InUnicast, traffic.InUnicast),
+		OutOctets: grown(before.OutOctets, traffic.OutOctets),
+	}, before
 }
 
 // exportingPorts are the device's interfaces under their IF-MIB numbers. A

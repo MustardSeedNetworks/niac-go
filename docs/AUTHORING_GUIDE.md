@@ -649,7 +649,7 @@ serve any combination.
 | `iperf3`, `reflector` | Throughput testing | `reflector` has no enable flag — presence enables it |
 | `os_fingerprint` | TCP/IP stack shaping | For fingerprinting scanners |
 | `syslog` | RFC 5424 state messages | Needs at least one receiver |
-| `flow_export` | NetFlow v9 or IPFIX to a collector | Needs SNMP and at least one collector ([flow export](#flow-export)) |
+| `flow_export` | NetFlow v9, IPFIX or sFlow(R) to a collector | Needs SNMP and at least one collector ([flow export](#flow-export)) |
 
 Fleet-wide discovery defaults go at the top level. A device without its own
 `lldp`, `cdp`, `edp` or `fdp` block takes the default for that protocol; its
@@ -726,6 +726,48 @@ For whoever sets up the collector:
   when the datagram was sent.
 - **After a reboot action** a device starts its numbering again, and the traffic
   since its last export is not reported.
+
+#### sFlow(R)
+
+With `format: sflow5` a device sends sFlow(R) version 5 instead: samples of its
+packets, and its interface counters.
+
+```yaml
+devices:
+  - name: access-1
+    type: switch
+    mac: "02:00:00:00:00:02"
+    ips: ["10.10.0.2"]
+    snmp_agent:
+      community: public
+    flow_export:
+      enabled: true
+      collectors: ["10.10.0.9:6343"]
+      format: sflow5
+      sampling: 1000          # one packet in a thousand
+```
+
+- **Packet totals are estimates,** as with a real switch: a collector multiplies
+  the samples by the sampling rate. The interface counters are exact. They are
+  what SNMP answers at that moment, and come about every 20 seconds for each
+  interface.
+- **A sample shows the headers of a packet** from one of the conversations behind
+  the interface, or of a broadcast or multicast packet. The packets themselves
+  are not on the wire. Where a broadcast or multicast packet left the device is
+  given as unknown.
+- **Samples leave within a second.** If the computer is too busy for that, older
+  ones are dropped, and the samples say how many.
+- **The limit** of 1000 a second for all devices together holds for samples too,
+  but not for the counters. Each device that exports gets an even share. When a
+  device would send more, it samples half as many packets, one in 2000 instead of
+  one in 1000, until it fits. Every sample says the rate it was taken at. The
+  device goes back to your setting when it reboots, at a reload or a new start.
+  Switching a device from NetFlow or IPFIX to sFlow also changes the even share
+  of the others, as all of them are counted together.
+- **The settings are only here.** The device does not offer the sFlow(R) MIB, so
+  a collector cannot turn sampling on or change it with SNMP.
+
+sFlow is a registered trademark of InMon Corp.
 
 ### One DHCP server for several networks
 

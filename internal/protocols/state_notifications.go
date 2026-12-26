@@ -2,6 +2,7 @@ package protocols
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"net"
@@ -29,6 +30,10 @@ const (
 	notificationNeighborRetry   = 500 * time.Millisecond
 	notificationNeighborTTL     = 5 * time.Minute
 )
+
+// errNeighborQueueFull says that too much waits for an address already. The log
+// names a receiver that does not answer for its address.
+var errNeighborQueueFull = errors.New("no room to wait for the hardware address")
 
 type datagramSender interface {
 	Send(device *config.Device, vlan int, address string, sourcePort uint16, payload []byte) error
@@ -60,6 +65,8 @@ type pendingNotification struct {
 	payload                     []byte
 	// flows marks exported flows, which wait for a neighbor on their own budget.
 	flows bool
+	// expires is when a datagram is too old to send. Most never are.
+	expires time.Time
 }
 
 type notificationNeighborResolution struct {
@@ -102,7 +109,7 @@ func (s *stackDatagramSender) Send(
 	sourcePort uint16,
 	payload []byte,
 ) error {
-	return s.sendDatagram(device, vlan, address, sourcePort, payload, false)
+	return s.sendDatagram(device, vlan, address, sourcePort, payload, false, time.Time{})
 }
 
 // flowDatagramSender sends flows the way notifications go.
@@ -115,7 +122,20 @@ func (s flowDatagramSender) Send(
 	sourcePort uint16,
 	payload []byte,
 ) error {
-	return s.sendDatagram(device, vlan, address, sourcePort, payload, true)
+	return s.sendDatagram(device, vlan, address, sourcePort, payload, true, time.Time{})
+}
+
+// sampleDatagramSender sends like flowDatagramSender, but not late.
+type sampleDatagramSender struct{ *stackDatagramSender }
+
+func (s sampleDatagramSender) Send(
+	device *config.Device,
+	vlan int,
+	address string,
+	sourcePort uint16,
+	payload []byte,
+) error {
+	return s.sendDatagram(device, vlan, address, sourcePort, payload, true, s.now().Add(sampleWait))
 }
 
 func (s *stackDatagramSender) sendDatagram(
@@ -125,6 +145,7 @@ func (s *stackDatagramSender) sendDatagram(
 	sourcePort uint16,
 	payload []byte,
 	flows bool,
+	expires time.Time,
 ) error {
 	vlan = s.notificationWireVLAN(vlan)
 	destination, port, err := parseNotificationReceiver(address)
@@ -134,7 +155,7 @@ func (s *stackDatagramSender) sendDatagram(
 	return s.sendNotificationIntent(pendingNotification{
 		originDevice: device, vlan: vlan, destination: destination,
 		sourcePort: sourcePort, destinationPort: port, payload: append([]byte(nil), payload...),
-		flows: flows,
+		flows: flows, expires: expires,
 	}, false)
 }
 
@@ -311,7 +332,7 @@ func (s *stackDatagramSender) queueNotificationNeighbor(
 	if s.neighborQueueFull(resolution, notification.flows) {
 		s.mu.Unlock()
 		s.stack.lifecycleMu.RUnlock()
-		return fmt.Errorf("notification neighbor queue for %s is full", target)
+		return fmt.Errorf("%w for %s", errNeighborQueueFull, target)
 	}
 	if resolution != nil {
 		resolution.notifications = append(resolution.notifications, notification)
@@ -528,6 +549,9 @@ func (s *stackDatagramSender) emitNotification(
 	notification pendingNotification,
 	destinationMAC net.HardwareAddr,
 ) error {
+	if !notification.expires.IsZero() && s.now().After(notification.expires) {
+		return nil
+	}
 	egressDevice, vlan := notification.egressDevice, notification.vlan
 	source, destination := notification.source, notification.destination
 	buffer := gopacket.NewSerializeBuffer()
