@@ -381,12 +381,12 @@ function LastAttempt({ attempt }: { attempt: UpdateAttempt | null }): ReactEleme
   );
 }
 
-function attemptReason(t: TFunction<'settings'>, { cause, process, error }: UpdateAttempt): string {
-  if (cause !== 'in_use') {
-    return error ? ` ${error}` : '';
+function attemptReason(t: TFunction<'settings'>, attempt: UpdateAttempt): string {
+  if (attempt.cause !== 'in_use') {
+    return attempt.error ? ` ${attempt.error}` : '';
   }
-  return process
-    ? ` ${t('updates.outcome.in_use_process', { process: String(process) })}`
+  return attempt.process
+    ? ` ${t('updates.outcome.in_use_process', { process: String(attempt.process) })}`
     : ` ${t('updates.outcome.in_use')}`;
 }
 
