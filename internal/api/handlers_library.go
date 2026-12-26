@@ -2,7 +2,6 @@ package api
 
 import (
 	"errors"
-	"fmt"
 	"io/fs"
 	"net/http"
 	"os"
@@ -11,7 +10,7 @@ import (
 
 	"github.com/MustardSeedNetworks/roots/pkg/apierr"
 
-	"github.com/MustardSeedNetworks/niac-go/internal/content"
+	"github.com/MustardSeedNetworks/niac-go/internal/i18n"
 	"github.com/MustardSeedNetworks/niac-go/internal/library"
 	"github.com/MustardSeedNetworks/niac-go/internal/sanitize"
 	"github.com/MustardSeedNetworks/niac-go/internal/walkmeta"
@@ -23,36 +22,33 @@ import (
 func (s *Server) libraryReady() bool { return s.library != nil }
 
 func (s *Server) writeLibraryUnavailable(w http.ResponseWriter, r *http.Request) {
-	writeAPIError(w, r, apierr.New(
-		apierr.Unavailable,
-		"The content library failed to open when the daemon started, so it cannot be read or changed.",
-		"The "+daemonLog()+" says why at startup; fix that (usually the library directory's "+
-			"permissions or a full disk), then restart the daemon.",
-	))
+	writeAPIError(
+		w,
+		r,
+		i18n.RefusedLibraryUnavailable.Refuse(apierr.Unavailable, apierr.Values{"log": daemonLogPlace()}),
+	)
 }
 
 // libraryRefusal answers a library operation on name that failed: a name the
 // library refuses, an entry that does not exist, a shipped example that is
-// read-only, an entry that already exists, or a storage fault.
-func libraryRefusal(err error, what, name, failed string) *apierr.Error {
+// read-only, an entry that already exists, or a storage fault. Only a network
+// can be empty or already exist: a walk is changed, never created here.
+func libraryRefusal(err error, missing i18n.Refusal, name string, failed i18n.Refusal) *apierr.Error {
 	switch {
 	case errors.Is(err, library.ErrInvalidName):
-		return apierr.Wrap(err, apierr.InvalidInput, fmt.Sprintf("%q is not a name the library accepts.", name),
-			"Use only letters, digits, dot, underscore and hyphen.").WithField("name")
+		return i18n.RefusedLibraryNameInvalid.Refuse(apierr.InvalidInput, apierr.Values{"name": name}).
+			WithField("name").WithCause(err)
 	case errors.Is(err, library.ErrNotFound):
-		return apierr.Wrap(err, apierr.NotFound, fmt.Sprintf("There is no %s named %q in the library.", what, name),
-			"Reload the library page to see what it holds.")
+		return missing.Refuse(apierr.NotFound, apierr.Values{"name": name}).WithCause(err)
 	case errors.Is(err, library.ErrReadOnlyExample):
-		return apierr.Wrap(err, apierr.Conflict, fmt.Sprintf("%q is a shipped example, which is read-only.", name),
-			"Duplicate the example, then edit or save under the copy's name.")
+		return i18n.RefusedExampleReadOnly.Refuse(apierr.Conflict, apierr.Values{"name": name}).WithCause(err)
 	case errors.Is(err, library.ErrAlreadyExists):
-		return apierr.Wrap(err, apierr.Conflict, fmt.Sprintf("The library already has a %s named %q.", what, name),
-			"Pick another name, or delete the existing one first.").WithField("name")
+		return i18n.RefusedNetworkNameTaken.Refuse(apierr.Conflict, apierr.Values{"name": name}).
+			WithField("name").WithCause(err)
 	case errors.Is(err, library.ErrEmptyContent):
-		return apierr.Wrap(err, apierr.InvalidInput, fmt.Sprintf("The %s is empty.", what),
-			"Paste or choose the content to save.").WithField("content")
+		return i18n.RefusedNetworkEmpty.Refuse(apierr.InvalidInput, nil).WithField("content").WithCause(err)
 	}
-	return hostFailure(err, failed)
+	return hostFault(err, failed, apierr.Values{"name": name})
 }
 
 // handleLibraryNetworks handles GET (list) and POST (upload) on
@@ -100,7 +96,7 @@ func (s *Server) handleLibraryNetworkByName(w http.ResponseWriter, r *http.Reque
 func (s *Server) handleLibraryNetworksList(w http.ResponseWriter, r *http.Request) {
 	entries, err := s.library.ListNetworks()
 	if err != nil {
-		writeAPIError(w, r, hostFailure(err, "The library's networks could not be listed."))
+		writeAPIError(w, r, hostFault(err, i18n.RefusedNetworksNotListed, nil))
 		return
 	}
 	if hidesCredentials(r) {
@@ -119,7 +115,7 @@ func (s *Server) handleLibraryNetworksList(w http.ResponseWriter, r *http.Reques
 func (s *Server) handleLibraryNetworkRead(w http.ResponseWriter, r *http.Request, name string) {
 	doc, err := s.library.ReadNetwork(name)
 	if err != nil {
-		writeAPIError(w, r, libraryRefusal(err, "network", name, fmt.Sprintf("Network %q could not be read.", name)))
+		writeAPIError(w, r, libraryRefusal(err, i18n.RefusedNetworkMissing, name, i18n.RefusedNetworkNotRead))
 		return
 	}
 	doc.Content = s.readableScenario(r, "network "+doc.Name, doc.Content)
@@ -149,29 +145,20 @@ func (s *Server) handleLibraryNetworkUpload(w http.ResponseWriter, r *http.Reque
 	// separately at the size a scenario may actually be, the same pair of
 	// limits a draft carries.
 	if len(req.Content) > MaxScenarioConfigSize {
-		writeAPIError(w, r, apierr.Invalid(
-			"content",
-			fmt.Sprintf(
-				"The network is larger than the %s a scenario may be.",
-				content.HumanBytes(MaxScenarioConfigSize),
-			),
-			"Split the scenario into smaller networks, or move large walks into the walk library.",
-		))
+		writeAPIError(w, r, i18n.RefusedNetworkTooLarge.
+			Refuse(apierr.InvalidInput, apierr.Values{"limit": maxScenarioConfigText()}).WithField("content"))
 		return
 	}
 	// The library used to accept anything that was non-empty, so a scenario
 	// `niac validate` rejects could sit in the library until a start failed
 	// on it. Refuse it at the door, with the codes every other surface uses.
 	if details := s.validateScenarioYAML([]byte(req.Content)); len(details) > 0 {
-		writeAPIError(w, r, apierr.New(apierr.ConfigInvalid,
-			fmt.Sprintf("Network %q was not saved: the configuration is invalid.", req.Name),
-			"Fix the problems listed (`niac validate` reports the same list), then save again.").
-			WithDetails(details...))
+		writeAPIError(w, r, i18n.RefusedNetworkInvalid.
+			Refuse(apierr.ConfigInvalid, apierr.Values{"name": req.Name}).WithDetails(details...))
 		return
 	}
 	if err := s.library.WriteNetwork(req.Name, req.Content); err != nil {
-		writeAPIError(w, r, libraryRefusal(err, "network", req.Name,
-			fmt.Sprintf("Network %q could not be saved to the library.", req.Name)))
+		writeAPIError(w, r, libraryRefusal(err, i18n.RefusedNetworkMissing, req.Name, i18n.RefusedNetworkNotSaved))
 		return
 	}
 	resolver().WriteJSON(w, r, http.StatusCreated, map[string]any{
@@ -196,19 +183,19 @@ func (s *Server) handleLibraryExampleDuplicate(
 	case err == nil:
 		resolver().WriteJSON(w, r, http.StatusCreated, map[string]any{"success": true, "name": name})
 	case errors.Is(err, library.ErrNotFound):
-		writeAPIError(w, r, libraryRefusal(err, "example", req.CopyFrom, ""))
+		writeAPIError(w, r, libraryRefusal(err, i18n.RefusedExampleMissing, req.CopyFrom, i18n.RefusedExampleNotCopied))
 	case errors.Is(err, library.ErrReadOnlyExample):
 		// The copy's name is taken by a shipped example.
-		writeAPIError(w, r, libraryRefusal(library.ErrAlreadyExists, "network", req.Name, ""))
+		writeAPIError(w, r,
+			i18n.RefusedNetworkNameTaken.Refuse(apierr.Conflict, apierr.Values{"name": req.Name}).WithField("name"))
 	default:
-		writeAPIError(w, r, libraryRefusal(err, "network", req.Name,
-			fmt.Sprintf("Example %q could not be copied into the library.", req.CopyFrom)))
+		writeAPIError(w, r, libraryRefusal(err, i18n.RefusedNetworkMissing, req.Name, i18n.RefusedExampleNotCopied))
 	}
 }
 
 func (s *Server) handleLibraryNetworkDelete(w http.ResponseWriter, r *http.Request, name string) {
 	if err := s.library.DeleteNetwork(name); err != nil {
-		writeAPIError(w, r, libraryRefusal(err, "network", name, fmt.Sprintf("Network %q could not be deleted.", name)))
+		writeAPIError(w, r, libraryRefusal(err, i18n.RefusedNetworkMissing, name, i18n.RefusedNetworkNotDeleted))
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
@@ -228,7 +215,11 @@ func (s *Server) handleLibraryFiles(w http.ResponseWriter, r *http.Request, kind
 	// on /api/v1/library/{walks,pcaps}.
 	entries, err := s.library.ListFiles(kind)
 	if err != nil {
-		writeAPIError(w, r, hostFailure(err, fmt.Sprintf("The library's %s could not be listed.", kind)))
+		failed := i18n.RefusedWalksNotListed
+		if kind == library.KindPcaps {
+			failed = i18n.RefusedPcapsNotListed
+		}
+		writeAPIError(w, r, hostFault(err, failed, nil))
 		return
 	}
 
@@ -440,19 +431,17 @@ func (s *Server) handleLibraryWalkRevert(w http.ResponseWriter, r *http.Request)
 
 	if err := s.library.RevertToOriginal(library.KindWalks, name); err != nil {
 		if errors.Is(err, library.ErrNoOriginal) {
-			writeAPIError(w, r, apierr.Wrap(err, apierr.NotFound,
-				fmt.Sprintf("Walk %q has no preserved original, so there is nothing to revert to.", name),
-				"Only a walk that was edited or sanitized in NIAC keeps its original."))
+			writeAPIError(w, r, i18n.RefusedWalkWithoutOriginal.
+				Refuse(apierr.NotFound, apierr.Values{"name": name}).WithCause(err))
 			return
 		}
-		writeAPIError(w, r, libraryRefusal(err, "walk", name, fmt.Sprintf("Walk %q could not be reverted.", name)))
+		writeAPIError(w, r, libraryRefusal(err, i18n.RefusedWalkMissing, name, i18n.RefusedWalkNotReverted))
 		return
 	}
 
 	entry, err := s.library.FileEntryByName(library.KindWalks, name)
 	if err != nil {
-		writeAPIError(w, r, hostFailure(err,
-			fmt.Sprintf("Walk %q was reverted, but its library entry could not be read back.", name)))
+		writeAPIError(w, r, hostFault(err, i18n.RefusedWalkNotReread, apierr.Values{"name": name}))
 		return
 	}
 	resolver().WriteJSON(w, r, http.StatusOK, entry)
@@ -465,11 +454,13 @@ const maxSanitizeBatch = maxBatchItems
 // sanitizeWalkResult reports the outcome of sanitizing a single walk as
 // part of a single or batch sanitize request.
 type sanitizeWalkResult struct {
-	Name                 string `json:"name"`
-	Success              bool   `json:"success"`
-	Error                string `json:"error,omitempty"`
-	IPsTransformed       int    `json:"ipsTransformed,omitempty"`
-	HostnamesTransformed int    `json:"hostnamesTransformed,omitempty"`
+	Name    string `json:"name"`
+	Success bool   `json:"success"`
+	Error   string `json:"error,omitempty"`
+	// Text lets the page word Error in its own language.
+	Text                 *apierr.Text `json:"text,omitempty"`
+	IPsTransformed       int          `json:"ipsTransformed,omitempty"`
+	HostnamesTransformed int          `json:"hostnamesTransformed,omitempty"`
 }
 
 // sanitizeWalk preserves name's pristine original (idempotent — a no-op if
@@ -532,7 +523,7 @@ func (s *Server) handleLibraryWalkSanitize(w http.ResponseWriter, r *http.Reques
 
 	entry, _, err := s.sanitizeWalk(name)
 	if err != nil {
-		writeAPIError(w, r, libraryRefusal(err, "walk", name, fmt.Sprintf("Walk %q could not be sanitized.", name)))
+		writeAPIError(w, r, libraryRefusal(err, i18n.RefusedWalkMissing, name, i18n.RefusedWalkNotSanitized))
 		return
 	}
 	resolver().WriteJSON(w, r, http.StatusOK, entry)
@@ -573,9 +564,9 @@ func (s *Server) handleLibraryWalkSanitizeBatch(w http.ResponseWriter, r *http.R
 		return
 	}
 	if len(req.Names) > maxSanitizeBatch {
-		writeAPIError(w, r, apierr.Invalid("names",
-			fmt.Sprintf("A batch may sanitize at most %d walks; this one names %d.", maxSanitizeBatch, len(req.Names)),
-			"Split the selection into smaller batches."))
+		writeAPIError(w, r, i18n.RefusedTooManyWalks.
+			Refuse(apierr.InvalidInput, apierr.Values{"limit": maxSanitizeBatch, "count": len(req.Names)}).
+			WithField("names"))
 		return
 	}
 
@@ -589,8 +580,8 @@ func (s *Server) handleLibraryWalkSanitizeBatch(w http.ResponseWriter, r *http.R
 			failed++
 			// Resolve logs the cause; the result says only what the operator can act on.
 			refusal, _ := resolver().Resolve(r.Context(),
-				libraryRefusal(err, "walk", name, fmt.Sprintf("Walk %q could not be sanitized.", name)))
-			results = append(results, sanitizeWalkResult{Name: name, Success: false, Error: refusal.Message})
+				libraryRefusal(err, i18n.RefusedWalkMissing, name, i18n.RefusedWalkNotSanitized))
+			results = append(results, sanitizeWalkResult{Name: name, Error: refusal.Message, Text: refusal.Text})
 			continue
 		}
 		sanitized++

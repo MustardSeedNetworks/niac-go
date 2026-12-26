@@ -1,3 +1,4 @@
+import type { ApiErrorText } from '@mustardseednetworks/auth-ui/errors';
 import type { DraftBehaviorTimeline } from './behavior-timeline-types';
 import { deduplicatedGet, request, requestJson } from './requestCore';
 import { requestJsonWithProgress } from './requestUpload';
@@ -202,6 +203,8 @@ export interface SanitizeWalkResult {
   name: string;
   success: boolean;
   error?: string;
+  /** What `error` says, for wording it in the page's language. */
+  text?: ApiErrorText;
   ipsTransformed?: number;
   hostnamesTransformed?: number;
 }

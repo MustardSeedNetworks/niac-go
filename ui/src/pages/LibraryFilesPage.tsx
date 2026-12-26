@@ -12,6 +12,7 @@ import { useTranslation } from 'react-i18next';
 import { type LibraryFileEntry, revertWalk, type WalkProvenance } from '../api/library-client';
 import { GlossaryPopover } from '../components/GlossaryPopover';
 import { ContentBundleUploader } from '../components/library/ContentBundleUploader';
+import { SanitizeFailures } from '../components/library/SanitizeFailures';
 import { SourceBadge } from '../components/library/SourceBadge';
 import { RequireScope } from '../components/ui/RequireScope';
 import { useLibraryResource } from '../hooks/usePageResources';
@@ -221,6 +222,8 @@ function LibraryFilesView({ kind }: Props) {
             </ActionButton>
           </div>
         </div>
+
+        <SanitizeFailures results={sanitizeState.batchFailures} />
 
         {loading && entries.length === 0 ? (
           <div role="status" aria-label={tPages('libraryFiles.loadingKind', { kind: kindLabel })}>

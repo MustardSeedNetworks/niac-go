@@ -11,6 +11,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/MustardSeedNetworks/niac-go/internal/i18n"
 	"github.com/MustardSeedNetworks/niac-go/internal/library"
 )
 
@@ -236,6 +237,11 @@ func TestHandleLibraryWalkSanitizeBatchPartialFailure(t *testing.T) {
 	}
 	if got.Sanitized != 1 || got.Failed != 1 {
 		t.Errorf("Sanitized=%d Failed=%d, want 1/1", got.Sanitized, got.Failed)
+	}
+	missing := got.Results[1]
+	if missing.Error == "" || missing.Text == nil || missing.Text.Code != string(i18n.RefusedWalkMissing) ||
+		missing.Text.Values["name"] != "missing.walk" {
+		t.Errorf("result = %+v, want the reason in English and its code with the walk's name", missing)
 	}
 }
 

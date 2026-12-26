@@ -15,6 +15,7 @@ import (
 
 	"github.com/MustardSeedNetworks/roots/pkg/apierr"
 
+	"github.com/MustardSeedNetworks/niac-go/internal/i18n"
 	"github.com/MustardSeedNetworks/niac-go/internal/library"
 )
 
@@ -142,8 +143,8 @@ func TestLibraryNetworkRefusals(t *testing.T) {
 			logs := captureLogs(t)
 			rec := httptest.NewRecorder()
 			writeAPIError(rec, httptest.NewRequest(http.MethodPost, "/api/v1/library/networks", nil),
-				libraryRefusal(fmt.Errorf("write network clinic: %w", tt.err), "network", "clinic",
-					`Network "clinic" could not be saved to the library.`))
+				libraryRefusal(fmt.Errorf("write network clinic: %w", tt.err), i18n.RefusedNetworkMissing, "clinic",
+					i18n.RefusedNetworkNotSaved))
 
 			body := assertRefusal(t, rec, tt.wantStatus, tt.wantCode, tt.wantMessage, tt.wantHint)
 			if strings.Contains(body.Hint, "setcap") {

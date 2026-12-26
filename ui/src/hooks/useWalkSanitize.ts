@@ -1,6 +1,6 @@
 import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { sanitizeWalk, sanitizeWalksBatch } from '../api/library-client';
+import { type SanitizeWalkResult, sanitizeWalk, sanitizeWalksBatch } from '../api/library-client';
 import { useToast } from './useToast';
 
 /**
@@ -25,6 +25,8 @@ export function useWalkSanitize(refetch: () => void | Promise<void>) {
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   const [batchConfirmOpen, setBatchConfirmOpen] = useState(false);
   const [batchSanitizing, setBatchSanitizing] = useState(false);
+
+  const [batchFailures, setBatchFailures] = useState<readonly SanitizeWalkResult[]>([]);
 
   const clearSelection = useCallback(() => setSelected(new Set()), []);
 
@@ -51,20 +53,21 @@ export function useWalkSanitize(refetch: () => void | Promise<void>) {
   const confirmBatchSanitize = useCallback(async () => {
     if (selected.size === 0 || batchSanitizing) return;
     setBatchSanitizing(true);
+    setBatchFailures([]);
     try {
       const names = Array.from(selected);
       const resp = await sanitizeWalksBatch(names);
-      addToast({
-        type: resp.failed > 0 ? 'warning' : 'success',
-        title:
-          resp.failed > 0
-            ? t('libraryFiles.sanitizeBatchPartialTitle')
-            : t('libraryFiles.sanitizeBatchSuccessTitle'),
-        message: t('libraryFiles.sanitizeBatchSummary', {
-          sanitized: resp.sanitized,
-          failed: resp.failed,
-        }),
-      });
+      setBatchFailures(resp.results.filter((result) => !result.success));
+      if (resp.sanitized > 0) {
+        addToast({
+          type: 'success',
+          title: t('libraryFiles.sanitizeBatchSuccessTitle'),
+          message: t('libraryFiles.sanitizeBatchSummary', {
+            sanitized: resp.sanitized,
+            failed: resp.failed,
+          }),
+        });
+      }
       setBatchConfirmOpen(false);
       clearSelection();
       await refetch();
@@ -86,6 +89,7 @@ export function useWalkSanitize(refetch: () => void | Promise<void>) {
     batchConfirmOpen,
     setBatchConfirmOpen,
     batchSanitizing,
+    batchFailures,
     confirmBatchSanitize,
   };
 }
