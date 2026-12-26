@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"math"
 	"net"
+	"regexp"
 	"strconv"
 	"strings"
 
@@ -571,6 +572,35 @@ func parseCDPConfig(yamlCdp *converter.CdpConfig) *CDPConfig {
 	return cdpCfg
 }
 
+// edpVersionNumber finds the number in a software version such as
+// "ExtremeXOS 30.7.1.4", passing over the digits of a model name.
+// edpDottedVersion is the one that counts where a text has several.
+var (
+	edpDottedVersion = regexp.MustCompile(`(?:^|\s)v?(\d+(?:\.\d+){1,3})\b`)
+	edpVersionNumber = regexp.MustCompile(`(?:^|\s)v?(\d+)\b`)
+)
+
+// EDPVersion is the number of an authored software version in the four bytes
+// EDP has for it.
+func EDPVersion(text string) ([4]byte, error) {
+	var version [4]byte
+	found := edpDottedVersion.FindStringSubmatch(text)
+	if found == nil {
+		found = edpVersionNumber.FindStringSubmatch(text)
+	}
+	if found == nil {
+		return version, fmt.Errorf("%q: %w", text, ErrEDPVersion)
+	}
+	for index, part := range strings.Split(found[1], ".") {
+		number, err := strconv.ParseUint(part, 10, 8)
+		if err != nil {
+			return version, fmt.Errorf("%q: %w", text, ErrEDPVersion)
+		}
+		version[index] = byte(number)
+	}
+	return version, nil
+}
+
 // parseEDPConfig parses EDP configuration from YAML.
 func parseEDPConfig(yamlEdp *converter.EdpConfig) *EDPConfig {
 	if yamlEdp == nil {
@@ -680,7 +710,7 @@ func parseHTTPConfig(yamlHTTP *converter.HTTPConfig, _ string) *HTTPConfig {
 	}
 	// Set default server name if not specified
 	if httpCfg.ServerName == "" {
-		httpCfg.ServerName = "NIAC-Go/1.0.0"
+		httpCfg.ServerName = SimulatorName
 	}
 	// Parse endpoints
 	for _, ep := range yamlHTTP.Endpoints {
@@ -725,7 +755,7 @@ func parseFTPConfig(yamlFtp *converter.FtpConfig, deviceName string) *FTPConfig 
 	}
 	// Set defaults
 	if ftpCfg.WelcomeBanner == "" {
-		ftpCfg.WelcomeBanner = fmt.Sprintf("220 %s FTP Server (NIAC-Go) ready.", deviceName)
+		ftpCfg.WelcomeBanner = fmt.Sprintf("220 %s FTP Server ("+SimulatorName+") ready.", deviceName)
 	}
 
 	if ftpCfg.SystemType == "" {

@@ -289,7 +289,9 @@ type EdpConfig struct {
 	// AdvertiseInterval is the seconds between advertisements. Omit for 30.
 	AdvertiseInterval int `yaml:"advertise_interval,omitempty" validate:"omitempty,gte=1,lte=3600"`
 
-	// VersionString is the advertised software version.
+	// VersionString is the advertised software version, such as
+	// "ExtremeXOS 30.7.1.4". EDP carries its number alone, in up to four
+	// parts of 0 to 255.
 	VersionString string `yaml:"version_string,omitempty"`
 
 	// DisplayString is the advertised system display name.

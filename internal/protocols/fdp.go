@@ -29,7 +29,7 @@ const (
 
 // FDP TLV Types.
 const (
-	// FDPTLVTypeDeviceID and the types below follow Wireshark's packet-fdp.c, which is the only
+	// FDPTLVTypeDeviceID and the types below follow Wireshark's packet-foundry.c, which is the only
 	// implementation available to check against. They are NOT CDP's: FDP puts
 	// the address at 2 and the interface at 3, where CDP has the port at 3 and
 	// the address at 2 with different contents. Emitting CDP's assignment made
@@ -43,11 +43,11 @@ const (
 	FDPTLVTypePlatform     = 0x0006
 )
 
-// FDP Capabilities flags.
+// What the Capabilities TLV says a device is.
 const (
-	FDPCapRouter = 0x01
-	FDPCapSwitch = 0x02
-	FDPCapHost   = 0x04
+	fdpCapRouter = "Router"
+	fdpCapSwitch = "Switch"
+	fdpCapHost   = "Host"
 )
 
 // FDP protocol ID for LLC/SNAP header.
@@ -59,8 +59,6 @@ const (
 	fdpTLVHeaderSize     = 4      // TLV header size (Type 2 + Length 2)
 	fdpMaxLen            = 65535  // max uint16 for lengths
 	fdpLLCSNAPHeaderSize = 8      // LLC/SNAP header size in bytes
-	fdpCapabilitiesLen   = 8      // Capabilities TLV length (Type + Length + Value)
-	fdpCapValueSize      = 4      // Capabilities value size (uint32)
 	fdpChecksumByteShift = 8      // Bit shift for high byte in checksum
 	fdpChecksumWordShift = 16     // Bit shift for folding 32-bit to 16-bit
 	fdpChecksumWordMask  = 0xffff // Mask for 16-bit value in checksum fold
@@ -86,9 +84,6 @@ const (
 
 	fdpNLPIDIPv4 = 0xCC // NLPID identifying an IPv4 address
 )
-
-// Device type string constant for FDP specific types.
-const deviceTypeHost = "host"
 
 // FDPHandler handles FDP advertisements.
 type FDPHandler struct {
@@ -279,7 +274,7 @@ func (h *FDPHandler) buildPlatformTLV(device *config.Device) []byte {
 	if device.FDPConfig != nil && device.FDPConfig.Platform != "" {
 		platform = []byte(device.FDPConfig.Platform)
 	} else {
-		platform = []byte("NIAC-Go Simulated " + device.Type)
+		platform = []byte(config.SimulatorName + " simulated " + device.Type)
 	}
 
 	length := min(fdpTLVHeaderSize+len(platform), fdpMaxLen)
@@ -292,30 +287,22 @@ func (h *FDPHandler) buildPlatformTLV(device *config.Device) []byte {
 	return tlv
 }
 
-// buildCapabilitiesTLV builds the Capabilities TLV.
+// buildCapabilitiesTLV builds the Capabilities TLV, which holds a word and not
+// a set of bits as CDP's does.
 func (h *FDPHandler) buildCapabilitiesTLV(device *config.Device) []byte {
-	// Determine capabilities based on device type
-	var capabilities uint32
-
+	capability := fdpCapHost
 	switch device.Type {
-	case deviceTypeRouter:
-		capabilities = FDPCapRouter | FDPCapSwitch
-	case deviceTypeLayer3Switch:
-		capabilities = FDPCapRouter | FDPCapSwitch
+	case deviceTypeRouter, deviceTypeLayer3Switch:
+		capability = fdpCapRouter
 	case deviceTypeSwitch:
-		capabilities = FDPCapSwitch
-	default:
-		capabilities = FDPCapHost
+		capability = fdpCapSwitch
 	}
 
-	length := fdpCapabilitiesLen // Type (2) + Length (2) + Capabilities (4)
-
-	tlv := make([]byte, length)
+	tlv := make([]byte, fdpTLVHeaderSize, fdpTLVHeaderSize+len(capability))
 	binary.BigEndian.PutUint16(tlv[0:2], FDPTLVTypeCapabilities)
-	binary.BigEndian.PutUint16(tlv[2:4], fdpCapabilitiesLen) // fixed capabilities TLV length
-	binary.BigEndian.PutUint32(tlv[4:8], capabilities)
+	binary.BigEndian.PutUint16(tlv[2:4], safeconv.Uint16(cap(tlv)))
 
-	return tlv
+	return append(tlv, capability...)
 }
 
 // buildSoftwareTLV builds the Software TLV.
@@ -325,7 +312,7 @@ func (h *FDPHandler) buildSoftwareTLV(device *config.Device) []byte {
 	if device.FDPConfig != nil && device.FDPConfig.SoftwareVersion != "" {
 		software = []byte(device.FDPConfig.SoftwareVersion)
 	} else {
-		software = []byte("NIAC-Go v1.5.0")
+		software = []byte(config.SimulatorName)
 	}
 
 	length := min(fdpTLVHeaderSize+len(software), fdpMaxLen)
@@ -547,10 +534,7 @@ func (h *FDPHandler) processFDPTLV(data *fdpTLVData, tlvType uint16, value []byt
 	case FDPTLVTypePlatform:
 		data.platform = strings.TrimSpace(string(value))
 	case FDPTLVTypeCapabilities:
-		if len(value) >= fdpCapValueSize {
-			capBits := binary.BigEndian.Uint32(value[:fdpCapValueSize])
-			data.caps = fdpCapabilitiesToStrings(capBits)
-		}
+		data.caps = strings.Fields(strings.ToLower(string(value)))
 	case FDPTLVTypeSoftware:
 		data.software = strings.TrimSpace(string(value))
 	case FDPTLVTypeIPAddress:
@@ -601,21 +585,4 @@ func (h *FDPHandler) logFDPNeighbor(entry NeighborRecord, _ *Packet) {
 			entry.RemoteDevice, entry.RemotePort, entry.LocalDevice,
 		)
 	}
-}
-
-func fdpCapabilitiesToStrings(bits uint32) []string {
-	var caps []string
-	if bits&FDPCapRouter != 0 {
-		caps = append(caps, deviceTypeRouter)
-	}
-
-	if bits&FDPCapSwitch != 0 {
-		caps = append(caps, deviceTypeSwitch)
-	}
-
-	if bits&FDPCapHost != 0 {
-		caps = append(caps, deviceTypeHost)
-	}
-
-	return caps
 }

@@ -145,7 +145,7 @@ func buildHTTPSchema(_ *float64) *SchemaProperty {
 				Type:        "string",
 				Title:       "Server Name",
 				Description: "HTTP Server header value",
-				Default:     "NIAC-Go/1.0.0",
+				Default:     "NIAC-Go",
 			},
 			"endpoints": {
 				Type:        "array",

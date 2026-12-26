@@ -450,6 +450,11 @@ func parseDeviceProtocolConfigs(device *Device, yamlDevice *converter.Device) er
 	device.LLDPConfig = parseLLDPConfig(yamlDevice.Lldp)
 	device.CDPConfig = parseCDPConfig(yamlDevice.Cdp)
 	device.EDPConfig = parseEDPConfig(yamlDevice.Edp)
+	if edp := device.EDPConfig; edp != nil && edp.Enabled && edp.VersionString != "" {
+		if _, err := EDPVersion(edp.VersionString); err != nil {
+			return fmt.Errorf("device %s: edp.version_string: %w", yamlDevice.Name, err)
+		}
+	}
 	device.FDPConfig = parseFDPConfig(yamlDevice.Fdp)
 	device.STPConfig = parseSTPConfig(yamlDevice.Stp)
 	device.PoEConfig = parsePoEConfig(yamlDevice.Poe)

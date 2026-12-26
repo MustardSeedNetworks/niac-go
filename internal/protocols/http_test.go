@@ -236,7 +236,7 @@ func TestGenerateResponse_ServerName(t *testing.T) {
 		{
 			name:               "Default server name",
 			serverName:         "",
-			expectedServerName: "NIAC-Go/1.0.0",
+			expectedServerName: "NIAC-Go",
 		},
 		{
 			name:               "Custom server name",

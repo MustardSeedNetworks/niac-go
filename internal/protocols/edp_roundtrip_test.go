@@ -192,7 +192,7 @@ func TestBuildEDPFrameDecodesEndToEnd(t *testing.T) {
 	if tlvs[0].typ != protocols.EDPTLVTypeDisplay {
 		t.Errorf("first TLV type = %#x, want Display (%#x)", tlvs[0].typ, protocols.EDPTLVTypeDisplay)
 	}
-	if got := string(tlvs[0].value); got != "Switch-1 (switch)" {
+	if got := string(tlvs[0].value); got != "Switch-1 (switch)\x00" {
 		t.Errorf("Display TLV = %q, want %q", got, "Switch-1 (switch)")
 	}
 	if tlvs[1].typ != protocols.EDPTLVTypeInfo {

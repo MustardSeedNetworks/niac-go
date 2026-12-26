@@ -1,6 +1,7 @@
 package protocols_test
 
 import (
+	"bytes"
 	"encoding/binary"
 	"net"
 	"testing"
@@ -153,78 +154,51 @@ func TestBuildDisplayTLVEDP(t *testing.T) {
 
 			length := binary.BigEndian.Uint16(tlv[2:4])
 
-			expectedLength := uint16(4 + len(tt.expectedDisplay))
+			expectedLength := uint16(4 + len(tt.expectedDisplay) + 1)
 
 			if length != expectedLength {
 				t.Errorf("Expected length %d (header-inclusive), got %d", expectedLength, length)
 			}
 
 			display := string(tlv[4:])
-			if display != tt.expectedDisplay {
+			if display != tt.expectedDisplay+"\x00" {
 				t.Errorf("Expected display '%s', got '%s'", tt.expectedDisplay, display)
 			}
 		})
 	}
 }
 
-// TestBuildInfoTLVEDP verifies Info TLV construction for EDP.
+// TestBuildInfoTLVEDP holds the numbers of the Info TLV at the offsets where
+// Wireshark's packet-extreme.c reads them.
 func TestBuildInfoTLVEDP(t *testing.T) {
-	cfg := &config.Config{}
-	stack := protocols.NewStack(nil, cfg, logging.NewDebugConfig(0))
+	stack := protocols.NewStack(nil, &config.Config{}, logging.NewDebugConfig(0))
 	handler := protocols.NewEDPHandler(stack)
 
-	tests := []struct {
-		name         string
-		device       *config.Device
-		expectedInfo string
+	for _, tt := range []struct {
+		port, version string
+		slotAndPort   [4]byte
+		number        [4]byte
 	}{
-		{
-			name: "Custom version string",
-			device: &config.Device{
-				Name:        "Switch-1",
-				Type:        "switch",
-				MACAddress:  net.HardwareAddr{0x00, 0x11, 0x22, 0x33, 0x44, 0x55},
-				IPAddresses: []net.IP{net.ParseIP("192.168.1.1")},
-				EDPConfig: &config.EDPConfig{
-					VersionString: "ExtremeXOS 16.2.1.4",
-				},
-			},
-			expectedInfo: "ExtremeXOS 16.2.1.4",
-		},
-		{
-			name: "Default info string",
-			device: &config.Device{
-				Name:        "Switch-1",
-				Type:        "switch",
-				MACAddress:  net.HardwareAddr{0x00, 0x11, 0x22, 0x33, 0x44, 0x55},
-				IPAddresses: []net.IP{net.ParseIP("192.168.1.1")},
-			},
-			expectedInfo: "", // Will contain MAC, IP, Type, and NIAC-Go
-		},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(_ *testing.T) {
-			tlv := handler.BuildInfoTLV(tt.device)
-
-			if tlv[0] != 0x99 {
-				t.Errorf("Expected marker 0x99, got 0x%02X", tlv[0])
+		{"", "", [4]byte{}, [4]byte{}},
+		{"2:12", "ExtremeXOS 16.2.1.4", [4]byte{0, 1, 0, 11}, [4]byte{16, 2, 1, 4}},
+		{"GigabitEthernet1/0/24", "v30.7", [4]byte{0, 0, 0, 23}, [4]byte{30, 7}},
+		{"GigabitEthernet0/1.100", "1", [4]byte{0, 0, 0, 0}, [4]byte{1}},
+		{"Port 300", "EXOS X460-G2 30.7.1.4-patch1-5", [4]byte{0, 0, 1, 43}, [4]byte{30, 7, 1, 4}},
+		{"mgmt", "Summit 48 7.8.1", [4]byte{}, [4]byte{7, 8, 1}},
+	} {
+		t.Run(tt.port+" "+tt.version, func(t *testing.T) {
+			device := &config.Device{
+				Name: "Switch-1", Type: "switch", EDPConfig: &config.EDPConfig{VersionString: tt.version},
 			}
-
-			if tlv[1] != protocols.EDPTLVTypeInfo {
-				t.Errorf("Expected TLV type 0x%02X, got 0x%02X", protocols.EDPTLVTypeInfo, tlv[1])
+			if tt.port != "" {
+				device.Interfaces = []config.Interface{{Name: tt.port}}
 			}
-
-			info := string(tlv[4:])
-			if tt.expectedInfo != "" {
-				if info != tt.expectedInfo {
-					t.Errorf("Expected info '%s', got '%s'", tt.expectedInfo, info)
-				}
-			} else {
-				// For default info, just verify it contains key elements
-				if len(info) == 0 {
-					t.Error("Info string should not be empty")
-				}
+			want := make([]byte, 36)
+			copy(want, []byte{0x99, protocols.EDPTLVTypeInfo, 0, 36})
+			copy(want[4:], tt.slotAndPort[:])
+			copy(want[16:], tt.number[:])
+			if tlv := handler.BuildInfoTLV(device); !bytes.Equal(tlv, want) {
+				t.Errorf("Info TLV is\n% x, want\n% x", tlv, want)
 			}
 		})
 	}
@@ -388,7 +362,7 @@ func TestBuildEDPFrame_CustomConfig(t *testing.T) {
 		EDPConfig: &config.EDPConfig{
 			Enabled:       true,
 			DisplayString: "Custom Display",
-			VersionString: "Custom Version",
+			VersionString: "Custom Version 2",
 		},
 	}
 
@@ -485,12 +459,14 @@ func TestHandlePacketEDP(t *testing.T) {
 	handler := protocols.NewEDPHandler(stack)
 
 	remote := &config.Device{
-		Name:       "Extreme-Edge",
-		Type:       "switch",
-		MACAddress: net.HardwareAddr{0x00, 0x11, 0x22, 0x33, 0x44, 0x55},
+		Name:        "Extreme-Edge",
+		Type:        "switch",
+		MACAddress:  net.HardwareAddr{0x00, 0x11, 0x22, 0x33, 0x44, 0x55},
+		IPAddresses: []net.IP{net.ParseIP("10.10.10.10")},
+		Interfaces:  []config.Interface{{Name: "2:12"}},
 		EDPConfig: &config.EDPConfig{
 			DisplayString: "Extreme-Edge Slot1",
-			VersionString: "MAC:00:11:22:33:44:55 IP:10.10.10.10 Type:Switch Port:1/1",
+			VersionString: "ExtremeXOS 16.2.1.4",
 		},
 	}
 	edpFrame := handler.BuildEDPFrame(remote)
@@ -513,7 +489,7 @@ func TestHandlePacketEDP(t *testing.T) {
 		t.Errorf("unexpected remote device %q", entry.RemoteDevice)
 	}
 
-	if entry.RemotePort != "1/1" {
+	if entry.RemotePort != "2:12" {
 		t.Errorf("unexpected remote port %q", entry.RemotePort)
 	}
 
@@ -530,8 +506,8 @@ func TestHandlePacketEDP(t *testing.T) {
 		t.Errorf("expected TTL %v, got %v", expectedTTL, entry.TTL)
 	}
 
-	if len(entry.Capabilities) == 0 || entry.Capabilities[0] != "switch" {
-		t.Errorf("expected switch capability, got %#v", entry.Capabilities)
+	if entry.Description != "16.2.1.4" {
+		t.Errorf("unexpected version %q", entry.Description)
 	}
 }
 
@@ -565,14 +541,9 @@ func TestHandlePacketEDP_TruncatedTLVIsRejected(t *testing.T) {
 	// Must not panic on out-of-bounds slice access.
 	handler.HandlePacket(pkt)
 
-	neighbors := stack.GetNeighbors()
-	if len(neighbors) != 1 {
-		t.Fatalf("expected 1 neighbor recorded, got %d", len(neighbors))
-	}
-
-	// The corrupted TLV stops the walk before Display is parsed.
-	if neighbors[0].RemoteDevice == "Extreme-Edge" {
-		t.Errorf("expected display TLV to be rejected, but it was parsed")
+	// The corrupted TLV ends the walk before Info names a port.
+	if neighbors := stack.GetNeighbors(); len(neighbors) != 0 {
+		t.Errorf("a neighbor was read out of a broken frame: %+v", neighbors)
 	}
 }
 

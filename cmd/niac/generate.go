@@ -252,7 +252,7 @@ func generateDefaultMAC(deviceNum int) string {
 const (
 	generatedDNSTTL        = 3600
 	generatedDHCPMask      = "255.255.255.0"
-	generatedHTTPServer    = "NIAC-Go/1.0.0"
+	generatedHTTPServer    = config.SimulatorName
 	generatedSNMPCommunity = "public"
 )
 

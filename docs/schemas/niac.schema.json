@@ -1084,7 +1084,7 @@
         },
         "version_string": {
           "type": "string",
-          "description": "VersionString is the advertised software version."
+          "description": "VersionString is the advertised software version, such as\n\"ExtremeXOS 30.7.1.4\". EDP carries its number alone, in up to four\nparts of 0 to 255."
         },
         "display_string": {
           "type": "string",

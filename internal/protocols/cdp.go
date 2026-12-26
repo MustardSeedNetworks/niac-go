@@ -432,7 +432,7 @@ func cdpSoftwareVersion(device *config.Device) string {
 	if device.CDPConfig != nil && device.CDPConfig.SoftwareVersion != "" {
 		return device.CDPConfig.SoftwareVersion
 	}
-	return "NIAC-Go v1.5.0"
+	return config.SimulatorName
 }
 
 func cdpPlatform(device *config.Device) string {

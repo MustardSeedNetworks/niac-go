@@ -174,8 +174,8 @@ cdp:
 ```yaml
 edp:
   enabled: true
-  platform: "X460-G2"
-  software_version: "ExtremeXOS 30.7.1.4"
+  display_string: "X460-G2"
+  version_string: "ExtremeXOS 30.7.1.4"
 ```
 
 #### Fields
@@ -183,8 +183,9 @@ edp:
 | Field | Type | Required | Default | Description |
 | ------- | ------ | ---------- | --------- | ------------- |
 | `enabled` | boolean | Yes | false | Enable EDP |
-| `platform` | string | No | "" | Platform identifier |
-| `software_version` | string | No | "" | Software version |
+| `advertise_interval` | integer | No | 30 | Seconds between advertisements |
+| `display_string` | string | No | name and type | Display name |
+| `version_string` | string | No | "" | Software version with its number, such as "ExtremeXOS 30.7.1.4" |
 
 ### FDP
 

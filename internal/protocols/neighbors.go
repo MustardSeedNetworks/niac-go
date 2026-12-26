@@ -97,7 +97,11 @@ func (t *neighborTable) upsert(entry NeighborRecord) bool {
 	entry.LastSeen = time.Now().UTC()
 	entry.ExpireAt = entry.LastSeen.Add(entry.TTL)
 
-	if _, known := neighbors[key]; !known {
+	previous, known := neighbors[key]
+	if known && entry.Protocol == ProtocolEDP && entry.ManagementAddress == "" {
+		entry.ManagementAddress = previous.ManagementAddress
+	}
+	if !known {
 		if len(neighbors) >= maxNeighborsPerDevice {
 			dropExpired(neighbors, entry.LastSeen)
 		}
@@ -118,6 +122,21 @@ func (t *neighborTable) upsert(entry NeighborRecord) bool {
 	}
 	neighbors[key] = &entry
 	return true
+}
+
+// setEDPAddress gives the listed ports of an EDP neighbor the address that it
+// sent apart from them.
+func (t *neighborTable) setEDPAddress(localDevice, chassisID, address string) {
+	if t == nil || address == "" {
+		return
+	}
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	for _, record := range t.entries[localDevice] {
+		if record.Protocol == ProtocolEDP && record.RemoteChassisID == chassisID {
+			record.ManagementAddress = address
+		}
+	}
 }
 
 // boundedNeighborText cuts what a frame says to maxNeighborText. The copy lets

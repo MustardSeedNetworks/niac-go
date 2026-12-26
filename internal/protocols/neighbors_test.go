@@ -155,8 +155,7 @@ func TestWhatANeighborSaysIsBounded(t *testing.T) {
 	texts := map[uint16]string{1: long, 3: long, 5: long, 6: long}
 	stack.cdpHandler.HandlePacket(snapAdvert(CDPMulticastMAC, "\xaa\xaa\x03\x00\x00\x0c\x20\x00", 120, texts))
 	stack.fdpHandler.HandlePacket(snapAdvert(FDPMulticastMAC, "\xaa\xaa\x03\x00\xe0\x52\x20\x00", 120, texts))
-	stack.recordNeighbor(buildEDPNeighborRecord("sw1", edpParsedData{deviceID: "id", display: long, info: long},
-		map[string]string{"MAC": long, "PORT": long, "IP": long, "TYPE": long}))
+	stack.recordNeighbor(buildEDPNeighborRecord("sw1", edpParsedData{deviceID: "id", display: long}))
 
 	listed := stack.GetNeighbors()
 	if len(listed) != 3 {

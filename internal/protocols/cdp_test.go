@@ -462,7 +462,7 @@ func TestBuildSoftwareVersionTLV(t *testing.T) {
 		{
 			name:            "Default software version",
 			device:          &config.Device{},
-			expectedVersion: "NIAC-Go v1.5.0",
+			expectedVersion: "NIAC-Go",
 		},
 	}
 

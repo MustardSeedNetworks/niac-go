@@ -256,9 +256,14 @@ devices:
   - name: extreme-switch-01
     edp:
       enabled: true
-      platform: "X460-G2"
-      software_version: "ExtremeXOS 30.7.1.4"
+      display_string: "X460-G2"
+      version_string: "ExtremeXOS 30.7.1.4"
 ```
+
+An advertisement names the display string, the slot and port it leaves by, the
+number of the version, and the device's IPv4 address in the entry of its
+untagged VLAN. Slot and port are the first and the last number of the
+interface's name.
 
 #### Best Practices
 

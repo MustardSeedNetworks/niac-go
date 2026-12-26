@@ -383,7 +383,7 @@ func (h *LLDPHandler) buildSystemDescriptionTLV(device *config.Device) []byte {
 	if device.LLDPConfig != nil && device.LLDPConfig.SystemDescription != "" {
 		description = []byte(device.LLDPConfig.SystemDescription)
 	} else {
-		description = fmt.Appendf(nil, "NIAC-Go simulated %s device", device.Type)
+		description = fmt.Appendf(nil, "%s simulated %s device", config.SimulatorName, device.Type)
 	}
 
 	length := min(len(description), lldpMaxTLVLength) // clamped to 9-bit max
