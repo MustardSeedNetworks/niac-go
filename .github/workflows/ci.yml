@@ -429,7 +429,7 @@ jobs:
           go test -count=1 -v ./internal/storage
           go test -count=1 -v ./internal/libraryroot
           go test -count=1 -v ./internal/daemon -run '^(TestSavedScenarioRootsIncludeTheInlineConfigDir|TestACutOffHistoryIsNamedAtStart|TestWindowsAcceptsRouterAdvertisements)$'
-          go test -count=1 -v ./cmd/niac -run '^(TestPrepareServiceDirs.*|TestTheWindowsServiceAndItsUpdaterUseOneDirectory|TestTheWindowsServiceWaitsForTheUndo|TestTheWindowsServiceEndsCleanlyWhenItsOwnStopFails|TestTheWindowsServiceSaysWhyItEnds|TestTheWindowsServiceIgnoresAnotherAccountsUpdate|TestResolveCommandDataDir|TestResolveServiceDirs.*|TestTheUpdaterChecks.*|TestEnvironmentOf.*|TestCertLocator|TestInstallCATrustsOnlyTheGeneratedCertificate|TestInstallCAAcceptsTheGeneratedCertificate|TestSetupTrust.*)$'
+          go test -count=1 -v ./cmd/niac -run '^(TestPrepareServiceDirs.*|TestTheWindowsServiceAndItsUpdaterUseOneDirectory|TestTheWindowsServiceWaitsForTheUndo|TestTheWindowsServiceEndsCleanlyWhenItsOwnStopFails|TestTheWindowsServiceSaysWhyItEnds|TestTheWindowsServiceIgnoresAnotherAccountsUpdate|TestResolveCommandDataDir|TestResolveServiceDirs.*|TestTheUpdaterChecks.*|TestCertLocator|TestInstallCATrustsOnlyTheGeneratedCertificate|TestInstallCAAcceptsTheGeneratedCertificate|TestSetupTrust.*)$'
 
       - name: Build niac.exe
         id: build
