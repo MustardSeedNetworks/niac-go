@@ -81,7 +81,7 @@ func newInstall(t *testing.T, fake fakeRelease) install {
 
 	updater := &update.Updater{
 		Product: updatepolicy.Product(), Verifier: fake, Source: fake, Method: fake,
-		DataDir: dataDir, DataDirTrust: trust, Running: "0.1.0", GOARCH: "amd64",
+		DataDir: dataDir, LockDir: dataDir, DataDirTrust: trust, Running: "0.1.0", GOARCH: "amd64",
 		Health: fake.health, HealthTimeout: 50 * time.Millisecond, Log: slog.New(slog.DiscardHandler),
 	}
 	// As the update verb does.

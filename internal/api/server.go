@@ -812,6 +812,8 @@ func (s *Server) startAPIListener() error {
 		CertDir:  s.cfg.CertDir,
 		Cert:     ServerCertOptions(),
 		Logger:   s.logger,
+		// The directory of update.CLI.DataDir, which the updater marks.
+		BeforeServing: s.cfg.UpdateProduct.Answering(s.cfg.DataDir),
 	})
 	if err != nil {
 		return fmt.Errorf("API server listen: %w", err)
@@ -826,7 +828,10 @@ func (s *Server) startAPIListener() error {
 	if err = s.account.EnablePasskeys(passkey.ConfigFor(s.cfg.PublicOrigin, port, passkeyDisplayName)); err != nil {
 		s.logger.Warn("Passkeys are off", "event", "auth.passkey.disabled", "error", err)
 	}
-	s.serving = httpserver.Start(newSecureHTTPServer(ln.Addr().String(), s.loopbackHostGuard(s.apiHandler())), ln)
+	s.serving, err = httpserver.Start(newSecureHTTPServer(ln.Addr().String(), s.loopbackHostGuard(s.apiHandler())), ln)
+	if err != nil {
+		return fmt.Errorf("API server start: %w", err)
+	}
 	return nil
 }
 
