@@ -1050,7 +1050,7 @@
       "properties": {
         "enabled": {
           "type": "boolean",
-          "description": "Enabled asks for the sign-in."
+          "description": "Enabled asks for the sign-in. It has no effect yet: the ports let every\nclient on."
         },
         "ports": {
           "items": {
@@ -2280,7 +2280,7 @@
       "properties": {
         "enabled": {
           "type": "boolean",
-          "description": "Enabled answers RADIUS on UDP 1812 and 1813."
+          "description": "Enabled answers RADIUS on UDP 1812 and 1813. It has no effect yet:\nnothing answers there."
         },
         "allow_md5": {
           "type": "boolean",

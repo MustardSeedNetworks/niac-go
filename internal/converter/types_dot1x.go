@@ -3,7 +3,8 @@ package converter
 // Dot1XConfig is an 802.1X authenticator: a client on one of the named ports
 // signs in before the port carries its traffic.
 type Dot1XConfig struct {
-	// Enabled asks for the sign-in.
+	// Enabled asks for the sign-in. It has no effect yet: the ports let every
+	// client on.
 	Enabled bool `yaml:"enabled,omitempty"`
 
 	// Ports are the interfaces of this device that ask for it.
@@ -21,7 +22,8 @@ type Dot1XConfig struct {
 
 // RADIUSConfig is a RADIUS server with its switches and users.
 type RADIUSConfig struct {
-	// Enabled answers RADIUS on UDP 1812 and 1813.
+	// Enabled answers RADIUS on UDP 1812 and 1813. It has no effect yet:
+	// nothing answers there.
 	Enabled bool `yaml:"enabled,omitempty"`
 
 	// AllowMD5 also offers EAP-MD5, which proves nothing about the server. PEAP

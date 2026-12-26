@@ -73,3 +73,20 @@ func TestValidateRADIUS(t *testing.T) {
 		}
 	}
 }
+
+// Until ports ask for a sign-in, a scenario that turns it on must say so.
+func TestSignInSettingsSayThatTheyHaveNoEffectYet(t *testing.T) {
+	cfg := &Config{Devices: []Device{{
+		Dot1XConfig:  &Dot1XConfig{Enabled: true},
+		RADIUSConfig: &RADIUSConfig{Enabled: true},
+	}, {Dot1XConfig: &Dot1XConfig{}, RADIUSConfig: &RADIUSConfig{}}}}
+	var fields []string
+	for _, warning := range NewValidator("test.yaml").Validate(cfg).Warnings {
+		if strings.Contains(warning.Message, "no effect yet") {
+			fields = append(fields, warning.Field)
+		}
+	}
+	if want := []string{"devices[0].dot1x.enabled", "devices[0].radius.enabled"}; !slices.Equal(fields, want) {
+		t.Errorf("warnings at %v, want %v", fields, want)
+	}
+}

@@ -2064,7 +2064,7 @@ export const DEVICE_SECTIONS: readonly SectionDescriptor[] = [
       {
         "name": "enabled",
         "title": "Enabled",
-        "description": "Enabled asks for the sign-in.",
+        "description": "Enabled asks for the sign-in. It has no effect yet: the ports let every\nclient on.",
         "kind": "boolean"
       },
       {
@@ -2096,7 +2096,7 @@ export const DEVICE_SECTIONS: readonly SectionDescriptor[] = [
       {
         "name": "enabled",
         "title": "Enabled",
-        "description": "Enabled answers RADIUS on UDP 1812 and 1813.",
+        "description": "Enabled answers RADIUS on UDP 1812 and 1813. It has no effect yet:\nnothing answers there.",
         "kind": "boolean"
       },
       {

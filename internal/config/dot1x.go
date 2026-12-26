@@ -100,6 +100,7 @@ func (v *Validator) validateDot1X(device *Device, prefix string) {
 	if dot1x == nil || !dot1x.Enabled {
 		return
 	}
+	v.addWarning(prefix+".dot1x.enabled", "802.1X has no effect yet: the ports let every client on")
 	if len(dot1x.Ports) == 0 {
 		v.addError(prefix+".dot1x.ports", "802.1X needs at least one port")
 	}
@@ -126,6 +127,7 @@ func (v *Validator) validateRADIUS(device *Device, prefix string) {
 	if radius == nil || !radius.Enabled {
 		return
 	}
+	v.addWarning(prefix+".radius.enabled", "the RADIUS server has no effect yet: nothing answers on UDP 1812 and 1813")
 	if len(radius.Clients) == 0 {
 		v.addError(prefix+".radius.clients", "a RADIUS server needs at least one client")
 	}
