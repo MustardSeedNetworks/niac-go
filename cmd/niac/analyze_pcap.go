@@ -7,10 +7,11 @@ import (
 	"time"
 
 	"github.com/gopacket/gopacket"
-	"github.com/gopacket/gopacket/pcap"
+	"github.com/gopacket/gopacket/layers"
 	"github.com/spf13/cobra"
 	"gopkg.in/yaml.v3"
 
+	"github.com/MustardSeedNetworks/niac-go/internal/capture"
 	"github.com/MustardSeedNetworks/niac-go/internal/packetdecode"
 )
 
@@ -113,30 +114,28 @@ func runAnalyzePcap(args []string, options *analyzePcapOptions) error {
 // and the totals never summed to the packet count -- and the protocol names
 // disagreed with both UIs for anything it did not know.
 func summarizePCAP(filename string, list bool) (*pcapSummary, error) {
-	handle, err := pcap.OpenOffline(filename)
+	file, err := os.Open(filename)
 	if err != nil {
 		return nil, fmt.Errorf("open pcap: %w", err)
 	}
-	defer handle.Close()
-
-	source := gopacket.NewPacketSource(handle, handle.LinkType())
+	defer func() { _ = file.Close() }()
 
 	summary := new(pcapSummary)
 	summary.File = filename
 	summary.CapturedAt = time.Now().UTC()
 	summary.ProtocolMap = make(map[string]int)
 
-	for packet := range source.Packets() {
+	err = capture.ReadPackets(file, func(frame []byte, _ gopacket.CaptureInfo, link layers.LinkType) {
 		summary.Packets++
 
 		decoded := map[string]any{"protocol": "Unknown", "summary": ""}
-		packetdecode.Enrich(decoded, packet.Data(), handle.LinkType())
+		packetdecode.Enrich(decoded, frame, link)
 
 		protocol, _ := decoded["protocol"].(string)
 		summary.ProtocolMap[protocol]++
 
 		if !list {
-			continue
+			return
 		}
 		source, _ := decoded["source_ip"].(string)
 		dest, _ := decoded["dest_ip"].(string)
@@ -148,6 +147,9 @@ func summarizePCAP(filename string, list bool) (*pcapSummary, error) {
 			Dest:     dest,
 			Summary:  text,
 		})
+	})
+	if err != nil {
+		return nil, fmt.Errorf("open pcap: %w", err)
 	}
 
 	if info, statErr := os.Stat(filename); statErr == nil {

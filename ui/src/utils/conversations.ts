@@ -102,7 +102,8 @@ export function extractConversations(packets: CapturePacket[]): Conversation[] {
     if (existing) {
       existing.packets += 1;
       existing.bytes += packet.length;
-      if (packet.timestamp < existing.startTime) existing.startTime = packet.timestamp;
+      if (packet.timestamp && (!existing.startTime || packet.timestamp < existing.startTime))
+        existing.startTime = packet.timestamp;
       if (packet.timestamp > existing.endTime) existing.endTime = packet.timestamp;
     } else {
       byKey.set(id, {
@@ -123,6 +124,7 @@ export function extractConversations(packets: CapturePacket[]): Conversation[] {
 
 /** Conversation duration in seconds. */
 export function getConversationDuration(conv: Conversation): number {
+  if (!conv.startTime) return 0;
   const start = new Date(conv.startTime).getTime();
   const end = new Date(conv.endTime).getTime();
   return Math.max(0, (end - start) / 1000);

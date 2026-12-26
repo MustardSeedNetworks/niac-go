@@ -83,6 +83,11 @@ type State struct {
 	Passes uint64
 	// PacketsFiltered counts packets skipped by BPFFilter in the current pass.
 	PacketsFiltered uint64
+	// PacketsNotEthernet counts packets of the current pass that cannot go out
+	// on an Ethernet wire and are left out.
+	PacketsNotEthernet uint64
+	// NextPacketMs is what is left of a long pause in the capture, else 0.
+	NextPacketMs int64
 
 	// Error is why the last replay ended before its last pass. Empty while one
 	// runs, and after one that finished or was stopped.
@@ -129,6 +134,8 @@ func (c *Controller) readProgress() {
 	c.state.PercentComplete = percentComplete(progress.PacketsSent, progress.TotalPackets)
 	c.state.Passes = progress.Passes
 	c.state.PacketsFiltered = progress.PacketsFiltered
+	c.state.PacketsNotEthernet = progress.PacketsNotEthernet
+	c.state.NextPacketMs = progress.NextPacketIn.Milliseconds()
 }
 
 // watch ends the replay in the state once player has ended by itself. A

@@ -49,7 +49,9 @@ export function formatPacketTime(
 ): string {
   const precision = timestampPrecision(packet.timestamp);
   const date = new Date(packet.timestamp);
-  if (Number.isNaN(date.getTime())) return packet.timestamp;
+  if (packet.relativeTime === undefined || Number.isNaN(date.getTime())) {
+    return packet.timestamp || '—';
+  }
   const fraction = fractionOf(packet.timestamp, precision);
   switch (mode) {
     case 'relative':

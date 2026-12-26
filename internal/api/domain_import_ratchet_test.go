@@ -21,7 +21,7 @@ const modulePath = "github.com/MustardSeedNetworks/niac-go/"
 func apiDomainImports() map[string][]string {
 	return map[string][]string{
 		"apierror.go":                 {"internal/logging"},
-		"capture/analyze.go":          {"internal/packetdecode"},
+		"capture/analyze.go":          {"internal/capture", "internal/packetdecode"},
 		"capture/capture.go":          {"internal/packetdecode"},
 		"config_diagnostics.go":       {"internal/config", "internal/converter", "internal/fabric"},
 		"config_ops.go":               {"internal/config", "internal/configmerge"},

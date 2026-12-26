@@ -35,7 +35,7 @@ export function packetMenu(
   const { source, destination } = endpoints(fields);
   const summary = [
     packet.number,
-    packet.relativeTime.toFixed(6),
+    packet.relativeTime?.toFixed(6) ?? '',
     source,
     destination,
     packet.protocol,

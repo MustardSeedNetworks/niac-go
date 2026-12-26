@@ -43,6 +43,7 @@ const runningWithProgress: ReplayState = {
   percentComplete: 25,
   passes: 1,
   packetsFiltered: 0,
+  packetsNotEthernet: 0,
 };
 
 describe('ReplayControlPanel — live progress', () => {
@@ -93,6 +94,7 @@ describe('ReplayControlPanel — live progress', () => {
       bytesTotal: 0,
       passes: 0,
       packetsFiltered: 0,
+      packetsNotEthernet: 0,
     });
 
     render(<ReplayControlPanel />);
@@ -119,6 +121,26 @@ describe('ReplayControlPanel — live progress', () => {
     expect(screen.getByLabelText('PCAP File')).toBeEnabled();
   });
 
+  it('says how long a pause in the capture lasts', async () => {
+    fetchReplayStatus.mockResolvedValue({ ...runningWithProgress, nextPacketMs: 90_061_000 });
+
+    render(<ReplayControlPanel />);
+
+    expect(await screen.findByText('The capture pauses here. Next packet in 1d 1h.')).toBeVisible();
+  });
+
+  it.each([true, false])('names the packets it left out (running: %s)', async (running) => {
+    fetchReplayStatus.mockResolvedValue({ ...runningWithProgress, running, packetsNotEthernet: 1 });
+
+    render(<ReplayControlPanel />);
+
+    expect(
+      await screen.findByText(
+        '1 packet of sample.pcap was left out: only Ethernet packets can be replayed.',
+      ),
+    ).toBeVisible();
+  });
+
   it('sends the rate/loop/filter fields on start', async () => {
     fetchReplayStatus.mockResolvedValue({
       running: false,
@@ -131,6 +153,7 @@ describe('ReplayControlPanel — live progress', () => {
       bytesTotal: 0,
       passes: 0,
       packetsFiltered: 0,
+      packetsNotEthernet: 0,
     });
     fetchLibraryPcaps.mockResolvedValue([
       { name: 'a.pcap', path: 'a.pcap', sizeBytes: 1024, modifiedAt: '' },

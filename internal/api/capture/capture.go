@@ -19,7 +19,7 @@ import (
 type Packet struct {
 	ID         string `json:"id"`
 	Number     int    `json:"number"`
-	Timestamp  string `json:"timestamp"`
+	Timestamp  string `json:"timestamp"` // empty when the file has none
 	SourceIP   string `json:"sourceIp"`
 	DestIP     string `json:"destIp"`
 	SourcePort *int   `json:"sourcePort,omitempty"`

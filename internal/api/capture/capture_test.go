@@ -1,9 +1,16 @@
 package capture
 
 import (
+	"bytes"
 	"encoding/json"
+	"os"
 	"strings"
 	"testing"
+	"time"
+
+	"github.com/gopacket/gopacket"
+	"github.com/gopacket/gopacket/layers"
+	"github.com/gopacket/gopacket/pcapgo"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/packetdecode"
 )
@@ -219,5 +226,55 @@ func TestPacketMarshalsIPFieldsAsCamelCase(t *testing.T) {
 		if strings.Contains(body, unwanted) {
 			t.Errorf("%s is the pre-ADR-0007 spelling the UI cannot read\n%s", unwanted, body)
 		}
+	}
+}
+
+// A capture that was still being written when it was copied ends in the middle
+// of a record. The packets before that count.
+func TestAnalyzeKeepsThePacketsBeforeACutOffOne(t *testing.T) {
+	var file bytes.Buffer
+	writer := pcapgo.NewWriter(&file)
+	if err := writer.WriteFileHeader(65535, layers.LinkTypeEthernet); err != nil {
+		t.Fatal(err)
+	}
+	frame := make([]byte, 60)
+	for range 3 {
+		if err := writer.WritePacket(
+			gopacket.CaptureInfo{Timestamp: time.Unix(1, 0), CaptureLength: len(frame), Length: len(frame)}, frame,
+		); err != nil {
+			t.Fatal(err)
+		}
+	}
+	result, err := Analyze(file.Bytes()[:file.Len()-10], "cut.pcap")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(result.Packets) != 2 {
+		t.Fatalf("packets = %d, want the 2 whole ones", len(result.Packets))
+	}
+}
+
+// The file holds an Ethernet frame without a time, one at 1000 s and, from a
+// second interface, a raw IP packet at 1002 s.
+func TestAnalyzeShowsEveryInterfaceOfACapture(t *testing.T) {
+	data, err := os.ReadFile("../../capture/testdata/mixed.pcapng")
+	if err != nil {
+		t.Fatal(err)
+	}
+	result, err := Analyze(data, "mixed.pcapng")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(result.Packets) != 3 {
+		t.Fatalf("packets = %d, want those of both interfaces", len(result.Packets))
+	}
+	for i, want := range []string{"", "1970-01-01T00:16:40.000000Z", "1970-01-01T00:16:42.000000Z"} {
+		got := result.Packets[i]
+		if got.Timestamp != want || got.SourceIP != "192.0.2.1" || got.SourcePort == nil {
+			t.Errorf("packet %d = %+v, want time %q and its addresses", i+1, got, want)
+		}
+	}
+	if span := result.Stats.TimeRange; span.DurationMs != 2000 || span.Start != "1970-01-01T00:16:40Z" {
+		t.Errorf("time range = %+v, want the 2 s between the packets with a time", span)
 	}
 }

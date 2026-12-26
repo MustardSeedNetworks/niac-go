@@ -262,6 +262,11 @@ type ReplayState struct {
 	Passes uint64 `json:"passes"`
 	// PacketsFiltered counts packets skipped by bpfFilter in the current pass.
 	PacketsFiltered uint64 `json:"packetsFiltered"`
+	// PacketsNotEthernet counts packets of the current pass that cannot go out
+	// on an Ethernet wire and are left out.
+	PacketsNotEthernet uint64 `json:"packetsNotEthernet"`
+	// NextPacketMs is what is left of a long pause in the capture.
+	NextPacketMs int64 `json:"nextPacketMs,omitempty"`
 	// Error is why the last replay ended before its last pass; omitted while
 	// one runs and after one that finished or was stopped.
 	Error string `json:"error,omitempty"`

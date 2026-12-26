@@ -24,7 +24,8 @@ func TestPacketTimestampsKeepMicrosecondPrecision(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			packet := buildTCPPacket(t, 50000, 80, true, nil)
 			packet.Metadata().Timestamp = base.Add(tc.offset)
-			if got := parsePacket(packet, 1, layers.LinkTypeEthernet).Timestamp; got != tc.want {
+			got := parsePacket(packet.Data(), packet.Metadata().CaptureInfo, 1, layers.LinkTypeEthernet).Timestamp
+			if got != tc.want {
 				t.Errorf("timestamp = %q, want %q", got, tc.want)
 			}
 		})

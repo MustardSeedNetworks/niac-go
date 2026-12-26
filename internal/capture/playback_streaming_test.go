@@ -2,7 +2,13 @@ package capture
 
 import (
 	"os"
+	"path/filepath"
 	"testing"
+	"time"
+
+	"github.com/gopacket/gopacket"
+	"github.com/gopacket/gopacket/layers"
+	"github.com/gopacket/gopacket/pcapgo"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/config"
 )
@@ -107,5 +113,69 @@ func TestPlaybackEngine_ForEachPacket_TruncatedTrailer(t *testing.T) {
 	}
 	if len(packets) != valid {
 		t.Fatalf("replayed %d packets from truncated capture, want %d (valid prefix)", len(packets), valid)
+	}
+}
+
+// The first packet has no time, so the next one's cannot be counted from it.
+func TestPlaybackDoesNotWaitForAPacketWithoutATime(t *testing.T) {
+	sender := &recordingSender{}
+	pb := NewPlaybackEngine(sender, &config.CapturePlayback{FileName: "testdata/mixed.pcapng"}, 0)
+	time.AfterFunc(5*time.Second, pb.Stop)
+	if err := pb.Start(); err != nil {
+		t.Fatal(err)
+	}
+	if err := pb.Wait(); err != nil {
+		t.Fatal(err)
+	}
+	if got := sender.Count(); got != 2 {
+		t.Errorf("sent %d frames, want both Ethernet ones", got)
+	}
+	if got := pb.Progress().PacketsNotEthernet; got != 1 {
+		t.Errorf("%d packets not Ethernet, want the raw IP one", got)
+	}
+}
+
+// A clock set wrong during the capture makes a packet jump by years.
+func TestPlaybackAcrossClockJumps(t *testing.T) {
+	const tenYears = 10 * 365 * 24 * time.Hour
+	start := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	path := filepath.Join(t.TempDir(), "jumps.pcap")
+	file, err := os.Create(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	writer := pcapgo.NewWriter(file)
+	if err = writer.WriteFileHeader(1600, layers.LinkTypeEthernet); err != nil {
+		t.Fatal(err)
+	}
+	frame := make([]byte, 60)
+	for _, at := range []time.Time{start, start.Add(-tenYears), start.Add(tenYears)} {
+		info := gopacket.CaptureInfo{Timestamp: at, CaptureLength: len(frame), Length: len(frame)}
+		if err = writer.WritePacket(info, frame); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err = file.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	pb := NewPlaybackEngine(&recordingSender{}, &config.CapturePlayback{FileName: path}, 0)
+	if err = pb.Start(); err != nil {
+		t.Fatal(err)
+	}
+	deadline := time.Now().Add(5 * time.Second)
+	for pb.Progress().NextPacketIn == 0 && time.Now().Before(deadline) {
+		time.Sleep(time.Millisecond)
+	}
+	if got := pb.Progress(); got.PacketsSent != 2 || (tenYears-got.NextPacketIn).Abs() > time.Minute {
+		t.Errorf("progress = %+v, want 2 sent and ten years to wait", got)
+	}
+	stopping := time.Now()
+	pb.Stop()
+	if took := time.Since(stopping); took > time.Second {
+		t.Errorf("stopping during the wait took %v", took)
+	}
+	if got := pb.Progress().NextPacketIn; got != 0 {
+		t.Errorf("a stopped playback waits %v", got)
 	}
 }

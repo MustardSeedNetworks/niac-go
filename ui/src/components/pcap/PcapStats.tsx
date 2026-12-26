@@ -225,7 +225,7 @@ export const PcapStats = memo(function PcapStats({ stats, filename, fileSize }: 
             <StatBlock
               icon={<Clock className={`${iconSizes.md} text-status-success`} />}
               label={t('packets.stats.duration')}
-              value={formatDurationMs(stats.timeRange.durationMs)}
+              value={stats.timeRange.start ? formatDurationMs(stats.timeRange.durationMs) : '—'}
             />
             <StatBlock
               icon={<Network className={`${iconSizes.md} text-status-warning`} />}
@@ -251,7 +251,7 @@ export const PcapStats = memo(function PcapStats({ stats, filename, fileSize }: 
                 {t('packets.stats.startTime')}
               </SmallText>
               <p className="text-lg font-mono text-text-primary mt-tight">
-                {formatTimestamp(stats.timeRange.start)}
+                {formatTimestamp(stats.timeRange.start) || '—'}
               </p>
             </div>
             <div className="rounded-lg border border-surface-border bg-surface-base/50 pad">
@@ -259,7 +259,7 @@ export const PcapStats = memo(function PcapStats({ stats, filename, fileSize }: 
                 {t('packets.stats.endTime')}
               </SmallText>
               <p className="text-lg font-mono text-text-primary mt-tight">
-                {formatTimestamp(stats.timeRange.end)}
+                {formatTimestamp(stats.timeRange.end) || '—'}
               </p>
             </div>
           </div>

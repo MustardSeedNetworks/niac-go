@@ -1,25 +1,18 @@
 package capture
 
 import (
+	"bytes"
 	"encoding/hex"
 	"fmt"
-	"io/fs"
-	"os"
-	"path/filepath"
 	"sort"
 	"time"
 
 	"github.com/gopacket/gopacket"
 	"github.com/gopacket/gopacket/layers"
-	"github.com/gopacket/gopacket/pcap"
 
+	"github.com/MustardSeedNetworks/niac-go/internal/capture"
 	"github.com/MustardSeedNetworks/niac-go/internal/packetdecode"
 )
-
-// dirPermSecure is the permission mode for secure directories (owner rwx only).
-// This is intentionally 0700 for directories (not 0600) because directories
-// require execute permission to access their contents.
-const dirPermSecure fs.FileMode = 0o700
 
 // Packet-shaping constants for the analysis engine.
 const (
@@ -48,59 +41,6 @@ const (
 	maxTreeBytes = 32 * 1024 * 1024
 )
 
-// Protocol operation constants.
-const ()
-
-// writeToSecureTempFile creates a secure temp directory and writes pcap data to
-// a temp file. Returns the temp file path and a cleanup function. Caller must
-// call cleanup when done.
-func writeToSecureTempFile(data []byte) (string, func(), error) {
-	// SECURITY FIX #167: Use dedicated temp directory with restrictive permissions
-	dir := filepath.Join(os.TempDir(), "niac-pcap-analysis")
-	if err := os.MkdirAll(dir, dirPermSecure); err != nil {
-		return "", nil, fmt.Errorf("create temp dir: %w", err)
-	}
-
-	// Ensure directory permissions are correct even if it already exists
-	// #nosec G302 -- a directory: 0o700 is owner-only, the execute bit is traversal
-	if err := os.Chmod(dir, dirPermSecure); err != nil {
-		return "", nil, fmt.Errorf("secure temp dir: %w", err)
-	}
-
-	// Write to temp file (gopacket requires file path)
-	tmpFile, err := os.CreateTemp(dir, "pcap-analysis-*.pcap")
-	if err != nil {
-		return "", nil, fmt.Errorf("create temp file: %w", err)
-	}
-
-	tmpPath := tmpFile.Name()
-	cleanup := func() { _ = os.Remove(tmpPath) }
-
-	// SECURITY FIX #167: Write data while file is still open to minimize race window
-	if _, writeErr := tmpFile.Write(data); writeErr != nil {
-		_ = tmpFile.Close()
-		cleanup()
-
-		return "", nil, fmt.Errorf("write temp file: %w", writeErr)
-	}
-
-	// Sync before close to ensure data is written
-	if syncErr := tmpFile.Sync(); syncErr != nil {
-		_ = tmpFile.Close()
-		cleanup()
-
-		return "", nil, fmt.Errorf("sync temp file: %w", syncErr)
-	}
-
-	if closeErr := tmpFile.Close(); closeErr != nil {
-		cleanup()
-
-		return "", nil, fmt.Errorf("close temp file: %w", closeErr)
-	}
-
-	return tmpPath, cleanup, nil
-}
-
 // packetCollector accumulates packet statistics during pcap analysis.
 type packetCollector struct {
 	sourceCounts map[string]int
@@ -117,9 +57,10 @@ func newPacketCollector() *packetCollector {
 	}
 }
 
-// recordPacket updates collector statistics for a single packet.
+// recordPacket updates collector statistics for a single packet. A pcapng
+// Simple Packet Block has no time, so its packet does not count there.
 func (c *packetCollector) recordPacket(pkt Packet, ts time.Time) {
-	if c.firstTime.IsZero() || ts.Before(c.firstTime) {
+	if !ts.IsZero() && (c.firstTime.IsZero() || ts.Before(c.firstTime)) {
 		c.firstTime = ts
 	}
 
@@ -153,19 +94,6 @@ func (c *packetCollector) finalizeStats(result *AnalysisResult, packetNum int) {
 // Analyze parses a libpcap/pcapng byte buffer into a structured AnalysisResult.
 // The caller assigns ID and CreatedAt; filename is recorded as-is.
 func Analyze(data []byte, filename string) (*AnalysisResult, error) {
-	tmpPath, cleanup, err := writeToSecureTempFile(data)
-	if err != nil {
-		return nil, err
-	}
-	defer cleanup()
-
-	// Open pcap from temp file
-	handle, err := pcap.OpenOffline(tmpPath)
-	if err != nil {
-		return nil, fmt.Errorf("open pcap: %w", err)
-	}
-	defer handle.Close()
-
 	result := &AnalysisResult{
 		Filename: filename,
 		FileSize: int64(len(data)),
@@ -177,12 +105,12 @@ func Analyze(data []byte, filename string) (*AnalysisResult, error) {
 	packetNum := 0
 	var treeBytes int64
 
-	packetSource := gopacket.NewPacketSource(handle, handle.LinkType())
-	for packet := range packetSource.Packets() {
+	readErr := capture.ReadPackets(bytes.NewReader(data), func(
+		frame []byte, info gopacket.CaptureInfo, link layers.LinkType,
+	) {
 		packetNum++
 
-		ts := packet.Metadata().Timestamp
-		pkt := parsePacket(packet, packetNum, handle.LinkType())
+		pkt := parsePacket(frame, info, packetNum, link)
 		if len(result.Packets) < maxRetainedPackets {
 			if !chargeTree(&pkt, &treeBytes, maxTreeBytes) {
 				result.TreesTruncated = true
@@ -194,7 +122,10 @@ func Analyze(data []byte, filename string) (*AnalysisResult, error) {
 		result.Stats.TotalBytes += int64(pkt.Length)
 		result.Stats.Protocols[pkt.Protocol]++
 
-		collector.recordPacket(pkt, ts)
+		collector.recordPacket(pkt, info.Timestamp)
+	})
+	if readErr != nil {
+		return nil, fmt.Errorf("open pcap: %w", readErr)
 	}
 
 	collector.finalizeStats(result, packetNum)
@@ -224,22 +155,24 @@ func chargeTree(pkt *Packet, used *int64, budget int64) bool {
 // shown. This function only projects that decoder's map onto the analyzer's
 // struct and adds what is specific to a file: a stable row number and a hex
 // preview.
-func parsePacket(packet gopacket.Packet, num int, link layers.LinkType) Packet {
+func parsePacket(frame []byte, info gopacket.CaptureInfo, num int, link layers.LinkType) Packet {
 	pkt := Packet{
-		ID:        fmt.Sprintf("%d-%x", num, time.Now().UnixNano()&idUniqueMask),
-		Number:    num,
-		Timestamp: packet.Metadata().Timestamp.UTC().Format(packetTimeLayout),
-		Length:    packet.Metadata().Length,
-		Protocol:  "Unknown",
-		SourceIP:  "N/A",
-		DestIP:    "N/A",
+		ID:       fmt.Sprintf("%d-%x", num, time.Now().UnixNano()&idUniqueMask),
+		Number:   num,
+		Length:   info.Length,
+		Protocol: "Unknown",
+		SourceIP: "N/A",
+		DestIP:   "N/A",
 	}
 
-	rawLen := min(len(packet.Data()), maxRawDataBytes)
-	pkt.RawData = hex.EncodeToString(packet.Data()[:rawLen])
+	if !info.Timestamp.IsZero() {
+		pkt.Timestamp = info.Timestamp.UTC().Format(packetTimeLayout)
+	}
+
+	pkt.RawData = hex.EncodeToString(frame[:min(len(frame), maxRawDataBytes)])
 
 	decoded := map[string]any{"protocol": "Unknown", "summary": ""}
-	packetdecode.Enrich(decoded, packet.Data(), link)
+	packetdecode.Enrich(decoded, frame, link)
 	applyDecoded(&pkt, decoded)
 
 	if pkt.Info == "" {

@@ -323,6 +323,7 @@ export const replayState: ReplayState = {
   bytesTotal: 0,
   passes: 0,
   packetsFiltered: 0,
+  packetsNotEthernet: 0,
 };
 
 export const debugLevel: DebugLevelResponse = { level: 'info', defaultLevel: 'info' };

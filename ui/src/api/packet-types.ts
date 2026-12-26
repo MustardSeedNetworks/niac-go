@@ -33,9 +33,10 @@ export interface CapturePacket {
   id: string;
   /** Wireshark's No.: 1-based capture order, stable under filtering. */
   number: number;
+  /** Empty when the capture file has no time for the packet. */
   timestamp: string;
   /** Seconds since the first packet of the capture (frame.time_relative). */
-  relativeTime: number;
+  relativeTime?: number;
   protocol: string;
   /** Frame length on the wire. */
   length: number;

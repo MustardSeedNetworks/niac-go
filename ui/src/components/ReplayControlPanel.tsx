@@ -12,7 +12,7 @@ import { fetchLibraryPcaps } from '../api/library-client';
 import { useApiResource } from '../hooks/useApiResource';
 import { ActionButton } from '../ui/ActionButton';
 import { SmallText } from '../ui/Typography';
-import { formatBytes, formatTime, getErrorMessage } from '../utils/format';
+import { formatBytes, formatTime, formatUptime, getErrorMessage } from '../utils/format';
 
 const PERCENT_MAX = 100;
 
@@ -179,6 +179,13 @@ export function ReplayControlPanel() {
                   {(replayStatus.packetsFiltered ?? 0) > 0 &&
                     ` • ${t('traffic.page.replayFilteredTag', { n: replayStatus.packetsFiltered })}`}
                 </SmallText>
+                {replayStatus.nextPacketMs !== undefined && (
+                  <SmallText>
+                    {t('traffic.page.replayPause', {
+                      time: formatUptime(replayStatus.nextPacketMs / 1000),
+                    })}
+                  </SmallText>
+                )}
                 <ReplayProgress
                   packetsSent={replayStatus.packetsSent}
                   bytesSent={replayStatus.bytesSent}
@@ -353,6 +360,15 @@ export function ReplayControlPanel() {
               <SmallText className="text-text-muted">{t('traffic.page.replayBpfHelp')}</SmallText>
             </FormField>
           </div>
+
+          {(replayStatus?.packetsNotEthernet ?? 0) > 0 && (
+            <Alert tone="warning">
+              {t('traffic.page.replayNotEthernet', {
+                count: replayStatus?.packetsNotEthernet,
+                file: replayStatus?.file,
+              })}
+            </Alert>
+          )}
 
           {replayStatus?.error && (
             <Alert tone="error">

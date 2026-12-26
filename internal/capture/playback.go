@@ -25,6 +25,8 @@ const (
 	debugLevelBasic = 2 // debug level for basic playback logging
 
 	bitsPerByte = 8 // bits in a byte, for Mbps pacing
+
+	longPause   = 5 * time.Second // a wait worth telling the operator about
 	bitsPerMbit = 1_000_000
 )
 
@@ -67,6 +69,11 @@ type PlaybackEngine struct {
 	// packetsFiltered counts packets skipped by BPFFilter this pass (reset
 	// alongside packetsSent).
 	packetsFiltered atomic.Uint64
+	// packetsNotEthernet counts packets left out this pass because they cannot
+	// go out on an Ethernet wire.
+	packetsNotEthernet atomic.Uint64
+	// nextSend is when a long pause in the capture ends, nil outside of one.
+	nextSend atomic.Pointer[time.Time]
 
 	// now returns the current time. It is a field so the pacing tests can drive
 	// the delay arithmetic from a fixed clock and assert exact durations rather
@@ -100,6 +107,11 @@ type PlaybackProgress struct {
 	TotalBytes      uint64
 	Passes          uint64
 	PacketsFiltered uint64
+	// PacketsNotEthernet counts the packets of other link types, which are
+	// not sent.
+	PacketsNotEthernet uint64
+	// NextPacketIn is what is left of a long pause in the capture, else 0.
+	NextPacketIn time.Duration
 }
 
 // NewPlaybackEngine creates a new PCAP playback engine.
@@ -124,13 +136,20 @@ func (p *PlaybackEngine) currentTime() time.Time {
 // Progress returns a snapshot of the current playback progress. Safe to call
 // concurrently with playbackLoop.
 func (p *PlaybackEngine) Progress() PlaybackProgress {
+	var nextPacketIn time.Duration
+	if next := p.nextSend.Load(); next != nil {
+		nextPacketIn = max(0, time.Until(*next))
+	}
+
 	return PlaybackProgress{
-		PacketsSent:     p.packetsSent.Load(),
-		BytesSent:       p.bytesSent.Load(),
-		TotalPackets:    p.totalPackets.Load(),
-		TotalBytes:      p.totalBytes.Load(),
-		Passes:          p.passes.Load(),
-		PacketsFiltered: p.packetsFiltered.Load(),
+		PacketsSent:        p.packetsSent.Load(),
+		BytesSent:          p.bytesSent.Load(),
+		TotalPackets:       p.totalPackets.Load(),
+		TotalBytes:         p.totalBytes.Load(),
+		Passes:             p.passes.Load(),
+		PacketsFiltered:    p.packetsFiltered.Load(),
+		PacketsNotEthernet: p.packetsNotEthernet.Load(),
+		NextPacketIn:       nextPacketIn,
 	}
 }
 
@@ -149,7 +168,7 @@ func (p *PlaybackEngine) Start() error {
 
 	var filterVM *bpf.VM
 	if p.config.BPFFilter != "" {
-		compiled, err := p.compileFilter()
+		compiled, err := compileBPFVM(layers.LinkTypeEthernet, p.config.BPFFilter)
 		if err != nil {
 			return err
 		}
@@ -296,6 +315,7 @@ func (p *PlaybackEngine) playOnce() error {
 	p.packetsSent.Store(0)
 	p.bytesSent.Store(0)
 	p.packetsFiltered.Store(0)
+	p.packetsNotEthernet.Store(0)
 	p.totalPackets.Store(p.cachedTotalPackets.Load())
 	p.totalBytes.Store(p.cachedTotalBytes.Load())
 
@@ -318,7 +338,8 @@ func (p *PlaybackEngine) playOnce() error {
 
 			return false
 		}
-		if read == 0 {
+		// A pcapng may hold packets without a time; they go out at once.
+		if firstPacketTime.IsZero() {
 			firstPacketTime = pkt.Timestamp
 		}
 		// read/readBytes are the counts already sent, which the pps/mbps
@@ -342,7 +363,7 @@ func (p *PlaybackEngine) playOnce() error {
 	}
 
 	if read == 0 {
-		p.logBasic("No packets found in PCAP file")
+		p.logBasic("No packets to send in PCAP file", "notEthernet", p.packetsNotEthernet.Load())
 		return nil
 	}
 
@@ -380,6 +401,12 @@ func (p *PlaybackEngine) waitForPacketTiming(pkt PlaybackPacket, startTime, firs
 func (p *PlaybackEngine) sleepOrStop(delay time.Duration) bool {
 	if delay <= 0 {
 		return true
+	}
+
+	if delay >= longPause {
+		next := time.Now().Add(delay)
+		p.nextSend.Store(&next)
+		defer p.nextSend.Store(nil)
 	}
 
 	select {
@@ -447,7 +474,8 @@ func (p *PlaybackEngine) logPlaybackComplete(startTime time.Time, packetCount ui
 		return
 	}
 	elapsed := time.Since(startTime)
-	slog.Info("Playback complete", "packets", packetCount, "elapsed", elapsed)
+	slog.Info("Playback complete", "packets", packetCount, "elapsed", elapsed,
+		"notEthernet", p.packetsNotEthernet.Load())
 }
 
 // logError logs an error message if debug level is at least 1.
@@ -474,24 +502,6 @@ func (p *PlaybackEngine) verifyPCAPOpens() error {
 	}
 
 	return f.Close()
-}
-
-// compileFilter opens the capture to read its link type and compiles BPFFilter
-// into a match VM. Called only when BPFFilter is set, so it never returns a nil
-// VM with a nil error.
-func (p *PlaybackEngine) compileFilter() (*bpf.VM, error) {
-	f, err := p.openPCAPFile()
-	if err != nil {
-		return nil, err
-	}
-	defer func() { _ = f.Close() }()
-
-	reader, err := newPacketReader(f)
-	if err != nil {
-		return nil, fmt.Errorf("open PCAP for filter: %w", err)
-	}
-
-	return compileBPFVM(reader.LinkType(), p.config.BPFFilter)
 }
 
 // openPCAPFile opens the configured playback file through an os.Root so the
@@ -533,7 +543,7 @@ func (p *PlaybackEngine) openPCAPFile() (*os.File, error) {
 }
 
 // packetReader is the shared surface of the pcapgo classic and pcapng
-// readers used for playback.
+// readers.
 type packetReader interface {
 	ReadPacketData() ([]byte, gopacket.CaptureInfo, error)
 	LinkType() layers.LinkType
@@ -541,28 +551,62 @@ type packetReader interface {
 
 // newPacketReader selects the classic-pcap or pcapng reader by sniffing
 // the file magic, then rewinds. Pure-Go pcapgo replaces libpcap's
-// pcap.OpenOffline on the replay-read path: it reads from an io.Reader
-// (our os.Root-opened *os.File), so there is no fd shared with a C FILE*
-// (the pcap.OpenOfflineFile fdopen hazard) and no CGO on this path.
-func newPacketReader(f *os.File) (packetReader, error) {
+// pcap.OpenOffline: it reads from an io.Reader (playback's os.Root-opened
+// *os.File), so there is no fd shared with a C FILE* (the
+// pcap.OpenOfflineFile fdopen hazard), and reading a file needs no Npcap.
+func newPacketReader(f io.ReadSeeker) (packetReader, error) {
 	// pcapngSHB is the first four bytes of a pcapng Section Header Block;
 	// classic pcap files start with a different magic (0xa1b2c3d4 et al.).
 	pcapngSHB := [4]byte{0x0a, 0x0d, 0x0d, 0x0a}
 
 	var magic [4]byte
 	if _, err := io.ReadFull(f, magic[:]); err != nil {
-		return nil, fmt.Errorf("read pcap magic: %w", err)
+		return nil, fmt.Errorf("not a readable pcap or pcapng file: %w", err)
 	}
 	if _, err := f.Seek(0, io.SeekStart); err != nil {
 		return nil, fmt.Errorf("rewind pcap: %w", err)
 	}
+	var reader packetReader
+	var err error
 	if magic == pcapngSHB {
-		return pcapgo.NewNgReader(f, pcapgo.DefaultNgReaderOptions)
+		options := pcapgo.DefaultNgReaderOptions
+		options.WantMixedLinkType = true
+		reader, err = pcapgo.NewNgReader(f, options)
+	} else {
+		reader, err = pcapgo.NewReader(f)
 	}
-	return pcapgo.NewReader(f)
+	if err != nil {
+		return nil, fmt.Errorf("not a readable pcap or pcapng file: %w", err)
+	}
+	return reader, nil
 }
 
-// forEachPacket streams the configured PCAP file, invoking fn for each packet
+// linkTypeOf is the link type a packet was captured on, which differs between
+// the interfaces of a pcapng.
+func linkTypeOf(reader packetReader, info gopacket.CaptureInfo) layers.LinkType {
+	if len(info.AncillaryData) > 0 {
+		if link, ok := info.AncillaryData[0].(layers.LinkType); ok {
+			return link
+		}
+	}
+	return reader.LinkType()
+}
+
+// ReadPackets calls fn with every packet of a pcap or pcapng file and the link
+// type it was captured on.
+// A damaged or cut-off record ends the file: what came before it counts.
+func ReadPackets(f io.ReadSeeker, fn func([]byte, gopacket.CaptureInfo, layers.LinkType)) error {
+	reader, err := newPacketReader(f)
+	if err != nil {
+		return err
+	}
+	for data, info, readErr := reader.ReadPacketData(); readErr == nil; data, info, readErr = reader.ReadPacketData() {
+		fn(data, info, linkTypeOf(reader, info))
+	}
+	return nil
+}
+
+// forEachPacket streams the configured PCAP file, invoking fn for each Ethernet packet
 // as it is read — never holding more than one packet, so replay memory is
 // independent of file size. fn returns true to stop early (e.g. on the stop
 // signal). It returns an error only when the file cannot be opened or its
@@ -590,6 +634,11 @@ func (p *PlaybackEngine) forEachPacket(fn func(PlaybackPacket) bool) error {
 				p.logError("stopped PCAP read at unreadable packet", "error", readErr, "read", read)
 			}
 			break
+		}
+
+		if linkTypeOf(reader, ci) != layers.LinkTypeEthernet {
+			p.packetsNotEthernet.Add(1)
+			continue
 		}
 
 		// Copy: pcapgo may reuse the backing array on the next read.

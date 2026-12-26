@@ -29,12 +29,16 @@ export function frameNode(packet: CapturePacket): DissectionNode {
     start: 0,
     end: captured,
     children: [
-      derived(`Arrival Time: ${packet.timestamp}`, 'frame.time', packet.timestamp),
-      derived(
-        `[Time since reference or first frame: ${packet.relativeTime.toFixed(6)} seconds]`,
-        'frame.time_relative',
-        String(packet.relativeTime),
-      ),
+      ...(packet.relativeTime === undefined
+        ? []
+        : [
+            derived(`Arrival Time: ${packet.timestamp}`, 'frame.time', packet.timestamp),
+            derived(
+              `[Time since reference or first frame: ${packet.relativeTime.toFixed(6)} seconds]`,
+              'frame.time_relative',
+              String(packet.relativeTime),
+            ),
+          ]),
       derived(`Frame Number: ${packet.number}`, 'frame.number', String(packet.number)),
       derived(
         `Frame Length: ${packet.length} bytes (${packet.length * 8} bits)`,

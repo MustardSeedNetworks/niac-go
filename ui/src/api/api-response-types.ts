@@ -221,6 +221,10 @@ export interface ReplayState {
   passes: number;
   /** Packets skipped by bpfFilter in the current pass. */
   packetsFiltered: number;
+  /** Packets of the current pass left out because they are not Ethernet. */
+  packetsNotEthernet: number;
+  /** What is left of a long pause in the capture; omitted outside of one. */
+  nextPacketMs?: number;
   /** Why the last replay ended before its last pass. */
   error?: string;
 }

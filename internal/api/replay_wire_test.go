@@ -49,6 +49,9 @@ func fullReplayState() ReplayState {
 		PercentComplete: 40,
 		Passes:          2,
 		PacketsFiltered: 7,
+
+		PacketsNotEthernet: 5,
+		NextPacketMs:       90000,
 	}
 }
 
@@ -69,7 +72,9 @@ const fullReplayStateJSON = `{
   "bytesTotal": 10240,
   "percentComplete": 40,
   "passes": 2,
-  "packetsFiltered": 7
+  "packetsFiltered": 7,
+  "packetsNotEthernet": 5,
+  "nextPacketMs": 90000
 }
 `
 
@@ -83,7 +88,8 @@ const zeroReplayStateJSON = `{
   "packetsTotal": 0,
   "bytesTotal": 0,
   "passes": 0,
-  "packetsFiltered": 0
+  "packetsFiltered": 0,
+  "packetsNotEthernet": 0
 }
 `
 

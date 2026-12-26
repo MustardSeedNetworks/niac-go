@@ -77,7 +77,7 @@ export const ConversationList = memo(function ConversationList({
       sortValue: (conv) => getConversationDuration(conv),
       cell: (conv) => (
         <span className="font-mono text-text-muted">
-          {formatDurationSeconds(getConversationDuration(conv))}
+          {conv.startTime ? formatDurationSeconds(getConversationDuration(conv)) : '—'}
         </span>
       ),
     },

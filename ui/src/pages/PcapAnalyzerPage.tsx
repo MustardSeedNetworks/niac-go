@@ -29,17 +29,17 @@ type ViewMode = (typeof VIEW_MODES)[number];
 
 /**
  * The analyzer's rows as capture packets: Wireshark's No. is the file order
- * and frame.time_relative counts from the first frame in the file.
+ * and frame.time_relative counts from the first frame in the file with a time.
  */
-function toCapturePackets(packets: PcapPacket[]): CapturePacket[] {
-  const first = Date.parse(packets[0]?.timestamp ?? '');
+export function toCapturePackets(packets: PcapPacket[]): CapturePacket[] {
+  const first = Date.parse(packets.find((packet) => packet.timestamp)?.timestamp ?? '');
   return packets.map((packet) => {
     const arrival = Date.parse(packet.timestamp);
     return {
       id: packet.id,
       number: packet.number,
       timestamp: packet.timestamp,
-      relativeTime: Number.isNaN(arrival) || Number.isNaN(first) ? 0 : (arrival - first) / 1000,
+      relativeTime: Number.isNaN(arrival) ? undefined : (arrival - first) / 1000,
       protocol: packet.protocol,
       length: packet.length,
       info: packet.info,
