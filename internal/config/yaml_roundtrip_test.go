@@ -4,6 +4,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"gopkg.in/yaml.v3"
@@ -216,6 +217,7 @@ func completeRoundTripDevice(walk string, enabled *bool) Device {
 		},
 		SIPConfig:       &SIPConfig{Enabled: true, UserAgent: "Cisco-CP8841/12.8.1"},
 		ONVIFConfig:     &ONVIFConfig{Enabled: true, Name: "AXIS P3265-LVE", Hardware: "P3265-LVE"},
+		Services:        []string{"https", "smb"},
 		JetDirectConfig: &JetDirectConfig{Enabled: true, PJLID: "HP LaserJet MFP M634"},
 		DICOMConfig:     &DICOMConfig{Enabled: true},
 		HL7Config:       &HL7Config{Enabled: true},
@@ -306,6 +308,7 @@ func assertCompleteRuntimeConfig(t *testing.T, cfg *Config, walk string) {
 	device := cfg.Devices[0]
 	assertSIPRoundTrip(t, device.SIPConfig)
 	assertONVIFRoundTrip(t, device.ONVIFConfig)
+	assertServicesRoundTrip(t, device.Services)
 	assertJetDirectRoundTrip(t, device.JetDirectConfig)
 	assertDICOMRoundTrip(t, device.DICOMConfig)
 	assertHL7RoundTrip(t, device.HL7Config)
@@ -418,6 +421,13 @@ func assertONVIFRoundTrip(t *testing.T, onvif *ONVIFConfig) {
 	t.Helper()
 	if onvif == nil || !onvif.Enabled || onvif.Name != "AXIS P3265-LVE" || onvif.Hardware != "P3265-LVE" {
 		t.Fatalf("ONVIF round trip lost: %#v", onvif)
+	}
+}
+
+func assertServicesRoundTrip(t *testing.T, services []string) {
+	t.Helper()
+	if !slices.Equal(services, []string{"https", "smb"}) {
+		t.Fatalf("services round trip lost: %v", services)
 	}
 }
 

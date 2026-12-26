@@ -370,6 +370,13 @@ type Device struct {
 	// camera, so a video management system or scanner finds it as one.
 	ONVIF *ONVIFConfig `yaml:"onvif,omitempty"`
 
+	// Services opens TCP ports over IPv4 that need no settings of their own: https 443,
+	// ldap 389, ldaps 636, mssql 1433, mysql 3306, opcua 4840, postgresql
+	// 5432, rtsp 554 and smb 445. A port that is not listed is closed, like
+	// that of any other service the device does not have. Port 80 follows the
+	// `http` block.
+	Services []string `yaml:"services,omitempty"`
+
 	// JetDirect accepts raw print jobs on TCP 9100 and, with a PJL ID,
 	// answers the PJL status queries a scanner identifies a printer by.
 	JetDirect *JetDirectConfig `yaml:"jetdirect,omitempty"`

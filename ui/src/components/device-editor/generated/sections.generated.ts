@@ -60,6 +60,24 @@ export const DEVICE_SECTIONS: readonly SectionDescriptor[] = [
         "title": "Babble",
         "description": "Babble makes the device emit unsolicited background chatter, so a\npassive scanner sees it without probing.",
         "kind": "boolean"
+      },
+      {
+        "name": "services",
+        "title": "Services",
+        "description": "Services opens TCP ports over IPv4 that need no settings of their own: https 443,\nldap 389, ldaps 636, mssql 1433, mysql 3306, opcua 4840, postgresql\n5432, rtsp 554 and smb 445. A port that is not listed is closed, like\nthat of any other service the device does not have. Port 80 follows the\n`http` block.",
+        "kind": "scalarList",
+        "itemKind": "string",
+        "options": [
+          "https",
+          "ldap",
+          "ldaps",
+          "mssql",
+          "mysql",
+          "opcua",
+          "postgresql",
+          "rtsp",
+          "smb"
+        ]
       }
     ],
     "kind": "object"

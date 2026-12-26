@@ -99,8 +99,8 @@ type dataCentreSystem struct {
 // workload systems and carry none, which also keeps enterprise-scale at its
 // pinned size.
 //
-// The ESXi host serves no HTTP: its host client sends no Server header, and the
-// simulator's default one would name the simulator.
+// The ESXi host serves its client over HTTPS alone: that client sends no Server
+// header, and the simulator's default one would name the simulator.
 func dataCentreTier(request Request, site Site) []dataCentreSystem {
 	if len(workloadSystems(request.EndpointProfile)) == 0 || site.Code != request.Sites[0].Code {
 		return nil
@@ -210,7 +210,7 @@ func dataCentreServer(request Request, site Site, system dataCentreSystem, index
 			system.nic, siteNetworkName(site, "servers"), address+"/24", speedTenGigabit,
 			system.name+" service uplink",
 		)},
-		vlan: vlanServers,
+		vlan: vlanServers, services: packServices(system.role),
 	}
 	if system.httpServer != "" {
 		spec.http = &converter.HTTPConfig{Enabled: true, ServerName: system.httpServer}
@@ -229,7 +229,7 @@ func workloadServer(request Request, site Site, system workloadSystem, index int
 			system.name+" service uplink",
 		)},
 		vlan: vlanServers, http: &converter.HTTPConfig{Enabled: true, ServerName: system.httpServer},
-		hl7: packHL7(request.EndpointProfile),
+		services: packServices(system.name), hl7: packHL7(request.EndpointProfile),
 	}, links)
 }
 
@@ -244,7 +244,7 @@ func serviceServer(request Request, site Site, role string, index int, links lin
 		interfaces: []converter.Interface{newInterface(
 			"eth0", siteNetworkName(site, network), address+"/24", speedTenGigabit, name+" service uplink",
 		)},
-		vlan: vlan,
+		vlan: vlan, services: packServices(role),
 	}
 	applyServiceCapabilities(request, site, role, &spec)
 	return managedDevice(request, spec, links)
@@ -359,6 +359,7 @@ func wirelessController(request Request, site Site, index int, links linkMap) co
 			"Wireless control plane",
 		)},
 		vlan: vlanServers, http: &converter.HTTPConfig{Enabled: true, ServerName: "Cisco IOS XE"},
+		services: packServices("controller"),
 	}, links)
 }
 
@@ -427,8 +428,9 @@ func medEndpoint(request Request, site Site, role string, index, hostOffset int)
 		},
 		Mdns: &converter.MdnsConfig{
 			Enabled: true, Hostname: strings.ToLower(name),
-			Services: endpointMDNSServices(profile.DeviceType),
+			Services: packMDNSServices(role, profile),
 		},
+		HTTP: packHTTP(role), Services: packServices(role),
 		Properties: map[string]string{
 			"role": role, "site": site.Code, "model": profile.Model,
 			"platform": profile.Platform, "software": profile.Software,

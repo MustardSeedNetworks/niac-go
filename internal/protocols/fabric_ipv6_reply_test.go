@@ -128,7 +128,8 @@ func TestFabricIPv6ServiceRepliesLeaveFromTheAttachmentRouter(t *testing.T) {
 		for _, request := range v6Requests() {
 			t.Run(target.name+"/"+request.name, func(t *testing.T) {
 				stack := dualStackPlacementStack(t)
-				stackDevice(t, stack, target.device).DNSConfig = &config.DNSConfig{}
+				asked := stackDevice(t, stack, target.device)
+				asked.DNSConfig, asked.HTTPConfig = &config.DNSConfig{}, &config.HTTPConfig{Enabled: true}
 				routerMAC := stackDevice(t, stack, placementCore).MACAddress
 				client := placementClient(1)
 
@@ -160,7 +161,7 @@ func TestIPv6ServiceRepliesEchoTheRequestAddressAndVLAN(t *testing.T) {
 		for _, request := range v6Requests() {
 			t.Run(target.name+"/"+request.name, func(t *testing.T) {
 				stack, device := ndpSegmentStack(t)
-				device.DNSConfig = &config.DNSConfig{}
+				device.DNSConfig, device.HTTPConfig = &config.DNSConfig{}, &config.HTTPConfig{Enabled: true}
 				client := net.HardwareAddr{0x02, 0x00, 0x00, 0x00, 0x6a, 0xf0}
 
 				stack.decodePacket(v6RequestFrame(

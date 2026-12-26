@@ -563,6 +563,7 @@ func TestFabricRoutesTCPRepliesWithGatewayMAC(t *testing.T) {
 					Enabled: true, Username: "admin", PasswordEnv: "NIAC_SSH_TEST_PASSWORD",
 				}
 			}
+			cfg.Devices[1].HTTPConfig = &config.HTTPConfig{Enabled: true}
 			stack := NewStack(nil, cfg, logging.NewDebugConfig(0))
 			if tt.ssh {
 				useTemporarySSHHostKeys(t, stack)

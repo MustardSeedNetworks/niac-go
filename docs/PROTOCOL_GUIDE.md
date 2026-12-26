@@ -27,6 +27,7 @@ which ships holding only its README.
   - [DHCP (DHCPv4)](#dhcp-dhcpv4)
   - [DHCPv6](#dhcpv6)
   - [DNS](#dns)
+  - [Services without settings](#services-without-settings)
   - [HTTP](#http)
   - [FTP](#ftp)
   - [NetBIOS](#netbios)
@@ -536,6 +537,11 @@ sudo tcpdump -i en0 icmp6
 
 TCP is automatically used by application protocols (HTTP, FTP) that require it. No explicit configuration needed.
 
+A device has only the ports open that its settings name: those with a block of
+their own, such as `http` or `ssh`, and those in
+[`services`](#services-without-settings). It resets a connection to any other
+port.
+
 ### UDP
 
 **User Datagram Protocol** - Connectionless, unreliable transport.
@@ -835,6 +841,45 @@ sudo tcpdump -i en0 port 53
 - Provide DNS in DHCP offers
 - Consider split-horizon DNS for internal/external separation
 
+### Services without settings
+
+`services` opens TCP ports that need no settings of their own.
+
+```yaml
+devices:
+  - name: files-01
+    ips:
+      - "10.0.0.20"
+    services: [https, smb]
+```
+
+| Name | Port | Service |
+| ---- | ---- | ------- |
+| `https` | 443 | Web page over TLS |
+| `ldap` | 389 | Directory |
+| `ldaps` | 636 | Directory over TLS |
+| `mssql` | 1433 | Microsoft SQL Server |
+| `mysql` | 3306 | MySQL |
+| `opcua` | 4840 | OPC UA |
+| `postgresql` | 5432 | PostgreSQL |
+| `rtsp` | 554 | Video stream control |
+| `smb` | 445 | Windows file sharing |
+
+NIAC accepts the connection and answers simple health checks. It does not
+simulate the service itself: on `https` and `ldaps` it does not complete a TLS
+handshake, and a database client does not get past its sign-in. The ports are
+open over IPv4 only.
+
+A scenario with an unknown name does not load. List only what the real device
+has, from a recording or the vendor's documentation: a scanner classifies a
+device by its open ports.
+
+#### Testing
+
+```bash
+nmap -p 80,389,443,445,554,636,1433,3306,4840,5432 10.0.0.20
+```
+
 ### HTTP
 
 **Hypertext Transfer Protocol** - Web server protocol.
@@ -855,22 +900,21 @@ devices:
       - "10.0.0.1"
     http:
       enabled: true
-      port: 80
       endpoints:
         - path: "/"
-          content: "<h1>Welcome to NiAC-Go</h1>"
+          body: "<h1>Welcome to NiAC-Go</h1>"
         - path: "/status"
-          content: '{"status":"ok","uptime":12345}'
+          body: '{"status":"ok","uptime":12345}'
         - path: "/api/info"
-          content: '{"device":"switch-01","model":"Catalyst 3850"}'
+          body: '{"device":"switch-01","model":"Catalyst 3850"}'
 ```
 
 #### Fields
 
 | Field | Type | Required | Default | Description |
 | ------- | ------ | ---------- | --------- | ------------- |
-| `enabled` | boolean | Yes | false | Enable HTTP server |
-| `port` | integer | No | 80 | TCP port |
+| `enabled` | boolean | Yes | false | Open port 80. Without it the port is closed, except while the `captive_portal` fault is on |
+| `server_name` | string | No | NIAC-Go/1.0.0 | `Server` response header |
 | `endpoints` | array | No | [] | HTTP endpoints |
 
 **Endpoint Fields:**
@@ -878,7 +922,10 @@ devices:
 | Field | Type | Required | Default | Description |
 | ------- | ------ | ---------- | --------- | ------------- |
 | `path` | string | Yes | - | URL path (e.g., /api/info) |
-| `content` | string | Yes | - | Response content (HTML/JSON) |
+| `method` | string | No | GET | Request method |
+| `status_code` | integer | No | 200 | Response status |
+| `content_type` | string | No | text/html | `Content-Type` response header |
+| `body` | string | No | - | Response body (HTML/JSON) |
 
 #### Testing
 
@@ -895,8 +942,6 @@ sudo tcpdump -i en0 port 80
 
 #### Best Practices
 
-- Use port 80 for standard HTTP
-- Use port 443 for HTTPS (if implementing)
 - Return JSON for API endpoints
 - Return HTML for management interfaces
 - Consider authentication for production systems

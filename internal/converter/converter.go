@@ -249,6 +249,9 @@ func validateDeviceConfig(device Device, index int) error {
 	if err := validateSSHConfig(device.SSH); err != nil {
 		return fmt.Errorf("device %d (%s): %w", index, device.Name, err)
 	}
+	if err := validateServices(device.Services); err != nil {
+		return fmt.Errorf("device %d (%s): %w", index, device.Name, err)
+	}
 	if err := validateSyslogConfig(device.Syslog); err != nil {
 		return fmt.Errorf("device %d: %w", index, err)
 	}

@@ -243,6 +243,7 @@ func deviceToYAML(device *Device) converter.Device {
 		SSH:           sshToYAML(device.SSHConfig),
 		SIP:           sipToYAML(device.SIPConfig),
 		ONVIF:         onvifToYAML(device.ONVIFConfig),
+		Services:      slices.Clone(device.Services),
 		JetDirect:     jetDirectToYAML(device.JetDirectConfig),
 		DICOM:         dicomToYAML(device.DICOMConfig),
 		HL7:           hl7ToYAML(device.HL7Config),
