@@ -6,7 +6,9 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"net"
+	"runtime/debug"
 	"strings"
 
 	"golang.org/x/crypto/ssh"
@@ -110,6 +112,13 @@ func (s *SSHServer) ServeConn(connection net.Conn) error {
 		}
 		go func() {
 			defer func() { <-activeChannels }()
+			defer func() {
+				if cause := recover(); cause != nil {
+					slog.Error("SSH command line failed; its connection is closed",
+						"client", connection.RemoteAddr().String(), "cause", cause, "stack", string(debug.Stack()))
+					_ = serverConnection.Close()
+				}
+			}()
 			s.serveChannel(stream, channelRequests)
 		}()
 	}

@@ -53,8 +53,8 @@ func (s *Stack) Start() error {
 	if s.neighbors != nil {
 		workers.Add("stack-neighbor-cleanup", restart, s.neighborCleanupLoop)
 	}
-	if s.tcpHandler != nil && s.tcpHandler.ssh != nil {
-		workers.Add("stack-ssh-session-cleanup", restart, s.sessionCleanupLoop)
+	if s.tcpHandler != nil {
+		workers.Add("stack-tcp-session-cleanup", restart, s.sessionCleanupLoop)
 	}
 	workers.Add("stack-stp", restart, s.stpHandler.originate)
 	workers.Add("stack-icmpv6-ra", restart, s.icmpv6Handler.originateRouterAdvertisements)

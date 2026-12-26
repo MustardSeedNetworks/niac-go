@@ -134,8 +134,8 @@ func TestTCPHandlerJetDirectClosedWithoutJetDirect(t *testing.T) {
 			t.Errorf("JetDirect %+v: SYN answered with %+v, want RST", jetDirect, reply)
 		}
 		data := &layers.TCP{ACK: true, Seq: 501, Ack: 1001, Payload: []byte(nmapPJLProbe)}
-		if reply := serviceReply(t, device, TCPPortJetDirect, data); reply != nil {
-			t.Errorf("JetDirect %+v: data answered with %+v", jetDirect, reply)
+		if reply := serviceReply(t, device, TCPPortJetDirect, data); reply == nil || !reply.RST {
+			t.Errorf("JetDirect %+v: data answered with %+v, want RST", jetDirect, reply)
 		}
 	}
 }

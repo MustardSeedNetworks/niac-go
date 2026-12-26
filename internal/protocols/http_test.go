@@ -73,9 +73,8 @@ func TestGenerateResponse_DefaultEndpoints(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			request := &protocols.HTTPRequest{
-				Method:  "GET",
-				Path:    tt.path,
-				Version: "HTTP/1.1",
+				Method: "GET",
+				Path:   tt.path,
 			}
 
 			response := handler.GenerateResponse(request, devices)
@@ -207,9 +206,8 @@ func TestGenerateResponse_CustomEndpoints(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			request := &protocols.HTTPRequest{
-				Method:  tt.method,
-				Path:    tt.path,
-				Version: "HTTP/1.1",
+				Method: tt.method,
+				Path:   tt.path,
 			}
 
 			response := handler.GenerateResponse(request, devices)
@@ -263,9 +261,8 @@ func TestGenerateResponse_ServerName(t *testing.T) {
 			}
 
 			request := &protocols.HTTPRequest{
-				Method:  "GET",
-				Path:    "/",
-				Version: "HTTP/1.1",
+				Method: "GET",
+				Path:   "/",
 			}
 
 			response := handler.GenerateResponse(request, devices)
@@ -291,9 +288,8 @@ func TestGenerateResponse_Headers(t *testing.T) {
 	}
 
 	request := &protocols.HTTPRequest{
-		Method:  "GET",
-		Path:    "/",
-		Version: "HTTP/1.1",
+		Method: "GET",
+		Path:   "/",
 	}
 
 	response := handler.GenerateResponse(request, devices)
@@ -366,9 +362,8 @@ func TestGenerateResponse_ContentTypes(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.path, func(t *testing.T) {
 			request := &protocols.HTTPRequest{
-				Method:  "GET",
-				Path:    tt.path,
-				Version: "HTTP/1.1",
+				Method: "GET",
+				Path:   tt.path,
 			}
 
 			response := handler.GenerateResponse(request, devices)
@@ -413,9 +408,8 @@ func TestGenerateResponse_MethodDefaulting(t *testing.T) {
 
 	// Should match with GET request
 	request := &protocols.HTTPRequest{
-		Method:  "GET",
-		Path:    "/no-method",
-		Version: "HTTP/1.1",
+		Method: "GET",
+		Path:   "/no-method",
 	}
 
 	response := handler.GenerateResponse(request, devices)
@@ -449,9 +443,8 @@ func TestGenerateResponse_StatusCodeDefaulting(t *testing.T) {
 	}
 
 	request := &protocols.HTTPRequest{
-		Method:  "GET",
-		Path:    "/no-status",
-		Version: "HTTP/1.1",
+		Method: "GET",
+		Path:   "/no-status",
 	}
 
 	response := handler.GenerateResponse(request, devices)
@@ -469,9 +462,8 @@ func TestGenerateResponse_EmptyDevices(t *testing.T) {
 	handler := protocols.NewHTTPHandler(stack)
 
 	request := &protocols.HTTPRequest{
-		Method:  "GET",
-		Path:    "/",
-		Version: "HTTP/1.1",
+		Method: "GET",
+		Path:   "/",
 	}
 
 	response := handler.GenerateResponse(request, []*config.Device{})
@@ -503,9 +495,8 @@ func BenchmarkGenerateResponse(b *testing.B) {
 	}
 
 	request := &protocols.HTTPRequest{
-		Method:  "GET",
-		Path:    "/",
-		Version: "HTTP/1.1",
+		Method: "GET",
+		Path:   "/",
 	}
 
 	for b.Loop() {

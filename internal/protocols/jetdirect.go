@@ -33,9 +33,7 @@ func (h *TCPHandler) handleJetDirect(
 	})
 	switch {
 	case device == nil:
-		if tcp.SYN && !tcp.ACK {
-			h.sendRST(pkt, ipLayer, tcp, devices)
-		}
+		h.sendRST(pkt, ipLayer, tcp, devices)
 	case tcp.RST:
 	case tcp.SYN && !tcp.ACK:
 		h.stack.healthCheckHandler.HandleTCPConnect(pkt, ipLayer, tcp, []*config.Device{device}, TCPPortJetDirect)

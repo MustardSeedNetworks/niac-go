@@ -173,8 +173,8 @@ func TestTCPHandlerHL7ClosedWithoutHL7(t *testing.T) {
 			t.Errorf("HL7 %+v: SYN answered with %+v, want RST", hl7, reply)
 		}
 		data := &layers.TCP{ACK: true, Seq: 501, Ack: 1001, Payload: []byte("\x0b" + hl7Admit + "\x1c\r")}
-		if reply := serviceReply(t, device, TCPPortHL7, data); reply != nil {
-			t.Errorf("HL7 %+v: message answered with %+v", hl7, reply)
+		if reply := serviceReply(t, device, TCPPortHL7, data); reply == nil || !reply.RST {
+			t.Errorf("HL7 %+v: message answered with %+v, want RST", hl7, reply)
 		}
 	}
 }

@@ -5,8 +5,10 @@ import (
 	"bytes"
 	"io"
 	"net"
+	"net/netip"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -31,7 +33,7 @@ func TestSSHAuthenticatesAndRunsCLIThroughVirtualPacketStack(t *testing.T) {
 	}}}
 	stack := NewStack(nil, cfg, logging.NewDebugConfig(0))
 	useTemporarySSHHostKeys(t, stack)
-	stream := newPacketSSHClient(t, stack, clientMAC, deviceMAC)
+	stream := newPacketTCPClient(t, stack, clientMAC, deviceMAC, "10.0.0.1:22")
 	connection, channels, requests, err := ssh.NewClientConn(stream, "10.0.0.1:22", &ssh.ClientConfig{
 		User: "admin", Auth: []ssh.AuthMethod{ssh.Password("test-password")},
 		HostKeyCallback: ssh.InsecureIgnoreHostKey(),
@@ -78,7 +80,7 @@ func TestSSHWithoutAccountRefusesLoginThroughVirtualPacketStack(t *testing.T) {
 	}
 	stack := NewStack(nil, cfg, logging.NewDebugConfig(0))
 	useTemporarySSHHostKeys(t, stack)
-	stream := &recordingConn{packetSSHClient: newPacketSSHClient(t, stack, clientMAC, deviceMAC)}
+	stream := &recordingConn{packetTCPClient: newPacketTCPClient(t, stack, clientMAC, deviceMAC, "10.0.0.1:22")}
 	_, _, _, err := ssh.NewClientConn(stream, "10.0.0.1:22", &ssh.ClientConfig{
 		User: "admin", Auth: []ssh.AuthMethod{ssh.Password("admin")},
 		HostKeyCallback: ssh.InsecureIgnoreHostKey(),
@@ -95,14 +97,14 @@ func TestSSHWithoutAccountRefusesLoginThroughVirtualPacketStack(t *testing.T) {
 // recordingConn keeps every byte the device sent. The client's read loop
 // outlives a failed handshake, hence the lock.
 type recordingConn struct {
-	*packetSSHClient
+	*packetTCPClient
 
 	recordMu sync.Mutex
 	received bytes.Buffer
 }
 
 func (c *recordingConn) Read(destination []byte) (int, error) {
-	count, err := c.packetSSHClient.Read(destination)
+	count, err := c.packetTCPClient.Read(destination)
 	c.recordMu.Lock()
 	c.received.Write(destination[:count])
 	c.recordMu.Unlock()
@@ -115,24 +117,43 @@ func (c *recordingConn) String() string {
 	return c.received.String()
 }
 
-type packetSSHClient struct {
+type packetTCPClient struct {
 	stack                  *Stack
 	clientMAC, deviceMAC   net.HardwareAddr
+	client, server         netip.AddrPort
+	window                 atomic.Uint32
 	clientNext, serverNext uint32
 	mu                     sync.Mutex
 	pending                []byte
 	done                   chan struct{}
 }
 
-func newPacketSSHClient(
+func newPacketTCPClient(
 	t *testing.T,
 	stack *Stack,
 	clientMAC, deviceMAC net.HardwareAddr,
-) *packetSSHClient {
+	server string,
+) *packetTCPClient {
 	t.Helper()
-	client := &packetSSHClient{
+	return newPacketTCPClientFrom(t, stack, clientMAC, deviceMAC, 40000, server)
+}
+
+func newPacketTCPClientFrom(
+	t *testing.T,
+	stack *Stack,
+	clientMAC, deviceMAC net.HardwareAddr,
+	port uint16,
+	server string,
+) *packetTCPClient {
+	t.Helper()
+	client := &packetTCPClient{
 		stack: stack, clientMAC: clientMAC, deviceMAC: deviceMAC,
+		client: netip.AddrPortFrom(netip.MustParseAddr("10.0.0.10"), port), server: netip.MustParseAddrPort(server),
 		clientNext: 101, done: make(chan struct{}),
+	}
+	client.window.Store(tcpWindowSize)
+	if client.server.Addr().Is6() {
+		client.client = netip.AddrPortFrom(netip.MustParseAddr("2001:db8::10"), port)
 	}
 	client.send(t, 100, 0, true, false, nil)
 	reply := client.receive(t)
@@ -144,7 +165,7 @@ func newPacketSSHClient(
 	return client
 }
 
-func (c *packetSSHClient) Read(destination []byte) (int, error) {
+func (c *packetTCPClient) Read(destination []byte) (int, error) {
 	for len(c.pending) == 0 {
 		select {
 		case packet := <-c.stack.sendQueue:
@@ -176,12 +197,12 @@ func (c *packetSSHClient) Read(destination []byte) (int, error) {
 	return count, nil
 }
 
-func (c *packetSSHClient) Write(payload []byte) (int, error) {
+func (c *packetTCPClient) Write(payload []byte) (int, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	written := 0
 	for len(payload) > 0 {
-		length := min(len(payload), sshSegmentPayloadLimit)
+		length := min(len(payload), tcpSessionSegmentLimit)
 		c.sendPacket(c.clientNext, c.serverNext, false, true, payload[:length])
 		c.clientNext += uint32(length)
 		written += length
@@ -190,7 +211,7 @@ func (c *packetSSHClient) Write(payload []byte) (int, error) {
 	return written, nil
 }
 
-func (c *packetSSHClient) Close() error {
+func (c *packetTCPClient) Close() error {
 	select {
 	case <-c.done:
 	default:
@@ -199,13 +220,14 @@ func (c *packetSSHClient) Close() error {
 	return nil
 }
 
-func (c *packetSSHClient) LocalAddr() net.Addr              { return testTCPAddr("10.0.0.10:40000") }
-func (c *packetSSHClient) RemoteAddr() net.Addr             { return testTCPAddr("10.0.0.1:22") }
-func (c *packetSSHClient) SetDeadline(time.Time) error      { return nil }
-func (c *packetSSHClient) SetReadDeadline(time.Time) error  { return nil }
-func (c *packetSSHClient) SetWriteDeadline(time.Time) error { return nil }
+func (c *packetTCPClient) LocalAddr() net.Addr { return net.TCPAddrFromAddrPort(c.client) }
 
-func (c *packetSSHClient) send(
+func (c *packetTCPClient) RemoteAddr() net.Addr             { return net.TCPAddrFromAddrPort(c.server) }
+func (c *packetTCPClient) SetDeadline(time.Time) error      { return nil }
+func (c *packetTCPClient) SetReadDeadline(time.Time) error  { return nil }
+func (c *packetTCPClient) SetWriteDeadline(time.Time) error { return nil }
+
+func (c *packetTCPClient) send(
 	t *testing.T,
 	sequence, acknowledgment uint32,
 	syn, ack bool,
@@ -217,39 +239,34 @@ func (c *packetSSHClient) send(
 	}
 }
 
-func (c *packetSSHClient) sendPacket(
+func (c *packetTCPClient) sendPacket(
 	sequence, acknowledgment uint32,
 	syn, ack bool,
 	payload []byte,
 ) error {
-	ip := &layers.IPv4{
-		Version: 4, TTL: 64, Protocol: layers.IPProtocolTCP,
-		SrcIP: net.ParseIP("10.0.0.10"), DstIP: net.ParseIP("10.0.0.1"),
-	}
 	tcp := &layers.TCP{
-		SrcPort: 40000, DstPort: TCPPortSSH, Seq: sequence, Ack: acknowledgment,
-		SYN: syn, ACK: ack, PSH: len(payload) > 0, Window: tcpWindowSize,
+		SrcPort: layers.TCPPort(c.client.Port()), DstPort: layers.TCPPort(c.server.Port()),
+		Seq: sequence, Ack: acknowledgment,
+		SYN: syn, ACK: ack, PSH: len(payload) > 0, Window: uint16(c.window.Load()),
 	}
-	if err := tcp.SetNetworkLayerForChecksum(ip); err != nil {
-		return err
-	}
-	buffer := gopacket.NewSerializeBuffer()
-	if err := gopacket.SerializeLayers(
-		buffer, gopacket.SerializeOptions{FixLengths: true, ComputeChecksums: true},
-		&layers.Ethernet{SrcMAC: c.clientMAC, DstMAC: c.deviceMAC, EthernetType: layers.EthernetTypeIPv4},
-		ip, tcp, gopacket.Payload(payload),
-	); err != nil {
-		return err
-	}
-	packet, err := ParsePacket(buffer.Bytes(), 1)
+	frame, err := tcpFrame(&config.Device{}, replyEthernetIdentity{source: c.clientMAC, destination: c.deviceMAC},
+		c.client.Addr().AsSlice(), c.server.Addr().AsSlice(), tcp, payload)
 	if err != nil {
 		return err
+	}
+	packet, err := ParsePacket(frame, 1)
+	if err != nil {
+		return err
+	}
+	if c.server.Addr().Is6() {
+		c.stack.ipv6Handler.HandlePacket(packet)
+		return nil
 	}
 	c.stack.ipHandler.HandlePacket(packet)
 	return nil
 }
 
-func (c *packetSSHClient) receive(t *testing.T) *layers.TCP {
+func (c *packetTCPClient) receive(t *testing.T) *layers.TCP {
 	t.Helper()
 	select {
 	case packet := <-c.stack.sendQueue:
@@ -264,11 +281,6 @@ func (c *packetSSHClient) receive(t *testing.T) *layers.TCP {
 		return nil
 	}
 }
-
-type testTCPAddr string
-
-func (a testTCPAddr) Network() string { return "tcp" }
-func (a testTCPAddr) String() string  { return string(a) }
 
 func readThroughPrompt(t *testing.T, reader *bufio.Reader, suffix string) {
 	t.Helper()

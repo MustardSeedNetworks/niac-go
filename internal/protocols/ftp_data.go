@@ -586,9 +586,7 @@ func (h *TCPHandler) handleFTPData(pkt *Packet, ipLayer *layers.IPv4, tcp *layer
 	key := newStreamKey(ipLayer, tcp)
 	device, ok := h.ftp.servesData(key)
 	if !ok {
-		if tcp.SYN && !tcp.ACK {
-			h.sendRST(pkt, ipLayer, tcp, devices)
-		}
+		h.sendRST(pkt, ipLayer, tcp, devices)
 		return
 	}
 	identity, ok := h.stack.replyEthernet(pkt, device)

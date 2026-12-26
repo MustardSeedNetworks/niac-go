@@ -41,10 +41,34 @@ func TestDeviceWithoutServicesOpensNoPort(t *testing.T) {
 	for port := layers.TCPPort(1); port < 10000; port++ {
 		wantOpen(t, device, port, false)
 	}
-	request := &layers.TCP{ACK: true, Seq: 8, Ack: 1001}
-	request.Payload = []byte("GET / HTTP/1.1\r\n\r\n")
-	if reply := serviceReply(t, device, TCPPortHTTP, request); reply != nil {
-		t.Errorf("a closed port answered a request: %+v", reply)
+}
+
+// A host refuses what belongs to no connection, whatever the segment is, and
+// never answers a reset (RFC 9293 section 3.10.7.1).
+func TestClosedPortRefusesEverySegmentButAReset(t *testing.T) {
+	withPayload := &layers.TCP{ACK: true, Seq: 8, Ack: 1001}
+	withPayload.Payload = []byte("GET / HTTP/1.1\r\n\r\n")
+	for name, tt := range map[string]struct {
+		segment *layers.TCP
+		seq     uint32
+		ack     uint32
+	}{
+		"SYN":     {&layers.TCP{SYN: true, Seq: 7}, 0, 8},
+		"FIN":     {&layers.TCP{FIN: true, Seq: 7}, 0, 8},
+		"no flag": {&layers.TCP{Seq: 7}, 0, 7},
+		"ACK":     {&layers.TCP{ACK: true, Seq: 7, Ack: 50}, 50, 0},
+		"SYN-ACK": {&layers.TCP{SYN: true, ACK: true, Seq: 7, Ack: 50}, 50, 0},
+		"data":    {withPayload, 1001, 0},
+	} {
+		reply := serviceReply(t, portTestDevice(), TCPPortHTTP, tt.segment)
+		if reply == nil || !reply.RST || reply.Seq != tt.seq || reply.Ack != tt.ack || reply.ACK != (tt.ack != 0) {
+			t.Errorf("%s: %+v, want a reset with seq %d and ack %d", name, reply, tt.seq, tt.ack)
+		}
+	}
+	for _, reset := range []*layers.TCP{{RST: true, Seq: 7}, {RST: true, ACK: true, Seq: 7, Ack: 9}} {
+		if reply := serviceReply(t, portTestDevice(), TCPPortHTTP, reset); reply != nil {
+			t.Errorf("a reset was answered: %+v", reply)
+		}
 	}
 }
 
@@ -113,8 +137,10 @@ func TestPort80OverIPv6FollowsTheHTTPBlock(t *testing.T) {
 		pkt := &Packet{Buffer: buffer.Bytes(), Length: len(buffer.Bytes()), SerialNumber: 1}
 		decoded := gopacket.NewPacket(pkt.Buffer, layers.LayerTypeEthernet, gopacket.Default)
 		NewTCPHandler(stack).HandlePacketV6(pkt, decoded, ip, []*config.Device{device})
-		if reset := len(stack.sendQueue) == 1; reset == enabled {
-			t.Errorf("http enabled %t: reset %t", enabled, reset)
+		reply := gopacket.NewPacket((<-stack.sendQueue).Buffer, layers.LayerTypeEthernet, gopacket.Default)
+		answer, _ := reply.Layer(layers.LayerTypeTCP).(*layers.TCP)
+		if answer == nil || answer.SYN != enabled || answer.RST == enabled {
+			t.Errorf("http enabled %t: %+v", enabled, answer)
 		}
 	}
 }

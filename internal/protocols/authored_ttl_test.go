@@ -44,10 +44,13 @@ func TestRepliesCarryTheDeviceTTL(t *testing.T) {
 				device.MACAddress, tester, 53000, 0, false)
 		}},
 		{"tcp rst", func(s *Stack) error {
-			request := &layers.IPv4{SrcIP: testerIP, DstIP: deviceIP}
-			NewTCPHandler(s).sendRSTPacket(device,
-				replyEthernetIdentity{source: device.MACAddress, destination: tester},
-				request, &layers.TCP{SrcPort: 40000, DstPort: 23, Seq: 1}, 0)
+			segment := &layers.TCP{SrcPort: 40000, DstPort: 23, Seq: 1}
+			frame, err := tcpFrame(device, replyEthernetIdentity{source: device.MACAddress, destination: tester},
+				deviceIP, testerIP, resetFor(segment), nil)
+			if err != nil {
+				return err
+			}
+			s.sendTCPFrame(device, 0, frame)
 			return nil
 		}},
 	}

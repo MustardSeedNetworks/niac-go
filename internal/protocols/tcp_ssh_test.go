@@ -17,11 +17,11 @@ import (
 )
 
 func TestSSHTCPHandlerBoundsConcurrentSessions(t *testing.T) {
-	handler := &sshTCPHandler{
-		sessions: make(map[string]*sshTCPSession),
+	handler := &tcpSessionTable{
+		sessions: make(map[string]*tcpSession),
 		now:      time.Now,
 	}
-	for index := range sshMaxSessions {
+	for index := range tcpMaxSessions {
 		reserved, _ := handler.reserveSession(string(rune(index)))
 		if !reserved {
 			t.Fatalf("reserveSession(%d) rejected before limit", index)
@@ -34,7 +34,7 @@ func TestSSHTCPHandlerBoundsConcurrentSessions(t *testing.T) {
 }
 
 func TestSSHTCPHandlerRejectsDuplicateReservationWithoutReportingCapacity(t *testing.T) {
-	handler := &sshTCPHandler{sessions: make(map[string]*sshTCPSession), now: time.Now}
+	handler := &tcpSessionTable{sessions: make(map[string]*tcpSession), now: time.Now}
 	reserved, _ := handler.reserveSession("client")
 	if !reserved {
 		t.Fatal("initial reservation was rejected")
@@ -51,9 +51,9 @@ func TestSSHTCPHandlerExpiresIdleSessionsBeforeApplyingLimit(t *testing.T) {
 		"10.0.0.1:22", "10.0.0.2:40000",
 		func(context.Context, []byte) error { return nil },
 	)
-	handler := &sshTCPHandler{
-		sessions: map[string]*sshTCPSession{
-			"stale": {connection: connection, lastActivity: now.Add(-sshSessionIdleTimeout)},
+	handler := &tcpSessionTable{
+		sessions: map[string]*tcpSession{
+			"stale": {connection: connection, lastActivity: now.Add(-tcpSessionIdleTimeout)},
 		},
 		now: func() time.Time { return now },
 	}
@@ -76,14 +76,14 @@ func TestSSHTCPHandlerReplacesIdleSessionForReusedSYN(t *testing.T) {
 		"10.0.0.1:22", "10.0.0.2:40000",
 		func(context.Context, []byte) error { return nil },
 	)
-	handler := &sshTCPHandler{
-		sessions: map[string]*sshTCPSession{
-			"client": {connection: connection, lastActivity: now.Add(-sshSessionIdleTimeout)},
+	handler := &tcpSessionTable{
+		sessions: map[string]*tcpSession{
+			"client": {connection: connection, lastActivity: now.Add(-tcpSessionIdleTimeout)},
 		},
 		now: func() time.Time { return now },
 	}
 
-	if session := handler.retransmittableSession("client"); session != nil {
+	if session := handler.retransmittableSession("client", 0); session != nil {
 		t.Fatal("retransmittableSession() returned an idle session")
 	}
 	if _, exists := handler.sessions["client"]; exists {
@@ -101,20 +101,22 @@ func TestSSHTCPHandlerExpiresIdleSessionBeforeEstablishedTraffic(t *testing.T) {
 	now := time.Date(2026, time.July, 24, 12, 0, 0, 0, time.UTC)
 	ip := &layers.IPv4{SrcIP: net.ParseIP("10.0.0.2"), DstIP: net.ParseIP("10.0.0.1")}
 	tcp := &layers.TCP{SrcPort: 40000, DstPort: TCPPortSSH, ACK: true, Seq: 100, Ack: 200}
-	key := sshSessionKey(ip, tcp, 0)
+	key := tcpSessionKey(tcpFlow{client: ip.SrcIP, server: ip.DstIP}, tcp, 0)
 	connection := virtualtcp.NewPacketConn(
 		"10.0.0.1:22", "10.0.0.2:40000",
 		func(context.Context, []byte) error { return nil },
 	)
-	handler := &sshTCPHandler{
-		sessions: map[string]*sshTCPSession{
+	stack := newTestStackInternal(t)
+	handler := &sshTCPHandler{tcpSessionTable: &tcpSessionTable{
+		stack: stack,
+		sessions: map[string]*tcpSession{
 			key: {
 				key: key, connection: connection, established: true,
-				lastActivity: now.Add(-sshSessionIdleTimeout),
+				lastActivity: now.Add(-tcpSessionIdleTimeout),
 			},
 		},
 		now: func() time.Time { return now },
-	}
+	}}
 
 	handler.HandlePacket(
 		&Packet{},
@@ -137,9 +139,9 @@ func TestSSHTCPHandlerCleanupExpiresAbandonedSessions(t *testing.T) {
 		"10.0.0.1:22", "10.0.0.2:40000",
 		func(context.Context, []byte) error { return nil },
 	)
-	handler := &sshTCPHandler{
-		sessions: map[string]*sshTCPSession{
-			"abandoned": {connection: connection, lastActivity: now.Add(-sshSessionIdleTimeout)},
+	handler := &tcpSessionTable{
+		sessions: map[string]*tcpSession{
+			"abandoned": {connection: connection, lastActivity: now.Add(-tcpSessionIdleTimeout)},
 		},
 		now: func() time.Time { return now },
 	}
@@ -156,15 +158,17 @@ func TestSSHTCPHandlerCleanupExpiresAbandonedSessions(t *testing.T) {
 
 func TestSSHTCPHandlerAcknowledgesRetransmissionWithoutRedelivery(t *testing.T) {
 	stack := &Stack{sendQueue: make(chan *Packet, 2)}
-	handler := &sshTCPHandler{stack: stack, now: time.Now}
+	handler := &tcpSessionTable{stack: stack, now: time.Now}
 	connection := virtualtcp.NewPacketConn(
 		"10.0.0.1:22", "10.0.0.2:40000",
 		func(context.Context, []byte) error { return nil },
 	)
-	session := &sshTCPSession{
+	session := &tcpSession{
 		connection: connection, established: true, clientNext: 100, serverNext: 200,
 		sourceIP: net.ParseIP("10.0.0.1"), destinationIP: net.ParseIP("10.0.0.2"),
-		sourceMAC: net.HardwareAddr{0x02, 0, 0, 0, 0, 1}, destinationMAC: net.HardwareAddr{0x02, 0, 0, 0, 0, 2},
+		identity: replyEthernetIdentity{
+			source: net.HardwareAddr{0x02, 0, 0, 0, 0, 1}, destination: net.HardwareAddr{0x02, 0, 0, 0, 0, 2},
+		},
 		sourcePort: TCPPortSSH, destinationPort: 40000,
 	}
 	segment := &layers.TCP{Seq: 100, Payload: []byte("payload")}
@@ -193,16 +197,17 @@ func TestSSHTCPHandlerAcknowledgesRetransmissionWithoutRedelivery(t *testing.T) 
 
 func TestSSHTCPHandlerIgnoresOutOfWindowFIN(t *testing.T) {
 	stack := &Stack{sendQueue: make(chan *Packet, 1)}
-	handler := &sshTCPHandler{stack: stack, sessions: make(map[string]*sshTCPSession), now: time.Now}
-	session := &sshTCPSession{
+	handler := &tcpSessionTable{stack: stack, sessions: make(map[string]*tcpSession), now: time.Now}
+	session := &tcpSession{
 		key: "client", established: true, clientNext: 100, serverNext: 200,
 		connection: virtualtcp.NewPacketConn(
 			"10.0.0.1:22", "10.0.0.2:40000", func(context.Context, []byte) error { return nil },
 		),
 		sourceIP: net.ParseIP("10.0.0.1"), destinationIP: net.ParseIP("10.0.0.2"),
-		sourceMAC:      net.HardwareAddr{0x02, 0, 0, 0, 0, 1},
-		destinationMAC: net.HardwareAddr{0x02, 0, 0, 0, 0, 2},
-		sourcePort:     TCPPortSSH, destinationPort: 40000,
+		identity: replyEthernetIdentity{
+			source: net.HardwareAddr{0x02, 0, 0, 0, 0, 1}, destination: net.HardwareAddr{0x02, 0, 0, 0, 0, 2},
+		},
+		sourcePort: TCPPortSSH, destinationPort: 40000,
 	}
 	handler.sessions[session.key] = session
 	defer handler.closeSession(session.key)
@@ -228,14 +233,16 @@ func TestSSHTCPHandlerIgnoresOutOfWindowFIN(t *testing.T) {
 
 func TestSSHTCPHandlerDrainsPayloadAcceptedWithFIN(t *testing.T) {
 	stack := &Stack{sendQueue: make(chan *Packet, 1)}
-	handler := &sshTCPHandler{stack: stack, sessions: make(map[string]*sshTCPSession), now: time.Now}
+	handler := &tcpSessionTable{stack: stack, sessions: make(map[string]*tcpSession), now: time.Now}
 	connection := virtualtcp.NewPacketConn(
 		"10.0.0.1:22", "10.0.0.2:40000", func(context.Context, []byte) error { return nil },
 	)
-	session := &sshTCPSession{
+	session := &tcpSession{
 		key: "client", established: true, clientNext: 100, serverNext: 200, connection: connection,
 		sourceIP: net.ParseIP("10.0.0.1"), destinationIP: net.ParseIP("10.0.0.2"),
-		sourceMAC: net.HardwareAddr{0x02, 0, 0, 0, 0, 1}, destinationMAC: net.HardwareAddr{0x02, 0, 0, 0, 0, 2},
+		identity: replyEthernetIdentity{
+			source: net.HardwareAddr{0x02, 0, 0, 0, 0, 1}, destination: net.HardwareAddr{0x02, 0, 0, 0, 0, 2},
+		},
 		sourcePort: TCPPortSSH, destinationPort: 40000,
 	}
 	handler.sessions[session.key] = session
@@ -265,14 +272,16 @@ func TestSSHTCPHandlerDrainsPayloadAcceptedWithFIN(t *testing.T) {
 
 func TestSSHTCPHandlerWaitsForPeerFINAfterServerFINIsAcknowledged(t *testing.T) {
 	stack := &Stack{sendQueue: make(chan *Packet, 2)}
-	handler := &sshTCPHandler{stack: stack, sessions: make(map[string]*sshTCPSession), now: time.Now}
-	session := &sshTCPSession{
+	handler := &tcpSessionTable{stack: stack, sessions: make(map[string]*tcpSession), now: time.Now}
+	session := &tcpSession{
 		key: "client", established: true, clientNext: 100, serverNext: 200,
 		connection: virtualtcp.NewPacketConn(
 			"10.0.0.1:22", "10.0.0.2:40000", func(context.Context, []byte) error { return nil },
 		),
 		sourceIP: net.ParseIP("10.0.0.1"), destinationIP: net.ParseIP("10.0.0.2"),
-		sourceMAC: net.HardwareAddr{0x02, 0, 0, 0, 0, 1}, destinationMAC: net.HardwareAddr{0x02, 0, 0, 0, 0, 2},
+		identity: replyEthernetIdentity{
+			source: net.HardwareAddr{0x02, 0, 0, 0, 0, 1}, destination: net.HardwareAddr{0x02, 0, 0, 0, 0, 2},
+		},
 		sourcePort: TCPPortSSH, destinationPort: 40000,
 	}
 	handler.sessions[session.key] = session
@@ -299,13 +308,15 @@ func TestSSHTCPHandlerWaitsForPeerFINAfterServerFINIsAcknowledged(t *testing.T) 
 
 func TestSSHTCPHandlerRetransmitsUnacknowledgedServerSegment(t *testing.T) {
 	stack := &Stack{sendQueue: make(chan *Packet, 2)}
-	handler := &sshTCPHandler{stack: stack, sessions: make(map[string]*sshTCPSession), now: time.Now}
-	session := &sshTCPSession{
+	handler := &tcpSessionTable{stack: stack, sessions: make(map[string]*tcpSession), now: time.Now}
+	session := &tcpSession{
 		key: "client", connection: virtualtcp.NewPacketConn(
 			"server", "client", func(context.Context, []byte) error { return nil },
 		),
 		sourceIP: net.ParseIP("10.0.0.1"), destinationIP: net.ParseIP("10.0.0.2"),
-		sourceMAC: net.HardwareAddr{0x02, 0, 0, 0, 0, 1}, destinationMAC: net.HardwareAddr{0x02, 0, 0, 0, 0, 2},
+		identity: replyEthernetIdentity{
+			source: net.HardwareAddr{0x02, 0, 0, 0, 0, 1}, destination: net.HardwareAddr{0x02, 0, 0, 0, 0, 2},
+		},
 		sourcePort: TCPPortSSH, destinationPort: 40000, serverNext: 200,
 	}
 	handler.sessions[session.key] = session
@@ -319,7 +330,7 @@ func TestSSHTCPHandlerRetransmitsUnacknowledgedServerSegment(t *testing.T) {
 	if !bytes.Equal(first.Buffer, second.Buffer) {
 		t.Fatal("retransmission changed the TCP segment")
 	}
-	handler.acknowledge(session, 211)
+	handler.acknowledge(session, 211, tcpWindowSize)
 	session.mu.Lock()
 	defer session.mu.Unlock()
 	if len(session.unacknowledged) != 0 || session.retransmitTimer != nil {
@@ -331,8 +342,8 @@ func TestSSHTCPHandlerServeCompletionReleasesCurrentSession(t *testing.T) {
 	connection := virtualtcp.NewPacketConn(
 		"server", "client", func(context.Context, []byte) error { return nil },
 	)
-	handler := &sshTCPHandler{sessions: make(map[string]*sshTCPSession)}
-	session := &sshTCPSession{key: "client", connection: connection}
+	handler := &tcpSessionTable{sessions: make(map[string]*tcpSession)}
+	session := &tcpSession{key: "client", connection: connection}
 	handler.sessions[session.key] = session
 	handler.closeSessionIfCurrent(session.key, session)
 	if handler.session(session.key) != nil {

@@ -1,6 +1,7 @@
 package protocols
 
 import (
+	"bufio"
 	"encoding/binary"
 	"net"
 	"slices"
@@ -700,7 +701,7 @@ func TestHTTPParseRequest(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			req, err := parseHTTPRequest([]byte(tt.payload))
+			req, err := readHTTPRequest(bufio.NewReader(strings.NewReader(tt.payload)))
 			if tt.wantErr {
 				if err == nil {
 					t.Fatal("expected error")
@@ -879,7 +880,7 @@ func TestHTTPGenerateResponse(t *testing.T) {
 	h := NewHTTPHandler(stack)
 
 	// Default endpoint
-	req := &HTTPRequest{Method: "GET", Path: "/", Version: "HTTP/1.1"}
+	req := &HTTPRequest{Method: "GET", Path: "/"}
 	resp := h.generateResponse(req, nil)
 	if !strings.Contains(string(resp), "HTTP/1.1 200") {
 		t.Error("expected 200 OK for root path")
@@ -903,7 +904,7 @@ func TestHTTPGenerateResponse(t *testing.T) {
 			},
 		},
 	}
-	req = &HTTPRequest{Method: "GET", Path: "/custom", Version: "HTTP/1.1"}
+	req = &HTTPRequest{Method: "GET", Path: "/custom"}
 	resp = h.generateResponse(req, []*config.Device{dev})
 	if !strings.Contains(string(resp), "201") {
 		t.Error("expected 201 for custom endpoint")

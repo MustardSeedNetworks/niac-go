@@ -251,8 +251,8 @@ func TestTCPHandlerDICOMClosedWithoutDICOM(t *testing.T) {
 				t.Errorf("DICOM %+v port %d: SYN answered with %+v, want RST", dicom, port, reply)
 			}
 			data := &layers.TCP{ACK: true, Seq: 501, Ack: 1001, Payload: dicomEchoRequest(1)}
-			if reply := serviceReply(t, device, port, data); reply != nil {
-				t.Errorf("DICOM %+v port %d: data answered with %+v", dicom, port, reply)
+			if reply := serviceReply(t, device, port, data); reply == nil || !reply.RST {
+				t.Errorf("DICOM %+v port %d: data answered with %+v, want RST", dicom, port, reply)
 			}
 		}
 	}

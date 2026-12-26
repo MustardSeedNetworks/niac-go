@@ -151,8 +151,8 @@ func TestTCPHandlerModbusClosedWithoutModbus(t *testing.T) {
 			t.Errorf("Modbus %+v: SYN answered with %+v, want RST", modbus, reply)
 		}
 		data := &layers.TCP{ACK: true, Seq: 501, Ack: 1001, Payload: modbusRequest(0x03, 0, 0, 0, 1)}
-		if reply := serviceReply(t, device, TCPPortModbus, data); reply != nil {
-			t.Errorf("Modbus %+v: request answered with %+v", modbus, reply)
+		if reply := serviceReply(t, device, TCPPortModbus, data); reply == nil || !reply.RST {
+			t.Errorf("Modbus %+v: request answered with %+v, want RST", modbus, reply)
 		}
 	}
 }

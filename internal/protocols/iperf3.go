@@ -173,13 +173,11 @@ func (h *TCPHandler) iperf3Device(devices []*config.Device, ip net.IP, port laye
 }
 
 // handleIPerf3 serves the iperf3 port of a device with iperf3 enabled and
-// resets a SYN to any other.
+// refuses any other port.
 func (h *TCPHandler) handleIPerf3(pkt *Packet, ipLayer *layers.IPv4, tcp *layers.TCP, devices []*config.Device) {
 	device := h.iperf3Device(devices, ipLayer.DstIP, tcp.DstPort)
 	if device == nil {
-		if tcp.SYN && !tcp.ACK {
-			h.sendRST(pkt, ipLayer, tcp, devices)
-		}
+		h.sendRST(pkt, ipLayer, tcp, devices)
 		return
 	}
 	identity, ok := h.stack.replyEthernet(pkt, device)
