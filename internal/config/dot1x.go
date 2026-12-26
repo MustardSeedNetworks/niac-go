@@ -6,7 +6,10 @@ import (
 	"slices"
 	"unicode/utf8"
 
+	"github.com/MustardSeedNetworks/roots/pkg/apierr"
+
 	"github.com/MustardSeedNetworks/niac-go/internal/converter"
+	"github.com/MustardSeedNetworks/niac-go/internal/i18n"
 )
 
 // Dot1XConfig is an 802.1X authenticator on Ports. SharedSecret is what this
@@ -102,22 +105,22 @@ func (v *Validator) validateDot1X(device *Device, prefix string) {
 	}
 	v.addWarning(prefix+".dot1x.enabled", "802.1X has no effect yet: the ports let every client on")
 	if len(dot1x.Ports) == 0 {
-		v.addError(prefix+".dot1x.ports", "802.1X needs at least one port")
+		v.addError(prefix+".dot1x.ports", i18n.FoundDot1XPortsMissing, nil)
 	}
 	for index, port := range dot1x.Ports {
 		path := fmt.Sprintf("%s.dot1x.ports[%d]", prefix, index)
 		if !slices.ContainsFunc(device.Interfaces, func(iface Interface) bool { return iface.Name == port }) {
-			v.addError(path, "802.1X port is not an interface of this device: "+port)
+			v.addError(path, i18n.FoundDot1XPortUnknown, apierr.Values{"port": port})
 		}
 		if slices.Contains(dot1x.Ports[:index], port) {
-			v.addError(path, "802.1X port is listed twice: "+port)
+			v.addError(path, i18n.FoundDot1XPortTwice, apierr.Values{"port": port})
 		}
 	}
 	if !validIPv4(dot1x.Server) {
-		v.addError(prefix+".dot1x.server", "802.1X needs the IPv4 address of its RADIUS server")
+		v.addError(prefix+".dot1x.server", i18n.FoundDot1XServerMissing, nil)
 	}
 	if dot1x.SharedSecret == "" {
-		v.addError(prefix+".dot1x.shared_secret", "802.1X needs the secret shared with its RADIUS server")
+		v.addError(prefix+".dot1x.shared_secret", i18n.FoundDot1XSecretMissing, nil)
 	}
 }
 
@@ -129,19 +132,19 @@ func (v *Validator) validateRADIUS(device *Device, prefix string) {
 	}
 	v.addWarning(prefix+".radius.enabled", "the RADIUS server has no effect yet: nothing answers on UDP 1812 and 1813")
 	if len(radius.Clients) == 0 {
-		v.addError(prefix+".radius.clients", "a RADIUS server needs at least one client")
+		v.addError(prefix+".radius.clients", i18n.FoundRADIUSClientsMissing, nil)
 	}
 	addresses := make(map[string]bool, len(radius.Clients))
 	for index, client := range radius.Clients {
 		path := fmt.Sprintf("%s.radius.clients[%d]", prefix, index)
 		if !validIPv4(client.Address) {
-			v.addError(path+".address", "a RADIUS client needs an IPv4 address")
+			v.addError(path+".address", i18n.FoundRADIUSClientAddressMissing, nil)
 		}
 		if client.SharedSecret == "" {
-			v.addError(path+".shared_secret", "a RADIUS client needs a shared secret")
+			v.addError(path+".shared_secret", i18n.FoundRADIUSClientSecretMissing, nil)
 		}
 		if addresses[client.Address] {
-			v.addError(path+".address", "RADIUS client is listed twice: "+client.Address)
+			v.addError(path+".address", i18n.FoundRADIUSClientTwice, apierr.Values{"address": client.Address})
 		}
 		addresses[client.Address] = true
 	}
@@ -149,13 +152,13 @@ func (v *Validator) validateRADIUS(device *Device, prefix string) {
 	for index, user := range radius.Users {
 		path := fmt.Sprintf("%s.radius.users[%d]", prefix, index)
 		if user.Username == "" || len(user.Username) > maxUsernameLength {
-			v.addError(path+".username", "a RADIUS username has 1 to 253 octets")
+			v.addError(path+".username", i18n.FoundRADIUSUsernameLength, nil)
 		}
 		if user.Password == "" || utf8.RuneCountInString(user.Password) > maxPasswordCharacters {
-			v.addError(path+".password", "a RADIUS password has 1 to 256 characters")
+			v.addError(path+".password", i18n.FoundRADIUSLoginLength, nil)
 		}
 		if names[user.Username] {
-			v.addError(path+".username", "RADIUS username is listed twice")
+			v.addError(path+".username", i18n.FoundRADIUSUsernameTwice, nil)
 		}
 		names[user.Username] = true
 	}

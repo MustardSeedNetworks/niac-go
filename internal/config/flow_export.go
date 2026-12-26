@@ -5,7 +5,10 @@ import (
 	"net/netip"
 	"slices"
 
+	"github.com/MustardSeedNetworks/roots/pkg/apierr"
+
 	"github.com/MustardSeedNetworks/niac-go/internal/converter"
+	"github.com/MustardSeedNetworks/niac-go/internal/i18n"
 )
 
 // The formats a device can export its flows in.
@@ -78,35 +81,47 @@ func (v *Validator) validateFlowExport(device *Device, prefix string) {
 		return
 	}
 	prefix += ".flow_export"
-	if len(export.Collectors) == 0 {
-		v.addError(prefix+".collectors", "flow export requires at least one collector")
-	}
-	if len(export.Collectors) > maxFlowCollectors {
-		v.addError(prefix+".collectors", fmt.Sprintf("at most %d collectors for one device", maxFlowCollectors))
-	}
-	for index, collector := range export.Collectors {
-		path := fmt.Sprintf("%s.collectors[%d]", prefix, index)
-		v.validateUDPReceiver(collector, path, "flow export")
-		if address, err := netip.ParseAddrPort(collector); err == nil && !oneHost(device, address.Addr()) {
-			v.addError(path, "a collector is the address of one other host: "+collector)
-		}
-	}
+	v.validateFlowCollectors(device, export.Collectors, prefix+".collectors")
 	if !slices.Contains([]string{"", FlowFormatNetFlow9, FlowFormatIPFIX, FlowFormatSFlow5}, export.Format) {
-		v.addError(prefix+".format", "unknown flow export format: "+export.Format)
+		v.addError(prefix+".format", i18n.FoundFlowFormatUnknown, apierr.Values{"format": export.Format})
 	}
 	if export.FlowsPerSecond < 0 || export.FlowsPerSecond > MaxFlowsPerSecond {
-		v.addError(prefix+".flows_per_second",
-			fmt.Sprintf("flows per second must be between 1 and %d", MaxFlowsPerSecond))
+		v.addError(prefix+".flows_per_second", i18n.FoundFlowRateOutOfRange,
+			apierr.Values{"limit": MaxFlowsPerSecond})
 	}
 	if export.Sampling > MaxSampling {
-		v.addError(prefix+".sampling", fmt.Sprintf("sampling must be between 1 and %d", MaxSampling))
+		v.addError(prefix+".sampling", i18n.FoundFlowSamplingOutOfRange, apierr.Values{"limit": MaxSampling})
 	}
 	if sampled := export.Format == FlowFormatSFlow5; sampled && export.FlowsPerSecond != 0 {
-		v.addError(prefix+".flows_per_second", "sflow5 samples packets, so set sampling instead")
+		v.addError(prefix+".flows_per_second", i18n.FoundFlowRateWithSFlow, nil)
 	} else if !sampled && export.Sampling != 0 {
-		v.addError(prefix+".sampling", "only sflow5 samples packets, so set flows_per_second instead")
+		v.addError(prefix+".sampling", i18n.FoundFlowSamplingWithoutSFlow, nil)
 	}
 	if !SNMPv2Enabled(device.SNMPConfig) && !SNMPv3Enabled(device.SNMPv3Config) {
-		v.addError(prefix, "flow export needs SNMP on the device, whose interface counters the flows come from")
+		v.addError(prefix, i18n.FoundFlowNeedsSNMP, nil)
+	}
+}
+
+func (v *Validator) validateFlowCollectors(device *Device, collectors []string, prefix string) {
+	if len(collectors) == 0 {
+		v.addError(prefix, i18n.FoundFlowCollectorsMissing, nil)
+	}
+	if len(collectors) > maxFlowCollectors {
+		v.addError(prefix, i18n.FoundFlowCollectorsTooMany, apierr.Values{"limit": maxFlowCollectors})
+	}
+	for index, collector := range collectors {
+		path := fmt.Sprintf("%s[%d]", prefix, index)
+		switch fault, port := checkUDPReceiver(collector); fault {
+		case receiverUsable:
+		case receiverEmpty:
+			v.addError(path, i18n.FoundFlowCollectorEmpty, nil)
+		case receiverNoAddress:
+			v.addError(path, i18n.FoundFlowCollectorInvalid, apierr.Values{"collector": collector})
+		case receiverBadPort:
+			v.addError(path, i18n.FoundFlowCollectorPort, apierr.Values{"port": port})
+		}
+		if address, err := netip.ParseAddrPort(collector); err == nil && !oneHost(device, address.Addr()) {
+			v.addError(path, i18n.FoundFlowCollectorAddress, apierr.Values{"address": collector})
+		}
 	}
 }

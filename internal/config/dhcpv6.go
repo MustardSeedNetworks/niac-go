@@ -6,6 +6,10 @@ import (
 	"net"
 	"net/netip"
 	"slices"
+
+	"github.com/MustardSeedNetworks/roots/pkg/apierr"
+
+	"github.com/MustardSeedNetworks/niac-go/internal/i18n"
 )
 
 const (
@@ -16,12 +20,12 @@ const (
 )
 
 var (
-	errDHCPv6PoolRange   = errors.New("range_start and range_end must be IPv6 addresses in ascending order")
-	errDHCPv6PoolScope   = errors.New("a client cannot use a multicast or link-local address")
-	errDHCPv6PoolNetwork = errors.New("the whole range must be inside network, or one /64 without it")
+	errDHCPv6PoolRange   = i18n.FoundDHCPv6PoolRange.Err(nil, nil)
+	errDHCPv6PoolScope   = i18n.FoundDHCPv6PoolScope.Err(nil, nil)
+	errDHCPv6PoolNetwork = i18n.FoundDHCPv6PoolNetwork.Err(nil, nil)
 	errDHCPv6Address     = errors.New("every entry must be an IPv6 address")
-	errDHCPv6Settings    = errors.New("too many servers and names to fit into one answer")
-	errDHCPv6Lifetimes   = errors.New("preferred_lifetime must not be longer than valid_lifetime")
+	errDHCPv6Settings    = i18n.FoundDHCPv6Settings.Err(nil, nil)
+	errDHCPv6Lifetimes   = i18n.FoundDHCPv6Lifetimes.Err(nil, nil)
 )
 
 // Range is the first and the last address the pool hands out.
@@ -71,13 +75,25 @@ func (c *DHCPv6Config) FillLifetimes() {
 // Validate refuses what a DHCPv6 server could not hand out.
 func (c *DHCPv6Config) Validate() error {
 	var problems []error
+	c.eachProblem(func(field string, err error) {
+		if field != "" {
+			err = fmt.Errorf("%s: %w", field, err)
+		}
+		problems = append(problems, err)
+	})
+	return errors.Join(problems...)
+}
+
+// eachProblem reports what Validate refuses, with the setting at fault or, for all
+// of them together, no name.
+func (c *DHCPv6Config) eachProblem(report func(field string, err error)) {
 	for index, pool := range c.Pools {
 		if _, _, err := pool.Range(); err != nil {
-			problems = append(problems, fmt.Errorf("pools[%d]: %w", index, err))
+			report(fmt.Sprintf("pools[%d]", index), err)
 		}
 	}
 	if c.PreferredLifetime > c.ValidLifetime {
-		problems = append(problems, errDHCPv6Lifetimes)
+		report("", errDHCPv6Lifetimes)
 	}
 	for _, list := range []struct {
 		field     string
@@ -90,7 +106,8 @@ func (c *DHCPv6Config) Validate() error {
 	} {
 		for index, address := range list.addresses {
 			if address.To4() != nil {
-				problems = append(problems, fmt.Errorf("%s[%d]: %s is not an IPv6 address", list.field, index, address))
+				report(fmt.Sprintf("%s[%d]", list.field, index),
+					i18n.FoundNotIPv6.Err(nil, apierr.Values{"address": address.String()}))
 			}
 		}
 	}
@@ -100,14 +117,14 @@ func (c *DHCPv6Config) Validate() error {
 	}{{"domain_list", c.DomainList}, {"sip_domains", c.SIPDomains}} {
 		for index, name := range list.names {
 			if !isValidDomainName(name) {
-				problems = append(problems, fmt.Errorf("%s[%d]: %q is not a domain name", list.field, index, name))
+				report(fmt.Sprintf("%s[%d]", list.field, index),
+					i18n.FoundNotDomainName.Err(nil, apierr.Values{"name": name}))
 			}
 		}
 	}
 	if c.settingsSize() > maxDHCPv6Settings {
-		problems = append(problems, errDHCPv6Settings)
+		report("", errDHCPv6Settings)
 	}
-	return errors.Join(problems...)
 }
 
 // settingsSize is about how many octets the servers and names take in an
@@ -154,9 +171,12 @@ func (v *Validator) validateDHCPv6(device *Device, prefix string) {
 	if device.DHCPv6Config == nil {
 		return
 	}
-	if err := device.DHCPv6Config.Validate(); err != nil {
-		v.addError(prefix+".dhcpv6", err.Error())
-	}
+	device.DHCPv6Config.eachProblem(func(field string, err error) {
+		if field != "" {
+			field = "." + field
+		}
+		v.addProblem(prefix+".dhcpv6"+field, err)
+	})
 	if device.DHCPv6Config.Silent() {
 		v.addWarning(prefix+".dhcpv6.enabled", fmt.Sprintf(
 			"%s has DHCPv6 settings, but its server is off and answers nobody; set enabled: true", device.Name))

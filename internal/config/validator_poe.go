@@ -1,6 +1,12 @@
 package config
 
-import "fmt"
+import (
+	"fmt"
+
+	"github.com/MustardSeedNetworks/roots/pkg/apierr"
+
+	"github.com/MustardSeedNetworks/niac-go/internal/i18n"
+)
 
 // PoE budget bounds. The floor is one 802.3af class-1 port and the ceiling is
 // the largest single-chassis PSE shipping today (a 48-port 90 W 802.3bt line
@@ -35,15 +41,14 @@ func (v *Validator) validatePoE(device *Device, prefix string) {
 	}
 
 	if poe.BudgetWatts < minPoEBudgetWatts || poe.BudgetWatts > maxPoEBudgetWatts {
-		v.addError(prefix+".poe.budget_watts", fmt.Sprintf(
-			"PoE budget must be between %d and %d watts, got %d",
-			minPoEBudgetWatts, maxPoEBudgetWatts, poe.BudgetWatts))
+		v.addError(prefix+".poe.budget_watts", i18n.FoundPoEBudgetOutOfRange,
+			apierr.Values{"min": minPoEBudgetWatts, "max": maxPoEBudgetWatts, "watts": poe.BudgetWatts})
 	}
 
 	threshold := poe.UsageThresholdPercent
 	if threshold != 0 && (threshold < 1 || threshold > 99) {
-		v.addError(prefix+".poe.usage_threshold_percent", fmt.Sprintf(
-			"PoE usage threshold must be between 1 and 99 percent, got %d", threshold))
+		v.addError(prefix+".poe.usage_threshold_percent", i18n.FoundPoEThresholdOutOfRange,
+			apierr.Values{"percent": threshold})
 	}
 }
 
@@ -68,9 +73,11 @@ func (v *Validator) validatePoEBudgets(cfg *Config) {
 			if consumed <= device.PoEConfig.BudgetWatts*PoETenthWattsPerWatt {
 				continue
 			}
-			v.addError(device.Name+".poe.budget_watts", fmt.Sprintf(
-				"attached powered devices draw %.1f W, over the %d W budget",
-				float64(consumed)/PoETenthWattsPerWatt, device.PoEConfig.BudgetWatts))
+			v.addError(device.Name+".poe.budget_watts", i18n.FoundPoEBudgetExceeded,
+				apierr.Values{
+					"watts":  fmt.Sprintf("%.1f", float64(consumed)/PoETenthWattsPerWatt),
+					"budget": device.PoEConfig.BudgetWatts,
+				})
 		}
 	}
 }

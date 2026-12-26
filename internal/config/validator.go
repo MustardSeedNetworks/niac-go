@@ -10,7 +10,10 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/MustardSeedNetworks/roots/pkg/apierr"
+
 	"github.com/MustardSeedNetworks/niac-go/internal/converter"
+	"github.com/MustardSeedNetworks/niac-go/internal/i18n"
 )
 
 // Sentinel errors for validation.
@@ -44,7 +47,7 @@ func NewValidator(file string) *Validator {
 // Validate validates a complete configuration.
 func (v *Validator) Validate(cfg *Config) *ListError {
 	if cfg == nil {
-		v.addError("", "configuration is nil")
+		v.addProblem("", errors.New("configuration is nil"))
 
 		return v.errors
 	}
@@ -134,14 +137,8 @@ func (v *Validator) validateSegmentTags(segments []Segment) {
 		for index, field := range fields {
 			others := append([]string(nil), fields[:index]...)
 			others = append(others, fields[index+1:]...)
-			v.addError(
-				field,
-				fmt.Sprintf(
-					"duplicate segment tag %d also used by %s",
-					segment.Tag,
-					strings.Join(others, ", "),
-				),
-			)
+			v.addError(field, i18n.FoundSegmentTagTwice,
+				apierr.Values{"tag": segment.Tag, "others": strings.Join(others, ", ")})
 		}
 	}
 }
@@ -160,8 +157,8 @@ func (v *Validator) validateDevice(
 	v.validateDeviceIPs(device, prefix, ips)
 
 	if device.VLAN != 0 && !isValidVLANID(device.VLAN) {
-		v.addError(prefix+".vlan",
-			fmt.Sprintf("invalid VLAN ID: %d (must be %d-%d)", device.VLAN, minVLANID, maxVLANID))
+		v.addError(prefix+".vlan", i18n.FoundVLANOutOfRange,
+			apierr.Values{"vlan": device.VLAN, "min": minVLANID, "max": maxVLANID})
 	}
 
 	v.validateSNMPCommunity(device, prefix)
@@ -191,13 +188,12 @@ func (v *Validator) validateDevice(
 func (v *Validator) validateSSH(device *Device, prefix string) {
 	if device.OSFingerprintConfig != nil && device.OSFingerprintConfig.SSHBanner != "" &&
 		!validSSHVersion(device.OSFingerprintConfig.SSHBanner) {
-		v.addError(prefix+".os_fingerprint.ssh_banner",
-			"SSH banner must be an RFC 4253 version string such as SSH-2.0-Cisco-1.25")
+		v.addError(prefix+".os_fingerprint.ssh_banner", i18n.FoundSSHBannerInvalid, nil)
 	}
 	ssh := device.SSHConfig
 	if ssh != nil && ssh.PasswordEnv != "" {
 		if err := converter.CheckSSHEnv(ssh.PasswordEnv); err != nil {
-			v.addError(prefix+".ssh.password_env", err.Error())
+			v.addProblem(prefix+".ssh.password_env", err)
 			return
 		}
 	}
@@ -205,10 +201,10 @@ func (v *Validator) validateSSH(device *Device, prefix string) {
 		return
 	}
 	if strings.TrimSpace(ssh.Username) == "" {
-		v.addError(prefix+".ssh.username", "SSH password_env needs an explicit username")
+		v.addError(prefix+".ssh.username", i18n.FoundSSHUsernameMissing, nil)
 	}
 	if ssh.PasswordEnv == "" {
-		v.addError(prefix+".ssh.password_env", converter.CheckSSHEnv("").Error())
+		v.addProblem(prefix+".ssh.password_env", converter.CheckSSHEnv(""))
 	}
 }
 
@@ -238,33 +234,48 @@ func (v *Validator) validateSyslog(device *Device, prefix string) {
 		return
 	}
 	if len(device.SyslogConfig.Receivers) == 0 {
-		v.addError(prefix+".syslog.receivers", "SYSLOG requires at least one receiver")
+		v.addError(prefix+".syslog.receivers", i18n.FoundSyslogReceiversMissing, nil)
 		return
 	}
 	for index, receiver := range device.SyslogConfig.Receivers {
-		v.validateUDPReceiver(
-			receiver,
-			fmt.Sprintf("%s.syslog.receivers[%d]", prefix, index),
-			"SYSLOG",
-		)
+		path := fmt.Sprintf("%s.syslog.receivers[%d]", prefix, index)
+		switch fault, port := checkUDPReceiver(receiver); fault {
+		case receiverUsable:
+		case receiverEmpty:
+			v.addError(path, i18n.FoundSyslogReceiverEmpty, nil)
+		case receiverNoAddress:
+			v.addError(path, i18n.FoundSyslogReceiverInvalid, apierr.Values{"receiver": receiver})
+		case receiverBadPort:
+			v.addError(path, i18n.FoundSyslogReceiverPort, apierr.Values{"port": port})
+		}
 	}
 }
 
-func (v *Validator) validateUDPReceiver(receiver, path, protocol string) {
+type udpReceiverFault int
+
+const (
+	receiverUsable udpReceiverFault = iota
+	receiverEmpty
+	receiverNoAddress
+	receiverBadPort
+)
+
+// checkUDPReceiver looks at an "address:port" with an IPv4 address, and also returns
+// its port.
+func checkUDPReceiver(receiver string) (udpReceiverFault, string) {
 	if receiver == "" {
-		v.addError(path, protocol+" receiver cannot be empty")
-		return
+		return receiverEmpty, ""
 	}
 	host, port, err := net.SplitHostPort(receiver)
 	address, addressErr := netip.ParseAddr(host)
 	if err != nil || addressErr != nil || !address.Is4() {
-		v.addError(path, "invalid "+protocol+" receiver: "+receiver)
-		return
+		return receiverNoAddress, port
 	}
 	value, err := strconv.ParseUint(port, 10, 16)
 	if !validPortSyntax(port) || err != nil || value == 0 {
-		v.addError(path, "invalid "+protocol+" receiver port: "+port)
+		return receiverBadPort, port
 	}
+	return receiverUsable, port
 }
 
 func validPortSyntax(port string) bool {
@@ -292,7 +303,7 @@ func (v *Validator) validateSNMPCommunity(device *Device, prefix string) {
 		cfg.Dot1QFdbTable != nil ||
 		cfg.Traps != nil
 	if configured && strings.TrimSpace(cfg.Community) == "" {
-		v.addError(prefix+".snmp_agent.community", "SNMPv1/v2c requires an explicit community")
+		v.addError(prefix+".snmp_agent.community", i18n.FoundSNMPCommunityMissing, nil)
 	}
 	v.validateSNMPAddMibs(cfg.AddMibs, prefix)
 }
@@ -302,23 +313,14 @@ func (v *Validator) validateSNMPAddMibs(mibs []AddMib, prefix string) {
 	for i, mib := range mibs {
 		oid := strings.TrimPrefix(strings.TrimSpace(mib.OID), ".")
 		if !isValidOIDText(oid) {
-			v.addError(
-				fmt.Sprintf("%s.snmp_agent.add_mibs[%d].oid", prefix, i),
-				"MIB OID must contain numeric dotted components",
-			)
+			v.addError(fmt.Sprintf("%s.snmp_agent.add_mibs[%d].oid", prefix, i), i18n.FoundMIBOIDInvalid, nil)
 		}
 		if _, duplicate := seen[oid]; duplicate {
-			v.addError(
-				fmt.Sprintf("%s.snmp_agent.add_mibs[%d].oid", prefix, i),
-				"duplicate MIB OID",
-			)
+			v.addError(fmt.Sprintf("%s.snmp_agent.add_mibs[%d].oid", prefix, i), i18n.FoundMIBOIDTwice, nil)
 		}
 		seen[oid] = struct{}{}
 		if strings.TrimSpace(mib.Type) == "" {
-			v.addError(
-				fmt.Sprintf("%s.snmp_agent.add_mibs[%d].type", prefix, i),
-				"MIB type is required",
-			)
+			v.addError(fmt.Sprintf("%s.snmp_agent.add_mibs[%d].type", prefix, i), i18n.FoundMIBTypeMissing, nil)
 		}
 	}
 }
@@ -343,17 +345,17 @@ func isValidOIDText(oid string) bool {
 // validateDeviceIdentity validates device name and type fields.
 func (v *Validator) validateDeviceIdentity(device *Device, prefix string, names map[string]bool) {
 	if device.Name == "" {
-		v.addError(prefix+".name", "device name is required")
+		v.addError(prefix+".name", i18n.FoundDeviceNameRequired, nil)
 	} else {
 		if names[device.Name] {
-			v.addError(prefix+".name", "duplicate device name: "+device.Name)
+			v.addError(prefix+".name", i18n.FoundDeviceNameTwice, apierr.Values{"name": device.Name})
 		}
 
 		names[device.Name] = true
 	}
 
 	if device.Type == "" {
-		v.addError(prefix+".type", "device type is required")
+		v.addError(prefix+".type", i18n.FoundDeviceTypeRequired, nil)
 	} else {
 		validTypes := []string{
 			"router", "switch", "layer3-switch", "ap", "access-point", "server", "host", "workstation",
@@ -374,14 +376,13 @@ func (v *Validator) validateDeviceMAC(device *Device, prefix string, macs map[st
 
 	mac := device.MACAddress.String()
 	if mac == "" {
-		v.addError(prefix+".mac_address", "invalid MAC address format")
+		v.addError(prefix+".mac_address", i18n.FoundMACInvalid, nil)
 
 		return
 	}
 
 	if existingDevice, exists := macs[mac]; exists {
-		v.addError(prefix+".mac_address",
-			fmt.Sprintf("duplicate MAC address %s (also used by %s)", mac, existingDevice))
+		v.addError(prefix+".mac_address", i18n.FoundMACTwice, apierr.Values{"mac": mac, "device": existingDevice})
 	}
 
 	macs[mac] = device.Name
@@ -391,15 +392,15 @@ func (v *Validator) validateDeviceMAC(device *Device, prefix string, macs map[st
 func (v *Validator) validateDeviceIPs(device *Device, prefix string, ips map[string]string) {
 	for j, ip := range device.IPAddresses {
 		if ip == nil {
-			v.addError(fmt.Sprintf("%s.ip_addresses[%d]", prefix, j), "IP address is nil")
+			v.addError(fmt.Sprintf("%s.ip_addresses[%d]", prefix, j), i18n.FoundIPMissing, nil)
 
 			continue
 		}
 
 		ipStr := ip.String()
 		if existingDevice, exists := ips[ipStr]; exists {
-			v.addError(fmt.Sprintf("%s.ip_addresses[%d]", prefix, j),
-				fmt.Sprintf("duplicate IP address %s (also used by %s)", ipStr, existingDevice))
+			v.addError(fmt.Sprintf("%s.ip_addresses[%d]", prefix, j), i18n.FoundIPTwice,
+				apierr.Values{"ip": ipStr, "device": existingDevice})
 		}
 
 		ips[ipStr] = device.Name
@@ -413,18 +414,15 @@ func (v *Validator) validateTTLConfig(device *Device, prefix string) {
 	}
 
 	if device.TTLConfig.TTL < 1 || device.TTLConfig.TTL > 255 {
-		v.addError(
-			prefix+".ttl.ttl",
-			fmt.Sprintf("TTL must be between 1 and 255, got %d", device.TTLConfig.TTL),
-		)
+		v.addError(prefix+".ttl.ttl", i18n.FoundTTLOutOfRange, apierr.Values{"ttl": device.TTLConfig.TTL})
 	}
 
 	if device.TTLConfig.IP != nil && device.TTLConfig.IP.To4() == nil {
-		v.addError(prefix+".ttl.ip", "TTL IP must be IPv4")
+		v.addError(prefix+".ttl.ip", i18n.FoundTTLAddressNotIPv4, nil)
 	}
 
 	if device.TTLConfig.Mask != nil && len(device.TTLConfig.Mask) != 4 {
-		v.addError(prefix+".ttl.mask", "TTL mask must be IPv4 netmask")
+		v.addError(prefix+".ttl.mask", i18n.FoundTTLMaskNotIPv4, nil)
 	}
 }
 
@@ -436,10 +434,7 @@ func (v *Validator) validateSNMPAccessList(device *Device, prefix string) {
 
 	for i, ip := range device.SNMPConfig.AccessList {
 		if ip == nil {
-			v.addError(
-				fmt.Sprintf("%s.snmp.access_list[%d]", prefix, i),
-				"SNMP access list IP is nil",
-			)
+			v.addError(fmt.Sprintf("%s.snmp.access_list[%d]", prefix, i), i18n.FoundSNMPAccessAddressMissing, nil)
 		}
 	}
 }
@@ -452,19 +447,13 @@ func (v *Validator) validateNetBIOSNames(device *Device, prefix string) {
 
 	for i, name := range device.NetBIOSConfig.Names {
 		if name.Name == "" {
-			v.addError(
-				fmt.Sprintf("%s.netbios.names[%d].name", prefix, i),
-				"NetBIOS name is required",
-			)
+			v.addError(fmt.Sprintf("%s.netbios.names[%d].name", prefix, i), i18n.FoundNetBIOSNameRequired, nil)
 
 			continue
 		}
 
 		if len(name.Name) > netbiosMaxNameLen {
-			v.addError(
-				fmt.Sprintf("%s.netbios.names[%d].name", prefix, i),
-				"NetBIOS name exceeds 15 characters",
-			)
+			v.addError(fmt.Sprintf("%s.netbios.names[%d].name", prefix, i), i18n.FoundNetBIOSNameTooLong, nil)
 		}
 	}
 }
@@ -492,7 +481,7 @@ func (v *Validator) validateTrapReceivers(receivers []string, trapPrefix string)
 // validateSingleTrapReceiver validates a single trap receiver address.
 func (v *Validator) validateSingleTrapReceiver(receiver, path string) {
 	if receiver == "" {
-		v.addError(path, "trap receiver cannot be empty")
+		v.addError(path, i18n.FoundTrapReceiverEmpty, nil)
 
 		return
 	}
@@ -500,19 +489,19 @@ func (v *Validator) validateSingleTrapReceiver(receiver, path string) {
 	host, port, err := net.SplitHostPort(receiver)
 	if err != nil {
 		if ip := net.ParseIP(receiver); ip == nil {
-			v.addError(path, "invalid trap receiver format: "+receiver)
+			v.addError(path, i18n.FoundTrapReceiverInvalid, apierr.Values{"receiver": receiver})
 		}
 
 		return
 	}
 
 	if ip := net.ParseIP(host); ip == nil {
-		v.addError(path, "invalid IP in trap receiver: "+host)
+		v.addError(path, i18n.FoundTrapReceiverAddress, apierr.Values{"address": host})
 		return
 	}
 	value, err := strconv.ParseUint(port, 10, 16)
 	if !validPortSyntax(port) || err != nil || value == 0 {
-		v.addError(path, "invalid trap receiver port: "+port)
+		v.addError(path, i18n.FoundTrapReceiverPort, apierr.Values{"port": port})
 	}
 }
 
@@ -530,20 +519,17 @@ func (v *Validator) validateDNSRecords(device *Device, prefix string) {
 		recordPrefix := fmt.Sprintf("%s.forward_records[%d]", dnsPrefix, i)
 
 		if record.Name == "" {
-			v.addError(recordPrefix+".name", "DNS record name is required")
+			v.addError(recordPrefix+".name", i18n.FoundDNSNameRequired, nil)
 		} else if !isValidDomainName(record.Name) {
-			v.addError(recordPrefix+".name", "invalid domain name: "+record.Name)
+			v.addError(recordPrefix+".name", i18n.FoundDomainNameInvalid, apierr.Values{"name": record.Name})
 		}
 
 		if record.IP == nil {
-			v.addError(recordPrefix+".ip", "DNS record IP is required")
+			v.addError(recordPrefix+".ip", i18n.FoundDNSAddressRequired, nil)
 		}
 
 		if record.RCode < 0 || record.RCode > 15 {
-			v.addError(
-				recordPrefix+".rcode",
-				fmt.Sprintf("DNS RCode must be 0-15, got %d", record.RCode),
-			)
+			v.addError(recordPrefix+".rcode", i18n.FoundDNSRCodeOutOfRange, apierr.Values{"rcode": record.RCode})
 		}
 	}
 
@@ -554,18 +540,15 @@ func (v *Validator) validateDNSRecords(device *Device, prefix string) {
 		recordPrefix := fmt.Sprintf("%s.reverse_records[%d]", dnsPrefix, i)
 
 		if record.IP == nil {
-			v.addError(recordPrefix+".ip", "reverse DNS record IP is required")
+			v.addError(recordPrefix+".ip", i18n.FoundReverseDNSAddressRequired, nil)
 		}
 
 		if record.Name == "" {
-			v.addError(recordPrefix+".name", "reverse DNS record name is required")
+			v.addError(recordPrefix+".name", i18n.FoundReverseDNSNameRequired, nil)
 		}
 
 		if record.RCode < 0 || record.RCode > 15 {
-			v.addError(
-				recordPrefix+".rcode",
-				fmt.Sprintf("DNS RCode must be 0-15, got %d", record.RCode),
-			)
+			v.addError(recordPrefix+".rcode", i18n.FoundDNSRCodeOutOfRange, apierr.Values{"rcode": record.RCode})
 		}
 	}
 }
@@ -575,17 +558,26 @@ func (v *Validator) validateDNSRecords(device *Device, prefix string) {
 func (v *Validator) validateDNSForwarders(device *Device, dnsPrefix string) {
 	for i, forwarder := range device.DNSConfig.Forwarders {
 		if slices.ContainsFunc(device.IPAddresses, forwarder.Equal) {
-			v.addError(fmt.Sprintf("%s.forwarders[%d]", dnsPrefix, i),
-				"DNS forwarder is this server's own address: "+forwarder.String())
+			v.addError(fmt.Sprintf("%s.forwarders[%d]", dnsPrefix, i), i18n.FoundDNSForwarderSelf,
+				apierr.Values{"address": forwarder.String()})
 		}
 	}
 }
 
 // Helper functions
 
-func (v *Validator) addError(field, message string) {
-	err := NewConfigError(v.file, field, message)
-	v.errors.Add(err)
+func (v *Validator) addError(field string, finding i18n.Finding, values apierr.Values) {
+	v.addProblem(field, finding.Err(nil, values))
+}
+
+// addProblem adds what err says about field, with its code when err was made of a
+// finding.
+func (v *Validator) addProblem(field string, err error) {
+	problem := NewConfigError(v.file, field, err.Error())
+	if finding, ok := i18n.FindingOf(err, field); ok {
+		problem.Text = finding.Text
+	}
+	v.errors.Add(problem)
 }
 
 func (v *Validator) addWarning(field, message string) {
@@ -633,27 +625,24 @@ func (v *Validator) validatePortChannels(device *Device, prefix string) {
 
 		// Validate port-channel ID
 		if pc.ID <= 0 {
-			v.addError(pcPrefix+".id", "port-channel ID must be positive")
+			v.addError(pcPrefix+".id", i18n.FoundPortChannelIDNotPositive, nil)
 		} else if seenIDs[pc.ID] {
-			v.addError(pcPrefix+".id", fmt.Sprintf("duplicate port-channel ID: %d", pc.ID))
+			v.addError(pcPrefix+".id", i18n.FoundPortChannelIDTwice, apierr.Values{"id": pc.ID})
 		}
 
 		seenIDs[pc.ID] = true
 
 		// Validate members
 		if len(pc.Members) == 0 {
-			v.addError(pcPrefix+".members", "port-channel must have at least one member interface")
+			v.addError(pcPrefix+".members", i18n.FoundPortChannelMembersMissing, nil)
 		}
 
 		for j, member := range pc.Members {
 			if member == "" {
-				v.addError(
-					fmt.Sprintf("%s.members[%d]", pcPrefix, j),
-					"member interface name cannot be empty",
-				)
+				v.addError(fmt.Sprintf("%s.members[%d]", pcPrefix, j), i18n.FoundPortChannelMemberEmpty, nil)
 			} else if existingPC, exists := memberInterfaces[member]; exists {
-				v.addError(fmt.Sprintf("%s.members[%d]", pcPrefix, j),
-					fmt.Sprintf("interface %s already belongs to port-channel %d", member, existingPC))
+				v.addError(fmt.Sprintf("%s.members[%d]", pcPrefix, j), i18n.FoundPortChannelMemberTaken,
+					apierr.Values{"interface": member, "id": existingPC})
 			} else {
 				memberInterfaces[member] = pc.ID
 			}
@@ -705,13 +694,13 @@ func (v *Validator) validateTrunkInterface(
 	seenInterfaces map[string]bool,
 ) {
 	if iface == "" {
-		v.addError(trunkPrefix+".interface", "trunk interface name is required")
+		v.addError(trunkPrefix+".interface", i18n.FoundTrunkInterfaceRequired, nil)
 
 		return
 	}
 
 	if seenInterfaces[iface] {
-		v.addError(trunkPrefix+".interface", "duplicate trunk configuration for interface: "+iface)
+		v.addError(trunkPrefix+".interface", i18n.FoundTrunkInterfaceTwice, apierr.Values{"interface": iface})
 
 		return
 	}
@@ -736,10 +725,8 @@ func (v *Validator) validateTrunkVLANs(vlans []int, nativeVLAN int, trunkPrefix 
 
 	for j, vlan := range vlans {
 		if !isValidVLANID(vlan) {
-			v.addError(
-				fmt.Sprintf("%s.vlans[%d]", trunkPrefix, j),
-				fmt.Sprintf("invalid VLAN ID: %d (must be %d-%d)", vlan, minVLANID, maxVLANID),
-			)
+			v.addError(fmt.Sprintf("%s.vlans[%d]", trunkPrefix, j), i18n.FoundVLANOutOfRange,
+				apierr.Values{"vlan": vlan, "min": minVLANID, "max": maxVLANID})
 		}
 	}
 }
@@ -751,15 +738,8 @@ func (v *Validator) validateTrunkNativeVLAN(nativeVLAN int, trunkPrefix string) 
 	}
 
 	if !isValidVLANID(nativeVLAN) {
-		v.addError(
-			trunkPrefix+".native_vlan",
-			fmt.Sprintf(
-				"invalid native VLAN: %d (must be %d-%d)",
-				nativeVLAN,
-				minVLANID,
-				maxVLANID,
-			),
-		)
+		v.addError(trunkPrefix+".native_vlan", i18n.FoundNativeVLANOutOfRange,
+			apierr.Values{"vlan": nativeVLAN, "min": minVLANID, "max": maxVLANID})
 	}
 }
 
