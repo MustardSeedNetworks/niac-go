@@ -7,6 +7,7 @@ import (
 	"io"
 	"net"
 	"os"
+	"runtime"
 	"strings"
 	"time"
 
@@ -490,7 +491,7 @@ func printSummary(outputFile string, cfg *generatedConfig) {
 	_, _ = fmt.Fprintf(
 		os.Stdout,
 		"  %s\n",
-		color.CyanString("sudo niac daemon --once en0 %s --attachment-policy en0=direct", outputFile),
+		color.CyanString("%s", runOnceCommand(runtime.GOOS, outputFile)),
 	)
 }
 

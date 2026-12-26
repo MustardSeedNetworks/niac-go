@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"maps"
 	"os"
+	"runtime"
 	"slices"
 	"strconv"
 	"strings"
@@ -155,7 +156,7 @@ func orPuttingBack(reason error) error {
 		return reason
 	}
 	return fmt.Errorf("NIAC %s is being put back. The service is down meanwhile, for minutes if there is much data. "+
-		"If that was cut short, `sudo niac update` finishes it", version)
+		"If that was cut short, %s finishes it", version, cliclient.AdminCommand(runtime.GOOS, "update"))
 }
 
 // outputResult formats and outputs the status result.

@@ -16,12 +16,14 @@ import (
 	"flag"
 	"fmt"
 	"path/filepath"
+	"runtime"
 
 	"github.com/MustardSeedNetworks/roots/pkg/httpserver"
 	"github.com/MustardSeedNetworks/roots/pkg/truststore"
 	"github.com/spf13/cobra"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/api"
+	"github.com/MustardSeedNetworks/niac-go/internal/cliclient"
 )
 
 // installCACommandName is the cobra subcommand name, shared with the hints
@@ -62,7 +64,10 @@ func serviceCert() (string, []byte, error) {
 			What: err.Error(),
 			Why: "install-ca makes this file a trusted root, so it must sit where only root or the niac service " +
 				"could have written it",
-			Next: "run as root (sudo niac install-ca), fix the ownership or permissions named above, " +
+			Next: "run " + cliclient.AdminCommand(
+				runtime.GOOS,
+				"install-ca",
+			) + ", fix the ownership or permissions named above, " +
 				"or inspect the file yourself and pass it with --cert",
 			Err: err,
 		}

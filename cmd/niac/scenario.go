@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"os"
+	"runtime"
 	"strings"
 
 	"github.com/fatih/color"
@@ -188,7 +189,7 @@ func runScenarioUse(args []string) error {
 	fmt.Fprintln(os.Stdout)
 	fmt.Fprintln(os.Stdout, "Next steps:")
 	fmt.Fprintf(os.Stdout, "  niac validate %s\n", outputFile)
-	fmt.Fprintf(os.Stdout, "  sudo niac daemon --once en0 %s --attachment-policy en0=direct\n", outputFile)
+	fmt.Fprintln(os.Stdout, "  "+runOnceCommand(runtime.GOOS, outputFile))
 
 	return nil
 }
@@ -259,7 +260,7 @@ func describeDevices(scenarioName string, devices []config.Device) {
 	fmt.Fprintln(os.Stdout)
 	fmt.Fprintln(os.Stdout, "To use this scenario:")
 	fmt.Fprintf(os.Stdout, "  niac scenario use %s config.yaml\n", scenarioName)
-	fmt.Fprintln(os.Stdout, "  sudo niac daemon --once en0 config.yaml --attachment-policy en0=direct")
+	fmt.Fprintln(os.Stdout, "  "+runOnceCommand(runtime.GOOS, "config.yaml"))
 }
 
 func describeDeviceInfo(device config.Device) {

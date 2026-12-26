@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/MustardSeedNetworks/niac-go/internal/cliclient"
 	"github.com/MustardSeedNetworks/niac-go/internal/templates"
 )
 
@@ -116,4 +117,22 @@ func TestReadLine(t *testing.T) {
 			t.Error("Expected error for empty EOF")
 		}
 	})
+}
+
+// Windows has no sudo: a command printed there says to run it as administrator.
+func TestCommandsForTheAdministrator(t *testing.T) {
+	t.Parallel()
+	const run = "niac daemon --once en0 lab.yaml --attachment-policy en0=direct"
+	for goos, want := range map[string][2]string{
+		"linux":   {"`sudo niac update`", "sudo " + run},
+		"darwin":  {"`sudo niac update`", "sudo " + run},
+		"windows": {"`niac update` as administrator", run + "   (as administrator)"},
+	} {
+		if got := cliclient.AdminCommand(goos, "update"); got != want[0] {
+			t.Errorf("%s: update = %q, want %q", goos, got, want[0])
+		}
+		if got := runOnceCommand(goos, "lab.yaml"); got != want[1] {
+			t.Errorf("%s: run once = %q, want %q", goos, got, want[1])
+		}
+	}
 }

@@ -271,13 +271,20 @@ func TestCLIClientTrustErrors(t *testing.T) {
 			wantParts: []string{
 				"cannot verify the daemon",
 				"no daemon certificate was found",
-				"sudo niac install-ca",
+				cliclient.AdminCommand(runtime.GOOS, "install-ca"),
 				"--cacert",
 			},
 		},
 		{
-			name: "mismatched cacert names the file", caCert: mismatched, wantErr: true,
-			wantParts: []string{mismatched, "does not match", "sudo niac install-ca", "--cacert"},
+			name:    "mismatched cacert names the file",
+			caCert:  mismatched,
+			wantErr: true,
+			wantParts: []string{
+				mismatched,
+				"does not match",
+				cliclient.AdminCommand(runtime.GOOS, "install-ca"),
+				"--cacert",
+			},
 		},
 	}
 	for _, tt := range tests {
