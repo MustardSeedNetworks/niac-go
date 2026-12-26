@@ -173,6 +173,8 @@ func (v *Validator) validateDevice(
 	v.validateEtherNetIP(device, prefix)
 	v.validateSyslog(device, prefix)
 	v.validateFlowExport(device, prefix)
+	v.validateDot1X(device, prefix)
+	v.validateRADIUS(device, prefix)
 	v.validateSNMPTraps(device, prefix)
 	v.validateDNSRecords(device, prefix)
 	v.validateDHCPv4(device.DHCPConfig, prefix+".dhcp")

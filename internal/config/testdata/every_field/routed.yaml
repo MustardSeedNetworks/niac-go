@@ -135,6 +135,14 @@ devices:
       allow_anonymous: true
       users:
         - {username: demo, password: test, home_dir: /srv}
+    dot1x: {enabled: true, ports: [Gi0/0], server: 192.0.2.10, shared_secret: test}
+    radius:
+      enabled: true
+      allow_md5: true
+      clients:
+        - {address: 192.0.2.1, shared_secret: test}
+      users:
+        - {username: demo, password: test}
     netbios:
       enabled: true
       name: EDGE

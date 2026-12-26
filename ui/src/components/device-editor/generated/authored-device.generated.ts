@@ -384,6 +384,24 @@ export interface AuthoredDevice {
       readonly flows_per_second?: number;
       readonly sampling?: number;
     };
+  readonly dot1x?: {
+      readonly enabled?: boolean;
+      readonly ports?: readonly string[];
+      readonly server?: string;
+      readonly shared_secret?: string;
+    };
+  readonly radius?: {
+      readonly enabled?: boolean;
+      readonly allow_md5?: boolean;
+      readonly clients?: readonly {
+          readonly address?: string;
+          readonly shared_secret?: string;
+        }[];
+      readonly users?: readonly {
+          readonly username?: string;
+          readonly password?: string;
+        }[];
+    };
   readonly iperf3?: {
       readonly enabled?: boolean;
       readonly port?: number;

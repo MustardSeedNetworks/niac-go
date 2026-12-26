@@ -400,6 +400,12 @@ type Device struct {
 	// flows to collectors.
 	FlowExport *FlowExportConfig `yaml:"flow_export,omitempty"`
 
+	// Dot1X makes this switch ask for an 802.1X sign-in on the ports it names.
+	Dot1X *Dot1XConfig `yaml:"dot1x,omitempty"`
+
+	// RADIUS makes this device the server that decides 802.1X sign-ins.
+	RADIUS *RADIUSConfig `yaml:"radius,omitempty"`
+
 	// IPerf3 serves iperf3 TCP throughput tests: forward, and reverse paced
 	// at the authored download rate.
 	IPerf3 *IPerf3Config `yaml:"iperf3,omitempty"`

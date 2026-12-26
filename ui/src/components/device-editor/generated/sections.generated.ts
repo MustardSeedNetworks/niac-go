@@ -2058,6 +2058,97 @@ export const DEVICE_SECTIONS: readonly SectionDescriptor[] = [
     "kind": "object"
   },
   {
+    "key": "dot1x",
+    "title": "802.1X",
+    "fields": [
+      {
+        "name": "enabled",
+        "title": "Enabled",
+        "description": "Enabled asks for the sign-in. It has no effect yet: the ports let every\nclient on.",
+        "kind": "boolean"
+      },
+      {
+        "name": "ports",
+        "title": "Ports",
+        "description": "Ports are the interfaces of this device that ask for it.",
+        "kind": "scalarList",
+        "itemKind": "string"
+      },
+      {
+        "name": "server",
+        "title": "Server",
+        "description": "Server is the IPv4 address of the RADIUS server the switch asks. An\naddress nothing answers at is allowed: it is a server that is down.",
+        "kind": "string"
+      },
+      {
+        "name": "shared_secret",
+        "title": "Shared secret",
+        "description": "SharedSecret is this switch's half of the RADIUS secret. A value other\nthan the server's is allowed: it is a misconfigured switch. Simulated\ncredentials only.",
+        "kind": "string"
+      }
+    ],
+    "kind": "object"
+  },
+  {
+    "key": "radius",
+    "title": "RADIUS",
+    "fields": [
+      {
+        "name": "enabled",
+        "title": "Enabled",
+        "description": "Enabled answers RADIUS on UDP 1812 and 1813. It has no effect yet:\nnothing answers there.",
+        "kind": "boolean"
+      },
+      {
+        "name": "allow_md5",
+        "title": "Allow EAP-MD5",
+        "description": "AllowMD5 also offers EAP-MD5, which proves nothing about the server. PEAP\nis always offered first.",
+        "kind": "boolean"
+      },
+      {
+        "name": "clients",
+        "title": "Clients",
+        "description": "Clients are the switches the server answers.",
+        "kind": "objectList",
+        "fields": [
+          {
+            "name": "address",
+            "title": "Address",
+            "description": "Address is the IPv4 address the switch asks from.",
+            "kind": "string"
+          },
+          {
+            "name": "shared_secret",
+            "title": "Shared secret",
+            "description": "SharedSecret is the server's half of the secret it shares with this\nswitch. Simulated credentials only.",
+            "kind": "string"
+          }
+        ]
+      },
+      {
+        "name": "users",
+        "title": "Users",
+        "description": "Users are the accounts that can sign in.",
+        "kind": "objectList",
+        "fields": [
+          {
+            "name": "username",
+            "title": "Username",
+            "description": "Username is the name the client signs in with.",
+            "kind": "string"
+          },
+          {
+            "name": "password",
+            "title": "Password",
+            "description": "Password is the account password. Simulated credentials only, never a\nreal one.",
+            "kind": "string"
+          }
+        ]
+      }
+    ],
+    "kind": "object"
+  },
+  {
     "key": "iperf3",
     "title": "iPerf3",
     "fields": [

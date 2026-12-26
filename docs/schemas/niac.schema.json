@@ -679,6 +679,14 @@
           "$ref": "#/$defs/FlowExportConfig",
           "description": "FlowExport sends this device's interface traffic as NetFlow v9 or IPFIX\nflows to collectors."
         },
+        "dot1x": {
+          "$ref": "#/$defs/Dot1XConfig",
+          "description": "Dot1X makes this switch ask for an 802.1X sign-in on the ports it names."
+        },
+        "radius": {
+          "$ref": "#/$defs/RADIUSConfig",
+          "description": "RADIUS makes this device the server that decides 802.1X sign-ins."
+        },
         "iperf3": {
           "$ref": "#/$defs/IPerf3Config",
           "description": "IPerf3 serves iperf3 TCP throughput tests: forward, and reverse paced\nat the authored download rate."
@@ -1037,6 +1045,32 @@
       "additionalProperties": false,
       "type": "object",
       "description": "DiscoveryProtocols configures discovery protocol behavior."
+    },
+    "Dot1XConfig": {
+      "properties": {
+        "enabled": {
+          "type": "boolean",
+          "description": "Enabled asks for the sign-in. It has no effect yet: the ports let every\nclient on."
+        },
+        "ports": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array",
+          "description": "Ports are the interfaces of this device that ask for it."
+        },
+        "server": {
+          "type": "string",
+          "description": "Server is the IPv4 address of the RADIUS server the switch asks. An\naddress nothing answers at is allowed: it is a server that is down."
+        },
+        "shared_secret": {
+          "type": "string",
+          "description": "SharedSecret is this switch's half of the RADIUS secret. A value other\nthan the server's is allowed: it is a misconfigured switch. Simulated\ncredentials only."
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "description": "Dot1XConfig is an 802.1X authenticator: a client on one of the named ports signs in before the port carries its traffic."
     },
     "EdpConfig": {
       "properties": {
@@ -2222,6 +2256,73 @@
         "enabled"
       ],
       "description": "ProtocolConfig configures a discovery protocol."
+    },
+    "RADIUSClient": {
+      "properties": {
+        "address": {
+          "type": "string",
+          "description": "Address is the IPv4 address the switch asks from."
+        },
+        "shared_secret": {
+          "type": "string",
+          "description": "SharedSecret is the server's half of the secret it shares with this\nswitch. Simulated credentials only."
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "address",
+        "shared_secret"
+      ],
+      "description": "RADIUSClient is one switch a RADIUS server answers."
+    },
+    "RADIUSConfig": {
+      "properties": {
+        "enabled": {
+          "type": "boolean",
+          "description": "Enabled answers RADIUS on UDP 1812 and 1813. It has no effect yet:\nnothing answers there."
+        },
+        "allow_md5": {
+          "type": "boolean",
+          "description": "AllowMD5 also offers EAP-MD5, which proves nothing about the server. PEAP\nis always offered first."
+        },
+        "clients": {
+          "items": {
+            "$ref": "#/$defs/RADIUSClient"
+          },
+          "type": "array",
+          "description": "Clients are the switches the server answers."
+        },
+        "users": {
+          "items": {
+            "$ref": "#/$defs/RADIUSUser"
+          },
+          "type": "array",
+          "description": "Users are the accounts that can sign in."
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "description": "RADIUSConfig is a RADIUS server with its switches and users."
+    },
+    "RADIUSUser": {
+      "properties": {
+        "username": {
+          "type": "string",
+          "description": "Username is the name the client signs in with."
+        },
+        "password": {
+          "type": "string",
+          "description": "Password is the account password. Simulated credentials only, never a\nreal one."
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "username",
+        "password"
+      ],
+      "description": "RADIUSUser is one account that can sign in."
     },
     "ReflectorConfig": {
       "properties": {

@@ -28,6 +28,8 @@ const (
 	fixtureAuthPassword  = "authpass-not-default"
 	fixturePrivPassword  = "privpass-not-default"
 	fixtureFTPPassword   = "ftp-password-42"
+	fixtureRADIUSSecret  = "radius-secret-5c"
+	fixtureSignInPass    = "signin-password-81"
 	fixtureIncludeCommun = "include-community-7"
 	fixtureBearerToken   = "b3arer-t0ken-abcdef0123456789"
 )
@@ -62,6 +64,13 @@ const bundleFixtureConfig = `devices:
       users:
         - username: "operator"
           password: "` + fixtureFTPPassword + `"
+    dot1x:
+      shared_secret: "` + fixtureRADIUSSecret + `"
+    radius:
+      clients:
+        - {address: 10.10.0.1, shared_secret: "` + fixtureRADIUSSecret + `"}
+      users:
+        - {username: alice, password: "` + fixtureSignInPass + `"}
 `
 
 // bundleFixtureLog is the shape the daemon's own log takes when it echoes a
@@ -148,6 +157,8 @@ func TestBundleCarriesNoCredential(t *testing.T) {
 		"snmpv3 auth password": fixtureAuthPassword,
 		"snmpv3 priv password": fixturePrivPassword,
 		"ftp password":         fixtureFTPPassword,
+		"radius secret":        fixtureRADIUSSecret,
+		"802.1X password":      fixtureSignInPass,
 		"daemon bearer token":  fixtureBearerToken,
 	}
 	for what, secret := range secrets {

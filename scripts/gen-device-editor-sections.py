@@ -121,12 +121,14 @@ CONFIG_BOUND = {
 HAND_BOUND_PATHS = dict(HAND_BOUND.values())
 
 TITLES = {
+    "allow_md5": "Allow EAP-MD5",
     "cdp": "CDP",
     "dhcp": "DHCP",
     "dhcpv6": "DHCPv6",
     "dhcp_relay": "DHCP relay",
     "dns": "DNS",
     "domain_name_servers": "DNS servers",
+    "dot1x": "802.1X",
     "edp": "EDP",
     "fdp": "FDP",
     "ftp": "FTP",
@@ -148,6 +150,7 @@ TITLES = {
     "pjl_id": "PJL ID",
     "poe": "PoE",
     "port_channels": "Port channels",
+    "radius": "RADIUS",
     "sip": "SIP",
     "snmpv3": "SNMPv3",
     "ssh": "SSH",

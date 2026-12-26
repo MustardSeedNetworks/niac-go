@@ -86,13 +86,18 @@ devices:
       users:
         - username: ops
           password: plantedftp
+    dot1x: {shared_secret: planteddot1x}
+    radius:
+      clients: [{address: 10.99.0.2, shared_secret: plantedradius}]
+      users: [{username: alice, password: plantedsignin}]
 `
 
 // scenarioSecrets are the credentials in plantedScenario's fields.
 func scenarioSecrets() []string {
 	return []string{
 		"plantedproperty", "plantedcommunity", "plantedinclude", "plantedtrap",
-		"plantedauth", "plantedpriv", "plantedftp", "plantedsegment", "plantedsegmentproperty",
+		"plantedauth", "plantedpriv", "plantedftp", "planteddot1x", "plantedradius",
+		"plantedsignin", "plantedsegment", "plantedsegmentproperty",
 	}
 }
 
