@@ -17,6 +17,7 @@ import (
 type deviceIPv4Index struct {
 	table     *DeviceTable
 	addresses []netip.Addr
+	links     []ipv4Link
 }
 
 func (s *Stack) registerDeviceState(device *config.Device, table *DeviceTable) {
@@ -125,7 +126,7 @@ func (s *Stack) indexDeviceIPv4(table *DeviceTable, device *config.Device, netwo
 		}
 		s.stateIPv4[table][address] = append(s.stateIPv4[table][address], device)
 	}
-	s.stateDeviceIPv4[device] = deviceIPv4Index{table: table, addresses: addresses}
+	s.stateDeviceIPv4[device] = deviceIPv4Index{table: table, addresses: addresses, links: ipv4Links(network)}
 }
 
 func (s *Stack) stateDeviceOwnsIPv4(device *config.Device, address netip.Addr) (bool, bool) {

@@ -170,12 +170,16 @@ func (s *Stack) resetDeviceState() {
 	s.stateIPv4 = make(map[*DeviceTable]map[netip.Addr][]*config.Device)
 	s.stateDeviceIPv4 = make(map[*config.Device]deviceIPv4Index)
 	s.stateIPv4Mu.Unlock()
+	s.groupDevices = make(map[*DeviceTable]map[groupService][]*config.Device)
 
 	s.dhcpHandlers = make(map[*config.Device]*DHCPHandler)
 	s.dhcpv6Servers = make(map[*config.Device]*dhcpv6Server)
 
 	if s.dnsHandler != nil {
 		s.dnsHandler.Reset()
+	}
+	if s.mdnsHandler != nil {
+		s.mdnsHandler.Reset()
 	}
 	if s.tcpHandler != nil {
 		s.tcpHandler.ssh.Reset()
@@ -190,6 +194,7 @@ func (s *Stack) registerDevice(device *config.Device) {
 	s.registerDeviceState(device, s.devices)
 	s.registerDeviceAddresses(device, s.devices)
 	s.registerDeviceFeatures(device, s.devices)
+	s.registerGroupServices(device, s.devices)
 	s.initSNMPAgent(device)
 	s.notifications.Register(device, s.deviceStates[device], s.interfaceIndexResolver(device), device.VLAN)
 	s.flowExporter.Register(device, device.VLAN)
@@ -214,6 +219,7 @@ func (s *Stack) registerSegmentDevice(device *config.Device, table *DeviceTable,
 	s.registerDeviceState(device, table)
 	s.registerDeviceAddresses(device, table)
 	s.registerDeviceFeatures(device, table)
+	s.registerGroupServices(device, table)
 	s.initSNMPAgent(device)
 	s.notifications.Register(device, s.deviceStates[device], s.interfaceIndexResolver(device), vlan)
 	s.flowExporter.Register(device, vlan)

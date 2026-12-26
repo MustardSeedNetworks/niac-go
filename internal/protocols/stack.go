@@ -150,6 +150,7 @@ type Stack struct {
 	stateIPv4Mu     sync.RWMutex
 	stateIPv4       map[*DeviceTable]map[netip.Addr][]*config.Device
 	stateDeviceIPv4 map[*config.Device]deviceIPv4Index
+	groupDevices    map[*DeviceTable]map[groupService][]*config.Device
 	notifications   *stateNotificationManager
 	flowExporter    *flowExporter
 	sampleExporter  *sampleExporter
@@ -635,6 +636,8 @@ func (s *Stack) replaceConfig(cfg *config.Config, replacementTopology *fabric.To
 	s.reloadMu.Lock()
 	defer s.reloadMu.Unlock()
 
+	// A delayed answer belongs to a device of the old scenario.
+	s.udpHandler.replies.clear()
 	s.initializeDevices(cfg)
 	s.vlanMode = configUsesVLANs(cfg)
 	if replacementTopology != nil {
