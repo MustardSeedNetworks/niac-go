@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"os"
 	"runtime"
+	"strings"
 	"testing"
 
 	"github.com/MustardSeedNetworks/roots/pkg/update"
@@ -21,7 +22,11 @@ func TestTheUpdaterOnThisHost(t *testing.T) {
 	if want == "" {
 		t.Skip("set NIAC_TEST_UPDATER to missing or ready")
 	}
-	err := update.NewStarter(updatepolicy.Product(), slog.New(slog.NewTextHandler(t.Output(), nil))).Check(t.Context())
+	var log strings.Builder
+	err := update.NewStarter(updatepolicy.Product(), slog.New(slog.NewTextHandler(&log, nil))).Check(t.Context())
+	if log.Len() > 0 {
+		t.Errorf("the system gave no answer: %s", log.String())
+	}
 	if want == "ready" {
 		if err != nil {
 			t.Fatalf("Check() = %v, want none", err)
