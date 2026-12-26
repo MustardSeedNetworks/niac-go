@@ -1,0 +1,1 @@
+- **Windows service, data from before 0.162.0:** uninstalling with `PURGE=1` no longer deletes the data that versions before 0.162.0 kept in the system account's profile; if you no longer need it, delete `C:\Windows\System32\config\systemprofile\.niac` and `C:\Windows\System32\config\systemprofile\AppData\Roaming\niac` by hand, as administrator.
