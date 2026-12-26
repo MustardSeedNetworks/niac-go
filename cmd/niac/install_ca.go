@@ -37,7 +37,7 @@ const installCACommandName = "install-ca"
 func installCAOptions(certFile string) (truststore.CAOptions, error) {
 	opts := truststore.CAOptions{
 		Product:   "niac",
-		StartHint: "the niac service",
+		StartHint: "the NIAC service",
 		Port:      daemonTLSPort,
 		Cert:      api.ServerCertOptions(),
 	}
@@ -62,7 +62,7 @@ func serviceCert() (string, []byte, error) {
 	if errors.Is(err, errDaemonCertRefused) {
 		return "", nil, &truststore.Error{
 			What: err.Error(),
-			Why: "install-ca makes this file a trusted root, so it must sit where only root or the niac service " +
+			Why: "install-ca makes this file a trusted root, so it must sit where only root or the NIAC service " +
 				"could have written it",
 			Next: "run " + cliclient.AdminCommand(
 				runtime.GOOS,
@@ -112,7 +112,7 @@ directory (/var/lib/niac/certs on Linux, /usr/local/niac/certs on macOS,
 %ProgramData%\NiAC\certs on Windows). It accepts it only from a directory that
 root, this user or the packaged service account owns and nobody else can
 write. It never looks in the current directory; name any other certificate
-with --cert. If nothing is found, start the niac service once so it generates
+with --cert. If nothing is found, start the NIAC service once so it generates
 its certificate.
 
 It prints what it trusted: the path, subject, SANs, SHA-256 fingerprint and

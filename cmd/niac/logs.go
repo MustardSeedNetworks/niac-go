@@ -37,7 +37,7 @@ func addLogsCommand(root *cobra.Command, _ *serviceOptions) {
 The logs command provides access to simulation logs including device activity,
 protocol messages, and error injections. Logs can be filtered by level and
 text pattern, and can be streamed in real-time with the tail subcommand.`,
-		Example: `  # View recent logs
+		Example: `  # Show the log lines of the next two seconds
   niac logs tail
 
   # Stream logs in real-time
@@ -59,7 +59,8 @@ text pattern, and can be streamed in real-time with the tail subcommand.`,
 		Long: `Stream logs from a running NIAC simulation in real-time.
 
 The tail command reads the daemon's live log stream over its HTTPS API and
-displays log messages. Use --follow to continuously stream new logs.
+displays log messages. The daemon keeps no earlier ones. Without --follow the
+command ends after two seconds, or when it has shown --count messages.
 
 Log levels (from most to least verbose):
   - debug: All messages including detailed debugging information
@@ -68,7 +69,7 @@ Log levels (from most to least verbose):
   - error: Error messages about failures
 
 The --filter option performs case-insensitive substring matching on log messages.`,
-		Example: `  # View recent logs (one-shot)
+		Example: `  # Show the log lines of the next two seconds
   niac logs tail
 
   # Stream logs continuously
@@ -110,7 +111,7 @@ The --filter option performs case-insensitive substring matching on log messages
 	logsTailCmd.Flags().BoolVar(&options.jsonOutput, "json", false,
 		"Output logs as JSON (one object per line)")
 	logsTailCmd.Flags().IntVarP(&options.count, "count", "n", maxLogEntries,
-		"Number of recent logs to display (default: 100)")
+		"Without --follow, end after this many messages")
 
 	root.AddCommand(logsCmd)
 }

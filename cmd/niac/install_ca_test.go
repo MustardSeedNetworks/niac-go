@@ -255,7 +255,7 @@ func TestInstallCAOptionsRecordOnlyTheServiceCertificate(t *testing.T) {
 	}
 }
 
-// A certificate found where someone other than root or the niac service could
+// A certificate found where someone other than root or the NIAC service could
 // have written it is refused with one next step, before the trust store is
 // touched.
 func TestInstallCARefusesAnUntrustedServiceCertificate(t *testing.T) {
@@ -270,7 +270,7 @@ func TestInstallCARefusesAnUntrustedServiceCertificate(t *testing.T) {
 
 	_, err := runInstallCA(t, "--print-fingerprint")
 	assertErrorParts(t, err, []string{
-		cert, "only root or the niac service", "Next: run `sudo niac install-ca`",
+		cert, "only root or the NIAC service", "Next: run `sudo niac install-ca`",
 	})
 	if strings.Count(err.Error(), "Next:") != 1 {
 		t.Fatalf("error %q gives more than one next step", err)
@@ -298,7 +298,7 @@ func TestInstallCATrustsOnlyTheGeneratedCertificate(t *testing.T) {
 	}{
 		{name: "a leaf", shape: func(c *x509.Certificate) {
 			c.IsCA, c.KeyUsage = false, x509.KeyUsageDigitalSignature
-		}, wantParts: []string{"refusing to trust", "restart the niac service"}},
+		}, wantParts: []string{"refusing to trust", "restart the NIAC service"}},
 		{
 			name: "an unconstrained root", shape: func(*x509.Certificate) {},
 			wantParts: []string{"refusing to trust", "is not safe to trust as a root"},
@@ -310,7 +310,7 @@ func TestInstallCATrustsOnlyTheGeneratedCertificate(t *testing.T) {
 		{name: "expired", shape: func(c *x509.Certificate) {
 			constrained(c)
 			c.NotBefore, c.NotAfter = time.Now().Add(-2*time.Hour), time.Now().Add(-time.Hour)
-		}, wantParts: []string{"expired", "the niac service"}},
+		}, wantParts: []string{"expired", "the NIAC service"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
