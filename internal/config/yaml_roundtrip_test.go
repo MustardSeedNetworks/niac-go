@@ -44,7 +44,7 @@ func TestMarshalConfigYAMLRoundTripsCompleteRoutedDevice(t *testing.T) {
 	if err = yaml.Unmarshal(data, &authored); err != nil {
 		t.Fatalf("unmarshal serialized DTO: %v\n%s", err, data)
 	}
-	assertCompleteAuthoredDTO(t, &authored, walk)
+	assertCompleteAuthoredDTO(t, &authored, filepath.ToSlash(walk))
 
 	roundTrip, err := LoadYAMLBytes(data)
 	if err != nil {
