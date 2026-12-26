@@ -198,7 +198,7 @@ export function UpdateSettings(): ReactElement {
               href={availability.notesUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="text-xs text-brand-primary-strong underline"
+              className="block w-fit text-xs text-brand-primary-strong underline"
               data-testid="update-notes-link"
             >
               {t('updates.notes')}
