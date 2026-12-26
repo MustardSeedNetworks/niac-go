@@ -94,19 +94,19 @@ pass "the scenario started"
 # Longer than NetworkManager's first scans take to come round.
 sleep 15
 access_point=$(iw dev | awk '$1 == "Interface" && $2 ~ /^niac/ { print $2 }')
-iw dev "$access_point" info | grep -q 'type AP' || die "$access_point is no access point any more"
-iw dev "$access_point" info | grep -q 'ssid ward-0' || die "$access_point does not announce ward-0"
+grep -q 'type AP' <<<"$(iw dev "$access_point" info)" || die "$access_point is no access point any more"
+grep -q 'ssid ward-0' <<<"$(iw dev "$access_point" info)" || die "$access_point does not announce ward-0"
 pass "still on the air after 15 seconds"
 if systemctl is-active --quiet systemd-networkd; then
-	networkctl status --no-pager "$access_point" | grep -q unmanaged ||
+	grep -q unmanaged <<<"$(networkctl status --no-pager "$access_point")" ||
 		die "systemd-networkd manages $access_point: $(networkctl status --no-pager "$access_point")"
 	pass "systemd-networkd leaves it alone"
 fi
-tc qdisc show dev "$access_point" | grep -q blackhole || die "the host is not kept silent on $access_point"
+grep -q blackhole <<<"$(tc qdisc show dev "$access_point")" || die "the host is not kept silent on $access_point"
 pass "the host is still kept silent there"
 
 sudo niac simulation stop air >/dev/null || die "the scenario did not stop"
-! iw dev | grep -q 'Interface niac' || die "the access point outlived the stop"
+! grep -q 'Interface niac' <<<"$(iw dev)" || die "the access point outlived the stop"
 [ "$manager" = "$(systemctl show -p MainPID --value NetworkManager)" ] || die "NetworkManager was restarted"
 [ "$daemon" = "$(systemctl show -p MainPID --value niac)" ] || die "the daemon was restarted"
 pass "stopped, and nothing was restarted"
