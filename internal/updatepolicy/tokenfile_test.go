@@ -730,11 +730,11 @@ func TestTokenFileFollowsNoLinkOutOfTheDataDirectory(t *testing.T) {
 // Going back and the undoing of a failed update both finish when the token file is a
 // link out of the data directory, and the outcome says what became of it.
 func TestGoingBackFinishesWithALinkedTokenFile(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("no update begins there: TestUpdateWithALinkedTokenFileIsRefusedOnWindows")
+	}
 	for name, fails := range map[string]bool{"a rollback": false, "an update that fails": true} {
 		t.Run(name, func(t *testing.T) {
-			if !fails && runtime.GOOS == "windows" {
-				t.Skip("refused there: TestRollbackToALinkedTokenFileIsRefusedOnWindows")
-			}
 			i := newInstall(t, fakeRelease{})
 			i.linkTokenFile()
 			i.goBack(fails, func() {})
@@ -748,18 +748,17 @@ func TestGoingBackFinishesWithALinkedTokenFile(t *testing.T) {
 	}
 }
 
-// The Windows service does not start on data with a link in it, and roots does not
-// go back to such data either: it changes nothing and names the link.
-func TestRollbackToALinkedTokenFileIsRefusedOnWindows(t *testing.T) {
+// The Windows service does not start on data with a link in it, so an update there
+// could not be undone: it changes nothing and names the link.
+func TestUpdateWithALinkedTokenFileIsRefusedOnWindows(t *testing.T) {
 	if runtime.GOOS != "windows" {
 		t.Skip("only Windows refuses it")
 	}
 	i := newInstall(t, fakeRelease{})
 	i.linkTokenFile()
-	i.update()
 	i.updater.Method = staysUp{t: t}
-	if got, err := i.runRollback(); got != "" || err == nil || !strings.Contains(err.Error(), "tokens.json") {
-		t.Errorf("rollback = %q, %v; want a refusal that names the link", got, err)
+	if _, err := i.updater.Run(t.Context()); err == nil || !strings.Contains(err.Error(), "tokens.json") {
+		t.Errorf("Run = %v; want a refusal that names the link", err)
 	}
 	if info, err := os.Lstat(filepath.Join(i.dataDir, "tokens.json")); err != nil || info.Mode()&fs.ModeSymlink == 0 {
 		t.Errorf("tokens.json is no longer the link it was (%v)", err)
