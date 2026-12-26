@@ -10,6 +10,7 @@ import (
 	"github.com/MustardSeedNetworks/roots/pkg/apierr"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/api/capture"
+	"github.com/MustardSeedNetworks/niac-go/internal/capture/capturetest"
 )
 
 // failureCase is one refusal a handler family answers: the request, and what
@@ -211,6 +212,7 @@ func TestSessionFailuresTellTheOperatorTheNextStep(t *testing.T) {
 		{
 			name: "export with a filter libpcap rejects",
 			do: func(t *testing.T) *httptest.ResponseRecorder {
+				capturetest.NeedLibrary(t)
 				return exportRequest(
 					t,
 					serverWithCapture(t, nil),
@@ -240,6 +242,7 @@ func TestSessionFailuresTellTheOperatorTheNextStep(t *testing.T) {
 }
 
 func TestSessionExportFilterFindingCarriesTheLibpcapError(t *testing.T) {
+	capturetest.NeedLibrary(t)
 	rec := exportRequest(t, serverWithCapture(t, nil), "/api/v1/sessions/hospital/capture/export?filter=%28%28")
 	body := decodeAPIError(t, rec)
 	if len(body.Details) != 1 || body.Details[0].Field != "filter" || body.Details[0].Reason == "" {

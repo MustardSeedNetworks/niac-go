@@ -10,6 +10,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"sync"
@@ -175,6 +176,9 @@ func TestTokenFileChangesApplyWithoutARestart(t *testing.T) {
 		"open to others": func(path string) error { return os.Chmod(path, 0o644) },
 	} {
 		t.Run(name, func(t *testing.T) {
+			if name == "open to others" && runtime.GOOS == "windows" {
+				t.Skip("Windows judges ACLs, not mode bits")
+			}
 			path := filepath.Join(t.TempDir(), "tokens.json")
 			editTokens(t, path, func(*tokenfile.File) error { return nil })
 			var logs syncBuffer

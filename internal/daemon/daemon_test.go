@@ -16,10 +16,14 @@ import (
 
 // loopbackInterface returns the loopback interface name for the current OS.
 func loopbackInterface() string {
-	if runtime.GOOS == "darwin" {
+	switch runtime.GOOS {
+	case "darwin":
 		return "lo0"
+	case "windows":
+		return "Loopback Pseudo-Interface 1"
+	default:
+		return "lo"
 	}
-	return "lo" // Linux
 }
 
 // TestDaemon_StartupShutdown verifies daemon can start and shutdown cleanly.
@@ -169,6 +173,8 @@ func TestDaemon_ErrorRecovery(t *testing.T) {
 		t.Fatalf("Failed to create daemon: %v", err)
 	}
 
+	daemon.listInterfaces = netInterfaceNames
+
 	err = daemon.Start()
 	if err != nil {
 		t.Fatalf("Failed to start daemon: %v", err)
@@ -289,6 +295,8 @@ func TestDaemon_ConfigSizeValidation(t *testing.T) {
 		t.Fatalf("Failed to create daemon: %v", err)
 	}
 
+	daemon.listInterfaces = netInterfaceNames
+
 	err = daemon.Start()
 	if err != nil {
 		t.Fatalf("Failed to start daemon: %v", err)
@@ -401,7 +409,7 @@ func TestExpandPath(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			got := expandPath(tt.path)
-			if got != tt.want {
+			if got != filepath.FromSlash(tt.want) {
 				t.Errorf("expandPath(%q) = %q, want %q", tt.path, got, tt.want)
 			}
 		})

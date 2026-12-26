@@ -63,7 +63,7 @@ devices:
 // The interface-diagnostic early return is the other literal that bypasses the
 // compiler's constructors.
 func TestPreflightInterfaceDiagnosticReturnsArrays(t *testing.T) {
-	d := &Daemon{}
+	d := &Daemon{listInterfaces: netInterfaceNames}
 	req := api.SimulationRequest{
 		Interface: "definitely-not-a-real-interface",
 		ConfigData: `

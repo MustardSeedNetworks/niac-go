@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/MustardSeedNetworks/niac-go/internal/capture/capturetest"
 	"github.com/MustardSeedNetworks/niac-go/internal/config"
 )
 
@@ -95,6 +96,7 @@ func TestRateLimiter_DrainAndRefill(t *testing.T) {
 
 // TestGetAllInterfaces tests listing all interfaces.
 func TestGetAllInterfaces(t *testing.T) {
+	capturetest.NeedLibrary(t)
 	interfaces, err := GetAllInterfaces()
 	if err != nil {
 		t.Fatalf("cannot enumerate interfaces: %v", err)
@@ -115,6 +117,7 @@ func TestGetAllInterfaces(t *testing.T) {
 
 // TestGetAllInterfaces_MatchesFindAllDevs tests consistency with pcap.FindAllDevs.
 func TestGetAllInterfaces_MatchesFindAllDevs(t *testing.T) {
+	capturetest.NeedLibrary(t)
 	interfaces, err := GetAllInterfaces()
 	if err != nil {
 		t.Fatalf("cannot enumerate interfaces: %v", err)

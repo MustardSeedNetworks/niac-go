@@ -17,7 +17,7 @@ import (
 )
 
 func TestHostInterfaceRefusalNamesTheAlternatives(t *testing.T) {
-	err := hostInterfaceRefusal(hostInterfaceNames, "feth-missing-niac0", false, true)
+	err := hostInterfaceRefusal(netInterfaceNames, "feth-missing-niac0", false, true)
 	refusal, ok := apierr.As(err)
 	if !ok {
 		t.Fatalf("hostInterfaceRefusal() = %v, want an operator refusal", err)
@@ -31,7 +31,7 @@ func TestHostInterfaceRefusalNamesTheAlternatives(t *testing.T) {
 	if name := availableInterface(t); !strings.Contains(refusal.Hint, name) {
 		t.Errorf("hint = %q, want it to list %s", refusal.Hint, name)
 	}
-	if hostInterfaceRefusal(hostInterfaceNames, "feth-missing-niac0", true, true) != nil {
+	if hostInterfaceRefusal(netInterfaceNames, "feth-missing-niac0", true, true) != nil {
 		t.Error("a dry run has no host interface to check")
 	}
 }

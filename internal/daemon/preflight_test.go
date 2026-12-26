@@ -10,7 +10,6 @@ import (
 	"testing"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/api"
-	"github.com/MustardSeedNetworks/niac-go/internal/capture"
 	"github.com/MustardSeedNetworks/niac-go/internal/config"
 	"github.com/MustardSeedNetworks/niac-go/internal/fabric"
 )
@@ -104,18 +103,30 @@ func TestPreflightSimulationValidatesHostInterface(t *testing.T) {
 	})
 }
 
+// netInterfaceNames stands in for hostInterfaceNames, which needs Npcap on
+// Windows.
+func netInterfaceNames() ([]string, error) {
+	interfaces, err := net.Interfaces()
+	names := make([]string, 0, len(interfaces))
+	for _, iface := range interfaces {
+		names = append(names, iface.Name)
+	}
+	return names, err
+}
+
 func availableInterface(t *testing.T) string {
 	t.Helper()
 	interfaces, err := net.Interfaces()
 	if err != nil {
 		t.Fatalf("net.Interfaces() error = %v", err)
 	}
+	const usable = net.FlagUp | net.FlagRunning
 	for _, iface := range interfaces {
-		if capture.InterfaceExists(iface.Name) {
+		if iface.Flags&usable == usable {
 			return iface.Name
 		}
 	}
-	t.Fatal("no capture-capable host interfaces available")
+	t.Fatal("no interface is up; every host this suite runs on has a loopback")
 	return ""
 }
 
@@ -455,7 +466,11 @@ devices:
 }
 
 func routedPolicyDaemon() *Daemon {
-	return &Daemon{sessions: newSessionRegistry(), cfg: Config{AttachmentPolicies: []fabric.PhysicalAttachmentPolicy{{
-		Interface: "eth0", Mode: fabric.ModeAccess, AccessVLAN: 2,
-	}}}}
+	return &Daemon{
+		sessions:       newSessionRegistry(),
+		listInterfaces: netInterfaceNames,
+		cfg: Config{AttachmentPolicies: []fabric.PhysicalAttachmentPolicy{{
+			Interface: "eth0", Mode: fabric.ModeAccess, AccessVLAN: 2,
+		}}},
+	}
 }

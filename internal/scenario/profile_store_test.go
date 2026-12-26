@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/scenario"
@@ -31,7 +32,7 @@ func TestCustomProfileStoreRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatalf("stat saved profile: %v", err)
 	}
-	if info.Mode().Perm() != 0o600 {
+	if info.Mode().Perm() != 0o600 && runtime.GOOS != "windows" {
 		t.Fatalf("profile mode = %o, want 600", info.Mode().Perm())
 	}
 	if err = scenario.SaveCustomProfile(root, profile); !errors.Is(err, scenario.ErrProfileExists) {

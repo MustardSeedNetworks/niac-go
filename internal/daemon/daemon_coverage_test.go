@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net"
 	"net/netip"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -60,7 +61,7 @@ func TestExpandPath_NoTilde(t *testing.T) {
 
 	for _, tt := range tests {
 		got := expandPath(tt.input)
-		if got != tt.want {
+		if got != filepath.FromSlash(tt.want) {
 			t.Errorf("expandPath(%q) = %q, want %q", tt.input, got, tt.want)
 		}
 	}
@@ -114,10 +115,14 @@ func TestNewDaemon_ValidStoragePath(t *testing.T) {
 
 // TestNewDaemon_InvalidStoragePath tests NewDaemon with an unreachable path.
 func TestNewDaemon_InvalidStoragePath(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "file")
+	if err := os.WriteFile(file, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
 	cfg := Config{
 		ListenAddr:  "127.0.0.1:0",
 		DataDir:     t.TempDir(),
-		StoragePath: "/nonexistent/dir/that/should/fail/test.db",
+		StoragePath: filepath.Join(file, "below-a-file.db"),
 		Version:     "test",
 	}
 
@@ -314,6 +319,8 @@ func TestStartSimulation_NonExistentConfigPath(t *testing.T) {
 		t.Fatalf("NewDaemon failed: %v", err)
 	}
 
+	daemon.listInterfaces = netInterfaceNames
+
 	err = daemon.Start()
 	if err != nil {
 		t.Fatalf("Start failed: %v", err)
@@ -354,6 +361,8 @@ func TestStartSimulation_ConfigDataExceedsSize(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewDaemon failed: %v", err)
 	}
+
+	daemon.listInterfaces = netInterfaceNames
 
 	err = daemon.Start()
 	if err != nil {
@@ -397,6 +406,8 @@ func TestStartSimulation_MissingConfigAndPath(t *testing.T) {
 		t.Fatalf("NewDaemon failed: %v", err)
 	}
 
+	daemon.listInterfaces = netInterfaceNames
+
 	err = daemon.Start()
 	if err != nil {
 		t.Fatalf("Start failed: %v", err)
@@ -437,6 +448,8 @@ func TestStartSimulation_InvalidInterface(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewDaemon failed: %v", err)
 	}
+
+	daemon.listInterfaces = netInterfaceNames
 
 	err = daemon.Start()
 	if err != nil {

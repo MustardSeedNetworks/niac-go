@@ -4,12 +4,15 @@ import (
 	"testing"
 
 	"github.com/gopacket/gopacket/pcap"
+
+	"github.com/MustardSeedNetworks/niac-go/internal/capture/capturetest"
 )
 
 // TestInterfaceExists_Loopback tests loopback interface detection.
 func TestInterfaceExists_Loopback(t *testing.T) {
+	capturetest.NeedLibrary(t)
 	// Most systems have at least one of these
-	loopbackNames := []string{"lo", "lo0", "Loopback", "loopback"}
+	loopbackNames := []string{"lo", "lo0", "Loopback", `\Device\NPF_Loopback`, "loopback"}
 	found := false
 
 	for _, name := range loopbackNames {
@@ -41,6 +44,7 @@ func TestInterfaceExists_MultipleCalls(t *testing.T) {
 
 // TestGetInterface_AllInterfaces tests getting all available interfaces.
 func TestGetInterface_AllInterfaces(t *testing.T) {
+	capturetest.NeedLibrary(t)
 	devices, err := pcap.FindAllDevs()
 	if err != nil {
 		t.Fatalf("cannot enumerate interfaces: %v", err)
@@ -67,6 +71,7 @@ func TestGetInterface_AllInterfaces(t *testing.T) {
 
 // TestGetInterface_CaseSensitive tests case sensitivity.
 func TestGetInterface_CaseSensitive(t *testing.T) {
+	capturetest.NeedLibrary(t)
 	devices, err := pcap.FindAllDevs()
 	if err != nil {
 		t.Fatalf("cannot enumerate interfaces: %v", err)
@@ -146,6 +151,7 @@ func TestGetInterface_VeryLongName(t *testing.T) {
 // TestInterfaceExists_Concurrency asserts concurrent lookups of a real
 // interface all agree; the race detector covers the shared enumeration.
 func TestInterfaceExists_Concurrency(t *testing.T) {
+	capturetest.NeedLibrary(t)
 	devices, err := pcap.FindAllDevs()
 	if err != nil || len(devices) == 0 {
 		t.Fatal("no interfaces available for the concurrency test")
@@ -169,6 +175,7 @@ func TestInterfaceExists_Concurrency(t *testing.T) {
 
 // TestGetInterface_Concurrency tests concurrent interface lookups.
 func TestGetInterface_Concurrency(t *testing.T) {
+	capturetest.NeedLibrary(t)
 	devices, err := pcap.FindAllDevs()
 	if err != nil || len(devices) == 0 {
 		t.Fatal("no interfaces available for the concurrency test")
@@ -215,6 +222,7 @@ func BenchmarkGetInterface(b *testing.B) {
 
 // TestGetInterface_InterfaceFields tests interface field population.
 func TestGetInterface_InterfaceFields(t *testing.T) {
+	capturetest.NeedLibrary(t)
 	devices, err := pcap.FindAllDevs()
 	if err != nil || len(devices) == 0 {
 		t.Fatal("no interfaces available; enumeration needs no privileges and must find at least loopback")

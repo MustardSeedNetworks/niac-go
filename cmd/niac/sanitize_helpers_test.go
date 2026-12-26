@@ -109,9 +109,13 @@ func TestIsPathUnderPrefix(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got := isPathUnderPrefix(tt.absPath, tt.prefix)
+			absPath, err := filepath.Abs(tt.absPath)
+			if err != nil {
+				t.Fatal(err)
+			}
+			got := isPathUnderPrefix(absPath, tt.prefix)
 			if got != tt.expected {
-				t.Errorf("isPathUnderPrefix(%q, %q) = %v, want %v", tt.absPath, tt.prefix, got, tt.expected)
+				t.Errorf("isPathUnderPrefix(%q, %q) = %v, want %v", absPath, tt.prefix, got, tt.expected)
 			}
 		})
 	}

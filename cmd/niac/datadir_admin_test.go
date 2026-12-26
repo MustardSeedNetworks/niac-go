@@ -17,6 +17,7 @@ import (
 func TestResolveAdminDataDir(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
 	t.Setenv("XDG_DATA_HOME", "")
 	t.Setenv("NIAC_LIBRARY_ROOT", "")
 	userDir := filepath.Join(home, ".niac")
@@ -52,9 +53,13 @@ func TestResolveAdminDataDir(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			exists := func(path string) bool { return slices.Contains(tt.dirs, path) }
+			exists := func(path string) bool {
+				return slices.ContainsFunc(tt.dirs, func(dir string) bool {
+					return filepath.ToSlash(dir) == filepath.ToSlash(path)
+				})
+			}
 			got := resolveAdminDataDir(tt.libraryRoot, tt.goos, tt.windowsDir, exists)
-			if got != tt.want {
+			if filepath.ToSlash(got) != filepath.ToSlash(tt.want) {
 				t.Fatalf("resolveAdminDataDir() = %q, want %q", got, tt.want)
 			}
 		})

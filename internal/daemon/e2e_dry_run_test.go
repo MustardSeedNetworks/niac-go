@@ -11,6 +11,7 @@ import (
 
 func TestStartSimulationE2EDryRunDoesNotOpenInterface(t *testing.T) {
 	t.Setenv(e2eDryRunEnv, "1")
+	t.Setenv("NIAC_CONFIGS_DIR", t.TempDir())
 
 	d, err := NewDaemon(Config{
 		StoragePath:        "disabled",
@@ -53,6 +54,7 @@ func TestStartSimulationE2EDryRunDoesNotOpenInterface(t *testing.T) {
 
 func TestScenarioPacksStartInRuntime(t *testing.T) {
 	t.Setenv(e2eDryRunEnv, "1")
+	t.Setenv("NIAC_CONFIGS_DIR", t.TempDir())
 
 	for _, pack := range scenario.Packs() {
 		t.Run(pack.ID, func(t *testing.T) {

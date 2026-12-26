@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"os"
 	"testing"
+
+	"github.com/MustardSeedNetworks/niac-go/internal/securedirtest"
 )
 
 func TestMain(m *testing.M) {
@@ -24,5 +26,5 @@ func runIsolated(m *testing.M) int {
 		fmt.Fprintln(os.Stderr, "isolate test library root:", err)
 		return 1
 	}
-	return m.Run()
+	return securedirtest.RunAdminOnly(m)
 }

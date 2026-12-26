@@ -96,7 +96,7 @@ func (d *preflightDaemon) PinAttachmentClient(sessionID string, pin AttachmentPi
 func TestHandleSimulationPreflightReturnsManagedPathValidationError(t *testing.T) {
 	daemon := &preflightDaemon{err: config.ErrPathOutsideManagedRoots}
 	server := &Server{daemon: daemon}
-	req := httptest.NewRequest(http.MethodPost, "/api/v1/simulation/preflight", strings.NewReader(`{
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/simulation/preflight", startBody(`{
   "interface":"eth0",
   "configPath":"/etc/niac.yaml"
 }`))
@@ -114,7 +114,7 @@ func TestHandleSimulationPreflightReturnsManagedPathValidationError(t *testing.T
 
 func TestHandleSimulationPreflightAcceptsGeneratedFleetBody(t *testing.T) {
 	configData := "devices: []\n" + strings.Repeat("# generated fleet padding\n", 50_000)
-	body, err := json.Marshal(SimulationRequest{Interface: "eth0", ConfigData: configData})
+	body, err := json.Marshal(SimulationRequest{Interface: hostInterface(), ConfigData: configData})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -184,7 +184,7 @@ func (d *preflightDaemon) GetStatus() SimulationStatus { return d.status }
 
 func TestHandleSimulationStartReturnsManagedPathValidationError(t *testing.T) {
 	server := &Server{daemon: &preflightDaemon{startErr: config.ErrPathOutsideManagedRoots}}
-	req := httptest.NewRequest(http.MethodPost, "/api/v1/simulation", strings.NewReader(`{
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/simulation", startBody(`{
   "interface":"eth0",
   "configPath":"/etc/niac.yaml"
 }`))
@@ -204,7 +204,7 @@ func TestHandleSimulationStartReturnsSessionConflict(t *testing.T) {
 	server := &Server{
 		daemon: &preflightDaemon{startErr: ErrSimulationSessionConflict},
 	}
-	req := httptest.NewRequest(http.MethodPost, "/api/v1/simulation", strings.NewReader(`{
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/simulation", startBody(`{
   "sessionId":"warehouse",
   "interface":"eth0",
   "configData":"devices: []"
@@ -249,7 +249,7 @@ func TestHandleSimulationStartLogsCauseNotResponse(t *testing.T) {
 		)},
 		logger: slog.Default(),
 	}
-	req := httptest.NewRequest(http.MethodPost, "/api/v1/simulation", strings.NewReader(`{
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/simulation", startBody(`{
   "interface":"eth0",
   "configData":"devices: []"
 }`))
@@ -271,7 +271,7 @@ func TestHandleSimulationStartLogsCauseNotResponse(t *testing.T) {
 		t.Fatalf("response carries the internal cause: %s", rec.Body.String())
 	}
 	if !strings.Contains(
-		rec.Body.String(),
+		decodeAPIError(t, rec).Hint,
 		"report the request ID shown with this error; the "+daemonLog()+" records the cause",
 	) {
 		t.Fatalf("response does not point at the log entry: %s", rec.Body.String())
@@ -281,7 +281,7 @@ func TestHandleSimulationStartLogsCauseNotResponse(t *testing.T) {
 func TestHandleSimulationPreflight(t *testing.T) {
 	daemon := &preflightDaemon{report: fabric.Report{Safe: true}}
 	server := &Server{daemon: daemon}
-	req := httptest.NewRequest(http.MethodPost, "/api/v1/simulation/preflight", strings.NewReader(`{
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/simulation/preflight", startBody(`{
   "interface":"eth0",
   "configData":"devices: []",
   "attachment":"tester",
@@ -309,7 +309,7 @@ func TestHandleSimulationPreflight(t *testing.T) {
 
 func TestHandleSimulationPreflightRejectsUnknownField(t *testing.T) {
 	server := &Server{daemon: &preflightDaemon{}}
-	req := httptest.NewRequest(http.MethodPost, "/api/v1/simulation/preflight", strings.NewReader(`{
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/simulation/preflight", startBody(`{
   "interface":"eth0",
   "configData":"devices: []",
   "unknown":true
@@ -325,7 +325,7 @@ func TestHandleSimulationPreflightRejectsUnknownField(t *testing.T) {
 
 func TestHandleSimulationPreflightRejectsForgedPolicyApproval(t *testing.T) {
 	server := &Server{daemon: &preflightDaemon{}}
-	req := httptest.NewRequest(http.MethodPost, "/api/v1/simulation/preflight", strings.NewReader(`{
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/simulation/preflight", startBody(`{
   "interface":"eth0",
   "configData":"devices: []",
   "dedicated":true
@@ -342,7 +342,7 @@ func TestHandleSimulationPreflightRejectsForgedPolicyApproval(t *testing.T) {
 func TestHandleSimulationPreflightAllowsFlatConfigWithoutAttachment(t *testing.T) {
 	daemon := &preflightDaemon{report: fabric.Report{Safe: true}}
 	server := &Server{daemon: daemon}
-	req := httptest.NewRequest(http.MethodPost, "/api/v1/simulation/preflight", strings.NewReader(`{
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/simulation/preflight", startBody(`{
   "interface":"eth0",
   "configData":"devices:\n  - name: edge\n    type: router\n    mac: 02:00:00:00:00:01\n    ip: 192.0.2.1"
 }`))

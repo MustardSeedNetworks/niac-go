@@ -12,6 +12,7 @@ import (
 	"github.com/gopacket/gopacket/layers"
 	"github.com/gopacket/gopacket/pcapgo"
 
+	"github.com/MustardSeedNetworks/niac-go/internal/capture/capturetest"
 	"github.com/MustardSeedNetworks/niac-go/internal/config"
 )
 
@@ -81,6 +82,7 @@ func createMixedUDPPCAP(t *testing.T, dns, other int) string {
 // TestMatchesFilter checks the compiled filter accepts matching packets and
 // drops the rest, and that a nil VM (no filter) passes everything.
 func TestMatchesFilter(t *testing.T) {
+	capturetest.NeedLibrary(t)
 	vm, err := compileBPFVM(layers.LinkTypeEthernet, "udp port 53")
 	if err != nil {
 		t.Fatalf("compileBPFVM: %v", err)
@@ -102,6 +104,7 @@ func TestMatchesFilter(t *testing.T) {
 
 // TestValidateBPFExpr accepts a well-formed filter and rejects garbage.
 func TestValidateBPFExpr(t *testing.T) {
+	capturetest.NeedLibrary(t)
 	if err := ValidateBPFExpr("udp port 53"); err != nil {
 		t.Errorf("valid filter rejected: %v", err)
 	}
@@ -127,6 +130,7 @@ func TestReplay_BPFFilter_MalformedFailsStart(t *testing.T) {
 // TestReplay_BPFFilter_SelectsSubset replays a mixed capture with a filter and
 // confirms only matching packets are sent, the rest counted as filtered.
 func TestReplay_BPFFilter_SelectsSubset(t *testing.T) {
+	capturetest.NeedLibrary(t)
 	const (
 		dns   = 3
 		other = 2

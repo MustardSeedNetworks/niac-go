@@ -1,6 +1,7 @@
 package api
 
 import (
+	"mime"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -35,7 +36,8 @@ func TestSPAHandlerServesIndexForRoutesAndRefusesMissingAssets(t *testing.T) {
 			"current chunk is served",
 			"/assets/DevicesPage-new.js",
 			http.StatusOK,
-			"text/javascript; charset=utf-8",
+			// Windows keeps its own name for the type in the registry.
+			mime.TypeByExtension(".js"),
 			"public, max-age=31536000, immutable",
 		},
 		// The chunk a tab opened before an upgrade asks for.

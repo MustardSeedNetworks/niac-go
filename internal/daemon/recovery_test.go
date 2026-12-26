@@ -340,6 +340,10 @@ func TestStartKeepsAnUnusableRecoveryFile(t *testing.T) {
 		if _, err = os.Stat(recoveryPath); !errors.Is(err, fs.ErrNotExist) {
 			t.Errorf("the unusable file is still in the way: %v", err)
 		}
+		// The name says when; the clock of Windows moves in steps.
+		for now := time.Now().Round(0); !time.Now().Round(0).After(now); {
+			time.Sleep(time.Millisecond)
+		}
 	}
 
 	matches, err := filepath.Glob(recoveryPath + ".unusable-*")

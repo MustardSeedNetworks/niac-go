@@ -37,6 +37,7 @@ import (
 	"github.com/MustardSeedNetworks/niac-go/internal/api/ratelimit"
 	"github.com/MustardSeedNetworks/niac-go/internal/api/sse"
 	"github.com/MustardSeedNetworks/niac-go/internal/api/tokenstore"
+	"github.com/MustardSeedNetworks/niac-go/internal/capture/capturetest"
 	"github.com/MustardSeedNetworks/niac-go/internal/config"
 	"github.com/MustardSeedNetworks/niac-go/internal/library"
 	"github.com/MustardSeedNetworks/niac-go/internal/logging"
@@ -575,6 +576,7 @@ func TestHiddenScenarioFollowsItsSource(t *testing.T) {
 // A capture filter runs over the masked frames, so what it matches says nothing
 // about the bytes a read-only token is not shown.
 func TestReadOnlyCaptureFilterCannotProbe(t *testing.T) {
+	capturetest.NeedLibrary(t)
 	server := credentialServer(t)
 	handler := server.apiHandler()
 	// The first letters of plantedcommunity in the first frame, and its checksum.

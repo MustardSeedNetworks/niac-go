@@ -11,6 +11,7 @@ import (
 	"github.com/gopacket/gopacket/pcapgo"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/api"
+	"github.com/MustardSeedNetworks/niac-go/internal/capture/capturetest"
 )
 
 type discardSender struct{}
@@ -34,6 +35,7 @@ func writeEmptyPCAP(t *testing.T, path string) {
 // DTOs and the replay package's types (#2434): every request field reaches
 // the controller and every state field comes back.
 func TestReplayManagerMapsEveryField(t *testing.T) {
+	capturetest.NeedLibrary(t)
 	dir := t.TempDir()
 	pcapPath := filepath.Join(dir, "upload.pcap")
 	writeEmptyPCAP(t, pcapPath)

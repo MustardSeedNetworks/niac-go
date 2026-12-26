@@ -18,7 +18,7 @@ import (
 // start is.
 func (d *Daemon) PreflightSimulation(req api.SimulationRequest) (_ fabric.Report, err error) {
 	req = d.resolveExampleRequest(d.withDefaultBinding(req))
-	if hostErr := hostInterfaceRefusal(hostInterfaceNames, req.Interface, e2eDryRunSimulation(), true); hostErr != nil {
+	if hostErr := hostInterfaceRefusal(d.listInterfaces, req.Interface, e2eDryRunSimulation(), true); hostErr != nil {
 		refusal, ok := apierr.As(hostErr)
 		if !ok {
 			return fabric.NewReport(), hostErr

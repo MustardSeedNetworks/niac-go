@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 	"time"
 
@@ -183,6 +184,9 @@ func TestDaemon_ReloadTokens_RotatesTokenFile(t *testing.T) {
 // past 0o077 (LoadTokenFile refuses anything broader than 0o600) and
 // confirm the original token no longer unlocks /api/v1/stats.
 func TestDaemon_ReloadTokens_RefusesTheTokensOfABadFile(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows judges ACLs, not mode bits")
+	}
 	tmpDir := t.TempDir()
 	const originalToken = "kept-after-bad-reload-0123456789-0123456789"
 

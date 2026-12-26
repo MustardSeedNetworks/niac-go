@@ -130,7 +130,7 @@ func TestHandleSimulationStartReportsTopologyDiagnostics(t *testing.T) {
 		},
 	}
 	server := &Server{daemon: &preflightDaemon{startErr: fabric.NewUnsafeTopologyError(diagnostics)}}
-	req := httptest.NewRequest(http.MethodPost, "/api/v1/simulation", strings.NewReader(`{
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/simulation", startBody(`{
   "interface":"eth0",
   "configPath":"/etc/niac.yaml"
 }`))
@@ -250,7 +250,7 @@ func TestHandleSimulationStartReportsSemanticFindings(t *testing.T) {
 	// The daemon wraps it exactly this way in loadValidSimulationConfig.
 	wrapped := fmt.Errorf("%w: %w", errors.New("simulation configuration failed semantic validation"), listErr)
 	server := &Server{daemon: &preflightDaemon{startErr: wrapped}}
-	req := httptest.NewRequest(http.MethodPost, "/api/v1/simulation", strings.NewReader(`{
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/simulation", startBody(`{
   "interface":"eth0",
   "configPath":"/etc/niac.yaml"
 }`))

@@ -6,9 +6,12 @@ import (
 
 	"github.com/gopacket/gopacket/layers"
 	"github.com/gopacket/gopacket/pcap"
+
+	"github.com/MustardSeedNetworks/niac-go/internal/capture/capturetest"
 )
 
 func TestBPFCompiledProgramsRemainIndependent(t *testing.T) {
+	capturetest.NeedLibrary(t)
 	vm, err := compileBPFVM(layers.LinkTypeEthernet, "udp port 53")
 	if err != nil {
 		t.Fatal(err)
@@ -35,6 +38,7 @@ func assertBPFCompileCycle(t *testing.T) {
 }
 
 func TestBPFCompilerPreservesCaptureLinkType(t *testing.T) {
+	capturetest.NeedLibrary(t)
 	for _, linkType := range []layers.LinkType{layers.LinkTypeEthernet, layers.LinkTypeLinuxSLL} {
 		t.Run(linkType.String(), func(t *testing.T) {
 			vm, err := compileBPFVM(linkType, "arp")
@@ -70,6 +74,7 @@ func TestBPFCompilerRejectsUnknownLinkType(t *testing.T) {
 }
 
 func TestBPFCompilerConcurrentCompiles(t *testing.T) {
+	capturetest.NeedLibrary(t)
 	t.Parallel()
 	t.Log(pcap.Version())
 	for i := range 32 {

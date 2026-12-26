@@ -5,6 +5,7 @@ package api
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
 	"log/slog"
@@ -12,6 +13,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -28,6 +30,7 @@ import (
 	"github.com/MustardSeedNetworks/niac-go/internal/api/account"
 	"github.com/MustardSeedNetworks/niac-go/internal/api/ratelimit"
 	"github.com/MustardSeedNetworks/niac-go/internal/api/tokenstore"
+	"github.com/MustardSeedNetworks/niac-go/internal/securedirtest"
 )
 
 const accountTestPassword = "correct horse battery staple 42"
@@ -41,7 +44,8 @@ func TestMain(m *testing.M) {
 
 // runIsolated runs the package's tests against a content library of their
 // own: a test server built with no LibraryRoot opens the default one, which on
-// a developer's machine is their real library.
+// a developer's machine is their real library, and one built with no CertDir
+// takes the installed service's, which Windows even makes for it.
 func runIsolated(m *testing.M) int {
 	root, err := os.MkdirTemp("", "niac-api-library-")
 	if err != nil {
@@ -49,11 +53,14 @@ func runIsolated(m *testing.M) int {
 		return 1
 	}
 	defer os.RemoveAll(root)
-	if err = os.Setenv("NIAC_LIBRARY_ROOT", root); err != nil {
-		fmt.Fprintln(os.Stderr, "isolate test library root:", err)
+	if err = errors.Join(
+		os.Setenv("NIAC_LIBRARY_ROOT", root),
+		os.Setenv(CertDirEnv, filepath.Join(root, "certs")),
+	); err != nil {
+		fmt.Fprintln(os.Stderr, "isolate the test directories:", err)
 		return 1
 	}
-	return m.Run()
+	return securedirtest.RunAdminOnly(m)
 }
 
 // accountHarness is a server with the human login open under a temporary

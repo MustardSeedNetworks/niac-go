@@ -15,6 +15,8 @@ import (
 	"github.com/gopacket/gopacket"
 	"github.com/gopacket/gopacket/layers"
 	"github.com/gopacket/gopacket/pcap"
+
+	"github.com/MustardSeedNetworks/niac-go/internal/capture/capturetest"
 )
 
 // TestRateLimiter_NewRateLimiter tests rate limiter creation.
@@ -221,8 +223,9 @@ func TestRateLimiter_ConcurrentWait(t *testing.T) {
 
 // TestInterfaceExists tests interface existence check.
 func TestInterfaceExists(t *testing.T) {
+	capturetest.NeedLibrary(t)
 	// Test with loopback interface (should exist on all systems)
-	loopbackNames := []string{"lo", "lo0", "Loopback"}
+	loopbackNames := []string{"lo", "lo0", "Loopback", `\Device\NPF_Loopback`}
 
 	if !slices.ContainsFunc(loopbackNames, InterfaceExists) {
 		t.Fatal("no loopback interface found; every host this suite runs on has one")
@@ -238,6 +241,7 @@ func TestInterfaceExists_NonExistent(t *testing.T) {
 
 // TestGetInterface tests getting interface information.
 func TestGetInterface(t *testing.T) {
+	capturetest.NeedLibrary(t)
 	// Get list of interfaces first
 	devices, err := pcap.FindAllDevs()
 	if err != nil {
@@ -275,6 +279,7 @@ func TestGetInterface_NonExistent(t *testing.T) {
 
 // TestListInterfaces asserts the listing names every interface libpcap reports.
 func TestListInterfaces(t *testing.T) {
+	capturetest.NeedLibrary(t)
 	devices, err := pcap.FindAllDevs()
 	if err != nil {
 		t.Fatalf("cannot enumerate interfaces: %v", err)

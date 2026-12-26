@@ -136,7 +136,7 @@ func TestSimulationStartRefusals(t *testing.T) {
 			logs := captureLogs(t)
 			server := &Server{daemon: &preflightDaemon{startErr: tt.err}}
 			req := httptest.NewRequest(http.MethodPost, "/api/v1/simulation",
-				strings.NewReader(`{"interface":"feth0","scenarioName":"basic-network"}`))
+				startBody(`{"interface":"eth0","scenarioName":"basic-network"}`))
 			rec := httptest.NewRecorder()
 
 			admitted(server.handleSimulationStart)(rec, req)
@@ -161,7 +161,7 @@ func TestSimulationPreflightRefusalsMatchStart(t *testing.T) {
 		err: fmt.Errorf("%w: behaviour target core-1 does not exist", ErrSimulationConfigInvalid),
 	}}
 	req := httptest.NewRequest(http.MethodPost, "/api/v1/simulation/preflight",
-		strings.NewReader(`{"interface":"eth0","configData":"devices: []"}`))
+		startBody(`{"interface":"eth0","configData":"devices: []"}`))
 	rec := httptest.NewRecorder()
 
 	admitted(server.handleSimulationPreflight)(rec, req)
@@ -186,7 +186,7 @@ func TestRefusalLogCarriesNoUnscrubbedCause(t *testing.T) {
 		fmt.Errorf("load: device core rejected %s", secret),
 		apierr.ConfigInvalid, "The configuration is invalid.", "Fix it.")}}
 	req := httptest.NewRequest(http.MethodPost, "/api/v1/simulation",
-		strings.NewReader(`{"interface":"eth0","scenarioName":"basic-network"}`))
+		startBody(`{"interface":"eth0","scenarioName":"basic-network"}`))
 	rec := httptest.NewRecorder()
 
 	admitted(server.handleSimulationStart)(rec, req)
@@ -278,7 +278,7 @@ func TestNotApprovedRefusalLogsTheScrubbedCause(t *testing.T) {
 	rec := httptest.NewRecorder()
 
 	admitted(server.handleSimulationStart)(rec, httptest.NewRequest(http.MethodPost, "/api/v1/simulation",
-		strings.NewReader(`{"interface":"feth0","scenarioName":"basic-network"}`)))
+		startBody(`{"interface":"eth0","scenarioName":"basic-network"}`)))
 
 	body := assertRefusal(t, rec, http.StatusForbidden, apierr.InterfaceNotApproved, "not approved",
 		"niac attachment-policy add feth0=direct")

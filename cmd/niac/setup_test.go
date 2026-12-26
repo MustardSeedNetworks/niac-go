@@ -36,17 +36,27 @@ func runSetupCmd(t *testing.T, stdin string, args ...string) (string, error) {
 	return out.String(), err
 }
 
-func storedAccount(t *testing.T, dataDir string) credstore.Account {
+// openStore opens the store as a command run by this user does.
+func openStore(t *testing.T, dataDir string) *credstore.Store {
 	t.Helper()
 	canonical, err := filepath.EvalSymlinks(dataDir)
 	if err != nil {
 		t.Fatal(err)
 	}
-	store, err := credstore.Open(account.DirsUnder(canonical).Store, credstore.Options{})
+	trust, err := credstore.ProcessTrust()
 	if err != nil {
 		t.Fatal(err)
 	}
-	acct, err := store.Account()
+	store, err := credstore.Open(account.DirsUnder(canonical).Store, credstore.Options{Trust: trust})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return store
+}
+
+func storedAccount(t *testing.T, dataDir string) credstore.Account {
+	t.Helper()
+	acct, err := openStore(t, dataDir).Account()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -286,11 +296,7 @@ func TestSetupCommandCreatesNoAccountWhenTheCodeStays(t *testing.T) {
 	if strings.Contains(out, "Password") {
 		t.Errorf("a refused setup printed %q", out)
 	}
-	store, err := credstore.Open(account.DirsUnder(dir).Store, credstore.Options{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err = store.Account(); !errors.Is(err, credstore.ErrUnclaimed) {
+	if _, err = openStore(t, dir).Account(); !errors.Is(err, credstore.ErrUnclaimed) {
 		t.Fatalf("Account = %v, want none", err)
 	}
 

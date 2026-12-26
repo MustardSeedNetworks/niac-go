@@ -363,7 +363,7 @@ func TestNothingStartsOnHalfReplacedData(t *testing.T) {
 	}
 	for name, run := range commands {
 		err := run()
-		if !errors.Is(err, update.ErrStateMixed) || !strings.Contains(err.Error(), "sudo niac update") {
+		if !errors.Is(err, update.ErrStateMixed) || !strings.Contains(err.Error(), "niac update") {
 			t.Errorf("%s = %v, want the refusal and the command that finishes the update", name, err)
 		}
 	}

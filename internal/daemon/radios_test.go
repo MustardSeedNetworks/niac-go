@@ -94,6 +94,7 @@ func radioTestDaemon(t *testing.T, more ...fabric.PhysicalAttachmentPolicy) *Dae
 		t.Fatal(err)
 	}
 	daemon.checkRadio = func(context.Context, string) error { return nil }
+	daemon.listInterfaces = netInterfaceNames
 	return daemon
 }
 

@@ -10,6 +10,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/MustardSeedNetworks/niac-go/internal/capture/capturetest"
 )
 
 // wireReplay answers every call with one fixed state and records the request
@@ -135,6 +137,7 @@ func TestReplayEndpointsWireShape(t *testing.T) {
 }
 
 func TestReplayStartWireShape(t *testing.T) {
+	capturetest.NeedLibrary(t)
 	server, configPath := newTestServer(t)
 	configDir := filepath.Dir(configPath)
 	pcapPath := filepath.Join(configDir, "demo.pcap")

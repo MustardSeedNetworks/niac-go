@@ -414,7 +414,7 @@ func TestDraftPersistenceUsesPrivateFilesAndNoTemporaryResidue(t *testing.T) {
 	if err != nil {
 		t.Fatalf("draft Info() error = %v", err)
 	}
-	if got := info.Mode().Perm(); got != 0o600 {
+	if got := info.Mode().Perm(); got != 0o600 && runtime.GOOS != "windows" {
 		t.Fatalf("draft mode = %o, want 600", got)
 	}
 }

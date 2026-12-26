@@ -5,13 +5,14 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/MustardSeedNetworks/niac-go/internal/capture/capturetest"
 	"github.com/MustardSeedNetworks/niac-go/internal/fabric"
 	"github.com/MustardSeedNetworks/niac-go/internal/scenario"
 )
 
 func TestValidateSimulationRequestRejectsOversizedConfig(t *testing.T) {
 	errs := validateSimulationRequest(SimulationRequest{
-		Interface:  "eth0",
+		Interface:  hostInterface(),
 		ConfigData: strings.Repeat("x", MaxScenarioConfigSize+1),
 	})
 	if len(errs) != 1 || errs[0].Field != "config_data" {
@@ -28,7 +29,7 @@ func TestValidateSimulationRequestAcceptsEnterpriseScalePack(t *testing.T) {
 		t.Fatalf("enterprise scale config = %d bytes, want regression fixture above old limit", len(generated.YAML))
 	}
 	errs := validateSimulationRequest(SimulationRequest{
-		SessionID: "enterprise-scale", Interface: "eth0", ConfigData: string(generated.YAML),
+		SessionID: "enterprise-scale", Interface: hostInterface(), ConfigData: string(generated.YAML),
 	})
 	if len(errs) != 0 {
 		t.Fatalf("validation errors = %+v", errs)
@@ -37,14 +38,14 @@ func TestValidateSimulationRequestAcceptsEnterpriseScalePack(t *testing.T) {
 
 func TestValidateSimulationRequestSessionID(t *testing.T) {
 	for _, value := range []string{"hospital", "warehouse-201", "scenario-299"} {
-		if errs := validateSimulationRequest(SimulationRequest{Interface: "eth0", SessionID: value}); len(
+		if errs := validateSimulationRequest(SimulationRequest{Interface: hostInterface(), SessionID: value}); len(
 			errs,
 		) != 0 {
 			t.Fatalf("session ID %q errors = %+v", value, errs)
 		}
 	}
 	for _, value := range []string{"Hospital", "hospital_200", "-hospital", "hospital-", strings.Repeat("a", 41)} {
-		errs := validateSimulationRequest(SimulationRequest{Interface: "eth0", SessionID: value})
+		errs := validateSimulationRequest(SimulationRequest{Interface: hostInterface(), SessionID: value})
 		if len(errs) != 1 || errs[0].Field != "sessionId" {
 			t.Fatalf("session ID %q errors = %+v, want sessionId error", value, errs)
 		}
@@ -53,7 +54,7 @@ func TestValidateSimulationRequestSessionID(t *testing.T) {
 
 func TestValidateSimulationStartRequiresSessionIDForTrunk(t *testing.T) {
 	errs := validateSimulationStartRequest(SimulationRequest{
-		Interface: "eth0", ConfigData: "devices: []", AttachmentMode: fabric.ModeTrunk,
+		Interface: hostInterface(), ConfigData: "devices: []", AttachmentMode: fabric.ModeTrunk,
 	})
 	if len(errs) != 1 || errs[0].Field != "sessionId" {
 		t.Fatalf("validation errors = %+v, want sessionId error", errs)
@@ -315,7 +316,7 @@ func TestIsValidInterfaceChar(t *testing.T) {
 	}
 }
 
-func TestValidateInterfaceName(t *testing.T) {
+func TestValidateUnixInterfaceName(t *testing.T) {
 	tests := []struct {
 		name    string
 		iface   string
@@ -338,12 +339,12 @@ func TestValidateInterfaceName(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got := validateInterfaceName(tt.iface)
+			got := validateUnixInterfaceName(tt.iface)
 			if tt.wantErr && got == nil {
-				t.Errorf("validateInterfaceName(%q) = nil, want error", tt.iface)
+				t.Errorf("validateUnixInterfaceName(%q) = nil, want error", tt.iface)
 			}
 			if !tt.wantErr && got != nil {
-				t.Errorf("validateInterfaceName(%q) = %v, want nil", tt.iface, got)
+				t.Errorf("validateUnixInterfaceName(%q) = %v, want nil", tt.iface, got)
 			}
 		})
 	}
@@ -472,6 +473,7 @@ func TestValidateReplayRequest_LoopCount(t *testing.T) {
 }
 
 func TestValidateReplayRequest_BPFFilter(t *testing.T) {
+	capturetest.NeedLibrary(t)
 	tests := []struct {
 		name     string
 		req      ReplayRequest
@@ -541,19 +543,19 @@ func TestValidateInterfaceNameOnWindowsAcceptsCaptureDevices(t *testing.T) {
 }
 
 func TestValidateSimulationRequestRadios(t *testing.T) {
-	good := RadioBinding{Device: "ap-1", Interface: "Dot11Radio0", HostInterface: "wlan1"}
+	good := RadioBinding{Device: "ap-1", Interface: "Dot11Radio0", HostInterface: hostInterface()}
 	for name, test := range map[string]struct {
 		radios []RadioBinding
 		field  string
 	}{
 		"assigned":       {[]RadioBinding{good}, ""},
-		"no device":      {[]RadioBinding{good, {Interface: "Dot11Radio0", HostInterface: "wlan1"}}, "radios[1]"},
+		"no device":      {[]RadioBinding{good, {Interface: "Dot11Radio0", HostInterface: hostInterface()}}, "radios[1]"},
 		"no adapter":     {[]RadioBinding{{Device: "ap-1", Interface: "Dot11Radio0"}}, "radios[0]"},
 		"unsafe adapter": {[]RadioBinding{{Device: "a", Interface: "b", HostInterface: "wlan0;id"}}, "radios[0].hostInterface"},
 		"too many":       {make([]RadioBinding, maxRadioBindings+1), "radios"},
 	} {
 		t.Run(name, func(t *testing.T) {
-			errs := validateSimulationRequest(SimulationRequest{Interface: "eth0", Radios: test.radios})
+			errs := validateSimulationRequest(SimulationRequest{Interface: hostInterface(), Radios: test.radios})
 			if test.field == "" {
 				if len(errs) != 0 {
 					t.Errorf("errors = %v", errs)

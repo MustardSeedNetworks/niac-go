@@ -117,6 +117,7 @@ jobs:
         windows_go:
           - '**/*_windows.go'
           - '**/*_windows*_test.go'
+          - 'scripts/windows-*'
         backend:
           - '**/*.go'
           - 'internal/library/starter/**'
@@ -260,9 +261,8 @@ jobs:
   # and policy scripts, the windows cross-build, tests, and the coverage
   # floor. macOS builds, vets, and race-tests the install-ca certificate search, native BPF compilation,
   # the affected replay callers, and recording readers. Windows
-  # builds with CGO_ENABLED=0 and runs listener, packet-decode, recording-reader,
-  # and recovery tests that do not need Npcap. A full `go test` on that runner
-  # fails on a missing wpcap.dll. Both native jobs stay off pull_request
+  # builds with CGO_ENABLED=0 and tests every package. Tests that need Npcap
+  # skip themselves; scripts/windows-skips.txt names them. Both native jobs stay off pull_request
   # (skip-native-on-pull-request defaults true). The merge queue still runs
   # them, because changes forces every filter true there.
   #
@@ -298,19 +298,14 @@ jobs:
         go test -race ./internal/api ./internal/daemon -run '^(TestValidateReplayRequest_BPFFilter|TestReplayManagerMapsEveryField)$'
         go test -race ./internal/protocols/snmp -run '^TestRecording'
         ./scripts/test-macos-untrust.sh
-      windows-build-command: go build ./internal/api/...
-      windows-vet-only-command: go vet ./internal/api/...
+      windows-build-command: go build ./...
+      windows-vet-only-command: go vet ./...
+      # The last two change the machine: they make the installed service's
+      # folder and switch router discovery, which it sets back.
       windows-test-command: |
-        go test ./internal/api/ -run '^TestStartServesHTTP2AndRedirectsPlaintext$' -v
-        go test ./internal/tokenfile/ -count=1 -v
+        ./scripts/windows-tests.sh
         NIAC_TEST_INSTALLED=1 go test ./cmd/niac/ -run 'InstalledLibrary|ResolveCommandDataDir' -count=1 -v
-        go test ./cmd/niac/ -run '^TestHelpNamesOnlyCommandsThatExist$' -count=1 -v
-        go test ./internal/packetdecode/ -v
-        go test ./internal/config/
         NIAC_TEST_ROUTER_DISCOVERY=1 go test ./internal/daemon/ -run '^TestHostAcceptsRouterAdvertisements' -count=1 -v
-        go test ./internal/updatepolicy/ -run 'Token|LeavesTheLog|Password|Passkey|Setup|CutShort' -count=1 -v
-        go test ./internal/protocols/snmp -run '^TestRecording' -v
-        go test ./internal/daemon/ -run 'Test(StateWriteCannotTraverseOutsideRoot|InlineFinishRetainsOriginalDirectoryCapability|RuntimeCleanupCannotFollowEscapedDirectory)$' -count=1 -v
       # ripgrep comes with the fleet CI image the Linux leg runs in.
       pre-command: |
         go mod download

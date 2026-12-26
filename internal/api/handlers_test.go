@@ -17,6 +17,7 @@ import (
 	"github.com/MustardSeedNetworks/roots/pkg/csrf"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/capture"
+	"github.com/MustardSeedNetworks/niac-go/internal/capture/capturetest"
 	"github.com/MustardSeedNetworks/niac-go/internal/config"
 	"github.com/MustardSeedNetworks/niac-go/internal/logging"
 	"github.com/MustardSeedNetworks/niac-go/internal/protocols"
@@ -157,6 +158,7 @@ func TestHandleHistory(t *testing.T) {
 }
 
 func TestHandleInterfaces(t *testing.T) {
+	capturetest.NeedLibrary(t)
 	server, _ := createTestServer(t)
 
 	req := httptest.NewRequest(http.MethodGet, "/api/v1/interfaces", nil)
@@ -177,6 +179,7 @@ func TestHandleInterfaces(t *testing.T) {
 // than on the caller. Which NIC a session runs on belongs to that session's
 // summary in GET /api/v1/sessions.
 func TestHandleInterfacesCarriesNoSessionState(t *testing.T) {
+	capturetest.NeedLibrary(t)
 	server, _ := createTestServer(t)
 	server.configMu.Lock()
 	server.cfg.Interface = "eth0"

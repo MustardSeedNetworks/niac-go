@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"os"
 	"testing"
+
+	"github.com/MustardSeedNetworks/niac-go/internal/securedirtest"
 )
 
 // commandEnv makes the test binary run its arguments as the niac command, in a
@@ -32,5 +34,5 @@ func runIsolated(m *testing.M) int {
 		fmt.Fprintln(os.Stderr, "isolate test library root:", err)
 		return 1
 	}
-	return m.Run()
+	return securedirtest.RunAdminOnly(m)
 }

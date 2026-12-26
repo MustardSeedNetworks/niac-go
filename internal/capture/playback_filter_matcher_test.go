@@ -1,6 +1,10 @@
 package capture
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/MustardSeedNetworks/niac-go/internal/capture/capturetest"
+)
 
 // arpFrame returns a minimal Ethernet frame carrying EtherType 0x0806.
 func arpFrame() []byte {
@@ -25,6 +29,7 @@ func TestNewEthernetMatcherWithNoExpressionPassesEverything(t *testing.T) {
 }
 
 func TestNewEthernetMatcherSelectsByProtocol(t *testing.T) {
+	capturetest.NeedLibrary(t)
 	match, err := NewEthernetMatcher("arp")
 	if err != nil {
 		t.Fatalf("NewEthernetMatcher: %v", err)

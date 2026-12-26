@@ -13,6 +13,7 @@ import (
 
 	"github.com/gopacket/gopacket/pcapgo"
 
+	"github.com/MustardSeedNetworks/niac-go/internal/capture/capturetest"
 	"github.com/MustardSeedNetworks/niac-go/internal/capturering"
 	"github.com/MustardSeedNetworks/niac-go/internal/config"
 	"github.com/MustardSeedNetworks/niac-go/internal/protocols"
@@ -99,6 +100,7 @@ func TestSessionCaptureExportWritesThePcapngTheRingHolds(t *testing.T) {
 }
 
 func TestSessionCaptureExportAppliesTheBPFFilter(t *testing.T) {
+	capturetest.NeedLibrary(t)
 	server := serverWithCapture(t, [][]byte{
 		ethFrame(0x0806, 1), ethFrame(0x0800, 2), ethFrame(0x0806, 3),
 	})
@@ -134,6 +136,7 @@ func TestSessionCaptureExportLastKeepsTheNewestFrames(t *testing.T) {
 }
 
 func TestSessionCaptureExportRejectsABadFilterBeforeWritingAnyBody(t *testing.T) {
+	capturetest.NeedLibrary(t)
 	server := serverWithCapture(t, [][]byte{ethFrame(0x0806, 1)})
 
 	recorder := exportRequest(t, server, "/api/v1/sessions/hospital/capture/export?filter=nonsense%20%26%26")
