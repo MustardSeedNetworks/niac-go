@@ -65,3 +65,55 @@ func TestStartDuringRecoveryDoesNotReplaceASavedSession(t *testing.T) {
 		t.Errorf("status after recovery = %+v, want the three saved sessions", status.Recovery)
 	}
 }
+
+// A shutdown that arrives while the saved sessions are coming back starts no
+// further one and loses none: the next start brings all of them back.
+func TestShutdownDuringRecoveryKeepsTheSavedSessions(t *testing.T) {
+	t.Setenv(e2eDryRunEnv, "true")
+	t.Setenv("NIAC_CONFIGS_DIR", t.TempDir())
+	recoveryPath := filepath.Join(t.TempDir(), activeSimulationFileName)
+	first := recoveryTestDaemon(t, recoveryPath)
+	hosts := map[string]string{"a": "recovery0", "b": "recovery1", "c": "en16"}
+	for id, host := range hosts {
+		request := api.SimulationRequest{SessionID: id, Interface: host, ConfigData: validRecoveryConfig}
+		if err := first.StartSimulation(request); err != nil {
+			t.Fatal(err)
+		}
+	}
+	first.stopAllSimulations()
+
+	second := recoveryTestDaemon(t, recoveryPath)
+	shutdown := make(chan error, 1)
+	started := 0
+	start := second.startSimulation
+	second.startSimulation = func(
+		host string, cfg *config.Config, topology *fabric.Topology, dryRun bool, debugLevel int,
+		restore restoreRuntimeState,
+	) (simulationResources, error) {
+		started++
+		go func() { shutdown <- second.Shutdown(context.WithoutCancel(t.Context())) }()
+		for !second.stopping.Load() {
+			time.Sleep(time.Millisecond)
+		}
+		return start(host, cfg, topology, dryRun, debugLevel, restore)
+	}
+	second.recoverActiveSimulation()
+	if err := <-shutdown; err != nil {
+		t.Fatal(err)
+	}
+	if started != 1 {
+		t.Errorf("%d sessions were started, want 1", started)
+	}
+	if running := second.GetStatus().Sessions; len(running) != 0 {
+		t.Errorf("sessions after the shutdown = %+v, want none", running)
+	}
+
+	third := recoveryTestDaemon(t, recoveryPath)
+	third.recoverActiveSimulation()
+	t.Cleanup(third.stopAllSimulations)
+	for id := range hosts {
+		if third.sessions.get(id) == nil {
+			t.Errorf("session %q did not come back at the next start", id)
+		}
+	}
+}
