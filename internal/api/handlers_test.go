@@ -169,7 +169,10 @@ func TestHandleDevicesDuringReloads(t *testing.T) {
 			case <-done:
 				return
 			default:
-				server.handleDevices(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/api/v1/devices", nil))
+				server.handleDevices(
+					httptest.NewRecorder(),
+					httptest.NewRequest(http.MethodGet, "/api/v1/devices", nil),
+				)
 			}
 		}
 	})
