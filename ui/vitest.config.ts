@@ -35,6 +35,7 @@ process.env.NODE_OPTIONS = [process.env.NODE_OPTIONS, '--no-experimental-webstor
   .join(' ');
 
 const BROWSER_MATRIX = 'src/test/browserMatrix.test.ts';
+const CLASS_NAMES = 'src/test/classNames.test.ts';
 
 export default defineConfig({
   plugins: [react()],
@@ -61,7 +62,7 @@ export default defineConfig({
           name: 'app',
           setupFiles: ['./src/test/setup.ts'],
           include: ['src/**/*.{test,spec}.{ts,tsx}'],
-          exclude: [BROWSER_MATRIX],
+          exclude: [BROWSER_MATRIX, CLASS_NAMES],
         },
       },
       {
@@ -73,6 +74,17 @@ export default defineConfig({
           environment: 'node',
           pool: 'threads',
           include: [BROWSER_MATRIX],
+        },
+      },
+      {
+        // Reads the CSS the build makes. Tailwind loads only outside the app's
+        // browser environment.
+        extends: true,
+        test: {
+          name: 'class-names',
+          environment: 'node',
+          pool: 'threads',
+          include: [CLASS_NAMES],
         },
       },
     ],
