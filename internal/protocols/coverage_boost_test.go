@@ -1077,7 +1077,7 @@ func TestSTPGetSTPParams(t *testing.T) {
 	device2 := &config.Device{
 		Name: "custom",
 		STPConfig: &config.STPConfig{
-			BridgePriority: 4096,
+			BridgePriority: new(uint16(4096)),
 			HelloTime:      1,
 			MaxAge:         10,
 			ForwardDelay:   5,

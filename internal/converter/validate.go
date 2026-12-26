@@ -44,8 +44,13 @@ func yamlFieldName(field reflect.StructField) string {
 	return name
 }
 
-func validateConfigStruct(cfg *Config) error {
-	err := configValidator.Struct(cfg)
+// ValidateStp checks one spanning-tree block as loading a document does.
+func ValidateStp(stp *StpConfig) error {
+	return validateConfigStruct(stp)
+}
+
+func validateConfigStruct(block any) error {
+	err := configValidator.Struct(block)
 	if err == nil {
 		return nil
 	}
@@ -79,6 +84,9 @@ func formatFieldError(fe validator.FieldError) string {
 	case "mac":
 		return fmt.Sprintf("%s: %q is not a valid MAC address", fe.Namespace(), fe.Value())
 	case "oneof":
+		if _, text := fe.Value().(string); !text {
+			return fmt.Sprintf("%s: %v is not one of [%s]", fe.Namespace(), fe.Value(), fe.Param())
+		}
 		return fmt.Sprintf("%s: %q is not one of [%s]", fe.Namespace(), fe.Value(), fe.Param())
 	case "gte", "lte", "gt", "lt":
 		return fmt.Sprintf("%s: %v fails rule %s=%s", fe.Namespace(), fe.Value(), fe.Tag(), fe.Param())

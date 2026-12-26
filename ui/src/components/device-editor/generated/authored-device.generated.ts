@@ -182,11 +182,11 @@ export interface AuthoredDevice {
     };
   readonly stp?: {
       readonly enabled?: boolean;
-      readonly bridge_priority?: number;
+      readonly bridge_priority?: 0 | 4096 | 8192 | 12288 | 16384 | 20480 | 24576 | 28672 | 32768 | 36864 | 40960 | 45056 | 49152 | 53248 | 57344 | 61440;
       readonly hello_time?: number;
       readonly max_age?: number;
       readonly forward_delay?: number;
-      readonly version?: string;
+      readonly version?: 'stp' | 'rstp' | 'mstp';
     };
   readonly poe?: {
       readonly budget_watts?: number;

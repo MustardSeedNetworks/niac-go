@@ -322,7 +322,7 @@ export interface FieldDescriptor {
   readonly title: string;
   readonly kind: FieldKind;
   readonly description?: string;
-  readonly options?: readonly string[];
+  readonly options?: readonly (string | number)[];
   readonly itemKind?: string;
   readonly minimum?: number;
   readonly maximum?: number;
@@ -363,7 +363,9 @@ def ts_type(field: dict, indent: str) -> str:
     """The TypeScript type for one field descriptor."""
     kind = field["kind"]
     if kind == "enum":
-        return " | ".join(f"'{option}'" for option in field["options"])
+        return " | ".join(
+            str(option) if isinstance(option, int) else f"'{option}'" for option in field["options"]
+        )
     if kind == "map":
         return "Record<string, string>"
     if kind == "scalarList":

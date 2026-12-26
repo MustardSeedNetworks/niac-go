@@ -10,7 +10,6 @@ import (
 
 	"github.com/MustardSeedNetworks/niac-go/internal/config"
 	"github.com/MustardSeedNetworks/niac-go/internal/logging"
-	"github.com/MustardSeedNetworks/niac-go/internal/safeconv"
 )
 
 // STP constants.
@@ -25,6 +24,7 @@ const (
 // BPDU types.
 const (
 	BPDUTypeConfig = 0x00
+	BPDUTypeRST    = 0x02 // Rapid and Multiple Spanning Tree
 	BPDUTypeTCN    = 0x80 // Topology Change Notification
 )
 
@@ -37,20 +37,12 @@ const (
 	STPStateForwarding = 4
 )
 
-// STP port roles (RSTP).
-const (
-	STPRoleUnknown    = 0
-	STPRoleAlternate  = 1
-	STPRoleBackup     = 2
-	STPRoleRoot       = 3
-	STPRoleDesignated = 4
-)
-
 // BPDU flags.
 const (
 	BPDUFlagTopologyChange    = 0x01
 	BPDUFlagProposal          = 0x02
 	BPDUFlagPortRoleShift     = 2 // 2 bits for port role
+	BPDUPortRoleDesignated    = 3
 	BPDUFlagLearning          = 0x10
 	BPDUFlagForwarding        = 0x20
 	BPDUFlagAgreement         = 0x40
@@ -68,27 +60,10 @@ const (
 // times are whole seconds.
 const stpOriginationTick = time.Second
 
-// STP encoding constants.
 const (
-	stpMinPacketSize    = 38     // Minimum STP packet size (Ethernet + LLC + BPDU)
-	stpMinConfigBPDU    = 35     // Minimum Configuration BPDU size
-	stpBPDUBufCap       = 64     // BPDU buffer capacity
-	stpLLCDSAP          = 0x42   // LLC DSAP for STP
-	stpLLCSSAP          = 0x42   // LLC SSAP for STP
-	stpLLCControl       = 0x03   // LLC Control field
-	stpDefaultPortID    = 0x8001 // Default port ID (priority 128, port 1)
-	stpTimerScale       = 256    // Timer scaling factor (1/256ths of second)
-	stpPaddingByte      = 0x00   // Padding byte
-	stpBridgeIDShift56  = 56     // Bridge ID bit shift
-	stpBridgeIDShift48  = 48     // Bridge ID bit shift
-	stpBridgeIDShift40  = 40     // Bridge ID bit shift
-	stpBridgeIDShift32  = 32     // Bridge ID bit shift
-	stpBridgeIDShift24  = 24     // Bridge ID bit shift
-	stpBridgeIDShift16  = 16     // Bridge ID bit shift
-	stpBridgeIDShift8   = 8      // Bridge ID bit shift
-	stpDefaultBridgePri = 32768  // Default STP bridge priority
-	stpMACBytesShift    = 8      // Bit shift multiplier for MAC byte positions
-	stpLLCBPDULength    = 0x26   // LLC + BPDU length (38 bytes)
+	stpMinPacketSize  = 38 // Ethernet + LLC + BPDU
+	stpMinConfigBPDU  = 35
+	stpMinFrameLength = 64
 )
 
 // STPHandler handles Spanning Tree Protocol packets.
@@ -97,28 +72,18 @@ type STPHandler struct {
 	stack *Stack
 
 	debugLevel int
-
-	// Defaults for a device that authors no value of its own.
-	bridgePriority uint16
-	helloTime      uint16
-	maxAge         uint16
-	forwardDelay   uint16
 }
 
 // NewSTPHandler creates a new STP handler.
 func NewSTPHandler(stack *Stack, debugLevel int) *STPHandler {
 	return &STPHandler{
-		stack:          stack,
-		debugLevel:     debugLevel,
-		bridgePriority: stpDefaultBridgePri, // Default priority
-		helloTime:      DefaultHelloTime,
-		maxAge:         DefaultMaxAge,
-		forwardDelay:   DefaultForwardDelay,
+		stack:      stack,
+		debugLevel: debugLevel,
 	}
 }
 
-// originate sends Configuration BPDUs from every STP-enabled device, each at
-// its own hello time, until ctx ends. The stack runs it as a supervised worker.
+// originate sends BPDUs from every STP-enabled device, each at the hello
+// time of its root, until ctx ends. The stack runs it as a supervised worker.
 func (h *STPHandler) originate(ctx context.Context) error {
 	due := h.sendDueBPDUs(time.Now(), nil)
 	ticker := time.NewTicker(stpOriginationTick)
@@ -155,7 +120,7 @@ func (h *STPHandler) sendDueBPDUs(now time.Time, due map[*config.Device]time.Tim
 		if err := h.SendConfigBPDU(device); err != nil && h.debugLevel >= DebugLevelInfo {
 			logging.Debugf("STP: BPDU from %s not sent: %v", device.Name, err)
 		}
-		hello := time.Duration(h.getSTPParams(device).helloTime) * time.Second
+		hello := time.Duration(h.position(device).timers.hello) * time.Second
 		if !scheduled || now.Sub(at) >= hello {
 			at = now
 		}
@@ -215,7 +180,7 @@ func (h *STPHandler) HandlePacket(pkt *Packet) {
 	}
 
 	switch bpduType {
-	case BPDUTypeConfig:
+	case BPDUTypeConfig, BPDUTypeRST:
 		h.handleConfigBPDU(pkt, offset)
 	case BPDUTypeTCN:
 		h.handleTCN(pkt)
@@ -226,7 +191,8 @@ func (h *STPHandler) HandlePacket(pkt *Packet) {
 	}
 }
 
-// handleConfigBPDU processes a Configuration BPDU.
+// handleConfigBPDU processes a Configuration BPDU, or an RST or MST one, which
+// begins with the same fields.
 func (h *STPHandler) handleConfigBPDU(pkt *Packet, offset int) {
 	data := pkt.Buffer[offset:]
 
@@ -274,108 +240,7 @@ func (h *STPHandler) handleTCN(pkt *Packet) {
 	// For simulation, we just log it
 }
 
-// stpParams holds the STP configuration parameters for a BPDU.
-type stpParams struct {
-	bridgePriority uint16
-	helloTime      uint16
-	maxAge         uint16
-	forwardDelay   uint16
-}
-
-// getSTPParams extracts STP parameters from device config with defaults from handler.
-func (h *STPHandler) getSTPParams(device *config.Device) stpParams {
-	h.mu.RLock()
-	p := stpParams{
-		bridgePriority: h.bridgePriority,
-		helloTime:      h.helloTime,
-		maxAge:         h.maxAge,
-		forwardDelay:   h.forwardDelay,
-	}
-	h.mu.RUnlock()
-
-	if device.STPConfig == nil {
-		return p
-	}
-
-	if device.STPConfig.BridgePriority > 0 {
-		p.bridgePriority = device.STPConfig.BridgePriority
-	}
-
-	if device.STPConfig.HelloTime > 0 {
-		p.helloTime = device.STPConfig.HelloTime
-	}
-
-	if device.STPConfig.MaxAge > 0 {
-		p.maxAge = device.STPConfig.MaxAge
-	}
-
-	if device.STPConfig.ForwardDelay > 0 {
-		p.forwardDelay = device.STPConfig.ForwardDelay
-	}
-
-	return p
-}
-
-// appendBridgeID appends a bridge ID (8 bytes) to the buffer.
-func appendBridgeID(buf []byte, bridgeID uint64) []byte {
-	return append(buf,
-		safeconv.ByteFromUint64(bridgeID>>stpBridgeIDShift56),
-		safeconv.ByteFromUint64(bridgeID>>stpBridgeIDShift48),
-		safeconv.ByteFromUint64(bridgeID>>stpBridgeIDShift40),
-		safeconv.ByteFromUint64(bridgeID>>stpBridgeIDShift32),
-		safeconv.ByteFromUint64(bridgeID>>stpBridgeIDShift24),
-		safeconv.ByteFromUint64(bridgeID>>stpBridgeIDShift16),
-		safeconv.ByteFromUint64(bridgeID>>stpBridgeIDShift8),
-		safeconv.ByteFromUint64(bridgeID),
-	)
-}
-
-// buildBPDUHeader builds the Ethernet, LLC, and BPDU headers.
-func buildBPDUHeader(dstMAC, srcMAC net.HardwareAddr, flags uint8) []byte {
-	buf := make([]byte, 0, stpBPDUBufCap)
-
-	// Ethernet header (14 bytes)
-	buf = append(buf, dstMAC...)
-	buf = append(buf, srcMAC...)
-	buf = append(buf, stpPaddingByte, stpLLCBPDULength)
-
-	// LLC header (3 bytes)
-	buf = append(buf, stpLLCDSAP, stpLLCSSAP, stpLLCControl)
-
-	// BPDU header (4 bytes)
-	buf = append(buf, stpPaddingByte, stpPaddingByte, STPVersion, BPDUTypeConfig)
-	buf = append(buf, flags)
-
-	return buf
-}
-
-// appendBPDUTimers appends the timer fields to the BPDU buffer.
-func appendBPDUTimers(buf []byte, params stpParams) []byte {
-	// Message Age (2 bytes) - always 0 for originating bridge
-	buf = append(buf, stpPaddingByte, stpPaddingByte)
-
-	// Max Age, Hello Time, Forward Delay (each 2 bytes, scaled by 256)
-	maxAgeScaled := params.maxAge * stpTimerScale
-	buf = append(buf, byte(maxAgeScaled>>stpBridgeIDShift8), safeconv.ByteFromUint16(maxAgeScaled))
-
-	helloTimeScaled := params.helloTime * stpTimerScale
-	buf = append(
-		buf,
-		byte(helloTimeScaled>>stpBridgeIDShift8),
-		safeconv.ByteFromUint16(helloTimeScaled),
-	)
-
-	forwardDelayScaled := params.forwardDelay * stpTimerScale
-	buf = append(
-		buf,
-		byte(forwardDelayScaled>>stpBridgeIDShift8),
-		safeconv.ByteFromUint16(forwardDelayScaled),
-	)
-
-	return buf
-}
-
-// SendConfigBPDU sends a Configuration BPDU for a device.
+// SendConfigBPDU sends the BPDU a device repeats every hello time.
 func (h *STPHandler) SendConfigBPDU(device *config.Device) error {
 	if len(device.MACAddress) == 0 {
 		return ErrDeviceNoMACAddress
@@ -385,37 +250,9 @@ func (h *STPHandler) SendConfigBPDU(device *config.Device) error {
 		return nil
 	}
 
-	dstMAC, err := net.ParseMAC(STPMulticastMAC)
+	frame, err := h.bpduFrame(device, false)
 	if err != nil {
-		return fmt.Errorf("failed to parse STP multicast MAC: %w", err)
-	}
-
-	params := h.getSTPParams(device)
-
-	// BPDU flags are driven by simulated topology state, not by debug verbosity.
-	flags := uint8(0)
-
-	buf := buildBPDUHeader(dstMAC, device.MACAddress, flags)
-
-	// A device outside the elected tree (STP not enabled) speaks as a root.
-	bridgeID := makeBridgeID(params.bridgePriority, device.MACAddress)
-	position, elected := h.stack.spanningTree[device]
-	if !elected {
-		position = stpPosition{root: bridgeID}
-	}
-	buf = appendBridgeID(buf, position.root)
-	buf = binary.BigEndian.AppendUint32(buf, position.cost)
-	buf = appendBridgeID(buf, bridgeID)
-
-	// Port ID (2 bytes)
-	portID := uint16(stpDefaultPortID)
-	buf = append(buf, byte(portID>>stpBridgeIDShift8), safeconv.ByteFromUint16(portID))
-
-	buf = appendBPDUTimers(buf, params)
-
-	// Pad to minimum Ethernet frame size
-	for len(buf) < 64 {
-		buf = append(buf, stpPaddingByte)
+		return err
 	}
 
 	h.stack.mu.Lock()
@@ -423,41 +260,44 @@ func (h *STPHandler) SendConfigBPDU(device *config.Device) error {
 	serialNum := h.stack.serialNumber
 	h.stack.mu.Unlock()
 
-	pkt := &Packet{
-		Buffer:       buf,
-		Length:       len(buf),
+	h.stack.Send(&Packet{
+		Buffer:       frame,
+		Length:       len(frame),
 		SerialNumber: serialNum,
 		Device:       device,
 		VLAN:         h.stack.discoveryVLAN(device),
-	}
-	h.stack.Send(pkt)
+	})
 
 	if h.debugLevel >= DebugLevelInfo {
-		logging.Debugf("STP: Sent Config BPDU from %s sn=%d", device.Name, serialNum)
+		logging.Debugf("STP: Sent BPDU from %s sn=%d", device.Name, serialNum)
 	}
 
 	return nil
 }
 
-// makeBridgeID creates a bridge ID from priority and MAC address.
-func makeBridgeID(priority uint16, mac net.HardwareAddr) uint64 {
-	bridgeID := uint64(priority) << stpBridgeIDShift48
-	for i := range min(SizeOfMac, len(mac)) {
-		shift := stpBridgeIDShift40 - i*stpMACBytesShift
-		if shift >= 0 {
-			bridgeID |= uint64(mac[i]) << uint(shift)
-		}
+func (h *STPHandler) bpduFrame(device *config.Device, topologyChange bool) ([]byte, error) {
+	destination, err := net.ParseMAC(STPMulticastMAC)
+	if err != nil {
+		return nil, fmt.Errorf("failed to parse STP multicast MAC: %w", err)
 	}
-
-	return bridgeID
+	return buildBPDU(destination, device, h.position(device), topologyChange), nil
 }
 
-// SetBridgePriority sets the bridge priority.
-func (h *STPHandler) SetBridgePriority(priority uint16) {
-	h.mu.Lock()
-	defer h.mu.Unlock()
+// position is the device's place in the elected tree. A device outside it (STP
+// not enabled) speaks as a root.
+func (h *STPHandler) position(device *config.Device) stpPosition {
+	if position, elected := h.stack.spanningTree[device]; elected {
+		return position
+	}
+	return rootPosition(device)
+}
 
-	h.bridgePriority = priority
+// makeBridgeID puts the bridge priority in the top two octets over the MAC.
+func makeBridgeID(priority uint16, mac net.HardwareAddr) uint64 {
+	var id [8]byte
+	binary.BigEndian.PutUint16(id[:], priority)
+	copy(id[2:], mac)
+	return binary.BigEndian.Uint64(id[:])
 }
 
 // GetPortState returns the current STP port state.

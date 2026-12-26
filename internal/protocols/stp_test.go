@@ -66,29 +66,6 @@ func TestSTPPortStates(t *testing.T) {
 	}
 }
 
-func TestSTPPortRoles(t *testing.T) {
-	// Verify RSTP port roles
-	if protocols.STPRoleUnknown != 0 {
-		t.Error("Unknown role should be 0")
-	}
-
-	if protocols.STPRoleAlternate != 1 {
-		t.Error("Alternate role should be 1")
-	}
-
-	if protocols.STPRoleBackup != 2 {
-		t.Error("Backup role should be 2")
-	}
-
-	if protocols.STPRoleRoot != 3 {
-		t.Error("Root role should be 3")
-	}
-
-	if protocols.STPRoleDesignated != 4 {
-		t.Error("Designated role should be 4")
-	}
-}
-
 func TestBPDUFlags(t *testing.T) {
 	// Verify flag values
 	if protocols.BPDUFlagTopologyChange != 0x01 {
@@ -212,21 +189,6 @@ func TestSTPPortState(t *testing.T) {
 	state := handler.GetPortState()
 	if state != protocols.STPStateForwarding {
 		t.Errorf("Expected forwarding state (%d), got %d", protocols.STPStateForwarding, state)
-	}
-}
-
-func TestSetBridgePriority(t *testing.T) {
-	handler := &protocols.STPHandler{}
-
-	// Test setting various priorities
-	priorities := []uint16{0, 4096, 8192, 16384, 32768, 49152, 61440}
-
-	for _, priority := range priorities {
-		handler.SetBridgePriority(priority)
-
-		if handler.STPHandlerBridgePriority() != priority {
-			t.Errorf("Expected priority %d, got %d", priority, handler.STPHandlerBridgePriority())
-		}
 	}
 }
 

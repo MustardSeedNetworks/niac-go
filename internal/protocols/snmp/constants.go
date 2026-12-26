@@ -123,9 +123,6 @@ const (
 	// LLDPCapabilityOther is the LLDP other capability bitmask.
 	LLDPCapabilityOther = 0x8000
 
-	// STPPriorityDefault is the default STP bridge priority.
-	STPPriorityDefault = 32768
-
 	// STPPortPriorityDefault is the default STP port priority.
 	STPPortPriorityDefault = 128
 

@@ -738,9 +738,6 @@ func (s *Server) Start() error {
 		if err := s.startAPIListener(); err != nil {
 			return err
 		}
-		if err := s.republishCLIToken(); err != nil {
-			return err
-		}
 	}
 
 	s.startBackgroundTasks()
@@ -825,6 +822,11 @@ func (s *Server) startAPIListener() error {
 	}
 	if err = s.account.EnablePasskeys(passkey.ConfigFor(s.cfg.PublicOrigin, port, passkeyDisplayName)); err != nil {
 		s.logger.Warn("Passkeys are off", "event", "auth.passkey.disabled", "error", err)
+	}
+	// Published before the first answer: a command that reaches this daemon
+	// finds the credential it needs.
+	if err = s.republishCLIToken(); err != nil {
+		return errors.Join(err, ln.Close())
 	}
 	s.serving = httpserver.Start(newSecureHTTPServer(ln.Addr().String(), s.loopbackHostGuard(s.apiHandler())), ln)
 	return nil

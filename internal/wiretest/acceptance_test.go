@@ -265,22 +265,32 @@ func TestReleasedBinaryRecoversItsSessionAfterAnAbruptExit(t *testing.T) {
 	}
 
 	recovered := launchAcceptanceDaemon(t, root)
-	sessions, err := recovered.Client.Sessions(t.Context())
-	if err != nil {
-		t.Fatalf("list sessions after recovery: %v\n%s", err, recovered.Log())
-	}
-	found := false
-	for _, session := range sessions {
-		if session.SessionID == acceptanceSession {
-			found = true
-		}
-	}
-	if !found {
-		t.Fatalf("session %s did not come back: %+v\n%s",
-			acceptanceSession, sessions, recovered.Log())
-	}
+	awaitAcceptanceSession(t, recovered)
 
 	// Serving again is the point: a recovered record that never reaches the
 	// wire would satisfy the API and nothing else.
 	awaitAcceptanceCPU(t, dialAcceptanceHost(t), acceptanceCPUBaseline, recovered)
+}
+
+// awaitAcceptanceSession waits for the recovered session: the daemon answers
+// requests before its saved sessions run again.
+func awaitAcceptanceSession(t *testing.T, daemon *harness.Daemon) {
+	t.Helper()
+	deadline := time.Now().Add(acceptanceSettle)
+	for {
+		sessions, err := daemon.Client.Sessions(t.Context())
+		if err != nil {
+			t.Fatalf("list sessions after recovery: %v\n%s", err, daemon.Log())
+		}
+		for _, session := range sessions {
+			if session.SessionID == acceptanceSession {
+				return
+			}
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("session %s did not come back in %s: %+v\n%s",
+				acceptanceSession, acceptanceSettle, sessions, daemon.Log())
+		}
+		time.Sleep(acceptanceSNMPTimeout)
+	}
 }

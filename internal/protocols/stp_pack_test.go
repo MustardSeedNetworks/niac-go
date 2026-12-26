@@ -56,7 +56,7 @@ func stpBridges(cfg *config.Config) []*config.Device {
 func primaryRoots(bridges []*config.Device) map[string]*config.Device {
 	roots := make(map[string]*config.Device)
 	for _, bridge := range bridges {
-		if bridge.STPConfig.BridgePriority == stpRootPrimaryPriority {
+		if bridge.STPConfig.Priority() == stpRootPrimaryPriority {
 			roots[bridge.Properties["site"]] = bridge
 		}
 	}

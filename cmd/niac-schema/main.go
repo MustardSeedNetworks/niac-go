@@ -19,6 +19,7 @@ import (
 	"fmt"
 	"os"
 	"reflect"
+	"strconv"
 	"strings"
 
 	"github.com/invopop/jsonschema"
@@ -99,6 +100,10 @@ func applyOneofEnums(schema *jsonschema.Schema, root any) {
 			}
 			property.Enum = make([]any, 0, len(values))
 			for _, value := range values {
+				if number, err := strconv.Atoi(value); err == nil && property.Type == "integer" {
+					property.Enum = append(property.Enum, number)
+					continue
+				}
 				property.Enum = append(property.Enum, value)
 			}
 		}

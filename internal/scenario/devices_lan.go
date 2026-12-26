@@ -87,7 +87,7 @@ func coreSpanningTree(index int) *converter.StpConfig {
 	if index > 1 {
 		priority = stpRootSecondaryPriority
 	}
-	return &converter.StpConfig{Enabled: true, BridgePriority: priority}
+	return &converter.StpConfig{Enabled: true, BridgePriority: &priority}
 }
 
 func distributionSwitch(site Site, index int) deviceSpec {

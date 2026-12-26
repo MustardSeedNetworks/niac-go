@@ -107,7 +107,7 @@ func (a *Agent) registerDot1dBasePortEntry(portIdx int) {
 
 // registerDot1dStpGroup registers dot1dStp OIDs when STP is enabled.
 func (a *Agent) registerDot1dStpGroup(stp *config.STPConfig, numPorts int, macBytes []byte) {
-	priority := stpPriority(stp.BridgePriority)
+	priority := int(stp.Priority())
 
 	bridgeID := a.buildBridgeID(priority, macBytes)
 
@@ -142,18 +142,32 @@ func (a *Agent) registerDot1dStpScalars(stp *config.STPConfig, priority int, bri
 	a.mib.Set(dot1dStpRootCost, &OIDValue{Type: gosnmp.Integer, Value: 0})
 	a.mib.Set(dot1dStpRootPort, &OIDValue{Type: gosnmp.Integer, Value: 0})
 
+	version := 0 // stpCompatible
+	if stp.Version == config.STPVersionRapid || stp.Version == config.STPVersionMultiple {
+		// RSTP-MIB knows no value for MSTP, and an MST bridge speaks to a
+		// rapid one as a rapid one.
+		version = 2
+	}
+	a.mib.Set(dot1dStpVersion, &OIDValue{Type: gosnmp.Integer, Value: version})
+
 	// STP timers (in hundredths of seconds)
 	maxAge, helloTime, forwardDelay := a.getStpTimers(stp)
-	a.mib.Set(dot1dStpMaxAge, &OIDValue{Type: gosnmp.Integer, Value: maxAge * HundredthsPerSecond})
-	a.mib.Set(dot1dStpHelloTime, &OIDValue{Type: gosnmp.Integer, Value: helloTime * HundredthsPerSecond})
+	a.setStpTimersInUse(maxAge, helloTime, forwardDelay)
 	a.mib.Set(dot1dStpHoldTime, &OIDValue{Type: gosnmp.Integer, Value: 1})
-	a.mib.Set(dot1dStpForwardDelay, &OIDValue{Type: gosnmp.Integer, Value: forwardDelay * HundredthsPerSecond})
 	a.mib.Set(dot1dStpBridgeMaxAge, &OIDValue{Type: gosnmp.Integer, Value: maxAge * HundredthsPerSecond})
 	a.mib.Set(dot1dStpBridgeHelloTime, &OIDValue{Type: gosnmp.Integer, Value: helloTime * HundredthsPerSecond})
 	a.mib.Set(
 		dot1dStpBridgeForwardDelay,
 		&OIDValue{Type: gosnmp.Integer, Value: forwardDelay * HundredthsPerSecond},
 	)
+}
+
+// setStpTimersInUse sets the times that apply, given in seconds. They are the
+// root's; dot1dStpBridge… holds what this bridge would use as the root.
+func (a *Agent) setStpTimersInUse(maxAge, helloTime, forwardDelay int) {
+	a.mib.Set(dot1dStpMaxAge, &OIDValue{Type: gosnmp.Integer, Value: maxAge * HundredthsPerSecond})
+	a.mib.Set(dot1dStpHelloTime, &OIDValue{Type: gosnmp.Integer, Value: helloTime * HundredthsPerSecond})
+	a.mib.Set(dot1dStpForwardDelay, &OIDValue{Type: gosnmp.Integer, Value: forwardDelay * HundredthsPerSecond})
 }
 
 // getStpTimers returns STP timer values with defaults.

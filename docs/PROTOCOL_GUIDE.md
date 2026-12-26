@@ -329,11 +329,14 @@ devices:
 
 #### What the Simulation Sends
 
-Every device with `enabled: true` sends an IEEE 802.1D Configuration BPDU every
-`hello_time` seconds, whatever `version` says. The root, the root path cost and
-the root port come from one election over the `trunk_ports` that join
-STP-enabled devices: the lowest bridge ID (priority, then MAC) is root, and
-every other bridge takes its cheapest path there, each link costing 4. The
+Every device with `enabled: true` sends the BPDU of its `version`: an IEEE 802.1D
+Configuration BPDU, an RST BPDU or an MST BPDU. Bridges that run `mstp` and are
+linked to each other form one region with an empty name, revision 0 and only the
+internal instance. The root, the root path cost and the root port come from one
+election over the `trunk_ports` that join STP-enabled devices: the lowest bridge
+ID (priority, then MAC) is root, and every other bridge takes its cheapest path
+there, each link costing 4. The root's `hello_time`, `max_age` and
+`forward_delay` apply to every bridge below it. The
 `dot1dStp` group reports the same tree, so a BPDU and an SNMP poll of the same
 switch agree. Received BPDUs are logged, not acted on. The scenario packs make
 each site's first core the root (24576) and its second the standby (28672).
@@ -350,7 +353,7 @@ each site's first core the root (24576) and its second the standby (28672).
 
 | Priority | Purpose |
 | ---------- | --------- |
-| 0 or 4096 | Force as root bridge |
+| 0 or 4096 | Make it the root bridge |
 | 8192 | Secondary/backup root |
 | 32768 | Default (let election decide) |
 | 61440 | Never become root (edge switches) |

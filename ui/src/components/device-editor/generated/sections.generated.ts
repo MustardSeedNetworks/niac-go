@@ -23,7 +23,7 @@ export interface FieldDescriptor {
   readonly title: string;
   readonly kind: FieldKind;
   readonly description?: string;
-  readonly options?: readonly string[];
+  readonly options?: readonly (string | number)[];
   readonly itemKind?: string;
   readonly minimum?: number;
   readonly maximum?: number;
@@ -944,32 +944,61 @@ export const DEVICE_SECTIONS: readonly SectionDescriptor[] = [
       {
         "name": "bridge_priority",
         "title": "Bridge priority",
-        "description": "BridgePriority is the bridge priority; the lowest value in the segment\nwins the root election. Multiples of 4096.",
-        "kind": "integer"
+        "description": "BridgePriority is the bridge priority; the lowest value in the segment\nwins the root election, and 0 is the lowest. Omit for 32768.",
+        "kind": "enum",
+        "options": [
+          0,
+          4096,
+          8192,
+          12288,
+          16384,
+          20480,
+          24576,
+          28672,
+          32768,
+          36864,
+          40960,
+          45056,
+          49152,
+          53248,
+          57344,
+          61440
+        ]
       },
       {
         "name": "hello_time",
         "title": "Hello time",
-        "description": "HelloTime is the seconds between BPDUs.",
+        "description": "HelloTime is the seconds between BPDUs. Like the other two times it\napplies to the whole tree when this device is the root; the other\nbridges use the root's. Omit for 2.",
+        "minimum": 1,
+        "maximum": 10,
         "kind": "integer"
       },
       {
         "name": "max_age",
         "title": "Max age",
-        "description": "MaxAge is the seconds a BPDU stays valid.",
+        "description": "MaxAge is the seconds a BPDU stays valid. Omit for 20.",
+        "minimum": 6,
+        "maximum": 40,
         "kind": "integer"
       },
       {
         "name": "forward_delay",
         "title": "Forward delay",
-        "description": "ForwardDelay is the seconds a port spends in listening and learning.",
+        "description": "ForwardDelay is the seconds a port spends in listening and learning.\nOmit for 15.",
+        "minimum": 4,
+        "maximum": 30,
         "kind": "integer"
       },
       {
         "name": "version",
         "title": "Version",
-        "description": "Version selects the spanning-tree flavour, for example stp, rstp\nor mstp.",
-        "kind": "string"
+        "description": "Version is the protocol the device runs: stp (802.1D), rstp (802.1w) or\nmstp (802.1s), whose connected bridges form one region without further\ninstances. Omit for stp.",
+        "kind": "enum",
+        "options": [
+          "stp",
+          "rstp",
+          "mstp"
+        ]
       }
     ],
     "kind": "object"
