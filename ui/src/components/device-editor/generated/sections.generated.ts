@@ -2059,7 +2059,7 @@ export const DEVICE_SECTIONS: readonly SectionDescriptor[] = [
   },
   {
     "key": "dot1x",
-    "title": "Dot1x",
+    "title": "802.1X",
     "fields": [
       {
         "name": "enabled",
@@ -2091,7 +2091,7 @@ export const DEVICE_SECTIONS: readonly SectionDescriptor[] = [
   },
   {
     "key": "radius",
-    "title": "Radius",
+    "title": "RADIUS",
     "fields": [
       {
         "name": "enabled",
@@ -2101,7 +2101,7 @@ export const DEVICE_SECTIONS: readonly SectionDescriptor[] = [
       },
       {
         "name": "allow_md5",
-        "title": "Allow md5",
+        "title": "Allow EAP-MD5",
         "description": "AllowMD5 also offers EAP-MD5, which proves nothing about the server. PEAP\nis always offered first.",
         "kind": "boolean"
       },
