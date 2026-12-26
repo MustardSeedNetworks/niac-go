@@ -42,9 +42,10 @@ the UI runs E2E Smoke alone. A PR gets feedback sooner and the full suite still 
 - On a PR those jobs show as skipped, and `CI Complete` treats a skip as success.
 - In the merge queue `CI Complete` requires them to have succeeded. A skip there
   fails it, so a broken `if:` cannot let code land untested.
-- A PR that changes the CI definition or the E2E setup (`full_ci` in `ci.yml`)
-  runs the race detector and every browser shard, because nothing else tests those
-  before the queue. A changed spec alone does not. The macOS jobs and `wire-parity`
+- A PR that changes the CI definition runs the race detector and every browser
+  shard, and one that changes the E2E setup runs every browser shard (`full_ci` in
+  `ci.yml`), because nothing else tests those before the queue. A changed spec
+  alone does not. The macOS jobs and `wire-parity`
   stay in the queue and the nightly run.
 - For any other PR, run the browser and race tests your change touches yourself.
   Add the `full-ci` label only after the queue has ejected the PR once. The label
