@@ -3,6 +3,9 @@ Description=NIAC Network Device Simulator
 Documentation=https://github.com/MustardSeedNetworks/niac-go
 After=network-online.target niac-attachment-approve.socket
 Wants=network-online.target niac-attachment-approve.socket
+# The data can be on a disk of its own. Without it, do not start on an empty
+# directory.
+RequiresMountsFor=/var/lib/niac/.niac
 
 [Service]
 Type=simple

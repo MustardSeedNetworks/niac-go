@@ -47,6 +47,7 @@ func (fakeRelease) Apply(context.Context, string) error     { return nil }
 func (fakeRelease) Reapply(context.Context, string) error   { return nil }
 func (fakeRelease) Stop(context.Context) error              { return nil }
 func (fakeRelease) Start(context.Context) error             { return nil }
+func (fakeRelease) Down(context.Context) (bool, error)      { return false, nil }
 func (fakeRelease) Restarts(context.Context) (int, error)   { return 0, nil }
 func (f fakeRelease) health(_ context.Context, v string) error {
 	if v == f.fail {

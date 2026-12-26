@@ -93,15 +93,16 @@ func onceInstanceLock() (*instance.Lock, error) {
 	return nil, withExitCode(onceExitRuntime, err)
 }
 
-// publishBoundAddr records where the listener settled in the lock file, so the
-// next start names where the holder actually answers rather than where it was
-// asked to, and an update asks the new release there. A record that cannot be
+// publishBoundAddr records where the listener settled in the lock file, and the
+// certificate it serves there, so the next start names where the holder actually
+// answers rather than where it was asked to, and an update asks the new release
+// there. A record that cannot be
 // written is not worth failing a started daemon over: the lock itself is held
 // either way.
-func publishBoundAddr(lock *instance.Lock, boundAddr string) {
-	addr, err := netip.ParseAddrPort(boundAddr)
+func publishBoundAddr(lock *instance.Lock, d *daemon.Daemon) {
+	addr, err := netip.ParseAddrPort(d.BoundAddr())
 	if err == nil {
-		err = lock.SetAddr(addr)
+		err = lock.Publish(addr, d.CertificateFingerprint())
 	}
 	if err != nil {
 		logging.Warningf("could not record the listen address in the instance lock: %v", err)

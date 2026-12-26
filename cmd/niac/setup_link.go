@@ -1,6 +1,8 @@
 package main
 
 import (
+	"github.com/MustardSeedNetworks/roots/pkg/httpserver"
+	"github.com/MustardSeedNetworks/roots/pkg/securedir"
 	"github.com/MustardSeedNetworks/roots/pkg/setupcode"
 	"github.com/spf13/cobra"
 
@@ -15,12 +17,19 @@ const setupPort = 8445
 // service's data directory: where its setup code is and whether it has its
 // administrator.
 func installerSetupCLI() setupcode.CLI {
-	dataDir := adminDataDir()
+	dataDir, service := adminDataDir(), installedServiceDirs()
 	return setupcode.CLI{
 		Program: "niac",
 		Port:    setupPort,
 		Dir:     func() (string, error) { return account.DirsUnder(dataDir).Setup, nil },
 		Claimed: setupComplete(dataDir),
+		// The service refuses files here that an administrator's own account can open.
+		// NIAC run by hand while no service is installed leaves such a certificate,
+		// and a backup moved here from another folder keeps the access it had there.
+		Repairs: []func() ([]string, error){
+			func() ([]string, error) { return securedir.RestoreArchives(service.data, securedir.Options{}) },
+			func() ([]string, error) { return httpserver.RestoreCertAccess(service.cert, securedir.Options{}) },
+		},
 	}
 }
 
@@ -56,7 +65,9 @@ code expired), 5 nobody is signed in at the console.`,
 afresh, under its own account, when it next starts. The packages run it before
 starting the service, which repairs a directory an earlier manual run left with
 the wrong owner. The directory holds only the one-time setup code, which the
-service replaces when it starts.`,
+service replaces when it starts. On Windows it also restores the access of
+archives in the data directory and of the certificate, which could be
+open to another account that wrote them, as by hand.`,
 		Example:            `  sudo niac setup reset`,
 		DisableFlagParsing: true,
 		RunE: func(cmd *cobra.Command, args []string) error {

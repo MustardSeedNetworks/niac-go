@@ -179,7 +179,7 @@ func runDumpPcap(ctx context.Context, client *cliclient.Client, options *dumpOpt
 	}
 
 	var written int64
-	err = securedir.ReplaceFile(options.pcapFile, func(w io.Writer) error {
+	err = securedir.ReplaceFile(options.pcapFile, installedServiceDirs().all(), func(w io.Writer) error {
 		var exportErr error
 		written, exportErr = client.ExportCapture(ctx, sessionID, cliclient.CaptureExportOptions{
 			Filter: options.filter,

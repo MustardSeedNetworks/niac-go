@@ -365,7 +365,7 @@ func startServiceDaemon(
 		serviceDaemon{daemon: d, lock: lock}.stop()
 		return serviceDaemon{}, fmt.Errorf("end the copy of an earlier release's files: %w", err)
 	}
-	publishBoundAddr(lock, d.BoundAddr())
+	publishBoundAddr(lock, d)
 	logging.Infof("NiAC daemon started as Windows service")
 	return serviceDaemon{daemon: d, lock: lock}, nil
 }

@@ -101,7 +101,7 @@ func TestTheCLIFollowsADaemonOnItsOwnAddress(t *testing.T) {
 		"[fe80::7%en0]:8445": "https://[fe80::7%25en0]:8445",
 		"[::]:8447":          "https://127.0.0.1:8447",
 	} {
-		if err = lock.SetAddr(netip.MustParseAddrPort(listens)); err != nil {
+		if err = lock.Publish(netip.MustParseAddrPort(listens), ""); err != nil {
 			t.Fatal(err)
 		}
 		if got := daemonURL(""); got != want {
@@ -116,7 +116,7 @@ func TestTheCLIFollowsADaemonOnItsOwnAddress(t *testing.T) {
 		}
 	}
 
-	if err = lock.SetAddr(netip.MustParseAddrPort("10.44.40.22:8445")); err != nil {
+	if err = lock.Publish(netip.MustParseAddrPort("10.44.40.22:8445"), ""); err != nil {
 		t.Fatal(err)
 	}
 	if err = lock.Release(); err != nil {

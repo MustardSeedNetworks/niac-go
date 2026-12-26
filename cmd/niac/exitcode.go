@@ -14,11 +14,14 @@ var errReported = errors.New("already reported")
 // in RestartPreventExitStatus.
 const exitNeedsOperator = 78
 
+// launchdLabel is the label in com.niac.plist. launchd puts it in XPC_SERVICE_NAME.
+const launchdLabel = "com.niac"
+
 // needsOperatorStatus is exitNeedsOperator, but 0 for the job in
 // com.niac.plist: launchd has no such list, and starts the daemon again after
-// every other status. launchd gives a job its label in XPC_SERVICE_NAME.
+// every other status.
 func needsOperatorStatus(launchdJob string) int {
-	if launchdJob == "com.niac" {
+	if launchdJob == launchdLabel {
 		return 0
 	}
 	return exitNeedsOperator
