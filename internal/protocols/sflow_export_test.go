@@ -470,40 +470,66 @@ func TestARebootedDeviceSamplesFromTheStart(t *testing.T) {
 // The hardware address of a collector may take two seconds to find out, and a
 // sample may not be older than one.
 func TestASampleDoesNotWaitLongForItsCollector(t *testing.T) {
+	for _, kind := range []string{"switch", "router", "server"} {
+		t.Run(kind, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				stack, device, _ := sflowTestStack(nil)
+				device.Type = kind
+				datagrams := stack.notifications.sender.(*stackDatagramSender)
+				samples := sampleDatagramSender{datagrams}
+				if got := sentAfter(t, stack, samples, sampleWait-time.Millisecond, 60); got != 1 {
+					t.Errorf("%d datagrams within the time, want 1", got)
+				}
+				if got := sentAfter(t, stack, samples, sampleWait+time.Millisecond, 61); got != 0 {
+					t.Errorf("%d datagrams too late, want none", got)
+				}
+				flows := flowDatagramSender{datagrams}
+				if got := sentAfter(t, stack, flows, sampleWait+time.Millisecond, 62); got != 1 {
+					t.Errorf("%d flow datagrams, which may be older, want 1", got)
+				}
+				stack.Stop()
+			})
+		})
+	}
+}
+
+// sentAfter counts what goes out when a collector's address becomes known a
+// while after a datagram for it.
+func sentAfter(t *testing.T, stack *Stack, sender datagramSender, wait time.Duration, host byte) int {
+	t.Helper()
+	collector := netip.AddrFrom4([4]byte{192, 0, 2, host})
+	device := &stack.config.Devices[0]
+	if err := sender.Send(device, 0, netip.AddrPortFrom(collector, 6343).String(), sampleSourcePort, []byte{1}); err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(wait)
+	for len(stack.sendQueue) > 0 {
+		<-stack.sendQueue // the question for the address
+	}
+	stack.notifications.observeNeighbor(0, collector, net.HardwareAddr{2, 0, 0, 0, 0, host})
+	return len(stack.sendQueue)
+}
+
+// Many devices fill the room to wait for a collector that is not there.
+func TestASilentCollectorIsReportedOnceForManyDevices(t *testing.T) {
+	logs := recordLogs(t)
 	synctest.Test(t, func(t *testing.T) {
-		stack, device, _ := sflowTestStack(nil)
-		datagrams := stack.notifications.sender.(*stackDatagramSender)
-		sent := func(sender datagramSender, wait time.Duration, host byte) int {
-			t.Helper()
-			collector := netip.AddrFrom4([4]byte{192, 0, 2, host})
-			if err := sender.Send(
-				device,
-				0,
-				netip.AddrPortFrom(collector, 6343).String(),
-				sampleSourcePort,
-				[]byte{1},
-			); err != nil {
-				t.Fatal(err)
-			}
-			time.Sleep(wait)
-			for len(stack.sendQueue) > 0 {
-				<-stack.sendQueue // the question for the address
-			}
-			datagrams.observeNeighbor(0, collector, net.HardwareAddr{2, 0, 0, 0, 0, host})
-			return len(stack.sendQueue)
+		cfg := &config.Config{}
+		for index := range 20 {
+			device := flowTestDevice("edge-"+strconv.Itoa(index), byte(index+1), "")
+			device.FlowExportConfig = sampleTo(sflowCollector)
+			cfg.Devices = append(cfg.Devices, device)
 		}
-		samples := sampleDatagramSender{datagrams}
-		if got := sent(samples, sampleWait-time.Millisecond, 60); got != 1 {
-			t.Errorf("%d datagrams within the time, want 1", got)
+		stack := newStack(quietTransport{}, cfg, logging.NewDebugConfig(0))
+		if err := stack.Start(); err != nil {
+			t.Fatal(err)
 		}
-		if got := sent(samples, sampleWait+time.Millisecond, 61); got != 0 {
-			t.Errorf("%d datagrams too late, want none", got)
-		}
-		if got := sent(flowDatagramSender{datagrams}, sampleWait+time.Millisecond, 62); got != 1 {
-			t.Errorf("%d flow datagrams, which may be older, want 1", got)
-		}
+		time.Sleep(time.Minute)
 		stack.Stop()
 	})
+	if warnings := strings.Count(logs.String(), "192.0.2.50") - strings.Count(logs.String(), "sFlow export is on"); warnings != 1 {
+		t.Errorf("a silent collector was named in %d warnings, want 1:\n%s", warnings, logs)
+	}
 }
 
 func TestTheLogSaysWhereSamplesGo(t *testing.T) {

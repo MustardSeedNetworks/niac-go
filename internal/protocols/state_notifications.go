@@ -2,6 +2,7 @@ package protocols
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"net"
@@ -29,6 +30,10 @@ const (
 	notificationNeighborRetry   = 500 * time.Millisecond
 	notificationNeighborTTL     = 5 * time.Minute
 )
+
+// errNeighborQueueFull says that too much waits for an address already. The log
+// names a receiver that does not answer for its address.
+var errNeighborQueueFull = errors.New("no room to wait for the hardware address")
 
 type datagramSender interface {
 	Send(device *config.Device, vlan int, address string, sourcePort uint16, payload []byte) error
@@ -327,7 +332,7 @@ func (s *stackDatagramSender) queueNotificationNeighbor(
 	if s.neighborQueueFull(resolution, notification.flows) {
 		s.mu.Unlock()
 		s.stack.lifecycleMu.RUnlock()
-		return fmt.Errorf("notification neighbor queue for %s is full", target)
+		return fmt.Errorf("%w for %s", errNeighborQueueFull, target)
 	}
 	if resolution != nil {
 		resolution.notifications = append(resolution.notifications, notification)
@@ -544,6 +549,9 @@ func (s *stackDatagramSender) emitNotification(
 	notification pendingNotification,
 	destinationMAC net.HardwareAddr,
 ) error {
+	if !notification.expires.IsZero() && s.now().After(notification.expires) {
+		return nil
+	}
 	egressDevice, vlan := notification.egressDevice, notification.vlan
 	source, destination := notification.source, notification.destination
 	buffer := gopacket.NewSerializeBuffer()

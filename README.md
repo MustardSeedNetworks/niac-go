@@ -25,8 +25,8 @@ the lab.
 - **Protocol coverage** — ARP, ICMPv4/v6, DHCPv4/v6, DNS, LLDP, CDP, SNMP
   (v1/v2c/v3, walks + traps), TCP, UDP (incl. NetAlly reflector), HTTP, iperf3
 - **Flow export** — devices send the load of their interfaces to your collector
-  as NetFlow v9, IPFIX or sFlow(R) version 5, matching what SNMP reports
-  (sFlow is a registered trademark of InMon Corp.)
+  as NetFlow v9, IPFIX or sFlow(R) version 5, worked out from the counters that
+  SNMP reports (sFlow is a registered trademark of InMon Corp.)
 - **Per-protocol debug levels** — turn verbose logging on/off at the protocol layer without restarting
 - **PCAP analysis** — `niac analyze-pcap` summarises captures by protocol;
   `niac analyze-walk` extracts topology from SNMP walks

@@ -2,6 +2,7 @@ package protocols
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"net/netip"
 	"time"
@@ -33,9 +34,7 @@ type flowExporter struct {
 	stack   *Stack
 	sender  datagramSender
 	devices []*exportingDevice
-	// silent holds the collectors a datagram could not be sent to, so each is
-	// reported once and not for every datagram.
-	silent map[string]bool
+	silent  silentCollectors
 	// announced is set once the log says where the registered devices export
 	// to, leftOut once it says that some interfaces are not reported, and late
 	// once it says that flows were dropped.
@@ -78,7 +77,7 @@ type flowDatagram struct {
 }
 
 func newFlowExporter(stack *Stack, sender datagramSender) *flowExporter {
-	return &flowExporter{stack: stack, sender: sender, silent: make(map[string]bool)}
+	return &flowExporter{stack: stack, sender: sender, silent: make(silentCollectors)}
 }
 
 // Register takes a device whose configuration turns flow export on.
@@ -190,19 +189,29 @@ func (e *flowExporter) due(now time.Time) []flowDatagram {
 	return result
 }
 
+// silentCollectors are those that a datagram could not be sent to. Each is
+// reported once, and again only after it had worked.
+type silentCollectors map[string]bool
+
+func (s silentCollectors) report(ctx context.Context, message, device, collector string, err error) {
+	if errors.Is(err, errNeighborQueueFull) || errors.Is(err, ErrStackStopped) {
+		return
+	}
+	key := device + " " + collector
+	if err != nil && !s[key] {
+		slog.WarnContext(ctx, message, "device", device, "collector", collector, "error", err)
+	}
+	s[key] = err != nil
+}
+
 func (e *flowExporter) send(ctx context.Context, datagrams []flowDatagram) {
 	for _, datagram := range datagrams {
 		for _, collector := range datagram.collectors {
 			if ctx.Err() != nil {
 				return
 			}
-			key := datagram.device.Name + " " + collector
 			err := e.sender.Send(datagram.device, datagram.vlan, collector, flowSourcePort, datagram.payload)
-			if err != nil && !e.silent[key] {
-				slog.WarnContext(ctx, "flows cannot be sent to a collector",
-					"device", datagram.device.Name, "collector", collector, "error", err)
-			}
-			e.silent[key] = err != nil
+			e.silent.report(ctx, "flows cannot be sent to a collector", datagram.device.Name, collector, err)
 		}
 	}
 }

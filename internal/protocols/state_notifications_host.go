@@ -9,9 +9,6 @@ import (
 )
 
 func (s *stackDatagramSender) sendNotificationIntent(notification pendingNotification, reloadHeld bool) error {
-	if !notification.expires.IsZero() && s.now().After(notification.expires) {
-		return nil
-	}
 	origin := notification.originDevice
 	current, target, mac, err := s.prepareNotificationIntent(notification)
 	if err != nil {

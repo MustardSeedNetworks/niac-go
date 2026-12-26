@@ -30,9 +30,7 @@ type sampleExporter struct {
 	stack   *Stack
 	sender  datagramSender
 	devices []*samplingDevice
-	// silent holds the collectors that could not be sent to, so each is
-	// reported once.
-	silent map[string]bool
+	silent  silentCollectors
 	// raised and late are set once the log says that a sampling rate was
 	// raised, and that samples were dropped.
 	raised, late bool
@@ -45,10 +43,12 @@ type samplingDevice struct {
 	ports  []exportingPort
 	since  time.Time
 	booted time.Time
+	// announced is set once the log says where the samples go.
+	announced bool
 }
 
 func newSampleExporter(stack *Stack, sender datagramSender) *sampleExporter {
-	return &sampleExporter{stack: stack, sender: sender, silent: make(map[string]bool)}
+	return &sampleExporter{stack: stack, sender: sender, silent: make(silentCollectors)}
 }
 
 // Register takes a device whose configuration turns sFlow on.
@@ -95,13 +95,8 @@ func (e *sampleExporter) export(ctx context.Context) {
 }
 
 func (e *sampleExporter) sendTo(ctx context.Context, datagram flowDatagram, collector string) {
-	key := datagram.device.Name + " " + collector
 	err := e.sender.Send(datagram.device, datagram.vlan, collector, sampleSourcePort, datagram.payload)
-	if err != nil && !e.silent[key] {
-		slog.WarnContext(ctx, "sFlow samples cannot be sent to a collector",
-			"device", datagram.device.Name, "collector", collector, "error", err)
-	}
-	e.silent[key] = err != nil
+	e.silent.report(ctx, "sFlow samples cannot be sent to a collector", datagram.device.Name, collector, err)
 }
 
 // collect samples what one device counted since the last tick. It reports
@@ -113,7 +108,8 @@ func (e *sampleExporter) collect(index int) ([]flowDatagram, bool) {
 		return nil, false
 	}
 	exporting := e.devices[index]
-	if exporting.agent == nil {
+	if !exporting.announced {
+		exporting.announced = true
 		slog.Info("sFlow export is on", "device", exporting.device.Name,
 			"collectors", exporting.device.FlowExportConfig.Collectors, "sampling", samplingRate(exporting.device))
 	}

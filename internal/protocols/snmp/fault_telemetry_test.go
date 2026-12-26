@@ -9,6 +9,7 @@ import (
 
 	"github.com/MustardSeedNetworks/niac-go/internal/config"
 	"github.com/MustardSeedNetworks/niac-go/internal/devicestate"
+	"github.com/MustardSeedNetworks/niac-go/internal/sflow"
 )
 
 func linkedFor(d time.Duration) func(string) time.Duration {
@@ -204,5 +205,15 @@ func TestWalkBackedManagementFaultCountersPreserveBaseline(t *testing.T) {
 	octets64, err := agent.HandleGet(ifHCInOctets + ".10002")
 	if err != nil || octets64.Value.(uint64) <= 1000 {
 		t.Fatalf("walk ifHCInOctets = %#v, %v; want above baseline 1000", octets64, err)
+	}
+
+	// sFlow's counter samples say the same, and what the walk has not is unknown.
+	counters := agent.SFlowCounters(10002)
+	if counters.InErrors < 17 || counters.InOctets < octets64.Value.(uint64) || counters.InUnicast != sflow.Unknown {
+		t.Errorf("sFlow counters %+v, want those of the walk with the faults on top", counters)
+	}
+	agent.mib.Delete(ifHCInOctets + ".10002")
+	if narrow := agent.SFlowCounters(10002).InOctets; narrow < 1000 || narrow == sflow.Unknown {
+		t.Errorf("%d octets from a walk with 32-bit counters only", narrow)
 	}
 }

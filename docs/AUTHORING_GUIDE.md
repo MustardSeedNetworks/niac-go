@@ -762,6 +762,8 @@ devices:
   device would send more, it samples half as many packets, one in 2000 instead of
   one in 1000, until it fits. Every sample says the rate it was taken at. The
   device goes back to your setting when it reboots, at a reload or a new start.
+  Switching a device from NetFlow or IPFIX to sFlow also changes the even share
+  of the others, as all of them are counted together.
 - **The settings are only here.** The device does not offer the sFlow(R) MIB, so
   a collector cannot turn sampling on or change it with SNMP.
 
