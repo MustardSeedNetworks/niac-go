@@ -48,6 +48,9 @@ func convertYAMLDevice(yamlDevice converter.Device, base walkBase, registry *oui
 
 	device.TrunkPorts = convertTrunkPorts(yamlDevice.TrunkPorts)
 	device.PortChannels = convertPortChannels(yamlDevice.PortChannels)
+	if err := checkInterfaceNames(device.Name, yamlDevice.Interfaces); err != nil {
+		return device, err
+	}
 	device.Interfaces = convertInterfaces(yamlDevice.Interfaces)
 	device.Faults = convertDeviceFaults(yamlDevice.Faults)
 	device.Routes = convertRoutes(yamlDevice.Routes)
@@ -88,6 +91,19 @@ func authoredFaultValue(value *int) int {
 	}
 
 	return *value
+}
+
+// checkInterfaceNames refuses a second interface of one name: links, faults and
+// the interface table find an interface by its name and reach only one of them.
+func checkInterfaceNames(device string, interfaces []converter.Interface) error {
+	seen := make(map[string]bool, len(interfaces))
+	for _, iface := range interfaces {
+		if iface.Name != "" && seen[iface.Name] {
+			return fmt.Errorf("device %s: %w: %s", device, ErrDuplicateInterface, iface.Name)
+		}
+		seen[iface.Name] = true
+	}
+	return nil
 }
 
 func convertInterfaces(in []converter.Interface) []Interface {

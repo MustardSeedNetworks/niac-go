@@ -1,6 +1,7 @@
 package config
 
 import (
+	"errors"
 	"net"
 	"os"
 	"path/filepath"
@@ -206,6 +207,23 @@ devices:
 	}
 	if len(iface.VLANs) != 2 || iface.VLANs[0] != 10 {
 		t.Fatalf("interface VLANs = %v, want [10 20]", iface.VLANs)
+	}
+}
+
+func TestLoadYAMLRefusesTwoInterfacesOfOneName(t *testing.T) {
+	_, err := LoadYAMLBytes([]byte(`
+devices:
+  - name: sw1
+    type: switch
+    mac: "00:11:22:33:44:55"
+    interfaces:
+      - name: eth0
+      - name: eth1
+      - name: eth0
+`))
+	if !errors.Is(err, ErrDuplicateInterface) || !strings.Contains(err.Error(), "sw1") ||
+		!strings.Contains(err.Error(), "eth0") {
+		t.Errorf("LoadYAMLBytes = %v, want ErrDuplicateInterface with sw1 and eth0", err)
 	}
 }
 

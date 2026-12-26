@@ -17,6 +17,7 @@ file.
 | Release | Change |
 | ------- | ------ |
 | v0.144.0 | `dhcp.domain_name_server` (one address) became the list `dhcp.domain_name_servers` |
+| next | A device whose `interfaces` name one interface twice does not load. The error names the device and the interface |
 
 `ssh.password_env` accepts only names that start with `NIAC_SSH_`. Put the
 password in a variable with such a name in the daemon's environment, for example

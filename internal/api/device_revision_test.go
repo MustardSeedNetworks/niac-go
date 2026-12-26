@@ -94,8 +94,8 @@ func TestDeviceSaveAfterAnotherDeviceChanged(t *testing.T) {
 	if document, _, err = server.readConfigDocument(); err != nil {
 		t.Fatal(err)
 	}
-	if rec := putDevice(server, "router1", quoteETag(document.Revision), deviceEdit("router1", "router", "")); rec.Code !=
-		http.StatusOK {
+	edit = deviceEdit("router1", "router", "")
+	if rec := putDevice(server, "router1", quoteETag(document.Revision), edit); rec.Code != http.StatusOK {
 		t.Errorf("save against the current file = %d: %s", rec.Code, rec.Body)
 	}
 }
