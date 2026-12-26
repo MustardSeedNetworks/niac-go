@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"math"
 	"regexp"
 	"slices"
@@ -86,8 +87,23 @@ func compileModule(mib module, files fs.ReadDirFS, records map[string]mibfacts.R
 			records[oid] = record
 		}
 	}
+	for _, name := range slices.Sorted(maps.Keys(nodes)) {
+		node := nodes[name]
+		oid := node.Oid.String()
+		if _, taken := records[oid]; taken || !namesNoObject(node) {
+			continue
+		}
+		records[oid] = mibfacts.Record{Node: &mibfacts.Node{OID: oid, Name: name, Module: mib.name}}
+	}
 
 	return errors.Join(failures...)
+}
+
+func namesNoObject(node gosmi.SmiNode) bool {
+	const kinds = types.NodeNode | types.NodeNotification | types.NodeGroup | types.NodeCompliance |
+		types.NodeCapabilities | types.NodeTable
+
+	return node.OidLen > 0 && node.Kind&kinds != 0
 }
 
 // declaredObjects lists the names a module defines with OBJECT-TYPE.

@@ -149,6 +149,31 @@ func TestCompileCarriesEveryConstraint(t *testing.T) {
 	}
 }
 
+func TestCompileKeepsNamesThatHaveNoValue(t *testing.T) {
+	content, err := compile(fixtureModules(fixtureMIB))
+	if err != nil {
+		t.Fatal(err)
+	}
+	facts, err := mibfacts.Parse(content)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, want := range map[string]string{
+		"testMIB":   "1.3.6.1.4.1.99999",
+		"testTable": "1.3.6.1.4.1.99999.1",
+		"testEntry": "1.3.6.1.4.1.99999.1.1",
+		"testState": "1.3.6.1.4.1.99999.1.1.3",
+	} {
+		got, _, known := facts.Resolve("TEST-MIB", name)
+		if !known || strings.TrimPrefix(got, ".") != want {
+			t.Errorf("%s = %q, %t, want %s", name, got, known, want)
+		}
+	}
+	if oid, _, known := facts.Resolve("OTHER-MIB", "testState"); known {
+		t.Errorf("a module nobody compiled resolves to %s", oid)
+	}
+}
+
 // The compiler skips what it cannot follow without an error, so an object
 // missing from its output has to fail the run.
 func TestCompileRefusesAnIncompleteModule(t *testing.T) {

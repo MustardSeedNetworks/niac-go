@@ -3,6 +3,8 @@ package snmp
 import (
 	"bytes"
 	"strings"
+
+	"github.com/MustardSeedNetworks/niac-go/internal/mibfacts"
 )
 
 // NormalizeKnownWalkOIDs converts symbolic objects used by profile inference
@@ -28,79 +30,63 @@ func NormalizeKnownWalkOIDs(content []byte) []byte {
 // whether it could be resolved at all.
 //
 // A walk taken with `snmpwalk -On` is already numeric and passes through. One
-// taken without it names objects symbolically, and only two kinds can be
-// resolved without a MIB compiler: an object in the fixed set below, and an SMI
-// anchor — the ancestor net-snmp falls back to when it has no MIB for the
-// subtree, always followed by a numeric tail.
+// taken without it names objects symbolically. The names of the standard MIB
+// modules resolve, and so does an SMI anchor: the ancestor net-snmp falls back
+// to when it has no MIB for the subtree, always followed by a numeric tail.
 //
 // Anything else must be refused rather than stored. A non-numeric key is
 // unusable in both directions: parseOIDParts silently drops every arc that is
 // not an integer, so two unrelated symbolic OIDs can compare equal and break
 // the ordering GET-NEXT depends on, and gosnmp cannot marshal one onto the wire
-// at all — one such varbind fails the whole response.
+// at all: one such varbind fails the whole response.
 func NormalizeWalkOID(oid string) (string, bool) {
 	if IsValidOID(oid) {
 		return oid, true
 	}
 
 	name, suffix, found := strings.Cut(oid, ".")
-	if !found {
-		name = oid
-	}
-
-	base, known := knownWalkOIDBase(strings.ToLower(name))
+	base, index, known := walkNameOID(strings.ToLower(name))
 	if !known {
 		return "", false
 	}
-
-	if suffix == "" {
+	if !found || suffix == "" {
 		return base, true
 	}
-
-	// A symbolic INDEX — `IP-MIB::icmpMsgStatsOutPkts.ipv6.3` — names an
-	// enumeration no name table resolves. The object is known; the row is not.
-	if !IsValidOID(suffix) {
+	if strings.HasPrefix(suffix, ".") || strings.HasSuffix(suffix, ".") {
 		return "", false
+	}
+	if !IsValidOID(suffix) {
+		if suffix, known = numericIndex(suffix, index); !known {
+			return "", false
+		}
 	}
 
 	return base + "." + suffix, true
 }
 
-func knownWalkOIDBase(name string) (string, bool) {
+// walkNameOID resolves a lower-case name, and gives the INDEX clause of a
+// table's column.
+func walkNameOID(name string) (string, []mibfacts.IndexPart, bool) {
 	switch name {
-	case "snmpv2-mib::sysdescr":
-		return ".1.3.6.1.2.1.1.1", true
-	case "snmpv2-mib::sysobjectid":
-		return ".1.3.6.1.2.1.1.2", true
-	case "snmpv2-mib::syscontact":
-		return ".1.3.6.1.2.1.1.4", true
-	case "snmpv2-mib::sysname":
-		return ".1.3.6.1.2.1.1.5", true
-	case "snmpv2-mib::syslocation":
-		return ".1.3.6.1.2.1.1.6", true
-	case "if-mib::ifdescr":
-		return ".1.3.6.1.2.1.2.2.1.2", true
-	case "if-mib::iftype":
-		return ".1.3.6.1.2.1.2.2.1.3", true
-	case "if-mib::ifmtu":
-		return ".1.3.6.1.2.1.2.2.1.4", true
-	case "if-mib::ifspeed":
-		return ".1.3.6.1.2.1.2.2.1.5", true
-	case "if-mib::ifphysaddress":
-		return ".1.3.6.1.2.1.2.2.1.6", true
-	case "if-mib::ifadminstatus":
-		return ".1.3.6.1.2.1.2.2.1.7", true
-	case "if-mib::ifoperstatus":
-		return ".1.3.6.1.2.1.2.2.1.8", true
-	case "if-mib::ifname":
-		return ".1.3.6.1.2.1.31.1.1.1.1", true
-	case "if-mib::ifhighspeed":
-		return ".1.3.6.1.2.1.31.1.1.1.15", true
-	case "if-mib::ifalias":
-		return ".1.3.6.1.2.1.31.1.1.1.18", true
-	default:
-		return knownDiscoveryWalkOIDBase(name)
+	case "cisco-cdp-mib::cdpcachedeviceid":
+		return ".1.3.6.1.4.1.9.9.23.1.2.1.1.6", nil, true
+	case "cisco-cdp-mib::cdpcachedeviceport":
+		return ".1.3.6.1.4.1.9.9.23.1.2.1.1.7", nil, true
 	}
+	if base, known := smiAnchorOIDBase(name); known {
+		return base, nil, true
+	}
+	module, object, qualified := strings.Cut(name, "::")
+	if !qualified {
+		return "", nil, false
+	}
+	facts, err := mibfacts.Standard()
+	if err != nil {
+		return "", nil, false
+	}
+	oid, index, known := facts.Resolve(module, object)
+
+	return "." + oid, index, known
 }
 
 // smiAnchorOIDBase resolves the RFC 2578 registration anchors. net-snmp prints
@@ -149,26 +135,5 @@ func smiAnchorOIDBase(name string) (string, bool) {
 		return ".1.3.6.1.6.3", true
 	default:
 		return "", false
-	}
-}
-
-func knownDiscoveryWalkOIDBase(name string) (string, bool) {
-	switch name {
-	case "lldp-mib::lldplocportid":
-		return ".1.0.8802.1.1.2.1.3.7.1.3", true
-	case "lldp-mib::lldpremchassisid":
-		return ".1.0.8802.1.1.2.1.4.1.1.5", true
-	case "lldp-mib::lldpremportid":
-		return ".1.0.8802.1.1.2.1.4.1.1.7", true
-	case "lldp-mib::lldpremportdesc":
-		return ".1.0.8802.1.1.2.1.4.1.1.8", true
-	case "lldp-mib::lldpremsysname":
-		return ".1.0.8802.1.1.2.1.4.1.1.9", true
-	case "cisco-cdp-mib::cdpcachedeviceid":
-		return ".1.3.6.1.4.1.9.9.23.1.2.1.1.6", true
-	case "cisco-cdp-mib::cdpcachedeviceport":
-		return ".1.3.6.1.4.1.9.9.23.1.2.1.1.7", true
-	default:
-		return smiAnchorOIDBase(name)
 	}
 }

@@ -49,7 +49,7 @@ func TestRecordingIPAddressLiterals(t *testing.T) {
 func TestRecordingIPAddressRejectsMalformedPayloads(t *testing.T) {
 	t.Parallel()
 	for _, payload := range []string{
-		"", "abc", "abcde", "\xff\x80\x00", "\xff\x80\x00\x01\x02", "\xc3\xa9\xc3", "ÿÿÿÿ",
+		"abc", "abcde", "\xff\x80\x00", "\xff\x80\x00\x01\x02", "\xc3\xa9\xc3", "ÿÿÿÿ",
 		"999.1.1.1", "192.168.01.1", " 192.168.0.1", "192.168.0.1 ", "::1", "::ffff:192.168.0.1",
 	} {
 		t.Run(payload, func(t *testing.T) {

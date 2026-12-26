@@ -19,6 +19,7 @@ import (
 	"github.com/MustardSeedNetworks/niac-go/internal/devicestate"
 	"github.com/MustardSeedNetworks/niac-go/internal/fabric"
 	"github.com/MustardSeedNetworks/niac-go/internal/logging"
+	"github.com/MustardSeedNetworks/niac-go/internal/protocols/snmp"
 )
 
 const (
@@ -146,6 +147,7 @@ type Stack struct {
 
 	debugConfig     *logging.DebugConfig
 	snmpAgents      map[*config.Device]*snmpAgentGroup
+	walkRowsLeftOut atomic.Pointer[map[string]snmp.LeftOut]
 	deviceStates    map[*config.Device]*devicestate.Store
 	stateIPv4Mu     sync.RWMutex
 	stateIPv4       map[*DeviceTable]map[netip.Addr][]*config.Device

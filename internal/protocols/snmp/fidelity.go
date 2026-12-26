@@ -53,10 +53,8 @@ type FidelityReport struct {
 	// fixes, and a per-row list of 200 near-identical findings is noise.
 	ByColumn map[string]int `json:"unclassifiedByColumn,omitempty"`
 	Samples  []string       `json:"unclassifiedSamples,omitempty"`
-	// Rejected counts source lines the parser refused because their object name
-	// cannot be resolved to a number. Those rows leave the source as well as the
-	// wire, so without this count a walk that lost 16,430 of its 16,445 rows
-	// would report as byte-perfect.
+	// Rejected counts source lines the parser left out. They are absent from both
+	// sides of the comparison, so nothing else here sees them.
 	Rejected int `json:"rejected,omitempty"`
 	// Incomplete means the sweep stopped before end-of-MIB, so the verdict
 	// counts below say nothing and are cleared.

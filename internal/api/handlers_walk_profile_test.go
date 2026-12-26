@@ -144,6 +144,9 @@ VENDOR-MIB::privateObject.0 = STRING: "unservable"
 		!strings.Contains(refusal.Hint, "`snmpwalk -On`") {
 		t.Errorf("refusal does not name the remedy: %+v", refusal)
 	}
+	if !strings.Contains(refusal.Message, "(1, the first on line 3)") {
+		t.Errorf("refusal does not say how much is wrong and where: %q", refusal.Message)
+	}
 	if strings.Contains(recorder.Body.String(), "VENDOR-MIB") || len(refusal.Details) != 0 {
 		t.Errorf("refusal quotes the uploaded text: %s", recorder.Body.String())
 	}

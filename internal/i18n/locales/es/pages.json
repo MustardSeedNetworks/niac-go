@@ -695,7 +695,14 @@
     "eyebrow": "Vista en vivo",
     "deviceHeader": "Dispositivo",
     "protocolsHeader": "Protocolos",
-    "tableCaption": "Dispositivos en ejecución"
+    "tableCaption": "Dispositivos en ejecución",
+    "walkRowsLeftOut": {
+      "device_one": "{{name}}: {{count}} fila, en la línea {{line}} ({{object}})",
+      "device_other": "{{name}}: {{count}} filas, la primera en la línea {{line}} ({{object}})",
+      "more_one": "Y {{count}} dispositivo más.",
+      "more_other": "Y {{count}} dispositivos más.",
+      "title": "Algunos walks SNMP tienen filas que no se pueden leer, así que estos dispositivos no las responden"
+    }
   },
   "segments": {
     "deviceNoun_one": "dispositivo",

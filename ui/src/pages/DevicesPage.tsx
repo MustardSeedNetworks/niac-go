@@ -12,6 +12,7 @@ import { parseDocument } from 'yaml';
 import { fetchConfig, updateConfig, updateDevice } from '../api/client';
 import { isApiError } from '../api/errors';
 import type { LibraryFileEntry } from '../api/library-client';
+import type { DeviceSummary } from '../api/types';
 import { YamlEditor } from '../components/config/YamlEditor';
 import { DeviceTable } from '../components/DeviceTable';
 import { UnsavedChangesModal } from '../components/device-editor/UnsavedChangesModal';
@@ -98,6 +99,7 @@ function DeviceListCard({
         <Alert tone="error">{error.message}</Alert>
       ) : (
         <>
+          <LeftOutRows devices={devices ?? []} />
           <DeviceTable
             devices={devices ?? []}
             selectedName={selected}
@@ -111,6 +113,40 @@ function DeviceListCard({
         </>
       )}
     </TableSection>
+  );
+}
+
+const LEFT_OUT_SHOWN = 5;
+
+/** Names the devices whose walk holds rows that nothing answers. */
+function LeftOutRows({ devices }: { devices: DeviceSummary[] }) {
+  const { t } = useTranslation('pages');
+  const found = devices.flatMap(({ name, walkRowsLeftOut: lost }) =>
+    lost ? [{ name, lost }] : [],
+  );
+  if (found.length === 0) return null;
+  return (
+    <Alert
+      tone="warning"
+      title={t('devices.walkRowsLeftOut.title')}
+      data-testid="walk-rows-left-out"
+    >
+      <ul>
+        {found.slice(0, LEFT_OUT_SHOWN).map(({ name, lost }) => (
+          <li key={name} className="break-words">
+            {t('devices.walkRowsLeftOut.device', {
+              name,
+              count: lost.rows,
+              line: lost.line,
+              object: lost.object || '—',
+            })}
+          </li>
+        ))}
+      </ul>
+      {found.length > LEFT_OUT_SHOWN && (
+        <p>{t('devices.walkRowsLeftOut.more', { count: found.length - LEFT_OUT_SHOWN })}</p>
+      )}
+    </Alert>
   );
 }
 
