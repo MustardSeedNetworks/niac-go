@@ -42,12 +42,12 @@ func TestRuntimeStateSurvivesDaemonRestart(t *testing.T) {
 	before := runtimeTestState(t, stack)
 
 	// Orderly daemon shutdown preserves launch intent and flushes runtime state.
-	first.mu.Lock()
-	if stopErr := first.stopSimulationLocked(false); stopErr != nil {
-		first.mu.Unlock()
+	first.changes.Lock()
+	if stopErr := first.stopSimulationLocked(first.simulation, false); stopErr != nil {
+		first.changes.Unlock()
 		t.Fatalf("shutdown stop error = %v", stopErr)
 	}
-	first.mu.Unlock()
+	first.changes.Unlock()
 
 	second := recoveryTestDaemon(t, recoveryPath)
 	second.recoverActiveSimulation()
@@ -197,13 +197,13 @@ func TestRecoveryFailsOnCorruptRuntimeState(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("StartSimulation() error = %v", err)
 	}
-	first.mu.Lock()
+	first.changes.Lock()
 	generation := first.simulation.runtimeGeneration
-	if err := first.stopSimulationLocked(false); err != nil {
-		first.mu.Unlock()
+	if err := first.stopSimulationLocked(first.simulation, false); err != nil {
+		first.changes.Unlock()
 		t.Fatalf("shutdown stop error = %v", err)
 	}
-	first.mu.Unlock()
+	first.changes.Unlock()
 
 	runtimePath := runtimeStatePath(stateDir, defaultSessionID, generation)
 	if err := os.WriteFile(runtimePath, []byte(`{"schemaVersion":1`), 0o600); err != nil {
@@ -242,13 +242,13 @@ func TestRecoveryDiscardsOnlyAnInvalidDeviceRecord(t *testing.T) {
 		}
 	}
 	before := runtimeTestState(t, stack)
-	first.mu.Lock()
+	first.changes.Lock()
 	generation := first.simulation.runtimeGeneration
-	if err := first.stopSimulationLocked(false); err != nil {
-		first.mu.Unlock()
+	if err := first.stopSimulationLocked(first.simulation, false); err != nil {
+		first.changes.Unlock()
 		t.Fatalf("shutdown stop error = %v", err)
 	}
-	first.mu.Unlock()
+	first.changes.Unlock()
 
 	runtimePath := first.runtimeStateFile(defaultSessionID, generation)
 	data, err := os.ReadFile(runtimePath)

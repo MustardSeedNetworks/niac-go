@@ -104,3 +104,47 @@ func (r *sessionRegistry) first() *Simulation {
 	}
 	return nil
 }
+
+// Publishing a second session must not redirect unscoped readers from the first.
+func (d *Daemon) publishSimulation(sim *Simulation) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	d.sessions.add(sim.SessionID, sim)
+	adopt := d.simulation == nil || d.simulation.SessionID == sim.SessionID
+	if adopt {
+		d.simulation = sim
+	}
+	if d.apiServer == nil {
+		return
+	}
+	d.apiServer.UpdateSimulationSession(
+		sim.SessionID,
+		sim.stack,
+		sim.cfg,
+		sim.ConfigPath,
+		sim.Interface,
+		sim.replay,
+	)
+	if adopt {
+		d.apiServer.SelectSimulation(sim.SessionID)
+	}
+}
+
+// withdrawSimulation takes sim off the status and the API before it is torn
+// down.
+func (d *Daemon) withdrawSimulation(sim *Simulation) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	d.sessions.remove(sim.SessionID)
+	if d.apiServer != nil {
+		d.apiServer.RemoveSimulation(sim.SessionID)
+	}
+	d.simulation = d.sessions.first()
+	if d.apiServer != nil {
+		if d.simulation == nil {
+			d.apiServer.ClearSimulation()
+		} else {
+			d.apiServer.SelectSimulation(d.simulation.SessionID)
+		}
+	}
+}

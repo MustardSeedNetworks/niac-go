@@ -91,7 +91,7 @@ func (d *Daemon) writeRuntimeState(sessionID, generation string, stack *protocol
 	if len(data)+1 > maxRuntimeStateSize {
 		return fmt.Errorf("runtime state exceeds %d bytes", maxRuntimeStateSize)
 	}
-	return writeStateFile(filepath.Dir(d.cfg.RecoveryPath), name, append(data, '\n'))
+	return d.writeState(filepath.Dir(d.cfg.RecoveryPath), name, append(data, '\n'))
 }
 
 func (d *Daemon) loadRuntimeState(

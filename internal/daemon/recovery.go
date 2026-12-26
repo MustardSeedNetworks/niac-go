@@ -146,11 +146,7 @@ func (d *Daemon) persistSimulationRequests(requests map[string]activeSimulationE
 		return fmt.Errorf("encode recovery state: %w", marshalErr)
 	}
 	data = append(data, '\n')
-	return writeRecoveryState(d.cfg.RecoveryPath, data)
-}
-
-func writeRecoveryState(path string, data []byte) error {
-	return writeStateFile(filepath.Dir(path), filepath.Base(path), data)
+	return d.writeState(filepath.Dir(d.cfg.RecoveryPath), filepath.Base(d.cfg.RecoveryPath), data)
 }
 
 func (d *Daemon) clearActiveSimulation() error {
@@ -161,7 +157,9 @@ func (d *Daemon) clearActiveSimulation() error {
 	if removeErr != nil && !errors.Is(removeErr, fs.ErrNotExist) {
 		return removeErr
 	}
+	d.mu.Lock()
 	d.recovery = nil
+	d.mu.Unlock()
 	return nil
 }
 
@@ -266,9 +264,11 @@ func failedRecoveryMessage(failed []api.FailedRecoverySession) string {
 	)
 }
 
-// dropRecoveryFailureLocked removes one session from the failed list. The list
+// dropRecoveryFailure removes one session from the failed list. The list
 // is replaced, not edited, because GetStatus hands the pointer out.
-func (d *Daemon) dropRecoveryFailureLocked(sessionID string) {
+func (d *Daemon) dropRecoveryFailure(sessionID string) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
 	if d.recovery == nil {
 		return
 	}
@@ -298,9 +298,12 @@ func (d *Daemon) ForgetSavedSession(sessionID string) error {
 }
 
 func (d *Daemon) forgetSavedSession(sessionID string) error {
-	d.mu.Lock()
-	defer d.mu.Unlock()
-	if d.recovery == nil || !slices.ContainsFunc(d.recovery.Failed, func(f api.FailedRecoverySession) bool {
+	d.changes.Lock()
+	defer d.changes.Unlock()
+	d.mu.RLock()
+	recovery := d.recovery
+	d.mu.RUnlock()
+	if recovery == nil || !slices.ContainsFunc(recovery.Failed, func(f api.FailedRecoverySession) bool {
 		return f.SessionID == sessionID
 	}) {
 		return api.ErrSavedSessionNotFound
@@ -317,7 +320,7 @@ func (d *Daemon) forgetSavedSession(sessionID string) error {
 		d.clearRuntimeState(sessionID, entry.Generation)
 		d.removeInlineConfig(sessionID, entry.Generation)
 	}
-	d.dropRecoveryFailureLocked(sessionID)
+	d.dropRecoveryFailure(sessionID)
 	logging.Infof("Forgot saved session %q", sessionID)
 	return nil
 }

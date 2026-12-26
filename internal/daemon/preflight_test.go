@@ -455,7 +455,7 @@ devices:
 }
 
 func routedPolicyDaemon() *Daemon {
-	return &Daemon{cfg: Config{AttachmentPolicies: []fabric.PhysicalAttachmentPolicy{{
+	return &Daemon{sessions: newSessionRegistry(), cfg: Config{AttachmentPolicies: []fabric.PhysicalAttachmentPolicy{{
 		Interface: "eth0", Mode: fabric.ModeAccess, AccessVLAN: 2,
 	}}}}
 }

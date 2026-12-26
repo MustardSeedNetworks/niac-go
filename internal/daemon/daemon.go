@@ -166,6 +166,12 @@ type Daemon struct {
 	// the operator to stop it (ADR 0012). Nil without a data directory.
 	runLock *update.RunGuard
 
+	// changes is held by whatever starts, stops or edits a session, across its
+	// disk writes and network calls. The session fields below change only while
+	// both locks are held, so its holder may read them without mu.
+	changes sync.Mutex
+	// mu guards the fields below and is never held across a disk write: the
+	// status takes it, and must answer whatever a start or a stop waits for.
 	mu         sync.RWMutex
 	simulation *Simulation
 	sessions   *sessionRegistry
@@ -182,6 +188,8 @@ type Daemon struct {
 	captureInterfaceExists func(string) bool
 	newCaptureEngine       func(string, int) (captureEngine, error)
 	captureRunner          func(context.Context, captureEngine, func(gopacket.Packet)) error
+	// writeState replaces one state file; tests stand in a slow disk for it.
+	writeState func(directory, name string, data []byte) error
 	// checkRadio and startRadio reach the host's Wi-Fi; tests stand in for it.
 	checkRadio func(context.Context, string) error
 	startRadio func(context.Context, hostradio.AccessPoint, hostradio.Ledger) (signon.Radio, error)
@@ -253,6 +261,7 @@ func NewDaemon(cfg Config) (*Daemon, error) {
 		restart:                make(chan struct{}, 1),
 		trunks:                 make(map[string]*managedTrunkCapture),
 		startSimulation:        startSimulationResources,
+		writeState:             writeStateFile,
 		checkRadio:             hostradio.Check,
 		startRadio:             startHostRadio,
 		captureInterfaceExists: capture.InterfaceExists,
@@ -558,13 +567,14 @@ func (d *Daemon) StartSimulation(req api.SimulationRequest) error {
 // startGeneration starts one session. configName is the scenario name the
 // operator picked; empty names the session after its configuration file.
 func (d *Daemon) startGeneration(req api.SimulationRequest, generation, configName string, recovering bool) error {
-	d.mu.Lock()
-	defer d.mu.Unlock()
+	d.changes.Lock()
+	defer d.changes.Unlock()
 	return d.startGenerationLocked(req, generation, configName, recovering)
 }
 
 // startGenerationLocked holds the update run lock (ADR 0012) for the life of
-// the simulation it starts: the simulation releases it when it stops.
+// the simulation it starts: the simulation releases it when it stops. Caller
+// holds d.changes, here and wherever a name ends in Locked, unless it says d.mu.
 func (d *Daemon) startGenerationLocked(
 	req api.SimulationRequest, generation, configName string, recovering bool,
 ) error {
@@ -635,7 +645,7 @@ func (d *Daemon) startHeldGenerationLocked(
 	committed = true
 	if !recovering {
 		// A fresh start under a saved session's ID replaces its record.
-		d.dropRecoveryFailureLocked(sessionID)
+		d.dropRecoveryFailure(sessionID)
 	}
 
 	simulation.releaseRun = releaseRun
@@ -654,12 +664,6 @@ func (d *Daemon) startHeldGenerationLocked(
 }
 
 func (d *Daemon) prepareSessionStart(req api.SimulationRequest, recovering bool) (string, fabric.Binding, error) {
-	if d.sessions == nil {
-		d.sessions = newSessionRegistry()
-	}
-	if d.trunks == nil {
-		d.trunks = make(map[string]*managedTrunkCapture)
-	}
 	sessionID := req.SessionID
 	if sessionID == "" {
 		sessionID = defaultSessionID
@@ -769,45 +773,28 @@ func resolvePlaybackPath(fileName, configPath string) string {
 
 // StopSimulation stops the current simulation.
 func (d *Daemon) StopSimulation(sessionID string) error {
-	d.mu.Lock()
-	defer d.mu.Unlock()
+	d.changes.Lock()
+	defer d.changes.Unlock()
+	sim := d.simulation
 	if sessionID != "" {
-		if d.sessions == nil || d.sessions.get(sessionID) == nil {
+		if sim = d.sessions.get(sessionID); sim == nil {
 			return api.ErrSimulationSessionNotFound
 		}
-		d.simulation = d.sessions.get(sessionID)
 	}
-
-	var cfg *config.Config
-	if d.simulation != nil {
-		cfg = d.simulation.cfg
-	}
-	return scrubConfigSecrets(d.stopSimulationLocked(true), cfg)
-}
-
-func (d *Daemon) stopSimulationLocked(clearIntent bool) error {
-	if d.simulation == nil {
+	if sim == nil {
 		return ErrNoSimulationRunning
 	}
+	return scrubConfigSecrets(d.stopSimulationLocked(sim, true), sim.cfg)
+}
+
+func (d *Daemon) stopSimulationLocked(sim *Simulation, clearIntent bool) error {
 	if clearIntent {
-		if clearErr := d.persistSessionsExcluding(d.simulation.SessionID); clearErr != nil {
+		if clearErr := d.persistSessionsExcluding(sim.SessionID); clearErr != nil {
 			return fmt.Errorf("clear active simulation: %w", clearErr)
 		}
 	}
 
-	sim := d.simulation
-	d.sessions.remove(sim.SessionID)
-	if d.apiServer != nil {
-		d.apiServer.RemoveSimulation(sim.SessionID)
-	}
-	d.simulation = d.sessions.first()
-	if d.apiServer != nil {
-		if d.simulation == nil {
-			d.apiServer.ClearSimulation()
-		} else {
-			d.apiServer.SelectSimulation(d.simulation.SessionID)
-		}
-	}
+	d.withdrawSimulation(sim)
 	d.stopSimulation(sim)
 	if sim.releaseRun != nil {
 		sim.releaseRun()
@@ -827,31 +814,10 @@ func (d *Daemon) stopSimulationLocked(clearIntent bool) error {
 	return nil
 }
 
-// Publishing a second session must not redirect unscoped readers from the first.
-func (d *Daemon) publishSimulation(sim *Simulation) {
-	d.sessions.add(sim.SessionID, sim)
-	adopt := d.simulation == nil || d.simulation.SessionID == sim.SessionID
-	if adopt {
-		d.simulation = sim
-	}
-	if d.apiServer == nil {
-		return
-	}
-	d.apiServer.UpdateSimulationSession(
-		sim.SessionID,
-		sim.stack,
-		sim.cfg,
-		sim.ConfigPath,
-		sim.Interface,
-		sim.replay,
-	)
-	if adopt {
-		d.apiServer.SelectSimulation(sim.SessionID)
-	}
-}
-
 // SelectSimulation makes one running session the target of runtime API surfaces.
 func (d *Daemon) SelectSimulation(sessionID string) error {
+	d.changes.Lock()
+	defer d.changes.Unlock()
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	sim := d.sessions.get(sessionID)

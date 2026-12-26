@@ -209,9 +209,9 @@ func TestRecoveredSessionFindsAndThenRemovesItsInlineConfig(t *testing.T) {
 		t.Fatal(err)
 	}
 	path := first.simulation.ConfigPath
-	first.mu.Lock()
-	stopErr := first.stopSimulationLocked(false)
-	first.mu.Unlock()
+	first.changes.Lock()
+	stopErr := first.stopSimulationLocked(first.simulation, false)
+	first.changes.Unlock()
 	if stopErr != nil {
 		t.Fatal(stopErr)
 	}

@@ -31,12 +31,12 @@ func TestRecoverActiveSimulationAfterDaemonRestart(t *testing.T) {
 		t.Fatalf("recovery state was not persisted: %v", statErr)
 	}
 
-	first.mu.Lock()
-	if stopErr := first.stopSimulationLocked(false); stopErr != nil {
-		first.mu.Unlock()
+	first.changes.Lock()
+	if stopErr := first.stopSimulationLocked(first.simulation, false); stopErr != nil {
+		first.changes.Unlock()
 		t.Fatalf("shutdown stop error = %v", stopErr)
 	}
-	first.mu.Unlock()
+	first.changes.Unlock()
 
 	second := recoveryTestDaemon(t, recoveryPath)
 	second.recoverActiveSimulation()
@@ -83,15 +83,15 @@ func TestRecoverConcurrentTrunkSessionsAfterDaemonRestart(t *testing.T) {
 		t.Fatalf("readRecoveryState() state = %#v, error = %v", state, err)
 	}
 
-	first.mu.Lock()
+	first.changes.Lock()
 	for first.sessions.len() > 0 {
 		first.simulation = first.sessions.first()
-		if err = first.stopSimulationLocked(false); err != nil {
-			first.mu.Unlock()
+		if err = first.stopSimulationLocked(first.simulation, false); err != nil {
+			first.changes.Unlock()
 			t.Fatalf("shutdown stop: %v", err)
 		}
 	}
-	first.mu.Unlock()
+	first.changes.Unlock()
 
 	second, err := NewDaemon(
 		Config{
@@ -325,11 +325,11 @@ func recoveryTestDaemon(t *testing.T, recoveryPath string) *Daemon {
 	}
 	daemon.apiServer = api.NewServer(api.ServerConfig{LibraryRoot: t.TempDir()})
 	t.Cleanup(func() {
-		daemon.mu.Lock()
+		daemon.changes.Lock()
 		if daemon.simulation != nil {
-			_ = daemon.stopSimulationLocked(false)
+			_ = daemon.stopSimulationLocked(daemon.simulation, false)
 		}
-		daemon.mu.Unlock()
+		daemon.changes.Unlock()
 	})
 	return daemon
 }
@@ -340,7 +340,7 @@ func writeActiveSimulationFixture(t *testing.T, path string, state activeSimulat
 	if marshalErr != nil {
 		t.Fatal(marshalErr)
 	}
-	if writeErr := writeRecoveryState(path, data); writeErr != nil {
+	if writeErr := writeStateFile(filepath.Dir(path), filepath.Base(path), data); writeErr != nil {
 		t.Fatal(writeErr)
 	}
 }

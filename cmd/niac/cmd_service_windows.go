@@ -295,12 +295,15 @@ func serveUntilStopped(
 			restart = true
 		case serveErr := <-running.daemon.ServeFailed():
 			logging.Errorf("The web server stopped: %v", serveErr)
-			running.stop()
+			_ = running.stop()
 			return fmt.Errorf("the web server stopped: %w", serveErr)
 		}
-		running.stop()
+		stopErr := running.stop()
 		if !restart {
 			return nil
+		}
+		if errors.Is(stopErr, daemon.ErrStillStopping) {
+			return fmt.Errorf("not restarting inside this process: %w", stopErr)
 		}
 		logging.Infof("Restarting NiAC daemon")
 		var err error
@@ -388,15 +391,17 @@ func newServiceDaemon(
 	return d, nil
 }
 
-func (s serviceDaemon) stop() {
+func (s serviceDaemon) stop() error {
 	logging.Infof("Shutting down NiAC daemon...")
 	ctx, cancel := context.WithTimeout(context.Background(), serviceShutdownTimeout)
 	defer cancel()
-	if err := s.daemon.Shutdown(ctx); err != nil {
+	err := s.daemon.Shutdown(ctx)
+	if err != nil {
 		logging.Errorf("Error during shutdown: %v", err)
 	}
 	_ = s.lock.Release()
 	logging.Infof("NiAC daemon stopped")
+	return err
 }
 
 func addServiceCommand(root *cobra.Command, services *serviceOptions) {

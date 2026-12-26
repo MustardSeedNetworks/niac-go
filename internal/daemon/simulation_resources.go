@@ -84,7 +84,9 @@ func (d *Daemon) startTrunkSimulationResources(
 			return simulationResources{}, captureOpenRefusal(iface, err)
 		}
 		managed = startManagedTrunkCapture(iface, engine)
+		d.mu.Lock()
 		d.trunks[iface] = managed
+		d.mu.Unlock()
 	}
 
 	transport, err := managed.capture.register(vlan)
@@ -129,7 +131,9 @@ func (d *Daemon) closeUnusedTrunk(iface string) {
 	if active != 0 {
 		return
 	}
+	d.mu.Lock()
 	delete(d.trunks, iface)
+	d.mu.Unlock()
 	managed.cancel()
 	managed.capture.close()
 	stopWorkers(managed.workers, "trunk capture on "+iface)
