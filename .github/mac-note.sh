@@ -61,11 +61,13 @@ $PB -c "Delete :EnvironmentVariables:$NAME" $PL; $PB -c "Print :EnvironmentVaria
 [ $W = home ] && $PB -c "Add :EnvironmentVariables:HOME string $R" $PL 2>/dev/null
 (cd $R && HOME=$R ./niac setup --username other --password-stdin --updates off < $CASEDIR/other.pw) 2>&1 | say | tail -1
 HOME=$R $R/niac token create --name theirs --scope admin --token-file $T/tokens.json 2>/dev/null | tail -1 > theirs.tok
-DB=$T/niac.db "$CLIENT" -test.run TestAddRun || bad=1
+HISTORY=$T; [ "$W" = home ] && HISTORY=$MINE # with a HOME of its own the service kept its history there
+DB=$HISTORY/niac.db "$CLIENT" -test.run TestAddRun || bad=1
 $PB -c "Add :EnvironmentVariables:NIAC_API_TOKEN_FILE string $T/tokens.json" $PL; start; want "it answers" answers
 "$CLIENT" -test.run 'TestCase$' -test.v > c.log 2>&1 & CP=$!
 for _ in $(seq 60); do [ -e filled ] && break; sleep 1; done; grep '^  ' c.log; [ -e filled ] || { cat c.log | say; bad=1; }
-stop; $PB -c "Delete :EnvironmentVariables:NIAC_API_TOKEN_FILE" $PL; own; start; sums "$MINE" > before
+stop; $PB -c "Delete :EnvironmentVariables:NIAC_API_TOKEN_FILE" $PL; own; start; want "it answers" answers; sleep 5; stop
+sums "$MINE" > before # the release before writes there until it has ended
 
 echo "== the new package"
 installer -pkg "$NEW" -target / | tail -1; for _ in $(seq 60); do answers && break; sleep 1; done

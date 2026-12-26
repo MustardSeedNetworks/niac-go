@@ -12,7 +12,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        case: [lib, home]
+        include:
+          # 0.163.0 refuses an account in the library already
+          - {case: lib, old: v0.162.0}
+          - {case: home, old: v0.163.0}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -30,7 +33,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           CASE: ${{ matrix.case }}
+          OLD: ${{ matrix.old }}
         run: |
           set -euo pipefail
-          gh release download v0.163.0 -p '*-darwin-arm64.pkg' -D old
+          gh release download "$OLD" -p '*-darwin-arm64.pkg' -D old
           sudo env GITHUB_ACTIONS=true bash .github/mac-note.sh "$CASE" "$PWD"/old/*.pkg "$PWD/dist/niac-99.0.0-darwin-arm64.pkg" "$PWD/caseclient"
