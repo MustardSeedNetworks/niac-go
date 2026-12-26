@@ -230,6 +230,9 @@ func TestWebPageIsServedOverTLS(t *testing.T) {
 			if response.StatusCode != http.StatusOK || len(body) != 100_000 {
 				t.Errorf("%s: status %d, %d bytes", server, response.StatusCode, len(body))
 			}
+			if got := client.ConnectionState().Version; got != tls.VersionTLS13 {
+				t.Errorf("%s: %s, want TLS 1.3", server, tls.VersionName(got))
+			}
 			if got := client.ConnectionState().PeerCertificates[0].Subject.CommonName; got != "web-1" {
 				t.Errorf("%s: certificate of %q", server, got)
 			}

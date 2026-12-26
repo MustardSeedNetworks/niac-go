@@ -10,7 +10,6 @@ import (
 
 	"github.com/MustardSeedNetworks/niac-go/internal/config"
 	"github.com/MustardSeedNetworks/niac-go/internal/logging"
-	"github.com/MustardSeedNetworks/niac-go/internal/safeconv"
 )
 
 // Additional TCP port constants for health check protocols
@@ -34,42 +33,14 @@ const (
 	// maxUint16Val is the maximum uint16 value for TCP window and other fields.
 	healthCheckMaxUint16 = 65535
 
-	// Byte shift constants.
-	hcByteShift8  = 8
-	hcByteShift16 = 16
-
 	// IP protocol constants for healthcheck responses.
 	hcIPv4Version   = 4     // IPv4 version field
 	hcIPv4IHL       = 5     // IPv4 header length (5 = 20 bytes)
 	hcTCPWindowSize = 65535 // Default TCP window size
 	hcTCPInitialSeq = 1000  // Initial TCP sequence number for SYN-ACK
 
-	// TDS header size.
-	tdsHeaderSize = 8 // TDS packet header size
-
-	// MySQL protocol constants.
-	mysqlPacketHeader = 4  // Packet header size
-	mysqlProtocolVer  = 10 // Protocol version 10
-
-	// MySQL capability flags.
-	mysqlCapFlagsLower = 0xF7FF // Lower capability flags
-	mysqlStatusFlags   = 0x0002 // Status flags (autocommit)
-	mysqlCapFlagsUpper = 0x81FF // Upper capability flags
-
-	// MSSQL/TDS protocol constants.
-	mssqlTokenDataCap   = 32   // Token data capacity
-	mssqlLoginAckToken  = 0xAD // LOGINACK token type
-	mssqlLengthExtra    = 10   // Extra bytes for length calculation
-	mssqlLengthHigh     = 0x00 // Length high byte
-	mssqlInterface      = 0x01 // Interface (SQL Server)
-	mssqlTDSVersion1    = 0x74 // TDS version byte 1
-	mssqlProgramVersion = 0x00 // Program version (zero)
-
 	// OPC-UA protocol constants.
 	opcuaAckLen = 28 // OPC-UA ACK length
-
-	// PostgreSQL protocol constants.
-	postgresResponseLen = 39 // AuthenticationOk + ReadyForQuery length
 
 	// SMB protocol constants.
 	smbResponseLen  = 68 // SMB2 response length
@@ -84,11 +55,8 @@ const (
 	ldapIntegerTag       = 0x02 // LDAP INTEGER tag for message ID
 
 	// Protocol response/parsing sizes.
-	mysqlMinHeader       = 8  // MySQL handshake minimum header
-	postgresMinHeader    = 8  // PostgreSQL minimum header
 	smbMinHeader         = 8  // SMB minimum header
 	smbSignature         = 16 // SMB signature size
-	mssqlMinHeader       = 8  // TDS minimum header
 	rtspMinHeader        = 9  // RTSP minimum request size ("OPTIONS ")
 	macAddrSizeHC        = 6  // MAC address size for healthcheck
 	smbMinWithNetbiosHdr = 36 // SMB minimum size with NetBIOS header
@@ -174,81 +142,6 @@ func (h *HealthCheckHandler) HandleRTSPRequest(
 	}
 
 	response := h.generateRTSPResponse(tcpLayer.Payload, devices)
-	if response != nil {
-		h.sendTCPResponse(ipLayer, tcpLayer, response, devices, reqPkt)
-	}
-}
-
-// HandleMySQLRequest handles MySQL connection handshake.
-func (h *HealthCheckHandler) HandleMySQLRequest(
-	reqPkt *Packet,
-	ipLayer *layers.IPv4,
-	tcpLayer *layers.TCP,
-	devices []*config.Device,
-) {
-	debugLevel := h.stack.GetDebugLevel()
-
-	// For initial connection, send MySQL greeting packet
-	if tcpLayer.SYN && !tcpLayer.ACK {
-		if debugLevel >= DebugLevelInfo {
-			logging.Debugf("MySQL connection from %s (devices: %v)",
-				ipLayer.SrcIP, getDeviceNames(devices))
-		}
-
-		return // Let HandleTCPConnect handle SYN-ACK
-	}
-
-	// If we have payload (after handshake), send greeting
-	if len(tcpLayer.Payload) > 0 {
-		response := h.generateMySQLGreeting(devices)
-		h.sendTCPResponse(ipLayer, tcpLayer, response, devices, reqPkt)
-	}
-}
-
-// HandlePostgresRequest handles PostgreSQL connection handshake.
-func (h *HealthCheckHandler) HandlePostgresRequest(
-	reqPkt *Packet,
-	ipLayer *layers.IPv4,
-	tcpLayer *layers.TCP,
-	devices []*config.Device,
-) {
-	debugLevel := h.stack.GetDebugLevel()
-
-	if len(tcpLayer.Payload) == 0 {
-		return
-	}
-
-	if debugLevel >= DebugLevelInfo {
-		logging.Debugf("PostgreSQL request from %s (devices: %v)",
-			ipLayer.SrcIP, getDeviceNames(devices))
-	}
-
-	// Check if this is SSL request or startup message
-	response := h.generatePostgresResponse(tcpLayer.Payload, devices)
-	if response != nil {
-		h.sendTCPResponse(ipLayer, tcpLayer, response, devices, reqPkt)
-	}
-}
-
-// HandleMSSQLRequest handles MS SQL Server connection.
-func (h *HealthCheckHandler) HandleMSSQLRequest(
-	reqPkt *Packet,
-	ipLayer *layers.IPv4,
-	tcpLayer *layers.TCP,
-	devices []*config.Device,
-) {
-	debugLevel := h.stack.GetDebugLevel()
-
-	if len(tcpLayer.Payload) == 0 {
-		return
-	}
-
-	if debugLevel >= DebugLevelInfo {
-		logging.Debugf("MSSQL request from %s (devices: %v)",
-			ipLayer.SrcIP, getDeviceNames(devices))
-	}
-
-	response := h.generateMSSQLResponse(tcpLayer.Payload, devices)
 	if response != nil {
 		h.sendTCPResponse(ipLayer, tcpLayer, response, devices, reqPkt)
 	}
@@ -367,203 +260,9 @@ func (h *HealthCheckHandler) generateRTSPResponse(request []byte, devices []*con
 	return []byte(response.String())
 }
 
-// generateMySQLGreeting creates a MySQL protocol greeting packet.
-func (h *HealthCheckHandler) generateMySQLGreeting(devices []*config.Device) []byte {
-	serverVersion := "5.7.32-NIAC-Go"
-	if len(devices) > 0 && devices[0].Name != "" {
-		serverVersion = "5.7.32-" + devices[0].Name
-	}
-
-	// MySQL greeting packet format:
-	// 3 bytes: payload length
-	// 1 byte: sequence id (0)
-	// 1 byte: protocol version (10)
-	// null-terminated: server version
-	// 4 bytes: connection id
-	// 8 bytes: auth plugin data part 1
-	// 1 byte: filler (0)
-	// 2 bytes: capability flags (lower 2 bytes)
-	// 1 byte: character set
-	// 2 bytes: status flags
-	// 2 bytes: capability flags (upper 2 bytes)
-	// 1 byte: auth plugin data length
-	// 10 bytes: reserved
-	// 13 bytes: auth plugin data part 2 (null terminated)
-	// null-terminated: auth plugin name
-
-	versionBytes := []byte(serverVersion)
-	authData := []byte("NIAC-AUTH-DATA!!")
-	authPluginName := []byte("mysql_native_password")
-
-	payloadLen := 1 + len(versionBytes) + 1 + 4 + 8 + 1 + 2 + 1 + 2 + 2 + 1 + 10 + 13 + len(authPluginName) + 1
-
-	packet := make([]byte, mysqlPacketHeader+payloadLen)
-
-	// Packet header
-	packet[0] = safeconv.Byte(payloadLen)
-	packet[1] = safeconv.Byte(payloadLen >> hcByteShift8)
-	packet[2] = safeconv.Byte(payloadLen >> hcByteShift16)
-	packet[3] = 0 // sequence id
-
-	offset := 4
-	packet[offset] = 10 // protocol version
-	offset++
-
-	copy(packet[offset:], versionBytes)
-	offset += len(versionBytes)
-	packet[offset] = 0 // null terminator
-	offset++
-
-	// Connection ID
-	binary.LittleEndian.PutUint32(packet[offset:], 1)
-	offset += 4
-
-	// Auth plugin data part 1
-	copy(packet[offset:], authData[:8])
-	offset += 8
-
-	packet[offset] = 0 // filler
-	offset++
-
-	// Capability flags (lower)
-	binary.LittleEndian.PutUint16(packet[offset:], mysqlCapFlagsLower)
-	offset += 2
-
-	packet[offset] = 0x21 // character set (utf8)
-	offset++
-
-	// Status flags
-	binary.LittleEndian.PutUint16(packet[offset:], mysqlStatusFlags)
-	offset += 2
-
-	// Capability flags (upper)
-	binary.LittleEndian.PutUint16(packet[offset:], mysqlCapFlagsUpper)
-	offset += 2
-
-	packet[offset] = 21 // auth plugin data length
-	offset++
-
-	// Reserved (10 bytes)
-	offset += 10
-
-	// Auth plugin data part 2
-	copy(packet[offset:], authData[8:])
-	offset += 12
-	packet[offset] = 0 // null terminator
-	offset++
-
-	// Auth plugin name
-	copy(packet[offset:], authPluginName)
-	offset += len(authPluginName)
-	packet[offset] = 0
-
-	return packet
-}
-
-// generatePostgresResponse creates a PostgreSQL response.
-func (h *HealthCheckHandler) generatePostgresResponse(request []byte, _ []*config.Device) []byte {
-	if len(request) < postgresMinHeader {
-		return nil
-	}
-
-	// Check for SSL request (8 bytes: length + 80877103)
-	if len(request) >= postgresMinHeader {
-		msgLen := binary.BigEndian.Uint32(request[:4])
-
-		sslCode := binary.BigEndian.Uint32(request[4:8])
-
-		if msgLen == 8 && sslCode == 80877103 {
-			// SSL request - respond with 'N' (no SSL)
-			return []byte{'N'}
-		}
-	}
-
-	// For startup message, send AuthenticationOk followed by ReadyForQuery
-	// AuthenticationOk: 'R' + length(8) + authType(0)
-	// ReadyForQuery: 'Z' + length(5) + status('I')
-	response := []byte{
-		'R', 0, 0, 0, 8, 0, 0, 0, 0, // AuthenticationOk
-		'Z', 0, 0, 0, 5, 'I', // ReadyForQuery (Idle)
-	}
-
-	return response
-}
-
-// generateMSSQLResponse creates an MS SQL TDS response.
-func (h *HealthCheckHandler) generateMSSQLResponse(request []byte, devices []*config.Device) []byte {
-	if len(request) < postgresMinHeader {
-		return nil
-	}
-
-	// TDS packet format:
-	// 1 byte: type (0x04 = response)
-	// 1 byte: status (0x01 = EOM)
-	// 2 bytes: length (big endian)
-	// 2 bytes: SPID
-	// 1 byte: packet ID
-	// 1 byte: window
-
-	// Send a simple LOGINACK token response
-	serverName := []byte("NIAC-MSSQL")
-	if len(devices) > 0 {
-		serverName = []byte(devices[0].Name)
-	}
-
-	tokenData := make([]byte, 0, mssqlTokenDataCap)
-	tokenData = append(
-		tokenData,
-		mssqlLoginAckToken,
-	) // LOGINACK token
-	tokenData = append(
-		tokenData,
-		safeconv.Byte(mssqlLengthExtra+len(serverName)),
-	) // length (low byte)
-	tokenData = append(
-		tokenData,
-		mssqlLengthHigh,
-	) // length (high byte)
-	tokenData = append(
-		tokenData,
-		mssqlInterface,
-	) // interface (SQL Server) (SQL Server)
-	tokenData = append(
-		tokenData,
-		mssqlTDSVersion1,
-		mssqlProgramVersion,
-		mssqlProgramVersion,
-		mysqlPacketHeader,
-	) // TDS version 7.4
-	tokenData = append(tokenData, safeconv.Byte(len(serverName)))
-	tokenData = append(tokenData, serverName...)
-	tokenData = append(
-		tokenData,
-		mssqlProgramVersion,
-		mssqlProgramVersion,
-		mssqlProgramVersion,
-		mssqlProgramVersion,
-	) // program version
-
-	packetLen := tdsHeaderSize + len(tokenData)
-	response := make([]byte, packetLen)
-	response[0] = 0x04 // type: response
-	response[1] = 0x01 // status: EOM
-	// Safe conversion: packetLen is small (8 + tokenData length ~= 50 bytes)
-	binary.BigEndian.PutUint16(
-		response[2:],
-		safeconv.Uint16(packetLen),
-	)
-	response[4] = 0x00 // SPID
-	response[5] = 0x00
-	response[6] = 0x01 // packet ID
-	response[7] = 0x00 // window
-	copy(response[8:], tokenData)
-
-	return response
-}
-
 // generateOPCUAResponse creates an OPC UA Hello acknowledgment.
 func (h *HealthCheckHandler) generateOPCUAResponse(request []byte, _ []*config.Device) []byte {
-	if len(request) < postgresMinHeader {
+	if len(request) < opcuaMinHeader {
 		return nil
 	}
 
@@ -629,7 +328,7 @@ func (h *HealthCheckHandler) generateSMBResponse(request []byte, devices []*conf
 	}
 
 	// Build SMB1 negotiate response (simplified)
-	response := make([]byte, postgresResponseLen)
+	response := make([]byte, smb1ResponseLen)
 
 	// NetBIOS header
 	response[0] = 0x00 // session message
