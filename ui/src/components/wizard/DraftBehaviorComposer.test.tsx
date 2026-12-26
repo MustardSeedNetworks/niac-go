@@ -3,8 +3,9 @@ vi.mock('../../contexts/ScopeContext', () => ({
   useActionPermission: () => ({ disabled: false }),
 }));
 
-import { screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { useState } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ScenarioDraft } from '../../api/library-client';
 import '../../i18n';
@@ -34,6 +35,14 @@ devices:
   modifiedAt: '2026-07-29T12:00:00Z',
   sizeBytes: 150,
 };
+
+/** Keeps the draft as the wizard does. */
+function DraftHolder({ first }: { first: ScenarioDraft }) {
+  const [current, setCurrent] = useState(first);
+  return (
+    <DraftBehaviorComposer draft={current} onDraftUpdate={setCurrent} onBusyChange={vi.fn()} />
+  );
+}
 
 describe('DraftBehaviorComposer', () => {
   beforeEach(() => replaceScenarioDraftBehaviors.mockReset());
@@ -120,6 +129,48 @@ describe('DraftBehaviorComposer', () => {
     ]);
     expect(timelines[0]).not.toHaveProperty('id');
     expect(timelines[0]).not.toHaveProperty('phaseIds');
+  });
+
+  it('keeps what is typed while a save is on its way', async () => {
+    const user = userEvent.setup();
+    let answer: (draft: ScenarioDraft) => void = () => undefined;
+    replaceScenarioDraftBehaviors.mockReturnValueOnce(
+      new Promise<ScenarioDraft>((resolve) => {
+        answer = resolve;
+      }),
+    );
+    const saved = (repeatCount: number): ScenarioDraft => ({
+      ...draft,
+      revision: `revision-${repeatCount}`,
+      content: `${draft.content}behavior_timelines:
+  - name: Rounds
+    repeat_count: ${repeatCount}
+    phases:
+      - name: Walk
+        duration_ms: 30000
+        traffic:
+          - {device: access-1, interface: Gi1/0/1, utilization: 75}
+`,
+    });
+    renderWithToasts(<DraftHolder first={saved(1)} />);
+    const repetitions = screen.getByLabelText('Repetitions');
+    expect(screen.queryByText('Unsaved Changes')).not.toBeInTheDocument();
+    fireEvent.change(repetitions, { target: { value: '2' } });
+    await user.click(screen.getByTestId('save-behaviors'));
+    fireEvent.change(repetitions, { target: { value: '3' } });
+    await act(async () => answer(saved(2)));
+
+    expect(screen.getByLabelText('Repetitions')).toHaveValue(3);
+    expect(screen.getByText('Unsaved Changes')).toBeInTheDocument();
+    replaceScenarioDraftBehaviors.mockResolvedValueOnce(saved(3));
+    await user.click(screen.getByTestId('save-behaviors'));
+    await waitFor(() => expect(replaceScenarioDraftBehaviors).toHaveBeenCalledTimes(2));
+    expect(replaceScenarioDraftBehaviors.mock.calls[1]).toEqual([
+      'campus-draft',
+      'revision-2',
+      [expect.objectContaining({ repeatCount: 3 })],
+    ]);
+    await waitFor(() => expect(screen.queryByText('Unsaved Changes')).not.toBeInTheDocument());
   });
 });
 

@@ -45,6 +45,17 @@ const config = `devices:
 
 const station = '02:c0:17:a4:03:6b';
 
+const withTimeline = `${config}behavior_timelines:
+  - name: Rounds
+    repeat_count: 1
+    phases:
+      - name: Walk
+        duration_ms: 30000
+        reset: true
+        roams:
+          - {station: "${station}", from: AP-01, to: AP-02, cause: radio_down}
+`;
+
 async function importRoamDraft(page: Page, content: string): Promise<ScenarioDraft> {
   await page.goto('/new-simulation');
   await page.getByTestId('wizard-interface-select').selectOption({ index: 1 });
@@ -137,19 +148,7 @@ test('authors a station roam with a cause through save and reimport', async ({ p
 });
 
 test('keeps an authored roam when the timeline is saved for another edit', async ({ page }) => {
-  await importRoamDraft(
-    page,
-    `${config}behavior_timelines:
-  - name: Rounds
-    repeat_count: 1
-    phases:
-      - name: Walk
-        duration_ms: 30000
-        reset: true
-        roams:
-          - {station: "${station}", from: AP-01, to: AP-02, cause: radio_down}
-`,
-  );
+  await importRoamDraft(page, withTimeline);
   await page.getByLabel('Repetitions', { exact: true }).fill('3');
   const saved = await saveBehaviors(page);
   const timelines = (parse(saved.content) as { behavior_timelines: unknown }).behavior_timelines;
@@ -167,6 +166,32 @@ test('keeps an authored roam when the timeline is saved for another edit', async
       ],
     },
   ]);
+});
+
+// The form once filled itself again right after it appeared. That replaced the
+// field under the cursor, and the number typed next went nowhere.
+test('keeps the cursor in a field from the moment it appears', async ({ page }) => {
+  await page.addInitScript(() => {
+    new MutationObserver((_, observer) => {
+      const label = [...document.querySelectorAll('label')].find(
+        ({ textContent }) => textContent?.trim() === 'Repetitions',
+      );
+      const field = label && document.getElementById(label.htmlFor);
+      if (!(field instanceof HTMLInputElement)) return;
+      observer.disconnect();
+      field.select();
+      requestAnimationFrame(() => requestAnimationFrame(() => field.setAttribute('data-seen', '')));
+      Object.assign(window, { firstField: field });
+    }).observe(document, { childList: true, subtree: true });
+  });
+  await importRoamDraft(page, withTimeline);
+  await page.waitForFunction(() =>
+    (window as { firstField?: HTMLElement }).firstField?.hasAttribute('data-seen'),
+  );
+  const repetitions = page.getByLabel('Repetitions', { exact: true });
+  await expect(repetitions).toBeFocused();
+  await page.keyboard.insertText('3');
+  await expect(repetitions).toHaveValue('3');
 });
 
 test('fits a phone-width screen', async ({ page }) => {

@@ -2,8 +2,9 @@ import { Button } from '@mustardseednetworks/ui-shared/Button';
 import { Checkbox } from '@mustardseednetworks/ui-shared/Checkbox';
 import { FormField } from '@mustardseednetworks/ui-shared/FormField';
 import { Input } from '@mustardseednetworks/ui-shared/Input';
+import { StatusPill } from '@mustardseednetworks/ui-shared/StatusPill';
 import { Activity, Plus, Save, Trash2 } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   type DraftBehaviorPhase,
@@ -43,22 +44,22 @@ export function DraftBehaviorComposer({
   onBusyChange,
 }: DraftBehaviorComposerProps) {
   const { t } = useTranslation('pages');
+  const { t: tDevices } = useTranslation('devices');
   const topology = useMemo(() => parseDraftTopology(draft.content), [draft.content]);
   const dhcpDevices = topology.devices
     .filter((device) => device.protocols.includes('DHCP'))
     .map((device) => device.name);
+  // Read once: only this form's own save changes the draft while it is open, and
+  // reading that back would drop what was typed since.
   const [sections, setSections] = useState<BehaviorSection[]>(() =>
     keyedSections(parseDraftBehaviorTimelines(draft.content)),
   );
   const timelines = useMemo(() => sections.map((section) => section.timeline), [sections]);
+  const [saved, setSaved] = useState(timelines);
+  const dirty = JSON.stringify(timelines) !== JSON.stringify(saved);
   const [busy, setBusy] = useState(false);
   // Why the daemon refused the last save; kept until the timelines are edited.
   const failure = useActionFailure([timelines]);
-
-  useEffect(
-    () => setSections(keyedSections(parseDraftBehaviorTimelines(draft.content))),
-    [draft.content],
-  );
 
   const deviceOptions = topology.devices.map((device) => ({
     value: device.name,
@@ -167,6 +168,7 @@ export function DraftBehaviorComposer({
     failure.clear();
     try {
       const updated = await replaceScenarioDraftBehaviors(draft.name, draft.revision, timelines);
+      setSaved(timelines);
       onDraftUpdate(updated);
     } catch (error) {
       failure.fail(error);
@@ -373,7 +375,7 @@ export function DraftBehaviorComposer({
         </section>
       ))}
 
-      <div>
+      <div className="flex items-center gap-default">
         <ActionButton
           variant="primary"
           action="edit"
@@ -385,6 +387,13 @@ export function DraftBehaviorComposer({
         >
           {t('newSimWizard.behaviors.save')}
         </ActionButton>
+        {dirty && (
+          <StatusPill
+            tone="warning"
+            label={tDevices('editor.header.unsavedBadge')}
+            data-testid="behaviors-unsaved"
+          />
+        )}
       </div>
     </div>
   );
