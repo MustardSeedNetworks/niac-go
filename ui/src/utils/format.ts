@@ -143,6 +143,18 @@ export function formatBytes(size: number): string {
 }
 
 /**
+ * Room that has to be free on a disk. It rounds up: with less than it names,
+ * whatever asked for the room refuses again.
+ */
+export function formatRoom(bytes: number, locale = activeLocale()): string {
+  const mb = bytes / 1024 / 1024;
+  if (mb < 1024) {
+    return `${Math.ceil(mb).toLocaleString(locale)} MB`;
+  }
+  return `${(Math.ceil((mb / 1024) * 10) / 10).toLocaleString(locale)} GB`;
+}
+
+/**
  * Format a bits-per-second interface speed as bps/Kbps/Mbps/Gbps.
  * Network link speeds are decimal SI (1 Mbps = 1,000,000 bps), unlike
  * formatBytes' binary (1024) steps. Returns '—' for missing/zero speed

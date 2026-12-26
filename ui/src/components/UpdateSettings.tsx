@@ -32,9 +32,12 @@ function isUpdateMode(value: string): value is UpdateMode {
 }
 
 // The undone notice says the same and more, so the attempt that led to it, or
-// that passed the release over since, is not repeated below it.
+// that passed the release over since, is not repeated below it. Another copy that
+// had the data is news that the notice does not have.
 function attemptBesideUndone({ lastAttempt, undone }: UpdateState): UpdateAttempt | null {
-  const told = lastAttempt?.outcome === 'held' || lastAttempt?.cause !== undefined;
+  const told =
+    lastAttempt?.cause !== 'in_use' &&
+    (lastAttempt?.outcome === 'held' || lastAttempt?.cause !== undefined);
   return told && lastAttempt?.to === undone?.version ? null : lastAttempt;
 }
 
@@ -373,9 +376,18 @@ function LastAttempt({ attempt }: { attempt: UpdateAttempt | null }): ReactEleme
   return (
     <p className="text-xs text-text-muted" data-testid="update-last-attempt">
       {attemptText(t, attempt)}
-      {attempt.error ? ` ${attempt.error}` : ''}
+      {attemptReason(t, attempt)}
     </p>
   );
+}
+
+function attemptReason(t: TFunction<'settings'>, { cause, process, error }: UpdateAttempt): string {
+  if (cause !== 'in_use') {
+    return error ? ` ${error}` : '';
+  }
+  return process
+    ? ` ${t('updates.outcome.in_use_process', { process: String(process) })}`
+    : ` ${t('updates.outcome.in_use')}`;
 }
 
 /** What the host's last update attempt did, in the operator's words. */

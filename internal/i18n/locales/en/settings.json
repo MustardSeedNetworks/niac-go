@@ -172,6 +172,8 @@
     "outcome": {
       "failed": "Last update failed, {{at}}.",
       "held": "Last automatic update skipped the release an administrator rolled back, {{at}}.",
+      "in_use": "Another copy of NIAC was running on this computer, so its data could not be changed. Stop that copy, then run the update again. Automatic updates try again next time.",
+      "in_use_process": "Another copy of NIAC was running on this computer (process {{process}}), so its data could not be changed. Stop that copy, then run the update again. Automatic updates try again next time.",
       "installed": "Last update: {{from}} to {{to}}, {{at}}.",
       "reverted": "Rolled back from {{from}} to {{to}}, {{at}}.",
       "rollback_refused": "Roll back was refused, {{at}}.",
@@ -196,6 +198,7 @@
       "cause": {
         "cut_short": "The update was cut off before {{version}} was running, by a power failure for example, so NIAC went back to the release from before, with its data.",
         "failed": "{{version}} did not start as it should, so NIAC went back to the release from before, with its data.",
+        "no_room": "{{version}} changed no data: this computer did not have enough free space to undo the update if it failed.",
         "start_limit": "{{version}} was still updating its files after 30 minutes, so NIAC went back to the release from before, with its data. Nothing was wrong with {{version}}: there are many files. Install it by hand, where nothing limits the time: stop the service, install the package, start NIAC and let it finish.",
         "start_silent": "{{version}} stopped getting on while it updated its files, so NIAC went back to the release from before, with its data."
       },
@@ -205,6 +208,7 @@
       "title": "The update to {{version}} was undone on {{time}}",
       "triedAgain": "The next automatic update tries {{version}} again. Install tries it at once.",
       "waitsForNewer": "Automatic updates leave {{version}} alone until a newer release is out, even if it fixes a security problem. Install tries it at once.",
+      "waitsForRoom": "Automatic updates try {{version}} again once this computer's disk has {{size}} free.",
       "waitsUntil": "Automatic updates leave {{version}} alone until {{until}}, even if it fixes a security problem. Install tries it at once."
     },
     "upToDate": "NIAC {{running}} is the newest release.",

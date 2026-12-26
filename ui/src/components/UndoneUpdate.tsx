@@ -8,7 +8,7 @@ import { useTranslation } from 'react-i18next';
 import { toActionError } from '../api/actionError';
 import { fetchUndoneLog, type UndoneUpdate as Undone } from '../api/update';
 import { useScope } from '../contexts/ScopeContext';
-import { formatTime } from '../utils/format';
+import { formatRoom, formatTime } from '../utils/format';
 
 /**
  * The newer release whose update failed here and was undone: why, and when
@@ -30,6 +30,7 @@ export function UndoneUpdate({
     start_limit: t('updates.undone.cause.start_limit', { version }),
     start_silent: t('updates.undone.cause.start_silent', { version }),
     cut_short: t('updates.undone.cause.cut_short', { version }),
+    no_room: t('updates.undone.cause.no_room', { version }),
     failed: t('updates.undone.cause.failed', { version }),
   };
   return (
@@ -40,6 +41,10 @@ export function UndoneUpdate({
         title: t('updates.undone.title', { version, time: formatTime(undone.at) }),
         causes,
         waitsForNewer: t('updates.undone.waitsForNewer', { version }),
+        waitsForRoom: t('updates.undone.waitsForRoom', {
+          version,
+          size: formatRoom(undone.room ?? 0),
+        }),
         waitsUntil: t('updates.undone.waitsUntil', { version, until }),
         triedAgain: t('updates.undone.triedAgain', { version }),
         onRequestOnly: t('updates.undone.onRequestOnly', { version }),
