@@ -8,7 +8,7 @@ import (
 	"runtime"
 	"testing"
 
-	"github.com/MustardSeedNetworks/niac-go/internal/fulldisk"
+	"github.com/MustardSeedNetworks/niac-go/internal/fulldisktest"
 	"github.com/MustardSeedNetworks/niac-go/internal/pathconfine"
 )
 
@@ -22,7 +22,7 @@ func read(t *testing.T, path string) string {
 }
 
 func TestWriteFileKeepsTheOldFileOnAFullDisk(t *testing.T) {
-	fulldisk.Run(t, func(full func(func())) {
+	fulldisktest.Run(t, func(full func(func())) {
 		path := filepath.Join(t.TempDir(), "net.yaml")
 		if err := pathconfine.WriteFile(path, []byte("the saved content"), 0o600); err != nil {
 			t.Fatal(err)

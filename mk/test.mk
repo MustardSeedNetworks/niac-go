@@ -182,7 +182,7 @@ test-acceptance: build ## Drive the built binary through its authenticated API
 	@echo ""
 	@echo "🔌 Running acceptance tests against ./$(BINARY_NAME)..."
 	@NIAC_ACCEPTANCE_BINARY="$(CURDIR)/$(BINARY_NAME)" \
-		go test -tags acceptance ./internal/acceptance/harness/... -count=1
+		go test -tags acceptance ./internal/acceptance/niactest/... -count=1
 	@echo ""
 	@echo "✅ Acceptance tests complete"
 

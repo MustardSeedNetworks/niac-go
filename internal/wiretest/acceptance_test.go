@@ -12,7 +12,7 @@ import (
 
 	"github.com/gosnmp/gosnmp"
 
-	"github.com/MustardSeedNetworks/niac-go/internal/acceptance/harness"
+	"github.com/MustardSeedNetworks/niac-go/internal/acceptance/niactest"
 	"github.com/MustardSeedNetworks/niac-go/internal/cliclient"
 	"github.com/MustardSeedNetworks/niac-go/internal/fabric"
 )
@@ -20,7 +20,7 @@ import (
 // P3-1's sequence -- start, checkpoint, mutate, reset, stop -- against the
 // binary a release ships, on a real wire.
 //
-// The unprivileged half lives in internal/acceptance/harness and can only
+// The unprivileged half lives in internal/acceptance/niactest and can only
 // reach the routes that need no running scenario. Starting one needs a NIC and
 // raw sockets, so the full sequence belongs here, where the wire pair already
 // exists.
@@ -57,7 +57,7 @@ const (
 	acceptanceSettle = 15 * time.Second
 )
 
-func startAcceptanceDaemon(t *testing.T) *harness.Daemon {
+func startAcceptanceDaemon(t *testing.T) *niactest.Daemon {
 	t.Helper()
 
 	return startAcceptanceDaemonIn(t, t.TempDir())
@@ -65,7 +65,7 @@ func startAcceptanceDaemon(t *testing.T) *harness.Daemon {
 
 // startAcceptanceDaemonIn launches the daemon under a caller-owned root and
 // starts the scenario on it.
-func startAcceptanceDaemonIn(t *testing.T, root string) *harness.Daemon {
+func startAcceptanceDaemonIn(t *testing.T, root string) *niactest.Daemon {
 	t.Helper()
 	daemon := launchAcceptanceDaemon(t, root)
 	startAcceptanceScenario(t, daemon)
@@ -77,11 +77,11 @@ func startAcceptanceDaemonIn(t *testing.T, root string) *harness.Daemon {
 // has to be observed on a daemon that was never told to start anything --
 // otherwise the test starts the session itself and passes whether or not
 // recovery works at all.
-func launchAcceptanceDaemon(t *testing.T, root string) *harness.Daemon {
+func launchAcceptanceDaemon(t *testing.T, root string) *niactest.Daemon {
 	t.Helper()
 	requireWire(t)
 
-	daemon, err := harness.Start(t.Context(), harness.Options{
+	daemon, err := niactest.Start(t.Context(), niactest.Options{
 		Root:       root,
 		BinaryPath: acceptanceBinary(t),
 		AttachmentPolicies: []string{
@@ -102,7 +102,7 @@ func launchAcceptanceDaemon(t *testing.T, root string) *harness.Daemon {
 
 // startAcceptanceScenario brings the resource-pressure fixture up on a
 // launched daemon.
-func startAcceptanceScenario(t *testing.T, daemon *harness.Daemon) {
+func startAcceptanceScenario(t *testing.T, daemon *niactest.Daemon) {
 	t.Helper()
 
 	request := cliclient.SimulationRequest{
@@ -134,11 +134,11 @@ func startAcceptanceScenario(t *testing.T, daemon *harness.Daemon) {
 // NIAC_ACCEPTANCE_BINARY overrides it to check a downloaded
 // release instead.
 //
-// harness.Start refuses to invent a binary, so naming one explicitly is what
+// niactest.Start refuses to invent a binary, so naming one explicitly is what
 // keeps that refusal from failing a run that never set the variable.
 func acceptanceBinary(t *testing.T) string {
 	t.Helper()
-	if fromEnv := os.Getenv(harness.BinaryEnv); fromEnv != "" {
+	if fromEnv := os.Getenv(niactest.BinaryEnv); fromEnv != "" {
 		return fromEnv
 	}
 	built, err := filepath.Abs(filepath.Join("..", "..", "niac"))
@@ -146,7 +146,7 @@ func acceptanceBinary(t *testing.T) string {
 		t.Fatalf("resolve the built binary: %v", err)
 	}
 	if _, statErr := os.Stat(built); statErr != nil {
-		t.Fatalf("no binary to drive: %v (run `make build`, or set %s)", statErr, harness.BinaryEnv)
+		t.Fatalf("no binary to drive: %v (run `make build`, or set %s)", statErr, niactest.BinaryEnv)
 	}
 
 	return built
@@ -229,7 +229,7 @@ func acceptanceCPU(t *testing.T, client *gosnmp.GoSNMP) int64 {
 	return value
 }
 
-func awaitAcceptanceCPU(t *testing.T, client *gosnmp.GoSNMP, want int64, daemon *harness.Daemon) {
+func awaitAcceptanceCPU(t *testing.T, client *gosnmp.GoSNMP, want int64, daemon *niactest.Daemon) {
 	t.Helper()
 	deadline := time.Now().Add(acceptanceSettle)
 	var load int64
@@ -274,7 +274,7 @@ func TestReleasedBinaryRecoversItsSessionAfterAnAbruptExit(t *testing.T) {
 
 // awaitAcceptanceSession waits for the recovered session: the daemon answers
 // requests before its saved sessions run again.
-func awaitAcceptanceSession(t *testing.T, daemon *harness.Daemon) {
+func awaitAcceptanceSession(t *testing.T, daemon *niactest.Daemon) {
 	t.Helper()
 	deadline := time.Now().Add(acceptanceSettle)
 	for {

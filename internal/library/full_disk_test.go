@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/MustardSeedNetworks/niac-go/internal/fulldisk"
+	"github.com/MustardSeedNetworks/niac-go/internal/fulldisktest"
 	"github.com/MustardSeedNetworks/niac-go/internal/library"
 )
 
@@ -51,7 +51,7 @@ func TestFailedSaveKeepsTheOldFile(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			fulldisk.Run(t, func(full func(func())) {
+			fulldisktest.Run(t, func(full func(func())) {
 				lib := openTempLibrary(t)
 				path := filepath.Join(lib.Root(), filepath.FromSlash(tt.file))
 				if err := tt.save(lib, saved); err != nil {
@@ -76,7 +76,7 @@ func TestFailedSaveKeepsTheOldFile(t *testing.T) {
 }
 
 func TestFailedPreserveLeavesNoPartialOriginal(t *testing.T) {
-	fulldisk.Run(t, func(full func(func())) {
+	fulldisktest.Run(t, func(full func(func())) {
 		lib := openTempLibrary(t)
 		const pristine = "a pristine walk\n"
 		if err := lib.WriteFile(library.KindWalks, "router.walk", []byte(pristine)); err != nil {
@@ -99,7 +99,7 @@ func TestFailedPreserveLeavesNoPartialOriginal(t *testing.T) {
 }
 
 func TestFailedRevertKeepsBothFiles(t *testing.T) {
-	fulldisk.Run(t, func(full func(func())) {
+	fulldisktest.Run(t, func(full func(func())) {
 		lib := openTempLibrary(t)
 		walks := lib.SubDir(library.KindWalks)
 		for _, content := range []string{"a pristine walk\n", "an edited walk\n"} {

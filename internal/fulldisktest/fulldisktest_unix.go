@@ -2,7 +2,7 @@
 
 //go:build unix
 
-package fulldisk
+package fulldisktest
 
 import (
 	"os"
