@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"strings"
 
 	"github.com/MustardSeedNetworks/roots/pkg/credstore"
 	"github.com/MustardSeedNetworks/roots/pkg/instance"
@@ -286,12 +285,13 @@ func claimWithUpdateChoice(
 // service would refuse them and never start (#3489). An elevated administrator
 // writes them owned by Administrators instead. Any other data directory belongs
 // to a daemon running as this process's own identity. serviceDir is set only on
-// Windows, whose paths compare without regard to case.
+// Windows. When it cannot tell, dataDir is the service's: a refused user hears of it
+// at once, while the other mistake would keep the service from starting.
 func setupTrust(
 	dataDir, serviceDir string,
 	processTrust func() (securedir.Options, error),
 ) (securedir.Options, error) {
-	if serviceDir != "" && strings.EqualFold(filepath.Clean(dataDir), filepath.Clean(serviceDir)) {
+	if serviceDir != "" && securedir.MayBeSameFile(dataDir, serviceDir) {
 		return securedir.Options{}, nil
 	}
 	return processTrust()
