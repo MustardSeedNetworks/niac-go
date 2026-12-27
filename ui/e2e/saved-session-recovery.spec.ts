@@ -1,6 +1,6 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
-import { expect, test } from '@playwright/test';
+import { type APIRequestContext, expect, test } from '@playwright/test';
 import { withIsolatedDaemon } from './isolated-daemon';
 
 /**
@@ -62,6 +62,14 @@ interface Status {
   recovery?: { state: string; failed?: { sessionId: string }[] };
 }
 
+/** The status once recovery is over: the API answers before the saved sessions are tried. */
+async function statusAfterRecovery(request: APIRequestContext, baseURL: string): Promise<Status> {
+  const read = async () =>
+    (await (await request.get(`${baseURL}/api/v1/simulation`)).json()) as Status;
+  await expect.poll(async () => (await read()).recovery?.state).toBe('failed');
+  return read();
+}
+
 test('starts a library network beside a failed saved session, then forgets the session', async ({
   page,
   request,
@@ -70,8 +78,7 @@ test('starts a library network beside a failed saved session, then forgets the s
     request,
     async (baseURL) => {
       // The fixture must really produce the failed state, or the rest proves nothing.
-      const before = (await (await request.get(`${baseURL}/api/v1/simulation`)).json()) as Status;
-      expect(before.recovery?.state).toBe('failed');
+      const before = await statusAfterRecovery(request, baseURL);
       expect(before.recovery?.failed?.map((s) => s.sessionId)).toEqual([STALE_SESSION]);
 
       await page.goto(`${baseURL}/runtime`);
@@ -127,7 +134,7 @@ test('forgetting a session that did not fail recovery is refused', async ({ requ
       );
       expect(noCsrf.status()).toBe(403);
       expect(((await noCsrf.json()) as { field?: string }).field).toBe('X-Csrf-Token');
-      const status = (await (await request.get(`${baseURL}/api/v1/simulation`)).json()) as Status;
+      const status = await statusAfterRecovery(request, baseURL);
       expect(status.recovery?.failed?.map((s) => s.sessionId)).toEqual([STALE_SESSION]);
     },
     undefined,
@@ -144,7 +151,7 @@ test('a saved session on an interface that is no longer approved fails recovery 
   await withIsolatedDaemon(
     request,
     async (baseURL) => {
-      const status = (await (await request.get(`${baseURL}/api/v1/simulation`)).json()) as Status;
+      const status = await statusAfterRecovery(request, baseURL);
       expect(status.running).toBe(false);
       expect(status.recovery?.failed?.map((s) => s.sessionId)).toEqual(['lab']);
 
