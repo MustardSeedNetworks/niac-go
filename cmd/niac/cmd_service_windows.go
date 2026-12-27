@@ -547,7 +547,12 @@ func showWindowsServiceStatus(out io.Writer) error {
 	if err != nil {
 		return err
 	}
-	var status string
+	return writeServiceStatus(service, out)
+}
+
+func writeServiceStatus(service winservice.Service, out io.Writer) error {
+	var status, reason string
+	var reasonErr error
 	switch state, statusErr := service.Status(); {
 	case errors.Is(statusErr, winservice.ErrNotInstalled):
 		status = "Not installed"
@@ -555,7 +560,8 @@ func showWindowsServiceStatus(out io.Writer) error {
 		return statusErr
 	default:
 		status = state.String()
+		reason, reasonErr = stopReasonLine(service)
 	}
-	_, err = fmt.Fprintf(out, "Service: %s\nStatus:  %s\n", windowsDisplayName, status)
-	return err
+	_, err := fmt.Fprintf(out, "Service: %s\nStatus:  %s\n%s", windowsDisplayName, status, reason)
+	return errors.Join(err, reasonErr)
 }
