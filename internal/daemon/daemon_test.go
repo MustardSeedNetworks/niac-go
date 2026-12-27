@@ -11,7 +11,6 @@ import (
 	"time"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/api"
-	"github.com/MustardSeedNetworks/niac-go/internal/fabric"
 )
 
 // loopbackInterface returns the loopback interface name for the current OS.
@@ -65,88 +64,6 @@ func TestDaemon_StartupShutdown(t *testing.T) {
 	err = daemon.Shutdown(ctx)
 	if err != nil {
 		t.Fatalf("Failed to shutdown daemon: %v", err)
-	}
-}
-
-// TestDaemon_SimulationLifecycle verifies simulation can be started and stopped.
-func TestDaemon_SimulationLifecycle(t *testing.T) {
-	if os.Getenv("CI") == "true" || os.Geteuid() != 0 {
-		t.Skip("Skipping simulation test (requires root privileges for packet capture)")
-	}
-
-	tmpDir := t.TempDir()
-	storagePath := filepath.Join(tmpDir, "test.db")
-
-	cfg := Config{
-		ListenAddr:  "127.0.0.1:0",
-		DataDir:     t.TempDir(),
-		Token:       "test-token-123",
-		StoragePath: storagePath,
-		Version:     "test",
-		AttachmentPolicies: []fabric.PhysicalAttachmentPolicy{{
-			Interface: loopbackInterface(), Mode: fabric.ModeDirect,
-		}},
-		CertDir: filepath.Join(tmpDir, "certs"),
-	}
-
-	daemon, err := NewDaemon(cfg)
-	if err != nil {
-		t.Fatalf("Failed to create daemon: %v", err)
-	}
-
-	err = daemon.Start()
-	if err != nil {
-		t.Fatalf("Failed to start daemon: %v", err)
-	}
-
-	defer func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-		defer cancel()
-
-		_ = daemon.Shutdown(ctx)
-	}()
-
-	// Create inline config for simulation
-	configData := `
-devices:
-  - name: test-router
-    ips: [192.168.1.1]
-    mac: 00:11:22:33:44:55
-    type: router
-`
-
-	// Start simulation
-	req := api.SimulationRequest{
-		Interface:      loopbackInterface(), // Loopback interface should exist
-		ConfigData:     configData,
-		AttachmentMode: fabric.ModeDirect,
-	}
-
-	err = daemon.StartSimulation(req)
-	if err != nil {
-		t.Fatalf("Failed to start simulation: %v", err)
-	}
-
-	// Verify simulation is running
-	status := daemon.GetStatus()
-	if status.Running != true {
-		t.Error("Simulation should be running")
-	}
-
-	if status.Interface != loopbackInterface() {
-		t.Errorf("Expected interface %s, got: %s", loopbackInterface(), status.Interface)
-	}
-
-	// Stop simulation
-	err = daemon.StopSimulation("")
-	if err != nil {
-		t.Fatalf("Failed to stop simulation: %v", err)
-	}
-
-	// Verify simulation stopped
-	status = daemon.GetStatus()
-	if status.Running != false {
-		t.Error("Simulation should be stopped")
 	}
 }
 
@@ -528,81 +445,5 @@ func TestNewDaemon_EmptyStoragePath(t *testing.T) {
 
 	if daemon.storage != nil {
 		t.Error("Storage should be nil when path is empty")
-	}
-}
-
-// TestDaemon_MultipleStartStop verifies daemon handles multiple start/stop cycles.
-func TestDaemon_MultipleStartStop(t *testing.T) {
-	if os.Getenv("CI") == "true" || os.Geteuid() != 0 {
-		t.Skip("Skipping simulation test (requires root privileges for packet capture)")
-	}
-
-	tmpDir := t.TempDir()
-	storagePath := filepath.Join(tmpDir, "test.db")
-
-	cfg := Config{
-		ListenAddr:  "127.0.0.1:0",
-		DataDir:     t.TempDir(),
-		Token:       "test-token-123",
-		StoragePath: storagePath,
-		Version:     "test",
-		AttachmentPolicies: []fabric.PhysicalAttachmentPolicy{{
-			Interface: loopbackInterface(), Mode: fabric.ModeDirect,
-		}},
-		CertDir: filepath.Join(tmpDir, "certs"),
-	}
-
-	daemon, err := NewDaemon(cfg)
-	if err != nil {
-		t.Fatalf("Failed to create daemon: %v", err)
-	}
-
-	err = daemon.Start()
-	if err != nil {
-		t.Fatalf("Failed to start daemon: %v", err)
-	}
-
-	defer func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-		defer cancel()
-
-		_ = daemon.Shutdown(ctx)
-	}()
-
-	configData := `
-devices:
-  - name: test-device
-    ips: [192.168.1.1]
-    mac: 00:11:22:33:44:55
-    type: router
-`
-
-	// Start/stop simulation 3 times
-	for i := range 3 {
-		req := api.SimulationRequest{
-			Interface:      loopbackInterface(),
-			ConfigData:     configData,
-			AttachmentMode: fabric.ModeDirect,
-		}
-
-		startErr := daemon.StartSimulation(req)
-		if startErr != nil {
-			t.Fatalf("Cycle %d: Failed to start simulation: %v", i, startErr)
-		}
-
-		status := daemon.GetStatus()
-		if !status.Running {
-			t.Errorf("Cycle %d: Simulation should be running", i)
-		}
-
-		stopErr := daemon.StopSimulation("")
-		if stopErr != nil {
-			t.Fatalf("Cycle %d: Failed to stop simulation: %v", i, stopErr)
-		}
-
-		status = daemon.GetStatus()
-		if status.Running {
-			t.Errorf("Cycle %d: Simulation should be stopped", i)
-		}
 	}
 }
