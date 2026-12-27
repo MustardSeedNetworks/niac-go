@@ -6,13 +6,14 @@ import (
 )
 
 func (s *Stack) sessionCleanupLoop(ctx context.Context) error {
-	ticker := time.NewTicker(sshSessionCleanup)
+	ticker := time.NewTicker(tcpSessionCleanup)
 	defer ticker.Stop()
 
 	for {
 		select {
 		case <-ticker.C:
 			s.tcpHandler.ssh.cleanupExpired()
+			s.tcpHandler.web.cleanupExpired()
 		case <-ctx.Done():
 			return nil
 		}

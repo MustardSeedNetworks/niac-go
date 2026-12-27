@@ -37,6 +37,7 @@ const (
 type TCPHandler struct {
 	stack  *Stack
 	ssh    *sshTCPHandler
+	web    *webServer
 	dicom  *serviceStreams
 	hl7    *serviceStreams
 	modbus *serviceStreams
@@ -65,7 +66,7 @@ func NewTCPHandler(stack *Stack) *TCPHandler {
 		stack: stack, dicom: newServiceStreams(), hl7: newServiceStreams(), modbus: newServiceStreams(),
 		enip: newServiceStreams(), ftpStreams: newServiceStreams(), ftp: newFTPServer(), iperf3: newIPerf3Server(),
 	}
-	handler.ssh = newSSHTCPHandler(stack)
+	handler.ssh, handler.web = newSSHTCPHandler(stack), newWebServer(stack)
 	handler.startIPerf3Sender = handler.runIPerf3Sender
 	return handler
 }
@@ -212,21 +213,13 @@ func (h *TCPHandler) routeToHandler(
 
 	devices, open := h.openPort(ipLayer, tcp, devices)
 	if !open {
-		if isSYNOnly {
-			h.sendRST(pkt, ipLayer, tcp, devices)
-		}
+		h.sendRST(pkt, ipLayer, tcp, devices)
 		return
 	}
 
 	switch tcp.DstPort {
 	case TCPPortHTTP:
-		// A bare SYN (TCP path analysis / port probe) gets a SYN-ACK so the hop
-		// completes; a SYN with payload is a real HTTP request.
-		if isSYNOnly {
-			h.stack.healthCheckHandler.HandleTCPConnect(pkt, ipLayer, tcp, devices, TCPPortHTTP)
-		} else {
-			h.handleHTTP(pkt, ipLayer, tcp, devices, hasPayload)
-		}
+		h.web.HandlePacket(pkt, tcpFlow{client: ipLayer.SrcIP, server: ipLayer.DstIP}, tcp, devices[0])
 	case TCPPortHTTPS:
 		h.handleHealthCheckPort(pkt, ipLayer, tcp, devices, TCPPortHTTPS, isSYNOnly, nil)
 	case TCPPortSSH:
@@ -269,7 +262,7 @@ func (h *TCPHandler) routeToHandler(
 // handleUnlistedPort serves the ports a device opens only by configuration,
 // an FTP session's passive data port, 9100 on a JetDirect printer, 104 and 11112 on a DICOM node, 2575 on an HL7
 // interface, 502 on a Modbus server, 44818 on an EtherNet/IP adapter and an
-// authored iperf3 port, and resets a SYN to any other port.
+// authored iperf3 port, and refuses any other port.
 func (h *TCPHandler) handleUnlistedPort(
 	pkt *Packet,
 	ipLayer *layers.IPv4,
@@ -292,21 +285,8 @@ func (h *TCPHandler) handleUnlistedPort(
 		h.handleEtherNetIP(pkt, ipLayer, tcp, devices)
 	case h.iperf3Device(devices, ipLayer.DstIP, tcp.DstPort) != nil:
 		h.handleIPerf3(pkt, ipLayer, tcp, devices)
-	case tcp.SYN && !tcp.ACK:
+	default:
 		h.sendRST(pkt, ipLayer, tcp, devices)
-	}
-}
-
-// handleHTTP routes HTTP traffic.
-func (h *TCPHandler) handleHTTP(
-	pkt *Packet,
-	ipLayer *layers.IPv4,
-	tcp *layers.TCP,
-	devices []*config.Device,
-	hasPayload bool,
-) {
-	if hasPayload {
-		h.stack.httpHandler.HandleRequest(pkt, ipLayer, tcp, devices)
 	}
 }
 
@@ -342,20 +322,11 @@ func (h *TCPHandler) handleHealthCheckPort(
 	}
 }
 
-// sendRST sends a TCP RST packet.
+// sendRST refuses a segment to a closed port of the first of devices.
 func (h *TCPHandler) sendRST(pkt *Packet, ipLayer *layers.IPv4, tcp *layers.TCP, devices []*config.Device) {
-	debugLevel := h.stack.GetDebugLevel()
-
-	if len(devices) == 0 {
-		return
+	if len(devices) > 0 {
+		h.stack.reset(pkt, tcpFlow{client: ipLayer.SrcIP, server: ipLayer.DstIP}, tcp, devices[0])
 	}
-	device := devices[0]
-	identity, ok := h.stack.replyEthernet(pkt, device)
-	if !ok {
-		return
-	}
-
-	h.sendRSTPacket(device, identity, ipLayer, tcp, debugLevel)
 }
 
 // findDeviceWithIP finds a device that has the specified IP address and MAC.
@@ -386,86 +357,6 @@ func (h *TCPHandler) deviceHasIP(device *config.Device, targetIP any) bool {
 	return h.stack.deviceOwnsIPv4(device, ip)
 }
 
-// sendRSTPacket builds and sends a TCP RST packet.
-func (h *TCPHandler) sendRSTPacket(
-	device *config.Device,
-	identity replyEthernetIdentity,
-	ipLayer *layers.IPv4,
-	tcp *layers.TCP,
-	debugLevel int,
-) {
-	eth := &layers.Ethernet{
-		SrcMAC:       identity.source,
-		DstMAC:       identity.destination,
-		EthernetType: layers.EthernetTypeIPv4,
-	}
-
-	ipReply := &layers.IPv4{
-		Version:  tcpIPv4Version,
-		IHL:      tcpIPv4IHL,
-		TTL:      device.IPv4TTL(),
-		Protocol: layers.IPProtocolTCP,
-		SrcIP:    ipLayer.DstIP,
-		DstIP:    ipLayer.SrcIP,
-	}
-
-	tcpReply := &layers.TCP{
-		SrcPort: tcp.DstPort,
-		DstPort: tcp.SrcPort,
-		Seq:     0,
-		Ack:     tcp.Seq + 1,
-		RST:     true,
-		ACK:     true,
-		Window:  0,
-	}
-	_ = tcpReply.SetNetworkLayerForChecksum(ipReply)
-
-	buffer := gopacket.NewSerializeBuffer()
-	opts := gopacket.SerializeOptions{FixLengths: true, ComputeChecksums: true}
-
-	if err := gopacket.SerializeLayers(buffer, opts, eth, ipReply, tcpReply); err != nil {
-		if debugLevel >= DebugLevelInfo {
-			logging.Debugf("Error serializing TCP RST: %v", err)
-		}
-
-		return
-	}
-
-	h.sendSerializedPacket(buffer.Bytes(), device, ipReply, tcpReply, debugLevel, identity.vlan)
-}
-
-// sendSerializedPacket sends a serialized packet and logs the result.
-func (h *TCPHandler) sendSerializedPacket(
-	data []byte,
-	device *config.Device,
-	ipReply *layers.IPv4,
-	tcpReply *layers.TCP,
-	debugLevel int,
-	vlan int,
-) {
-	h.stack.mu.Lock()
-	h.stack.serialNumber++
-	serialNum := h.stack.serialNumber
-	h.stack.mu.Unlock()
-
-	pkt := &Packet{
-		Buffer:        data,
-		Length:        len(data),
-		SerialNumber:  serialNum,
-		Device:        device,
-		VLAN:          vlan, // reply on the VLAN the request arrived on (tagged or untagged)
-		generatedHost: device,
-	}
-
-	h.stack.Send(pkt)
-
-	if debugLevel >= DebugLevelVerbose {
-		logging.Debugf("Sent TCP RST from %s:%d to %s:%d device=%s sn=%d",
-			ipReply.SrcIP, tcpReply.SrcPort, ipReply.DstIP, tcpReply.DstPort,
-			device.Name, serialNum)
-	}
-}
-
 // HandlePacketV6 processes a TCP packet over IPv6.
 func (h *TCPHandler) HandlePacketV6(
 	pkt *Packet,
@@ -481,7 +372,7 @@ func (h *TCPHandler) HandlePacketV6(
 	}
 
 	h.logTCPPacketV6(ipv6, tcp, debugLevel, pkt.SerialNumber)
-	h.routeToHandlerV6(pkt, packet, ipv6, tcp, devices)
+	h.routeToHandlerV6(pkt, ipv6, tcp, devices)
 }
 
 // parseTCPLayerFromPacket extracts the TCP layer from a parsed packet.
@@ -521,127 +412,17 @@ func (h *TCPHandler) logTCPPacketV6(
 		flags, tcp.Seq, tcp.Ack, serial)
 }
 
-// routeToHandlerV6 routes IPv6 TCP packets to the appropriate application handler.
-func (h *TCPHandler) routeToHandlerV6(
-	pkt *Packet,
-	packet gopacket.Packet,
-	ipv6 *layers.IPv6,
-	tcp *layers.TCP,
-	devices []*config.Device,
-) {
-	hasPayload := len(tcp.Payload) > 0
-	isSYNOnly := tcp.SYN && !tcp.ACK
-
-	switch tcp.DstPort {
-	case TCPPortHTTP:
-		device := h.findDeviceWithIP(devices, ipv6.DstIP)
-		switch {
-		case device == nil:
-		case !h.servesHTTP(device):
-			if isSYNOnly {
-				h.sendRSTV6(pkt, ipv6, tcp, devices)
-			}
-		case hasPayload:
-			h.stack.httpHandler.HandleRequestV6(pkt, packet, ipv6, tcp, []*config.Device{device})
-		}
-	case layers.TCPPortEtherCATAMS:
-		// No EtherCAT master is simulated: reset like any other closed port.
-		fallthrough
-	default:
-		if isSYNOnly {
-			h.sendRSTV6(pkt, ipv6, tcp, devices)
-		}
-	}
-}
-
-// sendRSTV6 sends a TCP RST packet over IPv6.
-func (h *TCPHandler) sendRSTV6(pkt *Packet, ipv6 *layers.IPv6, tcp *layers.TCP, devices []*config.Device) {
+// routeToHandlerV6 serves the web page of a device, the only service over IPv6,
+// and refuses every other port.
+func (h *TCPHandler) routeToHandlerV6(pkt *Packet, ipv6 *layers.IPv6, tcp *layers.TCP, devices []*config.Device) {
 	device := h.findDeviceWithIP(devices, ipv6.DstIP)
 	if device == nil {
 		return
 	}
-	identity, ok := h.stack.replyEthernet(pkt, device)
-	if !ok {
+	flow := tcpFlow{client: ipv6.SrcIP, server: ipv6.DstIP}
+	if tcp.DstPort == TCPPortHTTP && h.servesHTTP(device) {
+		h.web.HandlePacket(pkt, flow, tcp, device)
 		return
 	}
-
-	h.sendRSTPacketV6(device, identity, ipv6, tcp, h.stack.GetDebugLevel())
-}
-
-// sendRSTPacketV6 builds and sends a TCP RST packet over IPv6.
-func (h *TCPHandler) sendRSTPacketV6(
-	device *config.Device,
-	identity replyEthernetIdentity,
-	ipv6 *layers.IPv6,
-	tcp *layers.TCP,
-	debugLevel int,
-) {
-	eth := &layers.Ethernet{
-		SrcMAC:       identity.source,
-		DstMAC:       identity.destination,
-		EthernetType: layers.EthernetTypeIPv6,
-	}
-
-	ipv6Reply := &layers.IPv6{
-		Version:    tcpIPv6Version,
-		HopLimit:   tcpIPv6HopLimit,
-		NextHeader: layers.IPProtocolTCP,
-		SrcIP:      ipv6.DstIP,
-		DstIP:      ipv6.SrcIP,
-	}
-
-	tcpReply := &layers.TCP{
-		SrcPort: tcp.DstPort,
-		DstPort: tcp.SrcPort,
-		Seq:     0,
-		Ack:     tcp.Seq + 1,
-		RST:     true,
-		ACK:     true,
-		Window:  0,
-	}
-	_ = tcpReply.SetNetworkLayerForChecksum(ipv6Reply)
-
-	buffer := gopacket.NewSerializeBuffer()
-	opts := gopacket.SerializeOptions{FixLengths: true, ComputeChecksums: true}
-
-	if err := gopacket.SerializeLayers(buffer, opts, eth, ipv6Reply, tcpReply); err != nil {
-		if debugLevel >= DebugLevelInfo {
-			logging.Debugf("Error serializing TCP/IPv6 RST: %v", err)
-		}
-
-		return
-	}
-
-	h.sendSerializedPacketV6(buffer.Bytes(), device, ipv6Reply, tcpReply, debugLevel, identity.vlan)
-}
-
-// sendSerializedPacketV6 sends a serialized IPv6 packet and logs the result.
-func (h *TCPHandler) sendSerializedPacketV6(
-	data []byte,
-	device *config.Device,
-	ipv6Reply *layers.IPv6,
-	tcpReply *layers.TCP,
-	debugLevel int,
-	vlan int,
-) {
-	h.stack.mu.Lock()
-	h.stack.serialNumber++
-	serialNum := h.stack.serialNumber
-	h.stack.mu.Unlock()
-
-	pkt := &Packet{
-		Buffer:       data,
-		Length:       len(data),
-		SerialNumber: serialNum,
-		Device:       device,
-		VLAN:         vlan, // reply on the VLAN the request arrived on (tagged or untagged)
-	}
-
-	h.stack.Send(pkt)
-
-	if debugLevel >= DebugLevelVerbose {
-		logging.Debugf("Sent TCP/IPv6 RST from [%s]:%d to [%s]:%d device=%s sn=%d",
-			ipv6Reply.SrcIP, tcpReply.SrcPort, ipv6Reply.DstIP, tcpReply.DstPort,
-			device.Name, serialNum)
-	}
+	h.stack.reset(pkt, flow, tcp, device)
 }

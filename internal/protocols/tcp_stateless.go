@@ -28,7 +28,7 @@ func (h *TCPHandler) serviceDevice(
 }
 
 // serveStream answers one segment of a connection to a service that reads a
-// byte stream, served by device, or resets a SYN when device is nil.
+// byte stream, served by device, or refuses it when device is nil.
 func (h *TCPHandler) serveStream(
 	pkt *Packet,
 	ipLayer *layers.IPv4,
@@ -42,9 +42,7 @@ func (h *TCPHandler) serveStream(
 	key := newStreamKey(ipLayer, tcp)
 	switch {
 	case device == nil:
-		if tcp.SYN && !tcp.ACK {
-			h.sendRST(pkt, ipLayer, tcp, devices)
-		}
+		h.sendRST(pkt, ipLayer, tcp, devices)
 	case tcp.RST:
 		streams.close(key)
 	case tcp.SYN && !tcp.ACK:

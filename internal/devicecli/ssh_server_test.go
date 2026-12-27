@@ -159,6 +159,27 @@ func TestSSHServerBoundsChannelsPerConnection(t *testing.T) {
 	}
 }
 
+// A fault in a command ends the client's connection, not the program.
+func TestSSHServerSurvivesAFailingCommand(t *testing.T) {
+	_, state := newSession()
+	server, err := devicecli.NewSSHServer(
+		state,
+		&devicecli.Credentials{Username: "admin", Password: "test-password"}, newHostSigner(t), "",
+		func(devicestate.Route) bool { panic("route validator") },
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	input, output := openShell(t, connectSSH(t, server))
+	if _, err = io.WriteString(input, "enable\nconfigure terminal\nip route 10.2.0.0/16 10.0.0.2 Gi0/1\n"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = io.ReadAll(output); err != nil {
+		t.Fatal(err)
+	}
+	openShell(t, connectSSH(t, server))
+}
+
 func newSSHServer(t *testing.T, state *devicestate.Store) *devicecli.SSHServer {
 	t.Helper()
 	return newSSHServerWith(t, state, &devicecli.Credentials{Username: "admin", Password: "test-password"}, "")

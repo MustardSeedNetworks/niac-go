@@ -870,6 +870,9 @@ simulate the service itself: on `https` and `ldaps` it does not complete a TLS
 handshake, and a database client does not get past its sign-in. The ports are
 open over IPv4 only.
 
+A closed port refuses every segment with a reset, over IPv4 and IPv6, as a real
+host does.
+
 A scenario with an unknown name does not load. List only what the real device
 has, from a recording or the vendor's documentation: a scanner classifies a
 device by its open ports.
@@ -926,6 +929,13 @@ devices:
 | `status_code` | integer | No | 200 | Response status |
 | `content_type` | string | No | text/html | `Content-Type` response header |
 | `body` | string | No | - | Response body (HTML/JSON) |
+
+The page is served over IPv4 and IPv6. A connection carries one request of up to
+64 KB, and closes with the answer or after 10 seconds without a request. Up to
+256 clients can be connected at a time. A path that no endpoint names gets the
+built-in `/`, `/status` or `/api/info` page, or 404. `HEAD` answers with the
+headers of `GET`. A `path` with a query, such as `/cgi?page=2`, is served for that
+query only; a `path` without one is served whatever the query.
 
 #### Testing
 

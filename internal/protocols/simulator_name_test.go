@@ -31,7 +31,7 @@ func TestDefaultsNameTheSimulatorWithoutAVersion(t *testing.T) {
 	bare := &config.Device{Name: "bare", Type: "switch"}
 	web := protocols.NewHTTPHandler(stack)
 	page := func(path string) string {
-		request := &protocols.HTTPRequest{Method: "GET", Path: path, Version: "HTTP/1.1"}
+		request := &protocols.HTTPRequest{Method: "GET", Path: path}
 		return strings.TrimPrefix(string(web.GenerateResponse(request, []*config.Device{bare})), "HTTP/1.1")
 	}
 	version := regexp.MustCompile(`\d+\.\d+`)

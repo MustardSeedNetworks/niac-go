@@ -1653,7 +1653,7 @@ const protocolItems: HelpItem[] = [
     category: 'protocols',
     summary: 'TCP stack underlying HTTP/FTP/iperf3/SSH-banner.',
     techDesc:
-      'NIAC implements enough TCP (SYN/SYN-ACK/ACK, data, FIN, RST) to host its application-layer responders. Window scaling, SACK, and ECN are handled. Multiple simultaneous connections per device are supported.',
+      'NIAC implements enough TCP (SYN/SYN-ACK/ACK, data, FIN, RST) to host its application-layer responders. It respects the window and the segment size the client asks for; window scaling, SACK and ECN are not used. Multiple simultaneous connections per device are supported.',
     laymanDesc:
       'TCP is the transport under HTTP and friends. It’s on automatically whenever you enable HTTP, FTP, iperf3, etc. Every port a device doesn’t name is closed.',
     whenToUse: 'Implicit for any TCP-based handler.',
