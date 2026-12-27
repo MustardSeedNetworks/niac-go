@@ -450,7 +450,7 @@ daemon then takes in the new device packs and keeps every file you added or
 edited. If the content cannot be fetched, verified or installed, NIAC is still
 updated, the installed content keeps working, and the last attempt in Settings
 says what failed. It is tried again with the next release, or install the
-package with `apt install ./<file>` or `dnf install ./<file>` yourself.
+package with `sudo dpkg -i <file>` or `sudo dnf install ./<file>` yourself.
 
 **Going back.** NIAC puts the previous version back when an update fails or was
 cut off, with its content package and with the data directory as it was before
