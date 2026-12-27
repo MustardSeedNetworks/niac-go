@@ -129,6 +129,10 @@ func TestEditFileKeepsModeAndLeavesNothingBehind(t *testing.T) {
 // The command runs as root and the service reads the file as its own account.
 func TestEditFileKeepsTheOwner(t *testing.T) {
 	if os.Geteuid() != 0 {
+		// The CI job "Approval helper under systemd (Linux)" runs this as root.
+		if os.Getenv("NIAC_TEST_NEED_ROOT") != "" {
+			t.Fatal("this test has to run as root here")
+		}
 		t.Skip("only root can give a file away")
 	}
 	const service = 1234

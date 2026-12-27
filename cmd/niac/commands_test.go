@@ -333,17 +333,6 @@ func TestAddCompletionCommand(t *testing.T) {
 	}
 }
 
-func TestAddServiceCommand(t *testing.T) {
-	root, services := newTestRoot()
-	addServiceCommand(root, services)
-
-	cmd := findSubcommand(root, "service")
-	if cmd == nil {
-		// On non-Windows, service may not register or may behave differently
-		t.Skip("Service command may not be available on this platform")
-	}
-}
-
 func TestAddDaemonCommand(t *testing.T) {
 	root := &cobra.Command{Use: "niac"}
 	info := versionInfo{version: "test", commit: "abc", date: "now"}

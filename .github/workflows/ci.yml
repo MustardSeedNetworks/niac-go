@@ -312,7 +312,7 @@ jobs:
         go test ./internal/api/ -run '^TestStartServesHTTP2AndRedirectsPlaintext$' -v
         go test ./internal/tokenfile/ -count=1 -v
         NIAC_TEST_INSTALLED=1 go test ./cmd/niac/ -run 'InstalledLibrary|ResolveCommandDataDir' -count=1 -v
-        go test ./cmd/niac/ -run '^TestHelpNamesOnlyCommandsThatExist$' -count=1 -v
+        go test ./cmd/niac/ -run '^(TestHelpNamesOnlyCommandsThatExist|TestAddServiceCommand)$' -count=1 -v
         go test ./internal/packetdecode/ -v
         go test ./internal/config/
         NIAC_TEST_ROUTER_DISCOVERY=1 go test ./internal/daemon/ -run '^TestHostAcceptsRouterAdvertisements' -count=1 -v
@@ -905,6 +905,12 @@ jobs:
         run: |
           "$GITHUB_WORKSPACE/capture-rawsocket.test" -test.v
 
+      # A cable end whose other end is down is up without a link.
+      - name: Add an interface that is up without a link
+        run: |
+          sudo ip link add niac-nolink type veth peer name niac-nolink-far
+          sudo ip link set niac-nolink up
+
       # These two binaries hold the whole package, and the other jobs run the
       # rest of it.
       - name: Run the daemon and API tests that need a real interface
@@ -924,6 +930,8 @@ jobs:
               exit 1
             fi
           done
+          # The count does not notice one that was renamed out of the pattern.
+          grep '^--- PASS: TestRealInterfaceWithoutLinkRefusesAStartOnly' "$RUNNER_TEMP/daemon-rawsocket.log"
 
   # ===========================================================================
   # Real daemon on a real interface (Linux, explicit capabilities)
@@ -1104,6 +1112,15 @@ jobs:
           sudo NIAC_TEST_NEED_ROOT=1 "$GITHUB_WORKSPACE/niac-cmd.test" -test.run '^TestRootCommands' -test.v
           sudo rm -rf /var/lib/niac
           sudo NIAC_TEST_INSTALLED=1 "$GITHUB_WORKSPACE/niac-cmd.test" -test.run InstalledLibrary -test.v
+
+      - name: Edit the service's token file as root
+        shell: bash
+        run: |
+          go test -c -o "$GITHUB_WORKSPACE/niac-tokenfile.test" ./internal/tokenfile
+          sudo NIAC_TEST_NEED_ROOT=1 "$GITHUB_WORKSPACE/niac-tokenfile.test" \
+            -test.run '^TestEditFileKeepsTheOwner$' -test.v | tee "$RUNNER_TEMP/tokenfile.log"
+          # A renamed test would end this step without an error.
+          grep '^--- PASS: TestEditFileKeepsTheOwner' "$RUNNER_TEMP/tokenfile.log"
 
   # ===========================================================================
   # Shipped packs on a real wire, Linux and macOS (P-PACK-1 macOS clause)

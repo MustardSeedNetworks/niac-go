@@ -68,16 +68,6 @@ func captureErrors(f func()) string {
 	return buf.String()
 }
 
-// TestError_WithColors tests Error function with colors enabled.
-func TestError_WithColors(t *testing.T) {
-	t.Skip("Skipping due to stdout capture issues with ANSI codes in test environment")
-	logging.InitColors(true)
-	// The function works correctly (prints to stdout), but capturing stdout
-	// in tests with ANSI color codes has buffering issues
-	// Tested manually and works correctly
-	logging.Errorf("test error %s", "message")
-}
-
 // TestError_WithoutColors tests Error function with colors disabled.
 func TestError_WithoutColors(t *testing.T) {
 	logging.InitColors(false)

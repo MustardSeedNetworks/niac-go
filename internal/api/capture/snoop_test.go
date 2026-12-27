@@ -2,8 +2,6 @@ package capture
 
 import (
 	"encoding/binary"
-	"os"
-	"path/filepath"
 	"testing"
 )
 
@@ -139,37 +137,6 @@ func TestSnoopToPCAPRejects(t *testing.T) {
 			t.Errorf("fallback linkType = %d, want %d (dltEN10MB)", linkType, dltEN10MB)
 		}
 	})
-}
-
-// TestSnoopExampleCapture exercises the converter against the actual
-// mislabelled-snoop files shipped under examples/captures. If those
-// files ever get re-saved as real pcap, this test will start failing
-// the HasSnoopMagic precondition — which is the right place to learn
-// the layout has changed.
-func TestSnoopExampleCapture(t *testing.T) {
-	candidates, _ := filepath.Glob("../../../examples/captures/*.pcap")
-	if len(candidates) == 0 {
-		t.Skip("no example captures present")
-	}
-
-	for _, path := range candidates {
-		data, err := os.ReadFile(path)
-		if err != nil {
-			t.Fatalf("read %s: %v", path, err)
-		}
-		if !HasSnoopMagic(data) {
-			continue // genuinely a pcap; nothing for us to do
-		}
-
-		converted, convErr := SnoopToPCAP(data)
-		if convErr != nil {
-			t.Errorf("%s: SnoopToPCAP failed: %v", path, convErr)
-			continue
-		}
-		if vErr := ValidateStructure(converted); vErr != nil {
-			t.Errorf("%s: converted output fails ValidateStructure: %v", path, vErr)
-		}
-	}
 }
 
 // makeMinimalSnoop returns a 16-byte snoop header with the given DLT

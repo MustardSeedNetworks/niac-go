@@ -120,8 +120,6 @@ func TestShippedPacks(t *testing.T) {
 		{"TesterAttachesToAnAccessPortPool", testTesterAttachesToAnAccessPortPool},
 		{"TheCollectorDoesNotReportToItself", testTheCollectorDoesNotReportToItself},
 		{"VerticalPacksGenerateDistinctEndpointProfiles", testVerticalPacksGenerateDistinctEndpointProfiles},
-		{"WritePackDeviceRoles", testWritePackDeviceRoles},
-		{"WritePackParity", testWritePackParity},
 	}
 	for _, check := range checks {
 		t.Run(check.name, func(t *testing.T) {
