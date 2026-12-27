@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/MustardSeedNetworks/roots/pkg/credstore"
 	"github.com/MustardSeedNetworks/roots/pkg/password"
 	"github.com/MustardSeedNetworks/roots/pkg/securedir"
 	"github.com/MustardSeedNetworks/roots/pkg/securedir/securedirtest"
@@ -38,7 +39,15 @@ func TestSetupTrustOfAUserInTheirOwnDirectory(t *testing.T) {
 		if out, err := runSetupCmd(t, "", "--generate-password", "--data-dir", own); err != nil {
 			t.Fatalf("setup: %v (%s)", err, out)
 		}
-		if got := storedAccount(t, own).Username; got != setupcode.DefaultUsername {
+		trust, err := setupTrust(own, service, credstore.ProcessTrust)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Logf("trusted beside SYSTEM and Administrators: %q", trust.ExtraTrustedSIDs)
+		if len(trust.ExtraTrustedSIDs) == 0 {
+			t.Error("the user's own directory counts as the service's")
+		}
+		if got := accountTrusting(t, own, trust).Username; got != setupcode.DefaultUsername {
 			t.Errorf("username = %q", got)
 		}
 	})

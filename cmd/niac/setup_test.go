@@ -39,11 +39,16 @@ func runSetupCmd(t *testing.T, stdin string, args ...string) (string, error) {
 
 func storedAccount(t *testing.T, dataDir string) credstore.Account {
 	t.Helper()
+	return accountTrusting(t, dataDir, securedir.Options{})
+}
+
+func accountTrusting(t *testing.T, dataDir string, trust securedir.Options) credstore.Account {
+	t.Helper()
 	canonical, err := filepath.EvalSymlinks(dataDir)
 	if err != nil {
 		t.Fatal(err)
 	}
-	store, err := credstore.Open(account.DirsUnder(canonical).Store, credstore.Options{})
+	store, err := credstore.Open(account.DirsUnder(canonical).Store, credstore.Options{Trust: trust})
 	if err != nil {
 		t.Fatal(err)
 	}
