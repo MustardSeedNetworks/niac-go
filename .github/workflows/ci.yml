@@ -311,7 +311,7 @@ jobs:
       windows-test-command: |
         go test ./internal/api/ -run '^TestStartServesHTTP2AndRedirectsPlaintext$' -v
         go test ./internal/tokenfile/ -count=1 -v
-        NIAC_TEST_INSTALLED=1 go test ./cmd/niac/ -run 'InstalledLibrary|ResolveCommandDataDir' -count=1 -v
+        NIAC_TEST_INSTALLED=1 go test ./cmd/niac/ -run 'InstalledLibrary|ResolveCommandDataDir|SetupTrust' -count=1 -v
         go test ./cmd/niac/ -run '^TestHelpNamesOnlyCommandsThatExist$' -count=1 -v
         go test ./internal/packetdecode/ -v
         go test ./internal/config/
