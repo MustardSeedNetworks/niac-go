@@ -9,6 +9,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/MustardSeedNetworks/roots/pkg/release"
@@ -43,6 +44,9 @@ func FollowWithContent(ctx context.Context, u *update.Updater) func() error {
 type ContentUpdate struct {
 	run      update.Runner
 	packager contentPackager
+	// verifier and tags are of this run: the tag of each niac package that it verified.
+	verifier update.Fetcher
+	tags     map[string]string
 	failures []error
 }
 
@@ -53,7 +57,7 @@ func NewContentUpdate(ctx context.Context, method update.Method, run update.Runn
 	if !packaged {
 		return nil
 	}
-	c := &ContentUpdate{run: run, packager: packager}
+	c := &ContentUpdate{run: run, packager: packager, tags: map[string]string{}}
 	if c.installed(ctx) == "" {
 		return nil
 	}
@@ -75,6 +79,8 @@ func (c *ContentUpdate) Fetcher(inner update.Fetcher) update.Fetcher {
 	if c == nil {
 		return inner
 	}
+
+	c.verifier = inner
 
 	return contentFetcher{Fetcher: inner, content: c}
 }
@@ -99,30 +105,24 @@ func (f contentFetcher) Fetch(ctx context.Context, src release.Source, tag, asse
 	if err != nil {
 		return "", err
 	}
+	f.content.tags[asset] = tag
 	into := filepath.Join(dir, contentDir)
 	if err = os.Mkdir(into, 0o700); err == nil {
 		_, err = f.Fetcher.Fetch(ctx, src, tag, f.content.packager.asset(tag), into)
 	}
 	if err != nil {
-		f.content.drop(into, fmt.Errorf("fetch %s: %w", tag, err))
+		f.content.failures = append(f.content.failures, fmt.Errorf("fetch %s: %w", tag, err), os.RemoveAll(into))
 	}
 
 	return path, nil
 }
 
-// Verify checks a kept release again, offline. Kept content that no longer
-// verifies is dropped, so the install passes over it.
+// Verify checks a kept release again, offline. Its content is checked when it is installed.
 func (f contentFetcher) Verify(tag, dir, asset string) error {
 	if err := f.Fetcher.Verify(tag, dir, asset); err != nil {
 		return err
 	}
-	into := filepath.Join(dir, contentDir)
-	if _, err := os.Lstat(into); errors.Is(err, fs.ErrNotExist) {
-		return nil
-	}
-	if err := f.Fetcher.Verify(tag, into, f.content.packager.asset(tag)); err != nil {
-		f.content.drop(into, fmt.Errorf("verify %s: %w", tag, err))
-	}
+	f.content.tags[asset] = tag
 
 	return nil
 }
@@ -152,23 +152,27 @@ func (m contentMethod) Reapply(ctx context.Context, path string) error {
 }
 
 // install installs the content package kept beside niac's at path. The package
-// managers replace a package whole or leave the old one in place.
+// managers replace a package whole or leave the old one in place. The release's own
+// signature is checked here, directly before: rpm is told not to ask for one of its kind.
 func (c *ContentUpdate) install(ctx context.Context, path string, command []string) {
-	packages, err := filepath.Glob(filepath.Join(filepath.Dir(path), contentDir, contentPackage+"*"+c.packager.suffix))
-	if err != nil || len(packages) != 1 {
-		return // Fetch or Verify has reported why it is not there.
+	into := filepath.Join(filepath.Dir(path), contentDir)
+	if _, err := os.Lstat(into); errors.Is(err, fs.ErrNotExist) {
+		return // Fetch has reported why it is not there.
 	}
+	tag := c.tags[filepath.Base(path)]
+	asset := c.packager.asset(tag)
 	// rpm refuses to install the version that is there.
-	if version := c.installed(ctx); c.packager.asset(version) == filepath.Base(packages[0]) {
+	if c.packager.asset(c.installed(ctx)) == asset {
 		return
 	}
-	if _, err = c.run(ctx, command[0], append(command[1:len(command):len(command)], packages[0])...); err != nil {
+	if err := c.verifier.Verify(tag, into, asset); err != nil {
+		c.failures = append(c.failures, fmt.Errorf("verify %s: %w", tag, err))
+		return
+	}
+	command = append(slices.Clip(command), filepath.Join(into, asset))
+	if _, err := c.run(ctx, command[0], command[1:]...); err != nil {
 		c.failures = append(c.failures, err)
 	}
-}
-
-func (c *ContentUpdate) drop(dir string, why error) {
-	c.failures = append(c.failures, errors.Join(why, os.RemoveAll(dir)))
 }
 
 // installed is the installed content package's version, or empty.
@@ -184,7 +188,6 @@ func (c *ContentUpdate) installed(ctx context.Context) string {
 // contentPackager is how one package format names, installs and reports the
 // content package.
 type contentPackager struct {
-	suffix    string
 	asset     func(tag string) string
 	query     []string
 	version   func(answer string) string
@@ -195,10 +198,12 @@ type contentPackager struct {
 // contentPackagers is keyed by the roots install method's name.
 func contentPackagers() map[string]contentPackager {
 	dpkg := []string{"env", "DEBIAN_FRONTEND=noninteractive", "dpkg", "-i"}
+	// A system can be set to ask for a signature of rpm's own kind, which the package does
+	// not have. For this one run the checksums in the package are enough.
+	digest := []string{"--define", "_pkgverify_level digest"}
 
 	return map[string]contentPackager{
 		"deb": {
-			suffix: "_all.deb",
 			asset: func(tag string) string {
 				return contentPackage + "_" + strings.TrimPrefix(tag, "v") + "_all.deb"
 			},
@@ -214,14 +219,13 @@ func contentPackagers() map[string]contentPackager {
 			downgrade: dpkg,
 		},
 		"rpm": {
-			suffix: ".noarch.rpm",
 			asset: func(tag string) string {
 				return contentPackage + "-" + strings.TrimPrefix(tag, "v") + "-1.noarch.rpm"
 			},
 			query:     []string{"rpm", "-q", "--qf", "%{VERSION}", contentPackage},
 			version:   func(answer string) string { return answer },
-			upgrade:   []string{"rpm", "-U"},
-			downgrade: []string{"rpm", "-U", "--oldpackage"},
+			upgrade:   slices.Concat([]string{"rpm", "-U"}, digest),
+			downgrade: slices.Concat([]string{"rpm", "-U", "--oldpackage"}, digest),
 		},
 	}
 }

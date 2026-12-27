@@ -25,6 +25,7 @@ type host struct {
 	version  string // of niac-content; empty when it is not installed
 	refuse   bool   // the package manager refuses the content package
 	installs []string
+	digest   bool // the last command had rpm go by the checksums in the package
 }
 
 func (h *host) run(_ context.Context, name string, args ...string) ([]byte, error) {
@@ -38,6 +39,7 @@ func (h *host) run(_ context.Context, name string, args ...string) ([]byte, erro
 		return nil, errHost
 	}
 	h.installs = append(h.installs, filepath.Base(args[len(args)-1]))
+	h.digest = strings.Contains(command, " --define _pkgverify_level digest ")
 	if strings.Contains(command, "--oldpackage") {
 		h.installs = append(h.installs, "as a downgrade")
 	}
@@ -67,25 +69,34 @@ func (m method) Apply(_ context.Context, path string) error {
 
 func (m method) Reapply(ctx context.Context, path string) error { return m.Apply(ctx, path) }
 
-// mirror is a release source holding every asset but the ones named in lacks.
-type mirror struct{ lacks []string }
+// mirror is a release source holding every asset but the ones named in lacks. Those it
+// leaves behind in a folder that cannot be cleared, if stuck.
+type mirror struct {
+	lacks []string
+	stuck bool
+}
 
 func (m mirror) Fetch(_ context.Context, _ release.Source, _, asset, dir string) (string, error) {
-	if slices.Contains(m.lacks, asset) {
-		return "", errHost
-	}
 	path := filepath.Join(dir, asset)
+	if !slices.Contains(m.lacks, asset) {
+		return path, os.WriteFile(path, []byte(asset), 0o600)
+	}
+	if m.stuck {
+		return "", errors.Join(errHost, os.WriteFile(path, []byte(asset), 0o600), os.Chmod(dir, 0o500))
+	}
 
-	return path, os.WriteFile(path, []byte(asset), 0o600)
+	return "", errHost
 }
 
 func (m mirror) Verify(_, dir, asset string) error {
 	if slices.Contains(m.lacks, asset) {
 		return errHost
 	}
-	_, err := os.Stat(filepath.Join(dir, asset))
+	if got, err := os.ReadFile(filepath.Join(dir, asset)); err != nil || string(got) != asset {
+		return errors.Join(errHost, err)
+	}
 
-	return err
+	return nil
 }
 
 const (
@@ -141,6 +152,9 @@ func TestContentFollowsAnUpdate(t *testing.T) {
 			if !slices.Equal(tt.host.installs, tt.want) {
 				t.Errorf("installed %v, want %v", tt.host.installs, tt.want)
 			}
+			if asks := tt.format == "rpm" && slices.Contains(tt.want, contentRPM); tt.host.digest != asks {
+				t.Errorf("rpm goes by the checksums: %v, want %v", tt.host.digest, asks)
+			}
 			if reported := content.Err() != nil; reported != tt.reported {
 				t.Errorf("content error = %v, want one: %v", content.Err(), tt.reported)
 			}
@@ -185,6 +199,43 @@ func TestContentFollowsARollback(t *testing.T) {
 	}
 	if !slices.Equal(machine.installs, []string{asset}) || content.Err() == nil {
 		t.Errorf("installed %v with content error %v, want niac alone and an error", machine.installs, content.Err())
+	}
+}
+
+// What is installed is what was verified directly before, whatever lies in the folder.
+func TestOnlyVerifiedContentIsInstalled(t *testing.T) {
+	for name, tt := range map[string]struct {
+		source mirror
+		since  func(t *testing.T, path string)
+	}{
+		"it cannot be fetched, and stays there": {source: mirror{lacks: []string{contentDeb}, stuck: true}},
+		"it changed since": {since: func(t *testing.T, path string) {
+			if err := os.WriteFile(path, []byte("another"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+		}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			machine := &host{version: "1.0.0"}
+			inner := method{name: "deb", host: machine}
+			content := updatepolicy.NewContentUpdate(t.Context(), inner, machine.run)
+			dir := t.TempDir()
+			kept := filepath.Join(dir, "content")
+			t.Cleanup(func() { _ = os.Chmod(kept, 0o700) })
+			path, err := content.Fetcher(tt.source).Fetch(t.Context(), nil, "v2.0.0", niacDeb, dir)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if tt.since != nil {
+				tt.since(t, filepath.Join(kept, contentDeb))
+			}
+			if err = content.Method(inner).Apply(t.Context(), path); err != nil {
+				t.Fatal(err)
+			}
+			if !slices.Equal(machine.installs, []string{niacDeb}) || content.Err() == nil {
+				t.Errorf("installed %v, content error %v; want niac and an error", machine.installs, content.Err())
+			}
+		})
 	}
 }
 

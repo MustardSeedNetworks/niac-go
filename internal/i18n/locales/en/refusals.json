@@ -64,6 +64,26 @@
     "hint": "Reload the configuration to see the current version, then make your change again.",
     "message": "The configuration changed after you loaded it, so your save was not applied."
   },
+  "cors_origin_refused": {
+    "hint": "Open the web UI at the daemon's own address: NIAC answers no page from another origin.",
+    "message": "The daemon refused the request because this page comes from another address."
+  },
+  "csrf_token_expired": {
+    "hint": "Reload the page so that it fetches a new token, then retry.",
+    "message": "The security token of this page has expired."
+  },
+  "csrf_token_invalid": {
+    "hint": "Reload the page so that it fetches a new token, then retry.",
+    "message": "The daemon does not accept the security token of this page."
+  },
+  "csrf_token_missing": {
+    "hint": "Reload the page so that it fetches a new token, then retry.",
+    "message": "The request has no security token."
+  },
+  "csrf_unavailable": {
+    "hint": "Restart the daemon. If it happens again, report request ID {{request}}.",
+    "message": "The daemon cannot check security tokens, so it refuses every change."
+  },
   "daemon_fault": {
     "hint": "Retry once. If it fails again, report the request ID shown with this error; the daemon log ({{log}}) records the cause under it.",
     "message": "The action failed on an internal fault."
@@ -231,6 +251,10 @@
   "generated_walk_not_saved": {
     "message": "The generated walk for {{device}} could not be written to the content library."
   },
+  "internal_fault": {
+    "hint": "Retry once. If it fails again, report request ID {{request}}; the daemon log records the cause under it.",
+    "message": "The action failed on an internal fault."
+  },
   "library_backup_not_written": {
     "message": "The library backup could not be written."
   },
@@ -260,6 +284,10 @@
   "live_updates_unavailable": {
     "hint": "Reload the page. If it fails again, report the request ID shown with this error.",
     "message": "The live-update stream could not be opened."
+  },
+  "method_not_allowed": {
+    "hint": "Reload the page, then retry: the page may be from another version than the daemon.",
+    "message": "The daemon does not accept this kind of request here."
   },
   "network_empty": {
     "hint": "Paste or choose the content to save.",

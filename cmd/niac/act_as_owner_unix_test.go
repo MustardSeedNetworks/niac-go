@@ -41,14 +41,20 @@ type packagedInstall struct {
 	admin, bundle                    string
 }
 
+func needRoot(t *testing.T) {
+	t.Helper()
+	if os.Geteuid() == 0 {
+		return
+	}
+	if os.Getenv(needRootEnv) != "" {
+		t.Fatal("not root")
+	}
+	t.Skip("needs root to act as another account")
+}
+
 func newPackagedInstall(t *testing.T) packagedInstall {
 	t.Helper()
-	if os.Geteuid() != 0 {
-		if os.Getenv(needRootEnv) != "" {
-			t.Fatal("not root")
-		}
-		t.Skip("needs root to act as another account")
-	}
+	needRoot(t)
 	base := t.TempDir()
 	// As /var/lib, which the account can enter.
 	for _, dir := range []string{filepath.Dir(base), base} {
