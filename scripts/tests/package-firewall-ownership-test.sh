@@ -150,7 +150,8 @@ touch "$STATE/keep" "$CONFIG/keep" "$LOGS/keep"
 touch "$TEST_ROOT/ufw-rule" "$PACKAGE_STATE/firewall-ufw-owned"
 test -z "$(run_script ufw 0 "$TEST_ROOT/postremove.sh" 1)"
 test -e "$TEST_ROOT/ufw-rule"
-run_script ufw 0 "$TEST_ROOT/postremove.sh" 0 | grep -q "kept in $STATE"
+REMOVED=$(run_script ufw 0 "$TEST_ROOT/postremove.sh" 0)
+grep -q "kept in $STATE" <<<"$REMOVED"
 test ! -e "$TEST_ROOT/ufw-rule"
 test -e "$STATE/keep"
 test -e "$CONFIG/keep"
@@ -182,9 +183,9 @@ grep -qx "eth0=direct" "$policy"
 # systemd nothing runs the service, so nothing is said to have stopped.
 ends_with() {
   TEST_SERVICE="$1" run_script none 0 "$TEST_ROOT/postinstall.sh" >"$TEST_ROOT/said"
-  test "$(grep -oE 'The niac service is not running|Web interface: https' "$TEST_ROOT/said")" = "$2"
+  test "$(grep -oE 'The niac service is not running|Web interface: https|systemd does not run here' "$TEST_ROOT/said")" = "$2"
 }
-ends_with gone "Web interface: https"
+ends_with gone "systemd does not run here"
 mkdir -p "$TEST_ROOT/run/systemd/system"
 ends_with up "Web interface: https"
 ends_with gone "The niac service is not running"

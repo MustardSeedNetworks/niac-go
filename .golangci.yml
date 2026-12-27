@@ -20,6 +20,7 @@ run:
   build-tags:
     - integration
     - acceptance
+    - rawsocket
   modules-download-mode: readonly
   allow-parallel-runners: true
   relative-path-mode: gomod

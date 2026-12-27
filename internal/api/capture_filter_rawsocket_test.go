@@ -1,3 +1,5 @@
+//go:build rawsocket
+
 package api
 
 import (
@@ -5,7 +7,6 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
-	"os"
 	"strings"
 	"testing"
 
@@ -20,15 +21,9 @@ import (
 
 // newLoopbackCaptureServer builds a test server whose stack has a real
 // capture engine attached to the loopback interface, so BPF filter
-// validation exercises the actual libpcap compiler. Skips when no
-// loopback interface is available or when running under CI (same
-// convention as internal/capture's engine tests).
+// validation exercises the actual libpcap compiler.
 func newLoopbackCaptureServer(t *testing.T) *Server {
 	t.Helper()
-
-	if os.Getenv("CI") != "" {
-		t.Skip("Skipping test in CI environment (requires packet capture privileges)")
-	}
 
 	var iface string
 
@@ -41,12 +36,12 @@ func newLoopbackCaptureServer(t *testing.T) *Server {
 	}
 
 	if iface == "" {
-		t.Skip("No loopback interface found")
+		t.Fatal("no loopback interface")
 	}
 
 	engine, err := captureengine.New(iface, 0)
 	if err != nil {
-		t.Skipf("Cannot create capture engine: %v", err)
+		t.Fatalf("open a live capture: %v", err)
 	}
 
 	t.Cleanup(engine.Close)
@@ -66,10 +61,10 @@ func newLoopbackCaptureServer(t *testing.T) *Server {
 	}
 }
 
-// TestHandleCaptureFilterSetInvalidReturnsLibpcapReason verifies that a
+// TestRealInterfaceRefusedFilterGivesLibpcapReason verifies that a
 // malformed BPF filter surfaces the real libpcap compile error in the
 // response body, not just the generic "invalid" message.
-func TestHandleCaptureFilterSetInvalidReturnsLibpcapReason(t *testing.T) {
+func TestRealInterfaceRefusedFilterGivesLibpcapReason(t *testing.T) {
 	server := newLoopbackCaptureServer(t)
 
 	for _, filter := range []string{"tcp port", "nonsense &&"} {
@@ -121,9 +116,9 @@ func assertRejectedFilterHasLibpcapReason(t *testing.T, server *Server, filter s
 	}
 }
 
-// TestHandleCaptureFilterSetValidClearsError confirms a valid filter still
+// TestRealInterfaceTakesAValidFilter confirms a valid filter still
 // succeeds and returns no error details.
-func TestHandleCaptureFilterSetValidClearsError(t *testing.T) {
+func TestRealInterfaceTakesAValidFilter(t *testing.T) {
 	server := newLoopbackCaptureServer(t)
 
 	req := httptest.NewRequest(
@@ -136,6 +131,6 @@ func TestHandleCaptureFilterSetValidClearsError(t *testing.T) {
 	server.handleCaptureFilter(rec, req)
 
 	if rec.Code != http.StatusOK {
-		t.Skipf("valid filter rejected on this platform/interface: %s", rec.Body.String())
+		t.Fatalf("a valid filter was refused: %s", rec.Body.String())
 	}
 }

@@ -143,13 +143,16 @@ func checkStatus(ctx context.Context, options *statusOptions) statusResult {
 	return statusResult{status: runtime, sessions: sessions, exitCode: exitCodeSuccess}
 }
 
-// orPuttingBack is why no daemon answers on this host: an update or a rollback is
-// putting an earlier release back, which keeps the service down. Otherwise it is
-// reason, also when this account may not read the outcome.
+// orPuttingBack is why no daemon answers on this host: an update or a rollback waits to be
+// finished or is putting an earlier release back, which keeps the service down. Otherwise
+// it is reason, also when this account may not read the outcome.
 func orPuttingBack(reason error) error {
 	last, _, err := update.LoadStatus(adminDataDir())
 	if err != nil {
 		return reason
+	}
+	if why, waits := last.Waiting(); waits {
+		return errors.New(why)
 	}
 	version, back := last.PuttingBack()
 	if !back {

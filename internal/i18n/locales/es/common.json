@@ -260,7 +260,6 @@
     "previousPage": "Página anterior"
   },
   "errorBoundary": {
-    "details": "Detalles del error",
     "title": "Algo salió mal",
     "defaultMessage": "Ocurrió un error inesperado",
     "reload": "Recargar la página",

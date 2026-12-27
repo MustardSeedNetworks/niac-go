@@ -346,7 +346,7 @@ fetch_version_json() { api_get /__version; }
 wait_healthy() {
 	local deadline=$((SECONDS + HEALTH_TIMEOUT))
 	while ((SECONDS < deadline)); do
-		if API_URL="$(listen_url)" && fetch_version_json | grep -q '"version"'; then
+		if API_URL="$(listen_url)" && grep -q '"version"' <<<"$(fetch_version_json)"; then
 			return 0
 		fi
 		sleep 3
@@ -424,7 +424,7 @@ fi
 # A daemon already answering here can say before anything is installed
 # whether a simulation will be startable; on a fresh host there is nothing to
 # ask yet, and the same check runs after the first install.
-if API_URL="$(listen_url)" && fetch_version_json | grep -q '"version"'; then
+if API_URL="$(listen_url)" && grep -q '"version"' <<<"$(fetch_version_json)"; then
 	step "Preflight: the installed daemon can list a scenario to start"
 	library_scenario >/dev/null
 	pass "an administrator exists and the library offers a scenario"

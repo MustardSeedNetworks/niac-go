@@ -11,7 +11,7 @@
  *              device personas, and CLI subcommands rather than RFC test suites.
  *
  * @copyright 2026 Mustard Seed Networks. All rights reserved.
- * @license Proprietary
+ * @license BUSL-1.1
  * @maintainer kris.armstrong@icloud.com
  */
 

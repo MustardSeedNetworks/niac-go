@@ -24,6 +24,7 @@ import { useDialogLabels } from '../ui/dialogLabels';
 import { StepUpPasswordField } from '../ui/StepUpPasswordField';
 import { formatTime } from '../utils/format';
 import { UndoneUpdate } from './UndoneUpdate';
+import { UpdaterDown } from './UpdaterDown';
 
 const MODES: readonly UpdateMode[] = ['off', 'check', 'automatic'];
 
@@ -107,7 +108,18 @@ export function UpdateSettings(): ReactElement {
       setAsking(null);
     } catch (err) {
       const failure = toActionError(err);
-      if (asking === 'rollback' && failure.code === 'conflict') {
+      const now =
+        stepUpRefusal(failure) === undefined
+          ? await fetchUpdateState().catch((unread: unknown) => {
+              setError(toActionError(unread));
+              return null;
+            })
+          : null;
+      if (now?.updater) {
+        // The notice on the page says the same, in the user's language, and what helps.
+        setState(now);
+        setAsking(null);
+      } else if (asking === 'rollback' && failure.code === 'conflict') {
         // What was confirmed is out of date: show what holds now, to be confirmed anew.
         setAsking(null);
         setError(failure);
@@ -166,14 +178,13 @@ export function UpdateSettings(): ReactElement {
               {t('updates.adminOnly')}
             </p>
           )}
-          {settings.source !== 'github' && (
-            <p className="text-xs text-text-muted" data-testid="update-source">
-              {t('updates.source', { source: settings.source })}
-            </p>
-          )}
+          <Source source={settings.source} />
         </>
       )}
 
+      {state?.updater && (state.rollback || (checking && availability?.available)) && (
+        <UpdaterDown down={state.updater} />
+      )}
       {state?.undone && <UndoneUpdate undone={state.undone} mode={state.settings.mode} />}
       {checking && availability?.available && (
         <div
@@ -188,7 +199,7 @@ export function UpdateSettings(): ReactElement {
               href={availability.notesUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="text-xs text-brand-primary-strong underline"
+              className="block w-fit text-xs text-brand-primary-strong underline"
               data-testid="update-notes-link"
             >
               {t('updates.notes')}
@@ -221,16 +232,12 @@ export function UpdateSettings(): ReactElement {
         </div>
       )}
 
-      {checking && availability && !availability.available && !availability.error && (
+      {checking && availability && !availability.available && !availability.failed && (
         <p className="text-xs text-text-muted" data-testid="update-up-to-date">
           {t('updates.upToDate', { running: availability.running })}
         </p>
       )}
-      {checking && availability?.error && (
-        <p className="text-xs text-status-warning" data-testid="update-check-error">
-          {t('updates.checkFailed', { error: availability.error })}
-        </p>
-      )}
+      {checking && availability?.failed && <CheckFailed error={availability.error} />}
       {checking && isAdmin && (
         <Button
           variant="secondary"
@@ -368,6 +375,29 @@ function Rollback(props: {
   );
 }
 
+function Source({ source }: { source: string }): ReactElement | null {
+  const { t } = useTranslation('settings');
+  if (source === 'github') {
+    return null;
+  }
+  return (
+    <p className="text-xs text-text-muted" data-testid="update-source">
+      {source === 'own' ? t('updates.sourceOwn') : t('updates.source', { source })}
+    </p>
+  );
+}
+
+function CheckFailed({ error }: { error: string | undefined }): ReactElement {
+  const { t } = useTranslation('settings');
+  return (
+    <p className="text-xs text-status-warning" data-testid="update-check-error">
+      {error
+        ? t('updates.checkFailed', { error })
+        : `${t('updates.checkFailedNoReason')} ${t('updates.detailsForAdmin')}`}
+    </p>
+  );
+}
+
 function LastAttempt({ attempt }: { attempt: UpdateAttempt | null }): ReactElement | null {
   const { t } = useTranslation('settings');
   if (attempt === null) {
@@ -377,6 +407,7 @@ function LastAttempt({ attempt }: { attempt: UpdateAttempt | null }): ReactEleme
     <p className="text-xs text-text-muted" data-testid="update-last-attempt">
       {attemptText(t, attempt)}
       {attemptReason(t, attempt)}
+      {attempt.detailsHidden && ` ${t('updates.detailsForAdmin')}`}
     </p>
   );
 }

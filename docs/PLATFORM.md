@@ -35,8 +35,9 @@ Linux provides the best performance and most complete feature support.
 
 ### Requirements
 
-- **Minimum OS**: Ubuntu 20.04, RHEL 8, Debian 11, or equivalent
-- **Architecture**: x86_64, ARM64
+- **Supported systems**: Ubuntu 24.04 LTS or later, Debian 13 or later, RHEL 10
+  and its rebuilds (Rocky, AlmaLinux), and the Fedora releases that Fedora still
+  supports; x86_64 and ARM64
 - **Go Version**: 1.27.5+
 - **Dependencies**: libpcap-dev
 

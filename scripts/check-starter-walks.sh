@@ -39,7 +39,7 @@ fi
 # a walk arrived by some other route.
 unlabelled=()
 for walk in "${walks[@]}"; do
-	if ! head -c 4096 "$walk" | grep -qE '^# Source: (captured|generated)$'; then
+	if ! grep -qE '^# Source: (captured|generated)$' <<<"$(head -c 4096 "$walk")"; then
 		unlabelled+=("$walk")
 	fi
 done
@@ -107,7 +107,7 @@ for walk in "${walks[@]}"; do
 	for rule in "${vendor_rules[@]}"; do
 		pattern=${rule%|*}
 		pen=${rule##*|}
-		if printf '%s' "$sysdescr" | grep -qE "$pattern"; then
+		if grep -qE "$pattern" <<<"$sysdescr"; then
 			expected=$pen
 			matched=$pattern
 			break

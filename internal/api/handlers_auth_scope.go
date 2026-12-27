@@ -46,10 +46,10 @@ func (s *Server) handleAuthScope(w http.ResponseWriter, r *http.Request) {
 
 		return
 	}
-	claims, signedIn := s.requestSession(r)
+	claims, err := s.requestSession(r)
 	resolver().WriteJSON(w, r, http.StatusOK, AuthScopeResponse{
 		Scope:    scope.String(),
 		Username: auth.UserFromContext(r.Context()),
-		Browser:  signedIn && claims.Kind == session.KindBrowser,
+		Browser:  err == nil && claims.Kind == session.KindBrowser,
 	})
 }

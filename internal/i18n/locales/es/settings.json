@@ -157,12 +157,14 @@
     "check": "Buscar y avisar",
     "checkDescription": "Buscar una versión más reciente cada 6 horas y mostrarla aquí para que un administrador la instale.",
     "checkFailed": "La última búsqueda falló: {{error}}",
+    "checkFailedNoReason": "La última búsqueda falló.",
     "checkNow": "Buscar ahora",
     "confirmRestarts": "NIAC se reinicia para instalarla, lo que cierra la sesión de todos. Si la nueva versión no arranca, se restaura la anterior.",
     "confirmTitle": "¿Instalar la actualización?",
     "confirmWaits": "Hay una simulación en ejecución, así que la actualización espera a que se detenga. Después reinicia NIAC, lo que cierra la sesión de todos.",
     "cutShort": "Una actualización quedó interrumpida",
-    "cutShortDescription": "La actualización a {{to}} no terminó. NIAC la termina, o vuelve a la versión anterior, unos minutos después del próximo arranque de este equipo. Para hacerlo ahora, ejecute \"sudo niac update\" en él (en Windows, \"niac update\" como administrador).",
+    "cutShortDescription": "La actualización a {{to}} no terminó. NIAC la termina, o vuelve a la versión anterior, a más tardar unos minutos después del próximo arranque de este equipo. Para hacerlo ahora, ejecute \"sudo niac update\" en él (en Windows, \"niac update\" como administrador).",
+    "detailsForAdmin": "Un administrador puede ver los detalles.",
     "install": "Instalar",
     "installAdminOnly": "Un administrador puede instalarla.",
     "modeLabel": "Modo de actualización",
@@ -193,6 +195,7 @@
     "rollbackWhat": "La última actualización se puede deshacer: NIAC {{version}} y sus datos como estaban el {{at}}.",
     "runActive": "Hay una simulación en ejecución. La actualización se instala cuando se detenga; NIAC nunca se actualiza con una simulación en curso.",
     "source": "Las versiones provienen de {{source}}.",
+    "sourceOwn": "Las versiones provienen de una réplica o un directorio configurados en el equipo de NIAC.",
     "title": "Actualizaciones",
     "undone": {
       "cause": {
@@ -210,6 +213,16 @@
       "waitsForNewer": "Las actualizaciones automáticas omiten {{version}} hasta que salga una versión más reciente, aunque corrija un problema de seguridad. Instalar la prueba de inmediato.",
       "waitsForRoom": "Las actualizaciones automáticas probarán {{version}} de nuevo cuando el disco de este equipo tenga {{size}} libres.",
       "waitsUntil": "Las actualizaciones automáticas omiten {{version}} hasta el {{until}}, aunque corrija un problema de seguridad. Instalar la prueba de inmediato."
+    },
+    "updater": {
+      "again": "Después, inicie de nuevo ese componente:",
+      "failed": "El componente de NIAC que instala las actualizaciones no se inició ({{name}}). No se cambió nada.",
+      "log": "Para ver el motivo:",
+      "missing": "Falta el componente de NIAC que instala las actualizaciones ({{name}}). Vuelva a instalar el paquete más reciente de NIAC en el equipo de NIAC.",
+      "off": "El componente de NIAC que instala las actualizaciones está desactivado ({{name}}). Para activarlo:",
+      "retry": "Cuando esté resuelto, repita aquí la instalación o la vuelta a la versión anterior.",
+      "title": "En este momento no se pueden instalar actualizaciones desde esta página",
+      "unavailable": "Un administrador puede ver el motivo aquí."
     },
     "upToDate": "NIAC {{running}} es la versión más reciente.",
     "what": "Cada versión se verifica con su firma y su procedencia antes de instalarse, y una actualización fallida se revierte."

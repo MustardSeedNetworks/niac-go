@@ -1,5 +1,5 @@
 [Unit]
-Description=NIAC - finish an update that a power failure cut off
+Description=NIAC - finish an update that was cut off
 Documentation=https://github.com/MustardSeedNetworks/niac-go/blob/main/docs/DEPLOYMENT.md#updating
 # Not while the disk that this data is on is missing.
 RequiresMountsFor=/var/lib/niac/.niac
@@ -10,3 +10,7 @@ RequiresMountsFor=/var/lib/niac/.niac
 [Service]
 Type=oneshot
 ExecStart=/usr/bin/niac update --settle
+# It comes every five minutes. systemd's own lines about a run that did nothing stay out
+# of the journal, and SyslogLevel keeps what the program writes in it.
+LogLevelMax=notice
+SyslogLevel=notice

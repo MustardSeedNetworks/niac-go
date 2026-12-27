@@ -44,7 +44,9 @@ ships:
 
 - **macOS** (Apple Silicon): `niac-<version>-darwin-arm64.pkg`, or the `.tar.gz`
 - **Linux**: `niac_<version>_<arch>.deb` and `niac-<version>-1.<arch>.rpm`
-  (amd64/arm64), or the `.tar.gz`
+  (amd64/arm64), or the `.tar.gz`, for Ubuntu 24.04 LTS or later, Debian 13 or
+  later, RHEL 10 and its rebuilds (Rocky, AlmaLinux), and the Fedora releases
+  that Fedora still supports
 - **Windows**: `niac-<version>-windows-<arch>.zip` (amd64/arm64)
 
 Or build from source (requires Go 1.27+):
