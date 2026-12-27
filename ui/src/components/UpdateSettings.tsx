@@ -109,7 +109,12 @@ export function UpdateSettings(): ReactElement {
     } catch (err) {
       const failure = toActionError(err);
       const now =
-        stepUpRefusal(failure) === undefined ? await fetchUpdateState().catch(() => null) : null;
+        stepUpRefusal(failure) === undefined
+          ? await fetchUpdateState().catch((unread: unknown) => {
+              setError(toActionError(unread));
+              return null;
+            })
+          : null;
       if (now?.updater) {
         // The notice on the page says the same, in the user's language, and what helps.
         setState(now);

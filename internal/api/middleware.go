@@ -23,6 +23,9 @@ func (s *Server) authDeps() auth.Deps {
 		WriteErr:      errorFunc,
 		Session:       s.sessionUser,
 		SetupRequired: s.setupRequired,
+		WriteUnreadable: func(w http.ResponseWriter, r *http.Request, cause error) {
+			writeAPIError(w, r, errAccountUnreadable.WithCause(cause))
+		},
 	}
 }
 

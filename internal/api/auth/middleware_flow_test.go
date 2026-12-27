@@ -3,6 +3,7 @@
 package auth_test
 
 import (
+	"errors"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -60,6 +61,13 @@ func runFlow(t *testing.T, tc flowCase) (outcome, []map[string]any) {
 			WriteErr: func(w http.ResponseWriter, _ *http.Request, status int, code, _ string) {
 				got.status, got.code = status, code
 				w.WriteHeader(status)
+			},
+			WriteUnreadable: func(w http.ResponseWriter, _ *http.Request, cause error) {
+				if !errors.Is(cause, session.ErrUnavailable) {
+					t.Errorf("cause = %v", cause)
+				}
+				got.status = http.StatusServiceUnavailable
+				w.WriteHeader(got.status)
 			},
 			SetupRequired: func() bool { return tc.unclaimed },
 			Session: func(*http.Request) (string, error) {
@@ -143,7 +151,7 @@ func TestMiddleware_Flow(t *testing.T) {
 		{
 			name: "a session whose account cannot be read is not refused as ended", tokens: store,
 			sessionErr: session.ErrUnavailable,
-			want:       outcome{status: 503, code: auth.CodeAccountUnreadable},
+			want:       outcome{status: 503},
 		},
 		{
 			name: "an API token does not need the account", tokens: store, header: "Bearer ro",

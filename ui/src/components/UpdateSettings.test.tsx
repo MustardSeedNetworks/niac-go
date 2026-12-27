@@ -326,6 +326,21 @@ describe('UpdateSettings', () => {
     },
   );
 
+  it('shows the refusal, and why the state behind it is not known', async () => {
+    const user = userEvent.setup();
+    api.fetchUpdateState
+      .mockResolvedValueOnce(available)
+      .mockRejectedValue(new ApiError('No connection to NIAC', 503, 'unavailable'));
+    api.installUpdate.mockRejectedValue(new ApiError('Another update runs', 409, 'conflict'));
+    render(<UpdateSettings />);
+    await user.click(await screen.findByTestId('update-install-open'));
+    await user.type(screen.getByLabelText(/password/i), password);
+    await user.click(screen.getByTestId('update-install-confirm'));
+
+    expect(await screen.findByText('Another update runs')).toBeVisible();
+    expect(screen.getByText('No connection to NIAC')).toBeInTheDocument();
+  });
+
   it('does not bother anyone who has nothing to install, or may not', async () => {
     api.fetchUpdateState.mockResolvedValue({ ...off, updater: down.off });
     const { unmount } = render(<UpdateSettings />);

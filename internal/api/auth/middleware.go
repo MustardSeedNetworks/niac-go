@@ -25,10 +25,6 @@ type ErrorFunc func(w http.ResponseWriter, r *http.Request, status int, code, me
 // CodeSetupRequired is the refusal code for a daemon with no administrator.
 const CodeSetupRequired = "setup_required"
 
-// CodeAccountUnreadable is the refusal code for a session whose account cannot
-// be read just now.
-const CodeAccountUnreadable = "account_unreadable"
-
 // ClientIPFunc extracts the client IP from a request (the api injects its
 // getClientIP, which encodes the proxy-header policy).
 type ClientIPFunc func(*http.Request) string
@@ -45,6 +41,8 @@ type Deps struct {
 	Logger      *slog.Logger
 	ClientIP    ClientIPFunc
 	WriteErr    ErrorFunc
+	// WriteUnreadable answers a request whose account could not be read, and logs why.
+	WriteUnreadable func(w http.ResponseWriter, r *http.Request, cause error)
 	// Session reports the administrator a request's session speaks for: a
 	// browser session (cookie, or the same access token as a bearer) or the
 	// daemon's local command-line credential (a bearer only). Either is admin
@@ -112,7 +110,7 @@ func Authenticate(d Deps, next http.HandlerFunc) http.HandlerFunc {
 		}
 		if !ok && errors.Is(sessionErr, session.ErrUnavailable) {
 			// No 401: the page takes that for the end of its session.
-			d.WriteErr(w, r, http.StatusServiceUnavailable, CodeAccountUnreadable, sessionErr.Error())
+			d.WriteUnreadable(w, r, sessionErr)
 			return
 		}
 		if !ok {
