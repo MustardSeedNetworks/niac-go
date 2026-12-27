@@ -158,25 +158,34 @@ func (s *serviceStart) endLate(ctx context.Context) error {
 	case undoStopped:
 		return nil
 	case undoNeverCame:
-		reportLatef("ends. %s. Start the service again when it is", whyUndoNeverCame(last))
-		service, err := niacService()
-		if err != nil {
-			return err
-		}
-		return stopOwnService(ctx, service.Stop)
+		end := undoNeverCameError(last, s.err)
+		logging.Errorf("The service ends: %v", end) // roots writes it to the event log
+		return end
 	case undoSettled:
 	}
 	return s.err
 }
 
+// undoNeverCameError ends the service and keeps it stopped: started again, it would fail
+// the same way. first is why it could not start, and last what [whyUndoNeverCame] takes.
+func undoNeverCameError(last, first error) error {
+	return winservice.NeedsOperator(
+		fmt.Errorf("%s It could not start: %w", whyUndoNeverCame(last), first))
+}
+
 // whyUndoNeverCame says what last, the last answer before undoPatience was over,
-// lets the service say.
+// lets the service say, and what to do. The command it names is the one that
+// `niac update --unfinished` does.
 func whyUndoNeverCame(last error) string {
-	if last == nil || errors.Is(last, update.ErrUnfinished) || errors.Is(last, update.ErrDataInUse) ||
-		errors.Is(last, update.ErrStateMixed) {
-		return "No update was finished in ten minutes"
+	const none, whenItIs = "No update was finished in ten minutes.", "Start the service again when it is."
+	switch {
+	case errors.Is(last, update.ErrUnfinished), errors.Is(last, update.ErrStateMixed):
+		return none + " To finish it, run `niac update` in an elevated PowerShell."
+	case last == nil, errors.Is(last, update.ErrDataInUse):
+		return none + " " + whenItIs
+	default:
+		return fmt.Sprintf("In ten minutes it could not tell whether an update is finished (%v). %s", last, whenItIs)
 	}
-	return fmt.Sprintf("In ten minutes it could not tell whether an update is finished (%v)", last)
 }
 
 // undoPatience is far more than an updater takes to see that this release does
@@ -218,26 +227,6 @@ func waitForUndo(ctx context.Context, first error, unfinished func() error) undo
 		case <-tick.C:
 		}
 	}
-}
-
-// stopOwnService asks the SCM to stop this service, the one end that it does not
-// take for a failure: after any other it would start the service again. An
-// updater can stop it at the same moment, and then stop's own error means nothing.
-func stopOwnService(ctx context.Context, stop func() error) error {
-	failed := make(chan error, 1)
-	go func() {
-		if stopErr := stop(); stopErr != nil {
-			failed <- stopErr
-		}
-	}()
-	select {
-	case <-ctx.Done():
-	case err := <-failed:
-		if ctx.Err() == nil {
-			return fmt.Errorf("stop the service: %w", err)
-		}
-	}
-	return nil
 }
 
 // reportLatef writes to both logs what became of a service that was reported as

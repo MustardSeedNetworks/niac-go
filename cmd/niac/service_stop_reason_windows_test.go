@@ -9,9 +9,11 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"golang.org/x/sys/windows"
 
+	"github.com/MustardSeedNetworks/roots/pkg/update"
 	"github.com/MustardSeedNetworks/roots/pkg/winservice"
 )
 
@@ -19,6 +21,7 @@ const (
 	helperServiceEnv = "NIAC_TEST_SERVICE"
 	helperRefusalEnv = "NIAC_TEST_SERVICE_REFUSES" // it refuses to start while this file exists
 	helperRefusal    = "the data directory is not private"
+	helperNoUndoEnv  = "NIAC_TEST_SERVICE_NO_UNDO" // it ends as one does whose update was never undone
 )
 
 // TestServiceHelper is the service of the tests below.
@@ -31,6 +34,11 @@ func TestServiceHelper(t *testing.T) {
 		if _, err := os.Stat(os.Getenv(helperRefusalEnv)); err == nil {
 			return nil, errors.New(helperRefusal)
 		}
+		if os.Getenv(helperNoUndoEnv) != "" {
+			return func(context.Context) error {
+				return undoNeverCameError(update.ErrUnfinished, errors.New(helperRefusal))
+			}, nil
+		}
 		return func(ctx context.Context) error { <-ctx.Done(); return nil }, nil
 	})
 	if err != nil {
@@ -39,7 +47,7 @@ func TestServiceHelper(t *testing.T) {
 }
 
 // installHelper registers this test binary as a service with those settings.
-func installHelper(t *testing.T, settings ...string) winservice.Service {
+func installHelper(t *testing.T, recovery winservice.Recovery, settings ...string) winservice.Service {
 	t.Helper()
 	if !windows.GetCurrentProcessToken().IsElevated() {
 		t.Skip("needs an elevated token")
@@ -54,7 +62,7 @@ func installHelper(t *testing.T, settings ...string) winservice.Service {
 	name := fmt.Sprintf("NiACStopReason%d", os.Getpid())
 	service := winservice.Service{
 		Name: name, DisplayName: name, Args: []string{"-test.run=^TestServiceHelper$"},
-		InstallDir: filepath.Dir(exe), StartType: winservice.StartManual,
+		InstallDir: filepath.Dir(exe), StartType: winservice.StartManual, Recovery: recovery,
 		Environment: append(settings, helperServiceEnv+"="+name),
 	}
 	t.Cleanup(func() { _ = service.Uninstall() })
@@ -74,9 +82,39 @@ func helperStatus(t *testing.T, service winservice.Service) string {
 	return out.String()
 }
 
+// Windows would start the service again after every other end, for as long as nobody
+// finishes the update.
+func TestAServiceWhoseUpdateIsNeverUndoneStaysStopped(t *testing.T) {
+	recovery := winservice.Recovery{RestartDelay: time.Second, ResetPeriod: time.Minute}
+	service := installHelper(t, recovery, helperNoUndoEnv+"=1")
+	if err := service.Start(); err != nil && !strings.Contains(err.Error(), helperRefusal) {
+		t.Fatal(err)
+	}
+	for end := time.Now().Add(10 * time.Second); ; time.Sleep(200 * time.Millisecond) {
+		state, err := service.Status()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if state == winservice.Stopped {
+			break
+		}
+		if time.Now().After(end) {
+			t.Fatalf("the service is %s and did not end", state)
+		}
+	}
+	first := helperStatus(t, service)
+	if !strings.Contains(first, "To finish it, run `niac update`") || !strings.Contains(first, helperRefusal) {
+		t.Errorf("the status does not say why: %q", first)
+	}
+	time.Sleep(5 * time.Second) // five times the delay after which Windows would start it
+	if again := helperStatus(t, service); again != first {
+		t.Errorf("it was started again: %q, before it %q", again, first)
+	}
+}
+
 func TestServiceStatusSaysWhyItStopped(t *testing.T) {
 	refuses := filepath.Join(t.TempDir(), "refuses")
-	service := installHelper(t, helperRefusalEnv+"="+refuses)
+	service := installHelper(t, winservice.Recovery{}, helperRefusalEnv+"="+refuses)
 	status := func() string { t.Helper(); return helperStatus(t, service) }
 
 	err := os.WriteFile(refuses, nil, 0o600)
