@@ -37,6 +37,7 @@ func englishFindings() []englishRefusal {
 		{in: "clientFor", says: "%w: version", why: shape},
 		{in: "detailAt", why: "the text of the parser that read the file"},
 		{in: "findingAt", why: "only for an error that was made of no finding"},
+		{in: "generateRefusal", why: "the page checks the choices itself"},
 		{in: "invalidBPFFilter", why: "libpcap's words about the filter"},
 		{in: "missingDetails", why: shape},
 		{in: "newDiagnostic", why: "it adds the text itself"},
@@ -58,12 +59,8 @@ func englishFindings() []englishRefusal {
 // yet. A new one gets a code, so a number here only goes down.
 func findingsNotWordedYet() map[string]int {
 	return map[string]int{
-		"api/config_diagnostics.go":      2,
-		"api/config_ops.go":              1,
 		"api/devices_helpers.go":         1,
 		"api/devices_validation.go":      4,
-		"api/handlers_read.go":           1,
-		"api/handlers_scenario.go":       1,
 		"api/handlers_simulation.go":     1,
 		"daemon/host_ipv6.go":            2,
 		"daemon/radios.go":               2,
