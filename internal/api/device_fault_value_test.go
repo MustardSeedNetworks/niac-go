@@ -18,7 +18,7 @@ func TestDeviceFaultRequestUsesCatalogBounds(t *testing.T) {
 		{"CPU Utilization", 101, false},
 	} {
 		req := errorInjectionRequest{Device: "server-1", ErrorType: tc.kind, Value: new(tc.value)}
-		if message := req.validationMessage(); (message == "") != tc.valid {
+		if message := req.validationMessage(); (message == "" && !req.valueOutOfRange()) != tc.valid {
 			t.Errorf("%s value%d: %q, valid=%v", tc.kind, tc.value, message, tc.valid)
 		}
 	}

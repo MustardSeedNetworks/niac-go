@@ -2,9 +2,11 @@ package api
 
 import (
 	"encoding/json"
-	"fmt"
 	"net/http"
 
+	"github.com/MustardSeedNetworks/roots/pkg/apierr"
+
+	"github.com/MustardSeedNetworks/niac-go/internal/i18n"
 	"github.com/MustardSeedNetworks/niac-go/internal/walkanalysis"
 )
 
@@ -37,7 +39,7 @@ func (s *Server) handleWalkAnalyze(w http.ResponseWriter, r *http.Request) {
 
 	analysis, err := walkanalysis.AnalyzeFile(validatedPath)
 	if err != nil {
-		writeAPIError(w, r, walkReadFault(err, fmt.Sprintf("The walk file %s could not be analyzed.", req.Filename)))
+		writeAPIError(w, r, hostFault(err, i18n.RefusedWalkNotAnalyzed, apierr.Values{"name": req.Filename}))
 		return
 	}
 

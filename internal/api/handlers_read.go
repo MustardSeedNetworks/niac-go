@@ -13,7 +13,6 @@ import (
 	"time"
 
 	"github.com/MustardSeedNetworks/roots/pkg/apierr"
-	"github.com/MustardSeedNetworks/roots/pkg/apierr/classify"
 	"github.com/MustardSeedNetworks/roots/pkg/buildinfo"
 	"github.com/MustardSeedNetworks/roots/pkg/fleet"
 
@@ -409,13 +408,10 @@ func (s *Server) applyAndSaveConfig(
 }
 
 func replayStartFailure(err error) *apierr.Error {
-	if e := classify.Cause(err); e != nil {
-		return e
+	if refusal := storageRefusal(err); refusal != nil {
+		return refusal
 	}
-	return apierr.Wrap(err, apierr.Precondition,
-		"The replay could not be started.",
-		"Check that a simulation is running with `niac status` and that the capture is a readable PCAP, "+
-			"then try again.")
+	return i18n.RefusedReplayNotStarted.Refuse(apierr.Precondition, nil).WithCause(err)
 }
 
 // filesFailure explains a capture, walk or config folder that could not be
@@ -427,9 +423,7 @@ func filesFailure(err error) *apierr.Error {
 func (s *Server) handleReplay(w http.ResponseWriter, r *http.Request) {
 	// FEATURE #132: Graceful degradation when replay engine is unavailable
 	if s.cfg.Replay == nil {
-		writeAPIError(w, r, apierr.New(apierr.Unavailable,
-			"PCAP replay is not available in this mode.",
-			"Start NIAC with a scenario (`niac simulation start -i <interface> --scenario <name>`) to enable replay."))
+		writeAPIError(w, r, i18n.RefusedReplayUnavailable.Refuse(apierr.Unavailable, nil))
 
 		return
 	}
@@ -449,18 +443,16 @@ func (s *Server) handleReplay(w http.ResponseWriter, r *http.Request) {
 
 		// SECURITY FIX MEDIUM-3: Comprehensive validation
 		if validationErrors := validateReplayRequest(req); len(validationErrors) > 0 {
-			writeAPIError(w, r, invalid("The replay request is not valid.",
-				"Fix the fields listed and send it again.", validationErrors...))
+			writeAPIError(w, r, i18n.RefusedReplayRequestInvalid.
+				Refuse(apierr.InvalidInput, nil).WithDetails(validationErrors...))
 
 			return
 		}
 
 		prepared, err := s.prepareReplayRequest(req)
 		if err != nil {
-			writeAPIError(w, r, apierr.Wrap(err, apierr.InvalidInput,
-				"The capture to replay could not be used.",
-				"Name a PCAP file in one of NIAC's capture folders, or upload the capture with the request.").
-				WithField("file"))
+			writeAPIError(w, r, i18n.RefusedReplayCaptureUnusable.
+				Refuse(apierr.InvalidInput, nil).WithField("file").WithCause(err))
 
 			return
 		}
@@ -476,7 +468,7 @@ func (s *Server) handleReplay(w http.ResponseWriter, r *http.Request) {
 	case http.MethodDelete:
 		state, err := s.cfg.Replay.Stop()
 		if err != nil {
-			writeAPIError(w, r, internalFault(err, "The replay could not be stopped."))
+			writeAPIError(w, r, fault(err, i18n.RefusedReplayNotStopped, nil))
 
 			return
 		}

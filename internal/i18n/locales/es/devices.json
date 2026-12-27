@@ -244,13 +244,13 @@
       },
       "synthesizeWalk": {
         "label": "Sintetizar walk base",
-        "help": "Genere un walk SNMP base a partir de un perfil de proveedor/modelo en lugar de capturarlo desde hardware real",
+        "help": "Genere un walk SNMP base a partir de un perfil de fabricante/modelo en lugar de capturarlo desde hardware real",
         "selectPrompt": "Seleccione un modelo...",
         "generateButton": "Generar walk",
         "generatingButton": "Generando…",
         "saveFirstHint": "Guarde el dispositivo antes de generar un walk.",
         "modelsLoadError": "No se pudieron cargar los perfiles de dispositivo: {{message}}",
-        "unsupportedCombo": "Este proveedor no tiene un perfil para este tipo de dispositivo.",
+        "unsupportedCombo": "Este fabricante no tiene un perfil para este tipo de dispositivo.",
         "generatedMessage": "Se generó {{label}} — {{oidCount}} OIDs, {{sizeBytes}} bytes",
         "originalPreservedSuffix": "; original conservado"
       },

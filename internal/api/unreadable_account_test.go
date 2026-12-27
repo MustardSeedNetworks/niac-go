@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"github.com/MustardSeedNetworks/roots/pkg/credstore"
+	"github.com/MustardSeedNetworks/roots/pkg/csrf"
 	"github.com/MustardSeedNetworks/roots/pkg/session"
 	"github.com/MustardSeedNetworks/roots/pkg/stepup"
 )
@@ -36,7 +37,7 @@ func (h *accountHarness) breakAccountStore(cookies []*http.Cookie) {
 	}
 	rec := h.do(http.MethodPost, "/api/v1/auth/password",
 		`{"currentPassword":"`+accountTestPassword+`","newPassword":"copper meadow thistle anchor drift 9"}`,
-		cookies, map[string]string{csrfHeader: h.csrfFor(cookies)})
+		cookies, map[string]string{csrf.HeaderName: h.csrfFor(cookies)})
 	if rec.Code < http.StatusInternalServerError {
 		h.t.Fatalf("the store still writes: %d %s", rec.Code, rec.Body)
 	}

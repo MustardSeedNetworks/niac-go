@@ -38,13 +38,74 @@
     "hint": "Use un paquete publicado por NIAC: un .tar.gz cuyos directorios de primer nivel son networks, walks o pcaps.",
     "message": "El paquete de contenido se rechazó; no se instaló nada."
   },
+  "capture_filter_invalid": {
+    "hint": "Corrija la expresión con la sintaxis de filtros de libpcap, por ejemplo `arp or icmp`, o deje el filtro vacío.",
+    "message": "No se aceptó la expresión del filtro BPF."
+  },
+  "capture_filter_not_cleared": {
+    "message": "No se pudo borrar el filtro de captura."
+  },
+  "captured_walk_not_read": {
+    "message": "No se pudo leer el walk capturado {{name}}."
+  },
+  "captured_walk_unavailable": {
+    "hint": "Importe el walk de nuevo y revíselo, y cree el perfil a partir del walk revisado.",
+    "message": "El walk capturado \"{{name}}\" no está en la biblioteca de contenido o es demasiado grande para reutilizarlo."
+  },
+  "captured_walk_without_profile_data": {
+    "hint": "Capture el dispositivo de nuevo con `snmpwalk -On`, impórtelo y revíselo antes de crear el perfil.",
+    "message": "El walk capturado {{name}} no contiene datos SNMP que un perfil de dispositivo pueda reutilizar."
+  },
+  "config_not_loaded": {
+    "hint": "Inicie un escenario con `niac simulation start -i <interfaz> --scenario <nombre>` e inténtelo de nuevo.",
+    "message": "No hay ninguna configuración de escenario cargada, así que no hay archivos walk con los que trabajar."
+  },
   "configuration_stale": {
     "hint": "Vuelva a cargar la configuración para ver la versión actual y haga su cambio de nuevo.",
     "message": "La configuración cambió después de que usted la cargara, así que sus cambios no se guardaron."
   },
+  "cors_origin_refused": {
+    "hint": "Abra la interfaz web en la dirección del propio daemon: NIAC no responde a páginas de otro origen.",
+    "message": "El daemon rechazó la solicitud porque esta página procede de otra dirección."
+  },
+  "csrf_token_expired": {
+    "hint": "Vuelva a cargar la página para que obtenga un token nuevo e inténtelo de nuevo.",
+    "message": "El token de seguridad de esta página ha caducado."
+  },
+  "csrf_token_invalid": {
+    "hint": "Vuelva a cargar la página para que obtenga un token nuevo e inténtelo de nuevo.",
+    "message": "El daemon no acepta el token de seguridad de esta página."
+  },
+  "csrf_token_missing": {
+    "hint": "Vuelva a cargar la página para que obtenga un token nuevo e inténtelo de nuevo.",
+    "message": "La solicitud no lleva token de seguridad."
+  },
+  "csrf_unavailable": {
+    "hint": "Reinicie el daemon. Si vuelve a ocurrir, comunique el ID de solicitud {{request}}.",
+    "message": "El daemon no puede comprobar los tokens de seguridad, por lo que rechaza todos los cambios."
+  },
   "daemon_fault": {
     "hint": "Inténtelo una vez más. Si vuelve a fallar, comunique el ID de solicitud que aparece con este error; la causa está en el registro del daemon ({{log}}), junto a ese ID.",
     "message": "La acción falló por un error interno."
+  },
+  "device_action_no_effect": {
+    "hint": "Elija un dispositivo que la página Inyección de fallos ofrezca como destino de esta acción.",
+    "message": "El dispositivo {{device}} no puede mostrar el efecto de {{action}}, así que la acción no se ejecutó."
+  },
+  "device_action_not_started": {
+    "message": "No se pudo iniciar la acción del dispositivo."
+  },
+  "device_action_unknown": {
+    "hint": "Elija una acción de la lista de la página Inyección de fallos.",
+    "message": "{{action}} no es una acción que NIAC pueda ejecutar en un dispositivo."
+  },
+  "device_not_in_scenario": {
+    "hint": "Compruebe el nombre del dispositivo en la página Dispositivos.",
+    "message": "El dispositivo {{device}} no existe en el escenario cargado."
+  },
+  "device_not_in_simulation": {
+    "hint": "Elija un dispositivo de la lista de la página Inyección de fallos.",
+    "message": "El dispositivo {{device}} no existe en la simulación en ejecución."
   },
   "device_stale": {
     "hint": "Vuelva a cargar el dispositivo para ver la versión actual y haga su cambio de nuevo.",
@@ -134,8 +195,65 @@
     "hint": "Duplique el ejemplo y edite o guarde con el nombre de la copia.",
     "message": "\"{{name}}\" es un ejemplo incluido con NIAC y es de solo lectura."
   },
+  "fault_address_invalid": {
+    "hint": "Introduzca una dirección como 192.0.2.10.",
+    "message": "La dirección del fallo no es una dirección IPv4 de unidifusión."
+  },
+  "fault_address_without_peer": {
+    "hint": "Use la dirección de un dispositivo del mismo segmento que el destino.",
+    "message": "La dirección del fallo debe pertenecer a otro dispositivo activo del segmento del destino."
+  },
+  "fault_device_ambiguous": {
+    "hint": "Indique el dispositivo por su nombre y no por su dirección.",
+    "message": "La dirección de destino del fallo pertenece a más de un dispositivo."
+  },
+  "fault_device_missing": {
+    "hint": "Elija un dispositivo de la lista de la página Inyección de fallos.",
+    "message": "El destino del fallo no es un dispositivo de la simulación en ejecución."
+  },
+  "fault_interface_missing": {
+    "hint": "Elija una interfaz de la lista de la página Inyección de fallos.",
+    "message": "El dispositivo de destino no tiene ninguna interfaz con ese nombre."
+  },
+  "fault_not_applied": {
+    "message": "No se pudo aplicar el fallo."
+  },
+  "fault_port_without_poe": {
+    "hint": "Elija un puerto de un dispositivo configurado con un presupuesto de PoE y sin tabla PSE capturada.",
+    "message": "La pérdida de PoE solo se puede activar en un puerto PoE generado, es decir, uno cuya fila de POWER-ETHERNET-MIB sirve NIAC. Este puerto no suministra energía, o su tabla PSE procede de una captura."
+  },
+  "fault_request_invalid": {
+    "hint": "Corrija el problema indicado e inténtelo de nuevo.",
+    "message": "La solicitud del fallo no es válida."
+  },
+  "fault_service_absent": {
+    "hint": "Elija un dispositivo que ejecute el servicio; la página Inyección de fallos indica los fallos que admite cada dispositivo.",
+    "message": "El dispositivo de destino no ejecuta el servicio que este fallo interrumpiría."
+  },
+  "fault_type_unknown": {
+    "hint": "Elija un tipo de la lista de la página Inyección de fallos.",
+    "message": "NIAC no admite ese tipo de fallo."
+  },
+  "fault_unobservable": {
+    "hint": "Elija un dispositivo que responda a consultas SNMP de interfaz, como un switch o un router.",
+    "message": "El dispositivo de destino no tiene contadores SNMP de interfaz, así que un fallo en él no se podría ver."
+  },
+  "fault_value_out_of_range": {
+    "hint": "Introduzca un valor entre 0 y {{max}}.",
+    "message": "El valor del fallo está fuera del intervalo que admite su tipo."
+  },
   "files_not_listed": {
     "message": "No se pudo leer la lista de archivos."
+  },
+  "generated_walk_not_attached": {
+    "message": "El walk de {{device}} se generó, pero no se pudo asociar al dispositivo; la configuración no se guardó."
+  },
+  "generated_walk_not_saved": {
+    "message": "No se pudo escribir en la biblioteca de contenido el walk generado para {{device}}."
+  },
+  "internal_fault": {
+    "hint": "Inténtelo una vez más. Si vuelve a fallar, comunique el ID de solicitud {{request}}; la causa está en el registro del daemon, junto a ese ID.",
+    "message": "La acción falló por un error interno."
   },
   "library_backup_not_written": {
     "message": "No se pudo escribir la copia de seguridad de la biblioteca."
@@ -166,6 +284,10 @@
   "live_updates_unavailable": {
     "hint": "Vuelva a cargar la página. Si vuelve a fallar, comunique el ID de solicitud que aparece con este error.",
     "message": "No se pudo abrir el flujo de actualizaciones en vivo."
+  },
+  "method_not_allowed": {
+    "hint": "Vuelva a cargar la página e inténtelo de nuevo: puede que la página sea de una versión distinta de la del daemon.",
+    "message": "El daemon no acepta aquí este tipo de solicitud."
   },
   "network_empty": {
     "hint": "Pegue o elija el contenido que quiere guardar.",
@@ -219,19 +341,75 @@
     "hint": "Elija una ubicación en la que se pueda escribir, o vuelva a montar el sistema de archivos en modo de lectura y escritura.",
     "message": "{{path}} está en un sistema de archivos de solo lectura."
   },
+  "pcap_analysis_missing": {
+    "hint": "Suba la captura de nuevo para obtener un análisis nuevo.",
+    "message": "No se encontró el análisis; caducó o nunca se creó."
+  },
+  "pcap_empty": {
+    "hint": "Elija un archivo de captura que no esté vacío.",
+    "message": "El archivo subido no contiene datos de captura."
+  },
+  "pcap_invalid": {
+    "hint": "Suba un archivo pcap clásico o pcapng; si está dañado, vuelva a exportarlo desde su herramienta de captura.",
+    "message": "El archivo no es una captura pcap válida."
+  },
+  "pcap_not_analyzed": {
+    "message": "No se pudo analizar la captura {{name}}."
+  },
   "pcaps_not_listed": {
     "message": "No se pudo leer la lista de capturas de la biblioteca."
+  },
+  "profile_invalid": {
+    "hint": "Corrija los campos del perfil y guarde de nuevo.",
+    "message": "El perfil capturado no es válido."
+  },
+  "profile_not_saved": {
+    "message": "No se pudo guardar el perfil capturado."
+  },
+  "profile_role_taken": {
+    "hint": "Elija otro nombre de rol.",
+    "message": "Ya existe un perfil de dispositivo con el rol \"{{role}}\"."
+  },
+  "replay_capture_unusable": {
+    "hint": "Elija un archivo de captura de la lista, o suba la captura.",
+    "message": "No se pudo usar la captura que se quería reproducir."
+  },
+  "replay_not_started": {
+    "hint": "Compruebe que haya una simulación en ejecución (`niac status`) y que la captura sea un PCAP legible, e inténtelo de nuevo.",
+    "message": "No se pudo iniciar la reproducción."
+  },
+  "replay_not_stopped": {
+    "message": "No se pudo detener la reproducción."
+  },
+  "replay_request_invalid": {
+    "hint": "Corrija los campos indicados e inténtelo de nuevo.",
+    "message": "La solicitud de reproducción no es válida."
+  },
+  "replay_unavailable": {
+    "hint": "Inicie NIAC con un escenario (`niac simulation start -i <interfaz> --scenario <nombre>`) para habilitar la reproducción.",
+    "message": "La reproducción de PCAP no está disponible en este modo."
   },
   "request_too_large": {
     "hint": "Envíe menos datos a la vez, o divida una importación grande en partes.",
     "message": "La solicitud supera el límite de {{limit}} que NIAC acepta aquí."
   },
+  "saved_walk_not_reopened": {
+    "message": "No se pudo volver a abrir el walk guardado {{name}} para revisarlo."
+  },
   "simulation_running": {
     "hint": "Detenga todas las simulaciones y restaure la biblioteca después.",
     "message": "Hay una simulación en ejecución."
   },
+  "snoop_not_converted": {
+    "hint": "Vuelva a exportar la captura como pcap o pcapng desde su herramienta de captura y súbala de nuevo.",
+    "message": "No se pudo convertir la captura snoop a pcap."
+  },
   "support_bundle_not_collected": {
     "message": "No se pudo crear el paquete de soporte."
+  },
+  "too_many_device_actions": {
+    "hint": "Espere un momento y ejecute la acción de nuevo.",
+    "message": "Se han ejecutado demasiadas acciones de dispositivo en poco tiempo."
   },
   "too_many_walks": {
     "hint": "Divida la selección en grupos más pequeños.",
@@ -241,9 +419,51 @@
     "hint": "La ejecución diaria del actualizador aún puede atender la solicitud. El registro del servicio indica por qué no se pudo retirar.",
     "message": "No se pudo iniciar el actualizador, y tampoco se pudo retirar la solicitud."
   },
+  "walk_capture_failed": {
+    "hint": "Compruebe la dirección del destino, que responda a SNMP en UDP/161 y la comunidad o las credenciales SNMPv3.",
+    "message": "El walk SNMP del destino falló."
+  },
+  "walk_capture_invalid": {
+    "hint": "Corrija el destino y las credenciales en el formulario de captura e inténtelo de nuevo.",
+    "message": "La solicitud de captura no es válida."
+  },
+  "walk_content_invalid": {
+    "hint": "Si los OID aparecen con nombres y no con números, repita la captura con `snmpwalk -On`: un OID con nombres no se puede codificar en una respuesta SNMP.",
+    "message": "El contenido del walk no es una salida válida de net-snmp, así que no se importó."
+  },
+  "walk_file_unnamed": {
+    "hint": "Elija un walk de la biblioteca de walks, o importe uno primero.",
+    "message": "No se indicó ningún archivo walk."
+  },
+  "walk_file_unusable": {
+    "hint": "Elija un walk de la biblioteca de walks, o importe uno primero.",
+    "message": "No se puede usar el archivo walk \"{{name}}\"."
+  },
   "walk_missing": {
     "hint": "Vuelva a cargar la página de la biblioteca para ver su contenido.",
     "message": "No hay ningún walk con el nombre \"{{name}}\" en la biblioteca."
+  },
+  "walk_model_without_profile": {
+    "hint": "Elija un fabricante y un modelo de la lista de «Generar walk», o importe un walk capturado.",
+    "message": "No existe ningún perfil de walk para el fabricante \"{{vendor}}\" con el modelo \"{{model}}\"."
+  },
+  "walk_name_invalid": {
+    "hint": "Use letras, números, puntos, guiones y guiones bajos, y termine el nombre en .walk.",
+    "message": "\"{{name}}\" no sirve como nombre de walk; debe ser un nombre de archivo .walk sin ruta."
+  },
+  "walk_name_taken": {
+    "hint": "Cambie el nombre del walk e impórtelo de nuevo, o revise el walk guardado.",
+    "message": "Ya hay otro walk capturado guardado como {{name}}."
+  },
+  "walk_not_analyzed": {
+    "message": "No se pudo analizar el archivo walk {{name}}."
+  },
+  "walk_not_cleaned": {
+    "hint": "Compruebe que el archivo sea el texto sin formato de net-snmp que da `snmpwalk -On` e impórtelo de nuevo.",
+    "message": "No se pudo sanear el contenido del walk, así que no se importó."
+  },
+  "walk_not_fixed": {
+    "message": "No se pudo corregir el archivo walk {{name}}."
   },
   "walk_not_reread": {
     "message": "El walk \"{{name}}\" se revirtió, pero no se pudo volver a leer su entrada en la biblioteca."
@@ -253,6 +473,31 @@
   },
   "walk_not_sanitized": {
     "message": "No se pudo sanear el walk \"{{name}}\"."
+  },
+  "walk_not_saved": {
+    "message": "No se pudo guardar el walk saneado {{name}}."
+  },
+  "walk_not_validated": {
+    "message": "No se pudo validar el archivo walk {{name}}."
+  },
+  "walk_original_not_kept": {
+    "message": "No se pudo conservar el original del walk {{name}}, así que el walk no se cambió."
+  },
+  "walk_rows_unreadable": {
+    "hint": "Si nombran objetos en lugar de números, vuelva a capturar el walk con `snmpwalk -On`. De lo contrario, corrija o elimine esas filas.",
+    "message": "El walk tiene filas que no se pueden leer ({{rows}}, la primera en la línea {{line}}), así que no se importó."
+  },
+  "walk_size": {
+    "hint": "Importe una captura más pequeña, o recórtela para dejar solo los datos del dispositivo que necesita.",
+    "message": "El contenido del walk debe tener entre 1 byte y 16 MiB."
+  },
+  "walk_type_without_profile": {
+    "hint": "Elija un fabricante y un modelo de la lista de «Generar walk», o importe un walk capturado.",
+    "message": "No existe ningún perfil de walk para el fabricante \"{{vendor}}\" con el tipo de dispositivo \"{{type}}\"."
+  },
+  "walk_without_data": {
+    "hint": "Capture el dispositivo completo con `snmpwalk -On` e impórtelo de nuevo.",
+    "message": "El contenido del walk no tiene datos SNMP con los que un dispositivo pueda responder."
   },
   "walk_without_original": {
     "hint": "Solo conserva su original un walk que se editó o se saneó en NIAC.",

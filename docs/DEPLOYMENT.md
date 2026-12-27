@@ -58,8 +58,7 @@ sudo apt purge niac
 # RHEL / Fedora: rpm has no purge, so after `sudo dnf remove niac`
 sudo rm -rf /etc/niac /var/lib/niac /var/log/niac
 sudo env LC_ALL=C find /var/lib -regextype posix-extended -mindepth 1 -maxdepth 1 -user 0 \
-  \( -type d -regex '.*/\.niac-(rollback|moving|updating|update-([A-Z2-7]{26}|[0-9]{1,10}|replaced-data(\.new)?)|taken-[0-9a-f]{16}-old)' \
-  -o -type f -regex '.*/\.(niac-taken-[0-9a-f]{16}|\.niac-taken-[0-9a-f]{16}\.tmp-[A-Z2-7]{26})' \) \
+  -type d -regex '.*/\.niac-(rollback|updating|update-([A-Z2-7]{26}|replaced-data(\.new)?))' \
   -exec grep -q / /proc/self/mountinfo \; ! -exec grep -q ' {}[/ ]' /proc/self/mountinfo \; \
   -exec rm -rf --one-file-system --preserve-root=all {} +
 sudo userdel niac
@@ -450,7 +449,7 @@ daemon then takes in the new device packs and keeps every file you added or
 edited. If the content cannot be fetched, verified or installed, NIAC is still
 updated, the installed content keeps working, and the last attempt in Settings
 says what failed. It is tried again with the next release, or install the
-package with `dpkg -i` or `rpm -U` yourself.
+package with `sudo dpkg -i <file>` or `sudo dnf install ./<file>` yourself.
 
 **Going back.** NIAC puts the previous version back when an update fails or was
 cut off, with its content package and with the data directory as it was before
@@ -560,8 +559,9 @@ an elevated shell:
 Get-Content "$env:ProgramData\NiAC\logs\niac.log" -Tail 50 -Wait
 ```
 
-If the service refuses to start before it can open that file, the reason is in
-Event Viewer under Windows Logs > Application, source `NiACSimulator`.
+If the service refuses to start, `niac service status` and `niac status` show the
+reason. It is also in Event Viewer under Windows Logs > Application, source
+`NiACSimulator`.
 
 The service listens on loopback (`127.0.0.1:8445`) unless the machine-level
 `NIAC_LISTEN_ADDR` says otherwise. The MSI adds an inbound rule for TCP 8445 on

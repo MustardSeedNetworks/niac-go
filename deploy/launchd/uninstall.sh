@@ -302,8 +302,7 @@ if [ "$PURGE" = true ]; then
             continue
         fi
         LC_ALL=C find -E "$dir" -mindepth 1 -maxdepth 1 -user 0 \
-            \( -type d -regex '.*/\.niac-(rollback|moving|updating|update-([A-Z2-7]{26}|[0-9]{1,10}|replaced-data(\.new)?)|taken-[0-9a-f]{16}-old)' \
-            -o -type f -regex '.*/\.(niac-taken-[0-9a-f]{16}|\.niac-taken-[0-9a-f]{16}\.tmp-[A-Z2-7]{26})' \) -print |
+            -type d -regex '.*/\.niac-(rollback|updating|update-([A-Z2-7]{26}|replaced-data(\.new)?))' -print |
             while IFS= read -r path; do
                 if [[ "$owner" != 0 ]] || ((8#$mode & 8#022)); then
                     echo "Warning: did not delete $path, because not only root can change $dir; look at it and delete it yourself" >&2

@@ -127,7 +127,7 @@ func (d *Daemon) SimulationAttachments(
 // Generating a 300-device pack to read one name took most of a second idle and
 // several beside a running scenario, and the UI asks as soon as a pack is
 // picked. Every pack is routed and binds the one tester attachment its request
-// names (TestPackAttachmentsMatchTheGeneratedPack holds that). A library file
+// names (TestShippedPacks holds that). A library file
 // that shadows the pack's name is read the ordinary way.
 func packAttachments(req api.SimulationRequest) (api.SimulationAttachments, bool) {
 	name, ok := exampleReference(req)

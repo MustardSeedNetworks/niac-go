@@ -9,6 +9,7 @@ import (
 	"github.com/MustardSeedNetworks/roots/pkg/apierr"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/config"
+	"github.com/MustardSeedNetworks/niac-go/internal/i18n"
 	"github.com/MustardSeedNetworks/niac-go/internal/library"
 	"github.com/MustardSeedNetworks/niac-go/internal/protocols/snmp/synth"
 )
@@ -194,10 +195,7 @@ func (s *Server) handleSynthesizeWalk(w http.ResponseWriter, r *http.Request) {
 		// 422 so the UI can show "Vendor X has no profile for type Y".
 		// The UI side disables invalid combinations in the dropdown,
 		// so this is the safety-net path for stale or scripted callers.
-		writeAPIError(w, r, apierr.Wrap(profileErr, apierr.InvalidInput,
-			fmt.Sprintf("No walk profile exists for vendor %q with %s.", vendor, synthTarget(model, deviceType)),
-			"Pick a vendor and model from the Generate walk list, or import a captured walk instead.").
-			WithField("vendor"))
+		writeAPIError(w, r, noWalkProfile(vendor, model, deviceType).WithField("vendor").WithCause(profileErr))
 		return
 	}
 
@@ -221,14 +219,12 @@ func (s *Server) handleSynthesizeWalk(w http.ResponseWriter, r *http.Request) {
 	// proceeding without the safety net: silently continuing would let
 	// this write destroy content with no way back.
 	if preserveErr := s.library.PreserveOriginal(library.KindWalks, relPath); preserveErr != nil {
-		writeAPIError(w, r, libraryWriteFault(preserveErr,
-			"The existing walk for "+hostname+" could not be backed up, so it was left unchanged."))
+		writeAPIError(w, r, hostFault(preserveErr, i18n.RefusedWalkOriginalNotKept, apierr.Values{"name": relPath}))
 		return
 	}
 
 	if writeErr := s.library.WriteFile(library.KindWalks, relPath, walkBytes); writeErr != nil {
-		writeAPIError(w, r, libraryWriteFault(writeErr,
-			"The generated walk for "+hostname+" could not be written to the content library."))
+		writeAPIError(w, r, hostFault(writeErr, i18n.RefusedGeneratedWalkNotSaved, apierr.Values{"device": hostname}))
 		return
 	}
 
@@ -238,9 +234,11 @@ func (s *Server) handleSynthesizeWalk(w http.ResponseWriter, r *http.Request) {
 	// device.snmp_config.walk_file.
 	updateErr := s.attachWalkToDevice(dev.Name, relPath)
 	if updateErr != nil {
-		writeAPIError(w, r, libraryWriteFault(updateErr,
-			"The walk for "+hostname+" was generated but could not be attached to the device; "+
-				"the configuration was not saved."))
+		writeAPIError(
+			w,
+			r,
+			hostFault(updateErr, i18n.RefusedGeneratedWalkNotAttached, apierr.Values{"device": hostname}),
+		)
 		return
 	}
 
@@ -254,21 +252,16 @@ func (s *Server) handleSynthesizeWalk(w http.ResponseWriter, r *http.Request) {
 }
 
 func errDeviceNotInScenario(hostname string) *apierr.Error {
-	return apierr.New(apierr.NotFound, fmt.Sprintf("Device %s does not exist in the loaded scenario.", hostname),
-		"Check the device name on the Devices page.")
+	return i18n.RefusedDeviceNotInScenario.Refuse(apierr.NotFound, apierr.Values{"device": hostname})
 }
 
-func synthTarget(model synth.Model, deviceType synth.DeviceType) string {
+func noWalkProfile(vendor synth.Vendor, model synth.Model, deviceType synth.DeviceType) *apierr.Error {
 	if model != "" {
-		return fmt.Sprintf("model %q", model)
+		return i18n.RefusedWalkModelWithoutProfile.
+			Refuse(apierr.InvalidInput, apierr.Values{"vendor": string(vendor), "model": string(model)})
 	}
-	return fmt.Sprintf("device type %q", deviceType)
-}
-
-// libraryWriteFault answers a failed library or config write: an operator
-// fixable filesystem cause keeps its own hint, anything else is a fault.
-func libraryWriteFault(cause error, message string) *apierr.Error {
-	return hostFailure(cause, message)
+	return i18n.RefusedWalkTypeWithoutProfile.
+		Refuse(apierr.InvalidInput, apierr.Values{"vendor": string(vendor), "type": string(deviceType)})
 }
 
 // extractHostnameFromSynthesizePath returns the {hostname} segment

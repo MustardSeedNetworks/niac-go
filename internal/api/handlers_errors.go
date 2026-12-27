@@ -4,10 +4,12 @@ import (
 	"errors"
 	"net/http"
 	"net/netip"
+	"strconv"
 
 	"github.com/MustardSeedNetworks/roots/pkg/apierr"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/devicestate"
+	"github.com/MustardSeedNetworks/niac-go/internal/i18n"
 	"github.com/MustardSeedNetworks/niac-go/internal/protocols"
 )
 
@@ -23,13 +25,18 @@ type errorInjectionRequest struct {
 
 // validate validates the error injection request fields.
 func (req *errorInjectionRequest) validate(w http.ResponseWriter, r *http.Request) bool {
-	message := req.validationMessage()
-	if message == "" {
-		return true
+	if message := req.validationMessage(); message != "" {
+		writeAPIError(w, r, i18n.RefusedFaultRequestInvalid.
+			Refuse(apierr.InvalidInput, nil).WithDetails(apierr.Detail{Reason: message}))
+		return false
 	}
-	writeAPIError(w, r, invalid("The fault request is not valid.",
-		"Fix the problem listed and send it again.", apierr.Detail{Reason: message}))
-	return false
+	if req.valueOutOfRange() {
+		limit := strconv.Itoa(errorInjectionMaximum(req.ErrorType))
+		writeAPIError(w, r, i18n.RefusedFaultValueOutOfRange.
+			Refuse(apierr.InvalidInput, apierr.Values{"max": limit}).WithField("value"))
+		return false
+	}
+	return true
 }
 
 func (s *Server) handleErrors(w http.ResponseWriter, r *http.Request) {
@@ -228,51 +235,27 @@ func (s *Server) clearDeviceFaults(
 func faultRefusal(err error) *apierr.Error {
 	switch {
 	case errors.Is(err, protocols.ErrFaultDeviceNotFound):
-		return apierr.Wrap(err, apierr.NotFound,
-			"The fault target is not a device in the running simulation.",
-			"Pick a device from the list on the Error Injection page.")
+		return i18n.RefusedFaultDeviceMissing.Refuse(apierr.NotFound, nil).WithCause(err)
 	case errors.Is(err, protocols.ErrFaultDeviceAmbiguous):
-		return apierr.Wrap(err, apierr.Conflict,
-			"The fault target address belongs to more than one device.",
-			"Target the device by name instead of by address.")
+		return i18n.RefusedFaultDeviceAmbiguous.Refuse(apierr.Conflict, nil).WithCause(err)
 	case errors.Is(err, protocols.ErrFaultUnobservable):
-		return apierr.Wrap(err, apierr.InvalidInput,
-			"The target device has no SNMP interface counters, so a fault on it could not be seen.",
-			"Pick a device that answers SNMP interface queries, such as a switch or router.").WithField("device")
+		return i18n.RefusedFaultUnobservable.Refuse(apierr.InvalidInput, nil).WithField("device").WithCause(err)
 	case errors.Is(err, protocols.ErrFaultNoPSEPort):
-		return apierr.Wrap(err, apierr.InvalidInput,
-			"PoE loss can only be armed on a synthesized PoE port, one whose POWER-ETHERNET-MIB row NIAC serves. "+
-				"This port supplies no power, or its PSE table comes from a capture.",
-			"Pick a port on a device configured with a PoE budget and no captured PSE table.").WithField("interface")
+		return i18n.RefusedFaultPortWithoutPoE.Refuse(apierr.InvalidInput, nil).WithField("interface").WithCause(err)
 	case errors.Is(err, protocols.ErrFaultServiceAbsent):
-		return apierr.Wrap(err, apierr.InvalidInput,
-			"The target device does not run the service this fault would disrupt.",
-			"Pick a device that runs the service; the Error Injection page lists the faults each device supports.").
-			WithField("device")
+		return i18n.RefusedFaultServiceAbsent.Refuse(apierr.InvalidInput, nil).WithField("device").WithCause(err)
 	case errors.Is(err, protocols.ErrFaultConflictAbsent):
-		return apierr.Wrap(err, apierr.InvalidInput,
-			"The fault address must belong to an active peer on the target's segment.",
-			"Use the address of a device in the same segment as the target.").WithField("address")
+		return i18n.RefusedFaultAddressWithoutPeer.Refuse(apierr.InvalidInput, nil).WithField("address").WithCause(err)
 	case errors.Is(err, devicestate.ErrInterfaceNotFound):
-		return apierr.Wrap(err, apierr.InvalidInput,
-			"The target device has no interface with that name.",
-			"Pick an interface from the list on the Error Injection page.").WithField("interface")
+		return i18n.RefusedFaultInterfaceMissing.Refuse(apierr.InvalidInput, nil).WithField("interface").WithCause(err)
 	case errors.Is(err, errInterfaceFaultTypeInvalid),
 		errors.Is(err, devicestate.ErrDeviceFaultTypeInvalid),
 		errors.Is(err, devicestate.ErrFaultTypeInvalid):
-		return apierr.Wrap(err, apierr.InvalidInput,
-			"The fault type is not one NIAC supports.",
-			"Pick a type from the list on the Error Injection page.").WithField("errorType")
-	case errors.Is(err, devicestate.ErrFaultValueInvalid):
-		return apierr.Wrap(err, apierr.InvalidInput,
-			"The fault value is outside the range its type accepts.",
-			"Send a value between 0 and 100.").WithField("value")
+		return i18n.RefusedFaultTypeUnknown.Refuse(apierr.InvalidInput, nil).WithField("errorType").WithCause(err)
 	case errors.Is(err, devicestate.ErrFaultAddressInvalid):
-		return apierr.Wrap(err, apierr.InvalidInput,
-			"The fault address is not a unicast IPv4 address.",
-			"Send an address such as 192.0.2.10.").WithField("address")
+		return i18n.RefusedFaultAddressInvalid.Refuse(apierr.InvalidInput, nil).WithField("address").WithCause(err)
 	}
-	return internalFault(err, "The fault could not be applied.")
+	return fault(err, i18n.RefusedFaultNotApplied, nil)
 }
 
 func writeInterfaceFaultError(w http.ResponseWriter, r *http.Request, err error) {

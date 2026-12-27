@@ -2,12 +2,12 @@ package api
 
 import (
 	"errors"
-	"fmt"
 	"net/http"
 	"strings"
 
 	"github.com/MustardSeedNetworks/roots/pkg/apierr"
 
+	"github.com/MustardSeedNetworks/niac-go/internal/i18n"
 	"github.com/MustardSeedNetworks/niac-go/internal/library"
 	niacsnmp "github.com/MustardSeedNetworks/niac-go/internal/protocols/snmp"
 	"github.com/MustardSeedNetworks/niac-go/internal/scenario"
@@ -25,25 +25,21 @@ type createCapturedProfileRequest struct {
 }
 
 func errCapturedWalkUnavailable(walkName string, cause error) *apierr.Error {
-	return apierr.Wrap(cause, apierr.InvalidInput,
-		fmt.Sprintf("The captured walk %q is not in the content library or is too large to reuse.", walkName),
-		"Import the walk again and review it, then create the profile from the reviewed walk.").
-		WithField("walkName")
+	return i18n.RefusedCapturedWalkUnavailable.
+		Refuse(apierr.InvalidInput, apierr.Values{"name": walkName}).WithField("walkName").WithCause(cause)
 }
 
 func capturedProfileSaveFailure(err error, role string) *apierr.Error {
 	switch {
 	case errors.Is(err, scenario.ErrInvalidProfile):
 		_, finding, _ := strings.Cut(err.Error(), ": ")
-		return apierr.Wrap(err, apierr.InvalidInput,
-			"The captured profile is not valid: "+strings.TrimSuffix(finding, ".")+".",
-			"Correct the profile fields and save again.")
+		return i18n.RefusedProfileInvalid.Refuse(apierr.InvalidInput, nil).
+			WithDetails(apierr.Detail{Reason: finding}).WithCause(err)
 	case errors.Is(err, scenario.ErrProfileExists):
-		return apierr.Wrap(err, apierr.Conflict,
-			fmt.Sprintf("A device profile with role %q already exists.", role),
-			"Pick another role name.").WithField("role")
+		return i18n.RefusedProfileRoleTaken.
+			Refuse(apierr.Conflict, apierr.Values{"role": role}).WithField("role").WithCause(err)
 	default:
-		return walkReadFault(err, "The captured profile could not be saved.")
+		return hostFault(err, i18n.RefusedProfileNotSaved, nil)
 	}
 }
 
@@ -71,19 +67,14 @@ func (s *Server) handleCapturedProfileCreate(w http.ResponseWriter, r *http.Requ
 			writeAPIError(w, r, errCapturedWalkUnavailable(request.WalkName, err))
 			return
 		}
-		writeAPIError(
-			w,
-			r,
-			walkReadFault(err, fmt.Sprintf("The captured walk %s could not be read.", request.WalkName)),
-		)
+		writeAPIError(w, r,
+			hostFault(err, i18n.RefusedCapturedWalkNotRead, apierr.Values{"name": request.WalkName}))
 		return
 	}
 	entries, err := niacsnmp.ParseWalkContent(content)
 	if err != nil || len(entries) == 0 {
-		writeAPIError(w, r, apierr.Wrap(err, apierr.InvalidInput,
-			fmt.Sprintf("The captured walk %s holds no SNMP data a device profile can reuse.", request.WalkName),
-			"Capture the device again with `snmpwalk -On`, import it, and review it before creating the profile.").
-			WithField("walkName"))
+		writeAPIError(w, r, i18n.RefusedCapturedWalkWithoutProfileData.
+			Refuse(apierr.InvalidInput, apierr.Values{"name": request.WalkName}).WithField("walkName").WithCause(err))
 		return
 	}
 	profile := walkprofile.Infer(request.WalkName, entries).Profile
