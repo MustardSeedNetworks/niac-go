@@ -225,6 +225,7 @@
       "unavailable": "Un administrador puede ver el motivo aquí."
     },
     "upToDate": "NIAC {{running}} es la versión más reciente.",
+    "waiting": "La actualización a {{to}} está en espera y continuará por sí sola. No tiene que hacer nada.",
     "what": "Cada versión se verifica con su firma y su procedencia antes de instalarse, y una actualización fallida se revierte."
   }
 }

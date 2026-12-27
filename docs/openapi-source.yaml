@@ -152,14 +152,17 @@ operations:
     summary: Read the update mode, any newer release, and the last attempt
     description: >
       Any authenticated caller (ADR 0012). Returns `{settings: {mode,
-      source}, availability, lastAttempt, undone, requestPending, runActive, updater}`, where
+      source}, availability, lastAttempt, cutShort, waiting, undone, requestPending, runActive,
+      updater}`, where
       `mode` is `off`, `check` or `automatic`. `availability`
       (`{checkedAt, running, latest, available, notesUrl, failed, error}`) is null
       while the mode is off or before the first check; `lastAttempt` (`{at,
       outcome, from, to, error, cause, process}`) is null until `niac update` has run; its
       `outcome` is `installed`, `up_to_date`, `rolled_back`, `failed`,
-      `run_active`, `reverted` or `held`, and its `cause` is `in_use` when another copy
-      of NIAC, `process`, had the data. `runActive` is a running simulation, which an
+      `run_active`, `reverted`, `held` or `unsettled`, and its `cause` is `in_use` when another
+      copy of NIAC, `process`, had the data. An `unsettled` attempt has not ended: `waiting` says
+      that it waits and goes on by itself, with the reason in `error`, `cutShort` that it was
+      cut off. `runActive` is a running simulation, which an
       update waits for rather than stopping. `undone` (`{version, at, cause,
       held, until, room}`) is a newer release whose update failed and was undone, null
       while the mode is off; `cause` is `start_limit`, `start_silent`,

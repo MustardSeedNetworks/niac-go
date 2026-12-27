@@ -92,6 +92,8 @@ export interface UpdateState {
   lastAttempt: UpdateAttempt | null;
   /** The last attempt began and never ended, by a power failure say. */
   cutShort: boolean;
+  /** The last attempt has not ended, waits and goes on by itself; never with cutShort. */
+  waiting: boolean;
   /** Null while nothing newer was undone. */
   undone: UndoneUpdate | null;
   requestPending: boolean;

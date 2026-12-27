@@ -16,6 +16,7 @@ const STATE = {
   },
   lastAttempt: null,
   cutShort: false,
+  waiting: false,
   undone: null,
   requestPending: false,
   runActive: false,

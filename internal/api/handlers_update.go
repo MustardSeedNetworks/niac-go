@@ -51,6 +51,9 @@ type UpdateState struct {
 	LastAttempt  *UpdateAttempt      `json:"lastAttempt"`
 	// CutShort is an attempt that began and never ended, by a power failure say.
 	CutShort bool `json:"cutShort"`
+	// Waiting is an unfinished attempt that goes on by itself; LastAttempt has the
+	// reason. It is never CutShort too.
+	Waiting bool `json:"waiting"`
 	// Undone is null when no newer release was undone.
 	Undone         *UndoneUpdate `json:"undone"`
 	RequestPending bool          `json:"requestPending"`
@@ -383,7 +386,7 @@ const ownSource = "own"
 func (st UpdateState) withoutDetails() UpdateState {
 	short := UpdateState{
 		Settings: UpdateSettings{Mode: st.Settings.Mode, Source: st.Settings.Source},
-		CutShort: st.CutShort, Undone: st.Undone, RequestPending: st.RequestPending,
+		CutShort: st.CutShort, Waiting: st.Waiting, Undone: st.Undone, RequestPending: st.RequestPending,
 		RollbackPending: st.RollbackPending, Rollback: st.Rollback, RunActive: st.RunActive,
 	}
 	if short.Settings.Source != update.DefaultSource {
@@ -437,7 +440,8 @@ func (s *Server) updateState(ctx context.Context) (UpdateState, error) {
 	}
 	if attempted {
 		state.LastAttempt = &UpdateAttempt{Status: status}
-		state.CutShort = status.CutShort(time.Now())
+		_, state.Waiting = status.Waiting()
+		state.CutShort = !state.Waiting && status.CutShort(time.Now())
 	}
 	if state.Undone, err = s.undoneUpdate(settings.CallsOut()); err != nil {
 		return UpdateState{}, updateFileUnreadable(err)

@@ -25,6 +25,7 @@ const off: UpdateState = {
   availability: null,
   lastAttempt: null,
   cutShort: false,
+  waiting: false,
   undone: null,
   requestPending: false,
   rollbackPending: false,
@@ -45,6 +46,7 @@ const available: UpdateState = {
   },
   lastAttempt: null,
   cutShort: false,
+  waiting: false,
   undone: null,
   requestPending: false,
   rollbackPending: false,
@@ -297,6 +299,54 @@ describe('UpdateSettings', () => {
     api.fetchUpdateState.mockResolvedValue({ ...available, lastAttempt });
     render(<UpdateSettings />);
     await screen.findByTestId('update-last-attempt');
+    expect(screen.queryByTestId('update-cut-short')).toBeNull();
+  });
+
+  it('shows an attempt that failed before it knew the release', async () => {
+    api.fetchUpdateState.mockResolvedValue({
+      ...available,
+      lastAttempt: {
+        at: '2026-12-13T03:10:00Z',
+        outcome: 'failed',
+        from: '1.4.0',
+        cause: 'failed',
+        error: 'the release source did not answer',
+      },
+    });
+    render(<UpdateSettings />);
+    expect(await screen.findByTestId('update-last-attempt')).toHaveTextContent(
+      /the release source did not answer$/,
+    );
+  });
+
+  it.each([
+    [
+      'why it waits',
+      { error: 'planted-tool holds the lock' },
+      / anything\. planted-tool holds the lock$/,
+    ],
+    [
+      'who can see why',
+      { detailsHidden: true },
+      / anything\. An administrator can see the details\.$/,
+    ],
+  ])('says that an update waits, and %s', async (_, reason, end) => {
+    api.fetchUpdateState.mockResolvedValue({
+      ...available,
+      waiting: true,
+      lastAttempt: {
+        at: '2026-12-13T03:10:00Z',
+        outcome: 'unsettled',
+        from: '1.4.0',
+        to: '1.5.0',
+        ...reason,
+      },
+    });
+    render(<UpdateSettings />);
+    const note = await screen.findByTestId('update-last-attempt');
+    expect(note).toHaveTextContent(/^The update to 1\.5\.0 is waiting and goes on by itself\./);
+    expect(note).toHaveTextContent(end);
+    expect(note).not.toHaveTextContent('under way');
     expect(screen.queryByTestId('update-cut-short')).toBeNull();
   });
 

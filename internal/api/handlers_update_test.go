@@ -236,6 +236,45 @@ func TestUpdateDetailsNeedTheAdminScope(t *testing.T) {
 	}
 }
 
+// TestAWaitingUpdateIsNotCutShort: an unfinished update that waits, for the package
+// manager say, goes on by itself, however long that takes. Why it waits is for an administrator.
+func TestAWaitingUpdateIsNotCutShort(t *testing.T) {
+	const why = "planted-tool holds the lock of the package manager"
+	for name, c := range map[string]struct {
+		scope             tokenstore.TokenScope
+		error             string
+		age               time.Duration
+		waiting, cutShort bool
+	}{
+		"waits, administrator": {tokenstore.ScopeAdmin, why, time.Hour, true, false},
+		"waits, read-only":     {tokenstore.ScopeReadOnly, why, time.Hour, true, false},
+		"just began to wait":   {tokenstore.ScopeAdmin, why, 0, true, false},
+		"cut short":            {tokenstore.ScopeReadOnly, "", time.Hour, false, true},
+		"under way":            {tokenstore.ScopeReadOnly, "", 0, false, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			server, mux, token := newLibraryInstallServer(t, c.scope)
+			dataDir := useUpdates(t, server, newReleaseMirror(t, "v1.3.0"))
+			if err := update.SaveStatus(dataDir, update.Status{
+				At: time.Now().UTC().Add(-c.age), Outcome: update.OutcomeUnsettled,
+				From: "1.2.3", To: "1.3.0", Error: c.error,
+			}); err != nil {
+				t.Fatal(err)
+			}
+			req := httptest.NewRequest(http.MethodGet, "/api/v1/update", nil)
+			req.Header.Set("Authorization", "Bearer "+token)
+			rec := httptest.NewRecorder()
+			mux.ServeHTTP(rec, req)
+
+			body, state := rec.Body.String(), decodeUpdateState(t, rec)
+			if state.Waiting != c.waiting || state.CutShort != c.cutShort {
+				t.Errorf("waiting %v, cutShort %v; want %v, %v", state.Waiting, state.CutShort, c.waiting, c.cutShort)
+			}
+			answerHolds(t, body, c.error != "" && c.scope == tokenstore.ScopeAdmin, why)
+		})
+	}
+}
+
 // answerHolds checks which of the texts are in the JSON body, all of them or none.
 func answerHolds(t *testing.T, body string, want bool, texts ...string) {
 	t.Helper()
