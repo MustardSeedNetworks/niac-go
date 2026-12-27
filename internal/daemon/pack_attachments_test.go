@@ -10,29 +10,24 @@ import (
 	"github.com/MustardSeedNetworks/niac-go/internal/scenario"
 )
 
-// The shortcut must say what loading the generated pack would say.
-func TestPackAttachmentsMatchTheGeneratedPack(t *testing.T) {
-	exampleTestHost(t)
-	d := newExampleTestDaemon(t)
-	for _, pack := range scenario.Packs() {
-		t.Run(pack.ID, func(t *testing.T) {
-			req := api.SimulationRequest{ScenarioName: pack.ID, Interface: exampleTestInterface}
-			fast, ok := packAttachments(req)
-			if !ok {
-				t.Fatalf("packAttachments(%s) did not answer", pack.ID)
-			}
-			cfg, _, err := loadValidSimulationConfig(d.resolveExampleRequest(req))
-			if err != nil {
-				t.Fatalf("load %s: %v", pack.ID, err)
-			}
-			var generated []string
-			for _, attachment := range cfg.Attachments {
-				generated = append(generated, attachment.Name)
-			}
-			if !slices.Equal(fast.Attachments, generated) || !fast.Routed {
-				t.Errorf("shortcut = %+v, generated pack declares routed with %v", fast, generated)
-			}
-		})
+// checkPackAttachments: the shortcut must say what loading the generated pack would say.
+func checkPackAttachments(t *testing.T, d *Daemon, pack scenario.Pack) {
+	t.Helper()
+	req := api.SimulationRequest{ScenarioName: pack.ID, Interface: exampleTestInterface}
+	fast, ok := packAttachments(req)
+	if !ok {
+		t.Fatalf("packAttachments(%s) did not answer", pack.ID)
+	}
+	cfg, _, err := loadValidSimulationConfig(d.resolveExampleRequest(req))
+	if err != nil {
+		t.Fatalf("load %s: %v", pack.ID, err)
+	}
+	var generated []string
+	for _, attachment := range cfg.Attachments {
+		generated = append(generated, attachment.Name)
+	}
+	if !slices.Equal(fast.Attachments, generated) || !fast.Routed {
+		t.Errorf("shortcut = %+v, generated pack declares routed with %v", fast, generated)
 	}
 }
 

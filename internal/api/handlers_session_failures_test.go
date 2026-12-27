@@ -408,7 +408,7 @@ func TestPcapFailuresTellTheOperatorTheNextStep(t *testing.T) {
 		{
 			name: "no data", do: upload(`{"filename":"a.pcap"}`),
 			wantStatus: http.StatusBadRequest, wantCode: apierr.InvalidInput, wantField: "data",
-			wantMessage: "carries no capture data", wantHint: "base64",
+			wantMessage: "carries no capture data", wantHint: "not empty",
 		},
 		{
 			name: "data is not base64", do: upload(`{"filename":"a.pcap","data":"***"}`),
@@ -432,7 +432,7 @@ func TestPcapFailuresTellTheOperatorTheNextStep(t *testing.T) {
 		{
 			name: "analysis is gone", do: analysis("/api/v1/pcap/deadbeef"),
 			wantStatus: http.StatusNotFound, wantCode: apierr.NotFound,
-			wantMessage: "Analysis deadbeef was not found", wantHint: "Upload the capture again",
+			wantMessage: "The analysis was not found", wantHint: "Upload the capture again",
 		},
 	})
 }

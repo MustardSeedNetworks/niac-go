@@ -4,6 +4,8 @@ import (
 	"net/http"
 
 	"github.com/MustardSeedNetworks/roots/pkg/apierr"
+
+	"github.com/MustardSeedNetworks/niac-go/internal/i18n"
 )
 
 // CaptureFilterResponse represents the current BPF capture filter state.
@@ -36,10 +38,8 @@ func (s *Server) handleCaptureFilter(w http.ResponseWriter, r *http.Request) {
 // error describes the caller's own expression, so it is the finding the
 // operator needs and goes in the details; it is also the logged cause.
 func invalidBPFFilter(err error) *apierr.Error {
-	return apierr.Wrap(err, apierr.InvalidInput, "The BPF filter expression was not accepted.",
-		"Fix the expression using libpcap filter syntax, for example `arp or icmp`, or leave the filter empty.").
-		WithField("filter").
-		WithDetails(apierr.Detail{Field: "filter", Reason: err.Error()})
+	return i18n.RefusedCaptureFilterInvalid.Refuse(apierr.InvalidInput, nil).WithField("filter").
+		WithDetails(apierr.Detail{Field: "filter", Reason: err.Error()}).WithCause(err)
 }
 
 // handleCaptureFilterGet returns the current filter state.
@@ -95,7 +95,7 @@ func (s *Server) handleCaptureFilterClear(w http.ResponseWriter, r *http.Request
 	}
 
 	if err := stack.SetCaptureFilter(""); err != nil {
-		writeAPIError(w, r, internalFault(err, "The capture filter could not be cleared."))
+		writeAPIError(w, r, fault(err, i18n.RefusedCaptureFilterNotCleared, nil))
 
 		return
 	}

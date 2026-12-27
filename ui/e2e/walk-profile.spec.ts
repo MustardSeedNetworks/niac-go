@@ -1,3 +1,4 @@
+import { setLanguage } from '@mustardseednetworks/ui-shared/e2e/languageLayout';
 import { expect, test } from '@playwright/test';
 
 const review = {
@@ -68,4 +69,18 @@ test('imports, reviews, and creates a reusable walk profile', async ({ page }) =
   await page.getByLabel('Profile role').fill('office-access');
   await page.getByTestId('walk-profile-create').click();
   await expect(page.getByTestId('walk-profile-created')).toContainText('office-access');
+});
+
+test('says in the language of the page that a file is no walk', async ({ page }) => {
+  await setLanguage(page, 'niac-language', 'es');
+  await page.goto('/walk-analyzer');
+  await page.getByTestId('walk-profile-file').setInputFiles({
+    name: 'notes.walk',
+    mimeType: 'text/plain',
+    buffer: Buffer.from('these are notes, not a walk\n'),
+  });
+  await page.getByTestId('walk-profile-import').click();
+  await expect(page.getByTestId('walk-profile-error')).toContainText(
+    'El contenido del walk no es una salida válida de net-snmp, así que no se importó.',
+  );
 });

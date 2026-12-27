@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -38,11 +39,16 @@ func runSetupCmd(t *testing.T, stdin string, args ...string) (string, error) {
 
 func storedAccount(t *testing.T, dataDir string) credstore.Account {
 	t.Helper()
+	return accountTrusting(t, dataDir, securedir.Options{})
+}
+
+func accountTrusting(t *testing.T, dataDir string, trust securedir.Options) credstore.Account {
+	t.Helper()
 	canonical, err := filepath.EvalSymlinks(dataDir)
 	if err != nil {
 		t.Fatal(err)
 	}
-	store, err := credstore.Open(account.DirsUnder(canonical).Store, credstore.Options{})
+	store, err := credstore.Open(account.DirsUnder(canonical).Store, credstore.Options{Trust: trust})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -345,6 +351,22 @@ func TestSetupTrustWritesTheServiceDirectoryForTheService(t *testing.T) {
 	user := securedir.Options{ExtraTrustedSIDs: []string{"S-1-5-21-1-2-3-1000"}}
 	unreadable := errors.New("read process identity: access denied")
 	service := filepath.Join(t.TempDir(), "NiAC")
+	linked := filepath.Join(t.TempDir(), "link")
+	if err := os.Symlink(filepath.Dir(service), linked); err != nil {
+		t.Skipf("no links here: %v", err)
+	}
+	nowhere := filepath.Join(t.TempDir(), "nowhere")
+	if err := os.Symlink(filepath.Join(t.TempDir(), "gone"), nowhere); err != nil {
+		t.Fatal(err)
+	}
+	spelled := service + string(filepath.Separator)
+	if runtime.GOOS == "windows" {
+		spelled = `\\?\` + strings.ToUpper(service)
+	}
+	existing := filepath.Join(filepath.Dir(service), "there")
+	if err := os.Mkdir(existing, 0o700); err != nil {
+		t.Fatal(err)
+	}
 
 	tests := []struct {
 		name       string
@@ -357,10 +379,23 @@ func TestSetupTrustWritesTheServiceDirectoryForTheService(t *testing.T) {
 		{name: "the service's data directory", dataDir: service, serviceDir: service, want: securedir.Options{}},
 		{
 			name:       "the service's data directory, spelled differently",
-			dataDir:    strings.ToUpper(service) + string(filepath.Separator),
+			dataDir:    spelled,
 			serviceDir: service,
 			want:       securedir.Options{},
 		},
+		{
+			name:       "the service's data directory through a link",
+			dataDir:    filepath.Join(linked, "there"),
+			serviceDir: existing,
+			want:       securedir.Options{},
+		},
+		{
+			name:       "the same, not there yet",
+			dataDir:    filepath.Join(linked, "NiAC"),
+			serviceDir: service,
+			want:       securedir.Options{},
+		},
+		{name: "a link that leads nowhere", dataDir: nowhere, serviceDir: service, want: securedir.Options{}},
 		{name: "a per-user data directory", dataDir: t.TempDir(), serviceDir: service, want: user},
 		{name: "no service on this platform", dataDir: service, serviceDir: "", want: user},
 		{
