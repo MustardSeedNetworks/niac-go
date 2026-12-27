@@ -59,7 +59,7 @@ func TestOutputErrorNotRunning(t *testing.T) {
 	}()
 
 	err := errors.New("socket not found: /tmp/niac.sock")
-	outputError(err, exitCodeNotRunning, false)
+	outputError(err, exitCodeNotRunning, nil, false)
 }
 
 func TestOutputErrorNotRunningJSON(t *testing.T) {
@@ -70,7 +70,7 @@ func TestOutputErrorNotRunningJSON(t *testing.T) {
 	}()
 
 	err := errors.New("socket not found: /tmp/niac.sock")
-	outputError(err, exitCodeNotRunning, true)
+	outputError(err, exitCodeNotRunning, nil, true)
 }
 
 func TestOutputErrorGeneric(t *testing.T) {
@@ -81,7 +81,7 @@ func TestOutputErrorGeneric(t *testing.T) {
 	}()
 
 	err := errors.New("unknown error")
-	outputError(err, exitCodeError, false)
+	outputError(err, exitCodeError, nil, false)
 }
 
 func TestOutputErrorGenericJSON(t *testing.T) {
@@ -92,7 +92,7 @@ func TestOutputErrorGenericJSON(t *testing.T) {
 	}()
 
 	err := errors.New("unknown error")
-	outputError(err, exitCodeError, true)
+	outputError(err, exitCodeError, nil, true)
 }
 
 func TestOutputSuccessText(t *testing.T) {

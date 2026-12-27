@@ -1,14 +1,17 @@
 package library
 
 import (
-	"encoding/json"
 	"errors"
+	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
 	"sync"
 
 	"github.com/MustardSeedNetworks/roots/pkg/atomicfile"
+
+	"github.com/MustardSeedNetworks/niac-go/internal/logging"
+	"github.com/MustardSeedNetworks/niac-go/internal/storedfile"
 )
 
 // BundleIndexName is the file recording which library entries arrived in a
@@ -22,9 +25,10 @@ import (
 // It holds the version of the bundle last adopted and, per library-relative
 // path, the SHA-256 of the file as that bundle shipped it. The hash is what
 // lets an upgrade tell a file the operator has edited from one it may safely
-// replace. A missing or unreadable index means nothing is known to have come
+// replace. A missing or damaged index means nothing is known to have come
 // from a bundle: every file on disk is then treated as the operator's and left
-// alone, which is the safe direction.
+// alone, which is the safe direction. No bundle is installed over the index of a
+// later version.
 const BundleIndexName = ".bundle-installed"
 
 // bundleIndexMode keeps the index readable only by the owner, as the
@@ -71,8 +75,9 @@ func ReadBundleIndex(root string) (BundleIndex, error) {
 		}
 		return index, err
 	}
-	if err = json.Unmarshal(raw, &index); err != nil {
-		return BundleIndex{Files: map[string]string{}}, err
+	if err = storedfile.Format(1).Decode(raw, &index); err != nil {
+		return BundleIndex{Files: map[string]string{}}, storedfile.Advise(filepath.Join(root, BundleIndexName),
+			"NIAC treats every file in the library as your own", err)
 	}
 	if index.Files == nil {
 		index.Files = map[string]string{}
@@ -97,11 +102,18 @@ func RecordBundleInstall(root, version string, files map[string]string) error {
 		return nil
 	}
 	index, err := ReadBundleIndex(root)
-	if err != nil {
+	if storedfile.Unreadable(err) {
 		// An index we cannot parse is replaced rather than merged into: the
 		// alternative is refusing every future install because of one corrupt
-		// file. Nothing on disk is touched, only the record of it.
-		index = BundleIndex{Files: map[string]string{}}
+		// file. The old one stays beside it.
+		var aside string
+		if aside, err = storedfile.SetAside(filepath.Join(root, BundleIndexName)); err != nil {
+			return fmt.Errorf("set the library's bundle index aside: %w", err)
+		}
+		logging.Warningf("The library's bundle index could not be read and is now %s", aside)
+	}
+	if err != nil {
+		return err
 	}
 	if version != "" {
 		index.Version = version
@@ -110,10 +122,10 @@ func RecordBundleInstall(root, version string, files map[string]string) error {
 		index.Files[filepath.ToSlash(relative)] = sum
 	}
 
-	encoded, err := json.MarshalIndent(index, "", "  ")
+	encoded, err := storedfile.Format(1).Encode(index)
 	if err != nil {
 		return err
 	}
 
-	return atomicfile.WriteFile(filepath.Join(root, BundleIndexName), append(encoded, '\n'), bundleIndexMode)
+	return atomicfile.WriteFile(filepath.Join(root, BundleIndexName), encoded, bundleIndexMode)
 }

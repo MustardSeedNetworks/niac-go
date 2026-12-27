@@ -9,6 +9,7 @@ import (
 	"os"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/library"
+	"github.com/MustardSeedNetworks/niac-go/internal/storedfile"
 )
 
 // PackagedBundlePathEnv overrides the path the daemon checks for a
@@ -78,7 +79,10 @@ func AdoptPackagedBundle(lib *library.Library, bundlePath string) (Manifest, boo
 	// RecordBundleInstall: the bundle adopts with every file on disk
 	// preserved as the operator's, and the index is rewritten. Failing here
 	// instead skipped the bundle on every start, for good (niac-go#2470).
-	index, _ := library.ReadBundleIndex(lib.Root())
+	index, err := library.ReadBundleIndex(lib.Root())
+	if storedfile.Later(err) {
+		return Manifest{}, false, err
+	}
 	if index.Version == version {
 		return Manifest{}, false, nil
 	}

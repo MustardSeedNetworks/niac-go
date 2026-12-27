@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"maps"
 	"os"
+	"path/filepath"
 	"runtime"
 	"slices"
 	"strconv"
@@ -18,6 +19,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/cliclient"
+	"github.com/MustardSeedNetworks/niac-go/internal/daemon"
 )
 
 type statusOptions struct {
@@ -44,6 +46,7 @@ current status information including:
   - Uptime
   - Packet statistics (RX/TX)
   - Active error injections
+  - Stored files the daemon could not use, and where they are
 
 Exit codes:
   0 - A simulation is running
@@ -91,7 +94,8 @@ type statusResult struct {
 	starting string // which saved scenarios are still starting, or empty
 	exitCode int
 	err      error
-	noDaemon bool // none on this host gave an answer
+	noDaemon bool     // none on this host gave an answer
+	notices  []string // about stored files the daemon cannot use
 }
 
 func runStatus(ctx context.Context, options *statusOptions) error {
@@ -124,7 +128,7 @@ func checkStatus(ctx context.Context, options *statusOptions) statusResult {
 	if err != nil {
 		if errors.Is(err, cliclient.ErrDaemonUnreachable) {
 			if thisHost {
-				err = orPuttingBack(err)
+				err = orPuttingBack(orRefusedData(err, adminDataDir()))
 			}
 			return statusResult{exitCode: exitCodeNotRunning, err: err, noDaemon: thisHost}
 		}
@@ -135,9 +139,11 @@ func checkStatus(ctx context.Context, options *statusOptions) statusResult {
 	if err != nil {
 		return statusResult{exitCode: exitCodeError, err: err}
 	}
+	notices := storedFileNotices(ctx, client, simulations.HistoryAside)
 	starting := simulations.Starting()
 	if !runtime.Running && starting == "" {
 		return statusResult{
+			notices:  notices,
 			exitCode: exitCodeNotRunning,
 			err:      errors.New("the daemon is up but no simulation is running"),
 		}
@@ -145,7 +151,42 @@ func checkStatus(ctx context.Context, options *statusOptions) statusResult {
 
 	return statusResult{
 		status: runtime, sessions: simulations.Sessions, starting: starting, exitCode: exitCodeSuccess,
+		notices: notices,
 	}
+}
+
+// storedFileNotices says which of its stored files the daemon does not use. What this
+// account may not ask is left out: the daemon's log has it too.
+func storedFileNotices(ctx context.Context, client *cliclient.Client, historyAside []string) []string {
+	var notices []string
+	if len(historyAside) > 0 {
+		notices = append(
+			notices,
+			fmt.Sprintf(
+				"An older run history could not be used, so NIAC began a new one. The old history is kept in: %s. "+
+					"This message goes away when you move or delete every file named here",
+				strings.Join(historyAside, ", "),
+			),
+		)
+	}
+	if problem, err := client.TokenFileProblem(ctx); err == nil && problem != "" {
+		notices = append(notices, "No API token works: "+problem)
+	}
+	return notices
+}
+
+// orRefusedData is why no daemon starts on this host: a file in dataDir of a later version,
+// see [daemon.CheckState]. Otherwise it is reason, also when this account may not read the
+// files. A run history that --storage or NIAC_STORAGE_PATH puts elsewhere is not looked at.
+func orRefusedData(reason error, dataDir string) error {
+	sessions := daemon.RecoveryPathIn(dataDir)
+	// The Linux package's service keeps its run history in ~/.niac, below its data.
+	for _, history := range []string{filepath.Join(dataDir, "niac.db"), filepath.Join(dataDir, ".niac", "niac.db")} {
+		if err := daemon.CheckState(sessions, history); err != nil {
+			return err
+		}
+	}
+	return reason
 }
 
 // orPuttingBack is why no daemon answers on this host: an update or a rollback waits to be
@@ -170,25 +211,33 @@ func orPuttingBack(reason error) error {
 // outputResult formats and outputs the status result.
 func outputResult(result statusResult, jsonOutput bool) {
 	if result.err != nil {
-		outputError(result.err, result.exitCode, jsonOutput)
+		outputError(result.err, result.exitCode, result.notices, jsonOutput)
 		if result.noDaemon && !jsonOutput {
 			// What stops the service can also keep the daemon from being looked for.
 			fmt.Fprint(os.Stdout, whyNotRunning(result.exitCode == exitCodeNotRunning))
 		}
+	} else {
+		outputSuccess(result, jsonOutput)
+	}
+	if jsonOutput {
 		return
 	}
-
-	outputSuccess(result, jsonOutput)
+	for _, notice := range result.notices {
+		fmt.Fprintln(os.Stdout, notice)
+	}
 }
 
 // outputError reports why there is no status. In text, an error that leaves the
 // status unknown is left to the command's own error.
-func outputError(err error, exitCode int, jsonOutput bool) {
+func outputError(err error, exitCode int, notices []string, jsonOutput bool) {
 	known := exitCode == exitCodeNotRunning
 	if jsonOutput {
 		status := map[string]any{"running": nil, "error": err.Error()}
 		if known {
 			status["running"] = false
+		}
+		if len(notices) > 0 {
+			status["notices"] = notices
 		}
 		outputStatusJSON(status)
 		return
@@ -210,6 +259,9 @@ func outputSuccess(result statusResult, jsonOutput bool) {
 		}
 		if len(degraded) > 0 {
 			fields["degraded"] = degraded
+		}
+		if len(result.notices) > 0 {
+			fields["notices"] = result.notices
 		}
 		outputStatusJSON(fields)
 		return

@@ -37,15 +37,18 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
 	"sync"
 	"time"
 
+	"github.com/MustardSeedNetworks/roots/pkg/fileformat"
 	"go.etcd.io/bbolt"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/safeconv"
+	"github.com/MustardSeedNetworks/niac-go/internal/storedfile"
 )
 
 // Sentinel errors for storage operations.
@@ -56,6 +59,9 @@ var (
 
 const (
 	runBucket = "runs"
+	// aboutBucket holds the number of the database under formatKey.
+	aboutBucket = "about"
+	formatKey   = "format"
 	// SECURITY FIX MEDIUM-2: Database operation timeout.
 	dbOperationTimeout = 5 * time.Second
 	// File permissions for database file (owner read/write only).
@@ -98,13 +104,16 @@ type RunRecord struct {
 }
 
 // Open opens (or creates) the storage database at the requested path and
-// prunes it to keep runs, oldest first. Pass RetainAll to keep everything.
-// After [ErrUnreadable] the file stays open until the process ends.
+// prunes it to keep runs, oldest first. Pass RetainAll to keep everything. One
+// that [Check] refuses is not opened.
 func Open(path string, keep int) (*Storage, error) {
-	if strings.EqualFold(path, "disabled") || path == "" {
+	if disabled(path) {
 		return nil, ErrStorageDisabled
 	}
 
+	if err := Check(path); err != nil {
+		return nil, err
+	}
 	if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
 		return nil, fmt.Errorf("failed to create storage directory: %w", err)
 	}
@@ -121,20 +130,106 @@ func Open(path string, keep int) (*Storage, error) {
 	return store, nil
 }
 
-func open(path string, keep int) (*Storage, error) {
-	db, err := bbolt.Open(path, dbFilePermissions, &bbolt.Options{Timeout: time.Second})
+func disabled(path string) bool { return strings.EqualFold(path, "disabled") || path == "" }
+
+// Check refuses a database that this version cannot use, and changes nothing in it: one
+// that a later version of NIAC wrote ([fileformat.ErrNewer]), and one that is damaged or
+// has no number ([ErrUnreadable]). A missing one passes.
+func Check(path string) error {
+	if disabled(path) {
+		return nil
+	}
+	info, err := os.Stat(path)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
 	if err != nil {
-		return nil, fmt.Errorf("failed to open database: %w", err)
+		return fmt.Errorf("failed to open database: %w", err)
+	}
+	if !info.Mode().IsRegular() {
+		return fmt.Errorf("failed to open database: %s is not a regular file", path)
+	}
+	if info.Size() == 0 { // bbolt was cut short when it made the file
+		return nil
+	}
+	return ReadDamaged(func() error {
+		// Opened to write, bbolt may already change the file.
+		db, openErr := bbolt.Open(path, dbFilePermissions,
+			&bbolt.Options{Timeout: time.Second, ReadOnly: true})
+		if openErr != nil {
+			return openError(openErr)
+		}
+		// Also after a panic: Windows does not rename a file that is open.
+		defer func() { _ = db.Close() }()
+		return db.View(checkFormat)
+	})
+}
+
+// checkFormat reads the number of the database. One without any bucket is new: the first
+// change makes the buckets and the number together.
+func checkFormat(tx *bbolt.Tx) error {
+	if first, _ := tx.Cursor().First(); first == nil {
+		return nil
+	}
+	var number []byte
+	if about := tx.Bucket([]byte(aboutBucket)); about != nil {
+		number = about.Get([]byte(formatKey))
+	}
+	if number == nil {
+		return fmt.Errorf("%w: it has no format", ErrUnreadable)
+	}
+	if err := databaseFormat().Decode(number, &struct{}{}); err != nil {
+		return err
+	}
+	if runs := tx.Bucket([]byte(runBucket)); runs != nil {
+		runs.Stats() // reads every page, as Prune will
+	}
+	return nil
+}
+
+// databaseFormat numbers the buckets and what is in them.
+func databaseFormat() fileformat.Format { return storedfile.Format(1) }
+
+func prepare(tx *bbolt.Tx) error {
+	if _, err := tx.CreateBucketIfNotExists([]byte(runBucket)); err != nil {
+		return fmt.Errorf("failed to create bucket: %w", err)
+	}
+	about, err := tx.CreateBucketIfNotExists([]byte(aboutBucket))
+	if err != nil {
+		return fmt.Errorf("failed to create bucket: %w", err)
+	}
+	if about.Get([]byte(formatKey)) != nil {
+		return nil // also a later version's, which this one can read
+	}
+	number, err := databaseFormat().Encode(struct{}{})
+	if err != nil {
+		return err
+	}
+	return about.Put([]byte(formatKey), number)
+}
+
+func open(path string, keep int) (*Storage, error) {
+	var file *os.File
+	opened := false
+	defer func() {
+		// bbolt leaves it open when it panics, and Windows does not rename an open file.
+		if !opened && file != nil {
+			_ = file.Close()
+		}
+	}()
+	db, err := bbolt.Open(path, dbFilePermissions, &bbolt.Options{
+		Timeout: time.Second,
+		OpenFile: func(name string, flag int, mode os.FileMode) (*os.File, error) {
+			var openErr error
+			file, openErr = os.OpenFile(name, flag, mode)
+			return file, openErr
+		},
+	})
+	if err != nil {
+		return nil, openError(err)
 	}
 
-	initErr := db.Update(func(tx *bbolt.Tx) error {
-		_, bucketErr := tx.CreateBucketIfNotExists([]byte(runBucket))
-		if bucketErr != nil {
-			return fmt.Errorf("failed to create bucket: %w", bucketErr)
-		}
-		return nil
-	})
-	if initErr != nil {
+	if initErr := db.Update(prepare); initErr != nil {
 		_ = db.Close()
 
 		return nil, fmt.Errorf("failed to initialize database: %w", initErr)
@@ -147,6 +242,7 @@ func open(path string, keep int) (*Storage, error) {
 		return nil, pruneErr
 	}
 
+	opened = true
 	return store, nil
 }
 

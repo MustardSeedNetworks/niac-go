@@ -1,3 +1,4 @@
+import { Alert } from '@mustardseednetworks/ui-shared/Alert';
 import { Button } from '@mustardseednetworks/ui-shared/Button';
 import { Card } from '@mustardseednetworks/ui-shared/Card';
 import { CategoryChip } from '@mustardseednetworks/ui-shared/CategoryChip';
@@ -7,6 +8,7 @@ import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLocation } from 'react-router';
 import { iconSizes } from '../../constants/sizes';
+import { useAppState } from '../../contexts/AppContext';
 import { useRunHistory } from '../../hooks/useRunHistory';
 import { H2, SmallText } from '../../ui/Typography';
 import { formatDuration, formatNumber, formatTime } from '../../utils/format';
@@ -19,6 +21,7 @@ import { formatDuration, formatNumber, formatTime } from '../../utils/format';
 export function RunHistoryCard() {
   const { t } = useTranslation(['pages', 'common']);
   const { records: history, error, loading, hasOlder, hasNewer, older, newer } = useRunHistory();
+  const aside = useAppState('simStatus').data?.historyAside ?? [];
   const locale = useLocale();
   const location = useLocation();
 
@@ -41,6 +44,11 @@ export function RunHistoryCard() {
           <CategoryChip label={t('runtime.recentRunsTag')} />
         </div>
         <SmallText className="text-text-muted">{t('runtime.recentRunsDescription')}</SmallText>
+        {aside.length > 0 && (
+          <Alert tone="warning" data-testid="history-aside">
+            {t('runtime.recentRunsAside', { files: aside.join(', ') })}
+          </Alert>
+        )}
         <div className="stack-sm text-sm text-text-secondary">
           {history.map((item) => (
             <div

@@ -149,6 +149,8 @@ type Daemon struct {
 	// approval extends at run time. It also serialises approvals, so two
 	// cannot interleave their file edits.
 	policyMu sync.RWMutex
+	// historyAside names the run histories that were set aside; nil without a run history.
+	historyAside *historyAside
 	// policyWatch reloads the policy file when it changes; nil without one.
 	policyWatch *supervise.Group
 	// listInterfaces lists the host's capture interfaces; an approval
@@ -254,10 +256,18 @@ type simulationStarter func(
 // ErrStoragePath reports a storage path that leads out of where it says.
 var ErrStoragePath = errors.New("storage path must not contain '..' components")
 
-// NewDaemon creates a new daemon instance.
+// NewDaemon creates a new daemon instance. It refuses what [CheckState] does.
 func NewDaemon(cfg Config) (*Daemon, error) {
 	if (cfg.CertFile == "") != (cfg.KeyFile == "") {
 		return nil, ErrOperatorCertPair
+	}
+	storagePath, err := resolveStoragePath(cfg.StoragePath)
+	if err != nil {
+		return nil, err
+	}
+	// Before anything in the data is changed.
+	if err = CheckState(cfg.RecoveryPath, storagePath); err != nil {
+		return nil, err
 	}
 	daemon := &Daemon{
 		cfg:                    cfg,
@@ -289,22 +299,12 @@ func NewDaemon(cfg Config) (*Daemon, error) {
 	}
 
 	// Open storage if enabled
-	if cfg.StoragePath != "" && cfg.StoragePath != "disabled" {
-		// SECURITY: Check for path traversal in the INPUT before filepath.Clean
-		// strips it. Cleaning first would let "/etc/../etc/passwd" slip through.
-		if strings.Contains(cfg.StoragePath, "..") {
-			return nil, fmt.Errorf("%w: %s", ErrStoragePath, cfg.StoragePath)
-		}
-
-		storagePath := expandPath(cfg.StoragePath)
-
-		var err error
-
-		daemon.storage, err = storage.Open(storagePath, cfg.StorageKeep)
+	if storagePath != "" {
+		daemon.storage, err = openHistory(storagePath, cfg.StorageKeep)
 		if err != nil {
-			return nil, fmt.Errorf("open the run history %s: %w. If the file is damaged, move it to another "+
-				"folder and start NIAC again: it then begins a new one", storagePath, err)
+			return nil, err
 		}
+		daemon.historyAside = newHistoryAside(storage.Aside(storagePath))
 	}
 
 	return daemon, nil
@@ -882,9 +882,10 @@ func (d *Daemon) GetStatus() api.SimulationStatus {
 
 	capacity := d.aggregateUsageLocked()
 	status := api.SimulationStatus{
-		Running:  d.simulation != nil,
-		Recovery: d.recovery,
-		Capacity: &capacity,
+		HistoryAside: d.historyAside.names(),
+		Running:      d.simulation != nil,
+		Recovery:     d.recovery,
+		Capacity:     &capacity,
 	}
 	if d.sessions != nil {
 		ids := make([]string, 0, d.sessions.len())
@@ -905,6 +906,7 @@ func (d *Daemon) GetStatus() api.SimulationStatus {
 		selected.Sessions = status.Sessions
 		selected.Recovery = status.Recovery
 		selected.Capacity = status.Capacity
+		selected.HistoryAside = status.HistoryAside
 		return selected
 	}
 

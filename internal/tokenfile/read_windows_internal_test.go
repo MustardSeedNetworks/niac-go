@@ -14,7 +14,7 @@ import (
 	"github.com/MustardSeedNetworks/roots/pkg/securedir"
 )
 
-const tokenBody = `{"tokens":[{"name":"rw","sha256":"` +
+const tokenBody = `{"format":1,"tokens":[{"name":"rw","sha256":"` +
 	`0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef","scope":"read-write"}]}`
 
 func currentUserSID(t testing.TB) string {
@@ -116,7 +116,7 @@ func TestReplaceFileKeepsTheAccessListOnWindows(t *testing.T) {
 	}
 	time.AfterFunc(100*time.Millisecond, func() { _ = reader.Close() })
 
-	if err = replaceFile(dir, "tokens.json", []byte(`{"tokens":[]}`), false); err != nil {
+	if err = replaceFile(dir, "tokens.json", []byte(`{"format":1,"tokens":[]}`), false); err != nil {
 		t.Fatal(err)
 	}
 	if after := accessList(); after != before {

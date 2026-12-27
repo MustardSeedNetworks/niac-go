@@ -272,8 +272,14 @@ export const isScenarioRequestValid = (request: ScenarioGenerateRequest) => {
   );
 };
 
+export interface ScenarioProfiles {
+  profiles: ScenarioDeviceProfile[];
+  /** Files of captured profiles that this version of NIAC cannot use. */
+  unread?: string[];
+}
+
 export const fetchScenarioProfiles = () =>
-  deduplicatedGet<ScenarioDeviceProfile[]>('/api/v1/scenario/profiles');
+  deduplicatedGet<ScenarioProfiles>('/api/v1/scenario/profiles');
 
 export const fetchScenarioPacks = () => deduplicatedGet<ScenarioPack[]>('/api/v1/scenario/packs');
 

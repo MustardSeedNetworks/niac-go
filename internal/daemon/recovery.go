@@ -1,11 +1,8 @@
 package daemon
 
 import (
-	"bytes"
-	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -14,11 +11,14 @@ import (
 	"time"
 
 	"github.com/MustardSeedNetworks/roots/pkg/apierr"
+	"github.com/MustardSeedNetworks/roots/pkg/fileformat"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/api"
 	"github.com/MustardSeedNetworks/niac-go/internal/fabric"
 	"github.com/MustardSeedNetworks/niac-go/internal/libraryroot"
 	"github.com/MustardSeedNetworks/niac-go/internal/logging"
+	"github.com/MustardSeedNetworks/niac-go/internal/storage"
+	"github.com/MustardSeedNetworks/niac-go/internal/storedfile"
 )
 
 const (
@@ -31,9 +31,13 @@ const (
 )
 
 type activeSimulationState struct {
-	SchemaVersion int                     `json:"schemaVersion"`
-	Sessions      []activeSimulationEntry `json:"sessions"`
-	SavedAt       time.Time               `json:"savedAt"`
+	Sessions []activeSimulationEntry `json:"sessions"`
+	SavedAt  time.Time               `json:"savedAt"`
+}
+
+// activeSimulationFormat numbers active-simulation.json in its field schemaVersion.
+func activeSimulationFormat() fileformat.Format {
+	return storedfile.Schema(activeSimulationSchemaVersion)
 }
 
 type activeSimulationEntry struct {
@@ -51,9 +55,14 @@ func DefaultDataDir() string {
 	return libraryroot.Data()
 }
 
+// RecoveryPathIn is the recovery record of a daemon with this data directory.
+func RecoveryPathIn(dataDir string) string {
+	return filepath.Join(dataDir, "state", activeSimulationFileName)
+}
+
 // DefaultRecoveryPath returns the platform-aware daemon recovery record path.
 func DefaultRecoveryPath() string {
-	return filepath.Join(DefaultDataDir(), "state", activeSimulationFileName)
+	return RecoveryPathIn(DefaultDataDir())
 }
 
 func (d *Daemon) persistActiveSimulation(sim *Simulation) error {
@@ -107,15 +116,15 @@ func (d *Daemon) persistedSimulationRequests() (map[string]activeSimulationEntry
 	if errors.Is(err, fs.ErrNotExist) {
 		return requests, nil
 	}
-	if errors.Is(err, errUnusableRecoveryState) {
+	if storedfile.Unreadable(err) {
 		// Startup could not set it aside, or something wrote it since. A start
 		// must still succeed (#2092), and the caller is about to replace the
 		// file, which can hold the operator's only list of saved sessions.
-		aside, asideErr := quarantineRecoveryState(d.cfg.RecoveryPath)
+		aside, asideErr := d.setSessionsAside()
 		if asideErr != nil {
 			return nil, fmt.Errorf("%w; and it could not be set aside: %w", err, asideErr)
 		}
-		logging.Warningf("unusable recovery state set aside as %s: %v", aside, err)
+		logging.Warningf("unreadable recovery state set aside as %s: %v", aside, err)
 
 		return requests, nil
 	}
@@ -134,18 +143,14 @@ func (d *Daemon) persistSimulationRequests(requests map[string]activeSimulationE
 		ids = append(ids, id)
 	}
 	slices.Sort(ids)
-	state := activeSimulationState{
-		SchemaVersion: activeSimulationSchemaVersion,
-		SavedAt:       time.Now().UTC(),
-	}
+	state := activeSimulationState{SavedAt: time.Now().UTC()}
 	for _, id := range ids {
 		state.Sessions = append(state.Sessions, requests[id])
 	}
-	data, marshalErr := json.MarshalIndent(state, "", "  ")
-	if marshalErr != nil {
-		return fmt.Errorf("encode recovery state: %w", marshalErr)
+	data, encodeErr := activeSimulationFormat().Encode(state)
+	if encodeErr != nil {
+		return fmt.Errorf("encode recovery state: %w", encodeErr)
 	}
-	data = append(data, '\n')
 	return d.writeState(filepath.Dir(d.cfg.RecoveryPath), filepath.Base(d.cfg.RecoveryPath), data)
 }
 
@@ -197,7 +202,7 @@ func (d *Daemon) recoverSavedSessionsLocked() {
 	}
 	attemptedAt := time.Now().UTC()
 	if readErr != nil {
-		if errors.Is(readErr, errUnusableRecoveryState) {
+		if storedfile.Unreadable(readErr) {
 			d.quarantineUnusableState(attemptedAt, readErr)
 
 			return
@@ -238,7 +243,7 @@ func (d *Daemon) recoverSavedSessionsLocked() {
 // The previous wording asked the operator to remove the file themselves, which
 // left the daemon unable to start anything until they did (#2092).
 func (d *Daemon) quarantineUnusableState(attemptedAt time.Time, recoveryErr error) {
-	aside, renameErr := quarantineRecoveryState(d.cfg.RecoveryPath)
+	aside, renameErr := d.setSessionsAside()
 	if renameErr != nil {
 		d.setRecoveryFailure(attemptedAt, fmt.Errorf("%w; and it could not be set aside: %w", recoveryErr, renameErr))
 
@@ -364,25 +369,33 @@ func (d *Daemon) setRecoveryFailure(attemptedAt time.Time, recoveryErr error) {
 	logging.Warningf("%s", message)
 }
 
-// errUnusableRecoveryState marks state this build cannot read. Such a file is
-// stale rather than authoritative: the daemon sets it aside and carries on,
-// because leaving it in place makes every later start fail while the install
-// otherwise looks healthy (#2092).
-var errUnusableRecoveryState = errors.New("recovery state is unusable")
+// ErrStateRefused reports saved data that this version must not use. NIAC does not
+// start on it and changes nothing in it.
+var ErrStateRefused = errors.New("NIAC does not start on this data")
 
-func unusableRecoveryState(format string, args ...any) error {
-	return fmt.Errorf("%w: %s", errUnusableRecoveryState, fmt.Sprintf(format, args...))
+// CheckState refuses a start on saved sessions or a run history that a later version of
+// NIAC wrote. It only reads.
+//
+// Those that are damaged or have no number pass: the daemon sets the file aside and
+// carries on, because leaving it in place makes every later start fail while the install
+// otherwise looks healthy (#2092).
+func CheckState(recoveryPath, storagePath string) error {
+	if recoveryPath != "" {
+		if _, err := readRecoveryState(recoveryPath); storedfile.Later(err) {
+			return fmt.Errorf("%w: %w", ErrStateRefused,
+				storedfile.Advise(recoveryPath, "no saved simulation starts again", err))
+		}
+	}
+	if err := storage.Check(storagePath); storedfile.Later(err) {
+		return fmt.Errorf("%w: %w", ErrStateRefused,
+			storedfile.Advise(storagePath, "NIAC begins a new run history", err))
+	}
+	return nil
 }
 
-// quarantineRecoveryState renames unusable state aside, keeping the bytes for
-// diagnosis while leaving nothing behind that a later start would read.
-func quarantineRecoveryState(path string) (string, error) {
-	aside := fmt.Sprintf("%s.unusable-%s", path, time.Now().UTC().Format("20060102T150405.000000000Z"))
-	if err := os.Rename(path, aside); err != nil {
-		return "", err
-	}
-
-	return aside, nil
+// setSessionsAside renames the saved sessions out of the way, and returns where to.
+func (d *Daemon) setSessionsAside() (string, error) {
+	return storedfile.SetAside(d.cfg.RecoveryPath)
 }
 
 func readRecoveryState(path string) (activeSimulationState, error) {
@@ -403,19 +416,9 @@ func readRecoveryState(path string) (activeSimulationState, error) {
 	if readErr != nil {
 		return activeSimulationState{}, readErr
 	}
-	decoder := json.NewDecoder(bytes.NewReader(data))
-	decoder.DisallowUnknownFields()
 	var state activeSimulationState
-	if decodeErr := decoder.Decode(&state); decodeErr != nil {
-		return activeSimulationState{}, unusableRecoveryState("decode: %v", decodeErr)
-	}
-	if trailingErr := decoder.Decode(new(struct{})); !errors.Is(trailingErr, io.EOF) {
-		return activeSimulationState{}, unusableRecoveryState("contains trailing data")
-	}
-	if state.SchemaVersion != activeSimulationSchemaVersion {
-		return activeSimulationState{}, unusableRecoveryState(
-			"schema version %d, not %d", state.SchemaVersion, activeSimulationSchemaVersion,
-		)
+	if decodeErr := activeSimulationFormat().Decode(data, &state); decodeErr != nil {
+		return activeSimulationState{}, decodeErr
 	}
 	if len(state.Sessions) == 0 {
 		return activeSimulationState{}, errors.New("recovery state contains no sessions")

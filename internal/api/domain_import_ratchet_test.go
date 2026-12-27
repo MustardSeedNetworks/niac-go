@@ -21,9 +21,11 @@ const modulePath = "github.com/MustardSeedNetworks/niac-go/"
 // is not listed: it holds only the texts of refusals, which most files need.
 func apiDomainImports() map[string][]string {
 	return map[string][]string{
+		"alert_policy.go":             {"internal/storedfile"},
 		"apierror.go":                 {"internal/logging"},
 		"capture/analyze.go":          {"internal/packetdecode"},
 		"capture/capture.go":          {"internal/packetdecode"},
+		"cli_token.go":                {"internal/storedfile"},
 		"config_diagnostics.go":       {"internal/config", "internal/converter", "internal/fabric"},
 		"config_ops.go":               {"internal/config", "internal/configmerge"},
 		"config_state.go":             {"internal/config", "internal/protocols", "internal/topology"},
@@ -105,7 +107,7 @@ func apiDomainImports() map[string][]string {
 		},
 		"sse/packet_observer.go": {"internal/packetdecode", "internal/protocols"},
 		"stats_stream.go":        {"internal/protocols"},
-		"token_file.go":          {"internal/tokenfile"},
+		"token_file.go":          {"internal/storedfile", "internal/tokenfile"},
 		"tokenstore/store.go":    {"internal/tokenfile"},
 		"topology_response.go":   {"internal/config", "internal/topology"},
 		"validation.go": {

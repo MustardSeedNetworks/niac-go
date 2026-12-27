@@ -61,6 +61,9 @@ type BundleOptions struct {
 	// Token it is never written, only scrubbed from the log by value.
 	WebhookURL string
 
+	// WebhookErr is why the saved webhook, or an earlier one, is not known here.
+	WebhookErr error
+
 	// Secrets are credentials in use that no scenario in Configs holds, such as
 	// those of a scenario that was only started. They are scrubbed by value.
 	Secrets []string
@@ -131,8 +134,8 @@ func collect(bundle *supportbundle.Bundle, options BundleOptions) error {
 	bundle.Secrets(WebhookSecrets(options.WebhookURL)...)
 	bundle.Secrets(options.Secrets...)
 	codes, codesErr := supportbundle.SecretFiles(options.SecretFiles...)
-	if codesErr != nil {
-		summary.UnreadableSecrets = codesErr.Error()
+	if secretsErr := errors.Join(options.WebhookErr, codesErr); secretsErr != nil {
+		summary.UnreadableSecrets = secretsErr.Error()
 	}
 	bundle.Secrets(codes...)
 

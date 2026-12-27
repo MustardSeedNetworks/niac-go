@@ -333,6 +333,9 @@ func startServiceDaemon(info versionInfo, log *logging.ProcessLog) (serviceDaemo
 	}
 	if err != nil {
 		_ = lock.Release()
+		if errors.Is(err, daemon.ErrStateRefused) {
+			err = winservice.NeedsOperator(err)
+		}
 		return serviceDaemon{}, err
 	}
 	publishBoundAddr(lock, d)

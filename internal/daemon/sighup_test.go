@@ -26,6 +26,7 @@ func writeTokenFile(t *testing.T, dir, value, scope string) string {
 	t.Helper()
 	path := filepath.Join(dir, "tokens.json")
 	body, err := json.Marshal(map[string]any{
+		"format": 1,
 		"tokens": []tokenfile.Entry{testEntry(t, value, scope)},
 	})
 	if err != nil {
@@ -212,6 +213,7 @@ func TestDaemon_ReloadTokens_RefusesTheTokensOfABadFile(t *testing.T) {
 func mustMarshalSingleToken(t *testing.T, value, scope string) []byte {
 	t.Helper()
 	body, err := json.Marshal(map[string]any{
+		"format": 1,
 		"tokens": []tokenfile.Entry{testEntry(t, value, scope)},
 	})
 	if err != nil {

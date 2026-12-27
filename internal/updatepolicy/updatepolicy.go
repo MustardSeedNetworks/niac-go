@@ -41,6 +41,9 @@ func Product() update.Product {
 // keepOnRollback is what must not go back in time with the rest. The release a
 // rollback restores reads the newer version of each, so a change to one of their
 // formats has to carry it over instead.
+//
+// It reads them as the newer release left them. A release that changes the form of one
+// has to hand an earlier one the form that one reads, as it does with the token file.
 func keepOnRollback() []string {
 	return []string{
 		// The Windows service's log says why a rollback was needed.

@@ -181,7 +181,6 @@ func TestRecoveryRefusesAFlatSessionOnAnUnapprovedInterface(t *testing.T) {
 	}
 	recoveryPath := filepath.Join(t.TempDir(), activeSimulationFileName)
 	writeActiveSimulationFixture(t, recoveryPath, activeSimulationState{
-		SchemaVersion: activeSimulationSchemaVersion,
 		Sessions: []activeSimulationEntry{{Request: api.SimulationRequest{
 			SessionID: "lab", Interface: "unapproved0", AttachmentMode: fabric.ModeDirect, ConfigPath: configPath,
 		}, Generation: "00000000000000000000000000000001"}},

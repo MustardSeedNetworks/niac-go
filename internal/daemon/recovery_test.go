@@ -1,7 +1,6 @@
 package daemon
 
 import (
-	"encoding/json"
 	"errors"
 	"io/fs"
 	"os"
@@ -147,7 +146,6 @@ func TestRecoverActiveSimulationFailsClosedForStaleConfig(t *testing.T) {
 	t.Setenv(e2eDryRunEnv, "true")
 	recoveryPath := filepath.Join(t.TempDir(), activeSimulationFileName)
 	state := activeSimulationState{
-		SchemaVersion: activeSimulationSchemaVersion,
 		Sessions: []activeSimulationEntry{{Request: api.SimulationRequest{
 			SessionID:  "default",
 			Interface:  "recovery0",
@@ -225,7 +223,6 @@ func TestRecoverActiveSimulationRechecksAttachmentPolicy(t *testing.T) {
 	}
 	recoveryPath := filepath.Join(t.TempDir(), activeSimulationFileName)
 	writeActiveSimulationFixture(t, recoveryPath, activeSimulationState{
-		SchemaVersion: activeSimulationSchemaVersion,
 		Sessions: []activeSimulationEntry{{Request: api.SimulationRequest{
 			SessionID:      "default",
 			Interface:      "unapproved0",
@@ -314,7 +311,7 @@ func TestRecoverActiveSimulationReportsInvalidState(t *testing.T) {
 	daemon.recoverActiveSimulation()
 	status := daemon.GetStatus()
 	if status.Recovery == nil || status.Recovery.State != recoveryStateFailed ||
-		!strings.Contains(status.Recovery.Message, "decode") {
+		!strings.Contains(status.Recovery.Message, "cannot be read") {
 		t.Fatalf("recovery status = %#v", status.Recovery)
 	}
 	// Truncated state is unreadable, so it is set aside for the same reason a
@@ -329,7 +326,7 @@ func TestRecoverActiveSimulationReportsInvalidState(t *testing.T) {
 func TestStartKeepsAnUnusableRecoveryFile(t *testing.T) {
 	recoveryPath := filepath.Join(t.TempDir(), "active-simulation.json")
 	daemon := recoveryTestDaemon(t, recoveryPath)
-	for _, unusable := range []string{`{"schemaVersion": 99, "a": 1}`, `{"schemaVersion": 99, "b": 2}`} {
+	for _, unusable := range []string{`{"schemaVersion": 2, "a": 1}`, `{"schemaVersion": 2, "b": 2}`} {
 		if err := os.WriteFile(recoveryPath, []byte(unusable), 0o600); err != nil {
 			t.Fatal(err)
 		}
@@ -342,7 +339,7 @@ func TestStartKeepsAnUnusableRecoveryFile(t *testing.T) {
 		}
 	}
 
-	matches, err := filepath.Glob(recoveryPath + ".unusable-*")
+	matches, err := filepath.Glob(recoveryPath + ".unread-*")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -384,7 +381,7 @@ func recoveryTestDaemon(t *testing.T, recoveryPath string) *Daemon {
 
 func writeActiveSimulationFixture(t *testing.T, path string, state activeSimulationState) {
 	t.Helper()
-	data, marshalErr := json.Marshal(state)
+	data, marshalErr := activeSimulationFormat().Encode(state)
 	if marshalErr != nil {
 		t.Fatal(marshalErr)
 	}
@@ -422,7 +419,7 @@ devices:
 func TestRecoverActiveSimulationQuarantinesUnreadableState(t *testing.T) {
 	recoveryDir := t.TempDir()
 	recoveryPath := filepath.Join(recoveryDir, activeSimulationFileName)
-	stale := []byte(`{"schemaVersion":99,"savedAt":"2026-09-01T00:00:00Z","sessions":[]}`)
+	stale := []byte(`{"schemaVersion":2,"savedAt":"2026-09-01T00:00:00Z","sessions":[]}`)
 	if writeErr := os.WriteFile(recoveryPath, stale, 0o600); writeErr != nil {
 		t.Fatal(writeErr)
 	}
@@ -433,7 +430,7 @@ func TestRecoverActiveSimulationQuarantinesUnreadableState(t *testing.T) {
 	if _, statErr := os.Stat(recoveryPath); !errors.Is(statErr, fs.ErrNotExist) {
 		t.Fatalf("stale state left in place: stat err = %v", statErr)
 	}
-	matches, globErr := filepath.Glob(recoveryPath + ".unusable-*")
+	matches, globErr := filepath.Glob(recoveryPath + ".unread-*")
 	if globErr != nil {
 		t.Fatal(globErr)
 	}
@@ -469,7 +466,7 @@ func TestPersistingASessionSurvivesUnusableState(t *testing.T) {
 	recoveryPath := filepath.Join(t.TempDir(), activeSimulationFileName)
 	if writeErr := os.WriteFile(
 		recoveryPath,
-		[]byte(`{"schemaVersion":99,"savedAt":"2026-09-01T00:00:00Z","sessions":[]}`),
+		[]byte(`{"schemaVersion":2,"savedAt":"2026-09-01T00:00:00Z","sessions":[]}`),
 		0o600,
 	); writeErr != nil {
 		t.Fatal(writeErr)

@@ -85,7 +85,7 @@ export const LOADED_ROUTES: ApiRoutes = {
   '/api/v1/library/networks': fixtures.libraryNetworks,
   '/api/v1/library/drafts': [],
   '/api/v1/scenario/packs': [],
-  '/api/v1/scenario/profiles': [],
+  '/api/v1/scenario/profiles': { profiles: [] },
   '/api/v1/scenario/profiles/captured': [],
   [sessionResource('stats')]: fixtures.stats,
   [sessionResource('devices')]: fixtures.devices,

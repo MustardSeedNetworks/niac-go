@@ -4,15 +4,18 @@ package daemon
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
+	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
 
+	"github.com/MustardSeedNetworks/roots/pkg/fileformat"
+
 	"github.com/MustardSeedNetworks/niac-go/internal/hostradio"
 	"github.com/MustardSeedNetworks/niac-go/internal/logging"
+	"github.com/MustardSeedNetworks/niac-go/internal/storedfile"
 )
 
 const radioLedgerName = "radios.json"
@@ -66,7 +69,7 @@ func (l radioLedger) edit(change func([]hostradio.Link) []hostradio.Link) error 
 		}
 		return err
 	}
-	data, err := json.Marshal(radioLedgerRecord{Boot: hostradio.Boot(), Links: links})
+	data, err := storedfile.Format(1).Encode(radioLedgerRecord{Boot: hostradio.Boot(), Links: links})
 	if err != nil {
 		return err
 	}
@@ -92,9 +95,18 @@ func (l radioLedger) links() ([]hostradio.Link, error) {
 		return nil, err
 	}
 	var record radioLedgerRecord
-	if err = json.Unmarshal(data, &record); err != nil {
-		logging.Warningf("The record of Wi-Fi interfaces to bring up again cannot be read and is replaced: %v", err)
+	if err = storedfile.Format(1).Decode(data, &record); storedfile.Unreadable(err) {
+		aside, asideErr := fileformat.SetAside(root, radioLedgerName)
+		if asideErr != nil {
+			return nil, fmt.Errorf("%s cannot be set aside: %w", radioLedgerName, errors.Join(asideErr, err))
+		}
+		logging.Warningf("The record of Wi-Fi interfaces to bring up again (%s) is now %s: %v",
+			radioLedgerName, aside, err)
 		return nil, nil
+	}
+	if err != nil {
+		return nil, storedfile.Advise(filepath.Join(l.directory, radioLedgerName),
+			"NIAC no longer knows which Wi-Fi interfaces it took down. A restart of the computer brings them up", err)
 	}
 	if record.Boot != hostradio.Boot() {
 		return nil, nil

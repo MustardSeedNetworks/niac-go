@@ -12,6 +12,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/MustardSeedNetworks/roots/pkg/fileformat"
+
 	"github.com/MustardSeedNetworks/niac-go/internal/api/sse"
 )
 
@@ -221,8 +223,10 @@ func TestAlertPolicySurvivesRestart(t *testing.T) {
 
 func TestUnusableAlertPolicyIsReported(t *testing.T) {
 	for name, content := range map[string]string{
-		"damaged":         `{"packetsThreshold":`,
-		"private webhook": `{"packetsThreshold":5,"webhookUrl":"http://127.0.0.1/x"}`,
+		"damaged":         `{"format":1,"packetsThreshold":`,
+		"no number":       `{"packetsThreshold":5}`,
+		"a later version": `{"format":2,"rules":[]}`,
+		"private webhook": `{"format":1,"packetsThreshold":5,"webhookUrl":"http://127.0.0.1/x"}`,
 	} {
 		t.Run(name, func(t *testing.T) {
 			dataDir := t.TempDir()
@@ -239,14 +243,43 @@ func TestUnusableAlertPolicyIsReported(t *testing.T) {
 			if got := server.getAlertConfig(); got != (AlertConfig{}) {
 				t.Errorf("policy in force = %+v, want none", got)
 			}
-			if rec := callAlerts(server, http.MethodPut, `{"packetsThreshold":7}`); rec.Code != http.StatusOK {
-				t.Fatalf("PUT /alerts = %d: %s", rec.Code, rec.Body)
+			if _, err := SavedAlertWebhook(dataDir); err == nil {
+				t.Error("the support bundle is not told that the webhook is unknown")
 			}
-			if rec := callAlerts(server, http.MethodGet, ""); rec.Code != http.StatusOK {
-				t.Errorf("GET /alerts after saving again = %d: %s", rec.Code, rec.Body)
-			}
+			saveOverUnusablePolicy(t, server, dataDir, content)
 		})
 	}
+}
+
+func saveOverUnusablePolicy(t *testing.T, server *Server, dataDir, content string) {
+	t.Helper()
+	if rec := callAlerts(server, http.MethodPut, `{"packetsThreshold":7}`); rec.Code != http.StatusOK {
+		t.Fatalf("PUT /alerts = %d: %s", rec.Code, rec.Body)
+	}
+	kept := setAside(t, filepath.Join(dataDir, alertPolicyName), content)
+	if _, err := SavedAlertWebhook(dataDir); err == nil || !strings.Contains(err.Error(), kept) {
+		t.Errorf("the support bundle is told %v, want the kept file", err)
+	}
+	if rec := callAlerts(server, http.MethodPut, `{"packetsThreshold":8}`); rec.Code != http.StatusOK {
+		t.Fatalf("second PUT /alerts = %d: %s", rec.Code, rec.Body)
+	}
+	setAside(t, filepath.Join(dataDir, alertPolicyName), content) // and no second one
+	if rec := callAlerts(server, http.MethodGet, ""); rec.Code != http.StatusOK {
+		t.Errorf("GET /alerts after saving again = %d: %s", rec.Code, rec.Body)
+	}
+}
+
+// setAside returns the only file NIAC set aside beside path, which has to hold content.
+func setAside(t *testing.T, path, content string) string {
+	t.Helper()
+	asides, err := filepath.Glob(path + fileformat.UnreadMark + "*")
+	if err != nil || len(asides) != 1 {
+		t.Fatalf("set aside = %v, %v; want one file", asides, err)
+	}
+	if held, readErr := os.ReadFile(asides[0]); readErr != nil || string(held) != content {
+		t.Errorf("%s = %q, %v; want %q", asides[0], held, readErr, content)
+	}
+	return asides[0]
 }
 
 func TestAlertPolicyThatCannotBeSavedIsNotApplied(t *testing.T) {

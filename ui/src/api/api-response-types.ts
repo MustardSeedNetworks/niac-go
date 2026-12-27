@@ -401,6 +401,8 @@ export interface SimulationStatus {
   capture?: TrunkCaptureHealth;
   /** Daemon-wide, so present on the top-level status only — not per session. */
   capacity?: DaemonCapacity;
+  /** Run histories the daemon could not use and set aside; top-level status only. */
+  historyAside?: string[];
   /** The daemon's last attempt to restore saved sessions at startup. */
   recovery?: SimulationRecovery;
 }

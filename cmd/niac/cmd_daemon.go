@@ -417,11 +417,8 @@ func runDaemon(options *daemonOptions, info versionInfo) (err error) {
 	}
 
 	d, newErr := daemon.NewDaemon(cfg)
-	if errors.Is(newErr, daemon.ErrOperatorCertPair) || errors.Is(newErr, daemon.ErrStoragePath) {
-		return needsOperator(newErr)
-	}
 	if newErr != nil {
-		return fmt.Errorf("failed to create daemon: %w", newErr)
+		return startRefusal(fmt.Errorf("failed to create daemon: %w", newErr))
 	}
 
 	if startErr := d.Start(); startErr != nil {

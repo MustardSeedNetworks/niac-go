@@ -61,8 +61,9 @@ Include `Authorization: Bearer <token>` or append `?token=<token>` when authenti
 
 `GET /api/v1/scenario/packs` returns the versioned composer presets with their
 frozen manifests. The count is not restated here because it drifts: the packs
-themselves are the list, and `/api/v1/scenario/packs` is how to read it. `GET /api/v1/scenario/profiles` returns the
-role profiles used by the visual authoring flow. `POST
+themselves are the list, and `/api/v1/scenario/packs` is how to read it. `GET /api/v1/scenario/profiles` returns
+`profiles`, the role profiles used by the visual authoring flow, and `unread`, the
+files of captured profiles that this version cannot use. `POST
 /api/v1/scenario/generate` accepts camelCase sites, infrastructure counts,
 endpoint repeat counts, a domain, an SNMP community, and an attachment name. It
 returns portable YAML plus a manifest containing device, network, and link
@@ -326,6 +327,10 @@ route through the simulation. Once a session runs, `GET /api/v1/simulation`
 reports the same code under `warnings` when the interface has actually taken an
 address in that prefix, naming the address and how to remove it; it clears
 when the address is gone.
+
+`historyAside` in the same answer lists the files of earlier run histories that NIAC
+could not use and set aside, while they are there. See
+[Files of Another Version](DEPLOYMENT.md#files-of-another-version).
 
 ### Checkpointing a scenario
 

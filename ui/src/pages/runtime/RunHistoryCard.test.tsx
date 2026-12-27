@@ -13,6 +13,7 @@ import { renderWithResources as render } from '../../test/renderWithResources';
 import '../../i18n';
 import { RunHistoryCard } from './RunHistoryCard';
 
+const aside = vi.hoisted(() => ({ files: [] as string[] }));
 const fetchHistory = vi.fn<(before?: number) => Promise<HistoryRecord[]>>();
 
 vi.mock('../../api/client', () => ({
@@ -21,12 +22,16 @@ vi.mock('../../api/client', () => ({
 }));
 
 vi.mock('../../contexts/AppContext', () => ({
-  useAppState: () => useApiResource(() => fetchHistory(), ['history', null]),
+  useAppState: (key: string) => {
+    const history = useApiResource(() => fetchHistory(), ['history', null]);
+    return key === 'simStatus' ? { data: { historyAside: aside.files } } : history;
+  },
 }));
 
 describe('RunHistoryCard', () => {
   beforeEach(() => {
     fetchHistory.mockReset().mockResolvedValue([]);
+    aside.files = [];
   });
 
   it('renders a #recent-runs anchor on the Recent Runs card', async () => {
@@ -50,6 +55,24 @@ describe('RunHistoryCard', () => {
     );
 
     await waitFor(() => expect(scrollIntoView).toHaveBeenCalledWith({ behavior: 'smooth' }));
+  });
+
+  it('names an older history that was set aside, only while there is one', async () => {
+    const card = (
+      <MemoryRouter>
+        <RunHistoryCard />
+      </MemoryRouter>
+    );
+    const { rerender } = render(card);
+    await screen.findByText('Run history');
+    expect(screen.queryByTestId('history-aside')).not.toBeInTheDocument();
+    aside.files = ['/var/lib/niac/niac.db.unread-1'];
+    rerender(
+      <MemoryRouter>
+        <RunHistoryCard />
+      </MemoryRouter>,
+    );
+    expect(screen.getByTestId('history-aside')).toHaveTextContent('/var/lib/niac/niac.db.unread-1');
   });
 
   it('lists the runs the daemon recorded', async () => {

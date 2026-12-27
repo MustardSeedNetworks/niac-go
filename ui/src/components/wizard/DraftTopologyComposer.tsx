@@ -108,11 +108,13 @@ export function DraftTopologyComposer({
   const { t } = useTranslation('pages');
   const permission = useActionPermission('edit');
   const {
-    data: profiles,
+    data: catalog,
     error: profilesError,
     loading: profilesLoading,
     refetch: refetchProfiles,
   } = useApiResource(fetchScenarioProfiles, ['scenario-profiles']);
+  const profiles = catalog?.profiles;
+  const unread = catalog?.unread ?? [];
   const [busy, setBusy] = useState(false);
   // Why the daemon refused the last topology change; kept until the draft moves on.
   const failure = useActionFailure([draft.revision]);
@@ -377,6 +379,16 @@ export function DraftTopologyComposer({
           >
             {t('newSimWizard.topology.retry')}
           </Button>
+        </div>
+      )}
+      {unread.length > 0 && (
+        <div className="rounded-lg border border-status-warning/30 bg-status-warning/10 px-3 py-2">
+          <SmallText className="text-status-warning-strong">
+            {t('newSimWizard.topology.profilesUnread', {
+              count: unread.length,
+              files: unread.join(', '),
+            })}
+          </SmallText>
         </div>
       )}
       <div className="h-[36rem] overflow-hidden rounded-xl border border-surface-border bg-surface-base/50">

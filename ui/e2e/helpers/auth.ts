@@ -27,7 +27,7 @@ export const E2E_AUTH_HEADERS = { Authorization: `Bearer ${E2E_ADMIN_TOKEN}` } a
 /** What the daemon's token file holds for E2E_ADMIN_TOKEN: its digest. */
 export function tokenFileContent(): string {
   const sha256 = createHash('sha256').update(E2E_ADMIN_TOKEN).digest('hex');
-  return JSON.stringify({ tokens: [{ name: 'e2e', sha256, scope: 'admin' }] });
+  return JSON.stringify({ format: 1, tokens: [{ name: 'e2e', sha256, scope: 'admin' }] });
 }
 
 /**

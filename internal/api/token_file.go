@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/api/tokenstore"
+	"github.com/MustardSeedNetworks/niac-go/internal/storedfile"
 	"github.com/MustardSeedNetworks/niac-go/internal/tokenfile"
 )
 
@@ -31,6 +32,12 @@ type TokenFileResponse struct {
 
 // tokenFileState is what the server last made of the token file.
 type tokenFileState struct {
+	// reading is held from reading the file to noting what was read, so that an older
+	// content never replaces a newer one. It may wait for a disk; mu never does.
+	reading sync.Mutex
+	// read is tokenfile.ReadFile, unless a test sets it.
+	read func(path string) (tokenfile.File, error)
+	// mu guards the fields below.
 	mu sync.Mutex
 	// version is the content in use, zero when none is.
 	version [sha256.Size]byte
@@ -54,9 +61,10 @@ func (s *Server) handleAPITokens(w http.ResponseWriter, r *http.Request) {
 
 // initialTokenStore seeds the bearer-token store at construction time.
 // Precedence (matches the daemon flag help):
-//  1. cfg.TokenFile non-empty: load the JSON file. A file that does not load
-//     is an error Start returns: an operator who configured tokens never gets
-//     a daemon running without them, on any bind.
+//  1. cfg.TokenFile non-empty: load the JSON file. One that is missing or that
+//     other accounts can change is an error Start returns. One that this version
+//     cannot use is not: none of its tokens works, the file stays as it is, and
+//     the daemon says so.
 //  2. cfg.Token non-empty: a single read-write token.
 //  3. Neither: empty store. Browser sessions and the local CLI credential
 //     still authenticate; no request is let through without one.
@@ -70,8 +78,12 @@ func (s *Server) handleAPITokens(w http.ResponseWriter, r *http.Request) {
 func (s *Server) initialTokenStore(cfg ServerConfig) (*tokenstore.TokenStore, error) {
 	if cfg.TokenFile != "" {
 		file, err := tokenfile.ReadFile(cfg.TokenFile)
+		if storedfile.Refused(err) {
+			s.noteRefusedTokenFile(err)
+			return tokenstore.NewTokenStore(nil), nil
+		}
 		if err != nil {
-			return tokenstore.NewTokenStore(nil), fmt.Errorf("load the API token file %s: %w", cfg.TokenFile, err)
+			return tokenstore.NewTokenStore(nil), fmt.Errorf("load the API token file: %w", err)
 		}
 		tokens := s.acceptTokens(file)
 		if cfg.Token != "" {
@@ -116,9 +128,11 @@ func (s *Server) ReloadTokensFromFile() (int, error) {
 	if s.cfg.TokenFile == "" {
 		return 0, nil
 	}
+	s.tokenFile.reading.Lock()
+	defer s.tokenFile.reading.Unlock()
+	file, err := s.readTokenFile()
 	s.tokenFile.mu.Lock()
 	defer s.tokenFile.mu.Unlock()
-	file, err := tokenfile.ReadFile(s.cfg.TokenFile)
 	if err != nil {
 		s.refuseTokenFile(err)
 		return 0, err
@@ -128,10 +142,22 @@ func (s *Server) ReloadTokensFromFile() (int, error) {
 	return len(tokens), nil
 }
 
+func (s *Server) readTokenFile() (tokenfile.File, error) {
+	if s.tokenFile.read != nil {
+		return s.tokenFile.read(s.cfg.TokenFile)
+	}
+	return tokenfile.ReadFile(s.cfg.TokenFile)
+}
+
 // refuseTokenFile stops accepting the tokens of a file that does not load. The
 // caller holds tokenFile.mu.
 func (s *Server) refuseTokenFile(err error) {
 	s.SetTokens(nil)
+	s.noteRefusedTokenFile(err)
+}
+
+// noteRefusedTokenFile says in the log and in Settings why no token works.
+func (s *Server) noteRefusedTokenFile(err error) {
 	s.tokenFile.version, s.tokenFile.problem, s.tokenFile.unusable = [sha256.Size]byte{}, err.Error(), nil
 	s.logger.Error("The API token file does not load, so no API token is accepted until it does",
 		"event", "auth.token_file.refused", "file", s.cfg.TokenFile, "error", err)
@@ -157,9 +183,11 @@ func (s *Server) tokenFileLoop(ctx context.Context, every time.Duration) error {
 // file that does not load is refused only when the next check cannot load it
 // either: an editor that is saving it may have removed it or written half.
 func (s *Server) checkTokenFile() {
+	s.tokenFile.reading.Lock()
+	defer s.tokenFile.reading.Unlock()
+	file, err := s.readTokenFile()
 	s.tokenFile.mu.Lock()
 	defer s.tokenFile.mu.Unlock()
-	file, err := tokenfile.ReadFile(s.cfg.TokenFile)
 	missedBefore := s.tokenFile.missed
 	s.tokenFile.missed = err != nil
 	switch {

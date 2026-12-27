@@ -846,6 +846,8 @@
       "nativeVlan": "Native VLAN",
       "profile": "Device profile",
       "profileLoadError": "Device profiles could not be loaded.",
+      "profilesUnread_one": "{{count}} captured device profile cannot be used: a later version of NIAC wrote it, or it is damaged. File in the library: {{files}}",
+      "profilesUnread_other": "{{count}} captured device profiles cannot be used: a later version of NIAC wrote them, or they are damaged. Files in the library: {{files}}",
       "retry": "Retry",
       "saveLink": "Save link",
       "selectInterface": "Select a free interface",
@@ -1071,6 +1073,7 @@
       "selectedPrefix": "Selected:",
       "showDevices": "Show devices ({{total}})"
     },
+    "recentRunsAside": "An older run history could not be used, so NIAC began a new one. The old history is kept in: {{files}}. This message goes away when you move or delete every file named here.",
     "recentRunsDescription": "Past simulation runs the daemon recorded.",
     "recentRunsFailed": "Run history could not be read: {{error}}",
     "recentRunsTag": "History",

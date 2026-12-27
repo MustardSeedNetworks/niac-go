@@ -67,7 +67,7 @@ func TestParseFileSetsAsideWhatItCannotUse(t *testing.T) {
 		"the token itself": {`{"value":"` + removedToken + `","scope":"admin"}`, "entry 1 (sha256 must be"},
 	} {
 		t.Run(name, func(t *testing.T) {
-			file, err := tokenfile.ParseFile([]byte(`{"tokens":[` + tt.entry + `,` + good + `]}`))
+			file, err := tokenfile.ParseFile([]byte(`{"format":1,"tokens":[` + tt.entry + `,` + good + `]}`))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -166,7 +166,7 @@ func TestNarrow(t *testing.T) {
 	if _, missing, err := tokenfile.Narrow([]byte(unknown), mustEncode(t, admin)); err != nil || len(missing) != 1 {
 		t.Errorf("an unusable entry left out: missing %q, %v; want it named", missing, err)
 	}
-	for _, damaged := range [][2]string{{"{", `{"tokens":[]}`}, {`{"tokens":[]}`, "{"}} {
+	for _, damaged := range [][2]string{{"{", `{"format":1,"tokens":[]}`}, {`{"format":1,"tokens":[]}`, "{"}} {
 		if _, _, err := tokenfile.Narrow([]byte(damaged[0]), []byte(damaged[1])); err == nil {
 			t.Errorf("Narrow(%q, %q) accepted a damaged file", damaged[0], damaged[1])
 		}

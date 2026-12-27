@@ -19,6 +19,10 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+
+	"github.com/MustardSeedNetworks/roots/pkg/fileformat"
+
+	"github.com/MustardSeedNetworks/niac-go/internal/storedfile"
 )
 
 // The token file lists API tokens by name, scope and SHA-256 digest, never the
@@ -81,6 +85,8 @@ type File struct {
 	Unusable []Unusable `json:"-"`
 	// Version tells one content of the file from another.
 	Version [sha256.Size]byte `json:"-"`
+	// unnumbered is a file as versions before the number wrote it. Encode keeps it so.
+	unnumbered bool
 }
 
 // Unusable is an entry of the file that is none NIAC knows.
@@ -125,7 +131,7 @@ func ReadFile(path string) (File, error) {
 	}
 	file, err := ParseFile(raw)
 	if err != nil {
-		return File{}, fmt.Errorf("token file %q: %w", path, err)
+		return File{}, storedfile.Advise(path, "`niac token create` begins a new one", err)
 	}
 	file.Version = sha256.Sum256(raw)
 
@@ -144,15 +150,35 @@ func readAll(from io.Reader, path string) ([]byte, error) {
 	return raw, nil
 }
 
+// Format is the token file's number. An earlier version refuses a field it does not know,
+// since that may be a restriction. So every change to the file raises the number, and the
+// version that makes it hands an earlier one the form that one reads when an update is
+// taken back (updatepolicy.KeepTokenFile).
+func Format() fileformat.Format { return storedfile.Format(1) }
+
 // ParseFile decodes the content of a token file. An entry that is none NIAC knows
 // is set aside: refusing the file for it would keep the daemon, and an update to
 // a release that no longer knows it, from starting.
-func ParseFile(raw []byte) (File, error) {
+func ParseFile(raw []byte) (File, error) { return parse(raw, Format()) }
+
+// ParseOtherRelease is [ParseFile] for an update that is taken back: the version on its
+// other side may be one whose token file has no number yet.
+func ParseOtherRelease(raw []byte) (File, error) {
+	format := Format()
+	format.FirstUnnumbered = true
+	file, err := parse(raw, format)
+	_, strictErr := ParseFile(raw)
+	file.unnumbered = err == nil && strictErr != nil
+
+	return file, err
+}
+
+func parse(raw []byte, format fileformat.Format) (File, error) {
 	var held struct {
 		Tokens []json.RawMessage `json:"tokens"`
 	}
-	if err := json.Unmarshal(raw, &held); err != nil {
-		return File{}, fmt.Errorf("parse: %w", err)
+	if err := format.Decode(raw, &held); err != nil {
+		return File{}, err
 	}
 	var file File
 	for i, rawEntry := range held.Tokens {
@@ -249,10 +275,13 @@ func (f *File) dropUnusable(name string) bool {
 // Encode is the file as it is stored, less its unusable entries: other releases
 // refuse a file that has one.
 func (f *File) Encode() ([]byte, error) {
-	return encode(f.Tokens, nil)
+	format := Format()
+	format.FirstUnnumbered = f.unnumbered
+
+	return encode(format, f.Tokens, nil)
 }
 
-func encode(tokens []Entry, unusable []Unusable) ([]byte, error) {
+func encode(format fileformat.Format, tokens []Entry, unusable []Unusable) ([]byte, error) {
 	entries := make([]any, 0, len(tokens)+len(unusable))
 	for _, entry := range tokens {
 		entries = append(entries, entry)
@@ -260,23 +289,23 @@ func encode(tokens []Entry, unusable []Unusable) ([]byte, error) {
 	for _, entry := range unusable {
 		entries = append(entries, entry.raw)
 	}
-	raw, err := json.MarshalIndent(map[string]any{"tokens": entries}, "", "  ")
+	raw, err := format.Encode(map[string]any{"tokens": entries})
 	if err != nil {
 		return nil, fmt.Errorf("encode the token file: %w", err)
 	}
 
-	return append(raw, '\n'), nil
+	return raw, nil
 }
 
 // Narrow is the token file raw, less the tokens that by does not have and each
 // with the narrower of its two scopes, and the names of those only by has and of
 // raw's unusable entries, which are left out too.
 func Narrow(raw, by []byte) ([]byte, []string, error) {
-	file, err := ParseFile(raw)
+	file, err := ParseOtherRelease(raw)
 	if err != nil {
 		return nil, nil, err
 	}
-	other, err := ParseFile(by)
+	other, err := ParseOtherRelease(by)
 	if err != nil {
 		return nil, nil, err
 	}
