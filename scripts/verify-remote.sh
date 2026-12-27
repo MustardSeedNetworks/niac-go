@@ -19,6 +19,8 @@ rsync -az --delete \
 ssh "$host" sh -s -- "$dest" <<'EOF'
 set -eu
 cd "$1"
+# The shared checks look for the top of a repository.
+[ -d .git ] || git init -q
 make test-race
 (cd ui && npm ci)
 make test-e2e

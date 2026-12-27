@@ -114,6 +114,10 @@ func (s *Server) requireStepUp(next http.HandlerFunc) http.HandlerFunc {
 // audited as a scope denial; a missing or spent token only asks for the
 // password again.
 func (s *Server) refuseStepUp(w http.ResponseWriter, r *http.Request, err error) {
+	if errors.Is(err, session.ErrUnavailable) {
+		writeAPIError(w, r, errAccountUnreadable.WithCause(err))
+		return
+	}
 	if errors.Is(err, stepup.ErrBrowserOnly) {
 		authlog.Forbidden(r.Context(), s.logger, r, authlog.ReasonScope, s.clientIP(r), "")
 		writeAPIError(w, r, errStepUpBrowserOnly)
@@ -122,13 +126,13 @@ func (s *Server) refuseStepUp(w http.ResponseWriter, r *http.Request, err error)
 	writeAPIError(w, r, errStepUpRequired)
 }
 
-// requestSession is the session a request speaks for, if any.
-func (s *Server) requestSession(r *http.Request) (session.Claims, bool) {
+// requestSession is the session a request speaks for, or the reason there is
+// none.
+func (s *Server) requestSession(r *http.Request) (session.Claims, error) {
 	if s.account == nil {
-		return session.Claims{}, false
+		return session.Claims{}, session.ErrNoToken
 	}
-	claims, err := s.account.Sessions().AuthenticateRequest(r)
-	return claims, err == nil
+	return s.account.Sessions().AuthenticateRequest(r)
 }
 
 func isSafeMethod(method string) bool {

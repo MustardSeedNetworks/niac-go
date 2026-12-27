@@ -356,7 +356,7 @@ describe('AuthGate', () => {
       'Get-Content -LiteralPath',
     );
     // A Windows host's step runs in PowerShell as administrator, not a terminal.
-    expect(screen.getByTestId('recovery-token-command-shell')).toHaveTextContent(
+    expect(screen.getByTestId('recovery-token-command-where')).toHaveTextContent(
       'auth.hostCommand.powershellAdmin',
     );
     type('recovery-token', 'tok');

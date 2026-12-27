@@ -236,8 +236,12 @@ func (s *Server) handleChangePassword(w http.ResponseWriter, r *http.Request) {
 // requireBrowserSession is the caller's browser session, or a scope refusal
 // written for any other caller.
 func (s *Server) requireBrowserSession(w http.ResponseWriter, r *http.Request) (session.Claims, bool) {
-	claims, ok := s.requestSession(r)
-	if !ok || claims.Kind != session.KindBrowser {
+	claims, err := s.requestSession(r)
+	if errors.Is(err, session.ErrUnavailable) {
+		s.accountFailure(w, r, err)
+		return session.Claims{}, false
+	}
+	if err != nil || claims.Kind != session.KindBrowser {
 		authlog.Forbidden(r.Context(), s.logger, r, authlog.ReasonScope, s.clientIP(r), "")
 		writeAPIError(w, r, errStepUpBrowserOnly)
 		return session.Claims{}, false
