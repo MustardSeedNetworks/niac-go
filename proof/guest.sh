@@ -48,9 +48,13 @@ new_certificate() { # leaves both files in place at once, and prints the serial 
 	openssl x509 -in /etc/niac/pki/server.crt -noout -serial | cut -d= -f2
 }
 simulation() { # what the daemon says of the one session: running, not degraded, since when
-	curl -sk -H "Authorization: Bearer $(cat /var/lib/niac/.niac/cli/token)" https://127.0.0.1:8445/api/v1/simulation |
-		python3 -c 'import json, sys
-d = json.load(sys.stdin); print(d["running"], d.get("degraded", False), d["deviceCount"], d.get("startedAt"))'
+	python3 - <<'P'
+import json, ssl, urllib.request
+token = json.load(open("/var/lib/niac/.niac/cli/token"))["token"]
+ask = urllib.request.Request("https://127.0.0.1:8445/api/v1/simulation", headers={"Authorization": "Bearer " + token})
+[one] = json.load(urllib.request.urlopen(ask, context=ssl._create_unverified_context(), timeout=5))["sessions"]
+print("running" if one["running"] else "stopped", "degraded" if one.get("degraded") else "whole", one["deviceCount"], "devices since", one["startedAt"])
+P
 }
 
 check "the last release installs" install_package "$LAST"
@@ -113,7 +117,9 @@ for round in 1 2 3; do
 	check "round $round: the daemon got the signal" grep -q 'SIGHUP: token set rotated' <(journalctl -u niac --since "$since" --no-pager -o cat)
 	check "round $round: the process is the same" is "$(of_unit MainPID)" "$pid"
 	check "round $round: nothing was restarted" is "$(of_unit NRestarts)" 0
-	check "round $round: the simulation runs on since the same time" is "$(simulation)" "$before"
+	check "round $round: the simulation ran before" grep -q '^running whole 1 devices since 20' <<<"$before"
+	check "round $round: it runs on since the same time" is "$(simulation)" "$before"
+	check "round $round: niac status works with the new certificate" sh -c 'niac status --json >/tmp/status.json'
 	check "round $round: no ping was lost" grep -q ' 0% packet loss' /tmp/ping.log
 done
 echo "  simulation: $(simulation)"
