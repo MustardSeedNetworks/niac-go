@@ -8,14 +8,14 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/MustardSeedNetworks/niac-go/internal/fulldisk"
+	"github.com/MustardSeedNetworks/niac-go/internal/fulldisktest"
 	"github.com/MustardSeedNetworks/niac-go/internal/library"
 )
 
 // TestWalkFixRefusedWithoutOriginal covers #3670: a fix whose original could
 // not be kept logged a warning and overwrote the only copy.
 func TestWalkFixRefusedWithoutOriginal(t *testing.T) {
-	fulldisk.Run(t, func(full func(func())) {
+	fulldisktest.Run(t, func(full func(func())) {
 		server, _ := newTestServer(t)
 		lib, err := library.Open(t.TempDir())
 		if err != nil {

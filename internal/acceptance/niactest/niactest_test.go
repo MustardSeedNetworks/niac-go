@@ -4,7 +4,7 @@
 // tree's own build. It drives the binary named by NIAC_ACCEPTANCE_BINARY,
 // which is a release artifact; running it any other way would report a pass
 // the release had not earned.
-package harness_test
+package niactest_test
 
 import (
 	"context"
@@ -13,13 +13,13 @@ import (
 	"testing"
 	"time"
 
-	"github.com/MustardSeedNetworks/niac-go/internal/acceptance/harness"
+	"github.com/MustardSeedNetworks/niac-go/internal/acceptance/niactest"
 	"github.com/MustardSeedNetworks/niac-go/internal/cliclient"
 )
 
-func startDaemon(t *testing.T) *harness.Daemon {
+func startDaemon(t *testing.T) *niactest.Daemon {
 	t.Helper()
-	daemon, err := harness.Start(t.Context(), harness.Options{Root: t.TempDir()})
+	daemon, err := niactest.Start(t.Context(), niactest.Options{Root: t.TempDir()})
 	if err != nil {
 		t.Fatalf("start the released daemon: %v", err)
 	}

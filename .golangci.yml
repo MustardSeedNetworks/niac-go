@@ -589,10 +589,6 @@ linters:
       - path: 'internal/config/.*_test\.go'
         linters:
           - testpackage
-      # Device tests require access to simulator internals.
-      - path: 'internal/device/.*_test\.go'
-        linters:
-          - testpackage
       # API tests require access to handler internals.
       - path: 'internal/api/.*_test\.go'
         linters:
@@ -619,10 +615,6 @@ linters:
           - testpackage
       # Logging color codes are package-level constants (immutable after init).
       - path: 'internal/logging/colors\.go'
-        linters:
-          - gochecknoglobals
-      # Device random source is a package-level singleton.
-      - path: 'internal/device/random\.go'
         linters:
           - gochecknoglobals
       # SNMP MIB standard OIDs are package-level constants.

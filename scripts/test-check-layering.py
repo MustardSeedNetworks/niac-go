@@ -56,7 +56,7 @@ class LayeringTest(unittest.TestCase):
             "internal/api/tokenstore",
             "internal/daemon",
             "internal/cliclient",
-            "internal/acceptance/harness",
+            "internal/acceptance/niactest",
             "internal/wiretest",
             "cmd/niac",
         ):

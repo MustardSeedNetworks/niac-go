@@ -1,4 +1,4 @@
-// Package harness drives a shipped NIAC binary over its authenticated API.
+// Package niactest drives a shipped NIAC binary over its authenticated API.
 //
 // Every other test in this repository links the daemon into the test binary,
 // so none of them can see what the release actually ships: an embedded UI, the
@@ -6,7 +6,7 @@
 // exit behaviour all only exist in the built artifact. This package starts
 // that artifact as a subprocess and talks to it the way an operator's script
 // would.
-package harness
+package niactest
 
 import (
 	"context"
