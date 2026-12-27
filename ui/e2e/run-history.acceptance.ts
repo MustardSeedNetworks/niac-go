@@ -34,7 +34,9 @@ async function recordRun(request: APIRequestContext) {
   );
   expect(started.ok(), await started.text()).toBe(true);
   const stopped = await write(() =>
-    request.delete('/api/v1/simulation?sessionId=history-acceptance', { headers }),
+    request.delete('/api/v1/simulation?sessionId=history-acceptance&discardUnsaved=true', {
+      headers,
+    }),
   );
   expect(stopped.ok(), await stopped.text()).toBe(true);
 }

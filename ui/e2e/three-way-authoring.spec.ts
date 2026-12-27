@@ -52,9 +52,12 @@ async function startSession(request: APIRequestContext, configData: string) {
 async function stopSession(request: APIRequestContext) {
   const csrf = await request.get('/api/v1/csrf-token');
   const { token } = (await csrf.json()) as { token: string };
-  await request.delete(`/api/v1/simulation?sessionId=${encodeURIComponent(SESSION_ID)}`, {
-    headers: { 'X-Csrf-Token': token },
-  });
+  await request.delete(
+    `/api/v1/simulation?sessionId=${encodeURIComponent(SESSION_ID)}&discardUnsaved=true`,
+    {
+      headers: { 'X-Csrf-Token': token },
+    },
+  );
 }
 
 /**

@@ -501,9 +501,25 @@ type AttachmentPolicyController interface {
 	RemoveAttachment(policy AttachmentPolicy) error
 }
 
+// SessionEnder ends a session for good. StopSimulation and ForgetSavedSession
+// give up a scenario that is kept nowhere else. StopSavedSimulation and
+// ForgetSavedScenario return an UnsavedScenarioError for it and change nothing.
+type SessionEnder interface {
+	StopSimulation(sessionID string) error
+	StopSavedSimulation(sessionID string) error
+	// ForgetSavedSession drops a saved session that failed recovery. It
+	// returns ErrSavedSessionNotFound for an ID that is not one.
+	ForgetSavedSession(sessionID string) error
+	ForgetSavedScenario(sessionID string) error
+	// SessionScenario reads the scenario of a running session or of a saved one
+	// that failed recovery.
+	SessionScenario(sessionID string) (SessionScenario, error)
+}
+
 // DaemonController interface for daemon mode operations.
 type DaemonController interface {
 	AttachmentPolicyController
+	SessionEnder
 
 	PreflightSimulation(req SimulationRequest) (fabric.Report, error)
 	// SimulationAttachments names the logical attachments one prepared
@@ -513,11 +529,7 @@ type DaemonController interface {
 	// PinAttachmentClient fixes one client MAC to one pool port of a running
 	// session's attachment and restarts that session on it.
 	PinAttachmentClient(sessionID string, pin AttachmentPin) error
-	StopSimulation(sessionID string) error
 	SelectSimulation(sessionID string) error
-	// ForgetSavedSession drops a saved session that failed recovery. It
-	// returns ErrSavedSessionNotFound for an ID that is not one.
-	ForgetSavedSession(sessionID string) error
 	GetStatus() SimulationStatus
 }
 

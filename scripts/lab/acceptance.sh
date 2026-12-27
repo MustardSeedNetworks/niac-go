@@ -163,7 +163,7 @@ CURL+=(-H "X-CSRF-Token: $(csrf_token)")
 
 # A previous build's session under the same id has to go first; the daemon
 # refuses a duplicate session id and a stale session is not the thing under test.
-"${CURL[@]}" -X DELETE "${NIAC_URL}/api/v1/sessions/${pack}" -o /dev/null || true
+"${CURL[@]}" -X DELETE "${NIAC_URL}/api/v1/sessions/${pack}?discardUnsaved=true" -o /dev/null || true
 
 ver="$(version)"
 echo "generating ${pack} through the product API (${NIAC_URL})"

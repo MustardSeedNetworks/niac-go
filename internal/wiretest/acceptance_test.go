@@ -183,7 +183,7 @@ func TestReleasedBinaryCheckpointsMutatesAndResets(t *testing.T) {
 	}
 	awaitAcceptanceCPU(t, client, acceptanceCPUBaseline, daemon)
 
-	if err = daemon.Client.StopSimulation(ctx, acceptanceSession); err != nil {
+	if err = daemon.Client.StopSimulation(ctx, acceptanceSession, true); err != nil {
 		t.Fatalf("stop the session: %v\n%s", err, daemon.Log())
 	}
 	sessions, err := daemon.Client.Sessions(ctx)

@@ -105,7 +105,7 @@ fi
 grep -q blackhole <<<"$(tc qdisc show dev "$access_point")" || die "the host is not kept silent on $access_point"
 pass "the host is still kept silent there"
 
-sudo niac simulation stop air >/dev/null || die "the scenario did not stop"
+sudo niac simulation stop air --discard-unsaved >/dev/null || die "the scenario did not stop"
 ! grep -q 'Interface niac' <<<"$(iw dev)" || die "the access point outlived the stop"
 [ "$manager" = "$(systemctl show -p MainPID --value NetworkManager)" ] || die "NetworkManager was restarted"
 [ "$daemon" = "$(systemctl show -p MainPID --value niac)" ] || die "the daemon was restarted"

@@ -10,12 +10,20 @@ niac-simulation-stop - Stop one running scenario
 
 
 .SH DESCRIPTION
-Stop one managed scenario by its session ID without restarting the daemon.
+Stop one managed scenario by its session ID without restarting the daemon. A scenario that is not saved anywhere is not stopped without --save-as or --discard-unsaved.
 
 
 .SH OPTIONS
+\fB--discard-unsaved\fP[=false]
+	Go on even if the scenario is not saved anywhere; it is lost
+
+.PP
 \fB-h\fP, \fB--help\fP[=false]
 	help for stop
+
+.PP
+\fB--save-as\fP=""
+	Save the scenario in the library under this name first
 
 
 .SH OPTIONS INHERITED FROM PARENT COMMANDS
@@ -38,6 +46,7 @@ Stop one managed scenario by its session ID without restarting the daemon.
 .SH EXAMPLE
 .EX
   niac simulation stop clinic
+  niac simulation stop clinic --save-as clinic-changed
 .EE
 
 

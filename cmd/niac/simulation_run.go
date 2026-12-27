@@ -138,27 +138,66 @@ func runSimulationSelect(ctx context.Context, options *simulationCLIOptions, ses
 	return writeSimulationJSON(status)
 }
 
-func runSimulationStop(ctx context.Context, options *simulationCLIOptions, session string) error {
+// An unsavedCLIOptions says what happens to a scenario that is saved nowhere when its
+// session ends. Without either the daemon refuses to end it.
+type unsavedCLIOptions struct {
+	saveAs  string
+	discard bool
+}
+
+func (o *unsavedCLIOptions) save(ctx context.Context, client *cliclient.Client, session string) error {
+	if o.saveAs == "" {
+		return nil
+	}
+	problems, err := client.SaveSessionScenario(ctx, session, o.saveAs)
+	if err != nil {
+		return err
+	}
+	if _, err = fmt.Fprintf(os.Stdout, "Saved scenario %s as %s\n", session, o.saveAs); err != nil {
+		return err
+	}
+	if len(problems) == 0 {
+		return nil
+	}
+	lines := []string{"It has problems to fix before it can start:"}
+	for _, problem := range problems {
+		lines = append(lines, "  "+problem.Field+": "+problem.Reason)
+	}
+	_, err = fmt.Fprintln(os.Stdout, strings.Join(lines, "\n"))
+	return err
+}
+
+func runSimulationStop(
+	ctx context.Context, options *simulationCLIOptions, unsaved *unsavedCLIOptions, session string,
+) error {
 	client, err := simulationClient(options)
 	if err != nil {
 		return err
 	}
-	if err = client.StopSimulation(ctx, session); err != nil {
+	if err = unsaved.save(ctx, client, session); err != nil {
+		return err
+	}
+	if err = client.StopSimulation(ctx, session, unsaved.discard); err != nil {
 		return err
 	}
 	_, err = fmt.Fprintf(os.Stdout, "Stopped scenario %s\n", session)
 	return err
 }
 
-func runSimulationForget(ctx context.Context, options *simulationCLIOptions, session string) error {
+func runSimulationForget(
+	ctx context.Context, options *simulationCLIOptions, unsaved *unsavedCLIOptions, session string,
+) error {
 	client, err := simulationClient(options)
 	if err != nil {
 		return err
 	}
-	if err = client.ForgetSavedSession(ctx, session); err != nil {
+	if err = unsaved.save(ctx, client, session); err != nil {
 		return err
 	}
-	_, err = fmt.Fprintf(os.Stdout, "Forgot saved scenario %s\n", session)
+	if err = client.ForgetSavedSession(ctx, session, unsaved.discard); err != nil {
+		return err
+	}
+	_, err = fmt.Fprintf(os.Stdout, "Forgot scenario %s\n", session)
 	return err
 }
 

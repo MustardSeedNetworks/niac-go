@@ -10,6 +10,8 @@ import (
 	"sync"
 	"time"
 
+	"github.com/MustardSeedNetworks/roots/pkg/atomicfile"
+
 	"github.com/MustardSeedNetworks/niac-go/internal/scenario"
 	"github.com/MustardSeedNetworks/niac-go/internal/templates"
 )
@@ -213,7 +215,7 @@ func (l *Library) DuplicateExample(example, newName string) (string, error) {
 		return "", err
 	}
 	if newName != "" {
-		return l.saveExampleCopy(newName, data)
+		return l.SaveNew(newName, data)
 	}
 	// No name given: the first free of <example>-copy, -copy-2, -copy-3...,
 	// so Duplicate works every time it is pressed rather than only once.
@@ -223,23 +225,23 @@ func (l *Library) DuplicateExample(example, newName string) (string, error) {
 		if n > 1 {
 			candidate = fmt.Sprintf("%s-%d", base, n)
 		}
-		name, saveErr := l.saveExampleCopy(candidate, data)
-		if !errors.Is(saveErr, ErrAlreadyExists) && !errors.Is(saveErr, ErrReadOnlyExample) {
+		name, saveErr := l.SaveNew(candidate, data)
+		if !errors.Is(saveErr, ErrAlreadyExists) {
 			return name, saveErr
 		}
 	}
 	return "", fmt.Errorf("%w: %s through %s-%d", ErrAlreadyExists, base, base, maxDefaultCopies)
 }
 
-// saveExampleCopy writes data as the library network name, refusing a name
-// that is taken or belongs to a shipped example.
-func (l *Library) saveExampleCopy(name string, data []byte) (string, error) {
+// SaveNew writes data as the library network name, refusing a name
+// that is taken or belongs to a shipped example. It returns the name it used.
+func (l *Library) SaveNew(name string, data []byte) (string, error) {
 	trimmed, leaf, err := networkFilename(name)
 	if err != nil {
 		return "", err
 	}
 	if l.exampleOnly(trimmed) {
-		return "", fmt.Errorf("%w: %s", ErrReadOnlyExample, trimmed)
+		return "", fmt.Errorf("%w: %s", ErrAlreadyExists, trimmed)
 	}
 	if err = l.createNetworkExclusive(leaf, data); err != nil {
 		if errors.Is(err, ErrAlreadyExists) {
@@ -250,6 +252,8 @@ func (l *Library) saveExampleCopy(name string, data []byte) (string, error) {
 	return trimmed, nil
 }
 
+// createNetworkExclusive answers once the file and its name are on the disk: a session's own
+// copy of the scenario may go right after it.
 func (l *Library) createNetworkExclusive(leaf string, data []byte) error {
 	root, err := l.openNetworksRoot()
 	if err != nil {
@@ -257,20 +261,19 @@ func (l *Library) createNetworkExclusive(leaf string, data []byte) error {
 	}
 	defer func() { _ = root.Close() }()
 
-	file, err := root.OpenFile(leaf, os.O_WRONLY|os.O_CREATE|os.O_EXCL, libraryFileMode)
+	// The empty file takes the name, so the write replaces nothing else.
+	claim, err := root.OpenFile(leaf, os.O_WRONLY|os.O_CREATE|os.O_EXCL, libraryFileMode)
 	if errors.Is(err, os.ErrExist) {
 		return ErrAlreadyExists
 	}
 	if err != nil {
 		return fmt.Errorf("create network: %w", err)
 	}
-	_, writeErr := file.Write(data)
-	if closeErr := file.Close(); writeErr == nil {
-		writeErr = closeErr
+	if err = claim.Close(); err == nil {
+		err = atomicfile.WriteFileIn(root, leaf, data, libraryFileMode)
 	}
-	if writeErr != nil {
-		_ = root.Remove(leaf)
-		return fmt.Errorf("write network: %w", writeErr)
+	if err != nil {
+		return errors.Join(fmt.Errorf("write network: %w", err), root.Remove(leaf))
 	}
 	return nil
 }

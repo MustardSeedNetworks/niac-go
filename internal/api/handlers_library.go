@@ -130,6 +130,9 @@ type libraryNetworkUploadRequest struct {
 	// megabytes: sending it through the browser and back would only risk the
 	// body cap. Name is optional with CopyFrom and defaults to "<example>-copy".
 	CopyFrom string `json:"copyFrom,omitempty"`
+	// FromSession names a session whose scenario is saved instead, for the same
+	// reason. It never replaces a network.
+	FromSession string `json:"fromSession,omitempty"`
 }
 
 func (s *Server) handleLibraryNetworkUpload(w http.ResponseWriter, r *http.Request) {
@@ -139,6 +142,10 @@ func (s *Server) handleLibraryNetworkUpload(w http.ResponseWriter, r *http.Reque
 	}
 	if req.CopyFrom != "" {
 		s.handleLibraryExampleDuplicate(w, r, req)
+		return
+	}
+	if req.FromSession != "" {
+		s.handleSessionScenarioSave(w, r, req)
 		return
 	}
 	// The body cap covers worst-case JSON escaping; the YAML itself is bounded
@@ -184,10 +191,6 @@ func (s *Server) handleLibraryExampleDuplicate(
 		resolver().WriteJSON(w, r, http.StatusCreated, map[string]any{"success": true, "name": name})
 	case errors.Is(err, library.ErrNotFound):
 		writeAPIError(w, r, libraryRefusal(err, i18n.RefusedExampleMissing, req.CopyFrom, i18n.RefusedExampleNotCopied))
-	case errors.Is(err, library.ErrReadOnlyExample):
-		// The copy's name is taken by a shipped example.
-		writeAPIError(w, r,
-			i18n.RefusedNetworkNameTaken.Refuse(apierr.Conflict, apierr.Values{"name": req.Name}).WithField("name"))
 	default:
 		writeAPIError(w, r, libraryRefusal(err, i18n.RefusedNetworkMissing, req.Name, i18n.RefusedExampleNotCopied))
 	}

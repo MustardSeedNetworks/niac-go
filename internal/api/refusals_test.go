@@ -61,6 +61,7 @@ func englishOnly() []englishRefusal {
 		{in: "handleSessionNotifications", why: "the page asks only for devices it lists"},
 		{in: "handleSessionPins", says: "A re-pin needs", why: "the page offers only ports there are"},
 		{in: "handleSessionPins", says: "The client MAC address", why: "the page moves only clients it lists"},
+		{in: "handleSessionScenarioSave", says: "The scenario of a session", why: shape},
 		{in: "handleSetupComplete", says: "Choose whether updates", why: shape},
 		{in: "handleSimulationRecovery", says: "The scenario ID is not valid.", why: shape},
 		{in: "handleSimulationSelect", why: "no page selects a scenario in the daemon"},
@@ -74,6 +75,7 @@ func englishOnly() []englishRefusal {
 		{in: "radioNetworkRefusal", why: radios},
 		{in: "radioRefusal", why: radios},
 		{in: "requireIfMatch", why: "a header the page always sends"},
+		{in: "sessionScenario", says: "The scenario ID is not valid.", why: shape},
 		{in: "simulationRefusal", says: "A trunk binding needs", why: "the page starts no trunk without one"},
 	}
 }

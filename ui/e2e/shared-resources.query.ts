@@ -76,7 +76,10 @@ test('polls devices only where they are shown and clears previous-session data b
   } finally {
     release.resolve();
     for (const sessionId of started) {
-      const stop = await request.delete(`/api/v1/simulation?sessionId=${sessionId}`, { headers });
+      const stop = await request.delete(
+        `/api/v1/simulation?sessionId=${sessionId}&discardUnsaved=true`,
+        { headers },
+      );
       expect(stop.ok(), await stop.text()).toBe(true);
     }
   }

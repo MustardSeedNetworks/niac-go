@@ -142,25 +142,41 @@ func newSimulationSelectCommand(options *simulationCLIOptions) *cobra.Command {
 }
 
 func newSimulationStopCommand(options *simulationCLIOptions) *cobra.Command {
-	return &cobra.Command{
+	unsaved := &unsavedCLIOptions{}
+	command := &cobra.Command{
 		Use: "stop <session>", Short: "Stop one running scenario",
-		Long:    "Stop one managed scenario by its session ID without restarting the daemon.",
-		Example: "  niac simulation stop clinic", Args: cobra.ExactArgs(1),
+		Long: "Stop one managed scenario by its session ID without restarting the daemon. " +
+			"A scenario that is not saved anywhere is not stopped without --save-as or --discard-unsaved.",
+		Example: "  niac simulation stop clinic\n  niac simulation stop clinic --save-as clinic-changed",
+		Args:    cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			return runSimulationStop(cmd.Context(), options, args[0])
+			return runSimulationStop(cmd.Context(), options, unsaved, args[0])
 		},
 	}
+	addUnsavedFlags(command, unsaved)
+	return command
+}
+
+func addUnsavedFlags(command *cobra.Command, unsaved *unsavedCLIOptions) {
+	command.Flags().StringVar(&unsaved.saveAs, "save-as", "", "Save the scenario in the library under this name first")
+	command.Flags().BoolVar(&unsaved.discard, "discard-unsaved", false,
+		"Go on even if the scenario is not saved anywhere; it is lost")
+	command.MarkFlagsMutuallyExclusive("save-as", "discard-unsaved")
 }
 
 func newSimulationForgetCommand(options *simulationCLIOptions) *cobra.Command {
-	return &cobra.Command{
-		Use: "forget <session>", Short: "Forget a saved scenario that failed to restart",
-		Long: "Delete a saved scenario the daemon could not restore after a restart, for example because its " +
+	unsaved := &unsavedCLIOptions{}
+	command := &cobra.Command{
+		Use: "forget <session>", Short: "Forget a simulation that did not restart",
+		Long: "Forget a simulation the daemon could not restore after a restart, for example because its " +
 			"interface is unplugged, so it is no longer retried at every restart. Needs an admin-scoped token. " +
-			"A scenario that is running is stopped with 'simulation stop', not forgotten.",
+			"A scenario that is running is stopped with 'simulation stop', not forgotten. One that is not saved " +
+			"anywhere is not forgotten without --save-as or --discard-unsaved.",
 		Example: "  niac simulation forget modern", Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			return runSimulationForget(cmd.Context(), options, args[0])
+			return runSimulationForget(cmd.Context(), options, unsaved, args[0])
 		},
 	}
+	addUnsavedFlags(command, unsaved)
+	return command
 }

@@ -128,7 +128,7 @@ func TestDuplicateExampleRefusals(t *testing.T) {
 	}{
 		{"not an example", "no-such-example", "", library.ErrNotFound},
 		{"existing network is never replaced", "basic-network", "taken", library.ErrAlreadyExists},
-		{"another example's name is reserved", "basic-network", "hospital", library.ErrReadOnlyExample},
+		{"another example's name is reserved", "basic-network", "hospital", library.ErrAlreadyExists},
 		{"invalid name", "basic-network", "../escape", library.ErrInvalidName},
 	}
 	for _, tt := range tests {

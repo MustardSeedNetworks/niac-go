@@ -262,7 +262,7 @@ func TestSimulationLifecycleUsesDaemonRoutes(t *testing.T) {
 	if _, err = client.StartSimulation(context.Background(), request); err != nil {
 		t.Fatal(err)
 	}
-	if err = client.StopSimulation(context.Background(), "clinic"); err != nil {
+	if err = client.StopSimulation(context.Background(), "clinic", false); err != nil {
 		t.Fatal(err)
 	}
 	for index := range want {
@@ -290,7 +290,7 @@ func TestForgetSavedSessionUsesTheRecoveryRoute(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err = client.ForgetSavedSession(context.Background(), "modern one"); err != nil {
+	if err = client.ForgetSavedSession(context.Background(), "modern one", false); err != nil {
 		t.Fatal(err)
 	}
 	if want := "DELETE /api/v1/simulation/recovery?sessionId=modern+one csrf=csrf"; got != want {

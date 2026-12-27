@@ -40,7 +40,7 @@ Prometheus metrics share the daemon's HTTPS listener at `/metrics`; there is no 
 | `GET` | `/api/v1/topology` | Topology graph: links, and each node's name, type, IPs, protocols and pack site |
 | `GET` | `/api/v1/sessions` | Running simulation sessions a client can address |
 | `GET` | `/api/v1/sessions/{id}/{resource}` | One session's runtime state — see below |
-| `DELETE` | `/api/v1/sessions/{id}` | Stop that session |
+| `DELETE` | `/api/v1/sessions/{id}` | Stop that session. Answers `409` if its scenario is saved nowhere (see below) |
 | `GET` | `/api/v1/scenario/packs` | Versioned presentation presets (hospital, warehouse, manufacturing, campus, retail, service-provider) plus the `enterprise-scale` stress preset |
 | `GET` | `/api/v1/library/networks` | Library networks plus the scenarios shipped in the binary, listed with `source: example` (read-only; packs are generated on demand) |
 | `POST` | `/api/v1/library/networks` | Save a network, or `{"copyFrom": "<example>", "name": "<optional>"}` to save an editable copy of a shipped example |
@@ -221,6 +221,14 @@ POST /api/v1/sessions/{id}/checkpoints      save one under {"name": "..."}
 POST /api/v1/sessions/{id}/checkpoints/restore  return to {"name": "..."}
 DELETE /api/v1/sessions/{id}                stop that session
 ```
+
+A stop deletes the session's own copy of its scenario. If that is the only copy, because the
+scenario was started inline or changed while it ran, the stop answers `409` and the session keeps
+running. Save it first with `POST /api/v1/library/networks` and
+`{"name": "clinic-changed", "fromSession": "clinic"}`, or give it up with
+`?discardUnsaved=true`. The same holds for `DELETE /api/v1/simulation` and for
+`DELETE /api/v1/simulation/recovery`. `GET /api/v1/simulation/unsaved?sessionId=clinic` asks
+beforehand.
 
 Naming a session that is not running answers `404 not_found` rather
 than falling back to another session — a silent fallback is how one client

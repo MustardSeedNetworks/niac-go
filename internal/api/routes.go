@@ -586,6 +586,12 @@ func (s *Server) registerSimulationRoutes(reg *route.Registrar) {
 			Limiter:      limitWrite,
 			CSRF:         true,
 		},
+		{
+			Path:    "/api/v1/simulation/unsaved",
+			Handler: s.handleSimulationUnsaved,
+			Auth:    true,
+			Methods: []string{http.MethodGet},
+		},
 		// Forgetting deletes a saved session's persisted record: a destructive
 		// state change, so admin scope in addition to CSRF and the write limiter.
 		{

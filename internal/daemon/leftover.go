@@ -110,28 +110,41 @@ func (d *Daemon) savedSession(sessionID string) activeSimulationEntry {
 // runInUse reports whether a running or a saved session needs the files of run. Saved
 // sessions that cannot be read may need any.
 func (d *Daemon) runInUse(run sessionRun) bool {
+	needed, err := d.neededBesides("", run)
+	return needed || err != nil
+}
+
+// neededBesides reports whether a session other than except needs the files of run. It
+// fails when the saved sessions cannot be read.
+func (d *Daemon) neededBesides(except string, run sessionRun) (bool, error) {
 	needs := func(sessionID, generation, configPath string) bool {
+		if sessionID == except {
+			return false
+		}
 		other, inline := inlineRunAt(configPath)
 		return run == (sessionRun{sessionID, generation}) || inline && run == other
 	}
 	for _, sim := range d.sessions.sessions {
 		if needs(sim.SessionID, sim.runtimeGeneration, sim.ConfigPath) {
-			return true
+			return true, nil
 		}
 	}
 	if d.cfg.RecoveryPath == "" {
-		return false
+		return false, nil
 	}
 	state, err := readRecoveryState(d.cfg.RecoveryPath)
 	if err != nil {
-		return !errors.Is(err, fs.ErrNotExist)
+		if errors.Is(err, fs.ErrNotExist) {
+			err = nil
+		}
+		return false, err
 	}
 	for _, session := range state.Sessions {
 		if needs(session.Request.SessionID, session.Generation, session.Request.ConfigPath) {
-			return true
+			return true, nil
 		}
 	}
-	return false
+	return false, nil
 }
 
 // discardRun removes what a session leaves that the operator stopped or forgot. That
