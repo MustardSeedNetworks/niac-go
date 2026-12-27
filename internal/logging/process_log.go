@@ -5,14 +5,14 @@ import (
 	"os"
 	"sync"
 
-	"github.com/MustardSeedNetworks/niac-go/internal/logtail"
+	"github.com/MustardSeedNetworks/roots/pkg/logsetup"
 )
 
 // ProcessLog is where this process's own log goes: standard error, until a
 // service redirects it to a file. It also keeps the end of the log, for a
 // support bundle. The zero value is ready to use.
 type ProcessLog struct {
-	tail logtail.Tail
+	tail logsetup.Tail
 
 	mu  sync.Mutex
 	out io.Writer
