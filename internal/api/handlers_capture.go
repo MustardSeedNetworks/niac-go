@@ -80,6 +80,7 @@ func (s *Server) handleStandaloneCapture(w http.ResponseWriter, r *http.Request)
 }
 
 func (s *Server) handleStandaloneCaptureStart(w http.ResponseWriter, r *http.Request) {
+	allowSlowResponse(w)
 	var req CaptureRequest
 	if !decodeJSONStrict(w, r, &req, MaxRequestBodySize) {
 		return

@@ -351,6 +351,14 @@ func TestStartKeepsAnUnusableRecoveryFile(t *testing.T) {
 	}
 }
 
+// recoverActiveSimulation is the part of Start that brings the saved sessions
+// back.
+func (d *Daemon) recoverActiveSimulation() {
+	d.changes.Lock()
+	defer d.changes.Unlock()
+	d.recoverSavedSessionsLocked()
+}
+
 func recoveryTestDaemon(t *testing.T, recoveryPath string) *Daemon {
 	t.Helper()
 	daemon, newErr := NewDaemon(Config{

@@ -91,6 +91,7 @@ func (s *Server) handleSimulation(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleSimulationSelect(w http.ResponseWriter, r *http.Request) {
+	allowSlowResponse(w)
 	var req struct {
 		SessionID string `json:"sessionId"`
 	}
@@ -186,8 +187,8 @@ func validationErrorDetails(listErr *config.ListError) []apierr.Detail {
 	return details
 }
 
-// slowResponseTimeout is how long a request that compiles a scenario may take
-// to answer. The server's write timeout (httpWriteTimeout) suits ordinary
+// slowResponseTimeout is how long a request that compiles a scenario, or that
+// waits for the saved sessions to come back after a restart, may take to answer. The server's write timeout (httpWriteTimeout) suits ordinary
 // responses, but generating and checking a 300-device pack can outlast it on
 // a busy host, and a response cut off there reached the browser as a dropped
 // connection, reported as an unreachable daemon (#3393).
@@ -314,6 +315,7 @@ func writeManagedConfigPathError(w http.ResponseWriter, r *http.Request, err err
 // handleSimulationRecovery serves DELETE /api/v1/simulation/recovery?sessionId=<id>:
 // forget one saved session that failed recovery.
 func (s *Server) handleSimulationRecovery(w http.ResponseWriter, r *http.Request) {
+	allowSlowResponse(w)
 	if s.daemon == nil {
 		writeAPIError(w, r, errDaemonRequired)
 		return
@@ -350,6 +352,7 @@ func (s *Server) handleSimulationStop(w http.ResponseWriter, r *http.Request) {
 // It backs both spellings of stop: DELETE /api/v1/simulation?sessionId=<id>
 // and DELETE /api/v1/sessions/<id>. Callers validate the ID first.
 func (s *Server) stopSessionByID(w http.ResponseWriter, r *http.Request, sessionID string) {
+	allowSlowResponse(w)
 	if s.daemon == nil {
 		writeAPIError(w, r, errDaemonRequired)
 		return

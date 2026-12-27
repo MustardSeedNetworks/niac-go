@@ -32,6 +32,7 @@ type AttachmentPin struct {
 // handleSessionPins re-pins a client on the running session. Only that client
 // moves; the session, its binding and every other client stay as they are.
 func (s *Server) handleSessionPins(w http.ResponseWriter, r *http.Request, session sessionRuntime) {
+	allowSlowResponse(w)
 	if r.Method != http.MethodPost {
 		w.Header().Set("Allow", http.MethodPost)
 		methodNotAllowed(w, r)
