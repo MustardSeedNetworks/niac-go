@@ -5,7 +5,10 @@ import (
 	"net"
 	"strings"
 
+	"github.com/MustardSeedNetworks/roots/pkg/apierr"
+
 	"github.com/MustardSeedNetworks/niac-go/internal/devicestate"
+	"github.com/MustardSeedNetworks/niac-go/internal/i18n"
 )
 
 const (
@@ -80,8 +83,7 @@ func (v *Validator) validateWiFi(device *Device, prefix string, knownNames map[s
 	prefix += ".wifi"
 	v.validateWiFiController(device, prefix, knownNames)
 	if len(wifi.Radios) == 0 {
-		v.addError(prefix+".radios",
-			"a wifi block declares an access point, so it needs at least one radio")
+		v.addError(prefix+".radios", i18n.FoundWiFiRadiosMissing, nil)
 
 		return
 	}
@@ -107,10 +109,9 @@ func (v *Validator) validateWiFiController(device *Device, prefix string, knownN
 	switch {
 	case controller == "":
 	case controller == device.Name:
-		v.addError(prefix+".controller", "an access point cannot be its own controller")
+		v.addError(prefix+".controller", i18n.FoundWiFiControllerSelf, nil)
 	case !knownNames[controller]:
-		v.addError(prefix+".controller",
-			fmt.Sprintf("controller %q is not a device of this scenario", controller))
+		v.addError(prefix+".controller", i18n.FoundWiFiControllerUnknown, apierr.Values{"controller": controller})
 	}
 }
 
@@ -123,25 +124,22 @@ func (v *Validator) validateWiFiRadio(
 	v.validateWiFiRadioInterface(radio, prefix, radioInterfaces, claimed)
 
 	if ssid := len(radio.SSID); ssid == 0 || ssid > maxSSIDOctets {
-		v.addError(prefix+".ssid", fmt.Sprintf(
-			"SSID must be 1 to %d octets, got %d", maxSSIDOctets, ssid))
+		v.addError(prefix+".ssid", i18n.FoundSSIDLength, apierr.Values{"limit": maxSSIDOctets, "octets": ssid})
 	}
 
 	if address, err := net.ParseMAC(radio.BSSID); err != nil {
-		v.addError(prefix+".bssid",
-			fmt.Sprintf("BSSID %q is not a MAC address", radio.BSSID))
+		v.addError(prefix+".bssid", i18n.FoundBSSIDInvalid, apierr.Values{"bssid": radio.BSSID})
 	} else if address[0]&1 == 1 {
-		v.addError(prefix+".bssid", fmt.Sprintf(
-			"BSSID %s is a group address; a radio answers on its own unicast MAC",
-			radio.BSSID))
+		v.addError(prefix+".bssid", i18n.FoundBSSIDGroupAddress, apierr.Values{"bssid": radio.BSSID})
 	}
 
 	v.validateWiFiRadioChannel(radio, prefix)
 
 	if radio.TxPowerDBM < devicestate.MinRadioTxPowerDBM || radio.TxPowerDBM > devicestate.MaxRadioTxPowerDBM {
-		v.addError(prefix+".tx_power_dbm", fmt.Sprintf(
-			"transmit power must be between %d and %d dBm, got %d",
-			devicestate.MinRadioTxPowerDBM, devicestate.MaxRadioTxPowerDBM, radio.TxPowerDBM))
+		v.addError(prefix+".tx_power_dbm", i18n.FoundWiFiPowerOutOfRange,
+			apierr.Values{
+				"min": devicestate.MinRadioTxPowerDBM, "max": devicestate.MaxRadioTxPowerDBM, "power": radio.TxPowerDBM,
+			})
 	}
 
 	for index := range radio.Clients {
@@ -153,21 +151,18 @@ func (v *Validator) validateWiFiClient(client *WiFiClient, prefix string) {
 	v.validateWiFiClientAddress(client, prefix)
 
 	if client.AssociatedSeconds < 1 {
-		v.addError(prefix+".associated_seconds", fmt.Sprintf(
-			"a station that is associated has been so for at least a second, got %d",
-			client.AssociatedSeconds))
+		v.addError(prefix+".associated_seconds", i18n.FoundStationAssociationTooShort,
+			apierr.Values{"seconds": client.AssociatedSeconds})
 	}
 
 	if client.SignalDBM < minClientSignalDBM || client.SignalDBM > maxClientSignalDBM {
-		v.addError(prefix+".signal_dbm", fmt.Sprintf(
-			"signal strength must be between %d and %d dBm, got %d",
-			minClientSignalDBM, maxClientSignalDBM, client.SignalDBM))
+		v.addError(prefix+".signal_dbm", i18n.FoundStationSignalOutOfRange,
+			apierr.Values{"min": minClientSignalDBM, "max": maxClientSignalDBM, "signal": client.SignalDBM})
 	}
 
 	if client.SignalQualityPct < 1 || client.SignalQualityPct > maxSignalQualityPct {
-		v.addError(prefix+".signal_quality_pct", fmt.Sprintf(
-			"signal quality is a percentage of 1 to %d, got %d",
-			maxSignalQualityPct, client.SignalQualityPct))
+		v.addError(prefix+".signal_quality_pct", i18n.FoundStationQualityOutOfRange,
+			apierr.Values{"limit": maxSignalQualityPct, "percent": client.SignalQualityPct})
 	}
 }
 
@@ -175,17 +170,14 @@ func (v *Validator) validateWiFiClientAddress(client *WiFiClient, prefix string)
 	address, err := net.ParseMAC(client.MAC)
 	switch {
 	case err != nil:
-		v.addError(prefix+".mac",
-			fmt.Sprintf("MAC %q is not a MAC address", client.MAC))
+		v.addError(prefix+".mac", i18n.FoundStationMACInvalid, apierr.Values{"mac": client.MAC})
 	case address[0]&1 == 1:
-		v.addError(prefix+".mac", fmt.Sprintf(
-			"MAC %s is a group address; a station associates from its own unicast MAC",
-			client.MAC))
+		v.addError(prefix+".mac", i18n.FoundStationMACGroupAddress, apierr.Values{"mac": client.MAC})
 	}
 
 	if ip := net.ParseIP(client.IPAddress); ip == nil || ip.To4() == nil {
-		v.addError(prefix+".ip_address", fmt.Sprintf(
-			"IP address %q is not an IPv4 address", client.IPAddress))
+		v.addError(prefix+".ip_address", i18n.FoundStationAddressNotIPv4,
+			apierr.Values{"address": client.IPAddress})
 	}
 }
 
@@ -198,17 +190,15 @@ func (v *Validator) validateWiFiRadioInterface(
 	isRadio, exists := radioInterfaces[radio.Interface]
 	switch {
 	case !exists:
-		v.addError(prefix+".interface", fmt.Sprintf(
-			"device has no interface %q", radio.Interface))
+		v.addError(prefix+".interface", i18n.FoundRadioInterfaceMissing,
+			apierr.Values{"interface": radio.Interface})
 	case !isRadio:
-		v.addError(prefix+".interface", fmt.Sprintf(
-			"interface %q is not of type %s, so it has no radio to configure",
-			radio.Interface, wifiRadioInterfaceType))
+		v.addError(prefix+".interface", i18n.FoundRadioInterfaceNotWiFi,
+			apierr.Values{"interface": radio.Interface, "type": wifiRadioInterfaceType})
 	default:
 		if first, taken := claimed[radio.Interface]; taken {
-			v.addError(prefix+".interface", fmt.Sprintf(
-				"interface %q already carries the radio at index %d",
-				radio.Interface, first))
+			v.addError(prefix+".interface", i18n.FoundRadioInterfaceTaken,
+				apierr.Values{"interface": radio.Interface, "index": first})
 		}
 	}
 	if _, taken := claimed[radio.Interface]; !taken {
@@ -219,16 +209,14 @@ func (v *Validator) validateWiFiRadioInterface(
 func (v *Validator) validateWiFiRadioChannel(radio *WiFiRadio, prefix string) {
 	limits, known := wifiChannelRange(radio.Band)
 	if !known {
-		v.addError(prefix+".band", fmt.Sprintf(
-			"band must be one of %s, got %q",
-			strings.Join(WiFiBands(), ", "), radio.Band))
+		v.addError(prefix+".band", i18n.FoundRadioBandUnknown,
+			apierr.Values{"bands": strings.Join(WiFiBands(), ", "), "band": radio.Band})
 
 		return
 	}
 	if radio.Channel < limits.first || radio.Channel > limits.last {
-		v.addError(prefix+".channel", fmt.Sprintf(
-			"channel %d is outside the %s band's numbering (%d-%d)",
-			radio.Channel, radio.Band, limits.first, limits.last))
+		v.addError(prefix+".channel", i18n.FoundRadioChannelOutOfRange,
+			apierr.Values{"channel": radio.Channel, "band": radio.Band, "first": limits.first, "last": limits.last})
 	}
 }
 
@@ -260,7 +248,7 @@ func (v *Validator) claimBSSID(device *Device, radio int, owners map[string]stri
 	key := address.String()
 	field := fmt.Sprintf("%s.wifi.radios[%d].bssid", device.Name, radio)
 	if owner, taken := owners[key]; taken {
-		v.addError(field, fmt.Sprintf("BSSID %s is already a radio of %s", key, owner))
+		v.addError(field, i18n.FoundBSSIDTwice, apierr.Values{"bssid": key, "device": owner})
 
 		return
 	}
@@ -295,8 +283,7 @@ func (v *Validator) claimStations(device *Device, radio int, owners map[string]s
 		key := address.String()
 		field := fmt.Sprintf("%s.wifi.radios[%d].clients[%d]", device.Name, radio, index)
 		if owner, taken := owners[key]; taken {
-			v.addError(field+".mac", fmt.Sprintf(
-				"station %s is already associated at %s; a station is on one radio at a time", key, owner))
+			v.addError(field+".mac", i18n.FoundStationTwice, apierr.Values{"mac": key, "place": owner})
 
 			continue
 		}

@@ -1,3 +1,6 @@
+import { mkdir, writeFile } from 'node:fs/promises';
+import { resolve } from 'node:path';
+import { setLanguage } from '@mustardseednetworks/ui-shared/e2e/languageLayout';
 import { expect, type Page, test } from '@playwright/test';
 import { withIsolatedDaemon } from './isolated-daemon';
 
@@ -13,6 +16,29 @@ async function prepare(page: Page, iface: string, pick: (page: Page) => Promise<
   await pick(page);
   await expect(page.getByTestId('wizard-preflight-check')).toBeEnabled();
   await page.getByTestId('wizard-preflight-check').click();
+}
+
+/**
+ * A scenario whose file is changed after the page has listed it. The list offers
+ * only scenarios that can start, so one that was wrong before cannot be picked.
+ */
+function changedOnDisk(changed: string) {
+  let file = '';
+  return {
+    save: async (root: string) => {
+      const networks = resolve(root, 'library', 'networks');
+      await mkdir(networks, { recursive: true });
+      file = resolve(networks, 'office.yaml');
+      await writeFile(
+        file,
+        'devices: [{name: desk-1, type: router, mac: "02:00:00:00:d1:01", ips: ["192.0.2.1"]}]\n',
+      );
+    },
+    pick: async (page: Page) => {
+      await page.getByTestId('start-panel-scenario').selectOption('office');
+      await writeFile(file, changed);
+    },
+  };
 }
 
 const basicNetwork = (page: Page) =>
@@ -117,5 +143,28 @@ test('starting a scenario that is already running says which and how to stop it'
       expect(status.sessionId).toBe('default');
     },
     'e2e-dry-run0=direct',
+  );
+});
+
+test('a scenario with a wrong setting says which in the language of the page', async ({
+  page,
+  request,
+}) => {
+  const office = changedOnDisk(`devices:
+  - {name: desk-1, type: router, mac: "02:00:00:00:d1:01", ips: ["192.0.2.1"]}
+  - {name: desk-2, type: router, mac: "02:00:00:00:d1:01", ips: ["192.0.2.2"]}
+`);
+  await setLanguage(page, 'niac-language', 'es');
+  await withIsolatedDaemon(
+    request,
+    async (baseURL) => {
+      await page.goto(`${baseURL}/runtime`);
+      await prepare(page, 'e2e-dry-run0', office.pick);
+      await expect(page.getByTestId('wizard-preflight-error')).toContainText(
+        'dirección MAC 02:00:00:00:d1:01 repetida',
+      );
+    },
+    'e2e-dry-run0=direct',
+    office.save,
   );
 });

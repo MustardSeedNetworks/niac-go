@@ -4,7 +4,10 @@ import (
 	"fmt"
 	"net"
 
+	"github.com/MustardSeedNetworks/roots/pkg/apierr"
+
 	"github.com/MustardSeedNetworks/niac-go/internal/converter"
+	"github.com/MustardSeedNetworks/niac-go/internal/i18n"
 )
 
 func (v *Validator) validateDHCPv4(cfg *DHCPConfig, prefix string) {
@@ -12,22 +15,16 @@ func (v *Validator) validateDHCPv4(cfg *DHCPConfig, prefix string) {
 		return
 	}
 	if !converter.ValidDHCPv4Mask(cfg.SubnetMask) {
-		v.addError(prefix+".subnet_mask", "must be a contiguous IPv4 subnet mask")
+		v.addError(prefix+".subnet_mask", i18n.FoundSubnetMaskInvalid, nil)
 	}
 	if !converter.ValidDHCPv4Pool(cfg.PoolStart, cfg.PoolEnd) {
-		v.addError(
-			prefix+".pool_end",
-			fmt.Sprintf(
-				"pool endpoints must be paired IPv4 addresses in ascending order with at most %d addresses",
-				converter.MaxDHCPv4PoolSize,
-			),
-		)
+		v.addError(prefix+".pool_end", i18n.FoundDHCPPoolInvalid, apierr.Values{"limit": converter.MaxDHCPv4PoolSize})
 	}
 	for field, address := range map[string]net.IP{
 		"router": cfg.Router, "server_identifier": cfg.ServerIdentifier, "next_server_ip": cfg.NextServerIP,
 	} {
 		if address != nil && address.To4() == nil {
-			v.addError(prefix+"."+field, "must be an IPv4 address")
+			v.addError(prefix+"."+field, i18n.FoundNotIPv4, nil)
 		}
 	}
 	v.validateDHCPv4Addresses(cfg, prefix)
@@ -39,13 +36,13 @@ func (v *Validator) validateDHCPv4Addresses(cfg *DHCPConfig, prefix string) {
 	} {
 		for index, address := range addresses {
 			if address.To4() == nil {
-				v.addError(fmt.Sprintf("%s.%s[%d]", prefix, field, index), "must be an IPv4 address")
+				v.addError(fmt.Sprintf("%s.%s[%d]", prefix, field, index), i18n.FoundNotIPv4, nil)
 			}
 		}
 	}
 	for index, lease := range cfg.ClientLeases {
 		if lease.ClientIP.To4() == nil {
-			v.addError(fmt.Sprintf("%s.client_leases[%d].client_ip", prefix, index), "must be an IPv4 address")
+			v.addError(fmt.Sprintf("%s.client_leases[%d].client_ip", prefix, index), i18n.FoundNotIPv4, nil)
 		}
 	}
 }
@@ -56,14 +53,12 @@ func (v *Validator) validateDHCPv4Addresses(cfg *DHCPConfig, prefix string) {
 func (v *Validator) validateDHCPRelayNeedsNetworks(cfg *Config) {
 	check := func(device *Device, prefix string) {
 		if device.DHCPConfig != nil && len(device.DHCPConfig.Scopes) > 0 {
-			v.addError(prefix+".dhcp.scopes", "relayed DHCP scopes need routed networks")
+			v.addError(prefix+".dhcp.scopes", i18n.FoundDHCPScopesNeedNetworks, nil)
 		}
 		for i, iface := range device.Interfaces {
 			if iface.DHCPRelay != "" {
-				v.addError(
-					fmt.Sprintf("%s.interfaces[%d].dhcp_relay", prefix, i),
-					"a DHCP relay needs routed networks",
-				)
+				v.addError(fmt.Sprintf("%s.interfaces[%d].dhcp_relay", prefix, i), i18n.FoundDHCPRelayNeedsNetworks,
+					nil)
 			}
 		}
 	}

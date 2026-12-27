@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"strings"
+
+	"github.com/MustardSeedNetworks/roots/pkg/apierr"
 )
 
 // ErrorSeverity represents the severity level of a configuration error.
@@ -30,6 +32,9 @@ type Error struct {
 	Got        string        `json:"got,omitempty"`        // Actual value/type received
 	Suggestion string        `json:"suggestion,omitempty"` // Fix suggestion
 	Severity   ErrorSeverity `json:"severity"`             // Error severity
+
+	// Text names Message by its code, for a page that words it in another language.
+	Text *apierr.Text `json:"-"`
 }
 
 // NewConfigError creates a new configuration error.

@@ -1,5 +1,11 @@
 package config
 
+import (
+	"github.com/MustardSeedNetworks/roots/pkg/apierr"
+
+	"github.com/MustardSeedNetworks/niac-go/internal/i18n"
+)
+
 // Validation of the identity services in types_identity.go.
 
 // maxSIPUserAgentLength bounds the header a response carries; real handsets
@@ -15,8 +21,7 @@ func (v *Validator) validateSIP(device *Device, prefix string) {
 		return
 	}
 	if !validSIPUserAgent(sip.UserAgent) {
-		v.addError(prefix+".sip.user_agent",
-			"SIP user_agent must be printable US-ASCII of at most 128 characters, such as Cisco-CP8841/12.8.1")
+		v.addError(prefix+".sip.user_agent", i18n.FoundSIPUserAgentInvalid, nil)
 	}
 }
 
@@ -44,12 +49,10 @@ func (v *Validator) validateONVIF(device *Device, prefix string) {
 		return
 	}
 	if !validONVIFScope(onvif.Name) {
-		v.addError(prefix+".onvif.name",
-			"ONVIF name must be printable US-ASCII of at most 64 characters, such as AXIS P3265-LVE")
+		v.addError(prefix+".onvif.name", i18n.FoundONVIFNameInvalid, nil)
 	}
 	if !validONVIFScope(onvif.Hardware) {
-		v.addError(prefix+".onvif.hardware",
-			"ONVIF hardware must be printable US-ASCII of at most 64 characters, such as P3265-LVE")
+		v.addError(prefix+".onvif.hardware", i18n.FoundONVIFHardwareInvalid, nil)
 	}
 }
 
@@ -69,10 +72,7 @@ func (v *Validator) validateJetDirect(device *Device, prefix string) {
 		return
 	}
 	if !validPJLID(jetDirect.PJLID) {
-		v.addError(
-			prefix+".jetdirect.pjl_id",
-			"PJL pjl_id must be printable US-ASCII without double quotes, at most 64 characters, such as HP LaserJet MFP M634",
-		)
+		v.addError(prefix+".jetdirect.pjl_id", i18n.FoundPJLIDInvalid, nil)
 	}
 }
 
@@ -102,7 +102,8 @@ func (v *Validator) validateModbus(device *Device, prefix string) {
 		{"input_registers", modbus.InputRegisters},
 	} {
 		if registers.count < 0 || registers.count > MaxModbusRegisters {
-			v.addError(prefix+".modbus."+registers.field, "Modbus "+registers.field+" must be between 0 and 65536")
+			v.addError(prefix+".modbus."+registers.field, i18n.FoundModbusRegistersOutOfRange,
+				apierr.Values{"registers": registers.field, "limit": MaxModbusRegisters})
 		}
 	}
 }
@@ -115,8 +116,7 @@ func (v *Validator) validateEtherNetIP(device *Device, prefix string) {
 		return
 	}
 	if !validEtherNetIPProductName(enip.ProductName) {
-		v.addError(prefix+".ethernet_ip.product_name",
-			"EtherNet/IP product_name must be 1 to 32 printable ASCII characters")
+		v.addError(prefix+".ethernet_ip.product_name", i18n.FoundEtherNetIPNameInvalid, nil)
 	}
 }
 

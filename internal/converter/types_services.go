@@ -1,11 +1,13 @@
 package converter
 
 import (
-	"fmt"
 	"regexp"
 	"strings"
 
+	"github.com/MustardSeedNetworks/roots/pkg/apierr"
 	"github.com/invopop/jsonschema"
+
+	"github.com/MustardSeedNetworks/niac-go/internal/i18n"
 )
 
 // SSHConfig enables authenticated vendor-like command sessions.
@@ -41,16 +43,15 @@ func CheckSSHEnv(name string) error {
 	}
 	suggested := SSHEnvPrefix + strings.TrimPrefix(name, "NIAC_")
 	if name == "" || !sshEnv.MatchString(suggested) {
-		return fmt.Errorf("ssh.password_env must name an environment variable that starts with %s", SSHEnvPrefix)
+		return i18n.FoundSSHEnvMissing.Err(nil, apierr.Values{"prefix": SSHEnvPrefix})
 	}
 	if name == "NIAC_API_TOKEN" {
-		return fmt.Errorf("ssh.password_env is %s, the daemon's own API token: give the device a password of its "+
-			"own in a new variable, such as %sPASSWORD, in the daemon's environment and name that here",
-			name, SSHEnvPrefix)
+		return i18n.FoundSSHEnvOfDaemon.Err(nil,
+			apierr.Values{"name": name, "suggested": SSHEnvPrefix + "PASSWORD"})
 	}
 
-	return fmt.Errorf("ssh.password_env is %s, and its name must start with %s: put the password in a new "+
-		"variable, such as %s, in the daemon's environment and name that here", name, SSHEnvPrefix, suggested)
+	return i18n.FoundSSHEnvNotAllowed.Err(nil,
+		apierr.Values{"name": name, "prefix": SSHEnvPrefix, "suggested": suggested})
 }
 
 // JSONSchemaExtend makes username and password_env a pair: a login needs both.

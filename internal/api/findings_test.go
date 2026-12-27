@@ -191,20 +191,28 @@ func TestFindingsCarryTheirValues(t *testing.T) {
 	}
 }
 
-// findingMade reads i18n.FoundX.At(field, values), i18n.FoundX.Err(kind, values) and
-// found(i18n.FoundX, values).
+// findingMade reads i18n.FoundX.At(field, values), i18n.FoundX.Err(kind, values),
+// found(i18n.FoundX, values) and v.addError(field, i18n.FoundX, values).
 func findingMade(call *ast.CallExpr) (string, ast.Expr, bool) {
-	if len(call.Args) != 2 {
+	if len(call.Args) < 2 {
 		return "", nil, false
 	}
+	values := call.Args[len(call.Args)-1]
 	if fn, ok := call.Fun.(*ast.Ident); ok && fn.Name == "found" {
 		name, constant := selects(call.Args[0], "i18n")
-		return name, call.Args[1], constant
+		return name, values, constant
 	}
 	method, ok := call.Fun.(*ast.SelectorExpr)
-	if !ok || method.Sel.Name != "At" && method.Sel.Name != "Err" {
+	if !ok {
 		return "", nil, false
 	}
-	name, constant := selects(method.X, "i18n")
-	return name, call.Args[1], constant
+	switch method.Sel.Name {
+	case "At", "Err":
+		name, constant := selects(method.X, "i18n")
+		return name, values, constant
+	case "addError":
+		name, constant := selects(call.Args[1], "i18n")
+		return name, values, constant
+	}
+	return "", nil, false
 }

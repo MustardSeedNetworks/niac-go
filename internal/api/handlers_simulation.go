@@ -181,7 +181,9 @@ func preflightErrorDetails(err error) []apierr.Detail {
 func validationErrorDetails(listErr *config.ListError) []apierr.Detail {
 	details := make([]apierr.Detail, 0, len(listErr.Errors))
 	for _, e := range listErr.Errors {
-		details = append(details, detailAt(e.Field, e.Message, e.Line, e.Column))
+		detail := detailAt(e.Field, e.Message, e.Line, e.Column)
+		detail.Text = e.Text
+		details = append(details, detail)
 	}
 
 	return details
