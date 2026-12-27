@@ -46,6 +46,10 @@ func appendEnabledProtocols(dev *config.Device, protocols []string) []string {
 		protocols = append(protocols, "CDP")
 	}
 
+	if dev.DHCPv6Config != nil && dev.DHCPv6Config.Enabled {
+		protocols = append(protocols, "DHCPv6")
+	}
+
 	if dev.NetBIOSConfig != nil && dev.NetBIOSConfig.Enabled {
 		protocols = append(protocols, "NetBIOS")
 	}
@@ -156,12 +160,29 @@ func buildDHCPResponse(dev *config.Device) *DHCPResponse {
 		resp.Router = dev.DHCPConfig.Router.String()
 	}
 
-	resp.DomainNameServers = make([]string, 0, len(dev.DHCPConfig.DomainNameServers))
-	for _, dns := range dev.DHCPConfig.DomainNameServers {
-		resp.DomainNameServers = append(resp.DomainNameServers, dns.String())
-	}
+	resp.DomainNameServers = ipAddressesToStrings(dev.DHCPConfig.DomainNameServers)
 
 	return resp
+}
+
+func buildDHCPv6Response(dev *config.Device) *DHCPv6Response {
+	cfg := dev.DHCPv6Config
+	if cfg == nil {
+		return nil
+	}
+	pools := make([]DHCPv6PoolResponse, 0, len(cfg.Pools))
+	for _, pool := range cfg.Pools {
+		pools = append(pools, DHCPv6PoolResponse{
+			Network: pool.Network, RangeStart: pool.RangeStart, RangeEnd: pool.RangeEnd,
+		})
+	}
+	return &DHCPv6Response{
+		Enabled: cfg.Enabled, Pools: pools,
+		PreferredLifetime: cfg.PreferredLifetime, ValidLifetime: cfg.ValidLifetime, Preference: cfg.Preference,
+		DNSServers: ipAddressesToStrings(cfg.DNSServers), DomainList: cfg.DomainList,
+		SNTPServers: ipAddressesToStrings(cfg.SNTPServers), NTPServers: ipAddressesToStrings(cfg.NTPServers),
+		SIPServers: ipAddressesToStrings(cfg.SIPServers), SIPDomains: cfg.SIPDomains,
+	}
 }
 
 // populateProtocolDetails fills in protocol detail fields on DeviceResponse.
@@ -170,6 +191,7 @@ func populateProtocolDetails(resp *DeviceResponse, dev *config.Device) {
 	resp.CDP = buildCDPResponse(dev)
 	resp.LLDP = buildLLDPResponse(dev)
 	resp.DHCP = buildDHCPResponse(dev)
+	resp.DHCPv6 = buildDHCPv6Response(dev)
 	resp.DNS = buildDNSResponse(dev)
 	resp.HTTP = buildHTTPResponse(dev)
 	resp.FTP = buildFTPResponse(dev)

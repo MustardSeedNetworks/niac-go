@@ -86,10 +86,6 @@ devices:
       tftp_server_name: boot.example.test
       bootfile_name: pxelinux.0
       vendor_specific: vendor
-      sntp_servers_v6: ["2001:db8:10::1"]
-      ntp_servers_v6: ["2001:db8:10::2"]
-      sip_servers_v6: ["2001:db8:10::3"]
-      sip_domains_v6: [sip.example.test]
       scopes:
         - {pool_start: 10.20.0.100, pool_end: 10.20.0.150, router: 10.20.0.1}
     dns:

@@ -1060,17 +1060,13 @@ These are the ones that are not guessable from the field name.
 | Access-point type is hyphenated | `type: access_point` | `type: ap` |
 | Attachment `name` is a label | `name: clinic-lan` | `name: tester`, `connect: clinic-lan` |
 | An SSH login needs a username and an env var | `username` alone | add `password_env`, or drop both to refuse every login |
-| An empty block is a configured service | `dhcpv6: {}` | omit the block |
+| A DHCPv6 server has to be switched on | `dhcpv6:` without `enabled` | `enabled: true` |
 | NetBIOS names are short | a 20-character name | 15 characters or fewer |
 | Only one capture playback | two entries | one |
 | `segments` and `devices` are exclusive | both populated | one or the other |
 | Segments are not routed | `segments` next to `networks` or `attachments` | move the devices to the top level to route them, or run the segments as their own scenario |
 | A segment's `config:` file is not routed | it declares `networks`, `attachments` or `segments` | run that scenario as its own session |
 | A scenario holds one of each default | a segment's file states a different capture, discovery default or timeline of the same name | state it once |
-
-The `dhcpv6: {}` case is worth calling out. An empty block is not "no DHCPv6" —
-it is a DHCPv6 server that picks up the default lifetimes on the next load, so
-the device acquires a service it was never authored with. Omit the block.
 
 ## Validating your work
 

@@ -57,6 +57,19 @@ const contractDevice: Device = {
     router: '10.0.0.254',
     domainNameServers: ['10.0.0.53', '10.0.0.54'],
   } as Device['dhcp'],
+  dhcpv6: {
+    enabled: true,
+    pools: [{ network: 'fd00:1::/64', rangeStart: 'fd00:1::100', rangeEnd: 'fd00:1::1ff' }],
+    preferredLifetime: 3600,
+    validLifetime: 7200,
+    preference: 5,
+    dnsServers: ['fd00:1::53'],
+    domainList: ['lab.example'],
+    sntpServers: ['fd00:1::1'],
+    ntpServers: ['fd00:1::2'],
+    sipServers: ['fd00:1::3'],
+    sipDomains: ['sip.example'],
+  },
   dns: {
     forwardRecords: [{ name: 'sw1.example.com', ip: '10.0.0.1' }],
   } as Device['dns'],
@@ -148,6 +161,19 @@ describe('device YAML contract', () => {
     expect(doc.stp).toEqual({ enabled: true, bridge_priority: 32768 });
     expect(doc.http).toEqual({ enabled: true, server_name: 'contract-httpd' });
     expect(doc.ftp).toEqual({ enabled: true, welcome_banner: 'line one\nline two' });
+    expect(doc.dhcpv6).toEqual({
+      enabled: true,
+      pools: [{ network: 'fd00:1::/64', range_start: 'fd00:1::100', range_end: 'fd00:1::1ff' }],
+      preferred_lifetime: 3600,
+      valid_lifetime: 7200,
+      preference: 5,
+      dns_servers: ['fd00:1::53'],
+      domain_list: ['lab.example'],
+      sntp_servers: ['fd00:1::1'],
+      ntp_servers: ['fd00:1::2'],
+      sip_servers: ['fd00:1::3'],
+      sip_domains: ['sip.example'],
+    });
     expect(doc.netbios).toEqual({ enabled: true, name: 'CONTRACTSW1', workgroup: 'LAB' });
   });
 

@@ -60,6 +60,7 @@ function getDeviceProtocolList(device: Device): string[] {
   if (device.cdp?.enabled) protocols.push('CDP');
   if (device.stp?.enabled) protocols.push('STP');
   if (device.dhcp) protocols.push('DHCP');
+  if (device.dhcpv6?.enabled) protocols.push('DHCPv6');
   if (device.dns) protocols.push('DNS');
   if (device.http?.enabled) protocols.push('HTTP');
   if (device.ftp?.enabled) protocols.push('FTP');
