@@ -1187,6 +1187,17 @@ jobs:
           fi
           sudo chown -R "$(id -u)" "$TRANSCRIPTS"
 
+      # The uninstall script deletes only root's own folders, so it needs root as well.
+      # On Linux the job "Approval helper under systemd" runs this test.
+      - name: A purge deletes what the updater keeps
+        if: ${{ !cancelled() && runner.os == 'macOS' }}
+        run: |
+          go test -c -o "$GITHUB_WORKSPACE/niac-cmd.test" ./cmd/niac
+          cd cmd/niac
+          sudo NIAC_TEST_NEED_ROOT=1 "$GITHUB_WORKSPACE/niac-cmd.test" -test.run '^TestRootCommandsPurge' -test.v \
+            | tee "$RUNNER_TEMP/purge.log"
+          grep -q -- '--- PASS: TestRootCommandsPurge' "$RUNNER_TEMP/purge.log"
+
       - name: Upload the wire transcripts
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
