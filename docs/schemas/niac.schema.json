@@ -651,6 +651,25 @@
           "$ref": "#/$defs/ONVIFConfig",
           "description": "ONVIF answers a WS-Discovery Probe with a ProbeMatch naming the\ncamera, so a video management system or scanner finds it as one."
         },
+        "services": {
+          "items": {
+            "type": "string",
+            "enum": [
+              "https",
+              "ldap",
+              "ldaps",
+              "mssql",
+              "mysql",
+              "opcua",
+              "postgresql",
+              "rtsp",
+              "smb"
+            ]
+          },
+          "type": "array",
+          "uniqueItems": true,
+          "description": "Services opens TCP ports over IPv4 that need no settings of their own: https 443,\nldap 389, ldaps 636, mssql 1433, mysql 3306, opcua 4840, postgresql\n5432, rtsp 554 and smb 445. A port that is not listed is closed, like\nthat of any other service the device does not have. Port 80 follows the\n`http` block."
+        },
         "jetdirect": {
           "$ref": "#/$defs/JetDirectConfig",
           "description": "JetDirect accepts raw print jobs on TCP 9100 and, with a PJL ID,\nanswers the PJL status queries a scanner identifies a printer by."

@@ -5,6 +5,9 @@
     "editDevice": "Edit Device",
     "fields": {
       "addEntry": "Add {{label}}",
+      "device": {
+        "services": "Services"
+      },
       "mapKey": "Key",
       "mapValue": "Value",
       "removeEntry": "Remove {{label}} entry",
@@ -18,6 +21,11 @@
       "newDeviceSubtitle": "Create a new network device",
       "showYaml": "Show YAML",
       "unsavedBadge": "Unsaved Changes"
+    },
+    "help": {
+      "device": {
+        "services": "TCP ports this device opens over IPv4 that need no settings of their own: https 443, ldap 389, ldaps 636, mssql 1433, mysql 3306, opcua 4840, postgresql 5432, rtsp 554 and smb 445. A port you do not choose is closed. Port 80 follows the HTTP section."
+      }
     },
     "interfaces": "Interfaces",
     "messages": {

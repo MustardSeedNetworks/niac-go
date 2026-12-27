@@ -13,10 +13,10 @@ import type { FieldDescriptor, SectionDescriptor } from './generated/sections.ge
 /**
  * Renders one field of the generated device-editor manifest.
  *
- * Five primitives cover every shape `converter.Device` can take, which is why
- * 219 authored fields need no hand-written form: a scalar (string / number /
- * boolean), a closed vocabulary, a list of scalars, a nested object, and a
- * list of objects. `properties` is the one free-form map.
+ * A few primitives cover every shape `converter.Device` can take, which is why
+ * its authored fields need no hand-written form: a scalar (string / number /
+ * boolean), a closed vocabulary, a list of scalars, a choice of several from a
+ * closed vocabulary, a nested object, and a list of objects. `properties` is the one free-form map.
  *
  * Labels resolve through `t('editor.fields.<path>')` and fall back to the
  * schema's own title, so a field is readable the moment it exists and becomes
@@ -50,7 +50,7 @@ const blankEntry = (field: FieldDescriptor): AuthoredValue =>
 export function SchemaField({ field, path, value, onChange, suggestions }: SchemaFieldProps) {
   const { t } = useTranslation('devices');
   const label = t(`editor.fields.${path}`, { defaultValue: field.title });
-  const help = field.description;
+  const help = t(`editor.help.${path}`, { defaultValue: field.description ?? '' });
   const id = `device-${path.replace(/[.[\]]/g, '-')}`;
 
   if (field.kind === 'boolean') {
@@ -143,6 +143,34 @@ export function SchemaField({ field, path, value, onChange, suggestions }: Schem
           onChange={(key, next) => onChange({ ...nested, [key]: next })}
           suggestions={suggestions}
         />
+      </fieldset>
+    );
+  }
+
+  if (field.kind === 'scalarList' && field.options) {
+    const chosen = asList(value);
+    return (
+      <fieldset className="stack">
+        <legend className="label px-1">
+          {label}
+          {help && <FieldHelp field={label} text={help} />}
+        </legend>
+        <div className="flex flex-wrap gap-comfortable">
+          {field.options.map((option) => (
+            <Checkbox
+              key={option}
+              id={`${id}-${option}`}
+              checked={chosen.includes(option)}
+              label={option}
+              onChange={(checked) => {
+                const next = checked
+                  ? [...chosen, option]
+                  : chosen.filter((entry) => entry !== option);
+                onChange(next.length > 0 ? next : undefined);
+              }}
+            />
+          ))}
+        </div>
       </fieldset>
     );
   }

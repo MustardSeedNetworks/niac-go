@@ -213,6 +213,7 @@ devices:
     ssh: {enabled: true, username: admin, password_env: NIAC_SSH_TEST_PASSWORD}
     sip: {enabled: true, user_agent: Cisco-CP8841/12.8.1}
     onvif: {enabled: true, name: AXIS P3265-LVE, hardware: P3265-LVE}
+    services: [https, ldap, smb]
     jetdirect: {enabled: true, pjl_id: HP LaserJet}
     dicom: {enabled: true}
     hl7: {enabled: true}

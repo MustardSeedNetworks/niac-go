@@ -502,6 +502,7 @@ func parseDeviceProtocolConfigs(device *Device, yamlDevice *converter.Device) er
 	device.SSHConfig = parseSSHConfig(yamlDevice.SSH)
 	device.SIPConfig = parseSIPConfig(yamlDevice.SIP)
 	device.ONVIFConfig = parseONVIFConfig(yamlDevice.ONVIF)
+	device.Services = slices.Clone(yamlDevice.Services)
 	device.JetDirectConfig = parseJetDirectConfig(yamlDevice.JetDirect)
 	device.DICOMConfig = parseDICOMConfig(yamlDevice.DICOM)
 	device.HL7Config = parseHL7Config(yamlDevice.HL7)

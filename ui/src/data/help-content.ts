@@ -1590,7 +1590,7 @@ const protocolItems: HelpItem[] = [
     category: 'protocols',
     summary: 'Tiny HTTP/1.1 responder with configurable endpoints.',
     techDesc:
-      'Listens on TCP/80. Returns canned content per path. Supports a custom Server header, and a status and content type per endpoint. No HTTPS — TLS termination is out of scope.',
+      'Listens on TCP/80 when enabled; otherwise the port is closed. Returns canned content per path. Supports a custom Server header, and a status and content type per endpoint. No HTTPS — TLS termination is out of scope.',
     laymanDesc:
       'Makes the device act like a tiny web server. Give it paths and content — anything else returns 404.',
     whenToUse: 'Simulating IoT device UIs, server homepage banners, REST API stubs.',
@@ -1655,11 +1655,21 @@ const protocolItems: HelpItem[] = [
     techDesc:
       'NIAC implements enough TCP (SYN/SYN-ACK/ACK, data, FIN, RST) to host its application-layer responders. Window scaling, SACK, and ECN are handled. Multiple simultaneous connections per device are supported.',
     laymanDesc:
-      'TCP is the transport under HTTP and friends. It’s on automatically whenever you enable HTTP, FTP, iperf3, etc.',
+      'TCP is the transport under HTTP and friends. It’s on automatically whenever you enable HTTP, FTP, iperf3, etc. Every port a device doesn’t name is closed.',
     whenToUse: 'Implicit for any TCP-based handler.',
     whenNotToUse: 'N/A.',
     parameters: [],
-    configFields: [],
+    configFields: [
+      {
+        path: 'devices[].services',
+        type: 'string[]',
+        defaultValue: '[]',
+        required: false,
+        description:
+          'Ports, open over IPv4, that need no settings of their own: https 443, ldap 389, ldaps 636, mssql 1433, mysql 3306, opcua 4840, postgresql 5432, rtsp 554, smb 445.',
+        example: 'services: [https, smb]',
+      },
+    ],
     metrics: [],
     examples: [
       {
@@ -1667,7 +1677,9 @@ const protocolItems: HelpItem[] = [
         command: 'nc -v 10.0.0.10 80',
       },
     ],
-    tips: ['If a TCP handshake fails, suspect ARP / IP / firewall first — not NIAC’s TCP.'],
+    tips: [
+      'If a connection is reset, the device doesn’t name that port. If it times out, suspect ARP, IP or a firewall first.',
+    ],
     seeAlso: ['proto-udp', 'proto-http'],
   },
   {

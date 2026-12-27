@@ -23,6 +23,7 @@ type deviceSpec struct {
 	dhcp       *converter.DhcpServer
 	dns        *converter.DNSServer
 	http       *converter.HTTPConfig
+	services   []string
 	netbios    *converter.NetbiosConfig
 	iperf3     *converter.IPerf3Config
 	reflector  *converter.ReflectorConfig
@@ -77,7 +78,7 @@ func managedDevice(request Request, spec deviceSpec, links linkMap) converter.De
 		Icmp:       &converter.IcmpConfig{Enabled: true, TTL: managedDeviceTTL},
 		Icmpv6:     spec.icmpv6,
 		TrunkPorts: authoredTrunkPorts(links[spec.name]), Properties: properties,
-		Dhcp: spec.dhcp, DNS: spec.dns, HTTP: spec.http, Netbios: spec.netbios,
+		Dhcp: spec.dhcp, DNS: spec.dns, HTTP: spec.http, Services: spec.services, Netbios: spec.netbios,
 		IPerf3: spec.iperf3, Reflector: spec.reflector, Poe: spec.poe, Stp: spec.stp, DICOM: spec.dicom, HL7: spec.hl7,
 		Syslog: siteSyslog(spec),
 		Snmpv3: packSNMPv3(),
@@ -217,30 +218,34 @@ func hostDevice(request Request, site Site, kind endpointKind, placement hostPla
 		// unnamed to a browser.
 		device.Mdns = &converter.MdnsConfig{
 			Enabled: true, Hostname: strings.ToLower(name),
-			Services: endpointMDNSServices(profile.DeviceType),
+			Services: packMDNSServices(kind.role, profile),
 		}
 	}
 	return device
 }
 
-// endpointMDNSServices advertises the services a device of this class offers.
-// A printer that does not answer a print-service browse is just an unnamed
-// host to anything looking for printers.
-func endpointMDNSServices(deviceType string) []converter.MdnsService {
+// packMDNSServices advertises the services a device of this class offers. A
+// printer that does not answer a print-service browse is just an unnamed host
+// to anything looking for printers. A web page is announced only where one is
+// served; the other devices announce their name alone.
+func packMDNSServices(role string, profile DeviceProfile) []converter.MdnsService {
 	const (
 		ippPort  = 631
 		rawPort  = 9100
 		httpPort = 80
 	)
 
-	if deviceType == "printer" {
+	switch {
+	case profile.DeviceType == "printer":
 		return []converter.MdnsService{
 			{Type: "_ipp._tcp", Port: ippPort, TXT: []string{"rp=ipp/print"}},
 			{Type: "_pdl-datastream._tcp", Port: rawPort},
 		}
+	case packHTTP(role) != nil:
+		return []converter.MdnsService{{Type: "_http._tcp", Port: httpPort}}
+	default:
+		return nil
 	}
-
-	return []converter.MdnsService{{Type: "_http._tcp", Port: httpPort}}
 }
 
 func newInterface(

@@ -102,6 +102,10 @@ func appendIdentityServices(dev *config.Device, protocols []string) []string {
 		protocols = append(protocols, "EtherNet/IP")
 	}
 
+	for _, service := range dev.Services {
+		protocols = append(protocols, config.ServiceLabel(service))
+	}
+
 	return protocols
 }
 

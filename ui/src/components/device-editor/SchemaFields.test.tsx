@@ -79,6 +79,18 @@ describe('SchemaSectionBody', () => {
     expect(state.current).toEqual([{ destination: '10.0.0.0/8' }]);
   });
 
+  it('offers the services as a choice and drops the setting with the last one', () => {
+    const state = renderSection('device', { services: ['smb'] });
+
+    expect(screen.getByLabelText('smb')).toBeChecked();
+    fireEvent.click(screen.getByLabelText('https'));
+    expect(block(state.current).services).toEqual(['smb', 'https']);
+
+    fireEvent.click(screen.getByLabelText('smb'));
+    fireEvent.click(screen.getByLabelText('https'));
+    expect(block(state.current).services).toBeUndefined();
+  });
+
   it('adds an entry to a list of scalars', () => {
     const state = renderSection('syslog', { enabled: true });
 

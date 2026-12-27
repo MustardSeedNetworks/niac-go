@@ -105,6 +105,7 @@ func TestShippedPacks(t *testing.T) {
 		{"PackProtocolConfigIsPinned", testPackProtocolConfigIsPinned},
 		{"PackWirelessNetworkIsRelayedToTheSiteDHCPServer", testPackWirelessNetworkIsRelayedToTheSiteDHCPServer},
 		{"PackWirelessStationsAreTheDevicesTheirAPsReport", testPackWirelessStationsAreTheDevicesTheirAPsReport},
+		{"PacksOpenTheirDevicesRealPorts", testPacksOpenTheirDevicesRealPorts},
 		{"PacksServeDICOMOnModalitiesAndPACS", testPacksServeDICOMOnModalitiesAndPACS},
 		{"PacksServeEtherNetIPOnPLCs", testPacksServeEtherNetIPOnPLCs},
 		{"PacksServeFTPOnTheHPPrinters", testPacksServeFTPOnTheHPPrinters},

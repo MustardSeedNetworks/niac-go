@@ -62,6 +62,19 @@ Now, with the `rawYaml` that a `GET` of the device answers and the change made i
 
 YAML whose `name` is not the device's is refused as well; before, the name was ignored.
 
+## Open ports are the ones a device names
+
+Until now every simulated device accepted connections on TCP 80, 389, 443, 445,
+554, 636, 1433, 3306, 4840 and 5432. Now each port is closed unless the device
+names it, so a port check against a device without these settings fails:
+
+- Port 80 needs `http: {enabled: true}`.
+- The others need their name in `services`, for example `services: [https, smb]`
+  ([names](PROTOCOL_GUIDE.md#services-without-settings)).
+
+Saved scenarios keep loading. The built-in scenarios name what the real devices
+have. A copy of one that was saved earlier has to be created again or edited.
+
 ## API tokens are kept as digests
 
 The API token file (`--token-file`, `NIAC_API_TOKEN_FILE`) holds the name, scope

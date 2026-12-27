@@ -202,6 +202,8 @@ def describe(name: str, node: dict, defs: dict, stack: tuple[str, ...]) -> dict 
             return field
         field["kind"] = "scalarList"
         field["itemKind"] = item.get("type", "string")
+        if item.get("enum"):
+            field["options"] = item["enum"]
         return field
     if kind == "object" or resolved.get("properties"):
         if resolved.get("properties"):
@@ -368,6 +370,8 @@ def ts_type(field: dict, indent: str) -> str:
         )
     if kind == "map":
         return "Record<string, string>"
+    if kind == "scalarList" and "options" in field:
+        return "readonly (" + " | ".join(f"'{option}'" for option in field["options"]) + ")[]"
     if kind == "scalarList":
         return f"readonly {TS_SCALARS.get(field.get('itemKind', 'string'), 'string')}[]"
     if kind in ("object", "objectList"):

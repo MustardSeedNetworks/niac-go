@@ -2,12 +2,15 @@ package protocols
 
 import (
 	"net"
+	"slices"
 	"sync/atomic"
 
 	"github.com/gopacket/gopacket"
 	"github.com/gopacket/gopacket/layers"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/config"
+	"github.com/MustardSeedNetworks/niac-go/internal/converter"
+	"github.com/MustardSeedNetworks/niac-go/internal/devicestate"
 	"github.com/MustardSeedNetworks/niac-go/internal/logging"
 )
 
@@ -137,6 +140,66 @@ func buildTCPFlagsString(tcp *layers.TCP) string {
 	return flags
 }
 
+// portService reports whether a device serves port, for the ports a device
+// opens in its `services` or with its `http` block. It is nil for the others,
+// whose handlers look up their own setting.
+func (h *TCPHandler) portService(port layers.TCPPort) func(*config.Device) bool {
+	var name string
+	switch port {
+	case TCPPortHTTP:
+		return h.servesHTTP
+	case TCPPortHTTPS:
+		name = converter.ServiceHTTPS
+	case TCPPortLDAP:
+		name = converter.ServiceLDAP
+	case TCPPortLDAPS:
+		name = converter.ServiceLDAPS
+	case TCPPortMSSQL:
+		name = converter.ServiceMSSQL
+	case TCPPortMySQL:
+		name = converter.ServiceMySQL
+	case TCPPortOPCUA:
+		name = converter.ServiceOPCUA
+	case TCPPortPostgres:
+		name = converter.ServicePostgreSQL
+	case TCPPortRTSP:
+		name = converter.ServiceRTSP
+	case TCPPortSMB:
+		name = converter.ServiceSMB
+	case layers.TCPPortEtherCATAMS:
+		// No EtherCAT master is simulated: it is like any other closed port.
+		fallthrough
+	default:
+		return nil
+	}
+
+	return func(device *config.Device) bool { return slices.Contains(device.Services, name) }
+}
+
+// openPort narrows devices to the one that serves the segment's port, and
+// reports whether the port is open. Ports whose handlers look up their own
+// setting count as open here.
+func (h *TCPHandler) openPort(
+	ipLayer *layers.IPv4, tcp *layers.TCP, devices []*config.Device,
+) ([]*config.Device, bool) {
+	serves := h.portService(tcp.DstPort)
+	if serves == nil {
+		return devices, true
+	}
+	if device := h.serviceDevice(devices, ipLayer.DstIP, serves); device != nil {
+		return []*config.Device{device}, true
+	}
+
+	return devices, false
+}
+
+// servesHTTP reports whether device has a web page on port 80. A captive
+// portal answers there by itself for as long as the fault is on.
+func (h *TCPHandler) servesHTTP(device *config.Device) bool {
+	return device.HTTPConfig != nil && device.HTTPConfig.Enabled ||
+		h.stack.deviceFaultActive(device, devicestate.FaultCaptivePortal)
+}
+
 // routeToHandler routes the TCP packet to the appropriate application handler.
 func (h *TCPHandler) routeToHandler(
 	pkt *Packet,
@@ -146,6 +209,14 @@ func (h *TCPHandler) routeToHandler(
 ) {
 	isSYNOnly := tcp.SYN && !tcp.ACK
 	hasPayload := len(tcp.Payload) > 0
+
+	devices, open := h.openPort(ipLayer, tcp, devices)
+	if !open {
+		if isSYNOnly {
+			h.sendRST(pkt, ipLayer, tcp, devices)
+		}
+		return
+	}
 
 	switch tcp.DstPort {
 	case TCPPortHTTP:
@@ -463,8 +534,15 @@ func (h *TCPHandler) routeToHandlerV6(
 
 	switch tcp.DstPort {
 	case TCPPortHTTP:
-		if hasPayload {
-			h.stack.httpHandler.HandleRequestV6(pkt, packet, ipv6, tcp, devices)
+		device := h.findDeviceWithIP(devices, ipv6.DstIP)
+		switch {
+		case device == nil:
+		case !h.servesHTTP(device):
+			if isSYNOnly {
+				h.sendRSTV6(pkt, ipv6, tcp, devices)
+			}
+		case hasPayload:
+			h.stack.httpHandler.HandleRequestV6(pkt, packet, ipv6, tcp, []*config.Device{device})
 		}
 	case layers.TCPPortEtherCATAMS:
 		// No EtherCAT master is simulated: reset like any other closed port.

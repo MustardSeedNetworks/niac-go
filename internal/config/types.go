@@ -302,6 +302,7 @@ type Device struct {
 	SSHConfig           *SSHConfig           // authenticated vendor-like command service
 	SIPConfig           *SIPConfig           // SIP OPTIONS identity on UDP 5060
 	ONVIFConfig         *ONVIFConfig         // WS-Discovery identity on UDP 3702
+	Services            []string             // services on a TCP port without settings of their own
 	JetDirectConfig     *JetDirectConfig     // raw printing and PJL identity on TCP 9100
 	DICOMConfig         *DICOMConfig         // DICOM verification on TCP 104 and 11112
 	HL7Config           *HL7Config           // HL7 MLLP acknowledgement on TCP 2575

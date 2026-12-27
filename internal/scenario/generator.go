@@ -261,6 +261,7 @@ type protocolConfig struct {
 	SSH          *config.SSHConfig
 	SIP          *config.SIPConfig
 	ONVIF        *config.ONVIFConfig
+	Services     []string
 	JetDirect    *config.JetDirectConfig
 	DICOM        *config.DICOMConfig
 	HL7          *config.HL7Config
@@ -287,7 +288,8 @@ func buildProtocolConfigDigest(runtime *config.Config) (string, error) {
 			FTP: device.FTPConfig, NetBIOS: device.NetBIOSConfig, MDNS: device.MDNSConfig,
 			ICMP: device.ICMPConfig, ICMPv6: device.ICMPv6Config, OSFinger: device.OSFingerprintConfig,
 			SSH: device.SSHConfig, SIP: device.SIPConfig, ONVIF: device.ONVIFConfig,
-			JetDirect: device.JetDirectConfig, DICOM: device.DICOMConfig, HL7: device.HL7Config,
+			Services: device.Services, JetDirect: device.JetDirectConfig,
+			DICOM: device.DICOMConfig, HL7: device.HL7Config,
 			Modbus: device.ModbusConfig, EtherNetIP: device.EtherNetIPConfig,
 			Syslog: device.SyslogConfig, IPerf3: device.IPerf3, Reflector: device.ReflectorConfig,
 			PortChannels: device.PortChannels,
