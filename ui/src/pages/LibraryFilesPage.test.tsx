@@ -16,13 +16,13 @@ vi.mock('../contexts/ScopeContext', () => ({
  * Also locks the sanitize contract (Phase 6 Slice B): a per-row Sanitize
  * action confirms then calls sanitizeWalk, and a selection-driven batch
  * action confirms then calls sanitizeWalksBatch — both refetch on success
- * and surface a toast (success or, on partial batch failure, warning).
+ * and surface a toast; the walks a batch could not sanitize stay listed.
  */
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { LibraryFileEntry } from '../api/library-client';
+import i18n from '../i18n';
 import { renderWithResources as render } from '../test/renderWithResources';
-import '../i18n';
 import { ToastProvider } from '../ui/Toast';
 import { LibraryPcapsPage, LibraryWalksPage } from './LibraryFilesPage';
 
@@ -246,7 +246,7 @@ describe('LibraryFilesPage (walks)', () => {
     expect(screen.queryByTestId('sanitize-selected-walks')).not.toBeInTheDocument();
   });
 
-  it('reports partial batch failures as a warning toast', async () => {
+  it('lists the walks a batch could not sanitize, in the language of the page', async () => {
     fetchLibraryWalks.mockResolvedValue([cleanWalk, editedWalk]);
     sanitizeWalksBatch.mockResolvedValue({
       results: [
@@ -256,7 +256,12 @@ describe('LibraryFilesPage (walks)', () => {
           ipsTransformed: 1,
           hostnamesTransformed: 0,
         },
-        { name: editedWalk.name, success: false, error: 'not found' },
+        {
+          name: editedWalk.name,
+          success: false,
+          error: 'The daemon said this in English.',
+          text: { code: 'walk_missing', values: { name: editedWalk.name } },
+        },
       ],
       sanitized: 1,
       failed: 1,
@@ -275,7 +280,18 @@ describe('LibraryFilesPage (walks)', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: 'Sanitize selected' }));
 
     await waitFor(() => expect(sanitizeWalksBatch).toHaveBeenCalled());
-    expect(await screen.findByRole('alert')).toHaveTextContent('1 sanitized, 1 failed');
+    expect(await screen.findByTestId('toast')).toHaveTextContent('1 sanitized, 1 failed');
+    const failures = await screen.findByTestId('sanitize-failures');
+    expect(failures).toHaveTextContent('Some walks failed to sanitize');
+    expect(failures).toHaveTextContent(editedWalk.name);
+    expect(failures).not.toHaveTextContent('The daemon said this in English.');
+
+    await act(() => i18n.changeLanguage('es'));
+    expect(failures).toHaveTextContent('Algunos walks no se pudieron sanear');
+    expect(failures).toHaveTextContent(
+      i18n.t('refusals:walk_missing.message', { name: editedWalk.name }),
+    );
+    await act(() => i18n.changeLanguage('en'));
   });
 });
 

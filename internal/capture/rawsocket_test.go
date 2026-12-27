@@ -1,6 +1,6 @@
 //go:build rawsocket
 
-// Package capture's raw-socket boundary. Everything else in this package is
+// The capture package's raw-socket boundary. Everything else in this package is
 // driven through the PacketSender and packetHandle seams and needs no
 // privileges; this file is the part that cannot be: opening a live pcap handle,
 // installing a real compiled BPF filter, and putting a frame on the wire.
@@ -10,6 +10,7 @@
 // Nothing here skips: a missing capability, a missing loopback or a handle that
 // will not open is a failure, because the whole point of the job is to prove
 // those work. A suite that quietly no-ops is the defect it exists to catch.
+
 package capture
 
 import (
@@ -24,14 +25,14 @@ import (
 	"github.com/gopacket/gopacket/pcap"
 )
 
-// loopbackNames are the platform spellings of the loopback interface.
-var loopbackNames = []string{"lo", "lo0", "Loopback"}
-
 // requireLoopback returns the loopback interface name, failing when there is
 // none. Unlike the old t.Skip, an absent loopback means the job's premise is
 // broken and must be reported as such.
 func requireLoopback(t *testing.T) string {
 	t.Helper()
+
+	// The platform spellings of the loopback interface.
+	loopbackNames := []string{"lo", "lo0", "Loopback"}
 
 	for _, name := range loopbackNames {
 		if InterfaceExists(name) {
@@ -57,12 +58,12 @@ func requireLoopback(t *testing.T) string {
 // requireEngine opens a live capture engine on the loopback interface. A
 // failure here is almost always a missing CAP_NET_RAW, so the message says so:
 // the job is meaningless if the engine cannot open, and skipping would hide it.
-func requireEngine(t *testing.T, debugLevel int) *Engine {
+func requireEngine(t *testing.T) *Engine {
 	t.Helper()
 
 	iface := requireLoopback(t)
 
-	engine, err := New(iface, debugLevel)
+	engine, err := New(iface, 0)
 	if err != nil {
 		t.Fatalf("cannot open a live capture handle on %s: %v\n"+
 			"this job requires CAP_NET_RAW and CAP_NET_ADMIN on the test binary; "+
@@ -84,7 +85,7 @@ func TestPreflight_RawSocketCapabilitiesPresent(t *testing.T) {
 			"capability grant fails loudly rather than reporting a false pass")
 	}
 
-	engine := requireEngine(t, 0)
+	engine := requireEngine(t)
 
 	if engine.handle == nil {
 		t.Fatal("live engine has a nil handle")
@@ -95,7 +96,7 @@ func TestPreflight_RawSocketCapabilitiesPresent(t *testing.T) {
 // the named interface and records it.
 func TestEngine_New_LiveInterface(t *testing.T) {
 	iface := requireLoopback(t)
-	engine := requireEngine(t, 0)
+	engine := requireEngine(t)
 
 	if engine.interfaceName != iface {
 		t.Errorf("interfaceName = %q, want %q", engine.interfaceName, iface)
@@ -130,7 +131,7 @@ func TestEngine_Close_LiveHandleIsIdempotent(t *testing.T) {
 // the one thing the substitute handle cannot check, since it only records the
 // expression string.
 func TestEngine_SetFilter_LiveCompile(t *testing.T) {
-	engine := requireEngine(t, 0)
+	engine := requireEngine(t)
 
 	for _, expr := range []string{"ip", "tcp", "udp port 53"} {
 		if err := engine.SetFilter(expr); err != nil {
@@ -154,7 +155,7 @@ func TestEngine_SetFilter_LiveCompile(t *testing.T) {
 // TestEngine_Stats_LiveHandle reads counters from the kernel rather than from a
 // substitute.
 func TestEngine_Stats_LiveHandle(t *testing.T) {
-	engine := requireEngine(t, 0)
+	engine := requireEngine(t)
 
 	if _, err := engine.Stats(); err != nil {
 		t.Fatalf("Stats() on a live handle: %v", err)
@@ -170,7 +171,7 @@ const rawSocketEtherType = 0x88b5
 // frame written through the live handle is captured back off the wire with its
 // payload intact.
 func TestEngine_SendAndCapture_RoundTrip(t *testing.T) {
-	reader := requireEngine(t, 0)
+	reader := requireEngine(t)
 
 	// Filter on this test's own EtherType so nothing else on the interface can
 	// satisfy the assertion, and so the read loop cannot be fooled by traffic
@@ -179,7 +180,7 @@ func TestEngine_SendAndCapture_RoundTrip(t *testing.T) {
 		t.Fatalf("SetFilter on the reader: %v", err)
 	}
 
-	writer := requireEngine(t, 0)
+	writer := requireEngine(t)
 
 	payload := []byte("niac-rawsocket-round-trip")
 	frame := buildTaggedFrame(t, payload)

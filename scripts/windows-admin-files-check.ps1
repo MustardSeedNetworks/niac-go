@@ -95,7 +95,13 @@ foreach ($shell in "PowerShell", "Git Bash") {
         if ($LASTEXITCODE -ne 0) { throw "${shell}: $name $command exited $LASTEXITCODE" }
     }
     $ok = (Test-Files $shell) -and $ok
-    if ($shell -eq "PowerShell") { Test-ByHand }
+    if ($shell -eq "PowerShell") {
+        Test-ByHand
+        # The settings page asks this before it saves a request: is the task there and enabled?
+        $env:NIAC_TEST_UPDATER = "ready"
+        & (Join-Path $env:RUNNER_TEMP "updatepolicy.test.exe") "-test.v" "-test.run" '^TestTheUpdaterOnThisHost$'
+        if ($LASTEXITCODE -ne 0) { throw "$name does not find its installed update task" }
+    }
     Start-Process msiexec.exe -Wait -ArgumentList "/x", "`"$Msi`"", "/qn", "/norestart", "PURGE=1"
 }
 if (-not $ok) { throw "the service would refuse files an administrator's command left" }

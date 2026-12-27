@@ -1,4 +1,8 @@
 {
+  "account_unreadable": {
+    "hint": "Inténtelo de nuevo en un momento. Si el problema continúa, reinicie el daemon.",
+    "message": "NIAC no pudo leer su cuenta de administrador en este momento."
+  },
   "alert_policy_invalid": {
     "hint": "Corrija los campos indicados y guarde de nuevo.",
     "message": "La configuración de alertas no es válida."
@@ -14,6 +18,25 @@
   "alert_policy_unreadable": {
     "hint": "El registro del servicio indica el archivo. Elimine {{file}} del directorio de datos, reinicie NIAC y guarde la política de nuevo.",
     "message": "No se pudo leer la política de alertas guardada, así que no se envían alertas."
+  },
+  "backup_invalid": {
+    "hint": "Elija un archivo .tar.gz descargado con «Guardar biblioteca» o creado con `niac backup`.",
+    "message": "Ese archivo no es una copia de seguridad de la biblioteca de NIAC; no se cambió nada."
+  },
+  "bundle_missing": {
+    "hint": "Elija un paquete de contenido .tar.gz para subirlo.",
+    "message": "La solicitud no contiene ningún paquete."
+  },
+  "bundle_needs_daemon": {
+    "hint": "Inicie NIAC con `niac daemon`, o instale el paquete en el equipo, como administrador, con `niac content install --bundle <archivo>`.",
+    "message": "Los paquetes de contenido solo se pueden instalar a través del daemon, y este servidor no tiene ninguno."
+  },
+  "bundle_not_installed": {
+    "message": "No se pudo escribir el paquete de contenido en la biblioteca."
+  },
+  "bundle_refused": {
+    "hint": "Use un paquete publicado por NIAC: un .tar.gz cuyos directorios de primer nivel son networks, walks o pcaps.",
+    "message": "El paquete de contenido se rechazó; no se instaló nada."
   },
   "configuration_stale": {
     "hint": "Vuelva a cargar la configuración para ver la versión actual y haga su cambio de nuevo.",
@@ -31,8 +54,110 @@
     "hint": "Libere espacio en el disco que contiene el directorio de datos de NIAC e inténtelo de nuevo.",
     "message": "El disco de datos de NIAC está lleno."
   },
+  "draft_empty": {
+    "hint": "Agregue al borrador el YAML de su escenario y guarde de nuevo.",
+    "message": "El borrador no tiene contenido."
+  },
+  "draft_fault_invalid": {
+    "hint": "Corrija el fallo en el cronograma y guarde de nuevo.",
+    "message": "Un fallo del cronograma no es válido."
+  },
+  "draft_missing": {
+    "hint": "Vuelva a cargar la lista de borradores; es posible que el borrador se haya eliminado.",
+    "message": "El borrador {{name}} no existe."
+  },
+  "draft_name_invalid": {
+    "hint": "Use solo letras, números, puntos, guiones y guiones bajos.",
+    "message": "\"{{name}}\" no es un nombre de borrador válido."
+  },
+  "draft_name_taken": {
+    "hint": "Elija otro nombre.",
+    "message": "Ya existe un borrador con el nombre {{name}}."
+  },
+  "draft_not_created": {
+    "message": "No se pudo crear el borrador {{name}}."
+  },
+  "draft_not_deleted": {
+    "message": "No se pudo eliminar el borrador {{name}}."
+  },
+  "draft_not_loadable": {
+    "hint": "Abra el borrador en el editor, corrija su YAML y guarde de nuevo.",
+    "message": "No se pudo cargar la configuración del borrador."
+  },
+  "draft_not_read": {
+    "message": "No se pudo leer el borrador {{name}}."
+  },
+  "draft_not_saved": {
+    "message": "No se pudo guardar el borrador {{name}}."
+  },
+  "draft_not_written": {
+    "message": "No se pudo convertir de nuevo a YAML la configuración del borrador."
+  },
+  "draft_profile_unusable": {
+    "hint": "Vuelva a importar el walk capturado o elija otro perfil de dispositivo, y agregue el dispositivo de nuevo.",
+    "message": "No se puede usar el perfil capturado para el dispositivo nuevo."
+  },
+  "draft_stale": {
+    "hint": "Vuelva a cargar el borrador y aplique su cambio de nuevo.",
+    "message": "El borrador {{name}} cambió después de que usted lo cargara, así que este cambio no se aplicó."
+  },
+  "draft_too_large": {
+    "hint": "Quite dispositivos o comentarios, o divida el escenario en borradores más pequeños.",
+    "message": "El contenido del borrador supera el límite de {{limit}}."
+  },
+  "draft_topology_conflict": {
+    "hint": "Elija un nombre o una interfaz libre, o elimine primero lo que ya existe.",
+    "message": "El cambio de topología entra en conflicto con el borrador."
+  },
+  "draft_topology_invalid": {
+    "hint": "Corrija el cambio en el editor de topología y aplíquelo de nuevo.",
+    "message": "El cambio de topología no es válido."
+  },
+  "draft_topology_missing": {
+    "hint": "Vuelva a cargar el borrador, ya que puede haber cambiado, y elija un dispositivo, una interfaz o un enlace que exista.",
+    "message": "El cambio de topología se refiere a algo que no está en el borrador."
+  },
+  "draft_topology_not_applied": {
+    "message": "No se pudo aplicar el cambio de topología al borrador."
+  },
+  "drafts_not_listed": {
+    "message": "No se pudo leer la lista de borradores."
+  },
+  "example_missing": {
+    "hint": "Vuelva a cargar la página de la biblioteca para ver su contenido.",
+    "message": "No hay ningún ejemplo con el nombre \"{{name}}\" en la biblioteca."
+  },
+  "example_not_copied": {
+    "message": "No se pudo copiar el ejemplo en la biblioteca como \"{{name}}\"."
+  },
+  "example_read_only": {
+    "hint": "Duplique el ejemplo y edite o guarde con el nombre de la copia.",
+    "message": "\"{{name}}\" es un ejemplo incluido con NIAC y es de solo lectura."
+  },
   "files_not_listed": {
     "message": "No se pudo leer la lista de archivos."
+  },
+  "library_backup_not_written": {
+    "message": "No se pudo escribir la copia de seguridad de la biblioteca."
+  },
+  "library_empty": {
+    "hint": "Agregue primero un escenario, un walk o una captura. Si ya los tiene, la ruta de la biblioteca de NIAC apunta a otro directorio.",
+    "message": "Todavía no hay nada que guardar."
+  },
+  "library_name_invalid": {
+    "hint": "Use solo letras, números, puntos, guiones bajos y guiones.",
+    "message": "La biblioteca no acepta el nombre \"{{name}}\"."
+  },
+  "library_not_archived": {
+    "hint": "El registro del daemon ({{log}}) indica el archivo que lo impidió. Un enlace u otro archivo especial debe eliminarse primero.",
+    "message": "No se pudo hacer la copia de seguridad de la biblioteca."
+  },
+  "library_not_restored": {
+    "message": "No se pudo restaurar la biblioteca; sigue como estaba."
+  },
+  "library_unavailable": {
+    "hint": "El registro del daemon ({{log}}) indica el motivo; corríjalo (suelen ser los permisos del directorio de la biblioteca o un disco lleno) y reinicie el daemon.",
+    "message": "No se pudo abrir la biblioteca de contenido al iniciar el daemon, así que no se puede leer ni cambiar."
   },
   "live_updates_off": {
     "hint": "Reinicie el daemon y vuelva a cargar la página.",
@@ -41,6 +166,38 @@
   "live_updates_unavailable": {
     "hint": "Vuelva a cargar la página. Si vuelve a fallar, comunique el ID de solicitud que aparece con este error.",
     "message": "No se pudo abrir el flujo de actualizaciones en vivo."
+  },
+  "network_empty": {
+    "hint": "Pegue o elija el contenido que quiere guardar.",
+    "message": "La red está vacía."
+  },
+  "network_invalid": {
+    "hint": "Corrija los problemas indicados (`niac validate` muestra la misma lista) y guarde de nuevo.",
+    "message": "La red \"{{name}}\" no se guardó: la configuración no es válida."
+  },
+  "network_missing": {
+    "hint": "Vuelva a cargar la página de la biblioteca para ver su contenido.",
+    "message": "No hay ninguna red con el nombre \"{{name}}\" en la biblioteca."
+  },
+  "network_name_taken": {
+    "hint": "Elija otro nombre, o elimine primero la que ya existe.",
+    "message": "La biblioteca ya tiene una red con el nombre \"{{name}}\"."
+  },
+  "network_not_deleted": {
+    "message": "No se pudo eliminar la red \"{{name}}\"."
+  },
+  "network_not_read": {
+    "message": "No se pudo leer la red \"{{name}}\"."
+  },
+  "network_not_saved": {
+    "message": "No se pudo guardar la red \"{{name}}\" en la biblioteca."
+  },
+  "network_too_large": {
+    "hint": "Divida el escenario en redes más pequeñas, o pase cada walk grande a la biblioteca de walks.",
+    "message": "La red supera el máximo de {{limit}} para un escenario."
+  },
+  "networks_not_listed": {
+    "message": "No se pudo leer la lista de redes de la biblioteca."
   },
   "no_simulation": {
     "hint": "Inicie un escenario en la página Simulación o con `niac simulation start -i <interfaz> --scenario <nombre>` e inténtelo de nuevo.",
@@ -62,8 +219,46 @@
     "hint": "Elija una ubicación en la que se pueda escribir, o vuelva a montar el sistema de archivos en modo de lectura y escritura.",
     "message": "{{path}} está en un sistema de archivos de solo lectura."
   },
+  "pcaps_not_listed": {
+    "message": "No se pudo leer la lista de capturas de la biblioteca."
+  },
   "request_too_large": {
     "hint": "Envíe menos datos a la vez, o divida una importación grande en partes.",
     "message": "La solicitud supera el límite de {{limit}} que NIAC acepta aquí."
+  },
+  "simulation_running": {
+    "hint": "Detenga todas las simulaciones y restaure la biblioteca después.",
+    "message": "Hay una simulación en ejecución."
+  },
+  "support_bundle_not_collected": {
+    "message": "No se pudo crear el paquete de soporte."
+  },
+  "too_many_walks": {
+    "hint": "Divida la selección en grupos más pequeños.",
+    "message": "Se pueden sanear como máximo {{limit}} walks a la vez; esta selección tiene {{count}}."
+  },
+  "update_request_kept": {
+    "hint": "La ejecución diaria del actualizador aún puede atender la solicitud. El registro del servicio indica por qué no se pudo retirar.",
+    "message": "No se pudo iniciar el actualizador, y tampoco se pudo retirar la solicitud."
+  },
+  "walk_missing": {
+    "hint": "Vuelva a cargar la página de la biblioteca para ver su contenido.",
+    "message": "No hay ningún walk con el nombre \"{{name}}\" en la biblioteca."
+  },
+  "walk_not_reread": {
+    "message": "El walk \"{{name}}\" se revirtió, pero no se pudo volver a leer su entrada en la biblioteca."
+  },
+  "walk_not_reverted": {
+    "message": "No se pudo revertir el walk \"{{name}}\"."
+  },
+  "walk_not_sanitized": {
+    "message": "No se pudo sanear el walk \"{{name}}\"."
+  },
+  "walk_without_original": {
+    "hint": "Solo conserva su original un walk que se editó o se saneó en NIAC.",
+    "message": "El walk \"{{name}}\" no conserva su original, así que no hay nada a lo que volver."
+  },
+  "walks_not_listed": {
+    "message": "No se pudo leer la lista de walks de la biblioteca."
   }
 }

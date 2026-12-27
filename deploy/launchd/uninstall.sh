@@ -314,7 +314,7 @@ if [ "$PURGE" = true ]; then
     done
     echo "Removed ${INSTALL_DIR}, including data, certificates and settings."
 else
-    rm -f "${INSTALL_DIR}/niac"
+    rm -f "${INSTALL_DIR}/niac" "${INSTALL_DIR}/LICENSE"
     echo "Data, certificates and settings are kept in ${INSTALL_DIR}."
     echo "To delete them, run: sudo $SELF --purge"
 fi

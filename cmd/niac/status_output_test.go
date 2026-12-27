@@ -39,6 +39,16 @@ func TestStatusSaysThatAnEarlierReleaseIsPutBack(t *testing.T) {
 	if got := orPuttingBack(reason).Error(); !strings.HasPrefix(got, "NIAC 0.163.0 is being put back.") {
 		t.Errorf("while 0.163.0 is put back: %s", got)
 	}
+
+	const waits = "The update was cut short. It goes on by itself within 5 minutes."
+	if err := update.SaveStatus(dataDir, update.Status{
+		At: time.Now(), Outcome: update.OutcomeUnsettled, From: "0.164.0", To: "0.163.0", Error: waits,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if got := orPuttingBack(reason).Error(); got != waits {
+		t.Errorf("while the package manager is busy: %s", got)
+	}
 }
 
 func TestOutputErrorNotRunning(t *testing.T) {

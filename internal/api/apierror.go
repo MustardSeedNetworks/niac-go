@@ -172,15 +172,16 @@ var errDaemonRequired = i18n.RefusedNotADaemon.Refuse(apierr.Precondition, nil)
 // errNoSimulation refuses an action that needs a running simulation.
 var errNoSimulation = i18n.RefusedNoSimulation.Refuse(apierr.Precondition, nil)
 
-// daemonLog names the daemon's log and where it is on this platform.
-func daemonLog() string {
-	return "daemon log (" + logging.DaemonLogPlace(runtime.GOOS) + ")"
-}
+// daemonLogPlace is where the daemon's log is on this platform.
+func daemonLogPlace() string { return logging.DaemonLogPlace(runtime.GOOS) }
+
+// daemonLog names the daemon's log and where it is.
+func daemonLog() string { return "daemon log (" + daemonLogPlace() + ")" }
 
 // fault is a fault inside the daemon: why says what could not be done. The
 // cause is logged under the request ID the response quotes, never sent.
 func fault(cause error, why i18n.Refusal, values apierr.Values) *apierr.Error {
-	return why.Fault(cause, logging.DaemonLogPlace(runtime.GOOS), values)
+	return why.Fault(cause, daemonLogPlace(), values)
 }
 
 // internalFault is a fault inside the daemon, said in the operator's terms:

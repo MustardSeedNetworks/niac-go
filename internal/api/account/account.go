@@ -214,14 +214,21 @@ func Open(cfg Config) (*Account, error) {
 func (a *Account) Sessions() *session.Manager { return a.sessions }
 
 // epoch is the session manager's view of the named account: 0, which no
-// session matches, when there is no account, it cannot be read, or the name is
-// not the administrator's. Sessions are issued under acct.Username exactly.
-func (a *Account) epoch(account string) uint64 {
+// session matches, when there is no account or the name is not the
+// administrator's. An error means that the store could not be read, which says
+// nothing about the account. Sessions are issued under acct.Username exactly.
+// The store reads a small local file and takes no context.
+func (a *Account) epoch(_ context.Context, account string) (uint64, error) {
 	acct, err := a.store.Account()
-	if err != nil || account != acct.Username {
-		return 0
+	switch {
+	case errors.Is(err, credstore.ErrUnclaimed):
+		return 0, nil
+	case err != nil:
+		return 0, err
+	case account != acct.Username:
+		return 0, nil
 	}
-	return acct.Epoch
+	return acct.Epoch, nil
 }
 
 // SetupStatus is the body of GET /api/v1/setup/status: how to read the setup

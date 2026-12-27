@@ -6,13 +6,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"log/slog"
 
 	"github.com/MustardSeedNetworks/roots/pkg/apierr"
 	"github.com/MustardSeedNetworks/roots/pkg/update"
-
-	"github.com/MustardSeedNetworks/niac-go/internal/logging"
-	"github.com/MustardSeedNetworks/niac-go/internal/updatepolicy"
 )
 
 // errUpdateInstalling refuses a start while `niac update` holds the run lock:
@@ -46,21 +42,5 @@ func (d *Daemon) reraiseUpdateRequest() {
 	if d.runLock == nil {
 		return
 	}
-	req, raised, err := update.RaiseRequest(d.cfg.DataDir, d.cfg.Version)
-	if errors.Is(err, update.ErrRollbackRefused) {
-		slog.Warn("a rollback was refused, and does not wait", "event", "update.rollback_refused", "reason", err)
-		return
-	}
-	if err != nil {
-		logging.Warningf("raise the waiting update request again: %v", err)
-		return
-	}
-	if !raised {
-		return
-	}
-	slog.Info("the simulation stopped; the waiting update request runs now",
-		"event", "update.requested", "user", req.By, "action", string(req.Action))
-	if err = updatepolicy.StartTrigger(context.Background()); err != nil {
-		logging.Warningf("start the update trigger; its daily run takes the request: %v", err)
-	}
+	d.updateRequests.Raise(context.Background())
 }

@@ -1,4 +1,8 @@
 {
+  "account_unreadable": {
+    "hint": "Try again in a moment. If this goes on, restart the daemon.",
+    "message": "NIAC could not read its administrator account just now."
+  },
   "alert_policy_invalid": {
     "hint": "Fix the fields listed and save again.",
     "message": "The alert configuration is not valid."
@@ -14,6 +18,25 @@
   "alert_policy_unreadable": {
     "hint": "The service log names the file. Delete {{file}} from the data directory, restart NIAC, and save the policy again.",
     "message": "The saved alert policy could not be read, so no alerts are sent."
+  },
+  "backup_invalid": {
+    "hint": "Choose a .tar.gz file downloaded with Back up library, or written by `niac backup`.",
+    "message": "That file is not a NIAC library backup; nothing was changed."
+  },
+  "bundle_missing": {
+    "hint": "Choose a .tar.gz content bundle to upload.",
+    "message": "The request carries no bundle."
+  },
+  "bundle_needs_daemon": {
+    "hint": "Start NIAC with `niac daemon`, or install on the host, as administrator, with `niac content install --bundle <file>`.",
+    "message": "Content bundles can only be installed through the daemon, and no daemon is backing this server."
+  },
+  "bundle_not_installed": {
+    "message": "The content bundle could not be written into the library."
+  },
+  "bundle_refused": {
+    "hint": "Use a bundle NIAC published: a .tar.gz whose top-level directories are networks, walks or pcaps.",
+    "message": "The content bundle was refused; nothing was installed."
   },
   "configuration_stale": {
     "hint": "Reload the configuration to see the current version, then make your change again.",
@@ -31,8 +54,110 @@
     "hint": "Free space on the disk that holds the NIAC data directory, then retry.",
     "message": "NIAC's data disk is full."
   },
+  "draft_empty": {
+    "hint": "Give the draft its scenario YAML, then save again.",
+    "message": "The draft has no content."
+  },
+  "draft_fault_invalid": {
+    "hint": "Correct the fault in the timeline editor and save again.",
+    "message": "A behavior fault is malformed."
+  },
+  "draft_missing": {
+    "hint": "Reload the draft list; it may have been deleted.",
+    "message": "Draft {{name}} does not exist."
+  },
+  "draft_name_invalid": {
+    "hint": "Use only letters, numbers, dots, dashes and underscores.",
+    "message": "\"{{name}}\" is not a valid draft name."
+  },
+  "draft_name_taken": {
+    "hint": "Pick another name.",
+    "message": "A draft named {{name}} already exists."
+  },
+  "draft_not_created": {
+    "message": "Draft {{name}} could not be created."
+  },
+  "draft_not_deleted": {
+    "message": "Draft {{name}} could not be deleted."
+  },
+  "draft_not_loadable": {
+    "hint": "Open the draft in the editor and fix its YAML, then save again.",
+    "message": "The draft configuration could not be loaded."
+  },
+  "draft_not_read": {
+    "message": "Draft {{name}} could not be read."
+  },
+  "draft_not_saved": {
+    "message": "Draft {{name}} could not be saved."
+  },
+  "draft_not_written": {
+    "message": "The draft configuration could not be written back to YAML."
+  },
+  "draft_profile_unusable": {
+    "hint": "Re-import the captured walk or pick another device profile, then add the device again.",
+    "message": "The captured profile for the new device cannot be used."
+  },
+  "draft_stale": {
+    "hint": "Reload the draft and apply your change again.",
+    "message": "Draft {{name}} changed after you loaded it, so this change was not applied."
+  },
+  "draft_too_large": {
+    "hint": "Remove devices or comments, or split the scenario into smaller drafts.",
+    "message": "The draft content is larger than the {{limit}} limit."
+  },
+  "draft_topology_conflict": {
+    "hint": "Pick a free name or interface, or remove the existing one first.",
+    "message": "The topology change clashes with the draft."
+  },
+  "draft_topology_invalid": {
+    "hint": "Correct the change in the topology editor and apply it again.",
+    "message": "The topology change is not valid."
+  },
+  "draft_topology_missing": {
+    "hint": "Reload the draft, since it may have changed, and pick an existing device, interface or link.",
+    "message": "The topology change refers to something that is not in the draft."
+  },
+  "draft_topology_not_applied": {
+    "message": "The topology change could not be applied to the draft."
+  },
+  "drafts_not_listed": {
+    "message": "The drafts could not be listed."
+  },
+  "example_missing": {
+    "hint": "Reload the library page to see what it holds.",
+    "message": "There is no example named \"{{name}}\" in the library."
+  },
+  "example_not_copied": {
+    "message": "The example could not be copied into the library as \"{{name}}\"."
+  },
+  "example_read_only": {
+    "hint": "Duplicate the example, then edit or save under the copy's name.",
+    "message": "\"{{name}}\" is a shipped example, which is read-only."
+  },
   "files_not_listed": {
     "message": "The file list could not be read."
+  },
+  "library_backup_not_written": {
+    "message": "The library backup could not be written."
+  },
+  "library_empty": {
+    "hint": "Add a scenario, a walk or a capture first. If you have some, NIAC's library path points to another directory.",
+    "message": "There is nothing to back up yet."
+  },
+  "library_name_invalid": {
+    "hint": "Use only letters, digits, dot, underscore and hyphen.",
+    "message": "\"{{name}}\" is not a name the library accepts."
+  },
+  "library_not_archived": {
+    "hint": "The daemon log ({{log}}) names the file that stopped it. A link or other special file must be removed first.",
+    "message": "The library could not be backed up."
+  },
+  "library_not_restored": {
+    "message": "The library could not be restored; it is as it was."
+  },
+  "library_unavailable": {
+    "hint": "The daemon log ({{log}}) says why at startup; fix that (usually the library directory's permissions or a full disk), then restart the daemon.",
+    "message": "The content library failed to open when the daemon started, so it cannot be read or changed."
   },
   "live_updates_off": {
     "hint": "Restart the daemon, then reload the page.",
@@ -41,6 +166,38 @@
   "live_updates_unavailable": {
     "hint": "Reload the page. If it fails again, report the request ID shown with this error.",
     "message": "The live-update stream could not be opened."
+  },
+  "network_empty": {
+    "hint": "Paste or choose the content to save.",
+    "message": "The network is empty."
+  },
+  "network_invalid": {
+    "hint": "Fix the problems listed (`niac validate` reports the same list), then save again.",
+    "message": "Network \"{{name}}\" was not saved: the configuration is invalid."
+  },
+  "network_missing": {
+    "hint": "Reload the library page to see what it holds.",
+    "message": "There is no network named \"{{name}}\" in the library."
+  },
+  "network_name_taken": {
+    "hint": "Pick another name, or delete the existing one first.",
+    "message": "The library already has a network named \"{{name}}\"."
+  },
+  "network_not_deleted": {
+    "message": "Network \"{{name}}\" could not be deleted."
+  },
+  "network_not_read": {
+    "message": "Network \"{{name}}\" could not be read."
+  },
+  "network_not_saved": {
+    "message": "Network \"{{name}}\" could not be saved to the library."
+  },
+  "network_too_large": {
+    "hint": "Split the scenario into smaller networks, or move large walks into the walk library.",
+    "message": "The network is larger than the {{limit}} a scenario may be."
+  },
+  "networks_not_listed": {
+    "message": "The library's networks could not be listed."
   },
   "no_simulation": {
     "hint": "Start a scenario on the Simulation page or with `niac simulation start -i <interface> --scenario <name>`, then retry.",
@@ -62,8 +219,46 @@
     "hint": "Choose a writable location, or remount the file system read-write.",
     "message": "{{path}} is on a read-only file system."
   },
+  "pcaps_not_listed": {
+    "message": "The library's captures could not be listed."
+  },
   "request_too_large": {
     "hint": "Send less at once, or split a large import into parts.",
     "message": "The request is larger than the {{limit}} that NIAC accepts here."
+  },
+  "simulation_running": {
+    "hint": "Stop every simulation, then restore the library.",
+    "message": "A simulation is running."
+  },
+  "support_bundle_not_collected": {
+    "message": "The support bundle could not be collected."
+  },
+  "too_many_walks": {
+    "hint": "Split the selection into smaller batches.",
+    "message": "A batch may sanitize at most {{limit}} walks; this one names {{count}}."
+  },
+  "update_request_kept": {
+    "hint": "The updater's daily run may still take it. The service log says why it could not be withdrawn.",
+    "message": "The updater could not be started, and the request could not be withdrawn."
+  },
+  "walk_missing": {
+    "hint": "Reload the library page to see what it holds.",
+    "message": "There is no walk named \"{{name}}\" in the library."
+  },
+  "walk_not_reread": {
+    "message": "Walk \"{{name}}\" was reverted, but its library entry could not be read back."
+  },
+  "walk_not_reverted": {
+    "message": "Walk \"{{name}}\" could not be reverted."
+  },
+  "walk_not_sanitized": {
+    "message": "Walk \"{{name}}\" could not be sanitized."
+  },
+  "walk_without_original": {
+    "hint": "Only a walk that was edited or sanitized in NIAC keeps its original.",
+    "message": "Walk \"{{name}}\" has no preserved original, so there is nothing to revert to."
+  },
+  "walks_not_listed": {
+    "message": "The library's walks could not be listed."
   }
 }

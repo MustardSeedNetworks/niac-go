@@ -152,9 +152,9 @@ operations:
     summary: Read the update mode, any newer release, and the last attempt
     description: >
       Any authenticated caller (ADR 0012). Returns `{settings: {mode,
-      source}, availability, lastAttempt, undone, requestPending, runActive}`, where
+      source}, availability, lastAttempt, undone, requestPending, runActive, updater}`, where
       `mode` is `off`, `check` or `automatic`. `availability`
-      (`{checkedAt, running, latest, available, notesUrl, error}`) is null
+      (`{checkedAt, running, latest, available, notesUrl, failed, error}`) is null
       while the mode is off or before the first check; `lastAttempt` (`{at,
       outcome, from, to, error, cause, process}`) is null until `niac update` has run; its
       `outcome` is `installed`, `up_to_date`, `rolled_back`, `failed`,
@@ -165,7 +165,14 @@ operations:
       while the mode is off; `cause` is `start_limit`, `start_silent`,
       `cut_short`, `no_room` or `failed`, and `held` says whether automatic runs leave the
       release alone, until `until` or, without it, until a newer release is out.
-      For `no_room` it is until `room` bytes are free.
+      For `no_room` it is until `room` bytes are free. `updater` (`{state, name, fix,
+      log, shell}`) is why an install or a rollback would not be taken, null while the
+      updater is ready: `state` is `missing`, `off` or `failed`, `name` the systemd unit,
+      launchd job or scheduled task, and `fix` and `log` are commands for the host.
+      Both `error`s and `process` need the admin scope; for any other,
+      `lastAttempt.detailsHidden` is true when the attempt had an error or a process,
+      an `updater` that is not ready is `{"state": "unavailable"}` alone, and a
+      `source` other than `github` is `own`.
     tags: [Updates]
   GET /api/v1/update/undone/log:
     summary: Read the last log lines of a release whose update was undone
@@ -208,8 +215,8 @@ operations:
       `update-request.json` for the root-owned trigger, which verifies and
       installs the newest release; a running simulation holds it until the
       last one stops. Answers 202 with the state. Logged as
-      event=update.requested. 500 when the updater cannot be started; the request
-      is then withdrawn.
+      event=update.requested. 409 too when the updater is missing, switched off or does
+      not start (`updater` in the state); no request is left then.
     tags: [Updates]
   POST /api/v1/update/rollback:
     summary: Ask the host to go back to the previous version
@@ -220,8 +227,8 @@ operations:
       409 when that is not the version kept now, when no update can be taken
       back (`rollback` in the state is null) or while a simulation runs. Works with updates off. The root-owned trigger restores
       the release and the data it kept. Answers 202 with the state. Logged as
-      event=update.rollback_requested. 500 when the updater cannot be started; the request
-      is then withdrawn.
+      event=update.rollback_requested. 409 too when the updater is missing, switched off or
+      does not start (`updater` in the state); no request is left then.
     tags: [Updates]
   POST /api/v1/auth/step-up:
     summary: Re-enter the password to confirm a sensitive action

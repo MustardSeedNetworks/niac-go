@@ -194,7 +194,7 @@ nfpms:
       .
       NIAC is a network device simulator: ARP, DHCP, DNS, BGP, OSPF, SNMP and more,
       with a web UI for orchestrating simulated topologies.
-    license: BSL-1.1
+    license: BUSL-1.1
     section: net
     priority: optional
     formats:
@@ -215,15 +215,19 @@ nfpms:
       # libpcap is not listed on either family: it is linked into the binary
       # (see the niac-linux build above), so declaring it would make the
       # package refuse to install on a host that does not need it. setcap in
-      # postinstall still needs libcap's tooling.
+      # postinstall still needs libcap's tooling. The C library is listed so that
+      # an older system refuses the package by name instead of failing to start
+      # NIAC: 2.39 is what the oldest supported systems have (docs/PLATFORM.md).
       deb:
         dependencies:
           - systemd
           - libcap2-bin
+          - libc6 (>= 2.39)
       rpm:
         dependencies:
           - systemd
           - libcap
+          - glibc >= 2.39
     contents:
       - src: ./deploy/systemd/niac.service
         dst: /usr/lib/systemd/system/niac.service
@@ -261,6 +265,10 @@ nfpms:
         dst: /usr/lib/systemd/system/niac-update-boot.timer
         file_info:
           mode: 0o644
+      - src: ./deploy/systemd/80-niac.preset
+        dst: /usr/lib/systemd/system-preset/80-niac.preset
+        file_info:
+          mode: 0o644
       # Keeps NetworkManager off the interfaces of simulated access points.
       - src: ./deploy/networkmanager/90-niac.conf
         dst: /usr/lib/NetworkManager/conf.d/90-niac.conf
@@ -279,6 +287,10 @@ nfpms:
       # removing the package removes it.
       - src: ./deploy/nfpm/niac.desktop
         dst: /usr/share/applications/niac.desktop
+        file_info:
+          mode: 0o644
+      - src: ./LICENSE
+        dst: /usr/share/doc/niac/LICENSE
         file_info:
           mode: 0o644
       - src: ./ui/public/favicon.svg

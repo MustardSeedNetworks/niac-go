@@ -3,6 +3,7 @@
 package auth_test
 
 import (
+	"errors"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -11,6 +12,7 @@ import (
 	"time"
 
 	frl "github.com/MustardSeedNetworks/roots/pkg/ratelimit"
+	"github.com/MustardSeedNetworks/roots/pkg/session"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/api/auth"
 	"github.com/MustardSeedNetworks/niac-go/internal/api/tokenstore"
@@ -32,11 +34,13 @@ type flowCase struct {
 	header    string // Authorization header value, "" for none
 	unclaimed bool   // the daemon has no administrator yet
 	session   string // username the Session func reports, "" for no session
-	tokens    *tokenstore.TokenStore
-	burst     int
-	drain     bool // spend the rate-limit burst before the request under test
-	want      outcome
-	wantLogs  []string // events expected in the log, in order
+	// sessionErr is why the Session func reports none; nil for ErrNoToken.
+	sessionErr error
+	tokens     *tokenstore.TokenStore
+	burst      int
+	drain      bool // spend the rate-limit burst before the request under test
+	want       outcome
+	wantLogs   []string // events expected in the log, in order
 }
 
 func runFlow(t *testing.T, tc flowCase) (outcome, []map[string]any) {
@@ -58,9 +62,19 @@ func runFlow(t *testing.T, tc flowCase) (outcome, []map[string]any) {
 				got.status, got.code = status, code
 				w.WriteHeader(status)
 			},
+			WriteUnreadable: func(w http.ResponseWriter, _ *http.Request, cause error) {
+				if !errors.Is(cause, session.ErrUnavailable) {
+					t.Errorf("cause = %v", cause)
+				}
+				got.status = http.StatusServiceUnavailable
+				w.WriteHeader(got.status)
+			},
 			SetupRequired: func() bool { return tc.unclaimed },
-			Session: func(*http.Request) (string, bool) {
-				return tc.session, tc.session != ""
+			Session: func(*http.Request) (string, error) {
+				if tc.session == "" && tc.sessionErr == nil {
+					return "", session.ErrNoToken
+				}
+				return tc.session, tc.sessionErr
 			},
 		}, func(w http.ResponseWriter, r *http.Request) {
 			got.reached = true
@@ -133,6 +147,16 @@ func TestMiddleware_Flow(t *testing.T) {
 			name: "nil token store refuses instead of panicking", header: "Bearer rw",
 			want:     outcome{status: 401, code: "unauthorized"},
 			wantLogs: []string{"auth.forbidden"},
+		},
+		{
+			name: "a session whose account cannot be read is not refused as ended", tokens: store,
+			sessionErr: session.ErrUnavailable,
+			want:       outcome{status: 503},
+		},
+		{
+			name: "an API token does not need the account", tokens: store, header: "Bearer ro",
+			sessionErr: session.ErrUnavailable,
+			want:       outcome{status: 200, reached: true, scope: tokenstore.ScopeReadOnly, hasScope: true},
 		},
 		{
 			name: "a daemon with no administrator says setup is required", tokens: store, unclaimed: true,

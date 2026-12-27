@@ -16,9 +16,11 @@ sudo install -m 0755 niac-linux-amd64/niac /usr/local/bin/niac
 ```
 
 The released Linux binaries and packages link libpcap statically, so there is
-no capture library to install: they depend on the C library alone and run on
-both Debian and Red Hat families. Building from source still needs the
-development headers (`libpcap-dev` / `libpcap-devel`).
+no capture library to install. They are built for version 2.39 or later of the
+C library: Ubuntu 24.04 LTS or later, Debian 13 or later, RHEL 10 and its
+rebuilds (Rocky, AlmaLinux), and the Fedora releases that Fedora still
+supports. Building from source still needs the development headers
+(`libpcap-dev` / `libpcap-devel`).
 
 For service operation, use the bundled `systemd/niac.service` as a starting
 point and adjust paths, user, interface, and config locations for the host.
@@ -32,6 +34,12 @@ group, keep `/etc/niac` owned `root:niac` mode `0750`, and run
 Installing a newer `.deb` or `.rpm` leaves the service as you set it: a running one runs
 the new version, and one you stopped, disabled or masked stays so. The update units you
 disabled stay disabled too. After you remove NIAC, the next install starts them all again.
+An update that you start with `sudo niac update` or in Settings starts a stopped service,
+and so does finishing one that was cut off. To keep the service down, use
+`sudo systemctl mask niac`.
+
+Installed into a system image, the service starts at the first boot. To keep it down there,
+use `systemctl mask niac` in the image: the first boot may enable a disabled unit again.
 
 The DEB and RPM packages do not open TCP 8445 by default. Set
 `NIAC_OPEN_FIREWALL=1` during installation to add a UFW or firewalld rule. The
@@ -408,6 +416,18 @@ checks that `/__version` reports the new version with a non-empty
 `uiBuildHash`, and rolls back if not. The result shows as the last attempt in
 Settings.
 
+**When Settings says that updates cannot be installed from the page.** What starts
+the updater is missing, switched off or failed, so nothing would take the request.
+NIAC leaves none behind, and going back to the previous version is refused the same
+way. If it is missing, install the newest package again. Otherwise the page shows
+the command for this host; on Linux, for one that was switched off:
+
+```bash
+sudo systemctl enable --now niac-update.path
+```
+
+`sudo niac update` on the host works either way.
+
 **After a failed update.** Automatic updates leave a release alone whose update
 failed and was undone: for seven days, or, if it did not get done with its start,
 until a newer release is out. **Install** still tries it at once.
@@ -418,9 +438,11 @@ not send it to anyone who may not install updates.
 **After a power failure.** An update that lost power is finished, or undone, a few
 minutes after the host starts again, whatever the update mode is. A trigger of its
 own runs `niac update --settle`: `niac-update-boot.timer` on Linux, two minutes
-after a boot, and `com.niac.update-boot` on macOS. It installs no other release and
-uses no network. Until then NIAC may not start, and says so in its log. To do it
-at once, run `sudo niac update`.
+after a boot and every five minutes from then on, and `com.niac.update-boot` on macOS,
+at every start and every five minutes. It installs no other release and
+uses no network. While another program is installing packages on Linux it waits for that,
+so a stopped service can stay down for longer. Until then NIAC may not start, and says so
+in its log. To do it at once, run `sudo niac update`.
 
 **Content.** Where the `niac-content` package is installed, an update brings it
 to the same release, verified the same way, before the service starts. The
@@ -458,8 +480,8 @@ simulation cannot start while an update is installing.
 
 | Platform | Data directory | Triggers |
 | --- | --- | --- |
-| Linux (`.deb`, `.rpm`) | `/var/lib/niac/.niac`, or `/var/lib/niac` once `/var/lib/niac/library` exists | `niac-update.timer` (daily), `niac-update.path` (Install), `niac-update-boot.timer` (after a boot) |
-| macOS (`.pkg`) | `/usr/local/niac/.niac` | `com.niac.update` (daily and Install), `com.niac.update-boot` (after a boot) |
+| Linux (`.deb`, `.rpm`) | `/var/lib/niac/.niac`, or `/var/lib/niac` once `/var/lib/niac/library` exists | `niac-update.timer` (daily), `niac-update.path` (Install), `niac-update-boot.timer` (after a boot, then every five minutes) |
+| macOS (`.pkg`) | `/usr/local/niac/.niac` | `com.niac.update` (daily and Install), `com.niac.update-boot` (after a boot, then every five minutes) |
 | Windows (MSI) | `%ProgramData%\NiAC` | the `NiAC Update` scheduled task (daily, and started by the service on Install) |
 
 On Windows an update installs the release's MSI, so the service, the scheduled

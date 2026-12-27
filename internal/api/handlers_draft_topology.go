@@ -9,6 +9,7 @@ import (
 
 	"github.com/MustardSeedNetworks/niac-go/internal/config"
 	"github.com/MustardSeedNetworks/niac-go/internal/drafttopology"
+	"github.com/MustardSeedNetworks/niac-go/internal/i18n"
 	"github.com/MustardSeedNetworks/niac-go/internal/library"
 )
 
@@ -23,16 +24,16 @@ func (s *Server) handleLibraryDraftTopologyMutation(
 	}
 	draft, err := s.library.ReadDraft(name)
 	if err != nil {
-		s.writeDraftStoreError(w, r, "read for the topology change", name, err)
+		s.writeDraftStoreError(w, r, i18n.RefusedDraftNotRead, name, err)
 		return
 	}
 	draft.Content, err = s.rebaseCapturedDraftContent(draft.Content)
 	if err != nil {
-		s.writeDraftStoreError(w, r, "prepared for the topology change", name, err)
+		s.writeDraftStoreError(w, r, i18n.RefusedDraftNotRead, name, err)
 		return
 	}
 	if draft.Revision != revision {
-		s.writeDraftStoreError(w, r, "saved with the topology change", name, library.ErrRevisionMismatch)
+		s.writeDraftStoreError(w, r, i18n.RefusedDraftNotSaved, name, library.ErrRevisionMismatch)
 		return
 	}
 
@@ -57,9 +58,8 @@ func (s *Server) handleLibraryDraftTopologyMutation(
 		return
 	}
 	if profileErr := s.enrichCapturedDraftProfile(cfg, &mutation); profileErr != nil {
-		writeAPIError(w, r, apierr.Wrap(profileErr, apierr.ConfigInvalid,
-			"The captured profile for the new device cannot be used: "+profileErr.Error()+".",
-			"Re-import the captured walk or pick another device profile, then add the device again."))
+		writeAPIError(w, r, i18n.RefusedDraftProfileUnusable.Refuse(apierr.ConfigInvalid, nil).
+			WithDetails(apierr.Detail{Reason: profileErr.Error()}).WithCause(profileErr))
 		return
 	}
 	if mutationErr := drafttopology.Apply(cfg, mutation); mutationErr != nil {
@@ -68,7 +68,7 @@ func (s *Server) handleLibraryDraftTopologyMutation(
 	}
 	content, err := config.MarshalConfigYAMLIn(cfg, s.unsavedScenarioDir())
 	if err != nil {
-		writeAPIError(w, r, internalFault(err, "The draft configuration could not be written back to YAML."))
+		writeAPIError(w, r, fault(err, i18n.RefusedDraftNotWritten, nil))
 		return
 	}
 	if !s.validateDraftContent(w, r, string(content)) {
@@ -76,29 +76,26 @@ func (s *Server) handleLibraryDraftTopologyMutation(
 	}
 	updated, err := s.library.ReplaceDraft(name, revision, string(content))
 	if err != nil {
-		s.writeDraftStoreError(w, r, "saved with the topology change", name, err)
+		s.writeDraftStoreError(w, r, i18n.RefusedDraftNotSaved, name, err)
 		return
 	}
 	s.writeDraft(w, r, http.StatusOK, updated)
 }
 
 func writeDraftTopologyError(w http.ResponseWriter, r *http.Request, err error) {
-	finding := topologyFinding(err)
+	finding := apierr.Detail{Reason: topologyFinding(err)}
 	switch {
 	case drafttopology.IsInvalid(err):
-		writeAPIError(w, r, apierr.Wrap(err, apierr.ConfigInvalid,
-			"The topology change is not valid: "+finding+".",
-			"Correct the change in the topology editor and apply it again."))
+		writeAPIError(w, r, i18n.RefusedDraftTopologyInvalid.
+			Refuse(apierr.ConfigInvalid, nil).WithDetails(finding).WithCause(err))
 	case drafttopology.IsNotFound(err):
-		writeAPIError(w, r, apierr.Wrap(err, apierr.NotFound,
-			"The topology change refers to something that is not in the draft: "+finding+".",
-			"Reload the draft, since it may have changed, and pick an existing device, interface or link."))
+		writeAPIError(w, r, i18n.RefusedDraftTopologyMissing.
+			Refuse(apierr.NotFound, nil).WithDetails(finding).WithCause(err))
 	case drafttopology.IsConflict(err):
-		writeAPIError(w, r, apierr.Wrap(err, apierr.Conflict,
-			"The topology change clashes with the draft: "+finding+".",
-			"Pick a free name or interface, or remove the existing one first."))
+		writeAPIError(w, r, i18n.RefusedDraftTopologyConflict.
+			Refuse(apierr.Conflict, nil).WithDetails(finding).WithCause(err))
 	default:
-		writeAPIError(w, r, internalFault(err, "The topology change could not be applied to the draft."))
+		writeAPIError(w, r, fault(err, i18n.RefusedDraftTopologyNotApplied, nil))
 	}
 }
 

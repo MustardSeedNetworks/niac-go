@@ -11,6 +11,7 @@ import (
 
 	"github.com/MustardSeedNetworks/niac-go/internal/config"
 	"github.com/MustardSeedNetworks/niac-go/internal/content"
+	"github.com/MustardSeedNetworks/niac-go/internal/i18n"
 	"github.com/MustardSeedNetworks/niac-go/internal/library"
 )
 
@@ -95,7 +96,7 @@ func (s *Server) handleLibraryDraftByName(w http.ResponseWriter, r *http.Request
 func (s *Server) handleLibraryDraftList(w http.ResponseWriter, r *http.Request) {
 	entries, err := s.library.ListDrafts()
 	if err != nil {
-		writeAPIError(w, r, internalFault(err, "The drafts could not be listed."))
+		writeAPIError(w, r, fault(err, i18n.RefusedDraftsNotListed, nil))
 		return
 	}
 	if hidesCredentials(r) {
@@ -118,7 +119,7 @@ func (s *Server) handleLibraryDraftCreate(w http.ResponseWriter, r *http.Request
 
 	draft, err := s.library.CreateDraft(req.Name, content)
 	if err != nil {
-		s.writeDraftStoreError(w, r, "created", req.Name, err)
+		s.writeDraftStoreError(w, r, i18n.RefusedDraftNotCreated, req.Name, err)
 		return
 	}
 	w.Header().Set("Location", "/api/v1/library/drafts/"+draft.Name)
@@ -143,12 +144,12 @@ func (s *Server) prepareDraftContent(
 func (s *Server) handleLibraryDraftRead(w http.ResponseWriter, r *http.Request, name string) {
 	draft, err := s.library.ReadDraft(name)
 	if err != nil {
-		s.writeDraftStoreError(w, r, "read", name, err)
+		s.writeDraftStoreError(w, r, i18n.RefusedDraftNotRead, name, err)
 		return
 	}
 	draft.Content, err = s.rebaseCapturedDraftContent(draft.Content)
 	if err != nil {
-		s.writeDraftStoreError(w, r, "prepared for display", name, err)
+		s.writeDraftStoreError(w, r, i18n.RefusedDraftNotRead, name, err)
 		return
 	}
 	draft.SizeBytes = int64(len(draft.Content))
@@ -175,7 +176,7 @@ func (s *Server) handleLibraryDraftReplace(w http.ResponseWriter, r *http.Reques
 
 	draft, err := s.library.ReplaceDraft(name, revision, content)
 	if err != nil {
-		s.writeDraftStoreError(w, r, "saved", name, err)
+		s.writeDraftStoreError(w, r, i18n.RefusedDraftNotSaved, name, err)
 		return
 	}
 	s.writeDraft(w, r, http.StatusOK, draft)
@@ -187,7 +188,7 @@ func (s *Server) handleLibraryDraftDelete(w http.ResponseWriter, r *http.Request
 		return
 	}
 	if err := s.library.DeleteDraft(name, revision); err != nil {
-		s.writeDraftStoreError(w, r, "deleted", name, err)
+		s.writeDraftStoreError(w, r, i18n.RefusedDraftNotDeleted, name, err)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
@@ -199,9 +200,8 @@ func (s *Server) validateDraftContent(w http.ResponseWriter, r *http.Request, co
 		return false
 	}
 	if len(content) > MaxScenarioConfigSize {
-		writeAPIError(w, r, apierr.Invalid("content",
-			"The draft content is larger than the "+maxScenarioConfigText()+" limit.",
-			"Remove devices or comments, or split the scenario into smaller drafts."))
+		writeAPIError(w, r, i18n.RefusedDraftTooLarge.
+			Refuse(apierr.InvalidInput, apierr.Values{"limit": maxScenarioConfigText()}).WithField("content"))
 		return false
 	}
 
@@ -238,39 +238,32 @@ func (s *Server) writeDraft(w http.ResponseWriter, r *http.Request, status int, 
 func (s *Server) writeDraftStoreError(
 	w http.ResponseWriter,
 	r *http.Request,
-	operation string,
+	failed i18n.Refusal,
 	name string,
 	err error,
 ) {
 	switch {
 	case errors.Is(err, library.ErrInvalidName):
-		writeAPIError(w, r, apierr.Wrap(err, apierr.InvalidInput,
-			fmt.Sprintf("%q is not a valid draft name.", name),
-			"Use only letters, numbers, dots, dashes and underscores.").WithField("name"))
+		writeAPIError(w, r, i18n.RefusedDraftNameInvalid.
+			Refuse(apierr.InvalidInput, apierr.Values{"name": name}).WithField("name").WithCause(err))
 	case errors.Is(err, library.ErrEmptyContent):
 		writeAPIError(w, r, errDraftContentRequired)
 	case errors.Is(err, library.ErrAlreadyExists):
-		writeAPIError(w, r, apierr.New(apierr.Conflict,
-			fmt.Sprintf("A draft named %s already exists.", name), "Pick another name.").WithField("name"))
+		writeAPIError(w, r, i18n.RefusedDraftNameTaken.
+			Refuse(apierr.Conflict, apierr.Values{"name": name}).WithField("name"))
 	case errors.Is(err, library.ErrNotFound):
-		writeAPIError(w, r, apierr.New(apierr.NotFound,
-			fmt.Sprintf("Draft %s does not exist.", name),
-			"Reload the draft list; it may have been deleted."))
+		writeAPIError(w, r, i18n.RefusedDraftMissing.Refuse(apierr.NotFound, apierr.Values{"name": name}))
 	case errors.Is(err, library.ErrRevisionMismatch):
-		writeAPIError(w, r, apierr.New(apierr.Conflict,
-			fmt.Sprintf("Draft %s changed after you loaded it, so this change was not applied.", name),
-			"Reload the draft and apply your change again."))
+		writeAPIError(w, r, i18n.RefusedDraftStale.Refuse(apierr.Conflict, apierr.Values{"name": name}))
 	default:
-		writeAPIError(w, r, hostFailure(err, fmt.Sprintf("Draft %s could not be %s.", name, operation)))
+		writeAPIError(w, r, hostFault(err, failed, apierr.Values{"name": name}))
 	}
 }
 
-var errDraftContentRequired = apierr.Invalid("content", "The draft has no content.",
-	"Send the scenario YAML in the content field.")
+var errDraftContentRequired = i18n.RefusedDraftEmpty.Refuse(apierr.InvalidInput, nil).WithField("content")
 
 func errDraftConfigInvalid(cause error) *apierr.Error {
-	return apierr.Wrap(cause, apierr.ConfigInvalid, "The draft configuration could not be loaded.",
-		"Open the draft in the editor and fix its YAML, then save again.")
+	return i18n.RefusedDraftNotLoadable.Refuse(apierr.ConfigInvalid, nil).WithCause(cause)
 }
 
 func errUnknownDraftOperation(path string) *apierr.Error {

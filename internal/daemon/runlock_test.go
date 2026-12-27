@@ -3,7 +3,10 @@
 package daemon
 
 import (
+	"context"
 	"errors"
+	"log/slog"
+	"strings"
 	"testing"
 	"time"
 
@@ -90,10 +93,18 @@ func TestNoSimulationStartsDuringAnUpdate(t *testing.T) {
 	}
 }
 
+// starter is the updater's starter on the host, and why it takes no request.
+type starter struct{ down error }
+
+func (s starter) Check(context.Context) error { return s.down }
+
+func (starter) Start(context.Context) error { return nil }
+
 // askDuringARun leaves request in dataDir and then starts and stops a simulation.
-func askDuringARun(t *testing.T, request update.Request) string {
+func askDuringARun(t *testing.T, request update.Request, down error) string {
 	t.Helper()
 	d, dataDir := runLockDaemon(t)
+	d.updateRequests = update.NewRequests(dataDir, "1.2.3", starter{down}, slog.New(slog.DiscardHandler))
 	if err := update.SaveRequest(dataDir, request); err != nil {
 		t.Fatal(err)
 	}
@@ -113,11 +124,26 @@ func TestStoppingTheLastSimulationRaisesAnInstall(t *testing.T) {
 	asked := time.Date(2026, 12, 14, 9, 0, 0, 0, time.UTC)
 	dataDir := askDuringARun(t, update.Request{
 		Action: update.ActionInstall, Trigger: update.TriggerRequest, RequestedAt: asked, By: "admin",
-	})
+	}, nil)
 	req, waits, err := update.PendingRequest(dataDir)
 	raised := req.Action == update.ActionInstall && req.By == "admin" && req.RequestedAt.After(asked)
 	if err != nil || !waits || !raised {
 		t.Fatalf("request after the stop = %+v %v %v, want the install raised again", req, waits, err)
+	}
+}
+
+// TestAnInstallNothingTakesIsWithdrawn: the updater was switched off while the
+// install waited. It must not run by surprise once it is back; Settings says so.
+func TestAnInstallNothingTakesIsWithdrawn(t *testing.T) {
+	dataDir := askDuringARun(t, update.Request{
+		Action: update.ActionInstall, Trigger: update.TriggerRequest, RequestedAt: time.Now(), By: "admin",
+	}, &update.StarterError{State: update.StarterOff, Name: "niac-update.path"})
+	if req, waits, err := update.PendingRequest(dataDir); err != nil || waits {
+		t.Errorf("request after the stop = %+v %v, want none", req, err)
+	}
+	status, _, err := update.LoadStatus(dataDir)
+	if err != nil || status.Outcome != update.OutcomeFailed || !strings.Contains(status.Error, "niac-update.path") {
+		t.Errorf("status = %+v (%v), want a failure that names the starter", status, err)
 	}
 }
 
@@ -127,7 +153,7 @@ func TestARollbackDoesNotOutliveASimulation(t *testing.T) {
 	dataDir := askDuringARun(t, update.Request{
 		Action: update.ActionRollback, Trigger: update.TriggerRequest, RequestedAt: time.Now(),
 		By: "admin", Version: "1.2.2",
-	})
+	}, nil)
 	if req, waits, err := update.PendingRequest(dataDir); err != nil || waits {
 		t.Fatalf("request after the stop = %+v %v, want none", req, err)
 	}
