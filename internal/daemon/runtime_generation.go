@@ -29,13 +29,10 @@ func validRuntimeGeneration(generation string) bool {
 }
 
 // The manifest is the commit point: a session's snapshot must exist before the
-// manifest names it.
+// manifest names it, and before its inline configuration (see [sessionRun]).
 func (d *Daemon) commitSimulationGeneration(sim *Simulation, recovering bool) error {
 	if recovering || d.cfg.RecoveryPath == "" {
 		return nil
-	}
-	if err := d.writeRuntimeState(sim.SessionID, sim.runtimeGeneration, sim.stack); err != nil {
-		return err
 	}
 	return d.persistActiveSimulation(sim)
 }

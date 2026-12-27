@@ -93,8 +93,7 @@ func (d *Daemon) settleRuntimeState(sim *Simulation, clearIntent bool) {
 	}
 	stopRuntimeStateWriter(sim)
 	if clearIntent {
-		d.clearRuntimeState(sim.SessionID, sim.runtimeGeneration)
-		return
+		return // discardRun removes it with the inline configuration
 	}
 	if writeErr := d.writeRuntimeState(sim.SessionID, sim.runtimeGeneration, sim.stack); writeErr != nil {
 		logging.Warningf("Runtime state for session %s was not persisted at shutdown: %v", sim.SessionID, writeErr)

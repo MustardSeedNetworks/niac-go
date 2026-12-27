@@ -368,6 +368,7 @@ func (d *Daemon) Start() error {
 	d.recordTokenFile()
 	d.raiseLoweredRadios()
 	d.recoverSavedSessionsLocked()
+	d.settleOrphanedRuns()
 	d.startAttachmentPolicyWatch()
 
 	return nil
@@ -641,22 +642,20 @@ func (d *Daemon) startHeldGenerationLocked(
 	if err != nil {
 		return err
 	}
-	committed := false
-	if req.ConfigData != "" {
-		var finish func(bool)
-		configPath, finish, err = stageInlineSessionConfig(req.ConfigData, sessionID, generation)
-		if err != nil {
-			resources.stop()
-			return fmt.Errorf("persist inline config: %w", err)
-		}
-		defer func() { finish(committed) }()
+	run := sessionRun{sessionID, generation}
+	configPath, finish, err := d.stageRun(run, req.ConfigData, configPath, resources.stack, recovering)
+	if err != nil {
+		resources.stop()
+		return err
 	}
+	committed := false
+	defer func() { finish(committed) }()
+	replaced := d.savedSession(sessionID)
 
 	simulation := newSimulation(sessionID, binding, req, configPath, configName, cfg, compiled, resources)
 	simulation.runtimeGeneration = generation
 	if persistErr := d.commitSimulationGeneration(simulation, recovering); persistErr != nil {
 		resources.stop()
-		d.clearRuntimeState(sessionID, generation)
 		return fmt.Errorf("persist active simulation: %w", persistErr)
 	}
 	committed = true
@@ -667,6 +666,7 @@ func (d *Daemon) startHeldGenerationLocked(
 
 	simulation.releaseRun = releaseRun
 	d.publishSimulation(simulation)
+	d.settleReplacedRun(replaced, simulation)
 	d.startRuntimeStateWriter(simulation)
 
 	logging.Successf("✓ Simulation started on %s with %d devices", req.Interface, len(cfg.Devices))
@@ -818,7 +818,7 @@ func (d *Daemon) stopSimulationLocked(sim *Simulation, clearIntent bool) error {
 	}
 	d.settleRuntimeState(sim, clearIntent)
 	if clearIntent {
-		d.removeInlineConfig(sim.SessionID, sim.runtimeGeneration)
+		d.discardRun(sessionRun{sim.SessionID, sim.runtimeGeneration}, sim.ConfigPath)
 		// A shutdown keeps its sessions for the next start, so only an
 		// operator's stop of the last one lets a waiting update go ahead.
 		if d.sessions.len() == 0 {

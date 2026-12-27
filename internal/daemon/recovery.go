@@ -345,8 +345,7 @@ func (d *Daemon) forgetSavedSession(sessionID string) error {
 		return fmt.Errorf("forget saved session: %w", persistErr)
 	}
 	if recorded {
-		d.clearRuntimeState(sessionID, entry.Generation)
-		d.removeInlineConfig(sessionID, entry.Generation)
+		d.discardRun(sessionRun{sessionID, entry.Generation}, entry.Request.ConfigPath)
 	}
 	d.dropRecoveryFailure(sessionID)
 	logging.Infof("Forgot saved session %q", sessionID)
