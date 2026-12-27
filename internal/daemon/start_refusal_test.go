@@ -3,7 +3,6 @@ package daemon
 import (
 	"errors"
 	"fmt"
-	"net"
 	"net/http"
 	"strings"
 	"testing"
@@ -145,38 +144,6 @@ func TestScrubConfigSecretsWithoutAConfig(t *testing.T) {
 	if againScrubbed, ok := errors.AsType[*api.ScrubbedError](again); !ok || againScrubbed != scrubbed {
 		t.Error("an already scrubbed error must be returned as it is")
 	}
-}
-
-// TestNoLinkRefusesAStartButNotARecovery: an interface that is up with no
-// link refuses an operator's start, but a saved session on it is still
-// restored at daemon start, so it works once the cable is plugged in.
-func TestNoLinkRefusesAStartButNotARecovery(t *testing.T) {
-	t.Setenv(e2eDryRunEnv, "")
-	name := upInterfaceWithoutLink(t)
-
-	if refusal, ok := apierr.As(hostInterfaceRefusal(hostInterfaceNames, name, false, true)); !ok ||
-		refusal.Code != apierr.InterfaceDown {
-		t.Fatalf("start on %s = %v, want interface_down", name, refusal)
-	}
-	if err := hostInterfaceRefusal(hostInterfaceNames, name, false, false); err != nil {
-		t.Fatalf("recovery on %s = %v, want no refusal", name, err)
-	}
-}
-
-func upInterfaceWithoutLink(t *testing.T) string {
-	t.Helper()
-	devices, err := capture.GetAllInterfaces()
-	if err != nil {
-		t.Skipf("pcap cannot list interfaces: %v", err)
-	}
-	for _, device := range devices {
-		iface, lookupErr := net.InterfaceByName(device.Name)
-		if lookupErr == nil && iface.Flags&net.FlagUp != 0 && iface.Flags&net.FlagRunning == 0 {
-			return device.Name
-		}
-	}
-	t.Skip("this host has no interface that is up without a link")
-	return ""
 }
 
 // TestHostInterfaceRefusalNamesNpcap guards #3565: a Windows host without

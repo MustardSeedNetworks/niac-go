@@ -360,7 +360,9 @@ jobs:
           # fails loud if a future change silently drops back to
           # CGO_ENABLED=0 (e.g. a go.mod change reintroducing a pure-Go pcap
           # shim).
-          go version -m niac.exe | grep -q 'CGO_ENABLED=1'
+          # grep reads to the end: with -q it stops at the match, and pipefail
+          # then reports the broken pipe of `go version`.
+          go version -m niac.exe | grep 'CGO_ENABLED=1'
 
       - name: Assert niac.exe was built with the go.mod toolchain
         uses: MustardSeedNetworks/.github/.github/actions/repo-checks@15485b006c2bc0c8a2758e2c47a838124aaf9444 # v3.1.0

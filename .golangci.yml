@@ -21,6 +21,7 @@ run:
     - integration
     - acceptance
     - rawsocket
+    - generate
   modules-download-mode: readonly
   allow-parallel-runners: true
   relative-path-mode: gomod

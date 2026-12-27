@@ -7,11 +7,15 @@ package daemon
 
 import (
 	"context"
+	"net"
 	"path/filepath"
 	"testing"
 	"time"
 
+	"github.com/MustardSeedNetworks/roots/pkg/apierr"
+
 	"github.com/MustardSeedNetworks/niac-go/internal/api"
+	"github.com/MustardSeedNetworks/niac-go/internal/capture"
 	"github.com/MustardSeedNetworks/niac-go/internal/fabric"
 )
 
@@ -91,4 +95,38 @@ func TestRealInterfaceSessionStartsAndStops(t *testing.T) {
 			t.Errorf("cycle %d: the session still runs after the stop", cycle)
 		}
 	}
+}
+
+// TestRealInterfaceWithoutLinkRefusesAStartOnly: an interface that is up with no
+// link refuses an operator's start, but a saved session on it is still
+// restored at daemon start, so it works once the cable is plugged in.
+func TestRealInterfaceWithoutLinkRefusesAStartOnly(t *testing.T) {
+	t.Setenv(e2eDryRunEnv, "")
+	name := upInterfaceWithoutLink(t)
+
+	refusal, ok := apierr.As(hostInterfaceRefusal(hostInterfaceNames, name, false, true))
+	if !ok || refusal.Code != apierr.InterfaceDown {
+		t.Fatalf("start on %s = %v, want interface_down", name, refusal)
+	}
+	if err := hostInterfaceRefusal(hostInterfaceNames, name, false, false); err != nil {
+		t.Fatalf("recovery on %s = %v, want no refusal", name, err)
+	}
+}
+
+func upInterfaceWithoutLink(t *testing.T) string {
+	t.Helper()
+
+	devices, err := capture.GetAllInterfaces()
+	if err != nil {
+		t.Fatalf("list the interfaces: %v", err)
+	}
+	for _, device := range devices {
+		iface, lookupErr := net.InterfaceByName(device.Name)
+		if lookupErr == nil && iface.Flags&net.FlagUp != 0 && iface.Flags&net.FlagRunning == 0 {
+			return device.Name
+		}
+	}
+	t.Fatal("this host has no interface that is up without a link")
+
+	return ""
 }
