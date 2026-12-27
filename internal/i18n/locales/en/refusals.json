@@ -1,4 +1,8 @@
 {
+  "account_unreadable": {
+    "hint": "Try again in a moment. If this goes on, restart the daemon.",
+    "message": "NIAC could not read its administrator account just now."
+  },
   "alert_policy_invalid": {
     "hint": "Fix the fields listed and save again.",
     "message": "The alert configuration is not valid."
@@ -232,6 +236,10 @@
   "too_many_walks": {
     "hint": "Split the selection into smaller batches.",
     "message": "A batch may sanitize at most {{limit}} walks; this one names {{count}}."
+  },
+  "update_request_kept": {
+    "hint": "The updater's daily run may still take it. The service log says why it could not be withdrawn.",
+    "message": "The updater could not be started, and the request could not be withdrawn."
   },
   "walk_missing": {
     "hint": "Reload the library page to see what it holds.",

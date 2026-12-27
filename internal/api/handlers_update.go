@@ -14,6 +14,7 @@ import (
 	"github.com/MustardSeedNetworks/roots/pkg/update"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/api/auth"
+	"github.com/MustardSeedNetworks/niac-go/internal/i18n"
 )
 
 // The in-place update surface (ADR 0012). The daemon runs unprivileged and
@@ -316,9 +317,7 @@ func requestRefusal(err error) error {
 	case errors.Is(err, update.ErrRequestWaiting):
 		return errUpdateWaiting
 	case errors.Is(err, update.ErrRequestKept):
-		return apierr.Wrap(err, apierr.Internal,
-			"The updater could not be started, and the request could not be withdrawn.",
-			"The updater's daily run may still take it. The service log says why it could not be withdrawn.")
+		return i18n.RefusedUpdateRequestKept.Refuse(apierr.Internal, nil).WithCause(err)
 	}
 	down, ok := errors.AsType[*update.StarterError](err)
 	if !ok {

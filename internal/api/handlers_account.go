@@ -26,6 +26,7 @@ import (
 
 	"github.com/MustardSeedNetworks/niac-go/internal/api/account"
 	"github.com/MustardSeedNetworks/niac-go/internal/api/tokenstore"
+	"github.com/MustardSeedNetworks/niac-go/internal/i18n"
 )
 
 // maxAuthBodySize caps login, setup and recovery bodies: a username, a
@@ -246,9 +247,7 @@ var errSessionEnded = apierr.New(apierr.Unauthenticated, "The session has ended.
 
 // errAccountUnreadable refuses a request whose session goes on, but whose
 // account cannot be read just now.
-var errAccountUnreadable = apierr.New(apierr.Unavailable,
-	"NIAC could not read its administrator account just now.",
-	"Try again in a moment. If this goes on, restart the daemon.")
+var errAccountUnreadable = i18n.RefusedAccountUnreadable.Refuse(apierr.Unavailable, nil)
 
 // accountFailure answers the errors shared by every account handler: a
 // rejected password or username is the caller's to fix, a busy guard is a
