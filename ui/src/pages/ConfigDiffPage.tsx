@@ -5,6 +5,7 @@ import { useCallback, useMemo, useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import { mergeConfigs as apiMergeConfigs } from '../api/client';
 import { isApiError } from '../api/errors';
+import { findingLines } from '../api/findingText';
 import {
   computeDiff,
   type DiffBlock,
@@ -343,9 +344,7 @@ export function ConfigDiffPage() {
                           : summary,
                       });
                     } catch (err) {
-                      const findings = isApiError(err)
-                        ? err.details.map((detail) => detail.issue)
-                        : [];
+                      const findings = isApiError(err) ? findingLines(err.details) : [];
                       setMessage({
                         type: 'error',
                         text: t('configDiff.serverMergeFailedMessage', {

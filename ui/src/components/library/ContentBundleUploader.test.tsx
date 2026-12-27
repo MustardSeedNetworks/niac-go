@@ -72,7 +72,7 @@ describe('ContentBundleUploader', () => {
         'bundle is corrupt',
         400,
         'bundle_invalid',
-        [{ field: 'manifest.json', issue: 'is missing' }],
+        [{ field: 'manifest.json', reason: 'is missing' }],
         'REQ-3',
         'Rebuild the bundle with `niac library pack`.',
       ),

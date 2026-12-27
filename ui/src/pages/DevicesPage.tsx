@@ -11,6 +11,7 @@ import { Link } from 'react-router';
 import { parseDocument } from 'yaml';
 import { fetchConfig, updateConfig, updateDevice } from '../api/client';
 import { isApiError } from '../api/errors';
+import { findingLine } from '../api/findingText';
 import type { LibraryFileEntry } from '../api/library-client';
 import type { DeviceSummary } from '../api/types';
 import { YamlEditor } from '../components/config/YamlEditor';
@@ -311,7 +312,7 @@ function ConfigEditorCard({
       setStatus(fragment ? t('devices.deviceSaved') : t('devices.configSaved'));
       return true;
     } catch (err) {
-      setErrorLine(isApiError(err) ? (err.details[0]?.line ?? null) : null);
+      setErrorLine(isApiError(err) ? findingLine(err.details[0]) : null);
       saveFailure.fail(err);
       // Reset then loads the version that is saved now.
       if (isApiError(err) && err.code === 'conflict') {

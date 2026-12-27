@@ -7,26 +7,13 @@
  * FIX #177: Inconsistent error handling
  */
 
-import type { ApiErrorText } from '@mustardseednetworks/auth-ui/errors';
-
-/** Field-level detail attached to an API error response (see internal/api ErrorDetail). */
-export interface ApiErrorDetail {
-  /** Stable finding code, when the source defines one (fabric DiagnosticCode). */
-  readonly code?: string;
-  readonly field?: string;
-  readonly issue: string;
-  readonly value?: string;
-  /** 1-based source line, when known (e.g. YAML parse errors). */
-  readonly line?: number;
-  /** 1-based source column, when known. */
-  readonly column?: number;
-}
+import type { ApiErrorDetail, ApiErrorText } from '@mustardseednetworks/auth-ui/errors';
 
 export class ApiError extends Error {
   readonly status: number;
   readonly code: string;
-  /** Structured per-field detail, when the server included one (e.g. an
-   * invalid BPF filter's libpcap compile error). */
+  /** What is wrong, one entry per input, as the daemon sent it (e.g. an invalid
+   * BPF filter's libpcap compile error). `findingsInPageLanguage` words it. */
   readonly details: readonly ApiErrorDetail[];
   /** The X-Request-ID the daemon logged this failure under, when it sent one,
    * so a report can be matched to the daemon log line. */
@@ -42,7 +29,7 @@ export class ApiError extends Error {
     message: string,
     status: number,
     code = 'API_ERROR',
-    details: ApiErrorDetail[] = [],
+    details: readonly ApiErrorDetail[] = [],
     requestId?: string,
     hint?: string,
     field?: string,

@@ -13,6 +13,9 @@ import (
 
 	"github.com/gosnmp/gosnmp"
 
+	"github.com/MustardSeedNetworks/roots/pkg/apierr"
+
+	"github.com/MustardSeedNetworks/niac-go/internal/i18n"
 	niacsnmp "github.com/MustardSeedNetworks/niac-go/internal/protocols/snmp"
 )
 
@@ -20,7 +23,8 @@ const (
 	defaultTimeout = 30 * time.Second
 	maximumTimeout = 60 * time.Second
 	maximumEntries = 100_000
-	maximumBytes   = 16 << 20
+	mebibyte       = 1 << 20
+	maximumBytes   = 16 * mebibyte
 	defaultPort    = uint16(161)
 	requestTimeout = 5 * time.Second
 	requestRetries = 1
@@ -33,9 +37,9 @@ var (
 	// credentials, or privacy protocol) before capture could begin.
 	ErrInvalidRequest = errors.New("invalid walk capture request")
 	// ErrEntryLimit means the capture stopped after reaching maximumEntries.
-	ErrEntryLimit = errors.New("walk capture exceeded 100000 entries")
+	ErrEntryLimit = i18n.FoundWalkEntryLimit.Err(nil, apierr.Values{"max": maximumEntries})
 	// ErrSizeLimit means the capture stopped after reaching maximumBytes.
-	ErrSizeLimit = errors.New("walk capture exceeded 16 MiB")
+	ErrSizeLimit = i18n.FoundWalkSizeLimit.Err(nil, apierr.Values{"max": maximumBytes / mebibyte})
 )
 
 // Request contains request-only SNMP connection material. Callers must not
@@ -97,7 +101,7 @@ func Capture(ctx context.Context, request Request) ([]byte, error) {
 
 func clientFor(ctx context.Context, request Request) (*gosnmp.GoSNMP, time.Duration, error) {
 	if _, err := netip.ParseAddr(request.Target); err != nil {
-		return nil, 0, fmt.Errorf("%w: target must be an IP address", ErrInvalidRequest)
+		return nil, 0, i18n.FoundWalkTargetNotAddress.Err(ErrInvalidRequest, nil)
 	}
 	port := request.Port
 	if port == 0 {
@@ -108,7 +112,8 @@ func clientFor(ctx context.Context, request Request) (*gosnmp.GoSNMP, time.Durat
 		timeout = time.Duration(request.TimeoutSecs) * time.Second
 	}
 	if timeout < time.Second || timeout > maximumTimeout {
-		return nil, 0, fmt.Errorf("%w: timeout must be between 1 and 60 seconds", ErrInvalidRequest)
+		return nil, 0, i18n.FoundWalkTimeoutOutOfRange.Err(ErrInvalidRequest,
+			apierr.Values{"min": 1, "max": int(maximumTimeout / time.Second)})
 	}
 
 	client := &gosnmp.GoSNMP{
@@ -118,7 +123,7 @@ func clientFor(ctx context.Context, request Request) (*gosnmp.GoSNMP, time.Durat
 	switch strings.ToLower(strings.TrimSpace(request.Version)) {
 	case "2c":
 		if request.Community == "" || len(request.Community) > maxCommunity {
-			return nil, 0, fmt.Errorf("%w: SNMPv2c community is required", ErrInvalidRequest)
+			return nil, 0, i18n.FoundWalkCommunityLength.Err(ErrInvalidRequest, apierr.Values{"max": maxCommunity})
 		}
 		client.Version = gosnmp.Version2c
 		client.Community = request.Community

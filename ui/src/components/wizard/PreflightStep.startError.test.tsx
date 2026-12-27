@@ -31,7 +31,7 @@ describe('PreflightStep start refusal', () => {
       'Interface feth0 does not exist on this host.',
       404,
       'interface_not_found',
-      [{ field: 'interface', issue: 'does not exist' }],
+      [{ field: 'interface', reason: 'does not exist' }],
       'REQ-42',
       "Pick one of this host's interfaces: en0, lo0.",
     );

@@ -19,6 +19,7 @@ describe('i18n configuration', () => {
       'common',
       'devices',
       'errors',
+      'findings',
       'help',
       'pages',
       'protocols',

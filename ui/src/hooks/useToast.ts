@@ -5,6 +5,7 @@ import {
 import { useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { isApiError } from '../api/errors';
+import { findingLines } from '../api/findingText';
 import { getErrorMessage } from '../utils/format';
 
 export interface UseToastResult extends ToastContextValue {
@@ -22,11 +23,7 @@ export function useToast(): UseToastResult {
 
   const showError = useCallback(
     (err: unknown, title?: string) => {
-      const details = isApiError(err)
-        ? err.details.map((detail) =>
-            detail.line ? `line ${detail.line}: ${detail.issue}` : detail.issue,
-          )
-        : [];
+      const details = isApiError(err) ? findingLines(err.details) : [];
       addToast({
         type: 'error',
         title: title ?? t('toast.requestFailedTitle'),

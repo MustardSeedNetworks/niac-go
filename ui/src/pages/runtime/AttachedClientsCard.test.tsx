@@ -228,7 +228,7 @@ describe('AttachedClientsCard', () => {
       fetchSessionClients.mockResolvedValue(placed);
       pinSessionClient.mockRejectedValue(
         new ApiError('Scenario preflight failed', 400, 'preflight_failed', [
-          { field: 'attachments[0].pins[0]', issue: 'port is held by another pin' },
+          { field: 'attachments[0].pins[0]', reason: 'port is held by another pin' },
         ]),
       );
       render(<AttachedClientsCard sessionId="hospital" fabric={poolFabric()} />);

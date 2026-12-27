@@ -62,7 +62,7 @@ func decodePcapUpload(w http.ResponseWriter, r *http.Request) ([]byte, PcapUploa
 		converted, convErr := capture.SnoopToPCAP(pcapData)
 		if convErr != nil {
 			writeAPIError(w, r, i18n.RefusedSnoopNotConverted.Refuse(apierr.InvalidInput, nil).WithField("data").
-				WithDetails(apierr.Detail{Field: "data", Reason: convErr.Error()}).WithCause(convErr))
+				WithDetails(findingAt("data", convErr)).WithCause(convErr))
 			return nil, req, false
 		}
 		pcapData = converted
@@ -70,7 +70,7 @@ func decodePcapUpload(w http.ResponseWriter, r *http.Request) ([]byte, PcapUploa
 
 	if validateErr := capture.ValidateStructure(pcapData); validateErr != nil {
 		writeAPIError(w, r, i18n.RefusedPcapInvalid.Refuse(apierr.InvalidInput, nil).WithField("data").
-			WithDetails(apierr.Detail{Field: "data", Reason: validateErr.Error()}).WithCause(validateErr))
+			WithDetails(findingAt("data", validateErr)).WithCause(validateErr))
 		return nil, req, false
 	}
 

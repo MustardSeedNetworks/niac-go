@@ -81,6 +81,25 @@ func invalid(message, hint string, details ...apierr.Detail) *apierr.Error {
 	return apierr.New(apierr.InvalidInput, message, hint).WithDetails(details...)
 }
 
+// findingAt is what err says is wrong with field: worded for the page when err was
+// made of an [i18n.Finding], and otherwise in err's own English.
+func findingAt(field string, err error) apierr.Detail {
+	if finding, ok := i18n.FindingOf(err, field); ok {
+		return finding
+	}
+	return apierr.Detail{Field: field, Reason: err.Error()}
+}
+
+// markedFinding is [findingAt] for an error that its package marked with a sentinel, so
+// that a caller can tell its kind. The mark says nothing about what is wrong.
+func markedFinding(err error) apierr.Detail {
+	finding := findingAt("", err)
+	if mark := errors.Unwrap(err); mark != nil && finding.Text == nil {
+		finding.Reason = strings.TrimPrefix(finding.Reason, mark.Error()+": ")
+	}
+	return finding
+}
+
 // detailAt names a finding's field and, when known, its 1-based source
 // position, so a client can point at the line ("devices[0].ip (line 7,
 // column 3)", or "line 7" with no field).

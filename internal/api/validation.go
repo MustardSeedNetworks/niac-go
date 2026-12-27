@@ -1,7 +1,6 @@
 package api
 
 import (
-	"errors"
 	"fmt"
 	"net"
 	"net/url"
@@ -16,7 +15,14 @@ import (
 	"github.com/MustardSeedNetworks/niac-go/internal/capture"
 	"github.com/MustardSeedNetworks/niac-go/internal/config"
 	"github.com/MustardSeedNetworks/niac-go/internal/fabric"
+	"github.com/MustardSeedNetworks/niac-go/internal/i18n"
 	"github.com/MustardSeedNetworks/niac-go/internal/safeconv"
+)
+
+const (
+	mebibyte           = 1 << 20
+	maxAlertPackets    = 1_000_000_000
+	maxSessionIDLength = 40
 )
 
 // validateAlertConfig validates alert configuration fields
@@ -25,31 +31,25 @@ func validateAlertConfig(cfg AlertConfig) []apierr.Detail {
 	var errs []apierr.Detail
 
 	// Validate packet threshold (must be reasonable)
-	if cfg.PacketsThreshold > 0 && cfg.PacketsThreshold > 1000000000 {
-		errs = append(
-			errs,
-			apierr.Detail{Field: "packets_threshold", Reason: "threshold exceeds maximum allowed value of 1 billion"},
-		)
+	if cfg.PacketsThreshold > maxAlertPackets {
+		errs = append(errs, i18n.FoundAboveMaximum.At("packets_threshold", apierr.Values{"max": maxAlertPackets}))
 	}
 
 	// Validate webhook URL if provided
 	// SECURITY FIX #158: Enhanced SSRF protection for webhook URLs
 	if cfg.WebhookURL != "" {
 		if len(cfg.WebhookURL) > maxURLLength {
-			errs = append(
-				errs,
-				apierr.Detail{Field: "webhook_url", Reason: "URL exceeds maximum length of 2048 characters"},
-			)
+			errs = append(errs, i18n.FoundTooLong.At("webhook_url", apierr.Values{"max": maxURLLength}))
 		}
 		// Basic URL format validation
 		if !strings.HasPrefix(cfg.WebhookURL, "http://") &&
 			!strings.HasPrefix(cfg.WebhookURL, "https://") {
-			errs = append(errs, apierr.Detail{Field: "webhook_url", Reason: "URL must start with http:// or https://"})
+			errs = append(errs, i18n.FoundWebhookScheme.At("webhook_url", nil))
 		}
 		// SSRF protection: check for internal/private addresses
 		err := validateWebhookURLSSRF(cfg.WebhookURL)
 		if err != nil {
-			errs = append(errs, apierr.Detail{Field: "webhook_url", Reason: err.Error()})
+			errs = append(errs, findingAt("webhook_url", err))
 		}
 	}
 
@@ -131,28 +131,28 @@ func isBlockedHostname(host string) bool {
 // isBlockedIP checks if an IP address should be blocked for SSRF.
 func isBlockedIP(ip net.IP) error {
 	if ip.IsLoopback() {
-		return errors.New("loopback addresses not allowed")
+		return i18n.FoundWebhookAddressLoopback.Err(nil, nil)
 	}
 
 	if isIPv6MappedLoopback(ip) {
-		return errors.New("loopback addresses not allowed")
+		return i18n.FoundWebhookAddressLoopback.Err(nil, nil)
 	}
 
 	if ip.IsPrivate() {
-		return errors.New("private network addresses not allowed")
+		return i18n.FoundWebhookAddressPrivate.Err(nil, nil)
 	}
 
 	if ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast() {
-		return errors.New("link-local addresses not allowed")
+		return i18n.FoundWebhookAddressLinkLocal.Err(nil, nil)
 	}
 
 	if ip.IsUnspecified() {
-		return errors.New("unspecified addresses not allowed")
+		return i18n.FoundWebhookAddressUnspecified.Err(nil, nil)
 	}
 
 	// Block 169.254.0.0/16 (link-local) explicitly
 	if ip4 := ip.To4(); ip4 != nil && ip4[0] == 169 && ip4[1] == 254 {
-		return errors.New("link-local addresses not allowed")
+		return i18n.FoundWebhookAddressLinkLocal.Err(nil, nil)
 	}
 
 	return nil
@@ -166,7 +166,7 @@ func isBlockedIPv6Mapped(ip net.IP) error {
 	}
 
 	if ip4.IsPrivate() || ip4.IsLoopback() || ip4.IsLinkLocalUnicast() {
-		return errors.New("private/loopback addresses not allowed (IPv6-mapped)")
+		return i18n.FoundWebhookAddressPrivate.Err(nil, nil)
 	}
 
 	return nil
@@ -177,16 +177,16 @@ func isBlockedIPv6Mapped(ip net.IP) error {
 func validateWebhookURLSSRF(urlStr string) error {
 	parsedURL, err := url.Parse(urlStr)
 	if err != nil {
-		return errors.New("invalid URL format")
+		return i18n.FoundWebhookURLInvalid.Err(nil, nil)
 	}
 
 	host := parsedURL.Hostname()
 	if host == "" {
-		return errors.New("URL must have a hostname")
+		return i18n.FoundWebhookHostMissing.Err(nil, nil)
 	}
 
 	if isBlockedHostname(host) {
-		return errors.New("blocked hostname")
+		return i18n.FoundWebhookHostBlocked.Err(nil, nil)
 	}
 
 	ip := normalizeAndParseIP(host)
@@ -229,15 +229,18 @@ var npcapDeviceName = regexp.MustCompile(
 	`^\\Device\\NPF_(\{[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}\}|Loopback)$`,
 )
 
+// found is an interface finding, for the validators that answer with one or none.
+func found(what i18n.Finding, values apierr.Values) *apierr.Detail {
+	detail := what.At("interface", values)
+	return &detail
+}
+
 func validateWindowsInterfaceName(iface string) *apierr.Detail {
 	if iface == "" {
-		return &apierr.Detail{Field: "interface", Reason: "interface name is required"}
+		return found(i18n.FoundRequired, nil)
 	}
 	if !npcapDeviceName.MatchString(iface) {
-		return &apierr.Detail{
-			Field:  "interface",
-			Reason: `interface must be a capture device such as \Device\NPF_{…}; list them with niac list interfaces`,
-		}
+		return found(i18n.FoundInterfaceNameNotNpcap, apierr.Values{"example": `\Device\NPF_{…}`})
 	}
 	return nil
 }
@@ -246,34 +249,28 @@ func validateWindowsInterfaceName(iface string) *apierr.Detail {
 // SECURITY FIX #182: Stricter validation to prevent path traversal and dangerous names.
 func validateUnixInterfaceName(iface string) *apierr.Detail {
 	if iface == "" {
-		return &apierr.Detail{Field: "interface", Reason: "interface name is required"}
+		return found(i18n.FoundRequired, nil)
 	}
 
 	if len(iface) > maxInterfaceNameLen {
-		return &apierr.Detail{Field: "interface", Reason: fmt.Sprintf(
-			"interface name exceeds %d characters (Linux IFNAMSIZ limit)",
-			maxInterfaceNameLen,
-		)}
+		return found(i18n.FoundTooLong, apierr.Values{"max": maxInterfaceNameLen})
 	}
 
 	// Must start with a letter (apply De Morgan's law for clarity)
 	isLowerLetter := iface[0] >= 'a' && iface[0] <= 'z'
 	isUpperLetter := iface[0] >= 'A' && iface[0] <= 'Z'
 	if iface[0] == '-' || iface[0] == '.' || (!isLowerLetter && !isUpperLetter) {
-		return &apierr.Detail{Field: "interface", Reason: "interface name must start with a letter"}
+		return found(i18n.FoundInterfaceNameStart, nil)
 	}
 
 	// Must not contain path traversal sequences
 	if iface == ".." || strings.Contains(iface, "..") {
-		return &apierr.Detail{Field: "interface", Reason: "interface name must not contain path traversal sequences"}
+		return found(i18n.FoundPathWithParent, nil)
 	}
 
 	for _, c := range iface {
 		if !isValidInterfaceChar(c) {
-			return &apierr.Detail{
-				Field:  "interface",
-				Reason: "interface name contains invalid characters (only alphanumeric, dash, underscore, dot allowed)",
-			}
+			return found(i18n.FoundInterfaceNameCharacters, nil)
 		}
 	}
 
@@ -289,14 +286,11 @@ func validateConfigPath(path string) []apierr.Detail {
 	var errs []apierr.Detail
 
 	if strings.Contains(path, "..") {
-		errs = append(errs, apierr.Detail{Field: "config_path", Reason: "path traversal detected (.. not allowed)"})
+		errs = append(errs, i18n.FoundPathWithParent.At("config_path", nil))
 	}
 
 	if len(path) > maxPathLength {
-		errs = append(
-			errs,
-			apierr.Detail{Field: "config_path", Reason: "path exceeds maximum length of 4096 characters"},
-		)
+		errs = append(errs, i18n.FoundTooLong.At("config_path", apierr.Values{"max": maxPathLength}))
 	}
 
 	return errs
@@ -307,13 +301,7 @@ func validateConfigPath(path string) []apierr.Detail {
 func validateSimulationRequest(req SimulationRequest) []apierr.Detail {
 	var errs []apierr.Detail
 	if req.SessionID != "" && !ValidSessionID(req.SessionID) {
-		errs = append(
-			errs,
-			apierr.Detail{
-				Field:  "sessionId",
-				Reason: "session ID must contain 1 to 40 lowercase letters, numbers, or hyphens and must start and end with a letter or number",
-			},
-		)
+		errs = append(errs, i18n.FoundSessionIDCharacters.At("sessionId", apierr.Values{"max": maxSessionIDLength}))
 	}
 
 	if err := validateInterfaceName(req.Interface); err != nil {
@@ -324,10 +312,8 @@ func validateSimulationRequest(req SimulationRequest) []apierr.Detail {
 	errs = append(errs, validateConfigPath(req.ConfigPath)...)
 
 	if req.ConfigData != "" && len(req.ConfigData) > MaxScenarioConfigSize {
-		errs = append(errs, apierr.Detail{Field: "config_data", Reason: fmt.Sprintf(
-			"config data exceeds maximum size of %d bytes",
-			MaxScenarioConfigSize,
-		)})
+		errs = append(errs, i18n.FoundTooLarge.At("config_data",
+			apierr.Values{"max": MaxScenarioConfigSize / mebibyte}))
 	}
 
 	return errs
@@ -368,7 +354,7 @@ func validateRadioBindings(radios []RadioBinding) []apierr.Detail {
 // crash-recovery path calls StartSimulation with a request read back from disk
 // and never passes through this package's validators.
 func ValidSessionID(value string) bool {
-	if len(value) == 0 || len(value) > 40 || value[0] == '-' || value[len(value)-1] == '-' {
+	if len(value) == 0 || len(value) > maxSessionIDLength || value[0] == '-' || value[len(value)-1] == '-' {
 		return false
 	}
 	for _, char := range value {
@@ -389,50 +375,44 @@ func validateReplayRequest(req ReplayRequest) []apierr.Detail {
 	// base64Ratio, which could reject an exactly-100MiB raw capture by a
 	// few bytes.
 	if len(req.InlineData) > MaxPCAPBase64Len {
-		errs = append(errs, apierr.Detail{Field: "data", Reason: fmt.Sprintf(
-			"inline data exceeds maximum size of %d bytes (100MB base64)",
-			MaxPCAPBase64Len,
-		)})
+		errs = append(errs, i18n.FoundTooLarge.At("data", apierr.Values{"max": MaxPCAPUploadSize / mebibyte}))
 	}
 
 	// Validate file path (prevent path traversal)
 	if req.File != "" {
 		if strings.Contains(req.File, "..") {
-			errs = append(errs, apierr.Detail{Field: "file", Reason: "path traversal detected (.. not allowed)"})
+			errs = append(errs, i18n.FoundPathWithParent.At("file", nil))
 		}
 
 		if len(req.File) > maxPathLength {
-			errs = append(
-				errs,
-				apierr.Detail{Field: "file", Reason: "file path exceeds maximum length of 4096 characters"},
-			)
+			errs = append(errs, i18n.FoundTooLong.At("file", apierr.Values{"max": maxPathLength}))
 		}
 	}
 
 	// Validate loop milliseconds (prevent extreme values)
 	if req.LoopMs < 0 {
-		errs = append(errs, apierr.Detail{Field: "loop_ms", Reason: "loop_ms cannot be negative"})
+		errs = append(errs, i18n.FoundNegative.At("loop_ms", nil))
 	}
 
 	if req.LoopMs > maxLoopMs { // Max 24 hours
-		errs = append(errs, apierr.Detail{Field: "loop_ms", Reason: "loop_ms exceeds maximum of 24 hours (86400000ms)"})
+		errs = append(errs, i18n.FoundAboveMaximum.At("loop_ms", apierr.Values{"max": maxLoopMs}))
 	}
 
 	// Validate scale (prevent extreme values)
 	if req.Scale < 0 {
-		errs = append(errs, apierr.Detail{Field: "scale", Reason: "scale cannot be negative"})
+		errs = append(errs, i18n.FoundNegative.At("scale", nil))
 	}
 
 	if req.Scale > maxScaleFactor {
-		errs = append(errs, apierr.Detail{Field: "scale", Reason: "scale exceeds maximum of 1000x"})
+		errs = append(errs, i18n.FoundAboveMaximum.At("scale", apierr.Values{"max": maxScaleFactor}))
 	}
 
 	if req.LoopCount < 0 {
-		errs = append(errs, apierr.Detail{Field: "loopCount", Reason: "loopCount cannot be negative"})
+		errs = append(errs, i18n.FoundNegative.At("loopCount", nil))
 	}
 
 	if req.LoopCount > maxReplayLoopCount {
-		errs = append(errs, apierr.Detail{Field: "loopCount", Reason: "loopCount exceeds maximum of 1000000 passes"})
+		errs = append(errs, i18n.FoundAboveMaximum.At("loopCount", apierr.Values{"max": maxReplayLoopCount}))
 	}
 
 	errs = append(errs, validateReplayRate(req)...)
@@ -450,9 +430,7 @@ func validateReplayFilter(req ReplayRequest) []apierr.Detail {
 	}
 
 	if len(req.BPFFilter) > maxBPFFilterLen {
-		return []apierr.Detail{
-			{Field: "bpfFilter", Reason: "bpfFilter exceeds maximum length of 1024 characters"},
-		}
+		return []apierr.Detail{i18n.FoundTooLong.At("bpfFilter", apierr.Values{"max": maxBPFFilterLen})}
 	}
 
 	if err := capture.ValidateBPFExpr(req.BPFFilter); err != nil {
@@ -475,23 +453,17 @@ func validateReplayRate(req ReplayRequest) []apierr.Detail {
 		// No rate parameter to validate.
 	case config.RatePPS:
 		if req.Pps <= 0 {
-			errs = append(
-				errs,
-				apierr.Detail{Field: "pps", Reason: `pps must be greater than 0 when rateMode is "pps"`},
-			)
+			errs = append(errs, i18n.FoundNotAboveZero.At("pps", nil))
 		}
 		if req.Pps > maxReplayPPS {
-			errs = append(errs, apierr.Detail{Field: "pps", Reason: "pps exceeds maximum of 10000000 packets/sec"})
+			errs = append(errs, i18n.FoundAboveMaximum.At("pps", apierr.Values{"max": maxReplayPPS}))
 		}
 	case config.RateMbps:
 		if req.MbpsCap <= 0 {
-			errs = append(
-				errs,
-				apierr.Detail{Field: "mbpsCap", Reason: `mbpsCap must be greater than 0 when rateMode is "mbps"`},
-			)
+			errs = append(errs, i18n.FoundNotAboveZero.At("mbpsCap", nil))
 		}
 		if req.MbpsCap > maxReplayMbps {
-			errs = append(errs, apierr.Detail{Field: "mbpsCap", Reason: "mbpsCap exceeds maximum of 1000000 Mbps"})
+			errs = append(errs, i18n.FoundAboveMaximum.At("mbpsCap", apierr.Values{"max": maxReplayMbps}))
 		}
 	default:
 		errs = append(
@@ -529,7 +501,7 @@ func validateQueryParam(name, value string, allowedValues []string) *apierr.Deta
 func validateSimulationStartRequest(req SimulationRequest) []apierr.Detail {
 	var errs []apierr.Detail
 	if req.Interface == "" {
-		errs = append(errs, apierr.Detail{Field: "interface", Reason: "interface is required"})
+		errs = append(errs, i18n.FoundRequired.At("interface", nil))
 	}
 	if req.ConfigPath == "" && req.ConfigData == "" && req.ScenarioName == "" {
 		errs = append(

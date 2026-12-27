@@ -31,8 +31,8 @@ func TestMaskFaultRequestValidation(t *testing.T) {
 				Device: "host", Interface: "eth0", ErrorType: "Bad Subnet Mask",
 				PrefixBits: test.prefix, Value: test.value, Address: test.address,
 			}
-			if message := request.validationMessage(); (message == "") != test.valid {
-				t.Fatalf("validation = %q, want valid %v", message, test.valid)
+			if problem, found := request.problem(); found == test.valid {
+				t.Fatalf("validation = %q, want valid %v", problem.Reason, test.valid)
 			}
 		})
 	}

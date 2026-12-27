@@ -35,6 +35,9 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/MustardSeedNetworks/roots/pkg/apierr"
+
+	"github.com/MustardSeedNetworks/niac-go/internal/i18n"
 	"github.com/MustardSeedNetworks/niac-go/internal/library"
 )
 
@@ -52,8 +55,10 @@ var (
 // of sanitised walks per the issue) with headroom, while still
 // preventing a malicious tar from filling the disk.
 const (
-	maxEntrySize  int64 = 256 << 20 // 256 MiB per file
-	maxBundleSize int64 = 4 << 30   // 4 GiB total uncompressed
+	mebibyte            = 1 << 20
+	gibibyte            = 1 << 30
+	maxEntrySize  int64 = 256 * mebibyte // per file
+	maxBundleSize int64 = 4 * gibibyte   // total uncompressed
 )
 
 // topLevelKindParts is the SplitN count used to peel the "kind/"
@@ -213,7 +218,7 @@ func processEntry(
 		return writeRegularEntry(tr, hdr, root, rel, kind, opts, index, manifest, totalBytes)
 
 	default:
-		return fmt.Errorf("%w: %s (typeflag %d)", ErrUnsupportedType, hdr.Name, hdr.Typeflag)
+		return i18n.FoundBundleEntryUnsupported.Err(ErrUnsupportedType, apierr.Values{"entry": hdr.Name})
 	}
 }
 
@@ -232,11 +237,12 @@ func writeRegularEntry(
 	totalBytes *int64,
 ) error {
 	if hdr.Size < 0 || hdr.Size > maxEntrySize {
-		return fmt.Errorf("%w: %s is %d bytes", ErrEntryTooLarge, hdr.Name, hdr.Size)
+		return i18n.FoundBundleEntryTooLarge.Err(ErrEntryTooLarge,
+			apierr.Values{"entry": hdr.Name, "max": maxEntrySize / mebibyte})
 	}
 	*totalBytes += hdr.Size
 	if *totalBytes > maxBundleSize {
-		return fmt.Errorf("%w (running total %d bytes)", ErrBundleTooLarge, *totalBytes)
+		return i18n.FoundBundleTooLarge.Err(ErrBundleTooLarge, apierr.Values{"max": maxBundleSize / gibibyte})
 	}
 
 	replaceable, checkErr := mayReplace(root, rel, index, opts.Force)
@@ -278,14 +284,14 @@ func resolveEntryPath(name string) (string, library.Kind, string, error) {
 	}
 
 	if pathEscapes(clean) {
-		return "", "", "", fmt.Errorf("%w: %s", ErrPathEscape, name)
+		return "", "", "", i18n.FoundBundleEntryOutside.Err(ErrPathEscape, apierr.Values{"entry": name})
 	}
 
 	parts := strings.SplitN(clean, "/", topLevelKindParts)
 	top := parts[0]
 	kind, knownKind := matchKind(top)
 	if !knownKind {
-		return "", "", "", fmt.Errorf("%w: top-level %q from entry %q", ErrUnknownKind, top, name)
+		return "", "", "", i18n.FoundBundleEntryUnknown.Err(ErrUnknownKind, apierr.Values{"entry": name})
 	}
 
 	if len(parts) == 1 {

@@ -81,6 +81,12 @@ test('refuses a save from a tab that has an older policy open', async ({
     const kept = await (await request.get(`${baseURL}/api/v1/alerts`)).json();
     expect(kept).toMatchObject({ packetsThreshold: 5000 });
 
+    // What is wrong with an entry is said in the same language.
+    await other.getByTestId('alert-webhook-url').fill('ftp://10.0.0.5/hook');
+    await other.getByTestId('alert-save').click();
+    await expect(other.getByText('debe empezar por http:// o https://')).toBeVisible();
+    await expect(other.getByText('no debe ser una dirección de red privada')).toBeVisible();
+
     // Reset shows the saved policy, and a save made from it is accepted.
     await other.getByTestId('alert-reset').click();
     await expect(other.getByTestId('alert-packet-threshold')).toHaveValue('5000');

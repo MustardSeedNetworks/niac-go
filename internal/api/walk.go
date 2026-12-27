@@ -27,7 +27,7 @@ func walkPathRefusal(filename string, cause error) *apierr.Error {
 	if filename != "" {
 		refusal = i18n.RefusedWalkFileUnusable.Refuse(apierr.InvalidInput, apierr.Values{"name": filename})
 	}
-	return refusal.WithField("filename").WithDetails(apierr.Detail{Field: "filename", Reason: cause.Error()})
+	return refusal.WithField("filename").WithDetails(findingAt("filename", cause))
 }
 
 // SECURITY FIX #154, #166: Secure path validation for walk files
@@ -39,7 +39,7 @@ func walkPathRefusal(filename string, cause error) *apierr.Error {
 // send library-relative names like "cisco/c3900.walk".
 func (s *Server) validateWalkFilePath(filename string) (string, error) {
 	if filename == "" {
-		return "", errors.New("filename cannot be empty")
+		return "", i18n.FoundRequired.Err(nil, nil)
 	}
 
 	cleanPath := filepath.Clean(filename)
@@ -84,7 +84,7 @@ func (s *Server) validateWalkFilePath(filename string) (string, error) {
 	if lastNotFound != nil {
 		return "", lastNotFound
 	}
-	return "", fmt.Errorf("walk file not found: %s", filename)
+	return "", i18n.FoundWalkFileMissing.Err(nil, apierr.Values{"name": filename})
 }
 
 // resolveWalkAllowedDirs returns the ordered list of directories walk
@@ -122,7 +122,7 @@ func (s *Server) resolveWalkAllowedDirs() ([]string, error) {
 // resolved. It answers alike whether or not the file exists.
 func ensurePathWithin(absPath, allowedDir string) error {
 	if err := config.ConfinePath(absPath, []string{allowedDir}); err != nil {
-		return fmt.Errorf("access denied: file must be within %s", allowedDir)
+		return i18n.FoundWalkFolderOutside.Err(nil, apierr.Values{"folder": allowedDir})
 	}
 	return nil
 }
@@ -135,12 +135,12 @@ func checkWalkFileExists(absPath, filename string) error {
 	info, err := os.Stat(absPath)
 	if err != nil {
 		if os.IsNotExist(err) {
-			return fmt.Errorf("walk file not found: %s", filename)
+			return i18n.FoundWalkFileMissing.Err(nil, apierr.Values{"name": filename})
 		}
 		return fmt.Errorf("cannot access walk file: %w", err)
 	}
 	if info.IsDir() {
-		return errors.New("path is a directory, not a file")
+		return i18n.FoundWalkFileNotRegular.Err(nil, nil)
 	}
 	return nil
 }
@@ -150,7 +150,7 @@ func validateWalkExtension(absPath string) error {
 	ext := strings.ToLower(filepath.Ext(absPath))
 	validExts := map[string]bool{".walk": true, ".snmpwalk": true, ".txt": true}
 	if !validExts[ext] {
-		return fmt.Errorf("invalid walk file extension: %s (allowed: .walk, .snmpwalk, .txt)", ext)
+		return i18n.FoundWalkExtensionUnknown.Err(nil, nil)
 	}
 	return nil
 }

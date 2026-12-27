@@ -218,7 +218,7 @@ describe('ConfigPicker', () => {
           'The Java DSL could not be converted.',
           400,
           'invalid_input',
-          [{ field: 'device r1', issue: 'unknown keyword "snmpv9"', line: 4 }],
+          [{ field: 'device r1 (line 4)', reason: 'unknown keyword "snmpv9"' }],
           'REQ-IMPORT',
           'Fix the line and upload the file again.',
         ),

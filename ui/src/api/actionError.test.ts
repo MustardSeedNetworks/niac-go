@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import '../i18n';
 import { toActionError } from './actionError';
-import { ApiError, NetworkError, TimeoutError } from './errors';
+import { NetworkError, TimeoutError } from './errors';
 import { parseApiError } from './parseApiError';
 
 const apierr = JSON.stringify({
@@ -60,17 +60,6 @@ describe('toActionError', () => {
       parseApiError(JSON.stringify({ code: 'config_read_failed', message: 'Cannot read it' }), 500),
     );
     expect(wire).toMatchObject({ code: 'internal', message: 'Cannot read it' });
-  });
-
-  it('puts the source line in front of a finding that has one', () => {
-    const wire = toActionError(
-      new ApiError('Configuration validation failed', 400, 'config_invalid', [
-        { issue: 'mapping values are not allowed here', line: 3, field: 'devices' },
-      ]),
-    );
-    expect(wire.details).toEqual([
-      { field: 'devices', reason: 'line 3: mapping values are not allowed here' },
-    ]);
   });
 
   it.each([

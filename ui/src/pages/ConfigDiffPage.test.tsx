@@ -68,7 +68,7 @@ describe('ConfigDiffPage', () => {
     it('lists why two files were not merged', async () => {
       mergeConfigs.mockRejectedValue(
         new ApiError('The two configurations conflict.', 409, 'conflict', [
-          { field: 'devices[1].ips[0]', issue: 'duplicate IP address 10.0.0.1' },
+          { field: 'devices[1].ips[0]', reason: 'duplicate IP address 10.0.0.1' },
         ]),
       );
       await runServerMerge();

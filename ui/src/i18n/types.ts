@@ -8,6 +8,7 @@
 import type enCommon from '@locales/en/common.json';
 import type enDevices from '@locales/en/devices.json';
 import type enErrors from '@locales/en/errors.json';
+import type enFindings from '@locales/en/findings.json';
 import type enHelp from '@locales/en/help.json';
 import type enPages from '@locales/en/pages.json';
 import type enProtocols from '@locales/en/protocols.json';
@@ -17,6 +18,7 @@ import type enSettings from '@locales/en/settings.json';
 export type CommonTranslations = typeof enCommon;
 export type DevicesTranslations = typeof enDevices;
 export type ErrorsTranslations = typeof enErrors;
+export type FindingsTranslations = typeof enFindings;
 export type HelpTranslations = typeof enHelp;
 export type PagesTranslations = typeof enPages;
 export type ProtocolsTranslations = typeof enProtocols;
@@ -27,6 +29,7 @@ export interface Translations {
   common: CommonTranslations;
   devices: DevicesTranslations;
   errors: ErrorsTranslations;
+  findings: FindingsTranslations;
   help: HelpTranslations;
   pages: PagesTranslations;
   protocols: ProtocolsTranslations;

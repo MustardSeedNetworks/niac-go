@@ -5,6 +5,7 @@ import { memo, useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { clearCaptureFilter, getCaptureFilter, setCaptureFilter } from '../api/capture';
 import { isApiError } from '../api/errors';
+import { findingsInPageLanguage } from '../api/findingText';
 import { iconSizes } from '../constants/sizes';
 import { useEdits } from '../hooks/useEdits';
 import { ActionButton } from '../ui/ActionButton';
@@ -20,9 +21,9 @@ import { GlossaryPopover } from './GlossaryPopover';
  */
 function getFilterRejectionReason(err: unknown, fallback: string): string {
   if (isApiError(err)) {
-    const filterDetail = err.details.find((detail) => detail.field === 'filter');
-    if (filterDetail?.issue) {
-      return filterDetail.issue;
+    const finding = findingsInPageLanguage(err.details).find(({ field }) => field === 'filter');
+    if (finding) {
+      return finding.reason;
     }
   }
 

@@ -3,6 +3,10 @@ package capture
 import (
 	"errors"
 	"fmt"
+
+	"github.com/MustardSeedNetworks/roots/pkg/apierr"
+
+	"github.com/MustardSeedNetworks/niac-go/internal/i18n"
 )
 
 // Structure-validation errors. These wrap the magic-number check so callers can
@@ -98,7 +102,8 @@ func isValidLinkType(linkType uint32) bool {
 // SECURITY FIX #170: Enhanced beyond magic-only validation to check header structure.
 func ValidateStructure(data []byte) error {
 	if len(data) < minSize {
-		return ErrFileTooSmall
+		return i18n.FoundPcapHeaderIncomplete.Err(ErrFileTooSmall,
+			apierr.Values{"size": len(data), "needed": pcapGlobalHeaderLen})
 	}
 
 	// Check for valid PCAP magic numbers
@@ -115,21 +120,16 @@ func ValidateStructure(data []byte) error {
 		// pcapng format: validate Section Header Block
 		return validateNgSHB(data)
 	default:
-		return fmt.Errorf(
-			"%w: 0x%08x (expected pcap or pcapng format)",
-			ErrInvalidMagicNumber,
-			magic,
-		)
+		return i18n.FoundPcapFormatUnknown.Err(ErrInvalidMagicNumber,
+			apierr.Values{"start": fmt.Sprintf("0x%08x", magic)})
 	}
 }
 
 // validateGlobalHeader validates the pcap global header structure (24 bytes).
 func validateGlobalHeader(data []byte, bigEndian bool) error {
-	const pcapGlobalHeaderLen = 24
-
 	if len(data) < pcapGlobalHeaderLen {
-		return fmt.Errorf("%w: file too small for pcap global header (need %d bytes, got %d)",
-			ErrInvalidMagicNumber, pcapGlobalHeaderLen, len(data))
+		return i18n.FoundPcapHeaderIncomplete.Err(ErrInvalidMagicNumber,
+			apierr.Values{"size": len(data), "needed": pcapGlobalHeaderLen})
 	}
 
 	var versionMajor, versionMinor, linkType uint32
@@ -161,14 +161,13 @@ func validateGlobalHeader(data []byte, bigEndian bool) error {
 
 	// Validate version (must be 2.4)
 	if versionMajor != 2 || versionMinor != 4 {
-		return fmt.Errorf("%w: unsupported pcap version %d.%d (expected 2.4)",
-			ErrInvalidMagicNumber, versionMajor, versionMinor)
+		return i18n.FoundPcapVersionUnsupported.Err(ErrInvalidMagicNumber,
+			apierr.Values{"version": fmt.Sprintf("%d.%d", versionMajor, versionMinor)})
 	}
 
 	// Validate link-layer type
 	if !isValidLinkType(linkType) {
-		return fmt.Errorf("%w: unknown link-layer type %d",
-			ErrInvalidMagicNumber, linkType)
+		return i18n.FoundPcapLinkTypeUnknown.Err(ErrInvalidMagicNumber, apierr.Values{"type": linkType})
 	}
 
 	return nil
@@ -179,19 +178,15 @@ func validateNgSHB(data []byte) error {
 	const minSHBLen = 28
 
 	if len(data) < minSHBLen {
-		return fmt.Errorf(
-			"%w: file too small for pcapng Section Header Block (need %d bytes, got %d)",
-			ErrInvalidMagicNumber,
-			minSHBLen,
-			len(data),
-		)
+		return i18n.FoundPcapHeaderIncomplete.Err(ErrInvalidMagicNumber,
+			apierr.Values{"size": len(data), "needed": minSHBLen})
 	}
 
 	// Bytes 8-11 contain Byte-Order Magic to determine endianness
 	bom := uint32(data[8])<<24 | uint32(data[9])<<16 | uint32(data[10])<<8 | uint32(data[11])
 	if bom != 0x1a2b3c4d && bom != 0x4d3c2b1a {
-		return fmt.Errorf("%w: invalid pcapng byte-order magic 0x%08x",
-			ErrInvalidMagicNumber, bom)
+		return i18n.FoundPcapByteOrderUnknown.Err(ErrInvalidMagicNumber,
+			apierr.Values{"mark": fmt.Sprintf("0x%08x", bom)})
 	}
 
 	return nil

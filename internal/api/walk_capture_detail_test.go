@@ -75,3 +75,18 @@ func TestWalkCaptureFailureDetailDoesNotEchoUpstream(t *testing.T) {
 		t.Error("detail echoed the upstream error verbatim")
 	}
 }
+
+// A capture request that only a client of its own can send is refused in English, and
+// without the words that mark the kind of error.
+func TestWalkCaptureRefusalLeavesOutTheMark(t *testing.T) {
+	_, err := walkcapture.Capture(t.Context(), walkcapture.Request{
+		Target: "192.0.2.1", Version: "3", Username: "reader", AuthProtocol: "crc32", AuthPassword: "example-only",
+	})
+	if !errors.Is(err, walkcapture.ErrInvalidRequest) {
+		t.Fatalf("Capture() error = %v, want ErrInvalidRequest", err)
+	}
+	details := walkCaptureFailure(err).Details
+	if len(details) != 1 || details[0].Reason != "unsupported authentication protocol" {
+		t.Errorf("details = %+v, want only what is wrong", details)
+	}
+}

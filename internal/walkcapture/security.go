@@ -4,7 +4,10 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/MustardSeedNetworks/roots/pkg/apierr"
 	"github.com/gosnmp/gosnmp"
+
+	"github.com/MustardSeedNetworks/niac-go/internal/i18n"
 )
 
 const (
@@ -14,7 +17,7 @@ const (
 
 func configureV3(client *gosnmp.GoSNMP, request Request) error {
 	if request.Username == "" || len(request.Username) > maxUsername {
-		return fmt.Errorf("%w: SNMPv3 username is required", ErrInvalidRequest)
+		return i18n.FoundWalkUsernameLength.Err(ErrInvalidRequest, apierr.Values{"max": maxUsername})
 	}
 	auth, err := authProtocol(request.AuthProtocol)
 	if err != nil {
@@ -27,19 +30,13 @@ func configureV3(client *gosnmp.GoSNMP, request Request) error {
 	flags := gosnmp.NoAuthNoPriv
 	if auth != gosnmp.NoAuth {
 		if len(request.AuthPassword) < minPassword {
-			return fmt.Errorf(
-				"%w: authentication password must contain at least 8 characters",
-				ErrInvalidRequest,
-			)
+			return i18n.FoundWalkAuthenticationShort.Err(ErrInvalidRequest, apierr.Values{"min": minPassword})
 		}
 		flags = gosnmp.AuthNoPriv
 	}
 	if privacy != gosnmp.NoPriv {
 		if auth == gosnmp.NoAuth || len(request.PrivPassword) < minPassword {
-			return fmt.Errorf(
-				"%w: privacy requires authentication and an 8-character password",
-				ErrInvalidRequest,
-			)
+			return i18n.FoundWalkPrivacyIncomplete.Err(ErrInvalidRequest, apierr.Values{"min": minPassword})
 		}
 		flags = gosnmp.AuthPriv
 	}

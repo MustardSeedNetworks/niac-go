@@ -4,7 +4,10 @@ import (
 	"errors"
 	"net/netip"
 
+	"github.com/MustardSeedNetworks/roots/pkg/apierr"
+
 	"github.com/MustardSeedNetworks/niac-go/internal/devicestate"
+	"github.com/MustardSeedNetworks/niac-go/internal/i18n"
 	"github.com/MustardSeedNetworks/niac-go/internal/protocols"
 )
 
@@ -222,29 +225,29 @@ func interfaceFaultTargetsResponse(
 	return result
 }
 
-func (req *errorInjectionRequest) validationMessage() string {
+func (req *errorInjectionRequest) problem() (apierr.Detail, bool) {
 	switch {
 	case req.Device == "":
-		return "device is required"
+		return i18n.FoundRequired.At("device", nil), true
 	case req.ErrorType == "":
-		return "errorType is required"
+		return i18n.FoundRequired.At("errorType", nil), true
 	// A device-scoped fault names no interface: the outage belongs to the
 	// device's service, not to one of its ports.
 	case req.Interface == "" && !req.deviceScoped():
-		return "interface is required"
+		return i18n.FoundRequired.At("interface", nil), true
 	case req.Interface != "" && req.deviceScoped():
-		return "a device fault takes no interface"
+		return apierr.Detail{Reason: "a device fault takes no interface"}, true
 	default:
-		return req.payloadValidationMessage()
+		return req.payloadProblem()
 	}
 }
 
-func (req *errorInjectionRequest) payloadValidationMessage() string {
+func (req *errorInjectionRequest) payloadProblem() (apierr.Detail, bool) {
 	if req.ErrorType == devicestate.FaultBadMask.Label() {
 		return validateMaskPayload(req.PrefixBits, req.Value, req.Address)
 	}
 	if req.PrefixBits != nil {
-		return "prefixBits requires a mask fault"
+		return apierr.Detail{Reason: "prefixBits requires a mask fault"}, true
 	}
 	kind, _ := devicestate.ParseDeviceFaultLabel(req.ErrorType)
 	addressed := kind == devicestate.FaultDuplicateDHCPOffer || req.ErrorType == devicestate.FaultDuplicateIP.Label()
@@ -256,31 +259,31 @@ func (req *errorInjectionRequest) valueOutOfRange() bool {
 	return req.Value != nil && (*req.Value < 0 || *req.Value > errorInjectionMaximum(req.ErrorType))
 }
 
-func validateMaskPayload(prefix, value *int, address *string) string {
+func validateMaskPayload(prefix, value *int, address *string) (apierr.Detail, bool) {
 	if prefix == nil || value != nil || address != nil {
-		return "mask fault requires prefixBits and no value or address"
+		return apierr.Detail{Reason: "mask fault requires prefixBits and no value or address"}, true
 	}
-	if *prefix < 0 || *prefix > 32 {
-		return "prefixBits must be between 0 and 32"
+	if *prefix < 0 || *prefix > ipv4PrefixBits {
+		return i18n.FoundOutOfRange.At("prefixBits", apierr.Values{"min": 0, "max": ipv4PrefixBits}), true
 	}
-	return ""
+	return apierr.Detail{}, false
 }
 
-func validateFaultPayload(addressed bool, value *int, addressText *string) string {
+func validateFaultPayload(addressed bool, value *int, addressText *string) (apierr.Detail, bool) {
 	if !addressed {
 		if addressText != nil || value == nil {
-			return "numeric fault requires value and no address"
+			return apierr.Detail{Reason: "numeric fault requires value and no address"}, true
 		}
-		return ""
+		return apierr.Detail{}, false
 	}
 	if addressText == nil || value != nil {
-		return "address fault requires address and no value"
+		return apierr.Detail{Reason: "address fault requires address and no value"}, true
 	}
 	address, err := netip.ParseAddr(*addressText)
 	if err != nil || !devicestate.ValidFaultAddress(address) {
-		return "address must be a unicast IPv4 address"
+		return i18n.FoundAddressNotUnicastIPv4.At("address", nil), true
 	}
-	return ""
+	return apierr.Detail{}, false
 }
 
 func errorInjectionMaximum(label string) int {
@@ -292,7 +295,10 @@ func errorInjectionMaximum(label string) int {
 	return defaultErrorInjectionMaximum
 }
 
-const defaultErrorInjectionMaximum = 100
+const (
+	defaultErrorInjectionMaximum = 100
+	ipv4PrefixBits               = 32
+)
 
 // deviceScoped reports whether the named error type belongs to the
 // device-service catalog.

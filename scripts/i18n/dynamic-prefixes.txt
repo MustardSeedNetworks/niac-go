@@ -269,3 +269,7 @@ help:glossaryCategories.
 # it sends: t(`${code}.message`). internal/i18n/refusals_test.go holds the file
 # to the daemon's closed list of codes.
 refusals:
+
+# findings.json/* — what is wrong with a request, looked up the same way.
+# internal/i18n/findings_test.go holds the file to the daemon's list of codes.
+findings:
