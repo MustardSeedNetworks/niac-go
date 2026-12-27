@@ -13,7 +13,10 @@ import (
 
 	"gopkg.in/yaml.v3"
 
+	"github.com/MustardSeedNetworks/roots/pkg/apierr"
+
 	"github.com/MustardSeedNetworks/niac-go/internal/config"
+	"github.com/MustardSeedNetworks/niac-go/internal/i18n"
 )
 
 const (
@@ -151,11 +154,11 @@ func ValidateSource(content string) error {
 		} `yaml:"segments"`
 	}
 	if err := yaml.Unmarshal([]byte(content), &source); err != nil {
-		return invalid("draft YAML is invalid")
+		return i18n.FoundDraftYAMLUnreadable.Err(errInvalid, nil)
 	}
 	for _, segment := range source.Segments {
 		if strings.TrimSpace(segment.Config) != "" {
-			return invalid("visual mutations cannot preserve config-backed segments")
+			return i18n.FoundDraftSegmentFromFile.Err(errInvalid, nil)
 		}
 	}
 	return nil
@@ -166,7 +169,7 @@ func ValidateSource(content string) error {
 // handler. Errors are classified via IsInvalid/IsNotFound/IsConflict.
 func Apply(cfg *config.Config, mutation Mutation) error {
 	if cfg == nil {
-		return invalid("configuration is required")
+		return fmt.Errorf("%w: configuration is required", errInvalid)
 	}
 	if err := validatePayload(mutation); err != nil {
 		return err
@@ -184,7 +187,7 @@ func Apply(cfg *config.Config, mutation Mutation) error {
 	case UpdateLink:
 		return updateLink(cfg, *mutation.Link)
 	default:
-		return invalid("unsupported operation %q", mutation.Operation)
+		return fmt.Errorf("%w: unsupported operation %q", errInvalid, mutation.Operation)
 	}
 }
 
@@ -193,43 +196,43 @@ func validatePayload(mutation Mutation) error {
 	switch mutation.Operation {
 	case AddDevice:
 		if !device || link || position {
-			return invalid("add_device requires only device")
+			return fmt.Errorf("%w: add_device requires only device", errInvalid)
 		}
 	case Connect, Disconnect, UpdateLink:
 		if device || !link || position {
-			return invalid("%s requires only link", mutation.Operation)
+			return fmt.Errorf("%w: %s requires only link", errInvalid, mutation.Operation)
 		}
 	case MoveDevice:
 		if device || link || !position {
-			return invalid("move_device requires only position")
+			return fmt.Errorf("%w: move_device requires only position", errInvalid)
 		}
 	default:
-		return invalid("unsupported operation %q", mutation.Operation)
+		return fmt.Errorf("%w: unsupported operation %q", errInvalid, mutation.Operation)
 	}
 	return nil
 }
 
 func addDevice(cfg *config.Config, input DeviceMutation) error {
 	if len(cfg.Segments) != 0 {
-		return invalid("add_device is not supported for segmented drafts")
+		return i18n.FoundDraftSegmented.Err(errInvalid, nil)
 	}
 	if strings.TrimSpace(input.Name) == "" || input.Name != strings.TrimSpace(input.Name) {
-		return invalid("device name is required without surrounding whitespace")
+		return i18n.FoundDraftDeviceNameMissing.Err(errInvalid, nil)
 	}
 	if strings.TrimSpace(input.Type) == "" {
-		return invalid("device type is required")
+		return fmt.Errorf("%w: device type is required", errInvalid)
 	}
 	if input.MAC != "" && input.Vendor != "" {
-		return invalid("device identity must use either mac or vendor")
+		return fmt.Errorf("%w: device identity must use either mac or vendor", errInvalid)
 	}
 	if input.MAC == "" && input.Vendor == "" {
-		return invalid("device identity requires mac or vendor")
+		return fmt.Errorf("%w: device identity requires mac or vendor", errInvalid)
 	}
 	if input.MACSuffix > maxMACSuffix {
-		return invalid("MAC suffix must fit within 24 bits")
+		return fmt.Errorf("%w: MAC suffix must fit within 24 bits", errInvalid)
 	}
 	if findDevice(cfg, input.Name) != nil {
-		return conflict("device %q already exists", input.Name)
+		return i18n.FoundDraftDeviceExists.Err(errConflict, apierr.Values{"device": input.Name})
 	}
 
 	var mac net.HardwareAddr
@@ -237,14 +240,14 @@ func addDevice(cfg *config.Config, input DeviceMutation) error {
 	if input.MAC != "" {
 		mac, err = net.ParseMAC(input.MAC)
 		if err != nil {
-			return invalid("invalid MAC address")
+			return fmt.Errorf("%w: invalid MAC address", errInvalid)
 		}
 	}
 	ips := make([]net.IP, len(input.IPs))
 	for index, raw := range input.IPs {
 		ips[index] = net.ParseIP(raw)
 		if ips[index] == nil {
-			return invalid("invalid IP address at index %d", index)
+			return fmt.Errorf("%w: invalid IP address at index %d", errInvalid, index)
 		}
 	}
 	interfaces := make([]config.Interface, len(input.Interfaces))
@@ -290,10 +293,10 @@ func connect(cfg *config.Config, link LinkMutation) error {
 		return err
 	}
 	if deviceSegment(cfg, left.endpoint.Device) != deviceSegment(cfg, right.endpoint.Device) {
-		return invalid("a link cannot cross isolated segments")
+		return i18n.FoundDraftLinkAcrossSegments.Err(errInvalid, nil)
 	}
 	if endpointOccupied(cfg, left.endpoint) || endpointOccupied(cfg, right.endpoint) {
-		return conflict("one or both interfaces are already connected")
+		return i18n.FoundDraftInterfaceTaken.Err(errConflict, nil)
 	}
 	if validationErr := validateLinkProperties(link.Properties); validationErr != nil {
 		return validationErr
@@ -310,7 +313,7 @@ func disconnect(cfg *config.Config, endpoints LinkEndpoints) error {
 	}
 	leftIndex, rightIndex := reciprocalIndices(left, right)
 	if leftIndex < 0 || rightIndex < 0 {
-		return conflict("reciprocal link does not exist")
+		return i18n.FoundDraftLinkMissing.Err(errConflict, nil)
 	}
 	left.device.TrunkPorts = slices.Delete(left.device.TrunkPorts, leftIndex, leftIndex+1)
 	right.device.TrunkPorts = slices.Delete(right.device.TrunkPorts, rightIndex, rightIndex+1)
@@ -326,13 +329,13 @@ func updateLink(cfg *config.Config, link LinkMutation) error {
 	}
 	leftIndex, rightIndex := reciprocalIndices(left, right)
 	if leftIndex < 0 || rightIndex < 0 {
-		return conflict("reciprocal link does not exist")
+		return i18n.FoundDraftLinkMissing.Err(errConflict, nil)
 	}
 	if !sameTrunkProperties(
 		&left.device.TrunkPorts[leftIndex],
 		&right.device.TrunkPorts[rightIndex],
 	) {
-		return conflict("asymmetric link properties require YAML editing")
+		return i18n.FoundDraftLinkSidesDiffer.Err(errConflict, nil)
 	}
 	if validationErr := validateLinkProperties(link.Properties); validationErr != nil {
 		return validationErr
@@ -349,11 +352,11 @@ func moveDevice(cfg *config.Config, position PositionMutation) error {
 		math.IsInf(position.Y, 0) ||
 		math.Abs(position.X) > maxCoordinate ||
 		math.Abs(position.Y) > maxCoordinate {
-		return invalid("position coordinates must be finite and within bounds")
+		return fmt.Errorf("%w: position coordinates must be finite and within bounds", errInvalid)
 	}
 	device := findDevice(cfg, position.Device)
 	if device == nil {
-		return notFound("device %q", position.Device)
+		return i18n.FoundDraftDeviceMissing.Err(errNotFound, apierr.Values{"device": position.Device})
 	}
 	if device.Properties == nil {
 		device.Properties = make(map[string]string)
@@ -374,9 +377,7 @@ func linkDevicesAndInterfaces(
 	endpoints LinkEndpoints,
 ) (resolvedEndpoint, resolvedEndpoint, error) {
 	if endpoints.Source.Device == endpoints.Target.Device {
-		return resolvedEndpoint{}, resolvedEndpoint{}, invalid(
-			"a link requires two different devices",
-		)
+		return resolvedEndpoint{}, resolvedEndpoint{}, i18n.FoundDraftLinkOneDevice.Err(errInvalid, nil)
 	}
 	left, err := resolveEndpoint(cfg, endpoints.Source)
 	if err != nil {
@@ -392,7 +393,8 @@ func linkDevicesAndInterfaces(
 func resolveEndpoint(cfg *config.Config, endpoint Endpoint) (resolvedEndpoint, error) {
 	device := findDevice(cfg, endpoint.Device)
 	if device == nil {
-		return resolvedEndpoint{}, notFound("device %q", endpoint.Device)
+		return resolvedEndpoint{}, i18n.FoundDraftDeviceMissing.Err(errNotFound,
+			apierr.Values{"device": endpoint.Device})
 	}
 	for index := range device.Interfaces {
 		iface := &device.Interfaces[index]
@@ -400,35 +402,29 @@ func resolveEndpoint(cfg *config.Config, endpoint Endpoint) (resolvedEndpoint, e
 			continue
 		}
 		if iface.Type != "" && iface.Type != "ethernet" && iface.Type != "other" {
-			return resolvedEndpoint{}, invalid(
-				"interface %q on %q cannot carry a physical link",
-				endpoint.Interface,
-				endpoint.Device,
-			)
+			return resolvedEndpoint{}, i18n.FoundDraftInterfaceNotPhysical.Err(errInvalid,
+				apierr.Values{"interface": endpoint.Interface, "device": endpoint.Device})
 		}
 		return resolvedEndpoint{endpoint: endpoint, device: device, iface: iface}, nil
 	}
-	return resolvedEndpoint{}, notFound(
-		"interface %q on device %q",
-		endpoint.Interface,
-		endpoint.Device,
-	)
+	return resolvedEndpoint{}, i18n.FoundDraftInterfaceMissing.Err(errNotFound,
+		apierr.Values{"interface": endpoint.Interface, "device": endpoint.Device})
 }
 
 func validateLinkProperties(properties LinkProperties) error {
 	seen := make(map[int]struct{}, len(properties.VLANs))
 	for _, vlan := range properties.VLANs {
 		if vlan < 1 || vlan > 4094 {
-			return invalid("VLAN %d is outside 1-4094", vlan)
+			return fmt.Errorf("%w: VLAN %d is outside 1-4094", errInvalid, vlan)
 		}
 		if _, found := seen[vlan]; found {
-			return invalid("VLAN %d is duplicated", vlan)
+			return fmt.Errorf("%w: VLAN %d is duplicated", errInvalid, vlan)
 		}
 		seen[vlan] = struct{}{}
 	}
 	if properties.NativeVLAN != 0 {
 		if _, found := seen[properties.NativeVLAN]; !found {
-			return invalid("native VLAN must be in the allowed VLAN list")
+			return i18n.FoundDraftNativeVLANMissing.Err(errInvalid, nil)
 		}
 	}
 	return nil
@@ -530,16 +526,4 @@ func deviceSegment(cfg *config.Config, name string) int {
 
 func cloneMap(source map[string]string) map[string]string {
 	return maps.Clone(source)
-}
-
-func invalid(format string, args ...any) error {
-	return fmt.Errorf("%w: %s", errInvalid, fmt.Sprintf(format, args...))
-}
-
-func notFound(format string, args ...any) error {
-	return fmt.Errorf("%w: %s", errNotFound, fmt.Sprintf(format, args...))
-}
-
-func conflict(format string, args ...any) error {
-	return fmt.Errorf("%w: %s", errConflict, fmt.Sprintf(format, args...))
 }

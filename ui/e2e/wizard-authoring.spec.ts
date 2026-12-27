@@ -1,4 +1,8 @@
+import { mkdir, writeFile } from 'node:fs/promises';
+import { resolve } from 'node:path';
+import { setLanguage } from '@mustardseednetworks/ui-shared/e2e/languageLayout';
 import { expect, test } from '@playwright/test';
+import { withIsolatedDaemon } from './isolated-daemon';
 
 /**
  * P1b-3's acceptance: the wizard authors a complete network from empty.
@@ -123,4 +127,50 @@ test.describe('wizard authoring from empty', () => {
     expect(content).toContain('10.77.0.2/24');
     expect(content).toContain('e2e_public');
   });
+});
+
+/** Leaves a captured profile in the library whose walk is gone. */
+async function profileWithoutWalk(root: string): Promise<void> {
+  const profiles = resolve(root, 'library', 'profiles');
+  await mkdir(profiles, { recursive: true });
+  const profile = {
+    role: 'office-access',
+    deviceType: 'switch',
+    vendor: 'cisco',
+    model: 'Catalyst 9300-48P',
+    platform: 'Cisco IOS XE',
+    interfaceCount: 0,
+    source: 'captured',
+    walkName: 'captured/office.walk',
+  };
+  await writeFile(resolve(profiles, 'office-access.json'), JSON.stringify(profile));
+}
+
+test('says in the language of the page why a device was not added to the draft', async ({
+  page,
+  request,
+}) => {
+  await setLanguage(page, 'niac-language', 'es');
+  await withIsolatedDaemon(
+    request,
+    async (baseURL) => {
+      await page.goto(`${baseURL}/new-simulation`);
+      const iface = page.getByTestId('wizard-interface-select');
+      await expect(iface).toBeEnabled();
+      await iface.selectOption({ index: 1 });
+      await page.getByTestId('wizard-start-empty').click();
+      await page.getByTestId('wizard-next-button').click();
+
+      await page.getByRole('button', { name: 'Agregar dispositivo' }).first().click();
+      const dialog = page.getByRole('dialog');
+      await dialog.getByLabel('Perfil del dispositivo').selectOption('office-access');
+      await dialog.getByLabel('Nombre del dispositivo').fill('office-01');
+      await dialog.getByRole('button', { name: 'Agregar dispositivo' }).click();
+      await expect(page.getByTestId('topology-save-error')).toContainText(
+        'el walk del perfil capturado no está en la biblioteca',
+      );
+    },
+    undefined,
+    profileWithoutWalk,
+  );
 });

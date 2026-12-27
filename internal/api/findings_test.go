@@ -17,7 +17,21 @@ import (
 // something else. They have no code and stay in English.
 func englishFindings() []englishRefusal {
 	const shape = "a request the page does not write"
+	const read = "the page takes it from the walk that the daemon read"
 	return []englishRefusal{
+		{in: "Apply", says: "%w: configuration is required", why: shape},
+		{in: "Apply", says: "%w: unsupported operation", why: shape},
+		{in: "ValidateCustomProfile", why: read},
+		{in: "addDevice", says: "%w: device type", why: shape},
+		{in: "addDevice", says: "%w: device identity", why: shape},
+		{in: "addDevice", says: "%w: MAC suffix", why: shape},
+		{in: "addDevice", says: "%w: invalid MAC", why: shape},
+		{in: "addDevice", says: "%w: invalid IP", why: shape},
+		{in: "moveDevice", why: "the canvas is smaller than its bounds"},
+		{in: "validateLinkProperties", says: "%w: VLAN", why: "the page checks the VLANs itself"},
+		{in: "validatePayload", why: shape},
+		{in: "validateProfileIdentity", why: read},
+		{in: "validateProfileInterfaces", why: read},
 		{in: "SnoopToPCAP", says: "%w: missing", why: "its caller looks for the mark first"},
 		{in: "authProtocol", why: shape},
 		{in: "clientFor", says: "%w: version", why: shape},
@@ -43,15 +57,13 @@ func englishFindings() []englishRefusal {
 // yet. A new one gets a code, so a number here only goes down.
 func findingsNotWordedYet() map[string]int {
 	return map[string]int{
-		"api/config_diagnostics.go":           3,
-		"api/config_ops.go":                   1,
-		"api/devices_helpers.go":              1,
-		"api/devices_validation.go":           4,
-		"api/handlers_draft_topology.go":      2,
-		"api/handlers_read.go":                1,
-		"api/handlers_scenario.go":            1,
-		"api/handlers_simulation.go":          1,
-		"api/handlers_walk_profile_create.go": 1,
+		"api/config_diagnostics.go":  3,
+		"api/config_ops.go":          1,
+		"api/devices_helpers.go":     1,
+		"api/devices_validation.go":  4,
+		"api/handlers_read.go":       1,
+		"api/handlers_scenario.go":   1,
+		"api/handlers_simulation.go": 1,
 	}
 }
 
@@ -59,7 +71,9 @@ func findingsNotWordedYet() map[string]int {
 // without a finding would reach the page in English.
 func findingKinds() map[string][]string {
 	return map[string][]string{
-		"walkcapture": {"ErrInvalidRequest"},
+		"drafttopology": {"errInvalid", "errNotFound", "errConflict"},
+		"scenario":      {"ErrInvalidProfile"},
+		"walkcapture":   {"ErrInvalidRequest"},
 		"content": {
 			"ErrBundleTooLarge", "ErrEntryTooLarge", "ErrPathEscape", "ErrUnknownKind", "ErrUnsupportedType",
 		},

@@ -3,7 +3,6 @@ package api
 import (
 	"errors"
 	"net/http"
-	"strings"
 
 	"github.com/MustardSeedNetworks/roots/pkg/apierr"
 
@@ -59,7 +58,7 @@ func (s *Server) handleLibraryDraftTopologyMutation(
 	}
 	if profileErr := s.enrichCapturedDraftProfile(cfg, &mutation); profileErr != nil {
 		writeAPIError(w, r, i18n.RefusedDraftProfileUnusable.Refuse(apierr.ConfigInvalid, nil).
-			WithDetails(apierr.Detail{Reason: profileErr.Error()}).WithCause(profileErr))
+			WithDetails(findingAt("", profileErr)).WithCause(profileErr))
 		return
 	}
 	if mutationErr := drafttopology.Apply(cfg, mutation); mutationErr != nil {
@@ -83,7 +82,7 @@ func (s *Server) handleLibraryDraftTopologyMutation(
 }
 
 func writeDraftTopologyError(w http.ResponseWriter, r *http.Request, err error) {
-	finding := apierr.Detail{Reason: topologyFinding(err)}
+	finding := markedFinding(err)
 	switch {
 	case drafttopology.IsInvalid(err):
 		writeAPIError(w, r, i18n.RefusedDraftTopologyInvalid.
@@ -97,14 +96,4 @@ func writeDraftTopologyError(w http.ResponseWriter, r *http.Request, err error) 
 	default:
 		writeAPIError(w, r, fault(err, i18n.RefusedDraftTopologyNotApplied, nil))
 	}
-}
-
-// topologyFinding is the validator's own sentence about the mutation, without
-// the sentinel prefix drafttopology adds for classification.
-func topologyFinding(err error) string {
-	_, finding, found := strings.Cut(err.Error(), ": ")
-	if !found {
-		return err.Error()
-	}
-	return strings.TrimSuffix(finding, ".")
 }
