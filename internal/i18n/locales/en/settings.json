@@ -157,6 +157,8 @@
     "check": "Check and notify",
     "checkDescription": "Look for a newer release every 6 hours and show it here for an administrator to install.",
     "checkFailed": "The last check failed: {{error}}",
+    "checkFailedNoReason": "The last check failed.",
+    "detailsForAdmin": "An administrator can see the details.",
     "checkNow": "Check now",
     "confirmRestarts": "NIAC restarts to install it, which signs everyone out. If the new version does not come up, the previous one is restored.",
     "confirmTitle": "Install the update?",
@@ -193,6 +195,7 @@
     "rollbackWhat": "The last update can be taken back: NIAC {{version}} and its data as they were at {{at}}.",
     "runActive": "A simulation is running. The update installs once it is stopped; NIAC never updates under a running simulation.",
     "source": "Releases come from {{source}}.",
+    "sourceOwn": "Releases come from a mirror or folder set on the NIAC host.",
     "title": "Updates",
     "undone": {
       "cause": {
@@ -218,7 +221,8 @@
       "missing": "The part of NIAC that installs updates is missing ({{name}}). Install the newest NIAC package again on the NIAC host.",
       "off": "The part of NIAC that installs updates is switched off ({{name}}). Switch it on:",
       "retry": "Once that is solved, install the update or roll back here again.",
-      "title": "Updates cannot be installed from this page at the moment"
+      "title": "Updates cannot be installed from this page at the moment",
+      "unavailable": "An administrator can see the reason here."
     },
     "upToDate": "NIAC {{running}} is the newest release.",
     "what": "Every release is verified against its signature and provenance before it is installed, and a failed update rolls back."

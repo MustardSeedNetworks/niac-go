@@ -154,7 +154,7 @@ operations:
       Any authenticated caller (ADR 0012). Returns `{settings: {mode,
       source}, availability, lastAttempt, undone, requestPending, runActive, updater}`, where
       `mode` is `off`, `check` or `automatic`. `availability`
-      (`{checkedAt, running, latest, available, notesUrl, error}`) is null
+      (`{checkedAt, running, latest, available, notesUrl, failed, error}`) is null
       while the mode is off or before the first check; `lastAttempt` (`{at,
       outcome, from, to, error, cause, process}`) is null until `niac update` has run; its
       `outcome` is `installed`, `up_to_date`, `rolled_back`, `failed`,
@@ -169,6 +169,10 @@ operations:
       log, shell}`) is why an install or a rollback would not be taken, null while the
       updater is ready: `state` is `missing`, `off` or `failed`, `name` the systemd unit,
       launchd job or scheduled task, and `fix` and `log` are commands for the host.
+      Both `error`s and `process` need the admin scope; for any other,
+      `lastAttempt.detailsHidden` is true when the attempt had an error or a process,
+      an `updater` that is not ready is `{"state": "unavailable"}` alone, and a
+      `source` other than `github` is `own`.
     tags: [Updates]
   GET /api/v1/update/undone/log:
     summary: Read the last log lines of a release whose update was undone

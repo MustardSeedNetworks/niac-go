@@ -40,6 +40,7 @@ const available: UpdateState = {
     running: '1.4.0',
     latest: '1.5.0',
     available: true,
+    failed: false,
     notesUrl: 'https://github.com/MustardSeedNetworks/niac-go/releases/tag/v1.5.0',
   },
   lastAttempt: null,
@@ -247,6 +248,38 @@ describe('UpdateSettings', () => {
     );
   });
 
+  it('tells anyone else that a check and an update failed, and who can see why', async () => {
+    scope.isAdmin = false;
+    api.fetchUpdateState.mockResolvedValue({
+      ...available,
+      settings: { mode: 'check', source: 'own' },
+      availability: {
+        checkedAt: '2026-12-14T10:00:00Z',
+        running: '1.4.0',
+        available: false,
+        failed: true,
+      },
+      lastAttempt: {
+        at: '2026-12-13T03:10:00Z',
+        outcome: 'rolled_back',
+        from: '1.4.0',
+        to: '1.5.0',
+        detailsHidden: true,
+      },
+    });
+    render(<UpdateSettings />);
+    expect(await screen.findByTestId('update-check-error')).toHaveTextContent(
+      /^The last check failed\. An administrator can see the details\.$/,
+    );
+    expect(screen.queryByTestId('update-up-to-date')).toBeNull();
+    expect(screen.getByTestId('update-source')).toHaveTextContent(
+      'Releases come from a mirror or folder set on the NIAC host.',
+    );
+    expect(screen.getByTestId('update-last-attempt')).toHaveTextContent(
+      /1\.4\.0 was restored.*\. An administrator can see the details\.$/,
+    );
+  });
+
   it('says that an update was cut off, and how to finish it', async () => {
     const lastAttempt = {
       at: '2026-12-13T03:10:00Z',
@@ -349,10 +382,11 @@ describe('UpdateSettings', () => {
     unmount();
 
     scope.isAdmin = false;
-    api.fetchUpdateState.mockResolvedValue({ ...available, updater: down.off });
+    api.fetchUpdateState.mockResolvedValue({ ...available, updater: { state: 'unavailable' } });
     render(<UpdateSettings />);
-    await screen.findByTestId('update-notice');
-    expect(screen.queryByTestId('updater-down')).toBeNull();
+    expect(await screen.findByTestId('updater-down')).toHaveTextContent(
+      /Updates cannot be installed.*An administrator can see the reason here\.$/,
+    );
   });
 
   const undone = {

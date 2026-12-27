@@ -21,6 +21,7 @@ import (
 
 	"github.com/MustardSeedNetworks/roots/pkg/update"
 
+	"github.com/MustardSeedNetworks/niac-go/internal/api/auth"
 	"github.com/MustardSeedNetworks/niac-go/internal/api/tokenstore"
 	"github.com/MustardSeedNetworks/niac-go/internal/updatepolicy"
 )
@@ -166,6 +167,97 @@ func TestUpdateScopes(t *testing.T) {
 					t.Fatalf("an API token got a log line: %s", rec.Body)
 				}
 			})
+		}
+	}
+}
+
+// failedUpdate is a server whose last check and last update failed, and whose updater does
+// not start, with a token of the scope. It returns why the check failed, and the update.
+func failedUpdate(t *testing.T, scope tokenstore.TokenScope) (http.Handler, string, string, update.Status) {
+	t.Helper()
+	server, mux, token := newLibraryInstallServer(t, scope)
+	mirror := newReleaseMirror(t, "v1.3.0")
+	dataDir := useUpdates(t, server, mirror)
+	saveUpdateSettings(t, dataDir, update.Settings{Mode: update.ModeCheck, Source: mirror.server.URL})
+	mirror.server.Close()
+	useStarter(server, &fakeStarter{down: &update.StarterError{
+		State: update.StarterFailed,
+		Name:  "niac-update.path",
+		Fix:   "sudo enable-it",
+		Log:   "sudo show-log",
+		Shell: "posix",
+	}})
+	checked, _ := server.updates.Check(context.Background())
+	if checked.Error == "" {
+		t.Fatal("the check of a source that is down has no error")
+	}
+	saveUpdateSettings(t, dataDir,
+		update.Settings{Mode: update.ModeCheck, Source: "https://mirror.planted.example/niac"})
+	st := update.Status{
+		At: time.Now().UTC(), Outcome: update.OutcomeFailed, From: "1.2.3", To: "1.3.0",
+		Cause: update.CauseInUse, Error: "open /opt/planted/niac.db: held by planted-tool", Process: 4711,
+	}
+	if err := update.SaveStatus(dataDir, st); err != nil {
+		t.Fatal(err)
+	}
+	return mux, token, checked.Error, st
+}
+
+// TestUpdateDetailsNeedTheAdminScope: any token reads what happened; the details and
+// the commands for the host are for an administrator.
+func TestUpdateDetailsNeedTheAdminScope(t *testing.T) {
+	for scope, details := range map[tokenstore.TokenScope]bool{
+		tokenstore.ScopeReadOnly: false, tokenstore.ScopeReadWrite: false, tokenstore.ScopeAdmin: true,
+	} {
+		t.Run(scope.String(), func(t *testing.T) {
+			mux, token, checkError, st := failedUpdate(t, scope)
+			req := httptest.NewRequest(http.MethodGet, "/api/v1/update", nil)
+			req.Header.Set("Authorization", "Bearer "+token)
+			rec := httptest.NewRecorder()
+			mux.ServeHTTP(rec, req)
+
+			body, state := rec.Body.String(), decodeUpdateState(t, rec)
+			attempt := state.LastAttempt
+			if attempt == nil || attempt.Outcome != st.Outcome || attempt.Cause != st.Cause || attempt.From != st.From ||
+				attempt.To != st.To || !attempt.At.Equal(st.At) ||
+				attempt.DetailsHidden == details {
+				t.Errorf("lastAttempt = %+v", attempt)
+			}
+			if state.Availability == nil || !state.Availability.Failed {
+				t.Errorf("availability = %+v, want failed", state.Availability)
+			}
+			answerHolds(t, body, details, "planted.example", "/opt/planted", "4711", checkError,
+				"niac-update.path", "enable-it", "show-log")
+			if !details && !containsAll(body, `"updater":{"state":"unavailable"}`, `"mode":"check"`, `"source":"own"`) {
+				t.Errorf("the short form is not complete: %s", body)
+			}
+		})
+	}
+}
+
+// answerHolds checks which of the texts are in the JSON body, all of them or none.
+func answerHolds(t *testing.T, body string, want bool, texts ...string) {
+	t.Helper()
+	for _, text := range texts {
+		quoted, err := json.Marshal(text)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := strings.Contains(body, strings.Trim(string(quoted), `"`)); got != want {
+			t.Errorf("the answer holds %q: %v, want %v", text, got, want)
+		}
+	}
+}
+
+// A request that never went through the auth middleware, or has a scope nobody
+// knows, is not an administrator's.
+func TestUpdateDetailsAreRefusedByDefault(t *testing.T) {
+	for name, ctx := range map[string]context.Context{
+		"no scope":      context.Background(),
+		"unknown scope": auth.WithScope(context.Background(), tokenstore.ScopeAdmin+1),
+	} {
+		if auth.IsAdmin(ctx) {
+			t.Errorf("%s counts as an administrator", name)
 		}
 	}
 }
@@ -325,7 +417,7 @@ func TestUpdateChecker(t *testing.T) {
 }
 
 // assertAvailability checks what GET /api/v1/update reports after one check.
-func assertAvailability(t *testing.T, got *update.Availability, wantNull, wantAvailable, wantError bool) {
+func assertAvailability(t *testing.T, got *UpdateAvailability, wantNull, wantAvailable, wantError bool) {
 	t.Helper()
 	switch {
 	case wantNull && got != nil:
@@ -334,7 +426,7 @@ func assertAvailability(t *testing.T, got *update.Availability, wantNull, wantAv
 		return
 	case got == nil:
 		t.Fatal("availability is null after a check")
-	case got.Available != wantAvailable || (got.Error != "") != wantError:
+	case got.Available != wantAvailable || (got.Error != "") != wantError || got.Failed != wantError:
 		t.Fatalf("availability = %+v", got)
 	case wantAvailable && got.Latest != "1.3.0":
 		t.Fatalf("latest = %q, want 1.3.0", got.Latest)

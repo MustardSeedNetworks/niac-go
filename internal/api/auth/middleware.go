@@ -3,6 +3,7 @@
 package auth
 
 import (
+	"context"
 	"errors"
 	"log/slog"
 	"net/http"
@@ -174,6 +175,14 @@ func AdminProtect(
 	}
 }
 
+// IsAdmin reports whether the request has the admin scope. One without a scope
+// never went through Middleware and has not.
+func IsAdmin(ctx context.Context) bool {
+	scope, ok := ScopeFromContext(ctx)
+
+	return ok && scope == tokenstore.ScopeAdmin
+}
+
 // RequireAdmin is AdminProtect for a route whose reads are an administrator's
 // too: it exempts no method.
 func RequireAdmin(
@@ -183,8 +192,7 @@ func RequireAdmin(
 	next http.HandlerFunc,
 ) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		scope, ok := ScopeFromContext(r.Context())
-		if !ok || scope < tokenstore.ScopeAdmin {
+		if !IsAdmin(r.Context()) {
 			writeErr(w, r, http.StatusForbidden, "forbidden",
 				"This action needs an admin-scoped token or a signed-in session.")
 			authlog.Forbidden(r.Context(), logger, r, authlog.ReasonScope, clientIP(r), "")

@@ -11,6 +11,7 @@ import (
 
 	"github.com/MustardSeedNetworks/roots/pkg/apierr"
 	"github.com/MustardSeedNetworks/roots/pkg/httpserver/route"
+	"github.com/MustardSeedNetworks/roots/pkg/securedir"
 	"github.com/MustardSeedNetworks/roots/pkg/update"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/api/auth"
@@ -45,9 +46,9 @@ type UpdateSettingsRequest struct {
 // the update verb has run once. RunActive is a running simulation, which the
 // update waits for rather than stopping.
 type UpdateState struct {
-	Settings     UpdateSettings       `json:"settings"`
-	Availability *update.Availability `json:"availability"`
-	LastAttempt  *update.Status       `json:"lastAttempt"`
+	Settings     UpdateSettings      `json:"settings"`
+	Availability *UpdateAvailability `json:"availability"`
+	LastAttempt  *UpdateAttempt      `json:"lastAttempt"`
 	// CutShort is an attempt that began and never ended, by a power failure say.
 	CutShort bool `json:"cutShort"`
 	// Undone is null when no newer release was undone.
@@ -60,7 +61,34 @@ type UpdateState struct {
 	RunActive bool                  `json:"runActive"`
 	// Updater is why a request would not be taken, and what helps. It is null
 	// when the updater is ready, or when the system does not say.
-	Updater *update.StarterError `json:"updater"`
+	Updater *UpdaterDown `json:"updater"`
+}
+
+// UpdaterDown is an [update.StarterError] for an administrator. Everyone else gets
+// the state updaterUnavailable alone.
+type UpdaterDown struct {
+	State update.StarterState `json:"state"`
+	Name  string              `json:"name,omitempty"`
+	Fix   string              `json:"fix,omitempty"`
+	Log   string              `json:"log,omitempty"`
+	Shell securedir.Shell     `json:"shell,omitempty"`
+}
+
+const updaterUnavailable update.StarterState = "unavailable"
+
+// UpdateAvailability is what the last check found. Its Error is for an administrator.
+type UpdateAvailability struct {
+	update.Availability
+
+	Failed bool `json:"failed"`
+}
+
+// UpdateAttempt is the last update. Its Error and Process are for an administrator;
+// DetailsHidden tells everyone else that there was one.
+type UpdateAttempt struct {
+	update.Status
+
+	DetailsHidden bool `json:"detailsHidden,omitempty"`
 }
 
 // UndoneUpdate is a newer release whose update failed and was undone. Held is
@@ -154,12 +182,7 @@ func (s *Server) handleUpdateState(w http.ResponseWriter, r *http.Request) {
 		writeAPIError(w, r, errDaemonRequired)
 		return
 	}
-	state, err := s.updateState(r.Context())
-	if err != nil {
-		writeAPIError(w, r, err)
-		return
-	}
-	resolver().WriteJSON(w, r, http.StatusOK, state)
+	s.writeUpdateState(w, r, http.StatusOK)
 }
 
 func (s *Server) handleUpdateSettings(w http.ResponseWriter, r *http.Request) {
@@ -345,7 +368,43 @@ func (s *Server) writeUpdateState(w http.ResponseWriter, r *http.Request, status
 		writeAPIError(w, r, err)
 		return
 	}
+	if !auth.IsAdmin(r.Context()) {
+		state = state.withoutDetails()
+	}
 	resolver().WriteJSON(w, r, status, state)
+}
+
+// ownSource stands for a source other than GitHub in the answer to anyone but an
+// administrator.
+const ownSource = "own"
+
+// withoutDetails is the state for anyone but an administrator. It lists what
+// stays, so a new field is left out too.
+func (st UpdateState) withoutDetails() UpdateState {
+	short := UpdateState{
+		Settings: UpdateSettings{Mode: st.Settings.Mode, Source: st.Settings.Source},
+		CutShort: st.CutShort, Undone: st.Undone, RequestPending: st.RequestPending,
+		RollbackPending: st.RollbackPending, Rollback: st.Rollback, RunActive: st.RunActive,
+	}
+	if short.Settings.Source != update.DefaultSource {
+		short.Settings.Source = ownSource
+	}
+	if st.Updater != nil {
+		short.Updater = &UpdaterDown{State: updaterUnavailable}
+	}
+	if a := st.Availability; a != nil {
+		short.Availability = &UpdateAvailability{
+			Failed:    a.Failed,
+			CheckedAt: a.CheckedAt, Running: a.Running, Latest: a.Latest, Available: a.Available, NotesURL: a.NotesURL,
+		}
+	}
+	if a := st.LastAttempt; a != nil {
+		short.LastAttempt = &UpdateAttempt{
+			DetailsHidden: a.Error != "" || a.Process != 0,
+			At:            a.At, Outcome: a.Outcome, From: a.From, To: a.To, Cause: a.Cause, NextTry: a.NextTry,
+		}
+	}
+	return short
 }
 
 func (s *Server) updateState(ctx context.Context) (UpdateState, error) {
@@ -365,15 +424,19 @@ func (s *Server) updateState(ctx context.Context) (UpdateState, error) {
 	// The checker keeps its last answer until its next round; once checking
 	// is off that answer is no longer the operator's to see.
 	if avail, ok := s.updates.Last(); ok && settings.CallsOut() {
-		state.Availability = &avail
+		state.Availability = &UpdateAvailability{Availability: avail, Failed: avail.Error != ""}
 	}
 	status, attempted, err := update.LoadStatus(dataDir)
 	if err != nil {
 		return UpdateState{}, updateFileUnreadable(err)
 	}
-	state.Updater = s.cfg.UpdateRequests.Down(ctx, status)
+	if down := s.cfg.UpdateRequests.Down(ctx, status); down != nil {
+		state.Updater = &UpdaterDown{
+			State: down.State, Name: down.Name, Fix: down.Fix, Log: down.Log, Shell: down.Shell,
+		}
+	}
 	if attempted {
-		state.LastAttempt = &status
+		state.LastAttempt = &UpdateAttempt{Status: status}
 		state.CutShort = status.CutShort(time.Now())
 	}
 	if state.Undone, err = s.undoneUpdate(settings.CallsOut()); err != nil {
