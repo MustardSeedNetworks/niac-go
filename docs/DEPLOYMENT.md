@@ -560,8 +560,9 @@ an elevated shell:
 Get-Content "$env:ProgramData\NiAC\logs\niac.log" -Tail 50 -Wait
 ```
 
-If the service refuses to start before it can open that file, the reason is in
-Event Viewer under Windows Logs > Application, source `NiACSimulator`.
+If the service refuses to start, `niac service status` and `niac status` show the
+reason. It is also in Event Viewer under Windows Logs > Application, source
+`NiACSimulator`.
 
 The service listens on loopback (`127.0.0.1:8445`) unless the machine-level
 `NIAC_LISTEN_ADDR` says otherwise. The MSI adds an inbound rule for TCP 8445 on

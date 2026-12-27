@@ -91,6 +91,7 @@ type statusResult struct {
 	starting string // which saved scenarios are still starting, or empty
 	exitCode int
 	err      error
+	noDaemon bool // none on this host gave an answer
 }
 
 func runStatus(ctx context.Context, options *statusOptions) error {
@@ -114,17 +115,18 @@ func runStatus(ctx context.Context, options *statusOptions) error {
 // It used to open a unix socket whose server was removed in #1012, so this
 // command reported NOT RUNNING no matter how many simulations were up.
 func checkStatus(ctx context.Context, options *statusOptions) statusResult {
+	thisHost := cmp.Or(options.api, os.Getenv("NIAC_API_URL")) == ""
 	client, err := newCLIClient(options.api, options.caCert)
 	if err != nil {
-		return statusResult{exitCode: exitCodeError, err: err}
+		return statusResult{exitCode: exitCodeError, err: err, noDaemon: thisHost}
 	}
 	runtime, err := client.Runtime(ctx)
 	if err != nil {
 		if errors.Is(err, cliclient.ErrDaemonUnreachable) {
-			if cmp.Or(options.api, os.Getenv("NIAC_API_URL")) == "" {
+			if thisHost {
 				err = orPuttingBack(err)
 			}
-			return statusResult{exitCode: exitCodeNotRunning, err: err}
+			return statusResult{exitCode: exitCodeNotRunning, err: err, noDaemon: thisHost}
 		}
 
 		return statusResult{exitCode: exitCodeError, err: err}
@@ -169,6 +171,10 @@ func orPuttingBack(reason error) error {
 func outputResult(result statusResult, jsonOutput bool) {
 	if result.err != nil {
 		outputError(result.err, result.exitCode, jsonOutput)
+		if result.noDaemon && !jsonOutput {
+			// What stops the service can also keep the daemon from being looked for.
+			fmt.Fprint(os.Stdout, whyNotRunning(result.exitCode == exitCodeNotRunning))
+		}
 		return
 	}
 
