@@ -218,8 +218,9 @@ func TestUpdateDetailsNeedTheAdminScope(t *testing.T) {
 
 			body, state := rec.Body.String(), decodeUpdateState(t, rec)
 			attempt := state.LastAttempt
-			if attempt == nil || attempt.Outcome != st.Outcome || attempt.Cause != st.Cause || attempt.From != st.From ||
-				attempt.To != st.To || !attempt.At.Equal(st.At) ||
+			if attempt == nil ||
+				attempt.Outcome != st.Outcome || attempt.Cause != st.Cause ||
+				attempt.From != st.From || attempt.To != st.To || !attempt.At.Equal(st.At) ||
 				attempt.DetailsHidden == details {
 				t.Errorf("lastAttempt = %+v", attempt)
 			}
