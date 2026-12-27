@@ -39,7 +39,7 @@ function attemptBesideUndone({ lastAttempt, undone }: UpdateState): UpdateAttemp
   const told =
     lastAttempt?.cause !== 'in_use' &&
     (lastAttempt?.outcome === 'held' || lastAttempt?.cause !== undefined);
-  return told && lastAttempt?.to === undone?.version ? null : lastAttempt;
+  return told && undone !== null && lastAttempt?.to === undone.version ? null : lastAttempt;
 }
 
 /**
@@ -254,7 +254,10 @@ export function UpdateSettings(): ReactElement {
           <p>{t('updates.cutShortDescription', { to: attempt.to ?? '' })}</p>
         </Alert>
       )}
-      <LastAttempt attempt={state && attemptBesideUndone(state)} />
+      <LastAttempt
+        attempt={state && attemptBesideUndone(state)}
+        waiting={state?.waiting ?? false}
+      />
       {state?.rollback && (
         <Rollback
           state={state}
@@ -398,14 +401,20 @@ function CheckFailed({ error }: { error: string | undefined }): ReactElement {
   );
 }
 
-function LastAttempt({ attempt }: { attempt: UpdateAttempt | null }): ReactElement | null {
+function LastAttempt({
+  attempt,
+  waiting,
+}: {
+  attempt: UpdateAttempt | null;
+  waiting: boolean;
+}): ReactElement | null {
   const { t } = useTranslation('settings');
   if (attempt === null) {
     return null;
   }
   return (
     <p className="text-xs text-text-muted" data-testid="update-last-attempt">
-      {attemptText(t, attempt)}
+      {waiting ? t('updates.waiting', { to: attempt.to ?? '' }) : attemptText(t, attempt)}
       {attemptReason(t, attempt)}
       {attempt.detailsHidden && ` ${t('updates.detailsForAdmin')}`}
     </p>

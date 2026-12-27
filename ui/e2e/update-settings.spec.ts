@@ -63,6 +63,7 @@ const OFF: MockState = {
   availability: null,
   lastAttempt: null,
   cutShort: false,
+  waiting: false,
   requestPending: false,
   rollbackPending: false,
   rollback: null,
