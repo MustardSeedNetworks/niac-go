@@ -30,6 +30,7 @@ import (
 // The token file that takes the place of a link is the service's, or NIAC would not
 // start, and what the link led to stays root's.
 func TestRootCommandsGiveTheServiceTheTokenFile(t *testing.T) {
+	needRoot(t)
 	const name = "conf/tokens.json"
 	for _, link := range []string{"conf", name} {
 		t.Run(link, func(t *testing.T) {
