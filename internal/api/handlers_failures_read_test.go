@@ -1,6 +1,8 @@
 package api
 
 import (
+	"bytes"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -11,6 +13,7 @@ import (
 	"github.com/MustardSeedNetworks/roots/pkg/apierr"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/devicestate"
+	"github.com/MustardSeedNetworks/niac-go/internal/i18n"
 	"github.com/MustardSeedNetworks/niac-go/internal/protocols"
 )
 
@@ -173,7 +176,7 @@ func TestDeviceActionRefusalsNameTheDevice(t *testing.T) {
 	}{
 		{
 			"unknown action", devicestate.ErrDeviceActionInvalid,
-			failureWant{http.StatusBadRequest, apierr.InvalidInput, "Action reboot is not one", "Error Injection page"},
+			failureWant{http.StatusBadRequest, apierr.InvalidInput, "Action reboot is not one", "Fault injection page"},
 		},
 		{
 			"cannot be observed", protocols.ErrDeviceActionUnobservable,
@@ -185,7 +188,7 @@ func TestDeviceActionRefusalsNameTheDevice(t *testing.T) {
 		},
 		{
 			"unknown device", errors.New("device not found"),
-			failureWant{http.StatusNotFound, apierr.NotFound, "Device gw does not exist", "Error Injection page"},
+			failureWant{http.StatusNotFound, apierr.NotFound, "Device gw does not exist", "Fault injection page"},
 		},
 	}
 	for _, test := range tests {
@@ -211,7 +214,7 @@ func TestFaultRefusalsSayWhatToChange(t *testing.T) {
 				http.StatusNotFound,
 				apierr.NotFound,
 				"not a device in the running simulation",
-				"Error Injection page",
+				"Fault injection page",
 			},
 		},
 		{
@@ -241,16 +244,12 @@ func TestFaultRefusalsSayWhatToChange(t *testing.T) {
 				http.StatusBadRequest,
 				apierr.InvalidInput,
 				"no interface with that name",
-				"Error Injection page",
+				"Fault injection page",
 			},
 		},
 		{
 			"unknown type", errInterfaceFaultTypeInvalid,
-			failureWant{http.StatusBadRequest, apierr.InvalidInput, "not one NIAC supports", "Error Injection page"},
-		},
-		{
-			"value out of range", devicestate.ErrFaultValueInvalid,
-			failureWant{http.StatusBadRequest, apierr.InvalidInput, "outside the range", "0 and 100"},
+			failureWant{http.StatusBadRequest, apierr.InvalidInput, "not one NIAC supports", "Fault injection page"},
 		},
 	}
 	for _, test := range tests {
@@ -258,6 +257,55 @@ func TestFaultRefusalsSayWhatToChange(t *testing.T) {
 			rec := httptest.NewRecorder()
 			writeInterfaceFaultError(rec, httptest.NewRequest(http.MethodPost, "/", nil), test.err)
 			assertFailure(t, rec, test.want)
+		})
+	}
+}
+
+// The handler knows every fault type's maximum, and the stores take that much.
+// Otherwise a value that the handler lets through would come back from the store
+// as a fault of the daemon.
+func TestEveryFaultTypeRefusesMoreThanItsMaximum(t *testing.T) {
+	type faultType struct {
+		label, iface string
+		maximum      int
+		set          func(value int) error
+	}
+	store := devicestate.NewStore(devicestate.Identity{})
+	var types []faultType
+	for _, definition := range devicestate.InterfaceFaultDefinitions() {
+		types = append(types, faultType{
+			definition.Label, "eth0", errorInjectionMaximum(definition.Label),
+			func(value int) error { return store.SetInterfaceFault("eth0", definition.Type, value) },
+		})
+	}
+	for _, definition := range devicestate.DeviceFaultDefinitions() {
+		types = append(types, faultType{
+			definition.Label, "", definition.MaxValue,
+			func(value int) error { return store.SetDeviceFault(definition.Type, value) },
+		})
+	}
+	server, _ := createTestServer(t)
+	for _, test := range types {
+		t.Run(test.label, func(t *testing.T) {
+			request, err := json.Marshal(errorInjectionRequest{
+				Device: "gw", Interface: test.iface, ErrorType: test.label, Value: new(test.maximum + 1),
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			rec := httptest.NewRecorder()
+			server.handleErrorInjection(rec,
+				httptest.NewRequest(http.MethodPost, "/api/v1/errors", bytes.NewReader(request)), nil)
+			body := assertFailure(t, rec, failureWant{
+				http.StatusBadRequest, apierr.InvalidInput, "outside the range",
+				fmt.Sprintf("between 0 and %d.", test.maximum),
+			})
+			if body.Text == nil || body.Text.Code != string(i18n.RefusedFaultValueOutOfRange) {
+				t.Errorf("text = %+v, want %s", body.Text, i18n.RefusedFaultValueOutOfRange)
+			}
+			if err = test.set(test.maximum); errors.Is(err, devicestate.ErrFaultValueInvalid) {
+				t.Errorf("the store refuses %d, which the handler lets through", test.maximum)
+			}
 		})
 	}
 }

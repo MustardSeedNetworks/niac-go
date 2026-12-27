@@ -3,11 +3,11 @@ package api
 import (
 	"bytes"
 	"errors"
-	"fmt"
 	"net/http"
 
 	"github.com/MustardSeedNetworks/roots/pkg/apierr"
 
+	"github.com/MustardSeedNetworks/niac-go/internal/i18n"
 	"github.com/MustardSeedNetworks/niac-go/internal/library"
 	niacsnmp "github.com/MustardSeedNetworks/niac-go/internal/protocols/snmp"
 	"github.com/MustardSeedNetworks/niac-go/internal/walkprofile"
@@ -21,9 +21,8 @@ func (s *Server) writeExistingWalkReview(
 ) {
 	content, err := s.library.ReadFile(library.KindWalks, walkName)
 	if err == nil && !bytes.Equal(content, requested) {
-		writeAPIError(w, r, apierr.New(apierr.Conflict,
-			fmt.Sprintf("A different captured walk is already saved as %s.", walkName),
-			"Rename the walk and import it again, or review the saved walk instead.").WithField("name"))
+		writeAPIError(w, r, i18n.RefusedWalkNameTaken.
+			Refuse(apierr.Conflict, apierr.Values{"name": walkName}).WithField("name"))
 		return
 	}
 	if err == nil {
@@ -37,9 +36,5 @@ func (s *Server) writeExistingWalkReview(
 			err = errors.New("saved walk holds no SNMP entries")
 		}
 	}
-	writeAPIError(
-		w,
-		r,
-		walkReadFault(err, fmt.Sprintf("The saved walk %s could not be reopened for review.", walkName)),
-	)
+	writeAPIError(w, r, hostFault(err, i18n.RefusedSavedWalkNotReopened, apierr.Values{"name": walkName}))
 }

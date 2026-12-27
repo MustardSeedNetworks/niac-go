@@ -38,6 +38,28 @@
     "hint": "Use a bundle NIAC published: a .tar.gz whose top-level directories are networks, walks or pcaps.",
     "message": "The content bundle was refused; nothing was installed."
   },
+  "capture_filter_invalid": {
+    "hint": "Fix the expression using libpcap filter syntax, for example `arp or icmp`, or leave the filter empty.",
+    "message": "The BPF filter expression was not accepted."
+  },
+  "capture_filter_not_cleared": {
+    "message": "The capture filter could not be cleared."
+  },
+  "captured_walk_not_read": {
+    "message": "The captured walk {{name}} could not be read."
+  },
+  "captured_walk_unavailable": {
+    "hint": "Import the walk again and review it, then create the profile from the reviewed walk.",
+    "message": "The captured walk \"{{name}}\" is not in the content library or is too large to reuse."
+  },
+  "captured_walk_without_profile_data": {
+    "hint": "Capture the device again with `snmpwalk -On`, import it, and review it before creating the profile.",
+    "message": "The captured walk {{name}} holds no SNMP data a device profile can reuse."
+  },
+  "config_not_loaded": {
+    "hint": "Start a scenario with `niac simulation start -i <interface> --scenario <name>`, then retry.",
+    "message": "No scenario configuration is loaded, so there are no walk files to work with."
+  },
   "configuration_stale": {
     "hint": "Reload the configuration to see the current version, then make your change again.",
     "message": "The configuration changed after you loaded it, so your save was not applied."
@@ -65,6 +87,25 @@
   "daemon_fault": {
     "hint": "Retry once. If it fails again, report the request ID shown with this error; the daemon log ({{log}}) records the cause under it.",
     "message": "The action failed on an internal fault."
+  },
+  "device_action_no_effect": {
+    "hint": "Pick a device the Fault injection page lists as a target for this action.",
+    "message": "Device {{device}} cannot show the effect of {{action}}, so it was not run."
+  },
+  "device_action_not_started": {
+    "message": "The device action could not be started."
+  },
+  "device_action_unknown": {
+    "hint": "Pick an action from the list on the Fault injection page.",
+    "message": "Action {{action}} is not one NIAC can run on a device."
+  },
+  "device_not_in_scenario": {
+    "hint": "Check the device name on the Devices page.",
+    "message": "Device {{device}} does not exist in the loaded scenario."
+  },
+  "device_not_in_simulation": {
+    "hint": "Pick a device from the list on the Fault injection page.",
+    "message": "Device {{device}} does not exist in the running simulation."
   },
   "device_stale": {
     "hint": "Reload the device to see the current version, then make your change again.",
@@ -154,8 +195,61 @@
     "hint": "Duplicate the example, then edit or save under the copy's name.",
     "message": "\"{{name}}\" is a shipped example, which is read-only."
   },
+  "fault_address_invalid": {
+    "hint": "Enter an address such as 192.0.2.10.",
+    "message": "The fault address is not a unicast IPv4 address."
+  },
+  "fault_address_without_peer": {
+    "hint": "Use the address of a device in the same segment as the target.",
+    "message": "The fault address must belong to an active peer on the target's segment."
+  },
+  "fault_device_ambiguous": {
+    "hint": "Target the device by name instead of by address.",
+    "message": "The fault target address belongs to more than one device."
+  },
+  "fault_device_missing": {
+    "hint": "Pick a device from the list on the Fault injection page.",
+    "message": "The fault target is not a device in the running simulation."
+  },
+  "fault_interface_missing": {
+    "hint": "Pick an interface from the list on the Fault injection page.",
+    "message": "The target device has no interface with that name."
+  },
+  "fault_not_applied": {
+    "message": "The fault could not be applied."
+  },
+  "fault_port_without_poe": {
+    "hint": "Pick a port on a device configured with a PoE budget and no captured PSE table.",
+    "message": "PoE loss can only be armed on a synthesized PoE port, one whose POWER-ETHERNET-MIB row NIAC serves. This port supplies no power, or its PSE table comes from a capture."
+  },
+  "fault_request_invalid": {
+    "hint": "Fix the problem listed and send it again.",
+    "message": "The fault request is not valid."
+  },
+  "fault_service_absent": {
+    "hint": "Pick a device that runs the service; the Fault injection page lists the faults each device supports.",
+    "message": "The target device does not run the service this fault would disrupt."
+  },
+  "fault_type_unknown": {
+    "hint": "Pick a type from the list on the Fault injection page.",
+    "message": "The fault type is not one NIAC supports."
+  },
+  "fault_unobservable": {
+    "hint": "Pick a device that answers SNMP interface queries, such as a switch or router.",
+    "message": "The target device has no SNMP interface counters, so a fault on it could not be seen."
+  },
+  "fault_value_out_of_range": {
+    "hint": "Enter a value between 0 and {{max}}.",
+    "message": "The fault value is outside the range its type accepts."
+  },
   "files_not_listed": {
     "message": "The file list could not be read."
+  },
+  "generated_walk_not_attached": {
+    "message": "The walk for {{device}} was generated but could not be attached to the device; the configuration was not saved."
+  },
+  "generated_walk_not_saved": {
+    "message": "The generated walk for {{device}} could not be written to the content library."
   },
   "internal_fault": {
     "hint": "Retry once. If it fails again, report request ID {{request}}; the daemon log records the cause under it.",
@@ -247,19 +341,75 @@
     "hint": "Choose a writable location, or remount the file system read-write.",
     "message": "{{path}} is on a read-only file system."
   },
+  "pcap_analysis_missing": {
+    "hint": "Upload the capture again to get a fresh analysis.",
+    "message": "The analysis was not found; it expired or was never created."
+  },
+  "pcap_empty": {
+    "hint": "Choose a capture file that is not empty.",
+    "message": "The upload carries no capture data."
+  },
+  "pcap_invalid": {
+    "hint": "Upload a classic pcap or a pcapng file; re-export it from your capture tool if it is damaged.",
+    "message": "The file is not a valid pcap capture."
+  },
+  "pcap_not_analyzed": {
+    "message": "The capture {{name}} could not be analyzed."
+  },
   "pcaps_not_listed": {
     "message": "The library's captures could not be listed."
+  },
+  "profile_invalid": {
+    "hint": "Correct the profile fields and save again.",
+    "message": "The captured profile is not valid."
+  },
+  "profile_not_saved": {
+    "message": "The captured profile could not be saved."
+  },
+  "profile_role_taken": {
+    "hint": "Pick another role name.",
+    "message": "A device profile with role \"{{role}}\" already exists."
+  },
+  "replay_capture_unusable": {
+    "hint": "Pick a capture file from the list, or upload the capture.",
+    "message": "The capture to replay could not be used."
+  },
+  "replay_not_started": {
+    "hint": "Check that a simulation is running with `niac status` and that the capture is a readable PCAP, then try again.",
+    "message": "The replay could not be started."
+  },
+  "replay_not_stopped": {
+    "message": "The replay could not be stopped."
+  },
+  "replay_request_invalid": {
+    "hint": "Fix the fields listed and send it again.",
+    "message": "The replay request is not valid."
+  },
+  "replay_unavailable": {
+    "hint": "Start NIAC with a scenario (`niac simulation start -i <interface> --scenario <name>`) to enable replay.",
+    "message": "PCAP replay is not available in this mode."
   },
   "request_too_large": {
     "hint": "Send less at once, or split a large import into parts.",
     "message": "The request is larger than the {{limit}} that NIAC accepts here."
   },
+  "saved_walk_not_reopened": {
+    "message": "The saved walk {{name}} could not be reopened for review."
+  },
   "simulation_running": {
     "hint": "Stop every simulation, then restore the library.",
     "message": "A simulation is running."
   },
+  "snoop_not_converted": {
+    "hint": "Re-export the capture as pcap or pcapng from your capture tool, then upload it again.",
+    "message": "The snoop capture could not be converted to pcap."
+  },
   "support_bundle_not_collected": {
     "message": "The support bundle could not be collected."
+  },
+  "too_many_device_actions": {
+    "hint": "Wait a moment, then run the action again.",
+    "message": "Too many device actions have run recently."
   },
   "too_many_walks": {
     "hint": "Split the selection into smaller batches.",
@@ -269,9 +419,51 @@
     "hint": "The updater's daily run may still take it. The service log says why it could not be withdrawn.",
     "message": "The updater could not be started, and the request could not be withdrawn."
   },
+  "walk_capture_failed": {
+    "hint": "Check the target address, that it answers SNMP on UDP/161, and the community or SNMPv3 credentials.",
+    "message": "The SNMP walk of the target failed."
+  },
+  "walk_capture_invalid": {
+    "hint": "Correct the target and credentials in the capture form and try again.",
+    "message": "The capture request is not valid."
+  },
+  "walk_content_invalid": {
+    "hint": "If it names objects symbolically, re-take the capture with `snmpwalk -On`: a named OID cannot be encoded into an SNMP response.",
+    "message": "The walk content is not valid net-snmp output, so it was not imported."
+  },
+  "walk_file_unnamed": {
+    "hint": "Choose a walk from the Walk library, or import one first.",
+    "message": "No walk file name was given."
+  },
+  "walk_file_unusable": {
+    "hint": "Choose a walk from the Walk library, or import one first.",
+    "message": "The walk file \"{{name}}\" cannot be used."
+  },
   "walk_missing": {
     "hint": "Reload the library page to see what it holds.",
     "message": "There is no walk named \"{{name}}\" in the library."
+  },
+  "walk_model_without_profile": {
+    "hint": "Pick a vendor and model from the Generate walk list, or import a captured walk instead.",
+    "message": "No walk profile exists for vendor \"{{vendor}}\" with model \"{{model}}\"."
+  },
+  "walk_name_invalid": {
+    "hint": "Use letters, numbers, dots, dashes and underscores, and end the name in .walk.",
+    "message": "\"{{name}}\" is not a usable walk name; it must be a plain .walk filename."
+  },
+  "walk_name_taken": {
+    "hint": "Rename the walk and import it again, or review the saved walk instead.",
+    "message": "A different captured walk is already saved as {{name}}."
+  },
+  "walk_not_analyzed": {
+    "message": "The walk file {{name}} could not be analyzed."
+  },
+  "walk_not_cleaned": {
+    "hint": "Check that the file is plain net-snmp text from `snmpwalk -On`, then import it again.",
+    "message": "The walk content could not be sanitized, so it was not imported."
+  },
+  "walk_not_fixed": {
+    "message": "The walk file {{name}} could not be fixed."
   },
   "walk_not_reread": {
     "message": "Walk \"{{name}}\" was reverted, but its library entry could not be read back."
@@ -281,6 +473,31 @@
   },
   "walk_not_sanitized": {
     "message": "Walk \"{{name}}\" could not be sanitized."
+  },
+  "walk_not_saved": {
+    "message": "The sanitized walk {{name}} could not be saved."
+  },
+  "walk_not_validated": {
+    "message": "The walk file {{name}} could not be validated."
+  },
+  "walk_original_not_kept": {
+    "message": "The original of walk {{name}} could not be kept, so the walk was left unchanged."
+  },
+  "walk_rows_unreadable": {
+    "hint": "If they name objects instead of numbers, take the walk again with `snmpwalk -On`. Otherwise correct or remove those rows.",
+    "message": "The walk has rows that can't be read ({{rows}}, the first on line {{line}}), so it was not imported."
+  },
+  "walk_size": {
+    "hint": "Import a smaller capture, or trim it to the device you need.",
+    "message": "Walk content must be between 1 byte and 16 MiB."
+  },
+  "walk_type_without_profile": {
+    "hint": "Pick a vendor and model from the Generate walk list, or import a captured walk instead.",
+    "message": "No walk profile exists for vendor \"{{vendor}}\" with device type \"{{type}}\"."
+  },
+  "walk_without_data": {
+    "hint": "Capture the whole device with `snmpwalk -On`, then import it again.",
+    "message": "The walk content holds no SNMP data a device can answer with."
   },
   "walk_without_original": {
     "hint": "Only a walk that was edited or sanitized in NIAC keeps its original.",

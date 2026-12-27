@@ -2,7 +2,6 @@ package api
 
 import (
 	"errors"
-	"fmt"
 	"net/netip"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/devicestate"
@@ -249,16 +248,12 @@ func (req *errorInjectionRequest) payloadValidationMessage() string {
 	}
 	kind, _ := devicestate.ParseDeviceFaultLabel(req.ErrorType)
 	addressed := kind == devicestate.FaultDuplicateDHCPOffer || req.ErrorType == devicestate.FaultDuplicateIP.Label()
-	if message := validateFaultPayload(addressed, req.Value, req.Address); message != "" {
-		return message
-	}
-	if addressed {
-		return ""
-	}
-	if *req.Value < 0 || *req.Value > errorInjectionMaximum(req.ErrorType) {
-		return fmt.Sprintf("value must be between 0 and %d", errorInjectionMaximum(req.ErrorType))
-	}
-	return ""
+	return validateFaultPayload(addressed, req.Value, req.Address)
+}
+
+// valueOutOfRange reports whether the value is one the fault type does not take.
+func (req *errorInjectionRequest) valueOutOfRange() bool {
+	return req.Value != nil && (*req.Value < 0 || *req.Value > errorInjectionMaximum(req.ErrorType))
 }
 
 func validateMaskPayload(prefix, value *int, address *string) string {
