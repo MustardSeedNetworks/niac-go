@@ -68,11 +68,32 @@ func namedIn(text string) []string {
 	return slices.Compact(names)
 }
 
+// sharedRefusals are what roots refuses by itself, with the values it sends. The last
+// line of a list that was cut is a finding, and findings have no texts yet (D-NIAC-183).
+func sharedRefusals() map[string][]string {
+	shared := map[string][]string{}
+	for _, code := range apierr.TextCodes() {
+		if code != apierr.TextMoreFindings {
+			shared[code] = nil
+		}
+	}
+	shared[apierr.TextInternalFault] = []string{"{{request}}"}
+	shared[apierr.TextCSRFUnavailable] = []string{"{{request}}"}
+	return shared
+}
+
 // A refusal has its texts in each language, and they name the same values. That
 // the values are the ones a handler gives, a test of the API checks.
 func TestEveryRefusalHasItsTexts(t *testing.T) {
-	codes := declaredCodes(t)
+	shared := sharedRefusals()
+	codes := slices.AppendSeq(declaredCodes(t), maps.Keys(shared))
+	slices.Sort(codes)
 	english := refusalTexts(t, "en")
+	for code, values := range shared {
+		if got := namedIn(english[code].Message + english[code].Hint); !slices.Equal(got, values) {
+			t.Errorf("the text of %s names %q, and roots sends %q", code, got, values)
+		}
+	}
 	for _, lang := range []string{"en", "es"} {
 		texts := refusalTexts(t, lang)
 		if known := slices.Sorted(maps.Keys(texts)); !slices.Equal(known, codes) {

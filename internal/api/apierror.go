@@ -47,22 +47,12 @@ func writeAPIError(w http.ResponseWriter, r *http.Request, err error) {
 	resolver().Write(w, r, err)
 }
 
-// csrfHeader is the input a CSRF refusal names in its field, so a client can
-// tell a stale token (refetch it and retry once) from any other 403.
-const csrfHeader = "X-CSRF-Token"
-
 // errorFunc puts middleware refusals on the apierr shape. The middleware's
-// own code goes to the log; a CSRF refusal also names the header at fault.
+// own code goes to the log. NIAC words here only what the shared layer cannot say.
 func errorFunc(w http.ResponseWriter, r *http.Request, status int, code, message string) {
-	if strings.HasPrefix(code, "csrf_token_") {
-		writeAPIError(w, r, apierr.Wrap(errors.New("middleware code "+code), apierr.PermissionDenied, message,
-			"Fetch a fresh token from /api/v1/csrf-token and retry; reloading the page does this.").
-			WithField(csrfHeader))
-		return
-	}
-	if code == route.CodeCORSRefused {
-		writeAPIError(w, r, apierr.Wrap(errors.New("middleware code "+code), apierr.PermissionDenied, message,
-			"Open the web UI at the daemon's own address: NIAC answers no page from another origin."))
+	if code == route.CodeCORSRefused { // roots' hint offers to allow the origin, which NIAC has no setting for
+		writeAPIError(w, r, i18n.Refusal(code).Refuse(apierr.PermissionDenied, nil).
+			WithCause(errors.New("middleware code "+code)))
 		return
 	}
 	if code == auth.CodeSetupRequired {
@@ -161,7 +151,7 @@ func daemonFailure(err error) error {
 // methodNotAllowed answers a method the handler does not serve. It keeps the
 // 405 through errorFunc rather than the 400 invalid_input maps to.
 func methodNotAllowed(w http.ResponseWriter, r *http.Request) {
-	errorFunc(w, r, http.StatusMethodNotAllowed, "method_not_allowed",
+	errorFunc(w, r, http.StatusMethodNotAllowed, route.CodeMethodNotAllowed,
 		"This endpoint does not accept "+r.Method+".")
 }
 

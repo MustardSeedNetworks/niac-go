@@ -42,6 +42,26 @@
     "hint": "Vuelva a cargar la configuración para ver la versión actual y haga su cambio de nuevo.",
     "message": "La configuración cambió después de que usted la cargara, así que sus cambios no se guardaron."
   },
+  "cors_origin_refused": {
+    "hint": "Abra la interfaz web en la dirección del propio daemon: NIAC no responde a páginas de otro origen.",
+    "message": "El daemon rechazó la solicitud porque esta página procede de otra dirección."
+  },
+  "csrf_token_expired": {
+    "hint": "Vuelva a cargar la página para que obtenga un token nuevo e inténtelo de nuevo.",
+    "message": "El token de seguridad de esta página ha caducado."
+  },
+  "csrf_token_invalid": {
+    "hint": "Vuelva a cargar la página para que obtenga un token nuevo e inténtelo de nuevo.",
+    "message": "El daemon no acepta el token de seguridad de esta página."
+  },
+  "csrf_token_missing": {
+    "hint": "Vuelva a cargar la página para que obtenga un token nuevo e inténtelo de nuevo.",
+    "message": "La solicitud no lleva token de seguridad."
+  },
+  "csrf_unavailable": {
+    "hint": "Reinicie el daemon. Si vuelve a ocurrir, comunique el ID de solicitud {{request}}.",
+    "message": "El daemon no puede comprobar los tokens de seguridad, por lo que rechaza todos los cambios."
+  },
   "daemon_fault": {
     "hint": "Inténtelo una vez más. Si vuelve a fallar, comunique el ID de solicitud que aparece con este error; la causa está en el registro del daemon ({{log}}), junto a ese ID.",
     "message": "La acción falló por un error interno."
@@ -137,6 +157,10 @@
   "files_not_listed": {
     "message": "No se pudo leer la lista de archivos."
   },
+  "internal_fault": {
+    "hint": "Inténtelo una vez más. Si vuelve a fallar, comunique el ID de solicitud {{request}}; la causa está en el registro del daemon, junto a ese ID.",
+    "message": "La acción falló por un error interno."
+  },
   "library_backup_not_written": {
     "message": "No se pudo escribir la copia de seguridad de la biblioteca."
   },
@@ -166,6 +190,10 @@
   "live_updates_unavailable": {
     "hint": "Vuelva a cargar la página. Si vuelve a fallar, comunique el ID de solicitud que aparece con este error.",
     "message": "No se pudo abrir el flujo de actualizaciones en vivo."
+  },
+  "method_not_allowed": {
+    "hint": "Vuelva a cargar la página e inténtelo de nuevo: puede que la página sea de una versión distinta de la del daemon.",
+    "message": "El daemon no acepta aquí este tipo de solicitud."
   },
   "network_empty": {
     "hint": "Pegue o elija el contenido que quiere guardar.",

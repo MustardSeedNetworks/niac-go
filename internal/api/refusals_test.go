@@ -82,7 +82,7 @@ func englishOnly() []englishRefusal {
 // new one gets a code, so a number here only goes down.
 func notWordedYet() map[string]int {
 	return map[string]int{
-		"api/apierror.go":                     5,
+		"api/apierror.go":                     3,
 		"api/capture_filter.go":               2,
 		"api/config_ops.go":                   8,
 		"api/devices.go":                      3,

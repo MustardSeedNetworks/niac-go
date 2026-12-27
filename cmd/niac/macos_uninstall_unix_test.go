@@ -50,19 +50,30 @@ func macUninstall(t *testing.T) (string, string) {
 	}
 	program("usr/local/niac/niac", "#!/bin/sh\nexit 0\n")
 
-	body, err := os.ReadFile("../../deploy/launchd/uninstall.sh")
+	return root, scriptBelow(t, root, "launchd/uninstall.sh", "/usr/local", "/Library", "/Applications", "/var/db")
+}
+
+// scriptBelow copies a package script to root, with the host's folders it names moved
+// below root and the stand-ins in root/bin before the commands of the host.
+func scriptBelow(t *testing.T, root, script string, hostDirs ...string) string {
+	t.Helper()
+	body, err := os.ReadFile(filepath.Join("../../deploy", script))
 	if err != nil {
 		t.Fatal(err)
 	}
-	inRoot := strings.NewReplacer(
-		"/usr/local", root+"/usr/local", "/Library", root+"/Library", "/Applications", root+"/Applications",
-		"/var/db", root+"/var/db", "export PATH=", "export PATH="+filepath.Join(root, "bin")+":",
-	).Replace(string(body))
+	moved := []string{"export PATH=", "export PATH=" + filepath.Join(root, "bin") + ":"}
+	for _, dir := range hostDirs {
+		moved = append(moved, dir, root+dir)
+	}
+	inRoot := strings.NewReplacer(moved...).Replace(string(body))
 	if left := hostReach.FindString(strings.ReplaceAll(inRoot, root+"/", "")); left != "" {
 		t.Fatalf("the script would reach this host, so it was not run: %q", left)
 	}
-	program("uninstall.sh", inRoot)
-	return root, filepath.Join(root, "uninstall.sh")
+	path := filepath.Join(root, filepath.Base(script))
+	if err = os.WriteFile(path, []byte(inRoot), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	return path
 }
 
 // When macOS does not say which certificates it has, the uninstall removes NIAC, and

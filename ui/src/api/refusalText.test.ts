@@ -40,6 +40,20 @@ describe('a refusal in the language of the page', () => {
     expect(shown.hint).toContain('(journalctl -u niac)');
   });
 
+  it('names the request of a fault that the shared layer reports', () => {
+    const shown = parseApiError(
+      JSON.stringify({
+        code: 'internal',
+        message: 'The action failed on an internal fault.',
+        requestId: 'REQ-2',
+        text: { code: 'internal_fault', values: { request: 'REQ-2' } },
+      }),
+      500,
+    );
+    expect(shown.message).toBe('La acción falló por un error interno.');
+    expect(shown.hint).toContain('ID de solicitud REQ-2;');
+  });
+
   it('follows a language chosen while it is on the page', () => {
     const shown = toActionError(parseApiError(JSON.stringify(denied), 403));
     expect(inPageLanguage(shown, 'en').message).toBe(denied.message);

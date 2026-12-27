@@ -63,8 +63,7 @@ if [ "$is_purge" -eq 1 ]; then
     # file system or a bind mount. Where the mounts cannot be read, nothing is deleted.
     updater_files() {
         LC_ALL=C find /var/lib -regextype posix-extended -mindepth 1 -maxdepth 1 -user 0 \
-            \( -type d -regex '.*/\.niac-(rollback|moving|updating|update-([A-Z2-7]{26}|[0-9]{1,10}|replaced-data(\.new)?)|taken-[0-9a-f]{16}-old)' \
-            -o -type f -regex '.*/\.(niac-taken-[0-9a-f]{16}|\.niac-taken-[0-9a-f]{16}\.tmp-[A-Z2-7]{26})' \) "$@"
+            -type d -regex '.*/\.niac-(rollback|updating|update-([A-Z2-7]{26}|replaced-data(\.new)?))' "$@"
     }
     updater_files -exec grep -q / /proc/self/mountinfo \; \
         ! -exec grep -q ' {}[/ ]' /proc/self/mountinfo \; \
