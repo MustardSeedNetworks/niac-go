@@ -195,8 +195,11 @@ fi
 
 # NiAC.app belongs in /Applications, so the installer must not update a copy it
 # finds elsewhere.
+# Without a version check the app also goes back when Installer puts an older
+# NiAC on: by itself it keeps the newer app beside the older program.
 pkgbuild --analyze --root "$BUILD_DIR/payload" "$BUILD_DIR/component.plist"
 plutil -replace 0.BundleIsRelocatable -bool NO "$BUILD_DIR/component.plist"
+plutil -replace 0.BundleIsVersionChecked -bool NO "$BUILD_DIR/component.plist"
 pkgbuild \
     --root "$BUILD_DIR/payload" \
     --component-plist "$BUILD_DIR/component.plist" \
