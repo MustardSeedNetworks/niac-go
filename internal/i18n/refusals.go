@@ -22,6 +22,7 @@ type Refusal string
 // The refusals a person can meet. One without a hint is a fault of the daemon
 // itself, made by Fault, and has the hint of RefusedDaemonFault.
 const (
+	RefusedAccountUnreadable              Refusal = "account_unreadable"
 	RefusedAlertPolicyInvalid             Refusal = "alert_policy_invalid"
 	RefusedAlertPolicyNotSaved            Refusal = "alert_policy_not_saved"
 	RefusedAlertPolicyStale               Refusal = "alert_policy_stale"
@@ -125,6 +126,7 @@ const (
 	RefusedSupportBundleNotCollected      Refusal = "support_bundle_not_collected"
 	RefusedTooManyDeviceActions           Refusal = "too_many_device_actions"
 	RefusedTooManyWalks                   Refusal = "too_many_walks"
+	RefusedUpdateRequestKept              Refusal = "update_request_kept"
 	RefusedWalkCaptureFailed              Refusal = "walk_capture_failed"
 	RefusedWalkCaptureInvalid             Refusal = "walk_capture_invalid"
 	RefusedWalkContentInvalid             Refusal = "walk_content_invalid"

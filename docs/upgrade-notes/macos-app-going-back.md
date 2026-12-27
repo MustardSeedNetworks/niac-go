@@ -1,0 +1,1 @@
+- **Going back on a Mac, once:** if you go back from this version to an earlier one, NiAC in the Applications folder stays at the newer version. From this version on, going back replaces everything.

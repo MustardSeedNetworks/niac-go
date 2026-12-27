@@ -2161,7 +2161,7 @@ niac status --json
 # Use in scripts
 niac status > /dev/null 2>&1
 case $? in
-  0) echo "a simulation is running" ;;
+  0) echo "a simulation is running, or starting after a restart" ;;
   1) echo "nothing is running" ;;
   *) echo "could not tell" ;;
 esac

@@ -59,12 +59,12 @@ else
 fi
 
 # NetworkManager reads 90-niac.conf, installed with this package, on a reload.
-if command -v systemctl >/dev/null 2>&1 && systemctl is-active --quiet NetworkManager; then
+if command -v systemctl >/dev/null 2>&1 && systemctl is-active --quiet NetworkManager 2>/dev/null; then
     systemctl reload NetworkManager || \
         echo "warning: reload NetworkManager before you put a simulated access point on the air"
 fi
 # systemd-networkd reads 05-niac.network the same way.
-if command -v networkctl >/dev/null 2>&1 && systemctl is-active --quiet systemd-networkd; then
+if command -v networkctl >/dev/null 2>&1 && systemctl is-active --quiet systemd-networkd 2>/dev/null; then
     networkctl reload || \
         echo "warning: run networkctl reload before you put a simulated access point on the air"
 fi
@@ -147,43 +147,49 @@ create_attachment_policy
 SERVICE=niac
 # shellcheck source=deploy/nfpm/service-units.sh
 . /usr/share/niac/service-units.sh
-state=start
+# Where systemd does not run, such as in a system image that is being built, the units are
+# enabled for the first boot and nothing is started.
+state=no-systemd
 if command -v systemctl >/dev/null 2>&1; then
-    systemctl daemon-reload || true
+    now=
+    if [ -d /run/systemd/system ]; then
+        now=--now
+        systemctl daemon-reload || true
+    fi
     # Missing on dpkg only, if it finishes an upgrade after a restart.
     [ -z "${2:-}" ] || note_again niac.service niac-update.timer niac-update.path niac-update-boot.timer niac-attachment-approve.socket
-    state=$(service_state)
+    [ -z "$now" ] || state=$(service_state)
     # The root helper records an administrator's interface approval for the
     # daemon, which runs as niac (docs/adr/0011-root-approval-helper.md).
-    keep_unit niac-attachment-approve.socket enable --now ||
+    keep_unit niac-attachment-approve.socket enable ${now:+--now} ||
         echo "warning: could not start niac-attachment-approve.socket; interface approval in the web UI needs it"
     keep_unit niac.service enable || true
     # The update triggers exit before any network call unless an install is
     # due, so a first install enables them: Settings then needs no root.
-    keep_unit niac-update.timer enable --now ||
+    keep_unit niac-update.timer enable ${now:+--now} ||
         echo "warning: could not enable niac-update.timer; automatic updates do not run without it"
     # The service starts this one. enable only adds links; reenable makes them match
     # the [Install] section of the unit installed now.
     keep_unit niac-update.path reenable ||
         echo "warning: could not enable niac-update.path; Install in Settings waits for it"
-    # Finishes an update that a power failure cut off, after the next boot. Not
-    # started now: it would run at once, in the middle of this installation.
-    keep_unit niac-update-boot.timer enable ||
-        echo "warning: could not enable niac-update-boot.timer; an update cut off by a power failure waits for the daily run"
+    # Finishes an update that was cut off. It runs at once when it is started, so
+    # that comes last.
+    keep_unit niac-update-boot.timer enable || true
     if [ "$state" = start ] && systemctl is-active --quiet niac.service 2>/dev/null; then
         systemctl stop niac.service || true
     fi
     # The service creates its setup-code directory afresh, under its own
     # account, when it starts: this repairs one an earlier manual run left
     # with the wrong owner.
-    [ "$state" = masked ] || "$BINARY" setup reset >/dev/null || true
+    [ "$state" = masked ] || [ "$state" = no-systemd ] || "$BINARY" setup reset >/dev/null || true
     [ "$state" != start ] || systemctl start niac.service || true
+    restart_timer niac-update-boot.timer
 fi
 
 # `systemctl start` returns before the service can refuse to run, so watch it for
 # a moment before saying where to sign in.
 running=yes
-if [ "$state" = start ] && [ -d /run/systemd/system ]; then
+if [ "$state" = start ]; then
     tries=0
     while [ "$running" = yes ] && [ "$tries" -lt 5 ]; do
         sleep 1
@@ -213,6 +219,13 @@ else
 fi
 case "$status" in
     stopped | masked) say_state "$status" ;;
+    no-systemd)
+        echo "systemd does not run here, so the niac service was not started."
+        if systemctl is-enabled --quiet niac.service 2>/dev/null; then
+            echo "It starts when this system boots. Then open https://localhost:8445 on it;"
+            echo "the setup page explains how to finish setup."
+        fi
+        ;;
     failed)
         echo "The niac service is not running. The end of its log:"
         journalctl --unit=niac.service --lines=4 --output=cat --no-pager 2>/dev/null || true

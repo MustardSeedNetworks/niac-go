@@ -40,7 +40,7 @@ done
 
 # launchd as far as the scripts use it: loaded/JOB holds running, idle or failed, and
 # disabled/JOB stays when a job goes. A job that takes TEST_ENDING seconds to end is
-# listed until then, with those that are left.
+# listed until then, with those that are left. TEST_REFUSED_ONCE is a job whose first load fails.
 cat >"$TEST_ROOT/bin/launchctl" <<'EOF'
 #!/usr/bin/env bash
 set -euo pipefail
@@ -51,6 +51,11 @@ load() {
     exit 119
   fi
   [ ! -e "$state/loaded/$1" ] || exit 37
+  if [ "${TEST_REFUSED_ONCE:-}" = "$1" ] && ! grep -qsx "refused $1" "$state/calls"; then
+    echo "refused $1" >>"$state/calls"
+    echo "Bootstrap failed: 5: Input/output error" >&2
+    exit 5
+  fi
   if [ -n "${TEST_NO_START:-}" ]; then
     echo "Bootstrap failed: 5: Input/output error" >&2
     exit 5
@@ -70,6 +75,7 @@ case "$verb" in
     case "$(cat "$state/loaded/$job")" in
       running) printf '\tstate = running\n\tpid = 42\n\tlast exit code = (never exited)\n' ;;
       idle) printf '\tstate = not running\n\tlast exit code = 0\n' ;;
+      unclear) echo 'Could not print the service' >&2 ;;
       failed) printf '\tstate = spawn scheduled\n\tlast exit code = 1\n' ;;
     esac
     ;;
@@ -83,6 +89,7 @@ case "$verb" in
   bootstrap) load "$(basename "$2" .plist)" ;;
   bootout)
     job=${1##*/}
+    echo "bootout $job" >>"$state/calls"
     [ -e "$state/loaded/$job" ] || exit 3
     rm "$state/loaded/$job"
     [ -z "${TEST_ENDING:-}" ] || echo "$TEST_ENDING" >"$state/loaded/$job"
@@ -114,12 +121,13 @@ EOF
 printf '#!/usr/bin/env bash\nexit 0\n' >"$TEST_ROOT/bin/true-stub"
 cat >"$TEST_ROOT/bin/sleep" <<'EOF'
 #!/usr/bin/env bash
-job="$TEST_ROOT/launchd/loaded/com.niac"
-left=$(cat "$job" 2>/dev/null) || exit 0
-case "$left" in
-  *[!0-9]*) ;;
-  *) if [ "$left" -gt "$1" ]; then echo $((left - $1)) >"$job"; else rm "$job"; fi ;;
-esac
+for job in "$TEST_ROOT"/launchd/loaded/*; do
+  left=$(cat "$job" 2>/dev/null) || continue
+  case "$left" in
+    *[!0-9]*) ;;
+    *) if [ "$left" -gt "$1" ]; then echo $((left - $1)) >"$job"; else rm "$job"; fi ;;
+  esac
+done
 EOF
 printf '#!/usr/bin/env bash\necho 0\n' >"$TEST_ROOT/bin/id"
 printf '#!/usr/bin/env bash\necho Darwin\n' >"$TEST_ROOT/bin/uname"
@@ -181,7 +189,7 @@ empty
 upgrade
 expect com.niac running enabled
 expect com.niac.update running enabled
-expect com.niac.update-boot stopped enabled
+expect com.niac.update-boot running enabled
 
 name="installing again after a removal is a first install"
 empty
@@ -189,14 +197,46 @@ for job in "${JOBS[@]}"; do disable "$job"; done
 upgrade
 expect com.niac running enabled
 expect com.niac.update running enabled
-expect com.niac.update-boot stopped enabled
+expect com.niac.update-boot running enabled
 
 name="a running service runs again"
 installed
 upgrade
 expect com.niac running enabled
 expect com.niac.update idle enabled
-expect com.niac.update-boot idle enabled
+expect com.niac.update-boot running enabled
+
+name="the job that finishes an update is loaded although it never was"
+installed
+stop com.niac.update-boot
+upgrade
+expect com.niac.update-boot running enabled
+
+name="the job that finishes an update is not unloaded while it installs the package"
+installed
+echo running >"$TEST_ROOT/launchd/loaded/com.niac.update-boot"
+TEST_UPDATER=yes upgrade
+expect com.niac.update-boot running enabled
+! grep -x 'bootout com.niac.update-boot' "$TEST_ROOT/launchd/calls" >/dev/null || {
+  echo "FAIL $name" >&2
+  failures=$((failures + 1))
+}
+
+name="the job that finishes an update is not unloaded if launchd does not say that it is idle"
+for state in unclear failed; do
+  installed
+  echo "$state" >"$TEST_ROOT/launchd/loaded/com.niac.update-boot"
+  TEST_UPDATER=yes upgrade
+  expect com.niac.update-boot "$state" enabled
+done
+
+name="no package script unloads the job that installs an update"
+installed
+upgrade
+! grep -x 'bootout com.niac.update' "$TEST_ROOT/launchd/calls" >/dev/null || {
+  echo "FAIL $name" >&2
+  failures=$((failures + 1))
+}
 
 name="a stopped service stays stopped"
 installed
@@ -253,7 +293,7 @@ stop com.niac.update-boot
 rm "$DAEMONS/com.niac.update.plist" "$DAEMONS/com.niac.update-boot.plist"
 upgrade
 expect com.niac.update running enabled
-expect com.niac.update-boot stopped enabled
+expect com.niac.update-boot running enabled
 
 # Every updater so far expects the package to start the service. The older ones
 # end it, the newer ones unload it.
@@ -333,6 +373,20 @@ name="a service that takes a while to end is started after that"
 installed
 TEST_ENDING=8 upgrade
 expect com.niac running enabled
+expect com.niac.update-boot running enabled
+
+name="a boot job that launchd refuses once is loaded by the second try"
+installed
+TEST_REFUSED_ONCE=com.niac.update-boot upgrade
+expect com.niac.update-boot running enabled
+if ! grep -qx "refused com.niac.update-boot" "$TEST_ROOT/launchd/calls"; then
+  echo "FAIL $name: launchd refused nothing" >&2
+  failures=$((failures + 1))
+fi
+if grep -q "could not load" "$TEST_ROOT/output"; then
+  echo "FAIL $name: it warns although the job is loaded" >&2
+  failures=$((failures + 1))
+fi
 
 name="a service that does not start fails the installation, and the next one starts it"
 installed

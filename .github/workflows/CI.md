@@ -79,7 +79,7 @@ by hand does not.
 | `backend` | Go checks | Shared `ci-backend.yml`: Linux gates, plus macOS and Windows off pull requests |
 | `lint-windows` | Windows lint | Local. `only-new-issues` on pull requests; the shared job cannot express that |
 | `race` | Go race detector | Shared `ci-race.yml`. `go test -race` |
-| `capture-rawsocket` | Raw-socket boundary (Linux) | Local. `rawsocket`-tagged capture tests, which need CAP_NET_RAW |
+| `capture-rawsocket` | Raw-socket boundary (Linux) | Local. `rawsocket`-tagged tests of capture, daemon and API, which need CAP_NET_RAW |
 | `virtual-radios` | Virtual Wi-Fi radios (Linux) | Local. The real daemon on `mac80211_hwsim` radios; fails when the runner's kernel lacks the module |
 | `build-ui` | Build UI (shared artifact) | Local. Builds the frontend once; `build` and `e2e` consume the artifact |
 | `frontend` | React/TS checks | Shared `ci-frontend.yml`: tsc, Biome, Vitest coverage, Storybook build |

@@ -98,10 +98,6 @@ export interface AuthoredDevice {
       readonly tftp_server_name?: string;
       readonly bootfile_name?: string;
       readonly vendor_specific?: string;
-      readonly sntp_servers_v6?: readonly string[];
-      readonly ntp_servers_v6?: readonly string[];
-      readonly sip_servers_v6?: readonly string[];
-      readonly sip_domains_v6?: readonly string[];
       readonly scopes?: readonly {
           readonly pool_start?: string;
           readonly pool_end?: string;

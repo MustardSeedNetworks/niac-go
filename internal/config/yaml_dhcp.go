@@ -17,7 +17,6 @@ func parseDHCPConfig(yamlDhcp *converter.DhcpServer) *DHCPConfig {
 	parseDHCPBasicOptions(dhcpCfg, yamlDhcp)
 	parseDHCPPoolConfig(dhcpCfg, yamlDhcp)
 	parseDHCPv4Options(dhcpCfg, yamlDhcp)
-	parseDHCPv6Options(dhcpCfg, yamlDhcp)
 	parseDHCPClientLeases(dhcpCfg, yamlDhcp)
 	parseDHCPScopes(dhcpCfg, yamlDhcp)
 
@@ -68,14 +67,6 @@ func parseDHCPv4Options(cfg *DHCPConfig, yamlDhcp *converter.DhcpServer) {
 	if yamlDhcp.VendorSpecific != "" {
 		cfg.VendorSpecific = []byte(yamlDhcp.VendorSpecific)
 	}
-}
-
-// parseDHCPv6Options parses DHCPv6 options.
-func parseDHCPv6Options(cfg *DHCPConfig, yamlDhcp *converter.DhcpServer) {
-	cfg.SNTPServersV6 = parseIPList(yamlDhcp.SNTPServersV6)
-	cfg.NTPServersV6 = parseIPList(yamlDhcp.NTPServersV6)
-	cfg.SIPServersV6 = parseIPList(yamlDhcp.SIPServersV6)
-	cfg.SIPDomainsV6 = yamlDhcp.SIPDomainsV6
 }
 
 // parseDHCPClientLeases parses static DHCP lease assignments.

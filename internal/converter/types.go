@@ -348,9 +348,7 @@ type Device struct {
 	// advertisement behaviour.
 	Icmpv6 *Icmpv6Config `yaml:"icmpv6,omitempty"`
 
-	// Dhcpv6 makes the device a DHCPv6 server. Omit the block entirely when
-	// the device should not serve DHCPv6: an empty `dhcpv6: {}` is a
-	// configured server that picks up the default lifetimes.
+	// Dhcpv6 makes the device a DHCPv6 server for clients on its networks.
 	Dhcpv6 *Dhcpv6Config `yaml:"dhcpv6,omitempty"`
 
 	// OSFingerprint shapes the device's TCP/IP stack and service banners so a

@@ -24,6 +24,27 @@ devices:
       domain_name_servers:
         - 10.0.0.53
         - 10.0.0.54
+    dhcpv6:
+      enabled: true
+      pools:
+        - network: fd00:1::/64
+          range_start: fd00:1::100
+          range_end: fd00:1::1ff
+      preferred_lifetime: 3600
+      valid_lifetime: 7200
+      preference: 5
+      dns_servers:
+        - fd00:1::53
+      domain_list:
+        - lab.example
+      sntp_servers:
+        - fd00:1::1
+      ntp_servers:
+        - fd00:1::2
+      sip_servers:
+        - fd00:1::3
+      sip_domains:
+        - sip.example
     dns:
       forward_records:
         - name: sw1.example.com

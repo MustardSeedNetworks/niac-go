@@ -138,6 +138,7 @@ GATES = (
     ),
     Gate("scripts/check-layering.py", ("internal/*.go",)),
     Gate("scripts/check-library-stdout.sh", ("internal/*.go",)),
+    Gate("scripts/check-macos-update-job.sh", ("deploy/macos/*", "deploy/launchd/launchd-jobs.sh")),
     Gate("scripts/check-race-shards.sh", ("*.go", "go.mod", "scripts/race-shard.sh")),
     Gate(
         "scripts/check-page-stories.py",

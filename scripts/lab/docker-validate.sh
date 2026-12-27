@@ -78,7 +78,7 @@ fi
 # The daemon walks to the next port when its own is taken, and host networking
 # shares the host's ports, so a busy port would validate whatever already
 # answers there rather than the container.
-if ss -Htln "sport = :$PORT" | grep -q .; then
+if grep -q . <<<"$(ss -Htln "sport = :$PORT")"; then
 	die "port $PORT is already in use on this host; pass --port with a free one"
 fi
 
@@ -122,7 +122,7 @@ api() {
 wait_healthy() {
 	local deadline=$((SECONDS + HEALTH_TIMEOUT))
 	while ((SECONDS < deadline)); do
-		api /__version | grep -q '"version"' && return 0
+		grep -q '"version"' <<<"$(api /__version)" && return 0
 		sleep 2
 	done
 	docker logs --tail 40 "$CONTAINER" >&2 || true

@@ -18,6 +18,7 @@ file.
 | ------- | ------ |
 | v0.144.0 | `dhcp.domain_name_server` (one address) became the list `dhcp.domain_name_servers` |
 | next | A device whose `interfaces` name one interface twice does not load. The error names the device and the interface |
+| next | `sntp_servers_v6`, `ntp_servers_v6`, `sip_servers_v6` and `sip_domains_v6` under `dhcp` are gone. Nothing read them. Use `sntp_servers`, `ntp_servers`, `sip_servers` and `sip_domains` under `dhcpv6` |
 
 `ssh.password_env` accepts only names that start with `NIAC_SSH_`. Put the
 password in a variable with such a name in the daemon's environment, for example

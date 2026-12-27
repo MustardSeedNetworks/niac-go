@@ -25,11 +25,13 @@ const off: UpdateState = {
   availability: null,
   lastAttempt: null,
   cutShort: false,
+  waiting: false,
   undone: null,
   requestPending: false,
   rollbackPending: false,
   rollback: null,
   runActive: false,
+  updater: null,
 };
 
 const available: UpdateState = {
@@ -39,15 +41,18 @@ const available: UpdateState = {
     running: '1.4.0',
     latest: '1.5.0',
     available: true,
+    failed: false,
     notesUrl: 'https://github.com/MustardSeedNetworks/niac-go/releases/tag/v1.5.0',
   },
   lastAttempt: null,
   cutShort: false,
+  waiting: false,
   undone: null,
   requestPending: false,
   rollbackPending: false,
   rollback: null,
   runActive: false,
+  updater: null,
 };
 
 describe('UpdateSettings', () => {
@@ -245,6 +250,38 @@ describe('UpdateSettings', () => {
     );
   });
 
+  it('tells anyone else that a check and an update failed, and who can see why', async () => {
+    scope.isAdmin = false;
+    api.fetchUpdateState.mockResolvedValue({
+      ...available,
+      settings: { mode: 'check', source: 'own' },
+      availability: {
+        checkedAt: '2026-12-14T10:00:00Z',
+        running: '1.4.0',
+        available: false,
+        failed: true,
+      },
+      lastAttempt: {
+        at: '2026-12-13T03:10:00Z',
+        outcome: 'rolled_back',
+        from: '1.4.0',
+        to: '1.5.0',
+        detailsHidden: true,
+      },
+    });
+    render(<UpdateSettings />);
+    expect(await screen.findByTestId('update-check-error')).toHaveTextContent(
+      /^The last check failed\. An administrator can see the details\.$/,
+    );
+    expect(screen.queryByTestId('update-up-to-date')).toBeNull();
+    expect(screen.getByTestId('update-source')).toHaveTextContent(
+      'Releases come from a mirror or folder set on the NIAC host.',
+    );
+    expect(screen.getByTestId('update-last-attempt')).toHaveTextContent(
+      /1\.4\.0 was restored.*\. An administrator can see the details\.$/,
+    );
+  });
+
   it('says that an update was cut off, and how to finish it', async () => {
     const lastAttempt = {
       at: '2026-12-13T03:10:00Z',
@@ -265,6 +302,54 @@ describe('UpdateSettings', () => {
     expect(screen.queryByTestId('update-cut-short')).toBeNull();
   });
 
+  it('shows an attempt that failed before it knew the release', async () => {
+    api.fetchUpdateState.mockResolvedValue({
+      ...available,
+      lastAttempt: {
+        at: '2026-12-13T03:10:00Z',
+        outcome: 'failed',
+        from: '1.4.0',
+        cause: 'failed',
+        error: 'the release source did not answer',
+      },
+    });
+    render(<UpdateSettings />);
+    expect(await screen.findByTestId('update-last-attempt')).toHaveTextContent(
+      /the release source did not answer$/,
+    );
+  });
+
+  it.each([
+    [
+      'why it waits',
+      { error: 'planted-tool holds the lock' },
+      / anything\. planted-tool holds the lock$/,
+    ],
+    [
+      'who can see why',
+      { detailsHidden: true },
+      / anything\. An administrator can see the details\.$/,
+    ],
+  ])('says that an update waits, and %s', async (_, reason, end) => {
+    api.fetchUpdateState.mockResolvedValue({
+      ...available,
+      waiting: true,
+      lastAttempt: {
+        at: '2026-12-13T03:10:00Z',
+        outcome: 'unsettled',
+        from: '1.4.0',
+        to: '1.5.0',
+        ...reason,
+      },
+    });
+    render(<UpdateSettings />);
+    const note = await screen.findByTestId('update-last-attempt');
+    expect(note).toHaveTextContent(/^The update to 1\.5\.0 is waiting and goes on by itself\./);
+    expect(note).toHaveTextContent(end);
+    expect(note).not.toHaveTextContent('under way');
+    expect(screen.queryByTestId('update-cut-short')).toBeNull();
+  });
+
   it.each([
     ['reverted', /Rolled back from 1\.5\.0 to 1\.4\.0/],
     ['rollback_refused', /Roll back was refused/],
@@ -277,6 +362,81 @@ describe('UpdateSettings', () => {
     });
     render(<UpdateSettings />);
     expect(await screen.findByTestId('update-last-attempt')).toHaveTextContent(text);
+  });
+
+  const down = {
+    missing: { state: 'missing', name: 'niac-update.path' },
+    off: { state: 'off', name: 'niac-update.path', fix: 'sudo enable-it', shell: 'posix' },
+    failed: {
+      state: 'failed',
+      name: 'NiAC Update',
+      fix: 'schtasks /Run',
+      log: 'schtasks /Query',
+      shell: 'powershell-admin',
+    },
+  } as const;
+
+  it.each([
+    ['missing', /is missing \(niac-update\.path\)\. Install the newest NIAC package again/],
+    ['off', /is switched off \(niac-update\.path\).*In a terminal.*sudo enable-it/],
+    ['failed', /To see why:.*administrator.*schtasks \/Query.*start it again:.*schtasks \/Run/],
+  ] as const)('says that the updater is %s, and what helps', async (which, text) => {
+    api.fetchUpdateState.mockResolvedValue({ ...available, updater: down[which] });
+    render(<UpdateSettings />);
+    expect(await screen.findByTestId('updater-down')).toHaveTextContent(text);
+    // It is asked anew at the next press, so nobody has to reload the page.
+    expect(screen.getByTestId('update-install-open')).toBeEnabled();
+  });
+
+  it.each(['install', 'rollback'] as const)(
+    'gives a refused %s one message, the notice',
+    async (action) => {
+      const user = userEvent.setup();
+      const ready = { ...available, rollback: kept.rollback };
+      api.fetchUpdateState
+        .mockResolvedValueOnce(ready)
+        .mockResolvedValue({ ...ready, updater: down.off });
+      const call = action === 'install' ? api.installUpdate : api.rollBackUpdate;
+      call.mockRejectedValue(new ApiError('The updater is switched off', 409, 'conflict'));
+      render(<UpdateSettings />);
+      await user.click(await screen.findByTestId(`update-${action}-open`));
+      await user.type(screen.getByLabelText(/password/i), password);
+      await user.click(screen.getByTestId(`update-${action}-confirm`));
+
+      expect(await screen.findByTestId('updater-down')).toBeVisible();
+      expect(screen.queryByTestId(`update-${action}-dialog`)).toBeNull();
+      expect(screen.queryByText('The updater is switched off')).toBeNull();
+    },
+  );
+
+  it('shows the refusal, and why the state behind it is not known', async () => {
+    const user = userEvent.setup();
+    api.fetchUpdateState
+      .mockResolvedValueOnce(available)
+      .mockRejectedValue(new ApiError('No connection to NIAC', 503, 'unavailable'));
+    api.installUpdate.mockRejectedValue(new ApiError('Another update runs', 409, 'conflict'));
+    render(<UpdateSettings />);
+    await user.click(await screen.findByTestId('update-install-open'));
+    await user.type(screen.getByLabelText(/password/i), password);
+    await user.click(screen.getByTestId('update-install-confirm'));
+
+    expect(await screen.findByText('Another update runs')).toBeVisible();
+    expect(screen.getByText('No connection to NIAC')).toBeInTheDocument();
+  });
+
+  it('does not bother anyone who has nothing to install, or may not', async () => {
+    api.fetchUpdateState.mockResolvedValue({ ...off, updater: down.off });
+    const { unmount } = render(<UpdateSettings />);
+    await screen.findByTestId('update-mode');
+    expect(screen.queryByTestId('updater-down')).toBeNull();
+    unmount();
+
+    scope.isAdmin = false;
+    api.fetchUpdateState.mockResolvedValue({ ...available, updater: { state: 'unavailable' } });
+    render(<UpdateSettings />);
+    expect(await screen.findByTestId('updater-down')).toHaveTextContent(
+      /Updates cannot be installed.*An administrator can see the reason here\.$/,
+    );
   });
 
   const undone = {

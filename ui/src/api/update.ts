@@ -1,3 +1,4 @@
+import type { HostShell } from '@mustardseednetworks/auth-ui/hoststep';
 import { request, requestJson } from './requestCore';
 import { NO_RETRY, requestWithStepUp } from './stepUp';
 
@@ -12,7 +13,10 @@ export type UpdateMode = 'off' | 'check' | 'automatic';
 
 export interface UpdateSettings {
   mode: UpdateMode;
-  /** "github", an https:// mirror, or an air-gapped directory; set on the host. */
+  /**
+   * "github", an https:// mirror, or an air-gapped directory; set on the host. Anyone but
+   * an administrator gets "own" for the last two.
+   */
   source: string;
 }
 
@@ -23,7 +27,9 @@ export interface UpdateAvailability {
   available: boolean;
   /** The release notes page; absent for a mirror or a directory. */
   notesUrl?: string;
-  /** Why the last check failed, when it did. */
+  /** The last check failed. */
+  failed: boolean;
+  /** Why it did; for an administrator. */
   error?: string;
 }
 
@@ -50,8 +56,10 @@ export interface UpdateAttempt {
   error?: string;
   /** Why it was undone, or `in_use`: another copy had the data. Absent otherwise. */
   cause?: UndoneCause | 'in_use';
-  /** The process of that other copy, when it is known. */
+  /** The process of that other copy, when it is known; for an administrator, as is `error`. */
   process?: number;
+  /** There was an error or a process, which this reader does not get. */
+  detailsHidden?: boolean;
 }
 
 export type UndoneCause = 'start_limit' | 'start_silent' | 'cut_short' | 'no_room' | 'failed';
@@ -84,6 +92,8 @@ export interface UpdateState {
   lastAttempt: UpdateAttempt | null;
   /** The last attempt began and never ended, by a power failure say. */
   cutShort: boolean;
+  /** The last attempt has not ended, waits and goes on by itself; never with cutShort. */
+  waiting: boolean;
   /** Null while nothing newer was undone. */
   undone: UndoneUpdate | null;
   requestPending: boolean;
@@ -93,6 +103,24 @@ export interface UpdateState {
   rollback: UpdateRollback | null;
   /** A simulation is running; an update waits for it to stop. */
   runActive: boolean;
+  /** Why an install or a rollback would not be taken; null while the updater is ready. */
+  updater: UpdaterDown | UpdaterUnavailable | null;
+}
+
+/** What anyone but an administrator gets for UpdaterDown. */
+export interface UpdaterUnavailable {
+  state: 'unavailable';
+}
+
+/** What starts the updater on the host (`name`) and does not work. */
+export interface UpdaterDown {
+  state: 'missing' | 'off' | 'failed';
+  name: string;
+  /** Switches it on, or starts it again; absent when it is missing. */
+  fix?: string;
+  /** Shows why it failed. */
+  log?: string;
+  shell?: HostShell;
 }
 
 const UPDATE_PATH = '/api/v1/update';

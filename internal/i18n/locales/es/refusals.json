@@ -1,4 +1,8 @@
 {
+  "account_unreadable": {
+    "hint": "Inténtelo de nuevo en un momento. Si el problema continúa, reinicie el daemon.",
+    "message": "NIAC no pudo leer su cuenta de administrador en este momento."
+  },
   "alert_policy_invalid": {
     "hint": "Corrija los campos indicados y guarde de nuevo.",
     "message": "La configuración de alertas no es válida."
@@ -382,6 +386,10 @@
   "too_many_walks": {
     "hint": "Divida la selección en grupos más pequeños.",
     "message": "Se pueden sanear como máximo {{limit}} walks a la vez; esta selección tiene {{count}}."
+  },
+  "update_request_kept": {
+    "hint": "La ejecución diaria del actualizador aún puede atender la solicitud. El registro del servicio indica por qué no se pudo retirar.",
+    "message": "No se pudo iniciar el actualizador, y tampoco se pudo retirar la solicitud."
   },
   "walk_capture_failed": {
     "hint": "Compruebe la dirección del destino, que responda a SNMP en UDP/161 y la comunidad o las credenciales SNMPv3.",

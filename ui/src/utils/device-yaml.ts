@@ -73,6 +73,33 @@ const dhcp = (device: Device): Record<string, unknown> | null | undefined => {
   return block(out);
 };
 
+const dhcpv6 = (device: Device): Record<string, unknown> | undefined => {
+  const server = device.dhcpv6;
+  if (!server) return undefined;
+
+  const out: Record<string, unknown> = {};
+  if (server.enabled) out.enabled = true;
+  if (server.pools && server.pools.length > 0) {
+    out.pools = server.pools.map((pool) => {
+      const entry: Record<string, unknown> = {};
+      put(entry, 'network', pool.network);
+      put(entry, 'range_start', pool.rangeStart);
+      put(entry, 'range_end', pool.rangeEnd);
+      return entry;
+    });
+  }
+  put(out, 'preferred_lifetime', server.preferredLifetime);
+  put(out, 'valid_lifetime', server.validLifetime);
+  put(out, 'preference', server.preference);
+  put(out, 'dns_servers', server.dnsServers);
+  put(out, 'domain_list', server.domainList);
+  put(out, 'sntp_servers', server.sntpServers);
+  put(out, 'ntp_servers', server.ntpServers);
+  put(out, 'sip_servers', server.sipServers);
+  put(out, 'sip_domains', server.sipDomains);
+  return out;
+};
+
 const dns = (device: Device): Record<string, unknown> | null | undefined => {
   if (!device.dns) return undefined;
 
@@ -125,6 +152,9 @@ export const toDaemonDevice = (device: Device): Record<string, unknown> => {
 
   const dhcpBlock = dhcp(device);
   if (dhcpBlock !== undefined) out.dhcp = dhcpBlock;
+
+  const dhcpv6Block = dhcpv6(device);
+  if (dhcpv6Block !== undefined) out.dhcpv6 = dhcpv6Block;
 
   const dnsBlock = dns(device);
   if (dnsBlock !== undefined) out.dns = dnsBlock;

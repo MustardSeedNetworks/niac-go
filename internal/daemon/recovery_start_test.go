@@ -43,6 +43,9 @@ func TestStartDuringRecoveryDoesNotReplaceASavedSession(t *testing.T) {
 		restore restoreRuntimeState,
 	) (simulationResources, error) {
 		if host == "recovery0" {
+			if recovery := second.GetStatus().Recovery; recovery == nil || recovery.State != api.RecoveryStarting {
+				t.Errorf("status while the first session starts = %+v, want %q", recovery, api.RecoveryStarting)
+			}
 			go func() {
 				refusal <- second.StartSimulation(api.SimulationRequest{
 					SessionID: "c", Interface: "en16", ConfigData: validRecoveryConfig,

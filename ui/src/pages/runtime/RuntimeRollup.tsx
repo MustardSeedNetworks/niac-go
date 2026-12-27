@@ -36,44 +36,7 @@ export interface RuntimeRollupProps {
  */
 export function RuntimeRollup({ simStatus, loading, actions }: RuntimeRollupProps) {
   const { t } = useTranslation('pages');
-
-  const state: RollupState =
-    loading || !simStatus
-      ? 'unknown'
-      : simStatus.degraded
-        ? 'warn'
-        : simStatus.running
-          ? 'ok'
-          : 'idle';
-
-  const headline = loading
-    ? t('runtime.rollup.checking')
-    : !simStatus
-      ? t('runtime.rollup.noDaemon')
-      : simStatus.degraded
-        ? (simStatus.degradedReason ?? t('runtime.rollup.degraded'))
-        : simStatus.running
-          ? simStatus.configName
-            ? t('runtime.rollup.runningNamed', {
-                count: simStatus.deviceCount,
-                iface: simStatus.interface ?? t('runtime.rollup.ifaceLabel'),
-                scenario: simStatus.configName,
-              })
-            : t('runtime.rollup.running', {
-                count: simStatus.deviceCount,
-                iface: simStatus.interface ?? t('runtime.rollup.ifaceLabel'),
-              })
-          : t('runtime.rollup.idle');
-
-  const body = loading
-    ? undefined
-    : !simStatus
-      ? t('runtime.rollup.noDaemonBody')
-      : simStatus.degraded
-        ? t('runtime.rollup.degradedBody')
-        : simStatus.running
-          ? t('runtime.rollup.runningBody', { iface: simStatus.interface ?? '' })
-          : t('runtime.rollup.idleBody');
+  const { state, headline, body } = describeRun(t, loading, simStatus);
 
   return (
     <StatusRollup
@@ -84,6 +47,47 @@ export function RuntimeRollup({ simStatus, loading, actions }: RuntimeRollupProp
       figures={rollupFigures(t, state, simStatus)}
     />
   );
+}
+
+/** The state and the words for it, in the order in which one hides the next. */
+function describeRun(
+  t: TFunction<'pages'>,
+  loading: boolean,
+  simStatus: SimulationStatus | null,
+): { state: RollupState; headline: string; body?: string } {
+  if (loading) return { state: 'unknown', headline: t('runtime.rollup.checking') };
+  if (!simStatus) {
+    return {
+      state: 'unknown',
+      headline: t('runtime.rollup.noDaemon'),
+      body: t('runtime.rollup.noDaemonBody'),
+    };
+  }
+  if (simStatus.degraded) {
+    return {
+      state: 'warn',
+      headline: simStatus.degradedReason ?? t('runtime.rollup.degraded'),
+      body: t('runtime.rollup.degradedBody'),
+    };
+  }
+  const saved = simStatus.recovery?.state === 'starting';
+  if (simStatus.running) {
+    const body = t('runtime.rollup.runningBody', { iface: simStatus.interface ?? '' });
+    const count = simStatus.deviceCount;
+    const iface = simStatus.interface ?? t('runtime.rollup.ifaceLabel');
+    return {
+      state: 'ok',
+      headline: simStatus.configName
+        ? t('runtime.rollup.runningNamed', { count, iface, scenario: simStatus.configName })
+        : t('runtime.rollup.running', { count, iface }),
+      body: saved ? `${body} ${t('runtime.rollup.moreStarting')}` : body,
+    };
+  }
+  return {
+    state: 'idle',
+    headline: saved ? t('runtime.rollup.starting') : t('runtime.rollup.idle'),
+    body: saved ? t('runtime.rollup.startingBody') : t('runtime.rollup.idleBody'),
+  };
 }
 
 /** Idle, there is nothing to count; the Start panel below is the page. */

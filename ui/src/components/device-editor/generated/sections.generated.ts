@@ -457,34 +457,6 @@ export const DEVICE_SECTIONS: readonly SectionDescriptor[] = [
         "kind": "string"
       },
       {
-        "name": "sntp_servers_v6",
-        "title": "Sntp servers v6",
-        "description": "SNTPServersV6 is DHCPv6 option 31, the SNTP servers offered.",
-        "kind": "scalarList",
-        "itemKind": "string"
-      },
-      {
-        "name": "ntp_servers_v6",
-        "title": "Ntp servers v6",
-        "description": "NTPServersV6 is DHCPv6 option 56, the NTP servers offered.",
-        "kind": "scalarList",
-        "itemKind": "string"
-      },
-      {
-        "name": "sip_servers_v6",
-        "title": "Sip servers v6",
-        "description": "SIPServersV6 is DHCPv6 option 22, the SIP servers offered.",
-        "kind": "scalarList",
-        "itemKind": "string"
-      },
-      {
-        "name": "sip_domains_v6",
-        "title": "Sip domains v6",
-        "description": "SIPDomainsV6 is DHCPv6 option 21, the SIP domain list offered.",
-        "kind": "scalarList",
-        "itemKind": "string"
-      },
-      {
         "name": "scopes",
         "title": "Scopes",
         "description": "Scopes are the pools this server leases to networks it has no\ninterface on. A client there reaches the server only through a router\ninterface whose `dhcp_relay` names one of this server's addresses, and\nthe subnet mask offered is that network's own.",
@@ -1638,13 +1610,13 @@ export const DEVICE_SECTIONS: readonly SectionDescriptor[] = [
       {
         "name": "enabled",
         "title": "Enabled",
-        "description": "Enabled serves DHCPv6.",
+        "description": "Enabled runs the server. Without it the other settings do nothing.",
         "kind": "boolean"
       },
       {
         "name": "pools",
         "title": "Pools",
-        "description": "Pools are the IPv6 address ranges handed out.",
+        "description": "Pools are the IPv6 address ranges handed out, at least one of them on a\nnetwork the device has an address_v6 in. Without a pool the server gives\nout settings alone.",
         "kind": "objectList",
         "fields": [
           {
@@ -1656,13 +1628,13 @@ export const DEVICE_SECTIONS: readonly SectionDescriptor[] = [
           {
             "name": "range_start",
             "title": "Range start",
-            "description": "RangeStart is the first address handed out.",
+            "description": "RangeStart is the first address handed out. A pool needs it.",
             "kind": "string"
           },
           {
             "name": "range_end",
             "title": "Range end",
-            "description": "RangeEnd is the last address handed out.",
+            "description": "RangeEnd is the last address handed out. A pool needs it.",
             "kind": "string"
           }
         ]
@@ -1670,13 +1642,13 @@ export const DEVICE_SECTIONS: readonly SectionDescriptor[] = [
       {
         "name": "preferred_lifetime",
         "title": "Preferred lifetime",
-        "description": "PreferredLifetime is the seconds a lease stays preferred.",
+        "description": "PreferredLifetime is the seconds a lease stays preferred, 604800 when\nleft out. It may not be longer than valid_lifetime.",
         "kind": "integer"
       },
       {
         "name": "valid_lifetime",
         "title": "Valid lifetime",
-        "description": "ValidLifetime is the seconds a lease stays valid.",
+        "description": "ValidLifetime is the seconds a lease stays valid, 2592000 when left out.",
         "kind": "integer"
       },
       {

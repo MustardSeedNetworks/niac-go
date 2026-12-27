@@ -59,7 +59,7 @@ Exit codes:
   # Use in scripts
   niac status > /dev/null 2>&1
   case $? in
-    0) echo "a simulation is running" ;;
+    0) echo "a simulation is running, or starting after a restart" ;;
     1) echo "nothing is running" ;;
     *) echo "could not tell" ;;
   esac`,
@@ -88,8 +88,10 @@ const (
 type statusResult struct {
 	status   *cliclient.Runtime
 	sessions []cliclient.Session
+	starting string // which saved scenarios are still starting, or empty
 	exitCode int
 	err      error
+	noDaemon bool // none on this host gave an answer
 }
 
 func runStatus(ctx context.Context, options *statusOptions) error {
@@ -113,43 +115,49 @@ func runStatus(ctx context.Context, options *statusOptions) error {
 // It used to open a unix socket whose server was removed in #1012, so this
 // command reported NOT RUNNING no matter how many simulations were up.
 func checkStatus(ctx context.Context, options *statusOptions) statusResult {
+	thisHost := cmp.Or(options.api, os.Getenv("NIAC_API_URL")) == ""
 	client, err := newCLIClient(options.api, options.caCert)
 	if err != nil {
-		return statusResult{exitCode: exitCodeError, err: err}
+		return statusResult{exitCode: exitCodeError, err: err, noDaemon: thisHost}
 	}
 	runtime, err := client.Runtime(ctx)
 	if err != nil {
 		if errors.Is(err, cliclient.ErrDaemonUnreachable) {
-			if cmp.Or(options.api, os.Getenv("NIAC_API_URL")) == "" {
+			if thisHost {
 				err = orPuttingBack(err)
 			}
-			return statusResult{exitCode: exitCodeNotRunning, err: err}
+			return statusResult{exitCode: exitCodeNotRunning, err: err, noDaemon: thisHost}
 		}
 
 		return statusResult{exitCode: exitCodeError, err: err}
 	}
-	if !runtime.Running {
+	simulations, err := client.Simulations(ctx)
+	if err != nil {
+		return statusResult{exitCode: exitCodeError, err: err}
+	}
+	starting := simulations.Starting()
+	if !runtime.Running && starting == "" {
 		return statusResult{
 			exitCode: exitCodeNotRunning,
 			err:      errors.New("the daemon is up but no simulation is running"),
 		}
 	}
 
-	sessions, err := client.Sessions(ctx)
-	if err != nil {
-		return statusResult{exitCode: exitCodeError, err: err}
+	return statusResult{
+		status: runtime, sessions: simulations.Sessions, starting: starting, exitCode: exitCodeSuccess,
 	}
-
-	return statusResult{status: runtime, sessions: sessions, exitCode: exitCodeSuccess}
 }
 
-// orPuttingBack is why no daemon answers on this host: an update or a rollback is
-// putting an earlier release back, which keeps the service down. Otherwise it is
-// reason, also when this account may not read the outcome.
+// orPuttingBack is why no daemon answers on this host: an update or a rollback waits to be
+// finished or is putting an earlier release back, which keeps the service down. Otherwise
+// it is reason, also when this account may not read the outcome.
 func orPuttingBack(reason error) error {
 	last, _, err := update.LoadStatus(adminDataDir())
 	if err != nil {
 		return reason
+	}
+	if why, waits := last.Waiting(); waits {
+		return errors.New(why)
 	}
 	version, back := last.PuttingBack()
 	if !back {
@@ -163,10 +171,14 @@ func orPuttingBack(reason error) error {
 func outputResult(result statusResult, jsonOutput bool) {
 	if result.err != nil {
 		outputError(result.err, result.exitCode, jsonOutput)
+		if result.noDaemon && !jsonOutput {
+			// What stops the service can also keep the daemon from being looked for.
+			fmt.Fprint(os.Stdout, whyNotRunning(result.exitCode == exitCodeNotRunning))
+		}
 		return
 	}
 
-	outputSuccess(result.status, degradedSessions(result.sessions), jsonOutput)
+	outputSuccess(result, jsonOutput)
 }
 
 // outputError reports why there is no status. In text, an error that leaves the
@@ -189,9 +201,13 @@ func outputError(err error, exitCode int, jsonOutput bool) {
 }
 
 // outputSuccess outputs successful status in the appropriate format.
-func outputSuccess(status *cliclient.Runtime, degraded map[string]string, jsonOutput bool) {
+func outputSuccess(result statusResult, jsonOutput bool) {
+	degraded := degradedSessions(result.sessions)
 	if jsonOutput {
-		fields := buildStatusMap(status)
+		fields := buildStatusMap(result.status)
+		if result.starting != "" {
+			fields["starting"] = true
+		}
 		if len(degraded) > 0 {
 			fields["degraded"] = degraded
 		}
@@ -199,7 +215,14 @@ func outputSuccess(status *cliclient.Runtime, degraded map[string]string, jsonOu
 		return
 	}
 
-	printHumanStatus(status)
+	if result.status.Running {
+		printHumanStatus(result.status)
+	} else {
+		fmt.Fprintln(os.Stdout, "Status: STARTING")
+	}
+	if result.starting != "" {
+		fmt.Fprintln(os.Stdout, result.starting)
+	}
 	for _, session := range slices.Sorted(maps.Keys(degraded)) {
 		fmt.Fprintf(os.Stdout, "Degraded: %s: %s\n", session, degraded[session])
 	}

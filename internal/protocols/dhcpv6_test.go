@@ -642,6 +642,29 @@ func TestDHCPv6StaysSilent(t *testing.T) {
 	}
 }
 
+// A block without `enabled: true` starts no server.
+func TestDHCPv6NeedsToBeEnabled(t *testing.T) {
+	const pools = `pools: [{range_start: "fd00:51:d2::100", range_end: "fd00:51:d2::1ff"}]`
+	for block, answers := range map[string]int{"{}": 0, "{" + pools + "}": 0, "{enabled: true, " + pools + "}": 1} {
+		cfg, err := config.LoadYAMLBytes([]byte(`devices:
+  - name: srv
+    type: server
+    mac: "02:00:00:00:09:02"
+    ips: ["fd00:51:d2::2"]
+    dhcpv6: ` + block + "\n"))
+		if err != nil {
+			t.Errorf("%s: %v", block, err)
+			continue
+		}
+		mac := placementClient(1)
+		replies := askDHCPv6(t, dhcpv6Stack(cfg.Devices...), mac, layers.DHCPv6MsgTypeSolicit,
+			clientOption(mac), associationOption(1))
+		if len(replies) != answers {
+			t.Errorf("%s: %d answers, want %d", block, len(replies), answers)
+		}
+	}
+}
+
 func busyDHCPv6Server(b *testing.B, leases int, expired bool) *dhcpv6Server {
 	b.Helper()
 	device := dhcpv6Device("srv", 2, dhcpv6Pool("fd00:51:d2::100", "fd00:51:d2::ffff"))

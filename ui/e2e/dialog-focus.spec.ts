@@ -22,6 +22,7 @@ test('Escape and Tab still work in the update dialog after a refused password', 
     },
     lastAttempt: null,
     cutShort: false,
+    waiting: false,
     requestPending: false,
     runActive: false,
   };

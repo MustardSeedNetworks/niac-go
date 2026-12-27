@@ -413,7 +413,8 @@ export interface FailedRecoverySession {
 }
 
 export interface SimulationRecovery {
-  state: 'recovered' | 'failed';
+  /** `starting` while the saved sessions start again after a restart. */
+  state: 'starting' | 'recovered' | 'failed';
   message: string;
   attemptedAt: string;
   /** Present when `state` is `failed` for specific sessions; each can be forgotten. */

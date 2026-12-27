@@ -21,6 +21,7 @@ import (
 
 	"github.com/MustardSeedNetworks/roots/pkg/update"
 
+	"github.com/MustardSeedNetworks/niac-go/internal/api/auth"
 	"github.com/MustardSeedNetworks/niac-go/internal/api/tokenstore"
 	"github.com/MustardSeedNetworks/niac-go/internal/updatepolicy"
 )
@@ -63,6 +64,7 @@ func useUpdatesWith(t *testing.T, server *Server, mirror *releaseMirror, setupCo
 		server.cfg.DataDir = dataDir
 	}
 	server.cfg.Version = "1.2.3"
+	useStarter(server, &fakeStarter{})
 	checker, err := update.NewChecker(updatepolicy.Product(), dataDir, server.cfg.Version, setupComplete)
 	if err != nil {
 		t.Fatal(err)
@@ -165,6 +167,137 @@ func TestUpdateScopes(t *testing.T) {
 					t.Fatalf("an API token got a log line: %s", rec.Body)
 				}
 			})
+		}
+	}
+}
+
+// failedUpdate is a server whose last check and last update failed, and whose updater does
+// not start, with a token of the scope. It returns why the check failed, and the update.
+func failedUpdate(t *testing.T, scope tokenstore.TokenScope) (http.Handler, string, string, update.Status) {
+	t.Helper()
+	server, mux, token := newLibraryInstallServer(t, scope)
+	mirror := newReleaseMirror(t, "v1.3.0")
+	dataDir := useUpdates(t, server, mirror)
+	saveUpdateSettings(t, dataDir, update.Settings{Mode: update.ModeCheck, Source: mirror.server.URL})
+	mirror.server.Close()
+	useStarter(server, &fakeStarter{down: &update.StarterError{
+		State: update.StarterFailed,
+		Name:  "niac-update.path",
+		Fix:   "sudo enable-it",
+		Log:   "sudo show-log",
+		Shell: "posix",
+	}})
+	checked, _ := server.updates.Check(context.Background())
+	if checked.Error == "" {
+		t.Fatal("the check of a source that is down has no error")
+	}
+	saveUpdateSettings(t, dataDir,
+		update.Settings{Mode: update.ModeCheck, Source: "https://mirror.planted.example/niac"})
+	st := update.Status{
+		At: time.Now().UTC(), Outcome: update.OutcomeFailed, From: "1.2.3", To: "1.3.0",
+		Cause: update.CauseInUse, Error: "open /opt/planted/niac.db: held by planted-tool", Process: 4711,
+	}
+	if err := update.SaveStatus(dataDir, st); err != nil {
+		t.Fatal(err)
+	}
+	return mux, token, checked.Error, st
+}
+
+// TestUpdateDetailsNeedTheAdminScope: any token reads what happened; the details and
+// the commands for the host are for an administrator.
+func TestUpdateDetailsNeedTheAdminScope(t *testing.T) {
+	for scope, details := range map[tokenstore.TokenScope]bool{
+		tokenstore.ScopeReadOnly: false, tokenstore.ScopeReadWrite: false, tokenstore.ScopeAdmin: true,
+	} {
+		t.Run(scope.String(), func(t *testing.T) {
+			mux, token, checkError, st := failedUpdate(t, scope)
+			req := httptest.NewRequest(http.MethodGet, "/api/v1/update", nil)
+			req.Header.Set("Authorization", "Bearer "+token)
+			rec := httptest.NewRecorder()
+			mux.ServeHTTP(rec, req)
+
+			body, state := rec.Body.String(), decodeUpdateState(t, rec)
+			attempt := state.LastAttempt
+			if attempt == nil ||
+				attempt.Outcome != st.Outcome || attempt.Cause != st.Cause ||
+				attempt.From != st.From || attempt.To != st.To || !attempt.At.Equal(st.At) ||
+				attempt.DetailsHidden == details {
+				t.Errorf("lastAttempt = %+v", attempt)
+			}
+			if state.Availability == nil || !state.Availability.Failed {
+				t.Errorf("availability = %+v, want failed", state.Availability)
+			}
+			answerHolds(t, body, details, "planted.example", "/opt/planted", "4711", checkError,
+				"niac-update.path", "enable-it", "show-log")
+			if !details && !containsAll(body, `"updater":{"state":"unavailable"}`, `"mode":"check"`, `"source":"own"`) {
+				t.Errorf("the short form is not complete: %s", body)
+			}
+		})
+	}
+}
+
+// TestAWaitingUpdateIsNotCutShort: an unfinished update that waits, for the package
+// manager say, goes on by itself, however long that takes. Why it waits is for an administrator.
+func TestAWaitingUpdateIsNotCutShort(t *testing.T) {
+	const why = "planted-tool holds the lock of the package manager"
+	for name, c := range map[string]struct {
+		scope             tokenstore.TokenScope
+		error             string
+		age               time.Duration
+		waiting, cutShort bool
+	}{
+		"waits, administrator": {tokenstore.ScopeAdmin, why, time.Hour, true, false},
+		"waits, read-only":     {tokenstore.ScopeReadOnly, why, time.Hour, true, false},
+		"just began to wait":   {tokenstore.ScopeAdmin, why, 0, true, false},
+		"cut short":            {tokenstore.ScopeReadOnly, "", time.Hour, false, true},
+		"under way":            {tokenstore.ScopeReadOnly, "", 0, false, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			server, mux, token := newLibraryInstallServer(t, c.scope)
+			dataDir := useUpdates(t, server, newReleaseMirror(t, "v1.3.0"))
+			if err := update.SaveStatus(dataDir, update.Status{
+				At: time.Now().UTC().Add(-c.age), Outcome: update.OutcomeUnsettled,
+				From: "1.2.3", To: "1.3.0", Error: c.error,
+			}); err != nil {
+				t.Fatal(err)
+			}
+			req := httptest.NewRequest(http.MethodGet, "/api/v1/update", nil)
+			req.Header.Set("Authorization", "Bearer "+token)
+			rec := httptest.NewRecorder()
+			mux.ServeHTTP(rec, req)
+
+			body, state := rec.Body.String(), decodeUpdateState(t, rec)
+			if state.Waiting != c.waiting || state.CutShort != c.cutShort {
+				t.Errorf("waiting %v, cutShort %v; want %v, %v", state.Waiting, state.CutShort, c.waiting, c.cutShort)
+			}
+			answerHolds(t, body, c.error != "" && c.scope == tokenstore.ScopeAdmin, why)
+		})
+	}
+}
+
+// answerHolds checks which of the texts are in the JSON body, all of them or none.
+func answerHolds(t *testing.T, body string, want bool, texts ...string) {
+	t.Helper()
+	for _, text := range texts {
+		quoted, err := json.Marshal(text)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := strings.Contains(body, strings.Trim(string(quoted), `"`)); got != want {
+			t.Errorf("the answer holds %q: %v, want %v", text, got, want)
+		}
+	}
+}
+
+// A request that never went through the auth middleware, or has a scope nobody
+// knows, is not an administrator's.
+func TestUpdateDetailsAreRefusedByDefault(t *testing.T) {
+	for name, ctx := range map[string]context.Context{
+		"no scope":      context.Background(),
+		"unknown scope": auth.WithScope(context.Background(), tokenstore.ScopeAdmin+1),
+	} {
+		if auth.IsAdmin(ctx) {
+			t.Errorf("%s counts as an administrator", name)
 		}
 	}
 }
@@ -324,7 +457,7 @@ func TestUpdateChecker(t *testing.T) {
 }
 
 // assertAvailability checks what GET /api/v1/update reports after one check.
-func assertAvailability(t *testing.T, got *update.Availability, wantNull, wantAvailable, wantError bool) {
+func assertAvailability(t *testing.T, got *UpdateAvailability, wantNull, wantAvailable, wantError bool) {
 	t.Helper()
 	switch {
 	case wantNull && got != nil:
@@ -333,7 +466,7 @@ func assertAvailability(t *testing.T, got *update.Availability, wantNull, wantAv
 		return
 	case got == nil:
 		t.Fatal("availability is null after a check")
-	case got.Available != wantAvailable || (got.Error != "") != wantError:
+	case got.Available != wantAvailable || (got.Error != "") != wantError || got.Failed != wantError:
 		t.Fatalf("availability = %+v", got)
 	case wantAvailable && got.Latest != "1.3.0":
 		t.Fatalf("latest = %q, want 1.3.0", got.Latest)
@@ -455,10 +588,32 @@ func rollbackHarness(t *testing.T, point string) (*stepUpHarness, string, *int) 
 			t.Fatal(err)
 		}
 	}
-	started := new(int)
-	h.server.startUpdateTrigger = func(context.Context) error { *started++; return nil }
+	starter := &fakeStarter{}
+	useStarter(h.server, starter)
 
-	return h, dataDir, started
+	return h, dataDir, &starter.started
+}
+
+// fakeStarter is the updater's starter on the host. down is why it would not take
+// a request; start, if set, is what happens on one.
+type fakeStarter struct {
+	down    error
+	start   func() error
+	started int
+}
+
+func (f *fakeStarter) Check(context.Context) error { return f.down }
+
+func (f *fakeStarter) Start(context.Context) error {
+	f.started++
+	if f.start == nil {
+		return nil
+	}
+	return f.start()
+}
+
+func useStarter(server *Server, starter *fakeStarter) {
+	server.cfg.UpdateRequests = update.NewRequests(server.cfg.DataDir, server.cfg.Version, starter, server.logger)
 }
 
 const (
@@ -583,62 +738,96 @@ func TestUpdateInstallStartsTheTrigger(t *testing.T) {
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			h, _ := updateStepUpHarness(t, "v1.3.0", tt.settings)
-			started := 0
-			h.server.startUpdateTrigger = func(context.Context) error {
-				started++
-				return nil
-			}
+			starter := &fakeStarter{}
+			useStarter(h.server, starter)
 			h.install(true)
-			if started != tt.want {
-				t.Fatalf("trigger started %d times, want %d", started, tt.want)
+			if starter.started != tt.want {
+				t.Fatalf("trigger started %d times, want %d", starter.started, tt.want)
 			}
 		})
 	}
 }
 
-// TestUpdateTriggerFails: a request whose updater does not start is withdrawn. The
-// updater's daily run would take it, and going back discards what was saved since.
-// The administrator can ask again.
-func TestUpdateTriggerFails(t *testing.T) {
-	install, installDir := updateStepUpHarness(t, "v1.3.0", update.Settings{Mode: update.ModeCheck})
-	back, backDir, _ := rollbackHarness(t, keptUpdate)
-	for name, tt := range map[string]struct {
-		h       *stepUpHarness
-		dataDir string
-		ask     func() *httptest.ResponseRecorder
-	}{
-		"install":  {install, installDir, func() *httptest.ResponseRecorder { return install.install(true) }},
-		"rollback": {back, backDir, func() *httptest.ResponseRecorder { return back.askUpdate("rollback", true) }},
-	} {
-		t.Run(name, func(t *testing.T) {
-			tt.h.server.startUpdateTrigger = func(context.Context) error {
-				if _, waiting, err := update.PendingRequest(tt.dataDir); err != nil || !waiting {
-					t.Errorf("request pending at the start = %v (%v), want true", waiting, err)
-				}
-				return errors.New("schtasks: access denied")
-			}
-			rec := tt.ask()
-			if rec.Code != http.StatusInternalServerError ||
-				!strings.Contains(rec.Body.String(), "Nothing was changed.") ||
-				!strings.Contains(rec.Body.String(), "install the newest NIAC package again") {
-				t.Fatalf(
-					"status = %d; body=%s; want a refusal that says nothing changed and what helps",
-					rec.Code,
-					rec.Body,
-				)
-			}
-			if _, waiting, err := update.PendingRequest(tt.dataDir); err != nil || waiting {
-				t.Fatalf("request pending = %v (%v), want false", waiting, err)
-			}
-			if logs := tt.h.logs.String(); !strings.Contains(logs, "event=update.trigger_failed") {
-				t.Fatalf("a trigger that did not start must be logged:\n%s", logs)
-			}
-			tt.h.server.startUpdateTrigger = func(context.Context) error { return nil }
-			if rec = tt.ask(); rec.Code != http.StatusAccepted {
-				t.Fatalf("asked again: status = %d; body=%s", rec.Code, rec.Body)
-			}
-		})
+type requestTest func(t *testing.T, h *stepUpHarness, dataDir string, ask func() *httptest.ResponseRecorder)
+
+// eachRequest is an install and a rollback that an administrator can ask for.
+func eachRequest(t *testing.T, test requestTest) {
+	t.Helper()
+	t.Run("install", func(t *testing.T) {
+		h, dataDir := updateStepUpHarness(t, "v1.3.0", update.Settings{Mode: update.ModeCheck})
+		test(t, h, dataDir, func() *httptest.ResponseRecorder { return h.install(true) })
+	})
+	t.Run("rollback", func(t *testing.T) {
+		h, dataDir, _ := rollbackHarness(t, keptUpdate)
+		test(t, h, dataDir, func() *httptest.ResponseRecorder { return h.askUpdate("rollback", true) })
+	})
+}
+
+func wantNoRequest(t *testing.T, dataDir string) {
+	t.Helper()
+	if _, waiting, err := update.PendingRequest(dataDir); err != nil || waiting {
+		t.Errorf("request pending = %v (%v), want none", waiting, err)
 	}
+}
+
+// TestUpdateNothingTakesTheRequest: a request the updater would not take is refused
+// before it is saved, the answer and the page say what helps, and it can be asked
+// for again once that is done.
+func TestUpdateNothingTakesTheRequest(t *testing.T) {
+	for _, down := range []*update.StarterError{
+		{State: update.StarterMissing, Name: "niac-update.path"},
+		{State: update.StarterOff, Name: "niac-update.path", Fix: "sudo enable-it", Shell: "posix"},
+		{State: update.StarterFailed, Name: "niac-update.path", Fix: "sudo restart-it", Log: "sudo show-log", Shell: "posix"},
+	} {
+		t.Run(string(down.State), func(t *testing.T) { eachRequest(t, refusedWhile(down)) })
+	}
+}
+
+func refusedWhile(down *update.StarterError) requestTest {
+	return func(t *testing.T, h *stepUpHarness, dataDir string, ask func() *httptest.ResponseRecorder) {
+		starter := &fakeStarter{down: down}
+		useStarter(h.server, starter)
+		rec := ask()
+		if rec.Code != http.StatusConflict || starter.started != 0 ||
+			!containsAll(rec.Body.String(), "Nothing was changed.", down.Name, down.Fix, down.Log) {
+			t.Errorf("status = %d, started %d times; body=%s", rec.Code, starter.started, rec.Body)
+		}
+		wantNoRequest(t, dataDir)
+		logs := h.logs.String()
+		if strings.Count(logs, "event=update.trigger_failed") != 1 || strings.Contains(logs, "event=update.requested") {
+			t.Errorf("logs:\n%s", logs)
+		}
+		state := decodeUpdateState(t, h.do(http.MethodGet, "/api/v1/update", "", h.cookies, nil))
+		if state.Updater == nil || state.Updater.State != down.State || state.Updater.Fix != down.Fix ||
+			state.RequestPending {
+			t.Errorf("state = %+v, updater = %+v", state, state.Updater)
+		}
+
+		starter.down = nil
+		state = decodeUpdateState(t, h.do(http.MethodGet, "/api/v1/update", "", h.cookies, nil))
+		if state.Updater != nil {
+			t.Errorf("updater = %+v once it is ready, want none", state.Updater)
+		}
+		if rec = ask(); rec.Code != http.StatusAccepted || decodeUpdateState(t, rec).Updater != nil {
+			t.Errorf("asked again: status = %d; body=%s", rec.Code, rec.Body)
+		}
+	}
+}
+
+// TestUpdateRequestIsStillThere: the answer must not say that nothing was changed.
+func TestUpdateRequestIsStillThere(t *testing.T) {
+	eachRequest(t, func(t *testing.T, h *stepUpHarness, dataDir string, ask func() *httptest.ResponseRecorder) {
+		useStarter(h.server, &fakeStarter{start: func() error {
+			if err := os.WriteFile(filepath.Join(dataDir, update.RequestName), []byte("{"), 0o600); err != nil {
+				t.Error(err)
+			}
+			return &update.StarterError{State: update.StarterFailed, Name: "NiAC Update"}
+		}})
+		rec := ask()
+		if rec.Code != http.StatusInternalServerError || !strings.Contains(rec.Body.String(), "may still take it") {
+			t.Errorf("status = %d; body=%s", rec.Code, rec.Body)
+		}
+	})
 }
 
 // TestUpdateRollbackExpires: the page says that nothing took a rollback, and it can

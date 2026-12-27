@@ -648,41 +648,89 @@ sudo tcpdump -i en0 port 67 or port 68
 
 ### DHCPv6
 
-**Dynamic Host Configuration Protocol for IPv6** - Automatic IPv6 address assignment.
+**Dynamic Host Configuration Protocol for IPv6** (RFC 8415) - addresses and
+settings for IPv6 clients.
 
 #### Use Cases
 
-- IPv6 address assignment
-- IPv6 network parameters
-- Dual-stack networks
+- Clients that take their IPv6 address from a server
+- Clients that make their own address and ask for DNS servers and names alone
+- Two servers on one link, told apart by `preference`
 
 #### Configuration
 
 ```yaml
 devices:
   - name: dhcpv6-server
+    type: server
+    mac: "02:00:00:00:09:02"
     ips:
-      - "2001:db8::1"
+      - "2001:db8:1::2"
     dhcpv6:
       enabled: true
       pools:
         - network: "2001:db8:1::/64"
           range_start: "2001:db8:1::100"
           range_end: "2001:db8:1::200"
-          dns_servers: ["2001:db8::1", "2001:4860:4860::8888"]
-          lease_time: 86400
-          domain_name: "corp.example.com"
+      preferred_lifetime: 43200
+      valid_lifetime: 86400
+      dns_servers: ["2001:db8:1::53"]
+      domain_list: ["corp.example.com"]
 ```
+
+#### Fields
+
+| Field | Type | Required | Default | Description |
+| ------- | ------ | ---------- | --------- | ------------- |
+| `enabled` | boolean | Yes | false | Runs the server; without it the other settings do nothing and NIAC names the device |
+| `pools` | array | No | - | Address ranges; without one the server gives out settings alone |
+| `preferred_lifetime` | integer | No | 604800 | Seconds an address stays preferred; clients renew after half of it |
+| `valid_lifetime` | integer | No | 2592000 | Seconds a client may use its address |
+| `preference` | integer | No | 0 | 0 to 255; a client takes the server with the highest |
+| `dns_servers`, `domain_list` | array | No | - | DNS servers and search list |
+| `sntp_servers`, `ntp_servers` | array | No | - | Time servers |
+| `sip_servers`, `sip_domains` | array | No | - | SIP servers and domains |
+
+Each pool takes `range_start` and `range_end`, both needed, and `network`,
+which is the range's /64 when left out.
+
+If you set only one of the two lifetimes and the other's default does not fit
+it, the other takes the same value.
+
+NIAC refuses to load a pool that no client could be given, and more servers and
+names than fit into one answer: 640 octets, which is about 38 servers. In a
+scenario with `networks`, a pool has to be on a network the server has an
+`address_v6` in, and the server answers the clients of that network only.
+
+A client keeps its address when NIAC restarts. An address of a simulated device
+is never handed out. One server remembers 4096 addresses at most, and ignores a
+message that asks for more than 8 at once.
 
 DHCPv6 has no protection of its own: any host on the link that knows a client's
 identifier can release or decline that client's address. NIAC behaves the same.
 
+Not simulated: a DHCPv6 relay, delegated prefixes and temporary addresses. A
+client that asks for one of the last two is told that there is none.
+
+#### Testing
+
+```bash
+# Ask for an address (Linux)
+sudo dhclient -6 -d eth0
+
+# Ask for settings alone (Linux)
+sudo dhclient -6 -S -d eth0
+
+# Monitor DHCPv6 traffic
+sudo tcpdump -i eth0 port 546 or port 547
+```
+
 #### Best Practices
 
-- Use DHCPv6 for stateful IPv6 addressing
-- Consider SLAAC for stateless autoconfiguration
-- Use /64 prefix for subnets (standard)
-- Provide IPv6 DNS servers
+- Most clients ask only when a router advertisement tells them to: set
+  `managed` for addresses or `other` for settings on the simulated router
+- Use a /64 for each network
+- Set short lifetimes to see clients renew
 
 ### DNS
 

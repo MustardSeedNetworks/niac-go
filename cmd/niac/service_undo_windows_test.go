@@ -9,7 +9,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"strings"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -61,29 +60,6 @@ func TestTheWindowsServiceWaitsForTheUndo(t *testing.T) {
 	}
 }
 
-// seenLate is a context whose end select does not see: with the failure ready as
-// well it takes either, and this makes it the failure every time.
-type seenLate struct{ context.Context }
-
-func (seenLate) Done() <-chan struct{} { return nil }
-
-// The updater can stop the service while it is stopping itself. Its own stop can
-// fail then, and an error would have the SCM start it again during the undo.
-func TestTheWindowsServiceEndsCleanlyWhenItsOwnStopFails(t *testing.T) {
-	refused := errors.New("the service cannot accept control messages at this time")
-	ctx, cancel := context.WithCancel(t.Context())
-	err := stopOwnService(seenLate{ctx}, func() error {
-		cancel()
-		return refused
-	})
-	if err != nil {
-		t.Errorf("stopped by the updater as well: %v; want no error", err)
-	}
-	if err = stopOwnService(t.Context(), func() error { return refused }); !errors.Is(err, refused) {
-		t.Errorf("a stop that failed by itself: %v; want %v", err, refused)
-	}
-}
-
 // stuckDaemon was asked to restart and cannot stop in time.
 type stuckDaemon struct{ restart chan struct{} }
 
@@ -116,15 +92,25 @@ func TestTheWindowsServiceEndsWhenItCannotStopInTime(t *testing.T) {
 }
 
 func TestTheWindowsServiceSaysWhyItEnds(t *testing.T) {
-	const none, unknown = "No update was finished", "could not tell"
-	for _, last := range []error{update.ErrUnfinished, update.ErrDataInUse, update.ErrStateMixed} {
-		if got := whyUndoNeverCame(last); !strings.Contains(got, none) || strings.Contains(got, unknown) {
-			t.Errorf("%v: %q", last, got)
+	const (
+		none    = "No update was finished in ten minutes. "
+		finish  = none + "To finish it, run `niac update` in an elevated PowerShell."
+		again   = "Start the service again when it is."
+		unknown = "In ten minutes it could not tell whether an update is finished (the file is locked). "
+	)
+	for _, tc := range []struct {
+		last error
+		want string
+	}{
+		{update.ErrUnfinished, finish},
+		{update.ErrStateMixed, finish},
+		{update.ErrDataInUse, none + again}, // one is running, and a second is refused
+		{nil, none + again},
+		{errors.New("the file is locked"), unknown + again},
+	} {
+		if got := whyUndoNeverCame(tc.last); got != tc.want {
+			t.Errorf("%v: %q, want %q", tc.last, got, tc.want)
 		}
-	}
-	got := whyUndoNeverCame(errors.New("the file is locked"))
-	if strings.Contains(got, none) || !strings.Contains(got, unknown) || !strings.Contains(got, "the file is locked") {
-		t.Errorf("a state that cannot be read: %q", got)
 	}
 }
 

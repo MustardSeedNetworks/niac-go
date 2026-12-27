@@ -7,22 +7,26 @@ import { sidebar } from './support/sidebar';
  * loaded from, and draws nothing when none runs.
  */
 
-test('lists a running sibling in the rail and links to it', async ({ page }) => {
-  await page.route('**/api/v1/fleet/siblings', (route) =>
-    route.fulfill({
+test('lists a running sibling on the first load, with the pointer on the pages above', async ({
+  page,
+}) => {
+  let answer = () => {};
+  const asked = new Promise<void>((resolve) => {
+    answer = resolve;
+  });
+  await page.route('**/api/v1/fleet/siblings', async (route) => {
+    await asked;
+    await route.fulfill({
       json: {
         siblings: [{ product: 'stem', displayName: 'Stem', port: 8444, version: 'v1.0.0' }],
       },
-    }),
-  );
+    });
+  });
 
   await page.goto('/');
-  // The rail draws what an earlier page load heard, so that no button moves.
-  await expect
-    .poll(() => page.evaluate(() => localStorage.getItem('msn-fleet-siblings')))
-    .toContain('stem');
-  await page.reload();
   const rail = sidebar(page);
+  await rail.getByRole('link').first().hover();
+  answer();
   const trigger = rail.getByTestId('rail-apps');
   await expect(trigger).toBeVisible();
   await trigger.click();

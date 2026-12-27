@@ -22,6 +22,7 @@ interface MockState {
   rollbackPending: boolean;
   rollback: { version: string; replacedBy: string; at: string } | null;
   runActive: boolean;
+  updater?: { state: string; name: string; fix?: string; log?: string; shell?: string };
 }
 
 const NOTES = 'https://github.com/MustardSeedNetworks/niac-go/releases/tag/v99.0.0';
@@ -62,6 +63,7 @@ const OFF: MockState = {
   availability: null,
   lastAttempt: null,
   cutShort: false,
+  waiting: false,
   requestPending: false,
   rollbackPending: false,
   rollback: null,
@@ -148,4 +150,55 @@ test('an administrator rolls the last update back with the password', async ({ p
   await dialog.getByTestId('step-up-password').fill('correct horse battery staple 42');
   await dialog.getByTestId('update-rollback-confirm').click();
   await expect(page.getByTestId('update-rollback-requested')).toBeVisible();
+});
+
+test('an install the updater would not take is refused on the page, and works after', async ({
+  page,
+}) => {
+  await page.route('**/api/v1/auth/scope', (route) => route.fulfill({ json: { scope: 'admin' } }));
+  const state = await mockUpdates(page, {
+    ...OFF,
+    settings: { ...OFF.settings, mode: 'check' },
+    availability: AVAILABLE,
+  });
+  await page.route('**/api/v1/auth/step-up', (route) =>
+    route.fulfill({ json: { token: 'step-up', expiresAt: '2026-12-15T11:00:00Z' } }),
+  );
+  let on = false;
+  await page.route('**/api/v1/update/install', async (route) => {
+    if (on) {
+      Object.assign(state, { requestPending: true, updater: undefined });
+      return route.fulfill({ status: 202, json: state });
+    }
+    state.updater = {
+      state: 'off',
+      name: 'niac-update.path',
+      fix: 'sudo systemctl enable --now niac-update.path',
+      shell: 'posix',
+    };
+    return route.fulfill({
+      status: 409,
+      json: { code: 'conflict', message: 'The updater is switched off on this computer.' },
+    });
+  });
+  await openUpdates(page);
+
+  const install = async () => {
+    await page.getByTestId('update-install-open').click();
+    await page.getByTestId('step-up-password').fill('correct horse battery staple 42');
+    await page.getByTestId('update-install-confirm').click();
+  };
+  await install();
+  const notice = page.getByTestId('updater-down');
+  await expect(notice).toContainText('switched off (niac-update.path)');
+  await expect(page.getByTestId('updater-fix')).toHaveText(
+    'sudo systemctl enable --now niac-update.path',
+  );
+  await expect(page.getByTestId('update-install-dialog')).toHaveCount(0);
+  await expect(page.getByTestId('update-requested')).toHaveCount(0);
+
+  on = true;
+  await install();
+  await expect(page.getByTestId('update-requested')).toBeVisible();
+  await expect(notice).toHaveCount(0);
 });

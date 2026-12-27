@@ -115,8 +115,6 @@ func dhcpToYAML(cfg *DHCPConfig) *converter.DhcpServer {
 		PoolEnd: ipString(cfg.PoolEnd), NTPServers: ipStrings(cfg.NTPServers),
 		DomainSearch: cfg.DomainSearch, TFTPServerName: cfg.TFTPServerName,
 		BootfileName: cfg.BootfileName, VendorSpecific: string(cfg.VendorSpecific),
-		SNTPServersV6: ipStrings(cfg.SNTPServersV6), NTPServersV6: ipStrings(cfg.NTPServersV6),
-		SIPServersV6: ipStrings(cfg.SIPServersV6), SIPDomainsV6: cfg.SIPDomainsV6,
 	}
 	for _, lease := range cfg.ClientLeases {
 		out.ClientLeases = append(out.ClientLeases, converter.DhcpLease{
