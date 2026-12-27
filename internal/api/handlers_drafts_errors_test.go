@@ -8,6 +8,8 @@ import (
 	"testing"
 
 	"github.com/MustardSeedNetworks/roots/pkg/apierr"
+
+	"github.com/MustardSeedNetworks/niac-go/internal/i18n"
 )
 
 func TestDraftFailuresSayWhatHappenedAndWhatToDo(t *testing.T) {
@@ -121,7 +123,13 @@ func TestDraftStoreFaultKeepsTheCauseInTheLogOnly(t *testing.T) {
 	rec := httptest.NewRecorder()
 	req := httptest.NewRequest(http.MethodGet, "/api/v1/library/drafts/existing", nil)
 
-	server.writeDraftStoreError(rec, req, "read", "existing", errors.New("index corrupt at offset 4096"))
+	server.writeDraftStoreError(
+		rec,
+		req,
+		i18n.RefusedDraftNotRead,
+		"existing",
+		errors.New("index corrupt at offset 4096"),
+	)
 
 	if rec.Code != http.StatusInternalServerError {
 		t.Fatalf("status = %d, want 500; body=%s", rec.Code, rec.Body.String())

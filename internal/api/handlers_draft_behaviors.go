@@ -9,6 +9,7 @@ import (
 
 	"github.com/MustardSeedNetworks/niac-go/internal/config"
 	"github.com/MustardSeedNetworks/niac-go/internal/devicestate"
+	"github.com/MustardSeedNetworks/niac-go/internal/i18n"
 	"github.com/MustardSeedNetworks/niac-go/internal/library"
 )
 
@@ -76,18 +77,17 @@ func (s *Server) handleLibraryDraftBehaviorsReplace(
 		return
 	}
 	if message := request.faultPayloadError(); message != "" {
-		writeAPIError(w, r, apierr.Invalid("timelines",
-			"A behavior fault is malformed: "+message+".",
-			"Correct the fault in the timeline editor and save again."))
+		writeAPIError(w, r, i18n.RefusedDraftFaultInvalid.Refuse(apierr.InvalidInput, nil).
+			WithDetails(apierr.Detail{Field: "timelines", Reason: message}))
 		return
 	}
 	draft, err := s.library.ReadDraft(name)
 	if err != nil {
-		s.writeDraftStoreError(w, r, "read for the behaviors change", name, err)
+		s.writeDraftStoreError(w, r, i18n.RefusedDraftNotRead, name, err)
 		return
 	}
 	if draft.Revision != revision {
-		s.writeDraftStoreError(w, r, "saved with the new behaviors", name, library.ErrRevisionMismatch)
+		s.writeDraftStoreError(w, r, i18n.RefusedDraftNotSaved, name, library.ErrRevisionMismatch)
 		return
 	}
 	cfg, err := s.loadCallerScenario([]byte(draft.Content), s.unsavedScenarioDir())
@@ -98,7 +98,7 @@ func (s *Server) handleLibraryDraftBehaviorsReplace(
 	cfg.BehaviorTimelines = behaviorTimelinesFromRequest(request.Timelines)
 	content, err := config.MarshalConfigYAMLIn(cfg, s.unsavedScenarioDir())
 	if err != nil {
-		writeAPIError(w, r, internalFault(err, "The draft configuration could not be written back to YAML."))
+		writeAPIError(w, r, fault(err, i18n.RefusedDraftNotWritten, nil))
 		return
 	}
 	if !s.validateDraftContent(w, r, string(content)) {
@@ -106,7 +106,7 @@ func (s *Server) handleLibraryDraftBehaviorsReplace(
 	}
 	updated, err := s.library.ReplaceDraft(name, revision, string(content))
 	if err != nil {
-		s.writeDraftStoreError(w, r, "saved with the new behaviors", name, err)
+		s.writeDraftStoreError(w, r, i18n.RefusedDraftNotSaved, name, err)
 		return
 	}
 	s.writeDraft(w, r, http.StatusOK, updated)

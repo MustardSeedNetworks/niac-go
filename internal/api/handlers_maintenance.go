@@ -16,6 +16,7 @@ import (
 	"github.com/MustardSeedNetworks/roots/pkg/supportbundle"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/api/auth"
+	"github.com/MustardSeedNetworks/niac-go/internal/i18n"
 )
 
 // archiveTransferTimeout replaces the server's ordinary read and write
@@ -68,7 +69,7 @@ func (s *Server) handleSupportBundle(w http.ResponseWriter, r *http.Request) {
 	// response and not a damaged download.
 	var bundle bytes.Buffer
 	if err := s.cfg.SupportBundle(root, &bundle); err != nil {
-		writeAPIError(w, r, internalFault(err, "The support bundle could not be collected."))
+		writeAPIError(w, r, fault(err, i18n.RefusedSupportBundleNotCollected, nil))
 		return
 	}
 	s.logger.InfoContext(r.Context(), "Support bundle downloaded",
@@ -97,7 +98,7 @@ func (s *Server) handleLibraryBackup(w http.ResponseWriter, r *http.Request) {
 	// temporary one, which is often memory.
 	spool, err := os.CreateTemp(s.cfg.DataDir, "library-backup-*")
 	if err != nil {
-		writeAPIError(w, r, internalFault(err, "The library backup could not be written."))
+		writeAPIError(w, r, hostFault(err, i18n.RefusedLibraryBackupNotWritten, nil))
 		return
 	}
 	defer func() {
@@ -109,17 +110,12 @@ func (s *Server) handleLibraryBackup(w http.ResponseWriter, r *http.Request) {
 		_, err = spool.Seek(0, io.SeekStart)
 	}
 	if errors.Is(err, ErrNothingToBackUp) {
-		writeAPIError(w, r, apierr.Wrap(
-			err,
-			apierr.Precondition,
-			"There is nothing to back up yet.",
-			"Add a scenario, a walk or a capture first. If you have some, NIAC's library path points to another directory.",
-		))
+		writeAPIError(w, r, i18n.RefusedLibraryEmpty.Refuse(apierr.Precondition, nil).WithCause(err))
 		return
 	}
 	if err != nil {
-		writeAPIError(w, r, apierr.Wrap(err, apierr.Internal, "The library could not be backed up.",
-			"The daemon log names the file that stopped it. A link or other special file must be removed first."))
+		writeAPIError(w, r, i18n.RefusedLibraryNotArchived.
+			Refuse(apierr.Internal, apierr.Values{"log": daemonLogPlace()}).WithCause(err))
 		return
 	}
 	s.logger.InfoContext(r.Context(), "Content library backed up",
@@ -149,8 +145,7 @@ func (s *Server) handleLibraryRestore(w http.ResponseWriter, r *http.Request) {
 	}
 	if status := s.daemon.GetStatus(); status.Running ||
 		slices.ContainsFunc(status.Sessions, func(session SimulationStatus) bool { return session.Running }) {
-		writeAPIError(w, r, apierr.New(apierr.Conflict, "A simulation is running.",
-			"Stop every simulation, then restore the library."))
+		writeAPIError(w, r, i18n.RefusedSimulationRunning.Refuse(apierr.Conflict, nil))
 		return
 	}
 	extendTransfer(w)
@@ -183,10 +178,9 @@ func (s *Server) handleLibraryRestore(w http.ResponseWriter, r *http.Request) {
 // daemon could not write.
 func restoreRefusal(err error) *apierr.Error {
 	if errors.Is(err, supportbundle.ErrArchive) || errors.Is(err, io.ErrUnexpectedEOF) {
-		return apierr.Wrap(err, apierr.InvalidInput, "That file is not a NIAC library backup; nothing was changed.",
-			"Choose a .tar.gz file downloaded with Back up library, or written by `niac backup`.").WithField("file")
+		return i18n.RefusedBackupInvalid.Refuse(apierr.InvalidInput, nil).WithField("file").WithCause(err)
 	}
-	return internalFault(err, "The library could not be restored; it is as it was.")
+	return fault(err, i18n.RefusedLibraryNotRestored, nil)
 }
 
 // extendTransfer gives this request archiveTransferTimeout. The errors are

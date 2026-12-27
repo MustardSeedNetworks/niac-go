@@ -13,6 +13,7 @@ import (
 	"github.com/MustardSeedNetworks/roots/pkg/apierr"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/content"
+	"github.com/MustardSeedNetworks/niac-go/internal/i18n"
 	"github.com/MustardSeedNetworks/niac-go/internal/library"
 )
 
@@ -70,11 +71,7 @@ func (s *Server) handleLibraryInstall(w http.ResponseWriter, r *http.Request) {
 	}
 	if s.cfg.InstallPack == nil {
 		// Nothing owns the library's writes, so nobody may write to it.
-		writeAPIError(w, r, apierr.New(
-			apierr.Precondition,
-			"Content bundles can only be installed through the daemon, and no daemon is backing this server.",
-			"Start NIAC with `niac daemon`, or install on the host, as administrator, with `niac content install --bundle <file>`.",
-		))
+		writeAPIError(w, r, i18n.RefusedBundleNeedsDaemon.Refuse(apierr.Precondition, nil))
 		return
 	}
 
@@ -83,11 +80,7 @@ func (s *Server) handleLibraryInstall(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if req.Data == "" {
-		writeAPIError(
-			w,
-			r,
-			apierr.Invalid("data", "The request carries no bundle.", "Choose a .tar.gz content bundle to upload."),
-		)
+		writeAPIError(w, r, i18n.RefusedBundleMissing.Refuse(apierr.InvalidInput, nil).WithField("data"))
 		return
 	}
 
@@ -132,12 +125,11 @@ func installRefusal(err error) *apierr.Error {
 		gzip.ErrHeader, gzip.ErrChecksum, tar.ErrHeader, io.ErrUnexpectedEOF,
 	} {
 		if errors.Is(err, bundleFault) {
-			return apierr.Wrap(err, apierr.InvalidInput, "The content bundle was refused; nothing was installed.",
-				"Use a bundle NIAC published: a .tar.gz whose top-level directories are networks, walks or pcaps.").
-				WithField("data").WithDetails(apierr.Detail{Reason: bundleFinding(err)})
+			return i18n.RefusedBundleRefused.Refuse(apierr.InvalidInput, nil).
+				WithField("data").WithDetails(apierr.Detail{Reason: bundleFinding(err)}).WithCause(err)
 		}
 	}
-	return hostFailure(err, "The content bundle could not be written into the library.")
+	return hostFault(err, i18n.RefusedBundleNotInstalled, nil)
 }
 
 // bundleFinding is what is wrong with a refused bundle, in the operator's terms

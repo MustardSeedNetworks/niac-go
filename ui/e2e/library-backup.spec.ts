@@ -1,3 +1,4 @@
+import { setLanguage } from '@mustardseednetworks/ui-shared/e2e/languageLayout';
 import { expect, test } from '@playwright/test';
 import { TEST_CREDENTIALS } from './helpers/auth';
 import { signInAsAdministrator, withIsolatedDaemon } from './isolated-daemon';
@@ -43,6 +44,32 @@ test('an administrator backs up and restores the library from Settings', async (
 
     await openDaemonTab();
     await expect(page.getByTestId('health-library')).toContainText('OK');
+  };
+  await withIsolatedDaemon(request, check, undefined, undefined, true, false, true);
+});
+
+test('says in the language of the page that a file is no backup', async ({
+  page,
+  context,
+  request,
+}) => {
+  const check = async (baseURL: string) => {
+    await signInAsAdministrator(context, baseURL);
+    await setLanguage(page, 'niac-language', 'es');
+    await page.goto(`${baseURL}/runtime`);
+    await page.getByTestId('sidebar-desktop').getByTestId('rail-settings').click();
+    await page.getByTestId('settings-drawer').getByRole('tab', { name: 'Daemon' }).click();
+    await page.getByTestId('library-restore-open').click();
+    await page.getByTestId('library-restore-file').setInputFiles({
+      name: 'notes.tar.gz',
+      mimeType: 'application/gzip',
+      buffer: Buffer.from('not an archive'),
+    });
+    await page.getByTestId('step-up-password').fill(TEST_CREDENTIALS.password);
+    await page.getByTestId('library-restore-confirm').click();
+    await expect(page.getByTestId('library-restore-dialog')).toContainText(
+      'Ese archivo no es una copia de seguridad de la biblioteca de NIAC',
+    );
   };
   await withIsolatedDaemon(request, check, undefined, undefined, true, false, true);
 });
