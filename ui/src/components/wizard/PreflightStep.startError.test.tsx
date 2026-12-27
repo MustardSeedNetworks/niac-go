@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../../api/errors';
 import { parseApiError } from '../../api/parseApiError';
-import '../../i18n';
+import i18n from '../../i18n';
 import { PreflightStep } from './PreflightStep';
 
 const preflightSimulation = vi.fn();
@@ -110,5 +110,40 @@ describe('PreflightStep start refusal', () => {
     expect(await screen.findByTestId('preflight-diagnostic-hint')).toHaveTextContent(
       'sudo niac attachment-policy add en0=direct',
     );
+  });
+
+  it('names the setting at fault and says what is wrong in the language of the page', async () => {
+    const user = userEvent.setup();
+    preflightSimulation.mockResolvedValue({
+      safe: false,
+      topology: {},
+      diagnostics: [
+        {
+          code: 'overlapping_networks',
+          field: 'networks[1].subnet',
+          message: 'network prefixes must not overlap',
+          text: { code: 'networks_overlap' },
+        },
+        {
+          code: 'newer',
+          field: 'mode',
+          message: 'words of a newer daemon',
+          text: { code: 'newer' },
+        },
+      ],
+    });
+    await i18n.changeLanguage('es');
+    try {
+      render(<PreflightStep request={request} onStart={vi.fn()} />);
+      await user.click(await screen.findByTestId('wizard-preflight-check'));
+
+      const shown = await screen.findAllByTestId('preflight-diagnostic');
+      expect(shown.map((line) => line.textContent)).toEqual([
+        'networks[1].subnet: los prefijos de las redes no deben solaparse',
+        'mode: words of a newer daemon',
+      ]);
+    } finally {
+      await i18n.changeLanguage('en');
+    }
   });
 });

@@ -4,6 +4,7 @@ import (
 	"fmt"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/config"
+	"github.com/MustardSeedNetworks/niac-go/internal/i18n"
 )
 
 // checkDHCPv6 refuses a pool that no client could be given: a DHCPv6 server
@@ -15,7 +16,7 @@ func (c *scenarioCompiler) checkDHCPv6(device *config.Device, interfaces map[str
 	for index, pool := range device.DHCPv6Config.Pools {
 		first, last, err := pool.Range()
 		if err != nil {
-			c.add(CodeInvalidDHCPRange, dhcpv6PoolField(device, index), err.Error())
+			c.addProblem(CodeInvalidDHCPRange, dhcpv6PoolField(device, index), err)
 			continue
 		}
 		served := false
@@ -25,7 +26,7 @@ func (c *scenarioCompiler) checkDHCPv6(device *config.Device, interfaces map[str
 		}
 		if !served {
 			c.add(CodeDHCPv6PoolOffLink, dhcpv6PoolField(device, index),
-				"DHCPv6 pool must be inside the IPv6 prefix of a network this server has an address_v6 in")
+				i18n.FoundDHCPv6PoolOffLink, nil)
 		}
 	}
 }

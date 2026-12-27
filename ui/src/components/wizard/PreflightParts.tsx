@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toActionError } from '../../api/actionError';
-import type { SimulationPreflightReport } from '../../api/fabric-types';
+import type { FabricDiagnostic, SimulationPreflightReport } from '../../api/fabric-types';
+import { findingsInPageLanguage } from '../../api/findingText';
 import { useActionPermission } from '../../contexts/ScopeContext';
 import { ActionButton } from '../../ui/ActionButton';
 import { ActionFailure } from '../../ui/ActionFailure';
@@ -117,6 +118,13 @@ export function attachmentPickable(
   return layout !== 'quick' || names === null || names.length > 1;
 }
 
+/** One line of what blocks the start. Without a fix of its own it names the setting at fault. */
+function diagnosticLine({ field, message, hint, text }: FabricDiagnostic, language: string) {
+  const [finding] = findingsInPageLanguage([{ reason: message, ...(text && { text }) }], language);
+  const reason = finding?.reason ?? message;
+  return hint || !field ? reason : `${field}: ${reason}`;
+}
+
 /** What the last preflight found: the safe summary, or every diagnostic with its fix. */
 export function PreflightReportView({
   report,
@@ -125,7 +133,7 @@ export function PreflightReportView({
   report: SimulationPreflightReport;
   showSafe: boolean;
 }) {
-  const { t } = useTranslation('pages');
+  const { t, i18n } = useTranslation('pages');
   return (
     <>
       {report?.safe && showSafe && (
@@ -155,7 +163,9 @@ export function PreflightReportView({
           <ul className="mt-tight list-disc pl-5 text-sm text-status-error-strong">
             {(report.diagnostics ?? []).map((diagnostic) => (
               <li key={`${diagnostic.code}-${diagnostic.field}`}>
-                <span data-testid="preflight-diagnostic">{diagnostic.message}</span>
+                <span data-testid="preflight-diagnostic">
+                  {diagnosticLine(diagnostic, i18n.language)}
+                </span>
                 {diagnostic.hint && (
                   <span className="block text-text-primary" data-testid="preflight-diagnostic-hint">
                     {t('newSimWizard.preflight.diagnosticHint', { hint: diagnostic.hint })}

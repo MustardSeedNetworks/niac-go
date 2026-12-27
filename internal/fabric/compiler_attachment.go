@@ -5,8 +5,12 @@ import (
 	"net"
 	"slices"
 	"sort"
+	"strings"
+
+	"github.com/MustardSeedNetworks/roots/pkg/apierr"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/config"
+	"github.com/MustardSeedNetworks/niac-go/internal/i18n"
 )
 
 // compileAttachments resolves every port-scoped attachment to the network its
@@ -45,11 +49,11 @@ func (c *scenarioCompiler) validateAttachmentForm(
 	switch {
 	case attachment.Network != "" && len(attachment.At) > 0:
 		c.add(CodeAttachmentFormAmbiguous, field,
-			"attachment declares both connect and at; set exactly one")
+			i18n.FoundAttachmentTwoForms, nil)
 		return false
 	case attachment.Network == "" && len(attachment.At) == 0:
 		c.add(CodeAttachmentFormAmbiguous, field,
-			"attachment declares neither connect nor at; set exactly one")
+			i18n.FoundAttachmentNoForm, nil)
 		return false
 	default:
 		return true
@@ -72,13 +76,13 @@ func (c *scenarioCompiler) compileAttachmentPool(
 		device := c.deviceByName(group.Device)
 		if device == nil {
 			c.add(CodeUnknownAttachmentDevice, groupField+".device",
-				"attachment names a device the scenario does not declare")
+				i18n.FoundPoolDeviceUnknown, nil)
 			ok = false
 			continue
 		}
 		if len(group.Ports) == 0 {
 			c.add(CodeAttachmentPoolEmpty, groupField+".ports",
-				"attachment pool lists no ports on "+device.Name)
+				i18n.FoundPoolPortsMissing, apierr.Values{"device": device.Name})
 			ok = false
 			continue
 		}
@@ -86,7 +90,7 @@ func (c *scenarioCompiler) compileAttachmentPool(
 			portField := fmt.Sprintf("%s.ports[%d]", groupField, j)
 			key := device.Name + "\x00" + name
 			if _, duplicate := seen[key]; duplicate {
-				c.add(CodeDuplicateAttachmentPort, portField, "port is listed twice in the pool")
+				c.add(CodeDuplicateAttachmentPort, portField, i18n.FoundPoolPortTwice, nil)
 				ok = false
 				continue
 			}
@@ -127,7 +131,7 @@ func (c *scenarioCompiler) resolvePoolNetwork(compiled *CompiledAttachment, fiel
 	if len(networks) > 1 {
 		sort.Strings(networks)
 		c.add(CodeAttachmentPoolNetworksDiffer, field+".at",
-			fmt.Sprintf("pool ports land on different networks (%v)", networks))
+			i18n.FoundPoolNetworksDiffer, apierr.Values{"networks": strings.Join(networks, ", ")})
 		return false
 	}
 	compiled.Network = networks[0]
@@ -141,18 +145,17 @@ func (c *scenarioCompiler) compileAttachmentPoolPort(
 	iface := interfaceByName(device, name)
 	if iface == nil {
 		c.add(CodeUnknownAttachmentPort, field,
-			"attachment names a port the device does not declare")
+			i18n.FoundPoolPortUnknown, nil)
 		return AttachmentPort{}, false
 	}
-	if occupiedBy := portOccupation(device, name); occupiedBy != "" {
-		c.add(CodeAttachmentPortOccupied, field,
-			"port already carries "+occupiedBy+"; a pool port must be free")
+	if err := portOccupation(device, name); err != nil {
+		c.addProblem(CodeAttachmentPortOccupied, field, err)
 		return AttachmentPort{}, false
 	}
 	vlan, ok := accessVLAN(iface)
 	if !ok {
 		c.add(CodeAttachmentPortVLANUnresolved, field,
-			"port carries no single access VLAN, so the network behind it is undecidable")
+			i18n.FoundPoolPortVLANUnclear, nil)
 		return AttachmentPort{}, false
 	}
 	network, resolved := c.networkServingVLAN(vlan, c.broadcastDomain(device, vlan))
@@ -162,14 +165,19 @@ func (c *scenarioCompiler) compileAttachmentPoolPort(
 			Device: device.Name, Interface: name, VLAN: vlan, Network: network,
 		}, true
 	case vlanNetworkAmbiguous:
-		c.add(CodeAttachmentPortNetworkAmbiguous, field, fmt.Sprintf(
-			"VLAN %d is served by more than one network reachable from %s",
-			vlan, device.Name,
-		))
+		c.add(
+			CodeAttachmentPortNetworkAmbiguous,
+			field,
+			i18n.FoundPoolPortNetworkAmbiguous,
+			apierr.Values{"vlan": vlan, "device": device.Name},
+		)
 	case vlanNetworkMissing:
-		c.add(CodeAttachmentPortNetworkUnresolved, field, fmt.Sprintf(
-			"no network reachable from %s serves VLAN %d", device.Name, vlan,
-		))
+		c.add(
+			CodeAttachmentPortNetworkUnresolved,
+			field,
+			i18n.FoundPoolPortNetworkMissing,
+			apierr.Values{"device": device.Name, "vlan": vlan},
+		)
 	}
 	return AttachmentPort{}, false
 }
@@ -186,20 +194,20 @@ func (c *scenarioCompiler) compileAttachmentPins(
 		pinField := fmt.Sprintf("%s.pins[%d]", field, j)
 		hardware, err := net.ParseMAC(pin.MAC)
 		if err != nil {
-			c.add(CodeInvalidAttachmentPinMAC, pinField+".mac", "pin MAC is not a MAC address")
+			c.add(CodeInvalidAttachmentPinMAC, pinField+".mac", i18n.FoundPinMACInvalid, nil)
 			continue
 		}
 		if !slices.ContainsFunc(compiled.Ports, func(port AttachmentPort) bool {
 			return port.Device == pin.Device && port.Interface == pin.Interface
 		}) {
 			c.add(CodeAttachmentPinOutsidePool, pinField,
-				"pin names a port outside this attachment's pool")
+				i18n.FoundPinOutsidePool, nil)
 			continue
 		}
 		key := pin.Device + "\x00" + pin.Interface
 		if _, taken := pinned[key]; taken {
 			c.add(CodeAttachmentPinDuplicate, pinField,
-				"two pins claim the same port; a port holds one pinned client")
+				i18n.FoundPinPortTwice, nil)
 			continue
 		}
 		pinned[key] = struct{}{}
@@ -337,25 +345,25 @@ func interfaceByName(device *config.Device, name string) *config.Interface {
 	return nil
 }
 
-// portOccupation names what already uses a port, or "" when it is free. A
-// trunk port entry means the port carries a link or a learned client; a
-// port-channel membership means it is bundled into a LAG.
-func portOccupation(device *config.Device, name string) string {
+// portOccupation is what already uses a port, or nil when it is free. A trunk port
+// entry means the port carries a link or a learned client; a port-channel
+// membership means it is bundled into a LAG.
+func portOccupation(device *config.Device, name string) error {
 	for _, trunk := range device.TrunkPorts {
 		if trunk.Interface != name {
 			continue
 		}
 		if trunk.FDBOnly {
-			return "a client learned in the forwarding database"
+			return i18n.FoundPoolPortHasClient.Err(nil, nil)
 		}
-		return "a link to " + trunk.RemoteDevice
+		return i18n.FoundPoolPortHasLink.Err(nil, apierr.Values{"device": trunk.RemoteDevice})
 	}
 	for _, channel := range device.PortChannels {
 		if slices.Contains(channel.Members, name) {
-			return fmt.Sprintf("port-channel%d", channel.ID)
+			return i18n.FoundPoolPortInChannel.Err(nil, apierr.Values{"id": channel.ID})
 		}
 	}
-	return ""
+	return nil
 }
 
 // accessVLAN is the one VLAN an access port carries. A port with several is a
@@ -365,7 +373,7 @@ func accessVLAN(iface *config.Interface) (uint16, bool) {
 		return 0, false
 	}
 	vlan := iface.VLANs[0]
-	if vlan < 1 || vlan > 4094 {
+	if vlan < minVLAN || vlan > maxVLAN {
 		return 0, false
 	}
 	return uint16(vlan), true

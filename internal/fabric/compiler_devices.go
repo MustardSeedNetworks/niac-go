@@ -8,8 +8,11 @@ import (
 	"net/netip"
 	"slices"
 
+	"github.com/MustardSeedNetworks/roots/pkg/apierr"
+
 	"github.com/MustardSeedNetworks/niac-go/internal/config"
 	"github.com/MustardSeedNetworks/niac-go/internal/deviceclass"
+	"github.com/MustardSeedNetworks/niac-go/internal/i18n"
 )
 
 const (
@@ -35,7 +38,7 @@ func (c *scenarioCompiler) compileInterfaces(device *config.Device) map[string]I
 		}
 		field := fmt.Sprintf("devices[%s].interfaces[%d]", device.Name, i)
 		if _, exists := names[source.Name]; exists {
-			c.add(CodeDuplicateInterface, field+".name", "interface name must be unique per device")
+			c.add(CodeDuplicateInterface, field+".name", i18n.FoundInterfaceNameTwice, nil)
 			continue
 		}
 		names[source.Name] = struct{}{}
@@ -67,23 +70,23 @@ func (c *scenarioCompiler) compileInterface(
 ) (Interface, bool) {
 	network, exists := c.networks[source.Network]
 	if !exists {
-		c.add(CodeUnknownNetwork, field+".network", "interface references an unknown network")
+		c.add(CodeUnknownNetwork, field+".network", i18n.FoundInterfaceNetworkUnknown, nil)
 		return Interface{}, false
 	}
 	address, err := netip.ParsePrefix(source.Address)
 	if err != nil || !address.Addr().Is4() {
-		c.add(CodeInvalidInterfaceAddress, field+".address", "address must be an IPv4 prefix")
+		c.add(CodeInvalidInterfaceAddress, field+".address", i18n.FoundPrefixNotIPv4, nil)
 		return Interface{}, false
 	}
 	if !network.Prefix.Contains(address.Addr()) {
-		c.add(CodeAddressOutsideNetwork, field+".address", "address is outside its network")
+		c.add(CodeAddressOutsideNetwork, field+".address", i18n.FoundAddressOutsideNetwork, nil)
 		return Interface{}, false
 	}
 	if address.Bits() != network.Prefix.Bits() {
 		c.add(
 			CodeInterfacePrefixMismatch,
 			field+".address",
-			"address prefix length must match its network",
+			i18n.FoundAddressPrefixLength, nil,
 		)
 		return Interface{}, false
 	}
@@ -91,7 +94,7 @@ func (c *scenarioCompiler) compileInterface(
 		c.add(
 			CodeReservedInterfaceAddr,
 			field+".address",
-			"interface cannot use the network or broadcast address",
+			i18n.FoundAddressReserved, nil,
 		)
 		return Interface{}, false
 	}
@@ -99,7 +102,7 @@ func (c *scenarioCompiler) compileInterface(
 		c.add(
 			CodeDuplicateInterfaceAddr,
 			field+".address",
-			fmt.Sprintf("interface address is already assigned to device %s", owner),
+			i18n.FoundAddressTaken, apierr.Values{"device": owner},
 		)
 		return Interface{}, false
 	}
@@ -129,20 +132,20 @@ func (c *scenarioCompiler) compileInterfaceV6(
 		return netip.Prefix{}, true
 	}
 	if !network.PrefixV6.IsValid() {
-		c.add(CodeAddressOutsideNetwork, field, "network has no subnet_v6")
+		c.add(CodeAddressOutsideNetwork, field, i18n.FoundNetworkWithoutIPv6, nil)
 		return netip.Prefix{}, false
 	}
 	address, err := netip.ParsePrefix(value)
 	if err != nil || !address.Addr().Is6() || address.Addr().Is4In6() {
-		c.add(CodeInvalidInterfaceAddress, field, "address must be an IPv6 prefix")
+		c.add(CodeInvalidInterfaceAddress, field, i18n.FoundPrefixNotIPv6, nil)
 		return netip.Prefix{}, false
 	}
 	if !network.PrefixV6.Contains(address.Addr()) {
-		c.add(CodeAddressOutsideNetwork, field, "address is outside its network")
+		c.add(CodeAddressOutsideNetwork, field, i18n.FoundAddressOutsideNetwork, nil)
 		return netip.Prefix{}, false
 	}
 	if address.Bits() != network.PrefixV6.Bits() {
-		c.add(CodeInterfacePrefixMismatch, field, "address prefix length must match its network")
+		c.add(CodeInterfacePrefixMismatch, field, i18n.FoundAddressPrefixLength, nil)
 		return netip.Prefix{}, false
 	}
 	// RFC 4291 2.6.1 reserves the all-zero interface identifier as the
@@ -151,7 +154,7 @@ func (c *scenarioCompiler) compileInterfaceV6(
 		c.add(
 			CodeReservedInterfaceAddr,
 			field,
-			"interface cannot use the subnet-router anycast address",
+			i18n.FoundAddressAnycast, nil,
 		)
 		return netip.Prefix{}, false
 	}
@@ -159,7 +162,7 @@ func (c *scenarioCompiler) compileInterfaceV6(
 		c.add(
 			CodeDuplicateInterfaceAddr,
 			field,
-			fmt.Sprintf("interface address is already assigned to device %s", owner),
+			i18n.FoundAddressTaken, apierr.Values{"device": owner},
 		)
 		return netip.Prefix{}, false
 	}
@@ -177,7 +180,8 @@ func (c *scenarioCompiler) compileRoutes(device *config.Device, interfaces map[s
 			RouteValidationContext{Interfaces: interfaces, AddressOwners: c.addresses},
 		)
 		if diagnostic != nil {
-			c.add(diagnostic.Code, field+"."+diagnostic.Field, diagnostic.Message)
+			diagnostic.Field = field + "." + diagnostic.Field
+			c.report.Diagnostics = append(c.report.Diagnostics, *diagnostic)
 			continue
 		}
 		c.report.Topology.Routes = append(c.report.Topology.Routes, route)
@@ -194,7 +198,7 @@ func (c *scenarioCompiler) compileDHCP(device *config.Device, interfaces map[str
 		c.add(
 			CodeDHCPPoolOutsideNetwork,
 			"devices."+device.Name+".dhcp",
-			"DHCP pool must be inside its network",
+			i18n.FoundDHCPPoolOutsideNetwork, nil,
 		)
 		return
 	}
@@ -209,7 +213,7 @@ func (c *scenarioCompiler) compileDHCP(device *config.Device, interfaces map[str
 		c.add(
 			CodeDHCPPoolOutsideNetwork,
 			"devices."+device.Name+".dhcp",
-			"DHCP pool must be inside one routed network",
+			i18n.FoundDHCPPoolNoNetwork, nil,
 		)
 		return
 	}
@@ -217,7 +221,7 @@ func (c *scenarioCompiler) compileDHCP(device *config.Device, interfaces map[str
 		c.add(
 			CodeDHCPNetworkAmbiguous,
 			"devices."+device.Name+".dhcp",
-			"DHCP pool must identify exactly one routed network",
+			i18n.FoundDHCPPoolAmbiguous, nil,
 		)
 		return
 	}
@@ -238,7 +242,7 @@ func (c *scenarioCompiler) appendDHCPScope(device *config.Device, iface Interfac
 		c.add(
 			CodeDHCPPoolOutsideNetwork,
 			"devices."+device.Name+".dhcp",
-			"DHCP pool must be inside its network",
+			i18n.FoundDHCPPoolOutsideNetwork, nil,
 		)
 		return
 	}
@@ -246,7 +250,7 @@ func (c *scenarioCompiler) appendDHCPScope(device *config.Device, iface Interfac
 		c.add(
 			CodeInvalidDHCPRange,
 			"devices."+device.Name+".dhcp",
-			"DHCP pool start must not follow end",
+			i18n.FoundDHCPPoolOrder, nil,
 		)
 		return
 	}
@@ -254,7 +258,7 @@ func (c *scenarioCompiler) appendDHCPScope(device *config.Device, iface Interfac
 		c.add(
 			CodeReservedDHCPAddress,
 			"devices."+device.Name+".dhcp",
-			"DHCP pool cannot include the network or broadcast address",
+			i18n.FoundDHCPPoolReserved, nil,
 		)
 		return
 	}
@@ -263,7 +267,7 @@ func (c *scenarioCompiler) appendDHCPScope(device *config.Device, iface Interfac
 		c.add(
 			CodeInvalidDHCPRouter,
 			"devices."+device.Name+".dhcp.router",
-			"DHCP router must be a usable address inside its network",
+			i18n.FoundDHCPRouterInvalid, nil,
 		)
 		return
 	}
@@ -291,7 +295,7 @@ func (c *scenarioCompiler) validateDHCPPoolCollisions(
 			c.add(
 				CodeDHCPAddressCollision,
 				field,
-				fmt.Sprintf("DHCP pool contains an interface address assigned to device %s", owner),
+				i18n.FoundDHCPPoolHasInterface, apierr.Values{"device": owner},
 			)
 			return false
 		}
@@ -302,7 +306,7 @@ func (c *scenarioCompiler) validateDHCPPoolCollisions(
 			c.add(
 				CodeDHCPAddressCollision,
 				field,
-				fmt.Sprintf("DHCP pool overlaps the pool assigned to device %s", scope.Device),
+				i18n.FoundDHCPPoolsOverlap, apierr.Values{"device": scope.Device},
 			)
 			return false
 		}
@@ -312,7 +316,7 @@ func (c *scenarioCompiler) validateDHCPPoolCollisions(
 			c.add(
 				CodeDHCPAddressCollision,
 				field,
-				fmt.Sprintf("DHCP pool contains a lease address assigned by device %s", owner),
+				i18n.FoundDHCPPoolHasLease, apierr.Values{"device": owner},
 			)
 			return false
 		}
@@ -328,7 +332,7 @@ func (c *scenarioCompiler) validateDHCPOptions(device *config.Device, network Ne
 			c.add(
 				CodeInvalidDHCPOption,
 				fmt.Sprintf("%s.domain_name_servers[%d]", field, index),
-				"DHCP DNS server must be a unicast IPv4 address",
+				i18n.FoundDHCPDNSInvalid, nil,
 			)
 			return false
 		}
@@ -349,7 +353,7 @@ func (c *scenarioCompiler) validateDHCPOptions(device *config.Device, network Ne
 			c.add(
 				CodeInvalidDHCPOption,
 				field+"."+option.name,
-				"DHCP server option must be a usable IPv4 address inside its network",
+				i18n.FoundDHCPOptionInvalid, nil,
 			)
 			return false
 		}
@@ -404,7 +408,7 @@ func (c *scenarioCompiler) validateDHCPLease(
 		c.add(
 			CodeInvalidDHCPLease,
 			field,
-			"DHCP lease must use a usable network address and unicast MAC",
+			i18n.FoundDHCPLeaseInvalid, nil,
 		)
 		return netip.Addr{}, dhcpLeaseMAC{}, false
 	}
@@ -415,7 +419,7 @@ func (c *scenarioCompiler) validateDHCPLease(
 		c.add(
 			CodeDHCPAddressCollision,
 			field+".mac",
-			fmt.Sprintf("DHCP lease MAC overlaps an assignment by device %s", owner),
+			i18n.FoundDHCPLeaseMACTaken, apierr.Values{"device": owner},
 		)
 		return netip.Addr{}, dhcpLeaseMAC{}, false
 	}
@@ -423,7 +427,7 @@ func (c *scenarioCompiler) validateDHCPLease(
 		c.add(
 			CodeDHCPAddressCollision,
 			field+".mac",
-			fmt.Sprintf("DHCP lease MAC overlaps an assignment by device %s", owner),
+			i18n.FoundDHCPLeaseMACTaken, apierr.Values{"device": owner},
 		)
 		return netip.Addr{}, dhcpLeaseMAC{}, false
 	}
@@ -445,12 +449,12 @@ func (c *scenarioCompiler) validateDHCPLeaseAddress(
 		c.add(
 			CodeDHCPAddressCollision,
 			field+".ip",
-			fmt.Sprintf("DHCP lease address is assigned to device %s", owner),
+			i18n.FoundDHCPLeaseIsInterface, apierr.Values{"device": owner},
 		)
 		return false
 	}
 	if address.Compare(poolStart) >= 0 && address.Compare(poolEnd) <= 0 {
-		c.add(CodeDHCPAddressCollision, field+".ip", "DHCP lease address overlaps its dynamic pool")
+		c.add(CodeDHCPAddressCollision, field+".ip", i18n.FoundDHCPLeaseInOwnPool, nil)
 		return false
 	}
 	for _, scope := range c.report.Topology.DHCPScopes {
@@ -458,10 +462,7 @@ func (c *scenarioCompiler) validateDHCPLeaseAddress(
 			c.add(
 				CodeDHCPAddressCollision,
 				field+".ip",
-				fmt.Sprintf(
-					"DHCP lease address overlaps the pool assigned to device %s",
-					scope.Device,
-				),
+				i18n.FoundDHCPLeaseInPool, apierr.Values{"device": scope.Device},
 			)
 			return false
 		}
@@ -470,7 +471,7 @@ func (c *scenarioCompiler) validateDHCPLeaseAddress(
 		c.add(
 			CodeDHCPAddressCollision,
 			field+".ip",
-			fmt.Sprintf("DHCP lease address is already assigned by device %s", owner),
+			i18n.FoundDHCPLeaseTaken, apierr.Values{"device": owner},
 		)
 		return false
 	}
@@ -478,7 +479,7 @@ func (c *scenarioCompiler) validateDHCPLeaseAddress(
 		c.add(
 			CodeDHCPAddressCollision,
 			field+".ip",
-			fmt.Sprintf("DHCP lease address is already assigned by device %s", owner),
+			i18n.FoundDHCPLeaseTaken, apierr.Values{"device": owner},
 		)
 		return false
 	}

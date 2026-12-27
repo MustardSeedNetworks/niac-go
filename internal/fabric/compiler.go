@@ -1,15 +1,22 @@
 package fabric
 
 import (
-	"errors"
 	"fmt"
 	"net/netip"
 	"runtime"
 	"strconv"
 	"strings"
 
+	"github.com/MustardSeedNetworks/roots/pkg/apierr"
+
 	"github.com/MustardSeedNetworks/niac-go/internal/config"
+	"github.com/MustardSeedNetworks/niac-go/internal/i18n"
 	"github.com/MustardSeedNetworks/niac-go/internal/safeconv"
+)
+
+const (
+	minVLAN = 1
+	maxVLAN = 4094
 )
 
 // Compile validates and canonicalizes a routed scenario without side effects.
@@ -91,7 +98,7 @@ type scenarioCompiler struct {
 func (c *scenarioCompiler) compileBinding() {
 	c.validateBindingMode()
 	if c.cfg == nil {
-		c.add(CodeUnknownAttachment, "attachment", "scenario is required")
+		c.add(CodeUnknownAttachment, "attachment", i18n.FoundScenarioMissing, nil)
 		return
 	}
 	if c.binding.Attachment == "" && len(c.cfg.Attachments) == 1 {
@@ -109,12 +116,13 @@ func (c *scenarioCompiler) compileBinding() {
 		}
 		return
 	}
-	c.add(CodeUnknownAttachment, "attachment", c.unknownAttachment())
+	c.addUnknownAttachment()
 }
 
-func (c *scenarioCompiler) unknownAttachment() string {
+func (c *scenarioCompiler) addUnknownAttachment() {
 	if len(c.cfg.Attachments) == 0 {
-		return "the scenario has no attachment"
+		c.add(CodeUnknownAttachment, "attachment", i18n.FoundAttachmentNone, nil)
+		return
 	}
 	names := make([]string, len(c.cfg.Attachments))
 	for i, attachment := range c.cfg.Attachments {
@@ -122,9 +130,11 @@ func (c *scenarioCompiler) unknownAttachment() string {
 	}
 	known := strings.Join(names, ", ")
 	if c.binding.Attachment == "" {
-		return "the scenario has several attachments; name one of them: " + known
+		c.add(CodeUnknownAttachment, "attachment", i18n.FoundAttachmentSeveral, apierr.Values{"names": known})
+		return
 	}
-	return fmt.Sprintf("the scenario has no attachment %q; it has %s", c.binding.Attachment, known)
+	c.add(CodeUnknownAttachment, "attachment", i18n.FoundAttachmentUnknown,
+		apierr.Values{"name": c.binding.Attachment, "names": known})
 }
 
 func (c *scenarioCompiler) validateBindingMode() {
@@ -132,7 +142,7 @@ func (c *scenarioCompiler) validateBindingMode() {
 		// No policy can approve an unset mode, so a policy denial here would
 		// blame the operator for a binding the caller never gave.
 		c.add(CodeInvalidAttachmentMode, "mode",
-			"attachment mode is required: direct, access, or trunk (access and trunk also take a VLAN)")
+			i18n.FoundAttachmentModeMissing, nil)
 		return
 	}
 	if !c.binding.PolicyApproved {
@@ -141,18 +151,28 @@ func (c *scenarioCompiler) validateBindingMode() {
 	switch c.binding.Mode {
 	case ModeDirect:
 		if c.binding.AccessVLAN != 0 {
-			c.add(CodeInvalidAccessVLAN, "accessVlan", "direct mode does not use an access VLAN")
+			c.add(CodeInvalidAccessVLAN, "accessVlan", i18n.FoundAccessVLANUnused, nil)
 		}
 	case ModeAccess:
-		if c.binding.AccessVLAN < 1 || c.binding.AccessVLAN > 4094 {
-			c.add(CodeInvalidAccessVLAN, "accessVlan", "access VLAN must be between 1 and 4094")
+		if c.binding.AccessVLAN < minVLAN || c.binding.AccessVLAN > maxVLAN {
+			c.add(
+				CodeInvalidAccessVLAN,
+				"accessVlan",
+				i18n.FoundAccessVLANOutOfRange,
+				apierr.Values{"min": minVLAN, "max": maxVLAN},
+			)
 		}
 	case ModeTrunk:
-		if c.binding.AccessVLAN < 1 || c.binding.AccessVLAN > 4094 {
-			c.add(CodeInvalidAccessVLAN, "accessVlan", "trunk VLAN must be between 1 and 4094")
+		if c.binding.AccessVLAN < minVLAN || c.binding.AccessVLAN > maxVLAN {
+			c.add(
+				CodeInvalidAccessVLAN,
+				"accessVlan",
+				i18n.FoundTrunkVLANOutOfRange,
+				apierr.Values{"min": minVLAN, "max": maxVLAN},
+			)
 		}
 	default:
-		c.add(CodeInvalidAttachmentMode, "mode", "mode must be direct, access, or trunk")
+		c.add(CodeInvalidAttachmentMode, "mode", i18n.FoundAttachmentModeUnknown, nil)
 	}
 }
 
@@ -204,18 +224,18 @@ func (c *scenarioCompiler) compileNetworks() {
 		field := fmt.Sprintf("networks[%d]", i)
 		prefix, err := parseCanonicalPrefix(source.Subnet)
 		if err != nil {
-			c.add(CodeInvalidNetwork, field+".subnet", err.Error())
+			c.addProblem(CodeInvalidNetwork, field+".subnet", err)
 			continue
 		}
 		if _, exists := c.networks[source.Name]; exists {
-			c.add(CodeDuplicateNetwork, field+".name", "network name must be unique")
+			c.add(CodeDuplicateNetwork, field+".name", i18n.FoundNetworkNameTwice, nil)
 			continue
 		}
-		if source.VirtualVLAN < 0 || source.VirtualVLAN > 4094 {
+		if source.VirtualVLAN < 0 || source.VirtualVLAN > maxVLAN {
 			c.add(
 				CodeInvalidVirtualVLAN,
 				field+".virtual_vlan",
-				"virtual VLAN must be between 1 and 4094",
+				i18n.FoundVirtualVLANOutOfRange, apierr.Values{"min": minVLAN, "max": maxVLAN},
 			)
 			continue
 		}
@@ -240,7 +260,7 @@ func (c *scenarioCompiler) compileSubnetV6(field, value string) (netip.Prefix, b
 	}
 	prefix, err := parseCanonicalPrefixV6(value)
 	if err != nil {
-		c.add(CodeInvalidNetwork, field+".subnet_v6", err.Error())
+		c.addProblem(CodeInvalidNetwork, field+".subnet_v6", err)
 		return netip.Prefix{}, false
 	}
 	return prefix, true
@@ -249,11 +269,11 @@ func (c *scenarioCompiler) compileSubnetV6(field, value string) (netip.Prefix, b
 func (c *scenarioCompiler) checkOverlap(field string, candidate Network) {
 	for _, network := range c.report.Topology.Networks {
 		if network.Prefix.Overlaps(candidate.Prefix) {
-			c.add(CodeOverlappingNetworks, field+".subnet", "network prefixes must not overlap")
+			c.add(CodeOverlappingNetworks, field+".subnet", i18n.FoundNetworksOverlap, nil)
 			return
 		}
 		if network.PrefixV6.IsValid() && network.PrefixV6.Overlaps(candidate.PrefixV6) {
-			c.add(CodeOverlappingNetworks, field+".subnet_v6", "network prefixes must not overlap")
+			c.add(CodeOverlappingNetworks, field+".subnet_v6", i18n.FoundNetworksOverlap, nil)
 			return
 		}
 	}
@@ -280,7 +300,7 @@ func (c *scenarioCompiler) validateAttachmentNetwork() {
 		return
 	}
 	if _, exists := c.networks[name]; !exists {
-		c.add(CodeUnknownNetwork, "attachment", "attachment references an unknown network")
+		c.add(CodeUnknownNetwork, "attachment", i18n.FoundAttachmentNetworkUnknown, nil)
 	}
 }
 
@@ -295,7 +315,7 @@ func (c *scenarioCompiler) compileDevices() {
 			c.add(
 				CodeDuplicateDevice,
 				fmt.Sprintf("devices[%d].name", i),
-				"device name must be unique",
+				i18n.FoundDeviceNameNotUnique, nil,
 			)
 			continue
 		}
@@ -314,19 +334,31 @@ func (c *scenarioCompiler) compileDevices() {
 	c.compileRelayedDHCP(interfacesByDevice)
 }
 
-func (c *scenarioCompiler) add(code DiagnosticCode, field, message string) {
-	c.report.Diagnostics = append(c.report.Diagnostics, Diagnostic{
-		Code: code, Field: field, Message: message,
-	})
+func (c *scenarioCompiler) add(code DiagnosticCode, field string, finding i18n.Finding, values apierr.Values) {
+	c.addProblem(code, field, finding.Err(nil, values))
+}
+
+func (c *scenarioCompiler) addProblem(code DiagnosticCode, field string, err error) {
+	c.report.Diagnostics = append(c.report.Diagnostics, newDiagnostic(code, field, err))
+}
+
+// newDiagnostic is what err says about field, with its text when err was made of a
+// finding.
+func newDiagnostic(code DiagnosticCode, field string, err error) Diagnostic {
+	diagnostic := Diagnostic{Code: code, Field: field, Message: err.Error()}
+	if finding, ok := i18n.FindingOf(err, field); ok {
+		diagnostic.Text = finding.Text.Wire()
+	}
+	return diagnostic
 }
 
 func parseCanonicalPrefix(value string) (netip.Prefix, error) {
 	prefix, err := netip.ParsePrefix(value)
 	if err != nil || !prefix.Addr().Is4() {
-		return netip.Prefix{}, errors.New("must be an IPv4 prefix")
+		return netip.Prefix{}, i18n.FoundPrefixNotIPv4.Err(nil, nil)
 	}
 	if prefix != prefix.Masked() {
-		return netip.Prefix{}, errors.New("prefix must use its network address")
+		return netip.Prefix{}, i18n.FoundPrefixNotNetworkAddress.Err(nil, nil)
 	}
 	return prefix, nil
 }
@@ -337,16 +369,16 @@ func parseCanonicalPrefix(value string) (netip.Prefix, error) {
 func parseCanonicalPrefixV6(value string) (netip.Prefix, error) {
 	prefix, err := netip.ParsePrefix(value)
 	if err != nil || !prefix.Addr().Is6() || prefix.Addr().Is4In6() {
-		return netip.Prefix{}, errors.New("must be an IPv6 prefix")
+		return netip.Prefix{}, i18n.FoundPrefixNotIPv6.Err(nil, nil)
 	}
 	if prefix != prefix.Masked() {
-		return netip.Prefix{}, errors.New("prefix must use its network address")
+		return netip.Prefix{}, i18n.FoundPrefixNotNetworkAddress.Err(nil, nil)
 	}
 	if prefix.IsSingleIP() {
-		return netip.Prefix{}, errors.New("prefix must be shorter than /128")
+		return netip.Prefix{}, i18n.FoundPrefixSingleAddress.Err(nil, nil)
 	}
 	if !prefix.Addr().IsGlobalUnicast() {
-		return netip.Prefix{}, errors.New("prefix must be global or unique-local unicast")
+		return netip.Prefix{}, i18n.FoundPrefixNotUnicast.Err(nil, nil)
 	}
 	return prefix, nil
 }

@@ -22,6 +22,7 @@ func Validate(cfg *config.Config, file string) *config.ListError {
 	for _, diagnostic := range CompileConfig(cfg).Diagnostics {
 		finding := config.NewConfigError(file, diagnostic.Field, diagnostic.Message)
 		finding.Code = string(diagnostic.Code)
+		finding.Text = diagnostic.Text
 		result.Add(finding)
 	}
 	return result
