@@ -75,6 +75,7 @@ case "$verb" in
     case "$(cat "$state/loaded/$job")" in
       running) printf '\tstate = running\n\tpid = 42\n\tlast exit code = (never exited)\n' ;;
       idle) printf '\tstate = not running\n\tlast exit code = 0\n' ;;
+      unclear) echo 'Could not print the service' >&2 ;;
       failed) printf '\tstate = spawn scheduled\n\tlast exit code = 1\n' ;;
     esac
     ;;
@@ -217,6 +218,22 @@ echo running >"$TEST_ROOT/launchd/loaded/com.niac.update-boot"
 TEST_UPDATER=yes upgrade
 expect com.niac.update-boot running enabled
 ! grep -x 'bootout com.niac.update-boot' "$TEST_ROOT/launchd/calls" >/dev/null || {
+  echo "FAIL $name" >&2
+  failures=$((failures + 1))
+}
+
+name="the job that finishes an update is not unloaded if launchd does not say that it is idle"
+for state in unclear failed; do
+  installed
+  echo "$state" >"$TEST_ROOT/launchd/loaded/com.niac.update-boot"
+  TEST_UPDATER=yes upgrade
+  expect com.niac.update-boot "$state" enabled
+done
+
+name="no package script unloads the job that installs an update"
+installed
+upgrade
+! grep -x 'bootout com.niac.update' "$TEST_ROOT/launchd/calls" >/dev/null || {
   echo "FAIL $name" >&2
   failures=$((failures + 1))
 }
