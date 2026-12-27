@@ -13,6 +13,7 @@ import (
 	"testing"
 
 	"github.com/MustardSeedNetworks/roots/pkg/apierr"
+	"github.com/MustardSeedNetworks/roots/pkg/csrf"
 
 	captureengine "github.com/MustardSeedNetworks/niac-go/internal/capture"
 	"github.com/MustardSeedNetworks/niac-go/internal/i18n"
@@ -152,23 +153,41 @@ func TestErrorFuncKeepsTheMiddlewareStatus(t *testing.T) {
 		code      string
 		wantCode  apierr.Code
 		wantField string
+		wantText  string
 	}{
-		{"method gate stays 405", http.StatusMethodNotAllowed, "method_not_allowed", apierr.InvalidInput, ""},
-		{"body cap stays 413", http.StatusRequestEntityTooLarge, "request_too_large", apierr.InvalidInput, ""},
-		{"scope refusal", http.StatusForbidden, "forbidden", apierr.PermissionDenied, ""},
+		{
+			"method gate stays 405",
+			http.StatusMethodNotAllowed,
+			"method_not_allowed",
+			apierr.InvalidInput,
+			"",
+			"method_not_allowed",
+		},
+		{
+			"another origin",
+			http.StatusForbidden,
+			"cors_origin_refused",
+			apierr.PermissionDenied,
+			"",
+			"cors_origin_refused",
+		},
+		{"body cap stays 413", http.StatusRequestEntityTooLarge, "request_too_large", apierr.InvalidInput, "", ""},
+		{"scope refusal", http.StatusForbidden, "forbidden", apierr.PermissionDenied, "", ""},
 		{
 			"stale CSRF token names the header",
 			http.StatusForbidden,
 			"csrf_token_invalid",
 			apierr.PermissionDenied,
-			csrfHeader,
+			csrf.HeaderName,
+			"csrf_token_invalid",
 		},
 		{
 			"missing CSRF token names the header",
 			http.StatusForbidden,
 			"csrf_token_missing",
 			apierr.PermissionDenied,
-			csrfHeader,
+			csrf.HeaderName,
+			"csrf_token_missing",
 		},
 	}
 	for _, tt := range tests {
@@ -183,6 +202,13 @@ func TestErrorFuncKeepsTheMiddlewareStatus(t *testing.T) {
 			body := decodeAPIError(t, rec)
 			if body.Code != tt.wantCode || body.Field != tt.wantField {
 				t.Errorf("body = %+v, want code %q field %q", body, tt.wantCode, tt.wantField)
+			}
+			text := ""
+			if body.Text != nil {
+				text = body.Text.Code
+			}
+			if text != tt.wantText {
+				t.Errorf("text code = %q, want %q", text, tt.wantText)
 			}
 			if !strings.Contains(logs.String(), tt.code) {
 				t.Errorf("log lacks the middleware code %q: %s", tt.code, logs.String())
