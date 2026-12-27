@@ -1,7 +1,6 @@
 import { ButtonLink } from '@mustardseednetworks/ui-shared/Button';
 import { Card } from '@mustardseednetworks/ui-shared/Card';
 import { CategoryChip } from '@mustardseednetworks/ui-shared/CategoryChip';
-import { ConfirmDialog } from '@mustardseednetworks/ui-shared/ConfirmDialog';
 import type { RollupState } from '@mustardseednetworks/ui-shared/StatusRollup';
 import type { TFunction } from 'i18next';
 import {
@@ -19,6 +18,7 @@ import {
 import { memo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { ErrorType, SimulationStatus } from '../api/types';
+import { EndSessionDialog } from '../components/simulation/EndSessionDialog';
 import { StartPanel } from '../components/simulation/StartPanel';
 import { iconSizes } from '../constants/sizes';
 import { useAppContext, useAppState } from '../contexts/AppContext';
@@ -26,7 +26,6 @@ import { useSimulationStatus } from '../hooks/useSimulationStatus';
 import { useStopSimulation } from '../hooks/useStopSimulation';
 import { ActionButton } from '../ui/ActionButton';
 import { ActionFailure } from '../ui/ActionFailure';
-import { useDialogLabels } from '../ui/dialogLabels';
 import { linkTo } from '../ui/linkTo';
 import { StatusRollup } from '../ui/StatusRollup';
 import { AccentLink, H2 } from '../ui/Typography';
@@ -76,7 +75,6 @@ const quickActions = [
  */
 export function DashboardPage() {
   const { t } = useTranslation('pages');
-  const dialogLabels = useDialogLabels();
   const { data: history } = useAppState('history');
   const { data: errorInfo } = useAppState('errorTypes');
   const { data: simStatus, loading: simLoading } = useSimulationStatus();
@@ -138,14 +136,12 @@ export function DashboardPage() {
               <ActionButton
                 action="stop"
                 variant="destructive"
-                disabled={stop.stopping}
-                onClick={() => stop.request(running)}
+                disabled={stop.ending}
+                onClick={() => void stop.request(running)}
                 data-testid="dashboard-stop-simulation"
                 icon={<Square className={iconSizes.md} />}
               >
-                {stop.stopping
-                  ? t('runtime.running.stoppingLabel')
-                  : t('runtime.running.stopButton')}
+                {stop.ending ? t('runtime.running.stoppingLabel') : t('runtime.running.stopButton')}
               </ActionButton>
               <ButtonLink
                 variant="secondary"
@@ -282,15 +278,17 @@ export function DashboardPage() {
           </Card>
         )}
       </div>
-      <ConfirmDialog
-        {...dialogLabels}
-        open={stop.pending !== null}
-        onConfirm={() => void stop.confirm()}
+      <EndSessionDialog
+        kind="stop"
+        pending={stop.pending}
+        ending={stop.ending}
+        saveFailure={stop.saveFailure}
+        onConfirm={stop.confirm}
         onCancel={stop.cancel}
         title={t('runtime.stopConfirmTitle')}
         message={t('runtime.stopConfirmMessage', {
-          count: stop.pending?.deviceCount ?? 0,
-          iface: stop.pending?.interface ?? '',
+          count: stop.pending?.target.deviceCount ?? 0,
+          iface: stop.pending?.target.interface ?? '',
         })}
         confirmLabel={t('runtime.stopConfirmLabel')}
       />

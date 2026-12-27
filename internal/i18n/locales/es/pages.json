@@ -193,13 +193,13 @@
     "daemonModeWarning": "Modo daemon no detectado",
     "noUsableInterfaces": "Sin interfaces utilizables",
     "recovery": {
-      "title": "Escenarios guardados que no se reiniciaron",
-      "help": "El daemon no pudo restaurarlos tras su último reinicio. Aún puede iniciar cualquier otro escenario. El registro guardado se conserva y se reintenta en cada reinicio hasta que lo olvide.",
+      "title": "Simulaciones que no se reiniciaron",
+      "help": "El daemon no pudo restaurarlas tras su último reinicio. Aún puede iniciar cualquier otro escenario. El registro guardado se conserva y se reintenta en cada reinicio hasta que lo olvide.",
       "session": "{{session}} en {{interface}}",
       "forget": "Olvidar",
-      "forgetLabel": "Olvidar el escenario guardado {{session}}",
-      "confirmTitle": "¿Olvidar el escenario guardado?",
-      "confirmMessage": "El escenario {{session}} ya no se restaurará cuando el daemon se reinicie. Esta acción no se puede deshacer."
+      "forgetLabel": "Olvidar la simulación {{session}}",
+      "confirmTitle": "¿Olvidar esta simulación?",
+      "confirmMessage": "La simulación {{session}} ya no se restaurará cuando el daemon se reinicie. Esta acción no se puede deshacer."
     },
     "stopConfirmTitle": "¿Detener la simulación?",
     "stopConfirmLabel": "Detener",
@@ -366,7 +366,23 @@
     "stopConfirmMessage_one": "El dispositivo simulado deja {{iface}} y un equipo de prueba allí deja de verlo. Puede volver a iniciar en cualquier momento.",
     "stopConfirmMessage_other": "Los {{count}} dispositivos simulados dejan {{iface}} y un equipo de prueba allí deja de verlos. Puede volver a iniciar en cualquier momento.",
     "browseScenarios": "Ver todos los escenarios, o iniciar un archivo de este equipo",
-    "interfaceWireless": "Wi-Fi"
+    "interfaceWireless": "Wi-Fi",
+    "unsaved": {
+      "changedSinceSaved": "El escenario cambió después de guardarse. Guárdelo de nuevo con otro nombre.",
+      "forget": {
+        "discard": "Olvidar sin guardar",
+        "message": "Este escenario no está guardado en ningún lugar. Si lo olvida sin guardarlo, se perderá con todos los cambios que hizo.",
+        "save": "Guardar y olvidar",
+        "title": "¿Guardar este escenario antes de olvidarlo?"
+      },
+      "nameLabel": "Nombre del escenario",
+      "stop": {
+        "discard": "Detener sin guardar",
+        "message": "Este escenario no está guardado en ningún lugar. Si detiene la simulación sin guardarlo, se perderá con todos los cambios que hizo.",
+        "save": "Guardar y detener",
+        "title": "¿Guardar este escenario antes de detener la simulación?"
+      }
+    }
   },
   "newSimWizard": {
     "status": {
@@ -480,7 +496,7 @@
     "finish": {
       "draftLabel": "Del borrador {{name}}",
       "gotoRuntime": "Ir a Simulación",
-      "help": "La simulación se inició desde el borrador validado. El borrador guardado permanece disponible para futuras ediciones.",
+      "help": "La simulación se inició a partir del borrador validado. Para conservar el escenario, guárdelo al detenerla.",
       "sessionLabel": "Sesión: {{id}}",
       "title": "Todo listo"
     },

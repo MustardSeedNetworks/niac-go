@@ -7,9 +7,17 @@ import '../../i18n';
 import { renderWithToasts } from '@mustardseednetworks/ui-shared/test/renderWithToasts';
 import { SavedSessionRecoveryCard } from './SavedSessionRecoveryCard';
 
-const forgetSavedSession = vi.fn<(sessionId: string) => Promise<{ status: string }>>();
+const forgetSavedSession =
+  vi.fn<(sessionId: string, discard: boolean) => Promise<{ status: string }>>();
+const fetchSimulationUnsaved = vi.fn<(sessionId: string) => Promise<{ unsaved: boolean }>>();
+const saveSessionScenario = vi.fn<(name: string, sessionId: string) => Promise<void>>();
 vi.mock('../../api/client', () => ({
-  forgetSavedSession: (sessionId: string) => forgetSavedSession(sessionId),
+  forgetSavedSession: (sessionId: string, discard: boolean) =>
+    forgetSavedSession(sessionId, discard),
+  fetchSimulationUnsaved: (sessionId: string) => fetchSimulationUnsaved(sessionId),
+}));
+vi.mock('../../api/library-client', () => ({
+  saveSessionScenario: (name: string, sessionId: string) => saveSessionScenario(name, sessionId),
 }));
 
 let permission: { disabled: boolean; title?: string } = { disabled: false };
@@ -30,6 +38,8 @@ const failed: SimulationRecovery = {
 describe('SavedSessionRecoveryCard', () => {
   beforeEach(() => {
     forgetSavedSession.mockReset();
+    fetchSimulationUnsaved.mockReset().mockResolvedValue({ unsaved: false });
+    saveSessionScenario.mockReset().mockResolvedValue();
     permission = { disabled: false };
   });
 
@@ -61,8 +71,29 @@ describe('SavedSessionRecoveryCard', () => {
     expect(forgetSavedSession).not.toHaveBeenCalled();
     await user.click(await screen.findByRole('button', { name: 'Forget' }));
 
-    await waitFor(() => expect(forgetSavedSession).toHaveBeenCalledExactlyOnceWith('modern'));
+    await waitFor(() =>
+      expect(forgetSavedSession).toHaveBeenCalledExactlyOnceWith('modern', false),
+    );
     await waitFor(() => expect(onForgotten).toHaveBeenCalledOnce());
+  });
+
+  it('offers to save a scenario that is saved nowhere, and forgets it after that', async () => {
+    const user = userEvent.setup();
+    const onForgotten = vi.fn();
+    fetchSimulationUnsaved.mockResolvedValue({ unsaved: true });
+    forgetSavedSession.mockResolvedValue({ status: 'forgotten' });
+    renderWithToasts(<SavedSessionRecoveryCard recovery={failed} onForgotten={onForgotten} />);
+
+    await user.click(screen.getByTestId('forget-saved-session-modern'));
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Save this scenario before you forget it?',
+    });
+    await user.type(within(dialog).getByLabelText('Scenario name'), 'kept');
+    await user.click(within(dialog).getByRole('button', { name: 'Save and forget' }));
+
+    await waitFor(() => expect(onForgotten).toHaveBeenCalledOnce());
+    expect(saveSessionScenario).toHaveBeenCalledExactlyOnceWith('kept', 'modern');
+    expect(forgetSavedSession).toHaveBeenCalledExactlyOnceWith('modern', false);
   });
 
   it('cancel leaves the session alone', async () => {

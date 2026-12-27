@@ -56,6 +56,7 @@ vi.mock('../api/client', async (importOriginal) => {
     preflightSimulation: (request: SimulationPreflightRequest) => preflightSimulation(request),
     startSimulation: (request: SimulationRequest) => startSimulation(request),
     stopSimulation: (sessionId?: string) => stopSimulation(sessionId),
+    fetchSimulationUnsaved: () => Promise.resolve({ unsaved: false }),
   };
 });
 

@@ -463,7 +463,7 @@
     },
     "runtime": {
       "block0": {
-        "text": "Inicie, detenga e inspeccione la simulación. Elija una interfaz de red y una configuración YAML; el servicio creará los perfiles de dispositivo solicitados en esa interfaz."
+        "text": "Inicie, detenga e inspeccione la simulación. Elija una interfaz de red y una configuración YAML; el servicio creará los perfiles de dispositivo solicitados en esa interfaz. Si el escenario no está guardado en ningún lugar, NIAC le ofrece guardarlo antes de detener la simulación."
       },
       "block1": {
         "text": "Consejos"
