@@ -51,19 +51,30 @@ func TestStartSimulationE2EDryRunDoesNotOpenInterface(t *testing.T) {
 	}
 }
 
-func TestScenarioPacksStartInRuntime(t *testing.T) {
-	t.Setenv(e2eDryRunEnv, "1")
-
-	for _, pack := range scenario.Packs() {
-		t.Run(pack.ID, func(t *testing.T) {
-			preflightAndStartPack(t, pack)
+// TestShippedPacks runs every check that walks all the shipped packs over one
+// generation of each: under the race detector a generation takes seconds. A pack's
+// checks have nothing in common with another's, so the packs run at once.
+func TestShippedPacks(t *testing.T) {
+	exampleTestHost(t)
+	d := newExampleTestDaemon(t)
+	for name, check := range map[string]func(*testing.T, *Daemon, scenario.Pack){
+		"attachments match the generated pack": checkPackAttachments,
+		"start in the runtime":                 preflightAndStartPack,
+	} {
+		t.Run(name, func(t *testing.T) {
+			for _, pack := range scenario.Packs() {
+				t.Run(pack.ID, func(t *testing.T) {
+					t.Parallel()
+					check(t, d, pack)
+				})
+			}
 		})
 	}
 }
 
-// Generate each pack once for discovery, preflight, and start while keeping
-// their real parsing boundaries; duplicate generation dominates race-test cost.
-func preflightAndStartPack(t *testing.T, pack scenario.Pack) {
+// preflightAndStartPack hands a daemon of its own the pack that generated holds, for
+// discovery, preflight, and start, each with its real parsing boundary.
+func preflightAndStartPack(t *testing.T, generated *Daemon, pack scenario.Pack) {
 	t.Helper()
 	const interfaceName = "missing-e2e-interface"
 	d, err := NewDaemon(Config{
@@ -77,16 +88,16 @@ func preflightAndStartPack(t *testing.T, pack scenario.Pack) {
 	}
 	d.apiServer = api.NewServer(api.ServerConfig{})
 
-	result, err := scenario.Generate(pack.Request)
+	document, err := generated.examples.Content(pack.ID)
 	if err != nil {
-		t.Fatalf("Generate(): %v", err)
+		t.Fatalf("Content(): %v", err)
 	}
 	req := api.SimulationRequest{
 		Interface:      interfaceName,
 		Attachment:     pack.Request.AttachmentName,
 		AttachmentMode: fabric.ModeAccess,
 		AccessVLAN:     200,
-		ConfigData:     string(result.YAML),
+		ConfigData:     string(document),
 	}
 	attachments, err := d.SimulationAttachments(req)
 	if err != nil {
@@ -110,8 +121,8 @@ func preflightAndStartPack(t *testing.T, pack scenario.Pack) {
 	}
 
 	status := d.GetStatus()
-	if !status.Running || status.DeviceCount != result.Manifest.DeviceCount {
-		t.Fatalf("status = %#v, want running with %d devices", status, result.Manifest.DeviceCount)
+	if !status.Running || status.DeviceCount != pack.Manifest.DeviceCount {
+		t.Fatalf("status = %#v, want running with %d devices", status, pack.Manifest.DeviceCount)
 	}
 	if err = d.StopSimulation(""); err != nil {
 		t.Fatalf("StopSimulation(): %v", err)
