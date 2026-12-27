@@ -302,6 +302,7 @@
       "devicesLabel": "Devices",
       "idle": "No simulation is running",
       "idleBody": "Pick the port your tester plugs into and a scenario below, then press Start.",
+      "moreStarting": "More saved simulations are starting.",
       "noDaemon": "The daemon is not answering",
       "noDaemonBody": "Counters cannot be read without a daemon, so none are shown. Start NIAC in daemon mode to see live state.",
       "running_one": "Simulating {{count}} device on {{iface}}",
@@ -309,6 +310,8 @@
       "runningBody": "A tester plugged into the port on {{iface}} sees them.",
       "runningNamed_one": "{{scenario}}: {{count}} simulated device on {{iface}}",
       "runningNamed_other": "{{scenario}}: {{count}} simulated devices on {{iface}}",
+      "starting": "The saved simulations are starting",
+      "startingBody": "NIAC was restarted. What ran before is coming back; large scenarios can take a minute.",
       "uptimeLabel": "Uptime"
     },
     "status": {
@@ -1090,6 +1093,7 @@
       "idle": "No simulation is running",
       "idleBody": "Pick an interface and a configuration below, then start a run.",
       "ifaceLabel": "Interface",
+      "moreStarting": "More saved simulations are starting.",
       "noDaemon": "NIAC is not running in daemon mode",
       "noDaemonBody": "Simulations are started and stopped by the daemon, so nothing here can report its state until one is running.",
       "running_one": "Simulating {{count}} device on {{iface}}",
@@ -1097,6 +1101,8 @@
       "runningBody": "A tester plugged into the port on {{iface}} sees them.",
       "runningNamed_one": "{{scenario}}: {{count}} simulated device on {{iface}}",
       "runningNamed_other": "{{scenario}}: {{count}} simulated devices on {{iface}}",
+      "starting": "The saved simulations are starting",
+      "startingBody": "NIAC was restarted. What ran before is coming back; large scenarios can take a minute.",
       "uptimeLabel": "Uptime"
     },
     "running": {

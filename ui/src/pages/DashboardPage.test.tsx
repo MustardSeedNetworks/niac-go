@@ -152,6 +152,27 @@ describe('DashboardPage', () => {
     expect(within(now).queryByTestId('now-quiet')).not.toBeInTheDocument();
   });
 
+  it('says that the saved simulations are starting after a restart', async () => {
+    fetchSimulationStatus.mockReset().mockResolvedValue({
+      running: false,
+      deviceCount: 0,
+      uptimeSeconds: 0,
+      recovery: { state: 'starting', message: '', attemptedAt: '' },
+    });
+    renderDashboard();
+    expect(await screen.findByText('The saved simulations are starting')).toBeInTheDocument();
+  });
+
+  it('says that more saved simulations are starting while one already runs', async () => {
+    const status = await fetchSimulationStatus();
+    fetchSimulationStatus.mockReset().mockResolvedValue({
+      ...status,
+      recovery: { state: 'starting', message: '', attemptedAt: '' },
+    });
+    renderDashboard();
+    expect(await screen.findByText(/More saved simulations are starting\.$/)).toBeInTheDocument();
+  });
+
   it('says to plug a tester in when nothing has arrived yet', async () => {
     fetchStats.mockReset().mockResolvedValue({
       ...stats,

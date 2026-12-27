@@ -1,14 +1,20 @@
 package main
 
 import (
+	"encoding/json"
 	"errors"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/MustardSeedNetworks/roots/pkg/update"
 
+	"github.com/MustardSeedNetworks/niac-go/internal/api"
 	"github.com/MustardSeedNetworks/niac-go/internal/cliclient"
 )
 
@@ -105,7 +111,7 @@ func TestOutputSuccessText(t *testing.T) {
 		PacketsRX:   10000,
 		PacketsTX:   20000,
 	}
-	outputSuccess(status, nil, false)
+	outputSuccess(statusResult{status: status}, false)
 }
 
 func TestOutputSuccessJSON(t *testing.T) {
@@ -124,7 +130,7 @@ func TestOutputSuccessJSON(t *testing.T) {
 		PacketsRX:   10000,
 		PacketsTX:   20000,
 	}
-	outputSuccess(status, nil, true)
+	outputSuccess(statusResult{status: status}, true)
 }
 
 func TestPrintHumanStatus(t *testing.T) {
@@ -205,5 +211,40 @@ func TestStatusNamesADegradedScenario(t *testing.T) {
 	result.sessions = nil
 	if out := captureStdout(t, func() { outputResult(result, true) }); strings.Contains(out, "degraded") {
 		t.Errorf("a healthy scenario:\n%s", out)
+	}
+}
+
+// A script that starts a simulation when none runs must not do so while the
+// saved ones are still starting after a restart.
+func TestStatusSaysThatSavedSimulationsAreStarting(t *testing.T) {
+	const message = "2 saved simulations are starting again after a restart of NIAC."
+	var running atomic.Bool
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/api/v1/runtime" {
+			fmt.Fprintf(w, `{"running":%t}`, running.Load())
+			return
+		}
+		fmt.Fprintf(w, `{"recovery":{"state":%q,"message":%q}}`, api.RecoveryStarting, message)
+	}))
+	defer server.Close()
+
+	for _, up := range []bool{false, true} {
+		running.Store(up)
+		result := checkStatus(t.Context(), &statusOptions{api: server.URL})
+		if result.exitCode != exitCodeSuccess {
+			t.Fatalf("running %v: exit code %d, error %v", up, result.exitCode, result.err)
+		}
+		text := captureStdout(t, func() { outputResult(result, false) })
+		if !strings.Contains(text, message) || strings.Contains(text, "STARTING") == up {
+			t.Errorf("running %v:\n%s", up, text)
+		}
+		var fields map[string]any
+		out := captureStdout(t, func() { outputResult(result, true) })
+		if err := json.Unmarshal([]byte(out), &fields); err != nil {
+			t.Fatal(err)
+		}
+		if fields["running"] != up || fields["starting"] != true {
+			t.Errorf("JSON = %v, want running %v and starting", fields, up)
+		}
 	}
 }

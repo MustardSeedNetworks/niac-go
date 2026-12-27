@@ -37,16 +37,33 @@ type Session struct {
 	DegradedReason string `json:"degradedReason,omitempty"`
 }
 
-type simulationState struct {
+// Simulations is what the daemon runs, and what it is bringing back.
+type Simulations struct {
 	Sessions []Session `json:"sessions"`
+	Recovery *struct {
+		State   string `json:"state"`
+		Message string `json:"message"`
+	} `json:"recovery"`
+}
+
+// Starting says which saved scenarios are still starting after a restart. It is
+// empty when none is.
+func (s Simulations) Starting() string {
+	if s.Recovery == nil || s.Recovery.State != "starting" {
+		return ""
+	}
+	return s.Recovery.Message
+}
+
+// Simulations reads the scenarios the daemon is running or bringing back.
+func (c *Client) Simulations(ctx context.Context) (Simulations, error) {
+	var state Simulations
+	err := c.get(ctx, "/api/v1/simulation", &state)
+	return state, err
 }
 
 // Sessions lists the scenarios the daemon is running.
 func (c *Client) Sessions(ctx context.Context) ([]Session, error) {
-	var state simulationState
-	if err := c.get(ctx, "/api/v1/simulation", &state); err != nil {
-		return nil, err
-	}
-
-	return state.Sessions, nil
+	state, err := c.Simulations(ctx)
+	return state.Sessions, err
 }

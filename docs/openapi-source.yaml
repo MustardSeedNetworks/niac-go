@@ -538,6 +538,12 @@ operations:
     tags: [Simulation]
   GET /api/v1/simulation:
     summary: Simulation status
+    description: >
+      After a restart the daemon answers before the saved sessions run again.
+      Until they do, `recovery.state` is `starting` and a session that is not
+      back yet is missing from `sessions`; a request that starts, stops or
+      changes a session waits. Afterwards the state is `recovered` or `failed`,
+      and `recovery.failed` names each session that did not come back.
     tags: [Simulation]
   PUT /api/v1/simulation:
     summary: Select the active simulation
