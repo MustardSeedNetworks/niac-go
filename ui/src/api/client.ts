@@ -376,8 +376,10 @@ export const stopSimulation = (sessionId?: string, discardUnsaved = false) =>
     method: 'DELETE',
   });
 /** Whether ending the session would delete the only copy of its scenario. */
-export const fetchSimulationUnsaved = (sessionId?: string) =>
-  request<{ unsaved: boolean }>(`/api/v1/simulation/unsaved${endSessionQuery(sessionId, false)}`);
+export const fetchSimulationUnsaved = (sessionId?: string) => {
+  const query = endSessionQuery(sessionId, false);
+  return request<{ unsaved: boolean }>(`/api/v1/simulation/unsaved${query}`);
+};
 
 function endSessionQuery(sessionId: string | undefined, discardUnsaved: boolean): string {
   const query = new URLSearchParams();

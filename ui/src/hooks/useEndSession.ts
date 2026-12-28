@@ -2,6 +2,7 @@ import { useCallback, useRef, useState } from 'react';
 import { fetchSimulationUnsaved } from '../api/client';
 import { isApiError } from '../api/errors';
 import { saveSessionScenario } from '../api/library-client';
+import { reportError } from '../utils/error-reporter';
 import { useActionFailure } from './useActionFailure';
 
 /** What becomes of a scenario that is saved nowhere: a new name for it, or nothing. */
@@ -49,8 +50,9 @@ export function useEndSession<T>({ idOf, end, refusal, onEnded }: EndSessionOpti
       let unsaved = false;
       try {
         unsaved = (await fetchSimulationUnsaved(idOf(target))).unsaved;
-      } catch {
-        // Ending the session asks the daemon again and shows what is wrong.
+      } catch (err) {
+        // Nothing is lost: the daemon still refuses to end an unsaved one, and says so then.
+        reportError(err, 'simulation-unsaved');
       }
       if (thisRequest === lastRequest.current) {
         setPending({ target, unsaved, changedSinceSaved: false });
