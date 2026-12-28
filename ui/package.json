@@ -73,7 +73,7 @@
   "devDependencies": {
     "@biomejs/biome": "2.6.10",
     "@chromatic-com/storybook": "5.6.1",
-    "@playwright/test": "1.65.2",
+    "@playwright/test": "1.66.1",
     "@storybook/addon-a11y": "11.0.7",
     "@storybook/addon-docs": "11.0.7",
     "@storybook/addon-onboarding": "11.0.7",
@@ -92,7 +92,7 @@
     "axe-core": "4.14.1",
     "i18next-cli": "1.99.2",
     "jsdom": "31.3.0",
-    "playwright": "1.65.2",
+    "playwright": "1.66.1",
     "rollup-plugin-visualizer": "7.3.0",
     "storybook": "11.0.7",
     "typescript": "7.0.2",
