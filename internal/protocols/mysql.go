@@ -18,7 +18,7 @@ const (
 	mysqlProtocol   = 10
 	mysqlVersion    = "8.0.40"
 	mysqlPlugin     = "caching_sha2_password"
-	mysqlCharset    = 0xFF // utf8mb4_0900_ai_ci
+	mysqlCharset    = 0xFF // MySQL 8.0's default collation
 	mysqlAutocommit = 0x0002
 	mysqlSaltSize   = 20
 	mysqlSaltFirst  = 8  // the part of the salt before the capabilities
