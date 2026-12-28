@@ -402,4 +402,4 @@ release:
   mode: keep-existing
 
 snapshot:
-  version_template: "0.0.0-dryrun-{{ .ShortCommit }}"
+  version_template: "0.165.0"
