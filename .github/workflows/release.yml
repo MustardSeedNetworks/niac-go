@@ -389,7 +389,7 @@ jobs:
         run: |
           set -euo pipefail
           if [ "${DRY_RUN}" = "true" ]; then
-            version="0.165.0"
+            version="0.166.0"
           else
             version="${REF_NAME#v}"
           fi
@@ -669,7 +669,7 @@ jobs:
         run: |
           set -euo pipefail
           if [ "${DRY_RUN}" = "true" ]; then
-            version="0.165.0"
+            version="0.166.0"
           else
             version="${REF_NAME#v}"
           fi
