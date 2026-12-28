@@ -71,7 +71,7 @@
     "zustand": "5.1.0"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.6.10",
+    "@biomejs/biome": "2.6.11",
     "@chromatic-com/storybook": "5.6.1",
     "@playwright/test": "1.65.2",
     "@storybook/addon-a11y": "11.0.7",
@@ -83,8 +83,8 @@
     "@testing-library/jest-dom": "8.0.0",
     "@testing-library/react": "16.3.3",
     "@testing-library/user-event": "14.6.15",
-    "@types/node": "26.6.11",
-    "@types/react": "19.3.3",
+    "@types/node": "26.6.12",
+    "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
     "@vitejs/plugin-react": "6.3.1",
     "@vitest/browser-playwright": "5.1.2",
@@ -95,8 +95,8 @@
     "playwright": "1.65.2",
     "rollup-plugin-visualizer": "7.3.0",
     "storybook": "11.0.7",
-    "typescript": "7.0.2",
-    "vite": "8.4.2",
+    "typescript": "7.1.2",
+    "vite": "8.4.5",
     "vitest": "5.1.2"
   },
   "packageManager": "npm@12.2.3",
