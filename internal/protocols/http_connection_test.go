@@ -3,6 +3,7 @@ package protocols
 import (
 	"bufio"
 	"bytes"
+	"crypto/tls"
 	"io"
 	"net"
 	"net/http"
@@ -16,6 +17,7 @@ import (
 	"github.com/gopacket/gopacket/layers"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/config"
+	"github.com/MustardSeedNetworks/niac-go/internal/converter"
 	"github.com/MustardSeedNetworks/niac-go/internal/logging"
 )
 
@@ -96,19 +98,11 @@ func TestWebAnswersHeadWithoutABody(t *testing.T) {
 	}
 }
 
-// A page longer than one frame arrives whole, in segments the client takes.
-func TestLongWebPageRespectsTheClientsWindow(t *testing.T) {
-	const size, window = 200_000, 3000
-	stack := webStack(t, size)
-	client := webClient(t, stack, webServerV4)
-	client.window.Store(window)
-	if _, err := io.WriteString(client, "GET /long HTTP/1.1\r\nHost: x\r\n\r\n"); err != nil {
-		t.Fatal(err)
-	}
-	// Nothing is acknowledged yet, so no more than the window may be on its way.
-	time.Sleep(50 * time.Millisecond)
-	inFlight := 0
+// takeQueuedPayload empties the send queue and counts the payload in it.
+func takeQueuedPayload(t *testing.T, stack *Stack) ([]*Packet, int) {
+	t.Helper()
 	var held []*Packet
+	size := 0
 	for len(stack.sendQueue) > 0 {
 		packet := <-stack.sendQueue
 		held = append(held, packet)
@@ -117,23 +111,41 @@ func TestLongWebPageRespectsTheClientsWindow(t *testing.T) {
 			if len(tcp.Payload) > tcpDefaultMSSv4 {
 				t.Errorf("a segment of %d bytes to a client that named no size", len(tcp.Payload))
 			}
-			inFlight += len(tcp.Payload)
+			size += len(tcp.Payload)
 		}
 	}
-	if inFlight == 0 || inFlight > window {
-		t.Errorf("%d bytes are on their way, want at most %d", inFlight, window)
-	}
-	for _, packet := range held {
-		stack.sendQueue <- packet
-	}
-	response, err := http.ReadResponse(bufio.NewReader(client), nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer response.Body.Close()
-	if body, readErr := io.ReadAll(response.Body); readErr != nil || len(body) != size {
-		t.Fatalf("read %d bytes, %v; want %d", len(body), readErr, size)
-	}
+	return held, size
+}
+
+// A page longer than one frame arrives whole, in segments the client takes.
+func TestLongWebPageRespectsTheClientsWindow(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		const size, window = 200_000, 3000
+		stack := webStack(t, size)
+		client := webClient(t, stack, webServerV4)
+		client.window.Store(window)
+		if _, err := io.WriteString(client, "GET /long HTTP/1.1\r\nHost: x\r\n\r\n"); err != nil {
+			t.Fatal(err)
+		}
+		// Nothing is acknowledged yet, so no more than the window may be on its way.
+		synctest.Wait()
+		held, inFlight := takeQueuedPayload(t, stack)
+		if inFlight == 0 || inFlight > window {
+			t.Errorf("%d bytes are on their way, want at most %d", inFlight, window)
+		}
+		for _, packet := range held {
+			stack.sendQueue <- packet
+		}
+		response, err := http.ReadResponse(bufio.NewReader(client), nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer response.Body.Close()
+		if body, readErr := io.ReadAll(response.Body); readErr != nil || len(body) != size {
+			t.Fatalf("read %d bytes, %v; want %d", len(body), readErr, size)
+		}
+		stack.tcpHandler.web.Reset()
+	})
 }
 
 // The exact query wins over the path alone, wherever each stands in the list.
@@ -201,6 +213,30 @@ func TestIdleClientsGiveTheirPlacesBack(t *testing.T) {
 	})
 }
 
+// The https service has the pages of the http block, whether or not port 80 is
+// open, under the device's own certificate.
+func TestWebPageIsServedOverTLS(t *testing.T) {
+	for _, server := range []string{"10.0.0.1:443", "[2001:db8::1]:443"} {
+		for _, port80 := range []bool{true, false} {
+			stack := webStack(t, 100_000)
+			device := &stack.config.Devices[0]
+			device.HTTPConfig.Enabled, device.Services = port80, []string{converter.ServiceHTTPS}
+			directory := t.TempDir()
+			stack.tcpHandler.web.certificate = func(device *config.Device) (tls.Certificate, error) {
+				return loadOrCreateDeviceCertificateIn(directory, device)
+			}
+			client := tls.Client(webClient(t, stack, server), &tls.Config{InsecureSkipVerify: true})
+			response, body := ask(t, client, "GET /long HTTP/1.1\r\nHost: x\r\n\r\n")
+			if response.StatusCode != http.StatusOK || len(body) != 100_000 {
+				t.Errorf("%s: status %d, %d bytes", server, response.StatusCode, len(body))
+			}
+			if got := client.ConnectionState().PeerCertificates[0].Subject.CommonName; got != "web-1" {
+				t.Errorf("%s: certificate of %q", server, got)
+			}
+		}
+	}
+}
+
 // Any bytes get a well-formed answer or none.
 func FuzzWebRequest(f *testing.F) {
 	for _, seed := range []string{
@@ -214,11 +250,11 @@ func FuzzWebRequest(f *testing.F) {
 	stack := webStack(f, 10)
 	device := &stack.config.Devices[0]
 	f.Fuzz(func(t *testing.T, data []byte) {
-		request, err := readHTTPRequest(bufio.NewReader(bytes.NewReader(data)))
+		request, err := readHTTPRequest(bufio.NewReader(bytes.NewReader(data)), io.Discard)
 		if err != nil {
 			return
 		}
-		reader := bufio.NewReader(bytes.NewReader(stack.httpHandler.respond(request, device)))
+		reader := bufio.NewReader(bytes.NewReader(stack.httpHandler.respond(request, TCPPortHTTP, device)))
 		response, err := http.ReadResponse(reader, &http.Request{Method: request.Method})
 		if err != nil {
 			t.Fatalf("answer to %q: %v", data, err)

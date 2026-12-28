@@ -13,26 +13,48 @@ import (
 
 	"golang.org/x/crypto/ssh"
 
+	"github.com/MustardSeedNetworks/niac-go/internal/config"
 	"github.com/MustardSeedNetworks/niac-go/internal/libraryroot"
 	"github.com/MustardSeedNetworks/niac-go/internal/userdir"
 )
 
 const sshHostKeyDirectory = "ssh-host-keys"
 
-func loadOrCreateSSHHostSigner(deviceName string) (ssh.Signer, error) {
+func loadOrCreateSSHHostSigner(device *config.Device) (ssh.Signer, error) {
+	directory, err := deviceKeyDirectory(sshHostKeyDirectory)
+	if err != nil {
+		return nil, err
+	}
+	return loadOrCreateSSHHostSignerIn(directory, deviceKeyName(device))
+}
+
+// deviceKeyDirectory is where NIAC keeps one kind of the simulated devices'
+// private keys.
+func deviceKeyDirectory(kind string) (string, error) {
 	if libraryroot.InWindowsService() {
-		return loadOrCreateSSHHostSignerIn(filepath.Join(libraryroot.Own(), sshHostKeyDirectory), deviceName)
+		return filepath.Join(libraryroot.Own(), kind), nil
 	}
 	configDir, err := os.UserConfigDir()
 	if err != nil {
-		return nil, fmt.Errorf("resolve user config directory: %w", err)
+		return "", fmt.Errorf("resolve user config directory: %w", err)
 	}
 	current, err := user.Current()
 	if err != nil {
-		return nil, fmt.Errorf("resolve current user: %w", err)
+		return "", fmt.Errorf("resolve current user: %w", err)
 	}
 	configDir = invokingUserConfigDir(current, os.Getenv("SUDO_USER"), configDir)
-	return loadOrCreateSSHHostSignerIn(filepath.Join(configDir, "niac", sshHostKeyDirectory), deviceName)
+	return filepath.Join(configDir, "niac", kind), nil
+}
+
+// deviceKeyName tells a device from every other one whose key is kept, also in
+// another scenario, where a device may have the same name.
+func deviceKeyName(device *config.Device) string {
+	return device.Name + " " + device.MACAddress.String()
+}
+
+func deviceKeyPath(directory, name, extension string) string {
+	digest := sha256.Sum256([]byte(name))
+	return filepath.Join(directory, fmt.Sprintf("%x.%s", digest, extension))
 }
 
 func invokingUserConfigDir(current *user.User, sudoUser, currentConfigDir string) string {
@@ -52,12 +74,8 @@ func pathWithinHome(path, home string) bool {
 	return err == nil && relative != ".." && !strings.HasPrefix(relative, ".."+string(filepath.Separator))
 }
 
-func loadOrCreateSSHHostSignerIn(directory, deviceName string) (ssh.Signer, error) {
-	if err := os.MkdirAll(directory, 0o700); err != nil {
-		return nil, fmt.Errorf("create SSH host key directory: %w", err)
-	}
-	digest := sha256.Sum256([]byte(deviceName))
-	path := filepath.Join(directory, fmt.Sprintf("%x.key", digest))
+func loadOrCreateSSHHostSignerIn(directory, name string) (ssh.Signer, error) {
+	path := deviceKeyPath(directory, name, "key")
 	privateKey, err := readSSHHostPrivateKey(path)
 	if err == nil {
 		return ssh.NewSignerFromKey(privateKey)
@@ -70,7 +88,7 @@ func loadOrCreateSSHHostSignerIn(directory, deviceName string) (ssh.Signer, erro
 	if err != nil {
 		return nil, fmt.Errorf("generate SSH host key: %w", err)
 	}
-	if err = publishSSHHostPrivateKey(directory, path, generated.Seed()); errors.Is(err, os.ErrExist) {
+	if err = publishDeviceKey(directory, path, generated.Seed()); errors.Is(err, os.ErrExist) {
 		privateKey, err = readSSHHostPrivateKey(path)
 		if err != nil {
 			return nil, err
@@ -83,27 +101,33 @@ func loadOrCreateSSHHostSignerIn(directory, deviceName string) (ssh.Signer, erro
 	return ssh.NewSignerFromKey(generated)
 }
 
-func publishSSHHostPrivateKey(directory, path string, seed []byte) error {
-	file, err := os.CreateTemp(directory, ".ssh-host-key-*")
+// publishDeviceKey writes a private key that only the owner can read. The file
+// appears whole or not at all; one that another caller wrote first stays, and
+// the error is os.ErrExist.
+func publishDeviceKey(directory, path string, content []byte) error {
+	if err := os.MkdirAll(directory, 0o700); err != nil {
+		return fmt.Errorf("create device key directory: %w", err)
+	}
+	file, err := os.CreateTemp(directory, ".device-key-*")
 	if err != nil {
-		return fmt.Errorf("create temporary SSH host key: %w", err)
+		return fmt.Errorf("create temporary device key: %w", err)
 	}
 	temporaryPath := file.Name()
 	defer func() { _ = os.Remove(temporaryPath) }()
 
-	if _, err = file.Write(seed); err != nil {
+	if _, err = file.Write(content); err != nil {
 		_ = file.Close()
-		return fmt.Errorf("write SSH host key: %w", err)
+		return fmt.Errorf("write device key: %w", err)
 	}
 	if err = file.Sync(); err != nil {
 		_ = file.Close()
-		return fmt.Errorf("sync SSH host key: %w", err)
+		return fmt.Errorf("sync device key: %w", err)
 	}
 	if err = file.Close(); err != nil {
-		return fmt.Errorf("close SSH host key: %w", err)
+		return fmt.Errorf("close device key: %w", err)
 	}
 	if err = os.Link(temporaryPath, path); err != nil {
-		return fmt.Errorf("publish SSH host key: %w", err)
+		return fmt.Errorf("publish device key: %w", err)
 	}
 	return nil
 }

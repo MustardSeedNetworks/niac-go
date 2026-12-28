@@ -49,15 +49,15 @@ func NewHTTPHandler(stack *Stack) *HTTPHandler {
 // HTTPRequest is what a page depends on: the method, the path, and the target
 // with its query as the client sent it.
 type HTTPRequest struct {
-	Method string
-	Path   string
-	Target string
+	Method, Path, Target string
+	ContentType          string
+	Body                 []byte
 }
 
 // findCustomEndpoint finds the endpoint of a request: one for its exact target,
 // query included, or else one for its path.
 func findCustomEndpoint(device *config.Device, request *HTTPRequest) *config.HTTPEndpoint {
-	if device == nil || device.HTTPConfig == nil || !device.HTTPConfig.Enabled {
+	if device == nil || device.HTTPConfig == nil {
 		return nil
 	}
 
@@ -162,7 +162,12 @@ func (h *HTTPHandler) generateDefaultBody(path string, info httpDeviceInfo) (str
 		return string(jsonBytes), httpStatusOK, contentTypeJSON
 
 	default:
-		return fmt.Sprintf(`<!DOCTYPE html>
+		return notFoundPage(path, info), httpStatusNotFound, contentTypeHTML
+	}
+}
+
+func notFoundPage(path string, info httpDeviceInfo) string {
+	return fmt.Sprintf(`<!DOCTYPE html>
 <html>
 <head><title>404 Not Found</title></head>
 <body>
@@ -171,8 +176,7 @@ func (h *HTTPHandler) generateDefaultBody(path string, info httpDeviceInfo) (str
 <hr>
 <small>%s - NIAC-Go</small>
 </body>
-</html>`, html.EscapeString(path), html.EscapeString(info.name)), httpStatusNotFound, contentTypeHTML
-	}
+</html>`, html.EscapeString(path), html.EscapeString(info.name))
 }
 
 // buildHTTPResponse constructs the final HTTP response bytes.

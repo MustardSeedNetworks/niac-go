@@ -400,15 +400,24 @@ func TestSharedAnswersAreSpread(t *testing.T) {
 		devices = append(devices, device)
 	}
 	stack := groupStack(devices...)
+	// Marked as draining, the queue starts no release, so the answers stay in it.
+	handler := stack.udpHandler
+	handler.replies.draining = true
 	started := time.Now()
 	stack.decodePacket(groupFrame(t, groupMDNS, MDNSPort, MDNSPort,
 		mdnsQuery(layers.DNSTypePTR, layers.DNSClassIN, "_ipp._tcp.local")))
-	if early := len(stack.sendQueue); early != 0 {
-		t.Errorf("%d answers at once", early)
+	waiting := handler.replies.items
+	if len(waiting) != 50 || len(stack.sendQueue) != 0 {
+		t.Fatalf("%d answers wait and %d are sent, want 50 and 0", len(waiting), len(stack.sendQueue))
 	}
-	stack.udpHandler.proxyWG.Wait()
-	if took := time.Since(started); len(stack.sendQueue) != 50 || took < mdnsMinDelay*3 {
-		t.Errorf("%d answers within %s", len(stack.sendQueue), took)
+	first, last := waiting[0].at.Sub(started), waiting[len(waiting)-1].at.Sub(started)
+	if first < mdnsMinDelay || last < mdnsMinDelay*3 {
+		t.Errorf("answers are due between %s and %s after the query", first, last)
+	}
+	handler.proxyWG.Add(1)
+	handler.releaseReplies()
+	if len(stack.sendQueue) != 50 {
+		t.Errorf("%d answers sent, want 50", len(stack.sendQueue))
 	}
 }
 

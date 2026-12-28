@@ -344,7 +344,7 @@ export interface AuthoredDevice {
       readonly name?: string;
       readonly hardware?: string;
     };
-  readonly services?: readonly ('https' | 'ldap' | 'ldaps' | 'mssql' | 'mysql' | 'opcua' | 'postgresql' | 'rtsp' | 'smb')[];
+  readonly services?: readonly ('https' | 'ipp' | 'ldap' | 'ldaps' | 'mssql' | 'mysql' | 'opcua' | 'postgresql' | 'rtsp' | 'smb')[];
   readonly jetdirect?: {
       readonly enabled?: boolean;
       readonly pjl_id?: string;

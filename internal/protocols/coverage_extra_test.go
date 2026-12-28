@@ -3,6 +3,7 @@ package protocols
 import (
 	"bufio"
 	"encoding/binary"
+	"io"
 	"net"
 	"slices"
 	"strconv"
@@ -701,7 +702,7 @@ func TestHTTPParseRequest(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			req, err := readHTTPRequest(bufio.NewReader(strings.NewReader(tt.payload)))
+			req, err := readHTTPRequest(bufio.NewReader(strings.NewReader(tt.payload)), io.Discard)
 			if tt.wantErr {
 				if err == nil {
 					t.Fatal("expected error")
@@ -759,13 +760,6 @@ func TestHTTPFindCustomEndpoint(t *testing.T) {
 	ep = findCustomEndpoint(dev, &HTTPRequest{Path: "/health", Method: "POST"})
 	if ep != nil {
 		t.Error("expected nil for wrong method")
-	}
-
-	// Disabled config
-	dev.HTTPConfig.Enabled = false
-	ep = findCustomEndpoint(dev, &HTTPRequest{Path: "/health", Method: "GET"})
-	if ep != nil {
-		t.Error("expected nil for disabled config")
 	}
 }
 
@@ -881,7 +875,7 @@ func TestHTTPGenerateResponse(t *testing.T) {
 
 	// Default endpoint
 	req := &HTTPRequest{Method: "GET", Path: "/"}
-	resp := h.generateResponse(req, nil)
+	resp := h.generateResponse(req, TCPPortHTTP, nil)
 	if !strings.Contains(string(resp), "HTTP/1.1 200") {
 		t.Error("expected 200 OK for root path")
 	}
@@ -905,7 +899,7 @@ func TestHTTPGenerateResponse(t *testing.T) {
 		},
 	}
 	req = &HTTPRequest{Method: "GET", Path: "/custom"}
-	resp = h.generateResponse(req, []*config.Device{dev})
+	resp = h.generateResponse(req, TCPPortHTTP, []*config.Device{dev})
 	if !strings.Contains(string(resp), "201") {
 		t.Error("expected 201 for custom endpoint")
 	}

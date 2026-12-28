@@ -11,6 +11,8 @@ import (
 	"testing"
 
 	"golang.org/x/crypto/ssh"
+
+	"github.com/MustardSeedNetworks/niac-go/internal/config"
 )
 
 func TestInvokingUserConfigDirUsesSudoOperatorHome(t *testing.T) {
@@ -98,7 +100,7 @@ func TestSSHHostSignerConcurrentCreationUsesOneKey(t *testing.T) {
 func useTemporarySSHHostKeys(t *testing.T, stack *Stack) {
 	t.Helper()
 	directory := t.TempDir()
-	stack.tcpHandler.ssh.hostKey = func(deviceName string) (ssh.Signer, error) {
-		return loadOrCreateSSHHostSignerIn(directory, deviceName)
+	stack.tcpHandler.ssh.hostKey = func(device *config.Device) (ssh.Signer, error) {
+		return loadOrCreateSSHHostSignerIn(directory, deviceKeyName(device))
 	}
 }

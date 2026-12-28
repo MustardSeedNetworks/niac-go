@@ -282,7 +282,7 @@ func (h *HTTPHandler) HTTPHandlerStack() *Stack { return h.stack }
 
 // GenerateResponse exposes generateResponse for testing.
 func (h *HTTPHandler) GenerateResponse(request *HTTPRequest, devices []*config.Device) []byte {
-	return h.generateResponse(request, devices)
+	return h.generateResponse(request, TCPPortHTTP, devices)
 }
 
 // ---- ICMPHandler exports ----

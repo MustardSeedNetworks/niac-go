@@ -69,6 +69,7 @@ export const DEVICE_SECTIONS: readonly SectionDescriptor[] = [
         "itemKind": "string",
         "options": [
           "https",
+          "ipp",
           "ldap",
           "ldaps",
           "mssql",

@@ -1666,7 +1666,7 @@ const protocolItems: HelpItem[] = [
         defaultValue: '[]',
         required: false,
         description:
-          'Ports, open over IPv4, that need no settings of their own: https 443, ldap 389, ldaps 636, mssql 1433, mysql 3306, opcua 4840, postgresql 5432, rtsp 554, smb 445.',
+          'Ports that need no settings of their own: https 443 and ipp 631 over IPv4 and IPv6; over IPv4 only, ldap 389, ldaps 636, mssql 1433, mysql 3306, opcua 4840, postgresql 5432, rtsp 554, smb 445.',
         example: 'services: [https, smb]',
       },
     ],

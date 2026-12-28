@@ -12,6 +12,7 @@ import (
 // port; the services with settings of their own have a block instead.
 const (
 	ServiceHTTPS      = "https"
+	ServiceIPP        = "ipp"
 	ServiceLDAP       = "ldap"
 	ServiceLDAPS      = "ldaps"
 	ServiceMSSQL      = "mssql"
@@ -25,7 +26,7 @@ const (
 // DeviceServices lists every name `services` takes.
 func DeviceServices() []string {
 	return []string{
-		ServiceHTTPS, ServiceLDAP, ServiceLDAPS, ServiceMSSQL, ServiceMySQL,
+		ServiceHTTPS, ServiceIPP, ServiceLDAP, ServiceLDAPS, ServiceMSSQL, ServiceMySQL,
 		ServiceOPCUA, ServicePostgreSQL, ServiceRTSP, ServiceSMB,
 	}
 }

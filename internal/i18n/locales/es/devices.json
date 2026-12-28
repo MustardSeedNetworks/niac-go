@@ -106,7 +106,7 @@
     },
     "help": {
       "device": {
-        "services": "Puertos TCP que abre este dispositivo por IPv4 y que no necesitan ajustes propios: https 443, ldap 389, ldaps 636, mssql 1433, mysql 3306, opcua 4840, postgresql 5432, rtsp 554 y smb 445. Un puerto que no elija queda cerrado. El puerto 80 depende de la sección HTTP."
+        "services": "Puertos TCP que abre este dispositivo y que no necesitan ajustes propios: https 443 e ipp 631 por IPv4 e IPv6; solo por IPv4, ldap 389, ldaps 636, mssql 1433, mysql 3306, opcua 4840, postgresql 5432, rtsp 554 y smb 445. Un puerto que no elija queda cerrado. El puerto 80 depende de la sección HTTP."
       }
     },
     "general": "General",

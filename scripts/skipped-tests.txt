@@ -20,6 +20,9 @@
 ./cmd/niac TestAdministratorsCommandsFindTheInstalledLibrary windows
 ./cmd/niac TestSetupTrustOfAUserInTheirOwnDirectory windows
 
+# Only Windows builds it, so nothing else would notice that no job runs it.
+./internal/protocols TestDeviceKeyTakesTheRightsOfTheDataDirectory windows
+
 # It asks the system for the updater of an installed NIAC, so only a job says that there is none.
 ./internal/updatepolicy TestTheUpdaterOnThisHost windows
 

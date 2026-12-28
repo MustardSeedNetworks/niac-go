@@ -226,8 +226,9 @@ func hostDevice(request Request, site Site, kind endpointKind, placement hostPla
 
 // packMDNSServices advertises the services a device of this class offers. A
 // printer that does not answer a print-service browse is just an unnamed host
-// to anything looking for printers. A web page is announced only where one is
-// served; the other devices announce their name alone.
+// to anything looking for printers. IPP is announced by the HP alone: Zebra's
+// guide says its printers cannot be found that way yet. A web page is announced
+// only where one is served; the other devices announce their name alone.
 func packMDNSServices(role string, profile DeviceProfile) []converter.MdnsService {
 	const (
 		ippPort  = 631
@@ -237,10 +238,12 @@ func packMDNSServices(role string, profile DeviceProfile) []converter.MdnsServic
 
 	switch {
 	case profile.DeviceType == "printer":
-		return []converter.MdnsService{
-			{Type: "_ipp._tcp", Port: ippPort, TXT: []string{"rp=ipp/print"}},
-			{Type: "_pdl-datastream._tcp", Port: rawPort},
+		services := []converter.MdnsService{{Type: "_pdl-datastream._tcp", Port: rawPort}}
+		if profile.Vendor == "hewlett packard" {
+			services = append(services,
+				converter.MdnsService{Type: "_ipp._tcp", Port: ippPort, TXT: []string{"rp=ipp/print"}})
 		}
+		return services
 	case packHTTP(role) != nil:
 		return []converter.MdnsService{{Type: "_http._tcp", Port: httpPort}}
 	default:
