@@ -55,11 +55,11 @@ the UI runs E2E Smoke alone. A PR gets feedback sooner and the full suite still 
 
 ## The nightly full suite
 
-The first merge after 08:00 UTC starts `ci.yml` on main with every job, whatever
+The first merge after 10:00 UTC starts `ci.yml` on main with every job, whatever
 changed (`nightly-start.yml`). GitHub starts scheduled runs hours late, so the
 schedule there is only the backup for a night without a merge. A failure opens
 the issue "Nightly full suite failed on main", and no release goes out on its own
-while it is open. The first merge or scheduled start after 14:00 UTC opens it for
+while it is open. The first merge or scheduled start after 16:00 UTC opens it for
 a night without a run. The next nightly run that passes closes it; a run started
 by hand does not.
 
