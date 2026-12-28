@@ -98,19 +98,11 @@ func TestWebAnswersHeadWithoutABody(t *testing.T) {
 	}
 }
 
-// A page longer than one frame arrives whole, in segments the client takes.
-func TestLongWebPageRespectsTheClientsWindow(t *testing.T) {
-	const size, window = 200_000, 3000
-	stack := webStack(t, size)
-	client := webClient(t, stack, webServerV4)
-	client.window.Store(window)
-	if _, err := io.WriteString(client, "GET /long HTTP/1.1\r\nHost: x\r\n\r\n"); err != nil {
-		t.Fatal(err)
-	}
-	// Nothing is acknowledged yet, so no more than the window may be on its way.
-	time.Sleep(50 * time.Millisecond)
-	inFlight := 0
+// takeQueuedPayload empties the send queue and counts the payload in it.
+func takeQueuedPayload(t *testing.T, stack *Stack) ([]*Packet, int) {
+	t.Helper()
 	var held []*Packet
+	size := 0
 	for len(stack.sendQueue) > 0 {
 		packet := <-stack.sendQueue
 		held = append(held, packet)
@@ -119,23 +111,41 @@ func TestLongWebPageRespectsTheClientsWindow(t *testing.T) {
 			if len(tcp.Payload) > tcpDefaultMSSv4 {
 				t.Errorf("a segment of %d bytes to a client that named no size", len(tcp.Payload))
 			}
-			inFlight += len(tcp.Payload)
+			size += len(tcp.Payload)
 		}
 	}
-	if inFlight == 0 || inFlight > window {
-		t.Errorf("%d bytes are on their way, want at most %d", inFlight, window)
-	}
-	for _, packet := range held {
-		stack.sendQueue <- packet
-	}
-	response, err := http.ReadResponse(bufio.NewReader(client), nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer response.Body.Close()
-	if body, readErr := io.ReadAll(response.Body); readErr != nil || len(body) != size {
-		t.Fatalf("read %d bytes, %v; want %d", len(body), readErr, size)
-	}
+	return held, size
+}
+
+// A page longer than one frame arrives whole, in segments the client takes.
+func TestLongWebPageRespectsTheClientsWindow(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		const size, window = 200_000, 3000
+		stack := webStack(t, size)
+		client := webClient(t, stack, webServerV4)
+		client.window.Store(window)
+		if _, err := io.WriteString(client, "GET /long HTTP/1.1\r\nHost: x\r\n\r\n"); err != nil {
+			t.Fatal(err)
+		}
+		// Nothing is acknowledged yet, so no more than the window may be on its way.
+		synctest.Wait()
+		held, inFlight := takeQueuedPayload(t, stack)
+		if inFlight == 0 || inFlight > window {
+			t.Errorf("%d bytes are on their way, want at most %d", inFlight, window)
+		}
+		for _, packet := range held {
+			stack.sendQueue <- packet
+		}
+		response, err := http.ReadResponse(bufio.NewReader(client), nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer response.Body.Close()
+		if body, readErr := io.ReadAll(response.Body); readErr != nil || len(body) != size {
+			t.Fatalf("read %d bytes, %v; want %d", len(body), readErr, size)
+		}
+		stack.tcpHandler.web.Reset()
+	})
 }
 
 // The exact query wins over the path alone, wherever each stands in the list.

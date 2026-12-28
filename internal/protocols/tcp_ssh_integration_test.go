@@ -171,7 +171,7 @@ func (c *packetTCPClient) Read(destination []byte) (int, error) {
 		case packet := <-c.stack.sendQueue:
 			decoded := gopacket.NewPacket(packet.Buffer, layers.LayerTypeEthernet, gopacket.Default)
 			tcp, ok := decoded.Layer(layers.LayerTypeTCP).(*layers.TCP)
-			if !ok {
+			if !ok || !c.owns(tcp) {
 				continue
 			}
 			if tcp.FIN {
@@ -268,18 +268,29 @@ func (c *packetTCPClient) sendPacket(
 
 func (c *packetTCPClient) receive(t *testing.T) *layers.TCP {
 	t.Helper()
-	select {
-	case packet := <-c.stack.sendQueue:
-		decoded := gopacket.NewPacket(packet.Buffer, layers.LayerTypeEthernet, gopacket.Default)
-		tcp, ok := decoded.Layer(layers.LayerTypeTCP).(*layers.TCP)
-		if !ok {
-			t.Fatal("reply has no TCP layer")
+	timeout := time.After(2 * time.Second)
+	for {
+		select {
+		case packet := <-c.stack.sendQueue:
+			decoded := gopacket.NewPacket(packet.Buffer, layers.LayerTypeEthernet, gopacket.Default)
+			tcp, ok := decoded.Layer(layers.LayerTypeTCP).(*layers.TCP)
+			if !ok {
+				t.Fatal("reply has no TCP layer")
+			}
+			if c.owns(tcp) {
+				return tcp
+			}
+		case <-timeout:
+			t.Fatal("timed out waiting for TCP reply")
+			return nil
 		}
-		return tcp
-	case <-time.After(2 * time.Second):
-		t.Fatal("timed out waiting for TCP reply")
-		return nil
 	}
+}
+
+// owns tells the packets of this connection from those that an earlier one left
+// in the queue: its last acknowledgment can come after its end.
+func (c *packetTCPClient) owns(tcp *layers.TCP) bool {
+	return uint16(tcp.SrcPort) == c.server.Port() && uint16(tcp.DstPort) == c.client.Port()
 }
 
 func readThroughPrompt(t *testing.T, reader *bufio.Reader, suffix string) {
