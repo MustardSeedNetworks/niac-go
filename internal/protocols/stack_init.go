@@ -185,6 +185,7 @@ func (s *Stack) resetDeviceState() {
 	if s.tcpHandler != nil {
 		s.tcpHandler.ssh.Reset()
 		s.tcpHandler.web.Reset()
+		s.tcpHandler.databases.Reset()
 	}
 }
 

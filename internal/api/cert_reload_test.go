@@ -140,6 +140,25 @@ func TestReplacedCertificateIsServedWithoutARestart(t *testing.T) {
 	}
 }
 
+// The lower version of a simulated service does not reach NIAC's own web server.
+func TestWebServerSpeaksTLS13(t *testing.T) {
+	d := startOperatorPairDaemon(t)
+	client := httpserver.PinnedClientConfig(d.first)
+	client.MaxVersion = tls.VersionTLS13
+	conn, err := (&tls.Dialer{Config: client}).DialContext(t.Context(), "tcp", d.s.BoundAddr())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = conn.Close() }()
+	encrypted, ok := conn.(*tls.Conn)
+	if !ok {
+		t.Fatalf("connection is a %T", conn)
+	}
+	if got := encrypted.ConnectionState().Version; got != tls.VersionTLS13 {
+		t.Errorf("%s, want TLS 1.3", tls.VersionName(got))
+	}
+}
+
 // A pair the listener picks up on its own, from its file poll, moves the
 // published pin too.
 func TestCLIPinFollowsACertificateTheListenerReloadedItself(t *testing.T) {

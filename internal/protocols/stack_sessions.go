@@ -14,6 +14,7 @@ func (s *Stack) sessionCleanupLoop(ctx context.Context) error {
 		case <-ticker.C:
 			s.tcpHandler.ssh.cleanupExpired()
 			s.tcpHandler.web.cleanupExpired()
+			s.tcpHandler.databases.cleanupExpired()
 		case <-ctx.Done():
 			return nil
 		}

@@ -866,7 +866,7 @@ devices:
 | `rtsp` | 554 | Video stream control |
 | `smb` | 445 | Windows file sharing |
 
-`https` and `ipp` are open over IPv4 and IPv6:
+These are open over IPv4 and IPv6:
 
 - `https` serves the pages of the `http` block, also when port 80 is off. Each
   device has a certificate of its own, which it signed itself, as network gear
@@ -876,11 +876,13 @@ devices:
 - `ipp` tells a client what the printer is: name, model, state and address
   (`Get-Printer-Attributes`, at `/ipp/print`). The model is the `jetdirect` block's
   `pjl_id`, or else the SNMP `sysdescr`. It takes no print jobs.
+- `mysql`, `postgresql` and `mssql` greet a client as MySQL 8.0, PostgreSQL and
+  SQL Server 2022 do, with the device's certificate if the client wants TLS, and
+  refuse every login. NIAC writes neither the name nor the password to its log.
 
 On the other ports, open over IPv4 only, NIAC accepts the connection and answers
-simple health checks. It does not simulate the service itself: on `ldaps` it does
-not complete a TLS handshake, and a database client does not get past its
-sign-in.
+simple health checks. It does not simulate the service itself, and on `ldaps` it
+does not complete a TLS handshake.
 
 A closed port refuses every segment with a reset, over IPv4 and IPv6, as a real
 host does.
@@ -895,6 +897,7 @@ device by its open ports.
 nmap -p 80,389,443,445,554,631,636,1433,3306,4840,5432 10.0.0.20
 curl -k https://10.0.0.20/
 ipptool -tv ipp://10.0.0.30/ipp/print get-printer-attributes.test
+mysql -h 10.0.0.40 -u test -p
 ```
 
 ### HTTP

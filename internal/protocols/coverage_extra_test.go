@@ -1244,59 +1244,6 @@ func TestHealthCheckGenerateRTSPResponse(t *testing.T) {
 	}
 }
 
-func TestHealthCheckGenerateMySQLGreeting(t *testing.T) {
-	stack := newTestStackInternal(t)
-	h := NewHealthCheckHandler(stack)
-
-	// Without devices
-	resp := h.generateMySQLGreeting(nil)
-	if len(resp) == 0 {
-		t.Fatal("expected non-empty MySQL greeting")
-	}
-	// Check protocol version
-	if resp[4] != 10 {
-		t.Errorf("expected protocol version 10, got %d", resp[4])
-	}
-
-	// With device
-	dev := &config.Device{Name: "db-server-1"}
-	resp = h.generateMySQLGreeting([]*config.Device{dev})
-	if !strings.Contains(string(resp), "db-server-1") {
-		t.Error("expected device name in MySQL greeting")
-	}
-}
-
-func TestHealthCheckGeneratePostgresResponse(t *testing.T) {
-	stack := newTestStackInternal(t)
-	h := NewHealthCheckHandler(stack)
-
-	// Startup message with version
-	request := make([]byte, 8)
-	request[4] = 0x00
-	request[5] = 0x03
-	request[6] = 0x00
-	request[7] = 0x00
-
-	resp := h.generatePostgresResponse(request, nil)
-	if len(resp) == 0 {
-		t.Fatal("expected non-empty Postgres response")
-	}
-}
-
-func TestHealthCheckGenerateMSSQLResponse(t *testing.T) {
-	stack := newTestStackInternal(t)
-	h := NewHealthCheckHandler(stack)
-
-	// TDS login packet (type 0x10)
-	request := make([]byte, 16)
-	request[0] = 0x10 // Login7 type
-
-	resp := h.generateMSSQLResponse(request, nil)
-	if len(resp) == 0 {
-		t.Fatal("expected non-empty MSSQL response")
-	}
-}
-
 func TestHealthCheckGenerateOPCUAResponse(t *testing.T) {
 	stack := newTestStackInternal(t)
 	h := NewHealthCheckHandler(stack)

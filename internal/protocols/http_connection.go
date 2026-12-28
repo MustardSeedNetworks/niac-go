@@ -4,7 +4,6 @@ import (
 	"bufio"
 	"crypto/tls"
 	"io"
-	"log/slog"
 	"net"
 	"net/http"
 	"strings"
@@ -33,7 +32,7 @@ type webServer struct {
 
 	requestTimeout time.Duration
 	started        time.Time
-	certificate    func(device *config.Device) (tls.Certificate, error)
+	certificate    deviceCertificates
 }
 
 func newWebServer(stack *Stack) *webServer {
@@ -51,22 +50,6 @@ func (w *webServer) HandlePacket(packet *Packet, flow tcpFlow, tcp *layers.TCP, 
 	})
 }
 
-// tlsServer is the device's end of a TLS connection. The handshake runs with
-// the first read, under the time limit of the request.
-func (w *webServer) tlsServer(connection net.Conn, device *config.Device) net.Conn {
-	return tls.Server(connection, &tls.Config{
-		MinVersion: tls.VersionTLS12, SessionTicketsDisabled: true,
-		GetCertificate: func(*tls.ClientHelloInfo) (*tls.Certificate, error) {
-			certificate, err := w.certificate(device)
-			if err != nil {
-				slog.Error("HTTPS has no certificate", "device", device.Name, "error", err)
-				return nil, err
-			}
-			return &certificate, nil
-		},
-	})
-}
-
 // answer reads one request and answers it. The answer says that the connection
 // closes with it.
 func (w *webServer) answer(wire net.Conn, port layers.TCPPort, device *config.Device) {
@@ -74,7 +57,7 @@ func (w *webServer) answer(wire net.Conn, port layers.TCPPort, device *config.De
 	defer timeout.Stop()
 	connection := wire
 	if port == TCPPortHTTPS {
-		connection = w.tlsServer(wire, device)
+		connection = tls.Server(wire, w.certificate.serverConfig(device))
 		defer func() { _ = connection.Close() }()
 	}
 	reader := bufio.NewReader(io.LimitReader(connection, httpMaxRequest))

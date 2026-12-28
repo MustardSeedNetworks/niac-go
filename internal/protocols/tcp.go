@@ -36,14 +36,15 @@ const (
 
 // TCPHandler handles TCP packets.
 type TCPHandler struct {
-	stack  *Stack
-	ssh    *sshTCPHandler
-	web    *webServer
-	dicom  *serviceStreams
-	hl7    *serviceStreams
-	modbus *serviceStreams
-	enip   *serviceStreams
-	iperf3 *iperf3Server
+	stack     *Stack
+	ssh       *sshTCPHandler
+	web       *webServer
+	databases *databaseServers
+	dicom     *serviceStreams
+	hl7       *serviceStreams
+	modbus    *serviceStreams
+	enip      *serviceStreams
+	iperf3    *iperf3Server
 
 	// ftpStreams reassembles FTP control connections; ftp serves their
 	// sessions and data connections, and ftpSending is set while its timer
@@ -68,6 +69,7 @@ func NewTCPHandler(stack *Stack) *TCPHandler {
 		enip: newServiceStreams(), ftpStreams: newServiceStreams(), ftp: newFTPServer(), iperf3: newIPerf3Server(),
 	}
 	handler.ssh, handler.web = newSSHTCPHandler(stack), newWebServer(stack)
+	handler.databases = newDatabaseServers(stack)
 	handler.startIPerf3Sender = handler.runIPerf3Sender
 	return handler
 }
@@ -180,6 +182,19 @@ func (h *TCPHandler) portService(port layers.TCPPort) func(*config.Device) bool 
 	return func(device *config.Device) bool { return slices.Contains(device.Services, name) }
 }
 
+// connectionService returns what serves a port of portService on whole
+// connections, over IPv4 and IPv6. It is nil for every other port.
+func (h *TCPHandler) connectionService(port layers.TCPPort) func(*Packet, tcpFlow, *layers.TCP, *config.Device) {
+	switch int(port) {
+	case TCPPortHTTP, TCPPortHTTPS, TCPPortIPP:
+		return h.web.HandlePacket
+	case TCPPortMySQL, TCPPortMSSQL, TCPPortPostgres:
+		return h.databases.HandlePacket
+	default:
+		return nil
+	}
+}
+
 // openPort narrows devices to the one that serves the segment's port, and
 // reports whether the port is open. Ports whose handlers look up their own
 // setting count as open here.
@@ -220,9 +235,12 @@ func (h *TCPHandler) routeToHandler(
 		return
 	}
 
+	if service := h.connectionService(tcp.DstPort); service != nil {
+		service(pkt, tcpFlow{client: ipLayer.SrcIP, server: ipLayer.DstIP}, tcp, devices[0])
+		return
+	}
+
 	switch tcp.DstPort {
-	case TCPPortHTTP, TCPPortHTTPS, TCPPortIPP:
-		h.web.HandlePacket(pkt, tcpFlow{client: ipLayer.SrcIP, server: ipLayer.DstIP}, tcp, devices[0])
 	case TCPPortSSH:
 		h.ssh.HandlePacket(pkt, ipLayer, tcp, devices)
 	case TCPPortFTP:
@@ -234,15 +252,6 @@ func (h *TCPHandler) routeToHandler(
 	case TCPPortRTSP:
 		h.handleHealthCheckPort(pkt, ipLayer, tcp, devices, TCPPortRTSP, isSYNOnly,
 			func() { h.stack.healthCheckHandler.HandleRTSPRequest(pkt, ipLayer, tcp, devices) })
-	case TCPPortMySQL:
-		h.handleHealthCheckPort(pkt, ipLayer, tcp, devices, TCPPortMySQL, isSYNOnly,
-			func() { h.stack.healthCheckHandler.HandleMySQLRequest(pkt, ipLayer, tcp, devices) })
-	case TCPPortPostgres:
-		h.handleHealthCheckPort(pkt, ipLayer, tcp, devices, TCPPortPostgres, isSYNOnly,
-			func() { h.stack.healthCheckHandler.HandlePostgresRequest(pkt, ipLayer, tcp, devices) })
-	case TCPPortMSSQL:
-		h.handleHealthCheckPort(pkt, ipLayer, tcp, devices, TCPPortMSSQL, isSYNOnly,
-			func() { h.stack.healthCheckHandler.HandleMSSQLRequest(pkt, ipLayer, tcp, devices) })
 	case TCPPortOPCUA:
 		h.handleHealthCheckPort(pkt, ipLayer, tcp, devices, TCPPortOPCUA, isSYNOnly,
 			func() { h.stack.healthCheckHandler.HandleOPCUARequest(pkt, ipLayer, tcp, devices) })
@@ -413,18 +422,18 @@ func (h *TCPHandler) logTCPPacketV6(
 		flags, tcp.Seq, tcp.Ack, serial)
 }
 
-// routeToHandlerV6 serves what a device answers over HTTP, the only services
-// over IPv6, and refuses every other port.
+// routeToHandlerV6 serves what a device answers over IPv6, web pages, printers
+// and databases, and refuses every other port.
 func (h *TCPHandler) routeToHandlerV6(pkt *Packet, ipv6 *layers.IPv6, tcp *layers.TCP, devices []*config.Device) {
 	device := h.findDeviceWithIP(devices, ipv6.DstIP)
 	if device == nil {
 		return
 	}
 	flow := tcpFlow{client: ipv6.SrcIP, server: ipv6.DstIP}
-	if overHTTP := tcp.DstPort == TCPPortHTTP || tcp.DstPort == TCPPortHTTPS || tcp.DstPort == TCPPortIPP; overHTTP &&
-		h.portService(tcp.DstPort)(device) {
-		h.web.HandlePacket(pkt, flow, tcp, device)
+	service := h.connectionService(tcp.DstPort)
+	if service == nil || !h.portService(tcp.DstPort)(device) {
+		h.stack.reset(pkt, flow, tcp, device)
 		return
 	}
-	h.stack.reset(pkt, flow, tcp, device)
+	service(pkt, flow, tcp, device)
 }

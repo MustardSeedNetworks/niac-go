@@ -11,6 +11,7 @@ import (
 	"encoding/pem"
 	"errors"
 	"fmt"
+	"log/slog"
 	"os"
 	"time"
 
@@ -24,6 +25,25 @@ const (
 	// X.520 allows a common name this long.
 	maxCommonName = 64
 )
+
+// deviceCertificates finds the certificate of a device.
+type deviceCertificates func(device *config.Device) (tls.Certificate, error)
+
+// serverConfig is the device's end of a TLS connection. The certificate is
+// looked up when a client connects.
+func (c deviceCertificates) serverConfig(device *config.Device) *tls.Config {
+	return &tls.Config{
+		MinVersion: tls.VersionTLS12, SessionTicketsDisabled: true,
+		GetCertificate: func(*tls.ClientHelloInfo) (*tls.Certificate, error) {
+			certificate, err := c(device)
+			if err != nil {
+				slog.Error("A device has no TLS certificate", "device", device.Name, "error", err)
+				return nil, err
+			}
+			return &certificate, nil
+		},
+	}
+}
 
 // loadOrCreateDeviceCertificate returns the certificate of a device's TLS
 // services. It is kept as the SSH host key is, so a client that accepted it
