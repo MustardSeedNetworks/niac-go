@@ -15,9 +15,15 @@ type member struct {
 	linkname string
 }
 
-// craftArchive builds a gzipped tar holding exactly the given members, so a
+// craftArchive builds a backup of this version with the given members, so a
 // test can hand Restore what no honest Backup would produce.
 func craftArchive(t *testing.T, members ...member) []byte {
+	t.Helper()
+	return bareArchive(t, append([]member{{name: "backup.json", body: "{\n  \"format\": 1\n}\n"}}, members...)...)
+}
+
+// bareArchive builds a gzipped tar holding exactly the given members.
+func bareArchive(t *testing.T, members ...member) []byte {
 	t.Helper()
 
 	var buf bytes.Buffer

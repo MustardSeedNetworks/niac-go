@@ -168,7 +168,7 @@ func TestLibraryBesideNIACsOwnData(t *testing.T) {
 	}
 	archive := backup.Body.String()
 	for name := range untar(t, bytes.NewBufferString(archive)) {
-		if top, _, _ := strings.Cut(name, "/"); !slices.Contains(libraryroot.Contents(), top) {
+		if top, _, _ := strings.Cut(name, "/"); name != "backup.json" && !slices.Contains(libraryroot.Contents(), top) {
 			t.Errorf("the backup holds %s", name)
 		}
 	}
@@ -216,7 +216,11 @@ func TestLibraryRestoreRefusals(t *testing.T) {
 		want    int
 		field   string
 	}{
-		"not a backup":         {restore: support.Restore, want: http.StatusBadRequest, field: "file"},
+		"not a backup": {restore: support.Restore, want: http.StatusBadRequest, field: "file"},
+		"a later version's backup": {
+			restore: func(io.Reader, string) ([]string, error) { return nil, ErrLaterBackup },
+			want:    http.StatusBadRequest, field: "file",
+		},
 		"a running simulation": {running: true, restore: support.Restore, want: http.StatusConflict},
 		"an unwritable library": {
 			restore: func(io.Reader, string) ([]string, error) { return nil, errors.New("disk full") },

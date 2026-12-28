@@ -59,5 +59,9 @@ func (d *Daemon) restoreLibrary(archive io.Reader, root string) ([]string, error
 	d.packInstallMu.Lock()
 	defer d.packInstallMu.Unlock()
 
-	return support.Restore(archive, root)
+	skipped, err := support.Restore(archive, root)
+	if errors.Is(err, support.ErrLaterBackup) {
+		err = fmt.Errorf("%w: %w", api.ErrLaterBackup, err)
+	}
+	return skipped, err
 }
