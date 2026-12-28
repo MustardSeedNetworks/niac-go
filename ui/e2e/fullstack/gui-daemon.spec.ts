@@ -115,7 +115,7 @@ test.describe('daemon-served GUI', () => {
         )
         .toBeLessThanOrEqual(0);
     } finally {
-      await request.delete('/api/v1/simulation', { headers });
+      await request.delete('/api/v1/simulation?discardUnsaved=true', { headers });
     }
   });
 });

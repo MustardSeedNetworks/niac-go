@@ -3085,7 +3085,7 @@ paths:
                 - Library
         post:
             description: |
-                With `content`, saves that YAML as `name`. With `copyFrom`, saves a copy of the named shipped example instead (`content` must then be empty and `name` defaults to `<example>-copy`); the copy is created exclusively and answers 409 when the name is taken. An example's own name is reserved: saving over it answers 409 `conflict`.
+                With `content`, saves that YAML as `name`. With `copyFrom`, saves a copy of the named shipped example instead (`content` must then be empty and `name` defaults to `<example>-copy`); the copy is created exclusively and answers 409 when the name is taken. With `fromSession`, saves the scenario of that running or failed session under a new `name` in the same way, before the session is stopped. A scenario that a start would refuse is saved unchanged as well, and `problems` says why. An example's own name is reserved: saving over it answers 409 `conflict`.
             operationId: postApiV1LibraryNetworks
             responses:
                 "401":
@@ -4066,6 +4066,8 @@ paths:
                 - Sessions
     /api/v1/sessions/{id}:
         delete:
+            description: |
+                A session whose scenario is saved nowhere else keeps running and is answered with 409, unless `discardUnsaved=true` is set.
             operationId: deleteApiV1SessionsId
             responses:
                 "401":
@@ -4301,6 +4303,8 @@ paths:
                 - Authentication
     /api/v1/simulation:
         delete:
+            description: |
+                Stops the session named by `sessionId`, or the selected one. A session whose scenario is saved nowhere else keeps running and is answered with 409, unless `discardUnsaved=true` is set.
             operationId: deleteApiV1Simulation
             responses:
                 "401":
@@ -4568,7 +4572,7 @@ paths:
     /api/v1/simulation/recovery:
         delete:
             description: |
-                Deletes the saved record, runtime state and inline configuration of one session listed in `recovery.failed` of the simulation status, so the daemon stops retrying it at every restart. The daemon never drops such a record on its own: its interface may only be unplugged. Takes the session as the `sessionId` query parameter and needs an admin-scoped token. Answers 404 for a session that is not in that list, which includes any running session.
+                Deletes the saved record, runtime state and inline configuration of one session listed in `recovery.failed` of the simulation status, so the daemon stops retrying it at every restart. The daemon never drops such a record on its own: its interface may only be unplugged. Takes the session as the `sessionId` query parameter and needs an admin-scoped token. Answers 404 for a session that is not in that list, which includes any running session. A session whose scenario is saved nowhere else is kept and answered with 409, unless `discardUnsaved=true` is set.
             operationId: deleteApiV1SimulationRecovery
             responses:
                 "401":
@@ -4611,6 +4615,33 @@ paths:
                 - BearerAuth: []
                   CsrfToken: []
             summary: Forget a saved session that failed recovery
+            tags:
+                - Simulation
+    /api/v1/simulation/unsaved:
+        get:
+            description: |
+                `unsaved` is true when the scenario of the session named by the `sessionId` query parameter is saved nowhere: no scenario file and no shipped example has the same content. A stop or a forget would delete the only copy. The session is a running one or one that failed recovery.
+            operationId: getApiV1SimulationUnsaved
+            responses:
+                "401":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Missing or invalid bearer token.
+                "405":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Method not allowed; the Allow header lists the accepted set.
+                "500":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                    description: Internal error.
+            summary: Whether a stop would lose the scenario
             tags:
                 - Simulation
     /api/v1/stats:

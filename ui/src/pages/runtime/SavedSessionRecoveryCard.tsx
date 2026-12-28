@@ -1,13 +1,11 @@
 import { Card } from '@mustardseednetworks/ui-shared/Card';
-import { ConfirmDialog } from '@mustardseednetworks/ui-shared/ConfirmDialog';
-import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { forgetSavedSession } from '../../api/client';
 import type { FailedRecoverySession, SimulationRecovery } from '../../api/types';
-import { useActionFailure } from '../../hooks/useActionFailure';
+import { EndSessionDialog } from '../../components/simulation/EndSessionDialog';
+import { useEndSession } from '../../hooks/useEndSession';
 import { ActionButton } from '../../ui/ActionButton';
 import { ActionFailure } from '../../ui/ActionFailure';
-import { useDialogLabels } from '../../ui/dialogLabels';
 import { SmallText } from '../../ui/Typography';
 
 interface SavedSessionRecoveryCardProps {
@@ -16,6 +14,8 @@ interface SavedSessionRecoveryCardProps {
   onForgotten: () => void;
 }
 
+const sessionIdOf = (session: FailedRecoverySession) => session.sessionId;
+
 /**
  * The saved sessions the daemon could not restore at startup. Nothing here
  * blocks a new start; the card exists so a stale record, for example one whose
@@ -23,29 +23,15 @@ interface SavedSessionRecoveryCardProps {
  */
 export function SavedSessionRecoveryCard({ recovery, onForgotten }: SavedSessionRecoveryCardProps) {
   const { t } = useTranslation('pages');
-  const dialogLabels = useDialogLabels();
-  const [target, setTarget] = useState<FailedRecoverySession | null>(null);
-  const [forgetting, setForgetting] = useState(false);
+  const forget = useEndSession({
+    idOf: sessionIdOf,
+    end: forgetSavedSession,
+    refusal: 'forget_unsaved',
+    onEnded: onForgotten,
+  });
 
   const failed = recovery.failed ?? [];
-  // Kept beside the list until the set of saved sessions changes.
-  const forgetFailure = useActionFailure([failed.map((session) => session.sessionId).join(',')]);
   if (recovery.state !== 'failed' || failed.length === 0) return null;
-
-  const confirmForget = async () => {
-    if (!target) return;
-    setForgetting(true);
-    forgetFailure.clear();
-    try {
-      await forgetSavedSession(target.sessionId);
-      onForgotten();
-    } catch (err) {
-      forgetFailure.fail(err);
-    } finally {
-      setForgetting(false);
-      setTarget(null);
-    }
-  };
 
   return (
     <Card title={t('runtime.recovery.title')} data-testid="saved-session-recovery-card">
@@ -70,7 +56,8 @@ export function SavedSessionRecoveryCard({ recovery, onForgotten }: SavedSession
               <ActionButton
                 action="admin"
                 variant="secondary"
-                onClick={() => setTarget(session)}
+                disabled={forget.ending}
+                onClick={() => void forget.request(session)}
                 aria-label={t('runtime.recovery.forgetLabel', { session: session.sessionId })}
                 data-testid={`forget-saved-session-${session.sessionId}`}
               >
@@ -79,17 +66,20 @@ export function SavedSessionRecoveryCard({ recovery, onForgotten }: SavedSession
             </li>
           ))}
         </ul>
-        <ActionFailure error={forgetFailure.error} data-testid="forget-saved-session-error" />
+        <ActionFailure error={forget.failure.error} data-testid="forget-saved-session-error" />
       </div>
-      <ConfirmDialog
-        {...dialogLabels}
-        open={target !== null}
-        onConfirm={() => void confirmForget()}
-        onCancel={() => setTarget(null)}
+      <EndSessionDialog
+        kind="forget"
+        pending={forget.pending}
+        ending={forget.ending}
+        saveFailure={forget.saveFailure}
+        onConfirm={forget.confirm}
+        onCancel={forget.cancel}
         title={t('runtime.recovery.confirmTitle')}
-        message={t('runtime.recovery.confirmMessage', { session: target?.sessionId ?? '' })}
+        message={t('runtime.recovery.confirmMessage', {
+          session: forget.pending?.target.sessionId ?? '',
+        })}
         confirmLabel={t('runtime.recovery.forget')}
-        confirming={forgetting}
       />
     </Card>
   );

@@ -41,6 +41,8 @@ type preflightDaemon struct {
 	change         AttachmentChange
 	removed        AttachmentPolicy
 	status         SimulationStatus
+	scenario       SessionScenario
+	scenarioErr    error
 }
 
 func (d *preflightDaemon) PreflightSimulation(req SimulationRequest) (fabric.Report, error) {
@@ -161,6 +163,24 @@ func (d *preflightDaemon) StopSimulation(sessionID string) error {
 func (d *preflightDaemon) ForgetSavedSession(sessionID string) error {
 	d.forgotten = sessionID
 	return d.forgetErr
+}
+
+func (d *preflightDaemon) StopSavedSimulation(sessionID string) error {
+	if d.scenario.Unsaved {
+		return &UnsavedScenarioError{SessionID: sessionID}
+	}
+	return d.StopSimulation(sessionID)
+}
+
+func (d *preflightDaemon) ForgetSavedScenario(sessionID string) error {
+	if d.scenario.Unsaved {
+		return &UnsavedScenarioError{SessionID: sessionID}
+	}
+	return d.ForgetSavedSession(sessionID)
+}
+
+func (d *preflightDaemon) SessionScenario(string) (SessionScenario, error) {
+	return d.scenario, d.scenarioErr
 }
 
 func (d *preflightDaemon) SelectSimulation(sessionID string) error {

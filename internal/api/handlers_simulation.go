@@ -12,6 +12,7 @@ import (
 	"github.com/MustardSeedNetworks/niac-go/internal/capacity"
 	"github.com/MustardSeedNetworks/niac-go/internal/config"
 	"github.com/MustardSeedNetworks/niac-go/internal/fabric"
+	"github.com/MustardSeedNetworks/niac-go/internal/i18n"
 )
 
 var (
@@ -327,14 +328,24 @@ func (s *Server) handleSimulationRecovery(w http.ResponseWriter, r *http.Request
 		writeAPIError(w, r, apierr.Invalid("sessionId", "The scenario ID is not valid.", sessionIDHint))
 		return
 	}
-	if err := s.daemon.ForgetSavedSession(sessionID); err != nil {
-		if errors.Is(err, ErrSavedSessionNotFound) {
-			writeAPIError(w, r, apierr.Wrap(err, apierr.NotFound,
-				fmt.Sprintf("No saved scenario %q failed recovery, so there is nothing to forget.", sessionID),
-				"The Simulation page lists saved scenarios that failed to restart."))
+	var err error
+	if discardsUnsaved(r) {
+		err = s.daemon.ForgetSavedSession(sessionID)
+	} else {
+		err = s.daemon.ForgetSavedScenario(sessionID)
+	}
+	if err != nil {
+		if _, unsaved := errors.AsType[*UnsavedScenarioError](err); unsaved {
+			writeAPIError(w, r, unsavedRefusal(i18n.RefusedForgetUnsaved, err, sessionID))
 			return
 		}
-		writeAPIError(w, r, daemonFailure(internalFault(err, "The daemon could not forget the saved scenario.")))
+		if errors.Is(err, ErrSavedSessionNotFound) {
+			writeAPIError(w, r, apierr.Wrap(err, apierr.NotFound,
+				fmt.Sprintf("No simulation %q failed to restart, so there is nothing to forget.", sessionID),
+				"The Simulation page lists the simulations that did not restart."))
+			return
+		}
+		writeAPIError(w, r, daemonFailure(internalFault(err, "The daemon could not forget the simulation.")))
 		return
 	}
 	resolver().WriteJSON(w, r, http.StatusOK, map[string]string{"status": "forgotten"})
@@ -359,7 +370,17 @@ func (s *Server) stopSessionByID(w http.ResponseWriter, r *http.Request, session
 		writeAPIError(w, r, errDaemonRequired)
 		return
 	}
-	if err := s.daemon.StopSimulation(sessionID); err != nil {
+	var err error
+	if discardsUnsaved(r) {
+		err = s.daemon.StopSimulation(sessionID)
+	} else {
+		err = s.daemon.StopSavedSimulation(sessionID)
+	}
+	if err != nil {
+		if unsaved, ok := errors.AsType[*UnsavedScenarioError](err); ok {
+			writeAPIError(w, r, unsavedRefusal(i18n.RefusedStopUnsaved, err, unsaved.SessionID))
+			return
+		}
 		if errors.Is(err, ErrSimulationSessionNotFound) {
 			writeAPIError(w, r, apierr.Wrap(err, apierr.NotFound, "That scenario is not running.",
 				"Nothing to stop. The Simulation page and `niac status` list what is running."))

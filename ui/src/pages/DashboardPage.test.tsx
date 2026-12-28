@@ -56,6 +56,7 @@ vi.mock('../api/client', () => ({
   fetchErrorTypes: () => fetchErrorTypes(),
   fetchInterfaces: () => fetchInterfaces(),
   stopSimulation: (sessionId?: string) => stopSimulation(sessionId),
+  fetchSimulationUnsaved: () => Promise.resolve({ unsaved: false }),
   fetchUsableInterfaces: () => fetchUsableInterfaces(),
   fetchAttachmentPolicies: () => Promise.resolve({ policies: [] }),
   fetchSimulationAttachments: () => Promise.resolve({ routed: false, attachments: [] }),

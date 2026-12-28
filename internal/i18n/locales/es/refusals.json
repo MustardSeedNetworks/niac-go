@@ -249,6 +249,10 @@
   "files_not_listed": {
     "message": "No se pudo leer la lista de archivos."
   },
+  "forget_unsaved": {
+    "hint": "Guárdelo con --save-as <nombre> u olvídelo con --discard-unsaved. En la página Simulación puede elegir entre ambas opciones al olvidarlo.",
+    "message": "El escenario {{session}} no está guardado en ningún lugar, así que no se olvidó."
+  },
   "generated_walk_not_attached": {
     "message": "El walk de {{device}} se generó, pero no se pudo asociar al dispositivo; la configuración no se guardó."
   },
@@ -400,6 +404,13 @@
   "saved_walk_not_reopened": {
     "message": "No se pudo volver a abrir el walk guardado {{name}} para revisarlo."
   },
+  "scenario_not_read": {
+    "message": "El daemon no pudo leer el escenario."
+  },
+  "scenario_not_running": {
+    "hint": "La página Simulación y `niac status` muestran lo que está en ejecución.",
+    "message": "Ese escenario no está en ejecución."
+  },
   "simulation_running": {
     "hint": "Detenga todas las simulaciones y restaure la biblioteca después.",
     "message": "Hay una simulación en ejecución."
@@ -407,6 +418,10 @@
   "snoop_not_converted": {
     "hint": "Vuelva a exportar la captura como pcap o pcapng desde su herramienta de captura y súbala de nuevo.",
     "message": "No se pudo convertir la captura snoop a pcap."
+  },
+  "stop_unsaved": {
+    "hint": "Guárdelo con --save-as <nombre> o deténgalo con --discard-unsaved. En la página Simulación puede elegir entre ambas opciones al detener la simulación.",
+    "message": "El escenario {{session}} no está guardado en ningún lugar, así que no se detuvo."
   },
   "support_bundle_not_collected": {
     "message": "No se pudo crear el paquete de soporte."

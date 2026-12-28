@@ -657,7 +657,7 @@
     "finish": {
       "draftLabel": "From draft {{name}}",
       "gotoRuntime": "Go to Simulation",
-      "help": "The simulation started from the validated draft. The saved draft remains available for future editing.",
+      "help": "The simulation started from the validated draft. To keep the scenario, save it when you stop.",
       "sessionLabel": "Session: {{id}}",
       "title": "All set"
     },
@@ -1080,13 +1080,13 @@
     "recentRunStats": "{{time}} · duration {{duration}} · RX {{rx}} · TX {{tx}}",
     "recentRunsTitle": "Run history",
     "recovery": {
-      "confirmMessage": "Scenario {{session}} will no longer be restored when the daemon restarts. This cannot be undone.",
-      "confirmTitle": "Forget saved scenario?",
+      "confirmMessage": "Simulation {{session}} will no longer be restored when the daemon restarts. This cannot be undone.",
+      "confirmTitle": "Forget this simulation?",
       "forget": "Forget",
-      "forgetLabel": "Forget saved scenario {{session}}",
+      "forgetLabel": "Forget simulation {{session}}",
       "help": "The daemon could not restore these after its last restart. You can still start any other scenario. The saved record is kept and retried at every restart until you forget it.",
       "session": "{{session}} on {{interface}}",
-      "title": "Saved scenarios that did not restart"
+      "title": "Simulations that did not restart"
     },
     "rollup": {
       "checking": "Checking the daemon",
@@ -1138,7 +1138,23 @@
     "stopConfirmMessage_other": "The {{count}} simulated devices leave {{iface}}, and a tester there stops seeing them. You can start again at any time.",
     "stopConfirmTitle": "Stop simulation?",
     "stopSuccess": "Simulation stopped",
-    "title": "Simulation"
+    "title": "Simulation",
+    "unsaved": {
+      "changedSinceSaved": "The scenario changed after it was saved. Save it again under another name.",
+      "forget": {
+        "discard": "Forget without saving",
+        "message": "This scenario is not saved anywhere. If you forget it without saving, it is gone, with every change you made.",
+        "save": "Save and forget",
+        "title": "Save this scenario before you forget it?"
+      },
+      "nameLabel": "Scenario name",
+      "stop": {
+        "discard": "Stop without saving",
+        "message": "This scenario is not saved anywhere. If you stop without saving, it is gone, with every change you made.",
+        "save": "Save and stop",
+        "title": "Save this scenario before you stop?"
+      }
+    }
   },
   "segments": {
     "description": "The devices on each VLAN of the running scenario.",

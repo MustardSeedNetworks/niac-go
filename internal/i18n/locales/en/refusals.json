@@ -249,6 +249,10 @@
   "files_not_listed": {
     "message": "The file list could not be read."
   },
+  "forget_unsaved": {
+    "hint": "Save it with --save-as <name>, or forget it with --discard-unsaved. On the Simulation page you can choose either when you forget it.",
+    "message": "Scenario {{session}} is not saved anywhere, so it was not forgotten."
+  },
   "generated_walk_not_attached": {
     "message": "The walk for {{device}} was generated but could not be attached to the device; the configuration was not saved."
   },
@@ -400,6 +404,13 @@
   "saved_walk_not_reopened": {
     "message": "The saved walk {{name}} could not be reopened for review."
   },
+  "scenario_not_read": {
+    "message": "The daemon could not read the scenario."
+  },
+  "scenario_not_running": {
+    "hint": "The Simulation page and `niac status` list what is running.",
+    "message": "That scenario is not running."
+  },
   "simulation_running": {
     "hint": "Stop every simulation, then restore the library.",
     "message": "A simulation is running."
@@ -407,6 +418,10 @@
   "snoop_not_converted": {
     "hint": "Re-export the capture as pcap or pcapng from your capture tool, then upload it again.",
     "message": "The snoop capture could not be converted to pcap."
+  },
+  "stop_unsaved": {
+    "hint": "Save it with --save-as <name>, or stop it with --discard-unsaved. On the Simulation page you can choose either when you stop the simulation.",
+    "message": "Scenario {{session}} is not saved anywhere, so it was not stopped."
   },
   "support_bundle_not_collected": {
     "message": "The support bundle could not be collected."

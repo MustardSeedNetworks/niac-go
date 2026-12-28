@@ -553,7 +553,7 @@
     },
     "runtime": {
       "block0": {
-        "text": "Start, stop, and inspect the simulation. Pick a network interface, point to a YAML config, and the daemon spawns the requested device personas on that interface."
+        "text": "Start, stop, and inspect the simulation. Pick a network interface, point to a YAML config, and the daemon spawns the requested device personas on that interface. If the scenario is not saved anywhere, Stop offers to save it first."
       },
       "block1": {
         "text": "Tips"

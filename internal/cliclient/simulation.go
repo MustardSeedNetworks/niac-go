@@ -103,17 +103,39 @@ func (c *Client) SelectSimulation(ctx context.Context, sessionID string) (*Simul
 	return &status, nil
 }
 
-// StopSimulation asks the daemon to stop one scenario by session ID.
-func (c *Client) StopSimulation(ctx context.Context, sessionID string) error {
+// StopSimulation asks the daemon to stop one scenario by session ID. It refuses one that
+// is saved nowhere, unless discardUnsaved.
+func (c *Client) StopSimulation(ctx context.Context, sessionID string, discardUnsaved bool) error {
 	path := "/api/v1/sessions/" + url.PathEscape(sessionID)
+	if discardUnsaved {
+		path += "?discardUnsaved=true"
+	}
 	return c.mutate(ctx, http.MethodDelete, path, struct{}{}, nil)
 }
 
 // ForgetSavedSession asks the daemon to drop a saved session that failed
-// recovery, so it is no longer retried at every restart.
-func (c *Client) ForgetSavedSession(ctx context.Context, sessionID string) error {
+// recovery, so it is no longer retried at every restart. It refuses one whose scenario is
+// saved nowhere, unless discardUnsaved.
+func (c *Client) ForgetSavedSession(ctx context.Context, sessionID string, discardUnsaved bool) error {
 	path := "/api/v1/simulation/recovery?sessionId=" + url.QueryEscape(sessionID)
+	if discardUnsaved {
+		path += "&discardUnsaved=true"
+	}
 	return c.mutate(ctx, http.MethodDelete, path, struct{}{}, nil)
+}
+
+// SaveSessionScenario saves the scenario of a session into the library under a new name, and
+// returns why NIAC would refuse to start it as it is.
+func (c *Client) SaveSessionScenario(ctx context.Context, sessionID, name string) ([]apierr.Detail, error) {
+	request := struct {
+		Name        string `json:"name"`
+		FromSession string `json:"fromSession"`
+	}{name, sessionID}
+	var saved struct {
+		Problems []apierr.Detail `json:"problems"`
+	}
+	err := c.mutate(ctx, http.MethodPost, "/api/v1/library/networks", request, &saved)
+	return saved.Problems, err
 }
 
 func (c *Client) mutate(ctx context.Context, method, path string, input, output any) error {

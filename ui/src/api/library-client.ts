@@ -68,6 +68,14 @@ export const duplicateLibraryNetwork = (payload: DuplicateLibraryNetworkRequest)
     method: 'POST',
   });
 
+/** Saves the scenario of a session under a new name; the daemon makes the copy, as above. */
+export const saveSessionScenario = (name: string, sessionId = 'default') =>
+  requestJson<UploadLibraryNetworkResponse>(
+    '/api/v1/library/networks',
+    { name, fromSession: sessionId },
+    { method: 'POST' },
+  );
+
 export const deleteLibraryNetwork = (name: string) =>
   request<void>(`/api/v1/library/networks/${encodeURIComponent(name)}`, { method: 'DELETE' });
 

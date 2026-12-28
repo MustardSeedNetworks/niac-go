@@ -2,7 +2,7 @@
 .TH "NIAC" "1" "Dec 2026" "NIAC" "NIAC Manual"
 
 .SH NAME
-niac-simulation-forget - Forget a saved scenario that failed to restart
+niac-simulation-forget - Forget a simulation that did not restart
 
 
 .SH SYNOPSIS
@@ -10,12 +10,20 @@ niac-simulation-forget - Forget a saved scenario that failed to restart
 
 
 .SH DESCRIPTION
-Delete a saved scenario the daemon could not restore after a restart, for example because its interface is unplugged, so it is no longer retried at every restart. Needs an admin-scoped token. A scenario that is running is stopped with 'simulation stop', not forgotten.
+Forget a simulation the daemon could not restore after a restart, for example because its interface is unplugged, so it is no longer retried at every restart. Needs an admin-scoped token. A scenario that is running is stopped with 'simulation stop', not forgotten. One that is not saved anywhere is not forgotten without --save-as or --discard-unsaved.
 
 
 .SH OPTIONS
+\fB--discard-unsaved\fP[=false]
+	Go on even if the scenario is not saved anywhere; it is lost
+
+.PP
 \fB-h\fP, \fB--help\fP[=false]
 	help for forget
+
+.PP
+\fB--save-as\fP=""
+	Save the scenario in the library under this name first
 
 
 .SH OPTIONS INHERITED FROM PARENT COMMANDS

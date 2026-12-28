@@ -238,7 +238,8 @@ restore_release() {
 release_probes() {
 	local session iface
 	for session in ${PROBE_SESSIONS+"${PROBE_SESSIONS[@]}"}; do
-		on_host_api "niac simulation stop '$session'" >/dev/null 2>&1 || true
+		# The baseline build may be one without the flag.
+		on_host_api "niac simulation stop '$session' --discard-unsaved || niac simulation stop '$session'" >/dev/null 2>&1 || true
 	done
 	for iface in ${PROBE_INTERFACES+"${PROBE_INTERFACES[@]}"}; do
 		on_host "sudo ip link delete '$iface'" >/dev/null 2>&1 || true

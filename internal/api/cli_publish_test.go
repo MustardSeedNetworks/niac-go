@@ -196,7 +196,7 @@ func TestRepublishedCredentialKeepsARunningCommandWorking(t *testing.T) {
 	if err = h.server.republishCLIToken(); err != nil {
 		t.Fatal(err)
 	}
-	if err = client.StopSimulation(ctx, "no-such-session"); errors.Is(err, cliclient.ErrUnauthorized) {
+	if err = client.StopSimulation(ctx, "no-such-session", false); errors.Is(err, cliclient.ErrUnauthorized) {
 		t.Fatalf("write after the republish was refused: %v", err)
 	}
 }

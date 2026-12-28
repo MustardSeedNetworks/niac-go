@@ -50,7 +50,15 @@ func (*nilDaemonController) PinAttachmentClient(string, AttachmentPin) error {
 func (*nilDaemonController) StopSimulation(string) error     { return nil }
 func (*nilDaemonController) SelectSimulation(string) error   { return nil }
 func (*nilDaemonController) ForgetSavedSession(string) error { return nil }
-func (*nilDaemonController) GetStatus() SimulationStatus     { return SimulationStatus{} }
+
+func (*nilDaemonController) StopSavedSimulation(string) error { return nil }
+
+func (*nilDaemonController) ForgetSavedScenario(string) error { return nil }
+
+func (*nilDaemonController) SessionScenario(string) (SessionScenario, error) {
+	return SessionScenario{}, nil
+}
+func (*nilDaemonController) GetStatus() SimulationStatus { return SimulationStatus{} }
 
 func TestStartServesHTTP2AndRedirectsPlaintext(t *testing.T) {
 	certDir := t.TempDir()

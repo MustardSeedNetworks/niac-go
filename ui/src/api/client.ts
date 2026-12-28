@@ -370,17 +370,28 @@ export const startSimulation = (payload: SimulationRequest) =>
     undefined,
     SCENARIO_REQUEST_TIMEOUT_MS,
   );
-export const stopSimulation = (sessionId?: string) =>
-  request<{ status: string }>(
-    sessionId
-      ? `/api/v1/simulation?sessionId=${encodeURIComponent(sessionId)}`
-      : '/api/v1/simulation',
-    { method: 'DELETE' },
-  );
+/** Refused for a scenario that is saved nowhere, unless `discardUnsaved`. */
+export const stopSimulation = (sessionId?: string, discardUnsaved = false) =>
+  request<{ status: string }>(`/api/v1/simulation${endSessionQuery(sessionId, discardUnsaved)}`, {
+    method: 'DELETE',
+  });
+/** Whether ending the session would delete the only copy of its scenario. */
+export const fetchSimulationUnsaved = (sessionId?: string) => {
+  const query = endSessionQuery(sessionId, false);
+  return request<{ unsaved: boolean }>(`/api/v1/simulation/unsaved${query}`);
+};
+
+function endSessionQuery(sessionId: string | undefined, discardUnsaved: boolean): string {
+  const query = new URLSearchParams();
+  if (sessionId) query.set('sessionId', sessionId);
+  if (discardUnsaved) query.set('discardUnsaved', 'true');
+  return query.size > 0 ? `?${query.toString()}` : '';
+}
 // Drops a saved session that failed recovery (admin scope on the daemon).
-export const forgetSavedSession = (sessionId: string) =>
+// Refused for a scenario that is saved nowhere, unless `discardUnsaved`.
+export const forgetSavedSession = (sessionId: string | undefined, discardUnsaved = false) =>
   request<{ status: string }>(
-    `/api/v1/simulation/recovery?sessionId=${encodeURIComponent(sessionId)}`,
+    `/api/v1/simulation/recovery${endSessionQuery(sessionId, discardUnsaved)}`,
     {
       method: 'DELETE',
     },

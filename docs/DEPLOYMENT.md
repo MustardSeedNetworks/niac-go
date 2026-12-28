@@ -374,6 +374,11 @@ session, and so does `niac simulation forget SESSION`
 admin-scoped token, removes the session's record and runtime state, and applies
 only to sessions listed in `recovery.failed`.
 
+Neither a Stop nor a Forget deletes the only copy of a scenario without being told to: save it with
+`--save-as NAME`, or give it up with `--discard-unsaved`. The Simulation page and the Dashboard offer
+both. A shutdown, a restart and an update keep
+every running scenario and ask nothing.
+
 Writes use a synchronized temporary file followed by an atomic replacement.
 An interrupted temporary write is ignored on the next start.
 This covers daemon process failure, not host power loss or storage failure;

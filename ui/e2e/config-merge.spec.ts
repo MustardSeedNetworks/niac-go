@@ -45,7 +45,9 @@ async function runs(request: APIRequestContext, baseURL: string, configData: str
     name: string;
     ips: string[];
   }[];
-  const stop = await request.delete(`${baseURL}/api/v1/simulation`, { headers });
+  const stop = await request.delete(`${baseURL}/api/v1/simulation?discardUnsaved=true`, {
+    headers,
+  });
   expect(stop.ok(), await stop.text()).toBe(true);
   return Object.fromEntries(devices.map(({ name, ips }) => [name, ips]));
 }

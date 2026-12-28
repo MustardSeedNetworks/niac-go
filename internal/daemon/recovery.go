@@ -322,10 +322,10 @@ func (d *Daemon) dropRecoveryFailure(sessionID string) {
 // stopped, not forgotten, and the daemon never drops a record on its own, since
 // the interface may be a USB adapter that is simply unplugged.
 func (d *Daemon) ForgetSavedSession(sessionID string) error {
-	return scrubConfigSecrets(d.forgetSavedSession(sessionID), nil)
+	return scrubConfigSecrets(d.forgetSavedSession(sessionID, discardUnsaved), nil)
 }
 
-func (d *Daemon) forgetSavedSession(sessionID string) error {
+func (d *Daemon) forgetSavedSession(sessionID string, may savedOrDiscarded) error {
 	d.changes.Lock()
 	defer d.changes.Unlock()
 	d.mu.RLock()
@@ -341,6 +341,10 @@ func (d *Daemon) forgetSavedSession(sessionID string) error {
 		return fmt.Errorf("forget saved session: %w", err)
 	}
 	entry, recorded := saved[sessionID]
+	if recorded && may == onlySaved &&
+		d.losesScenario(sessionRun{sessionID, entry.Generation}, entry.Request.ConfigPath) {
+		return &api.UnsavedScenarioError{SessionID: sessionID}
+	}
 	if persistErr := d.persistSessionsExcluding(sessionID); persistErr != nil {
 		return fmt.Errorf("forget saved session: %w", persistErr)
 	}

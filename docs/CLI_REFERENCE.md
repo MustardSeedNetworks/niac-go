@@ -73,7 +73,7 @@ Complete command-line reference for NIAC-Go.
 - [`niac setup link`](#niac-setup-link) — print or open the first-run link for the installed service
 - [`niac setup reset`](#niac-setup-reset) — remove the installed service's setup-code directory
 - [`niac simulation`](#niac-simulation) — control scenarios through the running NIAC daemon
-- [`niac simulation forget`](#niac-simulation-forget) — forget a saved scenario that failed to restart
+- [`niac simulation forget`](#niac-simulation-forget) — forget a simulation that did not restart
 - [`niac simulation preflight`](#niac-simulation-preflight) — validate a scenario through the daemon
 - [`niac simulation select`](#niac-simulation-select) — select the scenario used by global status views
 - [`niac simulation start`](#niac-simulation-start) — start a scenario through the daemon
@@ -1976,14 +1976,21 @@ niac simulation forget clinic
 
 ### `niac simulation forget`
 
-Forget a saved scenario that failed to restart.
+Forget a simulation that did not restart.
 
 ```text
-niac simulation forget <session>
+niac simulation forget <session> [flags]
 ```
 
 ```text
-Delete a saved scenario the daemon could not restore after a restart, for example because its interface is unplugged, so it is no longer retried at every restart. Needs an admin-scoped token. A scenario that is running is stopped with 'simulation stop', not forgotten.
+Forget a simulation the daemon could not restore after a restart, for example because its interface is unplugged, so it is no longer retried at every restart. Needs an admin-scoped token. A scenario that is running is stopped with 'simulation stop', not forgotten. One that is not saved anywhere is not forgotten without --save-as or --discard-unsaved.
+```
+
+Flags:
+
+```text
+      --discard-unsaved[=true|false]   Go on even if the scenario is not saved anywhere; it is lost
+      --save-as string                 Save the scenario in the library under this name first
 ```
 
 Examples:
@@ -2103,17 +2110,25 @@ niac simulation start -i eth0 --config clinic.yaml --radio clinic-ap-01/Dot11Rad
 Stop one running scenario.
 
 ```text
-niac simulation stop <session>
+niac simulation stop <session> [flags]
 ```
 
 ```text
-Stop one managed scenario by its session ID without restarting the daemon.
+Stop one managed scenario by its session ID without restarting the daemon. A scenario that is not saved anywhere is not stopped without --save-as or --discard-unsaved.
+```
+
+Flags:
+
+```text
+      --discard-unsaved[=true|false]   Go on even if the scenario is not saved anywhere; it is lost
+      --save-as string                 Save the scenario in the library under this name first
 ```
 
 Examples:
 
 ```bash
 niac simulation stop clinic
+niac simulation stop clinic --save-as clinic-changed
 ```
 
 ### `niac status`

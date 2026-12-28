@@ -1,10 +1,10 @@
 import { Card } from '@mustardseednetworks/ui-shared/Card';
-import { ConfirmDialog } from '@mustardseednetworks/ui-shared/ConfirmDialog';
 import { BellRing } from 'lucide-react';
 import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { LibraryNetwork, SimulationStatus } from '../api/types';
 import { ConfigPicker } from '../components/simulation/ConfigPicker';
+import { EndSessionDialog } from '../components/simulation/EndSessionDialog';
 import { StartPanel } from '../components/simulation/StartPanel';
 import { iconSizes } from '../constants/sizes';
 import { useAppContext } from '../contexts/AppContext';
@@ -12,7 +12,6 @@ import { useSimulationStatus } from '../hooks/useSimulationStatus';
 import { useStopSimulation } from '../hooks/useStopSimulation';
 import { useUIStore } from '../stores/ui-store';
 import { ActionFailure } from '../ui/ActionFailure';
-import { useDialogLabels } from '../ui/dialogLabels';
 import { SmallText } from '../ui/Typography';
 import { AttachedClientsCard } from './runtime/AttachedClientsCard';
 import { ConcurrentSessionsPanel } from './runtime/ConcurrentSessionsPanel';
@@ -30,7 +29,6 @@ import { SelectedNetworkPreview } from './runtime/SelectedNetworkPreview';
  * Running: the running scenario, its tester traffic and Stop.
  */
 export function RuntimeControlPage() {
-  const dialogLabels = useDialogLabels();
   const { t } = useTranslation('pages');
   const { data: simStatus, loading: simLoading, refetch: refetchSimStatus } = useSimulationStatus();
 
@@ -76,7 +74,7 @@ export function RuntimeControlPage() {
   const handleStopClick = useCallback(
     (target: SimulationStatus) => {
       setSuccessMessage(null);
-      stop.request(target);
+      void stop.request(target);
     },
     [stop.request],
   );
@@ -101,7 +99,7 @@ export function RuntimeControlPage() {
           runningSession ? (
             <RunningActions
               startedAt={runningSession.startedAt}
-              stopping={stop.stopping}
+              stopping={stop.ending}
               onStop={() => handleStopClick(runningSession)}
             />
           ) : undefined
@@ -187,7 +185,7 @@ export function RuntimeControlPage() {
             <ConcurrentSessionsPanel
               sessions={sessions}
               selectedSessionId={sessionId}
-              stoppingSessionId={stop.stoppingId}
+              stoppingSessionId={stop.endingId}
               onSelect={handleSelect}
               onStop={handleStopClick}
             />
@@ -207,15 +205,17 @@ export function RuntimeControlPage() {
 
       <RunHistoryCard />
 
-      <ConfirmDialog
-        {...dialogLabels}
-        open={stop.pending !== null}
-        onConfirm={() => void stop.confirm()}
+      <EndSessionDialog
+        kind="stop"
+        pending={stop.pending}
+        ending={stop.ending}
+        saveFailure={stop.saveFailure}
+        onConfirm={stop.confirm}
         onCancel={stop.cancel}
         title={t('runtime.stopConfirmTitle')}
         message={t('runtime.stopConfirmMessage', {
-          count: stop.pending?.deviceCount ?? 0,
-          iface: stop.pending?.interface ?? '',
+          count: stop.pending?.target.deviceCount ?? 0,
+          iface: stop.pending?.target.interface ?? '',
         })}
         confirmLabel={t('runtime.stopConfirmLabel')}
       />

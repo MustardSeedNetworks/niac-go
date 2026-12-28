@@ -9,9 +9,12 @@ async function editorText(editor: Locator): Promise<string> {
 test.afterEach(async ({ request }) => {
   const csrf = await request.get('/api/v1/csrf-token');
   const { token } = (await csrf.json()) as { token: string };
-  const stopped = await request.delete('/api/v1/simulation?sessionId=unsaved-acceptance', {
-    headers: { 'X-Csrf-Token': token },
-  });
+  const stopped = await request.delete(
+    '/api/v1/simulation?sessionId=unsaved-acceptance&discardUnsaved=true',
+    {
+      headers: { 'X-Csrf-Token': token },
+    },
+  );
   expect(stopped.ok(), await stopped.text()).toBe(true);
 });
 

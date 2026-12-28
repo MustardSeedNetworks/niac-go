@@ -89,7 +89,7 @@ describe('simulation preflight client', () => {
     expect(body).not.toHaveProperty('config_data');
   });
 
-  it('forgets a saved session with a DELETE naming the session', async () => {
+  it('names the session, and what is given up, when it stops or forgets one', async () => {
     // An earlier request in this file may have cached the CSRF token, so answer
     // by URL and inspect the last call rather than counting fetches.
     mockFetch.mockImplementation((url: string) =>
@@ -100,12 +100,28 @@ describe('simulation preflight client', () => {
       }),
     );
 
-    const { forgetSavedSession } = await import('./client');
-    await forgetSavedSession('modern one');
-
-    const call = mockFetch.mock.calls.at(-1);
-    expect(call?.[0]).toContain('/api/v1/simulation/recovery?sessionId=modern%20one');
-    const init = call?.[1];
-    expect(init.method).toBe('DELETE');
+    const client = await import('./client');
+    const recovery = '/api/v1/simulation/recovery';
+    for (const [send, path, query] of [
+      [() => client.forgetSavedSession('a b'), recovery, { sessionId: 'a b' }],
+      [
+        () => client.forgetSavedSession('lab', true),
+        recovery,
+        { sessionId: 'lab', discardUnsaved: 'true' },
+      ],
+      [() => client.stopSimulation(), '/api/v1/simulation', {}],
+      [
+        () => client.stopSimulation('lab', true),
+        '/api/v1/simulation',
+        { sessionId: 'lab', discardUnsaved: 'true' },
+      ],
+    ] as const) {
+      await send();
+      const [url, init] = mockFetch.mock.calls.at(-1) ?? [];
+      const sent = new URL(url, 'https://niac.test');
+      expect(sent.pathname).toBe(path);
+      expect(Object.fromEntries(sent.searchParams)).toEqual(query);
+      expect(init.method).toBe('DELETE');
+    }
   });
 });

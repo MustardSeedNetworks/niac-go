@@ -42,6 +42,21 @@ func (d *slowPreflightDaemon) StopSimulation(sessionID string) error {
 	return d.preflightDaemon.StopSimulation(sessionID)
 }
 
+func (d *slowPreflightDaemon) StopSavedSimulation(sessionID string) error {
+	time.Sleep(d.delay)
+	return d.preflightDaemon.StopSavedSimulation(sessionID)
+}
+
+func (d *slowPreflightDaemon) ForgetSavedScenario(sessionID string) error {
+	time.Sleep(d.delay)
+	return d.preflightDaemon.ForgetSavedScenario(sessionID)
+}
+
+func (d *slowPreflightDaemon) SessionScenario(sessionID string) (SessionScenario, error) {
+	time.Sleep(d.delay)
+	return d.preflightDaemon.SessionScenario(sessionID)
+}
+
 func (d *slowPreflightDaemon) SelectSimulation(sessionID string) error {
 	time.Sleep(d.delay)
 	return d.preflightDaemon.SelectSimulation(sessionID)

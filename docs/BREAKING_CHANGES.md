@@ -75,6 +75,17 @@ names it, so a port check against a device without these settings fails:
 Saved scenarios keep loading. The built-in scenarios name what the real devices
 have. A copy of one that was saved earlier has to be created again or edited.
 
+## Stopping an unsaved scenario is refused
+
+`niac simulation stop` and `niac simulation forget`, and the `DELETE` requests on
+`/api/v1/simulation`, `/api/v1/simulation/recovery` and `/api/v1/sessions/{id}`, no longer delete the
+only copy of a scenario. A scenario is unsaved if it was started inline or changed while it ran, and
+no scenario file or shipped example has the same content. The command then fails, the API answers
+`409`, and the simulation keeps running.
+
+A script that starts scenarios inline and stops them has to add `--discard-unsaved`, or
+`discardUnsaved=true` in the API.
+
 ## API tokens are kept as digests
 
 The API token file (`--token-file`, `NIAC_API_TOKEN_FILE`) holds the name, scope

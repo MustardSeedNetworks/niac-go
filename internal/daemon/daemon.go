@@ -788,8 +788,12 @@ func resolvePlaybackPath(fileName, configPath string) string {
 	return filepath.Join(filepath.Dir(configPath), fileName)
 }
 
-// StopSimulation stops the current simulation.
+// StopSimulation stops the current simulation, whether or not its scenario is kept elsewhere.
 func (d *Daemon) StopSimulation(sessionID string) error {
+	return d.stopSession(sessionID, discardUnsaved)
+}
+
+func (d *Daemon) stopSession(sessionID string, may savedOrDiscarded) error {
 	d.changes.Lock()
 	defer d.changes.Unlock()
 	sim := d.simulation
@@ -800,6 +804,9 @@ func (d *Daemon) StopSimulation(sessionID string) error {
 	}
 	if sim == nil {
 		return ErrNoSimulationRunning
+	}
+	if may == onlySaved && d.losesScenario(sessionRun{sim.SessionID, sim.runtimeGeneration}, sim.ConfigPath) {
+		return &api.UnsavedScenarioError{SessionID: sim.SessionID}
 	}
 	return scrubConfigSecrets(d.stopSimulationLocked(sim, true), sim.cfg)
 }
