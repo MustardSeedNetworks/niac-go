@@ -40,6 +40,9 @@ type TCPHandler struct {
 	ssh       *sshTCPHandler
 	web       *webServer
 	databases *databaseServers
+	directory *connectionServer // LDAP
+	video     *connectionServer // RTSP
+	opcua     *connectionServer
 	dicom     *serviceStreams
 	hl7       *serviceStreams
 	modbus    *serviceStreams
@@ -70,8 +73,19 @@ func NewTCPHandler(stack *Stack) *TCPHandler {
 	}
 	handler.ssh, handler.web = newSSHTCPHandler(stack), newWebServer(stack)
 	handler.databases = newDatabaseServers(stack)
+	handler.directory = newDirectoryServer(stack, loadOrCreateDeviceCertificate)
+	handler.video, handler.opcua = newRTSPServer(stack), newOPCUAServer(stack)
 	handler.startIPerf3Sender = handler.runIPerf3Sender
 	return handler
+}
+
+// sessionTables are the services that answer on whole connections, except SSH,
+// which keeps more than its sessions.
+func (h *TCPHandler) sessionTables() []*tcpSessionTable {
+	return []*tcpSessionTable{
+		h.web.tcpSessionTable, h.databases.tcpSessionTable, h.directory.tcpSessionTable, h.video.tcpSessionTable,
+		h.opcua.tcpSessionTable,
+	}
 }
 
 // HandlePacket processes a TCP packet over IPv4.
@@ -190,6 +204,12 @@ func (h *TCPHandler) connectionService(port layers.TCPPort) func(*Packet, tcpFlo
 		return h.web.HandlePacket
 	case TCPPortMySQL, TCPPortMSSQL, TCPPortPostgres:
 		return h.databases.HandlePacket
+	case TCPPortLDAP, TCPPortLDAPS:
+		return h.directory.HandlePacket
+	case TCPPortRTSP:
+		return h.video.HandlePacket
+	case TCPPortOPCUA:
+		return h.opcua.HandlePacket
 	default:
 		return nil
 	}
@@ -227,7 +247,6 @@ func (h *TCPHandler) routeToHandler(
 	devices []*config.Device,
 ) {
 	isSYNOnly := tcp.SYN && !tcp.ACK
-	hasPayload := len(tcp.Payload) > 0
 
 	devices, open := h.openPort(ipLayer, tcp, devices)
 	if !open {
@@ -247,14 +266,6 @@ func (h *TCPHandler) routeToHandler(
 		h.handleFTP(pkt, ipLayer, tcp, devices)
 	case TCPPortFTPData:
 		h.handleFTPData(pkt, ipLayer, tcp, devices)
-	case TCPPortLDAP, TCPPortLDAPS:
-		h.handleLDAP(pkt, ipLayer, tcp, devices, isSYNOnly, hasPayload)
-	case TCPPortRTSP:
-		h.handleHealthCheckPort(pkt, ipLayer, tcp, devices, TCPPortRTSP, isSYNOnly,
-			func() { h.stack.healthCheckHandler.HandleRTSPRequest(pkt, ipLayer, tcp, devices) })
-	case TCPPortOPCUA:
-		h.handleHealthCheckPort(pkt, ipLayer, tcp, devices, TCPPortOPCUA, isSYNOnly,
-			func() { h.stack.healthCheckHandler.HandleOPCUARequest(pkt, ipLayer, tcp, devices) })
 	case TCPPortSMB:
 		h.handleHealthCheckPort(pkt, ipLayer, tcp, devices, TCPPortSMB, isSYNOnly,
 			func() { h.stack.healthCheckHandler.HandleSMBRequest(pkt, ipLayer, tcp, devices) })
@@ -297,21 +308,6 @@ func (h *TCPHandler) handleUnlistedPort(
 		h.handleIPerf3(pkt, ipLayer, tcp, devices)
 	default:
 		h.sendRST(pkt, ipLayer, tcp, devices)
-	}
-}
-
-// handleLDAP routes LDAP/LDAPS traffic.
-func (h *TCPHandler) handleLDAP(
-	pkt *Packet,
-	ipLayer *layers.IPv4,
-	tcp *layers.TCP,
-	devices []*config.Device,
-	isSYNOnly, hasPayload bool,
-) {
-	if isSYNOnly {
-		h.stack.healthCheckHandler.HandleTCPConnect(pkt, ipLayer, tcp, devices, uint16(tcp.DstPort))
-	} else if hasPayload {
-		h.stack.healthCheckHandler.HandleLDAPRequest(pkt, ipLayer, tcp, devices)
 	}
 }
 
