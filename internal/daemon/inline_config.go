@@ -66,10 +66,8 @@ func stageInlineSessionConfig(content, sessionID, generation string) (string, fu
 
 // removeInlineConfig deletes the inline file a session generation wrote, once
 // that generation is replaced or stopped. A generation that started from a
-// ConfigPath or a scenario wrote none, so a missing file is not an error. The
-// configs directory is also a config root, so a running session may have been
-// started from this file by path; it then stays until that session lets go.
-func (d *Daemon) removeInlineConfig(sessionID, generation string) {
+// ConfigPath or a scenario wrote none, so a missing file is not an error.
+func removeInlineConfig(sessionID, generation string) {
 	directory, err := inlineConfigDir()
 	if err != nil {
 		logging.Warningf("Could not locate inline configuration for session %s: %v", sessionID, err)
@@ -84,29 +82,7 @@ func (d *Daemon) removeInlineConfig(sessionID, generation string) {
 	}
 	defer func() { _ = root.Close() }()
 	name := inlineConfigName(sessionID, generation)
-	info, err := root.Stat(name)
-	if err != nil {
-		if !errors.Is(err, fs.ErrNotExist) {
-			logging.Warningf("Could not inspect inline configuration for session %s: %v", sessionID, err)
-		}
-		return
-	}
-	if d.inlineConfigInUse(info) {
-		return
-	}
 	if removeErr := root.Remove(name); removeErr != nil && !errors.Is(removeErr, fs.ErrNotExist) {
 		logging.Warningf("Could not remove inline configuration for session %s: %v", sessionID, removeErr)
 	}
-}
-
-func (d *Daemon) inlineConfigInUse(info fs.FileInfo) bool {
-	for _, sim := range d.sessions.sessions {
-		if sim.ConfigPath == "" {
-			continue
-		}
-		if other, err := os.Stat(sim.ConfigPath); err == nil && os.SameFile(info, other) {
-			return true
-		}
-	}
-	return false
 }

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"slices"
 	"sort"
 	"sync"
 	"time"
@@ -146,6 +147,19 @@ func findExample(name string) (example, bool) {
 func IsExample(name string) bool {
 	_, ok := findExample(name)
 	return ok
+}
+
+// IsExampleDocument reports whether data is a shipped example's unmodified document. Only
+// a pack with as many devices is generated for it.
+func IsExampleDocument(data []byte) bool {
+	devices := countDevices(data)
+	return slices.ContainsFunc(exampleCatalog(), func(shipped example) bool {
+		if shipped.deviceCount != devices {
+			return false
+		}
+		document, err := shipped.content()
+		return err == nil && bytes.Equal(document, data)
+	})
 }
 
 // exampleEntries lists the examples of catalog that no file in the library
