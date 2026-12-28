@@ -16,4 +16,5 @@
     `niac token create` shows the token once. NIAC accepts it within seconds, without a restart.
   - **Alert settings:** no alerts are sent until you save them again. The old file is then kept beside the new one, named `alerts.json.unread-<time>`.
   - **Captured device profiles:** they are left out. The topology editor names their files in the library's `profiles` folder. Capture those devices again.
+  - **Backups:** an old backup cannot be restored. Make a new one after the upgrade.
 - **Run history outside the data directory (`--storage` or `NIAC_STORAGE_PATH`):** if the update is undone, the earlier version goes on with the new run history. To get the old runs back, stop NIAC and give `niac.db.unread-<time>` its old name.

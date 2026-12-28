@@ -23,6 +23,10 @@
     "hint": "Choose a .tar.gz file downloaded with Back up library, or written by `niac backup`.",
     "message": "That file is not a NIAC library backup; nothing was changed."
   },
+  "backup_later": {
+    "hint": "Restore it with that version of NIAC, or a newer one.",
+    "message": "A later version of NIAC made this backup; nothing was changed."
+  },
   "bundle_missing": {
     "hint": "Choose a .tar.gz content bundle to upload.",
     "message": "The request carries no bundle."

@@ -75,6 +75,9 @@ var (
 // ([libraryroot.Contents]) at root into w as a gzipped tar. It returns the other
 // names it found in root, which the archive does not hold.
 //
+// The archive begins with a manifest that numbers it. A device profile that this
+// version cannot use is in it as it is, like every other file.
+//
 // Entries are walked in lexical order and carry no modification time or
 // owner, so two backups of an unchanged tree are byte-identical. A link or
 // any other non-regular file is refused: skipping it would hand the operator
@@ -97,9 +100,16 @@ func backup(root string, w io.Writer, lim supportbundle.Limits) ([]string, error
 			ErrNotLibrary, root, strings.Join(libraryroot.Contents(), ", "))
 	}
 
+	manifest, err := backupFormat().Encode(struct{}{})
+	if err != nil {
+		return nil, err
+	}
 	archive := supportbundle.NewBackup(w)
-	var count int
-	var total int64
+	if err = archive.Add(backupManifestName, manifest); err != nil {
+		return nil, fmt.Errorf("back up %s: %w", root, err)
+	}
+	count := 1 // a restore counts the manifest too
+	total := int64(len(manifest))
 	walkErr := walkContents(dir, contents, func(name string, entry fs.DirEntry) error {
 		if !entry.Type().IsRegular() {
 			return fmt.Errorf("%s is not a regular file", name)
@@ -120,7 +130,7 @@ func backup(root string, w io.Writer, lim supportbundle.Limits) ([]string, error
 	if walkErr != nil {
 		return nil, fmt.Errorf("back up %s: %w", root, walkErr)
 	}
-	if count == 0 {
+	if count == 1 {
 		return nil, fmt.Errorf("back up %s: %w", root, ErrEmpty)
 	}
 	return others, archive.Close()
@@ -222,7 +232,9 @@ func CountFiles(root string) (int, error) {
 // from r: every file in the archive is written, and every content file the
 // archive lacks is removed. Nothing else in root is touched. What the archive
 // holds beside those directories is not written; Restore returns its top-level
-// names, and refuses an archive with nothing of a library in it.
+// names, and refuses an archive with nothing of a library in it. One that does not
+// begin with a manifest of this version, or an earlier one, is refused before
+// anything else in it is read.
 //
 // Nothing live changes until the whole archive has been read and checked, and
 // the change itself puts every original back if any step fails, so a refused,
@@ -250,7 +262,12 @@ func restore(r io.Reader, root string, lim supportbundle.Limits) ([]string, erro
 	// "Office.yaml" is the file an archived "office.yaml" replaces.
 	restored := map[string]bool{}
 	skipped := map[string]bool{}
+	numbered := false
 	readErr := supportbundle.Read(r, lim, func(entry supportbundle.Entry) error {
+		if !numbered {
+			numbered = true
+			return checkBackupManifest(entry)
+		}
 		top, _, below := strings.Cut(entry.Name, "/")
 		if !below || !slices.Contains(libraryroot.Contents(), top) {
 			skipped[top] = true

@@ -28,6 +28,7 @@ const (
 	RefusedAlertPolicyStale               Refusal = "alert_policy_stale"
 	RefusedAlertPolicyUnreadable          Refusal = "alert_policy_unreadable"
 	RefusedBackupInvalid                  Refusal = "backup_invalid"
+	RefusedBackupLater                    Refusal = "backup_later"
 	RefusedBundleMissing                  Refusal = "bundle_missing"
 	RefusedBundleNeedsDaemon              Refusal = "bundle_needs_daemon"
 	RefusedBundleNotInstalled             Refusal = "bundle_not_installed"

@@ -206,8 +206,8 @@ func TestRestoreIntoADirectoryThatHoldsMore(t *testing.T) {
 	if info, err := os.Stat(again); err != nil || runtime.GOOS != "windows" && info.Mode().Perm() != 0o600 {
 		t.Errorf("the archive: %v, %v; want mode 0600", info, err)
 	}
-	if names := archiveNames(t, again); !slices.Equal(names, []string{"networks/office.yaml"}) {
-		t.Errorf("the backup holds %q, want the library's file alone", names)
+	if names := archiveNames(t, again); !slices.Equal(names, []string{"backup.json", "networks/office.yaml"}) {
+		t.Errorf("the backup holds %q, want the manifest and the library's file alone", names)
 	}
 }
 

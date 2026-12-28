@@ -333,6 +333,9 @@ A run history that `--storage` or `NIAC_STORAGE_PATH` puts elsewhere is
 not brought back: the earlier version goes on with the new one. To get the old runs
 back, stop NIAC and give `<file>.unread-<time>` its old name.
 
+A backup has a number too, in its `backup.json`. A backup of a later version, or one
+without that file, is refused before anything in the library changes.
+
 ## Daemon Simulation Recovery
 
 Daemon mode records the active simulation launch intent in

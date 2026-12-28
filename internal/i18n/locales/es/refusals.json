@@ -23,6 +23,10 @@
     "hint": "Elija un archivo .tar.gz descargado con «Guardar biblioteca» o creado con `niac backup`.",
     "message": "Ese archivo no es una copia de seguridad de la biblioteca de NIAC; no se cambió nada."
   },
+  "backup_later": {
+    "hint": "Restáurela con esa versión de NIAC o con una más reciente.",
+    "message": "Una versión posterior de NIAC creó esta copia de seguridad; no se cambió nada."
+  },
   "bundle_missing": {
     "hint": "Elija un paquete de contenido .tar.gz para subirlo.",
     "message": "La solicitud no contiene ningún paquete."

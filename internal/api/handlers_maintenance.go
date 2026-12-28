@@ -31,6 +31,10 @@ const maxLibraryArchiveBytes = 17 << 30
 // without files.
 var ErrNothingToBackUp = errors.New("nothing to back up")
 
+// ErrLaterBackup is what ServerConfig.RestoreLibrary returns for a backup that a
+// later version of NIAC made.
+var ErrLaterBackup = errors.New("the backup is of a later version")
+
 // downloadStamp dates a downloaded file's name.
 const downloadStamp = "20060102-150405"
 
@@ -174,9 +178,12 @@ func (s *Server) handleLibraryRestore(w http.ResponseWriter, r *http.Request) {
 		LibraryRestoreResponse{Status: "restored", Skipped: names, SkippedMore: more})
 }
 
-// restoreRefusal tells an archive another file would fix from a library the
-// daemon could not write.
+// restoreRefusal tells an archive that another version, or another file, would
+// fix from a library the daemon could not write.
 func restoreRefusal(err error) *apierr.Error {
+	if errors.Is(err, ErrLaterBackup) {
+		return i18n.RefusedBackupLater.Refuse(apierr.InvalidInput, nil).WithField("file").WithCause(err)
+	}
 	if errors.Is(err, supportbundle.ErrArchive) || errors.Is(err, io.ErrUnexpectedEOF) {
 		return i18n.RefusedBackupInvalid.Refuse(apierr.InvalidInput, nil).WithField("file").WithCause(err)
 	}

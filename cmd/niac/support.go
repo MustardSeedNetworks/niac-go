@@ -40,6 +40,9 @@ this host, not authored truth, and a backup carrying them would move a private
 key onto whatever machine restores it. Anything else in the library's directory is
 left out too, and named.
 
+The archive begins with backup.json, which says which versions of NIAC can
+restore it. A device profile that this version cannot use is backed up as it is.
+
 Two backups of an unchanged library are byte-identical, so a diff of the
 archives is a diff of the content.
 
@@ -80,7 +83,8 @@ Every entry is checked and staged beside the file it replaces before anything
 live changes, and a failed swap puts every original back, so a truncated or
 refused archive leaves the existing library's files as they were. An archive
 holding a link, a path outside the library, or more than a backup can carry
-is refused, and so is a restore over a link in the library.
+is refused, and so is a restore over a link in the library. So is a backup that
+a later version of NIAC made, and one without a backup.json.
 
 Restoring replaces the library's drafts, networks, pcaps, profiles and walks
 directories as a whole, and nothing else beside them. A library that has files

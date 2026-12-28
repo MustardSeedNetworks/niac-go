@@ -114,7 +114,8 @@ func symlinkOrSkip(t *testing.T, target, link string) {
 }
 
 // The archive format a restore depends on: regular-file members only, in
-// lexical order, with no time, owner or source mode, and no runtime files.
+// lexical order after the manifest, with no time, owner or source mode, and no
+// runtime files.
 func TestBackupFormatIsPinned(t *testing.T) {
 	gz, err := gzip.NewReader(bytes.NewReader(backupOf(t, libraryFixture(t))))
 	if err != nil {
@@ -137,6 +138,7 @@ func TestBackupFormatIsPinned(t *testing.T) {
 		}
 	}
 	want := []string{
+		"backup.json",
 		"drafts/office.yaml.partial",
 		"networks/office.yaml",
 		"pcaps/capture.pcap",
